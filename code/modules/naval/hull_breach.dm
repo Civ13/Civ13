@@ -40,6 +40,7 @@
 
 // The craft whose hold holds C's tile, while she is afloat and not going
 // down, or null.
+/// Returns the craft whose hold contains deck C, or null if it is not in a hold afloat.
 /proc/hull_breach_craft(obj/covers/C)
 	var/turf/T = get_turf(C)
 	if (!istype(T, /turf/floor/plating/ship_hold))
@@ -50,6 +51,7 @@
 	return S
 
 // A hold floor is going: leave a breach in its place.
+/// Breaches the hold plating at C, letting water in. Returns the new breach, or null if not possible.
 /proc/hull_hold_breach(obj/covers/C)
 	if (!C || istype(C, /obj/covers/steelplating/hold/breach) || C.wall)
 		return null
@@ -65,6 +67,7 @@
 	return B
 
 // Open breaches in her hold.
+/// Returns the number of breaches in the hold of this hull.
 /datum/hull_ledger/proc/hold_breaches()
 	. = 0
 	var/datum/craft_body/built/B = craft ? craft.body : null
@@ -75,6 +78,7 @@
 			.++
 
 // Why H cannot weld the breach B shut with W, or null.
+/// Returns the reason H cannot weld steel W over breach B, or null when it is allowed.
 /proc/hull_breach_refusal(mob/living/human/H, obj/item/stack/material/steel/W, obj/covers/steelplating/hold/breach/B)
 	if (!istype(H) || !istype(W) || QDELETED(B))
 		return "nothing to weld with"
@@ -90,6 +94,7 @@
 		return "it takes [HULL_BREACH_STEEL] steel"
 	return null
 
+/// Has H weld steel W over breach B. Returns the repaired plating, or null if it fails.
 /proc/hull_breach_weld(mob/living/human/H, obj/item/stack/material/steel/W, obj/covers/steelplating/hold/breach/B)
 	var/why = hull_breach_refusal(H, W, B)
 	if (why)
@@ -101,6 +106,7 @@
 	return hull_breach_shut(B, W)
 
 // Shuts B with steel from W: a whole hold floor again. Returns the floor.
+/// Shuts breach B with sound plating, using steel W if given, and reduces the hull's holes. Returns the new plating or null.
 /proc/hull_breach_shut(obj/covers/steelplating/hold/breach/B, obj/item/stack/material/steel/W = null)
 	var/datum/craft/S = hull_breach_craft(B)
 	if (!S)

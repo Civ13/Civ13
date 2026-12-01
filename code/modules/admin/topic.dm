@@ -1,4 +1,5 @@
 //probably a bit iffy - will hopefully figure out a better solution
+/// Returns TRUE when the calling admin has all the rights of other and more, or other is no admin.
 /proc/check_if_greater_rights_than(client/other)
 	if (usr && usr.client)
 		if (usr.client.holder)
@@ -1084,6 +1085,7 @@ mob/living/proc/can_centcom_reply()
 mob/living/human/can_centcom_reply()
 	return FALSE
 
+/// Hook for extra admin links shown after the jump link. Does nothing by default.
 /atom/proc/extra_admin_link()
 	return
 
@@ -1097,6 +1099,7 @@ mob/living/human/can_centcom_reply()
 	if (mind && mind.current)
 		return "|<A HREF='?[source];adminplayerobservejump=\ref[mind.current]'>BDY</A>"
 
+/// Returns an HTML jump link to target for admin messages, followed by its extra admin links.
 /proc/admin_jump_link(var/atom/target, var/source)
 	if (!target) return
 	// The way admin jump links handle their src is weirdly inconsistent...

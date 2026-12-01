@@ -127,6 +127,7 @@
 		to_chat(user, SPAN_NOTICE("Urine stands in it; an open bucket or pot can draw it off."))
 
 // TRUE when a pit latrine or outhouse holding waste stands close to A.
+/// Returns TRUE when a soiled latrine is within foul range of atom A.
 /proc/latrine_fouls_near(atom/A)
 	for (var/obj/structure/toilet/T in range(LATRINE_FOUL_RANGE, A))
 		if (T.night_soil > 0 && T.keeps_waste())

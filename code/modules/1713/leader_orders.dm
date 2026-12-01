@@ -34,6 +34,7 @@
 	return (key in list("leader_order_ready_at", "order_move_until", "order_move_strength", "order_hold_until", "order_hold_strength", "order_focus_until", "order_focus_strength", "order_heard", "order_heard_strength", "order_heard_until")) || ..()
 
 // Base strength of this human's orders, or 0 when they cannot give orders.
+/// Returns how strong this human's leader orders are, based on their job rank.
 /mob/living/human/proc/leader_order_strength()
 	if (original_job)
 		if (original_job.is_commander)
@@ -46,6 +47,7 @@
 		return 1.5
 	return 0
 
+/// Returns a whistle carried by this human, or null.
 /mob/living/human/proc/leader_order_whistle()
 	for (var/obj/item/weapon/whistle/W in contents)
 		return W
@@ -55,12 +57,14 @@
 	return null
 
 // A flag (not a bare pole) within 2 tiles.
+/// Returns TRUE when this human is within two tiles of a flag other than a bare pole.
 /mob/living/human/proc/leader_order_near_flag()
 	for (var/obj/structure/flag/F in range(2, get_turf(src)))
 		if (F.type != /obj/structure/flag/pole)
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when human H is an ally who can receive this human's orders.
 /mob/living/human/proc/is_order_ally(mob/living/human/H)
 	if (H == src)
 		return TRUE
@@ -68,6 +72,7 @@
 		return civilization != "none" && H.civilization == civilization
 	return faction_text && H.faction_text == faction_text
 
+/// Returns a random shout of the given leader order.
 /proc/leader_order_shout(order)
 	switch (order)
 		if (LEADER_ORDER_MOVE)
@@ -79,6 +84,7 @@
 		if (LEADER_ORDER_VOLLEY)
 			return pick("Make ready! Present! Fire!", "Front rank, present! Fire!", "By volleys! Fire!", "Level! Fire!")
 
+/// Returns text describing the effect of the given leader order.
 /proc/leader_order_effect_text(order)
 	switch (order)
 		if (LEADER_ORDER_MOVE)
@@ -90,6 +96,7 @@
 		if (LEADER_ORDER_VOLLEY)
 			return "your aim is much steadier: fire together"
 
+/// Verb that lets a leader give nearby allies a Move, Hold, Focus or Volley order.
 /mob/living/human/verb/issue_order_verb()
 	set name = "Issue Order"
 	set desc = "Give an order to nearby allies: Move, Hold, Focus or Volley."
@@ -100,6 +107,7 @@
 	issue_leader_order(lowertext(order))
 
 // Returns the number of allies (including the leader) who received the order.
+/// Issues the given leader order to nearby allies. Returns the number who heard it.
 /mob/living/human/proc/issue_leader_order(order)
 	if (!(order in list(LEADER_ORDER_MOVE, LEADER_ORDER_HOLD, LEADER_ORDER_FOCUS, LEADER_ORDER_VOLLEY)))
 		return 0
@@ -159,9 +167,11 @@
 // One strength and one expiry per order: a new order takes over only when the
 // current one has run out, is weaker, or is equally strong but ends sooner.
 // A weaker order never extends a stronger one past its own expiry.
+/// Returns TRUE when a new order replaces the one currently in effect.
 /proc/leader_order_replaces(now, old_strength, old_until, strength, until)
 	return now >= old_until || strength > old_strength || (strength == old_strength && until > old_until)
 
+/// Applies a heard leader order of the given strength and duration to this human.
 /mob/living/human/proc/receive_leader_order(order, strength, duration, mob/living/human/leader, relayed = FALSE)
 	if (order == LEADER_ORDER_VOLLEY)
 		duration = min(duration, LEADER_ORDER_VOLLEY_TIME)
@@ -197,18 +207,21 @@
 		to_chat(src, SPAN_NOTICE("[leader] orders you to [order]! For [round(duration / 10)] seconds, [leader_order_effect_text(order)]."))
 
 // Multiplier on running delay: up to 12% faster.
+/// Returns the movement multiplier from an active Move order.
 /mob/living/human/proc/leader_order_move_mult()
 	if (world.time >= order_move_until)
 		return 1
 	return 1 - 0.04 * order_move_strength
 
 // Multiplier on traumatic shock: up to 30% less pain.
+/// Returns the damage multiplier from an active Hold order.
 /mob/living/human/proc/leader_order_hold_mult()
 	if (world.time >= order_hold_until)
 		return 1
 	return 1 - 0.1 * order_hold_strength
 
 // Multiplier on aim spread: up to 30% tighter.
+/// Returns the aim multiplier from a leader Focus order. Overridden by humans.
 /mob/living/proc/leader_order_focus_mult()
 	return 1
 

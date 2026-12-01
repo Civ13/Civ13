@@ -36,11 +36,13 @@ var/global/list/sun_phase_day_share = list(
 	return ..(key)
 
 // TRUE when this map's daylight follows a sun.
+/// Returns TRUE when the current map has a sun latitude, so sun shadows apply.
 /proc/sun_enabled()
 	return map && !isnull(map.sun_latitude)
 
 // The sun's declination for the season, signed so that the local summer sun
 // stands high in either hemisphere. Wet seasons are the tropical summer.
+/// Returns the sun's declination for the given latitude and season.
 /proc/sun_declination(latitude, season_name)
 	var/hemisphere = latitude < 0 ? -1 : 1
 	switch (season_name)
@@ -53,6 +55,7 @@ var/global/list/sun_phase_day_share = list(
 // list(azimuth in degrees clockwise from north, elevation in degrees) of the
 // sun at a share of the day from sunrise to sunset, or null below the horizon.
 // A midnight sun treats the whole 24 hours as the day.
+/// Returns the sun's position for the given latitude, declination and share of the day, or null if it does not rise.
 /proc/sun_position(latitude, declination, day_share)
 	var/rise = -tan(latitude) * tan(declination)
 	if (rise >= 1)
@@ -70,6 +73,7 @@ var/global/list/sun_phase_day_share = list(
 var/global/list/sun_angles_cache = list()
 
 // The sun for a time of day on this map now, or null when there is none.
+/// Returns the sun's angles for the time of day tod, or null if the sun is disabled.
 /proc/sun_angles(tod = time_of_day)
 	if (!sun_enabled())
 		return null
@@ -104,6 +108,7 @@ var/global/list/sun_night_tint = list(0.84, 0.93, 1.14)
 // Elevation -> its colour, so the same sun always hands out the same list.
 var/global/list/sun_tint_cache = list()
 
+/// Returns the cached tint for the given sun elevation.
 /proc/sun_elevation_tint(elevation)
 	var/key = "[elevation]"
 	var/list/tint = sun_tint_cache[key]
@@ -117,6 +122,7 @@ var/global/list/sun_tint_cache = list()
 	return tint
 
 // The daylight colour now, or null for the usual grey.
+/// Returns the daylight tint for the time of day tod, or null if the sun is disabled.
 /proc/sun_daylight_tint(tod = time_of_day)
 	if (!sun_enabled())
 		return null
@@ -196,6 +202,7 @@ var/global/sun_shadows_busy = FALSE
 			return "bare"
 	return sun_shadow_shape
 
+/// Returns the cached tree shadow image for the given shape, size, base offsets and sun angles.
 /proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles)
 	var/key = "[shape]|[size]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
 	var/image/I = sun_tree_shadow_images[key]
@@ -222,6 +229,7 @@ var/global/sun_shadows_busy = FALSE
 // The shade pooled at the trunk's foot: the "pool" sprite (a soft flat ellipse
 // about the sprite's centre) sized to the crown, centred on the trunk base and
 // nudged away from the sun. It rides on the shadow image as an overlay.
+/// Returns the image of the pool of shade under a tree for the given shape, size and sun angles.
 /proc/sun_tree_pool_image(shape, size, base_x, base_y, list/angles)
 	var/width = min(size * SUN_TREE_POOL_WIDTH, SUN_TREE_POOL_MAX)
 	var/strength = 0.3 + 0.7 * sin(angles[2])
@@ -263,6 +271,7 @@ var/global/sun_shadows_busy = FALSE
 			sun_shadow_update()
 
 // Swaps every caster's shadow to the current sun. Returns casters changed.
+/// Applies the current sun's tree shadows to every shadow caster. Returns the count handled.
 /proc/sun_tree_shadows_apply()
 	. = 0
 	var/list/casters = sun_shadow_casters.Copy()
@@ -274,6 +283,7 @@ var/global/sun_shadows_busy = FALSE
 
 // Called when the time of day settles (apply_time_of_day_effects) and when the
 // season turns. Shadows follow the new sun; at night they are taken away.
+/// Updates sun shadows for the time of day tod, running asynchronously.
 /proc/sun_shadows_phase(tod = time_of_day)
 	set waitfor = FALSE
 	var/list/angles = sun_angles(tod)
@@ -288,10 +298,12 @@ var/global/sun_shadows_busy = FALSE
 	sun_shadows_busy = FALSE
 
 // The time of day after tod in this map's cycle.
+/// Returns the time of day that follows tod, or null if unknown.
 /proc/sun_next_tod(tod)
 	var/i = times_of_day.Find(tod)
 	return i ? times_of_day[i % times_of_day.len + 1] : null
 
+/// Returns TRUE when two sun angle lists match, or both are empty.
 /proc/sun_same_angles(list/a, list/b)
 	if (!a || !b)
 		return !a && !b
@@ -300,9 +312,11 @@ var/global/sun_shadows_busy = FALSE
 // ---- Ambient shadow ----
 // The game plane's soft drop shadow (plane_master.dm) leans away from the sun:
 // west in the morning, straight down at noon, east in the evening.
+/// Returns the horizontal offset of ambient tree shadows for the current sun.
 /proc/sun_ambient_shadow_x()
 	return sun_tree_angles ? round(-2 * sin(sun_tree_angles[1]), 1) : 0
 
+/// Refreshes ambient occlusion for every connected client.
 /proc/sun_ambient_shadow_refresh()
 	for (var/client/C in clients)
 		C.refresh_ambient_occlusion()

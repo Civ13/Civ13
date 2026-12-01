@@ -389,6 +389,7 @@
 // beside them; five cabin seats, the two by the open doors for gunners; the
 // engine and tank sit under the rotor mast.
 var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
+/// Returns the part layout table of the Huey helicopter.
 /proc/aircraft_huey_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/huey/nose/right),
@@ -426,6 +427,7 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 	F.mwheel = W
 	W.forceMove(F)
 
+/// Builds a Huey helicopter at origin and returns it.
 /proc/build_huey(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/helicopter/huey, aircraft_huey_layout, 3, 7)
 

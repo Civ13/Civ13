@@ -9,7 +9,9 @@
 // (register land and manage plots), "seals" (cut and revoke seals), "mint"
 // (cut coin dies), "justice" (courts), "papers" (citizenship papers, travel
 // passes and border doors), "diplomacy" (treaties) and "works" (unfasten and
-// move the hall, stations, charter and strongbox, faction_fixtures.dm). A
+// move the hall, stations, charter and strongbox, faction_fixtures.dm), and
+// the court offices' "warrants", "records" and "advocacy"
+// (faction_court_offices.dm). A
 // faction that has defined no offices has a Treasurer (treasury) and a
 // Registrar (registry).
 //
@@ -56,6 +58,11 @@ var/global/list/faction_power_labels = list(
 	"diplomacy" = "make and sign treaties",
 	"works" = "move the faction's hall and fixtures")
 
+// Every power an office can hold: the ones above and the court offices'
+// (faction_court_offices.dm), which live in a proc so no global grows.
+/proc/faction_power_label_list()
+	return faction_power_labels + justice_office_power_labels()
+
 // --- State -------------------------------------------------------------------
 
 /// Returns the saved offices state, creating it when missing.
@@ -96,7 +103,7 @@ var/global/list/faction_power_labels = list(
 				offices -= name
 				continue
 			for (var/p in powers.Copy())
-				if (!(p in faction_power_labels))
+				if (!(p in faction_power_label_list()))
 					powers -= p
 		var/list/holders = R["holders"]
 		for (var/name in holders.Copy())
@@ -433,8 +440,9 @@ var/global/list/faction_power_labels = list(
 	lines += "Leader: [L ? L.real_name : "vacant"][R["term"] ? ", elected for [R["term"]] days at a time" : ""][map.office_leader_away(faction) ? ", away for over [OFFICE_LEADER_AWAY_DAYS] days, so any member may call a leader election" : ""]."
 	for (var/office in R["offices"])
 		var/list/powers = list()
+		var/list/labels = faction_power_label_list()
 		for (var/p in R["offices"][office])
-			powers += faction_power_labels[p]
+			powers += labels[p]
 		var/list/row = map.office_holder_row(faction, office)
 		var/holder = row ? "[row[2]][row[3] ? " (until [faction_seal_date(row[3])])" : ""]" : "vacant"
 		lines += "[office]: [holder]. May [powers.len ? jointext(powers, ", ") : "do nothing yet"]."
@@ -585,14 +593,15 @@ var/global/list/faction_power_labels = list(
 // Toggles powers on an office until the leader picks Done.
 /// Lets the leader of faction choose which powers office holds.
 /mob/living/human/proc/office_pick_powers(faction, office)
-	for (var/i in 1 to faction_power_labels.len + 1)
+	var/list/labels = faction_power_label_list()
+	for (var/i in 1 to labels.len + 1)
 		var/list/R = map.office_record(faction)
 		var/list/powers = R["offices"][office]
 		if (!islist(powers) || !map.is_faction_leader(src, faction))
 			return
 		var/list/options = list()
-		for (var/p in faction_power_labels)
-			options["[(p in powers) ? "Remove" : "Add"]: [faction_power_labels[p]]"] = p
+		for (var/p in labels)
+			options["[(p in powers) ? "Remove" : "Add"]: [labels[p]]"] = p
 		var/pick = WWinput(src, "Powers of [office]: [powers.len ? jointext(powers, ", ") : "none"].", "Office powers", "Done", options + "Done")
 		if (!pick || pick == "Done" || !(pick in options))
 			return

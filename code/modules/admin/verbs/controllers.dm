@@ -2,6 +2,7 @@
 //TODO: allow all controllers to be deleted for clean restarts (see WIP master controller stuff) - MC done - lighting done
 
 var/list/special_globalobjects = list("processScheduler", "Master", "Ticker", "Configuration", "Observation","Whitelists", "Job Master")
+/// Debug verb that lets an admin pick a process or global object and open it for inspection.
 /client/proc/debug_controller()
 	set category = "Debug"
 	set name = "Debug Controller/GlobalObjects"

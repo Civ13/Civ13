@@ -16,6 +16,7 @@
 
 // activity id => what one unit of it is, for messages and the windows.
 var/global/list/field_activities = field_activities_table()
+/// Returns the table of field work activities and their descriptions.
 /proc/field_activities_table()
 	return list(
 	"shots" = "shots fired from a firearm",
@@ -42,6 +43,7 @@ var/global/list/field_experiments = field_experiments_table()
 
 // Built in a proc: the engine puts every initialised global into one proc
 // with a size limit, and this list is large.
+/// Returns the table of field experiments with their node, activity, target and description.
 /proc/field_experiments_table()
 	return list(
 	"polar_programme_winter" = list("polar_programme", "winter_over", 1, 0.3, "Keep a polar station through a winter"),
@@ -128,6 +130,7 @@ var/global/list/field_experiments = field_experiments_table()
 // The most of an activity any experiment asks for; counting stops there.
 var/global/list/field_activity_caps = null
 
+/// Returns the cap on the given field activity from all experiments.
 /proc/field_activity_cap(activity)
 	build_practice_experiments()
 	if (!field_activity_caps)
@@ -138,6 +141,7 @@ var/global/list/field_activity_caps = null
 	return field_activity_caps[activity] || 0
 
 // Experiments that advance a node.
+/// Returns the field experiments tied to node_id.
 /proc/node_field_experiments(node_id)
 	build_practice_experiments()
 	var/list/result = list()
@@ -147,6 +151,7 @@ var/global/list/field_activity_caps = null
 			result += id
 	return result
 
+/// Returns how much field work this mob has done in activity.
 /mob/living/human/proc/field_work_amount(activity)
 	if (!islist(field_work))
 		return 0
@@ -154,10 +159,12 @@ var/global/list/field_activity_caps = null
 	return isnum(value) ? max(0, value) : 0
 
 // Bench study rate for a node: late nodes are quicker on book-research worlds.
+/// Returns the bench research rate for node N, boosted for late eras.
 /proc/late_bench_rate(datum/research_node/N)
 	return (N && N.era_tier >= FIELD_WORK_MIN_TIER) ? LATE_BENCH_RATE : 1
 
 // Called from the systems themselves whenever someone does the activity.
+/// Records amount of field work in activity for user. Returns FALSE when it does not count.
 /proc/note_field_work(mob/user, activity, amount = 1)
 	var/mob/living/human/H = user
 	if (activity == "harvests")
@@ -199,6 +206,7 @@ var/global/list/field_activity_caps = null
 	return TRUE
 
 // A doctor's diagnosis counts once per patient in a row.
+/// Records that user diagnosed patient as field work. Returns FALSE when it does not count.
 /proc/note_field_diagnosis(mob/user, mob/patient)
 	var/mob/living/human/H = user
 	if (!istype(H) || !patient || patient == user)

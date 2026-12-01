@@ -41,10 +41,12 @@
 /process/scheduler/htmlProcess()
 	return ..() + "[scheduled_tasks.len] tasks"
 
+/// Adds scheduled task st to the scheduler and unschedules it automatically if it is destroyed.
 /process/scheduler/proc/schedule(var/datum/scheduled_task/st)
 	scheduled_tasks += st
 	GLOB.destroyed_event.register(st, src, TYPE_PROC_REF(/process/scheduler, unschedule))
 
+/// Removes scheduled task st from the scheduler.
 /process/scheduler/proc/unschedule(var/datum/scheduled_task/st)
 	if (st in scheduled_tasks)
 		scheduled_tasks -= st
@@ -56,11 +58,13 @@
 /proc/schedule_task_in(var/in_time, var/procedure, var/list/arguments = list())
 	return schedule_task(world.time + in_time, procedure, arguments)
 
+/// Schedules procedure to be called with arguments at trigger_time. Returns the new scheduled task.
 /proc/schedule_task(var/trigger_time, var/procedure, var/list/arguments)
 	var/datum/scheduled_task/st = new/datum/scheduled_task(trigger_time, procedure, arguments, GLOBAL_PROC_REF(destroy_scheduled_task), list())
 	processes.scheduler.schedule(st)
 	return st
 
+/// Schedules procedure on source to be called with arguments at trigger_time. Returns the new task, which ends if source is destroyed.
 /proc/schedule_task_with_source(var/trigger_time, var/source, var/procedure, var/list/arguments)
 	var/datum/scheduled_task/st = new/datum/scheduled_task/source(trigger_time, source, procedure, arguments, GLOBAL_PROC_REF(destroy_scheduled_task), list())
 	processes.scheduler.schedule(st)
@@ -92,13 +96,16 @@
 	task_after_process_args.Cut()
 	return ..()
 
+/// Raises the task triggered event just before the task runs.
 /datum/scheduled_task/proc/pre_process()
 	GLOB.task_triggered_event.raise_event(src)
 
+/// Calls the task's procedure with its stored arguments.
 /datum/scheduled_task/proc/process()
 	if (procedure)
 		call(procedure)(arglist(arguments))
 
+/// Calls the task's after-process procedure with its stored arguments.
 /datum/scheduled_task/proc/post_process()
 	call(task_after_process)(arglist(task_after_process_args))
 
@@ -121,12 +128,15 @@
 /datum/scheduled_task/source/process()
 	call(source, procedure)(arglist(arguments))
 
+/// Deletes the task when its source object is destroyed.
 /datum/scheduled_task/source/proc/source_destroyed()
 	qdel(src)
 
+/// Deletes scheduled task st.
 /proc/destroy_scheduled_task(var/datum/scheduled_task/st)
 	qdel(st)
 
+/// Reschedules st to trigger again after trigger_delay ticks.
 /proc/repeat_scheduled_task(var/trigger_delay, var/datum/scheduled_task/st)
 	st.trigger_time = world.time + trigger_delay
 	processes.scheduler.schedule(st)

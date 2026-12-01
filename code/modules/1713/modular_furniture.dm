@@ -3,6 +3,7 @@
 #define FURNITURE_PROJECT_CUT_TIME (3 SECONDS)
 #define FURNITURE_PROJECT_ASSEMBLE_TIME (6 SECONDS)
 
+/// Returns the furniture type built for a project shape (Chair, Bed or Stool), or null.
 /proc/furniture_project_body(shape)
 	switch (shape)
 		if ("Chair") return /obj/structure/bed/chair/modular
@@ -10,6 +11,7 @@
 		if ("Stool") return /obj/item/weapon/stool/wood/modular
 	return null
 
+/// Returns the colour code for a furniture finish name, or null.
 /proc/furniture_finish_color(finish)
 	switch (finish)
 		if ("Natural") return "#cda775"

@@ -35,6 +35,7 @@
 			clients_checked = 0
 		PROCESS_TICK_CHECK
 
+/// Checks the ping of client C at a throttled interval and updates its tracking data.
 /process/ping_track/proc/track_client(client/C)
 	if (!C)
 		return

@@ -18,6 +18,7 @@
 	if (istype(D))
 		sheet_check(D, R)
 
+/// Hook for the airship sheet check on draught D, reporting into R. Does nothing by default.
 /datum/design_check/air_sheet/proc/sheet_check(datum/air_draught/D, datum/design_report/R)
 	return
 

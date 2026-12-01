@@ -88,11 +88,13 @@
 // 2026), when id is an orbit region a rocket can reach (orbital_flight.dm),
 // or when id is the mainland and this world is one a lander can reach
 // (a flight home, never closed by the epoch).
+/// Returns TRUE when id is a place a lander can fly to: a surveyed region, the mainland or an orbit.
 /proc/space_flight_destination_ok(id)
 	return (survey_region_ok(id) && !!get_space_survey_map(id) && survey_region_open(id)) || space_flight_return_ok(id) || space_flight_orbit_ok(id)
 
 // TRUE when a pad here may fly back to region id: the mainland, from a
 // mapped world or an orbit world that is not the mainland itself.
+/// Returns TRUE when id is the mainland and a lander may fly back to it from the current region.
 /proc/space_flight_return_ok(id)
 	return istext(id) && istext(shard_group.mainland) && id == shard_group.mainland && istext(shard_group.region) && shard_group.region != id && (!!get_space_survey_map(shard_group.region) || orbit_world())
 
@@ -270,6 +272,7 @@ var/global/list/space_cargo_stacks = list(
 	"water_ice" = /obj/item/stack/ore/ice)
 
 // How an item flies in the hold, as region_travel_item_kind(), or null.
+/// Returns the cargo kind text for item I if it can ride a lander flight, or null.
 /proc/space_cargo_kind(obj/item/I)
 	if (!istype(I))
 		return null
@@ -285,6 +288,7 @@ var/global/list/space_cargo_stacks = list(
 		return "type"
 	return null
 
+/// Returns TRUE when items of type path may be carried as lander cargo.
 /proc/space_cargo_type_allowed(path)
 	for (var/family in space_cargo_types)
 		if (ispath(path, family))
@@ -292,6 +296,7 @@ var/global/list/space_cargo_stacks = list(
 	return FALSE
 
 // The path a cargo entry rebuilds, or null when it is not allowed.
+/// Returns the item type for a cargo kind and amount, or null when invalid.
 /proc/space_cargo_path(kind, amount)
 	if (!istext(kind) || !isnum(amount))
 		return null
@@ -309,6 +314,7 @@ var/global/list/space_cargo_stacks = list(
 	return path
 
 // One cargo entry, list(kind, amount), for an item, or null.
+/// Returns the cargo entry (kind and amount) for item I, or null when it cannot be carried.
 /proc/space_cargo_entry(obj/item/I)
 	var/kind = space_cargo_kind(I)
 	if (!kind)
@@ -321,6 +327,7 @@ var/global/list/space_cargo_stacks = list(
 	return list(kind, S.amount)
 
 // Rebuilds cargo entries in a crate at T. Returns the crate, or null.
+/// Unpacks the cargo list into a crate at turf T and returns the crate, or null.
 /proc/space_cargo_unpack(list/cargo, turf/T)
 	if (!length(cargo) || !isturf(T))
 		return null
@@ -706,6 +713,7 @@ var/global/list/space_cargo_stacks = list(
 // ---------------------------------------------------------------- payload
 
 // TRUE when a travel payload's flight fields are absent or well formed.
+/// Returns TRUE when the flight payload list P is well formed.
 /proc/space_flight_payload_ok(list/P)
 	if (isnull(P["lander"]))
 		return isnull(P["landing"]) && isnull(P["surveyed"]) && isnull(P["rough"]) && isnull(P["return"]) && isnull(P["orbit"]) && isnull(P["cargo"]) && isnull(P["sortie"]) && isnull(P["seats"]) && isnull(P["port"]) && isnull(P["capsule"])
@@ -757,6 +765,7 @@ var/global/list/landed_landers = list()
 	icon = 'icons/obj/machines/submarine.dmi'
 	icon_state = "steel_grid"
 
+/// Returns the landed lander near this deck floor, or null.
 /turf/floor/lander_deck/proc/lander()
 	for (var/obj/structure/landed_lander/L in range(LANDER_DECK_RADIUS, src))
 		if (!QDELETED(L))
@@ -1072,6 +1081,7 @@ var/global/list/landed_landers = list()
 			T.ChangeTurf(ground, FALSE, FALSE)
 	qdel(src)
 
+/// Returns the landed lander with the given id, or null.
 /proc/space_landed_lander(id)
 	for (var/obj/structure/landed_lander/L in landed_landers)
 		if (L.lander_id == id && !QDELETED(L))
@@ -1080,6 +1090,7 @@ var/global/list/landed_landers = list()
 
 // The level a lander sets down on: the top level whose ground there is
 // barren (a generated barren region keeps its surface on top), else the top.
+/// Returns the z level a lander landing at x and y should use.
 /proc/space_landing_z(x, y)
 	for (var/z = world.maxz, z >= 1, z--)
 		var/turf/T = locate(x, y, z)
@@ -1089,6 +1100,7 @@ var/global/list/landed_landers = list()
 
 // The centre tile for survey cell cx,cy: the first spot in the cell whose
 // whole deck is clear, else the cell's middle.
+/// Returns a clear turf in landing cell cx, cy where a lander can land, or null.
 /proc/space_landing_turf(cx, cy)
 	var/x0 = (cx - 1) * LANDER_CELL_TILES + 1
 	var/y0 = (cy - 1) * LANDER_CELL_TILES + 1
@@ -1103,6 +1115,7 @@ var/global/list/landed_landers = list()
 				return locate(x, y, z)
 	return locate(mid_x, mid_y, z)
 
+/// Returns TRUE when the area around x, y, z is clear and inside the map for a lander deck.
 /proc/space_deck_clear(x, y, z)
 	if (x - LANDER_DECK_RADIUS < 1 || y - LANDER_DECK_RADIUS < 1 || x + LANDER_DECK_RADIUS > world.maxx || y + LANDER_DECK_RADIUS > world.maxy)
 		return FALSE
@@ -1117,6 +1130,7 @@ var/global/list/landed_landers = list()
 // Where an arriving crew member of a flight appears: their flight's lander,
 // built by the first arrival. Null for any other traveller, and for a flight
 // refused back at its source (it comes back at the pad).
+/// Returns the turf where an incoming flight with payload P arrives, creating the landed lander if needed, or null.
 /proc/space_flight_arrival_turf(list/P, incoming)
 	if (!incoming || !islist(P) || !istext(P["lander"]) || P["return"])
 		return null
@@ -1138,6 +1152,7 @@ var/global/list/landed_landers = list()
 // The hold is unpacked beside whoever carried it (in the landed lander, at
 // the mainland's arrival point, or back at the pad for a refused flight),
 // and a rough landing shakes up the crew.
+/// Handles H arriving by flight with payload P: unpacks cargo and applies rough landing damage.
 /proc/space_flight_arrived(mob/living/human/H, list/P, incoming)
 	if (!istype(H) || !islist(P) || !istext(P["lander"]))
 		return
@@ -1151,6 +1166,7 @@ var/global/list/landed_landers = list()
 
 // A departure replayed after a reload: the save still holds the lander with
 // the hold that flew, so the carrier's lander goes too.
+/// Handles H's flight payload P being replayed: clears the crewed lander and its contents on their turf.
 /proc/space_flight_replayed(mob/living/human/H, list/P)
 	if (!istype(H) || !islist(P) || !length(P["cargo"]))
 		return

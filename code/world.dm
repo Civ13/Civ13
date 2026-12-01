@@ -47,6 +47,7 @@ var/global/list/dictionary_list = list()
 	return TRUE
 
 /var/game_id = null
+/// Generates this round's random game_id string once, if it is not already set.
 /proc/generate_gameid()
 	if (game_id != null)
 		return
@@ -203,6 +204,7 @@ var/world_topic_spam_protect_ip = "0.0.0.0"
 var/world_topic_spam_protect_time = world.timeofday
 
 // todo: add aspect to this
+/// Returns text T with hub placeholders such as the client, player and mob counts replaced by current values.
 /world/proc/replace_custom_hub_text(T)
 
 	if (!ticker)
@@ -353,16 +355,20 @@ var/world_topic_spam_protect_time = world.timeofday
 
 #define COLOR_LIGHT_SEPIA "#D4C6B8"
 
+/// Writes text to the world log.
 /proc/log_world(text)
 	SEND_TEXT(world.log, text)
 
+/// Startup hook that loads the message of the day. Returns TRUE.
 /hook/startup/proc/loadMOTD()
 	world.load_motd()
 	return TRUE
 
+/// Loads the message of the day from the config file into join_motd.
 /world/proc/load_motd()
 	join_motd = file2text("config/motd.txt")
 
+/// Creates the configuration datum and loads the main config file.
 /proc/load_configuration()
 	config = new /datum/configuration()
 	config.load("config/config.txt", "config")
@@ -453,6 +459,7 @@ var/world_topic_spam_protect_time = world.timeofday
 	if(!state["ticker_known"] || !state["map_known"]) return "Starting"
 	return ""
 
+/// Returns a short player-facing join status text such as Open or Opens soon from the server state list.
 /proc/player_join_status(list/state)
 	if(state["recovery_hold"]) return "Paused"
 	if(state["moving"] || state["standby"]) return "Reopens shortly"
@@ -475,6 +482,7 @@ var/world_topic_spam_protect_time = world.timeofday
 /// The BYOND hub keeps about this many characters of a listing's status.
 #define HUB_STATUS_MAX_LENGTH 255
 
+/// Rebuilds the server status text shown on the BYOND hub.
 /world/proc/update_status()
 
 	if (world.port == config.testing_port)
@@ -528,6 +536,7 @@ var/world_topic_spam_protect_time = world.timeofday
 
 #undef HUB_STATUS_MAX_LENGTH
 
+/// Returns the packaged server status string with address, map, gamemode and player information for the status bot.
 /proc/get_packaged_server_status_data()
 	. = ""
 	. += "<b>Server Status</b>: Online"
@@ -568,6 +577,7 @@ var/world_topic_spam_protect_time = world.timeofday
 	. += "[town_listing_field()];"
 
 
+/// Starts the loop that periodically refreshes the hub status and publishes server data.
 /proc/start_serverdata_loop()
 	var/last_player_status
 	spawn while (1)
@@ -606,6 +616,7 @@ var/global/persistence_reboot_due = FALSE
 			count++
 	return count
 
+/// Starts the loop that schedules periodic persistence saves while a persistent round is running.
 /proc/start_persistence_loop()
 	if (! config.skip_persistence_saving)
 		spawn(300)
@@ -652,6 +663,7 @@ var/global/persistence_reboot_due = FALSE
 							persistence_maintenance_reboot()
 			start_persistence_loop()
 
+/// Runs the scheduled maintenance reboot: counts down, saves the map and reboots the world.
 /proc/persistence_maintenance_reboot()
 	// Five minutes' countdown in chat, on the Status tab and to Discord (shutdown_notice.dm).
 	if (!planned_shutdown_countdown("restart", 300, "scheduled maintenance reboot", defer_for_vehicle_risk = TRUE))
@@ -670,6 +682,7 @@ var/global/persistence_reboot_due = FALSE
 		planned_shutdown_clear()
 		message_admins("Scheduled maintenance reboot aborted: the map save did not complete. The server keeps running, but memory will not be reclaimed until it is manually saved and rebooted.")
 
+/// Starts the loop that reads queued Discord messages and relays them to OOC chat.
 /proc/start_messaging_loop()
 	spawn while (1)
 		var/F = file("SQL/discord2ooc.txt")
@@ -766,6 +779,7 @@ var/global/persistence_reboot_due = FALSE
 			to_chat(J, "")
 		sleep (100)
 
+/// Starts the loop that keeps the process scheduler running and handles server swap checks.
 /proc/start_serverswap_loop()
 	spawn while (1)
 
@@ -798,9 +812,11 @@ var/global/persistence_reboot_due = FALSE
 
 		sleep(10)
 
+/// Called when the tick rate changes. Resets the timer subsystem buckets.
 /world/proc/on_tickrate_change()
 	SStimer.reset_buckets()
 
+/// Sets the world fps to new_value and updates dependent systems. Crashes if new_value is not positive.
 /world/proc/change_fps(new_value = 20)
 	if(new_value <= 0)
 		CRASH("change_fps() called with [new_value] new_value.")

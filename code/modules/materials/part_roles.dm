@@ -19,6 +19,7 @@
 	var/refuses_flammable = FALSE
 
 // Why this material cannot do the job at all, or null when it can.
+/// Returns the reason material M cannot fill this part role, or null if it can.
 /datum/part_role/proc/refusal(material/M)
 	if (!M)
 		return "it is not a material"
@@ -35,6 +36,7 @@
 			return "[M.display_name] has no [property]"
 	return null
 
+/// Returns the product of the material ratios M against S for the given property terms.
 /datum/part_role/proc/term_product(material/M, material/S, list/terms)
 	. = 1
 	for (var/property in terms)
@@ -44,6 +46,7 @@
 		. *= (max(0, M.role_property(property)) / base) ** terms[property]
 
 // list(performance, lifetime, mass), or null when the material is refused.
+/// Returns the performance rating of material M in this role, or null if it is refused.
 /datum/part_role/proc/rate(material/M)
 	var/material/S = get_material_by_name(standard)
 	if (!S || refusal(M))
@@ -156,6 +159,7 @@
 var/global/list/part_roles          // id -> /datum/part_role
 var/global/list/part_rating_cache = list() // "role|material" -> rating list, or 0 when refused
 
+/// Returns the part role datum with the given id.
 /proc/get_part_role(id)
 	if (!part_roles)
 		part_roles = list()
@@ -167,6 +171,7 @@ var/global/list/part_rating_cache = list() // "role|material" -> rating list, or
 
 // list(performance, lifetime, mass) for a material name in a role, or null
 // when the role is unknown or refuses the material. Worked out once per pair.
+/// Returns the cached rating of material_name in role_id.
 /proc/part_rating(role_id, material_name)
 	var/key = "[role_id]|[material_name]"
 	var/cached = part_rating_cache[key]
@@ -180,11 +185,13 @@ var/global/list/part_rating_cache = list() // "role|material" -> rating list, or
 	return cached || null
 
 // Performance alone, 0 when refused.
+/// Returns the performance of material_name in role_id, or 0 if it cannot be used.
 /proc/part_performance(role_id, material_name)
 	var/list/rating = part_rating(role_id, material_name)
 	return rating ? rating[1] : 0
 
 // Why a role refuses a material name, or null when it accepts it.
+/// Returns the reason material_name cannot fill role_id, or null if it can.
 /proc/part_refusal(role_id, material_name)
 	var/datum/part_role/R = get_part_role(role_id)
 	if (!R)

@@ -56,6 +56,7 @@
 	viewer = null
 	return ..()
 
+/// Removes the unseen placeholders from the viewer's screen.
 /datum/strip_search/proc/clear_placeholders()
 	if (viewer && viewer.client)
 		viewer.client.screen -= placeholders
@@ -63,6 +64,7 @@
 		qdel(U)
 	placeholders = list()
 
+/// Stops the pending strip search timer.
 /datum/strip_search/proc/stop()
 	if (timer)
 		deltimer(timer)
@@ -70,6 +72,7 @@
 	holder = null
 	looking = null
 
+/// Begins a strip search of storage S, restarting if it was a different holder.
 /datum/strip_search/proc/begin(obj/item/weapon/storage/S)
 	if (holder == S && timer)
 		return
@@ -79,6 +82,7 @@
 	start_turf = get_turf(viewer)
 	look_next()
 
+/// Moves the strip search on to the next unseen item.
 /datum/strip_search/proc/look_next()
 	looking = null
 	timer = null
@@ -94,6 +98,7 @@
 		return
 	timer = addtimer(CALLBACK(src, PROC_REF(finish_look)), storage_search_time(looking), TIMER_STOPPABLE)
 
+/// Finishes looking at the current item and marks it seen.
 /datum/strip_search/proc/finish_look()
 	timer = null
 	var/mob/living/human/H = viewer
@@ -109,10 +114,12 @@
 	storage_strip_apply(H, S)
 
 // Storage in your own hands or worn gear: never searched.
+/// Returns TRUE when storage S is one carried by human H and so already known.
 /proc/storage_strip_known(mob/living/human/H, obj/item/weapon/storage/S)
 	return S in storage_window_carried_holders(H)
 
 // What the viewer hasn't looked at yet in a container the strip shows.
+/// Returns the list of items in S that human H has not seen yet.
 /proc/storage_strip_unseen(mob/living/human/H, obj/item/weapon/storage/S)
 	. = list()
 	if (storage_strip_known(H, S))
@@ -122,6 +129,7 @@
 			. += I
 
 // Called at the end of show_to(): hide what the viewer hasn't seen behind "?" tiles.
+/// Shows user the strip view of storage S, with placeholders for unseen items.
 /proc/storage_strip_apply(mob/user, obj/item/weapon/storage/S)
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.client || !S)
@@ -161,6 +169,7 @@
 	SS.begin(S)
 
 // Called by hide_from(): the strip closed.
+/// Handles storage S being closed by user, ending any strip search.
 /proc/storage_strip_closed(mob/user, obj/item/weapon/storage/S)
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.strip_search)
@@ -171,6 +180,7 @@
 
 // Waits the storage window's move time before a thing leaves a bag through the
 // strip (clicked into a hand or dragged out). FALSE when interrupted.
+/// Makes user wait as long as taking item I out of its storage needs. Returns whether the wait completed.
 /proc/storage_strip_take_wait(mob/user, obj/item/I, carried_destination = TRUE)
 	var/obj/item/weapon/storage/S = I.loc
 	var/mob/living/human/H = user
@@ -186,6 +196,7 @@
 	return I.loc == S && S.storage_contents_accessible()
 
 // Deciseconds to take a thing out of its bag into a hand.
+/// Returns how long it takes human H to take item I out of its storage.
 /proc/storage_strip_take_time(mob/living/human/H, obj/item/I)
 	var/obj/item/weapon/storage/S = I.loc
 	var/from_quick = H.belt && (S == H.belt || S.loc == H.belt)
@@ -196,6 +207,7 @@
 	return storage_window_move_time(I, from_quick, TRUE, from_body)
 
 // Total look time of what the viewer hasn't seen in a closet.
+/// Returns the total time user needs to search the unseen items of closet C.
 /proc/storage_strip_closet_search_time(obj/structure/closet/C, mob/user)
 	. = 0
 	for (var/obj/item/I in C.contents)
@@ -204,6 +216,7 @@
 
 // A strip player opening a crate or closet: the classic lid tips everything out,
 // so they search first. FALSE when the search was interrupted (the lid stays shut).
+/// Starts a strip search of closet C for user. Returns TRUE when the classic opening should carry on.
 /proc/closet_strip_search(obj/structure/closet/C, mob/user)
 	var/mob/living/human/H = user
 	if (!istype(C) || !C.item_window || C.opened || !istype(H) || !H.client)
@@ -219,6 +232,7 @@
 	return TRUE
 
 // One line, once per connection, the first time a bag opens in the strip.
+/// Shows user a one-time hint about the strip view and the storage window.
 /proc/storage_strip_hint(mob/user)
 	var/client/C = user ? user.client : null
 	if (!C || C.storage_strip_hint_shown || C.storage_window_classic || C.modern_ui_failed)

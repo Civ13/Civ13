@@ -6,6 +6,7 @@
 /datum/topic_state/default/can_use_topic(var/src_object, var/mob/user)
 	return user.default_can_use_topic(src_object)
 
+/// Returns the interface status this mob has for src_object. Closed by default.
 /mob/proc/default_can_use_topic(var/src_object)
 	return STATUS_CLOSE // By default no mob can do anything with NanoUI
 
@@ -17,9 +18,11 @@
 	return STATUS_UPDATE									// Ghosts can view updates
 
 //Some atoms such as vehicles might have special rules for how mobs inside them interact with NanoUI.
+/// Returns the interface status user has for an object in the contents of this atom.
 /atom/proc/contents_nano_distance(var/src_object, var/mob/living/user)
 	return user.shared_living_nano_distance(src_object)
 
+/// Returns the interface status this living mob has for src_object, based on distance and visibility.
 /mob/living/proc/shared_living_nano_distance(var/atom/movable/src_object)
 	if (!(src_object in view(4, src))) 	// If the src object is not in visible, disable updates
 		return STATUS_CLOSE

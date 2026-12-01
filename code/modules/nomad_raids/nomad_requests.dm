@@ -17,6 +17,7 @@ var/global/list/nomad_request_last = list() // ckey = world.realtime of their la
 var/global/nomad_request_pending = FALSE // a called visit is on its way
 
 // Telegraph word = what is wanted ("any" for a general caravan).
+/// Returns the table of words a player can call to request nomads, and the kind of visit each asks for.
 /proc/nomad_request_words()
 	return list(
 		"CARAVAN" = "any", "TRADERS" = "any", "TRADER" = "any", "TRADE" = "any",
@@ -29,6 +30,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 	)
 
 // Goods of a requested kind for the age; empty for "any".
+/// Returns the list of goods nomads bring for the wanted kind and age.
 /proc/nomad_request_goods(want, age)
 	var/list/out = list()
 	switch (want)
@@ -53,6 +55,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 	return out
 
 // Whether a call is answered by raiders: more likely the less the clans trust the caller.
+/// Returns TRUE when a request by ckey turns out to be a raid, based on reputation and chance.
 /proc/nomad_request_raid_roll(ckey)
 	var/score = nomad_rep_score(ckey)
 	if (score <= NOMAD_REP_WANTED)
@@ -64,6 +67,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 
 // A call from a telegraph. Returns the word wired back, or null when the word
 // is not a request. Never sleeps; the visit starts after a delay.
+/// Handles a caravan request word at T by ckey, returning a reply or null when it does not apply.
 /proc/nomad_caravan_request(turf/T, ckey, word)
 	if (!map || !map.nomads || !T || !istext(word))
 		return null
@@ -86,6 +90,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 	return "COMING"
 
 // The called visit sets off toward the telegraph. Returns null or why not.
+/// Sends the requested nomad party to T for ckey, as a trade visit or a raid.
 /proc/nomad_request_arrive(turf/T, ckey, want, raid)
 	nomad_request_pending = FALSE
 	var/list/ckeys = list()

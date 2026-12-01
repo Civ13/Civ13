@@ -9,6 +9,7 @@
 
 	return user.shared_nano_interaction()
 
+/// Returns TRUE when this atom is location or is inside it.
 /atom/proc/contains(var/atom/location)
 	if (!location)
 		return FALSE

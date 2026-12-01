@@ -36,6 +36,7 @@
 #define STATION_KEEL_AFT 12
 
 // The modules a plan can hold. kit: the module kit whose recipe gates it.
+/// Returns the static table of station piece types.
 /proc/station_plan_pieces()
 	var/static/list/table
 	if (!table)
@@ -54,6 +55,7 @@
 
 // How many modules the starter station of the world's age has: a plan of up
 // to that many costs what the starter does.
+/// Returns how many modules a station plan may have before extra steel is charged, based on the map era.
 /proc/station_plan_allowance()
 	if (!map || map.ordinal_age < 8)
 		return 4
@@ -64,13 +66,16 @@
 	// "col,row" = piece key. Column 1 is west, row 1 north.
 	var/list/cells = list()
 
+/// Returns the piece key at col and row of the plan, or null.
 /datum/station_plan/proc/piece(col, row)
 	return cells["[col],[row]"]
 
+/// Returns TRUE when col and row are whole numbers inside the plan grid.
 /datum/station_plan/proc/in_grid(col, row)
 	return isnum(col) && isnum(row) && col == round(col) && row == round(row) && col >= 1 && row >= 1 && col <= STATION_PLAN_SIDE && row <= STATION_PLAN_SIDE
 
 // A piece key, or null to clear the slot.
+/// Sets or clears (empty key) the piece at col and row. Returns FALSE on a bad cell or key.
 /datum/station_plan/proc/set_piece(col, row, key)
 	if (!in_grid(col, row) || (key && !station_plan_pieces()[key]))
 		return FALSE
@@ -80,16 +85,19 @@
 		cells -= "[col],[row]"
 	return TRUE
 
+/// Returns the list of cells holding the piece key.
 /datum/station_plan/proc/piece_cells(key)
 	. = list()
 	for (var/at in cells)
 		if (cells[at] == key)
 			. += at
 
+/// Returns the number of modules in the plan.
 /datum/station_plan/proc/module_count()
 	return cells.len
 
 // The slots beside at (north, south, east, west) that hold a module.
+/// Returns the occupied cells next to cell at.
 /datum/station_plan/proc/neighbours(at)
 	. = list()
 	var/list/xy = splittext(at, ",")
@@ -101,6 +109,7 @@
 			. += key
 
 // Every module joined to the command module side by side, nearest first.
+/// Returns the cells joined to the command module, found by walking outward from it.
 /datum/station_plan/proc/joined()
 	var/list/start = piece_cells("C")
 	if (!start.len)
@@ -115,6 +124,7 @@
 	return found
 
 // How many hatches each joined module is from the command module.
+/// Returns the cells reached walking out from the command module, with hop counts.
 /datum/station_plan/proc/hops()
 	. = list()
 	var/list/start = piece_cells("C")
@@ -133,6 +143,7 @@
 
 // The way the keel runs from the keel airlock (away from the one module it
 // docks to), or 0.
+/// Returns the direction the keel points, or 0 when there is not exactly one keel.
 /datum/station_plan/proc/keel_dir()
 	var/list/K = piece_cells("K")
 	if (K.len != 1)
@@ -151,6 +162,7 @@
 	return dr > 0 ? SOUTH : NORTH
 
 // The slots the keel and its boom pass over, which must stay empty.
+/// Returns the list of keel slot cells along the keel direction.
 /datum/station_plan/proc/keel_slots()
 	. = list()
 	var/dir = keel_dir()
@@ -168,6 +180,7 @@
 
 // The way a docking airlock's outer hatch faces (away from the one module it
 // docks to), or 0 when it docks to none or more than one.
+/// Returns the outward direction of a single-docked module at cell at, or 0 when it is not.
 /datum/station_plan/proc/outer_dir(at)
 	var/list/docked = neighbours(at)
 	if (docked.len != 1)
@@ -183,6 +196,7 @@
 	return dr > 0 ? SOUTH : NORTH
 
 // The slot a rocket's capsule docks in beyond docking airlock at, or null.
+/// Returns the berth slot for the port at cell at, or null when it has no outward side.
 /datum/station_plan/proc/berth_slot(at)
 	var/dir = outer_dir(at)
 	if (!dir)
@@ -191,6 +205,7 @@
 	return "[text2num(a[1]) + (dir == EAST ? 1 : (dir == WEST ? -1 : 0))],[text2num(a[2]) + (dir == SOUTH ? 1 : (dir == NORTH ? -1 : 0))]"
 
 // Every docking airlock's berth slot, as berth = airlock.
+/// Returns the list of berth slots of all ports in the plan.
 /datum/station_plan/proc/berth_slots()
 	. = list()
 	for (var/at in piece_cells("P"))
@@ -198,9 +213,11 @@
 		if (berth)
 			.[berth] = at
 
+/// Returns the material cost list of the plan, scaled by module count over the allowance.
 /datum/station_plan/proc/costs()
 	. = list("steel" = STATION_PLAN_BASE_STEEL + max(0, module_count() - station_plan_allowance()) * STATION_PLAN_EXTRA_STEEL, "glass" = 40, "copper" = 40, "electronics" = 60)
 
+/// Returns the plan cost as readable text.
 /datum/station_plan/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -209,6 +226,7 @@
 	return english_list(parts)
 
 // The research nodes its modules need: their kits' recipes.
+/// Returns the list of service nodes the plan provides.
 /datum/station_plan/proc/nodes()
 	. = list()
 	for (var/at in cells)
@@ -217,15 +235,19 @@
 		if (node_id)
 			. |= node_id
 
+/// Returns the number of bunks the plan provides, two per quarters module.
 /datum/station_plan/proc/bunks()
 	return piece_cells("Q").len * 2
 
+/// Returns the list of design errors in the plan.
 /datum/station_plan/proc/problems()
 	return design_errors("station_plan", src)
 
+/// Runs the design checks and returns the design report for the plan.
 /datum/station_plan/proc/check_design()
 	return design_report("station_plan", src)
 
+/// Returns the plan described as readable text.
 /datum/station_plan/proc/summary_text()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a space station of [module_count()] module\s, north to the top of the sheet."
@@ -238,6 +260,7 @@
 
 // ---- Design codes ----
 
+/// Encodes the plan as a shareable design code string.
 /datum/station_plan/proc/to_code()
 	var/list/slots = list()
 	for (var/row = 1, row <= STATION_PLAN_SIDE, row++)
@@ -247,6 +270,7 @@
 				slots += "[col],[row],[key]"
 	return "C13STATION/1/[ship_draught_code_name(name)]/[jointext(slots, ";")]"
 
+/// Decodes a design code into a new station plan. Returns null when the code is invalid.
 /proc/station_plan_from_code(code)
 	var/list/F = design_code_fields(code, "STATION", DESIGN_CODE_STATION_MAX)
 	if (!F || F.len != 2)
@@ -269,6 +293,7 @@
 			return null
 	return D
 
+/// Returns text cleaned into a safe plan name, with separators removed.
 /proc/station_plan_clean_name(text)
 	if (!istext(text))
 		return "space station"
@@ -280,6 +305,7 @@
 
 // A plan from rows of piece keys, north row first; "." is an empty slot.
 // Rows are centred on the grid.
+/// Builds a station plan named new_name from rows of piece keys, centred in the grid.
 /proc/station_plan_from_rows(new_name, list/rows)
 	var/datum/station_plan/D = new
 	D.name = new_name
@@ -294,6 +320,7 @@
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns a list of example station plans.
 /proc/station_plan_examples()
 	. = list()
 	// The 1969 starter: command module, quarters east, the keel south.
@@ -343,6 +370,7 @@
 
 // The plan of the station on plane z, or the reason it cannot be drawn. Her
 // command module is the one holding the return hatch.
+/// Reads the station built on level z back into a station plan. Returns the plan or null.
 /proc/station_plan_survey(z)
 	var/obj/structure/habitat_core/command = null
 	for (var/obj/structure/region_gate/station_hatch/hatch in region_gates)
@@ -400,6 +428,7 @@
 				break
 	return D
 
+/// Returns the plan piece key matching habitat core C.
 /proc/station_plan_piece_of(obj/structure/habitat_core/C)
 	if (istype(C, /obj/structure/habitat_core/airlock))
 		return "A"
@@ -439,11 +468,13 @@
 // ---- Building a station from a plan ----
 
 // The turf of slot (col, row) when the middle slot lies on centre.
+/// Returns the turf for plan cell col and row, laid out around centre.
 /proc/station_plan_turf(turf/centre, col, row)
 	var/middle = (STATION_PLAN_SIDE + 1) / 2
 	return locate(centre.x + (col - middle) * HABITAT_MODULE_SPACING, centre.y - (row - middle) * HABITAT_MODULE_SPACING, centre.z)
 
 // Steps from T n tiles one way, then side tiles the other.
+/// Returns the turf n steps from T in direction forward, shifted sideways by side. Returns null without T.
 /proc/station_plan_offset(turf/T, forward, n, side = 0)
 	if (!T)
 		return null
@@ -452,6 +483,7 @@
 	return locate(T.x + fx * n - fy * side, T.y + fy * n + fx * side, T.z)
 
 // A cable along the line from A to B (one row or one column).
+/// Returns the list of turfs for a cable run between turfs A and B.
 /proc/station_plan_cable(turf/A, turf/B)
 	if (!A || !B)
 		return list()
@@ -459,6 +491,7 @@
 
 // Builds plan D in the middle of plane z for party, returning the return
 // hatch, or null with nothing left half built when it does not fit there.
+/// Founds the station of plan D for party on level z. Returns null when the plan has problems.
 /proc/orbit_found_station_plan(party, z, datum/station_plan/D)
 	if (!D || length(D.problems()))
 		return null
@@ -570,6 +603,7 @@
 	return hatch
 
 // The cores from the command module to the keel airlock, one hatch at a time.
+/// Returns the path of cores from the command module to the keel for plan D.
 /proc/station_plan_path(datum/station_plan/D, list/cores)
 	var/list/start = D.piece_cells("C")
 	var/list/goal = D.piece_cells("K")

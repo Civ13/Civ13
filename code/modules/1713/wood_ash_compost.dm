@@ -6,6 +6,7 @@
 /datum/wood_fuel_residue/New(seed = 0)
 	wood_remaining = max(0, seed)
 
+/// Burns amount of wood from the available supply at site, accumulating ash and dropping ash items.
 /datum/wood_fuel_residue/proc/burn(amount, available, turf/site)
 	wood_remaining = clamp(wood_remaining, 0, max(0, available))
 	var/paid = min(max(0, amount), wood_remaining)
@@ -190,6 +191,7 @@
 	reagent_state = LIQUID
 	color = "#98895C"
 
+/// Boils off nitrate leachate in these reagents into potassium and nitrogen. Returns TRUE if any was present.
 /datum/reagents/proc/boil_nitrary()
 	var/paid = get_reagent_amount("nitrate_leachate")
 	if (paid <= 0)

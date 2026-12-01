@@ -20,6 +20,7 @@
 	rough_takeoff_roll = 30
 
 // Built facing south like every hangar plane, so "1,1" is the plane's right.
+/// Returns the cached section layout of the airliner.
 /proc/aircraft_airliner_layout()
 	var/static/list/layout = null
 	if (layout)

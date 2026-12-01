@@ -42,6 +42,7 @@
 var/global/list/river_flood_id_values = river_flood_id_table()
 var/global/next_river_flood_tick = 0
 
+/// Returns the lookup table that turns reach id characters into numbers.
 /proc/river_flood_id_table()
 	var/list/table = new /list(127)
 	for (var/i in 1 to 64)
@@ -79,6 +80,7 @@ var/global/next_river_flood_tick = 0
 	var/flooding = FALSE
 	var/error = null
 
+/// Parses the text of a river flood file for a world of the given size and returns the flood data, with any error set on it.
 /proc/river_flood_parse(text, world_maxx, world_maxy, world_maxz)
 	var/datum/river_flood/F = new
 	if (!istext(text) || !length(text))
@@ -149,6 +151,7 @@ var/global/next_river_flood_tick = 0
 
 // The optional hollows section: "hollows K", K hollow lines, then
 // "hollow_rows R" and R lines "<row from the north> <2 characters per tile>".
+/// Reads the hollows section of a flood file starting at line start. Returns FALSE on bad data.
 /datum/river_flood/proc/parse_hollows(list/lines, start)
 	hollow_rows = new /list(maxy)
 	if (start > lines.len || !findtext(lines[start], "hollows ", 1, 9))
@@ -225,6 +228,7 @@ var/global/next_river_flood_tick = 0
 	return F
 
 // A reach at the steady flow of an ordinary dry spell.
+/// Resets reach i to its steady base flow.
 /datum/river_flood/proc/settle(i)
 	flow[i] = upstream[i] * RIVER_FLOOD_BASEFLOW
 	storage[i] = flow[i] / RIVER_FLOOD_RELEASE
@@ -233,6 +237,7 @@ var/global/next_river_flood_tick = 0
 	peak[i] = stage[i]
 
 // Older saves hold no high-water marks; the marks then start at the water.
+/// Restores the flood state from a saved list. Returns FALSE if the list does not fit.
 /datum/river_flood/proc/restore(list/state)
 	if (!islist(state) || state.len < count * 2 + 1 || state[1] != count)
 		return FALSE
@@ -277,6 +282,7 @@ var/global/next_river_flood_tick = 0
 	return TRUE
 
 // After any change to the stages: whether anything floods, and a redraw.
+/// Updates whether any water is flooding after the river stages changed, and refreshes fords, silt and the drawn flood.
 /datum/river_flood/proc/stages_changed()
 	flooding = hollows_hold_water()
 	for (var/i in 1 to count)
@@ -291,10 +297,12 @@ var/global/next_river_flood_tick = 0
 	flood_draw_revision++
 
 // Saves the water on the map, where the durable world save picks it up.
+/// Stores a snapshot of the flood state on the map so it can be saved.
 /datum/river_flood/proc/publish()
 	published = snapshot()
 	map.river_flood_state = published
 
+/// Returns the flood state as a list of numbers for saving.
 /datum/river_flood/proc/snapshot()
 	. = list(count)
 	for (var/i in 1 to count)
@@ -316,20 +324,24 @@ var/global/next_river_flood_tick = 0
 		. += round(bed_mercury[i], 0.001)
 
 // A reach's flow against an ordinary year's (fords, flood_fords.dm).
+/// Returns the current flow of reach i as a ratio of its mean flow.
 /datum/river_flood/proc/flow_ratio(i)
 	return flow[i] / (upstream[i] * RIVER_FLOOD_MEAN_FLOW)
 
 // Big rivers rise furthest: a stream draining a few hundred tiles moves about
 // half as much for the same rain.
+/// Returns how strongly reach i swings in height, based on its upstream size, from 0.25 to 1.
 /datum/river_flood/proc/amplitude(i)
 	return clamp(log(10, upstream[i]) / 4, 0.25, 1)
 
+/// Returns the water stage of reach i for the given flow, within the allowed limits.
 /datum/river_flood/proc/stage_for(i, current)
 	var/ratio = max(current, 0.000001) / (upstream[i] * RIVER_FLOOD_MEAN_FLOW)
 	return clamp(RIVER_FLOOD_STAGE_PER_DOUBLING * amplitude(i) * log(2, ratio), RIVER_FLOOD_STAGE_MIN, RIVER_FLOOD_STAGE_CAP)
 
 // Springs run high after the thaw and low at the end of summer; a heat system
 // overhead dries a catchment further.
+/// Returns the multiplier the current season gives to river flow.
 /proc/river_flood_season_factor()
 	if (findtext(season, "Wet"))
 		return 1.3
@@ -344,6 +356,7 @@ var/global/next_river_flood_tick = 0
 			return 0.8
 	return 1
 
+/// Returns the snow melt rate for the current season.
 /proc/river_flood_melt_rate()
 	if (season_is_wet())
 		return RIVER_FLOOD_MELT_SPRING
@@ -353,6 +366,7 @@ var/global/next_river_flood_tick = 0
 
 // One minute of water. Reaches come upstream first, so what a reach releases
 // reaches the next one in the same pass.
+/// Advances the river flood simulation by one minute, updating flow, snow and storage.
 /datum/river_flood/proc/step_minute()
 	var/base_factor = river_flood_season_factor()
 	var/melt_rate = river_flood_melt_rate()
@@ -386,14 +400,17 @@ var/global/next_river_flood_tick = 0
 	stages_changed()
 
 // Reach id of a tile (0 none) and the stage that floods it (null for none).
+/// Returns the number of the river reach at map position x, y.
 /datum/river_flood/proc/reach_at(x, y)
 	var/row = label_rows[maxy - y + 1]
 	var/p = x * 2 - 1
 	return river_flood_id_values[text2ascii(row, p)] * 64 + river_flood_id_values[text2ascii(row, p + 1)]
 
+/// Returns the flood height level at which map position x, y is covered.
 /datum/river_flood/proc/threshold_at(x, y)
 	return terrain_height_levels[text2ascii(threshold_rows[maxy - y + 1], x)]
 
+/// Runs the river flood simulation step when its timer is due.
 /proc/river_flood_step()
 	if (!map || world.time < next_river_flood_tick)
 		return
@@ -414,6 +431,7 @@ var/global/next_river_flood_tick = 0
 	river_gauge_bells_minute()
 
 // Stage of the reach a tile belongs to, in levels above normal (0 without a sidecar).
+/// Returns the current water stage of the river reach at T, or 0 if none.
 /proc/river_stage_at(turf/T)
 	if (!T || !map)
 		return 0
@@ -424,6 +442,7 @@ var/global/next_river_flood_tick = 0
 	return r ? F.stage[r] : 0
 
 // Depth of river floodwater on a land tile, in levels (0 when dry).
+/// Returns the depth of flood water at T, including seepage below, or 0.
 /proc/flood_depth_at(turf/T)
 	if (!T || !map)
 		return 0
@@ -448,6 +467,7 @@ var/global/next_river_flood_tick = 0
 
 
 // How high the last floods stood on a land tile, in levels (0 for none).
+/// Returns the height of the highest flood mark left at T, or 0 if the river has not flooded there.
 /proc/flood_mark_at(turf/T)
 	if (!T || !map)
 		return 0

@@ -39,6 +39,7 @@
 	return ..()
 
 // The office board of this open-sea world, or null.
+/// Returns the harbour office in the home waters, or null.
 /proc/sea_office()
 	if (!open_sea_world())
 		return null
@@ -52,6 +53,7 @@
 	return null
 
 // Stands the board on the home island when it has none. Returns the board.
+/// Returns the harbour office, placing one near the home waters centre if missing.
 /proc/sea_office_place()
 	var/obj/structure/sea_office/O = sea_office()
 	if (O)
@@ -195,6 +197,7 @@
 		next_fill = world.time + SEA_OFFICE_REFILL
 
 // The registered ship this character crews that lies in the home waters.
+/// Returns a craft in the home waters that H crews, or null.
 /proc/sea_office_crew_craft(mob/living/human/H)
 	if (!istype(H))
 		return null
@@ -217,6 +220,7 @@
 	return jointext(lines, "<br>")
 
 // A ship has anchored off a site: her party's survey of it is done.
+/// Marks a survey contract done when craft C arrives at site S. Returns TRUE when one was completed.
 /proc/sea_office_arrived(datum/craft/C, datum/chart_site/sea/S)
 	var/obj/structure/sea_office/O = sea_office()
 	if (!O || !C || !S || !C.register || !C.register.party)

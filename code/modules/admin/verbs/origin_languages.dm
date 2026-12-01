@@ -3,6 +3,7 @@
 // For fixing characters made before peoples existed, events, and bug reports.
 
 // One row per language the character speaks or is learning, best first.
+/// Returns one row per learnable language this character knows, with score and whether it is their mother tongue or default.
 /mob/living/human/proc/language_rows()
 	var/list/rows = list()
 	var/list/seen = list()
@@ -33,6 +34,7 @@
 		rows[at] = row
 	return rows
 
+/// Returns report lines about this character's people and language scores.
 /mob/living/human/proc/origin_language_report()
 	var/list/lines = list()
 	var/summary = origin_summary()
@@ -50,6 +52,7 @@
 
 // Move a character to another people. With give_tongue they also become a
 // native speaker of its language; name, looks and other languages stay.
+/// Moves this character to origin O, optionally setting land and giving the mother tongue. Returns TRUE on success.
 /mob/living/human/proc/admin_set_origin(datum/origin/O, land = null, give_tongue = TRUE)
 	if (!istype(O))
 		return FALSE
@@ -66,6 +69,7 @@
 
 // Set a language to an exact score. Below Broken the language leaves the
 // spoken list; a character always keeps at least one language to speak.
+/// Sets how well this character knows language L, from 0 to 100. Returns TRUE on success.
 /mob/living/human/proc/admin_set_language_score(datum/language/L, score)
 	L = canonical_language(L)
 	if (!language_learnable(L) || !isnum(score))
@@ -97,6 +101,7 @@
 					break
 	return TRUE
 
+/// Admin verb that shows a character's people, birthplace and language scores.
 /client/proc/cmd_admin_check_languages(mob/living/human/H as mob in human_mob_list)
 	set category = "Admin"
 	set name = "Check Origin and Languages"
@@ -107,6 +112,7 @@
 		return
 	to_chat(usr, jointext(H.origin_language_report(), "<br>"))
 
+/// Admin verb that shows how far each nation's native speakers have drifted from other speakers of their language.
 /client/proc/cmd_admin_check_language_drift()
 	set category = "Admin"
 	set name = "Check Language Drift"
@@ -115,6 +121,7 @@
 		return
 	to_chat(usr, jointext(language_drift_report(), "<br>"))
 
+/// Admin verb that moves a character to another people, keeping name and looks.
 /client/proc/cmd_admin_set_origin(mob/living/human/H as mob in human_mob_list)
 	set category = "Admin"
 	set name = "Set Origin"
@@ -142,6 +149,7 @@
 	message_admins("[key_name_admin(usr)] set the origin of [key_name_admin(H)] to [O.name].")
 	to_chat(usr, jointext(H.origin_language_report(), "<br>"))
 
+/// Admin verb that sets how well a character knows a language, from 0 to 100.
 /client/proc/cmd_admin_set_language_score(mob/living/human/H as mob in human_mob_list)
 	set category = "Admin"
 	set name = "Set Language Score"
@@ -173,6 +181,7 @@
 // Language splits (code/game/mob/language/daughter.dm)
 // ------------------------------------------------------------
 
+/// Admin verb that makes a nation's speech community ready to split its language now, optionally naming the new one.
 /client/proc/cmd_admin_force_language_split()
 	set category = "Admin"
 	set name = "Force Language Split"
@@ -218,6 +227,7 @@
 	message_admins("[key_name_admin(usr)] made [nation]'s [L.name] ready to split.")
 	language_split_ready_notice(nation, L)
 
+/// Returns a list of the daughter languages in this world, keyed by a descriptive label.
 /proc/admin_daughter_language_choices()
 	ensure_daughter_languages()
 	var/list/choices = list()
@@ -228,6 +238,7 @@
 			choices["[name] (from [record["parent"]], [record["nation"]][record["imported"] ? ", arrived with travellers" : ""])"] = name
 	return choices
 
+/// Admin verb that undoes a language split, giving everyone the parent language instead.
 /client/proc/cmd_admin_merge_language()
 	set category = "Admin"
 	set name = "Merge Language Back"
@@ -255,6 +266,7 @@
 	log_admin("[key_name(usr)] merged the language [name] back into its parent ([count] character\s).")
 	message_admins("[key_name_admin(usr)] merged the language [name] back into its parent ([count] character\s).")
 
+/// Admin verb that renames a daughter language for everyone in this world.
 /client/proc/cmd_admin_rename_language()
 	set category = "Admin"
 	set name = "Rename Language"

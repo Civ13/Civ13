@@ -40,6 +40,7 @@
 	return maxpower
 
 // The most belt power any engine within reach of A offers.
+/// Returns the belt power available from machines within reach of atom A.
 /proc/belt_power_near(atom/A, reach = 1)
 	. = 0
 	var/turf/T = get_turf(A)

@@ -24,12 +24,15 @@
 	open_tgui(user, ui_key, "character_setup.tmpl", "Character Setup", 860, 720, character_setup_data(user), ui, force_open, /datum/topic_state/character_setup)
 
 // A living character keeps the body and traits it was made with.
+/// Returns TRUE when user is a living human, so character setup is locked.
 /datum/preferences/proc/setup_locked(mob/user)
 	return ishuman(user) && user.stat != DEAD
 
+/// Returns the species datum chosen in these preferences, or Human when none is valid.
 /datum/preferences/proc/setup_species()
 	return all_species[(species && (species in all_species)) ? species : "Human"]
 
+/// Returns the hair styles the chosen species can use.
 /datum/preferences/proc/setup_hair_styles()
 	. = list()
 	var/datum/species/S = setup_species()
@@ -38,6 +41,7 @@
 		if (S && (S.get_bodytype() in A.species_allowed))
 			. += style
 
+/// Returns the facial hair styles allowed for the chosen species and gender.
 /datum/preferences/proc/setup_facial_styles()
 	. = list()
 	var/datum/species/S = setup_species()
@@ -48,6 +52,7 @@
 		if (S && (S.get_bodytype() in A.species_allowed))
 			. += style
 
+/// Returns the available cursor choices as a list of name to icon.
 /datum/preferences/proc/setup_cursors()
 	return list("Default" = null, "Red Crosshair" = 'icons/effects/red_cursors.dmi', "Green Crosshair" = 'icons/effects/green_cursors.dmi', "White Crosshair" = 'icons/effects/white_cursors.dmi')
 
@@ -55,6 +60,7 @@
 // A browse_rsc'd file can reach the browser after the update that names it,
 // which left a broken picture until the window was reopened (BYOND 516).
 // They are rebuilt only when the appearance changed.
+/// Returns the character preview pictures for user, rebuilding them only when the look changed.
 /datum/preferences/proc/setup_previews(mob/user)
 	var/key = md5("[species]|[gender]|[body_build]|[s_tone]|[r_skin],[g_skin],[b_skin]|[r_eyes],[g_eyes],[b_eyes]|[h_style]|[r_hair],[g_hair],[b_hair]|[f_style]|[r_facial],[g_facial],[b_facial]")
 	if (key == preview_key && preview_icons.len && islist(preview_pictures))
@@ -76,6 +82,7 @@
 		. += list(views)
 	preview_pictures = .
 
+/// Returns the named colours as a list of name and hex rows.
 /datum/preferences/proc/setup_colors(list/named)
 	. = list()
 	for (var/color_name in named)
@@ -83,6 +90,7 @@
 
 // RGB drives both the preview and the character. Stored labels can be stale
 // after randomisation or loading old preferences.
+/// Returns the name of the colour in named matching the given red, green and blue, or null.
 /datum/preferences/proc/setup_color_name(list/named, red, green, blue)
 	var/actual = lowertext(rgb(red, green, blue))
 	for (var/color_name in named)
@@ -90,6 +98,7 @@
 			return color_name
 	return null
 
+/// Returns the data shown by the character setup window for user.
 /datum/preferences/proc/character_setup_data(mob/user)
 	var/list/data = list()
 	var/locked = setup_locked(user)
@@ -176,6 +185,7 @@
 
 // The picker's view of the chosen traits: every known trait in its category
 // with what taking it would cost and what stands in its way.
+/// Returns the trait selection data for the setup window: chosen traits, points spent and earned.
 /datum/preferences/proc/trait_setup_data()
 	var/list/data = list()
 	var/list/chosen = islist(traits) ? traits : list()
@@ -242,6 +252,7 @@
 // Adds one trait. replace = TRUE first drops the chosen traits it cannot be
 // combined with. The budget is not checked here: a perk may be taken before
 // the drawback that pays for it, and an unbalanced set cannot join a round.
+/// Adds trait_name to the character if allowed, optionally replacing a conflicting trait. Returns TRUE on success.
 /datum/preferences/proc/setup_add_trait(trait_name, replace = FALSE)
 	if (!istext(trait_name) || !(trait_name in trait_list) || !islist(traits) || (trait_name in traits))
 		return FALSE
@@ -262,6 +273,7 @@
 	traits = candidate
 	return TRUE
 
+/// Removes trait_name from the character if allowed. Returns TRUE on success.
 /datum/preferences/proc/setup_remove_trait(trait_name)
 	if (!islist(traits) || !(trait_name in traits) || trait_change_block(trait_name, FALSE))
 		return FALSE
@@ -274,6 +286,7 @@
 	return TRUE
 
 // Drops everything that may be dropped, including entries no longer known.
+/// Removes every trait that may be removed, keeping the locked ones.
 /datum/preferences/proc/setup_clear_traits()
 	var/list/kept = list()
 	if (islist(traits))
@@ -283,6 +296,7 @@
 	traits = kept
 	return TRUE
 
+/// Sets the colour for part to the picked named colour. Returns TRUE when it was valid.
 /datum/preferences/proc/setup_named_color(list/named, picked, part)
 	var/hex = istext(picked) ? named[picked] : null
 	if (!hex)
@@ -382,6 +396,7 @@
 	save_preferences()
 
 // Settings stay open to a living character. Returns TRUE when the action was one of them.
+/// Handles a settings action from the setup window, such as changing the UI style.
 /datum/preferences/proc/setup_settings_act(action, value, mob/user)
 	switch (action)
 		if ("ui_style")

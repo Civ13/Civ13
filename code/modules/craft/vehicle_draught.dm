@@ -28,6 +28,7 @@
 // What the vehicle is built on. "frames" are the frame keys it takes; a
 // plane's sizes are its airframe's (aircraft_assembly.dm).
 var/global/list/vehicle_draught_axes = vehicle_draught_axes_table()
+/// Returns the table of axis types a draught can use, with names, costs and allowed frames.
 /proc/vehicle_draught_axes_table()
 	return list(
 	"car" = list("name" = "light axis", "path" = /obj/structure/vehicleparts/axis/car, "cost" = list("steel" = 10), "frames" = list("s", "w")),
@@ -36,6 +37,7 @@ var/global/list/vehicle_draught_axes = vehicle_draught_axes_table()
 )
 
 var/global/list/vehicle_draught_frames = vehicle_draught_frames_table()
+/// Returns the table of frame types a draught can use, with names and costs.
 /proc/vehicle_draught_frames_table()
 	return list(
 	"s" = list("name" = "steel vehicle frame", "path" = /obj/structure/vehicleparts/frame, "cost" = list("steel" = 2)),
@@ -45,6 +47,7 @@ var/global/list/vehicle_draught_frames = vehicle_draught_frames_table()
 
 // What runs under a frame. Only the four corners' are fitted.
 var/global/list/vehicle_draught_movers = vehicle_draught_movers_table()
+/// Returns the table of mover types (wheels, tracks) a draught can use.
 /proc/vehicle_draught_movers_table()
 	return list(
 	"W" = list("name" = "rubber wheel", "path" = /obj/structure/vehicleparts/movement, "cost" = list("steel" = 1)),
@@ -54,6 +57,7 @@ var/global/list/vehicle_draught_movers = vehicle_draught_movers_table()
 // What can stand on a frame. "E" is the sheet's own engine. "crew" is how
 // many people the part seats; "with" are paths that stand with it.
 var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
+/// Returns the table of parts a draught can place on its frames.
 /proc/vehicle_draught_parts_table()
 	return list(
 	"E" = list("name" = "engine", "path" = /obj/structure/engine/internal),
@@ -72,6 +76,7 @@ var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
 // The engines the engine maker makes (engines.dm): steel per 1000 cc, the
 // sizes it allows and what each burns.
 var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
+/// Returns the table of engine types a draught can use, with size limits and fuels.
 /proc/vehicle_draught_engines_table()
 	return list(
 	"gasoline" = list("name" = "4-stroke gasoline engine", "path" = /obj/structure/engine/internal/gasoline, "steel" = 50, "min" = 80, "max" = 30000, "fuels" = list("gasoline")),
@@ -103,13 +108,16 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	if (!set_size(new_width, new_length))
 		set_size(axis == "plane" ? 3 : 2, axis == "plane" ? 4 : 3)
 
+/// Returns the cell at col, row of the draught, or null.
 /datum/vehicle_draught/proc/cell(col, row)
 	return cells["[col],[row]"]
 
+/// Returns TRUE when the draught is an aircraft.
 /datum/vehicle_draught/proc/plane()
 	return axis == "plane"
 
 // TRUE when a vehicle on this axis may be width by length.
+/// Returns TRUE when w by l is a valid size for this draught.
 /datum/vehicle_draught/proc/size_allowed(w, l)
 	if (!isnum(w) || !isnum(l) || w != round(w) || l != round(l))
 		return FALSE
@@ -119,6 +127,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // Resizes the sheet, keeping what is drawn on the tiles it keeps. New tiles
 // get the axis's first frame.
+/// Resizes the draught to w by l, keeping the cells that still fit. Returns FALSE when the size is not allowed.
 /datum/vehicle_draught/proc/set_size(w, l)
 	if (!size_allowed(w, l))
 		return FALSE
@@ -134,6 +143,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return TRUE
 
 // Changes the axis, swapping frames the new axis cannot take for its own.
+/// Changes the draught's axis type. Returns FALSE when new_axis is unknown.
 /datum/vehicle_draught/proc/set_axis(new_axis)
 	var/list/A = vehicle_draught_axes[new_axis]
 	if (!A)
@@ -151,6 +161,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 			C[1] = A["frames"][1]
 	return TRUE
 
+/// Sets the draught's engine type and displacement. Returns FALSE when they are out of range.
 /datum/vehicle_draught/proc/set_engine(new_engine, new_cc)
 	var/list/E = vehicle_draught_engines[new_engine]
 	if (!E || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
@@ -160,6 +171,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return TRUE
 
 // A frame key, or null to leave the tile empty.
+/// Sets the frame at col, row. Returns FALSE when that frame is not allowed.
 /datum/vehicle_draught/proc/set_frame(col, row, frame)
 	var/list/C = cell(col, row)
 	var/list/A = vehicle_draught_axes[axis]
@@ -171,6 +183,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		C[3] = null
 	return TRUE
 
+/// Sets the mover at col, row, which needs a frame there. Returns TRUE on success.
 /datum/vehicle_draught/proc/set_mover(col, row, mover)
 	var/list/C = cell(col, row)
 	if (!C || (mover && (!vehicle_draught_movers[mover] || !C[1])))
@@ -178,6 +191,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	C[2] = mover
 	return TRUE
 
+/// Sets the part at col, row, which needs a frame there. Returns TRUE on success.
 /datum/vehicle_draught/proc/set_part(col, row, part)
 	var/list/C = cell(col, row)
 	if (!C || (part && (!vehicle_draught_parts[part] || !C[1])))
@@ -185,10 +199,12 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	C[3] = part
 	return TRUE
 
+/// Returns TRUE when col, row is one of the draught's four corners.
 /datum/vehicle_draught/proc/is_corner(col, row)
 	return (col == 1 || col == width) && (row == 1 || row == length)
 
 // The "col,row" keys of the tiles with this part (or mover, or frame) key.
+/// Returns the keys of the cells holding the given part.
 /datum/vehicle_draught/proc/part_cells(part)
 	. = list()
 	for (var/key in cells)
@@ -196,10 +212,12 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (C[3] == part)
 			. += key
 
+/// Returns how many cells hold the given part.
 /datum/vehicle_draught/proc/count_parts(part)
 	var/list/L = part_cells(part)
 	return L.len
 
+/// Returns the keys of the cells that hold fuel tanks.
 /datum/vehicle_draught/proc/tank_cells()
 	. = list()
 	for (var/key in cells)
@@ -208,6 +226,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (P && P["tank"])
 			. += key
 
+/// Returns how many cells have a frame.
 /datum/vehicle_draught/proc/frame_count()
 	. = 0
 	for (var/key in cells)
@@ -217,6 +236,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // The path a part key stands for on this sheet: its engine, or a pilot's
 // seat in a plane.
+/// Returns the object path built for the given part, or null.
 /datum/vehicle_draught/proc/part_path(part)
 	if (part == "E")
 		var/list/E = vehicle_draught_engines[engine]
@@ -226,6 +246,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/P = vehicle_draught_parts[part]
 	return P ? P["path"] : null
 
+/// Returns the display name of the given part.
 /datum/vehicle_draught/proc/part_name(part)
 	if (part == "E")
 		return "[cc]cc [engine_name()]"
@@ -234,17 +255,20 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/P = vehicle_draught_parts[part]
 	return P ? P["name"] : part
 
+/// Returns the display name of the draught's engine type.
 /datum/vehicle_draught/proc/engine_name()
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? E["name"] : engine
 
 // How much a part weighs on its frame, the way total_weight() counts it.
+/// Returns the weight an object path adds to a vehicle, from its size.
 /proc/vehicle_draught_path_weight(path)
 	if (!ispath(path, /obj))
 		return 0
 	var/obj/O = path
 	return initial(O.w_class) * 2
 
+/// Returns the weight of the given part, including any parts that come with it.
 /datum/vehicle_draught/proc/part_weight(part)
 	. = vehicle_draught_path_weight(part_path(part))
 	var/list/P = vehicle_draught_parts[part]
@@ -252,6 +276,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		for (var/path in P["with"])
 			. += vehicle_draught_path_weight(path)
 
+/// Returns how many crew the draught's parts seat.
 /datum/vehicle_draught/proc/crew()
 	. = 0
 	for (var/key in cells)
@@ -263,6 +288,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 // What it weighs empty, as the axis weighs it once assembled: the axis, and
 // each frame with what stands on it. Fitted wheels lie inside their frames
 // and weigh nothing.
+/// Returns the weight of the draught without crew.
 /datum/vehicle_draught/proc/weight()
 	var/list/A = vehicle_draught_axes[axis]
 	. = 5 + vehicle_draught_path_weight(A["path"])
@@ -275,11 +301,13 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (C[3])
 			. += part_weight(C[3])
 
+/// Returns the draught's weight including its crew.
 /datum/vehicle_draught/proc/crewed_weight()
 	return weight() + crew() * VEHICLE_DRAUGHT_CREW_WEIGHT
 
 // The most it can move: what the axis bears, and twice each engine's power
 // (a twin-engine plane's wing engines share the load).
+/// Returns the power its axis can carry.
 /datum/vehicle_draught/proc/axis_power()
 	var/list/A = vehicle_draught_axes[axis]
 	var/obj/structure/vehicleparts/axis/P = A["path"]
@@ -287,6 +315,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	if (plane() && width == 5)
 		. = max(., aircraft_twin_wing_load(length))
 
+/// Returns the power the chosen engine makes at its displacement.
 /datum/vehicle_draught/proc/engine_power()
 	var/list/E = vehicle_draught_engines[engine]
 	if (!E)
@@ -294,19 +323,23 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/obj/structure/engine/internal/P = E["path"]
 	return initial(P.maxpower) * cc / 1000
 
+/// Returns the power limit of the draught's engines, or 0 with none.
 /datum/vehicle_draught/proc/engine_limit()
 	var/engines = count_parts("E")
 	if (!engines)
 		return 0
 	return engine_power() * 2 * ((plane() && width == 5) ? min(engines, 3) : 1)
 
+/// Returns the lower of the axis power and the engine limit.
 /datum/vehicle_draught/proc/move_limit()
 	return min(axis_power(), engine_limit())
 
+/// Returns the steel the chosen engine costs at its displacement.
 /datum/vehicle_draught/proc/engine_steel()
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? -round(-E["steel"] * cc / 1000) : 0
 
+/// Returns the list of materials needed to build the whole draught.
 /datum/vehicle_draught/proc/costs()
 	. = list()
 	var/list/A = vehicle_draught_axes[axis]
@@ -325,6 +358,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 			var/list/P = vehicle_draught_parts[C[3]]
 			ship_draught_add_cost(., P["cost"])
 
+/// Returns the draught's costs as readable text.
 /datum/vehicle_draught/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -332,6 +366,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		parts += "[C[material]] [material]"
 	return english_list(parts)
 
+/// Returns a word naming the kind of vehicle the draught is, such as plane or tank.
 /datum/vehicle_draught/proc/kind_word()
 	if (plane())
 		return "plane"
@@ -344,13 +379,16 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return count_parts("H") ? "truck" : "car"
 
 // Why it could not be assembled as drawn; an empty list when it could.
+/// Returns the list of design errors that block building this draught.
 /datum/vehicle_draught/proc/problems()
 	return design_errors("vehicle_sheet", src)
 
 // Everything the checks find. The caller owns the report.
+/// Runs the vehicle sheet design checks and returns the report.
 /datum/vehicle_draught/proc/check_design()
 	return design_report("vehicle_sheet", src)
 
+/// Returns an HTML summary of the draught: kind, size, cost, weight, speed limit and check results.
 /datum/vehicle_draught/proc/summary_text()
 	var/list/A = vehicle_draught_axes[axis]
 	var/list/lines = list()
@@ -365,6 +403,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // ---- Design codes ----
 
+/// Returns the draught encoded as a shareable design code text.
 /datum/vehicle_draught/proc/to_code()
 	var/list/tiles = list()
 	for (var/row = 1, row <= length, row++)
@@ -374,6 +413,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return "C13CAR/1/[ship_draught_code_name(name)]/[axis]/[engine]/[cc]/[width]/[length]/[jointext(tiles, ";")]"
 
 // A sheet from a code, or null when the code is not a working vehicle code.
+/// Builds a draught from a design code. Returns null when the code is invalid.
 /proc/vehicle_draught_from_code(code)
 	var/list/F = design_code_fields(code, "CAR", DESIGN_CODE_CAR_MAX)
 	if (!F || F.len != 7)
@@ -408,6 +448,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 			return null
 	return D
 
+/// Returns text cleaned for use as a vehicle name, or vehicle when it is empty or not text.
 /proc/vehicle_draught_clean_name(text)
 	if (!istext(text))
 		return "vehicle"
@@ -419,6 +460,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // A sheet from rows of "frame mover part" triples, front row first, left
 // tile first; "." is none.
+/// Builds a draught from rows of cell codes with the given name, axis and engine.
 /proc/vehicle_draught_from_rows(new_name, new_axis, new_engine, new_cc, list/rows)
 	var/list/first = splittext(rows[1], " ")
 	var/datum/vehicle_draught/D = new(new_axis, first.len, rows.len)
@@ -434,6 +476,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns the list of example vehicle draughts.
 /proc/vehicle_draught_examples()
 	. = list()
 	. += vehicle_draught_from_rows("field car", "car", "gasoline", 2000, list("sWE sWT", "s.D s.C", "sW. sW."))
@@ -507,6 +550,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // Where the sheet's tile (col, row) lies when the frames' rectangle faces
 // facing, or null when the rectangle is not the sheet's size that way.
+/// Returns the turf this survey has for sheet cell col, row when facing the given way, or null if sizes differ.
 /datum/vehicle_survey/proc/sheet_turf(datum/vehicle_draught/D, col, row, facing)
 	var/along = (facing & (NORTH | SOUTH)) ? height : width
 	var/across = (facing & (NORTH | SOUTH)) ? width : height
@@ -525,6 +569,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return null
 
 // What the tile T lacks of the sheet's tile C, in words.
+/// Returns a list of what is missing at turf T compared with sheet cell C.
 /datum/vehicle_survey/proc/sheet_tile_lacks(datum/vehicle_draught/D, list/C, turf/T)
 	. = list()
 	var/obj/structure/vehicleparts/frame/F = T ? vehicle_assembly_frame(T, axis) : null
@@ -569,6 +614,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // How the frames compare with the clipped sheet: list(best facing or null,
 // lines of words).
+/// Compares the survey with draught D and returns the best match and what it still lacks.
 /datum/vehicle_survey/proc/against_sheet(datum/vehicle_draught/D)
 	var/list/lines = list()
 	var/best = null
@@ -604,12 +650,14 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return list(best, lines)
 
 // A tile in words, from the front left: "front row, 2nd from the left".
+/// Returns a readable description of where col, row lies on the sheet, such as front row, left.
 /proc/vehicle_draught_place(datum/vehicle_draught/D, col, row)
 	var/row_word = row == 1 ? "front row" : (row == D.length ? "back row" : "row [row] from the front")
 	var/col_word = col == 1 ? "left" : (col == D.width ? "right" : "[col][col == 2 ? "nd" : (col == 3 ? "rd" : "th")] from the left")
 	return "[row_word], [col_word]"
 
 // The clipped sheet's lines for the survey's report.
+/// Returns the lines describing what the survey lacks compared with its axis's clipped sheet.
 /datum/vehicle_survey/proc/sheet_lines()
 	var/datum/vehicle_draught/D = axis ? axis.clipped_sheet() : null
 	if (!D)
@@ -632,6 +680,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 // ---- Drawing a vehicle ----
 
 // The sheet of an assembled vehicle, or the reason it cannot be drawn.
+/// Returns a text or draught describing the lines of the assembled vehicle with axis A.
 /proc/vehicle_draught_survey(obj/structure/vehicleparts/axis/A)
 	if (!A || !A.components.len || A.ship)
 		return "Only an assembled land vehicle or plane can have its lines drawn."
@@ -691,6 +740,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // The sheet's part key for what stands on T, or null. The most telling part
 // wins: the engine, then a turret, a seat, a tank and a hold.
+/// Returns the part code for what stands on turf T, or null.
 /proc/vehicle_draught_part_on(datum/vehicle_draught/D, turf/T)
 	if (!T)
 		return null

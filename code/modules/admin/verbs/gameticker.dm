@@ -1,3 +1,4 @@
+/// Admin verb that clears the custom roundstart tip so a random one is used.
 /client/proc/reset_custom_roundstart_tip()
 	set name = "Reset Custom Roundstart Tip"
 	set category = "Fun"

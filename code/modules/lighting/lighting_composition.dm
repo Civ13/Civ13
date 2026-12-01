@@ -16,12 +16,14 @@
 
 // Missing masks alone are not evidence of fullbright policy. Failed or pending
 // dynamic lighting startup must remain dark rather than silently become white.
+/// Returns TRUE when this turf needs a fullbright cover because it has no lighting overlay and is unlit.
 /turf/proc/needs_fullbright_coverage()
 	if(lighting_overlay)
 		return FALSE
 	var/area/A = get_area(src)
 	return (A && !A.dynamic_lighting) || (map && map.zlevels_without_lighting.Find(z))
 
+/// Adds or removes this turf's fullbright cover to match whether it needs one.
 /turf/proc/sync_fullbright_coverage()
 	#if LIGHTING_COMPOSITION_V2
 	#ifndef OPENDREAM
@@ -39,6 +41,7 @@
 	#endif
 	#endif
 
+/// Syncs the fullbright cover on every turf in the world.
 /proc/sync_fullbright_coverage_world()
 	#if LIGHTING_COMPOSITION_V2
 	#ifndef OPENDREAM

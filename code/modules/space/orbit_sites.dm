@@ -78,19 +78,23 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 		chart = null
 	return ..()
 
+/// Returns the plane owner key for this site.
 /datum/chart_site/orbit/proc/owner()
 	return "site:[id]"
 
 // Builds the site on its plane.
+/// Builds the site's contents on plane z. Overridden by subtypes.
 /datum/chart_site/orbit/proc/build(z)
 	return
 
 // TRUE when what is left of the site is not worth keeping on the chart.
+/// Returns TRUE when the site has been used up. Overridden by subtypes.
 /datum/chart_site/orbit/proc/spent()
 	return FALSE
 
 // Loads the site onto a free plane. Returns null when it is there, else why
 // it is not.
+/// Loads the site onto a free plane and builds it. Returns a refusal text on failure, or null on success.
 /datum/chart_site/orbit/proc/load()
 	if (loaded)
 		return null
@@ -110,6 +114,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return null
 
 // A spacecraft lying off the site.
+/// Returns the spacecraft helm at this site's plane, or null.
 /datum/chart_site/orbit/proc/ship_here()
 	for (var/obj/structure/chart_helm/orbit/H in spacecraft_helms)
 		if (!QDELETED(H) && isturf(H.loc) && H.z == level)
@@ -124,6 +129,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 
 // Takes the site away: its plane is emptied and given back. FALSE when it
 // cannot be.
+/// Unloads the site and releases its plane when it can be unloaded. Returns TRUE when unloaded.
 /datum/chart_site/orbit/proc/unload()
 	if (!can_unload())
 		return FALSE
@@ -142,12 +148,14 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return TRUE
 
 // Keeps an eye on a loaded site until it has been taken away.
+/// Starts the periodic check on a loaded site. Returns TRUE when started.
 /datum/chart_site/orbit/proc/watch()
 	if (!loaded || look_timer)
 		return FALSE
 	look_timer = addtimer(CALLBACK(src, PROC_REF(look)), ORBIT_SITE_LOOK, TIMER_STOPPABLE)
 	return TRUE
 
+/// Periodic check that unloads the site after it has been idle for two checks. Returns TRUE when unloaded.
 /datum/chart_site/orbit/proc/look()
 	look_timer = 0
 	if (!loaded)
@@ -161,6 +169,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	watch()
 	return FALSE
 
+/// Returns the site's state as a list for saving.
 /datum/chart_site/orbit/proc/site_state()
 	return list("type" = "[type]", "id" = id, "name" = name, "x" = x, "y" = y, "seed" = seed, "level" = loaded ? level : 0, "charted" = charted ? 1 : 0, "visited" = visited ? 1 : 0)
 
@@ -216,6 +225,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 			hole.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
 
 // Salvage for one crate.
+/// Fills a derelict crate with random salvage using dice.
 /proc/orbit_derelict_fill(obj/structure/closet/crate/crate, datum/sea_dice/dice)
 	var/list/stacks = list(/obj/item/stack/material/steel = 20, /obj/item/stack/material/glass = 10, /obj/item/stack/material/electronics = 6, /obj/item/stack/material/copper = 10)
 	for (var/n = dice.cast(2), n > 0, n--)
@@ -258,6 +268,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	var/next_site = 1
 	var/sites_ready = FALSE
 
+/// Returns the orbit site with the given id, or null.
 /proc/orbit_site(id)
 	var/datum/chart/orbit/C = orbit_chart_made
 	if (!C || QDELETED(C))
@@ -268,6 +279,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return null
 
 // The token of a site, made when first asked for.
+/// Returns the chart token for site S, creating or moving it as needed.
 /datum/chart/orbit/proc/token_of(datum/chart_site/orbit/S)
 	if (!S.token)
 		S.token = new /datum/chart_token/station/site
@@ -280,6 +292,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 
 // A free spot for a new site: clear of the beacon, the stations and every
 // other site. list(x, y) or null.
+/// Returns a free chart spot as a list, away from the centre and other stations, or null.
 /datum/chart/orbit/proc/free_spot()
 	for (var/tries = 1, tries <= 200, tries++)
 		var/sx = rand(ORBIT_CHART_EDGE + 1, width - ORBIT_CHART_EDGE)
@@ -295,6 +308,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 			return list(sx, sy)
 	return null
 
+/// Adds a site of type path called site_name at a free chart spot. Returns it, or null.
 /datum/chart/orbit/proc/add_site(path, site_name)
 	var/list/spot = free_spot()
 	if (!spot)
@@ -310,6 +324,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	token_of(S)
 	return S
 
+/// Returns an unused site name from names with prefix.
 /datum/chart/orbit/proc/unused_name(list/names, prefix)
 	var/list/free = names.Copy()
 	for (var/datum/chart_site/orbit/S in sites)
@@ -319,6 +334,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return "[prefix][free.len ? pick(free) : "[pick(names)] [next_site]"]"
 
 // A fresh orbit: derelicts and asteroid fields scattered round the beacon.
+/// Creates the starting derelict and field sites. Returns the number of sites.
 /datum/chart/orbit/proc/seed_sites()
 	for (var/i = 1, i <= ORBIT_SITE_DERELICTS, i++)
 		add_site(/datum/chart_site/orbit/derelict, unused_name(orbit_derelict_names, "the derelict "))
@@ -327,6 +343,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return sites.len
 
 // A derelict that has been picked over is gone; another turns up.
+/// Replaces a used site old with a new derelict where applicable. Returns the new site, or null.
 /datum/chart/orbit/proc/replace_site(datum/chart_site/orbit/old)
 	var/path = old.type
 	qdel(old)
@@ -336,6 +353,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 
 // Makes the sites the first time the chart is used: from the registry's
 // text, or fresh.
+/// Loads the saved sites once, or seeds new ones when none are saved.
 /datum/chart/orbit/proc/ready_sites()
 	if (sites_ready)
 		return
@@ -344,6 +362,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	if (!R || !read_state(R.site_state))
 		seed_sites()
 
+/// Returns the state of all sites as JSON text.
 /datum/chart/orbit/proc/state_text()
 	var/list/all = list()
 	for (var/datum/chart_site/orbit/S in sites)
@@ -351,6 +370,7 @@ var/global/list/orbit_field_names = list("the Shoals", "the Gravel Bank", "the D
 	return json_encode(list("next" = next_site, "sites" = all))
 
 // FALSE when the text holds no sites.
+/// Loads sites from saved JSON text. Returns FALSE when the text is invalid.
 /datum/chart/orbit/proc/read_state(text)
 	if (!istext(text) || !length(text))
 		return FALSE

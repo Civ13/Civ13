@@ -37,6 +37,7 @@
 var/global/list/hueys = list()
 
 // The maps the Huey flies on.
+/// Returns TRUE when the current map supports the Huey helicopter.
 /proc/huey_map()
 	return map && (map.ID in list(MAP_HUE, MAP_ROAD_TO_DAK_TO, MAP_ONG_THAHN, MAP_COMPOUND))
 
@@ -355,6 +356,7 @@ var/global/list/hueys = list()
 	update_icon()
 
 // Turfs a soldier can stand on within r of T.
+/// Returns the list of clear turfs within radius r of turf T.
 /proc/huey_clear_turfs(turf/T, r)
 	. = list()
 	if (!T)
@@ -363,6 +365,7 @@ var/global/list/hueys = list()
 		if (huey_turf_clear(D))
 			. += D
 
+/// Returns TRUE when turf D is open, non-dense and not deep water.
 /proc/huey_turf_clear(turf/D)
 	if (!D || D.density || istype(D, /turf/floor/beach/water/deep))
 		return FALSE
@@ -372,6 +375,7 @@ var/global/list/hueys = list()
 	return TRUE
 
 // A place a Huey can set down: outdoors, clear ground around it.
+/// Returns TRUE when turf T is a clear outdoor spot a Huey can land on.
 /proc/huey_can_land(turf/T)
 	if (!T || !huey_turf_clear(T))
 		return FALSE
@@ -387,6 +391,7 @@ var/global/list/hueys = list()
 	return clear >= 7
 
 // The nearest landing spot to T within r tiles, or null.
+/// Returns the nearest valid Huey landing turf within r tiles of T, or null.
 /proc/huey_landing_near(turf/T, r = 12)
 	if (!T)
 		return null
@@ -399,6 +404,7 @@ var/global/list/hueys = list()
 	return null
 
 // Nine parts of the map, each with a place to set down: list(name = turf).
+/// Returns the named map zones a Huey can be sent to, with a turf for each.
 /proc/huey_zones()
 	. = list()
 	var/z = 1
@@ -416,6 +422,7 @@ var/global/list/hueys = list()
 				.[zone_name] = L
 
 // A soldier's signal smoke marks the landing zone for the next lift.
+/// Marks a landing zone near turf T for the marker's Huey and tells the faction. Returns TRUE on success.
 /proc/huey_mark_lz(turf/T, mob/living/human/marker)
 	var/obj/structure/huey/H = huey_of(marker ? marker.faction_text : AMERICAN)
 	if (!H)
@@ -432,6 +439,7 @@ var/global/list/hueys = list()
 	H.call_lift()
 	return TRUE
 
+/// Returns the Huey belonging to the given faction, or null.
 /proc/huey_of(faction)
 	for (var/obj/structure/huey/H in hueys)
 		if (H.faction == faction)
@@ -439,6 +447,7 @@ var/global/list/hueys = list()
 	return null
 
 // Puts the Huey on its pad near the American spawn, once per round.
+/// Places the American Huey on a landing pad near the late join spawn. Returns the Huey, or null.
 /proc/huey_deploy()
 	if (!huey_map() || huey_of(AMERICAN))
 		return null
@@ -549,6 +558,7 @@ var/global/list/hueys = list()
 		new /obj/effect/fire(T)
 	qdel(src)
 
+/// Places a replacement Huey for side on pad and notifies that faction. Returns the Huey, or null.
 /proc/huey_replace(turf/pad, side)
 	if (!pad || !huey_map() || huey_of(side))
 		return null
@@ -559,6 +569,7 @@ var/global/list/hueys = list()
 			to_chat(M, SPAN_NOTICE("<b>Radio:</b> \"A new Huey is on the pad.\""))
 	return H
 
+/// Gives human H a note about the Huey and deploys it if needed. Returns TRUE if given.
 /proc/huey_give_note(mob/living/human/H)
 	if (!istype(H) || !huey_map() || H.faction_text != AMERICAN)
 		return FALSE

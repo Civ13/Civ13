@@ -38,6 +38,7 @@
 		return
 	return ..()
 
+/// Has H climb up through an open cargo hatch above turf B. Returns TRUE when they climbed.
 /proc/hull_hold_try_climb(mob/living/human/H, turf/B)
 	if (!istype(H) || !B || H.loc != B)
 		return FALSE
@@ -50,6 +51,7 @@
 	return TRUE
 
 // The floor of a hull's hold filed on T, or null.
+/// Returns the hold plating cover on T, or null if T is not a hold floor with one.
 /proc/hull_hold_cover(turf/T)
 	if (!istype(T, /turf/floor/plating/ship_hold))
 		return null
@@ -59,20 +61,24 @@
 	return null
 
 // Ground a hold may be hollowed out of.
+/// Returns TRUE when T is ground a hold can be laid on, rock or deep water.
 /proc/hull_hold_ground(turf/T)
 	return istype(T, /turf/wall/rockwall) || istype(T, /turf/floor/beach/water/deep)
 
 // The turf type a hold floor gives back to its tile when the hold leaves it.
+/// Returns the turf type a hold was laid over, defaulting to rock wall.
 /proc/hull_hold_origin_path(origin)
 	var/path = istext(origin) ? text2path(origin) : origin
 	return ispath(path, /turf) ? path : /turf/wall/rockwall
 
+/// Returns the sea depth zone of T, or 0 if it is not sea layer terrain.
 /proc/hull_hold_terrain_zone(turf/T)
 	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = T
 	return istype(S) ? S.depth_zone : 0
 
 // Restore the ground under a hold and its existing seabed depth. Keep this
 // paired with the cover: a changed turf is otherwise recreated as shelf.
+/// Changes T back to its original terrain path and restores its sea zone.
 /proc/hull_restore_hold_terrain(turf/T, path, sea_zone)
 	T = T.ChangeTurf(path)
 	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = T
@@ -81,6 +87,7 @@
 
 // Hollows T and lays a hold floor of path on it. Returns the floor, or null
 // when T is not ground a hold may be hollowed out of.
+/// Lays hold plating of the given path over the ground at T, remembering the original terrain. Returns the plating or null.
 /proc/hull_hold_lay(turf/T, path = /obj/covers/steelplating/hold)
 	if (!T || !hull_hold_ground(T))
 		return null
@@ -93,10 +100,12 @@
 	return C
 
 // The level her hold lies on, or 0 where the map has none below her.
+/// Returns the level below the hull, or 0 if it is not placed.
 /datum/craft_body/built/proc/lower_z()
 	return placed() ? multiz_level_below(z) : 0
 
 // The tile below hull tile S when it is part of her hold.
+/// Returns the hold cell below turf S on level lz, or null if it has no hold floor.
 /datum/craft_body/built/proc/lower_deck_cell(turf/S, lz)
 	if (!S || !lz)
 		return null
@@ -104,6 +113,7 @@
 	return hull_hold_cover(L) ? L : null
 
 // Her hold: one entry per offset, the tile below it or null.
+/// Returns the hold cells below the hull's cells, with null for missing ones.
 /datum/craft_body/built/proc/lower_cells(list/above = null)
 	. = list()
 	var/lz = lower_z()
@@ -116,12 +126,14 @@
 	for (var/turf/S in above)
 		. += lower_deck_cell(S, lz)
 
+/// Returns the number of hold tiles below the hull.
 /datum/craft_body/built/proc/lower_tile_count()
 	. = 0
 	for (var/turf/L in lower_cells())
 		.++
 
 // Why a tile below the waterline cannot take a tile of her hold, or null.
+/// Returns the reason the hold cannot fit at D, or null when it can.
 /datum/craft_body/built/proc/lower_tile_refusal(turf/D)
 	if (!D)
 		return "the edge of the world"
@@ -155,6 +167,7 @@
 // left. lower_old and lower_new are her hold tiles before and after the move,
 // in offset order; the floors have not moved yet. Returns origin, which
 // after_hold_move() needs: turf -> the ground type and sea zone it had.
+/// Records the original terrain of the hold cells before the hull moves. Returns the origin lookup.
 /datum/craft_body/built/proc/before_hold_move(list/lower_old, list/lower_new)
 	. = list()
 	var/list/origin = .
@@ -172,6 +185,7 @@
 
 // After the hold floors moved: each takes the ground of its new tile, and the
 // tiles the hold left get theirs back.
+/// Restores terrain for the hold cells left behind and fits the origin terrain to the new hold cells after a move.
 /datum/craft_body/built/proc/after_hold_move(list/lower_old, list/lower_new, list/origin)
 	var/list/kept = list()
 	for (var/i = 1, i <= lower_new.len, i++)

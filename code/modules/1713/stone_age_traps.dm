@@ -28,17 +28,21 @@
 #define PIT_NOTICE_CHANCE 50 // walking, not running, feels the cover give
 #define PIT_ANIMAL_HOLD (15 MINUTES)
 
+/// Returns the current real time in minutes, used for trap timing.
 /proc/trap_now_minutes()
 	return round(world.realtime / 600)
 
+/// Converts a minutes value to text, rounded.
 /proc/trap_minutes_text(value)
 	return num2text(round(value), 12)
 
+/// Converts a stored minutes value, number or text, to a number. Returns 0 if invalid.
 /proc/trap_minutes(text_value)
 	var/value = istext(text_value) ? text2num(text_value) : text_value
 	return isnum(value) ? value : 0
 
 // Natural outdoor ground a snare, deadfall or pit can be set on.
+/// Returns TRUE when turf T is open ground where a trap can be set.
 /proc/trap_ground_ok(turf/T)
 	if (!istype(T, /turf/floor) || T.density)
 		return FALSE
@@ -48,6 +52,7 @@
 	return A && A.location == AREA_OUTSIDE
 
 // Shallow fresh running water: not deep, salty or frozen.
+/// Returns TRUE when turf T is suitable water for a fish weir.
 /proc/weir_water_ok(turf/T)
 	if (!istype(T, /turf/floor/beach/water) || T.density)
 		return FALSE
@@ -57,10 +62,12 @@
 	var/area/A = get_area(T)
 	return A && A.location == AREA_OUTSIDE
 
+/// Returns TRUE when A is outdoors during winter.
 /proc/trap_cold_season(atom/A)
 	var/area/AR = get_area(A)
 	return AR && AR.location == AREA_OUTSIDE && season == SEASON_WINTER
 
+/// Returns the trap structure on turf T, or null.
 /proc/trap_structure_on(turf/T)
 	return locate(/obj/structure/stone_age_trap) in T
 
@@ -377,6 +384,7 @@
 	flammable = TRUE
 	value = 2
 
+/// Returns the dig time of item I when used to dig a pit, or null if it cannot dig.
 /proc/pit_digging_tool(obj/item/I)
 	if (istype(I, /obj/item/weapon/plough/digging_stick))
 		return PIT_DIG_TIME_STICK
@@ -439,6 +447,7 @@
 	return 0
 
 // Whose pit it is: the digger's civilization, or their side on a team map.
+/// Returns the side that human H belongs to for pit traps, or null if H is not human.
 /proc/pit_side_of(mob/living/human/H)
 	if (!istype(H))
 		return null

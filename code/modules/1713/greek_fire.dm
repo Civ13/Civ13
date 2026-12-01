@@ -49,6 +49,7 @@
 	return ..()
 
 // Sets T burning with Greek fire, on land or water.
+/// Sets turf T alight with a fire effect, burning mobs standing there for damage. Returns the fire, or null if T cannot burn.
 /proc/greek_fire_ignite(turf/T, damage = 25)
 	if (!T || T.density || istype(T, /turf/floor/space))
 		return null

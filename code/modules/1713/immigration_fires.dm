@@ -34,6 +34,7 @@ var/global/list/immigration_fires = list()
 	return ..()
 
 // Only the mainland takes immigrants. A world outside any group is its own mainland.
+/// Returns TRUE when this server's region can host immigration.
 /proc/immigration_land()
 	return !shard_group.enabled || !shard_group.mainland || shard_group.region == shard_group.mainland
 
@@ -105,6 +106,7 @@ var/global/list/immigration_fires = list()
 	log_game("[key_name(user)] opened a signal fire to immigration at ([x],[y],[z]).")
 
 // label -> fire, for the lobby's starting place question.
+/// Returns a list of lobby choices for open immigration signal fires.
 /proc/immigration_fire_choices()
 	var/list/choices = list()
 	for (var/obj/structure/oven/fireplace/F in immigration_fires.Copy())
@@ -116,6 +118,7 @@ var/global/list/immigration_fires = list()
 	return choices
 
 // Any open fire of this faction: the Faction List marks it as recruiting.
+/// Returns TRUE when an open signal fire is calling immigrants for the given faction.
 /proc/immigration_faction_calling(faction)
 	for (var/obj/structure/oven/fireplace/F in immigration_fires.Copy())
 		if (F.immigration_faction == faction && F.immigration_open())
@@ -145,6 +148,7 @@ var/global/list/immigration_fires = list()
 
 // Where this lobby's new character starts if it chose a signal fire. The fire
 // is checked again here: if it is gone the player starts as usual.
+/// Returns the start turf for a lobby player's chosen immigration fire, or null.
 /proc/immigration_start_turf(mob/new_player/lobby)
 	if (!istype(lobby))
 		return null

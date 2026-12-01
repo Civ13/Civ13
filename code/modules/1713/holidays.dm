@@ -12,11 +12,13 @@
 	var/greeting = null
 	var/gives_gift = FALSE
 
+/// Returns TRUE when the given month and day fall within this holiday.
 /datum/holiday/proc/celebrated_on(month, day)
 	if (month != begin_month)
 		return FALSE
 	return day >= begin_day && day <= (end_day ? end_day : begin_day)
 
+/// Returns the greeting text for this holiday.
 /datum/holiday/proc/greet()
 	return greeting ? greeting : "Happy [name]!"
 
@@ -50,6 +52,7 @@
 	begin_day = 31
 	greeting = "Happy New Year's Eve!"
 
+/// Returns a holiday datum celebrated on the given month and day, or null.
 /proc/holiday_for_date(month, day)
 	for (var/path in subtypesof(/datum/holiday))
 		var/datum/holiday/H = new path
@@ -57,6 +60,7 @@
 			return H
 	return null
 
+/// Returns the holiday celebrated today by real time, or null.
 /proc/current_holiday()
 	return holiday_for_date(text2num(time2text(world.realtime, "MM")), text2num(time2text(world.realtime, "DD")))
 
@@ -65,6 +69,7 @@ var/global/list/holiday_gift_ckeys = list()
 
 // Greets the player once per connection and, on a gift holiday, gives each
 // player one gift per round.
+/// Greets this player with the holiday message once and may give them a holiday gift. Returns TRUE if greeted.
 /mob/living/human/proc/holiday_login(datum/holiday/H)
 	if (!H)
 		H = current_holiday()

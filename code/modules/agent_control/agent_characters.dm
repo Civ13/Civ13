@@ -48,6 +48,7 @@
 	var/list/seen // ref -> signature of the last observe's nearby rows, for change lists
 	var/seen_rev = 0
 
+/// Records a text message the character saw, keeping only the most recent ones.
 /datum/agent_character/proc/capture(message)
 	var/text = agent_plain_text(message)
 	if (!length(trim(text)))
@@ -59,6 +60,7 @@
 
 // A prompt (WWinput) the character could not answer from its step: what was asked
 // and what it took instead, so the agent can repeat the step with choose.
+/// Records a prompt shown to the character, with its title, text and choices.
 /datum/agent_character/proc/note_prompt(message, title, list/choices, kind, taken)
 	prompt_serial++
 	var/list/row = list("id" = prompt_serial, "time" = world.time, "title" = agent_plain_text("[title]"), "text" = copytext(agent_plain_text("[message]"), 1, 301))
@@ -78,6 +80,7 @@
 
 // A sound played near the character (playsound reaches clients only; this is
 // the agent's ear). label is the sound's name or file without folder and extension.
+/// Records a sound the character heard, with direction offset, volume and kind.
 /datum/agent_character/proc/hear_sound(turf/source, label, vol, kind)
 	var/turf/here = get_turf(body)
 	if (!here || !source)
@@ -93,6 +96,7 @@
 		sounds.Cut(1, 2)
 
 // What kind of sound a file is, from its folder: gunshot, explosion, animal, voice, footsteps or null.
+/// Returns the kind of a sound (footsteps, gunshot, explosion, animal, voice and so on) from its path.
 /proc/agent_sound_kind(requested, soundin)
 	var/path = lowertext("[requested] [soundin]")
 	if (findtext(path, "footstep"))
@@ -107,6 +111,7 @@
 		return "voice"
 	return null
 
+/// Returns a short label for a sound taken from its file name.
 /proc/agent_sound_label(requested, soundin)
 	var/text = istext(requested) ? requested : "[soundin]"
 	var/slash = findlasttext(text, "/")
@@ -118,6 +123,7 @@
 	return copytext(text, 1, 65)
 
 // Called by playsound() after it reached the clients in range.
+/// Lets every agent character in range of source hear a sound, unless deaf or excluded.
 /proc/agent_hear_sound(turf/source, requested, soundin, vol, extrarange, list/excluded)
 	if (!source || !vol || vol <= 0)
 		return
@@ -133,6 +139,7 @@
 		C.hear_sound(source, label, vol, kind)
 
 // Queue step "until": stop repeating once this holds.
+/// Returns TRUE when the stop condition of queue step is met (message heard, item held or amount reached).
 /datum/agent_character/proc/until_met(list/step)
 	var/list/until = step["until"]
 	if (!islist(until))
@@ -150,21 +157,25 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
 	if (handover_ckey)
 		return TRUE
 	return owner_agent == A.name
 
+/// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
 	if (!agent_characters.len || !M)
 		return null
 	return agent_characters[M]
 
+/// Removes deleted mobs from the agent character list.
 /datum/agent_control/proc/prune_characters()
 	for (var/mob/M in agent_characters.Copy())
 		if (QDELETED(M))
 			agent_characters -= M
 
+/// Returns the character record named in req, if agent A controls it. Fails otherwise.
 /datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req)
 	prune_characters()
 	var/mob/living/M = agent_resolve_target(req["character"])
@@ -174,6 +185,7 @@
 	C.last_driven = world.time
 	return C
 
+/// Returns the direction named by text. Fails if it is not a direction.
 /proc/agent_dir(text)
 	switch (lowertext("[text]"))
 		if ("north", "n", "up") return NORTH
@@ -187,6 +199,7 @@
 	agent_fail("bad_args", "dir must be north, south, east, west or a diagonal")
 
 // Late-join jobs open on this map, as the join menu would offer them.
+/// Returns the titles of jobs that agent characters can currently take on this map.
 /proc/agent_map_jobs()
 	. = list()
 	if (!job_master || !map)
@@ -201,6 +214,7 @@
 		. |= J.title
 
 // A stowed item by name: pockets, then bags and belts, then other worn things (not clothing in hands).
+/// Returns the carried item of H whose name matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
 	if (!length(wanted))
@@ -222,9 +236,11 @@
 			return I
 	return null
 
+/// Returns TRUE when title is a job agent characters may take.
 /proc/agent_job_allowed(title)
 	return title in agent_map_jobs()
 
+/// Agent action that spawns a new character for the agent, within its character limit.
 /datum/agent_control/proc/act_character_spawn(datum/agent_identity/A, list/req)
 	prune_characters()
 	var/owned = 0
@@ -308,6 +324,7 @@
 	audit(A, "character_spawn", "[M] ([agent_ref(M)], [M.type][job_title ? ", [job_title]" : ""]) at [at.x],[at.y],[at.z]")
 	return character_state(C)
 
+/// Agent action that lists the characters the agent controls.
 /datum/agent_control/proc/act_character_list(datum/agent_identity/A, list/req)
 	prune_characters()
 	adopt_travellers(A) // characters that arrived from another region (agent_travel.dm)
@@ -335,6 +352,7 @@
 	// Characters that left through a region gate, and where to follow them.
 	return list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
 
+/// Returns a list describing the character's state: health, hands, stance and status.
 /datum/agent_control/proc/character_state(datum/agent_character/C)
 	var/mob/living/M = C.body
 	var/list/out = agent_encode(M)
@@ -438,6 +456,7 @@
 // Injured limbs of a human, as an agent sees them (zone is the zone selector's name,
 // limb_name; organ_tag is "limb" for every external organ): on itself from the health doll, on
 // someone next to it from what examining them shows (bleeding, breaks, bandages).
+/// Returns rows describing the injured limbs of H: damage, bleeding, breaks and care state.
 /proc/agent_wound_rows(mob/living/human/H)
 	var/list/wounds = list()
 	for (var/obj/item/organ/external/E in H.organs)
@@ -460,6 +479,7 @@
 		wounds += list(row)
 	return wounds
 
+/// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/mob/living/M = C.body
@@ -682,11 +702,13 @@
 	return out
 
 // Actions a character can take, directly or from its queue.
+/// Returns the list of actions an agent character can perform.
 /proc/agent_character_actions()
 	return list("move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake")
 
 // Ticks until the character may take this action: the agent pacing plus the
 // mob's own click cooldown (next_move/next_click) and a speech spacing.
+/// Returns how many ticks the character must still wait before it can perform action.
 /datum/agent_character/proc/wait_for(action)
 	var/ready = world.time
 	if (action in list("move", "walk_to", "click", "use", "craft", "equip", "take", "drop", "board", "disembark", "drag", "verb", "throw", "topic", "drive", "screen"))
@@ -700,6 +722,7 @@
 		ready = max(ready, next_speech)
 	return max(0, ready - world.time)
 
+/// Agent action that performs one action for a character, failing if it is still on cooldown.
 /datum/agent_control/proc/act_character_act(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/action = lowertext("[req["do"]]")
@@ -713,6 +736,7 @@
 // One character action. Callers check wait_for() first. Clicks, use and
 // crafting can start timed work (do_after); a Topic reply must not sleep, so
 // direct calls run them in the background and the queue runs them in place.
+/// Performs one character action step for agent A and returns the result. Fails on unknown actions.
 /datum/agent_control/proc/perform_step(datum/agent_identity/A, datum/agent_character/C, list/req, from_queue = FALSE)
 	var/mob/living/M = C.body
 	// Topic calls have no usr; click, pull and emote paths read it as the actor.
@@ -939,12 +963,14 @@
 
 // Material stacks pick their recipe list for the user when the menu opens
 // (era, faction, race); do the same before reading or using it.
+/// Refreshes the recipe list of stack S for the person M.
 /proc/agent_refresh_recipes(obj/item/stack/S, mob/M)
 	var/obj/item/stack/material/MS = S
 	if (istype(MS) && MS.material && ishuman(M))
 		MS.recipes = MS.material.get_recipes_civs(M)
 
 // Recipes a held stack offers, as "title" or "group/title".
+/// Returns the recipe names of stack S with amounts, only buildable ones if buildable_only is set.
 /proc/agent_stack_recipes(obj/item/stack/S, buildable_only = FALSE)
 	. = list()
 	for (var/E in S.recipes)
@@ -961,6 +987,7 @@
 			break
 
 // Matches "title", "group/title" or either with the "(n)" cost suffix.
+/// Finds the recipe of stack S matching the wanted name. Returns the recipe position, or null.
 /proc/agent_find_recipe(obj/item/stack/S, wanted)
 	wanted = lowertext(trim(wanted))
 	var/paren = findtext(wanted, " (")
@@ -991,6 +1018,7 @@
 // Action queue. An agent submits a plan of steps; the server runs them in
 // order, waiting for each step's cooldown, so the agent need not poll per step.
 
+/// Agent action that queues, clears or cancels a character's list of actions.
 /datum/agent_control/proc/act_character_queue(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/list/steps = req["actions"]
@@ -1053,6 +1081,7 @@
 	return list("state" = "accepted", "request_id" = req["_request_id"], "queued" = added, "queue" = C.queue_state())
 
 // Validates a queued step up front so a typo fails the request, not step 7.
+/// Checks one queued action step and returns it in cleaned form. Fails if it is invalid.
 /datum/agent_control/proc/check_step(list/step)
 	if (!islist(step))
 		agent_fail("bad_args", "each action must be an object")
@@ -1136,6 +1165,7 @@
 			out[key] = step[key]
 	return out
 
+/// Returns the character's queue state: pending steps, running flag and results since the given id.
 /datum/agent_character/proc/queue_state(since = 0)
 	var/list/pending = list()
 	for (var/list/step in queue)
@@ -1146,6 +1176,7 @@
 			done += list(result)
 	return list("pending" = pending, "running" = queue_running ? TRUE : FALSE, "results" = done, "guard" = queue_guard)
 
+/// Records the result of a queued step, keeping results in id order.
 /datum/agent_character/proc/record(list/step, ok, detail)
 	var/list/receipt = list("state" = "completed", "request_id" = step["request_id"], "id" = step["id"], "do" = step["do"], "ok" = ok ? TRUE : FALSE, "detail" = detail, "time" = world.time)
 	// A cancelled suffix may finish before the running step returns. Keep id order.
@@ -1161,6 +1192,7 @@
 
 // Pending steps receive terminal receipts. A running game proc is not rolled back;
 // its result is cancelled after it returns, and it cannot repeat or revive a plan.
+/// Cancels the character's queued actions (all, or those of one request), recording detail as the reason.
 /datum/agent_character/proc/cancel_queue(detail, request_id)
 	if (!request_id || (queue_active && queue_active["request_id"] == request_id))
 		queue_generation++
@@ -1175,6 +1207,7 @@
 			kept += list(rest)
 	queue = kept
 
+/// Runs the character's queued actions one after another until the queue is empty or cancelled.
 /datum/agent_control/proc/run_queue(datum/agent_character/C)
 	if (C.queue_running)
 		return
@@ -1256,6 +1289,7 @@
 	C.queue_active = null
 	C.queue_running = FALSE
 
+/// Agent action that releases a character, handing it back to its player or optionally deleting it.
 /datum/agent_control/proc/act_character_release(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/mob/living/M = C.body
@@ -1276,6 +1310,7 @@
 // ---------------------------------------------------------------------------
 // Player opt-in. Added to clients only while handover is enabled.
 
+/// Player verb that lets a server AI agent play your character, or takes control back.
 /client/proc/toggle_agent_control()
 	set category = "OOC"
 	set name = "Toggle AI Control"
@@ -1309,12 +1344,14 @@
 	log_admin("AGENT handover: [key_name(src)] handed [M] ([agent_ref(M)]) to server agents.")
 	message_admins("[key_name_admin(src)] handed their character to server AI agents.")
 
+/// Gives or removes the AI control toggle verb for client C depending on server settings.
 /datum/agent_control/proc/update_handover_verbs(client/C)
 	if (allow_handover && agents.len)
 		C.verbs |= /client/proc/toggle_agent_control
 	else
 		C.verbs -= /client/proc/toggle_agent_control
 
+/// Startup hook that loads the agent settings and adds the spawn AI character verb to the admin fun verbs.
 /hook/startup/proc/agent_control_startup()
 	agent_control.reload()
 	admin_verbs_fun |= /client/proc/spawn_ai_character
@@ -1325,6 +1362,7 @@
 // character is spawned exactly as the agent's own character_spawn would, then
 // waits until an autopilot started with --watch for that agent picks it up.
 
+/// Admin verb that spawns a character for a server AI agent to play.
 /client/proc/spawn_ai_character()
 	set category = "Fun"
 	set name = "Spawn AI Character"
@@ -1392,6 +1430,7 @@
 #undef AGENT_CHARACTER_MESSAGES
 #undef AGENT_WATCH_WINDOW
 
+/// Returns a list describing item I for agents: name, stack amount and open container contents.
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()

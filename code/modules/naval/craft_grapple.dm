@@ -53,14 +53,17 @@
 	return ..()
 
 // How long cutting the lines takes: longer for every hook on them.
+/// Returns the time needed to cut the grappling lines, longer with more hooks.
 /datum/craft_grapple/proc/cut_time()
 	return GRAPPLE_CUT_TIME + hooks.len * GRAPPLE_HOOK_CUT_TIME
 
 // The other ship on the lines.
+/// Returns the other craft of the grapple: the caught craft for the thrower, or the thrower.
 /datum/craft_grapple/proc/other(datum/craft/C)
 	return C == thrower ? caught : thrower
 
 // Lets the lines go. by is the craft whose crew did it, or null.
+/// Releases the grappling lines, announcing who cast off or cut them, and starts the thrower's cooldown.
 /datum/craft_grapple/proc/release(datum/craft/by = null, mob/who = null)
 	var/datum/craft/A = thrower
 	var/datum/craft/B = caught
@@ -110,6 +113,7 @@
 	grapple.release(craft_at(get_turf(H)), H)
 
 // TRUE when this turf holds a real floor, not only boarding lines.
+/// Returns TRUE when T has a hull floor other than a boarding rope.
 /proc/hull_floor_in(turf/T)
 	for (var/obj/covers/C in T)
 		if (!istype(C, /obj/covers/repairedfloor/rope/boarding))
@@ -117,6 +121,7 @@
 	return FALSE
 
 // TRUE when a boarder can step onto this tile of the other ship.
+/// Returns TRUE when T is open enough to board across, with no solid fixed object on it.
 /datum/craft/proc/boardable(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -128,6 +133,7 @@
 // Where her lines would run to the other ship: list(gap, direction, turf of
 // hers, turf of the other's), or null when she is out of reach. The shortest
 // gap wins, and a tile a boarder can step onto beats one they cannot.
+/// Plans the grapple hooks and boarding path to the other craft. Returns the best plan, or null.
 /datum/craft/proc/grapple_plan(datum/craft/other)
 	var/turf/here = centre()
 	var/turf/there = other ? other.centre() : null
@@ -155,6 +161,7 @@
 	return best
 
 // Ships she could grapple now: label = craft.
+/// Returns the labelled list of crafts in range that this craft can grapple.
 /datum/craft/proc/grapple_candidates()
 	. = list()
 	var/turf/here = centre()
@@ -172,6 +179,7 @@
 		.[label] = C
 
 // Throws her lines. TRUE when they hold; FALSE with last_refusal set.
+/// Throws grappling lines to the other craft. Returns FALSE and records the refusal if she cannot.
 /datum/craft/proc/order_grapple(datum/craft/other, by_hand = FALSE)
 	if (!centre())
 		last_refusal = "she is not afloat"
@@ -221,6 +229,7 @@
 	return TRUE
 
 // Why she will not answer a sailing order while the lines hold, or null.
+/// Returns the refusal text if the craft is grappled and must cast off or cut first, otherwise null.
 /datum/craft/proc/grapple_refusal()
 	if (!grapple)
 		return null
@@ -228,6 +237,7 @@
 	return "The [name] is grappled to [other ? "the [name_of(other)]" : "another ship"]. [grapple.thrower == src ? "Cast off" : "Cut"] the grapple first."
 
 // The helm's grapple menu.
+/// Lets H cast off, cut or throw grappling lines at the station at.
 /datum/craft/proc/grapple_menu(mob/living/human/H, atom/at)
 	if (!istype(H) || QDELETED(at))
 		return

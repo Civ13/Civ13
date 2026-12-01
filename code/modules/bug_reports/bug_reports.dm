@@ -32,11 +32,13 @@ var/global/datum/bug_report_queue/bug_reports = new
 	var/screenshot // file name in data/bug_reports/screens, or null
 	var/screenshot_url // the uploaded copy, so a retry does not upload it again
 
+/// Returns this report's fields as a list for saving.
 /datum/bug_report/proc/to_list()
 	return list("id" = id, "ckey" = ckey, "reporter" = reporter, "title" = title, "what" = what, "steps" = steps, "expected" = expected,
 		"context" = context, "filed_at" = filed_at, "state" = state == "filing" ? "pending" : state, "last_error" = last_error,
 		"screenshot" = screenshot, "screenshot_url" = screenshot_url)
 
+/// Loads this report from saved list L. Returns FALSE when L is malformed.
 /datum/bug_report/proc/from_list(list/L)
 	if (!islist(L) || !isnum(L["id"]) || !istext(L["ckey"]) || !istext(L["title"]))
 		return FALSE
@@ -63,6 +65,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	var/filed = 0
 	var/rejected = 0
 
+/// Loads the saved report queue once, on first use.
 /datum/bug_report_queue/proc/ensure_loaded()
 	if (loaded)
 		return
@@ -82,6 +85,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	catch(var/exception/e)
 		log_admin("Bug reports: [BUG_REPORT_QUEUE_FILE] could not be read ([e]); starting an empty queue.")
 
+/// Writes the pending reports to disk.
 /datum/bug_report_queue/proc/save()
 	var/list/out = list()
 	for (var/id in reports)
@@ -91,6 +95,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 		fdel(BUG_REPORT_QUEUE_FILE)
 	text2file(json_encode(list("next_id" = next_id, "reports" = out)), BUG_REPORT_QUEUE_FILE)
 
+/// Returns how many reports from the given ckey are still pending.
 /datum/bug_report_queue/proc/pending_for(ckey)
 	. = 0
 	for (var/id in reports)
@@ -99,6 +104,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 			.++
 
 // Why this player cannot file a report now, or null.
+/// Returns the reason client C may not file a report right now, or null when allowed.
 /datum/bug_report_queue/proc/refusal(client/C)
 	if (!C)
 		return "No client."
@@ -107,6 +113,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	return refusal_for(C.ckey)
 
 // The limits every reporter shares, players and agent characters alike.
+/// Returns the reason the key may not file another report (queue full, too many pending), or null.
 /datum/bug_report_queue/proc/refusal_for(key)
 	ensure_loaded()
 	if (reports.len >= BUG_REPORT_PENDING_MAX)
@@ -119,6 +126,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	return null
 
 // Round details that help reproduce a bug. No IP, computer ID or other private data.
+/// Returns a list of context details (server, map, round state and the like) attached to a report from M.
 /datum/bug_report_queue/proc/context_for(mob/M, client/C)
 	var/list/L = list()
 	L["Server"] = config && config.server_name ? config.server_name : world.name
@@ -142,11 +150,13 @@ var/global/datum/bug_report_queue/bug_reports = new
 	L["Reported at"] = "[time2text(world.realtime, "YYYY-MM-DD hh:mm")] (server time)"
 	return L
 
+/// Files a bug report from client C with the given text and optional picture.
 /datum/bug_report_queue/proc/add(client/C, title, what, steps, expected, icon/picture)
 	return add_from(C.ckey, C.ckey, key_name(C), C.mob, C, title, what, steps, expected, picture)
 
 // key and reporter as on /datum/bug_report; who is the admin log's name for them. picture is
 // the reporter's screen (bug_report_capture), or null.
+/// Files a bug report for key with the given text, picture and context. Returns the new report.
 /datum/bug_report_queue/proc/add_from(key, reporter, who, mob/M, client/C, title, what, steps, expected, icon/picture)
 	ensure_loaded()
 	var/datum/bug_report/R = new
@@ -172,27 +182,33 @@ var/global/datum/bug_report_queue/bug_reports = new
 			to_chat(X, notice)
 	return R
 
+/// Sends message to the player with the given ckey if they are connected.
 /proc/bug_report_notify(ckey, message)
 	var/client/C = directory[ckey]
 	if (C)
 		to_chat(C, message)
 
+/// Returns the configured GitHub repository when valid, otherwise null.
 /datum/bug_report_queue/proc/github_repo()
 	return config && bug_report_repo_valid(config.bug_report_github_repo) ? config.bug_report_github_repo : null
 
+/// Returns a list of the issue title and body for report R, with optional overrides.
 /datum/bug_report_queue/proc/issue_text(datum/bug_report/R, title, admin_note, screenshot)
 	return list(bug_report_issue_title(title ? title : R.title), bug_report_issue_body(R.reporter, R.what, R.steps, R.expected, R.context, admin_note, screenshot))
 
 // Read only while filing; see the note at the top of this file.
+/// Returns the configured GitHub credential, or null when none is set.
 /datum/bug_report_queue/proc/read_token()
 	if (!fexists("config/config.txt"))
 		return null
 	return bug_report_token_from_lines(file2list("config/config.txt"))
 
+/// Returns TRUE when a GitHub credential is configured.
 /datum/bug_report_queue/proc/token_configured()
 	return !!read_token()
 
 // attach: put the reporter's screenshot on the issue (uploaded to BUG_REPORT_SCREENSHOT_REPO).
+/// Approves report R and files it as a GitHub issue, then notifies the reporter.
 /datum/bug_report_queue/proc/approve(datum/bug_report/R, admin_ckey, title, admin_note, attach = FALSE)
 	set waitfor = FALSE
 	if (!R || R.state == "filing")
@@ -238,6 +254,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	bug_report_notify(admin_ckey, "<span class='warning'>Bug report #[R.id] could not be filed: [html_encode(R.last_error)]. It is still in the queue; try again or use the prefilled GitHub form.</span>")
 
 // list("url" = issue page or null, "status" = HTTP status, "error" = text)
+/// Posts a new issue with the given title, body and labels to repo.
 /datum/bug_report_queue/proc/post_issue(repo, token, title, body, list/labels)
 	var/list/payload = list("title" = title, "body" = body)
 	if (labels.len)
@@ -251,6 +268,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 
 // One GitHub API call. list("status" = HTTP status or 0, "answer" = decoded JSON or null,
 // "error" = text for anything but a 2xx answer).
+/// Sends a GitHub API request with the given method, url and JSON payload. Returns the response.
 /proc/github_request(method, url, token, list/payload)
 	var/datum/http_request/H = new
 	H.prepare(method, url, json_encode(payload), list(
@@ -285,6 +303,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	return list("status" = status, "answer" = answer, "error" = "GitHub answered [status]: [message]")
 
 // shot as in issue_text: "server" keeps the picture file for the developers to ask for.
+/// Finishes report R: removes it from the queue, logs the outcome and notifies the reporter.
 /datum/bug_report_queue/proc/finish(datum/bug_report/R, admin_ckey, url, outcome, shot)
 	reports -= "[R.id]"
 	if (shot != "server")
@@ -295,6 +314,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	message_admins("Bug report #[R.id] approved by [admin_ckey]: [html_encode(outcome)]")
 	bug_report_notify(R.ckey, "<span class='notice'>Thank you! An admin approved your bug report \"[html_encode(R.title)]\"[url ? ": <a href='[url]'>[url]</a>" : " and passed it to the developers"].</span>")
 
+/// Rejects report R with a reason, removes it from the queue and tells the reporter.
 /datum/bug_report_queue/proc/reject(datum/bug_report/R, admin_ckey, reason)
 	if (!R || R.state == "filing")
 		return
@@ -307,6 +327,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	message_admins("Bug report #[R.id] rejected by [admin_ckey].")
 	bug_report_notify(R.ckey, "<span class='notice'>An admin closed your bug report \"[html_encode(R.title)]\" without filing it[length(reason) ? ": [html_encode(reason)]" : "."]</span>")
 
+/// Returns the HTML of the admin bug report panel.
 /datum/bug_report_queue/proc/panel_html()
 	ensure_loaded()
 	var/list/H = list("<html><head><title>Bug Reports</title></head><body>")
@@ -339,6 +360,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	H += "</body></html>"
 	return jointext(H, "")
 
+/// Shows the bug report panel to user if they have admin rights.
 /datum/bug_report_queue/proc/show_panel(mob/user)
 	if (!user || !check_rights(R_ADMIN, TRUE, user))
 		return
@@ -396,6 +418,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 			reject(R, admin_ckey, reason)
 	show_panel(usr) // approve() returns at its first wait, so a report being filed shows as filing
 
+/// Player verb: send a bug report to the admins, who can pass it to the developers on GitHub.
 /client/verb/report_bug()
 	set category = "Help!"
 	set name = "Report Bug"
@@ -434,6 +457,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 	player_activity.feature_used(src, "bug_report")
 	to_chat(src, "<span class='notice'>Bug report #[R.id] sent. An admin will review it; your BYOND key, the map, round and your location[R.screenshot ? " and a picture of your screen" : ""] are attached. You will hear back here if you are online.</span>")
 
+/// Admin verb: review in-game bug reports and file them as GitHub issues.
 /client/proc/bug_reports_panel()
 	set category = "Admin"
 	set name = "Bug Reports"

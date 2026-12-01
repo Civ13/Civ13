@@ -12,11 +12,13 @@
 
 // What may lie under a stored vehicle's footprint: roads, runways, floors
 // laid as covers and stains. Nothing a player could leave as cargo.
+/// Returns TRUE when O is ground cover that does not block a storage bay.
 /proc/vehicle_storage_ground(atom/movable/O)
 	if (istype(O, /obj/covers))
 		return !O.density
 	return istype(O, /obj/effect/decal/cleanable)
 
+/// Returns the list of turfs forming the storage bay of structure S.
 /proc/vehicle_storage_bay(obj/structure/S)
 	var/list/bay = list()
 	if (!S || !isturf(S.loc))
@@ -28,10 +30,12 @@
 				bay += T
 	return bay
 
+/// Returns TRUE when vehicle A is an aircraft.
 /proc/vehicle_storage_is_aircraft(obj/structure/vehicleparts/axis/A)
 	return istype(A, /obj/structure/vehicleparts/axis/aircraft)
 
 // Vehicles of the requested kind whose whole turning square sits in the bay.
+/// Returns the parked vehicles or aircraft found in the storage bay of S.
 /proc/vehicle_storage_parked(obj/structure/S, aircraft)
 	var/list/bay = vehicle_storage_bay(S)
 	var/list/found = list()
@@ -50,6 +54,7 @@
 	return found
 
 // Every object in the roots and their nested contents.
+/// Returns the objects contained in roots, up to a limit.
 /proc/vehicle_storage_objects(list/roots)
 	var/list/result = list()
 	var/list/queue = roots.Copy()
@@ -64,6 +69,7 @@
 				queue += child
 	return result
 
+/// Returns the display label of vehicle A, with its registration number if it has one.
 /proc/vehicle_storage_label(obj/structure/vehicleparts/axis/A)
 	var/label = A.name
 	if (A.reg_number)
@@ -71,6 +77,7 @@
 	return label
 
 // Decoded entry or null; the record itself is validated again by decode.
+/// Parses a stored vehicle entry from text. Returns the entry, or null if invalid.
 /proc/vehicle_storage_entry(text)
 	if (!istext(text) || length(text) > 600000)
 		return null
@@ -85,6 +92,7 @@
 		return null
 	return entry
 
+/// Returns TRUE when H holds the key for the stored vehicle record.
 /proc/vehicle_storage_key_held(mob/living/human/H, list/record)
 	var/list/nodes = record["nodes"]
 	if (!islist(nodes) || !nodes.len || !islist(nodes[1]))
@@ -98,6 +106,7 @@
 	return FALSE
 
 // Encodes the parked vehicle into stored and removes it from the world.
+/// Stores a vehicle into structure S for H if there is capacity. Returns FALSE when full or refused.
 /proc/vehicle_storage_store(obj/structure/S, list/stored, capacity, aircraft, mob/living/human/H)
 	var/noun = aircraft ? "aircraft" : "vehicle"
 	if (stored.len >= capacity)
@@ -154,6 +163,7 @@
 	return TRUE
 
 // Rebuilds stored[index] in the bay and drops it from stored.
+/// Retrieves the stored vehicle at index from structure S for H. Returns null if invalid.
 /proc/vehicle_storage_retrieve(obj/structure/S, list/stored, index, mob/living/human/H)
 	if (index < 1 || index > stored.len)
 		return null
@@ -194,6 +204,7 @@
 	to_chat(H, SPAN_NOTICE("You roll [entry["name"]] out of \the [S]."))
 	return A
 
+/// Returns the list of names of the stored vehicles.
 /proc/vehicle_storage_names(list/stored)
 	var/list/names = list()
 	for (var/i in 1 to stored.len)

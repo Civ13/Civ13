@@ -13,6 +13,7 @@
 	layer = 21
 	plane = HUD_PLANE
 
+/// Returns the current season as display text.
 /proc/location_blurb_season()
 	var/text = "[season]"
 	if (!length(text))
@@ -21,6 +22,7 @@
 		text = capitalize(lowertext(text))
 	return text
 
+/// Returns the location blurb text for area A, including time, season and age.
 /proc/location_blurb_text(area/A)
 	var/list/first = list()
 	if (time_of_day)
@@ -45,6 +47,7 @@
 	return jointext(lines, "\n")
 
 // Shows the blurb once per client and character; a reconnect shows it again.
+/// Shows this human a location blurb on screen. Returns FALSE if it was already shown.
 /mob/living/human/proc/show_location_blurb()
 	if (!client || client.location_blurb_mob == src)
 		return FALSE
@@ -55,6 +58,7 @@
 	play_location_blurb(client, text)
 	return TRUE
 
+/// Plays the location blurb text on client C for the given duration.
 /proc/play_location_blurb(client/C, text, duration = 5 SECONDS)
 	set waitfor = FALSE
 	if (!C)

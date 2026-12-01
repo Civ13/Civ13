@@ -109,6 +109,7 @@
 
 // Armour forged from graded stock: blows by one factor, bullets and arrows by
 // another. A grade never lowers armour and never lifts it past the cap.
+/// Grades forged armor C from the metal stock used to make it. Returns FALSE if either is invalid.
 /proc/grade_forged_armor(obj/item/clothing/C, obj/item/stack/material/stock)
 	if (!istype(C) || !istype(stock) || !C.armor)
 		return FALSE
@@ -149,6 +150,7 @@
 	stacktype = type
 
 // How many of a blown firing's sponge iron come out steely.
+/// Returns how many of the given number of sponge pieces turn into steely blooms, by chance.
 /proc/steely_bloom_count(sponge)
 	. = 0
 	for (var/i in 1 to sponge)

@@ -22,10 +22,12 @@ var/global/sea_cell_margin = SEA_CELL_MARGIN
 var/global/sea_home_span = SEA_HOME_SPAN
 
 // TRUE on an open-sea world (the map, not the shard kind, so fixtures work).
+/// Returns TRUE when the current map is the open sea map.
 /proc/open_sea_world()
 	return istype(map, /obj/map_metadata/nomads/open_sea)
 
 // The level the sea is on.
+/// Returns the z level of the open sea.
 /proc/open_sea_level()
 	return 2
 
@@ -60,18 +62,22 @@ var/global/sea_home_span = SEA_HOME_SPAN
 
 // ---------------------------------------------------------------- cells
 
+/// Returns the number of sea cells across the map.
 /proc/sea_cells_across()
 	return round(world.maxx / sea_cell_pitch)
 
+/// Returns the number of sea cells down the map.
 /proc/sea_cells_down()
 	return round(world.maxy / sea_cell_pitch)
 
+/// Returns the total number of sea cells.
 /proc/sea_cell_count()
 	return sea_cells_across() * sea_cells_down()
 
 // The block of cells that is the home waters, as columns and rows from 0:
 // list(c1, r1, c2, r2). SEA_HOME_SPAN cells on a side round the middle cell,
 // as far as the grid goes.
+/// Returns the bounding block of cells that make up the home waters, as column and row ranges.
 /proc/sea_home_block()
 	var/across = sea_cells_across()
 	var/down = sea_cells_down()
@@ -81,6 +87,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 	return list(max(0, column - reach), max(0, row - reach), min(across - 1, column + reach), min(down - 1, row + reach))
 
 // TRUE when cell n is part of the home waters.
+/// Returns TRUE when cell n lies in the home waters block.
 /proc/sea_cell_is_home(n)
 	if (!isnum(n) || n < 1 || n > sea_cell_count())
 		return FALSE
@@ -92,6 +99,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 // The whole square of cell n, tide race and all: list(x1, y1, x2, y2). The
 // home waters are one cell, numbered as their middle; the other cells of
 // their block have no square of their own.
+/// Returns the outer tile box of cell n, or null when n is invalid.
 /proc/sea_cell_outer(n)
 	if (!isnum(n) || n < 1 || n > sea_cell_count())
 		return null
@@ -105,6 +113,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 	return list(column * sea_cell_pitch + 1, row * sea_cell_pitch + 1, (column + 1) * sea_cell_pitch, (row + 1) * sea_cell_pitch)
 
 // The water of cell n inside its tide race: list(x1, y1, x2, y2).
+/// Returns the inner tile box of cell n, inside its margin, or null.
 /proc/sea_cell_box(n)
 	var/list/B = sea_cell_outer(n)
 	if (!B)
@@ -112,6 +121,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 	return list(B[1] + sea_cell_margin, B[2] + sea_cell_margin, B[3] - sea_cell_margin, B[4] - sea_cell_margin)
 
 // The cell a tile lies in, on the sea level or under it, or 0.
+/// Returns the cell number that turf T lies in, or 0.
 /proc/sea_cell_of(turf/T)
 	if (!T || T.z > open_sea_level())
 		return 0
@@ -124,16 +134,19 @@ var/global/sea_home_span = SEA_HOME_SPAN
 		return sea_home_cell()
 	return row * sea_cells_across() + column + 1
 
+/// Returns the turf at the centre of cell n, or null.
 /proc/sea_cell_centre(n)
 	var/list/B = sea_cell_outer(n)
 	return B ? locate(round((B[1] + B[3]) / 2), round((B[2] + B[4]) / 2), open_sea_level()) : null
 
 // The cell of the home waters: the middle of the grid.
+/// Returns the number of the home cell.
 /proc/sea_home_cell()
 	var/across = sea_cells_across()
 	return round(sea_cells_down() / 2) * across + round(across / 2) + 1
 
 // TRUE when the tile is part of a tide race (or off the grid).
+/// Returns TRUE when the tile at x, y belongs to a tide race.
 /proc/sea_tide_race_at(x, y)
 	var/px = (x - 1) % sea_cell_pitch
 	var/py = (y - 1) % sea_cell_pitch
@@ -149,6 +162,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 
 // Lays the tide races of the sea level. The compiled map already has them;
 // this is for a map that does not and for fixtures. Returns the tiles changed.
+/// Lays tide race water on all race tiles of the sea. Returns the number laid.
 /proc/open_sea_lay_races()
 	. = 0
 	var/z = open_sea_level()
@@ -163,6 +177,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 
 // TRUE when a trail to other lands can leave from this tile: dry ground of
 // the home island, at the shore (persistence/region_trails.dm).
+/// Returns TRUE when turf T is a landing tile beside salt water in the home cell.
 /proc/open_sea_landing_at(turf/T)
 	if (!T || T.z != open_sea_level() || sea_cell_of(T) != sea_home_cell() || istype(T, /turf/floor/beach/water))
 		return FALSE
@@ -172,6 +187,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 	return FALSE
 
 // Every craft with a body in cell n.
+/// Returns the list of crafts whose origin lies in cell n.
 /proc/sea_crafts_in(n)
 	. = list()
 	crafts_prune()
@@ -181,6 +197,7 @@ var/global/sea_home_span = SEA_HOME_SPAN
 			. += C
 
 // The first living or logged-in character in cell n, on the sea or under it.
+/// Returns a living or connected human in cell n, or null.
 /proc/sea_person_in(n)
 	for (var/mob/living/human/H in human_mob_list)
 		if ((H.stat != DEAD || H.client) && sea_cell_of(get_turf(H)) == n)
@@ -216,6 +233,7 @@ var/global/obj/structure/sea_registry/sea_registry = null
 /obj/structure/sea_registry/ex_act(severity)
 	return
 
+/// Returns the sea registry object, finding it if needed, or null off the open sea.
 /proc/sea_get_registry()
 	if (!open_sea_world())
 		return null
@@ -345,6 +363,7 @@ var/global/obj/structure/sea_registry/sea_registry = null
 var/global/datum/plane_pool/sea/sea_pool_made = null
 
 // The pool of this open-sea world, or null off one.
+/// Returns the sea plane pool, creating it on first use, or null off the open sea.
 /proc/sea_pool()
 	if (!open_sea_world())
 		return null
@@ -355,6 +374,7 @@ var/global/datum/plane_pool/sea/sea_pool_made = null
 // Called once the map is up: lays the tide races a map lacks and builds the
 // home island the first time (while the middle of the home waters is still
 // open sea).
+/// Prepares the open sea at round start: registry, tide races and the home waters. Returns TRUE when done.
 /proc/open_sea_prepare()
 	if (!open_sea_world())
 		return FALSE

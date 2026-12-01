@@ -14,6 +14,7 @@
 #define ICE_HOLE_BLOCKS 4 // blocks one hole gives before it is too wide to stand at
 
 // Ticks to cut a hole with W, or 0 when it cannot cut ice.
+/// Returns the time to cut an ice hole with tool W, or 0 if the tool cannot.
 /proc/ice_hole_tool_delay(obj/item/W)
 	if (is_tool(W, TOOL_PICKAXE) || is_tool(W, TOOL_HATCHET))
 		return 80
@@ -21,6 +22,7 @@
 		return 120
 	return 0
 
+/// Has human H cut a fishing hole in ice turf T with item W. Harm intent breaks the tile instead.
 /proc/ice_hole_cut(turf/floor/beach/water/ice/T, obj/item/W, mob/living/human/H)
 	if (H.a_intent == I_HARM)
 		ice_break(T, W, H) // harm intent breaks the whole tile (ice_breaking.dm)

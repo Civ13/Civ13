@@ -4,6 +4,7 @@
 // it, void a motion or a revolt petition, or set its government by hand.
 // Every act needs a reason and is logged here and by the coordinator.
 
+/// Admin verb to review every nation's government and freeze it, void a motion or revolt, or set its government.
 /datum/admins/proc/nation_staff_panel()
 	set category = "Admin"
 	set name = "Nations"
@@ -70,6 +71,7 @@
 	to_chat(requester, SPAN_NOTICE("Sent. You will hear the answer when the lands next confer, within a few minutes."))
 
 // Fills body with a government and its head, from citizens online here.
+/// Asks requester which government to set for nation nid and fills body with the choice. Returns TRUE if chosen.
 /proc/nation_staff_pick_government(mob/requester, nid, list/body)
 	var/list/kinds = list()
 	for(var/kind in nation_government_info)
@@ -103,6 +105,7 @@
 		body["religion"] = copytext(H.religion, 1, 41)
 	return TRUE
 
+/// Returns an HTML report of nation nid: government, head, freeze state, motions and revolt.
 /proc/nation_staff_report(nid)
 	var/list/N = nation_registry[nid]
 	var/list/lines = list("<b>[html_encode(N["name"])]</b> ([nid])", nation_government_line(nid))

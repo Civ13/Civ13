@@ -1,5 +1,6 @@
 // Hands-on curriculum for the dedicated Tutorial region. Fixtures share the
 // workshop slot's existing bounds and teardown, never the live fallback.
+/// Sets up the printing practice lesson with a press, pen and paper. Returns the instruction text or an error text.
 /datum/practice_session/proc/setup_practice_paper(turf/supply, turf/worksite)
 	if (!supply || !worksite || supply.z != owner.room_z() || worksite.z != owner.room_z() || props["practice_press"] || !owns_workshop(supply) || !owns_rect(worksite, props["paved"]) || !tutorial_workshop_access(body, worksite))
 		return "This workshop is not available right now."
@@ -14,6 +15,7 @@
 
 // Called after the normal press publishes its result. Do not count inspecting
 // the press, copying blank stock, a canceled wait, or a different room's press.
+/// Marks the printing practice lesson complete when a trainee prints a written document on their practice press.
 /proc/tutorial_note_paper_copy(mob/actor, obj/structure/printingpress/press, obj/item/weapon/paper/original, obj/item/weapon/paper/result)
 	var/mob/living/human/practice/H = actor
 	if (!istype(H) || !H.practice || !press || H.practice.props["practice_press"] != press || H.practice.props["practice_paper_done"])
@@ -27,6 +29,7 @@
 
 // Both the simple paper editor and classified authoring write ordinary paper.
 // Its physical text may be blank when the canonical sections own the writing.
+/// Returns TRUE when paper P has any body text written on it.
 /proc/tutorial_paper_has_writing(obj/item/weapon/paper/P)
 	if (length(P.info))
 		return TRUE

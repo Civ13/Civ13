@@ -16,11 +16,13 @@
 // ============================================================
 
 // TRUE while a sealed suit with air keeps the outside out.
+/// Returns TRUE when this human is sealed against the outside, by a pressure suit.
 /mob/living/human/proc/sealed_against_outside()
 	return pressure_suit_sealed()
 
 // The temperature this ground imposes on someone standing in the open, or
 // null to keep the ordinary weather and climate temperature.
+/// Returns the temperature in Celsius this human feels at turf T outside, or null when there is no outside.
 /mob/living/human/proc/outside_temperature_c(turf/T)
 	if (!istype(T))
 		return null
@@ -37,6 +39,7 @@
 	return pressure_suit_temperature_c(ambient)
 
 // One breath on this ground. Returns TRUE when the air could not be breathed.
+/// Applies one step of outside exposure (air, cold and hazards) to this human at T. Returns FALSE when nothing happened.
 /mob/living/human/proc/outside_exposure_step(turf/T)
 	if (!istype(T) || stat == DEAD)
 		return FALSE

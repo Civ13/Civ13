@@ -80,6 +80,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // Where a crate handed to this character is set down: a clear tile beside
 // them, or the one they stand on when there is none.
+/// Sets down freight carried by H on a free neighbouring turf.
 /proc/freight_set_down(mob/H)
 	var/turf/here = get_turf(H)
 	for (var/d in cardinal)

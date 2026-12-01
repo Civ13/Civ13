@@ -29,9 +29,11 @@
 	var/tmp/air_edge_along = null
 
 // TRUE when planes in this world fly over linked map edges.
+/// Returns TRUE when flying across the map edge is enabled.
 /proc/air_edge_travel_on()
 	return sea_edge_travel_on()
 
+/// Returns the compass side name for direction dir.
 /proc/air_edge_side(dir)
 	switch (dir)
 		if (NORTH) return "north"
@@ -42,6 +44,7 @@
 
 // What lies over edge `side` of region `cur` at fraction f along it:
 // list(region, arrival side, fraction along the arrival edge), or null.
+/// Returns the next hop of an air route leaving region cur on the given side.
 /proc/air_edge_next(cur, side, f)
 	var/ocean = sea_edge_inset_ocean(cur)
 	if (ocean)
@@ -63,6 +66,7 @@
 // where she starts, in the ocean's tiles. from_land: an island she has just
 // left, not to be landed on again. Returns list(tiles flown, island id or
 // null, arrival side, fraction along it).
+/// Returns where a flight crossing the given ocean from x and y with this heading comes out.
 /proc/air_edge_traverse(ocean, heading, x, y, from_land = null)
 	var/list/O = world_oceans[ocean]
 	var/w = O[1]
@@ -110,6 +114,7 @@
 // Where a plane leaving region `here` over edge `side` at fraction f comes
 // down to land: list(region, arrival side, fraction along it, legs of
 // flying), or text saying why there is nowhere.
+/// Returns the air route from region here, leaving on the given side.
 /proc/air_edge_route(here, side, f)
 	var/cur = here
 	var/heading = side

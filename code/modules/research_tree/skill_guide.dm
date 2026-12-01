@@ -5,6 +5,7 @@
 
 // skill => list(what it does, what raises it). Magic is left out on purpose.
 var/global/list/skill_guide_rows = skill_guide_rows_table()
+/// Returns the table of body skill descriptions for the Skills Guide.
 /proc/skill_guide_rows_table()
 	return list(
 	"strength" = list("Melee damage, mining and woodcutting speed.", "Mining, woodcutting, melee fights and exercise equipment."),
@@ -26,6 +27,7 @@ var/global/list/skill_guide_rows = skill_guide_rows_table()
 
 // discipline => what raises it, beyond bench work on its own subjects.
 var/global/list/discipline_guide_rows = discipline_guide_rows_table()
+/// Returns the table of scholar discipline descriptions for the Skills Guide.
 /proc/discipline_guide_rows_table()
 	return list(
 	"mathematics" = "Half of everything you learn in any other discipline also goes here. Mastering Philosophy adds to it.",
@@ -36,6 +38,7 @@ var/global/list/discipline_guide_rows = discipline_guide_rows_table()
 	"military" = "Research, study and writing of weapon subjects, shooting written into a book, and mastering a weapon skill.")
 
 // The next recipe level above `have` for a skill: list(level as 0-250, names), or null.
+/// Returns the next skill level and recipe names that unlock for statname above level have, or null.
 /proc/skill_guide_next_recipes(statname, have)
 	var/next_level = null
 	var/list/names = list()
@@ -58,6 +61,7 @@ var/global/list/discipline_guide_rows = discipline_guide_rows_table()
 					names += initial(product.name)
 	return isnull(next_level) ? null : list(round(next_level * 100, 1), names)
 
+/// Returns the HTML of the Skills Guide window for this human.
 /mob/living/human/proc/skill_guide_html()
 	var/list/html = list("<html><head><title>Skills Guide</title><style>body{font-family:Verdana,sans-serif;font-size:12px;background:#1b1b1b;color:#ddd}h2{color:#e8c26a;margin:10px 0 4px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #444;padding:4px;vertical-align:top}.lvl{color:#9fd08a;font-weight:bold;white-space:nowrap}.dim{color:#aaa}</style></head><body>")
 	html += "<h2>Body skills</h2><div class='dim'>Everyone starts near 100. A skill stops at 250. A good mood raises every skill and a bad mood lowers it.</div><table>"
@@ -94,6 +98,7 @@ var/global/list/discipline_guide_rows = discipline_guide_rows_table()
 	html += "</body></html>"
 	return jointext(html, "")
 
+/// Verb: opens the Skills Guide showing every skill, your level and what raises it.
 /mob/living/human/verb/skills_guide()
 	set name = "Skills Guide"
 	set desc = "See every skill, your level, what raises it and what comes next."

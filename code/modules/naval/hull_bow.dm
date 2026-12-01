@@ -59,6 +59,7 @@
 
 // The figures a figurehead may be carved as: name = list(icon, state).
 var/global/list/figurehead_carvings = figurehead_carvings_table()
+/// Returns the table of figurehead carvings with their icon files and states.
 /proc/figurehead_carvings_table()
 	return list(
 	"bear" = list('icons/obj/ship_edges.dmi', "figurehead_bear"),

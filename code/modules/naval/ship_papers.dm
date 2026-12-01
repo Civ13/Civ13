@@ -19,29 +19,35 @@
 #define VESSEL_FORCE_WHEEL_TIME 150
 
 // Gaia has no absolute offline lock. Keep online-owner rules and role checks.
+/// Returns TRUE when an owner is online or the map is the Gaia map.
 /datum/craft/proc/online_owner_or_gaia()
 	return (map && map.ID == MAP_NOMADS_GAIA) || (register && register.owners_online())
 
 // Whether this mob may take the helm: freely, by force, or not at all.
+/// Returns the helm access level user has: free, forced or chained.
 /datum/craft/proc/helm_access(mob/user)
 	if (!register || !register.party || register.may_steer(user))
 		return CRAFT_HELM_FREE
 	return online_owner_or_gaia() ? CRAFT_HELM_FORCE : CRAFT_HELM_CHAINED
 
 // Why this mob may not work the ship's fittings, or null.
+/// Returns a message when user may not use the craft's fittings because its owners are away, or null.
 /datum/craft/proc/fitting_refusal(mob/user)
 	if (!register || !register.party || register.is_crew(user) || online_owner_or_gaia())
 		return null
 	return "It is locked. The [name] belongs to [party_train_party_name(register.party)] and none of them are about."
 
+/// Returns the fitting refusal for the craft of vessel V, or null.
 /proc/vessel_fitting_refusal(datum/vessel/V, mob/user)
 	var/datum/craft/C = craft_of_vessel(V, FALSE)
 	return C ? C.fitting_refusal(user) : null
 
+/// Returns the list of crew roles.
 /datum/craft_register/proc/roles()
 	return list(CRAFT_ROLE_CAPTAIN, CRAFT_ROLE_HELMSMAN, CRAFT_ROLE_ENGINEER, CRAFT_ROLE_GUNNER, CRAFT_ROLE_HAND)
 
 // Registers the craft to this character's party with them as captain.
+/// Registers the craft to H's party with H as captain. Returns TRUE on success.
 /datum/craft_register/proc/claim(mob/living/human/H)
 	if (party || !istype(H))
 		return FALSE
@@ -53,6 +59,7 @@
 	return TRUE
 
 // Strikes the craft from the register: she is anyone's again.
+/// Clears the registration, crew and requests.
 /datum/craft_register/proc/give_up()
 	party = null
 	crew = list()
@@ -63,6 +70,7 @@
 
 // of is the craft whose words to use (a vehicle is "it" and has a driver);
 // without one the papers read as a ship's.
+/// Returns the register text for ship_name, with owner and crew.
 /datum/craft_register/proc/summary_text(ship_name, datum/craft/of = null)
 	if (!party)
 		return of ? "The [ship_name] is not registered to anyone. Whoever [of.helm_stance] the [of.helm_word] may [of.sail_word] [of.pro_her]." : "The [ship_name] is not registered to anyone. Whoever stands at the wheel may sail her."
@@ -146,10 +154,12 @@
 	var/pro_hers = "her"      // "her crew"
 
 // What a role is called aboard this kind of craft.
+/// Returns the display title for a crew role.
 /datum/craft/proc/role_title(role)
 	return role
 
 // Title -> role, for the menus.
+/// Returns an assoc list mapping role titles to roles for register R.
 /datum/craft/proc/role_titles(datum/craft_register/R)
 	. = list()
 	for (var/role in R.roles())
@@ -157,13 +167,16 @@
 
 // Entries a kind of craft adds to its papers, and what they do. An action
 // returns TRUE when it handled the choice.
+/// Returns extra papers options for H on register R.
 /datum/craft/proc/papers_extra(mob/living/human/H, datum/craft_register/R)
 	return articles_papers_extra(H, R) // crew_life.dm
 
+/// Handles an extra papers choice. Returns TRUE when handled.
 /datum/craft/proc/papers_extra_action(mob/living/human/H, datum/craft_register/R, choice, atom/at)
 	return articles_papers_action(H, R, choice, at) // crew_life.dm
 
 // Everyone aboard hears it.
+/// Sends text to everyone aboard the craft.
 /datum/craft/proc/crew_message(text)
 	if (!body)
 		return
@@ -171,6 +184,7 @@
 		to_chat(M, text)
 
 // A stranger takes the wheel by force. Returns TRUE when they have it.
+/// Lets H force the helm after a delay, warning the crew. Returns TRUE when allowed.
 /datum/craft/proc/force_helm(mob/living/human/H, atom/at)
 	if (!register || !register.party)
 		return TRUE
@@ -187,6 +201,7 @@
 	return !QDELETED(src) && helm_access(H) != CRAFT_HELM_CHAINED
 
 // The papers menu. Owners keep the crew list; others may ask to join.
+/// Opens the ship's papers menu for H at at.
 /datum/craft/proc/papers(mob/living/human/H, atom/at)
 	if (!istype(H) || QDELETED(at))
 		return
@@ -220,9 +235,11 @@
 		return
 	papers_action(H, R, choice, at)
 
+/// Returns TRUE when the papers menu is still valid for H.
 /datum/craft/proc/papers_still_valid(mob/living/human/H, datum/craft_register/R, atom/at)
 	return !QDELETED(src) && !QDELETED(at) && get_dist(H, at) <= 1 && register == R && (R.is_owner(H) || R.role_of(H) == CRAFT_ROLE_CAPTAIN)
 
+/// Carries out the papers menu choice for H on register R.
 /datum/craft/proc/papers_action(mob/living/human/H, datum/craft_register/R, choice, atom/at)
 	if (papers_extra_action(H, R, choice, at))
 		return

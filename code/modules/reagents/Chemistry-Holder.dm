@@ -36,9 +36,11 @@
 	..()
 /* Internal procs */
 
+/// Returns the free volume left in this holder.
 /datum/reagents/proc/get_free_space() // Returns free space.
 	return maximum_volume - total_volume
 
+/// Returns the reagent with the largest volume in this holder, or null.
 /datum/reagents/proc/get_master_reagent() // Returns reference to the reagent with the biggest volume.
 	var/the_reagent = null
 	var/the_volume = 0
@@ -50,6 +52,7 @@
 
 	return the_reagent
 
+/// Returns the name of the reagent with the largest volume, or null.
 /datum/reagents/proc/get_master_reagent_name() // Returns the name of the reagent with the biggest volume.
 	var/the_name = null
 	var/the_volume = 0
@@ -60,6 +63,7 @@
 
 	return the_name
 
+/// Returns the id of the reagent with the largest volume, or null.
 /datum/reagents/proc/get_master_reagent_id() // Returns the id of the reagent with the biggest volume.
 	var/the_id = null
 	var/the_volume = 0
@@ -70,6 +74,7 @@
 
 	return the_id
 
+/// Recalculates the total volume, removing reagents below the minimum amount.
 /datum/reagents/proc/update_total() // Updates volume.
 	total_volume = 0
 	for (var/datum/reagent/R in reagent_list)
@@ -79,6 +84,7 @@
 			total_volume += R.volume
 	return
 
+/// Detaches the reagents from this holder and its owning atom.
 /datum/reagents/proc/delete()
 	for (var/datum/reagent/R in reagent_list)
 		R.holder = null
@@ -86,11 +92,13 @@
 		my_atom.reagents = null
 	my_atom = null
 
+/// Queues this holder for a reaction check.
 /datum/reagents/proc/handle_reactions()
 	if (processes.chemistry)
 		processes.chemistry.mark_for_update(src)
 
 //returns TRUE if the holder should continue reactiong, FALSE otherwise.
+/// Runs any chemical reactions possible in this holder. Returns FALSE when it cannot react.
 /datum/reagents/proc/process_reactions()
 	if (!my_atom) // No reactions in temporary holders
 		return FALSE
@@ -145,6 +153,7 @@
 
 /* Holder-to-chemical */
 
+/// Adds amount of reagent id, with optional data, to this holder. Returns TRUE on success.
 /datum/reagents/proc/add_reagent(var/id, var/amount, var/data = null, var/safety = FALSE, var/list/accepted_amount = null)
 	if (accepted_amount)
 		accepted_amount["amount"] = 0
@@ -190,6 +199,7 @@
 
 	return FALSE
 
+/// Multiplies the amount of reagent id by mult. Returns FALSE if none is present.
 /datum/reagents/proc/multiply_reagent(var/id, var/mult = 2.0)
 	if (get_reagent_amount(id) > 0)
 		return add_reagent(id, get_reagent_amount(id)*(mult-1.0))
@@ -197,6 +207,7 @@
 
 // exact: take only the entry with this id. Callers walking reagent_list and
 // crediting current.id pass it, so "ethanol" does not drain beer instead (#6870).
+/// Removes amount of reagent id from this holder. Returns TRUE on success.
 /datum/reagents/proc/remove_reagent(var/id, var/amount, var/safety = FALSE, var/exact = FALSE)
 	if (!isnum(amount))
 		return FALSE
@@ -241,6 +252,7 @@
 			return TRUE
 	return FALSE
 
+/// Deletes the reagent with the given id entirely.
 /datum/reagents/proc/del_reagent(var/id)
 	for (var/datum/reagent/current in reagent_list)
 		if (current.id == id || id == TRUE)
@@ -252,9 +264,11 @@
 			if (id != TRUE)
 				return FALSE
 
+/// Deletes every reagent in this holder.
 /datum/reagents/proc/del_reagents()
 	return del_reagent(TRUE)
 
+/// Returns TRUE when this holder has at least amount of reagent id.
 /datum/reagents/proc/has_reagent(var/id, var/amount = 0)
 	for (var/datum/reagent/current in reagent_list)
 		if (id == "ethanol")
@@ -268,6 +282,7 @@
 				return FALSE
 	return FALSE
 
+/// Returns TRUE when any listed reagent is present in at least its listed amount.
 /datum/reagents/proc/has_any_reagent(var/list/check_reagents)
 	for (var/datum/reagent/current in reagent_list)
 		if (current.id in check_reagents)
@@ -277,6 +292,7 @@
 				return FALSE
 	return FALSE
 
+/// Returns TRUE when every listed reagent is present in at least its listed amount.
 /datum/reagents/proc/has_all_reagents(var/list/check_reagents)
 	//this only works if check_reagents has no duplicate entries... hopefully okay since it expects an associative list
 	var/missing = check_reagents.len
@@ -286,11 +302,13 @@
 				missing--
 	return !missing
 
+/// Removes every reagent from this holder.
 /datum/reagents/proc/clear_reagents()
 	for (var/datum/reagent/current in reagent_list)
 		del_reagent(current.id)
 	return
 
+/// Returns the amount of reagent id in this holder, summing all alcohols for ethanol.
 /datum/reagents/proc/get_reagent_amount(var/id)
 	if (id == "ethanol")
 		var/tvol = 0
@@ -304,12 +322,14 @@
 				return current.volume
 	return FALSE
 
+/// Returns the data of reagent id in this holder, or FALSE if absent.
 /datum/reagents/proc/get_data(var/id)
 	for (var/datum/reagent/current in reagent_list)
 		if (current.id == id)
 			return current.get_data()
 	return FALSE
 
+/// Returns a text list of the reagents and their volumes, or EMPTY.
 /datum/reagents/proc/get_reagents()
 	. = list()
 	for (var/datum/reagent/current in reagent_list)
@@ -318,6 +338,7 @@
 
 /* Holder-to-holder and similar procs */
 
+/// Removes up to amount of reagents in proportion to what is present. Returns the amount removed.
 /datum/reagents/proc/remove_any(var/amount = 1) // Removes up to [amount] of reagents from [src]. Returns actual amount removed.
 	amount = min(amount, total_volume)
 	if (!amount)
@@ -330,6 +351,7 @@
 	handle_reactions()
 	return amount
 
+/// Transfers amount of reagents to the target holder, optionally multiplied or copied. Returns the amount moved.
 /datum/reagents/proc/trans_to_holder(var/datum/reagents/target, var/amount = TRUE, var/multiplier = TRUE, var/copy = FALSE) // Transfers [amount] reagents from [src] to [target], multiplying them by [multiplier]. Returns actual amount removed from [src] (not amount transferred to [target]).
 	if (!target || !istype(target))
 		return 0
@@ -362,6 +384,7 @@
 //not directly injected into the contents. It first calls touch, then the appropriate trans_to_*() or splash_mob().
 //If for some reason touch effects are bypassed (e.g. injecting stuff directly into a reagent container or person),
 //call the appropriate trans_to_*() proc.
+/// Transfers amount of reagents to an atom target, handling mobs, turfs and objects appropriately.
 /datum/reagents/proc/trans_to(var/atom/target, var/amount = TRUE, var/multiplier = TRUE, var/copy = FALSE)
 	touch(target) //First, handle mere touch effects
 
@@ -374,6 +397,7 @@
 	return 0
 
 //Splashing reagents is messier than trans_to, the target's loc gets some of the reagents as well.
+/// Splashes amount of reagents onto target, letting crops on dirt take the water share.
 /datum/reagents/proc/splash(var/atom/target, var/amount = TRUE, copy = FALSE)
 	// Crops only drink the water share of the splash, measured before it leaves this holder.
 	var/water_given = splash_water_share(amount)
@@ -382,6 +406,7 @@
 		for (var/obj/structure/farming/plant/P in target)
 			P.water = min(P.water+water_given,P.max_water)
 
+/// Returns how much of amount of this holder's splash is water.
 /datum/reagents/proc/splash_water_share(var/amount)
 	if (amount <= 0 || total_volume <= 0)
 		return 0
@@ -392,6 +417,7 @@
 	return min(amount, total_volume) * water / total_volume
 
 
+/// Transfers amount of the single reagent id to target's reagents.
 /datum/reagents/proc/trans_id_to(var/atom/target, var/id, var/amount = TRUE)
 	if (!target || !target.reagents || !target.simulated)
 		return
@@ -412,6 +438,7 @@
 // This does not handle transferring reagents to things.
 // For example, splashing someone with water will get them wet and extinguish them if they are on fire,
 // even if they are wearing an impermeable suit that prevents the reagents from contacting the skin.
+/// Applies the touch effects of these reagents to target, whether a mob, turf or object.
 /datum/reagents/proc/touch(var/atom/target)
 	if (ismob(target))
 		touch_mob(target)
@@ -421,6 +448,7 @@
 		touch_obj(target)
 	return
 
+/// Applies the touch effects of each reagent to mob target.
 /datum/reagents/proc/touch_mob(var/mob/target)
 	if (!target || !istype(target) || !target.simulated)
 		return
@@ -430,6 +458,7 @@
 
 	update_total()
 
+/// Applies the touch effects of each reagent to turf target.
 /datum/reagents/proc/touch_turf(var/turf/target)
 	if (!target || !istype(target) || !target.simulated)
 		return
@@ -439,6 +468,7 @@
 
 	update_total()
 
+/// Applies the touch effects of each reagent to object target.
 /datum/reagents/proc/touch_obj(var/obj/target)
 	if (!target || !istype(target) || !target.simulated)
 		return
@@ -451,6 +481,7 @@
 // Attempts to place a reagent on the mob's skin.
 // Reagents are not guaranteed to transfer to the target.
 // Do not call this directly, call trans_to() instead.
+/// Splashes amount of reagents onto mob target, covering them rather than injecting. Returns the amount moved.
 /datum/reagents/proc/splash_mob(var/mob/target, var/amount = TRUE, var/copy = FALSE)
 	if (civil_defence_gas_blocked(src, target)) // a gas cloud in a filtered room (civil_defence.dm)
 		return 0
@@ -460,6 +491,7 @@
 		perm = L.reagent_permeability()
 	return trans_to_mob(target, amount, CHEM_TOUCH, perm, copy)
 
+/// Transfers amount of reagents into mob target by the given route, such as blood.
 /datum/reagents/proc/trans_to_mob(var/mob/target, var/amount = TRUE, var/type = CHEM_BLOOD, var/multiplier = TRUE, var/copy = FALSE, var/smoked = FALSE) // Transfer after checking into which holder...
 	if (!target || !istype(target) || !target.simulated)
 		return
@@ -479,6 +511,7 @@
 		. = trans_to_holder(R, amount, multiplier, copy)
 		R.touch_mob(target)
 
+/// Pours amount of reagents onto turf target. Returns the amount moved.
 /datum/reagents/proc/trans_to_turf(var/turf/target, var/amount = TRUE, var/multiplier = TRUE, var/copy = FALSE) // Turfs don't have any reagents (at least, for now). Just touch it.
 	if (!target || !target.simulated)
 		return
@@ -488,6 +521,7 @@
 	R.touch_turf(target)
 	return
 
+/// Transfers amount of reagents into object target, which must be able to hold them. Returns the amount moved.
 /datum/reagents/proc/trans_to_obj(var/obj/target, var/amount = TRUE, var/multiplier = TRUE, var/copy = FALSE) // Objects may or may not; if they do, it's probably a beaker or something and we need to transfer properly; otherwise, just touch.
 	if (!target || !target.simulated)
 		return 0
@@ -498,5 +532,6 @@
 		return 0
 	return trans_to_holder(target.reagents, amount, multiplier, copy)
 
+/// Gives this atom a reagent holder with a capacity of max_vol.
 /atom/proc/create_reagents(var/max_vol) /* Atom reagent creation - use it all the time */
 	reagents = new/datum/reagents(max_vol, src)

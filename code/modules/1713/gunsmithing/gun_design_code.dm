@@ -14,13 +14,16 @@
 #define GUN_CODE_MAX 240
 #define GUN_CODE_FIELD_MAX 40
 
+/// Encodes a design code field by replacing slashes and spaces.
 /proc/gun_code_field_out(value)
 	return replacetext(replacetext("[value]", "/", "-"), " ", "_")
 
+/// Decodes a design code field by turning underscores back into spaces.
 /proc/gun_code_field_in(value)
 	return replacetext("[value]", "_", " ")
 
 // A blueprint's code, or null when it is not a whole design.
+/// Returns the shareable design code text for gun blueprint B, or null if it is incomplete.
 /proc/gun_blueprint_code(obj/item/blueprint/gun/B)
 	if (!istype(B))
 		return null
@@ -37,6 +40,7 @@
 
 // A code -> list("name", "stock", "receiver", "feeding", "barrel", "caliber",
 // "look"), or null. Only the shape is checked here; the bench judges the parts.
+/// Parses a gun design code into a list of design fields, or returns null if the code is invalid.
 /proc/gun_design_from_code(code)
 	var/list/fields = design_code_fields(code, "GUN", GUN_CODE_MAX)
 	if (!fields || fields.len != 7)

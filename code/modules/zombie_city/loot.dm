@@ -89,10 +89,12 @@ var/global/list/zombie_city_loot_tables = zombie_city_loot_tables_table()
 // Items per roll by tier: low, high.
 var/global/list/zombie_city_loot_counts = list(list(1, 2), list(2, 3), list(3, 4))
 
+/// Returns the age of the current map, used to limit which items can appear.
 /proc/zombie_city_loot_age()
 	return map ? map.ordinal_age : 0
 
 // The entries of a table available at this age and tier, as path = weight.
+/// Returns the entries of a loot table available at the given tier and age.
 /proc/zombie_city_loot_choices(table, tier, age)
 	var/list/rows = zombie_city_loot_tables[table]
 	var/list/out = list()
@@ -104,6 +106,7 @@ var/global/list/zombie_city_loot_counts = list(list(1, 2), list(2, 3), list(3, 4
 		out[row[1]] = row[2]
 	return out
 
+/// Rolls loot from a table onto turf T for the given tier. Returns the list of items made.
 /proc/zombie_city_roll_loot(turf/T, table, tier)
 	var/list/made = list()
 	if (!istype(T) || !(table in zombie_city_loot_tables))

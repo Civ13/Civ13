@@ -528,6 +528,7 @@ var/global/train_solo_move = FALSE
 
 // The rail that routes a car standing on T: a switcher or a curve outranks
 // the plain rail some maps lay under it.
+/// Returns the rail on turf T that routes trains, or null.
 /proc/rail_routing_at(turf/T)
 	if (!T)
 		return null
@@ -545,6 +546,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/proc/rail_target(mdir)
 	return train_rail_target_from(get_turf(src), mdir)
 
+/// Returns the rail target reached by stepping from turf from in direction mdir, or null.
 /proc/train_rail_target_from(turf/from, mdir)
 	var/turf/tgtt = from ? get_step(from, mdir) : null
 	if (!tgtt)
@@ -1315,12 +1317,14 @@ var/global/train_solo_move = FALSE
 // load"): a tile at walking pace takes far longer than one at full speed, so
 // a change per tile made a train snap up to speed in a few seconds and run
 // at one pace. The seconds one step at this speed takes.
+/// Returns the time in seconds of one train step at the given speed.
 /proc/train_step_seconds(speed)
 	return clamp(1 / max(0.5, speed), 0.1, 2)
 
 // The speed after one step gaining accel (tiles per second, each second) over
 // the time that step itself takes: v' = v + accel / v', so a train creeps
 // away and builds up speed over many tiles.
+/// Returns the speed after gaining accel from the given speed.
 /proc/train_speed_gain(speed, accel)
 	speed = max(0, speed)
 	if (accel <= 0)
@@ -1330,6 +1334,7 @@ var/global/train_solo_move = FALSE
 // Natural track follows the graded ground. Floors, bridge decks and built
 // platforms are level, including their connections to adjacent track.
 #define TRAIN_GRADE_ACCEL 0.1 // tiles/s^2 per terrain height level
+/// Returns the rail grade of a step between origin and destination.
 /proc/train_rail_grade(turf/origin, turf/destination)
 	var/rise = terrain_step_levels(origin, destination)
 	// Wide curves can step diagonally: the same rise then spans more track.
@@ -1339,6 +1344,7 @@ var/global/train_solo_move = FALSE
 #undef TRAIN_GRADE_ACCEL
 
 // A climb spends part of the available pull and lowers the speed it can hold.
+/// Returns the cruising speed a train can hold against a grade, given its target speed and pull.
 /proc/train_grade_cruise(target, pull, grade)
 	if (grade <= 0 || target <= 0)
 		return target
@@ -1349,6 +1355,7 @@ var/global/train_solo_move = FALSE
 // Keep the flat-track drive curve. Downhill gravity can carry a moving
 // train above its notch or keep it coasting after the throttle is shut, but
 // cannot defeat an applied brake or push past the line's current speed limit.
+/// Returns the new train speed on a grade, given target, pull, decel, top speed and whether brakes are applied.
 /proc/train_grade_speed(speed, target, pull, decel, grade, top, brakes_applied)
 	if (speed < target)
 		var/net_pull = pull - grade
@@ -1879,6 +1886,7 @@ var/global/train_solo_move = FALSE
 #undef BOILER_IDLE_FUEL
 
 // A train at speed throws a person it hits; a crawl only shoves them aside.
+/// Knocks down mob L, with duration set by the impact.
 /proc/train_knock_down(mob/living/L, impact)
 	if (impact >= 0.5 && !QDELETED(L))
 		L.Weaken(round(2 + 3 * min(impact, 3)))

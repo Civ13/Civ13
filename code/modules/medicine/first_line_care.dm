@@ -18,6 +18,7 @@
 
 // Remedy names for one ailment that the reader can supply, care before
 // renewables, leaving out found-only stock.
+/// Returns the names of the remedies in A that user can supply.
 /proc/treatment_supplied_names(mob/user, list/A)
 	. = list()
 	for (var/list/pair in A["remedies"])
@@ -29,6 +30,7 @@
 
 // One line per injury id found: the matrix's first aid and what the reader
 // can give for it.
+/// Returns the first aid lines for the ailments in ids that user can supply.
 /proc/treatment_first_aid_lines(mob/user, list/ids)
 	. = list()
 	for (var/id in ids)

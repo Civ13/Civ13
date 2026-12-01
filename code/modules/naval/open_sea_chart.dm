@@ -89,6 +89,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		craft.open_sea_arrive()
 
 // The chart of this open-sea world, or null off one.
+/// Returns the open sea chart, creating and loading or seeding it if needed, or null off the open sea.
 /proc/open_sea_chart()
 	if (!open_sea_world())
 		return null
@@ -100,6 +101,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		open_sea_chart_made.sweep_timer = addtimer(CALLBACK(open_sea_chart_made, TYPE_PROC_REF(/datum/chart/open_sea, sweep)), OPEN_SEA_SWEEP, TIMER_LOOP | TIMER_STOPPABLE)
 	return open_sea_chart_made
 
+/// Places the home waters token at the middle of the chart.
 /datum/chart/open_sea/proc/place_home()
 	if (!home)
 		home = new /datum/chart_token/sea_place
@@ -108,6 +110,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	add_token(home, round(width / 2), round(height / 2))
 
 // The token of a site, made when it is first asked for.
+/// Returns the chart place token for site S, creating it if needed.
 /datum/chart/open_sea/proc/place_of(datum/chart_site/sea/S)
 	for (var/datum/chart_token/sea_place/T in tokens)
 		if (T.site == S)
@@ -119,6 +122,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return T
 
 // A free spot for a new site: clear of the home waters and of every other.
+/// Returns a free spot on the chart away from the centre and other sites, or null.
 /datum/chart/open_sea/proc/free_spot()
 	for (var/tries = 1, tries <= 200, tries++)
 		var/sx = rand(6, width - 5)
@@ -134,6 +138,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 			return list(sx, sy)
 	return null
 
+/// Adds a site of the given path and name at a free spot. Returns the site or null.
 /datum/chart/open_sea/proc/add_site(path, site_name)
 	var/list/spot = free_spot()
 	if (!spot)
@@ -150,6 +155,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return S
 
 // A fresh sea: islands and wrecks scattered round the home waters.
+/// Seeds the chart with the home waters, islands and wrecks.
 /datum/chart/open_sea/proc/seed_sites()
 	place_home()
 	var/list/islands = open_sea_island_names.Copy()
@@ -162,12 +168,14 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // The open sea as one text for the registry, and back. read_state() is
 // FALSE when the text holds no sea.
+/// Returns the chart state as JSON text for saving.
 /datum/chart/open_sea/proc/state_text()
 	var/list/all = list()
 	for (var/datum/chart_site/sea/S in sites)
 		all += list(S.site_state())
 	return json_encode(list("next" = next_id, "sites" = all))
 
+/// Restores the chart from saved JSON text. Returns TRUE on success.
 /datum/chart/open_sea/proc/read_state(text)
 	if (!istext(text) || !length(text))
 		return FALSE
@@ -195,6 +203,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return TRUE
 
 // Every few minutes: a site everyone has left starts its count.
+/// Lets every chart site check whether it can be unloaded.
 /datum/chart/open_sea/proc/sweep()
 	for (var/datum/chart_site/sea/S in sites)
 		S.watch()
@@ -212,6 +221,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		open_sea_chart_made.read_state(state)
 
 // TRUE when two tiles lie in the same waters: always, off the open sea.
+/// Returns TRUE when turfs a and b are in the same sea cell, or when not on the open sea.
 /proc/sea_same_waters(turf/a, turf/b)
 	if (!open_sea_world())
 		return TRUE
@@ -223,6 +233,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	var/tmp/datum/chart_token/passage/sea_token
 
 // The place she lies at: the home token, a site's token, or null at sea.
+/// Returns the chart place token the craft is currently at, or null when at sea.
 /datum/craft/proc/open_sea_place()
 	var/datum/chart/open_sea/C = open_sea_chart()
 	var/turf/O = (body && body.placed()) ? body.origin() : null
@@ -236,6 +247,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // Her token on the open sea chart, made when first asked for. While she lies
 // at a place it is kept on that place.
+/// Returns the craft's chart passage token, creating it if needed, or null.
 /datum/craft/proc/open_sea_token()
 	var/datum/chart/open_sea/C = open_sea_chart()
 	if (!C || !istype(body, /datum/craft_body/built) || !body.placed())
@@ -255,12 +267,14 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return sea_token
 
 // Her place and motion on the chart for the tiller to save, and back.
+/// Returns the craft's chart position, speed and course as a list for saving, or null.
 /datum/craft/proc/open_sea_state()
 	var/datum/chart_token/passage/T = sea_token
 	if (!T || QDELETED(T) || !T.chart)
 		return null
 	return list("x" = T.x, "y" = T.y, "vx" = T.vx, "vy" = T.vy, "heading" = T.heading, "throttle" = T.throttle, "course" = T.on_course ? 1 : 0, "cx" = T.course_x, "cy" = T.course_y, "cname" = T.course_name)
 
+/// Restores the craft's chart passage from a saved state list. Returns TRUE on success.
 /datum/craft/proc/open_sea_restore(list/state)
 	var/datum/chart_token/passage/T = open_sea_token()
 	if (!T || !islist(state))
@@ -282,6 +296,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 // Where her hull can lie in cell n: list(x, y) for body.move_to() with the
 // heading she has, or null. Off a place she lies near the edge of the cell,
 // clear of whatever is in the middle; alone at sea she lies in the middle.
+/// Finds a berth for the craft inside cell n, optionally at a chart place. Returns the spot or null.
 /datum/craft/proc/open_sea_berth(n, at_place)
 	var/datum/craft_body/built/B = body
 	var/list/box = sea_cell_box(n)
@@ -311,6 +326,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return null
 
 // Why she cannot be moved by the chart now, or null.
+/// Returns the reason the craft cannot go to sea, or null when it can.
 /datum/craft/proc/open_sea_refusal()
 	if (!istype(body, /datum/craft_body/built) || !body.placed())
 		return "she is not afloat"
@@ -325,6 +341,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return null
 
 // Moves her hull into cell n. Returns null when she lies there, else why not.
+/// Moves the craft into cell n. Returns a refusal text on failure.
 /datum/craft/proc/open_sea_shift(n, at_place)
 	var/refusal = open_sea_refusal()
 	if (refusal)
@@ -340,6 +357,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // Leaves the place she lies at for a cell of her own. Returns null when she
 // is at sea (or was already), else why she cannot leave.
+/// Puts the craft to sea from its place on the chart. Returns a refusal text on failure.
 /datum/craft/proc/put_to_sea()
 	var/datum/chart_token/sea_place/at = open_sea_place()
 	var/datum/chart_token/passage/T = open_sea_token()
@@ -370,6 +388,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return null
 
 // The other ships lying in her water while she is at sea.
+/// Returns the list of other crafts in the same sea cell.
 /datum/craft/proc/sea_company()
 	. = list()
 	var/turf/O = (body && body.placed()) ? body.origin() : null
@@ -381,6 +400,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // The sails at sea she can make for: text = craft. A ship running dark is
 // made out only from close by.
+/// Returns the list of vessels on the chart that this craft can sail to.
 /datum/craft/proc/open_sea_sails()
 	. = list()
 	var/datum/chart_token/passage/T = open_sea_token()
@@ -398,6 +418,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // Her token has come up with another ship at sea: she is moved into that
 // ship's water. Returns the ship she met, or null.
+/// Returns another craft on the chart close enough to meet, or null.
 /datum/craft/proc/open_sea_meet()
 	var/datum/chart_token/passage/T = sea_token
 	if (!T || !T.chart || open_sea_place())
@@ -423,6 +444,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return null
 
 // The place her token has reached, or null: the home waters or a site.
+/// Returns the chart place the craft has come within arrival range of, or null.
 /datum/craft/proc/open_sea_landfall()
 	var/datum/chart_token/passage/T = sea_token
 	if (!T || !T.chart)
@@ -434,6 +456,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 
 // Her token has reached the end of its course: she closes the place there.
 // TRUE when she lies off it.
+/// Handles the craft arriving at a place or on station at sea. Returns TRUE on arrival.
 /datum/craft/proc/open_sea_arrive()
 	var/datum/chart_token/sea_place/P = open_sea_landfall()
 	if (!P)
@@ -471,6 +494,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return ..()
 
 // What the tiller reads of the open sea.
+/// Returns text describing the craft's position and company on the chart.
 /datum/craft/proc/open_sea_text()
 	var/datum/chart_token/passage/T = open_sea_token()
 	if (!T)
@@ -507,6 +531,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 	return jointext(lines, "<br>")
 
 // The places a course can be laid for: text = token.
+/// Returns the list of places the craft may lay a course to.
 /datum/craft/proc/open_sea_courses()
 	. = list()
 	var/datum/chart_token/passage/T = open_sea_token()
@@ -522,6 +547,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		.["[capitalize(P.name)], [round(far, 0.1)] miles [chart_bearing_name(chart_bearing(T.x, T.y, P.x, P.y))]"] = P
 
 // The tiller's open sea menu.
+/// Opens the chart menu for H at the helm at, to read the chart or lay a course.
 /datum/craft/proc/open_sea_menu(mob/living/human/H, atom/at)
 	if (!istype(H) || QDELETED(at))
 		return

@@ -8,9 +8,11 @@
 // writes underground_migration.json and ends. The host then validates the new
 // save before it replaces the region's.
 
+/// Returns TRUE when the world was started with the underground migration option.
 /proc/underground_migration_requested()
 	return islist(world.params) && world.params["migrate_underground"] == "1"
 
+/// Startup hook that runs the underground migration when it was requested.
 /hook/startup/proc/underground_migration()
 	if (underground_migration_requested())
 		underground_migration_run()
@@ -18,9 +20,11 @@
 
 // Lifted, not deleted: people (players and their bodies), loose objects and
 // crates. Everything else on the old level goes with it.
+/// Returns TRUE when AM is the kind of thing the migration moves.
 /proc/underground_migration_lifted(atom/movable/AM)
 	return ishuman(AM) || istype(AM, /obj/item) || istype(AM, /obj/structure/closet)
 
+/// Returns TRUE when turf T is clear enough to place something on during the migration.
 /proc/underground_migration_clear(turf/T)
 	if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water/deep) || istype(T, /turf/floor/lava))
 		return FALSE
@@ -31,6 +35,7 @@
 
 // The nearest clear surface tile to (x, y), out to 15 tiles; the tile itself
 // when nothing nearer is clear.
+/// Returns the nearest clear turf to x, y on the surface level.
 /proc/underground_migration_spot(x, y, surface_z)
 	var/turf/center = locate(x, y, surface_z)
 	for (var/r = 0 to 15)
@@ -39,6 +44,7 @@
 				return T
 	return center
 
+/// Runs the underground migration and records a report of the result.
 /proc/underground_migration_run()
 	set waitfor = FALSE
 	var/list/report = list("version" = 1, "ok" = FALSE)

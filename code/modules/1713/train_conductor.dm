@@ -86,6 +86,7 @@
 // The train list
 
 // The car O is aboard or stands next to, if any.
+/// Returns the train car on the same turf as O, or null.
 /proc/train_beside(atom/movable/O)
 	if (!O || !isturf(O.loc))
 		return null
@@ -109,6 +110,7 @@
 
 // The train `any` is part of, as lines of text: a heading, then one line a
 // vehicle from the front.
+/// Returns the list of lines connected to the train containing the given car.
 /proc/train_list_lines(obj/structure/trains/any)
 	var/list/lines = list()
 	if (!any)
@@ -316,6 +318,7 @@
 	force = 3
 	throwforce = 3
 
+/// Returns the table of conductor hand signals and the message each shows.
 /proc/train_hand_signals()
 	return list(
 		"Right away" = "holds a green flag high: right away",

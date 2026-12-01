@@ -47,5 +47,6 @@
 	if (ticker.current_state >= GAME_STATE_PLAYING)
 		playtime_elapsed += schedule_interval
 
+/// Returns the duration of the last ticker run.
 /process/ticker/proc/getLastTickerTimeDuration()
 	return lastTickerTimeDuration

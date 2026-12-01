@@ -50,11 +50,13 @@
 	artillery_integrity = INFINITY
 	dynamic_lighting = FALSE
 
+/// Returns TRUE when this server is the tutorial region.
 /proc/tutorial_region_here()
 	return shard_group && shard_group.enabled && shard_group.kind == "TUTORIAL"
 
 // The group's tutorial region a lobby here can send players to, or null. Only
 // one that is up or can be woken counts; anything else means the in-world rooms.
+/// Returns the id of the other region in the group when this is not the tutorial region, or null.
 /proc/tutorial_region_peer()
 	if(!shard_group || !shard_group.enabled || shard_group.kind == "TUTORIAL")
 		return null
@@ -66,12 +68,14 @@
 
 // Where a player goes when they leave the tutorial: the gate behind a relay
 // (it forwards them to their home land), otherwise the start region.
+/// Returns the id of the region to return to from the tutorial region, or null.
 /proc/tutorial_region_return_id()
 	if(!tutorial_region_here())
 		return null
 	var/id = shard_group.relay_on() ? shard_group.gate : shard_group.start_region
 	return id && id != shard_group.region && shard_group.peers[id] ? id : null
 
+/// Returns the name of the region to return to, or the game if unknown.
 /proc/tutorial_region_return_name()
 	var/id = tutorial_region_return_id()
 	var/list/peer = id ? shard_group.peers[id] : null
@@ -79,9 +83,11 @@
 
 // Lobby Practice Room link: the tutorial region when there is one, else a room here.
 // The gateway hosts no play, so it only ever sends players to the tutorial region.
+/// Returns TRUE when a practice room can be entered.
 /proc/practice_room_available()
 	return tutorial_region_peer() || (!region_gateway_here() && ticker && !practice_rooms.entry_error())
 
+/// Opens a practice room for the lobby player. Returns FALSE when it cannot be opened.
 /proc/practice_room_open(mob/new_player/lobby)
 	if(!istype(lobby) || !lobby.client)
 		return FALSE
@@ -91,6 +97,7 @@
 	tutorial_region_send(lobby.client, id)
 	return TRUE
 
+/// Sends client C to region id, if they are not on cooldown.
 /proc/tutorial_region_send(client/C, id)
 	set waitfor = FALSE
 	if(!C || C.next_region_go > world.time)
@@ -124,6 +131,7 @@
 	if(!QDELETED(src) && client && client.mob == src && tutorial_region_here() && !tutorial_returning)
 		tutorial_region_arrive(src)
 
+/// Waits for the game to start, then moves the lobby player into the tutorial.
 /proc/tutorial_region_arrive(mob/new_player/lobby)
 	set waitfor = FALSE
 	var/deadline = world.time + TUTORIAL_START_WAIT
@@ -137,10 +145,12 @@
 	if(!practice_rooms.enter(lobby))
 		to_chat(lobby, SPAN_NOTICE("[tutorial_region_home_link("Go back to [tutorial_region_return_name()]")]."))
 
+/// Returns a link with the given label that sends the player back home.
 /proc/tutorial_region_home_link(label)
 	return "<a href='byond://?tutorial_home=1'>[label]</a>"
 
 // Sends a player who left their room back to the group; TRUE when they were sent.
+/// Sends client C back to their home region. Returns FALSE when they cannot be sent.
 /proc/tutorial_region_send_home(client/C)
 	var/id = tutorial_region_return_id()
 	if(!C || !id)
@@ -156,6 +166,7 @@
 	return ..()
 
 // Nobody plays a character in the tutorial world: Join only points back.
+/// Refuses a join from the lobby in the tutorial region and tells the player how to go back. Returns FALSE elsewhere.
 /proc/tutorial_region_refuse_join(mob/new_player/lobby)
 	if(!tutorial_region_here())
 		return FALSE

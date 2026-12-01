@@ -24,6 +24,7 @@
 #define SEABED_WORKS_LINE_REACH 4
 
 // Material kind = list(stack type, label), the kinds a plan can cost.
+/// Returns the static table of materials used by seabed works.
 /proc/seabed_works_materials()
 	var/static/list/table
 	if (!table)
@@ -129,6 +130,7 @@
 
 // Every office in the world. A proc with a static list, not a global: the
 // world's global init proc has no room for more.
+/// Returns the static list of seabed works offices.
 /proc/seabed_works_offices()
 	var/static/list/offices
 	if (!offices)
@@ -199,6 +201,7 @@
 		parts += "[need[3]] [delivered[kind] || 0]/[need[2]]"
 	return parts.len ? jointext(parts, ", ") : "no plan yet"
 
+/// Returns the unfounded seabed works office of party, excluding exclude, or null.
 /proc/seabed_works_office_of(party, exclude = null)
 	for (var/obj/structure/seabed_works/S in seabed_works_offices())
 		if (S != exclude && S.party == party && !S.founded && !QDELETED(S))
@@ -351,6 +354,7 @@
 // ---------------------------------------------------------------- founding
 
 // Why plan D cannot be founded centred on seabed tile centre, or null.
+/// Returns the reason seabase plan D cannot be founded at centre, or null when it can.
 /proc/seabase_site_refusal(datum/seabase_plan/D, turf/centre)
 	if (!D || length(D.problems()))
 		return "The base plan cannot be built as drawn."
@@ -375,6 +379,7 @@
 
 // Builds plan D centred on seabed tile centre. Returns the command core, or
 // the reason it cannot be built (nothing is built then).
+/// Founds seabase plan D at centre. Returns the refusal reason when the site is not acceptable.
 /proc/seabase_found(datum/seabase_plan/D, turf/centre)
 	var/reason = seabase_site_refusal(D, centre)
 	if (reason)
@@ -396,6 +401,7 @@
 // The command module's machines: bunks and a crate (the "station" layout),
 // then life support along the north row and a bilge pump and fuel cell on
 // the south row, all on one cable.
+/// Builds out the base around habitat core C according to its plan.
 /proc/seabase_fit_command(obj/structure/habitat_core/C)
 	var/cx = C.x
 	var/cy = C.y

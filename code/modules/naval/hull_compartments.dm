@@ -87,6 +87,7 @@
 
 // TRUE when what stands on T parts the water: a bulkhead, or a watertight
 // door that is shut.
+/// Returns TRUE when T holds a bulkhead or a shut watertight door that divides compartments.
 /proc/hull_divides(turf/T)
 	if (!T)
 		return FALSE
@@ -99,6 +100,7 @@
 
 // Something that parts her changed at T: her compartments are mapped again
 // at the next look.
+/// Marks the compartments of the hull holding T as needing a re-map after a change.
 /proc/hull_compartments_changed(turf/T)
 	if (!T || !hull_ledgers.len)
 		return
@@ -110,12 +112,14 @@
 // ---- Mapping her compartments ----
 
 // TRUE when she is parted into more than one compartment.
+/// Returns TRUE when the hull is divided into more than one compartment, re-mapping first if needed.
 /datum/hull_ledger/proc/bays_split()
 	if (bays_dirty)
 		bays_map()
 	return bay_water.len > 1
 
 // Her tile i by its place in her offsets, from a tile of any deck she has.
+/// Returns the index of the hull cell at T in the compartment lists, or 0 if T is not on the hull.
 /datum/hull_ledger/proc/bay_cell_index(turf/T)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!T || !istype(B) || !B.placed())
@@ -135,6 +139,7 @@
 	return 0
 
 // The compartment T lies in, or 0.
+/// Returns the compartment number at T, or 0.
 /datum/hull_ledger/proc/bay_at(turf/T)
 	if (!bays_split())
 		return bay_water.len ? 1 : 0
@@ -142,10 +147,12 @@
 	return i && i <= cell_bay.len ? cell_bay[i] : 0
 
 // Bucketfuls a compartment holds when full.
+/// Returns the water capacity of compartment b, in proportion to its size.
 /datum/hull_ledger/proc/bay_capacity(b)
 	return capacity() * bay_size[b] / max(1, tiles)
 
 // The water where T is: its compartment's, or the whole bilge's.
+/// Returns the amount of water in the compartment at T, or the total if the hull is undivided.
 /datum/hull_ledger/proc/water_at(turf/T)
 	var/b = bay_at(T)
 	if (!b || bay_water.len < 2)
@@ -154,6 +161,7 @@
 
 // Walks her tiles into compartments and shares the water out again: each
 // tile keeps the depth of water it had, so nothing is made or lost.
+/// Re-maps the hull into watertight compartments, carrying existing water over to them.
 /datum/hull_ledger/proc/bays_map()
 	bays_dirty = FALSE
 	var/datum/craft_body/built/B = craft ? craft.body : null
@@ -273,6 +281,7 @@
 // Keeps the compartments' water adding up to the ledger's: something that
 // set the bilge outright (hauled out, drained in dock) is shared out by
 // what each compartment held, or by its tiles when they were all dry.
+/// Brings the per-compartment water in line with the hull's total water.
 /datum/hull_ledger/proc/bays_sync()
 	if (!bay_water.len)
 		return
@@ -294,6 +303,7 @@
 		else
 			bay_water[b] = water * bay_size[b] / max(1, tiles)
 
+/// Recomputes the hull's total water from its compartments.
 /datum/hull_ledger/proc/bays_total()
 	water = 0
 	for (var/w in bay_water)
@@ -301,6 +311,7 @@
 
 // Water comes in at T, or along her whole length when T is null, up to cap
 // of her capacity shared out by tiles.
+/// Adds amount of water up to cap, into the compartment at at or spread over all compartments.
 /datum/hull_ledger/proc/bays_add(amount, cap, turf/at)
 	bays_sync()
 	var/b = at ? bay_at(at) : 0
@@ -317,6 +328,7 @@
 
 // Water goes out at T, or from wherever it lies deepest when T is null.
 // Returns what came out.
+/// Removes up to amount of water from the compartment at at or from all compartments. Returns the amount removed.
 /datum/hull_ledger/proc/bays_remove(amount, turf/at)
 	bays_sync()
 	amount = max(0, amount)
@@ -342,6 +354,7 @@
 // the bucketfuls through all of them this step. A hole that cannot be
 // found on her (a count read back before her floors were) floods her along
 // her length.
+/// Floods the compartments with holes in them from the given inflow of water.
 /datum/hull_ledger/proc/flood_holes(inflow)
 	if (inflow <= 0 || holes <= 0)
 		return
@@ -367,6 +380,7 @@
 		add_water(per_hole * (holes - found), capacity())
 
 // Tiles of her in flooded compartments.
+/// Returns how many tiles of the hull are in flooded compartments.
 /datum/hull_ledger/proc/flooded_tiles()
 	. = 0
 	if (!bays_split())
@@ -377,12 +391,14 @@
 
 // TRUE when she has lost her buoyancy: full to the brim (share of her
 // capacity), or flooded through more than half her length.
+/// Returns TRUE when the hull is filled enough to founder, or more than half of it is flooded.
 /datum/hull_ledger/proc/founders(share = 1)
 	if (water >= capacity() * share - 0.01)
 		return TRUE
 	return bays_split() && flooded_tiles() * 2 > tiles
 
 // Her crew hears when a compartment floods, and when it is pumped out.
+/// Warns the crew when a compartment floods, and resets the warning once it clears.
 /datum/hull_ledger/proc/bays_check_flooded()
 	if (!craft || bay_water.len < 2)
 		return
@@ -398,6 +414,7 @@
 			craft.crew_message(SPAN_NOTICE("The [bay_name(b)] of the [craft.name] is pumped down below awash."))
 
 // A compartment by its place along her, from the bow.
+/// Returns the display name of compartment b by its place from bow to stern.
 /datum/hull_ledger/proc/bay_name(b)
 	var/list/order = bays_bow_to_stern()
 	var/at = order.Find(b)
@@ -409,6 +426,7 @@
 
 // Her compartments in order from bow to stern, by how far forward their
 // tiles lie on average.
+/// Returns the compartment numbers ordered from bow to stern.
 /datum/hull_ledger/proc/bays_bow_to_stern()
 	. = list()
 	var/datum/craft_body/built/B = craft ? craft.body : null
@@ -433,6 +451,7 @@
 		left -= best
 
 // The compartments for the tiller's account of her.
+/// Returns text describing how flooded each compartment is, or an empty string if the hull is undivided.
 /datum/hull_ledger/proc/bays_text()
 	if (!bays_split())
 		return ""
@@ -450,6 +469,7 @@
 	return " Her bulkheads part her into [bay_water.len] compartments: [jointext(parts, ", ")]."
 
 // The compartments' water for her saved record, by key.
+/// Returns the compartment water amounts as a list for saving, or null if the hull is undivided.
 /datum/hull_ledger/proc/bays_to_list()
 	if (!bays_split())
 		return null
@@ -457,6 +477,7 @@
 	for (var/b = 1, b <= bay_water.len, b++)
 		.["[bay_first[b]]"] = round(bay_water[b], 0.01)
 
+/// Restores compartment water from a saved list, and flags the compartments for re-mapping.
 /datum/hull_ledger/proc/bays_from_list(list/saved)
 	if (!islist(saved) || !saved.len)
 		return

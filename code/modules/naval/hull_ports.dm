@@ -117,6 +117,7 @@
 	health = 500
 	maxhealth = 500
 
+/// Returns TRUE when O is a gun port railing, plain or bulwark.
 /proc/hull_gun_port(obj/O)
 	return istype(O, /obj/structure/railing/built/gunwale/gun_port) || istype(O, /obj/structure/railing/built/gunwale/bulwark/gun_port)
 
@@ -156,6 +157,7 @@
 	return ..()
 
 // The cells of these with an open gun port, one entry per port.
+/// Returns the list of turfs in cells that hold an open gun port.
 /proc/hull_open_ports(list/cells)
 	. = list()
 	for (var/turf/T in cells)
@@ -165,6 +167,7 @@
 
 // Open ports on a deck that is awash ship water into their own compartment,
 // past awash like a hole (the ledger's step).
+/// Lets water in through open gun ports while the deck is awash, for the given seconds. Returns the number of open ports.
 /datum/hull_ledger/proc/step_ports(seconds)
 	if (!deck_awash())
 		return 0

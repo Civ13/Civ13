@@ -24,6 +24,7 @@
 	return engine && engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.total_volume > 0
 
 // Whether T holds a part of a building a plane can fly into (not a hillside).
+/// Returns TRUE when turf T holds a building part an aircraft can hit.
 /proc/aircraft_building_at(turf/T)
 	if (!T)
 		return FALSE
@@ -37,6 +38,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when atom A is made of a material that burns.
 /proc/aircraft_burns(atom/A)
 	switch (lowertext("[A.structure_impact_material()]"))
 		if ("wood", "bamboo", "thatch", "straw", "palm", "leaves", "cloth")
@@ -45,6 +47,7 @@
 
 // The blow reaches every building part on T in turn: walls, pillars and doors,
 // then the roof. Returns the force left over.
+/// Applies an aircraft impact of the given force to turf T. Returns the remaining force.
 /proc/aircraft_impact_tile(turf/T, force, dir, atom/source, fuelled = FALSE)
 	if (!T || force <= 0)
 		return force

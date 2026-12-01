@@ -12,6 +12,7 @@
 /mob/living/human/var/list/studied_paper_sections = null
 
 // First section the reader cannot read and has not studied at this version.
+/// Returns the first written section in a language reader does not know and has not already studied, or null.
 /proc/paper_study_candidate(mob/reader, list/record, list/studied)
 	if (!paper_document_record_valid(record))
 		return null
@@ -26,9 +27,11 @@
 		return section
 	return null
 
+/// Returns how many study points a text is worth, scaled by its length and clamped to the allowed range.
 /proc/paper_study_points(text)
 	return max(1, min(PAPER_STUDY_MAX_POINTS, round(length(text) / PAPER_STUDY_CHARS_PER_POINT)))
 
+/// Shows user a hint on examining paper that holds writing they could study, if any section qualifies.
 /proc/paper_study_examine_hint(mob/user, obj/item/weapon/paper/P)
 	var/mob/living/human/H = user
 	if (!istype(H) || !P || isnull(P.document_record))
@@ -46,6 +49,7 @@
 		return
 	paper_study(H, src)
 
+/// Has H study unfamiliar writing on paper P over time to learn its language. Returns FALSE when nothing was studied.
 /proc/paper_study(mob/living/human/H, obj/item/weapon/paper/P)
 	var/list/section = paper_study_candidate(H, P.document_record, H.studied_paper_sections)
 	if (!section)
@@ -72,6 +76,7 @@
 		return FALSE
 	return paper_study_credit(H, L, lineage, version, points)
 
+/// Records a studied section for H and grants language progress from points, trimming the oldest studied entry when over the memory limit.
 /proc/paper_study_credit(mob/living/human/H, datum/language/L, lineage, version, points)
 	if (!islist(H.studied_paper_sections))
 		H.studied_paper_sections = list()

@@ -27,6 +27,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
 // Each storm strong enough rolls for one strike a step (2 s): about one
 // every 20 s, or every 8 s in a severe storm.
+/// Randomly strikes lightning in heavy storms each step.
 /proc/weather_lightning_step()
 	if (!weather_storm_count)
 		return
@@ -58,6 +59,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
 // TRUE when the storm over this tile is one that throws lightning: heavy
 // rain, not snow or blowing sand.
+/// Returns TRUE when the sky above T is in a heavy rain storm that can produce lightning.
 /proc/weather_lightning_sky(turf/T)
 	var/area/place = T ? T.loc : null
 	if (!istype(place, /area/caribbean))
@@ -70,6 +72,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
 // The fire belongs to one tile on the physical surface, not to each viewer's
 // z-level. Rain extinguishes it through the usual fire callbacks.
+/// Tries to start a ground fire at x, y from a strike. Returns the fire, or null when it cannot start.
 /proc/weather_lightning_fire(x, y)
 	if (persistence_save_in_progress || persistence_active_operation)
 		return null
@@ -104,6 +107,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
 // One strike at x,y on every level under that sky. Returns how many players
 // saw or heard it.
+/// Shows a lightning bolt at x, y to nearby clients and plays thunder.
 /proc/weather_lightning(x, y)
 	. = 0
 	weather_lightning_count++
@@ -156,6 +160,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 			to_chat(M, "<span class='danger'>Lightning strikes close by!</span>")
 		weather_thunder(M, distance, outside)
 
+/// Removes the lightning bolt image from client C after a short delay.
 /proc/weather_bolt_clear(client/C, image/bolt)
 	set waitfor = FALSE
 	sleep(8)
@@ -163,6 +168,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		C.images -= bolt
 
 // Thunder follows the flash: a third of a second for every ten tiles.
+/// Plays thunder to M after a delay based on distance. Louder outdoors.
 /proc/weather_thunder(mob/M, distance, outside)
 	set waitfor = FALSE
 	sleep(round(distance / 3))

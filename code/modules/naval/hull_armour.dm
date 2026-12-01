@@ -41,6 +41,7 @@
 
 // The live plate covering T: on T itself, or on the deck right over a hold
 // tile. Null when there is none.
+/// Returns the hull armour plate protecting T, or null if there is none.
 /proc/hull_armour_at(turf/T)
 	if (!T)
 		return null
@@ -60,6 +61,7 @@
 
 // The severity a floor takes from a blast: one step lighter under a plate.
 // 4 or more is no blast at all.
+/// Returns the blast severity at deck C reduced by one step if armour covers it, using up a plate on a direct hit.
 /proc/hull_armour_soften(obj/covers/C, severity)
 	if (!C || C.wall || !isnum(severity) || severity > 3)
 		return severity
@@ -74,6 +76,7 @@
 	return severity + 1
 
 // How many of her edge tiles carry a plate, and how many edge tiles she has.
+/// Returns a list of how many edge tiles of the craft carry armour and how many it has.
 /datum/craft/proc/armour_belt()
 	var/list/mine = list()
 	for (var/turf/T in (body ? body.cells() : list()))
@@ -93,6 +96,7 @@
 			plated++
 	return list(plated, edges)
 
+/// Returns text describing the belt armour of the craft, or an empty string.
 /datum/craft/proc/armour_text()
 	var/list/belt = armour_belt()
 	if (!belt[1])

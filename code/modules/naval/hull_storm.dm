@@ -15,6 +15,7 @@
 	var/tmp/storm_pilot_until = 0
 
 // Relative bearing: bow or stern seas (0), quartering (0.5), beam seas (1).
+/// Returns how broadside a storm is to a heading: 1 for abeam, 0.5 for quartering, 0 otherwise.
 /proc/hull_storm_beam(heading, from_dir)
 	if (heading != NORTH && heading != EAST && heading != SOUTH && heading != WEST)
 		return 0
@@ -24,6 +25,7 @@
 		return 0.5
 	return 0
 
+/// Returns how much the weather hits the hull broadside, or 0 when no storm applies.
 /datum/hull_ledger/proc/storm_beam()
 	if (!weather_storm_count || !craft || sinking || grounded || depth_disabled || tiles < 1)
 		return 0
@@ -43,6 +45,7 @@
 		return 0
 	return hull_storm_beam(B.heading(), weather_wind_dir_at(at))
 
+/// Returns TRUE when the hull is under way with full canvas set and ready.
 /datum/hull_ledger/proc/storm_full_canvas()
 	if (!under_way())
 		return FALSE
@@ -54,9 +57,11 @@
 
 // A built small craft has little reserve; a larger one has to be dangerously
 // laden, already awash, or carrying too much canvas for her ballast.
+/// Returns TRUE when the hull is prone to capsizing in a storm, from size, load, depth or full canvas.
 /datum/hull_ledger/proc/storm_unstable()
 	return hull_class() == HULL_CLASS_SMALL || load > burden() * 2 || depth() >= HULL_DEPTH_AWASH || (crank() && storm_full_canvas())
 
+/// Advances storm exposure for the given seconds, warning the crew and possibly rolling the hull. Returns TRUE when something happened.
 /datum/hull_ledger/proc/step_storm(seconds)
 	var/beam = storm_beam()
 	if (!beam)
@@ -90,6 +95,7 @@
 // A recent accepted helm command, not proximity alone, identifies a pilot.
 // Someone passively watching a course without any recent command is not
 // observable as the pilot. Never keep a disconnected body alive for this.
+/// Records H as the current storm pilot if they are an active player and the hull is under way.
 /datum/hull_ledger/proc/note_storm_pilot(mob/living/human/H)
 	storm_pilot = null
 	storm_pilot_until = 0
@@ -102,6 +108,7 @@
 // Look only near a conscious, connected player physically on their helm's
 // deck; abandoned ships, passengers far from the helm, and voyages do not
 // defer a save. Never walk cargo or all hulls for this test.
+/// Returns TRUE when any player crew at a helm is at risk of a capsize in a storm.
 /proc/any_crew_at_capsize_risk()
 	if (!weather_storm_count)
 		return FALSE

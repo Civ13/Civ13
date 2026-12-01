@@ -4,18 +4,22 @@
 // output here.
 var/global/list/basic_crafting_recipes = list("/obj/structure/oven/fireplace")
 
+/// Returns TRUE when result_path_string is a basic crafting recipe needing no research.
 /proc/is_basic_crafting_recipe(result_path_string)
 	return istext(result_path_string) && (result_path_string in basic_crafting_recipes)
 
 // World eligibility is separate from the actor hook, for recipe menu visibility.
+/// Returns TRUE when faction has completed research node node_id in the world.
 /proc/crafting_node_world_allowed(faction, node_id)
 	return map && istext(node_id) && get_research_node(node_id) && map.is_node_done(faction, node_id)
 
 // Agent characters skip the personal check, but on a book research world
 // nothing else would stop them, so they keep the world's research ceiling.
+/// Returns TRUE when H is exempt from recipe knowledge and the world allows node_id for their civilization.
 /proc/book_research_agent_allowed(mob/living/human/H, node_id)
 	return H.recipe_knowledge_exempt() && crafting_node_world_allowed(H.civilization, node_id)
 
+/// Returns TRUE when H may use crafting that needs research node node_id, by book knowledge or world research.
 /proc/crafting_node_allowed(mob/living/human/H, node_id)
 	// Book research: only what the character knows. No faction or era grants.
 	if (istype(H) && map && map.book_research_enabled())
@@ -28,6 +32,7 @@ var/global/list/basic_crafting_recipes = list("/obj/structure/oven/fireplace")
 
 // The same check for a hand action, telling the player which knowledge is
 // missing instead of failing silently.
+/// Like crafting_node_allowed, but tells H which research is missing when it returns FALSE.
 /proc/crafting_node_allowed_or_warn(mob/living/human/H, node_id)
 	if (crafting_node_allowed(H, node_id))
 		return TRUE
@@ -41,6 +46,7 @@ var/global/list/research_wall_last_warning = list()
 
 // Any one of several nodes allows the action. The warning names every chapter
 // that would do, e.g. "Study the Steelmaking or Tatara Smelting chapter first."
+/// Returns TRUE when H is allowed any of node_ids, otherwise warns H which research is required and returns FALSE.
 /proc/crafting_nodes_allowed_or_warn(mob/living/human/H, list/node_ids)
 	if (!istype(H) || !islist(node_ids))
 		return FALSE
@@ -77,17 +83,20 @@ var/global/list/research_wall_last_warning = list()
 // axe or saw, or by hand with flint, wedge and mallet), because the free
 // writing supplies and the research bench are made from planks (Val,
 // 2026-11-11). Elsewhere planks still need Basic Toolmaking.
+/// Returns TRUE when H may make planks.
 /proc/plank_making_allowed(mob/living/human/H)
 	if (istype(H) && map && map.book_research_enabled())
 		return TRUE
 	return crafting_node_allowed(H, "basic_tools")
 
+/// Like plank_making_allowed, but warns H when they may not.
 /proc/plank_making_allowed_or_warn(mob/living/human/H)
 	if (istype(H) && map && map.book_research_enabled())
 		return TRUE
 	return crafting_node_allowed_or_warn(H, "basic_tools")
 
 // Unknown outputs fail closed. Acquisition and generic chemistry do not call this.
+/// Returns TRUE when H may craft result_path_string given basic recipes, research writing supplies and known research.
 /proc/crafting_recipe_allowed(mob/living/human/H, result_path_string)
 	if (!istype(H))
 		return FALSE
@@ -116,6 +125,7 @@ var/global/list/research_wall_last_warning = list()
 
 // What to tell a player whose craft crafting_recipe_allowed() refused: on a
 // book-research world, what their prototype attempt is missing.
+/// Returns the warning message shown when H cannot craft result_path_string.
 /proc/crafting_recipe_refusal(mob/living/human/H, result_path_string)
 	var/why = subject_prototype_refusal(H, result_path_string)
 	return why ? SPAN_WARNING(why) : SPAN_WARNING("This recipe requires its research node.")
@@ -123,6 +133,7 @@ var/global/list/research_wall_last_warning = list()
 // The only recipes that skip personal manuals are the ones needed to reach the
 // next research level: the research bench, the legacy research desk and every
 // node's prototype item (any subtype the bench would accept).
+/// Returns TRUE when result_path_string is a recipe research itself needs, such as the research bench or a subject prototype.
 /proc/is_research_essential_recipe(result_path_string)
 	var/path = istext(result_path_string) ? text2path(result_path_string) : result_path_string
 	if (!ispath(path))

@@ -13,6 +13,7 @@
 
 var/global/list/lightning_rod_list = null
 
+/// Returns the list of lightning rods, creating it if needed.
 /proc/lightning_rods()
 	LAZYINITLIST(lightning_rod_list)
 	return lightning_rod_list
@@ -71,6 +72,7 @@ var/global/list/lightning_rod_list = null
 	return 0 // underground, or another map's level
 
 // The working rod nearest x,y whose reach covers it, or null.
+/// Returns the lightning rod that would catch a strike at x and y, or null if none.
 /proc/lightning_rod_catching(x, y)
 	if (!length(lightning_rod_list))
 		return null

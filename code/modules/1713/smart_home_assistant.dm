@@ -16,6 +16,7 @@
 #define SMART_ASSISTANT_DEVICES 24
 
 // Devices the model may switch on or off.
+/// Returns TRUE when the assistant is allowed to switch structure S on or off.
 /proc/smart_assistant_switchable(obj/structure/S)
 	if (!S || !smart_switchable_kind(S.smart_kind()))
 		return FALSE
@@ -23,6 +24,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns the list of actions the smart home assistant can perform.
 /proc/smart_assistant_actions()
 	return list("switch_on", "switch_off", "timer", "heating")
 
@@ -157,6 +159,7 @@
 
 // Player Help: queue a hub's question. Returns list(slot, id, deadline) or a
 // refusal line for the hub to say.
+/// Queues a smart home assistant question from client C with its context. Returns null if it cannot be queued.
 /datum/player_help_service/proc/enqueue_assistant(client/C, question, list/context)
 	if (!C || !istext(question) || !length(question))
 		return null

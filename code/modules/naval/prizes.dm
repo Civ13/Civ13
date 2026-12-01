@@ -35,12 +35,14 @@
 // ---- Colours ----
 
 // What the other ship sees at her masthead.
+/// Returns text describing the colours the craft is flying.
 /datum/craft/proc/colours_text()
 	if (struck)
 		return "her colours struck"
 	return colours ? "flying [colours]" : "flying no colours"
 
 // The colours this sailor may hoist: label = colours.
+/// Returns the list of colours H may hoist, mapping menu labels to flag text.
 /datum/craft/proc/colours_choices(mob/living/human/H)
 	. = list()
 	var/party = party_train_party_of(H)
@@ -51,6 +53,7 @@
 	.["The black flag"] = "the black flag"
 	.["Haul down her flag"] = ""
 
+/// Sets the colours the craft flies and tells the crew. Returns FALSE when she has struck.
 /datum/craft/proc/set_colours(text, mob/who = null)
 	if (struck)
 		return FALSE
@@ -59,6 +62,7 @@
 	return TRUE
 
 // One ledger step: her lookout calls the colours of ships in sight.
+/// Lets the lookout note the colours of nearby ships and report changes.
 /datum/hull_ledger/proc/step_colours()
 	if (!craft || !craft.body || !craft.body.placed())
 		return 0
@@ -84,6 +88,7 @@
 // ---- Striking ----
 
 // Strikes her colours (or hoists them again). Returns TRUE when it changed.
+/// Strikes or rehoists the craft's colours according to state. Returns TRUE when it changed.
 /datum/craft/proc/strike_colours(state, mob/who = null)
 	state = state ? TRUE : FALSE
 	if (struck == state)
@@ -104,6 +109,7 @@
 	return TRUE
 
 // Why this ship's guns will not fire, or null.
+/// Returns a message when the craft holding gun has struck her colours and the guns are silent, or null.
 /proc/craft_guns_refusal(atom/gun)
 	var/datum/craft/C = craft_at(get_turf(gun))
 	if (C && C.struck)
@@ -111,12 +117,14 @@
 	return null
 
 // Why her crew cannot let the lines go, or null.
+/// Returns a refusal message if a struck craft's crew try to cut lines, or null.
 /datum/craft/proc/struck_grapple_refusal()
 	return struck ? "The [name] has struck her colours: her crew cannot cut or cast off the lines." : null
 
 // ---- Prizes ----
 
 // TRUE when one of her crew stands free aboard: alive, awake and not bound.
+/// Returns TRUE when a conscious, free registered crew member is aboard.
 /datum/craft/proc/crew_aboard_free()
 	if (!register || !body)
 		return FALSE
@@ -126,6 +134,7 @@
 	return FALSE
 
 // Why H cannot take her as a prize, or null.
+/// Returns the reason H cannot take this craft as a prize, or null when they can.
 /datum/craft/proc/prize_refusal(mob/living/human/H)
 	if (!register || !register.party)
 		return "she is not registered to anyone: register her in the papers instead"
@@ -140,6 +149,7 @@
 	return null
 
 // The papers pass to H's party with H as captain.
+/// Has H take the craft as a prize and enter her papers. Returns TRUE on success.
 /datum/craft/proc/take_prize(mob/living/human/H)
 	if (prize_refusal(H))
 		return FALSE
@@ -156,6 +166,7 @@
 	return TRUE
 
 // Extra orders at a hull's tiller.
+/// Returns the colours and prize options H sees in the helm menu.
 /datum/craft/proc/prize_helm_options(mob/living/human/H)
 	. = list()
 	if (!register || !register.party || register.is_crew(H))
@@ -164,6 +175,7 @@
 		. += "Take her as a prize"
 
 // Handles a tiller order. Returns TRUE when it was handled or refused.
+/// Handles a colours or prize choice from the helm menu. Returns TRUE when handled.
 /datum/craft/proc/prize_helm_action(mob/living/human/H, atom/at, choice)
 	if (struck && (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Weigh anchor", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Grapple a ship")))
 		to_chat(H, SPAN_WARNING("The [name] has struck her colours and lies stopped. Hoist them again first."))

@@ -150,6 +150,7 @@
 	return "It has to be set on open ground outdoors (grass, dirt, sand or snow) or on a floor indoors."
 
 // ---------------------------------------------------------------- nests use them
+/// Returns TRUE when A is a set trap ready to catch a mouse.
 /proc/mouse_trap_ready(atom/movable/A)
 	if (istype(A, /obj/item/weapon/mousetrap))
 		var/obj/item/weapon/mousetrap/T = A
@@ -159,6 +160,7 @@
 		return D.rodent_ready()
 	return FALSE
 
+/// Makes trap A catch a mouse. Returns TRUE when it did.
 /proc/mouse_trap_catch(atom/movable/A)
 	if (istype(A, /obj/item/weapon/mousetrap))
 		var/obj/item/weapon/mousetrap/T = A

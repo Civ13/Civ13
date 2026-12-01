@@ -38,6 +38,7 @@
 // What part M of a hull costs to build by hand: material = amount. An empty
 // list for a part that gives nothing back; null when M is not part of her
 // (it is set down by the berth whole).
+/// Returns the material cost list of the part M when working out what breaking up a hull returns.
 /proc/berth_breakup_part_cost(atom/movable/M)
 	var/list/pieces = ship_draught_pieces()
 	if (istype(M, /obj/covers))
@@ -126,6 +127,7 @@
 // How sound part M is, from 0 (wrecked) to 1 (as built): its health
 // against its most where it keeps them, half for a patched plank or a broken
 // vehicle frame, else 1.
+/// Returns the condition of part M as a fraction, with patches and broken frames counting as poor.
 /proc/breakup_part_condition(atom/movable/M)
 	if (istype(M, /obj/covers/repairedfloor/ship/patch))
 		return BREAKUP_PATCH_CONDITION
@@ -143,6 +145,7 @@
 
 // What comes back for parts worth worth (material = amount, fractions
 // allowed): each total rounded down.
+/// Returns the reclaimed material list from worth with amounts rounded down and empty entries dropped.
 /proc/berth_breakup_reclaim(list/worth)
 	. = list()
 	for (var/key in worth)
@@ -216,6 +219,7 @@
 	qdel(src)
 
 // "about 4 minutes", "under a minute".
+/// Returns a readable duration text for the given number of ticks.
 /proc/berth_breakup_time_text(ticks)
 	if (ticks < 600)
 		return "under a minute"
@@ -223,6 +227,7 @@
 	return "about [minutes] minute\s"
 
 // The tiller that commissioned built hull C, or null.
+/// Returns the tiller structure of craft C, or null if it has none.
 /proc/berth_breakup_tiller(datum/craft/C)
 	var/datum/craft_body/built/B = C ? C.body : null
 	if (!istype(B) || !B.placed())

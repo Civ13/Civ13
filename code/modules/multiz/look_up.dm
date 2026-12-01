@@ -16,6 +16,7 @@
 	return key == "looking_up_at" || key == "look_up_label" || ..()
 
 // The open-air cell straight above, or null with the reason in why[1].
+/// Returns the turf this mob would see by looking up, or null. Fills why with the reason.
 /mob/living/human/proc/look_up_target(list/why)
 	var/turf/here = loc
 	if (!isturf(here))
@@ -37,17 +38,20 @@
 		return look_up_refuse(why, "A floor above you blocks the view.")
 	return above
 
+/// Sets why to reason and returns null.
 /mob/living/human/proc/look_up_refuse(list/why, reason)
 	if (why)
 		why.Cut()
 		why += reason
 	return null
 
+/// Returns TRUE when this mob is able to look up.
 /mob/living/human/proc/look_up_can_see()
 	if (stat || paralysis || stunned || weakened || eye_blind > 0 || using_drone)
 		return FALSE
 	return TRUE
 
+/// Starts looking up at the level above. Returns TRUE on success.
 /mob/living/human/proc/start_looking_up()
 	if (!client)
 		return FALSE
@@ -73,6 +77,7 @@
 	to_chat(src, SPAN_NOTICE("You look up. Move, or look up again, to look back down."))
 	return TRUE
 
+/// Stops looking up, silently if quiet is TRUE.
 /mob/living/human/proc/stop_looking_up(quiet = FALSE)
 	if (!looking_up_at)
 		return
@@ -88,6 +93,7 @@
 	if (!quiet)
 		to_chat(src, SPAN_NOTICE("You look back down."))
 
+/// Toggles looking up. Returns TRUE when it worked.
 /mob/living/human/proc/toggle_look_up()
 	if (looking_up_at)
 		stop_looking_up()
@@ -95,6 +101,7 @@
 	return start_looking_up()
 
 // Each vision update: keep the eye up there while nothing changed, else stop.
+/// Updates the upward view, stopping it if this mob can no longer see it.
 /mob/living/human/proc/look_up_vision()
 	if (!looking_up_at)
 		return
@@ -108,6 +115,7 @@
 	. = ..()
 	look_up_vision()
 
+/// Toggles looking up at the level above, if nothing overhead blocks the view.
 /mob/living/human/verb/look_up_verb()
 	set name = "Look Up"
 	set category = "IC"

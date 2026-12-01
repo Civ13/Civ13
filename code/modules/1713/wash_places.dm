@@ -123,6 +123,7 @@
 // ---- home comfort -----------------------------------------------------------
 
 // Whether something in a room counts as "a place to wash".
+/// Returns TRUE when A is a washing place that currently has water.
 /proc/home_is_wash_place(atom/movable/A)
 	if (istype(A, /obj/structure/washbasin))
 		var/obj/structure/washbasin/B = A
@@ -139,6 +140,7 @@
 
 // Whether something in a room fouls it however tidy the rest is: a pit
 // latrine or outhouse, or dung on the floor.
+/// Returns TRUE when A is a latrine or a piece of filth that fouls a home.
 /proc/home_is_foul(atom/movable/A)
 	if (istype(A, /obj/structure/toilet/pit_latrine) || istype(A, /obj/structure/toilet/outhouse))
 		return TRUE

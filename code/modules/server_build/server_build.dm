@@ -15,6 +15,7 @@ var/global/list/server_build_info = null
 var/global/server_build_checked = null
 var/global/server_build_boot_realtime = world.realtime
 
+/// Returns TRUE when text is a 40 character lowercase hexadecimal commit id.
 /proc/server_build_hex(text)
 	if(!istext(text) || length(text) != 40) return FALSE
 	for(var/i in 1 to 40)
@@ -24,6 +25,7 @@ var/global/server_build_boot_realtime = world.realtime
 
 // The checkout's HEAD commit: .git may be a folder or, in a worktree, a
 // "gitdir: <path>" file. A branch HEAD is resolved through its ref file or packed-refs.
+/// Returns the git commit id of the checkout at root, or null when it cannot be read.
 /proc/server_build_git_head(root = "")
 	var/gitdir = "[root].git/"
 	if(!fexists("[gitdir]HEAD"))
@@ -55,6 +57,7 @@ var/global/server_build_boot_realtime = world.realtime
 				if(parts.len == 2 && parts[2] == ref && server_build_hex(parts[1])) return parts[1]
 	return null
 
+/// Reads the server build record and returns a list with its source, revision and times.
 /proc/server_build_read()
 	var/list/info = list("source" = null, "revision" = null)
 	if(fexists("config/server-build.json"))
@@ -84,6 +87,7 @@ var/global/server_build_boot_realtime = world.realtime
 			info["revision"] = head
 	return info
 
+/// Returns the cached server build info, refreshing it when it is stale.
 /proc/server_build_current()
 	if(!server_build_info || isnull(server_build_checked) || world.time >= server_build_checked + SERVER_BUILD_REFRESH)
 		server_build_checked = world.time
@@ -91,14 +95,17 @@ var/global/server_build_boot_realtime = world.realtime
 	return server_build_info
 
 // Deciseconds since a minute stamp, for "3 hours ago" (world.realtime is good to a couple of minutes).
+/// Returns the realtime elapsed since the given minute stamp.
 /proc/server_build_elapsed(minute, now_realtime = world.realtime)
 	return max(0, now_realtime - minute * 600)
 
+/// Returns text with the UTC time and age of the build event key in info, or null when unknown.
 /proc/server_build_when(list/info, key, now_realtime = world.realtime)
 	if(!isnum(info[key])) return null
 	return "[info["[key]_utc"]] UTC ([persistence_last_save_ago(server_build_elapsed(info[key], now_realtime))])"
 
 // One line for the Status tab: "abc1234, updated 2026-11-13 01:00 UTC (2 hours ago)".
+/// Returns a short summary of the server revision and when it was updated.
 /proc/server_build_summary(list/info = server_build_current(), now_realtime = world.realtime)
 	if(!info || !info["revision"]) return "unknown"
 	var/text = copytext(info["revision"], 1, 8)
@@ -106,6 +113,7 @@ var/global/server_build_boot_realtime = world.realtime
 	if(updated) text += ", updated [updated]"
 	return text
 
+/// Returns the HTML describing the commit this server runs, with its commit, compile and deploy times.
 /proc/server_build_html(list/info = server_build_current(), now_realtime = world.realtime)
 	var/list/lines = list("<b>Server revision</b>")
 	if(!info || !info["revision"])
@@ -124,6 +132,7 @@ var/global/server_build_boot_realtime = world.realtime
 	lines += "Running since: [time2text(server_build_boot_realtime, "YYYY-MM-DD hh:mm", 0)] UTC ([persistence_last_save_ago(max(0, now_realtime - server_build_boot_realtime))])"
 	return jointext(lines, "<br>")
 
+/// Verb: shows which commit this server runs and when it was last updated.
 /client/verb/server_revision()
 	set name = "Server Revision"
 	set category = "OOC"

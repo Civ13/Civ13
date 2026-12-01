@@ -43,6 +43,7 @@
 
 // mob -> /datum/station_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the static list of open station designer sessions.
 /proc/station_designers()
 	var/static/list/open
 	if (!open)
@@ -51,6 +52,7 @@
 
 // Picture name -> its picture, sent to the window as "stad_<name>.png". Cut
 // from the game's DMIs by scripts/build_station_designer_icons.py.
+/// Returns the static table of sprites used by the station designer pieces.
 /proc/station_designer_sprites()
 	var/static/list/table
 	if (!table)
@@ -120,6 +122,7 @@
 
 // A plan for the window: list(name, list(list(col, row, key), ...)), the
 // slots north row first.
+/// Returns the grid sheet of piece slots for station plan D.
 /proc/station_designer_sheet(datum/station_plan/D)
 	var/list/slots = list()
 	for (var/row = 1, row <= STATION_PLAN_SIDE, row++)
@@ -129,6 +132,7 @@
 				slots += list(list(col, row, key))
 	return list(D.name, slots)
 
+/// Returns the data object sent to the station designer page for session A and plan D, including the piece table.
 /proc/station_designer_data(datum/station_designer/A, datum/station_plan/D)
 	var/list/pieces = list()
 	var/list/piece_table = station_plan_pieces()
@@ -152,6 +156,7 @@
 		"HELP" = design_part_help_for("station_plan"),
 	)
 
+/// Returns the designer page HTML with the data for session A and plan D filled in.
 /proc/station_designer_html(datum/station_designer/A, datum/station_plan/D)
 	var/list/halves = splittext(station_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(station_designer_data(A, D)) + halves[2]
@@ -160,6 +165,7 @@
 // the grid it passes over, what being "truss", "wing" or "thruster". The
 // porch and keel are truss, the boom ends carry the solar wings and the aft
 // end the reboost thruster (orbit_found_station_plan).
+/// Returns the keel slots of station plan D with what fits each.
 /proc/station_designer_keel(datum/station_plan/D)
 	. = list()
 	var/list/slots = D.keel_slots()
@@ -174,6 +180,7 @@
 // The berths for the window: list(list(col, row, lock col, lock row), ...)
 // for each docking airlock's berth that lies on the grid, with the airlock
 // it belongs to. A berth off the sheet is open space and is not drawn.
+/// Returns the docking berth slots of station plan D for the designer page.
 /proc/station_designer_berths(datum/station_plan/D)
 	. = list()
 	var/list/berths = D.berth_slots()
@@ -188,6 +195,7 @@
 
 // What the window is told of a plan: its figures, its keel, its berths and
 // its findings.
+/// Returns the summary of plan D shown in the designer: costs and design report.
 /proc/station_designer_answer(datum/station_plan/D)
 	var/list/C = D.costs()
 	var/datum/design_report/R = D.check_design()
@@ -204,9 +212,11 @@
 	)
 	qdel(R)
 
+/// Sends a status message text to the station designer window of user.
 /proc/station_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[STATION_DESIGNER_WINDOW].browser:stationStatus")
 
+/// Sends the stats of station plan D to the station designer window of user.
 /proc/station_designer_stats(mob/user, datum/station_plan/D)
 	user << output(list2params(list(json_encode(station_designer_answer(D)))), "[STATION_DESIGNER_WINDOW].browser:stationPlan")
 
@@ -255,6 +265,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML page source of the station designer.
 /proc/station_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Station plan</title><style>

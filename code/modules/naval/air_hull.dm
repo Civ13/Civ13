@@ -109,6 +109,7 @@ var/global/list/air_hull_crafts = list()
 	deck_type = /obj/covers/airship_deck/steel
 
 // Open air a plank can be laid on: nothing built or standing in it.
+/// Returns TRUE when T is clear open air where an airship deck can be laid.
 /proc/air_deck_open(turf/T)
 	if (!istype(T, /turf/sky/building) || !building_open_turf(T))
 		return FALSE
@@ -121,6 +122,7 @@ var/global/list/air_hull_crafts = list()
 
 // Ground an airship can be built on, creep over or land on: dry, level, solid
 // floor with nothing built or standing on it.
+/// Returns TRUE when T is clear level ground where airship planks can be laid.
 /proc/air_ground_open(turf/T)
 	if (!istype(T, /turf/floor) || istype(T, /turf/sky) || istype(T, /turf/floor/broken_floor) || !T.aircraft_rough_ground())
 		return FALSE
@@ -132,6 +134,7 @@ var/global/list/air_hull_crafts = list()
 	return TRUE
 
 // The tree standing on T, or null.
+/// Returns the choppable tree on T, or null if there is none.
 /proc/air_hull_tree(turf/T)
 	if (!T)
 		return null
@@ -141,6 +144,7 @@ var/global/list/air_hull_crafts = list()
 	return null
 
 // Somewhere clear beside T for someone falling onto a tree there.
+/// Returns a free neighbouring turf beside T that is not blocked, or null.
 /proc/air_hull_beside(turf/T)
 	if (!T)
 		return null
@@ -159,6 +163,7 @@ var/global/list/air_hull_crafts = list()
 // Why a plank cannot go on T for user, or null. On the ground a deck starts
 // anywhere clear and level; in the open air it starts from the top of a
 // ladder. Either way it grows edge to edge.
+/// Returns the reason user cannot lay an airship deck on T, or null when it is allowed.
 /proc/air_deck_lay_refusal(turf/T, mob/user)
 	var/turf/here = get_turf(user)
 	if (!T || !here || T.z != here.z || get_dist(here, T) > 1)
@@ -430,6 +435,7 @@ var/global/list/air_hull_crafts = list()
 	return 0
 
 // TRUE while she stands on the ground rather than hanging in the open air.
+/// Returns TRUE when the airship is placed and resting on the ground rather than in the sky.
 /datum/craft_body/built/air/proc/landed()
 	if (!placed())
 		return FALSE
@@ -455,6 +461,7 @@ var/global/list/air_hull_crafts = list()
 	return null
 
 // Moves her, and everything aboard, straight up or down to level new_z.
+/// Moves the airship with its cargo and riders to the level new_z. Returns FALSE if it cannot move.
 /datum/craft_body/built/air/proc/shift_level(new_z)
 	if (moving || persistence_save_in_progress || !placed() || !new_z)
 		return FALSE
@@ -483,12 +490,14 @@ var/global/list/air_hull_crafts = list()
 	return TRUE
 
 // What her gas cells hold up, and what they must.
+/// Returns the total lift of the airship's gas cells.
 /datum/craft_body/built/air/proc/lift()
 	. = 0
 	for (var/turf/T in cells())
 		for (var/obj/structure/airship_gas_cell/G in T)
 			. += G.lift()
 
+/// Returns the airship's load: deck weight plus the living mobs aboard.
 /datum/craft_body/built/air/proc/load()
 	. = 0
 	for (var/turf/T in cells())
@@ -499,6 +508,7 @@ var/global/list/air_hull_crafts = list()
 			if (L.loc == T)
 				.++
 
+/// Returns a refusal message if the gas cells cannot lift the load, otherwise null.
 /datum/craft_body/built/air/proc/lift_refusal()
 	var/need = load()
 	var/have = lift()
@@ -515,6 +525,7 @@ var/global/list/air_hull_crafts = list()
 
 // The deck around start: every tile of airship deck joined to it edge to edge.
 // Returns the list of turfs, or a text saying why this is not an airship.
+/// Surveys the connected airship deck from start and returns an error text, or the survey result.
 /proc/air_hull_survey(turf/start, datum/craft/refitting = null)
 	if (!start || !(locate(/obj/covers/airship_deck) in start))
 		return "The helm must stand on an airship deck."
@@ -575,6 +586,7 @@ var/global/list/air_hull_crafts = list()
 	..()
 	update_views()
 
+/// Returns the z level of the ground below the flying airship, or 0 if it is not flying.
 /datum/craft/air/proc/ground_z()
 	var/datum/craft_body/built/air/B = body
 	return (istype(B) && B.placed() && !B.landed()) ? multiz_level_below(B.z) : 0
@@ -591,6 +603,7 @@ var/global/list/air_hull_crafts = list()
 	pixel_x = 12
 	pixel_y = -12
 
+/// Updates the shadow view of the airship cast on the ground below.
 /datum/craft/air/proc/update_views()
 	var/datum/craft_body/built/air/B = body
 	var/ground = ground_z()
@@ -617,6 +630,7 @@ var/global/list/air_hull_crafts = list()
 			corner.vis_contents += shadow
 	shadow.vis_contents = deck
 
+/// Removes the ground shadow view of the airship.
 /datum/craft/air/proc/clear_views()
 	if (shadow_anchor && shadow)
 		shadow_anchor.vis_contents -= shadow
@@ -629,10 +643,12 @@ var/global/list/air_hull_crafts = list()
 // ---- Seeing, dropping and shooting through open air ----
 
 // Open air nothing stands in the way of: no floor, roof or ladder.
+/// Returns TRUE when T is open sky with no cover, roof or stairs.
 /proc/air_hull_open_air(turf/T)
 	return istype(T, /turf/sky/building) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !(locate(/obj/structure/multiz) in T)
 
 // The first solid turf straight under T, through any levels of open air.
+/// Returns the first solid turf below T within the drop limit, or null.
 /proc/air_hull_solid_below(turf/T)
 	if (!T)
 		return null
@@ -649,6 +665,7 @@ var/global/list/air_hull_crafts = list()
 
 // How many levels high lies over low, counting only open air in between;
 // 0 when something solid is in the way or high is not over low.
+/// Returns the number of levels between the low turf and the high sky turf above it, or 0.
 /proc/air_hull_levels_between(turf/low, turf/high)
 	if (!low || !high || low.x != high.x || low.y != high.y || !istype(high, /turf/sky))
 		return 0
@@ -671,6 +688,7 @@ var/global/list/air_hull_crafts = list()
 // her: half the time one level below her, half that again for each level
 // further down. Returns what it struck (someone on her deck, or the turf T
 // under her), else null. Her own crew's shots go down, not up.
+/// Checks whether projectile P fired at T passes through an airship hull overhead. Returns the airship affected, or null.
 /proc/air_hull_overhead_fire(obj/item/projectile/P, turf/T)
 	if (!P || !T || P.is_shrapnel)
 		return null
@@ -689,6 +707,7 @@ var/global/list/air_hull_crafts = list()
 		return C.struck_by(P, D, T)
 	return null
 
+/// Handles projectile P striking the airship deck at D, hitting crew or a gas cell. Returns what was hit.
 /datum/craft/air/proc/struck_by(obj/item/projectile/P, turf/D, turf/T)
 	var/list/people = list()
 	for (var/mob/living/L in D)
@@ -714,6 +733,7 @@ var/global/list/air_hull_crafts = list()
 	return T
 
 // A wooden deck tile on T catches fire; metal decks do not burn.
+/// Sets the wooden airship deck on T on fire if it is not already burning.
 /proc/air_deck_catch_fire(turf/T)
 	var/obj/covers/airship_deck/D = locate() in T
 	if (!D || !D.wood || D.onfire)
@@ -724,6 +744,7 @@ var/global/list/air_hull_crafts = list()
 
 // After a cell is holed or burnt: short of lift she sinks, and with less than
 // half the lift she needs she breaks up and falls.
+/// Checks that the gas cells still lift the load: the airship crashes if lift is under half, and slows and sinks if it is under the load.
 /datum/craft/air/proc/check_lift()
 	var/datum/craft_body/built/air/B = body
 	if (!istype(B) || !B.placed() || B.landed())
@@ -742,6 +763,7 @@ var/global/list/air_hull_crafts = list()
 /datum/craft/air/var/tmp/changing_level = FALSE
 
 // Sinks a level at a time while she is short of lift.
+/// Lowers the airship level by level while its lift is too small for its load.
 /datum/craft/air/proc/sink()
 	set waitfor = FALSE
 	if (changing_level)
@@ -766,6 +788,7 @@ var/global/list/air_hull_crafts = list()
 	changing_level = FALSE
 
 // One level down while sinking. Returns TRUE when she can sink further.
+/// Lowers the airship one level if the ground below allows it. Returns FALSE if it cannot.
 /datum/craft/air/proc/sink_step()
 	var/datum/craft_body/built/air/B = body
 	var/next = multiz_level_below(B.z)
@@ -827,6 +850,7 @@ var/global/list/air_hull_crafts = list()
 
 // A tree under her deck tile D: the branches hole the cell over it and hurt
 // whoever stands there; it is flattened, or only damaged when she snags.
+/// Applies damage from trees hit at deck tile D: tears the gas cell, hurts people aboard and damages tree W.
 /datum/craft/air/proc/tear_on_tree(turf/D, obj/structure/wild/W, flatten)
 	var/obj/structure/airship_gas_cell/G = locate() in D
 	if (G && !G.burnt)
@@ -844,6 +868,7 @@ var/global/list/air_hull_crafts = list()
 // ---- Lifting off and landing ----
 
 // Why she cannot lift off now, or null.
+/// Returns the reason the airship cannot lift off, or null when it can.
 /datum/craft/air/proc/lift_off_refusal()
 	var/datum/craft_body/built/air/B = body
 	if (!istype(B) || !B.landed())
@@ -864,6 +889,7 @@ var/global/list/air_hull_crafts = list()
 			return "a roof or something overhead at [D.x],[D.y]: walk her out into the open first"
 	return null
 
+/// Lifts the airship off the ground one level. Returns FALSE and records the refusal if it cannot.
 /datum/craft/air/proc/lift_off()
 	var/why = lift_off_refusal()
 	if (why)
@@ -877,6 +903,7 @@ var/global/list/air_hull_crafts = list()
 
 // Why she cannot land straight down from here, or null. Every tile under her
 // must be clear, dry, level ground on one level, with only open air between.
+/// Returns the reason the airship cannot land, or null when it can.
 /datum/craft/air/proc/land_refusal()
 	var/datum/craft_body/built/air/B = body
 	if (!istype(B) || !B.placed() || B.landed())
@@ -902,6 +929,7 @@ var/global/list/air_hull_crafts = list()
 	return null
 
 // Brings her down a level at a time to the ground below.
+/// Starts landing the airship. Returns FALSE and records the refusal if it cannot.
 /datum/craft/air/proc/land()
 	var/why = land_refusal()
 	if (why)
@@ -911,6 +939,7 @@ var/global/list/air_hull_crafts = list()
 	descend_to_ground()
 	return TRUE
 
+/// Lowers the airship level by level until it reaches the ground or something stops it.
 /datum/craft/air/proc/descend_to_ground()
 	set waitfor = FALSE
 	changing_level = TRUE
@@ -935,6 +964,7 @@ var/global/list/air_hull_crafts = list()
 
 // She breaks up: everyone and everything aboard falls to the ground below,
 // and her deck, cells and helm are wrecked.
+/// Breaks up the airship and drops its wreckage to the ground. Returns FALSE if it is not flying.
 /datum/craft/air/proc/crash()
 	var/datum/craft_body/built/air/B = body
 	var/ground = ground_z()
@@ -1063,6 +1093,7 @@ var/global/list/air_hull_crafts = list()
 	B.detonate()
 
 // The airship whose deck user stands on, or null.
+/// Returns the airship whose deck user is standing on, or null.
 /proc/air_hull_under(mob/user)
 	if (!user || !air_hull_crafts.len)
 		return null

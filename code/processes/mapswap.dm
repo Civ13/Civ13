@@ -94,6 +94,7 @@
 		"Fiction" = 0,
 	)
 
+/// Returns TRUE when the epoch vote result can be applied: no persistent round is active and the round is ending.
 /process/epochswap/proc/is_ready()
 	. = FALSE
 	if (persistence_round_active())
@@ -108,6 +109,7 @@
 			. = TRUE
 	return .
 
+/// Records winner as the voted epoch unless a persistent round blocks the epoch vote.
 /process/epochswap/proc/swap(var/winner = "Imperial Age (1650-1780)")
 	if (persistence_blocks_vote("epoch"))
 		return
@@ -351,6 +353,7 @@
 				MAP_OCCUPATION = 10,
 			)
 
+/// Returns TRUE when the map swap can be applied: no persistent round is active and the round is ending.
 /process/mapswap/proc/is_ready()
 	. = FALSE
 	if (persistence_round_active())
@@ -365,6 +368,7 @@
 			. = TRUE
 	return .
 
+/// Sets the next map to winner (a map id or title), falling back to a random map if unknown, and starts the swap.
 /process/mapswap/proc/swap(var/winner = "Karak")
 	if (persistence_blocks_vote("map"))
 		return
@@ -426,6 +430,7 @@
 		ready = FALSE
 		vote.initiate_vote("gamemode", "Gamemode Process", TRUE, list(src, "swap"))
 
+/// Returns TRUE when the gamemode vote result can be applied because a restart or round end was triggered.
 /process/gamemode/proc/is_ready()
 	. = FALSE
 
@@ -439,6 +444,7 @@
 			. = FALSE
 	return .
 
+/// Applies the winning gamemode vote, resolving Random to a choice, and announces the mode to the world.
 /process/gamemode/proc/swap(var/winner = "Classic (Stone Age Start)")
 	vote.voted_gamemode = winner
 	round_progressing = TRUE

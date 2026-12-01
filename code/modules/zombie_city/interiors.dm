@@ -18,6 +18,7 @@
 	var/building_id = 0
 
 // Room kinds in the order they are handed out along a building's corridor.
+/// Returns the list of room kinds to build inside a building of the given kind.
 /datum/zombie_city_generator/proc/room_kinds(kind)
 	switch (kind)
 		if ("house")
@@ -35,6 +36,7 @@
 // Furniture per room kind: path, then whether it blocks movement. Beds,
 // chairs, toilets, sinks and the like are walked over, so they never count
 // against reachability.
+/// Returns the furniture types, each with a wall placement flag, used in a room of the given kind.
 /datum/zombie_city_generator/proc/room_furniture(kind)
 	switch (kind)
 		if ("living")
@@ -68,6 +70,7 @@
 	return list()
 
 // Share of a room's wall-side cells that get furniture.
+/// Returns the percentage of a room of the given kind that is filled with furniture.
 /datum/zombie_city_generator/proc/room_fill(kind)
 	switch (kind)
 		if ("hall", "sales", "floor")
@@ -87,9 +90,11 @@
 	return 55
 
 // Rooms that loot prefers over corridors and bathrooms.
+/// Returns TRUE when a room of the given kind can hold loot.
 /datum/zombie_city_generator/proc/loot_room(kind)
 	return kind in list("bedroom", "kitchen", "storage", "stockroom", "armory", "pharmacy", "ward", "surgery", "office", "sales", "floor", "garage")
 
+/// Returns the percent chance that a building of the given kind has two floors.
 /datum/zombie_city_generator/proc/two_storey_chance(kind)
 	if (!layout.upper_z)
 		return 0
@@ -104,14 +109,17 @@
 			return 35
 	return 0
 
+/// Returns TRUE when code is a door cell.
 /datum/zombie_city_generator/proc/is_door(code)
 	return code == ZC_DOOR_HOUSE || code == ZC_DOOR_STORE || code == ZC_DOOR_INNER
 
+/// Returns TRUE when code is a wall cell.
 /datum/zombie_city_generator/proc/is_wall(code)
 	return code == ZC_WALL_CEMENT || code == ZC_WALL_BLOCKS || code == ZC_WALL_INNER
 
 // Within two steps of a door. The cell inside a door and the cells next to
 // that one stay free, so a door in a room's corner still opens onto the room.
+/// Returns TRUE when a door is within two steps of (x, y).
 /datum/zombie_city_generator/proc/beside_door(x, y)
 	for (var/dx = -2 to 2)
 		for (var/dy = -2 to 2)
@@ -120,6 +128,7 @@
 	return FALSE
 
 // Within range tiles of a door in any direction, diagonals included.
+/// Returns TRUE when a door lies within range of (x, y).
 /datum/zombie_city_generator/proc/near_door(x, y, range)
 	for (var/dx = -range to range)
 		for (var/dy = -range to range)
@@ -127,11 +136,13 @@
 				return TRUE
 	return FALSE
 
+/// Places a door of cell code at (x, y) and records it for building D.
 /datum/zombie_city_generator/proc/add_door(datum/zombie_city_building/D, x, y, code)
 	set_cell(x, y, code)
 	door_cells += index(x, y)
 	D.door_cells += index(x, y)
 
+/// Adds a room of the given kind to building D covering the given rectangle.
 /datum/zombie_city_generator/proc/add_room(datum/zombie_city_building/D, x1, y1, x2, y2, kind)
 	var/datum/zombie_city_room/R = new
 	R.id = D.rooms.len + 1
@@ -148,9 +159,11 @@
 
 // Row k of a building's interior counted from its front wall: k = 0 is the
 // row just inside the front door, whichever way the building faces.
+/// Returns the map row k steps inside building D, counting from its front.
 /datum/zombie_city_generator/proc/depth_row(datum/zombie_city_building/D, k)
 	return D.facing == NORTH ? D.y2 - 1 - k : D.y1 + 1 + k
 
+/// Lays out the rooms and furniture inside building D.
 /datum/zombie_city_generator/proc/furnish_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	var/ix1 = D.x1 + 1
 	var/ix2 = D.x2 - 1
@@ -168,6 +181,7 @@
 	clear_door_approaches(D)
 	furnish_level(D, B)
 
+/// Furnishes the rooms of building D on the level being planned and dresses the interior.
 /datum/zombie_city_generator/proc/furnish_level(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	for (var/datum/zombie_city_room/R in D.rooms)
 		if (R.level == (planning_upper ? 2 : 1))
@@ -181,6 +195,7 @@
 // stays part of the hall. Buildings too shallow or narrow for that get rooms
 // stacked straight back from the hall, with a door through each dividing
 // wall, or stay one open room.
+/// Divides the inside of building D into rooms and doors.
 /datum/zombie_city_generator/proc/layout_rooms(datum/zombie_city_building/D, datum/zombie_city_block/B, ix1, ix2, width, depth)
 	var/list/kinds = room_kinds(D.kind)
 	var/next_kind = 1
@@ -254,6 +269,7 @@
 // Shops: a free row inside the door, a counter on the row behind it away
 // from the door, shelf aisles running back from there with free ends, and a
 // stockroom across the back behind its own door when there is depth for it.
+/// Lays out a shop building with a sales floor and back rooms.
 /datum/zombie_city_generator/proc/layout_shop(datum/zombie_city_building/D, datum/zombie_city_block/B, ix1, ix2, width, depth)
 	var/sales_depth = depth
 	if (depth >= 9)
@@ -287,6 +303,7 @@
 
 // Warehouses: crate rows with free ends across the floor and a small office
 // walled off in a back corner when the building is big enough.
+/// Lays out a warehouse building, with an office corner when there is space.
 /datum/zombie_city_generator/proc/layout_warehouse(datum/zombie_city_building/D, datum/zombie_city_block/B, ix1, ix2, width, depth)
 	var/floor_x2 = ix2
 	if (width >= 10 && depth >= 8)
@@ -314,6 +331,7 @@
 
 // Workshops and the garage: benches, tanks and barrels along the walls and
 // a wreck or two on the floor of the garage, clear of the walls and doors.
+/// Lays out a garage building as one room, adding wrecked vehicles in garages.
 /datum/zombie_city_generator/proc/layout_garage(datum/zombie_city_building/D, datum/zombie_city_block/B, ix1, ix2, width, depth)
 	add_room(D, ix1, depth_row(D, 0), ix2, depth_row(D, depth - 1), "garage")
 	if (D.kind != "garage" || width < 7 || depth < 7)
@@ -327,6 +345,7 @@
 		set_prop(x, y, rng.chance(50) ? /obj/structure/props/car_wreck/vertical : /obj/structure/props/car_wreck)
 
 // A door whose inside cell was walled by a partition gets that cell back.
+/// Clears the cells in front of the doors of building D so they stay walkable.
 /datum/zombie_city_generator/proc/clear_door_approaches(datum/zombie_city_building/D)
 	var/floor = floor_code(D.kind)
 	for (var/x = D.x1 to D.x2)
@@ -341,6 +360,7 @@
 				if (is_wall(cell(nx, ny)))
 					set_cell(nx, ny, floor)
 
+/// Fills room R of building D with floor and furniture.
 /datum/zombie_city_generator/proc/furnish_room(datum/zombie_city_room/R, datum/zombie_city_building/D, datum/zombie_city_block/B)
 	if (R.kind == "bathroom" || R.kind == "kitchen")
 		fill_rect(R.x1, R.y1, R.x2, R.y2, ZC_FLOOR_TILE)
@@ -363,6 +383,7 @@
 			layout.counts["furniture"] = (layout.counts["furniture"] || 0) + 1
 
 // Blood, junk and broken windows, more of them the denser the block.
+/// Adds blood and damage to the interior of building D according to the block's density.
 /datum/zombie_city_generator/proc/dress_interior(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	var/blood = 1
 	var/broken = 10
@@ -397,6 +418,7 @@
 // the doorways, in the rooms worth searching first and beside something to
 // search when possible. Hospitals alternate medical and pharmacy tables and
 // the police armory is always searched first.
+/// Chooses loot spots in building D.
 /datum/zombie_city_generator/proc/place_loot(datum/zombie_city_building/D)
 	var/count = 1 + D.tier
 	if (D.kind == "hospital")

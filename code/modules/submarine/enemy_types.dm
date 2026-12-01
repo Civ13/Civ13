@@ -377,6 +377,7 @@
 // HELPER: Spawn an NPC from type definition
 // ============================================================
 
+/// Spawns an NPC vessel of enemy_type_path at spawn_x and spawn_y, or near the player sub when no position is given. Returns the contact.
 /proc/spawn_enemy_npc(var/enemy_type_path, var/spawn_x, var/spawn_y)
 	var/datum/subcom_enemy/E = new enemy_type_path()
 	var/datum/submarine/player_sub = global.all_submarines.len ? global.all_submarines[1] : null
@@ -445,6 +446,7 @@
 // HELPER: Random hostile spawn from the type pool
 // ============================================================
 
+/// Spawns a random hostile NPC vessel from a pool at spawn_x and spawn_y. Returns the contact.
 /proc/spawn_random_enemy(var/spawn_x, var/spawn_y)
 	var/list/hostile_pool = list(
 		/datum/subcom_enemy/destroyer,

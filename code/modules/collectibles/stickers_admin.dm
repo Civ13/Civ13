@@ -1,3 +1,4 @@
+/// Admin verb: view the sticker collection of a chosen player.
 /datum/admins/proc/view_sticker_collection()
 	set category = "Admin"
 	set name = "View Sticker Collection"
@@ -44,6 +45,7 @@
 	log_admin("[key_name(usr)] viewed [target_ckey]'s sticker collection.")
 	message_admins("[key_name(usr)] viewed [target_ckey]'s sticker collection.", key_name(usr))
 
+/// Admin verb: give a chosen player a sticker pack.
 /datum/admins/proc/give_sticker_pack()
 	set category = "Admin"
 	set name = "Give Sticker Pack"
@@ -73,6 +75,7 @@
 	log_admin("[key_name(usr)] gave [count] sticker pack\s to [selected].")
 	message_admins("[key_name(usr)] gave [count] sticker pack\s to [selected].", key_name(usr))
 
+/// Admin verb: give a chosen player a specific sticker.
 /datum/admins/proc/give_sticker()
 	set category = "Admin"
 	set name = "Give Specific Sticker"
@@ -111,6 +114,7 @@
 	log_admin("[key_name(usr)] gave sticker [picked_name] to [selected].")
 	message_admins("[key_name(usr)] gave sticker [picked_name] to [selected].", key_name(usr))
 
+/// Admin verb: unlock a sticker for a chosen player.
 /datum/admins/proc/unlock_sticker_admin()
 	set category = "Admin"
 	set name = "Unlock Sticker For Player"
@@ -154,6 +158,7 @@
 	log_admin("[key_name(usr)] unlocked sticker [picked_name] for [target_ckey].")
 	message_admins("[key_name(usr)] unlocked sticker [picked_name] for [target_ckey].", key_name(usr))
 
+/// Admin verb: reset a chosen player's sticker collection.
 /datum/admins/proc/reset_sticker_collection()
 	set category = "Admin"
 	set name = "Reset Player Stickers"

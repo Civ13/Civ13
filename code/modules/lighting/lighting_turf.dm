@@ -31,6 +31,7 @@
 	// misc
 	var/next_calculate_window_coeff = -1
 
+/// Returns this turf's lighting corner at position i (1 to 4).
 /turf/proc/get_corner(var/i)
 	switch(i)
 		if (1)
@@ -43,6 +44,7 @@
 			return corner_nw
 	return null
 
+/// Stores corner C at position i (1 to 4) on this turf.
 /turf/proc/set_corner(var/i, var/datum/lighting_corner/C)
 	switch(i)
 		if (1)
@@ -55,9 +57,11 @@
 			corner_nw = C
 
 // A fresh list in diagonal order; missing corners stay null.
+/// Returns a list of this turf's four lighting corners.
 /turf/proc/corner_list()
 	return list(corner_ne, corner_se, corner_sw, corner_nw)
 
+/// Returns TRUE when this turf has all four lighting corners.
 /turf/proc/has_all_corners()
 	return corner_ne && corner_se && corner_sw && corner_nw
 
@@ -75,12 +79,14 @@
 				lighting_build_overlay()
 			sync_fullbright_coverage()
 
+/// Returns how much outdoor light passes through this turf's windows, recalculating if needed.
 /turf/proc/get_window_coeff()
 	if (window_coeff_dirty)
 		calculate_window_coeff()
 	return window_coeff
 
 // Causes any affecting light sources to be queued for a visibility update, for example a door got opened.
+/// Tells every light affecting this turf to recompute.
 /turf/proc/reconsider_lights()
 	for (var/A in affecting_lights)
 		if (!A)
@@ -89,6 +95,7 @@
 		var/datum/light_source/L = A
 		L.vis_update()
 
+/// Removes this turf's lighting overlay.
 /turf/proc/lighting_clear_overlay()
 	if (lighting_overlay)
 		qdel(lighting_overlay)
@@ -104,6 +111,7 @@
 		C.update_active()
 
 // Builds a lighting overlay for us, but only if our area is dynamic.
+/// Creates this turf's lighting overlay if it can have one.
 /turf/proc/lighting_build_overlay()
 	// Only actual runtime requests can wait here; initial map New schedules none.
 	var/startup_request = FALSE
@@ -134,6 +142,7 @@
 // DAYLIGHT RELATED MEMBER PROCS
 
 // make this turf have a darkness level based on the time of day
+/// Updates this turf's lighting overlay to the current daylight.
 /turf/proc/adjust_lighting_overlay_to_daylight()
 	if (istype(src, /turf/floor/beach/water/ice))
 		fix_corners_and_lighting_overlay()
@@ -142,12 +151,14 @@
 
 // HACKCODE
 
+/// Refreshes lighting on this turf if it is in an area without dynamic lighting.
 /turf/proc/fix_broken_daylights()
 	var/area/A = get_area(src)
 	if (!A.dynamic_lighting)
 		adjust_lighting_overlay_to_daylight()
 		reconsider_lights()
 
+/// Creates any missing lighting corners on this turf and updates its overlay.
 /turf/proc/fix_corners_and_lighting_overlay() // workaround for broken ice corners
 	for (var/i = 1 to 4)
 		if (get_corner(i)) // Already have a corner on this direction.
@@ -159,6 +170,7 @@
 		break
 
 // Used to get a scaled lumcount.
+/// Returns the light level of this turf, clamped between minlum and maxlum.
 /turf/proc/get_lumcount(var/minlum = 0, var/maxlum = 1)
 	if (!lighting_overlay)
 		// Only an intentional omission can use the retained production graph.
@@ -185,6 +197,7 @@
 	return CLAMP01(totallums)
 
 // Cache whether this turf or any of its immediate contents blocks light.
+/// Recalculates whether this turf contains an opaque atom.
 /turf/proc/recalc_atom_opacity()
 	if (opacity)
 		has_opaque_atom = TRUE
@@ -223,12 +236,14 @@
 
 	sync_fullbright_coverage()
 
+/// Returns this turf's lighting corners, or null if an opaque atom blocks light.
 /turf/proc/get_corners(var/dir)
 	if (has_opaque_atom)
 		return null // Since this proc gets used in a for loop, null won't be looped though.
 
 	return corner_list()
 
+/// Recalculates how much outdoor light reaches this turf based on its area.
 /turf/proc/calculate_window_coeff()
 	var/area/src_area = loc
 	if (src_area && istype(src_area, /area/caribbean/dark))
@@ -247,6 +262,7 @@
 
 
 // don't put this proc anywhere other than where it already is, because it checks for the lack of lighting overlays - Kachnov
+/// Returns TRUE when this turf can hold a lighting overlay.
 /turf/proc/supports_lighting_overlays()
 	if (lighting_never)
 		return FALSE
@@ -264,6 +280,7 @@
 
 // Keep the ordinary corner graph and a visible one-tile halo. No shared corner
 // is removed. Map authors may opt in only unreachable, not-yet-built interiors.
+/// Returns TRUE when this turf's lighting overlay is deliberately left out.
 /turf/proc/omit_reserved_lighting_overlay()
 	if (!lighting_reserved)
 		return FALSE
@@ -279,6 +296,7 @@
 
 // Clearing a reservation exposes the neighboring halo as well. Existing corner
 // luminosities and source memberships are current even while overlays are absent.
+/// Gives a previously reserved turf its lighting overlay.
 /turf/proc/activate_reserved_lighting()
 	if (!lighting_reserved)
 		return
@@ -295,6 +313,7 @@
 		return
 	refresh_reserved_lighting_halo()
 
+/// Builds lighting overlays on nearby turfs after a reserved turf is activated.
 /turf/proc/refresh_reserved_lighting_halo()
 	for (var/turf/T in range(1, src))
 		if (!T.omit_reserved_lighting_overlay())

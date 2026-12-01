@@ -57,21 +57,25 @@ var/global/ocean_founder_scans = 0
 	return ..()
 
 // list(x1, y1, x2, y2) of the square it is built in.
+/// Returns the site's bounding box as x1, y1, x2, y2.
 /datum/ocean_site/proc/box()
 	return list(x - half, y - half, x + half, y + half)
 
 // How far a turf lies outside its square, in tiles (0 inside it).
+/// Returns how many tiles turf T is from the site's edge, or a huge number on another level.
 /datum/ocean_site/proc/distance_to(turf/T)
 	if (!T || T.z != ocean_site_level())
 		return 1e9
 	return max(0, abs(T.x - x) - half, abs(T.y - y) - half)
 
 // TRUE when the site stands in the sea now.
+/// Returns TRUE when the site has been built up out of the open sea.
 /datum/ocean_site/proc/raised()
 	var/turf/T = locate(x, y, ocean_site_level())
 	return T && T.type != OCEAN_SITE_BASE
 
 // Raises it. TRUE when it is there.
+/// Builds the site if needed and logs it. Returns TRUE when it is raised.
 /datum/ocean_site/proc/raise()
 	if (raised())
 		return TRUE
@@ -79,10 +83,12 @@ var/global/ocean_founder_scans = 0
 	log_game("Ocean site [id] ([kind]) raised at [x],[y].")
 	return raised()
 
+/// Builds the site's terrain. Overridden by subtypes.
 /datum/ocean_site/proc/build()
 	return
 
 // The open sea builder of an islet or a wreck, at this site.
+/// Builds the site's area using a sea builder of the given path.
 /datum/ocean_site/proc/sea_builder(path)
 	var/datum/chart_site/sea/S = new path
 	S.id = id
@@ -92,6 +98,7 @@ var/global/ocean_founder_scans = 0
 	qdel(S)
 
 // A mooring post that takes ships stands in its square.
+/// Returns TRUE when a ship-accepting quay stands within the site.
 /datum/ocean_site/proc/has_harbour()
 	var/list/B = box()
 	for (var/obj/structure/berth/quay/Q in sea_harbours)
@@ -104,6 +111,7 @@ var/global/ocean_founder_scans = 0
 
 // TRUE while a harbour keeps it: only the first SEA_KEPT_CAP harboured sites
 // of the ocean, in the order of ocean_sites.
+/// Returns TRUE when the site is raised and kept by its harbour, within the allowed number of held sites.
 /datum/ocean_site/proc/held()
 	if (!raised() || !has_harbour())
 		return FALSE
@@ -116,6 +124,7 @@ var/global/ocean_founder_scans = 0
 	return before < SEA_KEPT_CAP
 
 // Why the sea cannot close over it now, or null.
+/// Returns the reason the site cannot be lowered, or null when it can.
 /datum/ocean_site/proc/lower_refusal()
 	if (!raised())
 		return "it is not raised"
@@ -142,6 +151,7 @@ var/global/ocean_founder_scans = 0
 
 // The sea closes over it: what stood there is gone, and the water is open
 // again. FALSE with nothing changed when it cannot be (lower_refusal()).
+/// Lowers the site back to open sea, clearing what stands on it. Returns TRUE on success.
 /datum/ocean_site/proc/lower()
 	if (lower_refusal())
 		return FALSE
@@ -166,17 +176,20 @@ var/global/ocean_founder_scans = 0
 
 // Everyone has gone: the site goes SEA_SITE_LINGER later unless somebody has
 // come back by then.
+/// Starts the lingering timer before the site is lowered. Returns TRUE when started.
 /datum/ocean_site/proc/watch()
 	if (linger_timer || lower_refusal())
 		return FALSE
 	linger_timer = addtimer(CALLBACK(src, PROC_REF(linger_done)), SEA_SITE_LINGER, TIMER_STOPPABLE)
 	return TRUE
 
+/// Lowers the site once the linger timer ends if nothing is near.
 /datum/ocean_site/proc/linger_done()
 	linger_timer = 0
 	if (ocean_site_nearest(src) > OCEAN_SITE_FAR)
 		lower()
 
+/// Cancels the lingering timer.
 /datum/ocean_site/proc/stop_watching()
 	if (linger_timer)
 		deltimer(linger_timer)
@@ -269,16 +282,19 @@ var/global/ocean_founder_scans = 0
 
 // ---------------------------------------------------------------- the list
 
+/// Returns the z level that ocean sites are built on.
 /proc/ocean_site_level()
 	return 1
 
 // A whole number from a text, the same on every server.
+/// Returns a numeric seed hashed from text.
 /proc/ocean_site_seed(text)
 	. = 7
 	for (var/i = 1, i <= length(text), i++)
 		. = (. * 31 + text2ascii(text, i)) % 65521
 
 // TRUE when a site of half-side half may stand at x, y.
+/// Returns TRUE when a site of the given half-size fits at x, y clear of the edges, landing area and the placed sites.
 /proc/ocean_site_fits(x, y, half, list/placed)
 	var/margin = half + OCEAN_SITE_EDGE
 	if (x < margin || y < margin || x > world.maxx - margin || y > world.maxy - margin)
@@ -303,6 +319,7 @@ var/global/ocean_founder_scans = 0
 	return TRUE
 
 // The ocean's sites, rolled from its id: the same list on every start.
+/// Rolls a fresh set of ocean sites from the ocean's seed and returns the list.
 /proc/ocean_sites_roll()
 	for (var/datum/ocean_site/S in ocean_sites.Copy())
 		qdel(S)
@@ -337,6 +354,7 @@ var/global/ocean_founder_scans = 0
 	return ocean_sites
 
 // How far the nearest ship or person is from a site's square.
+/// Returns the distance from site S to the nearest craft or player.
 /proc/ocean_site_nearest(datum/ocean_site/S)
 	. = 1e9
 	crafts_prune()
@@ -349,6 +367,7 @@ var/global/ocean_founder_scans = 0
 
 // Raises the sites someone is coming to, and lets the sea close over the
 // ones everyone has left.
+/// Periodic tick that upkeeps ships and raises or lowers ocean sites by nearby traffic.
 /proc/ocean_sites_tick()
 	if (!ocean_world() || persistence_save_in_progress || !persistence_player_restore_ready)
 		return
@@ -371,6 +390,7 @@ var/global/ocean_founder_scans = 0
 	var/unmanned_since = 0
 
 // TRUE while anyone lies aboard her, awake, asleep or logged out.
+/// Returns TRUE when a living human is aboard craft C.
 /proc/ocean_ship_manned(datum/craft/C)
 	var/datum/craft_body/built/B = C.body
 	var/list/cells = B.cells()
@@ -382,6 +402,7 @@ var/global/ocean_founder_scans = 0
 	return FALSE
 
 // Ships nobody has been aboard for a week go down. Returns how many did.
+/// Periodic upkeep of ocean ships as of now. Returns a count of ships handled.
 /proc/ocean_ships_upkeep(now = world.realtime)
 	. = 0
 	crafts_prune()
@@ -411,6 +432,7 @@ var/global/ocean_founder_scans = 0
 			.++
 
 // Called at round start (the roundstart hook below).
+/// Rolls the ocean sites and starts their tick timer on the ocean map. Returns TRUE when started.
 /proc/ocean_sites_start()
 	if (!ocean_world())
 		return FALSE
@@ -419,6 +441,7 @@ var/global/ocean_founder_scans = 0
 		ocean_sites_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(ocean_sites_tick)), OCEAN_SITE_SCAN, TIMER_LOOP | TIMER_STOPPABLE)
 	return TRUE
 
+/// Round start hook that starts the ocean sites.
 /hook/roundstart/proc/ocean_sites_begin()
 	ocean_sites_start()
 	return TRUE

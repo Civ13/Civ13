@@ -23,11 +23,13 @@ var/global/list/rip_shore_cache = null // "x,y,z" => seaward direction, 0 for no
 
 /mob/living/human/var/tmp/swim_in_rip = FALSE
 
+/// Returns TRUE when T is solid dry land.
 /proc/rip_land(turf/T)
 	return T && !istype(T, /turf/floor/beach/water) && !T.density
 
 // Which way is out to sea from T, when T lies within reach of a sandy beach:
 // away from the nearest land. 0 when there is no beach close by.
+/// Returns the direction toward the open sea from the beach near T, or 0 if there is none.
 /proc/rip_seaward_dir(turf/T)
 	if (!T)
 		return 0
@@ -64,6 +66,7 @@ var/global/list/rip_shore_cache = null // "x,y,z" => seaward direction, 0 for no
 
 // TRUE when the surf at T runs high enough to feed rips: choppy under a wind
 // blowing onshore, or rough and worse under any wind.
+/// Returns TRUE when the wind at T is strong enough to raise surf that drives rip currents.
 /proc/rip_surf_up(turf/T, seaward)
 	var/wind = weather_wind_at(T)
 	if (wind >= 3)
@@ -79,6 +82,7 @@ var/global/list/rip_shore_cache = null // "x,y,z" => seaward direction, 0 for no
 	return v[1] * lx + v[2] * ly > 0
 
 // The direction a rip at T runs (out to sea), or 0 when there is none.
+/// Returns the direction a rip current runs at T, or 0 when there is none.
 /proc/rip_current_at(turf/T)
 	if (!is_open_sea(T) || T.iscovered())
 		return 0
@@ -98,6 +102,7 @@ var/global/list/rip_shore_cache = null // "x,y,z" => seaward direction, 0 for no
 
 // A second afloat at T: a rip drags the swimmer out. Returns the extra
 // tiredness it costs, scaled by skill as the rest of swimming is.
+/// Applies the pull of a rip current to a swimming mob at T. Returns the extra effort it causes.
 /mob/living/human/proc/swim_rip_step(turf/T)
 	var/rip = rip_current_at(T)
 	if (!rip)
@@ -119,6 +124,7 @@ var/global/list/rip_shore_cache = null // "x,y,z" => seaward direction, 0 for no
 			step(src, rip)
 			dir = facing
 
+/// Warns user who examines this water if a rip current runs here.
 /turf/floor/beach/water/proc/rip_examine(mob/user)
 	if (rip_current_at(src))
 		to_chat(user, SPAN_WARNING("The surf here runs back out to sea in a narrow channel of dark, choppy water: a rip current. Swim across it, along the shore, never against it."))

@@ -55,6 +55,7 @@
 	return ..()
 
 // Ownership moves before mind.transfer_to links the client's new body.
+/// Prepares this window for a move to another client's mob.
 /datum/nanoui/tgui/proc/prepare_user_transfer(var/client/expected_client)
 	render_generation++
 	frontend_ready = FALSE
@@ -70,6 +71,7 @@
 	pending_transfer_client = expected_client
 
 // Called only after key assignment, with current ownership checked by manager.
+/// Completes a window move to linked_user once the new client is attached.
 /datum/nanoui/tgui/proc/complete_user_transfer(var/mob/linked_user)
 	if (plain_page || user != linked_user || !user || !state || !src_object || !pending_transfer_client)
 		return
@@ -80,12 +82,14 @@
 
 // Whether this window keeps a complete plain page of its own (a book page with
 // old markup, a read-only document). Most windows do not.
+/// Returns TRUE when this window has a plain page fallback. FALSE by default.
 /datum/nanoui/tgui/proc/has_plain_page()
 	return FALSE
 
 // The browser asked to give up on the modern screen, or the window found
 // content the screen cannot show. Only a window with a plain page switches;
 // it then keeps that page until it is closed.
+/// Shows the plain page fallback instead of the modern window.
 /datum/nanoui/tgui/proc/show_plain_page()
 	if (plain_page || !has_plain_page() || !user || !user.client || !src_object || !state)
 		return
@@ -100,14 +104,17 @@
 // The window draws its own title bar (title, close button, dragging and
 // resizing) instead of BYOND's, unless the player turned that off in
 // Character Setup > Settings. A plain page always keeps BYOND's bar.
+/// Returns TRUE when this window draws its own title bar.
 /datum/nanoui/tgui/proc/own_title_bar()
 	return !plain_page && user && user.client && user.client.is_preference_enabled(/datum/client_preference/tgui_title_bar)
 
+/// Returns TRUE when this window opens with its own title bar.
 /datum/nanoui/tgui/proc/opens_with_own_title_bar()
 	return own_title_bar() && user.client.modern_ui_acknowledged && !user.client.modern_ui_failed
 
 // Gives the window BYOND's title bar back, so a page that cannot draw its own
 // can still be moved and closed.
+/// Restores the standard title bar and resizing of this window.
 /datum/nanoui/tgui/proc/restore_title_bar()
 	if (user && user.client)
 		winset(user, window_id, "titlebar=true;can-resize=true")
@@ -124,6 +131,7 @@
 // The first snapshot as JSON that is safe inside a script element, so the
 // window can draw before its ready message has made the round trip. Empty when
 // it is too large to carry in the page; the ready push then delivers it.
+/// Returns the initial data snapshot as text to embed in the window, or empty text if it is too big.
 /datum/nanoui/tgui/proc/initial_snapshot()
 	var/json = strip_improper(json_encode(get_send_data(status == STATUS_DISABLED ? null : latest_data)))
 	if (length(json) > TGUI_INLINE_SNAPSHOT_LIMIT)
@@ -177,6 +185,7 @@
 // Opens this owner's window for a user, or refreshes the one already open.
 // state may be a topic state or the type of one to create for a new window;
 // keep_interaction leaves the user's current machine alone when it closes.
+/// Opens or updates a modern window of this datum for user. Returns the window.
 /datum/proc/open_tgui(mob/user, ui_key, template, title, width, height, list/data, datum/nanoui/ui, force_open = TRUE, state, keep_interaction = FALSE, auto_update = FALSE)
 	ui = GLOB.nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
 	if (ui)
@@ -195,9 +204,11 @@
 // Each window's owner declares what its buttons may send. A request is one
 // action with an optional "value" plus the extra fields ui_action_fields() names.
 // This is a transport boundary, not a replacement for each owner's own checks.
+/// Returns the actions the window ui_key may send. Empty by default.
 /datum/proc/ui_actions(ui_key)
 	return list()
 
+/// Returns the fields allowed for action in window ui_key. Null by default.
 /datum/proc/ui_action_fields(ui_key, action)
 	return null
 
@@ -205,12 +216,15 @@
 // fields as the text or numbers the window sent. Return TRUE when the action
 // was handled here; the open windows of this owner are then refreshed. An
 // owner without one keeps receiving the action through its Topic().
+/// Handles an action from the window by user. Returns TRUE to update. FALSE by default.
 /datum/proc/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	return FALSE
 
+/// Returns the actions this window's datum allows.
 /datum/nanoui/tgui/proc/allowed_actions()
 	return src_object ? src_object.ui_actions(ui_key) : list()
 
+/// Returns the fields this window's datum allows for action.
 /datum/nanoui/tgui/proc/allowed_fields(action)
 	return src_object ? src_object.ui_action_fields(ui_key, action) : null
 
@@ -277,6 +291,7 @@
 
 // Offers one validated action to the owner's ui_act(). The caller has just
 // rechecked status and owner.
+/// Passes a typed action to the datum and refreshes the window when it handled it.
 /datum/nanoui/tgui/proc/act_typed(action, list/params)
 	if (isnull(params["value"]))
 		params["value"] = 1
@@ -288,6 +303,7 @@
 	return TRUE
 
 // Owners without ui_act() read href-style text: the action names its value.
+/// Builds link parameters from action and params.
 /datum/nanoui/tgui/proc/href_form(action, list/params)
 	. = list()
 	.[action] = "[params["value"]]"

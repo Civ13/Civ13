@@ -3,6 +3,7 @@
 // Choose players or the ship one is aboard, a region and a landing; the dry
 // run is shown in chat before anything is sent.
 
+/// Admin verb that sends players, or their ship, to another region with everything they carry, after a dry run.
 /datum/admins/proc/send_player_to_region()
 	set category = "Admin"
 	set name = "Send Player to Region"
@@ -72,6 +73,7 @@
 	log_admin("[key_name(requester)] started a region transfer of [ready.len] character\s to [id].")
 	region_admin_send_run(ready, id, landing, ship, requester.ckey, requester)
 
+/// Lets requester pick online players (or one player when ship is set) to send. Returns the chosen list.
 /proc/region_admin_send_pick_online(mob/requester, ship)
 	var/list/picked = list()
 	while(TRUE)
@@ -86,6 +88,7 @@
 		if(ship) break
 	return picked
 
+/// Asks requester for an account and returns a list with that account's living character, or null.
 /proc/region_admin_send_pick_account(mob/requester)
 	var/account = ckey(input(requester, "Account (ckey) whose character goes. Offline characters wait at the destination for their player.", "Send Player to Region") as null|text)
 	if(!account) return null

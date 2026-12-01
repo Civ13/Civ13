@@ -91,10 +91,12 @@
 	var/refusal = null
 	var/forced = FALSE
 
+/// Returns TRUE when this ticket reserved its berth for the craft.
 /datum/berth_ticket/proc/granted()
 	return !refusal && berth && craft && berth.reserved == src
 
 // Gives the berth back without docking.
+/// Gives up the berth reservation and clears the links between ticket, berth and craft.
 /datum/berth_ticket/proc/release()
 	if (berth && berth.reserved == src)
 		berth.reserved = null
@@ -105,6 +107,7 @@
 
 // The craft has arrived: it now lies at the berth. Moving the craft there is
 // the caller's work; this only records it.
+/// Completes a granted ticket by moving the craft into its berth. Returns FALSE when not granted.
 /datum/berth_ticket/proc/complete()
 	if (!granted())
 		return FALSE
@@ -118,6 +121,7 @@
 	return TRUE
 
 // The craft leaves its berth.
+/// Casts the craft off from its berth. Returns FALSE when it is not berthed.
 /datum/craft/proc/cast_off()
 	if (!berth)
 		return FALSE
@@ -131,6 +135,7 @@
 
 // The smallest free berth in the list that will take this craft, or null:
 // a harbour gives a small boat a small berth and keeps the big ones.
+/// Returns the smallest berth in berths that fits craft C, or null when none will take it.
 /proc/berth_best_fit(list/berths, datum/craft/C, forced = FALSE)
 	var/obj/structure/berth/best = null
 	for (var/obj/structure/berth/B in berths)

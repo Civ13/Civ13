@@ -1,6 +1,7 @@
 var/roundstart_time = 0
 var/GRACE_PERIOD_LENGTH = 7
 
+/// Round start hook that sets up map specific start of game events once the game is playing.
 /hook/roundstart/proc/game_start()
 
 	roundstart_time = world.realtime
@@ -39,6 +40,7 @@ var/GRACE_PERIOD_LENGTH = 7
 	return TRUE
 
 // this is roundstart because we need to wait for objs to be created
+/// Round start hook that seeds the map with nature on nomads and forced mapgen maps.
 /hook/roundstart/proc/nature()
 	spawn(1)
 	if (map && (map.nomads && !map.override_mapgen) || map.force_mapgen)
@@ -64,6 +66,7 @@ var/GRACE_PERIOD_LENGTH = 7
 			var/turf/areaspawn = safepick(jungleturfs)
 			new/obj/structure/anthill(areaspawn)
 // ditto
+/// Round start hook that sets the starting season according to the map.
 /hook/roundstart/proc/do_seasonal_stuff()
 //		to_chat(world, "<span class = 'notice'>Setting up seasons.</span>")
 	if (map.ID == MAP_NOMADS_DESERT || map.ID == MAP_NOMADS_JUNGLE || map.ID == MAP_ROAD_TO_DAK_TO || map.ID == MAP_ALLEYWAY || map.ID == MAP_BAGNE13)

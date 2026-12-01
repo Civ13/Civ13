@@ -32,10 +32,12 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	var/refresh_timer // looping refresh while anyone is watching
 
 // Marker kinds an officer can draw: key = list(label, letter, colour).
+/// Returns the cached list of marker kinds officers can place on the tactical map.
 /proc/tactical_map_marker_kinds()
 	var/static/list/kinds = tactical_map_kinds_table()
 	return kinds
 
+/// Builds the table of tactical map marker kinds with their label, letter and colour.
 /proc/tactical_map_kinds_table()
 	return list(
 		"attack" = list("Attack", "A", "#e0302a"),
@@ -46,6 +48,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 
 // The side a human fights for on this map: their civilization on maps with
 // civilizations, else their faction. Null when they have none.
+/// Returns the side that human H belongs to on the tactical map, or null if none.
 /proc/tactical_map_side(mob/living/human/H)
 	if (!istype(H))
 		return null
@@ -57,16 +60,20 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 		return null
 	return "faction:[H.faction_text]"
 
+/// Returns TRUE when H is a commander or officer and so may draw markers on the tactical map.
 /proc/tactical_map_can_draw(mob/living/human/H)
 	return istype(H) && H.original_job && (H.original_job.is_commander || H.original_job.is_officer)
 
+/// Returns TRUE when H may view the tactical map: anyone who can draw, plus squad leaders.
 /proc/tactical_map_can_view(mob/living/human/H)
 	return tactical_map_can_draw(H) || (istype(H) && H.original_job && H.original_job.is_squad_leader)
 
+/// Gives this human the Tactical Map verb if they are allowed to view the tactical map.
 /mob/living/human/proc/make_tactical_map_user()
 	if (tactical_map_can_view(src))
 		verbs |= /mob/living/human/proc/Tactical_Map
 
+/// Opens a live map of your side's positions and your officers' markers.
 /mob/living/human/proc/Tactical_Map()
 	set category = "Officer"
 	set name = "Tactical Map"
@@ -74,11 +81,13 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	tactical_maps.open(src)
 
 // Cell edge in tiles for this world.
+/// Returns the size in tiles of one tactical map cell, scaled to the world size.
 /datum/tactical_map_controller/proc/cell_size()
 	return max(TACMAP_MIN_CELL, CEILING(max(world.maxx, world.maxy) / TACMAP_MAX_CELLS, 1))
 
 // The base layer for level z: one terrain character per cell, sampled at the
 // cell's centre. Cached and resampled now and then so new buildings show.
+/// Returns the cached terrain data for level z, refreshing it when it is too old.
 /datum/tactical_map_controller/proc/terrain_for(z)
 	var/list/entry = terrain["[z]"]
 	if (entry && world.time - entry[5] < TACMAP_TERRAIN_AGE)
@@ -100,6 +109,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 // Living members of side on level z, as list(x, y, kind, label) in tiles.
 // Kinds: y = the viewer, c = officer or commander, s = squad leader,
 // d = down (unconscious), u = everyone else.
+/// Returns the list of friendly position blips on level z for the given side, as seen by viewer.
 /datum/tactical_map_controller/proc/blips_for(side, z, mob/viewer)
 	var/list/blips = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -125,6 +135,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 		blips[++blips.len] = list(T.x, T.y, kind, label)
 	return blips
 
+/// Returns the marker list for the given side key, creating it if needed.
 /datum/tactical_map_controller/proc/marker_list(key)
 	var/list/L = markers[key]
 	if (!L)
@@ -133,12 +144,14 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	return L
 
 // Who may look right now, and the side and level they would see.
+/// Returns the side and level key that H is viewing, or null if H has no client.
 /datum/tactical_map_controller/proc/view_key(mob/living/human/H)
 	if (!istype(H) || !H.client)
 		return null
 	return side_key(H)
 
 // The side and level H plans for, whether or not they are connected.
+/// Returns the side and level key for H, or null if H is dead or may not view the map.
 /datum/tactical_map_controller/proc/side_key(mob/living/human/H)
 	if (!istype(H) || H.stat == DEAD)
 		return null
@@ -150,6 +163,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 		return null
 	return "[side]|[T.z]"
 
+/// Opens the tactical map window for human H if they are able to view it.
 /datum/tactical_map_controller/proc/open(mob/living/human/H)
 	if (!istype(H) || !H.client)
 		return
@@ -173,14 +187,17 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	onclose(H, TACMAP_WINDOW, src)
 	start()
 
+/// Removes mob H from the list of tactical map viewers.
 /datum/tactical_map_controller/proc/close(mob/H)
 	viewers -= H
 
+/// Starts the repeating refresh timer for open tactical maps, if not already running.
 /datum/tactical_map_controller/proc/start()
 	if (refresh_timer)
 		return
 	refresh_timer = addtimer(CALLBACK(src, PROC_REF(tick)), TACMAP_REFRESH, TIMER_LOOP | TIMER_STOPPABLE)
 
+/// Timer tick: refreshes open maps and stops the timer when nobody is viewing.
 /datum/tactical_map_controller/proc/tick()
 	refresh()
 	if (!viewers.len && refresh_timer)
@@ -190,6 +207,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 // Pushes fresh positions and markers to everyone watching. A viewer who moved
 // to another level gets the new level's page; one who can no longer look is
 // dropped.
+/// Refreshes every viewer's map, closing it for those who are no longer able to see it.
 /datum/tactical_map_controller/proc/refresh()
 	for (var/mob/living/human/H in viewers.Copy())
 		var/key = view_key(H)
@@ -204,21 +222,25 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 		send_update(H, key)
 		CHECK_TICK
 
+/// Builds the JSON update sent to viewer H for the side and level in key.
 /datum/tactical_map_controller/proc/update_json(mob/H, key)
 	var/sep = findlasttext(key, "|")
 	var/side = copytext(key, 1, sep)
 	var/z = text2num(copytext(key, sep + 1))
 	return json_encode(list("b" = blips_for(side, z, H), "m" = marker_list(key)))
 
+/// Sends the current map update for key to H's tactical map window.
 /datum/tactical_map_controller/proc/send_update(mob/H, key)
 	H << output(list2params(list(update_json(H, key))), "[TACMAP_WINDOW].browser:upd")
 
 // Every viewer of key gets the change at once instead of on the next tick.
+/// Sends a map update to every viewer currently looking at the side and level in key.
 /datum/tactical_map_controller/proc/push(key)
 	for (var/mob/living/human/H in viewers)
 		if (viewers[H] == key && H.stat == CONSCIOUS && view_key(H) == key)
 			send_update(H, key)
 
+/// Adds a marker of the given kind at x, y for H's side. Returns TRUE when it was added.
 /datum/tactical_map_controller/proc/add_marker(mob/living/human/H, x, y, kind)
 	var/key = side_key(H)
 	if (!key || H.stat != CONSCIOUS || !tactical_map_can_draw(H))
@@ -243,6 +265,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	return TRUE
 
 // Removes the marker nearest to x, y within reach. Returns TRUE if one went.
+/// Erases the marker of H's side nearest to x, y within range. Returns TRUE when one was erased.
 /datum/tactical_map_controller/proc/erase_marker(mob/living/human/H, x, y)
 	var/key = side_key(H)
 	if (!key || H.stat != CONSCIOUS || !tactical_map_can_draw(H))
@@ -266,6 +289,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	push(key)
 	return TRUE
 
+/// Clears all of H's side's markers and tells the side. Returns TRUE on success.
 /datum/tactical_map_controller/proc/clear_markers(mob/living/human/H)
 	var/key = side_key(H)
 	if (!key || H.stat != CONSCIOUS || !tactical_map_can_draw(H))
@@ -277,6 +301,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	return TRUE
 
 // Tells the side's officers and squad leaders on that level about a change.
+/// Sends message to every living player on the side in key, except the author.
 /datum/tactical_map_controller/proc/notify_side(key, mob/living/human/author, message)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H == author || !H.client || H.stat == DEAD)
@@ -293,6 +318,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 		return
 	dispatch_marker_action(H, href_list)
 
+/// Handles a marker action sent from H's map page, checking the page still matches their side and level.
 /datum/tactical_map_controller/proc/dispatch_marker_action(mob/living/human/H, list/params)
 	// A still-visible browser page might describe a previous side or level.
 	var/page_key = params["v"]
@@ -307,6 +333,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 			return clear_markers(H)
 	return FALSE
 
+/// Builds the HTML page of the tactical map for H at the given scale.
 /datum/tactical_map_controller/proc/page_html(mob/living/human/H, key, list/base, scale)
 	var/turf/T = get_turf(H)
 	var/drawer = tactical_map_can_draw(H)
@@ -343,6 +370,7 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	return jointext(html, "")
 
 // Client-side drawing. Raw string: no DM interpolation inside.
+/// Returns the browser script text used by the tactical map page.
 /proc/tactical_map_script()
 	return @{"
 var cv=document.getElementById('m'),g=cv.getContext('2d'),bg=document.createElement('canvas'),cur='attack';

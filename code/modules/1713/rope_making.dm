@@ -1,15 +1,19 @@
 // An optional dressed-fibre/yarn/laid-rope route. Quantities and times are game tuning.
 // Existing grass twine, tow twine and raw-plant recipes remain independent.
+/// Returns TRUE when user can reach target and no save is running, so rope work may continue.
 /proc/rope_worker_ready(mob/user, atom/target)
 	return !persistence_save_in_progress && !persistence_active_operation && flax_worker_can_reach(user, target) && !QDELETED(target) && !QDELETED(user)
 
+/// Returns TRUE when user is a human holding item I in either hand.
 /proc/rope_held(mob/user, obj/item/I)
 	return ishuman(user) && I && I.loc == user && (user:l_hand == I || user:r_hand == I)
 
+/// Moves held item I from user into target. Returns TRUE if it ended up there.
 /proc/rope_transfer_held(mob/user, obj/item/I, atom/target)
 	var/mob/living/H = user
 	return istype(H) && H.transfer_held_item_to(I, target) && I.loc == target
 
+/// Waits for delay while this mob works on target. Returns TRUE if not interrupted.
 /mob/proc/rope_making_wait(delay, atom/target)
 	return do_after(src, delay, target)
 
@@ -339,6 +343,7 @@
 	release_rope_material()
 	return ..()
 
+/// Moves batches of batch_type from the rope station onto its tile.
 /proc/rope_release_material(obj/structure/station, batch_type)
 	var/turf/site = get_turf(station)
 	if (!site)

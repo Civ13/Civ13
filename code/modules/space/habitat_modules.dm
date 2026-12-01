@@ -61,6 +61,7 @@ var/global/list/habitat_cores = list()
 
 // The core whose air this floor shares: the one beside it, or, on a hatch
 // tile between two modules, either neighbour (an open hatch mixes them).
+/// Returns the habitat core structure serving this floor, or null.
 /turf/floor/habitat/proc/habitat_core()
 	for (var/obj/structure/habitat_core/C in range(1, src))
 		if (!QDELETED(C))
@@ -219,6 +220,7 @@ var/global/list/habitat_cores = list()
 
 // TRUE when the outer hatch on ring tile T opens onto the deck of a capsule
 // docked at its port (orbit_docking.dm): that cabin is sealed too.
+/// Returns TRUE when T is where a hatch connects capsule C to the lander deck.
 /proc/habitat_hatch_on_capsule(turf/T, obj/structure/habitat_core/C)
 	var/dx = T.x - C.x
 	var/dy = T.y - C.y
@@ -306,6 +308,7 @@ var/global/list/habitat_cores = list()
 
 // Moves up to amount (kPa-tiles, all gases in proportion) from one ledger to
 // another; the pump keeps HABITAT_PUMP_EFFICIENCY of it. Returns what arrived.
+/// Moves up to amount of gas from source to target, with pump losses. Returns the amount moved.
 /proc/habitat_move_gas(datum/habitat_ledger/source, datum/habitat_ledger/target, amount)
 	var/total = source.oxygen + source.co2 + source.inert
 	if (total <= 0 || amount <= 0)
@@ -411,6 +414,7 @@ var/global/list/habitat_cores = list()
 
 // Where a module unpacked by someone at T goes: snapped to dock beside the
 // nearest core within HABITAT_DOCK_RANGE, else centred on T.
+/// Returns the turf where a module placed at T should actually stand, snapping to a nearby core.
 /proc/habitat_module_site(turf/T)
 	var/obj/structure/habitat_core/best = null
 	for (var/obj/structure/habitat_core/C in habitat_cores)
@@ -435,6 +439,7 @@ var/global/list/habitat_cores = list()
 // Null when a module can unfold around centre, otherwise why not. A tile on
 // an existing module's hull is shared; every other tile must be clear open
 // ground. The person unpacking may stand on the new floor but not its hull.
+/// Returns text saying why a module cannot be placed at centre by user, or null when it can.
 /proc/habitat_module_refusal(turf/centre, mob/user)
 	if (!centre)
 		return "There is no room for a module there."
@@ -463,6 +468,7 @@ var/global/list/habitat_cores = list()
 	return null
 
 // TRUE when T is the hull (or hatch) of an existing module.
+/// Returns TRUE when T is shared hull between modules, a shell wall or hatch.
 /proc/habitat_shared_hull(turf/T)
 	if (istype(T, /turf/wall/habitat_shell))
 		return TRUE
@@ -506,6 +512,7 @@ var/global/list/habitat_cores = list()
 // Builds the module. outer_dir is where an airlock's outer hatch goes when it
 // docks to nothing. A folded pod brings its own furniture (furnish FALSE).
 // Returns the core.
+/// Builds a habitat module of the given kind around centre, with a core, shell, hatches and furnishings.
 /proc/habitat_unfold(turf/centre, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE)
 	var/r = HABITAT_MODULE_RADIUS
 	var/z = centre.z
@@ -543,12 +550,14 @@ var/global/list/habitat_cores = list()
 		orbit_place_deck_hatch(C)
 	return C
 
+/// Places a hatch door on turf T if none is there.
 /proc/habitat_place_hatch(turf/T)
 	if (!T || (locate(/obj/structure/simple_door/habitat_hatch) in T))
 		return
 	T = T.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)
 	new /obj/structure/simple_door/habitat_hatch(T)
 
+/// Adds the standard furniture for module kind around core C.
 /proc/habitat_furnish(obj/structure/habitat_core/C, kind)
 	var/turf/left = locate(C.x - 1, C.y + 1, C.z)
 	var/turf/right = locate(C.x + 1, C.y + 1, C.z)
@@ -584,6 +593,7 @@ var/global/list/habitat_cores = list()
 	w_class = ITEM_SIZE_NORMAL
 
 // The core whose hull ring T is part of, or null.
+/// Returns the habitat core whose outer ring includes turf T, or null.
 /proc/habitat_ring_core(turf/T)
 	if (!T)
 		return null
@@ -606,6 +616,7 @@ var/global/list/habitat_cores = list()
 	qdel(src)
 
 // TRUE when T is a hole in a module's hull that a patch can close.
+/// Returns TRUE when turf T on the module ring is clear and can be patched.
 /proc/habitat_patchable(turf/T)
 	if (!T || istype(T, /turf/wall/habitat_shell) || T.density || !habitat_ring_core(T))
 		return FALSE

@@ -26,6 +26,7 @@
 
 // id = list(name, minimum era, research node, what it teaches)
 var/global/list/martial_schools = martial_schools_table()
+/// Returns the table of martial schools with their names, requirements and descriptions.
 /proc/martial_schools_table()
 	return list(
 	"grappling" = list("Grappling", 0, "school_grappling", "Holds, throws and sprawls, the oldest way to put a man on the ground."),
@@ -49,14 +50,17 @@ var/global/list/martial_schools = martial_schools_table()
 	"bayonet" = list("Bayonet Drill", 4, "school_bayonet", "Lunges and parries with a rifle and fixed bayonet."),
 	"knife" = list("Knife Fighting", 6, "school_knife", "Fast, close work with the knife and the dagger."))
 
+/// Returns the display name of the martial school, or null.
 /proc/martial_school_name(school_id)
 	var/list/S = martial_schools[school_id]
 	return islist(S) ? S[1] : null
 
+/// Returns the research node needed for the martial school, or null.
 /proc/martial_school_node(school_id)
 	var/list/S = martial_schools[school_id]
 	return islist(S) ? S[3] : null
 
+/// Returns the name of a martial rank.
 /proc/martial_rank_name(rank)
 	switch (rank)
 		if (MARTIAL_RANK_NOVICE)
@@ -69,6 +73,7 @@ var/global/list/martial_schools = martial_schools_table()
 			return "Master"
 	return "None"
 
+/// Returns the martial rank reached with the given points.
 /proc/martial_rank_for_points(points)
 	if (points >= MARTIAL_MASTER_POINTS)
 		return MARTIAL_RANK_MASTER
@@ -78,6 +83,7 @@ var/global/list/martial_schools = martial_schools_table()
 		return MARTIAL_RANK_STUDENT
 	return MARTIAL_RANK_NOVICE
 
+/// Returns TRUE when progress is a valid martial progress list.
 /proc/martial_progress_valid(list/progress)
 	if (!islist(progress) || progress.len > martial_schools.len)
 		return FALSE
@@ -102,11 +108,13 @@ var/global/list/martial_schools = martial_schools_table()
 	var/martial_fight_day = 0
 
 // The rank in school_id: none unless it is the school this character follows.
+/// Returns this human's rank in the school, or none if it is not their school.
 /mob/living/human/proc/martial_rank(school_id)
 	if (!school_id || school_id != martial_school || !(school_id in martial_schools))
 		return MARTIAL_RANK_NONE
 	return martial_rank_for_points(martial_points(school_id))
 
+/// Returns this human's training points in the given school.
 /mob/living/human/proc/martial_points(school_id)
 	if (!islist(martial_progress))
 		return 0
@@ -115,6 +123,7 @@ var/global/list/martial_schools = martial_schools_table()
 
 // Practice in the followed school, sped up by training company
 // (martial_training.dm). Returns the points added.
+/// Adds training points to this human's school, optionally while sparring. Returns the points gained.
 /mob/living/human/proc/martial_practice(amount, mob/living/human/sparring = null)
 	if (!martial_school || !(martial_school in martial_schools) || amount <= 0)
 		return 0
@@ -140,10 +149,12 @@ var/global/list/martial_schools = martial_schools_table()
 	return added
 
 // Overridden by the probe to change the day.
+/// Returns the current day number used for daily martial limits.
 /mob/living/human/proc/martial_today()
 	return round(world.realtime / (24 * 36000))
 
 // School points still to be had from fights today.
+/// Resets the daily fight training limit if the day changed, and returns what remains.
 /mob/living/human/proc/martial_fight_room()
 	var/today = martial_today()
 	if (martial_fight_day != today)
@@ -152,6 +163,7 @@ var/global/list/martial_schools = martial_schools_table()
 	return max(0, MARTIAL_FIGHT_DAILY - martial_fight_points)
 
 // Schools this character may take up now: their research is known.
+/// Returns the list of martial schools this human knows.
 /mob/living/human/proc/martial_school_choices()
 	. = list()
 	for (var/school_id in martial_schools)
@@ -159,9 +171,11 @@ var/global/list/martial_schools = martial_schools_table()
 			. += school_id
 
 // Overridden by the probe, which has no research.
+/// Returns TRUE when this human has researched the martial school.
 /mob/living/human/proc/martial_school_known(school_id)
 	return research_node_known(src, martial_school_node(school_id))
 
+/// Returns text saying how long until the school can be changed, or null if it can.
 /mob/living/human/proc/martial_school_wait_text()
 	var/left = martial_school_lock - world.realtime
 	if (left <= 0)
@@ -171,6 +185,7 @@ var/global/list/martial_schools = martial_schools_table()
 		return "[round(hours / 24)] day\s and [hours % 24] hour\s"
 	return hours >= 1 ? "[hours] hour\s" : "less than an hour"
 
+/// Sets this human's martial school to school_id, or clears it if invalid.
 /mob/living/human/proc/set_martial_school(school_id)
 	martial_school = (school_id in martial_schools) ? school_id : null
 	if (martial_school)
@@ -180,6 +195,7 @@ var/global/list/martial_schools = martial_schools_table()
 			martial_progress[martial_school] = 0
 	martial_school_lock = world.realtime + MARTIAL_SCHOOL_LOCK
 
+/// Returns text describing this human's martial school, rank and points.
 /mob/living/human/proc/martial_status_text()
 	if (!martial_school)
 		return "You follow no martial school."
@@ -188,6 +204,7 @@ var/global/list/martial_schools = martial_schools_table()
 	var/next = rank == MARTIAL_RANK_NOVICE ? MARTIAL_STUDENT_POINTS : rank == MARTIAL_RANK_STUDENT ? MARTIAL_ADEPT_POINTS : rank == MARTIAL_RANK_ADEPT ? MARTIAL_MASTER_POINTS : 0
 	return "You are [rank == MARTIAL_RANK_ADEPT ? "an" : "a"] [martial_rank_name(rank)] of [martial_school_name(martial_school)][next ? " ([round(points)] of [next] points toward the next rank)" : ""]."
 
+/// Verb that picks a school of fighting to follow and train up its ranks.
 /mob/living/human/verb/choose_martial_school()
 	set name = "Choose martial school"
 	set category = "IC"
@@ -229,9 +246,11 @@ var/global/list/martial_schools = martial_schools_table()
 // --- Forms ------------------------------------------------------------------
 
 // Overridden by the probe, which has no do_after timing.
+/// Waits while this human drills their forms. Returns TRUE if they finished.
 /mob/living/human/proc/martial_forms_wait()
 	return do_after(src, MARTIAL_FORMS_TIME, src)
 
+/// Returns text explaining why this human cannot drill forms now, or null if they can.
 /mob/living/human/proc/martial_forms_refusal()
 	if (!martial_school)
 		return "You follow no martial school. Choose one first."
@@ -246,6 +265,7 @@ var/global/list/martial_schools = martial_schools_table()
 	return exercise_refusal()
 
 // One set of forms: about eight seconds of drills alone, paid like any set.
+/// Has this human drill their school's forms alone for training points. Returns FALSE if refused.
 /mob/living/human/proc/practise_martial_forms()
 	var/refusal = martial_forms_refusal()
 	if (refusal)
@@ -266,6 +286,7 @@ var/global/list/martial_schools = martial_schools_table()
 	to_chat(src, SPAN_NOTICE("You finish a set of forms. [martial_status_text()]"))
 	return TRUE
 
+/// Verb that drills your martial school's forms alone.
 /mob/living/human/verb/practise_martial_forms_verb()
 	set name = "Practise martial forms"
 	set category = "IC"
@@ -274,6 +295,7 @@ var/global/list/martial_schools = martial_schools_table()
 
 // --- Region travel ------------------------------------------------------------
 
+/// Returns a record of this human's martial training for travel, or null if there is none.
 /mob/living/human/proc/martial_travel_record()
 	var/list/progress = martial_progress_valid(martial_progress) ? martial_progress.Copy() : list()
 	var/hand = current_hand_conditioning()
@@ -284,6 +306,7 @@ var/global/list/martial_schools = martial_schools_table()
 	return list("school" = martial_school, "progress" = progress, "lock" = martial_school_lock > world.realtime ? martial_school_lock : 0,
 		"hand" = hand, "hand_at" = hand > 0 ? hand_conditioning_at : 0, "fight" = fought, "fight_day" = fought > 0 ? martial_fight_day : 0)
 
+/// Returns TRUE when R is a valid martial travel record.
 /proc/martial_travel_valid(list/R)
 	if (!islist(R))
 		return FALSE
@@ -295,6 +318,7 @@ var/global/list/martial_schools = martial_schools_table()
 		return FALSE
 	return martial_progress_valid(R["progress"]) && isnum(R["lock"])
 
+/// Restores this human's martial training from travel record R. Returns FALSE if invalid.
 /mob/living/human/proc/martial_travel_restore(list/R)
 	if (!martial_travel_valid(R))
 		return FALSE

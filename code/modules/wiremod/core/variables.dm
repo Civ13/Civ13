@@ -23,6 +23,7 @@
 	if(is_list)
 		value = list()
 
+/// Sets the variable's value and updates its getters. Returns FALSE when a list is required but not given.
 /datum/circuit_variable/proc/set_value(new_value)
 	if(port_datatype == PORT_TYPE_LIST && !islist(new_value))
 		return FALSE

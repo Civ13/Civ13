@@ -19,6 +19,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	// The latest rounds, newest first: list("map", "winner", "round_seconds", "players", "top")
 	var/list/history = list()
 
+/// Starts the barracks, loading stats and beginning its processing.
 /datum/tdm_barracks/proc/start()
 	if(running)
 		return
@@ -26,6 +27,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	load()
 	watch_for_empty() // barracks_reset.dm
 
+/// Loads the saved player stats and battle history.
 /datum/tdm_barracks/proc/load()
 	stats = list()
 	history = list()
@@ -47,6 +49,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	if(islist(saved["history"]))
 		history = saved["history"]
 
+/// Saves the player stats and battle history.
 /datum/tdm_barracks/proc/save()
 	var/text = json_encode(list("players" = stats, "history" = history))
 	var/temporary = "[TDM_STATS_FILE].new"
@@ -59,6 +62,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	fdel(temporary)
 	return TRUE
 
+/// Returns the stat record for ckey, creating it when it does not exist.
 /datum/tdm_barracks/proc/record_of(ckey, key = null)
 	var/list/R = stats[ckey]
 	if(!R)
@@ -70,6 +74,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 
 // -- the battle world's reports -----------------------------------------------
 
+/// Stores the battle status data sent by the battle world and reacts to phase changes.
 /datum/tdm_barracks/proc/receive_status(list/data)
 	status = data
 	status_at = world.time
@@ -90,6 +95,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		if("rotating")
 			announce("The next battle map, <b>[html_encode(data["next_map"])]</b>, is being prepared.")
 
+/// Applies the battle results data to the player records.
 /datum/tdm_barracks/proc/receive_results(list/data)
 	var/list/rows = data["players"]
 	if(!islist(rows))
@@ -123,14 +129,17 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		history.Cut(TDM_HISTORY_KEPT + 1)
 	save()
 
+/// Announces text to everyone in the world.
 /datum/tdm_barracks/proc/announce(text)
 	to_chat(world, SPAN_NOTICE(text))
 
 // -- getting into a battle ----------------------------------------------------
 
+/// Returns TRUE when the battle status is recent enough to trust.
 /datum/tdm_barracks/proc/status_fresh()
 	return status && world.time - status_at < TDM_STATUS_STALE
 
+/// Returns TRUE when a battle can currently be joined.
 /datum/tdm_barracks/proc/joinable()
 	if(!status_fresh())
 		// A sleeping battle world wakes when someone joins it.
@@ -138,6 +147,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return peer && (peer["state"] in list("UP", "ASLEEP", "COLD", "WAKING"))
 	return status["phase"] in list("pregame", "playing", "finished", "starting")
 
+/// Sends client C to the battle world. Returns FALSE when it cannot be joined.
 /datum/tdm_barracks/proc/join(client/C)
 	if(!C || !tdm_barracks_active())
 		return FALSE
@@ -148,6 +158,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	log_game("TDM barracks: [C.ckey] joins the battle.")
 	return shard_group.send_player(C, tdm_link.battle_id, TRUE)
 
+/// Sends every connected player who has auto-join on to the battle.
 /datum/tdm_barracks/proc/send_auto_joiners()
 	for(var/client/C in clients)
 		var/list/R = stats[C.ckey]
@@ -155,6 +166,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 			to_chat(C, SPAN_NOTICE("Auto-join is on: heading to the battle. Use Barracks > Auto-join Battle to turn it off."))
 			shard_group.send_player_soon(C, tdm_link.battle_id)
 
+/// Toggles auto-join for client C and saves it.
 /datum/tdm_barracks/proc/toggle_auto(client/C)
 	var/list/R = record_of(C.ckey, C.key)
 	R["auto"] = !R["auto"]
@@ -163,9 +175,11 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	if(R["auto"] && status_fresh() && status["phase"] == "pregame")
 		join(C)
 
+/// Returns a link with text that joins the battle.
 /datum/tdm_barracks/proc/join_link(text)
 	return "<a href='byond://?src=\ref[src];tdm_join=1'>[text]</a>"
 
+/// Returns a link with text that shows the player's stats.
 /datum/tdm_barracks/proc/stats_link(text)
 	return "<a href='byond://?src=\ref[src];tdm_stats=1'>[text]</a>"
 
@@ -189,6 +203,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 
 // -- what players see ---------------------------------------------------------
 
+/// Returns the battle phase as readable text.
 /datum/tdm_barracks/proc/phase_text()
 	if(!status_fresh())
 		var/list/peer = shard_group.peers[tdm_link.battle_id]
@@ -209,11 +224,13 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 	return "starting up"
 
 // One line for the Status panel.
+/// Returns a one-line summary of the battle with its map, phase and player count.
 /datum/tdm_barracks/proc/summary_line()
 	if(!status_fresh())
 		return "Battle: [phase_text()]"
 	return "Battle: [status["map"]] - [phase_text()] - [isnum(status["players"]) ? status["players"] : 0] players"
 
+/// Returns the battle status page HTML for client C.
 /datum/tdm_barracks/proc/status_html(client/C)
 	var/list/lines = list("<h2>Battle</h2>")
 	if(status_fresh())
@@ -249,21 +266,26 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		lines += "</table>"
 	return jointext(lines, "")
 
+/// Returns the kill to death ratio, or the kills when there are no deaths.
 /datum/tdm_barracks/proc/ratio(kills, deaths)
 	return deaths ? round(kills / deaths, 0.01) : kills
 
+/// Returns the HTML table of record R, or a note that there are no battles yet.
 /datum/tdm_barracks/proc/record_html(list/R)
 	if(!R || !R["rounds"])
 		return "<p>No battles on record yet. [join_link("Join one")].</p>"
 	return "<table><tr><td>Battles</td><td>[R["rounds"]]</td></tr><tr><td>Won / lost / drawn</td><td>[R["wins"]] / [R["losses"]] / [R["draws"]]</td></tr><tr><td>Kills / deaths</td><td>[R["kills"]] / [R["deaths"]] (ratio [ratio(R["kills"], R["deaths"])])</td></tr><tr><td>Best battle</td><td>[R["best"]] kills</td></tr><tr><td>Time in battle</td><td>[tdm_clock(R["seconds"])]</td></tr></table>"
 
+/// Shows client C the battle status window.
 /datum/tdm_barracks/proc/show_status(client/C)
 	popup(C, "tdm_status", "Battle Status", status_html(C))
 
+/// Shows client C their battle record window.
 /datum/tdm_barracks/proc/show_stats(client/C)
 	popup(C, "tdm_stats", "Your Record", "<h2>[html_encode(C.key)]</h2>" + record_html(stats[C.ckey]))
 
 // The top players by one field, best first.
+/// Returns the players ranked by field, only counting those with at least minimum_rounds battles.
 /datum/tdm_barracks/proc/top(field, minimum_rounds = 1)
 	var/list/ranked = list()
 	for(var/ckey in stats)
@@ -286,6 +308,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 			ranked.Cut(TDM_BOARD_SIZE + 1)
 	return ranked
 
+/// Returns the leaderboard page HTML.
 /datum/tdm_barracks/proc/board_html()
 	var/list/lines = list("<h2>Leaderboard</h2>")
 	for(var/list/board in list(list("kills", "Most kills", 1), list("wins", "Most wins", 1), list("ratio", "Best kill ratio (5+ battles)", 5), list("best", "Best single battle", 1), list("seconds", "Most time in battle", 1)))
@@ -301,9 +324,11 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		lines += "</ol>"
 	return jointext(lines, "")
 
+/// Shows client C the leaderboard window.
 /datum/tdm_barracks/proc/show_board(client/C)
 	popup(C, "tdm_board", "Leaderboard", board_html())
 
+/// Opens a popup window for client C with the given id, title and html.
 /datum/tdm_barracks/proc/popup(client/C, id, title, html)
 	if(!C || !C.mob)
 		return
@@ -314,6 +339,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 
 // -- verbs --------------------------------------------------------------------
 
+/// Barracks verb that shows the current battle status.
 /client/proc/tdm_battle_status()
 	set name = "Battle Status"
 	set category = "Barracks"
@@ -322,6 +348,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.show_status(src)
 
+/// Barracks verb that joins the current battle.
 /client/proc/tdm_join_battle()
 	set name = "Join Battle"
 	set category = "Barracks"
@@ -330,6 +357,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.join(src)
 
+/// Barracks verb that toggles automatically joining battles.
 /client/proc/tdm_auto_join()
 	set name = "Auto-join Battle"
 	set category = "Barracks"
@@ -338,6 +366,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.toggle_auto(src)
 
+/// Barracks verb that shows the player's own battle record.
 /client/proc/tdm_my_record()
 	set name = "My Battle Record"
 	set category = "Barracks"
@@ -346,6 +375,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.show_stats(src)
 
+/// Barracks verb that shows the battle leaderboard.
 /client/proc/tdm_leaderboard()
 	set name = "Leaderboard"
 	set category = "Barracks"
@@ -363,6 +393,7 @@ var/global/list/tdm_barracks_verbs = list(/client/proc/tdm_battle_status, /clien
 		tdm_barracks.greet(client)
 
 // A newcomer hears what the battle is doing.
+/// Greets client C on arrival with the battle summary and join options.
 /datum/tdm_barracks/proc/greet(client/C)
 	if(!C)
 		return

@@ -30,18 +30,21 @@
 	var/error = null
 
 // The province character at x, y, or null.
+/// Returns the province character at map coordinates x and y, or null outside provinces.
 /datum/province_map/proc/char_at(x, y)
 	if (x < 1 || x > maxx || y < 1 || y > maxy)
 		return null
 	var/c = copytext(rows[maxy - y + 1], x, x + 1)
 	return c == "." ? null : c
 
+/// Returns the province file path matching a height file path, or null.
 /proc/province_file_for(height_file)
 	if (!istext(height_file) || !findtext(height_file, "maps/heights/"))
 		return null
 	return replacetext(height_file, "maps/heights/", "maps/provinces/")
 
 // Parses a province file. Sets error and leaves no provinces on any problem.
+/// Parses province file text into a province map datum, setting its error on failure.
 /proc/province_map_parse(text, world_maxx, world_maxy)
 	var/datum/province_map/P = new
 	if (!istext(text) || !length(text))
@@ -101,6 +104,7 @@
 	return P
 
 // The name of the province holding a turf, or null.
+/// Returns the name of the province at turf T, or null.
 /proc/province_name_at(turf/T)
 	if (!T || !map)
 		return null
@@ -111,6 +115,7 @@
 	return c ? P.names[c] : null
 
 // Admin view: this land's provinces, for Land Status.
+/// Returns the admin HTML page listing the provinces and which one viewer is in.
 /proc/province_admin_html(mob/viewer)
 	var/datum/province_map/P = map ? map.province_map() : null
 	if (!P)

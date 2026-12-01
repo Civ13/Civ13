@@ -37,6 +37,7 @@
 /obj/structure/furnace/lime_kiln/smelt_charge()
 	return 0
 
+/// Credits field work for smelting in furnace F by user, scaled by its smelt charge. Returns TRUE when credited.
 /proc/note_smelting(mob/user, obj/structure/furnace/F)
 	if (!istype(F))
 		return FALSE
@@ -65,6 +66,7 @@
 			.++
 	firing_counted = kept.len ? kept : null
 
+/// Credits field work for firing in oven O by user, scaled by its firing charge. Returns TRUE when credited.
 /proc/note_firing(mob/user, obj/structure/oven/O)
 	if (!istype(O))
 		return FALSE

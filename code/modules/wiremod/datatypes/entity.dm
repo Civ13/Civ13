@@ -7,10 +7,12 @@
 // The weak reference a port may hold for this value, or null. Only a weak
 // reference is accepted here: a caller with the thing itself says so by passing
 // WEAKREF(thing), so nothing reaches a port as an object by accident.
+/// Returns value if it refers to a live entity, otherwise null.
 /proc/wiremod_safe_entity(value)
 	return wiremod_entity(value) ? value : null
 
 // The thing an entity value stands for, or null once it is gone.
+/// Returns the live movable atom a weak reference points to, or null.
 /proc/wiremod_entity(value)
 	if(!istype(value, /datum/weakref))
 		return null
@@ -20,6 +22,7 @@
 
 // The name of the thing an entity value stands for, as plain text, or null.
 // It is a name as written on the thing: escape it before it reaches chat.
+/// Returns the name of the entity value refers to as safe text, or null.
 /proc/wiremod_entity_name(value)
 	var/atom/movable/target = wiremod_entity(value)
 	return target ? wiremod_safe_text("[target.name]") : null

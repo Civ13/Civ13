@@ -1,6 +1,7 @@
 // Read-only status text. TOD_ticks and time_of_day2ticks are seconds, unlike
 // world.time. Use the process counter, not a new wall-clock deadline, so a
 // delayed process or restored world does not claim progress that never ran.
+/// Returns progress text for the day/night cycle, or null when the cycle is off, paused or not running.
 /process/time_of_day/proc/progress_text()
 	if (!config || !config.daynight_on || !roundstart_time || !TOD_loop_started || persistence_save_in_progress)
 		return null
@@ -35,6 +36,7 @@
 	var/time_left = remaining < 60 ? "under a minute" : "~[ceil(remaining / 60)] min"
 	return "quarter [quarter]/4, [time_left] until [next_phase]"
 
+/// Returns the current time of day name, with progress in parentheses appended when the cycle is running.
 /proc/get_time_of_day_with_progress()
 	var/text = time_of_day
 	if (processes && processes.time_of_day)

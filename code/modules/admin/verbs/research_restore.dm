@@ -6,6 +6,7 @@
 // The record is JSON, as read from a save:
 // {"known": ["basic_tools", "weaving"], "scholarship": {"mathematics": 17.3}}
 
+/// Adds the research and scholarship in record to this character without removing anything. Returns what was added.
 /mob/living/human/proc/admin_restore_research(list/record)
 	var/list/added = list()
 	if (!islist(record))
@@ -27,6 +28,7 @@
 	refresh_recipe_knowledge_menus()
 	return added
 
+/// Admin verb that gives a character back lost research and scholarship from a pasted record. Only adds.
 /client/proc/cmd_admin_restore_research(mob/living/human/H as mob in human_mob_list)
 	set category = "Admin"
 	set name = "Restore Research Knowledge"

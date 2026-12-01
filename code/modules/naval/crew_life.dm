@@ -52,12 +52,14 @@
 
 // ---- The articles ----
 
+/// Returns the shares or tally setting of the given article key, using the default if none is set.
 /datum/craft_register/proc/article(key)
 	var/list/defaults = list("captain" = 2, "officer" = 1.5, "hand" = 1, "tally" = 50)
 	if (islist(articles) && isnum(articles[key]))
 		return articles[key]
 	return defaults[key]
 
+/// Returns the rank name, captain, officer or hand, for a crew role.
 /datum/craft_register/proc/rank_of_role(role)
 	if (role == CRAFT_ROLE_CAPTAIN)
 		return "captain"
@@ -66,6 +68,7 @@
 	return "hand"
 
 // Shares this sailor draws by rank and the captain's say.
+/// Returns the number of shares H is due, from their rank and any extra say granted by the captain.
 /datum/craft_register/proc/rank_shares(mob/living/human/H)
 	var/role = role_of(H)
 	if (isnull(role) && is_owner(H))
@@ -74,15 +77,18 @@
 	if (islist(say) && isnum(say[H.real_name]))
 		. = max(0, . + say[H.real_name])
 
+/// Returns the articles of the ship as readable text.
 /datum/craft_register/proc/articles_text()
 	return "Articles: a captain draws [article("captain")] share\s, an officer [article("officer")], a hand [article("hand")]; [article("tally")]% of a haul goes by the duty tally."
 
+/// Adds a line to the share log, dropping the oldest when it is full.
 /datum/craft_register/proc/log_share(text)
 	LAZYADD(share_log, text)
 	while (share_log.len > SEA_SHARE_LOG_MAX)
 		share_log.Cut(1, 2)
 
 // Fields for register_state() and back (craft_register.dm).
+/// Writes the articles, say and share log into the saved state list.
 /datum/craft_register/proc/articles_state(list/state)
 	if (islist(articles))
 		state["articles"] = articles
@@ -91,6 +97,7 @@
 	if (LAZYLEN(share_log))
 		state["share_log"] = share_log
 
+/// Restores the articles, say and share log from the saved state list, limiting values to their allowed range.
 /datum/craft_register/proc/articles_restore(list/state)
 	if (islist(state["articles"]))
 		articles = list()
@@ -109,9 +116,11 @@
 // ---- The duty tally ----
 
 // TRUE while the work aboard her counts double.
+/// Returns TRUE when duty on this craft counts double: grappled, struck or in a storm warning.
 /datum/craft/proc/tally_hot()
 	return grapple || struck || (ledger && ledger.storm_warned)
 
+/// Adds duty tally points for H on the craft they stand on, doubled when the craft is hot. Returns the points added.
 /proc/sea_tally_add(mob/living/human/H, points = 1)
 	if (!istype(H))
 		return 0
@@ -126,10 +135,12 @@
 	H.sea_tally[C.name] = min(100000, (H.sea_tally[C.name] || 0) + points)
 	return points
 
+/// Returns the duty tally points this mob has earned on the named ship.
 /mob/living/human/proc/tally_for(ship_name)
 	return (islist(sea_tally) && isnum(sea_tally[ship_name])) ? sea_tally[ship_name] : 0
 
 // The tally of everyone aboard her, as her tiller shows it.
+/// Returns text listing the duty tally of everyone aboard.
 /datum/craft/proc/tally_text()
 	if (!body)
 		return ""
@@ -141,6 +152,7 @@
 	return lines.len ? "Duty tally: [jointext(lines, ", ")]." : "No duty is tallied aboard her yet."
 
 // One ledger step: whoever stands her lookout earns a little.
+/// Awards duty tally points to the current lookout.
 /datum/hull_ledger/proc/tally_lookout()
 	var/mob/living/human/watch = lookout()
 	return watch ? sea_tally_add(watch, SEA_TALLY_LOOKOUT) : 0
@@ -148,6 +160,7 @@
 // ---- Sharing out ----
 
 // The money in open chests and crates beside her tiller.
+/// Returns the money stacks lying in open crates and chests near at.
 /proc/sea_haul_money(atom/at)
 	. = list()
 	for (var/obj/structure/closet/crate/C in range(1, at))
@@ -157,6 +170,7 @@
 
 // Splits the money among her crew aboard by the articles and the tally.
 // Returns list(name = list(path = amount)) of what each drew, or a text why not.
+/// Shares the coin in open chests beside at among the crew by the ship's articles. Returns a refusal text or the result.
 /datum/craft/proc/share_out(mob/living/human/by, atom/at)
 	var/datum/craft_register/R = register
 	if (!R || !R.party)
@@ -210,6 +224,7 @@
 	crew_message(SPAN_NOTICE("<b>[by] shares out the haul by the articles:</b> [jointext(parts, ", ")]."))
 	log_game("[key_name(by)] shared out a haul aboard the [name]: [jointext(parts, ", ")].")
 
+/// Creates a money stack of kind and amount and gives it to H, dropping it if their hands are full.
 /proc/sea_pay(mob/living/human/H, kind, amount)
 	var/obj/item/stack/money/M = new kind(get_turf(H), amount)
 	if (!H.put_in_hands(M))
@@ -218,11 +233,13 @@
 
 // ---- Papers and the tiller ----
 
+/// Returns extra paper menu choices for the captain or owner: setting the articles and the captain's say.
 /datum/craft/proc/articles_papers_extra(mob/living/human/H, datum/craft_register/R)
 	. = list()
 	if (R.party && (R.is_owner(H) || R.role_of(H) == CRAFT_ROLE_CAPTAIN))
 		. += list("Set the articles", "The captain's say")
 
+/// Handles the papers menu choices for setting the articles or the captain's say. Returns TRUE when it handled the choice.
 /datum/craft/proc/articles_papers_action(mob/living/human/H, datum/craft_register/R, choice, atom/at)
 	if (!(choice in list("Set the articles", "The captain's say")) || !papers_still_valid(H, R, at))
 		return FALSE
@@ -262,6 +279,7 @@
 	return TRUE
 
 // What her papers show the crew.
+/// Returns the articles and share log text shown on the ship's papers.
 /datum/craft/proc/articles_papers_text(datum/craft_register/R)
 	if (!R.party)
 		return ""
@@ -269,11 +287,13 @@
 	if (LAZYLEN(R.share_log))
 		. += " Log: [jointext(R.share_log, " ")]"
 
+/// Returns the helm menu choices for H: the duty tally, plus sharing out the haul for the captain or owner.
 /datum/craft/proc/articles_helm_options(mob/living/human/H)
 	. = list("The duty tally")
 	if (register && register.party && (register.is_owner(H) || register.role_of(H) == CRAFT_ROLE_CAPTAIN))
 		. += "Share out the haul"
 
+/// Handles the helm menu choices for the duty tally and sharing out the haul. Returns TRUE when it handled the choice.
 /datum/craft/proc/articles_helm_action(mob/living/human/H, atom/at, choice)
 	if (choice == "The duty tally")
 		to_chat(H, SPAN_NOTICE(tally_text()))
@@ -290,6 +310,7 @@
 // ---- Shanties ----
 
 // A note played at T: the work of the ship it is played on goes quicker.
+/// Notes that a sea shanty is being sung at T, extending the shanty bonus on that craft. Returns the craft.
 /proc/sea_shanty_note(turf/T)
 	var/datum/craft/C = T ? craft_at(T) : null
 	if (C && C.ledger)
@@ -297,6 +318,7 @@
 	return C
 
 // How long work aboard takes against the usual, for H now.
+/// Returns the shanty bonus factor for H if a shanty is sounding on their craft, otherwise 1.
 /proc/sea_shanty_factor(mob/living/H)
 	var/datum/craft/C = H ? craft_at(get_turf(H)) : null
 	return (C && world.time < C.shanty_until) ? SEA_SHANTY_FACTOR : 1

@@ -40,6 +40,7 @@ var/global/list/degaussing_coils = list()
 // ---- The craft's side ----
 
 // The coil switched on aboard her, or null.
+/// Returns the running degaussing coil on this craft, or null if there is none.
 /datum/craft/proc/running_coil()
 	if (!body || !body.placed())
 		return null
@@ -62,6 +63,7 @@ var/global/list/degaussing_coils = list()
 	return "Magnetic signature: [magnetic_reading(magnetic_signature())][notes.len ? " ([jointext(notes, ", ")])" : ""]."
 
 // After every move: the wiping wears off and the coil is paid for.
+/// Called when the craft has moved the given number of tiles: reduces its magnetic signature, powers the coil and moves any sweeping gear.
 /datum/craft/proc/magnetic_moved(tiles)
 	if (tiles <= 0)
 		return
@@ -75,6 +77,7 @@ var/global/list/degaussing_coils = list()
 		sweep_moved(tiles)
 
 // TRUE when the body could power a running coil over these tiles (and paid).
+/// Powers the degaussing coil for the given tiles of movement. Returns FALSE by default.
 /datum/craft_body/proc/power_coil(tiles)
 	return FALSE
 

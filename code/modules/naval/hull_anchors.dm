@@ -75,10 +75,12 @@ var/global/list/hull_anchors = list()
 	var/tmp/drift_told = FALSE
 
 // TRUE when she needs something to lie to.
+/// Returns TRUE when the hull is large enough to need a proper anchor.
 /datum/hull_ledger/proc/needs_anchor()
 	return hull_class() != HULL_CLASS_SMALL
 
 // Tiles of hull her anchors hold.
+/// Returns the total holding power of the anchors on the hull's deck.
 /datum/hull_ledger/proc/holding()
 	. = old_anchor ? tiles : 0
 	for (var/obj/structure/hull_anchor/A in hull_anchors)
@@ -86,6 +88,7 @@ var/global/list/hull_anchors = list()
 			. += A.holds
 
 // The mooring post or bollard within reach of her, or null.
+/// Returns the mooring post the hull is made fast to, or null.
 /datum/hull_ledger/proc/mooring()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -124,6 +127,7 @@ var/global/list/hull_anchors = list()
 	return null
 
 // TRUE when she will stay where she is.
+/// Returns TRUE when the hull is held in place: small, aground, or anchored with enough holding power or a mooring.
 /datum/hull_ledger/proc/held()
 	if (!needs_anchor() || grounded)
 		return TRUE
@@ -131,6 +135,7 @@ var/global/list/hull_anchors = list()
 		return FALSE
 	return holding() >= tiles || mooring()
 
+/// Returns text describing how the hull is held in place.
 /datum/hull_ledger/proc/hold_text()
 	if (!needs_anchor())
 		return "a hull this small is held by a stone on a line."
@@ -151,6 +156,7 @@ var/global/list/hull_anchors = list()
 	return "her anchors hold [power] of her [tiles] tiles: called down they will not hold her."
 
 // The way wind and water would carry her, or 0.
+/// Returns the direction the hull drifts in from river current or strong wind, or 0.
 /datum/hull_ledger/proc/drift_dir()
 	var/turf/at = craft && craft.body ? craft.body.origin() : null
 	if (!at)
@@ -163,6 +169,7 @@ var/global/list/hull_anchors = list()
 	return 0
 
 // One step of drift. TRUE when she moved.
+/// Drifts an unheld, unmanoeuvred hull one tile with the current or wind. Returns FALSE if it did not drift.
 /datum/hull_ledger/proc/step_drift()
 	if (!craft || !craft.body || !craft.body.placed() || sinking || under_way() || !crewed || held())
 		drift_told = FALSE

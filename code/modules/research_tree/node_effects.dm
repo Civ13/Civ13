@@ -36,6 +36,7 @@ var/global/list/research_node_effects = list(
 	"crop_breeding" = "Your harvests give a further 25% more crop and seed.")
 
 // The effect line for the research windows, or null off book-research worlds.
+/// Returns the effect text of research node node_id, or null when book research is off.
 /proc/research_node_effect_text(node_id)
 	if (!map || !map.book_research_enabled())
 		return null
@@ -43,16 +44,19 @@ var/global/list/research_node_effects = list(
 
 // Whether this character holds a node's standing effect. Agent characters are
 // exempt from personal knowledge, so they have studied nothing and gain none.
+/// Returns TRUE when this human knows node_id and it has a gameplay effect.
 /mob/living/human/proc/has_node_effect(node_id)
 	if (!map || !map.book_research_enabled() || !(node_id in research_node_effects))
 		return FALSE
 	return !recipe_knowledge_exempt() && knows_recipe_node(node_id)
 
+/// Returns TRUE when user is a human with the effect of research node node_id.
 /proc/mob_has_node_effect(mob/user, node_id)
 	var/mob/living/human/H = user
 	return istype(H) && H.has_node_effect(node_id)
 
 // Alloys: called for every crafted item; only metal material tools gain.
+/// Applies the alloy durability bonus to crafted metal weapons made by user. Returns TRUE when applied.
 /proc/apply_crafting_node_effects(mob/user, atom/crafted)
 	var/obj/item/weapon/material/M = crafted
 	if (!istype(M) || !M.material || M.unbreakable || M.maxhealth <= 0)
@@ -66,12 +70,14 @@ var/global/list/research_node_effects = list(
 	return TRUE
 
 // Advanced Agriculture: added to the farming skill's harvest bonus.
+/// Returns the extra farming yield for user from their known research.
 /proc/farming_node_bonus(mob/user)
 	. = mob_has_node_effect(user, "advanced_agriculture") ? NODE_EFFECT_FARM_YIELD : 0
 	if (mob_has_node_effect(user, "crop_breeding"))
 		. += NODE_EFFECT_BREEDING_YIELD
 
 // Soil Science: a harvest gives some nutrition back to the plot it grew on.
+/// Returns some soil nutrition to dirt D for user when they know soil science. Returns TRUE when applied.
 /proc/soil_node_return(mob/user, turf/floor/dirt/D)
 	if (!istype(D) || !mob_has_node_effect(user, "soil_science"))
 		return FALSE
@@ -79,17 +85,21 @@ var/global/list/research_node_effects = list(
 	return TRUE
 
 // Anesthetic Surgery / Modern Medicine: surgeon-side scales.
+/// Returns the surgery quality multiplier for user from research.
 /proc/surgery_node_quality(mob/user)
 	return mob_has_node_effect(user, "anesthetic_surgery") ? NODE_EFFECT_SURGERY_QUALITY : 1
 
+/// Returns the surgery time multiplier for user from research.
 /proc/surgery_node_time(mob/user)
 	return mob_has_node_effect(user, "modern_medicine") ? NODE_EFFECT_SURGERY_TIME : 1
 
 // Public Health: scales the chance of catching a contagious illness.
+/// Returns the multiplier on disease chance for this human from public health research.
 /mob/living/human/proc/disease_node_scale()
 	return has_node_effect("public_health") ? NODE_EFFECT_DISEASE_CHANCE : 1
 
 // Aviation & Rocketry: scales fuel burnt in the air.
+/// Returns the flight fuel use multiplier for pilot from research.
 /proc/flight_fuel_node_scale(mob/pilot)
 	return mob_has_node_effect(pilot, "aviation_rocketry") ? NODE_EFFECT_FLIGHT_FUEL : 1
 

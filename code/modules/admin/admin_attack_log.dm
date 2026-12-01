@@ -10,6 +10,7 @@
 var/attack_history_archive_retry_at = 0
 var/attack_history_archive_warning_at = 0
 
+/// Archives a mob's older attack history entries to the attack log file. Returns TRUE when written.
 /proc/archive_attack_history(mob/subject, list/entries)
 	if (!global.attack_log)
 		return FALSE
@@ -18,6 +19,7 @@ var/attack_history_archive_warning_at = 0
 	var/payload = json_encode(list("category" = "ARCHIVED_MOB_ATTACK_HISTORY", "time" = time_stamp(), "game_id" = game_id, "subject_ref" = "\ref[subject]", "subject_name" = subject.name, "subject_key" = subject.ckey, "entries" = entries))
 	return text2file("\n[payload]", global.attack_log)
 
+/// Adds entry to this mob's attack log and archives older entries in batches when it grows long.
 /mob/proc/append_attack_log(entry)
 	if (!islist(attack_log))
 		attack_log = list()

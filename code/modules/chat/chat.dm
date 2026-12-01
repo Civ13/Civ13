@@ -17,6 +17,7 @@
 /datum/chat/New(client/C)
 	src.client = C
 
+/// Sends the chat page resources to the client and opens the chat browser.
 /datum/chat/proc/load()
 	if (!client)
 		return
@@ -34,6 +35,7 @@
 	show_browse(client, 'interface/chat/chat.html', "window=browser_chat")
 	// world.log << "DEBUG: Chat loading for [client.ckey]"
 
+/// Called when the chat page reports ready: restores history identity and flushes queued messages.
 /datum/chat/proc/on_ready()
 	is_ready = TRUE
 	// The page keeps recent chat under the ckey and puts it back here, so
@@ -53,6 +55,7 @@
 
 #define MAX_CHAT_QUEUE 200
 
+/// Returns the message text from a JSON wrapped chat string, or the input unchanged when it is not wrapped.
 /proc/extract_json_message(var/text_string)
     // Make sure we actually have a string to work with
     if(!istext(text_string))
@@ -73,12 +76,14 @@
 
     return text_string
 
+/// Sends any buffered examine lines to the client as ordinary messages.
 /datum/chat/proc/flush_examine()
 	var/list/lines = examine_lines
 	examine_lines = null
 	for (var/line in lines)
 		send_message(line)
 
+/// Sends message to the client's chat window, queuing it until the page is ready.
 /datum/chat/proc/send_message(message)
 	if (examine_lines)
 		flush_examine()
@@ -96,6 +101,7 @@
 	client << output(url_encode(escaped_message), "browser_chat:receiveMessage")
 
 // The structured packet preserves the original line and sanitization boundaries.
+/// Sends a block of examine lines to the client as one grouped message. Returns FALSE when it cannot.
 /datum/chat/proc/send_examine(list/lines)
 	if (!client || lines.len > 32)
 		return FALSE
@@ -114,12 +120,14 @@
 	return TRUE
 
 // Live ship-work cue only: never put it in the chat backlog.
+/// Sends a shanty beat cue (session, beat, duration, volume) to the chat page.
 /datum/chat/proc/send_shanty_cue(session, beat, duration, volume = 0)
 	if (client && is_ready)
 		client << output(list2params(list(session, beat, duration, volume)), "browser_chat:receiveShanty")
 
 //this skips sanitisation so make sure you use it on safe html ONLY
 //DO NOT use this for player inputs!
+/// Sends message to the chat window as raw HTML, queuing it until the page is ready.
 /datum/chat/proc/send_message_html(message)
 	if (examine_lines)
 		flush_examine()

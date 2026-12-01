@@ -74,6 +74,7 @@
 // The piece of a 5-wide airframe for row (1 = nose) of rows and column (1 =
 // the plane's left); cockpit marks the pilot's tile. Past 4 long the fuselage
 // row repeats between the wing row and the tail, as in the airliner.
+/// Returns the aircraft section type for a grid position of a twin-engine plane.
 /proc/aircraft_twin_section_type(row, col, cockpit, rows = 4)
 	var/list/pieces = list(
 		list(/obj/structure/vehicleparts/frame/car/aircraft/twin_open, /obj/structure/vehicleparts/frame/car/aircraft/twin_engine/left, /obj/structure/vehicleparts/frame/car/aircraft/nose/center/twin, /obj/structure/vehicleparts/frame/car/aircraft/twin_engine/right, /obj/structure/vehicleparts/frame/car/aircraft/twin_open),
@@ -186,6 +187,7 @@
 
 // Built facing south like every hangar plane, so "1,1" is the plane's right.
 var/global/list/aircraft_twin_plane_layout = aircraft_twin_plane_layout_table()
+/// Returns the part layout table of the twin-engine plane.
 /proc/aircraft_twin_plane_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_open, /obj/structure/vehicleparts/movement),

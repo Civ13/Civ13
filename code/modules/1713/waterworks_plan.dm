@@ -3,10 +3,12 @@
 #define WATERWORKS_SIDE 7
 #define WATERWORKS_LIMIT 24
 
+/// Returns the table of waterworks parts, building it once.
 /proc/waterworks_parts()
 	var/static/list/parts = waterworks_plan_parts_table()
 	return parts
 
+/// Builds the table describing each waterworks part: mode, role, type, stock, units and research.
 /proc/waterworks_plan_parts_table()
 	return list(
 		"I" = list("mode" = "A", "role" = "start", "type" = /obj/structure/aqueduct_intake, "name" = "aqueduct intake", "stock" = "stone", "units" = 4, "research" = "Irrigation", "use" = "A source on a bank beside fresh water."),
@@ -22,6 +24,7 @@
 		"O" = list("mode" = "S", "role" = "end", "type" = /obj/structure/sewer_piece/drain/stone, "name" = "stone drain outfall", "stock" = "stone", "units" = 2, "research" = "Sanitation", "use" = "Build a stone drain on the bank; the drain itself spills into the adjacent water."),
 	)
 
+/// Cleans value into a short plain plan name. Returns a default name when nothing is left.
 /proc/waterworks_name(value)
 	var/result = ""
 	if (istext(value))
@@ -32,9 +35,11 @@
 	result = trim(result)
 	return length(result) ? result : "waterworks"
 
+/// Returns the turf at plan cell offset from origin.
 /proc/waterworks_turf(turf/origin, list/cell)
 	return locate(origin.x + cell[1] - 1, origin.y + cell[2] - 1, origin.z)
 
+/// Returns the text key for a plan cell, used to look cells up.
 /proc/waterworks_cell_key(list/cell)
 	return "[cell[1]],[cell[2]]"
 
@@ -43,12 +48,14 @@
 	var/mode = "A"
 	var/list/route = list() // Ordered list of [x, y, part], x east, y north.
 
+/// Returns this plan as a shareable design code text.
 /datum/waterworks_plan/proc/to_code()
 	var/list/rows = list()
 	for (var/list/cell in route)
 		rows += "[cell[1]],[cell[2]],[cell[3]]"
 	return "C13WATER/1/[replacetext(waterworks_name(name), " ", "_")]/[mode]/[rows.len ? jointext(rows, ";") : "-"]"
 
+/// Parses a design code into a waterworks plan. Returns null when the code is invalid.
 /proc/waterworks_plan_from_code(code)
 	var/list/F = design_code_fields(code, "WATER", DESIGN_CODE_WATER_MAX)
 	if (!F || F.len != 3 || !(F[2] in list("A", "S")))
@@ -81,6 +88,7 @@
 	D.route = route
 	return D
 
+/// Returns a design report checking this plan's layout.
 /datum/waterworks_plan/proc/check_design()
 	return design_report("waterworks", src)
 
@@ -112,9 +120,11 @@
 
 // Both bank helpers use the first eligible cardinal neighbor. An unseen
 // neighbor could change the selected bank, so require all such tiles in sight.
+/// Returns TRUE when H, if any, can see and read A well enough to survey it.
 /proc/waterworks_can_survey(mob/H, atom/A)
 	return !H || (A.invisibility <= H.see_invisible && los_read_allowed(H, A, "examine"))
 
+/// Returns TRUE when all four neighbouring tiles of T have been surveyed by H.
 /proc/waterworks_bank_surveyed(turf/T, list/seen, mob/H)
 	for (var/d in cardinal)
 		var/turf/W = get_step(T, d)
@@ -125,6 +135,7 @@
 // Report buildability at this site, not the state of a network after it is
 // built. Measurements are bounded to the drawn route and its immediately
 // adjacent banks. Ground checks are conservative planner checks.
+/// Checks the plan against the real site at origin and adds notes and warnings to report R.
 /datum/waterworks_plan/proc/check_site(turf/origin, datum/design_report/R, list/seen, mob/H)
 	if (!origin || !islist(seen) || R.blocked())
 		return
@@ -210,6 +221,7 @@
 			else if (outfall)
 				R.error("This earlier bank tile would also act as an outfall. Move the run away from the shore.", where, part)
 
+/// Returns the list of parts and materials the plan needs at origin, marking those already built.
 /datum/waterworks_plan/proc/materials(turf/origin, list/seen, mob/H)
 	. = list()
 	var/list/parts = waterworks_parts()
@@ -280,6 +292,7 @@
 
 // Stage only a checked, saved drawing. Capacity is reserved by a bounded
 // pre-count before replacing anything, so refusal never loses the old pegs.
+/// Places peg markers at origin for parts not yet built under set_id. Returns the peg count, or null when the route does not fit.
 /datum/waterworks_plan/proc/peg_out(turf/origin, set_id, list/seen, mob/H)
 	if (!origin || !length(set_id) || !islist(seen) || !(origin in seen) || persistence_admission_blocked())
 		return null
@@ -340,6 +353,7 @@
 	to_chat(H, SPAN_NOTICE(n ? "You drive [n] pegs for the parts still to build." : "Every marked part is already built."))
 
 // Shared by the preview and browser grid setup; keep dimension defines local.
+/// Returns the designer grid side length and the maximum number of route cells.
 /proc/waterworks_dimensions()
 	return list(WATERWORKS_SIDE, WATERWORKS_LIMIT)
 

@@ -73,6 +73,7 @@ var/global/era_loss_next_check = 0
 	return valid_recipe_node_id(node_id) ? list(node_id) : null
 
 // Capstone node id => the era it opens.
+/// Returns the era tier of each capstone prototype node.
 /proc/era_capstone_tiers()
 	var/list/tiers = list()
 	for (var/node_id in research_nodes)
@@ -81,6 +82,7 @@ var/global/era_loss_next_check = 0
 			tiers[node_id] = N.era_tier
 	return tiers
 
+/// Returns the capstone node of the given era, or null.
 /proc/era_capstone_node(era)
 	for (var/node_id in research_nodes)
 		var/datum/research_node/N = research_nodes[node_id]
@@ -90,6 +92,7 @@ var/global/era_loss_next_check = 0
 
 // The highest era whose capstone is still written down somewhere in this
 // land (0 when none is). Deleted items and items outside the map don't count.
+/// Returns the highest era tier of the era records that still survive in items.
 /proc/surviving_era_record_tier(list/items = era_record_items)
 	var/list/tiers = era_capstone_tiers()
 	. = 0

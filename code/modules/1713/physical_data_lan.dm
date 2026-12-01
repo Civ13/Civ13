@@ -2,9 +2,11 @@
 // authority is the installed, reciprocal segments under the two terminals.
 #define CIV_DATA_LAN_MAX_SEGMENTS 256
 
+/// Returns TRUE when T is open dry floor where data cable can be laid.
 /proc/civ_data_lan_land(turf/T)
 	return istype(T, /turf/floor) && !T.density && !istype(T, /turf/floor/beach/water)
 
+/// Returns TRUE when data cable can be laid at T, including water and hull glands for sealed cable.
 /proc/civ_data_lan_site(turf/T, sealed)
 	if (civ_data_lan_land(T))
 		return TRUE
@@ -13,6 +15,7 @@
 		return TRUE
 	return sealed && istype(T, /turf/floor/beach/water) && !T.density
 
+/// Returns TRUE when H can reach T on the seabed to lay or work cable.
 /proc/civ_data_lan_reach_seabed(mob/living/human/H, turf/T)
 	if (!sea_layer_cell(T))
 		return TRUE
@@ -20,6 +23,7 @@
 	return !T.iscovered() && sea_layer_cell(from) && !from.iscovered() && H.can_walk_seabed() && H.seabed_zone_allowed(T)
 
 // Only the map's real surface/seabed pair can host a vertical feedthrough.
+/// Returns the seabed tile that a cable riser at T connects to, or null if none.
 /proc/civ_data_lan_riser_tile(turf/T)
 	if (!T || T.iscovered() || !map || !map.sea_layer_surface_z)
 		return null
@@ -37,6 +41,7 @@
 			return S
 	return null
 
+/// Returns TRUE when H and target are valid and no save or load is in progress, so data cable work may proceed.
 /proc/civ_data_lan_ready(mob/living/human/H, atom/target)
 	return !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && istype(H) && !QDELETED(H) && target && !QDELETED(target) && H.stat == CONSCIOUS && H.can_use_hands() && isturf(H.loc) && H.z == target.z && get_dist(H, target) <= 1
 
@@ -193,6 +198,7 @@
 	return ..()
 
 // On-demand, bounded BFS. Never publish partial reachability for a large network.
+/// Returns the list of cable segments connected to start, up to limit, or null if start is invalid.
 /proc/civ_data_lan_component(obj/structure/data_lan_cable/start, limit = CIV_DATA_LAN_MAX_SEGMENTS)
 	if (!start || !start.valid_segment())
 		return null

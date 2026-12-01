@@ -30,10 +30,12 @@
 #define SIMPLE_SUGAR_SHARE 0.4 // clean sugar from each unit of simple syrup
 #define SIMPLE_MOLASSES_SHARE 0.1 // molasses from each unit of simple syrup
 
+/// Returns the climates in which trees can be tapped for sap.
 /proc/sap_climates()
 	return list("temperate", "taiga")
 
 // The sap runs from the end of winter into spring.
+/// Returns TRUE when it is a season in which sap runs, winter or spring.
 /proc/sap_season_active()
 	return season == SEASON_WINTER || season == SEASON_SPRING
 
@@ -59,6 +61,7 @@
 	return do_after(H, SAP_TAP_TIME, src)
 
 // An open container used on a tree (wild.dm). TRUE when it was handled.
+/// Handles tapping live tree T with reagent container W by human H. Returns TRUE when handled.
 /proc/sap_tap_attackby(obj/structure/wild/tree/T, obj/item/W, mob/living/human/H)
 	if (!istype(T, /obj/structure/wild/tree/live_tree) || !istype(W, /obj/item/weapon/reagent_containers) || !ishuman(H) || H.a_intent == I_HARM)
 		return FALSE
@@ -92,6 +95,7 @@
 	return TRUE
 
 // Boil the syrups in this holder. Returns a list of what happened, for the notice.
+/// Boils sap and sugar in these reagents into syrups.
 /datum/reagents/proc/boil_syrups()
 	var/list/done = list()
 	var/sap = get_reagent_amount("tree_sap")
@@ -123,6 +127,7 @@
 		done += "sugar_syrup"
 	return done
 
+/// Tells nearby players that syrups finished boiling in holder, listing the done syrups.
 /proc/syrup_boil_notice(datum/reagents/holder, atom/where, list/done)
 	if (!holder || !where || !length(done))
 		return

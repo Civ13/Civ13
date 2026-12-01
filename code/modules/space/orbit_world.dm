@@ -26,6 +26,7 @@
 #define ORBIT_VACUUM_C -100
 
 // TRUE on an orbit world (the map, not the shard kind, so fixtures work).
+/// Returns TRUE when the current map is the orbit world.
 /proc/orbit_world()
 	return istype(map, /obj/map_metadata/nomads/orbit)
 
@@ -40,10 +41,12 @@
 	return FALSE
 
 // The station plane quota, for code compiled before this file.
+/// Returns how many planes each station may claim.
 /proc/orbit_station_plane_quota()
 	return ORBIT_STATION_PLANE_QUOTA
 
 // The cold of open space, for code compiled before this file.
+/// Returns the ambient temperature in Celsius of open space.
 /proc/orbit_ambient_c()
 	return ORBIT_VACUUM_C
 
@@ -111,6 +114,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 /obj/structure/orbit_registry/ex_act(severity)
 	return
 
+/// Returns the orbit registry that stores plane links and owners, creating it if needed, or null outside orbit.
 /proc/orbit_get_registry()
 	if (!orbit_world())
 		return null
@@ -132,13 +136,16 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 	orbit_registry.owners["[ORBIT_ARRIVAL_PLANE]"] = "arrival"
 	return orbit_registry
 
+/// Returns TRUE when z is a valid plane number.
 /proc/orbit_valid_plane(z)
 	return isnum(z) && z == round(z) && z >= 1 && z <= world.maxz
 
+/// Returns TRUE when direction is a known plane link direction.
 /proc/orbit_valid_direction(direction)
 	return istext(direction) && !isnull(orbit_directions[direction])
 
 // The plane linked to z on that side ("up", "down", "north", ...), or 0.
+/// Returns the plane linked to z in direction, or 0.
 /proc/orbit_plane_link(z, direction)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !orbit_valid_plane(z) || !orbit_valid_direction(direction))
@@ -147,6 +154,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 	return orbit_valid_plane(target) ? target : 0
 
 // Links two planes both ways. Refuses a side already linked elsewhere.
+/// Links plane z to other in direction, and back the other way. Returns TRUE when linked.
 /proc/orbit_link_planes(z, direction, other)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !orbit_valid_plane(z) || !orbit_valid_plane(other) || z == other || !orbit_valid_direction(direction))
@@ -160,6 +168,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 	R.links["[other]:[back]"] = z
 	return TRUE
 
+/// Removes the link of plane z in direction, and the link back. Returns TRUE when done.
 /proc/orbit_unlink_plane(z, direction)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !orbit_valid_plane(z) || !orbit_valid_direction(direction))
@@ -170,6 +179,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 		R.links -= "[other]:[orbit_opposites[direction]]"
 	return TRUE
 
+/// Returns the owner key of plane z, or null when it is free.
 /proc/orbit_plane_owner(z)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !orbit_valid_plane(z))
@@ -177,6 +187,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 	var/owner = R.owners["[z]"]
 	return istext(owner) && length(owner) ? owner : null
 
+/// Returns the list of free planes.
 /proc/orbit_free_planes()
 	var/list/free = list()
 	if (!orbit_get_registry())
@@ -186,6 +197,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 			free += z
 	return free
 
+/// Returns the list of planes owned by owner.
 /proc/orbit_owned_planes(owner)
 	var/list/owned = list()
 	if (!istext(owner) || !orbit_get_registry())
@@ -198,6 +210,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 // Takes the lowest free plane for owner, or 0 when the pool is empty or the
 // owner already holds its quota. Linking it to the owner's other planes is
 // the caller's choice (orbit_link_planes).
+/// Gives the first free plane to owner within their quota. Returns the plane, or 0.
 /proc/orbit_claim_plane(owner)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !istext(owner) || !length(owner) || owner == "arrival")
@@ -214,6 +227,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 // Frees a plane and cuts every link to it. Clearing what stands on it is
 // separate: orbit_pool().release(z, TRUE) empties it first
 // (craft/plane_pool.dm).
+/// Frees plane z and removes its links. Returns TRUE when released.
 /proc/orbit_release_plane(z)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !orbit_valid_plane(z) || z == ORBIT_ARRIVAL_PLANE)
@@ -226,6 +240,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 // ---------------------------------------------------------------- seams
 
 // The side of the plane edge this turf is on, or null.
+/// Returns the map edge side (north, south, east or west) this turf is on, or null.
 /turf/proc/orbit_edge_side()
 	if (y >= world.maxy) return "north"
 	if (y <= 1) return "south"
@@ -235,6 +250,7 @@ var/global/list/orbit_opposites = list("up" = "down", "down" = "up", "north" = "
 
 // Where something stepping onto this edge turf arrives: one tile inside the
 // matching edge of the linked plane, so it does not cross straight back.
+/// Returns the turf on the linked plane that this edge turf leads to, or null.
 /turf/proc/orbit_seam_destination()
 	var/side = orbit_edge_side()
 	if (!side)

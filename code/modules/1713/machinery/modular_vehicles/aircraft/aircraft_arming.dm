@@ -167,6 +167,7 @@
 /obj/structure/vehicleparts/frame/car/aircraft/wing/is_hardpoint()
 	return TRUE
 
+/// Returns TRUE when item I is a weapon store an aircraft can carry.
 /proc/is_aircraft_store(obj/item/I)
 	return istype(I, /obj/item/weapon/aircraft_bomb) || istype(I, /obj/item/aircraft_rocket_pod) || istype(I, /obj/item/guided_missile) || istype(I, /obj/item/crop_duster_hopper)
 

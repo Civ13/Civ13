@@ -9,6 +9,7 @@
 
 var/global/list/liminal_gates = list()
 
+/// Returns TRUE when value is a whole number between low and high.
 /proc/liminal_whole(value, low, high)
 	return isnum(value) && value >= low && value <= high && round(value) == value
 
@@ -28,12 +29,15 @@ var/global/list/liminal_gates = list()
 	var/threat_grace = 300 // 30 s after the clock starts
 	var/threat_state = "WAITING" // WAITING, SPAWNED or NONE (no site); never reverts
 
+/// Returns TRUE when this round has ended.
 /datum/liminal_round/proc/terminal()
 	return state == "ESCAPED" || state == "FAILED"
 
+/// Adds text to this round's history log.
 /datum/liminal_round/proc/note(text)
 	history += text
 
+/// Sets the hold time, deadline and team cap of a planned round. Returns FALSE if the values are invalid.
 /datum/liminal_round/proc/configure(hold_seconds, deadline_minutes, team_cap = 4)
 	if (state != "PLANNED")
 		return FALSE
@@ -46,6 +50,7 @@ var/global/list/liminal_gates = list()
 	note("VALIDATED")
 	return TRUE
 
+/// Marks a validated round ready once policy is admitted. Returns FALSE otherwise.
 /datum/liminal_round/proc/ready(datum/liminal_era_policy/policy)
 	if (state != "VALIDATED" || !istype(policy) || !policy.admitted)
 		return FALSE
@@ -53,6 +58,7 @@ var/global/list/liminal_gates = list()
 	note("READY")
 	return TRUE
 
+/// Ends the round as failed with the given reason. Returns FALSE if it already ended.
 /datum/liminal_round/proc/fail(reason)
 	if (terminal())
 		return FALSE
@@ -61,11 +67,13 @@ var/global/list/liminal_gates = list()
 	note("FAILED [reason]")
 	return TRUE
 
+/// Returns TRUE when H is a participant of this round.
 /datum/liminal_round/proc/admitted(mob/living/human/H)
 	return H && (H in participants)
 
 // Start admission: the first body starts the clock; others may join within
 // the admission window, up to the team cap. Late joins are never participants.
+/// Admits H as a participant at time now. Returns TRUE if H is, or becomes, a participant.
 /datum/liminal_round/proc/admit(mob/living/human/H, now)
 	if (!istype(H) || terminal() || !isnum(now))
 		return FALSE
@@ -83,6 +91,7 @@ var/global/list/liminal_gates = list()
 	return TRUE
 
 // Shared, monotone and idempotent. Returns GRANTED, HELD or REFUSED.
+/// Grants the named flag to H when allowed in the current state, returning a result text.
 /datum/liminal_round/proc/grant(flag, mob/living/human/H)
 	if (terminal() || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
 		return "REFUSED"
@@ -106,6 +115,7 @@ var/global/list/liminal_gates = list()
 
 // alive: admitted bodies not dead. in_zone: admitted conscious bodies in the
 // extraction zone. Escape is checked before the deadline on the same step.
+/// Advances the round state given time now, the number alive and whether they are in the zone. Returns the state.
 /datum/liminal_round/proc/advance(now, alive, in_zone)
 	if (terminal() || !isnum(now) || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
 		return state
@@ -133,11 +143,13 @@ var/global/list/liminal_gates = list()
 
 // True once the arrival grace has passed in a live round and no threat was
 // placed yet. The caller still checks the site is out of everyone's sight.
+/// Returns TRUE when it is time for the round's threat to appear.
 /datum/liminal_round/proc/threat_due(now)
 	if (threat_state != "WAITING" || terminal() || !isnum(now) || !(state in list("EXPLORING", "TASKS_DONE", "EXTRACTING")))
 		return FALSE
 	return now - started_at >= threat_grace
 
+/// Records whether the threat was placed. Returns FALSE if it was already resolved.
 /datum/liminal_round/proc/threat_placed(spawned)
 	if (threat_state != "WAITING")
 		return FALSE
@@ -180,15 +192,18 @@ var/global/list/liminal_gates = list()
 	..()
 	scenario_year = year
 
+/// Returns TRUE when path is allowed equipment under this policy.
 /datum/liminal_era_policy/proc/permits_equipment(path)
 	return ispath(path) && (path in equipment)
 
+/// Returns TRUE when path is an allowed prop under this policy.
 /datum/liminal_era_policy/proc/permits_prop(path)
 	return ispath(path) && (path in props)
 
 // Admits the policy only when the year is in range and every map object on z
 // is an allowlisted prop or the map's own machinery; items carried by mobs are
 // checked when issued instead.
+/// Checks the level z against this policy and records any refused items.
 /datum/liminal_era_policy/proc/admit_z(z)
 	refused = list()
 	if (!liminal_whole(scenario_year, 1990, 1993))
@@ -203,6 +218,7 @@ var/global/list/liminal_gates = list()
 	admitted = !refused.len
 	return admitted
 
+/// Equips H with an item of path in slot if the policy allows it. Returns TRUE on success.
 /datum/liminal_era_policy/proc/issue(path, mob/living/human/H, slot)
 	if (!permits_equipment(path) || !istype(H))
 		return FALSE
@@ -223,6 +239,7 @@ var/global/list/liminal_gates = list()
 	name = "facility egress"
 	icon_state = "green1"
 
+/// Returns the round object of the current map, or null.
 /proc/liminal_round_for_map()
 	var/obj/map_metadata/liminal_facility/M = map
 	return istype(M) ? M.liminal : null
@@ -320,6 +337,7 @@ var/global/list/liminal_gates = list()
 	icon_state = "metalopen"
 	return TRUE
 
+/// Opens all gates. Returns the number opened.
 /proc/liminal_open_gates()
 	. = 0
 	for (var/obj/structure/liminal_gate/G in liminal_gates)

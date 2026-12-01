@@ -12,9 +12,11 @@
 
 // Verb categories and names a player's character has that an agent must not use:
 // out-of-character, admin and client settings, and ending the character's life.
+/// Returns text normalised for verb name matching: trimmed, lowercase, underscores as spaces.
 /proc/agent_verb_key(text)
 	return lowertext(replacetext(trim("[text]"), "_", " "))
 
+/// Returns TRUE when verb P may be run by an agent, excluding admin, OOC and similar categories.
 /proc/agent_verb_allowed(procpath/P)
 	if (!P || !P.name)
 		return FALSE
@@ -27,6 +29,7 @@
 // Names of the verbs an atom offers that an agent may use (at most limit). A
 // player body has well over 60, so a lower cap hid ordinary ones such as Rest.
 // Emotes are left out of the list (the emote action covers them) but can still be called.
+/// Returns up to limit names of the agent-usable verbs on T.
 /proc/agent_verb_names(atom/T, limit = 150)
 	. = list()
 	if (!T)
@@ -38,6 +41,7 @@
 			if (length(.) >= limit)
 				return
 
+/// Returns the agent-usable verb on T whose name matches wanted, or null.
 /proc/agent_find_verb(atom/T, wanted)
 	wanted = agent_verb_key(wanted)
 	for (var/V in T.verbs)
@@ -48,6 +52,7 @@
 
 // An atom whose verbs the character can reach: itself, what it holds or wears
 // (and what is in its bags), or something on a tile next to it.
+/// Returns TRUE when M is close enough to use verbs on T: held, carried or adjacent.
 /proc/agent_verb_reach(mob/living/M, atom/T)
 	if (T == M)
 		return TRUE
@@ -61,6 +66,7 @@
 	return isturf(T.loc) && get_dist(M, T) <= 1 && (T in view(1, M))
 
 // Verbs offered by what the character holds and wears, as "item: verb".
+/// Returns the verbs available on items M holds or wears, up to limit entries.
 /proc/agent_item_verbs(mob/living/M, limit = 20)
 	. = list()
 	if (!ishuman(M))
@@ -72,6 +78,7 @@
 			if (length(.) >= limit)
 				return
 
+/// Agent request handler: runs a named verb on the character or a target the character can reach.
 /datum/agent_control/proc/agent_run_verb(datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("verb", from_queue) // many verbs sleep (do_after, sleeping, giving), and a Topic reply must not
 	var/mob/living/M = C.body
@@ -115,6 +122,7 @@
 	return "[P.name] on [T] ([agent_ref(T)])"
 
 // Throw the held item at a target, like throw mode and a click.
+/// Agent request handler: throws a held item at a target.
 /datum/agent_control/proc/agent_throw(datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("throw", from_queue) // the throw itself sleeps while the item flies
 	var/mob/living/M = C.body

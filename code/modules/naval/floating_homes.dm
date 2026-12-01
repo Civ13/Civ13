@@ -62,6 +62,7 @@
 	mooring_take_up(src, H)
 
 // Null when H may lay a mooring on T, otherwise why not.
+/// Returns the reason H cannot lay a mooring at T, or null when it is allowed.
 /proc/mooring_refusal(mob/living/human/H, turf/T)
 	if (!istype(T, /turf/floor/beach/water/deep))
 		return "a mooring needs open deep water"
@@ -80,6 +81,7 @@
 		return "you cannot own a mooring"
 	return null
 
+/// Has H lay mooring W at T over time. Returns TRUE when the buoy is laid.
 /proc/mooring_lay(obj/item/weapon/mooring/W, mob/living/human/H, turf/T)
 	var/why = mooring_refusal(H, T)
 	if (why)
@@ -97,6 +99,7 @@
 	to_chat(H, SPAN_NOTICE("Your mooring is laid. Bring a boat or ship alongside the buoy and drop her anchor to moor her."))
 	return B
 
+/// Has H haul up mooring B, which only its owner may do. Returns TRUE when it was taken up.
 /proc/mooring_take_up(obj/structure/buoy/mooring/B, mob/living/human/H)
 	if (B.taking_up || !isturf(H.loc) || get_dist(H, B) > 1 || H.incapacitated())
 		return FALSE
@@ -118,6 +121,7 @@
 
 // The mooring buoy she lies to with her anchor down, or null: one within
 // MOORING_REACH of her hull.
+/// Returns the mooring buoy this anchored hull lies at, or null.
 /datum/hull_ledger/proc/mooring_buoy()
 	if (!craft || !craft.body || !craft.anchored || !craft.body.placed())
 		return null
@@ -133,6 +137,7 @@
 	return null
 
 // TRUE when she has no drives of any kind fitted.
+/// Returns TRUE when the hull has no fitted drives.
 /datum/hull_ledger/proc/driveless()
 	if (!craft)
 		return FALSE
@@ -141,9 +146,11 @@
 	return TRUE
 
 // A boat or ship with no drives lying at a mooring: a floating platform.
+/// Returns the mooring buoy when the hull is a moored, driveless, non-small platform, otherwise null or FALSE.
 /datum/hull_ledger/proc/platform()
 	return hull_class() != HULL_CLASS_SMALL && driveless() && mooring_buoy()
 
+/// Returns text describing the mooring the hull lies at, or an empty string.
 /datum/hull_ledger/proc/mooring_text()
 	var/obj/structure/buoy/mooring/B = mooring_buoy()
 	if (!B)

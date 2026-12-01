@@ -3,11 +3,13 @@
 // Grid numbers stay abstract power units (PU) in code. Players see one PU as
 // one kilowatt, and stored PU seconds as watt-hours (3600 PU s = 1 kWh).
 
+/// Returns power pu as text in kW or MW.
 /proc/power_text(pu)
 	if (abs(pu) >= 1000)
 		return "[round(pu / 1000, 0.01)] MW"
 	return "[round(pu, 0.1)] kW"
 
+/// Returns energy given in power-seconds as text in Wh, kWh or MWh.
 /proc/energy_text(pu_seconds)
 	var/kwh = pu_seconds / 3600
 	if (abs(kwh) >= 1000)

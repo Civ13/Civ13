@@ -1,5 +1,6 @@
 // Pen attacks reach this through paper_editor_try_entrypoint. The existing
 // transport still owns generation, ready/snapshot/ack and fallback.
+/// Parses and checks an editor request payload, returning the request list or null.
 /proc/paper_editor_request(payload)
 	if (!istext(payload) || length(payload) > 8192)
 		return null
@@ -32,6 +33,7 @@
 // Pen and crayon sections render through the guarded Book page. Existing legacy
 // HTML is shown there as inert styled text parsed on the client; it is never
 // rewritten, and the classic read-only preview remains the failure fallback.
+/// Returns TRUE when the editor data can be shown by the modern editor.
 /proc/paper_editor_modern_supported(list/data)
 	if (!data || !(data["draft_tool"] in list("pen", "crayon")))
 		return FALSE
@@ -83,10 +85,12 @@
 		return
 	return ..()
 
+/// Returns TRUE while this editor window is still the live window for its authoring session.
 /datum/nanoui/tgui/paper_editor/proc/editor_current()
 	var/datum/topic_state/paper_editor/editor_state = state
 	return !editor_closed && editor_session && editor_session.authoring_ui == src && user == editor_session.controller && src_object == editor_session.paper && istype(editor_state) && editor_state.session == editor_session && editor_state.can_use_topic(src_object, user) == STATUS_INTERACTIVE
 
+/// Returns the data shown in the paper editor, or null when it is no longer current.
 /datum/nanoui/tgui/paper_editor/proc/editor_data()
 	if (!editor_current())
 		return null
@@ -199,6 +203,7 @@
 // or a writer with no written language) keeps the guarded legacy editor only
 // while it has no canonical record; a classified paper never downgrades.
 #define PAPER_EDITOR_ENTRYPOINT_ENABLED TRUE
+/// Tries to open the paper editor for P with pen. Returns TRUE when it opened.
 /proc/paper_editor_try_entrypoint(obj/item/weapon/paper/P, mob/actor, obj/item/weapon/pen/pen)
 	if (!PAPER_EDITOR_ENTRYPOINT_ENABLED)
 		return FALSE
@@ -211,6 +216,7 @@
 #undef PAPER_EDITOR_ENTRYPOINT_ENABLED
 
 // The pen route uses this factory; construction itself grants no access.
+/// Opens the paper editor for P with pen for the actor, returning the window or null.
 /proc/paper_editor_open(obj/item/weapon/paper/P, mob/actor, obj/item/weapon/pen/pen)
 	if (!P || !actor || !actor.client)
 		return null

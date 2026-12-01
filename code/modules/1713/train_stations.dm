@@ -26,6 +26,7 @@ var/global/list/train_lamps = list()
 	var/tmp/running_blind = FALSE // in the dark with no light ahead
 	var/tmp/next_steam_whistle = 0
 
+/// Returns TRUE when it is night, so train lamps should show.
 /proc/train_is_dark()
 	return time_of_day == "Night" || time_of_day == "Dark Night"
 
@@ -169,6 +170,7 @@ var/global/list/train_lamps = list()
 	return TRUE
 
 // A hand lamp showing this colour on the car, in a hand or set down.
+/// Returns the lamp of the given shade on the car, or null if it has none.
 /proc/train_lamp_on(obj/structure/trains/car, shade)
 	if (!car || !train_lamps.len)
 		return null
@@ -214,6 +216,7 @@ var/global/list/train_lamps = list()
 	return headlamp ? " Headlamp lit." : ""
 
 // What the guard's journal says of the tail lamp (train_conductor.dm).
+/// Returns text saying whether the last vehicle of cars shows a tail lamp.
 /proc/train_tail_lamp_text(list/cars)
 	if (!cars || !cars.len)
 		return ""

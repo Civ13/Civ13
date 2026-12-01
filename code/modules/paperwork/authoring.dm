@@ -31,6 +31,7 @@
 /datum/paper_document_authoring/persistence_runtime_var(key)
 	return (key in list("writing_pen", "projection_reader", "session_lease", "session_closed", "expected_record", "expected_record_json", "expected_legacy_json", "context_owner", "context_parent", "lifecycle_sources", "lifecycle_links", "lifecycle_bound", "authoring_ui")) || ..()
 
+/// Captures the paper's current document record so the session can later check it is unchanged. Returns TRUE when valid.
 /datum/paper_document_authoring/proc/capture_state()
 	if (!paper || paper.gc_destroyed || !paper.document_capacity_ready || paper.type != /obj/item/weapon/paper)
 		return FALSE
@@ -49,6 +50,7 @@
 		context_parent = context_owner.loc
 	return TRUE
 
+/// Returns TRUE when the paper still matches the state captured when the session began.
 /datum/paper_document_authoring/proc/state_current()
 	if (session_closed || !paper || paper.gc_destroyed || !paper.document_capacity_ready || paper.type != /obj/item/weapon/paper || paper.document_record != expected_record)
 		return FALSE
@@ -66,6 +68,7 @@
 /datum/paper_document_authoring/can_mutate(mob/actor, obj/item/weapon/pen/pen)
 	return pen == writing_pen && state_current() && ..(actor, pen)
 
+/// Starts an authoring session for actor. Returns TRUE when it began.
 /datum/paper_document_authoring/proc/begin(mob/actor)
 	if (!session_closed || !isnull(session_lease) || !capture_state())
 		return FALSE
@@ -81,12 +84,14 @@
 
 // Closing a stale view needs no continuing custody, but cannot close another
 // controller's session. Server lifecycle cleanup uses retire() directly.
+/// Cancels the session when actor holds the lease and controls it. Returns TRUE when cancelled.
 /datum/paper_document_authoring/proc/cancel(mob/actor, lease)
 	if (session_closed || !lease || lease != session_lease || actor != controller || !control_client || actor.client != control_client || control_client.mob != actor)
 		return FALSE
 	retire()
 	return TRUE
 
+/// Closes the authoring session and clears its captured state.
 /datum/paper_document_authoring/proc/retire()
 	session_closed = TRUE
 	session_lease = null
@@ -115,6 +120,7 @@
 /datum/paper_document_authoring/canonical_copy(mob/actor)
 	return null
 
+/// Returns the data shown to actor in the editor, or null when they cannot edit.
 /datum/paper_document_authoring/proc/snapshot(mob/actor)
 	if (!can_mutate(actor, writing_pen))
 		return null
@@ -199,6 +205,7 @@
 	return TRUE
 
 // Legacy pencode stamps resolve once, at write time, into plain section text.
+/// Replaces the signature, date and time tags in value with the pen's signature and station date and time.
 /proc/paper_document_expand_pencode(value, obj/item/weapon/pen/pen, mob/actor)
 	if (!istext(value) || !findtext(value, "\["))
 		return value
@@ -209,6 +216,7 @@
 // Rebuild the legacy link cache for this exact item and refresh its public icon.
 // This happens only after a successful canonical commit; no section text enters
 // the legacy cache. Subtype icon overrides retain their existing behavior.
+/// Refreshes the written text links and icon of paper P.
 /proc/paper_document_refresh_written(obj/item/weapon/paper/P)
 	if (!P || P.gc_destroyed)
 		return

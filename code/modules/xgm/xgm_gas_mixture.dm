@@ -17,6 +17,7 @@
 	var/volume = 2500
 
 //Takes a gas string and the amount of moles to adjust by.  Calls update_values() if update isn't 0.
+/// Adds moles of gas gasid to the mixture, updating totals unless update is FALSE.
 /datum/gas_mixture/proc/adjust_gas(gasid, moles, update = TRUE)
 	if (moles == FALSE)
 		return
@@ -31,6 +32,7 @@
 
 
 //Same as adjust_gas(), but takes a temperature which is mixed in with the gas.
+/// Adds moles of gas gasid at temperature temp, mixing in its heat. Updates totals unless update is FALSE.
 /datum/gas_mixture/proc/adjust_gas_temp(gasid, moles, temp, update = TRUE)
 	if (moles == FALSE)
 		return
@@ -52,6 +54,7 @@
 
 
 //Variadic version of adjust_gas().  Takes any number of gas and mole pairs and applies them.
+/// Adds several gases at once, given as alternating gas id and moles arguments.
 /datum/gas_mixture/proc/adjust_multi()
 	ASSERT(!(args.len % 2))
 
@@ -62,6 +65,7 @@
 
 
 //Variadic version of adjust_gas_temp().  Takes any number of gas, mole and temperature associations and applies them.
+/// Adds several gases at once, given as repeating gas id, moles and temperature arguments.
 /datum/gas_mixture/proc/adjust_multi_temp()
 	ASSERT(!(args.len % 3))
 
@@ -73,6 +77,7 @@
 
 //Merges all the gas from another mixture into this one.  Respects group_multipliers and adjusts temperature correctly.
 //Does not modify giver in any way.
+/// Merges the gas of giver into this mixture, combining temperatures by heat capacity.
 /datum/gas_mixture/proc/merge(const/datum/gas_mixture/giver)
 	if (!giver)
 		return
@@ -94,6 +99,7 @@
 	update_values()
 
 
+/// Shares gas and heat with sharer so both mixtures end up equal in concentration and temperature.
 /datum/gas_mixture/proc/equalize(datum/gas_mixture/sharer)
 	var/our_heatcap = heat_capacity()
 	var/share_heatcap = sharer.heat_capacity()
@@ -112,6 +118,7 @@
 
 
 //Returns the heat capacity of the gas mix based on the specific heat of the gases.
+/// Returns the heat capacity of the whole mixture.
 /datum/gas_mixture/proc/heat_capacity()
 	. = FALSE
 	for (var/g in gas)
@@ -120,6 +127,7 @@
 
 
 //Adds or removes thermal energy. Returns the actual thermal energy change, as in the case of removing energy we can't go below TCMB.
+/// Adds thermal_energy to the mixture and changes its temperature. Returns the energy applied, or FALSE.
 /datum/gas_mixture/proc/add_thermal_energy(var/thermal_energy)
 	if (total_moles == FALSE)
 		return FALSE
@@ -134,6 +142,7 @@
 	return thermal_energy
 
 //Returns the thermal energy change required to get to a new temperature
+/// Returns the energy needed to bring the mixture to new_temperature.
 /datum/gas_mixture/proc/get_thermal_energy_change(var/new_temperature)
 	return heat_capacity()*(max(new_temperature, FALSE) - temperature)
 
@@ -143,6 +152,7 @@
 
 
 //Returns the ideal gas specific entropy of the whole mix. This is the entropy per mole of /mixed/ gas.
+/// Returns the specific entropy of the mixture.
 /datum/gas_mixture/proc/specific_entropy()
 	if (!gas.len || total_moles == FALSE)
 		return SPECIFIC_ENTROPY_VACUUM
@@ -164,6 +174,7 @@
 	So returning a constant/(partial pressure) would probably do what most players expect. Although the version I have implemented below is a bit more nuanced than simply TRUE/P in that it scales in a way
 	which is bit more realistic (natural log), and returns a fairly accurate entropy around room temperatures and pressures.
 */
+/// Returns the specific entropy of one gas gasid in the mixture.
 /datum/gas_mixture/proc/specific_entropy_gas(var/gasid)
 	if (!(gasid in gas) || gas[gasid] == FALSE)
 		return SPECIFIC_ENTROPY_VACUUM	//that gas isn't here
@@ -179,6 +190,7 @@
 
 
 //Updates the total_moles count and trims any empty gases.
+/// Recomputes the total moles and drops gases that are used up.
 /datum/gas_mixture/proc/update_values()
 	total_moles = FALSE
 	for (var/g in gas)
@@ -189,6 +201,7 @@
 
 
 //Returns the pressure of the gas mix.  Only accurate if there have been no gas modifications since update_values() has been called.
+/// Returns the pressure of the mixture.
 /datum/gas_mixture/proc/return_pressure()
 	if (volume)
 		return total_moles * R_IDEAL_GAS_EQUATION * temperature / volume
@@ -196,6 +209,7 @@
 
 
 //Removes moles from the gas mixture and returns a gas_mixture containing the removed air.
+/// Removes amount moles from the mixture and returns them as a new mixture, or null if none.
 /datum/gas_mixture/proc/remove(amount)
 	amount = min(amount, total_moles * group_multiplier) //Can not take more air than the gas mixture has!
 	if (amount <= 0)
@@ -215,6 +229,7 @@
 
 
 //Removes a ratio of gas from the mixture and returns a gas_mixture containing the removed air.
+/// Removes a fraction ratio of the mixture and returns it as a new mixture, or null for a non-positive ratio.
 /datum/gas_mixture/proc/remove_ratio(ratio, out_group_multiplier = TRUE)
 	if (ratio <= 0)
 		return null
@@ -237,12 +252,14 @@
 	return removed
 
 //Removes a volume of gas from the mixture and returns a gas_mixture containing the removed air with the given volume
+/// Removes removed_volume worth of gas and returns it as a new mixture.
 /datum/gas_mixture/proc/remove_volume(removed_volume)
 	var/datum/gas_mixture/removed = remove_ratio(removed_volume/(volume*group_multiplier), TRUE)
 	removed.volume = removed_volume
 	return removed
 
 //Removes moles from the gas mixture, limited by a given flag.  Returns a gax_mixture containing the removed air.
+/// Removes amount moles of gases having flag and returns them as a new mixture.
 /datum/gas_mixture/proc/remove_by_flag(flag, amount)
 	if (!flag || amount <= 0)
 		return
@@ -267,6 +284,7 @@
 
 
 //Copies gas and temperature from another gas_mixture.
+/// Copies the gas and temperature of sample into this mixture. Returns TRUE.
 /datum/gas_mixture/proc/copy_from(const/datum/gas_mixture/sample)
 	gas = sample.gas.Copy()
 	temperature = sample.temperature
@@ -275,12 +293,14 @@
 
 	return TRUE
 
+/// Hook for gas reactions. Does nothing by default.
 /datum/gas_mixture/proc/react()
 //	zburn(null, force_burn=0, no_check=0) //could probably just call zburn() here with no args but I like being explicit.
 
 
 //Rechecks the gas_mixture and adjusts the graphic list if needed.
 //Two lists can be passed by reference if you need know specifically which graphics were added and removed.
+/// Updates which gas overlays should show on the tile, adding or removing them from the given lists. Returns whether the graphics changed.
 /datum/gas_mixture/proc/check_tile_graphic(list/graphic_add = null, list/graphic_remove = null)
 	for (var/g in gas_data.overlay_limit)
 		if (graphic.Find(gas_data.tile_overlay[g]))
@@ -307,6 +327,7 @@
 
 
 //Simpler version of merge(), adjusts gas amounts directly and doesn't account for temperature or group_multiplier.
+/// Adds the gases of right_side to this mixture. Returns TRUE.
 /datum/gas_mixture/proc/add(datum/gas_mixture/right_side)
 	for (var/g in right_side.gas)
 		gas[g] += right_side.gas[g]
@@ -316,6 +337,7 @@
 
 
 //Simpler version of remove(), adjusts gas amounts directly and doesn't account for group_multiplier.
+/// Subtracts the gases of right_side from this mixture. Returns TRUE.
 /datum/gas_mixture/proc/subtract(datum/gas_mixture/right_side)
 	for (var/g in right_side.gas)
 		gas[g] -= right_side.gas[g]
@@ -325,6 +347,7 @@
 
 
 //Multiply all gas amounts by a factor.
+/// Multiplies every gas amount by factor. Returns TRUE.
 /datum/gas_mixture/proc/multiply(factor)
 	for (var/g in gas)
 		gas[g] *= factor
@@ -334,6 +357,7 @@
 
 
 //Divide all gas amounts by a factor.
+/// Divides every gas amount by factor. Returns TRUE.
 /datum/gas_mixture/proc/divide(factor)
 	for (var/g in gas)
 		gas[g] /= factor

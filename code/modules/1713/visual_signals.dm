@@ -29,6 +29,7 @@
 #define VSIGNAL_TOWER_LOG 10
 
 // The standard flag signals: name -> what the hoist means.
+/// Returns the list of signal flag names mapped to the message each one shows.
 /proc/visual_signal_flag_codes()
 	return list(
 		"Heave to" = "heave to",
@@ -45,18 +46,22 @@
 		"Surrender" = "I surrender")
 
 // Whether the sun is up enough to signal by daylight.
+/// Returns TRUE when it is currently daylight, so visual signals can be seen.
 /proc/visual_signal_daylight()
 	return !(time_of_day in list("Evening", "Night", "Dark Night"))
 
+/// Returns TRUE when the human H holds binoculars in either hand.
 /proc/visual_signal_holds_glass(mob/living/human/H)
 	return istype(H.l_hand, /obj/item/weapon/attachment/scope/adjustable/binoculars) || istype(H.r_hand, /obj/item/weapon/attachment/scope/adjustable/binoculars)
 
+/// Sanitizes signal text to the maximum length. Returns null when nothing is left.
 /proc/visual_signal_clean(text)
 	text = sanitize(text, VSIGNAL_MAX_LENGTH)
 	return length(text) ? text : null
 
 // Shows a signal from source to every watcher in range. Returns how many
 // read it (the sender is told separately). glass_doubles: binoculars help.
+/// Sends the message what to nearby humans who can see source under open sky. Returns how many received it.
 /proc/visual_signal_send(atom/source, mob/sender, what, range, glass_doubles = TRUE)
 	. = 0
 	var/turf/T = get_turf(source)
@@ -76,10 +81,12 @@
 		to_chat(H, "<b>[signal_fire_bearing(get_turf(H), T)], [what]</b>")
 		.++
 
+/// Tells user whether anyone was in sight to read their signal.
 /proc/visual_signal_report(mob/user, readers)
 	to_chat(user, SPAN_NOTICE(readers ? "Someone out there can read it." : "Nobody seems to be in sight to read it right now."))
 
 // Ask for a short message. Returns the cleaned text or null.
+/// Asks user for the text of a signal and returns it cleaned, or null.
 /proc/visual_signal_ask(mob/user, title)
 	return visual_signal_clean(player_input(user, "What do you send? (up to [VSIGNAL_MAX_LENGTH] letters)", title, null, "text", null, TRUE))
 

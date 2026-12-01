@@ -16,6 +16,7 @@
 
 // The crew standing at a gun: conscious people within a step of it, aboard
 // the ship the gun belongs to.
+/// Returns the list of crew standing near cannon C on its ship.
 /proc/gun_drill_crew(obj/structure/cannon/C)
 	. = list()
 	var/ship = broadside_gun_ship(C)
@@ -28,10 +29,12 @@
 			continue
 		. += H
 
+/// Returns the time a gun drill takes for the given number of crew, faster with more hands.
 /proc/gun_drill_time(crew)
 	return max(GUN_DRILL_FASTEST, GUN_DRILL_BASE - GUN_DRILL_PER_HAND * max(0, crew - 1))
 
 // A round for the gun within reach: loose beside it, or in a crate next to it.
+/// Returns the round that crew can load into cannon C from nearby, or null if none.
 /proc/gun_drill_round(obj/structure/cannon/C)
 	if (!C.ammotype)
 		return null
@@ -48,6 +51,7 @@
 	return null
 
 // Called for each gun a broadside fired (naval_broadside.dm).
+/// Called after cannon C fires, to start its crew's reload drill. Returns FALSE if the cannon is gone.
 /proc/gun_drill_after_fire(obj/structure/cannon/C)
 	if (QDELETED(C))
 		return FALSE
@@ -57,6 +61,7 @@
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(gun_drill_reload), C), gun_drill_time(crew.len))
 	return TRUE
 
+/// Reloads cannon C using its nearby crew. Returns FALSE when it cannot be reloaded.
 /proc/gun_drill_reload(obj/structure/cannon/C)
 	if (QDELETED(C) || C.broken || C.loaded.len >= C.max_loaded)
 		return FALSE
@@ -97,6 +102,7 @@
 
 // TRUE when a shot landing on T falls into open water: a water turf with no
 // ship, boat or building on it.
+/// Returns TRUE when a shot landing on turf T falls into open water rather than a ship.
 /proc/shot_lands_in_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water))
 		return FALSE
@@ -109,6 +115,7 @@
 
 // Called where a cannon shot lands (siege/piece.dm). TRUE when it fell into
 // open water and only threw up spray.
+/// Spawns a splash on turf T if a cannon shot landed in water there. Returns TRUE when it did.
 /proc/cannon_shot_splash(turf/T)
 	if (!shot_lands_in_water(T))
 		return FALSE

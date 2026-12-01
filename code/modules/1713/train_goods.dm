@@ -178,6 +178,7 @@
 // On top of what a hoist does anyway: the nearest clear deck of a car, and
 // the nearest clear ground off the track, both within the crane's reach. A
 // rail crane never swings a load onto its own car (own_car).
+/// Returns the places the crane can swing load to from its position.
 /proc/train_crane_swings(obj/structure/workshop_machine/shear_legs/crane, atom/movable/load, list/choices, own_car)
 	var/turf/here = get_turf(crane)
 	var/turf/from = get_turf(load)
@@ -244,6 +245,7 @@
 
 // What a ramp moves: farm and wild beasts, not people, and nothing that is
 // dead, ridden or out for blood.
+/// Returns TRUE when animal A is living, free of riders and can be carried as livestock.
 /proc/train_livestock(mob/living/simple_animal/A)
 	if (!istype(A) || A.stat == DEAD || A.rider)
 		return FALSE
@@ -253,6 +255,7 @@
 
 // A tile an animal can be put on: open, with no animal and nothing solid but
 // the car itself and its sides.
+/// Returns TRUE when turf T has room for livestock.
 /proc/train_livestock_room(turf/T)
 	if (!T || T.density)
 		return FALSE

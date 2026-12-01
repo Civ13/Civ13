@@ -246,7 +246,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 		return "You don't know that prayer."
 	if (!magic_repo_held_form())
 		return "Hold something small of your own in your other hand."
-	if (magic_repos_kept().len >= magic_repo_allowance())
+	if (magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()) // region_travel_faith.dm
 		return "You can't keep another one yet."
 	return null
 

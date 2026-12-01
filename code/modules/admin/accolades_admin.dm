@@ -1,5 +1,6 @@
 // Admin > Player Accolades: see, grant or remove a player's lifetime accolades
 // (code/modules/accolades/accolades.dm, docs/accolades.md).
+/// Admin verb to see, grant or remove a player's accolades by ckey.
 /client/proc/accolades_admin()
 	set name = "Player Accolades"
 	set category = "Admin"

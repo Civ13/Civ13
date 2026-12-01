@@ -87,6 +87,7 @@
 	return units
 
 // The segments of the unit TR belongs to, front first.
+/// Returns the list of train sections that make up the unit containing TR, such as a locomotive and its body.
 /proc/rail_warehouse_unit(obj/structure/trains/TR)
 	// A heavy locomotive (train_locomotives.dm) is its engine and the body
 	// sections behind it: the warehouse takes it whole.
@@ -111,6 +112,7 @@
 	return ordered
 
 // How many sections the unit that starts with front should have.
+/// Returns how many sections long the train unit starting at front is.
 /proc/rail_warehouse_whole_length(obj/structure/trains/front)
 	if (istype(front, /obj/structure/trains/locomotive))
 		var/obj/structure/trains/locomotive/E = front
@@ -120,17 +122,20 @@
 		return P.car_length()
 	return 1
 
+/// Returns the display name of a train unit.
 /proc/rail_warehouse_unit_name(list/unit)
 	var/obj/structure/trains/front = unit[1]
 	return "[front.name]"
 
 // The unit's section nearest the front of its train, or nearest the rear. A
 // car coupled in back to front (reversed) leads with its own last section.
+/// Returns the front or rear section of a unit, depending on ahead and its direction.
 /proc/rail_warehouse_end(list/unit, ahead)
 	var/obj/structure/trains/front = unit[1]
 	return (ahead == !front.reversed) ? front : unit[unit.len]
 
 // The wagon pulling the unit, if any.
+/// Returns the lead car of the train that the unit is part of.
 /proc/rail_warehouse_leader(list/unit)
 	var/obj/structure/trains/front = rail_warehouse_end(unit, TRUE)
 	return front.lead_car()
@@ -195,6 +200,7 @@
 	return null
 
 // The tiles a unit's segment carries: its deck for a platform, else its own tile.
+/// Returns the three tiles that train section S occupies across its width.
 /proc/rail_warehouse_unit_tiles(obj/structure/trains/S)
 	if (S.wide_body())
 		var/list/tiles = train_platform_tiles(S.loc, S.dir)

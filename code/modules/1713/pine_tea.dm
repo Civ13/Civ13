@@ -42,6 +42,7 @@
 
 // An empty hand on a pine in grab intent (wild.dm). TRUE when it was handled.
 // Gorillamen keep their own leaf foraging.
+/// Handles a player stripping needles and bark from a pine tree with grab intent. Returns TRUE if handled.
 /proc/pine_strip_attack_hand(obj/structure/wild/W, mob/user)
 	if (!istype(W, /obj/structure/wild/tree/live_tree/pine) || !ishuman(user) || user.a_intent != I_GRAB)
 		return FALSE
@@ -125,6 +126,7 @@
 		M.pine_tea_vitamins(removed)
 
 // The tea's vitamins: a steady trickle that never makes a full diet.
+/// Gives this mob vitamin reserves from drinking pine tea, up to a cap.
 /mob/living/human/proc/pine_tea_vitamins(removed)
 	if (stat == DEAD || removed <= 0)
 		return
@@ -135,6 +137,7 @@
 	diet_reserves["vitamins"] = min(PINE_TEA_VITAMIN_CAP, now + removed * PINE_TEA_VITAMINS)
 
 // Brew any pine needles in this holder with its water. Returns the tea made.
+/// Brews pine needles and water in these reagents into pine tea. Returns the amount made.
 /datum/reagents/proc/brew_pine_tea()
 	var/needles = get_reagent_amount("pine_needles")
 	var/water = get_reagent_amount("water")
@@ -149,6 +152,7 @@
 	add_reagent("pine_tea", made)
 	return made
 
+/// Shows messages at where about the result of brewing pine tea in holder.
 /proc/pine_tea_brew_notice(datum/reagents/holder, atom/where, made)
 	if (!holder || !where)
 		return
@@ -158,6 +162,7 @@
 		where.visible_message(SPAN_NOTICE("Some pine needles are left in \the [holder.my_atom]: brew them with more water ([PINE_TEA_WATER] units for each unit of needles)."))
 
 // The doctor's handbook (doctor_handbook.dm): scurvy and how to treat it.
+/// Returns handbook lines about scurvy and its treatment for H, shown to user.
 /proc/handbook_scurvy_lines(mob/user, mob/living/human/H)
 	. = list()
 	if (!istype(H) || !H.has_scurvy())

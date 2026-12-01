@@ -48,6 +48,7 @@
 		limb = null
 	..(holder, internal, limb)
 
+/// Returns the stump details (names, hand and limb data) for limb_name.
 /proc/prosthetic_stump_info(limb_name)
 	switch (limb_name)
 		if ("l_hand")
@@ -62,6 +63,7 @@
 
 // The stump of a lost hand, or of a lost arm, with nothing fitted yet; makes
 // one when the limb came off cleanly. Null if the limb is still there.
+/// Returns the stump of limb_name that has no prosthesis fitted, or null.
 /mob/living/human/proc/prosthesis_free_stump(limb_name)
 	var/obj/item/organ/external/E = organs_by_name[limb_name]
 	if (E)
@@ -70,22 +72,26 @@
 	return organs_by_name[limb_name] == E ? E : null
 
 // The fitted prosthesis on a hand stump, as "hook" or "hand", or null.
+/// Returns whether the prosthesis on hand_name grips as a hand or a hook, or null if none.
 /mob/living/human/proc/prosthetic_grip(hand_name)
 	var/obj/item/organ/external/E = organs_by_name[hand_name]
 	if (!E || !E.is_stump() || !E.prosthesis)
 		return null
 	return E.prosthesis_type == "hand_jointed" || E.prosthesis_type == "arm_jointed" ? "hand" : "hook"
 
+/// Returns TRUE when a hook cannot hold item W.
 /proc/prosthetic_hook_refuses(obj/item/W)
 	return istype(W, /obj/item/weapon/gun) || istype(W, /obj/item/weapon/surgery) || istype(W, /obj/item/weapon/pen) || istype(W, /obj/item/weapon/reagent_containers/syringe)
 
 // Called from put_in_l_hand() and put_in_r_hand().
+/// Returns TRUE when the prosthesis on hand_name can hold W, else tells the wearer why not.
 /mob/living/human/proc/prosthetic_hand_can_hold(obj/item/W, hand_name)
 	if (prosthetic_grip(hand_name) != "hook" || !prosthetic_hook_refuses(W))
 		return TRUE
 	to_chat(src, SPAN_WARNING("Your hook cannot grip \the [W] well enough."))
 	return FALSE
 
+/// Returns left or right for the side code l or r.
 /mob/living/human/proc/prosthesis_side_name(side)
 	return side == "l" ? "left" : "right"
 
@@ -138,6 +144,7 @@
 
 // Overlay states for every fitted prosthesis, for update_mutations().
 // A hand fitted as part of a whole arm is drawn by the arm.
+/// Returns the overlay states for all prostheses this mob wears.
 /mob/living/human/proc/prosthesis_overlay_states()
 	. = list()
 	for (var/limb in list("l_leg", "r_leg", "l_foot", "r_foot", "l_arm", "r_arm", "l_hand", "r_hand"))

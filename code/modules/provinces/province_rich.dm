@@ -25,10 +25,12 @@ var/global/list/province_rich_spots = null // char -> turf, or FALSE when none f
 var/global/list/province_rich_busy = list()
 
 // Resource -> the ore a rich seam gives and its per-load amount range.
+/// Returns the table of rich seam ores by resource.
 /proc/province_rich_ores()
 	var/static/list/ores = province_rich_ores_table()
 	return ores
 
+/// Builds the table of rich seam ores with their ore types and amounts.
 /proc/province_rich_ores_table()
 	return list(
 		"copper" = list(/obj/item/stack/ore/copper, 6, 10),
@@ -46,6 +48,7 @@ var/global/list/province_rich_busy = list()
 	)
 
 // The age each resource opens at, as the rock walls give it (floor_attackby.dm).
+/// Returns the era in which a rich seam of resource becomes available.
 /proc/province_rich_age(resource)
 	switch (resource)
 		if ("iron", "zinc")
@@ -59,6 +62,7 @@ var/global/list/province_rich_busy = list()
 	return 0
 
 // Province char -> the resource it is rich in, for this land; empty off the continents.
+/// Returns the cached list of provinces that hold a rich seam, with their resources.
 /proc/province_rich_list()
 	if (islist(province_rich_cache))
 		return province_rich_cache
@@ -87,10 +91,12 @@ var/global/list/province_rich_busy = list()
 		order -= best
 	return out
 
+/// Returns the rich seam resource of province c, or null.
 /proc/province_rich_resource(c)
 	return c ? province_rich_list()[c] : null
 
 // The resource the province holding turf T is rich in, or null.
+/// Returns the rich seam resource of the province at turf T, or null.
 /proc/province_rich_at(turf/T)
 	if (!T || !map)
 		return null
@@ -98,6 +104,7 @@ var/global/list/province_rich_busy = list()
 	return P ? province_rich_resource(P.char_at(T.x, T.y)) : null
 
 // The rich seam's tile in province c, or null when no open ground fits.
+/// Returns the turf of the rich seam in province c, picking and caching it on first use, or null.
 /proc/province_rich_spot(c)
 	if (!islist(province_rich_spots))
 		province_rich_spots = list()
@@ -140,6 +147,7 @@ var/global/list/province_rich_busy = list()
 						return T
 	return null
 
+/// Returns the turf at x and y when it is a valid rich seam spot in province c, otherwise null.
 /proc/province_rich_spot_try(datum/province_map/P, c, x, y)
 	if (P.char_at(x, y) != c)
 		return null
@@ -149,6 +157,7 @@ var/global/list/province_rich_busy = list()
 	return T
 
 // TRUE when T is the rich seam of its province.
+/// Returns TRUE when turf T is the rich seam of its province.
 /proc/province_rich_seam_at(turf/T)
 	if (!T || !map || !province_rich_list().len)
 		return FALSE
@@ -160,6 +169,7 @@ var/global/list/province_rich_busy = list()
 
 // Loads a day: by the holder's effective rank, halved for a side's third and
 // later rich provinces here.
+/// Returns how many loads province c's rich seam can yield, based on who holds it and its rank.
 /proc/province_rich_cap(c)
 	var/holder = province_holder_of(c)
 	if (!holder)
@@ -176,6 +186,7 @@ var/global/list/province_rich_busy = list()
 			before++
 	return before >= 2 ? max(1, round(loads / 2)) : loads
 
+/// Returns the stored rich seam record for province c, creating it if missing.
 /proc/province_rich_row(c)
 	var/list/S = map.recruitment_state()
 	if (!islist(S["province_rich"]))
@@ -188,12 +199,14 @@ var/global/list/province_rich_busy = list()
 		all[c] = row
 	return row
 
+/// Returns how many loads remain in the rich seam of province c.
 /proc/province_rich_left(c)
 	var/list/row = province_rich_row(c)
 	return max(0, province_rich_cap(c) - row[2])
 
 // --- The seam -------------------------------------------------------------------
 
+/// Returns the cached map marker image for a rich seam of resource.
 /proc/province_rich_marker(resource)
 	var/static/list/markers = list()
 	var/image/I = markers[resource]
@@ -205,6 +218,7 @@ var/global/list/province_rich_busy = list()
 	return I
 
 // Puts each rich seam's marker back; called with each activity count.
+/// Places the markers on every rich seam in the provinces.
 /proc/province_rich_mark_all()
 	if (!map || !map.province_map() || !building_standing_ready())
 		return
@@ -217,18 +231,21 @@ var/global/list/province_rich_busy = list()
 		T.overlays += I
 
 // Pickaxe on a floor tile (floor_attackby.dm). TRUE when it was the rich seam.
+/// Starts mining a rich seam at T when H uses a pickaxe C on it. Returns TRUE when handled.
 /proc/province_rich_attackby(turf/T, obj/item/C, mob/living/human/H)
 	if (!is_tool(C, TOOL_PICKAXE) || !ishuman(H) || !province_rich_seam_at(T))
 		return FALSE
 	province_rich_work(H, C, T)
 	return TRUE
 
+/// Returns the examine text for the rich seam at turf T.
 /proc/province_rich_text_at(turf/T)
 	var/datum/province_map/P = map.province_map()
 	var/c = P.char_at(T.x, T.y)
 	var/resource = province_rich_resource(c)
 	return "A rich seam of [resource] in the [P.names[c]]: [province_rich_left(c)] of [province_rich_cap(c)] loads left today."
 
+/// Has H mine the rich seam at turf T with tool P over time.
 /proc/province_rich_work(mob/living/human/H, obj/item/P, turf/T)
 	var/tile_key = "[T.x],[T.y],[T.z]"
 	var/worker_key = "\ref[H]"
@@ -268,6 +285,7 @@ var/global/list/province_rich_busy = list()
 	province_rich_busy -= worker_key
 
 // One line for Province Holdings and Land Status.
+/// Returns the text describing the rich seams of this map.
 /proc/province_rich_text()
 	var/list/rich = province_rich_list()
 	if (!rich.len)

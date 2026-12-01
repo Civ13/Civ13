@@ -48,6 +48,7 @@
 // the vehicle is kept, so a deck needs no saved references.
 
 // The train segment a deck surface belongs to, or null.
+/// Returns the train deck segment for atom D, or null.
 /proc/train_deck_segment(atom/D)
 	if (istype(D, /obj/structure/trains/platform))
 		return D
@@ -57,6 +58,7 @@
 	return null
 
 // TRUE when someone may stand on top of D.
+/// Returns TRUE when deck D is a vehicle or train roof that can be walked on.
 /proc/vehicle_deck_walkable(atom/D)
 	if (!D || QDELETED(D) || !isturf(D.loc))
 		return FALSE
@@ -67,6 +69,7 @@
 	return S && S.roofed()
 
 // The deck surface on T, or null.
+/// Returns the walkable vehicle deck at turf T, or null.
 /proc/vehicle_deck_at(turf/T)
 	if (!T)
 		return null
@@ -77,6 +80,7 @@
 
 // What D belongs to, so riders on the same vehicle can be told apart from
 // riders on another: a frame's axis, or a train car's id.
+/// Returns the vehicle that deck D belongs to.
 /proc/vehicle_deck_vehicle(atom/D)
 	if (istype(D, /obj/structure/vehicleparts/frame))
 		var/obj/structure/vehicleparts/frame/F = D
@@ -85,6 +89,7 @@
 	return S ? S.car_id : null
 
 // The vehicle M is riding on top of (frame axis or train car id), or null.
+/// Returns the vehicle whose roof mob M stands on, or null.
 /proc/vehicle_deck_group(mob/M)
 	if (!los_on_vehicle_deck(M))
 		return null
@@ -92,6 +97,7 @@
 
 // TRUE when riders A and B can reach each other on top: the same vehicle, or
 // two coupled train cars with the riders next to each other.
+/// Returns TRUE when mobs A and B stand on the roof of the same vehicle.
 /proc/vehicle_deck_same_roof(mob/A, mob/B)
 	var/a = vehicle_deck_group(A)
 	var/b = vehicle_deck_group(B)
@@ -102,6 +108,7 @@
 	return istext(a) && istext(b) && get_dist(A, B) <= 1
 
 // TRUE when M stands inside the vehicle D is part of (under its roof).
+/// Returns TRUE when mob M is inside the vehicle that owns deck D.
 /proc/vehicle_deck_inside(mob/M, atom/D)
 	var/owner = vehicle_deck_vehicle(D)
 	if (!owner || !isturf(M.loc))
@@ -112,6 +119,7 @@
 	return FALSE
 
 // The vehicle M is riding on top of, or null.
+/// Returns the vehicle axis whose roof mob M stands on, or null.
 /proc/vehicle_deck_axis(mob/M)
 	if (!los_on_vehicle_deck(M))
 		return null
@@ -120,6 +128,7 @@
 
 // TRUE when F opens through its roof over a seat (a tank hatch or a sunroof),
 // or has a bus's stairs up to its upper deck.
+/// Returns TRUE when frame F has a hatch or stairs onto its roof.
 /proc/vehicle_deck_hatch(obj/structure/vehicleparts/frame/F)
 	if (!istype(F) || !F.axis)
 		return FALSE
@@ -129,6 +138,7 @@
 		return FALSE
 	return F.sunroof || istype(F.axis, /obj/structure/vehicleparts/axis/heavy)
 
+/// Returns the vertical pixel offset for this human standing on a vehicle roof.
 /mob/living/human/proc/vehicle_deck_pose_y()
 	return initial(pixel_y) + VEHICLE_DECK_PIXEL_Y
 
@@ -137,6 +147,7 @@
 
 // Null when the human can get up onto F now, otherwise why not.
 // from_inside: through a hatch over their seat.
+/// Returns text explaining why this human cannot climb onto roof F, or null if they can.
 /mob/living/human/proc/vehicle_deck_refusal(obj/structure/vehicleparts/frame/F, from_inside = FALSE)
 	if (!vehicle_deck_walkable(F))
 		return "There is no roof there to stand on."
@@ -164,6 +175,7 @@
 		return "You can't climb while someone holds you."
 	return null
 
+/// Has this human climb onto vehicle roof F. Returns FALSE if refused.
 /mob/living/human/proc/climb_onto_vehicle(obj/structure/vehicleparts/frame/F, from_inside = FALSE)
 	if (!F || vehicle_deck_busy)
 		return FALSE
@@ -187,6 +199,7 @@
 	return board_vehicle_deck(F)
 
 // Puts the human on top of F at once.
+/// Places this human on vehicle roof F. Returns FALSE if F is not walkable.
 /mob/living/human/proc/board_vehicle_deck(obj/structure/vehicleparts/frame/F)
 	if (!vehicle_deck_walkable(F))
 		return FALSE
@@ -216,6 +229,7 @@
 
 // Leaves the deck for dest (or stays on this tile when dest is null).
 // how: "climb" (careful), "jump" (walked off the edge) or "fall".
+/// Takes this human off the vehicle roof, to dest if given.
 /mob/living/human/proc/leave_vehicle_deck(turf/dest, how = "climb")
 	if (!vehicle_deck)
 		return
@@ -241,6 +255,7 @@
 			visible_message(SPAN_NOTICE("[src] climbs down."), SPAN_NOTICE("You climb down."))
 	vehicle_deck_refresh_sight()
 
+/// Refreshes this human's line of sight after moving on a vehicle roof.
 /mob/living/human/proc/vehicle_deck_refresh_sight()
 	if (looking)
 		look_into_distance(src, FALSE)
@@ -249,6 +264,7 @@
 		client.reconcile_geometric_los()
 
 // TRUE when a person can land on T from a vehicle's top.
+/// Returns TRUE when turf T is clear to land on from a vehicle roof.
 /proc/vehicle_deck_landing_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -258,6 +274,7 @@
 	return TRUE
 
 // A movement key while on top: walk across the deck, or jump off the edge.
+/// Moves this human one step in direct while on a vehicle roof.
 /mob/living/human/proc/vehicle_deck_step(direct)
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
@@ -281,6 +298,7 @@
 
 // Climb Down from the top: back through the hatch under you, otherwise over
 // the side onto the nearest clear ground.
+/// Starts this human climbing down from a vehicle roof. Returns FALSE if they cannot.
 /mob/living/human/proc/start_vehicle_deck_down()
 	if (!vehicle_deck || vehicle_deck_busy)
 		return FALSE
@@ -312,6 +330,7 @@
 	return TRUE
 
 // Once per Life tick while on top.
+/// Checks this human is still on a valid vehicle roof, dropping them off if not.
 /mob/living/human/proc/vehicle_deck_check()
 	var/obj/structure/vehicleparts/frame/F = vehicle_deck
 	if (!vehicle_deck_walkable(F) || F.loc != loc || !isturf(loc))
@@ -345,6 +364,7 @@
 // Thrown off the top towards throw_dir: past the vehicle's edge onto clear
 // ground, else onto any clear tile beside it, else down onto the frame's own
 // tile. why: what the rider is told.
+/// Throws this human off a vehicle roof in throw_dir for the given reason.
 /mob/living/human/proc/vehicle_deck_thrown(throw_dir, why)
 	if (!vehicle_deck)
 		return
@@ -448,6 +468,7 @@
 // Segments with roof pictures, for process_train_roofs.
 var/global/list/train_roof_segments = list()
 
+/// Returns the cached icon states of the train platform icon.
 /proc/train_roof_states()
 	var/static/list/states = null
 	if (!states)
@@ -465,6 +486,7 @@ var/global/list/train_roof_segments = list()
 
 // After a car moves: anyone riding on top under a roof is knocked off,
 // backwards along the track.
+/// Returns whether train deck passengers in cargo clear a roof when moving in back_dir.
 /proc/train_deck_clearance(list/cargo, back_dir)
 	for (var/mob/living/human/H in cargo)
 		if (!H.vehicle_deck || !train_deck_segment(H.vehicle_deck))
@@ -479,6 +501,7 @@ var/global/list/train_roof_segments = list()
 /mob/living/human/var/tmp/list/train_roofs_shown = null
 
 // Shows train car roofs to this person, except the car they ride inside.
+/// Shows or hides train roofs for this human depending on where they stand.
 /mob/living/human/proc/process_train_roofs()
 	if (!client)
 		train_roofs_shown = null
@@ -506,6 +529,7 @@ var/global/list/train_roof_segments = list()
 	train_roofs_shown = want.len ? want : null
 
 // Grab intent and a free hand on a vehicle from outside: climb onto its roof.
+/// Has this human climb onto vehicle A with grab intent. Returns TRUE if they started.
 /mob/living/human/proc/grab_climb_vehicle(atom/A)
 	if (a_intent != I_GRAB || get_active_hand() || vehicle_deck)
 		return FALSE
@@ -545,6 +569,7 @@ var/global/list/train_roof_segments = list()
 		var/mob/living/human/H = usr
 		H.climb_onto_vehicle(src)
 
+/// Verb that climbs out through the hatch or sunroof onto the vehicle roof.
 /mob/living/human/verb/climb_through_hatch_verb()
 	set name = "Climb Through Hatch"
 	set category = "IC"

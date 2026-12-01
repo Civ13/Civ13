@@ -5,12 +5,14 @@
 // tests/terrain_height/probe.dm checks the body costs add up to movement_delay().
 
 // One labelled cost: amount in deciseconds per step, added only when nonzero.
+/// Adds amount to the named label in parts and returns amount.
 /proc/movement_check_add(list/parts, label, amount)
 	if (amount)
 		parts[label] = (parts[label] || 0) + amount
 	return amount
 
 // The body costs that human/movement_delay() adds, by cause.
+/// Returns a list of labelled slowdowns caused by the body, such as build, injuries, pain and hunger.
 /mob/living/human/proc/movement_check_body_parts()
 	. = list()
 	if (species && species.slowdown)
@@ -107,6 +109,7 @@
 
 // Ground costs on F as /client/Move adds them, by cause. Snow and mud vary
 // a little from step to step; the average is shown.
+/// Returns a list of labelled slowdowns caused by the ground on floor F, such as water, snow or mud.
 /mob/living/human/proc/movement_check_ground_parts(turf/floor/F)
 	. = list()
 	if (!istype(F) || !isnull(riding_mob))
@@ -141,6 +144,7 @@
 		movement_check_add(., "footwear off the snow or out of the water", footwear_offsnow_slowdown(src, F))
 
 // The run delay at this velocity without load or orders (mob/get_run_delay).
+/// Returns the unloaded running step delay for the mob's current velocity.
 /mob/living/human/proc/movement_check_unloaded_run_delay()
 	switch (velocity)
 		if (0 to 3)
@@ -151,6 +155,7 @@
 			return run_delay_maximum / 1.06
 	return run_delay_maximum / 1.09
 
+/// Returns the step delay multiplier of the current move intent, such as walk, sprint or stealth.
 /mob/living/human/proc/movement_check_intent_mult()
 	if (is_sprinting())
 		return 1 / SPRINT_SPEED_MULT
@@ -164,6 +169,7 @@
 	return 1
 
 // Speed multiplier from traits and job, as /client/Move divides the step by it.
+/// Returns the overall speed multiplier from traits and other bonuses.
 /mob/living/human/proc/movement_check_speed_mult()
 	. = movement_speed_multiplier
 	if (find_trait("Slowness"))
@@ -176,6 +182,7 @@
 		. *= 0.9
 
 // How the hill around T feels, one line per direction that slopes.
+/// Returns text lines describing the hills around T that slow or ease movement.
 /proc/movement_check_hill_lines(turf/T)
 	. = list()
 	if (!T || !map || !map.terrain_height_file)
@@ -199,9 +206,11 @@
 		else
 			. += "[dir_name]: down [-levels] level\s, about [percent]% faster"
 
+/// Returns n rounded to two decimals as text.
 /proc/movement_check_number(n)
 	return "[round(n, 0.01)]"
 
+/// Verb that shows the player what is slowing their movement and how to move faster.
 /mob/living/human/verb/check_movement()
 	set name = "Check Movement"
 	set category = "IC"
@@ -211,6 +220,7 @@
 	player_activity.feature_used(src, "check_movement")
 	to_chat(src, jointext(movement_check_report(), "<br>"))
 
+/// Builds the list of report lines explaining what affects this mob's movement speed.
 /mob/living/human/proc/movement_check_report()
 	. = list("<b>What affects your speed here</b>")
 	if (riding_mob)
@@ -294,6 +304,7 @@
 	. += "<i>Fastest paths: lay a floor or a road over the ground. Built ground is level and never muddy. Tamped earth keeps the hill but halves the climb, and grading can only move ground two levels.</i>"
 
 // What the tile underfoot does to hills.
+/// Returns a line describing the terrain height and ground type at T for the movement report.
 /mob/living/human/proc/movement_check_ground_line(turf/T)
 	if (!T)
 		return "You are not standing on the ground."

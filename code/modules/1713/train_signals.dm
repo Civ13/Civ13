@@ -165,6 +165,7 @@ var/global/list/train_instruments = list()
 // The lever frame
 
 // The lever frame with this id within reach of O, or null.
+/// Returns the lever frame with the given id near O, or null.
 /proc/train_frame_by_id(id, atom/O)
 	if (!id || !O)
 		return null
@@ -268,6 +269,7 @@ var/global/list/train_instruments = list()
 
 // A signal that reads over a level crossing: the gates stand within twice
 // the locking distance ahead of it.
+/// Returns TRUE when signal S stands beside the line over gate G and applies to it.
 /proc/train_signal_over_gate(obj/structure/train_lineside/signal/S, obj/structure/train_lineside/gate/G)
 	if (!S || !G || S.z != G.z || !G.speaks_to(S.dir))
 		return FALSE
@@ -293,6 +295,7 @@ var/global/list/train_instruments = list()
 
 // Two signals that face each other along one line: a train that passes the
 // first meets the back of nothing, and the face of the second's train.
+/// Returns TRUE when signals A and B face each other along the line.
 /proc/train_signals_oppose(obj/structure/train_lineside/signal/A, obj/structure/train_lineside/signal/B)
 	if (!A || !B || A == B || B.dir != OPPOSITE_DIR(A.dir))
 		return FALSE
@@ -450,11 +453,13 @@ var/global/list/train_instruments = list()
 /////////////////////////////////////////////////////////////////////////////
 // Single-line tokens
 
+/// Returns the display name of a single line section.
 /proc/train_section_name(section)
 	return section ? "single line [section]" : "no single line"
 
 // Reserve IDs even when an instrument has been dismantled but its board or
 // issued token is still in the world. Only new pairs need a new number.
+/// Returns an unused single line section id.
 /proc/train_unused_section_id()
 	var/list/used = list()
 	for (var/obj/structure/train_token_instrument/I in train_instruments)
@@ -473,6 +478,7 @@ var/global/list/train_instruments = list()
 	return null
 
 // The token of a section that is out of its instruments, or null.
+/// Returns the train token currently out for the given section, or null.
 /proc/train_token_out(section)
 	if (!section)
 		return null

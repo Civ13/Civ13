@@ -45,10 +45,12 @@
 	to_chat(user, SPAN_WARNING("No line holds in the breakers."))
 
 // TRUE on an ocean world.
+/// Returns TRUE when the current map is the ocean map.
 /proc/ocean_world()
 	return istype(map, /obj/map_metadata/nomads/ocean)
 
 // This world's ocean id, or null.
+/// Returns the ocean's id on the ocean map, or null.
 /proc/ocean_id()
 	var/obj/map_metadata/nomads/ocean/O = map
 	return istype(O) ? O.ocean : null
@@ -68,6 +70,7 @@
 
 // Reuse the terrain result between pixel pulses. Position, level and shape
 // changes invalidate it; stationary geometry is rechecked after one second.
+/// Returns TRUE when the hull is clear of terrain and edges for fast cruising. The result is cached briefly.
 /datum/craft_body/built/proc/ocean_cruise_clear()
 	if (ocean_clear_x == px && ocean_clear_y == py && ocean_clear_z == z && ocean_clear_offsets == offsets && world.time < ocean_clear_until)
 		return ocean_clear_cache
@@ -79,6 +82,7 @@
 	ocean_clear_cache = ocean_cruise_check_terrain()
 	return ocean_clear_cache
 
+/// Checks the sea around the hull for terrain or map edges that rule out fast cruising.
 /datum/craft_body/built/proc/ocean_cruise_check_terrain()
 	var/list/B = box(offsets)
 	var/x0 = px + B[1] - OCEAN_CRUISE_BUFFER
@@ -98,6 +102,7 @@
 // Any part of the hull in a moving storm loses the bonus, even bow-on or
 // before the sea is heavy enough to damage the hull. The first broad check
 // avoids walking hull tiles for systems elsewhere on a large ocean.
+/// Returns TRUE when extreme weather or a storm lies over the hull.
 /datum/craft_body/built/proc/ocean_cruise_storm()
 	var/area/A = get_area(locate(px, py, z))
 	if (A?.weather == WEATHER_EXTREME)
@@ -117,6 +122,7 @@
 				return TRUE
 	return FALSE
 
+/// Returns the sail step interval for the craft, shortened in clear open ocean and otherwise baseline.
 /datum/craft/proc/ocean_sail_interval(baseline)
 	if (!ocean_world())
 		return baseline

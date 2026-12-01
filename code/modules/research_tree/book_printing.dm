@@ -29,6 +29,7 @@
 
 // Ordinary writable books print whole. Holy books, legacy skill scrolls,
 // language books and recipe manuals keep their own press handling.
+/// Returns TRUE when a press may print book B as a whole book.
 /proc/press_prints_whole_book(obj/item/weapon/book/B)
 	return istype(B) && !B.unique && !istype(B, /obj/item/weapon/book/holybook) && !istype(B, /obj/item/weapon/book/research) && !istype(B, /obj/item/weapon/book/language_book) && !istype(B, /obj/item/weapon/book/node_book) && !istype(B, /obj/item/weapon/book/node_compendium)
 

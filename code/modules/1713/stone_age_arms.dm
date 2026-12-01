@@ -77,6 +77,7 @@
 	desc = "A long fletched dart tipped with a ground stone point. Throw it with an atlatl."
 	projectile_type = /obj/item/projectile/arrow/arrow/atlatl_dart/stone
 
+/// Returns TRUE when item W is a sharpened flint usable as an atlatl dart point.
 /proc/atlatl_dart_point(obj/item/W)
 	if (istype(W, /obj/item/weapon/flint))
 		var/obj/item/weapon/flint/F = W
@@ -230,13 +231,16 @@
 	applies_material_colour = FALSE
 
 // Spear fishing: barbed harpoons and flint spears take fish from shallow water without a line.
+/// Returns TRUE when item W is a harpoon or flint spear usable for spear fishing.
 /proc/spear_fishing_tool(obj/item/W)
 	return istype(W, /obj/item/weapon/material/harpoon) || istype(W, /obj/item/weapon/material/spear/flint)
 
 // Fishing grounds (fishing_grounds.dm) ask how a spear fishes.
+/// Returns the delay of a spear fishing attempt.
 /proc/spear_fishing_delay()
 	return SPEAR_FISHING_DELAY
 
+/// Returns the chance that a spear fishing attempt succeeds.
 /proc/spear_fishing_chance()
 	return SPEAR_FISHING_CHANCE
 
@@ -320,6 +324,7 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when user holds a hide scraper, or tool is one.
 /proc/holds_hide_scraper(mob/user, obj/item/tool)
 	if (!user)
 		return FALSE
@@ -336,6 +341,7 @@
 	if (owns_scraper_state && !QDELETED(src))
 		harvest_scraper_user = null
 
+/// Returns a list of the hide stack amounts found at turf site.
 /proc/hide_stack_amounts(turf/site)
 	var/list/amounts = list()
 	if (!site)
@@ -390,6 +396,7 @@
 	flammable = FALSE
 	value = 2
 
+/// Returns TRUE when item I is a material that can be used for mending with a needle.
 /proc/needle_mending_material(obj/item/I)
 	return istype(I, /obj/item/stack/sinew) || istype(I, /obj/item/stack/material/leather) || istype(I, /obj/item/stack/material/rawhide) || istype(I, /obj/item/stack/material/pelt)
 
@@ -465,6 +472,7 @@
 		return source.woodwork_owner == src && user.woodwork_owner == src && tool.woodwork_owner == src
 	return !source.woodwork_owner && !user.woodwork_owner && !tool.woodwork_owner
 
+/// Starts hewing planks from stack source with an adze tool by user. Returns FALSE when it cannot begin.
 /proc/adze_hew_begin(obj/item/stack/material/source, mob/living/human/user, obj/item/tool)
 	if (!istype(user) || QDELETED(source) || QDELETED(tool) || source.woodwork_owner || user.woodwork_owner || tool.woodwork_owner)
 		return FALSE

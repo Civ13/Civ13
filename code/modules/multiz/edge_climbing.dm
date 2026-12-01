@@ -23,6 +23,7 @@
 	return key == "stairs_moved_at" || ..()
 
 // Open air you can climb down past: no floor, wall or roof on it.
+/// Returns TRUE when T is open air with nothing solid in it.
 /proc/edge_open_air(turf/T)
 	if (!T || T.density || !building_open_turf(T) || trapdoor_shut_at(T))
 		return FALSE
@@ -34,6 +35,7 @@
 // The lower turf a climb down from H over the open air in direction lands on,
 // or null. When it is null and why is a list, why[1] says what stopped it.
 // With terrain_only, only the ground is checked, not whether H can climb now.
+/// Returns the turf H would reach by climbing down the edge in direction, or null. Fills why with the reason.
 /proc/edge_descent_destination(mob/living/human/H, direction, list/why, terrain_only = FALSE)
 	. = null
 	var/problem = terrain_only ? null : ledge_climber_problem(H)
@@ -61,11 +63,13 @@
 		why += problem
 
 // The facing first, then the other sides, so Climb Down finds any edge.
+/// Returns the directions in which a mob facing facing may try to climb down an edge.
 /proc/edge_descent_directions(facing)
 	. = ledge_climb_directions(facing)
 	for (var/d in list(NORTH, SOUTH, EAST, WEST))
 		. |= d
 
+/// Climbs this mob down the edge in direction, if possible.
 /mob/living/human/proc/climb_down_edge(direction)
 	var/turf/start = get_turf(src)
 	var/list/why = list()
@@ -92,6 +96,7 @@
 	return FALSE
 
 // Called by Climb Down when not up a tree: the facing edge first, then any.
+/// Climbs this mob down the first edge around it that works, or says why none does.
 /mob/living/human/proc/climb_down_any_edge()
 	var/list/why = list()
 	var/first_problem
@@ -107,12 +112,14 @@
 	return FALSE
 
 // A deliberate jump uses ordinary movement admission, including railings.
+/// Jumps down an open edge the player is facing.
 /mob/living/human/verb/jump_down_edge()
 	set name = "Jump Down"
 	set category = "IC"
 	if (!try_jump_down_edge())
 		to_chat(src, SPAN_WARNING("Face an open edge you can move across to jump down."))
 
+/// Tries to jump down the edge this mob faces. Returns TRUE when it did.
 /mob/living/human/proc/try_jump_down_edge()
 	if (!canmove || incapacitated() || lying || restrained() || buckled || pulling || pulledby || climbed_tree || vehicle_deck || !isturf(loc) || jump_down_edge_target)
 		return FALSE
@@ -134,6 +141,7 @@
 
 // Grab intent with an empty hand on open air beside you climbs down over it.
 // Returns TRUE only when it took over the click.
+/// Climbs down an edge turf A when clicked with grab intent and an empty hand. Returns TRUE if it did.
 /mob/living/human/proc/grab_climb_down_edge(atom/A)
 	if (a_intent != I_GRAB || get_active_hand() || !isturf(A))
 		return FALSE
@@ -212,6 +220,7 @@
 		qdel(other)
 	return ..()
 
+/// Takes down placed ladder L for user. Returns TRUE on success.
 /proc/placed_ladder_take_down(obj/structure/multiz/ladder/L, mob/user)
 	if (!isliving(user) || !isturf(user.loc) || !L.Adjacent(user) || user.stat || user.restrained() || persistence_save_in_progress)
 		return FALSE
@@ -230,6 +239,7 @@
 // The pair a wooden ladder used on T would stand: list(lower turf, upper
 // turf), or null with why[1] naming the reason. T is open air beside an upper
 // floor, or ground (or a floor) with open air straight above it.
+/// Returns the spot on turf T where user could place a ladder, or null. Fills why with the reason.
 /proc/placed_ladder_spot(turf/T, mob/user, list/why)
 	. = null
 	var/problem
@@ -327,6 +337,7 @@
 /obj/covers/sandstone/stairs
 	stairs = TRUE
 
+/// Returns the stairs on turf T, or null.
 /proc/stairs_in(turf/T)
 	if (!T)
 		return null
@@ -336,6 +347,7 @@
 	// The top section of a full ramp climbs like stairs (ramps.dm).
 	return ramp_top_in(T)
 
+/// Returns TRUE when the cover type path is a staircase.
 /proc/cover_type_is_stairs(path)
 	if (!ispath(path, /obj/covers))
 		return FALSE
@@ -347,6 +359,7 @@
 // supported floor below the opening and climb back up to where you stand.
 // Returns list(lower turf, stairs dir), or null. When null, why[1] says why
 // the stairs can't go down, or is empty when they are built underfoot as usual.
+/// Returns the spot where user could build stairs of stairs_type going down, or null. Fills why with the reason.
 /proc/stairs_down_spot(mob/user, stairs_type, list/why)
 	. = null
 	if (islist(why))
@@ -402,6 +415,7 @@
 // The upper turf stairs S take H to, or null with why[1] naming the reason.
 // The open air above the stairs is the stairwell; the top step lands on the
 // floor beyond it, the way the stairs were built first.
+/// Returns the turf H reaches by taking stairs S, or null. Fills why with the reason.
 /proc/stairs_destination(mob/living/human/H, obj/covers/S, list/why)
 	. = null
 	var/problem
@@ -438,6 +452,7 @@
 		why.Cut()
 		why += problem
 
+/// Climbs this mob up stairs S, waiting first unless wait is FALSE.
 /mob/living/human/proc/climb_stairs(obj/covers/S, wait = TRUE)
 	// A shut trapdoor over the stairs: a click pushes on it instead.
 	var/turf/stairs_turf = get_turf(S)
@@ -489,6 +504,7 @@
 	return ..()
 
 // Walking onto stairs the way they climb takes you up.
+/// Moves H up the stairs on T when they walk onto them from OL facing the right way.
 /proc/stairs_step_on(mob/living/human/H, turf/T, atom/OL)
 	if (!H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z || world.time < H.stairs_moved_at + STAIRS_REPEAT_DELAY)
 		return
@@ -498,6 +514,7 @@
 	stairs_step_up_later(H, T, S)
 
 // After the move that triggered it has finished.
+/// Climbs H up stairs S just after the current step finishes.
 /proc/stairs_step_up_later(mob/living/human/H, turf/T, obj/covers/S)
 	set waitfor = FALSE
 	sleep(0)
@@ -506,6 +523,7 @@
 
 // Walking off an upper floor onto the open air over stairs steps down onto
 // them instead of falling. Returns TRUE when it handled the move.
+/// Returns TRUE when A lands softly on stairs in the turf below.
 /proc/stairs_soft_descent(atom/movable/A, turf/below)
 	var/obj/covers/route = (ishuman(A) && below) ? stairs_in(below) : null
 	if (!route || below.density)
@@ -558,6 +576,7 @@
 
 // Puts the marker over stairs S, turned the way they climb, or takes it away
 // when there is no level above them.
+/// Refreshes the top end of stairs S on the level above.
 /proc/stairs_refresh_top(obj/covers/S)
 	if (!S || !S.stairs)
 		return
@@ -580,6 +599,7 @@
 	top.set_dir(S.dir)
 
 // After the stairs are placed and turned (a level above may load after them).
+/// Refreshes the top of stairs S after a short delay.
 /proc/stairs_refresh_top_later(obj/covers/S)
 	set waitfor = FALSE
 	sleep(1)

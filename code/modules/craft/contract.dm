@@ -51,6 +51,7 @@ var/global/npc_jobs_enabled = FALSE
 	return
 
 // A new id no other contract in this world has.
+/// Returns a new unused contract id.
 /proc/craft_contract_new_id()
 	var/id = ""
 	var/taken = TRUE
@@ -63,6 +64,7 @@ var/global/npc_jobs_enabled = FALSE
 				break
 	return id
 
+/// Returns the craft contract with the given id, or null.
 /proc/craft_contract_by_id(id)
 	if (!istext(id) || !length(id))
 		return null
@@ -94,6 +96,7 @@ var/global/npc_jobs_enabled = FALSE
 
 // The registered craft this character crews that lies within reach of a
 // tile, or null. Contracts are offered to registered crews.
+/// Returns the craft within reach of turf near whose crew includes H, or null.
 /proc/craft_contract_crew_craft(mob/living/human/H, turf/near, reach)
 	if (!istype(H) || !near)
 		return null

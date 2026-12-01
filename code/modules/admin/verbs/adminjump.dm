@@ -1,9 +1,11 @@
+/// Hook called before a mob is teleported by an admin. Does nothing by default.
 /mob/proc/on_mob_jump()
 	return
 
 /mob/observer/ghost/on_mob_jump()
 	stop_following()
 
+/// Admin verb that teleports you to the chosen turf.
 /client/proc/jumptoturf(var/turf/T in turfs)
 	set name = "Jump to Turf"
 	set category = "Admin"
@@ -18,6 +20,7 @@
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
 
+/// Admin verb that teleports you next to the chosen mob.
 /client/proc/jumptomob(var/mob/M in mob_list)
 	set category = "Admin"
 	set name = "Jump to Mob"
@@ -40,6 +43,7 @@
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
 
+/// Admin verb that teleports you to the given coordinates.
 /client/proc/jumptocoord(tx as num, ty as num, tz as num)
 	set category = "Admin"
 	set name = "Jump to Coordinate"
@@ -66,6 +70,7 @@
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
 
+/// Admin verb that teleports you to the mob of a chosen player.
 /client/proc/jumptokey()
 	set category = "Admin"
 	set name = "Jump to Key"
@@ -90,6 +95,7 @@
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
 
+/// Admin verb that teleports the chosen mob to you.
 /client/proc/Getmob(var/mob/M in mob_list)
 	set category = "Admin"
 	set name = "Get Mob"
@@ -107,6 +113,7 @@
 
 var/turf/default_adminzone_turf = null
 
+/// Admin verb that teleports you to the admin zone.
 /client/proc/goto_adminzone()
 	set category = "Admin"
 	set name = "Go To The Admin Zone"
@@ -152,6 +159,7 @@ var/turf/default_adminzone_turf = null
 	return FALSE
 
 
+/// Admin verb that teleports a chosen player's mob to you.
 /client/proc/Getkey()
 	set category = "Admin"
 	set name = "Get Key"
@@ -180,6 +188,7 @@ var/turf/default_adminzone_turf = null
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
 
+/// Admin verb that teleports the chosen mob to a random turf of a chosen area.
 /client/proc/sendmob(var/mob/M in sortmobs())
 	set category = "Admin"
 	set name = "Send Mob"

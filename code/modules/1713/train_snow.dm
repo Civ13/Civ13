@@ -43,10 +43,12 @@
 	update_couplers()
 
 // The snow drifted over the track on this tile, in units.
+/// Returns how much snow lies on the rails of this turf.
 /turf/proc/rail_snow()
 	return weather_snow
 
 // A plough throws the drift clear. TRUE when there was one.
+/// Ploughs the snow off this turf. Returns TRUE when snow was cleared.
 /turf/proc/plough_snow()
 	if (weather_snow <= 0 || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE

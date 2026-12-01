@@ -25,6 +25,7 @@
 	var/tmp/stripped = 0
 
 // Rope before metalworking spreads, iron cuffs before industry, then handcuffs.
+/// Returns the handcuff type raiders carry for the given age.
 /proc/nomad_raid_cuff_type(age)
 	if (age >= 6)
 		return /obj/item/weapon/handcuffs
@@ -32,6 +33,7 @@
 		return /obj/item/weapon/handcuffs/old
 	return /obj/item/weapon/handcuffs/rope
 
+/// Gives the raider cuffs suited to age and returns them.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/give_cuffs(age)
 	if (cuffs)
 		return cuffs
@@ -40,16 +42,19 @@
 	cuffs.should_save = FALSE
 	return cuffs
 
+/// Deletes the cuffs the raider still carries.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/lose_cuffs()
 	if (cuffs && !QDELETED(cuffs) && cuffs.loc == src)
 		qdel(cuffs)
 	cuffs = null
 
 // A bound person can be stripped: anyone who can be reached and is restrained.
+/// Returns TRUE when H is a human wearing handcuffs.
 /proc/nomad_raid_bound(mob/living/human/H)
 	return istype(H) && H.handcuffed
 
 // One step of taking a prisoner. Returns TRUE when M spent its turn on it.
+/// Runs one capture step for raider M, cuffing or leading a captive. Returns TRUE when it acted.
 /datum/nomad_raid/proc/capture_step(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	if (kind != "raid" || !M || M.stat != CONSCIOUS)
 		return FALSE
@@ -124,9 +129,11 @@
 	return TRUE
 
 // A foe M fought who ran: chase while they are close enough to the target.
+/// Returns TRUE when L is a valid human foe still within chase range of the target.
 /datum/nomad_raid/proc/chase_ok(mob/living/L)
 	return foe_ok(L) && ishuman(L) && target && L.z == target.z && get_dist(L, target) <= NOMAD_RAID_CHASE_RANGE
 
+/// Orders raider M to chase its quarry. Returns FALSE when it has none left.
 /datum/nomad_raid/proc/chase_step(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	var/mob/living/L = quarry[M]
 	if (!L)
@@ -138,6 +145,7 @@
 	return TRUE
 
 // TRUE while anyone a member fought is still within chasing range.
+/// Returns TRUE when any quarry is still worth chasing.
 /datum/nomad_raid/proc/quarry_left()
 	for (var/M in quarry)
 		if (chase_ok(quarry[M]))

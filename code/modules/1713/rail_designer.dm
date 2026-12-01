@@ -43,6 +43,7 @@
 
 // mob -> /datum/rail_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the list of open rail designer windows.
 /proc/rail_designers()
 	var/static/list/open
 	if (!open)
@@ -68,6 +69,7 @@
 	return ..()
 
 // TRUE when sheet S holds a drawing that is not a rail plan.
+/// Returns TRUE when draught S holds a drawing of another kind than a rail plan.
 /proc/rail_designer_other_drawing(obj/item/ship_draught/S)
 	return S.draught_code && design_code_kind(S.draught_code) != "RAIL"
 
@@ -95,6 +97,7 @@
 	rail_designer_stats(H, D)
 	qdel(D)
 
+/// Builds the data sent to the rail designer window for plan D.
 /proc/rail_designer_data(datum/rail_designer/A, datum/rail_plan/D)
 	var/list/tiles = list()
 	for (var/key in D.track)
@@ -115,11 +118,13 @@
 		"CURVES" = bent,
 	)
 
+/// Returns the rail designer page HTML with the data for plan D filled in.
 /proc/rail_designer_html(datum/rail_designer/A, datum/rail_plan/D)
 	var/list/halves = splittext(rail_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(rail_designer_data(A, D)) + halves[2]
 
 // What the window is told of a plan: its figures and its findings.
+/// Returns the summary of plan D, with tiles, curves and design problems, for the designer window.
 /proc/rail_designer_answer(datum/rail_plan/D)
 	var/list/box = D.extent()
 	var/sharp = 0
@@ -143,16 +148,20 @@
 	)
 	qdel(R)
 
+/// Tells the designer window of user that drawing number n was received.
 /proc/rail_designer_ack(mob/user, n)
 	user << output(list2params(list("[n]")), "[RAIL_DESIGNER_WINDOW].browser:railAck")
 
+/// Shows a status text in the designer window of user.
 /proc/rail_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[RAIL_DESIGNER_WINDOW].browser:railStatus")
 
+/// Sends the statistics of plan D to the designer window of user.
 /proc/rail_designer_stats(mob/user, datum/rail_plan/D)
 	user << output(list2params(list(json_encode(rail_designer_answer(D)))), "[RAIL_DESIGNER_WINDOW].browser:railPlan")
 
 // Tells the window its drawing is the one on the sheet now.
+/// Tells the designer window of user that the drawing was saved.
 /proc/rail_designer_saved(mob/user)
 	user << output(null, "[RAIL_DESIGNER_WINDOW].browser:railSaved")
 
@@ -214,6 +223,7 @@
 // Reads a drawing sent from the window. A preview answers with the figures;
 // a save keeps it on the sheet. Returns a status line, or null when the
 // figures alone answer.
+/// Reads a drawing sent by H, previewing or saving it. Returns an error text, or an empty text on success.
 /datum/rail_designer/proc/accept_drawing(mob/living/human/H, code, new_name, save)
 	// Too soon after the last answer: the window only needs to know it may
 	// send again.
@@ -238,6 +248,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML of the rail designer page.
 /proc/rail_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Rail plan</title><style>

@@ -24,13 +24,16 @@
 	configured = TRUE
 	coverage_valid = TRUE
 
+/// Returns TRUE when value is a number between low and high inclusive.
 /datum/ecology_activity_heatmap/proc/bounded_number(value, low, high)
 	// Positive finite ranges reject infinities and NaN without sentinel coercion.
 	return isnum(value) && value >= low && value <= high
 
+/// Returns TRUE when value is a whole number between low and high inclusive.
 /datum/ecology_activity_heatmap/proc/bounded_integer(value, low, high)
 	return bounded_number(value, low, high) && value == round(value)
 
+/// Accepts a sample time if it is valid and not earlier than the last one. Returns FALSE and marks coverage invalid otherwise.
 /datum/ecology_activity_heatmap/proc/accept_time(now)
 	if (!configured || !bounded_number(now, 0, 1000000000) || now < last_time)
 		coverage_valid = FALSE
@@ -38,6 +41,7 @@
 	last_time = now
 	return TRUE
 
+/// Returns the text key for a z, x, y cell row, or null when the row is invalid.
 /datum/ecology_activity_heatmap/proc/cell_key(list/row)
 	if (!islist(row) || row.len != 3)
 		return null
@@ -45,6 +49,7 @@
 		return null
 	return "[row[1]]:[row[2]]:[row[3]]"
 
+/// Records the occupied cells at time now. Returns TRUE when the sample was accepted.
 /datum/ecology_activity_heatmap/proc/sample(now, list/occupied_cells, complete = FALSE, expected_epoch = null)
 	// Reject old geometry before touching the current epoch clock or validity.
 	if (isnull(expected_epoch) || expected_epoch != epoch)
@@ -83,6 +88,7 @@
 	last_bucket = bucket
 	return TRUE
 
+/// Returns the player activity pressure of a cell, or null when coverage is unknown.
 /datum/ecology_activity_heatmap/proc/pressure(now, list/row, expected_epoch = null)
 	if (isnull(expected_epoch) || expected_epoch != epoch)
 		return null
@@ -96,6 +102,7 @@
 		return 0
 	return old[1] * (0.5 ** ((now - old[2]) / decay_half_life))
 
+/// Starts a new epoch with an empty heatmap. Returns FALSE when it cannot.
 /datum/ecology_activity_heatmap/proc/reset_epoch(now)
 	if (!accept_time(now) || epoch >= 1000000)
 		coverage_valid = FALSE

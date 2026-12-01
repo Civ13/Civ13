@@ -25,6 +25,7 @@ var/global/list/food_toxin_log = list()
 	else if (!findtext(food_toxin_origin, cause))
 		food_toxin_origin = copytext("[food_toxin_origin]; [cause]", 1, FOOD_TOXIN_ORIGIN_LIMIT)
 
+/// Returns a list of toxin amounts in holder R.
 /proc/food_toxin_amounts(datum/reagents/R)
 	. = list()
 	if (!R)
@@ -34,6 +35,7 @@ var/global/list/food_toxin_log = list()
 			.[T.id] = T.volume
 
 // With known_only, returns null instead of a placeholder when nothing is recorded.
+/// Returns the recorded cause of the toxin in atom A, or text saying it was not recorded.
 /proc/food_toxin_cause(atom/A, known_only = FALSE)
 	if (!isobj(A))
 		return known_only ? null : "origin not recorded"
@@ -57,12 +59,14 @@ var/global/list/food_toxin_log = list()
 		return "origin not recorded (mixed in from another container or ingredient)"
 	return jointext(causes, "; ")
 
+/// Returns toxin amounts as text, for example the id and amount in units.
 /proc/food_toxin_text(list/amounts)
 	var/list/parts = list()
 	for (var/id in amounts)
 		parts += "[id] [round(amounts[id], 0.01)]u"
 	return jointext(parts, ", ")
 
+/// Writes a log entry that M took toxins from source with the given cause and route.
 /proc/log_food_toxin(mob/living/M, atom/source, list/amounts, cause, via)
 	if (!istype(M) || !length(amounts))
 		return

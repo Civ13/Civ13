@@ -10,6 +10,7 @@
 
 // shape -> name, volume, size, band left/top/width/height from the icon's top left
 var/global/list/pottery_shapes = pottery_shapes_table()
+/// Returns the table of pottery shapes with their names, volumes, sizes and paintable band areas.
 /proc/pottery_shapes_table()
 	return list(
 	"cup" = list("name" = "cup", "volume" = 30, "w_class" = ITEM_SIZE_TINY, "band" = list(12, 22, 8, 3)),
@@ -24,6 +25,7 @@ var/global/list/pottery_shapes = pottery_shapes_table()
 
 // glaze -> colour and the research it needs (null: anyone who can make pots)
 var/global/list/pottery_glazes = pottery_glazes_table()
+/// Returns the table of pottery glazes with their colours and the research needed for each.
 /proc/pottery_glazes_table()
 	return list(
 	"white slip" = list("color" = "#e9dcc0", "node" = null),
@@ -40,6 +42,7 @@ var/global/list/pottery_glazes = pottery_glazes_table()
 
 var/global/list/pottery_band_cache = list()
 
+/// Returns TRUE when user may apply the glaze, because it needs no research or they know it.
 /proc/pottery_glaze_allowed(mob/user, glaze)
 	var/list/G = pottery_glazes[glaze]
 	if (!G)
@@ -47,6 +50,7 @@ var/global/list/pottery_band_cache = list()
 	return !G["node"] || research_node_known(user, G["node"])
 
 // The band as an icon over the pot: painted pixels only, unpainted ones bare.
+/// Returns the cached painted band icon for a pottery shape, built from its palette and data, or null.
 /proc/pottery_band_icon(shape, band_palette, band_data)
 	var/list/S = pottery_shapes[shape]
 	if (!S || !band_palette || !band_data)
@@ -79,6 +83,7 @@ var/global/list/pottery_band_cache = list()
 	return I
 
 // The overlays of a pot: glaze, band and the shading over the band.
+/// Returns the list of overlay images for a pottery piece, including glaze and painted band once fired.
 /proc/pottery_overlays(shape, glaze, band_palette, band_data, fired)
 	var/list/out = list()
 	if (!pottery_shapes[shape])
@@ -96,6 +101,7 @@ var/global/list/pottery_band_cache = list()
 		out += S
 	return out
 
+/// Returns a description text of a pottery piece's glaze and painted band.
 /proc/pottery_describe(shape, glaze, band_data, band_by, fired)
 	var/list/out = list()
 	if (glaze)

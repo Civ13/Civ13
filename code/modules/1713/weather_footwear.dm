@@ -64,6 +64,7 @@
 		. += "They leave your toes bare to the cold."
 
 // How much one terrain kind ("snow", "mud" or "wade") slows this wearer, as a multiplier.
+/// Returns the movement multiplier of H's shoes on the terrain kind (snow, mud or wade), or 1.
 /proc/footwear_terrain_mult(mob/living/human/H, kind)
 	if (!istype(H) || !istype(H.shoes, /obj/item/clothing/shoes))
 		return 1
@@ -77,6 +78,7 @@
 			return S.wade_mult
 	return 1
 
+/// Returns the extra slowdown H's shoes cause off snow, plus land slowdown on non-water floors.
 /proc/footwear_offsnow_slowdown(mob/living/human/H, turf/F = null)
 	if (!istype(H) || !istype(H.shoes, /obj/item/clothing/shoes))
 		return 0
@@ -85,6 +87,7 @@
 	if (S.land_slowdown && F && !istype(F, /turf/floor/beach/water))
 		. += S.land_slowdown
 
+/// Returns H's shoe grip on ice from 0 to 1.
 /proc/footwear_ice_grip(mob/living/human/H)
 	if (!istype(H) || !istype(H.shoes, /obj/item/clothing/shoes))
 		return 0
@@ -94,6 +97,7 @@
 		. = max(., 0.5)
 	return clamp(., 0, 1)
 
+/// Returns H's shoe grip on slopes, or 1 without shoes.
 /proc/footwear_slope_grip(mob/living/human/H)
 	if (!istype(H) || !istype(H.shoes, /obj/item/clothing/shoes))
 		return 1
@@ -101,6 +105,7 @@
 	return max(0, S.slope_grip)
 
 // Bare, open-toed or uninsulated feet freeze in snow.
+/// Returns TRUE when H's feet are bare or poorly protected against snow and cold.
 /proc/footwear_feet_bare_to_snow(mob/living/human/H)
 	if (!H.shoes)
 		return TRUE
@@ -109,10 +114,12 @@
 		return TRUE
 	return !(H.shoes.cold_protection & FEET)
 
+/// Returns TRUE when H wears waterproof footwear that keeps the feet dry.
 /proc/footwear_feet_dry(mob/living/human/H)
 	var/obj/item/clothing/shoes/S = H.shoes
 	return istype(S) && S.waterproof_feet
 
+/// Returns TRUE when T is icy, including frozen water, wet-ice floors and glazed ground.
 /proc/footwear_ice_turf(turf/T)
 	if (istype(T, /turf/floor/beach/water/ice) || istype(T, /turf/floor/blue_ice))
 		return TRUE
@@ -122,6 +129,7 @@
 	return weather_glazed_at(T) // freezing rain (weather_precip.dm)
 
 // Standing in water or mud (not ice) wets the feet.
+/// Returns TRUE when T is wet ground such as water, a flooded trench, mud or flooding.
 /proc/footwear_wet_ground(turf/T)
 	if (!istype(T))
 		return FALSE
@@ -138,6 +146,7 @@
 
 // Called for each running step: on ice, poorly gripping footwear can slip.
 // NOSLIP footwear still only halves the chance; ice grip is its own rating.
+/// Rolls whether H slips on icy turf T while running, based on shoe grip. Returns TRUE and drops them when they fall.
 /proc/footwear_ice_slip_check(mob/living/human/H, turf/T, distance_fraction = 1)
 	if (!istype(H) || H.buckled || H.lying || H.m_intent != "run" || distance_fraction < 1)
 		return FALSE

@@ -19,12 +19,14 @@
 /obj/item/persistence_runtime_var(key)
 	return key == "storage_seen_by" || key == "storage_filled_by_faction" || ..()
 
+/// Returns the key identifying mob M as someone who has seen items, its ckey or a reference.
 /proc/storage_seer_key(mob/M)
 	if (!M)
 		return null
 	return M.ckey ? M.ckey : "\ref[M]"
 
 // Called when an item goes into a storage: only the one who put it there knows it.
+/// Records that item I was put in by mob by, so they count as having seen it.
 /proc/storage_note_inserted(obj/item/I, mob/by)
 	if (!istype(I))
 		return
@@ -33,12 +35,14 @@
 	I.storage_filled_by_faction = storage_faction_of(by)
 
 // A real faction name, or null for someone in none.
+/// Returns the civilization of mob M, or null when it has none.
 /proc/storage_faction_of(mob/M)
 	var/mob/living/human/H = M
 	if (!istype(H) || !H.civilization || H.civilization == "none")
 		return null
 	return H.civilization
 
+/// Returns TRUE when mob M has already seen item I.
 /proc/storage_item_seen(obj/item/I, mob/M)
 	var/key = storage_seer_key(M)
 	if (key && I.storage_seen_by && (key in I.storage_seen_by))
@@ -46,6 +50,7 @@
 	var/faction = storage_faction_of(M)
 	return faction && I.storage_filled_by_faction == faction
 
+/// Marks item I as seen by mob M.
 /proc/storage_mark_seen(obj/item/I, mob/M)
 	var/key = storage_seer_key(M)
 	if (!key)
@@ -55,6 +60,7 @@
 	I.storage_seen_by |= key
 
 // Deciseconds to look at one thing: 0.4 s tiny, 0.7 small, 1.0 normal, 1.2 large, 1.5 bulky.
+/// Returns how long searching past item I takes, longer for bigger items.
 /proc/storage_search_time(obj/item/I)
 	return 4 + round((clamp(I.w_class, 1, 5) - 1) * 2.75, 1)
 
@@ -67,14 +73,17 @@
 	var/search_timer
 
 // Groups you never search: your own things and what lies in the open.
+/// Returns TRUE when the window kind is one whose items are always known: hands, pockets, worn or floor.
 /proc/storage_window_kind_known(kind)
 	return kind == STORAGE_WINDOW_KIND_HANDS || kind == STORAGE_WINDOW_KIND_POCKETS || kind == STORAGE_WINDOW_KIND_WORN || kind == STORAGE_WINDOW_KIND_FLOOR
 
+/// Returns TRUE when the viewer knows item I of the given kind.
 /datum/storage_window/proc/knows(obj/item/I, kind)
 	if (storage_window_kind_known(kind))
 		return TRUE
 	return storage_item_seen(I, viewer)
 
+/// Returns the first item in storage S the viewer has not seen, or null.
 /datum/storage_window/proc/first_unseen(obj/item/weapon/storage/S)
 	for (var/obj/item/I in S.contents)
 		if (!storage_item_seen(I, viewer))
@@ -82,6 +91,7 @@
 	return null
 
 // Start (or move) the search to a container the window lists.
+/// Starts the viewer searching storage S item by item. Returns FALSE when it cannot be searched.
 /datum/storage_window/proc/begin_search(obj/item/weapon/storage/S)
 	if (!S || !lists_holder(S) || !storage_window_access(viewer, S))
 		return FALSE
@@ -95,6 +105,7 @@
 	search_next()
 	return TRUE
 
+/// Moves the search on to the next unseen item, or stops when none are left.
 /datum/storage_window/proc/search_next()
 	search_item = null
 	if (!search_holder || QDELETED(search_holder) || !viewer || QDELETED(viewer))
@@ -109,6 +120,7 @@
 	search_timer = addtimer(CALLBACK(src, PROC_REF(finish_look)), storage_search_time(search_item), TIMER_STOPPABLE)
 	refresh()
 
+/// Stops the current search and clears its state.
 /datum/storage_window/proc/stop_search()
 	if (search_timer)
 		deltimer(search_timer)
@@ -116,6 +128,7 @@
 	search_holder = null
 	search_item = null
 
+/// Finishes looking at the current item, marks it seen and continues the search.
 /datum/storage_window/proc/finish_look()
 	search_timer = null
 	var/mob/living/human/H = viewer

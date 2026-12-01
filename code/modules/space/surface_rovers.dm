@@ -298,6 +298,7 @@
 	return ..()
 
 // The sealed rover cabin a person is in, or null.
+/// Returns the sealed rover or vehicle cabin this human is sheltering in, or null.
 /mob/living/human/proc/rover_cabin()
 	if (!isturf(loc))
 		return sheltering_cabin() // inside a sealed vehicle (naval/personal_submersible.dm)
@@ -501,6 +502,7 @@ var/global/list/rover_trailers = list()
 	to_chat(H, SPAN_NOTICE("You hitch \the [src] to the vehicle."))
 
 // Every trailer hitched to A follows it (called from axis/do_move()).
+/// Makes every rover trailer hitched to axis A follow it.
 /proc/rover_trailers_follow(obj/structure/vehicleparts/axis/A)
 	for (var/obj/structure/closet/crate/rover_trailer/T in rover_trailers)
 		if (T.hitch == A)

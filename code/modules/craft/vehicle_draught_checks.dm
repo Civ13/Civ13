@@ -18,6 +18,7 @@
 	if (istype(D))
 		sheet_check(D, R)
 
+/// Runs the sheet specific check on draught D and adds findings to report R. Overridden by subtypes.
 /datum/design_check/vehicle_sheet/proc/sheet_check(datum/vehicle_draught/D, datum/design_report/R)
 	return
 

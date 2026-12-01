@@ -25,6 +25,7 @@
 		S["province_frozen"] = list()
 	return S["province_frozen"]
 
+/// Returns TRUE when staff have frozen the province claims of group.
 /proc/province_claims_frozen(group)
 	if (!map || !istext(group))
 		return FALSE
@@ -32,6 +33,7 @@
 	return islist(F[group])
 
 // The player leading each group's factions: group -> list(person).
+/// Returns the list of leader groups of the province blocs.
 /proc/province_group_leaders()
 	. = list()
 	if (!map)
@@ -50,6 +52,7 @@
 		people |= person
 
 // Every group sharing a cap with group, group included.
+/// Returns the list of groups in the same bloc as group, including itself.
 /proc/province_bloc_groups(group)
 	. = list(group)
 	if (!map || !istext(group))
@@ -69,6 +72,7 @@
 				. |= other
 
 // Provinces of this land held by group's bloc.
+/// Returns how many provinces the whole bloc of group holds.
 /proc/province_bloc_holdings(group)
 	var/list/bloc = province_bloc_groups(group)
 	var/count = 0
@@ -78,6 +82,7 @@
 	return count
 
 // Staff: lets go of a held province at once (the next count may give it to the leader).
+/// Releases province c from its holder with a reason, optionally on staff's authority. Returns TRUE on success.
 /proc/province_release(c, reason, staff)
 	if (!map || !istext(c))
 		return FALSE

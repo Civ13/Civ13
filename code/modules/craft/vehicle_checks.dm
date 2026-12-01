@@ -23,18 +23,22 @@
 		return
 	vehicle_check(S, R)
 
+/// Runs the vehicle specific check on survey S and adds findings to report R. Overridden by subtypes.
 /datum/design_check/vehicle/proc/vehicle_check(datum/vehicle_survey/S, datum/design_report/R)
 	return
 
+/// Returns the survey relative cell key of A, as x,y text.
 /datum/vehicle_survey/proc/cell_key(atom/A)
 	return A ? "[A.x - min_x],[A.y - min_y]" : null
 
 // What the vehicle will weigh, the way the axis weighs it to drive.
+/// Returns the total weight of the surveyed vehicle.
 /datum/vehicle_survey/proc/weight()
 	. = 5
 	for (var/obj/structure/vehicleparts/frame/F in frames)
 		. += F.total_weight()
 
+/// Runs the vehicle design checks on this survey and returns the report.
 /datum/vehicle_survey/proc/check_design()
 	return design_report("vehicle", src)
 

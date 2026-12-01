@@ -266,6 +266,7 @@ var/global/list/ground_crossing_vehicles = null
 
 // ---------------------------------------------------------------- the record
 
+/// Returns TRUE when the stored vehicle data V is valid for a ground crossing.
 /proc/ground_crossing_vehicle_ok(list/V)
 	if (!islist(V) || V["v"] != 1 || !islist(V["record"]) || !istext(V["name"]) || length(V["name"]) > 80)
 		return FALSE
@@ -283,6 +284,7 @@ var/global/list/ground_crossing_vehicles = null
 	var/datum/extraction_vehicle_codec/codec = new
 	return codec.validate(V["record"])
 
+/// Returns TRUE when the ground crossing payload P is valid.
 /proc/ground_crossing_payload_ok(list/P)
 	if (isnull(P["ground_trip"]))
 		return isnull(P["vehicle"]) && isnull(P["ground_driver"])
@@ -294,6 +296,7 @@ var/global/list/ground_crossing_vehicles = null
 
 // ---------------------------------------------------------------- arriving
 
+/// Returns the vehicle on the given ground crossing trip, or null.
 /proc/ground_crossing_find(trip)
 	if (!trip || !ground_crossing_vehicles)
 		return null
@@ -301,6 +304,7 @@ var/global/list/ground_crossing_vehicles = null
 	return (istype(A) && !QDELETED(A)) ? A : null
 
 // Builds a vehicle record with its axis on pivot. Returns the axis, or null.
+/// Rebuilds a stored vehicle at pivot for the given trip. Returns the vehicle, or null.
 /proc/ground_crossing_build(list/V, turf/pivot, trip)
 	if (!istype(pivot) || !ground_crossing_clear(V["record"], pivot))
 		return null
@@ -326,6 +330,7 @@ var/global/list/ground_crossing_vehicles = null
 	return A
 
 // TRUE when every root part of the record would stand on open, empty ground.
+/// Returns TRUE when the tiles a stored vehicle record needs around pivot are free.
 /proc/ground_crossing_clear(list/record, turf/pivot)
 	if (!istype(pivot) || !islist(record) || !islist(record["nodes"]))
 		return FALSE
@@ -342,6 +347,7 @@ var/global/list/ground_crossing_vehicles = null
 	return TRUE
 
 // How far the record's parts reach from its axis: list(min dx, max dx, min dy, max dy).
+/// Returns the extent of a vehicle record as a list of offsets.
 /proc/ground_crossing_extent(list/record)
 	. = list(0, 0, 0, 0)
 	for (var/list/N in record["nodes"])
@@ -354,6 +360,7 @@ var/global/list/ground_crossing_vehicles = null
 
 // Where the axis goes on arrival over side (the facing edge here), near
 // turf base along that edge, with every part GROUND_CROSSING_INSET or more in.
+/// Returns the turf where a crossing vehicle should be placed on the given side of base, or null.
 /proc/ground_crossing_anchorage(list/V, side, turf/base)
 	if (!istype(base))
 		return null
@@ -380,6 +387,7 @@ var/global/list/ground_crossing_vehicles = null
 	return null
 
 // Where an arriving (or turned back) crew member of a crossing appears.
+/// Returns the turf where an arriving ground crossing vehicle lands, or null.
 /proc/ground_crossing_arrival_turf(list/P, incoming)
 	if (!islist(P) || !istext(P["ground_trip"]))
 		return null
@@ -409,6 +417,7 @@ var/global/list/ground_crossing_vehicles = null
 	return get_turf(A)
 
 // Back aboard: the driver at the wheel, everyone else on the vehicle.
+/// Handles human H arriving on a ground crossing with payload P.
 /proc/ground_crossing_arrived(mob/living/human/H, list/P, incoming)
 	if (!istype(H) || !islist(P) || !istext(P["ground_trip"]))
 		return
@@ -421,6 +430,7 @@ var/global/list/ground_crossing_vehicles = null
 	to_chat(H, SPAN_NOTICE(incoming ? "You come over the border[driving ? ", at the wheel" : ""]." : "The crossing was turned back. You are where you set out[driving ? ", at the wheel" : ""]."))
 
 // Puts crew aboard A, and driver (if any) in the driving seat.
+/// Seats the driver and crew in vehicle A after a ground crossing.
 /proc/ground_crossing_seat(obj/structure/vehicleparts/axis/A, mob/living/human/driver, list/crew)
 	if (!A || QDELETED(A))
 		return

@@ -47,6 +47,7 @@
 var/global/list/spacecraft_helms = list()
 
 // The core of the module whose floor T is, or null.
+/// Returns the habitat core near turf T, or null when T is not habitat floor.
 /proc/spacecraft_core_at(turf/T)
 	if (!istype(T, /turf/floor/habitat))
 		return null
@@ -77,6 +78,7 @@ var/global/list/spacecraft_helms = list()
 // Reads the hull again from the module the helm stands in: that module,
 // every module docked to it and every deck joined to them through node
 // shafts. Sets fault when she cannot fly as built.
+/// Surveys the craft connected to the start core, collecting its modules and decks and recording any fault.
 /datum/craft_body/turfs/spacecraft/proc/survey(obj/structure/habitat_core/start)
 	fault = ""
 	var/list/found = list(start)
@@ -158,6 +160,7 @@ var/global/list/spacecraft_helms = list()
 				return
 
 // Her decks below and above the helm's: list(below, above).
+/// Returns the number of decks below and above the bridge as a two-entry list.
 /datum/craft_body/turfs/spacecraft/proc/deck_reach()
 	. = list(0, 0)
 	for (var/d in decks())
@@ -178,6 +181,7 @@ var/global/list/spacecraft_helms = list()
 
 // Clear space for her on a level, nearest its middle: list(x, y) for
 // shift(), or null with last_refusal set.
+/// Berths the craft on the given level. Records the refusal reason when it is not ready.
 /datum/craft_body/turfs/spacecraft/proc/berth_on(level)
 	var/why = ready_refusal()
 	if (why)
@@ -217,6 +221,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // The helm of the spacecraft whose hull T is part of, or null.
+/// Returns the orbit helm of the spacecraft carrying turf T, or null.
 /proc/spacecraft_carrying(turf/T)
 	if (!T)
 		return null
@@ -295,6 +300,7 @@ var/global/list/spacecraft_helms = list()
 
 // The lanes planes from below planes under z to above planes over it,
 // lowest first, following the lane links; null when the stack is short.
+/// Returns the list of levels from z down by below and up by above.
 /proc/spacecraft_lane_stack(z, below = 0, above = 0)
 	. = list(z)
 	var/at = z
@@ -311,12 +317,14 @@ var/global/list/spacecraft_helms = list()
 		. = list(at) + .
 
 // The slot owner a ship's deck holds: her id for the helm's deck.
+/// Returns the slot owner key for craft id, with the deck number appended when deck is set.
 /proc/spacecraft_deck_slot_owner(id, deck)
 	return deck ? "[id]#[deck]" : id
 
 // The slot of the lanes a ship holds or is given: list(z, n), or null. A
 // ship with decks below or above holds the same slot on each plane of a
 // stack of lanes planes, which grows as it needs to.
+/// Reserves a stack of orbit lane levels for craft id with the given decks below and above. Returns null on failure.
 /proc/spacecraft_lane_slot(id, below = 0, above = 0)
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	if (!pool || !istext(id) || !length(id))
@@ -354,6 +362,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // Gives back every slot a ship's decks hold.
+/// Releases the orbit lane levels held by craft id.
 /proc/spacecraft_lane_release(id)
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	if (!pool || !istext(id) || !length(id))
@@ -365,6 +374,7 @@ var/global/list/spacecraft_helms = list()
 			table -= key
 
 // Gives back the slots of ships that are no longer in the lanes.
+/// Frees orbit lane slots whose craft no longer exist.
 /proc/spacecraft_lanes_sweep()
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	if (!pool)
@@ -386,6 +396,7 @@ var/global/list/spacecraft_helms = list()
 
 // Makes sure level has planes linked below and above it for a ship's decks,
 // lending berth planes where it has none. Returns null, or why not.
+/// Returns the levels of the decks below and above level that a craft berths on.
 /proc/spacecraft_berth_decks(level, below, above)
 	for (var/direction in list("down", "up"))
 		var/at = level
@@ -402,6 +413,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // Gives back berth planes with nothing left on them but open space.
+/// Frees orbit berths whose craft no longer exist.
 /proc/spacecraft_berths_sweep()
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	if (!pool)
@@ -417,6 +429,7 @@ var/global/list/spacecraft_helms = list()
 
 // TRUE when a station plane takes in a ship of this party: her own station,
 // a plane nobody's station owns, or a docking port that welcomes her.
+/// Returns TRUE when party may arrive on level, which is true unless another party holds the station there.
 /proc/spacecraft_welcome(level, party)
 	var/station = orbit_station_party(level)
 	if (!station || station == party)
@@ -691,6 +704,7 @@ var/global/list/spacecraft_helms = list()
 		B.glide_rest(SPACECRAFT_STEP_DELAY)
 	return TRUE
 
+/// Advances a thrust burn of orbit helm H by one step and schedules the next while thrust remains.
 /proc/spacecraft_thrust_step(obj/structure/chart_helm/orbit/H)
 	if (!H || QDELETED(H) || H.thrust_left <= 0)
 		return

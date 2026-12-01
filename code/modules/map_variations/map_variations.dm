@@ -38,9 +38,11 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 	..()
 	qdel(src)
 
+/// Returns the folder holding the variation files for map_id.
 /proc/map_variation_folder(map_id)
 	return "[MAP_VARIATION_DIR][lowertext(map_id)]/"
 
+/// Loads and returns the variations config for map_id, or null if it has none.
 /proc/map_variation_config(map_id)
 	if (!map_id)
 		return null
@@ -55,6 +57,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 
 // Parsed insert: list("width", "height", "models" = key => model text, "rows"
 // = top-to-bottom row strings, "key_len"), or a text reason it was refused.
+/// Parses variation map text into its models and rows. Returns an error text on failure.
 /proc/map_variation_parse(dmm_text)
 	if (!dmm_text)
 		return "empty file"
@@ -95,11 +98,13 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 				return "grid uses an undefined key"
 	return list("width" = row_len / key_len, "height" = rows.len, "models" = models, "rows" = rows, "key_len" = key_len)
 
+/// Returns TRUE when object O should be cleared before a variation is placed.
 /proc/map_variation_cleared(obj/O, clear_covers)
 	if (istype(O, /obj/structure) || istype(O, /obj/item))
 		return TRUE
 	return clear_covers && istype(O, /obj/covers)
 
+/// Clears the objects on turf T that a variation with the given model replaces.
 /proc/map_variation_clear_cell(turf/T, model)
 	var/clear_covers = findtext(model, "/obj/covers") ? TRUE : FALSE
 	for (var/obj/O in T)
@@ -113,6 +118,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 // dmm_suite applies a model's vars after New(). Barriers set their layer from
 // dir inside New() and never call the atom/New() that clears the turf's
 // preloader, so finish both here.
+/// Settles turf T after a variation is placed, clearing leftover load state.
 /proc/map_variation_settle_cell(turf/T)
 	if (!T)
 		return
@@ -128,6 +134,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 
 // Places a parsed insert with its bottom-left corner at (x1, y1, z). No sleep
 // between cells, so nothing else sees a half-placed slot.
+/// Places the variation insert onto the map with its corner at x1, y1, z.
 /proc/map_variation_place(list/insert, x1, y1, z)
 	var/dmm_suite/suite = new()
 	var/list/models = insert["models"]
@@ -151,6 +158,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 	return placed
 
 // Applies one slot. Returns the chosen variant entry, or null if it was skipped.
+/// Picks and places a variant for one slot of map_id, or the forced variant if given.
 /proc/map_variation_apply_slot(list/slot, map_id, forced_variant = null)
 	var/slot_id = slot["id"]
 	var/list/variants = slot["variants"]
@@ -186,6 +194,7 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 	return variant
 
 // forced = slot id => variant id, for admins and tests.
+/// Applies the map variations for this round once. Returns FALSE if already applied or not allowed.
 /proc/apply_map_variations(list/forced = null)
 	if (map_variations_applied)
 		return FALSE
@@ -206,20 +215,24 @@ var/global/list/map_variation_notes = list() // player-facing lines for this rou
 		log_game("Map variations for [map.ID]: [jointext(summary, ", ")].")
 	return TRUE
 
+/// Returns the announcement text describing this round's map variations, or null if none.
 /proc/map_variation_announcement()
 	if (!map_variation_notes.len)
 		return null
 	return "<span class='notice'><b>The battlefield has changed this round:</b> [jointext(map_variation_notes, " ")]</span>"
 
+/// Tells target about this round's map variations, if there are any.
 /proc/announce_map_variations(target = world)
 	var/text = map_variation_announcement()
 	if (text)
 		to_chat(target, text)
 
+/// Round start hook that announces the map variations.
 /hook/roundstart/proc/map_variations_roundstart()
 	announce_map_variations()
 	return TRUE
 
+/// Shows which map variations were picked this round.
 /client/proc/map_variation_report()
 	set name = "Map Variations"
 	set category = "Debug"

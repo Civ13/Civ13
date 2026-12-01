@@ -40,6 +40,7 @@ var/global/barren_hazard_last_pulse = -1
 
 // Called by every ticking module and lander; only the first call each
 // minute does anything.
+/// Runs one barren world hazard pulse if enough time has passed since the last. Returns FALSE when it is too soon.
 /proc/barren_hazards_pulse()
 	if (barren_hazard_last_pulse >= 0 && world.time < barren_hazard_last_pulse + BARREN_HAZARD_TICK_SECONDS * 10)
 		return FALSE
@@ -51,6 +52,7 @@ var/global/barren_hazard_last_pulse = -1
 	return TRUE
 
 // Counts events down and, when roll is TRUE, may start new ones.
+/// Advances the barren world hazards by seconds, optionally rolling for new ones, and advances station orbit upkeep.
 /proc/barren_hazards_step(seconds, roll = TRUE)
 	seconds = max(0, seconds)
 	// Station orbits sink with the same clock (orbit_upkeep.dm).
@@ -78,6 +80,7 @@ var/global/barren_hazard_last_pulse = -1
 	if (prob(BARREN_METEOR_CHANCE))
 		barren_meteor_strike()
 
+/// Starts a barren world hazard of the given kind, such as a dust storm.
 /proc/barren_hazard_start(kind)
 	switch (kind)
 		if ("dust")
@@ -94,6 +97,7 @@ var/global/barren_hazard_last_pulse = -1
 	return TRUE
 
 // Tells everyone on barren ground, in a module or in a lander.
+/// Tells every player in the barren world the hazard message.
 /proc/barren_hazard_announce(message)
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
@@ -104,6 +108,7 @@ var/global/barren_hazard_last_pulse = -1
 			to_chat(H, message)
 
 // What a person on open ground suffers from the hazards in progress.
+/// Applies the barren world hazard effects, such as a solar flare dose, to this human standing on turf T.
 /mob/living/human/proc/barren_hazard_exposure(turf/T)
 	if (barren_flare_seconds > 0)
 		rad_act(barren_flare_dose(BARREN_FLARE_DOSE)) // long_stays.dm
@@ -111,6 +116,7 @@ var/global/barren_hazard_last_pulse = -1
 		eye_blurry = max(eye_blurry, BARREN_DUST_BLUR)
 
 // Solar output multiplier for an area (modern_generation.dm).
+/// Returns the solar power multiplier for area A, reduced during a barren dust storm.
 /proc/barren_solar_factor(area/A)
 	if (barren_dust_seconds > 0 && istype(A, /area/caribbean/nomads/barren))
 		return BARREN_DUST_SOLAR_FACTOR
@@ -118,6 +124,7 @@ var/global/barren_hazard_last_pulse = -1
 
 // Holes the hull of a random module in the barren area. Returns the turf
 // it hit, or null.
+/// Drops a meteor strike on target, or a random habitat core when none is given.
 /proc/barren_meteor_strike(obj/structure/habitat_core/target = null)
 	if (!target)
 		var/list/candidates = list()

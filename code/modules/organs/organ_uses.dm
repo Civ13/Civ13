@@ -34,6 +34,7 @@ var/global/list/specimen_organ_names = list(
 	"stomach" = "stomach")
 
 // The kind of whole organ an item is, or null when it can't be a specimen.
+/// Returns the organ kind of item I when it is a specimen organ, or null.
 /proc/specimen_organ_kind(obj/item/I)
 	if (istype(I, /obj/item/organ))
 		if (istype(I, /obj/item/organ/external) || istype(I, /obj/item/organ/brain))
@@ -57,6 +58,7 @@ var/global/list/specimen_organ_names = list(
 	return null
 
 // Why an organ is unfit to preserve, or null when it is fit.
+/// Returns a message saying why organ I cannot be kept as a specimen, or null when it can.
 /proc/specimen_organ_problem(obj/item/I)
 	if (istype(I, /obj/item/organ))
 		var/obj/item/organ/O = I
@@ -75,12 +77,14 @@ var/global/list/specimen_organ_names = list(
 	return null
 
 // A pathological specimen shows damage or infection; it is the same find.
+/// Returns TRUE when organ I is damaged or infected.
 /proc/specimen_is_pathological(obj/item/I)
 	if (!istype(I, /obj/item/organ))
 		return FALSE
 	var/obj/item/organ/O = I
 	return O.damage >= O.min_bruised_damage || O.germ_level >= INFECTION_LEVEL_ONE
 
+/// Returns how much preserving fluid, ethanol and vinegar, is in jar J.
 /proc/specimen_fluid_amount(obj/item/weapon/reagent_containers/glass/preserve_jar/J)
 	if (!istype(J) || !J.reagents)
 		return 0

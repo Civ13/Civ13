@@ -1,5 +1,6 @@
 //Merged Doohl's and the existing ticklag as they both had good elements about them ~Carn
 
+/// Debug verb that sets the world tick lag to a new value up to 2.
 /client/proc/ticklag()
 	set category = "Debug"
 	set name = "Set Ticklag"

@@ -19,12 +19,14 @@ var/global/datum/tdm_battle/tdm_battle = new
 	// The Barracks voted this empty world onto a new map (barracks_map()).
 	var/barracks_rotation = FALSE
 
+/// Starts the battle status reporting loop if it is not already running.
 /datum/tdm_battle/proc/start()
 	if(running)
 		return
 	running = TRUE
 	report_loop()
 
+/// Reports battle status to the barracks periodically, sooner when the phase changes.
 /datum/tdm_battle/proc/report_loop()
 	set waitfor = FALSE
 	while(tdm_battle_active())
@@ -39,6 +41,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 				break
 	running = FALSE
 
+/// Returns the current battle phase as text, such as pregame, playing or finished.
 /datum/tdm_battle/proc/phase()
 	if(returning || barracks_rotation)
 		return rotation_map ? "rotating" : "returning"
@@ -53,6 +56,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 			return "finished"
 	return "starting"
 
+/// Returns the display name of the team for the given faction.
 /datum/tdm_battle/proc/team_name(faction)
 	if(!map || isnull(faction))
 		return "Unassigned"
@@ -61,11 +65,13 @@ var/global/datum/tdm_battle/tdm_battle = new
 		name = map.roundend_condition_def2name(faction)
 	return name ? "[name]" : "[faction]"
 
+/// Returns the team name of human H, or null without a job.
 /datum/tdm_battle/proc/team_of(mob/living/human/H)
 	if(!H || !H.original_job)
 		return null
 	return team_name(H.original_job.base_type_flag())
 
+/// Returns H's stats entry for this battle, creating it when missing.
 /datum/tdm_battle/proc/entry(mob/living/human/H)
 	if(!H || !H.ckey)
 		return null
@@ -76,6 +82,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 	return E
 
 // Counts time played for everyone on a side, every report.
+/// Updates each playing human's team, name and time played in the battle stats.
 /datum/tdm_battle/proc/sample()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return
@@ -90,6 +97,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 		if(H.stat != DEAD)
 			E["seconds"] += TDM_REPORT_INTERVAL / 10
 
+/// Records a death for H and a kill for the player who killed them.
 /datum/tdm_battle/proc/record_death(mob/living/human/H)
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING || !H.original_job)
 		return
@@ -109,6 +117,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 	if(K)
 		K["kills"]++
 
+/// Returns the battle status list sent to the barracks, with phase, map, players and win condition.
 /datum/tdm_battle/proc/status()
 	. = list("phase" = phase(), "map" = map ? map.title : null, "age" = map ? map.age : null,
 		"gamemode" = map ? map.gamemode : null, "players" = length(clients))
@@ -142,6 +151,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 		.["scores"] = scores
 
 // Every player's round, once, when the round ends.
+/// Sends the final per-player results of the battle to the barracks once.
 /datum/tdm_battle/proc/send_results()
 	if(results_sent)
 		return
@@ -162,6 +172,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 
 // Before the world reboots: everyone goes back to the barracks, then the
 // reboot waits for a voted map that is still compiling. Sleeps.
+/// Sends results if a round ran, tells players the battle is over and prepares to return to the barracks.
 /datum/tdm_battle/proc/before_reboot()
 	if(returning)
 		return
@@ -187,6 +198,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 		sleep(50)
 		tdm_link.report("status", status())
 
+/// Starts a game update between rounds. Returns FALSE when it cannot.
 /datum/tdm_battle/proc/update_between_rounds()
 	if(!shell())
 		return FALSE
@@ -204,6 +216,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 		shell("start \"\" /b python scripts\\shard-group\\battle_mapswap.py --update > data\\shard-host\\rotation.log 2>&1")
 	return TRUE
 
+/// Returns the saved map rotation state list, or null when absent or unreadable.
 /datum/tdm_battle/proc/rotation_state()
 	if(!fexists("data/shard-host/rotation.json"))
 		return null
@@ -216,6 +229,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 
 // The map vote's winner is compiled beside the running world
 // (scripts/shard-group/battle_mapswap.py) and loaded by the next reboot.
+/// Starts building the winning map id for the next round. Returns FALSE when the id is invalid or a build cannot start.
 /datum/tdm_battle/proc/rotate(winner)
 	if(!istext(winner) || !length(winner) || length(winner) > 64)
 		return FALSE
@@ -238,6 +252,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 // The Barracks map vote's winner (barracks_map_vote.dm). Only an empty world
 // waiting for players takes it: it builds the map like a round-end vote's
 // winner, then reboots onto it. The answer goes back to the Barracks.
+/// Handles the barracks request to switch the battle map. Returns a reply list with ok and a reason on refusal.
 /datum/tdm_battle/proc/barracks_map(map_id)
 	if(!istext(map_id))
 		return list("ok" = 0, "reason" = "that is not a battle map")
@@ -256,6 +271,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 	reboot_for_barracks_map()
 	return list("ok" = 1)
 
+/// Reboots the world onto the map the barracks voted for.
 /datum/tdm_battle/proc/reboot_for_barracks_map()
 	set waitfor = FALSE
 	sleep(1) // the Barracks has its answer first
@@ -263,6 +279,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 	tdm_link.report("status", status())
 	world.Reboot("Barracks battle map vote")
 
+/// Verb: after confirmation, sends the player from the battle back to the barracks.
 /client/proc/tdm_return_to_barracks()
 	set name = "Return to Barracks"
 	set category = "OOC"
@@ -277,16 +294,19 @@ var/global/datum/tdm_battle/tdm_battle = new
 	if(!QDELETED(src) && client && client.mob == src && tdm_battle_active())
 		client.verbs |= /client/proc/tdm_return_to_barracks
 
+/// Death hook: records the death in the battle stats.
 /hook/death/proc/tdm_battle_death(mob/living/human/H, gibbed)
 	if(istype(H) && tdm_battle_active())
 		tdm_battle.record_death(H)
 	return TRUE
 
+/// Round end hook: sends the battle results.
 /hook/roundend/proc/tdm_battle_roundend()
 	if(tdm_battle_active())
 		tdm_battle.send_results_soon()
 	return TRUE
 
+/// Sends the battle results without blocking the caller.
 /datum/tdm_battle/proc/send_results_soon()
 	set waitfor = FALSE
 	send_results()

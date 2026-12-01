@@ -18,6 +18,7 @@
 
 // TRUE when A stands inside this session's own rectangle (x1, y1, x2, y2), on
 // any level: the plot runs from the deepest rock to the highest storey.
+/// Returns TRUE when A is inside rect and belongs to this trainee's own practice room.
 /datum/practice_session/proc/owns_rect(atom/A, list/rect)
 	if (!tutorial_region_here() || ending || !body || body.practice != src || owner.sessions["[slot]"] != src)
 		return FALSE
@@ -27,14 +28,17 @@
 	return T && T.x >= rect[1] && T.x <= rect[3] && T.y >= rect[2] && T.y <= rect[4]
 
 // The drawing office.
+/// Returns TRUE when A is inside this trainee's workshop area.
 /datum/practice_session/proc/owns_workshop(atom/A)
 	return owns_rect(A, props["shop"])
 
 // Anywhere inside the plot's outer wall.
+/// Returns TRUE when A is inside this trainee's plot.
 /datum/practice_session/proc/owns_room(atom/A)
 	return owns_rect(A, props["plot"])
 
 // TRUE when the rectangle fits one of the two yards' rectangles whole.
+/// Returns TRUE when the box between the given corners lies within the trainee's yard.
 /datum/practice_session/proc/owns_yard_box(low_x, low_y, high_x, high_y, z)
 	var/turf/low = locate(low_x, low_y, z)
 	var/turf/high = locate(high_x, high_y, z)
@@ -45,12 +49,14 @@
 
 // Where the trainee may walk: their own plot, on every level. Elsewhere than
 // a tutorial region the room's own walls are the limit.
+/// Returns TRUE when T lies within the trainee's plot, or when no plot limit applies.
 /datum/practice_session/proc/may_stand(turf/T)
 	if (!tutorial_region_here() || ending || !props["plot"])
 		return TRUE
 	var/list/plot = props["plot"]
 	return T && T.x >= plot[1] && T.x <= plot[3] && T.y >= plot[2] && T.y <= plot[4]
 
+/// Returns TRUE when H is a trainee using their own workshop station.
 /proc/tutorial_workshop_access(mob/living/human/H, atom/station)
 	var/mob/living/human/practice/P = H
 	return istype(P) && P.practice && P.practice.owns_room(P) && P.practice.owns_room(station)
@@ -60,6 +66,7 @@
 // trainee's yards, on whichever level it is pegged; checking opposite corners
 // is enough even for an oversized imported plan. The fallback practice level
 // on other regions takes no plans.
+/// Returns TRUE when the building footprint is allowed for H, which in practice rooms means inside their yard.
 /proc/tutorial_workshop_footprint(mob/H, low_x, low_y, high_x, high_y, z)
 	if (tutorial_region_here())
 		var/mob/living/human/practice/P = H
@@ -67,6 +74,7 @@
 	return !practice_room_z || z != practice_room_z
 
 // Limit workshop structures to the trainee's own yard on Tutorial's map levels.
+/// Returns TRUE when a station module may be placed around centre by H, allowing it inside the practice yard.
 /proc/tutorial_station_module_site(mob/H, turf/centre, radius)
 	if (!tutorial_region_here())
 		return !practice_room_z || centre.z != practice_room_z
@@ -77,6 +85,7 @@
 	return P.practice.owns_rect(locate(centre.x - radius, centre.y - radius, centre.z), paved) && P.practice.owns_rect(locate(centre.x + radius, centre.y + radius, centre.z), paved)
 
 // A cord interaction may never target another trainee's plot.
+/// Returns TRUE when H may link source and target, which must both be in their own practice room if either is.
 /proc/tutorial_workshop_pair(mob/living/human/H, atom/source, atom/target)
 	var/turf/A = get_turf(source)
 	var/turf/B = get_turf(target)
@@ -86,6 +95,7 @@
 
 // The first workshop is sealed. Check the supplied site, the airlock kit,
 // and its clear southward exit before and after the construction wait.
+/// Returns the reason a trainee cannot unfold a workshop habitat kit here, or null when allowed.
 /proc/tutorial_station_kit_refusal(mob/user, obj/item/habitat_kit/kit, turf/centre, spacing, radius)
 	if (!tutorial_region_here() || !istype(kit, /obj/item/habitat_kit/workshop))
 		return null
@@ -106,6 +116,7 @@
 			return "Keep the ground south of the workshop clear for the airlock and its exit."
 	return null
 
+/// Returns TRUE when the map era reaches age, or when H is a trainee in their own workshop.
 /proc/draught_age_available(mob/living/human/H, age)
 	return (map && map.ordinal_age >= age) || tutorial_workshop_access(H, H)
 
@@ -126,6 +137,7 @@
 		return
 	H.practice.choose_workshop(src)
 
+/// Lets the trainee pick a practice exercise at the workshop desk and sets it up.
 /datum/practice_session/proc/choose_workshop(obj/structure/practice_workshop_desk/desk)
 	if (!tutorial_workshop_access(body, desk) || !desk.Adjacent(body))
 		return
@@ -161,6 +173,7 @@
 // Empties the yards for the next exercise: everything in them goes on every
 // level, tunnels fill and the ground is laid fresh, as when the plot was
 // built. The lesson rooms and what the trainee carries stay as they are.
+/// Clears the workshop yard and supplies so a new exercise can start.
 /datum/practice_session/proc/clear_workshop(obj/structure/practice_workshop_desk/desk)
 	// Revoke the active lesson before clearing its press or its contents.
 	props["practice_press"] = null
@@ -177,11 +190,13 @@
 	props["workshop_kind"] = null
 
 // The office floor the desk lays sheets on, south of it.
+/// Returns the list of turfs where supplies are placed in the workshop.
 /datum/practice_session/proc/supply_floor()
 	var/list/shop = props["shop"]
 	return block(locate(shop[1] + 1, shop[2] + 2, owner.room_z()), locate(shop[1] + 3, shop[2] + 3, owner.room_z()))
 
 // Fits the paved yard out for one exercise and returns the instructions.
+/// Builds the practice workshop for the chosen exercise. Returns the instruction text, or null if it cannot be set up.
 /datum/practice_session/proc/setup_workshop(exercise)
 	if (!owns_room(body) || !exercise || props["workshop_kind"])
 		return null
@@ -278,12 +293,14 @@
 			. += " Draw a command module with a keel airlock at one end and a docking airlock at the other. Hold an airlock kit in one hand and the workshop kit in the other. Unfold the workshop three tiles east of the marker. Inside, step one tile south of its core, swap hands, and unfold the airlock. Open the connecting hatch and outer hatch to leave, then fetch the second airlock and unfold it four tiles north of the workshop. Open its outer hatch and step north to leave. This practice build does not allocate orbit, launch, or install a live docking port."
 
 
+/// Spawns count full stacks of path on turf T.
 /proc/practice_workshop_stack(turf/T, path, count)
 	for (var/n in 1 to count)
 		var/obj/item/stack/S = new path(T)
 		S.amount = min(S.max_amount, 50)
 		S.update_icon()
 
+/// Fills car workshop W with supplies for practice.
 /datum/practice_session/proc/setup_practice_press(obj/structure/car_workshop/W)
 	for (var/material in W.stock)
 		W.stock[material] = material == "wheels" ? 8 : W.stock_cap(material)
@@ -423,6 +440,7 @@
 	should_save = FALSE
 
 // What the stores hand out: label -> type. A stack comes full.
+/// Returns the list of materials available from the practice stores.
 /proc/practice_stores_stock()
 	return list(
 		"Wood" = /obj/item/stack/material/wood,
@@ -499,6 +517,7 @@
 
 // Construction permissions are for these three outputs and their selected
 // practice exercise, not knowledge, XP, any other recipe or a real character.
+/// Returns TRUE when H is a trainee in the waterworks exercise and the recipe is allowed there.
 /proc/tutorial_waterworks_recipe(mob/living/human/H, result_path_string)
 	var/mob/living/human/practice/P = H
 	return istype(P) && P.practice && P.practice.props["workshop_kind"] == "water" && P.practice.owns_rect(P, P.practice.props["paved"]) && P.z == P.practice.owner.room_z() && (result_path_string in list(

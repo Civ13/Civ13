@@ -50,6 +50,7 @@
 	return ..()
 
 // Bolts it down, or (only while open) unbolts it.
+/// Has H bolt down or unbolt strongbox S after a delay. Returns TRUE when done.
 /proc/sea_strongbox_bolt(obj/structure/closet/crate/sea_strongbox/S, mob/living/human/H)
 	if (S.anchored && !S.opened)
 		to_chat(H, SPAN_WARNING("The bolts are inside: open \the [S] first."))
@@ -98,6 +99,7 @@
 	sea_cargo_sink(src)
 
 // What it held goes to the seabed straight below, or is lost.
+/// Sinks the contents of cargo flotsam F to the seabed below, or deletes them when there is none.
 /proc/sea_cargo_sink(obj/structure/flotsam/cargo/F)
 	var/turf/T = get_turf(F)
 	var/turf/down = T ? subsea_seabed_under(T) : null
@@ -109,6 +111,7 @@
 	qdel(F)
 
 // TRUE for cargo that breaks free when she goes down.
+/// Returns TRUE when O is loose cargo that can wash overboard.
 /proc/sea_cargo_loose(obj/O)
 	if (QDELETED(O) || O.anchored)
 		return FALSE
@@ -119,6 +122,7 @@
 	return istype(O, /obj/item)
 
 // An open sea tile near at for a piece of floating cargo, or null.
+/// Returns an open sea turf near at, clear of body B, to drop cargo on, or null.
 /proc/sea_cargo_site(turf/at, datum/craft_body/B)
 	for (var/i = 1 to 16)
 		var/turf/T = locate(at.x + rand(-4, 4), at.y + rand(-4, 4), at.z)
@@ -127,6 +131,7 @@
 	return null
 
 // Part of her loose cargo breaks free as she goes down. Returns the pieces.
+/// Washes loose cargo overboard from the sinking hull. Returns the list of freed items.
 /datum/hull_ledger/proc/release_cargo()
 	var/list/freed = list()
 	. = freed

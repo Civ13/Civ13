@@ -56,6 +56,7 @@ var/global/list/air_crossing_planes = list()
 	return
 
 // TRUE when the continent has a standing flight level for planes to arrive in.
+/// Returns TRUE when the continent place with this id has a flight route.
 /proc/continent_flight(id)
 	var/list/place = continent_place(id)
 	return place && place.len >= 4 && place[4]
@@ -336,6 +337,7 @@ var/global/list/air_crossing_planes = list()
 
 // The open-air level planes fly on here: the lowest level of open sky with
 // ground under it, or null.
+/// Returns the level used for flights between continents, or null if none is free.
 /proc/air_crossing_flight_z()
 	// A few points, so a building standing at one of them does not hide the level.
 	for (var/z = 2, z <= world.maxz, z++)
@@ -346,6 +348,7 @@ var/global/list/air_crossing_planes = list()
 	return null
 
 // TRUE when a well formed plane record of a payload.
+/// Returns TRUE when the stored plane data is valid for an air crossing.
 /proc/air_crossing_plane_ok(list/plane)
 	if (!islist(plane) || plane["v"] != 1 || !islist(plane["record"]) || !istext(plane["name"]) || length(plane["name"]) > 80)
 		return FALSE
@@ -364,6 +367,7 @@ var/global/list/air_crossing_planes = list()
 	var/datum/extraction_vehicle_codec/codec = new
 	return codec.validate(plane["record"])
 
+/// Returns TRUE when the air crossing payload P is valid.
 /proc/air_crossing_payload_ok(list/P)
 	if (isnull(P["flight"]))
 		return isnull(P["plane"]) && isnull(P["pilot"])
@@ -373,6 +377,7 @@ var/global/list/air_crossing_planes = list()
 		return FALSE
 	return isnull(P["plane"]) || air_crossing_plane_ok(P["plane"])
 
+/// Returns the aircraft currently flying the given air crossing flight, or null.
 /proc/air_crossing_find(flight)
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in air_crossing_planes.Copy())
 		if (QDELETED(A))
@@ -383,6 +388,7 @@ var/global/list/air_crossing_planes = list()
 
 // Builds the plane of a payload at pivot (her axis), flying, holding for her
 // pilot. Returns the aircraft, or null.
+/// Rebuilds a stored plane at pivot for the given flight. Returns the aircraft, or null.
 /proc/air_crossing_build(list/plane, turf/pivot, flight)
 	if (!istype(pivot))
 		return null
@@ -410,6 +416,7 @@ var/global/list/air_crossing_planes = list()
 
 // Where her pivot goes: in from the edge she flies in over (the side behind her
 // heading), along it at the nearest clear spot to where she left the other map.
+/// Returns the turf where a crossing plane should be placed, or null if no level is available.
 /proc/air_crossing_anchorage(list/plane)
 	var/z = air_crossing_flight_z()
 	if (!z)
@@ -438,6 +445,7 @@ var/global/list/air_crossing_planes = list()
 	return null
 
 // TRUE when every root part of the record would stand on empty open sky.
+/// Returns TRUE when the tiles a stored plane record needs around pivot are free.
 /proc/air_crossing_clear(list/record, turf/pivot)
 	for (var/list/N in record["nodes"])
 		if (N["parent"])
@@ -451,6 +459,7 @@ var/global/list/air_crossing_planes = list()
 	return TRUE
 
 // Where an arriving (or refused) crew member of a flight appears.
+/// Returns the turf where an arriving crossing flight lands, or null.
 /proc/air_crossing_arrival_turf(list/P, incoming)
 	if (!islist(P) || !istext(P["flight"]))
 		return null
@@ -479,6 +488,7 @@ var/global/list/air_crossing_planes = list()
 	return frames.len ? get_turf(pick(frames)) : get_turf(A)
 
 // Seats the crew member: the pilot takes the controls and she flies on.
+/// Handles human H arriving on a crossing flight with payload P.
 /proc/air_crossing_arrived(mob/living/human/H, list/P, incoming)
 	if (!istype(H) || !islist(P) || !istext(P["flight"]))
 		return

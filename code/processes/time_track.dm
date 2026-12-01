@@ -83,6 +83,7 @@
 	stored_averages["cpu"] = average_cpu()
 	stored_averages["tick_usage"] = average_tick_usage()
 
+/// Returns the average recorded time dilation, or 0 if there are no samples.
 /process/time_track/proc/average_dilation()
 	if (!averages.len)
 		return 0
@@ -92,6 +93,7 @@
 	. /= averages.len
 
 
+/// Returns the average recorded CPU usage, or 0 if there are no samples.
 /process/time_track/proc/average_cpu()
 	if (!average_cpus.len)
 		return 0
@@ -101,6 +103,7 @@
 	. /= average_cpus.len
 
 
+/// Returns the average recorded tick usage, or 0 if there are no samples.
 /process/time_track/proc/average_tick_usage()
 	if (!average_tick_usages.len)
 		return 0
@@ -144,6 +147,7 @@
 	lag_capture_map_cpu = round(world.map_cpu)
 	lag_capture_due = world.time + LAG_CAPTURE_WINDOW
 
+/// Ends a lag capture: stops the profiler if this capture started it, writes the profile dump and reports the spike to the game log and admins.
 /process/time_track/proc/finish_lag_capture()
 	lag_capture_due = 0
 	var/path = profile_dump_write()

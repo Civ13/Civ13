@@ -21,6 +21,7 @@
 
 // What a twin's wings bear: the twin-engine plane's 1400 at 4 long and 100
 // more for each cabin row, the airliner's 1600 at 6.
+/// Returns the wing load limit of a twin-wing airframe of the given length.
 /proc/aircraft_twin_wing_load(length)
 	return 1400 + 100 * clamp(length - AIRCRAFT_TWIN_LENGTH, 0, AIRCRAFT_MAX_LENGTH - AIRCRAFT_TWIN_LENGTH)
 
@@ -41,6 +42,7 @@
 
 // Airframe sections only join airframe controls, and submarine hull sections
 // only submarine controls, and the reverse.
+/// Returns TRUE when frame F and axis A are the same kind of vehicle.
 /proc/vehicle_assembly_kind_matches(obj/structure/vehicleparts/frame/F, obj/structure/vehicleparts/axis/A)
 	if (istype(F, /obj/structure/vehicleparts/frame/car/aircraft) != istype(A, /obj/structure/vehicleparts/axis/aircraft))
 		return FALSE
@@ -66,6 +68,7 @@
 // TRUE when an airframe may be span sections across the wings and length
 // from nose to tail: a single-engine plane or a twin (craft/vehicle_draught.dm
 // draws the same sizes).
+/// Returns TRUE when an airframe with this span and length is an allowed size.
 /proc/aircraft_airframe_size_ok(span, length)
 	if (span == AIRCRAFT_ASSEMBLY_SPAN)
 		return length >= AIRCRAFT_ASSEMBLY_SPAN && length <= AIRCRAFT_MAX_LENGTH
@@ -75,6 +78,7 @@
 
 // The airframe piece for a section in row (1 = nose) of rows, column (1 = the
 // plane's left) of cols; cockpit marks the pilot's tile in the wing row.
+/// Returns the aircraft section type for a grid position of the airframe.
 /proc/aircraft_section_type(row, rows, col, cols, cockpit)
 	var/side = col == 1 ? "left" : (col == cols ? "right" : "center")
 	var/middle = col == round((cols + 1) / 2)

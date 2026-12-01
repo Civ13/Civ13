@@ -1,5 +1,6 @@
 #ifdef REFERENCE_TRACKING
 
+/// Searches the world for references to this datum for debugging, or cancels a search already running.
 /datum/proc/find_references(skip_alert)
 	running_find_references = type
 	if(usr?.client)
@@ -53,6 +54,7 @@
 	SSgarbage.can_fire = TRUE
 	SSgarbage.next_fire = world.time + world.tick_lag
 
+/// Recursively searches potential_container for references to this datum, up to recursive_limit levels deep.
 /datum/proc/DoSearchVar(potential_container, container_name, recursive_limit = 64, search_time = world.time)
 	#ifdef REFERENCE_TRACKING_DEBUG
 	if(!found_refs)
@@ -130,9 +132,11 @@
 			if(islist(assoc_val))
 				DoSearchVar(potential_container[element_in_list], "[container_name]\[[element_in_list]\] -> [assoc_val] (list)", recursive_limit - 1, search_time)
 
+/// Deletes thing_to_del and searches for lingering references if it fails to be collected.
 /proc/qdel_and_find_ref_if_fail(datum/thing_to_del, force = FALSE)
 	thing_to_del.qdel_and_find_ref_if_fail(force)
 
+/// Queues this datum for deletion and searches for lingering references if it fails to be collected.
 /datum/proc/qdel_and_find_ref_if_fail(force = FALSE)
 	SSgarbage.reference_find_on_fail["\ref[src]"] = TRUE
 	qdel(src, force)

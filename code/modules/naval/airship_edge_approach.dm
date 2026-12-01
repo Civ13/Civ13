@@ -15,6 +15,7 @@
 #define AIR_APPROACH_HOPS 3
 
 // The helm she is flown from, or null.
+/// Returns the helm of this airship at its position, or null if it is not placed.
 /datum/craft/air/proc/air_approach_helm()
 	var/datum/craft_body/built/air/B = body
 	if (!istype(B) || !B.placed())
@@ -64,6 +65,7 @@
 		crew_message(S["state"] == "CLOSED" ? SPAN_WARNING(air_approach_call(S)) : SPAN_NOTICE(air_approach_call(S)))
 
 // The helmsman's call for a reckoning S.
+/// Returns the helm's announcement text for the voyage state S: ready, waking or refused with a reason.
 /datum/craft/air/proc/air_approach_call(list/S)
 	var/where = "[S["place"]] lies [S["tiles"]] tile\s ahead, over the edge"
 	switch (S["state"])

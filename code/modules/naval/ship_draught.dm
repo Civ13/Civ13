@@ -42,6 +42,7 @@
 // config/crafting/material_recipes_global.txt (tests/ship_draught checks them).
 // A proc, not an initialised global: world's global initialiser is at BYOND's
 // procedure size limit (#6580). The table is built on first use.
+/// Returns the table of floor kinds a ship draught can use, with names, types and costs.
 /proc/ship_draught_floors()
 	var/static/list/table
 	if (!table)
@@ -59,6 +60,7 @@
 // them: a subtype before its parent.
 // A proc, not an initialised global: world's global initialiser is at BYOND's
 // procedure size limit (#6580). The table is built on first use.
+/// Returns the table of pieces that can be drawn on a ship draught, with names, types, costs and loads.
 /proc/ship_draught_pieces()
 	var/static/list/table
 	if (!table)
@@ -119,6 +121,7 @@
 // above stands on the level below it, her hold under her hull. "floor" is
 // what each tile of it is laid with, and what that costs.
 var/global/list/ship_draught_decks = ship_draught_decks_table()
+/// Returns the table of extra decks a draught can have, with names and costs.
 /proc/ship_draught_decks_table()
 	return list(
 	"-1" = list("name" = "hold", "floor" = "s", "cost" = list("steel" = 1)),
@@ -135,11 +138,13 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	// Deck "1" is the same tiles as the cells' upper flags.
 	var/list/decks = list()
 
+/// Returns the main deck cell at x, y, or null.
 /datum/ship_draught/proc/cell(x, y)
 	return cells["[x],[y]"]
 
 // Lays (or changes) the floor of a tile. Returns FALSE for an unknown floor
 // or a tile off the sheet.
+/// Sets the floor kind at x, y on the sheet. Returns TRUE on success.
 /datum/ship_draught/proc/set_floor(x, y, floor)
 	if (!ship_draught_floors()[floor] || !ship_draught_on_sheet(x, y))
 		return FALSE
@@ -151,6 +156,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return TRUE
 
 // Stands a piece on a floored tile (null clears it).
+/// Places a piece facing piece_dir on the main deck cell at x, y. Returns TRUE on success.
 /datum/ship_draught/proc/set_piece(x, y, piece, piece_dir = NORTH)
 	var/list/C = cell(x, y)
 	if (!C || (piece && !ship_draught_pieces()[piece]) || !(piece_dir in cardinal))
@@ -159,14 +165,17 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	C[3] = piece_dir
 	return TRUE
 
+/// Adds or removes an upper deck tile at x, y. Returns TRUE on success.
 /datum/ship_draught/proc/set_upper(x, y, state)
 	return set_deck(1, x, y, state)
 
 // The level a deck tile on level stands on: her main deck for the hold and
 // the deck above, the deck below for any higher one.
+/// Returns the deck level that supports the given deck level, or 0.
 /proc/ship_draught_support(level)
 	return level > 1 ? level - 1 : 0
 
+/// Returns the display name of a deck level, or null if unknown.
 /proc/ship_draught_level_name(level)
 	if (!level)
 		return "main deck"
@@ -175,6 +184,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The tile of level at x,y: a main-deck cell, or list(piece, dir) on another
 // deck, or null.
+/// Returns the cell at x, y on the given deck level, or null.
 /datum/ship_draught/proc/deck_cell(level, x, y)
 	if (!level)
 		return cell(x, y)
@@ -184,6 +194,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 // Lays (state TRUE) or takes up a tile of a deck off her main deck. It must
 // stand over a tile of the level it rests on. Taking one up takes up what
 // stands on it, and the deck above it there.
+/// Adds or removes a tile at x, y on a deck level. Returns TRUE on success.
 /datum/ship_draught/proc/set_deck(level, x, y, state)
 	if (!ship_draught_decks["[level]"])
 		return FALSE
@@ -215,6 +226,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // Stands a piece on a deck tile off her main deck (null clears it). Only the
 // pieces marked "decks" go there, and nothing climbs above her top deck.
+/// Places a piece on a tile of a deck above or below the main deck. Returns TRUE on success.
 /datum/ship_draught/proc/set_deck_piece(level, x, y, piece, piece_dir = NORTH)
 	var/list/D = deck_cell(level, x, y)
 	if (!level || !D || !(piece_dir in cardinal))
@@ -227,30 +239,36 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	D[2] = piece_dir
 	return TRUE
 
+/// Clears the main deck cell at x, y and the tiles of every deck above it.
 /datum/ship_draught/proc/clear(x, y)
 	cells -= "[x],[y]"
 	for (var/level in decks.Copy())
 		set_deck(text2num(level), x, y, FALSE)
 
 // Tiles of a deck off her main deck.
+/// Returns the number of tiles on the given deck level.
 /datum/ship_draught/proc/deck_tiles(level)
 	var/list/L = decks["[level]"]
 	return L ? L.len : 0
 
 // Tiles of every deck but her main one.
+/// Returns the number of tiles on all decks other than the main deck.
 /datum/ship_draught/proc/other_deck_tiles()
 	. = 0
 	for (var/level in decks)
 		var/list/L = decks[level]
 		. += L.len
 
+/// Returns the number of main deck hull tiles.
 /datum/ship_draught/proc/hull_tiles()
 	return cells.len
 
+/// Returns the number of tiles on the first deck above.
 /datum/ship_draught/proc/upper_tiles()
 	return deck_tiles(1)
 
 // How many of piece she carries, on every deck.
+/// Returns how many of the given piece appear anywhere in the draught.
 /datum/ship_draught/proc/piece_count(piece)
 	. = 0
 	for (var/key in cells)
@@ -266,13 +284,16 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The tiles that carry a helm, as "x,y" keys.
 // Her masts, with or without a crow's nest.
+/// Returns the number of masts in the draught.
 /datum/ship_draught/proc/mast_count()
 	return piece_count("M") + piece_count("N")
 
 // What her sails push on a reach: her masts, and half a mast for each jib.
+/// Returns the total sail thrust of the draught.
 /datum/ship_draught/proc/sail_push()
 	return (mast_count() + piece_count("J") * 0.5) * CRAFT_SAIL_THRUST
 
+/// Returns the cell keys that hold a helm piece.
 /datum/ship_draught/proc/helms()
 	. = list()
 	for (var/key in cells)
@@ -283,6 +304,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 				. += key
 
 // list(min x, min y, max x, max y), or null when nothing is drawn.
+/// Returns the bounding box of the drawn hull cells, or null when empty.
 /datum/ship_draught/proc/extent()
 	if (!cells.len)
 		return null
@@ -301,6 +323,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return B
 
 // TRUE when every tile is joined edge to edge with every other.
+/// Returns TRUE when the hull cells form one connected piece.
 /datum/ship_draught/proc/joined()
 	if (!cells.len)
 		return FALSE
@@ -309,6 +332,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The pieces a set of "x,y" keys falls into, joined edge to edge: a list of
 // lists of keys.
+/// Returns the list of connected groups of tiles.
 /proc/ship_draught_parts(list/tiles)
 	. = list()
 	var/list/found = list()
@@ -331,6 +355,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The ladders drawn with no clear tile of deck above them:
 // list(list(level, "x,y")).
+/// Returns the ladders that lead nowhere.
 /datum/ship_draught/proc/nowhere_ladders()
 	. = list()
 	var/list/levels = list(0)
@@ -349,6 +374,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 				. += list(list(level, key))
 
 // TRUE when a ladder on level at x,y has a clear tile of deck above it.
+/// Returns TRUE when a ladder at the given level and x, y leads to a deck above.
 /datum/ship_draught/proc/ladder_leads(level, x, y)
 	var/up = level + 1
 	var/list/above = deck_cell(up, x, y)
@@ -358,6 +384,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 // The tiles of a deck above (level 1 or more) with no wall or pillar on the
 // level below near enough to carry them, as "x,y" keys. A hand-built roof
 // needs the same (building_roof_error()).
+/// Returns the tiles on the given deck level that have no support below.
 /datum/ship_draught/proc/unsupported_deck_tiles(level)
 	. = list()
 	var/list/tiles = decks["[level]"]
@@ -387,6 +414,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The parts of each deck off her main deck that no drawn ladder reaches:
 // level text = list of parts, each a list of "x,y" keys.
+/// Returns the decks that cannot be reached by a ladder.
 /datum/ship_draught/proc/unreached_decks()
 	. = list()
 	for (var/level in ship_draught_decks)
@@ -415,19 +443,23 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // Why she could not be commissioned as drawn; an empty list when she could.
 // The checks themselves are design checks of kind "ship" (draught_checks.dm).
+/// Returns the list of design problems that stop the draught being built.
 /datum/ship_draught/proc/problems()
 	return design_errors("ship", src)
 
 // Everything the checks find: errors, warnings and advice. The caller owns
 // the report.
+/// Returns a report of the draught's design checks.
 /datum/ship_draught/proc/check_design()
 	return design_report("ship", src)
 
+/// Returns TRUE when the draught has no problems.
 /datum/ship_draught/proc/buildable()
 	var/list/P = problems()
 	return !P.len
 
 // What building her takes: material = amount.
+/// Returns the total material cost of the draught as an assoc list.
 /datum/ship_draught/proc/costs()
 	. = list()
 	for (var/key in cells)
@@ -453,6 +485,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 // The open sides of her deck as drawn, which get a gunwale (a steel bulwark on
 // steel floor) when she is built: list(list(sheet key, sheet direction)).
 // Small craft get none, and a tile with a wall, door or window is closed.
+/// Returns the open sides of the hull that need a gunwale.
 /datum/ship_draught/proc/gunwale_sides()
 	. = list()
 	if (cells.len <= HULL_SMALL_MAX_TILES)
@@ -470,6 +503,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			if (!cell(x + (d == EAST ? 1 : d == WEST ? -1 : 0), y + (d == NORTH ? 1 : d == SOUTH ? -1 : 0)))
 				. += list(list(key, d))
 
+/// Returns the cost of the draught as readable text.
 /datum/ship_draught/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -478,6 +512,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return parts.len ? english_list(parts) : "nothing"
 
 // What stands on her decks weighs, in tiles of hull.
+/// Returns the total load of the pieces on the draught.
 /datum/ship_draught/proc/load()
 	. = 0
 	for (var/key in cells)
@@ -493,6 +528,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 				var/list/P = ship_draught_pieces()[D[1]]
 				. += P["load"]
 
+/// Returns the size class of the draught: small craft, boat or ship.
 /datum/ship_draught/proc/size_class()
 	if (cells.len <= HULL_SMALL_MAX_TILES)
 		return HULL_CLASS_SMALL
@@ -500,6 +536,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		return HULL_CLASS_BOAT
 	return HULL_CLASS_SHIP
 
+/// Returns the name of the draught's size class.
 /datum/ship_draught/proc/size_class_name()
 	switch (size_class())
 		if (HULL_CLASS_SMALL)
@@ -509,11 +546,13 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return "ship"
 
 // What she carries free: her fittings up to this weigh nothing extra.
+/// Returns the burden the hull can carry, from its tile count.
 /datum/ship_draught/proc/burden()
 	return cells.len * DRAUGHT_BURDEN_PER_TILE
 
 // What her drives push against, empty of cargo and crew: her tiles, and the
 // weight of her fittings past her burden (small craft carry theirs free).
+/// Returns the total mass of the draught from its floors and decks.
 /datum/ship_draught/proc/mass()
 	. = 0
 	// Her floors by what they are made of, as a hull afloat counts them
@@ -530,10 +569,12 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The best telegraph step her masts make on a reach, her benches manned, and
 // both together (VESSEL_SPEED_SLOW when nothing makes more: she can be poled).
+/// Returns the speed step the draught reaches under sail alone.
 /datum/ship_draught/proc/sail_step()
 	var/push = sail_push()
 	return push / mass() >= CRAFT_THRUST_HALF ? VESSEL_SPEED_HALF : VESSEL_SPEED_SLOW
 
+/// Returns the speed step the draught reaches under oars alone.
 /datum/ship_draught/proc/oar_step()
 	var/push = piece_count("R") * CRAFT_OAR_THRUST
 	if (push / mass() >= CRAFT_THRUST_FULL)
@@ -542,6 +583,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // What her engines push with every fire lit, against her mass, like her
 // drives afloat (hull_drives.dm).
+/// Returns the total engine thrust of the draught.
 /datum/ship_draught/proc/engine_push()
 	. = 0
 	for (var/key in cells)
@@ -554,12 +596,14 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		var/obj/structure/engine/E = P["path"]
 		. += max(0, initial(E.maxpower))
 
+/// Returns the speed step the draught reaches under engines.
 /datum/ship_draught/proc/engine_step()
 	var/push = engine_push()
 	if (push / mass() >= CRAFT_THRUST_FULL)
 		return VESSEL_SPEED_FULL
 	return push / mass() >= CRAFT_THRUST_HALF ? VESSEL_SPEED_HALF : VESSEL_SPEED_SLOW
 
+/// Returns the best speed step the draught reaches with all drives.
 /datum/ship_draught/proc/best_step()
 	var/oars = piece_count("R") * CRAFT_OAR_THRUST + engine_push()
 	var/all = oars + sail_push()
@@ -569,12 +613,14 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // A ship with masts wants weight low in her (hull_load.dm): TRUE when her
 // fittings alone are not enough, so she sails crank until she is ballasted.
+/// Returns the ballast a masted ship wants for stability, or 0.
 /datum/ship_draught/proc/wants_ballast()
 	var/masts = mast_count()
 	if (size_class() != HULL_CLASS_SHIP || !masts)
 		return 0
 	return max(0, round(cells.len * DRAUGHT_BALLAST_PER_MAST * masts - load(), 0.1))
 
+/// Returns the name of a speed step, such as full ahead.
 /proc/ship_draught_step_name(step)
 	switch (step)
 		if (VESSEL_SPEED_FULL)
@@ -583,6 +629,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			return "half ahead"
 	return "slow ahead"
 
+/// Returns an HTML summary of the draught's size, cost and performance.
 /datum/ship_draught/proc/summary_text()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: [cells.len] tile\s of hull[decks_text()], a [size_class_name()], bow to the top of the sheet."
@@ -613,6 +660,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return jointext(lines, "<br>")
 
 // " and 12 of deck above and 20 of hold", or "" for a single deck.
+/// Returns text listing the tiles on each extra deck.
 /datum/ship_draught/proc/decks_text()
 	. = ""
 	for (var/level in ship_draught_decks)
@@ -622,6 +670,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // The same summary as fields, for the designer window to lay out:
 // what summary_text() says, nothing reckoned twice.
+/// Returns the draught's summary as a list for the designer window.
 /datum/ship_draught/proc/summary_data()
 	var/upper = other_deck_tiles()
 	var/masts = mast_count() + piece_count("J")
@@ -668,6 +717,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // ---- Design codes ----
 
+/// Returns the draught encoded as a shareable design code.
 /datum/ship_draught/proc/to_code()
 	var/list/B = extent()
 	var/list/tiles = list()
@@ -700,10 +750,12 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	return "C13SHIP/2/[ship_draught_code_name(name)]/[jointext(tiles, ";")]/[jointext(others, ";")]"
 
 // A name as a code field: "_" for spaces, no "/" or ";".
+/// Returns the cleaned name with underscores for use in a design code.
 /proc/ship_draught_code_name(text)
 	text = ship_draught_clean_name(text)
 	return replacetext(text, " ", "_")
 
+/// Returns a sanitized ship name, or a default when invalid.
 /proc/ship_draught_clean_name(text)
 	if (!istext(text))
 		return "ship"
@@ -711,10 +763,12 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	text = trim(sanitize(copytext(text, 1, DRAUGHT_NAME_MAX + 1)))
 	return length(text) ? text : "ship"
 
+/// Returns TRUE when x, y lie on the draught sheet.
 /proc/ship_draught_on_sheet(x, y)
 	return isnum(x) && isnum(y) && x == round(x) && y == round(y) && x >= 0 && y >= 0 && x < SHIP_DRAUGHT_SIDE && y < SHIP_DRAUGHT_SIDE
 
 // A draught from a code, or null when the code is not a working ship code.
+/// Decodes a design code into a ship draught, or null when invalid.
 /proc/ship_draught_from_code(code)
 	var/list/F = design_code_fields(code, "SHIP", DESIGN_CODE_SHIP_MAX)
 	if (!F)
@@ -770,6 +824,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 				return null
 	return D
 
+/// Adds the costs in cost into the list into.
 /proc/ship_draught_add_cost(list/into, list/cost)
 	for (var/material in cost)
 		into[material] = (into[material] ? into[material] : 0) + cost[material]
@@ -779,6 +834,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 // The piece key for what stands on T, or null. helm is the tiller that
 // steers her: any other tiller on her deck is left off, as one sheet shows
 // one helm.
+/// Returns the draught piece and direction found on turf T, or null.
 /proc/ship_draught_piece_on(turf/T, obj/structure/hull_tiller/helm)
 	// A mast with a crow's nest fitted by hand draws as one.
 	for (var/obj/structure/vehicleparts/movement/sail/S in T)
@@ -822,6 +878,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // Her lines with her bow to the top of the sheet, or the reason she cannot
 // be drawn.
+/// Surveys the hull at the tiller into a draught and returns it, or a refusal text.
 /proc/ship_draught_survey(obj/structure/hull_tiller/tiller)
 	if (!tiller || !tiller.craft)
 		return "Only a commissioned hull can have her lines drawn."
@@ -869,6 +926,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // Draws tile U of one of her other decks (null for none) at x,y, with what
 // stands on it when it may stand on that deck.
+/// Copies the tile and piece at turf U into the deck level at x, y, rotated by angle.
 /datum/ship_draught/proc/survey_deck(level, x, y, turf/U, angle)
 	if (!U || !set_deck(level, x, y, TRUE))
 		return
@@ -878,6 +936,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 
 // An offset of a hull whose bow points to heading, as it lies with her bow to
 // the north.
+/// Returns the offset dx, dy rotated so the bow points up for the given heading.
 /proc/ship_draught_bow_up(dx, dy, heading)
 	switch (heading)
 		if (EAST)

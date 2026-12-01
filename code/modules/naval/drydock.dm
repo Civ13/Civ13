@@ -234,6 +234,7 @@ var/global/list/dock_basin_turfs = list()
 
 // TRUE when a built hull may float on T: a flooded tile of a dock basin, or
 // the tile of an open gate.
+/// Returns TRUE when T is flooded dock water that floats a hull.
 /proc/dock_floats(turf/T)
 	var/obj/structure/canal_lock/dock_gate/G = dock_basin_turfs[T]
 	if (!G || QDELETED(G))

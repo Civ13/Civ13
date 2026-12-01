@@ -15,6 +15,7 @@
 
 // "abcd efgh" or "ABCD-EFGH" -> "ABCDEFGH"; null if it cannot be a code.
 // Same alphabet as the bot: no 0/O or 1/I.
+/// Returns code uppercased with spaces and dashes removed if it is a valid verification code, otherwise null.
 /proc/discord_verify_clean_code(code)
 	if(!istext(code) || length(code) > 32)
 		return null
@@ -25,6 +26,7 @@
 	return null
 
 // The bot's answer as list("ok" = TRUE/FALSE, "message" = text). Never null.
+/// Parses the verification service reply body. Returns the answer list or null when it is invalid.
 /proc/discord_verify_parse_answer(body)
 	var/list/answer = null
 	if(istext(body) && length(body) <= 4096)
@@ -40,6 +42,7 @@
 // Where to POST: WEBHOOK_ADDRESS + "/discord_verify", only when that address is
 // loopback or https. The request carries the webhook key and a live code, so it
 // never crosses a network in clear. Null otherwise.
+/// Returns address when it is an acceptable secure endpoint, otherwise null.
 /proc/discord_verify_endpoint(address)
 	if(!istext(address) || length(address) > 2048)
 		return null
@@ -52,6 +55,7 @@
 
 // POST with the key in a header and ckey + code in the JSON body, so neither
 // secret is ever part of a URL that a proxy or access log could keep.
+/// Sends ckey and code to the Discord verification service. Returns a list with ok and a message.
 /proc/discord_verify_send(ckey, code)
 	if(!webhook_enabled())
 		return list("ok" = FALSE, "message" = "This server is not connected to the Discord bot. Use /approveme with your ckey in Discord instead.")
@@ -73,6 +77,7 @@
 			body = response.body
 	return discord_verify_parse_answer(body)
 
+/// Player verb: links this BYOND account to a Discord account using a code from the Discord bot.
 /client/verb/verify_discord()
 	set name = "Verify Discord"
 	set category = "OOC"

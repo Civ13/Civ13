@@ -34,6 +34,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // The fields after "C13<kind>/<version>/", or null when the code is another
 // kind, another version or too long. Spaces and line breaks pasted with it are dropped.
+/// Returns the fields of a design code of the given kind after checking its length, or null when invalid.
 /proc/design_code_fields(code, kind, max_length = DESIGN_CODE_SHORT_MAX, version = 1)
 	if (!istext(code))
 		return null
@@ -46,6 +47,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return splittext(copytext(code, length(head) + 1), "/")
 
 // The kind a code says it is ("ART", "FLAG", ...), for a clearer refusal.
+/// Returns the kind of a design code from its header, or null.
 /proc/design_code_kind(code)
 	if (!istext(code))
 		return null
@@ -55,6 +57,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	var/stop = findtext(code, "/")
 	return stop > 4 ? uppertext(copytext(code, 4, stop)) : null
 
+/// Returns the readable name of a design code kind.
 /proc/design_code_kind_name(kind)
 	switch (kind)
 		if ("ART")
@@ -100,6 +103,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return null
 
 // Why a pasted code was refused, for the player.
+/// Returns a message explaining why the code is not a working code of the wanted kind.
 /proc/design_code_refusal(code, wanted_kind)
 	var/kind = design_code_kind(code)
 	if (kind && kind != wanted_kind && design_code_kind_name(kind))
@@ -107,15 +111,18 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return "That is not a working design code for [design_code_kind_name(wanted_kind)]."
 
 // "#rrggbb" -> "rrggbb" for codes, or null.
+/// Converts a colour value to its code form without the hash.
 /proc/design_code_colour_out(value)
 	value = painting_hex(value)
 	return value ? copytext(value, 2) : null
 
 // "rrggbb" from a code -> "#rrggbb", or null.
+/// Converts a code colour of six hex digits to a colour, or null.
 /proc/design_code_colour_in(value)
 	return istext(value) && length(value) == 6 ? painting_hex("#[value]") : null
 
 // A normalized palette as the comma-separated colour field in a design code.
+/// Returns the palette as comma separated code colours.
 /proc/design_code_palette_out(list/palette)
 	var/list/out = list()
 	for (var/hex in palette)
@@ -123,6 +130,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return jointext(out, ",")
 
 // A design code's colour field as an ordered list of normalized colours, or null.
+/// Returns the palette parsed from a code field, or null when invalid.
 /proc/design_code_palette_in(field)
 	var/list/hexes = splittext(field, ",")
 	if (!hexes.len || hexes.len > PAINT_MAX_COLOURS)
@@ -135,6 +143,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // Asks the player to paste a code. Returns the text, or null when cancelled
 // or pasted again too soon.
+/// Asks the user to paste a design code, returning it or null.
 /proc/design_code_ask(mob/user, title, prompt, max_length = DESIGN_CODE_SHORT_MAX)
 	if (!user || !user.client)
 		return null
@@ -148,6 +157,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 		return null
 	return typed
 
+/// Returns TRUE when the user may use another design code, otherwise warns them to wait.
 /proc/design_code_cooldown_ok(mob/user)
 	var/key = user && user.ckey ? user.ckey : "\ref[user]"
 	if (design_code_last_import[key] && world.time < design_code_last_import[key] + DESIGN_CODE_COOLDOWN)
@@ -157,6 +167,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return TRUE
 
 // Records an accepted import in the game log and the Player Art list.
+/// Logs that the user used a design code of kind for what.
 /proc/design_code_log(mob/user, kind, what, code)
 	var/turf/T = get_turf(user)
 	var/where = T ? "([T.x],[T.y],[T.z])" : "(nowhere)"
@@ -167,6 +178,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 		design_code_import_log.Cut(1, design_code_import_log.len - DESIGN_CODE_LOG_MAX + 1)
 
 // A pop-up with the code ready to copy.
+/// Shows the user a window with the design code to copy.
 /proc/design_code_show(mob/user, title, code, note = null)
 	if (!user || !user.client || !istext(code))
 		return
@@ -178,6 +190,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 /////////////////////////////// Pictures ///////////////////////////////
 
+/// Returns the design code for a painting of w by h with the palette and packed pixel data.
 /proc/painting_design_code(w, h, palette_text, packed)
 	var/list/pal = painting_palette_list(palette_text)
 	if (!pal || !istext(packed))
@@ -186,6 +199,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // A picture code -> list("w", "h", "palette" = "#rrggbb,...", "plain"), or null.
 // The editor reads codes in the browser; this is the same check on the server.
+/// Parses a painting design code into its parts, or returns null when invalid.
 /proc/painting_parse_design_code(code)
 	var/list/F = design_code_fields(code, "ART", DESIGN_CODE_ART_MAX)
 	if (!F || F.len != 3)
@@ -207,6 +221,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // Only the painter (or staff) may copy a finished picture's code, so a
 // painting stays the painter's own; anyone may copy the canvas they paint.
+/// Returns TRUE when the user may use the code of a painting by author_ckey, as its author or an admin.
 /proc/painting_code_allowed(mob/user, author_ckey)
 	if (!user || !user.client)
 		return FALSE
@@ -215,6 +230,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return author_ckey && user.ckey == author_ckey
 
 // The read-only code box under a finished picture.
+/// Returns the HTML box that shows a design code, or an empty string.
 /proc/painting_code_box(code)
 	if (!code)
 		return ""
@@ -225,11 +241,13 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 #define DESIGN_CODE_DIGITS "0123456789abcdef"
 
 // A symbol grid pixel as "#rrggbb" (stamped shapes can carry an alpha byte).
+/// Returns the colour of a faction symbol pixel value, white when invalid.
 /proc/faction_symbol_code_pixel(value)
 	var/hex = istext(value) ? painting_hex(copytext(value, 1, 8)) : null
 	return hex ? hex : "#ffffff"
 
 // The colours a symbol code keeps: the 16 most used, most used first.
+/// Returns the palette of the most used colours in a faction symbol grid.
 /proc/faction_symbol_code_palette(list/grid)
 	var/list/freq = list()
 	for (var/i = 1, i <= grid.len, i++)
@@ -246,6 +264,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return palette
 
 // How many different colours a symbol uses (more than 16 export approximated).
+/// Returns how many distinct colours the faction symbol grid uses.
 /proc/faction_symbol_colour_count(list/grid)
 	var/list/seen = list()
 	for (var/i = 1, i <= grid.len, i++)
@@ -254,6 +273,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // C13SYMBOL/1/<palette>/<packed> for a symbol grid, or null. A colour past the
 // 16 kept ones becomes the nearest kept colour.
+/// Returns the design code for a faction symbol grid, or null when the grid is invalid.
 /proc/faction_symbol_design_code(list/grid)
 	if (!islist(grid) || grid.len != FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)
 		return null
@@ -279,6 +299,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return "C13SYMBOL/1/[design_code_palette_out(palette)]/[painting_pack(jointext(plain, ""))]"
 
 // A symbol code -> a new grid ("#RRGGBB" per pixel, row by row from the top), or null.
+/// Parses a faction symbol design code into a pixel grid, or returns null when invalid.
 /proc/faction_symbol_parse_design_code(code)
 	var/list/F = design_code_fields(code, "SYMBOL", DESIGN_CODE_SYMBOL_MAX)
 	if (!F || F.len != 2)
@@ -295,6 +316,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	return grid
 
 // The editors' Copy design code button: shows the code of the grid on the canvas.
+/// Shows the user the design code for a faction symbol grid.
 /proc/faction_symbol_show_code(mob/user, list/grid)
 	var/code = faction_symbol_design_code(grid)
 	if (!code)
@@ -305,6 +327,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 // The editors' Paste design code button: a new grid from a pasted code, or null
 // (the player was already told why).
+/// Asks the user for a faction symbol design code and returns its grid, or null.
 /proc/faction_symbol_ask_code(mob/user, title, what)
 	var/code = design_code_ask(user, title, "Paste the faction symbol's design code (it starts with C13SYMBOL/).", DESIGN_CODE_SYMBOL_MAX)
 	if (!code)
@@ -318,6 +341,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 
 #undef DESIGN_CODE_DIGITS
 
+/// Returns the HTML list of recent design code imports, newest first.
 /proc/painting_import_log_html()
 	if (!design_code_import_log.len)
 		return ""

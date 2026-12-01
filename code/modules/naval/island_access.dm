@@ -32,6 +32,7 @@
 #define ISLAND_UNIX_2000 946684800
 
 // How long a visitor pass may run (a proc, not a global list: world init is at its limit).
+/// Returns the list of island pass durations, mapping a label to hours.
 /proc/island_pass_hours()
 	return list("1 hour" = 1, "6 hours" = 6, "1 day" = 24, "3 days" = 72, "7 days" = 168)
 
@@ -40,11 +41,13 @@
 
 // ---------------------------------------------------------------- the border
 
+/// Returns the current time as a Unix timestamp.
 /proc/island_access_unix()
 	return round(world.realtime / 10) + ISLAND_UNIX_2000
 
 // The faction (civ:<land>:<name>) claiming the chart tile key, or null. A
 // player's own land (crew:<ckey>) has no border.
+/// Returns the valid colony claimant that holds the chart tile key, or null.
 /proc/island_access_claimant_at(key)
 	if (!istext(key))
 		return null
@@ -55,6 +58,7 @@
 	return null
 
 // The chart tile key of the land opened in region id, or null.
+/// Returns the chart tile key for region id, or null if none.
 /proc/island_access_key_of(id)
 	var/list/tiles = world_chart["tiles"]
 	if (!istext(id) || !islist(tiles))
@@ -65,11 +69,13 @@
 			return key
 	return null
 
+/// Returns the claimant of the region with the given id, or null.
 /proc/island_access_claimant_of(id)
 	return island_access_claimant_at(island_access_key_of(id))
 
 // The border the directory keeps for claimant: mode, people (accounts) and
 // passes (account = unix time it runs out).
+/// Returns the landing policy (mode, named people, passes) of a claimant's island, defaulting to members and guests.
 /proc/island_access_policy(claimant)
 	var/list/all = world_chart["access"]
 	var/list/row = islist(all) ? all[claimant] : null
@@ -77,10 +83,12 @@
 		return list("mode" = "GUESTS", "people" = list(), "passes" = list())
 	return list("mode" = row["mode"], "people" = islist(row["people"]) ? row["people"] : list(), "passes" = islist(row["passes"]) ? row["passes"] : list())
 
+/// Returns TRUE when H belongs to the claimant faction.
 /proc/island_access_member(mob/living/human/H, claimant)
 	return istype(H) && claimant && colony_faction_id(H) == claimant
 
 // Hours left on account's pass to claimant's island, or 0.
+/// Returns the whole hours left on the account's visitor pass for the claimant's island, or 0.
 /proc/island_access_pass_hours(claimant, account)
 	var/list/passes = island_access_policy(claimant)["passes"]
 	var/until = account ? passes[account] : null
@@ -90,6 +98,7 @@
 	return left > 0 ? max(1, round(left / 3600, 1)) : 0
 
 // TRUE when H may land on claimant's island.
+/// Returns TRUE when H may land on the claimant's island, by membership, open border, guest listing or pass.
 /proc/island_access_admits(mob/living/human/H, claimant)
 	if (!claimant)
 		return TRUE
@@ -108,6 +117,7 @@
 	return (account in people) || island_access_pass_hours(claimant, account) > 0
 
 // Why H may not land on claimant's island, or null.
+/// Returns a refusal message when H may not land on the claimant's island, or null when admitted.
 /proc/island_access_refusal(mob/living/human/H, claimant)
 	if (island_access_admits(H, claimant))
 		return null
@@ -117,6 +127,7 @@
 	return "[H.real_name] may not land on [name]'s island: only its members, the guests it names and holders of its visitor passes may"
 
 // Why H may not set off for region id, or null: only a claimed island across the sea has a border.
+/// Returns a refusal message if H may not depart for the expedition island id, or null.
 /proc/island_access_departure_refusal(id, mob/living/human/H)
 	var/list/peer = shard_group && shard_group.enabled ? shard_group.peers[id] : null
 	if (!peer || peer["kind"] != "EXPEDITION")
@@ -124,6 +135,7 @@
 	return island_access_refusal(H, island_access_claimant_of(id))
 
 // TRUE when the departure checks for region id need a fresh chart.
+/// Returns TRUE when the peer id is an expedition island.
 /proc/island_access_destination(id)
 	var/list/peer = shard_group && shard_group.enabled ? shard_group.peers[id] : null
 	return peer && peer["kind"] == "EXPEDITION"
@@ -141,6 +153,7 @@
 // ---------------------------------------------------------------- setting it
 
 // The island claimant H's faction holds, or null: the claim is on the chart.
+/// Returns the claimant id of H's faction if it holds an island claim, or null.
 /proc/island_access_claim_of(mob/living/human/H)
 	var/claimant = colony_faction_id(H)
 	if (!claimant)
@@ -150,16 +163,19 @@
 
 // TRUE when H keeps its faction's island border here: its leader, or an
 // officer with the papers power (faction_offices.dm).
+/// Returns TRUE when H holds the faction power to manage island papers.
 /proc/island_access_keeper(mob/living/human/H)
 	return istype(H) && map && H.civilization && H.civilization != "none" && map.faction_power(H, H.civilization, "papers")
 
 // The identity of this particular claim, not just its owner and coordinates.
+/// Returns the stored incarnation marker for the claimant's island claim, or null.
 /proc/island_access_incarnation(claimant)
 	var/list/incarnations = world_chart["claim_incarnations"]
 	return islist(incarnations) ? incarnations[claimant] : null
 
 // Queues a change only for the claim shown when the officer opened the menu.
 // The request ID confirms queueing, not a decision.
+/// Sends an island access request op for the claimant to the transfer bridge. Returns TRUE on success.
 /proc/island_access_ask(op, claimant, by, list/data, incarnation)
 	var/list/claims = islist(world_chart["claims"]) ? world_chart["claims"] : list()
 	var/key = claims[claimant]
@@ -180,6 +196,7 @@
 	return receipt["id"]
 
 // Names this world knows for guest accounts, so the list reads as people.
+/// Returns the stored list mapping accounts to guest display names.
 /proc/island_guest_names()
 	if (!map)
 		return list()
@@ -188,10 +205,12 @@
 		S["island_guest_names"] = list()
 	return S["island_guest_names"]
 
+/// Returns the display name stored for a guest account, or a generic label.
 /proc/island_guest_label(account)
 	var/list/names = island_guest_names()
 	return istext(names[account]) ? names[account] : "someone named in another land"
 
+/// Returns text describing an island border mode.
 /proc/island_access_mode_text(mode)
 	switch (mode)
 		if ("OPEN")
@@ -200,6 +219,7 @@
 			return "closed: only members may land, whatever their passes say"
 	return "members and guests: members, the guests it names and holders of its visitor passes may land"
 
+/// Returns text describing the island's border policy, named guests and passes.
 /proc/island_access_status_text(claimant)
 	var/list/policy = island_access_policy(claimant)
 	var/list/lines = list("The border is [island_access_mode_text(policy["mode"])].")
@@ -217,6 +237,7 @@
 	lines += held.len ? "Visitor passes: [english_list(held)]." : "No visitor passes are running."
 	return jointext(lines, " ")
 
+/// Verb that shows your faction's island across the sea and who may land there.
 /mob/living/human/proc/faction_island()
 	set name = "Faction Island"
 	set category = "Faction"
@@ -241,6 +262,7 @@
 		return
 	island_access_menu(claimant)
 
+/// Opens the menu for the faction keeper to change who may land on the island.
 /mob/living/human/proc/island_access_menu(claimant)
 	var/incarnation = island_access_incarnation(claimant)
 	var/list/choices = list("Open to visitors" = "OPEN", "Members and guests" = "GUESTS", "Members only (close the border)" = "MEMBERS",
@@ -299,6 +321,7 @@
 
 // The coordinator replies separately. Never treat queueing, timeout, or an
 // older agent that cannot report the result as a successful grant or revocation.
+/// Waits up to a minute for the result of a pass request and returns its status.
 /proc/island_pass_wait_for_result(request_id, actor)
 	var/deadline = world.time + 600
 	while (world.time < deadline && transfer_bridge && transfer_bridge.enabled())
@@ -442,6 +465,7 @@
 // Runs with the land's chart refresh (island_claim_check): whoever is ashore
 // without leave is told to go, and after ISLAND_EXILE_GRACE is put ashore in
 // the start land.
+/// Removes people ashore without leave from the claimant's island.
 /proc/island_access_sweep(claimant)
 	if (!claimant || !shard_group || !shard_group.start_region || shard_group.start_region == shard_group.region)
 		return
@@ -465,6 +489,7 @@
 			continue
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(island_access_exile), H, claimant), 1)
 
+/// Returns TRUE when H has been unwelcome long enough to be sent away from the claimant's island.
 /proc/island_access_exile_needed(mob/living/human/H, claimant)
 	if (QDELETED(H) || !H.client || H.stat == DEAD || IsGuestKey(H.client.key) || !H.persistence_owner_ckey || H.persistence_owner_ckey != H.client.owner_key())
 		return FALSE
@@ -472,6 +497,7 @@
 		return FALSE
 	return shard_group && shard_group.start_region && shard_group.start_region != shard_group.region && island_claim_holds(claimant) && !island_access_admits(H, claimant)
 
+/// Sends H away from the claimant's island through an exile gate.
 /proc/island_access_exile(mob/living/human/H, claimant)
 	set waitfor = FALSE
 	if (!island_access_exile_needed(H, claimant))

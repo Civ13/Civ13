@@ -1,5 +1,6 @@
 // Internal mechanical-copy data, never a viewer projection or UI payload.
 // Machine adapters must separately validate their actor/session and real custody.
+/// Returns TRUE when the copy metadata data has valid description, rigged, spam and source type entries.
 /proc/paper_document_copy_metadata_valid(list/data)
 	if (!paper_document_keys(data, list("desc", "rigged", "spam_flag", "source_type")))
 		return FALSE
@@ -9,12 +10,14 @@
 		return FALSE
 	return TRUE
 
+/// Returns the copy metadata of paper P, or null when it is invalid.
 /proc/paper_document_copy_metadata(obj/item/weapon/paper/P)
 	if (!istype(P) || P.gc_destroyed)
 		return null
 	var/list/data = list("desc" = P.desc, "rigged" = P.rigged, "spam_flag" = P.spam_flag, "source_type" = P.type)
 	return paper_document_copy_metadata_valid(data) ? data : null
 
+/// Returns a snapshot of paper P for copying, or null when it cannot be copied.
 /proc/paper_document_copy_snapshot(obj/item/weapon/paper/P)
 	if (!istype(P) || P.gc_destroyed)
 		return null
@@ -35,6 +38,7 @@
 			return null
 	return list("paper" = P, "paper_loc" = P.loc, "record_reference" = current, "record_json" = json_encode(current), "record" = record, "legacy" = legacy, "legacy_json" = json_encode(legacy), "metadata" = metadata, "metadata_json" = json_encode(metadata))
 
+/// Returns TRUE when the paper in snapshot is still unchanged since it was taken.
 /proc/paper_document_copy_current(list/snapshot)
 	if (!paper_document_keys(snapshot, list("paper", "paper_loc", "record_reference", "record_json", "record", "legacy", "legacy_json", "metadata", "metadata_json")))
 		return FALSE
@@ -64,6 +68,7 @@
 // Produces an unpublished generic facsimile at null. Preserve the existing
 // press/mail output type for legacy subtypes; do not invent government authority.
 // Caller owns cleanup until its final machine/session/source checks commit.
+/// Creates and returns a copied paper from snapshot, or null when it is stale or too large.
 /proc/paper_document_create_copy(list/snapshot)
 	if (!paper_document_copy_current(snapshot))
 		return null
@@ -98,6 +103,7 @@
 	result.update_icon()
 	return result
 
+/// Returns TRUE when actor with expected_client can still use the copy machine.
 /proc/paper_document_copy_actor_valid(mob/actor, client/expected_client, atom/machine)
 	return istype(actor) && expected_client && actor.client == expected_client && expected_client.mob == actor && !actor.stat && !actor.restrained() && machine && !machine.gc_destroyed && machine.Adjacent(actor)
 

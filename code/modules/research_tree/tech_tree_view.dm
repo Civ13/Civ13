@@ -24,6 +24,7 @@
 	return list()
 
 // Open (or refresh) the tree for H, jumping to node_id when one is given.
+/// Opens the tech tree for H, optionally focused on node_id. Returns TRUE when it was shown.
 /datum/tech_tree_view/proc/show(mob/living/human/H, node_id = "")
 	if (!istype(H) || !H.client || tech_tree_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
 		return FALSE
@@ -45,6 +46,7 @@
 
 // Every live node grouped by tree and layer like the bench screen, each marked
 // known, learnable now, or locked for this character alone.
+/// Returns the tech tree data sent to H's interface, or null when recipe knowledge is off.
 /datum/tech_tree_view/proc/tree_data(mob/living/human/H)
 	if (!map || !map.recipe_knowledge_enabled())
 		return null
