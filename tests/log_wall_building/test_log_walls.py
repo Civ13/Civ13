@@ -6,6 +6,10 @@ import re
 import subprocess
 import sys
 import unittest
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'save_movement'))
+import source_adapter
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/game/objects/covers_types/log_wall_building.dm').read_text(encoding='utf-8')
@@ -26,6 +30,50 @@ def recipe(name):
 
 
 class LogWallTests(unittest.TestCase):
+    def test_head_high_stage_updates_stationary_light(self):
+        update = source_adapter.extract(SOURCE, '/obj/covers/wood_wall/log_build/proc/update_stage')
+        opacity_block = update.split('\n\ticon_state = "[stage_state][state_suffix]"\n', 1)[1]
+        opacity_block = opacity_block.split('\n\tswitch (stage)', 1)[0]
+        turf_source = source_adapter.read('code/modules/lighting/lighting_turf.dm')
+        updates = []
+        invalidations = []
+        env = {
+            'LOG_WALL_LOGS': define('LOG_WALL_LOGS'),
+            'istype': lambda atom: atom is turf,
+            'typed_iter': lambda objects, _kind: objects,
+            'los_invalidate': lambda atom, changed: invalidations.append((atom, changed)),
+        }
+        fields = source_adapter.FIELDS
+        try:
+            source_adapter.FIELDS += ('stage', 'opacity', 'has_opaque_atom', 'affecting_lights')
+            update_opacity = source_adapter.project('/fixture/update()\n' + opacity_block, '/fixture/update',
+                                                    'src', env, method=True)
+            recalc = source_adapter.project(turf_source, '/turf/proc/recalc_atom_opacity',
+                                            'src', env, method=True)
+            reconsider = source_adapter.project(turf_source, '/turf/proc/reconsider_lights',
+                                                'src', env, method=True)
+        finally:
+            source_adapter.FIELDS = fields
+
+        turf = SimpleNamespace(opacity=False, has_opaque_atom=False)
+        wall = SimpleNamespace(loc=turf, stage=2, opacity=False)
+        turf.contents = [wall]
+        turf.affecting_lights = [SimpleNamespace(vis_update=lambda: updates.append(turf.has_opaque_atom))]
+        turf.recalc_atom_opacity = recalc.__get__(turf)
+        turf.reconsider_lights = reconsider.__get__(turf)
+
+        update_opacity(wall)
+        self.assertFalse(wall.opacity)
+        self.assertFalse(turf.has_opaque_atom)
+        self.assertEqual(updates, [])
+        wall.stage = 3
+        update_opacity(wall)
+        update_opacity(wall)
+        self.assertTrue(wall.opacity)
+        self.assertTrue(turf.has_opaque_atom)
+        self.assertEqual(updates, [True])
+        self.assertEqual(invalidations, [(wall, True)])
+
     def test_included_after_wall_types(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
         self.assertLess(dme.index('#include "code\\game\\objects\\covers_types\\cover_walltypes.dm"'),
