@@ -158,7 +158,7 @@ Factions in one nation add their stake together and count as one side.
 1. **Take:** lead the province for **72 hours** in a row.
 2. **Hold:** you keep it until a rival out-stakes you by the same margin for 72 hours. A ranked settlement raises that margin (see below).
 3. **Slip:** if you drop below 6 points from 4 people, leaders are warned and the province is lost after **48 hours** unless you recover. Rebuild destroyed beds and halls quickly.
-4. **Cap:** a side holds at most **3 provinces** of a land. Factions led by the same player count together for this cap.
+4. **Cap:** a side holds at most **3 provinces** of a land. Factions led by the same player count together for this cap. A nation also holds at most **6 provinces** across all lands together.
 5. **Timing:** a take or loss that falls due waits for the province's daily [defence window](#war-and-sieges), so you never lose land in the middle of the night.
 
 Leaders are told whenever their hold slips, recovers, is challenged, taken or lost.
@@ -226,7 +226,7 @@ In the wider world, factions can join into a **nation** with **Nation** on the *
 - **Money:** members can vote to adopt one member's coin as the common money.
 - **Flag:** the leaders of the head faction (or the ruler, under a government with one) choose a national flag under **Nation > National flag**: a charge in one colour on a field of another. Any citizen standing beside a free-standing banner of their faction can choose **Nation > Raise the national flag** to turn it into the nation's flag. **Check Faction List** shows which nation each faction belongs to.
 
-**Why it matters for land:** a nation's factions pool their stake and share the 3-province cap, and treaties decide who may fight over provinces.
+**Why it matters for land:** a nation's factions pool their stake and share the 3-province cap on each land and the 6-province cap across all lands, and treaties decide who may fight over provinces.
 
 **Governments.** Every nation starts as a **confederation** and can switch under **Nation > Government** to a theocracy, monarchy, dictatorship, republic, democracy, merchant league, council of elders, feudal crown, constitutional monarchy or one-party state, each with its own head, elections, size bonus and rules for leaving. Citizens can overthrow any government through a **revolt** petition. See [Nation government](../gamemodes/Civilizations_and_Nomads.md#nation-government).
 
