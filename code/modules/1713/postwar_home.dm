@@ -432,9 +432,10 @@ var/global/list/postwar_air_conditioners
 	var/track_length = 0
 
 // A freshly pressed record carries a song from the catalogue.
+// A restored record keeps its saved track (restore_contract.dm).
 /obj/item/vinyl_record/New()
 	..()
-	if (!track)
+	if (!track && !restoring)
 		set_track(pick(vinyl_record_catalog()))
 
 /obj/item/vinyl_record/proc/set_track(list/entry)
