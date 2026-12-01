@@ -1,12 +1,10 @@
 // Self-only, bounded rendering metadata. This does not refresh or mutate the
 // scene, inspect world objects, or provide a general variable-reader capability.
-/// Returns value as short escaped text for diagnostics, or a placeholder when empty.
 /proc/los_diagnostic_text(value)
 	if(isnull(value))
 		return "(none)"
 	return html_encode(copytext("[value]", 1, 257))
 
-/// Verb: shows the player's own visibility compositor state without changing it.
 /client/verb/visibility_diagnostics()
 	set name = "Visibility Diagnostics"
 	set category = "OOC"

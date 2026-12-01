@@ -1,5 +1,4 @@
 // A copied committed light-mask matrix, not a tree color or visibility decision.
-/// Returns a snapshot of the lighting mask of turf root, or null when lighting is not ready.
 /proc/root_light_mask_snapshot(turf/root, allow_pending = FALSE)
 	if(!root || lighting_startup_in_progress || !created_lighting_corners_and_overlays)
 		return null
@@ -22,7 +21,6 @@
 // Sample the actual four-channel mask texture after applying its matrix. That
 // matrix must never be assigned directly to the unrelated RGB tree texture.
 // A supplied sample is the validated matrix from this synchronous read.
-/// Returns the light colour in hex at turf root as seen by viewer, or null when unavailable.
 /proc/root_light_rgb(turf/root, mob/viewer, allow_pending = FALSE, list/sample = null)
 	if(!CIV13_ROOT_TREE_PRESENTATION || !root || !viewer)
 		return null

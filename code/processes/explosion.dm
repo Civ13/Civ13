@@ -66,7 +66,6 @@
 /process/explosion/reset_current_list()
 	return
 
-/// Carries out an explosion described by data, applying devastation, heavy, light and flash ranges around its epicenter.
 /process/explosion/proc/explosion(var/datum/explosiondata/data)
 	var/turf/epicenter = data.epicenter
 	var/devastation_range = data.devastation_range
@@ -164,7 +163,6 @@
 	if (prob(25))
 		new/obj/effect/fire(epicenter)
 
-/// Runs a recursive explosion of the given power at epicenter, logging it to admins and playing sound.
 /process/explosion/proc/explosion_rec(turf/epicenter, power, sound)
 	if (power <= 0) return
 	epicenter = get_turf(epicenter)
@@ -209,7 +207,6 @@
 
 	explosion_in_progress = FALSE
 
-/// Spreads explosion power from turf s outward in direction, damaging contents and reduced by explosion resistance.
 /process/explosion/proc/explosion_spread(turf/s, power, direction)
 	if (!s || power <= 0)
 		return
@@ -233,7 +230,6 @@
 	T = get_step(s, side_direction)
 	explosion_spread(T, spread_power, side_direction)
 
-/// Adds the explosion described by data to the work queue.
 /process/explosion/proc/queue(var/datum/explosiondata/data)
 	if (!data) return
 	if(islist(work_queue))

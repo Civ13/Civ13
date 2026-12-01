@@ -8,7 +8,6 @@
 // GLASS_BENCH_YIELD pieces from that glass. tests/glass_stone_machines keeps
 // them equal.
 var/global/list/glass_bench_wares = glass_bench_wares_table()
-/// Returns the table of wares the glass bench can make, with their cost values.
 /proc/glass_bench_wares_table()
 	return list(
 	/obj/item/weapon/reagent_containers/food/drinks/drinkingglass = list(2, 25),
@@ -36,7 +35,6 @@ var/global/list/glass_bench_wares = glass_bench_wares_table()
 // Mason's saw cuts: block type = list(blocks in, brick type, bricks out).
 // By hand one stone or marble block is one brick and three sandstone are one.
 var/global/list/masons_saw_cuts = masons_saw_cuts_table()
-/// Returns the table of stone types the mason's saw can cut and what each yields.
 /proc/masons_saw_cuts_table()
 	return list(
 	/obj/item/stack/material/stone = list(1, /obj/item/stack/material/stonebrick, 2),
@@ -67,7 +65,6 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 /obj/structure/workshop_machine/glass_bench/proc/glass_worker_ready(mob/living/human/H, obj/item/stack/material/glass/S, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(H) && worker_ready(H, S) && isturf(H.loc) && Adjacent(H)
 
-/// Returns a name-to-type list of glass bench wares that human H is allowed to craft.
 /proc/glass_bench_choices(mob/living/human/H)
 	var/list/choices = list()
 	for (var/ware in glass_bench_wares)

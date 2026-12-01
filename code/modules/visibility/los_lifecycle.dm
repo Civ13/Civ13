@@ -20,7 +20,6 @@
 
 // Note a transparent mover for a clean viewer; a long queue falls back to one
 // full refresh instead.
-/// Notes that mover A moved so its visibility can be refreshed later, up to a limit.
 /client/proc/los_note_mover(atom/movable/A)
 	if(los_dirty)
 		return
@@ -34,7 +33,6 @@
 
 // Re-decide only the queued movers against one fresh capture. FALSE means the
 // caller must take the full refresh.
-/// Refreshes visibility for the movers noted since the last pass. Returns FALSE when a full refresh is needed.
 /client/proc/los_refresh_pending_movers(datum/los_context/V)
 	var/list/movers = los_pending_movers
 	los_pending_movers = null
@@ -46,7 +44,6 @@
 // animate() changes endpoint vars immediately. Preserve the previous viewport
 // and every still-active endpoint until the declared animation finishes. This
 // is client-owned so rebuilding the HUD/context cannot drop the in-flight sweep.
-/// Prepares the visibility view for a camera pan toward the target over animation_time.
 /client/proc/los_prepare_camera_pan(target_x, target_y, animation_time, previous_view)
 	var/list/old_dimensions = getviewsize(previous_view)
 	var/list/new_dimensions = getviewsize(view)
@@ -73,7 +70,6 @@
 
 // Players can turn the root tree compositor off: it adds several full-screen
 // render passes. Trees then use the existing per-tree fallback presentation.
-/// Returns TRUE when the lit tree compositor is enabled for this client.
 /client/proc/root_tree_compositor_enabled()
 	if(!CIV13_ROOT_TREE_PRESENTATION)
 		return FALSE
@@ -81,7 +77,6 @@
 		return TRUE
 	return is_preference_enabled(/datum/client_preference/root_lit_trees)
 
-/// Turns geometric line of sight on or off for this client and tears down its state when off.
 /client/proc/set_geometric_los(enabled)
 	los_enabled = !!enabled
 	if(!los_enabled)
@@ -94,7 +89,6 @@
 	los_dirty = TRUE
 	los_last_policy = null
 
-/// Creates, updates or retires this client's line of sight state to match its mob and settings.
 /client/proc/reconcile_geometric_los()
 	if(!CIV13_GEOMETRIC_LOS_CORE || !los_enabled || !ishuman(mob))
 		if(los_context)
@@ -214,11 +208,9 @@
 // whole line-of-sight presentation on every bullet step, which was most of the
 // server CPU in a firefight. They are still masked on the viewer's next
 // refresh, and BYOND's own view never shows a tile the viewer cannot see.
-/// Returns TRUE when A, such as a transparent projectile, is exempt from line of sight presentation.
 /proc/los_presentation_exempt(atom/A)
 	return istype(A, /obj/item/projectile) && !A.opacity
 
-/// Marks line of sight state stale after changed was altered, optionally refreshing viewers.
 /proc/los_invalidate(atom/changed, possible_opacity = FALSE, viewer_refresh = FALSE)
 	if(!CIV13_GEOMETRIC_LOS_CORE || !los_active_contexts)
 		return
@@ -254,7 +246,6 @@
 // Transparent player geometry is tile anchored. Before a movement attempt,
 // neither its eye nor its target footprint has changed; failed/offset-only
 // moves must not withdraw tree images or dirty every nearby viewer.
-/// Updates line of sight state after movable A moves.
 /proc/los_invalidate_movement(atom/movable/A)
 	if(!CIV13_GEOMETRIC_LOS_CORE || !A)
 		return
@@ -269,7 +260,6 @@
 // Called after authoritative movement callbacks, before the movement proc
 // returns to a yielding locomotion loop. Native client timing remains tested
 // separately; this avoids intentionally waiting for the next process tick.
-/// Refreshes line of sight for viewer A after it moved, comparing against previous_contexts.
 /proc/los_refresh_moved_viewer(atom/movable/A, force_refresh = FALSE, list/previous_contexts)
 	if(!CIV13_GEOMETRIC_LOS_CORE || !A)
 		return
@@ -349,7 +339,6 @@
 				C.los_note_mover(M)
 			C.reconcile_geometric_los()
 
-/// Returns TRUE when a move between old_turf and new_turf is inside the view of context V.
 /proc/los_movement_affects_context(datum/los_context/V, turf/old_turf, turf/new_turf)
 	if(!V || !V.owner || !V.body)
 		return FALSE

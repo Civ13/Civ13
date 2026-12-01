@@ -84,7 +84,6 @@
 
 	..()	//redirect to hTopic()
 
-/// Counts repeated identical messages from this client and auto-mutes them past the spam limit.
 /client/proc/handle_spam_prevention(var/message, var/mute_type)
 	if (config.automute_on && !holder && last_message == message)
 		last_message_count++
@@ -306,7 +305,6 @@
 // came back as a blank black window (Val, 2026-11-22). Leave it alone when it is
 // already on; turn it on when it is off, and only kick it off and on again
 // when the client says plainly that turning it on did not take.
-/// Turns on hardware graphics mode for this client once the skin has loaded.
 /client/proc/ensure_hardware_graphics()
 	set waitfor = FALSE
 	sleep(5) // let the skin finish loading first
@@ -331,7 +329,6 @@
 	//DISCONNECT//
 	//////////////
 
-/// Records the mouse screen position from the click params.
 /client/proc/UpdateMouseScreenLoc(var/params)
 	var/screen_loc_param = params2list(params)["screen-loc"]
 
@@ -405,11 +402,9 @@
 
 	return ..()
 
-/// Returns this client's database id, an MD5 hash of the ckey.
 /client/proc/getSQL_id()
 	return md5(ckey)
 
-/// Records this client's connection in the player database, unless they are a guest.
 /client/proc/log_to_db()
 	if (IsGuestKey(ckey))
 		return
@@ -447,7 +442,6 @@
 		webhook_send_garbage(ckey, "[ckey] has logged in with a new IP or CID, from [public_address()] with [computer_id].")
 	webhook_send_login(ckey, public_address(), computer_id)
 
-/// Hidden verb restricted to a single account that fixes the database host setting.
 /client/verb/fixdbhost()
 	set hidden = TRUE
 	set name = "fixdbhost"
@@ -465,23 +459,19 @@
 
 //checks if a client is afk
 //3000 frames = 5 minutes
-/// Returns how long the client has been idle when over duration, otherwise FALSE.
 /client/proc/is_afk(duration=3000)
 	if (inactivity > duration)	return inactivity
 	return FALSE
 
 //Checks if the client game window is minimized
-/// Returns TRUE when the main window is minimised.
 /client/proc/is_minimized()
 	return (winget(src, "mainwindow", "is-minimized") == "true")
 
-/// Returns the client's idle time as text in minutes and seconds.
 /client/proc/inactivity2text()
 	var/seconds = inactivity/10
 	return "[round(seconds / 60)] minute\s, [seconds % 60] second\s"
 
 //send resources to the client. It's here in its own proc so we can move it around easily if need be
-/// Sends the interface image files this client needs.
 /client/proc/send_resources()
 
 	getFiles(
@@ -497,11 +487,9 @@
 		//Precache the client with all other assets slowly, so as to not block other browse() calls
 		getFilesSlow(src, asset_cache.cache, register_asset = FALSE)
 
-/// Returns whether this mob may respawn. FALSE by default.
 /mob/proc/MayRespawn()
 	return FALSE
 
-/// Returns whether this client's mob may respawn.
 /client/proc/MayRespawn()
 	if (mob)
 		return mob.MayRespawn()
@@ -509,7 +497,6 @@
 	// Something went wrong, client is usually kicked or transferred to a new mob at this point
 	return FALSE
 
-/// Player verb: opens the character preferences setup window.
 /client/verb/character_setup()
 	set name = "Character Preferences Setup"
 	set category = "OOC"
@@ -517,20 +504,16 @@
 		prefs.ShowChoices(usr)
 
 // for testing
-/// Wrapper that runs winset on this client with the given arguments.
 /client/proc/_winset(arg1, arg2)
 	winset(src, arg1, arg2)
 
-/// Wrapper that runs winget on this client with the given arguments and returns the result.
 /client/proc/_winget(arg1, arg2)
 	return winget(src, arg1, arg2)
 
 // testing
-/// Deletes this client, disconnecting it.
 /client/proc/delme()
 	del src
 
-/// Updates and returns whether this client is active, not an observer and not minimised.
 /client/proc/calculate_is_active_non_observer()
 	is_active_non_observer = (src && mob && !istype(mob, /mob/observer) && !is_minimized())
 	next_calculate_is_active_non_observer = world.time + 600
@@ -543,7 +526,6 @@
 	update_statpanel()
 
 
-/// Player verb: resizes the map pane so the game fills it with no black bars.
 /client/verb/fit_viewport()
 	set name = "Fit Viewport"
 	set category = "OOC"
@@ -593,7 +575,6 @@
 // needs exactly view-width tiles. The stat panel and chat keep at least
 // FIT_VIEWPORT_MIN_RPANE pixels.
 #define FIT_VIEWPORT_MIN_RPANE 200
-/// Returns the map pane width needed to fit the view at the given icon size, or 0 when it cannot be worked out.
 /proc/fit_viewport_width(list/view_size, map_height, icon_size, split_width)
 	if (!length(view_size) || !view_size[2] || !map_height || !split_width)
 		return 0
@@ -612,7 +593,6 @@
 // every reconnect). Every caller asks for a refit through this; only the last
 // request in a short window runs, after the client has had time to lay out.
 /client/var/fit_viewport_token = 0
-/// Schedules a viewport fit shortly after a resize if the fit viewport preference is on.
 /client/proc/fit_viewport_soon()
 	set waitfor = FALSE
 	if (!is_preference_enabled(/datum/client_preference/fit_viewport))
@@ -624,7 +604,6 @@
 
 // Called by the skin when the main window is resized or maximized. Window
 // resizes arrive in bursts, so only the last one in a short window refits.
-/// Hidden verb called by the skin when the window is resized: refits the viewport.
 /client/verb/on_window_resize()
 	set name = "on-window-resize"
 	set hidden = TRUE
@@ -633,7 +612,6 @@
 	fit_viewport_soon()
 
 // Icons menu: change the map icon size, then refit so no bars are left.
-/// Hidden verb called by the skin to set the map icon size. Invalid sizes fall back to automatic.
 /client/verb/set_map_icon_size(size as num)
 	set name = "set-map-icon-size"
 	set hidden = TRUE
