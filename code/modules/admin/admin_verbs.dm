@@ -238,6 +238,8 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/reload_bans,
 //	/client/proc/start_forcelife,
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
+	/client/proc/proc_browser_debug_menu,
 	/client/proc/jumptocoord,
 	/client/proc/dsay,
 	/client/proc/change_time_of_day,
@@ -262,6 +264,7 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 
 var/list/admin_verbs_paranoid_debug = list(
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
 	/client/proc/debug_controller
 	)
 
@@ -320,6 +323,8 @@ var/list/admin_verbs_hideable = admin_verbs_hideable_table()
 	/datum/admins/proc/adjump,
 	/client/proc/cmd_admin_list_open_jobs,
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
+	/client/proc/proc_browser_debug_menu,
 	/client/proc/Debug2,
 	/client/proc/reload_admins,
 	/client/proc/debug_controller,

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Proc Browser</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#f3f4f6;color:#1c1f24;font-family:Verdana,Geneva,sans-serif;font-size:9pt;line-height:1.4;display:flex;flex-direction:column;overflow:hidden}
+code,.n b,.a,.t,h2{font-family:Consolas,"Lucida Console",monospace;font-size:8pt}
+header{background:#fff;border-bottom:1px solid #c9ced6;padding:8px 10px 7px;flex:none}
+h1{margin:0;font-size:11pt;font-weight:bold;overflow-wrap:anywhere}
+#sub{color:#5b6470;margin-top:1px}
+#cnt{color:#5b6470;white-space:nowrap}
+.top{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+.bar{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin-top:7px}
+#q{flex:1 1 180px;min-width:120px;font:inherit;padding:4px 7px;border:1px solid #aab1bc;border-radius:3px;background:#fff;color:inherit}
+#q:focus{outline:2px solid #9db8e8;outline-offset:-1px;border-color:#2a5db0}
+label{white-space:nowrap;cursor:pointer;user-select:none}
+label input{vertical-align:-2px;margin:0 3px 0 0}
+button{font:inherit;padding:3px 9px;border:1px solid #aab1bc;border-radius:3px;background:#eef0f3;color:inherit;cursor:pointer}
+button:hover{background:#e1e5ea}
+#m{background:#2a5db0;border-color:#234f96;color:#fff}
+#m:hover{background:#234f96}
+#list{flex:1;overflow-y:auto;padding:6px 8px 10px}
+.g{margin-bottom:6px;border:1px solid #d3d7de;border-radius:3px;background:#fff;overflow:hidden}
+h2{margin:0;padding:4px 8px;background:#e8ebf0;font-weight:bold;cursor:pointer;display:flex;gap:7px;align-items:center;user-select:none}
+h2:hover{background:#dde2e9}
+h2 i{flex:none;border:4px solid transparent;border-top-color:#5b6470;border-bottom:0;width:0;height:0}
+.c>h2 i{border:4px solid transparent;border-left-color:#5b6470;border-right:0}
+h2 span{overflow-wrap:anywhere}
+h2 em{margin-left:auto;font:normal 8pt Verdana,sans-serif;color:#5b6470;white-space:nowrap}
+h2 small{font:normal 8pt Verdana,sans-serif;color:#5b6470}
+.c>.r{display:none}
+.r{padding:4px 8px 5px 9px;border-top:1px solid #eceef1;border-left:3px solid transparent;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 36px}
+.r:hover{background:#f1f5fc}
+.r.s{background:#dfe9fa;border-left-color:#2a5db0}
+.h{display:none!important}
+.n{display:flex;flex-wrap:wrap;gap:0 7px;align-items:baseline}
+.n b{color:#12357a;overflow-wrap:anywhere}
+.a{color:#7a828d;overflow-wrap:anywhere;margin-left:-7px}
+.d{color:#3d444d}
+.k{font-size:7pt;line-height:1.3;padding:0 4px;border:1px solid #c9a24a;border-radius:2px;background:#fdf3d7;color:#7a5800;text-transform:uppercase}
+.t{margin-left:auto;color:#8a919b}
+.x{margin-top:1px;overflow-wrap:anywhere}
+.x.e{color:#a3a9b2;font-size:8pt;font-style:italic}
+#none{padding:28px 10px;text-align:center;color:#5b6470}
+footer{flex:none;padding:3px 10px;background:#e8ebf0;border-top:1px solid #c9ced6;color:#5b6470;font-size:8pt}
+kbd{font:8pt Consolas,monospace;background:#fff;border:1px solid #c0c5cd;border-radius:2px;padding:0 3px}
+</style>
+</head>
+<body>
+<header>
+<div class="top"><h1 id="ttl"></h1><span id="cnt"></span></div>
+<div id="sub"></div>
+<div class="bar">
+<input id="q" type="text" placeholder="Search name, description, arguments..." autocomplete="off" spellcheck="false">
+<label><input id="od" type="checkbox">Only described</label>
+<label><input id="fl" type="checkbox">Flat A-Z list</label>
+<button id="ca" type="button">Collapse all</button>
+<button id="m" type="button">Call by name...</button>
+</div>
+</header>
+<div id="list" tabindex="-1"></div>
+<footer><kbd>Up</kbd> <kbd>Down</kbd> select - <kbd>Enter</kbd> or click to call - <kbd>Esc</kbd> clear search</footer>
+<script>
+const DATA = /*PROC_BROWSER_DATA*/null;
+const D = DATA || {title:"Airlock (/obj/structure/door/airlock)",subtitle:"Sample data - template preview",mode:"procs",manual:"#manual",group_label:"Defined on",rows:[
+{n:"open",d:"",t:"/obj/structure/door",k:"proc",a:"forced = FALSE, mob/user",x:"Opens the door, playing its sound and animation.",h:"#open"},
+{n:"close",d:"",t:"/obj/structure/door",k:"proc",a:"forced = FALSE",x:"Closes the door unless something blocks the doorway.",h:"#close"},
+{n:"toggle_lock",d:"Toggle Lock",t:"/obj/structure/door",k:"verb",a:"",x:"",h:"#lock"},
+{n:"take_damage",d:"",t:"/obj/structure",k:"proc",a:"amount, damtype",x:"",h:"#dmg"},
+{n:"forceMove",d:"",t:"/atom/movable",k:"proc",a:"atom/destination",x:"Moves the atom without any movement checks.",h:"#fm"},
+{n:"examine",d:"Examine",t:"/atom",k:"verb",a:"mob/user",x:"",h:"#ex"}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const R = Array.isArray(D.rows) ? D.rows : [];
+const noun = D.mode == "verbs" ? "verb" : "proc";
+const plural = n => n + " " + noun + (n == 1 ? "" : "s");
+const byName = (a, b) => a.n < b.n ? -1 : a.n > b.n ? 1 : 0;
+const collapsed = new Set();
+let G = [], vis = [], sel = null, described = 0;
+
+R.forEach((r, i) => {
+	r.i = i;
+	r.u = r.a == null; // arguments unknown: the proc has no index entry yet
+	for (const f of ["n", "d", "t", "a", "x", "h"]) r[f] = r[f] == null ? "" : String(r[f]);
+	r.q = (r.n + "\n" + r.d + "\n" + r.x + "\n" + r.a).toLowerCase();
+	if (r.x) described++;
+});
+
+function rowHtml(r, flat) {
+	return '<div class="r" data-i="' + r.i + '"><div class="n"><b>' + esc(r.n) + '</b>' + (r.u ? '' : '<span class="a">(' + esc(r.a) + ')</span>')
+		+ (r.k == "verb" ? '<span class="k">verb</span>' : '')
+		+ (r.d && r.d != r.n ? '<span class="d">' + esc(r.d) + '</span>' : '')
+		+ (flat && r.t ? '<span class="t">' + esc(r.t) + '</span>' : '')
+		+ '</div><div class="x' + (r.x ? '">' + esc(r.x) : ' e">No description yet') + '</div></div>';
+}
+
+function build() {
+	const flat = $("fl").checked;
+	let groups = [];
+	if (flat) groups = [["", R.slice()]];
+	else {
+		const m = new Map();
+		for (const r of R) { let a = m.get(r.t); if (!a) m.set(r.t, a = []); a.push(r); }
+		groups = [...m];
+		if (D.mode == "verbs") groups.sort((a, b) => a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1);
+	}
+	const heads = !flat && !(groups.length == 1 && !groups[0][0]);
+	$("ca").style.display = heads ? "" : "none";
+	const out = [];
+	for (const [name, rows] of groups) {
+		rows.sort(byName);
+		out.push('<div class="g' + (heads && collapsed.has(name) ? ' c' : '') + '">');
+		if (heads) out.push('<h2 title="' + esc(D.group_label || "Group") + '"><i></i><span>' + (name ? esc(name) : '<small>(none)</small>') + '</span><em></em></h2>');
+		for (const r of rows) out.push(rowHtml(r, flat));
+		out.push('</div>');
+	}
+	out.push('<div id="none" class="h"></div>');
+	const list = $("list");
+	list.innerHTML = out.join("");
+	G = [];
+	[...list.querySelectorAll(".g")].forEach((el, gi) => {
+		const rows = [...el.getElementsByClassName("r")];
+		rows.forEach(e => { e.r = R[e.dataset.i]; e.on = true; });
+		G.push({el, name: groups[gi][0], em: el.querySelector("em"), rows});
+	});
+	sel = null;
+	filter();
+}
+
+function filter() {
+	const terms = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+	const only = $("od").checked;
+	let shown = 0;
+	vis = [];
+	for (const g of G) {
+		let n = 0;
+		const open = !g.el.classList.contains("c");
+		for (const e of g.rows) {
+			const r = e.r;
+			let ok = !only || !!r.x;
+			for (let i = 0; ok && i < terms.length; i++) ok = r.q.includes(terms[i]);
+			if (ok != e.on) { e.on = ok; e.classList.toggle("h", !ok); }
+			if (ok) { n++; if (open) vis.push(e); }
+		}
+		shown += n;
+		g.el.classList.toggle("h", !n);
+		if (g.em) g.em.textContent = n == g.rows.length ? n : n + " of " + g.rows.length;
+	}
+	$("cnt").textContent = (shown == R.length ? "" : shown + " of ") + plural(R.length) + ", " + described + " described";
+	const none = $("none");
+	none.classList.toggle("h", shown > 0);
+	none.textContent = R.length ? "No " + noun + "s match this filter." : "Nothing to show.";
+	$("ca").textContent = G.some(g => !g.el.classList.contains("c")) ? "Collapse all" : "Expand all";
+	if (!sel || !vis.includes(sel)) select(terms.length && vis.length ? vis[0] : null);
+}
+
+function select(e, scroll) {
+	if (sel) sel.classList.remove("s");
+	sel = e;
+	if (e) { e.classList.add("s"); if (scroll) e.scrollIntoView({block: "nearest"}); }
+}
+function go(e) { if (e && e.r.h) window.location.href = e.r.h; }
+function setCollapsed(g, c) {
+	g.el.classList.toggle("c", c);
+	if (c) collapsed.add(g.name); else collapsed.delete(g.name);
+}
+
+let timer = 0;
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(filter, R.length > 1500 ? 140 : 30); });
+$("od").addEventListener("change", () => { filter(); $("q").focus(); });
+$("fl").addEventListener("change", () => { build(); $("q").focus(); });
+$("ca").addEventListener("click", () => {
+	const c = G.some(g => !g.el.classList.contains("c"));
+	G.forEach(g => setCollapsed(g, c));
+	filter();
+});
+$("list").addEventListener("click", ev => {
+	const h = ev.target.closest("h2");
+	if (h) {
+		const g = G.find(x => x.el == h.parentNode);
+		setCollapsed(g, !g.el.classList.contains("c"));
+		return filter();
+	}
+	const e = ev.target.closest(".r");
+	if (e) { select(e); go(e); }
+});
+document.addEventListener("keydown", ev => {
+	const k = ev.key, tag = ev.target.tagName, inQ = ev.target.id == "q";
+	if (k == "ArrowDown" || k == "ArrowUp" || k == "PageDown" || k == "PageUp") {
+		if (!vis.length) return;
+		const step = (k.startsWith("Page") ? 10 : 1) * (k.endsWith("Down") ? 1 : -1);
+		let i = vis.indexOf(sel);
+		i = i < 0 ? (step > 0 ? 0 : vis.length - 1) : Math.max(0, Math.min(vis.length - 1, i + step));
+		select(vis[i], true);
+		ev.preventDefault();
+	} else if (k == "Enter") {
+		if (tag == "BUTTON" || (tag == "INPUT" && !inQ)) return;
+		clearTimeout(timer); filter();
+		go(sel);
+		ev.preventDefault();
+	} else if (k == "Escape") {
+		if ($("q").value) { $("q").value = ""; filter(); }
+		$("q").focus();
+	} else if (!inQ && k.length == 1 && !ev.ctrlKey && !ev.altKey && !ev.metaKey && tag != "INPUT") {
+		$("q").focus();
+	}
+});
+
+$("ttl").textContent = D.title || "Proc Browser";
+$("sub").textContent = D.subtitle || "";
+document.title = D.title || "Proc Browser";
+if (D.manual) $("m").addEventListener("click", () => { window.location.href = D.manual; });
+else $("m").style.display = "none";
+build();
+$("q").focus();
+</script>
+</body>
+</html>
