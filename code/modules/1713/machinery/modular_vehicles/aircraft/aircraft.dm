@@ -280,8 +280,9 @@ var/global/list/airborne_aircraft = list()
 
 /obj/structure/vehicleparts/axis/aircraft/proc/try_takeoff()
 	// A tow line keeps it on the ground; the roll starts over, so the
-	// warning repeats once per takeoff distance, not every tile.
-	if (tow_in || tow_out)
+	// warning repeats once per takeoff distance, not every tile. A glider on
+	// the line lifts off with its tug (aircraft_glider.dm).
+	if ((tow_in || tow_out) && !glider_tow_takeoff_allowed())
 		pilot_message(SPAN_WARNING("A tow line still holds the plane to the ground. Cast it off before taking off."))
 		runway_roll = 0
 		return FALSE
@@ -305,6 +306,8 @@ var/global/list/airborne_aircraft = list()
 	runway_roll = 0
 	set_flight_state(AIRCRAFT_LOW)
 	visible_message(SPAN_NOTICE("\The [src] lifts off the ground and climbs into the air."))
+	if (tow_out)
+		lift_towed_glider()
 	return TRUE
 
 // What the pilot still has to do before the wheels leave the ground. Takeoff
@@ -480,13 +483,18 @@ var/global/list/airborne_aircraft = list()
 		addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 		return
 	burn_flight_fuel()
+	// A glider on a tow line keeps its tug's height (aircraft_glider.dm).
+	towed_flight_tick()
+	if (QDELETED(src) || !airborne())
+		flight_watching = FALSE
+		return
 	note_field_work(driver, "flight")
 	// A coupled ILS approach holds the centreline (aircraft_ils.dm).
 	ils_watch_tick()
 	if (QDELETED(src) || !airborne())
 		flight_watching = FALSE
 		return
-	if (!moving || edge_blocked || currentspeed < stall_gear || !check_engine())
+	if (losing_lift())
 		stall_seconds++
 		if (stall_seconds == 1)
 			pilot_message(SPAN_DANGER("The aircraft is losing lift! Throttle up!"))
