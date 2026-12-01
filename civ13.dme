@@ -1998,6 +1998,7 @@
 #include "code\modules\naval\airship_edge_approach.dm"
 #include "code\modules\naval\gas_works.dm"
 #include "code\modules\naval\airship_yard.dm"
+#include "code\modules\naval\captain_view.dm"
 #include "code\modules\naval\carrier.dm"
 #include "code\modules\naval\craft_chart.dm"
 #include "code\modules\naval\craft_grapple.dm"
