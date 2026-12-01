@@ -187,7 +187,7 @@ var/global/list/magic_tie_index = list()
 /mob/living/human/proc/magic_tie_target(atom/A)
 	var/obj/repo = magic_repo_find(magic_tie_repo)
 	magic_tie_repo = null
-	if (!repo || repo.magic_repo_dormant() || !(repo.magic_repo_id in magic_registered_repos) || repo.magic_repo_deity != divine_book_key(divine_patron))
+	if (!repo || repo.magic_repo_dormant() || !(repo.magic_repo_id in magic_registered_repos) || repo.magic_repo_deity != divine_book_key(divine_patron) || taboo_shunned()) // taboo_stain.dm
 		to_chat(src, SPAN_NOTICE("Nothing takes hold."))
 		return FALSE
 	if (A == src || (istype(A, /obj) && A:magic_repo_id))

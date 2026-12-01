@@ -48,11 +48,15 @@
 // Pays for one power: the Hoard when Burn the hoard is held and it has enough,
 // otherwise the body. FALSE when neither can.
 /mob/living/human/proc/taboo_can_pay()
+	if (taboo_unnamed()) // taboo_stain.dm: Name no god
+		return TRUE
 	if (taboo_has("fire", 3) && taboo_hoard >= TABOO_HOARD_USE)
 		return TRUE
 	return !islist(stats["stamina"]) || stats["stamina"][1] >= stats["stamina"][2] * 0.2
 
 /mob/living/human/proc/taboo_pay()
+	if (taboo_unnamed())
+		return
 	if (taboo_has("fire", 3) && taboo_hoard >= TABOO_HOARD_USE)
 		taboo_hoard -= TABOO_HOARD_USE
 		return

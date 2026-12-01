@@ -132,6 +132,8 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 /proc/ward_refill(obj/repo, amount, source, mob/living/human/by = null)
 	if (!istype(repo) || QDELETED(repo) || !isnum(amount) || amount <= 0 || !istext(source))
 		return 0
+	if (istype(by))
+		amount *= by.taboo_feed_mult() // taboo_stain.dm: half for the stained
 	repo.magic_repo_tick() // repository_tiers.dm
 	if (repo.magic_repo_dormant())
 		return 0
@@ -494,7 +496,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 
 /mob/living/human/proc/magic_tie_to(obj/O)
 	var/key = magic_key()
-	if (!magic_allowed() || !O.magic_repo_finished() || divine_book_key(divine_patron) != O.magic_repo_deity || (islist(O.magic_repo_barred) && (key in O.magic_repo_barred)))
+	if (!magic_allowed() || !O.magic_repo_finished() || divine_book_key(divine_patron) != O.magic_repo_deity || (islist(O.magic_repo_barred) && (key in O.magic_repo_barred)) || (taboo_shunned() && !(key in O.magic_repo_registrants)))
 		to_chat(src, SPAN_NOTICE("Nothing takes hold."))
 		return FALSE
 	if (!islist(O.magic_repo_registrants))

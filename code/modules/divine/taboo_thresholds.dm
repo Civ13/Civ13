@@ -140,7 +140,7 @@ var/global/list/taboo_stances = null
 // Called from divine_rested() (covenant.dm): a quiet word, never a prompt.
 /mob/living/human/proc/taboo_rested()
 	var/list/ready = taboo_ready_thresholds()
-	var/news = FALSE
+	var/news = taboo_unspoken_ready() && !(islist(taboo_refused) && ("unspoken" in taboo_refused)) // taboo_stain.dm
 	for (var/path in ready)
 		if (!(taboo_node_id(path, ready[path]) in taboo_refused))
 			news = TRUE
