@@ -456,6 +456,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	processes.civ_radio_relay = src
 
 /process/civ_radio_relay/var/since_heartbeat = CIV_RELAY_HEARTBEAT
+/process/civ_radio_relay/var/legacy_inbox_until = 0
 
 /process/civ_radio_relay/fire()
 	if (!transfer_bridge.enabled())
@@ -466,17 +467,26 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/list/envelope = civ_relay_outbound_queue[1]
 		civ_relay_outbound_queue.Cut(1, 2)
 		transfer_bridge.request("/radio/send", list("envelope" = envelope))
-	// Group-wide OOC rides the same agent and needs no relay station.
-	region_ooc_tick()
-	// Group-wide admin chat rides it too, in its own ring (region_asay.dm).
-	region_asay_tick()
-	// Admin announcements to every region's players (region_announce.dm).
-	region_announce_tick()
+	// Group-wide chat and announcements do not require a radio relay.
+	var/list/channels = list()
+	if (region_ooc_tick())
+		channels += "ooc"
+	if (region_asay_tick())
+		channels += "asay"
+	if (region_announce_tick())
+		channels += "announce"
+	var/list/on_air = civ_relay_on_air_list()
+	if (on_air.len)
+		channels += "radio"
+	else if (subsea_interconnector_listening())
+		// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
+		channels += "radio"
+	if (length(channels))
+		poll_message_inboxes(channels)
 	// Shared player records (shared_player_records.dm).
 	shared_records.tick()
 	// Orbital strikes aimed at this world (orbit_artillery.dm).
 	orbit_artillery_tick()
-	var/list/on_air = civ_relay_on_air_list()
 	since_heartbeat += 10
 	if (since_heartbeat >= CIV_RELAY_HEARTBEAT)
 		since_heartbeat = 0
@@ -487,16 +497,40 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/list/answer = transfer_bridge.request("/radio/status", list())
 		if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
 			civ_relay_peer_links = answer["result"]["peers"]
-	if (!on_air.len)
-		// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
-		if (!subsea_interconnector_listening())
+
+/process/civ_radio_relay/proc/poll_message_inboxes(list/channels)
+	if (world.time >= legacy_inbox_until)
+		var/list/http_meta = list()
+		var/list/answer = transfer_bridge.request("/messages/inbox", list("channels" = channels), http_meta)
+		if (islist(answer) && answer["ok"] && islist(answer["result"]))
+			var/list/inboxes = answer["result"]
+			for (var/channel in channels)
+				take_message_inbox(channel, inboxes[channel])
 			return
-	var/list/answer = transfer_bridge.request("/radio/inbox", list())
-	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]))
-		return
-	var/list/envelopes = answer["result"]["envelopes"]
+		// Only fall back after a definite missing route. A timeout may have
+		// consumed the batch, and must not trigger extra destructive reads.
+		if (http_meta["status"] != 404)
+			return
+		legacy_inbox_until = world.time + 60 SECONDS
+	for (var/channel in channels)
+		var/list/answer = transfer_bridge.request("/[channel]/inbox", list())
+		if (islist(answer) && answer["ok"] && islist(answer["result"]))
+			take_message_inbox(channel, answer["result"]["envelopes"])
+
+/process/civ_radio_relay/proc/take_message_inbox(channel, list/envelopes)
 	if (!islist(envelopes))
 		return
+	switch (channel)
+		if ("ooc")
+			return region_ooc_take_inbox(envelopes)
+		if ("asay")
+			return region_asay_take_inbox(envelopes)
+		if ("announce")
+			return region_announce_take_inbox(envelopes)
+		if ("radio")
+			return take_radio_inbox(envelopes)
+
+/process/civ_radio_relay/proc/take_radio_inbox(list/envelopes)
 	var/count = 0
 	for (var/list/envelope in envelopes)
 		if (++count > 50)

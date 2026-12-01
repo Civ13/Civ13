@@ -83,16 +83,17 @@ class RegionAsay(unittest.TestCase):
     def test_own_agent_routes_never_the_ooc_ring(self):
         exchange = proc(ASAY, '/proc/region_asay_exchange')
         self.assertIn('"/asay/send"', exchange)
-        self.assertIn('"/asay/inbox"', exchange)
+        self.assertIn('return TRUE', exchange)
+        self.assertIn('region_asay_receive(envelope)', proc(ASAY, '/proc/region_asay_take_inbox'))
         self.assertNotIn('/ooc/', ASAY)
         self.assertNotIn('region_ooc_outbound', ASAY)
         self.assertLess(exchange.index('REGION_ASAY_MAX_AGE'), exchange.index('"/asay/send"'))
-        self.assertLess(exchange.index('region_asay_next_poll'), exchange.index('"/asay/inbox"'))
+        self.assertLess(exchange.index('region_asay_next_poll'), exchange.index('return TRUE'))
         tick = proc(ASAY, '/proc/region_asay_tick')
         self.assertLess(tick.index('if (region_asay_busy)'), tick.index('region_asay_exchange()'))
         self.assertLess(tick.index('region_asay_outbound_queue.Cut()'), tick.index('if (!region_ooc_enabled())'))
         fire = proc(read('code/modules/1713/radio_relay.dm'), '/process/civ_radio_relay/fire')
-        self.assertLess(fire.index('region_asay_tick()'), fire.index('if (!on_air.len)'))
+        self.assertLess(fire.index('region_asay_tick()'), fire.index('if (on_air.len)'))
 
     def test_receive_checks_then_posts_once_and_shows_to_admins(self):
         receive = proc(ASAY, '/proc/region_asay_receive')
@@ -124,7 +125,7 @@ class RegionAnnounce(unittest.TestCase):
         self.assertEqual(verbs.count('/datum/admins/proc/announce,'),
                          verbs.count('/datum/admins/proc/announce_all_regions,'))
         fire = proc(read('code/modules/1713/radio_relay.dm'), '/process/civ_radio_relay/fire')
-        self.assertLess(fire.index('region_announce_tick()'), fire.index('if (!on_air.len)'))
+        self.assertLess(fire.index('region_announce_tick()'), fire.index('if (on_air.len)'))
 
     def test_both_verbs_share_the_announce_style(self):
         show = proc(ANNOUNCE, '/proc/admin_announce_show')
@@ -142,7 +143,8 @@ class RegionAnnounce(unittest.TestCase):
     def test_own_ring_and_receive_refuses_markup(self):
         exchange = proc(ANNOUNCE, '/proc/region_announce_exchange')
         self.assertIn('"/announce/send"', exchange)
-        self.assertIn('"/announce/inbox"', exchange)
+        self.assertIn('return TRUE', exchange)
+        self.assertIn('region_announce_receive(envelope)', proc(ANNOUNCE, '/proc/region_announce_take_inbox'))
         for other in ('/ooc/', '/asay/', 'region_ooc_outbound', 'region_asay_outbound'):
             self.assertNotIn(other, ANNOUNCE)
         # A silent agent keeps the announcement queued until it is too old.
