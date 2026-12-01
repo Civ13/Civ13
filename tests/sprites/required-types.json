@@ -166,5 +166,6 @@
   "/obj/structure/pot/field_kitchen",
   "/obj/structure/gene_lab",
   "/obj/item/gene_gun",
-  "/obj/item/gene_cartridge"
+  "/obj/item/gene_cartridge",
+  "/obj/item/weapon/branding_iron"
 ]

@@ -228,8 +228,11 @@
 		if (!(pick_court in court_names))
 			return
 		court = court_names[pick_court]
-	var/list/people = justice_people(7)
 	var/list/R = map.justice_record(court)
+	if (islist(R["outlaws"][plaintiff]))
+		to_chat(src, SPAN_WARNING("An outlaw of [justice_court_name(court)] cannot sue before it."))
+		return
+	var/list/people = justice_people(7)
 	for (var/key in list("warrants", "outlaws", "fines"))
 		for (var/account in R[key])
 			if (!(R[key][account][1] in people))

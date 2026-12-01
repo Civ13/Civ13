@@ -102,6 +102,7 @@
 
 // One minute of play for everyone in or just out of custody (accolades_tick()).
 /proc/justice_custody_tick()
+	justice_binding_tick() // faction_binding.dm
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.justice_custody_left <= 0 && H.justice_custody_over < 0)
 			continue
@@ -169,10 +170,10 @@
 			continue
 		var/account = faction_roster_account(M)
 		var/list/R = map.justice_record(faction)
-		if (account && islist(R["warrants"][account]))
+		if (account && (islist(R["warrants"][account]) || justice_outlaw_at(M, get_turf(M)) == faction)) // outlaws and overstaying exiles: faction_binding.dm
 			people[M.real_name] = M
 	if (!people.len)
-		to_chat(src, SPAN_NOTICE("Restrain someone your court has a warrant for, and stand beside them."))
+		to_chat(src, SPAN_NOTICE("Restrain someone your court has a warrant for, or its outlaw on its land, and stand beside them."))
 		return
 	var/pick = WWinput(src, "Take whom into holding to await a hearing? At most [CUSTODY_HOLD_MINUTES] minutes of their play.", "Custody", "Cancel", people + "Cancel")
 	if (!(pick in people))

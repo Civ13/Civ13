@@ -138,6 +138,26 @@ their own jails with ordinary doors, locks and restraints; the court says how lo
   after it, is reported to staff as possible unlawful detention.
 - The character slot switch refuses a body that is lawfully held.
 
+## Binding effects (`code/game/mob/groups/faction_binding.dm`)
+
+Every effect holds only where the court binds (`justice_courts_at()`), never a whole land.
+
+- **Exile** (1-7 days): the account cannot claim a bed there, a bed there gives no province stake,
+  the exiling faction's doors refuse it whatever papers it carries, and it cannot build or set up a
+  stall there. An exile who enters is told to leave within a minute; still there after a minute of
+  play, they count as an outlaw there until they leave. No invisible walls.
+- **Outlawry:** an outlaw cannot bring a suit before that court. Outlaws, and exiles who stayed,
+  can be taken into custody on the court's land without a warrant. A judge may **Post a bounty**
+  from coins in hand (players' own money only); whoever brings the outlaw in alive and restrained
+  to the court's gavel block claims it (Court Summons > Claim a bounty) and the outlaw is put in
+  holding. A pardon ends the outlawry and the bounty.
+- **Brand:** a criminal law may allow it. The convict must be present and the judge must know iron
+  smithing and hold a hot branding iron (iron, tools; heat it with a lit torch, flame or a lit open
+  oven; it stays hot 3 minutes). The brand stays on that body; the account also carries the court's
+  mark for 14 days, seen on examine by the court's members and citizens only.
+- **Fines:** a fine needs the judge to know bronze working (metal coinage). A fine unpaid 3 days
+  after it was set becomes a warrant ("an unpaid fine"), at most one per 3 days.
+
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
 someone else.
@@ -147,5 +167,6 @@ The gavel block and gavel hammer are now craftable (1 wood each, paper & printin
 ## Saved state
 
 `map.faction_recruitment["justice"]`: court (faction, or `nation:<id>`) -> laws (rows), allowance,
-proposals, allowance_request, warrants, outlaws, fines, record.
+proposals, allowance_request, warrants, outlaws, fines, record, exiles, marks (account -> name,
+charge, until), bounties (account -> name, silver, posted by), fine_due (account -> realtime).
 Renamed through `faction_roster_rename()` and cleaned by `faction_roster_normalize()`.

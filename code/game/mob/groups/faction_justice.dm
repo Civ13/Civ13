@@ -42,7 +42,7 @@
 	if (!islist(R))
 		R = list()
 		S[faction] = R
-	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish"))
+	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due"))
 		if (!islist(R[key]))
 			R[key] = list()
 	return R
@@ -58,6 +58,7 @@
 		justice_laws_normalize(R) // faction_law_books.dm
 		justice_cases_normalize(R) // faction_court_cases.dm
 		justice_civil_normalize(R) // faction_civil.dm
+		justice_binding_normalize(R) // faction_binding.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -178,7 +179,7 @@
 /obj/map_metadata/proc/justice_pardon(faction, account, judge)
 	var/list/R = justice_record(faction)
 	var/name = null
-	for (var/key in list("warrants", "outlaws", "fines", "exiles"))
+	for (var/key in list("warrants", "outlaws", "fines", "exiles", "bounties", "marks"))
 		var/list/row = R[key][account]
 		if (islist(row))
 			name = row[1]
@@ -226,6 +227,10 @@
 	if (user && user != src)
 		for (var/line in justice_examine_lines(src))
 			to_chat(user, SPAN_WARNING(line))
+		var/mob/living/human/viewer = user
+		if (istype(viewer))
+			for (var/line in justice_mark_lines(src, viewer)) // faction_binding.dm
+				to_chat(user, SPAN_WARNING(line))
 		var/custody = justice_custody_examine_line(src) // faction_custody.dm
 		if (custody)
 			to_chat(user, SPAN_NOTICE(custody))
@@ -282,14 +287,14 @@
 	if (nation_law)
 		choices += "Nation laws"
 	if (judge)
-		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon")
+		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
 	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")) && !justice_can_enact(faction, src, "criminal"))
 		return
-	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon")) && !justice_can_judge(faction, src, "criminal"))
+	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")) && !justice_can_judge(faction, src, "criminal"))
 		return
 	var/list/R = map.justice_record(faction)
 	switch (choice)
@@ -335,6 +340,8 @@
 			justice_sign_warrant(faction)
 		if ("Hear a case")
 			justice_hold_hearing(faction)
+		if ("Post a bounty")
+			justice_post_bounty(faction) // faction_binding.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))

@@ -19,9 +19,6 @@
 #define PAPERS_OPEN_MAX 200
 #define PAPERS_PASS_DAYS_MAX 30
 #define PAPERS_DAY 864000
-#define PAPERS_ADMIT_MEMBERS 0
-#define PAPERS_ADMIT_CITIZENS 1
-#define PAPERS_ADMIT_PASSES 2
 
 var/global/list/faction_paper_items = list()
 // Kinds of papers and what they are called. Permits are in faction_permits.dm.
