@@ -1930,6 +1930,7 @@
 #include "code\modules\persistence\region_gateway_room.dm"
 #include "code\modules\persistence\region_gateway_room_painting.dm"
 #include "code\modules\persistence\region_gateway_room_page.dm"
+#include "code\modules\persistence\region_gateway_wake.dm"
 #include "code\modules\persistence\region_trails.dm"
 #include "code\modules\persistence\region_admin_send.dm"
 #include "code\modules\persistence\travel_hold.dm"
