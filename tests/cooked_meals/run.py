@@ -28,9 +28,15 @@ def source_for(control):
     source = (ROOT / CORE).read_text(encoding='utf-8')
     if control:
         old, new, _ = CONTROLS[control]
-        if source.count(old) != 1:
-            raise RuntimeError('Mutation target missing or ambiguous')
-        source = source.replace(old, new, 1)
+        replacements = [(old, new)]
+        if control == 'persistence':
+            # The generic persistence filter also skips declared tmp fields.
+            # Disable both guards in the mutant so the lock can enter the save.
+            replacements.append(('var/tmp/meal_cooking = FALSE', 'var/meal_cooking = FALSE'))
+        for old, new in replacements:
+            if source.count(old) != 1:
+                raise RuntimeError(f'Mutation target missing or ambiguous: {old!r}')
+            source = source.replace(old, new, 1)
     return source
 
 
