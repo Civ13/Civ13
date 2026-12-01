@@ -2618,6 +2618,9 @@ RECIPE: /material/wood/soft/,salting container,/obj/structure/salting_container,
 RECIPE: /material/wood/soft/,small mill,/obj/structure/mill,4,90,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,dehydrator,/obj/structure/dehydrator,5,110,1,1,economy & production,4,0,0,8,null
 RECIPE: /material/wood/soft/,loom,/obj/structure/loom,8,150,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning wheel,/obj/structure/spinning,6,120,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning jenny,/obj/structure/spinning/jenny,12,180,1,1,economy & production,24,0,0,8,null
+RECIPE: /material/wood/soft/,cotton gin,/obj/structure/cotton_gin,8,150,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,silkworm tray,/obj/structure/silkworm_tray,4,80,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,finishing pot,/obj/item/weapon/reagent_containers/glass/finishing_pot,2,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,retting trough,/obj/structure/converter/retting_trough,8,150,1,1,economy & production,19,0,0,8,null

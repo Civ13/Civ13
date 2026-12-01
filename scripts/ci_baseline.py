@@ -1867,6 +1867,12 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Spinning wheel, jenny and cotton gin (the native probe is tests/spinning/probe.dm).
+    'spinning': {'files': ('tests/spinning/test_source.py',),
+        'paths': ('tests/spinning/',), 'shared_paths': (
+            'code/modules/1713/spinning.dm', 'code/modules/1713/production.dm',
+            'code/modules/1713/hopper_machines.dm', 'icons/obj/spinning.dmi',
+            'tests/sprites/create_spinning.py')},
     # Banks: deposits, loans and marine insurance (the native probe is tests/banking/probe.dm).
     'banking': {'files': ('tests/banking/test_source.py',),
         'paths': ('tests/banking/',), 'shared_paths': (
