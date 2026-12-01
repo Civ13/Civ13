@@ -13,7 +13,7 @@ SUB = (ROOT / 'code/modules/naval/sub_draught.dm').read_text(encoding='utf-8')
 LOAD = (ROOT / 'code/modules/naval/hull_load.dm').read_text(encoding='utf-8')
 
 # What the draught calls a material, as the recipe file names it.
-MATERIALS = {'wood': ('/material/wood/soft/', '/material/wood/'), 'steel': ('/material/steel/',), 'iron': ('/material/iron/',)}
+MATERIALS = {'wood': ('/material/wood/soft/', '/material/wood/'), 'steel': ('/material/steel/',), 'iron': ('/material/iron/',), 'electronics': ('/material/electronics/',)}
 # A floor or piece whose recipe makes something else first: the floor cover
 # item lays the plank floor, and a plank wall is a wall frame and 4 planks.
 RECIPE_PATH = {

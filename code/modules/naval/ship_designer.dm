@@ -97,6 +97,16 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_LD_2.png" = 'icons/ship_designer/piece_LD_2.png',
 	"shipd_piece_LD_4.png" = 'icons/ship_designer/piece_LD_4.png',
 	"shipd_piece_LD_8.png" = 'icons/ship_designer/piece_LD_8.png',
+	"shipd_piece_BT.png" = 'icons/ship_designer/piece_BT.png',
+	"shipd_piece_DV_1.png" = 'icons/ship_designer/piece_DV_1.png',
+	"shipd_piece_DV_2.png" = 'icons/ship_designer/piece_DV_2.png',
+	"shipd_piece_DV_4.png" = 'icons/ship_designer/piece_DV_4.png',
+	"shipd_piece_DV_8.png" = 'icons/ship_designer/piece_DV_8.png',
+	"shipd_piece_SB.png" = 'icons/ship_designer/piece_SB.png',
+	"shipd_piece_CR_1.png" = 'icons/ship_designer/piece_CR_1.png',
+	"shipd_piece_CR_2.png" = 'icons/ship_designer/piece_CR_2.png',
+	"shipd_piece_CR_4.png" = 'icons/ship_designer/piece_CR_4.png',
+	"shipd_piece_CR_8.png" = 'icons/ship_designer/piece_CR_8.png',
 	"shipd_piece_X.png" = 'icons/ship_designer/piece_X.png',
 	"shipd_piece_S.png" = 'icons/ship_designer/piece_S.png',
 )
@@ -283,11 +293,12 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /proc/ship_designer_groups_table()
 	return list(
 	"Steering and drive" = list("O", "T", "M", "N", "J", "R", "E"),
-	"Gear" = list("K", "A", "P", "Q", "U", "C", "B"),
+	"Gear" = list("K", "A", "P", "Q", "U", "C", "B", "CR"),
 	"Arms" = list("H", "Z", "L"),
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
+	"Diving" = list("BT", "DV", "SB"),
 )
 
 /proc/ship_designer_group(key)

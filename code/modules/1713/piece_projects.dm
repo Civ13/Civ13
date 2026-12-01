@@ -98,6 +98,8 @@
 		return "rope"
 	if (istype(I, /obj/item/stack/cable_coil))
 		return "cable"
+	if (istype(I, /obj/item/stack/material/electronics))
+		return "electronics"
 	if (is_cloth_sheet(I))
 		return "cloth"
 	return null
@@ -151,6 +153,8 @@
 			return /obj/item/stack/material/rope
 		if ("cable")
 			return /obj/item/stack/cable_coil
+		if ("electronics")
+			return /obj/item/stack/material/electronics
 		if ("cloth")
 			return /obj/item/stack/material/cloth
 	return null
