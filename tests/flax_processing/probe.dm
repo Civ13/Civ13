@@ -23,9 +23,6 @@
 	species = new /datum/species/human
 	body_build = new /datum/body_build
 
-/mob/living/human/flax_tester/religion_check()
-	return "none"
-
 /obj/map_metadata/flax_tester/New()
 	return
 

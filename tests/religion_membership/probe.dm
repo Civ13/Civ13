@@ -64,30 +64,64 @@ var/religion_probe_runtime_error = FALSE
 	religion_probe_check(H.complete_religion_founding("New Creed", "Combat", "Shamans", "Star", "#000000", "#FFFFFF") && H.religion == "New Creed" && H.religious_leader, "an available name can be registered")
 	var/mob/living/human/religion_probe/J = new(locate(1, 1, 1))
 	religion_probe_check(!J.complete_religion_founding("New Creed", "Production", "Priests", "Cross", "#000000", "#FFFFFF") && J.religion == "none", "name claimed during setup blocks the second founder")
-	J.religion = "Father in the Sky"
-	J.abandon_religion()
-	religion_probe_check(J.religion == "none", "Four Kingdoms lay member can abandon a non-Clerical faith")
-	J.religion = "Father in the Sky"
+	J.faith_join("Father in the Sky")
+	J.complete_religion_leave()
+	religion_probe_check(J.religion == "none" && J.religious_title == "", "a lay member can leave")
+	// Ranks: the head appoints clergy, clergy make novices.
+	H.ckey = "probehead"
+	J.ckey = "probeclergy"
+	J.faith_join("New Creed")
 	J.philosophy_coefficient = 1
-	J.complete_clergy_join("Father in the Sky")
-	religion_probe_check(J.religious_clergy == FALSE, "clergy still enforces the normal skill requirement")
+	religion_probe_check(!H.faith_appoint(J, "clergy") && J.faith_rank_now() == "member", "clergy still needs philosophy 1.5")
 	J.philosophy_coefficient = 3
-	J.complete_clergy_join("Father in the Sky")
-	religion_probe_check(J.religious_clergy == "Priests", "Four Kingdoms eligible member can join its clergy")
-	J.abandon_religion()
-	religion_probe_check(J.religion == "Father in the Sky", "clergy cannot abandon")
+	religion_probe_check(H.faith_appoint(J, "clergy") && J.religious_clergy == "Shamans" && J.religious_title == "Shaman" && J.real_name == initial(J.real_name), "the head appoints clergy with a title and no renaming")
 	var/mob/living/human/religion_probe/K = new(locate(1, 1, 1))
+	K.ckey = "probemember"
+	K.faith_join("New Creed")
+	religion_probe_check(!K.faith_appoint(J, "member") && J.faith_rank_now() == "clergy", "a member cannot change ranks")
+	religion_probe_check(J.faith_appoint(K, "novice") && K.faith_rank_now() == "novice" && K.religious_title == "Initiate", "clergy make novices")
+	var/list/F = faith_get("New Creed")
+	religion_probe_check(F["ranks"]["probeclergy"]["rank"] == "clergy" && F["ranks"]["probemember"]["rank"] == "novice", "the roster keeps clergy and novices")
+	religion_probe_check(H.faith_rename_title("novice", "Seeker") && K.faith_sync() && K.religious_title == "Seeker", "the head renames a rank")
+	// Excommunication.
+	religion_probe_check(J.faith_step(K, "admonition", "late to worship") && K.religion == "New Creed" && K.faith_may_worship(), "an admonition is only a warning")
+	religion_probe_check(!J.faith_step(K, "admonition", "again"), "the same clergy cannot repeat a step within 7 days")
+	religion_probe_check(J.faith_step(K, "minor", "brawling") && K.religion == "New Creed" && !K.faith_may_worship() && K.faith_rank_now() == "member", "minor excommunication bars worship and strips rank")
+	religion_probe_check(K.faith_appeal_step("New Creed") && !K.faith_appeal_step("New Creed"), "a step is appealed once")
+	religion_probe_check(J.faith_lift_step("probemember") && K.faith_may_worship(), "clergy lift a minor step")
+	religion_probe_check(!J.faith_step(K, "anathema", "heresy"), "only the head pronounces anathema")
+	religion_probe_check(!J.faith_step(K, "major", "theft") && K.religion == "New Creed", "one clergy alone only calls for major excommunication")
+	religion_probe_check(H.faith_step(K, "major", "theft") && K.religion == "none" && faith_barred("New Creed", K) && !K.faith_join("New Creed"), "the head casts out; they cannot rejoin for 30 days")
+	religion_probe_check(K.faith_appeal_step("New Creed"), "the cast out may appeal")
+	religion_probe_check(H.faith_lift_step("probemember") && K.faith_join("New Creed"), "the head lifts it and they may return")
+	religion_probe_check(H.faith_step(K, "anathema", "heresy") && K.religion == "none" && ("[K.real_name]" in faith_anathema_names("New Creed")), "anathema is named publicly")
+	// Interdict.
+	religion_probe_check(H.faith_interdict(3) && faith_interdicted("New Creed", get_turf(H)), "the head lays an interdict on a place")
+	religion_probe_check(H.faith_interdict(0) && !faith_interdicted("New Creed", get_turf(H)), "and lifts it")
+	// Succession: a named successor takes the head's place when the head leaves.
+	religion_probe_check(H.faith_name_successor(J), "the head names a successor")
+	H.complete_religion_leave()
+	F = faith_get("New Creed")
+	religion_probe_check(H.religion == "none" && F["head"] == "probeclergy" && J.faith_sync() && J.religious_leader && J.religious_title == "Elder Shaman", "the successor becomes head")
+	// With no successor the clergy choose: three votes settle it.
+	var/mob/living/human/religion_probe/L = new(locate(1, 1, 1))
+	L.ckey = "probevoter"
+	L.faith_join("New Creed")
+	J.faith_appoint(L, "clergy")
+	J.complete_religion_leave()
+	F = faith_get("New Creed")
+	religion_probe_check(faith_head_open(F) && L.faith_vote(L), "the clergy vote when the head's place is empty")
+	F = faith_get("New Creed")
+	religion_probe_check(faith_head_open(F) && !L.religious_leader, "one vote on the first day does not settle it")
+	F["vacant_at"] -= 864000 * 2
+	faith_vote_resolve(F)
+	L.faith_sync()
+	religion_probe_check(L.religious_leader && !faith_head_open(F), "a clear lead after a day settles it")
+	religion_probe_check(islist(F["log"]) && F["log"].len >= 10, "every step goes in the faith's record")
+	// Saved and travelling: the record survives a clean.
+	var/list/again = faith_clean(F, "New Creed")
+	religion_probe_check(islist(again["steps"]) && again["steps"]["probemember"]["step"] == "anathema" && again["titles"]["novice"] == "Seeker", "steps and titles survive a clean")
 	faith_register("Temple", "Knowledge", "Clerics", "Sun", "#000000", "#FFFFFF")
-	K.religion = "Temple"
-	K.abandon_religion()
-	religion_probe_check(K.religion == "Temple" && K.religious_clergy == FALSE, "registered Clerical religion cannot be abandoned by a lay member")
-	K.complete_clergy_join("Father in the Sky")
-	religion_probe_check(K.religious_clergy == FALSE, "stale prompt cannot enroll a player in their new faith")
-	K.religion = "Unregistered"
-	K.complete_clergy_join("Unregistered")
-	religion_probe_check(K.religious_clergy == FALSE, "missing religion safely refuses clergy enrollment")
-	K.abandon_religion()
-	religion_probe_check(K.religion == "none", "missing religion safely permits clearing stale membership")
 	// An old saved world's positional rows move into the registry once.
 	map.custom_religions["Old Creed"] = list(null, "Combat", 5, "Moon", "#111111", "#222222", "Monks")
 	map.custom_religions["Temple"] = list(null, "Combat", 5, "Skull", "#333333", "#444444", "Cultists")

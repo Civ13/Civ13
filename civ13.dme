@@ -302,6 +302,7 @@
 #include "code\game\mob\groups\faction_appeals.dm"
 #include "code\game\mob\groups\faction_magic_law.dm"
 #include "code\game\mob\groups\faction_court_offices.dm"
+#include "code\game\mob\groups\faith_ranks.dm"
 #include "code\game\mob\groups\faith_registry.dm"
 #include "code\game\mob\groups\faction_fixtures.dm"
 #include "code\game\mob\groups\faction_rename.dm"

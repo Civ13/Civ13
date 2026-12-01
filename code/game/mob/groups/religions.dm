@@ -44,35 +44,27 @@
 		to_chat(H, SPAN_WARNING("That religion already exists. Choose another name."))
 		return
 	if (newname != null && newname != "none")
-		var/choosetype = "Knowledge"
-		var/chooseclergy = "Shamans"
-		var/choosesymbol = "star"
-		var/choosecolor1 = "#000000"
-		var/choosecolor2 = "#FFFFFF"
-		choosetype = WWinput(src, "Choose a focus for the new religion:", "Religion Creation", "Cancel", list("Cancel","Combat","Knowledge","Production"))
-		if (choosetype == "Cancel")
-			return
 		var/list/clergychoices = list("Cancel","Shamans","Priests")
 		if (map.ordinal_age == 1)
 			clergychoices = list("Cancel","Shamans","Cultists","Priests")
 		else if (map.ordinal_age >= 2)
 			clergychoices = list("Cancel","Shamans","Cultists","Priests","Monks","Clerics")
 
-		chooseclergy = WWinput(src, "Choose a clergy organization for your new religion:", "Religion Creation", "Cancel", clergychoices)
+		var/chooseclergy = WWinput(src, "Choose the tradition of your new religion. It names the ranks of its clergy:", "Religion Creation", "Cancel", clergychoices)
 		if (chooseclergy == "Cancel")
 			return
-		choosesymbol = WWinput(src, "Choose a symbol for the new religion:", "Religion Creation", "Cancel", list("Cancel","Star","Sun","Moon","Skull","Hammer","Scales","Cross","Tree"))
+		var/choosesymbol = WWinput(src, "Choose a symbol for the new religion:", "Religion Creation", "Cancel", list("Cancel","Star","Sun","Moon","Skull","Hammer","Scales","Cross","Tree"))
 		if (choosesymbol == "Cancel")
 			return
-		choosecolor1 = WWinput(H, "Choose main/symbol color:", "Color" , "#000000", "color")
+		var/choosecolor1 = WWinput(H, "Choose main/symbol color:", "Color" , "#000000", "color")
 		if (choosecolor1 == null || choosecolor1 == "")
 			return
 
-		choosecolor2 = WWinput(H, "Choose the secondary/background color:", "Color" , "#FFFFFF", "color")
+		var/choosecolor2 = WWinput(H, "Choose the secondary/background color:", "Color" , "#FFFFFF", "color")
 		if (choosecolor2 == null || choosecolor2 == "")
 			return
 
-		complete_religion_founding(newname, choosetype, chooseclergy, choosesymbol, choosecolor1, choosecolor2)
+		complete_religion_founding(newname, null, chooseclergy, choosesymbol, choosecolor1, choosecolor2)
 
 /mob/living/human/proc/complete_religion_founding(newname, choosetype, chooseclergy, choosesymbol, choosecolor1, choosecolor2)
 	var/mob/living/human/H = src
@@ -86,153 +78,325 @@
 		to_chat(H, SPAN_WARNING("That religion cannot be founded. Choose another name."))
 		return FALSE
 	H.religion = newname
-	H.religious_leader = TRUE
-	H.religious_clergy = chooseclergy
-	H.religion_type = choosetype
-	H.religion_style = chooseclergy
-	to_chat(H, "<big>You are now the leader of the <b>[newname]</b> religion.</big>")
-	switch(chooseclergy)
-		if ("Shamans")
-			if (H.gender == "male")
-				H.religious_title = "Elder Shaman"
-			else
-				H.religious_title = "Elder Shamaness"
-		if ("Priests")
-			if (H.gender == "male")
-				H.religious_title = "High Priest"
-			else
-				H.religious_title = "High Priestess"
-		if ("Monks")
-			if (H.gender == "male")
-				H.religious_title = "Father"
-			else
-				H.religious_title = "Mother"
-		if ("Clerics")
-			H.religious_title = "Prophet"
+	var/list/F = faith_get(newname)
+	H.religion_type = F ? F["focus"] : "none"
+	H.faith_set_rank("head")
+	to_chat(H, "<big>You are now the head of the <b>[newname]</b> religion.</big>")
 	return TRUE
 
+// Anyone may leave a faith at any time, the clergy and the head included.
 /mob/living/human/proc/abandon_religion()
 	set name = "Abandon Religion"
 	set category = "Faction"
-	var/mob/living/human/U
+	if (!religion_membership_allowed())
+		to_chat(src, SPAN_WARNING("You cannot leave your religion in this map."))
+		return
+	if (religion == "none")
+		to_chat(src, SPAN_WARNING("You are not part of any religion."))
+		return
+	var/warning = religious_leader ? " You are its head: your named successor takes your place, or the clergy choose a new head." : ""
+	if (WWinput(src, "Leave the [religion] religion?[warning]", "Abandon Religion", "Stay", list("Leave", "Stay")) != "Leave")
+		return
+	complete_religion_leave()
 
-	if (istype(src, /mob/living/human))
-		U = src
-	else
-		return
-	if (religion_membership_allowed())
-		if (U.religion == "none")
-			to_chat(usr, SPAN_WARNING("You are not part of any religion."))
-			return
-		else if (U.religious_leader || U.religious_clergy != FALSE)
-			to_chat(usr, SPAN_WARNING("You cannot leave a religion while part of its clergy!"))
-			return
-		else
-			var/style = faith_style(U.religion)
-			if (style == "Clerics" || (!style && U.religion_style == "Clerics"))
-				to_chat(U, SPAN_WARNING("You cannot leave a Clerical religion."))
-				return
-			U.religion = "none"
-			U.religion_type = "none"
-			U.religion_style = "none"
-			U.religious_leader = FALSE
-			to_chat(usr, "You left your religion. You are now an atheist.")
-	else
-		to_chat(usr, SPAN_WARNING("You cannot leave your religion in this map."))
-		return
+/mob/living/human/proc/complete_religion_leave()
+	if (!religion_membership_allowed() || religion == "none")
+		return FALSE
+	var/name = religion
+	faith_leave()
+	to_chat(src, "You left the [name] religion.")
+	return TRUE
+
+// Joins a faith as an ordinary member, leaving any other first.
+/mob/living/human/proc/faith_join(name)
+	if (!istext(name) || name == "none" || religion == name || faith_barred(name, src))
+		return FALSE
+	var/list/F = faith_get(name)
+	if (!F)
+		return FALSE
+	if (religion != "none")
+		faith_leave("left for the [name] faith")
+	religion = name
+	religion_type = F["focus"]
+	religion_style = F["style"]
+	religious_leader = FALSE
+	religious_clergy = FALSE
+	faith_rank = "member"
+	religious_title = faith_title(name, "member", gender)
+	return TRUE
+
+// ---------- Manage Faith (faith_ranks.dm keeps the records) ----------
+
+// Members of the same faith in view, for a menu.
+/mob/living/human/proc/faith_people_here(list/ranks = null)
+	. = list()
+	for (var/mob/living/human/M in view(7, src))
+		if (M == src || M.stat == DEAD || M.religion != religion)
+			continue
+		if (ranks && !(M.faith_rank_now() in ranks))
+			continue
+		.["[M.real_name] ([M.faith_rank_now()])"] = M
 
 /mob/living/human/proc/clergy()
-	set name = "Join the Clergy"
+	set name = "Manage Faith"
 	set category = "Faction"
-	var/mob/living/human/U
+	if (!religion_membership_allowed())
+		to_chat(src, SPAN_WARNING("There are no religions on this map."))
+		return
+	if (religion == "none")
+		faith_appeal_menu()
+		return
+	if (!faith_sync())
+		return
+	var/list/F = faith_get(religion)
+	if (!F)
+		to_chat(src, SPAN_WARNING("Your religion is not registered on this world."))
+		return
+	var/rank = faith_rank_now()
+	var/list/options = list("Roster")
+	var/list/mine = faith_step_on(F, ckey)
+	if (mine && !mine["appealed"])
+		options += "Appeal to the head"
+	if (rank == "clergy" || rank == "head")
+		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step")
+		if (faith_head_open(F))
+			options += "Vote for a new head"
+	if (rank == "head")
+		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
+	options += "Cancel"
+	var/choice = WWinput(src, "What do you want to do?", "[religion]", "Cancel", options)
+	switch (choice)
+		if ("Roster")
+			faith_show_roster()
+		if ("Appeal to the head")
+			faith_appeal_step(religion)
+		if ("Make a novice")
+			var/mob/living/human/M = faith_pick(faith_people_here(list("member")), "Who becomes a novice?")
+			if (M)
+				faith_appoint(M, "novice")
+		if ("Appoint clergy")
+			var/mob/living/human/M = faith_pick(faith_people_here(list("member", "novice")), "Who joins the clergy?")
+			if (M)
+				faith_appoint(M, "clergy")
+		if ("Return to member")
+			var/mob/living/human/M = faith_pick(faith_people_here(list("novice", "clergy")), "Who returns to an ordinary member?")
+			if (M)
+				faith_appoint(M, "member")
+		if ("Admonish", "Minor excommunication", "Major excommunication", "Anathema")
+			var/step = list("Admonish" = "admonition", "Minor excommunication" = "minor", "Major excommunication" = "major", "Anathema" = "anathema")[choice]
+			var/mob/living/human/M = faith_pick(faith_people_here(), "On whom?")
+			if (!M)
+				return
+			var/reason = sanitize(player_input(src, "Give the reason. [M.real_name] is told it and may appeal once.", "[faith_step_name(step)]", null, "text", null, TRUE), 120)
+			if (reason)
+				faith_step(M, step, reason)
+		if ("Lift an admonition or minor step", "Lift any step")
+			faith_lift_menu(choice == "Lift any step")
+		if ("Vote for a new head")
+			var/mob/living/human/M = faith_pick(faith_people_here(list("clergy", "novice", "member")) + list("[real_name] (you)" = src), "Who should lead the faith?")
+			if (M)
+				faith_vote(M)
+		if ("Name a successor")
+			var/mob/living/human/M = faith_pick(faith_people_here(), "Who succeeds you?")
+			if (M)
+				faith_name_successor(M)
+		if ("Rename a rank")
+			var/which = WWinput(src, "Which rank?", "[religion]", "Cancel", list("Cancel", "head", "clergy", "novice", "member"))
+			if (which == "Cancel")
+				return
+			var/title = sanitize(player_input(src, "The new title (leave empty for the tradition's own):", "Rename a rank", null, "text", null, TRUE), 32)
+			faith_rename_title(which, title)
+		if ("Lay an interdict here")
+			var/days = player_input(src, "For how many days (1 to 7) will no worship or rite be held here?", "Interdict", 7, "num", null, TRUE)
+			if (days)
+				faith_interdict(clamp(round(days), 1, 7))
+		if ("Lift the interdict here")
+			faith_interdict(0)
+		if ("Faith record")
+			faith_show_record()
 
-	if (istype(src, /mob/living/human))
-		U = src
+/mob/living/human/proc/faith_pick(list/people, question)
+	if (!people.len)
+		to_chat(src, SPAN_WARNING("Nobody here fits."))
+		return null
+	var/choice = WWinput(src, question, "[religion]", "Cancel", list("Cancel") + people)
+	if (choice == "Cancel" || !(choice in people))
+		return null
+	return people[choice]
+
+// Appointments. The head appoints clergy; clergy and the head make novices.
+/mob/living/human/proc/faith_appoint(mob/living/human/M, rank)
+	var/mine = faith_rank_now()
+	if (!M || M.religion != religion || M == src || !(rank in list("member", "novice", "clergy")))
+		return FALSE
+	var/theirs = M.faith_rank_now()
+	if (theirs == "head" || !M.faith_may_worship())
+		to_chat(src, SPAN_WARNING("[M.real_name] cannot take that rank now."))
+		return FALSE
+	if (rank == "novice" ? !(mine in list("clergy", "head")) || theirs != "member" : mine != "head")
+		to_chat(src, SPAN_WARNING("Your rank cannot do that."))
+		return FALSE
+	if (rank == "clergy" && M.getStatCoeff("philosophy") < 1.5)
+		to_chat(src, SPAN_WARNING("[M.real_name] needs philosophy 1.5 or more to join the clergy."))
+		return FALSE
+	M.faith_set_rank(rank)
+	faith_change(religion, /proc/faith_log_change, "[real_name] made [M.real_name] [rank == "member" ? "an ordinary member" : rank].")
+	to_chat(src, "[M.real_name] is now [rank == "member" ? "an ordinary member" : "\a [rank]"] of the [religion] faith.")
+	to_chat(M, "<big>You are now [rank == "member" ? "an ordinary member" : "\a [rank]"] of the [religion] faith[M.religious_title ? ", [M.religious_title]" : ""].</big>")
+	return TRUE
+
+// An excommunication step on a member here.
+/mob/living/human/proc/faith_step(mob/living/human/M, step, reason)
+	if (!M || !M.ckey || M == src || M.religion != religion || !(step in faith_steps()))
+		return FALSE
+	var/list/F = faith_get(religion)
+	var/rank = faith_rank_now()
+	if (!F || !(rank in list("clergy", "head")) || (step == "anathema" && rank != "head"))
+		to_chat(src, SPAN_WARNING("Your rank cannot do that."))
+		return FALSE
+	if (M.faith_rank_now() == "head" && step != "major")
+		to_chat(src, SPAN_WARNING("The head can only be put out by a majority of the clergy."))
+		return FALSE
+	if (islist(F["guard"]) && F["guard"]["[ckey]|[M.ckey]|[step]"])
+		to_chat(src, SPAN_WARNING("You imposed that on [M.real_name] within the last 7 days."))
+		return FALSE
+	reason = copytext("[reason]", 1, 121)
+	if (step == "major" && (rank != "head" || M.faith_rank_now() == "head"))
+		faith_change(religion, /proc/faith_propose, M.ckey, ckey, reason)
+		F = faith_get(religion)
+		var/agreed = faith_agreed(F, M.ckey)
+		var/needed = faith_needed(F, M.ckey)
+		if (agreed < needed)
+			to_chat(src, "You call for major excommunication of [M.real_name]. [agreed] of [needed] clergy agree; others have a day to agree.")
+			return FALSE
+	faith_change(religion, /proc/faith_impose, M.ckey, M.real_name, step, reason, ckey, real_name)
+	to_chat(src, "You impose [faith_step_name(step)] on [M.real_name].")
+	to_chat(M, SPAN_WARNING("<big>[real_name] imposes [faith_step_name(step)] on you in the [religion] faith: [reason]</big> You may appeal to the head once."))
+	if (step != "admonition" && M.faith_rank_now() != "member")
+		M.faith_set_rank("member")
+	M.faith_sync()
+	return TRUE
+
+/mob/living/human/proc/faith_lift_menu(any_step)
+	var/list/F = faith_get(religion)
+	if (!F || !islist(F["steps"]))
+		to_chat(src, "Nobody is under a step.")
+		return
+	var/list/rows = list()
+	for (var/account in F["steps"])
+		var/list/step = faith_step_on(F, account)
+		if (step && (any_step || (step["step"] in list("admonition", "minor"))))
+			rows["[step["name"]]: [faith_step_name(step["step"])][step["appealed"] ? " (appealed)" : ""]"] = account
+	if (!rows.len)
+		to_chat(src, "Nobody is under a step you can lift.")
+		return
+	var/choice = WWinput(src, "Lift which step?", "[religion]", "Cancel", list("Cancel") + rows)
+	if (choice in rows)
+		faith_lift_step(rows[choice])
+
+/mob/living/human/proc/faith_lift_step(account)
+	var/list/F = faith_get(religion)
+	var/list/step = faith_step_on(F, account)
+	var/rank = faith_rank_now()
+	if (!step || !(rank in list("clergy", "head")) || (rank != "head" && !(step["step"] in list("admonition", "minor"))))
+		return FALSE
+	faith_change(religion, /proc/faith_lift, account, real_name)
+	to_chat(src, "You lift the [faith_step_name(step["step"])] on [step["name"]].")
+	return TRUE
+
+/mob/living/human/proc/faith_appeal_menu()
+	var/list/faiths = list()
+	var/list/R = faith_registry()
+	for (var/name in R)
+		var/list/step = faith_step_on(R[name], ckey)
+		if (step && !step["appealed"])
+			faiths += name
+	if (!faiths.len)
+		to_chat(src, SPAN_WARNING("You are not part of any religion."))
+		return
+	var/choice = WWinput(src, "Appeal your excommunication to the head of which faith?", "Appeal", "Cancel", list("Cancel") + faiths)
+	if (choice in faiths)
+		faith_appeal_step(choice)
+
+/mob/living/human/proc/faith_appeal_step(name)
+	if (!ckey || !faith_change(name, /proc/faith_appeal, ckey))
+		return FALSE
+	to_chat(src, "Your appeal is in the [name] faith's record for its head.")
+	for (var/mob/living/human/M in human_mob_list)
+		if (M.religion == name && M.religious_leader && M.client)
+			to_chat(M, SPAN_NOTICE("[real_name] appeals their excommunication. See Manage Faith."))
+	return TRUE
+
+/mob/living/human/proc/faith_vote(mob/living/human/M)
+	var/list/F = faith_get(religion)
+	if (!M || !M.ckey || M.religion != religion || faith_rank_now() != "clergy" || !faith_head_open(F))
+		return FALSE
+	faith_change(religion, /proc/faith_cast_vote, ckey, M.ckey, M.real_name)
+	to_chat(src, "You vote for [M.real_name] to lead the [religion] faith.")
+	if (M != src)
+		M.faith_sync()
 	else
+		faith_sync()
+	return TRUE
+
+/mob/living/human/proc/faith_name_successor(mob/living/human/M)
+	if (!religious_leader || !M || !M.ckey || M.religion != religion || M == src)
+		return FALSE
+	faith_change(religion, /proc/faith_set_successor, M.ckey, M.real_name)
+	to_chat(src, "[M.real_name] will succeed you as head.")
+	return TRUE
+
+/mob/living/human/proc/faith_rename_title(rank, title)
+	if (!religious_leader || !(rank in faith_ranks()))
+		return FALSE
+	faith_change(religion, /proc/faith_set_title, rank, copytext("[title]", 1, 33))
+	faith_sync()
+	return TRUE
+
+/mob/living/human/proc/faith_interdict(days)
+	if (!religious_leader)
+		return FALSE
+	var/place = faith_interdict_place(get_turf(src))
+	if (!faith_change(religion, /proc/faith_set_interdict, place, days, real_name))
+		return FALSE
+	to_chat(src, days > 0 ? "No worship or rite of the [religion] faith may be held here for [days] day\s." : "You lift the interdict here.")
+	return TRUE
+
+/mob/living/human/proc/faith_show_roster()
+	var/list/F = faith_get(religion)
+	if (!F)
 		return
-	if (religion_membership_allowed())
-		if (U.religion == "none")
-			to_chat(usr, SPAN_WARNING("You are not part of any religion."))
-			return
-		else if (U.religious_leader || U.religious_clergy != FALSE)
-			to_chat(usr, SPAN_WARNING("You are already part of the clergy!"))
-			return
-		else
-			var/religion_name = U.religion
-			if (WWinput(src, "Are you sure you want to join the clergy? The membership is for life.", "", "Cancel", list("Join the clergy", "Cancel")) == "Join the clergy")
-				complete_clergy_join(religion_name)
-	else
-		to_chat(usr, SPAN_WARNING("You cannot join the clergy on this map."))
+	var/list/lines = list("<b>[html_encode(religion)]</b> ([F["style"]])")
+	lines += "Head: [F["head_name"] ? html_encode(F["head_name"]) : "none; the clergy choose a new head"]"
+	if (F["successor_name"] && religious_leader)
+		lines += "Successor: [html_encode(F["successor_name"])]"
+	if (islist(F["ranks"]))
+		for (var/rank in list("clergy", "novice"))
+			var/list/names = list()
+			for (var/account in F["ranks"])
+				if (F["ranks"][account]["rank"] == rank)
+					names += html_encode(F["ranks"][account]["name"])
+			if (names.len)
+				lines += "[capitalize(rank)]: [jointext(names, ", ")]"
+	lines += "Living members in this land: [faith_members_here(religion)]"
+	var/list/cast_out = faith_anathema_names(religion)
+	if (cast_out.len)
+		lines += "Anathema: [html_encode(jointext(cast_out, ", "))]"
+	var/list/mine = faith_step_on(F, ckey)
+	lines += "Your rank: [faith_rank_now()][religious_title ? " ([religious_title])" : ""]"
+	if (mine)
+		lines += "You are under [faith_step_name(mine["step"])]: [html_encode(mine["reason"])]"
+	to_chat(src, "<div class='examine'>[jointext(lines, "<br>")]</div>")
+
+/mob/living/human/proc/faith_show_record()
+	var/list/F = faith_get(religion)
+	if (!F || !religious_leader)
 		return
-
-/mob/living/human/proc/complete_clergy_join(religion_name)
-	var/mob/living/human/U = src
-	if (!religion_membership_allowed() || religion_name == "none" || U.religion != religion_name || U.religious_leader || U.religious_clergy != FALSE)
-		return
-	var/style = faith_style(religion_name)
-	if (!style)
-		to_chat(U, SPAN_WARNING("Your religion is not registered on this world."))
-		return
-	switch(style)
-		if ("Shamans")
-			U.religious_clergy = "Shamans"
-			to_chat(U, "<big>You become a Shaman for the [U.religion]!</big>")
-			if (U.gender == "male")
-				U.fully_replace_character_name(U.real_name,"Shaman [U.name]")
-			else
-				U.fully_replace_character_name(U.real_name,"Shamaness [U.name]")
-			return
-
-		if ("Priests")
-			if (U.getStatCoeff("philosophy") < 1.75)
-				to_chat(U, "<span class='danger'>Your philosophy skill is too low. You need 1.75 or more to become a priest.</span>")
-				return
-			else
-				U.religious_clergy = "Priests"
-				to_chat(U, "<big>You become a Priest for the [U.religion]!</big>")
-				if (U.gender == "male")
-					U.fully_replace_character_name(U.real_name,"Priest [U.name]")
-				else
-					U.fully_replace_character_name(U.real_name,"Priestess [U.name]")
-				return
-
-		if ("Monks")
-			if (U.getStatCoeff("philosophy") < 1.5)
-				to_chat(U, "<span class='danger'>Your philosophy skill is too low. You need 1.5 or more to become a monk.</span>")
-				return
-			else
-				U.religious_clergy = "Monks"
-				to_chat(U, "<big>You become a Monk for the [U.religion]!</big>")
-				if (U.gender == "male")
-					U.fully_replace_character_name(U.real_name,"Brother [U.name]")
-				else
-					U.fully_replace_character_name(U.real_name,"Sister [U.name]")
-				return
-
-		if ("Clerics")
-			if (U.getStatCoeff("philosophy") < 2.2)
-				to_chat(U, "<span class='danger'>Your philosophy skill is too low. You need 2.2 or more to become a cleric.</span>")
-				return
-			else
-				U.religious_clergy = "Clerics"
-				to_chat(U, "<big>You become a Cleric for the [U.religion]!</big>")
-				if (U.gender == "male")
-					U.fully_replace_character_name(U.real_name,"Venerable [U.name]")
-				else
-					U.fully_replace_character_name(U.real_name,"Venerable [U.name]")
-				return
-
-		if ("Cultists")
-			U.religious_clergy = "Cultists"
-			to_chat(U, "<big>You become a Cultist of the [U.religion]!</big>")
-
-/mob/living/human/proc/religion_check()
-	for (var/obj/item/clothing/CT in contents)
-		for (var/obj/item/clothing/accessory/armband/talisman/T in CT.contents)
-			if (T.religion == "none" || religion == "none")
-				return FALSE
-			else
-				return religion_type
+	var/list/lines = list("<b>The record of the [html_encode(religion)] faith</b>")
+	if (islist(F["log"]))
+		for (var/list/entry in F["log"])
+			lines += "[time2text(entry["at"], "YYYY-MM-DD")]: [html_encode(entry["text"])]"
+	to_chat(src, "<div class='examine'>[jointext(lines, "<br>")]</div>")
 
 /obj/item/weapon/book/holybook
 	name = "holy book"
@@ -272,24 +436,15 @@
 /obj/item/weapon/book/holybook/attack_self(var/mob/living/human/user as mob)
 	if (user.religion == religion && religion != "none")
 		to_chat(user, "You stare at the glorious holy book of your religion.")
-	else if (user.religion != religion && religion != "none" && !user.religious_leader && user.religious_clergy == FALSE)
-		if (user.religion != "none")
-			if (faith_style(user.religion) == "Clerics")
-				to_chat(user, ("You can't abandon a Clerical religion!"))
-				return
+	else if (religion != "none")
+		if (faith_barred(religion, user))
+			to_chat(user, SPAN_WARNING("The [religion] faith has cast you out."))
+			return
 		to_chat(user, "You start reading the [title]...")
 		if (do_after(user, 900, src))
-			var/choice = WWinput(user, "After reading the [title], you feel attracted to the [religion] religion. Do you want to convert?", "[title]", "Yes", list("Yes","No"))
-			if (choice == "No")
-				return
-			else if (choice == "Yes")
-				user.religion = religion
-				user.religious_leader = FALSE
-				user.religion_type = religion_type
-				var/style = faith_style(religion)
-				user.religion_style = style ? style : "none"
+			var/choice = WWinput(user, "After reading the [title], you feel attracted to the [religion] religion. Do you want to convert?[user.religion != "none" ? " You would leave the [user.religion] religion." : ""]", "[title]", "Yes", list("Yes","No"))
+			if (choice == "Yes" && user.faith_join(religion))
 				to_chat(user, ("<big>You convert to the [religion] religion!</big>"))
-				return
 
 
 
@@ -389,6 +544,12 @@ obj/structure/altar
 		update_icon()
 		invisibility = 0
 
+/obj/structure/altar/examine(mob/user, distance)
+	. = ..()
+	var/list/cast_out = faith_anathema_names(religion)
+	if (cast_out.len)
+		to_chat(user, SPAN_WARNING("A notice of anathema names: [html_encode(jointext(cast_out, ", "))]."))
+
 /obj/structure/altar/attackby(obj/item/W as obj, mob/living/human/user as mob)
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	if (user.a_intent == I_HELP && user.religion == religion && user.religious_clergy == "Cultists")
@@ -425,18 +586,21 @@ obj/structure/altar
 
 
 obj/structure/altar/attack_hand(mob/living/human/H as mob)
-	if (H.religion == religion && (H.religious_clergy == "Priests" || H.religious_leader) && H.religion_style == "Priests")
+	if (H.religion == religion && (H.faith_rank_now() in list("clergy", "head")) && H.faith_may_worship())
 		var/choice = WWinput(H, "What action do you want to perform?", "[religion]'s Altar", "Cancel", list("Cancel", "Worshipping Session", "Conversion"))
 		switch(choice)
 			if ("Cancel")
 				return
 			if ("Worshipping Session")
+				if (faith_interdicted(religion, get_turf(src)))
+					to_chat(H, SPAN_WARNING("An interdict forbids worship of the [religion] faith here."))
+					return
 				if (!session)
 					session = TRUE
 					visible_message("[H] starts holding a worshipping session of the [religion] religion...")
 					var/list/currlist = list()
 					for (var/mob/living/human/A in range(3, loc))
-						if (A.stat == 0 && A != H && A.religion == religion)
+						if (A.stat == 0 && A != H && A.religion == religion && A.faith_may_worship())
 							currlist += A
 					if (do_after(H, 600, src))
 						var/list/currlist2 = list()
@@ -453,7 +617,7 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 			if ("Conversion")
 				var/list/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(2,loc))
-					if (M.religion != religion && M.religious_clergy == FALSE && M.religion_style != "Clerics")
+					if (M.religion != religion && !faith_barred(religion, M))
 						closemobs += M
 				var/choice3 = WWinput(H, "Who do you want to convert?", "[religion]'s Altar", "Cancel", closemobs)
 				if (choice3 == "Cancel")
@@ -462,12 +626,10 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 					var/mob/living/human/choice2 = choice3
 					var/answer = WWinput(choice2, "[H] asks you to convert to his religion, [H.religion]. Will you accept?", null, "Yes", list("Yes","No"))
 					if (answer == "Yes")
+						if (!choice2.faith_join(religion))
+							return
 						to_chat(usr, ("[choice2] accepts your offer. They are worshipping [H.religion]."))
 						to_chat(choice2, ("You accept [H]'s offer. You are now worshipping [H.religion]."))
-						choice2.religion = H.religion
-						choice2.religious_leader = FALSE
-						choice2.religion_type = H.religion_type
-						choice2.religion_style = H.religion_style
 						return
 					else if (answer == "No")
 						to_chat(usr, ("[choice2] has rejected your offer."))

@@ -69,6 +69,8 @@ def restore_crafting_projection(path, source):
         # longer refuses ages after the Modern Age.
         edits = (
             ('\tif (!N)\n\t\treturn FALSE\n\tif (N.tree == "Main")', '\tif (!N || map.ordinal_age > 8)\n\t\treturn FALSE\n\tif (N.tree == "Main")'),
+            # Faith focus perks retired: the canopy no longer has a Production discount.
+            ('\t\tvar/paid = 5\n', '\t\t// Match stack.use\'s current production religion adjustment at completion.\n\t\tvar/paid = builder.religion_check() == "Production" ? 4 : 5\n'),
         )
     elif path == BRIDGE:
         # #3233: agent observations share the geometric line-of-sight gate.

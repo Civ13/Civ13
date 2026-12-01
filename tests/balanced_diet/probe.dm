@@ -26,9 +26,6 @@
 /mob/living/human/diet_tester/diet_notify(message)
 	diet_heard += message
 
-/mob/living/human/diet_tester/religion_check()
-	return "none"
-
 /obj/map_metadata/diet_tester/New()
 	return
 

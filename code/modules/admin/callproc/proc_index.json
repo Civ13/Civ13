@@ -6668,7 +6668,7 @@
 "/obj/item/stack:stack_trade": ["", "Returns the trade this stack belongs to, such as carpenter or tailor, or null."],
 "/obj/item/stack:transfer_to": ["obj/item/stack/S, var/_amount=null", "Moves _amount (default all) into S of the same kind, up to S's max. Returns how much moved."],
 "/obj/item/stack:update_strings": ["", "Refreshes the stack's name and description for its amount. Does nothing by default."],
-"/obj/item/stack:use": ["var/used,var/mob/living/human/H = null", "Takes used from the stack, deleting it when empty; H's Production religion may save material. Returns TRUE when used."],
+"/obj/item/stack:use": ["var/used,var/mob/living/human/H = null", "Takes used from the stack, deleting it when empty. Returns TRUE when used."],
 "/obj/item/stack:zero_amount": ["", "Deletes the stack if it is empty. Returns TRUE when deleted."],
 "/obj/item/statue_figurine:figurine_design": ["mob/user, material", "Sets the figurine's material and, if user is given, lets them choose its pose and name."],
 "/obj/item/sticker:get_sticker_datum": ["", "Returns this sticker's registry datum, or null if it has no sticker id."],

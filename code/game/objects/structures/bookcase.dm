@@ -202,8 +202,6 @@
 
 		var/displaytime = convert_to_textminute(studytime)
 		var/modif = 1
-		if (user.religion_check() == "Knowledge")
-			modif += 0.15
 		if (user.religious_clergy == "Monks")
 			modif += 0.3
 		to_chat(user, SPAN_NOTICE("Studying these documents... This will take [displaytime] to finish."))

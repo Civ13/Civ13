@@ -93,8 +93,6 @@
 			display = list("Cancel", "Industry", "Anatomy", "Fencing", "Archery", "Gunpowder", "Medicine", "Philosophy")
 		var/choice = WWinput(user, "Which subject do you wish to write about?", "Scientific [name] production", "Cancel", display)
 		var/modif = 1
-		if (user.religion_check() == "Knowledge")
-			modif += 0.15
 		if (user.religious_clergy == "Monks")
 			modif += 0.3
 		to_chat(user, "<span class='notice'>You begin to transpose your knowledge to the [name].</span>")
@@ -168,8 +166,6 @@
 		if (choice == "No")
 			return
 		var/modif = 1
-		if (user.religion_check() == "Knowledge")
-			modif += 0.25
 		if (user.religious_clergy == "Monks")
 			modif += 0.3
 		to_chat(user, "<span class='notice'>You begin reading the [name] attently...</span>")
@@ -244,8 +240,6 @@
 		var/current_tribesmen = 0
 		var/studytime = 150*k_level
 		var/modif = 1
-		if (user.religion_check() == "Knowledge")
-			modif += 0.25
 		if (user.religious_clergy == "Monks")
 			modif += 0.3
 

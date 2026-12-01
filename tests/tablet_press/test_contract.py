@@ -621,8 +621,8 @@ class TabletAcquisitionTests(unittest.TestCase):
             elif fault == 'epoch': case.project.globals['persistence_admission_identity'] = 1
             self.assertEqual(valid(), fault == 'none', fault)
 
-    def test_actual_stack_debit_keeps_twenty_admission_and_eighteen_discount(self):
-        for religion, expected in [('Production', 2), ('other', 0)]:
+    def test_actual_stack_debit_keeps_twenty_admission_without_faith_discount(self):
+        for religion, expected in [('Production', 0), ('other', 0)]:
             p = Project()
             stock = Record(amount=20, loc=Record())
             stock.can_use = lambda used: stock.amount >= used

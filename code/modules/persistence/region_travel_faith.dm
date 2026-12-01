@@ -69,6 +69,8 @@
 		.["clergy"] = F["clergy"]
 	if (F["leader"] == 1)
 		.["leader"] = 1
+	if (F["rank"] in list("member", "novice", "clergy", "head"))
+		.["rank"] = F["rank"]
 	if (region_travel_faith_text(F["title"], 32))
 		.["title"] = F["title"]
 	// How the faith looks, so a land that has never heard of it can know it.
@@ -85,6 +87,7 @@
 		F["clergy"] = religious_clergy
 	if (religious_leader)
 		F["leader"] = 1
+	F["rank"] = faith_rank_now() // faith_ranks.dm
 	var/list/row = faith_get(religion) // faith_registry.dm
 	if (row)
 		F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
@@ -101,12 +104,13 @@
 	religious_clergy = F["clergy"] ? F["clergy"] : FALSE
 	religious_leader = F["leader"] == 1
 	religious_title = F["title"] ? F["title"] : ""
+	faith_rank = F["rank"]
 	// A faith this land has never heard of (a lone server, or a registry not
 	// shared with the land they came from) is known from the traveller.
 	var/list/look = F["look"]
-	if (!islist(look) || religion_name_registered(religion))
-		return
-	faith_register(religion, look["focus"], look["clergy"], look["symbol"], look["color1"], look["color2"], religious_leader ? src : null)
+	if (islist(look) && !religion_name_registered(religion))
+		faith_register(religion, look["focus"], look["clergy"], look["symbol"], look["color1"], look["color2"], religious_leader ? src : null)
+	faith_sync() // faith_ranks.dm: rank changes and steps made while they were away
 
 // ---------- what a god gave them (hidden) ----------
 

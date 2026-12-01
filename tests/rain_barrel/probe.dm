@@ -19,9 +19,6 @@
 	species = new /datum/species/human
 	body_build = new /datum/body_build
 
-/mob/living/human/rain_tester/religion_check()
-	return "none"
-
 /obj/map_metadata/rain_tester/New()
 	return
 

@@ -11,8 +11,6 @@ var/handle_ci_retired = 0
 
 /mob/living/human/handle_ci/New()
 	return
-/mob/living/human/handle_ci/religion_check()
-	return "none"
 /mob/living/human/handle_ci/getStatCoeff(statname)
 	return 1
 /mob/living/human/handle_ci/adaptStat(statname, multiplier = 1)

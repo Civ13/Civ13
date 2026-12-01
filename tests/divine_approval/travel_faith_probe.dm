@@ -114,6 +114,7 @@ var/travel_faith_runtime_error = FALSE
 	travel_faith_check(shrine.magic_repo_target_lands["m:tie-of-ada"] == "away", "ties on a person who leaves wait for their return")
 	var/list/decoded = region_travel_decode(payload)
 	travel_faith_check(islist(decoded) && islist(decoded["faith"]) && islist(decoded["divine"]), "faith and divine blocks ride the travel wire format")
+	travel_faith_check(decoded && decoded["faith"]["rank"] == "head", "the faith rank rides along")
 	travel_faith_check(decoded && decoded["divine"]["repo_lands"]["1-111111"] == "gaia" && decoded["divine"]["repo_lands"]["3-333333"] == "carried", "kept repositories travel with where they are")
 	travel_faith_check(decoded && !("not a prayer" in decoded["divine"]["known"]), "an invocation this world does not know is dropped")
 	// Arrive in another land that has never heard of the faith; the shrine and

@@ -134,6 +134,7 @@ var/global/list/divine_invocation_names = list(
 		divine_leave_vigil()
 	divine_self_worship() // repository_nations.dm
 	divine_refresh_verbs()
+	faith_sync() // faith_ranks.dm
 
 /mob/living/human/proc/divine_slot_ready()
 	if (!divine_slot_spent)

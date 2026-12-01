@@ -23,9 +23,6 @@
 	ingested = new /datum/reagents(100, src)
 	reagents = new /datum/reagents(100, src)
 
-/mob/living/human/meal_tester/religion_check()
-	return "none"
-
 /mob/living/human/meal_tester/meal_cooking_wait(obj/structure/pot/P)
 	if (wait_mode == "real_complete")
 		return do_after(src, 1, P, progress = FALSE)

@@ -52,6 +52,7 @@
 	justice_on_death(src) // faction_death.dm: a court's death mark, the estate
 	note_revival_window() // before the dead forget what they knew
 	death_legacy_note(src, gibbed)
+	faith_note_death(src) // faith_ranks.dm: a head's death starts the 7 days to a new head
 	forget_recipe_knowledge()
 	recruitment_life_id = null // a death ends every recruitment application of this life
 	player_house_life_id = null // obsolete invitation token; never grants house authority

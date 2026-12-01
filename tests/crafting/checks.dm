@@ -189,8 +189,6 @@ var/recipe_ci_files = 0
 /mob/living/human/recipe_ci
 	New()
 		return
-	religion_check()
-		return "none"
 
 /obj/item/stack/recipe_ci_input
 	amount = 10

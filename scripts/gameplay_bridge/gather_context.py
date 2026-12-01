@@ -19,7 +19,7 @@ DISABLED_SHA256 = {
  PATHS[0]: "a34ba95c48c2b2eacca7a64f0640f1339bdaab6a5509802ef6becebd41bf08a6",
  PATHS[1]: "72edc0090f850e72ba8208c229dc24dd31f77519f75015c0f5677b340195e965",
  PATHS[2]: "03d24a6cfbdbce40b25d1d085f5eea5871970b64365579dc40d8dddad85ba37d",
- PATHS[3]: "0864eee5ae079c6d3f98bfc50fec6388e499168e21a0ec09a6b0df45edd7ea4b",
+ PATHS[3]: "95c1f401ed1728e2257b0220c0b4ae9895cfcca817bfb347d07cb945d2a87b02",
 }
 CLIENT_FILES = ("code/modules/client/client_procs.dm", "code/modules/client/movement.dm")
 
