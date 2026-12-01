@@ -546,6 +546,10 @@ SUITES = {
         'tests/save_movement/source_adapter.py',)},
     'lighting_overlay_idle': {'files': ('tests/lighting_idle/test_idle.py',),
         'paths': ('tests/lighting_idle/', 'code/processes/lighting/overlays.dm')},
+    'door_lighting': {'files': ('tests/door_lighting/test_door_lighting.py',), 'paths': (
+        'tests/door_lighting/', 'code/game/objects/structures/door.dm',
+        'code/game/objects/structures/key_doors/key_door.dm', 'code/modules/lighting/lighting_turf.dm'),
+        'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'curtain_lighting': {'files': ('tests/curtain_lighting/test_curtain_lighting.py',), 'paths': (
         'tests/curtain_lighting/', 'code/game/objects/structures/curtains.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
