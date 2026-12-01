@@ -3737,6 +3737,11 @@ RECIPE: /material/leather/,breeder's notebook,/obj/item/breeders_notebook,1,60,0
 RECIPE: /material/leather/,herd book,/obj/item/herd_book,1,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/glass/,insemination straw,/obj/item/semen_straw,1,30,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,cold flask,/obj/item/weapon/storage/cold_flask,2,60,0,1,tools,0,0,0,8,null
+RECIPE: /material/electronics/,gene lab bench,/obj/structure/gene_lab,20,150,1,1,none,100,0,0,8,null
+RECIPE: /material/electronics/,DNA analyzer,/obj/machinery/dnaforensics,20,150,1,1,none,100,0,0,8,null
+RECIPE: /material/steel/,gene gun,/obj/item/gene_gun,3,80,0,1,tools,0,0,0,8,null
+RECIPE: /material/gold/,gene cartridge,/obj/item/gene_cartridge,1,30,0,1,tools,0,0,0,8,null
+RECIPE: /material/steel/,broad-spectrum herbicide jug,/obj/item/weapon/reagent_containers/glass/farm_chemical/glyphosate,2,40,0,1,tools,0,0,0,8,null
 RECIPE: /material/steel/,crop duster hopper,/obj/item/crop_duster_hopper,10,200,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/plastic/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/rubber/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
