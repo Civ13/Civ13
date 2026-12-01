@@ -381,11 +381,16 @@ var/global/list/safehouse_depots = list()
 	if(held.len)
 		options["Recall a shipment"] = "recall"
 	options["Safe house rooms and work"] = "rooms"
+	if(held.len && shard_group.enabled)
+		options["Forward a shipment to another land"] = "forward" // safehouse_forwarding.dm
 	var/choice = WWinput(H, "[party_train_party_name(party)]'s safe house holds [held.len]/[safehouse_capacity(party)] shipments.", name, "Cancel", options + list("Cancel"))
 	if(!(choice in options))
 		return
 	if(options[choice] == "rooms")
 		rooms_menu(H, party)
+		return
+	if(options[choice] == "forward")
+		forward_menu(H, party)
 		return
 	use_depot(H, party, options[choice])
 
@@ -419,16 +424,13 @@ var/global/list/safehouse_depots = list()
 // Boarding stays the default answer, so an agent-driven character still boards.
 /obj/structure/region_gate/railway_station/proc/freight_menu(mob/living/human/H)
 	var/list/names = party_freight_names(freight, party)
-	var/list/options = list("Board the train" = "board", "Load what you hold" = "hand", "Load a crate next to the office" = "crate", "Plan physical train route (preview)" = "route")
+	var/list/options = list("Board the train" = "board", "Load what you hold" = "hand", "Load a crate next to the office" = "crate")
 	if(names.len)
 		options["Unload a shipment"] = "recall"
 	var/choice = WWinput(H, "The train carries [names.len]/[PARTY_FREIGHT_TRAIN] shipments[names.len ? ": [english_list(names)]" : ""].", name, "Board the train", options + list("Cancel"))
 	if(!(choice in options))
 		return
 	var/action = options[choice]
-	if(action == "route")
-		train_route_menu(H)
-		return
 	if(action == "board")
 		travel(H)
 		return

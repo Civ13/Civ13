@@ -1,19 +1,37 @@
 # Physical trains between player-established regions
 
-Status: partial implementation in draft; physical departures through station
-routes and the Rail Yard are disabled. Source review: master
-`0301cd5f7ad8b348116d05771f1fbba8bce9f27e`, 2026-11-10.
+Status: built, as journeys over linked borders (2026-12-01). The Rail Yard hub
+departures and grouped-custody ledger described further down are retired: they
+were never enabled, and trains already cross between lands whole through
+[trains over linked map edges](train-edge-crossing.md), which transfers the
+train and everyone aboard as one party. What remained of Val's loop was
+choosing a destination at a station and being told the way. That is built:
 
-Update 2026-11-29: trains now run between lands over linked map edges
-([trains over linked map edges](train-edge-crossing.md)), using the same
-one-party transfer as ships: riders travel as characters, the driver carries
-the train record, and the far side needs its own line to the border. The
-station route, Rail Yard and grouped-custody phases below remain a separate,
-unbuilt design.
+- `code/modules/persistence/train_journeys.dm`: at a named station board
+  (`train_lineside/station`), with an empty hand, pick a named station on the
+  same line or in any land the track reaches over linked borders. The engine
+  standing by the board is set for it (`rail_journey`), and the driver is told
+  which border to drive out over in each land on the way.
+- Each land adds `rail_journeys` to its shard status: its named stations and,
+  for each of its railheads, which stretch of joined track ("line") it is on.
+  The planner goes breadth first from line to line over railheads that meet
+  (the same matching as `train_edge_far_problem()`), at most 8 borders.
+- The journey rides with the driver across each crossing (payload field
+  `rail_journey`, only alongside the train record), comes back on the engine
+  when the train is built on the far line, and ends when the train comes up to
+  the destination's board.
+- Nothing travels by menu: every tile is driven, every border is an ordinary
+  edge crossing, and an unexplored land is reached only by laying track to it.
+- The office's "Plan physical train route (preview)" option, the
+  "Plan train route" verb and the refusing `train_transfer_departure_problem()`
+  are removed. `train_routes.dm` keeps the hub draft's library for its tests.
 
-Stopping rule: document the physical-train requirements, dependency-ordered
-implementation and acceptance tests; publish a draft for review without enabling
-travel, altering live saves or claiming native acceptance.
+Checks: `journey_*` in `tests/train_transfer_codec` (native: lines, planning
+over lands given by hand, records, the end of a journey) and
+`tests/train_edge/test_sources.py`. Not verified: a live multi-land journey.
+
+The rest of this document is the earlier draft, kept for its acceptance
+thinking.
 
 ## Player contract
 

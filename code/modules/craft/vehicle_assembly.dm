@@ -142,7 +142,8 @@
 	for (var/obj/structure/vehicleparts/frame/F in frames)
 		var/turf/T = get_turf(F)
 		for (var/obj/structure/engine/E in T)
-			if (!engine && (ship || istype(E, /obj/structure/engine/internal)))
+			// A traction engine's axis takes a steam engine (traction_engine.dm).
+			if (!engine && (ship || istype(E, /obj/structure/engine/internal) || axis.runs_on_steam()))
 				engine = E
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in T)
 			if (!tank)
@@ -198,7 +199,7 @@
 		return
 	if (!engine)
 		. += "an engine"
-	if (!tank)
+	if (!tank && !axis.runs_on_steam())
 		. += "a fuel tank"
 	if (!seat)
 		. += istype(axis, /obj/structure/vehicleparts/axis/aircraft) ? "a pilot's seat" : "a driver's seat"

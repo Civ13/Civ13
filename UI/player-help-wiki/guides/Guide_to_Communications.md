@@ -256,6 +256,19 @@ use electronics or copper wire on it to repair it (crafting 100).
 whether each other land is linked, has no key set, has no working relay, or
 is down.
 
+## Secure communications
+
+Radios can be overheard by anyone on the same frequency. Cold War electronics give you ways to keep messages private, or to listen in on others.
+
+| Device | Built from | Research | What it does |
+| --- | --- | --- | --- |
+| **Cipher machine** | 8 electronics | **Electricity** | Put a written paper in with a key word to encipher it. The same key word deciphers it. |
+| **Radio jammer** | 15 electronics | **Mechanized Warfare** | A powered cabinet. While it runs, no radio within **15 tiles** can send or receive. |
+| **Voice scrambler** | 4 electronics | **Electronic Computing** | Set a key number and fit it to any radio; a screwdriver takes it out again. A scrambled radio sounds like warble to every set that has no scrambler on the same key, and to relays in other lands. |
+| **Listening bug** | 2 electronics | **Electronic Computing** | Hide it anywhere. A **bug receiver** (4 electronics) on the bug's channel hears speech within **3 tiles** of it. |
+
+A jammer needs power from the cable grid: use a cable coil on it. Jammers silence listening bugs as well as radios.
+
 ## Data cables
 
 In the Modern era you can link **land data terminals** with physical cable and send short text messages between them. Data cable carries no electricity, and it doesn't connect to cable network terminals or landline phones.
@@ -292,3 +305,21 @@ Homing pigeons carry letters without wires or electricity. Build a **pigeon loft
 4. A pigeon only ever flies home. Carry it back to the sender for the next letter, or swap birds trained at each settlement so both sides can write back. If a loft is destroyed or rebuilt, its birds must be trained again.
 
 Pigeons cannot fly between lands or levels, and a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
+
+## Visual signals
+
+Before radio, messages can be sent by sight. Signals are read only by people who are awake, under the open sky and on the same level. A reader is told which way the signal came from and roughly how far away it was. Holding **binoculars** doubles the distance you can read flags, a heliograph or a signal lamp.
+
+| Signaller | Recipe | Research | Read up to | Notes |
+| --- | --- | --- | --- | --- |
+| Signal flags | 4 cloth | Wagons & Ships | 40 tiles | Hoist one of twelve standard signals, such as heave to, need assistance, keep clear, enemy in sight, man overboard, fire aboard or surrender, or spell out up to 60 letters, about half a second a letter. |
+| Semaphore tower | 20 wood | Optics & Instruments | 120 tiles | Daylight only, tower to tower. See below. |
+| Heliograph | 4 brass | Field Artillery | 200 tiles | Flashes morse with the sun, so only while the sun is up. |
+| Signal lamp | 4 steel | Electricity | 60 tiles | Flashes morse by day or night. |
+
+All four are in the **signalling** crafting category. Use flags, a heliograph or a lamp in hand and type your message. You must stand under the open sky yourself.
+
+### Semaphore towers
+
+A semaphore tower's operator spells a message, and every other tower within 120 tiles shows it to anyone within 7 tiles of that tower. Each tower keeps its last 10 messages, and its crew can pass the latest one on to the next tower down the line. A chain of towers carries a message across a whole land in daylight.
+

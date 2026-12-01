@@ -146,7 +146,7 @@ class ChickenWaterTests(unittest.TestCase):
     def test_existing_bridges_boats_and_other_cover_types_remain_passable(self):
         covers = re.findall(r'for\s*\(var(/[^\s]+)/\w+ in src.contents\)',
                             adapter.extract(SOURCES[FLOOR_PATH], '/turf/proc/iscovered'))
-        self.assertEqual(len(covers), 8)
+        self.assertEqual(len(covers), 10)
         self.assertIn('/obj/covers', covers)
         self.assertIn('/obj/structure/vehicle/boat', covers)
         self.assertIn('/obj/structure/vehicle/raft', covers)

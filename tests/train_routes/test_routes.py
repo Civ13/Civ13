@@ -13,9 +13,10 @@ class RouteContracts(unittest.TestCase):
         self.assertIn('completed && party_train_valid_party(party) && !station_problem()', ROUTES)
         self.assertIn('train_route_station(station_id, party)', ROUTES)
 
-    def test_ids_are_hex_and_preview_is_explicit(self):
+    def test_ids_are_hex_and_no_preview_menu(self):
         self.assertIn('findtext("0123456789abcdef", copytext(id, i, i + 1))', ROUTES)
-        self.assertIn("Trains cannot yet run to other lands", ROUTES)
+        # Journeys are planned at station boards now (train_journeys.dm).
+        self.assertNotIn("train_route_menu", ROUTES)
         station = (ROOT / "code/modules/persistence/party_train.dm").read_text()
         self.assertIn("boarded;freight;train_station_id", station)
 
@@ -30,7 +31,6 @@ class RouteContracts(unittest.TestCase):
         self.assertIn('md5(json_encode(sortList(records)))', ROUTES)
         self.assertIn('route["source_revision"] != train_route_revision(S)', ROUTES)
         self.assertIn('expected_revision != train_route_revision(S)', ROUTES)
-        self.assertIn('"destination_revision" = entry["revision"]', ROUTES)
 
     def test_no_partial_overflow_network(self):
         self.assertIn('if(pending.len > 50000) return null', ROUTES)
@@ -52,19 +52,13 @@ class RouteContracts(unittest.TestCase):
         self.assertIn('destination in transfer_bridge.peers', ROUTES)
         self.assertIn('shard_group.kind == "RAILYARD" || peer["kind"] == "RAILYARD"', ROUTES)
 
-    def test_menu_rechecks_after_sleep(self):
-        after = ROUTES.split('// Both prompts sleep;')[1]
-        for check in ('QDELETED(L)', 'Adjacent(H)', 'party_train_may_board(H, party)',
-                      'train_endpoint_ready()', 'L.automovement', 'L.train_transfer_busy',
-                      'L.z != z'):
-            self.assertIn(check, after)
-
-    def test_discovery_and_menu_wired(self):
+    def test_discovery_wired_and_preview_gone(self):
         shard = (ROOT / 'code/modules/persistence/shard_group.dm').read_text()
         menu = (ROOT / 'code/modules/persistence/party_freight.dm').read_text()
         self.assertIn('train_route_advertisements()', shard)
         self.assertIn('train_route_clean_advertisements(reply["train_stations"])', shard)
-        self.assertIn('train_route_menu(H)', menu)
+        self.assertNotIn('train_route_menu(H)', menu)
+        self.assertNotIn('physical train route (preview)', menu)
 
     def test_no_destructive_transport_in_routes(self):
         for operation in ('qdel(', 'begin_escrow(', 'send_player_soon('):

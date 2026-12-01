@@ -55,6 +55,21 @@ var/sheet_runtime_error = FALSE
 		song.lines += "D"
 		sheet_check(sheet_music_chords(song) == 16 && instrument_performance_heard(I) == 0, "a tune with nobody listening lifts nobody")
 		sheet_check(sheet_music_chords(null) == 0, "no song, no chords")
+		// Reading a sheet onto an instrument keeps only what that instrument holds.
+		var/mob/reader = new(locate(5, 4, 1))
+		var/obj/item/sheet_music/long_sheet = new(locate(5, 4, 1))
+		var/list/long_lines = list("C,D", "E,F", "G,A", "[jointext(new /list(MAX_CHARS_PER_LINE + 2), "C")]", "B,C5")
+		long_sheet.set_music("Long Song", "Ada", 4, long_lines)
+		reader.l_hand = long_sheet
+		var/obj/structure/piano/fixed = new(locate(5, 5, 1))
+		sheet_check(sheet_music_read(fixed, reader, 2) && fixed.song.lines.len == 2 && fixed.song.lines[2] == "E,F", "a sheet is trimmed to the instrument's line limit")
+		sheet_check(sheet_music_read(fixed, reader, 1000) && fixed.song.lines.len == 4 && !("[long_lines[4]]" in fixed.song.lines), "an over-long line is left off the instrument")
+		sheet_check(long_sheet.music_lines.len == 5, "reading leaves the sheet itself whole")
+		var/obj/item/sheet_music/bad_sheet = new(locate(5, 4, 1))
+		bad_sheet.set_music("Too Long", "Ada", 4, list(long_lines[4]))
+		reader.l_hand = bad_sheet
+		var/datum/song/before = fixed.song
+		sheet_check(!sheet_music_read(fixed, reader, 1000) && fixed.song == before, "a sheet with nothing playable leaves the song as it was")
 		var/obj/item/weapon/storage/songbook/book = new(locate(2, 2, 1))
 		sheet_check(book.storage_slots == 12 && (/obj/item/sheet_music in book.can_hold), "a songbook keeps twelve sheets")
 	catch(var/exception/e)

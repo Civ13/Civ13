@@ -456,6 +456,12 @@
 	var/symbol = "cross"
 	var/color1 = "#000000"
 	var/color2 = "#FFFFFF"
+	// Raised by an unaligned player house (house_arms.dm): faction holds the
+	// house's name and symbol its charge, so no faction row is read.
+	var/house_arms = FALSE
+	// A national flag (nation_flag.dm): faction holds the nation's name and the
+	// arms come from the nation's flag, like house_arms.
+	var/nation_flag = FALSE
 	flammable = TRUE
 	layer = 3.21
 
@@ -468,10 +474,10 @@
 	invisibility = 101
 	spawn(10)
 		if (faction != "none" && map)
-			name = "[faction]'s banner"
-			desc = "This is a [faction] banner."
+			name = nation_flag ? "flag of [faction]" : "[faction]'s banner"
+			desc = nation_flag ? "This is the national flag of [faction]." : "This is a [faction] banner."
 			icon_state = bstyle
-			var/list/civ = faction_banner_civ_data(faction)
+			var/list/civ = house_arms ? null : faction_banner_civ_data(faction)
 			var/image/overc = image("icon" = icon, "icon_state" = "[bstyle]_1")
 			overc.color = color1
 			overlays += overc
@@ -483,12 +489,17 @@
 			// one. It's already full-color pixel art, so -- unlike the fixed
 			// shapes -- it's laid down untinted; tinting it with color1 would
 			// just recolor over whatever the player actually drew.
-			var/icon/custom_symbol = map.get_faction_symbol_icon(faction)
+			var/icon/custom_symbol = house_arms ? null : map.get_faction_symbol_icon(faction)
 			var/image/overs
 			if (custom_symbol)
 				overs = image("icon" = custom_symbol)
 			else if (civ)
 				overs = image("icon" = icon, "icon_state" = "b_[civ[6]]")
+				overs.color = color1
+			else if (house_arms && (symbol in faction_symbol_shapes))
+				if (!nation_flag)
+					desc = "This is the banner of [faction], a house of no faction."
+				overs = image("icon" = icon, "icon_state" = "b_[symbol]")
 				overs.color = color1
 			if (overs)
 				overlays += overs
@@ -712,7 +723,7 @@
 				symbol_file = "flist_[ckey(relf)].png"
 				src << browse_rsc(symbol, symbol_file)
 			// Motto/flavour are already HTML-encoded by the existing creation flow.
-			entries += list(list("name" = html_encode("[relf]"), "motto" = map.faction_motto[relf], "flavour" = map.faction_flavour[relf], "members" = map.facl[relf], "symbol" = symbol_file, "renamed" = html_encode(map.faction_rename_notice(relf)), "calling" = immigration_faction_calling(relf) ? 1 : 0))
+			entries += list(list("name" = html_encode("[relf]"), "motto" = map.faction_motto[relf], "flavour" = map.faction_flavour[relf], "members" = map.facl[relf], "symbol" = symbol_file, "renamed" = html_encode(map.faction_rename_notice(relf)), "calling" = immigration_faction_calling(relf) ? 1 : 0, "nation" = html_encode(nation_name_of_faction(relf) || "")))
 	var/list/data = list("factions" = entries)
 	var/mob/user = src
 	var/ui_key = "faction_list"

@@ -79,6 +79,8 @@ var/global/datum/shard_group/shard_group = new
 	var/edge_travel_oceans = FALSE
 	// Small mines may be dug (mine_heads.dm): the host's group option mines.
 	var/mines = FALSE
+	// Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins under lands; needs mines.
+	var/ruins = FALSE
 	var/saving_loop = FALSE
 	// host:port of the host's doorman (scripts/gaia-host/doorman.py), which knows
 	// which regions are asleep. Null when the host runs none. A sleeping peer is
@@ -153,6 +155,7 @@ var/global/datum/shard_group/shard_group = new
 	doorman = null
 	edge_travel_oceans = settings["edge_travel_oceans"] == TRUE || settings["edge_travel_oceans"] == 1
 	mines = settings["mines"] == TRUE || settings["mines"] == 1
+	ruins = mines && (settings["ruins"] == TRUE || settings["ruins"] == 1)
 	if(!isnull(settings["doorman"]))
 		if(!shard_address_valid(settings["doorman"]))
 			return refuse("doorman must be a host:port address")
@@ -282,6 +285,7 @@ var/global/datum/shard_group/shard_group = new
 	.["train_stations"] = train_route_advertisements()
 	// Where this land's railway lines meet the map edge (train_edge_crossing.dm).
 	.["railheads"] = train_edge_railheads()
+	.["rail_journeys"] = rail_journey_advert()
 	// Decoder capability, independent of whether this world records new births.
 	.["birth_chart_records"] = TRUE
 	.["immunization_records"] = TRUE
@@ -351,6 +355,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["docking_ports"] = orbit_docking_clean_advertisements(reply["docking_ports"])
 	peer["train_stations"] = train_route_clean_advertisements(reply["train_stations"])
 	peer["railheads"] = train_edge_clean_railheads(reply["railheads"])
+	peer["rail_journeys"] = rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])
 	peer["map"] = istext(reply["map"]) ? copytext(reply["map"], 1, 65) : null
 	peer["ordinal_age"] = isnum(reply["ordinal_age"]) ? reply["ordinal_age"] : null
 	if(id == mainland)
@@ -696,6 +701,7 @@ var/global/datum/shard_group/shard_group = new
 					said = line
 					said_at = world.time
 					to_chat(notify, SPAN_NOTICE(line))
+					wake_panel(notify, id, "waking", line)
 	return FALSE
 
 // What a waiting player hears: the land's state and how long is left.
@@ -733,6 +739,7 @@ var/global/datum/shard_group/shard_group = new
 		return
 	var/list/peer = peers[id]
 	to_chat(notify, SPAN_NOTICE("<b>[peer ? peer["name"] : id] is ready.</b>"))
+	wake_panel(notify, id, "ready", "[peer ? peer["name"] : id] is ready.")
 	if(waited >= 600)
 		winset(notify.client, "mainwindow", "flash=2;")
 
@@ -760,6 +767,11 @@ var/global/datum/shard_group/shard_group = new
 // Wakes a sleeping peer through the doorman and waits until it answers.
 // Null once it is up, otherwise why not. Sleeps; notify hears how long.
 /datum/shard_group/proc/wake_peer(id, mob/notify = null)
+	. = wake_peer_answer(id, notify)
+	if(.)
+		wake_panel(notify, id, "failed", .)
+
+/datum/shard_group/proc/wake_peer_answer(id, mob/notify = null)
 	var/list/asked = ask_wake(id)
 	switch(asked["result"])
 		if("up")
@@ -771,6 +783,7 @@ var/global/datum/shard_group/shard_group = new
 	var/eta = asked["eta"]
 	if(notify)
 		to_chat(notify, SPAN_NOTICE(wake_notice(id, eta, notify)))
+		wake_panel(notify, id, "waking", wake_notice(id, eta, notify))
 	var/started = world.time
 	if(await_peer(id, world.time + (eta + 60) * 10, null, notify, eta, started))
 		ready_notice(id, notify, world.time - started)
@@ -778,6 +791,15 @@ var/global/datum/shard_group/shard_group = new
 	if(peers[id]["state"] == "STOPPED")
 		return "[peers[id]["name"]] could not be made ready. Ask an admin."
 	return "[peers[id]["name"]] did not answer in time. Try again in a while."
+
+// A player in the gateway lobby also sees the wake on the cartographer's
+// room's wake panel (region_gateway_wake.dm): the land's actual state as the
+// doorman reports it, never a guessed progress.
+/datum/shard_group/proc/wake_panel(mob/notify, id, phase, line)
+	if(!istype(notify, /mob/new_player) || !notify.client)
+		return
+	var/list/peer = peers[id]
+	region_gateway_wake_panel(notify, peer ? peer["name"] : id, phase, line)
 
 /datum/shard_group/proc/start_polling()
 	if(!enabled || polling)

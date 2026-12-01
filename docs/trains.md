@@ -51,8 +51,15 @@ everything square, as on whole tiles; the offset wraps back by a tile and
 runs on to the square over the rest of the step (`train_offset_finish()`).
 A step is drawn by pixels only when everything moved the same way on the last
 step (`train_step_moves`, recorded in `train_glide_after()`) and the track
-ahead runs on that way with no wide curve; round bends and switches the step
-glides. The two meet square on the tiles. A save, nobody near, or the train
+ahead runs on that way with no wide curve. Round a bend or through a switch
+(`code/modules/1713/train_offset_bends.dm`) each car is drawn along its own
+rail instead: the lead car towards the next rail, every other car towards the
+tile of the car ahead, and what stands on a car with that car
+(`train_bend_plan()`). Half a tile on, everything squares for the tile step;
+whatever the step moved runs on from half a tile behind along the way it really
+went, and anything that went another way is squared and let go. Platform
+cars (whose wide decks swing round), wide curves (`train_arcs.dm`) and loads
+not standing on a car still glide. The two meet square on the tiles. A save, nobody near, or the train
 stopping squares it (`train_offset_rest()`). Rolling cars and horse-drawn
 trains still glide. Checks: `offset/` in `tests/train_platforms`.
 

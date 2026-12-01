@@ -531,6 +531,12 @@ var/global/datum/player_help_service/player_help_service = new
 		var/list/entry = pending["[i]"]
 		if (!islist(entry))
 			continue
+		// A smart hub's question (smart_home_assistant.dm): the hub reads its own
+		// answer. The slot is freed here only if the hub never came back for it.
+		if (entry["assistant"])
+			if (world.time >= entry["deadline"] + 100)
+				clear_slot(i)
+			continue
 		var/client/C = entry["client"]
 		// Disconnect does not cancel work or release the account's pending lock.
 		if (C && (C in clients))

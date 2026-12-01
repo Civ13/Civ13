@@ -28,6 +28,7 @@
     <Compile Include="Connection.cs" />
     <Compile Include="ServerCatalog.cs" />
     <Compile Include="VoiceChat.cs" />
+    <Compile Include="MidiKeyboard.cs" />
     <Compile Include="ServerStatus.cs" />
     <Compile Include="HostStatus.cs" />
     <Compile Include="ServerBrowser.cs" />

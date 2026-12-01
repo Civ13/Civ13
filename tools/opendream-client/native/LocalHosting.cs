@@ -737,6 +737,11 @@ public static class LocalHosting {
         switch (Str(slot, "state")) {
             case "FREE": return "free expedition slot";
             case "LAND": return Clean(Str(slot, "key")) is { Length: > 0 } key ? "land across the sea (" + key + ")" : "land across the sea";
+            case "MINE" when Str(slot, "flavor") is "ruin_survey" or "ruin_expedition" or "ruin_deep":
+                // A buried ruin (docs/treasure-maps/README.md) rides the mine slots: one floor, no depths.
+                var tier = Str(slot, "flavor") switch { "ruin_survey" => "survey", "ruin_expedition" => "expedition", _ => "deep reliquary" };
+                var ruin = (Clean(Str(slot, "mine")) is { Length: > 0 } ruinId ? ruinId + ", " : "") + "buried ruin (" + tier + ")";
+                return Clean(Str(slot, "origin")) is { Length: > 0 } under ? ruin + ", under " + under : ruin;
             case "MINE":
                 var flavor = Str(slot, "flavor") switch { "pit" => "pit mine", "deep" => "deep shaft", "drift" => "drift mine", _ => "mine" };
                 var text = Clean(Str(slot, "mine")) is { Length: > 0 } id ? id + ", " + flavor : flavor;

@@ -227,12 +227,12 @@ class LateLines(unittest.TestCase):
         rows = [line.split(",") for line in self.recipes.splitlines() if line.startswith("RECIPE: ")]
         gates = dict(re.findall(r'"(/[\w/]+)" = "(\w+)"', self.nodes))
         mine = {path: node for path, node in gates.items() if node in self.NEW}
-        self.assertEqual(len(mine), 10)
+        self.assertEqual(len(mine), 15)
         by_path = {row[2]: row for row in rows}
         for path in mine:
             self.assertIn(path, by_path, path)
             self.assertEqual(len(by_path[path]), 13, path)
-        for node_id in ("emergency_medicine", "support_weapons", "guided_weapons"):
+        for node_id in ("emergency_medicine", "soil_science", "crop_breeding", "support_weapons", "guided_weapons"):
             self.assertIn(node_id, mine.values())
     def test_the_farming_subjects_reach_the_harvest(self):
         effects = read("code/modules/research_tree/node_effects.dm")

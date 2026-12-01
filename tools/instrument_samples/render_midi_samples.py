@@ -3,7 +3,8 @@
 The violin and trumpet (/obj/item/trombone) shipped one MIDI file per note.
 The BYOND client plays MIDI through the player's system synthesiser, which is
 silent on most setups, so the notes are rendered once to .ogg with FluidSynth
-and the FluidR3 General MIDI soundfont (MIT licence) and committed.
+and the FluidR3 General MIDI soundfont (MIT licence,
+see sound/instruments-credits.txt) and committed.
 
 Usage: python3 render_midi_samples.py <midi dir> <ogg dir>
 Needs fluidsynth, ffmpeg (with libvorbis) and FluidR3_GM.sf2.

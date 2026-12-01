@@ -249,8 +249,10 @@ var/list/nonbreaking_types = list(
 			pump.Fire(src, user)
 			playsound(src.loc, 'sound/weapons/heavysmash.ogg', 50, 1)
 			density = FALSE
+			var/old_opacity = opacity
 			opacity = FALSE
 			los_invalidate(src, TRUE)
+			refresh_door_lighting(old_opacity)
 			state = TRUE
 			update_icon()
 			isSwitchingStates = FALSE

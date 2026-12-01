@@ -147,9 +147,59 @@
 
 /obj/structure/vehicleparts/axis/aircraft/proc/bombs()
 	. = list()
-	for (var/obj/structure/vehicleparts/frame/car/aircraft/wing/W in frames())
-		for (var/obj/item/weapon/aircraft_bomb/B in W)
-			. += B
+	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
+		if (F.is_hardpoint())
+			for (var/obj/item/weapon/aircraft_bomb/B in F)
+				. += B
+
+// A hardpoint carries one store under it: a bomb, a rocket pod or a missile
+// (air_defence.dm), or a crop duster hopper (green_revolution.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
+/obj/structure/vehicleparts/frame/car/aircraft/proc/is_hardpoint()
+	return FALSE
+
+/obj/structure/vehicleparts/frame/car/aircraft/wing/is_hardpoint()
+	return TRUE
+
+/proc/is_aircraft_store(obj/item/I)
+	return istype(I, /obj/item/weapon/aircraft_bomb) || istype(I, /obj/item/aircraft_rocket_pod) || istype(I, /obj/item/guided_missile) || istype(I, /obj/item/crop_duster_hopper)
+
+/obj/structure/vehicleparts/frame/car/aircraft/proc/hung_stores()
+	. = list()
+	for (var/obj/item/I in src)
+		if (is_aircraft_store(I))
+			. += I
+
+// What W fits into on this section, if anything: a store under a hardpoint,
+// taken down again with a wrench, or a fitting (air_defence.dm). TRUE when
+// it was handled.
+/obj/structure/vehicleparts/frame/car/aircraft/proc/fitting_attackby(obj/item/W, mob/living/human/H)
+	if (!W || !H)
+		return FALSE
+	if (air_defence_fitting_attackby(W, H))
+		return TRUE
+	if (!is_hardpoint())
+		return FALSE
+	var/list/hung = hung_stores()
+	if (is_aircraft_store(W))
+		if (hung.len >= AIRCRAFT_BOMBS_PER_WING)
+			to_chat(H, SPAN_WARNING("\The [src] already carries \the [hung[1]]."))
+			return TRUE
+		if (!H.drop_from_inventory(W, src))
+			return TRUE
+		W.forceMove(src)
+		H.visible_message(SPAN_NOTICE("[H] hangs \the [W] under \the [src]."), SPAN_NOTICE("You hang \the [W] under \the [src]. Use it from the control column in the air."))
+		return TRUE
+	if (hung.len && is_tool(W, TOOL_WRENCH))
+		var/obj/item/I = hung[1]
+		I.forceMove(get_turf(H))
+		H.put_in_hands(I)
+		H.visible_message(SPAN_NOTICE("[H] takes \the [I] down from \the [src]."), SPAN_NOTICE("You take \the [I] down from \the [src]."))
+		return TRUE
+	return FALSE
+
+/obj/structure/vehicleparts/frame/car/aircraft/proc/hardpoint_examine(mob/user)
+	var/list/hung = hung_stores()
+	to_chat(user, hung.len ? "\A [hung[1]] hangs under \the [src]." : "A bomb, rocket pod, missile or crop duster hopper could be hung under \the [src].")
 
 // The nose section: a light machine gun bolts in, its magazines go in through
 // the section, and a wrench takes it out again.
@@ -188,36 +238,10 @@
 	else
 		to_chat(user, "A light machine gun could be bolted into the nose.")
 
-// A wing: one bomb hangs under each, hung by hand and taken down with a wrench.
-/obj/structure/vehicleparts/frame/car/aircraft/wing/attackby(obj/item/I, mob/living/human/H)
-	if (!I || !H)
-		return ..()
-	var/list/hung = list()
-	for (var/obj/item/weapon/aircraft_bomb/B in src)
-		hung += B
-	if (istype(I, /obj/item/weapon/aircraft_bomb))
-		if (hung.len >= AIRCRAFT_BOMBS_PER_WING)
-			to_chat(H, SPAN_WARNING("The wing already carries its bomb."))
-			return
-		if (!H.drop_from_inventory(I, src))
-			return
-		I.forceMove(src)
-		H.visible_message(SPAN_NOTICE("[H] hangs \the [I] under \the [src]."), SPAN_NOTICE("You hang \the [I] under the wing. Drop it from the control column in the air."))
-		return
-	if (hung.len && is_tool(I, TOOL_WRENCH))
-		var/obj/item/weapon/aircraft_bomb/B = hung[1]
-		B.forceMove(get_turf(H))
-		H.put_in_hands(B)
-		H.visible_message(SPAN_NOTICE("[H] takes \the [B] down from \the [src]."), SPAN_NOTICE("You take \the [B] down from the wing."))
-		return
-	return ..()
-
+// A wing: one store hangs under each, hung by hand and taken down with a wrench.
 /obj/structure/vehicleparts/frame/car/aircraft/wing/examine(mob/user)
 	..()
-	var/n = 0
-	for (var/obj/item/weapon/aircraft_bomb/B in src)
-		n++
-	to_chat(user, n ? "[n] bomb\s hang\s under the wing." : "A bomb could be hung under the wing.")
+	hardpoint_examine(user)
 
 // ---- Firing and bombing ----
 

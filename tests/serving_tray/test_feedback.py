@@ -1,4 +1,4 @@
-"""Exercise tray-hit feedback with injected sound, random, and viewer boundaries."""
+"""Check the tray hit feedback and the spill scattering contract."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -52,6 +52,40 @@ class TrayFeedbackTest(unittest.TestCase):
         self.assertLess(body.index('M.take_organ_damage(5)'), body.index('play_hit_feedback(M, user)'))
         self.assertLess(protected.index('play_hit_feedback(M, user)'), protected.index('if (prob(10))'))
         self.assertLess(unprotected.index('play_hit_feedback(M, user, TRUE)'), unprotected.index('if (prob(30))'))
+
+
+class TraySpillTest(unittest.TestCase):
+    def test_scatter_follows_transfer_and_preserves_each_turf_check(self):
+        attack = adapter.extract(SOURCE, '/obj/item/weapon/tray/attack')
+        dropped = adapter.extract(SOURCE, '/obj/item/weapon/tray/dropped')
+        self.assertIn(
+            '\toverlays.Cut()\n'
+            '\tfor (var/obj/item/I in carrying)\n'
+            '\t\tI.loc = M.loc\n'
+            '\t\tcarrying.Remove(I)\n'
+            '\t\tif (isturf(I.loc))\n'
+            '\t\t\tscatter_spilled_item(I)\n', attack)
+        self.assertRegex(dropped, r'\n\tif \(ismob\(loc\)\)[^\n]*\n\t\treturn\n')
+        self.assertIn(
+            '\tfor (var/obj/structure/table/T in loc)\n'
+            '\t\tfoundtable = TRUE\n', dropped)
+        self.assertIn(
+            '\toverlays.Cut()\n\n'
+            '\tfor (var/obj/item/I in carrying)\n'
+            '\t\tI.loc = loc\n'
+            '\t\tcarrying.Remove(I)\n'
+            '\t\tif (!foundtable && isturf(loc))\n'
+            '\t\t\tscatter_spilled_item(I)', dropped)
+
+    def test_shared_scatter_keeps_async_step_and_random_order(self):
+        helper = adapter.extract(SOURCE, '/obj/item/weapon/tray/proc/scatter_spilled_item')
+        self.assertEqual(
+            helper.strip('\n'),
+            '\tspawn()\n'
+            '\t\tfor (var/i = TRUE, i <= rand(1,2), i++)\n'
+            '\t\t\tif (I)\n'
+            '\t\t\t\tstep(I, pick(NORTH,SOUTH,EAST,WEST))\n'
+            '\t\t\t\tsleep(rand(2,4))')
 
 
 if __name__ == '__main__':

@@ -433,6 +433,10 @@ var/global/list/car_workshop_prototypes = list()
 				A.engine.key_axis = A
 				A.engine.engineclass = istype(A, /obj/structure/vehicleparts/axis/car) ? "carengine" : "engine"
 				A.engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
+			// A traction engine's steam engine keeps its own look (traction_engine.dm).
+			else if (istype(O, /obj/structure/engine) && A.runs_on_steam())
+				A.engine = O
+				A.engine.key_axis = A
 			if (istype(O, /obj/structure/bed/chair/drivers))
 				D = O
 	if (!D || !A.engine)

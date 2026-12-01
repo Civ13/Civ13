@@ -138,6 +138,62 @@ var/global/train_codec_runtime_error = FALSE
 	var/obj/structure/closet/crate/curve_load = corner ? (locate(/obj/structure/closet/crate) in corner.loc) : null
 	train_codec_check("edge_rebuild_facings", corner && corner.dir == NORTH && corner.connected && corner.connected.dir == WEST && curve_load && curve_load.dir == turn(M["entities"][1]["dir"], 90))
 	train_codec_check("edge_railheads_clean", length(train_edge_clean_railheads(list(list("east", "beta", 0.4, 9, 0.05), list("up", "beta", 0.4, 9, 0.05), list("east", "beta", 2, 9, 0.05)))) == 1)
+// Journeys between lands (train_journeys.dm): lines, the planner over
+// lands given by hand, the record and the end of a journey.
+/proc/train_codec_journey_probe()
+	for(var/x = 2 to 7)
+		track_make_rail(locate(x, 20, 1), EAST, FALSE)
+		track_make_rail(locate(x, 23, 1), EAST, FALSE)
+	var/a = rail_journey_line(locate(2, 20, 1))
+	var/b = rail_journey_line(locate(2, 23, 1))
+	train_codec_check("journey_lines_apart", a && b && a != b && rail_journey_line(locate(7, 20, 1)) == a)
+	train_codec_check("journey_no_rail_no_line", !rail_journey_line(locate(2, 21, 1)))
+	var/obj/structure/train_lineside/station/board = new(locate(4, 19, 1))
+	board.set_station("Alpha Halt")
+	var/list/stations = rail_journey_stations()
+	var/advertised = FALSE
+	for(var/list/S in stations)
+		if(S[1] == "Alpha Halt" && S[2] == a)
+			advertised = TRUE
+	train_codec_check("journey_station_advertised", advertised)
+	var/list/lands = list(
+		"alpha" = list(list(list("east", "beta", 0.52, 9, 0.05)), list(a), list(list("Alpha Halt", a))),
+		"beta" = list(list(list("west", "alpha", 0.5, 9, 0.05), list("north", "gamma", 0.3, 9, 0.05)), list(1, 1), list(list("Beta Junction", 1))),
+		"gamma" = list(list(list("south", "beta", 0.31, 9, 0.05)), list(2), list(list("Gamma Terminus", 2), list("Elsewhere", 3))))
+	var/list/plans = rail_journey_plan(locate(4, 20, 1), "Alpha Halt", lands.Copy(), "alpha")
+	train_codec_check("journey_plans_over_lands", plans.len == 2 && plans["Beta Junction (beta)"] && plans["Gamma Terminus (gamma)"] && !plans["Alpha Halt"])
+	var/list/J = plans["Gamma Terminus (gamma)"]
+	var/list/legs = J ? J["legs"] : null
+	train_codec_check("journey_legs_in_order", legs && legs.len == 2 && legs[1][1] == "alpha" && legs[1][2] == "east" && legs[1][3] == "beta" && legs[2][1] == "beta" && legs[2][2] == "north" && legs[2][3] == "gamma" && J["to"] == "gamma" && J["station"] == "Gamma Terminus")
+	train_codec_check("journey_other_line_left_out", !plans["Elsewhere (gamma)"])
+	var/list/apart = lands.Copy()
+	apart["beta"] = list(list(list("west", "alpha", 0.9, 9, 0.05), list("north", "gamma", 0.3, 9, 0.05)), list(1, 1), list(list("Beta Junction", 1)))
+	train_codec_check("journey_railheads_must_meet", !length(rail_journey_plan(locate(4, 20, 1), "Alpha Halt", apart, "alpha")))
+	train_codec_check("journey_other_track_not_joined", !length(rail_journey_plan(locate(4, 23, 1), null, lands.Copy(), "alpha")))
+	train_codec_check("journey_record_ok", J && rail_journey_ok(json_decode(json_encode(J))))
+	var/list/bad = json_decode(json_encode(J))
+	bad["legs"][1][2] = "up"
+	train_codec_check("journey_bad_leg_refused", !rail_journey_ok(bad))
+	train_codec_check("journey_needs_the_train", !train_edge_payload_ok(list("rail_trip" = md5("a trip"), "rail_seat" = list(1, 2), "rail_journey" = J)))
+	var/list/clean = rail_journey_clean_advert(list("stations" = list(list("Alpha Halt", a), list("", 1), list("Far", 999)), "heads" = list(1, 2)), list(list("east", "beta", 0.5, 9, 0.05)))
+	train_codec_check("journey_advert_cleaned", length(clean["stations"]) == 1 && !length(clean["heads"]))
+	var/obj/structure/trains/locomotive/engine = new(locate(5, 20, 1))
+	engine.dir = EAST
+	rail_journey_arrived(engine, list("to" = "here", "station" = "Somewhere Else", "legs" = list()), null)
+	train_codec_check("journey_rides_on_the_engine", engine.rail_journey && engine.rail_journey["station"] == "Somewhere Else")
+	rail_journey_sighted(engine, board)
+	var/kept = !!engine.rail_journey
+	var/here = shard_group && shard_group.enabled ? shard_group.region : "here"
+	engine.rail_journey = list("to" = here, "station" = "Alpha Halt", "legs" = list())
+	rail_journey_sighted(engine, board)
+	train_codec_check("journey_ends_at_its_station", kept && !engine.rail_journey)
+	qdel(engine)
+	qdel(board)
+	for(var/x = 2 to 7)
+		for(var/obj/structure/rails/R in locate(x, 20, 1))
+			qdel(R)
+		for(var/obj/structure/rails/R in locate(x, 23, 1))
+			qdel(R)
 /proc/train_codec_probe()
 	var/obj/structure/closet/crate/C = new(locate(3, 3, 1))
 	C.name = "Journey cargo"
@@ -349,6 +405,7 @@ var/global/train_codec_runtime_error = FALSE
 		train_codec_probe()
 		train_codec_baseline_probe()
 		train_codec_heavy_probe()
+		train_codec_journey_probe()
 		train_codec_edge_probe()
 	catch(var/exception/E)
 		train_codec_runtime_error = TRUE

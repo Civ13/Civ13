@@ -501,6 +501,12 @@ def check_group(group, path):
     # Small mines (docs/multi-depth-mining.md): mine heads may be dug; off until Val turns them on.
     if type(group.setdefault('mines', False)) is not bool:
         raise ValueError('mines must be true or false')
+    # Buried Ruins (docs/treasure-maps/README.md): treasure maps to ruins found on lands.
+    # They ride the mine slots, so they need mines on too; off until Val turns them on.
+    if type(group.setdefault('ruins', False)) is not bool:
+        raise ValueError('ruins must be true or false')
+    if group['ruins'] and not group['mines']:
+        raise ValueError('ruins needs mines on: a buried ruin opens in the mine slots')
     # Routing relay (scripts/gaia-host/relay.py): one public port for every region.
     # Players join the gate region directly; it (or any region sending a traveller)
     # writes a route for the player's address and links them to relay_port.
@@ -3325,7 +3331,7 @@ def apply_config(group, region_id=None, platform=None):
 
 
 def refresh_shard_region(group, path):
-    """Rewrite the mainland, start region and group option `mines` of a region's
+    """Rewrite the mainland, start region and group options `mines` and `ruins` of a region's
     config/shard_region.json when the group config changed them, so the option can be
     turned on without stopping every region for setup (a world reads it when it starts).
     True when the file changed; None without one."""
@@ -3334,8 +3340,9 @@ def refresh_shard_region(group, path):
         return None
     settings = json.loads(target.read_text(encoding='utf-8'))
     wanted = {'mainland': group['mainland'], 'start_region': group['start_region']}
-    if 'mines' in group:
-        wanted['mines'] = group['mines']
+    for option in ('mines', 'ruins'):
+        if option in group:
+            wanted[option] = group[option]
     if all(settings.get(key) == value for key, value in wanted.items()):
         return False
     settings.update(wanted)
@@ -3576,7 +3583,7 @@ def write_region_files(group, region, path):
                 'start_region': group['start_region'],
                 'save_minutes': group['save_minutes'] if group['persistent'] and not region['reset_minutes'] and region['kind'] not in UNSAVED_KINDS else 0,
                 'travel_save_seconds': group['travel_save_seconds'], 'reset_minutes': region['reset_minutes'],
-                'edge_travel_oceans': group['edge_travel_oceans'], 'mines': group['mines'],
+                'edge_travel_oceans': group['edge_travel_oceans'], 'mines': group['mines'], 'ruins': group['ruins'],
                 # The host service's doorman on this machine; regions ask it which peers
                 # sleep (a direct poll would wake them) and to wake one for a traveller.
                 'doorman': '127.0.0.1:%d' % group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}

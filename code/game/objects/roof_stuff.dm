@@ -281,9 +281,14 @@
 
 
 	roofs_list += roof_overlay
-	// Players outside already hold the roof images; show them this one too.
+	// Viewers already holding roof images get this one too, unless it joins
+	// the building they stand in, whose roof they have hidden.
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.client && H.client == H.roofs_client && !H.roofs_removed)
+		if (!H.client || H.client != H.roofs_client || H.roofs_removed)
+			continue
+		if (H.roofs_hidden && roof_joins_hidden(src, H.roofs_hidden))
+			H.roofs_hidden[roof_overlay] = TRUE
+		else
 			H.client.images += roof_overlay
 
 /obj/roof/Destroy()
@@ -299,7 +304,67 @@
 		CV.opacity = CV.initial_opacity
 	*/
 	roofs_list -= roof_overlay
+	for (var/mob/living/human/H in human_mob_list)
+		if (H.roofs_hidden)
+			H.roofs_hidden -= roof_overlay
+		if (H.client && H.client == H.roofs_client)
+			H.client.images -= roof_overlay
 	..()
+
+// The roof images of one building: every roof joined to the one over start
+// (or, with none there, over a neighbouring tile) through roofed cardinal
+// neighbours. Associative, image = TRUE. Bounded by limit turfs.
+/proc/roof_building_images(turf/start, limit = 4096)
+	. = list()
+	if (!start)
+		return
+	var/list/queue = list()
+	var/list/seen = list()
+	if (locate(/obj/roof) in start)
+		queue += start
+		seen[start] = TRUE
+	else
+		for (var/d in cardinal)
+			var/turf/N = get_step(start, d)
+			if (N && !seen[N] && (locate(/obj/roof) in N))
+				queue += N
+				seen[N] = TRUE
+	var/i = 1
+	while (i <= queue.len)
+		var/turf/T = queue[i++]
+		for (var/obj/roof/R in T)
+			if (R.roof_overlay)
+				.[R.roof_overlay] = TRUE
+		if (queue.len >= limit)
+			continue
+		for (var/d in cardinal)
+			var/turf/N = get_step(T, d)
+			if (N && !seen[N] && (locate(/obj/roof) in N))
+				queue += N
+				seen[N] = TRUE
+
+// Whether the body at T is still under (or beside) the hidden building.
+/proc/roof_building_holds(list/hidden, turf/T)
+	var/found = FALSE
+	for (var/obj/roof/R in T)
+		found = TRUE
+		if (hidden[R.roof_overlay])
+			return TRUE
+	if (found)
+		return FALSE
+	for (var/d in cardinal)
+		for (var/obj/roof/R in get_step(T, d))
+			if (hidden[R.roof_overlay])
+				return TRUE
+	return FALSE
+
+// Whether a new roof touches a building whose roof a viewer has hidden.
+/proc/roof_joins_hidden(obj/roof/R, list/hidden)
+	for (var/d in cardinal)
+		for (var/obj/roof/N in get_step(R, d))
+			if (hidden[N.roof_overlay])
+				return TRUE
+	return FALSE
 
 /// Read-only: whether something holds this roof up. collapse_check and agent
 /// characters' observations share it.

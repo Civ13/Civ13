@@ -3989,9 +3989,11 @@ var/global/platform_offset_watched = FALSE
 	platform_check("offset/stops_square", !L.driving && platform_offset_square(things) && (!L.offset_mover || !L.offset_mover.carried.len) && rider.loc == W1.loc)
 	platform_offset_watched = FALSE
 
-	// A bend: north along x = 410, then east along y = 15. Cars heading
-	// different ways glide; they never share an offset on two axes. Earlier
-	// runs left track here, so the patch is cleared first.
+	// A bend: north along x = 410, then east along y = 15. Each car is drawn
+	// along its own rail: the engine east while the wagon still runs north, so
+	// their offsets differ, but no car is ever offset on two axes at once and
+	// none jumps more than half a tile in a tick. Earlier runs left track
+	// here, so the patch is cleared first.
 	for (var/turf/CT in block(locate(405, 1, 1), locate(432, 25, 1)))
 		for (var/atom/movable/AM in CT)
 			qdel(AM)
@@ -4006,21 +4008,41 @@ var/global/platform_offset_watched = FALSE
 	var/obj/structure/trains/transport/flatbed/BW = new(platform_turf(410, 5))
 	BW.dir = NORTH
 	B.connected = BW
+	var/mob/living/human/platform_rider/bend_rider = new(BW.loc)
+	var/rider_with_car = TRUE
 	platform_offset_watched = TRUE
 	B.throttle = 3
 	B.drive()
 	var/bend_offsets = 0
+	var/bend_apart = 0
 	var/bend_ok = TRUE
+	var/list/bend_last_x = list(B.x * 32 + B.step_x, BW.x * 32 + BW.step_x)
+	var/list/bend_last_y = list(B.y * 32 + B.step_y, BW.y * 32 + BW.step_y)
 	for (var/i in 1 to 250)
 		sleep(1)
 		if (B.step_x || B.step_y || BW.step_x || BW.step_y)
 			bend_offsets++
-			if (B.step_x != BW.step_x || B.step_y != BW.step_y || (B.step_x && B.step_y))
+			if (B.step_x != BW.step_x || B.step_y != BW.step_y)
+				bend_apart++
+		if (bend_rider.loc != BW.loc || bend_rider.step_x != BW.step_x || bend_rider.step_y != BW.step_y)
+			rider_with_car = FALSE
+		var/list/cars = list(B, BW)
+		for (var/c in 1 to 2)
+			var/obj/structure/trains/T = cars[c]
+			if (T.step_x && T.step_y)
 				bend_ok = FALSE
+			var/px = T.x * 32 + T.step_x
+			var/py = T.y * 32 + T.step_y
+			// The first step from a stand is made on whole tiles.
+			if (bend_offsets && abs(px - bend_last_x[c]) + abs(py - bend_last_y[c]) > 16)
+				bend_ok = FALSE
+			bend_last_x[c] = px
+			bend_last_y[c] = py
 		if (BW.x >= 414)
 			break
 	platform_check("offset/bend_rounds", BW.x >= 414 && BW.y == 15)
-	platform_check("offset/bend_never_split", bend_ok && bend_offsets > 0)
+	platform_check("offset/bend_each_car_on_its_rail", bend_ok && bend_offsets > 0 && bend_apart > 0)
+	platform_check("offset/bend_rider_turns_with_car", rider_with_car)
 	B.throttle = 0
 	B.braking = TRUE
 	drive_wait(B, 300)

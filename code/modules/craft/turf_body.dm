@@ -13,6 +13,12 @@
 //
 // Every level a turf body moves between shares one area, so areas are left
 // alone.
+//
+// A body can have decks: an offset may carry a third number, the deck it is
+// on counted from the main deck (1 above, -1 below). Deck d of a body on
+// level z lies on the level d links above or below z (multiz_level_above,
+// multiz_level_below; on an orbit world the plane registry). Every deck moves
+// in the same step, and a place without a level for each deck refuses her.
 // ============================================================
 
 /datum/craft_body/turfs
@@ -20,8 +26,9 @@
 	var/z = 0
 	var/px = 0                    // The pivot.
 	var/py = 0
-	var/list/offsets = list()     // list(dx, dy) from the pivot, one per tile.
-	var/tmp/list/offset_index = list() // "dx,dy" -> TRUE, for contains().
+	var/list/offsets = list()     // list(dx, dy) or list(dx, dy, deck) from the pivot, one per tile.
+	var/tmp/list/offset_index = list() // "dx,dy,deck" -> TRUE, for contains().
+	var/tmp/list/deck_levels = list() // "deck" -> the level that deck lies on now.
 	var/tmp/moving = FALSE
 	var/open_turf = null          // What she stands in and leaves behind her.
 
@@ -35,14 +42,57 @@
 	offsets = new_offsets
 	offset_index = list()
 	for (var/list/O in offsets)
-		offset_index["[O[1]],[O[2]]"] = TRUE
+		offset_index["[O[1]],[O[2]],[craft_offset_deck(O)]"] = TRUE
+	deck_levels = (z && stack_levels(z)) || list()
+
+// The deck an offset is on: 0 for the main deck.
+/proc/craft_offset_deck(list/O)
+	return O.len >= 3 ? O[3] : 0
+
+// Every deck she has.
+/datum/craft_body/turfs/proc/decks()
+	. = list()
+	for (var/list/O in offsets)
+		var/d = craft_offset_deck(O)
+		if (!(d in .))
+			. += d
+
+/datum/craft_body/turfs/proc/deck_count()
+	return max(1, length(decks()))
+
+// The level deck lies on when her main deck is on level, or 0 when there is
+// no level there.
+/datum/craft_body/turfs/proc/stack_level(level, deck)
+	while (deck > 0 && level)
+		level = multiz_level_above(level)
+		deck--
+	while (deck < 0 && level)
+		level = multiz_level_below(level)
+		deck++
+	return level
+
+// "deck" = level for every deck with her main deck on level, or null with
+// last_refusal set when a deck has no level to lie on.
+/datum/craft_body/turfs/proc/stack_levels(level)
+	. = list("0" = level)
+	for (var/d in decks())
+		var/at = stack_level(level, d)
+		if (!at)
+			last_refusal = "there is no level [d > 0 ? "above" : "below"] for her [d > 0 ? "upper" : "lower"] deck"
+			return null
+		.["[d]"] = at
+
+// The turf of an offset where she lies now, or null.
+/datum/craft_body/turfs/proc/offset_turf(list/O)
+	var/level = deck_levels["[craft_offset_deck(O)]"]
+	return level ? locate(px + O[1], py + O[2], level) : null
 
 /datum/craft_body/turfs/cells()
 	. = list()
 	if (!placed())
 		return
 	for (var/list/O in offsets)
-		var/turf/T = locate(px + O[1], py + O[2], z)
+		var/turf/T = offset_turf(O)
 		if (T)
 			. += T
 
@@ -50,7 +100,12 @@
 	return offsets.len
 
 /datum/craft_body/turfs/contains(turf/T)
-	return T && placed() && T.z == z && offset_index["[T.x - px],[T.y - py]"]
+	if (!T || !placed())
+		return FALSE
+	for (var/d in deck_levels)
+		if (deck_levels[d] == T.z && offset_index["[T.x - px],[T.y - py],[d]"])
+			return TRUE
+	return FALSE
 
 // The box around the hull: list(min dx, min dy, max dx, max dy).
 /datum/craft_body/turfs/proc/box()
@@ -84,6 +139,8 @@
 /datum/craft_body/turfs/proc/ready_refusal()
 	if (!placed())
 		return "she has no hull"
+	if (length(deck_levels) < deck_count())
+		return "her decks no longer lie over one another"
 	return null
 
 // Why a tile the hull does not already cover cannot take it, or null.
@@ -103,9 +160,10 @@
 			return "[M.name] in the way at [D.x],[D.y]"
 	return null
 
-// Plans a move that puts the box corner at (x, y) on a level. Returns
-// list(new px, new py, destination turfs in offset order), or null with
-// last_refusal set. Writes nothing.
+// Plans a move that puts the box corner at (x, y) on a level, her other
+// decks on the levels linked to it. Returns list(new px, new py, destination
+// turfs in offset order, deck levels), or null with last_refusal set. Writes
+// nothing.
 /datum/craft_body/turfs/proc/plan(x, y, level)
 	var/why = ready_refusal()
 	if (why)
@@ -114,19 +172,22 @@
 	var/list/B = box()
 	var/nx = x - B[1]
 	var/ny = y - B[2]
+	var/list/levels = stack_levels(level)
+	if (!levels)
+		return null
 	var/list/dest = list()
 	for (var/list/O in offsets)
-		var/turf/D = locate(nx + O[1], ny + O[2], level)
+		var/turf/D = locate(nx + O[1], ny + O[2], levels["[craft_offset_deck(O)]"])
 		if (!D)
 			last_refusal = "the edge of the world"
 			return null
-		if (!(level == z && offset_index["[D.x - px],[D.y - py]"]))
+		if (!contains(D))
 			why = tile_refusal(D)
 			if (why)
 				last_refusal = why
 				return null
 		dest += D
-	return list(nx, ny, dest)
+	return list(nx, ny, dest, levels)
 
 /datum/craft_body/turfs/can_move_to(x, y, heading)
 	return !isnull(plan(x, y, z))
@@ -153,7 +214,7 @@
 		return FALSE
 	var/list/old = list()
 	for (var/list/O in offsets)
-		old += locate(px + O[1], py + O[2], z)
+		old += offset_turf(O)
 	var/list/dest = P[3]
 	var/turf/old_origin = origin()
 	moving = TRUE
@@ -209,6 +270,7 @@
 		px = P[1]
 		py = P[2]
 		z = level
+		deck_levels = P[4]
 	catch (var/exception/e)
 		moving = FALSE
 		craft_rigid_settle(carry)

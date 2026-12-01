@@ -1098,7 +1098,7 @@ class BlockingTreeSurface(unittest.TestCase):
                 code=re.sub(r'(?<![\w./])'+field+r'\b','self.'+field,code)
             code=code.replace('var/datum/los_snapshot/S = new','var/datum/los_snapshot/S = new_snapshot()')
             code=re.sub(r'(var/datum/los_cell/\w+) = new',r'\1 = new_cell()',code)
-            code=re.sub(r'for \(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)',r'for (var/\1 in inclusive_range(\2, \3))',code)
+            code=_offline.project_capture_ranges(code)
             f=adapter.project(head+'\n'+code,'/datum/los_context/proc/capture','self, presentation=False, focus=None',env)
             return f(context,presentation)
         return N(S=snapshot,env=env,target=target,cell=cell,context=context,

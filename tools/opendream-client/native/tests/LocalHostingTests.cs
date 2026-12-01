@@ -48,6 +48,8 @@ static class LocalHostingTests {
         }
         using (var drift = JsonDocument.Parse("{\"slot\":{\"state\":\"MINE\",\"mine\":\"mine-3<b>\",\"flavor\":\"drift\",\"top_depth\":6,\"floors\":1}}"))
             Require(LocalHosting.SlotText(drift.RootElement) == "mine-3b, drift mine, depth 6", "drift mine text: " + LocalHosting.SlotText(drift.RootElement));
+        using (var ruin = JsonDocument.Parse("{\"slot\":{\"state\":\"MINE\",\"mine\":\"mine-9\",\"flavor\":\"ruin_deep\",\"origin\":\"gaia\",\"top_depth\":1,\"floors\":1}}"))
+            Require(LocalHosting.SlotText(ruin.RootElement) == "mine-9, buried ruin (deep reliquary), under gaia", "ruin text: " + LocalHosting.SlotText(ruin.RootElement));
         using (var landSlot = JsonDocument.Parse("{\"slot\":{\"state\":\"LAND\",\"key\":\"3,4\"}}"))
             Require(LocalHosting.SlotText(landSlot.RootElement) == "land across the sea (3,4)", "land slot text");
         using (var freeSlot = JsonDocument.Parse("{\"slot\":{\"state\":\"FREE\"}}"))

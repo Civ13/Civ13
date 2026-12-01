@@ -94,6 +94,28 @@
 		pilot_message(SPAN_WARNING("The airframe is shaking apart. Land soon."))
 	return TRUE
 
+// A warhead bursting against the airframe (air_defence.dm): heavy damage, and
+// a chance of stopping the engine wherever it strikes. TRUE when she breaks up.
+/obj/structure/vehicleparts/axis/aircraft/proc/warhead_hit(damage, engine_chance)
+	airframe_damage += max(1, damage)
+	var/turf/here = footprint_centre()
+	if (here)
+		playsound(here, 'sound/effects/bang.ogg', 80, TRUE)
+		here.visible_message(SPAN_DANGER("A warhead bursts against \the [src]!"))
+	if (engine && engine.on && prob(engine_chance))
+		engine.on = FALSE
+		engine.update_icon()
+		pilot_message(SPAN_DANGER("The engine has stopped! Restart it or you will stall."))
+	if (airframe_damage >= AIRCRAFT_HULL_FAILURE)
+		for (var/mob/living/L in crew())
+			to_chat(L, SPAN_DANGER("The airframe gives way!"))
+		if (airborne())
+			crash_land("a missile hit")
+		return TRUE
+	if (airframe_damage >= AIRCRAFT_HULL_FAILURE / 2)
+		pilot_message(SPAN_WARNING("The airframe is shaking apart. Land soon."))
+	return FALSE
+
 /obj/structure/vehicleparts/axis/aircraft/proc/landing_gear_broken()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		if (W.broken)
@@ -109,6 +131,9 @@
 // Welding an airframe section on the ground mends the airframe, then the
 // landing gear a crash broke.
 /obj/structure/vehicleparts/frame/car/aircraft/attackby(obj/item/W, mob/living/human/user)
+	// Stores, flares and seats fit in place (aircraft_arming.dm, air_defence.dm).
+	if (fitting_attackby(W, user))
+		return
 	var/obj/structure/vehicleparts/axis/aircraft/A = axis
 	if (is_tool(W, TOOL_WELDER) && istype(A) && (A.airframe_damage > 0 || A.landing_gear_broken()))
 		if (A.airborne())

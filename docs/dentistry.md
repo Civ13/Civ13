@@ -1,6 +1,6 @@
 # Dentistry
 
-Source: `code/modules/1713/dentistry.dm` (hooks in `organ_external.dm`
+Source: `code/modules/1713/dentistry.dm` and `dentistry_modern.dm` (hooks in `organ_external.dm`
 knock-out, `cooked_meals.dm` bites, `living/say.dm`, `examine.dm`,
 `human_attackhand.dm`, `human.dm` spawn/revive and `human_life.dm`).
 Tests: `tests/dentistry/`. Art: `tests/sprites/create_dentistry.py` ->
@@ -79,7 +79,35 @@ dentures out.
   grow. Any full set of false teeth fixes it.
 - Examine shows the gaps (false teeth hide them) and names the dentures.
 
-## Later ideas (not built)
+## Modern dentistry
 
-Local anaesthetic injections, root canals, crowns, orthodontic braces and
-fluoride toothpaste for the modern eras.
+Source: `code/modules/1713/dentistry_modern.dm`. The head keeps a few more
+plain numbers: crowned teeth (a share of the filled ones), minutes of
+fluoride guard left, braces fitted and the minutes they still need, and
+whether braces have straightened the teeth.
+
+| Item | Research | Recipe | Use |
+| --- | --- | --- | --- |
+| Procaine (local anaesthetic) | laboratory | benzene + nitric acid + diethylamine, heated, 1:1:1 makes 3 | inject a unit or more before dental work |
+| Gold crown | Anesthetic Surgery | 1 gold | cap a cleaned-out tooth |
+| Porcelain crown | Modern Medicine | 1 clay, fired in a kiln | cap a cleaned-out tooth |
+| Root canal files | Modern Medicine | 1 steel | save an abscessed tooth |
+| Braces | Modern Medicine | 1 steel | straighten the teeth |
+| Fluoride toothpaste | Modern Medicine | 1 plastic, 10 brushings | paste on a toothbrush |
+
+- **Local anaesthetic**: while a patient has at least one unit of procaine,
+  or of cocaine (the first local anaesthetic), in the blood, dental work,
+  toothache and abscess pain do not hurt. Procaine is a heated laboratory
+  recipe for a reaction bench or a powered reaction vessel.
+- **Root canal** (Modern Medicine): files on an abscessed tooth clear the
+  infection and leave the tooth cleaned out, ready for a filling or crown,
+  instead of drawing it. Without anaesthetic it hurts badly and costs mood.
+- **Crowns**: set over a cleaned-out tooth instead of a filling (a pick, the
+  drill or a root canal cleans it). A crowned tooth is filled and no longer
+  decays; examine shows crowns in the smile.
+- **Braces** (Modern Medicine): need at least 16 natural teeth. They stay on
+  for four hours of life and trap food, so plaque builds half again as fast.
+  Wirecutters or a hemostat on the mouth take them off; worn their full
+  course, they leave an even, straight smile that shows on examine.
+- **Fluoride toothpaste**: squeeze some onto a toothbrush. The next brushing
+  guards the teeth for twelve hours of life: a sound tooth rots half as often.

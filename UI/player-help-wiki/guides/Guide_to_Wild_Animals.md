@@ -10,9 +10,11 @@ Examining an animal tells you what it is, and its **View in Crafting Atlas** lin
 
 ## How wildlife fills the land
 
-- Each kind of animal has a set number it keeps to on a land, larger where the land has more of its habitat. A big temperate land holds far more deer than a small one.
-- When animals are killed, new ones arrive over time. They turn up away from people: never in sight of a player, and not in places people have been using recently. Land around a busy camp stays hunted out, while the far side of the forest fills up again.
-- Wild herds breed too, up to a limit for each kind (see [Reproduction](Guide_to_Ranching.md#reproduction)).
+- Wild animals live where people are. As you travel, animals of the local land turn up around you, always out of sight and a good way off, and they move on once nobody is near. Empty country has no animals waiting in it.
+- Each kind keeps to a limit on a land, larger where the land has more of its habitat, so a big temperate land has more deer about than a small one.
+- Animals do not turn up in places people have been using recently, so the land around a busy camp stays empty of game.
+- Hunting leaves its mark. Where people have killed several animals, game stays scarce for a few hours before it comes back.
+- An animal you have tamed, are taming, have named, lead, ride or keep as a friend is yours for good: it never wanders off when you leave.
 - Grazing animals eat grass and move on to fresh pasture; seed eaters forage in grass and bushes. A hungry animal that finds nothing to eat grows weak and in time starves.
 
 ## Temper
@@ -153,7 +155,7 @@ Hot, wet and the most dangerous wildlife anywhere. Watch the rivers as well as t
 | Seagull | Peaceful | 12 | |
 | Pelican | Defends itself | 12 | |
 
-Fish are caught rather than hunted: see [Fishing](Guide_to_Fishing.md). Under the sea, divers meet shoals, kelp turtles, reef eels and drift jellies: see [Life on the seabed](Guide_to_Boats.md).
+Fish are caught rather than hunted: see [Fishing](Guide_to_Fishing.md). Under the sea, divers meet shoals, kelp turtles, reef eels, drift jellies, hunter sharks, bone crabs, deep rays and abyssal hunters: see [Sea life](Guide_to_Boats.md#sea-life).
 
 ### Caves and dens
 

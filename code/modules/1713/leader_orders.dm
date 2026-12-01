@@ -10,6 +10,8 @@
 #define LEADER_ORDER_MOVE "move"
 #define LEADER_ORDER_HOLD "hold"
 #define LEADER_ORDER_FOCUS "focus"
+#define LEADER_ORDER_VOLLEY "volley"
+#define LEADER_ORDER_VOLLEY_TIME (8 SECONDS)
 #define LEADER_ORDER_RANGE 7
 #define LEADER_ORDER_WHISTLE_RANGE 3
 #define LEADER_ORDER_COOLDOWN (60 SECONDS)
@@ -23,9 +25,13 @@
 /mob/living/human/var/tmp/order_hold_strength = 0
 /mob/living/human/var/tmp/order_focus_until = 0
 /mob/living/human/var/tmp/order_focus_strength = 0
+// The last order this human heard, for a musician to sound again (military_music.dm).
+/mob/living/human/var/tmp/order_heard = null
+/mob/living/human/var/tmp/order_heard_strength = 0
+/mob/living/human/var/tmp/order_heard_until = 0
 
 /mob/living/human/persistence_runtime_var(key)
-	return (key in list("leader_order_ready_at", "order_move_until", "order_move_strength", "order_hold_until", "order_hold_strength", "order_focus_until", "order_focus_strength")) || ..()
+	return (key in list("leader_order_ready_at", "order_move_until", "order_move_strength", "order_hold_until", "order_hold_strength", "order_focus_until", "order_focus_strength", "order_heard", "order_heard_strength", "order_heard_until")) || ..()
 
 // Base strength of this human's orders, or 0 when they cannot give orders.
 /mob/living/human/proc/leader_order_strength()
@@ -70,6 +76,8 @@
 			return pick("Hold the line!", "Stand fast!", "Hold your ground!", "Not one step back!", "Dig in!", "Steady, hold!")
 		if (LEADER_ORDER_FOCUS)
 			return pick("Aim carefully!", "Pick your targets!", "Steady your aim!", "Make every shot count!", "Focus fire!")
+		if (LEADER_ORDER_VOLLEY)
+			return pick("Make ready! Present! Fire!", "Front rank, present! Fire!", "By volleys! Fire!", "Level! Fire!")
 
 /proc/leader_order_effect_text(order)
 	switch (order)
@@ -79,19 +87,21 @@
 			return "you feel less pain"
 		if (LEADER_ORDER_FOCUS)
 			return "your aim is steadier"
+		if (LEADER_ORDER_VOLLEY)
+			return "your aim is much steadier: fire together"
 
 /mob/living/human/verb/issue_order_verb()
 	set name = "Issue Order"
-	set desc = "Give an order to nearby allies: Move, Hold or Focus."
+	set desc = "Give an order to nearby allies: Move, Hold, Focus or Volley."
 	set category = "IC"
-	var/order = WWinput(src, "Move: allies run faster. Hold: allies feel less pain. Focus: allies aim steadier. A whistle, or standing by a flag, makes orders stronger and carry further.", "Issue Order", "Cancel", list("Cancel", "Move", "Hold", "Focus"))
+	var/order = WWinput(src, "Move: allies run faster. Hold: allies feel less pain. Focus: allies aim steadier. Volley: for a few seconds allies aim much steadier, to fire together. A whistle, a drum, fife or bugle, or standing by a flag, makes orders stronger and carry further.", "Issue Order", "Cancel", list("Cancel", "Move", "Hold", "Focus", "Volley"))
 	if (order == "Cancel" || !order)
 		return
 	issue_leader_order(lowertext(order))
 
 // Returns the number of allies (including the leader) who received the order.
 /mob/living/human/proc/issue_leader_order(order)
-	if (!(order in list(LEADER_ORDER_MOVE, LEADER_ORDER_HOLD, LEADER_ORDER_FOCUS)))
+	if (!(order in list(LEADER_ORDER_MOVE, LEADER_ORDER_HOLD, LEADER_ORDER_FOCUS, LEADER_ORDER_VOLLEY)))
 		return 0
 	var/strength = leader_order_strength()
 	if (strength <= 0)
@@ -112,6 +122,11 @@
 		strength += 1
 		order_range += LEADER_ORDER_WHISTLE_RANGE
 		cooldown += LEADER_ORDER_WHISTLE_COOLDOWN
+	// A drum, fife or bugle carries the order further (military_music.dm).
+	var/obj/item/field_music/music = field_music_carried()
+	if (music)
+		strength += 0.5
+		order_range += music.order_reach
 	// Rally flag (CM-SS13 planted_flag.dm): an order given beside a flag is a
 	// little stronger and carries further.
 	if (leader_order_near_flag())
@@ -125,6 +140,8 @@
 	balloon_alert_to_viewers("[uppertext(order)]!")
 	if (W)
 		playsound(get_turf(src), W.whistle_sound, 100, FALSE, 5)
+	else if (music)
+		playsound(get_turf(src), music.call_sound, 100, FALSE, 5)
 
 	var/count = 0
 	var/turf/T = get_turf(src)
@@ -145,8 +162,13 @@
 /proc/leader_order_replaces(now, old_strength, old_until, strength, until)
 	return now >= old_until || strength > old_strength || (strength == old_strength && until > old_until)
 
-/mob/living/human/proc/receive_leader_order(order, strength, duration, mob/living/human/leader)
+/mob/living/human/proc/receive_leader_order(order, strength, duration, mob/living/human/leader, relayed = FALSE)
+	if (order == LEADER_ORDER_VOLLEY)
+		duration = min(duration, LEADER_ORDER_VOLLEY_TIME)
 	var/until = world.time + duration
+	order_heard = order
+	order_heard_strength = strength
+	order_heard_until = until
 	switch (order)
 		if (LEADER_ORDER_MOVE)
 			if (leader_order_replaces(world.time, order_move_strength, order_move_until, strength, until))
@@ -161,8 +183,16 @@
 			if (leader_order_replaces(world.time, order_focus_strength, order_focus_until, strength, until))
 				order_focus_strength = strength
 				order_focus_until = until
+		if (LEADER_ORDER_VOLLEY)
+			// A volley is a short, stronger focus.
+			var/volley = min(strength + 1, LEADER_ORDER_MAX_STRENGTH + 1)
+			if (leader_order_replaces(world.time, order_focus_strength, order_focus_until, volley, until))
+				order_focus_strength = volley
+				order_focus_until = until
 	if (leader == src)
 		to_chat(src, SPAN_NOTICE("You order your allies to [order]. For [round(duration / 10)] seconds, [leader_order_effect_text(order)]."))
+	else if (relayed)
+		to_chat(src, SPAN_NOTICE("[leader] sounds the call to [order]! For [round(duration / 10)] seconds, [leader_order_effect_text(order)]."))
 	else
 		to_chat(src, SPAN_NOTICE("[leader] orders you to [order]! For [round(duration / 10)] seconds, [leader_order_effect_text(order)]."))
 
@@ -190,6 +220,8 @@
 #undef LEADER_ORDER_MOVE
 #undef LEADER_ORDER_HOLD
 #undef LEADER_ORDER_FOCUS
+#undef LEADER_ORDER_VOLLEY
+#undef LEADER_ORDER_VOLLEY_TIME
 #undef LEADER_ORDER_RANGE
 #undef LEADER_ORDER_WHISTLE_RANGE
 #undef LEADER_ORDER_COOLDOWN

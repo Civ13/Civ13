@@ -387,6 +387,26 @@ class NationSource(unittest.TestCase):
         self.assertEqual(sorted(int(t[2]) for t in tiers), [int(t[2]) for t in tiers])
         self.assertNotIn('coin', self.nation)
 
+    def test_national_flag_matches_the_coordinator(self):
+        import re
+        flag = read('code/game/mob/groups/nation_flag.dm')
+        arms = read('code/game/mob/groups/house_arms.dm')
+        py = read('tools/transfer_storage/nations.py')
+        dm_tinctures = re.findall(r'" = "(#[0-9A-F]{6})"', run.proc_text(arms, '/proc/house_arms_tinctures('))
+        py_tinctures = re.findall(r"'(#[0-9A-F]{6})'", re.search(r'FLAG_TINCTURES = \(([^)]*)\)', py).group(1))
+        self.assertEqual(dm_tinctures, py_tinctures)
+        self.assertIn("'flag'", py)
+        menu = run.proc_text(self.nation, '/mob/living/human/proc/nation_menu(')
+        self.assertIn('nation_flag_may_choose(faction, id, nid)', menu)
+        self.assertIn('nation_raise_flag(faction, nid)', menu)
+        chooser = run.proc_text(flag, '/mob/living/human/proc/nation_flag_menu(')
+        self.assertLess(chooser.rindex('WWinput('), chooser.index('nation_flag_may_choose(faction, id, nid)'))
+        raiser = run.proc_text(flag, '/mob/living/human/proc/nation_raise_flag(')
+        self.assertIn('!B.banner_mount_dir', raiser)
+        self.assertLess(raiser.index('do_after('), raiser.index('qdel(old)'))
+        self.assertNotRegex(flag, r'\bspawn\(|\bsleep\(')
+        self.assertIn('"nation" = html_encode(nation_name_of_faction(relf)', read('code/game/mob/groups/factions.dm'))
+
     def test_assemblies_are_not_faction_halls(self):
         new = run.proc_text(self.nation, '/obj/structure/faction_hall/nation_assembly/New(')
         self.assertLess(new.index('..()'), new.index('faction_halls -= src'))

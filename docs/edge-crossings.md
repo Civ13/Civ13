@@ -78,3 +78,24 @@ The probe is `tests/edge_crossings/deep_probe.dm`:
 
 A train driven to the end of a line at a linked border drives on over it
 whole: see [trains over linked map edges](train-edge-crossing.md).
+
+## Vehicles
+
+A car, truck, tank or rover driven forward off a linked border drives on into
+the land beyond (`code/modules/1713/machinery/modular_vehicles/ground_crossing.dm`).
+It goes the way a plane does: the stopped vehicle is packed by the bounded
+vehicle codec (`extraction_vehicle_codec`, as garages store it), the driver
+carries the record, and everyone aboard follows as an ordinary traveller. The
+far land builds it on open ground three tiles in from the facing edge, matched
+along the border as a walker is, facing on, with the driver back at the wheel
+and the crew aboard.
+
+A vehicle the codec cannot pack, or a crew member who cannot travel, keeps it
+here; the driver is told why and the edge is not tried again for 30 seconds.
+A vehicle nobody could take is built again where it stood. Reversing into an
+edge never crosses. Bikes, carriages, boats, ships and planes cross their own
+ways.
+
+Checks: `ground_crossing` offline suite (`tests/ground_crossing/test_sources.py`)
+and the native probe
+`python3 tests/ecology_spawning/run_linux.py . tests/ground_crossing/probe.dm`.

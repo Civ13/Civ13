@@ -417,6 +417,12 @@
 
 	if (!mob)
 		return // Moved here to avoid nullrefs below
+	// Inside a personal submersible the keys steer it (naval/personal_submersible.dm).
+	if (istype(mob.loc, /obj/structure/submersible))
+		var/obj/structure/submersible/sub = mob.loc
+		move_delay = world.time + 1
+		sub.relaymove(mob, direct)
+		return
 	// A body left between whole pixels would refuse every input; snap it back.
 	if (ishuman(mob))
 		var/mob/living/human/fraction_actor = mob

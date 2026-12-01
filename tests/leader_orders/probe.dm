@@ -88,3 +88,33 @@ var/probe_runtime_error = FALSE
 	probe_check(leader.issue_leader_order("move") == 3 && near.order_move_strength == 3, "a commander with a whistle reaches the strength cap of 3")
 
 	probe_check(near.persistence_runtime_var("order_move_until") && near.persistence_runtime_var("leader_order_ready_at"), "order state is never saved")
+
+	// Volleys and field music (military_music.dm).
+	for (var/obj/item/weapon/whistle/Wh in leader)
+		qdel(Wh)
+	J.is_commander = FALSE
+	J.is_squad_leader = TRUE
+	leader.leader_order_ready_at = 0
+	near.order_focus_until = 0
+	near.order_focus_strength = 0
+	var/volleyed = leader.issue_leader_order("volley")
+	probe_check(volleyed == 2 && near.order_focus_strength == 2 && near.order_focus_until - world.time == 80, "a volley is a short, stronger focus")
+	probe_check(near.leader_order_focus_mult() == 0.8, "a squad leader's volley tightens aim by 20%")
+	probe_check(near.order_heard == "volley" && near.order_heard_until == near.order_focus_until, "an ally remembers the order they heard")
+	var/obj/item/field_music/bugle/B = new(leader)
+	probe_check(leader.field_music_carried() == B, "a carried bugle is found")
+	leader.leader_order_ready_at = 0
+	far.loc = locate(22, 10, 1)
+	var/moved = leader.issue_leader_order("move")
+	probe_check(moved == 3, "a bugle carries the order to an ally 12 tiles off")
+	var/mob/living/human/drummer = probe_soldier(30, 10, "Red", "Drummer")
+	var/mob/living/human/rear = probe_soldier(30, 20, "Red", "Rear ally")
+	var/obj/item/field_music/drum/D = new(drummer)
+	drummer.receive_leader_order("hold", 2, 300, leader)
+	var/relayed = D.relay(drummer)
+	probe_check(relayed == 2 && rear.order_hold_strength == 2 && rear.order_hold_until == drummer.order_heard_until, "a drummer beats a heard order on at its strength, for what is left of it")
+	probe_check(D.relay(drummer) == 0, "a drum call needs a moment before the next")
+	D.ready_at = 0
+	drummer.order_heard_until = world.time - 1
+	probe_check(D.relay(drummer) == 0, "a stale order can't be sounded")
+	probe_check(near.persistence_runtime_var("order_heard") && D.persistence_runtime_var("ready_at"), "heard orders and call timing are never saved")

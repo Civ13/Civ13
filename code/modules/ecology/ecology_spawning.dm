@@ -46,7 +46,7 @@ var/global/ecology_admin_disabled = FALSE
 
 // Author policy: code changes take effect on load instead of a saved copy.
 /obj/map_metadata/persistence_runtime_var(var/key)
-	if (key == "ecology_wildlife" || key == "ecology_wildlife_cap" || key == "ecology_density_scale")
+	if (key == "ecology_wildlife" || key == "ecology_wildlife_cap" || key == "ecology_density_scale" || key == "ecology_on_demand")
 		return TRUE
 	return ..(key)
 
@@ -572,6 +572,9 @@ var/global/list/ecology_species_table = null
 		// The build yields; an admin may have stopped or restarted us meanwhile.
 		if (!enabled || !heatmap || generation != loop_generation)
 			return 0
+	// On-demand maps keep no standing land population: land_wildlife.dm tops
+	// up around players through on_demand_cycle_all() below instead.
+	var/on_demand = map && map.ecology_on_demand
 	var/list/counts = census()
 	var/spawned = 0
 	var/budget = ECOLOGY_SPAWN_BUDGET
@@ -579,7 +582,7 @@ var/global/list/ecology_species_table = null
 	var/list/order = shuffle(species.Copy())
 	// Round-robin so one big deficit cannot take the whole budget.
 	var/list/no_site = list()
-	for (var/pass = 1, pass <= 3 && budget > 0, pass++)
+	for (var/pass = 1, pass <= 3 && budget > 0 && !on_demand, pass++)
 		for (var/datum/ecology_species/S in order)
 			if (budget <= 0)
 				break
@@ -602,13 +605,16 @@ var/global/list/ecology_species_table = null
 		total += counts[S]
 		if (S.target > 0 || counts[S] > 0)
 			notes += "[S.name] [counts[S]]/[S.target][(S in no_site) ? " (no quiet habitat found)" : ""]"
-	// Sea life on the seabed has its own cap and table (sea_life.dm).
-	var/sea_spawned = sea_life_cycle()
+	// On-demand populations, such as sea life (on_demand_spawning.dm), keep
+	// their own caps and tables.
+	var/sea_spawned = on_demand_cycle_all()
 	spawned += sea_spawned
 	spawned_total += spawned
 	// Mice live in burrows, not as free-roaming herds (mouse_nests.dm).
 	var/burrow_report = mouse_burrow_cycle()
-	last_report = "[total]/[total_target] wild animals, +[spawned - sea_spawned] this cycle: [jointext(notes, ", ")]. Sea: [sea_life_last_report]. [burrow_report]"
+	var/datum/on_demand_population/land = on_demand ? on_demand_population(/datum/on_demand_population/land_wildlife) : null
+	var/land_text = land ? "On demand: [land.last_report]. " : ""
+	last_report = "[land_text][total]/[total_target] wild animals, +[spawned - sea_spawned] this cycle: [jointext(notes, ", ")]. Sea: [sea_life_last_report]. [burrow_report]"
 	return spawned
 
 // Far from every player, wild animals live at a slower pace: the mob process

@@ -237,6 +237,14 @@
 	return TRUE
 
 
+/obj/structure/simple_door/proc/refresh_door_lighting(old_opacity)
+	if (opacity == old_opacity)
+		return
+	if (isturf(loc))
+		var/turf/T = loc
+		T.recalc_atom_opacity()
+		T.reconsider_lights()
+
 /obj/structure/simple_door/proc/Open()
 	isSwitchingStates = TRUE
 	if(haslock)
@@ -249,7 +257,9 @@
 	spawn (10)
 		los_invalidate(src, TRUE)
 		density = FALSE
+		var/old_opacity = opacity
 		opacity = FALSE
+		refresh_door_lighting(old_opacity)
 		state = TRUE
 		update_icon()
 		isSwitchingStates = FALSE
@@ -281,10 +291,12 @@
 			return
 		los_invalidate(src, TRUE)
 		density = TRUE
+		var/old_opacity = opacity
 		if(override_opacity)
 			opacity = FALSE
 		else
 			opacity = TRUE
+		refresh_door_lighting(old_opacity)
 		state = FALSE
 		update_icon()
 		isSwitchingStates = FALSE

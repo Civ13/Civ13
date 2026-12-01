@@ -451,6 +451,10 @@ var/global/list/millstone_grains = list(
 		"cotton" = list(/obj/item/stack/material/cotton, /obj/item/stack/material/cloth),
 		"retted fibre" = list(/obj/item/stack/material/rettedfabric, /obj/item/stack/material/cloth),
 		"silk" = list(/obj/item/stack/silk_thread, /obj/item/stack/material/silk),
+		// Spun yarn weaves two cloth a skein (spinning.dm).
+		"cotton yarn" = list(/obj/item/stack/yarn/cotton, /obj/item/stack/material/cloth, 2),
+		"linen yarn" = list(/obj/item/stack/yarn/linen, /obj/item/stack/material/cloth, 2),
+		"wool yarn" = list(/obj/item/stack/yarn/wool, /obj/item/stack/material/woolcloth, 2),
 	)
 
 /obj/structure/workshop_machine/hopper/power_loom
@@ -472,14 +476,14 @@ var/global/list/millstone_grains = list(
 	return null
 
 /obj/structure/workshop_machine/hopper/power_loom/product_types()
-	return list(/obj/item/stack/material/cloth, /obj/item/stack/material/silk)
+	return list(/obj/item/stack/material/cloth, /obj/item/stack/material/silk, /obj/item/stack/material/woolcloth)
 
 /obj/structure/workshop_machine/hopper/power_loom/make_product(kind, turf/T)
 	var/list/pair = power_loom_yarns()[kind]
 	if (!pair)
 		return
 	var/path = pair[2]
-	var/obj/item/stack/C = new path(T, 1, FALSE)
+	var/obj/item/stack/C = new path(T, pair.len >= 3 ? pair[3] : 1, FALSE)
 	for (var/obj/item/stack/existing in T)
 		if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color)
 			C.merge(existing)
@@ -494,7 +498,7 @@ var/global/list/millstone_grains = list(
 /obj/structure/workshop_machine/hopper/power_loom/output_count(turf/T)
 	. = 0
 	for (var/obj/item/stack/S in T)
-		if (S.type == /obj/item/stack/material/cloth || S.type == /obj/item/stack/material/silk)
+		if (S.type == /obj/item/stack/material/cloth || S.type == /obj/item/stack/material/silk || S.type == /obj/item/stack/material/woolcloth)
 			. += S.amount
 	. = round(. / 2)
 

@@ -53,6 +53,24 @@ var/global/house_probe_checks = 0
 			return TRUE
 	return FALSE
 
+// Sets the braces of storey s of plan D against their walls, facing them as
+// the plan reads them.
+/proc/house_probe_braces(datum/house_plan/D, s)
+	var/list/pieces = house_plan_pieces()
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			var/key = D.piece_key(s, x, y)
+			if (!key || pieces[key]["kind"] != "brace")
+				continue
+			var/turf/T = house_probe_turf(s, x, y)
+			if (!house_probe_floor_under(T))
+				continue
+			var/brace_type = pieces[key]["type"]
+			var/obj/structure/building_brace/B = new brace_type(T)
+			var/list/side = D.brace_side(s, x, y)
+			if (side)
+				B.set_dir(side[2] < 0 ? NORTH : (side[2] > 0 ? SOUTH : (side[1] > 0 ? EAST : WEST)))
+
 // Builds plan D storey by storey and compares every roof tile. Returns the
 // roof tiles the game and the plan both refused.
 /proc/house_probe_build(datum/house_plan/D, label)
@@ -75,6 +93,7 @@ var/global/house_probe_checks = 0
 				if (key && pieces[key]["tier"])
 					var/piece_type = pieces[key]["type"]
 					new piece_type(T)
+		house_probe_braces(D, s)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!D.has_roof(s, x, y))
@@ -143,6 +162,127 @@ var/global/house_probe_checks = 0
 	if (roofs)
 		sleep(3)
 
+// The probe's cave level: the top level of its world, rock under a roof.
+/proc/house_probe_cave(x, y)
+	return locate(x + 1, HOUSE_PLAN_SIDE + 2 - y, world.maxz)
+
+/proc/house_probe_cave_fill()
+	var/area/caribbean/roofed/under = locate() in world
+	if (!under)
+		under = new
+	for (var/turf/T in block(locate(1, 1, world.maxz), locate(world.maxx, world.maxy, world.maxz)))
+		for (var/atom/movable/A in T)
+			if (!istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright))
+				qdel(A)
+		T.ChangeTurf(/turf/floor/dirt/underground)
+		under.contents += T
+
+// Digs plan D's cellar out of the cave level in the plan's own order, setting
+// each support as its tile opens. Every tile but a shaft must stand as the
+// game reads it (mine_supported()) when it is dug.
+/proc/house_probe_dig(datum/house_plan/D, label)
+	house_probe_cave_fill()
+	var/list/dig = D.dig_order()
+	for (var/id in dig["order"])
+		var/list/at = splittext(id, ",")
+		var/x = text2num(at[1])
+		var/y = text2num(at[2])
+		var/turf/floor/T = house_probe_cave(x, y)
+		T.ChangeTurf(/turf/floor/dirt)
+		T = house_probe_cave(x, y)
+		// A support goes up on its tile before the cave-in check looks.
+		if (D.mine_support(x, y))
+			new /obj/structure/mine_support(T)
+		if (!D.shaft(x, y) && !T.mine_supported())
+			throw EXCEPTION("[label]: cellar tile [id] caves in, though the plan dug it in order")
+	for (var/id in dig["caved"])
+		var/list/at = splittext(id, ",")
+		var/turf/floor/T = house_probe_cave(text2num(at[1]), text2num(at[2]))
+		T.ChangeTurf(/turf/floor/dirt)
+		T = house_probe_cave(text2num(at[1]), text2num(at[2]))
+		if (T.mine_supported())
+			throw EXCEPTION("[label]: cellar tile [id] stands in the game, though the plan says it caves in")
+		T.ChangeTurf(/turf/floor/dirt/underground)
+	world.log << "HOUSE DUG: [label]: [length(dig["order"])] tiles dug, [length(dig["caved"])] cave in"
+
+/proc/house_probe_cellar()
+	var/datum/house_plan/C = new
+	house_assert(!C.set_cell(0, 5, 5, null, null, "w") && !C.set_piece(0, 5, 5, "U") && !C.set_floor(1, 5, 5, "d"), "a cellar takes no roofing and no stairs, and only a cellar is dug out")
+	house_assert(C.set_piece(0, 5, 5, "Y") && C.floor_key(0, 5, 5) == "d" && C.set_cell(0, 5, 5, null, null, null) && !C.has_cellar(), "a piece in the cellar is on a dug-out tile")
+	for (var/y = 8, y <= 10, y++)
+		for (var/x = 8, x <= 10, x++)
+			C.set_floor(0, x, y, "d")
+	C.set_piece(0, 8, 8, "H")
+	C.set_piece(0, 9, 8, "Y")
+	var/list/dig = C.dig_order()
+	house_assert(length(dig["order"]) == 9 && !length(dig["caved"]) && !length(dig["unreached"]) && !length(C.problems()), "a cellar three tiles across with a mine support beside its ladder can be dug: [jointext(C.problems(), " | ")]")
+	house_assert(!length(house_probe_texts(C, DESIGN_WARNING)), "it draws no warning: [house_probe_texts(C, DESIGN_WARNING)]")
+	house_probe_dig(C, "propped cellar")
+	var/datum/house_plan/traced_cellar = new
+	house_assert(house_plan_trace(traced_cellar, 0, house_probe_cave(8, 8), 1, HOUSE_PLAN_SIDE + 2) == 9 && traced_cellar.piece_key(0, 9, 8) == "Y" && traced_cellar.dug(10, 10) && !traced_cellar.dug(11, 10), "tracing the dug cellar draws its nine tiles and its support")
+	qdel(traced_cellar)
+	house_assert(findtext(C.summary_text(), "and a cellar") && findtext(C.parts_text(), "9 dug-out floors"), "the summary counts the cellar")
+	var/code = C.to_code()
+	var/datum/house_plan/again = house_plan_from_code(code)
+	house_assert(again && again.to_code() == code && findtext(code, "0,8,8,1,dH-"), "the cellar survives its design code")
+	house_assert(jointext(C.tile_wants(0, 9, 8), ";") == "pillar=mine support;dig=dug-out floor", "a cellar tile's peg asks for digging and its support")
+	house_assert(!length(C.tile_wants(1, 9, 9)) && jointext(C.tile_wants(1, 8, 8), ";") == "shaft=shaft down to the cellar", "the ground floor's peg over the ladder asks for the shaft")
+	var/turf/rock = house_probe_cave(12, 12)
+	house_assert(!build_marker_built("dig", rock) && build_marker_built("dig", house_probe_cave(9, 9)), "a dug tile answers its peg and rock does not")
+	// A support too far from the ladder: nothing can be dug.
+	C.set_piece(0, 9, 8, null)
+	C.set_piece(0, 10, 10, "Y")
+	dig = C.dig_order()
+	house_assert(length(dig["caved"]) == 8 && findtext(house_probe_texts(C, DESIGN_ERROR), "cave in as drawn"), "with no support beside the ladder the cellar caves in: [json_encode(dig)]")
+	house_probe_dig(C, "unpropped cellar")
+	// Rock beside a tile holds nothing in the game.
+	C.set_piece(0, 10, 10, null)
+	C.set_cell(0, 9, 9, null, null, null)
+	C.set_cell(0, 10, 9, null, null, null)
+	C.set_cell(0, 8, 10, null, null, null)
+	C.set_cell(0, 9, 10, null, null, null)
+	C.set_cell(0, 10, 10, null, null, null)
+	C.set_cell(0, 8, 9, null, null, null)
+	house_assert(length(C.dig_order()["caved"]) == 2, "a corridor with no support caves in, rock beside it or not")
+	house_probe_dig(C, "bare corridor")
+	for (var/y = 8, y <= 10, y++)
+		for (var/x = 8, x <= 10, x++)
+			if (!C.cell(0, x, y))
+				C.set_floor(0, x, y, "d")
+	C.set_piece(0, 9, 8, "Y")
+	// A tile no dug tile leads to, a cellar with no way down, a shaft under a wall.
+	C.set_floor(0, 15, 15, "d")
+	house_assert(findtext(house_probe_texts(C, DESIGN_WARNING), "cannot be dug to from its ladder"), "a tile cut off from the ladder is warned of")
+	C.set_cell(0, 15, 15, null, null, null)
+	C.set_piece(1, 8, 8, "T")
+	house_assert(findtext(house_probe_texts(C, DESIGN_WARNING), "comes up under a wall"), "a shaft under a wall is warned of")
+	C.set_piece(0, 8, 8, null)
+	house_assert(findtext(house_probe_texts(C, DESIGN_WARNING), "Nothing leads down to the cellar"), "a cellar with no ladder is warned of")
+	qdel(again)
+	qdel(C)
+	house_probe_cave_fill()
+	for (var/turf/T in block(locate(1, 1, world.maxz), locate(world.maxx, world.maxy, world.maxz)))
+		new /turf/sky/building(T)
+
+// Builds plan E as its pegs would, traces each storey from inside it, and
+// compares the tracing with the drawing (every roof is built of wood).
+/proc/house_probe_trace(datum/house_plan/E, sx, sy)
+	house_probe_clear()
+	for (var/s = 1, s <= E.top_storey(), s++)
+		house_probe_follow(E, s)
+		house_probe_follow(E, s, TRUE)
+	var/datum/house_plan/T = new
+	for (var/s = 1, s <= E.top_storey(), s++)
+		house_plan_trace(T, s, house_probe_turf(s, sx, sy), 1, HOUSE_PLAN_SIDE + 2)
+		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+				// The pegs build nothing over open air, so nothing is there to trace.
+				if (!house_probe_floor_under(house_probe_turf(s, x, y)))
+					continue
+				if (E.floor_key(s, x, y) != T.floor_key(s, x, y) || E.piece_key(s, x, y) != T.piece_key(s, x, y) || !E.has_roof(s, x, y) != !T.has_roof(s, x, y))
+					throw EXCEPTION("trace of [E.name]: storey [s] tile [x],[y]: drawn [E.cell(s, x, y)], traced [T.cell(s, x, y)]")
+	qdel(T)
+
 /proc/house_probe_look(set_id)
 	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
 		M.look()
@@ -179,6 +319,9 @@ var/global/house_probe_checks = 0
 		for (var/key in floors)
 			var/list/F = floors[key]
 			var/floor_type = F["type"]
+			if (!floor_type)
+				house_assert(F["cellar"], "only the cellar's dug-out floor is built as nothing")
+				continue
 			var/atom/A = new floor_type(bench)
 			house_assert(!building_founded(A) == !F["foundation"], "[F["name"]] is [F["foundation"] ? "a" : "no"] foundation as built")
 			qdel(A)
@@ -200,6 +343,57 @@ var/global/house_probe_checks = 0
 			house_assert(length(E.materials_text()) && length(E.summary_text()), "[E.name] has its bill of materials")
 			dump += list(list("data" = house_designer_data(null, E), "answer" = house_designer_answer(E), "code" = code))
 			qdel(again)
+
+		// ---- Braces do what the plan says ----
+		for (var/key in pieces)
+			var/list/P = pieces[key]
+			if (P["kind"] != "brace")
+				continue
+			for (var/wall in list("T", "S", "C"))
+				house_probe_clear()
+				var/datum/house_plan/braced = new
+				braced.set_piece(1, 10, 10, wall)
+				braced.set_piece(1, 10 - P["distance"], 10, key)
+				house_probe_build(braced, "[P["name"]] by a [pieces[wall]["name"]]")
+				var/atom/W = null
+				for (var/obj/covers/C in house_probe_turf(1, 10, 10))
+					W = C
+				house_assert(W && W.building_support_tier() == braced.support_tier(1, 10, 10), "a [pieces[wall]["name"]] with a [P["name"]] carries [braced.support_tier(1, 10, 10)] storeys as built")
+				house_assert(building_support_reach(W) == braced.support_reach(1, 10, 10), "a [pieces[wall]["name"]] with a [P["name"]] reaches [braced.support_reach(1, 10, 10)] tile\s as built")
+				house_assert(!braced.brace_side(1, 10 - P["distance"], 10) == (P["masonry"] && !pieces[wall]["masonry"]), "a [P["name"]] [P["masonry"] && !pieces[wall]["masonry"] ? "does not brace" : "braces"] a [pieces[wall]["name"]]")
+				qdel(braced)
+		house_assert(house_plan_pieces()["S"]["tier"] + 1 == 5, "a buttressed stone wall carries five storeys")
+		// A hall three tiles across, its middle tile two from the walls: a
+		// flying buttress lets the west wall reach it.
+		var/datum/house_plan/hall = new
+		house_probe_box(hall, 1, 5, 5, "S")
+		hall.set_piece(1, 8, 10, "D")
+		house_assert(hall.roof_fault(1, 8, 8) == "none", "the middle of a stone hall three tiles across has no support")
+		hall.set_piece(1, 4, 8, "F")
+		house_assert(house_plan_side_name(hall.brace_side(1, 4, 8)) == "east" && !length(hall.problems()), "a flying buttress two tiles west of the wall mends it: [jointext(hall.problems(), " | ")]")
+		house_assert(house_probe_build(hall, "buttressed hall") == 0, "the game builds the same roof")
+		house_assert(jointext(hall.tile_wants(1, 4, 8), ";") == "brace_F=flying buttress, facing the wall to the east", "the peg says which way the flying buttress faces")
+		var/list/brace_peg_wants = hall.tile_wants(1, 4, 8)
+		house_assert(build_marker_built(build_marker_want_kind(brace_peg_wants[1]), house_probe_turf(1, 4, 8)), "the built flying buttress answers its peg")
+		hall.set_piece(1, 4, 8, null)
+		hall.set_piece(1, 3, 3, "K")
+		house_assert(findtext(house_probe_texts(hall, DESIGN_WARNING), "no wall. A buttress"), "a corbel by no wall is warned of")
+		qdel(hall)
+
+		// ---- The cellar ----
+		house_probe_cellar()
+
+		// ---- Tracing a standing building ----
+		var/list/traceable = house_plan_examples()
+		house_probe_trace(traceable[1], 9, 9)
+		house_assert(TRUE, "the cabin traced from inside is the cabin drawn")
+		var/datum/house_plan/outside = new
+		house_plan_trace(outside, 1, house_probe_turf(1, 10, 13), 1, HOUSE_PLAN_SIDE + 2)
+		house_assert(outside.piece_key(1, 10, 11) == "D" && outside.piece_key(1, 8, 8) == "T" && !outside.cell(1, 9, 9), "traced from outside its shut door, the cabin shows its walls and door but not its room")
+		qdel(outside)
+		house_probe_trace(traceable[2], 9, 9)
+		house_assert(TRUE, "the two-storey house traced storey by storey is the house drawn")
+		house_probe_clear()
 
 		// ---- Faults the game refuses ----
 		// A room three tiles across: the middle tile is two from every wall.

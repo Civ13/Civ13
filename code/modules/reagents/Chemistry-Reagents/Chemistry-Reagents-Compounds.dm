@@ -106,6 +106,7 @@
 		M.water += rand(40,50)
 	M.water += removed * 40
 	M.drug_dose("alcohol", 0.02, 0.02)
+	M.leisure_drink_in_company()
 
 	M.radiation -= 1 * removed
 

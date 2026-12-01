@@ -12,6 +12,8 @@ delete), diskette copies both ways, printing to paper, power off, part
 removal shutting the computer down, and a native save and reload of the
 chassis, its parts, drive files, diskette and printer paper.
 
+Region uplinks also work beside a ready interconnector station with no relay: mail goes out on the station's link key over the subsea data channel, mail arriving on that key is filed, another key is ignored and a station switched off carries nothing.
+
 Wired LAN checks (phase 3): two machines on bare data cable, addresses by
 position, one cached network, hostnames, the verified gate for chat and board
 servers, mail to a hostname (inbox, read flag, per-key two-second limit),

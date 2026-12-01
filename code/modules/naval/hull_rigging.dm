@@ -86,12 +86,16 @@
 		. *= SAIL_REEF_PUSH
 	if (M.torn)
 		. *= SAIL_TORN_PUSH
+	// Chafed or parted rigging (hull_duties.dm), sails aback (hull_capstan.dm).
+	. *= M.chafe_push() * M.aback_push()
 	return round(.)
 
 // A wait that a step of the hull under the worker does not spoil: the hull
 // carries worker and work together, so the wait starts again.
 // climb: 1 pulls the body up, -1 down, for each attempt (body_motion.dm).
 /proc/hull_wait(mob/living/H, time, atom/target, climb = 0)
+	// A shanty aboard keeps the work going (crew_life.dm).
+	time = max(1, round(time * sea_shanty_factor(H)))
 	for (var/tries = 1, tries <= 20, tries++)
 		var/off_x = H.x - target.x
 		var/off_y = H.y - target.y
@@ -133,6 +137,7 @@
 // Carries the sail a new way and tells the hull under it.
 /obj/structure/vehicleparts/movement/sail/proc/set_canvas(new_canvas)
 	canvas = clamp(new_canvas, SAIL_FURLED, SAIL_FULL)
+	aback = FALSE // handling a sail trims it (hull_capstan.dm)
 	update_icon()
 	var/datum/craft/C = isturf(loc) ? craft_at(loc) : null
 	if (C && C.ledger)
@@ -144,26 +149,35 @@
 	if (!istype(H) || !handled_here() || !hull_ledger_at(get_turf(src)))
 		return ..()
 	var/list/choices = list()
+	if (aback)
+		choices += "Trim the sail"
 	if (canvas != SAIL_FULL)
 		choices += "Set full sail"
 	if (canvas != SAIL_REEFED)
 		choices += "Reef"
 	if (canvas != SAIL_FURLED)
 		choices += "Furl"
-	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
+	choices += swing_choices(H) // crew_life.dm
+	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""][aback ? " and taken aback" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
 	if (!picked || QDELETED(src) || get_dist(H, src) > 1)
 		return
 	switch (picked)
+		if ("Trim the sail")
+			trim_sail(H)
 		if ("Set full sail")
 			handle_sail(H, SAIL_FULL)
 		if ("Reef")
 			handle_sail(H, SAIL_REEFED)
 		if ("Furl")
 			handle_sail(H, SAIL_FURLED)
+		if ("Swing across on a line")
+			swing_across(H)
 
 // Cloth on a torn sail mends it.
 /obj/structure/vehicleparts/movement/sail/attackby(obj/item/I, mob/living/human/H)
 	if (fit_crows_nest(I, H)) // wood builds a crow's nest (hull_masts.dm)
+		return TRUE
+	if (istype(I, /obj/item/stack/material/rope) && splice_rigging(I, H)) // hull_duties.dm
 		return TRUE
 	if (torn && handled_here() && istype(I, /obj/item/stack/material/cloth) && istype(H))
 		var/obj/item/stack/material/cloth/S = I
@@ -179,6 +193,7 @@
 		if (done && !QDELETED(src) && !QDELETED(S) && torn && S.use(SAIL_MEND_CLOTH))
 			mend_sail()
 			to_chat(H, SPAN_NOTICE("The sail is whole again."))
+			hull_duty_done(H)
 		return TRUE
 	return ..()
 
@@ -202,6 +217,8 @@
 // One step of what the wind does to her sails. Returns the sails torn.
 /datum/hull_ledger/proc/step_rigging(seconds)
 	. = 0
+	// Sailing wears her running rigging (hull_duties.dm).
+	step_chafe(seconds)
 	if (!craft || !craft.body || hull_class() == HULL_CLASS_SMALL || !under_way())
 		gale_told = FALSE
 		return
@@ -237,6 +254,7 @@
 	var/reefed = 0
 	var/furled = 0
 	var/ripped = 0
+	var/chafed = 0
 	for (var/datum/craft_drive/fitted/sail/D in craft.drives)
 		var/obj/structure/vehicleparts/movement/sail/M = D.source
 		if (!istype(M) || QDELETED(M) || !M.sails || M.broken)
@@ -250,7 +268,9 @@
 				full++
 		if (M.torn)
 			ripped++
-	if (!reefed && !furled && !ripped)
+		if (M.chafe >= 0.6)
+			chafed++
+	if (!reefed && !furled && !ripped && !chafed)
 		return ""
 	var/list/parts = list()
 	if (full)
@@ -259,7 +279,7 @@
 		parts += "[reefed] reefed"
 	if (furled)
 		parts += "[furled] furled"
-	return " Her sails: [english_list(parts)][ripped ? ", <b>[ripped] torn</b>" : ""]."
+	return " Her sails: [english_list(parts)][ripped ? ", <b>[ripped] torn</b>" : ""][chafed ? ", [chafed] with chafed rigging" : ""]."
 
 #undef SAIL_REEF_PUSH
 #undef SAIL_TORN_PUSH
