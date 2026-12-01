@@ -218,6 +218,18 @@ works.
 | Salted, sweetened water | rehydrates fast | from the start |
 
 
+#### Scurvy
+
+- **Signs:** Sore, bleeding gums, aching old bruises and slow-returning stamina after a long time without fresh food, such as at sea.
+- **First aid:** Eat fresh fruit or vegetables. Without them, drink pine bark tea.
+- **Limits:** Pine bark tea only keeps the vitamins just adequate; a varied diet needs fresh food.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Fresh fruit and vegetables | cures it | from the start |
+| Pine bark tea | cures it slowly | from the start |
+
+
 ### Infections and parasites
 
 #### Influenza
