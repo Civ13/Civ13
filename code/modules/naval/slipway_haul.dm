@@ -27,11 +27,13 @@
 	return T && slipway_ground(T) && !istype(T, /turf/floor/beach/water) && !istype(T, /turf/floor/trench/flooded)
 
 // How far along the ways T lies: 1 is the tile in front of the post.
+/// Returns how far turf T lies along the ways from the slipway.
 /obj/structure/slipway/proc/ways_along(turf/T)
 	var/list/W = ways_step()
 	return (T.x - x) * W[1] + (T.y - y) * W[2]
 
 // How far T lies to the side of the post's line.
+/// Returns how far turf T lies to the side of the ways.
 /obj/structure/slipway/proc/ways_aside(turf/T)
 	var/list/W = ways_step()
 	return (T.x - x) * -W[2] + (T.y - y) * W[1]
@@ -56,6 +58,7 @@
 	return TRUE
 
 // The hull hauled out on this berth, or null.
+/// Returns the craft hauled out on the ways, or null.
 /obj/structure/slipway/proc/hauled_hull()
 	if (!isturf(loc))
 		return null
@@ -66,6 +69,7 @@
 	return null
 
 // The built hull lying in the water off the foot of the ways, or null.
+/// Returns the craft lying off the ways within haul reach, or null.
 /obj/structure/slipway/proc/hull_off_ways()
 	if (!isturf(loc))
 		return null
@@ -81,6 +85,7 @@
 
 // Hands at the post to haul C: people and draught animals within two tiles,
 // on their feet and not aboard her.
+/// Returns the number of people near the slipway who can lend a hand hauling craft C.
 /obj/structure/slipway/proc/haul_hands(datum/craft/C)
 	. = 0
 	for (var/mob/living/M in range(2, src))
@@ -100,6 +105,7 @@
 
 // How many tiles C is hauled to bring her stern to the post: -1 when she is
 // not lying off the ways.
+/// Returns the distance craft C must be hauled to reach the ways.
 /obj/structure/slipway/proc/haul_distance(datum/craft/C)
 	var/least = null
 	for (var/turf/T in C.body.cells())
@@ -110,6 +116,7 @@
 
 // Why C cannot be hauled out here now, or null. Fills dest with the tiles
 // she will rest on when she can.
+/// Returns why craft C cannot be hauled out now, or null, filling dest with the destination.
 /obj/structure/slipway/proc/haul_refusal(datum/craft/C, list/dest = null)
 	if (!C || !C.ledger || !C.body)
 		return "There is no ship off the ways to haul out."
@@ -160,6 +167,7 @@
 	return null
 
 // Hauls C up the ways. Returns null when done, else the reason.
+/// Hauls craft C out onto the ways. Returns an error string when it cannot.
 /obj/structure/slipway/proc/haul_out(datum/craft/C)
 	var/list/dest = list()
 	var/why = haul_refusal(C, dest)
@@ -188,6 +196,7 @@
 
 // Slides a hauled hull back down the ways. Returns null when done, else
 // the reason.
+/// Relaunches the hauled-out craft C. Returns an error string when it cannot.
 /obj/structure/slipway/proc/relaunch(datum/craft/C)
 	if (!C || C != hauled_hull())
 		return "No ship is hauled out here."
@@ -218,6 +227,7 @@
 
 // The post's menu for a hauled hull or one off the ways. TRUE when the
 // action was one of these.
+/// Carries out the chosen haul menu action for H.
 /obj/structure/slipway/proc/haul_action(mob/living/human/H, action)
 	// Breaking her up for parts (berth_breakup.dm).
 	if (istype(action, /datum/craft))
@@ -259,6 +269,7 @@
 
 // Adds the haul-out choices to the post's menu. Returns TRUE when a hull is
 // hauled out, so nothing else is offered.
+/// Adds the haul-related menu options to the options list. Returns TRUE when a hull is hauled out.
 /obj/structure/slipway/proc/haul_options(list/options)
 	var/datum/craft/C = hauled_hull()
 	if (C)

@@ -141,6 +141,7 @@
 
 // ---- shield wall ----------------------------------------------------------------
 
+/// Returns the defence bonus user gets from allies standing shoulder to shoulder beside them facing the same way.
 /obj/item/weapon/shield/proc/shield_wall_bonus(mob/living/user)
 	if (!istype(user) || !isturf(user.loc))
 		return 0

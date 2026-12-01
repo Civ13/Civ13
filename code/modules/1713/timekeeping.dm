@@ -64,6 +64,7 @@
 	anchored = TRUE
 	not_disassemblable = FALSE
 
+/// Returns the text describing what time the sundial shadow shows, or why it cannot be read.
 /obj/structure/sundial/proc/reading()
 	if (!signal_fire_open_sky(src))
 		return "No sun reaches it under a roof."
@@ -117,6 +118,7 @@
 /obj/structure/water_clock/update_icon()
 	icon_state = water > 0 ? "water_clock" : "water_clock_empty"
 
+/// Starts the water clock running and processing.
 /obj/structure/water_clock/proc/start_dripping()
 	last_tick = world.time
 	processing_objects |= src
@@ -162,6 +164,7 @@
 		update_icon()
 		visible_message(SPAN_NOTICE("\The [src] has run dry."))
 
+/// Returns the text describing the time shown by the water level, or that it is dry.
 /obj/structure/water_clock/proc/reading()
 	if (water <= 0)
 		return "It is dry. Fill it with water to set it running."
@@ -199,6 +202,7 @@
 	user.visible_message(SPAN_NOTICE("[user] turns over \the [src]."), SPAN_NOTICE("You turn over \the [src]."))
 	addtimer(CALLBACK(src, PROC_REF(run_out), my_turn), HOURGLASS_TIME)
 
+/// Called when the hourglass sand runs out for the given turn. Resets the icon and tells the holder.
 /obj/item/hourglass/proc/run_out(my_turn)
 	if (QDELETED(src) || turns != my_turn)
 		return
@@ -239,11 +243,13 @@
 	processing_objects -= src
 	return ..()
 
+/// Starts the tower clock running and processing.
 /obj/structure/tower_clock/proc/start_running()
 	last_tick = world.time
 	last_hour = clock_hour()
 	processing_objects |= src
 
+/// Returns TRUE when the tower clock is wound and running.
 /obj/structure/tower_clock/proc/running()
 	return wound > 0
 
@@ -291,6 +297,7 @@
 		strike(hour)
 		mechanism_clock_alarm(src, alarm_hour, links, mechanism_hour24())
 
+/// Tolls a nearby bell for the given hour. Returns TRUE if a bell was found.
 /obj/structure/tower_clock/proc/strike(hour)
 	for (var/obj/structure/bell/B in range(2, src))
 		B.toll(hour)
@@ -316,6 +323,7 @@
 	. = ..()
 	clock_face_offset()
 
+/// Sets the clock face pixel offset so it sits on the wall for its direction.
 /obj/structure/clock_face/proc/clock_face_offset()
 	pixel_x = 0
 	pixel_y = 0
@@ -329,6 +337,7 @@
 		if (WEST)
 			pixel_x = 32
 
+/// Returns the text describing the time shown by the clock face, or that the clock has stopped.
 /obj/structure/clock_face/proc/reading()
 	for (var/obj/structure/tower_clock/C in range(CLOCK_FACE_RANGE, src))
 		if (C.running())
@@ -355,6 +364,7 @@
 /obj/structure/bell/attack_hand(mob/user)
 	try_ring_alarm(user)
 
+/// Rings the bell as an alarm, optionally for user. Returns FALSE while it is still swinging.
 /obj/structure/bell/proc/try_ring_alarm(mob/user = null)
 	if (world.time < next_ring)
 		if (user)
@@ -365,10 +375,12 @@
 	ring(0)
 	return TRUE
 
+/// Tolls the bell for the given hour.
 /obj/structure/bell/proc/toll(hour)
 	ring(hour)
 
 // Rings once as an alarm (strokes 0), or strikes the hour.
+/// Rings the bell the given number of strokes, or as an alarm for 0, and tells those in earshot.
 /obj/structure/bell/proc/ring(strokes)
 	next_ring = world.time + BELL_COOLDOWN
 	flick("bell_ring", src)
@@ -448,6 +460,7 @@
 	processing_objects -= src
 	return ..()
 
+/// Returns how much burn time item I gives the beacon as fuel, or 0 if it is not fuel.
 /obj/structure/lighthouse_beacon/proc/beacon_fuel_value(obj/item/I)
 	if (istype(I, /obj/item/stack/material/wood))
 		return 10
@@ -479,6 +492,7 @@
 		return
 	return ..()
 
+/// Lights the beacon and starts it burning.
 /obj/structure/lighthouse_beacon/proc/light_up()
 	lit = TRUE
 	icon_state = lit_state
@@ -486,6 +500,7 @@
 	last_tick = world.time
 	processing_objects |= src
 
+/// Puts the beacon out.
 /obj/structure/lighthouse_beacon/proc/go_out()
 	lit = FALSE
 	icon_state = "beacon"
@@ -519,6 +534,7 @@
 	return istype(get_turf(H), /turf/floor/beach/water)
 
 // Tells sailors in range where the light is, at most every five minutes each.
+/// Shines the beacon at people on the water who can see it. Returns how many were told.
 /obj/structure/lighthouse_beacon/proc/shine()
 	var/turf/T = get_turf(src)
 	if (!T || !beacon_dark_out() || !signal_fire_open_sky(T))

@@ -41,6 +41,7 @@ var/global/list/province_rank_checks = list()
 /proc/province_rank_name(rank)
 	return rank >= 1 && rank <= 4 ? province_rank_names()[rank] : "no rank"
 
+/// Returns the saved list of province ranks, creating it if needed.
 /obj/map_metadata/proc/province_ranks()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_ranks"]))

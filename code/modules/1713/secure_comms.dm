@@ -70,10 +70,12 @@ var/global/list/listening_bugs
 	icon_state = on ? "radio_jammer_on" : "radio_jammer"
 
 // The grid behind it: a test can stand in for it.
+/// Returns TRUE when the jammer can draw its required cable power.
 /obj/structure/radio_jammer/proc/jammer_powered()
 	powerneeded = JAMMER_POWER
 	return powersource && draw_cable_power()
 
+/// Switches the jammer on for user if it has power. Returns TRUE when it is on.
 /obj/structure/radio_jammer/proc/switch_on(mob/user)
 	if (!jammer_powered())
 		powerneeded = 0
@@ -88,6 +90,7 @@ var/global/list/listening_bugs
 		user.visible_message(SPAN_NOTICE("[user] switches \the [src] on. The radios nearby fill with static."))
 	return TRUE
 
+/// Switches the jammer off and releases its power.
 /obj/structure/radio_jammer/proc/switch_off(mob/user)
 	on = FALSE
 	LAZYREMOVE(running_radio_jammers, src)
@@ -228,6 +231,7 @@ var/global/list/listening_bugs
 	density = TRUE
 
 // Enciphers or deciphers P with keyword. Returns "enciphered" or "deciphered", or null.
+/// Runs the cipher over paper P with keyword, encoding or decoding it. Returns the result, or null.
 /obj/structure/cipher_machine/proc/run_paper(obj/item/weapon/paper/P, keyword)
 	if (!P || !P.info || !keyword)
 		return null

@@ -141,6 +141,7 @@ var/global/list/satellite_stations = list()
 		return "The fairing already holds a satellite."
 	return null
 
+/// Returns the satellite loaded in the launcher, or null.
 /obj/structure/crewed_lander/satellite_launcher/proc/payload()
 	return locate(/obj/item/satellite) in contents
 
@@ -165,6 +166,7 @@ var/global/list/satellite_stations = list()
 			unload(H)
 
 // Null when the payload may fly now, otherwise why not.
+/// Returns a text reason the satellite cannot launch now, or null.
 /obj/structure/crewed_lander/satellite_launcher/proc/satellite_refusal(mob/living/human/user = null)
 	var/obj/item/satellite/S = payload()
 	if (!S)
@@ -203,6 +205,7 @@ var/global/list/satellite_stations = list()
 	return null
 
 // Puts the payload up. Returns null once it flew, or why it did not.
+/// Launches the loaded satellite for user. Returns a message when it fails.
 /obj/structure/crewed_lander/satellite_launcher/proc/launch_satellite(mob/user)
 	var/reason = satellite_refusal(user)
 	if (reason)
@@ -298,6 +301,7 @@ var/global/list/satellite_stations = list()
 	return names
 
 // TRUE when this station's satellites serve party.
+/// Returns TRUE when the ground station answers to party, or to anyone when unowned.
 /obj/structure/satellite_station/proc/serves(party)
 	return !owner || owner == party
 
@@ -343,6 +347,7 @@ var/global/list/satellite_stations = list()
 // ---------------------------------------------------------------- raids
 
 // Null when user may break into this station, otherwise why not.
+/// Returns a text reason user cannot take over the ground station, or null.
 /obj/structure/satellite_station/proc/hack_refusal(mob/living/human/user)
 	var/party = party_train_party_of(user)
 	if (!party)
@@ -353,6 +358,7 @@ var/global/list/satellite_stations = list()
 		return "\The [src] talks to no satellite."
 	return null
 
+/// Asks user whether to take over the ground station or cut a satellite, then does it.
 /obj/structure/satellite_station/proc/hack_prompt(mob/living/human/user)
 	var/reason = hack_refusal(user)
 	if (reason)
@@ -387,6 +393,7 @@ var/global/list/satellite_stations = list()
 
 // Breaks in for user: takes the station over, or with kind, cuts that
 // satellite's link. Returns what happened.
+/// Takes over the ground station, or cuts the satellite of the given kind, for user's party. Returns a message.
 /obj/structure/satellite_station/proc/hack(mob/living/human/user, kind = null)
 	var/party = party_train_party_of(user)
 	var/old = owner
@@ -402,6 +409,7 @@ var/global/list/satellite_stations = list()
 	satellite_raid_alert(old, "Your [name] at [x], [y] no longer answers to you.")
 	return "\The [src] now answers to [party_train_party_name(party)]."
 
+/// Has user sweep the sky for a lost satellite of kind, after a delay, then relinks it.
 /obj/structure/satellite_station/proc/relink_prompt(mob/living/human/user, kind)
 	user.visible_message(SPAN_NOTICE("[user] starts sweeping the sky with \the [src]'s dish."))
 	if (!do_after(user, SATELLITE_RELINK_DELAY, src) || QDELETED(src))
@@ -409,6 +417,7 @@ var/global/list/satellite_stations = list()
 	to_chat(user, SPAN_NOTICE(relink(user, kind)))
 
 // Reacquires a lost satellite of kind for user. Returns what happened.
+/// Reacquires the lost satellite of kind for user's party. Returns a message.
 /obj/structure/satellite_station/proc/relink(mob/living/human/user, kind)
 	if (!(kind in lost))
 		return "That satellite is not lost."

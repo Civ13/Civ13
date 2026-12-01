@@ -101,6 +101,7 @@
 	return (key in list("reps", "lifting", "carry_tiles", "winded")) || ..()
 
 // How the weight sits against the holder's strength: -1 too heavy, 0 right, 1 too light.
+/// Returns -1 when H is too weak for this weight, 1 when they have outgrown it, or 0 when it suits them.
 /obj/item/weapon/lifting_weight/proc/heft_for(mob/living/human/H)
 	var/strength = H.stats["strength"][1]
 	if (strength < lift_need)
@@ -126,12 +127,15 @@
 		else
 			to_chat(H, "<span class='notice'>It looks a good weight for you.</span>")
 
+/// Ends the current set of reps.
 /obj/item/weapon/lifting_weight/proc/end_set()
 	reps = 0
 
+/// Returns TRUE when H holds the weight in one of their hands.
 /obj/item/weapon/lifting_weight/proc/in_hand_of(mob/living/human/H)
 	return istype(H) && loc == H && (H.l_hand == src || H.r_hand == src)
 
+/// Sets the held sprite to raised or lowered and updates the hand sprites of the holder.
 /obj/item/weapon/lifting_weight/proc/lift_state(raised)
 	item_state = raised ? "[initial(item_state)]_lift" : initial(item_state)
 	var/mob/living/human/H = loc
@@ -148,6 +152,7 @@
 		H.cancel_exercise()
 
 // Whether H can lift this at all, with the reason when asked.
+/// Returns text saying why H cannot lift now, or null when they can.
 /obj/item/weapon/lifting_weight/proc/lift_refusal(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.restrained() || !H.can_use_hands())
 		return "You must be on your feet with your hands free to lift."
@@ -183,16 +188,19 @@
 		return
 	train(H)
 
+/// Waits for duration while H lifts. Returns whether the wait was not interrupted.
 /obj/item/weapon/lifting_weight/proc/lift_wait(mob/living/human/H, duration)
 	return do_after(H, duration, H, TRUE, FALSE)
 
 // Percent chance the weight slips: nothing once strong enough, more the weaker.
+/// Returns the percent chance that H fumbles the lift, from how far short of the strength need they fall.
 /obj/item/weapon/lifting_weight/proc/fumble_chance(mob/living/human/H)
 	var/short = lift_need - H.stats["strength"][1]
 	return short > 0 ? clamp(short * 3, 15, 90) : 0
 
 // One use starts a session: lift after lift, a set every LIFT_SET_REPS, until
 // the lifter stops, moves, lets go or runs out of breath.
+/// Has H lift in a loop until something stops them, then ends the session.
 /obj/item/weapon/lifting_weight/proc/train(mob/living/human/H)
 	H.cancel_exercise()
 	H.exercise_equipment = src
@@ -215,6 +223,7 @@
 
 // One lift of a session: null to carry on, or why it ended ("" when the
 // player ended it and has already been told).
+/// Makes one lift of H. Returns an empty text to carry on, or the text for why they stopped.
 /obj/item/weapon/lifting_weight/proc/lift(mob/living/human/H, token)
 	if (H.exercise_token != token || QDELETED(H))
 		return ""
@@ -250,6 +259,7 @@
 	return finish_set(H)
 
 // A finished set pays strength unless the lifter is worn out; null to carry on.
+/// Finishes a set of lifts for H, rewarding strength when they are not worn out. Returns a text when the set taught nothing.
 /obj/item/weapon/lifting_weight/proc/finish_set(mob/living/human/H)
 	var/refusal = H.exercise_need_refusal()
 	if (refusal)
@@ -275,6 +285,7 @@
 	if (istype(W) && W.carry_trains)
 		W.carried_step(src)
 
+/// Counts a step of H carrying the weight and rewards strength and stamina after enough tiles.
 /obj/item/weapon/lifting_weight/proc/carried_step(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.buckled || !isturf(H.loc))
 		return

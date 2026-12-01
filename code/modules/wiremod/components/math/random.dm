@@ -15,6 +15,7 @@
 	trigger = add_input_port("Trigger", PORT_TYPE_SIGNAL, trigger = PROC_REF(generate))
 	result = add_output_port("Result", PORT_TYPE_NUMBER)
 
+/// Outputs a random whole number between the clamped minimum and maximum inputs.
 /obj/item/circuit_component/random/proc/generate(datum/port/input/input)
 	if(!isnum(minimum.value) || !isnum(maximum.value))
 		return

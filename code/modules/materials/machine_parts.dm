@@ -39,15 +39,19 @@
 	apply_part_material()
 
 // Wood is drawn differently where the wooden part is a different object.
+/// Returns the icon state used for the part in material M.
 /obj/item/machine_part/proc/part_icon_state(material/M)
 	return initial(icon_state)
 
+/// Returns TRUE when the part is made of a wood-type material.
 /obj/item/machine_part/proc/part_material_is_wood()
 	return part_material == "wood" || part_material == "woodplank" || part_material == "hardwood" || part_material == "bamboo"
 
+/// Returns the part's name for material M.
 /obj/item/machine_part/proc/part_name(material/M)
 	return "[M.name == "wood" ? "wooden" : M.display_name] [part_noun]"
 
+/// Applies the part's material to its name, colour, icon and flammability.
 /obj/item/machine_part/proc/apply_part_material()
 	var/material/M = get_material_by_name(part_material)
 	if (!M)
@@ -60,6 +64,7 @@
 
 // list(performance, lifetime, mass) against the standard part, or null when
 // this material cannot do the job.
+/// Returns the part's rating from its role and material.
 /obj/item/machine_part/proc/rating()
 	return part_rating(part_role, part_material)
 
@@ -134,6 +139,7 @@
 	castable = FALSE
 
 // A belt of metal is a chain.
+/// Returns TRUE when the belt is made of a firm material and so counts as a chain.
 /obj/item/machine_part/belt/proc/is_chain()
 	var/material/M = get_material_by_name(part_material)
 	return M && M.firmness >= PART_SOFT_FIRMNESS

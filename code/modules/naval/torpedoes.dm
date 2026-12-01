@@ -50,6 +50,7 @@
 	var/moored = TRUE
 
 // TRUE when this craft never sets the mine off.
+/// Returns TRUE when the mine ignores craft C. FALSE by default.
 /obj/structure/naval_mine/proc/ignores(datum/craft/C)
 	return FALSE
 
@@ -87,6 +88,7 @@
 	if (run_by_timer)
 		addtimer(CALLBACK(src, PROC_REF(run_step)), TORPEDO_STEP_DELAY)
 
+/// Starts the torpedo's run from craft from.
 /obj/structure/naval_mine/torpedo/proc/start(datum/craft/from)
 	launcher = from
 	if (strike_here())
@@ -95,6 +97,7 @@
 		addtimer(CALLBACK(src, PROC_REF(run_step)), TORPEDO_STEP_DELAY)
 
 // One tile of run. FALSE once the torpedo is spent: gone off or sunk.
+/// Runs one step of the torpedo. Returns FALSE when it has ended.
 /obj/structure/naval_mine/torpedo/proc/run_step()
 	if (QDELETED(src) || fired)
 		return FALSE
@@ -118,6 +121,7 @@
 	return TRUE
 
 // Goes off if it is under a hull, or (magnetic) close under a steel one.
+/// Detonates the torpedo when a craft is at its turf. Returns TRUE when it struck.
 /obj/structure/naval_mine/torpedo/proc/strike_here()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -141,6 +145,7 @@
 			return TRUE
 	return FALSE
 
+/// Ends the torpedo's run with the message how.
 /obj/structure/naval_mine/torpedo/proc/sink(how)
 	if (fired)
 		return
@@ -188,6 +193,7 @@
 	dir = EAST
 	var/loaded = null
 
+/// Returns the craft this tube stands aboard, or null.
 /obj/structure/torpedo_tube/proc/aboard()
 	if (!isturf(loc))
 		return null
@@ -197,6 +203,7 @@
 	return craft_at(loc)
 
 // The first tile past her own hull along the tube's line, or null.
+/// Returns the turf torpedoes leave the tube from.
 /obj/structure/torpedo_tube/proc/muzzle(datum/craft/C)
 	// A submarine's tube fires along her heading (sub_torpedo_tubes.dm).
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sub_boat()
@@ -212,6 +219,7 @@
 	return null
 
 // Why it cannot fire now, or null.
+/// Returns why the tube cannot fire now, or null when it can.
 /obj/structure/torpedo_tube/proc/fire_problem()
 	if (!loaded)
 		return "\The [src] is empty."
@@ -228,6 +236,7 @@
 	return null
 
 // Fires the torpedo it holds and returns it, or null.
+/// Fires the loaded torpedo, warning user when it cannot. Returns the torpedo or null.
 /obj/structure/torpedo_tube/proc/fire(mob/user)
 	var/problem = fire_problem()
 	if (problem)

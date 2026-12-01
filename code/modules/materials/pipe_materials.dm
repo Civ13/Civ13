@@ -48,10 +48,12 @@ var/global/list/pipe_pressure_cache = list()
 	. = ..()
 	apply_pipe_material()
 
+/// Returns the pipe's name for material M.
 /obj/structure/fluid_pipe/proc/pipe_name(material/M)
 	return "[M.name == "wood" ? "bored log" : M.display_name] pipe"
 
 // A steel pipe keeps the name and look it always had.
+/// Applies the pipe material's name, description, colour and flammability, unless it is steel.
 /obj/structure/fluid_pipe/proc/apply_pipe_material()
 	var/material/M = get_material_by_name(pipe_material)
 	if (!M || pipe_material == "steel")
@@ -154,6 +156,7 @@ var/global/list/pipe_pressure_cache = list()
 		return TRUE
 	return ..()
 
+/// Returns TRUE when the pump is currently being worked by hand or a mechanical drive.
 /obj/structure/fluid_pump/hand/proc/driven()
 	return world.time < pumped_until || mechanical_drive_factor(src) < 1
 

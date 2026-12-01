@@ -513,12 +513,15 @@ var/global/train_step_plain = FALSE
 	connected = null
 	return ..()
 
+/// Returns the car layout data for this platform's car kind.
 /obj/structure/trains/platform/proc/layout()
 	return train_car_layout(car_kind)
 
+/// Returns how many tiles long this car is.
 /obj/structure/trains/platform/proc/car_length()
 	return train_car_length(car_kind)
 
+/// Returns the layout data of this platform's own segment of the car.
 /obj/structure/trains/platform/proc/segment_layout()
 	var/list/L = layout()
 	if (!L)
@@ -526,12 +529,14 @@ var/global/train_step_plain = FALSE
 	var/list/segs = L["segments"]
 	return segs[clamp(seg_index, 1, segs.len)]
 
+/// Deletes the deck parts of this platform.
 /obj/structure/trains/platform/proc/clear_parts()
 	for (var/obj/structure/train_part/P in deck_parts)
 		P.segment = null
 		qdel(P)
 	deck_parts = null
 
+/// Applies the car layout to this platform: name, description, icon, density, parts and overlays.
 /obj/structure/trains/platform/proc/apply_layout()
 	var/list/L = layout()
 	if (!L)
@@ -576,6 +581,7 @@ var/global/train_step_plain = FALSE
 
 // "f" on the car's front segment, "b" on its last one: where the headstock,
 // buffers and coupling are drawn.
+/// Returns f for the front end, b for the back end of the car, or null for a middle section or a locomotive.
 /obj/structure/trains/platform/proc/car_end_row()
 	var/list/L = layout()
 	if (L && L["body"])
@@ -588,6 +594,7 @@ var/global/train_step_plain = FALSE
 
 // The segment's own overlays. The headstock states turn with the segment;
 // outriggers are only down while the car is braced and cannot move.
+/// Rebuilds the overlays of this car section: wreck or derailed marks, and bulk heap.
 /obj/structure/trains/platform/proc/update_car_overlays()
 	overlays.Cut()
 	if (wrecked)
@@ -615,6 +622,7 @@ var/global/train_step_plain = FALSE
 			leg.pixel_y = 2 * world.icon_size * ((out == NORTH) - (out == SOUTH))
 			overlays += leg
 
+/// Moves the deck parts onto the tiles of the platform at T facing heading. When plain is set no animation is used.
 /obj/structure/trains/platform/proc/place_parts(turf/T, heading, plain = FALSE)
 	var/list/tiles = train_platform_tiles(T, heading)
 	for (var/image/R in roof_images)
@@ -628,6 +636,7 @@ var/global/train_step_plain = FALSE
 			P.train_shift(where, plain)
 
 // Spawns the kit's fittings on this segment's tiles.
+/// Creates the furniture the segment layout calls for on the tiles of the platform.
 /obj/structure/trains/platform/proc/furnish()
 	var/list/fit = segment_layout()["fit"]
 	if (!fit)
@@ -643,6 +652,7 @@ var/global/train_step_plain = FALSE
 		else
 			F.dir = (i == 1) ? turn(dir, -90) : turn(dir, 90)
 
+/// Returns the direction this car section should face at newloc, following the connected section, or fdir when none.
 /obj/structure/trains/platform/proc/heading_for(turf/newloc, fdir)
 	for (var/obj/structure/trains/TR in orange(1, newloc))
 		if (TR.connected == src && TR.loc != newloc)
@@ -767,6 +777,7 @@ var/global/train_step_plain = FALSE
 		return
 	return ..()
 
+/// Returns the list of platform sections that make up this car.
 /obj/structure/trains/platform/proc/car_segments()
 	var/list/segs = list()
 	for (var/obj/structure/trains/platform/P in range(car_length() + 1, src))
@@ -774,6 +785,7 @@ var/global/train_step_plain = FALSE
 			segs += P
 	return segs
 
+/// Returns text saying why the car cannot be taken apart now, or null when it can.
 /obj/structure/trains/platform/proc/dismantle_problem()
 	var/obj/structure/trains/locomotive/E = car_engine()
 	if (E)
@@ -809,6 +821,7 @@ var/global/train_step_plain = FALSE
 					return "Clear everything off the deck first, including \the [AM]."
 	return null
 
+/// Has user take the car apart into a kit. Returns FALSE when it cannot be done.
 /obj/structure/trains/platform/proc/dismantle_car(mob/user)
 	// A heavy locomotive comes apart as a whole (train_dismantle.dm).
 	var/obj/structure/trains/locomotive/E = car_engine()
@@ -830,6 +843,7 @@ var/global/train_step_plain = FALSE
 	return K
 
 // Packs the whole car back into an unfurnished kit at its front tile.
+/// Replaces all sections of the car with a car kit and returns the kit.
 /obj/structure/trains/platform/proc/pack_car()
 	var/turf/T = null
 	for (var/obj/structure/trains/platform/P in car_segments())
@@ -870,6 +884,7 @@ var/global/train_step_plain = FALSE
 /obj/structure/train_part/ex_act(severity)
 	return
 
+/// Sets up this part for the segment S with the given side, edge kind and icon state.
 /obj/structure/train_part/proc/setup(obj/structure/trains/platform/S, new_side, new_edge, state)
 	segment = S
 	side = new_side
@@ -879,6 +894,7 @@ var/global/train_step_plain = FALSE
 	icon_state = state
 
 // The direction of the tile edge this part sits on, for a car facing heading.
+/// Returns the direction this part faces when the car heads in heading.
 /obj/structure/train_part/proc/facing(heading)
 	switch (edge_kind)
 		if ("front")
@@ -934,18 +950,22 @@ var/global/train_step_plain = FALSE
 		else
 			name = "[S.name] wall"
 
+/// Returns TRUE when this edge is a door of any style.
 /obj/structure/train_part/edge/proc/is_door()
 	return style == "door" || style == "inner_door" || style == "armor_door" || style == "freight_door" || style == "drop_door" || style == "slat_door" || style == "cold_door"
 
+/// Returns TRUE when this edge is armored.
 /obj/structure/train_part/edge/proc/is_armor()
 	return style == "armor" || style == "armor_door"
 
 // Armor stops projectiles fired from outside the car; the crew shoots out.
+/// Returns TRUE when this armored edge stops the projectile P, judged by where it came from.
 /obj/structure/train_part/edge/proc/stops_projectile(obj/item/projectile/P)
 	if (!is_armor() || !P || !P.starting)
 		return FALSE
 	return (get_dir(loc, P.starting) & dir) != 0
 
+/// Opens or closes the door edge according to state. Does nothing for edges that are not doors.
 /obj/structure/train_part/edge/proc/set_open(state)
 	if (!is_door())
 		return
@@ -1078,6 +1098,7 @@ var/global/train_step_plain = FALSE
 	var/car_kind = "flatbed"
 	var/furnished = TRUE
 
+/// Sets the kit to the car kind kind and renames it. Does nothing for an unknown kind.
 /obj/structure/train_car_kit/proc/set_kind(kind)
 	var/list/L = train_car_layout(kind)
 	if (!L)
@@ -1085,6 +1106,7 @@ var/global/train_step_plain = FALSE
 	car_kind = kind
 	name = "[L["name"]] kit"
 
+/// Returns how many tiles long the car of this kit is.
 /obj/structure/train_car_kit/proc/car_length()
 	return train_car_length(car_kind)
 
@@ -1143,6 +1165,7 @@ var/global/train_step_plain = FALSE
 	return ..()
 
 // Tiles of the car's segments from the front, when built here facing heading.
+/// Returns the list of turfs the car would cover when assembled facing heading, or null when there is no room.
 /obj/structure/train_car_kit/proc/car_turfs(heading)
 	var/list/turfs = list()
 	var/turf/T = get_turf(src)
@@ -1153,6 +1176,7 @@ var/global/train_step_plain = FALSE
 		T = get_step(T, OPPOSITE_DIR(heading))
 	return turfs
 
+/// Returns text saying why the kit cannot be assembled facing heading, or null when it can.
 /obj/structure/train_car_kit/proc/assembly_problem(heading)
 	if (!isturf(loc))
 		return "Set the kit down on the track first."
@@ -1176,6 +1200,7 @@ var/global/train_step_plain = FALSE
 					return "\The [AM] is in the way of the deck."
 	return null
 
+/// Assembles the car from the kit along the turfs facing heading, linking the sections with one car id.
 /obj/structure/train_car_kit/proc/assemble(heading)
 	var/list/turfs = car_turfs(heading)
 	var/id = "[rand(100000, 999999)]-[rand(100000, 999999)]"

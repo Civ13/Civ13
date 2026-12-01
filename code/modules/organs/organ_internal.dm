@@ -43,6 +43,7 @@
 	var/list/eye_colour = list(0,0,0)
 	min_broken_damage = 60
 
+/// Updates the eye colour from the owner's eye colour variables.
 /obj/item/organ/eyes/proc/update_colour()
 	if (!owner)
 		return

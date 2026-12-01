@@ -118,6 +118,7 @@
 	H.known_sea_routes = sea_route_remember(H.known_sea_routes, key, available[key])
 	to_chat(H, SPAN_NOTICE("You transcribe the route to [sea_route_label(key)]."))
 
+/// Returns TRUE when H holds this chart and a pen and can write on it.
 /obj/item/weapon/cartography_map/proc/sea_chart_writable(mob/living/human/H)
 	if (loc != H || H.incapacitated() || travel_hold_refuses(H, src) || chart_land || length(contents))
 		return FALSE
@@ -126,12 +127,14 @@
 
 // The chart shelf is part of the ship's tiller, so there is exactly one
 // place that determines the course. The chart itself stays a physical item.
+/// Returns the chart held in the tiller, or null.
 /obj/structure/hull_tiller/proc/sea_chart()
 	for (var/obj/item/weapon/cartography_map/M in contents)
 		if (!QDELETED(M))
 			return M
 	return null
 
+/// Returns TRUE when H may use the chart station at the tiller.
 /obj/structure/hull_tiller/proc/sea_chart_access(mob/living/human/H, underway = FALSE)
 	var/datum/craft_body/built/B = body()
 	return istype(H) && H.client && !IsGuestKey(H.client.key) && !H.incapacitated() && H.Adjacent(src) && H.z == z && B && B.contains(get_turf(H)) && craft.helm_access(H) == CRAFT_HELM_FREE && (underway || !voyage) && !crossing_hold_current() && !travel_hold_refuses(H, src) && !persistence_save_active()
@@ -147,6 +150,7 @@
 		sea_chart_clear_course()
 		to_chat(H, SPAN_NOTICE("You slot the map into the ship's chart station. Choose a course at the tiller."))
 
+/// Takes chart M out of the tiller into H's hands and clears the course.
 /obj/structure/hull_tiller/proc/sea_chart_eject(mob/living/human/H, obj/item/weapon/cartography_map/M)
 	if (!M || M != sea_chart() || !sea_chart_access(H, TRUE))
 		return
@@ -154,6 +158,7 @@
 	M.forceMove(get_turf(src))
 	H.put_in_hands(M)
 
+/// Clears the plotted sea route and its settings.
 /obj/structure/hull_tiller/proc/sea_chart_clear_course()
 	sea_route_key = null
 	sea_route_heading = 0
@@ -161,6 +166,7 @@
 	sea_route_short = FALSE
 	sea_route_abandon = null
 
+/// Returns the chart station status text: empty, no course, or the plotted course.
 /obj/structure/hull_tiller/proc/sea_chart_status()
 	if (!sea_chart())
 		return "Chart station empty."
@@ -168,6 +174,7 @@
 		return "No course plotted."
 	return "Course: [sea_route_key ? sea_route_label(sea_route_key) : "scouting"] ([dir2text(sea_route_heading)])."
 
+/// Opens the chart station orders menu for H at the tiller.
 /obj/structure/hull_tiller/proc/sea_chart_orders(mob/living/human/H)
 	if (!sea_chart_access(H))
 		return
@@ -251,6 +258,7 @@
 		if (WEST) if (box[1] == 1) return T
 	return null
 
+/// Sets the ship off along the plotted sea route, sending a crewman to start the voyage.
 /obj/structure/hull_tiller/proc/sea_chart_depart(tile_time)
 	set waitfor = FALSE
 	if (QDELETED(src) || !craft || !sea_route_heading || voyage)

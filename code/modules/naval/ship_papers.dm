@@ -87,9 +87,11 @@
 	// The crew register's register_state() text, saved like vessel_state.
 	var/register_state = ""
 
+/// Returns the craft this helm steers, or null.
 /obj/structure/vessel_helm/proc/ship_craft()
 	return vessel ? craft_of_vessel(vessel) : null
 
+/// Returns the craft's register, creating it when make is TRUE. Returns null if there is no craft.
 /obj/structure/vessel_helm/proc/ship_register(make = FALSE)
 	var/datum/craft/C = ship_craft()
 	if (!C)
@@ -114,14 +116,17 @@
 		C.register = R
 
 // What stops this mob steering: CRAFT_HELM_FREE, _FORCE or _CHAINED.
+/// Returns the helm access level user has on the craft.
 /obj/structure/vessel_helm/proc/steer_access(mob/user)
 	var/datum/craft/C = ship_craft()
 	return C ? C.helm_access(user) : CRAFT_HELM_FREE
 
+/// Forces H onto the wheel of the craft. Returns TRUE when done or no craft.
 /obj/structure/vessel_helm/proc/force_wheel(mob/living/human/H)
 	var/datum/craft/C = ship_craft()
 	return C ? C.force_helm(H, src) : TRUE
 
+/// Shows the ship's papers to H.
 /obj/structure/vessel_helm/proc/papers(mob/living/human/H)
 	var/datum/craft/C = ship_craft()
 	if (C)

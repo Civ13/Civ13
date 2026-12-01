@@ -55,6 +55,7 @@
 		overlays += I
 
 // What stands in front of the runner and draws over them; nothing by default.
+/// Returns the state of the front of the treadwheel. Returns null by default.
 /obj/structure/treadwheel/proc/front_state()
 	return null
 
@@ -99,6 +100,7 @@
 		attack_hand(user)
 
 // Whether H can step in now, with the reason when not.
+/// Returns text saying why H cannot step onto the treadwheel, or null when they can.
 /obj/structure/treadwheel/proc/step_in_refusal(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.restrained() || H.buckled || !isturf(H.loc))
 		return "You must be on your feet and free to train."
@@ -113,6 +115,7 @@
 			return "Something is in the way."
 	return null
 
+/// Has H step onto the treadwheel and be buckled in. Returns FALSE when refused.
 /obj/structure/treadwheel/proc/step_in(mob/living/human/H)
 	var/refusal = step_in_refusal(H)
 	if (refusal)
@@ -127,6 +130,7 @@
 	H.visible_message("<span class='notice'>[H] steps onto \the [src].</span>", "<span class='notice'>You step onto \the [src]. Hold the key for [dir2text(dir)] to stride; any other direction steps off.</span>")
 	return TRUE
 
+/// Has H step off the treadwheel in direction. Returns TRUE when they were on it.
 /obj/structure/treadwheel/proc/step_off(mob/living/human/H, direction)
 	if (buckled_mob != H)
 		return FALSE
@@ -154,11 +158,13 @@
 		return stride(H)
 	return step_off(H, direction)
 
+/// Ends the current set of strides and resets the counters.
 /obj/structure/treadwheel/proc/end_set()
 	strides = 0
 	run_strides = 0
 	last_stride = 0
 
+/// Counts one stride of H on the treadwheel, starting a set when none is running. Returns FALSE when H cannot stride.
 /obj/structure/treadwheel/proc/stride(mob/living/human/H)
 	if (H.restrained() || H.lying)
 		return FALSE
@@ -184,6 +190,7 @@
 		to_chat(H, "<span class='notice'>[strides]/[TREAD_SET_STRIDES] strides.</span>")
 	return TRUE
 
+/// Finishes the set of H, giving skill rewards for dexterity and stamina when they are due. Returns FALSE when it taught nothing.
 /obj/structure/treadwheel/proc/finish_set(mob/living/human/H)
 	var/running = strides ? run_strides / strides : 0
 	H.exercise_equipment = null
@@ -231,12 +238,15 @@
 	. = ..()
 	to_chat(user, "Hold it and use it in your hand to start skipping; you keep skipping until you stop or tire, and [SKIP_SET_REPS] skips make a set. It trains dexterity and some stamina, and takes both hands.")
 
+/// Ends the current set of skips.
 /obj/item/weapon/skipping_rope/proc/end_set()
 	skips = 0
 
+/// Returns TRUE when H holds the rope in one of their hands.
 /obj/item/weapon/skipping_rope/proc/in_hand_of(mob/living/human/H)
 	return istype(H) && loc == H && (H.l_hand == src || H.r_hand == src)
 
+/// Sets the rope held state to raised or lowered and updates the hand sprites of the holder.
 /obj/item/weapon/skipping_rope/proc/swing_state(raised)
 	item_state = raised ? "skipping_rope_lift" : "skipping_rope"
 	var/mob/living/human/H = loc
@@ -251,6 +261,7 @@
 	if (istype(H) && H.exercise_equipment == src)
 		H.cancel_exercise()
 
+/// Returns text saying why H cannot skip now, or null when they can.
 /obj/item/weapon/skipping_rope/proc/skip_refusal(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.restrained() || H.buckled || !H.can_use_hands())
 		return "You must be on your feet with your hands free to skip."
@@ -282,11 +293,13 @@
 		return
 	train(H)
 
+/// Waits for duration while H skips. Returns whether the wait was not interrupted.
 /obj/item/weapon/skipping_rope/proc/skip_wait(mob/living/human/H, duration)
 	return do_after(H, duration, H, TRUE, FALSE)
 
 // One use starts a session: skip after skip, a set every SKIP_SET_REPS, until
 // the skipper stops, moves, lets go or runs out of breath.
+/// Has H skip in a loop until something stops them, then ends the session.
 /obj/item/weapon/skipping_rope/proc/train(mob/living/human/H)
 	H.cancel_exercise()
 	H.exercise_equipment = src
@@ -309,6 +322,7 @@
 
 // One skip of a session: null to carry on, or why it ended ("" when the
 // player ended it and has already been told).
+/// Makes one skip of H. Returns an empty text to carry on, or the text for why they stopped.
 /obj/item/weapon/skipping_rope/proc/skip(mob/living/human/H, token)
 	if (H.exercise_token != token || QDELETED(H))
 		return ""
@@ -336,6 +350,7 @@
 
 // A finished set pays dexterity and some stamina unless the skipper is worn
 // out; null to carry on.
+/// Finishes a set of skips for H. Returns a text when the set taught nothing.
 /obj/item/weapon/skipping_rope/proc/finish_set(mob/living/human/H)
 	var/refusal = H.exercise_need_refusal()
 	if (refusal)
@@ -396,6 +411,7 @@
 /obj/structure/training_course/attack_hand(mob/user)
 	replace_legacy()
 
+/// Replaces this legacy training course object with its replacement, keeping the amount or direction.
 /obj/structure/training_course/proc/replace_legacy()
 	if (QDELETED(src) || !isturf(loc))
 		return

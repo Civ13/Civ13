@@ -254,10 +254,12 @@ var/global/list/craft_glide_holder = null
 	var/tmp/list/turn_dirs = null // During a turn: each thing carried to the facing it had.
 
 // How long one step of this vehicle lasts on screen, in ticks.
+/// Returns how long, in ticks, a vehicle step glide should take.
 /obj/structure/vehicleparts/axis/proc/glide_step_time()
 	return vehicle_m_delay + 1
 
 // After do_move(): moved maps each thing carried to the tile it left.
+/// Starts the smooth glide of the moved atoms from their old turfs for one vehicle step.
 /obj/structure/vehicleparts/axis/proc/glide_step(list/moved)
 	var/time = glide_step_time()
 	if (time <= world.tick_lag)
@@ -281,6 +283,7 @@ var/global/list/craft_glide_holder = null
 // Before do_matrix() moves anything: the engine draws a move at the glide a
 // thing has when it moves, so everything that would glide is set to move at
 // once; glide_turn() then draws the whole swing itself.
+/// Records facings and holds glides before a vehicle turn.
 /obj/structure/vehicleparts/axis/proc/glide_turn_hold(list/was_at)
 	if (!glide_was)
 		glide_was = list()
@@ -298,6 +301,7 @@ var/global/list/craft_glide_holder = null
 // drawn turning round its pivot on an arc (turn_swing.dm). Anything that was
 // not carried round with it is drawn where it was and slides to its new
 // place, easing in and out like a hull swinging.
+/// Animates the atoms in was_at swinging round with the vehicle's turn.
 /obj/structure/vehicleparts/axis/proc/glide_turn(list/was_at)
 	var/time = glide_turn_time()
 	if (!glide_was)
@@ -317,11 +321,13 @@ var/global/list/craft_glide_holder = null
 
 // The vehicle has stopped: once its last step has been drawn, everything
 // aboard glides at its own pace again.
+/// Schedules the glide state to be given back once the vehicle has stopped moving.
 /obj/structure/vehicleparts/axis/proc/glide_rest()
 	if (!glide_was || !glide_was.len)
 		return
 	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), max(glide_step_time(), glide_turn_time()) + 1)
 
+/// Gives the glide state back if the vehicle is not moving.
 /obj/structure/vehicleparts/axis/proc/glide_rest_now()
 	if (moving)
 		return

@@ -53,10 +53,12 @@ var/global/list/draught_kinds = draught_kinds_list()
 		. = max(., K["max"])
 
 // The kind row for the code on the sheet, or null.
+/// Returns the kind table row for the drawn design code, or null when nothing is drawn.
 /obj/item/ship_draught/proc/draught_kind_row()
 	return draught_code ? draught_kinds[design_code_kind(draught_code)] : null
 
 // Shows the code on the sheet ready to copy.
+/// Shows H the design code of this sheet for export under plan_name.
 /obj/item/ship_draught/proc/draught_export(mob/living/human/H, plan_name)
 	var/list/K = draught_kind_row()
 	if (!K)
@@ -68,6 +70,7 @@ var/global/list/draught_kinds = draught_kinds_list()
 // is read by the same proc the designer window saves through, so an imported
 // plan is held to exactly the rules of one drawn by hand, and its checks are
 // shown the way the window shows them. Returns the kind row taken, or null.
+/// Asks H for a pasted design code and imports it into this sheet. Returns the kind row or null.
 /obj/item/ship_draught/proc/draught_import(mob/living/human/H, datum/callback/recheck = null)
 	var/client/connection = H?.client
 	var/expected_code = draught_code
@@ -109,6 +112,7 @@ var/global/list/draught_kinds = draught_kinds_list()
 
 // The Import button in a designer window: imports onto the sheet, then shows
 // it in the right window (another kind's window when the code is another kind).
+/// Imports a design code for H and reopens the window named from_window for the new kind.
 /obj/item/ship_draught/proc/draught_import_in_window(mob/living/human/H, from_window, datum/callback/recheck = null)
 	var/list/K = draught_import(H, recheck)
 	if (!K)

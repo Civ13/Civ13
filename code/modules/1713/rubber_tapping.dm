@@ -47,6 +47,7 @@
 
 /obj/structure/wild/jungle/var/tmp/latex_tapped_at = null // world.time of the last tap
 
+/// Returns TRUE when the tree was tapped recently and is still bled out.
 /obj/structure/wild/jungle/proc/latex_bled_out()
 	return !isnull(latex_tapped_at) && world.time < latex_tapped_at + RUBBER_TAP_WAIT
 
@@ -73,12 +74,15 @@
 	return map.ID in rubber_lands()
 
 // The waits, as procs so a test fixture can stand in for do_after.
+/// Waits for H to finish tapping the tree. Returns TRUE if not interrupted.
 /obj/structure/wild/jungle/proc/rubber_tap_wait(mob/living/human/H)
 	return do_after(H, RUBBER_TAP_TIME, src)
 
+/// Waits for H to finish curing rubber with sulphur. Returns TRUE if not interrupted.
 /obj/item/stack/ore/sulphur/proc/rubber_cure_wait(mob/living/human/H)
 	return do_after(H, RUBBER_CURE_TIME, src)
 
+/// Returns TRUE when this is a healthy rubber tree that can be tapped.
 /obj/structure/wild/jungle/proc/rubber_tree()
 	return type == /obj/structure/wild/jungle && health > 0 && rubber_trees_here()
 

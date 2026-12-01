@@ -103,20 +103,24 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 	return null
 
 // Books show their pictures beside the reader.
+/// Shows the drawings inside the book to user in a browser window.
 /obj/item/weapon/book/proc/show_drawings(mob/user)
 	if (!length(drawings) || !user || !user.client)
 		return
 	show_browse(user, "<html><head><meta charset='utf-8'><title>Pictures in [html_encode(title || name)]</title></head><body style='background:#f4efe1;font-family:Georgia,serif'>[drawings_html(src, user)]</body></html>", "window=book_pictures;size=420x[min(700, 160 + 280 * round((drawings.len + 1) / 2))]")
 
 // The printing press and the mail copy a page's drawings with it.
+/// Copies the drawings of source paper onto this paper.
 /obj/item/weapon/paper/proc/copy_drawings_from(obj/item/weapon/paper/source)
 	if (istype(source))
 		drawing_set_list(src, drawings_copy(source.drawings))
 
 // Binding a loose page into a book keeps its drawings.
+/// Returns TRUE when the drawings on page P fit in the book's drawing limit.
 /obj/item/weapon/book/proc/page_drawings_fit(obj/item/weapon/paper/P)
 	return length(drawings) + length(P.drawings) <= DRAWINGS_PER_BOOK
 
+/// Moves copies of the drawings on page P into the book, stopping when full.
 /obj/item/weapon/book/proc/take_page_drawings(obj/item/weapon/paper/P)
 	for (var/list/D in drawings_copy(P.drawings))
 		if (!drawing_add(src, D))

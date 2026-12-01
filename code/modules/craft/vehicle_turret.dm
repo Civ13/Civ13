@@ -24,6 +24,7 @@
 	to_chat(user, SPAN_NOTICE(fitting_text()))
 
 // What the turret holds and what it still lacks, in words.
+/// Returns text describing what is fitted in the turret and what it still lacks.
 /obj/structure/turret/built/proc/fitting_text()
 	var/list/has = list()
 	for (var/obj/O in weapons)
@@ -40,6 +41,7 @@
 		. += " To fire it still needs [english_list(lacks)] on its tile."
 
 // What the turret needs before it can fire.
+/// Returns the list of fittings the turret still lacks.
 /obj/structure/turret/built/proc/lacking()
 	. = list()
 	if (!weapons.len)
@@ -63,6 +65,7 @@
 
 // Takes the gun and the seats standing on the turret's tile into it.
 // Returns how many things were fitted.
+/// Fits the cannon, machine gun and seats on the turret's tile into it. Returns the number of weapons fitted.
 /obj/structure/turret/built/proc/fit()
 	. = 0
 	var/turf/T = get_turf(src)
@@ -113,6 +116,7 @@
 		update_icon()
 
 // The emplaced machine gun already fitted, if any.
+/// Returns the turret's own machine gun, or null if there is none.
 /obj/structure/turret/built/proc/turret_machine_gun()
 	return locate(/obj/item/weapon/gun/projectile/automatic/stationary) in weapons
 
@@ -122,6 +126,7 @@
 	return istype(G) && !G.used_by_mob && !istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/atgm) && !istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/laser)
 
 // Sets the gun and the seats down beside the turret again, loose.
+/// Releases the turret's weapons onto its tile and unlinks its seats.
 /obj/structure/turret/built/proc/release()
 	var/turf/T = get_turf(src)
 	is_firing = FALSE
@@ -157,6 +162,7 @@
 	commander = null
 
 // The built turrets standing on this vehicle's frames.
+/// Returns the hand-built turrets on this vehicle.
 /obj/structure/vehicleparts/axis/proc/built_turrets()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)

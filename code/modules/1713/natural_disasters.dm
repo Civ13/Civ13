@@ -1,4 +1,5 @@
 
+/// Starts an earthquake of the given severity (1 to 10) and duration, shaking the cameras of players.
 /obj/map_metadata/proc/earthquake(severity, duration, var/log=TRUE) //severity from 1 to 10. duration in ms
 	duration = round(duration)
 	if (severity>10)
@@ -174,6 +175,7 @@ var/global/list/lava_turfs = list()
 			T.ChangeTurf(/turf/floor/lava, TRUE, FALSE, event)
 	return
 
+/// Triggers a volcano eruption by starting a lava flow from a random lava spawner. Returns TRUE when one erupted.
 /obj/map_metadata/proc/volcano_eruption(datum/durable_nomads_event/event = null)
 	var/list/lavalist = list()
 	for(var/turf/wall/rockwall/lavaspawner/L in world)

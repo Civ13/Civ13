@@ -95,6 +95,7 @@
 
 // ---- State ----
 
+/// Returns the list of mobs inside the submersible.
 /obj/structure/submersible/proc/crew()
 	. = list()
 	for (var/mob/living/M in contents)
@@ -102,17 +103,21 @@
 
 // TRUE while it lies on the sea layer, out in the open sea. Docked in a
 // dived submarine's bay it is inside her, not in the sea.
+/// Returns TRUE when the submersible is under water and not docked.
 /obj/structure/submersible/proc/submerged()
 	var/turf/T = loc
 	return istype(T) && sea_layer_cell(T) && !docked
 
 // The deepest sea zone the hull is built for; a battered hull only the shelf.
+/// Returns the deepest sea zone the hull can take, shallower when damaged.
 /obj/structure/submersible/proc/depth_rating()
 	return health < hull_max / 2 ? SEA_ZONE_SHELF : SEA_ZONE_OPEN
 
+/// Returns TRUE when the lamps are on and the battery has charge.
 /obj/structure/submersible/proc/lamps_lit()
 	return lamps && battery > 0
 
+/// Draws amount from the battery. Returns FALSE when it runs dry.
 /obj/structure/submersible/proc/battery_draw(amount)
 	if (battery < amount)
 		battery = 0
@@ -121,12 +126,14 @@
 	return TRUE
 
 // Takes up to amount of charge; returns what it took.
+/// Charges the battery by up to amount. Returns the amount accepted.
 /obj/structure/submersible/proc/charge(amount)
 	. = max(0, min(amount, SUBMERSIBLE_BATTERY_MAX - battery))
 	battery += .
 	if (battery > SUBMERSIBLE_BATTERY_MAX / 5)
 		warned_low = FALSE
 
+/// Sends text to everyone inside the submersible.
 /obj/structure/submersible/proc/crew_message(text)
 	for (var/mob/M in crew())
 		to_chat(M, text)
@@ -150,6 +157,7 @@
 
 // ---- The cabin ----
 
+/// Returns the cabin air ledger, creating it when needed.
 /obj/structure/submersible/proc/cabin()
 	if (!cabin_air)
 		cabin_air = new /datum/habitat_ledger(1)
@@ -164,6 +172,7 @@
 
 // One cabin step: breathing, then the flask and scrubbers while there is power.
 // With the hatch able to open (surface or bay) it simply airs out.
+/// Advances the cabin air by the given seconds, refreshing it when surfaced.
 /obj/structure/submersible/proc/cabin_step(seconds)
 	var/datum/habitat_ledger/L = cabin()
 	if (!submerged())
@@ -187,6 +196,7 @@
 // ---- Boarding ----
 
 // Why M cannot board now, or null.
+/// Returns why M cannot board the submersible now, or null when they can.
 /obj/structure/submersible/proc/board_refusal(mob/living/M)
 	if (submerged())
 		return "Its hatch cannot open under water."
@@ -196,6 +206,7 @@
 		return "You cannot climb in from there."
 	return null
 
+/// Has M climb into the submersible. Returns TRUE on success.
 /obj/structure/submersible/proc/board(mob/living/M)
 	var/why = board_refusal(M)
 	if (why)
@@ -219,6 +230,7 @@
 	return TRUE
 
 // Lets M out at T (or beside it). forced skips the hatch rule (the hull is lost).
+/// Lets M out of the submersible onto turf T or a free exit. Returns TRUE on success.
 /obj/structure/submersible/proc/eject(mob/living/M, turf/T = null, forced = FALSE)
 	if (!M || M.loc != src)
 		return FALSE
@@ -245,6 +257,7 @@
 	return TRUE
 
 // A tile beside it to climb out onto: dry floor first, then water.
+/// Returns a free turf beside the submersible where an occupant can step out, or null.
 /obj/structure/submersible/proc/exit_turf()
 	var/turf/wet = null
 	for (var/d in alldirs)
@@ -295,6 +308,7 @@
 // ---- Driving ----
 
 // TRUE when it may move onto T now.
+/// Returns TRUE when the submersible can move into turf T.
 /obj/structure/submersible/proc/can_enter(turf/T)
 	if (!T || T.density || T.z != z)
 		return FALSE
@@ -329,6 +343,7 @@
 // ---- Diving ----
 
 // Why it cannot dive now, or null.
+/// Returns why the submersible cannot dive here, or null when it can.
 /obj/structure/submersible/proc/dive_refusal()
 	if (docked)
 		return "Launch from the bay first."
@@ -346,6 +361,7 @@
 		return "The battery is flat."
 	return null
 
+/// Dives the submersible. Returns FALSE when it cannot dive.
 /obj/structure/submersible/proc/dive(mob/user)
 	var/why = dive_refusal()
 	if (why)
@@ -364,6 +380,7 @@
 	return TRUE
 
 // The open sea straight above, or null.
+/// Returns the open surface turf above the submersible, or null when blocked.
 /obj/structure/submersible/proc/surface_turf()
 	var/turf/T = loc
 	if (!submerged())
@@ -376,6 +393,7 @@
 			return null
 	return up
 
+/// Brings the submersible up to the surface. Returns FALSE when it cannot.
 /obj/structure/submersible/proc/surface(mob/user)
 	if (!submerged())
 		to_chat(user, SPAN_WARNING("It is not under water."))
@@ -397,9 +415,11 @@
 
 // ---- Docking bays ----
 
+/// Returns the turf where a submersible docks in this object, or null by default.
 /obj/proc/submersible_dock_site()
 	return null
 
+/// Returns the turf where a submersible is launched from this object, or null by default.
 /obj/proc/submersible_launch_site()
 	return null
 
@@ -416,6 +436,7 @@
 	return null
 
 // Why it cannot dock in bay now, or null.
+/// Returns why the submersible cannot dock in bay, or null when it can.
 /obj/structure/submersible/proc/dock_refusal(obj/bay)
 	if (docked)
 		return "It is already docked."
@@ -426,6 +447,7 @@
 		return "The bay already holds a submersible."
 	return null
 
+/// Docks the submersible into bay. Returns TRUE on success.
 /obj/structure/submersible/proc/dock_into(obj/bay)
 	if (dock_refusal(bay))
 		return FALSE
@@ -437,6 +459,7 @@
 	return TRUE
 
 // Out of its bay onto out (the bay's launch site by default).
+/// Launches the submersible from its bay to turf out or the bay's launch site. Returns TRUE on success.
 /obj/structure/submersible/proc/undock(turf/out = null)
 	if (!docked)
 		return FALSE
@@ -454,6 +477,7 @@
 
 // The nearest bay it could dock in from here: a moon pool, or anything else
 // that gives a dock site (a large submarine's bay, naval/hull_sub_bay.dm).
+/// Returns a nearby bay the submersible could dock in, or null.
 /obj/structure/submersible/proc/bay_near()
 	if (!submerged())
 		return null
@@ -467,10 +491,12 @@
 
 // ---- Lamps and sonar ----
 
+/// Turns the lamps on or off.
 /obj/structure/submersible/proc/set_lamps(on)
 	lamps = on
 	update_icon()
 
+/// Sends a sonar ping for user, using battery. Returns FALSE when it cannot.
 /obj/structure/submersible/proc/ping(mob/user)
 	if (!submerged())
 		to_chat(user, SPAN_WARNING("The sonar only works under water."))
@@ -486,6 +512,7 @@
 	return TRUE
 
 // A blow from a large sea animal (sea_predators.dm). Never wrecks it alone.
+/// Applies ramming damage to the hull and warns the crew.
 /obj/structure/submersible/proc/take_ram()
 	health = max(min(health, SUBMERSIBLE_RAM_FLOOR), health - SUBMERSIBLE_RAM_DAMAGE)
 	crew_message(SPAN_DANGER("Something huge slams into \the [src]! The canopy creaks. (Hull [round(health * 100 / hull_max)]%)"))
@@ -521,6 +548,7 @@
 
 // ---- Verbs (crew) ----
 
+/// Returns TRUE when user is inside, awake and able to use crew verbs.
 /obj/structure/submersible/proc/crew_verb_ok(mob/user)
 	return user && user.loc == src && !user.stat && !user.restrained()
 

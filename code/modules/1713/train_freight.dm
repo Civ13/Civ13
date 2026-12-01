@@ -54,15 +54,18 @@
 		. += n
 
 // Units of bulk this kind of car carries; 0 for a car that carries none.
+/// Returns the bulk capacity of this freight car, or 0 if it carries none.
 /obj/structure/trains/platform/proc/bulk_max()
 	var/list/L = layout()
 	return (L && L["bulk"]) ? L["bulk"] : 0
 
+/// Returns TRUE when this car is a hopper car.
 /obj/structure/trains/platform/proc/is_hopper()
 	var/list/L = layout()
 	return L && L["hopper"]
 
 // The section that holds the car's load, or null when it carries none.
+/// Returns the car piece that holds the bulk load, or null if the car carries no bulk.
 /obj/structure/trains/platform/proc/bulk_store()
 	if (!bulk_max())
 		return null
@@ -74,10 +77,12 @@
 	return null
 
 // The load's weight, counted once for the car.
+/// Returns the weight of the bulk load on this car.
 /obj/structure/trains/platform/proc/bulk_weight()
 	return (seg_index == 1 && bulk_amount > 0) ? bulk_amount / TRAIN_BULK_PER_WEIGHT : 0
 
 // Every section shows the load; the train is added up again.
+/// Updates how full every section of the car appears from the bulk load.
 /obj/structure/trains/platform/proc/update_bulk()
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S)
@@ -94,6 +99,7 @@
 	train_weights_changed()
 
 // The heap a section shows (update_car_overlays()).
+/// Returns the heap overlay for the car's bulk load, or null if it is empty.
 /obj/structure/trains/platform/proc/bulk_overlay()
 	if (bulk_fill <= 0 || !bulk_path)
 		return null
@@ -103,6 +109,7 @@
 	return heap
 
 // Tips a stack in. Returns the units the car took.
+/// Loads the ore stack W into the car's bulk store. Returns how many units were loaded.
 /obj/structure/trains/platform/proc/bulk_load(obj/item/stack/ore/W)
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || !train_bulk_item(W))
@@ -119,6 +126,7 @@
 	return take
 
 // Takes up to `want` units off the car without making anything of them.
+/// Removes up to want units from the bulk load and returns how many were removed.
 /obj/structure/trains/platform/proc/bulk_remove(want)
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || S.bulk_amount <= 0 || want <= 0)
@@ -128,6 +136,7 @@
 	update_bulk()
 
 // Shovels up to `want` units out onto where. Returns the units that came out.
+/// Takes up to want units of the bulk load and spills them on turf where. Returns how many were taken.
 /obj/structure/trains/platform/proc/bulk_take(want, turf/where)
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || S.bulk_amount <= 0 || !where)
@@ -135,6 +144,7 @@
 	var/path = S.bulk_path
 	return train_bulk_spill(path, bulk_remove(want), list(where))
 
+/// Returns the text describing the bulk load of this car and how to load it, or null if it carries none.
 /obj/structure/trains/platform/proc/bulk_text()
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S)
@@ -145,6 +155,7 @@
 	return "It carries [S.bulk_amount] of [bulk_max()] units of [train_bulk_name(S.bulk_path)]. [how]"
 
 // By hand: a stack to tip in, a shovel to dig out. TRUE when W was used.
+/// Handles user using item W on the car's bulk store. Returns TRUE when handled.
 /obj/structure/trains/platform/proc/bulk_use(obj/item/W, mob/living/user)
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || !istype(user))
@@ -180,6 +191,7 @@
 // The hopper
 
 // The drop pit under the car, if it stands over one.
+/// Returns the drop pit under this car, or null if there is none.
 /obj/structure/trains/platform/proc/drop_pit()
 	for (var/obj/structure/trains/platform/P in car_segments())
 		var/obj/structure/rail_drop_pit/pit = locate() in P.loc
@@ -188,6 +200,7 @@
 	return null
 
 // Opens the doors in the hopper's floor. Returns the units that dropped.
+/// Drops the hopper's load into a pit or onto the track beneath. Returns how many units were dropped.
 /obj/structure/trains/platform/proc/drop_load()
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || !is_hopper() || S.bulk_amount <= 0)
@@ -202,6 +215,7 @@
 		under += P.loc
 	return train_bulk_spill(path, bulk_remove(S.bulk_amount), under)
 
+/// Has user drop the hopper car's load. Returns FALSE if it cannot be done.
 /obj/structure/trains/platform/proc/drop_load_by(mob/living/user)
 	var/obj/structure/trains/platform/S = bulk_store()
 	if (!S || !is_hopper())
@@ -236,6 +250,7 @@
 	layer = 3.1
 
 // The hopper this lever is bolted to, if any.
+/// Returns the hopper car this lever stands on, or null.
 /obj/structure/train_hopper_lever/proc/hopper()
 	if (!anchored || !isturf(loc))
 		return null
@@ -298,10 +313,12 @@
 		dir = along
 	icon_state = bulk_amount > 0 ? "drop_pit_[train_bulk_tone(bulk_path)]" : "drop_pit"
 
+/// Returns TRUE when the pit has room for the bulk material path.
 /obj/structure/rail_drop_pit/proc/room_for(path)
 	return bulk_amount <= 0 || (bulk_path == "[path]" && bulk_amount < DROP_PIT_MAX)
 
 // Takes up to `units` of a kind. Returns what it took.
+/// Takes up to units of the bulk material path into the pit. Returns how many were taken.
 /obj/structure/rail_drop_pit/proc/take_in(path, units)
 	if (!room_for(path) || units <= 0)
 		return 0
@@ -311,6 +328,7 @@
 	update_icon()
 
 // Digs up to `want` units out onto where. Returns the units that came out.
+/// Digs up to want units out of the pit onto turf where. Returns how many were spilled.
 /obj/structure/rail_drop_pit/proc/dig_out(want, turf/where)
 	if (bulk_amount <= 0 || want <= 0 || !where)
 		return 0

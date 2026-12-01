@@ -88,6 +88,7 @@
 	for (var/atom/movable/A in src)
 		A.forceMove(T)
 
+/// Sinks the cargo flotsam once no player can see it, retrying every minute.
 /obj/structure/flotsam/cargo/proc/sink_cargo()
 	if (QDELETED(src))
 		return

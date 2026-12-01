@@ -33,6 +33,7 @@
 
 // The section that holds this tender's fuel and water, or null when the car
 // is no tender.
+/// Returns the car section that stores the tender contents. Returns null by default.
 /obj/structure/trains/proc/tender_store()
 	return null
 
@@ -49,6 +50,7 @@
 			return P
 	return null
 
+/// Returns the tender water capacity. Returns 0 by default.
 /obj/structure/trains/proc/tender_water_max()
 	return 0
 
@@ -59,6 +61,7 @@
 	return (car_kind == "tender") ? TENDER_WATER_MAX : 0
 
 // Fuel left, in firebox units.
+/// Returns the amount of fuel left in the tender. Returns 0 by default.
 /obj/structure/trains/proc/tender_fuel_left()
 	return 0
 
@@ -77,6 +80,7 @@
 	return tender_fuel
 
 // Takes up to `want` units of fuel out of the tender. Returns what came out.
+/// Takes up to want units of fuel from the tender. Returns 0 by default.
 /obj/structure/trains/proc/tender_take_fuel(want)
 	return 0
 
@@ -109,11 +113,13 @@
 		update_icon()
 
 // Pours water in. Returns what the tank took.
+/// Adds up to amount of water to the tender tank. Returns how much was added.
 /obj/structure/trains/proc/tender_add_water(amount)
 	var/taken = clamp(amount, 0, tender_water_max() - tender_water)
 	tender_water += taken
 	return taken
 
+/// Returns the examine text for the tender water level, or null for no tank.
 /obj/structure/trains/proc/tender_text()
 	var/top = tender_water_max()
 	if (!top)
@@ -132,6 +138,7 @@
 	return istype(W, /obj/item/weapon/reagent_containers) && W.reagents && W.is_open_container() && W.reagents.has_reagent("water")
 
 // Fuel and water loaded into a tender by hand. TRUE when W was meant for it.
+/// Pours water from the vessel W held by user into the tender. Returns TRUE when handled.
 /obj/structure/trains/proc/tender_load(obj/item/W, mob/user)
 	var/obj/structure/trains/S = tender_store()
 	if (!S)
@@ -183,6 +190,7 @@
 // The engine's side
 
 // The tenders coupled directly to this engine, front or rear.
+/// Returns the list of tenders coupled next to this locomotive.
 /obj/structure/trains/locomotive/proc/engine_tenders()
 	var/list/cars = train_consist_list(train_head())
 	var/first = 0
@@ -205,6 +213,7 @@
 			found += store
 	return found
 
+/// Hook for topping up the tender. Does nothing by default.
 /obj/structure/trains/locomotive/proc/tender_top_up()
 	return
 
@@ -225,6 +234,7 @@
 
 // One stroke of the shovel from the tender into the firebox. It works on a
 // moving train: the fireman's whole job is this, between looks at the glass.
+/// Has user shovel fuel from the tender into the firebox. Returns FALSE when the firebox is full or there is no tender.
 /obj/structure/trains/locomotive/coal/proc/shovel_coal(mob/user)
 	var/room = max_fuel - fuel
 	if (room < 3)
@@ -267,6 +277,7 @@
 	var/tmp/busy = FALSE
 
 // The tower this draws from.
+/// Returns the water tower with the most water within pipe range, or null.
 /obj/structure/rail_water/proc/source()
 	var/obj/structure/rail_water/tower/best = null
 	for (var/obj/structure/rail_water/tower/T in range(WATER_CRANE_PIPE, src))
@@ -275,6 +286,7 @@
 	return best
 
 // Everything within reach that takes water: steam engines, tenders and tank cars.
+/// Returns the list of locomotives, tenders and tanks in reach that take water.
 /obj/structure/rail_water/proc/takers()
 	var/list/found = list()
 	for (var/obj/structure/trains/TR in range(reach, src))
@@ -297,6 +309,7 @@
 	return found
 
 // Fills what stands within reach. Returns the water that went out.
+/// Fills the takers in reach from the water source. Returns the amount given.
 /obj/structure/rail_water/proc/fill_takers()
 	var/obj/structure/rail_water/tower/T = source()
 	if (!T || T.water <= 0)
@@ -352,6 +365,7 @@
 	else
 		to_chat(user, "Everything here is full.")
 
+/// Tells user that no locomotive, tender or tank car that takes water is within reach.
 /obj/structure/rail_water/proc/nothing_to_fill(mob/living/user)
 	to_chat(user, "No steam locomotive, tender or tank car that takes water stands within reach of \the [src].")
 
@@ -374,12 +388,14 @@
 /obj/structure/rail_water/tower/source()
 	return src
 
+/// Adds up to amount of water to the tower. Returns how much was added.
 /obj/structure/rail_water/tower/proc/add_tower_water(amount)
 	var/taken = clamp(amount, 0, WATER_TOWER_MAX - water)
 	water += taken
 	return taken
 
 // Fresh water close enough for the tower's own hand pump.
+/// Returns a fresh water turf within range for pumping, or null.
 /obj/structure/rail_water/tower/proc/pump_water()
 	for (var/turf/T in range(2, src))
 		if (aqueduct_fresh_water(T))

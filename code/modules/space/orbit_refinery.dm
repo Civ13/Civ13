@@ -47,6 +47,7 @@ var/global/list/orbit_refinery_ores = list(
 	return ORBIT_REFINERY_BATCH_TICKS
 
 // The kind of ore it smelts next, or null when it holds none it can use.
+/// Returns the first ore kind the refinery holds enough of to process, or null.
 /obj/structure/zero_g_lab/refinery/proc/next_kind()
 	for (var/kind in orbit_refinery_ores)
 		var/list/info = orbit_refinery_ores[kind]
@@ -74,6 +75,7 @@ var/global/list/orbit_refinery_ores = list(
 	return TRUE
 
 // The ore kind of stack S, or null.
+/// Returns the ore kind of stack S, or null when the refinery does not take it.
 /obj/structure/zero_g_lab/refinery/proc/ore_kind(obj/item/stack/S)
 	if (!istype(S))
 		return null

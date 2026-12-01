@@ -320,10 +320,12 @@ var/list/not_resolved_in_attackby_objects = list(/obj/structure/chemical_dispens
 		return "carbon"
 	return null
 
+/// Returns TRUE when user is still able to put ingredient I into the barrel.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/ingredient_actor_ready(obj/item/I, mob/living/user)
 	var/turf/site = get_turf(src)
 	return !QDELETED(src) && !QDELETED(I) && !QDELETED(user) && istype(user, /mob/living) && site && isturf(user.loc) && user.z == site.z && (loc == user || (isturf(loc) && get_dist(user, site) <= 1)) && I.loc == user && user.item_is_in_hands(I) && user.canUnEquip(I) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
+/// Returns TRUE when source can be added to the barrel without losing any reagent.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/payload_fits_without_loss(datum/reagents/source)
 	// Check real holder clamping/pruning with volumes only; never copy live data,
 	// debit the source or trigger reactions/atom callbacks in this preview.
@@ -379,6 +381,7 @@ var/list/not_resolved_in_attackby_objects = list(/obj/structure/chemical_dispens
 		qdel(P)
 	return
 
+/// Asks user for a short label and sets it on the container.
 /obj/item/weapon/reagent_containers/glass/proc/update_name_label(mob/user)
 	var/tmp_label = sanitizeSafe(player_input(user, "Enter a label for [base_name]", "Label", label_text, "text", null, FALSE), MAX_NAME_LEN)
 	if (length(tmp_label) > 15)
@@ -392,6 +395,7 @@ var/list/not_resolved_in_attackby_objects = list(/obj/structure/chemical_dispens
 		else
 			name = "[base_name] ([label_text])"
 
+/// Spills lost_amount of the container's contents after it is pierced.
 /obj/item/weapon/reagent_containers/glass/proc/pierced_reagent_lost(var/lost_amount=10)
 	//TO DO TODO: glass after piercing must lose max_volume??? and start lose liquids...
 	visible_message("<span class = 'warning'>\The [src] gets pierced!</span>")
@@ -1093,6 +1097,7 @@ var/list/not_resolved_in_attackby_objects = list(/obj/structure/chemical_dispens
 /obj/item/weapon/reagent_containers/glass/barrel/gunpowder/ex_act()
 	explode()
 
+/// Explodes the barrel with a size depending on how much gunpowder it holds.
 /obj/item/weapon/reagent_containers/glass/barrel/gunpowder/proc/explode()
 	if (reagents.total_volume > 500)
 		explosion(loc,1,2,4,2)

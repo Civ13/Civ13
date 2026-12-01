@@ -2,6 +2,7 @@
 var/const/debug_snacks = FALSE //if you want to see new food creating logs set it to TRUE
 // Test-unit for re-check all snacks by creating call with debug panel via Advanced Proc Call
 /*
+/// Test helper that creates one of every snack type.
 /obj/item/weapon/reagent_containers/food/snacks/proc/test_unit()
 	var/paths = typesof(/obj/item/weapon/reagent_containers/food/snacks)
 	for (var/path in paths)
@@ -75,6 +76,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 //		..()
 //		reagents.add_reagent("reagent_id", amount, custom_description_list)
 
+/// Returns the nutrition value of the food's reagents.
 /obj/item/weapon/reagent_containers/food/snacks/proc/nutriments_value() //return nutrition factor of food
 	var/NV = 0
 	if (reagents)
@@ -91,6 +93,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 				continue
 	return NV
 
+/// Returns the watering value of the food's reagents, including water when with_water is set.
 /obj/item/weapon/reagent_containers/food/snacks/proc/water_value(with_water = TRUE) //return watering of all reagents with water reagent or without it
 	var/WV = 0
 	if (reagents)
@@ -115,17 +118,20 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 				WV += R.volume * 40
 	return WV
 
+/// Sets the trade value of the food from its nutrition and satisfaction, if not set already.
 /obj/item/weapon/reagent_containers/food/snacks/proc/appraise()
 //Calculate value for trading system if not set. If you want to recalculate it, set it to null before calling proc
 	if (value == null)
 		if (reagents)
 			value = max(0, ceil((nutriments_value()*2 + water_value(FALSE)*0.5)/30 + satisfaction/2  - 0.5))
 
+/// Returns an approximate volume in milliliters of the food.
 /obj/item/weapon/reagent_containers/food/snacks/proc/AVim()
 //Appraise volume in milliliters. This is a very empirical approximation, but we have what we have at this moment
 //nutriments have "magical" volume, that not are visible at first look, watering reagents too have this "magic"
 	return reagents.total_volume + nutriments_value()*1.5 + water_value()
 
+/// Sets the food's size class and bite size from its approximate volume.
 /obj/item/weapon/reagent_containers/food/snacks/proc/recalculate_bitesize()
 //Calculating biteamount if not set and
 	if (reagents)
@@ -158,6 +164,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			else
 				message_admins("SIZE NOT DEFINED! NO REAGENTS!!!")
 
+/// Finishes the snack for handler, leaving any trash item behind and deleting the food.
 /obj/item/weapon/reagent_containers/food/snacks/proc/over(mob/handler) // end of snack
 	if (handler)
 		if (loc == handler)
@@ -170,6 +177,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	qdel(src)
 
 //Placeholder for effect that trigger on eating that aren't tied to reagents.
+/// Applies the effects of M eating a bite of the food, such as mood changes.
 /obj/item/weapon/reagent_containers/food/snacks/proc/On_Consume(var/mob/M)
 	if (!usr)
 		return
@@ -279,6 +287,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	else
 		to_chat(user, "<span class='notice'>\The [src] was bitten multiple times!</span>")
 
+/// Returns TRUE when the food can be sliced.
 /obj/item/weapon/reagent_containers/food/snacks/proc/is_sliceable()
 	if (slice_path)
 		if (slices_num > 0)
@@ -286,6 +295,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	return FALSE
 
 // A cut portion uses the source's contents instead of the new item's recipe.
+/// Moves portion_volume of reagents from the food into slice.
 /obj/item/weapon/reagent_containers/food/snacks/proc/fill_food_slice(obj/item/weapon/reagent_containers/food/snacks/slice, portion_volume)
 	slice.reagents.clear_reagents()
 	reagents.trans_to_obj(slice, portion_volume)
@@ -1777,6 +1787,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	decay = 17*600
 	satisfaction = 2
 
+/// Moves the slice's reagents into target, leaving room for the topping volume.
 /obj/item/weapon/reagent_containers/food/snacks/breadslice/proc/transfer_reagents_to_spread(datum/reagents/target, topping_volume)
 	if (!reagents || reagents.total_volume <= 0)
 		return
@@ -1884,6 +1895,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	if (leavened && !risen)
 		start_rising()
 
+/// Starts the dough's rising timer.
 /obj/item/weapon/reagent_containers/food/snacks/dough/proc/start_rising()
 	rise_ready_at = world.time + DOUGH_RISE_TIME
 	spawn(DOUGH_RISE_TIME)
@@ -1891,6 +1903,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			check_risen()
 
 // Also evaluated lazily, so a lost wait can never leave dough unrisen.
+/// Turns the dough into risen dough when it is leavened and its time has passed. Returns TRUE when risen.
 /obj/item/weapon/reagent_containers/food/snacks/dough/proc/check_risen()
 	if (risen)
 		return TRUE

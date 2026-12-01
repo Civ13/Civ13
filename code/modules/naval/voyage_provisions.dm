@@ -21,6 +21,7 @@
 #define VOYAGE_HUNGER_FLOOR 150 // short rations never take anyone below this
 
 // Deciseconds a chart tile takes her now.
+/// Returns the time per chart tile for the ship's voyage.
 /obj/structure/hull_tiller/proc/voyage_tile_time()
 	if (!craft)
 		return VOYAGE_TILE_SAIL
@@ -37,6 +38,7 @@
 	return max(1, round(tile * W["sail"]))
 
 // Every food item aboard, looking into crates, closets, bags and pockets.
+/// Returns the rations aboard the ship that the crew can eat on a voyage.
 /obj/structure/hull_tiller/proc/voyage_rations()
 	. = list()
 	var/datum/craft_body/built/B = body()
@@ -55,6 +57,7 @@
 		depth++
 
 // Asked at the tiller before she sets out: TRUE to sail.
+/// Asks H whether to set out when rations are short for tiles. Returns TRUE to go ahead.
 /obj/structure/hull_tiller/proc/provisions_menu(mob/living/human/H, tiles)
 	var/need = length(voyage_crew()) * tiles
 	var/have = length(voyage_rations())
@@ -63,6 +66,7 @@
 	return WWinput(H, "She carries [have] ration\s; [length(voyage_crew())] crew for [tiles] chart tile\s need [need] (one each a tile, any food). Set out on short rations? Nobody starves at sea, but her crew will land hungry.", craft.name, "Stay", list("Set out hungry", "Stay")) == "Set out hungry" && get_dist(H, src) <= 1 && craft
 
 // The crew eat what the voyage needed, once, as she arrives.
+/// Consumes the rations for the voyage mine once.
 /obj/structure/hull_tiller/proc/voyage_eat(list/mine)
 	if (mine["fed"])
 		return
@@ -86,6 +90,7 @@
 	craft.crew_message(SPAN_WARNING("The crew ate the last of [eaten] ration\s and went [short] short: everyone aboard is hungry."))
 
 // One happening this chart tile, or none. TRUE when one was told.
+/// Runs the voyage's scheduled events, such as ration shortage.
 /obj/structure/hull_tiller/proc/voyage_event(list/mine)
 	var/list/done = mine["events"]
 	if (!islist(done))
@@ -109,6 +114,7 @@
 	return FALSE
 
 // Something loose on her deck, not carried, stowed or fixed, or null.
+/// Returns the loose cargo aboard that could be lost in a storm, or null.
 /obj/structure/hull_tiller/proc/voyage_loose_cargo()
 	var/datum/craft_body/built/B = body()
 	if (!B)
@@ -124,6 +130,7 @@
 
 // The hazard of her waters this voyage: one of theirs, picked now. A squall, a
 // cyclone or ice asks the crew to choose; a fog bank or a calm just happens.
+/// Starts a sea hazard on the voyage, picked from the waters' hazards.
 /obj/structure/hull_tiller/proc/voyage_hazard(list/mine)
 	var/list/W = mine["waters"]
 	var/list/kinds = islist(W) ? W["hazards"] : null
@@ -157,6 +164,7 @@
 	return "squall"
 
 // The voyage is a timed abstraction, not the hull's parked local weather.
+/// Starts a storm or other hazard of the given kind on the voyage. Returns FALSE when it cannot.
 /obj/structure/hull_tiller/proc/voyage_storm(list/mine, kind = "storm")
 	if (!craft || !mine || voyage != mine || mine["storm_until"] || mine["storm_passed"])
 		return FALSE
@@ -174,11 +182,13 @@
 
 // H answers the warning at the tiller. Recheck after the menu, not just when
 // the choices were displayed.
+/// Returns TRUE when H can make the hazard decision for the voyage now.
 /obj/structure/hull_tiller/proc/voyage_storm_can_choose(mob/living/human/H, list/mine)
 	if (QDELETED(src) || !H || QDELETED(H) || !H.client || H.incapacitated() || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
 	return craft && mine && voyage == mine && mine["storm_until"] > world.time && H.z == z && get_dist(H, src) <= 1 && (H in voyage_crew()) && craft.helm_access(H) == CRAFT_HELM_FREE && !crossing_hold_text()
 
+/// Resolves the voyage hazard, pressing on or detouring. Returns FALSE when there is none.
 /obj/structure/hull_tiller/proc/voyage_storm_resolve(list/mine, press_on = FALSE)
 	if (!craft || !mine || voyage != mine || !mine["storm_until"])
 		return FALSE
@@ -218,6 +228,7 @@
 	return TRUE
 
 // The lookout sees water a tile or two off her course: it goes on her owner's chart.
+/// Handles a sighting during the voyage, near the midpoint of the course.
 /obj/structure/hull_tiller/proc/voyage_sighting(list/mine)
 	var/list/origin = voyage_origin()
 	var/x = mine["x"]

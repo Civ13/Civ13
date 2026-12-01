@@ -20,6 +20,7 @@
 	if (printing_sheets > 0)
 		to_chat(user, SPAN_NOTICE("It is loaded with [printing_sheets] sheet\s of printing paper."))
 
+/// Spawns one blank paper sheet at place for each loaded printing sheet and empties the press stock.
 /obj/structure/printingpress/proc/refund_printing_sheets(turf/place)
 	if (place)
 		for (var/i = 1, i <= printing_sheets, i++)
@@ -31,6 +32,7 @@
 /proc/press_prints_whole_book(obj/item/weapon/book/B)
 	return istype(B) && !B.unique && !istype(B, /obj/item/weapon/book/holybook) && !istype(B, /obj/item/weapon/book/research) && !istype(B, /obj/item/weapon/book/language_book) && !istype(B, /obj/item/weapon/book/node_book) && !istype(B, /obj/item/weapon/book/node_compendium)
 
+/// Loads the blank paper P held by user into the press as printing paper. Returns TRUE when it was loaded.
 /obj/structure/printingpress/proc/load_printing_sheet(obj/item/weapon/paper/P, mob/living/user)
 	if (!blank_writing_sheet(P) || P.loc != user || copying)
 		return FALSE
@@ -45,6 +47,7 @@
 	return TRUE
 
 // Empties a paper bin's blank sheets into the press.
+/// Loads blank sheets from the paper bin into the press as printing paper, up to the press limit. Returns TRUE when any were loaded.
 /obj/structure/printingpress/proc/load_paper_bin(obj/item/weapon/paper_bin/bin, mob/living/user)
 	if (!istype(bin) || copying)
 		return FALSE
@@ -73,6 +76,7 @@
 	return TRUE
 
 // Loads a bundle's blank sheets into the press; written pages stay clipped.
+/// Loads blank sheets from the paper bundle B into the press as printing paper, up to the press limit.
 /obj/structure/printingpress/proc/load_paper_bundle(obj/item/weapon/paper_bundle/B, mob/living/user)
 	if (!istype(B) || copying)
 		return FALSE
@@ -93,6 +97,7 @@
 	return TRUE
 
 // Returns a reason the original can't be printed into stock, or null.
+/// Returns a problem message when original cannot be printed onto stock as a whole book, or null when printing can go ahead.
 /obj/structure/printingpress/proc/whole_book_print_problem(obj/item/weapon/book/original, obj/item/weapon/book/stock)
 	if (!press_prints_whole_book(original) || !istype(stock) || original == stock)
 		return "Both documents must be ordinary books."
@@ -106,6 +111,7 @@
 	return null
 
 // Keep the press busy during the wait and require the same documents when it resumes.
+/// Runs the timed printing animation and delay for H. Returns TRUE when the press still holds the same original and stock afterwards.
 /obj/structure/printingpress/proc/run_print_cycle(mob/living/human/H, obj/item/original, obj/item/stock, duration)
 	copying = TRUE
 	icon_state = "printingpress1"
@@ -119,6 +125,7 @@
 		return FALSE
 	return TRUE
 
+/// Starts printing the whole original book onto the blank stock book for H. Returns TRUE when a print cycle completed.
 /obj/structure/printingpress/proc/print_whole_book(mob/living/human/H)
 	if (copying || !istype(H) || !Adjacent(H) || H.incapacitated() || !islist(base) || !islist(copy) || base.len != 1 || copy.len != 1)
 		return FALSE
@@ -136,6 +143,7 @@
 
 // Prints base into copy once the press has run. Rechecks everything, since
 // chapters or paper may have changed while it ran.
+/// Finishes a whole-book print after the print cycle, checking the books are still valid. Returns TRUE on success.
 /obj/structure/printingpress/proc/finish_whole_book_print(mob/user)
 	if (!islist(base) || !islist(copy) || base.len != 1 || copy.len != 1)
 		return FALSE

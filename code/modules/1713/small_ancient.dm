@@ -34,6 +34,7 @@
 		return
 	return ..()
 
+/// Fires the clay tablet, making its writing last. Returns FALSE when already fired.
 /obj/item/weapon/paper/clay_tablet/proc/fire_tablet()
 	if (fired)
 		return FALSE
@@ -75,6 +76,7 @@
 	icon_state = "chess"
 	game = "chess"
 
+/// Returns a conscious player next to the board who can play against user, or null.
 /obj/item/game_board/proc/opponent(mob/living/human/user)
 	for (var/mob/living/human/H in range(1, get_turf(src)))
 		if (H != user && H.stat == CONSCIOUS && !H.lying && H.client)
@@ -90,6 +92,7 @@
 		return
 	return ..()
 
+/// Starts a game on the board between user and other, or a nearby opponent. Returns TRUE when started.
 /obj/item/game_board/proc/play(mob/living/human/user, mob/living/human/other = null)
 	if (!istype(user) || busy)
 		return FALSE
@@ -138,10 +141,12 @@
 	processing_objects -= src
 	return ..()
 
+/// Starts the ice house's melting.
 /obj/structure/closet/ice_house/proc/start_melting()
 	last_tick = world.time
 	processing_objects |= src
 
+/// Returns TRUE when the ice house still holds cold.
 /obj/structure/closet/ice_house/proc/is_cold()
 	return cold > 0
 
@@ -164,6 +169,7 @@
 	return ..()
 
 // Underground, on the cave level or in the caves, the earth keeps it cool.
+/// Returns TRUE when the ice house is underground.
 /obj/structure/closet/ice_house/proc/underground()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -174,13 +180,16 @@
 
 // Where the snow and ice last four times as long: underground, or in the
 // insulated body of an ice car (train_stock.dm).
+/// Returns TRUE when the ice melts slowly, which is underground.
 /obj/structure/closet/ice_house/proc/slow_melt()
 	return underground()
 
+/// Returns the text shown when the ice melts slowly.
 /obj/structure/closet/ice_house/proc/slow_melt_text()
 	return "Down here in the cool earth it melts slowly."
 
 // What a close look tells about the cold left in it.
+/// Tells user how much cold the ice house still holds.
 /obj/structure/closet/ice_house/proc/cold_text(mob/user)
 	var/slow = slow_melt()
 	to_chat(user, cold > 0 ? SPAN_NOTICE("It holds enough cold for about [slow ? cold * (ICE_HOUSE_MELT_SECONDS_UNDERGROUND / ICE_HOUSE_MELT_SECONDS) : cold] minutes of warm weather.") : SPAN_WARNING("The snow and ice in it have all melted."))
@@ -235,10 +244,12 @@
 	..()
 	schedule_melt()
 
+/// Schedules the next melt check of the ice block.
 /obj/item/weapon/ice_block/proc/schedule_melt()
 	melt_epoch++
 	addtimer(CALLBACK(src, PROC_REF(melt_check), melt_epoch), 1 MINUTE)
 
+/// Checks the ice block for the given epoch, melting it when it has been warm too long.
 /obj/item/weapon/ice_block/proc/melt_check(epoch)
 	if (QDELETED(src) || epoch != melt_epoch)
 		return FALSE

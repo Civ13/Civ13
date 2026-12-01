@@ -19,9 +19,11 @@
 	..()
 
 // The extraction kit's wait. Each use purifies one ore from the stack.
+/// Waits delay for H to finish using a kit on the ore. Returns TRUE if not interrupted.
 /obj/item/stack/ore/proc/kit_wait(mob/living/human/H, delay)
 	return do_after(H, delay)
 
+/// Emits radiation pulses from the ore every ten seconds unless it is inside a lead crate.
 /obj/item/stack/ore/proc/process_radioactivity()
 	if (!src || !radioactive || radioactive_amt <= 0)
 		return
@@ -293,6 +295,7 @@
 				uranium_extracting = FALSE
 		else
 			..()
+/// Returns TRUE when the uranium, H and the extraction kit ET are all in place for an extraction.
 /obj/item/stack/ore/uranium/proc/uranium_extraction_valid(mob/living/human/H, obj/item/weapon/reagent_containers/glass/extraction_kit/ET)
 	if (!H || !ET || !ET.reagents || uranium_retired || gc_destroyed || gcDestroyed || H.gc_destroyed || H.gcDestroyed || ET.gc_destroyed || ET.gcDestroyed || amount < 1 || H.stat != CONSCIOUS || ET.reagents.total_volume > 0)
 		return FALSE
@@ -301,6 +304,7 @@
 	var/turf/kit_turf = get_turf(ET)
 	return source_turf && actor_turf && kit_turf && source_turf.z == actor_turf.z && source_turf.z == kit_turf.z && get_dist(source_turf, actor_turf) <= 1 && get_dist(source_turf, kit_turf) <= 1
 
+/// Waits delay for H to finish a uranium extraction with ET. Returns TRUE if not interrupted.
 /obj/item/stack/ore/uranium/proc/uranium_extraction_wait(mob/living/human/H, obj/item/weapon/reagent_containers/glass/extraction_kit/ET, delay)
 	return do_after(H, delay, ET)
 
@@ -310,6 +314,7 @@
 	uranium_emitting = TRUE
 	uranium_emission_tick()
 
+/// Emits one radiation pulse from the uranium, shielded by lead crates, and schedules the next.
 /obj/item/stack/ore/uranium/proc/uranium_emission_tick()
 	if (uranium_retired || gc_destroyed || gcDestroyed || !loc || amount < 1 || !radioactive || radioactive_amt <= 0)
 		uranium_emitting = FALSE

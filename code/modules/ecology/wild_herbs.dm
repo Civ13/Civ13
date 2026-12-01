@@ -51,12 +51,14 @@ var/global/list/wild_herb_list = list()
 /obj/structure/wild/flowers/wild_herb/persistence_runtime_var(key)
 	return key == "sprig_regrow_pending" || key == "sprig_busy" || ..()
 
+/// Schedules one sprig to regrow on the herb, unless a regrowth is already pending.
 /obj/structure/wild/flowers/wild_herb/proc/schedule_sprig_regrowth()
 	if (sprig_regrow_pending)
 		return
 	sprig_regrow_pending = TRUE
 	addtimer(CALLBACK(src, PROC_REF(regrow_sprig)), WILD_HERB_REGROW)
 
+/// Timer callback that regrows one sprig and schedules another until the herb is full.
 /obj/structure/wild/flowers/wild_herb/proc/regrow_sprig()
 	if (QDELETED(src))
 		return
@@ -68,6 +70,7 @@ var/global/list/wild_herb_list = list()
 	if (sprigs < WILD_HERB_SPRIGS)
 		schedule_sprig_regrowth()
 
+/// Returns TRUE when the herb is dormant, in winter or heavy radiation.
 /obj/structure/wild/flowers/wild_herb/proc/herb_dormant()
 	return season == SEASON_WINTER || radiation >= 15
 
@@ -86,6 +89,7 @@ var/global/list/wild_herb_list = list()
 	pick_sprig(user)
 	return TRUE
 
+/// Has user start picking a sprig from the herb. Returns FALSE if it cannot be picked.
 /obj/structure/wild/flowers/wild_herb/proc/pick_sprig(mob/user)
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	if (sprig_busy || QDELETED(src) || !isturf(loc) || !user.Adjacent(src) || user.stat != CONSCIOUS || user.incapacitated())
@@ -107,6 +111,7 @@ var/global/list/wild_herb_list = list()
 	return finish_pick(user)
 
 // The picking itself, after the wait.
+/// Finishes a pick by user, giving them a sprig. Returns the sprig, or FALSE if it failed.
 /obj/structure/wild/flowers/wild_herb/proc/finish_pick(mob/user)
 	if (QDELETED(src) || !user || sprigs <= 0 || herb_dormant())
 		return FALSE
@@ -189,6 +194,7 @@ var/global/list/wild_herb_list = list()
 	steep(vessel, user)
 	return TRUE
 
+/// Steeps one of the herb in vessel for user. Returns TRUE when it was used.
 /obj/item/stack/medical/wild_herb/proc/steep(obj/vessel, mob/user)
 	if (!steep_reagent || QDELETED(src) || amount < 1)
 		return FALSE

@@ -60,6 +60,7 @@ var/global/list/research_benches = list()
 // time that actually passed keeps research at its designed pace. Visits are
 // never closer than one interval (one visit per fire), so 1 is the floor; the
 // cap stops a stalled scheduler from paying out a burst.
+/// Returns how many research intervals have passed since the last analysis tick, within limits, and records the time.
 /obj/structure/research_bench/proc/analysis_elapsed_scale(now = world.time)
 	var/interval = processes && processes.research_tree ? processes.research_tree.schedule_interval : RESEARCH_TICK_INTERVAL
 	if (!isnum(interval) || interval <= 0)
@@ -70,6 +71,7 @@ var/global/list/research_benches = list()
 	last_analysis_time = now
 
 // Called by /process/research_tree once per analysis interval.
+/// Periodic research tick for the bench: runs book mode, or advances the queue and faction analysis.
 /obj/structure/research_bench/proc/analysis_tick()
 	analysis_scale = analysis_elapsed_scale()
 	if (book_mode())
@@ -86,6 +88,7 @@ var/global/list/research_benches = list()
 	if (faction_analysis_tick() || research_queue != queue_before || assigned_node != subject_before)
 		GLOB.nanomanager.update_uis(src)
 
+/// Applies one tick of faction research progress to the node this bench is studying.
 /obj/structure/research_bench/proc/faction_analysis_tick()
 	if (!assigned_node)
 		return
@@ -126,6 +129,7 @@ var/global/list/research_benches = list()
 // Whether node_id is a valid research target for THIS bench's OWNING faction
 // right now (tier + prereq/status). Permission to actually pick it is a
 // separate check (can_manage_faction_research).
+/// Returns TRUE when this bench can be set to research node_id.
 /obj/structure/research_bench/proc/can_assign_node(node_id)
 	if (book_mode())
 		return book_can_assign_node(node_id)
@@ -137,6 +141,7 @@ var/global/list/research_benches = list()
 	var/status = map.node_status(faction, node_id)
 	return status == RNODE_AVAILABLE || status == RNODE_IN_PROGRESS
 
+/// Sets the bench to research node_id for H, checking their permission and the subject.
 /obj/structure/research_bench/proc/try_assign_node(mob/living/human/H, node_id)
 	if (!map)
 		return
@@ -158,9 +163,11 @@ var/global/list/research_benches = list()
 // A ";"-delimited node-id string (persists) that the bench auto-advances
 // through as subjects complete, so staff don't have to babysit every finish.
 
+/// Returns the bench's research queue as a list of node ids.
 /obj/structure/research_bench/proc/queue_list()
 	return research_queue ? splittext(research_queue, ";") : list()
 
+/// Stores the list L as the bench's research queue.
 /obj/structure/research_bench/proc/set_queue(list/L)
 	research_queue = (L && L.len) ? jointext(L, ";") : ""
 
@@ -168,6 +175,7 @@ var/global/list/research_benches = list()
 // node off the queue and start it. Drops queued nodes that are already done;
 // waits on ones that aren't assignable yet (locked prereqs / tier) rather than
 // discarding them, so a researcher can queue ahead of prerequisites.
+/// Moves the bench on to the next queued research subject when the current one is finished.
 /obj/structure/research_bench/proc/try_advance_queue()
 	if (!faction || !map || book_mode())
 		return
@@ -188,6 +196,7 @@ var/global/list/research_benches = list()
 		return
 	set_queue(q)
 
+/// Adds node_id to the bench's research queue for H if their faction's research staff allow it.
 /obj/structure/research_bench/proc/try_queue_node(mob/living/human/H, node_id)
 	if (!map || book_mode() || !map.can_manage_faction_research(H, faction))
 		to_chat(H, SPAN_WARNING("Only your faction's research staff may queue research here."))
@@ -211,6 +220,7 @@ var/global/list/research_benches = list()
 	try_advance_queue()
 	to_chat(H, SPAN_NOTICE("Queued <b>[N.name]</b> on this bench."))
 
+/// Clears the bench's research queue for H if they can manage faction research.
 /obj/structure/research_bench/proc/clear_queue(mob/living/human/H)
 	if (!map || !map.can_manage_faction_research(H, faction))
 		return
@@ -219,6 +229,7 @@ var/global/list/research_benches = list()
 
 // Claiming an abandoned bench: only if its owning faction no longer has any
 // living members, and the claimer's faction is under its own bench cap.
+/// Lets H claim this bench for their faction if it is unowned and their faction has room.
 /obj/structure/research_bench/proc/try_claim(mob/living/human/H)
 	if (book_mode())
 		return // book-mode benches belong to nobody
@@ -242,6 +253,7 @@ var/global/list/research_benches = list()
 // ------------------------------------------------------------
 // Appointments (leader appoints director; leader/director appoint researchers)
 // ------------------------------------------------------------
+/// Asks H to choose a member of the bench's faction, optionally only researchers. Returns the chosen member or null.
 /obj/structure/research_bench/proc/pick_faction_member(mob/living/human/H, prompt, require_researcher = FALSE)
 	var/list/choices = list("Cancel")
 	for (var/mob/living/human/M in living_mob_list)
@@ -262,6 +274,7 @@ var/global/list/research_benches = list()
 // without it the call is a plain alert() that returns TRUE, which used to
 // rename the role to "1". The current title is the default, and a blank,
 // cancelled or fully stripped answer returns null so callers keep it.
+/// Asks H for a new Research Director title and returns the cleaned text, or null.
 /obj/structure/research_bench/proc/prompt_director_title(mob/living/human/H, prompt)
 	var/raw = WWinput(H, prompt, "Research Director", map.get_director_title(faction), "text")
 	if (!istext(raw))
@@ -271,6 +284,7 @@ var/global/list/research_benches = list()
 		return null
 	return newtitle
 
+/// Lets the faction leader H appoint a Research Director from the faction.
 /obj/structure/research_bench/proc/appoint_director(mob/living/human/H)
 	if (!map)
 		return
@@ -302,6 +316,7 @@ var/global/list/research_benches = list()
 	to_chat(target, SPAN_NOTICE("You have been appointed <b>[role_title]</b> of the [faction]!"))
 	to_chat(H, SPAN_NOTICE("[target] is now your [role_title]."))
 
+/// Lets the faction leader H dismiss the faction's Research Director.
 /obj/structure/research_bench/proc/dismiss_director(mob/living/human/H)
 	if (!map)
 		return
@@ -315,6 +330,7 @@ var/global/list/research_benches = list()
 	to_chat(D, SPAN_WARNING("You have been removed as [map.get_director_title(faction)] of the [faction]."))
 	to_chat(H, SPAN_NOTICE("You dismiss your faction's [map.get_director_title(faction)]."))
 
+/// Lets the faction leader H rename the Research Director role.
 /obj/structure/research_bench/proc/set_director_title(mob/living/human/H)
 	if (!map)
 		return
@@ -329,6 +345,7 @@ var/global/list/research_benches = list()
 	if (D && D != H)
 		to_chat(D, SPAN_NOTICE("Your role is now titled <b>[newtitle]</b>."))
 
+/// Lets the leader or director H appoint a faction member as a Researcher.
 /obj/structure/research_bench/proc/appoint_researcher(mob/living/human/H)
 	if (!map)
 		return
@@ -341,6 +358,7 @@ var/global/list/research_benches = list()
 	to_chat(target, SPAN_NOTICE("You have been appointed a Researcher of the [faction]!"))
 	to_chat(H, SPAN_NOTICE("[target] is now a Researcher."))
 
+/// Lets the leader or director H remove a faction member's Researcher role.
 /obj/structure/research_bench/proc/dismiss_researcher(mob/living/human/H)
 	if (!map)
 		return
@@ -377,6 +395,7 @@ var/global/list/research_benches = list()
 		// bench's data actually changes, not on a blind fixed heartbeat.
 
 // Everything the bench screen shows H, or null without a map.
+/// Builds the data list for the bench's research interface as seen by H.
 /obj/structure/research_bench/proc/bench_ui_data(mob/living/human/H)
 	var/list/data = list()
 	// The tier follows the current global era (see bench_tier()).
@@ -658,6 +677,7 @@ var/global/list/research_benches = list()
 // a boost of ticks; a full book is a long transcription that lets a buyer
 // complete the node outright. The effort gap (do_after time) is what keeps the
 // weaker notes worth trading.
+/// Has H spend time writing the finished research node_id into a book or note at the bench.
 /obj/structure/research_bench/proc/write_research_item(mob/living/human/H, is_book, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -831,6 +851,7 @@ var/global/list/research_benches = list()
 // Match ordinary structure maintenance timings and salvage, but retain this
 // bench's ownership boundary across the wait. Research submission never enters
 // this path, even when the sample happens to be a wrench or hammer.
+/// Lets user dismantle or move the bench with item W, after a short delay.
 /obj/structure/research_bench/proc/maintain_bench(obj/item/W, mob/living/human/user)
 	var/using_wrench = istype(W, /obj/item/weapon/wrench)
 	if ((using_wrench && (not_movable || powersource)) || (!using_wrench && not_disassemblable))
@@ -868,6 +889,7 @@ var/global/list/research_benches = list()
 
 // The tier the current GLOBAL era allows: Stone Age (era 0) is tier 0, Bronze
 // Age (era 1) tier 1, and so on -- never above the absolute ceiling.
+/// Returns the highest bench tier the current era allows.
 /obj/structure/research_bench/proc/era_max_tier()
 	return min(MAX_BENCH_TIER, map ? map.ordinal_age : 0)
 
@@ -875,6 +897,7 @@ var/global/list/research_benches = list()
 // its own, with no coins or other payment; `tier` only lifts a bench above
 // that (admin benches). The era and each subject's prerequisites still gate
 // what can be researched.
+/// Returns the bench's effective tier, the higher of its own and the era limit.
 /obj/structure/research_bench/proc/bench_tier()
 	return max(tier, era_max_tier())
 

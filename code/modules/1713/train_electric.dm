@@ -119,11 +119,13 @@ var/global/train_catenary_serial = 0
 	return (key in list("net", "wire_images")) || ..()
 
 // The tile under the wire: two out along the arm.
+/// Returns the turf where the overhead wire of this mast runs.
 /obj/structure/train_catenary/proc/wire_turf()
 	var/turf/T = get_step(src, dir)
 	return T ? get_step(T, dir) : null
 
 // TRUE when this mast's wire hangs over T.
+/// Returns TRUE when this mast's wire reaches turf T.
 /obj/structure/train_catenary/proc/covers(turf/T)
 	var/turf/C = wire_turf()
 	if (!anchored || !C || !T || T.z != C.z)
@@ -158,6 +160,7 @@ var/global/train_catenary_serial = 0
 
 // The line this mast is part of: every mast whose wire meets the wire of
 // another in it. Rebuilt when a mast goes up or comes down.
+/// Returns the network of connected masts this one belongs to, building it if needed.
 /obj/structure/train_catenary/proc/network()
 	if (!anchored || !isturf(loc))
 		return null
@@ -185,6 +188,7 @@ var/global/train_catenary_serial = 0
 
 // The way to the track a mast here would serve, or 0: rails two tiles off,
 // square to the mast, and none on the tile between.
+/// Returns the direction of the track the mast stands beside, or 0 if there is none.
 /obj/structure/train_catenary/proc/track_way()
 	for (var/d in list(dir, NORTH, SOUTH, EAST, WEST))
 		var/turf/near = get_step(src, d)
@@ -195,6 +199,7 @@ var/global/train_catenary_serial = 0
 			return d
 	return 0
 
+/// Puts the mast up beside the track for user. Returns FALSE if it is not placed correctly.
 /obj/structure/train_catenary/proc/put_up(mob/user)
 	var/way = track_way()
 	if (!way)
@@ -210,6 +215,7 @@ var/global/train_catenary_serial = 0
 	draw_wire()
 	return TRUE
 
+/// Takes the mast down and removes it from the power network.
 /obj/structure/train_catenary/proc/take_down()
 	var/datum/catenary_net/N = net
 	net = null
@@ -232,6 +238,7 @@ var/global/train_catenary_serial = 0
 
 // The arm over the side of the track, the hanger over the rails and the wire
 // along them, drawn above the roofs of the cars.
+/// Draws the overhead wire overlays of this mast.
 /obj/structure/train_catenary/proc/draw_wire()
 	if (wire_images)
 		overlays -= wire_images
@@ -255,6 +262,7 @@ var/global/train_catenary_serial = 0
 	wire_images = drawn
 	overlays += wire_images
 
+/// Returns TRUE when the overhead line of this mast is live.
 /obj/structure/train_catenary/proc/line_live()
 	var/datum/catenary_net/N = network()
 	return N ? N.energise() : FALSE
@@ -276,6 +284,7 @@ var/global/train_catenary_serial = 0
 	var/datum/catenary_net/N = network()
 	to_chat(user, SPAN_NOTICE("You secure \the [src] and hang its wire over the track. [line_text(N)]"))
 
+/// Returns the text describing the state of the overhead line network N.
 /obj/structure/train_catenary/proc/line_text(datum/catenary_net/N)
 	if (!N)
 		return "It is not secured."
@@ -354,11 +363,13 @@ var/global/train_catenary_serial = 0
 	return 0
 
 // What the engine wants from the line just now.
+/// Returns the power the electric locomotive asks of the overhead line.
 /obj/structure/trains/locomotive/electric/proc/line_demand()
 	return (on && !engine_disabled()) ? line_idle + line_draw * throttle_share() : 0
 
 // Asks the line for power, at most once a second while nothing changes.
 // Returns TRUE while the engine has it.
+/// Checks the overhead line for power the locomotive needs and updates whether the line is live.
 /obj/structure/trains/locomotive/electric/proc/line_check(force = FALSE)
 	var/want = line_demand()
 	if (!force && want == line_asked && world.time - line_checked < 10)

@@ -38,6 +38,7 @@
 	user.visible_message(SPAN_NOTICE("[user] [play_verb] [pick(tunes)] on \the [src]."), SPAN_NOTICE("You play [pick(tunes)] on \the [src]."))
 	cheer_listeners(user)
 
+/// Cheers up conscious listeners near player, giving them a mood boost. Returns how many were cheered.
 /obj/item/stone_age_instrument/proc/cheer_listeners(mob/living/human/player)
 	var/cheered = 0
 	for (var/mob/living/human/H in hearers(MUSIC_RANGE, get_turf(player)))
@@ -109,6 +110,7 @@
 
 var/global/sickle_reaping = FALSE
 
+/// Returns the ready plants of the same kind next to this plant that a sickle also reaps.
 /obj/structure/farming/plant/proc/sickle_neighbours()
 	. = list()
 	for (var/obj/structure/farming/plant/P in orange(1, src))

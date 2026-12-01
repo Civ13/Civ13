@@ -209,6 +209,7 @@
 	var/tmp/busy = FALSE
 	var/tmp/list/received = null // recent messages read from other towers, newest last
 
+/// Returns the list of other semaphore towers in sight within tower range.
 /obj/structure/semaphore_tower/proc/towers_in_sight()
 	. = list()
 	var/turf/T = get_turf(src)
@@ -250,6 +251,7 @@
 			if (msg)
 				send(user, msg)
 
+/// Has user send the message msg with the tower arms, letter by letter. Needs open sky and daylight.
 /obj/structure/semaphore_tower/proc/send(mob/living/human/user, msg)
 	if (!signal_fire_open_sky(src))
 		to_chat(user, SPAN_WARNING("The arms are under a roof. Nobody could see them."))
@@ -271,6 +273,7 @@
 	to_chat(user, SPAN_NOTICE(towers.len ? "[towers.len] tower\s in sight can read the arms." : "No other tower is within sight to read it."))
 	player_activity.feature_used(user, "semaphore_tower")
 
+/// Receives the message msg from the tower from, logging it and telling humans who can see.
 /obj/structure/semaphore_tower/proc/receive(obj/structure/semaphore_tower/from, msg)
 	var/bearing = signal_fire_bearing(get_turf(src), get_turf(from))
 	var/line = "<b>The tower [bearing] signals: \"[msg]\"</b>"

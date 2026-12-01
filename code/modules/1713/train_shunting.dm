@@ -26,9 +26,11 @@
 	icon_state = "knuckle_item"
 	automatic = TRUE
 
+/// Returns TRUE when the coupler at the front (or rear) end is automatic.
 /obj/structure/trains/proc/coupling_auto(front)
 	return front ? front_auto : rear_auto
 
+/// Sets whether the coupler at the front (or rear) end is automatic and refreshes the couplers.
 /obj/structure/trains/proc/set_coupling_auto(front, state)
 	if (front)
 		front_auto = !!state
@@ -36,11 +38,13 @@
 		rear_auto = !!state
 	update_couplers()
 
+/// Returns the word for the coupler at the given end: automatic coupler or coupling.
 /obj/structure/trains/proc/coupling_noun(front)
 	return coupling_auto(front) ? "automatic coupler" : "coupling"
 
 // The end of this car that faces something standing next to it in line with
 // it: TRUE for its front, FALSE for its rear, null when it is not in line.
+/// Returns TRUE when other lies off this car's front, FALSE when off its rear, or null when to the side.
 /obj/structure/trains/proc/end_facing(atom/other)
 	var/d = get_dir(src, other)
 	if (d == dir)
@@ -50,6 +54,7 @@
 	return null
 
 // Two automatic couplers meet between this car and other, whole and free.
+/// Returns TRUE when automatic couplers on this car and other face each other, are intact and are both free to join.
 /obj/structure/trains/proc/auto_couplers_meet(obj/structure/trains/other)
 	var/mine = end_facing(other)
 	var/theirs = other.end_facing(src)
@@ -67,6 +72,7 @@
 
 // The coupling at that end and its neighbour's are both automatic: the lever
 // works them.
+/// Returns TRUE when a lever could uncouple the two automatic couplers at the given end.
 /obj/structure/trains/proc/lever_uncouples(front)
 	var/obj/structure/trains/other = end_neighbour(front)
 	return other && coupling_auto(front) && other.coupling_auto(other.end_towards(src))
@@ -74,6 +80,7 @@
 // This car, leading a train that moves as strike (its train_motion()), comes
 // up against the standing car TF. TRUE when it buffers up: the train stops
 // there unmarked, and automatic couplers lock.
+/// Handles this car being buffered up against TF with a strike, coupling automatically when slow enough. Returns TRUE when they coupled.
 /obj/structure/trains/proc/buffer_up(obj/structure/trains/TF, list/strike)
 	if (!strike || !istype(TF) || TF.train_head() == train_head() || TF.train_motion())
 		return FALSE

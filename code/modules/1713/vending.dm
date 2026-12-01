@@ -1107,6 +1107,7 @@ obj/structure/vending/idfammo
 	user.visible_message(SPAN_NOTICE("[user] inserts \the [W] into \the [src]."), SPAN_NOTICE("You insert \the [W] into \the [src]."), "You hear something thudding and slotting into place.")
 	return TRUE
 
+/// Adds the item W to the stock of the vending machine as a new product. Returns FALSE when it is full.
 /obj/structure/vending/craftable/proc/stock_auto(obj/item/W)
 	if (QDELETED(W) || product_records.len >= max_products)
 		return FALSE

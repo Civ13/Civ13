@@ -64,6 +64,7 @@ var/global/list/research_facilities = list(
 	return stat == CONSCIOUS && !incapacitated() && research_presence() && isturf(loc) && loc.z == B.z && get_dist(src, B) <= BOOK_RESEARCH_REACH
 
 // The second scholar for a big science subject, if one is at the bench.
+/// Returns a nearby helper at the bench who can assist lead with a big science node, or null.
 /obj/structure/research_bench/proc/big_science_assistant(node_id, mob/living/human/lead)
 	var/list/B = big_science_nodes[node_id]
 	if (!B)
@@ -74,6 +75,7 @@ var/global/list/research_facilities = list(
 			return H
 	return null
 
+/// Returns TRUE when node_id needs no special facility or a working one is near the bench.
 /obj/structure/research_bench/proc/has_research_facility(node_id)
 	var/list/B = big_science_nodes[node_id]
 	if (!B)
@@ -87,6 +89,7 @@ var/global/list/research_facilities = list(
 	return FALSE
 
 // Another scholar at the bench who could research this subject alone.
+/// Returns a nearby second scholar, other than lead, who can research node_id at this bench, or null.
 /obj/structure/research_bench/proc/second_scholar(node_id, mob/living/human/lead)
 	for (var/mob/living/human/H in range(BOOK_RESEARCH_REACH, src))
 		if (H != lead && H.can_research_node_at(src, node_id))
@@ -97,6 +100,7 @@ var/global/list/research_facilities = list(
 	return scholar_research_rate(node_id) * research_tool_rate()
 
 // The other able scholars at the bench whose work counts, best first.
+/// Returns nearby helpers of lead for node_id, fastest first, limited to the team maximum.
 /obj/structure/research_bench/proc/research_helpers(node_id, mob/living/human/lead)
 	var/list/helpers = list()
 	for (var/mob/living/human/H in range(BOOK_RESEARCH_REACH, src))
@@ -113,6 +117,7 @@ var/global/list/research_facilities = list(
 	return helpers
 
 // What the helpers add, as a share of the lead's own pace (0 to 1).
+/// Returns the extra research rate that helpers add to lead's work on node_id.
 /obj/structure/research_bench/proc/helper_bonus(node_id, mob/living/human/lead)
 	. = 0
 	var/lead_pace = lead ? lead.bench_pace(node_id) : 0
@@ -123,6 +128,7 @@ var/global/list/research_facilities = list(
 		. += TEAM_HELPER_SHARE * min(1, helpers[H] / lead_pace)
 
 // Speed multiplier from who and what is around the bench.
+/// Returns the team research rate multiplier for lead on node_id, including big science penalties.
 /obj/structure/research_bench/proc/team_rate(node_id, mob/living/human/lead)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !lead)
@@ -141,6 +147,7 @@ var/global/list/research_facilities = list(
 	return round(1 + helper_bonus(node_id, lead), 0.01)
 
 // Checklist rows for the research windows. lead may be null (nobody working).
+/// Builds the interface rows describing the team requirements and bonuses for node_id.
 /obj/structure/research_bench/proc/team_rows(node_id, mob/living/human/lead)
 	var/list/rows = list()
 	var/datum/research_node/N = get_research_node(node_id)
@@ -166,9 +173,11 @@ var/global/list/research_facilities = list(
 /proc/node_can_be_rushed(datum/research_node/N)
 	return N && N.era_tier >= TEAM_MIN_TIER
 
+/// Returns the rush rate for N when the bench is rushing and N can be rushed, otherwise 1.
 /obj/structure/research_bench/proc/rush_rate(datum/research_node/N)
 	return (rushed && node_can_be_rushed(N)) ? RUSH_RATE : 1
 
+/// Toggles rush mode at the bench for H. Returns TRUE when it changed.
 /obj/structure/research_bench/proc/book_toggle_rush(mob/living/human/H)
 	if (!book_mode() || !H || H.stat != CONSCIOUS || get_dist(H, src) > BOOK_RESEARCH_REACH)
 		return FALSE
@@ -200,6 +209,7 @@ var/global/list/research_facilities = list(
 	return "error"
 
 // Takes points back out of a book's unfinished work. Returns the points lost.
+/// Removes up to amount of recorded work on node_id from this book. Returns the amount lost.
 /obj/item/weapon/book/proc/lose_research_work(node_id, amount)
 	var/list/progress = research_progress_map()
 	var/list/entry = progress[node_id]
@@ -212,6 +222,7 @@ var/global/list/research_facilities = list(
 	return lost
 
 // One accident: hurts whoever it should and undoes some of the work.
+/// Applies a rush accident to the researcher and nearby people and the book's progress. Returns a description of what happened, or null.
 /obj/structure/research_bench/proc/research_accident(mob/living/human/researcher, datum/research_node/N, obj/item/weapon/book/B)
 	if (!researcher || !N || !B)
 		return null
@@ -241,6 +252,7 @@ var/global/list/research_facilities = list(
 	return kind
 
 // Called from the bench tick after rushed work was written.
+/// Rolls for a rush accident for researcher on N. Returns the accident result, or null when none happens.
 /obj/structure/research_bench/proc/roll_rush_accident(mob/living/human/researcher, datum/research_node/N, obj/item/weapon/book/B, intervals = 1)
 	if (!rushed || !node_can_be_rushed(N) || !researcher)
 		return null

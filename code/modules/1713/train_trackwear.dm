@@ -35,6 +35,7 @@
 	show_wear()
 
 // 0 sound, 1 getting rough, 2 worn, 3 bad.
+/// Returns the wear level of the track from 0 (good) to 3 (bad).
 /obj/structure/rails/proc/wear_state()
 	if (wear >= TRACK_BAD)
 		return 3
@@ -45,6 +46,7 @@
 	return 0
 
 // The fastest a train may pass, in tiles a second, or 0 for no limit.
+/// Returns the speed limit the track wear imposes, or 0 for none.
 /obj/structure/rails/proc/line_speed()
 	switch (wear_state())
 		if (3)
@@ -54,6 +56,7 @@
 	return 0
 
 // Worn and bad track shows it.
+/// Updates the wear overlay of the track.
 /obj/structure/rails/proc/show_wear()
 	if (wear_image)
 		overlays -= wear_image
@@ -66,6 +69,7 @@
 	overlays += wear_image
 
 // A train of this weight passes at this speed.
+/// Wears the track for a train of weight passing at speed.
 /obj/structure/rails/proc/take_traffic(weight, speed)
 	var/amount = TRACK_WEAR_RATE * max(1, weight)
 	if (turn_dir || istype(src, /obj/structure/rails/split))
@@ -81,6 +85,7 @@
 	if (wear_state() != before)
 		show_wear()
 
+/// Returns the examine text for the condition of the track.
 /obj/structure/rails/proc/wear_text()
 	switch (wear_state())
 		if (3)
@@ -99,6 +104,7 @@
 
 // Platelaying, asked first by attackby() (track_laying.dm). TRUE when W was
 // used on the track.
+/// Repairs the track using item W (a hammer or railway sleepers) by user. Returns TRUE when handled.
 /obj/structure/rails/proc/track_maintain(obj/item/W, mob/user)
 	var/hammer = is_tool(W, TOOL_HAMMER)
 	var/obj/item/stack/rail_sleepers/sleepers = W
@@ -141,6 +147,7 @@
 // The leading car has entered a tile (the drive loop, trains.dm): the track
 // takes the wear, and worn track taken too fast puts the train off. TRUE
 // when it left the rails.
+/// Wears the track under the leading car and limits the speed on bad track. Returns TRUE when the track limits the train.
 /obj/structure/trains/locomotive/proc/meet_track()
 	var/list/end = leading_end()
 	var/obj/structure/trains/lead = end[1]

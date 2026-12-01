@@ -11,6 +11,7 @@
 		if (WEATHER_SMOG) return "SMOG"
 	return null
 
+/// Returns TRUE when the weather timing and transition settings of the map are well formed.
 /obj/map_metadata/proc/weather_policy_valid()
 	if (!isnull(weather_timing))
 		if (!islist(weather_timing) || weather_timing.len > 4)
@@ -37,11 +38,13 @@
 				seen += target
 	return TRUE
 
+/// Returns the weather timing value for key, or fallback when the map sets none.
 /obj/map_metadata/proc/weather_timing_value(key, fallback)
 	if (weather_timing && (key in weather_timing))
 		return weather_timing[key]
 	return fallback
 
+/// Returns the weather choices the map allows from possibilities, given its transitions. Returns null when the policy is invalid.
 /obj/map_metadata/proc/weather_policy_choices(list/possibilities)
 	if (!weather_policy_valid())
 		return null

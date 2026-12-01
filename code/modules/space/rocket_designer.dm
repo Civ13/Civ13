@@ -63,6 +63,7 @@
 	sheet = null
 	return ..()
 
+/// Opens the rocket designer on this sheet for H, if they can draw on it.
 /obj/item/ship_draught/proc/open_rocket_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))

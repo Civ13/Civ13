@@ -34,6 +34,7 @@
 		to_chat(user, SPAN_NOTICE("Nobody is at the oar. Drag yourself onto the bench to row."))
 
 // Whoever sits at the oar and can pull it now, or null.
+/// Returns the human seated and able to row on this bench, or null.
 /obj/structure/bed/chair/wood/rowing_bench/proc/rower()
 	var/mob/living/human/H = buckled_mob
 	if (!istype(H) || H.buckled != src || H.loc != loc || H.stat != CONSCIOUS || H.restrained())

@@ -39,6 +39,7 @@
 
 // Called once a coil has laid C (cables_types.dm). A landing station on the
 // tile takes it into its junction.
+/// Called after a cable is laid. Joins cables at a landing or interconnector station on the tile.
 /obj/structure/cable/proc/cable_laid(mob/user)
 	for (var/obj/structure/cable_landing/L in loc)
 		L.join_cables()
@@ -87,10 +88,12 @@
 
 // The tile straight above or below where the run passes between open sea
 // and the seabed, or null.
+/// Returns the turf where this cable feeds the data riser, or null when not on a turf.
 /obj/structure/cable/subsea/proc/feed_tile()
 	return isturf(loc) ? civ_data_lan_riser_tile(loc) : null
 
 // Joins this cable to the subsea cable on its feed tile, both ways.
+/// Links this cable to other subsea cables on its riser tile. Returns TRUE when it joined any.
 /obj/structure/cable/subsea/proc/feed_link()
 	var/turf/T = feed_tile()
 	if (!T)
@@ -110,6 +113,7 @@
 		rebuild_supply()
 	return joined
 
+/// Cuts the cable and rebuilds the supply of its neighbours. Returns FALSE if already severed.
 /obj/structure/cable/subsea/proc/sever()
 	if (severed)
 		return FALSE
@@ -124,6 +128,7 @@
 	rebuild_supply()
 	return TRUE
 
+/// Repairs a severed cable. Returns TRUE when it was severed and is now spliced.
 /obj/structure/cable/subsea/proc/splice()
 	if (!severed)
 		return FALSE
@@ -254,6 +259,7 @@
 	return T ? (locate(/obj/structure/hull_gland) in T) : null
 
 // Fits the gland to hull panel W from where H stands. Returns the gland.
+/// Tries to fit the gland onto hull panel W for H. Returns null when it cannot be fitted.
 /obj/item/hull_gland/proc/fit(turf/wall/habitat_shell/W, mob/living/human/H)
 	if (!istype(W) || !istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(src) || !isturf(H.loc) || H.z != W.z || get_dist(H, W) != 1)
 		return null
@@ -350,6 +356,7 @@
 	join_cables()
 
 // Joins every cable on the tile to every other, both ways.
+/// Joins the cables at this landing station.
 /obj/structure/cable_landing/proc/join_cables()
 	return cable_landing_join(loc)
 
@@ -384,6 +391,7 @@
 // The run through the station: every cable reached through connections and
 // feed links, whole or cut. list("tiles", "subsea", "breaks" (cables),
 // "shorted", "truncated", "edge").
+/// Returns a survey of the cable run from this landing station.
 /obj/structure/cable_landing/proc/survey()
 	return cable_landing_survey(loc)
 
@@ -422,6 +430,7 @@
 			pending += N
 	return list("tiles" = pending.len, "subsea" = subsea, "breaks" = breaks, "shorted" = shorted, "truncated" = truncated, "edge" = edge)
 
+/// Returns the status board text for this landing station: grid supply, demand and cable breaks.
 /obj/structure/cable_landing/proc/board_text()
 	var/obj/structure/cable/C = locate() in loc
 	if (!C)

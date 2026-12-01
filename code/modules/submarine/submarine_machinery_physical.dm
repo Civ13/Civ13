@@ -24,6 +24,7 @@ var/global/list/sub_physical_machines = list()
 	sub_physical_machines -= src
 	..()
 
+/// Returns TRUE when user may operate this machine, being alive, adjacent and able, or a ghost in single-player mode.
 /obj/structure/machinery/sub_physical/proc/can_use_sub(mob/user)
 	// Ghost/dead check: allowed only in single-player mode (skip distance check)
 	if(user.stat == DEAD || isobserver(user))
@@ -47,6 +48,7 @@ var/global/list/sub_physical_machines = list()
 		return
 	..()
 
+/// Returns the machine's efficiency as its health fraction, from 0 to 1.
 /obj/structure/machinery/sub_physical/proc/get_efficiency()
 	return max(0, health / max_health)
 
@@ -143,6 +145,7 @@ var/global/list/sub_physical_machines = list()
 	if(health < (max_health * 0.5) || core_temp > 1000)
 		radiation_pulse()
 
+/// Irradiates and warns living things within three tiles of the core.
 /obj/structure/machinery/sub_physical/reactor_core/proc/radiation_pulse()
 	for(var/mob/living/L in range(3, src))
 		L.rad_act(8) // ~8 rads per tick near a damaged core
@@ -729,6 +732,7 @@ var/global/list/sub_physical_machines = list()
 	if(health <= 0 || temperature > 70)
 		explode()
 
+/// Ruptures the fuel storage, causing an explosion and deleting it.
 /obj/structure/machinery/sub_physical/fuel_storage/proc/explode()
 	visible_message("<span class='danger'><b>[src] CATASTROPHICALLY RUPTURES!</b></span>")
 	playsound(src.loc, 'sound/machines/submarine/fire.ogg', 100, 1)
@@ -757,6 +761,7 @@ var/global/list/sub_physical_machines = list()
 	..()
 	update_sub_efficiency()
 
+/// Recalculates the submarine's steering efficiency from the health of its stern planes.
 /obj/structure/sub_physical/stern_plane/proc/update_sub_efficiency()
 	if(!my_sub || !my_sub.stern_planes.len) return
 	var/total_health = 0

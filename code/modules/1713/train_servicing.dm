@@ -62,6 +62,7 @@
 var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard", "petroleum", "lube")
 
 // The sections that are serviced as one: the whole of a car or engine.
+/// Returns the list of sections that are serviced together, by default only this one.
 /obj/structure/trains/proc/service_sections()
 	return list(src)
 
@@ -80,6 +81,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return sections
 
 // The section that speaks for its car, so a long car is not heard eight times.
+/// Returns TRUE when this section announces axle trouble with messages and sounds.
 /obj/structure/trains/proc/axle_speaker()
 	return TRUE
 
@@ -87,6 +89,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return seg_index == 1
 
 // "seized", "hot", "dry" or "oiled".
+/// Returns the state of the axles as seized, hot, dry or oiled.
 /obj/structure/trains/proc/axle_state()
 	if (axle_seized)
 		return "seized"
@@ -97,6 +100,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return "oiled"
 
 // The car has run this many tiles.
+/// Wears the axle oil by tiles of travel, heating or seizing the axle when the oil runs out.
 /obj/structure/trains/proc/wear_axles(tiles)
 	if (tiles <= 0 || axle_seized)
 		return
@@ -113,6 +117,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	if (axle_speaker() && isturf(loc) && (before > 0 || round(-axle_oil / TRAIN_HOT_WARN) != round(-before / TRAIN_HOT_WARN)))
 		visible_message(SPAN_WARNING("Smoke curls from a hot axle box on \the [src]."))
 
+/// Returns the examine text for the axle state, or null when they are fine.
 /obj/structure/trains/proc/axle_text()
 	switch (axle_state())
 		if ("seized")
@@ -129,10 +134,12 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		if (text)
 			to_chat(user, SPAN_WARNING(text))
 
+/// Fills the axle oil of all serviced sections.
 /obj/structure/trains/proc/oil_axles()
 	for (var/obj/structure/trains/S in service_sections())
 		S.axle_oil = TRAIN_OIL_FULL
 
+/// Replaces the bearing: frees seized axles and empties the oil of all serviced sections.
 /obj/structure/trains/proc/change_bearing()
 	for (var/obj/structure/trains/S in service_sections())
 		S.axle_seized = FALSE
@@ -141,6 +148,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // The engine that drives the train, and a train that rolls free, add the
 // train up again at once.
+/// Makes the train recompute its weights, refreshing the consist of driving locomotives.
 /obj/structure/trains/proc/train_weights_changed()
 	var/obj/structure/trains/head = train_head()
 	head.roll_steps = 0
@@ -160,6 +168,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // Servicing by hand: oil for the axle boxes, a wrench for a seized axle.
 // TRUE when W was used for it.
+/// Handles using item W on this car by user for servicing: jacks, dismantling, oil and so on. Returns TRUE when handled.
 /obj/structure/trains/proc/service_use(obj/item/W, mob/living/user)
 	if (!istype(user) || !W || !isturf(loc))
 		return FALSE
@@ -237,6 +246,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 // Brake shoes
 
 // The car has run this many tiles with its brake on.
+/// Wears the brake shoes by tiles of travel and warns when they are worn out.
 /obj/structure/trains/proc/wear_shoes(tiles)
 	if (tiles <= 0 || brake_shoes <= 0)
 		return
@@ -245,9 +255,11 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		visible_message(SPAN_WARNING("The brake of \the [src] grinds metal on metal: its shoes are worn out."))
 
 // The share of its weight this car's brake holds.
+/// Returns the braking hold factor, reduced when the shoes are worn out.
 /obj/structure/trains/proc/brake_hold()
 	return (brake_shoes > 0 || axle_seized) ? 1 : TRAIN_SHOES_WORN
 
+/// Returns the examine text for the brake shoes, or null when they are fine.
 /obj/structure/trains/proc/shoe_text()
 	if (brake_shoes <= 0)
 		return "Its brake shoes are worn out and the brake barely holds. It needs a new set."
@@ -255,6 +267,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		return "Its brake shoes are worn thin."
 	return null
 
+/// Fits a fresh set of brake shoes to all serviced sections.
 /obj/structure/trains/proc/fit_shoes()
 	for (var/obj/structure/trains/S in service_sections())
 		S.brake_shoes = TRAIN_SHOES_FULL
@@ -273,6 +286,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 // Overhaul
 
 // The engine has worked this many tiles.
+/// Adds engine mileage for tiles of travel and warns when an overhaul falls due.
 /obj/structure/trains/locomotive/proc/wear_engine(tiles)
 	if (tiles <= 0)
 		return
@@ -283,17 +297,20 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // The share of its pull a worn engine still has: all of it until an overhaul
 // is due, falling to seven tenths at twice the distance.
+/// Returns the power factor of the engine from its wear, between 0.7 and 1.
 /obj/structure/trains/locomotive/proc/wear_factor()
 	if (mileage <= TRAIN_OVERHAUL_DUE)
 		return 1
 	return max(0.7, 1 - 0.3 * (mileage - TRAIN_OVERHAUL_DUE) / TRAIN_OVERHAUL_DUE)
 
+/// Returns the examine text when an overhaul is due, or null.
 /obj/structure/trains/locomotive/proc/overhaul_text()
 	if (mileage >= TRAIN_OVERHAUL_DUE)
 		return "It is worn and pulls less than it should. It is due for an overhaul in an engine shed."
 	return null
 
 // The rail warehouse whose bay the engine stands in: its shed.
+/// Returns the rail warehouse in range where this locomotive stands as an engine shed, or null.
 /obj/structure/trains/locomotive/proc/engine_shed()
 	var/list/sections = service_sections()
 	for (var/obj/structure/rail_warehouse/W in range(14, src))
@@ -308,12 +325,14 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		return M.amount >= TRAIN_INCONEL_PARTS
 	return (istype(M, /obj/item/stack/material/iron) || istype(M, /obj/item/stack/material/steel)) && M.amount >= TRAIN_OVERHAUL_PARTS
 
+/// Resets the mileage of the engine. When inconel is set the engine gets inconel parts.
 /obj/structure/trains/locomotive/proc/overhaul(inconel = FALSE)
 	mileage = 0
 	inconel_parts = inconel
 	train_weights_changed()
 
 // A fitter with a wrench, and iron or steel for the parts in the other hand.
+/// Has user overhaul the engine in a shed. Warns when the train is moving.
 /obj/structure/trains/locomotive/proc/overhaul_by(mob/living/user)
 	if (train_rolling())
 		to_chat(user, SPAN_WARNING("The train is moving."))
@@ -349,16 +368,19 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // How well a scaled boiler takes the fire's heat: all of it up to
 // TRAIN_SCALE_CLEAN, six tenths when it is thick with scale.
+/// Returns the power factor of the boiler from its scale build-up, falling as scale grows.
 /obj/structure/trains/locomotive/coal/proc/scale_factor()
 	if (scale <= TRAIN_SCALE_CLEAN)
 		return 1
 	return 1 - 0.4 * (min(100, scale) - TRAIN_SCALE_CLEAN) / (100 - TRAIN_SCALE_CLEAN)
 
 // The water that boils off leaves its scale behind (steam_use()).
+/// Adds boiler scale in proportion to the amount of water boiled.
 /obj/structure/trains/locomotive/coal/proc/make_scale(boiled)
 	if (max_water && boiled > 0)
 		scale = min(100, scale + boiled * 100 / (TRAIN_SCALE_TANKS * max_water))
 
+/// Returns the examine text for the boiler scale, or an empty string when it is clean.
 /obj/structure/trains/locomotive/coal/proc/scale_text()
 	if (scale >= 80)
 		return " The boiler is thick with scale."
@@ -367,11 +389,13 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return ""
 
 // Worth the work from half the scale a boiler carries without harm.
+/// Returns TRUE when the boiler has enough scale to be due for a washout.
 /obj/structure/trains/locomotive/coal/proc/washout_due()
 	return scale > TRAIN_SCALE_CLEAN / 2
 
 // The water tower whose hose reaches the engine and holds enough for a
 // washout, or null.
+/// Returns the water tower in reach with enough water to wash out the boiler, or null.
 /obj/structure/trains/locomotive/coal/proc/washout_water()
 	for (var/obj/structure/trains/S in service_sections())
 		for (var/obj/structure/rail_water/W in range(3, S))
@@ -383,6 +407,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return null
 
 // The plugs come out, the scale is hosed out and the boiler is filled again.
+/// Washes out the boiler using water from tower T: clears scale and pressure and refills the boiler water.
 /obj/structure/trains/locomotive/coal/proc/wash_out(obj/structure/rail_water/tower/T)
 	if (T)
 		T.water = max(0, T.water - TRAIN_WASHOUT_WATER)
@@ -390,6 +415,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	pressure = 0
 	boiler_water = max_boiler
 
+/// Has user wash out the boiler. Needs a stopped train, a dropped fire, low pressure and a water tower. Returns FALSE when it cannot.
 /obj/structure/trains/locomotive/coal/proc/wash_out_by(mob/living/user)
 	boiler_tick()
 	if (train_rolling())
@@ -418,16 +444,19 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // How well a dirty fire burns: all of it up to TRAIN_CLINKER_CLEAN, half
 // when it is choked.
+/// Returns the power factor of the fire from its clinker build-up, falling as clinker grows.
 /obj/structure/trains/locomotive/coal/proc/clinker_factor()
 	if (clinker <= TRAIN_CLINKER_CLEAN)
 		return 1
 	return 1 - 0.5 * (min(100, clinker) - TRAIN_CLINKER_CLEAN) / (100 - TRAIN_CLINKER_CLEAN)
 
 // Every tile of work leaves its clinker on the bars (steam_use()).
+/// Adds clinker to the fire according to the fuel burnt over tiles of travel while the engine is on.
 /obj/structure/trains/locomotive/coal/proc/make_clinker(notch, weight, tiles)
 	if (on && max_fuel && tiles > 0)
 		clinker = min(100, clinker + fuel_per_tile(notch, weight) * tiles * 100 / (TRAIN_CLINKER_FIRES * max_fuel))
 
+/// Returns the examine text for the clinker in the fire, or an empty string when it is clean.
 /obj/structure/trains/locomotive/coal/proc/clinker_text()
 	if (clinker >= 80)
 		return " The fire is choked with clinker."
@@ -436,6 +465,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	return ""
 
 // The ash pit the engine stands over, if any.
+/// Returns the ash pit under one of the serviced sections, or null.
 /obj/structure/trains/locomotive/coal/proc/ash_pit()
 	for (var/obj/structure/trains/S in service_sections())
 		var/obj/structure/rail_ash_pit/pit = locate() in S.loc
@@ -445,6 +475,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 
 // Cleaning the fire: the clinker is broken up with the rake and dropped
 // through the bars into the pit. TRUE when it was done.
+/// Has user clean the fire into an ash pit. Needs the firebox station and a stopped train. Returns FALSE when it cannot.
 /obj/structure/trains/locomotive/coal/proc/clean_fire(mob/living/user)
 	if (!at_firebox(user))
 		to_chat(user, "Stand at the firebox door in the middle of the cab to clean the fire.")
@@ -469,6 +500,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 	user.visible_message("[user] cleans \the [src]'s fire.", "You clean the fire. Glowing clinker drops into \the [pit].")
 	return TRUE
 
+/// Clears the clinker, burns off part of the fuel and adds ash to the pit when there is one.
 /obj/structure/trains/locomotive/coal/proc/clean_fire_into(obj/structure/rail_ash_pit/pit)
 	boiler_tick()
 	clinker = 0
@@ -528,6 +560,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		to_chat(user, "There is ash in it. A shovel digs it out.")
 
 // Digs the pit out. Returns the ash that came out of it.
+/// Digs the ash out of the pit onto where, dropping up to three wood ash items. Returns how many were dropped.
 /obj/structure/rail_ash_pit/proc/dig_out(turf/where)
 	if (ash <= 0)
 		return 0

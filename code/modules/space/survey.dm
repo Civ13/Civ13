@@ -317,6 +317,7 @@ var/global/list/space_survey_maps = list()
 		return
 	return ..()
 
+/// Adds rocket propellant from reagents R to the rail, up to its capacity. Returns the amount added.
 /obj/structure/launch_rail/proc/add_fuel(datum/reagents/R)
 	var/amount = min(SURVEY_FUEL_UNITS - fuel, R.get_reagent_amount("rocket_propellant"))
 	if (amount <= 0)
@@ -325,6 +326,7 @@ var/global/list/space_survey_maps = list()
 	fuel += amount
 	return amount
 
+/// Returns an idle survey console in range, preferring prefer, or null if none.
 /obj/structure/launch_rail/proc/find_console(obj/structure/survey_console/prefer = null)
 	if (prefer && !prefer.mission && !QDELETED(prefer) && get_dist(prefer, src) <= SURVEY_RAIL_CONSOLE_RANGE)
 		return prefer
@@ -364,6 +366,7 @@ var/global/list/space_survey_maps = list()
 
 // Worlds a probe from here can fly to: every shipped survey map except the
 // world the rail stands on.
+/// Returns an assoc list of destination names to open survey regions the probe may fly to.
 /obj/structure/launch_rail/proc/destination_choices()
 	. = list()
 	for (var/region in space_survey_regions())
@@ -373,6 +376,7 @@ var/global/list/space_survey_maps = list()
 
 // `at` is where the player stands to work the rail: the rail itself, or the
 // mission console that flies it.
+/// Asks user which world the probe should fly to and sets it as the destination.
 /obj/structure/launch_rail/proc/choose_destination(mob/user, atom/at = null)
 	var/list/choices = destination_choices()
 	if (!choices.len)
@@ -386,6 +390,7 @@ var/global/list/space_survey_maps = list()
 
 // Points the rail at another surveyed world and clears the aim, which
 // belonged to the old world's map.
+/// Sets the rail's destination to region. Returns FALSE if the region is unavailable.
 /obj/structure/launch_rail/proc/set_destination(region)
 	if (!survey_region_ok(region) || !get_space_survey_map(region) || !survey_region_open(region))
 		return FALSE
@@ -395,6 +400,7 @@ var/global/list/space_survey_maps = list()
 	destination = region
 	return TRUE
 
+/// Asks user for landing cell coordinates on the destination map, or clears the aim.
 /obj/structure/launch_rail/proc/aim(mob/user, atom/at = null)
 	var/datum/survey_map/M = get_space_survey_map(destination)
 	if (!M)
@@ -420,6 +426,7 @@ var/global/list/space_survey_maps = list()
 
 // Returns null on success, or the reason the launch failed. With no cell given
 // the rail's aim is used, scattered by up to `scatter` cells.
+/// Launches the loaded probe at the destination. Returns a refusal text on failure.
 /obj/structure/launch_rail/proc/launch(lx = null, ly = null, scatter = SURVEY_LANDING_SCATTER, obj/structure/survey_console/prefer = null)
 	if (!loaded)
 		return "Load a survey probe onto the rail first."
@@ -509,6 +516,7 @@ var/global/list/space_survey_maps = list()
 				options += list(list(x, y))
 	return options.len ? pick(options) : null
 
+/// Starts a mission with probe P on survey map M. Returns FALSE if it cannot begin.
 /obj/structure/survey_console/proc/begin_mission(obj/item/space_probe/P, datum/survey_map/M, lx = null, ly = null, scatter = 0)
 	if (mission || !istype(P) || !M)
 		return FALSE
@@ -541,10 +549,12 @@ var/global/list/space_survey_maps = list()
 	return TRUE
 
 // The active survey record as plain data.
+/// Returns the console's survey record for the current region as a list.
 /obj/structure/survey_console/proc/record_data()
 	return list("seed" = map_seed, "digest" = map_digest, "width" = map_width, "height" = map_height, "revealed" = revealed, "sampled" = sampled.Copy(), "photographed" = photographed.Copy(), "landing_sites" = landing_sites.Copy())
 
 // An archived record for region, or null.
+/// Returns the archived survey record for region as a list, or null.
 /obj/structure/survey_console/proc/archived_record(region)
 	if (!islist(survey_archive) || !istext(survey_archive[region]))
 		return null
@@ -563,6 +573,7 @@ var/global/list/space_survey_maps = list()
 				. += entry
 
 // Makes region's record the active one, archiving the current world's.
+/// Archives the current region's record and loads the one for region.
 /obj/structure/survey_console/proc/switch_record(region)
 	if (region == map_region)
 		return
@@ -583,6 +594,7 @@ var/global/list/space_survey_maps = list()
 	landing_sites = survey_text_list(data ? data["landing_sites"] : null)
 
 // Landing sites this console has recorded on region, active or archived.
+/// Returns the landing sites known for region.
 /obj/structure/survey_console/proc/landing_sites_for(region)
 	if (region == map_region)
 		return landing_sites.Copy()
@@ -590,6 +602,7 @@ var/global/list/space_survey_maps = list()
 	return survey_text_list(data ? data["landing_sites"] : null)
 
 // Forgets the survey record: only when the survey map was replaced.
+/// Resets the console's survey record to a blank one for map M.
 /obj/structure/survey_console/proc/reset_survey(datum/survey_map/M)
 	map_region = M.region
 	map_digest = M.digest()
@@ -606,6 +619,7 @@ var/global/list/space_survey_maps = list()
 
 // Ends a flight. The survey record (revealed, sampled, photographed and
 // landing_sites) stays for the next probe.
+/// Ends the current mission and clears the probe state.
 /obj/structure/survey_console/proc/end_mission()
 	mission = FALSE
 	one_way = FALSE
@@ -617,18 +631,21 @@ var/global/list/space_survey_maps = list()
 
 // The map the mission flies over; null (and the mission is lost) when the
 // survey map was replaced since launch.
+/// Returns the current mission's survey map, or null if the stored record no longer matches it.
 /obj/structure/survey_console/proc/mission_map()
 	var/datum/survey_map/M = get_space_survey_map(map_region)
 	if (!M || M.seed != map_seed || M.digest() != map_digest || M.width != map_width || M.height != map_height || length(revealed) != map_width * map_height)
 		return null
 	return M
 
+/// Returns TRUE when the cell at x, y has been revealed.
 /obj/structure/survey_console/proc/is_revealed(x, y)
 	if (x < 1 || y < 1 || x > map_width || y > map_height)
 		return FALSE
 	var/i = (y - 1) * map_width + x
 	return copytext(revealed, i, i + 1) == "1"
 
+/// Marks the map cells within sight range of cx, cy as revealed.
 /obj/structure/survey_console/proc/reveal_around(cx, cy)
 	for (var/y = cy - sight_range to cy + sight_range)
 		for (var/x = cx - sight_range to cx + sight_range)
@@ -637,6 +654,7 @@ var/global/list/space_survey_maps = list()
 			var/i = (y - 1) * map_width + x
 			revealed = copytext(revealed, 1, i) + "1" + copytext(revealed, i + 1)
 
+/// Returns how many map cells have been revealed.
 /obj/structure/survey_console/proc/revealed_count()
 	. = 0
 	for (var/i = 1 to length(revealed))
@@ -645,6 +663,7 @@ var/global/list/space_survey_maps = list()
 
 // Solar panels top the battery up while the probe sits on the surface. The
 // clock is tmp: after a restart the first use starts counting afresh.
+/// Recharges the probe battery for the time passed since the last recharge.
 /obj/structure/survey_console/proc/recharge()
 	if (!mission)
 		return
@@ -659,6 +678,7 @@ var/global/list/space_survey_maps = list()
 	last_recharge = battery >= battery_max ? world.time : last_recharge + gained * step
 
 // Each action returns a line for the operator.
+/// Moves the probe one step in dir, using battery. Returns a status message.
 /obj/structure/survey_console/proc/try_move(dir)
 	var/datum/survey_map/M = mission_map()
 	if (!M)
@@ -699,6 +719,7 @@ var/global/list/space_survey_maps = list()
 		dusty = TRUE
 		. += " A dust gust coats the solar panels: recharge is halved for the rest of this sortie."
 
+/// Returns the kind of sample the probe's current cell yields, such as ice or regolith.
 /obj/structure/survey_console/proc/sample_kind_here(datum/survey_map/M)
 	var/cell = M.cell(probe_x, probe_y)
 	if (cell == SURVEY_CHANNEL)
@@ -712,6 +733,7 @@ var/global/list/space_survey_maps = list()
 			return "rock"
 	return "regolith"
 
+/// Drills a sample at the probe's cell, using battery. Returns a status message.
 /obj/structure/survey_console/proc/take_sample()
 	var/datum/survey_map/M = mission_map()
 	if (!M)
@@ -730,6 +752,7 @@ var/global/list/space_survey_maps = list()
 	sampled += key
 	return "The drill seals a [kind] sample into the bay."
 
+/// Photographs the probe's surroundings, using battery. Returns a status message.
 /obj/structure/survey_console/proc/photograph()
 	var/datum/survey_map/M = mission_map()
 	if (!M)
@@ -755,6 +778,7 @@ var/global/list/space_survey_maps = list()
 	return "The console prints a survey record."
 
 // The ascent stage waits at the landing site and carries the samples home.
+/// Launches the ascent stage if the probe is at the landing site, dropping its samples by the console. Returns a status message.
 /obj/structure/survey_console/proc/ascend()
 	if (!mission_map())
 		return "No signal from the probe."
@@ -770,6 +794,7 @@ var/global/list/space_survey_maps = list()
 	end_mission()
 	return count ? "The return capsule drops [count] sample[count == 1 ? "" : "s"] beside the console." : "The ascent stage burns up empty; the mission is over."
 
+/// Abandons the mission and returns a status message.
 /obj/structure/survey_console/proc/abandon()
 	end_mission()
 	return "The probe is left to the dust. The mission is over."
@@ -789,6 +814,7 @@ var/global/list/space_survey_maps = list()
 	return round(value * (first ? 1.5 : 1), 0.01)
 
 // Turns a sample into research notes on Planetary Survey.
+/// Turns sample S into a research notes book, credited to H. Returns the book, or null.
 /obj/structure/survey_console/proc/analyse(obj/item/space_sample/S, mob/living/human/H)
 	var/datum/research_node/N = get_research_node(SURVEY_NOTES_NODE)
 	if (!N)
@@ -843,6 +869,7 @@ var/global/list/space_survey_maps = list()
 	show_ui(user)
 
 // Launch rails this console can fly a probe from.
+/// Returns the launch rails within range of the console.
 /obj/structure/survey_console/proc/nearby_rails()
 	. = list()
 	if (!isturf(loc))
@@ -851,6 +878,7 @@ var/global/list/space_survey_maps = list()
 		. += R
 
 // The idle screen: every rail in reach, ready to aim and launch from here.
+/// Returns the HTML describing the nearby launch rails and their state.
 /obj/structure/survey_console/proc/rails_html()
 	var/list/rails = nearby_rails()
 	if (!rails.len)
@@ -865,6 +893,7 @@ var/global/list/space_survey_maps = list()
 	return jointext(out, "")
 
 // A rail action from the console. Returns the message to show.
+/// Handles a launch rail action from H on rail R. Returns a message, or null.
 /obj/structure/survey_console/proc/rail_action(mob/living/human/H, action, obj/structure/launch_rail/R)
 	if (!istype(R) || QDELETED(R) || !(R in nearby_rails()))
 		return "That launch rail is out of reach."
@@ -885,6 +914,7 @@ var/global/list/space_survey_maps = list()
 			return "The probe is away. It lands on [survey_world_name(map_region)] at [probe_x],[probe_y]."
 	return null
 
+/// Returns the HTML map of the survey for M, showing the probe, landing site and revealed cells.
 /obj/structure/survey_console/proc/map_html(datum/survey_map/M)
 	var/list/out = list("<pre style='font-size:12px;line-height:12px;background:#111;padding:4px;display:inline-block'>")
 	for (var/y = map_height to 1 step -1)
@@ -904,9 +934,11 @@ var/global/list/space_survey_maps = list()
 	out += "</pre>"
 	return jointext(out, "\n")
 
+/// Shows the console window to user with an optional message.
 /obj/structure/survey_console/proc/show_ui(mob/user, message = null)
 	show_browse(user, ui_html(message), "window=survey_console;size=560x680")
 
+/// Returns the HTML for the console window, with an optional message.
 /obj/structure/survey_console/proc/ui_html(message = null)
 	var/list/html = list("<html><head><title>Mission console</title><style>a{color:#8cc8ff;margin-right:4px}a:hover{color:#fff}</style></head><body style='background:#1b1b1b;color:#ddd;font-family:monospace'>")
 	if (message)

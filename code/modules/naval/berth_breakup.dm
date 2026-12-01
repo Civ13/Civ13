@@ -76,6 +76,7 @@
 	return null
 
 // Every tile of her, upper decks first and her hold last.
+/// Returns the turfs a hull occupies, for breaking it up.
 /obj/structure/hull_tiller/proc/breakup_turfs()
 	. = list()
 	var/datum/craft_body/built/B = body()
@@ -94,6 +95,7 @@
 // What breaking her up takes and gives: list("parts" = atoms to take apart,
 // "loose" = atoms set down whole, "cost" = what her parts cost to build,
 // "time" = ticks of work, "refusal" = why not, or null).
+/// Returns an assoc list of the parts, loose items, cost and any refusal for breaking up the hull.
 /obj/structure/hull_tiller/proc/breakup_inventory()
 	. = list("parts" = list(), "loose" = list(), "cost" = list(), "worth" = list(), "time" = 0, "refusal" = null)
 	for (var/turf/T in breakup_turfs())
@@ -149,6 +151,7 @@
 			.[key] = n
 
 // Why H may not break her up, or null.
+/// Returns the reason H cannot break up this hull, or null if they can.
 /obj/structure/hull_tiller/proc/breakup_refusal(mob/living/human/H)
 	if (!craft || !craft.ledger)
 		return "Only a commissioned hull can be broken up."
@@ -173,6 +176,7 @@
 // Takes her apart: her parts are deleted, what comes back is stacked at
 // drop, and what was aboard that is not hers is set down there whole.
 // Returns what came back (material = amount), or the reason she stayed.
+/// Breaks the hull up for parts, dropping them at drop. Returns a refusal text on failure.
 /obj/structure/hull_tiller/proc/break_up(turf/drop)
 	var/why = breakup_refusal(null)
 	if (why)
@@ -229,12 +233,14 @@
 	return null
 
 // The berth's menu entries for breaking up the hulls it holds.
+/// Adds an option to break up each hull in hulls that has a tiller to options.
 /obj/structure/proc/breakup_options(list/options, list/hulls)
 	for (var/datum/craft/C in hulls)
 		if (berth_breakup_tiller(C))
 			options["Break up the [C.name] for parts"] = C
 
 // The berth's "Break up" choice for craft C, after asking H to confirm.
+/// Has H start breaking up hull C, after checking it is allowed.
 /obj/structure/proc/breakup_action(mob/living/human/H, datum/craft/C)
 	var/obj/structure/hull_tiller/T = berth_breakup_tiller(C)
 	if (!T)
@@ -269,6 +275,7 @@
 
 // H works at breaking T's hull up until she is gone, they stop, or something
 // stops them.
+/// Has H work on breaking up the hull at tiller T, step by step, until done or interrupted.
 /obj/structure/proc/work_breakup(mob/living/human/H, obj/structure/hull_tiller/T)
 	if (!T.breakup_hands)
 		T.breakup_hands = list()
@@ -308,13 +315,16 @@
 
 // ---- The berths ----
 
+/// Returns the hulls on the slipway that can be broken up.
 /obj/structure/slipway/proc/breakup_hulls()
 	var/datum/craft/C = hauled_hull()
 	return C ? list(C) : list()
 
+/// Returns the hulls in the slip that can be broken up.
 /obj/structure/boathouse/proc/breakup_hulls()
 	return hulls_in_slip()
 
+/// Returns the hulls in the basin that can be broken up.
 /obj/structure/canal_lock/dock_gate/proc/breakup_hulls()
 	return hulls_in_basin()
 

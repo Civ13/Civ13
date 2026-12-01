@@ -34,6 +34,7 @@
 	return null
 
 // Why the crane cannot lift where it stands, or null when it can.
+/// Returns text explaining why the crane cannot work, or null if it stands on a braced rail car.
 /obj/structure/workshop_machine/shear_legs/crane/steam/rail/proc/rail_problem()
 	var/obj/structure/trains/platform/P = train_deck_at(get_turf(src))
 	if (!P)

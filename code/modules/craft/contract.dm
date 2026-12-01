@@ -73,11 +73,13 @@ var/global/npc_jobs_enabled = FALSE
 
 // What the reward is made of: everything in the record that is not part of
 // the job itself.
+/// Returns the list of reward items held in the contract.
 /obj/craft_contract/proc/reward_items()
 	. = list()
 	for (var/obj/item/I in contents)
 		. += I
 
+/// Returns the contract's reward as readable text, or "no reward".
 /obj/craft_contract/proc/reward_text()
 	var/list/named = list()
 	for (var/obj/item/I in reward_items())
@@ -86,6 +88,7 @@ var/global/npc_jobs_enabled = FALSE
 	return named.len ? jointext(named, ", ") : "no reward"
 
 // The job in one line, as a board lists it.
+/// Returns a one-line description of the contract with its poster and reward.
 /obj/craft_contract/proc/describe(turf/from)
 	return "[capitalize(kind)] for [party_train_party_name(poster_party)], reward: [reward_text()]"
 
@@ -103,6 +106,7 @@ var/global/npc_jobs_enabled = FALSE
 	return null
 
 // Why this character cannot take the contract, or null.
+/// Returns the reason H and craft C cannot take this contract, or null if they can.
 /obj/craft_contract/proc/take_refusal(mob/living/human/H, datum/craft/C)
 	if (state != CONTRACT_OPEN)
 		return "that contract is no longer on offer"
@@ -110,6 +114,7 @@ var/global/npc_jobs_enabled = FALSE
 		return "contracts go to registered crews: bring a ship or vehicle whose papers list you within reach of the board"
 	return null
 
+/// Marks the contract taken by H's craft C. Returns TRUE on success, FALSE if refused.
 /obj/craft_contract/proc/take(mob/living/human/H, datum/craft/C)
 	last_refusal = take_refusal(H, C)
 	if (last_refusal)
@@ -121,6 +126,7 @@ var/global/npc_jobs_enabled = FALSE
 	return TRUE
 
 // Hands the reward to this character where they stand.
+/// Gives the reward items to H, placing them in hand where possible. Returns TRUE on success.
 /obj/craft_contract/proc/pay(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	if (!T)
@@ -132,11 +138,13 @@ var/global/npc_jobs_enabled = FALSE
 	return TRUE
 
 // The job ended without being done: the reward waits for the poster.
+/// Marks the contract returned to its poster, recording why.
 /obj/craft_contract/proc/give_back(why)
 	state = CONTRACT_RETURNED
 	returned_why = why
 
 // The poster takes back the reward of a returned contract, which ends it.
+/// Lets H, of the posting party, collect a returned contract's reward and removes the contract. Returns TRUE on success.
 /obj/craft_contract/proc/collect(mob/living/human/H)
 	if (state != CONTRACT_RETURNED || !istype(H) || party_train_party_of(H) != poster_party)
 		return FALSE

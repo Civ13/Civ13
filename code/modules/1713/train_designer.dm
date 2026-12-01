@@ -134,6 +134,7 @@
 	sheet = null
 	return ..()
 
+/// Opens the train designer on this sheet for H, replacing any designer they already have open.
 /obj/item/ship_draught/proc/open_train_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))

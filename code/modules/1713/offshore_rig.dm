@@ -137,6 +137,7 @@
 	offshore_survey(T, H)
 	return TRUE
 
+/// Surveys the water turf T from an anchored boat and reports shelf and oil richness to H. Returns TRUE on success.
 /obj/item/weapon/offshore_survey_kit/proc/offshore_survey(turf/T, mob/H)
 	if (!T || !H || loc != H || T.z != H.z || get_dist(T, H) > 1 || !offshore_boat_stationary(H))
 		if (H)
@@ -219,6 +220,7 @@
 		fixed_platform_required = TRUE
 	. = ..()
 
+/// Returns the oil richness of the turf the rig stands on.
 /obj/structure/oilwell/offshore/proc/richness()
 	return isturf(loc) ? offshore_oil_richness(loc) : 0
 
@@ -228,6 +230,7 @@
 	load_barrel(load_floor_barrel)
 	start_extraction()
 
+/// Returns TRUE when the rig stands on sea with a supporting bridge deck platform.
 /obj/structure/oilwell/offshore/proc/offshore_supported()
 	var/turf/T = get_turf(src)
 	if (!isturf(loc) || !offshore_sea_turf(T))
@@ -241,10 +244,12 @@
 	var/obj/structure/offshore_field_reserve/F = offshore_field_reserve(get_turf(src))
 	return !F || F.petroleum_remaining > 0
 
+/// Returns TRUE when severe weather or storm winds force the rig to shut in.
 /obj/structure/oilwell/offshore/proc/offshore_storm_hold()
 	var/turf/T = get_turf(src)
 	return weather_at(T) == WEATHER_EXTREME || weather_wind_ms_at(T) >= OFFSHORE_STORM_WIND
 
+/// Returns a text describing why the rig is or is not producing.
 /obj/structure/oilwell/offshore/proc/offshore_status()
 	if (!offshore_supported())
 		return "No supporting platform."
@@ -262,11 +267,13 @@
 		return "The pump has no power."
 	return "Ready to pump."
 
+/// Returns TRUE when the rig is connected to a powered cable network with power flowing.
 /obj/structure/oilwell/offshore/proc/offshore_power_available()
 	return powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow > 0
 
 // A fixed rig keeps its pump reservation on the grid for as long as it is
 // pumping, and lets it go when it idles, shuts in or stops.
+/// Releases the power the rig was drawing from its power source.
 /obj/structure/oilwell/offshore/proc/offshore_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
@@ -316,12 +323,14 @@
 
 // Manual ship loading uses the same crude already present in the wellhead
 // buffer. No hose crosses regions and no loading from inside other containers.
+/// Returns TRUE when barrel B is beside the rig and a ready, anchored vessel can take its cargo.
 /obj/structure/oilwell/offshore/proc/offshore_cargo_ready(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
 	if (!B || QDELETED(B) || !isturf(B.loc) || B.z != z || get_dist(src, B) > 1 || !B.reagents)
 		return FALSE
 	var/datum/craft/C = offshore_vessel(get_turf(B))
 	return C && C.anchored && !C.making_way() && C.ledger.held() && !C.turning_to
 
+/// Moves a batch of petroleum from the rig's work barrel into the cargo barrel B. Returns the amount moved.
 /obj/structure/oilwell/offshore/proc/offshore_load_cargo(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
 	if (persistence_admission_blocked() || !offshore_supported() || offshore_storm_hold() || !offshore_cargo_ready(B) || !work_barrel || work_barrel.loc != src || !work_barrel.reagents)
 		return 0

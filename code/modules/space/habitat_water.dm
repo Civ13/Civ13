@@ -82,28 +82,35 @@
 			return HABITAT_SEA_PRESSURE_ABYSS
 	return 0
 
+/// Returns TRUE when the module sits on the seabed.
 /obj/structure/habitat_core/proc/submerged()
 	return sea_zone > 0
 
+/// Returns the most water the module can hold while keeping a pocket of air.
 /obj/structure/habitat_core/proc/max_water()
 	return volume() * (1 - HABITAT_FLOOD_MIN_POCKET)
 
+/// Returns the fraction of the floor covered with water, from 0 to 1.
 /obj/structure/habitat_core/proc/water_fraction()
 	return habitat_clamp(water / volume(), 0, 1)
 
+/// Returns TRUE when the module is flooded.
 /obj/structure/habitat_core/proc/flooded()
 	return water_fraction() >= HABITAT_FLOODED_FRACTION
 
 // The room left for air: the floor less its water.
+/// Returns the volume left for air after the water takes its share.
 /obj/structure/habitat_core/proc/pocket_volume()
 	return max(volume() * HABITAT_FLOOD_MIN_POCKET, volume() - habitat_clamp(water, 0, max_water()))
 
 // The outside temperature the module cools toward.
+/// Returns the outside temperature, from the sea depth or the barren surroundings.
 /obj/structure/habitat_core/proc/outside_c()
 	return submerged() ? sea_zone_temperature_c(sea_zone) : barren_ambient_c()
 
 // The water level at which the trapped air, squeezed into what is left, holds
 // back a sea pushing at outside_kpa. With no air left nothing holds it back.
+/// Returns the water level the module's air would settle at under outside_kpa pressure.
 /obj/structure/habitat_core/proc/water_equilibrium(outside_kpa)
 	var/datum/habitat_ledger/L = air()
 	var/gas = L.oxygen + L.co2 + L.inert
@@ -113,11 +120,13 @@
 
 // Holes the sea comes in through: the breaches, plus one for each zone the
 // hull is deeper than it is built for.
+/// Returns how many leaks let sea water in, from holes and a hull rated too shallow.
 /obj/structure/habitat_core/proc/sea_leaks(holes)
 	if (!submerged())
 		return 0
 	return max(0, holes) + max(0, sea_zone - hull_rating)
 
+/// Sets the module's water to amount, within limits, and updates its air and wading.
 /obj/structure/habitat_core/proc/set_water(amount)
 	water = habitat_clamp(amount, 0, max_water())
 	if (ledger)
@@ -125,6 +134,7 @@
 	apply_wading()
 
 // Floors more than half flooded slow people down.
+/// Slows movement on the module floor while the water is deep enough for wading.
 /obj/structure/habitat_core/proc/apply_wading()
 	var/wading = water_fraction() >= HABITAT_WADING_FRACTION
 	if (wading == wading_applied)
@@ -135,6 +145,7 @@
 
 // One bounded water step: the sea through breaches and overstressed hull,
 // the moon pool following its air, then the pumps. Called by step_air.
+/// Advances flooding by seconds through the given holes. Returns FALSE when not submerged.
 /obj/structure/habitat_core/proc/flood_step(holes, seconds)
 	if (!submerged())
 		return FALSE
@@ -155,10 +166,12 @@
 	return TRUE
 
 // Only the moon pool is open to the sea below.
+/// Hook for moon pool water level changes. Returns level unchanged by default.
 /obj/structure/habitat_core/proc/moon_pool_step(level, seconds)
 	return level
 
 // An open hatch between two flooded modules evens their water.
+/// Equalises water between this module and neighbour N over seconds. Returns TRUE when water moved.
 /obj/structure/habitat_core/proc/spread_water(obj/structure/habitat_core/N, seconds)
 	if (!istype(N) || N == src || !submerged() || !N.submerged())
 		return FALSE
@@ -170,6 +183,7 @@
 	N.set_water(N.water + flow)
 	return TRUE
 
+/// Returns a text report of the module's depth, hull rating and water, or null when not submerged.
 /obj/structure/habitat_core/proc/water_report()
 	if (!submerged())
 		return null
@@ -195,6 +209,7 @@
 	return max(target, level - step)
 
 // A free seabed tile just outside the hull, for a diver leaving the pool.
+/// Returns a free sea turf at the exit range around the moon pool, or null.
 /obj/structure/habitat_core/moon_pool/proc/dive_exit()
 	var/r = HABITAT_WATER_EXIT_RANGE
 	for (var/turf/T in block(locate(max(1, x - r), max(1, y - r), z), locate(min(world.maxx, x + r), min(world.maxy, y + r), z)))
@@ -210,6 +225,7 @@
 	return null
 
 // A free floor tile inside, for a diver coming up through the pool.
+/// Returns a free interior floor turf for a diver entering the moon pool, or null.
 /obj/structure/habitat_core/moon_pool/proc/dive_entry()
 	for (var/turf/floor/habitat/T in interior())
 		if (T == get_turf(src))
@@ -274,6 +290,7 @@
 // ---------------------------------------------------------------- hull plating
 
 // Deep hull plating (the submarine part) raises a module's rating one zone.
+/// Fits hull plating P from user to the module, raising its depth rating. Always returns TRUE.
 /obj/structure/habitat_core/proc/plate_hull(obj/item/sub_hull_plating/P, mob/user)
 	if (hull_rating >= SEA_ZONE_ABYSS)
 		to_chat(user, SPAN_WARNING("This hull is already built for the abyss."))
@@ -295,11 +312,13 @@
 	icon_state = "smes2"
 	powerneeded = 10
 
+/// Returns the module this bilge pump sits in, or null.
 /obj/structure/life_support/bilge_pump/proc/core()
 	var/turf/floor/habitat/T = get_turf(src)
 	return istype(T) ? T.habitat_core() : null
 
 // Water this pump takes out in one powered step (tiles), or 0.
+/// Returns how much water the bilge pump drains over seconds, or 0 without power or water.
 /obj/structure/life_support/bilge_pump/proc/drain(seconds)
 	var/obj/structure/habitat_core/C = core()
 	if (!C || C.water <= 0 || !has_power())

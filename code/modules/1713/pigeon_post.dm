@@ -25,6 +25,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when the loft is anchored on open ground and can send pigeons.
 /obj/structure/pigeon_loft/proc/pigeon_loft_open()
 	return !QDELETED(src) && anchored && isturf(loc) && pigeon_post_open_ground(loc) && !vessel_building_deck_on(loc)
 

@@ -51,6 +51,7 @@
 
 // What this pump can lift in a step of seconds aboard a hull, having burned
 // what that costs it.
+/// Hook for one bilge pumping step on ledger L over the given seconds. Returns 0 by default.
 /obj/structure/cellar_pump/proc/bilge_step(datum/hull_ledger/L, seconds)
 	return 0
 
@@ -92,6 +93,7 @@
 // ---- The lever pump aboard ----
 
 // Why H cannot work this pump on the hull of L, or null.
+/// Returns why H cannot pump out ledger L here, or null when they can.
 /obj/structure/cellar_pump/lever/proc/bilge_refusal(mob/living/H, datum/hull_ledger/L)
 	if (!istype(H) || H.stat || H.lying || H.restrained())
 		return "you are in no state to pump"
@@ -105,6 +107,7 @@
 
 // H works the handle until the bilge is dry or they stop. Returns the
 // bucketfuls that went over the side.
+/// Has H pump the bilge of ledger L by hand. Returns the amount pumped out.
 /obj/structure/cellar_pump/lever/proc/bilge_pump(mob/living/H, datum/hull_ledger/L)
 	. = 0
 	var/why = bilge_refusal(H, L)

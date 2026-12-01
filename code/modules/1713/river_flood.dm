@@ -205,6 +205,7 @@ var/global/next_river_flood_tick = 0
 		return TRUE
 	return ..(key)
 
+/// Returns the map's loaded river flood data, loading it once from the terrain height file.
 /obj/map_metadata/proc/river_flood()
 	if (river_flood_loaded)
 		return river_flood_cache

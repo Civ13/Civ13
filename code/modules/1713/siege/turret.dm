@@ -59,6 +59,7 @@
 
 	update_icon()
 
+/// Removes the aiming line images from user's screen.
 /obj/structure/turret/proc/clear_aiming_line(var/mob/user)
 	if(!user)
 		return
@@ -70,6 +71,7 @@
 		if (img.icon_state == "cannon_target")
 			user.client.images.Remove(img)
 
+/// Draws the aiming line for user on their screen.
 /obj/structure/turret/proc/draw_aiming_line(var/mob/user)
 	if(!user)
 		return
@@ -149,6 +151,7 @@
 		GLOB.nanomanager.close_user_uis(src, using_turret)
 		using_turret = null
 
+/// Places mob M into the turret, handling vehicle changes.
 /obj/structure/turret/proc/place_user(var/mob/living/M)
 	var/obj/structure/vehicleparts/axis/turret_vehicle = null
 	var/obj/structure/vehicleparts/axis/mob_vehicle = null
@@ -182,6 +185,7 @@
 /obj/structure/turret/attack_hand(var/mob/attacker)
 	place_user(attacker)
 
+/// Cycles to the next weapon on the turret.
 /obj/structure/turret/proc/switch_weapon()
 	selected_weapon += 1
 
@@ -191,17 +195,20 @@
 	set_target_distance(distance)
 	tank_hud_poke()
 
+/// Adds value to the azimuth the turret is turning toward and resumes rotation.
 /obj/structure/turret/proc/increase_target_azimuth(var/value)
 	azimuth_to_target += value
 	if(stopped_rotation_time != 0 && world.time - stopped_rotation_time > 0.1)
 		stopped_rotation_time = 0
 		rotate_to_target()
 
+/// Increases the turret's aim distance by value.
 /obj/structure/turret/proc/increase_target_distance(var/value)
 	set_target_distance(distance + value)
 
 // Aim is kept between 5 tiles and the reach of the selected weapon: before,
 // holding the range key ran it up without end, drawing a dot on every tile.
+/// Sets the turret's aim distance to value, limited to its allowed range.
 /obj/structure/turret/proc/set_target_distance(var/value)
 	var/old = distance
 	distance = clamp(round(value), 5, max_aim_distance())
@@ -209,12 +216,14 @@
 		update_icon()
 		tank_hud_poke()
 
+/// Returns the greatest distance the selected weapon can be aimed at.
 /obj/structure/turret/proc/max_aim_distance()
 	if (weapons.len >= selected_weapon && istype(weapons[selected_weapon], /obj/structure/cannon))
 		var/obj/structure/cannon/C = weapons[selected_weapon]
 		return max(5, C.maxrange)
 	return TURRET_GUN_AIM_DISTANCE
 
+/// Updates the turret's facing from its azimuth.
 /obj/structure/turret/proc/update_dir()
 	if(azimuth >= 45 && azimuth < 135)
 		dir = EAST
@@ -225,12 +234,14 @@
 	else
 		dir = NORTH
 
+/// Wraps the turret's azimuth into the range 0 to 360.
 /obj/structure/turret/proc/clamp_azimuth()
 	if(azimuth >= 360)
 		azimuth -= 360
 	else if(azimuth < 0)
 		azimuth += 360
 
+/// Turns the turret one step toward its target azimuth.
 /obj/structure/turret/proc/rotate_to_target()
 	if(azimuth_to_target)
 		var/delta_azimuth = ((azimuth_to_target) ? ((azimuth_to_target) < 0 ? -1 : 1) : 0)
@@ -247,6 +258,7 @@
 		stopped_rotation_time = world.time
 	tank_hud_poke()
 
+/// Updates the icons of the turret's seats.
 /obj/structure/turret/proc/update_seats()
 	if(gunner_seat)
 		gunner_seat.update_icon()
@@ -255,11 +267,13 @@
 	if(commander_seat)
 		commander_seat.update_icon()
 
+/// Starts the turret firing if it is not already.
 /obj/structure/turret/proc/open_fire()
 	if(!is_firing)
 		is_firing = TRUE
 		fire()
 
+/// Fires the selected weapon of the turret.
 /obj/structure/turret/proc/fire()
 	if(weapons.len < selected_weapon)
 		is_firing = FALSE
@@ -331,6 +345,7 @@
 // The breech button. A gun or a hand-loaded cannon gives up what it holds; an
 // autoloader clears the breech and loads again from a rack within reach. The
 // button used to say "Load" although a hand-loaded gun was only ever unloaded.
+/// Cycles the breech of the selected weapon for user. Returns TRUE on success.
 /obj/structure/turret/proc/cycle_breech(mob/user)
 	if (!user || user.stat != CONSCIOUS || (user != gunner && user != loader))
 		return FALSE
@@ -379,6 +394,7 @@
 	return TRUE
 
 // Release the in-flight flag for every finished selection, including cancellations.
+/// Finishes an autoload of the cannon by actor.
 /obj/structure/turret/proc/finish_autoload(obj/structure/cannon/modern/tank/autoloader/cannon, mob/actor, list/loadable)
 	var/did_load = choose_autoload_shell(cannon, actor, loadable)
 	if (QDELETED(cannon))
@@ -389,6 +405,7 @@
 		GLOB.nanomanager.update_uis(src)
 		tank_hud_poke()
 
+/// Lets actor choose a shell from loadable for the autoloader cannon. Returns TRUE when one was loaded.
 /obj/structure/turret/proc/choose_autoload_shell(obj/structure/cannon/modern/tank/autoloader/cannon, mob/actor, list/loadable)
 	if (QDELETED(src) || QDELETED(cannon) || QDELETED(actor) || actor != gunner || !(cannon in weapons))
 		return FALSE
@@ -412,6 +429,7 @@
 	cannon.loaded += chosen
 	return TRUE
 
+/// Opens the turret's interface for the gunner m.
 /obj/structure/turret/proc/do_html(mob/m, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!m)
 		return
@@ -438,6 +456,7 @@
 		panel_row("Loaded", loaded, buttons = list(panel_button(breech_button_label(), "load"))),
 		panel_row("Aim", "[round(azimuth)]&deg; at [distance] tiles (max [max_aim_distance()])")))), ui_key = ui_key, ui = ui, force_open = force_open, state = conscious_state)
 
+/// Returns the label of the breech button, Reload for autoloaders and Unload otherwise.
 /obj/structure/turret/proc/breech_button_label()
 	if (weapons.len >= selected_weapon && istype(weapons[selected_weapon], /obj/structure/cannon/modern/tank/autoloader))
 		return "Reload"
@@ -588,6 +607,7 @@
 	loader_x = -6
 	loader_y = 18
 
+/// Turns the course turret 90 degrees to the left or right according to tdir.
 /obj/structure/turret/course/proc/turn_to_dir(var/tdir)
 	if(tdir == "left")
 		azimuth -= 90

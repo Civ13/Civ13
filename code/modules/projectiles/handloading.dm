@@ -120,12 +120,14 @@
 /obj/item/stack/ammopart/casing/pistol/casing_class = HANDLOAD_PISTOL
 
 // Whole sets ready to become rounds: a casing, its powder charge and a bullet.
+/// Returns how many rounds can be made from the casings with their gunpowder and bullets.
 /obj/item/stack/ammopart/casing/proc/handload_ready()
 	if (gunpowder_max <= 0)
 		return 0
 	return max(0, min(amount, round((gunpowder + 0.001) / gunpowder_max), bulletn))
 
 // Moves the charge of n casings (powder first, then bullets) to another stack.
+/// Moves n casings with their gunpowder and bullets to stack S.
 /obj/item/stack/ammopart/casing/proc/move_charge(obj/item/stack/ammopart/casing/S, n)
 	if (!istype(S) || n <= 0 || S == src)
 		return
@@ -182,6 +184,7 @@
 	handload_make_rounds(user)
 
 // TRUE when the click was a handloading step.
+/// Handles user using W on the casings, such as adding gunpowder or bullets. Returns TRUE when handled.
 /obj/item/stack/ammopart/casing/proc/handload_attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RC = W
@@ -243,10 +246,12 @@
 	return FALSE
 
 // Opens the cartridge menu once every casing in the stack is ready.
+/// Offers user to make rounds when the casings are fully charged.
 /obj/item/stack/ammopart/casing/proc/handload_offer(mob/user)
 	if (handload_ready() >= amount)
 		handload_make_rounds(user)
 
+/// Returns the cartridge types user knows and can make from these casings, keyed by label.
 /obj/item/stack/ammopart/casing/proc/handload_choices(mob/user)
 	. = list()
 	for (var/datum/handload_cartridge/R in handload_cartridges())
@@ -255,6 +260,7 @@
 
 /obj/item/stack/ammopart/casing/var/tmp/handloading = FALSE
 
+/// Asks user which cartridge to make from the charged casings and starts making them.
 /obj/item/stack/ammopart/casing/proc/handload_make_rounds(mob/user)
 	if (!casing_class || handloading)
 		return
@@ -282,6 +288,7 @@
 		to_chat(user, "You load [sets] [R.label] round\s[btype == "normal" ? "" : " ([btype])"].")
 
 // Turns every ready set into a round of R on T and pays for exactly those sets.
+/// Makes cartridges of type R and bullet type btype at turf T. Returns the number made.
 /obj/item/stack/ammopart/casing/proc/handload_produce(datum/handload_cartridge/R, btype, turf/T)
 	var/sets = handload_ready()
 	if (sets <= 0 || !R || R.casing_class != casing_class || !T)
@@ -296,6 +303,7 @@
 	return sets
 
 // Gathers every spent cartridge of this size on a tile into the stack.
+/// Collects spent brass casings from turf T for user into the stack. Returns the number taken.
 /obj/item/stack/ammopart/casing/proc/handload_collect_brass(turf/T, mob/user, obj/item/ammo_casing/first = null)
 	if (!T || !casing_class)
 		return 0
@@ -339,6 +347,7 @@
 
 // The casing class a fired cartridge gives back, or null. Only loose spent
 // brass counts, never a round still in a magazine or gun.
+/// Returns the brass class of this spent casing, or null if it is not spent and loose.
 /obj/item/ammo_casing/proc/spent_brass_class()
 	if (BB || !isturf(loc) && !ismob(loc))
 		return null

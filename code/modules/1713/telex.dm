@@ -126,12 +126,15 @@
 /obj/structure/telex/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	civ_attach_cable(O, H)
 
+/// Returns the station name of this telex, or UNNAMED.
 /obj/structure/telex/proc/telex_station_label()
 	return station_name ? station_name : "UNNAMED"
 
+/// Returns TRUE when the telex is anchored and drawing cable power.
 /obj/structure/telex/proc/telex_powered()
 	return !QDELETED(src) && anchored && isturf(loc) && draw_cable_power()
 
+/// Returns TRUE when H is able and close enough to operate the telex.
 /obj/structure/telex/proc/telex_operator_ready(mob/living/human/H)
 	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && get_dist(H, src) <= 1
 
@@ -141,6 +144,7 @@
 		return
 	return ..()
 
+/// Loads the blank paper sheet P into the telex for user. Returns TRUE on success.
 /obj/structure/telex/proc/load_paper(obj/item/weapon/paper/P, mob/user)
 	if (P.type != /obj/item/weapon/paper || length(P.info) || length(P.stamps) || !isnull(P.document_record))
 		to_chat(user, SPAN_WARNING("The telex takes only blank sheets of paper."))
@@ -170,6 +174,7 @@
 		if ("Name Station")
 			name_station(H)
 
+/// Lets H set the telex station name used for answer-back and addressing.
 /obj/structure/telex/proc/name_station(mob/living/human/H)
 	var/new_name = player_input(H, "Station name for answer-back and addressing (up to [TELEX_NAME_LIMIT] letters or digits):", name, station_name, "text", null, TRUE)
 	if (isnull(new_name) || !telex_operator_ready(H))
@@ -181,6 +186,7 @@
 	station_name = new_name
 	to_chat(H, SPAN_NOTICE("This telex now answers back as [station_name]."))
 
+/// Returns the named telex stations anchored on the same line.
 /obj/structure/telex/proc/line_stations()
 	var/list/stations = list()
 	for (var/obj/structure/telex/T in utility_line_stations(src, /obj/structure/telex))
@@ -188,6 +194,7 @@
 			stations += T
 	return stations
 
+/// Tells H the names of the other telex stations on this line.
 /obj/structure/telex/proc/show_directory(mob/living/human/H)
 	if (!telex_powered())
 		to_chat(H, SPAN_WARNING("\The [src] has no power."))
@@ -201,6 +208,7 @@
 		names += T.station_name
 	to_chat(H, SPAN_NOTICE("Stations on this line: [jointext(names, ", ")]."))
 
+/// Lets H compose and send a telex message to another station.
 /obj/structure/telex/proc/send_telex(mob/living/human/H)
 	if (!length(station_name))
 		to_chat(H, SPAN_WARNING("Name this station first, so the far end knows who is calling."))
@@ -286,6 +294,7 @@
 		relays |= R
 	return relays
 
+/// Returns the radio relays near the telex that are on air.
 /obj/structure/telex/proc/telex_line_relays()
 	var/list/relays = list()
 	if (!transfer_bridge || !transfer_bridge.enabled())
@@ -296,6 +305,7 @@
 	return relays
 
 // Queues one envelope per distinct key. Returns the relay names it went through.
+/// Sends the telex message to the destination station through the radio relays.
 /obj/structure/telex/proc/telex_send_radio(mob/living/human/H, destination, message)
 	var/list/via = list()
 	var/list/keys = list()
@@ -351,6 +361,7 @@
 	return printed
 
 // Returns TRUE when this machine printed or held the message.
+/// Receives a telex message, printing it or holding it if there is no paper. Returns FALSE if it could not be taken.
 /obj/structure/telex/proc/receive_telex(from_name, to_name, message)
 	if (!telex_powered() || !length(message))
 		return FALSE
@@ -367,9 +378,11 @@
 	playsound(loc, 'sound/machines/telegraph.ogg', 40)
 	return TRUE
 
+/// Returns the header text for a telex from from_name to to_name.
 /obj/structure/telex/proc/telex_header(from_name, to_name)
 	return "TELEX [from_name] TO [to_name] AT [roundduration2text_days()]: "
 
+/// Prints the telex text on a sheet of paper. Returns FALSE if there is no paper.
 /obj/structure/telex/proc/print_telex(from_name, text)
 	if (paper_sheets <= 0 || !isturf(loc))
 		return FALSE
@@ -384,6 +397,7 @@
 	visible_message(SPAN_NOTICE("\The [src] hammers out a message."))
 	return TRUE
 
+/// Prints the held messages while paper is available.
 /obj/structure/telex/proc/print_held()
 	while (length(held_messages) && paper_sheets > 0)
 		var/text = held_messages[1]

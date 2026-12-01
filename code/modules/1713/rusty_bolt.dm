@@ -9,6 +9,7 @@
 #define RUSTY_BOLT_MAX_LISTENERS 12
 
 // Percent chance that this object picks up one strong nearby broadcast.
+/// Returns the chance that this object has a rusty bolt. 0 by default.
 /obj/proc/rusty_bolt_chance()
 	return 0
 

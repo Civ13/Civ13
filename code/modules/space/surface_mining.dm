@@ -34,6 +34,7 @@
 		/obj/item/stack/ore/sulphur = 1,
 	)
 
+/// Returns the ore type the drill produces here, from the turf's ore table if it has one.
 /obj/structure/drill/proc/drill_ore()
 	var/turf/T = get_turf(src)
 	var/list/table = T ? T.drill_ore_table() : null
@@ -65,10 +66,12 @@
 	..()
 	to_chat(user, SPAN_NOTICE("Water: [round(reagents ? reagents.total_volume : 0)]/[max_capacity] units. [powersource ? "It is cabled." : "Run a cable to it to power it."]"))
 
+/// Returns TRUE when the melter can draw cable power.
 /obj/structure/reagent_dispensers/ice_melter/proc/has_power()
 	return draw_cable_power()
 
 // Melts as much of the ice stack as fits; returns how many pieces it took.
+/// Melts ice stack I into water in the tank. Returns how many pieces were used.
 /obj/structure/reagent_dispensers/ice_melter/proc/melt_ice(obj/item/stack/ore/ice/I)
 	if (!istype(I) || !reagents || !has_power())
 		return 0
@@ -100,6 +103,7 @@
 	return ..()
 
 // The electrolyser melts ice for itself, at the same rate.
+/// Melts ice stack I into the electrolyser's water. Returns how many pieces were used.
 /obj/structure/life_support/electrolyser/proc/melt_ice(obj/item/stack/ore/ice/I)
 	if (!istype(I))
 		return 0

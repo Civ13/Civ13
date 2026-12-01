@@ -53,6 +53,7 @@
 		return null
 	return sanitize(copytext(text, 1, SHEET_MUSIC_TITLE_MAX + 1), SHEET_MUSIC_TITLE_MAX)
 
+/// Sets the sheet's title, composer, tempo and lines of music, and renames it.
 /obj/item/sheet_music/proc/set_music(title, composer, tempo, list/lines)
 	music_title = sheet_music_clean_title(title) || "Untitled"
 	music_composer = composer

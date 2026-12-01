@@ -399,16 +399,20 @@
 
 // ---- The sheet ----
 
+/// Returns the airship design stored on this sheet, or null if it is blank.
 /obj/item/ship_draught/proc/air_draught()
 	return draught_code ? air_draught_from_code(draught_code) : null
 
+/// Returns TRUE when the sheet holds an airship design.
 /obj/item/ship_draught/proc/air_draught_kind()
 	return draught_code && design_code_kind(draught_code) == "AIR"
 
+/// Stores airship design D on the sheet and renames the sheet after it.
 /obj/item/ship_draught/proc/take_air(datum/air_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "airship sheet ([D.name])" : initial(name)
 
+/// Shows H a menu to draw on, export or import the sheet's airship design D.
 /obj/item/ship_draught/proc/air_sheet_menu(mob/living/human/H, datum/air_draught/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")
@@ -513,6 +517,7 @@
 	return null
 
 // "Draw her lines" at the helm: a blank sheet in hand becomes her sheet.
+/// Has H draw the airship's lines onto a blank sheet of paper they hold.
 /obj/structure/airship_helm/proc/draw_air_lines(mob/living/human/H)
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))

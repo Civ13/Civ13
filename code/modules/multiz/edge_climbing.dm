@@ -266,6 +266,7 @@
 		return null
 	return list(lower, upper)
 
+/// Tries to stand the ladder at atom A for user. Returns TRUE when it was handled.
 /obj/item/weapon/hole_ladder/proc/try_stand_ladder(atom/A, mob/user)
 	var/turf/T = get_turf(A)
 	var/turf/here = get_turf(user)

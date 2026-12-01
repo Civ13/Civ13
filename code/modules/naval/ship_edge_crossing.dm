@@ -128,6 +128,7 @@
 // ---------------------------------------------------------------- leaving
 
 // Why she cannot sail over this edge now, or null.
+/// Returns why H cannot sail over the edge of the chart along route, or null.
 /obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)
 	if (!islist(route))
 		return "Nothing lies beyond this edge of the chart."
@@ -150,6 +151,7 @@
 
 // Open water is no place for a raft: a mast or a running engine, and a sailor
 // aboard and awake (one is enough). Why she cannot put out into it, or null.
+/// Returns why the ship is not fit to sail the open sea, or null when she is.
 /obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()
 	craft.fit_drives()
 	if (craft.max_speed() < VESSEL_SPEED_SLOW)
@@ -161,6 +163,7 @@
 // Round the world in an ocean whose west and east edges join: she comes out
 // on the other side of this same sea at the matching place. Why she could
 // not, or null.
+/// Moves the ship to the far side of the chart edge along route. Returns an error string on failure.
 /obj/structure/hull_tiller/proc/sea_edge_wrap(list/route)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B))
@@ -174,6 +177,7 @@
 	craft.crew_message(SPAN_NOTICE("The [craft.name] sails on round the world, and the [route[2]] of the [sea_edge_place(route[1])] opens ahead."))
 	return null
 
+/// Continues the ship past the edge of the chart for H when allowed.
 /obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null

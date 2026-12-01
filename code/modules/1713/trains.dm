@@ -31,10 +31,12 @@
 
 // The directions this piece of track leads to from its tile. Laying track
 // (track_laying.dm) and train routing (rail_target) read the shape from here.
+/// Returns the list of directions this rail piece leads out to.
 /obj/structure/rails/proc/exits()
 	return list(dir, OPPOSITE_DIR(dir))
 
 // Whether a train may enter this tile heading that way: a leg points back.
+/// Returns TRUE when a train moving in heading can enter this rail piece.
 /obj/structure/rails/proc/accepts(heading)
 	return (OPPOSITE_DIR(heading) in exits())
 
@@ -93,6 +95,7 @@
 	. = ..()
 	update_turn_dir()
 
+/// Updates the turn direction of this curved rail from its direction and side.
 /obj/structure/rails/turn/proc/update_turn_dir()
 	if (!(dir in cardinal))
 		turn_dir = null
@@ -128,11 +131,13 @@
 	return ..() || get_step(src, OPPOSITE_DIR(heading)) == branch_turf()
 
 // The tile beside the switcher that its split route shifts a car onto.
+/// Returns the turf the branch of this switch leads to.
 /obj/structure/rails/split/switcher/proc/branch_turf()
 	return get_step(src, turn(dir, sw_direction == "right" ? -90 : 90))
 
 // Plain track beside a switcher draws its branch (regular/update_icon), so it
 // is redrawn whenever a switcher comes, turns or goes.
+/// Redraws the regular rails next to this switch.
 /obj/structure/rails/split/switcher/proc/redraw_neighbours()
 	for (var/d in cardinal)
 		for (var/obj/structure/rails/regular/R in get_step(src, d))
@@ -167,6 +172,7 @@
 	return cardinal.Copy()
 
 // Turns the platform and the wagons on it by angle (90 is a quarter to the left).
+/// Rotates the platform and the cars on it by angle, for user. Returns FALSE when user is not a human.
 /obj/structure/rails/rotate/proc/rotate_platform(mob/user, angle)
 	if (!istype(user, /mob/living/human))
 		return FALSE
@@ -213,6 +219,7 @@
 		icon_state = "lever_pulled"
 
 // Sets the switches this lever works. TRUE when it moved.
+/// Throws the lever and the switches near it to state. Returns FALSE when it was already in that state.
 /obj/structure/train_lever/proc/throw_switch(state)
 	if (switched == state)
 		return FALSE
@@ -289,19 +296,23 @@
 	return FALSE
 
 // Couples or uncouples this car and the one ahead of it in its train.
+/// Has user couple the front end of this car. Returns the result of the coupling.
 /obj/structure/trains/proc/hitch_front(mob/user)
 	return couple_end(TRUE, user)
 
 // The same from the rear end, for the car behind.
+/// Has user couple the rear end of this car. Returns the result of the coupling.
 /obj/structure/trains/proc/hitch_rear(mob/user)
 	return couple_end(FALSE, user)
 
 // The way this car travels when its train runs forward. A car stands facing
 // its own front (dir); one coupled in back to front is reversed and runs
 // tail first.
+/// Returns the direction this car travels in, taking into account whether it is reversed.
 /obj/structure/trains/proc/train_heading()
 	return reversed ? OPPOSITE_DIR(dir) : dir
 
+/// Returns TRUE when a locomotive in this train is driving.
 /obj/structure/trains/proc/train_is_driving()
 	for (var/obj/structure/trains/locomotive/L in train_consist_list(train_head()))
 		if (L.driving)
@@ -310,6 +321,7 @@
 
 // Turns the train's order round without moving anything: its last car becomes
 // its front, and every car now runs the other way. Cars keep facing as they do.
+/// Reverses the order of the train, turning every car round.
 /obj/structure/trains/proc/reverse_train()
 	var/list/cars = train_consist_list(train_head())
 	for (var/i in 1 to cars.len)
@@ -320,6 +332,7 @@
 // Keeps the train's order the way most of its engines face, or most of its
 // cars when the engines do not settle it: a train whose cars mostly run tail
 // first is the same train counted from its other end.
+/// Settles the order of the train, reversing it when most cars are turned round.
 /obj/structure/trains/proc/settle_train_order()
 	var/list/cars = train_consist_list(train_head())
 	var/turned = 0
@@ -343,6 +356,7 @@
 // front of its train. Any two ends couple, whichever way the cars face; when
 // two fronts or two rears meet, one train is counted from its other end. The
 // sections of one car or engine stay hitched to each other.
+/// Uncouples or couples the car at the front (ahead) or rear end for user. Returns FALSE when it cannot.
 /obj/structure/trains/proc/couple_end(ahead, mob/user)
 	var/obj/structure/trains/other = ahead ? lead_car() : connected
 	if (other)
@@ -394,6 +408,7 @@
 // its train) and the free end of TR that meets it (their_front likewise).
 // When two fronts or two rears meet, the train that is not being driven is
 // counted from its other end. FALSE when both are being driven.
+/// Joins this train to the train TR at the given ends, turning one round when needed. Returns FALSE when both are driving.
 /obj/structure/trains/proc/join_trains(ahead, obj/structure/trains/TR, their_front)
 	var/mine_front = ahead
 	if (their_front == mine_front)
@@ -414,6 +429,7 @@
 
 // Connections point to the following wagon. Reject both a new cycle and an
 // already malformed chain before attaching it to another car.
+/// Returns TRUE when this car can be connected to leader without making a loop.
 /obj/structure/trains/proc/can_connect_to(obj/structure/trains/leader)
 	var/list/seen = list(leader)
 	var/obj/structure/trains/car = src
@@ -424,6 +440,7 @@
 		car = car.connected
 	return TRUE
 
+/// Checks that the connected car is still within range, dropping the link when not. Returns TRUE when it is.
 /obj/structure/trains/proc/check_connections()
 	if (!connected)
 		return FALSE
@@ -524,6 +541,7 @@ var/global/train_solo_move = FALSE
 
 // Where a car standing here goes next when it rolls towards mdir:
 // list(target turf, facing after the step), or null at the end of the track.
+/// Returns the route of the next rail tile for movement in direction mdir.
 /obj/structure/trains/proc/rail_target(mdir)
 	return train_rail_target_from(get_turf(src), mdir)
 
@@ -575,6 +593,7 @@ var/global/train_solo_move = FALSE
 
 // How hard this car hits what is in front of it: 1 is the old fixed blow.
 // A locomotive scales it with its speed and the weight behind it.
+/// Returns how hard this car hits in a collision. Returns 1 by default.
 /obj/structure/trains/proc/collision_impact()
 	return 1
 
@@ -584,6 +603,7 @@ var/global/train_solo_move = FALSE
 #define TRAIN_RAM_HULL_PER_FORCE 20
 
 // Hits whatever stands on tgtt. TRUE when the train must stop there.
+/// Handles this car hitting the cars on turf tgtt heading fdir with the given impact: crashes, shoves or buffers up. Returns TRUE when something was hit.
 /obj/structure/trains/proc/rail_hit(turf/tgtt, fdir, impact = null)
 	if (isnull(impact))
 		impact = collision_impact()
@@ -671,6 +691,7 @@ var/global/train_solo_move = FALSE
 
 // impact, driven: set by an engine further back that pushes this car at the
 // head of its train; the engine burns its own fuel and lends its weight.
+/// Moves the car along the rails by one step on its route. Returns FALSE when it did not move.
 /obj/structure/trains/proc/process_rail_movement(impact = null, driven = FALSE, list/route = null)
 	if (!automovement)
 		return FALSE
@@ -715,6 +736,7 @@ var/global/train_solo_move = FALSE
 	return TRUE
 
 // What this car weighs with its load, for the locomotive's pull.
+/// Returns the weight of the car with what it carries and who stands on it.
 /obj/structure/trains/proc/car_load_weight()
 	var/w = train_weight + transporting.len * 0.4
 	for (var/mob/living/L in loc)
@@ -723,6 +745,7 @@ var/global/train_solo_move = FALSE
 
 // Whether this car may roll onto the next tile towards mdir: a rail there
 // must lead back the way the car comes (accepts()).
+/// Returns TRUE when a rail piece ahead in mdir would accept this car.
 /obj/structure/trains/proc/rail_canmove(mdir=dir)
 	var/turf/tgtt = get_step(src,mdir)
 	if (!tgtt)
@@ -990,6 +1013,7 @@ var/global/train_solo_move = FALSE
 	E.work_control(choice, user)
 
 // The controls worked from a station: "all" on an engine with one place.
+/// Returns the list of controls available at the cab station.
 /obj/structure/trains/locomotive/proc/station_controls(station)
 	var/list/choices = list()
 	if (station == "all" || station == "fire")
@@ -1004,6 +1028,7 @@ var/global/train_solo_move = FALSE
 	return choices
 
 // Works one control for user, who stands at a station that has it.
+/// Carries out the control choice chosen by user at their cab station.
 /obj/structure/trains/locomotive/proc/work_control(choice, mob/user)
 	if (!(choice in station_controls(cab_station(user))))
 		return
@@ -1080,57 +1105,71 @@ var/global/train_solo_move = FALSE
 	locomotive()
 	cab_hud_poke(TRUE)
 
+/// Returns the text summarizing engine state, throttle, reverser and brakes.
 /obj/structure/trains/locomotive/proc/control_summary()
 	var/where = reverser > 0 ? "forward" : "backward"
 	var/pinned = train_handbrakes()
 	return "[state_text()] Throttle notch [throttle] of [LOCO_NOTCHES], reverser [where][braking ? ", engine brake on" : ""][pinned ? ", [pinned] handbrake\s on in the train" : ""]. [speed_text()].[night_text()] [sand_text()]"
 
+/// Returns the text for the engine state, running or stopped.
 /obj/structure/trains/locomotive/proc/state_text()
 	return "Engine [on ? "running" : "stopped"]."
 
+/// Shows the message for user starting the locomotive.
 /obj/structure/trains/locomotive/proc/started(mob/user)
 	visible_message("[user] starts \the [src].", "You start \the [src].")
 
+/// Shows the message for user stopping the locomotive engine.
 /obj/structure/trains/locomotive/proc/stopped(mob/user)
 	visible_message("[user] stops \the [src]'s engine.", "You stop the engine. The train will roll on until it slows or you brake.")
 
 // Why the engine cannot be started just now, or null.
+/// Returns text saying why the engine cannot start. Returns null by default.
 /obj/structure/trains/locomotive/proc/start_problem()
 	return null
 
 // More choices for the controls menu, and what they do. handle_control()
 // returns TRUE when a control was worked.
+/// Returns the extra control choices of this locomotive type. Returns an empty list by default.
 /obj/structure/trains/locomotive/proc/extra_controls()
 	return list()
 
+/// Handles a control choice specific to this locomotive type. Returns FALSE by default.
 /obj/structure/trains/locomotive/proc/handle_control(choice, mob/user)
 	return FALSE
 
 // Steam engines (below): the share of its power the boiler can give, the
 // boiler's slow changes by the clock, and what each tile of work takes.
+/// Returns the power factor of the steam, 1 by default.
 /obj/structure/trains/locomotive/proc/steam_factor()
 	return 1
 
+/// Hook for updating the boiler over time. Does nothing by default.
 /obj/structure/trains/locomotive/proc/boiler_tick()
 	return
 
 // What the driver is told when steam_factor() gives nothing to pull with.
+/// Returns the text shown when the engine lacks the power to pull.
 /obj/structure/trains/locomotive/proc/no_power_text()
 	return "There is not enough steam yet. Wait for the pressure to rise."
 
 // The drive loop has ended and the train stands (train_electric.dm).
+/// Hook called when driving ends. Does nothing by default.
 /obj/structure/trains/locomotive/proc/drive_ended()
 	return
 
+/// Hook for using steam over tiles of travel. Does nothing by default.
 /obj/structure/trains/locomotive/proc/steam_use(notch, weight, tiles = 1)
 	return
 
+/// Returns the text for the speed of the locomotive.
 /obj/structure/trains/locomotive/proc/speed_text()
 	if (rail_speed <= 0)
 		return "Standing"
 	return "Rolling at about [round(rail_speed * 3.6 * 10)] km/h"
 
 // Starts the drive loop if anything asks the train to move.
+/// Starts driving the train when this engine has the throttle open and no other engine already sets the pace.
 /obj/structure/trains/locomotive/proc/locomotive()
 	if (driving || (!on || throttle <= 0) && rail_speed <= 0)
 		return
@@ -1145,6 +1184,7 @@ var/global/train_solo_move = FALSE
 
 // The car hitched in front of this one, if any. It is nearly always on the
 // next tile; a link may stretch to two tiles.
+/// Returns the car coupled ahead of this one, or null.
 /obj/structure/trains/proc/lead_car()
 	for (var/d in cardinal)
 		for (var/obj/structure/trains/TR in get_step(src, d))
@@ -1156,6 +1196,7 @@ var/global/train_solo_move = FALSE
 	return null
 
 // The front car of the train this car is hitched into.
+/// Returns the leading car of the train this car belongs to.
 /obj/structure/trains/proc/train_head()
 	var/obj/structure/trains/car = src
 	var/list/seen = list(src)
@@ -1168,17 +1209,20 @@ var/global/train_solo_move = FALSE
 	return car
 
 // The engine this car is a section of, if any (train_locomotives.dm).
+/// Returns the engine this car is part of. Returns null by default.
 /obj/structure/trains/proc/unit_engine()
 	return null
 
 // The reverser is the engine's own: forward is the way the engine faces. This
 // is the way the train then runs: 1 towards its front car, -1 towards its last.
+/// Returns the direction of travel of the locomotive along its train, forward or backward, from its reverser.
 /obj/structure/trains/locomotive/proc/train_way()
 	return reversed ? -reverser : reverser
 
 // What leads the train decides how fast it may go: an engine running
 // forward, an engine running bunker first, or cars pushed with nobody at the
 // front to see the line. A running helper engine at the front counts.
+/// Returns the speed factor from which cab leads the train, lower when that cab is unmanned.
 /obj/structure/trains/locomotive/proc/leading_factor(list/cars)
 	if (!cars || !cars.len)
 		return 1
@@ -1194,6 +1238,7 @@ var/global/train_solo_move = FALSE
 		return ahead ? 1 : 0.75
 	return 0.5
 
+/// Recomputes the consist of the train: head, tail, weight, power and brakes, from the cars.
 /obj/structure/trains/locomotive/proc/refresh_consist(steps_since = 0)
 	drive_head = train_head()
 	var/list/cars = train_consist_list(drive_head)
@@ -1241,16 +1286,20 @@ var/global/train_solo_move = FALSE
 				L.tender_top_up()
 
 // The notch as a share of full throttle.
+/// Returns the share of full power the throttle notch gives.
 /obj/structure/trains/locomotive/proc/throttle_share()
 	return throttle / LOCO_NOTCHES
 
+/// Returns TRUE when the engine is broken down or derailed.
 /obj/structure/trains/locomotive/proc/engine_disabled()
 	return broken_down || derailed
 
 // 0 when the engine pulls its rated load or more; below 1 it is overloaded.
+/// Returns the ratio of consist power to the weight to drag.
 /obj/structure/trains/locomotive/proc/pull_ratio()
 	return consist_power / max(1, drag_weight())
 
+/// Returns the speed the locomotive cruises at from its throttle, power and conditions, or 0 when not running.
 /obj/structure/trains/locomotive/proc/cruise_speed()
 	if (!on || throttle <= 0 || engine_disabled())
 		return 0
@@ -1317,6 +1366,7 @@ var/global/train_solo_move = FALSE
 		return min(top, train_speed_gain(speed, -loss))
 	return max(target, speed - loss * train_step_seconds(speed))
 
+/// Starts the driving loop of the locomotive, setting up the consist and the lineside watch.
 /obj/structure/trains/locomotive/proc/drive()
 	if (driving)
 		return
@@ -1463,6 +1513,7 @@ var/global/train_solo_move = FALSE
 
 // Forward: the front car of the train leads. When that is not this engine,
 // the engine pushes it, burning its own fuel.
+/// Moves the whole train forward one step along route, burning fuel or stalling the engine. Returns whether it moved.
 /obj/structure/trains/locomotive/proc/process_rail_forward(list/route = null)
 	var/obj/structure/trains/head = drive_head
 	if (!head || head == src || QDELETED(head) || !isturf(head.loc))
@@ -1479,11 +1530,13 @@ var/global/train_solo_move = FALSE
 	if (!.)
 		automovement = FALSE
 
+/// Returns the list of cars of the train this locomotive drives, in order.
 /obj/structure/trains/locomotive/proc/reverse_consist()
 	return train_consist_list((drive_head && !QDELETED(drive_head)) ? drive_head : src)
 
 // Backing up: the rearmost car leads and each car takes the place of the one
 // behind it, the same way a forward step works from the front.
+/// Moves the train backward one step along route with the given cars. Returns whether it moved.
 /obj/structure/trains/locomotive/proc/process_rail_reverse(list/route = null, list/cars = null)
 	if (!automovement)
 		return FALSE
@@ -1546,15 +1599,18 @@ var/global/train_solo_move = FALSE
 
 // Fuel used for one tile: idling costs little, a full throttle on a heavy
 // train costs most. About a hundred tiles a firebox at full load.
+/// Returns the fuel burnt per tile at the throttle notch and the weight hauled.
 /obj/structure/trains/locomotive/proc/fuel_per_tile(notch, weight)
 	return 0.25 + 0.75 * (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
 
+/// Burns fuel for one tile of travel and uses steam.
 /obj/structure/trains/locomotive/proc/burn_fuel()
 	if (!max_fuel)
 		return
 	fuel = max(0, fuel - fuel_per_tile(throttle, consist_weight))
 	steam_use(throttle, consist_weight)
 
+/// Stalls the engine: switches it off and drops the throttle to zero.
 /obj/structure/trains/locomotive/proc/stall()
 	if (!on)
 		return
@@ -1564,9 +1620,11 @@ var/global/train_solo_move = FALSE
 	update_icon()
 
 // Fuel worth of one unit of this item in the firebox; 0 when it does not burn here.
+/// Returns how much fuel the item I is worth as fuel. Returns 0 by default.
 /obj/structure/trains/locomotive/proc/fuel_value(obj/item/I)
 	return 0
 
+/// Sets the step time of the train from its rail speed and returns it.
 /obj/structure/trains/locomotive/proc/set_speed()
 	train_speed = rail_speed > 0 ? round(10 / rail_speed, 0.1) : max_train_speed
 	return train_speed
@@ -1628,6 +1686,7 @@ var/global/train_solo_move = FALSE
 	return steam_fuel_value(I)
 
 // How well the fire steams: a firebox under half full makes less.
+/// Returns the power factor of the fire from its fuel, clinker and scale.
 /obj/structure/trains/locomotive/coal/proc/fire_factor()
 	return (max_fuel ? min(1, fuel / (0.5 * max_fuel)) : 1) * clinker_factor() * scale_factor()
 
@@ -1687,6 +1746,7 @@ var/global/train_solo_move = FALSE
 // The boiler ran dry over a lit fire: the fusible plug melts and the steam
 // puts the fire out. Nothing worse happens, but the engine is dead until a
 // new plug is fitted.
+/// Lets go of the fusible plug, putting out the fire and emptying the boiler.
 /obj/structure/trains/locomotive/coal/proc/drop_plug()
 	if (plug_dropped)
 		return
@@ -1736,9 +1796,11 @@ var/global/train_solo_move = FALSE
 
 // Water goes in from a bucket or any open vessel: a cold boiler is filled
 // first, then the tank.
+/// Returns TRUE when W is an open container holding water.
 /obj/structure/trains/locomotive/coal/proc/takes_water(obj/item/W)
 	return istype(W, /obj/item/weapon/reagent_containers) && W.reagents && W.is_open_container() && W.reagents.has_reagent("water")
 
+/// Adds up to amount of water to the boiler and tank. Returns how much was taken.
 /obj/structure/trains/locomotive/coal/proc/add_water(amount)
 	var/used = 0
 	if (pressure < BOILER_INJECTOR_PRESSURE && !plug_dropped)

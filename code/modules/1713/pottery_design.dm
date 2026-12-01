@@ -187,6 +187,7 @@ var/global/list/pottery_band_cache = list()
 			to_chat(user, SPAN_NOTICE(glaze ? "You dip it in [glaze]." : "You leave it bare."))
 	update_icon()
 
+/// Lets user paint the decorative band of the vessel on a canvas.
 /obj/item/weapon/clay/vessel/proc/paint_band(mob/user)
 	if (band_canvas && !QDELETED(band_canvas) && band_canvas.editing && band_canvas.editing != user)
 		to_chat(user, SPAN_WARNING("[band_canvas.editing] is already painting it."))
@@ -212,6 +213,7 @@ var/global/list/pottery_band_cache = list()
 		band_canvas = null
 
 // A pile of unfired bricks fires into a pile (clay blocks yield two each).
+/// Creates the fired result of the clay at where, scaled by amount for loose piles.
 /obj/item/weapon/clay/proc/fired_result(atom/where)
 	if (loose_pile_max)
 		return loose_pile_spawn(result, where, amount * fired_yield)
@@ -281,6 +283,7 @@ var/global/list/pottery_band_cache = list()
 /obj/item/weapon/reagent_containers/food/drinks/clay/designed/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Sets the vessel's shape, glaze, band palette, band data and maker, then updates its volume and icon.
 /obj/item/weapon/reagent_containers/food/drinks/clay/designed/proc/set_design(new_shape, new_glaze, new_palette, new_data, new_by)
 	shape = pottery_shapes[new_shape] ? new_shape : "jar"
 	glaze = pottery_glazes[new_glaze] ? new_glaze : null
@@ -313,6 +316,7 @@ var/global/list/pottery_band_cache = list()
 		to_chat(user, text)
 
 // Glazed or painted, set down in a room, it is a piece of art.
+/// Returns a true value when the vessel has a glaze or a painted band.
 /obj/item/weapon/reagent_containers/food/drinks/clay/designed/proc/decorated()
 	return glaze || band_data
 

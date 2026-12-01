@@ -40,17 +40,21 @@
 /obj/structure/wild/tree/live_tree/var/tmp/sap_tapped_at = null // world.time of the last tap
 
 // Plain broadleaf trees only: not pines, willows or dead trees.
+/// Returns TRUE when this tree is a living, healthy kind that can be tapped for sap.
 /obj/structure/wild/tree/live_tree/proc/sap_tree()
 	return (type == /obj/structure/wild/tree/live_tree || type == /obj/structure/wild/tree/live_tree/snow) && health > 0 && radiation < 15
 
+/// Returns TRUE when the climate here suits sap tapping.
 /obj/structure/wild/tree/live_tree/proc/sap_climate_ok()
 	var/turf/T = get_turf(src)
 	return T && (ecology_outdoor_climate(T) in sap_climates())
 
+/// Returns TRUE when the tree was tapped recently and is still recovering.
 /obj/structure/wild/tree/live_tree/proc/sap_bled_out()
 	return !isnull(sap_tapped_at) && world.time < sap_tapped_at + SAP_TAP_WAIT
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Waits while H taps the tree. Returns TRUE if not interrupted.
 /obj/structure/wild/tree/live_tree/proc/sap_tap_wait(mob/living/human/H)
 	return do_after(H, SAP_TAP_TIME, src)
 

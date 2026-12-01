@@ -116,6 +116,7 @@
 // Called by the distiller when a run finishes. Returns TRUE when it handled
 // the run (refined, or refused and kept the input), FALSE for ordinary
 // distilling.
+/// Refines the largest reagent in the distillery into its product if H knows the research. Returns TRUE when a product collects.
 /obj/structure/lab_distillery/proc/drug_refine(largest, mob/living/human/H)
 	var/list/table = drug_refining_table()
 	var/list/entry = table[largest]

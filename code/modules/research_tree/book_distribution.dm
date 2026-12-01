@@ -43,6 +43,7 @@
 	return TRUE
 
 // The source stays in hand, avoiding the legacy press's null-location slots.
+/// Prints a copy of recipe manual B onto the blank paper held by H at the press.
 /obj/structure/printingpress/proc/print_recipe_manual(obj/item/weapon/book/node_book/B, mob/living/human/H)
 	var/obj/item/weapon/paper/paper = H ? H.get_inactive_hand() : null
 	if(copying || !recipe_book_actor_valid(H) || !Adjacent(H) || !recipe_held(H, B) || !recipe_held(H, paper) || !recipe_blank_paper(paper) || !valid_recipe_node_id(B.node_id)) return FALSE
@@ -148,6 +149,7 @@
 	qdel(B)
 
 // Binding manuals together keeps the notes written in them.
+/// Copies the written pages and author of other into this book.
 /obj/item/weapon/book/proc/take_notes_from(obj/item/weapon/book/other)
 	if(!other || other == src)
 		return
@@ -182,6 +184,7 @@
 	restock_remaining = isnum(restock_remaining) ? clamp(restock_remaining, 0, RECIPE_CACHE_RESTOCK) : RECIPE_CACHE_RESTOCK
 	restock_checked_at = world.time
 
+/// Gives H a recipe manual from the cache if it has restocked, or returns null.
 /obj/structure/recipe_book_cache/proc/claim_manual(mob/living/human/H)
 	if(!recipe_book_actor_valid(H) || !Adjacent(H)) return null
 	var/passed = max(0, world.time - restock_checked_at)

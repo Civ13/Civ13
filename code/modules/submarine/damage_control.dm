@@ -14,6 +14,7 @@
 	w_class = ITEM_SIZE_NORMAL
 	flammable = TRUE
 
+/// Uses the kit to shore a breached hull turf T for user. Returns TRUE when it was used up.
 /obj/item/weapon/shoring_kit/proc/use_on_hull(turf/wall/sub_hull/T, mob/user)
 	if (!T.breached)
 		to_chat(user, SPAN_NOTICE("The hull is not breached here."))
@@ -28,6 +29,7 @@
 	qdel(src)
 	return TRUE
 
+/// Uses the kit to wedge the seals of bulkhead B shut for user. Returns TRUE when it was used up.
 /obj/item/weapon/shoring_kit/proc/use_on_bulkhead(turf/wall/sub_bulkhead/B, mob/user)
 	if (B.watertight)
 		to_chat(user, SPAN_NOTICE("The bulkhead seals are holding."))

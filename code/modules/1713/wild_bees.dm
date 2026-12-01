@@ -95,6 +95,7 @@ var/global/list/wild_bee_nests = list()
 		desc = "Honeybees stream in and out of a hollow in the trunk. Most of the comb has been torn out."
 
 // Sits on the trunk of the tree on its tile.
+/// Positions the nest sprite on the trunk of tree W so it stands at the trunk's base and centre.
 /obj/structure/wild_bee_nest/proc/fit_to_tree(obj/structure/wild/W)
 	if (!W)
 		return
@@ -103,6 +104,7 @@ var/global/list/wild_bee_nests = list()
 	pixel_x = W.pixel_x + W.trunk_center_x - 15
 	pixel_y = W.pixel_y
 
+/// Returns TRUE while the nest is still calmed by smoke.
 /obj/structure/wild_bee_nest/proc/smoked()
 	return world.time < smoked_until
 
@@ -139,11 +141,13 @@ var/global/list/wild_bee_nests = list()
 		return TRUE
 	return ..()
 
+/// Has user waft smoke into the nest, calming the bees for a while.
 /obj/structure/wild_bee_nest/proc/smoke_out(mob/living/human/user)
 	user.visible_message(SPAN_NOTICE("[user] wafts smoke into \the [src]."), SPAN_NOTICE("You waft smoke into the hollow. The humming drops to a drowsy murmur."))
 	smoked_until = world.time + WILD_BEE_SMOKE_TIME
 
 // Reach in and take one comb. A blade or axe opens the hollow faster.
+/// Lets user reach into the nest and take comb, using a tool if tooled is set. Does nothing if the nest is empty or already being robbed.
 /obj/structure/wild_bee_nest/proc/rob(mob/living/human/user, tooled)
 	if (!occupied)
 		to_chat(user, SPAN_NOTICE("The hollow is empty; the bees have gone."))
@@ -180,6 +184,7 @@ var/global/list/wild_bee_nests = list()
 	update_icon()
 
 // The tree is felled: the nest falls with it and the colony leaves.
+/// Called when the host tree is felled. Drops any comb on the ground, scatters the colony and deletes the nest.
 /obj/structure/wild_bee_nest/proc/tree_felled()
 	var/turf/T = get_turf(src)
 	if (T && occupied)
@@ -234,6 +239,7 @@ var/global/list/wild_bee_nests = list()
 		return TRUE
 	return ..()
 
+/// Lights the smoke bundle from source, announcing it to user, and starts its burn-out timer.
 /obj/item/weapon/smoke_bundle/proc/light(mob/user, atom/source)
 	if (lit)
 		return
@@ -245,10 +251,12 @@ var/global/list/wild_bee_nests = list()
 	burn_generation++
 	addtimer(CALLBACK(src, PROC_REF(burn_timeout), burn_generation), 3 MINUTES)
 
+/// Timer callback that burns the bundle out if it is still lit and generation matches the current burn.
 /obj/item/weapon/smoke_bundle/proc/burn_timeout(generation)
 	if (!QDELETED(src) && lit && generation == burn_generation)
 		burn_out()
 
+/// Burns the smoke bundle down to ash, dropping it from its holder and deleting it.
 /obj/item/weapon/smoke_bundle/proc/burn_out()
 	var/mob/M = loc
 	if (istype(M))
@@ -442,6 +450,7 @@ var/global/list/wild_bee_nests = list()
 		return TRUE
 	return ..()
 
+/// Melts the crushed comb over a flame source held by user, turning it into a cake of beeswax.
 /obj/item/weapon/crushed_comb/proc/render(mob/user, atom/source)
 	to_chat(user, SPAN_NOTICE("You hold \the [src] over \the [source] and let the wax melt and run together..."))
 	if (!do_after(user, 40, source) || QDELETED(src) || !isflamesource(source))

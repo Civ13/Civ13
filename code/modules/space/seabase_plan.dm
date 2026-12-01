@@ -240,16 +240,20 @@
 
 // ---- The sheet ----
 
+/// Returns the seabase plan drawn on this sheet, or null.
 /obj/item/ship_draught/proc/seabase_plan()
 	return draught_code ? seabase_plan_from_code(draught_code) : null
 
+/// Returns TRUE when this sheet holds a seabase drawing.
 /obj/item/ship_draught/proc/seabase_plan_kind()
 	return draught_code && design_code_kind(draught_code) == "SEABASE"
 
+/// Stores the seabase plan D on this sheet and renames it, or clears it when D is null.
 /obj/item/ship_draught/proc/take_seabase(datum/seabase_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "base plan ([D.name])" : initial(name)
 
+/// Shows H the sheet's menu to draw on it, export it or import a plan.
 /obj/item/ship_draught/proc/seabase_sheet_menu(mob/living/human/H, datum/seabase_plan/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")

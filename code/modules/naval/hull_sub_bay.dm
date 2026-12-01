@@ -25,10 +25,12 @@
 	not_movable = TRUE
 	flammable = FALSE
 
+/// Returns the hull ledger of the craft this bay is aboard, or null.
 /obj/structure/hull_sub_bay/proc/ledger()
 	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
 	return (L && L.craft) ? L : null
 
+/// Returns TRUE when the craft carrying this bay is dived.
 /obj/structure/hull_sub_bay/proc/dived()
 	var/datum/hull_ledger/L = ledger()
 	return L && L.dived
@@ -38,6 +40,7 @@
 	return ledger() ? get_turf(src) : null
 
 // TRUE when a submersible may be put out onto T.
+/// Returns TRUE when turf T is a clear launch spot, below the surface when dived.
 /obj/structure/hull_sub_bay/proc/launch_clear(turf/T, dived)
 	if (!T || T.density || T.iscovered() || craft_at(T))
 		return FALSE
@@ -49,6 +52,7 @@
 	return TRUE
 
 // The nearest clear sea beside her, or null.
+/// Returns a clear launch turf near the bay, or null when none is in range.
 /obj/structure/hull_sub_bay/proc/launch_site_near()
 	var/turf/here = get_turf(src)
 	if (!here || !ledger())

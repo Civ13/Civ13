@@ -12,6 +12,7 @@
 	return istype(T) && (locate(/obj/roof/glass) in T)
 
 // TRUE when the glass roof is what lets this crop grow right now.
+/// Returns TRUE when a greenhouse glass roof lets this plant grow outside its normal season.
 /obj/structure/farming/plant/proc/greenhouse_extends_season()
 	if (vstatic || stage > readyStageMax || istype(src, /obj/structure/farming/plant/tree))
 		return FALSE
@@ -63,6 +64,7 @@
 	powerneeded = 6
 	light_amt = 1
 
+/// Returns TRUE when the grow light is fitted, intact and properly powered.
 /obj/structure/lamp/grow_light/proc/greenhouse_has_power()
 	var/obj/structure/cable/C = powersource
 	return anchored && lamp_inside && !lamp_broken && C && !QDELETED(C) && C.powered && C.currentflow <= C.powerflow && C.power_consumers[src] == powerneeded && (src in C.connections) && cable_reach(C) && !smart_power_cut() && C.reservation_engines_running()
@@ -115,6 +117,7 @@
 		return TRUE
 	return greenhouse_powered_near(T)
 
+/// Returns TRUE when a greenhouse with light and power controls the climate for this plant.
 /obj/structure/farming/plant/proc/greenhouse_controls_climate()
 	if (wild || vstatic || stage > readyStageMax || istype(src, /obj/structure/farming/plant/tree))
 		return FALSE

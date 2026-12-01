@@ -531,16 +531,20 @@
 
 // ---- The sheet ----
 
+/// Returns the rocket plan drawn on this sheet, or null.
 /obj/item/ship_draught/proc/rocket_plan()
 	return draught_code ? rocket_plan_from_code(draught_code) : null
 
+/// Returns TRUE when this sheet holds a rocket drawing.
 /obj/item/ship_draught/proc/rocket_plan_kind()
 	return draught_code && design_code_kind(draught_code) == "ROCKET"
 
+/// Stores the rocket plan D on this sheet and renames it, or clears it when D is null.
 /obj/item/ship_draught/proc/take_rocket(datum/rocket_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "rocket sheet ([D.name])" : initial(name)
 
+/// Shows H the sheet's menu to draw on it, export it or import a plan.
 /obj/item/ship_draught/proc/rocket_sheet_menu(mob/living/human/H, datum/rocket_plan/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")

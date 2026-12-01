@@ -107,6 +107,7 @@
 
 // Recheck on every editor upload: do not commit remotely, during saves, or on
 // a commissioned ship whose crossing record cannot carry this decoration.
+/// Returns TRUE when user may open the floor design on this tile.
 /obj/covers/stone/slab/decorative/terracotta/proc/floor_design_access(mob/user)
 	if (QDELETED(src) || !istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || user.z != z || !user.Adjacent(src))
 		return FALSE
@@ -118,6 +119,7 @@
 
 // Only the artist or staff may remove a finished design. Repainting therefore
 // does not let another player silently overwrite somebody else's work.
+/// Returns TRUE when user, the tile's designer or an admin, may strip the floor design.
 /obj/covers/stone/slab/decorative/terracotta/proc/can_strip_floor_design(mob/user)
 	return (user.ckey && user.ckey == tile_design_author) || user.client?.holder
 

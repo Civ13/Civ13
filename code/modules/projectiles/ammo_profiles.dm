@@ -125,6 +125,7 @@ var/global/list/ammo_profiles_by_id = null
 // rest of the same hit.
 /obj/item/projectile/var/tmp/datum/projectile_impact/impact_result = null
 
+/// Returns the projectile's impact result against L at def_zone, resolving it once and caching it.
 /obj/item/projectile/proc/impact_on(mob/living/L, def_zone)
 	if (!impact_result || impact_result.target != L || impact_result.def_zone != def_zone)
 		impact_result = L.resolve_projectile_impact(src, def_zone)

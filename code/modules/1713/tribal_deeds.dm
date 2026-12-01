@@ -46,6 +46,7 @@
 	carve_deeds(user)
 	return TRUE
 
+/// Has H carve their pending deeds on the pole. Returns FALSE when they have no tribe, the pole belongs to another tribe, or it is full.
 /obj/structure/religious/totem_pole/proc/carve_deeds(mob/living/human/H)
 	if (!H.civilization || H.civilization == "none")
 		to_chat(H, SPAN_WARNING("You belong to no tribe whose deeds this pole could tell."))
@@ -64,6 +65,7 @@
 		return FALSE
 	return add_deeds(H)
 
+/// Carves the pending deeds of H on the pole and records them. Returns how many were carved.
 /obj/structure/religious/totem_pole/proc/add_deeds(mob/living/human/H)
 	if (!length(H.pending_deeds) || (tribe && tribe != H.civilization))
 		return 0

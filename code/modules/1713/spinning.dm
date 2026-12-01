@@ -103,6 +103,7 @@
 	return null
 
 // What one pile of feed weaves into on a hand loom (production.dm).
+/// Returns how much cloth the loom makes from stack W, more for yarn skeins than for other stacks.
 /obj/structure/loom/proc/loom_yield(obj/item/stack/W)
 	return istype(W, /obj/item/stack/yarn) ? CLOTH_PER_SKEIN : 1
 
@@ -140,6 +141,7 @@
 	return key == "busy" || ..()
 
 // Seconds to spin F here.
+/// Returns the time needed to spin the fibre stack F, or 0 if it cannot be spun.
 /obj/structure/spinning/proc/spin_time(obj/item/stack/F)
 	var/list/Y = spinning_yield(F)
 	if (!Y)
@@ -147,6 +149,7 @@
 	return max(1, F.amount * Y[2] / spin_speed)
 
 // Turns the pile into yarn in user's hand. Returns the yarn, or null.
+/// Spins the fibre stack F into yarn and gives it to user. Returns the yarn, or null if F cannot be spun.
 /obj/structure/spinning/proc/spin_pile(obj/item/stack/F, mob/living/human/user)
 	var/list/Y = spinning_yield(F)
 	if (!Y)
@@ -218,6 +221,7 @@
 	return key == "busy" || ..()
 
 // Gins the pile in user's hand. Returns the ginned cotton.
+/// Gins the cotton pile C into ginned cotton, and sometimes yields seeds. Returns the ginned cotton, or null.
 /obj/structure/cotton_gin/proc/gin_pile(obj/item/stack/material/cotton/C, mob/living/human/user)
 	if (!istype(C) || C.amount <= 0)
 		return null

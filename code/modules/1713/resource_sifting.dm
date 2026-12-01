@@ -91,6 +91,7 @@
 	return ..()
 
 // A pan must stay in the user's hands or on the same reachable ground.
+/// Returns TRUE when the pan is still where it started and H can use it.
 /obj/item/kitchen/wood_bowl/proc/panning_tool_available(mob/living/human/H, atom/original_location)
 	return !QDELETED(src) && !QDELETED(H) && loc == original_location && (loc == H ? H.item_is_in_hands(src) : isturf(loc) && Adjacent(H))
 

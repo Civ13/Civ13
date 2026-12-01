@@ -36,25 +36,31 @@
 		return null
 	return word
 
+/// Returns TRUE when the book is written in cipher.
 /obj/item/weapon/book/proc/is_enciphered()
 	return istext(cipher_key) && length(cipher_key) > 0
 
+/// Returns the list of scholar identities who may read the enciphered book.
 /obj/item/weapon/book/proc/cipher_reader_list()
 	return (istext(cipher_readers) && length(cipher_readers)) ? splittext(cipher_readers, "|") : list()
 
+/// Returns TRUE when H may read the book, because it is not in cipher or H is a listed reader.
 /obj/item/weapon/book/proc/can_read_cipher(mob/living/human/H)
 	return !is_enciphered() || (istype(H) && (H.scholar_identity() in cipher_reader_list()))
 
 // Whether the cipher keeps this reader out of the research in the book.
+/// Returns TRUE when the cipher currently stops H from reading the book.
 /obj/item/weapon/book/proc/cipher_blocks(mob/living/human/H)
 	return is_enciphered() && map && map.book_research_enabled() && !can_read_cipher(H)
 
+/// Adds H to the book's list of readers.
 /obj/item/weapon/book/proc/add_cipher_reader(mob/living/human/H)
 	var/list/readers = cipher_reader_list()
 	readers |= H.scholar_identity()
 	cipher_readers = jointext(readers, "|")
 
 // Tells a blocked reader why. Returns TRUE when the cipher is in the way.
+/// Tells H the book is in cipher and returns TRUE when it blocks them from reading.
 /obj/item/weapon/book/proc/cipher_refuses(mob/living/human/H)
 	if (!cipher_blocks(H))
 		return FALSE
@@ -65,6 +71,7 @@
 	return clamp(1 + round(H.scholar_level("mathematics") / 20), 1, CIPHER_MAX_STRENGTH)
 
 // Why H cannot encipher this book right now, or null.
+/// Returns a text explaining why H cannot encipher the book, or null if they can.
 /obj/item/weapon/book/proc/encipher_problem(mob/living/human/H)
 	if (!map || !map.book_research_enabled() || !can_hold_research())
 		return "This book cannot be written in cipher."
@@ -79,6 +86,7 @@
 		return "Hold a pencil or pen to write with."
 	return null
 
+/// Enciphers the book with key by H. Returns TRUE on success.
 /obj/item/weapon/book/proc/encipher_commit(mob/living/human/H, key)
 	key = clean_cipher_key(key)
 	if (!key || encipher_problem(H))
@@ -91,6 +99,7 @@
 	return TRUE
 
 // A correct key word makes the character a reader at once.
+/// Tries word as the cipher key for H, adding them as a reader if correct. Returns TRUE when it works.
 /obj/item/weapon/book/proc/try_cipher_key(mob/living/human/H, word)
 	if (!is_enciphered() || can_read_cipher(H))
 		return FALSE
@@ -100,6 +109,7 @@
 	return TRUE
 
 // A reader writes the book out in plain words again.
+/// Removes the cipher from the book for H, a reader. Returns TRUE on success.
 /obj/item/weapon/book/proc/decipher_commit(mob/living/human/H)
 	if (!is_enciphered() || !can_read_cipher(H))
 		return FALSE
@@ -111,6 +121,7 @@
 
 // ---- Code-breaking ----
 
+/// Returns an assoc list of scholar identity to progress made breaking the cipher.
 /obj/item/weapon/book/proc/cipher_progress_map()
 	var/list/result = list()
 	if (istext(cipher_progress) && length(cipher_progress))
@@ -123,16 +134,19 @@
 				result[copytext(entry, 1, split)] = min(1, fraction)
 	return result
 
+/// Returns the fraction of the cipher H has broken so far.
 /obj/item/weapon/book/proc/cipher_break_fraction(mob/living/human/H)
 	return cipher_progress_map()[H.scholar_identity()] || 0
 
 // Total working time for H to break this cipher: longer for stronger ciphers
 // and for breakers whose mathematics trails the writer's.
+/// Returns the time H needs to break the cipher, from its strength and their mathematics skill.
 /obj/item/weapon/book/proc/cipher_break_time(mob/living/human/H)
 	var/writer = (cipher_strength - 1) * 20 + 10
 	var/breaker = max(5, H.scholar_level("mathematics"))
 	return round(CIPHER_BREAK_TIME * max(1, cipher_strength) * clamp(writer / breaker, 0.5, 3))
 
+/// Returns a text explaining why H cannot work on the cipher, or null if they can.
 /obj/item/weapon/book/proc/break_problem(mob/living/human/H)
 	if (!cipher_blocks(H))
 		return "There is no cipher here to break."
@@ -143,6 +157,7 @@
 	return null
 
 // One sitting of code-breaking has passed. Returns TRUE once the cipher is broken.
+/// Adds worked time to H's progress on breaking the cipher. Returns TRUE when work was done.
 /obj/item/weapon/book/proc/break_commit(mob/living/human/H, worked = CIPHER_BREAK_SITTING)
 	if (break_problem(H))
 		return FALSE
@@ -162,6 +177,7 @@
 
 // ---- The pen menu ----
 
+/// Opens the cipher menu for H to encipher the book or work on breaking it.
 /obj/item/weapon/book/proc/cipher_menu(mob/living/human/H)
 	if (!istype(H) || !map || !map.book_research_enabled() || !can_hold_research() || page_busy)
 		return
@@ -219,6 +235,7 @@
 		to_chat(H, SPAN_NOTICE("You stop for now, [round(cipher_break_fraction(H) * 100)]% of the way through the cipher. Your working stays with the book."))
 
 // A printed or copied book carries the cipher of its original.
+/// Copies the cipher settings of original onto this book, resetting break progress.
 /obj/item/weapon/book/proc/copy_cipher_from(obj/item/weapon/book/original)
 	if (!istype(original))
 		return

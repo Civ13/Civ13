@@ -170,6 +170,7 @@
 /obj/structure/woven_rug/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the woven canvas held in this rug, or null if there is none.
 /obj/structure/woven_rug/proc/held_canvas()
 	return locate(/obj/item/canvas/woven) in contents
 

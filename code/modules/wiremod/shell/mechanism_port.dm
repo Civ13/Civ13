@@ -63,6 +63,7 @@
 		removed.remove_component(port_component, src)
 
 // A signal from the circuit: pull the cords, at most once every two seconds.
+/// Pulls the linked mechanism cords to state, rate limited. Returns TRUE when it pulled.
 /obj/item/circuit_shell/mechanism_port/proc/circuit_pull(state)
 	if (!isturf(loc) || world.time < next_pull)
 		return FALSE
@@ -71,6 +72,7 @@
 	return TRUE
 
 // A cord tied to the port was pulled.
+/// Called when a cord is pulled to state. Returns TRUE when the circuit's port component was told.
 /obj/item/circuit_shell/mechanism_port/proc/cord_pulled(state)
 	if (!isturf(loc) || !circuit || !port_component || port_component.parent != circuit)
 		return FALSE
@@ -98,6 +100,7 @@
 	shell = null
 	return ..()
 
+/// Pulls the cords of the shell, throwing or throwing back as the mode input says.
 /obj/item/circuit_component/mechanism_port/proc/pull_cords(datum/port/input/input)
 	if (!shell || QDELETED(shell))
 		return
@@ -109,6 +112,7 @@
 			state = FALSE
 	shell.circuit_pull(state)
 
+/// Outputs whether the cord was thrown and fires the pulled signal.
 /obj/item/circuit_component/mechanism_port/proc/send_pulled(state)
 	thrown_output.set_output(state != FALSE)
 	pulled_output.set_output(COMPONENT_SIGNAL)

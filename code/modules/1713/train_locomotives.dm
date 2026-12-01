@@ -17,6 +17,7 @@
 	var/tmp/list/roof_images = null // left, centre, right (vehicle_decks.dm)
 
 // TRUE for rolling stock that also covers the tile either side of the track.
+/// Returns TRUE when the body is wide. Returns FALSE by default.
 /obj/structure/trains/proc/wide_body()
 	return FALSE
 
@@ -105,6 +106,7 @@
 /obj/structure/train_part/deck/body/facing(heading)
 	return heading
 
+/// Returns the locomotive engine this body part belongs to, via its own engine or its segment.
 /obj/structure/train_part/deck/body/proc/car_engine()
 	if (engine)
 		return engine
@@ -149,6 +151,7 @@
 	return ..()
 
 // The engine of the locomotive this section belongs to.
+/// Returns the locomotive engine that pulls this car section, found by matching car id, or null.
 /obj/structure/trains/platform/proc/car_engine()
 	var/list/L = layout()
 	if (!L || !L["body"] || !car_id)
@@ -188,10 +191,12 @@
 /////////////////////////////////////////////////////////////////////////////
 // The engine section
 
+/// Returns the car layout data for this locomotive's body kind, or null when it has no body.
 /obj/structure/trains/locomotive/proc/body_layout()
 	return body_kind ? train_car_layout("loco_[body_kind]") : null
 
 // 2: nobody can enter the front section; 0: it is the cab.
+/// Returns the solidity value of the first body segment, or 2 when there is no body layout.
 /obj/structure/trains/locomotive/proc/head_solid()
 	var/list/L = body_layout()
 	if (!L)
@@ -201,6 +206,7 @@
 
 // The section the driver stands in: the engine itself or a section behind it.
 // With two cabs (train_diesel.dm) it is the one user stands at.
+/// Returns the section of the locomotive from which user can work the controls, or null when none.
 /obj/structure/trains/locomotive/proc/control_spot(mob/user)
 	var/list/L = body_layout()
 	if (user && L && L["cab2"] && get_dist(user, src) > 1)
@@ -214,6 +220,7 @@
 			return P
 	return null
 
+/// Returns how many tiles long the locomotive body is.
 /obj/structure/trains/locomotive/proc/body_length()
 	return body_kind ? train_car_length("loco_[body_kind]") : 1
 
@@ -221,6 +228,7 @@
 // crew is a driver and a fireman: the driver's stand on the right (throttle,
 // brake and reverser), the firebox door in the middle (the fire, the shovel
 // and fuel by hand) and the fireman's side on the left (the injector).
+/// Returns a true value when the layout has separate crew stations in the cab.
 /obj/structure/trains/locomotive/proc/has_stations()
 	var/list/L = body_layout()
 	return L && L["stations"]
@@ -228,6 +236,7 @@
 // The station user stands at: "driver", "fire" or "fireman"; "all" for an
 // engine worked from one place; null in a cab with stations when user is not
 // on one of its tiles.
+/// Returns which cab station user stands at (driver, fire or fireman), all when there are no separate stations, or null.
 /obj/structure/trains/locomotive/proc/cab_station(mob/user)
 	if (!has_stations())
 		return "all"
@@ -238,10 +247,12 @@
 	var/i = tiles.Find(user.loc)
 	return i ? list("fireman", "fire", "driver")[i] : null
 
+/// Returns TRUE when user stands where the firebox can be worked.
 /obj/structure/trains/locomotive/proc/at_firebox(mob/user)
 	var/station = cab_station(user)
 	return station == "all" || station == "fire"
 
+/// Returns the examine text prefix for the named cab station.
 /obj/structure/trains/locomotive/proc/station_text(station)
 	switch (station)
 		if ("driver")
@@ -264,12 +275,14 @@
 	if (body_kind)
 		build_body()
 
+/// Deletes the body parts and cached roof images of the locomotive.
 /obj/structure/trains/locomotive/proc/clear_body()
 	for (var/obj/structure/train_part/P in body_parts)
 		qdel(P)
 	body_parts = null
 	roof_images = null
 
+/// Rebuilds the locomotive body from its layout: name, description, icon, and body parts.
 /obj/structure/trains/locomotive/proc/build_body()
 	clear_body()
 	var/list/L = body_layout()
@@ -316,6 +329,7 @@
 			train_roof_segments |= src
 	place_body()
 
+/// Positions the body parts on the tiles the locomotive covers. When plain is set the parts are shifted without animation.
 /obj/structure/trains/locomotive/proc/place_body(plain = FALSE)
 	var/list/tiles = train_platform_tiles(loc, dir)
 	for (var/image/R in roof_images)
@@ -335,6 +349,7 @@
 	return ..()
 
 // What rides in a walk-in cab at the head: atom -> tile 1..3.
+/// Returns the list of things carried on the cab tiles, leaving out what belongs to a section behind on a tight curve.
 /obj/structure/trains/locomotive/proc/cab_cargo(list/tiles)
 	var/list/cargo = list()
 	// On a tight curve a cab side tile is also a tile of a section behind;
@@ -354,6 +369,7 @@
 
 // People standing beside the track where the front of the body arrives are
 // hit like those on the rails, and thrown clear.
+/// Handles mobs on the side tiles as the locomotive moves to newloc facing fdir, shoving or hurting them depending on impact.
 /obj/structure/trains/locomotive/proc/sweep_sides(turf/newloc, fdir)
 	var/list/tiles = train_platform_tiles(newloc, fdir)
 	var/impact = collision_impact()
@@ -410,6 +426,7 @@
 	train_arc_pose(src, body_parts, dir)
 
 // Fuel this engine takes from the hand.
+/// Returns TRUE when the item W is usable as fuel.
 /obj/structure/trains/locomotive/proc/takes_fuel(obj/item/W)
 	return fuel_value(W) > 0
 
@@ -417,6 +434,7 @@
 // Damage: explosions wear a heavy locomotive down instead of destroying it.
 // At zero health the engine dies until it is welded.
 
+/// Applies amount of heavy damage to the locomotive, wrecking it and stopping the engine when health runs out.
 /obj/structure/trains/locomotive/proc/heavy_damage(amount)
 	health = max(0, health - amount)
 	if (health <= 0 && !broken_down)
@@ -427,6 +445,7 @@
 		visible_message(SPAN_DANGER("\The [src] is wrecked and its engine dies!"))
 
 // TRUE when the welder was used on the engine.
+/// Repairs the locomotive with a welder W held by user. Returns TRUE when the item was a welder.
 /obj/structure/trains/locomotive/proc/heavy_weld(obj/item/W, mob/user)
 	if (!is_tool(W, TOOL_WELDER))
 		return FALSE
@@ -441,6 +460,7 @@
 		user.visible_message("[user] welds \the [src].", "You weld \the [src].")
 	return TRUE
 
+/// Prints to user the examine lines about the locomotive's damage, derailment and how it is worked.
 /obj/structure/trains/locomotive/proc/heavy_examine(mob/user)
 	if (broken_down)
 		to_chat(user, SPAN_WARNING("It is wrecked. A welding tool will get it running again."))

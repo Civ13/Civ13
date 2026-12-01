@@ -35,9 +35,11 @@
 	var/way = ""                  // The bearing from the depot, in words.
 	var/done = 0
 
+/// Returns the turf of the job's target spot.
 /obj/craft_contract/land/proc/spot()
 	return locate(spot_x, spot_y, spot_z)
 
+/// Returns the short text describing the job's distance and direction.
 /obj/craft_contract/land/proc/job_text()
 	return "A job [far] tiles [way]."
 
@@ -62,6 +64,7 @@
 	return "[ns][ew]"
 
 // The way to the spot from a tile, in words.
+/// Returns text telling how far and in which direction the spot lies from the given turf.
 /obj/craft_contract/land/proc/way_from(turf/from)
 	var/turf/T = spot()
 	if (!from || !T || from.z != T.z)
@@ -92,6 +95,7 @@
 	return "Lost cargo [far] tiles [way]: find the crate and bring it to this depot."
 
 // The crate, or null when it is gone.
+/// Returns the salvage crate for this cargo job, or null when it is gone.
 /obj/craft_contract/land/cargo/proc/crate()
 	for (var/obj/structure/closet/crate/K in depot_cargo)
 		if (K.salvage_of == contract_id && !QDELETED(K))
@@ -126,6 +130,7 @@ var/global/list/depot_cargo = list()
 	depot_guides -= src
 	return ..()
 
+/// Returns the land job this guide points to, or null.
 /obj/item/depot_guide/proc/job()
 	var/obj/craft_contract/land/J = craft_contract_by_id(job_id)
 	return istype(J) ? J : null
@@ -185,6 +190,7 @@ var/global/list/depot_cargo = list()
 		if (isnull(with_state) || C.state == with_state)
 			. += C
 
+/// Returns the jobs held by this depot, optionally filtered by state and taker party.
 /obj/structure/berth/quay/depot/proc/jobs(with_state = null, party = null)
 	. = list()
 	for (var/obj/craft_contract/land/J in contents)
@@ -214,6 +220,7 @@ var/global/list/depot_cargo = list()
 	return TRUE
 
 // A spot for a job some way off on this level, or null.
+/// Returns a random suitable turf for a new job within the depot's job range, or null.
 /obj/structure/berth/quay/depot/proc/find_spot()
 	for (var/tries = 1, tries <= 60, tries++)
 		var/turf/T = locate(rand(4, world.maxx - 3), rand(4, world.maxy - 3), z)
@@ -227,6 +234,7 @@ var/global/list/depot_cargo = list()
 	return null
 
 // Offers one job. Returns it, or null when no spot could be found.
+/// Creates a job of the given path at turf T, or at a found spot. Returns the job or null.
 /obj/structure/berth/quay/depot/proc/offer_job(path, turf/T = null)
 	if (!ispath(path, /obj/craft_contract/land))
 		return null
@@ -247,6 +255,7 @@ var/global/list/depot_cargo = list()
 	return J
 
 // Fills the free places on the board. Returns how many jobs were added.
+/// Tops up the depot's open jobs when due or when force is set. Returns the number added.
 /obj/structure/berth/quay/depot/proc/fill_jobs(force = FALSE)
 	. = 0
 	if (!npc_jobs_enabled)
@@ -259,6 +268,7 @@ var/global/list/depot_cargo = list()
 		.++
 	next_job_fill = world.time + DEPOT_JOB_REFILL
 
+/// Returns the board text listing the depot's jobs.
 /obj/structure/berth/quay/depot/proc/jobs_text()
 	var/list/all = jobs()
 	if (!all.len)
@@ -270,6 +280,7 @@ var/global/list/depot_cargo = list()
 
 // A crew takes a job: the stake or the note is handed over, and a lost
 // crate is where the note says. FALSE with job_refusal set when it cannot.
+/// Lets H take job J from the board. Returns FALSE and sets a refusal when not allowed.
 /obj/structure/berth/quay/depot/proc/take_job(mob/living/human/H, obj/craft_contract/land/J)
 	job_refusal = ""
 	if (!istype(J) || J.loc != src)
@@ -303,6 +314,7 @@ var/global/list/depot_cargo = list()
 // The party a character answers for at the board: their own, or that of the
 // registered vehicle standing by with them on its crew, so a hired driver can
 // finish what the vehicle's party took.
+/// Returns the party H's depot work counts for, from taken jobs or their crew craft.
 /obj/structure/berth/quay/depot/proc/job_party(mob/living/human/H)
 	var/party = party_train_party_of(H)
 	if (party && jobs(CONTRACT_TAKEN, party).len)
@@ -313,6 +325,7 @@ var/global/list/depot_cargo = list()
 	return party
 
 // Pays every finished survey of this character's party. Returns how many.
+/// Pays out H's party for finished surveys. Returns the number reported.
 /obj/structure/berth/quay/depot/proc/report_jobs(mob/living/human/H)
 	. = 0
 	var/party = job_party(H)
@@ -329,6 +342,7 @@ var/global/list/depot_cargo = list()
 		.++
 
 // Takes in the crate of each lost cargo job of this character's party.
+/// Accepts H's party's lost cargo crates near the depot and pays out. Returns the number handed in.
 /obj/structure/berth/quay/depot/proc/hand_in_cargo(mob/living/human/H)
 	. = 0
 	var/party = job_party(H)
@@ -350,12 +364,14 @@ var/global/list/depot_cargo = list()
 		.++
 
 // A crew gives a job up: it is struck off, with its stake or crate.
+/// Lets H's party give up taken job J. Returns TRUE when it was removed.
 /obj/structure/berth/quay/depot/proc/give_up_job(mob/living/human/H, obj/craft_contract/land/J)
 	if (!istype(J) || J.loc != src || J.state != CONTRACT_TAKEN || J.taker_party != job_party(H))
 		return FALSE
 	qdel(J)
 	return TRUE
 
+/// Returns an assoc list of numbered job descriptions to jobs for a menu.
 /obj/structure/berth/quay/depot/proc/job_choices(list/from)
 	. = list()
 	var/n = 0
@@ -363,6 +379,7 @@ var/global/list/depot_cargo = list()
 		n++
 		.["[n]. [J.describe(get_turf(src))]"] = J
 
+/// Opens the depot work menu for H.
 /obj/structure/berth/quay/depot/proc/jobs_menu(mob/living/human/H)
 	fill_jobs()
 	var/party = job_party(H)

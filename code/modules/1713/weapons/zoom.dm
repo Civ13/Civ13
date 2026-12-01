@@ -64,6 +64,7 @@ Parts of code courtesy of Super3222
 	value = 15
 	var/tmp/checking = FALSE // a range check in progress never survives a save (issue 6983)
 
+/// Has H measure the range to target with the binoculars, showing the distance and direction.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/proc/rangecheck(var/mob/living/human/H, var/atom/target)
 	if (checking)
 		return
@@ -101,6 +102,7 @@ Parts of code courtesy of Super3222
 	icon_state = "periscope"
 	max_zoom = 75
 
+/// Has H measure the range to target with the periscope, showing the distance and direction.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/periscope/proc/rangecheck(var/mob/living/human/H, var/atom/target)
 	if (checking)
 		return
@@ -150,6 +152,7 @@ Parts of code courtesy of Super3222
 	cooldown = 1 MINUTE
 	payload_list = list("50 kg Bomb", "250 kg Bomb")
 
+/// Returns the name of the aircraft the faction of H would send for an airstrike, or null when it has none.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/laser_designator/proc/get_faction_aircraft(var/mob/living/human/H)
 	var/aircraft_name
 	switch (H.faction_text) // Check what faction has called in the airstrike and select an aircraft.
@@ -173,6 +176,7 @@ Parts of code courtesy of Super3222
 	return aircraft_name
 
 // Check which faction is using the designator
+/// Returns 1 or 2 for which faction slot of the map H belongs to, or null.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/laser_designator/proc/get_faction_num(var/mob/living/human/H)
 	var/faction_num
 	if (map.faction1 == H.faction_text)
@@ -182,6 +186,7 @@ Parts of code courtesy of Super3222
 	return faction_num
 
 // Payload class defines how many times this payload can be used before it needs to re-arm. See global_lists.dm for details
+/// Returns the number class of the selected payload, or null when none.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/laser_designator/proc/get_payload_class()
 	var/payload_class
 	switch (payload)
@@ -223,6 +228,7 @@ Parts of code courtesy of Super3222
 			payload = WWinput(H, "Set payload", "Close Air Support", "Cancel", selection_list)
 	return
 
+/// Has H designate target for an airstrike if their faction has aircraft, a payload and strikes left.
 /obj/item/weapon/attachment/scope/adjustable/binoculars/laser_designator/proc/rangecheck(var/mob/living/human/H, var/atom/target)
 	if(!ishuman(H))	return
 	if(map.ID == MAP_SYRIA && H.original_job.title != "Delta Force Operator")
@@ -313,6 +319,7 @@ Parts of code courtesy of Super3222
 			src = A
 	adjust_scope(user)
 
+/// Has user adjust the scope to look further, after checking they are next to it.
 /obj/item/weapon/attachment/scope/adjustable/proc/adjust_scope(mob/living/human/user)
 
 	if (!Adjacent(user))
@@ -358,6 +365,7 @@ Parts of code courtesy of Super3222
 		to_chat(user, "<span class='notice'>You twist the dial on [src] [dial_check ? "clockwise, increasing" : "counterclockwise, decreasing"] the zoom range to [zoom_amt].</span>")
 
 //Proc, so that gun accessories/scopes/etc. can easily add zooming.
+/// Creates the zoom action of the scope and adds it to its actions.
 /obj/item/weapon/attachment/scope/proc/build_zooming()
 	azoom = new()
 	azoom.scope = src

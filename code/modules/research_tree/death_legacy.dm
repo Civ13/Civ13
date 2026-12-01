@@ -55,6 +55,7 @@ var/global/death_legacy_test_hours = 0
 	return T && isnum(record["x"]) && max(abs(T.x - record["x"]), abs(T.y - record["y"])) <= DEATH_LEGACY_RANGE
 
 // TRUE when the bed was this account's for long enough before hour `at`.
+/// Returns TRUE when account has owned this anchored bed long enough, as of time at.
 /obj/structure/bed/proc/legacy_established(account, at)
 	if (persistence_bed_owner_ckey != account || !anchored || !isturf(loc))
 		return FALSE

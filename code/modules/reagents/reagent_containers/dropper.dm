@@ -97,6 +97,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // The worn item that keeps a dropper out of the eyes, outermost first.
+/// Returns the item covering victim's eyes, or null.
 /obj/item/weapon/reagent_containers/dropper/proc/eye_shield(mob/living/human/victim)
 	for (var/obj/item/I in list(victim.head, victim.wear_mask, victim.eyes))
 		if (I.body_parts_covered & EYES)

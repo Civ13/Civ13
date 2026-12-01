@@ -18,6 +18,7 @@
 // ============================================================
 
 // Ore and metal a bloomery or blast furnace firing smelts.
+/// Returns the amount of smelting work this furnace's iron counts for.
 /obj/structure/furnace/proc/smelt_charge()
 	return max(0, iron)
 
@@ -47,6 +48,7 @@
 
 // Unfired clay and glass sand an oven firing will bake and that no earlier
 // lighting counted. Marks them counted.
+/// Returns the firing work this oven's glass and clay contents count for, tracking items already counted.
 /obj/structure/oven/proc/firing_charge()
 	. = 0
 	var/list/kept = list()

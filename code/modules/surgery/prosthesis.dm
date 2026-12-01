@@ -79,6 +79,7 @@
 					finish_attachment(C, user, RF, "right foot", 3*mod)
 				return
 
+/// Finishes attaching the prosthesis to the limb stump of patient, awards medical experience to user and uses up the item.
 /obj/item/weapon/prosthesis/proc/finish_attachment(mob/living/human/patient, mob/living/human/user, obj/item/organ/external/limb, limb_description, medical_experience)
 	if (!limb)
 		return

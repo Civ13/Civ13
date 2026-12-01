@@ -52,6 +52,7 @@
 	to_chat(user, "Its heap is [round(100 * fuel / COAL_STAGE_MAX)]% of what it can hold. Load it with coal or wood. Stop a steam locomotive or tender beside it and use it with an empty hand to fill up.")
 
 // Loads the heap from a pile. Returns the pieces taken.
+/// Loads fuel item W into the coal stage. Returns how many units were taken.
 /obj/structure/rail_depot/coal_stage/proc/load_fuel(obj/item/W)
 	var/value = steam_fuel_value(W)
 	if (!value)
@@ -72,6 +73,7 @@
 	return units
 
 // The bunkers and fireboxes within reach, tenders first.
+/// Returns the tenders and coal engines within reach that the coal stage can refuel.
 /obj/structure/rail_depot/coal_stage/proc/takers()
 	var/list/tenders = list()
 	var/list/engines = list()
@@ -86,6 +88,7 @@
 	return tenders + engines
 
 // Fills what stands within reach. Returns the fuel that went out.
+/// Fills the nearby tenders and engines with fuel from the stage. Returns the amount given.
 /obj/structure/rail_depot/coal_stage/proc/fill_takers()
 	. = 0
 	for (var/obj/structure/trains/taker in takers())
@@ -153,6 +156,7 @@
 	..()
 	to_chat(user, "It holds [sand] of [SAND_BIN_MAX] charges of sand. Load it with sand. Stop a locomotive beside it and use it with an empty hand to fill the sandbox.")
 
+/// Loads sand from the pile into the bin. Returns how much was taken.
 /obj/structure/rail_depot/sand_bin/proc/load_sand(obj/item/stack/ore/glass/pile)
 	if (!istype(pile))
 		return 0
@@ -164,6 +168,7 @@
 	update_icon()
 	return taken
 
+/// Returns the locomotives within reach that the sand bin can fill.
 /obj/structure/rail_depot/sand_bin/proc/takers()
 	var/list/found = list()
 	for (var/obj/structure/trains/TR in range(reach, src))
@@ -173,6 +178,7 @@
 	return found
 
 // Fills the sandboxes within reach. Returns the charges that went out.
+/// Fills the sandboxes of nearby locomotives from the bin. Returns the amount given.
 /obj/structure/rail_depot/sand_bin/proc/fill_takers()
 	. = 0
 	for (var/obj/structure/trains/locomotive/E in takers())

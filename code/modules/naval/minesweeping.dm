@@ -45,6 +45,7 @@ var/global/list/mine_sweeps = list()
 /obj/structure/mine_sweep/update_icon()
 	icon_state = streamed ? "[base_state]_on" : base_state
 
+/// Returns the craft this sweep stands aboard, or null.
 /obj/structure/mine_sweep/proc/aboard()
 	if (!isturf(loc))
 		return null
@@ -54,9 +55,11 @@ var/global/list/mine_sweeps = list()
 	return craft_at(loc)
 
 // Sweeps once after the ship moved. Returns how many mines it dealt with.
+/// Hook for sweeping the given tiles for craft C. Returns 0 by default.
 /obj/structure/mine_sweep/proc/sweep(datum/craft/C, tiles)
 	return 0
 
+/// Stops streaming the sweep and tells the crew the reason.
 /obj/structure/mine_sweep/proc/recover(datum/craft/C, reason)
 	if (!streamed)
 		return
@@ -152,6 +155,7 @@ var/global/list/mine_sweeps = list()
 /obj/structure/naval_mine
 	var/surfaced = FALSE
 
+/// Brings the mine to the surface as a floating mine.
 /obj/structure/naval_mine/proc/surface()
 	if (surfaced)
 		return

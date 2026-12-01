@@ -28,6 +28,7 @@
 	var/tmp/last_knock = -1000
 
 // TRUE when user stands aboard the craft this piece is part of.
+/// Returns TRUE when user stands on the gunwale or aboard the same craft.
 /obj/structure/railing/built/gunwale/proc/user_aboard(mob/user)
 	var/turf/here = get_turf(user)
 	if (!here)
@@ -50,6 +51,7 @@
 			return TRUE
 	return ..()
 
+/// Handles knocking on a barred gate: warns the crew, with a cooldown. Returns TRUE when the knock was sounded.
 /obj/structure/railing/built/gunwale/proc/gate_knock(mob/user)
 	to_chat(user, SPAN_WARNING("\The [src] is barred from inside. You hammer on it for her crew."))
 	if (world.time < last_knock + HULL_PORT_KNOCK_COOLDOWN)
@@ -62,6 +64,7 @@
 	return TRUE
 
 // Bars a shut gate or unbars it. Only from aboard.
+/// Bars or unbars the gate according to state. Returns FALSE when it cannot be changed.
 /obj/structure/railing/built/gunwale/proc/set_barred(state, mob/user)
 	if (!gate)
 		return FALSE
@@ -190,6 +193,7 @@
 	update_icon()
 
 // The hold floor straight below, or null.
+/// Returns the hold turf below the hatch, or null when there is none.
 /obj/structure/cargo_hatch/proc/hold_below()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -199,6 +203,7 @@
 		return null
 	return B
 
+/// Opens or closes the hatch according to state.
 /obj/structure/cargo_hatch/proc/set_open(state)
 	open = !!state
 	playsound(loc, 'sound/effects/lever.ogg', 40, TRUE)
@@ -213,6 +218,7 @@
 	set_open(!open)
 	H.visible_message(SPAN_NOTICE("[H] [open ? "knocks out the battens and opens" : "lays the boards back on and battens down"] \the [src]."))
 
+/// Has H climb down through the hatch into the hold. Returns TRUE on success.
 /obj/structure/cargo_hatch/proc/climb_down(mob/living/human/H)
 	var/turf/B = hold_below()
 	if (!B)
@@ -226,6 +232,7 @@
 
 // An escape path only through an actual opening on the matching commissioned
 // hull. Recheck at completion: a ship can move or its hatch can be shut meanwhile.
+/// Returns the deck turf H would reach climbing up through the hatch, or null when not allowed.
 /obj/structure/cargo_hatch/proc/up_destination(mob/living/human/H)
 	if (!open || !H || H.restrained() || H.travel_held())
 		return null
@@ -246,6 +253,7 @@
 				return null
 	return T
 
+/// Has H climb up through the hatch to the deck. Returns TRUE on success.
 /obj/structure/cargo_hatch/proc/climb_up(mob/living/human/H)
 	var/turf/T = up_destination(H)
 	if (!T)
@@ -258,6 +266,7 @@
 	return TRUE
 
 // Lowers a crate or anything loose dragged onto the open hatch to the hold.
+/// Lowers movable A through the hatch into the hold, with H doing the work if given. Returns TRUE on success.
 /obj/structure/cargo_hatch/proc/lower(atom/movable/A, mob/living/human/H)
 	var/turf/B = hold_below()
 	if (!open || !B || A.anchored || ismob(A))

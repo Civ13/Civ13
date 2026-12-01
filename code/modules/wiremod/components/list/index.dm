@@ -13,6 +13,7 @@
 	index_input = add_input_port("Index", PORT_TYPE_NUMBER, trigger = PROC_REF(get_value), default = 1)
 	result = add_output_port("Value", PORT_TYPE_ANY)
 
+/// Outputs the list entry at the given index, or null when out of range.
 /obj/item/circuit_component/list_index/proc/get_value(datum/port/input/input)
 	var/list/source = list_input.value
 	var/index = isnum(index_input.value) ? round(index_input.value) : 0

@@ -56,10 +56,12 @@
 	icon_state = on ? "[base_state]_on" : base_state
 
 // The grid behind it: a test can stand in for it.
+/// Returns TRUE when the machine is drawing power from its cable.
 /obj/structure/late_medicine/proc/machine_powered()
 	powerneeded = power_draw
 	return powersource && draw_cable_power()
 
+/// Turns the machine on if it is powered, telling user if not. Returns TRUE on success.
 /obj/structure/late_medicine/proc/switch_on(mob/user)
 	if (!machine_powered())
 		powerneeded = 0
@@ -71,6 +73,7 @@
 	update_icon()
 	return TRUE
 
+/// Turns the machine off and releases its power draw.
 /obj/structure/late_medicine/proc/switch_off()
 	on = FALSE
 	processing_objects -= src
@@ -102,6 +105,7 @@
 	power_draw = XRAY_POWER
 
 // The X-ray reads someone lying in a bed or on a table, not someone standing.
+/// Returns TRUE when H is close enough and in a bed or lying on a table for the X-ray.
 /obj/structure/late_medicine/xray/proc/patient_ok(mob/living/human/H)
 	if (!istype(H) || QDELETED(H) || H.z != z || get_dist(src, H) > 1)
 		return FALSE
@@ -109,6 +113,7 @@
 		return TRUE
 	return H.lying && isturf(H.loc) && (locate(/obj/structure/table) in H.loc)
 
+/// Returns the patient in position for the X-ray, or null.
 /obj/structure/late_medicine/xray/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
 		if (patient_ok(H))
@@ -135,6 +140,7 @@
 		processing_objects -= src
 
 // Prints a film of H and gives them the exposure's dose.
+/// Takes an X-ray of H, doses them with radiation and prints a film. Returns the film.
 /obj/structure/late_medicine/xray/proc/take_exposure(mob/living/human/H)
 	var/obj/item/xray_film/film = new(get_turf(src))
 	film.record(H)
@@ -177,6 +183,7 @@
 	var/patient_name = ""
 	var/findings = ""
 
+/// Records H's X-ray findings on the film and names it after them.
 /obj/item/xray_film/proc/record(mob/living/human/H)
 	patient_name = "[H.real_name ? H.real_name : H.name]"
 	name = "X-ray film ([patient_name])"
@@ -189,6 +196,7 @@
 	var/mob/living/human/H = user
 	return H.getStatCoeff("medical") >= GET_MIN_STAT_COEFF(STAT_MEDIUM_HIGH)
 
+/// Shows user the film's findings, if they are trained to read it.
 /obj/item/xray_film/proc/show_to(mob/user)
 	if (!findings)
 		to_chat(user, SPAN_NOTICE("The film is blank."))
@@ -218,9 +226,11 @@
 	attached = null
 	..()
 
+/// Returns TRUE when H is close enough and lying buckled in a bed beside the machine.
 /obj/structure/late_medicine/bedside/proc/patient_ok(mob/living/human/H)
 	return istype(H) && !QDELETED(H) && H.z == z && get_dist(src, H) <= 1 && late_medicine_in_bed(H)
 
+/// Returns the patient lying beside the machine, or null.
 /obj/structure/late_medicine/bedside/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
 		if (patient_ok(H))
@@ -228,6 +238,7 @@
 	return null
 
 // Connects H and starts the machine. TRUE when it runs.
+/// Connects patient H to the machine, switching it on if needed. Returns TRUE on success.
 /obj/structure/late_medicine/bedside/proc/connect(mob/living/human/H, mob/user)
 	if (!patient_ok(H))
 		if (user)
@@ -274,6 +285,7 @@
 	if (attached.stat != DEAD)
 		treat(attached)
 
+/// Hook for treating the attached patient H each cycle. Does nothing by default.
 /obj/structure/late_medicine/bedside/proc/treat(mob/living/human/H)
 	return
 

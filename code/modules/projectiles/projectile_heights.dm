@@ -64,6 +64,7 @@
 	return clamp(p_y, 1, 32) / 32 * (ishuman(M) ? 1.5 : 1) * 0.85
 
 // The arc's height over the starting tile's ground plane at d tiles.
+/// Returns the projectile's height at distance d along its flight.
 /obj/item/projectile/proc/height_at(d)
 	return height_start + height_slope * d - drop_rate * d * (d - drop_zero)
 
@@ -86,6 +87,7 @@
 	return FALSE
 
 // Plans the shot's height line from start to the original target.
+/// Plans the projectile's height line from start using the map's terrain heights.
 /obj/item/projectile/proc/height_plan(turf/start)
 	height_start = null
 	height_line = null
@@ -111,6 +113,7 @@
 // above the whole arc across the tile, or the arc passes above a roofed tile
 // and everything under the roof. When the arc reaches the ground inside T,
 // height_buries is set: what stands on T can still be hit, then it stops.
+/// Updates the projectile's height state entering turf T. Returns a height result code.
 /obj/item/projectile/proc/height_enter(turf/T)
 	height_line = null
 	height_buries = FALSE
@@ -134,6 +137,7 @@
 // levels tall on its ground with a body's height to spare. A level shot over
 // flat ground never does, so cover works there as before; height advantage
 // takes it away.
+/// Returns TRUE when the projectile flies over an obstacle of height top.
 /obj/item/projectile/proc/height_passes_over(top)
 	if (isnull(height_line))
 		return FALSE
@@ -141,6 +145,7 @@
 
 // TRUE when the arc passes wholly above the aimed-at mob on this tile (held
 // over too far). Falling short is the ground's job: height_enter.
+/// Returns TRUE when the projectile flies too high to hit L.
 /obj/item/projectile/proc/height_misses(mob/living/L)
 	if (isnull(height_line))
 		return FALSE

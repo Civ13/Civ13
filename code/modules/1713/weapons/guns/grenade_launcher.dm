@@ -40,6 +40,7 @@
 	if (..(user, 2))
 		to_chat(user, "Has [grenades.len] grenade\s remaining.")
 
+/// Loads the grenade G into the launcher for user, if it fits and there is room.
 /obj/item/weapon/gun/launcher/grenade/proc/load(obj/item/weapon/grenade/G, mob/user)
 	if (!can_load_grenade_type(G, user))
 		return
@@ -51,6 +52,7 @@
 	G.loc = src
 	grenades.Insert(1, G) //add to the head of the list, so that it is loaded on the next pump
 
+/// Takes the last loaded grenade out of the launcher into the hands of user.
 /obj/item/weapon/gun/launcher/grenade/proc/unload(mob/user)
 	if (grenades.len)
 		var/obj/item/weapon/grenade/G = grenades[grenades.len]
@@ -61,6 +63,7 @@
 
 // Loading may continue while moving, but the grenade must still be in the
 // active hand and the launcher within reach when the wait ends.
+/// Returns TRUE when user can still finish loading the grenade G, being next to the launcher and holding it.
 /obj/item/weapon/gun/launcher/grenade/proc/can_finish_loading(obj/item/weapon/grenade/G, mob/user)
 	if (QDELETED(src) || QDELETED(G) || !user || user.get_active_hand() != G)
 		return FALSE
@@ -97,6 +100,7 @@
 	log_game("[key_name_admin(user)] fired a grenade launcher ([src.name]).")
 	..()
 
+/// Returns TRUE when the grenade G is of a type the launcher accepts.
 /obj/item/weapon/gun/launcher/grenade/proc/can_load_grenade_type(obj/item/weapon/grenade/G, mob/user)
 	if (is_type_in_list(G, blacklisted_grenades) && ! is_type_in_list(G, whitelisted_grenades))
 		to_chat(user, "<span class='warning'>\The [G] doesn't seem to fit in \the [src]!</span>")
@@ -272,6 +276,7 @@
 	else
 		to_chat(user, "<span class='warning'>\The [src] is closed.</span>")
 
+/// Opens or closes the cover of the launcher.
 /obj/item/weapon/gun/launcher/grenade/standalone/proc/toggle_cover(mob/user)
 	cover_opened = !cover_opened
 	playsound(src, 'sound/weapons/guns/interact/launcher_openbarrel.ogg', 50, 1)

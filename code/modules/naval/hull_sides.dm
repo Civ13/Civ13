@@ -142,6 +142,7 @@
 
 // ---- At the tiller ----
 
+/// Returns the open sides of the hull, empty for small boats.
 /obj/structure/hull_tiller/proc/open_sides()
 	var/datum/craft_body/built/B = body()
 	if (!istype(B) || !B.placed() || B.tile_count() <= HULL_SMALL_MAX_TILES)
@@ -149,6 +150,7 @@
 	return hull_open_sides(B.cells())
 
 // Fits gunwales on her open sides, stern to bow, while the stack in hand pays.
+/// Has H close the hull's open sides with rails from the held stack.
 /obj/structure/hull_tiller/proc/rail_sides(mob/living/human/H)
 	var/list/deck = craft ? craft.body.cells() : built_hull_survey(get_turf(src))
 	if (istext(deck))

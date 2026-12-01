@@ -188,6 +188,7 @@ var/global/sun_shadows_busy = FALSE
 #define SUN_TREE_POOL_BARE 0.45
 
 // Leafless sheets (autumn, winter, dead) cast the bare shadow.
+/// Returns the shadow shape to draw for this plant, using bare branches for dead or winter trees.
 /obj/structure/wild/proc/sun_shadow_state()
 	if (sun_shadow_shape == "canopy")
 		var/sheet = "[icon]"
@@ -240,6 +241,7 @@ var/global/sun_shadows_busy = FALSE
 	return P
 
 // Gives this tree the shadow for the current sun. Returns TRUE when it changed.
+/// Updates the sun shadow overlay of this plant. Returns TRUE when it changed.
 /obj/structure/wild/proc/sun_shadow_update()
 	var/image/want = null
 	if (sun_tree_angles && sun_shadow_shape && isturf(loc))
@@ -253,6 +255,7 @@ var/global/sun_shadows_busy = FALSE
 		overlays += want
 	return TRUE
 
+/// Registers this plant as a sun shadow caster and draws its shadow.
 /obj/structure/wild/proc/sun_shadow_register()
 	if (sun_shadow_shape)
 		sun_shadow_casters += src

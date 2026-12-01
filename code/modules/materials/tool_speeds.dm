@@ -53,6 +53,7 @@ var/global/list/tool_speed_families = list(
 
 // Called when a material item's material is set. A tool family overrides it
 // to take its work speed from the material.
+/// Hook for applying the tool material's speed. Does nothing by default.
 /obj/item/weapon/material/proc/apply_tool_material_speed()
 	return
 

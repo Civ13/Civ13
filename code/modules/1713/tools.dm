@@ -349,6 +349,7 @@
 	maxhealth = 350
 
 //Needs two hands to use.
+/// Returns FALSE and warns user if they do not have both hands free to use the jackhammer.
 /obj/item/weapon/material/pickaxe/jackhammer/proc/special_check(mob/user)
 	if (!(user.has_empty_hand(both = FALSE)))
 		to_chat(user, "<span class='warning'>You need both hands to use the [src]!</span>")
@@ -658,6 +659,7 @@
 		return
 	..()
 
+/// Deploys the grapple hook line along its facing direction until it reaches an end point.
 /obj/structure/grapplehook/proc/deploy()
 	anchored = TRUE
 	var/turf/last_turf = loc
@@ -688,6 +690,7 @@
 	deployed = FALSE
 	update_icon()
 	return
+/// Removes the rope line of this grapple hook and resets it.
 /obj/structure/grapplehook/proc/undeploy()
 	for(var/obj/covers/repairedfloor/rope/R in world)
 		if (R.origin == src)

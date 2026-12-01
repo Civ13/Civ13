@@ -268,6 +268,7 @@ var/global/pollution_cleaned_total = 0
 		new create_path(emptyTurf)
 
 // Sources: fuel burnt in furnaces, factories, ovens, kilns and boilers.
+/// Returns the min and max pollution a burning fuel unit gives off from this structure.
 /obj/structure/proc/fuel_pollution()
 	if (istype(src, /obj/structure/furnace/kiln))
 		return list(1, 2)

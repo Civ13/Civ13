@@ -44,12 +44,14 @@
 /atom/movable/proc/hidden_from_wards()
 	return FALSE
 
+/// Returns the false bottom object hidden in this storage, or null if none.
 /obj/item/weapon/storage/proc/false_bottom()
 	for (var/obj/false_bottom/F in contents)
 		return F
 	return null
 
 // What the container shows as holding: everything but its compartment.
+/// Returns the number of contents shown to players, not counting a false bottom.
 /obj/item/weapon/storage/proc/shown_contents_count()
 	. = contents.len
 	if (false_bottom())

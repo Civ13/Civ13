@@ -109,6 +109,7 @@
 /obj/item/projectile/var/base_penetrating = null
 /obj/item/projectile/var/base_armor_penetration = null
 
+/// Applies the projectile's ammo type (AP, HP and so on) to its damage and penetration stats.
 /obj/item/projectile/proc/checktype()
 	if (btype == applied_btype)
 		return
@@ -131,6 +132,7 @@
 	..()
 
 //TODO: make it so this is called more reliably, instead of sometimes by bullet_act() and sometimes not
+/// Applies on-hit effects to a living target, scaled by blocked. Returns FALSE if fully blocked or not applicable.
 /obj/item/projectile/proc/on_hit(var/atom/target, var/blocked = FALSE, var/def_zone = null)
 	if (blocked >= 2)		return FALSE//Full block
 	if (!isliving(target))	return FALSE
@@ -143,6 +145,7 @@
 	L.apply_effects(hit_stun, weaken, paralyze, irradiate, stutter, eyeblur, drowsy, hit_agony, poisonous, blocked)
 	return TRUE
 
+/// Handles the projectile hitting A, creating the impact effect and sound, and cleaning up shortly after.
 /obj/item/projectile/proc/on_impact(var/atom/A, play_sound = TRUE)
 	impact_effect()		// generate impact effect
 	if (!istype(src, /obj/item/projectile/magic) && play_sound)
@@ -154,28 +157,33 @@
 	return TRUE
 
 //Checks if the projectile is eligible for embedding. Not that it necessarily will.
+/// Returns TRUE when the projectile may embed in its target.
 /obj/item/projectile/proc/can_embed()
 	//embed must be enabled and damage type must be brute
 	if (!embed || damage_type != BRUTE)
 		return FALSE
 	return TRUE
 
+/// Returns the damage the projectile does to structures.
 /obj/item/projectile/proc/get_structure_damage()
 	if (damage_type == BRUTE || damage_type == BURN)
 		return damage
 	return FALSE
 
 //return TRUE if the projectile should be allowed to pass through after all, FALSE if not.
+/// Returns TRUE when the projectile passes through A, usually unless it hits a wall.
 /obj/item/projectile/proc/check_penetrate(var/atom/A)
 	if (istype(A, /turf/wall))
 		if (prob(92))
 			return FALSE
 	return TRUE
 
+/// Checks whether user can hit target with this projectile.
 /obj/item/projectile/proc/check_fire(atom/target as mob, var/mob/living/user as mob)  //Checks if you can hit them or not.
 	check_trajectory(target, user, pass_flags, flags)
 
 //sets the click point of the projectile using mouse input params
+/// Sets the projectile's click point from the pixel coordinates in params.
 /obj/item/projectile/proc/set_clickpoint(var/params)
 	var/list/mouse_control = params2list(params)
 	if (mouse_control["icon-x"])
@@ -190,6 +198,7 @@
 		p_y = between(0, p_y + rand(-radius, radius), world.icon_size)
 
 //called to launch a projectile from a gun
+/// Launches the projectile at target from launcher for user, aimed at target_zone with offsets.
 /obj/item/projectile/proc/launch(atom/target, mob/user, obj/item/launcher, var/target_zone, var/x_offset=0, var/y_offset=0)
 
 	var/turf/curloc = get_turf(launcher)
@@ -270,6 +279,7 @@
 
 	return FALSE
 
+/// Launches the projectile as shrapnel toward target.
 /obj/item/projectile/proc/launch_fragment(atom/target)
 
 	is_shrapnel = TRUE
@@ -308,6 +318,7 @@
 	return FALSE
 
 //called to launch a projectile from a gun
+/// Launches the projectile from a gun toward target. Returns FALSE when it hit the shooter instead.
 /obj/item/projectile/proc/launch_from_gun(atom/target, mob/user, obj/item/launcher, var/target_zone, var/x_offset=0, var/y_offset=0)
 	if (user == target) //Shooting yourself
 		do_bullet_act(user, target_zone)
@@ -332,6 +343,7 @@
 	return launch(target, user, launcher, target_zone, x_offset, y_offset)
 
 //Used to change the direction of the projectile in flight.
+/// Redirects the projectile toward new_target, starting from starting_loc.
 /obj/item/projectile/proc/redirect(var/turf/new_target, var/atom/starting_loc)
 	original = new_target
 
@@ -340,6 +352,7 @@
 	height_start = null
 
 //Called when the projectile intercepts a mob. Returns TRUE if the projectile hit the mob, FALSE if it missed and should keep flying.
+/// Resolves the projectile attacking target_mob at distance, with miss_modifier. Returns TRUE when it hit.
 /obj/item/projectile/proc/attack_mob(var/mob/living/target_mob, var/distance, var/miss_modifier=0)
 	if (firer && istype(firer, /mob/living/simple_animal/hostile/human) && target_mob && istype(target_mob, /mob/living/simple_animal/hostile/human))
 		var/mob/living/simple_animal/hostile/human/HM = firer
@@ -480,6 +493,7 @@
 
 	return TRUE
 
+/// Returns the angle of the projectile's trajectory in degrees.
 /obj/item/projectile/proc/get_angle()
 	if (trajectory)
 		var/angle = trajectory.return_angle()
@@ -487,9 +501,11 @@
 			angle = 180 + (180 - abs(angle))
 		return angle
 
+/// Returns the distance travelled, in turfs.
 /obj/item/projectile/proc/get_distance()
 	return permutated.len
 
+/// Returns the compass direction closest to the projectile's angle.
 /obj/item/projectile/proc/get_direction()
 	if(angle >= 10 && angle <= 80)
 		return NORTHEAST
@@ -508,6 +524,7 @@
 	else
 		return EAST
 
+/// Handles the projectile passing through turf T, hitting what is there. Returns TRUE when it was stopped.
 /obj/item/projectile/proc/handleTurf(var/turf/T, forced=0, var/list/untouchable = list())
 	if(atype == "NUCLEAR")
 		radiation_pulse(T, 	damage / 100, damage / 10, damage / 25, 0)
@@ -910,6 +927,7 @@
 // A turf's contents include every body overlapping it, however slightly. One
 // filed under a neighbouring tile is hit only where this shot's line crosses
 // its box inside T: a shot hits a body where it is drawn.
+/// Returns TRUE when mob L is close enough to the trajectory line to be hit on turf T.
 /obj/item/projectile/proc/body_in_line(mob/living/L, turf/T)
 	if (!trajectory || !istype(T) || !isturf(L.loc) || (!trajectory.offset_x && !trajectory.offset_y))
 		return TRUE
@@ -932,6 +950,7 @@
 // What a projectile meets on T, in order. Someone standing on top of a
 // vehicle (vehicle_decks.dm) is above its walls: a shot aimed at them, or
 // fired from on top of a vehicle, reaches them before the walls below.
+/// Returns the mobs and objects on turf T in the order the projectile should hit them.
 /obj/item/projectile/proc/projectile_tile_order(turf/T)
 	var/list/riders = null
 	for (var/mob/living/L in T)
@@ -943,12 +962,14 @@
 		return T.contents
 	return riders + (T.contents - riders)
 
+/// Returns TRUE when AM is the mount the firer is riding.
 /obj/item/projectile/proc/is_firer_mount(var/atom/movable/AM)
 	if (!ishuman(firer))
 		return FALSE
 	var/mob/living/human/H = firer
 	return H.riding && H.riding_mob == AM
 
+/// Calls bullet_act on A with the projectile, unless A is the firer or the weapon.
 /obj/item/projectile/proc/do_bullet_act(var/atom/A, var/zone)
 	if (A && A != firer && A != firedfrom)
 		A.pre_bullet_act(src)
@@ -958,9 +979,11 @@
 			return A.bullet_act(src)
 	return FALSE
 
+/// Hook run before the projectile moves. Returns FALSE by default.
 /obj/item/projectile/proc/before_move()
 	return FALSE
 
+/// Plots the projectile's trajectory from starting_loc toward its original target.
 /obj/item/projectile/proc/setup_trajectory(var/turf/starting_loc)
 	// plot the initial trajectory
 	trajectory = new()
@@ -985,6 +1008,7 @@
 	if (lobbed)
 		lob_update_icon()
 
+/// Creates the muzzle flash effect, unless silenced or already done.
 /obj/item/projectile/proc/muzzle_effect()
 	if (silenced)
 		did_muzzle_effect = TRUE
@@ -1001,6 +1025,7 @@
 	did_muzzle_effect = TRUE
 
 
+/// Creates the tracer effect along the path flown so far.
 /obj/item/projectile/proc/tracer_effect()
 	if (ispath(tracer_type))
 		var/obj/effect/projectile/P = PoolOrNew(tracer_type, starting)
@@ -1009,6 +1034,7 @@
 			P.activate(get_angle(), px_dist, starting)
 
 
+/// Creates the impact effect at the last turf reached.
 /obj/item/projectile/proc/impact_effect()
 	if (ispath(impact_type))
 		var/turf/effect_loc = null

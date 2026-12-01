@@ -295,9 +295,11 @@
 	flammable = FALSE
 	powerneeded = 50
 
+/// Returns TRUE when the dive station can draw cable power.
 /obj/structure/hull_dive_station/proc/has_power()
 	return draw_cable_power()
 
+/// Returns the hull ledger of the craft this station is aboard, or null.
 /obj/structure/hull_dive_station/proc/ledger()
 	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
 	return (L && L.craft) ? L : null

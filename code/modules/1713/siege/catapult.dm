@@ -66,6 +66,7 @@
 		..()
 
 
+/// Loads ball from loader into the catapult. Returns TRUE on success.
 /obj/structure/catapult/proc/load_projectile(obj/item/catapult_ball/ball, mob/living/loader)
 	if (QDELETED(src) || loaded || !istype(ball) || !istype(loader))
 		return FALSE
@@ -77,6 +78,7 @@
 	update_icon()
 	return TRUE
 
+/// Takes the loaded projectile out of the catapult into actor's hands. Returns TRUE on success.
 /obj/structure/catapult/proc/unload_projectile(mob/actor)
 	var/obj/item/catapult_ball/ball = loaded
 	if (QDELETED(actor) || QDELETED(ball) || ball.loc != src)
@@ -285,6 +287,7 @@
 
 	do_html(user)
 
+/// Opens the catapult's aiming interface for mob m.
 /obj/structure/catapult/proc/do_html(var/mob/m)
 	if (m)
 		max_distance = angle

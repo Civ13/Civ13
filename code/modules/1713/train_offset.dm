@@ -36,6 +36,7 @@ var/global/list/train_step_moves = null
 /obj/structure/trains/locomotive/persistence_runtime_var(key)
 	return key == "offset_mover" || key == "train_offset_dir" || key == "train_offset_args" || key == "train_offset_any" || ..()
 
+/// Returns the offset mover datum used to slide cars smoothly, creating it when needed.
 /obj/structure/trains/locomotive/proc/train_offset_mover()
 	if (!offset_mover)
 		offset_mover = new /datum/vehicle_offset/train(src)
@@ -74,6 +75,7 @@ var/global/list/train_step_moves = null
 	train_step_moves = was
 
 // The lead car and the route of the next step, as the drive loop works them out.
+/// Works out the next step of the train for the given way: the lead car, the rail route and the cars. Returns null when there is none.
 /obj/structure/trains/locomotive/proc/train_offset_next(way, list/route, list/cars)
 	var/obj/structure/trains/lead
 	if (way > 0)
@@ -93,12 +95,14 @@ var/global/list/train_step_moves = null
 // TRUE while the next step can be drawn by pixels: a player near, no save,
 // and a straight run (everything moved the same way last step and the track
 // ahead runs on that way).
+/// Returns TRUE when the next step is a straight one that can be drawn with an offset, otherwise releases anything carried.
 /obj/structure/trains/locomotive/proc/train_offset_ready(way, list/next)
 	. = train_offset_straight(way, next)
 	// A gliding step carries nothing on the offset.
 	if (!. && offset_mover && offset_mover.carried.len)
 		offset_mover.release()
 
+/// Checks whether the next step runs straight ahead and prepares the offset mover for it. Returns FALSE when it cannot.
 /obj/structure/trains/locomotive/proc/train_offset_straight(way, list/next)
 	if (!train_offset_dir || !next || persistence_save_in_progress || !isturf(loc))
 		return FALSE
@@ -115,6 +119,7 @@ var/global/list/train_step_moves = null
 
 // The drive loop's tile step, recorded: the moves it made set whether the
 // next step can be drawn by pixels.
+/// Makes one step on the rails in the given way, recording the moves to learn the common direction. Returns the result of the step.
 /obj/structure/trains/locomotive/proc/train_offset_rail_step(way, list/route, list/reverse_cars)
 	var/list/was = train_step_record_begin()
 	var/moved
@@ -138,6 +143,7 @@ var/global/list/train_step_moves = null
 // One step of the drive loop drawn by pixels over time deciseconds: half a
 // tile on, the tile step, then on to the square. Returns TRUE if it moved.
 // Sleeps, as the drive loop does.
+/// Makes a drive step drawn in two halves with the offset mover over the given time. Returns whether the step was made.
 /obj/structure/trains/locomotive/proc/train_offset_drive_step(way, list/route, list/cars, time)
 	var/datum/vehicle_offset/train/O = train_offset_mover()
 	var/d = train_offset_dir
@@ -165,6 +171,7 @@ var/global/list/train_step_moves = null
 
 // The second half of a pixel step: from half a tile behind on to the square,
 // over the second half of the step's time deciseconds; sleeps. Squares the train if it is cut short.
+/// Finishes the second half of a drawn step over the given time, or waits that long when nothing was drawn.
 /obj/structure/trains/locomotive/proc/train_offset_finish(time)
 	// The second half of a step drawn round a bend (train_offset_bends.dm).
 	if (train_bend_finish(time))
@@ -185,6 +192,7 @@ var/global/list/train_step_moves = null
 // Moves the offset along d from start over time deciseconds, a pulse a tick,
 // to half a tile on (forward, which makes the tile step) or to the square.
 // FALSE when cut short (nobody near, a save, the train gone).
+/// Draws one half tile of a step in direction d from start over time. Returns FALSE when nobody watches or the step is interrupted.
 /obj/structure/trains/locomotive/proc/train_offset_half(datum/vehicle_offset/train/O, d, start, time, forward)
 	var/began = world.time
 	var/goal = start + TRAIN_OFFSET_HALF
@@ -207,6 +215,7 @@ var/global/list/train_step_moves = null
 		sleep(world.tick_lag)
 
 // Squares the train where it stands, everything let go.
+/// Resets the offset state of the train and releases any bend.
 /obj/structure/trains/locomotive/proc/train_offset_rest()
 	if (offset_mover)
 		offset_mover.bend_release()

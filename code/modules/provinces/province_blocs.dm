@@ -11,12 +11,14 @@
 //   "province_blocs"  - group -> bloc name (staff marks)
 //   "province_frozen" - group -> list(reason, staff ckey, realtime)
 
+/// Returns the saved list of province bloc marks, creating it if needed.
 /obj/map_metadata/proc/province_bloc_marks()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_blocs"]))
 		S["province_blocs"] = list()
 	return S["province_blocs"]
 
+/// Returns the saved list of frozen province groups, creating it if needed.
 /obj/map_metadata/proc/province_frozen_groups()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_frozen"]))

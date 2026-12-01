@@ -38,6 +38,7 @@
 	var/tmp/turf/run_start = null
 
 // The seabed straight below the drum, or null away from open sea.
+/// Returns the seabed turf below the drum on the sea layer, or null if there is none.
 /obj/structure/subsea_cable_drum/proc/seabed_below()
 	var/turf/T = get_turf(src)
 	var/z = sea_layer_z()
@@ -47,6 +48,7 @@
 	return sea_layer_cell(B) ? B : null
 
 // Why the drum cannot pay out now, or null.
+/// Returns the reason the drum cannot pay out cable now, or null when it can.
 /obj/structure/subsea_cable_drum/proc/pay_out_trouble()
 	var/datum/craft/C = craft_at(get_turf(src))
 	if (!C)
@@ -55,6 +57,7 @@
 		return "She is going too fast: the cable would part. Ring slow or half ahead."
 	return null
 
+/// Starts paying out cable for user. Returns a refusal text, or null when it began.
 /obj/structure/subsea_cable_drum/proc/start_paying(mob/user)
 	if (paying)
 		return "It is already paying out."
@@ -72,6 +75,7 @@
 	run_start = B
 	return null
 
+/// Stops paying out cable and announces reason. Returns TRUE if it was paying.
 /obj/structure/subsea_cable_drum/proc/stop_paying(reason)
 	if (!paying)
 		return FALSE
@@ -84,6 +88,7 @@
 	return TRUE
 
 // One piece of subsea cable on seabed tile N with ends a and b, or null.
+/// Lays one subsea cable piece on turf N between end_a and end_b, using stored cable. Returns the piece, or null.
 /obj/structure/subsea_cable_drum/proc/lay_piece(turf/N, end_a, end_b)
 	if (stored < 1 || !cable_endpoints_available(N, end_a, end_b))
 		return null
@@ -97,6 +102,7 @@
 
 // Points the run's newest piece along d, laying the run's first piece if
 // there is none yet. FALSE when the run cannot go that way.
+/// Lays or extends the cable run so it turns toward direction d. Returns TRUE on success.
 /obj/structure/subsea_cable_drum/proc/bend_tail(d)
 	if (!tail)
 		// The first piece continues a loose end beside it, if there is one.
@@ -131,6 +137,7 @@
 	return TRUE
 
 // Draws the run on to seabed tile B. Returns how many pieces were laid.
+/// Lays cable along the run up to seabed turf B. Returns how many pieces were laid.
 /obj/structure/subsea_cable_drum/proc/lay_to(turf/B)
 	. = 0
 	if (!paying || !B)
@@ -181,6 +188,7 @@
 		stop_paying("The drum runs out of cable.")
 
 // One step of paying out, after she has carried the drum somewhere new.
+/// Performs one step of paying out below the ship. Returns how many pieces were laid.
 /obj/structure/subsea_cable_drum/proc/pay_out_step()
 	if (!paying)
 		return 0

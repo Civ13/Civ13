@@ -118,6 +118,7 @@ var/global/list/regrowing_stump_list = list()
 		return
 	return ..()
 
+/// Turns the plant into a ready-to-harvest wild plant.
 /obj/structure/farming/plant/proc/make_wild()
 	wild = TRUE
 	stage = readyStageMin

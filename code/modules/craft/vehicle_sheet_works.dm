@@ -24,6 +24,7 @@
 
 // The axes of the sheets this press builds; none for presses with their own
 // fixed models.
+/// Returns the vehicle kinds this workshop can build from sheets.
 /obj/structure/car_workshop/proc/sheet_axes()
 	return list("car", "heavy")
 
@@ -43,17 +44,20 @@
 	return list()
 
 // The most of key a sheet press holds, so a big sheet can be paid for.
+/// Returns the stock cap this workshop keeps for the material key.
 /obj/structure/car_workshop/proc/sheet_stock_cap(key)
 	if (!length(sheet_axes()))
 		return 0
 	return key == "steel" ? VEHICLE_SHEET_STOCK_STEEL : 0
 
 // TRUE when I is a vehicle sheet this press should answer.
+/// Returns TRUE when item I is a vehicle sheet this workshop can build from.
 /obj/structure/car_workshop/proc/sheet_offered(obj/item/I)
 	var/obj/item/ship_draught/S = I
 	return istype(S) && S.vehicle_draught_kind() && length(sheet_axes())
 
 // What the press takes from its stock to build D.
+/// Returns the material costs to build design D at this workshop.
 /obj/structure/car_workshop/proc/sheet_costs(datum/vehicle_draught/D)
 	. = D.costs()
 	var/wheels = 0
@@ -97,6 +101,7 @@
 	if (D.plane() && D.width == 5)
 		. += aircraft_model_node("Twin-engine plane")
 
+/// Returns the names of research H still lacks to build design D.
 /obj/structure/car_workshop/proc/sheet_missing_research(mob/living/human/H, datum/vehicle_draught/D)
 	. = list()
 	if ((istype(src, /obj/structure/car_workshop/practice) || istype(src, /obj/structure/car_workshop/hangar/practice)) && tutorial_workshop_access(H, src))
@@ -114,6 +119,7 @@
 
 // TRUE when the size x size square northeast of the press is dry, open floor
 // with nothing physical standing in it.
+/// Returns TRUE when the build bay of the given size is empty and floored.
 /obj/structure/car_workshop/proc/bay_clear(size)
 	if (!size || !isturf(loc))
 		return FALSE
@@ -128,6 +134,7 @@
 	return TRUE
 
 // Why this press will not build D for H now, or null.
+/// Returns the reason H cannot build design D here, or null if they can.
 /obj/structure/car_workshop/proc/sheet_refusal(mob/living/human/H, datum/vehicle_draught/D)
 	if (!D)
 		return "The sheet cannot be read."
@@ -160,6 +167,7 @@
 	return null
 
 // Using a vehicle sheet on the press: read it, say what it costs and build.
+/// Has H build the vehicle on sheet S after confirming the cost. Returns the vehicle built, or null.
 /obj/structure/car_workshop/proc/build_from_sheet(mob/living/human/H, obj/item/ship_draught/S)
 	var/datum/vehicle_draught/D = S.vehicle_draught()
 	var/refusal = sheet_refusal(H, D)
@@ -206,6 +214,7 @@
 
 // Makes D's parts in the bay and assembles them front to the north: the
 // axis, or why it could not be done. Spends the stock only on success.
+/// Builds the vehicle for design D in the bay. Returns a refusal text on failure.
 /obj/structure/car_workshop/proc/build_sheet_vehicle(datum/vehicle_draught/D)
 	var/size = vehicle_sheet_bay_size(D)
 	if (!bay_clear(size))
@@ -257,6 +266,7 @@
 	return A
 
 // The objects for part key on T, made as their makers make them.
+/// Creates the part of design D at turf T. Returns a list of the objects made.
 /obj/structure/car_workshop/proc/make_sheet_part(datum/vehicle_draught/D, part, turf/T)
 	. = list()
 	var/path = D.part_path(part)

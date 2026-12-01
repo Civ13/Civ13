@@ -1062,6 +1062,7 @@ var/global/list/sea_crossing_marked = list()
 	var/tmp/admin_crossing_by = null
 
 // Why she cannot leave the map now, or null.
+/// Returns why the ship cannot cross to another land now, or null when she can.
 /obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H, edge_destination = null)
 	if (craft?.ledger?.dived)
 		return "Surface her before leaving these waters."
@@ -1089,6 +1090,7 @@ var/global/list/sea_crossing_marked = list()
 		return "Wait a moment: the world is being saved."
 	return null
 
+/// Opens the crossing menu for H, listing known lands across the sea.
 /obj/structure/hull_tiller/proc/crossing_menu(mob/living/human/H)
 	var/reason = crossing_menu_refusal(H)
 	if (reason)
@@ -1120,6 +1122,7 @@ var/global/list/sea_crossing_marked = list()
 		expedition_land_ask("abandon", by)
 
 // Why "Leave these waters" cannot send her (to id) now, or null.
+/// Returns why the crossing menu cannot be used by H now, or null.
 /obj/structure/hull_tiller/proc/crossing_menu_refusal(mob/living/human/H, id = null)
 	if (voyage)
 		return "She is on a voyage. Her crew sail on with it."
@@ -1128,6 +1131,7 @@ var/global/list/sea_crossing_marked = list()
 // ---------------------------------------------------------------- holding her course
 
 // Her hold, dropped once it is past its deadline and nobody is at work on it.
+/// Returns the ship's current crossing hold, clearing it first when it has expired.
 /obj/structure/hull_tiller/proc/crossing_hold_current()
 	var/list/hold = crossing_hold
 	// Her crew leaving one by one can take a while: a departure is given longer.
@@ -1137,11 +1141,13 @@ var/global/list/sea_crossing_marked = list()
 	return crossing_hold
 
 // The name of the land she holds her course for.
+/// Returns the display name of the land that the given hold is bound for.
 /obj/structure/hull_tiller/proc/crossing_hold_name(list/hold)
 	var/list/peer = hold && hold["region"] ? shard_group.peers[hold["region"]] : null
 	return peer ? peer["name"] : (hold && hold["region"] ? hold["region"] : "her course")
 
 // What her tiller says while she holds her course, or "".
+/// Returns text describing the ship's current crossing hold, empty when there is none.
 /obj/structure/hull_tiller/proc/crossing_hold_text()
 	var/list/hold = crossing_hold_current()
 	if (!hold)
@@ -1159,6 +1165,7 @@ var/global/list/sea_crossing_marked = list()
 
 // Why she may not be sent to id now because of her hold, or null. Only the
 // land she is bound for, and only once nobody is already at work on it.
+/// Returns why a crossing to region id is refused by the current hold, or null.
 /obj/structure/hull_tiller/proc/crossing_hold_refusal(id = null)
 	var/list/hold = crossing_hold_current()
 	if (!hold)
@@ -1172,26 +1179,31 @@ var/global/list/sea_crossing_marked = list()
 		return "She is already waiting on word from [name]."
 	return null
 
+/// Starts a crossing hold in the given state and returns it.
 /obj/structure/hull_tiller/proc/crossing_hold_take(state, region = null, voyage_id = null, until = 600)
 	crossing_hold = list("op" = "[num2text(world.time, 20)]-[rand(100000, 999999)]", "region" = region, "voyage" = voyage_id,
 		"state" = state, "until" = world.time + until, "busy" = TRUE)
 	return crossing_hold
 
 // Lets go of hold if it is still hers; a stale continuation never clears a newer one.
+/// Releases the given crossing hold if it is still the current one.
 /obj/structure/hull_tiller/proc/crossing_hold_release(list/hold)
 	if (hold && crossing_hold == hold)
 		crossing_hold = null
 
+/// Returns TRUE when the given hold is still the ship's current hold.
 /obj/structure/hull_tiller/proc/crossing_hold_is(list/hold)
 	return !QDELETED(src) && craft && crossing_hold == hold
 
 // TRUE while hold is hers and, for a voyage, that voyage is still the one she sails.
+/// Returns TRUE when the hold is current and matches the given voyage id.
 /obj/structure/hull_tiller/proc/crossing_continues(list/hold, voyage_id)
 	if (!crossing_hold_is(hold))
 		return FALSE
 	return !voyage_id || (islist(voyage) && voyage["id"] == voyage_id)
 
 // TRUE while she should keep waiting on the land hold is bound for.
+/// Returns TRUE when the crossing continues and the hold has not run out.
 /obj/structure/hull_tiller/proc/crossing_waits(list/hold, voyage_id)
 	return crossing_continues(hold, voyage_id) && world.time < hold["until"]
 
@@ -1199,6 +1211,7 @@ var/global/list/sea_crossing_marked = list()
 // once the land answers; otherwise why not. Sleeps. A definite refusal before
 // the doorman took the wake lets her go; once it took it (or did not answer,
 // so it may have) she is bound there until it answers or the wake runs out.
+/// Wakes the destination land id for a crossing and returns the hold, or an error string.
 /obj/structure/hull_tiller/proc/crossing_wake(id, mob/living/human/notify, voyage_id)
 	var/list/hold = crossing_hold_current()
 	var/name = shard_group.peers[id]["name"]
@@ -1240,6 +1253,7 @@ var/global/list/sea_crossing_marked = list()
 // Sends her to region id. Null when she left, else why not. Sleeps. voyage:
 // the voyage she makes the crossing on (ship_voyage.dm), else a new one.
 // Whatever she is bound for holds until she leaves or it ends (crossing_wake()).
+/// Starts the crossing to land id. Returns an error string when it is refused.
 /obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)
 	var/reason = crossing_refusal(notify, islist(sea_edge) ? id : null)
 	if (reason)
@@ -1265,6 +1279,7 @@ var/global/list/sea_crossing_marked = list()
 	travel_hold_end(held)
 
 // Everyone aboard her held still, her decks and tiller guarded.
+/// Holds the ship's people and decks aboard for a crossing to where.
 /obj/structure/hull_tiller/proc/crossing_travel_hold(where)
 	var/list/aboard = list()
 	var/list/decks = list()
@@ -1277,6 +1292,7 @@ var/global/list/sea_crossing_marked = list()
 	return travel_hold_begin(aboard, where, list(src), decks)
 
 // The rest of cross(), with everyone aboard held still.
+/// Continues a crossing to land id once it is awake. Returns an error string when it fails.
 /obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge)
 	var/list/peer = shard_group.peers[id]
 	var/list/hold = null
@@ -1300,6 +1316,7 @@ var/global/list/sea_crossing_marked = list()
 
 // The rest of a crossing, once the land answers: she is packed and her crew
 // go. Null when she left, else why not.
+/// Sends the ship away across the crossing under the given hold. Returns an error string on failure.
 /obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)
 	var/build_problem = transfer_bridge.travel_build_problem(id)
 	if (!crossing_continues(hold, voyage))

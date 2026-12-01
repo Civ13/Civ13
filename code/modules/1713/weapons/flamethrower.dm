@@ -40,6 +40,7 @@
 		H.visible_message(SPAN_NOTICE("[H] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
 		set_light(2, 1, "#FF9900")
 
+/// Fires the flamethrower for H towards target in direction cdir, if they have both hands free and it is ready.
 /obj/item/weapon/flamethrower/proc/fire(var/mob/living/human/H,var/cdir=null,atom/target)
 	if (!active || !H)
 		return
@@ -69,6 +70,7 @@
 		process_fire(H,FM,cdir,target)
 		return
 
+/// Spends gasoline from the tank FM and sends the flame from user along the line to the target.
 /obj/item/weapon/flamethrower/proc/process_fire(var/mob/living/human/user, var/obj/item/weapon/reagent_containers/glass/flamethrower/FM, var/cdir = null, atom/target)
 	if (!cdir || !(cdir in list(NORTH,SOUTH,EAST,WEST)))
 		cdir = user.dir

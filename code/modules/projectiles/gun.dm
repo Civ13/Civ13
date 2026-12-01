@@ -107,6 +107,7 @@
 //Checks whether a given mob can use the gun
 //Any checks that shouldn't result in handle_click_empty() being called if they fail should go here.
 //Otherwise, if you want handle_click_empty() to be called, check in consume_next_projectile() and return null there.
+/// Returns TRUE when user is able to use the gun at all, for example not busy and able to use tools.
 /obj/item/weapon/gun/proc/special_check(var/mob/user)
 	if (gun_work_busy) return FALSE
 
@@ -264,6 +265,7 @@
 			..() //Pistolwhipping - now help intent only (or when the gun is empty)
 
 // Only hard masks turn a mounted bayonet aimed at the mouth; others take the normal roll.
+/// Returns the mask H wears that blocks a bayonet from the mouth, or null.
 /obj/item/weapon/gun/proc/bayonet_mouth_guard(mob/living/human/H)
 	var/obj/item/mask = H.wear_mask
 	if (istype(mask, /obj/item/clothing/mask/samurai) || istype(mask, /obj/item/clothing/mask/stone) || istype(mask, /obj/item/clothing/mask/wooden))
@@ -280,6 +282,7 @@
 				return FALSE
 	..()
 
+/// Fires the gun at target for user. Handles bursts, pointblank, reflex and forced shots.
 /obj/item/weapon/gun/proc/Fire(atom/target, mob/living/user, clickparams = null, pointblank = FALSE, reflex = FALSE, forceburst = -1, force = FALSE, accuracy_mod = 1)
 
 	if (!user || !target) return
@@ -389,10 +392,12 @@
 			update_weapon_light()
 
 //obtains the next projectile to fire
+/// Returns the next projectile to fire. Null by default, overridden by subtypes.
 /obj/item/weapon/gun/proc/consume_next_projectile()
 	return null
 
 //used by aiming code
+/// Checks whether user can hit target. Returns 2 if the gun cannot be used, otherwise the trajectory check result.
 /obj/item/weapon/gun/proc/can_hit(atom/target as mob, var/mob/living/user as mob)
 	if (!special_check(user))
 		return 2
@@ -401,6 +406,7 @@
 	return check_trajectory(target, user)
 
 //called if there was no projectile to shoot
+/// Shows the click message and alert when the gun is fired empty.
 /obj/item/weapon/gun/proc/handle_click_empty(mob/user)
 	if (user)
 		user.visible_message("*click click*", "<span class='danger'>*click*</span>")
@@ -411,6 +417,7 @@
 	playsound(loc, 'sound/weapons/empty.ogg', 100, TRUE)
 
 //called after successfully firing
+/// Handles the sound, noise and recoil effects after the gun has fired.
 /obj/item/weapon/gun/proc/handle_post_fire(mob/user, atom/target, var/pointblank=0, var/reflex=0)
 	if (silencer)
 		playsound(user, silencer_fire_sound, 100-silencer.reduction, TRUE,100-silencer.reduction)
@@ -436,6 +443,7 @@
 
 	update_icon()
 
+/// Applies point blank bonuses to the projectile when fired at close range.
 /obj/item/weapon/gun/proc/process_point_blank(obj/projectile, mob/user, atom/target)
 	var/obj/item/projectile/P = projectile
 	if (!istype(P))
@@ -456,6 +464,7 @@
 				damage_mult = 3
 	P.damage *= damage_mult
 
+/// Returns the dispersion range of the shot from recoil, accuracy and the user's recent movement.
 /obj/item/weapon/gun/proc/get_dispersion_range(mob/user)
 	var/dt = world.time - last_shot_time
 	var/dt_movement = world.time - user.last_movement
@@ -487,6 +496,7 @@
 	return recoil_range + accuracy_range
 
 //does the actual launching of the projectile
+/// Launches projectile from the gun at target and target_zone. Returns TRUE when it was fired.
 /obj/item/weapon/gun/proc/process_projectile(obj/projectile, mob/user, atom/target, var/target_zone, var/params=null)
 
 	var/obj/item/projectile/P = projectile
@@ -564,6 +574,7 @@
 
 //Suicide handling.
 /obj/item/weapon/gun/var/mouthshoot = FALSE //To stop people from suiciding twice... >.>
+/// Handles user putting the gun to their mouth and firing it.
 /obj/item/weapon/gun/proc/handle_suicide(mob/living/user)
 	if (!ishuman(user))
 		return
@@ -618,6 +629,7 @@
 		mouthshoot = FALSE
 		return
 
+/// Handles user shooting themselves with the gun.
 /obj/item/weapon/gun/proc/handle_shoot_self(var/mob/living/human/user)
 	if (!istype(user))
 		return
@@ -697,6 +709,7 @@
 	if (safetyon)
 		to_chat(user, SPAN_NOTICE("<b>The safety is on.</b>"))
 
+/// Cycles to the next firemode and tells user.
 /obj/item/weapon/gun/proc/switch_firemodes(mob/user=null)
 	sel_mode++
 	if (sel_mode > firemodes.len)
@@ -764,6 +777,7 @@
 	return .
 
 //health stuff; if the gun quality is too low, it might blow up in your hands!
+/// Checks the gun's condition when fired, breaking it and hurting the hand if it has no health left.
 /obj/item/weapon/gun/proc/health_check(mob/living/human/H)
 	if(health <= 0 || maxhealth <= 0)
 		playsound(src, "shatter", 70, TRUE)

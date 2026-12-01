@@ -78,6 +78,7 @@
 	proc/fail_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
 		return null
 
+/// Returns TRUE when the item can be used for surgery on M, that is, the targeted limb is open where a step needs it.
 /obj/item/proc/can_do_surgery(mob/living/M, mob/living/user)
 	if(!ishuman(M))
 		return TRUE
