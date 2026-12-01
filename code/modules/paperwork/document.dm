@@ -59,6 +59,18 @@
 	var/list/copy = paper_document_copy(snapshot, budget)
 	return budget.valid ? copy : null
 
+// Restore a validated legacy snapshot already detached by the caller.
+/proc/paper_document_restore_legacy(obj/item/weapon/paper/P, list/physical)
+	P.name = physical["name"]
+	P.info = physical["info"]
+	P.stamps = physical["stamps"]
+	P.fields = physical["fields"]
+	P.free_space = physical["free_space"]
+	P.stamped = physical["stamped"]
+	P.ico = physical["ico"]
+	P.offset_x = physical["offset_x"]
+	P.offset_y = physical["offset_y"]
+
 /proc/paper_document_keys(list/value, list/keys)
 	if (!islist(value) || value.len != keys.len)
 		return FALSE
@@ -194,15 +206,7 @@ var/global/paper_document_sequence = 0
 	if (!budget.valid)
 		return FALSE
 	// No yield, callback, prompt, projection or effect between guard and commit.
-	P.name = physical["name"]
-	P.info = physical["info"]
-	P.stamps = physical["stamps"]
-	P.fields = physical["fields"]
-	P.free_space = physical["free_space"]
-	P.stamped = physical["stamped"]
-	P.ico = physical["ico"]
-	P.offset_x = physical["offset_x"]
-	P.offset_y = physical["offset_y"]
+	paper_document_restore_legacy(P, physical)
 	P.document_record = committed
 	paper_authoring_notify(P, "physical", authoring_owner)
 	return TRUE
