@@ -58,7 +58,7 @@ def number(name):
 
 
 def tables():
-    body = SOURCE[SOURCE.index('var/global/list/machine_slot_tables = list('):SOURCE.index('var/global/list/machine_precision_types')]
+    body = SOURCE[SOURCE.index('var/global/list/machine_slot_tables = machine_slot_tables_table()\n/proc/machine_slot_tables_table()\n\treturn list('):SOURCE.index('var/global/list/machine_precision_types')]
     found = {}
     for machine, rows in re.findall(r'^\t(/obj/structure/[\w/]+) = list\(\n((?:\t\t[^\n]*\n?)+)', body, re.M):
         found[machine] = re.findall(r'"(\w+)" = list\((/obj/item/machine_part/\w+), "(\w+)"\)', rows)

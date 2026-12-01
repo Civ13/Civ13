@@ -55,7 +55,9 @@ var/global/list/vehicle_designers = list() // mob -> /datum/vehicle_designer
 // table is part of the file's name. Cut from the game's DMIs by
 // scripts/build_vehicle_designer_icons.py. A key with no picture shows as
 // its letter.
-var/global/list/vehicle_designer_sprites = list(
+var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
+/proc/vehicle_designer_sprites_table()
+	return list(
 	"frame_s" = 'icons/vehicle_designer/frame_s.png',
 	"frame_w" = 'icons/vehicle_designer/frame_w.png',
 	"frame_a" = 'icons/vehicle_designer/frame_a.png',

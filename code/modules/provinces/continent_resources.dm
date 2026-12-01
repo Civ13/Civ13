@@ -26,7 +26,11 @@
 
 // Map id -> the resources it is rich in.
 /proc/continent_home_resources()
-	var/static/list/homes = list(
+	var/static/list/homes = continent_resources_homes_table()
+	return homes
+
+/proc/continent_resources_homes_table()
+	return list(
 		MAP_NOMADS_GAIA = list("copper"),
 		MAP_NOMADS_JUNGLE = list("tin"),
 		MAP_NOMADS_AMERICAS_NORTH = list("iron", "lead"),
@@ -42,17 +46,19 @@
 		MAP_NOMADS_EARTH_GREENLAND = list("zinc", "lead", "gold"),
 		MAP_NOMADS_EARTH_ANTARCTICA = list("coal"), // a hard-won frontier seam
 	)
-	return homes
 
 // Resource -> its rate on a continent that is not its home.
 /proc/continent_away_rates()
-	var/static/list/rates = list(
+	var/static/list/rates = continent_resources_rates_table()
+	return rates
+
+/proc/continent_resources_rates_table()
+	return list(
 		"iron" = 1, "uranium" = 1,
 		"copper" = CONTINENT_BULK, "tin" = CONTINENT_BULK, "coal" = CONTINENT_BULK, "zinc" = CONTINENT_BULK,
 		"silver" = CONTINENT_BULK, "gold" = CONTINENT_BULK, "diamond" = CONTINENT_BULK, "gems" = CONTINENT_BULK,
 		"saltpeter" = CONTINENT_STRATEGIC, "sulphur" = CONTINENT_STRATEGIC, "lead" = CONTINENT_STRATEGIC, "bauxite" = CONTINENT_STRATEGIC,
 	)
-	return rates
 
 // Gaia, the start continent, differs from the away rates here.
 /proc/continent_gaia_rates()
@@ -122,7 +128,11 @@
 
 // The resource an ore type counts as, or null for one the continents leave alone.
 /proc/continent_ore_resource(ore_type)
-	var/static/list/kinds = list(
+	var/static/list/kinds = continent_resources_kinds_table()
+	return kinds[ore_type]
+
+/proc/continent_resources_kinds_table()
+	return list(
 		/obj/item/stack/ore/copper = "copper", /obj/item/stack/ore/tin = "tin",
 		/obj/item/stack/ore/iron = "iron", /obj/item/stack/ore/zinc = "zinc",
 		/obj/item/stack/ore/coal = "coal", /obj/item/stack/ore/saltpeter = "saltpeter",
@@ -131,7 +141,6 @@
 		/obj/item/stack/ore/gold_quartz = "gold", /obj/item/stack/ore/silver_lode = "silver",
 		/obj/item/stack/ore/bauxite = "bauxite", /obj/item/stack/ore/diamond = "diamond",
 	)
-	return kinds[ore_type]
 
 // A mountain seam's load (mountain_seams.dm): the amount to give, 0 when the
 // continent's lower rate leaves only stone this time.

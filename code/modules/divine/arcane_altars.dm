@@ -40,7 +40,9 @@ var/global/list/arcane_altar_lines = list(
 )
 var/global/list/arcane_altar_percents = list(25, 50, 75, 100)
 // Standing -> list(days of worship, different worshippers) needed.
-var/global/list/arcane_altar_thresholds = list(list(0, 0), list(5, 0), list(15, 3), list(40, 5))
+var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
+/proc/arcane_altar_thresholds_table()
+	return list(list(0, 0), list(5, 0), list(15, 3), list(40, 5))
 
 /obj
 	var/arcane_altar_deity = null       // saved: the god it serves (divine_book_key form)

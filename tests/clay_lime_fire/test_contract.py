@@ -45,7 +45,7 @@ def recipe_rows():
 
 
 def table(name):
-    body = re.search(r'var/global/list/%s = list\((.*?)\n\)' % name, SOURCE, re.S).group(1)
+    body = re.search(r'(?:var/global/list/%s = |/proc/%s_table\(\)\n\treturn )list\((.*?)\n\)' % (name, name), SOURCE, re.S).group(1)
     return {m.group(1): (float(m.group(2)), float(m.group(3)))
             for m in re.finditer(r'(/obj/[\w/]+) = list\(([\d.]+), ([\d.]+)\)', body)}
 

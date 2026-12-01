@@ -14,7 +14,9 @@
 	value = 0
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
-/obj/item/violin/var/static/list/samples = list(
+/obj/item/violin/var/static/list/samples = violin_samples_table()
+/proc/violin_samples_table()
+	return list(
 	"Cb1" = 'sound/violin/Cb1.ogg',
 	"Cn1" = 'sound/violin/Cn1.ogg',
 	"C#1" = 'sound/violin/C#1.ogg',

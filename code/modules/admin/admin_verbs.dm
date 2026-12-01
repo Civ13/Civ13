@@ -22,7 +22,9 @@ var/list/admin_verbs_default = admin_verbs_default_table()
 	/client/proc/getserverlog,			//allows us to fetch server logs (diary) for other days,
 	/client/proc/getruntimelog					 // allows us to access runtime logs to somebody,
 	)
-var/list/admin_verbs_admin = list(
+var/list/admin_verbs_admin = admin_verbs_admin_table()
+/proc/admin_verbs_admin_table()
+	return list(
 	/client/proc/player_memo_write,
 	/client/proc/player_memo_delete,
 	/client/proc/bug_reports_panel,
@@ -126,7 +128,9 @@ var/list/admin_verbs_admin = list(
 	/client/proc/force_vote_choice,
 )
 
-var/list/admin_verbs_trialadmin = list(
+var/list/admin_verbs_trialadmin = admin_verbs_trialadmin_table()
+/proc/admin_verbs_trialadmin_table()
+	return list(
 	/client/proc/toggle_disruptive_votes,
 	/client/proc/quickBan_person,
 	/client/proc/quickBan_unban,
@@ -183,7 +187,9 @@ var/list/admin_verbs_spawn = list(
 	/client/proc/nuke
 	)
 
-var/list/admin_verbs_server = list(
+var/list/admin_verbs_server = admin_verbs_server_table()
+/proc/admin_verbs_server_table()
+	return list(
 	/client/proc/control_civilizationbot,
 	/client/proc/set_recruitment_station_limit,
 	/datum/admins/verb/startnow,
@@ -338,7 +344,9 @@ var/list/admin_verbs_hideable = admin_verbs_hideable_table()
 	/datum/admins/proc/persistent_chad,
 //	/client/proc/roll_dices,
 	)
-var/list/admin_verbs_mod = list(
+var/list/admin_verbs_mod = admin_verbs_mod_table()
+/proc/admin_verbs_mod_table()
+	return list(
 	/client/proc/goto_adminzone,
 	/client/proc/who_invisimin,				//allows our mob to go invisible/visible in staffwho
 	/client/proc/cmd_admin_rejuvenate,

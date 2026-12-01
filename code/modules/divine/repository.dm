@@ -37,7 +37,9 @@ var/global/list/magic_repo_index = list()
 
 // Daily refill caps per source. A number is a flat cap per repository per real
 // day; "capacity" sources take a fraction of the repository's capacity.
-var/global/list/magic_repo_source_caps = list(
+var/global/list/magic_repo_source_caps = magic_repo_source_caps_table()
+/proc/magic_repo_source_caps_table()
+	return list(
 	"offering" = list("capacity" = 0.05),
 	"devotion" = list("flat" = 150),
 	"rite" = list("flat" = 400),

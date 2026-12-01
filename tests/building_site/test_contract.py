@@ -70,7 +70,7 @@ class BuildingSite(unittest.TestCase):
         self.assertIn('default_type = "concrete"', SOURCE)
 
     def test_a_batch_uses_real_ingredients(self):
-        body = re.search(r'var/global/list/cement_mixer_charge = list\((.*?)\n\)', SOURCE, re.S).group(1)
+        body = re.search(r'var/global/list/cement_mixer_charge = cement_mixer_charge_table\(\)\n/proc/cement_mixer_charge_table\(\)\n\treturn list\((.*?)\n\)', SOURCE, re.S).group(1)
         charge = {m.group(1): (int(m.group(2)), m.group(3))
                   for m in re.finditer(r'(/obj/[\w/]+) = list\((\d+), "(\w+)"', body)}
         self.assertEqual(charge, {'/obj/item/stack/ore/quicklime': (1, 'lime'),

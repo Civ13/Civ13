@@ -14,14 +14,17 @@
 
 // pose -> list(label, era it needs or null)
 /proc/statue_pose_table()
-	var/static/list/poses = list(
+	var/static/list/poses = statue_design_poses_table()
+	return poses
+
+/proc/statue_design_poses_table()
+	return list(
 		"standing" = list("standing", null),
 		"seated" = list("seated on a block", null),
 		"raised" = list("standing with one arm raised", null),
 		"kneeling" = list("kneeling", null),
 		"riding" = list("on horseback", 1),
 	)
-	return poses
 
 // label -> pose, for the poses this era allows.
 /proc/statue_pose_choices()

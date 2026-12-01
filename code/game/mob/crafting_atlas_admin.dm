@@ -9,7 +9,9 @@
 // note about why it stays out of the public atlas, not how to find or use it.
 // An entry covers the type and every named subtype; the nearest listed
 // ancestor's note applies.
-var/global/list/crafting_atlas_admin_only = list(
+var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table()
+/proc/crafting_atlas_admin_only_table()
+	return list(
 	/obj/structure/practice_lesson_board = "Dedicated tutorial region lesson fixture; not available as a Nomads buildable.",
 	/obj/structure/practice_workshop_desk = "Dedicated tutorial region workshop fixture; not available as a Nomads buildable.",
 	/obj/structure/practice_stores = "Dedicated tutorial region materials store; not available as a Nomads buildable.",

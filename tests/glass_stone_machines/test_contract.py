@@ -65,7 +65,7 @@ class GlassStoneMachines(unittest.TestCase):
 
     def test_blown_wares_match_the_hand_recipes(self):
         rows = recipe_rows()
-        body = re.search(r'var/global/list/glass_bench_wares = list\((.*?)\n\)', SOURCE, re.S).group(1)
+        body = re.search(r'var/global/list/glass_bench_wares = glass_bench_wares_table\(\)\n/proc/glass_bench_wares_table\(\)\n\treturn list\((.*?)\n\)', SOURCE, re.S).group(1)
         wares = {m.group(1): (float(m.group(2)), float(m.group(3)))
                  for m in re.finditer(r'(/obj/[\w/]+) = list\(([\d.]+), ([\d.]+)\)', body)}
         self.assertEqual(len(wares), 18)
@@ -100,7 +100,7 @@ class GlassStoneMachines(unittest.TestCase):
 
     def test_saw_cuts_beat_the_hand_recipes(self):
         rows = recipe_rows()
-        body = re.search(r'var/global/list/masons_saw_cuts = list\((.*?)\n\)', SOURCE, re.S).group(1)
+        body = re.search(r'var/global/list/masons_saw_cuts = masons_saw_cuts_table\(\)\n/proc/masons_saw_cuts_table\(\)\n\treturn list\((.*?)\n\)', SOURCE, re.S).group(1)
         cuts = re.findall(r'(/obj/item/stack/material/\w+) = list\((\d+), (/obj/item/stack/material/\w+), (\d+)\)', body)
         self.assertEqual({c[0].rsplit('/', 1)[1] for c in cuts}, {'stone', 'marble', 'sandstone'})
         for block, blocks_in, brick, bricks_out in cuts:

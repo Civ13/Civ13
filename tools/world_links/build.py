@@ -46,14 +46,18 @@ def render(table):
         '// Region id = the map edges walked over, in the shape of',
         '// /obj/map_metadata/var/edge_crossings (region_edge.dm): side = list(region id =',
         '// list(from, to)), the stretch of that edge counted west to east or south to north.',
-        'var/global/list/world_links = list(',
+        'var/global/list/world_links = world_links_table()',
+        '/proc/world_links_table()',
+        '\treturn list(',
     ]
     lines += edges(crossings(table, 'walk'))
     lines += [
         ')',
         '',
         '// The same for the edges ships sail over, into and out of the oceans.',
-        'var/global/list/world_sea_links = list(',
+        'var/global/list/world_sea_links = world_sea_links_table()',
+        '/proc/world_sea_links_table()',
+        '\treturn list(',
     ]
     lines += edges(crossings(table, 'sail'))
     lines += [
@@ -69,7 +73,9 @@ def render(table):
         '\t)',
         '',
         '// Ocean id = list(width, height, name, chart x, chart y, wrap sides).',
-        'var/global/list/world_oceans = list(',
+        'var/global/list/world_oceans = world_oceans_table()',
+        '/proc/world_oceans_table()',
+        '\treturn list(',
     ]
     oceans = list(table['oceans'].items())
     for i, (oid, o) in enumerate(oceans):
@@ -83,7 +89,9 @@ def render(table):
         '// Ocean id = list(land id = list(x0, y0, x1, y1)): the waters of an island land',
         '// inside this ocean. Sailing into the box crosses to the land; leaving the land',
         '// by a sea edge comes out on that side of the box.',
-        'var/global/list/world_insets = list(',
+        'var/global/list/world_insets = world_insets_table()',
+        '/proc/world_insets_table()',
+        '\treturn list(',
     ]
     insets = [(oid, o['insets']) for oid, o in oceans if o.get('insets')]
     for i, (oid, boxes) in enumerate(insets):
@@ -95,7 +103,9 @@ def render(table):
         '// id = list(x, y, coasts, flight): x grows east, y grows north. coasts: the map',
         '// edges with open deep water along them, best first. flight: TRUE when the map',
         '// has a standing open-air level that aircraft fly on (aircraft_crossing.dm).',
-        'var/global/list/continent_layout = list(',
+        'var/global/list/continent_layout = continent_layout_table()',
+        '/proc/continent_layout_table()',
+        '\treturn list(',
     ]
     lands = list(table['lands'].items())
     for i, (rid, land) in enumerate(lands):

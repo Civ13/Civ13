@@ -12,7 +12,9 @@
 #define PARTY_TRAIN_TRACK_RANGE 2 // tiles from the office to that track
 
 // Material kind = list(stack type, amount needed, label).
-var/global/list/party_train_requirements = list(
+var/global/list/party_train_requirements = party_train_requirements_table()
+/proc/party_train_requirements_table()
+	return list(
 	"iron" = list(/obj/item/stack/material/iron, 200, "iron"),
 	"steel" = list(/obj/item/stack/material/steel, 60, "steel"),
 	"wood" = list(/obj/item/stack/material/wood, 150, "wood"),

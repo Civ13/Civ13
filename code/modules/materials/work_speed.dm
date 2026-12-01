@@ -25,7 +25,9 @@ var/global/list/work_reference_tool_speed = list(
 	WORK_SHIFT = 1.5)
 
 // The stats each kind of work draws on, by weight (weights add up to 1).
-var/global/list/work_stat_weights = list(
+var/global/list/work_stat_weights = work_stat_weights_table()
+/proc/work_stat_weights_table()
+	return list(
 	WORK_DIG = list("strength" = 0.7, "stamina" = 0.3),
 	WORK_MINE = list("strength" = 0.8, "stamina" = 0.2),
 	WORK_CHOP = list("strength" = 0.7, "dexterity" = 0.3),

@@ -3,7 +3,11 @@
 // profile, and take on timed work that runs in real time, even while offline.
 
 /proc/extraction_safehouse_rooms()
-	var/static/list/rooms = list(
+	var/static/list/rooms = safehouse_rooms_rooms_table()
+	return rooms
+
+/proc/safehouse_rooms_rooms_table()
+	return list(
 		"racks" = list("name" = "Storage racks", "about" = "8 more stash spaces per level, up to 64.", "costs" = list(
 			list("/obj/item/extraction_salvage" = 3, "/obj/item/stack/material/wood" = 10),
 			list("/obj/item/extraction_salvage" = 6, "/obj/item/stack/material/steel" = 10),
@@ -19,10 +23,13 @@
 			list("EUR" = 100),
 			list("/obj/item/extraction_salvage" = 5, "GBP" = 150),
 			list("EUR" = 400, "GBP" = 300))))
-	return rooms
 
 /proc/extraction_safehouse_recipes()
-	var/static/list/recipes = list(
+	var/static/list/recipes = safehouse_rooms_recipes_table()
+	return recipes
+
+/proc/safehouse_rooms_recipes_table()
+	return list(
 		"handle" = list("label" = "Wooden handle", "room" = "workbench", "level" = 1, "minutes" = 5, "inputs" = list("/obj/item/stack/material/wood" = 2), "type" = /obj/item/weapon/material/handle),
 		"pickaxe" = list("label" = "Iron pickaxe head", "room" = "workbench", "level" = 1, "minutes" = 20, "inputs" = list("/obj/item/stack/material/iron" = 5), "type" = /obj/item/weapon/material/part/pickaxe, "material" = "iron"),
 		"magazine" = list("label" = "AKM magazine", "room" = "workbench", "level" = 2, "minutes" = 30, "inputs" = list("/obj/item/stack/material/steel" = 4), "type" = /obj/item/ammo_magazine/ak47),
@@ -30,7 +37,6 @@
 		"bandages" = list("label" = "5 cloth bandages", "room" = "medstation", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/stack/material/cloth" = 4), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 5),
 		"splints" = list("label" = "2 splints", "room" = "medstation", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/stack/material/wood" = 4), "type" = /obj/item/stack/medical/splint, "amount" = 2),
 		"bandage_bale" = list("label" = "15 cloth bandages", "room" = "medstation", "level" = 2, "minutes" = 20, "inputs" = list("/obj/item/stack/material/cloth" = 8), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 15))
-	return recipes
 
 /proc/extraction_needs_text(list/needs)
 	var/list/parts = list()

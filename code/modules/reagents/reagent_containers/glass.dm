@@ -13,7 +13,9 @@
 //TO DO TODO: Why not all pots from 'icons/obj/claystuff.dmi' are /glass objects??? Need reworking to usual concept!
 //TO DO TODO: Satisfaction of drinking from a glass
 //TO DO TODO: resolve these objects attackby procedures (they must return TRUE for interrupt attack chain):
-var/list/not_resolved_in_attackby_objects = list(/obj/structure/chemical_dispenser, /obj/structure/lab_distillery,
+var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_table()
+/proc/not_resolved_in_attackby_objects_table()
+	return list(/obj/structure/chemical_dispenser, /obj/structure/lab_distillery,
 		/obj/structure/table, /obj/structure/closet, /obj/structure/sink, /obj/structure/engine,
 		/obj/item/weapon/storage, /mob/living/simple_animal/cattle/cow,
 		/mob/living/simple_animal/goat/female, /mob/living/simple_animal/sheep/female,

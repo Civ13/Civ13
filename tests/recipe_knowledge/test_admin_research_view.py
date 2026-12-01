@@ -37,7 +37,7 @@ class AdminResearchView(unittest.TestCase):
 
     def test_verbs_are_admin_guarded_and_registered(self):
         lists = read('code/modules/admin/admin_verbs.dm')
-        admin = lists.split('var/list/admin_verbs_admin = list(', 1)[1].split('\n\t)', 1)[0]
+        admin = lists.split('var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list(', 1)[1].split('\n\t)', 1)[0]
         for proc, name in (('cmd_admin_check_research', 'Check Research Knowledge'),
                            ('cmd_admin_show_research', 'Show Research Knowledge')):
             verb = body(self.source, '/client/proc/' + proc + '(')

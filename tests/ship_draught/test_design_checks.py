@@ -23,7 +23,7 @@ DME = (ROOT / 'civ13.dme').read_text(encoding='utf-8', errors='replace')
 
 
 def table_keys(source, name):
-    block = source.split('/proc/%s()\n\tvar/static/list/table\n\tif (!table)\n\t\ttable = list(' % name if '/proc/%s()\n' % name in source else 'var/global/list/%s = list(' % name, 1)[1].split('\n)\n', 1)[0]
+    block = source.split('/proc/%s()\n\tvar/static/list/table\n\tif (!table)\n\t\ttable = list(' % name if '/proc/%s()\n' % name in source else ('/proc/%s_table()\n\treturn list(' % name if '/proc/%s_table()\n' % name in source else 'var/global/list/%s = list(' % name), 1)[1].split('\n)\n', 1)[0]
     return re.findall(r'^\t"(\w+)" = ', block, re.M)
 
 
@@ -95,7 +95,7 @@ class PartDescriptions(unittest.TestCase):
 class VehicleDesignerPictures(unittest.TestCase):
     def test_every_picture_exists_and_keys_are_case_safe(self):
         source = (CRAFT / 'vehicle_designer.dm').read_text(encoding='utf-8')
-        block = source.split('var/global/list/vehicle_designer_sprites = list(', 1)[1].split('\n)', 1)[0]
+        block = source.split('var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()\n/proc/vehicle_designer_sprites_table()\n\treturn list(', 1)[1].split('\n)', 1)[0]
         pairs = re.findall(r'"(\w+)" = \'([^\']+)\'', block)
         self.assertEqual(len(pairs), 16)
         self.assertEqual(len({k.lower() for k, _ in pairs}), len(pairs))

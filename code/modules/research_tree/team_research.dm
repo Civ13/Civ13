@@ -28,7 +28,9 @@
 #define RUSH_PROGRESS_LOSS 0.05
 
 // node id => list(second discipline, facility id)
-var/global/list/big_science_nodes = list(
+var/global/list/big_science_nodes = big_science_nodes_table()
+/proc/big_science_nodes_table()
+	return list(
 	"nuclear_power" = list("engineering", "laboratory"),
 	"digital_computing" = list("engineering", "machine_shop"),
 	"rocketry" = list("engineering", "machine_shop"),
@@ -37,7 +39,9 @@ var/global/list/big_science_nodes = list(
 	"polar_programme" = list("natural_science", "polar_station")) // only there: antarctic_programme.dm
 
 // facility id => list(what to call it, the structure that makes one)
-var/global/list/research_facilities = list(
+var/global/list/research_facilities = research_facilities_table()
+/proc/research_facilities_table()
+	return list(
 	"laboratory" = list("A laboratory (a reaction bench)", /obj/structure/reaction_bench),
 	"machine_shop" = list("A machine shop (a foundry workbench)", /obj/structure/component_workbench/toolsmith/foundry),
 	"launch_range" = list("A launch range (a launch rail)", /obj/structure/launch_rail),

@@ -8,7 +8,9 @@
 // What is rolled: label -> list(stock type, units in, product type, amount out, deciseconds).
 // By hand a unit of iron makes one pair of rails in 5 seconds and a hull
 // armour plate takes 15 steel and 15 seconds.
-var/global/list/rolling_mill_products = list(
+var/global/list/rolling_mill_products = rolling_mill_products_table()
+/proc/rolling_mill_products_table()
+	return list(
 	"rails from iron" = list(/obj/item/stack/material/iron, 1, /obj/item/stack/rail_lengths, 2, 50),
 	"rails from steel" = list(/obj/item/stack/material/steel, 1, /obj/item/stack/rail_lengths, 3, 50),
 	"hull armour plate" = list(/obj/item/stack/material/steel, 10, /obj/item/hull_plate, 1, 200),

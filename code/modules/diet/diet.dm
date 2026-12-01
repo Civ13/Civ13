@@ -79,7 +79,9 @@ var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
 var/global/list/diet_neutral_descriptors = list("jaw tension", "spices", "salt", "vinegar", "sourness")
 
 // Reagents whose own identity fixes the profile, regardless of carried flavour.
-var/global/list/diet_reagent_profiles = list(
+var/global/list/diet_reagent_profiles = diet_reagent_profiles_table()
+/proc/diet_reagent_profiles_table()
+	return list(
 	"protein" = list("protein" = 0.7, "fat" = 0.3), "egg" = list("protein" = 0.6, "fat" = 0.4),
 	"cornoil" = list("fat" = 1), "butter" = list("fat" = 1), "honey" = list("carbohydrate" = 1),
 	"flour" = list("carbohydrate" = 1), "barleyflour" = list("carbohydrate" = 1),
@@ -92,7 +94,9 @@ var/global/list/diet_reagent_descriptors = list("protein" = "meat", "egg" = "egg
 
 // Taste categories are separate from nutrients. Every listed flavour is carried by a
 // reachable food; tests/balanced_diet checks this against the food sources.
-var/global/list/diet_taste_categories = list(
+var/global/list/diet_taste_categories = diet_taste_categories_table()
+/proc/diet_taste_categories_table()
+	return list(
 	"grain" = list("wheat", "oats", "barley", "rice", "corn"),
 	"vegetable" = list("potato", "carrot", "cabbage", "tomato", "turnip", "beans", "mushroom"),
 	"animal" = list("meat", "egg"),
