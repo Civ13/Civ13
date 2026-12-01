@@ -327,7 +327,7 @@
 
 	if (stat == CONSCIOUS)
 		if (udder && prob(5) && !calf)
-			udder.add_reagent("milk", rand(5, 10))
+			udder.add_reagent("milk", livestock_yield(rand(5, 10)))
 	else
 		return
 
@@ -341,6 +341,7 @@
 			if (M.stat == CONSCIOUS)
 				pregnant = TRUE
 				birthCountdown = 600
+				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
 				break
 
 		if (pregnant)
@@ -355,7 +356,7 @@
 				if (M.stat == CONSCIOUS)
 					cowCount++
 
-			if (cowCount > 5 || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around cow
+			if (cowCount > livestock_crowd_cap(5) || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around cow
 				overpopulationCountdown = 300
 				pregnant = FALSE
 	else if (pregnant)
@@ -364,9 +365,11 @@
 			pregnant = FALSE
 			if (prob(50))
 				var/mob/living/simple_animal/cattle/cow/C = new/mob/living/simple_animal/cattle/cow(loc)
+				livestock_offspring(C) // the dam's and sire's lines (livestock_genetics.dm)
 				C.calf = TRUE
 			else
 				var/mob/living/simple_animal/cattle/bull/B = new/mob/living/simple_animal/cattle/bull(loc)
+				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
 				B.calf = TRUE
 			visible_message("A calf has been born!")
 
@@ -527,7 +530,7 @@
 	. = ..()
 	if (stat == CONSCIOUS)
 		if (udder && prob(5) && !piglet)
-			udder.add_reagent("milk", rand(5, 10))
+			udder.add_reagent("milk", livestock_yield(rand(5, 10)))
 	else
 		return
 
@@ -541,6 +544,7 @@
 			if (M.stat == CONSCIOUS)
 				pregnant = TRUE
 				birthCountdown = 600
+				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
 				break
 
 		if (pregnant)
@@ -555,7 +559,7 @@
 				if (M.stat == CONSCIOUS)
 					pigCount++
 
-			if (pigCount > 5 || animal_spot_crowded(src, 0)) // max 5 pig_boars/pig_gilts in a 15x15 area around pig gilt
+			if (pigCount > livestock_crowd_cap(5) || animal_spot_crowded(src, 0)) // max 5 pig_boars/pig_gilts in a 15x15 area around pig gilt
 				overpopulationCountdown = 300
 				pregnant = FALSE
 	else if (pregnant)
@@ -564,9 +568,11 @@
 			pregnant = FALSE
 			if (prob(50))
 				var/mob/living/simple_animal/pig_gilt/C = new/mob/living/simple_animal/pig_gilt(loc)
+				livestock_offspring(C) // the dam's and sire's lines (livestock_genetics.dm)
 				C.piglet = TRUE
 			else
 				var/mob/living/simple_animal/pig_boar/B = new/mob/living/simple_animal/pig_boar(loc)
+				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
 				B.piglet = TRUE
 			visible_message("A piglet has been born!")
 
@@ -679,7 +685,7 @@
 	. = ..()
 	if (stat == CONSCIOUS)
 		if (udder && prob(5) && !piglet)
-			udder.add_reagent("milk", rand(5, 10))
+			udder.add_reagent("milk", livestock_yield(rand(5, 10)))
 	else
 		return
 
@@ -693,6 +699,7 @@
 			if (M.stat == CONSCIOUS)
 				pregnant = TRUE
 				birthCountdown = 600
+				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
 				break
 
 		if (pregnant)
@@ -707,7 +714,7 @@
 				if (M.stat == CONSCIOUS)
 					pigCount++
 
-			if (pigCount > 5 || animal_spot_crowded(src, 0)) // max 5 boar_boars/boar_gilt in a 15x15 area around boar gilt
+			if (pigCount > livestock_crowd_cap(5) || animal_spot_crowded(src, 0)) // max 5 boar_boars/boar_gilt in a 15x15 area around boar gilt
 				overpopulationCountdown = 300
 				pregnant = FALSE
 	else if (pregnant)
@@ -716,9 +723,11 @@
 			pregnant = FALSE
 			if (prob(50))
 				var/mob/living/simple_animal/boar_gilt/C = new/mob/living/simple_animal/boar_gilt(loc)
+				livestock_offspring(C) // the dam's and sire's lines (livestock_genetics.dm)
 				C.piglet = TRUE
 			else
 				var/mob/living/simple_animal/boar_boar/B = new/mob/living/simple_animal/boar_boar(loc)
+				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
 				B.piglet = TRUE
 			visible_message("A boar piglet has been born!")
 
@@ -829,7 +838,7 @@
 	. = ..()
 	if (stat == CONSCIOUS)
 		if (udder && prob(5))
-			udder.add_reagent("milk", rand(3, 5))
+			udder.add_reagent("milk", livestock_yield(rand(3, 5)))
 
 	if (overpopulationCountdown > 0) //don't do any checks while overpopulation is in effect
 		overpopulationCountdown--
@@ -841,6 +850,7 @@
 			if (M.stat == CONSCIOUS && !istype(M, /mob/living/simple_animal/goat/female))
 				pregnant = TRUE
 				birthCountdown = 600 // life ticks once per 2 seconds, 300 == 10 minutes
+				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
 				break
 
 		if (pregnant)
@@ -852,7 +862,7 @@
 					goatCount++
 
 
-			if (goatCount > 5 || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around
+			if (goatCount > livestock_crowd_cap(5) || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around
 				overpopulationCountdown = 300 // 5 minutes
 				pregnant = FALSE
 	else if (pregnant)
@@ -861,9 +871,11 @@
 			pregnant = FALSE
 			if (prob(50))
 				var/mob/living/simple_animal/goat/C = new/mob/living/simple_animal/goat(loc)
+				livestock_offspring(C) // the dam's and sire's lines (livestock_genetics.dm)
 				C.lamb = TRUE
 			else
 				var/mob/living/simple_animal/goat/female/B = new/mob/living/simple_animal/goat/female(loc)
+				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
 				B.lamb = TRUE
 			visible_message("A goat lamb has been born!")
 
@@ -1011,7 +1023,7 @@
 			sheared = TRUE
 			update_icons()
 			regrowth()
-			new/obj/item/stack/material/wool(get_turf(src))
+			new/obj/item/stack/material/wool(get_turf(src), livestock_yield_count(1))
 			return
 	else
 		..()
@@ -1023,7 +1035,7 @@
 			sheared = TRUE
 			update_icons()
 			regrowth()
-			new/obj/item/stack/material/wool(get_turf(src))
+			new/obj/item/stack/material/wool(get_turf(src), livestock_yield_count(1))
 			return
 	else
 		..()
@@ -1032,7 +1044,7 @@
 	. = ..()
 	if (stat == CONSCIOUS && !lamb)
 		if (udder && prob(2))
-			udder.add_reagent("milk", rand(3, 5))
+			udder.add_reagent("milk", livestock_yield(rand(3, 5)))
 
 	if (overpopulationCountdown > 0) //don't do any checks while overpopulation is in effect
 		overpopulationCountdown--
@@ -1045,6 +1057,7 @@
 			if (M.stat == CONSCIOUS && !M.lamb && !istype(M, /mob/living/simple_animal/sheep/female))
 				pregnant = TRUE
 				birthCountdown = 600 // life ticks once per 2 seconds, 300 == 10 minutes
+				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
 				break
 
 		if (pregnant)
@@ -1056,7 +1069,7 @@
 					sheepCount++
 
 
-			if (sheepCount > 5 || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around
+			if (sheepCount > livestock_crowd_cap(5) || animal_spot_crowded(src, 0)) // max 5 cows/bulls in a 15x15 area around
 				overpopulationCountdown = 300 // 5 minutes
 				pregnant = FALSE
 	else if (pregnant)
@@ -1065,9 +1078,11 @@
 			pregnant = FALSE
 			if (prob(50))
 				var/mob/living/simple_animal/sheep/C = new/mob/living/simple_animal/sheep(loc)
+				livestock_offspring(C) // the dam's and sire's lines (livestock_genetics.dm)
 				C.lamb = TRUE
 			else
 				var/mob/living/simple_animal/sheep/female/B = new/mob/living/simple_animal/sheep/female(loc)
+				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
 				B.lamb = TRUE
 			visible_message("A sheep lamb has been born!")
 /mob/living/simple_animal/camel

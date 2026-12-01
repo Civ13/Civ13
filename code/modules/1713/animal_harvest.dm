@@ -400,7 +400,7 @@
 	var/meat_type = poisonous ? /obj/item/weapon/reagent_containers/food/snacks/meat/poisonfrog : (crab ? /obj/item/weapon/reagent_containers/food/snacks/rawcrab : /obj/item/weapon/reagent_containers/food/snacks/meat)
 	// Pig legs and chicken carcasses retain their existing multi-portion processing.
 	// A skilled hunter cuts more food from the same carcass.
-	var/portions = harvest_skill_amount(poisonous ? 1 : ((pig || chicken) ? 1 : size), poisonous ? 0 : harvest_bonus)
+	var/portions = harvest_skill_amount(poisonous ? 1 : ((pig || chicken) ? 1 : size), poisonous ? 0 : max(0, harvest_bonus + livestock_meat_bonus())) // a stock line's yield (livestock_genetics.dm)
 	if (pig)
 		for (var/i = 1, i <= portions, i++)
 			new /obj/item/weapon/pigleg(site)
