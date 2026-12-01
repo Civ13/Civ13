@@ -41,6 +41,9 @@
 		return "\The [src] has to stand on the ground."
 	if (anchored)
 		return "\The [src] is fixed in place."
+	// Behind a steam traction engine (traction_engine.dm).
+	if (istype(leader, /obj/structure/vehicleparts/axis))
+		return vehicle_hitch_refusal(leader)
 	if (istype(leader, /obj/structure/vehicle/carriage))
 		var/obj/structure/vehicle/carriage/C = leader
 		if (QDELETED(C) || !isturf(C.loc))
@@ -105,10 +108,15 @@
 	if (istype(leader, /obj/structure/vehicle/carriage))
 		var/obj/structure/vehicle/carriage/C = leader
 		C.hitched_cart = src
+	else if (istype(leader, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/V = leader
+		V.hitched_cart = src
 	else
 		var/mob/living/simple_animal/A = leader
 		A.hitched_cart = src
-	GLOB.moved_event.register(leader, src, /obj/structure/closet/crate/cart/proc/leader_moved)
+	// A vehicle moves its cart itself, once a whole step or turn is done.
+	if (!istype(leader, /obj/structure/vehicleparts/axis))
+		GLOB.moved_event.register(leader, src, /obj/structure/closet/crate/cart/proc/leader_moved)
 	GLOB.destroyed_event.register(leader, src, /obj/structure/closet/crate/cart/proc/leader_gone)
 	follow_leader()
 	return hitched_to == leader
@@ -130,6 +138,10 @@
 		var/mob/living/simple_animal/A = leader
 		if (A.hitched_cart == src)
 			A.hitched_cart = null
+	else if (istype(leader, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/V = leader
+		if (V.hitched_cart == src)
+			V.hitched_cart = null
 	pixel_x = initial(pixel_x)
 	pixel_y = initial(pixel_y)
 	glide_size = initial(glide_size)
@@ -153,6 +165,12 @@
 	if (!leader || QDELETED(src) || !isturf(loc))
 		unhitch()
 		return FALSE
+	// A vehicle's axis rides inside one of its frames (traction_engine.dm).
+	if (istype(leader, /obj/structure/vehicleparts/axis))
+		if (QDELETED(leader))
+			unhitch("it was left behind")
+			return FALSE
+		return follow_vehicle(leader, swing)
 	if (QDELETED(leader) || !isturf(leader.loc) || leader.z != z)
 		unhitch("it was left behind")
 		return FALSE
@@ -270,7 +288,7 @@
 	if (hitched_to)
 		to_chat(user, "It is hitched behind \the [hitched_to]. Use Unhitch Cart to let it go.")
 	else
-		to_chat(user, "Hitch Cart, or dragging it onto a horse or an ox, hitches it behind the animal. Drag it onto a carriage from right behind it to hitch it there.")
+		to_chat(user, "Hitch Cart, or dragging it onto a horse or an ox, hitches it behind the animal. Drag it onto a carriage from right behind it to hitch it there. Hitch Cart from right behind a traction engine hitches it there.")
 
 // ---- Player actions ----
 
@@ -297,7 +315,7 @@
 /obj/structure/closet/crate/cart/verb/hitch_cart_verb()
 	set category = null
 	set name = "Hitch Cart"
-	set desc = "Hitch this cart behind a horse, an ox or a carriage next to it."
+	set desc = "Hitch this cart behind a horse, an ox, a carriage or a traction engine next to it."
 	set src in view(1)
 	var/mob/living/human/user = usr
 	if (!istype(user) || user.incapacitated() || !Adjacent(user))
@@ -310,8 +328,9 @@
 		var/turf/T = C.hitch_turf(C.facing)
 		if (T && get_dist(src, T) <= 1)
 			choices += C
+	choices += hitchable_vehicles()
 	if (!choices.len)
-		to_chat(user, SPAN_WARNING("There is no horse, ox or carriage to hitch \the [src] to. Bring it next to an animal, or round behind a carriage."))
+		to_chat(user, SPAN_WARNING("There is no horse, ox, carriage or traction engine to hitch \the [src] to. Bring it next to an animal, or round behind a carriage or traction engine."))
 		return
 	var/atom/movable/leader = choices[1]
 	if (choices.len > 1)

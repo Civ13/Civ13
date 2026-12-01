@@ -93,12 +93,16 @@
 		return
 	if (!control.axis.engine)
 		return
-	if (!control.axis.engine.fueltank)
+	// A steam engine has no tank: its lit furnace feeds it (traction_engine.dm).
+	if (control.axis.runs_on_steam())
+		if (!control.axis.steam_ready(H))
+			return
+	else if (!control.axis.engine.fueltank)
 		return
-	if (!control.axis.engine.fueltank.reagents)
+	else if (!control.axis.engine.fueltank.reagents)
 		to_chat(H, "There is not enough fuel!")
 		return
-	if (!control.axis.engine.on && control.axis.engine.fueltank.reagents.total_volume > 0)
+	else if (!control.axis.engine.on && control.axis.engine.fueltank.reagents.total_volume > 0)
 		control.axis.currentspeed = 0
 		control.axis.engine.turn_on(H)
 		if (isemptylist(control.axis.corners))
