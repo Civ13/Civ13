@@ -293,12 +293,25 @@ Admin announcements (Announce (All Regions),
 Receiving worlds show the announcement to all their players. Like radio, a
 region that is down or asleep misses it; nothing is queued for it.
 
-Orbital strikes (`code/modules/space/orbit_artillery.dm`) ride a third ring.
-A station's battery posts one to `/strike/send` naming the region it fires
-on; the coordinator's radio pass carries it in the `strikes` list and hands it
-only to that region's `/radio/deliver`, and that world polls
-`/strike/inbox`. The target world decides whether the strike lands. Like a
-chat line, a strike in flight is lost if an agent restarts.
+Orbital actions (`code/modules/space/orbit_artillery.dm`) have a separate,
+durable `/orbit-actions/*` protocol. The battery reserves an action ID with
+its local agent before spending shells, then commits the same ID. A failed
+reservation does not launch or spend anything. The coordinator retries the
+same action until the target returns a final state; the target agent stores
+the receipt before permitting one world claim. The world confirms scheduling
+or rejects a failed aim. Examining the battery shows the last action's status
+and ID; scheduling does not confirm impact.
+
+A world has 30 seconds to claim an action. It never wakes for an action.
+If a world loses its reply or stops after claiming, the action is not played
+back; it reports an uncertain outcome rather than risking duplicate effects.
+Agents keep action receipts for up to seven days, with bounded queues. The
+database receipt is not atomic with either game's world save: after a world
+rollback, shell debits or world effects may also roll back. There is no
+automatic refund after commit. During rolling updates, old agents do not
+accept reservations, and old coordinators/worlds cannot claim the new
+protocol; actions expire rather than falling back to best-effort dispatch.
+The legacy ring remains only for worlds still on the previous protocol.
 
 ## Two-region pilot (phase 3)
 

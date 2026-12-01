@@ -4,8 +4,8 @@
 // A crewed station can mount an orbital battery and drop shells on a ground
 // world of its group. The battery stands on the party's own station plane,
 // cabled to power, and fires a salvo of three orbital shells. The strike
-// rides the transfer agents like cross-world radio (tools/transfer_storage/
-// radio.py: /strike/send, /strike/inbox) to the one region it names, and the
+// uses a durable action queue in the transfer agents (orbital_actions.py) to
+// reach the one region it names. The target grants a single claim, and the
 // target world decides whether it lands:
 //
 // - Spotter strike: someone of the firing party painted the spot with a
@@ -68,6 +68,13 @@ var/global/orbit_artillery_busy = FALSE
 	var/shells = 0
 	// Seconds until it can fire again.
 	var/cooldown = 0
+	// Saved with the battery; the same prepared action can be committed again.
+	var/strike_action_id
+	var/strike_needs_commit = FALSE
+	var/strike_submit_busy = FALSE
+
+/obj/structure/orbital_battery/persistence_runtime_var(key)
+	return key == "strike_submit_busy" || ..()
 
 /obj/structure/orbital_battery/New()
 	..()
@@ -80,6 +87,18 @@ var/global/orbit_artillery_busy = FALSE
 /obj/structure/orbital_battery/process()
 	if (cooldown > 0 && clients.len)
 		cooldown = max(0, cooldown - 2)
+	if (strike_needs_commit && !strike_submit_busy)
+		commit_strike()
+
+/obj/structure/orbital_battery/proc/commit_strike()
+	strike_submit_busy = TRUE
+	var/state = orbit_artillery_action_state("/orbit-actions/commit", list("id" = strike_action_id))
+	strike_submit_busy = FALSE
+	if (!state || state == "prepared")
+		return
+	strike_needs_commit = FALSE
+	if (state in list("unknown", "expired", "uncertain"))
+		log_game("Orbital strike: [strike_action_id] commit did not confirm delivery ([state]).")
 
 /obj/structure/orbital_battery/examine(mob/user)
 	..()
@@ -89,6 +108,23 @@ var/global/orbit_artillery_busy = FALSE
 	var/reason = mount_refusal(user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
+		return
+	if (strike_action_id)
+		var/action_id = strike_action_id
+		var/state = orbit_artillery_action_state("/orbit-actions/status", list("id" = action_id))
+		var/message
+		switch (state)
+			if ("prepared", "queued", "offered")
+				message = "The last salvo is queued; the target has not confirmed it yet."
+			if ("scheduled")
+				message = "The target confirmed the last salvo was scheduled; impact is not confirmed."
+			if ("rejected")
+				message = "The target rejected the last salvo after checking its aim."
+			if ("expired")
+				message = "The last salvo expired before the target claimed it. Its shells were not returned."
+			else
+				message = "The outcome of the last salvo could not be confirmed."
+		to_chat(user, SPAN_NOTICE("[message] (Action [action_id])"))
 
 /obj/structure/orbital_battery/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/orbital_shell))
@@ -141,6 +177,8 @@ var/global/orbit_artillery_busy = FALSE
 	var/reason = mount_refusal(user)
 	if (reason)
 		return reason
+	if (strike_submit_busy || strike_needs_commit)
+		return "Wait for the previous salvo submission to finish."
 	if (shells < ORBIT_ARTILLERY_SALVO)
 		return "Load at least [ORBIT_ARTILLERY_SALVO] orbital shells first ([shells] loaded)."
 	if (cooldown > 0)
@@ -178,7 +216,7 @@ var/global/orbit_artillery_busy = FALSE
 	if (!isnum(tx) || !isnum(ty) || QDELETED(src) || !in_range(src, user) || user.incapacitated())
 		return
 	var/result = fire(user, lowertext(aim), worlds[pick], round(tx), round(ty))
-	to_chat(user, result ? SPAN_WARNING(result) : SPAN_DANGER("\The [src] slams [ORBIT_ARTILLERY_SALVO] shells down toward [pick] at [round(tx)], [round(ty)]."))
+	to_chat(user, result ? SPAN_WARNING(result) : SPAN_DANGER("\The [src] reserves [ORBIT_ARTILLERY_SALVO] shells for a salvo toward [pick] at [round(tx)], [round(ty)]. Examine the battery for its status."))
 
 // Fires a salvo. Returns null once it fired, or why it did not.
 /obj/structure/orbital_battery/proc/fire(mob/user, mode, region, tx, ty)
@@ -190,22 +228,33 @@ var/global/orbit_artillery_busy = FALSE
 	var/party = orbit_station_party(z)
 	var/list/envelope = list("target" = region, "mode" = mode, "party" = party, "station" = copytext(name, 1, 33),
 		"ckey" = (user && user.ckey) ? user.ckey : "-", "x" = tx, "y" = ty, "z" = 0, "shells" = ORBIT_ARTILLERY_SALVO)
-	if (!send(envelope))
-		return "The uplink is not answering. Nothing fired."
+	// A lost prepare response never dispatches anything and does not spend ammo.
+	var/id = md5("[world.realtime]|[world.time]|\ref[src]|[rand(1, 1000000000)]|[rand(1, 1000000000)]")
+	strike_submit_busy = TRUE
+	var/prepared = orbit_artillery_action_state("/orbit-actions/prepare", list("id" = id, "envelope" = envelope))
+	strike_submit_busy = FALSE
+	if (prepared != "prepared")
+		return "The uplink could not reserve this salvo. No shells were spent."
+	if (QDELETED(src) || (user && (QDELETED(user) || !in_range(src, user) || user.incapacitated())))
+		return "The uplink request expired before the salvo was committed."
+	reason = fire_refusal(user, mode, region)
+	if (reason)
+		return reason
+	if (orbit_station_party(z) != party)
+		return "The station crew changed before the salvo was committed."
 	shells -= ORBIT_ARTILLERY_SALVO
 	cooldown = mode == "spotter" ? ORBIT_ARTILLERY_SPOTTER_COOLDOWN : ORBIT_ARTILLERY_IMAGERY_COOLDOWN
-	log_game("Orbital strike: [user ? key_name(user) : "nobody"] of [party] fired a [mode] salvo from [x],[y],[z] at [region] [tx],[ty].")
+	strike_action_id = id
+	strike_needs_commit = TRUE
+	log_game("Orbital strike: [user ? key_name(user) : "nobody"] of [party] queued a [mode] salvo from [x],[y],[z] at [region] [tx],[ty] (action [id]).")
+	commit_strike()
 	return null
 
-/obj/structure/orbital_battery/proc/send(list/envelope)
-	return orbit_artillery_send(envelope)
-
-// Hands a strike to the local agent. TRUE when it took it.
-/proc/orbit_artillery_send(list/envelope)
+/proc/orbit_artillery_action_state(path, list/body)
 	if (!transfer_bridge.enabled())
-		return FALSE
-	var/list/answer = transfer_bridge.request("/strike/send", list("envelope" = envelope))
-	return islist(answer) && answer["ok"]
+		return null
+	var/list/answer = transfer_bridge.request(path, body)
+	return answer?["ok"] && islist(answer["result"]) ? answer["result"]["state"] : null
 
 // ---------------------------------------------------------------- designator
 
@@ -255,12 +304,42 @@ var/global/orbit_artillery_busy = FALSE
 		return
 	orbit_artillery_next_poll = world.time + ORBIT_ARTILLERY_POLL
 	orbit_artillery_busy = TRUE
-	var/list/answer = transfer_bridge.request("/strike/inbox", list())
+	try
+		orbit_artillery_consume()
+	catch (var/exception/E)
+		log_game("Orbital strike inbox: [E]")
 	orbit_artillery_busy = FALSE
-	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]) || !islist(answer["result"]["envelopes"]))
+
+/proc/orbit_artillery_consume()
+	var/list/answer = transfer_bridge.request("/orbit-actions/inbox", list())
+	if (answer?["ok"] && islist(answer["result"]))
+		var/list/actions = answer["result"]["actions"]
+		if (islist(actions))
+			var/count = 0
+			for (var/list/envelope in actions)
+				if (++count > 10)
+					break
+				var/id = envelope["id"]
+				var/list/claim = transfer_bridge.request("/orbit-actions/claim", list("id" = id))
+				if (!claim?["ok"] || !islist(claim["result"]) || !claim["result"]["granted"])
+					continue
+				var/state = orbit_artillery_arrive(envelope) ? "scheduled" : "rejected"
+				var/reported = orbit_artillery_action_state("/orbit-actions/finish", list("id" = id, "state" = state))
+				if (reported != state)
+					orbit_artillery_action_state("/orbit-actions/finish", list("id" = id, "state" = state))
+		// Legacy envelopes in flight during a rolling update are never converted
+		// into a durable action. The upgraded sender does not use this channel.
+		orbit_artillery_consume_legacy(answer["result"]["legacy"])
+		return
+	var/list/legacy = transfer_bridge.request("/strike/inbox", list())
+	if (legacy?["ok"] && islist(legacy["result"]))
+		orbit_artillery_consume_legacy(legacy["result"]["envelopes"])
+
+/proc/orbit_artillery_consume_legacy(list/envelopes)
+	if (!islist(envelopes))
 		return
 	var/count = 0
-	for (var/list/envelope in answer["result"]["envelopes"])
+	for (var/list/envelope in envelopes)
 		if (++count > 10)
 			break
 		orbit_artillery_arrive(envelope)

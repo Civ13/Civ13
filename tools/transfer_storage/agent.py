@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.lobby import LobbyMailbox  # noqa: E402
+from tools.transfer_storage.orbital_actions import OrbitalActions  # noqa: E402
 from tools.transfer_storage.radio import RadioError, RadioRelay  # noqa: E402
 from tools.transfer_storage.region import FAST_KINDS, RegionHeld, RegionStore, TransferError, payload_kinds  # noqa: E402
 
@@ -57,6 +58,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
             body['peer'], body['payloads'], fast, body.get('train_lease'))))
 
+    orbital = OrbitalActions(store)
     routes = {
         # Cross-region radio: ephemeral, never in the ledger (radio.py).
         '/radio/send': lambda body: {'id': radio.send(body.get('envelope'))},
@@ -141,6 +143,15 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                              body.get('parts'), body.get('items')),
         '/mine/store': lambda body: store.mine_store(body.get('mine')),
         '/chart/pass-result': lambda body: store.chart_pass_result(body.get('id'), body.get('actor')),
+        '/orbit-actions/prepare': orbital.prepare,
+        '/orbit-actions/commit': orbital.commit,
+        '/orbit-actions/status': orbital.status,
+        '/orbit-actions/outbox': lambda body: orbital.outbox(),
+        '/orbit-actions/receive': orbital.receive,
+        '/orbit-actions/inbox': lambda body: dict(orbital.inbox(), legacy=radio.strike_inbox()),
+        '/orbit-actions/claim': orbital.claim,
+        '/orbit-actions/finish': orbital.finish,
+        '/orbit-actions/settle': orbital.settle,
     }
     if lobby is not None:
         routes.update({

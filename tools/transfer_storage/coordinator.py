@@ -48,6 +48,7 @@ def call(url, token, path, body=None, timeout=5):
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.lobby import OWNER_KEY, PARKED_HOME
+from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
 from tools.transfer_storage.world_chart import WorldChart, chart_template, land_home, owner_valid, tile_valid
@@ -889,6 +890,9 @@ class Coordinator(TrainCustody, CoordinatorQueries):
                 continue
         return len(queue)
 
+    def relay_gameplay_once(self):
+        relay_orbital_actions(self.regions(), self.group, call)
+
     def records_once(self, now=None):
         """Collect queued player records from every agent, store them, then
         acknowledge them and rewrite the shared-records files. Records do not
@@ -1057,6 +1061,8 @@ def run_ledger_pass(coordinator):
     except (OSError, ValueError) as e:
         # An agent is down or answered garbage: its outbox waits for the next pass.
         print('relay pass failed: %s' % e, file=sys.stderr)
+    # Durable cross-region gameplay actions (orbital_actions.py).
+    coordinator.relay_gameplay_once()
     # Homes are decided even when one agent's outbox is unreachable:
     # homes_once skips agents that are down by itself.
     try:
