@@ -1250,7 +1250,7 @@
 ":player_world_activity": ["list/state", "Short player-facing labels (Hub listing and stat panel). The world line is empty while the world simply runs; the joining line says only whether and when a player can join. Wording reviewed by Fable (2026-11-22)."],
 ":pop": ["list/listfrom", "Returns the top(last) element from the list and removes it from the list (typical stack function)"],
 ":proc_browser_global_rows": ["", "Rows for every global proc."],
-":proc_browser_index": ["", "Returns the proc description index, loading it on first use. Each value is list(args, description[, display name])."],
+":proc_browser_index": ["", "Returns the proc description index, loading it on first use. Each value is `list(args, description)`, with the display name third for verbs that set one."],
 ":proc_browser_lookup": ["list/chain, name", "The indexed entry for proc `name` seen from `chain`: the most derived documented definition wins."],
 ":proc_browser_proc_name": ["path", "The last path segment of a proc path: \"/obj/proc/open\" -> \"open\"."],
 ":proc_browser_row": ["name, display, group, kind, args, desc, href", "One browser row as the window's script reads it."],
