@@ -25,6 +25,7 @@
     - [Rivers & Floods](guides/Guide_to_Floods.md)
     - [Exercise & Training](guides/Guide_to_Exercise.md)
     - [Drugs and Stimulants](guides/Guide_to_Drugs.md)
+    - [Poisons](guides/Guide_to_Poisons.md)
     - [Radiation](guides/Guide_to_Radiation.md)
     - [Pollution](guides/Guide_to_Pollution.md)
 - [Food & Farming](topics/Food_and_Farming.md)
