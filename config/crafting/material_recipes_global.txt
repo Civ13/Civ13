@@ -3711,6 +3711,12 @@ RECIPE: /material/electronics/,medical analyzer,/obj/item/weapon/medical_analyze
 RECIPE: /material/electronics/,standard power cell,/obj/item/weapon/cell/standard,2,90,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,autoinjector,/obj/item/weapon/reagent_containers/syringe/autoinjector,1,45,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,body bag,/obj/item/bodybag,3,60,0,1,medical,0,0,0,8,null
+// Late Agriculture line: Soil Science and Crop Breeding (green_revolution.dm)
+RECIPE: /material/cloth/,fertilizer sack,/obj/item/weapon/reagent_containers/glass/fertilizer_sack,2,40,0,1,tools,0,0,0,8,null
+RECIPE: /material/steel/,herbicide jug,/obj/item/weapon/reagent_containers/glass/farm_chemical/herbicide,2,40,0,1,tools,0,0,0,8,null
+RECIPE: /material/steel/,pesticide jug,/obj/item/weapon/reagent_containers/glass/farm_chemical/pesticide,2,40,0,1,tools,0,0,0,8,null
+RECIPE: /material/steel/,knapsack pesticide sprayer,/obj/item/weapon/reagent_containers/glass/farm_chemical/sprayer,6,120,0,1,tools,0,0,0,8,null
+RECIPE: /material/steel/,crop duster hopper,/obj/item/crop_duster_hopper,10,200,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/plastic/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/rubber/,rubber boots,/obj/item/clothing/shoes/weather/rubber_boots,3,60,0,1,foot wear,0,0,0,8,null
 RECIPE: /material/plastic/,retention lanyard,/obj/item/clothing/accessory/storage/lanyard/retention,1,40,0,1,none,0,0,0,8,null
