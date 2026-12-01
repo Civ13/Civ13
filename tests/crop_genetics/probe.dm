@@ -41,6 +41,7 @@ var/cg_runtime_error = FALSE
 		cg_trait_checks()
 		cg_tray_checks()
 		cg_save_checks()
+		cg_landrace_checks()
 	catch(var/exception/e)
 		cg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = cg_failures, "runtime_error" = cg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -193,3 +194,26 @@ var/cg_runtime_error = FALSE
 	saved = saved && issaved(P.strain_name) && issaved(P.strain_named) && issaved(P.gene_yield) && issaved(P.gene_vigour) && issaved(P.gene_hardiness) && issaved(P.gene_resistance)
 	saved = saved && issaved(tray.strain_name) && issaved(tray.strain_named) && issaved(tray.gene_yield) && issaved(tray.gene_vigour) && issaved(tray.gene_hardiness) && issaved(tray.gene_resistance)
 	cg_check(saved, "strain fields are saved fields on seeds, crops and trays")
+
+/proc/cg_landrace_checks()
+	var/turf/T = locate(5, 5, 1)
+	var/old_id = map.ID
+	map.ID = MAP_NOMADS_EARTH_EUROPE
+	var/obj/item/stack/farming/seeds/wheat/W = new(T, 1, FALSE)
+	cg_check(crop_land_landrace(W) && W.strain_name == "European wheat" && W.gene_yield == 1 && crop_gene_total(W) == 1, "wild seed in Europe is European wheat with yield 1")
+	cg_check(findtext(W.name, "European wheat"), "the landrace shows in the seed's name ([W.name])")
+	cg_check(!crop_land_landrace(W) && crop_gene_total(W) == 1, "a landrace is applied once")
+	var/obj/item/stack/farming/seeds/wheat/bred = new(T, 1, FALSE)
+	bred.strain_name = "Ada's wheat"
+	bred.gene_vigour = 2
+	cg_check(!crop_land_landrace(bred) && bred.strain_name == "Ada's wheat", "a bred strain keeps its own name")
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	map.ID = MAP_NOMADS_AMERICAS_SOUTH
+	cg_check(crop_land_landrace(P) && P.strain_name == "Andean potato" && P.gene_yield == 1, "a wild crop in South America is an Andean potato")
+	var/obj/item/stack/farming/seeds/herbs/H = new(T, 1, FALSE)
+	cg_check(!crop_land_landrace(H), "herbs carry no landrace")
+	map.ID = MAP_NOMADS_GAIA
+	var/obj/item/stack/farming/seeds/wheat/G = new(T, 1, FALSE)
+	cg_check(!crop_land_landrace(G) && !G.strain_name, "Gaia's wild seed stays common")
+	map.ID = old_id
+	cg_clear(T)

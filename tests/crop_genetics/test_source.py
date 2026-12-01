@@ -60,6 +60,17 @@ class CropGeneticsSource(unittest.TestCase):
         split = SRC.split('/obj/item/stack/farming/seeds/split(var/_amount)', 1)[1].split('\n\n', 1)[0]
         self.assertIn('crop_genes_copy(src, S)', split)
 
+    def test_landrace_sources(self):
+        self.assertIn('crop_land_landrace(found)', read('code/modules/ecology/foraging.dm'))
+        self.assertIn('crop_land_landrace(src)', read('code/modules/ecology/flora_regrowth.dm'))
+        self.assertIn('crop_land_landrace(new NS(get_turf(user)))', read('code/game/objects/structures/wild.dm'))
+        table = SRC.split('/proc/crop_land_landrace_table()', 1)[1].split('\n\n', 1)[0]
+        for land in ('EUROPE', 'MEDITERRANEAN', 'AFRICA', 'ASIA', 'OCEANIA', 'GREENLAND', 'ANTARCTICA'):
+            self.assertIn('MAP_NOMADS_EARTH_' + land + ' = list(', table)
+        for land in ('NORTH', 'SOUTH'):
+            self.assertIn('MAP_NOMADS_AMERICAS_' + land + ' = list(', table)
+        self.assertNotIn('MAP_NOMADS_GAIA', table)
+
     def test_selection_caps(self):
         self.assertIn('#define CROP_SELECTION_CAP 2', SRC)
         self.assertIn('#define CROP_SELECTION_CAP_ADVANCED 3', SRC)

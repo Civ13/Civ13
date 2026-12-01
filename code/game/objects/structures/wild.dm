@@ -811,7 +811,8 @@ var/list/seed_list_jungle
 		if (seedtimer == 1)
 			to_chat(user, SPAN_NOTICE("You harvest some seeds."))
 			var/obj/item/stack/farming/seeds/NS = pickseed()
-			new NS(get_turf(user))
+			if (NS)
+				crop_land_landrace(new NS(get_turf(user))) // this land's own strain (crop_genetics.dm)
 			seedtimer = 0
 			seedtimer_proc()
 		else
