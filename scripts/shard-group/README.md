@@ -323,9 +323,8 @@ which works in this order:
    door, whichever region that is, into `<root>/front-door`: the bot link lines
    (`WEBHOOK_CAN_FIRE`, `WEBHOOK_ADDRESS`, `WEBHOOK_KEY`) leave the gate's
    overlay `config.local.txt` for `front-door/config.local.txt`, which is
-   merged into the front door's `config.txt` only, and `SQL/admins.txt` and the
-   shared whitelist are copied to `front-door/SQL`, where every region reads
-   them from then on (regions need a build that knows the folder). Later moves
+   merged into the front door's `config.txt` only, and `SQL/admins.txt` is
+   copied to `front-door/SQL`, where every region reads it from then on (regions need a build that knows the folder). Later moves
    carry nothing between regions. The bot's `profile.json` is pointed at the
    new gate (`port`, and `basedir`, `admin_file` and `gaia_host.config` where
    the entry has them, for every server whose `region_group` is this group

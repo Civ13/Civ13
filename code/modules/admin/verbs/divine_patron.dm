@@ -54,7 +54,7 @@
 			log_admin("[key_name(usr)] stopped speaking as the god [claim].")
 		if ("Initiate a follower")
 			var/mob/living/human/H = divine_pick_human("Initiate whom as a follower of [claim_label]?")
-			if (!H || divine_claim_of(src) != claim || !magic_whitelist_admit(H))
+			if (!H || divine_claim_of(src) != claim || !magic_access_admit(H))
 				return
 			if (!H.arcane_apostate_may_join(claim)) // arcane_apostate.dm
 				to_chat(usr, SPAN_WARNING("[H.real_name] renounced another god too recently. Only that god can take them in yet."))
@@ -79,7 +79,7 @@
 		if ("Teach an invocation", "Take back an invocation")
 			var/teaching = action == "Teach an invocation"
 			var/mob/living/human/H = divine_pick_human("[teaching ? "Teach" : "Take back from"] which follower?", claim)
-			if (!H || (teaching && !magic_whitelist_admit(H)))
+			if (!H || (teaching && !magic_access_admit(H)))
 				return
 			var/list/options = list()
 			for (var/spell in divine_invocation_names)
@@ -144,7 +144,7 @@
 					var/list/known = list()
 					for (var/spell in H.divine_known)
 						known += "[divine_invocation_names[spell]][H.divine_ability_mode(spell) == "ask" ? " (asks)" : ""]"
-					lines += "[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (not on the magic whitelist)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][karma_mob_ckey(H) ? karma_staff_badge(karma_mob_ckey(H)) : ""]"
+					lines += "[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (Discord not verified)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][karma_mob_ckey(H) ? karma_staff_badge(karma_mob_ckey(H)) : ""]"
 			to_chat(usr, "<b>Followers of [claim_label] in this world:</b><br>[lines.len ? jointext(lines, "<br>") : "none"]")
 		if ("Set customs")
 			arcane_edit_customs(claim) // arcane_devotion.dm
@@ -275,7 +275,7 @@
 			continue
 		if (!follower_of && !H.client)
 			continue
-		choices["[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.magic_allowed() ? "" : " - not on the magic whitelist"]"] = H
+		choices["[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.magic_allowed() ? "" : " - Discord not verified"]"] = H
 	if (!choices.len)
 		to_chat(usr, SPAN_WARNING(follower_of ? "No living followers are in this world." : "No one is playing a character here."))
 		return null
@@ -335,7 +335,7 @@
 	if (!H.arcane_apostate_may_join(claim)) // arcane_apostate.dm
 		to_chat(src, SPAN_WARNING("[H.real_name] renounced another god too recently. Only that god can take them in yet."))
 		return
-	if (!magic_whitelist_admit(H))
+	if (!magic_access_admit(H))
 		return
 	var/raw = input(src, "What does [H.real_name] hear or see as [label] calls them? Leave empty to invite without words; Cancel to stop.", "Invite a follower") as message|null
 	if (isnull(raw))
@@ -382,3 +382,15 @@
 	for (var/client/C in told)
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("[key_name(src, TRUE)] [outcome] the invitation to follow [label].[outcome == "accepted" ? " Teach them an invocation next." : ""]")))
 	log_admin("[key_name(src)] [outcome] the invitation to follow [deity].")
+
+// Before staff initiate, invite or teach someone: magic needs a Discord-verified
+// account (magic_access.dm). Staff can't grant it; the player verifies with the
+// Verify Discord verb.
+/client/proc/magic_access_admit(mob/living/human/H)
+	if (!H || QDELETED(H))
+		return FALSE
+	if (H.magic_allowed())
+		return TRUE
+	var/key = H.magic_key()
+	to_chat(usr, SPAN_WARNING("[H.real_name] ([length(key) ? key : "no player"]) has not verified a Discord account, so they can't follow a god or learn magic yet. They can verify with the Verify Discord verb."))
+	return FALSE

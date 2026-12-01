@@ -58,13 +58,27 @@ class TravelFaithSources(unittest.TestCase):
             self.assertIn(var, restore, var)
 
     def test_land_bound_ids_wait_in_their_land(self):
-        self.assertIn('"kept" = magic_kept_repos, "registered" = magic_registered_repos, "altars" = arcane_altar_spots', FAITH)
+        self.assertIn('region_travel_divine_land_clean(list("altars" = arcane_altar_spots))', FAITH)
         self.assertIn('region_travel_divine_take_back()', FAITH)
         for path in ('code/modules/divine/repository.dm', 'code/modules/divine/repository_tiers.dm'):
-            self.assertIn('magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()', (ROOT / path).read_text(encoding='utf-8'), path)
+            self.assertIn('magic_repos_kept().len + magic_kept_elsewhere() >= magic_repo_allowance()', (ROOT / path).read_text(encoding='utf-8'), path)
         altars = (ROOT / 'code/modules/divine/arcane_altars.dm').read_text(encoding='utf-8')
         self.assertEqual(altars.count('arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH'), 2)
         self.assertNotIn('arcane_my_altars().len >= ARCANE_ALTARS_EACH', altars)
+
+    def test_repositories_and_ties_travel_with_their_lands(self):
+        self.assertIn('magic_tie_mark_away(src)', FAITH)
+        for key in ('"kept" = magic_kept_repos', '"registered" = magic_registered_repos', '"repo_lands" = region_travel_repo_lands()', '"tie_id" = magic_tie_id'):
+            self.assertIn(key, FAITH, key)
+        for var in ('magic_kept_repos = D["kept"]', 'magic_registered_repos = D["registered"]', 'magic_repo_lands = D["repo_lands"]', 'magic_tie_id = D["tie_id"]'):
+            self.assertIn(var, FAITH, var)
+        repo = (ROOT / 'code/modules/divine/repository.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/magic_region_here()', repo)
+        self.assertIn('restored && !magic_repo_kept_away(', repo)
+        ties = (ROOT / 'code/modules/divine/repository_ties.dm').read_text(encoding='utf-8')
+        for proc in ('/proc/magic_tie_mark_away(', '/obj/proc/magic_tie_here(', 'magic_repo_target_lands'):
+            self.assertIn(proc, ties, proc)
+        self.assertIn('magic_repo_home_land', (ROOT / 'code/modules/divine/repository_upkeep.dm').read_text(encoding='utf-8'))
 
     def test_file_local_defines_undefined(self):
         for name in ('REGION_TRAVEL_FAITH_TEXT', 'REGION_TRAVEL_DIVINE_IDS', 'REGION_TRAVEL_DIVINE_LANDS'):

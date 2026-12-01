@@ -27,6 +27,10 @@
 
 /obj
 	var/list/magic_repo_targets = null // saved: tie key -> "by|at|name"
+	// saved, shard groups only: tie key -> the region its target was last seen in,
+	// or "away" for a person who left this land. A repository carried to another
+	// land keeps ties on what it left behind, but cannot reach them from there.
+	var/list/magic_repo_target_lands = null
 
 /mob/living/human
 	var/tmp/magic_tie_mode = null     // "self" or "target"
@@ -85,20 +89,48 @@ var/global/list/magic_tie_index = list()
 			return parts.len >= 3 ? jointext(parts.Copy(3), MAGIC_TIE_SEP) : "something"
 	return null
 
+// TRUE when the target of tie key can be in this world: no other land holds
+// it and it has not left. Always TRUE outside a shard group.
+/obj/proc/magic_tie_here(key)
+	var/here = magic_region_here() // repository.dm
+	var/land = islist(magic_repo_target_lands) ? magic_repo_target_lands[key] : null
+	return !here || !istext(land) || land == here
+
+/obj/proc/magic_tie_note_land(key, land)
+	if (!land)
+		return
+	if (!islist(magic_repo_target_lands))
+		magic_repo_target_lands = list()
+	magic_repo_target_lands[key] = land
+
 // A tie whose target has died or been destroyed is gone for good. Missing
-// targets are only judged once the world has fully loaded.
+// targets are only judged once the world has fully loaded. A target in
+// another land, or a person who travelled away, is left alone.
 /obj/proc/magic_repo_prune_ties()
 	if (!islist(magic_repo_targets))
+		magic_repo_target_lands = null
 		return
 	var/restored = !map || !map.persistence || persistence_player_restore_ready
+	var/here = magic_region_here()
+	for (var/key in magic_repo_target_lands)
+		if (!(key in magic_repo_targets))
+			magic_repo_target_lands -= key
 	for (var/key in magic_repo_targets.Copy())
+		var/land = islist(magic_repo_target_lands) ? magic_repo_target_lands[key] : null
+		if (here && istext(land) && land != here && land != "away")
+			continue
 		if (copytext(key, 1, 3) == "t:")
+			if (here && !land)
+				magic_tie_note_land(key, here)
 			continue
 		var/atom/A = magic_tie_resolve(key)
 		if (!A)
-			if (restored)
+			if (restored && land != "away")
 				magic_repo_targets -= key
+				if (islist(magic_repo_target_lands))
+					magic_repo_target_lands -= key
 			continue
+		magic_tie_note_land(key, here)
 		var/mob/living/L = A
 		if (istype(L) && L.stat == DEAD)
 			magic_repo_targets -= key
@@ -108,6 +140,8 @@ var/global/list/magic_tie_index = list()
 	. = list()
 	magic_repo_prune_ties()
 	for (var/key in magic_repo_targets)
+		if (!magic_tie_here(key))
+			continue
 		var/atom/A = magic_tie_resolve(key)
 		if (A)
 			.[key] = A
@@ -125,7 +159,7 @@ var/global/list/magic_tie_index = list()
 	if (!istype(repo) || !islist(repo.magic_repo_targets) || !A)
 		return FALSE
 	var/key = magic_tie_existing_key(A)
-	return key && (key in repo.magic_repo_targets)
+	return key && (key in repo.magic_repo_targets) && repo.magic_tie_here(key)
 
 // Every repository in this world holding a tie on A (for Sense ties / Sever).
 /proc/magic_ties_on(atom/A)
@@ -135,7 +169,7 @@ var/global/list/magic_tie_index = list()
 		return
 	for (var/id in magic_repo_index)
 		var/obj/O = magic_repo_find(id)
-		if (O && islist(O.magic_repo_targets) && (key in O.magic_repo_targets))
+		if (O && islist(O.magic_repo_targets) && (key in O.magic_repo_targets) && O.magic_tie_here(key))
 			. += O
 
 /proc/magic_tie_sever(obj/repo, atom/A)
@@ -165,6 +199,7 @@ var/global/list/magic_tie_index = list()
 	if (!islist(repo.magic_repo_targets))
 		repo.magic_repo_targets = list()
 	repo.magic_repo_targets[key] = "[magic_key()][MAGIC_TIE_SEP][world.realtime][MAGIC_TIE_SEP][isturf(A) ? "a place" : A.name]"
+	repo.magic_tie_note_land(key, magic_region_here())
 	to_chat(src, SPAN_NOTICE("A thread slips from you to [isturf(A) ? "this place" : "\the [A]"]."))
 	var/mob/living/human/H = A
 	if (istype(H) && H.magic_is_magic_user())
@@ -199,6 +234,7 @@ var/global/list/magic_tie_index = list()
 	if (!islist(to_repo.magic_repo_targets))
 		to_repo.magic_repo_targets = list()
 	to_repo.magic_repo_targets[key] = from.magic_repo_targets[key]
+	to_repo.magic_tie_note_land(key, islist(from.magic_repo_target_lands) ? from.magic_repo_target_lands[key] : null)
 	from.magic_repo_targets -= key
 	to_chat(src, SPAN_NOTICE("You draw the thread across."))
 	log_game("[key_name(src)] moved tie [key] from repository [from.magic_repo_id] to [to_repo.magic_repo_id].")
@@ -222,6 +258,26 @@ var/global/list/magic_tie_index = list()
 	if (!keeper && magic_tie_entry(repo.magic_repo_targets[key], "by") != me)
 		return
 	repo.magic_repo_targets -= key
+	if (islist(repo.magic_repo_target_lands))
+		repo.magic_repo_target_lands -= key
 	to_chat(src, SPAN_NOTICE("You cut the thread."))
+
+// Before a save or a trip, every tie whose target is in this world is marked
+// with this land, so a repository carried elsewhere knows what it left behind.
+/obj/before_save()
+	. = ..()
+	if (magic_repo_id && islist(magic_repo_targets) && magic_region_here())
+		magic_repo_prune_ties()
+
+// A tied person leaving this land (region_travel_faith.dm): ties on them here
+// wait for their return instead of being judged lost.
+/proc/magic_tie_mark_away(atom/movable/M)
+	if (!istype(M) || !M.magic_tie_id || !magic_region_here())
+		return
+	var/key = "m:[M.magic_tie_id]"
+	for (var/id in magic_repo_index)
+		var/obj/O = magic_repo_find(id)
+		if (O && islist(O.magic_repo_targets) && (key in O.magic_repo_targets))
+			O.magic_tie_note_land(key, "away")
 
 #undef MAGIC_TIE_SEP

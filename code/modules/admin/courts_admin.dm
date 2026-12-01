@@ -32,13 +32,12 @@
 	var/choice = input(src, "What do you want to do?", "Courts") as null|anything in list("Rulings and appeals", "Decide an appeal", "Void or reduce a ruling", "Freeze or unfreeze a court", "Lift a judge's immunity", "Switch a warded law off", "Set a law allowance", "Set the death mark window", "Nothing")
 	if(choice == "Switch a warded law off")
 		var/list/warded = justice_magic_laws_listing() // faction_magic_law.dm
-		var/pick = warded.len ? input(src, "Switch off which warded law?", "Courts") as null|anything in warded : null
+		var/pick = warded.len ? input(src, "Switch off which ward?", "Courts") as null|anything in warded : null
 		if(!pick || !check_rights(R_ADMIN))
 			return
-		var/list/law = warded[pick]
-		law -= "ward"
-		message_admins("[key_name_admin(usr)] switched off the warded law [html_encode(pick)].")
-		log_admin("[key_name(usr)] switched off the warded law [pick].")
+		justice_magic_switch_off(warded[pick])
+		message_admins("[key_name_admin(usr)] switched off the ward [html_encode(pick)].")
+		log_admin("[key_name(usr)] switched off the ward [pick].")
 		return
 	if(choice in list("Rulings and appeals", "Decide an appeal", "Void or reduce a ruling", "Freeze or unfreeze a court", "Lift a judge's immunity"))
 		courts_admin_oversight(choice, named)

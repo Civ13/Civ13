@@ -354,7 +354,7 @@ var/global/list/magic_balance_cache = null
 /mob/living/human/proc/magic_repo_consecrate_problem(obj/O)
 	if (!O.magic_repo_captured)
 		return "It is not fallen."
-	if (magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()) // region_travel_faith.dm
+	if (magic_repos_kept().len + magic_kept_elsewhere() >= magic_repo_allowance()) // region_travel_faith.dm
 		return "You can't keep another one yet."
 	if (magic_skill() < magic_tier_value(O.magic_repo_tier, "skill", 100))
 		return "You are not yet skilled enough to take it up."
@@ -453,6 +453,7 @@ var/global/list/magic_balance_cache = null
 			D.magic_repo_charge = min(D.magic_repo_charge, D.magic_repo_capacity)
 			D.magic_repo_full_since = 0
 			D.magic_repo_home = null // a shrine belongs where it now stands (repository_upkeep.dm)
+			D.magic_repo_home_land = null
 			D.magic_repo_astray = FALSE
 			to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("What \the [O] held pours into \the [D]. \The [O] is only \a [O] again.")))
 			log_game("[key_name(src)] moved repository [D.magic_repo_id] from [O.type] into [D.type].")
@@ -466,6 +467,7 @@ var/global/list/magic_balance_cache = null
 			O.magic_repo_withdrawn = FALSE
 			if (old_deity != O.magic_repo_deity)
 				O.magic_repo_targets = null
+				O.magic_repo_target_lands = null
 			O.magic_repo_faction = civilization
 			O.magic_repo_group = province_group_of(civilization)
 			O.magic_repo_captured = FALSE

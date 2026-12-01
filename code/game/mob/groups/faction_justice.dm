@@ -308,6 +308,8 @@
 		choices += "Hear appeals"
 	if (leader && magic_allowed())
 		choices += "Warded laws"
+	if (nation && magic_allowed() && justice_can_enact(nation, src, "criminal"))
+		choices += "Blessings and banes"
 	choices += justice_office_choices(faction, judge, leader) // faction_court_offices.dm
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
@@ -373,6 +375,8 @@
 			justice_hear_appeals(faction) // faction_appeals.dm
 		if ("Warded laws")
 			justice_magic_menu(faction) // faction_magic_law.dm
+		if ("Blessings and banes")
+			justice_nation_effects_menu(nation) // faction_magic_law.dm
 		if ("Speak for an accused", "Appoint a special master", "File a master's finding", "Call a jury", "Sit on a jury", "Jury trials")
 			justice_office_choice(faction, choice) // faction_court_offices.dm
 		if ("Pardon")

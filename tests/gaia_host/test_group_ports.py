@@ -118,7 +118,7 @@ class GroupPortsTests(unittest.TestCase):
         self.assertEqual({'gaia': {'port': [1720, 1721], 'public': [None, True]}, 'north': {'port': [1721, 1720]}}, plan['changes'])
         self.assertEqual((['north', 'gaia'], [], [1713, 1721, 1730]), (plan['gate'], plan['problems'], plan['public_ports']))
         self.assertEqual(('awake', 2), (plan['regions']['gaia']['state'], plan['regions']['gaia']['players']))
-        self.assertEqual({'keys': ['WEBHOOK_ADDRESS', 'WEBHOOK_CAN_FIRE', 'WEBHOOK_KEY'], 'files': ['admins.txt', 'magic_whitelist.txt'],
+        self.assertEqual({'keys': ['WEBHOOK_ADDRESS', 'WEBHOOK_CAN_FIRE', 'WEBHOOK_KEY'], 'files': ['admins.txt'],
                           'folder': str(self.base / 'regions' / 'front-door')}, plan['front_door'])
         self.assertIn("The bot link settings (WEBHOOK_ADDRESS, WEBHOOK_CAN_FIRE, WEBHOOK_KEY) and the shared admins files move to "
                       "the group's front-door folder, where they follow whichever region is the front door.", plan['steps'])
@@ -213,8 +213,8 @@ class GroupPortsTests(unittest.TestCase):
         self.assertIn('WEBHOOK_KEY secret', (self.base / 'regions' / 'gaia' / 'config' / 'config.txt').read_text())
         self.assertIn('#WEBHOOK_KEY', (self.base / 'regions' / 'north' / 'config' / 'config.txt').read_text())
         self.assertEqual('val;Host;65535|||\n', (front / 'SQL' / 'admins.txt').read_text())
-        self.assertEqual(shard_group.MAGIC_WHITELIST_HEADER, (front / 'SQL' / 'magic_whitelist.txt').read_text())
-        self.assertEqual(front / 'SQL' / 'magic_whitelist.txt', shard_group.magic_whitelist_path(self.load()))
+        self.assertFalse((front / 'SQL' / 'magic_whitelist.txt').exists())
+        self.assertEqual(front / 'SQL' / 'admins.txt', shard_group.shared_file(self.load(), 'admins.txt'))
         # The bot profile watches the new gate's folder; other servers are left alone.
         servers = json.loads(profile.read_text())['servers']
         gaia = (self.base / 'regions' / 'gaia').as_posix()
@@ -264,7 +264,7 @@ class GroupPortsTests(unittest.TestCase):
         self.group['gate'] = 'gaia'
         group = self.write()
         moved = shard_group.adopt_front_door(group, 'stamp', ['north', 'gaia'])
-        self.assertEqual(['SQL/magic_whitelist.txt', 'SQL/admins.txt', 'config.local.txt'], moved)
+        self.assertEqual(['SQL/admins.txt', 'config.local.txt'], moved)
         front = self.base / 'regions' / 'front-door'
         self.assertEqual('val;Host;65535|||\n', (front / 'SQL' / 'admins.txt').read_text())
         self.assertIn('WEBHOOK_KEY secret', (front / 'config.local.txt').read_text())
@@ -485,9 +485,10 @@ class ReloadGroupSourceTests(unittest.TestCase):
         self.assertLess(body.index('return "refused:bad_address"'), body.index('address = entry["address"]'))
         self.assertIn('peer["address"] = entry["address"]', body)
         self.assertIn('configure_relay(settings)', body)
-        # The shared admins file and whitelist are found again from the new gate.
-        for line in ('admins_file_path = null', 'magic_whitelist_path = null', 'load_admins()', 'return "reloaded"'):
+        # The shared admins file is found again from the new gate.
+        for line in ('admins_file_path = null', 'load_admins()', 'return "reloaded"'):
             self.assertIn(line, body)
+        self.assertNotIn('magic_whitelist', body)
         self.assertIn("'reload_group'", (root / 'scripts/shard-group/group_ports.py').read_text(encoding='utf-8'))
 
 

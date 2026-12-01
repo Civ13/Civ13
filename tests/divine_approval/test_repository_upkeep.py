@@ -23,7 +23,7 @@ class RepositoryUpkeep(unittest.TestCase):
         self.assertEqual([t['keepers'] for t in BALANCE['tiers']], [1, 2, 3, 5, 8])
         self.assertEqual(BALANCE['keeper_grace_days'], 7)
         count = body(UPKEEP, '/obj/proc/magic_repo_keeper_count()')
-        self.assertIn('magic_whitelisted(key)', count)
+        self.assertIn('magic_key_allowed(key)', count)
         short = body(UPKEEP, '/obj/proc/magic_repo_short_dormant()')
         self.assertIn('world.realtime - magic_repo_short_since >= magic_balance_num("keeper_grace_days", 7)', short)
         check = body(UPKEEP, '/obj/proc/magic_repo_check_keepers()')
