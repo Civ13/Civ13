@@ -110,6 +110,10 @@
 				kept_sea["tally"] = tally
 		if (kept_sea["legs"] > 0 || kept_sea["scurvy"] > 0 || kept_sea["piracy"] || kept_sea["tally"])
 			.["sea"] = kept_sea
+	// A court's brand and death mark (faction_death.dm).
+	var/list/court = justice_travel_clean(C["court"])
+	if (court.len)
+		.["court"] = court
 
 /mob/living/human/proc/region_travel_condition()
 	var/list/C = list()
@@ -129,6 +133,7 @@
 	if (circumcised)
 		C["circumcised"] = 1
 	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last, "tally" = sea_tally)
+	C["court"] = justice_travel_state()
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -179,6 +184,8 @@
 		if (sea["piracy"])
 			piracy = sea["piracy"]
 			piracy_last = sea["piracy_last"]
+	if (C["court"])
+		justice_travel_restore(C["court"]) // faction_death.dm
 
 #undef REGION_TRAVEL_STUDIED_MAX
 #undef REGION_TRAVEL_DEEDS_MAX

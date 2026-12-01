@@ -26,6 +26,7 @@
 		alpha = 255
 	ghillie_hidden = FALSE
 
+/// Returns TRUE when turf T suits a ghillie suit wearer to hide on, depending on the winter setting.
 /proc/ghillie_ground_ok(turf/T, winter)
 	if (!isturf(T))
 		return FALSE
@@ -35,10 +36,12 @@
 		return TRUE
 	return locate(/obj/structure/wild) in T
 
+/// Returns the ghillie suit this mob is wearing, or null.
 /mob/living/human/proc/ghillie_suit()
 	var/obj/item/clothing/suit/storage/ghillie/G = wear_suit
 	return istype(G) ? G : null
 
+/// Returns TRUE when this mob is lying still enough in a ghillie suit to hide.
 /mob/living/human/proc/ghillie_can_hide()
 	var/obj/item/clothing/suit/storage/ghillie/G = ghillie_suit()
 	if (!G || stat != CONSCIOUS || !lying || buckled)
@@ -47,6 +50,7 @@
 		return FALSE
 	return ghillie_ground_ok(loc, istype(G, /obj/item/clothing/suit/storage/ghillie/winter))
 
+/// Hides the mob in their ghillie suit by fading them out. Returns FALSE when already hidden.
 /mob/living/human/proc/ghillie_hide()
 	if (ghillie_hidden)
 		return FALSE
@@ -55,6 +59,7 @@
 	to_chat(src, "<span class='notice'>You lie still and blend into the ground.</span>")
 	return TRUE
 
+/// Reveals a hidden ghillie suit wearer and resets their stillness timer. Returns FALSE when they were not hidden.
 /mob/living/human/proc/ghillie_reveal()
 	ghillie_moved_at = world.time
 	if (!ghillie_hidden)
@@ -129,10 +134,12 @@
 // blurs the wearer's sight for a few seconds.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns TRUE when this mob wears night vision goggles that are switched on.
 /mob/living/human/proc/nvg_active()
 	var/obj/item/clothing/glasses/G = eyes
 	return istype(G) && G.active && G.overtype == "nvg"
 
+/// Dazzles this mob when wearing active night vision goggles. Returns FALSE when they are not.
 /mob/living/human/proc/nvg_dazzle()
 	if (!nvg_active())
 		return FALSE
@@ -141,6 +148,7 @@
 	return TRUE
 
 // Everyone with active goggles who can see the light.
+/// Dazzles every night vision wearer within sight of source. Returns how many were affected.
 /proc/nvg_dazzle_near(atom/source)
 	var/n = 0
 	if (!source)
@@ -165,11 +173,13 @@
 //////////////////////////////////////////////////////////////////////////////
 
 // Seconds left, 0 when the player may respawn now.
+/// Returns how many seconds client C must still wait before they can respawn.
 /proc/respawn_wait_seconds(client/C)
 	if (!C || config.no_respawn_delays || C.next_normal_respawn <= world.realtime)
 		return 0
 	return ceil((C.next_normal_respawn - world.realtime) / 10)
 
+/// Returns a respawn wait of seconds as minutes and seconds text, or now.
 /proc/respawn_wait_text(seconds)
 	if (seconds <= 0)
 		return "now"
@@ -222,6 +232,7 @@
 		return
 	return ..()
 
+/// Returns TRUE when A is a door or window that can be breached.
 /proc/breach_target_ok(atom/A)
 	if (istype(A, /obj/structure/simple_door))
 		return TRUE

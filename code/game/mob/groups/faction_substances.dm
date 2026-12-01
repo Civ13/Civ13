@@ -52,6 +52,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 			. += "On the land of [faction], [faction_substance_classes[class]] need a [faction_paper_kinds["substance"]]."
 
 // Raw crops count as their class before they are prepared.
+/// Returns the substance class of a raw plant item, or null.
 /proc/substance_raw_class(obj/item/I)
 	if (istype(I, /obj/item/stack/material/coca))
 		return "stimulant"
@@ -64,6 +65,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 	return null
 
 // The classes of drug an item carries.
+/// Returns the list of regulated substance classes that I belongs to.
 /proc/item_substance_classes(obj/item/I)
 	. = list()
 	if (!I)
@@ -82,6 +84,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 				. |= class
 
 // list(faction, rule) for the strictest rule on I at T, or null where it is allowed.
+/// Returns the rule that applies to I at T, or null when none.
 /proc/item_substance_rule(obj/item/I, turf/T)
 	if (!map || !I || !T)
 		return null
@@ -111,6 +114,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 
 // Police dogs (dog.dm): what is banned on this land, or the old contraband
 // list where no faction has a rule.
+/// Returns TRUE when I may be used as a snuff at T.
 /proc/item_sniffable(obj/item/I, turf/T)
 	if (!I)
 		return FALSE
@@ -120,6 +124,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 		return rule && rule[2] == "banned"
 	return I.is_contraband || (I.reagents && (I.reagents.has_reagent("methamphetamine") || I.reagents.has_reagent("cocaine")))
 
+/// Lets this human set which regulated goods faction allows, licenses or bans.
 /mob/living/human/proc/substance_rules_menu(faction)
 	var/list/options = list()
 	for (var/class in faction_substance_classes)

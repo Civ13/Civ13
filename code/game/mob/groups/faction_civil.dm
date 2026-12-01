@@ -120,6 +120,7 @@
 // --- Garnishment of company stakes -----------------------------------------------------------
 
 // What percent of company the debtor's character holds.
+/// Returns the stake debtor holds in company.
 /proc/justice_stake_of(company, mob/living/human/debtor)
 	. = 0
 	if (!map || !istype(debtor))
@@ -148,6 +149,7 @@
 	return percent
 
 // marketplace.dm, after a listing sells: a garnished listing pays the creditor.
+/// Updates court garnishments when a market listing is sold by seller for price.
 /proc/justice_garnish_sold(list/listing, price, currency, mob/living/human/seller)
 	if (!map || !islist(listing) || listing.len < 7 || currency != "standard")
 		return
@@ -201,6 +203,7 @@
 // --- Suits -------------------------------------------------------------------------------------
 
 // Bring a Suit (IC): stand by a gavel block of a court and sue someone.
+/// Verb to sue someone before a court beside its gavel block.
 /mob/living/human/verb/bring_suit()
 	set name = "Bring a Suit"
 	set category = "IC"
@@ -270,6 +273,7 @@
 	var/list/R = justice_record(court)
 	return isnum(R["civil_fee"]) ? clamp(R["civil_fee"], 0, JUSTICE_FEE_MAX) : 0
 
+/// Asks this human for the filing fee of faction's civil court and saves it.
 /mob/living/human/proc/justice_set_fee(faction)
 	var/fee = player_input(src, "Filing fee for a civil suit, in silver (0 to [JUSTICE_FEE_MAX]). Courts charge fees and costs only, never taxes.", "Court fees", map.justice_civil_fee(faction), "num", null, TRUE)
 	if (!isnum(fee) || !justice_can_enact(faction, src, "civil"))
@@ -280,6 +284,7 @@
 	to_chat(src, SPAN_NOTICE("Suits before [faction] now cost [R["civil_fee"]] silver to bring."))
 
 // Remedies open to a civil hearing.
+/// Returns the civil remedies allowed by law and present.
 /proc/justice_civil_remedies(list/law, present)
 	. = list()
 	for (var/remedy in justice_remedies("civil"))
@@ -290,6 +295,7 @@
 		. += remedy
 
 // Carries out a finding for the plaintiff. Returns the judgment wording.
+/// Carries out a civil remedy of the given amount and items against A in case case_id of court.
 /mob/living/human/proc/justice_civil_carry_out(court, case_id, list/C, remedy, amount, list/items, mob/living/human/A)
 	var/creditor = C["complainant"]
 	var/creditor_name = C["complainant_name"]
@@ -340,6 +346,7 @@
 	return "found liable"
 
 // Optional garnishment of a stake when distraint is ordered.
+/// Opens the menu for garnishing the debtor of case C in court.
 /mob/living/human/proc/justice_garnish_menu(court, list/C)
 	var/mob/living/human/debtor = justice_character_of(C["account"])
 	if (!debtor)
@@ -369,6 +376,7 @@
 // --- The creditor ---------------------------------------------------------------------------------
 
 // Distraint: take goods from a container on a plot held in the debtor's name.
+/// Seizes goods from a debtor to satisfy judgment id in court.
 /mob/living/human/proc/justice_distrain(court, id)
 	var/list/R = map.justice_record(court)
 	var/list/row = R["judgments"][id]
@@ -377,7 +385,7 @@
 	var/obj/structure/closet/box = null
 	for (var/obj/structure/closet/X in range(1, src))
 		var/list/plot = map.land_plot_at(get_turf(X))
-		if (!plot || !justice_binds(court, get_turf(X)))
+		if (!plot || !justice_binds_or_partner(court, get_turf(X))) // treaty partners honour judgments (faction_death.dm)
 			continue
 		var/list/LS = map.land_state()
 		var/list/plots = LS[plot[1]]
@@ -415,6 +423,7 @@
 			break
 
 // Court Summons > judgments: the creditor's side.
+/// Opens the menu where a creditor reviews and acts on their judgments.
 /mob/living/human/proc/justice_creditor_menu()
 	var/account = faction_roster_account(src)
 	if (!account)

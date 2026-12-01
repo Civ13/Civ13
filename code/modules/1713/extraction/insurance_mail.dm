@@ -231,6 +231,7 @@
 		return result
 
 // Text sequences avoid coupling total retained entries to native integer range.
+/// Returns TRUE when value is a valid decimal mail sequence number text.
 /proc/extraction_mail_sequence(value)
 	if (!istext(value) || !length(value) || length(value) > 100 || copytext(value, 1, 2) == "0") return FALSE
 	for (var/i = 1, i <= length(value), i++)
@@ -238,6 +239,7 @@
 		if (n < 48 || n > 57) return FALSE
 	return TRUE
 
+/// Returns the mail sequence number text after value, or null when value is invalid.
 /proc/extraction_mail_next(value)
 	if (!extraction_mail_sequence(value)) return null
 	var/result = ""

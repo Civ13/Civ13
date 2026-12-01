@@ -194,6 +194,7 @@ var/list/crossroads_loot_pads = list()
 	..()
 	to_chat(user, "Table: [table]. Rolls so far: [rolls]. Last roll: [contents_summary()].")
 
+/// Admin verb that rerolls the loot on every loot pad of this map.
 /client/proc/crossroads_reroll_loot_pads()
 	set name = "Reroll Loot Pads"
 	set category = "Special"
@@ -205,6 +206,7 @@ var/list/crossroads_loot_pads = list()
 	to_chat(src, SPAN_NOTICE("Rerolled [count] loot pads."))
 	log_admin("[key_name(src)] rerolled [count] loot pads.")
 
+/// Admin verb that reports the state of the loot pads on this map.
 /client/proc/crossroads_loot_report()
 	set name = "Loot Pad Report"
 	set category = "Special"

@@ -14,6 +14,7 @@
 #define LOG_WALL_NOTCH_BONUS 100
 
 // Health of a half-built wall by the logs laid so far.
+/// Returns the health of a log wall at build stage.
 /proc/log_wall_stage_health(stage)
 	switch (stage)
 		if (1)
@@ -22,6 +23,7 @@
 			return 150
 	return 250
 
+/// Returns how long one log wall building step takes for H, faster for stronger people.
 /proc/log_wall_step_time(mob/living/human/H)
 	var/coeff = istype(H) ? H.getStatCoeff("strength") : 1
 	return LOG_WALL_STEP_TIME / max(0.5, coeff)

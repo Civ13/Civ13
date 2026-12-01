@@ -1,7 +1,9 @@
 // Disabled standalone expedition foundation. No singleton, timers or movement.
+/// Returns TRUE when value is a whole number between low and high inclusive.
 /proc/backrooms_integer(value, low, high)
 	return isnum(value) && value >= low && value <= high && round(value) == value
 
+/// Returns TRUE when list value has exactly the given keys and no others.
 /proc/backrooms_keys(list/value, list/keys)
 	if (!islist(value) || value.len != keys.len)
 		return FALSE
@@ -10,6 +12,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a non-empty text of at most 64 letters, digits, hyphens or underscores.
 /proc/backrooms_id(value)
 	if (!istext(value) || !length(value) || length(value) > 64)
 		return FALSE
@@ -19,6 +22,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a 64-character lowercase hexadecimal digest.
 /proc/backrooms_digest(value)
 	if (!istext(value) || length(value) != 64)
 		return FALSE
@@ -28,6 +32,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a well-formed gateway binding record with valid identifiers and digests.
 /proc/backrooms_binding_valid(list/value)
 	if (!backrooms_keys(value, list("scenario_id", "colony_id", "gateway_id", "instance_id", "template_id", "scenario_spec_sha256", "manifest_sha256", "scenario_year")))
 		return FALSE

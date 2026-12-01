@@ -890,9 +890,11 @@
 // states, one per step, and its code lists them (- for nothing).
 var/global/list/flagmaker_step_list = null
 
+/// Returns a flag maker step asking question with the standard colour choices for prefix.
 /proc/flagmaker_colour_step(question, prefix)
 	return list(question, list("White" = "[prefix]_white", "Black" = "[prefix]_black", "Yellow" = "[prefix]_yellow", "Blue" = "[prefix]_blue", "Red" = "[prefix]_red", "Green" = "[prefix]_green", "No" = null))
 
+/// Returns the cached list of flag maker steps, building it on first use.
 /proc/flagmaker_steps()
 	if (flagmaker_step_list)
 		return flagmaker_step_list
@@ -908,6 +910,7 @@ var/global/list/flagmaker_step_list = null
 		list("Add a symbol?", list("White Star" = "e_star0", "Golden Star" = "e_star1", "Black Star" = "e_star2", "White Moon" = "e_moon0", "Golden Moon" = "e_moon1", "Black Moon" = "e_moon2", "White Cross" = "e_cross0", "Golden Cross" = "e_cross1", "Black Cross" = "e_cross2", "Red Circle" = "e_circle0", "Thin Red Sun" = "e_sun0", "Thick Red Sun" = "e_sun1", "White Skull" = "e_skull0", "White Peace Sign" = "e_peace1", "Black Peace Sign" = "e_peace0", "No" = null)))
 	return flagmaker_step_list
 
+/// Returns TRUE when layers is a valid list of choices for every flag maker step.
 /proc/flagmaker_layers_valid(list/layers)
 	var/list/steps = flagmaker_steps()
 	if (!islist(layers) || layers.len != steps.len)
@@ -929,6 +932,7 @@ var/global/list/flagmaker_step_list = null
 			return FALSE
 	return TRUE
 
+/// Returns the overlay images for a flag made of the given layers.
 /proc/flagmaker_overlays(list/layers)
 	var/list/out = list()
 	for (var/i = 2, i <= layers.len, i++)
@@ -936,6 +940,7 @@ var/global/list/flagmaker_step_list = null
 			out += image("icon" = 'icons/obj/decals.dmi', "icon_state" = layers[i])
 	return out
 
+/// Returns the shareable design code text for a flag of the given layers, or null if invalid.
 /proc/flagmaker_code(list/layers)
 	if (!flagmaker_layers_valid(layers))
 		return null
@@ -945,6 +950,7 @@ var/global/list/flagmaker_step_list = null
 	return "C13FLAG/1/[jointext(out, "/")]"
 
 // A flag code -> its layers, or null.
+/// Parses a flag design code into its layers. Returns null if the code is invalid.
 /proc/flagmaker_parse(code)
 	var/list/F = design_code_fields(code, "FLAG")
 	if (!F || F.len != length(flagmaker_steps()))

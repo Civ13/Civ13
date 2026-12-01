@@ -29,6 +29,7 @@
 var/global/list/diving_bells // every diving bell in the world; lazy
 
 // A bell with air on the seabed at T itself, or null.
+/// Returns a working diving bell on the seabed at turf T that still has air, or null.
 /proc/diving_bell_at(turf/T)
 	if (!T)
 		return null
@@ -38,6 +39,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	return null
 
 // A bell with air on the seabed within BELL_REACH of T, or null.
+/// Returns a working seabed diving bell with air within reach of turf T, or null.
 /proc/diving_bell_near(turf/T)
 	if (!T)
 		return null
@@ -48,6 +50,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 
 // TRUE when A is within reach of a pump at P: across, and on its level or
 // the one below.
+/// Returns TRUE when pump P is close enough to atom A, on the same or the level below, to supply it.
 /proc/diving_pump_reaches(atom/P, atom/A)
 	var/turf/PT = get_turf(P)
 	var/turf/AT = get_turf(A)

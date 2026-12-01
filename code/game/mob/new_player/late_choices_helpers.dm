@@ -1,3 +1,4 @@
+/// Returns the list of living players belonging to faction, or null when the faction has no list.
 /proc/get_alive_list_for_faction(faction)
 	switch (faction)
 		if (BRITISH) return alive_british
@@ -31,6 +32,7 @@
 		if (TSFSR) return alive_tsfsr
 	return null
 
+/// Returns the display name used for faction in the autobalance status, which can vary by map.
 /proc/get_faction_autobalance_name(faction)
 	switch (faction)
 		if (BRITISH)
@@ -165,6 +167,7 @@
 			return "TSFSR soldiers"
 	return faction
 
+/// Returns the display name for faction on the current map, with map specific renames applied.
 /proc/get_faction_custom_name(faction)
 	var/temp_name = capitalize(lowertext(faction))
 	if (!map)
@@ -230,6 +233,7 @@
 
 	return temp_name
 
+/// Returns TRUE when joining faction has been toggled off.
 /proc/is_faction_toggled_off(faction)
 	switch (faction)
 		if (CIVILIAN) return !civilians_toggled
@@ -263,6 +267,7 @@
 		if (TSFSR) return !tsfsr_toggled
 	return FALSE
 
+/// Returns text counting living players for each faction on the current map.
 /mob/new_player/proc/get_autobalance_status_html()
 	var/list/parts = list()
 	for (var/faction in map.faction_organization)
@@ -272,6 +277,7 @@
 			parts += "[alive_list.len] [display_name]"
 	return parts.Join(" ")
 
+/// Shows the late join job window for dat and join_jobs, or records the jobs while the join is being validated. Returns TRUE or FALSE when handled natively.
 /mob/new_player/proc/show_latechoices_window(list/dat, list/join_jobs)
 	if (lobby_join_validation)
 		lobby_join_jobs = join_jobs

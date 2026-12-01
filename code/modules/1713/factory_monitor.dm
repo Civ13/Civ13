@@ -17,6 +17,7 @@
 /datum/factory_rate/New()
 	start = world.time
 
+/// Rolls the rate window forward once the bucket time has elapsed.
 /datum/factory_rate/proc/advance()
 	var/elapsed = world.time - start
 	if (elapsed < FACTORY_RATE_BUCKET)
@@ -30,11 +31,13 @@
 	current = 0
 	has_previous = TRUE
 
+/// Adds amount to the current rate window.
 /datum/factory_rate/proc/add(amount)
 	advance()
 	current += amount
 
 // Items per minute over up to the last two minutes.
+/// Returns the average rate per minute over the current and previous windows.
 /datum/factory_rate/proc/per_minute()
 	advance()
 	var/window = (world.time - start) + (has_previous ? FACTORY_RATE_BUCKET : 0)
@@ -42,6 +45,7 @@
 		return current
 	return round((current + previous) * FACTORY_RATE_BUCKET / window, 0.1)
 
+/// Adds amount to the rate tracker held in D's variable var_name, creating it if needed.
 /proc/factory_rate_add(datum/D, var_name, amount)
 	var/datum/factory_rate/R = D.vars[var_name]
 	if (!R)
@@ -49,6 +53,7 @@
 		D.vars[var_name] = R
 	R.add(amount)
 
+/// Returns the per minute rate of R, or 0 when R is null.
 /proc/factory_rate_of(datum/factory_rate/R)
 	return R ? R.per_minute() : 0
 
@@ -64,6 +69,7 @@
 	not_disassemblable = FALSE
 
 // Power units a machine has reserved on its grid right now.
+/// Returns the power O has reserved from its power source, or 0.
 /proc/factory_power_draw(obj/O)
 	if (!O || !O.powersource)
 		return 0

@@ -13,6 +13,7 @@
 
 // Dye name -> hex this person can use on fabric, with undyed first; null asks
 // for any colour (textile mills).
+/// Asks user to pick a dye colour for what, offering the dyes they know. Returns the chosen colour.
 /proc/furniture_choose_dye(mob/living/human/user, what, current)
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
@@ -23,12 +24,14 @@
 	var/picked = WWinput(user, "Choose a dye for [what]. Learning more tailoring brings more dyes.", "Dye", null, menu)
 	return (picked in menu) ? menu[picked] : null
 
+/// Returns the dye name for a fabric colour, dyed for unknown dyes, or null when undyed.
 /proc/fabric_dye_label(color)
 	if (!color || lowertext(color) == FABRIC_UNDYED)
 		return null
 	var/name = tailoring_dye_name(color)
 	return name ? name : "dyed"
 
+/// Returns W if it is a cloth stack with at least one sheet, otherwise null.
 /proc/fabric_cloth_sheet(obj/item/W)
 	if (!istype(W, /obj/item/stack/material/cloth))
 		return null
@@ -36,6 +39,7 @@
 	return C.amount >= 1 ? C : null
 
 // The dye picker can yield while the user moves or the cloth sheet changes hands.
+/// Returns TRUE when user can apply colour to target using the cloth sheet.
 /proc/fabric_dye_can_apply(obj/target, mob/user, obj/item/stack/material/cloth/sheet, colour)
 	if (!colour || !user.Adjacent(target) || sheet.loc != user || sheet.amount < 1)
 		return FALSE

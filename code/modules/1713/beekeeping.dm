@@ -509,6 +509,7 @@ var/global/list/frame_hives = list()
 	icon_state = "nucleus_box_full"
 
 // The bees of an empty frame hive or kept hive within reach of a swarm.
+/// Returns an empty hive within one tile of A for a swarm to settle in, or null.
 /proc/bee_swarm_home_near(atom/A)
 	for (var/obj/structure/kept_hive/K in range(1, A))
 		if (!K.occupied)

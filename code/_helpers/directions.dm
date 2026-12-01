@@ -1,3 +1,4 @@
+/// Returns the direction opposite to dir.
 /proc/opposite_direction(dir)
 	switch (dir)
 		if (NORTH)
@@ -18,6 +19,7 @@
 			return NORTHEAST
 	return NORTH
 
+/// Returns a text compass direction from this atom toward a, such as North or Southeast, or somewhere if a is null.
 /atom/proc/dir2_text(var/atom/a)
 	var/d1 = null
 	var/d2 = null

@@ -1,3 +1,4 @@
+/// Tester verb that fully heals this mob after a short delay.
 /mob/living/human/proc/selfheal()
 	set category = "Tester"
 	set name = "Heal Self"
@@ -6,6 +7,7 @@
 		to_chat(src, "<span class = 'good'>You've been fully healed.</span>")
 		revive()
 
+/// Tester verb that revives and heals this mob after a delay.
 /mob/living/human/proc/selfrevive()
 	set category = "Tester"
 	set name = "Revive Self"

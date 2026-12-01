@@ -14,6 +14,7 @@
 /mob/living/proc/armor_gap_penetration(def_zone, attack_flag)
 	return 0
 
+/// Rolls the armor of this mob in def_zone against an attack of attack_flag and returns how much it absorbs, with armor_pen reducing it.
 /mob/living/proc/run_armor_check(var/def_zone = null, var/attack_flag = "melee", var/armor_pen = FALSE, var/absorb_text = null, var/soften_text = null, var/obj/item/damage_source = null)
 	if (armor_pen >= 100)
 		return FALSE //might as well just skip the processing
@@ -136,6 +137,7 @@
 		apply_effect(STUTTER, agony_amount/10)
 		apply_effect(EYE_BLUR, agony_amount/10)
 
+/// Hook for electric shocks. Returns FALSE here, as only carbon lifeforms take them.
 /mob/living/proc/electrocute_act(var/shock_damage, var/obj/source, var/siemens_coeff = 1.0, var/def_zone = null)
 	  return FALSE //only carbon liveforms have this proc
 
@@ -145,6 +147,7 @@
 		O.emp_act(severity)
 	..()
 
+/// Hook letting this mob change the zone hit by an item attack. Returns target_zone unchanged by default.
 /mob/living/proc/resolve_item_attack(obj/item/I, mob/living/user, var/target_zone)
 	return target_zone
 
@@ -244,6 +247,7 @@
 					anchored = TRUE
 					pinned += O
 
+/// Embeds object O in this mob and gives it the verb to pull it out.
 /mob/living/proc/embed(var/obj/O, var/def_zone=null)
 	O.loc = src
 	embedded += O
@@ -255,6 +259,7 @@
 	take_organ_damage(speed*5)
 	T.add_blood(src)
 
+/// Returns the last open turf before a wall within distance in direction, or FALSE if there is no wall.
 /mob/living/proc/near_wall(var/direction,var/distance=1)
 	var/turf/T = get_step(get_turf(src),direction)
 	var/turf/last_turf = loc
@@ -284,6 +289,7 @@
 	spawn(1) updatehealth()
 	return TRUE
 
+/// Sets this mob on fire if it has fire stacks, with light and a scream.
 /mob/living/proc/IgniteMob()
 	if (fire_stacks > 0 && !on_fire)
 		on_fire = TRUE
@@ -293,6 +299,7 @@
 			emote("scream")
 		update_fire()
 
+/// Puts out the fire on this mob and clears its fire stacks.
 /mob/living/proc/ExtinguishMob()
 	if (on_fire)
 		on_fire = FALSE
@@ -302,14 +309,17 @@
 		playsound(src, 'sound/items/cig_snuff.ogg', 50, TRUE) //A little sizzle as you're put out.
 		update_fire()
 
+/// Hook for updating the fire overlay. Does nothing by default.
 /mob/living/proc/update_fire()
 	return
 
+/// Adds add_fire_stacks to this mob's fire stacks, within the limits.
 /mob/living/proc/adjust_fire_stacks(add_fire_stacks) //Adjusting the amount of fire_stacks we have on person
 	fire_stacks = Clamp(fire_stacks + add_fire_stacks, FIRE_MIN_STACKS, FIRE_MAX_STACKS)
 
 var/obj/generic_living_fire_overlay = null
 
+/// Per-tick handling of this mob's burning: drying off, fire damage and spread.
 /mob/living/proc/handle_fire()
 
 	if (generic_living_fire_overlay)
@@ -352,9 +362,11 @@ var/obj/generic_living_fire_overlay = null
 	adjust_fire_stacks(1)
 	IgniteMob()
 
+/// Returns this mob's cold protection. None by default.
 /mob/living/proc/get_cold_protection()
 	return FALSE
 
+/// Returns this mob's heat protection. None by default.
 /mob/living/proc/get_heat_protection()
 	return FALSE
 
@@ -367,9 +379,11 @@ var/obj/generic_living_fire_overlay = null
 	//lower limit of 700 K, same as matches and roughly the temperature of a cool flame.
 	return max(2.25*round(FIRESUIT_MAX_HEAT_PROTECTION_TEMPERATURE*(fire_stacks/FIRE_MAX_FIRESUIT_STACKS)**2), 700)
 
+/// Returns a value for how permeable this mob is to heat, from its fire stacks.
 /mob/living/proc/reagent_permeability()
 	return round(FIRESUIT_MAX_HEAT_PROTECTION_TEMPERATURE*(fire_stacks/FIRE_MAX_FIRESUIT_STACKS)**2)
 
+/// Refreshes the action buttons shown for this mob's items, removing those no longer valid.
 /mob/living/proc/handle_actions()
 	//Pretty bad, i'd use picked/dropped instead but the parent calls in these are nonexistent
 	for (var/datum/action/A in actions)

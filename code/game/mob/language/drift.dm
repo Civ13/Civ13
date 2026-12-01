@@ -31,12 +31,14 @@ var/global/next_language_drift_tick = 0
 
 /mob/living/human/var/next_language_drift_heard = -1
 
+/// Returns the drift table key for a faction and language, or null when either is invalid.
 /proc/language_community_key(faction, datum/language/L)
 	if (!istext(faction) || !length(faction) || faction == "none" || !istype(L))
 		return null
 	return "[faction]|[L.name]"
 
 // list(nation, language name) for a key, or null.
+/// Splits a community key made by language_community_key into its faction and language parts. Returns null if malformed.
 /proc/language_community_parts(key)
 	if (!istext(key))
 		return null
@@ -46,6 +48,7 @@ var/global/next_language_drift_tick = 0
 	return list(copytext(key, 1, at), copytext(key, at + 1))
 
 // The saved drift table, repaired in place if a restore left it malformed.
+/// Returns the saved table of language drift values, creating an empty one when none exists.
 /proc/language_drift_table()
 	if (!map)
 		return list()
@@ -61,11 +64,13 @@ var/global/next_language_drift_tick = 0
 		state["daughters"] = list()
 	return drift
 
+/// Returns the drift value stored for key, or 0 when there is none.
 /proc/language_drift(key)
 	var/list/drift = language_drift_table()
 	var/value = drift[key]
 	return isnum(value) ? value : 0
 
+/// Stores a drift value for key, clamped between 0 and 100. A value of 0 or less removes the entry.
 /proc/set_language_drift(key, value)
 	if (!istext(key))
 		return
@@ -77,6 +82,7 @@ var/global/next_language_drift_tick = 0
 		drift[key] = round(value, 0.01)
 
 // Called for every line a human hears in a language (hear_say.dm).
+/// Records that this mob heard speaker use language L, counting it toward that community's language drift.
 /mob/living/human/proc/language_drift_heard(datum/language/L, mob/speaker)
 	if (civilization == "none" || !ishuman(speaker) || speaker == src || world.time < next_language_drift_heard)
 		return
@@ -98,6 +104,7 @@ var/global/next_language_drift_tick = 0
 		language_drift_tick()
 
 // Moves every community that spoke or met outsiders since the last tick.
+/// Periodic update that raises or lowers each community's language drift from recent use and contact, then schedules the next tick.
 /proc/language_drift_tick()
 	next_language_drift_tick = world.time + LANGUAGE_DRIFT_TICK
 	var/list/keys = language_drift_use | language_drift_contact
@@ -117,6 +124,7 @@ var/global/next_language_drift_tick = 0
 
 // How far one tick moves a community that heard `use` lines from its own
 // nation and `contact` lines from outside.
+/// Returns the drift change for one tick given the number of lines of use and of outside contact.
 /proc/language_drift_step(use, contact)
 	if (contact >= LANGUAGE_DRIFT_CONTACT_LINES)
 		return -LANGUAGE_DRIFT_CONTACT_LOSS
@@ -125,6 +133,7 @@ var/global/next_language_drift_tick = 0
 	return 0
 
 // Living native speakers of L in a nation.
+/// Returns how many living humans of the given faction have language L as their mother tongue.
 /proc/language_community_natives(faction, datum/language/L)
 	. = 0
 	L = canonical_language(L)
@@ -135,6 +144,7 @@ var/global/next_language_drift_tick = 0
 			.++
 
 // One line per community with any drift, highest first, for admins.
+/// Returns a report of all language drift values, sorted from highest to lowest.
 /proc/language_drift_report()
 	var/list/drift = language_drift_table()
 	var/list/sorted = list()

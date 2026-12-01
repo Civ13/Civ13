@@ -175,6 +175,7 @@
 	return user && (user.client || agent_character_for(user))
 
 // Keep the original ground output if the actor cannot take it immediately.
+/// Puts a freshly crafted axe into the active hand of user if they can still take it. Returns TRUE on success.
 /proc/offer_crafted_axe_to_active_hand(mob/user, obj/item/axe)
 	if (QDELETED(user) || QDELETED(axe) || user.stat != CONSCIOUS || user.incapacitated() || !isturf(user.loc) || axe.loc != user.loc || user.get_active_hand())
 		return FALSE

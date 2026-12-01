@@ -18,12 +18,15 @@ mob/var/tmp/image/typing_indicator
 /mob/persistence_runtime_var(key)
 	return (key in list("hud_typing", "typing", "last_typed", "last_typed_time", "typing_indicator")) || ..()
 
+/// Returns the icon state of the typing indicator for kind (say or emote).
 /proc/typing_indicator_state(kind)
 	return kind == "emote" ? "typing_emote" : "typing"
 
+/// Returns TRUE when this mob has a client, is conscious and has typing indicators enabled.
 /mob/proc/typing_indicator_allowed()
 	return client && stat == CONSCIOUS && is_preference_enabled(/datum/client_preference/show_typing_indicator)
 
+/// Returns a typing indicator image of kind, kept upright and unscaled.
 /mob/proc/make_typing_indicator(kind)
 	var/image/I = image('icons/mob/talk.dmi', icon_state = typing_indicator_state(kind))
 	// Stay upright and unscaled whatever the owner's transform.
@@ -31,6 +34,7 @@ mob/var/tmp/image/typing_indicator
 	I.layer = FLY_LAYER
 	return I
 
+/// Removes this mob's typing indicator overlay.
 /mob/proc/clear_typing_indicator()
 	if (typing_indicator)
 		overlays -= typing_indicator
@@ -73,11 +77,13 @@ mob/var/tmp/image/typing_indicator
 	clear_typing_indicator()
 	return ..()
 
+/// Death hook that clears the dying human's typing indicator.
 /hook/death/proc/clear_typing_on_death(mob/living/human/H, gibbed)
 	if (H)
 		H.clear_typing_indicator()
 	return TRUE
 
+/// Internal verb for the say input. Shows the typing indicator while the player types, then says the message.
 /mob/verb/say_wrapper()
 	set name = ".Say"
 	set hidden = TRUE
@@ -90,6 +96,7 @@ mob/var/tmp/image/typing_indicator
 	if (message)
 		say_verb(message)
 
+/// Internal verb for the me input. Shows the typing indicator while the player types, then emotes the message.
 /mob/verb/me_wrapper()
 	set name = ".Me"
 	set hidden = TRUE
@@ -102,6 +109,7 @@ mob/var/tmp/image/typing_indicator
 	if (message)
 		me_verb(message)
 
+/// Shows or clears the typing indicator based on whether the player is typing in the input line.
 /mob/proc/handle_typing_indicator()
 	if (is_preference_enabled(/datum/client_preference/show_typing_indicator) && !hud_typing)
 		var/temp = winget(client, "input", "text")

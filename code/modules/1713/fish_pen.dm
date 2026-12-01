@@ -9,6 +9,7 @@
 #define FISH_PEN_CYCLE (5 MINUTES)
 #define FISH_PEN_HUNGRY_LOSS 3 // unfed cycles before one fish dies
 
+/// Returns TRUE when turf T has suitable water for a fish pen.
 /proc/fish_pen_water_ok(turf/T)
 	if (!istype(T, /turf/floor) || T.density)
 		return FALSE
@@ -20,6 +21,7 @@
 	return F.flooded && (istype(F, /turf/floor/trench/flooded) || F.irrigation)
 
 // Feed value of one offered item, or 0 when fish will not eat it.
+/// Returns how much feeding value item I has for pen fish, or 0.
 /proc/fish_pen_feed_value(obj/item/I)
 	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/wheat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/oat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/barley) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/rice))
 		return 2
@@ -29,6 +31,7 @@
 		return 3
 	return 0
 
+/// Returns TRUE when I is a fresh raw fish that can stock a pen.
 /proc/fish_pen_stock_ok(obj/item/I)
 	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/F = I
 	return istype(F) && F.raw && !F.roasted && !F.rotten && !istype(F, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted)

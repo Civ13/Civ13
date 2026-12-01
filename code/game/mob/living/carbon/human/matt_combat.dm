@@ -1,5 +1,6 @@
 //Going here till I find a better place for it.
 
+/// Tries to dodge an incoming attack when the defense intent is dodge. Returns TRUE if it dodged.
 /mob/living/proc/attempt_dodge() //Handle parry is an object proc and it's, its own thing.
 	if((defense_intent == I_DODGE) && !lying) //Todo, make use of the check_shield_arc proc to make sure you can't dodge from behind.
 		if (ishuman(src))
@@ -13,6 +14,7 @@
 		else
 			return FALSE
 
+/// Makes this mob step in a random direction to dodge, with a sound.
 /mob/living/proc/do_dodge()
 	var/lol = pick(cardinal) //get a direction.
 	playsound(loc, 'sound/weapons/punchmiss.ogg', 80, 1) //play a sound

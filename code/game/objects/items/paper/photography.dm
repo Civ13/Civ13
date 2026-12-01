@@ -258,6 +258,7 @@ var/global/photo_count = 0
 	to_chat(user, "It has [pictures_left] photo\s left.")
 
 //Proc for capturing check
+/// Returns TRUE when this mob (or the camera it views through) can see turf T.
 /mob/living/proc/can_capture_turf(turf/T)
 	var/viewer = src
 	if(src.client)		//To make shooting through security cameras possible

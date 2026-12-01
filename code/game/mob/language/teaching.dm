@@ -5,6 +5,7 @@
 // and speaking give. About fifteen one-minute lessons take a beginner to Fluent.
 
 // The languages src could teach learner now: fluent in it, and better at it.
+/// Returns the languages this human speaks fluently that learner can still be taught.
 /mob/living/human/proc/teachable_languages(mob/living/human/learner)
 	var/list/teachable = list()
 	if (!istype(learner) || learner == src)
@@ -17,9 +18,11 @@
 		teachable[L.name] = L
 	return teachable
 
+/// Returns TRUE when this human is awake, free and upright enough to give or attend a lesson.
 /mob/living/human/proc/can_take_part_in_lesson()
 	return !stat && !restrained() && !sleeping && !lying
 
+/// Player verb that gives someone next to you a lesson in a language you speak fluently.
 /mob/living/human/verb/teach_language()
 	set name = "Teach Language"
 	set category = "IC"
@@ -52,6 +55,7 @@
 		return
 	give_language_lesson(learner, L)
 
+/// Returns TRUE when learner is still close enough and able to learn language L from this human.
 /mob/living/human/proc/lesson_still_possible(mob/living/human/learner, datum/language/L)
 	if (QDELETED(learner) || !can_take_part_in_lesson() || !learner.can_take_part_in_lesson())
 		return FALSE
@@ -59,6 +63,7 @@
 		return FALSE
 	return language_score(L) >= LANGUAGE_FLUENT && learner.language_score(L) < language_score(L)
 
+/// Gives learner a lesson in language L if allowed, raising their score. Returns TRUE on success.
 /mob/living/human/proc/give_language_lesson(mob/living/human/learner, datum/language/L)
 	L = canonical_language(L)
 	if (!language_learnable(L) || !lesson_still_possible(learner, L))

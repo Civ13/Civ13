@@ -24,10 +24,19 @@
 		lines += line
 	if(lines.len == 1)
 		lines += "No court has written anything yet."
+	lines += "Death mark window: [justice_death_days()] days."
 	to_chat(src, jointext(lines, "<br>"))
 	if(!named.len)
 		return
-	var/choice = input(src, "What do you want to do?", "Courts") as null|anything in list("Set a law allowance", "Nothing")
+	var/choice = input(src, "What do you want to do?", "Courts") as null|anything in list("Set a law allowance", "Set the death mark window", "Nothing")
+	if(choice == "Set the death mark window")
+		var/days = input(src, "Real days a served death warrant marks a character for death (1 to 14; now [justice_death_days()]):", "Courts", justice_death_days()) as null|num
+		if(!isnum(days) || !check_rights(R_ADMIN))
+			return
+		days = justice_set_death_days(days)
+		message_admins("[key_name_admin(usr)] set the court death mark window to [days] days.")
+		log_admin("[key_name(usr)] set the court death mark window to [days] days.")
+		return
 	if(choice != "Set a law allowance")
 		return
 	var/pick = input(src, "Which court?", "Courts") as null|anything in named

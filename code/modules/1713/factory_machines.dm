@@ -13,9 +13,11 @@
 var/global/list/factory_active_mills = list()
 
 // Fuel value of one unit of a stack, as the furnaces count it by hand.
+/// Returns the fuel value of item I for factory machines.
 /proc/factory_fuel_value(obj/item/I)
 	return solid_fuel_unit_value(I, factory_fuel_rates)
 
+/// Returns the number of loose items on turf T.
 /proc/factory_loose_items(turf/T)
 	var/count = 0
 	for (var/obj/item/I in T)
@@ -23,6 +25,7 @@ var/global/list/factory_active_mills = list()
 	return count
 
 // Take amount units of a stack for a machine's own counter. Returns the units taken.
+/// Removes up to amount units from stack S and returns how many were taken.
 /proc/factory_consume_units(obj/item/stack/S, amount)
 	amount = min(amount, S.amount)
 	if (amount <= 0)
@@ -35,6 +38,7 @@ var/global/list/factory_active_mills = list()
 	return amount
 
 // The first stack of one of types lying on the machine's own tile.
+/// Returns a stack on A's tile that matches the given types or filter, ready to be taken as output, or null.
 /proc/factory_offer_tile_output(atom/A, list/types, filter_type)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -51,6 +55,7 @@ var/global/list/factory_active_mills = list()
 			return S
 	return null
 
+/// Moves item I from A's tile to destination. Returns TRUE on success.
 /proc/factory_take_tile_output(atom/A, obj/item/I, atom/destination)
 	if (!destination || I.loc != get_turf(A) || !factory_movable_item(I))
 		return FALSE
@@ -194,6 +199,7 @@ var/global/list/factory_active_mills = list()
 	if (factory_logs <= 0)
 		factory_active_mills -= src
 
+/// Advances every active powered sawmill by one cut.
 /proc/factory_mills_step()
 	for (var/obj/structure/sawmill/powered/M in factory_active_mills.Copy())
 		if (QDELETED(M))

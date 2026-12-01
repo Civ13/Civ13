@@ -32,6 +32,7 @@
 /atom/proc/structure_impact_material()
 	return null
 
+/// Returns how strongly this structure resists an impact of the given kind.
 /atom/proc/structure_impact_resistance(kind = IMPACT_CRUSH)
 	if (kind == IMPACT_RAW)
 		return 1
@@ -43,6 +44,7 @@
 		return FALSE
 	return A.structure_impact_part()
 
+/// Returns TRUE when this atom is a structural part for impacts. FALSE by default.
 /atom/proc/structure_impact_part()
 	return FALSE
 

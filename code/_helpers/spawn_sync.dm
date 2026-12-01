@@ -60,6 +60,7 @@
 /datum/spawn_sync/proc/set_failsafe(var/safety)
 	failsafe = safety
 
+/// Starts a worker thread running the given proc on an object and tracks it in this sync.
 /datum/spawn_sync/proc/start_worker()
 	//Extract the thread run proc and it's arguments from the variadic args list.
 	ASSERT(args.len > 0)
@@ -76,6 +77,7 @@
 			error("[e] on [e.file]:[e.line]")
 		close()
 
+/// Waits until all started workers finish or the failsafe expires.
 /datum/spawn_sync/proc/wait_until_done()
 	finalize()
 

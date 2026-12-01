@@ -85,6 +85,7 @@
 		to_chat(user, SPAN_NOTICE("It holds [round(water_store)] of [water_capacity] units of piped water. Set it beside running water, or pipe water to it. The valve is [open ? "open" : "shut"]."))
 
 // The open hydrants beside A.
+/// Returns the open, anchored fire hydrants beside A.
 /proc/fire_hydrants_beside(atom/A)
 	. = list()
 	for (var/obj/structure/fire_hydrant/H in range(1, get_turf(A)))

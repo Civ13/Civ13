@@ -27,6 +27,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 // Open lands (docs/land-stages.md) whose wilds a player may start in from
 // here: OPEN and not paused. Players in their first two days always start in
 // the land they joined, near the most people. Returns label -> land id.
+/// Returns the places a new player may choose to start in the wild.
 /mob/new_player/proc/wild_start_choices()
 	var/list/choices = list()
 	if (!client || IsGuestKey(client.key) || !shard_group.enabled || !region_home_enabled() || new_player_marks.is_new(client))
@@ -106,6 +107,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // Asks a member where to start. Returns FALSE when the player cancelled or
 // left, TRUE otherwise (faction_start_choice says which faction, if any).
+/// Asks this new player where to start, and stores the choice. Returns TRUE when they may continue.
 /mob/new_player/proc/faction_start_prompt()
 	faction_start_choice = null
 	if (!client || IsGuestKey(client.key) || !map)
@@ -170,6 +172,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // The start turf for this lobby's chosen faction, or null when it is gone
 // (the station destroyed, the roster changed): the player starts as usual.
+/// Returns the turf this player's chosen faction start sends them to, or null.
 /mob/new_player/proc/faction_start_destination()
 	if (!faction_start_choice || !client || !map)
 		return null
@@ -184,6 +187,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // The new character joins the faction it starts with. Membership was earned
 // in play, so the rejoin cooldown of an earlier life does not apply.
+/// Moves H to their chosen faction start. Returns TRUE when it was applied.
 /mob/new_player/proc/faction_start_apply(mob/living/human/H)
 	if (!istype(H) || !faction_start_choice || !map)
 		return FALSE
@@ -206,6 +210,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // --- Leader verb -----------------------------------------------------------
 
+/// Verb for a faction leader to set the member limit of their faction.
 /mob/living/human/proc/set_faction_member_limit()
 	set name = "Set Member Limit"
 	set category = "Faction"

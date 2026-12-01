@@ -25,6 +25,7 @@
 		extensions = null
 	return ..()
 
+/// Returns the extension of base_type attached to source, creating it first if it was lazy-loaded.
 /proc/get_extension(var/datum/source, var/base_type)
 	if(!source.extensions)
 		return
@@ -40,6 +41,7 @@
 /proc/has_extension(var/datum/source, var/base_type)
 	return (source.extensions && source.extensions[base_type])
 
+/// Creates and returns an extension of extension_type for source using arguments.
 /proc/construct_extension_instance(var/extension_type, var/datum/source, var/list/arguments)
 	arguments = list(source) + arguments
 	return new extension_type(arglist(arguments))
@@ -56,6 +58,7 @@
 	atom_holder = null
 	return ..()
 
+/// Attaches label to the atom by user, if it is allowed, and gives the atom the Remove Label verb.
 /datum/extension/labels/proc/AttachLabel(var/mob/user, var/label)
 	if(!CanAttachLabel(user, label))
 		return
@@ -71,6 +74,7 @@
 	atom_holder.name = "[atom_holder.name] ([label])"
 	GLOB.name_set_event.raise_event(src, old_name, atom_holder.name)
 
+/// Removes label from the atom and from its name, and takes away the Remove Label verb when none are left.
 /datum/extension/labels/proc/RemoveLabel(var/mob/user, var/label)
 	if(!(label in labels))
 		return
@@ -103,6 +107,7 @@
 		. += " ([entry])"
 	. = jointext(., null)
 
+/// Returns TRUE when label is not empty and fits on the atom.
 /datum/extension/labels/proc/CanAttachLabel(var/user, var/label)
 	if(!length(label))
 		return FALSE
@@ -110,6 +115,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE and tells user when adding label would make the atom's labels too long.
 /datum/extension/labels/proc/ExcessLabelLength(var/label, var/user)
 	. = length(label) + 3 // Each label also adds a space and two brackets when applied to a name
 	if(LAZYLEN(labels))
@@ -119,6 +125,7 @@
 	if(. && user)
 		to_chat(user, "<span class='warning'>The label won't fit.</span>")
 
+/// Returns a copy of the list of labels attached to source.
 /proc/get_attached_labels(var/atom/source)
 	if(has_extension(source, /datum/extension/labels))
 		var/datum/extension/labels/L = get_extension(source, /datum/extension/labels)
@@ -126,6 +133,7 @@
 			return L.labels.Copy()
 		return list()
 
+/// Verb that lets a nearby user remove one of the labels attached to this object.
 /atom/proc/RemoveLabel(var/label in get_attached_labels(src))
 	set name = "Remove Label"
 	set desc = "Used to remove labels"

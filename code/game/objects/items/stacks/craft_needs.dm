@@ -43,6 +43,7 @@ var/global/list/craft_need_input_names = list(
 	/obj/item/stack/material/cloth = "cloth, wool cloth or leather",
 )
 
+/// Returns the configured extra crafting needs for result_type, loading the specs on first use.
 /proc/craft_needs_for(result_type)
 	if (!craft_need_specs)
 		var/text = file2text("config/craft_needs.json")
@@ -53,6 +54,7 @@ var/global/list/craft_need_input_names = list(
 
 // A loose object must be on a reachable tile, not inside a container, on the
 // other side of a blocked edge, or part of the scenery.
+/// Returns TRUE when loose item I is on the ground within reach of H and usable for crafting.
 /proc/craft_nearby_loose_item(mob/living/human/H, obj/item/I)
 	if (QDELETED(H) || QDELETED(I) || I.anchored || !isturf(I.loc))
 		return FALSE
@@ -64,6 +66,7 @@ var/global/list/craft_need_input_names = list(
 	return site && (target == site || (isturf(H.loc) && !target.density && I.Adjacent(H)))
 
 // Owned equipment or a loose object that the character could touch.
+/// Returns TRUE when H can reach item I, carried or loose nearby.
 /proc/craft_need_reachable(mob/living/human/H, obj/item/I)
 	if (QDELETED(H) || QDELETED(I))
 		return FALSE
@@ -73,6 +76,7 @@ var/global/list/craft_need_input_names = list(
 
 // Prefer the hands, then owned equipment, then loose items underfoot and
 // nearby. Bound the scan even around cluttered work areas.
+/// Returns the list of items H carries or has within reach that could satisfy crafting needs.
 /proc/craft_need_candidates(mob/living/human/H)
 	var/list/found = list()
 	if (QDELETED(H))
@@ -98,6 +102,7 @@ var/global/list/craft_need_input_names = list(
 				found |= I
 	return found
 
+/// Returns a usable tool of quality quality_name from candidates, or null.
 /proc/craft_need_tool(mob/living/human/H, quality_name, list/candidates)
 	var/quality = craft_tool_qualities[quality_name]
 	if (!quality)
@@ -107,6 +112,7 @@ var/global/list/craft_need_input_names = list(
 			return I
 	return null
 
+/// Returns a stack from candidates holding at least amount of stack_type or an accepted alternate, or null.
 /proc/craft_need_stack(stack_type, amount, list/candidates, obj/item/stack/paying)
 	var/list/accepted = list(stack_type)
 	if (craft_need_alternates[stack_type])
@@ -121,6 +127,7 @@ var/global/list/craft_need_input_names = list(
 
 // The loose items that pay for an input which is not a stack, or null when
 // there are too few.
+/// Returns amount items of item_type from candidates, or fewer if not enough exist.
 /proc/craft_need_items(item_type, amount, list/candidates)
 	var/list/found = list()
 	for (var/obj/item/I in candidates)
@@ -132,6 +139,7 @@ var/global/list/craft_need_input_names = list(
 
 // One list("kind", "label", "met", "item", "amount") per requirement, in file
 // order, or null when the product needs nothing extra.
+/// Returns the list of need lines for R, each showing whether H currently meets it.
 /proc/craft_need_lines(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null)
 	if (!R)
 		return null
@@ -165,6 +173,7 @@ var/global/list/craft_need_input_names = list(
 	return lines
 
 // The message for the first thing missing, or null when everything is there.
+/// Returns a warning message naming the first unmet need for R, or null when all are met.
 /proc/craft_needs_refusal(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null)
 	for (var/list/line in craft_need_lines(H, R, quantity, paying))
 		if (!line["met"])
@@ -173,6 +182,7 @@ var/global/list/craft_need_input_names = list(
 
 // Take the second materials. Call only right after craft_needs_refusal()
 // returned null, with no wait in between.
+/// Consumes the supplies required by R's needs from H.
 /proc/craft_needs_pay(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null)
 	for (var/list/line in craft_need_lines(H, R, quantity, paying))
 		if (line["kind"] == "water")
@@ -201,6 +211,7 @@ var/global/list/crafting_handle_title_words = list("hatchet", "shovel", "pickaxe
 var/global/list/crafting_handle_titles = list("stone rammer", "stone adze", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook")
 var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "steam shovel", " head")
 
+/// Returns TRUE when a recipe with this title needs a crafting handle.
 /proc/recipe_needs_crafting_handle(title)
 	if (!title)
 		return FALSE
@@ -214,6 +225,7 @@ var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "s
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when handle is held by H and can be used up for crafting.
 /proc/crafting_handle_usable(mob/living/human/H, obj/item/weapon/material/handle/handle)
 	if (QDELETED(H) || QDELETED(handle) || handle.loc != H || handle.nodrop || handle.nodrop_special_check())
 		return FALSE
@@ -221,6 +233,7 @@ var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "s
 	return slot && handle.mob_can_unequip(H, slot, TRUE)
 
 // Hands first, left before right, then the usual equipment order.
+/// Returns the usable crafting handle H has equipped, or null.
 /proc/crafting_handle_on(mob/living/human/H)
 	if (QDELETED(H))
 		return null

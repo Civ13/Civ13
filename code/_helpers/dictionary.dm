@@ -61,6 +61,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 		entries += list(list(source, replacement, era))
 	return entries
 
+/// Returns TRUE when text is a non-empty, trimmed string of printable ASCII.
 /proc/dictionary_valid_text(var/text)
 	if (!length(text) || text != trim(text))
 		return FALSE
@@ -83,6 +84,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 // Copies the typed casing onto a replacement, the way replacetext() always
 // did for these rows: LOL -> HAHAHA, Lol -> Hahaha, anything else as written.
 // Like replacetext(), a source written with capitals (SS13) never recases.
+/// Returns replacement with the capitalization pattern of typed, when the source word was lowercase.
 /proc/dictionary_match_case(var/typed, var/source, var/replacement)
 	if (source != lowertext(source))
 		return replacement
@@ -126,6 +128,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 		alternatives += dictionary_regex_escape(patterns[index])
 	matcher = regex(jointext(alternatives, "|"), "gi")
 
+/// Returns the placeholder token text for the dictionary entry at index.
 /datum/dictionary_table/proc/token(var/index)
 	return DICTIONARY_TOKEN_START + "[index]" + DICTIONARY_TOKEN_END
 
@@ -182,12 +185,14 @@ var/global/datum/dictionary_table/dictionary_active_table
 // ("\x01" -> "\udc01"), which rust_g's JSON parser rejects, so the automaton
 // was never built. Encode the printable text between the markers with
 // json_encode() and write the markers as standard \u00XX escapes.
+/// Returns the list of strings encoded as a JSON array of text.
 /proc/dictionary_json_list(var/list/strings)
 	var/list/encoded = list()
 	for (var/text in strings)
 		encoded += dictionary_json_text(text)
 	return "\[" + jointext(encoded, ",") + "]"
 
+/// Returns text encoded as a JSON string, escaping control characters.
 /proc/dictionary_json_text(var/text)
 	var/list/out = list()
 	var/at = 1
@@ -203,6 +208,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 		out += copytext(json_encode(copytext(text, at)), 2, -1)
 	return "\"" + jointext(out, "") + "\""
 
+/// Replaces dictionary matches in view with tokens using regex matching and returns the result.
 /datum/speech_dictionary/proc/match_regex(var/datum/dictionary_table/table, var/view)
 	if (!table.matcher)
 		return view
@@ -210,6 +216,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 	. = table.matcher.Replace(view, /proc/dictionary_regex_token)
 	dictionary_active_table = null
 
+/// Regex replacement callback that turns a matched word into its dictionary token, or leaves it unchanged.
 /proc/dictionary_regex_token(var/match)
 	var/datum/dictionary_table/table = dictionary_active_table
 	if (!table)
@@ -217,6 +224,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 	var/index = table.index_of[lowertext(match)]
 	return index ? table.token(index) : match
 
+/// Applies the speech dictionary to message for the given era and returns the rewritten text.
 /datum/speech_dictionary/proc/apply(var/message, var/era)
 	var/datum/dictionary_table/table = tables[isnull(era) ? DICTIONARY_NO_ERA : "[era]"]
 	if (!table)
@@ -249,6 +257,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 	out += copytext(matched, at)
 	return replacetext(jointext(out, ""), DICTIONARY_MARK, "")
 
+/// Builds the speech dictionary from the given lines and logs how many rows loaded.
 /proc/load_speech_dictionary(var/list/lines)
 	dictionary_list = parse_dictionary_lines(lines)
 	speech_dictionary = new /datum/speech_dictionary(dictionary_list)

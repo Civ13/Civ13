@@ -1,5 +1,6 @@
 // No borrowed authority. Partial/orphaned survivors stay exclusively held until
 // a real paid recovery or the stuck-pair resolver below aligns them.
+/// Returns TRUE when every pull pair in the registry is idle and safe to include in a save.
 /datum/subtile_pull_ownership/proc/save_ready()
 	for (var/atom/movable/member in owners)
 		var/datum/subtile_pull_pair/P = owners[member]
@@ -7,9 +8,11 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when this pull pair has no motion in progress and can be saved as it is.
 /datum/subtile_pull_pair/proc/checkpoint_ready()
 	return !intent_running && !native_inflight && !completion_running && !issued && !settling && intent_completed && (!leader || isDeleted(leader) || subtile_pull_shape(leader, TRUE)) && (!follower || isDeleted(follower) || subtile_pull_shape(follower, TRUE))
 
+/// Retires member from its pull pair when that member is being removed.
 /datum/subtile_pull_ownership/proc/retire_member(atom/movable/member)
 	var/datum/subtile_pull_pair/P = owners[member]
 	if (P)
@@ -17,6 +20,7 @@
 
 // Destroy, Logout and client Del must finish their own cleanup. A hook error
 // rethrown by finish_intent arrives after the pair has settled, so log it here.
+/// Settles or finishes the pair's current movement during teardown, logging any error instead of throwing.
 /datum/subtile_pull_pair/proc/teardown_settle()
 	try
 		if (intent_completed)
@@ -26,6 +30,7 @@
 	catch (var/exception/pull_teardown_error)
 		log_debug("Pull pair teardown hook failed: [pull_teardown_error]")
 
+/// Cancels the pair for reason and restores the follower's glide. Optionally forgets the controlling client.
 /datum/subtile_pull_pair/proc/lifecycle_stop(reason, forget_controller = FALSE)
 	if (released)
 		return
@@ -37,6 +42,7 @@
 	if (!intent_running && !native_inflight && !completion_running)
 		teardown_settle()
 
+/// Cancels the pair because member was deleted, leaving it orphaned.
 /datum/subtile_pull_pair/proc/retire_member(atom/movable/member)
 	if (released || !(member == leader || member == follower))
 		return
@@ -61,6 +67,7 @@
 	if (!intent_running && !native_inflight && !completion_running)
 		teardown_settle()
 
+/// Records that member's pull step was interrupted, if the pair still matches its expected positions. Returns TRUE on success.
 /datum/subtile_pull_pair/proc/record_interrupted_pulse(atom/movable/member, datum/subtile_pull_capability/P)
 	if (released || !P || P.member != member || !(member == leader || member == follower) || !subtile_pull_shape(member))
 		return FALSE
@@ -82,11 +89,13 @@
 	var/resolve_epoch = 0
 	var/settling = FALSE
 
+/// Returns TRUE when the leader's client can still drive a recovery of this pair.
 /datum/subtile_pull_pair/proc/recovery_possible()
 	return leader && leader.client && leader.client.mob == leader && recovery_ready(leader)
 
 // Nearest whole tile for a 32px footprint. For a straight pair (leader ahead
 // of the follower by 0..2px) the two targets never coincide.
+/// Returns the position in list position rounded to the nearest whole tile, with no sub-tile offset.
 /proc/subtile_pull_nearest_tile(list/position)
 	var/list/target = position.Copy()
 	if (target["sx"] >= 16)
@@ -97,6 +106,7 @@
 	target["sy"] = 0
 	return target
 
+/// Schedules another attempt to realign the pair after delay, repeating until it resolves.
 /datum/subtile_pull_pair/proc/resolve_after(delay)
 	var/epoch = ++resolve_epoch
 	spawn(delay)
@@ -107,6 +117,7 @@
 // its nearest whole tile, then drop the lease. Never runs during another save
 // or while native/intent/completion work is unwinding. Save admission passes
 // its own unstarted reservation, so the settle runs under that exclusion.
+/// Tries to bring the pair back to tile alignment for reason. Returns TRUE when it is aligned or released.
 /datum/subtile_pull_pair/proc/resolve_aligned(reason, datum/persistence_world_operation/admission)
 	if (released)
 		return TRUE
@@ -163,6 +174,7 @@
 
 // TRUE only when every quiet pair settled. Pairs still running an intent are
 // left to the caller's save_ready() hold.
+/// Quietly resolves every pull pair in the registry for reason. Returns TRUE when all resolved.
 /datum/subtile_pull_ownership/proc/resolve_quiet(reason, datum/persistence_world_operation/admission)
 	var/list/pairs = list()
 	for (var/atom/movable/member in owners)
@@ -174,6 +186,7 @@
 		if (P.intent_completed && !P.resolve_aligned(reason, admission))
 			. = FALSE
 
+/// Stops the pair for a save, cancelling any move in flight. Returns TRUE when the pair was released.
 /datum/subtile_pull_pair/proc/save_checkpoint()
 	if (intent_running || native_inflight || completion_running || issued)
 		cancel("save_inflight")

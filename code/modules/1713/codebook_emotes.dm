@@ -8,9 +8,11 @@
 
 var/global/list/codebook_codes = list() // faction text -> list of list(call, response)
 var/global/list/codebook_words = codebook_words_table()
+/// Returns the list of code words used in codebooks.
 /proc/codebook_words_table()
 	return list("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "Xray", "Yankee", "Zulu")
 
+/// Returns the code word pairs for faction, creating them if needed.
 /proc/codebook_pairs(faction)
 	if (!faction)
 		faction = "none"
@@ -47,6 +49,7 @@ var/global/list/codebook_words = codebook_words_table()
 		update_icon()
 
 // Leaders in team rounds spawn with their side's codebook.
+/// Gives this mob a codebook when their role is a leader or radio operator in a team round. Returns the codebook or null.
 /mob/living/human/proc/give_codebook()
 	if (!map || map.civilizations || !faction_text || !original_job)
 		return null
@@ -61,6 +64,7 @@ var/global/list/codebook_words = codebook_words_table()
 // EMOTE PANEL: IC > Emotes lists every simple emote as a button.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns the list of emotes shown in the emote panel.
 /proc/emote_panel_acts()
 	return list("blink", "blush", "bow", "burp", "chuckle", "clap", "collapse", "cough", "cry", "dance", "drool", "eyebrow", "faint", "frown", "gasp", "giggle", "glare", "grin", "groan", "grumble", "laugh", "look", "moan", "mumble", "nod", "pale", "raise", "salute", "scream", "shake", "shiver", "shrug", "sigh", "smile", "sneeze", "sniff", "snore", "stare", "surrender", "tremble", "twitch", "wave", "whimper", "wink", "yawn", "charge", "medic")
 
@@ -70,6 +74,7 @@ var/global/list/codebook_words = codebook_words_table()
 /datum/emote_panel/New(mob/living/human/H)
 	owner = H
 
+/// Returns the HTML for the clickable emote panel.
 /datum/emote_panel/proc/html()
 	var/list/buttons = list()
 	for (var/act in emote_panel_acts())
@@ -88,6 +93,7 @@ var/global/list/codebook_words = codebook_words_table()
 /mob/living/human/persistence_runtime_var(key)
 	return key == "emote_panel" || ..()
 
+/// Verb that opens a panel of emotes the player can click.
 /mob/living/human/verb/open_emote_panel()
 	set name = "Emotes"
 	set desc = "Show a list of emotes you can click."

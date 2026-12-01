@@ -648,6 +648,7 @@
 #undef fetchElement
 
 //TimSort interface
+/// Sorts list L in place with the TimSort algorithm using the comparison proc cmp, optionally on a range from fromIndex to toIndex.
 /proc/sortTim(list/L, cmp=/proc/cmp_numeric_asc, associative, fromIndex=1, toIndex=0)
 	if(L && L.len >= 2)
 		fromIndex = fromIndex % L.len

@@ -37,6 +37,7 @@
 
 // Screen positions for a strip of count tiles: one row, a row above where
 // storage windows open (tile_x, tile_y), moved by the same whole-tile shift.
+/// Returns the screen locations for a strip of count slots next to the tile at tile_x, tile_y.
 /proc/attachment_strip_locs(count, tile_x, tile_y, shift_x = 0, shift_y = 0)
 	var/list/locs = list()
 	for (var/i = 0, i < count, i++)
@@ -44,9 +45,11 @@
 	return locs
 
 // TRUE while the attachment still hangs from clothing the mob wears or holds.
+/// Returns TRUE when accessory A is still attached to clothing C worn by M.
 /proc/attachment_strip_valid(obj/item/clothing/accessory/A, obj/item/clothing/C, mob/M)
 	return A && C && M && C.loc == M && (A in C.accessories)
 
+/// Removes the attachment strip from this client's screen.
 /client/proc/hide_attachment_strip()
 	if (!attachment_strip)
 		return
@@ -56,10 +59,12 @@
 	attachment_strip = null
 	attachment_strip_host = null
 
+/// Hides this human's attachment strip.
 /mob/living/human/proc/hide_attachment_strip()
 	if (client)
 		client.hide_attachment_strip()
 
+/// Shows a strip of the accessories attached to clothing C on this human's screen.
 /mob/living/human/proc/show_attachment_strip(obj/item/clothing/C)
 	hide_attachment_strip()
 	if (!client || !istype(C) || C.loc != src || !C.accessories.len)
@@ -94,6 +99,7 @@
 		to_chat(src, SPAN_NOTICE("Shift-click an attachment to examine it. Drag it to a hand or the floor, or right-click it and choose Take Off, to take it off."))
 
 // Opens the strip for C, or closes it when it already shows C.
+/// Shows the attachment strip of clothing C, or hides it if already shown.
 /mob/living/human/proc/toggle_attachment_strip(obj/item/clothing/C)
 	if (client && client.attachment_strip_host == C)
 		hide_attachment_strip()
@@ -101,6 +107,7 @@
 	show_attachment_strip(C)
 
 // Redraws an open strip after C gained or lost an attachment.
+/// Redraws the attachment strip of C if it is open, or hides it when no longer applicable.
 /mob/living/human/proc/refresh_attachment_strip(obj/item/clothing/C)
 	if (!client || client.attachment_strip_host != C)
 		return
@@ -180,6 +187,7 @@
 
 // Examines an attachment on the viewer's own worn clothes. It hangs off the
 // wearer rather than on a turf, so the world sight read does not apply.
+/// Lets H examine accessory A, or just feel it when blind.
 /proc/attachment_strip_examine(mob/living/human/H, obj/item/clothing/accessory/A)
 	if (is_blind(H))
 		to_chat(H, SPAN_NOTICE("You feel \a [A] hanging there."))
@@ -191,6 +199,7 @@
 // Takes an attachment off into a hand: hand_slot (slot_l_hand or slot_r_hand)
 // when given, else the active hand, then the other one. With both hands full
 // it lands at the wearer's feet, as any item put in full hands does.
+/// Takes accessory A off clothing C into H's chosen hand. Returns TRUE on success.
 /proc/attachment_strip_take_off(mob/living/human/H, obj/item/clothing/accessory/A, obj/item/clothing/C, hand_slot = null)
 	if (!attachment_strip_valid(A, C, H))
 		return FALSE
@@ -209,6 +218,7 @@
 
 // Takes an attachment off and sets it down on T, the wearer's tile or one
 // next to it.
+/// Takes accessory A off clothing C and sets it down on turf T. Returns TRUE on success.
 /proc/attachment_strip_set_down(mob/living/human/H, obj/item/clothing/accessory/A, obj/item/clothing/C, turf/T)
 	if (!T || !attachment_strip_valid(A, C, H))
 		return FALSE
@@ -227,6 +237,7 @@
 // hand opens an attachment that has its own use (a pouch, sheath or holster)
 // and takes any other one (a necklace, a badge) off into the hand, which
 // attached accessories otherwise refuse.
+/// Uses H's active item on accessory A, or removes or uses the accessory by hand.
 /proc/attachment_strip_use(mob/living/human/H, obj/item/clothing/accessory/A, obj/item/clothing/C)
 	var/obj/item/I = H.get_active_hand()
 	if (I)

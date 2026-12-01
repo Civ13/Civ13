@@ -10,6 +10,7 @@
 
 var/global/extraction_identity_sequence = 0
 
+/// Returns a new unique identity string for a saved equipment item.
 /proc/new_extraction_item_id()
 	extraction_identity_sequence++
 	return md5("[world.realtime]:[rand(1,1000000)]:[extraction_identity_sequence]")
@@ -27,6 +28,7 @@ var/global/extraction_identity_sequence = 0
 	var/list/index
 	var/list/nodes
 
+/// Returns TRUE when items of this path can be saved by the equipment codec.
 /datum/extraction_equipment_codec/proc/supported(path)
 	if (path == /obj/item/vehicle_key) return TRUE
 	if (!ispath(path, /obj/item)) return FALSE
@@ -43,6 +45,7 @@ var/global/extraction_identity_sequence = 0
 	if (path in list(/obj/item/weapon/reagent_containers/glass/barrel/jerrycan, /obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline, /obj/item/weapon/reagent_containers/glass/barrel/jerrycan/diesel)) return TRUE
 	return ispath(path, /obj/item/weapon/gun/projectile) || ispath(path, /obj/item/weapon/attachment) || ispath(path, /obj/item/weapon/gun_mount) || ispath(path, /obj/item/ammo_magazine) || ispath(path, /obj/item/ammo_casing) || ispath(path, /obj/item/projectile) || ispath(path, /obj/item/clothing) || ispath(path, /obj/item/weapon/storage) || ispath(path, /obj/item/weapon/material) || ispath(path, /obj/item/blackpowder_part) || ispath(path, /obj/item/extraction_salvage)
 
+/// Returns the simple variable names saved for items of this path.
 /datum/extraction_equipment_codec/proc/scalar_fields(path)
 	var/list/fields = list("name", "desc", "health", "maxhealth", "color", "dir", "weight", "icon_state", "item_state")
 	if (ispath(path, /obj/item/weapon/gun)) fields |= list("serial", "sel_mode", "safetyon", "configuration_base_ergonomics", "configuration_base_weight", "attachment_slots")
@@ -58,18 +61,21 @@ var/global/extraction_identity_sequence = 0
 	if (path == /obj/item/extraction_generator_kit) fields |= "generator_broken"
 	return fields
 
+/// Returns the variable names for items of this path that hold references to other saved items.
 /datum/extraction_equipment_codec/proc/reference_fields(path)
 	var/list/fields = list()
 	if (ispath(path, /obj/item/weapon/gun/projectile)) fields |= list("chambered", "ammo_magazine", "scope", "under", "silencer", "bayonet", "launcher", "optic_rail")
 	if (ispath(path, /obj/item/ammo_casing)) fields |= "BB"
 	return fields
 
+/// Returns the variable names for items of this path that hold lists of other saved items.
 /datum/extraction_equipment_codec/proc/list_fields(path)
 	var/list/fields = list()
 	if (ispath(path, /obj/item/weapon/gun/projectile)) fields |= list("loaded", "attachments")
 	if (ispath(path, /obj/item/ammo_magazine)) fields |= "stored_ammo"
 	return fields
 
+/// Adds item I and its contents to the node list being encoded. Returns TRUE when it was added.
 /datum/extraction_equipment_codec/proc/collect(obj/item/I, parent, depth)
 	if (!I || !supported(I.type) || items.len >= EXTRACTION_EQUIPMENT_NODES || depth > EXTRACTION_EQUIPMENT_DEPTH || index[I]) return FALSE
 	items += I
@@ -86,6 +92,7 @@ var/global/extraction_identity_sequence = 0
 		if (!istype(child, /obj/item) || !collect(child, id, depth + 1)) return FALSE
 	return TRUE
 
+/// Encodes root and everything attached to it into a saved record, or null on failure.
 /datum/extraction_equipment_codec/proc/encode(obj/item/root, assign_new_ids = TRUE, mutate_persistence = TRUE)
 	last_error = null
 	items = list()
@@ -170,14 +177,17 @@ var/global/extraction_identity_sequence = 0
 	clear()
 	return result
 
+/// Clears the codec's working lists.
 /datum/extraction_equipment_codec/proc/clear()
 	items = null
 	index = null
 	nodes = null
 
+/// Returns TRUE when id is a whole number reference within count.
 /datum/extraction_equipment_codec/proc/valid_ref(id, count)
 	return isnum(id) && round(id) == id && id >= 0 && id <= count
 
+/// Returns TRUE when an equipment record has a valid, correctly sized node graph.
 /datum/extraction_equipment_codec/proc/validate(list/record)
 	if (!islist(record) || !(record["schema"] in list(1, 2))) return FALSE
 	var/list/graph = record["nodes"]
@@ -265,6 +275,7 @@ var/global/extraction_identity_sequence = 0
 			if (!(key in lists)) return FALSE
 	return TRUE
 
+/// Returns TRUE when the node's type suits the reference field key.
 /datum/extraction_equipment_codec/proc/ref_type_valid(key, list/node)
 	if (!islist(node) || !istext(node["type"])) return FALSE
 	var/path = text2path(node["type"])
@@ -278,6 +289,7 @@ var/global/extraction_identity_sequence = 0
 // Read-only projection for ownership reconciliation. The caller supplies the
 // authoritative surviving identities; this never decides who owns an item.
 // Removing a container does not remove its independently surviving children.
+/// Returns a copy of a saved record keeping only the surviving item identities, or null if invalid.
 /datum/extraction_equipment_codec/proc/project_identities(list/record, list/surviving_ids)
 	if (!validate(record) || record["schema"] != 2 || !islist(surviving_ids) || surviving_ids.len > EXTRACTION_EQUIPMENT_NODES) return null
 	var/list/wanted = list()
@@ -329,6 +341,7 @@ var/global/extraction_identity_sequence = 0
 
 // All shape/type/ref validation completes before constructors run. Callers hold
 // the session freeze until the resulting graph has been fully installed.
+/// Rebuilds the items of a saved record inside destination. Returns the root item, or null on failure.
 /datum/extraction_equipment_codec/proc/decode(list/record, atom/destination)
 	if (!validate(record)) return null
 	var/list/graph = record["nodes"]
@@ -383,6 +396,7 @@ var/global/extraction_identity_sequence = 0
 	return created[1]
 
 // Validate the full bounded graph before changing any nested provenance.
+/// Sets the found in raid mark on root and its contents. Returns TRUE on success.
 /datum/extraction_equipment_codec/proc/set_raid_provenance(obj/item/root, value)
 	if (!(value in list(FALSE, TRUE))) return FALSE
 	items = list()

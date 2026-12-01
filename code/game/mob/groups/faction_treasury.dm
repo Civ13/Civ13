@@ -133,6 +133,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 // Brings a wage row up to now and returns the payable balance in silver.
 // Row 5 tracks the numerator of the unpayable fraction of one tenth of silver
 // (denominator TREASURY_DAY). Legacy rows simply start with no such fraction.
+/// Updates wage row to now and returns the amount of wage that accrued.
 /proc/treasury_wage_accrue(list/row, now)
 	if (!islist(row) || (row.len != 4 && row.len != 5))
 		return 0
@@ -443,6 +444,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 // Prompt labels are unique even for legacy wage records with the same name.
 // Do not expose account keys or store the prompt label as the character's name.
+/// Returns the wage menu choices from the online names and the existing wages.
 /proc/treasury_wage_choices(list/online_names, list/wages)
 	var/list/options = list()
 	for (var/account in online_names)

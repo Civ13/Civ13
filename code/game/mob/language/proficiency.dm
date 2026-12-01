@@ -8,6 +8,7 @@
 // share of words that comes through, heard or spoken, is the score, until
 // LANGUAGE_FLUENT, where everything does.
 
+/// Returns this mob's proficiency in language L from 0 to 100. Non-humans know it fully or not at all.
 /mob/proc/language_score(datum/language/L)
 	if (universal_speak || universal_understand)
 		return 100
@@ -25,6 +26,7 @@
 		return 100
 	return score
 
+/// Returns the proficiency level name for a score, such as Fluent or Conversational.
 /proc/language_level_name(score)
 	if (score >= LANGUAGE_FLUENT)
 		return "Fluent"
@@ -37,6 +39,7 @@
 	return "None"
 
 // The language a character grew up with: their people's, else their default.
+/// Returns this human's mother tongue as a language datum.
 /mob/living/human/proc/mother_tongue()
 	// Set when their people's language split off a daughter (daughter.dm).
 	if (native_tongue)
@@ -55,11 +58,13 @@
 /mob/living/human/var/list/language_gain_today = null
 /mob/living/human/var/next_language_practice = -1
 
+/// Returns TRUE when L is an ordinary spoken language that can be learned.
 /proc/language_learnable(datum/language/L)
 	return istype(L) && !(L.flags & (INNATE | NONVERBAL | SIGNLANG | HIVEMIND | NONGLOBAL))
 
 // How much more of a language can be gained today. Each way of learning has
 // its own allowance: TRUE for hearing and speaking, "lesson", "study".
+/// Returns how much more of language L this human can gain today, for the given daily cap bucket.
 /mob/living/human/proc/language_day_left(datum/language/L, daily_cap = TRUE)
 	L = canonical_language(L)
 	if (!L)
@@ -81,6 +86,7 @@
 // Raise a language by up to `amount` score, never past `ceiling`. daily_cap
 // names the allowance it draws on (FALSE for none); hearing and speaking are
 // also slower once Conversational. Returns the score actually gained.
+/// Raises this human's score in language L by amount, up to ceiling and the daily cap. Returns the amount gained.
 /mob/living/human/proc/gain_language(datum/language/L, amount, ceiling = 100, daily_cap = TRUE)
 	L = canonical_language(L)
 	if (!language_learnable(L) || amount <= 0)
@@ -118,6 +124,7 @@
 
 // Heard speech: the listener learns from anyone who speaks it better, and a
 // learner who is understood by a better speaker gets practice.
+/// Applies language gain from hearing speaker use language L, when the speaker knows it better.
 /mob/living/human/proc/language_exposure(datum/language/L, mob/speaker)
 	if (!language_learnable(L) || !speaker || speaker == src)
 		return
@@ -134,6 +141,7 @@
 	gain_language(L, LANGUAGE_HEAR_GAIN)
 
 // A word in the speaker's own tongue, about as long as the one it replaces.
+/// Returns a made-up word of about length_wanted characters built from this language's syllables.
 /datum/language/proc/stand_in_word(length_wanted)
 	if (!syllables || !syllables.len)
 		return "..."
@@ -146,6 +154,7 @@
 
 // Speaking a language you only half know: each word comes out right with a
 // chance equal to your score, otherwise it comes out in your mother tongue.
+/// Returns message with parts replaced or garbled to match this human's poor skill in language L.
 /mob/living/human/proc/garble_own_speech(message, datum/language/L)
 	if (!message || !language_learnable(L))
 		return message
@@ -169,6 +178,7 @@
 
 // ", Old Norse accent" for speech in a language that is not the speaker's
 // mother tongue, until they are fluent in it.
+/// Returns the accent text added to speech in language L when the speaker is not fluent.
 /mob/living/human/proc/language_accent(datum/language/L)
 	L = canonical_language(L)
 	if (!language_learnable(L) || language_score(L) >= LANGUAGE_FLUENT)
@@ -180,6 +190,7 @@
 
 // Related languages help each other equally: take the stronger of the two
 // listed values for every pair, so the table cannot disagree with itself.
+/// Makes language kinship links two-way across all languages.
 /proc/symmetrize_language_kinship()
 	var/list/by_type = list()
 	for (var/lname in all_languages)

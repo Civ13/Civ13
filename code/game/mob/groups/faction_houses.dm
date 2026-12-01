@@ -17,21 +17,25 @@
 
 // The house behind an owner key or account: the account with any character
 // slot taken off. A key that is not a slot key is its own house.
+/// Returns the house a player key belongs to, or the key itself when it has none.
 /proc/faction_house_of_key(key)
 	if (!istext(key) || !length(key))
 		return null
 	return owner_key_account(key) || key
 
+/// Returns the house key of human H.
 /proc/faction_house_key(mob/living/human/H)
 	return faction_house_of_key(faction_roster_account(H))
 
 // TRUE when two owner keys or accounts belong to the same house. Older
 // records may still hold a character-slot key.
+/// Returns TRUE when keys a and b belong to the same house.
 /proc/faction_house_same(a, b)
 	var/house = faction_house_of_key(a)
 	return house && house == faction_house_of_key(b)
 
 // TRUE when A and B are characters of the same house.
+/// Returns TRUE when humans A and B belong to the same house.
 /proc/faction_house_shares(mob/living/human/A, mob/living/human/B)
 	if (!istype(A) || !istype(B))
 		return FALSE
@@ -39,6 +43,7 @@
 	return house && house == faction_house_key(B)
 
 // The living characters of house in this world, online or not.
+/// Returns the player characters belonging to house.
 /proc/faction_house_characters(house)
 	. = list()
 	if (!house)
@@ -49,6 +54,7 @@
 
 // The house's display name: its registered name (player_houses.dm), else the
 // surname of the character asked about. Never the BYOND key.
+/// Returns the display name of house, using the bound player house record when there is one.
 /proc/faction_house_name(house, mob/living/human/H)
 	if (map && house)
 		var/id = map.player_house_bound_id(house)
@@ -173,6 +179,7 @@
 		if (!row.len)
 			cooldowns -= house
 
+/// Returns TRUE when row is a list of two numbers.
 /proc/faction_house_row_valid(list/row)
 	return islist(row) && row.len == 2 && isnum(row[1]) && isnum(row[2])
 
@@ -257,6 +264,7 @@
 
 // Sets one faction permission for H and every character of H's house in the
 // same faction, with the verbs that come with it.
+/// Sets permission index to value for this human and their house members.
 /mob/living/human/proc/faction_house_set_perm(index, value)
 	var/list/kin = map ? faction_house_characters(faction_house_key(src)) : list()
 	if (!(src in kin))
@@ -281,6 +289,7 @@
 
 // Who belongs to the player's house here, and its faction, for the Player
 // Houses verb.
+/// Shows this human a summary of their house and its pledge.
 /mob/living/human/proc/faction_house_summary()
 	var/house = faction_house_key(src)
 	if (!house || !map)

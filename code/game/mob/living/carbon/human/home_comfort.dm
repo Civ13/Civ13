@@ -37,6 +37,7 @@ var/list/home_comfort_categories = list(
 	"sound" = "sound walls",
 	"upstairs" = "a quiet bedroom upstairs (no stove or workbench in it)")
 
+/// Returns the home comfort tier for a comfort points total.
 /proc/home_tier_for(points)
 	if (points >= 9)
 		return HOME_TIER_SPLENDID
@@ -48,6 +49,7 @@ var/list/home_comfort_categories = list(
 		return HOME_TIER_COSY
 	return HOME_TIER_BARE
 
+/// Returns the display name of a home comfort tier.
 /proc/home_tier_name(tier)
 	switch (tier)
 		if (HOME_TIER_SPLENDID)
@@ -61,6 +63,7 @@ var/list/home_comfort_categories = list(
 	return "bare"
 
 // The resting-mood part a home gives; a bare room is just a roof.
+/// Returns the mood bonus given by a home comfort tier.
 /proc/home_tier_mood(tier)
 	switch (tier)
 		if (HOME_TIER_SPLENDID)
@@ -75,6 +78,7 @@ var/list/home_comfort_categories = list(
 
 // How far a home lifts the resting cap. MOOD_REST_MAX + 4 stays below 80, so
 // living conditions alone never reach an excellent mood.
+/// Returns the rest cap bonus given by a home comfort tier.
 /proc/home_tier_cap_bonus(tier)
 	switch (tier)
 		if (HOME_TIER_SPLENDID)
@@ -84,6 +88,7 @@ var/list/home_comfort_categories = list(
 	return 0
 
 // How long waking in a home leaves a character well rested (deciseconds).
+/// Returns how long a home comfort tier keeps a sleeper well rested, in deciseconds.
 /proc/home_tier_rested_time(tier)
 	switch (tier)
 		if (HOME_TIER_SPLENDID)
@@ -95,6 +100,7 @@ var/list/home_comfort_categories = list(
 	return 0
 
 // A tile counts as part of a room while it is roofed.
+/// Returns TRUE when T counts as the inside of a building.
 /proc/home_turf_inside(turf/T)
 	if (!T)
 		return FALSE
@@ -102,6 +108,7 @@ var/list/home_comfort_categories = list(
 	return A && A.location == AREA_INSIDE
 
 // What bounds a room: a solid turf, a built wall, a door, a window or a closed curtain.
+/// Returns TRUE when T is a wall or other tile that bounds a room.
 /proc/home_turf_bounds_room(turf/T)
 	if (!T)
 		return TRUE
@@ -119,6 +126,7 @@ var/list/home_comfort_categories = list(
 	return FALSE
 
 // The roofed room around a tile: list("turfs" = list, "walls" = list).
+/// Surveys the enclosed room around start and returns its floor tiles and bounding walls.
 /proc/home_room_survey(turf/start)
 	var/list/turfs = list()
 	var/list/walls = list()
@@ -150,6 +158,7 @@ var/list/home_comfort_categories = list(
 	return FALSE
 
 // Whether a floor tile is covered by something laid down on purpose.
+/// Returns TRUE when the floor at T is covered by carpet, wood, a rug or similar.
 /proc/home_floor_covered(turf/T)
 	if (istype(T, /turf/floor/carpet) || istype(T, /turf/floor/wood) || woven_rug_covers(T) || pelt_rug_covers(T) || mosaic_covers(T))
 		return TRUE
@@ -158,27 +167,32 @@ var/list/home_comfort_categories = list(
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when A gives light, such as a lamp, brazier or torch stand.
 /proc/home_is_light(atom/movable/A)
 	if (A.light_range > 0)
 		return TRUE
 	return istype(A, /obj/structure/lamp) || istype(A, /obj/structure/brazier) || istype(A, /obj/structure/torch_stand) || istype(A, /obj/structure/oven/fireplace) || istype(A, /obj/item/flashlight)
 
+/// Returns TRUE when A is a filled plant pot.
 /proc/home_is_plant(atom/movable/A)
 	if (istype(A, /obj/structure/plant_pot))
 		var/obj/structure/plant_pot/P = A
 		return P.filled
 	return istype(A, /obj/structure/farming/plant) || istype(A, /obj/structure/wild/flowers)
 
+/// Returns TRUE when A is a sign that has been given a custom name.
 /proc/home_is_named_sign(atom/movable/A)
 	return istype(A, /obj/structure/sign/custom) && A.name != "sign"
 
 // Judges the room around a tile: list("points", "tier", "have", "missing", "tiles").
 // A stove, forge or workbench: it belongs in the kitchen or the workshop, not the bedroom.
+/// Returns TRUE when A is a work station such as an anvil, loom, furnace or stove.
 /proc/home_is_work_station(atom/movable/A)
 	if (istype(A, /obj/structure/oven))
 		return !istype(A, /obj/structure/oven/fireplace)
 	return istype(A, /obj/structure/anvil) || istype(A, /obj/structure/loom) || istype(A, /obj/structure/furnace) || istype(A, /obj/structure/dehydrator) || istype(A, /obj/structure/repair/workbench) || istype(A, /obj/structure/component_workbench)
 
+/// Judges the room around start for comfort. Returns its tier, the features it has and those it lacks.
 /proc/home_comfort_judge(turf/start)
 	var/list/room = home_room_survey(start)
 	var/list/turfs = room["turfs"]
@@ -278,6 +292,7 @@ var/list/home_comfort_categories = list(
 	return key == "home_slept_judged" || key == "home_slept_missing" || key == "well_rested_until" || key == "home_judge_next" || ..()
 
 // Called while asleep and on waking from refresh_mood_rest().
+/// Judges the room this human is sleeping in, once per sleep, and stores its comfort tier.
 /mob/living/human/proc/home_comfort_sleep_tick()
 	if (home_slept_judged)
 		return
@@ -286,6 +301,7 @@ var/list/home_comfort_categories = list(
 	home_comfort = judged["tier"]
 	home_slept_missing = judged["missing"]
 
+/// On waking, applies any well rested time from the room's comfort tier and tells the player how the home was.
 /mob/living/human/proc/home_comfort_wake()
 	if (!home_slept_judged)
 		return
@@ -305,17 +321,21 @@ var/list/home_comfort_categories = list(
 		text += " It would be finer with [english_list(home_slept_missing)]."
 	to_chat(src, "<span class='info'>[text]</span>")
 
+/// Returns TRUE while this human is still well rested from sleeping in a comfortable home.
 /mob/living/human/proc/home_well_rested()
 	return well_rested_until && world.time < well_rested_until
 
+/// Returns the extra rest cap this human gets from their home comfort tier.
 /mob/living/human/proc/home_rest_cap_bonus()
 	if (!mood_needs_mode())
 		return 0
 	return home_tier_cap_bonus(home_comfort)
 
+/// Returns the hunger rate multiplier that applies while this human is well rested.
 /mob/living/human/proc/home_rest_hunger_mult()
 	return home_well_rested() ? HOME_RESTED_HUNGER : 1
 
+/// Restores this human's stamina toward the diet cap while they are well rested.
 /mob/living/human/proc/home_recover_stamina()
 	if (!home_well_rested() || !islist(stats["stamina"]))
 		return
@@ -325,6 +345,7 @@ var/list/home_comfort_categories = list(
 		return
 	stats["stamina"][1] = clamp(current + stats["stamina"][2] * 0.02 * diet_recovery_factor() * HOME_RESTED_STAMINA, 0, cap)
 
+/// Player verb that tells you how comfortable the room you stand in would be to sleep in, and what it lacks.
 /mob/living/human/verb/judge_room()
 	set name = "Judge This Room"
 	set category = "IC"

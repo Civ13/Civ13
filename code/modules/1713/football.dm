@@ -1,5 +1,6 @@
 
 //with ball, pressing C (previously Z)
+/// Passes the football to a nearby teammate.
 /mob/living/human/proc/football_pass()
 	var/mob/living/human/NEAR = null
 	for (var/mob/living/human/PNEAR in range(1,src))
@@ -29,6 +30,7 @@
 		leisure_football(src, NEAR)
 		return
 //with ball, pressing Z (targeted at mouse position)
+/// Kicks the held football, towards A if given, when wearing football shoes.
 /mob/living/human/proc/football_shoot(atom/A = null)
 	if (istype(shoes, /obj/item/clothing/shoes/football))
 		if (football)
@@ -45,6 +47,7 @@
 			playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 			visible_message("[src] kicks \the [FB.name].")
 			return
+/// Kicks football FB towards the turf under the mouse cursor.
 /mob/living/human/proc/football_shoot_target(obj/item/football/FB)
 	if (!FB)
 		return
@@ -60,6 +63,7 @@
 		FB.throw_at(tgt, FB.throw_range, FB.throw_speed, src)
 
 //no ball, pressing Z
+/// Tackles an opposing player in front, costing stamina, to win the ball.
 /mob/living/human/proc/football_tackle()
 	if (!football && shoes && istype(shoes, /obj/item/clothing/shoes/football) && src.stats["stamina"][1] >= 15) //proceed to tackle whoever is in front
 		stats["stamina"][1] = max(stats["stamina"][1] - 15, 0)
@@ -83,6 +87,7 @@
 					playsound(loc, 'sound/weapons/punchmiss.ogg', 50, 1)
 				return
 //no ball, pressing C
+/// Presses a nearby opposing player, or A, who holds the ball to try to win it.
 /mob/living/human/proc/football_pressure(mob/living/human/A = null)
 	if (!A)
 		var/mob/living/human/NEAR = null
@@ -119,6 +124,7 @@
 				return
 
 //no ball, goalkeeper, pressing Z
+/// Lets a goalkeeper in their goal area pick up a nearby football.
 /mob/living/human/proc/football_gk_pickup()
 	if (!src.football && src.shoes && istype(src.shoes, /obj/item/clothing/shoes/football) && src.stats["stamina"][1] >= 15) //proceed
 		var/area/A = get_area(src.loc)
@@ -134,6 +140,7 @@
 					return
 
 //handle hit by ball
+/// Handles a football FB hitting this human, which a goalkeeper in their area can catch.
 /mob/living/human/proc/football_hitby(obj/item/football/FB)
 	if (istype(FB, /obj/item/football))
 		if (!src.football)
@@ -157,6 +164,7 @@
 				FB.update_movement()
 
 //bumping into people in football mode
+/// Takes possession of a football AM that this human runs into.
 /mob/living/human/proc/football_bump(atom/movable/AM)
 	if (istype(AM, /obj/item/football))
 		var/obj/item/football/FB = AM

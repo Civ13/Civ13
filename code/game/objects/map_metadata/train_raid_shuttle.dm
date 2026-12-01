@@ -30,6 +30,7 @@
 
 var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 
+/// Returns the name of the train section for a clearance tier.
 /proc/train_raid_section_name(tier)
 	switch (tier)
 		if (3) return "crew coaches"
@@ -37,18 +38,22 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 		if (5) return "locomotive"
 	return "rear cars"
 
+/// Returns the owner key of a shuttle party, or null if the party is not a valid player party.
 /proc/train_raid_shuttle_owner(party)
 	if (!party_train_valid_party(party) || findtext(party, "ckey:") != 1) return null
 	var/owner = copytext(party, 6)
 	if (!length(owner) || length(owner) > 64 || findtext(owner, "guest") == 1) return null
 	return owner
 
+/// Returns the save file path for the owner's shuttle in the given slot.
 /proc/train_raid_shuttle_path(owner, slot)
 	return "[train_raid_shuttle_root][owner].[slot].json"
 
+/// Returns a fresh shuttle record for party with starting fuel and passes.
 /proc/train_raid_new_shuttle(party)
 	return list("schema" = TRAIN_RAID_SHUTTLE_SCHEMA, "party" = party, "generation" = 0, "fuel" = TRAIN_RAID_START_FUEL, "passes" = list(3), "balloons" = 0, "shipments" = list(), "rounds" = 0)
 
+/// Returns TRUE when R is a well-formed shuttle record for party.
 /proc/train_raid_shuttle_valid(list/R, party)
 	if (!islist(R) || R["schema"] != TRAIN_RAID_SHUTTLE_SCHEMA || R["party"] != party) return FALSE
 	var/generation = R["generation"]
@@ -71,6 +76,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 	return TRUE
 
 // One slot's record, FALSE when the slot is missing, or null when it is unreadable.
+/// Reads and validates one saved shuttle slot. Returns the record, or null if unreadable.
 /proc/train_raid_shuttle_read_slot(owner, slot, party)
 	var/path = train_raid_shuttle_path(owner, slot)
 	if (!fexists(path)) return FALSE
@@ -86,6 +92,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 // The party's newest valid record, a new shuttle when it has none, or null when
 // it has saves but none of them can be read (the crew then sails a stand-in
 // shuttle that is never written over the damaged save).
+/// Loads the newest valid saved shuttle for party, or null if none.
 /proc/train_raid_shuttle_load(party)
 	var/owner = train_raid_shuttle_owner(party)
 	if (!owner) return null
@@ -102,6 +109,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 
 // Writes R as the next generation into the older slot and reads it back, so a
 // failed or torn write leaves the newer slot as the save that loads.
+/// Saves shuttle record R for party into the older of two slots. Returns TRUE on success.
 /proc/train_raid_shuttle_commit(party, list/R)
 	var/owner = train_raid_shuttle_owner(party)
 	if (!owner || !train_raid_shuttle_valid(R, party)) return FALSE
@@ -124,15 +132,18 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 
 ///////////////////////////////Crew shuttle//////////////////////////////////////////////
 
+/// Returns text describing the shuttle's captain, fuel and cleared cargo sections.
 /datum/train_raid_crew/proc/shuttle_text()
 	if (!party) return "Nobody has taken command of this shuttle yet."
 	return "Captain: [captain]. Fuel: [fuel]/[TRAIN_RAID_FUEL_MAX] (a recall burns [mode.recall_fuel]). Cargo cleared up to the [train_raid_section_name(clearance)]."
 
+/// Returns TRUE when A is in a train section this crew has clearance for.
 /datum/train_raid_crew/proc/cleared_for(atom/A)
 	var/area/train_raid/AR = get_area(A)
 	return !istype(AR) || AR.raid_tier <= max(clearance, TRAIN_RAID_OPEN_TIER)
 
 // The crew's first raider takes command and brings their saved shuttle.
+/// Lets H take command of the shuttle for the player with key. Returns TRUE on success.
 /datum/train_raid_crew/proc/take_command(mob/living/human/H, key)
 	if (party || !istext(key)) return FALSE
 	var/candidate = "ckey:[key]"
@@ -173,6 +184,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 	return TRUE
 
 // Fuel cells or coal top up the tank; a boarding pass clears its section.
+/// Handles H using item W on the helm, loading fuel or passes. Returns TRUE if used.
 /datum/train_raid_crew/proc/load_at_helm(mob/living/human/H, obj/item/W)
 	if (mode.game_over) return FALSE
 	if (!party)
@@ -217,6 +229,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 
 // Everything aboard that the crew keeps: loose items, crates and lockers, and
 // what living crew aboard carry. Returns roots, most valuable first.
+/// Returns the crates and containers in the shuttle hold that are saved.
 /datum/train_raid_crew/proc/hold_roots()
 	var/list/values = list()
 	for (var/area/A in area_list)
@@ -243,6 +256,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 // Packs one thing aboard into tally: the mode's own items as counts, anything
 // else as a shipment. A container holding something that cannot be kept is
 // emptied into its own shipments first, then packed again.
+/// Adds root and its contents to the save tally of fuel, shipments and passes.
 /datum/train_raid_crew/proc/pack_aboard(atom/movable/root, list/tally, depth = 0)
 	if (!root || QDELETED(root)) return
 	if (istype(root, /obj/item/train_raid_fuel))
@@ -298,6 +312,7 @@ var/global/train_raid_shuttle_root = "data/train_raid_shuttles/"
 
 // Packs the hold into the saved record at the line collapse. Returns a line
 // for the round summary, or null when this crew has no shuttle to save.
+/// Saves the shuttle's cargo and state. Returns a status message, or null if there is no party.
 /datum/train_raid_crew/proc/save_shuttle()
 	if (!party) return null
 	if (save_blocked) return "[title] shuttle: not saved (its earlier save could not be read)."

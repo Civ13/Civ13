@@ -31,6 +31,7 @@
 var/global/list/crafting_purpose_rules
 var/global/list/crafting_purpose_cache = list()
 
+/// Returns the cached purpose label for a crafting product of typepath in category.
 /proc/crafting_purpose(typepath, category)
 	var/path = "[typepath]"
 	var/named = lowertext(trim("[category]"))
@@ -61,6 +62,7 @@ var/global/list/crafting_purpose_cache = list()
 	return found
 
 // One recipe of one material, the same on every visit: what Pinned and Recent remember.
+/// Returns the md5 key that identifies recipe R of stack S in a player's pinned crafting list.
 /proc/crafting_window_pin_key(obj/item/stack/S, datum/stack_recipe/R)
 	// Preserve pins and recent entries created before the dowel recipe rename.
 	var/pin_title = R.title
@@ -69,6 +71,7 @@ var/global/list/crafting_purpose_cache = list()
 	return md5("[S.type]|[pin_title]|[R.result_type]")
 
 // The player's pins, with anything a damaged save left behind removed.
+/// Returns the viewer's pinned recipe keys, cleaning their saved list as needed.
 /datum/crafting_window/proc/pinned_keys()
 	var/datum/preferences/P = viewer.client ? viewer.client.prefs : null
 	if (!P)
@@ -108,6 +111,7 @@ var/global/list/crafting_purpose_cache = list()
 	source = S
 
 // The window closed: drop every reference so neither the mob nor the stack is held.
+/// Cleans up when the crafting window is closed, releasing the viewer and source stack.
 /datum/crafting_window/proc/closed()
 	if (viewer)
 		if (viewer.crafting_window == src)
@@ -119,6 +123,7 @@ var/global/list/crafting_purpose_cache = list()
 	cached = null
 
 // The same admission the classic list's Topic applies before any craft.
+/// Returns TRUE when H is still the viewer and the source stack is still usable for this window.
 /datum/crafting_window/proc/still_valid(mob/living/human/H)
 	if (!H || H != viewer || QDELETED(H) || !H.client)
 		return FALSE
@@ -130,6 +135,7 @@ var/global/list/crafting_purpose_cache = list()
 
 // Every material this character could craft from without picking anything up:
 // both hands first, then loose stacks on their own tile and the tiles around it.
+/// Returns the craftable stacks in this human's hands and on nearby tiles.
 /mob/living/human/proc/crafting_stacks_within_reach()
 	var/list/found = list()
 	for (var/obj/item/stack/held in list(get_active_hand(), get_inactive_hand()))
@@ -147,17 +153,20 @@ var/global/list/crafting_purpose_cache = list()
 	return found
 
 // The craft key and the IC tab entry. Nothing is picked up or spent here.
+/// Hidden verb that opens the crafting window for materials within reach.
 /mob/living/human/verb/craft_within_reach()
 	set name = "craft-within-reach"
 	set hidden = TRUE
 	open_crafting_within_reach()
 
+/// Verb that opens the Crafting window for the materials in your hands and on nearby tiles.
 /mob/living/human/verb/craft_within_reach_listed()
 	set name = "Craft With Nearby Materials"
 	set category = "IC"
 	set desc = "Open the Crafting window for the materials in your hands and on the tiles around you."
 	open_crafting_within_reach()
 
+/// Opens the crafting window for the nearest material within reach, or says nothing is available.
 /mob/living/human/proc/open_crafting_within_reach()
 	if (!client || stat || restrained())
 		return
@@ -266,6 +275,7 @@ var/global/list/crafting_purpose_cache = list()
 		ui.open()
 
 // Push a fresh snapshot to the open window without reopening it.
+/// Refreshes the window, switching to the next material in reach if the current one ran out.
 /datum/crafting_window/proc/refresh()
 	if (!viewer)
 		return
@@ -285,6 +295,7 @@ var/global/list/crafting_purpose_cache = list()
 	ui_interact(viewer, force_open = FALSE)
 
 // Push the last snapshot again with only its small parts changed.
+/// Pushes the cached window data to the viewer without rebuilding it.
 /datum/crafting_window/proc/push_cached()
 	if (!viewer || !still_valid(viewer))
 		return
@@ -293,6 +304,7 @@ var/global/list/crafting_purpose_cache = list()
 
 // One recipe looked at closely: every requirement its guards report as unmet
 // right now, and the choices it would otherwise ask in pop-ups. Read only.
+/// Returns the detail panel data (needs, notes and options) for the recipe with row id, or null.
 /datum/crafting_window/proc/detail_for(id)
 	var/datum/stack_recipe/R = find_recipe(id)
 	if (!R)
@@ -322,6 +334,7 @@ var/global/list/crafting_purpose_cache = list()
 // The answers the card sent for this recipe's declared choices. Only fields the
 // product declares are kept; the craft code sanitizes and validates each one,
 // and asks in a pop-up for any that are missing.
+/// Parses the JSON option choices sent by the player for recipe R. Returns the chosen options, or null if invalid.
 /datum/crafting_window/proc/given_options(datum/stack_recipe/R, raw)
 	var/datum/craft_product/P = craft_product_for(R)
 	if (!P || !istext(raw) || length(raw) > 4096)
@@ -342,6 +355,7 @@ var/global/list/crafting_purpose_cache = list()
 	return options.len ? options : null
 
 // Material stacks rebuild their list for this character, as the classic list does on opening.
+/// Loads the recipe list for the source stack, using the viewer's available recipes for materials.
 /datum/crafting_window/proc/load_recipes()
 	if (istype(source, /obj/item/stack/material))
 		var/obj/item/stack/material/M = source
@@ -369,6 +383,7 @@ var/global/list/crafting_purpose_cache = list()
 // "Craft this" on an Atlas recipe: open the Crafting window on that recipe when
 // a material that makes it is within reach. A hand-off only; nothing is made
 // here and the window applies its own checks before anything is.
+/// Opens a crafting window for the product from the atlas. Returns TRUE if a window was opened.
 /proc/crafting_window_from_atlas(mob/viewer, product)
 	var/mob/living/human/H = viewer
 	if (!istype(H) || !H.client || H.stat || H.restrained())
@@ -394,16 +409,19 @@ var/global/list/crafting_purpose_cache = list()
 	return FALSE
 
 // Where a material is, in the player's words.
+/// Returns a phrase saying where stack S is relative to the viewer.
 /datum/crafting_window/proc/where(obj/item/stack/S)
 	if (S.loc == viewer)
 		return "in your hand"
 	return get_turf(S) == get_turf(viewer) ? "at your feet" : "next to you"
 
+/// Returns the row id string used to refer to recipe R at index in sublist.
 /proc/crafting_window_row_id(datum/stack_recipe/R, sublist, index)
 	return "[sublist]:[index]:[copytext(md5("[R.title]|[R.result_type]"), 1, 9)]"
 
 // The recipe a row id names in the stack's current lists, or null when the id
 // is malformed or the list has changed since the window was drawn.
+/// Returns the recipe matching the row id, or null if the id is malformed or stale.
 /datum/crafting_window/proc/find_recipe(id)
 	if (!istext(id) || length(id) > 32 || !source || !source.recipes)
 		return null
@@ -430,6 +448,7 @@ var/global/list/crafting_purpose_cache = list()
 	return R
 
 // How many batches one request may ask for, mirroring the classic list's choices.
+/// Returns how many times recipe R can be made in one batch from the source stack.
 /datum/crafting_window/proc/batch_limit(datum/stack_recipe/R)
 	if (!R || R.req_amount <= 0)
 		return 0
@@ -441,6 +460,7 @@ var/global/list/crafting_purpose_cache = list()
 	return 1
 
 // The wait produce_recipe() will apply, for the progress bar only.
+/// Returns the expected crafting time of recipe R for the viewer, adjusted by their skills.
 /datum/crafting_window/proc/expected_time(datum/stack_recipe/R)
 	var/buildtime = R.time
 	if (!buildtime)
@@ -454,6 +474,7 @@ var/global/list/crafting_purpose_cache = list()
 
 // The preview file for a product, sent to this client once. budget is a
 // one-element list counting how many new pictures this snapshot may still send.
+/// Returns the cached image data for typepath, within the per-push picture budget.
 /datum/crafting_window/proc/product_image(typepath, list/budget)
 	var/client/C = viewer.client
 	if (!C || !ispath(typepath, /atom))
@@ -479,6 +500,7 @@ var/global/list/crafting_purpose_cache = list()
 	C.craft_icon_cache[key] = filename
 	return filename
 
+/// Builds the data for one recipe row of the crafting window.
 /datum/crafting_window/proc/row_data(datum/stack_recipe/R, sublist, index, category, list/budget, list/pinned, list/recent)
 	var/obj/item/stack/S = source
 	var/pin_key = crafting_window_pin_key(S, R)
@@ -542,6 +564,7 @@ var/global/list/crafting_purpose_cache = list()
 		"tech_tree" = manual_hint ? 1 : 0,
 		"image" = product_image(R.result_type, budget))
 
+/// Builds the full data snapshot sent to the crafting window.
 /datum/crafting_window/proc/build_data()
 	var/obj/item/stack/S = source
 	var/list/rows = list()

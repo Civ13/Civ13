@@ -3,6 +3,7 @@ var/list/nonbreaking_types = list(
 	/obj/item/clothing,
 	/obj/item/weapon/handcuffs)
 
+/// Returns TRUE when atom a is allowed to break doors.
 /proc/check_can_break_doors(var/atom/a)
 	for (var/type in nonbreaking_types)
 		if (istype(a, type))
@@ -76,6 +77,7 @@ var/list/nonbreaking_types = list(
 		to_chat(H, SPAN_NOTICE("You pick the lock."))
 		log_game("Faction door: [key_name(H)] picked [faction]'s door at [x],[y],[z].")
 		Open()
+		justice_crime_signal(H, "lockpick") // faction_witness.dm
 	else if (prob(60))
 		qdel(W)
 		to_chat(H, SPAN_WARNING("Your lockpick broke!"))

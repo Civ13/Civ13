@@ -40,6 +40,7 @@
 	// equip_loadout(H) where the plain equip_to_slot_or_del() lines used to be.
 	var/list/job_loadout = null
 
+/// Gives H a random name based on their species and gender.
 /datum/job/proc/give_random_name(var/mob/living/human/H)
 	H.name = H.species.get_random_english_name(H.gender)
 	H.real_name = H.name
@@ -55,9 +56,11 @@
 	for (var/item_type in job_loadout)
 		H.equip_to_slot_or_del(new item_type(H), job_loadout[item_type])
 
+/// Returns the list of keys this job starts with. Empty by default.
 /datum/job/proc/get_keys()
 	return list()
 
+/// Equips H for this job. Does nothing without a mob.
 /datum/job/proc/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 /*
@@ -78,9 +81,11 @@
 	update_character(H)
 	return TRUE
 
+/// Hook for adjusting H after being given this job. Returns TRUE by default.
 /datum/job/proc/update_character(var/mob/living/human/H)
 	return TRUE
 
+/// Puts target's fingerprints on every item they carry. Returns TRUE on success.
 /datum/job/proc/apply_fingerprints(var/mob/living/human/target)
 	if (!istype(target))
 		return FALSE
@@ -88,12 +93,14 @@
 		apply_fingerprints_to_item(target, item)
 	return TRUE
 
+/// Puts holder's fingerprints on item and everything inside it.
 /datum/job/proc/apply_fingerprints_to_item(var/mob/living/human/holder, var/obj/item/item)
 	item.add_fingerprint(holder,1)
 	if (item.contents.len)
 		for (var/obj/item/sub_item in item.contents)
 			apply_fingerprints_to_item(holder, sub_item)
 
+/// Returns TRUE when this job has an open position, after taking restricted choices and the join queue into account.
 /datum/job/proc/is_position_available(var/list/restricted_choices, var/list/people_in_join_queue)
 	if ((!restricted_choices || restricted_choices.len == 0) && (!people_in_join_queue || people_in_join_queue.len == FALSE))
 		return (current_positions < total_positions) || (total_positions == -1)

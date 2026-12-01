@@ -4,6 +4,7 @@
 // actions are named.
 
 // The line shown under this thing's description, or null.
+/// Returns a hint text on how user can use this atom, or null for none. Overridden by subtypes.
 /atom/proc/use_hint(mob/user)
 	return null
 
@@ -39,6 +40,7 @@
 	. = ..()
 	show_use_hint(user)
 
+/// Shows user the use hint for this atom, if there is one.
 /atom/proc/show_use_hint(mob/user)
 	var/hint = use_hint(user)
 	if (hint && user)

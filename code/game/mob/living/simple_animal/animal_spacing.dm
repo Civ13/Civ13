@@ -7,6 +7,7 @@
 // TRUE when the square around T would hold more than ANIMAL_SHY_LIMIT living
 // animals after `adding` more arrive. Human NPCs (raiders, soldiers) and
 // player-controlled animals do not count.
+/// Returns TRUE when adding another animal near T would exceed the crowding limit for nearby living NPC animals.
 /proc/animal_spot_crowded(turf/T, adding = 1)
 	T = get_turf(T)
 	if (!T)

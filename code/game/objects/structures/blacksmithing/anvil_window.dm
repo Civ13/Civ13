@@ -35,6 +35,7 @@
 	return null
 
 // A short id for a recipe name, safe to send to the window and back.
+/// Returns the short row id used for an anvil recipe name.
 /proc/anvil_window_row_id(recipe_name)
 	return copytext(md5("anvil|[recipe_name]"), 1, 17)
 
@@ -64,11 +65,13 @@
 	return found
 
 // What Pinned and Recent remember for an anvil row: the metal and the recipe.
+/// Returns the key for an anvil recipe row, based on the metal in use and the recipe name.
 /datum/crafting_window/anvil/proc/row_key(recipe_name)
 	var/list/metal = anvil.stack_metal(source)
 	return md5("anvil|[metal ? metal[2] : ""]|[recipe_name]")
 
 // The recipe name a row id stands for among the rows offered right now, or null.
+/// Returns the recipe name offered for the row id, or null if none matches.
 /datum/crafting_window/anvil/proc/offered_name(id)
 	if (!istext(id) || length(id) > 32)
 		return null
@@ -78,6 +81,7 @@
 	return null
 
 // Resolve exactly the offered variant, not the first producer for its output.
+/// Returns the atlas id of the anvil recipe variant for the given material, cost and product, or an empty string.
 /datum/crafting_atlas_reference/proc/anvil_variant_id(recipe_name, material, cost, product)
 	if (!load_catalog())
 		return ""

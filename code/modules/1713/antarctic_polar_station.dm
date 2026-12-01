@@ -22,10 +22,12 @@
 
 var/global/list/polar_stations = null
 
+/// Returns TRUE when the current map is Antarctica.
 /proc/polar_land()
 	return map && map.ID == MAP_NOMADS_EARTH_ANTARCTICA
 
 // Why new_type cannot be built here, or null (tile_build_refusal).
+/// Returns a message explaining why new_type cannot be built on turf T, or null when it is allowed.
 /proc/polar_build_refusal(turf/T, new_type)
 	if (!ispath(new_type, /obj/structure/polar_station) && !ispath(new_type, /obj/structure/ice_core_drill))
 		return null
@@ -35,10 +37,12 @@ var/global/list/polar_stations = null
 		return "An ice-core drill has to stand on snow or bare ice."
 	return null
 
+/// Returns TRUE when turf T is snow or blue ice.
 /proc/polar_ice_ground(turf/T)
 	return istype(T, /turf/floor/winter) || istype(T, /turf/floor/blue_ice)
 
 // The southern winter, when the sun stays down at the pole.
+/// Returns TRUE during the winter season.
 /proc/polar_night()
 	return lowertext("[season]") == "winter"
 
@@ -136,6 +140,7 @@ var/global/list/polar_stations = null
 	L.desc = "A station's log of the cold, the wind and the sky over Antarctica[night ? " through the polar night, worth double" : ""]. Use it on a research bench working on a subject of Natural Science, with its book on the bench."
 	return L
 
+/// Steps every polar station once and returns how many did work.
 /proc/polar_stations_step()
 	. = 0
 	for (var/obj/structure/polar_station/S in polar_stations)
@@ -226,6 +231,7 @@ var/global/list/polar_stations = null
 // ---------- The aurora ----------
 
 // Whether H can see the southern lights now: Antarctica, outdoors at night, a clear sky.
+/// Returns TRUE when H stands on the polar map under a sky clear enough to see an aurora.
 /proc/aurora_visible(mob/living/human/H)
 	if (!polar_land() || !find_sky_visible(H))
 		return FALSE

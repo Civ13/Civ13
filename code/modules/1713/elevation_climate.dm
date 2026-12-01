@@ -7,6 +7,7 @@
 /obj/map_metadata
 	var/elevation_lapse_c_per_km = 0
 
+/// Returns TRUE when value is a valid temperature lapse rate, a number from 0 to 10.
 /proc/elevation_lapse_valid(value)
 	return isnum(value) && value >= 0 && value <= 10
 
@@ -16,6 +17,7 @@
 #define TERRAIN_LEVEL_METRES 50
 #define TERRAIN_LAPSE_C_PER_KM 6.5
 
+/// Returns how many degrees colder atom A is than sea level due to terrain height.
 /proc/terrain_temperature_drop(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T || !map || !map.terrain_height_file)
@@ -28,6 +30,7 @@
 // Celsius to subtract at this atom's physical turf; negative below sea level.
 // Hills always count; authored geographic elevation counts on maps that set a
 // lapse rate.
+/// Returns the total temperature drop of atom A from terrain height and the map's elevation lapse rate.
 /proc/elevation_temperature_drop(atom/A)
 	. = terrain_temperature_drop(A)
 	if (!map || !elevation_lapse_valid(map.elevation_lapse_c_per_km) || map.elevation_lapse_c_per_km == 0)
@@ -37,6 +40,7 @@
 // Shared geographic precipitation resolver for one turf: "snow" when the area
 // is snowing, or when it is raining but elevation has cooled this spot to the
 // sticking point; otherwise "rain", or null when nothing is falling.
+/// Returns the precipitation at turf T as rain or snow, or null when there is none.
 /proc/local_precipitation(turf/T, stick_c = 0)
 	var/area/A = get_area(T)
 	if (!A || weather_intensity_at(T) <= 0)

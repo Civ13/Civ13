@@ -3,18 +3,22 @@
 // Recovery can check uniqueness without sweeping all atoms in the loaded world.
 var/global/list/region_edge_bikes
 
+/// Returns the ratio of carried_weight to the carrying capacity of a rider with the given strength.
 /proc/bicycle_load_ratio(carried_weight, strength)
 	var/capacity = max(1, (((strength - 1) / 2) + 1) * 59)
 	return max(0, carried_weight) / capacity
 
+/// Returns the bicycle step delay for load_ratio, clamped between fastest and slowest.
 /proc/bicycle_step_delay(load_ratio, fastest = 1.8, slowest = 6)
 	return Clamp(fastest * (1 + max(0, load_ratio)), fastest, slowest)
 
+/// Returns the stamina cost of one bicycle step for load_ratio.
 /proc/bicycle_step_cost(load_ratio)
 	return Clamp(0.5 + max(0, load_ratio) * 0.5, 0.5, 2)
 
 // Natural ground (grass, dirt, sand, snowfields) is slower than built floors
 // and roads, and lying snow drags further.
+/// Returns step_delay adjusted for rough or snowy ground.
 /proc/bicycle_ground_delay(step_delay, rough, snowy)
 	if (rough)
 		step_delay *= 1.25
@@ -23,6 +27,7 @@ var/global/list/region_edge_bikes
 	return step_delay
 
 // Coasting downhill is free. Rough ground and each level climbed cost more.
+/// Returns step_cost adjusted for rough ground and climbing the given number of levels.
 /proc/bicycle_ground_cost(step_cost, rough, levels)
 	if (levels < 0)
 		return 0
@@ -32,6 +37,7 @@ var/global/list/region_edge_bikes
 
 // Include worn items, pockets, holsters and nested bags. Guns and magazines
 // already include their ammunition in get_weight(), so do not count it twice.
+/// Returns the total weight of the items in container, counting nested contents.
 /proc/bicycle_carried_weight(atom/container)
 	var/total = 0
 	for (var/obj/item/I in container.contents)

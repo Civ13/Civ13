@@ -258,12 +258,14 @@ var/global/wall_bulk_placement = FALSE
 				to_chat(user, "<span class='danger'>It looks heavily damaged.</span>")
 //Damage
 
+/// Adds dam to the wall's damage and refreshes its damage state.
 /turf/wall/proc/take_damage(dam)
 	if (dam)
 		damage = max(0, damage + dam)
 		update_damage()
 	return
 
+/// Dismantles the wall when damage reaches its material integrity, otherwise updates its icon.
 /turf/wall/proc/update_damage()
 
 	var/cap = material ? material.integrity : 150
@@ -277,6 +279,7 @@ var/global/wall_bulk_placement = FALSE
 
 /turf/wall/fire_act(temperature)
 	burn(temperature)
+/// Destroys this wall, ejecting its contents and turning it into a destroyed turf.
 /turf/wall/proc/dismantle_wall(var/devastated, var/explode, var/no_product)
 
 	for (var/obj/O in contents) //Eject contents!
@@ -297,6 +300,7 @@ var/global/wall_bulk_placement = FALSE
 		if (3.0)
 			take_damage(rand(50, 100))
 
+/// Burns the wall at the given temperature, destroying it if its material burns and spreading fire to nearby walls.
 /turf/wall/proc/burn(temperature)
 	if (material.combustion_effect(src, temperature, 0.7))
 		spawn(2)

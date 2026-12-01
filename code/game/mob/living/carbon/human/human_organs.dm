@@ -1,3 +1,4 @@
+/// Refreshes the colour of this human's eyes and redraws their appearance.
 /mob/living/human/proc/update_eyes()
 	var/obj/item/organ/eyes/eyes = internal_organs_by_name["eyes"]
 	if (eyes)
@@ -10,6 +11,7 @@
 /mob/living/human/var/list/internal_organs_by_name = list() // so internal organs have less ickiness too
 
 // Takes care of organ related updates, such as broken and missing limbs
+/// Processes this human's organs each tick: damage, bleeding, infection and organ updates.
 /mob/living/human/proc/handle_organs()
 
 	var/force_process = FALSE
@@ -74,6 +76,7 @@
 	if (limbs_count == FALSE)
 		has_limbs = FALSE
 
+/// Checks whether this human's legs can hold them up, making them fall if not.
 /mob/living/human/proc/handle_stance()
 	// Don't need to process any of this if they aren't standing anyways
 	// unless their stance is damaged, and we want to check if they should stay down
@@ -139,6 +142,7 @@
 			custom_emote(1, "collapses!")
 		Weaken(5) //can't emote while weakened, apparently.
 
+/// Makes this human drop what they hold in hands that are damaged, broken or missing.
 /mob/living/human/proc/handle_grasp()
 	if (!l_hand && !r_hand)
 		return
@@ -183,17 +187,20 @@
 			emote("me", TRUE, "[(species.flags & NO_PAIN) ? "" : emote_scream ]drops what they were holding in their [E.name]!")
 
 //Handles chem traces
+/// Records the reagents in this human as trace chemicals in random organs.
 /mob/living/human/proc/handle_trace_chems()
 	//New are added for reagents to random organs.
 	for (var/datum/reagent/A in reagents.reagent_list)
 		var/obj/item/organ/O = pick(organs)
 		O.trace_chemicals[A.name] = 100
 
+/// Copies this human's DNA to all their organs.
 /mob/living/human/proc/sync_organ_dna()
 	var/list/all_bits = internal_organs|organs
 	for (var/obj/item/organ/O in all_bits)
 		O.set_dna(dna)
 
+/// Returns TRUE when this mob's heart has stopped. Always FALSE by default.
 /mob/living/proc/is_asystole()
 	return FALSE
 

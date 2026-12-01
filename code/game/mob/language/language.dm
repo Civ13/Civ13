@@ -20,6 +20,7 @@
 	var/list/syllables					// Used when scrambling text for a non-speaker.
 	var/list/mutual_intelligibility = list()
 
+/// Returns a random full name for this language's default naming tradition, picked by gender.
 /datum/language/proc/get_random_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -30,6 +31,7 @@
 	var/full_name = "John Doe"
 	return full_name
 
+/// Returns a random english style name, drawn from the english name tables by gender.
 /datum/language/proc/get_random_english_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -40,6 +42,7 @@
 	var/full_name = "John Adams"
 	return full_name
 
+/// Returns a random portuguese style name, drawn from the portuguese name tables by gender.
 /datum/language/proc/get_random_portuguese_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -50,6 +53,7 @@
 	var/full_name = "Pedro Alves"
 	return full_name
 
+/// Returns a random spanish style name, drawn from the spanish name tables by gender.
 /datum/language/proc/get_random_spanish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -60,6 +64,7 @@
 	var/full_name = "Juan Garcia"
 	return full_name
 
+/// Returns a random french style name, drawn from the french name tables by gender.
 /datum/language/proc/get_random_french_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -72,6 +77,7 @@
 
 
 
+/// Returns a random dutch style name, drawn from the dutch name tables by gender.
 /datum/language/proc/get_random_dutch_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -82,6 +88,7 @@
 	var/full_name = "Daan Visser"
 	return full_name
 
+/// Returns a random afrikaans style name, drawn from the afrikaans name tables by gender.
 /datum/language/proc/get_random_afrikaans_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -92,6 +99,7 @@
 	var/full_name = "Jan Botha"
 	return full_name
 
+/// Returns a random japanese style name, drawn from the japanese name tables by gender.
 /datum/language/proc/get_random_japanese_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -102,6 +110,7 @@
 	var/full_name = "Hideki Tojo"
 	return full_name
 
+/// Returns a random chinese style name, drawn from the chinese name tables by gender.
 /datum/language/proc/get_random_chinese_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -112,6 +121,7 @@
 	var/full_name = "Sun Tzu"
 	return full_name
 
+/// Returns a random russian style name, drawn from the russian name tables by gender.
 /datum/language/proc/get_random_russian_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -122,6 +132,7 @@
 	var/full_name = "Victor Reznof"
 	return full_name
 
+/// Returns a random polish style name, drawn from the polish name tables by gender.
 /datum/language/proc/get_random_polish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -132,6 +143,7 @@
 	var/full_name = "Mikolaj Gudowicz"
 	return full_name
 
+/// Returns a random ukrainian style name, drawn from the ukrainian name tables by gender.
 /datum/language/proc/get_random_ukrainian_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -142,6 +154,7 @@
 	var/full_name = "Yuri Davidenko"
 	return full_name
 
+/// Returns a random gaelic style name, drawn from the gaelic name tables by gender.
 /datum/language/proc/get_random_gaelic_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -152,6 +165,7 @@
 	var/full_name = "Sean Mcloughlin"
 	return full_name
 
+/// Returns a random irish style name, drawn from the irish name tables by gender.
 /datum/language/proc/get_random_irish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -162,6 +176,7 @@
 	var/full_name = "Patrick McKellen"
 	return full_name
 
+/// Returns a random italian style name, drawn from the italian name tables by gender.
 /datum/language/proc/get_random_italian_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -173,6 +188,7 @@
 	return full_name
 
 
+/// Returns a random oldnorse style name, drawn from the oldnorse name tables by gender.
 /datum/language/proc/get_random_oldnorse_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -183,6 +199,7 @@
 	var/full_name = "Dovahkiin"
 	return full_name
 
+/// Returns a random finnish style name, drawn from the finnish name tables by gender.
 /datum/language/proc/get_random_finnish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -193,6 +210,7 @@
 	var/full_name = "Nokia Kuoma"
 	return full_name
 
+/// Returns a random norwegian style name, drawn from the norwegian name tables by gender.
 /datum/language/proc/get_random_norwegian_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -203,6 +221,7 @@
 	var/full_name = "Bjorn Hansen"
 	return full_name
 
+/// Returns a random swedish style name, drawn from the swedish name tables by gender.
 /datum/language/proc/get_random_swedish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -213,6 +232,7 @@
 	var/full_name = "Lars Andersson"
 	return full_name
 
+/// Returns a random danish style name, drawn from the danish name tables by gender.
 /datum/language/proc/get_random_danish_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -223,6 +243,7 @@
 	var/full_name = "Karl Jensen"
 	return full_name
 
+/// Returns a random inuit style name, drawn from the inuit name tables by gender.
 /datum/language/proc/get_random_inuit_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -233,6 +254,7 @@
 	var/full_name = "Epawig"
 	return full_name
 
+/// Returns a random cherokee style name, drawn from the cherokee name tables by gender.
 /datum/language/proc/get_random_cherokee_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -243,6 +265,7 @@
 	var/full_name = "Tatanka"
 	return full_name
 
+/// Returns a random carib style name, drawn from the carib name tables by gender.
 /datum/language/proc/get_random_carib_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -253,6 +276,7 @@
 	var/full_name = "Mojowai"
 	return full_name
 
+/// Returns a random greek style name, drawn from the greek name tables by gender.
 /datum/language/proc/get_random_greek_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_male_greek)) + " " + capitalize(pick(last_names_greek))
@@ -260,6 +284,7 @@
 	var/full_name = "Philokrates"
 	return full_name
 
+/// Returns a random orc style name, drawn from the orc name tables by gender.
 /datum/language/proc/get_random_orc_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_orc))
@@ -267,6 +292,7 @@
 	var/full_name = "Morgoth"
 	return full_name
 
+/// Returns a random ant style name, drawn from the ant name tables by gender.
 /datum/language/proc/get_random_ant_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_ant))
@@ -274,12 +300,14 @@
 	var/full_name = "Kch-ak"
 	return full_name
 
+/// Returns a random gorilla style name, drawn from the gorilla name tables by gender.
 /datum/language/proc/get_random_gorilla_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_gorilla))
 
 	var/full_name = "Oog"
 	return full_name
+/// Returns a random wolf style name, drawn from the wolf name tables by gender.
 /datum/language/proc/get_random_wolf_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_wolf)) + " " + capitalize(pick(last_names_wolf))
@@ -287,18 +315,21 @@
 	var/full_name = "Wooowa"
 	return full_name
 
+/// Returns a random crab style name, drawn from the crab name tables by gender.
 /datum/language/proc/get_random_crab_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_crab)) + " " + capitalize(pick(last_names_crab))
 
 	var/full_name = "Mr. Krabs"
 	return full_name
+/// Returns a random lizard style name, drawn from the lizard name tables by gender.
 /datum/language/proc/get_random_lizard_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_lizard))
 
 	var/full_name = "Hass"
 	return full_name
+/// Returns a random roman style name, drawn from the roman name tables.
 /datum/language/proc/get_random_roman_name(name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_male_roman)) + " " + capitalize(pick(middle_names_roman)) + " " + capitalize(pick(last_names_roman))
@@ -306,6 +337,7 @@
 	var/full_name = "Decius Salvius Primulus"
 	return full_name
 
+/// Returns a random arab style name, drawn from the arab name tables by gender.
 /datum/language/proc/get_random_arab_name(name_count=1, syllable_count=4, syllable_divisor=2)//removed var/gender
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_male_arab)) + " ibn " + capitalize(pick(first_names_male_arab))
@@ -313,6 +345,7 @@
 	var/full_name = "Ibrahim Ibn Osama"
 	return full_name
 
+/// Returns a random chechen style name, drawn from the chechen name tables by gender.
 /datum/language/proc/get_random_chechen_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -324,6 +357,7 @@
 	return full_name
 
 
+/// Returns a random egyptian style name, drawn from the egyptian name tables by gender.
 /datum/language/proc/get_random_egyptian_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -334,6 +368,7 @@
 	var/full_name = "Isis"
 	return full_name
 
+/// Returns a random mongolian style name, drawn from the mongolian name tables by gender.
 /datum/language/proc/get_random_mongolian_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -344,6 +379,7 @@
 	var/full_name = "Chinggis"
 	return full_name
 
+/// Returns a random korean style name, drawn from the korean name tables by gender.
 /datum/language/proc/get_random_korean_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -354,6 +390,7 @@
 	var/full_name = "Hyung Do Seong"
 	return full_name
 
+/// Returns a random iroquois style name, drawn from the iroquois name tables by gender.
 /datum/language/proc/get_random_iroquois_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -364,6 +401,7 @@
 	var/full_name = "At'tawig"
 	return full_name
 
+/// Returns a random sioux style name, drawn from the sioux name tables by gender.
 /datum/language/proc/get_random_sioux_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -374,6 +412,7 @@
 	var/full_name = "Tatanka"
 	return full_name
 
+/// Returns a random apache style name, drawn from the apache name tables by gender.
 /datum/language/proc/get_random_apache_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_male_apache))
@@ -381,6 +420,7 @@
 	var/full_name = "Cochise"
 	return full_name
 
+/// Returns a random navajo style name, drawn from the navajo name tables by gender.
 /datum/language/proc/get_random_navajo_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -391,6 +431,7 @@
 	var/full_name = "Ashkii"
 	return full_name
 
+/// Returns a random chinook style name, drawn from the chinook name tables by gender.
 /datum/language/proc/get_random_chinook_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -401,6 +442,7 @@
 	var/full_name = "Chikamin"
 	return full_name
 
+/// Returns a random comanche style name, drawn from the comanche name tables by gender.
 /datum/language/proc/get_random_comanche_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -411,6 +453,7 @@
 	var/full_name = "Quanah"
 	return full_name
 
+/// Returns a random mayan style name, drawn from the mayan name tables by gender.
 /datum/language/proc/get_random_mayan_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -421,6 +464,7 @@
 	var/full_name = "Balam"
 	return full_name
 
+/// Returns a random aztec style name, drawn from the aztec name tables by gender.
 /datum/language/proc/get_random_aztec_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender == FEMALE)
@@ -431,6 +475,7 @@
 	var/full_name = "Cuauhtemoc"
 	return full_name
 
+/// Returns a random hawaiian style name, drawn from the hawaiian name tables by gender.
 /datum/language/proc/get_random_hawaiian_name(var/gender, name_count=1, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		return capitalize(pick(first_names_male_hawaiian))
@@ -438,6 +483,7 @@
 	var/full_name = "Kamehameha"
 	return full_name
 
+/// Returns a random filipino style name, drawn from the filipino name tables by gender.
 /datum/language/proc/get_random_filipino_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -448,6 +494,7 @@
 	var/full_name = "Hyung Do Seong"
 	return full_name
 
+/// Returns a random afro american style name, drawn from the afro american name tables by gender.
 /datum/language/proc/get_random_afro_american_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -458,6 +505,7 @@
 	var/full_name = "Tyrone Jenkins"
 	return full_name
 
+/// Returns a random scottishgaelic style name, drawn from the scottishgaelic name tables by gender.
 /datum/language/proc/get_random_scottishgaelic_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -469,6 +517,7 @@
 	return full_name
 
 
+/// Returns a random welsh style name, drawn from the welsh name tables by gender.
 /datum/language/proc/random_welsh_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -480,6 +529,7 @@
 	return full_name
 
 
+/// Returns a random scots style name, drawn from the scots name tables by gender.
 /datum/language/proc/random_scots_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -490,6 +540,7 @@
 	var/full_name = "David Stewart"
 	return full_name
 
+/// Returns a random bluefaction style name, drawn from the bluefaction name tables by gender.
 /datum/language/proc/get_random_bluefaction_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -500,6 +551,7 @@
 	var/full_name = "John Adams"
 	return full_name
 
+/// Returns a random redfaction style name, drawn from the redfaction name tables by gender.
 /datum/language/proc/get_random_redfaction_name(var/gender, name_count=2, syllable_count=4, syllable_divisor=2)
 	if (!syllables || !syllables.len)
 		if (gender==FEMALE)
@@ -514,6 +566,7 @@
 	var/list/scramble_cache = list()
 
 // hearer only needs to be specified for mutual intelligibility code to work - Kachnov
+/// Returns input scrambled into this language's syllables, as heard by hearer. Results are cached.
 /datum/language/proc/scramble(var/input, var/mob/hearer = null)
 
 	if (!syllables || !syllables.len)
@@ -596,23 +649,29 @@
 
 	return scrambled_text
 
+/// Formats a spoken message with its verb and the language colour.
 /datum/language/proc/format_message(message, verb)
 	return "[verb], <span class='[colour]'>\"[capitalize(message)]\"</span>"
 
+/// Formats a spoken message with its verb as plain text, without colour markup.
 /datum/language/proc/format_message_plain(message, verb)
 	return "[verb], \"[capitalize(message)]\""
 
+/// Formats a message for display in a speech overlay.
 /datum/language/proc/format_message_overlay(message)
 	return "[capitalize(message)]"
 
 
+/// Formats a radio message with its verb and the language colour.
 /datum/language/proc/format_message_radio(message, verb)
 	return "[verb], <span class='[colour]'>\"[capitalize(message)]\"</span>"
 
+/// Returns how far a message carries when spoken into something: 2 if it ends in an exclamation mark, otherwise 1.
 /datum/language/proc/get_talkinto_msg_range(message)
 	// if you yell, you'll be heard from two tiles over instead of one
 	return (copytext(message, length(message)) == "!") ? 2 : TRUE
 
+/// Sends message from speaker to every mob that understands this language, logging it first.
 /datum/language/proc/broadcast(var/mob/living/speaker,var/message,var/speaker_mask)
 	log_say("[key_name(speaker)] : ([name]) [message]")
 
@@ -622,6 +681,7 @@
 	for (var/mob/player in player_list)
 		player.hear_broadcast(src, speaker, speaker_mask, message)
 
+/// Shows a broadcast message to this mob when it knows the language and meets its special condition.
 /mob/proc/hear_broadcast(var/datum/language/language, var/mob/speaker, var/speaker_name, var/message)
 	if ((language in languages) && language.check_special_condition(src))
 		var/msg = "<i><span class='game say'>[language.name], <span class='name'>[speaker_name]</span> [message]</span></i>"
@@ -636,9 +696,11 @@
 	else
 		to_chat(src, "<i><span class='game say'>[language.name], <span class='name'>[speaker_name]</span> [message]</span></i>")
 
+/// Returns TRUE when other may hear this language. Subtypes override to add conditions.
 /datum/language/proc/check_special_condition(var/mob/other)
 	return TRUE
 
+/// Returns the speech verb for a message ending, such as exclaims, asks or says.
 /datum/language/proc/get_spoken_verb(var/msg_end)
 	switch(msg_end)
 		if ("!")
@@ -650,6 +712,7 @@
 // Language handling.
 // fluent = FALSE is for a language being learned (proficiency.dm): it joins the
 // list at the score already earned instead of being known outright.
+/// Teaches this mob a language, given as a name or datum. Optionally allows name changing and fluent knowledge.
 /mob/proc/add_language(var/language, var/allow_name_changing = FALSE, var/fluent = TRUE)
 	if (istext(language) && language == uppertext(language))
 		language = capitalize(lowertext(language))
@@ -907,6 +970,7 @@
 	languages.Add(new_language)
 	return TRUE
 
+/// Removes a language from this mob. Returns TRUE when it was known.
 /mob/proc/remove_language(var/rem_language)
 	var/datum/language/L = all_languages[rem_language]
 	. = (L in languages)
@@ -930,6 +994,7 @@
 // Saved mobs decode their language datums as fresh copies, which never match
 // the shared all_languages entries by reference. Map any language to its shared
 // entry so known-language checks compare like with like.
+/// Returns the shared canonical language datum for L, resolving daughter languages by name. Returns null for non-languages.
 /proc/canonical_language(datum/language/L)
 	if (!istype(L))
 		return null
@@ -948,6 +1013,7 @@
 			return shared
 	return L
 
+/// Returns TRUE when this mob knows language L.
 /mob/proc/knows_language(datum/language/L)
 	L = canonical_language(L)
 	if (!L)
@@ -958,6 +1024,7 @@
 	return FALSE
 
 // Replace restored language copies with shared entries and drop duplicates.
+/// Replaces this mob's known languages with their canonical shared datums, removing duplicates.
 /mob/proc/canonicalize_languages()
 	var/list/fixed = list()
 	for (var/datum/language/known in languages)
@@ -975,15 +1042,19 @@
 	canonicalize_languages()
 
 // Can we speak this language, as opposed to just understanding it?
+/// Returns TRUE when this mob can speak the language: universal speakers, innate languages and known languages.
 /mob/proc/can_speak(datum/language/speaking)
 	return (universal_speak || (speaking && speaking.flags & INNATE) || knows_language(speaking))
 
+/// Returns the first configured language prefix.
 /mob/proc/get_language_prefix()
 	return config.language_prefixes[1]
 
+/// Returns TRUE when prefix is one of the configured language prefixes.
 /mob/proc/is_language_prefix(var/prefix)
 	return prefix in config.language_prefixes
 
+/// Player verb that shows the languages this mob knows.
 /mob/verb/check_languages()
 	set name = "Check Known Languages"
 	set category = "IC"
@@ -991,6 +1062,7 @@
 
 	show_known_languages()
 
+/// Builds the data list for the known-languages window, including the current default language.
 /mob/proc/known_languages_ui_data()
 	var/datum/language/current_default
 	if (isliving(src))
@@ -1008,6 +1080,7 @@
 	return list("languages" = entries, "current_default" = current_default ? html_encode(current_default.name) : "", "families" = language_family_rows(), "people" = people_family_rows())
 
 // "Broken, 31%. " ahead of a language's description; nothing for other mobs.
+/// Returns the standing text shown for language L. Empty by default.
 /mob/proc/language_standing(datum/language/L)
 	return ""
 
@@ -1018,6 +1091,7 @@
 	return "[language_level_name(score)], [round(score)]%. "
 
 // Languages heard or studied but not yet speakable, as extra reader rows.
+/// Returns the languages this mob is currently learning. Empty by default.
 /mob/proc/languages_being_learned()
 	return list()
 
@@ -1033,6 +1107,7 @@
 		rows += list(list("name" = html_encode(L.name), "prefix" = "not yet speakable", "description" = "[language_level_name(score)], [round(score)]%. Keep listening to people who speak it.", "is_default" = FALSE))
 	return rows
 
+/// Opens the known-languages window for this mob if it has a client.
 /mob/proc/show_known_languages()
 	if (!client)
 		return

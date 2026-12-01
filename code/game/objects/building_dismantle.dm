@@ -18,6 +18,7 @@
 // radius of center on S's own level are checked, and on each storey above the
 // search widens, since an upper slab can rest on a pillar that rests on a slab
 // that S holds.
+/// Returns the load of roofs standing on structure S within radius of center, counted as support load.
 /proc/building_load_held(atom/movable/S, turf/center = null, radius = 3)
 	. = 0
 	var/turf/T = get_turf(S)

@@ -56,6 +56,7 @@
 
 // ---- finding trapdoors ----------------------------------------------------------
 
+/// Returns the trapdoor on turf T, or null.
 /proc/trapdoor_at(turf/T)
 	if (!T)
 		return null
@@ -65,11 +66,13 @@
 	return null
 
 // A trapdoor on T that is shut (or swinging), or null.
+/// Returns the trapdoor on turf T if it is shut, otherwise null.
 /proc/trapdoor_shut_at(turf/T)
 	var/obj/structure/simple_door/D = trapdoor_at(T)
 	return (D && !D.state) ? D : null
 
 // The trapdoor straight above T, on the next level up.
+/// Returns the trapdoor on the turf above T, or null.
 /proc/trapdoor_above(turf/T)
 	if (!T)
 		return null
@@ -90,6 +93,7 @@
 
 // Opening and dismantling remove support without moving the cargo. Replay the
 // turf's normal entry checks rather than bypassing covers, ladders or landings.
+/// Rechecks loose items on turf T, letting them fall if a trapdoor opened under them.
 /proc/trapdoor_recheck_loose_cargo(turf/T)
 	if (!istype(T))
 		return
@@ -268,6 +272,7 @@
 // ---- working it from below -------------------------------------------------------
 
 // Things used on the ladder or stairs under a trapdoor that are meant for it.
+/// Returns TRUE when item W is one that can be used on a trapdoor from below.
 /proc/trapdoor_reaches_item(obj/item/W, mob/user)
 	if (!W)
 		return FALSE
@@ -278,6 +283,7 @@
 	return user && user.a_intent != I_HARM && (is_tool(W, TOOL_HAMMER) || is_tool(W, TOOL_WRENCH) || is_tool(W, TOOL_SCREWDRIVER) || is_tool(W, TOOL_WIRECUTTER) || is_tool(W, TOOL_KNIFE))
 
 // A hand or an item from below. TRUE when the trapdoor took it.
+/// Handles user using a trapdoor above under, optionally with item W. Returns TRUE if handled.
 /proc/trapdoor_from_below(turf/under, mob/user, obj/item/W = null)
 	var/obj/structure/simple_door/key_door/anyone/trapdoor/TD = trapdoor_above(under)
 	if (!istype(TD) || !ishuman(user) || !TD.trapdoor_within_reach(user))
@@ -317,6 +323,7 @@
 	trapdoor_type = /obj/structure/simple_door/key_door/anyone/trapdoor/iron
 
 // Why a trapdoor can't go on T for user, or null.
+/// Returns the reason a trapdoor cannot be fitted at T by user, or null if it can.
 /proc/trapdoor_fit_refusal(turf/T, mob/user)
 	var/turf/here = get_turf(user)
 	if (!T || !here || T == here || T.z != here.z || get_dist(here, T) > 1)
@@ -366,6 +373,7 @@
 	return TRUE
 
 // Asked after the build returns, so the click isn't held up by the question.
+/// Asks user from which side the trapdoor TD should be worked, without blocking the caller.
 /proc/trapdoor_ask_inside(obj/structure/simple_door/TD, mob/user)
 	set waitfor = FALSE
 	TD.door_choose_inside(user)

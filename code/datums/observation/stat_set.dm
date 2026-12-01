@@ -43,6 +43,7 @@ GLOBAL_DATUM_INIT(name_set_event, /decl/observ/name_set, new)
 * Name Set Handling *
 *********************/
 
+/// Sets this atom's name to new_name, adds any labels, and raises the name changed event.
 /atom/proc/SetName(var/new_name)
 	var/old_name = name
 	if(old_name != new_name)

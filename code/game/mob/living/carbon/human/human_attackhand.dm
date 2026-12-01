@@ -1,3 +1,4 @@
+/// Returns the unarmed attack this human uses on target at hit_zone, using the gentler variant when pulling punches.
 /mob/living/human/proc/get_unarmed_attack(var/mob/living/human/target, var/hit_zone)
 	for (var/datum/unarmed_attack/u_attack in species.unarmed_attacks)
 		if (u_attack.is_usable(src, target, hit_zone))
@@ -195,6 +196,7 @@
 			var/obj/item/organ/external/affecting = get_organ(hit_zone)
 			if (H != src)
 				note_struck_by(H, hit_zone, H.attacking_arm())
+				justice_crime_signal(H, "harm", src) // faction_witness.dm
 
 			if (!affecting || affecting.is_stump())
 				to_chat(M, SPAN_WARNING("They are missing that limb!"))
@@ -404,6 +406,7 @@
 			playsound(loc, 'sound/weapons/punchmiss.ogg', 25, TRUE, -1)
 			M.visible_message("<span class = 'red'><b>[M] attempted to disarm [src]!</b></span>", "<span class = 'red'><b>You attempt to disarm [src]!</b></span>")
 	return
+/// Tries to restart the heart of this human in cardiac arrest, depending on the breaths given.
 /mob/living/human/proc/resuscitate()
 	if(!is_asystole())
 		return
@@ -424,6 +427,7 @@
 		heart.handle_pulse()
 		return TRUE
 
+/// Hook run after this human attacks target with an item. Does nothing by default.
 /mob/living/human/proc/afterattack(atom/target as mob|obj|turf|area, mob/living/user as mob|obj, inrange, params)
 	return
 
@@ -447,6 +451,7 @@
 	return TRUE
 
 //Used to attack a joint through grabbing
+/// Handles user twisting this human's joint at def_zone while holding them by the neck.
 /mob/living/human/proc/grab_joint(var/mob/living/user, var/def_zone)
 	var/has_grab = FALSE
 	for (var/obj/item/weapon/grab/G in list(user.l_hand, user.r_hand))
@@ -477,6 +482,7 @@
 	return FALSE
 
 //Breaks all grips and pulls that the mob currently has.
+/// Breaks every grab this human holds or is held in, as done by user. Returns TRUE if any was broken.
 /mob/living/human/proc/break_all_grabs(mob/living/human/user)
 	var/success = FALSE
 	if (pulling)
@@ -515,6 +521,7 @@
 	If you are applying pressure to another and attempt to apply pressure to yourself, you'll have to switch to an empty hand which will also stop do_mob()
 	Changing targeted zones should also stop do_mob(), preventing you from applying pressure to more than one body part at once.
 */
+/// Starts user pressing on a bleeding wound at target_zone to slow the bleeding.
 /mob/living/human/proc/apply_pressure(mob/living/user, var/target_zone)
 	var/obj/item/organ/external/organ = get_organ(target_zone)
 	if(!organ || !(organ.status & ORGAN_BLEEDING))
@@ -539,6 +546,7 @@
 
 // Pressure lasts while the user keeps a free hand on the wound (their own empty
 // hand, or a grab on the patient) and ends once the limb stops bleeding.
+/// Checks that user is still pressing on the wound at target_zone with pressing_hand. Returns TRUE while they are.
 /mob/living/human/proc/check_pressure(mob/living/user, var/target_zone, pressing_hand)
 	var/obj/item/organ/external/organ = get_organ(target_zone)
 	if(!organ || organ.applied_pressure != user)
@@ -572,6 +580,7 @@
 	var/tmp/next_deliberate_shove = 0
 	var/tmp/shove_recovery_until = 0
 
+/// Returns TRUE when this human is in a state where they can be shoved: standing, free and not hanging.
 /mob/living/human/proc/shove_body_ready()
 	for (var/obj/structure/noose/N in loc)
 		if (N.hanging == src)
@@ -581,9 +590,11 @@
 // A body nobody has walked yet (fresh spawn, idle player, NPC) still waits
 // for its first input to switch on free movement. It can be shoved too: the
 // shove adopts the default profile first, exactly as that first step would.
+/// Returns TRUE when this human's position allows free movement for a shove.
 /mob/living/human/proc/shove_free_movement_ready()
 	return human_subtile_enabled || (human_subtile_default_pending && ((!step_x && !step_y) || human_subtile_offset_owned))
 
+/// Lets user try to deliberately shove this human. Returns TRUE when the shove happened.
 /mob/living/human/proc/try_deliberate_shove(mob/living/human/user)
 	if (!user || user == src || user.stat || !user.canmove || user.lying || user.prone || user.restrained() || user.buckled || !isturf(user.loc) || !isturf(loc) || z != user.z || !Adjacent(user))
 		return FALSE

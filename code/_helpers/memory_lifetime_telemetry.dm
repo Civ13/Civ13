@@ -38,6 +38,7 @@
 	var/tmp/requested_samples = 0
 	var/tmp/recorded_samples = 0
 
+/// Returns the clock value used to time observations.
 /datum/memory_lifetime_recorder/proc/observed_clock()
 	return world.timeofday
 
@@ -58,6 +59,7 @@
 		observe(token)
 	return TRUE
 
+/// Loop that records ticks and one snapshot per second until stopped or the requested samples are taken.
 /datum/memory_lifetime_recorder/proc/observe(list/token)
 	while (active && run_token == token)
 		sleep(max(1, world.tick_lag))
@@ -96,6 +98,7 @@
 		return list("observed_tick_interval_p95_seconds" = 0, "observed_tick_interval_max_seconds" = 0)
 	return list("observed_tick_interval_p95_seconds" = sorted[max(1, -round(-sorted.len * 0.95))], "observed_tick_interval_max_seconds" = sorted[sorted.len])
 
+/// Records one row of memory and garbage collection metrics for the elapsed interval.
 /datum/memory_lifetime_recorder/proc/record_snapshot()
 	var/list/row = memory_lifetime_snapshot()
 	var/span = elapsed_seconds - last_row_seconds
@@ -126,10 +129,12 @@
 		result += list(row.Copy())
 	return result
 
+/// Stops the recording.
 /datum/memory_lifetime_recorder/proc/stop()
 	active = FALSE
 	run_token = null
 
+/// Clears all recorded data. Returns FALSE if recording is still active.
 /datum/memory_lifetime_recorder/proc/reset()
 	if (active)
 		return FALSE

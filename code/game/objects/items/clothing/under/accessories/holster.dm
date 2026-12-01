@@ -226,11 +226,13 @@
 
 // The keyboard action addresses the wearer, not an ambiguous item verb.
 // Only worn garments are scanned; a loose or stored carrier never qualifies.
+/// Verb bound to a key that draws from or returns an item to a holster worn on the body.
 /mob/living/human/verb/toggle_worn_holster()
 	set name = "toggle-worn-holster"
 	set hidden = TRUE
 	try_worn_holster()
 
+/// Tries to holster or draw using a holster worn on belt, uniform, suit or shoes. Returns FALSE if the user cannot act.
 /mob/living/human/proc/try_worn_holster()
 	if (incapacitated() || using_look())
 		return FALSE

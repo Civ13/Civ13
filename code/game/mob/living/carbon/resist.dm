@@ -1,9 +1,11 @@
+/// Returns the time for H to break out of restraints, shorter for stronger mobs, starting from time.
 /proc/getHumanBreakoutTime(var/mob/living/human/H, var/time = 100)
 	if (!istype(H))
 		return time
 	return time /= (H.getStatCoeff("strength")*H.getStatCoeff("strength"))
 
 // Shared by standing and knocked-down Resist. Buckled actors cannot roll.
+/// Rolls on the floor to put out flames when burning. Returns TRUE when the mob was on fire and rolled.
 /mob/living/human/proc/resist_fire_roll()
 	if (!on_fire || buckled)
 		return FALSE
@@ -34,6 +36,7 @@
 	else if (legcuffed)
 		spawn() escape_legcuffs()
 
+/// Lets this mob try to slip out of or break its handcuffs.
 /mob/living/human/proc/escape_handcuffs()
 	//if (!(last_special <= world.time)) return
 
@@ -71,6 +74,7 @@
 			)
 		drop_from_inventory(handcuffed)
 
+/// Lets this mob try to slip out of or break its legcuffs.
 /mob/living/human/proc/escape_legcuffs()
 	setClickCooldown(100)
 
@@ -105,11 +109,13 @@
 		legcuffed = null
 		update_inv_legcuffed()
 
+/// Returns TRUE when this mob is strong enough to snap cuffs.
 /mob/living/human/proc/can_break_cuffs()
 	if (ishuman(src))
 		var/mob/living/human/H = src
 		return H.getStatCoeff("strength") >= 2.3
 
+/// Makes this mob try to break its handcuffs, taking a few seconds standing still.
 /mob/living/human/proc/break_handcuffs()
 	var/obj/item/HC = handcuffed
 	visible_message(
@@ -134,6 +140,7 @@
 			buckled.unbuckle_mob()
 		update_inv_handcuffed()
 
+/// Makes this mob try to break its legcuffs, taking a few seconds standing still.
 /mob/living/human/proc/break_legcuffs()
 	var/obj/item/LC = legcuffed
 	to_chat(src, "<span class='warning'>You attempt to break your legcuffs. (This will take around 5 seconds and you need to stand still)</span>")

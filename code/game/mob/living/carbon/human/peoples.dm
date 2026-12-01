@@ -45,6 +45,7 @@
 // Real-world root -> Gaia root, for characters born on a Gaia land.
 // No initialised static or global lists in this file: the world's global
 // init proc is near the compiler's size limit.
+/// Returns the table that renames real-world root peoples to this world's own people names.
 /proc/gaia_root_renames()
 	return list(
 		"northmen" = "fjordfolk",
@@ -55,6 +56,7 @@
 		"yamato" = "mistwood")
 
 // Lands whose peoples are Gaia's own (land_display_name of their maps).
+/// Returns the names that count as this world's own land.
 /proc/gaia_land_names()
 	return list("Gaia", "Continents", "Pangea")
 
@@ -65,6 +67,7 @@
 // Whole world-calendar years since the calendar's start: a year is four
 // seasons of config.season_duration_minutes (4 real hours by default). Every
 // region reads the same real clock, so every land agrees on the year.
+/// Returns the current year of the world calendar.
 /proc/world_calendar_year()
 	var/list/now = world_calendar_now()
 	var/year_minutes = world_calendar_season_minutes() * 4
@@ -74,6 +77,7 @@
 // Records
 // ------------------------------------------------------------
 
+/// Returns the saved records of founded peoples.
 /proc/people_records()
 	return language_lineage_part("peoples")
 
@@ -81,6 +85,7 @@ var/global/list/world_peoples_cache = null
 
 // The /datum/origin for a world people, built from its record and cached
 // while the record is unchanged. Null if there is no valid record.
+/// Returns the people with the given id as an origin datum, or null.
 /proc/world_people(id)
 	if (!istext(id))
 		return null
@@ -113,6 +118,7 @@ var/global/list/world_peoples_cache = null
 	world_peoples_cache[id] = O
 	return O
 
+/// Returns TRUE when record is a valid saved people record for id.
 /proc/people_record_valid(id, list/record)
 	if (!istext(id) || !length(id) || length(id) > 40 || !islist(record))
 		return FALSE
@@ -142,6 +148,7 @@ var/global/list/world_peoples_cache = null
 	return TRUE
 
 // The root people a people keeps its name style and dress from.
+/// Returns the root origin that origin O descends from.
 /proc/origin_root(datum/origin/O)
 	if (!istype(O))
 		return null
@@ -153,6 +160,7 @@ var/global/list/world_peoples_cache = null
 
 // Every people a character can belong to here: roots and world records, by
 // display name.
+/// Returns a list of every people choice, labelled with its name and language.
 /proc/all_people_choices()
 	var/list/choices = list()
 	origin_by_id(null)
@@ -166,6 +174,7 @@ var/global/list/world_peoples_cache = null
 	return choices
 
 // The id a new world people gets: "p_" and its name, made unique.
+/// Returns an unused people id based on name.
 /proc/people_free_id(name)
 	var/base = "p_[ckey(name)]"
 	var/list/records = people_records()
@@ -176,6 +185,7 @@ var/global/list/world_peoples_cache = null
 	return id
 
 // Records a new people and returns it, or null. parents are origin ids.
+/// Founds a new people called name from the parent peoples, with its language, homeland and nation. Returns the new origin.
 /proc/found_people(name, list/parents, language_name, homeland = null, nation = null, imported = FALSE, meaning = null)
 	origin_by_id(null)
 	var/list/parent_origins = list()
@@ -209,6 +219,7 @@ var/global/list/world_peoples_cache = null
 	return world_people(id)
 
 // Living characters who belong to a people.
+/// Returns how many living humans belong to the people with the given id.
 /proc/people_members(id)
 	. = 0
 	for (var/mob/living/human/H in human_mob_list)
@@ -228,6 +239,7 @@ var/global/list/world_peoples_cache = null
 var/global/list/people_blocked_words = null
 var/global/list/people_blocked_parts = null
 
+/// Loads the lists of blocked words and word parts for people names.
 /proc/load_people_blocklist()
 	people_blocked_words = list()
 	people_blocked_parts = list()
@@ -250,6 +262,7 @@ var/global/list/people_blocked_parts = null
 				people_blocked_words[word] = TRUE
 
 // TRUE when a name has a blocked word in it.
+/// Returns TRUE when text contains a blocked word or is not text.
 /proc/name_blocked(text)
 	if (!istext(text))
 		return TRUE
@@ -271,11 +284,13 @@ var/global/list/people_blocked_parts = null
 				return TRUE
 	return FALSE
 
+/// Returns text trimmed, sanitised and capitalised as a people name.
 /proc/people_clean_name(text)
 	text = trim(sanitize(copytext(text, 1, 40)))
 	return capitalize(text)
 
 // Why a people's name will not do, or null.
+/// Returns the reason text is not an acceptable people name, or null when it is fine.
 /proc/people_name_problem(text)
 	if (!istext(text))
 		return "That is not a name."
@@ -304,6 +319,7 @@ var/global/list/people_blocked_parts = null
 
 // At login: a Gaia-born character of a real-world root takes Gaia's own
 // people, and a character whose world people was merged back follows it.
+/// Moves this human's origin to the current id of their people after renames. Returns TRUE when it changed.
 /mob/living/human/proc/settle_people_record()
 	if (!istext(origin_id))
 		return FALSE
@@ -335,6 +351,7 @@ var/global/list/people_blocked_parts = null
 // than PEOPLE_COMMUNITY_MIN of them, the start counts as the wild.
 
 // list(people id = living count), most common first, or an empty list.
+/// Returns the peoples living near T, with their counts, leaving out the mob except.
 /proc/community_peoples(turf/T, mob/living/human/except = null)
 	var/list/counts = list()
 	if (!T)
@@ -363,6 +380,7 @@ var/global/list/people_blocked_parts = null
 	return sorted
 
 // The peoples of a community, by name, most common first.
+/// Returns the choice list of origin datums for the peoples in community.
 /proc/community_people_choices(list/community)
 	var/list/choices = list()
 	for (var/id in community)
@@ -383,6 +401,7 @@ var/global/list/people_blocked_parts = null
 // from it, and the peoples they were raised among or welcomed by. Every
 // string is escaped like the rest of known_languages_ui_data(). No member
 // counts, years apart or other nations' details are sent.
+/// Returns the family tree rows for this mob. Null by default.
 /mob/proc/people_family_rows()
 	return null
 
@@ -431,6 +450,7 @@ var/global/list/people_blocked_parts = null
 			welcomed += html_encode(O.name)
 	return list("name" = html_encode(own.name), "language" = html_encode(own.language), "land" = html_encode(origin_land ? origin_land : ""), "lineage" = lineage, "kin" = kin, "raised_among" = raised, "welcomed_by" = welcomed)
 
+/// Returns the HTML row describing origin O and its parent peoples.
 /proc/people_family_row(datum/origin/O)
 	var/list/parent_names = list()
 	for (var/pid in O.parents)

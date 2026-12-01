@@ -17,6 +17,7 @@
 	for (var/file in args)
 		src << browse_rsc(file)
 
+/// Lets this client browse and download files under root, up to max_iterations folder levels, limited to valid_extensions.
 /client/proc/browse_files(root="data/logs/", max_iterations=10, list/valid_extensions=list(".txt",".log",".htm"))
 	var/path = root
 
@@ -50,6 +51,7 @@
 	This can be changed by modifying FTPDELAY's value above.
 
 	PLEASE USE RESPONSIBLY, Some log files canr each sizes of 4MB!	*/
+/// Returns TRUE and warns the client if they requested a file too soon after the last one. Admins are exempt.
 /client/proc/file_spam_check()
 	if (check_rights(R_ADMIN, FALSE, src.mob) || key == world.host)
 		return FALSE

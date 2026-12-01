@@ -23,6 +23,7 @@
 	var/tmp/frost_cover_drawn = ""
 
 // Degrees of frost each cover keeps off, what it takes and what it is called.
+/// Returns how much frost protection the crop cover gives.
 /proc/crop_frost_cover_warmth(cover)
 	switch (cover)
 		if ("mulch")
@@ -33,6 +34,7 @@
 			return 5
 	return 0
 
+/// Returns the display name for a crop frost cover.
 /proc/crop_frost_cover_name(cover)
 	switch (cover)
 		if ("mulch")
@@ -44,6 +46,7 @@
 	return ""
 
 // list(cover, amount) for a stack that can cover a crop, or null.
+/// Returns the crop frost cover that item I provides, with its amount needed, or null.
 /proc/crop_frost_cover_for(obj/item/I)
 	if (istype(I, /obj/item/stack/material/straw) || istype(I, /obj/item/stack/hay))
 		return list("mulch", 1)

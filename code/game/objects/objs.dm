@@ -102,6 +102,7 @@
 	return TRUE
 // for cover floors
 
+/// Returns TRUE when this mob may use object topics. TRUE by default.
 /mob/proc/CanUseObjTopic()
 	return TRUE
 
@@ -109,6 +110,7 @@
 /obj/proc/CouldUseTopic(var/mob/user)
 	user.AddTopicPrint(src)
 
+/// Records this mob's hidden print on target.
 /mob/proc/AddTopicPrint(var/obj/target)
 	target.add_hiddenprint(src)
 
@@ -178,9 +180,11 @@
 /obj/proc/update_icon()
 	return
 
+/// Clears the object this mob is using.
 /mob/proc/unset_using_object()
 	using_object = null
 
+/// Sets AM as the object this mob is using, releasing any previous one.
 /mob/proc/set_using_object(var/atom/movable/AM)
 	if (using_object)
 		unset_using_object()
@@ -189,6 +193,7 @@
 		var/obj/O = AM
 		O.in_use = TRUE
 
+/// Releases the drone this mob is controlling and returns their view to themselves.
 /mob/proc/unset_using_drone()
 	if (using_drone)
 		using_drone.is_moving = FALSE
@@ -198,6 +203,7 @@
 		client.eye = src
 		client.perspective = MOB_PERSPECTIVE
 
+/// Sets RC as the drone controller this mob is using, releasing any previous one.
 /mob/proc/set_using_drone(var/obj/item/drone_controller/RC)
 	if (using_drone)
 		unset_using_drone()

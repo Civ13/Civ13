@@ -1,5 +1,6 @@
 var/list/flooring_types
 
+/// Returns the shared flooring datum for flooring_path, creating it on first use.
 /proc/get_flooring_data(var/flooring_path)
 	if (!flooring_types)
 		flooring_types = list()

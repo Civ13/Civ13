@@ -156,6 +156,7 @@
 // A wheelbarrow this worker is pulling, or one beside them, that has room
 // for a load (want_room) or holds a load of kind (otherwise). The pulled one
 // wins so the barrow you're steering fills first.
+/// Returns a wheelbarrow within reach of user that is pulled or nearby and can take or give a load of kind, or null.
 /proc/wheelbarrow_for(mob/user, kind, want_room = TRUE)
 	if (!user)
 		return null
@@ -172,6 +173,7 @@
 	return null
 
 // A fresh pile of dug earth on T.
+/// Creates a loose pile item of the given kind (dirt or sand) on turf T and returns it.
 /proc/earth_pile_drop(turf/T, kind)
 	if (kind == "sand")
 		return new /obj/item/stack/ore/glass(T)
@@ -180,6 +182,7 @@
 // Where newly dug earth goes: into a wheelbarrow at the worker's side when
 // there is one with room, otherwise a pile on T. Returns the wheelbarrow or
 // the new pile.
+/// Puts earth into a wheelbarrow near user if possible, otherwise drops a pile on turf T. Returns the barrow or the pile.
 /proc/earth_pile_out(turf/T, mob/user, kind = "dirt")
 	var/obj/structure/wheelbarrow/B = wheelbarrow_for(user, kind, TRUE)
 	if (B && B.take_load(kind))

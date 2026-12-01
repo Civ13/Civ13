@@ -7,6 +7,7 @@
 // They do not establish an OS lock against another server or external writer.
 var/global/list/extraction_account_read_leases = list()
 
+/// Returns a canonical lowercase store path if it is safe and well formed, or null.
 /proc/extraction_store_path(path)
 	if (!istext(path) || !length(path) || length(path) > 512) return null
 	var/canonical = lowertext(replacetext(path, "\\", "/"))
@@ -21,6 +22,7 @@ var/global/list/extraction_account_read_leases = list()
 	var/root
 	var/active = TRUE
 
+/// Takes a read lease on the account inventory root so writes beneath it are blocked. Returns the lease or null.
 /datum/extraction_account_store/proc/acquire_read_lease()
 	var/canonical = extraction_store_path(root)
 	if (busy || !canonical || copytext(canonical, length(canonical)) != "/" || extraction_account_read_leases.len >= 8) return fail("Account inventory lease unavailable")
@@ -32,15 +34,18 @@ var/global/list/extraction_account_read_leases = list()
 	extraction_account_read_leases += lease
 	return lease
 
+/// Returns TRUE when the lease is still active and registered on this store.
 /datum/extraction_account_store/proc/read_lease_valid(datum/extraction_account_read_lease/lease)
 	return lease && lease.active && lease.store == src && lease.root == extraction_store_path(root) && (lease in extraction_account_read_leases)
 
+/// Releases a read lease. Returns TRUE when it was active.
 /datum/extraction_account_store/proc/release_read_lease(datum/extraction_account_read_lease/lease)
 	if (!lease || lease.store != src || !lease.active || !(lease in extraction_account_read_leases)) return FALSE
 	lease.active = FALSE
 	extraction_account_read_leases -= lease
 	return TRUE
 
+/// Returns TRUE when a write to path is blocked because an active read lease covers its directory.
 /datum/extraction_account_store/proc/inventory_write_blocked(path)
 	if (!extraction_account_read_leases.len) return FALSE
 	// Phase filenames include a dot. Canonicalize the directory, not suffix.
@@ -60,16 +65,20 @@ var/global/list/extraction_account_read_leases = list()
 	var/tmp/busy = FALSE
 	var/tmp/test_fail_at = null
 
+/// Returns TRUE when owner is a valid stable account key.
 /datum/extraction_account_store/proc/valid_owner(owner)
 	return istext(owner) && length(owner) > 0 && length(owner) <= 64 && ckey(owner) == owner && findtext(owner, "guest") != 1
 
+/// Returns the file path for an owner's slot file with the given suffix.
 /datum/extraction_account_store/proc/path_for(owner, slot, suffix)
 	return "[root][owner]/[slot].[suffix]"
 
+/// Records message as the last error and returns null.
 /datum/extraction_account_store/proc/fail(message)
 	last_error = message
 	return null
 
+/// Returns TRUE when profile P is well formed for owner, with valid credits, faction, garage, rooms and stash.
 /datum/extraction_account_store/proc/valid_profile(list/P, owner)
 	if (islist(P) && !isnull(P["credits"]) && (!isnum(P["credits"]) || P["credits"] < 0 || P["credits"] > 1000000 || round(P["credits"]) != P["credits"])) return FALSE
 	if (islist(P) && !isnull(P["raid_faction"]) && !(P["raid_faction"] in list("PMC", "Scav"))) return FALSE
@@ -82,6 +91,7 @@ var/global/list/extraction_account_read_leases = list()
 
 // Core storage checks identity/shape without depending on gameplay constructors.
 // The vehicle codec validates every type, field, link and tank before decode.
+/// Returns TRUE when the garage list holds at most one well formed vehicle with unique node ids.
 /datum/extraction_account_store/proc/valid_garage(list/garage)
 	if (!islist(garage) || garage.len > 1) return FALSE
 	var/list/ids = list()
@@ -102,6 +112,7 @@ var/global/list/extraction_account_read_leases = list()
 				if (!islist(entry) || !istext(entry["id"]) || !islist(entry["equipment"])) return FALSE
 	return TRUE
 
+/// Returns TRUE when a pending garage purchase record and its payment are well formed.
 /datum/extraction_account_store/proc/valid_garage_purchase(list/purchase)
 	if (!islist(purchase) || !istext(purchase["id"]) || !length(purchase["id"]) || length(purchase["id"]) > 80 || purchase["model"] != "piccolino" || !(purchase["status"] in list("pending", "complete", "forfeited")) || !isnum(purchase["paid_revision"]) || purchase["paid_revision"] < 1 || round(purchase["paid_revision"]) != purchase["paid_revision"]) return FALSE
 	var/list/payment = purchase["payment"]
@@ -121,6 +132,7 @@ var/global/list/extraction_account_read_leases = list()
 
 // A newer intent without its exact committed payload blocks automatic rollback.
 // The older slot may contain equipment already issued to an interrupted raid.
+/// Reads one save slot of owner, checking its intent and commit records. Returns the slot data or null on error.
 /datum/extraction_account_store/proc/read_slot(owner, slot)
 	var/intent_path = path_for(owner, slot, "intent")
 	if (!fexists(intent_path)) return list("generation" = 0)
@@ -149,6 +161,7 @@ var/global/list/extraction_account_read_leases = list()
 	if (!valid_profile(profile, owner) || profile["revision"] != intent["generation"]) return fail("Invalid or unsupported profile")
 	return list("generation" = intent["generation"], "profile" = profile)
 
+/// Loads owner's newest committed profile from the two save slots, or a fresh default. Returns null on error.
 /datum/extraction_account_store/proc/load_profile(owner)
 	last_error = null
 	if (!valid_owner(owner)) return fail("Stable registered account required")
@@ -163,6 +176,7 @@ var/global/list/extraction_account_read_leases = list()
 
 // Native DM has no portable atomic rename. Each flushed, verified phase is
 // copied into an inactive slot; its intent is the durable recovery barrier.
+/// Writes payload to path through a temporary file and verifies the copy. Returns TRUE on success.
 /datum/extraction_account_store/proc/write_phase(path, payload)
 	if (inventory_write_blocked(path)) return fail("Account inventory holds a read lease")
 	var/temp = "[path].pending"
@@ -175,6 +189,7 @@ var/global/list/extraction_account_read_leases = list()
 	fdel(temp)
 	return TRUE
 
+/// Validates profile P and commits it to owner's next save slot generation. Returns the result or null on failure.
 /datum/extraction_account_store/proc/commit_profile(owner, list/P)
 	last_error = null
 	if (busy || !valid_owner(owner) || !valid_profile(P, owner)) return fail("Invalid or concurrent write")
@@ -212,6 +227,7 @@ var/global/list/extraction_account_read_leases = list()
 // OFFLINE operator recovery only. Never called by login, map startup or timers.
 // The caller must stop the sole server using this directory and preserve it.
 // Complete only the exact intended bytes; never reconstruct from an older slot.
+/// Recovers an owner's account from an interrupted write by promoting the matching snapshot. Returns null on failure.
 /datum/extraction_account_store/proc/recover_snapshot(owner, generation, digest)
 	last_error = null
 	if (busy || !valid_owner(owner) || !isnum(generation) || !istext(digest) || length(digest) != 32) return fail("Invalid recovery request")
@@ -245,6 +261,7 @@ var/global/list/extraction_account_read_leases = list()
 	if (!check || check["pending"] || check["generation"] != generation) return fail("Recovery readback failed")
 	return check["profile"]
 
+/// Returns the list of equipment identities held by profile P, or null if it is malformed.
 /datum/extraction_account_store/proc/recovery_ids(list/P)
 	if (!islist(P) || !islist(P["stash"])) return null
 	if (!isnull(P["insurance_mailbox"]) && !islist(P["insurance_mailbox"])) return null
@@ -291,6 +308,7 @@ var/global/list/extraction_account_read_leases = list()
 // Compare current ownership across the same store before crediting recovered
 // items. A failed extraction could leave a physical copy looted by another
 // account before shutdown. Pending/malformed other accounts block inference.
+/// Checks that recovered equipment identities are not held by any other account. Returns TRUE when clear.
 /datum/extraction_account_store/proc/recovery_ownership_clear(owner, list/P)
 	var/list/wanted = recovery_ids(P)
 	if (!islist(wanted)) return fail("Recovery equipment identities require manual reconciliation")
@@ -312,6 +330,7 @@ var/global/list/extraction_account_read_leases = list()
 			if (ids[id]) return fail("Recovered identity is already held by another account")
 	return TRUE
 
+/// Checks that none of the equipment ids are still active in insurance mail. Returns TRUE when clear.
 /datum/extraction_account_store/proc/mail_ownership_clear(list/ids)
 	var/datum/extraction_account_store/mail = new
 	mail.root = "[root]_mail/"
@@ -324,6 +343,7 @@ var/global/list/extraction_account_read_leases = list()
 
 // OFFLINE loot reconciliation after snapshot recovery. The uncertain item is
 // permanently retired, not returned to the container or credited to an account.
+/// Retires an interrupted loot delivery for owner and commits the profile. Returns the profile or null.
 /datum/extraction_account_store/proc/retire_pending_delivery(owner, generation, item_id)
 	var/list/P = load_profile(owner)
 	if (!P || P["revision"] != generation || P["loot_state"] != "pending") return fail("Pending delivery revision changed")
@@ -336,6 +356,7 @@ var/global/list/extraction_account_read_leases = list()
 	return P
 
 // OFFLINE resolution of an acknowledged debit with uncertain car construction.
+/// Forfeits an interrupted vehicle purchase for owner, writes a receipt and commits the profile. Returns the profile or null.
 /datum/extraction_account_store/proc/retire_pending_vehicle(owner, generation, purchase_id)
 	var/list/P = load_profile(owner)
 	if (!P || P["revision"] != generation || !islist(P["garage_purchase"])) return fail("Pending vehicle revision changed")
@@ -353,6 +374,7 @@ var/global/list/extraction_account_read_leases = list()
 // Explicit OFFLINE loss settlement when the intended bytes cannot be recovered.
 // Empty the entire stash rather than guessing which prior items were issued.
 // No item, upgrade or delivery can be recreated from the preceding snapshot.
+/// Settles an interrupted raid loss for owner by committing the matching snapshot. Returns null on failure.
 /datum/extraction_account_store/proc/settle_pending_loss(owner, generation, digest)
 	if (busy || !valid_owner(owner) || !isnum(generation) || !istext(digest) || length(digest) != 32) return fail("Invalid loss settlement request")
 	var/list/A = read_slot(owner, 0)
@@ -392,28 +414,35 @@ var/global/list/extraction_account_read_leases = list()
 	var/list/check = read_slot(owner, slot)
 	if (!check || check["pending"] || check["generation"] != generation) return fail("Loss settlement readback failed")
 	return check["profile"]
+/// Returns TRUE when value is a valid insurance generation number.
 /proc/extraction_insurance_generation(value)
 	return isnum(value) && value >= 0 && value <= 16777215 && round(value) == value
 
 // Safe-house room shape shared by the account store and the room code in
 // safehouse_rooms.dm (which must agree; tests/extraction/rooms_probe.dm checks).
+/// Returns the maximum level of each home room.
 /proc/extraction_room_limits()
 	return list("racks" = 3, "workbench" = 3, "medstation" = 2, "contacts" = 3)
 
+/// Returns the table of workbench jobs with the room and level each needs.
 /proc/extraction_room_work()
 	return list("handle" = list("room" = "workbench", "level" = 1), "pickaxe" = list("room" = "workbench", "level" = 1), "magazine" = list("room" = "workbench", "level" = 2), "vest" = list("room" = "workbench", "level" = 3), "bandages" = list("room" = "medstation", "level" = 1), "splints" = list("room" = "medstation", "level" = 1), "bandage_bale" = list("room" = "medstation", "level" = 2))
 
+/// Returns the level of a home room in profile P, or 0.
 /proc/extraction_room_level(list/P, room)
 	var/list/rooms = islist(P) ? P["rooms"] : null
 	return islist(rooms) && isnum(rooms[room]) ? rooms[room] : 0
 
+/// Returns the stash capacity of profile P from its level and racks room.
 /proc/extraction_profile_capacity(list/P)
 	return min(64, P["level"] * 16 + extraction_room_level(P, "racks") * 8)
 
+/// Returns the current real time in whole minutes.
 /proc/extraction_minutes_now()
 	return round(world.realtime / 600)
 
 // Profile shape checks for the optional "rooms" and "jobs" fields.
+/// Returns TRUE when the rooms list of profile P is valid and within limits.
 /proc/extraction_rooms_valid(list/P)
 	var/list/limits = extraction_room_limits()
 	var/list/rooms = P["rooms"]

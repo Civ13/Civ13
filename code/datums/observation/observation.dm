@@ -66,6 +66,7 @@
 	GLOB.all_observable_events += src
 	..()
 
+/// Returns TRUE when something is listening to this event, narrowed by source, listener and proc_call when given.
 /decl/observ/proc/is_listening(var/event_source, var/datum/listener, var/proc_call)
 	// Return whether there are global listeners unless the event source is given.
 	if (!event_source)
@@ -95,9 +96,11 @@
 
 	return (proc_call in callback)
 
+/// Returns TRUE when event_source has any listeners.
 /decl/observ/proc/has_listeners(var/event_source)
 	return is_listening(event_source)
 
+/// Registers listener to call proc_call when event_source raises this event. Returns TRUE on success.
 /decl/observ/proc/register(var/datum/event_source, var/datum/listener, var/proc_call)
 	// Sanity checking.
 	if (!(event_source && listener && proc_call))
@@ -129,6 +132,7 @@
 	callbacks += proc_call
 	return TRUE
 
+/// Removes listener's registration for event_source, for proc_call or all if none is given. Returns TRUE if removed.
 /decl/observ/proc/unregister(var/event_source, var/datum/listener, var/proc_call)
 	// Sanity.
 	if (!(event_source && listener && (event_source in event_sources)))
@@ -163,6 +167,7 @@
 		event_sources -= event_source
 	return TRUE
 
+/// Registers listener to call proc_call whenever this event is raised by any source.
 /decl/observ/proc/register_global(var/datum/listener, var/proc_call)
 	// Sanity.
 	if (!(listener && proc_call))
@@ -180,6 +185,7 @@
 	callbacks += proc_call
 	return TRUE
 
+/// Removes a global registration of listener, for proc_call or all if none is given.
 /decl/observ/proc/unregister_global(var/datum/listener, var/proc_call)
 	// Return false unless the listener is set as a global listener.
 	if (!(listener && (listener in global_listeners)))
@@ -203,6 +209,7 @@
 		global_listeners -= listener
 	return TRUE
 
+/// Raises this event, calling every global and source listener with the given arguments.
 /decl/observ/proc/raise_event()
 	// Sanity
 	if (!args.len)

@@ -1,4 +1,5 @@
 /client/var/inquisitive_ghost = TRUE
+/// Ghost verb that toggles whether clicking examines everything by default.
 /mob/observer/ghost/verb/toggle_inquisition() // warning: unexpected inquisition
 	set name = "Toggle Inquisitiveness"
 	set desc = "Sets whether your ghost examines everything on click by default"

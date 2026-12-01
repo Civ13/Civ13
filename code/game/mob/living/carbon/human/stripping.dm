@@ -1,3 +1,4 @@
+/// Handles a user's attempt to strip or act on slot_to_strip of this mob, showing the inventory window.
 /mob/living/human/proc/handle_strip(var/slot_to_strip,var/mob/living/user)
 
 	if (!slot_to_strip || !user.IsAdvancedToolUser())
@@ -96,6 +97,7 @@
 			user.put_in_hands(held)
 
 // Empty out everything in the target's pockets.
+/// Makes user take everything out of this mob's pockets.
 /mob/living/human/proc/empty_pockets(var/mob/living/user)
 	if (!r_store && !l_store)
 		to_chat(user, SPAN_WARNING("\The [src] has nothing in their pockets."))
@@ -107,6 +109,7 @@
 	visible_message(SPAN_DANGER("\The [user] empties \the [src]'s pockets!"))
 
 // Remove all splints.
+/// Removes the splints from this mob's limbs, done by user.
 /mob/living/human/proc/remove_splints(var/mob/living/user)
 
 	var/can_reach_splints = TRUE

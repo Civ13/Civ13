@@ -763,6 +763,7 @@
 	// Keep the historical field order, including stamina, for saved records.
 	return "[stats["strength"][1]],[stats["crafting"][1]],[stats["rifle"][1]],[stats["dexterity"][1]],[stats["swords"][1]],[stats["pistol"][1]],[stats["bows"][1]],[stats["medical"][1]],[stats["philosophy"][1]],[stats["machinegun"][1]],[stats["stamina"][1]]"
 
+/// Lets this gladiator choose among their saved profiles on the gladiators map.
 /mob/living/human/proc/check_profiles()
 	spawn(10)
 		if (map.ID == MAP_GLADIATORS && client)

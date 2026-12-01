@@ -18,6 +18,7 @@
 	if (istype(D))
 		plan_check(D, R, D.top_storey())
 
+/// Adds this check's findings for plan D to report R. Does nothing by default.
 /datum/design_check/house_plan/proc/plan_check(datum/house_plan/D, datum/design_report/R, top)
 	return
 

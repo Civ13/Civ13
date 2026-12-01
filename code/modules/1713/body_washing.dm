@@ -37,13 +37,16 @@
 /mob/living/human/var/tmp/list/washed_parts
 
 // Zones a container washes on help intent: all but the mouth.
+/// Returns TRUE when a container of water can wash body zone zone.
 /proc/container_washes_zone(zone)
 	return zone && zone != "mouth" && zone != "random"
 
 // Zones a water source washes as one part rather than as a hand wash.
+/// Returns TRUE when a water source can wash body zone zone.
 /proc/source_washes_zone(zone)
 	return zone && zone != "random" && zone != "l_hand" && zone != "r_hand"
 
+/// Returns the readable body part name for washing zone zone.
 /proc/wash_zone_name(zone)
 	switch (zone)
 		if ("eyes", "mouth")
@@ -68,6 +71,7 @@
 
 // Washes one part, with soap if `soap` is set. Returns FALSE when that part
 // is missing.
+/// Washes the body part in zone zone, rinsing wounds and disinfecting with soap. Returns FALSE when the part is missing.
 /mob/living/human/proc/wash_body_part(zone, soap = FALSE)
 	var/obj/item/organ/external/E = get_organ(zone)
 	if (!E || E.is_stump())
@@ -106,6 +110,7 @@
 
 // Marks one bare part washed at the current cleanliness. Every hand wash
 // (sinks, taps, open water, baths) does this through wash_hands().
+/// Records that the part in zone zone was washed at the current hygiene.
 /mob/living/human/proc/mark_part_washed(zone)
 	var/obj/item/organ/external/E = get_organ(zone)
 	if (E && !E.is_stump())
@@ -114,6 +119,7 @@
 
 // With every part washed, cleanliness reaches a sponge bath's level at least,
 // and every part is marked washed at that level.
+/// Updates the whole body washed state once no body part is still dirty.
 /mob/living/human/proc/check_whole_body_washed()
 	if (hygiene >= SPONGE_BATH_MAX || !length(organs))
 		return
@@ -127,12 +133,14 @@
 
 // A whole-body wash (Bathe, a sponge bath) cleans every bare part, even when
 // it leaves cleanliness short of clean.
+/// Records every uncovered body part as washed at the current hygiene.
 /mob/living/human/proc/mark_bare_parts_washed()
 	for (var/obj/item/organ/external/E in organs)
 		if (!E.is_stump() && !part_is_covered(E))
 			LAZYSET(washed_parts, E.limb_name, hygiene)
 
 // Is this part's clothing covering it?
+/// Returns TRUE when worn clothing covers the body part E.
 /mob/living/human/proc/part_is_covered(obj/item/organ/external/E)
 	for (var/obj/item/clothing/C in get_equipped_items())
 		if (C.body_parts_covered & E.body_part)
@@ -140,6 +148,7 @@
 	return FALSE
 
 // What self-examine says about a part's dirt: "" when it needs no washing.
+/// Returns text describing how dirty body part E is, or an empty text when it is clean.
 /mob/living/human/proc/part_dirt_status(obj/item/organ/external/E)
 	if (!E || E.is_stump())
 		return ""
@@ -159,6 +168,7 @@
 	return part_is_covered(E) ? "[dirt] (covered)" : dirt
 
 // Water halves the germs in a part's open wounds; soap disinfects them.
+/// Rinses the wounds on body part E, disinfecting them when soap is used.
 /mob/living/human/proc/rinse_wounds(obj/item/organ/external/E, soap = FALSE)
 	if (soap)
 		E.disinfect()
@@ -170,6 +180,7 @@
 		E.germ_level = soap ? 0 : E.germ_level * 0.5
 
 // The soap held in the washer's hands, if any.
+/// Returns the soap held in either hand, or null.
 /mob/living/human/proc/held_soap()
 	if (istype(l_hand, /obj/item/weapon/soap))
 		return l_hand
@@ -181,6 +192,7 @@
 var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm", "l_hand", "r_hand", "l_leg", "r_leg", "l_foot", "r_foot")
 
 // The next bare part that still needs washing, skipping the zones in `done`.
+/// Returns the next dirty body zone in washing order that is not already in done.
 /mob/living/human/proc/next_dirty_zone(list/done)
 	for (var/zone in wash_zone_order)
 		if (done && (zone in done))
@@ -194,15 +206,18 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 
 // Pays for one part's wash from `source`. TRUE if this part was paid for.
 // Open water never runs out.
+/// Hook that spends a use of this water source for user. Returns TRUE by default.
 /atom/proc/wash_spend(mob/living/human/user)
 	return TRUE
 
 // TRUE while `source` has water for another part's wash.
+/// Hook returning TRUE when this water source is ready to wash someone. TRUE by default.
 /atom/proc/wash_ready()
 	return TRUE
 
 // After a plain hand wash, carries on with the next bare part that still
 // needs washing.
+/// Washes the hands at source after hand actions, if the source is ready and adjacent.
 /mob/living/human/proc/wash_on_after_hands(atom/source)
 	if (!source || !source.wash_ready() || !Adjacent(source))
 		return
@@ -212,6 +227,7 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 // washed. After each part it moves on by itself to the next bare part that
 // still needs washing, until none is left, the water runs out, or the washer
 // moves or does something else.
+/// Washes target starting at zone, continuing through further dirty zones, using the optional source. Returns TRUE when something was washed.
 /mob/living/human/proc/wash_part_of(mob/living/human/target, zone, source_name, atom/source)
 	. = FALSE
 	var/list/done = list()
@@ -225,6 +241,7 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 		done += zone
 		zone = target.next_dirty_zone(done)
 
+/// Washes a single body part of target in zone, announcing it using source_name.
 /mob/living/human/proc/wash_one_part_of(mob/living/human/target, zone, source_name, atom/source)
 	var/uses_source = !!source
 	var/part = wash_zone_name(zone)

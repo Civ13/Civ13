@@ -1,4 +1,5 @@
 // Disabled transport helpers. Unix seconds are decimal text, never a DM float.
+/// Parses a day and seconds timestamp text into a two element list, or null if invalid.
 /proc/extraction_ipc_time(value)
 	if (!istext(value) || !length(value) || length(value) > 10 || (length(value) > 1 && copytext(value, 1, 2) == "0")) return null
 	var/days = 0
@@ -11,12 +12,14 @@
 		seconds %= 86400
 	return list(days, seconds)
 
+/// Returns the seconds between two parsed timestamps, capped at two days.
 /proc/extraction_ipc_elapsed(list/later, list/earlier)
 	if (!islist(later) || !islist(earlier)) return null
 	var/day_difference = later[1] - earlier[1]
 	if (abs(day_difference) > 1) return day_difference > 0 ? 172800 : -172800
 	return day_difference * 86400 + later[2] - earlier[2]
 
+/// Converts a parsed timestamp list back to text, or null if invalid.
 /proc/extraction_ipc_time_text(list/time)
 	if (!islist(time) || length(time) != 2 || !isnum(time[1]) || !isnum(time[2]) || time[1] < 0 || time[1] > 115740 || time[2] < 0 || time[2] >= 86400 || round(time[1]) != time[1] || round(time[2]) != time[2]) return null
 	var/day_text = "[time[1]]"
@@ -32,6 +35,7 @@
 	while (length(result) > 1 && copytext(result, 1, 2) == "0") result = copytext(result, 2)
 	return result
 
+/// Parses a calendar date and time text into a day and seconds list, or null if invalid.
 /proc/extraction_ipc_calendar(value)
 	if (!istext(value) || length(value) != 19 || copytext(value, 5, 6) != "-" || copytext(value, 8, 9) != "-" || copytext(value, 11, 12) != " " || copytext(value, 14, 15) != ":" || copytext(value, 17, 18) != ":") return null
 	for (var/i = 1, i <= 19, i++)
@@ -53,9 +57,11 @@
 	for (var/current = 1, current < month, current++) days += month_days[current]
 	return list(days, hour * 3600 + minute * 60 + second)
 
+/// Returns the current time as a parsed timestamp list.
 /proc/extraction_ipc_now()
 	return extraction_ipc_clock(time2text(world.realtime, "YYYY-MM-DD hh:mm:ss", 0), world.timeofday)
 
+/// Returns the timestamp text that is the given number of seconds after value, or null if invalid.
 /proc/extraction_ipc_after(value, seconds)
 	var/list/time = extraction_ipc_time(value)
 	if (!islist(time) || !isnum(seconds) || round(seconds) != seconds || seconds < 0 || seconds > 3600) return null
@@ -65,6 +71,7 @@
 		time[1]++
 	return extraction_ipc_time_text(time)
 
+/// Combines a coarse date text and precise time of day into one parsed timestamp, or null if invalid.
 /proc/extraction_ipc_clock(coarse_text, precise_ticks)
 	var/list/coarse = extraction_ipc_calendar(coarse_text)
 	if (!islist(coarse) || !isnum(precise_ticks) || precise_ticks < 0 || precise_ticks >= 864000) return null
@@ -77,12 +84,14 @@
 	coarse[2] = seconds
 	return extraction_ipc_time_text(coarse)
 
+/// Compares two 64 character texts in constant time. Returns TRUE when equal.
 /proc/extraction_ipc_equal(left, right)
 	if (!istext(left) || !istext(right) || length(left) != 64 || length(right) != 64) return FALSE
 	var/difference = 0
 	for (var/i = 1, i <= 64, i++) difference |= text2ascii(left, i) ^ text2ascii(right, i)
 	return difference == 0
 
+/// Encodes a list of bytes as base64 text, or null if invalid.
 /proc/extraction_ipc_base64_encode(list/bytes)
 	if (!islist(bytes) || length(bytes) > 65536) return null
 	var/alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -100,6 +109,7 @@
 		output += i + 2 <= length(bytes) ? copytext(alphabet, fourth, fourth + 1) : "="
 	return output
 
+/// Decodes base64 text to a list of bytes, or null when it is invalid or too long.
 /proc/extraction_ipc_base64_decode(value, limit = 8192)
 	if (!istext(value) || !length(value) || length(value) % 4 || length(value) > ((limit + 2) / 3) * 4) return null
 	var/alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -121,6 +131,7 @@
 	if (length(bytes) > limit || extraction_ipc_base64_encode(bytes) != value) return null
 	return bytes
 
+/// Verifies an outside message envelope's format, expiry and signature. Returns the decoded body bytes, or null on failure.
 /proc/extraction_ipc_verify(wire, key, now_text, direction = "request")
 	if (!istext(wire) || length(wire) > 12000 || !istext(key) || length(key) < 32 || length(key) > 4096 || !(direction in list("request", "reply"))) return null
 	// Exact compact envelope emitted by AsyncSpool; extra or duplicate fields fail.
@@ -157,6 +168,7 @@
 // DM represents booleans as numbers. The insurance wire contract requires
 // JSON booleans, so convert only the validated projection's exact field tokens
 // before signing. Persisted native receipts keep their ordinary numeric values.
+/// Encodes a reply result as JSON text, or null when it is invalid.
 /proc/extraction_ipc_reply_json(list/result)
 	var/body = json_encode(result)
 	if (result["action"] == "insurance.inspect" && result["status"] == "committed")
@@ -166,6 +178,7 @@
 		body = replacetext(body, "\"found_in_raid\":1", "\"found_in_raid\":true")
 	return body
 
+/// Wraps bytes in a signed, expiring envelope for sending. Returns the wire text, or null on failure.
 /proc/extraction_ipc_seal(list/bytes, key, now_text, direction = "reply")
 	if (!islist(bytes) || !length(bytes) || length(bytes) > 8192 || !istext(key) || length(key) < 32 || length(key) > 4096 || !(direction in list("request", "reply")) || !islist(extraction_ipc_time(now_text))) return null
 	var/body = extraction_ipc_base64_encode(bytes)

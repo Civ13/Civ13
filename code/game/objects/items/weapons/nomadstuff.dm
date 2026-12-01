@@ -149,6 +149,7 @@
 		update_icon()
 		new/obj/roof/canopy(loc)
 
+/// Returns TRUE when user may keep working on the canopy at site, with no save in progress and the save epoch unchanged.
 /proc/canopy_actor_ready(mob/user, turf/site, datum/save_epoch)
 	return !QDELETED(user) && site && isturf(user.loc) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity
 

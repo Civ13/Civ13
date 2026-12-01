@@ -1,3 +1,4 @@
+/// Returns a weak reference to input, or null if it is deleted or not a datum.
 /proc/WEAKREF(datum/input)
 	if(istype(input) && !QDELETED(input))
 		if(istype(input, /datum/weakref))
@@ -7,6 +8,7 @@
 			input.weak_reference = new /datum/weakref(input)
 		return input.weak_reference
 
+/// Returns a weak reference to this datum, creating it if needed. For admin proc calls.
 /datum/proc/create_weakref()		//Forced creation for admin proccalls
 	return WEAKREF(src)
 
@@ -25,6 +27,7 @@
 	reference = null
 	return ..()
 
+/// Returns the datum this weak reference points to, or null if it no longer exists.
 /datum/weakref/proc/resolve()
 	var/datum/D = locate(reference)
 	return (!QDELETED(D) && D.weak_reference == src) ? D : null

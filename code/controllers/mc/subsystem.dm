@@ -186,6 +186,7 @@
 		queue_node.queue_prev = src
 
 
+/// Removes this subsystem from the controller's run queue.
 /datum/controller/subsystem/proc/dequeue()
 	if (queue_next)
 		queue_next.queue_prev = queue_prev
@@ -200,6 +201,7 @@
 		state = SS_IDLE
 
 
+/// Asks the subsystem to pause its current run. Returns 1.
 /datum/controller/subsystem/proc/pause()
 	. = 1
 	switch(state)
@@ -228,6 +230,7 @@
 		msg = "OFFLINE\t[msg]"
 	return msg
 
+/// Returns the one letter code for the subsystem's current state.
 /datum/controller/subsystem/proc/state_letter()
 	switch (state)
 		if (SS_RUNNING)

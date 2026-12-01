@@ -43,6 +43,7 @@ var/list/deer_count = list()
 var/list/wolf_count = list()
 var/list/bear_count = list()
 var/list/boar_count = list()
+/// Returns the current season name, capitalised.
 /proc/get_season()
 	return capitalize(lowertext(season))
 

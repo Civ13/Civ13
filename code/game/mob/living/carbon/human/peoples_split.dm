@@ -25,12 +25,14 @@
 
 /mob/living/human/var/tmp/next_people_contact_heard = -1
 
+/// Builds the key for a community from nation and id, or returns null if either is missing or the nation is none.
 /proc/people_community_key(nation, id)
 	if (!istext(nation) || !length(nation) || nation == "none" || !istext(id) || !length(id))
 		return null
 	return "[nation]|[id]"
 
 // list(nation, people id) for a key, or null.
+/// Splits a community key into a list of nation and id. Returns null when the key is malformed.
 /proc/people_community_parts(key)
 	if (!istext(key))
 		return null
@@ -41,6 +43,7 @@
 
 // Called for every line a human hears (hear_say.dm): speech from another
 // faction, or from someone of none, is contact for the listener's nation.
+/// Counts a line heard from speaker, tracking contact between this mob's nation and the speaker's nation.
 /mob/living/human/proc/people_heard(mob/speaker)
 	if (civilization == "none" || !ishuman(speaker) || speaker == src || world.time < next_people_contact_heard)
 		return
@@ -56,6 +59,7 @@
 
 // Runs with the drift tick: notes this year's activity and nearness to
 // outsiders, and rolls the year over when the calendar has moved on.
+/// Periodic tick that updates which communities have active players and tracks how long they have been isolated.
 /proc/people_isolation_tick()
 	if (!map)
 		return
@@ -88,6 +92,7 @@
 
 // Closes every calendar year since the last one processed. Only the year
 // just ended carries flags; years nobody played add nothing.
+/// Runs once per new year, advancing the isolation and contact tallies for each community.
 /proc/people_year_check(year)
 	var/list/marker = language_lineage_part("people_year")
 	if (!isnum(marker["year"]))
@@ -118,6 +123,7 @@
 	return people_split_check(year)
 
 // Living members of a nation, and of one people in it.
+/// Returns a list of the living members of origin id in nation and the total living members of that nation.
 /proc/people_nation_counts(nation, id)
 	var/members = 0
 	var/total = 0
@@ -130,6 +136,7 @@
 	return list(members, total)
 
 // Marks every community that has been apart long enough as ready to split.
+/// Yearly check that marks isolated communities which are large enough as ready to name themselves as a new people.
 /proc/people_split_check(year)
 	var/list/isolation = language_lineage_part("people_isolation")
 	var/list/pending = language_lineage_part("people_pending")
@@ -147,6 +154,7 @@
 		.++
 		people_split_ready_notice(parts[1], parts[2])
 
+/// Tells the members of nation that a community can become a new people, and offers its leader the naming verb.
 /proc/people_split_ready_notice(nation, id, text = null)
 	var/datum/origin/O = origin_by_id(id)
 	for (var/mob/living/human/H in living_mob_list)
@@ -159,11 +167,13 @@
 		if (map.is_faction_leader(H, nation))
 			H.offer_people_naming()
 
+/// Gives this mob the Name Our People verb and tells them how to use it.
 /mob/living/human/proc/offer_people_naming()
 	if (!(/mob/living/human/proc/name_our_people in verbs))
 		verbs += /mob/living/human/proc/name_our_people
 	to_chat(src, SPAN_NOTICE("As leader of the [civilization], you can name your new people with <b>Name Our People</b> in the IC tab. Naming them needs a Discord-verified account (OOC > Verify Discord)."))
 
+/// Returns the list of community keys in nation that are waiting to be named.
 /proc/people_pending_for(nation)
 	var/list/pending = language_lineage_part("people_pending")
 	var/list/keys = list()
@@ -174,6 +184,7 @@
 	return keys
 
 // What a waiting key is, for menus: "Hearthlanders" or "Hearthlanders and Fjordfolk".
+/// Returns the display name of the pending community with this key.
 /proc/people_pending_label(key)
 	var/list/parts = people_community_parts(key)
 	if (!parts)
@@ -187,10 +198,12 @@
 	return O ? O.name : parts[2]
 
 // Called at login (knowledge_spread.dm's Login).
+/// Offers the naming verb to this mob if they lead a nation that has communities waiting to be named.
 /mob/living/human/proc/offer_pending_people_naming()
 	if (map && civilization != "none" && map.is_faction_leader(src, civilization) && people_pending_for(civilization).len)
 		offer_people_naming()
 
+/// Lets a nation's leader name a new people that has grown apart from its parent people.
 /mob/living/human/proc/name_our_people()
 	set category = "IC"
 	set name = "Name Our People"
@@ -240,6 +253,7 @@
 
 // The split itself: the living members of the nation who belong to the
 // parent people join the new one. Returns it, or null.
+/// Turns the pending community key into a new named people, moving its members over. Returns null if it cannot.
 /proc/split_people(key, name, meaning = null)
 	var/list/pending = language_lineage_part("people_pending")
 	var/list/parts = people_community_parts(key)
@@ -272,6 +286,7 @@
 	return N
 
 // For admins (Check Peoples): every community's isolation and any waiting split.
+/// Returns a list of text lines describing how long each community has been isolated or blended.
 /proc/people_isolation_report()
 	var/list/lines = list()
 	var/list/isolation = language_lineage_part("people_isolation")

@@ -4,9 +4,11 @@ var/global/datum/crafting_atlas_reference/crafting_atlas_reference = new
 /// The full game registers the default modern presenter from crafting_atlas_tgui.dm.
 var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 
+/// Hook to open the atlas for viewer in a custom presenter. Returns FALSE by default so the fallback is used.
 /datum/crafting_atlas_presenter/proc/open(datum/crafting_atlas_reference/reference, mob/viewer, query, page, resource_id, legacy, era, processor, recipe_id)
 	return FALSE
 
+/// Hook to handle atlas navigation from the presenter. Returns FALSE by default.
 /datum/crafting_atlas_presenter/proc/navigate(datum/crafting_atlas_reference/reference, mob/viewer, payload, state)
 	return FALSE
 
@@ -18,9 +20,11 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 /datum/crafting_atlas_presenter/proc/manual_hint(mob/viewer, list/recipe)
 	return ""
 
+/// Returns the presenter's manual hint text for recipe, or an empty string.
 /datum/crafting_atlas_reference/proc/manual_hint(mob/viewer, list/recipe)
 	return crafting_atlas_presenter ? crafting_atlas_presenter.manual_hint(viewer, recipe) : ""
 
+/// Returns the manual hint for recipe wrapped as an HTML paragraph, or an empty string.
 /datum/crafting_atlas_reference/proc/manual_hint_html(mob/viewer, list/recipe)
 	var/hint = manual_hint(viewer, recipe)
 	return hint ? "<p style='color:#aaa'>[html_encode(hint)]</p>" : ""
@@ -28,6 +32,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 /client
 	var/atlas_last_request = -100
 
+/// Opens the Crafting Atlas reference for the player.
 /mob/verb/crafting_atlas()
 	set name = "Crafting Atlas"
 	set category = "IC"
@@ -60,6 +65,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 	var/list/resources
 	var/load_attempted = FALSE
 
+/// Loads the atlas catalog from its data file once. Returns TRUE when recipes and resources are available.
 /datum/crafting_atlas_reference/proc/load_catalog()
 	if (load_attempted)
 		return islist(recipes) && islist(resources)
@@ -100,6 +106,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		text = copytext(text, 1, length(text))
 	return text
 
+/// Returns the ids of resources whose name or id matches query.
 /datum/crafting_atlas_reference/proc/matching_resources(query = "")
 	var/list/matches = list()
 	query = search_text(query)
@@ -112,6 +119,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			matches += id
 	return matches
 
+/// Returns the variants of recipe that match query.
 /datum/crafting_atlas_reference/proc/matching_variants(list/recipe, query = "")
 	query = search_text(query)
 	var/list/variants = recipe["variants"]
@@ -124,6 +132,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			matches += list(variant)
 	return matches
 
+/// Returns a copy of recipe filled with the chosen variant's id, kind, file, line and raw data.
 /datum/crafting_atlas_reference/proc/variant_record(list/recipe, list/matches, recipe_id = "")
 	var/list/chosen = matches[1]
 	for (var/list/variant in matches)
@@ -134,6 +143,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		result[key] = chosen[key]
 	return result
 
+/// Returns the HTML form for choosing between recipe variants, or empty if the recipe has none.
 /datum/crafting_atlas_reference/proc/variant_html(list/recipe, list/matches, selected_id, query, era = "", processor = "", page = 0)
 	if (!islist(recipe["variants"]))
 		return ""
@@ -149,11 +159,13 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 	body += "</select></label><input type='submit' value='Show variant'></form><p>Equivalent recipe definitions in alternative catalogs. Map and faction gates still apply.</p>"
 	return body
 
+/// Returns an HTML line linking the catalog source of recipe, or empty if unknown.
 /datum/crafting_atlas_reference/proc/source_html(list/recipe)
 	if (!recipe["file"] || !recipe["line"])
 		return ""
 	return "<p>Catalog source: <a href='https://github.com/Civ13/Civ13/blob/master/[html_encode("[recipe["file"]]")]#L[recipe["line"]]'>[html_encode("[recipe["file"]]")]:[recipe["line"]]</a></p>"
 
+/// Returns display info (name, quantity, image, preview) for resource as seen by viewer.
 /datum/crafting_atlas_reference/proc/resource_info(mob/viewer, list/resource)
 	var/id = resource["id"]
 	var/list/image_data = resources[id]
@@ -183,6 +195,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 				image_file = filename
 	return list("id" = id, "name" = html_encode("[resource["name"]]"), "quantity" = html_encode("[resource["quantity"]]"), "image" = image_file, "preview" = preview_label)
 
+/// Returns an HTML link with icon and quantity for resource.
 /datum/crafting_atlas_reference/proc/resource_html(mob/viewer, list/resource)
 	var/list/info = resource_info(viewer, resource)
 	var/id = info["id"]
@@ -193,6 +206,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		image_html = "<img src='[info["image"]]' width='32' height='32' alt='[label]' title='[info["preview"]]'> "
 	return "[image_html]<a href='?src=\ref[src];atlas_resource=[url_encode(id)]'>[label]</a> ([quantity])"
 
+/// Returns the paged recipe list HTML matching query for viewer.
 /datum/crafting_atlas_reference/proc/page_html(mob/viewer, query = "", page = 1, recipe_id = "")
 	query = copytext("[query]", 1, 65)
 	page = max(1, min(10000, round(page)))
@@ -231,6 +245,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		navigation += " | <a href='?src=\ref[src];atlas_page=[page+1];atlas_query=[url_encode(query)]'>Next</a>"
 	return "<html><head><title>Crafting Atlas</title></head><body><h2>Crafting Atlas</h2><p><a href='?src=\ref[src];atlas_open=1'>Return to dependency atlas</a> | Legacy paginated list</p><p>[navigation]</p><p>[matched] matching recipes. Page [page]. Map, research, tools and other requirements still apply; alternative catalogs are included.</p>[jointext(body, "")]<p><a href='https://civ13.github.io/Civ13/crafting/'>Open the full resource graph</a></p></body></html>"
 
+/// Returns the HTML of the atlas search results for query, filtered by era and processor.
 /datum/crafting_atlas_reference/proc/graph_html(mob/viewer, query = "", era = "", processor = "", recipe_id = "")
 	query = copytext("[query]", 1, 65)
 	var/list/index = list()
@@ -292,6 +307,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		diagram = variant_html(selected_group, selected_matches, selected["id"], query, era, processor) + diagram + source_html(selected)
 	return "<html><head><title>Crafting Atlas</title><style>body{background:#17202b;color:#eee;font-family:Verdana;font-size:13px}a{color:#9ed2ff}td{padding:8px;vertical-align:top}input,select{margin:4px}small{color:#c4d2e2}</style></head><body><h2>Crafting Atlas</h2>[controls]<p>[matched] matching recipes, sorted by unlock era. [resource_matches.len] matching resources. Search a resource name or identifier for Resource results; filters apply to recipes. Research tiers can be ahead of map era; unknown and multiple-era records remain explicit. Map, faction, skills and other conditions still apply.</p><table width='100%'><tr><td width='26%'>[jointext(index, "")][matched > 150 ? "<p>First 150 recipe matches shown. Refine filters to find more.</p>" : ""]</td><td>[diagram]</td></tr></table><p><a href='?src=\ref[src];atlas_open=1'>Reset atlas</a> | <a href='?src=\ref[src];atlas_page=1'>Legacy paginated list</a> | <a href='https://civ13.github.io/Civ13/crafting/'>Full web atlas</a></p></body></html>"
 
+/// Returns HTML describing how to obtain the resource identified by resource_id.
 /datum/crafting_atlas_reference/proc/acquisition_html(resource_id)
 	var/list/all_routes = catalog["acquisition"]
 	var/list/routes = islist(all_routes) ? all_routes[resource_id] : null
@@ -329,6 +345,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 				body += "<p><a href='https://github.com/Civ13/Civ13/blob/[html_encode("[route["audit_commit"]]")]/[html_encode("[route["file"]]")]#L[route["line"]]'>Reviewed source</a></p>"
 	return jointext(body, "")
 
+/// Shows the atlas to viewer, rate limited, using the modern presenter or the HTML window.
 /datum/crafting_atlas_reference/proc/show(mob/viewer, query = "", page = 1, resource_id = "", legacy = FALSE, era = "", processor = "", recipe_id = "")
 	if (!viewer || !viewer.client)
 		return
@@ -342,12 +359,14 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		return
 	viewer << browse(render_html(viewer, query, page, resource_id, legacy, era, processor, recipe_id), "window=crafting_atlas;size=1000x700")
 
+/// Returns the atlas HTML for the requested view: legacy page, graph or resource guidance.
 /datum/crafting_atlas_reference/proc/render_html(mob/viewer, query = "", page = 1, resource_id = "", legacy = FALSE, era = "", processor = "", recipe_id = "")
 	var/content = legacy ? page_html(viewer, query, page, recipe_id) : graph_html(viewer, query, era, processor, recipe_id)
 	if (resource_id)
 		content = replacetext(content, "<h2>Crafting Atlas</h2>", acquisition_html(resource_id))
 	return content
 
+/// Returns TRUE when resource_id exists in the loaded atlas catalog.
 /datum/crafting_atlas_reference/proc/resource_exists(resource_id)
 	if (!load_catalog())
 		return FALSE

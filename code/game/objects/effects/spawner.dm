@@ -150,6 +150,7 @@
 	return total
 
 // An animal that a player has a hand on, rides, leads or tamed is never culled.
+/// Returns TRUE when NPC animal A is free-roaming and may be removed by a spawner cull.
 /proc/spawner_cull_allowed(mob/living/simple_animal/A)
 	if (!istype(A) || QDELETED(A) || A.stat == DEAD || A.client || A.key)
 		return FALSE
@@ -205,6 +206,7 @@
 			activated = 1
 
 // A zero timer would reschedule within the same tick forever and stall the server.
+/// Returns a randomized delay of at least one second based on timer.
 /proc/spawner_delay(timer)
 	return max(10, rand(timer, timer * 1.5))
 

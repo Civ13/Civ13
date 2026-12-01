@@ -1,12 +1,14 @@
 // Two fitted parts per modular frame. Each record owns one paid sheet.
 #define FURNITURE_REFIT_TIME (4 SECONDS)
 
+/// Returns the upholstery material name of item W, or null.
 /proc/furniture_upholstery_material(obj/item/W)
 	if (istype(W, /obj/item/stack/material/cloth)) return "cloth"
 	if (istype(W, /obj/item/stack/material/woolcloth)) return "woolcloth"
 	if (istype(W, /obj/item/stack/material/leather) && W.type == /obj/item/stack/material/leather) return "leather"
 	return null
 
+/// Returns the stack type for an upholstery kind, or null.
 /proc/furniture_upholstery_stack(kind)
 	switch (kind)
 		if ("cloth") return /obj/item/stack/material/cloth
@@ -14,6 +16,7 @@
 		if ("leather") return /obj/item/stack/material/leather
 	return null
 
+/// Returns the material kind stored in an upholstery record, or null if invalid.
 /proc/furniture_upholstery_kind(record)
 	if (!istext(record)) return null
 	var/list/parts = splittext(record, "|")
@@ -21,33 +24,39 @@
 		return parts[1]
 	return null
 
+/// Returns the dye colour stored in an upholstery record, or null.
 /proc/furniture_upholstery_dye(record)
 	var/kind = furniture_upholstery_kind(record)
 	if (!kind || kind == "leather") return null
 	var/list/parts = splittext(record, "|")
 	return tailoring_color_valid(parts[2]) ? lowertext(parts[2]) : null
 
+/// Returns the upholstery record text for a material kind and dye, or null.
 /proc/furniture_upholstery_record(kind, dye = null)
 	if (!furniture_upholstery_stack(kind))
 		return null
 	return "[kind]|[kind != "leather" && tailoring_color_valid(dye) ? lowertext(dye) : "-"]"
 
+/// Returns a short description of an upholstery record, such as the material and dye.
 /proc/furniture_upholstery_description(record)
 	var/kind = furniture_upholstery_kind(record)
 	if (!kind) return "bare"
 	var/color = fabric_dye_label(furniture_upholstery_dye(record))
 	return color ? "[kind] ([color])" : kind
 
+/// Returns TRUE when H knows how to use the upholstery and dye in record.
 /proc/furniture_upholstery_allowed(mob/living/human/H, record)
 	var/dye = furniture_upholstery_dye(record)
 	return !record || (furniture_upholstery_kind(record) && (!dye || crafting_node_allowed(H, tailoring_dye_node(dye))))
 
+/// Returns the names of the upholstered parts of a furniture shape.
 /proc/furniture_upholstery_slots(shape)
 	switch (shape)
 		if ("Bed") return list("Mattress", "Cover")
 		if ("Stool") return list("Seat")
 	return list("Seat", "Back")
 
+/// Returns the display colour of an upholstery record, or null.
 /proc/furniture_upholstery_color(record)
 	var/kind = furniture_upholstery_kind(record)
 	if (!kind) return null
@@ -57,6 +66,7 @@
 	var/material/M = get_material_by_name(kind)
 	return kind == "woolcloth" ? "#e6dccb" : M?.icon_colour
 
+/// Drops the upholstery material of record on turf site. Returns TRUE when something was dropped.
 /proc/furniture_refund_upholstery(record, turf/site)
 	var/path = furniture_upholstery_stack(furniture_upholstery_kind(record))
 	if (!path || !site) return FALSE
@@ -64,6 +74,7 @@
 	return TRUE
 
 // Preview and finished structure both use these same directional layers.
+/// Builds the list of image layers for a furniture design from its shape, finish and upholstery.
 /proc/furniture_design_layers(shape, finish, part_a, part_b)
 	var/list/layers = list()
 	var/is_bed = shape == "Bed"
@@ -122,6 +133,7 @@
 /obj/structure/bed/proc/modular_refit_ready(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch)
 	return !buckled_mob && furniture_refit_ready(src, H, W, site, save_epoch)
 
+/// Returns TRUE when furniture F can still be refitted by H with W at site.
 /proc/furniture_refit_ready(atom/movable/F, mob/living/human/H, obj/item/W, turf/site, datum/save_epoch)
 	return isturf(site) && !QDELETED(F) && !QDELETED(H) && !QDELETED(W) && F.loc == site && H.Adjacent(F) && W.loc == H && (W == H.l_hand || W == H.r_hand) && !H.incapacitated() && H.can_use_hands() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity && crafting_node_allowed(H, "basic_furniture")
 
@@ -183,6 +195,7 @@
 	update_icon()
 	return TRUE
 
+/// Takes the payment for refitting upholstery with W. Returns TRUE when it was paid.
 /proc/furniture_upholstery_pay(obj/item/W, previous, kind, record)
 	if (kind)
 		var/obj/item/stack/S = W

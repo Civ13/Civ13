@@ -212,6 +212,7 @@
 	return FALSE
 */
 
+/// Ends the cooldown named index on source, unless source is being deleted.
 /proc/end_cooldown(datum/source, index)
 	if(QDELETED(source))
 		return

@@ -116,6 +116,7 @@
 	user.visible_message(SPAN_NOTICE("[user] climbs through \the [src]."), SPAN_NOTICE("You climb through the window."))
 	return TRUE
 
+/// Returns TRUE when turf T is clear of solid obstacles to land on.
 /proc/window_landing_clear(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -127,6 +128,7 @@
 // What a window door may stand in: a casement needs an empty window frame;
 // shutters need a frame or a fixed glazed window (you build standing in the
 // frame, so shutter a frame and glaze it afterwards). Returns why not, or null.
+/// Returns the reason a window door of new_type cannot be built at T, or null if it can.
 /proc/window_door_build_refusal(turf/T, new_type)
 	if (!T)
 		return "There is nothing here."
@@ -156,6 +158,7 @@ var/global/list/casement_frame_types = list(
 	/obj/structure/window_frame/marble,
 	/obj/structure/window_frame/redsandstone)
 
+/// Returns TRUE when path is a casement or shutter window door type.
 /proc/type_is_window_door(path)
 	return ispath(path, /obj/structure/simple_door/key_door/anyone/casement) || ispath(path, /obj/structure/simple_door/key_door/anyone/window_shutters)
 

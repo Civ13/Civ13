@@ -1,7 +1,9 @@
+/// Returns TRUE when this animal considers M an enemy or not a friend.
 /mob/living/simple_animal/complex_animal/proc/assess_hostility(var/mob/M)
 	return (enemies.Find(M) || !assess_friendlyness(M))
 
 // return values: TRUE = M is a neutral mob, FALSE = M is a hostile mob
+/// Returns whether M is neutral toward this animal, treating members of its own base type as friendly.
 /mob/living/simple_animal/complex_animal/proc/assess_neutrality(var/mob/M)
 	if (friendly_to_base_type && M.vars.Find("base_type") && M:base_type == base_type)
 		if (!enemies.Find(M))
@@ -29,6 +31,7 @@
 		return TRUE
 
 // return values: TRUE = M is a friendly mob, FALSE = M is a hostile mob
+/// Returns whether this animal is friendly toward M.
 /mob/living/simple_animal/complex_animal/proc/assess_friendlyness(var/mob/M)
 	. = assess_neutrality(M)
 	if (. == FALSE)
@@ -49,6 +52,7 @@
 		else if (friends.Find(M))
 			return TRUE
 
+/// Makes the animal nap when nothing known to it is a threat. Returns FALSE when it is a bad time.
 /mob/living/simple_animal/complex_animal/proc/nap()
 	for (var/mob/M in knows_about_mobs)
 		if (!assess_friendlyness(M)) // bad time to nap
@@ -59,6 +63,7 @@
 	wander = FALSE
 	update_icon()
 
+/// Wakes the animal from napping and restores its wandering. Returns FALSE when it was not resting.
 /mob/living/simple_animal/complex_animal/proc/stop_napping()
 	if (!resting)
 		return FALSE
@@ -66,6 +71,7 @@
 	wander = initial(wander)
 	update_icon()
 
+/// Sets the animal's icon to its resting or normal state.
 /mob/living/simple_animal/complex_animal/proc/update_icon()
 	if (resting)
 		icon_state = resting_state

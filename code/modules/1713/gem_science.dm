@@ -91,6 +91,7 @@
 	return TRUE
 
 // Fits two jewel bearings into a watch or compass.
+/// Fits jewel bearings J into target for H. Returns TRUE when the attempt was handled.
 /proc/fit_jewel_bearings(obj/item/target, obj/item/stack/jewel_bearing/J, mob/living/human/H)
 	if (!istype(J) || !istype(H) || !istype(target))
 		return FALSE
@@ -138,6 +139,7 @@
 
 // What a watch shows. A plain movement runs unevenly, so it only gives the
 // time to about the quarter hour; a jewelled one keeps time to the minute.
+/// Returns the time text shown by a watch, exact for jewelled or quartz watches, approximate otherwise.
 /proc/watch_reading(obj/item/watch)
 	var/exact = clock_time()
 	if (watch && (watch.jewelled || watch.quartz_movement))
@@ -193,6 +195,7 @@
 
 // What a cut that splits along a flaw leaves behind, as a phrase for the
 // message, or null for nothing useful.
+/// Creates the grit or powder left over when cutting a gem of cut_type at turf T. Returns a text description of it.
 /proc/gem_flaw_leftovers(turf/T, cut_type)
 	if (ispath(cut_type, /obj/item/stack/gemstone/diamond))
 		new /obj/item/stack/diamond_grit(T)
@@ -228,6 +231,7 @@
 		to_chat(user, "It is charged with emery for about [emery_charges] more soft stone\s.")
 
 // Emery (impure corundum) cuts only stones softer than itself; diamond cuts all.
+/// Returns TRUE when cutting a gem of cut_type needs a diamond tool.
 /proc/gem_needs_diamond(cut_type)
 	return ispath(cut_type, /obj/item/stack/gemstone/diamond) || ispath(cut_type, /obj/item/stack/gemstone/ruby) || ispath(cut_type, /obj/item/stack/gemstone/sapphire)
 
@@ -292,6 +296,7 @@
 	new /obj/item/diamond_drill_bit(get_turf(src))
 	to_chat(H, SPAN_NOTICE("You finish a diamond drill bit."))
 
+/// Returns a lapping wheel near H that can cut cut_type, or null.
 /proc/gem_lap_near(mob/living/human/H, cut_type)
 	for (var/obj/structure/lapping_wheel/L in range(1, H))
 		if (L.can_cut(cut_type))
@@ -396,6 +401,7 @@
 		return
 	..()
 
+/// Returns TRUE when the radio original has a crystal matching the source frequencies.
 /proc/radio_crystal_matches(obj/original, source_freq, source_multifreq, list/source_multifreqlist)
 	var/obj/item/weapon/radio/R = original
 	if (!istype(R) || !R.crystal_freq)
@@ -610,6 +616,7 @@
 // ---- Synthetic ruby (flame fusion, 1902) and the ruby laser rod (1960) ----
 
 // Item targets can be held or on a reachable turf, never inside a container.
+/// Returns TRUE when target is still held by or next to H.
 /proc/ruby_workpiece_reachable(obj/item/target, mob/living/human/H)
 	return !QDELETED(target) && (target.loc == H || (isturf(target.loc) && target.Adjacent(H)))
 
@@ -725,6 +732,7 @@
 
 // list(species, Mohs hardness, specific gravity, refractive index or 0 when
 // over the instrument's range, synthetic) for a stone, or null.
+/// Returns the gem test data list for A, or null if it is not a testable gem.
 /proc/gem_test_data(atom/A)
 	if (istype(A, /obj/item/ruby_boule))
 		return list("ruby", 9, 4.0, 1.77, TRUE)
@@ -813,6 +821,7 @@
 		return
 	to_chat(H, SPAN_NOTICE("Refractive index [data[4]]: [data[1]].[data[5] ? " Curved growth lines show it was grown in a flame: synthetic." : " Natural."]"))
 
+/// Tests the gem A with tool W by user. Returns TRUE when the attempt was handled.
 /proc/gem_test_attempt(obj/item/W, atom/A, mob/user)
 	if (!ishuman(user))
 		return FALSE

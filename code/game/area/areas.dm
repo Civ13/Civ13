@@ -59,6 +59,7 @@
 	persistence_unregister_area(src)
 	return ..()
 
+/// Returns a list of all turfs in this area.
 /area/proc/get_turfs()
 	. = list()
 	for (var/turf/T in contents)
@@ -99,6 +100,7 @@
 	L.lastarea = newarea
 	play_ambience(L, override_ambience)
 
+/// Plays this area's ambience to L, restarting it if override is set.
 /area/proc/play_ambience(var/mob/living/L, var/override = FALSE)
 
 	// Ambience goes down here -- make sure to list each area separately for ease of adding things in later, thanks! Note: areas adjacent to each other should have the same sounds to prevent cutoff when possible.- LastyScratch
@@ -149,12 +151,14 @@
 		S.environment = 22
 		L << S
 
+/// Stops the ambient sound for a mob or client.
 /proc/stop_ambience(var/mob_or_client)
 	var/client/C = isclient(mob_or_client) ? mob_or_client : mob_or_client:client
 	if (C)
 		C.ambience_playing = null
 	mob_or_client << sound(null, channel = SOUND_CHANNEL_AMBIENCE)
 
+/// Called when mob falls in an area without gravity. Stuns and hurts unprotected humans.
 /area/proc/thunk(mob)
 	if (istype(mob,/mob/living/human/))
 		var/mob/living/human/H = mob
@@ -169,9 +173,11 @@
 			H.AdjustWeakened(1)
 		to_chat(mob, "<span class='notice'>The sudden appearance of gravity makes you fall to the floor!</span>")
 
+/// Returns whether this area has gravity.
 /area/proc/has_gravity()
 	return has_gravity
 
+/// Called when mob is in an area with no air. Stuns and burns humans without protective gear.
 /area/proc/no_air(mob)
 	if (istype(mob,/mob/living/human/))
 		var/mob/living/human/H = mob
@@ -204,6 +210,7 @@
 					H.emote("choke")
 					to_chat(mob, "<span class='notice'>You gasp and shudder as the void boils you alive!!</span>")
 
+/// Applies artillery damage loss to this area's artillery integrity. Returns TRUE when it has run out.
 /area/proc/arty_act(loss)
 	if (prob(25))
 		artillery_integrity -= loss * 1.33
@@ -215,6 +222,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns whether atom AT on turf T has gravity. Always TRUE.
 /proc/has_gravity(atom/AT, turf/T)
 	return TRUE
 

@@ -1,6 +1,7 @@
 // A completely inert draught editor, rendered with ordinary browser links.
 #define CONTRAPTION_WINDOW "contraption_designer"
 
+/// Returns the list of open contraption designers.
 /proc/contraption_designers()
 	var/static/list/open = list()
 	return open
@@ -52,13 +53,16 @@
 		plan = null
 	return ..()
 
+/// Returns TRUE when H is the drawer who may edit this contraption plan.
 /datum/contraption_designer/proc/can_edit(mob/living/human/H)
 	return H == drawer && connection && H.client == connection && connection.mob == H && contraption_designers()[H] == src && ship_designer_can_draw(H, sheet) && (H.get_active_hand() == sheet || H.get_inactive_hand() == sheet) && sheet.draught_code == paper_code && !persistence_admission_changed(admission)
 
 // All passed action/detail values used by this helper are server-generated.
+/// Returns a link that sends action with detail back to this designer window.
 /datum/contraption_designer/proc/action_link(action, label, detail = "")
 	return "<a href='?src=\ref[src];contraption=[action];detail=[detail]'>[html_encode(label)]</a>"
 
+/// Builds the HTML of the contraption designer window.
 /datum/contraption_designer/proc/render()
 	var/list/parts = contraption_plan_parts()
 	var/list/help = design_part_help_for("contraption_plan")
@@ -214,6 +218,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 			return
 	render()
 
+/// Applies the current tool to cell on the plan, such as placing, tying or erasing.
 /datum/contraption_designer/proc/work_cell(cell)
 	switch (tool)
 		if ("erase")

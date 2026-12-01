@@ -305,29 +305,35 @@ var/global/list/train_raid_loot_pads = list()
 	title = capitalize(crew_id)
 	mode = M
 
+/// Returns the lives left for the raider with key, or the default per raider.
 /datum/train_raid_crew/proc/lives_of(key)
 	return isnull(lives[key]) ? mode.lives_per_raider : lives[key]
 
+/// Returns the living crew members of this shuttle.
 /datum/train_raid_crew/proc/members()
 	var/list/result = list()
 	for (var/mob/living/human/H in player_list)
 		if (H.train_raid_crew == id && H.stat != DEAD && H.loc) result += H
 	return result
 
+/// Returns TRUE when A is aboard this crew's shuttle.
 /datum/train_raid_crew/proc/aboard(atom/A)
 	var/area/AR = get_area(A)
 	return istype(AR, text2path("/area/train_raid/shuttle/[id]"))
 
+/// Returns the crew members currently aboard the shuttle.
 /datum/train_raid_crew/proc/members_aboard()
 	var/list/result = list()
 	for (var/mob/living/human/H in members())
 		if (aboard(H)) result += H
 	return result
 
+/// Returns the turfs where this crew's stores appear.
 /datum/train_raid_crew/proc/store_turfs()
 	var/list/turfs = latejoin_turfs["TrainStores[title]"]
 	return islist(turfs) ? turfs : list()
 
+/// Returns text describing the shuttle's current state, speed and timers.
 /datum/train_raid_crew/proc/status_text()
 	switch (state)
 		if (TRAIN_RAID_DOCKED)
@@ -343,11 +349,13 @@ var/global/list/train_raid_loot_pads = list()
 	if (world.time < next_recall) return "The shuttle is away and can be recalled in [max(0, round((next_recall - world.time) / (1 MINUTE)))] minute(s)."
 	return "The shuttle is away. Use a shuttle beacon on the Hauler to recall it."
 
+/// Sends message to every member of the crew.
 /datum/train_raid_crew/proc/announce(message)
 	for (var/mob/living/human/H in members())
 		to_chat(H, SPAN_NOTICE("<b>[title] shuttle:</b> [message]"))
 
 // Update by elapsed time, not by how often the map ticker is called.
+/// Updates the shuttle's approach speed, taking over automatically after the manual delay.
 /datum/train_raid_crew/proc/update_approach()
 	var/now = world.time
 	// Split the elapsed time at the automatic takeover, so none of the
@@ -365,15 +373,18 @@ var/global/list/train_raid_loot_pads = list()
 	else
 		speed_matched_since = null
 
+/// Moves the shuttle speed toward its target up to the time until, limited by acceleration.
 /datum/train_raid_crew/proc/advance_approach_speed(until)
 	if (until <= speed_updated_at) return
 	var/change = (until - speed_updated_at) / (1 SECOND) * TRAIN_RAID_SHUTTLE_ACCEL
 	speed_updated_at = until
 	shuttle_speed += clamp(shuttle_target - shuttle_speed, -change, change)
 
+/// Returns TRUE when the shuttle speed is within tolerance of the hauler speed.
 /datum/train_raid_crew/proc/speed_matches()
 	return abs(shuttle_speed - TRAIN_RAID_HAULER_SPEED) <= TRAIN_RAID_MATCH_TOLERANCE
 
+/// Sets the shuttle's target approach speed. Returns FALSE if it cannot be changed now.
 /datum/train_raid_crew/proc/set_approach_speed(speed)
 	if (mode.game_over || state != TRAIN_RAID_INBOUND || !isnum(speed))
 		return FALSE
@@ -388,12 +399,15 @@ var/global/list/train_raid_loot_pads = list()
 	return TRUE
 
 // Match time does not count as time available to cross the gangway.
+/// Returns TRUE when there is enough round time left at time at for boarding.
 /datum/train_raid_crew/proc/boarding_time_available(at)
 	return mode.round_deadline - at >= TRAIN_RAID_MIN_BOARDING_TIME
 
+/// Returns TRUE when the shuttle is matched with the hauler and can dock.
 /datum/train_raid_crew/proc/boarding_ready()
 	return state == TRAIN_RAID_INBOUND && boarding_time_available(world.time) && world.time >= state_until && shuttle_target == TRAIN_RAID_HAULER_SPEED && speed_matches() && !isnull(speed_matched_since) && world.time - speed_matched_since >= TRAIN_RAID_MATCH_TIME
 
+/// Advances the shuttle state machine by one tick.
 /datum/train_raid_crew/proc/tick()
 	switch (state)
 		if (TRAIN_RAID_INBOUND)
@@ -419,10 +433,12 @@ var/global/list/train_raid_loot_pads = list()
 				bridge_warning = 1
 				announce("Bridges retract in [ceil(remaining / (1 SECOND))] seconds. Make for the gangways.")
 
+/// Extends or retracts this crew's boarding bridges.
 /datum/train_raid_crew/proc/set_bridges(extended)
 	for (var/obj/structure/train_raid_bridge/B in train_raid_bridges)
 		if (B.crew == id) B.set_extended(extended)
 
+/// Docks the shuttle until the given time. Returns FALSE if docking is not allowed.
 /datum/train_raid_crew/proc/dock(until, initial = FALSE)
 	if (mode.game_over || (!initial && !boarding_ready()))
 		return FALSE
@@ -435,6 +451,7 @@ var/global/list/train_raid_loot_pads = list()
 	if (!initial) announce("The shuttle has matched the Hauler's speed. Its bridges are out for [ceil((state_until - world.time) / (1 SECOND))] seconds; be aboard when they retract.")
 	return TRUE
 
+/// Sends a docked shuttle away, retracting its bridges. Returns FALSE if it is not docked.
 /datum/train_raid_crew/proc/depart()
 	if (mode.game_over || state != TRAIN_RAID_DOCKED)
 		return FALSE
@@ -452,6 +469,7 @@ var/global/list/train_raid_loot_pads = list()
 		if (!(H in aboard) && mode.on_hauler(H)) to_chat(H, SPAN_WARNING("You stayed on the Hauler. Use your shuttle beacon to call the shuttle back once it is clear."))
 	return TRUE
 
+/// Recalls the shuttle on behalf of H. Returns TRUE if the recall started.
 /datum/train_raid_crew/proc/recall(mob/living/human/H)
 	if (mode.game_over) return FALSE
 	if (state == TRAIN_RAID_DOCKED)
@@ -485,6 +503,7 @@ var/global/list/train_raid_loot_pads = list()
 	announce("[H.real_name] has recalled the shuttle. It draws alongside in about [round(mode.recall_travel / (1 MINUTE))] minute(s). The bridges extend after it holds a speed match. Fuel left: [fuel].")
 	return TRUE
 
+/// Departs the docked shuttle immediately on H's order. Returns TRUE on success.
 /datum/train_raid_crew/proc/depart_now(mob/living/human/H)
 	if (mode.game_over || state != TRAIN_RAID_DOCKED || !speed_matches())
 		to_chat(H, status_text())
@@ -492,6 +511,7 @@ var/global/list/train_raid_loot_pads = list()
 	announce("[H.real_name] ordered the shuttle to depart.")
 	return depart()
 
+/// Lets H claim bed B for their raider key. Returns TRUE on success.
 /datum/train_raid_crew/proc/claim_bed(mob/living/human/H, obj/structure/bed/train_raid/B)
 	var/key = mode.raider_key(H)
 	if (!key) return FALSE
@@ -513,10 +533,12 @@ var/global/list/train_raid_loot_pads = list()
 	to_chat(H, SPAN_NOTICE("You claim this bed. While you have lives left you will return beside it."))
 	return TRUE
 
+/// Releases any claim on bed B.
 /datum/train_raid_crew/proc/release_bed(obj/structure/bed/train_raid/B)
 	for (var/key in beds.Copy())
 		if (beds[key] == B) beds -= key
 
+/// Returns the turf next to the bed claimed by key, or null if the bed is gone.
 /datum/train_raid_crew/proc/bed_turf(key)
 	var/obj/structure/bed/train_raid/B = beds[key]
 	if (!B || QDELETED(B) || !isturf(B.loc))
@@ -536,6 +558,7 @@ var/global/list/train_raid_loot_pads = list()
 			if (!blocked) return T
 	return null
 
+/// Returns the total value of the goods secured aboard the shuttle.
 /datum/train_raid_crew/proc/secured_value()
 	var/total = 0
 	for (var/area/A in world)
@@ -589,6 +612,7 @@ var/global/list/train_raid_loot_pads = list()
 	if (istype(M)) M.register(H, crew)
 	return TRUE
 
+/// Death hook that tells the train raid mode a raider has died.
 /hook/death/proc/train_raid_death(mob/living/human/H, gibbed)
 	var/obj/map_metadata/train_raid/M = map
 	if (istype(M) && istype(H)) M.raider_died(H)

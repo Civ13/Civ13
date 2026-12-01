@@ -154,6 +154,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 			if (copytext(hud.icon_state,1,4) == "hud")
 				client.images.Remove(hud)
 
+/// Turns this mob's player into a ghost, optionally able to re-enter the old body. Returns the new ghost.
 /mob/proc/ghostize(var/can_reenter_corpse = TRUE)
 	// don't create bad ghosts - Kachnov
 	if (!client)
@@ -191,6 +192,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 /mob/observer/ghost/can_use_hands()	return FALSE
 /mob/observer/ghost/is_active()		return FALSE
 
+/// Ghost verb that returns the player to their own body, if they still have one.
 /mob/observer/ghost/verb/reenter_corpse()
 	set category = "Ghost"
 	set name = "Re-enter Corpse"
@@ -224,6 +226,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 	return TRUE
 
+/// Ghost verb that follows the chosen mob around.
 /mob/observer/ghost/verb/follow(input in observer_targets_for(usr)+"Cancel")
 	set category = "Ghost"
 	set name = "Haunt"
@@ -234,6 +237,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 		if (mobs[input])
 			ManualFollow(mobs[input])
 
+/// Ghost verb that hides or shows this ghost's sprite.
 /mob/observer/ghost/verb/toggle_visibility()
 	set category = "Ghost"
 	set name = "Toggle Visibility"
@@ -247,6 +251,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 		to_chat(src, "<span class = 'good'>You are now invisible.</span>")
 
 // This is the ghost's follow verb with an argument
+/// Makes this ghost follow target, moving and turning with it.
 /mob/observer/ghost/proc/ManualFollow(var/atom/movable/target)
 	if (!target || target == following || target == src)
 		return
@@ -260,6 +265,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	to_chat(src, "<span class='notice'>Now following \the [following].</span>")
 	move_to_turf(following, following.loc, following.loc)
 
+/// Stops this ghost following what it is following.
 /mob/observer/ghost/proc/stop_following()
 	if(following)
 		to_chat(src, "<span class='notice'>No longer following \the [following]</span>")
@@ -268,6 +274,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 		GLOB.destroyed_event.unregister(following, src)
 		following = null
 
+/// Ghost verb that teleports to the chosen mob.
 /mob/observer/ghost/verb/jumptomob(target in observer_targets_for(usr) + "Cancel") //Moves the ghost instead of just changing the ghosts's eye -Nodrak
 	set category = "Ghost"
 	set name = "Jump to Mob"
@@ -300,6 +307,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 /mob/observer/ghost/Post_Incorpmove()
 	stop_following()
 
+/// Tries to take over animal M, if the server allows ghosts to possess animals. Returns TRUE on success.
 /mob/observer/ghost/proc/try_possession(var/mob/living/M)
 	if (!config.ghosts_can_possess_animals)
 		to_chat(usr, "<span class='warning'>Ghosts are not permitted to possess animals.</span>")
@@ -311,12 +319,14 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 /mob/observer/ghost/canface()
 	return TRUE
 
+/// Returns TRUE when this mob can interact with things as an admin. Always FALSE by default.
 /mob/proc/can_admin_interact()
 	return FALSE
 
 /mob/observer/ghost/can_admin_interact()
 	return check_rights(R_ADMIN, FALSE, src)
 
+/// Ghost verb that toggles seeing things only ghosts can see.
 /mob/observer/ghost/verb/toggle_ghostsee()
 	set name = "Toggle Ghost Vision"
 	set desc = "Toggles your ability to see things only ghosts can see, like other ghosts"
@@ -325,6 +335,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	updateghostsight()
 	to_chat(usr, "You [(ghostvision?"now":"no longer")] have ghost vision.")
 
+/// Ghost verb that toggles hearing animal noises from everywhere or only nearby.
 /mob/observer/ghost/verb/toggle_animal_noises()
 	set name = "Toggle Animal Noises"
 	set desc = "Hear animal noises from everywhere, or only from animals near you"
@@ -335,6 +346,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	set_preference("CHAT_GHOSTANIMALS", hear_all)
 	to_chat(src, "You now hear animal noises [hear_all ? "from everywhere" : "only from animals near you"].")
 
+/// Ghost verb that toggles seeing in the dark.
 /mob/observer/ghost/verb/toggle_darkness()
 	set name = "Toggle Darkness"
 	set category = "Ghost"
@@ -347,6 +359,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	seedarkness = !(seedarkness)
 	updateghostsight()
 
+/// Updates this ghost's sight and darkness settings to match its current vision options.
 /mob/observer/ghost/proc/updateghostsight()
 	if (client && client.admin_player_view)
 		return
@@ -368,6 +381,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	update_lighting_plane()
 	updateghostimages()
 
+/// Updates the extra images this ghost sees, depending on its darkness and vision settings.
 /mob/observer/ghost/proc/updateghostimages()
 	if (!client)
 		return
@@ -397,6 +411,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 	return TRUE
 
+/// Returns extra link text shown to ghosts for this atom. Nothing by default.
 /atom/proc/extra_ghost_link()
 	return
 
@@ -407,6 +422,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	if (mind && mind.current)
 		return "|<a href='byond://?src=\ref[ghost];track=\ref[mind.current]'>body</a>"
 
+/// Returns an HTML follow link for target plus any extra ghost link text it provides.
 /proc/ghost_follow_link(var/atom/target, var/atom/ghost)
 	if ((!target) || (!ghost)) return
 	. = "<a href='?src=\ref[ghost];track=\ref[target]'>follow</a>"
@@ -414,6 +430,7 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 
 // Lets a ghost know someone's trying to bring them back, and for them to get into their body.
 // Mostly the same as TG's sans the hud element, since we don't have TG huds.
+/// Tells this ghost they can be revived, with an optional message and sound. Rate limited to once per two minutes.
 /mob/observer/ghost/proc/notify_revive(var/message, var/sound)
 	if((last_revive_notification + 2 MINUTES) > world.time)
 		return

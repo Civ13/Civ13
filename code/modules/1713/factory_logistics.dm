@@ -22,6 +22,7 @@ var/global/list/factory_active_fast_belts = list()
 	color = "#ffd27f"
 	belt_type = /obj/structure/factory_belt/fast
 
+/// Runs one step for every active fast belt.
 /proc/factory_fast_belts_step()
 	if (!factory_active_fast_belts.len)
 		return
@@ -36,12 +37,14 @@ var/global/list/factory_active_fast_belts = list()
 // Internal storage ports, used by train wagons and shopping carts. Automation
 // obeys the same limits as a person filling the storage by hand.
 
+/// Returns the amount of item I that storage S would accept, or 0.
 /proc/factory_storage_accepts(obj/item/weapon/storage/S, obj/item/I)
 	usr = null // automation never acts for whoever last clicked
 	if (!S || QDELETED(S) || !factory_movable_item(I) || I.loc == S)
 		return 0
 	return S.can_be_inserted(I, TRUE) ? factory_item_amount(I) : 0
 
+/// Inserts item I into storage S. Returns the amount inserted, or 0.
 /proc/factory_storage_insert(obj/item/weapon/storage/S, obj/item/I)
 	var/amount = factory_storage_accepts(S, I)
 	if (amount <= 0 || !S.handle_item_insertion(I, TRUE))
@@ -49,6 +52,7 @@ var/global/list/factory_active_fast_belts = list()
 	factory_storage_refresh(S)
 	return amount
 
+/// Returns an item in storage S that matches filter_type and can be moved by automation, or null.
 /proc/factory_storage_offer(obj/item/weapon/storage/S, filter_type)
 	if (!S || QDELETED(S))
 		return null
@@ -57,6 +61,7 @@ var/global/list/factory_active_fast_belts = list()
 			return I
 	return null
 
+/// Moves item I out of storage S to destination. Returns TRUE on success.
 /proc/factory_storage_take(obj/item/weapon/storage/S, obj/item/I, atom/destination)
 	usr = null
 	if (!S || !destination || I.loc != S || !factory_movable_item(I))
@@ -67,6 +72,7 @@ var/global/list/factory_active_fast_belts = list()
 	return TRUE
 
 // People looking into the storage see what automation changed.
+/// Refreshes the icon of storage S's holder and the views of nearby mobs that have it open.
 /proc/factory_storage_refresh(obj/item/weapon/storage/S)
 	var/obj/holder = S.loc
 	if (istype(holder))

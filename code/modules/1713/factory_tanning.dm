@@ -20,9 +20,11 @@
 var/global/list/factory_active_tanning_drums = list()
 
 // Hide stages that still need washing before they are tanned.
+/// Returns TRUE when a hide of this path must be washed in a tanning drum first.
 /proc/tanning_drum_needs_wash(path)
 	return ispath(path, /obj/item/stack/material/pelt) || ispath(path, /obj/item/stack/material/rawhide) || ispath(path, /obj/item/stack/material/hairlesshide)
 
+/// Returns TRUE when path is any hide a tanning drum can process.
 /proc/tanning_drum_hide_type(path)
 	return tanning_drum_needs_wash(path) || ispath(path, /obj/item/stack/material/wethide) || ispath(path, /obj/item/stack/material/dryhide)
 
@@ -353,6 +355,7 @@ var/global/list/factory_active_tanning_drums = list()
 		update_icon()
 	return TRUE
 
+/// Advances every active tanning drum by one step.
 /proc/factory_tanning_drums_step()
 	for (var/obj/structure/tanning_drum/D in factory_active_tanning_drums.Copy())
 		if (QDELETED(D))

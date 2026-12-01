@@ -5,6 +5,7 @@
 // Categories in display order. pick_one: its traits exclude one another, so
 // the picker offers them as one choice and swaps instead of refusing.
 var/global/list/trait_categories = trait_categories_table()
+/// Returns the table of trait categories shown in character setup.
 /proc/trait_categories_table()
 	return list(
 	list("id" = "playstyle", "title" = "Playstyle", "note" = "A way of playing. Each has its own strength and its own price.", "pick_one" = TRUE),
@@ -19,6 +20,7 @@ var/global/list/trait_categories = trait_categories_table()
 
 // Names may be listed before their trait exists; only traits in trait_list are shown.
 var/global/list/trait_category_members = trait_category_members_table()
+/// Returns the table listing which traits belong to each category.
 /proc/trait_category_members_table()
 	return list(
 	"playstyle" = list("Recluse Scholar", "Menacing", "Hardened Fighter", "Quartermaster", "Green Thumb", "Tinkerer", "Wanderer", "Rallying Voice"),
@@ -35,6 +37,7 @@ var/global/list/trait_notes = list()
 
 var/global/list/trait_category_lookup = null
 
+/// Returns the category id that trait_name belongs to.
 /proc/trait_category_id(trait_name)
 	if (!trait_category_lookup)
 		trait_category_lookup = list()
@@ -47,5 +50,6 @@ var/global/list/trait_category_lookup = null
 // Why character setup may not add (adding = TRUE) or drop this trait right
 // now, as a short line for the player, or null when it may. A trait with a
 // waiting time between changes overrides this.
+/// Hook that returns a reason a trait change is blocked, or null. Returns null by default.
 /datum/preferences/proc/trait_change_block(trait_name, adding)
 	return null

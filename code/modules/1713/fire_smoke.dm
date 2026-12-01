@@ -58,6 +58,7 @@
 		los_invalidate(src, TRUE)
 
 // Thicken the smoke on a tile, making it there if needed.
+/// Adds amount of smoke to turf T, thickening existing smoke. Returns the smoke, or null if it cannot be placed.
 /proc/add_fire_smoke(turf/T, amount = 1)
 	if (!T || T.density || amount <= 0)
 		return null
@@ -67,12 +68,14 @@
 		return QDELETED(S) ? null : S
 	return new /obj/effect/fire_smoke(T, amount)
 
+/// Returns the smoke thickness on turf T, or 0.
 /proc/fire_smoke_at(turf/T)
 	var/obj/effect/fire_smoke/S = T ? locate(/obj/effect/fire_smoke) in T : null
 	return S ? S.thickness : 0
 
 // How smoke may pass from one tile to the next: 2 freely, 1 leaking (an
 // ordinary shut door), 0 not at all (walls, shut windows, rated fire doors).
+/// Returns how easily smoke passes from one turf to turf T, 0 if blocked.
 /proc/fire_smoke_passage(turf/from, turf/T)
 	if (!T || T.density)
 		return 0
@@ -132,6 +135,7 @@
 	if (QDELETED(src))
 		return PROCESS_KILL
 
+/// Applies the effects of breathing smoke of the given thickness to H, unless they wear a gas mask.
 /proc/fire_smoke_breathe(mob/living/human/H, thickness)
 	if (!H || H.stat == DEAD || thickness < 2)
 		return

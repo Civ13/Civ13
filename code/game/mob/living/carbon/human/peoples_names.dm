@@ -12,6 +12,7 @@
 
 // The tongue a split people will speak: what most of the nation's members of
 // the parent people speak natively now (a daughter language counts).
+/// Returns the mother tongue most common among living nation members of the parent people, defaulting to the parent people language.
 /proc/people_split_tongue(nation, datum/origin/parent)
 	var/list/tongues = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -26,12 +27,14 @@
 			. = lname
 
 // The larger of a blend's two peoples in the nation, whose tongue the blend speaks.
+/// Returns whichever of the pair of peoples has more members in nation.
 /proc/people_blend_larger(nation, list/pair)
 	var/list/result = people_nation_mix(nation)
 	var/list/mix = result[1]
 	return (mix[pair[2]] || 0) > (mix[pair[1]] || 0) ? pair[2] : pair[1]
 
 // The tongue a waiting people would speak, or null.
+/// Returns the language a pending people at key would take its name from, or null.
 /proc/people_pending_tongue(key)
 	var/list/parts = people_community_parts(key)
 	if (!parts)
@@ -45,6 +48,7 @@
 
 // What the land a nation lives in is called in a name, from the climate most
 // of its members stand in.
+/// Returns a name meaning for a nation drawn from the climates its members live in.
 /proc/people_place_meaning(nation)
 	var/list/climates = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -76,6 +80,7 @@
 			return "the people of the deep forest"
 	return "the people of the homeland"
 
+/// Returns a name meaning chosen from a fixed set of traits by seed.
 /proc/people_trait_meaning(seed)
 	switch (seed % 8)
 		if (0)
@@ -96,6 +101,7 @@
 
 // The eldest living member of the nation, whose children the people may call
 // themselves. Only the first name is used.
+/// Returns a name meaning drawn from the eldest living member of nation.
 /proc/people_ancestor_meaning(nation)
 	var/mob/living/human/eldest = null
 	for (var/mob/living/human/H in human_mob_list)
@@ -112,6 +118,7 @@
 	return "the children of [first]"
 
 // The meanings a waiting people's name can carry, in the order they are offered.
+/// Returns the possible meanings for the name of the people pending at key.
 /proc/people_name_meanings(key)
 	var/list/parts = people_community_parts(key)
 	if (!parts)
@@ -123,6 +130,7 @@
 
 // One word of a tongue for a meaning: two or three of its syllables, chosen by
 // the meaning, so the same meaning always sounds alike in the same tongue.
+/// Returns a word in the named language for meaning, built from its syllables, or null.
 /proc/people_word(language_name, meaning, attempt = 0)
 	var/datum/language/L = all_languages[language_name]
 	if (!L || !islist(L.syllables))
@@ -147,6 +155,7 @@
 	return uppertext(copytext(word, 1, 2)) + copytext(word, 2)
 
 // Only the plain letters of a syllable, lower case.
+/// Returns text reduced to its lowercase letters.
 /proc/people_word_letters(text)
 	. = ""
 	text = lowertext("[text]")
@@ -157,6 +166,7 @@
 
 // Name suggestions for a waiting people: name = meaning. Every name passes
 // people_name_problem. round asks for other words for the same meanings.
+/// Returns suggested names, with their meanings, for the people pending at key.
 /proc/people_name_suggestions(key, round = 0)
 	var/list/suggestions = list()
 	var/tongue = people_pending_tongue(key)
@@ -174,6 +184,7 @@
 
 // The leader picks a name for a waiting people from the suggestions, or asks
 // for others. Returns list(name, meaning), or null if they stopped.
+/// Asks this human to pick or enter a name for the people pending at key, offering suggestions.
 /mob/living/human/proc/choose_people_name(key, question)
 	while (TRUE)
 		var/list/suggestions = people_name_suggestions(key, people_name_round)

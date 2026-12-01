@@ -36,6 +36,7 @@
 			respond_to_attack(user)
 	return ..()
 
+/// Makes the vendor speak a line when a human attacks it.
 /mob/living/simple_animal/npc_vendor/proc/respond_to_attack(mob/living/user)
 	if (stat || !user || !ishuman(user) || user.stat)
 		return
@@ -61,6 +62,7 @@
 	show_shop(H)
 
 // Opens the shop, or says why this customer is turned away.
+/// Opens the shop window for H, or tells them why the vendor refuses.
 /mob/living/simple_animal/npc_vendor/proc/show_shop(mob/living/human/H)
 	var/refusal = shop_refusal(H)
 	if (!isnull(refusal))
@@ -72,22 +74,27 @@
 	ui_interact(H)
 
 // Why this customer cannot trade right now: text to say, "" to stay silent, null to trade.
+/// Returns a refusal message when this vendor will not trade with H, or an empty string to allow it. Overridden by subtypes.
 /mob/living/simple_animal/npc_vendor/proc/shop_refusal(mob/living/human/H)
 	return ""
 
 // Anything said or done when the shop opens, beyond showing it.
+/// Hook run when H opens the shop to greet them. Does nothing by default.
 /mob/living/simple_animal/npc_vendor/proc/shop_greeting(mob/living/human/H)
 	return
 
 // The shop's panel_section() list for this customer.
+/// Returns the shop sections shown to H. Empty by default and overridden by subtypes.
 /mob/living/simple_animal/npc_vendor/proc/shop_sections(mob/living/human/H)
 	return list()
 
 // One press of a shop button; href_list names the action and its value.
+/// Hook for handling shop window actions from H. Does nothing by default.
 /mob/living/simple_animal/npc_vendor/proc/shop_act(mob/living/human/H, list/href_list)
 	return
 
 // The money stack in either hand, active hand first.
+/// Returns the money stack H holds in either hand, or null.
 /mob/living/simple_animal/npc_vendor/proc/held_money(mob/living/human/H)
 	if (istype(H.get_active_hand(), /obj/item/stack/money))
 		return H.get_active_hand()
@@ -275,6 +282,7 @@
 	return null
 
 // Keep what the panel promises and what checkout pays on the same price calculation.
+/// Returns the price in dollars for a sale of sale_kind, adjusted by the faction's reputation.
 /mob/living/simple_animal/npc_vendor/biker/proc/sale_price_dollars(sale_kind, faction_reputation)
 	switch (sale_kind)
 		if ("meth")
@@ -285,6 +293,7 @@
 			return (buying_price2 + max(faction_reputation, 0)) * 20
 	return 0
 
+/// Pays H for a sale of sale_kind in dollars and places the money in their hands.
 /mob/living/simple_animal/npc_vendor/biker/proc/pay_sale(mob/living/human/H, sale_kind)
 	var/obj/item/stack/money/dollar/D = new /obj/item/stack/money/dollar(null)
 	D.amount = sale_price_dollars(sale_kind, reputation[H.civilization]) * STREET_VENDOR_UNITS_PER_DOLLAR / D.value

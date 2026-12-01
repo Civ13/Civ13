@@ -20,15 +20,18 @@
 	var/order = 100
 	var/list/prompts = list()
 
+/// Returns TRUE when this product handler applies to recipe R. Overridden by subtypes.
 /datum/craft_product/proc/matches(datum/stack_recipe/R)
 	return FALSE
 
 // Turn collected answers into the fields produce_recipe() reads.
+/// Hook called when crafting finishes with the chosen options. Does nothing by default.
 /datum/craft_product/proc/finish(list/chosen, datum/stack_recipe/R)
 	return
 
 var/global/list/craft_products = null
 
+/// Returns the cached list of craft product handlers, sorted by order.
 /proc/craft_product_list()
 	if (!craft_products)
 		var/list/products = list()
@@ -44,6 +47,7 @@ var/global/list/craft_products = null
 		craft_products = products
 	return craft_products
 
+/// Returns the product handler that matches recipe R, or null.
 /proc/craft_product_for(datum/stack_recipe/R)
 	if (!R)
 		return null
@@ -52,6 +56,7 @@ var/global/list/craft_products = null
 			return P
 	return null
 
+/// Returns text with recipe placeholders such as the title and material filled in for H.
 /proc/craft_product_text(text, datum/stack_recipe/R, mob/living/human/H)
 	if (!istext(text))
 		return text
@@ -61,6 +66,7 @@ var/global/list/craft_products = null
 		text = replacetext(text, "%religion%", H ? "[H.religion]" : "")
 	return text
 
+/// Returns the list of custom companies H is allowed to operate for.
 /proc/craft_product_companies(mob/living/human/H)
 	var/list/found = list()
 	if (!H || !map)
@@ -71,6 +77,7 @@ var/global/list/craft_products = null
 	return found
 
 // One answer, from options when given there, otherwise asked. Returns null to stop the build.
+/// Asks user one product prompt for recipe R and returns their answer, or null if cancelled.
 /proc/craft_product_answer(mob/user, list/prompt, datum/stack_recipe/R, list/options)
 	var/mob/living/human/H = user
 	var/field = prompt["field"]
@@ -114,6 +121,7 @@ var/global/list/craft_products = null
 
 // Every answer this recipe needs, or null when the builder cancelled. A recipe
 // without a declared product returns an empty list.
+/// Asks user every product prompt for recipe R and returns the chosen options list.
 /proc/craft_product_options(mob/user, datum/stack_recipe/R, list/options = null)
 	var/list/chosen = list()
 	var/datum/craft_product/P = craft_product_for(R)

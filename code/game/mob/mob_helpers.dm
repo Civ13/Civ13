@@ -1,8 +1,10 @@
+/// Fades the client's screen colour to this mob's current screen colour over time ticks.
 /mob/proc/update_client_colour(var/time = 10) //Update the mob's client.color with an animation the specified time in length_char.
 	if(!client) //No client_colour without client. If the player logs back in they'll be back through here anyway.
 		return
 	client.colour_transition(get_screen_colour(), time = time) //Get the colour matrix we're going to transition to depending on relevance (magic glasses first, eyes second).
 
+/// Returns the colour matrix that should tint this mob's screen. Overridden by subtypes.
 /mob/proc/get_screen_colour()
 
 /mob/living/get_screen_colour() //Fetch the colour matrix from wherever (e.g. eyes) so it can be compared to client.color.
@@ -19,9 +21,11 @@
 							newcolor1, newcolor1, newcolor2)
 	return colour_matrix
 
+/// Animates this client's screen colour to colour_to over time ticks. With no colour it resets to default.
 /client/proc/colour_transition(var/list/colour_to = null, var/time = 10) //Call this with no parameters to reset to default.
 	animate(src, color=colour_to, time=time, easing=SINE_EASING)
 
+/// Returns TRUE when A is a living mob of small size.
 /proc/issmall(A)
 	if (A && istype(A, /mob/living))
 		var/mob/living/L = A
@@ -32,6 +36,7 @@
 proc/hasorgans(A) // Fucking really??
 	return ishuman(A)
 
+/// Returns TRUE when user holds admin rights.
 /proc/is_admin(var/mob/user)
 	return check_rights(R_ADMIN, FALSE, user) != FALSE
 
@@ -52,6 +57,7 @@ var/list/global/organ_rel_size = list(
 	"r_foot" = 10,
 )
 
+/// Returns the body zone to use for zone, mapping eyes and mouth to head and empty to chest.
 /proc/check_zone(zone)
 	if (!zone)	return "chest"
 	switch(zone)
@@ -92,6 +98,7 @@ var/list/global/organ_rel_size = list(
 // May return null if missed
 // miss_chance_mod may be negative.
 
+/// Returns the zone actually hit when aiming at zone, which may change based on miss_chance. Prone or restrained targets are never missed in melee.
 /proc/get_zone_with_miss_chance(zone, var/mob/target, var/miss_chance = 0, var/ranged_attack=0)
 
 	zone = check_zone(zone)
@@ -111,6 +118,7 @@ var/list/global/organ_rel_size = list(
 	return zone
 
 
+/// Returns text n with a percentage pr of its letters replaced by asterisks.
 /proc/stars(n, pr)
 	if (pr == null)
 		pr = 25
@@ -162,6 +170,7 @@ proc/slur(phrase)
 		newphrase+="[newletter]";counter-=1
 	return html_encode(newphrase)
 
+/// Returns text n with some letters randomly repeated to imitate stuttering.
 /proc/stutter(n)
 	var/te = html_decode(n)
 	var/t = ""//placed before the message. Not really sure what it's for.
@@ -185,6 +194,7 @@ proc/slur(phrase)
 		p++//for each letter p is increased to find where the next letter will be.
 	return sanitize(t)
 
+/// Returns message with letters swapped to imitate a lisp, each swap applied with a probability of intensity percent.
 /proc/lisp(message, intensity=100) //Intensity = how hard will the dude be lisped
 	message = prob(intensity) ? replacetext(message, "f", "ph") : message
 	message = prob(intensity) ? replacetext(message, "t", "ph") : message
@@ -213,6 +223,7 @@ proc/Gibberish(t, p)//t is the inputted message, and any value higher than 70 fo
 	return returntext
 
 
+/// Returns text n with letters randomly repeated, like stutter but allowing more than one repeat.
 /proc/ninjaspeak(n)
 /*
 The difference with stutter is that this proc can stutter more than TRUE letter
@@ -242,6 +253,7 @@ It's fairly easy to fix if dealing with single letters but not so much with comp
 	return sanitize(t)
 
 
+/// Shakes the screen of mob M for duration ticks at the given strength.
 /proc/shake_camera(mob/M, duration, strength=1)
 	if (!M || !M.client || M.shakecamera || M.stat || isEye(M))
 		return
@@ -262,6 +274,7 @@ It's fairly easy to fix if dealing with single letters but not so much with comp
 			M.shakecamera = FALSE
 
 
+/// Returns TRUE when this mob is holding something, or with full_body also wearing a back item or mask.
 /mob/proc/abiotic(var/full_body = FALSE)
 	if (full_body && ((l_hand && !( l_hand.abstract )) || (r_hand && !( r_hand.abstract )) || (back || wear_mask)))
 		return TRUE
@@ -273,6 +286,7 @@ It's fairly easy to fix if dealing with single letters but not so much with comp
 
 ///converts intent-strings into numbers and back
 var/list/intents = list(I_HELP,I_DISARM,I_GRAB,I_HARM)
+/// Converts an intent name to a number (help 0, disarm 1, grab 2, harm 3), or the reverse for a number.
 /proc/intent_numeric(argument)
 	if (istext(argument))
 		switch(argument)
@@ -337,6 +351,7 @@ proc/is_blind(A)
 			to_chat(M, CHAT_TYPED(CHAT_DEAD, create_text_tag("dead", "DEAD:", M.client) + "<span style='color: #8657C5'> [lname][follow][message]</span>"))
 
 //Announces that a ghost has joined/left, mainly for use with wizards
+/// Announces to ghosts that O joined or left the ghost list, optionally with a custom message.
 /proc/announce_ghost_joinleave(O, var/joined_ghosts = TRUE, var/message = "")
 	var/client/C
 	//Accept any type, sort what we want here
@@ -375,12 +390,15 @@ proc/is_blind(A)
 /mob/proc/is_client_active(var/active = TRUE)
 	return client && client.inactivity < active MINUTES
 
+/// Returns TRUE when this mob has no client and nothing else controlling it (the player is disconnected).
 /mob/proc/ssd_check()
 	return !client && !teleop && !agent_character_for(src) && !agent_body_awaiting_adoption(src)
 
+/// Returns TRUE when this mob can eat.
 /mob/proc/can_eat()
 	return TRUE
 
+/// Returns TRUE when this mob can be force fed.
 /mob/proc/can_force_feed()
 	return TRUE
 
@@ -394,6 +412,7 @@ proc/is_blind(A)
 	return can_force_feed(feeder, food)
 
 #define SAFE_PERP -50
+/// Returns how much of a threat this mob is for security checks. Dead mobs are safe; otherwise FALSE by default.
 /mob/living/proc/assess_perp(var/obj/access_obj, var/check_access, var/auth_weapons, var/check_records, var/check_arrest)
 	if (stat == DEAD)
 		return SAFE_PERP

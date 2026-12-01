@@ -13,10 +13,12 @@
 
 // What pressing direction (UP or DOWN) would do for user: a short phrase for
 // the button's name, such as "Climb up the ladder", or null when nothing.
+/// Returns the up or down button offer for user in direction. None by default.
 /datum/proc/updown_offer(mob/living/human/user, direction)
 	return null
 
 // Does what updown_offer() offered, or explains why not. TRUE when it acted.
+/// Handles an up or down button press from user in direction. Returns FALSE by default.
 /datum/proc/updown_press(mob/living/human/user, direction)
 	return FALSE
 
@@ -26,16 +28,19 @@
 	return key == "updown_control" || ..()
 
 // Who answers the buttons: the control that took them over, else the body.
+/// Returns the object handling this human's up and down buttons, which is the human unless something else controls them.
 /mob/living/human/proc/updown_handler()
 	if (updown_control && QDELETED(updown_control))
 		updown_control = null
 	return updown_control ? updown_control : src
 
 // Hands the buttons to D (null gives them back) and redraws them at once.
+/// Sets which datum handles up and down presses for this human and refreshes the buttons.
 /mob/living/human/proc/set_updown_control(datum/D)
 	updown_control = D
 	refresh_updown_buttons()
 
+/// Refreshes the go up and go down HUD buttons.
 /mob/living/human/proc/refresh_updown_buttons()
 	for (var/key in list("go up", "go down"))
 		var/obj/screen/updown/B = HUDneed[key]
@@ -43,6 +48,7 @@
 			B.refresh(TRUE)
 
 // Shared by the HUD buttons and the keybindings.
+/// Handles pressing up or down in direction, subject to the click cooldown.
 /mob/living/human/proc/press_updown(direction)
 	if (!canClick())
 		return FALSE
@@ -51,11 +57,13 @@
 	setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	refresh_updown_buttons()
 
+/// Hidden verb for the go up key.
 /mob/living/human/verb/go_up_key()
 	set name = "go-up"
 	set hidden = TRUE
 	press_updown(UP)
 
+/// Hidden verb for the go down key.
 /mob/living/human/verb/go_down_key()
 	set name = "go-down"
 	set hidden = TRUE

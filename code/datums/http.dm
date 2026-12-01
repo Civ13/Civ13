@@ -11,6 +11,7 @@
 
 	var/_raw_response
 
+/// Sets the method, url, body, headers and optional output_file for this request.
 /datum/http_request/proc/prepare(method, url, body = "", list/headers, output_file)
 	if (!length(headers))
 		headers = ""
@@ -23,9 +24,11 @@
 	src.headers = headers
 	src.output_file = output_file
 
+/// Runs the request and waits for the response.
 /datum/http_request/proc/execute_blocking()
 	_raw_response = rustg_http_request_blocking(method, url, body, headers, build_options())
 
+/// Starts the request in the background. Crashes if the request was already used.
 /datum/http_request/proc/begin_async()
 	if (in_progress)
 		CRASH("Attempted to re-use a request object.")
@@ -38,11 +41,13 @@
 	else
 		in_progress = TRUE
 
+/// Returns the encoded options for the request, such as the output file, or null.
 /datum/http_request/proc/build_options()
 	if(output_file)
 		return json_encode(list("output_filename"=output_file,"body_filename"=null))
 	return null
 
+/// Returns TRUE when the background request has finished.
 /datum/http_request/proc/is_complete()
 	if (isnull(id))
 		return TRUE
@@ -59,6 +64,7 @@
 		in_progress = FALSE
 		return TRUE
 
+/// Returns the response of this request as an http_response datum.
 /datum/http_request/proc/into_response()
 	var/datum/http_response/R = new()
 

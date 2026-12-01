@@ -20,11 +20,13 @@
 		filters += filter(type="drop_shadow", x=sun_ambient_shadow_x(), y=-2, size=4, color="#04080FAA")
 
 // Default on; preferences that are not loaded yet keep the usual look.
+/// Returns TRUE when this client has ambient occlusion enabled.
 /client/proc/ambient_occlusion_enabled()
 	if(!prefs)
 		return TRUE
 	return is_preference_enabled(/datum/client_preference/ambient_occlusion)
 
+/// Refreshes the ambient occlusion effect on this client's game world plane.
 /client/proc/refresh_ambient_occlusion()
 	if(!mob || !mob.hud_used)
 		return
@@ -99,6 +101,7 @@
 	#endif
 	#endif
 
+/// Refreshes the lighting plane shown to this mob.
 /mob/proc/update_lighting_plane()
 	if(!client || !hud_used)
 		return

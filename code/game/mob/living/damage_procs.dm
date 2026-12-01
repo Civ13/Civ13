@@ -8,6 +8,7 @@
 	Returns
 	standard FALSE if fail
 */
+/// Applies damage of damagetype to this mob, reduced by blocked. Returns FALSE if nothing was done.
 /mob/living/proc/apply_damage(var/damage = 0,var/damagetype = BRUTE, var/def_zone = null, var/blocked = FALSE, var/used_weapon = null, var/sharp = FALSE, var/edge = FALSE)
 	if (!damage || (blocked >= 2))	return FALSE
 	switch(damagetype)
@@ -28,6 +29,7 @@
 	return TRUE
 
 
+/// Applies several kinds of damage at once to the same zone, reduced by blocked.
 /mob/living/proc/apply_damages(var/brute = FALSE, var/burn = FALSE, var/tox = FALSE, var/oxy = FALSE, var/clone = FALSE, var/halloss = FALSE, var/def_zone = null, var/blocked = FALSE)
 	if (blocked >= 2)	return FALSE
 	if (brute)	apply_damage(brute, BRUTE, def_zone, blocked)
@@ -40,6 +42,7 @@
 
 
 
+/// Applies an effect of effecttype and size effect to this mob, reduced by blocked.
 /mob/living/proc/apply_effect(var/effect = FALSE, var/effecttype = STUN, var/blocked = FALSE, var/check_protection = TRUE)
 	if (!effect || (blocked >= 2))	return FALSE
 	switch(effecttype)
@@ -65,6 +68,7 @@
 	return TRUE
 
 
+/// Applies several effects at once, such as stun and weaken, reduced by blocked.
 /mob/living/proc/apply_effects(var/stun = FALSE, var/weaken = FALSE, var/paralyze = FALSE, var/irradiate = FALSE, var/stutter = FALSE, var/eyeblur = FALSE, var/drowsy = FALSE, var/agony = FALSE, var/blocked = FALSE)
 	if (blocked >= 2)	return FALSE
 	if (stun)		apply_effect(stun, STUN, blocked)
@@ -77,6 +81,7 @@
 	if (agony)		apply_effect(agony, AGONY, blocked)
 	return TRUE
 
+/// Recalculates this mob's health from its damage and updates its state.
 /mob/living/proc/updatehealth()
     if (status_flags & GODMODE)
         health = 100

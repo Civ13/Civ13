@@ -40,6 +40,7 @@
 		button = null
 	return ..()
 
+/// Gives this action to mob T and shows its button, removing it from any previous owner.
 /datum/action/proc/Grant(mob/living/T)
 	if (owner)
 		if (owner == T)
@@ -52,6 +53,7 @@
 		T.client.screen |= button // scope HUDs can somehow be granted twice
 	T.update_action_buttons()
 
+/// Removes this action from mob T and its button from their screen.
 /datum/action/proc/Remove(mob/living/T)
 	if (T)
 		if (T.client)
@@ -61,23 +63,29 @@
 		T.update_action_buttons()
 		owner = null
 
+/// Called when the action button is used. Returns FALSE if the action is not available.
 /datum/action/proc/Trigger()
 	if (!IsAvailable())
 		return FALSE
 	return TRUE
 
+/// Hook called to turn the action on. Does nothing by default.
 /datum/action/proc/Activate()
 	return
 
+/// Hook called to turn the action off. Does nothing by default.
 /datum/action/proc/Deactivate()
 	return
 
+/// Hook called each tick for the action. Does nothing by default.
 /datum/action/proc/Process()
 	return
 
+/// Returns TRUE if the action is no longer valid for user and should be removed. FALSE by default.
 /datum/action/proc/CheckRemoval(mob/living/user) // TRUE if action is no longer valid for this mob and should be removed
 	return FALSE
 
+/// Returns TRUE when the owner is in a state that allows using this action.
 /datum/action/proc/IsAvailable()
 	if (!owner)
 		return FALSE
@@ -98,6 +106,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns the name shown for the action.
 /datum/action/proc/UpdateName()
 	return name
 
@@ -182,6 +191,7 @@
 	return
 
 //This is the proc used to update all the action buttons. Properly defined in /mob/living/
+/// Hook that refreshes the action buttons shown to this mob. Does nothing by default.
 /mob/proc/update_action_buttons()
 	return
 
@@ -189,6 +199,7 @@
 #define AB_NORTH_OFFSET 26
 #define AB_MAX_COLUMNS 10
 
+/// Returns the screen location text for action button number.
 /datum/hud/proc/ButtonNumberToScreenCoords(var/number) // TODO : Make this zero-indexed for readability
 	var/row = round((number-1)/AB_MAX_COLUMNS)
 	var/col = ((number - 1)%(AB_MAX_COLUMNS)) + 1
@@ -198,6 +209,7 @@
 	var/coord_row_offset = AB_NORTH_OFFSET
 	return "WEST[coord_col]:[coord_col_offset],NORTH[coord_row]:[coord_row_offset]"
 
+/// Moves button to the position for action button number.
 /datum/hud/proc/SetButtonCoords(var/obj/screen/button,var/number)
 	var/row = round((number-1)/AB_MAX_COLUMNS)
 	var/col = ((number - 1)%(AB_MAX_COLUMNS)) + 1

@@ -17,12 +17,14 @@
 var/global/list/aloft_pedal_airships = list()
 
 // Open air holds an airship that is aloft and its rider (aircraft_holds).
+/// Returns TRUE when A is aboard a pedal airship that is aloft over turf T.
 /proc/pedal_airship_holds(turf/T, atom/movable/A)
 	for (var/obj/structure/vehicle/bicycle/airship/S in T)
 		if (S.aloft && (A == S || (A in S.ontop)))
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when a pedal airship can lift the given load ratio.
 /proc/pedal_airship_can_lift(load_ratio)
 	return load_ratio <= PEDAL_AIRSHIP_LIFT_LIMIT
 
@@ -55,6 +57,7 @@ var/global/list/aloft_pedal_airships = list()
 	return "Use the tiller's secondary action to rise, the tiller to pedal, and click the airship to get off once it is back on the ground."
 
 // Open air it can float in: no floor or roof, nothing solid.
+/// Returns TRUE when turf T is open sky with nothing solid in the way of an airship.
 /proc/pedal_airship_open_air(turf/T)
 	if (!istype(T, /turf/sky/building) || (locate(/obj/covers) in T))
 		return FALSE

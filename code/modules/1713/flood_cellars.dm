@@ -79,6 +79,7 @@ var/global/list/cellar_pumps = list()
 	var/tmp/tunnel_started = FALSE
 
 // The dug level under the flood level, or 0.
+/// Returns the level below the flood level, rechecking it periodically.
 /datum/river_flood/proc/cellar_z()
 	if (world.time - cellar_z_checked >= CELLAR_Z_RECHECK)
 		cellar_z_checked = world.time
@@ -86,6 +87,7 @@ var/global/list/cellar_pumps = list()
 	return cellar_z_cache
 
 // TRUE when a way down from surface tile S lets floodwater pour below.
+/// Returns the stair or opening on turf S that leads down, or FALSE.
 /proc/flood_way_down(turf/S)
 	// Open air (multiz/open_space.dm), a ladder, stairs or a tunnel mouth.
 	if (istype(S, /turf/floor/broken_floor))
@@ -93,6 +95,7 @@ var/global/list/cellar_pumps = list()
 	return locate(/obj/structure/multiz) in S
 
 // Depth of water on cellar tile T. ignore_pumps: as if nothing kept it dry.
+/// Returns how deep seepage water is at cellar turf T, optionally ignoring pumps.
 /datum/river_flood/proc/seep_depth_at(turf/T, ignore_pumps = FALSE)
 	if (!cellar_holds_water(T) || T.x < 1 || T.x > maxx || T.y < 1 || T.y > maxy)
 		return 0
@@ -129,10 +132,12 @@ var/global/list/cellar_pumps = list()
 // TRUE for an open floor below ground that water can stand on. Rock nobody
 // has dug into yet (/turf/sky/building/unformed) is not dense, but it is
 // solid: water neither stands in it nor runs through it.
+/// Returns TRUE when turf T is a floor that can hold water.
 /proc/cellar_holds_water(turf/T)
 	return T && !T.density && istype(T, /turf/floor)
 
 // Bailed lately, or near a working cellar pump.
+/// Returns TRUE when cellar turf T has been bailed or pumped dry.
 /datum/river_flood/proc/cellar_kept_dry(turf/T)
 	if (cellar_dry.len)
 		var/until = cellar_dry[T]
@@ -140,6 +145,7 @@ var/global/list/cellar_pumps = list()
 			return TRUE
 	return cellar_pumped(T)
 
+/// Returns TRUE when a working pump in reach keeps turf T dry.
 /datum/river_flood/proc/cellar_pumped(turf/T)
 	for (var/obj/structure/P in cellar_pumps)
 		if (P.z == T.z && get_dist(P, T) <= P.cellar_reach && P.cellar_pumping())
@@ -149,6 +155,7 @@ var/global/list/cellar_pumps = list()
 // ---- tunnels ----
 
 // TRUE while floodwater pours down tunnel mouth M.
+/// Returns TRUE when floodwater is pouring down through tunnel mouth M.
 /datum/river_flood/proc/tunnel_mouth_pouring(obj/structure/multiz/M)
 	var/turf/S = get_turf(M)
 	if (!S || S.z != z_level)
@@ -161,6 +168,7 @@ var/global/list/cellar_pumps = list()
 
 // Grows the water under pouring mouths and soaks it away under the rest, then
 // works out which tunnel tiles stand flooded. At most once a minute.
+/// Updates how far floodwater has spread into tunnels, at most once per recheck interval.
 /datum/river_flood/proc/tunnel_flood_update()
 	if (tunnel_started && world.time - tunnel_checked < TUNNEL_RECHECK)
 		return
@@ -200,6 +208,7 @@ var/global/list/cellar_pumps = list()
 		flood_draw_revision++
 
 // Floods the open tunnel within reach steps of B, roof-high but for the edge.
+/// Spreads tunnel floodwater outward from turf B up to reach.
 /datum/river_flood/proc/tunnel_spread(turf/B, reach)
 	if (!cellar_holds_water(B))
 		return
@@ -222,6 +231,7 @@ var/global/list/cellar_pumps = list()
 			dist[N] = d + 1
 			queue += N
 
+/// Returns the tunnel flood depth at turf T.
 /datum/river_flood/proc/tunnel_depth_at(turf/T)
 	tunnel_flood_update()
 	if (!tunnel_water.len)
@@ -230,6 +240,7 @@ var/global/list/cellar_pumps = list()
 	return depth ? depth : 0
 
 // TRUE where water stands to the roof below ground: there is no air to swim up to.
+/// Returns TRUE when turf T is a flooded cellar deep enough to have no air.
 /proc/flood_airless(turf/T)
 	if (!T || !map)
 		return FALSE
@@ -237,6 +248,7 @@ var/global/list/cellar_pumps = list()
 	return F && T.z == F.cellar_z() && flood_depth_at(T) > 1
 
 // A life tick under roof-high tunnel water. Returns TRUE while the held breath lasts.
+/// Makes the human hold their breath in a flooded tunnel. Returns TRUE when the breath state was set.
 /mob/living/human/proc/tunnel_hold_breath()
 	if (stat)
 		return FALSE
@@ -247,6 +259,7 @@ var/global/list/cellar_pumps = list()
 	return swim_breath > 0
 
 // Bailing at T keeps it and the tiles around it dry for a while.
+/// Bails water out of the cellar around turf T, keeping it dry for a while.
 /datum/river_flood/proc/bail_cellar(turf/T)
 	if (cellar_dry.len > 200)
 		for (var/turf/K in cellar_dry.Copy())

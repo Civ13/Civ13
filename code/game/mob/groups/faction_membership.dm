@@ -38,6 +38,7 @@
 
 // TRUE while this character or its house (faction_houses.dm) is inside the
 // rejoin cooldown for faction.
+/// Returns TRUE when this human may not yet rejoin faction after leaving it.
 /mob/living/human/proc/faction_rejoin_blocked(faction)
 	for (var/list/entry in left_factions)
 		if (entry.len >= 2 && entry[1] == faction && entry[2] > world.realtime)
@@ -48,6 +49,7 @@
 // player-facing reason. allow_switch lets a consenting member of another
 // faction leave it on the way in (direct invites); without it they must
 // leave their current faction first.
+/// Returns the reason this human cannot be enrolled in faction, or an empty value when they can.
 /mob/living/human/proc/faction_enrollment_block(faction, allow_switch = FALSE)
 	if (QDELETED(src) || stat == DEAD)
 		return "They are not alive."
@@ -69,6 +71,7 @@
 // it carried and joins as an ordinary member, and the house takes its roster
 // place. Nothing here sleeps, so the checks and the change happen in the same
 // tick.
+/// Enrols this human in faction. Returns TRUE when it worked.
 /mob/living/human/proc/enroll_in_faction(faction, allow_switch = FALSE)
 	if (faction_enrollment_block(faction, allow_switch))
 		return FALSE
@@ -84,6 +87,7 @@
 
 // Strip leadership, permissions, title, research appointment and the role
 // verbs that come with them. Used when leaving and when joining a faction.
+/// Removes this human's faction title, leadership and privilege verbs.
 /mob/living/human/proc/clear_faction_privileges()
 	if (title)
 		name = replacetext(real_name, "[title] ", "")
@@ -99,6 +103,7 @@
 // Give/Remove Faction Title, plus Design Symbol and Rename) are granted when
 // leadership or a permission changes, and verbs are never saved. Re-grant them
 // from the saved leader record and faction_perms after a load or an arrival.
+/// Gives back the leader or officer verbs this human's faction role entitles them to.
 /mob/living/human/proc/restore_faction_privilege_verbs()
 	if (!map || !civilization || civilization == "none")
 		return
@@ -134,6 +139,7 @@
 
 // One leadership seat per person (docs/character-slots.md): the person behind
 // a character, its account with any character slot taken off the owner key.
+/// Returns the player key of H without any guest prefix, or null.
 /proc/faction_leader_person(mob/living/human/H)
 	var/key = istype(H) ? (H.persistence_owner_ckey || H.ckey) : null
 	if (!istext(key) || !length(key))

@@ -97,6 +97,7 @@ var/global/list/factory_active_arms = list()
 	if (held_count)
 		to_chat(user, SPAN_NOTICE("It is holding [held_count == 1 ? "\a [held_item()]" : "[held_count] items"]."))
 
+/// Returns the name of the item type used as a filter label.
 /proc/factory_filter_name(type)
 	var/atom/A = type
 	return initial(A.name)
@@ -301,6 +302,7 @@ var/global/list/factory_active_arms = list()
 	else
 		arm_status = held_item() ? "blocked" : "waiting"
 
+/// Advances every active factory arm by one step.
 /proc/factory_arms_step()
 	for (var/obj/structure/factory_arm/A in factory_active_arms.Copy())
 		if (QDELETED(A))

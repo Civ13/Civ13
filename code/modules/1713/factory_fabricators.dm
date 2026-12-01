@@ -31,6 +31,7 @@ var/global/list/factory_recipes = null // name => /datum/factory_recipe
 var/global/list/factory_recipe_errors = list()
 var/global/list/factory_active_fabricators = list()
 
+/// Loads the factory fabricator recipes from the config file at path and returns them, recording any errors.
 /proc/factory_load_recipes(path = "config/crafting/factory_recipes.txt")
 	factory_recipes = list()
 	factory_recipe_errors = list()
@@ -82,6 +83,7 @@ var/global/list/factory_active_fabricators = list()
 		factory_recipes[R.name] = R
 	return factory_recipes
 
+/// Returns TRUE when id is a known reagent.
 /proc/factory_reagent_known(id)
 	if (!id)
 		return FALSE
@@ -89,6 +91,7 @@ var/global/list/factory_active_fabricators = list()
 		initialize_chemical_reagents()
 	return chemical_reagents_list[id] ? TRUE : FALSE
 
+/// Returns the factory fabricator recipes, loading them on first use.
 /proc/factory_get_recipes()
 	if (!factory_recipes)
 		factory_load_recipes()
@@ -258,6 +261,7 @@ var/global/list/factory_active_fabricators = list()
 #define FACTORY_GROUP_THRESHOLD 30
 
 // Menu group for a recipe: gun parts and receivers by family, the rest "General".
+/// Returns the menu group name that recipe R belongs to.
 /proc/factory_recipe_group(datum/factory_recipe/R)
 	if (!R)
 		return "General"
@@ -415,6 +419,7 @@ var/global/list/factory_active_fabricators = list()
 // Reagent inputs. The tank is made the first time a recipe needs it, so
 // fabricators that only take items carry no reagent holder.
 
+/// Returns the display name of the reagent id, or id itself if unknown.
 /proc/factory_reagent_name(id)
 	if (!chemical_reagents_list)
 		initialize_chemical_reagents()
@@ -568,6 +573,7 @@ var/global/list/factory_active_fabricators = list()
 			new R.output_type(T)
 	factory_rate_add(src, "output_rate", R.output_amount)
 
+/// Advances every active factory fabricator by one step.
 /proc/factory_fabricators_step()
 	for (var/obj/structure/factory_fabricator/F in factory_active_fabricators.Copy())
 		if (QDELETED(F))

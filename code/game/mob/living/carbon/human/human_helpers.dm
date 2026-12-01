@@ -26,6 +26,7 @@
 	return FALSE
 
 // Voluntary solid-food eating must respect the same diet through either bite path.
+/// Returns TRUE when this human's diet allows eating the solid food, warning them when it does not.
 /mob/living/human/proc/can_eat_solid_food_diet(non_vegetarian)
 	if (gorillaman || find_trait("Vegan"))
 		if (non_vegetarian)
@@ -48,6 +49,7 @@
 			feeder << SPAN_WARNING("\The [status[2]] is in the way!")
 	return FALSE
 
+/// Returns a list saying whether this human can eat now, such as no mouth or a covered mouth, with the blocking item.
 /mob/living/human/proc/can_eat_status()
 	if (!check_has_mouth())
 		return list(HUMAN_EATING_NO_MOUTH)
@@ -60,6 +62,7 @@
 #undef HUMAN_EATING_NO_MOUTH
 #undef HUMAN_EATING_BLOCKED_MOUTH
 
+/// Recomputes this human's vision effects from the equipment they wear.
 /mob/living/human/proc/update_equipment_vision()
 	flash_protection = FALSE
 	equipment_tint_total = FALSE
@@ -76,6 +79,7 @@
 	if (istype(wear_mask, /obj/item/clothing/mask))
 		add_clothing_protection(wear_mask)
 
+/// Adds the vision effects of the glasses G to this human's equipment vision totals.
 /mob/living/human/proc/process_glasses(var/obj/item/clothing/glasses/G)
 	if (G && G.active)
 		equipment_darkness_modifier += G.darkness_view
@@ -91,11 +95,13 @@
 // The old protected-sleep zone was (1,1,1), and existing maps also mark it as
 // the admin zone. Nothing sends bodies there any more; this only lets saved
 // bodies still parked there be moved back into the world when they return.
+/// Returns TRUE when location is a protected place where sleepers are kept safe.
 /proc/is_protected_sleep_location(atom/location)
 	var/turf/T = get_turf(location)
 	return T && (T == locate(1,1,1) || istype(T.loc, /area/caribbean/admin))
 
 // Releases only this body's reciprocal seat (used to move old zone residents).
+/// Unbuckles this human from a seat so protected sleep can proceed. Returns TRUE when they are free.
 /mob/living/human/proc/release_protected_sleep_buckle()
 	if (!buckled)
 		return TRUE
@@ -106,6 +112,7 @@
 	return !buckled && (!seat || seat.buckled_mob != src)
 
 // Sleeping keeps the body where it lies: hunger slows and it can still be hurt.
+/// Puts this human to sleep in a bed. Returns FALSE when they cannot be put to sleep now.
 /mob/living/human/proc/enter_bed_sleep()
 	if (persistence_sleep_transfer_blocked() || inducedSSD || stat == DEAD)
 		return FALSE
@@ -117,6 +124,7 @@
 	sleep_update()
 	return TRUE
 
+/// Player verb that puts your character to sleep. Refused while the world saves or loads.
 /mob/living/human/verb/mob_sleep()
 	set name = "Sleep"
 	set category = "IC"
@@ -233,6 +241,7 @@
 		else
 			to_chat(src, SPAN_NOTICE("You stop trying to sleep"))
 
+/// Player verb that wakes your sleeping character.
 /mob/living/human/verb/mob_wakeup()
 	set name = "Wake Up"
 	set category = "IC"
@@ -272,6 +281,7 @@
 
 // The end of Wake Up after its 30 seconds, for agent characters, which have no
 // client to use the verb (agent_characters.dm "wake"). Mirrors mob_wakeup above.
+/// Finishes waking this sleeping human. Returns FALSE when a world save or load blocks it.
 /mob/living/human/proc/finish_wake_up()
 	if (!inducedSSD || stat == DEAD)
 		return FALSE
@@ -296,6 +306,7 @@
 // wake delay and finish path; an obsolete window or timer cannot wake a body.
 /mob/living/human/var/tmp/character_picker_waking = FALSE
 
+/// Starts waking this sleeping human for the character picker of C. Returns FALSE when it cannot start.
 /mob/living/human/proc/request_character_picker_wake(client/C)
 	if(character_picker_waking || character_lobby_sleep_body(C) != src)
 		return FALSE
@@ -307,6 +318,7 @@
 	addtimer(CALLBACK(src, PROC_REF(complete_character_picker_wake), C), 30 SECONDS)
 	return TRUE
 
+/// Completes the character picker wake for C by waking this human.
 /mob/living/human/proc/complete_character_picker_wake(client/C)
 	character_picker_waking = FALSE
 	if(!C || character_lobby_sleep_body(C) != src || map_storage.character_recovery_unready())
@@ -318,6 +330,7 @@
 // second caller only tops up sleeping instead of starting another loop.
 /mob/living/human/var/tmp/sleep_update_queued = FALSE
 
+/// Updates this sleeping human's sleep state, starting the rested learning count.
 /mob/living/human/proc/sleep_update()
 	if (!inducedSSD)
 		return
@@ -408,6 +421,7 @@
 		else if (radiation > 750)
 			radiation = 750
 
+/// Applies radiation from the equipment this human wears.
 /mob/living/human/proc/get_rads_from_equipment()
 	if (head && head.radiation>0)
 		rad_act(head.radiation/6/1500)
@@ -440,6 +454,7 @@
 /mob/living/human/persistence_runtime_var(key)
 	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "character_picker_waking" || ..()
 
+/// Updates which turret roofs are hidden from this human's client.
 /mob/living/human/proc/process_turret_roofs()
 	if (!client)
 		return
@@ -492,6 +507,7 @@
 		else if(!turret_vehicle && !client_vehicle)
 			client.images -= T.turret_roof_image
 
+/// Updates which vehicle roofs are hidden from this human's client.
 /mob/living/human/proc/process_vehicle_roofs()
 	if (!client)
 		return
@@ -538,6 +554,7 @@
 // Called from Life() and on every change of tile (Move, forceMove and the
 // subtile re-filing), so stepping under a roof updates the view on that step.
 // Staying in the same building costs one get_turf, one locate and a lookup.
+/// Updates which building roofs this human's client sees, depending on whether they are inside.
 /mob/living/human/proc/process_static_roofs()
 	if (!client)
 		return
@@ -550,6 +567,7 @@
 // other buildings keep their roofs. Indoors with no turf hides every roof.
 // A new or reconnected client has no roof images yet, even when a world load
 // restored roofs_removed from an older client.
+/// Shows or hides the static roof images for viewer, depending on whether they are inside at where.
 /mob/living/human/proc/sync_static_roofs(viewer, list/images, inside, turf/where)
 	if (roofs_client != viewer)
 		roofs_client = viewer
@@ -579,6 +597,7 @@
 /mob/living/human
 	var/drowning = FALSE
 	var/water_overlay = FALSE
+/// Handles drowning and breath holding for this human, including decompression sickness.
 /mob/living/human/proc/handle_drowning()
 	if (bends)
 		bends_tick() // decompression sickness (scuba.dm)

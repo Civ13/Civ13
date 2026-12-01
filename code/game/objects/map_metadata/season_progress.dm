@@ -49,6 +49,7 @@
 	var/time_left = remaining < 600 ? "under a minute" : "~[ceil(remaining / 600)] min"
 	return "quarter [quarter]/4, [time_left] until it changes"
 
+/// Returns the current season name followed by the map's progress text, if any.
 /proc/get_season_with_progress()
 	var/text = get_season()
 	if (map)

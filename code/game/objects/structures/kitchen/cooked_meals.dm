@@ -70,6 +70,7 @@
 /obj/structure/pot/proc/meal_ready(mob/living/human/H)
 	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && get_dist(H, src) <= 1 && fullness == 100 && (state == STATE_WATER || state == STATE_BOILING) && !meal_portions && meal_heat() && meal_recipe()
 
+/// Waits briefly while this human tends pot P. Returns TRUE if they were not interrupted.
 /mob/living/human/proc/meal_cooking_wait(obj/structure/pot/P)
 	return do_after(src, 10, P)
 
@@ -162,6 +163,7 @@
 	var/meal_credit_quality = 0
 
 // Durable bounded progress, no action references, timers or hunger multipliers.
+/// Credits this human with preparing food of the given quality, for meal skill progress.
 /mob/living/human/proc/credit_prepared_meal(quality, food)
 	quality = clamp(round(quality), 0, 3)
 	if (!quality || food <= 0)

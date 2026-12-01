@@ -191,6 +191,7 @@
 
 	var/roundUID = 0
 
+/// Returns this mob's random per-round id, creating it on first use. Returns text when text is TRUE.
 /mob/proc/getRoundUID(var/text = FALSE)
 	if (!roundUID)
 		roundUID = rand(1, 10000000)

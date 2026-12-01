@@ -42,7 +42,7 @@
 	if (!islist(R))
 		R = list()
 		S[faction] = R
-	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due"))
+	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due", "incidents", "perjury", "signals", "death", "death_day"))
 		if (!islist(R[key]))
 			R[key] = list()
 	return R
@@ -59,6 +59,8 @@
 		justice_cases_normalize(R) // faction_court_cases.dm
 		justice_civil_normalize(R) // faction_civil.dm
 		justice_binding_normalize(R) // faction_binding.dm
+		justice_witness_normalize(R) // faction_witness.dm
+		justice_death_normalize(R) // faction_death.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -87,6 +89,7 @@
 	while (record.len > JUSTICE_RECORD_MAX)
 		record.Cut(1, 2)
 
+/// Returns value sanitized and trimmed to the court text limit, or an empty string.
 /proc/justice_text_clean(value)
 	if (!istext(value))
 		return ""
@@ -97,6 +100,7 @@
 	return length(clean) <= JUSTICE_TEXT_MAX ? clean : ""
 
 // Numbered labels are menu choices, never the law text or a reserved control.
+/// Returns an assoc of numbered law labels to their indexes in laws.
 /proc/justice_law_choices(list/laws)
 	var/list/choices = list()
 	for (var/i in 1 to laws.len)
@@ -105,6 +109,7 @@
 	return choices
 
 // An open prompt cannot repeal a different row after the list changes.
+/// Returns the law at index when laws still matches the offered list, else null.
 /proc/justice_repeal_law_at(list/laws, list/offered, index)
 	if (!isnum(index) || index < 1 || index > offered.len || laws.len != offered.len)
 		return null
@@ -190,6 +195,7 @@
 
 // Every roster account of the person behind account: a court mark on one of
 // a player's characters marks their kin too (docs/character-slots.md).
+/// Returns the account and its kin accounts as a list.
 /proc/justice_kin_accounts(account)
 	. = list(account)
 	var/person = owner_key_account(account)
@@ -202,6 +208,7 @@
 
 // Lines for examining someone: warrants and outlawry against them, or their
 // kin, anywhere.
+/// Returns the examine lines about H's standing with the courts.
 /proc/justice_examine_lines(mob/living/human/H)
 	var/list/lines = list()
 	if (!map || !istype(H))
@@ -237,6 +244,7 @@
 
 // --- Papers -------------------------------------------------------------------------
 
+/// Creates a paper at where with the given title and body text, and returns it.
 /proc/justice_paper(atom/where, title, body)
 	var/obj/item/weapon/paper/P = new /obj/item/weapon/paper(where)
 	P.name = title
@@ -244,19 +252,23 @@
 	P.update_icon()
 	return P
 
+/// Returns the text of a wanted notice for name, charged with charge by issuer, from faction.
 /proc/justice_warrant_text(faction, name, charge, issuer)
 	return "<center><b>WANTED</b><hr>by order of [html_encode(faction)]</center><br>[html_encode(name)] is to be brought before the court of [html_encode(faction)] for [html_encode(charge)].<br><br>Issued by [html_encode(issuer)], [faction_seal_date(recruitment_now())]."
 
+/// Returns the text of a judgment for name, charged with charge, with the verdict from judge.
 /proc/justice_judgment_text(faction, name, charge, verdict, judge)
 	return "<center><b>JUDGMENT</b><hr>Court of [html_encode(faction)]</center><br>In the matter of [html_encode(name)], charged with [html_encode(charge)]:<br><br>[html_encode(verdict)].<br><br>Given by [html_encode(judge)], [faction_seal_date(recruitment_now())]."
 
 // --- Faction Justice verb ------------------------------------------------------------
 
+/// Returns a gavel block within one tile of user, or null.
 /proc/justice_court_near(mob/user)
 	for (var/obj/item/weapon/gavelblock/G in range(1, user))
 		return G
 	return null
 
+/// Returns the lines of text listing the key records of faction's court record R.
 /proc/justice_list_text(faction, list/R, key)
 	var/list/lines = list()
 	for (var/account in R[key])
@@ -270,6 +282,7 @@
 				lines += "Fine owed: [row[1]], [row[2]] silver."
 	return lines
 
+/// Verb that opens the justice menu of the faction this human belongs to.
 /mob/living/human/proc/faction_justice()
 	set name = "Faction Justice"
 	set category = "Faction"
@@ -283,18 +296,18 @@
 	var/nation_law = nation && (justice_can_enact(nation, src, "criminal") || justice_can_propose(nation, src))
 	var/list/choices = list("Read the laws", "Read warrants, outlaws and fines", "Read the court record", "Take into custody")
 	if (leader)
-		choices += list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")
+		choices += list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees", "Crime signals", "Death sentences")
 	if (nation_law)
 		choices += "Nation laws"
 	if (judge)
-		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")
+		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
-	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")) && !justice_can_enact(faction, src, "criminal"))
+	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees", "Crime signals", "Death sentences")) && !justice_can_enact(faction, src, "criminal"))
 		return
-	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")) && !justice_can_judge(faction, src, "criminal"))
+	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")) && !justice_can_judge(faction, src, "criminal"))
 		return
 	var/list/R = map.justice_record(faction)
 	switch (choice)
@@ -342,6 +355,12 @@
 			justice_hold_hearing(faction)
 		if ("Post a bounty")
 			justice_post_bounty(faction) // faction_binding.dm
+		if ("Find testimony false")
+			justice_find_false(faction) // faction_witness.dm
+		if ("Crime signals")
+			justice_signal_menu(faction) // faction_witness.dm
+		if ("Death sentences")
+			justice_death_toggle(faction) // faction_death.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))
@@ -356,6 +375,7 @@
 			if (map.justice_pardon(faction, options[pick], real_name))
 				map.office_announce(faction, "[real_name] pardons [pick].")
 
+/// Returns the lines of text listing the laws of court.
 /proc/justice_law_lines(court)
 	var/list/R = map.justice_record(court)
 	var/name = justice_court_name(court)
@@ -373,6 +393,7 @@
 		. += "Proposed: [row["kind"] == "repeal" ? "repeal " : ""][row["law"]["text"]] (agreed by [english_list(row["agreed"])])."
 
 // A new law, its book, class and heaviest remedy. Returns a law row or null.
+/// Asks this human to draft a new law for court. Returns the law, or null if cancelled.
 /mob/living/human/proc/justice_draft_law(court)
 	var/book = WWinput(src, "Which book is the law for? Criminal laws are brought by the court; civil laws by whoever was wronged.", "New law", "Cancel", list("criminal", "civil", "Cancel"))
 	if (!(book in justice_books()))
@@ -392,6 +413,7 @@
 		return null
 	return justice_law_make(text, book, class, max, real_name, recruitment_now())
 
+/// Lets this human write a new law for court, if allowed and within the law allowance.
 /mob/living/human/proc/justice_write_law(court)
 	var/list/law = justice_draft_law(court)
 	if (!law || !justice_can_enact(court, src, law["book"]))
@@ -409,6 +431,7 @@
 		map.office_announce(court, announce)
 	log_game("[key_name(src)] made a [law["book"]] law for [court]: [law["text"]]")
 
+/// Lets this human repeal one of court's laws.
 /mob/living/human/proc/justice_repeal_law(court)
 	var/list/R = map.justice_record(court)
 	var/list/laws = R["laws"]
@@ -431,6 +454,7 @@
 	else
 		map.office_announce(court, "[court] repeals a law: [law["text"]]")
 
+/// Lets this human ask for a larger law allowance for court.
 /mob/living/human/proc/justice_ask_allowance(court)
 	var/book = WWinput(src, "More laws for which book?", "Ask staff", "Cancel", list("criminal", "civil", "Cancel"))
 	if (!(book in justice_books()))
@@ -444,6 +468,7 @@
 	message_admins("[key_name_admin(src)] asks for [court] to be allowed [wanted] [book] laws (now [map.justice_allowance(court, book)]). Admin > Courts.")
 	to_chat(src, SPAN_NOTICE("You ask staff to allow [court] [wanted] [book] laws."))
 
+/// Lets this human manage the laws of the nation that court belongs to.
 /mob/living/human/proc/justice_nation_laws(court)
 	var/nid = justice_court_nation(court)
 	if (!nid)
@@ -499,6 +524,7 @@
 					map.office_announce(member, "[justice_court_name(court)] [options[pick]["kind"] == "repeal" ? "repeals" : "passes"] a law: [options[pick]["law"]["text"]]")
 
 // The people nearby who can stand trial or be named in a warrant.
+/// Returns an assoc of names to nearby living humans with a roster account, within range_tiles.
 /mob/living/human/proc/justice_people(range_tiles)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(range_tiles, src))
@@ -507,6 +533,7 @@
 	return people
 
 // A law in force to charge someone under. Returns the law row or null.
+/// Asks this human to pick a law in force for a charge. Returns it, or null.
 /mob/living/human/proc/justice_charge(faction, question, book = "criminal")
 	var/list/offered = map.justice_laws_in_force(faction, book)
 	if (!offered.len)
@@ -519,6 +546,7 @@
 	return offered[options[pick]]
 
 // Sentences a ruling under this law may give, lightest first.
+/// Returns the sentences that fit within the limits of law.
 /proc/justice_sentences_for(list/law)
 	. = list()
 	for (var/sentence in list("Warning", "Fine", "Custody", "Exile", "Outlawry"))

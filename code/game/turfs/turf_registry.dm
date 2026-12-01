@@ -11,6 +11,7 @@ var/global/list/turf_registry_planes = list()
 /// The world width the cell numbers were computed with.
 var/global/turf_registry_width = 0
 
+/// Returns the bit plane for z level z, rebuilding the registry if the map width changed.
 /proc/turf_registry_plane(z)
 	if (turf_registry_width != world.maxx)
 		turf_registry_rebuild()
@@ -30,6 +31,7 @@ var/global/turf_registry_width = 0
 	for (var/turf/T in turfs)
 		turf_registry_add(T)
 
+/// Returns TRUE when turf T is marked in the turf registry.
 /proc/turf_registry_has(turf/T)
 	if (!T || T.z < 1)
 		return FALSE
@@ -55,6 +57,7 @@ var/global/turf_registry_width = 0
 	plane[word] |= bit
 	return TRUE
 
+/// Clears turf T's mark in the turf registry.
 /proc/turf_registry_remove(turf/T)
 	if (!T || T.z < 1 || T.z > turf_registry_planes.len)
 		return

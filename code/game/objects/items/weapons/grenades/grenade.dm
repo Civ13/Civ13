@@ -140,6 +140,7 @@
 // One ring of fragments from T, shared by fragment grenades, mines and bomb
 // payloads. num_fragments is split evenly over the ring. With hit_source_mobs,
 // every mob on T absorbs each fragment as it leaves.
+/// Fires num_fragments fragments of fragment_type outward from T in a ring of spread_range.
 /proc/fragment_burst(turf/T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, shot_from, hit_source_mobs = FALSE)
 	var/list/target_turfs = getcircle(T, spread_range)
 	if (!target_turfs.len)
@@ -156,6 +157,7 @@
 			for (var/mob/living/L in T)
 				P.attack_mob(L, 0, 0)
 
+/// Applies explosion damage to the hull panel F on the side hit from hit_origin and shows a message from message_origin.
 /proc/explosion_damage_hull_panel(obj/structure/vehicleparts/frame/F, atom/hit_origin, atom/message_origin, heavy_armor_penetration)
 	var/penloc = F.CheckPenLoc(hit_origin)
 	switch(penloc)

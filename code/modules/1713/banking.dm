@@ -32,9 +32,11 @@
 var/global/list/bank_counters // every bank counter in the world; lazy
 
 // Today as a real day number with two decimals.
+/// Returns the current real-world time expressed in days.
 /proc/bank_today()
 	return round(world.realtime / 864000, 0.01)
 
+/// Returns days as readable text, such as 1 day or 2.5 days.
 /proc/bank_days_text(days)
 	days = round(days, 0.1)
 	return "[days] day[days == 1 ? "" : "s"]"
@@ -68,6 +70,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	var/obj/structure/closet/crate/bank_counter/B = bank_counter_by_id(bank_id)
 	to_chat(user, SPAN_NOTICE(B ? B.paper_text(src) : "It is written on [length(bank_name) ? bank_name : "a bank"], No. [serial]."))
 
+/// Returns the bank counter with the given id, or null if there is none.
 /proc/bank_counter_by_id(id)
 	if (!length(id))
 		return null
@@ -77,6 +80,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return null
 
 // A ship went down on deep water: every bank marks its policies on her.
+/// Returns the insured loss amount for craft C, summed over the bank counters holding its party's policies.
 /proc/marine_insurance_loss(datum/craft/C)
 	if (!C || !C.register || !length(C.register.party))
 		return 0

@@ -11,6 +11,7 @@
 	// Atlas resource id -> the distinct acquisition routes that take it as an input.
 	var/list/processing_by_input
 
+/// Returns the atlas processing routes that take resource id as an input.
 /datum/crafting_atlas_reference/proc/processing_routes_for(id)
 	if (!load_catalog())
 		return list()
@@ -44,6 +45,7 @@
 // Whether the viewer has something that fits a route's tool label, and its
 // name: 1 in hand, on them or next to them; 0 when nothing fits; -1 when the
 // label is a place, a condition or a long description a quick look cannot judge.
+/// Returns the held or nearby tool that matches the tool requirement label, or null.
 /mob/living/human/proc/crafting_tool_match(label, obj/worked)
 	var/text = lowertext(trim("[label]"))
 	if (copytext(text, 1, 6) == "held ")
@@ -106,6 +108,7 @@
 // Processing rows for the held material, and the row id -> Atlas page links
 // the window may open. Returns list(rows, total) so the screen can say how many
 // more the Atlas lists.
+/// Builds the processing route rows shown in the crafting window for stack S.
 /datum/crafting_window/proc/processing_data(obj/item/stack/S, list/budget)
 	var/list/rows = list()
 	processing_links = list()
@@ -129,6 +132,7 @@
 			rows += list(processing_row(route, "p[total]", budget))
 	return list(rows, total)
 
+/// Builds one processing route row showing its outputs for the crafting window.
 /datum/crafting_window/proc/processing_row(list/route, row_id, list/budget)
 	var/list/resources = crafting_atlas_reference.resources
 	var/list/makes = list()

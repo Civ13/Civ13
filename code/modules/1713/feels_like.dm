@@ -90,6 +90,7 @@
 
 // Degrees C the wind takes off air at temp_c with wind_ms m/s: 0 above 10 C
 // or below 1.3 m/s (4.8 km/h).
+/// Returns how many degrees colder the wind makes it feel at temp_c and wind speed wind_ms.
 /proc/feels_like_wind_chill(temp_c, wind_ms)
 	if (temp_c > 10 || wind_ms < 1.3)
 		return 0
@@ -98,6 +99,7 @@
 	return max(0, temp_c - chill)
 
 // Degrees C humid heat adds to air at temp_c and rh %: 0 below 27 C or 40%.
+/// Returns how many degrees hotter humidity makes it feel at temp_c and relative humidity rh.
 /proc/feels_like_heat_index(temp_c, rh)
 	if (temp_c < 27 || rh < 40)
 		return 0
@@ -106,6 +108,7 @@
 	return max(0, (hi - 32) * 5 / 9 - temp_c)
 
 // TRUE where the sun beats down on T now.
+/// Returns TRUE when turf T is in direct sun.
 /proc/feels_like_sunny(turf/T)
 	if (time_of_day != "Midday" && time_of_day != "Afternoon")
 		return FALSE
@@ -116,6 +119,7 @@
 
 // list(wind chill, heat index, sun) in degrees C on open ground at T for air
 // at temp_c, before clothing. All 0 under a roof.
+/// Returns a list of the wind chill, heat and sun adjustments for turf T at temp_c.
 /proc/feels_like_parts(turf/T, temp_c)
 	. = list(0, 0, 0)
 	var/area/A = T ? T.loc : null
@@ -132,6 +136,7 @@
 			.[3] = FEELS_LIKE_SUN_C
 
 // What the air at A feels like to someone with nothing on, in C.
+/// Returns the feels like temperature at atom A, or null when it has no turf.
 /proc/weather_feels_like_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -143,6 +148,7 @@
 // ---- worn gear ------------------------------------------------
 
 // Percent of the wind chill H's outer layers keep off.
+/// Returns the fraction of wind that passes through the human's clothing.
 /mob/living/human/proc/feels_like_wind_resist()
 	var/through = 1
 	for (var/obj/item/clothing/C in list(wear_suit, w_uniform))
@@ -154,6 +160,7 @@
 	return min(FEELS_LIKE_WIND_CAP, round(100 * (1 - through)))
 
 // list(shade from the hat, shade from the robe), each a percent.
+/// Returns how much shade the human's headwear and clothing give from the sun.
 /mob/living/human/proc/feels_like_shade()
 	var/hat = 0
 	var/robe = 0
@@ -165,6 +172,7 @@
 	return list(hat, robe)
 
 // The temperature H feels at loc_temp C where they stand, wearing what they wear.
+/// Returns the temperature this human feels given loc_temp, including wind, humidity and sun.
 /mob/living/human/proc/feels_like_temperature(loc_temp)
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -180,6 +188,7 @@
 	return air_conditioner_feels_like(T, loc_temp - chill + humid + sun)
 
 // Now and then, tell H what the air is doing to them and what would help.
+/// Warns the human with a message when wind chill or heat is severe, rate limited.
 /mob/living/human/proc/feels_like_warn(list/parts, chill, heat)
 	if (world.time < next_feels_like_message || stat)
 		return

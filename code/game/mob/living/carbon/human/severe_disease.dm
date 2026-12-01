@@ -11,10 +11,12 @@
 // Extra water a worsening cholera patient loses each tick (idle awake thirst
 // is about 0.09).
 #define CHOLERA_WATER_LOSS 0.1
+/// Returns TRUE when this mob has one of the severe diseases.
 /mob/living/human/proc/is_severe_disease()
 	var/static/list/severe_diseases = list("plague", "typhus", "malaria", "cholera")
 	return disease && (disease_type in severe_diseases)
 
+/// Cures this mob's disease and resets its progress and treatment.
 /mob/living/human/proc/clear_disease()
 	// Pain is shared with injuries and other causes. Stop adding illness pain;
 	// normal recovery clears the remainder without erasing unrelated trauma.
@@ -24,6 +26,7 @@
 	disease_treatment = 0
 	disease_course = 0
 
+/// Per-tick handling of a severe disease: its course, symptoms and the effect of treatment.
 /mob/living/human/proc/handle_severe_disease()
 	// Dead, disconnected, transforming and explicitly invulnerable actors do
 	// not count as normal active susceptible gameplay. No offline catch-up.
@@ -79,11 +82,13 @@
 // (handle_immunity()); a full course of fluids alone takes about twenty
 // minutes, against three for penicillin. Other illnesses ignore them.
 #define CHOLERA_FLUID_SUPPORT 0.15
+/// Applies supportive care such as fluids, which helps against cholera.
 /mob/living/human/proc/receive_supportive_care()
 	if (disease && disease_type == "cholera")
 		receive_disease_treatment(CHOLERA_FLUID_SUPPORT)
 #undef CHOLERA_FLUID_SUPPORT
 
+/// Records disease treatment at rate, which helps against severe diseases, worms and flu.
 /mob/living/human/proc/receive_disease_treatment(rate)
 	if (is_severe_disease() || (disease && disease_type == "worms"))
 		disease_treatment = max(disease_treatment, rate)
@@ -106,6 +111,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 // Dirty water (the cholera reagent) also carries worm eggs: a third the chance.
 #define DIRTY_WATER_WORMS 0.33
 
+/// Rolls whether the germs in swallowed make this mob ill, and gives them the disease. Returns the disease caught or null.
 /mob/living/human/proc/swallow_germs(datum/reagents/swallowed)
 	if (!swallowed || disease || droid || orc || crab || inducedSSD || (status_flags & GODMODE))
 		return null
@@ -128,6 +134,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 		return "worms"
 	return null
 
+/// Gives this mob a disease of the given kind and resets its course.
 /mob/living/human/proc/catch_disease(kind)
 	disease = TRUE
 	disease_type = kind
@@ -137,6 +144,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 
 // Drinking straight from dirty water: cholera at the given chance, otherwise
 // worms at a third of it. Strong and Weak Immune System scale both.
+/// Rolls the chance to fall ill from dirty water. Returns the illness caught or null.
 /mob/living/human/proc/catch_dirty_water_illness(chance)
 	if (disease || droid || orc || crab)
 		return null
@@ -154,6 +162,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 
 // The germ a sick person's blood (or, with meat, their flesh) carries.
 // Flu and zombie infection do not pass this way.
+/// Returns the germ type this mob carries and can pass on, or null. meat is TRUE when considering its meat.
 /mob/living/human/proc/carried_germ(meat = FALSE)
 	if (!disease)
 		return null
@@ -167,6 +176,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 	return null
 
 // Cooking and boiling kill every germ in food or drink.
+/// Removes all germs from these reagents.
 /datum/reagents/proc/kill_germs()
 	for (var/germ in germ_reagent_disease)
 		del_reagent(germ)
@@ -174,6 +184,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 // Lying buckled in a real bed (not a chair) speeds recovery. Sleeping in one
 // counts too (the Sleep verb needs a bed but does not buckle); that matters
 // for flu only, since severe illness and immunity pause while their host sleeps.
+/// Returns TRUE when this mob is resting in a bed or on an operating table.
 /mob/living/human/proc/resting_in_bed()
 	if (!buckled)
 		return (inducedSSD && isturf(loc) && (locate(/obj/structure/bed) in loc)) ? TRUE : FALSE
@@ -188,6 +199,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 #define PLAGUE_NEARBY_CHANCE 1
 #define FILTH_FLU_CHANCE 0.2
 
+/// Lets this mob catch a contagious disease from sick people close by.
 /mob/living/human/proc/acquire_nearby_disease()
 	if (inducedSSD || droid || disease)
 		return
@@ -227,6 +239,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 #define FLU_SNEEZE_COOLDOWN 100
 /mob/living/human/var/tmp/last_flu_sneeze = -FLU_SNEEZE_COOLDOWN
 
+/// Makes a flu-sick mob sneeze and possibly spread the flu to people near it.
 /mob/living/human/proc/sneeze_flu()
 	if (!disease || disease_type != "flu" || stat == DEAD || istype(wear_mask, /obj/item/clothing/mask/sterile))
 		return

@@ -31,6 +31,7 @@
 	domesticable = TRUE
 
 // The kind an animal breeds with, so young take after their own herd.
+/// Returns the animal type that identifies this animal's domestic family, or null if it has none.
 /mob/living/simple_animal/proc/domestic_family()
 	if (istype(src, /mob/living/simple_animal/cattle))
 		return /mob/living/simple_animal/cattle
@@ -42,6 +43,7 @@
 		return /mob/living/simple_animal/pig_gilt
 	return null
 
+/// Makes a domesticable animal wild again and resets its trust. Returns TRUE on success.
 /mob/living/simple_animal/proc/make_wild()
 	if (!domesticable)
 		return FALSE
@@ -64,6 +66,7 @@
 
 // Stored trust is the balance at the last counted feeding. Calculate the
 // elapsed decay without rewriting that timestamp or charging it twice.
+/// Returns the animal's current taming trust after fading for the time since it was last fed.
 /mob/living/simple_animal/proc/tame_current_trust(now = trap_now_minutes())
 	var/last = trap_minutes(tame_fed)
 	if (!wild || !tame_trust || !last || now <= last)
@@ -72,6 +75,7 @@
 	return max(0, tame_trust - days)
 
 // Called after a hand feeding went through. Returns TRUE when it counted.
+/// Handles user hand-feeding a wild animal to build trust, taming it once enough feedings are reached. Returns TRUE if the feeding counted.
 /mob/living/simple_animal/proc/tame_feeding(mob/user, now = trap_now_minutes())
 	if (!wild || stat == DEAD)
 		return FALSE
@@ -92,9 +96,11 @@
 		to_chat(user, SPAN_NOTICE("\The [src] is getting used to you ([tame_trust] of [TAME_FEEDINGS]). Feed it again later."))
 	return TRUE
 
+/// Returns the text describing what a newly tamed animal can be used for.
 /mob/living/simple_animal/proc/tame_done_text()
 	return "you can lead, milk, shear and work it."
 
+/// Returns the examine text describing the animal's taming state, or null if it cannot be domesticated.
 /mob/living/simple_animal/proc/tame_state_text()
 	if (!domesticable)
 		return null
@@ -121,9 +127,11 @@
 		tame_feeding(user)
 
 // What a wild animal won't let anyone do to it.
+/// Returns TRUE when item O is a tool or tack that a wild animal refuses.
 /proc/domestication_refused(obj/item/O)
 	return istype(O, /obj/item/weapon/leash) || istype(O, /obj/item/weapon/shears) || istype(O, /obj/item/animal_tack) || istype(O, /obj/item/weapon/plough) || istype(O, /obj/item/weapon/reagent_containers/glass)
 
+/// Blocks use of item O on a wild animal by user and tells them to tame it first. Returns TRUE when blocked.
 /mob/living/simple_animal/proc/domestication_intercept(obj/item/O, mob/user)
 	if (!wild || stat == DEAD || !domestication_refused(O))
 		return FALSE

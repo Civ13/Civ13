@@ -48,9 +48,11 @@
 // list("kind", "facts", "at"). Set only by the mechanic that makes the paper.
 /obj/item/var/list/court_evidence = null
 
+/// Returns a new evidence record of the given kind and facts, stamped with the current time.
 /proc/justice_evidence_record(kind, facts)
 	return list("kind" = kind, "facts" = facts, "at" = recruitment_now())
 
+/// Returns TRUE when E is a well formed evidence record.
 /proc/justice_evidence_valid(list/E)
 	return islist(E) && istext(E["kind"]) && istext(E["facts"]) && isnum(E["at"])
 
@@ -66,6 +68,7 @@
 	var/list/cases = justice_cases(court)
 	return cases[id]
 
+/// Returns TRUE when C is a well formed court case record.
 /proc/justice_case_valid(list/C)
 	return islist(C) && (C["book"] in justice_books()) && istext(C["account"]) && istext(C["name"]) && justice_law_row_valid(C["law"]) && isnum(C["opened"]) && (C["state"] in list("open", "closed")) && islist(C["entries"])
 
@@ -129,6 +132,7 @@
 	justice_log(court, "[by] entered [kept.len ? "evidence" : "a note"] on case [id] ([C["name"]]).")
 	return TRUE
 
+/// Returns the text line describing one case entry.
 /proc/justice_entry_line(list/entry)
 	. = "[faction_seal_date(entry["at"])], [entry["by"]]: [entry["kind"] == "evidence" ? "evidence presented" : "no evidence presented"]."
 	if (istext(entry["text"]) && length(entry["text"]))
@@ -136,6 +140,7 @@
 	for (var/list/E in entry["evidence"])
 		. += "<br>- [E["kind"]]: [E["facts"]]"
 
+/// Returns TRUE when case C has an entry with evidence.
 /proc/justice_case_has_evidence(list/C)
 	for (var/list/entry in C["entries"])
 		if (entry["kind"] == "evidence")
@@ -156,6 +161,7 @@
 		justice_log(court, "The warrant for [C["name"]] was issued without evidence.")
 	return TRUE
 
+/// Returns the text describing warrant W, or a note that there is none.
 /proc/justice_warrant_line(list/W)
 	if (!islist(W))
 		return "No warrant."
@@ -166,6 +172,7 @@
 // --- Recusal, immunity and limits ------------------------------------------------------------
 
 // Why this judge may not hear the case, or null.
+/// Returns the reason judge_account must step aside from case C, or null if they may sit.
 /proc/justice_recusal(list/C, judge_account)
 	if (!judge_account)
 		return "you have no place on the roll"
@@ -180,6 +187,7 @@
 	return null
 
 // TRUE when this character holds the justice power of any court here.
+/// Returns TRUE when M holds a justice office in their civilization.
 /proc/justice_holds_office(mob/living/human/M)
 	if (!map || !istype(M) || !M.civilization || M.civilization == "none")
 		return FALSE
@@ -217,9 +225,10 @@
 // body only when the accused is there.
 // judge, when given, limits sentences to their era: fines need metal coinage
 // (bronze working) and brands need iron smithing (faction_binding.dm).
+/// Returns the sentences a judge may pass under law given present.
 /proc/justice_hearing_sentences(list/law, present, mob/living/human/judge = null)
 	. = list()
-	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand"))
+	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand", "Death"))
 		if (!justice_remedy_within(law, sentence))
 			continue
 		if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Brand")))
@@ -245,6 +254,7 @@
 // --- People ----------------------------------------------------------------------------------
 
 // The playing character of an account in this land, or null.
+/// Returns the living player human with the given roster account, or null.
 /proc/justice_character_of(account)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.client && H.stat != DEAD && faction_roster_account(H) == account)
@@ -253,10 +263,12 @@
 
 // --- Faction Justice: cases --------------------------------------------------------------------
 
+/// Returns the roster account this human sits as a judge under.
 /mob/living/human/proc/justice_judge_account()
 	return faction_roster_account(src)
 
 // Opens a case with a summons against someone nearby or in the court's books.
+/// Lets this human summon a nearby person to court in faction under the given book.
 /mob/living/human/proc/justice_summon(faction, book = "criminal")
 	var/list/people = justice_people(7)
 	var/list/R = map.justice_record(faction)
@@ -305,6 +317,7 @@
 	log_game("[key_name(src)] summoned [pick] ([account]) before [faction] under '[law["text"]]'.")
 	return id
 
+/// Asks which of faction's cases to use and returns its id, or null.
 /mob/living/human/proc/justice_pick_case(faction, question, book = null)
 	var/list/cases = map.justice_cases(faction)
 	var/list/options = list()
@@ -318,6 +331,7 @@
 	var/pick = WWinput(src, question, "Cases", "Cancel", options + "Cancel")
 	return (pick in options) ? options[pick] : null
 
+/// Returns the lines of text describing case id in court.
 /proc/justice_case_text(court, id, list/C)
 	. = list("<b>Case [id] before [justice_court_name(court)]</b>: [C["name"]], under [C["law"]["text"]] ([C["law"]["book"]], up to [lowertext(C["law"]["max"])]).")
 	. += "Opened by [C["by"]] on [faction_seal_date(C["opened"])][C["complainant_name"] ? ", on the complaint of [C["complainant_name"]]" : ""]."
@@ -336,25 +350,31 @@
 		. += "Ruling by [C["judge"]]: [C["ruling"]]"
 
 // Evidence papers the magistrate holds.
+/// Returns the evidence items held in this human's hands.
 /mob/living/human/proc/justice_held_evidence()
 	. = list()
 	for (var/obj/item/I in list(get_active_hand(), get_inactive_hand()))
 		if (justice_evidence_valid(I.court_evidence))
 			. += I
 
+/// Lets this human enter evidence or a plea on one of faction's cases.
 /mob/living/human/proc/justice_enter_on_case(faction)
 	var/id = justice_pick_case(faction, "Enter on which case?")
 	if (!id)
 		return
 	var/list/held = justice_held_evidence()
+	var/list/case_row = map.justice_case(faction, id)
+	var/list/records = justice_incident_evidence(faction, case_row["account"]) // faction_witness.dm
 	var/list/choices = list("A plain note (no evidence presented)")
 	if (held.len)
 		choices += "The evidence in my hands"
+	if (records.len)
+		choices += "The court's witness records of the accused"
 	var/how = WWinput(src, "What do you enter? Entries cannot be changed once filed.", "Case [id]", "Cancel", choices + "Cancel")
 	if (!(how in choices))
 		return
 	var/text = justice_text_clean(player_input(src, how == "The evidence in my hands" ? "A note beside the evidence (optional):" : "Your note:", "Case [id]", "", "text", null, TRUE))
-	if (how != "The evidence in my hands" && !length(text))
+	if (how == "A plain note (no evidence presented)" && !length(text))
 		return
 	if (civilization != faction || !justice_can_judge(faction, src, "criminal"))
 		return
@@ -364,9 +384,14 @@
 			evidence += list(I.court_evidence)
 		if (!evidence.len)
 			return
+	if (how == "The court's witness records of the accused")
+		evidence = justice_incident_evidence(faction, case_row["account"])
+		if (!evidence.len)
+			return
 	if (map.justice_case_enter(faction, id, real_name, justice_judge_account(), text, evidence))
 		to_chat(src, SPAN_NOTICE("You enter [evidence.len ? "the evidence" : "your note"] on case [id]."))
 
+/// Shows this human one of faction's cases to read.
 /mob/living/human/proc/justice_read_case(faction)
 	var/id = justice_pick_case(faction, "Read which case?")
 	if (!id)
@@ -374,6 +399,7 @@
 	var/list/C = map.justice_case(faction, id)
 	to_chat(src, SPAN_NOTICE(jointext(justice_case_text(faction, id, C), "<br>")))
 
+/// Lets this human sign a warrant on one of faction's criminal cases.
 /mob/living/human/proc/justice_sign_warrant(faction)
 	var/id = justice_pick_case(faction, "Sign a warrant on which case?", "criminal")
 	if (!id)
@@ -389,6 +415,7 @@
 
 // --- Hearings ------------------------------------------------------------------------------------
 
+/// Lets this human hold a hearing at a gavel block for faction.
 /mob/living/human/proc/justice_hold_hearing(faction)
 	var/obj/item/weapon/gavelblock/G = justice_court_near(src)
 	if (!G)
@@ -446,6 +473,8 @@
 	var/list/items = null
 	if (verdict == found)
 		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present, src)
+		if (("Death" in sentences) && justice_death_refusal(faction, C)) // faction_death.dm
+			sentences -= "Death"
 		sentence = WWinput(src, "The [civil ? "remedy" : "sentence"]? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", sentences[1], sentences)
 		if (!(sentence in sentences))
 			return
@@ -489,6 +518,9 @@
 	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods", "Brand")))
 		to_chat(src, SPAN_WARNING("[C["name"]] is no longer before the court."))
 		return
+	if (sentence == "Death" && justice_death_refusal(faction, C))
+		to_chat(src, SPAN_WARNING("No death sentence: [justice_death_refusal(faction, C)]."))
+		return
 	var/obj/item/weapon/branding_iron/iron = get_active_hand()
 	if (sentence == "Brand" && (!istype(iron) || !iron.is_branding_hot()))
 		to_chat(src, SPAN_WARNING("Hold a hot branding iron in your hand to carry out a brand."))
@@ -526,6 +558,7 @@
 
 // Up to JUSTICE_CONFISCATE_ITEMS items the accused carries. Banned goods may
 // be destroyed on the record; the rest go to the court's evidence locker.
+/// Asks this human to choose items to confiscate from A and returns them.
 /mob/living/human/proc/justice_pick_confiscation(mob/living/human/A)
 	if (!istype(A))
 		return null
@@ -552,14 +585,17 @@
 			worth += value
 	return picked.len ? picked : null
 
+/// Returns the worth of item I, or 0 when it has none.
 /proc/justice_item_worth(obj/item/I)
 	return isnum(I.value) ? max(0, I.value) : 0
 
+/// Returns TRUE when item I is banned at T under local substance rules.
 /proc/justice_item_banned(obj/item/I, turf/T)
 	var/list/rule = item_substance_rule(I, T)
 	return rule && rule[2] == "banned"
 
 // The court's evidence locker: its strongbox, or the floor by the gavel.
+/// Returns the strongbox of court near the given atom, or the atom's turf when none.
 /proc/justice_evidence_locker(court, atom/near)
 	for (var/obj/structure/closet/crate/faction_strongbox/B in faction_strongboxes)
 		if (B.faction == court && !QDELETED(B) && get_dist(B, near) <= 7)
@@ -567,6 +603,7 @@
 	return get_turf(near)
 
 // Carries out a guilty verdict on a case. Returns the judgment wording.
+/// Carries out sentence of the given amount and items against A in case C of court.
 /mob/living/human/proc/justice_carry_out(court, list/C, sentence, amount, list/items, mob/living/human/A)
 	switch (sentence)
 		if ("Fine")
@@ -600,6 +637,10 @@
 			return "to forfeit [english_list(names)]"
 		if ("Exile")
 			return map.justice_sentence(court, C["account"], C["name"], C["law"]["text"], "Exile", amount, real_name)
+		if ("Death")
+			map.justice_death_sentence(court, C["account"], C["name"], C["law"]["text"], real_name) // faction_death.dm
+			put_in_hands(justice_death_warrant(get_turf(src), court, C["account"], C["name"], C["law"]["text"], real_name))
+			return "sentenced to death: marked for death for [justice_death_days()] days once the death warrant is served on them in person"
 		if ("Brand")
 			if (!justice_apply_brand(court, A)) // faction_binding.dm
 				return "sentenced to a brand, but it was not carried out"
@@ -612,6 +653,7 @@
 
 // --- The accused: Court Summons -----------------------------------------------------------------
 
+/// Verb to read cases against you, send a written defence or name an advocate.
 /mob/living/human/verb/court_summons()
 	set name = "Court Summons"
 	set category = "IC"

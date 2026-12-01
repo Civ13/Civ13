@@ -309,6 +309,7 @@ var/list/flooring_cache = list()
 	snowfall_ground_icon()
 	terrain_shade_icon()
 
+/// Returns the cached flooring overlay image for cache_key, creating it if needed.
 /turf/floor/proc/get_flooring_overlay(var/cache_key, var/icon_base, var/icon_dir = FALSE, var/edge_icon)
 	var/cached_overlay = flooring_cache[cache_key]
 	if (cached_overlay)

@@ -1,4 +1,5 @@
 
+/// Round start hook that announces the start of the round and flashes the game window for all players.
 /hook/roundstart/proc/mainstuff()
 	to_world("<big><b>The round has started!</b></big>")
 

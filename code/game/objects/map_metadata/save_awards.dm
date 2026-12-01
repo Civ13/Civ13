@@ -15,6 +15,7 @@ AWARDS:
 /mob/living/human
 	var/list/awards = list("medic" = 0, "wounded"= 0, "service" = 0, "tank"= 0, "kills"=list("",0,0), "kill_count"= 0, "arrests"= 0)
 	var/list/awarded = list()
+/// Updates the service awards of this player at round end. Returns FALSE if they have no client.
 /mob/living/human/proc/process_awards()
 	if (!client)
 		return FALSE

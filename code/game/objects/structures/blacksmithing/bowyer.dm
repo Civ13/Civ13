@@ -15,6 +15,7 @@
 
 // How hard a stave of this wood pulls against a plain log stave, or 0 when
 // it cannot be a stave.
+/// Returns the draw strength factor of a bow stave made of material_name.
 /proc/bowyer_stave_factor(material_name)
 	switch (material_name)
 		if ("wood")
@@ -28,6 +29,7 @@
 	return 0
 
 // The bowstring this stack makes, or null.
+/// Returns the kind of bowstring item I is, or null if it is not one.
 /proc/bowyer_string_kind(obj/item/I)
 	if (!I || QDELETED(I))
 		return null
@@ -42,6 +44,7 @@
 			return "hemp"
 	return null
 
+/// Returns the draw strength factor of a bowstring of this kind.
 /proc/bowyer_string_factor(kind)
 	switch (kind)
 		if ("sinew", "catgut")
@@ -52,10 +55,12 @@
 			return 0.95
 	return 0
 
+/// Returns the draw strength of a bow from its stave material, string kind and whether it is backed.
 /proc/bowyer_draw(stave_material, string_kind, backed)
 	var/draw = bowyer_stave_factor(stave_material) * bowyer_string_factor(string_kind) * (backed ? BOWYER_BACKING_DRAW : 1)
 	return round(max(BOWYER_MIN_DRAW, min(BOWYER_MAX_DRAW, draw)), 0.01)
 
+/// Returns a word such as heavy or medium describing a bow draw strength.
 /proc/bowyer_draw_word(draw)
 	if (draw >= 1.2)
 		return "very heavy"

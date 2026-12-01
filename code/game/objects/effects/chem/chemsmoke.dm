@@ -271,6 +271,7 @@
 	if (!pending_smoke)
 		qdel(src)
 
+/// Releases the chemical smoke cloud and applies its reagents to the affected turfs.
 /datum/effect/effect/system/smoke_spread/chem/proc/emit_cloud()
 	var/list/activation = system_lifetime
 	if (!location)
@@ -330,6 +331,7 @@
 				spawn(0)
 					spawn_owned_smoke(activation, T, I, range)
 
+/// Spawns one smoke puff on T if this smoke system is still the active one.
 /datum/effect/effect/system/smoke_spread/chem/proc/spawn_owned_smoke(list/activation, turf/T, icon/I, smoke_duration, dist = TRUE)
 	if (QDELETED(src) || system_lifetime != activation)
 		return
@@ -341,6 +343,7 @@
 		throw E
 	finish_smoke_callback()
 
+/// Counts a finished smoke puff and deletes the system when all puffs are done.
 /datum/effect/effect/system/smoke_spread/chem/proc/finish_smoke_callback()
 	pending_smoke--
 	if (!pending_smoke && !smoke_emitting && !QDELETED(src))
@@ -350,6 +353,7 @@
 // Randomizes and spawns the smoke effect.
 // Also handles deleting the smoke once the effect is finished.
 //------------------------------------------
+/// Spawns one smoke puff on T with icon I lasting smoke_duration, applying its reagents.
 /datum/effect/effect/system/smoke_spread/chem/proc/spawnSmoke(var/turf/T, var/icon/I, var/smoke_duration, var/dist = TRUE, var/splash_initial=0, var/obj/effect/effect/smoke/chem/passed_smoke)
 
 	var/obj/effect/effect/smoke/chem/smoke
@@ -372,6 +376,7 @@
 	..(T, I, smoke_duration, dist, spores)
 */
 
+/// Works out which turfs the smoke spreads to by flood filling through connected open tiles.
 /datum/effect/effect/system/smoke_spread/chem/proc/smokeFlow() // Smoke pathfinder. Uses a flood fill method based on zones to quickly check what turfs the smoke (airflow) can actually reach.
 
 	var/list/pending = new()

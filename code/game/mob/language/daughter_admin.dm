@@ -12,6 +12,7 @@
 // its own daughters. Travellers already in another land keep the old name there.
 
 // Daughters whose parent is name.
+/// Returns the list of daughter language names whose parent is the language called name.
 /proc/daughter_language_children(name)
 	var/list/children = list()
 	var/list/records = language_lineage_part("daughters")
@@ -22,6 +23,7 @@
 	return children
 
 // Moves community keys "Nation|old" to "Nation|new_name" (or drops them with no new_name).
+/// Renames every community key in table that refers to language old so it uses new_name instead.
 /proc/rename_language_community_keys(list/table, old, new_name)
 	for (var/key in table.Copy())
 		var/list/parts = language_community_parts(key)
@@ -33,6 +35,7 @@
 			table["[parts[1]]|[new_name]"] = value
 
 // Today's learning buckets ("X", "lesson:X", "study:X") under a new name, or dropped.
+/// Moves this mob's daily language gain buckets from language old to new_name.
 /mob/living/human/proc/rename_language_buckets(old, new_name)
 	if (!islist(language_gain_today))
 		return
@@ -46,6 +49,7 @@
 			language_gain_today["[prefix][new_name]"] = value
 
 // Returns how many characters had the daughter, or null when it cannot be merged.
+/// Merges the named childless daughter language back into its parent. Returns null when it cannot be merged.
 /proc/merge_daughter_language(name)
 	ensure_daughter_languages()
 	var/datum/language/daughter/D = all_languages[name]
@@ -91,6 +95,7 @@
 	rename_language_community_keys(language_lineage_part("pending"), name, null)
 
 // Returns how many characters had the daughter, or null when it cannot be renamed.
+/// Renames the daughter language old to new_name when the new name is acceptable. Returns null on failure.
 /proc/rename_daughter_language(old, new_name)
 	ensure_daughter_languages()
 	var/datum/language/daughter/D = all_languages[old]

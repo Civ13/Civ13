@@ -3,6 +3,7 @@
 // so "new X(loc); X.amount = n" left one item on an existing pile and lost the rest.
 // Whatever does not fit stays in the new stack. Returns the stack holding the
 // remainder, or the last stack it merged into when everything fit.
+/// Creates a stack of path with exactly amount items at target and returns it, or null if invalid.
 /proc/spawn_stack(path, atom/target, amount)
 	if (!ispath(path, /obj/item/stack) || !target || amount <= 0)
 		return null

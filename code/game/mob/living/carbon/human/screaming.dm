@@ -1,3 +1,4 @@
+/// Plays a pain scream for human mob m, or returns FALSE if it cannot scream. dying chooses a dying scream.
 /proc/scream_sound(var/mob/m, var/dying = FALSE)
 
 	if (!ishuman(m))
@@ -14,6 +15,7 @@
 		playsound(get_turf(H), 'sound/voice/scream_female.ogg', 100, extrarange = 50)
 
 
+/// Plays a warning scream for human mob m, or returns FALSE if it cannot scream. dying chooses a dying scream.
 /proc/warning_scream_sound(var/mob/m, var/dying = FALSE)
 
 	if (!ishuman(m))

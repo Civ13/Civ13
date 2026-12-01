@@ -45,6 +45,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when this mob's preferences show only recipes they can make now.
 /mob/proc/craft_makeable_only()
 	return client && client.prefs && client.prefs.craft_makeable_only
 

@@ -8,6 +8,7 @@
 // ("ethanol" here counts every alcohol, as reagents.get_reagent_amount() does.)
 
 var/global/list/liquid_fuel_table = liquid_fuel_table_table()
+/// Returns the table of fuel liquids with their slick and explosion values.
 /proc/liquid_fuel_table_table()
 	return list(
 	"petroleum" = list("slick" = 1, "explode" = 40),

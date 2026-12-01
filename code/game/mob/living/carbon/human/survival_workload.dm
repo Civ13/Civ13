@@ -1,6 +1,7 @@
 // How hard a timed action works the body (human_life.dm survival_work_food_m):
 // 3 heavy labour, 2 ordinary handwork, 1 light work. The tool in the active
 // hand decides first, then what is being worked on; anything else is ordinary.
+/// Returns the effort level, from 1 (light) to 3 (heavy), of working on target with the held item.
 /mob/living/human/proc/survival_workload_for(atom/target)
 	var/obj/item/held = get_active_hand()
 	if (held)

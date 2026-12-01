@@ -16,6 +16,7 @@
 
 	..()
 
+/// Clears this mob's references to its HUD screen objects.
 /mob/proc/remove_screen_obj_references()//FIX THIS SHIT
 
 	hands = null
@@ -43,6 +44,7 @@
 				movementMachine_clients |= client
 
 
+/// Shows msg to this mob if it has a client, using alt instead when it cannot see (type 1) or hear (type 2).
 /mob/proc/show_message(msg, type, alt, alt_type)//Message, type of message (1 or 2), alternative message, alt message type (1 or 2)
 
 	if (!client && !agent_character_for(src))	return
@@ -127,6 +129,7 @@
 			M.show_message( msg, 2, deaf_message, TRUE)
 
 
+/// Returns the mob whose real name matches msg, or FALSE when none does.
 /mob/proc/findname(msg)
 	for (var/mob/M in mob_list)
 		if (M.real_name == text("[]", msg))
@@ -136,6 +139,7 @@
 #define UNBUCKLED FALSE
 #define PARTIALLY_BUCKLED TRUE
 #define FULLY_BUCKLED 2
+/// Returns UNBUCKLED, PARTIALLY_BUCKLED or FULLY_BUCKLED depending on whether this mob is buckled and restrained.
 /mob/proc/buckled()
 	// Preliminary work for a future buckle rewrite,
 	// where one might be fully restrained (like an elecrical chair), or merely secured (shuttle chair, keeping you safe but not otherwise restrained from acting)
@@ -143,9 +147,11 @@
 		return UNBUCKLED
 	return restrained() ? FULLY_BUCKLED : PARTIALLY_BUCKLED
 
+/// Returns TRUE when this mob is physically disabled, such as stunned or unconscious.
 /mob/proc/is_physically_disabled()
 	return incapacitated(INCAPACITATION_DISABLED)
 
+/// Returns TRUE when this mob is incapacitated in any way selected by incapacitation_flags.
 /mob/proc/incapacitated(var/incapacitation_flags = INCAPACITATION_DEFAULT)
 	// Held still while they leave for another land (travel_hold.dm).
 	if (travel_held())
@@ -173,9 +179,11 @@
 #undef PARTIALLY_BUCKLED
 #undef FULLY_BUCKLED
 
+/// Returns TRUE when this mob is restrained. Always FALSE by default.
 /mob/proc/restrained()
 	return FALSE
 
+/// Points this mob's client view at A, or back at the mob itself when A is not usable.
 /mob/proc/reset_view(atom/A)
 	if(!client)
 		return
@@ -198,11 +206,13 @@
 	return
 
 
+/// Opens the inventory view of this mob for user. Does nothing by default.
 /mob/proc/show_inv(mob/user as mob)
 	return
 
 
 
+/// Verb that interacts with a nearby mob, object or turf as if clicking it.
 /mob/verb/interact(atom/A as mob|obj|turf in view(1))
 	set name = "Interact"
 	set category = "IC"
@@ -249,16 +259,19 @@
 	for (var/line in lines)
 		C.send_message(line)
 
+/// Examines A for this mob and sets the first entry of result to TRUE when done.
 /mob/proc/examine_chat_details(atom/A, list/result)
 	set waitfor = FALSE
 	examine_details(A)
 	result[1] = TRUE
 
+/// Makes this mob examine A and offers a crafting reference link for it.
 /mob/proc/examine_details(atom/A)
 	A.examine(src)
 	if (A && !QDELETED(A))
 		crafting_atlas_reference.examine_link(src, A)
 
+/// Collects the mobs being grabbed by or grabbing this mob into list container L, filtered by flag.
 /mob/proc/ret_grab(obj/effect/list_container/mobl/L as obj, flag)
 	if ((!( istype(l_hand, /obj/item/weapon/grab) ) && !( istype(r_hand, /obj/item/weapon/grab) )))
 		if (!( L ))
@@ -293,6 +306,7 @@
 				return L.container
 	return
 
+/// Verb that uses the held object, or the active hand item.
 /mob/verb/mode()
 	set name = "Activate Held Object"
 	set category = null
@@ -324,6 +338,7 @@
 	return
 
 
+/// Verb that triggers the secondary action of the held object.
 /mob/verb/secondary_action()
 	set name = "Activate Secondary Object"
 	set category = null
@@ -349,6 +364,7 @@
 	return
 
 
+/// Verb that shows the player's personal notes.
 /mob/verb/memory()
 	set name = "Notes"
 	set category = "IC"
@@ -358,6 +374,7 @@
 		to_chat(src, "The game appears to have misplaced your mind datum, so we can't show you your notes.")
 
 
+/// Verb that adds msg to the player's personal notes.
 /mob/verb/add_memory(msg as message)
 	set name = "Add Note"
 	set category = "IC"
@@ -372,6 +389,7 @@
 	if (mind)
 		mind.store_memory(msg)
 
+/// Replaces the text replacing with replacewith in this mob's stored notes.
 /mob/proc/replace_memory(replacing, replacewith)
 	if (isnum(replacing))
 		replacing = num2text(replacing)
@@ -382,6 +400,7 @@
 		return TRUE
 	return FALSE
 
+/// Appends msg, stripped of formatting tags and length limited, to this mob's notes, optionally showing them in a popup.
 /mob/proc/store_memory(msg as message, popup, sane = TRUE)
 	msg = copytext(msg, TRUE, MAX_MESSAGE_LEN)
 
@@ -401,21 +420,25 @@
 	if (popup)
 		memory()
 
+/// Adds note to the given section of this mob's notes. Does nothing without a mind.
 /mob/proc/add_note(section, note)
 	if (!mind)
 		return
 	return mind.add_note(section, note)
 
+/// Removes note from the given section of this mob's notes. Does nothing without a mind.
 /mob/proc/remove_note(section, note)
 	if (!mind)
 		return
 	return mind.remove_note(section, note)
 
+/// Erases all of this mob's notes. Does nothing without a mind.
 /mob/proc/wipe_notes()
 	if (!mind)
 		return
 	return mind.wipe_notes()
 
+/// Lets the player set the flavor text shown when their character is examined.
 /mob/proc/update_flavor_text()
 	set src in usr
 	if (usr != src)
@@ -426,6 +449,7 @@
 	if (msg != null)
 		flavor_text = msg
 
+/// Returns the flavor text for this mob, shortened for display, or an empty string when none is set.
 /mob/proc/print_flavor_text()
 	if (!flavor_text)
 		return ""
@@ -439,12 +463,14 @@
 	return "<span class = 'notice'>[preview]... <a href='byond://?src=\ref[src];flavor_more=1'>More...</a></span>"
 
 /*
+/// Verb that opens the help window.
 /mob/verb/help()
 	set name = "Help"
 	show_browse(src, 'html/help.html', "window=help")
 	return
 */
 
+/// Verb that lets a player abandon their mob and return to the lobby, when respawn is allowed.
 /mob/verb/abandon_mob()
 	set name = "Respawn"
 	set category = "IC"
@@ -504,6 +530,7 @@
 		M.mind.reset()
 	return
 
+/// Verb that lets a player or admin become an observer of the round.
 /mob/verb/observe()
 	set name = "Observe"
 	set category = "OOC"
@@ -575,6 +602,7 @@
 	return
 
 
+/// Applies pain and damage effects to a human who is being dragged while badly hurt.
 /mob/proc/pull_damage()
 	if (ishuman(src))
 		var/mob/living/human/H = src
@@ -594,6 +622,7 @@
 	show_inv(usr)
 
 
+/// Verb that stops pulling whatever this mob is pulling.
 /mob/verb/stop_pulling()
 
 	set name = "Stop Pulling"
@@ -605,6 +634,7 @@
 		/*if (pullin)
 			pullin.icon_state = "pull0"*/
 
+/// Starts pulling AM if allowed, refusing anchored or otherwise unpullable things.
 /mob/proc/start_pulling(var/atom/movable/AM)
 
 	if ( !AM || !usr || src==AM || !isturf(loc) )	//if there's no person pulling OR the person is pulling themself OR the object being pulled is inside something: abort!
@@ -677,27 +707,34 @@
 		var/mob/pulled = AM
 		pulled.inertia_dir = FALSE
 
+/// Returns whether this mob can use its hands. Returns nothing by default.
 /mob/proc/can_use_hands()
 	return
 
+/// Returns TRUE when the acting user is conscious.
 /mob/proc/is_active()
 	return (0 >= usr.stat)
 
+/// Returns TRUE when this mob is dead.
 /mob/proc/is_dead()
 	return stat == DEAD
 
+/// Returns TRUE when this mob has a client and a mind.
 /mob/proc/is_ready()
 	return client && !!mind
 
+/// Returns this mob's gender.
 /mob/proc/get_gender()
 	return gender
 
+/// Shows message to this mob if it is conscious. Returns TRUE when shown.
 /mob/proc/see(message)
 	if (!is_active())
 		return FALSE
 	to_chat(src, message)
 	return TRUE
 
+/// Shows message to every mob that can see this mob's location.
 /mob/proc/show_viewers(message)
 	for (var/mob/M in viewers())
 		M.see(message)
@@ -863,6 +900,7 @@
 					client.add_stat("No spells available.")
 
 // facing verbs
+/// Returns TRUE when this mob is able to turn to face a direction.
 /mob/proc/canface()
 	if (!canmove)						return FALSE
 	if (stat)							return FALSE
@@ -870,6 +908,7 @@
 	if (transforming)						return FALSE
 	return TRUE
 
+/// Returns TRUE when this mob is incapacitated in a way that stops it from standing.
 /mob/proc/cannot_stand()
 	return incapacitated(INCAPACITATION_DEFAULT & (~INCAPACITATION_RESTRAINED))
 
@@ -978,9 +1017,11 @@
 
 	return canmove
 
+/// Per-tick life processing hook. Does nothing by default.
 /mob/proc/Life()
 	return
 
+/// Turns this mob to face ndir, and any chair it is buckled to. Returns FALSE when it cannot turn.
 /mob/proc/facedir(var/ndir)
 	// Agent-driven characters have no client (code/modules/agent_control).
 	if (!canface() || (client && (client.moving || world.time < client.move_delay)))
@@ -994,21 +1035,25 @@
 	return TRUE
 
 
+/// Hidden verb that turns this mob to face east.
 /mob/verb/eastface()
 	set hidden = TRUE
 	return facedir(client.client_dir(EAST))
 
 
+/// Hidden verb that turns this mob to face west.
 /mob/verb/westface()
 	set hidden = TRUE
 	return facedir(client.client_dir(WEST))
 
 
+/// Hidden verb that turns this mob to face north.
 /mob/verb/northface()
 	set hidden = TRUE
 	return facedir(client.client_dir(NORTH))
 
 
+/// Hidden verb that turns this mob to face south.
 /mob/verb/southface()
 	set hidden = TRUE
 	return facedir(client.client_dir(SOUTH))
@@ -1018,6 +1063,7 @@
 /mob/proc/IsAdvancedToolUser()
 	return FALSE
 
+/// Returns the embedded items on this mob whose size is above class.
 /mob/proc/get_visible_implants(var/class = FALSE)
 	var/list/visible_implants = list()
 	for (var/obj/item/O in embedded)
@@ -1025,6 +1071,7 @@
 			visible_implants += O
 	return visible_implants
 
+/// Returns TRUE when this mob has embedded items that need processing.
 /mob/proc/embedded_needs_process()
 	return (embedded.len > 0)
 
@@ -1122,6 +1169,7 @@ mob/proc/yank_out_object()
 			anchored = FALSE
 	return TRUE
 
+/// Ticks down this mob's temporary status effects such as stun, weakness, stuttering and slurring.
 /mob/living/proc/handle_statuses()
 	handle_stunned()
 	handle_weakened()
@@ -1131,16 +1179,19 @@ mob/proc/yank_out_object()
 	handle_slurring()
 	handle_lisp()
 
+/// Counts down one tick of stun and returns the remaining stun.
 /mob/living/proc/handle_stunned()
 	if (stunned)
 		AdjustStunned(-1)
 	return stunned
 
+/// Counts down one tick of weakness and returns the remaining weakness.
 /mob/living/proc/handle_weakened()
 	if (weakened)
 		weakened = max(weakened-1, 0)	//before you get mad Rockdtben: I done this so update_canmove isn't called multiple times
 	return weakened
 
+/// Counts down one tick of stuttering, keeping it maxed for stutterers, and returns the remainder.
 /mob/living/proc/handle_stuttering()
 	if (find_trait("Stutter"))
 		stuttering = 10
@@ -1148,33 +1199,40 @@ mob/proc/yank_out_object()
 		stuttering = max(stuttering-1, 0)
 	return stuttering
 
+/// Counts down one tick of enforced silence and returns the remainder.
 /mob/living/proc/handle_silent()
 	if (silent)
 		silent = max(silent-1, 0)
 	return silent
 
+/// Counts down one tick of the drugged effect and returns the remainder.
 /mob/living/proc/handle_drugged()
 	if (druggy)
 		druggy = max(druggy-1, 0)
 	return druggy
 
+/// Counts down one tick of slurred speech and returns the remainder.
 /mob/living/proc/handle_slurring()
 	if (slurring)
 		slurring = max(slurring-1, 0)
 	return slurring
 
+/// Returns whether this mob is lisping. Always FALSE by default.
 /mob/living/proc/handle_lisp()
 	return FALSE
 
+/// Counts down one tick of paralysis and returns the remainder.
 /mob/living/proc/handle_paralysed() // Currently only used by simple_animal.dm, treated as a special case in other mobs
 	if (paralysis)
 		AdjustParalysis(-1)
 	return paralysis
 
 
+/// Refreshes this mob's icon. Does nothing by default.
 /mob/proc/updateicon()
 	return
 
+/// Verb that lets a human choose a direction to keep facing.
 /mob/verb/face_direction()
 
 	set name = "Face-Direction"
@@ -1197,6 +1255,7 @@ mob/proc/yank_out_object()
 			var/obj/screen/tactic/I = H.HUDneed["fixeye"]
 			I.update_icon()
 
+/// Locks this mob to face newdir, or clears the lock when newdir is already locked or empty.
 /mob/proc/set_face_dir(var/newdir)
 	if (!isnull(facing_dir) && newdir == facing_dir)
 		facing_dir = null
@@ -1223,47 +1282,58 @@ mob/proc/yank_out_object()
 	else
 		return ..()
 
+/// Sets this mob's stat to new_stat. Returns TRUE when it changed.
 /mob/proc/set_stat(new_stat)
 	. = stat != new_stat
 	stat = new_stat
 
+/// Hidden verb that locks this mob's facing to north.
 /mob/verb/northfaceperm()
 	set hidden = TRUE
 	set_face_dir(client.client_dir(NORTH))
 
+/// Hidden verb that locks this mob's facing to south.
 /mob/verb/southfaceperm()
 	set hidden = TRUE
 	set_face_dir(client.client_dir(SOUTH))
 
+/// Hidden verb that locks this mob's facing to east.
 /mob/verb/eastfaceperm()
 	set hidden = TRUE
 	set_face_dir(client.client_dir(EAST))
 
+/// Hidden verb that locks this mob's facing to west.
 /mob/verb/westfaceperm()
 	set hidden = TRUE
 	set_face_dir(client.client_dir(WEST))
 
+/// Adjusts ear damage. Does nothing by default.
 /mob/proc/adjustEarDamage()
 	return
 
+/// Sets ear damage. Does nothing by default.
 /mob/proc/setEarDamage()
 	return
 
 //Throwing stuff
 
+/// Switches throw mode on or off.
 /mob/proc/toggle_throw_mode()
 	if (in_throw_mode)
 		throw_mode_off()
 	else
 		throw_mode_on()
 
+/// Turns throw mode off.
 /mob/proc/throw_mode_off()
 	in_throw_mode = FALSE
 
 
+/// Turns throw mode on.
 /mob/proc/throw_mode_on()
 	in_throw_mode = TRUE
 
 
+/// Swaps the active hand. Does nothing by default.
 /mob/proc/swap_hand()
 	return

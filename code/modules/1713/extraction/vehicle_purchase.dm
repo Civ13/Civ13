@@ -1,5 +1,6 @@
 // Pure paid-component reservation. Commit this snapshot before retiring roots;
 // pending purchases already quarantine admission after any interrupted build.
+/// Plans building a vehicle from component payment items. Returns the candidate profile, or null when not possible.
 /datum/extraction_session/proc/plan_vehicle_construction(list/payment, expected_revision, list/required)
 	if (!active() || profile["state"] != "home" || profile["level"] < 2 || profile["revision"] != expected_revision || !islist(payment) || !payment.len || payment.len > 64 || !islist(required) || required.len != 5 || (islist(profile["garage"]) && profile["garage"].len) || (islist(profile["garage_purchase"]) && profile["garage_purchase"]["status"] == "pending")) return null
 	var/obj/structure/car_workshop/native_workshop = new(null)
@@ -47,6 +48,7 @@
 	return candidate
 
 // A car dealer consumes home workshop parts before constructing any car.
+/// Plans buying a vehicle with payment items. Returns the candidate profile, or null when not possible.
 /datum/extraction_session/proc/plan_vehicle_purchase(list/payment, expected_revision)
 	if (!active() || profile["state"] != "home" || profile["level"] < 2 || profile["revision"] != expected_revision || !islist(payment) || payment.len != EXTRACTION_CAR_PRICE || (islist(profile["garage"]) && profile["garage"].len) || (islist(profile["garage_purchase"]) && profile["garage_purchase"]["status"] == "pending")) return null
 	var/list/wanted = list()
@@ -68,6 +70,7 @@
 	candidate["garage_purchase"] = list("id" = md5("[owner]:car:[expected_revision + 1]"), "model" = "piccolino", "status" = "pending", "paid_revision" = expected_revision + 1, "payment" = payment.Copy())
 	return candidate
 
+/// Completes a pending vehicle purchase by placing record in the garage. Returns TRUE on success.
 /datum/extraction_session/proc/finish_vehicle_purchase(list/record, purchase_id)
 	if (!active() || profile["state"] != "home" || !service.store.valid_garage(list(record))) return FALSE
 	var/list/purchase = profile["garage_purchase"]

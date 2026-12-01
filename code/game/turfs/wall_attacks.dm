@@ -1,4 +1,5 @@
 //Interactions
+/// Opens or closes this wall as a door for user, toggling its density and opacity.
 /turf/wall/proc/toggle_open(var/mob/user)
 
 	if (can_open == WALL_OPENING)

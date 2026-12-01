@@ -7,9 +7,11 @@
 
 /mob/living/human/var/tmp/flu_downs = 0
 
+/// Blurs this human's vision for amount, as from flu fever.
 /mob/living/human/proc/flu_haze(amount)
 	eye_blurry = max(eye_blurry, amount)
 
+/// Knocks this human to the ground with a fever, up to a limited number of times. Returns FALSE when the limit is reached.
 /mob/living/human/proc/flu_knockdown()
 	if (flu_downs >= FLU_MAX_DOWNS)
 		return FALSE
@@ -18,6 +20,7 @@
 	to_chat(src, SPAN_WARNING("The fever drops you to the ground. You will be back on your feet in a moment; rest in a bed to get over the flu sooner."))
 	return TRUE
 
+/// Runs this human's disease handling each tick, including immunity and sickroom care.
 /mob/living/human/proc/handle_disease()
 	if (stat == DEAD)
 		return

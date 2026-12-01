@@ -25,16 +25,19 @@
 #define POISON_TOLERANCE_CAP 200
 #define POISON_TOLERANCE_DECAY 0.005
 
+/// Returns TRUE when catching the disease kind builds lasting immunity.
 /mob/living/human/proc/builds_disease_immunity(kind)
 	var/static/list/immune_diseases = list("flu", "plague", "typhus", "malaria", "cholera")
 	return kind in immune_diseases
 
+/// Returns how much resistance this human has built up against disease kind.
 /mob/living/human/proc/disease_resistance_to(kind)
 	if (!(kind in disease_resistance))
 		return 0
 	return disease_resistance[kind]
 
 // TRUE while recent resistance keeps this illness from taking hold.
+/// Returns TRUE when this human has built enough resistance to be protected from disease kind.
 /mob/living/human/proc/resists_disease(kind)
 	return builds_disease_immunity(kind) && disease_resistance_to(kind) >= IMMUNITY_PROTECTS
 
@@ -42,6 +45,7 @@
 // multiplier on that route's base chance; 0 when it cannot take hold. Every
 // natural route (people nearby, sneezes, fleas, filth) shares this, so the
 // immune traits, research and partial resistance count the same everywhere.
+/// Returns a scale for the chance of catching disease kind, 0 when this human cannot catch it.
 /mob/living/human/proc/infection_chance_scale(kind)
 	if (disease || droid || orc || crab || inducedSSD || (status_flags & GODMODE))
 		return 0
@@ -58,6 +62,7 @@
 	return scale
 
 // Returns TRUE when it cleared the current illness this tick.
+/// Runs this human's immune response each tick, building resistance against a disease they are fighting.
 /mob/living/human/proc/handle_immunity()
 	if (inducedSSD || (status_flags & GODMODE))
 		return FALSE
@@ -112,6 +117,7 @@
 	return FALSE
 
 // Damage multiplier for a dose of poison; removed > 0 also records the dose.
+/// Returns how well this mob tolerates a poison, as a multiplier. 1 by default.
 /mob/living/proc/poison_tolerance(id, removed, poison_name)
 	return 1
 

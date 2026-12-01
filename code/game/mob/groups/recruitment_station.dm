@@ -75,9 +75,11 @@
 // designate another until it releases or loses enough to be under the limit.
 // Counted in this world: each region's factions and stations are its own.
 
+/// Returns the maximum number of recruitment stations per faction.
 /proc/recruitment_station_limit()
 	return config && isnum(config.recruitment_station_limit) ? config.recruitment_station_limit : 3
 
+/// Returns the number of recruitment stations faction has.
 /proc/recruitment_station_count(faction)
 	. = 0
 	if (!faction)
@@ -87,6 +89,7 @@
 			.++
 
 // Why faction cannot designate another station, or null.
+/// Returns a message when faction has reached the station limit, else null.
 /proc/recruitment_station_limit_problem(faction)
 	var/limit = recruitment_station_limit()
 	var/count = recruitment_station_count(faction)
@@ -94,6 +97,7 @@
 		return null
 	return "[faction] already has [count] recruitment station[count == 1 ? "" : "s"], and a faction may have at most [limit]. Release one of them (open it and choose Release this station) before designating this one."
 
+/// Admin verb to set the maximum number of recruitment stations per faction.
 /client/proc/set_recruitment_station_limit()
 	set category = "Special"
 	set name = "Set Recruitment Station Limit"
@@ -123,6 +127,7 @@
 
 /mob/living/human/var/tmp/datum/recruitment_panel/recruitment_panel = null
 
+/// Opens the recruitment panel for this human, optionally at station S.
 /mob/living/human/proc/open_recruitment_panel(obj/structure/recruitment_station/S = null)
 	if (!nano_viewer_present(src) || !map)
 		return
@@ -135,6 +140,7 @@
 		recruitment_panel = new /datum/recruitment_panel(src, S)
 	recruitment_panel.ui_interact(src)
 
+/// Verb to review your faction's recruitment applications and rules.
 /mob/living/human/proc/recruitment_applications()
 	set name = "Recruitment Applications"
 	set category = "Faction"
@@ -162,6 +168,7 @@
 		return STATUS_CLOSE
 	return STATUS_INTERACTIVE
 
+/// Returns the faction this panel shows.
 /datum/recruitment_panel/proc/panel_faction()
 	if (station)
 		return station.faction
@@ -176,6 +183,7 @@
 	var/list/data = build_data()
 	open_tgui(user, ui_key, "recruitment_station.tmpl", station ? "Recruitment Station" : "Recruitment Applications", 520, 640, data, ui, force_open, /datum/topic_state/recruitment_panel)
 
+/// Returns deciseconds as readable text such as minutes or hours.
 /proc/recruitment_time_text(deciseconds)
 	if (deciseconds <= 0)
 		return "now"
@@ -187,6 +195,7 @@
 		return "[hours] hour\s"
 	return "[round(hours / 24)] day\s"
 
+/// Returns the readable status of application A.
 /proc/recruitment_status_text(list/A)
 	switch (A["status"])
 		if (RECRUIT_PENDING)
@@ -207,12 +216,14 @@
 			return "Joined"
 	return "Unknown"
 
+/// Returns list L with each entry HTML encoded.
 /proc/recruitment_encoded_list(list/L)
 	var/list/result = list()
 	for (var/text in L)
 		result += html_encode("[text]")
 	return result
 
+/// Builds the data the recruitment panel displays.
 /datum/recruitment_panel/proc/build_data()
 	map.recruitment_expire()
 	var/faction = panel_faction()
@@ -296,6 +307,7 @@
 	return data
 
 // Every action rechecks who is acting and where, after any prompt too.
+/// Returns TRUE when H may still use this panel.
 /datum/recruitment_panel/proc/still_valid(mob/living/human/H)
 	if (H != viewer || QDELETED(H) || H.stat || H.restrained() || !nano_viewer_present(H))
 		return FALSE

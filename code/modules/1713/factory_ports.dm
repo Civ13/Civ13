@@ -28,6 +28,7 @@
 /obj/proc/factory_take(obj/item/I, atom/destination)
 	return FALSE
 
+/// Returns how many units item I counts as: the stack amount, or 1.
 /proc/factory_item_amount(obj/item/I)
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/S = I
@@ -35,6 +36,7 @@
 	return 1
 
 // An item automation may move: real, loose, not deleted and not held by a mob.
+/// Returns TRUE when item I can be moved by factory automation.
 /proc/factory_movable_item(obj/item/I)
 	if (!istype(I) || QDELETED(I) || I.anchored || I.abstract)
 		return FALSE
@@ -43,11 +45,13 @@
 	return TRUE
 
 // Keep each stack subtype's identity contract, including issued currency.
+/// Returns TRUE when two stacks are the same kind and can merge.
 /proc/factory_stack_matches(obj/item/stack/A, obj/item/stack/B)
 	return istype(A) && istype(B) && A.type == B.type && A.stacktype == B.stacktype && A.color == B.color && A.stack_compatible(B) && B.stack_compatible(A)
 
 // Move amount units of I into container, merging into matching stacks there
 // first. Returns only the amount actually moved.
+/// Moves up to amount units of item I into container. Returns how many units moved.
 /proc/factory_move_units(obj/item/I, atom/container, amount)
 	if (!factory_movable_item(I) || !container || container == I.loc || amount <= 0 || !persistence_movement_allowed(I, container))
 		return 0

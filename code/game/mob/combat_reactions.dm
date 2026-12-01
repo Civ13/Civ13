@@ -22,6 +22,7 @@
 
 /// Which reactions each stance allows.
 var/global/list/combat_stance_reactions = combat_stance_reactions_table()
+/// Returns the table mapping each combat stance to the triggers it can react to.
 /proc/combat_stance_reactions_table()
 	return list(
 	COMBAT_STANCE_MEASURED = list(COMBAT_TRIGGER_INCOMING),
@@ -62,6 +63,7 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 	return !get_active_hand()
 
 // Ready to react to `attacker` at all.
+/// Returns TRUE when this human can make a combat reaction against attacker, with enough stamina and a legal position.
 /mob/living/human/proc/combat_reaction_ready(mob/living/attacker, stamina)
 	if (!attacker || attacker == src || in_combat_reaction || attacker.in_combat_reaction)
 		return FALSE // a reaction never answers a reaction
@@ -112,6 +114,7 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		return !!martial_held_school_weapon()
 	return combat_hands_free()
 
+/// Tries a martial arts reflex against attacker for the given trigger and zone. Returns TRUE when one fired.
 /mob/living/human/proc/martial_reflex_try(mob/living/attacker, trigger, zone, obj/item/attacking_weapon)
 	if (!martial_school || a_intent == I_HELP || world.time < next_martial_reflex)
 		return FALSE
@@ -154,6 +157,7 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 	in_combat_reaction = FALSE
 	return TRUE
 
+/// Tries a combat stance reaction against attacker for the given trigger and zone. Returns TRUE when one fired.
 /mob/living/human/proc/stance_reaction_try(mob/living/attacker, trigger, zone, obj/item/attacking_weapon)
 	if (!combat_stance_active() || world.time < next_combat_reaction)
 		return FALSE
@@ -186,12 +190,14 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 			combat_react_strike(attacker, combat_stance == COMBAT_STANCE_GUARDED ? attacker.attacking_arm() : null, "[src] answers the blow!", weapon)
 	in_combat_reaction = FALSE
 
+/// Returns this human's objective pronoun, such as him or her, or them if unknown.
 /mob/living/human/proc/p_them_text()
 	var/datum/gender/T = gender_datums[gender]
 	return T ? T.him : "them"
 
 // Throws one ordinary attack at `zone` (or the stance's pick) on the attacker,
 // without touching the reactor's own click cooldown.
+/// Makes this human strike attacker in zone as a reaction, with weapon or bare hands. Returns TRUE when a strike was made.
 /mob/living/human/proc/combat_react_strike(mob/living/attacker, zone, message, obj/item/weapon)
 	if (QDELETED(attacker) || get_dist(src, attacker) > 1)
 		return FALSE
@@ -214,5 +220,6 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 	next_move = old_next_move
 
 // The stamina an ordinary swing of `weapon` costs (item_attack.dm attack()).
+/// Returns the stamina cost of swinging weapon, scaled by this human's strength.
 /mob/living/human/proc/combat_weapon_swing_stamina(obj/item/weapon)
 	return (weapon.cooldownw * 0.45) / getStatCoeff("strength")
