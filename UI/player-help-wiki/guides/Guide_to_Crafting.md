@@ -1177,6 +1177,8 @@ Once you have **Carts**, you can craft a safe house depot from **20 soft wood** 
 
 Every depot in a land opens onto the same safe house, so you can ship at one and recall at another. A party keeps up to **20 shipments** (more with a stash, below), and nobody outside your party can see or take them. Depots cannot be taken apart, burned or blown up. Examine a depot to see what your safe house holds. What can be shipped is the same as for [train freight](Guide_to_Travel.md#train-freight).
 
+In the wider world, **Forward a shipment to another land** sends one stored shipment to your safe house in another land. A player on their own can send it to any land. A faction can send it to its home land and to any land where it has a colony, and colony members can send it home. It arrives within seconds and is kept under your party (the colony's name in a colony land), even if that safe house is already full. If that land has no depot yet, the goods are set down at its arrival point instead.
+
 #### Safe house rooms
 
 Your safe house has five rooms, and you can build each one up to **level 3**. Click a depot and choose **Safe house rooms and work**. The supplies come from what you hold and from **closed crates** pushed next to the depot. They are taken as soon as you pick an upgrade or a job.
