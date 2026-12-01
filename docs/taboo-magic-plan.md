@@ -71,6 +71,7 @@ anti-farming ledger is per account.
 | Working an Unbinding | Stolen Fire | Completing an Unbinding against another god's ward | arcane_unbind.dm |
 | Robbing a repository | Stolen Fire | Draining charge from a repository you are not tied to (Siphon, below) | repository.dm `ward_drain` |
 | Burning the written word | Stolen Fire | Destroying a copy of a land's current capstone book | era_loss.dm book records |
+| Ritual sacrifice | Severed Thread | Killing a restrained animal or NPC on an altar as an offering outside the god's listed rites | arcane_rites.dm altar offering |
 
 Prevented acts never count: if a magic law stops the act, the act did not
 happen. Acts in TDM, tutorials, practice rooms and Backrooms instances never
@@ -286,7 +287,10 @@ and the rules cap how fast anyone can climb.
 
 - **Real victims only.** Victim-based acts need another account with a client
   attached and at least 5 hours played; NPCs, Ada, animals and staff-run
-  characters never count.
+  characters never count, except ritual sacrifice on an altar. Ritual
+  sacrifice counts at most once per character per real day, can fill at most
+  half of a threshold's act count, and never meets the distinct-accounts
+  requirement.
 - **No alts.** If actor and victim share a CID or IP (the karma code's
   `shared_cid` check), the act does not count and staff are told.
 - **One count per pair per week.** The same actor account and victim account
@@ -393,11 +397,10 @@ Decided by Val, 2026-12-01:
 - The plan is logged here in the public repository but not announced in
   changelogs.
 
-Still open (recommendation first):
-
-- Gods can mark paths tolerated or sanctioned, or every path is always
-  forbidden.
-- Only other real players' characters count as victims, or some acts also
-  count against NPCs or animals.
-- Today's Release a follower and self-renounced apostasy keep knowledge too
-  (matching Renounce a follower), or they keep wiping it.
+- Gods can mark paths tolerated or sanctioned.
+- NPC and animal victims count only through ritual sacrifice on an altar.
+- Release a follower and self-renounced apostasy keep the follower's
+  knowledge too, matching Renounce a follower; only god-dependent abilities go
+  dormant until a god accepts them again. This changes `arcane_apostate.dm`
+  (which keeps only 2 invocations today) and Release a follower (which clears
+  `divine_known` today), in the grant permissions PR.
