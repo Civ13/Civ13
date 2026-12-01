@@ -1,5 +1,6 @@
 /// At minimum every mob has a hear_say proc.
 /mob/var/next_language_learn = -1
+/// Delivers spoken message from speaker to this mob, in language, with the right name and formatting.
 /mob/proc/hear_say(var/message, var/verb = "says", var/datum/language/language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
 	if (!client && !agent_character_for(src))
 		return
@@ -145,10 +146,12 @@
 		H.people_heard(speaker)
 
 
+/// Prints the heard speech message to this mob and shows a speech caption.
 /mob/proc/on_hear_say(var/message, var/mob/speaker = null, var/message2 = "")
 	to_chat(src, CHAT_TYPED(CHAT_IC, message))
 	show_audible_speech_caption(speaker, message2)
 
+/// Shows caption above speaker for this mob when they are close enough to see it.
 /mob/proc/show_audible_speech_caption(var/mob/speaker, var/caption, var/progressive = FALSE)
 	if (client && speaker && caption && (speaker == src || (speaker in view(7, src))))
 		show_chat_overlay(speaker, caption, progressive_speech = progressive)
@@ -179,6 +182,7 @@
 
 	return list(message)
 
+/// Delivers a radio message from speaker to this mob.
 /mob/proc/hear_radio(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/destination=null, var/obj/origin=null)
 
 	if (!client || !message)
@@ -267,6 +271,7 @@
 
 		on_hear_radio(destination, full_message)
 
+/// Delivers a telephone message from speaker to this mob.
 /mob/proc/hear_phone(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/item/weapon/telephone/origin, var/obj/item/weapon/telephone/destination)
 
 	if (!client || !message)
@@ -317,6 +322,7 @@
 			full_message = "<font size = [fontsize] color=#FFAE19><b>[contactname]([destination.phonenumber]):</font></b><font size = [fontsize]> [track] [lang_name]\"[message]\"</font>"
 		on_hear_radio(destination, full_message)
 
+/// Delivers a voicepipe message from speaker to this mob.
 /mob/proc/hear_voicepipe(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/structure/voyage/voicepipe/destination=null, var/obj/structure/voyage/voicepipe/origin=null)
 
 	if (!client || !message)
@@ -373,12 +379,14 @@
 
 		on_hear_radio(destination, full_message)
 
+/// Prints a heard radio message to this mob, with the radio's icon when there is one.
 /mob/proc/on_hear_radio(var/obj/destination = null, var/fullmessage)
 	if (destination)
 		to_chat(src, CHAT_TYPED(CHAT_RADIO, "\icon[getFlatIcon(destination)] [fullmessage]"))
 	else
 		to_chat(src, CHAT_TYPED(CHAT_RADIO, fullmessage))
 
+/// Delivers a sign language message from speaker to this mob.
 /mob/proc/hear_signlang(var/message, var/verb = "gestures", var/datum/language/language, var/mob/speaker = null)
 	if (!client)
 		return
@@ -401,6 +409,7 @@
 			M.show_message(CHAT_TYPED(CHAT_IC, message))
 	show_message(CHAT_TYPED(CHAT_IC, message))
 
+/// Delivers a message heard in sleep to this mob, garbled in places.
 /mob/proc/hear_sleep(var/message)
 	var/heard = ""
 	if (prob(15))
@@ -429,6 +438,7 @@
 	- Kachnov
 */
 
+/// Returns how well this mob understands the given language.
 /mob/proc/get_mutual_intelligibility(var/datum/language/reference)
 	. = 0
 	var/best_language = null

@@ -49,6 +49,7 @@
  */
 /hook/death
 
+/// Calls every proc defined under the named hook type with hook_args. Returns FALSE if any of them fail.
 /proc/callHook(hook, list/hook_args=null)
 	var/hook_path = text2path("/hook/[hook]")
 	if (!hook_path)

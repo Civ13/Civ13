@@ -25,6 +25,7 @@ var/global/cached_game_time
 var/global/last_world_time
 var/global/time_offset = 0
 
+/// Returns the current game time in ticks, adjusted for how much of the current tick has been used.
 /proc/get_game_time()
     if (world.time != last_world_time)
         last_world_time = world.time
@@ -40,10 +41,12 @@ var/next_station_date_change = 1 DAYS
 #define roundduration2text_in_ticks (round_start_time || round_elapsed_offset ? max(0, world.time - round_start_time) + round_elapsed_offset : 0)
 #define station_time_in_ticks (roundstart_hour HOURS + roundduration2text_in_ticks)
 
+/// Returns the in-world station time as hh:mm text.
 /proc/stationtime2text()
 	if (!roundstart_hour) roundstart_hour = pick(2,7,12,17)
 	return time2text(station_time_in_ticks, "hh:mm")
 
+/// Returns the in-world station date as text.
 /proc/stationdate2text()
 	var/update_time = FALSE
 	if (station_time_in_ticks > next_station_date_change)
@@ -55,6 +58,7 @@ var/next_station_date_change = 1 DAYS
 		station_date = num2text((text2num(time2text(timeofday, "YYYY"))+544)) + "-" + time2text(timeofday, "MM-DD")
 	return station_date
 
+/// Returns the real clock time as hh:mm:ss text.
 /proc/time_stamp()
 	return time2text(world.timeofday, "hh:mm:ss")
 
@@ -66,12 +70,14 @@ var/round_start_time = 0
 /// Saved active-server time, independent of the new process's world.time.
 var/round_elapsed_offset = 0
 
+/// Round start hook that records the start time of the round.
 /hook/roundstart/proc/start_timer()
 	round_start_time = world.time
 	round_elapsed_offset = 0
 	time_offset = 0
 	return TRUE
 
+/// Returns the elapsed round time as hh:mm text.
 /proc/roundduration2text()
 	if (!round_start_time && !round_elapsed_offset)
 		return "00:00"
@@ -90,6 +96,7 @@ var/round_elapsed_offset = 0
 	next_duration_update = world.time + 1 MINUTES
 	return last_roundduration2text
 
+/// Returns the elapsed round time as text with days, hours and minutes.
 /proc/roundduration2text_days()
 	if (!round_start_time && !round_elapsed_offset)
 		return "0 mins"

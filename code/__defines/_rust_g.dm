@@ -18,6 +18,7 @@
 
 /* This comment bypasses grep checks */ /var/__rust_g
 
+/// Finds the rust_g library for this platform and returns its path, or an error text when it is missing.
 /proc/__detect_rust_g()
 	var/arch_suffix = null
 	#ifdef OPENDREAM
@@ -432,6 +433,7 @@
  * * timezone - optional, IANA timezone name, such as `Europe/London`, or `Local` for the server's time. Defaults to UTC.
  */
 #define rustg_log_write(fname, text, args...) RUSTG_CALL(RUST_G, "log_write")(fname, text, args)
+/// Closes every log file opened through rust_g.
 /proc/rustg_log_close_all() return RUSTG_CALL(RUST_G, "log_close_all")()
 
 #define rustg_noise_get_at_coordinates(seed, x, y) RUSTG_CALL(RUST_G, "noise_get_at_coordinates")(seed, x, y)
@@ -561,6 +563,7 @@
 
 #define rustg_raw_read_toml_file(path) json_decode(RUSTG_CALL(RUST_G, "toml_file_to_json")(path) || "null")
 
+/// Reads a TOML file at path and returns its decoded contents as a list. Crashes if it cannot be read.
 /proc/rustg_read_toml_file(path)
 	var/list/output = rustg_raw_read_toml_file(path)
 	if (output["success"])
@@ -570,6 +573,7 @@
 
 #define rustg_raw_toml_encode(value) json_decode(RUSTG_CALL(RUST_G, "toml_encode")(json_encode(value)))
 
+/// Encodes value as TOML text and returns it. Crashes if encoding fails.
 /proc/rustg_toml_encode(value)
 	var/list/output = rustg_raw_toml_encode(value)
 	if (output["success"])

@@ -318,6 +318,7 @@
 // The roof images of one building: every roof joined to the one over start
 // (or, with none there, over a neighbouring tile) through roofed cardinal
 // neighbours. Associative, image = TRUE. Bounded by limit turfs.
+/// Returns the roof overlay images of the connected building roof starting at start, up to limit tiles.
 /proc/roof_building_images(turf/start, limit = 4096)
 	. = list()
 	if (!start)
@@ -348,6 +349,7 @@
 				seen[N] = TRUE
 
 // Whether the body at T is still under (or beside) the hidden building.
+/// Returns TRUE when turf T has a roof whose overlay is in the hidden list.
 /proc/roof_building_holds(list/hidden, turf/T)
 	var/found = FALSE
 	for (var/obj/roof/R in T)
@@ -363,6 +365,7 @@
 	return FALSE
 
 // Whether a new roof touches a building whose roof a viewer has hidden.
+/// Returns TRUE when roof R touches a neighbouring roof whose overlay is in the hidden list.
 /proc/roof_joins_hidden(obj/roof/R, list/hidden)
 	for (var/d in cardinal)
 		for (var/obj/roof/N in get_step(R, d))

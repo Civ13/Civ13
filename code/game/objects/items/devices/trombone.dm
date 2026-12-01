@@ -16,6 +16,7 @@
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
 /obj/item/trombone/var/static/list/samples = trombone_samples_table()
+/// Returns the note-to-sound table for the trombone.
 /proc/trombone_samples_table()
 	return list(
 	"Cn2" = 'sound/trombone/Cn2.ogg',

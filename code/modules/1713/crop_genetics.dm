@@ -121,18 +121,22 @@
 
 // Trait name -> var. A proc, not a global, so nothing is added to the world's
 // global initialiser.
+/// Returns the crop gene traits with the variable that holds each.
 /proc/crop_gene_traits()
 	return list("yield" = "gene_yield", "vigour" = "gene_vigour", "hardiness" = "gene_hardiness", "resistance" = "gene_resistance")
 
+/// Returns the names of the variables that make up a crop strain.
 /proc/crop_gene_fields()
 	return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance", "strain_purity", "strain_hybrid", "gene_flags")
 
+/// Copies the crop strain from one object to another.
 /proc/crop_genes_copy(datum/from, datum/to_thing)
 	if (!from || !to_thing)
 		return
 	for (var/field in crop_gene_fields())
 		to_thing.vars[field] = from.vars[field]
 
+/// Clears the crop strain information on D.
 /proc/crop_genes_clear(datum/D)
 	if (!D)
 		return
@@ -144,6 +148,7 @@
 	for (var/trait in crop_gene_traits())
 		D.vars[crop_gene_traits()[trait]] = 0
 
+/// Returns TRUE when A and B carry the same crop strain.
 /proc/crop_genes_same(datum/A, datum/B)
 	if (!A || !B)
 		return FALSE
@@ -152,6 +157,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns the total of all gene trait points on D.
 /proc/crop_gene_total(datum/D)
 	. = 0
 	var/list/traits = crop_gene_traits()
@@ -159,6 +165,7 @@
 		. += D.vars[traits[trait]]
 
 // Raises one random trait that is below cap. Returns the trait's name or null.
+/// Raises one gene trait on D that is below cap by a point.
 /proc/crop_gene_raise(datum/D, cap)
 	var/list/traits = crop_gene_traits()
 	var/list/open = list()
@@ -172,6 +179,7 @@
 	return trait
 
 // Lowers one random trait above 0. Returns the trait's name or null.
+/// Lowers one gene trait on D that is above zero by a point.
 /proc/crop_gene_lower(datum/D)
 	var/list/traits = crop_gene_traits()
 	var/list/held = list()
@@ -185,11 +193,13 @@
 	return trait
 
 // How far selection alone can raise a trait for this farmer.
+/// Returns the selection cap for user, higher with advanced agriculture.
 /proc/crop_selection_cap(mob/user)
 	if (user && crafting_node_allowed(user, "advanced_agriculture"))
 		return CROP_SELECTION_CAP_ADVANCED
 	return CROP_SELECTION_CAP
 
+/// Returns a default strain name for cropname, based on user's name.
 /proc/crop_default_strain_name(mob/user, cropname)
 	var/who = "Common"
 	if (user && user.real_name)
@@ -200,6 +210,7 @@
 
 // Seed selection at harvest. well_grown: fed and watered; starved: poor soil.
 // Changes D's own genes, which the harvest's seed then copies.
+/// Selects seed from D for user, possibly improving a trait, depending on bonus and how well the crop grew. Returns the result.
 /proc/crop_select_seed(datum/D, mob/user, bonus, well_grown, starved, cropname)
 	if (!D)
 		return null
@@ -222,6 +233,7 @@
 	return null
 
 // Seed from a harvest, carrying source's strain, topping up matching piles.
+/// Creates amount seeds of seedpath at target carrying source's strain, unless the source is sterile.
 /proc/crop_spawn_seeds(seedpath, atom/target, amount, datum/source = null)
 	if (!seedpath || !target || amount <= 0)
 		return null
@@ -241,6 +253,7 @@
 			return other
 	return S
 
+/// Returns a descriptive word for a gene value.
 /proc/crop_gene_word(value)
 	switch (value)
 		if (0)
@@ -252,6 +265,7 @@
 	return "outstanding"
 
 // What a farmer can tell about a strain, by farming skill.
+/// Returns lines describing D's strain, detail depending on skill.
 /proc/crop_strain_lines(datum/D, skill)
 	. = list()
 	if (!D)
@@ -292,6 +306,7 @@
 // ---- landraces of the lands -----------------------------------------------------
 
 // map.ID -> list(name prefix, trait). A proc, not a global list.
+/// Returns the table of landrace crop strains by map.
 /proc/crop_land_landrace_table()
 	return list(
 		MAP_NOMADS_EARTH_EUROPE = list("European", "yield"),
@@ -306,6 +321,7 @@
 	)
 
 // Gives D (wild seed or a wild crop) this land's landrace if it has no strain.
+/// Gives D its map's landrace strain when it has none. Returns TRUE if it did.
 /proc/crop_land_landrace(datum/D)
 	if (!D || !map || !(istype(D, /obj/item/stack/farming/seeds) || istype(D, /obj/structure/farming/plant)))
 		return FALSE
@@ -435,6 +451,7 @@
 	return "mutant"
 
 // Bred yield: 1 when a crop with this yield trait gives one more unit.
+/// Returns 1 or 0 extra units depending on a chance based on yield points.
 /proc/crop_gene_bonus_unit(yield_points)
 	return (yield_points > 0 && prob(yield_points * CROP_YIELD_EXTRA_CHANCE)) ? 1 : 0
 
@@ -476,9 +493,11 @@
 
 // ---- Mendel: crosses -----------------------------------------------------------
 
+/// Returns the pollen record of plant P with its genes.
 /proc/crop_pollen_of(obj/structure/farming/plant/P)
 	return list(P.plant, P.strain_name, P.gene_yield, P.gene_vigour, P.gene_hardiness, P.gene_resistance)
 
+/// Returns TRUE when pollen matches the strain of plant P.
 /proc/crop_pollen_same(list/pollen, obj/structure/farming/plant/P)
 	return pollen && pollen.len >= 6 && pollen[2] == P.strain_name && pollen[3] == P.gene_yield && pollen[4] == P.gene_vigour && pollen[5] == P.gene_hardiness && pollen[6] == P.gene_resistance
 
@@ -638,6 +657,7 @@
 			return climate
 	return FALSE
 
+/// Returns the names of the genetic modifications set in flags.
 /proc/crop_gm_names(flags)
 	. = list()
 	if (!isnum(flags) || !flags)
@@ -706,6 +726,7 @@
 	return TRUE
 
 // Bordeaux mixture sprayed on T (green_revolution.dm farm_chemical_treat_turf).
+/// Treats the plants on turf T with Bordeaux mixture from R. Returns the amount used.
 /proc/crop_bordeaux_treat_turf(turf/T, datum/reagents/R)
 	. = 0
 	if (!T || !R || !R.has_reagent("bordeaux_mixture", BORDEAUX_DOSE))
@@ -718,6 +739,7 @@
 		R.remove_reagent("bordeaux_mixture", BORDEAUX_DOSE)
 		. = BORDEAUX_DOSE
 
+/// Returns TRUE when R holds enough Bordeaux mixture for a treatment.
 /proc/crop_holds_fungicide(datum/reagents/R)
 	return R && R.has_reagent("bordeaux_mixture", BORDEAUX_DOSE)
 
@@ -745,6 +767,7 @@
 // ---- hybrid seed ----------------------------------------------------------------
 
 // Seed saved from an F1 crop: every trait falls by 1 or 2.
+/// Weakens D's genes when seed is saved from a hybrid and marks it as segregated. Returns segregated.
 /proc/crop_segregate(datum/D, mob/user)
 	var/list/traits = crop_gene_traits()
 	for (var/trait in traits)
@@ -759,6 +782,7 @@
 	return "segregated"
 
 // A strain sown from its own seed again grows towards a pure line.
+/// Raises the purity of D's strain, up to the pure line level.
 /proc/crop_keep_pure(datum/D)
 	if (D.vars["strain_name"] && D.vars["strain_purity"] < CROP_PURE_LINE)
 		D.vars["strain_purity"]++

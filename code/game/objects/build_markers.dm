@@ -29,6 +29,7 @@
 // ============================================================
 
 // kind = list("name" = what the kind is, "state" = the tag's icon state).
+/// Returns the table of build marker kinds with their display names and icon states.
 /proc/build_marker_kinds()
 	var/static/list/table
 	if (!table)
@@ -115,6 +116,7 @@
 	var/static/list/standing = list()
 	return standing
 
+/// Returns the live build markers belonging to set_id.
 /proc/build_markers_of(set_id)
 	. = list()
 	if (!length(set_id))
@@ -132,6 +134,7 @@
 		qdel(M)
 		.++
 
+/// Returns the build marker of set_id on turf T, or null when there is none.
 /proc/build_marker_at(turf/T, set_id)
 	for (var/obj/effect/build_marker/M in T)
 		if (M.set_id == set_id && !QDELETED(M))
@@ -247,10 +250,12 @@
 		return M.share_civ
 	return ""
 
+/// Returns the kind part of a marker want string such as kind=label.
 /proc/build_marker_want_kind(want)
 	var/cut = findtext(want, "=")
 	return cut ? copytext(want, 1, cut) : want
 
+/// Returns the label of a marker want string, falling back to the kind's display name.
 /proc/build_marker_want_label(want)
 	var/cut = findtext(want, "=")
 	if (cut && cut < length(want))

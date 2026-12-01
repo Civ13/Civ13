@@ -3,6 +3,7 @@
 // a birth from a restored body, a character's age, or the observer's region.
 /mob/living/human/var/list/birth_chart_record
 
+/// Returns TRUE when record is a well-formed saved birth chart record with a valid day, minute, zone and region.
 /proc/birth_chart_record_valid(list/record)
 	if (!islist(record) || record.len != 5 || record["v"] != 1 || !("day" in record) || !("minute" in record) || !("zone" in record) || !("region" in record))
 		return FALSE
@@ -18,6 +19,7 @@
 		return FALSE
 	return isnull(zone) || (!isnull(region) && isnum(zone) && zone == round(zone) && zone >= -12 && zone <= 12)
 
+/// Records the day, time and region of this human's birth for their birth chart, once, when the map supports it.
 /mob/living/human/proc/record_birth_chart()
 	if (birth_chart_record || persistence_restored || !map || !(map.nomads || map.civilizations))
 		return
@@ -45,13 +47,16 @@
 
 // The natal-v1 and current-sky models use the same Moon and local Rising
 // formulas. Keep the natal Sun (a saved sign) separate from the live Sun.
+/// Returns the moon's wheel angle in degrees for a calendar day and minute.
 /proc/birth_chart_moon_angle(day, minute)
 	return world_calendar_fmod(13 * day + round(minute / 120), 360)
 
+/// Returns the rising angle in degrees for a local minute of the day.
 /proc/birth_chart_rising_angle(local_minute)
 	return round(local_minute / 4)
 
 // Fictional angular model, fixed under record version 1 (not an ephemeris).
+/// Returns the Sun, Moon and Rising angles for a sign and birth record, or nulls when the record is invalid.
 /proc/birth_chart_angles(sign_id, list/record)
 	var/list/angles = list("Sun" = null, "Moon" = null, "Rising" = null)
 	if (!birth_chart_record_valid(record) || isnull(record["day"]))
@@ -67,11 +72,13 @@
 		angles["Rising"] = birth_chart_rising_angle(local_minute)
 	return angles
 
+/// Returns the chart house number from 1 to 12 for an angle relative to the rising angle, or null.
 /proc/birth_chart_house(angle, rising)
 	if (isnull(angle) || isnull(rising))
 		return null
 	return 1 + round(world_calendar_fmod(angle - rising, 360) / 30)
 
+/// Returns the aspect between two angles, such as Conjunction or Trine, or null when none applies.
 /proc/birth_chart_aspect(angle_a, angle_b)
 	if (isnull(angle_a) || isnull(angle_b))
 		return null
@@ -90,11 +97,13 @@
 	return null
 
 // Shared numeric projection; future consumers do not parse the rendered chart.
+/// Returns a list describing an angle's longitude, sign, degree and house, or null when angle is null.
 /proc/birth_chart_placement(angle, rising)
 	if (isnull(angle))
 		return null
 	return list("longitude" = angle, "sign_id" = birth_chart_signs[1 + round(angle / 30)], "degree" = world_calendar_fmod(angle, 30), "house" = birth_chart_house(angle, rising))
 
+/// Returns the twelve house cusp placements starting from the rising angle.
 /proc/birth_chart_cusps(rising)
 	var/list/cusps = list()
 	if (!isnull(rising))
@@ -103,12 +112,15 @@
 	return cusps
 
 // Ecliptic zero is at the top; increasing model longitude moves clockwise.
+/// Returns the x coordinate on the chart wheel for an angle and radius.
 /proc/birth_chart_wheel_x(angle, radius)
 	return 150 + round(sin(angle) * radius, 0.1)
 
+/// Returns the y coordinate on the chart wheel for an angle and radius.
 /proc/birth_chart_wheel_y(angle, radius)
 	return 150 - round(cos(angle) * radius, 0.1)
 
+/// Returns an SVG line between two polar points on the chart wheel.
 /proc/birth_chart_wheel_line(angle_a, radius_a, angle_b, radius_b, color, thickness = 1, dash = null)
 	var/x1 = birth_chart_wheel_x(angle_a, radius_a)
 	var/y1 = birth_chart_wheel_y(angle_a, radius_a)
@@ -120,6 +132,7 @@
 // The sky charts share one look: the house browns of the panel windows around
 // a night-blue wheel. Sun, Moon and Rising keep one colour and one letter each
 // everywhere, so a marker can be read without its colour.
+/// Returns the display colour for a chart point label such as Sun, Moon or Rising.
 /proc/birth_chart_point_color(label)
 	switch (label)
 		if ("Sun") return "#ffd985"
@@ -128,10 +141,12 @@
 	return "#eee5d3"
 
 // One slice of a ring, between two angles.
+/// Returns an SVG wedge path between two angles and two radii on the chart wheel.
 /proc/birth_chart_wheel_wedge(start, finish, inner, outer, fill)
 	return "<path d='M[birth_chart_wheel_x(start, outer)] [birth_chart_wheel_y(start, outer)] A[outer] [outer] 0 0 1 [birth_chart_wheel_x(finish, outer)] [birth_chart_wheel_y(finish, outer)] L[birth_chart_wheel_x(finish, inner)] [birth_chart_wheel_y(finish, inner)] A[inner] [inner] 0 0 0 [birth_chart_wheel_x(start, inner)] [birth_chart_wheel_y(start, inner)] Z' fill='[fill]'/>"
 
 // A label that follows its ring and never reads upside down.
+/// Returns an SVG text label placed at a polar point on the chart wheel.
 /proc/birth_chart_wheel_label(angle, radius, text, size, fill, weight = "normal", upright = FALSE)
 	var/x = birth_chart_wheel_x(angle, radius)
 	var/y = birth_chart_wheel_y(angle, radius)
@@ -140,6 +155,7 @@
 
 // The disc, the ring of twelve signs and its degree ticks. lit is the index of
 // the sign to pick out; field is the radius of the empty middle.
+/// Returns the opening SVG of the chart wheel: its rings and the highlighted sign wedge.
 /proc/birth_chart_wheel_ring(lit, field = 122)
 	var/list/svg = list("<svg class='sky-wheel' viewBox='0 0 300 300' aria-hidden='true' font-family='Verdana,Geneva,sans-serif'>",
 		"<circle cx='150' cy='150' r='147' fill='#1c2638' stroke='#a98b4d' stroke-width='1.5'/>")
@@ -159,6 +175,7 @@
 
 // A lettered marker. hollow draws the outlined kind used for a fixed record
 // beside a moving sky.
+/// Returns an SVG marker for a labelled chart point at a polar position.
 /proc/birth_chart_wheel_marker(angle, radius, label, hollow = FALSE)
 	var/x = birth_chart_wheel_x(angle, radius)
 	var/y = birth_chart_wheel_y(angle, radius)
@@ -166,15 +183,18 @@
 	return "<circle cx='[x]' cy='[y]' r='9' fill='[hollow ? "#101725" : color]' stroke='[hollow ? color : "#101725"]' stroke-width='1.5'/><text x='[x]' y='[y]' fill='[hollow ? color : "#101725"]' font-size='10' font-weight='bold' text-anchor='middle' dominant-baseline='central'>[copytext(label, 1, 2)]</text>"
 
 // A short sample of an aspect's line, for the lists under a wheel.
+/// Returns a small SVG swatch showing the line colour of an aspect.
 /proc/birth_chart_aspect_swatch(list/aspect)
 	return "<svg width='26' height='8' viewBox='0 0 26 8' aria-hidden='true'><line x1='1' y1='4' x2='25' y2='4' stroke='[aspect["color"]]' stroke-width='2'[aspect["dash"] ? " stroke-dasharray='[aspect["dash"]]'" : ""]/></svg>"
 
 // "12 Serpent": a degree inside a sign, by the short name on the wheel.
+/// Returns the text for a placement's degree and sign name.
 /proc/birth_chart_degree_text(list/placement)
 	return "[placement["degree"]]&deg; [html_encode(capitalize(placement["sign_id"]))]"
 
 // The head of a sky chart window: its title and the shared stylesheet. The
 // selectors outrank the element rules of common.css, which loads after this.
+/// Returns the title and stylesheet markup used by the birth chart window.
 /proc/birth_chart_style(title)
 	return {"<title>[title]</title><style>
 		html body{background:#211c16;color:#eee5d3;font-family:Verdana,Geneva,sans-serif;font-size:13px;line-height:1.45;margin:0;padding:0}
@@ -209,6 +229,7 @@
 		.sky p.sky-plain{margin:0 0 8px}
 		</style>"}
 
+/// Returns the HTML of the birth chart window for a sign and birth record.
 /proc/birth_chart_wheel_html(sign_id, list/record)
 	if (!birth_chart_record_valid(record))
 		record = null
@@ -307,6 +328,7 @@
 	content += "</div><p class='sky-note'>The Sun keeps its sign and that sign's bonuses. Nothing else on this chart changes what your character can do.</p></div>"
 	return jointext(content, "")
 
+/// Player verb that shows your own character's private roleplay birth chart.
 /mob/living/human/verb/view_birth_chart()
 	set name = "Birth Chart"
 	set category = "IC"

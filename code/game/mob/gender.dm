@@ -1,6 +1,7 @@
 
 /var/list/gender_datums = list()
 
+/// Startup hook that builds the lookup of gender datums by key.
 /hook/startup/proc/populate_gender_datum_list()
 	for (var/type in typesof(/datum/gender))
 		var/datum/gender/G = new type

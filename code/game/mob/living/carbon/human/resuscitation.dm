@@ -23,6 +23,7 @@
 	return key == "cpr_revival_busy" || ..()
 
 // Called by death() before the dead forget what they knew.
+/// Records the moment of death and the knowledge the mob held, for a possible revival.
 /mob/living/human/proc/note_revival_window()
 	revival_clock = max(world.time, 1) // 0 means no fresh death
 	revival_ckey = ckey
@@ -33,6 +34,7 @@
 // Gives a revived body back the research and scholarship it had when it
 // died. Every way back from death uses this: CPR, a defibrillator and an
 // admin or magic revive.
+/// Gives back the recipe and scholarship knowledge recorded at death.
 /mob/living/human/proc/restore_revival_knowledge()
 	if (islist(revival_recipe_nodes))
 		known_recipe_nodes = revival_recipe_nodes
@@ -52,13 +54,16 @@
 	if (was_dead && stat != DEAD)
 		restore_revival_knowledge()
 
+/// Returns how long after death this mob can still be revived.
 /mob/living/human/proc/revival_window()
 	return config.defib_timer MINUTES
 
+/// Returns how long this mob has been dead, or infinity if it has not freshly died.
 /mob/living/human/proc/time_dead_for_revival()
 	return revival_clock ? world.time - revival_clock : INFINITY
 
 // The ghost that still belongs to this body, if it is on this server.
+/// Returns the ghost of the player who owned this body when it died, or null.
 /mob/living/human/proc/revival_ghost()
 	if (!revival_ckey)
 		return null
@@ -69,6 +74,7 @@
 
 // TRUE when the person has gone on: they left this server, took a new
 // character or gave up their body for good. NPCs have no spirit to lose.
+/// Returns TRUE when the original player can no longer return to this body.
 /mob/living/human/proc/revival_spirit_gone()
 	if (!revival_ckey)
 		return FALSE
@@ -83,6 +89,7 @@
 	return FALSE
 
 // Toxin damage the poisons still in the body would deal.
+/// Returns the total damage the toxins in this mob's blood and stomach are still due to do.
 /mob/living/human/proc/pending_poison_damage()
 	. = 0
 	for (var/datum/reagents/R in list(reagents, ingested))
@@ -91,6 +98,7 @@
 
 // Why this body cannot be brought back now, or null. With include_treatable
 // FALSE, only the reasons no treatment can fix.
+/// Returns text saying why this mob cannot be revived now, or null if it can.
 /mob/living/human/proc/resuscitation_blocker(include_treatable = TRUE)
 	if (stat != DEAD)
 		return "[src] is not dead."
@@ -134,6 +142,7 @@
 	return null
 
 // Mouth-to-mouth needs a mouth that is not covered.
+/// Returns TRUE when this mob has a mouth that is not covered by a mask or helmet.
 /mob/living/human/proc/revival_mouth_free()
 	if (!check_has_mouth())
 		return FALSE
@@ -144,6 +153,7 @@
 	return TRUE
 
 // Percent chance that one round of CPR restarts the heart.
+/// Returns the percent chance that CPR by rescuer revives this mob.
 /mob/living/human/proc/cpr_revival_chance(mob/living/human/rescuer)
 	var/chance = 10 + 10 * rescuer.getStatCoeff("medical")
 	if (rescuer.original_job && rescuer.original_job.is_medic)
@@ -154,10 +164,12 @@
 	return clamp(chance, 5, 80)
 
 // Compressions keep blood moving, so the clock stands still while a completed round lasted.
+/// Credits one cycle of CPR by moving the revival clock forward.
 /mob/living/human/proc/credit_cpr_cycle()
 	if (revival_clock)
 		revival_clock = min(world.time, revival_clock + CPR_REVIVAL_CYCLE)
 
+/// Tries one round of CPR on this mob by rescuer. Returns TRUE if it was carried out.
 /mob/living/human/proc/try_cpr_revival(mob/living/human/rescuer)
 	var/reason = resuscitation_blocker()
 	if (reason)
@@ -192,6 +204,7 @@
 	return restart_from_death(rescuer)
 
 // Brain damage grows with the time the brain went without blood.
+/// Applies brain damage that grows with how long the mob was dead, past the safe time of dead_for.
 /mob/living/human/proc/apply_revival_brain_damage(dead_for)
 	var/safe = config.defib_braindamage_timer MINUTES
 	var/window = revival_window()
@@ -202,6 +215,7 @@
 	setBrainLoss(clamp(damage, getBrainLoss(), REVIVAL_BRAIN_DAMAGE_MAX))
 
 // Brings a dead body back to life after a successful CPR round or shock.
+/// Brings this mob back from death after treatment by user, leaving it weak. Returns TRUE on success.
 /mob/living/human/proc/restart_from_death(mob/user)
 	if (stat != DEAD || resuscitation_blocker())
 		return FALSE
@@ -239,11 +253,13 @@
 	return TRUE
 
 // A death sent the home back to the mainland; the living keep it here.
+/// Tells account's home region about an arrival after a revival.
 /proc/revival_home_note(account)
 	set waitfor = FALSE
 	region_home_note(account, "arrive")
 
 // The person's ghost goes back into the body they were revived in.
+/// Returns the original player's ghost to this body after revival. Returns TRUE when it did.
 /mob/living/human/proc/return_revived_spirit()
 	var/mob/observer/ghost/G = revival_ghost()
 	revival_ckey = null

@@ -39,6 +39,7 @@
 /mob/living/human/var/native_tongue = null
 
 // The record table, repaired in place if a restore left it malformed.
+/// Returns one part of the language lineage state of the map, or an empty list.
 /proc/language_lineage_part(part)
 	language_drift_table()
 	var/list/state = map ? map.language_lineage_state : null
@@ -50,16 +51,19 @@
 		state[part] = L
 	return L
 
+/// Returns TRUE when L is a daughter language.
 /proc/is_daughter_language(datum/language/L)
 	return istype(L, /datum/language/daughter)
 
 // Kinship tables are keyed by type for the built-in languages and by name for
 // daughters, which all share one type.
+/// Returns the key used to match L with related languages.
 /proc/language_kin_key(datum/language/L)
 	if (!istype(L))
 		return null
 	return is_daughter_language(L) ? L.name : L.type
 
+/// Returns TRUE when A and B are the same language.
 /proc/language_same(datum/language/A, datum/language/B)
 	if (!istype(A) || !istype(B))
 		return FALSE
@@ -69,12 +73,14 @@
 		return is_daughter_language(A) && is_daughter_language(B) && A.name == B.name
 	return A.type == B.type
 
+/// Returns how well a speaker of listener_lang understands heard_lang.
 /proc/language_kinship(datum/language/listener_lang, datum/language/heard_lang)
 	if (!istype(listener_lang) || !istype(heard_lang) || !islist(listener_lang.mutual_intelligibility))
 		return 0
 	var/value = listener_lang.mutual_intelligibility[language_kin_key(heard_lang)]
 	return isnum(value) ? value : 0
 
+/// Sets how well speakers of A and B understand each other to value, both ways.
 /proc/set_language_kinship(datum/language/A, datum/language/B, value)
 	if (!istype(A) || !istype(B) || language_same(A, B))
 		return
@@ -82,6 +88,7 @@
 	B.mutual_intelligibility[language_kin_key(A)] = value
 
 // The built-in language a daughter descends from, or L itself.
+/// Returns the root language that L descends from.
 /proc/language_root(datum/language/L)
 	L = canonical_language(L)
 	if (is_daughter_language(L))
@@ -97,6 +104,7 @@
 // Sound changes: each daughter picks some of these by a seed taken from its
 // name, so the same name always sounds the same and two daughters differ.
 var/global/list/language_sound_changes = language_sound_changes_table()
+/// Returns the table of sound changes used to drift languages apart.
 /proc/language_sound_changes_table()
 	return list(
 	list("c", "ch"), list("ct", "tt"), list("p", "b"), list("t", "d"),
@@ -105,11 +113,13 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	list("ae", "e"), list("um", "on"), list("us", "o"), list("x", "s"),
 	list("k", "q"), list("i", "y"), list("r", "rr"), list("g", "j"))
 
+/// Returns a number derived from text, used to seed language drift.
 /proc/language_name_seed(text)
 	. = 7
 	for (var/i in 1 to length(text))
 		. = (. * 31 + text2ascii(text, i)) % 65521
 
+/// Returns the syllables with a few sound changes chosen by seed applied.
 /proc/language_sound_changed(list/syllables, seed)
 	var/list/changes = list()
 	var/count = 3 + seed % 3
@@ -127,6 +137,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return result
 
 // A free two-letter say key for a daughter: its name's first letters if free.
+/// Returns an unused short key for a language called name.
 /proc/language_free_key(name)
 	var/clean = lowertext(replacetext(name, " ", ""))
 	var/list/tries = list()
@@ -144,6 +155,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return null
 
 // Registers a daughter from its record, or returns the one already there.
+/// Creates and registers a daughter language called name from record. Returns it, or null on failure.
 /proc/register_daughter_language(name, list/record)
 	if (!istext(name) || !islist(record))
 		return null
@@ -186,6 +198,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 				set_language_kinship(D, relative, value)
 	return D
 
+/// Returns the daughter language with kin_key, or null.
 /proc/language_by_kin_key(kin_key)
 	if (istext(kin_key))
 		var/datum/language/L = all_languages[kin_key]
@@ -197,6 +210,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return null
 
 // Registers every saved daughter, parents before children. Safe to repeat.
+/// Registers all daughter languages recorded in the lineage state.
 /proc/ensure_daughter_languages()
 	var/list/records = language_lineage_part("daughters")
 	var/progress = TRUE
@@ -210,6 +224,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 // The split check and the split
 // ------------------------------------------------------------
 
+/// Returns how many daughter languages descend from root.
 /proc/language_daughter_count(datum/language/root)
 	. = 0
 	var/list/records = language_lineage_part("daughters")
@@ -219,6 +234,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 			.++
 
 // Real minutes since 2000: exact in a float, unlike world.realtime.
+/// Returns the current real time in minutes.
 /proc/language_real_minute()
 	return round(world.realtime / 600)
 
@@ -227,6 +243,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 // real time, and that has LANGUAGE_SPLIT_MIN_NATIVES living natives, becomes
 // ready to split. Research and eras play no part (Val, 2026-11-21). Returns
 // how many communities became ready.
+/// Checks whether any language community has drifted far enough to split. Returns the number of changes.
 /proc/language_split_check()
 	if (!map)
 		return 0
@@ -270,6 +287,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 		.++
 		language_split_ready_notice(parts[1], L)
 
+/// Tells the members of nation who speak L that their language can be named.
 /proc/language_split_ready_notice(nation, datum/language/L)
 	for (var/mob/living/human/H in living_mob_list)
 		if (H.civilization != nation)
@@ -280,11 +298,13 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 			H.offer_language_naming()
 
 // The leader's verb, offered while their nation has a split to name.
+/// Gives this human the Name Our Language verb and tells them about it.
 /mob/living/human/proc/offer_language_naming()
 	if (!(/mob/living/human/proc/name_our_language in verbs))
 		verbs += /mob/living/human/proc/name_our_language
 	to_chat(src, SPAN_NOTICE("As leader of the [civilization], you can name your people's new language with <b>Name Our Language</b> in the IC tab. Naming it needs a Discord-verified account (OOC > Verify Discord)."))
 
+/// Returns the pending language splits that involve nation.
 /proc/language_pending_for(nation)
 	var/list/pending = language_lineage_part("pending")
 	var/list/keys = list()
@@ -295,10 +315,12 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return keys
 
 // Called at login (knowledge_spread.dm's Login).
+/// Offers the language naming to this human if they lead a faction with a pending split.
 /mob/living/human/proc/offer_pending_language_naming()
 	if (map && civilization != "none" && map.is_faction_leader(src, civilization) && language_pending_for(civilization).len)
 		offer_language_naming()
 
+/// Verb to name the new language your people's speech has become.
 /mob/living/human/proc/name_our_language()
 	set category = "IC"
 	set name = "Name Our Language"
@@ -343,11 +365,13 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	if (!language_pending_for(civilization).len)
 		verbs -= /mob/living/human/proc/name_our_language
 
+/// Returns text cleaned up and capitalized for use as a language name.
 /proc/language_clean_name(text)
 	text = trim(sanitize(copytext(text, 1, 40)))
 	return capitalize(text)
 
 // Why a name will not do, or null.
+/// Returns the reason text is not an acceptable language name, or null when it is fine.
 /proc/language_name_problem(text)
 	if (!istext(text))
 		return "That is not a name."
@@ -364,6 +388,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return null
 
 // The split itself. Returns the new language, or null.
+/// Turns the pending split key into a new language called name. Returns it, or null on failure.
 /proc/split_language(key, name)
 	var/list/pending = language_lineage_part("pending")
 	var/list/parts = language_community_parts(key)
@@ -398,6 +423,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 	return D
 
 // A native speaker of the parent at the split.
+/// Makes daughter language D this human's native tongue, based on how well they knew parent.
 /mob/living/human/proc/take_daughter_language(datum/language/daughter/D, datum/language/parent)
 	var/score = language_score(parent)
 	native_tongue = D.name
@@ -415,12 +441,14 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 // A root language and its daughters on this world, each parent before its
 // own daughters. depths is filled by name: 0 for the root, 1 for its
 // daughters and so on.
+/// Returns root and all languages descended from it, filling depths with their generation.
 /proc/language_family_members(datum/language/root, list/depths)
 	var/list/members = list(root)
 	depths[root.name] = 0
 	language_family_branch(root, root, members, depths, 1)
 	return members
 
+/// Adds the daughter languages of parent to members, up to a depth limit.
 /proc/language_family_branch(datum/language/root, datum/language/parent, list/members, list/depths, depth)
 	if (depth > 6)
 		return
@@ -441,6 +469,7 @@ var/global/list/language_sound_changes = language_sound_changes_table()
 // how much the members follow of each other. Every string is escaped like the
 // rest of known_languages_ui_data(). Kinship is rounded to the nearest 5; drift
 // is never sent.
+/// Returns rows describing the language families this mob knows.
 /mob/proc/language_family_rows()
 	var/list/families = list()
 	if (!map || !length(language_lineage_part("daughters")))

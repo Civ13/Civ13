@@ -20,6 +20,7 @@
 		return hit_kind
 	return hit_kind_for(sharp, edge)
 
+/// Returns TRUE when type is a melee hit kind (cut, pierce or blunt).
 /proc/is_melee_hit_kind(type)
 	return type == HIT_CUT || type == HIT_PIERCE || type == HIT_BLUNT
 

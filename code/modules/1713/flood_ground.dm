@@ -44,6 +44,7 @@
 	// "cell x,cell y" -> TRUE for windows waiting to be recomputed.
 	var/list/dirty_windows = list()
 
+/// Marks the flood window around turf T for recalculation after its ground changed.
 /proc/flood_ground_changed(turf/T)
 	if (!T || !map)
 		return
@@ -55,6 +56,7 @@
 // The height floodwater must reach to stand on a tile: its ground, graded, plus
 // the crest of any finished half-wall, shut sluice gate (flood_defences.dm) or
 // flood wall (flood_works.dm) on it.
+/// Returns the ground height of turf T for flooding, including barriers and sluice gates on it.
 /proc/flood_tile_ground(turf/T)
 	. = terrain_height_at(T)
 	var/crest = 0
@@ -71,6 +73,7 @@
 	. += crest
 
 // A tile's threshold after player changes (null for water or none).
+/// Returns the flood threshold of turf T, using any override.
 /datum/river_flood/proc/effective_threshold(turf/T)
 	if (overrides.len)
 		var/o = overrides[T]
@@ -78,6 +81,7 @@
 			return o
 	return threshold_at(T.x, T.y)
 
+/// Recomputes up to limit dirty flood windows. Returns how many were done.
 /datum/river_flood/proc/process_windows(limit = FLOOD_WINDOWS_PER_TICK)
 	. = 0
 	for (var/key in dirty_windows.Copy())
@@ -93,6 +97,7 @@
 
 // Priority flood inside one window. Levels come in half steps, so a bucket per
 // half level serves as the priority queue.
+/// Recomputes the flood water levels in a rectangular window of the map.
 /datum/river_flood/proc/recompute_window(x0, y0, x1, y1)
 	var/w = x1 - x0 + 1
 	var/h = y1 - y0 + 1
@@ -156,6 +161,7 @@
 				overrides[T] = value
 	flood_draw_revision++
 
+/// Adds index i to the bucket queue for the given value.
 /proc/flood_bucket_push(list/buckets, value, i)
 	var/b = round(value * 2) + 1
 	if (buckets.len < b)

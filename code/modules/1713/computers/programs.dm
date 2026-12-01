@@ -27,13 +27,16 @@
 	var/mob/living/human/user //who is using the computer, from origin
 	var/obj/structure/computer/origin //where the program is located
 
+/// Runs the program's checks, if it has any.
 /datum/program/proc/does_checks_proc()
 	if (!does_checks)
 		return
 
+/// Clears the program's temporary variables.
 /datum/program/proc/reset_tmp_vars()
 	tmp_comp_vars = list()
 
+/// Builds and returns the full HTML page for this program for user.
 /datum/program/proc/do_html(mob/living/human/user)
 	var/fullpage = {"
 			<!DOCTYPE html>
@@ -50,6 +53,7 @@
 
 // The sole browser dispatch boundary. Program implementations handle the
 // already-bound actor through an internal proc, never a Topic override.
+/// Returns TRUE when actor is the signed-in user of this program's active console session.
 /datum/program/proc/program_actor_ready(mob/living/human/actor, generation = null)
 	if (!actor || actor != usr || actor != user || !origin || QDELETED(origin) || origin.user != actor || origin.active_console_program != src || !(src in origin.programs))
 		return FALSE
@@ -64,6 +68,7 @@
 	actor.face_atom(origin)
 	return program_action(href_list, actor, origin.console_session_generation)
 
+/// Handles an action from the program window. Does nothing by default.
 /datum/program/proc/program_action(list/href_list, mob/living/human/user, session_generation)
 	return
 
@@ -125,6 +130,7 @@
 
 	var/killed_crew = 0
 
+/// Resets the game to its starting trail, stops and stop descriptions.
 /datum/program/orion_trail/proc/Reset()
 	// Sets up the main trail
 	stops = list("Pluto","Asteroid Belt","Proxima Centauri","Dead Space","Rigel Prime","Tau Ceti Beta","Black Hole","Space Outpost Beta-9","Orion Prime")
@@ -140,6 +146,7 @@
 		"You have made it to Orion! Congratulations! Your crew is one of the few to start a new foothold for mankind!"
 		)
 
+/// Starts a new game with a fresh crew.
 /datum/program/orion_trail/proc/newgame()
 	// Set names of settlers in crew
 	settlers = list()
@@ -410,6 +417,7 @@
 	busy = FALSE
 	sleep(0.5)
 	do_html()
+/// Builds the random event the crew faces on the trail.
 /datum/program/orion_trail/proc/event()
 	eventdat = "<center><h1>[event]</h1></center>"
 	canContinueEvent = 0
@@ -682,6 +690,7 @@
 
 
 //Add Random/Specific crewmember
+/// Adds a crew member to the game, using the name specific when given.
 /datum/program/orion_trail/proc/add_crewmember(var/specific = "")
 	var/newcrew = ""
 	if(specific)
@@ -698,6 +707,7 @@
 
 
 //Remove Random/Specific crewmember
+/// Removes a crew member, optionally avoiding dont_remove.
 /datum/program/orion_trail/proc/remove_crewmember(specific = "", dont_remove = "")
 	var/list/safe2remove = settlers
 	var/removed = ""
@@ -716,6 +726,7 @@
 	return removed
 
 
+/// Ends the game as a win for user.
 /datum/program/orion_trail/proc/win(mob/user)
 	gameStatus = ORION_STATUS_START
 
@@ -788,9 +799,11 @@
 	)
 
 // Mail is stored as text; escape at each HTML boundary, not on save.
+/// Returns value HTML-encoded as mail text.
 /proc/monkeysoftmail_text_html(value)
 	return html_encode("[value]")
 
+/// Returns value HTML-encoded as a mail body with line breaks normalised.
 /proc/monkeysoftmail_body_html(value)
 	var/encoded = monkeysoftmail_text_html(value)
 	var/carriage_return = ascii2text(13)
@@ -953,6 +966,7 @@
 
 // Seller-side actions must resolve the live order against the requesting
 // character's account, not against the buttons shown by an earlier render.
+/// Returns the marketplace order id for actor when they are the active seller, or null.
 /datum/program/deepnet/proc/active_seller_order(id, mob/living/human/actor)
 	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || get_dist(actor, origin) > 1)
 		return null
@@ -963,6 +977,7 @@
 	var/obj/item/I = order[2]
 	return istype(I) && !QDELETED(I) ? order : null
 
+/// Returns the marketplace account name for actor.
 /datum/program/deepnet/proc/deepnet_account(mob/living/human/actor)
 	return actor.original_job_title == "Legitimate Business" ? actor.real_name : actor.civilization
 
@@ -1726,6 +1741,7 @@
 
 // Seller-side actions must resolve the live order against the requesting
 // character's group account, not the buttons shown by an earlier render.
+/// Returns the marketplace order id for actor when they are the active seller, or null.
 /datum/program/nilestore/proc/active_seller_order(id, mob/living/human/actor)
 	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || get_dist(actor, origin) > 1)
 		return null

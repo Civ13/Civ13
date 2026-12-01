@@ -13,15 +13,18 @@ var/global/list/grooming_design_sprite_rows = null
 #define GROOMING_SHEET_FILE "civ13_haircut_styles.png"
 #define GROOMING_CELL 32
 
+/// Returns a transparent icon sheet of the given width and height.
 /proc/grooming_blank_sheet(width, height)
 	var/icon/sheet = icon('icons/32x32.dmi', "nothing")
 	sheet.Insert(icon('icons/effects/effects.dmi', "nothing"), "", SOUTH, 1, 0)
 	sheet.Scale(width, height)
 	return sheet
 
+/// Returns the directions drawn on the grooming style sheet.
 /proc/grooming_sheet_dirs()
 	return list(SOUTH, EAST, NORTH, WEST)
 
+/// Returns the cached grooming style preview sheet icon, building it on first use.
 /proc/grooming_sheet()
 	if (grooming_sheet_icon)
 		return grooming_sheet_icon
@@ -56,6 +59,7 @@ var/global/list/grooming_design_sprite_rows = null
 
 // Rectangles use canvas coordinates: source zone, left, top, width, height.
 // The same partition drives the actual icon and the four-direction preview.
+/// Returns the sprite regions used to combine hair layers when facing direction.
 /proc/grooming_design_regions(direction)
 	// In profile, preserve the ties and braids above the rear hairline.
 	switch (direction)
@@ -67,6 +71,7 @@ var/global/list/grooming_design_sprite_rows = null
 			return list(list(1, 0, 0, 32, 2), list(2, 0, 2, 11, 10), list(3, 11, 2, 10, 10), list(2, 21, 2, 11, 10), list(3, 0, 12, 32, 20))
 	return list(list(1, 0, 0, 32, 4), list(2, 0, 4, 14, 8), list(1, 14, 4, 4, 8), list(2, 18, 4, 14, 8), list(3, 0, 12, 32, 20))
 
+/// Returns TRUE when design is a list of three valid hair style names.
 /proc/grooming_design_valid(list/design)
 	if (!islist(design) || design.len != 3)
 		return FALSE
@@ -77,6 +82,7 @@ var/global/list/grooming_design_sprite_rows = null
 			return FALSE
 	return TRUE
 
+/// Returns the trimmed pattern name if value is valid text of reasonable length, otherwise null.
 /proc/grooming_pattern_name(value)
 	if (!istext(value) || !length(value) || length(value) > 32)
 		return null
@@ -85,6 +91,7 @@ var/global/list/grooming_design_sprite_rows = null
 		return null
 	return name
 
+/// Returns a cleaned copy of the saved grooming patterns, dropping invalid entries.
 /proc/grooming_patterns_clean(list/patterns)
 	. = list()
 	if (!islist(patterns) || patterns.len > 8)
@@ -94,6 +101,7 @@ var/global/list/grooming_design_sprite_rows = null
 		if (name && name == key && grooming_design_valid(patterns[key]))
 			.[name] = patterns[key].Copy()
 
+/// Returns the hair styles this human can choose for a custom cut.
 /mob/living/human/proc/grooming_design_choices()
 	if (!species || !body_build || body_build.nohair || body_build.nofacialhair || h_growth <= 0)
 		return list()
@@ -104,6 +112,7 @@ var/global/list/grooming_design_sprite_rows = null
 			choices -= style
 	return choices
 
+/// Returns TRUE when this human can be given the hair design.
 /mob/living/human/proc/grooming_can_style(list/design)
 	if (!grooming_design_valid(design) || !species || !body_build || body_build.nohair || body_build.nofacialhair || h_growth <= 0)
 		return FALSE
@@ -118,6 +127,7 @@ var/global/list/grooming_design_sprite_rows = null
 			return FALSE
 	return TRUE
 
+/// Builds the combined hair icon for design in the given colour.
 /proc/grooming_design_icon(list/design, colour)
 	var/icon/result = icon('icons/mob/human_face.dmi', "bald_s")
 	for (var/direction in grooming_sheet_dirs())
@@ -167,6 +177,7 @@ var/global/list/grooming_design_sprite_rows = null
 	razor = null
 	return ..()
 
+/// Returns TRUE when this grooming preview is still current for its viewer and subject.
 /datum/grooming_preview/proc/valid()
 	return viewer_client && viewer_client.mob == viewer && viewer_client.grooming_preview == src && !QDELETED(razor) && razor.grooming_valid(subject, viewer)
 
@@ -195,6 +206,7 @@ var/global/list/grooming_design_sprite_rows = null
 	open_tgui(user, ui_key, "haircut.tmpl", "Haircut", 800, 660, window_data(), ui, force_open, /datum/topic_state/grooming)
 
 // Eligible styles as rows the window can draw, shortest first.
+/// Returns the style rows of group for the haircut window, with the current style included.
 /datum/grooming_preview/proc/style_rows(list/names, list/source, group, current)
 	. = list()
 	if (current && source[current] && !(current in names))
@@ -209,6 +221,7 @@ var/global/list/grooming_design_sprite_rows = null
 				continue
 			. += list(list("name" = style, "length" = length, "row" = row, "tint" = S.do_colouration ? 1 : 0))
 
+/// Builds the data sent to the haircut window and sends its images to the viewer.
 /datum/grooming_preview/proc/window_data()
 	var/list/data = list()
 	viewer_client << browse_rsc(grooming_sheet(), GROOMING_SHEET_FILE)

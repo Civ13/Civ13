@@ -2,6 +2,7 @@ GLOBAL_LIST_EMPTY(global_listen_count)
 GLOBAL_LIST_EMPTY(event_sources_count)
 GLOBAL_LIST_EMPTY(event_listen_count)
 
+/// Removes any event registrations that still refer to source when it is deleted.
 /proc/cleanup_events(var/source)
 	if(GLOB.global_listen_count && GLOB.global_listen_count[source])
 		cleanup_global_listener(source, GLOB.global_listen_count[source])
@@ -44,6 +45,7 @@ GLOBAL_LIST_EMPTY(event_listen_count)
 		if(GLOB.global_listen_count[listener] <= 0)
 			GLOB.global_listen_count -= listener
 
+/// Unregisters a deleted listener from all global events and logs it.
 /proc/cleanup_global_listener(listener, listen_count)
 	GLOB.global_listen_count -= listener
 	for(var/entry in GLOB.all_observable_events)
@@ -53,6 +55,7 @@ GLOBAL_LIST_EMPTY(event_listen_count)
 			if(!(--listen_count))
 				return
 
+/// Unregisters listeners of a deleted event_source and logs it.
 /proc/cleanup_source_listeners(event_source, source_listener_count)
 	GLOB.event_sources_count -= event_source
 	for(var/entry in GLOB.all_observable_events)
@@ -65,6 +68,7 @@ GLOBAL_LIST_EMPTY(event_listen_count)
 					if(!(--source_listener_count))
 						return
 
+/// Unregisters a deleted listener from every event source it was listening to and logs it.
 /proc/cleanup_event_listener(listener, listener_count)
 	GLOB.event_listen_count -= listener
 	for(var/entry in GLOB.all_observable_events)

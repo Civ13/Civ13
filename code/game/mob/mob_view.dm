@@ -23,6 +23,7 @@
 		N.show_lobby_image()
 	fit_viewport_soon()
 
+/// Resets the client's zoom and view offset to defaults. Returns TRUE when a client was present.
 /mob/proc/reset_zoom()
 	if (client)
 		client.view = client.default_view()

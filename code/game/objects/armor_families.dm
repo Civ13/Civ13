@@ -12,6 +12,7 @@
 #define ARMOR_GRADE_CAP 90 /// a stock grade never lifts a value past this
 
 var/global/list/armor_family_multipliers = armor_family_multipliers_table()
+/// Returns the table of damage multipliers each armor family applies per hit kind and arrows.
 /proc/armor_family_multipliers_table()
 	return list(
 	ARMOR_FAMILY_PADDED = list(HIT_CUT = 1.0, HIT_PIERCE = 0.7, HIT_BLUNT = 1.3, "arrow" = 1.0),
@@ -407,6 +408,7 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 			return "Plate armor: strong against cuts, thrusts and arrows, and fair against blows, but heavy.[made]"
 	return null
 
+/// Returns the display name of armor tier.
 /proc/armor_tier_name(tier)
 	switch (tier)
 		if (ARMOR_TIER_HIDE)

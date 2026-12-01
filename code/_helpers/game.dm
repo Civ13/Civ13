@@ -1,5 +1,6 @@
 //This file was auto-corrected by findeclaration.exe on 25.5.2012 20:42:31
 
+/// Calls the Topic of source_obj as if the target link had been clicked.
 /proc/dopage(source_obj,target)
 	var/href_list
 	var/href
@@ -15,6 +16,7 @@
 		return loc.loc
 	return null*/
 
+/// Returns the area found by its name N.
 /proc/get_area_name(N) //get area by its name
 #ifdef CIV13_ZONE_PERSISTENCE
 	require_persistence_area_registry()
@@ -24,12 +26,14 @@
 			return A
 	return FALSE
 
+/// Returns TRUE when source and user are within one tile of each other.
 /proc/in_range(source, user)
 	if (get_dist(source, user) <= 1)
 		return TRUE
 
 	return FALSE //not in range and not telekinetic
 
+/// Returns the cardinal direction from start toward finish, choosing the axis with the greater distance.
 /proc/get_carginal_dir(atom/start, atom/finish)
 	var/dx = finish.x - start.x
 	var/dy = finish.y - start.y
@@ -46,6 +50,7 @@
 
 // Like view but bypasses luminosity check
 
+/// Returns the list of things that can hear a sound at source within range.
 /proc/hear(var/range, var/atom/source)
 	if (source)
 		var/lum = source.luminosity
@@ -56,6 +61,7 @@
 
 		return heard
 
+/// Returns the turfs in a square of radius rad around centre. Cheaper than range because it ignores other objects.
 /proc/trange(rad = FALSE, turf/centre = null) //alternative to range (ONLY processes turfs and thus less intensive)
 	if (!centre)
 		return
@@ -64,6 +70,7 @@
 	var/turf/x2y2 = locate(((centre.x+rad)>world.maxx ? world.maxx : centre.x+rad),((centre.y+rad)>world.maxy ? world.maxy : centre.y+rad),centre.z)
 	return block(x1y1,x2y2)
 
+/// Returns the turfs within a circle of the given radius around center.
 /proc/circlerangeturfs(radius=3,center=usr)
 
 	var/turf/centerturf = get_turf(center)
@@ -79,6 +86,7 @@
 
 // Returns a list of mobs and/or objects in range of R from source. Used in radio and say code.
 
+/// Returns mobs and/or objects that can be seen or heard within R of source, depending on include_mobs and include_objects.
 /proc/get_mobs_or_objects_in_view(var/R, var/atom/source, var/include_mobs = TRUE, var/include_objects = TRUE)
 
 	var/turf/T = get_turf(source)
@@ -132,6 +140,7 @@ proc
 					return FALSE
 		return TRUE
 
+/// Returns the mob whose ckey matches key, or null.
 /proc/get_mob_by_key(var/key)
 	for (var/mob/M in mob_list)
 		if (M.ckey == lowertext(key))
@@ -139,6 +148,7 @@ proc
 	return null
 
 
+/// Shows image I to the clients in show_to for duration ticks, then removes it.
 /proc/flick_overlay(image/I, list/show_to, duration)
 	for (var/client/C in show_to)
 		C.images += I
@@ -146,15 +156,19 @@ proc
 		for (var/client/C in show_to)
 			C.images -= I
 
+/// Returns the red component of a hex colour string.
 /proc/GetRedPart(const/hexa)
 	return hex2num(copytext(hexa,2,4))
 
+/// Returns the green component of a hex colour string.
 /proc/GetGreenPart(const/hexa)
 	return hex2num(copytext(hexa,4,6))
 
+/// Returns the blue component of a hex colour string.
 /proc/GetBluePart(const/hexa)
 	return hex2num(copytext(hexa,6,8))
 
+/// Returns the average of the hex colours in the list as a single hex colour.
 /proc/MixColors(const/list/colors)
 	var/list/reds = list()
 	var/list/blues = list()
@@ -172,6 +186,7 @@ proc
 	var/b = mixOneColor(weights, blues)
 	return rgb(r,g,b)
 
+/// Returns a weighted mix of the colours in color using the matching weights, or FALSE on bad input.
 /proc/mixOneColor(var/list/weight, var/list/color)
 	if (!weight || !color || length(weight)!=length(color))
 		return FALSE
@@ -200,6 +215,7 @@ proc
 
 	return mixedcolor
 
+/// Converts seconds to game ticks (tenths of a second).
 /proc/SecondsToTicks(var/seconds)
 	return seconds * 10
 
@@ -217,6 +233,7 @@ proc
 /// three quarters of a ten-minute boot. The start-up sweeps work this many
 /// percent of a tick between pauses instead; the lobby still gets every pause.
 #define ENVIRONMENT_SWEEP_STARTUP_TICK_LIMIT 500
+/// Sleeps for one tick when a sweep has done enough work or the tick is busy. Returns TRUE if it slept.
 /proc/environment_sweep_pause(work)
 	if (lighting_startup_in_progress)
 		if (work >= ENVIRONMENT_SWEEP_MIN_BATCH && world.tick_usage >= ENVIRONMENT_SWEEP_STARTUP_TICK_LIMIT)

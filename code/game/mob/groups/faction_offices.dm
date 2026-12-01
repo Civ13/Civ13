@@ -118,6 +118,7 @@ var/global/list/faction_power_labels = list(
 
 // Older elections were keyed by character slot: one house now stands once
 // and votes once, keeping whichever of its entries came first.
+/// Returns the houses of the candidates in election E.
 /proc/office_election_houses(list/E)
 	var/list/candidates = list()
 	for (var/key in E[3])
@@ -133,6 +134,7 @@ var/global/list/faction_power_labels = list(
 	E[3] = candidates
 	E[4] = votes
 
+/// Returns TRUE when E is a well formed election for the leader or one of offices.
 /proc/office_election_valid(list/E, list/offices)
 	if (!islist(E) || E.len != 4 || !istext(E[1]) || !isnum(E[2]) || !islist(E[3]) || !islist(E[4]))
 		return FALSE
@@ -142,6 +144,7 @@ var/global/list/faction_power_labels = list(
 /obj/map_metadata/proc/office_rename(old_name, new_name)
 	faction_rename_assoc_key(office_state(), old_name, new_name)
 
+/// Returns value cleaned up as an office name, or an empty string if it is not allowed.
 /proc/office_name_clean(value)
 	if (!istext(value))
 		return ""
@@ -240,6 +243,7 @@ var/global/list/faction_power_labels = list(
 
 // --- Leader terms ---------------------------------------------------------------------
 
+/// Returns the human who currently leads faction, or null.
 /proc/office_leader_mob(faction)
 	if (!map)
 		return null
@@ -348,6 +352,7 @@ var/global/list/faction_power_labels = list(
 	return TRUE
 
 // Candidate account -> votes, in the order they stood.
+/// Returns the vote count for each candidate in election E.
 /proc/office_election_count(list/E)
 	var/list/count = list()
 	for (var/account in E[3])
@@ -360,6 +365,7 @@ var/global/list/faction_power_labels = list(
 
 // A living member of faction from account's house: the character named name
 // when it is in play, else any of the house's characters in the faction.
+/// Returns the present member of faction matching account and name, or null.
 /proc/office_find_member(faction, account, name)
 	var/mob/living/human/found = null
 	for (var/mob/living/human/M in human_mob_list)
@@ -419,6 +425,7 @@ var/global/list/faction_power_labels = list(
 
 // --- Faction Offices verb ------------------------------------------------------------------
 
+/// Returns the lines of text listing the offices of faction and their holders.
 /proc/office_list_text(faction)
 	var/list/R = map.office_record(faction)
 	var/list/lines = list("<b>Offices of [faction]</b>")
@@ -440,6 +447,7 @@ var/global/list/faction_power_labels = list(
 		lines += "Election for [E[1] == ELECTION_LEADER ? "the leadership" : E[1]], closing [faction_seal_date(E[2])]: [standing.len ? jointext(standing, ", ") : "no candidates yet"]."
 	return SPAN_NOTICE(jointext(lines, "<br>"))
 
+/// Verb that opens the offices menu of the faction this human belongs to.
 /mob/living/human/proc/faction_offices()
 	set name = "Faction Offices"
 	set category = "Faction"
@@ -560,6 +568,7 @@ var/global/list/faction_power_labels = list(
 			map.office_leader_since(faction)
 			to_chat(src, SPAN_NOTICE(R["term"] ? "Terms now last [R["term"]] days." : "Terms no longer run out."))
 
+/// Asks this human to pick one of faction's offices. Returns it, or null.
 /mob/living/human/proc/office_pick(faction, question)
 	var/list/R = map.office_record(faction)
 	var/list/offices = list()
@@ -574,6 +583,7 @@ var/global/list/faction_power_labels = list(
 	return pick
 
 // Toggles powers on an office until the leader picks Done.
+/// Lets the leader of faction choose which powers office holds.
 /mob/living/human/proc/office_pick_powers(faction, office)
 	for (var/i in 1 to faction_power_labels.len + 1)
 		var/list/R = map.office_record(faction)

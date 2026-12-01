@@ -1,3 +1,4 @@
+/// Lets the player choose which language they speak by default.
 /mob/living/verb/set_default_language(datum/language/language as anything in languages)
 	// Set the name and category of the verb
 	set name = "Set Default Language"
@@ -32,6 +33,7 @@
 	default_language = language
 
 
+/// Tells the player which language they speak by default.
 /mob/living/verb/check_default_language()
 	set name = "Check Default Language"
 	set category = "IC"

@@ -1,8 +1,10 @@
+/// Rotates this matrix by the difference between new_angle and old_angle and returns that angle.
 /matrix/proc/TurnTo(old_angle, new_angle)
 	. = new_angle - old_angle
 	Turn(.) //BYOND handles cases such as -270, 360, 540 etc. DOES NOT HANDLE 180 TURNS WELL, THEY TWEEN AND LOOK LIKE SHIT
 
 
+/// Animates this atom spinning a full turn in three steps, repeating loops times (-1 for forever) with total time speed.
 /atom/proc/SpinAnimation(speed = 10, loops = -1)
 	var/matrix/m120 = matrix(transform)
 	m120.Turn(120)

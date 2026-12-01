@@ -80,6 +80,7 @@
 				else
 					VP.broadcast(message_without_html, src, verb)
 
+/// Says whatever the player had typed in the say bar, with append added, as when they are interrupted mid-sentence.
 /mob/living/human/proc/forcesay(list/append)
 	if (stat == CONSCIOUS)
 		if (client)

@@ -13,6 +13,7 @@
  * SQL sanitization
  */
 
+/// Returns input with characters unsafe for SQL removed and truncated to max_length.
 /proc/sanitizeSQL(var/input as text, var/max_length = MAX_MESSAGE_LEN)
 	if (!input)
 		input = ""
@@ -58,6 +59,7 @@
 //Best used for sanitize object names, window titles.
 //If you have a problem with sanitize() in chat, when quotes and >, < are displayed as html entities -
 //this is a problem of double-encode(when & becomes &amp;), use sanitize() with encode=0, but not the sanitizeSafe()!
+/// Sanitizes input like sanitize, but also replaces angle brackets and double quotes.
 /proc/sanitizeSafe(var/input, var/max_length = MAX_MESSAGE_LEN, var/encode = TRUE, var/trim = TRUE, var/extra = TRUE)
 	return sanitize(replace_characters(input, list(">"=" ","<"=" ", "\""="'")), max_length, encode, trim, extra)
 
@@ -169,11 +171,13 @@
  */
 
 
+/// Returns t with each key of repl_chars replaced by its value.
 /proc/replace_characters(var/t,var/list/repl_chars)
 	for (var/char in repl_chars)
 		t = replacetext(t, char, repl_chars[char])
 	return t
 
+/// Returns t with every string in chars removed.
 /proc/remove_characters(var/t, var/list/chars)
 	var/list/repl_chars = list()
 	for (var/val in chars)
@@ -210,6 +214,7 @@
 
 //This proc strips html properly, remove < > and all text between
 //for complete text sanitizing should be used sanitize()
+/// Returns input with all HTML tags removed.
 /proc/strip_html_properly(var/input)
 	if (!input)
 		return
@@ -236,6 +241,7 @@
 //This proc fills in all spaces with the "replace" var (* by default) with whatever
 //is in the other string at the same spot (assuming it is not a replace char).
 //This is used for fingerprints
+/// Returns text with the characters that differ from compare replaced by replace. Returns FALSE if lengths differ.
 /proc/stringmerge(var/text,var/compare,replace = "*")
 	var/newtext = text
 	if (length(text) != length(compare))
@@ -267,6 +273,7 @@
 	return count
 
 // Converts seconds to display "less than a minute", "around 1 minute", "around x minutes"
+/// Converts displaytime in ticks to rough text such as around 3 minutes.
 /proc/convert_to_textminute(displaytime)
 	displaytime = round(displaytime/600)
 	var/text = displaytime
@@ -286,6 +293,7 @@
 ///The icon var could be local in the proc, but it's a waste of resources
 ///	to always create it and then throw it out.
 /var/icon/text_tag_icons = new('./icons/chattags.dmi')
+/// Returns the chat tag text for tagname when client C has chat tags enabled, otherwise tagdesc.
 /proc/create_text_tag(var/tagname, var/tagdesc = tagname, var/client/C = null)
 	if (!(C && C.is_preference_enabled(/datum/client_preference/chat_tags)))
 		return tagdesc

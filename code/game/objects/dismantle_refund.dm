@@ -20,6 +20,7 @@ var/global/list/crafted_refund_units_cache = list()
 		crafted_refund_stack(path)
 	return crafted_refund_units_cache[key] || 0
 
+/// Returns the item stack refunded when dismantling something crafted from path, or fallback when there is none.
 /proc/crafted_refund_stack(path, fallback = null)
 	if (fallback == /obj/item/stack/material/wood && ispath(path, /obj/structure))
 		var/obj/structure/S = path

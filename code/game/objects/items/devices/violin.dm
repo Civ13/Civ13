@@ -15,6 +15,7 @@
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
 /obj/item/violin/var/static/list/samples = violin_samples_table()
+/// Returns the note-to-sound table for the violin.
 /proc/violin_samples_table()
 	return list(
 	"Cb1" = 'sound/violin/Cb1.ogg',

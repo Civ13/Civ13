@@ -237,6 +237,7 @@
 	showoff(user)
 	return
 
+/// Officer verb that sounds the siren on prison maps for those allowed to use it.
 /mob/living/human/proc/Sound_Alarm()
 	set name = "Sound the Siren"
 	set category = "Officer"
@@ -282,6 +283,7 @@
 				if (BG.siren)
 					BG.alarm_proc()
 				return
+/// Officer verb that stops the siren on prison maps for those allowed to use it.
 /mob/living/human/proc/Stop_Alarm()
 	set name = "Stop the Siren"
 	set category = "Officer"

@@ -4,6 +4,7 @@
 #define STAR_CHART_GAME_MINUTE_TICKS 50
 #define STAR_CHART_MOON_SEARCH 36
 
+/// Validates the time and place and returns a list describing that moment for the sky chart, or null if invalid.
 /proc/star_chart_moment(list/now, longitude, region)
 	if (!islist(now) || now.len != 2 || !isnum(longitude) || longitude < -180 || longitude > 180 || !istext(region) || !length(region) || length(region) > 64)
 		return null
@@ -19,6 +20,7 @@
 	var/local = minute + 60 * zone
 	return list("day" = day, "minute" = minute, "region" = region, "local_day" = day + round(local / 1440), "local_minute" = world_calendar_fmod(local, 1440))
 
+/// Returns the current moment for the sky chart on this map, or null if the world has no day and night calendar.
 /proc/star_chart_now()
 	if (!world_calendar_daynight())
 		return null
@@ -27,15 +29,18 @@
 
 // The live Sun walks the circle in a fixed 360-game-day sky cycle. This is
 // deliberately independent of the character's sign and terrain-season length.
+/// Returns the Sun's angle on the chart for the given day.
 /proc/star_chart_sun_angle(day)
 	return world_calendar_fmod(day, 360)
 
+/// Returns a list of the Sun, Moon and Rising angles for moment.
 /proc/star_chart_angles(list/moment)
 	return list("Sun" = star_chart_sun_angle(moment["day"]), "Moon" = birth_chart_moon_angle(moment["day"], moment["minute"]), "Rising" = birth_chart_rising_angle(moment["local_minute"]))
 
 // Earliest moment the label changes, in shared game minutes from the sample.
 // The Moon updates every 120 game minutes and can step by two at midnight;
 // search those boundaries instead of assuming a linear fractional rate.
+/// Returns when body_name will next move into a new sign, given day, minute and its current angle.
 /proc/star_chart_next_sign(body_name, day, minute, angle)
 	var/list/start = birth_chart_placement(angle, null)
 	if (!start)
@@ -61,6 +66,7 @@
 
 // Compare only moving bodies against fixed natal points. Current Rising is
 // a local reference, not a transiting body. Missing natal angles stay null.
+/// Returns the list of transits between the current sky and a person's natal chart.
 /proc/star_chart_transits(list/sky, list/natal)
 	var/list/result = list()
 	if (!islist(sky) || !islist(natal))
@@ -77,11 +83,13 @@
 				result += list(aspect)
 	return result
 
+/// Returns minute (minutes into the day) as hours and minutes text such as 07:05.
 /proc/star_chart_clock_text(minute)
 	var/hour = round(minute / 60)
 	var/rest = minute % 60
 	return "[hour < 10 ? "0" : ""][hour]:[rest < 10 ? "0" : ""][rest]"
 
+/// Returns a count of minutes as days, hours and minutes text.
 /proc/star_chart_wait_text(minutes)
 	var/day = round(minutes / 1440)
 	var/hour = round(world_calendar_fmod(minutes, 1440) / 60)
@@ -91,6 +99,7 @@
 // The wheel (layout by Fable, drawn with the Birth Chart's ring and markers):
 // filled markers are the sky now, outlined ones the recorded birth chart, and
 // a line joins a moving body to a birth point only for a listed transit.
+/// Builds the wheel graphic for the sky chart, optionally compared with the natal chart.
 /proc/star_chart_wheel(list/sky, list/natal, list/transits)
 	var/list/labels = list("Sun", "Moon", "Rising")
 	var/list/now_radii = list("Sun" = 104, "Moon" = 86, "Rising" = 68)
@@ -111,6 +120,7 @@
 	art += "</svg>"
 	return jointext(art, "")
 
+/// Builds the HTML page for the star chart for moment, compared with the viewer's natal sign and record.
 /proc/star_chart_html(list/moment, natal_sign, list/record)
 	var/list/sky = star_chart_angles(moment)
 	var/list/natal = birth_chart_angles(natal_sign, record)
@@ -150,6 +160,7 @@
 	content += "</div><p class='sky-note'>The Sun here goes round once in 360 game days, apart from the weather seasons. Sign changes are given in game time. This is an almanac for roleplay, not a compass or a view of visible stars, and it changes nothing about your character. Reopen Star Chart for a fresh reading.</p></div>"
 	return jointext(content, "")
 
+/// Shows the player the current sky and compares it privately with their own birth chart.
 /mob/living/human/verb/view_star_chart()
 	set name = "Star Chart"
 	set category = "IC"

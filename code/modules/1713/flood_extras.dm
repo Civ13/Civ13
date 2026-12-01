@@ -28,6 +28,7 @@ var/global/list/river_gauge_bells = null
 	// TRUE while some reach has gone down from a flood that left marks.
 	var/silt_showing = FALSE
 
+/// Updates whether silt left by receding water is showing.
 /datum/river_flood/proc/silt_update()
 	silt_showing = FALSE
 	for (var/i in 1 to count)
@@ -36,6 +37,7 @@ var/global/list/river_gauge_bells = null
 			return
 
 // Silt images for the dry ground in a box of the view on the river's level.
+/// Adds tiles in the given box that show silt to the candidates list.
 /datum/river_flood/proc/silt_candidates(list/candidates, x0, y0, x1, y1, z)
 	if (!silt_showing || z != z_level)
 		return
@@ -131,6 +133,7 @@ var/global/list/river_gauge_bells = null
 	else
 		to_chat(user, SPAN_NOTICE("It holds water, soaking slowly away."))
 
+/// Once a minute fills and drains the retention ponds and applies the changes.
 /datum/river_flood/proc/retention_ponds_minute()
 	if (!retention_ponds || !hollow_count)
 		return
@@ -224,6 +227,7 @@ var/global/list/river_gauge_bells = null
 	user.put_in_hands(B)
 	to_chat(user, SPAN_NOTICE("You take the bell down from \the [src]."))
 
+/// Once a minute runs the bell of every river gauge.
 /proc/river_gauge_bells_minute()
 	if (!river_gauge_bells)
 		return

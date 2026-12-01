@@ -113,6 +113,7 @@ var/no_loop_rot = FALSE
 		if (1)
 			return "The <b>Blugoslavians</b> have captured the Redmenian stronghold! They will win in {time} minutes."
 
+/// Shows the late join job list for this map to the new player.
 /mob/new_player/proc/LateChoicesRotstadt()
 	var/list/available_jobs_per_side = list(
 		BLUEFACTION = FALSE,

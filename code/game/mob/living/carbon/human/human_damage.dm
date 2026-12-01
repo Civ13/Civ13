@@ -129,6 +129,7 @@
 	else
 		heal_overall_damage(0, -amount)
 
+/// Applies amount of brute damage to the organ named organ_name, scaled by the species brute modifier.
 /mob/living/human/proc/adjustBruteLossByPart(var/amount, var/organ_name, var/obj/damage_source = null)
 	amount = amount*species.brute_mod
 	if (organ_name in organs_by_name)
@@ -139,6 +140,7 @@
 		else
 			O.heal_damage(-amount, 0, internal=0,)
 
+/// Applies amount of burn damage to the organ named organ_name, scaled by the species burn modifier.
 /mob/living/human/proc/adjustBurnLossByPart(var/amount, var/organ_name, var/obj/damage_source = null)
 	amount = amount*species.burn_mod
 	if (organ_name in organs_by_name)
@@ -212,6 +214,7 @@
 ////////////////////////////////////////////
 
 //Returns a list of damaged organs
+/// Returns the external organs that have brute damage when brute is set, or burn damage when burn is set.
 /mob/living/human/proc/get_damaged_organs(var/brute, var/burn)
 	var/list/obj/item/organ/external/parts = list()
 	for (var/obj/item/organ/external/O in organs)
@@ -220,6 +223,7 @@
 	return parts
 
 //Returns a list of damageable organs
+/// Returns the external organs that can still take damage.
 /mob/living/human/proc/get_damageable_organs()
 	var/list/obj/item/organ/external/parts = list()
 	for (var/obj/item/organ/external/O in organs)
@@ -303,6 +307,7 @@ In most cases it makes more sense to use apply_damage() instead! And make sure t
 /*
 This function restores the subjects blood to max.
 */
+/// Refills this human's blood to their species' full volume.
 /mob/living/human/proc/restore_blood()
 	if (species.flags & NO_BLOOD)
 		return
@@ -318,6 +323,7 @@ This function restores all organs.
 
 
 
+/// Returns the external organ for zone, treating eyes and mouth as the head and defaulting to the chest.
 /mob/living/human/proc/get_organ(var/zone)
 	if (!zone)	zone = "chest"
 	var/static/list/face_zones = list( "eyes", "mouth" )
@@ -377,6 +383,7 @@ This function restores all organs.
 
 
 // proc to find out in how much pain the mob is at the moment
+/// Recomputes this human's traumatic shock from their damage and pain.
 /mob/living/human/proc/updateshock()
 
 	traumatic_shock = 			\

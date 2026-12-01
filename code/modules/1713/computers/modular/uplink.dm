@@ -97,6 +97,7 @@
 	return ..()
 
 // This land's names for an address: its region id and its name, lower case.
+/// Returns the lowercase region and group names that count as this shard.
 /proc/computer_uplink_here_names()
 	. = list()
 	if (shard_group && shard_group.region)
@@ -198,6 +199,7 @@
 // An arrival on the uplink channel from civ_relay_receive(): filed in the
 // named mail server on a network an uplink beside one of these relays
 // reaches. Returns TRUE when it was filed.
+/// Passes an incoming envelope from the relays to the working uplinks for region_name.
 /proc/computer_uplink_receive(list/relays, list/envelope, region_name)
 	var/list/uplinks = list()
 	for (var/obj/structure/telecom/relay/R in relays)
@@ -208,6 +210,7 @@
 
 // Files an arrived mail envelope through these uplinks (also used by
 // interconnector stations, space/subsea_interconnector.dm).
+/// Delivers an envelope to the matching uplinks, based on its destination address.
 /proc/computer_uplink_deliver(list/uplinks, list/envelope, region_name)
 	var/to_text = uppertext("[envelope["verb"]]")
 	var/slash = findtext(to_text, "/")
@@ -229,6 +232,7 @@
 	return computer_uplink_file(uplinks, recipient, server, from, subject, body)
 
 // Files one arrived mail in the first matching server the uplinks reach.
+/// Files a message for recipient on server from from, with subject and body, on the first uplink network that can take it.
 /proc/computer_uplink_file(list/uplinks, recipient, server, from, subject, body)
 	for (var/obj/structure/data_uplink/U in uplinks)
 		var/datum/data_network/start = computer_lan_network_at(U.loc)

@@ -52,6 +52,7 @@ return_location()
 	var/offset_x = 0	// distance to increment each step
 	var/offset_y = 0
 
+/// Sets up a path from turf S to turf T with pixel offsets xo, yo and an angle offset.
 /datum/plot_vector/proc/setup(var/turf/S, var/turf/T, var/xo = 0, var/yo = 0, var/angle_offset=0)
 	source = S
 	target = T
@@ -118,6 +119,7 @@ return_location()
 // A straight line between two exact pixel points in plot space (a tile's centre
 // is x * icon_size; return_location() rounds to the nearest tile), such as the
 // centre of the shooter's body and the centre of the target's.
+/// Sets up a path from turf S to turf T using pixel start sx, sy and end tx, ty.
 /datum/plot_vector/proc/setup_points(turf/S, turf/T, sx, sy, tx, ty, angle_offset = 0)
 	source = S
 	target = T
@@ -139,16 +141,20 @@ return_location()
 	offset_x = dx / steps * world.icon_size
 	offset_y = dy / steps * world.icon_size
 
+/// Moves the current position one step along the path.
 /datum/plot_vector/proc/increment()
 	loc_x += offset_x
 	loc_y += offset_y
 
+/// Returns the angle of the path.
 /datum/plot_vector/proc/return_angle()
 	return angle
 
+/// Returns the length of one step of the path in tiles.
 /datum/plot_vector/proc/return_hypotenuse()
 	return sqrt(((offset_x / 32) ** 2) + ((offset_y / 32) ** 2))
 
+/// Returns the turf and pixel offsets of the current position, filling data if given.
 /datum/plot_vector/proc/return_location(var/datum/vector_loc/data)
 	if (!data)
 		data = new()
@@ -171,11 +177,13 @@ return_turf()
 	var/pixel_x
 	var/pixel_y
 
+/// Returns the turf of this location.
 /datum/vector_loc/proc/return_turf()
 	return loc
 
 // Centre of an atom's body (its bounding box) in plot_vector space, where a
 // tile's centre is x * icon_size, or of its turf when it is inside something.
+/// Returns the centre pixel x position of atom A in world pixels.
 /proc/body_pixel_x(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -185,6 +193,7 @@ return_turf()
 		return M.x * world.icon_size + M.step_x + M.bound_x + (M.bound_width - world.icon_size) / 2
 	return T.x * world.icon_size
 
+/// Returns the centre pixel y position of atom A in world pixels.
 /proc/body_pixel_y(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -196,6 +205,7 @@ return_turf()
 
 // Whether the segment (x0, y0)-(x1, y1) passes through the box [bx0, bx1) x
 // [by0, by1) (Liang-Barsky clipping).
+/// Returns TRUE when the line segment from x0, y0 to x1, y1 crosses the box bx0, by0 to bx1, by1.
 /proc/segment_crosses_box(x0, y0, x1, y1, bx0, by0, bx1, by1)
 	var/t0 = 0
 	var/t1 = 1

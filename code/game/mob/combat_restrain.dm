@@ -19,6 +19,7 @@
 		return TRUE
 	return martial_rank("grappling") >= MARTIAL_RANK_STUDENT
 
+/// Returns TRUE when the restrain stance is active and the human has the training to use it.
 /mob/living/human/proc/restrain_flow_ready()
 	if (combat_stance != COMBAT_STANCE_RESTRAIN)
 		return FALSE
@@ -27,12 +28,14 @@
 		return FALSE
 	return TRUE
 
+/// Writes an admin attack log entry for a restrain stance action against target described by what.
 /mob/living/human/proc/restrain_log(mob/living/human/target, what)
 	admin_attack_log(src, target, "Restrain stance: [what]", "Restrain stance: [what] by the attacker", "restrain stance: [what]")
 
 // The arm a jointlock bends: the grabbed arm, the arm of a grabbed hand, else
 // their weapon arm; the other arm if that one cannot be locked; null if
 // neither can.
+/// Returns the arm zone to lock on the grabbed human, preferring the grabbed limb, or null if the target is not human.
 /mob/living/human/proc/restrain_lock_zone(obj/item/weapon/grab/G)
 	var/mob/living/human/T = G.affecting
 	if (!istype(T))
@@ -55,6 +58,7 @@
 
 // One step of the arrest. `previous_action` is the grab's last action before
 // this click, for the ordinary upgrade wait. TRUE if a step was taken.
+/// Performs the next step of a restrain on the grabbed human, upgrading the grab. Returns TRUE when a step happened.
 /mob/living/human/proc/restrain_step(obj/item/weapon/grab/G, previous_action)
 	var/mob/living/human/T = G.affecting
 	if (!istype(T) || G.hand_partner || G.carrying)
@@ -106,11 +110,13 @@
 	to_chat(src, SPAN_NOTICE("[T] is restrained. Pull [p_them_text_of(T)] along, or click yourself to carry [p_them_text_of(T)]."))
 	return FALSE
 
+/// Returns the objective pronoun of human H, or them if H is not a human.
 /mob/living/human/proc/p_them_text_of(mob/living/human/H)
 	return istype(H) ? H.p_them_text() : "them"
 
 // Restraints of `kind` in the free hand, worn on the belt, carried in the belt
 // or in a pocket.
+/// Returns an item of type kind held in the off hand, belt, pockets or belt storage, or null.
 /mob/living/human/proc/restrain_find_item(kind)
 	for (var/obj/item/I in list(get_inactive_hand(), belt, l_store, r_store))
 		if (istype(I, kind))
@@ -122,6 +128,7 @@
 	return null
 
 // Moves `I` into the free hand. FALSE if that hand holds something else.
+/// Moves item I into the off hand, taking it from storage or the body. Returns TRUE when it is held.
 /mob/living/human/proc/restrain_take_in_hand(obj/item/I)
 	if (I == get_inactive_hand())
 		return TRUE

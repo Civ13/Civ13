@@ -24,6 +24,7 @@ var/datum/global_hud/global_hud = new()
 	var/obj/screen/cover
 	var/obj/screen/aim_cross
 
+/// Creates and returns a full-screen overlay with the given icon_state.
 /datum/global_hud/proc/setup_overlay(var/icon_state)
 	var/obj/screen/screen = new /obj/screen()
 	screen.screen_loc = "4,1"
@@ -153,10 +154,12 @@ var/datum/global_hud/global_hud = new()
 		O.layer = 17
 		O.mouse_opacity = FALSE
 
+/// Hook that builds the HUD for this mob with the given style, colour and alpha. Does nothing by default.
 /mob/proc/instantiate_hud(var/datum/hud/HUD, var/ui_style, var/ui_color, var/ui_alpha)
 	return
 
 //Triggered when F11 is pressed (Unless someone changed something in the DMF)
+/// Hidden verb bound to F11 that hides or shows the inventory HUD for human mobs.
 /mob/verb/button_pressed_F11(var/full = FALSE as null)
 	set name = "F11"
 	set hidden = TRUE
@@ -178,6 +181,7 @@ var/datum/global_hud/global_hud = new()
 	update_action_buttons()
 
 //Similar to button_pressed_F12() but keeps zone_sel, gun_setting_icon, and healths.
+/// Toggles the zoomed HUD layout for this human's client.
 /mob/proc/toggle_zoom_hud()
 	if (!hud_used)
 		return
@@ -198,6 +202,7 @@ var/datum/global_hud/global_hud = new()
 	var/list/wizard_hud = list()
 	var/obj/screen/spell_selector/spell_selector = null
 
+/// Adds the vehicle control buttons to H's screen.
 /datum/hud/proc/add_vehicle_hud(var/mob/living/human/H)
 	if (vehicle_hud.len)
 		return
@@ -240,6 +245,7 @@ var/datum/global_hud/global_hud = new()
 	if (H && H.client)
 		H.apply_hud_layout()
 
+/// Removes the vehicle control buttons from H's screen.
 /datum/hud/proc/remove_vehicle_hud(var/mob/living/human/H)
 	if (!vehicle_hud.len)
 		return

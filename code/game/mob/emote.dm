@@ -3,6 +3,7 @@
 //m_type == 2 --> audible
 // TRUE for animals the server runs. Ghosts can mute their emotes from afar
 // with the Ghost animal noises preference. Player-run mobs never count.
+/// Returns TRUE when the mob makes animal noises instead of speech. FALSE by default.
 /mob/proc/makes_animal_noises()
 	return FALSE
 
@@ -111,6 +112,7 @@
 			if (!QDELETED(O)) //It's possible that it could be deleted in the meantime.
 				O.see_emote(src, message, m_type)
 
+/// Sends a deadchat emote with message from this mob, unless it is muted from deadchat.
 /mob/proc/emote_dead(var/message)
 
 	if (client.prefs.muted & MUTE_DEADCHAT)

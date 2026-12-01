@@ -42,10 +42,12 @@
 		grass_registry_index = 0
 	..()
 
+/// Hook for planting something on this floor. Does nothing by default.
 /turf/floor/proc/plant()
 	return
 
 // Natural map seeding: a tree only where it keeps clear of rock and doors.
+/// Plants a tree of the given path on this floor if the spot is not crowded.
 /turf/floor/proc/plant_tree(path)
 	if (!tree_site_crowded(src))
 		new path(src)
@@ -292,6 +294,7 @@
 // Queue a recovery step; depleted soil recovers every 20 minutes. The first
 // wait is spread over a whole period so turfs registered together do not all
 // wake in the same second.
+/// Schedules this dirt's soil nutrition to recover after delay, or a random delay if none is given.
 /turf/floor/dirt/proc/soil_recovery_schedule(delay)
 	if (soil_nutrition >= max_soil_nutrition)
 		return
@@ -303,6 +306,7 @@
 		soil_recovery_index = soil_recovery_pending.len
 
 // Swap-remove avoids a linear search through the pending registry.
+/// Removes this dirt from the pending soil recovery list.
 /turf/floor/dirt/proc/soil_recovery_unregister()
 	if (!soil_recovery_index)
 		return
@@ -319,6 +323,7 @@
 	soil_recovery_deadline = null
 
 // Tilling changes the surface, not the amount of dirt or the health of the soil.
+/// Turns this turf into a field of field_type, carrying over its soil. Returns the new turf.
 /turf/proc/till_into_field(field_type)
 	var/turf/floor/dirt/soil = src
 	if (!istype(soil) || type == field_type)
@@ -342,6 +347,7 @@
 	return field
 
 // One recovery step, called by the process once the deadline has passed.
+/// Restores some soil nutrition if no farming plant grows here.
 /turf/floor/dirt/proc/soil_nutrition_recover()
 	if(soil_nutrition < max_soil_nutrition)
 		if (!locate(/obj/structure/farming/plant) in src) // Soil recovers when no farming plants
@@ -546,6 +552,7 @@
 	..()
 	icon_state = "rock_debris[rand(1,2)]"
 
+/// Clears the mined-out debris on this tile, replacing it with ground that suits the local climate.
 /turf/floor/dirt/underground/empty/proc/mining_clear_debris()
 	var/area/A = get_area(get_turf(src))
 	if(map.ID == MAP_NOMADS_DESERT)

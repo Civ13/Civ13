@@ -7,17 +7,20 @@
 var/building_allocating_z = 0
 var/building_compiled_maxz = 0
 
+/// Returns the number of map levels the world had when compiled, remembered on first use.
 /proc/building_base_maxz()
 	if (!building_compiled_maxz)
 		building_compiled_maxz = world.maxz
 	return building_compiled_maxz
 
+/// Returns TRUE when T is open sky or a broken floor that can be built over.
 /proc/building_open_turf(turf/T)
 	return istype(T, /turf/sky) || istype(T, /turf/floor/broken_floor)
 
 // Native expansion creates world.turf on every cell of the plane in one step
 // that cannot yield. With open air as the default the plane is already right;
 // a fixture whose default differs replaces those cells in batches.
+/// Adds a new building level at target_z. Returns TRUE on success, or FALSE when allocation is busy or not allowed.
 /proc/building_allocate_level(target_z, bootstrap = FALSE, datum/new_z_reservation/reservation)
 	if ((persistence_save_in_progress && !bootstrap) || building_allocating_z || target_z != world.maxz + 1 || target_z > BUILDING_MAX_Z || target_z > building_base_maxz() + BUILDING_EXTRA_LEVELS || world.maxx * world.maxy > BUILDING_MAX_LEVEL_CELLS)
 		world_z_budget.last_error = "The level request is not sequential, or allocation/save ownership is busy."
@@ -98,6 +101,7 @@ var/building_compiled_maxz = 0
 		if (isliving(A))
 			to_chat(A, SPAN_WARNING("The floor gives way beneath you!"))
 
+/// Returns the support tier this atom gives to what is built on it. Zero by default.
 /atom/proc/building_support_tier()
 	return 0
 
@@ -230,6 +234,7 @@ var/global/building_assume_founded = FALSE
 /proc/building_ground_strength(atom/A)
 	return building_assume_founded || building_founded(A) ? BUILDING_GROUND_STRENGTH : BUILDING_UNFOUNDED_STOREYS
 
+/// Returns the ordinal name of storey number h.
 /proc/building_storey_name(h)
 	switch (h)
 		if (1)
@@ -407,6 +412,7 @@ var/global/building_assume_founded = FALSE
 		return "The walls or pillars here have nothing strong enough beneath them on the floor below. Build supports above supports of the same strength."
 	return "One distant pillar cannot hold this. Build a wall or pillar next to this tile, or a second support on another side."
 
+/// Returns an error message when a roof cannot be built on T, or null when it can.
 /proc/building_roof_error(turf/T)
 	if (!T || building_allocating_z || persistence_save_in_progress)
 		return "The upper building level is not ready. Try again shortly."
@@ -456,6 +462,7 @@ var/global/building_assume_founded = FALSE
 		return "This is the highest storey this land allows, so the roof will have no floor above it."
 	return "There is no level above this spot, so the roof will have no floor above it."
 
+/// Returns an error message when a floor cannot be built on T, or null when it can.
 /proc/building_floor_error(turf/T)
 	if (!T)
 		return "The target floor no longer exists."
@@ -482,6 +489,7 @@ var/global/building_assume_founded = FALSE
 	// The target open turf is checked above by the common roof preflight.
 	return error ? "A floor here needs a roof under it, and that roof cannot be built: [error]" : null
 
+/// Links roof R to floor cover C above it with a shared pair id. Returns TRUE when linked.
 /proc/building_link(obj/roof/R, obj/covers/C)
 	if (!R || !C || R.x != C.x || R.y != C.y || !C.z || building_upper_z(R.z) != C.z)
 		return FALSE
@@ -492,9 +500,11 @@ var/global/building_assume_founded = FALSE
 	C.building_roof_z = R.z
 	return TRUE
 
+/// Returns TRUE when item I is still held by user and usable.
 /proc/building_item_usable(obj/item/I, mob/user)
 	return I && user && I.loc == user && !I.gcDestroyed && !I.gc_destroyed
 
+/// Builds a roof of roof_type on T for user using source. Returns the roof, or null when it cannot be built.
 /proc/building_construct_roof(turf/T, roof_type, mob/user, obj/item/source)
 	var/error = building_roof_error(T)
 	if (error)

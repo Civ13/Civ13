@@ -45,6 +45,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 	invisibility = 101
 
 // Open water: every tile around is river too, away from banks and fords.
+/// Returns TRUE when T is liquid water that is deep, or surrounded entirely by liquid water, suitable for piranhas.
 /proc/piranha_open_water(turf/T)
 	if (!is_liquid_water(T))
 		return FALSE
@@ -57,6 +58,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 	return TRUE
 
 // Places count swarms, in open water where the list has any.
+/// Spawns count piranhas on random open-water turfs from turfs, falling back to any listed turf when none is open water.
 /proc/seed_piranhas(list/turfs, count)
 	if (!islist(turfs) || !turfs.len)
 		return

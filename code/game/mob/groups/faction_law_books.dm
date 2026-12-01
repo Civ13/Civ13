@@ -33,15 +33,18 @@
 #define JUSTICE_ALLOWANCE_START 20
 #define JUSTICE_PROPOSAL_DAYS 3
 
+/// Returns the two law books, criminal and civil.
 /proc/justice_books()
 	return list("criminal", "civil")
 
+/// Returns the classes of law available in book.
 /proc/justice_law_classes(book)
 	if (book == "civil")
 		return list("debt", "property damage", "broken agreement", "land and boundary", "injury")
 	return list("violence", "theft", "trespass", "damage", "contraband", "public order")
 
 // Remedies from lightest to heaviest. A law's "max" caps a ruling under it.
+/// Returns the remedies or sentences available in book.
 /proc/justice_remedies(book)
 	if (book == "civil")
 		return list("Damages", "Return of goods", "Keep-off order", "Distraint")
@@ -49,6 +52,7 @@
 
 // TRUE when a law of this book and class may carry this remedy at most.
 // Death is only for violence.
+/// Returns TRUE when remedy may be set for a law of the given book and class.
 /proc/justice_remedy_allowed(book, class, remedy)
 	if (!(book in justice_books()) || !(class in justice_law_classes(book)) || !(remedy in justice_remedies(book)))
 		return FALSE
@@ -57,6 +61,7 @@
 	return TRUE
 
 // TRUE when remedy is no heavier than the law allows.
+/// Returns TRUE when remedy is no harsher than the maximum of law.
 /proc/justice_remedy_within(list/law, remedy)
 	if (!justice_law_row_valid(law))
 		return FALSE
@@ -64,24 +69,29 @@
 	var/at = order.Find(remedy)
 	return at && at <= order.Find(law["max"])
 
+/// Returns TRUE when row is a well formed law record.
 /proc/justice_law_row_valid(list/row)
 	if (!islist(row) || !istext(row["text"]) || !length(row["text"]) || !isnum(row["passed"]) || !isnum(row["effective"]))
 		return FALSE
 	return justice_remedy_allowed(row["book"], row["class"], row["max"])
 
+/// Returns a new law record with the given text, book, class and maximum remedy, taking effect after a delay.
 /proc/justice_law_make(text, book, class, max, by, now)
 	return list("text" = text, "book" = book, "class" = class, "max" = max, "passed" = now, "effective" = now + JUSTICE_LAW_DELAY, "by" = by)
 
+/// Returns TRUE when law is valid and already in force at when (default now).
 /proc/justice_law_in_force(list/law, when = null)
 	if (!justice_law_row_valid(law))
 		return FALSE
 	return law["effective"] <= (isnum(when) ? when : recruitment_now())
 
+/// Returns a readable label for law, with its start date if not yet in force.
 /proc/justice_law_label(list/law)
 	. = "[law["text"]] ([law["book"]], [law["class"]], up to [lowertext(law["max"])])"
 	if (!justice_law_in_force(law))
 		. += ", in force from [time2text(law["effective"], "DD Month hh:mm")]"
 
+/// Returns TRUE when laws a and b have the same text, book, class, maximum and date.
 /proc/justice_law_same(list/a, list/b)
 	if (!islist(a) || !islist(b))
 		return FALSE
@@ -91,6 +101,7 @@
 	return TRUE
 
 // A law written before the books: criminal public order, in force already.
+/// Returns a law record built from old plain law text.
 /proc/justice_law_from_text(text)
 	return list("text" = text, "book" = "criminal", "class" = "public order", "max" = "Outlawry", "passed" = 0, "effective" = 0, "by" = "an older court")
 
@@ -146,6 +157,7 @@
 
 // Who may write and repeal laws in this court directly. Faction governments
 // (a later plan) replace the faction rule; nations use their government.
+/// Returns TRUE when H may enact laws of book for court.
 /proc/justice_can_enact(court, mob/living/human/H, book)
 	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court))
 		return FALSE
@@ -156,6 +168,7 @@
 
 // A nation's member faction leader may propose nation laws when the nation has
 // no ruler to write them.
+/// Returns TRUE when H may propose laws for the nation court.
 /proc/justice_can_propose(court, mob/living/human/H)
 	var/nid = justice_court_nation(court)
 	if (!nid || !map || !istype(H) || H.stat != CONSCIOUS || !H.civilization || H.civilization == "none")
@@ -166,6 +179,7 @@
 	return (H.civilization in justice_nation_members_here(nid)) && map.is_faction_leader(H, H.civilization)
 
 // Who may hear cases and sign warrants for this court. kind is the book.
+/// Returns TRUE when H may judge cases of the given kind for court.
 /proc/justice_can_judge(court, mob/living/human/H, kind = "criminal")
 	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court))
 		return FALSE
@@ -189,11 +203,13 @@
 
 // --- Nations ----------------------------------------------------------------------------
 
+/// Returns the nation id of a nation court id, or null for an ordinary court.
 /proc/justice_court_nation(court)
 	if (!istext(court) || findtext(court, "nation:") != 1)
 		return null
 	return copytext(court, 8)
 
+/// Returns the display name of court.
 /proc/justice_court_name(court)
 	var/nid = justice_court_nation(court)
 	if (!nid)
@@ -202,11 +218,13 @@
 	return islist(N) && istext(N["name"]) ? N["name"] : "the nation"
 
 // The nation court whose laws bind this faction too, or null.
+/// Returns the nation court id of faction, or null when it is in no nation.
 /proc/justice_nation_court_of(faction)
 	var/nid = nation_of_id(nation_faction_id(faction))
 	return nid ? "nation:[nid]" : null
 
 // Member factions of the nation founded or settled in this land.
+/// Returns the factions of nation nid present in this world.
 /proc/justice_nation_members_here(nid)
 	. = list()
 	if (!map || !nid)
@@ -312,10 +330,12 @@
 			if (nation)
 				. |= nation
 
+/// Returns the first court with jurisdiction over T, or null.
 /proc/justice_jurisdiction(turf/T)
 	var/list/courts = justice_courts_at(T)
 	return courts.len ? courts[1] : null
 
+/// Returns TRUE when court has jurisdiction over T.
 /proc/justice_binds(court, turf/T)
 	return istext(court) && (court in justice_courts_at(T))
 

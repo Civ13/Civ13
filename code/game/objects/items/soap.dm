@@ -41,6 +41,7 @@
 	var/soap_cooldown = 0 //Used to stop abuse from the mood boost that the soap gives
 
 // Use the same reach, clothing and water rules before and after the wash.
+/// Returns TRUE when this nude mob can be washed by user with soap, which needs water or a sink at hand.
 /mob/living/human/proc/soap_wash_available(mob/user)
 	if (QDELETED(src) || QDELETED(user) || (src != user && !user.Adjacent(src)) || !is_nude())
 		return FALSE

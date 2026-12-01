@@ -389,6 +389,7 @@
 		return 7 MINUTES
 
 //role selector
+/// Shows the late join job list for the campaign map to this new player, for the chosen faction job group.
 /mob/new_player/proc/LateChoicesCampaignNew(factjob)
 	var/list/available_jobs_per_side = list(
 		CAFR = FALSE,

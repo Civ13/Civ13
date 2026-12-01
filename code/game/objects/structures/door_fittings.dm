@@ -71,6 +71,7 @@
 	return side ? turn(side, 180) : 0
 
 // A tile counts as indoors when it is in an inside area or under a roof.
+/// Returns TRUE when turf T is indoors, inside a home or under a roof.
 /proc/door_turf_indoors(turf/T)
 	return T && (home_turf_inside(T) || (locate(/obj/roof) in T))
 
@@ -514,6 +515,7 @@
 	icon_state = "item_spring_hinge"
 	fitting_kind = DOOR_CLOSER_SPRING_HINGE
 
+/// Returns the item type for the given door closer kind.
 /proc/door_fitting_item_type(kind)
 	switch (kind)
 		if (DOOR_CLOSER_COUNTERWEIGHT)
@@ -539,6 +541,7 @@
 	icon_state = "item_wedge_iron"
 	wedge_kind = "iron"
 
+/// Returns a tool of the given quality held by H, or null.
 /proc/door_tool_in_hands(mob/living/human/H, quality)
 	if (!H)
 		return null

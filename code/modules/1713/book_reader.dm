@@ -4,6 +4,7 @@
 	var/nodes_left = 2048
 	var/max_depth = 32
 
+/// Returns the ink colour named by value for book pages, or null when it is not allowed.
 /proc/book_page_ink(value)
 	if (!istext(value))
 		return null
@@ -25,6 +26,7 @@
 			return null
 	return value
 
+/// Returns the font face named by value for book pages, or null when it is not allowed.
 /proc/book_page_face(value)
 	if (!istext(value))
 		return null
@@ -35,10 +37,12 @@
 		return "times"
 	return null
 
+/// Returns TRUE when the character code is a space, tab or line break.
 /proc/book_page_space(code)
 	return code == 32 || code == 9 || code == 10 || code == 13
 
 // A strict attribute lexer, not a browser HTML parser/repair operation.
+/// Parses a font tag in book page text, returning its allowed attributes or null when invalid.
 /proc/book_page_font(tag)
 	for (var/index = 1, index <= length(tag), index++)
 		var/code = text2ascii(tag, index)
@@ -92,6 +96,7 @@
 	return attributes
 
 // Decode-once entity contract, matching the existing pure text decoder.
+/// Decodes the HTML entities in value for book pages, or returns null when one is not allowed.
 /proc/book_page_entities(value)
 	var/cursor = 1
 	while (cursor <= length(value))
@@ -126,6 +131,7 @@
 		cursor = ending + 1
 	return TRUE
 
+/// Parses book page text value within the given budget into safe display markup. Returns null when invalid or too large.
 /proc/book_page_parse(value, datum/book_page_budget/budget)
 	if (!istext(value) || !budget || length(value) > budget.units_left || strip_improper(value) != value)
 		return null
@@ -212,6 +218,7 @@
 		return null
 	return runs
 
+/// Returns TRUE when value is acceptable plain-text book metadata such as a title.
 /proc/book_page_metadata(value)
 	if (!istext(value) || length(value) > 256 || strip_improper(value) != value || findtext(value, "<") || findtext(value, "&"))
 		return FALSE

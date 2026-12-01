@@ -9,6 +9,7 @@ var/global/obj/effect/extraction_hub_terminal/extraction_hub_terminal
 
 // One map-owned raid-floor policy. Isolated fixtures without metadata retain
 // the historical ground-floor rule; homes and the shared hub are never implied.
+/// Returns TRUE when level is a mission level of the current extraction map.
 /proc/extraction_mission_z(level)
 	var/obj/map_metadata/extraction_survival/M = map
 	return istype(M) ? M.mission_z(level) : level == 1

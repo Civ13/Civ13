@@ -4,6 +4,7 @@
 // client's view moving. Nothing loops over the map.
 
 // Depth bands (FLOOD_BAND_*) are in code/__defines/turfs.dm.
+/// Returns the flood depth band, from none to deep, for a depth.
 /proc/flood_band(depth)
 	if (depth <= 0)
 		return FLOOD_BAND_NONE
@@ -15,6 +16,7 @@
 		return FLOOD_BAND_WAIST
 	return FLOOD_BAND_DEEP
 
+/// Returns the player facing name of a flood depth band.
 /proc/flood_band_name(band)
 	switch (band)
 		if (FLOOD_BAND_ANKLE)
@@ -27,12 +29,14 @@
 			return "over your head"
 	return ""
 
+/// Returns the flood depth band at turf T.
 /proc/flood_band_at(turf/T)
 	return flood_band(flood_depth_at(T))
 
 // Step delay from standing water on a floor, before footwear: puddles from
 // spilled containers, a flooded submarine deck, or river floodwater. The
 // deepest wins; 2, 4 and 6 are the sub-deck wading rule.
+/// Returns the movement delay that standing water adds on floor F.
 /proc/standing_water_delay(turf/floor/F)
 	. = 0
 	for (var/obj/effect/flooding/FLD in F)
@@ -62,6 +66,7 @@
 // ---- fires ----------------------------------------------------
 // A fire on flooded ground goes out, and none can be lit there.
 
+/// Returns TRUE when the floodwater at atom A is deep enough to douse it.
 /proc/flood_douses(atom/A)
 	return flood_depth_at(get_turf(A)) > 0
 
@@ -116,12 +121,14 @@
 // ---- clothes -----------------------------------------------------
 // Waist-deep floodwater soaks clothes like wading in a river.
 
+/// Returns TRUE when an uncovered turf T is flooded to waist depth or more.
 /proc/flood_soaks(turf/T)
 	return T && !T.iscovered() && flood_band_at(T) >= FLOOD_BAND_WAIST
 
 // ---- flood marks -------------------------------------------------
 // The last floods leave a line of dried silt on trees, walls and the ground.
 
+/// Returns text describing floodwater or a flood mark at turf T.
 /proc/flood_mark_text(turf/T)
 	var/depth = flood_depth_at(T)
 	if (depth > 0)
@@ -138,6 +145,7 @@
 			return "A line of dried silt at waist height shows how high a recent flood rose here."
 	return "Dried silt and wrack sit high above your head: a recent flood ran deep here."
 
+/// Adds flood depth or flood mark text for atom A to user's examine.
 /proc/flood_mark_examine(atom/A, mob/user)
 	if (!user || get_dist(A, user) > 2)
 		return
@@ -155,13 +163,16 @@
 var/global/list/flood_items_done = list()
 var/global/flood_items_revision = -1
 
+/// Returns TRUE when floodwater ruins item I, such as flour or gunpowder.
 /proc/flood_ruins(obj/item/I)
 	return istype(I, /obj/item/weapon/reagent_containers/food/condiment/flour) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/gunpowder)
 
 // Harvested grain and seed rot once floodwater soaks them.
+/// Returns TRUE when item I, such as seeds or grain, rots in floodwater.
 /proc/flood_rots(obj/item/I)
 	return istype(I, /obj/item/stack/farming/seeds) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/wheat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/rice) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/oat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/barley) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/corn)
 
+/// Applies flood damage to the items on turf T for the given depth band, once per redraw.
 /proc/flood_items_at(turf/T, band)
 	if (flood_items_revision != flood_draw_revision)
 		flood_items_revision = flood_draw_revision
@@ -202,6 +213,7 @@ var/global/flood_items_revision = -1
 // Steps per current pulse (5 seconds): 0 or 1 at low water, 1 normally, 2 in
 // flood. Waterwheels turn in proportion.
 
+/// Returns how many tiles the river current pushes something at turf T, from 0 to 2 depending on river stage.
 /proc/river_current_steps(turf/T)
 	var/stage = river_stage_at(T)
 	if (stage >= 1)
@@ -210,6 +222,7 @@ var/global/flood_items_revision = -1
 		return 0
 	return 1
 
+/// Returns the factor by which the river stage at turf T scales water power, between 0.5 and 2.
 /proc/river_current_power_factor(turf/T)
 	return clamp(1 + river_stage_at(T) / 3, 0.5, 2)
 
@@ -238,20 +251,24 @@ var/global/flood_draw_revision = 0
 
 // TRUE when some reach is above the lowest bank or a hollow holds rain, so
 // anything may be under water.
+/// Returns TRUE when the current map's river is flooding.
 /proc/flood_anywhere()
 	var/datum/river_flood/F = map && map.river_flood()
 	return F && F.flooding
 
 // Preserves vanilla visibility for remote cameras and users with geometric
 // LOS disabled. An ordinary viewer awaiting a context is not a remote viewer.
+/// Returns TRUE when this client's water overlays should follow line of sight.
 /client/proc/water_overlay_uses_los()
 	return CIV13_GEOMETRIC_LOS_CORE && los_enabled && ishuman(mob) && eye == mob && !adminobs && isturf(mob.loc)
 
+/// Removes the water overlay images from this client.
 /client/proc/clear_water_overlays()
 	if (water_overlay_images)
 		images -= water_overlay_images
 		water_overlay_images = null
 
+/// Returns TRUE when water on turf T is visible in the line of sight snapshot S.
 /datum/los_context/proc/water_overlay_tile_visible(turf/T, datum/los_snapshot/S, list/decisions)
 	if (!T)
 		return FALSE
@@ -265,6 +282,7 @@ var/global/flood_draw_revision = 0
 // The two producers own these additive images independently of atom masks.
 // Keep the bounded candidate sets and diff publication, without copying or
 // rescanning hydrology when only the observer or occlusion has changed.
+/// Shows the flood and fish sign overlays this client can see, using the line of sight snapshot S when enabled.
 /client/proc/present_water_overlays(datum/los_snapshot/S)
 	water_overlay_geometric = water_overlay_uses_los()
 	if (!length(flood_image_origins) && !length(fish_sign_candidates))
@@ -299,6 +317,7 @@ var/global/flood_draw_revision = 0
 		images += next_images
 	water_overlay_images = next_images.len ? next_images : null
 
+/// Returns a floodwater image for turf T with the given icon state and direction.
 /proc/flood_image(turf/T, state, direction = SOUTH)
 	var/image/I = image('icons/effects/floodwater.dmi', T, state, FLOOD_LAYER, direction)
 	I.mouse_opacity = 0
@@ -307,12 +326,14 @@ var/global/flood_draw_revision = 0
 // TRUE when tile x, y on level z may stand under water, so the drawing asks
 // its depth. Below ground any open tile may: seepage under shallows, swamp and
 // coast water and tunnel water from a breach stand whatever the river does.
+/// Returns TRUE when the tile at x, y, z could hold floodwater.
 /datum/river_flood/proc/may_be_wet(x, y, z)
 	if (z == cellar_z())
 		return TRUE
 	var/r = reach_at(x, y)
 	return (r && stage[r] > 0) || hollow_at(x, y)
 
+/// Refreshes the list of flooded tiles around this client's view. Returns TRUE when it changed.
 /client/proc/flood_refresh_view()
 	var/turf/centre = get_turf(eye)
 	var/datum/river_flood/F = map && map.river_flood()
@@ -389,6 +410,7 @@ var/global/flood_draw_revision = 0
 	flood_image_origins = candidates.len ? candidates : null
 	return TRUE
 
+/// Per life tick update of flood and fish sign overlays for this human's client.
 /mob/living/human/proc/flood_life_tick()
 	if (client)
 		var/flood_changed = client.flood_refresh_view()

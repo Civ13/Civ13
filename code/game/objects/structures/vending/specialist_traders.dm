@@ -27,6 +27,7 @@ var/global/list/specialist_traders = null
 // type path => lowest price per unit any dealer sells it at
 var/global/list/specialist_trader_sell_floor = null
 
+/// Returns the specialist trader with the given id, creating the trader table on first use.
 /proc/specialist_trader_get(id)
 	if (!specialist_traders)
 		specialist_traders = list()
@@ -46,6 +47,7 @@ var/global/list/specialist_trader_sell_floor = null
 	return specialist_traders[id]
 
 // Copper coins one coin is worth, or 0 for anything a dealer does not count as coin.
+/// Returns the value in base units of the coin type path.
 /proc/specialist_trader_coin_units(path)
 	if (ispath(path, /obj/item/stack/money/coppercoin))
 		return 1
@@ -55,6 +57,7 @@ var/global/list/specialist_trader_sell_floor = null
 		return 40
 	return 0
 
+/// Returns the root coin type for path, or null if it is not a coin.
 /proc/specialist_trader_coin_root(path)
 	if (ispath(path, /obj/item/stack/money/coppercoin))
 		return /obj/item/stack/money/coppercoin
@@ -64,6 +67,7 @@ var/global/list/specialist_trader_sell_floor = null
 		return /obj/item/stack/money/goldcoin
 	return null
 
+/// Returns the metal name of the coin type path.
 /proc/specialist_trader_coin_name(path)
 	switch (specialist_trader_coin_units(path))
 		if (1)
@@ -75,6 +79,7 @@ var/global/list/specialist_trader_sell_floor = null
 	return "?"
 
 // Writes an amount out in the given coins, largest first ("2 gold, 5 silver").
+/// Returns text describing a price of units as a count of the given coins.
 /proc/specialist_trader_price_text(units, list/coins)
 	var/list/sorted = specialist_trader_sort_coins(coins)
 	var/list/parts = list()
@@ -91,6 +96,7 @@ var/global/list/specialist_trader_sell_floor = null
 	return jointext(parts, ", ")
 
 // Largest coin first.
+/// Returns the coin types sorted from most to least valuable.
 /proc/specialist_trader_sort_coins(list/coins)
 	var/list/left = coins.Copy()
 	. = list()
@@ -104,6 +110,7 @@ var/global/list/specialist_trader_sell_floor = null
 
 // Makes coins worth `units` at `where`, largest first. Returns what could not
 // be paid in these coins (always less than the smallest of them).
+/// Creates coins worth units at where from the given coin types, adding them to made if given.
 /proc/specialist_trader_make_coins(atom/where, units, list/coins, list/made = null)
 	for (var/path in specialist_trader_sort_coins(coins))
 		var/each = specialist_trader_coin_units(path)
@@ -122,6 +129,7 @@ var/global/list/specialist_trader_sell_floor = null
 	return units
 
 // Coins a buyer can pay with: those held and those in pockets.
+/// Returns the accepted coin stacks H holds in hands or pockets.
 /proc/specialist_trader_purse_of(mob/living/human/H, list/coins)
 	. = list()
 	for (var/obj/item/stack/money/M in list(H.l_hand, H.r_hand, H.l_store, H.r_store))
@@ -129,6 +137,7 @@ var/global/list/specialist_trader_sell_floor = null
 		if (root && (root in coins) && M.amount > 0)
 			. += M
 
+/// Returns the total value of the coin stacks.
 /proc/specialist_trader_purse_total(list/stacks)
 	. = 0
 	for (var/obj/item/stack/money/M in stacks)
@@ -168,6 +177,7 @@ var/global/list/specialist_trader_sell_floor = null
 	var/tmp/next_restock = 0
 	var/tmp/list/stock_left = null
 
+/// Restocks the trader's goods and purse if the restock time has come.
 /datum/specialist_trader/proc/restock_if_due()
 	if (stock_left && world.time < next_restock)
 		return
@@ -178,6 +188,7 @@ var/global/list/specialist_trader_sell_floor = null
 		stock_left += entry[6]
 	next_restock = world.time + SPECIALIST_TRADER_RESTOCK
 
+/// Returns the value of the smallest coin in coins.
 /datum/specialist_trader/proc/smallest_unit(list/coins)
 	. = 0
 	for (var/path in coins)
@@ -185,6 +196,7 @@ var/global/list/specialist_trader_sell_floor = null
 		if (!. || each < .)
 			. = each
 
+/// Returns TRUE when this trader buys item I.
 /datum/specialist_trader/proc/deals_in(obj/item/I)
 	if (!I)
 		return FALSE
@@ -197,11 +209,13 @@ var/global/list/specialist_trader_sell_floor = null
 	return FALSE
 
 // Whether an entry is on sale now (age), and to this buyer (research).
+/// Returns TRUE when a catalogue entry is available in the current age of the map.
 /datum/specialist_trader/proc/entry_in_season(list/entry)
 	if(ispath(entry[1], /obj/item/weapon/book/node_book) && (!map || !map.recipe_knowledge_enabled())) return FALSE
 	var/age = map ? map.ordinal_age : 0
 	return age >= entry[3] && age <= entry[4]
 
+/// Returns TRUE when H has researched what a catalogue entry needs.
 /datum/specialist_trader/proc/entry_researched(list/entry, mob/living/human/H)
 	if(ispath(entry[1], /obj/item/weapon/book/node_book))
 		var/obj/item/weapon/book/node_book/B = entry[1]
@@ -215,10 +229,12 @@ var/global/list/specialist_trader_sell_floor = null
 
 // Better terms from the buyer's party's safe house contacts desk: 5% a level
 // on what dealers pay, and 5% a level off what they charge.
+/// Returns the price discount fraction H earns from their party's contacts.
 /datum/specialist_trader/proc/rate_bonus(mob/living/human/H)
 	var/party = istype(H) ? party_train_party_of(H) : null
 	return party ? 0.05 * safehouse_level(party, "contacts") : 0
 
+/// Returns the price of catalogue entry index for H, with any discount applied.
 /datum/specialist_trader/proc/price_for(index, mob/living/human/H)
 	var/price = prices[index]
 	var/off = rate_bonus(H)
@@ -229,6 +245,7 @@ var/global/list/specialist_trader_sell_floor = null
 
 // Whether anything is packed inside an item. Empty pockets and plain
 // accessories do not count; a holster with a gun in it does.
+/// Returns TRUE when A holds goods inside, such as a non-empty container.
 /proc/specialist_trader_holds_goods(atom/A)
 	for (var/obj/item/inner in A.contents)
 		if (istype(inner, /obj/item/weapon/storage))
@@ -243,11 +260,13 @@ var/global/list/specialist_trader_sell_floor = null
 
 // Full worth of one item (one unit of a stack) in copper: its own value, else
 // what the dealer reckons that kind of goods is worth.
+/// Returns the trader's valuation of item I.
 /datum/specialist_trader/proc/worth_of(obj/item/I)
 	if (I.value > 0)
 		return I.value * 10
 	return usual_worth_of(I.type)
 
+/// Returns the usual worth of an item type from the most specific matching entry, or 0.
 /datum/specialist_trader/proc/usual_worth_of(item_path)
 	var/best_path = null
 	for (var/path in usual_worth)
@@ -255,6 +274,7 @@ var/global/list/specialist_trader_sell_floor = null
 			best_path = path
 	return best_path ? usual_worth[best_path] : 0
 
+/// Returns the selling price of a catalogue entry, rounded up to the smallest coin.
 /datum/specialist_trader/proc/sale_price(list/entry)
 	var/obj/item/proto = entry[1]
 	var/each = initial(proto.value) > 0 ? initial(proto.value) * 10 : usual_worth_of(entry[1])
@@ -262,12 +282,14 @@ var/global/list/specialist_trader_sell_floor = null
 	var/least = -round(-(each * entry[2] * 1.5) / unit) * unit
 	return max(entry[5], least)
 
+/// Returns the condition of item I as a fraction from 0 to 1.
 /proc/specialist_trader_condition(obj/item/I)
 	if (isnum(I.health) && isnum(I.maxhealth) && I.maxhealth > 0)
 		return clamp(I.health / I.maxhealth, 0, 1)
 	return 1
 
 // What the dealer pays for an item, in copper; a text reason when refused.
+/// Returns the trader's offer for item I from H, or a refusal message if they will not buy it.
 /datum/specialist_trader/proc/offer_for(obj/item/I, mob/living/human/H)
 	if (!deals_in(I))
 		return "I don't deal in that."
@@ -337,6 +359,7 @@ var/global/list/specialist_trader_sell_floor = null
 		log_game("Specialist trader: removed a closed [name] at [x],[y],[z] on load")
 		qdel(src)
 
+/// Returns text listing the coin types as an or list.
 /proc/specialist_trader_coin_list_text(list/coins)
 	var/list/names = list()
 	for (var/path in specialist_trader_sort_coins(coins))
@@ -473,6 +496,7 @@ var/global/list/specialist_trader_sell_floor = null
 
 // Takes `price` copper's worth of the buyer's accepted coins, smallest coins
 // first, and hands back change. Nothing is taken when they cannot pay.
+/// Takes payment of price from H's coins, giving change at change_to. Returns FALSE if they cannot pay.
 /proc/specialist_trader_take_payment(mob/living/human/H, price, list/coins, atom/change_to)
 	var/list/stacks = specialist_trader_purse_of(H, coins)
 	if (specialist_trader_purse_total(stacks) < price)

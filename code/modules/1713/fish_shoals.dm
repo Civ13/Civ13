@@ -27,12 +27,14 @@
 // A fixed time of day for the shoals instead of the clock, for tests.
 var/global/fish_shoal_clock = null
 
+/// Returns the number of fish shoals that circle the map.
 /proc/fish_shoal_count()
 	return max(1, min(FISH_SHOAL_MAX, round(world.maxx * world.maxy / FISH_SHOAL_AREA)))
 
 // Where shoal number index of level z is at time of day t (deciseconds since
 // midnight): list(x, y). The circuits are ellipses about the middle of the
 // map, each shoal's a different size, neighbours going round opposite ways.
+/// Returns the x, y position of shoal index on level z at time t.
 /proc/fish_shoal_position(z, index, t)
 	var/reach = 0.45 - 0.08 * (index % 3)
 	var/rx = world.maxx * reach
@@ -45,6 +47,7 @@ var/global/fish_shoal_clock = null
 	return list(round(world.maxx / 2 + rx * cos(angle)), round(world.maxy / 2 + ry * sin(angle)))
 
 // The nearest shoal to T on its level: list(x, y, tiles away).
+/// Returns the nearest shoal to turf T at time t with its distance.
 /proc/fish_shoal_nearest(turf/T, t)
 	if (isnull(t))
 		t = isnull(fish_shoal_clock) ? world.timeofday : fish_shoal_clock
@@ -57,6 +60,7 @@ var/global/fish_shoal_clock = null
 	return best
 
 // TRUE while a shoal is passing through the salt water at T.
+/// Returns TRUE when a shoal is over salt water at turf T at time t.
 /proc/fish_shoal_at(turf/T, t)
 	if (!T || fish_water_kind(T) != FISH_WATER_SALT)
 		return FALSE
@@ -64,10 +68,12 @@ var/global/fish_shoal_clock = null
 	return near[3] <= FISH_SHOAL_RADIUS
 
 // What a passing shoal does to a tool's chance.
+/// Returns the fishing bonus factor at turf T, higher when a shoal is present.
 /proc/fish_shoal_factor(turf/T, t)
 	return fish_shoal_at(T, t) ? FISH_SHOAL_FACTOR : 1
 
 // What a sonar set makes of the shoals: a line, or null when none is in range.
+/// Returns the text a fish finder shows for turf T about nearby shoals, or null.
 /proc/fish_shoal_finder_line(turf/T, t)
 	if (!T || fish_water_kind(T) != FISH_WATER_SALT)
 		return null

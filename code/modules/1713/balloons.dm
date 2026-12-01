@@ -318,6 +318,7 @@
 
 // How high a barrage balloon's cable over G reaches on the aircraft altitude
 // scale, or 0 (aircraft_altitude.dm).
+/// Returns the cable height of a raised barrage balloon on turf G, or 0 when none is aloft.
 /proc/balloon_cable_height(turf/G)
 	for (var/obj/structure/balloon/gas/barrage/B in G)
 		if (B.aloft)

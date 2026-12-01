@@ -3,6 +3,7 @@ var/global/list/map_id_to_title = list()
 var/global/list/map_title_to_id = list()
 var/global/list/map_id_to_desc = list()
 
+/// Startup hook that records the title and description of every map type by its id.
 /hook/startup/proc/init_map_titles()
 	for (var/map_type in typesof(/obj/map_metadata))
 		var/obj/map_metadata/M = map_type

@@ -15,6 +15,7 @@
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
 /obj/item/shamisen/var/static/list/samples = shamisen_samples_table()
+/// Returns the note-to-sound table for the shamisen.
 /proc/shamisen_samples_table()
 	return list(
 	"Cb2" = 'sound/shamisen/shamisen Cb2.ogg',

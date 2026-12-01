@@ -9,9 +9,11 @@
 	if (extraction_vehicle_part_id) . |= "extraction_vehicle_part_id"
 
 // Car axes and the light aircraft axis share the same bounded graph.
+/// Returns TRUE when path is a car or aircraft vehicle axis.
 /proc/extraction_vehicle_axis_path(path)
 	return ispath(path, /obj/structure/vehicleparts/axis/car) || ispath(path, /obj/structure/vehicleparts/axis/aircraft)
 
+/// Returns TRUE when path is a car or aircraft driver seat.
 /proc/extraction_vehicle_driver_path(path)
 	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/aircraft)
 

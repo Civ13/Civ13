@@ -8,6 +8,7 @@
 		return FALSE
 
 // what is our chance of deflecting bullets regardless (compounded by check_cover)
+/// Returns the percentage chance a cover barrier does not stop projectile proj.
 /proc/bullet_deflection_chance(obj/item/projectile/proj)
 	var/base = 100
 	if (!istype(proj))

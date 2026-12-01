@@ -35,6 +35,7 @@
 	var/justice_custody_over = -1    // saved: minutes of play since the term ended, -1 when none ended
 	var/tmp/justice_custody_pinged = FALSE
 
+/// Returns the current day number used for custody records.
 /proc/justice_custody_today()
 	return round(world.realtime / 864000)
 
@@ -68,6 +69,7 @@
 
 // Starts custody of H for this court. Returns the minutes given, 0 when none
 // may be given (already held, or the day's custody is spent).
+/// Places H in custody of court for the given minutes, as holding or sentence. Returns the minutes set, or 0 on failure.
 /proc/justice_custody_start(mob/living/human/H, court, kind, minutes, by)
 	if (!map || !istype(H) || H.stat == DEAD || !istext(court) || !(kind in list("holding", "sentence")) || H.justice_custody_left > 0)
 		return 0
@@ -89,6 +91,7 @@
 	to_chat(H, SPAN_WARNING("You are lawfully held by the court of [justice_court_name(court)] for [minutes] minutes of play. Only time you are playing counts."))
 	return minutes
 
+/// Releases H from custody, noting who did it. Returns TRUE when they were held.
 /proc/justice_custody_release(mob/living/human/H, by)
 	if (!istype(H) || H.justice_custody_left <= 0)
 		return FALSE
@@ -101,6 +104,7 @@
 	return TRUE
 
 // One minute of play for everyone in or just out of custody (accolades_tick()).
+/// Periodic update that counts down custody time for held humans.
 /proc/justice_custody_tick()
 	justice_binding_tick() // faction_binding.dm
 	for (var/mob/living/human/H in human_mob_list)
@@ -128,12 +132,14 @@
 		if (H.justice_custody_over >= CUSTODY_OVERSTAY_MINUTES * 3)
 			H.justice_custody_over = -1
 
+/// Alerts admins that H why long after their custody ended.
 /proc/justice_custody_overstay(mob/living/human/H, why)
 	H.justice_custody_pinged = TRUE
 	var/court = H.justice_custody_court
 	message_admins("[key_name_admin(H)] [why] [H.justice_custody_over] minutes after their custody by [html_encode(justice_court_name(court))] ended: possible unlawful detention.")
 	log_game("[key_name(H)] [why] [H.justice_custody_over] minutes after custody by [court] ended.")
 
+/// Verb to declare that your lawful custody is over.
 /mob/living/human/verb/demand_release()
 	set name = "Demand Release"
 	set category = "IC"
@@ -152,6 +158,7 @@
 	else
 		to_chat(src, SPAN_NOTICE("Staff will be told if you are still held [CUSTODY_OVERSTAY_MINUTES] minutes of play after your term ended."))
 
+/// Returns the examine line saying H is held by a court, or null.
 /proc/justice_custody_examine_line(mob/living/human/H)
 	if (!istype(H))
 		return null
@@ -163,6 +170,7 @@
 
 // Faction Justice > Take into custody: a restrained person beside you with a
 // live warrant from your court, where your court binds.
+/// Lets this human take a nearby restrained person into custody for faction.
 /mob/living/human/proc/justice_take_into_custody(faction)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))

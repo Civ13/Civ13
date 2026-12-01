@@ -5,6 +5,7 @@
 	receiving object instead, so that's the default action.  This allows you to drag
 	almost anything into a trash can.
 */
+/// Returns TRUE when user can drag this atom onto over, being able to act and adjacent to both.
 /atom/proc/CanMouseDrop(atom/over, var/mob/user = usr, var/incapacitation_flags)
 	if(!user || !over)
 		return FALSE
@@ -24,5 +25,6 @@
 	return
 
 // receive a mousedrop
+/// Called when dropping is dragged onto this atom by user. Does nothing by default.
 /atom/proc/MouseDrop_T(atom/dropping, mob/user)
 	return

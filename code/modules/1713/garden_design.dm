@@ -17,6 +17,7 @@
 #define FLOWER_BED_WATER 10 // units of water a watering uses
 
 // shape -> name shown
+/// Returns the table of topiary shapes with their names.
 /proc/topiary_shape_table()
 	var/static/list/shapes
 	if (!shapes)
@@ -24,6 +25,7 @@
 	return shapes
 
 // flower -> list(seed path, colour name -> hex)
+/// Returns the table of flower bed species with their seed types and colours.
 /proc/flower_bed_species()
 	var/static/list/species
 	if (!species)
@@ -36,10 +38,12 @@
 	return species
 
 // Earth a hedge or bed can be dug into.
+/// Returns TRUE when turf T is grass or dirt that a garden can grow on.
 /proc/garden_soil(turf/T)
 	return istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt)
 
 // Room for a hedge or a bed: nothing dense and no other garden piece.
+/// Returns TRUE when turf T is free of obstacles for a garden feature.
 /proc/garden_clear(turf/T)
 	if (!T || T.density || (locate(/obj/structure/topiary) in T) || (locate(/obj/structure/flower_bed) in T))
 		return FALSE
@@ -48,6 +52,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns how many days have passed since the real time stamp.
 /proc/garden_days_since(stamp)
 	return isnum(stamp) ? (world.realtime - stamp) / 864000 : 0
 
@@ -275,6 +280,7 @@
 	return TRUE
 
 // Kept topiary and a blooming bed count as art (mood_living.dm).
+/// Returns TRUE when S is a kept topiary or a blooming flower bed.
 /proc/garden_is_art(obj/S)
 	if (istype(S, /obj/structure/topiary))
 		var/obj/structure/topiary/T = S

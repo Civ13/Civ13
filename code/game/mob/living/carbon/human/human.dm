@@ -411,6 +411,7 @@ var/list/coefflist = list()
 	return
 
 //repurposed proc. Now it combines get_id_name() and get_face_name() to determine a mob's name variable. Made into a separate proc as it'll be useful elsewhere
+/// Returns the name others see for this human, or Unknown when their face is hidden.
 /mob/living/human/proc/get_visible_name()
 	if ((wear_mask && (wear_mask.flags_inv&HIDEFACE)) || (head && (head.flags_inv&HIDEFACE)) || (werewolf && body_build.name != "Default"))	//Wearing a mask which hides our face, use id-name if possible	//Likewise for hats
 		return "Unknown"
@@ -479,6 +480,7 @@ var/list/coefflist = list()
 
 //Used by various things that knock people out by applying blunt trauma to the head.
 //Checks that the species has a "head" (brain containing organ) and that hit_zone refers to it.
+/// Returns TRUE when a hit on target_zone reaches the organ named brain_tag, with a chance of missing it when its parent organ is much larger.
 /mob/living/human/proc/headcheck(var/target_zone, var/brain_tag = "brain")
 	if (!species.has_organ[brain_tag])
 		return FALSE
@@ -516,10 +518,12 @@ var/list/coefflist = list()
 	return FALSE
 
 
+/// Checks that this human's DNA record is still consistent.
 /mob/living/human/proc/check_dna()
 	dna.check_integrity(src)
 	return
 
+/// Returns TRUE when this human has a head with a mouth to eat, drink or vomit with.
 /mob/living/human/proc/check_has_mouth()
 	// Todo, check stomach organ when implemented.
 	var/obj/item/organ/external/head/H = get_organ("head")
@@ -536,6 +540,7 @@ var/list/coefflist = list()
 #define VOMIT_TOX_RELIEF 3
 #define VOMIT_TOX_RELIEF_POISONED 8
 
+/// Makes this human vomit, if they have a mouth and are alive.
 /mob/living/human/proc/vomit()
 
 	if (!check_has_mouth())
@@ -552,6 +557,7 @@ var/list/coefflist = list()
 				spawn(1200)	//wait 2 minutes before next volley
 					lastpuke = FALSE
 
+/// Makes this human vomit blood, if they have a mouth and are alive.
 /mob/living/human/proc/vomit_blood()
 
 	if (!check_has_mouth())
@@ -569,6 +575,7 @@ var/list/coefflist = list()
 					lastpuke = FALSE
 
 // TRUE if the stomach holds a poison that has not been absorbed yet.
+/// Returns TRUE when this human's stomach holds a poisonous reagent.
 /mob/living/human/proc/stomach_holds_poison()
 	if (!ingested)
 		return FALSE
@@ -580,6 +587,7 @@ var/list/coefflist = list()
 // One bout of vomiting, right now. Empties part of the stomach (or all of it
 // with purge = 1), so poisons not yet absorbed leave with the food, and eases
 // some toxin damage. Returns TRUE if anything happened.
+/// Stuns this human and empties their stomach, bloody if requested. Returns FALSE when they cannot vomit.
 /mob/living/human/proc/throw_up(var/bloody = FALSE, var/purge = VOMIT_STOMACH_PURGE)
 	if (!check_has_mouth() || stat == DEAD)
 		return FALSE
@@ -612,6 +620,7 @@ var/list/coefflist = list()
 
 // Force-fed past what the stomach holds: bring the excess (the whole stomach)
 // straight back up, with some food and water already absorbed.
+/// Makes this human gag and vomit from being fed too much by feeder. Returns FALSE when they cannot vomit.
 /mob/living/human/proc/overfed_vomit(var/mob/feeder)
 	if (!check_has_mouth() || stat == DEAD)
 		return FALSE
@@ -623,6 +632,7 @@ var/list/coefflist = list()
 		to_chat(feeder, "<span class='warning'>[src] was too full to keep it down.</span>")
 	return TRUE
 
+/// Returns the gender others see, which is neuter when clothing hides it.
 /mob/living/human/proc/get_visible_gender()
 	if (wear_suit && wear_suit.flags_inv & HIDEJUMPSUIT && ((head && head.flags_inv & HIDEMASK) || wear_mask))
 		return NEUTER
@@ -667,10 +677,12 @@ var/list/coefflist = list()
 
 	..()
 
+/// Returns TRUE when this human's lungs are ruptured.
 /mob/living/human/proc/is_lung_ruptured()
 	var/obj/item/organ/lungs/L = internal_organs_by_name["lungs"]
 	return L && L.is_bruised()
 
+/// Ruptures this human's lungs, causing sharp chest pain.
 /mob/living/human/proc/rupture_lung()
 	var/obj/item/organ/lungs/L = internal_organs_by_name["lungs"]
 
@@ -679,6 +691,7 @@ var/list/coefflist = list()
 		L.bruise()
 
 /*
+/// Debug verb that simulates how wound damage develops into infection and logs the result.
 /mob/living/human/verb/simulate()
 	set name = "sim"
 	set background = TRUE
@@ -722,6 +735,7 @@ var/list/coefflist = list()
 //	verbs += /mob/living/human/proc/bloody_doodle
 	return TRUE //we applied blood to the item
 
+/// Returns this human's fingerprint hash, derived from their DNA.
 /mob/living/human/proc/get_full_print()
 	if (!dna ||!dna.uni_identity)
 		return
@@ -736,6 +750,7 @@ var/list/coefflist = list()
 		update_inv_shoes(1)
 		return TRUE
 
+/// Player verb that counts someone's pulse approximately. You must stand still for several seconds.
 /mob/living/human/verb/check_pulse()
 	set category = null
 	set name = "Check pulse"
@@ -766,6 +781,7 @@ var/list/coefflist = list()
 	else
 		to_chat(usr, "<span class='warning'>You failed to check the pulse. Try again.</span>")
 
+/// Changes this human's species to new_species, keeping or setting the given default colour.
 /mob/living/human/proc/set_species(var/new_species, var/default_colour)
 //	to_chat(world, "set species")
 	if (!dna)
@@ -846,6 +862,7 @@ var/list/coefflist = list()
 	else
 		return FALSE
 /*
+/// Verb that uses blood on your hands to write a short message on the floor or a wall.
 /mob/living/human/proc/bloody_doodle()
 	set category = "IC"
 	set name = "Write in blood"
@@ -929,6 +946,7 @@ var/list/coefflist = list()
 		to_chat(user, "<span class='alert'>[fail_msg]</span>")
 
 
+/// Shows this human a report of their own injuries and condition.
 /mob/living/human/proc/exam_self()
 	var/organpain = FALSE
 	if (istype(src, /mob/living/human))
@@ -1034,6 +1052,7 @@ var/list/coefflist = list()
 		return FALSE
 	return ..(slipped_on,stun_duration)
 
+/// Verb that pops a dislocated joint back into place. Extremely painful.
 /mob/living/human/proc/undislocate()
 	set category = null
 	set name = "Undislocate Joint"
@@ -1148,6 +1167,7 @@ var/list/coefflist = list()
 	update_inv_r_hand()
 	return TRUE
 
+/// Player verb that toggles pulling your punches so you try not to hurt people.
 /mob/living/human/verb/pull_punches()
 	set name = "Pull Punches"
 	set desc = "Try not to hurt them."
@@ -1159,6 +1179,7 @@ var/list/coefflist = list()
 	return
 
 //generates realistic-ish pulse output based on preset levels
+/// Returns the pulse text for this human. method FALSE is by hand, TRUE is by machine and more accurate.
 /mob/living/human/proc/get_pulse(var/method)	//method FALSE is for hands, TRUE is for machines, more accurate
 	var/temp = FALSE
 	switch(pulse())
@@ -1177,6 +1198,7 @@ var/list/coefflist = list()
 	return "[method ? temp : temp + rand(-10, 10)]"
 //			output for machines^	^^^^^^^output for people^^^^^^^^^
 
+/// Returns this human's pulse level, or none when they have no heart.
 /mob/living/human/proc/pulse()
 	var/obj/item/organ/heart/H = internal_organs_by_name["heart"]
 	if (!H)
@@ -1184,10 +1206,12 @@ var/list/coefflist = list()
 	else
 		return H.pulse
 
+/// Adds amount of adrenaline to this human if conscious.
 /mob/living/human/proc/make_adrenaline(amount)
 	if(stat == CONSCIOUS)
 		reagents.add_reagent("adrenaline", amount)
 
+/// Returns TRUE when this human is able to look into the distance or is using a stationary gun.
 /mob/living/human/proc/using_look() //May not be necessary
 	if(using_object && istype(using_object, /obj/item/weapon/gun/projectile/automatic/stationary))
 		return TRUE
@@ -1198,6 +1222,7 @@ var/list/coefflist = list()
 					return TRUE
 	return FALSE
 
+/// Shows or hides this human's interface elements, closing open storage, while they are looking into the distance.
 /mob/living/human/proc/handle_ui_visibility()
 	var/mob/living/human/H = src
 	if (H.client)
@@ -1235,6 +1260,7 @@ var/list/coefflist = list()
 			H.client.los_dirty = TRUE
 			H.client.reconcile_geometric_los()
 
+/// Hides the other scope action buttons so that only the focused button stays visible.
 /mob/living/human/proc/focus_distance_action(obj/screen/movable/action_button/focused_button)
 	if (!focused_button || !focused_button.screen_loc)
 		return
@@ -1244,6 +1270,7 @@ var/list/coefflist = list()
 			AB.invisibility = 101
 	focused_button.UpdateIcon()
 
+/// Returns TRUE when user is able to look into the distance now.
 /mob/living/human/proc/can_look(mob/living/user)//Largely copied from zoom.dm
 	var/mob/living/human/H = user
 	if (H.using_drone)	return FALSE
@@ -1267,6 +1294,7 @@ var/list/coefflist = list()
 
 /mob/living/var/dizzycheck = FALSE
 
+/// Starts or stops looking into the distance, using a held scope or turret control when there is one.
 /mob/living/human/proc/look_into_distance(mob/living/user, forced_look, var/bypass_can_look =  FALSE)//Largely copied from zoom.dm but made for zooming without weapons in hand
 	var/obj/item/weapon/attachment/scope/adjustable/W = null
 	var/obj/item/weapon/gun/G = null
@@ -1434,6 +1462,7 @@ var/list/coefflist = list()
 			range_val = 12
 		echofiends_hear(get_turf(src), range_val)
 
+/// Cancels scoped weapons and looking into the distance when this human runs.
 /mob/living/human/proc/handle_looks_with_movement()
 
 	if (client && actions.len)
@@ -1448,6 +1477,7 @@ var/list/coefflist = list()
 		HMG.used_by_mob = null
 // reset all zooms - called from Life(), Weaken(), ghosting and more
 
+/// Resets all zooms and looking, such as scopes and stationary guns, when this human is knocked out, dead or forced to.
 /mob/living/human/proc/handle_look_stuff(var/forced = FALSE)
 
 	if (stat == UNCONSCIOUS || stat == DEAD || forced)

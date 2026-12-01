@@ -49,6 +49,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 
 // One axis of a screen_loc, e.g. "EAST-1:28", "7:5" or "CENTER".
 // Returns list(anchor, pixel offset of the tile's lower-left from the anchor point).
+/// Parses one screen location axis text such as WEST+2:8 into an anchor and offsets, or null if invalid.
 /proc/hud_parse_axis(text, horizontal)
 	var/px = 0
 	var/colon = findtext(text, ":")
@@ -85,6 +86,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 	return list(anchor, base + px)
 
 // Returns list(ax, ox, ay, oy) for a single-position screen_loc, or null.
+/// Parses a screen_loc text into anchors and offsets for both axes, or returns null if it cannot be parsed.
 /proc/hud_parse_screen_loc(loc)
 	if (!istext(loc) || findtext(loc, " to ") || findtext(loc, ".map"))
 		return null
@@ -97,6 +99,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 		return null
 	return list(X[1], X[2], Y[1], Y[2])
 
+/// Returns the screen location text for an anchor and pixel offset on one axis.
 /proc/hud_axis_text(anchor, offset)
 	offset = round(offset)
 	switch (anchor)
@@ -109,6 +112,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 // Scales a w x h pixel icon (32x32 unless given) by k about its lower-left
 // corner. BYOND scales about the icon's centre, so a taller icon such as the
 // body part selector needs its own height here or it drifts up or down.
+/// Returns a matrix that scales a tile of size w by h by factor k about its centre, or null when k is 1.
 /proc/hud_scale_matrix(k, w = 32, h = 32)
 	if (k == 1)
 		return null
@@ -116,6 +120,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 
 // True for identity and for matrices made by hud_scale_matrix(), so the HUD
 // never overwrites an item's own rotation or flip.
+/// Returns TRUE when matrix M is a plain HUD scaling matrix or null.
 /proc/is_hud_scale_matrix(matrix/M)
 	if (!M)
 		return TRUE
@@ -123,17 +128,20 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 		return FALSE
 	return abs(M.c - 16 * (M.a - 1)) < 0.01 && abs(M.f - 16 * (M.a - 1)) < 0.01
 
+/// Scales item I to match the HUD scale of the screen slot it sits in.
 /proc/hud_scale_item(obj/item/I, obj/screen/slot)
 	if (!I || !is_hud_scale_matrix(I.transform))
 		return
 	I.transform = slot ? slot.transform : null
 
+/// Removes the HUD scaling from item I.
 /proc/hud_unscale_item(obj/item/I)
 	if (I && I.transform && is_hud_scale_matrix(I.transform))
 		I.transform = null
 
 // Pixel position of a screen-loc mouse parameter ("[map:]x:px,y:py"),
 // counted from the view's lower-left. Returns list(x, y) or null.
+/// Returns the mouse position in screen pixels from click params, or null if unavailable.
 /proc/hud_mouse_pixels(params)
 	var/list/P = params2list(params)
 	var/loc = P ? P["screen-loc"] : null
@@ -154,6 +162,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 		out += (tile - 1) * 32 + px
 	return out
 
+/// Returns the pixel origin of an anchor along an axis of size size_px.
 /proc/hud_anchor_origin(anchor, size_px)
 	switch (anchor)
 		if ("EAST", "NORTH")
@@ -164,6 +173,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 
 ////////////////////////// layout storage //////////////////////////
 
+/// Returns the saved layout entry for HUD style and tile key, or null if none.
 /datum/preferences/proc/hud_layout_entry(style, key)
 	var/prefix = "[style]~[key]~"
 	for (var/entry in hud_layout)
@@ -174,6 +184,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 			return F
 	return null
 
+/// Replaces the saved layout entry for style and tile key with F, or removes it when F is null.
 /datum/preferences/proc/set_hud_layout_entry(style, key, list/F)
 	var/prefix = "[style]~[key]~"
 	for (var/entry in hud_layout.Copy())
@@ -182,6 +193,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 	if (F)
 		hud_layout += jointext(F, "~")
 
+/// Resets the saved HUD scale to 1 if it is not a valid number in range.
 /datum/preferences/proc/sanitize_hud_scale()
 	if (!isnum(hud_scale) || hud_scale < 0.5 || hud_scale > 3)
 		hud_scale = 1
@@ -189,6 +201,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 ////////////////////////// reflow at large scales //////////////////////////
 
 // A default tile scales toward the screen edge or centre it sits nearest.
+/// Returns the nearest screen anchors and offsets for a tile at the given position in a view of view_w by view_h.
 /proc/hud_infer_anchor(list/D, view_w, view_h)
 	var/x = hud_anchor_origin(D[1], view_w) + D[2]
 	var/y = hud_anchor_origin(D[3], view_h) + D[4]
@@ -201,6 +214,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 // Splits list(tile, x, y, w, h) entries into runs that overlap along one axis
 // (2 = x, 3 = y) at 100%, so tiles that share a spot or a column move together.
 // w and h are the tile's footprint in pixels at 100% (32 when left out).
+/// Returns the layout tiles sorted along axis and grouped into flows.
 /proc/hud_flow_groups(list/entries, axis)
 	var/list/sorted = list()
 	for (var/list/T in entries)
@@ -222,9 +236,11 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 			. += list(current)
 		current_end = max(current_end, T[axis] + hud_flow_extent(T, axis))
 
+/// Returns the size of a layout tile along axis, defaulting to 32.
 /proc/hud_flow_extent(list/T, axis)
 	return T.len >= axis + 2 ? T[axis + 2] : 32
 
+/// Places screen object S at x, y at scale g, kept inside the view, and updates its screen location.
 /proc/hud_flow_place(obj/screen/S, x, y, g, view_w, view_h, w = 32, h = 32)
 	x = clamp(x, 0, max(0, view_w - w * g))
 	y = clamp(y, 0, max(0, view_h - h * g))
@@ -238,6 +254,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 // flow: list(tile, x, y, w, h) at 100%; scaled: list(x, y) of the same tiles at g.
 // Tiles that already share space at 100% (a button drawn in one corner of its
 // icon, the swap bar over the equip button) are meant to.
+/// Returns TRUE when any tiles in the flow would overlap each other at scale g.
 /proc/hud_flow_collides(list/flow, list/scaled, g)
 	for (var/i = 1 to flow.len - 1)
 		var/list/A = flow[i]
@@ -258,6 +275,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 // status column stacks up the right edge, wrapping leftward when too tall;
 // every other column of tiles drops into the lowest free spot from the left,
 // so the bar wraps into extra rows instead of overlapping.
+/// Rearranges the tiles in flow at scale g so they fit the view without overlapping.
 /proc/hud_reflow(list/flow, g, view_w, view_h)
 	var/s = 32 * g
 	var/list/east = list()
@@ -326,6 +344,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 // custom: list(x, y) the player dragged it to, or null. rects: list(x, y, size)
 // or list(x, y, w, h) of the HUD tiles on screen. Above 100% a window in its usual place moves up
 // clear of the tiles below it. The window always stays on screen.
+/// Returns how far to shift a storage window at x0, y0 so it fits the view and avoids other HUD rectangles.
 /proc/hud_storage_shift_for(x0, y0, w, h, g, view_w, view_h, list/custom, list/rects)
 	var/dx = 0
 	var/dy = 0
@@ -364,6 +383,7 @@ var/global/list/hud_icon_px_cache = list()
 
 // Enlarged tiles keep sharp pixels. Shrunk tiles stay smoothed: dropping
 // whole pixel rows below 100% garbles the lettering on buttons.
+/// Turns pixel scaling on for atom A when k is above 1, otherwise off.
 /proc/hud_pixel_scale(atom/A, k)
 	if (k > 1)
 		A.appearance_flags |= PIXEL_SCALE
@@ -393,6 +413,7 @@ var/global/list/hud_icon_px_cache = list()
 	hud_pixel_scale(right, k)
 	overlays += right
 
+/// Returns the list of HUD tiles that can be moved by the layout editor.
 /mob/living/human/proc/hud_layout_elements()
 	. = list()
 	for (var/name in HUDneed)
@@ -418,6 +439,7 @@ var/global/list/hud_icon_px_cache = list()
 			. += S
 
 // Action buttons in bar order, skipping any an older drag pinned in place.
+/// Returns the action buttons that have not been moved by hand.
 /mob/living/human/proc/hud_action_buttons()
 	. = list()
 	for (var/datum/action/A in actions)
@@ -433,6 +455,7 @@ var/global/list/hud_icon_px_cache = list()
 
 // The action bar keeps its default spacing; its first button is the bar's
 // position, and HUD scale and the bar's size scale the whole bar.
+/// Positions the action button bar according to the player's saved layout and scale.
 /mob/living/human/proc/apply_action_bar_layout()
 	if (!client || !client.prefs || !hud_used)
 		return
@@ -483,6 +506,7 @@ var/global/list/hud_icon_px_cache = list()
 		if (client.hud_edit_mode)
 			B.color = hud_tile_locked(B) ? "#ff8a8a" : "#9cff9c"
 
+/// Applies the player's saved HUD layout and scale to all HUD tiles.
 /mob/living/human/proc/apply_hud_layout()
 	if (!client || !client.prefs)
 		return
@@ -569,6 +593,7 @@ var/global/list/hud_icon_px_cache = list()
 // Full-screen overlays (damage, blindness, gas mask, field of vision) are
 // 480x480 icons drawn for a 15x15 view. Centre them and scale them up evenly so
 // they still cover a wider view; the rows past the top and bottom are clipped.
+/// Scales the fullscreen overlays to fit a view of size V.
 /mob/living/human/proc/fit_fullscreen_overlays(list/V)
 	var/k = max(V[1], V[2]) / 15
 	for (var/name in list("damageoverlay", "fov", "gasmask"))
@@ -587,6 +612,7 @@ var/global/list/hud_icon_px_cache = list()
 		var/shift_y = (240 - px[2] / 2) * (1 - k)
 		S.transform = matrix(k, 0, shift_x, 0, k, shift_y)
 
+/// Returns how far a storage window at x0, y0 should shift. No shift by default.
 /mob/proc/hud_storage_shift(x0, y0, w, h)
 	return list(0, 0)
 
@@ -617,6 +643,7 @@ var/global/list/hud_icon_px_cache = list()
 	handle.hud_ay = "SOUTH"
 	handle.hud_oy = y0 + .[2] * 32
 
+/// Returns the movable handle tile for the storage window, creating it if needed.
 /mob/living/human/proc/hud_storage_tile()
 	if (!client.hud_storage_handle)
 		var/obj/screen/S = new
@@ -625,15 +652,18 @@ var/global/list/hud_icon_px_cache = list()
 		client.hud_storage_handle = S
 	return client.hud_storage_handle
 
+/// Returns TRUE when tile S is locked in the layout editor.
 /mob/living/human/proc/hud_tile_locked(obj/screen/S)
 	var/list/F = client.prefs.hud_layout_entry(defaultHUD, S.hud_layout_key)
 	return F && F[8] == "1"
 
+/// Tints HUD tiles green or red to show which are unlocked or locked while editing.
 /mob/living/human/proc/hud_edit_tint()
 	for (var/obj/screen/S in hud_layout_elements() + hud_action_buttons())
 		S.color = hud_tile_locked(S) ? "#ff8a8a" : "#9cff9c"
 
 // The editable tile under the mouse: the tile itself or an item worn in its slot.
+/// Returns the editable HUD tile that object refers to, or null.
 /mob/living/human/proc/hud_layout_target(object)
 	if (!istype(object, /atom))
 		return null
@@ -652,6 +682,7 @@ var/global/list/hud_icon_px_cache = list()
 				return S
 	return null
 
+/// Returns a readable name for HUD tile S.
 /proc/hud_tile_name(obj/screen/S)
 	if (S.hud_layout_key == "actions")
 		return "The action bar"
@@ -659,12 +690,14 @@ var/global/list/hud_icon_px_cache = list()
 		return "The storage window"
 	return capitalize(S.name)
 
+/// Returns the saved layout entry for tile S, or a default entry.
 /mob/living/human/proc/hud_tile_entry(obj/screen/S)
 	var/list/F = client.prefs.hud_layout_entry(defaultHUD, S.hud_layout_key)
 	if (!F)
 		F = list(defaultHUD, S.hud_layout_key, "D", "0", "D", "0", "1", "0")
 	return F
 
+/// Moves tile S to follow the mouse position and saves its new place.
 /mob/living/human/proc/hud_move_tile(obj/screen/S, list/mouse)
 	var/list/V = getviewsize(client.view)
 	var/w = V[1] * 32
@@ -686,6 +719,7 @@ var/global/list/hud_icon_px_cache = list()
 	client.prefs.set_hud_layout_entry(defaultHUD, S.hud_layout_key, F)
 	apply_hud_layout()
 
+/// Changes the size of tile S by step within the allowed range and saves it.
 /mob/living/human/proc/hud_resize_tile(obj/screen/S, step)
 	var/list/F = hud_tile_entry(S)
 	var/size = text2num(F[7])
@@ -697,6 +731,7 @@ var/global/list/hud_icon_px_cache = list()
 	apply_hud_layout()
 	to_chat(src, SPAN_NOTICE("[hud_tile_name(S)] is now [round(size * 100)]% size."))
 
+/// Locks or unlocks tile S in the layout editor.
 /mob/living/human/proc/hud_toggle_lock(obj/screen/S)
 	var/list/F = hud_tile_entry(S)
 	F[8] = (F[8] == "1") ? "0" : "1"
@@ -706,6 +741,7 @@ var/global/list/hud_icon_px_cache = list()
 	hud_edit_tint()
 	to_chat(src, SPAN_NOTICE("[hud_tile_name(S)] is now [(F && F[8] == "1") ? "locked" : "unlocked"]."))
 
+/// Ends HUD layout editing mode and restores normal HUD colours.
 /mob/living/human/proc/end_hud_edit()
 	if (!client)
 		return
@@ -721,6 +757,7 @@ var/global/list/hud_icon_px_cache = list()
 
 ////////////////////////// mouse hooks //////////////////////////
 
+/// Returns this client's human mob while in HUD edit mode, otherwise null.
 /client/proc/hud_edit_human()
 	if (!hud_edit_mode)
 		return null
@@ -792,6 +829,7 @@ var/global/list/hud_icon_px_cache = list()
 
 ////////////////////////// verbs //////////////////////////
 
+/// Verb that starts or stops editing the HUD layout, letting you move, resize and lock tiles.
 /client/verb/edit_hud_layout()
 	set name = "Edit HUD Layout"
 	set category = "OOC"
@@ -810,6 +848,7 @@ var/global/list/hud_icon_px_cache = list()
 	H.hud_edit_tint()
 	to_chat(src, SPAN_NOTICE("<b>Editing your HUD.</b> Drag a tile to move it. Scroll the mouse wheel over a tile to resize it. Click a tile to lock or unlock it; locked tiles are red and stay put. Action buttons move and resize together as one bar. Open a bag first to drag its storage window. Use <b>Edit HUD Layout</b> again to save and finish."))
 
+/// Verb that sets how large the whole HUD is.
 /client/verb/set_hud_scale()
 	set name = "HUD Scale"
 	set category = "OOC"
@@ -829,6 +868,7 @@ var/global/list/hud_icon_px_cache = list()
 		H.apply_hud_layout()
 	to_chat(src, SPAN_NOTICE("HUD scale set to [choice]."))
 
+/// Verb that sets the size of the hover name text.
 /client/verb/set_hover_text_size()
 	set name = "Hover Text Size"
 	set category = "OOC"
@@ -845,6 +885,7 @@ var/global/list/hud_icon_px_cache = list()
 	prefs.save_preferences()
 	to_chat(src, SPAN_NOTICE("Hover text size set to [choice]."))
 
+/// Verb that shows or hides the name under the mouse.
 /client/verb/toggle_hover_text()
 	set name = "Toggle Hover Text"
 	set category = "OOC"
@@ -857,6 +898,7 @@ var/global/list/hud_icon_px_cache = list()
 	to_chat(src, SPAN_NOTICE("Hover text [prefs.hover_text_enabled ? "shown" : "hidden"]. Use <b>Toggle Hover Text</b> again to [prefs.hover_text_enabled ? "hide" : "show"] it."))
 
 // mode: 0 hidden, 1 at the pointer, 2 at the bottom of the screen.
+/// Sets the hover text mode: 0 hidden, 1 under the mouse, 2 at the bottom of the screen.
 /client/proc/set_hover_text_mode(mode)
 	if (!prefs)
 		return
@@ -866,11 +908,13 @@ var/global/list/hud_icon_px_cache = list()
 	prefs.save_preferences()
 	clear_hover_name()
 
+/// Returns the current hover text mode: 0 hidden, 1 under the mouse, 2 at the bottom.
 /client/proc/hover_text_mode()
 	if (!prefs || !prefs.hover_text_enabled)
 		return 0
 	return prefs.hover_text_bottom ? 2 : 1
 
+/// Verb that chooses whether names show under the mouse, at the bottom of the screen, or not at all.
 /client/verb/set_hover_text_position()
 	set name = "Hover Text Position"
 	set category = "OOC"
@@ -887,6 +931,7 @@ var/global/list/hud_icon_px_cache = list()
 	set_hover_text_mode(choices[choice])
 	to_chat(src, SPAN_NOTICE("Hover text: [lowertext(choice)]."))
 
+/// Verb that puts HUD tiles back in their default places.
 /client/verb/reset_hud_layout()
 	set name = "Reset HUD Layout"
 	set category = "OOC"

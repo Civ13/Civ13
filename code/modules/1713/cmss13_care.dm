@@ -15,6 +15,7 @@
 /mob/living/human/persistence_runtime_var(key)
 	return (key in list("triage_tag", "triage_overlay")) || ..()
 
+/// Returns the triage tag colours with what each one means.
 /proc/triage_tag_meanings()
 	return list(
 		"red" = "urgent, treat now",
@@ -22,6 +23,7 @@
 		"green" = "walking wounded",
 		"black" = "beyond help or dead")
 
+/// Returns TRUE when M is conscious and allowed to apply triage tags, such as a medic.
 /proc/can_triage(mob/living/human/M)
 	if (!istype(M) || M.stat != CONSCIOUS)
 		return FALSE
@@ -30,6 +32,7 @@
 	return M.getStat("medical") >= TRIAGE_MEDICAL_SKILL
 
 // colour: one of the keys of triage_tag_meanings(), or null to remove the tag.
+/// Sets or clears this mob's triage tag to colour. Returns FALSE when the colour is not valid.
 /mob/living/human/proc/set_triage_tag(colour)
 	if (colour && !(colour in triage_tag_meanings()))
 		return FALSE
@@ -48,6 +51,7 @@
 	if (triage_overlay)
 		overlays |= triage_overlay
 
+/// Verb that lets a medic tag a nearby patient with a triage colour.
 /mob/living/human/verb/triage_tag_verb()
 	set name = "Triage Tag"
 	set category = null
@@ -99,6 +103,7 @@
 	random_icon_states = null
 	amount = 0 // too thin to track on boots
 
+/// Returns TRUE when any of this mob's limbs is bleeding.
 /mob/living/human/proc/is_bleeding_out()
 	if (species && species.flags & NO_BLOOD)
 		return FALSE
@@ -108,6 +113,7 @@
 	return FALSE
 
 // One smear per turf, pointing the way the body went.
+/// Leaves a blood drag trail on turf T in direction. Returns the trail, or null when none was made.
 /mob/living/human/proc/leave_drag_trail(turf/T, direction)
 	if (!isturf(T) || !direction)
 		return null
@@ -184,16 +190,20 @@ var/global/datum/new_player_marks/new_player_marks = new
 /datum/new_player_marks
 	var/list/marks = list() // ckey -> image over that player's mob
 
+/// Returns TRUE when client C is staff who may see new player marks.
 /datum/new_player_marks/proc/staff_can_see(client/C)
 	return istype(C) && C.holder
 
+/// Returns TRUE when client C is a newer player, judged by their known account age.
 /datum/new_player_marks/proc/is_new(client/C)
 	return istype(C) && C.player_age_known && isnum(C.player_age) && C.player_age < NEW_PLAYER_AGE
 
+/// Returns text describing how long ago client C was first seen.
 /datum/new_player_marks/proc/age_text(client/C)
 	var/hours = round(C.player_age / 36000)
 	return hours < 1 ? "first seen this hour" : "first seen [hours] hour\s ago"
 
+/// Creates the new player marker image attached to mob M.
 /datum/new_player_marks/proc/make_mark(mob/M)
 	var/image/I = image('icons/obj/cmss13_ports.dmi', M, "new_player")
 	I.layer = FLY_LAYER
@@ -202,6 +212,7 @@ var/global/datum/new_player_marks/new_player_marks = new
 
 // Put the mark on the player's current mob, or take it away once they are
 // no longer new. Called when the age is known and on every login.
+/// Adds or removes the new player mark for client C depending on whether they are still new.
 /datum/new_player_marks/proc/refresh(client/C)
 	if (!istype(C) || !C.ckey)
 		return null
@@ -220,6 +231,7 @@ var/global/datum/new_player_marks/new_player_marks = new
 		I.loc = C.mob
 	return I
 
+/// Removes the new player mark for ckey and hides it from staff.
 /datum/new_player_marks/proc/drop(ckey)
 	var/image/I = marks[ckey]
 	marks -= ckey
@@ -227,12 +239,14 @@ var/global/datum/new_player_marks/new_player_marks = new
 		for (var/client/S in clients)
 			S.images -= I
 
+/// Shows every current new player mark to staff client S.
 /datum/new_player_marks/proc/show_to(client/S)
 	if (!staff_can_see(S))
 		return
 	for (var/ckey in marks)
 		S.images |= marks[ckey]
 
+/// Called once a client's account age is known so their new player mark can be updated.
 /client/proc/player_age_logged()
 	player_age_known = TRUE
 	if (new_player_marks)

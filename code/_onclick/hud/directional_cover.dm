@@ -1,5 +1,6 @@
 // Personal, non-interactive markers for the approved parapet demo. This does
 // not call the randomized projectile verdict or inspect possible attackers.
+/// Returns TRUE when directional cover display is on by default for the current map, such as team deathmatch.
 /proc/directional_cover_tdm_default()
 	if (!map || map.nomads || map.civilizations || map.is_RP)
 		return FALSE
@@ -35,6 +36,7 @@
 /client/var/directional_cover_edges = 0
 /client/var/directional_cover_low = FALSE
 
+/// Removes the directional cover markers from this client's view.
 /client/proc/clear_directional_cover()
 	if (directional_cover_images)
 		images -= directional_cover_images
@@ -45,6 +47,7 @@
 
 // Parapets protect the tile they border, not neighboring tiles. Read only
 // visible standing defenses on that same tile; no scans of adjacent space.
+/// Returns the directions of parapet barriers on turf T that the viewer can see.
 /proc/directional_cover_parapet_edges(turf/T, viewer_see_invisible)
 	var/edges = 0
 	for (var/obj/structure/window/barrier/B in T)
@@ -54,6 +57,7 @@
 			edges |= B.dir
 	return edges
 
+/// Updates the directional cover markers shown to this human's client based on nearby parapets.
 /mob/living/human/proc/update_directional_cover()
 	var/client/C = client
 	if (!C)

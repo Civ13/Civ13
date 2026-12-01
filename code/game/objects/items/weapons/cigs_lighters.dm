@@ -19,12 +19,14 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 // The shared "can this light a wick" check: a burning open flame, never an
 // electric light or a glowstick. Things that can be lit (candles, smokables)
 // ask isflamesource(); a new flame source overrides is_open_flame().
+/// Returns TRUE when A is an atom that is an open flame.
 /proc/isflamesource(A)
 	if (!isatom(A))
 		return FALSE
 	var/atom/AT = A
 	return AT.is_open_flame()
 
+/// Returns TRUE when this atom is an open flame. FALSE by default.
 /atom/proc/is_open_flame()
 	return FALSE
 

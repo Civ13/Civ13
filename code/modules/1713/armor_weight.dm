@@ -4,6 +4,7 @@
 
 #define ARMOR_PLATE_SLOWDOWN 0.1
 
+/// Returns the total movement slowdown from armour plates held in worn uniform and suit accessories.
 /mob/living/human/proc/armor_plate_slowdown()
 	. = 0
 	for (var/obj/item/clothing/C in list(w_uniform, wear_suit))

@@ -8,6 +8,7 @@
 // of parts that must all be in it, or the result type. Where several entries
 // match, the highest applies.
 var/global/list/recipe_skill_table = recipe_skill_needs_table()
+/// Returns the table of skill requirements that gate specific recipes.
 /proc/recipe_skill_needs_table()
 	return list(
 	list("crafting", 1.7, list("carriage")),
@@ -37,10 +38,12 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 	list("crafting", 2, list("stormy sea", "city street", "sea sunset", "valley", "still life", "bird and blossom", "pine on the shore", "temple by the river", "desert camp", "barque at sea")),
 	list("crafting", 2, list("monumental marble statue of venus", "monumental bronze statue of karl marx")))
 
+/// Returns TRUE when a skill table entry applies to recipe R.
 /proc/recipe_skill_entry_matches(list/entry, datum/stack_recipe/R)
 	return recipe_skill_entry_matches_named(entry, R.title, R.result_type)
 
 // The same match for a recipe known only by its title and result type (the Atlas).
+/// Returns TRUE when a skill table entry applies to the recipe with this title and result_type.
 /proc/recipe_skill_entry_matches_named(list/entry, title, result_type)
 	if (entry.len >= 5 && entry[5] && map && map.ID == MAP_VOYAGE)
 		return FALSE
@@ -66,10 +69,12 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 	return FALSE
 
 // What skill a recipe needs: list(skill, level), or null when it needs none.
+/// Returns the skill requirement of recipe R, or null if it has none.
 /proc/recipe_skill_need(datum/stack_recipe/R)
 	return R ? recipe_skill_need_named(R.title, R.result_type) : null
 
 // The Atlas lists recipes by title and result path rather than by datum.
+/// Returns the skill requirement of the recipe with this title and result_type, or null.
 /proc/recipe_skill_need_named(title, result_type)
 	if (!istext(title))
 		return null
@@ -82,6 +87,7 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 	return need
 
 // "Needs Crafting 170. Yours is 112.", or null when H has the skill for R.
+/// Returns a refusal message when H lacks the skill for recipe R, or null if they have enough.
 /proc/recipe_skill_refusal(mob/living/human/H, datum/stack_recipe/R)
 	var/list/need = recipe_skill_need(R)
 	if (!need || !istype(H))
@@ -93,6 +99,7 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 
 // The check stack.dm makes before building: tells H and returns TRUE when
 // their skill falls short.
+/// Tells H they lack the skill for recipe R. Returns TRUE if they do.
 /proc/recipe_skill_short(mob/living/human/H, datum/stack_recipe/R)
 	var/refusal = recipe_skill_refusal(H, R)
 	if (!refusal)

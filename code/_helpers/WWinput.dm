@@ -13,6 +13,7 @@
  * So when both toc1 and toc2 are defined, we just take the choices list and remove anything that isn't the proper type. All of this makes this procedure quite slower
  * than BYOND's input(), but that's inevitable when wrapping a built-in function. */
 
+/// Shows a styled choice prompt to client (or a mob's client) with the given message and title. Returns the chosen option, or FALSE if none.
 /proc/WWinput(client, message, title, default, toc1, toc2)
 
 	if (!title)

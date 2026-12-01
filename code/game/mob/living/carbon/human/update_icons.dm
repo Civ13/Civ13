@@ -151,6 +151,7 @@ Please contact me on #coderbus IRC. ~Carn x
 	// Fire and water state last drawn by life_water_refresh().
 	var/tmp/life_water_state = null
 
+/// Marks the overlays as needing a redraw and queues one for later.
 /mob/living/human/proc/queue_overlay_redraw()
 	// A body deleted before a deferred redraw ran has nothing left to draw.
 	if (QDELETED(src))
@@ -161,6 +162,7 @@ Please contact me on #coderbus IRC. ~Carn x
 	overlays_flush_queued = TRUE
 	addtimer(CALLBACK(src, PROC_REF(flush_overlay_redraw)), 0)
 
+/// Runs a queued redraw of this mob's overlays if still needed.
 /mob/living/human/proc/flush_overlay_redraw()
 	overlays_flush_queued = FALSE
 	if (overlays_dirty && !QDELETED(src))
@@ -205,6 +207,7 @@ Please contact me on #coderbus IRC. ~Carn x
 	..()
 
 // Prone bodies only face east or west: the head leads the crawl.
+/// Returns the side, WEST or EAST, that a prone mob facing direction is drawn facing.
 /proc/prone_facing_dir(direction)
 	if (direction == NORTH || direction == NORTHWEST || direction == NORTHEAST || direction == WEST)
 		return WEST
@@ -213,6 +216,7 @@ Please contact me on #coderbus IRC. ~Carn x
 // The one stance transform: trait size scale, plus the lying/prone turn. Every
 // path that changes stance or prone facing calls this, so a click, a key press
 // and the next update_icons() all draw the body at the same size and angle.
+/// Returns the transform matrix for the mob's posture and size.
 /mob/living/human/proc/posture_transform()
 	var/matrix/M = matrix()
 	if ((lying || prone) && !species.prone_icon) //Only rotate them if we're not drawing a specific icon for being prone.
@@ -228,6 +232,7 @@ Please contact me on #coderbus IRC. ~Carn x
 // direct write here would cut it off, so a running motion is left to end on
 // the same posture, or re-aimed at a changed one. A turn into or out of lying
 // plays the eased fall or stand-up where a player can see it.
+/// Applies the posture transform to the mob, animating it when the posture changes.
 /mob/living/human/proc/update_posture_transform()
 	if (client && client.directional_cover_tile && client.directional_cover_low != !!(prone || lying))
 		update_directional_cover()
@@ -299,6 +304,7 @@ var/global/list/damage_icon_parts = list()
 	if (update_icons)   update_icons()
 
 //BASE MOB SPRITE
+/// Rebuilds the body icon from the visible limbs. When update_icons is false the redraw is queued. forced rebuilds the cache.
 /mob/living/human/proc/update_body(var/update_icons=1, var/forced=FALSE)
 	if (!update_icons)
 		queue_overlay_redraw()
@@ -347,6 +353,7 @@ var/global/list/damage_icon_parts = list()
 
 	if (update_icons)	update_icons()
 
+/// Builds and caches the body icon for icon_key, or reuses it unless forced.
 /mob/living/human/proc/reload_cached_icons(var/icon_key, var/forced)
 	var/icon/base_icon = human_icon_cache[icon_key]
 	if (!base_icon || forced)
@@ -386,6 +393,7 @@ var/global/list/damage_icon_parts = list()
 var/global/list/human_face_icon_cache = list()
 #define HUMAN_FACE_ICON_CACHE_LIMIT 512
 
+/// Returns a cached face icon built from parts, with an optional design and colour.
 /proc/cached_face_icon(list/parts, list/design = null, colour = null)
 	var/key = ""
 	for (var/list/part in parts)
@@ -410,6 +418,7 @@ var/global/list/human_face_icon_cache = list()
 
 #undef HUMAN_FACE_ICON_CACHE_LIMIT
 
+/// Rebuilds the hair and facial hair overlays. When update_icons is false the redraw is queued.
 /mob/living/human/proc/update_hair(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
@@ -535,6 +544,7 @@ var/global/list/human_face_icon_cache = list()
 
 /* --------------------------------------- */
 //vvvvvv UPDATE_INV PROCS vvvvvv
+/// Returns the screen position of the HUD inventory slot slot_id, or null if it is hidden.
 /mob/living/human/proc/find_inv_position(var/slot_id) //Find HUD position on screen.
 	for (var/obj/screen/inventory/HUDinv in HUDinventory)
 		if (HUDinv.slot_id == slot_id)
@@ -1461,6 +1471,7 @@ var/global/list/human_face_icon_cache = list()
 	if (update_icons)
 		update_icons()
 
+/// Applies the water mask to hide the lower body when standing in water.
 /mob/living/human/proc/apply_water_mask()
 	var/icon/mask_icon = get_water_mask_icon()
 	if (mask_icon)
@@ -1486,6 +1497,7 @@ var/global/list/human_face_icon_cache = list()
 // the whole tile counts as the mob (mouse_opacity 2). Only an opacity of 1 is
 // changed, so a deliberately unclickable mob stays unclickable.
 /mob/living/human/var/tmp/water_click_padded = FALSE
+/// Sets whether this mob has a padded click area, used when part of it is hidden by water.
 /mob/living/human/proc/set_water_click_area(var/padded)
 	if (padded)
 		if (!water_click_padded && mouse_opacity == 1)
@@ -1497,6 +1509,7 @@ var/global/list/human_face_icon_cache = list()
 			mouse_opacity = 1
 
 // Highest icon-y (1 = bottom row) under the water line for each mask state.
+/// Returns the height in pixels of the water line for the current mask state.
 /mob/living/human/proc/water_click_line()
 	switch (water_mask_state())
 		if ("seashallow_over1")
@@ -1520,6 +1533,7 @@ var/global/list/human_face_icon_cache = list()
 	return ..()
 
 // The beach.dmi state that hides the submerged part of the body, or null on dry ground.
+/// Returns the icon state of the water mask for this mob's depth, or null when it is not in water.
 /mob/living/human/proc/water_mask_state()
 	if (drowning || water_overlay)
 		var/turf/D = get_turf(src)
@@ -1549,6 +1563,7 @@ var/global/list/human_face_icon_cache = list()
 		return mask_state
 	return null
 
+/// Returns the water mask icon for this mob, or null.
 /mob/living/human/proc/get_water_mask_icon()
 	var/mask_state = water_mask_state()
 	return mask_state ? icon('icons/turf/beach.dmi', mask_state) : null
@@ -1557,6 +1572,7 @@ var/global/list/human_face_icon_cache = list()
 // it redraws when the fire or water state changed or a redraw is still owed, and
 // otherwise only once in LIFE_OVERLAY_BACKSTOP ticks as a safety net.
 #define LIFE_OVERLAY_BACKSTOP 30
+/// Periodic refresh of the water and fire overlays and posture, only redrawing when something changed.
 /mob/living/human/proc/life_water_refresh()
 	var/state = "[on_fire ? 1 : 0]|[water_mask_state()]"
 	if (state != life_water_state || overlays_dirty || !(life_tick % LIFE_OVERLAY_BACKSTOP))
@@ -1569,6 +1585,7 @@ var/global/list/human_face_icon_cache = list()
 			riding_mob.update_icons()
 #undef LIFE_OVERLAY_BACKSTOP
 
+/// Applies mask_icon as a mask on the footwear overlay, or removes it when null.
 /mob/living/human/proc/apply_footwear_water_mask(var/icon/mask_icon)
 	var/image/footwear = overlays_standing[SHOES_LAYER]
 	if (!footwear)
@@ -1582,12 +1599,14 @@ var/global/list/human_face_icon_cache = list()
 	else
 		footwear.appearance_flags &= ~KEEP_TOGETHER
 
+/// Removes the filters from all the standing overlays.
 /mob/living/human/proc/clear_overlay_filters()
 	for(var/over in overlays_standing)
 		var/image/img = over
 		if(img)
 			img.filters = null
 
+/// Updates the overlay for open surgery incisions. When update_icons is false the redraw is queued.
 /mob/living/human/proc/update_surgery(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
@@ -1625,6 +1644,7 @@ var/global/list/human_face_icon_cache = list()
 	overlays_standing[SURGERY_LEVEL] = total
 	if (update_icons)   update_icons()
 
+/// Updates the bandage overlays. When update_icons is false the redraw is queued.
 /mob/living/human/proc/update_bandaging(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
@@ -1649,6 +1669,7 @@ var/global/list/human_face_icon_cache = list()
 // everything under the hair, the bottom row what sits over it, each facing
 // south, east, north and west. Hair, headwear, masks and held things are left
 // out. Reads the drawn overlays; changes nothing on the body.
+/// Builds a sprite sheet of this mob's body in each direction for the grooming view.
 /mob/living/human/proc/grooming_body_sheet()
 	var/list/dirs = grooming_sheet_dirs()
 	var/icon/sheet = grooming_blank_sheet(32 * dirs.len, 64)

@@ -45,6 +45,7 @@ var/global/list/land_deeds = list()
 	var/list/rows = S[faction]
 	return islist(rows) ? rows : list()
 
+/// Returns TRUE when row is a well formed land plot record.
 /proc/land_row_valid(list/row)
 	if (!islist(row) || row.len != 10 || !istext(row[1]) || !istext(row[10]))
 		return FALSE
@@ -79,6 +80,7 @@ var/global/list/land_deeds = list()
 			D.faction = new_name
 			D.update_deed_name()
 
+/// Returns TRUE when the position x, y, z lies inside the plot row.
 /proc/land_row_contains(list/row, x, y, z)
 	return row[6] == z && x >= row[2] && x <= row[4] && y >= row[3] && y <= row[5]
 
@@ -142,6 +144,7 @@ var/global/list/land_deeds = list()
 	rows[id] = list(land_name_clean(name, "Plot [id]"), x1, y1, x2, y2, A.z, 1, 0, recruitment_now(), holder_name || "")
 	return id
 
+/// Returns value sanitized as a land name, or fallback if it is not text.
 /proc/land_name_clean(value, fallback)
 	if (!istext(value))
 		return fallback
@@ -154,18 +157,21 @@ var/global/list/land_deeds = list()
 	return clean
 
 // Silver of land tax owed on a plot now.
+/// Returns the land tax owed on plot row at time now.
 /proc/land_tax_owed(list/row, now)
 	if (!land_row_valid(row) || row[8] <= 0 || now <= row[9])
 		return 0
 	return round(row[8] * (now - row[9]) / LAND_WEEK, 0.1)
 
 // Pays worth toward a plot's tax: moves its paid-through time forward.
+/// Pays worth of tax on plot row, moving its paid-until date forward. Returns TRUE when it worked.
 /proc/land_tax_pay(list/row, worth)
 	if (!land_row_valid(row) || row[8] <= 0 || worth <= 0)
 		return FALSE
 	row[9] += worth / row[8] * LAND_WEEK
 	return TRUE
 
+/// Returns the text describing plot id of faction, with its size, bounds and owner.
 /proc/land_plot_text(faction, id, list/row)
 	var/text = "[row[1]] of [faction] (plot [id]): [row[4] - row[2] + 1] by [row[5] - row[3] + 1] tiles, from ([row[2]], [row[3]]) to ([row[4]], [row[5]])"
 	if (length(row[10]))
@@ -427,6 +433,7 @@ var/global/list/land_deeds = list()
 	to_chat(user, SPAN_NOTICE("You register [row[1]] and write out its deed. Whoever holds the deed holds the land."))
 	log_game("[key_name(user)] registered plot [id] ([row[1]]) of [faction] at ([row[2]],[row[3]])-([row[4]],[row[5]],[row[6]]).")
 
+/// Adds text to the land log of faction's treasury.
 /proc/land_log(faction, text)
 	if (map)
 		map.treasury_log(faction, text)

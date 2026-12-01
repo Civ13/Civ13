@@ -57,6 +57,7 @@
 // ---- the water table -----------------------------------------------------------
 
 // Spits down to water under a tile in ordinary weather: 0 under floodwater.
+/// Returns the depth of the water table at turf T, based on terrain height, rivers, flooding and climate.
 /proc/well_water_table(turf/T)
 	if (!T)
 		return WELL_TABLE_BASE
@@ -77,6 +78,7 @@
 	. = max(WELL_TABLE_MIN, .)
 
 // What a digger can tell about the water from the earth at a given depth.
+/// Returns text describing how wet the earth at the bottom of a dig at turf T is, given its depth.
 /proc/well_earth_text(turf/T, depth)
 	var/gap = well_water_table(T) - depth
 	if (gap < 0)
@@ -88,6 +90,7 @@
 	return "The earth at the bottom is dry: water is a long way down here, if there is any."
 
 // The dug waterhole or well on a tile, or null.
+/// Returns the dug well structure on turf T, or null.
 /proc/well_dug_at(turf/T)
 	for (var/obj/structure/sink/S in T)
 		if (S.dug_depth && !QDELETED(S))
@@ -97,15 +100,18 @@
 // Whether a recipe builds a well, which goes over a puddle or a dug waterhole.
 // Asked by result type, not by title: "jeweller's post" and "oil well" both
 // hold the word "well" without being one.
+/// Returns TRUE when stack recipe R builds a well.
 /proc/craft_recipe_builds_well(datum/stack_recipe/R)
 	return R && ispath(R.result_type, /obj/structure/sink/well)
 
 // Whether a well may be built on this tile: over a puddle, or over a dug well
 // that takes a new lining.
+/// Returns the puddle or dug well on turf T that a well can be built over, or null.
 /proc/well_build_site(turf/T)
 	return (locate(/obj/structure/sink/puddle) in T) || well_dug_at(T)
 
 // A lining recipe may replace the dug well already on the tile with another kind.
+/// Returns TRUE when building result_type on turf T would reline an existing dug well with a different lining.
 /proc/well_relining(result_type, turf/T)
 	if (!ispath(result_type, /obj/structure/sink/well))
 		return FALSE
@@ -113,6 +119,7 @@
 	return S && S.type != result_type
 
 // Why a well cannot be dug on this tile, or null.
+/// Returns the reason a well cannot be dug on turf T, or null when the site is fine.
 /proc/well_site_problem(turf/floor/T)
 	if (!istype(T) || !T.is_diggable || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava) || T.terrain_floor_covered())
 		return "You can't dig a well here."
@@ -829,6 +836,7 @@
 /obj/structure/sink/well/timber/well_salvage()
 	return list(/obj/item/stack/material/wood = 2)
 
+/// Drops each item path in the salvage list, with its amount, on turf T.
 /proc/well_drop_salvage(turf/T, list/salvage)
 	for (var/path in salvage)
 		new path(T, salvage[path])

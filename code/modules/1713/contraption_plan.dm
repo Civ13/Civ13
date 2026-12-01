@@ -4,10 +4,12 @@
 #define CONTRAPTION_TRIGGER_CORDS 4
 #define CONTRAPTION_WINCH_REACH 2
 
+/// Returns the table of parts available for contraption plans.
 /proc/contraption_plan_parts()
 	var/static/list/parts = contraption_plan_parts_table()
 	return parts
 
+/// Builds the table of contraption plan parts with their names, roles and descriptions.
 /proc/contraption_plan_parts_table()
 	return list(
 		"L" = list("name" = "Lever", "role" = "trigger", "how" = "Throw it over or back to set its connected mechanisms."),
@@ -20,23 +22,27 @@
 	)
 
 // Read decimal grid coordinates without rounding, exponent syntax or a fallback.
+/// Returns value as a plan coordinate number, or null when invalid.
 /proc/contraption_plan_coordinate(value)
 	if (!istext(value) || length(value) > 2)
 		return null
 	var/n = text2num(value)
 	return isnum(n) && n >= 1 && n <= CONTRAPTION_PLAN_SIDE && "[n]" == value ? n : null
 
+/// Returns the cell key for coordinates x and y, or null when invalid.
 /proc/contraption_plan_cell_key(x, y)
 	if (!contraption_plan_coordinate(x) || !contraption_plan_coordinate(y))
 		return null
 	return "[x],[y]"
 
+/// Returns TRUE when cell is a valid plan cell key.
 /proc/contraption_plan_cell_valid(cell)
 	if (!istext(cell) || length(cell) > 5)
 		return FALSE
 	var/list/xy = splittext(cell, ",")
 	return xy.len == 2 && !!contraption_plan_cell_key(xy[1], xy[2])
 
+/// Returns the grid distance between plan cells a and b.
 /proc/contraption_plan_distance(a, b)
 	var/list/A = splittext(a, ",")
 	var/list/B = splittext(b, ",")
@@ -47,10 +53,12 @@
 	var/list/cells = list() // "x,y" -> palette key
 	var/list/cords = list() // "x,y,x,y" -> list(source, target)
 
+/// Returns the role of the part in cell, such as trigger or actuator.
 /datum/contraption_plan/proc/role(cell)
 	var/list/part = contraption_plan_parts()[cells[cell]]
 	return part ? part["role"] : null
 
+/// Places part in cell. Returns FALSE when the cell or part is not valid.
 /datum/contraption_plan/proc/place(cell, part)
 	if (!contraption_plan_cell_valid(cell) || !contraption_plan_parts()[part])
 		return FALSE
@@ -63,6 +71,7 @@
 	cells[cell] = part
 	return TRUE
 
+/// Erases the part in cell along with any cords attached to it.
 /datum/contraption_plan/proc/erase(cell)
 	cells -= cell
 	for (var/key in cords.Copy())
@@ -70,6 +79,7 @@
 		if (cell in ends)
 			cords -= key
 
+/// Ties a cord from trigger source to actuator target. Returns FALSE when not allowed.
 /datum/contraption_plan/proc/tie(source, target)
 	var/key = "[source],[target]"
 	if (role(source) != "trigger" || role(target) != "actuator" || cords[key] || cords.len >= CONTRAPTION_PLAN_CORDS)
@@ -77,12 +87,14 @@
 	cords[key] = list(source, target)
 	return TRUE
 
+/// Returns the cells holding the wanted part within winch reach of cell.
 /datum/contraption_plan/proc/nearby(cell, wanted)
 	. = list()
 	for (var/other in cells)
 		if (cells[other] == wanted && contraption_plan_distance(cell, other) <= CONTRAPTION_WINCH_REACH)
 			. += other
 
+/// Returns the design check report for this plan.
 /datum/contraption_plan/proc/check_design()
 	return design_report("contraption_plan", src)
 
@@ -123,6 +135,7 @@
 		.[key] = list("what" = row["name"], "use" = row["role"], "how" = row["how"])
 
 // Forecast one action on paper. No pulses, timers, opened doors or messages to the world.
+/// Returns the list of cells that triggering source would affect, optionally when thrown back.
 /datum/contraption_plan/proc/forecast(source, back = FALSE)
 	. = list()
 	if (role(source) != "trigger" || (back && cells[source] != "L"))
@@ -151,6 +164,7 @@
 				var/action = cells[source] != "L" ? "toggles the boards" : (back ? "lowers the boards" : "raises the boards")
 				. += "Sluice gate at [target]: [action]."
 
+/// Returns the plan encoded as a shareable design code.
 /datum/contraption_plan/proc/to_code()
 	var/list/nodes = list()
 	var/list/links = list()
@@ -160,6 +174,7 @@
 		links += key
 	return "C13MECH/1/[replacetext(name, " ", "_")]/[jointext(nodes, ";")]/[jointext(links, ";")]"
 
+/// Builds a contraption plan from design code, or returns null when the code is invalid.
 /proc/contraption_plan_from_code(code)
 	if (!istext(code) || length(code) > DESIGN_CODE_MECH_MAX)
 		return null

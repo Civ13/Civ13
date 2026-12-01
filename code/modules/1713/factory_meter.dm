@@ -43,6 +43,7 @@ var/global/list/fluid_meters = list()
 	icon_state = N && N.last_moved > 0 && !N.idle_steps ? "meter_on" : "meter"
 
 // One line per machine on the network, in a stable order.
+/// Returns a short status text for a fluid network member O, such as running or off.
 /proc/fluid_member_state(obj/O)
 	if (istype(O, /obj/structure/fluid_pump))
 		var/obj/structure/fluid_pump/P = O
@@ -112,6 +113,7 @@ var/global/list/fluid_meters = list()
 	for (var/line in report())
 		to_chat(user, SPAN_NOTICE(line))
 
+/// Updates the icon of every fluid meter.
 /proc/factory_meters_update()
 	for (var/obj/structure/fluid_meter/M in fluid_meters.Copy())
 		if (QDELETED(M))

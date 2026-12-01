@@ -22,6 +22,7 @@ would spawn and follow the beaker, even if it is carried or thrown.
 		return TRUE
 	return ..()
 
+/// Deletes effect E if it still has the given lifetime list.
 /proc/retire_effect_lifetime(obj/effect/E, list/lifetime)
 	if (!QDELETED(E) && E.effect_lifetime == lifetime)
 		qdel(E)

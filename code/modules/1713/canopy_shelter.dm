@@ -6,6 +6,7 @@
 #define CANOPY_WARMTH_C 5
 #define CANOPY_WARMTH_CAP_C 15
 
+/// Returns TRUE when turf T lies under a tent or lean-to.
 /proc/under_canopy(turf/T)
 	if (!T)
 		return FALSE
@@ -13,6 +14,7 @@
 
 // Air temperature (Celsius) felt under a canopy on T: up to 5 C warmer when
 // it is cold, never above 15 C, and unchanged when it is already mild.
+/// Returns loc_temp warmed by canopy shelter on turf T, up to a cap.
 /proc/canopy_shelter_temperature(turf/T, loc_temp)
 	if (!under_canopy(T) || loc_temp >= CANOPY_WARMTH_CAP_C)
 		return loc_temp

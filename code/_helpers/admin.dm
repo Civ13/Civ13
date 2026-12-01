@@ -1,3 +1,4 @@
+/// Returns TRUE when user holds all of the admin rights in rights_required. Shows an error message if show_msg is set and they lack them.
 /proc/check_rights(rights_required, show_msg = 1, var/mob/user = usr)
     // Normalise to a client reference C
     var/client/C = null

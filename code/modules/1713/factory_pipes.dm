@@ -31,12 +31,14 @@ var/global/fluid_audit_index = 0
 var/global/obj/structure/fluid_pipe/valve/fluid_dirty_valve
 var/global/fluid_step_serial = 0
 
+/// Marks all fluid networks as needing a rebuild.
 /proc/fluid_mark_dirty()
 	fluid_networks_dirty = TRUE
 	fluid_dirty_valve = null
 
 // A single valve only changes connectivity on the runs it touches. If another
 // edit is already pending, do not assume either edit can be handled alone.
+/// Marks fluid networks as needing a rebuild, remembering valve V when only that valve changed.
 /proc/fluid_mark_valve_dirty(obj/structure/fluid_pipe/valve/V)
 	if (fluid_networks_dirty)
 		fluid_mark_dirty()
@@ -84,6 +86,7 @@ var/global/fluid_step_serial = 0
 
 // Pipes move reagents with add/remove rather than trans_to, so carry the
 // food toxin origin across by hand for the swallow log.
+/// Carries the food toxin cause from source S and reagents R over to destination D.
 /proc/fluid_carry_toxin_origin(obj/S, datum/reagents/R, obj/D)
 	var/obj/from = isobj(R.my_atom) ? R.my_atom : S
 	var/cause = food_toxin_cause(from, TRUE)
@@ -92,6 +95,7 @@ var/global/fluid_step_serial = 0
 	if (cause)
 		D.note_food_toxin("[cause], piped from [S.name]")
 
+/// Adds amount of reagent id with data to R, limited by free space. Returns how much was added.
 /proc/fluid_add_to(datum/reagents/R, id, amount, data)
 	if (!R || amount <= 0)
 		return 0
@@ -111,6 +115,7 @@ var/global/fluid_step_serial = 0
 	var/rotation = 0
 	var/last_moved = 0
 
+/// Returns the total rate the network's running powered pumps supply.
 /datum/fluid_network/proc/pumped_rate()
 	var/rate = 0
 	for (var/obj/structure/fluid_pump/P in members)
@@ -118,10 +123,12 @@ var/global/fluid_step_serial = 0
 			rate += FLUID_PUMP_RATE
 	return rate
 
+/// Returns TRUE when O is a valid network member on a turf.
 /datum/fluid_network/proc/member_ok(obj/O)
 	return O && !QDELETED(O) && isturf(O.loc)
 
 // Move up to the pumped rate from lower-tier suppliers to higher-tier demanders.
+/// Moves fluid between suppliers and consumers for one step. Returns the amount moved.
 /datum/fluid_network/proc/network_step()
 	last_moved = 0
 	var/budget = pumped_rate()
@@ -174,6 +181,7 @@ var/global/fluid_step_serial = 0
 						return last_moved
 	return last_moved
 
+/// Returns the pipes and fluid devices that connect to pipe P.
 /proc/fluid_pipe_neighbours(obj/structure/fluid_pipe/P, ignore_origin_state = FALSE)
 	var/list/found = list()
 	if (!isturf(P.loc) || (!ignore_origin_state && !P.fluid_open()))
@@ -196,9 +204,11 @@ var/global/fluid_step_serial = 0
 				found += N
 	return found
 
+/// Returns TRUE when O supplies, demands, pumps or stores fluid.
 /proc/fluid_has_role(obj/O)
 	return O.fluid_supply_tier() || O.fluid_demand_tier() || istype(O, /obj/structure/fluid_pump) || istype(O, /obj/structure/fluid_vessel)
 
+/// Records the location, openness, neighbours and members of pipe P for change checks.
 /proc/fluid_pipe_observe(obj/structure/fluid_pipe/P)
 	var/list/state = list(P.loc, P.fluid_open(), null, null)
 	if (!isturf(P.loc) || !state[2])
@@ -212,12 +222,14 @@ var/global/fluid_step_serial = 0
 	state[4] = members
 	return state
 
+/// Returns a list of weak references to the objects in targets.
 /proc/fluid_weak_observations(list/targets)
 	var/list/refs = list()
 	for (var/datum/D in targets)
 		refs += WEAKREF(D)
 	return refs
 
+/// Returns TRUE when two observed lists still hold the same live objects.
 /proc/fluid_observed_list_matches(list/before, list/after)
 	if (length(before) != length(after))
 		return FALSE
@@ -230,6 +242,7 @@ var/global/fluid_step_serial = 0
 // The safety sweep catches raw loc, anchor and role changes, including moved
 // or deleted fittings missed by gameplay hooks. It neither recreates network
 // datums nor redraws pipes when the topology is unchanged.
+/// Periodically audits the pipes for changes. Returns TRUE when a network needs rebuilding.
 /proc/fluid_audit_changed()
 	if (!fluid_pipes.len)
 		return FALSE
@@ -255,6 +268,7 @@ var/global/fluid_step_serial = 0
 		fluid_audit_index = 0
 	return FALSE
 
+/// Builds fluid networks from connected pipe runs using the observations.
 /proc/fluid_build_runs(list/starts, list/observations)
 	var/list/networks = list()
 	var/list/seen = list()
@@ -282,12 +296,14 @@ var/global/fluid_step_serial = 0
 		networks += N
 	return networks
 
+/// Returns the observations of every pipe in pipes, keyed by pipe.
 /proc/fluid_capture_runs(list/pipes)
 	var/list/observations = list()
 	for (var/obj/structure/fluid_pipe/P in pipes)
 		observations[P] = fluid_pipe_observe(P)
 	return observations
 
+/// Rebuilds the networks of the given pipes from their observations.
 /proc/fluid_apply_runs(list/pipes, list/observations)
 	for (var/obj/structure/fluid_pipe/P in pipes)
 		P.network = null
@@ -299,6 +315,7 @@ var/global/fluid_step_serial = 0
 		P.update_icon()
 	return networks
 
+/// Rebuilds only the runs around valve V. Returns FALSE when it cannot.
 /proc/fluid_rebuild_valve_runs(obj/structure/fluid_pipe/valve/V)
 	if (QDELETED(V) || !isturf(V.loc) || fluid_barrel_fittings_pending || fluid_barrel_fitting_restore_blocked())
 		return FALSE
@@ -347,6 +364,7 @@ var/global/fluid_step_serial = 0
 	fluid_networks = ordered
 	return TRUE
 
+/// Rebuilds the fluid networks, using the faster valve only rebuild when just one valve changed.
 /proc/fluid_rebuild_networks()
 	var/obj/structure/fluid_pipe/valve/V = fluid_dirty_valve
 	fluid_dirty_valve = null
@@ -360,6 +378,7 @@ var/global/fluid_step_serial = 0
 			fluid_pipes -= P
 	fluid_networks = fluid_apply_runs(fluid_pipes, fluid_capture_runs(fluid_pipes))
 
+/// Returns the fluid network that includes O, or null.
 /proc/fluid_network_of(obj/O)
 	for (var/datum/fluid_network/N in fluid_networks)
 		if (O in N.members)
@@ -367,6 +386,7 @@ var/global/fluid_step_serial = 0
 	return null
 
 // One network step: pumps draw power, then each awake network moves reagents.
+/// Runs one fluid step across all fluid networks, rebuilding them first if needed.
 /proc/factory_fluids_step()
 	fluid_step_serial++
 	// A rebuild during import can clear its ordinary dirty flag. Reconcile
@@ -399,6 +419,7 @@ var/global/fluid_step_serial = 0
 			N.idle_steps++
 	factory_meters_update()
 
+/// Counts a tick and runs a fluid step once enough ticks have passed.
 /proc/factory_fluids_tick()
 	if (++fluid_tick < FLUID_STEP_INTERVAL)
 		return

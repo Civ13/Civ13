@@ -246,6 +246,7 @@
 // Relay: a cord-worked switch for the electric device on its tile.
 
 // TRUE when an open relay on T cuts the cable power of the devices there.
+/// Returns TRUE when turf T has an open mechanism relay.
 /proc/mechanism_relay_open_on(atom/T)
 	if (!isturf(T))
 		return FALSE

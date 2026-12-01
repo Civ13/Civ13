@@ -22,6 +22,7 @@ var/global/list/faction_halls = list() // every faction hall, designated or not
 // Tier -> list(name, member limit, earliest ordinal age, indoors,
 // list(material kind = list(stack type, amount, label))).
 var/global/list/faction_hall_tiers = faction_hall_tiers_table()
+/// Returns the table of faction hall tiers, with their sizes and material costs.
 /proc/faction_hall_tiers_table()
 	return list(
 	list("council fire", 15, 0, FALSE, list(

@@ -167,6 +167,7 @@ var/global/list/flood_culverts = null
 	rate = CULVERT_IRON_RATE
 	clog_chance = 0.2
 
+/// Once a minute lets the culverts move water between hollows and applies the changes.
 /datum/river_flood/proc/culverts_minute()
 	if (!flood_culverts || !hollow_count)
 		return
@@ -180,6 +181,7 @@ var/global/list/flood_culverts = null
 		hollow_level[h] = hollow_level_for(h, hollow_volume[h])
 
 // The water hollow h holds when it stands at level (the inverse of hollow_level_for).
+/// Returns the water volume of hollow h at the given level.
 /datum/river_flood/proc/hollow_volume_for(h, level)
 	. = 0
 	var/list/hist = hollow_hist[h]

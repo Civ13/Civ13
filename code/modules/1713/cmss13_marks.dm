@@ -27,11 +27,13 @@ var/global/list/field_marks = list()
 	src.scope = scope
 	expires = world.time + lifetime
 
+/// Returns TRUE when this field mark has expired or lost its location or owner.
 /datum/field_mark/proc/expired()
 	return world.time > expires || !where || !owner || QDELETED(owner)
 
 // Scopes: list("squad", key), list("fireteam", kind, group, team),
 // list("faction", civilization), list("self").
+/// Returns TRUE when H is within the audience scope of a mark by owner.
 /proc/field_scope_includes(list/scope, mob/living/human/owner, mob/living/human/H)
 	if (!istype(H) || H.stat == DEAD)
 		return FALSE
@@ -46,6 +48,7 @@ var/global/list/field_marks = list()
 			return map && map.civilizations && H.civilization == scope[2]
 	return FALSE
 
+/// Returns TRUE when H can see field mark M.
 /proc/field_mark_visible_to(datum/field_mark/M, mob/living/human/H)
 	if (field_scope_includes(M.scope, M.owner, H))
 		return TRUE
@@ -56,11 +59,13 @@ var/global/list/field_marks = list()
 				return TRUE
 	return FALSE
 
+/// Removes expired field marks from the list.
 /proc/prune_field_marks()
 	for (var/datum/field_mark/M in field_marks.Copy())
 		if (M.expired())
 			field_marks -= M
 
+/// Returns the field marks that H can see.
 /proc/field_marks_for(mob/living/human/H)
 	var/list/out = list()
 	if (!field_marks.len)
@@ -72,6 +77,7 @@ var/global/list/field_marks = list()
 	return out
 
 // The rally point this person should head for, if any (not their own).
+/// Returns the rally point mark that applies to H, or null when there is none.
 /proc/rally_point_for(mob/living/human/H)
 	if (!field_marks.len)
 		return null
@@ -82,6 +88,7 @@ var/global/list/field_marks = list()
 	return null
 
 // Every group a spotter shares, nearest first.
+/// Returns the audience scopes available when H spots an enemy.
 /proc/spot_scopes(mob/living/human/H)
 	var/list/out = list()
 	if (H.has_fire_team())
@@ -92,6 +99,7 @@ var/global/list/field_marks = list()
 		out += list(list("faction", H.civilization))
 	return out
 
+/// Returns the people who should be shown field mark M.
 /proc/field_mark_audience(datum/field_mark/M)
 	var/list/out = list()
 	for (var/mob/living/human/H in human_clients_mob_list)
@@ -108,6 +116,7 @@ var/global/list/field_marks = list()
 /mob/living/human/persistence_runtime_var(key)
 	return key == "last_spot_time" || ..()
 
+/// Marks an enemy at turf T for this mob's team, subject to a cooldown. Returns the mark or null.
 /mob/living/human/proc/spot_enemy_at(turf/T)
 	if (!isturf(T) || stat != CONSCIOUS)
 		return null
@@ -128,6 +137,7 @@ var/global/list/field_marks = list()
 	to_chat(src, "<span class='notice'>You mark enemies for your [scopes[1][1] == "fireteam" ? "fire team" : scopes[1][1]].</span>")
 	return M
 
+/// Verb that spots an enemy at the chosen thing and shares the mark with the team.
 /mob/living/human/verb/spot_enemy(atom/A as mob|obj|turf in view())
 	set name = "Spot Enemy"
 	set category = null
@@ -138,6 +148,7 @@ var/global/list/field_marks = list()
 //////////////////////////////////////////////////////////////////////////////
 
 // list(title = scope) of the groups this person leads.
+/// Returns the scopes this mob can plant a rally point for, keyed by name.
 /mob/living/human/proc/rally_scopes()
 	var/list/out = list()
 	if (has_fire_team() && fire_team_lead)
@@ -148,6 +159,7 @@ var/global/list/field_marks = list()
 		out[civilization] = list("faction", civilization)
 	return out
 
+/// Returns TRUE when scopes A and B are the same.
 /proc/same_scope(list/A, list/B)
 	if (!A || !B || A.len != B.len)
 		return FALSE
@@ -156,6 +168,7 @@ var/global/list/field_marks = list()
 			return FALSE
 	return TRUE
 
+/// Plants a rally point for scope at turf T, replacing any earlier one. Returns the mark or null.
 /mob/living/human/proc/set_rally_point(list/scope, turf/T)
 	if (!scope || !isturf(T))
 		return null
@@ -166,11 +179,13 @@ var/global/list/field_marks = list()
 		to_chat(H, "<span class='notice'><b>[real_name]</b> sets a rally point. Follow your tracker arrow.</span>")
 	return M
 
+/// Removes this mob's rally points for the given scope.
 /mob/living/human/proc/clear_rally_point(list/scope)
 	for (var/datum/field_mark/M in field_marks.Copy())
 		if (M.kind == "rally" && same_scope(M.scope, scope))
 			field_marks -= M
 
+/// Verb that lets leaders plant a rally point their people can see and follow for ten minutes.
 /mob/living/human/verb/rally_point()
 	set name = "Rally Point"
 	set category = "IC"
@@ -212,6 +227,7 @@ var/global/list/field_marks = list()
 /datum/round_facts/var/list/medals_received = list()  // name -> medals
 
 // Called from record_hit() in round_facts.dm.
+/// Records a hit by attacker on victim with weapon in the round facts and the victim's recent hits.
 /datum/round_facts/proc/record_personal_hit(mob/living/human/victim, mob/living/human/attacker, weapon)
 	var/name = round_fact_name(attacker)
 	hits[name] = (hits[name] || 0) + 1
@@ -221,6 +237,7 @@ var/global/list/field_marks = list()
 	if (victim.recent_hits.len > RECAP_MAX_HITS)
 		victim.recent_hits.Cut(1, 2)
 
+/// Returns lines summarising who and what hit this mob recently, for the death recap.
 /mob/living/human/proc/death_recap_lines()
 	var/list/out = list()
 	var/list/by_name = list()
@@ -245,6 +262,7 @@ var/global/list/field_marks = list()
 		out += "Killing blow: <b>[last[2]]</b>[last[3] ? " with \a [last[3]]" : ""]."
 	return out
 
+/// Death hook that tells the dead player how they died. Always returns TRUE.
 /hook/death/proc/death_recap(mob/living/human/H, gibbed)
 	if (istype(H) && H.client)
 		to_chat(H, "<span class='notice'><b>How you died</b><br>[jointext(H.death_recap_lines(), "<br>")]</span>")
@@ -257,6 +275,7 @@ var/global/list/field_marks = list()
 // PERSONAL ROUND STATS: each player's own numbers at round end.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns a personal round statistics line for name, or null when there is none.
 /datum/round_facts/proc/personal_line(name)
 	if (!name)
 		return null
@@ -277,6 +296,7 @@ var/global/list/field_marks = list()
 		return null
 	return "Your round as <b>[name]</b>: [jointext(parts, ", ")]."
 
+/// Round end hook that sends each player their personal round stats. Always returns TRUE.
 /hook/roundend/proc/personal_round_stats()
 	if (!round_facts)
 		return TRUE

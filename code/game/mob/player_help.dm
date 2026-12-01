@@ -43,6 +43,7 @@ var/global/datum/player_help_service/player_help_service = new
 /datum/player_help_service/persistence_runtime_var(key)
 	return (key in list("pending", "accounts", "global_times", "conversation_clients", "account_salt", "sequence", "serial", "heartbeat_confirmed", "heartbeat_time", "conversation_supported")) || ..()
 
+/// Clears the Help conversation history, pending question and draft stored for client C.
 /datum/player_help_service/proc/reset_conversation(client/C)
 	C.player_help_turns = list()
 	C.player_help_injuries = list()
@@ -64,6 +65,7 @@ var/global/datum/player_help_service/player_help_service = new
 	reset_conversation(C)
 	C.player_help_body = body
 
+/// Resets Help conversations of disconnected clients or ones idle for too long.
 /datum/player_help_service/proc/expire_conversations()
 	// At most 128 retained client sessions. Release disconnected client refs.
 	for (var/client/C in conversation_clients.Copy())
@@ -72,9 +74,11 @@ var/global/datum/player_help_service/player_help_service = new
 		else
 			bind_body(C, C.mob)
 
+/// Returns a new random token used to validate Help window actions.
 /datum/player_help_service/proc/new_token()
 	return md5("[world.realtime]-[rand(1, 1000000000)]-[++serial]")
 
+/// Opens the Help window for client C.
 /datum/player_help_service/proc/open_window(client/C)
 	if (!C || !(C in clients))
 		return
@@ -100,6 +104,7 @@ var/global/datum/player_help_service/player_help_service = new
 	C.player_help_draft = istext(question) ? question : null
 	show_window(C)
 
+/// Stores question and answer in client C's Help conversation history, trimming overly long answers. Plain marks answers shown without formatting.
 /datum/player_help_service/proc/remember(client/C, question, answer, plain = FALSE)
 	if (!(C in conversation_clients) && conversation_clients.len >= 128)
 		reset_conversation(conversation_clients[1])
@@ -130,6 +135,7 @@ var/global/datum/player_help_service/player_help_service = new
 	C.player_help_action_token = new_token()
 	conversation_clients |= C
 
+/// Returns the encoded size of a Help request list, used to keep requests within limits.
 /datum/player_help_service/proc/request_size(list/request)
 	// Bound the ASCII JSON representation even when native JSON emits UTF-8.
 	var/encoded = json_encode(request)
@@ -181,6 +187,7 @@ var/global/datum/player_help_service/player_help_service = new
 			pair = C.player_help_turns[turn]
 		submit(C, question, pair)
 
+/// Returns TRUE when token is the current valid Help action token for client C.
 /datum/player_help_service/proc/valid_action(client/C, token)
 	if (C && (C in clients))
 		bind_body(C, C.mob)
@@ -195,6 +202,7 @@ var/global/datum/player_help_service/player_help_service = new
 		account_salt = "[world.realtime]-[rand(1, 1000000000)]"
 	return md5("[account_salt]:[C.ckey]")
 
+/// Reloads the Help service limits from its settings, clamping each value to a safe ceiling.
 /datum/player_help_service/proc/refresh_limits()
 	var/list/settings = read_json("[root]limits.json", 1024)
 	if (!islist(settings))
@@ -256,9 +264,11 @@ var/global/datum/player_help_service/player_help_service = new
 	pending["[slot]"] = list("account"=account, "deadline"=now + request_timeout_seconds * 10)
 	return slot
 
+/// Returns the current time used for Help limits.
 /datum/player_help_service/proc/limit_time()
 	return world.time
 
+/// Reads and decodes a JSON file at path no larger than limit bytes. Returns null on any failure.
 /datum/player_help_service/proc/read_json(path, limit)
 	var/raw = file2text(path)
 	if (!istext(raw) || length(raw) > limit)
@@ -268,6 +278,7 @@ var/global/datum/player_help_service/player_help_service = new
 	catch
 		return null
 
+/// Returns TRUE when the Help service is enabled and ready to take questions.
 /datum/player_help_service/proc/available()
 	refresh_limits()
 	conversation_supported = FALSE
@@ -288,12 +299,14 @@ var/global/datum/player_help_service/player_help_service = new
 /datum/player_help_service/proc/heartbeat_fresh()
 	return heartbeat_confirmed && world.time - heartbeat_time < 100
 
+/// Removes the request and response files of queue slot and forgets its pending entry.
 /datum/player_help_service/proc/clear_slot(slot)
 	fdel("[root][slot].ready")
 	fdel("[root][slot].request.json")
 	fdel("[root][slot].response.json")
 	pending -= "[slot]"
 
+/// Returns the response for queue slot when it matches request id, or null otherwise.
 /datum/player_help_service/proc/matching_response(slot, id)
 	var/list/response = read_json("[root][slot].response.json", 24000)
 	if (islist(response) && response["id"] == id)
@@ -366,9 +379,11 @@ var/global/datum/player_help_service/player_help_service = new
 	var/source = istype(animal, /mob/living/simple_animal/hostile/alligator) ? "alligator" : "animal"
 	retain_injury(C, H, list("kind" = lost_limb ? "animal_limb_loss" : "animal_damage", "time" = limit_time(), "source" = source, "body_part" = limb))
 
+/// Returns the list of body part names that Help injury notes can refer to.
 /datum/player_help_service/proc/injury_body_parts()
 	return list("chest", "groin", "head", "l_arm", "r_arm", "l_hand", "r_hand", "l_leg", "r_leg", "l_foot", "r_foot")
 
+/// Records an injury event for human H in client C's Help context.
 /datum/player_help_service/proc/retain_injury(client/C, mob/living/human/H, list/event)
 	bind_body(C, H)
 	if (!(C in conversation_clients))
@@ -381,6 +396,7 @@ var/global/datum/player_help_service/player_help_service = new
 	while (C.player_help_injuries.len > 6)
 		C.player_help_injuries.Cut(1, 2)
 
+/// Returns a list of recent injury events that Help may use as context for client C and human H.
 /datum/player_help_service/proc/injury_context(client/C, mob/living/human/H)
 	var/list/results = list()
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || C.player_help_body != H)
@@ -459,6 +475,7 @@ var/global/datum/player_help_service/player_help_service = new
 		context["player"] = condition
 	return context
 
+/// Queues question from client C for an answer. Returns TRUE when it was accepted.
 /datum/player_help_service/proc/submit(client/C, question, list/target_pair = null)
 	if (!C || !istext(question) || !length(question))
 		return FALSE
@@ -521,9 +538,11 @@ var/global/datum/player_help_service/player_help_service = new
 	pending["[slot]"] = list("id" = id, "account" = account, "client" = C, "generation" = C ? C.player_help_generation : null, "body" = C ? C.mob : null, "question" = question, "conversation" = !!sent_conversation, "had_history" = sent_turns && sent_turns.len, "deadline" = world.time + request_timeout_seconds * 10)
 	return TRUE
 
+/// Writes request to queue slot and marks it ready. Returns TRUE on success.
 /datum/player_help_service/proc/write_request(slot, list/request)
 	return text2file(json_encode(request), "[root][slot].request.json") && text2file(request["id"], "[root][slot].ready")
 
+/// Checks pending Help questions for answers and delivers them to players.
 /datum/player_help_service/proc/poll()
 	available()
 	expire_conversations()
@@ -581,6 +600,7 @@ var/global/datum/player_help_service/player_help_service = new
 				refuse(C, "The helper took too long to answer. Try again in a moment, or use the player wiki and the Crafting Atlas.", asked)
 			clear_slot(i)
 
+/// Returns the answer format named in response (plain or basic markdown), or null when it is not supported.
 /datum/player_help_service/proc/response_format(list/response)
 	// Missing both keys is the old worker protocol. Partial/null metadata fails closed.
 	if (!("render_protocol" in response) && !("answer_format" in response))
@@ -751,6 +771,7 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 /datum/player_help_service/proc/markdown_text(value)
 	return html_encode(value)
 
+/// Returns TRUE when value contains only spaces and tabs.
 /datum/player_help_service/proc/markdown_blank(value)
 	for (var/i = 1, i <= length(value), i++)
 		var/c = text2ascii(value, i)
@@ -758,6 +779,7 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a safe web link that may be shown in a Help answer.
 /datum/player_help_service/proc/markdown_url(value)
 	// Do not decode entities/percent escapes into a different scheme. Reject
 	// controls, whitespace, quotes and backslashes before producing an attribute.
@@ -772,6 +794,7 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 			return FALSE
 	return TRUE
 
+/// Converts inline markdown in value to safe HTML for a Help answer, optionally allowing links.
 /datum/player_help_service/proc/markdown_inline(value, depth = 0, links = TRUE)
 	if (depth >= 8)
 		return markdown_text(value)
@@ -865,6 +888,7 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 		plain += copytext(value, i, i + 1)
 	return result + markdown_text(plain)
 
+/// Converts a Help answer written in basic markdown into safe HTML.
 /datum/player_help_service/proc/markdown_answer(answer)
 	if (!istext(answer) || length(answer) > 4000)
 		return "<p>AI gameplay help did not receive a usable response.</p>"

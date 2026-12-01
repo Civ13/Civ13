@@ -187,6 +187,7 @@
 	else
 		..()
 
+/// Uses a sheet from stock to pad furniture for user. Does nothing if it is already padded.
 /proc/prepare_furniture_padding(obj/furniture, obj/item/stack/stock, mob/user, material/installed_padding)
 	if (installed_padding)
 		to_chat(user, "\The [furniture] is already padded.")
@@ -210,6 +211,7 @@
 	to_chat(user, "You add padding to \the [furniture].")
 	return padding_type
 
+/// Creates and returns the sheet of padding material at site, or null for unsupported materials.
 /proc/furniture_padding_sheet(material/padding, turf/site)
 	// These two materials have real stacks but no generic stack_type mapping.
 	// Keep the fallback local to upholstery and exact: dark leather is distinct.

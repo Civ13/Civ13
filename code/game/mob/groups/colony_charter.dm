@@ -19,11 +19,13 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 /mob/living/human/var/colony_origin = null
 /mob/living/human/var/colony_origin_leader = FALSE
 
+/// Returns TRUE when id is a valid civilization party id for a colony parent.
 /proc/colony_parent_valid(id)
 	return istext(id) && findtext(id, "civ:") == 1 && party_train_valid_party(id)
 
 // The id a character travels as: a colony's members travel as its parent
 // faction, so the identity always names the land the faction was founded in.
+/// Returns the colony faction id for human H, or null if they have none.
 /proc/colony_faction_id(mob/living/human/H)
 	if (!istype(H) || !H.civilization || H.civilization == "none" || !map || !shard_group.enabled)
 		return null
@@ -33,6 +35,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		return row[1]
 	return party_train_faction_party(H.civilization)
 
+/// Returns TRUE when value is a valid seven character hex colour text.
 /proc/colony_colour_valid(value)
 	if (!istext(value) || length(value) != 7 || copytext(value, 1, 2) != "#")
 		return FALSE
@@ -115,6 +118,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 // A traveller keeps the faction they left as, and rejoins it here when it
 // lives in this land (home, or a standing colony). Called by region travel
 // after a party train has restored its own party.
+/// Records that H arrived from a parent faction described by P. Returns TRUE when it was applied.
 /proc/colony_arrival(mob/living/human/H, list/P)
 	if (!istype(H) || !map || !islist(P) || !colony_parent_valid(P["faction"]))
 		return FALSE

@@ -112,6 +112,7 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 	kind_name = "martian"
 
 // Kind -> weight of each type surfacing.
+/// Returns the list of meteorite types with their relative spawn weights.
 /proc/meteorite_kind_weights()
 	var/static/list/weights = list(
 		/obj/item/meteorite/stony = 66,
@@ -123,6 +124,7 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 	return weights
 
 // The blue ice still on the map. Turfs changed to something else drop out.
+/// Returns the number of blue ice turfs, dropping any that are no longer blue ice.
 /proc/blue_ice_count()
 	if (!blue_ice_turfs)
 		return 0
@@ -135,6 +137,7 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 	return blue_ice_turfs.len
 
 // Meteorites lying on blue ice right now.
+/// Returns the list of meteorites currently lying on blue ice.
 /proc/meteorites_on_blue_ice()
 	. = list()
 	for (var/obj/item/meteorite/M in meteorites_lying)
@@ -142,14 +145,17 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 			. += M
 
 // The most that may lie on the ice of this map at once.
+/// Returns the most meteorites that tiles blue ice tiles can hold.
 /proc/meteorite_cap(tiles)
 	return max(1, round(tiles * METEORITE_FIELD_CAP / METEORITE_FIELD_TILES))
 
 // How many tries this change of the time of day makes.
+/// Returns the number of spawn attempts for tiles blue ice tiles.
 /proc/meteorite_tries(tiles)
 	return max(1, round(tiles / METEORITE_FIELD_TILES))
 
 // Called at each change of the time of day (apply_time_of_day_effects).
+/// Advances meteorite upkeep on blue ice: buries or uncovers meteorites with the weather and spawns new ones up to the cap.
 /proc/antarctic_meteorite_step()
 	var/tiles = blue_ice_count()
 	if (!tiles)
@@ -174,6 +180,7 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 	return made
 
 // One meteorite on a free blue-ice tile, or null when none was found.
+/// Places a meteorite of the given kind on a free blue ice turf and returns it, or null when none fits.
 /proc/surface_meteorite(kind = null)
 	if (!blue_ice_turfs || !blue_ice_turfs.len)
 		return null

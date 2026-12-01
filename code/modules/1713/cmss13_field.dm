@@ -25,6 +25,7 @@
 	return istype(under, /obj/item/weapon/attachment/under/bipod)
 
 // Something solid in front of the shooter to rest the legs on.
+/// Returns TRUE when user is positioned to rest a weapon bipod on something ahead of them.
 /proc/bipod_rest_ahead(mob/user)
 	var/turf/here = get_turf(user)
 	if (!here)
@@ -105,9 +106,11 @@
 /mob/living/human/persistence_runtime_var(key)
 	return key == "floor_exercise_busy" || ..()
 
+/// Returns the skill trained by the floor exercise kind.
 /proc/floor_exercise_skill(kind)
 	return kind == "sit-ups" ? "stamina" : "strength"
 
+/// Returns TRUE when this mob is able to do a floor exercise of kind, optionally telling them why not.
 /mob/living/human/proc/floor_exercise_ready(kind, feedback = FALSE)
 	if (stat != CONSCIOUS || !can_use_hands() || buckled)
 		if (feedback)
@@ -132,12 +135,14 @@
 		return FALSE
 	return TRUE
 
+/// Waits for duration while the mob stays put. Returns TRUE if it completed.
 /mob/living/human/proc/floor_exercise_wait(duration)
 	return do_after(src, duration, src)
 
 // One choice starts a session: set after set of FLOOR_EXERCISE_REPS, until the
 // player stops, moves or runs out of breath. A set while worn out (fatigue 6)
 // teaches nothing, but the session goes on and pays again once rested a little.
+/// Runs one repetition of the floor exercise kind, or ends the exercise when one is already running.
 /mob/living/human/proc/do_floor_exercise(kind)
 	if (floor_exercise_busy)
 		cancel_exercise()
@@ -191,6 +196,7 @@
 		to_chat(src, "<span class='warning'>[stop_reason]</span>")
 	return sets > 0
 
+/// Verb that does push-ups or sit-ups until the player stops or tires.
 /mob/living/human/verb/floor_exercise()
 	set name = "Floor Exercise"
 	set desc = "Do push-ups (strength) or sit-ups (stamina) wherever you stand, until you stop or tire."
@@ -585,6 +591,7 @@
 	if (check_coords_check())
 		valid_coordinates["[T.x],[T.y]"] = TRUE
 
+/// Returns the rangefinder message giving the distance, bearing and coordinates from H to turf T.
 /proc/rangefinder_report(mob/H, turf/T)
 	var/dist = max(abs(H.x - T.x), abs(H.y - T.y))
 	var/bearing = dist ? " [dir2text(get_dir(H, T))]" : ""

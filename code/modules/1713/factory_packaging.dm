@@ -242,6 +242,7 @@ var/global/list/fluid_tablet_cost = list("calcium_carbonate" = 1, "aspirin" = 4)
 	if (!tablet_press_year_allowed())
 		to_chat(user, SPAN_WARNING("Tablets cannot be pressed in this era."))
 
+/// Advances every fluid tablet press by one step.
 /proc/factory_presses_step()
 	for (var/obj/structure/fluid_tablet_press/P in fluid_presses.Copy())
 		if (QDELETED(P))

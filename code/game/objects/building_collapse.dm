@@ -32,6 +32,7 @@ var/global/list/building_collapse_final = list()
 var/global/list/building_collapse_slow = list()
 var/global/building_collapse_running = FALSE
 
+/// Queues roof R to collapse after a delay, using the slow queue when slow is TRUE.
 /proc/building_collapse_queue(obj/roof/R, slow = FALSE)
 	if (!R || QDELETED(R))
 		return
@@ -42,9 +43,11 @@ var/global/building_collapse_running = FALSE
 		building_collapse_fast[R] = world.time + BUILDING_COLLAPSE_FAST_DELAY
 	building_collapse_wake()
 
+/// Returns how many roofs are waiting to collapse.
 /proc/building_collapse_pending()
 	return length(building_collapse_fast) + length(building_collapse_final) + length(building_collapse_slow)
 
+/// Schedules the next collapse pass if one is not already running.
 /proc/building_collapse_wake()
 	if (building_collapse_running)
 		return
@@ -230,6 +233,7 @@ var/global/building_collapse_running = FALSE
 	..()
 	QDEL_IN(src, 10)
 
+/// Spawns collapse dust on T unless some is already there.
 /proc/building_collapse_dust(turf/T)
 	if (T && !(locate(/obj/effect/collapse_dust) in T))
 		new /obj/effect/collapse_dust(T)

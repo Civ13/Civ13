@@ -22,6 +22,7 @@
 	return TRUE
 
 // Attacking someone with a weapon while they are neck-grabbed = throat slitting
+/// Returns TRUE if user, on harm intent with a neck grab, starts cutting this human's throat with W.
 /mob/living/human/proc/check_attack_throat(obj/item/W, mob/user)
 	if (user.a_intent == I_HARM)
 		for (var/obj/item/weapon/grab/G in grabbed_by)
@@ -31,6 +32,7 @@
 	return FALSE
 
 // Knifing
+/// Starts cutting this human's throat with the edged weapon W while grabbed by user. Returns FALSE if W is unsuitable.
 /mob/living/human/proc/attack_throat(obj/item/W, obj/item/weapon/grab/G, mob/user, delay = 20)
 
 	if (!W.has_edge() || !W.force || W.damtype != BRUTE)

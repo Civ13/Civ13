@@ -226,9 +226,11 @@
 /////////////////////////////// Potting ///////////////////////////////
 
 // Fats that seal potted food, in the order they are used up.
+/// Returns the list of fats that can seal food in a crock.
 /proc/crock_sealing_fats()
 	return list("butter", "lard")
 
+/// Returns TRUE when food S is fresh and edible enough to be potted in a crock.
 /proc/crock_can_pot(obj/item/weapon/reagent_containers/food/snacks/S)
 	if (!istype(S) || istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown) || istype(S, /obj/item/weapon/reagent_containers/food/snacks/butter))
 		return FALSE
@@ -240,6 +242,7 @@
 		return FALSE
 	return TRUE
 
+/// Marks food S as potted, renaming it and improving how long it keeps.
 /proc/pot_food(obj/item/weapon/reagent_containers/food/snacks/S)
 	S.potted = TRUE
 	S.name = "potted [S.name]"
@@ -309,6 +312,7 @@
 	return TRUE
 
 // Food inside a crock ages like stored food, but potted food in a closed crock barely ages (food.dm).
+/// Returns the decay step for food F in crock C, slower when potted food stays in a closed crock.
 /proc/crock_food_decay_step(obj/item/weapon/reagent_containers/food/F, obj/item/weapon/reagent_containers/glass/crock/C)
 	var/obj/item/weapon/reagent_containers/food/snacks/S = F
 	if (istype(S) && S.potted && !C.is_open_container())

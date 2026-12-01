@@ -232,6 +232,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 	// Loop.
 	Master.StartProcessing(0)
 
+/// Changes the current run level of the master controller and logs the change.
 /datum/controller/master/proc/SetRunLevel(new_runlevel)
 	var/old_runlevel = current_runlevel
 	if(isnull(old_runlevel))
@@ -279,6 +280,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 		Failsafe.defcon = 2
 
 // Main loop.
+/// Main loop of the master controller that runs the subsystems each tick.
 /datum/controller/master/proc/Loop()
 	. = -1
 	//Prep the loop (most of this is because we want MC restarts to reset as much state as we can, and because
@@ -658,16 +660,19 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 		SS.StopLoadingMap()
 
 
+/// Updates the processing state when the tick rate changes.
 /datum/controller/master/proc/UpdateTickRate()
 	if (!processing)
 		return
 	processing = 1
 
+/// Tells every subsystem that the configuration has loaded.
 /datum/controller/master/proc/OnConfigLoad()
 	for (var/thing in subsystems)
 		var/datum/controller/subsystem/SS = thing
 		SS.OnConfigLoad()
 
+/// Shows progress_message to admins and writes it to the world log.
 /proc/report_progress(var/progress_message)
 	admin_notice("<span class='boldannounce'>[progress_message]</span>", R_DEBUG)
 	to_world_log(progress_message)

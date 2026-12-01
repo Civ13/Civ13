@@ -12,10 +12,12 @@
 // ============================================================
 
 // Subjects that make no progress at all without their facility.
+/// Returns TRUE when the research node node_id needs a working research facility.
 /proc/research_facility_required(node_id)
 	return node_id == "polar_programme"
 
 // Whether a facility structure counts right now (team_research.dm).
+/// Returns TRUE when facility object O is able to work. Non-station objects always count.
 /proc/research_facility_working(obj/O)
 	if (istype(O, /obj/structure/polar_station))
 		var/obj/structure/polar_station/S = O
@@ -23,12 +25,14 @@
 	return TRUE
 
 // Rocket pieces that need a research subject besides the rocket works' own.
+/// Returns the research node required for the rocket piece key, or null if none.
 /proc/rocket_piece_node(key)
 	if (key == "N")
 		return "nuclear_thermal"
 	return null
 
 // Why H cannot have plan D built, for pieces gated on a subject, or null.
+/// Returns a message when H lacks research needed for the rocket plan D, or null when it is allowed.
 /proc/rocket_plan_node_refusal(mob/living/human/H, datum/rocket_plan/D)
 	if (!D)
 		return null

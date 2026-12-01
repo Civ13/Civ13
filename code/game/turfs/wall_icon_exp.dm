@@ -1,3 +1,4 @@
+/// Refreshes this wall's name, description and explosion resistance from its material.
 /turf/wall/proc/update_material()
 
 	if (!material)
@@ -22,6 +23,7 @@
 	update_icon()
 	check_relatives(1,1)
 
+/// Sets the wall icon state to new_state, or reuses the last state when none is given.
 /turf/wall/proc/set_wall_state(var/new_state)
 
 	if (!material)
@@ -44,6 +46,7 @@
 		wall_cache["[new_state]-[material.icon_colour]"] = I
 	overlays |= wall_cache["[new_state]-[material.icon_colour]"]
 
+/// Changes the wall's material to newmaterial and updates its properties.
 /turf/wall/proc/set_material(var/material/newmaterial)
 	material = newmaterial
 	update_material()
@@ -80,6 +83,7 @@
 		damage_overlay = overlay
 	return
 
+/// Builds the list of damage overlay images with increasing alpha.
 /turf/wall/proc/generate_overlays()
 	var/alpha_inc = 256 / max(damage_overlays.len, 1)
 

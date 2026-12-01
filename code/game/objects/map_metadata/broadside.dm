@@ -115,6 +115,7 @@ var/global/list/broadside_tillers = list()
 			return FALSE
 	return TRUE
 
+/// Returns the tiller belonging to the given faction, or null.
 /proc/broadside_tiller_of(faction)
 	for (var/obj/structure/hull_tiller/broadside/T in broadside_tillers)
 		if (T.side == faction)
@@ -122,11 +123,13 @@ var/global/list/broadside_tillers = list()
 	return null
 
 // Commissions every ship that is not yet sailing.
+/// Launches every ship tiller on the map.
 /proc/broadside_launch_all()
 	for (var/obj/structure/hull_tiller/broadside/T in broadside_tillers)
 		T.launch()
 
 // Puts a new crewman on a free tile of his own ship, wherever she has sailed.
+/// Launches the ship for H's faction and moves H aboard. Returns TRUE on success.
 /proc/broadside_spawn_aboard(mob/living/human/H)
 	if (!istype(H) || !map || map.ID != MAP_BROADSIDE)
 		return FALSE

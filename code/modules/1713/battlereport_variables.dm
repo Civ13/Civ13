@@ -92,6 +92,7 @@ var/list/dead_tsfsr = list()
 
 var/list/recently_died = list()
 
+/// Builds the lists of alive, injured and dead people for the battle report.
 /mob/living/human/proc/get_battle_report_lists()
 
 	var/list/alive = list()
@@ -272,6 +273,7 @@ var/list/recently_died = list()
 // Persistence reports are a census, not a reconstruction of lifetime casualties.
 // These local counts never modify the event-driven battle lists: they may contain
 // old round UIDs after a reload, and missing/deleted bodies cannot be recovered.
+/// Counts alive, injured and dead people per faction for the battle report. Returns the list keyed by faction.
 /proc/persistence_battle_report_counts()
 	var/list/factions = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -293,6 +295,7 @@ var/list/recently_died = list()
 				counts[3] += 1
 	return factions
 
+/// Returns one battle report line for faction summarising how many are alive, injured and dead.
 /proc/persistence_battle_report_line(faction_name, faction, list/factions)
 	var/list/counts = factions[faction]
 	if (!counts)

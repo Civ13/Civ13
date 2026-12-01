@@ -45,14 +45,17 @@
 		if (below)
 			below.chimney_refresh()
 
+/// Returns the turf directly above T on the next level up, or null.
 /proc/chimney_turf_above(turf/T)
 	var/level = T ? multiz_level_above(T.z) : 0
 	return level ? locate(T.x, T.y, level) : null
 
+/// Returns the turf directly below T on the next level down, or null.
 /proc/chimney_turf_below(turf/T)
 	var/level = T ? multiz_level_below(T.z) : 0
 	return level ? locate(T.x, T.y, level) : null
 
+/// Returns the chimney on the turf below T, or null.
 /proc/chimney_below_turf(turf/T)
 	var/turf/B = chimney_turf_below(T)
 	return B ? locate(/obj/structure/chimney) in B : null

@@ -358,6 +358,7 @@ var/global/list/police_paper_bins = list()
 	police_paper_bins -= src
 	return ..()
 
+/// Returns the first police paper bin that still exists, or null.
 /proc/first_police_paper_bin()
 	for (var/obj/item/weapon/paper_bin/police/bin in police_paper_bins)
 		if (!QDELETED(bin))
@@ -431,6 +432,7 @@ var/global/list/police_paper_bins = list()
 
 	spawn(10)
 		update()
+/// Returns the grid coordinate code of this atom's location on the map.
 /atom/proc/get_coded_loc()
 	var/cell_width = 22
 	var/cell_height = 22
@@ -472,6 +474,7 @@ var/global/list/police_paper_bins = list()
 /mob/living/human/var/hidden_name = ""
 /mob/living/human/var/is_undercover = FALSE
 
+/// Verb that toggles hiding your identity for undercover police work.
 /mob/living/human/proc/undercover()
 	set category = "IC"
 	set name = "Toggle Undercover"

@@ -15,14 +15,17 @@
 // Member starts, stations and the leader verb are in faction_start.dm.
 // Nothing here sleeps.
 
+/// Returns the default maximum number of faction members.
 /proc/faction_member_limit_default()
 	return config && isnum(config.faction_member_limit) ? config.faction_member_limit : 50
 
+/// Returns how long a roster member may be idle before removal, in deciseconds.
 /proc/faction_roster_idle_time()
 	var/days = config && isnum(config.faction_roster_idle_days) ? config.faction_roster_idle_days : 14
 	return days * 24 * 60 * 60 * 10
 
 // The account a character's membership belongs to, or null (guests have none).
+/// Returns the roster account name of H, or null.
 /proc/faction_roster_account(mob/living/human/H)
 	if (!istype(H))
 		return null

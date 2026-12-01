@@ -83,6 +83,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 
 // Make a copy of this strand.
 // USE THIS WHEN COPYING STUFF OR YOU'LL GET CORRUPTION!
+/// Returns a copy of this DNA.
 /datum/dna/proc/Clone()
 	var/datum/dna/new_dna = new()
 	new_dna.unique_enzymes=unique_enzymes
@@ -101,6 +102,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 ///////////////////////////////////////
 
 // Create random UI.
+/// Randomizes the unique identity blocks. With defer set, does not update the identity text.
 /datum/dna/proc/ResetUI(var/defer=0)
 	for (var/i=1,i<=DNA_UI_LENGTH,i++)
 		switch(i)
@@ -111,6 +113,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	if (!defer)
 		UpdateUI()
 
+/// Sets the unique identity blocks from the appearance of character, such as hair and skin.
 /datum/dna/proc/ResetUIFrom(var/mob/living/human/character)
 	// INITIALIZE!
 	ResetUI(1)
@@ -151,6 +154,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	UpdateUI()
 
 // Set a DNA UI block's raw value.
+/// Sets identity block to value, between 1 and 4095.
 /datum/dna/proc/SetUIValue(var/block,var/value,var/defer=0)
 	if (block<=0) return
 	ASSERT(value>0)
@@ -161,12 +165,14 @@ var/global/list/datum/dna/gene/dna_genes[0]
 		UpdateUI()
 
 // Get a DNA UI block's raw value.
+/// Returns the value of identity block.
 /datum/dna/proc/GetUIValue(var/block)
 	if (block<=0) return FALSE
 	return UI[block]
 
 // Set a DNA UI block's value, given a value and a max possible value.
 // Used in hair and facial styles (value being the index and maxvalue being the len of the hairstyle list)
+/// Sets identity block from value scaled to a range of 1 to maxvalue.
 /datum/dna/proc/SetUIValueRange(var/block,var/value,var/maxvalue,var/defer=0)
 	if (block<=0) return
 	if (value==0) value = TRUE   // FIXME: hair/beard/eye RGB values if they are FALSE are not set, this is a work around we'll encode it in the DNA to be TRUE instead.
@@ -176,6 +182,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 		SetUIValue(block,round(value * range),defer)
 
 // Getter version of above.
+/// Returns the value of identity block scaled to a range of 1 to maxvalue.
 /datum/dna/proc/GetUIValueRange(var/block,var/maxvalue)
 	if (block<=0) return FALSE
 	var/value = GetUIValue(block)
@@ -183,12 +190,14 @@ var/global/list/datum/dna/gene/dna_genes[0]
 
 // Is the UI gene "on" or "off"?
 // For UI, this is simply a check of if the value is > 2050.
+/// Returns TRUE when identity block is in its on state.
 /datum/dna/proc/GetUIState(var/block)
 	if (block<=0) return
 	return UI[block] > 2050
 
 
 // Set UI gene "on" (1) or "off" (0)
+/// Sets identity block to a random on or off value.
 /datum/dna/proc/SetUIState(var/block,var/on,var/defer=0)
 	if (block<=0) return
 	var/val
@@ -199,23 +208,27 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	SetUIValue(block,val,defer)
 
 // Get a hex-encoded UI block.
+/// Returns identity block as hex text.
 /datum/dna/proc/GetUIBlock(var/block)
 	return EncodeDNABlock(GetUIValue(block))
 
 // Do not use this unless you absolutely have to.
 // Set a block from a hex string.  This is inefficient.  If you can, use SetUIValue().
 // Used in DNA modifiers.
+/// Sets identity block from hex text value.
 /datum/dna/proc/SetUIBlock(var/block,var/value,var/defer=0)
 	if (block<=0) return
 	return SetUIValue(block,hex2num(value),defer)
 
 // Get a sub-block from a block.
+/// Returns one character of the hex text of identity block.
 /datum/dna/proc/GetUISubBlock(var/block,var/subBlock)
 	return copytext(GetUIBlock(block),subBlock,subBlock+1)
 
 // Do not use this unless you absolutely have to.
 // Set a block from a hex string.  This is inefficient.  If you can, use SetUIValue().
 // Used in DNA modifiers.
+/// Replaces one character of the hex text of identity block with newSubBlock.
 /datum/dna/proc/SetUISubBlock(var/block,var/subBlock, var/newSubBlock, var/defer=0)
 	if (block<=0) return
 	var/oldBlock=GetUIBlock(block)
@@ -232,12 +245,14 @@ var/global/list/datum/dna/gene/dna_genes[0]
 ///////////////////////////////////////
 
 // "Zeroes out" all of the blocks.
+/// Randomizes all structural enzyme blocks.
 /datum/dna/proc/ResetSE()
 	for (var/i = TRUE, i <= DNA_SE_LENGTH, i++)
 		SetSEValue(i,rand(1,1024),1)
 	UpdateSE()
 
 // Set a DNA SE block's raw value.
+/// Sets structural enzyme block to value, between 0 and 4095.
 /datum/dna/proc/SetSEValue(var/block,var/value,var/defer=0)
 	if (block<=0) return
 	ASSERT(value>=0)
@@ -248,12 +263,14 @@ var/global/list/datum/dna/gene/dna_genes[0]
 		UpdateSE()
 
 // Get a DNA SE block's raw value.
+/// Returns the value of structural enzyme block.
 /datum/dna/proc/GetSEValue(var/block)
 	if (block<=0) return FALSE
 	return SE[block]
 
 // Set a DNA SE block's value, given a value and a max possible value.
 // Might be used for species?
+/// Sets structural enzyme block from value scaled to maxvalue.
 /datum/dna/proc/SetSEValueRange(var/block,var/value,var/maxvalue)
 	if (block<=0) return
 	ASSERT(maxvalue<=4095)
@@ -262,12 +279,14 @@ var/global/list/datum/dna/gene/dna_genes[0]
 		SetSEValue(block, value * range - rand(1,range-1))
 
 // Getter version of above.
+/// Returns the value of structural enzyme block scaled to a range of 1 to maxvalue.
 /datum/dna/proc/GetSEValueRange(var/block,var/maxvalue)
 	if (block<=0) return FALSE
 	var/value = GetSEValue(block)
 	return round(1 +(value / 4096)*maxvalue)
 
 // Is the block "on" (1) or "off" (0)? (Un-assigned genes are always off.)
+/// Returns TRUE when structural enzyme block is on.
 /datum/dna/proc/GetSEState(var/block)
 	if (block<=0) return FALSE
 	var/list/BOUNDS=GetDNABounds(block)
@@ -275,6 +294,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	return (value > BOUNDS[DNA_ON_LOWERBOUND])
 
 // Set a block "on" or "off".
+/// Sets structural enzyme block to a random on or off value.
 /datum/dna/proc/SetSEState(var/block,var/on,var/defer=0)
 	if (block<=0) return
 	var/list/BOUNDS=GetDNABounds(block)
@@ -286,24 +306,28 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	SetSEValue(block,val,defer)
 
 // Get hex-encoded SE block.
+/// Returns structural enzyme block as hex text.
 /datum/dna/proc/GetSEBlock(var/block)
 	return EncodeDNABlock(GetSEValue(block))
 
 // Do not use this unless you absolutely have to.
 // Set a block from a hex string.  This is inefficient.  If you can, use SetUIValue().
 // Used in DNA modifiers.
+/// Sets structural enzyme block from hex text value.
 /datum/dna/proc/SetSEBlock(var/block,var/value,var/defer=0)
 	if (block<=0) return
 	var/nval=hex2num(value)
 	//testing("SetSEBlock([block],[value],[defer]): [value] -> [nval]")
 	return SetSEValue(block,nval,defer)
 
+/// Returns one character of the hex text of structural enzyme block.
 /datum/dna/proc/GetSESubBlock(var/block,var/subBlock)
 	return copytext(GetSEBlock(block),subBlock,subBlock+1)
 
 // Do not use this unless you absolutely have to.
 // Set a sub-block from a hex character.  This is inefficient.  If you can, use SetUIValue().
 // Used in DNA modifiers.
+/// Replaces one character of the hex text of structural enzyme block with newSubBlock.
 /datum/dna/proc/SetSESubBlock(var/block,var/subBlock, var/newSubBlock, var/defer=0)
 	if (block<=0) return
 	var/oldBlock=GetSEBlock(block)
@@ -317,9 +341,11 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	SetSEBlock(block,newBlock,defer)
 
 
+/// Returns value encoded as a three character hex block.
 /proc/EncodeDNABlock(var/value)
 	return add_zero2(num2hex(value,1), 3)
 
+/// Rebuilds the unique identity text from the identity blocks.
 /datum/dna/proc/UpdateUI()
 	uni_identity=""
 	for (var/block in UI)
@@ -327,6 +353,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 	//testing("New UI: [uni_identity]")
 	dirtyUI=0
 
+/// Rebuilds the structural enzymes text from the enzyme blocks.
 /datum/dna/proc/UpdateSE()
 	//var/oldse=struc_enzymes
 	struc_enzymes=""
@@ -338,6 +365,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 
 // BACK-COMPAT!
 //  Just checks our character has all the crap it needs.
+/// Fixes missing or wrong sized DNA data for character by regenerating it.
 /datum/dna/proc/check_integrity(var/mob/living/human/character)
 	if (character)
 		if (UI.len != DNA_UI_LENGTH)
@@ -356,6 +384,7 @@ var/global/list/datum/dna/gene/dna_genes[0]
 
 // BACK-COMPAT!
 //  Initial DNA setup.  I'm kind of wondering why the hell this doesn't just call the above.
+/// Generates fresh DNA for character and registers their unique enzymes.
 /datum/dna/proc/ready_dna(mob/living/human/character)
 	ResetUIFrom(character)
 

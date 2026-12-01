@@ -19,6 +19,7 @@ var/global/factory_belt_tick = 0
 // Items that crossed onto another belt this step, so they move once per step.
 var/global/list/factory_belt_moved = list()
 
+/// Starts a belt step: advances the tick, clears moved records and updates drives.
 /proc/factory_belts_begin_step()
 	factory_belt_tick++
 	factory_belt_moved.Cut()
@@ -26,6 +27,7 @@ var/global/list/factory_belt_moved = list()
 	factory_drives_step()
 
 // One whole step outside the scheduler, for fixtures and admin tools.
+/// Runs one step for every active factory belt.
 /proc/factory_belts_step()
 	factory_belts_begin_step()
 	for (var/obj/structure/factory_belt/B in factory_active_belts.Copy())
@@ -142,9 +144,11 @@ var/global/list/factory_belt_moved = list()
 	return FALSE
 
 // Pixel offset of a slot along the travel direction: entry -12, exit +12.
+/// Returns the pixel offset of a belt slot from the centre of the tile.
 /proc/factory_slot_offset(slot)
 	return (slot - (FACTORY_BELT_SLOTS + 1) / 2) * (world.icon_size / FACTORY_BELT_SLOTS)
 
+/// Clears any animation and pixel offset on cargo item I.
 /proc/factory_reset_cargo_offset(obj/item/I)
 	if (I && !QDELETED(I))
 		animate(I)
@@ -168,6 +172,7 @@ var/global/list/factory_belt_moved = list()
 		I.pixel_x = P[1]
 		I.pixel_y = P[2]
 
+/// Returns TRUE when I is a loose item on a turf that a belt can carry.
 /proc/factory_belt_cargo_item(obj/item/I)
 	return istype(I) && !QDELETED(I) && !I.anchored && !I.abstract && !I.throwing && isturf(I.loc)
 
@@ -251,6 +256,7 @@ var/global/list/factory_belt_moved = list()
 
 // Raw location write without turf hooks; light sources use forceMove so their
 // light follows them. Movement is refused while a save captures the level.
+/// Places item I on turf T, moving it directly or through persistence handling depending on whether it emits light.
 /proc/factory_place_on_turf(obj/item/I, turf/T)
 	if (I.light_range)
 		return I.forceMove(T)

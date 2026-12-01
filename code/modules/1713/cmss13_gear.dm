@@ -21,6 +21,7 @@
 	force = WEAPON_FORCE_WEAK
 
 // Speech range for a living speaker: a megaphone in either hand extends it.
+/// Returns the speech range, increased when the mob holds a megaphone.
 /mob/living/proc/speech_range_bonus(range)
 	if (istype(l_hand, /obj/item/weapon/megaphone) || istype(r_hand, /obj/item/weapon/megaphone))
 		return max(range, MEGAPHONE_RANGE)
@@ -109,6 +110,7 @@
 
 /obj/var/container_label = null
 
+/// Returns text sanitised and trimmed for use as a container label.
 /proc/container_label_clean(text)
 	text = sanitize(text, CONTAINER_LABEL_MAX)
 	return trim(text)

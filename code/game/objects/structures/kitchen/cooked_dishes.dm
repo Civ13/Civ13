@@ -34,6 +34,7 @@
 
 var/global/list/station_dishes = null
 
+/// Returns the cached list of dishes the cooking stations can make, building it on first use.
 /proc/station_dish_list()
 	if (!station_dishes)
 		station_dishes = list(
@@ -52,6 +53,7 @@ var/global/list/station_dishes = null
 
 // Exact types only, so a subtype (human or poison frog meat) still roasts
 // under its own name instead of hiding inside a dish.
+/// Returns the dish station will make from food S, or null if it makes none.
 /proc/station_dish_for(station, obj/item/weapon/reagent_containers/food/snacks/S)
 	if (!station || !istype(S) || S.rotten || S.roasted || !S.reagents)
 		return null
@@ -223,6 +225,7 @@ var/global/list/station_dishes = null
 	if (salted_meat && dish_can_season())
 		. |= DISH_SALT
 
+/// Returns how many seasoning flags are set in flags.
 /proc/dish_flag_count(flags)
 	. = 0
 	for (var/bit in list(DISH_SALT, DISH_PEPPER, DISH_HERBS, DISH_VINEGAR, DISH_OIL))
@@ -235,6 +238,7 @@ var/global/list/station_dishes = null
 		return 0
 	return min(2, dish_flag_count(dish_seasoning_flags())) + (dish_garnish ? 1 : 0)
 
+/// Returns the name of a seasoning flag.
 /proc/dish_seasoning_name(flag)
 	switch (flag)
 		if (DISH_SALT)
@@ -251,6 +255,7 @@ var/global/list/station_dishes = null
 
 // The seasoning a container gives: its main reagent must be the seasoning, so
 // seawater or a soup never counts as salt.
+/// Returns the seasoning flag that a reagent id provides, or 0.
 /proc/dish_reagent_seasoning(reagent_id)
 	switch (reagent_id)
 		if ("sodiumchloride")
@@ -263,11 +268,13 @@ var/global/list/station_dishes = null
 			return DISH_OIL
 	return 0
 
+/// Returns the seasoning flag that item W provides, or 0.
 /proc/dish_item_seasoning(obj/item/W)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/dried_mint))
 		return DISH_HERBS
 	return 0
 
+/// Returns the garnish name item W provides, or null if it is not a garnish.
 /proc/dish_item_garnish(obj/item/W)
 	var/obj/item/weapon/reagent_containers/food/snacks/S = W
 	if (!istype(S) || S.rotten)

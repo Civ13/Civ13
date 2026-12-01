@@ -72,9 +72,11 @@
 
 		return TRUE
 
+/// Hook for refreshing the turf icon. Does nothing by default.
 /turf/proc/update_icon()
 	return
 
+/// Returns a list of the turfs within one tile of this turf, including itself.
 /turf/proc/neighbors()
 	var/list/l = list()
 	for (var/turf/t in range(1, src))
@@ -222,13 +224,16 @@ var/const/enterloopsanity = 100
 			objects++
 	return
 
+/// Returns TRUE when this turf is plating. FALSE by default.
 /turf/proc/is_plating()
 	return FALSE
 
+/// Hides or reveals objects on this turf that hide under flooring, depending on whether it is plating.
 /turf/proc/levelupdate()
 	for (var/obj/O in src)
 		O.hide(O.hides_under_flooring() && !is_plating())
 
+/// Returns the pathing cost to adjacent turf t, weighted by both turfs' path weights, or the plain distance otherwise.
 /turf/proc/Distance(turf/t)
 	if (get_dist(src,t) == TRUE)
 		var/cost = (x - t.x) * (x - t.x) + (y - t.y) * (y - t.y)
@@ -237,9 +242,11 @@ var/const/enterloopsanity = 100
 	else
 		return get_dist(src,t)
 
+/// Turf processing hook. Stops processing immediately by default.
 /turf/proc/process()
 	return PROCESS_KILL
 
+/// Returns TRUE when this turf or anything on it blocks movement, ignoring border-only objects.
 /turf/proc/contains_dense_objects()
 	if (density)
 		return TRUE
@@ -288,9 +295,11 @@ var/const/enterloopsanity = 100
 	levelupdate()
 	calculate_window_coeff()
 
+/// Initialisation hook for turfs. Does nothing by default.
 /turf/proc/initialize()
 	return
 
+/// Adds or extends a tracks decal of typepath on this turf, recording blood DNA, entry and exit directions and colour.
 /turf/proc/AddTracks(var/typepath,var/bloodDNA,var/comingdir,var/goingdir,var/bloodcolor="#A10808")
 	var/obj/effect/decal/cleanable/blood/tracks/tracks = locate(typepath) in src
 	if (!tracks)
@@ -455,6 +464,7 @@ var/const/enterloopsanity = 100
 	return FALSE
 
 
+/// Logs and announces an airstrike called on this turf by ckey, then schedules it with the given aircraft, direction and payload.
 /turf/proc/try_airstrike(var/ckey, var/faction_text, var/aircraft_name, var/direction = "NORTH", var/payload = "Rockets", var/payload_class = 1, var/admin = FALSE)
 	var/turf/T = src
 
@@ -561,6 +571,7 @@ var/const/enterloopsanity = 100
 			airstrike(direction, payload, drop_delay)
 	return
 
+/// Carries out an airstrike run on this turf, dropping the chosen payload along direction after drop_delay.
 /turf/proc/airstrike(var/direction = "NORTH", var/payload = "Rockets", var/drop_delay = 3 SECONDS, var/has_message = TRUE)
 	var/turf/T = src
 

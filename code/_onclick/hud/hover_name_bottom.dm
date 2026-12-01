@@ -5,6 +5,7 @@
 
 // Where a panel panel_w pixels wide sits as a bottom status line in a view
 // view_w pixels wide: centred, just above the bottom HUD row.
+/// Returns the screen location for a bottom hover panel of width panel_w in a view of width view_w.
 /proc/hover_name_bottom_loc(view_w, panel_w)
 	var/x = max(1, round((view_w - panel_w) / 2, 1) + 1)
 	var/tx = round(x / 32)

@@ -5,6 +5,7 @@
 /datum/keyslot/New()
 	..()
 
+/// Returns TRUE when weapon or key item W fits this keyslot, optionally telling H when not.
 /datum/keyslot/proc/check_weapon(var/obj/item/weapon/W, var/mob/living/human/H, var/msg = FALSE)
 	. = FALSE
 
@@ -25,6 +26,7 @@
 
 	return .
 
+/// Returns TRUE when H carries a key that fits this keyslot, optionally telling them when not.
 /datum/keyslot/proc/check_user(var/mob/living/human/H, var/msg = FALSE)
 	if (code == -1)
 		return TRUE
@@ -55,11 +57,13 @@
 
 	return FALSE
 
+/// Returns TRUE when key matches this keyslot's code.
 /datum/keyslot/proc/check_individual_key(var/obj/item/weapon/key/key)
 	if (key.code == code)
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when any key on keychain matches this keyslot.
 /datum/keyslot/proc/check_individual_keychain(var/obj/item/weapon/storage/belt/keychain/keychain)
 	for (var/obj/item/weapon/key/K in keychain.key_items())
 		if (check_individual_key(K))

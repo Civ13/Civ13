@@ -14,6 +14,7 @@
 		if (W)
 			W.on_changed_slot()
 
+/// Puts W in a free hand, trying the left then right (or the active hand first). Returns TRUE when it was held.
 /mob/proc/put_in_any_hand_if_possible(obj/item/W as obj, del_on_fail = FALSE, disable_warning = TRUE, redraw_mob = TRUE, prioritize_active_hand = FALSE)
 	if (!prioritize_active_hand)
 		if (equip_to_slot_if_possible(W, slot_l_hand, del_on_fail, disable_warning, redraw_mob))
@@ -63,6 +64,7 @@
 /mob/proc/equip_to_slot_or_del(obj/item/W as obj, slot)
 	return equip_to_slot_if_possible(W, slot, TRUE, TRUE, FALSE)
 
+/// Equips W to slot, or drops it on the mob's tile when it does not fit.
 /mob/proc/equip_to_slot_or_drop(obj/item/W as obj, slot)
 	if (W?.extraction_surface_source) return FALSE
 	if (!equip_to_slot_if_possible(W, slot, TRUE, TRUE, FALSE))
@@ -103,6 +105,7 @@ var/list/slot_equipment_priority = list( \
 
 	return FALSE
 
+/// Tries to put newitem in the backpack or another storage item the mob wears.
 /mob/proc/equip_to_storage(obj/item/newitem)
 	// Try put it in their backpack
 	if (istype(back,/obj/item/weapon/storage))
@@ -285,15 +288,18 @@ var/list/slot_equipment_priority = list( \
 /mob/proc/drop_r_hand(var/atom/Target)
 	return drop_from_inventory(r_hand, Target)
 
+/// Drops the item in the inactive hand, at Target if given.
 /mob/proc/drop_inactive_hand(var/atom/Target)
 	if (hand)
 		return drop_r_hand(Target)
 	return drop_l_hand(Target)
 
+/// Drops the item in the active hand, at Target if given.
 /mob/proc/drop_active_hand(var/atom/Target)
 	return drop_item(Target)
 
 //Drops the item in our active hand. TODO: rename this to drop_active_hand or something
+/// Drops the item in the active hand, at Target if given.
 /mob/proc/drop_item(var/atom/Target)
 	if (hand)	return drop_l_hand(Target)
 	else		return drop_r_hand(Target)
@@ -309,6 +315,7 @@ var/list/slot_equipment_priority = list( \
 	As far as I can tell the proc exists so that mobs with different inventory slots can override
 	the search through all the slots, without having to duplicate the rest of the item dropping.
 */
+/// Removes W from this mob's hands or equipment slots without moving it.
 /mob/proc/u_equip(obj/W as obj)
 	if (W == r_hand)
 		r_hand = null
@@ -340,6 +347,7 @@ var/list/slot_equipment_priority = list( \
 		var/mob/living/human/H = src
 		H.deactivate_removed_goggles(G)
 
+/// Turns off toggleable goggles G that are no longer worn.
 /mob/living/human/proc/deactivate_removed_goggles(obj/item/clothing/glasses/G)
 	if (!istype(G) || !G.toggleable || !G.active)
 		return
@@ -357,6 +365,7 @@ var/list/slot_equipment_priority = list( \
 	clear_unworn_goggle_overlay(G.overtype)
 	handle_vision()
 
+/// Clears the goggle vision overlay for mode unless goggles of that mode are worn and active.
 /mob/proc/clear_unworn_goggle_overlay(mode)
 	var/obj/item/clothing/glasses/worn_goggles = eyes
 	if (istype(worn_goggles) && worn_goggles.active && worn_goggles.overtype == mode)
@@ -366,23 +375,28 @@ var/list/slot_equipment_priority = list( \
 	else if (mode == "thermal")
 		thermal = FALSE
 
+/// Returns TRUE when I is in either hand.
 /mob/living/proc/item_is_in_hands(var/obj/item/I)
 	return (I == r_hand || I == l_hand)
 
+/// Returns TRUE when both hands are holding something.
 /mob/living/proc/hands_are_full()
 	return (r_hand && l_hand)
 
+/// Returns TRUE when I is in one of the mob's inventory slots.
 /mob/proc/isEquipped(obj/item/I)
 	if (!I)
 		return FALSE
 	return get_inventory_slot(I) != FALSE
 
+/// Returns TRUE when I can be taken off or dropped, or when there is no item.
 /mob/proc/canUnEquip(obj/item/I)
 	if (!I) //If there's nothing to drop, the drop is automatically successful.
 		return TRUE
 	var/slot = get_inventory_slot(I)
 	return slot && I.mob_can_unequip(src, slot)
 
+/// Returns the inventory slot holding I, or FALSE when it is not carried.
 /mob/proc/get_inventory_slot(obj/item/I)
 	var/slot = FALSE
 	for (var/s in slot_back to slot_accessory) //kind of worries me

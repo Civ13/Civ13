@@ -43,6 +43,7 @@
 	if (floortype)
 		set_flooring(get_flooring_data(floortype))
 
+/// Returns TRUE when nothing dense, no structure and no cover sits on this floor.
 /turf/floor/proc/isemptyfloor()
 	for(var/obj/O in src)
 		if (O.density || istype(O, /obj/structure) || istype(O, /obj/covers))
@@ -56,6 +57,7 @@
 // rebuilds every floor once after the batch, from its final neighbours.
 var/global/floor_icon_updates_deferred = TRUE
 
+/// Updates the icons of floors on level z, or all levels if z is 0, optionally yielding to the server.
 /proc/refresh_deferred_floor_icons(z = 0, yield = FALSE)
 	var/count = 0
 	for (var/level = (z ? z : 1), level <= (z ? z : world.maxz), level++)
@@ -66,6 +68,7 @@ var/global/floor_icon_updates_deferred = TRUE
 				sleep(world.tick_lag)
 	return count
 
+/// Replaces this floor's flooring with newflooring and updates its look.
 /turf/floor/proc/set_flooring(var/decl/flooring/newflooring)
 	make_plating(defer_icon_update = TRUE)
 	flooring = newflooring
@@ -101,6 +104,7 @@ var/global/floor_icon_updates_deferred = TRUE
 	if (!defer_icon_update)
 		update_icon(1)
 
+/// Turns this floor into plain grass, clearing its overlays and decals.
 /turf/floor/proc/make_grass()
 
 	overlays.Cut()

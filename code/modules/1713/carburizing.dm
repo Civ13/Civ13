@@ -172,6 +172,7 @@
 		qdel(src)
 
 // A case-hardened iron tool keeps a soft core under a hard steel skin.
+/// Case-hardens iron weapon W, raising its quality. Returns FALSE when it is not iron or cannot improve.
 /proc/case_harden(obj/item/weapon/material/W)
 	if (!istype(W) || W.get_material_name() != "iron")
 		return FALSE

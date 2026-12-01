@@ -146,6 +146,7 @@
 
 	var/pass_flags = FALSE
 
+/// Returns the eye organ type for H. Does nothing by default.
 /datum/species/proc/get_eyes(var/mob/living/human/H)
 	return
 
@@ -163,12 +164,15 @@
 	for (var/u_type in unarmed_types)
 		unarmed_attacks += new u_type()
 
+/// Returns the name of the species variant used for this species.
 /datum/species/proc/get_station_variant()
 	return name
 
+/// Returns the body type name used for this species.
 /datum/species/proc/get_bodytype()
 	return name
 
+/// Applies heat and cold discomfort and damage to H based on body temperature and what they wear.
 /datum/species/proc/get_environment_discomfort(var/mob/living/human/H)
 	if (H.bodytemperature > heat_level_1 && !H.orc)
 		var/dmod = 1
@@ -304,9 +308,11 @@
 				to_chat(H, SPAN_DANGER("The freezing snowfall chills you to the bone."))
 			H.adjustBurnLoss(2)
 */
+/// Returns name cleaned up for use as a character name.
 /datum/species/proc/sanitize_name(var/name)
 	return sanitizeName(name)
 
+/// Returns a random name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -315,6 +321,7 @@
 			return capitalize(pick(first_names_male)) + " " + capitalize(pick(last_names))
 
 
+/// Returns a random english name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_english_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -323,6 +330,7 @@
 			return capitalize(pick(first_names_male_english)) + " " + capitalize(pick(last_names_english))
 
 
+/// Returns a random carib name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_carib_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -331,6 +339,7 @@
 			return capitalize(pick(first_names_male_carib))
 
 
+/// Returns a random french name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_french_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -339,6 +348,7 @@
 			return capitalize(pick(first_names_male_french)) + " " + capitalize(pick(last_names_french))
 
 
+/// Returns a random portuguese name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_portuguese_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -347,6 +357,7 @@
 			return capitalize(pick(first_names_male_portuguese)) + " " + capitalize(pick(last_names_portuguese))
 
 
+/// Returns a random spanish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_spanish_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -355,6 +366,7 @@
 			return capitalize(pick(first_names_male_spanish)) + " " + capitalize(pick(last_names_spanish))
 
 
+/// Returns a random dutch name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_dutch_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -362,6 +374,7 @@
 		else
 			return capitalize(pick(first_names_male_dutch)) + " " + capitalize(pick(last_names_dutch))
 
+/// Returns a random japanese name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_japanese_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -369,6 +382,7 @@
 		else
 			return capitalize(pick(first_names_male_japanese)) + " " + capitalize(pick(last_names_japanese))
 
+/// Returns a random russian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_russian_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -376,6 +390,7 @@
 		else
 			return capitalize(pick(first_names_male_russian)) + " " + capitalize(pick(last_names_russian))
 
+/// Returns a random kazakh name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_kazakh_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -383,6 +398,7 @@
 		else
 			return capitalize(pick(first_names_male_kazakh)) + " " + capitalize(pick(last_names_kazakh))
 
+/// Returns a random tajik name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_tajik_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -390,6 +406,7 @@
 		else
 			return capitalize(pick(first_names_male_tajik)) + " " + capitalize(pick(last_names_tajik))
 
+/// Returns a random ukrainian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_ukrainian_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -397,6 +414,7 @@
 		else
 			return capitalize(pick(first_names_male_ukrainian)) + " " + capitalize(pick(last_names_ukrainian))
 
+/// Returns a random polish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_polish_name(var/gender)
 	if (!name_language)
 		if (gender==FEMALE)
@@ -405,11 +423,13 @@
 			return capitalize(pick(first_names_male_polish)) + " " + capitalize(pick(last_names_polish))
 
 
+/// Returns a random greek name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_greek_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_male_greek)) + " " + capitalize(pick(last_names_greek))
 
+/// Returns a random roman name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_roman_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -418,11 +438,13 @@
 			return capitalize(pick(first_names_male_roman)) + " " + capitalize(pick(middle_names_roman)) + " " + capitalize(pick(last_names_roman))
 							//some useless code removed
 
+/// Returns a random ancient name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_ancient_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(ancient_names)) + " " + pick(epithets)
 
+/// Returns a random arab name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_arab_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -430,6 +452,7 @@
 		else
 			return capitalize(pick(first_names_male_arab)) + " ibn " + capitalize(pick(first_names_male_arab))
 
+/// Returns a random chechen name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_chechen_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -437,6 +460,7 @@
 		else
 			return capitalize(pick(first_names_male_chechen)) + " " + capitalize(pick(last_names_chechen))
 
+/// Returns a random hebrew name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_hebrew_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -444,6 +468,7 @@
 		else
 			return capitalize(pick(first_names_male_hebrew)) + " " + capitalize(pick(last_names_hebrew))
 
+/// Returns a random german name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_german_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -451,6 +476,7 @@
 		else
 			return capitalize(pick(first_names_male_german)) + " " + capitalize(pick(last_names_german))
 
+/// Returns a random vietnamese name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_vietnamese_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -459,6 +485,7 @@
 			return capitalize(pick(first_names_male_vietnamese)) + " " + capitalize(pick(last_names_vietnamese))
 
 
+/// Returns a random ainu name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_ainu_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -466,6 +493,7 @@
 		else
 			return capitalize(pick(first_names_male_ainu)) + " " + capitalize(pick(last_names_ainu))
 
+/// Returns a random chinese name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_chinese_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -473,6 +501,7 @@
 		else
 			return capitalize(pick(first_names_male_chinese)) + " " + capitalize(pick(last_names_chinese))
 
+/// Returns a random swahili name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_swahili_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -480,6 +509,7 @@
 		else
 			return capitalize(pick(first_names_male_swahili)) + " " + capitalize(pick(last_names_swahili))
 
+/// Returns a random zulu name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_zulu_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -487,35 +517,42 @@
 		else
 			return capitalize(pick(first_names_male_zulu)) + " " + capitalize(pick(last_names_zulu))
 
+/// Returns a random orc name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_orc_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_orc))
 
+/// Returns a random ant name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_ant_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_ant))
 
+/// Returns a random gorilla name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_gorilla_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_gorilla))
 
+/// Returns a random wolf name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_wolf_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_wolf)) + " " + capitalize(pick(last_names_wolf))
 
+/// Returns a random lizard name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_lizard_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_lizard))
+/// Returns a random crab name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_crab_name(var/gender)
 	if (!name_language)
 
 		return capitalize(pick(first_names_crab)) + " " + capitalize(pick(last_names_crab))
 
+/// Returns a random gaelic name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_gaelic_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -523,6 +560,7 @@
 		else
 			return capitalize(pick(first_names_male_gaelic)) + " " + capitalize(pick(last_names_gaelic))
 
+/// Returns a random irish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_irish_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -530,6 +568,7 @@
 		else
 			return capitalize(pick(first_names_male_irish)) + " " + capitalize(pick(last_names_irish))
 
+/// Returns a random italian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_italian_name(var/gender)
 	if (!name_language)
 		if (gender==FEMALE)
@@ -537,6 +576,7 @@
 		else
 			return capitalize(pick(first_names_male_italian)) + " " + capitalize(pick(last_names_italian))
 
+/// Returns a random oldnorse name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_oldnorse_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -544,6 +584,7 @@
 		else
 			return capitalize(pick(first_names_male_oldnorse)) + " " + capitalize(pick(last_names_oldnorse))
 
+/// Returns a random finnish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_finnish_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -551,6 +592,7 @@
 		else
 			return capitalize(pick(first_names_male_finnish)) + " " + capitalize(pick(last_names_finnish))
 
+/// Returns a random norwegian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_norwegian_name(var/gender)//To be updated to proper Norwegian names
 	if (!name_language)
 		if (gender == FEMALE)
@@ -558,6 +600,7 @@
 		else
 			return capitalize(pick(first_names_male_oldnorse)) + " " + capitalize(pick(last_names_oldnorse))
 
+/// Returns a random swedish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_swedish_name(var/gender)//To be updated to proper Swedish names
 	if (!name_language)
 		if (gender == FEMALE)
@@ -565,6 +608,7 @@
 		else
 			return capitalize(pick(first_names_male_oldnorse)) + " " + capitalize(pick(last_names_oldnorse))
 
+/// Returns a random danish name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_danish_name(var/gender)//To be updated to proper Danish names
 	if (!name_language)
 		if (gender == FEMALE)
@@ -572,6 +616,7 @@
 		else
 			return capitalize(pick(first_names_male_oldnorse)) + " " + capitalize(pick(last_names_oldnorse))
 
+/// Returns a random afro american name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_afro_american_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -579,6 +624,7 @@
 		else
 			return capitalize(pick(first_names_male_afro_american)) + " " + capitalize(pick(last_names_afro_american))
 
+/// Returns a random inuit name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_inuit_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -586,6 +632,7 @@
 		else
 			return capitalize(pick(first_names_male_inuit))
 
+/// Returns a random cherokee name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_cherokee_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -593,6 +640,7 @@
 		else
 			return capitalize(pick(first_names_male_cherokee))
 
+/// Returns a random iroquois name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_iroquois_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -600,6 +648,7 @@
 		else
 			return capitalize(pick(first_names_male_iroquois))
 
+/// Returns a random sioux name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_sioux_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -607,10 +656,12 @@
 		else
 			return capitalize(pick(first_names_male_sioux))
 
+/// Returns a random apache name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_apache_name(var/gender)
 	if (!name_language)
 		return capitalize(pick(first_names_male_apache))
 
+/// Returns a random navajo name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_navajo_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -618,6 +669,7 @@
 		else
 			return capitalize(pick(first_names_male_navajo))
 
+/// Returns a random chinook name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_chinook_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -625,6 +677,7 @@
 		else
 			return capitalize(pick(first_names_male_chinook))
 
+/// Returns a random comanche name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_comanche_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -632,6 +685,7 @@
 		else
 			return capitalize(pick(first_names_male_comanche))
 
+/// Returns a random mayan name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_mayan_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -639,6 +693,7 @@
 		else
 			return capitalize(pick(first_names_male_mayan))
 
+/// Returns a random quechua name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_quechua_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -646,6 +701,7 @@
 		else
 			return capitalize(pick(first_names_male_quechua))
 
+/// Returns a random tupi name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_tupi_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -653,6 +709,7 @@
 		else
 			return capitalize(pick(first_names_male_tupi))
 
+/// Returns a random aztec name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_aztec_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -660,10 +717,12 @@
 		else
 			return capitalize(pick(first_names_male_aztec))
 
+/// Returns a random hawaiian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_hawaiian_name(var/gender)
 	if (!name_language)
 		return capitalize(pick(first_names_male_hawaiian))
 
+/// Returns a random korean name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_korean_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -671,6 +730,7 @@
 		else
 			return capitalize(pick(first_names_male_korean)) + " " + capitalize(pick(last_names_korean))
 
+/// Returns a random egyptian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_egyptian_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -678,6 +738,7 @@
 		else
 			return capitalize(pick(first_names_male_egyptian)) + " " + capitalize(pick(last_names_egyptian))
 
+/// Returns a random filipino name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_filipino_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -685,6 +746,7 @@
 		else
 			return capitalize(pick(first_names_male_filipino)) + " " + capitalize(pick(last_names_filipino))
 
+/// Returns a random mongolian name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_mongolian_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -692,6 +754,7 @@
 		else
 			return capitalize(pick(names_mongolian_male))
 
+/// Returns a random afrikaans name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_afrikaans_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -699,6 +762,7 @@
 		else
 			return capitalize(pick(first_names_male_afrikaans)) + " " + capitalize(pick(last_names_afrikaans))
 
+/// Returns a random scots name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_scots_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -706,6 +770,7 @@
 		else
 			return capitalize(pick(first_names_male_scots)) + " " + capitalize(pick(last_names_scots))
 
+/// Returns a random welsh name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_welsh_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -713,6 +778,7 @@
 		else
 			return capitalize(pick(first_names_male_welsh)) + " " + capitalize(pick(last_names_welsh))
 
+/// Returns a random scottishgaelic name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_scottishgaelic_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -720,6 +786,7 @@
 		else
 			return capitalize(pick(first_names_male_scottishgaelic)) + " " + capitalize(pick(last_names_scottishgaelic))
 
+/// Returns a random bluefaction name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_bluefaction_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -727,6 +794,7 @@
 		else
 			return capitalize(pick(first_names_male_english)) + " " + capitalize(pick(last_names_english))
 
+/// Returns a random redfaction name for the given gender, used when the species has no language of its own.
 /datum/species/proc/get_random_redfaction_name(var/gender)
 	if (!name_language)
 		if (gender == FEMALE)
@@ -734,6 +802,7 @@
 		else
 			return capitalize(pick(first_names_male_english)) + " " + capitalize(pick(last_names_english))
 
+/// Builds the organs and internal organs of H for this species, replacing any existing ones.
 /datum/species/proc/create_organs(var/mob/living/human/H) //Handles creation of mob organs.
 
 	for (var/obj/item/organ/organ in H.contents)
@@ -764,6 +833,7 @@
 			O.organ_tag = organ_tag
 		H.internal_organs_by_name[organ_tag] = O
 
+/// Makes H hug target and shows the messages.
 /datum/species/proc/hug(var/mob/living/human/H,var/mob/living/target)
 
 	var/t_him = "them"
@@ -778,18 +848,21 @@
 		SPAN_NOTICE("You hug [target] to make [t_him] feel better!")
 		)
 
+/// Removes this species' inherent verbs from H.
 /datum/species/proc/remove_inherent_verbs(var/mob/living/human/H)
 	if (inherent_verbs)
 		for (var/verb_path in inherent_verbs)
 			H.verbs -= verb_path
 	return
 
+/// Gives H this species' inherent verbs.
 /datum/species/proc/add_inherent_verbs(var/mob/living/human/H)
 	if (inherent_verbs)
 		for (var/verb_path in inherent_verbs)
 			H.verbs |= verb_path
 	return
 
+/// Applies species settings to a newly spawned H, such as verbs, bump flags and size.
 /datum/species/proc/handle_post_spawn(var/mob/living/human/H) //Handles anything not already covered by basic species assignment.
 	add_inherent_verbs(H)
 	H.mob_bump_flag = bump_flag
@@ -798,6 +871,7 @@
 	H.pass_flags = pass_flags
 	H.mob_size = mob_size
 
+/// Hook for species-specific events when H dies. Does nothing by default.
 /datum/species/proc/handle_death(var/mob/living/human/H) //Handles any species-specific death events (such as dionaea nymph spawns).
 	return
 
@@ -813,9 +887,11 @@
 /datum/species/proc/handle_npc(var/mob/living/human/H)
 	return
 
+/// Returns the vision flags this species gives H.
 /datum/species/proc/get_vision_flags(var/mob/living/human/H)
 	return vision_flags
 
+/// Updates H's sight and darkvision from the species and equipment. Returns TRUE if dead.
 /datum/species/proc/handle_vision(var/mob/living/human/H)
 	H.update_sight()
 	H.sight |= get_vision_flags(H)
@@ -842,8 +918,10 @@
 
 	return TRUE
 
+/// Returns the blood colour for H.
 /datum/species/proc/get_blood_colour(var/mob/living/human/H)
 	return blood_color
 
+/// Returns the flesh colour for H.
 /datum/species/proc/get_flesh_colour(var/mob/living/human/H)
 	return flesh_color

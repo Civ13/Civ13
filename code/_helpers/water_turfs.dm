@@ -7,11 +7,14 @@
 //   on and people wade in.
 // - is_open_sea(): the surface of deep salt water, not the sea layer below it.
 
+/// Returns TRUE when T is liquid water, not ice.
 /proc/is_liquid_water(turf/T)
 	return istype(T, /turf/floor/beach/water) && !istype(T, /turf/floor/beach/water/ice)
 
+/// Returns TRUE when T is liquid water or a flooded trench.
 /proc/is_open_water(turf/T)
 	return is_liquid_water(T) || istype(T, /turf/floor/trench/flooded)
 
+/// Returns TRUE when T is deep open sea water that is not underwater.
 /proc/is_open_sea(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater)

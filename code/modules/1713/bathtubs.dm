@@ -298,6 +298,7 @@
 
 // Whether there is running or standing wash water where someone stands: a
 // shower that is on, or a full tub over that tile.
+/// Returns TRUE when running water, such as an active shower, is available on turf T.
 /proc/bath_water_at(turf/T)
 	if (!T)
 		return FALSE

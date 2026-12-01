@@ -115,6 +115,7 @@
 // Every network reachable from start for a machine called from_host: network
 // -> the routers, modems and dishes crossed on the way, so each far host is checked against
 // every filter it passes. Bounded to COMPUTER_ROUTER_NETWORKS networks.
+/// Returns the networks reachable from start by crossing routers and other bridges.
 /proc/computer_lan_reach(datum/data_network/start, from_host)
 	var/list/reach = list()
 	reach[start] = list()
@@ -136,6 +137,7 @@
 // The networks a bridge on N carries from_host's traffic to. Routers filter
 // hostnames; a modem call (modem.dm) and the satellite relay chain over a
 // data dish (satellite_data.dm) carry everything.
+/// Returns the networks that bridge B connects to from network N.
 /proc/computer_bridge_targets(obj/structure/B, datum/data_network/N, from_host)
 	. = list()
 	if (QDELETED(B))

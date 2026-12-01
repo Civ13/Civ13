@@ -1,5 +1,6 @@
 //This file was auto-corrected by findeclaration.exe on 25.5.2012 20:42:33
 
+/// Returns the mob type created for the job titled rank, or null when no such job exists.
 /proc/job2mobtype(rank)
 	for (var/datum/job/J in job_master.occupations)
 		if (J.title == rank)
@@ -105,10 +106,12 @@ var/global/redirect_all_players = null
 
 	return TRUE
 
+/// Verb that opens the lobby panel.
 /mob/new_player/verb/new_player_panel()
 	set src = usr
 	new_player_panel_proc()
 
+/// Builds and shows the lobby panel window for this player.
 /mob/new_player/proc/new_player_panel_proc()
 	loc = null // so sometimes when people serverswap (tm) they get this window despite not being on the title screen - Kachnov
 	// don't know if the above actually works
@@ -333,6 +336,7 @@ var/global/redirect_all_players = null
 		new_player_panel()
 
 // Both the lobby button and the typed Join verb use this admission path.
+/// Returns the join mode of the current map (for example tribes, campaign or civilizations), or null before the round is running.
 /mob/new_player/proc/lobby_join_mode()
 	if (!ticker || !map || ticker.current_state <= GAME_STATE_PREGAME)
 		return null
@@ -352,6 +356,7 @@ var/global/redirect_all_players = null
 	var/lobby_native_join_tick
 	var/lobby_native_join_reason = "not_entered"
 
+/// Verb that lets a lobby player join the round using native role selection prompts.
 /client/verb/Join()
 	set name = "Join"
 	set category = "Lobby"
@@ -366,6 +371,7 @@ var/global/redirect_all_players = null
 	lobby_native_join_reason = "forwarded"
 	N.native_join_round()
 
+/// Starts joining the round through native prompts. Returns FALSE when it cannot start.
 /mob/new_player/proc/native_join_round()
 	// The client verb forwards only its own current lobby mob. Keep usr intact.
 	if (src != usr || !client || client.mob != src)
@@ -383,14 +389,17 @@ var/global/redirect_all_players = null
 	handle_lobby_join(join_request, TRUE)
 
 // Fixed call-site codes only. Bounds also protect future diagnostic callers.
+/// Records the current phase and reason of a lobby join attempt for diagnostics.
 /mob/new_player/proc/lobby_join_trace(phase, reason)
 	lobby_join_phase = copytext(phase, 1, 65)
 	lobby_join_reason = copytext(reason, 1, 65)
 	lobby_join_tick = world.time
 
+/// Returns TRUE when this lobby join still belongs to this player, client, map and game.
 /mob/new_player/proc/lobby_join_current()
 	return src == usr && client && client == lobby_join_client && client.mob == src && !spawning && map == lobby_join_map && game_id == lobby_join_game_id
 
+/// Starts a lobby join using the request in href_list. Returns FALSE when another join is active or it is refused.
 /mob/new_player/proc/handle_lobby_join(list/href_list, native_choices = FALSE)
 	if (lobby_join_active || src != usr || !client || client.mob != src || spawning)
 		lobby_join_trace("handler_denied", "owner_or_busy")
@@ -420,6 +429,7 @@ var/global/redirect_all_players = null
 	clear_lobby_join()
 	return result
 
+/// Clears all state of the current lobby join.
 /mob/new_player/proc/clear_lobby_join()
 	lobby_join_active = FALSE
 	lobby_join_client = null
@@ -434,9 +444,11 @@ var/global/redirect_all_players = null
 	return (key in list("lobby_join_active", "lobby_join_client", "lobby_join_native", "lobby_join_selected", "lobby_join_map", "lobby_join_game_id", "lobby_join_validation", "lobby_join_jobs", "lobby_join_attempts", "lobby_join_phase", "lobby_join_reason", "lobby_join_tick", "lobby_join_result")) || ..()
 
 // Native waits may return after disconnect, transfer or a restart hold.
+/// Returns TRUE when the current lobby join is still valid and the round is accepting new players.
 /mob/new_player/proc/lobby_join_admission_current()
 	return lobby_join_current() && ticker && ticker.current_state == GAME_STATE_PLAYING && ticker.players_can_join && map && !persistence_restart.startup_hold && !persistence_restart.busy && !persistence_import_held() && GLOB.enter_allowed && !client.quickBan_isbanned("Playing") && !get_trait_selection_error(client.prefs.traits)
 
+/// Asks the player to pick from choices during a lobby join. Returns null when the join is no longer valid.
 /mob/new_player/proc/lobby_join_input(message, title, default_value, list/choices)
 	if (!lobby_join_admission_current())
 		return null
@@ -450,6 +462,7 @@ var/global/redirect_all_players = null
 		return null
 	return result
 
+/// Asks the player to confirm joining as selected_job. Returns Yes only when confirmed and still allowed.
 /mob/new_player/proc/lobby_join_confirmation(message, selected_job)
 	if (!lobby_join_admission_current())
 		return "No"
@@ -459,6 +472,7 @@ var/global/redirect_all_players = null
 	return "Yes"
 
 
+/// Returns the campaign faction this player is assigned to, based on the campaign faction lists.
 /mob/new_player/proc/lobby_join_campaign_faction()
 	var/factjob
 	for (var/i in faction_list_blue)
@@ -485,6 +499,7 @@ var/global/redirect_all_players = null
 	return factjob
 
 
+/// Returns TRUE when selected_job can still be joined, checking bans and the current join mode.
 /mob/new_player/proc/lobby_join_job_available(selected_job)
 	if (!lobby_join_admission_current())
 		return FALSE
@@ -519,6 +534,7 @@ var/global/redirect_all_players = null
 	lobby_join_jobs = null
 	return available
 
+/// Processes the lobby join choice in href_list and spawns the player. Returns FALSE when the join is stale or refused.
 /mob/new_player/proc/process_lobby_join(list/href_list)
 	lobby_join_trace("process_entered", "none")
 	if (!lobby_join_active || !lobby_join_current())
@@ -1179,6 +1195,7 @@ var/global/redirect_all_players = null
 	if (!lobby_join_native && !href_list["late_join"])
 		new_player_panel()
 
+/// Returns TRUE when the job rank exists and has an open position.
 /mob/new_player/proc/IsJobAvailable(rank, var/list/restricted_choices = list())
 	var/datum/job/job = job_master.GetJob(rank)
 	if (!job)	return FALSE
@@ -1186,22 +1203,26 @@ var/global/redirect_all_players = null
 //	if (!job.player_old_enough(client))	return FALSE
 	return TRUE
 
+/// Returns TRUE when this player is banned from the job title.
 /mob/new_player/proc/jobBanned(title)
 	if (client && client.quickBan_isbanned("Job", title))
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when this player is banned from faction.
 /mob/new_player/proc/factionBanned(faction)
 	if (client && client.quickBan_isbanned("Faction", faction))
 		return TRUE
 	return FALSE
 
 //if the player is "Penal banned", he is reduced to play as a member of a penal battalion
+/// Returns TRUE when this player is under a penal ban.
 /mob/new_player/proc/penalBanned()
 	if (client && client.quickBan_isbanned("Penal"))
 		return TRUE
 	return FALSE
 
+/// Spawns this player into the running round in job rank, optionally without messages. Returns FALSE when refused.
 /mob/new_player/proc/AttemptLateSpawn(rank, var/nomsg = FALSE)
 	lobby_join_trace("spawn_entered", "none")
 	// In a region group, only the account's home land may start or return it.
@@ -1507,6 +1528,7 @@ var/global/redirect_all_players = null
 	qdel(src)
 	return TRUE
 
+/// Builds and shows the late join job selection window.
 /mob/new_player/proc/LateChoices()
 
 	if (!lobby_join_validation)
@@ -1625,6 +1647,7 @@ var/global/redirect_all_players = null
 
 // Fresh body creation runs after AssignRole. Keep the same client and mind
 // in the lobby, without carrying the cancelled admission's job reservation.
+/// Gives back the job position held by a character that was never completed and resets spawning state.
 /mob/new_player/proc/release_new_character_job()
 	if (original_job)
 		original_job.current_positions = max(0, original_job.current_positions - 1)
@@ -1636,6 +1659,7 @@ var/global/redirect_all_players = null
 	spawning = FALSE
 	ready = FALSE
 
+/// Creates the player's character of mobtype from their preferences. Returns null when it cannot be created.
 /mob/new_player/proc/create_character(mobtype)
 	if(!map_storage.allow_new_character(src)) return null
 	// Reclaim above does not depend on the next character's preferences.
@@ -1763,15 +1787,18 @@ var/global/redirect_all_players = null
 /mob/new_player/Move()
 	return FALSE
 
+/// Closes the late join and player setup windows.
 /mob/new_player/proc/close_spawn_windows()
 	show_browse(src, null, "window=latechoices") //closes late choices window)
 	show_browse(src, null, "window=playersetup") //closes the player setup window)
 	#ifdef OPENDREAM
 	client?.unload_pregame()
 	#endif
+/// Returns TRUE when this player has admin rights.
 /mob/new_player/proc/has_admin_rights()
 	return check_rights(R_ADMIN, FALSE, src)
 
+/// Returns TRUE when this player may use species S. Always FALSE by default.
 /mob/new_player/proc/is_species_whitelisted(datum/species/S)
 	return FALSE
 

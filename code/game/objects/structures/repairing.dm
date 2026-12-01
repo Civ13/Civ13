@@ -82,6 +82,7 @@
 /obj/structure/repair/proc/repair_ready(obj/item/M, mob/user)
 	return item_ready_for_repair(M, user, damageamount, actiontext)
 
+/// Returns TRUE when item M is damaged enough to repair, otherwise tells user it is already in full condition.
 /proc/item_ready_for_repair(obj/item/M, mob/user, strain, actiontext)
 	var/obj/item/weapon/material/hatchet/H = M
 	var/full_condition = M.health >= M.maxhealth

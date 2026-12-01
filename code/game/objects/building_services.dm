@@ -26,6 +26,7 @@
 /obj/covers
 	var/service_chase = FALSE
 
+/// Returns TRUE when cover C is made of a hard wall material such as masonry, steel or iron.
 /proc/building_service_hard_wall(obj/covers/C)
 	return building_masonry(C.material) || (lowertext("[C.material]") in list("steel", "iron"))
 
@@ -217,6 +218,7 @@
 	else
 		to_chat(user, SPAN_WARNING("No sleeve meets it on the level above or below."))
 
+/// Returns the floor sleeve on turf T, or null when there is none.
 /proc/floor_sleeve_at(turf/T)
 	if (!T)
 		return null

@@ -96,6 +96,7 @@ var/global/list/approved_discord_ids = list()
 		return null
 	return list("revision" = revision, "approved" = staged_approved, "ids" = staged_ids, "whitelist" = staged_whitelist)
 
+/// Clears the approved and whitelist data and marks it not ready. Always returns FALSE.
 /proc/gateway_access_unavailable()
 	// Some existing loadout readers inspect the lists directly; clear all three
 	// rather than let a stale list grant admission while readiness is false.
@@ -106,6 +107,7 @@ var/global/list/approved_discord_ids = list()
 	approved_discord_ids = list()
 	return FALSE
 
+/// Reloads the approved or whitelist access list named by access_kind. Returns TRUE on success.
 /proc/reload_verified_access_list(access_kind)
 	if (access_kind != "approved" && access_kind != "whitelist")
 		return FALSE
@@ -138,6 +140,7 @@ var/global/list/approved_discord_ids = list()
 		whitelist_list_ready = TRUE
 	return TRUE
 
+/// Returns TRUE when candidate_key is on the verified list named by access_kind (approved or whitelist).
 /proc/verified_access_member(access_kind, candidate_key)
 	if (gateway_access_enabled() && !reload_gateway_verified_access())
 		return FALSE
@@ -170,6 +173,7 @@ var/global/list/approved_discord_ids = list()
 		return list()
 	return ids
 
+/// Returns the linked Discord id of candidate_key from the approved list, or null if unknown.
 /proc/verified_discord_id(candidate_key)
 	if (gateway_access_enabled() && !reload_gateway_verified_access())
 		return null

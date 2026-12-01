@@ -172,6 +172,7 @@ var/global/list/faction_bill_items = list()
 
 // --- Paper to write on -------------------------------------------------------------
 
+/// Returns TRUE when I is a plain unwritten paper that can be used for a bill.
 /proc/bill_blank_paper(obj/item/I)
 	if (!istype(I) || I.type != /obj/item/weapon/paper || QDELETED(I))
 		return FALSE
@@ -180,6 +181,7 @@ var/global/list/faction_bill_items = list()
 	return !length(P.info) && isnull(P.document_record) && !length(P.stamps) && !findtext(P.icon_state, "scrap")
 
 // Blank sheets in the user's hands and at their feet.
+/// Returns blank paper found in user's hands and tile for writing bills.
 /proc/bill_blank_supply(mob/user)
 	var/list/found = list()
 	var/turf/T = get_turf(user)

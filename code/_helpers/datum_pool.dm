@@ -14,6 +14,7 @@ var/global/list/pool_idle = list()
 /// Preserve reviewed legacy callers; a new type must explicitly opt in here.
 var/global/list/pool_type_roots = list(/atom/movable/overlay, /atom/movable/lighting_overlay, /obj/effect/mist, /obj/effect/effect/steam, /obj/effect/sparks, /obj/effect/effect/smoke, /obj/effect/projectile, /datum/effect/effect/system/spark_spread, /datum/effect/effect/system/smoke_spread, /obj/effect/decal/cleanable/blood/splatter, /obj/item/stack/rods)
 
+/// Returns TRUE when get_type is a type that may be kept in the object pool.
 /proc/pool_type_allowed(get_type)
 	for (var/root in pool_type_roots)
 		if (ispath(get_type, root))
@@ -53,6 +54,7 @@ var/global/list/GlobalPool = list()
 //Or a list of arguments
 //Either way it gets passed to new
 
+/// Returns a pooled instance of get_type if one exists, otherwise creates a new one with second_arg.
 /proc/PoolOrNew(var/get_type,var/second_arg)
 	var/datum/D
 	D = GetFromPool(get_type,second_arg)
@@ -67,6 +69,7 @@ var/global/list/GlobalPool = list()
 			return new get_type (second_arg)
 	return D
 
+/// Takes a pooled instance of get_type and resets it. Returns FALSE when none is available.
 /proc/GetFromPool(var/get_type,var/second_arg)
 	if (isnull(GlobalPool[get_type]))
 		return FALSE
@@ -83,6 +86,7 @@ var/global/list/GlobalPool = list()
 		return D
 	return FALSE
 
+/// Returns datum D to the pool for reuse, or hands it to garbage collection if the pool is full.
 /proc/PlaceInPool(var/datum/D, cleaned = FALSE)
 	if (!istype(D))
 		return
@@ -107,11 +111,13 @@ var/global/list/GlobalPool = list()
 	pooled_count++
 	pool_idle[D] = world.time + 5 MINUTES
 
+/// Returns TRUE when a pool exists for the type of datum D.
 /proc/IsPooled(var/datum/D)
 	if (isnull(GlobalPool[D.type]))
 		return FALSE
 	return TRUE
 
+/// Re-runs the constructor of a pooled datum with construct_args.
 /datum/proc/Prepare(construct_args)
 	if (islist(construct_args))
 		New(arglist(construct_args))
@@ -138,6 +144,7 @@ var/list/pooledvariables = list()
 			continue
 		pooledvariables[type][key] = initial(vars[key])
 
+/// Restores this datum's variables to their defaults, except those in excluded, before it is reused.
 /datum/proc/ResetVars(var/list/excluded = list())
 	if (!pooledvariables[type])
 		createVariables(excluded)

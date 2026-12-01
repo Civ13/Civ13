@@ -1,4 +1,5 @@
 // Preserve the existing fixed item yields and preparation times.
+/// Returns the cutting board recipe list (output, count, delay, state) for a food path, or null if it cannot be cut.
 /proc/cutting_board_recipe(path)
 	if (path == /obj/item/weapon/reagent_containers/food/snacks/fishfillet || path == /obj/item/weapon/reagent_containers/food/snacks/rawcutlet)
 		return list("output" = /obj/item/weapon/reagent_containers/food/snacks/mince, "count" = 1, "delay" = 180, "state" = "cutting_board_cutlet")
@@ -13,6 +14,7 @@
 	return null
 
 // Chemistry discards smaller aliquots; refuse before moving or consuming food.
+/// Returns TRUE when every reagent in food has enough volume to be split between the recipe's output items.
 /proc/cutting_board_reagents_can_split(obj/item/weapon/reagent_containers/food/snacks/food)
 	var/list/recipe = cutting_board_recipe(food.type)
 	for (var/datum/reagent/part in food.reagents.reagent_list)
@@ -21,10 +23,12 @@
 	return TRUE
 
 // Exact types only: subtype-specific state cannot be inferred from a type name.
+/// Returns TRUE when food is a valid, fresh, unrotten item that can be processed on a cutting board.
 /proc/cutting_board_food_is_safe(obj/item/weapon/reagent_containers/food/snacks/food)
 	return istype(food) && !QDELETED(food) && cutting_board_recipe(food.type) && !food.rotten && food.decay > 0 && food.decaytimer < food.decay && (!food.rots || food.decaytimer < food.decay / 2) && food.reagents && food.reagents.total_volume <= 50 && !food.contents.len && cutting_board_reagents_can_split(food)
 
 // Bites left in a snack: mood and radiation apply once per bite, so they scale with this.
+/// Returns how many bites remain in food, at least 1.
 /proc/cutting_board_bites_left(obj/item/weapon/reagent_containers/food/snacks/food)
 	food.recalculate_bitesize()
 	if (!food.bitesize || food.bitesize <= 0)
@@ -32,12 +36,14 @@
 	return max(1, ceil(food.reagents.total_volume / food.bitesize))
 
 // Per-bite mood and radiation still left in the paid food, before any of it is moved.
+/// Returns a list with the total satisfaction and radiation carried by all remaining bites of food.
 /proc/cutting_board_food_effects(obj/item/weapon/reagent_containers/food/snacks/food)
 	var/bites = cutting_board_bites_left(food)
 	var/satisfaction_total = ceil(food.satisfaction / max(1, food.biteamount)) * bites
 	var/radiation = food.radiation * bites
 	return list("satisfaction" = satisfaction_total, "radiation" = radiation)
 
+/// Moves reagents, decay state and food flags from food into output, splitting them by remaining.
 /proc/cutting_board_transfer_food(obj/item/weapon/reagent_containers/food/snacks/food, obj/item/weapon/reagent_containers/food/snacks/output, remaining, list/effects = null, count = 1)
 	output.reagents.clear_reagents()
 	food.reagents.trans_to_holder(output.reagents, food.reagents.total_volume / remaining)

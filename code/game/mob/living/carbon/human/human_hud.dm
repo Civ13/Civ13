@@ -76,6 +76,7 @@
 
 // Places every equipped item on its current HUD slot. Hidden slots and
 // slots this HUD style lacks get no position, so they are never drawn.
+/// Places each inventory slot icon on this human's screen to match the item it holds.
 /mob/living/human/proc/sync_inventory_screen_locs()
 	for (var/obj/screen/inventory/HUDinv in HUDinventory)
 		if (!HUDinv.slot_id)
@@ -182,6 +183,7 @@ the HUD updates properly! */
 
 // faction HUDs processing and stuff
 
+/// Updates the faction HUD images that M sees, with Alt as the viewpoint when given.
 /proc/process_faction_hud(var/mob/M, var/mob/Alt)
 
 	if (!can_process_hud(M))
@@ -259,6 +261,7 @@ the HUD updates properly! */
 	var/mob/Mob
 	var/turf/Turf
 
+/// Adds M to hud_list and queues a HUD update for M, using Alt as the viewpoint when given.
 /proc/arrange_hud_process(var/mob/M, var/mob/Alt, var/list/hud_list)
 	hud_list |= M
 	var/datum/arranged_hud_process/P = new
@@ -267,6 +270,7 @@ the HUD updates properly! */
 	P.Turf = get_turf(P.Mob)
 	return P
 
+/// Returns TRUE when M has a client and is conscious, so HUD images can be shown to them.
 /proc/can_process_hud(var/mob/M)
 	if (!M)
 		return FALSE
@@ -276,6 +280,7 @@ the HUD updates properly! */
 		return FALSE
 	return TRUE
 
+/// Returns the mobs in view of T.
 /mob/proc/in_view(var/turf/T)
 	return view(T)
 

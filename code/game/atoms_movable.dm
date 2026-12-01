@@ -9,6 +9,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when mover may move to destination given the state of persistent saves.
 /proc/persistence_movement_allowed(atom/movable/mover, atom/destination)
 	if (!persistence_save_active())
 		return TRUE

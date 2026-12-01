@@ -36,11 +36,13 @@
 
 // The land a turf belongs to: this world (its region in a shard group, else
 // the map) and the level. Charts never mix two lands.
+/// Returns a key naming the world and level of T for map records.
 /proc/cartography_land_key(turf/T)
 	var/world_id = shard_group && shard_group.enabled && shard_group.region ? shard_group.region : (map ? map.ID : "world")
 	return "[world_id]:[T.z]"
 
 // A readable name for the land at T, such as "Gaia" or "the Gaia caves".
+/// Returns the readable name of the land T belongs to.
 /proc/cartography_land_label(turf/T)
 	var/world_name = shard_group && shard_group.enabled && shard_group.name ? shard_group.name : null
 	if (!world_name && map)
@@ -56,12 +58,14 @@
 		return "the [world_name] caves"
 	return world_name
 
+/// Returns the size in tiles of one map cell.
 /proc/cartography_cell_size()
 	return max(CARTOGRAPHY_CELL, CEILING(max(world.maxx, world.maxy) / CARTOGRAPHY_MAX_CELLS, 1))
 
 // What a map shows under a ship or vehicle: the ground or sea she stands on,
 // as a turf type, or null when nothing that moves is on T. Ships, boats and
 // vehicles come and go, so a map never draws them.
+/// Returns the ground type under a craft or vessel at T, or null when there is none.
 /proc/cartography_craft_ground(turf/T)
 	var/datum/vessel/V = vessel_at(T)
 	if (V)
@@ -84,6 +88,7 @@
 	return null
 
 // One map character for a turf.
+/// Returns the terrain character used on a map for T.
 /proc/cartography_terrain(turf/T)
 	if (!T)
 		return CARTOGRAPHY_UNKNOWN
@@ -100,6 +105,7 @@
 	return cartography_ground_char(T.type)
 
 // The map character for a turf type, with nothing standing on it.
+/// Returns the map terrain character for the ground type.
 /proc/cartography_ground_char(ground)
 	if (ispath(ground, /turf/wall))
 		if (ispath(ground, /turf/wall/rockwall))
@@ -127,6 +133,7 @@
 
 // The turfs user can make out right now: inside their screen, in line of
 // sight (view() respects opacity) and lit, except right beside them.
+/// Returns the list of turfs user can currently see.
 /proc/cartography_visible_turfs(mob/user)
 	var/list/seen = list()
 	var/turf/here = get_turf(user)
@@ -354,10 +361,12 @@
 	html += "</script></body></html>"
 	return jointext(html, "")
 
+/// Returns the table of map colours by terrain character.
 /proc/cartography_colors()
 	var/static/list/colors = cartography_colors_table()
 	return colors
 
+/// Builds the table of map colours by terrain character.
 /proc/cartography_colors_table()
 	return list(
 		"0" = "#d9c9a3", "g" = "#7fa65a", "f" = "#3f6b35", "d" = "#a88b60", "s" = "#e3cf8f",

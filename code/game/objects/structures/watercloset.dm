@@ -557,6 +557,7 @@
 				mymist = null
 				ismist = FALSE
 
+/// Returns TRUE when this human wears no uniform.
 /mob/living/human/proc/is_nude()
 	return (!w_uniform) ? 1 : 0
 

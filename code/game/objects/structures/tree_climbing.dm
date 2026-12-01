@@ -34,6 +34,7 @@ var/global/list/tree_icon_sizes = list()
 var/global/list/tree_canopy_tops = list()
 
 // list(width, height) of an icon file, cached per file.
+/// Returns the cached width and height of a tree icon file.
 /proc/tree_icon_size(icon_file)
 	if (!icon_file)
 		return list(world.icon_size, world.icon_size)
@@ -47,6 +48,7 @@ var/global/list/tree_canopy_tops = list()
 
 // Highest visible row of a tree sprite, counted from its bottom; cached per
 // icon state. Scans down from the top and stops at the first leaf.
+/// Returns the pixel height of the top of the tree sprite state in icon_file.
 /proc/tree_sprite_top(icon_file, state)
 	var/list/size = tree_icon_size(icon_file)
 	if (!icon_file)
@@ -91,6 +93,7 @@ var/global/list/tree_canopy_tops = list()
 
 // TRUE when this animal can still reach and fight someone up a tree. Human NPCs
 // with guns or bows keep shooting; beasts and melee NPCs are left at the foot.
+/// Returns TRUE when this animal can reach M, who may be up a tree or on a vehicle deck.
 /mob/living/simple_animal/proc/can_reach_tree_climber(mob/M)
 	// On top of a vehicle (vehicle_decks.dm) counts as up a tree.
 	if (!los_up_tree(M) && !los_on_vehicle_deck(M))
@@ -101,6 +104,7 @@ var/global/list/tree_canopy_tops = list()
 	var/mob/living/simple_animal/hostile/human/HN = src
 	return istype(HN) && HN.ranged
 
+/// Returns TRUE when A is a tree that can hold a climber.
 /proc/tree_climbable(atom/A)
 	if (!root_tree_family(A) || !isturf(A.loc))
 		return FALSE
@@ -109,6 +113,7 @@ var/global/list/tree_canopy_tops = list()
 
 // Only grown trees hold a climber: a sprite a single tile tall (the small tree,
 // young or burnt-down trees) is too small.
+/// Returns TRUE when tree W is tall enough to climb.
 /proc/tree_grown_enough(obj/structure/wild/W)
 	var/list/size = tree_icon_size(W.icon)
 	return size[2] > world.icon_size
@@ -116,6 +121,7 @@ var/global/list/tree_canopy_tops = list()
 // TRUE when the attacker cannot reach the target in melee because one of them
 // is up a tree and the other is not. Only animals that climb follow a climber
 // into the branches; everyone else needs a gun, a bow or something to throw.
+/// Returns TRUE when attacker cannot reach target in melee because of height, such as up a tree or on a vehicle.
 /proc/tree_melee_blocked(mob/attacker, mob/target)
 	if (!ismob(attacker) || !ismob(target) || attacker == target)
 		return FALSE
@@ -136,6 +142,7 @@ var/global/list/tree_canopy_tops = list()
 	return TRUE
 
 // tree_melee_blocked with a message to the attacker.
+/// Returns TRUE and tells attacker when they cannot reach target in melee.
 /proc/tree_melee_refused(mob/attacker, mob/target)
 	if (!tree_melee_blocked(attacker, target))
 		return FALSE
@@ -152,6 +159,7 @@ var/global/list/tree_canopy_tops = list()
 	return TRUE
 
 // Where the climber is drawn: centred on the trunk, head peeking over the top.
+/// Works out the pixel position this human takes while climbing tree W.
 /mob/living/human/proc/tree_climb_pose(obj/structure/wild/W)
 	var/list/size = tree_icon_size(W.icon)
 	var/trunk_x = W.trunk_center_x ? W.trunk_center_x : round(size[1] / 2)
@@ -161,6 +169,7 @@ var/global/list/tree_canopy_tops = list()
 
 // Keeps the climber at the treetop; attack animations and posture updates
 // put pixel offsets back to their ground values.
+/// Moves this human to their tree climbing pose, animating over animate_time if given.
 /mob/living/human/proc/tree_climb_apply_pose(animate_time = 0)
 	if (pixel_x == tree_climb_pixel_x && pixel_y == tree_climb_pixel_y)
 		return
@@ -177,6 +186,7 @@ var/global/list/tree_canopy_tops = list()
 	return climbed_tree ? tree_climb_pixel_y : ..()
 
 // Null when H can climb W now, otherwise the reason it cannot.
+/// Returns the reason this human cannot climb tree W, or null if they can.
 /mob/living/human/proc/tree_climb_refusal(obj/structure/wild/W)
 	if (!tree_climbable(W) || QDELETED(W))
 		return "That can't be climbed."
@@ -198,6 +208,7 @@ var/global/list/tree_canopy_tops = list()
 		return "You can't climb while someone holds you."
 	return null
 
+/// Starts or ends a tree climb for this human on tree W. Returns TRUE if the action was handled.
 /mob/living/human/proc/climb_tree(obj/structure/wild/W)
 	if (!W)
 		return FALSE
@@ -227,6 +238,7 @@ var/global/list/tree_canopy_tops = list()
 		return FALSE
 	return finish_climb_tree(W)
 
+/// Completes the climb onto tree W, moving this human up into it.
 /mob/living/human/proc/finish_climb_tree(obj/structure/wild/W)
 	stop_pulling()
 	if (pulledby)
@@ -250,6 +262,7 @@ var/global/list/tree_canopy_tops = list()
 	player_activity.feature_used(src, "tree_climb")
 	return TRUE
 
+/// Starts climbing down from the current tree. Returns FALSE if not climbing or already busy.
 /mob/living/human/proc/start_climb_down()
 	if (!climbed_tree || tree_climb_busy)
 		return FALSE
@@ -266,6 +279,7 @@ var/global/list/tree_canopy_tops = list()
 	return TRUE
 
 // Leaves the tree. fall: dropped by a stun, knockout or the tree going away.
+/// Brings this human down from their tree, falling if fall is TRUE.
 /mob/living/human/proc/climb_down_tree(fall = FALSE)
 	var/obj/structure/wild/W = climbed_tree
 	if (!W && !tree_climb_from)
@@ -295,6 +309,7 @@ var/global/list/tree_canopy_tops = list()
 
 // While looking into the distance from a tree, a movement key turns the
 // climber and swings the view that way instead of climbing down.
+/// Turns the view of a climber looking around in direction direct. Returns TRUE if it turned.
 /mob/living/human/proc/tree_look_turn(direct)
 	if (!climbed_tree || !looking)
 		return FALSE
@@ -316,12 +331,14 @@ var/global/list/tree_canopy_tops = list()
 	client.pixel_y = py
 	return TRUE
 
+/// Refreshes the line of sight of this climber's client.
 /mob/living/human/proc/tree_climb_refresh_sight()
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
 		client.los_dirty = TRUE
 		client.reconcile_geometric_los()
 
 // Once per Life tick while up a tree.
+/// Checks that this climber can still stay up the tree, and brings them down if not.
 /mob/living/human/proc/tree_climb_check()
 	var/obj/structure/wild/W = climbed_tree
 	if (QDELETED(W) || !isturf(loc) || W.loc != loc)
@@ -341,6 +358,7 @@ var/global/list/tree_canopy_tops = list()
 		tree_climb_check()
 
 // Grab intent, free hand: climb the tree, or climb down from your own tree.
+/// Climbs tree A when used on grab intent with an empty hand. Returns TRUE if a climb began.
 /mob/living/human/proc/grab_climb_tree(atom/A)
 	if (a_intent != I_GRAB || get_active_hand() || !tree_climbable(A))
 		return FALSE
@@ -376,6 +394,7 @@ var/global/list/tree_canopy_tops = list()
 	set src in view(1)
 	climb_tree_by(usr)
 
+/// Verb that climbs down from a tree, a vehicle top or an upper floor edge. Needs a free hand.
 /mob/living/human/verb/climb_down_tree_verb()
 	set name = "Climb Down"
 	set category = "IC"

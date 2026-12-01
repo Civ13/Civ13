@@ -12,6 +12,7 @@
 #define BRIDGE_SPAN_REMOVE_TIME 150
 
 // The bridge deck on T, or null.
+/// Returns the bridge deck on turf T, or null.
 /proc/bridge_deck_at(turf/T)
 	return T ? (locate(/obj/covers/bridge) in T) : null
 
@@ -71,6 +72,7 @@
 	return TRUE
 
 // Why the deck on T cannot be taken apart now, or null.
+/// Returns text explaining what blocks a bridge on turf T, or null when it is clear.
 /proc/bridge_clear_problem(turf/T)
 	if (!T)
 		return "The bridge is gone."
@@ -99,6 +101,7 @@
 				O.visible_message(SPAN_DANGER("\The [O] falls into the water!"))
 				qdel(O)
 
+/// Returns a bridge deck on turf T other than except, or null.
 /proc/bridge_deck_at_except(turf/T, obj/covers/bridge/except)
 	for (var/obj/covers/bridge/B in T)
 		if (B != except && !QDELETED(B))
@@ -175,6 +178,7 @@
 	return bridge_span_problem(T, user)
 
 // Why a span cannot go on T for user, or null.
+/// Returns text explaining why user cannot span a bridge onto turf T, or null when they can.
 /proc/bridge_span_problem(turf/T, mob/user)
 	if (!T || !user || get_dist(user, T) != 1 || !(get_dir(user, T) in cardinal) || T.z != user.z)
 		return "Face the water you want to bridge."

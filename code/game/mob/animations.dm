@@ -11,6 +11,7 @@ below 100 is not dizzy
 /mob/var/dizziness = FALSE//Carbon
 /mob/var/is_dizzy = FALSE
 
+/// Adds amount to a human's dizziness (capped at 1000) and starts the dizzy effect when high enough.
 /mob/proc/make_dizzy(var/amount)
 	if (!istype(src, /mob/living/human)) // for the moment, only humans get dizzy
 		return
@@ -29,6 +30,7 @@ dizzy process - wiggles the client's pixel offset over time
 spawned from make_dizzy(), will terminate automatically when dizziness gets <100
 note dizziness decrements automatically in the mob's Life() proc.
 */
+/// Loop that sways the client's view while dizziness stays above 100, then resets the offsets.
 /mob/living/proc/dizzy_process()
 	is_dizzy = TRUE
 	while (dizziness > 100)
@@ -46,6 +48,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 /// jitteriness - copy+paste of dizziness
 /mob/var/is_jittery = FALSE
 /mob/var/jitteriness = FALSE//Carbon
+/// Adds amount to a human's jitteriness (capped at 1000) and starts the jitter effect when high enough.
 /mob/proc/make_jittery(var/amount)
 	if (!istype(src, /mob/living/human)) // for the moment, only humans get dizzy
 		return
@@ -82,6 +85,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 /mob/var/is_floating = FALSE
 /mob/var/floatiness = FALSE
 
+/// Decides whether the mob should float, based on anchoring, buckling and nearby dense objects.
 /mob/proc/update_floating(var/dense_object=0)
 
 	if (anchored||buckled)
@@ -96,6 +100,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	make_floating(1)
 	return
 
+/// Turns floating on or off according to n, starting or stopping the animation as needed.
 /mob/proc/make_floating(var/n)
 	if (buckled)
 		if (is_floating)
@@ -108,6 +113,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	else if (!floatiness && is_floating)
 		stop_floating()
 
+/// Starts the looping up and down hover animation.
 /mob/proc/start_floating()
 
 	is_floating = TRUE
@@ -124,11 +130,13 @@ note dizziness decrements automatically in the mob's Life() proc.
 	animate(pixel_y = bottom, time = half_period, easing = SINE_EASING, loop = -1)						//down
 	animate(pixel_y = old_y, time = quarter_period, easing = SINE_EASING | EASE_IN, loop = -1)			//back
 
+/// Stops the hover animation and returns the mob to its resting vertical offset.
 /mob/proc/stop_floating()
 	animate(src, pixel_y = old_y, time = 5, easing = SINE_EASING | EASE_IN) //halt animation
 	//reset the pixel offsets to zero
 	is_floating = FALSE
 
+/// Plays a short lunge animation toward A to show an attack.
 /atom/movable/proc/do_attack_animation(atom/A)
 
 	var/pixel_x_diff = FALSE
@@ -165,6 +173,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 /atom/movable/proc/rest_pixel_x()
 	return initial(pixel_x)
 
+/// Returns the resting pixel_y offset of this movable.
 /atom/movable/proc/rest_pixel_y()
 	return initial(pixel_y)
 
@@ -210,6 +219,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 
 // Call-local visual companion to a stationary do_after. It owns images only;
 // movement, camera offsets, action admission and rewards remain with the caller.
+/// Creates a visual strike animation for tool working on target for duration, or returns null if not allowed.
 /mob/proc/prepare_resource_work_animation(obj/item/tool, atom/target, duration)
 	if (!may_do_after || !tool || !target || duration <= 0)
 		return null
@@ -249,9 +259,11 @@ note dizziness decrements automatically in the mob's Life() proc.
 	spawn(0)
 		animate_work_images()
 
+/// Returns TRUE while the actor, tool and target are all still in place and the work may keep animating.
 /datum/resource_work_animation/proc/valid(require_wait = TRUE)
 	return running && actor && !actor.gcDestroyed && !actor.gc_destroyed && !actor.stat && !actor.incapacitated() && actor.client == controller && (!controller || controller.mob == actor) && actor.loc == origin && actor.step_x == sx && actor.step_y == sy && tool && !tool.gcDestroyed && !tool.gc_destroyed && tool.loc == actor && (actor.l_hand == tool || actor.r_hand == tool) && (!active_tool || actor.get_active_hand() == tool) && target && !target.gcDestroyed && !target.gc_destroyed && target.loc == target_loc && world.time < expires && (!require_wait || !actor.may_do_after)
 
+/// Background loop that shows a tool strike every half second while the work stays valid.
 /datum/resource_work_animation/proc/animate_work_images()
 	try
 		// The caller immediately enters do_after without yielding. A rejected
@@ -270,6 +282,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 		throw animation_error
 	stop()
 
+/// Draws one tool strike image on the target and shows it to nearby viewers.
 /datum/resource_work_animation/proc/show_strike()
 	clear_strike()
 	strike = image(tool.icon, target, tool.icon_state, target.layer + 1)
@@ -311,6 +324,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 			C.images += strike
 	animate(strike, alpha = 175, pixel_x = 0, pixel_y = 0, pixel_z = 0, time = 3)
 
+/// Removes the strike images projected to clients through root presenters.
 /datum/resource_work_animation/proc/clear_projected_strikes()
 	for (var/client/C in projected_strikes)
 		var/image/I = projected_strikes[C]
@@ -321,6 +335,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	projected_strikes.Cut()
 	projection_owners.Cut()
 
+/// Removes the current strike image from every client viewing it.
 /datum/resource_work_animation/proc/clear_strike()
 	clear_projected_strikes()
 	for (var/client/C in viewing)
@@ -329,6 +344,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	strike = null
 	strike_appearance = null
 
+/// Ends the animation and releases all references it holds.
 /datum/resource_work_animation/proc/stop()
 	running = FALSE
 	clear_strike()
@@ -343,6 +359,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	stop()
 	return ..()
 
+/// Rotates the mob's facing through the compass directions for spintime, one turn every speed ticks.
 /mob/proc/spin(spintime, speed)
 	spawn()
 		var/D = dir

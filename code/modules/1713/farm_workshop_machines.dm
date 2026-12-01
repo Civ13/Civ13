@@ -39,6 +39,7 @@
 	return !QDELETED(src) && anchored && isturf(loc) && istype(H) && isturf(H.loc) && get_dist(src, H) <= 1
 
 // The free, fastened sewing machine next to H, or null.
+/// Returns a free sewing machine within reach of H that is ready for them, or null.
 /proc/sewing_machine_near(mob/living/human/H)
 	if (!istype(H) || !isturf(H.loc))
 		return null
@@ -48,6 +49,7 @@
 	return null
 
 // How long tailoring work of this (trade-scaled) delay takes for H right now.
+/// Returns the tailoring delay for H, shortened when a sewing machine is nearby.
 /proc/tailoring_machine_time(mob/living/human/H, delay)
 	if (sewing_machine_near(H))
 		return max(1, round(delay * SEWING_MACHINE_FACTOR))
@@ -55,6 +57,7 @@
 
 // Hook from /obj/item/tailoring_project/proc/wait_for_tailoring (dressmaking.dm):
 // waits out a tailoring step by hand, or at a sewing machine in a third of the time.
+/// Waits for user to finish a tailoring task on target, using a nearby sewing machine when available. Returns TRUE on completion.
 /proc/tailoring_machine_wait(mob/living/human/user, delay, atom/target)
 	var/obj/structure/workshop_machine/sewing_machine/M = sewing_machine_near(user)
 	if (!M)

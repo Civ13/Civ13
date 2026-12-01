@@ -24,6 +24,7 @@
 	var/tmp/fish_signs_next = 0
 
 // The sign to show on T just now, or null. Chance follows how full the ground is.
+/// Returns the fish sign icon state to show over turf T, or null for none.
 /proc/fish_sign_state(turf/T)
 	var/kind = fish_water_kind(T)
 	if (!kind || kind == FISH_WATER_FLOODED)
@@ -44,11 +45,13 @@
 		return pick("jump_a", "jump_b")
 	return pick("rise_a", "rise_b", "rise_c")
 
+/// Returns the image of a fish sign with icon state at turf T.
 /proc/fish_sign_image(turf/T, state)
 	var/image/I = image('icons/effects/fish_signs.dmi', T, state, state == "gulls" ? FISH_SIGN_GULL_LAYER : FISH_SIGN_LAYER)
 	I.mouse_opacity = 0
 	return I
 
+/// Refreshes the fish sign images shown to this client around their view.
 /client/proc/fish_signs_refresh()
 	if (world.time < fish_signs_next)
 		return

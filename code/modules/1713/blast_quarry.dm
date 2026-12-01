@@ -3,6 +3,7 @@
 #define QUARRY_BEDROCK_STOCK 20
 #define QUARRY_OUTPUT_STACKS 12
 
+/// Returns how hard this turf's rock is to blast. 0 by default.
 /turf/proc/quarry_hardness()
 	return 0
 
@@ -33,12 +34,14 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when a blast of charge_grade can open this underground turf as a quarry.
 /turf/proc/quarry_blast_eligible(charge_grade = 1)
 	var/hardness = quarry_hardness()
 	return charge_grade >= 1 && charge_grade >= hardness && istype(src, /turf/floor/dirt/underground) && !istype(src, /turf/floor/dirt/underground/empty) && (is_mineable || hardness) && !!density && !mining_in_progress && !pickaxe_mining_owner
 
 // Sparse, deterministic pockets on naturally formed dry rock. Remain clear of
 // the rim so region edge arrivals and ordinary access tunnels stay available.
+/// Returns the rock type of a quarry band at x, y for the given depth and vein strength, or null when none forms there.
 /proc/quarry_band_type(x, y, depth, vein)
 	if (depth < 1 || tutorial_region_here() || x <= 6 || y <= 6 || x > world.maxx - 6 || y > world.maxy - 6)
 		return null
@@ -47,6 +50,7 @@
 	return depth >= 3 ? /turf/floor/dirt/underground/quarry_hard/deep : /turf/floor/dirt/underground/quarry_hard
 
 // Change the terrain first, so a second blast cannot open the same stock.
+/// Opens this turf as a quarry of rock_type with the given stock, adding any ore found to rubble.
 /turf/proc/quarry_open(rock_type, stock, list/rubble = null)
 	var/tx = x
 	var/ty = y
@@ -65,6 +69,7 @@
 
 // At the map's real depth limit, break rock from under an exposed cave
 // floor, not another level. Do not run wall geology on a renewable site.
+/// Returns TRUE when turf T is the deepest diggable cave floor where bedrock can be broken.
 /proc/quarry_bedrock_floor(turf/floor/T)
 	if (!istype(T) || T.density || !T.is_diggable || T.is_mineable || !istype(get_area(T), /area/caribbean/void/caves))
 		return FALSE
@@ -77,6 +82,7 @@
 		return FALSE
 	return !(locate(/obj/structure) in T) && !(locate(/obj/covers) in T)
 
+/// Breaks bedrock on T into a stone quarry cluster when charge_grade is strong enough. Returns TRUE on success.
 /proc/quarry_bedrock_break(turf/T, charge_grade)
 	if (charge_grade < 2 || persistence_admission_blocked() || !quarry_bedrock_floor(T))
 		return FALSE
@@ -214,11 +220,13 @@
 	to_chat(user, SPAN_NOTICE("This quarried stone contains no recoverable ore. It can still be cut into bricks or crushed for sand."))
 
 // Machine recipes that take ordinary stone work with either provenance.
+/// Returns the item type the stone workshop treats item I as, grouping stone stacks together.
 /proc/stone_workshop_feed_type(obj/item/I)
 	return istype(I, /obj/item/stack/material/stone) ? /obj/item/stack/material/stone : I?.type
 
 // A blast already rolled the source tile's geology. Keep half of each multi-unit
 // ore find in mill feed, not in a second loot roll. Single-unit finds stay loose.
+/// Drops units of the ore path on this turf, or adds them to rubble when rubble is given.
 /turf/proc/quarry_drop_ore(path, units, list/rubble)
 	if (rubble && units > 1)
 		var/prefix = "/obj/item/stack/ore/"

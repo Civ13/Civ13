@@ -1,3 +1,4 @@
+/// Gives this human the verbs a nomad uses for factions.
 /mob/living/human/proc/make_nomad()
 	if (map.nomads)
 		verbs += /mob/living/human/proc/create_faction
@@ -19,6 +20,7 @@
 		verbs += /mob/living/human/proc/faction_island
 		verbs += /mob/living/human/proc/province_defence_window
 
+/// Gives this human the verbs used in civilization maps for factions.
 /mob/living/human/proc/make_nation()
 	if (map.civilizations)
 		verbs += /mob/living/human/proc/create_faction
@@ -41,6 +43,7 @@
 		verbs += /mob/living/human/proc/faction_island
 		verbs += /mob/living/human/proc/province_defence_window
 
+/// Gives this human the verbs a tribesman uses.
 /mob/living/human/proc/make_tribesman()
 	verbs += /mob/living/human/proc/transfer_faction
 	verbs += /mob/living/human/proc/become_leader
@@ -52,6 +55,7 @@
 	verbs += /mob/living/human/proc/create_company
 	verbs += /mob/living/human/proc/transfer_company_stock
 
+/// Gives this human the company verbs of a businessman.
 /mob/living/human/proc/make_businessman()
 	verbs += /mob/living/human/proc/create_company
 	verbs += /mob/living/human/proc/transfer_company_stock
@@ -63,6 +67,7 @@
 	. = ..()
 	restore_role_verbs()
 
+/// Gives back the role verbs this human's map and faction standing entitle them to.
 /mob/living/human/proc/restore_role_verbs()
 	if (!map)
 		return
@@ -110,6 +115,7 @@
 // The whole founding flow -- name, symbol drawing, and the founding itself --
 // happens in one Faction Creation window (see faction_creation.dm) instead
 // of the old chain of separate popup dialogs.
+/// Verb to create a new faction.
 /mob/living/human/proc/create_faction()
 	set name = "Create Faction"
 	set category = "Faction"
@@ -126,6 +132,7 @@
 	wizard.ui_interact(src)
 
 
+/// Verb to abandon your faction.
 /mob/living/human/proc/abandon_faction()
 	set name = "Abandon Faction"
 	set category = "Faction"
@@ -154,6 +161,7 @@
 // Leaving takes the character's whole house out (faction_houses.dm): each of
 // its characters leaves, and the house loses its roster place and starts the
 // 24-hour rejoin cooldown.
+/// Removes this human from their faction. Returns FALSE when they have none.
 /mob/living/human/proc/faction_leaving_proc()
 	if (civilization == null || civilization == "none")
 		return FALSE
@@ -167,6 +175,7 @@
 // This one character leaves its faction: the activity record, its rejoin
 // cooldown, the leader seat if it held it, its research appointment and every
 // privilege. The house's roster place is faction_house_move()'s to change.
+/// Makes this human leave their faction, optionally starting a rejoin cooldown. Returns FALSE when they have none.
 /mob/living/human/proc/faction_depart(cooldown = TRUE)
 	if (civilization == null || civilization == "none")
 		return FALSE
@@ -182,6 +191,7 @@
 	clear_faction_privileges()
 	return TRUE
 
+/// Verb for a faction leader to hand leadership to someone else.
 /mob/living/human/proc/transfer_faction()
 	set name = "Transfer Faction Leadership"
 	set category = "Faction"
@@ -217,6 +227,7 @@
 		return
 	visible_message("<big>[choice] is the new leader of [faction]!</big>")
 
+/// Verb to take over leadership of a faction that has none.
 /mob/living/human/proc/become_leader()
 	set name = "Become Faction Leader"
 	set category = "Faction"
@@ -240,6 +251,7 @@
 		return
 
 
+/// Verb for an officer to give a faction title to a member.
 /mob/living/human/proc/Add_Title()
 	set name = "Give Faction Title"
 	set category = "Officer"
@@ -306,6 +318,7 @@
 		to_chat(usr, SPAN_WARNING("You cannot give titles in this map."))
 		return
 
+/// Verb for an officer to remove a faction title from a member.
 /mob/living/human/proc/Remove_Title()
 	set name = "Remove Faction Title"
 	set category = "Officer"
@@ -520,6 +533,7 @@
 // for the whole load to finish instead of reading from a null list: that was a
 // "cannot read from list" runtime for every faction banner on each restart,
 // and the banner lost its symbol.
+/// Returns the banner data of faction, or null for none.
 /proc/faction_banner_civ_data(faction)
 	if (!faction || faction == "none")
 		return null
@@ -690,6 +704,7 @@
 	else
 		..()
 
+/// Verb to check the list of factions.
 /mob/proc/faction_list()
 	set name = "Check Faction List"
 	set category = "Faction"
@@ -712,6 +727,7 @@
 			counts[faction] += 1
 	return counts
 
+/// Shows this client the faction list window.
 /mob/proc/show_faction_list()
 	if (!client || !map || !map.civilizations)
 		return

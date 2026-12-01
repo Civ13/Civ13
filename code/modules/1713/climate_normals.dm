@@ -9,6 +9,7 @@
 
 // climate = list(cold-season mean, warm-season mean, daily swing)
 var/global/list/climate_normals = climate_normals_table()
+/// Returns the table of climate normals as cold, warm and daily swing temperatures per climate.
 /proc/climate_normals_table()
 	return list(
 	"temperate" = list(-2, 20, 10),
@@ -36,6 +37,7 @@ var/global/list/climate_daily_wave = list(
 
 // How far through the current season the world is, 0 to 1; mid-season when
 // seasons are off or no change is scheduled.
+/// Returns how far through the current season the world is, from 0 to 1.
 /proc/climate_season_fraction()
 	if (!map)
 		return 0.5
@@ -46,6 +48,7 @@ var/global/list/climate_daily_wave = list(
 
 // Where the year stands, in seasons from the start of spring (0 to 4), or
 // from the start of the wet season (0 to 2) on the wet and dry cycle.
+/// Returns the position in the year for season_name at the given fraction of the season.
 /proc/climate_year_position(season_name, fraction)
 	switch (season_name)
 		if (SEASON_SPRING)
@@ -66,6 +69,7 @@ var/global/list/climate_daily_wave = list(
 // Four seasons: warmest at mid-summer (1.5), coldest at mid-winter (3.5).
 // Wet and dry: the wet season is the cooler half and the dry season the
 // warmer, half the four-season range either side of the annual mean.
+/// Returns the mean temperature for climate at the given season and fraction of the season.
 /proc/climate_mean_at(climate, season_name, fraction = 0.5)
 	var/list/normal = climate_normals[climate]
 	if (!normal)
@@ -83,15 +87,18 @@ var/global/list/climate_daily_wave = list(
 	return middle + half_range * cos(90 * (at - 1.5))
 
 // The mean of a whole season, as the almanac prints it: its middle.
+/// Returns the mean temperature for climate in the middle of season_name.
 /proc/climate_season_mean(climate, season_name)
 	return round(climate_mean_at(climate, season_name, 0.5))
 
+/// Returns the daily temperature swing for climate.
 /proc/climate_daily_swing(climate)
 	var/list/normal = climate_normals[climate]
 	return normal ? normal[3] : CLIMATE_UNKNOWN_SWING
 
 // Degrees C the time of day adds to the mean. Cloud and rain keep the day's
 // heat in and the sun out, so a storm overhead leaves a third of the swing.
+/// Returns the temperature offset for climate at part_of_day, reduced when it is clouded.
 /proc/climate_daily_offset(climate, part_of_day, clouded = FALSE)
 	var/wave = climate_daily_wave[part_of_day]
 	if (!isnum(wave))
@@ -105,6 +112,7 @@ var/global/list/climate_daily_wave = list(
 // harder it falls, a blizzard brings air colder than the season, and a heat
 // system holds hot air over the land. Additive, so rain on freezing ground
 // cools it too instead of warming it.
+/// Returns the temperature offset at A caused by the current weather.
 /proc/climate_weather_offset(atom/A)
 	. = 0
 	switch (weather_at(A))
@@ -120,6 +128,7 @@ var/global/list/climate_daily_wave = list(
 		. += 6
 
 // The outdoor air at A from its climate, the season and the time of day.
+/// Returns the air temperature at A from its area's climate, the season, the time of day and weather.
 /proc/climate_air_temperature(atom/A, area/where)
 	var/climate = where ? where.climate : null
 	var/clouded = weather_intensity_at(A) > 0

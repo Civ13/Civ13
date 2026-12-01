@@ -145,12 +145,14 @@
 	qdel(src)
 	return S
 
+/// Returns the punch protection percentage of the gloves this mob wears.
 /mob/living/human/proc/punch_protection()
 	var/obj/item/clothing/gloves/G = gloves
 	return istype(G) ? G.get_punch_protection() : 0
 
 // Percent chance that a landed punch hurts the puncher's own hand. Skulls and
 // armour are hard; a heavier blow risks more.
+/// Returns the percent chance that a punch to zone with force against target_armor hurts this mob's hand.
 /mob/living/human/proc/punch_injury_chance(zone, force, target_armor)
 	var/chance = 4
 	if (zone in list("head", "mouth", "eyes"))
@@ -163,10 +165,12 @@
 	return max(0, chance)
 
 // Overridden by the probe so it decides each roll.
+/// Rolls a chance percent and returns TRUE on success.
 /mob/living/human/proc/punch_injury_roll(chance)
 	return prob(chance)
 
 // Called after a full-force punch lands. Returns TRUE if the hand was hurt.
+/// Rolls whether punching target in zone injures this mob's hand and applies the injury. Returns TRUE if it did.
 /mob/living/human/proc/punch_hurts_hand(atom/target, zone, force, target_armor = 0)
 	var/hand_zone = hand ? "l_hand" : "r_hand"
 	var/obj/item/organ/external/E = organs_by_name[hand_zone]

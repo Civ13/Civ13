@@ -30,6 +30,7 @@
 // platforms as they are built or load, so never saved.
 /turf/var/tmp/flood_raise = 0
 
+/// Recalculates how much a platform or barrier raises the ground on turf T against flooding.
 /proc/flood_raise_update(turf/T)
 	if (!istype(T))
 		return

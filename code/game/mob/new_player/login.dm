@@ -53,6 +53,7 @@
 		sleep(35)
 		updateTimeToStart()
 
+/// Updates the lobby display of the time until the round starts.
 /mob/new_player/proc/updateTimeToStart()
 	if(!client)
 		return

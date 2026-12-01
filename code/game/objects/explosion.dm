@@ -1,4 +1,5 @@
 
+/// Creates an explosion at epicenter with the given devastation, heavy, light and flash ranges, optionally logging it for admins and spreading to other levels.
 /proc/explosion(turf/epicenter, devastation_range, heavy_impact_range, light_impact_range, flash_range, adminlog = TRUE, z_transfer = UP|DOWN, is_rec = config.use_recursive_explosions, sound = "explosion", create_smoke = TRUE, datum/durable_nomads_event/event = null)
 /*
 	// TODO: splits explosions bigger than 5x5 into sub-explosions
@@ -36,6 +37,7 @@
 
 	return data
 
+/// Sets creatures on target on fire, burning them for damage, and creates a fire lasting duration seconds.
 /proc/ignite_turf(turf/target, duration, damage)
 	for (var/mob/living/HM in target)
 		HM.adjustBurnLoss(damage)
@@ -45,6 +47,7 @@
 	F.timer = duration * 10 // So it's in seconds
 	return
 
+/// Like ignite_turf, but the effects only happen with some chance.
 /proc/ignite_turf_lowchance(turf/target, duration, damage)
 	for (var/mob/living/HM in target)
 		HM.adjustBurnLoss(damage)

@@ -126,6 +126,7 @@
 	var/obj/item/organ/external/head/head_organ = H.get_organ("head")
 	return head_organ && !head_organ.is_stump()
 
+/// Returns the hair or facial hair style of H that can be dyed, or null when it cannot.
 /proc/hair_dye_style(mob/living/human/H, facial)
 	if (QDELETED(H) || !H.species || !H.body_build || (facial ? H.body_build.nofacialhair : H.body_build.nohair))
 		return null
@@ -135,9 +136,11 @@
 		return null
 	return style
 
+/// Returns the current hair or facial hair colour of H as a lowercase hex string.
 /proc/hair_dye_current(mob/living/human/H, facial)
 	return lowertext(facial ? rgb(H.r_facial, H.g_facial, H.b_facial) : rgb(H.r_hair, H.g_hair, H.b_hair))
 
+/// Returns TRUE when colour is a valid hex colour string that H may be dyed.
 /proc/hair_dye_allowed(mob/living/human/H, colour)
 	if (!istext(colour) || length(colour) != 7 || copytext(colour, 1, 2) != "#")
 		return FALSE

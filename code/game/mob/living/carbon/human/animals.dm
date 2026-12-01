@@ -1,6 +1,7 @@
 /mob/living/human
 	var/prev_tone = null
 
+/// Changes this human's body build to the animalistic form given by type, or back to the default human build.
 /mob/living/human/proc/handle_animalistic(var/type = "Default")
 	switch (type)
 		if ("Default")

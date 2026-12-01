@@ -19,6 +19,7 @@ var/global/list/round_voters = list() //Keeps track of the individuals voting fo
 /proc/persistence_round_active()
 	return (map && (map.persistence || map.perschadplus)) || (config && config.allowedgamemodes == "PERSISTENCE")
 
+/// Returns TRUE when a vote of vote_type must not be held because a persistent round or save is in progress.
 /proc/persistence_blocks_vote(var/vote_type, list/completion)
 	// A nonpersistent round can also be held by a mode-bound maintenance save.
 	if (persistence_mode_change_locked())
@@ -995,6 +996,7 @@ voteShowLeft(); votePaint();
 		usr.vote()
 
 
+/// Verb that opens the voting window.
 /mob/verb/vote()
 	set category = "OOC"
 	set name = "Vote"

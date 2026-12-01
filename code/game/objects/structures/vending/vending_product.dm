@@ -58,6 +58,7 @@
 	vending_machine = null
 	. = ..()
 
+/// Takes p_amount of this product out of the vending machine for user. Returns the item, or FALSE if unavailable.
 /datum/data/vending_product/proc/get_product(var/product_location, var/p_amount=1, var/mob/user)
 	if (istype(vending_machine, /obj/structure/vending/craftable))
 		// A rack row represents one physical object, even when that object is a

@@ -76,6 +76,7 @@
 
 // TRUE when a cart can roll onto T: no wall or dense structure, ignoring the
 // cart itself and the carriage it follows (and everything aboard it).
+/// Returns TRUE when a cart led by leader can enter turf T.
 /proc/cart_hitch_cell_clear(turf/T, obj/structure/closet/crate/cart/cart, atom/movable/leader)
 	if (!T || T.density)
 		return FALSE
@@ -226,12 +227,14 @@
 		set_dir(want)
 
 // How much a hitched cart slows the animal pulling it, in move delay.
+/// Returns the drag delay this animal adds for whatever it is hitched to.
 /mob/living/simple_animal/proc/hitch_drag()
 	// Drawing a train on rails (train_early.dm).
 	if (hitched_train && hitched_train.draft_animal == src)
 		return hitched_train.draft_drag(src)
 	return handcart_hitch_drag()
 
+/// Returns the drag delay for the handcart hitched to this animal, or 0 if none.
 /mob/living/simple_animal/proc/handcart_hitch_drag()
 	var/obj/structure/closet/crate/cart/cart = hitched_cart
 	if (!cart || QDELETED(cart) || cart.hitched_to != src)
@@ -239,6 +242,7 @@
 	return cart.drag_delay(src) / max(1, draft_animal_pull(src))
 
 // Player movement keeps its usual pace when no hand cart follows this mount.
+/// Returns the drag delay of the handcart hitched to the animal this human rides, or 0.
 /mob/living/human/proc/ridden_handcart_drag()
 	if (!riding || QDELETED(riding_mob) || riding_mob.rider != src)
 		return 0
@@ -260,6 +264,7 @@
 		if (WEST) return locate(x + 3, y, z)
 	return null
 
+/// Returns the pixel offset of a carriage hitch for the given direction.
 /proc/carriage_hitch_shift(way)
 	if (way == NORTH || way == SOUTH)
 		return list(world.icon_size / 2, 0)

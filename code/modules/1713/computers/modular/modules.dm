@@ -31,9 +31,11 @@
 	else if (tier > 1)
 		to_chat(user, "It is a tier [tier] part.")
 
+/// Returns chars as a size in kilobytes text.
 /proc/computer_kb_text(chars)
 	return "[round(chars / COMPUTER_CHARS_PER_KB, 0.1)] KB"
 
+/// Returns name cleaned up and shortened for use as a computer file name.
 /proc/computer_clean_file_name(name)
 	name = uppertext(trim(sanitize(copytext("[name]", 1, COMPUTER_FILE_NAME_MAX * 2), COMPUTER_FILE_NAME_MAX)))
 	return copytext(name, 1, COMPUTER_FILE_NAME_MAX + 1)

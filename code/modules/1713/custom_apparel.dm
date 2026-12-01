@@ -7,6 +7,7 @@
 // already recorded in that state: a dyed one has its dye layers or colour.
 // Called from /obj/item/clothing/after_load().
 // A white colour reads back as null at runtime and the hex case varies.
+/// Normalises a dye colour value to a lowercase text key, defaulting to white when empty.
 /proc/dye_color_key(value)
 	if (!value)
 		return "#ffffff"

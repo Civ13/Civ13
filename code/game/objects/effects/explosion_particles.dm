@@ -24,11 +24,13 @@
 	var/number = 10
 	var/turf/location
 
+/// Sets up the particle system to create n particles at loca.
 /datum/effect/system/expl_particles/proc/set_up(n = 10, loca)
 	number = n
 	if (istype(loca, /turf/)) location = loca
 	else location = get_turf(loca)
 
+/// Creates the explosion particles and sends them flying in random directions.
 /datum/effect/system/expl_particles/proc/start()
 	var/i = FALSE
 	for (i=0, i<number, i++)
@@ -59,10 +61,12 @@
 /datum/effect/system/explosion
 	var/turf/location
 
+/// Sets up the explosion effect at loca.
 /datum/effect/system/explosion/proc/set_up(loca)
 	if (istype(loca, /turf/)) location = loca
 	else location = get_turf(loca)
 
+/// Creates the explosion effect and its particles, with smoke when create_smoke is set.
 /datum/effect/system/explosion/proc/start(var/create_smoke)
 	new/obj/effect/explosion( location )
 	var/datum/effect/system/expl_particles/P = new/datum/effect/system/expl_particles()

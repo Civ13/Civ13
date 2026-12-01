@@ -22,6 +22,7 @@
 	if (user.fit_helmet_camera())
 		qdel(src)
 
+/// Fits a camera to the helmet this mob wears. Returns FALSE when they have no headgear.
 /mob/living/human/proc/fit_helmet_camera()
 	var/obj/item/clothing/head/H = head
 	if (!istype(H))
@@ -62,6 +63,7 @@
 	for (var/obj/item/tv_camera/helmet/C in contents)
 		to_chat(user, SPAN_NOTICE("A visible television camera is clipped to it. [C.enabled ? "Its red power light is on." : "It is switched off."]"))
 
+/// Returns TRUE when this mob's headgear has a helmet camera fitted.
 /mob/living/human/proc/has_helmet_camera()
 	var/obj/item/clothing/head/H = head
 	return istype(H) && H.helmet_camera_fitted
@@ -70,6 +72,7 @@
 // OVERWATCH LAPTOP: leaders watch their own people's helmet cameras.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns TRUE when H may use the overwatch console.
 /proc/can_use_overwatch(mob/living/human/H)
 	if (!istype(H) || H.stat != CONSCIOUS)
 		return FALSE
@@ -77,9 +80,11 @@
 		return H.original_job && (H.original_job.is_officer || H.original_job.is_commander || H.original_job.is_squad_leader)
 	return map && H.civilization && H.civilization != "none" && map.is_faction_leader(H, H.civilization)
 
+/// Returns TRUE when H is a living teammate with a helmet camera that viewer can watch.
 /proc/overwatch_feed_ok(mob/living/human/viewer, mob/living/human/H)
 	return istype(H) && H != viewer && H.stat != DEAD && H.has_helmet_camera() && same_side(viewer, H)
 
+/// Returns the helmet camera feeds viewer can watch.
 /proc/overwatch_feeds(mob/living/human/viewer)
 	var/list/out = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -181,6 +186,7 @@
 // feeds it, so it reloads twice as fast and its barrel heats half as fast.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns TRUE when A and B are allowed to crew a machine gun together.
 /proc/mg_crew_ok(mob/living/human/A, mob/living/human/B)
 	if (same_side(A, B))
 		return TRUE

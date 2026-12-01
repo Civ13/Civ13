@@ -41,6 +41,7 @@
 	color = "#2B1708"
 
 // Brew any coffee grounds in this holder with its water. Returns the coffee made.
+/// Brews coffee from the coffee grounds and water in this container. Returns the amount made, or 0 when it cannot.
 /datum/reagents/proc/brew_coffee()
 	var/grounds = get_reagent_amount("coffee_grounds")
 	var/water = get_reagent_amount("water")
@@ -56,6 +57,7 @@
 	return made
 
 // Tell the brewer when grounds were left over for want of water.
+/// Tells people near where that holder has finished brewing coffee when made is above zero.
 /proc/coffee_brew_notice(datum/reagents/holder, atom/where, made)
 	if (!holder || !where)
 		return
@@ -64,6 +66,7 @@
 	if (holder.get_reagent_amount("coffee_grounds") > 0)
 		where.visible_message(SPAN_NOTICE("Some coffee grounds are left in \the [holder.my_atom]: brew them with more water ([COFFEE_BREW_WATER] units for each unit of grounds)."))
 
+/// Gives M a small stamina boost from the coffee they drank, limited by their diet cap.
 /datum/reagent/drink/coffee/proc/coffee_perk(mob/living/human/M, removed)
 	if (!istype(M) || !islist(M.stats) || !islist(M.stats["stamina"]))
 		return

@@ -16,6 +16,7 @@
 
 /client/var/tmp/list/balloon_alert_recent = null
 
+/// Returns how long a balloon alert with the given text stays up, longer for longer text.
 /proc/balloon_alert_lifetime(text)
 	var/mult = 1
 	var/extra = length(text) - BALLOON_TEXT_CHAR_LIFETIME_INCREASE_MIN
@@ -24,6 +25,7 @@
 	return BALLOON_TEXT_SPAWN_TIME + BALLOON_TEXT_VISIBLE_TIME * mult + BALLOON_TEXT_FADE_TIME
 
 // Shows text over this atom to one viewer. Returns TRUE when it was shown.
+/// Shows a short floating text alert over this atom to viewer only. Returns FALSE when it cannot be shown.
 /atom/proc/balloon_alert(mob/viewer, text, text_color)
 	if (!viewer || !viewer.client || !text)
 		return FALSE
@@ -42,6 +44,7 @@
 
 // Shows text over this atom to every mob that can see it. self_message, if
 // given, is what this atom itself sees instead.
+/// Shows a floating text alert over this atom to nearby viewers, with a separate self_message for the source. Returns the number of viewers.
 /atom/proc/balloon_alert_to_viewers(message, self_message, max_distance = 7, list/ignored_mobs, text_color)
 	var/count = 0
 	for (var/mob/M in viewers(max_distance, get_turf(src)))
@@ -53,6 +56,7 @@
 			count++
 	return count
 
+/// Draws and animates a balloon alert image for client C above this atom, then removes it.
 /atom/proc/balloon_alert_perform(client/C, text, text_color)
 	set waitfor = FALSE
 	var/atom/anchor = src

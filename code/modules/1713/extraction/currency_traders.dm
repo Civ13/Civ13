@@ -25,10 +25,12 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 
 // Explicit allowlist: item type -> ISO 4217 code and face value of one item.
 // Stack count multiplies the face value; sprites never do.
+/// Returns the cached table of banknote item types with their currency and face value.
 /proc/extraction_currency_notes()
 	var/static/list/notes = currency_traders_notes_table()
 	return notes
 
+/// Builds the table of banknote item types with their currency and face value.
 /proc/currency_traders_notes_table()
 	return list(
 		/obj/item/stack/money/european/britpound = list("currency" = "GBP", "face" = 1),
@@ -46,16 +48,19 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		/obj/item/stack/money/european/euro200 = list("currency" = "EUR", "face" = 200),
 		/obj/item/stack/money/european/euro500 = list("currency" = "EUR", "face" = 500))
 
+/// Returns the display symbol for a currency code, or an empty string.
 /proc/extraction_currency_symbol(currency)
 	switch (currency)
 		if ("EUR") return "€"
 		if ("GBP") return "£"
 	return ""
 
+/// Returns a money amount as player facing text, such as credits or a currency symbol and number.
 /proc/extraction_money_text(currency, amount)
 	if (currency == "CR") return "[amount] credits"
 	return "[extraction_currency_symbol(currency)][amount]"
 
+/// Returns the total face value of note stack I, or 0 if it is not a banknote.
 /proc/extraction_note_face(obj/item/I)
 	if (!istype(I, /obj/item/stack)) return 0
 	var/list/spec = extraction_currency_notes()[I.type]
@@ -64,6 +69,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	return S.amount * spec["face"]
 
 // New note stacks worth exactly `total`, largest notes first, outside the world.
+/// Returns a list of banknote items totalling total in currency, or null when the total is invalid.
 /proc/extraction_make_notes(currency, total)
 	. = list()
 	if (!isnum(total) || total < 0 || total > EXTRACTION_TRADE_MAX_FACE || round(total) != total) return null
@@ -84,6 +90,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 
 // Which notes to hand over for `price`: smallest notes first, whole notes only.
 // Returns list("take" = list(note = count), "paid" = face, "change" = face) or null.
+/// Plans which banknote stacks to spend to pay price. Returns the plan, or null when it cannot be paid.
 /proc/extraction_payment_plan(list/notes, price)
 	if (!isnum(price) || price < 1 || price > EXTRACTION_TRADE_MAX_FACE || round(price) != price) return null
 	var/list/sorted = list()
@@ -108,6 +115,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	if (remaining > 0) return null
 	return list("take" = take, "paid" = price - remaining, "change" = -remaining)
 
+/// Converts a calendar date into a day count since 2000-01-01.
 /proc/extraction_fx_day(year, month, day)
 	// Days since 2000-01-01 in the proleptic Gregorian calendar.
 	if (month <= 2) year--
@@ -117,6 +125,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	var/doe = yoe * 365 + round(yoe / 4) - round(yoe / 100) + doy
 	return era * 146097 + doe - 719468 - 10957
 
+/// Returns today's day number used for exchange rates.
 /proc/extraction_fx_today()
 	return round(world.realtime / 864000)
 
@@ -254,10 +263,12 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 
 // Trader table. Prices are base values in game credits (= euros of base value);
 // the traders charge the converted amount rounded up, and pay rounded down.
+/// Returns the cached table of specialist traders.
 /proc/extraction_specialist_traders()
 	var/static/list/traders = currency_traders_traders_table()
 	return traders
 
+/// Builds the table of specialist traders with their stock, prices and accepted currencies.
 /proc/currency_traders_traders_table()
 	return list(
 		"armourer" = list("name" = "Armourer", "policy" = "armorer", "takes" = list("EUR"), "pays" = list("EUR"), "spread_bps" = 5000,
@@ -289,6 +300,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 			"stock" = list()))
 
 // Full-condition base value of one stock entry as the trader policy sees it.
+/// Creates the item described by a trader stock entry and returns it.
 /proc/extraction_trader_product(list/entry)
 	var/path = entry["type"]
 	var/obj/item/I = new path(null, entry["material"])
@@ -471,6 +483,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	return TRUE
 
 // Changes `amount` of `from` (EUR, GBP or game credits CR) into `target`, less the fee.
+/// Returns how much target currency amount of from currency buys, after the exchange fee. Returns 0 when invalid.
 /proc/extraction_exchange_amount(list/snapshot, amount, from, target)
 	if (from == target || !isnum(amount) || amount < 1 || amount > EXTRACTION_TRADE_MAX_FACE || round(amount) != amount) return 0
 	var/base = extraction_fx.to_base(snapshot, amount, from)

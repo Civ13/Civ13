@@ -37,6 +37,7 @@
 // ---------------------------------------------------------------- planning
 
 // Ground the character would not step onto on purpose.
+/// Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water or open air.
 /proc/click_route_hazard_turf(turf/T)
 	if (istype(T, /turf/floor/lava) || istype(T, /turf/floor/beach/water/deep))
 		return TRUE
@@ -49,6 +50,7 @@
 
 // Whether M could step from A onto the neighbouring tile B, by the rules
 // turf/Enter applies, without moving anything or bumping into it.
+/// Returns TRUE when mob M can step from turf A to adjacent turf B while following a click route.
 /proc/click_route_can_step(mob/living/M, turf/A, turf/B)
 	if (!A || !B || A.z != B.z || B.density)
 		return FALSE
@@ -75,6 +77,7 @@
 	return TRUE
 
 // The pace one flat step takes for M, in deciseconds, before the ground.
+/// Returns the base time one step takes for mob M, using their movement speed when human.
 /proc/click_route_base_step(mob/living/M)
 	if (ishuman(M))
 		var/mob/living/human/H = M
@@ -83,6 +86,7 @@
 	return max(1, M.movement_delay() + 1)
 
 // The extra time the ground of T adds to a step (Check Movement's ground parts).
+/// Returns the extra step cost of the ground on turf T for mob M.
 /proc/click_route_ground_cost(mob/living/M, turf/T)
 	. = 0
 	if (ishuman(M))
@@ -107,6 +111,7 @@
 			break
 
 // The time one step from A onto B takes, ground and hill included.
+/// Returns the total cost for mob M to step from turf A to B, scaled by terrain slope.
 /proc/click_route_step_cost(mob/living/M, turf/A, turf/B, base, ground)
 	var/cost = base + ground
 	var/levels = terrain_step_levels(A, B)
@@ -116,11 +121,13 @@
 		cost *= ROOT2_FAST
 	return cost
 
+/// Returns the estimated remaining cost between turfs A and B for route planning.
 /proc/click_route_heuristic(turf/A, turf/B, base)
 	var/dx = abs(A.x - B.x)
 	var/dy = abs(A.y - B.y)
 	return base * (max(dx, dy) + (ROOT2_FAST - 1) * min(dx, dy))
 
+/// Pushes turf T with priority f onto the planning heap.
 /proc/click_route_heap_push(list/heap, list/keys, turf/T, f)
 	heap += T
 	keys += f
@@ -133,6 +140,7 @@
 		keys.Swap(i, parent)
 		i = parent
 
+/// Pops and returns the lowest-priority turf from the planning heap.
 /proc/click_route_heap_pop(list/heap, list/keys)
 	. = heap[1]
 	var/last = heap.len
@@ -160,6 +168,7 @@
 // walk, next one first (empty when already there), or a text reason when
 // there is no route. When the goal itself cannot be stood on (a wall, a
 // table, deep water) the route ends on a tile next to it.
+/// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
 /proc/click_route_plan(mob/living/M, turf/start, turf/goal)
 	if (!M || !start || !goal)
 		return "there is nowhere to go"
@@ -267,10 +276,12 @@
 	last_health = M.health
 	near_hostiles = click_route_hostiles_near(M)
 
+/// Returns how many steps remain on this route.
 /datum/click_route/proc/left()
 	return max(0, path.len - index + 1)
 
 // Hostile animals close enough to be a danger.
+/// Returns the awake hostile animals near mob M.
 /proc/click_route_hostiles_near(mob/living/M)
 	. = list()
 	for (var/mob/living/simple_animal/A in range(CLICK_ROUTE_DANGER_RANGE, M))
@@ -278,6 +289,7 @@
 			. += A
 
 // Why the route must stop now, or null. Checked every CLICK_ROUTE_CHECK_EVERY.
+/// Returns text explaining why the walker should stop for safety, or null when it is safe to continue.
 /datum/click_route/proc/danger_reason()
 	var/mob/living/M = mover
 	if (M.stat != CONSCIOUS)
@@ -295,6 +307,7 @@
 	near_hostiles = now
 	return null
 
+/// Ends this route with the given reason and records whether the goal was reached.
 /datum/click_route/proc/finish(reason, reached = FALSE)
 	if (done)
 		return
@@ -315,6 +328,7 @@
 			to_chat(M, SPAN_WARNING("You stop: [reason]."))
 
 // The way ahead is blocked: plan again from here, a few times at most.
+/// Plans the route again after being blocked. Ends the route when too many replans were used.
 /datum/click_route/proc/replan(why)
 	if (++replans > CLICK_ROUTE_MAX_REPLANS)
 		finish(why)
@@ -331,6 +345,7 @@
 
 // Players: point the held-key axes at the next tile. Called by the
 // movementMachine before each held step and by every free-movement pulse.
+/// Moves the walker one step along the route, replanning or stopping when needed.
 /datum/click_route/proc/steer()
 	var/mob/living/M = mover
 	if (done || agent)
@@ -388,6 +403,7 @@
 
 // Agents: the direction of the next whole-tile step, or 0 when the route
 // ended (arrived or stopped; see result).
+/// Returns the next direction an automated agent should step along this route, or 0 when finished.
 /datum/click_route/proc/agent_next_dir()
 	var/mob/living/M = mover
 	if (done)
@@ -417,6 +433,7 @@
 /mob/var/tmp/click_route_last = null
 
 // Starts a player's route to A. Returns TRUE when the click was used.
+/// Starts walking to atom A by click route. Returns FALSE by default.
 /mob/proc/click_route_to(atom/A)
 	return FALSE
 
@@ -448,6 +465,7 @@
 	return TRUE
 
 // Why this character can't follow a route right now, or null.
+/// Returns text explaining why this mob cannot follow a click route, or null when it can.
 /mob/living/proc/click_route_refusal()
 	if (stat != CONSCIOUS || !canmove)
 		return "you can't move right now"
@@ -466,6 +484,7 @@
 	return null
 
 // Ends a route the character is following, if any.
+/// Cancels this mob's current click route, giving an optional reason.
 /mob/proc/click_route_cancel(reason = null)
 	if (click_route)
 		var/datum/click_route/R = click_route

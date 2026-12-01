@@ -3,6 +3,7 @@ var/const/GHOST_IMAGE_DARKNESS = TRUE
 var/const/GHOST_IMAGE_SIGHTLESS = 2
 var/const/GHOST_IMAGE_ALL = ~GHOST_IMAGE_NONE
 
+/// Refreshes the extra images of every ghost player.
 /proc/updateallghostimages()
 	for (var/mob/observer/ghost/O in player_list)
 		O.updateghostimages()

@@ -120,6 +120,7 @@
 /datum/house_plan/proc/level(s)
 	return s ? storeys[s] : cellar
 
+/// Returns TRUE when storey s and tile x, y lie inside the plan grid.
 /datum/house_plan/proc/in_grid(s, x, y)
 	return isnum(s) && isnum(x) && isnum(y) && s == round(s) && x == round(x) && y == round(y) && s >= 0 && s <= HOUSE_PLAN_STOREYS && x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE
 
@@ -130,6 +131,7 @@
 	var/list/L = level(s)
 	return L[HOUSE_AT(x, y)]
 
+/// Returns the floor key at storey s, x, y, or null when empty.
 /datum/house_plan/proc/floor_key(s, x, y)
 	var/text = cell(s, x, y)
 	if (!text)
@@ -137,6 +139,7 @@
 	text = copytext(text, 1, 2)
 	return text == "-" ? null : text
 
+/// Returns the building piece key at storey s, x, y, or null when empty.
 /datum/house_plan/proc/piece_key(s, x, y)
 	var/text = cell(s, x, y)
 	if (!text)
@@ -144,6 +147,7 @@
 	text = copytext(text, 2, 3)
 	return text == "-" ? null : text
 
+/// Returns the roof key at storey s, x, y, or null when empty.
 /datum/house_plan/proc/roof_key(s, x, y)
 	var/text = cell(s, x, y)
 	if (!text)
@@ -151,6 +155,7 @@
 	text = copytext(text, 3, 4)
 	return text == "-" ? null : text
 
+/// Returns TRUE when the tile has a roof.
 /datum/house_plan/proc/has_roof(s, x, y)
 	return !isnull(roof_key(s, x, y))
 
@@ -190,9 +195,11 @@
 /datum/house_plan/proc/set_floor(s, x, y, key)
 	return set_cell(s, x, y, key, piece_key(s, x, y), roof_key(s, x, y))
 
+/// Sets the building piece at storey s, x, y to key. Returns TRUE on success.
 /datum/house_plan/proc/set_piece(s, x, y, key)
 	return set_cell(s, x, y, floor_key(s, x, y), key, roof_key(s, x, y))
 
+/// Sets the roof at storey s, x, y to key. Returns TRUE on success.
 /datum/house_plan/proc/set_roof(s, x, y, key)
 	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key)
 
@@ -213,6 +220,7 @@
 				return s
 	return 0
 
+/// Returns how many tiles of the plan are drawn.
 /datum/house_plan/proc/tile_count()
 	. = 0
 	for (var/list/L in storeys + list(cellar))
@@ -313,6 +321,7 @@
 		return TRUE
 	return has_roof(s - 1, x, y) && !roof_fault(s - 1, x, y, founded)
 
+/// Returns TRUE when the tile at x, y has a foundation.
 /datum/house_plan/proc/founded_at(x, y)
 	var/key = floor_key(1, x, y)
 	var/list/F = key ? house_plan_floors()[key] : null
@@ -321,6 +330,7 @@
 // What a support at a tile stands on: list(storey, strength), or null when
 // it stands on nothing. founded reckons as if every ground-floor support had
 // a foundation.
+/// Returns the support available under tile s, x, y, or null when there is none.
 /datum/house_plan/proc/support_base(s, x, y, founded = FALSE)
 	if (s <= 1)
 		return list(0, (founded || founded_at(x, y)) ? HOUSE_PLAN_GROUND_STRENGTH : HOUSE_PLAN_SOFT_STOREYS)
@@ -395,6 +405,7 @@
 	. = roof_fault_of(s, x, y, founded)
 	memo[id] = . ? . : "ok"
 
+/// Returns the roof fault of the tile at s, x, y, or null when the roof is sound.
 /datum/house_plan/proc/roof_fault_of(s, x, y, founded)
 	var/list/info = slab_info(s, x, y, founded)
 	if (!info)
@@ -440,6 +451,7 @@
 
 // ---- Walking about ----
 
+/// Returns TRUE when the tile can be walked through, optionally treating shut doors as blocked.
 /datum/house_plan/proc/passable(s, x, y, doors_shut = FALSE)
 	var/list/P = piece_info(s, x, y)
 	if (!P)
@@ -537,6 +549,7 @@
 // its shafts, a tile at a time beside one already open, setting each support
 // as soon as its tile is open.
 
+/// Returns TRUE when the cellar is dug at x, y.
 /datum/house_plan/proc/dug(x, y)
 	return x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE && !isnull(cell(0, x, y))
 
@@ -545,6 +558,7 @@
 	var/list/P = piece_info(0, x, y)
 	return P && P["kind"] == "ladder"
 
+/// Returns TRUE when the cellar tile at x, y has mine support.
 /datum/house_plan/proc/mine_support(x, y)
 	var/list/P = piece_info(0, x, y)
 	return P && P["mine"]
@@ -674,6 +688,7 @@
 	for (var/material in .)
 		.[material] = CEILING(.[material], 1)
 
+/// Returns the materials the plan needs as readable text.
 /datum/house_plan/proc/materials_text()
 	var/list/M = materials()
 	var/list/words = list()
@@ -681,6 +696,7 @@
 		words += "[M[material]] [material]"
 	return words.len ? english_list(words) : "nothing"
 
+/// Returns the building parts the plan needs as readable text.
 /datum/house_plan/proc/parts_text()
 	var/list/P = parts()
 	var/list/words = list()
@@ -694,17 +710,21 @@
 		return "[n] [name]"
 	return "[n] [name]s"
 
+/// Returns the list of design problems found in this plan.
 /datum/house_plan/proc/problems()
 	return design_errors("house_plan", src)
 
+/// Returns the full design check report for this plan.
 /datum/house_plan/proc/check_design()
 	return design_report("house_plan", src)
 
+/// Returns the readable name of storey s, such as cellar or ground floor.
 /proc/house_plan_storey_name(s)
 	if (!s)
 		return "cellar"
 	return s == 1 ? "ground floor" : "[building_storey_name(s)] storey"
 
+/// Returns a readable HTML summary of the plan.
 /datum/house_plan/proc/summary_text()
 	var/list/lines = list()
 	var/top = top_storey()
@@ -741,6 +761,7 @@
 			length_kept++
 	return trim(jointext(kept, ""))
 
+/// Returns the note written at storey s, x, y, or null when none.
 /datum/house_plan/proc/note_at(s, x, y)
 	for (var/list/N in notes)
 		if (N[1] == s && N[2] == x && N[3] == y)
@@ -769,6 +790,7 @@
 
 // ---- Design codes ----
 
+/// Returns text cleaned up for use as a plan name, or house when it is empty.
 /proc/house_plan_clean_name(text)
 	if (!istext(text))
 		return "house"
@@ -776,6 +798,7 @@
 	text = trim(sanitize(copytext(text, 1, HOUSE_PLAN_NAME_MAX + 1)))
 	return length(text) ? text : "house"
 
+/// Returns the plan encoded as a shareable design code.
 /datum/house_plan/proc/to_code()
 	var/list/runs = list()
 	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
@@ -796,6 +819,7 @@
 		pinned += "[N[1]],[N[2]],[N[3]],[replacetext(N[4], " ", "_")]"
 	return "C13HOUSE/1/[replacetext(house_plan_clean_name(name), " ", "_")]/[jointext(runs, ";")]/[jointext(pinned, ";")]"
 
+/// Returns a plan decoded from code, or null when the code is not valid.
 /proc/house_plan_from_code(code)
 	var/list/F = design_code_fields(code, "HOUSE", DESIGN_CODE_HOUSE_MAX)
 	if (!F || F.len != 3)
@@ -841,6 +865,7 @@
 // Draws rows of keys on storey s with its top left tile at west, north. Each
 // tile is three characters, floor piece roof, tiles split by spaces; "..."
 // leaves a tile as it is.
+/// Draws text rows onto storey s starting at the west and north corner.
 /datum/house_plan/proc/draw_rows(s, west, north, list/rows)
 	for (var/r = 1, r <= rows.len, r++)
 		var/list/tiles = splittext(rows[r], " ")

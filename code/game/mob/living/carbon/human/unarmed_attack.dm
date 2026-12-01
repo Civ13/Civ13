@@ -17,12 +17,14 @@ var/global/list/sparring_attack_cache = list()
 	var/eye_attack_text = "fingers" // We put this here because if we were to initialize the variable as "fingers" in unarmed_attack/punch, it would turn into unarmed_attack/stomp, if the target is laying. So we define it here and over-write it on other things such as unarmed_attack/claws.
 	var/eye_attack_text_victim = "digits" // Same here, default for HUMANS. (ONLY used if the species can kill-grab and its probably from when there used to be more species and races that were removed from "AVAbattlegrounds"), shouldn't be a problem for GORILLAS.
 
+/// Returns the sparring version of this attack, creating it on first use.
 /datum/unarmed_attack/proc/get_sparring_variant()
 	if (sparring_variant_type)
 		if (!sparring_attack_cache[sparring_variant_type])
 			sparring_attack_cache[sparring_variant_type] = new sparring_variant_type()
 		return sparring_attack_cache[sparring_variant_type]
 
+/// Returns TRUE when user can use this attack on target in zone, which needs a working hand.
 /datum/unarmed_attack/proc/is_usable(var/mob/living/human/user, var/mob/living/human/target, var/zone)
 	if (user.restrained())
 		return FALSE
@@ -38,9 +40,11 @@ var/global/list/sparring_attack_cache = list()
 
 	return FALSE
 
+/// Returns the damage this attack does.
 /datum/unarmed_attack/proc/get_unarmed_damage()
 	return damage
 
+/// Applies the extra effects of a hit on target such as stuns, based on armor, attack_damage and zone.
 /datum/unarmed_attack/proc/apply_effects(var/mob/living/human/user,var/mob/living/human/target,var/armor,var/attack_damage,var/zone)
 
 	if (target.stat == DEAD)
@@ -100,11 +104,13 @@ var/global/list/sparring_attack_cache = list()
 			target.visible_message("<span class='danger'>[target] has been weakened!</span>")
 		target.apply_effect(3, WEAKEN, armor)
 
+/// Shows the message and sound of user hitting target in zone.
 /datum/unarmed_attack/proc/show_attack(var/mob/living/human/user, var/mob/living/human/target, var/zone, var/attack_damage)
 	var/obj/item/organ/external/affecting = target.get_organ(zone)
 	user.visible_message("<span class='warning'>[user] [pick(attack_verb)] [target] in the [affecting.name]!</span>")
 	playsound(user.loc, attack_sound, 25, TRUE, -1)
 
+/// Makes user press into the eyes of target, damaging them.
 /datum/unarmed_attack/proc/handle_eye_attack(var/mob/living/human/user, var/mob/living/human/target)
 	var/obj/item/organ/eyes/eyes = target.internal_organs_by_name["eyes"]
 	eyes.take_damage(rand(3,4), TRUE) // Roughly 4 eye_attacks to radial blind.

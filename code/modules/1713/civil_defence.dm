@@ -357,6 +357,7 @@ var/global/list/civil_defence_filters
 	return null
 
 // Moves M (and what M pulls) through the hatch from piece P. TRUE when moved.
+/// Moves mob M through shelter hatch P to the level above or below. Returns TRUE when it moved.
 /proc/shelter_hatch_pass(mob/M, obj/structure/multiz/P)
 	if (!M || !P)
 		return FALSE
@@ -619,6 +620,7 @@ var/global/list/civil_defence_filters
 
 // TRUE when T closes a room's air: a wall, a window, or a shut blast door or
 // fire door. Ordinary doors are not airtight.
+/// Returns TRUE when turf T is sealed against outside air for civil defence purposes.
 /proc/civil_defence_turf_seals(turf/T)
 	if (!T || T.density)
 		return TRUE
@@ -637,6 +639,7 @@ var/global/list/civil_defence_filters
 
 // TRUE when A stands in a room an air filter keeps clean. Hooked from fallout
 // (handle_mutations_and_radiation) and radiation_pulse.
+/// Returns TRUE when the air at A is protected by civil defence filters.
 /proc/civil_defence_air_clean(atom/A)
 	if (!civil_defence_filters || !civil_defence_filters.len)
 		return FALSE
@@ -650,6 +653,7 @@ var/global/list/civil_defence_filters
 
 // TRUE when holder R belongs to a chemical gas cloud and target breathes
 // filtered air. Hooked from /datum/reagents/splash_mob().
+/// Returns TRUE when filtered air stops chemical smoke in reagents R from reaching target.
 /proc/civil_defence_gas_blocked(datum/reagents/R, mob/target)
 	if (!R || !istype(R.my_atom, /obj/effect/effect/smoke/chem))
 		return FALSE
@@ -746,6 +750,7 @@ var/global/list/civil_defence_filters
 	new /obj/item/weapon/reagent_containers/food/drinks/can/water(src)
 
 // TRUE when food in A keeps: A is a sealed ration box. Hooked from food_decay().
+/// Returns TRUE when A is a civil defence ration pack that is still sealed.
 /proc/civil_defence_rations_keep(atom/A)
 	var/obj/item/civil_defence_rations/R = A
 	return istype(R) && R.sealed

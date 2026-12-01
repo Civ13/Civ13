@@ -681,6 +681,7 @@ lighting determines lighting capturing (optional), suppress_errors suppresses er
 */
 
 
+/// Adds image to this atom's overlays, replacing any existing copy of it.
 /atom/proc/add_overlay(image)
 	var/list/new_overlays = overlays.Copy()
 	new_overlays -= image

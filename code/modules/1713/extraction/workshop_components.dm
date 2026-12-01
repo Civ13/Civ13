@@ -38,6 +38,7 @@
 		if (key == "wheel") return TRUE
 		return ..()
 
+/// Returns TRUE when a wheel component record is well formed.
 /proc/extraction_wheel_record_valid(list/record)
 	if (!islist(record) || record.len != 4 || !istext(record["id"]) || !length(record["id"]) || length(record["id"]) > 80 || !(record["broken"] in list(FALSE, TRUE)) || !(record["reversed"] in list(FALSE, TRUE))) return FALSE
 	var/datum/extraction_vehicle_codec/C = new

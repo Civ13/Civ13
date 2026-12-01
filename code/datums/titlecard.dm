@@ -8,6 +8,7 @@ var/global/pregameHTML = null
 	var/pixelated = TRUE
 
 
+/// Builds the HTML page shown in the pregame lobby.
 /datum/titlecard/proc/set_pregame_html()
 	var/html = {"<!doctype html><html><head>
 	<title>Civilization 13 - Pregame</title>
@@ -78,6 +79,7 @@ var/global/pregameHTML = null
 		if (C && isnewplayer(C.mob))
 			C.load_pregame()
 	#endif
+/// Shows the pregame lobby page to this client.
 /client/proc/load_pregame()
 	#ifdef OPENDREAM
 	if (!pregameHTML || !src) return
@@ -88,6 +90,7 @@ var/global/pregameHTML = null
 		var/mob/new_player/new_player = src.mob
 		new_player.pregameBrowserLoaded = TRUE
 	#endif
+/// Hides the pregame lobby page from this client.
 /client/proc/unload_pregame()
 	show_browse(src, "", "window=pregameBrowser")
 	winshow(src, "pregameBrowser", FALSE)

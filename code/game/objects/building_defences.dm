@@ -10,6 +10,7 @@
 /// Chance in 100 that a shot through a pillar's tile is stopped by the pillar.
 #define PILLAR_SHOT_BLOCK 30
 
+/// Returns TRUE when mover may pass pillar structure S towards target.
 /proc/pillar_can_pass(obj/structure/S, atom/movable/mover, turf/target)
 	if (!S.density)
 		return TRUE
@@ -143,6 +144,7 @@
 #define PILLAR_DISMANTLE_WOOD 40
 #define PILLAR_DISMANTLE_STONE 80
 
+/// Returns TRUE when W is a hammer that user can use to dismantle support structure S.
 /proc/pillar_dismantle_tool(obj/structure/S, obj/item/W, mob/user)
 	if (!is_tool(W, TOOL_HAMMER) || !user || user.a_intent == I_HARM)
 		return FALSE
