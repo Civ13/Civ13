@@ -166,6 +166,7 @@ var/global/list/barracks_factions = null
 	if (ismob(A) && state)
 		close_behind()
 
+/// Closes the door shortly after use if nobody is standing in it.
 /obj/structure/simple_door/key_door/faction_door/barracks/proc/close_behind()
 	set waitfor = FALSE
 	sleep(10)
@@ -196,6 +197,7 @@ var/global/list/barracks_factions = null
 		var/role = barracks_faction_of(user)
 		to_chat(user, SPAN_NOTICE(role ? "You are on the roster as [role]." : "You are not on the roster."))
 
+/// Returns text listing the members of each faction role.
 /obj/structure/barracks/faction_roster/proc/roster_text()
 	var/list/lines = list()
 	for (var/role in list(BARRACKS_RED, BARRACKS_BLUE, BARRACKS_COORDINATOR))
@@ -247,6 +249,7 @@ var/global/list/barracks_factions = null
 			log_admin("[key_name(user)] cleared the Red and Blue Barracks faction rosters.")
 			to_chat(user, SPAN_NOTICE("Red and Blue are cleared; coordinators stay."))
 
+/// Asks user which online player to add to role on the roster.
 /obj/structure/barracks/faction_roster/proc/add_member(mob/user, role)
 	var/list/names = list("Cancel")
 	for (var/client/C in clients)
@@ -319,6 +322,7 @@ var/global/list/barracks_orders = null
 	desc = "The coordinators' orders for the Blue faction."
 	faction = BARRACKS_BLUE
 
+/// Returns the key for this board's faction, or the shared programme key.
 /obj/structure/barracks/orders_board/proc/board_key()
 	return faction ? faction : "programme"
 
@@ -373,9 +377,11 @@ var/global/list/barracks_orders = null
 	..()
 	to_chat(user, SPAN_NOTICE("Click it to have a [model_name] built in the bay to its northeast. The bay must be empty."))
 
+/// Returns the block of turfs making up the vehicle bay.
 /obj/structure/barracks/vehicle_bay/proc/bay_turfs()
 	return block(locate(x + 1, y + 1, z), locate(min(world.maxx, x + size), min(world.maxy, y + size), z))
 
+/// Returns TRUE when the bay has no dense turfs, vehicle parts, engines or living things.
 /obj/structure/barracks/vehicle_bay/proc/bay_clear()
 	for (var/turf/T in bay_turfs())
 		if (T.density)
@@ -401,6 +407,7 @@ var/global/list/barracks_orders = null
 	build(user)
 	user.visible_message(SPAN_NOTICE("[user] calls a [model_name] up in the bay."), SPAN_NOTICE("A [model_name] is being rolled into the bay."))
 
+/// Spawns the bay's vehicle and gives user its matching key.
 /obj/structure/barracks/vehicle_bay/proc/build(mob/user)
 	var/obj/effects/premadevehicles/PV = new model(get_turf(src))
 	PV.doorcode = rand(1000, 9999)

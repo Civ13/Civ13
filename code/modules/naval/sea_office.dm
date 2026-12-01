@@ -84,9 +84,11 @@
 	var/site_name = ""
 	var/done = 0
 
+/// Returns the open sea site this contract concerns.
 /obj/craft_contract/sea/proc/site()
 	return open_sea_site(site_id)
 
+/// Returns the short text describing the job's site.
 /obj/craft_contract/sea/proc/job_text()
 	return "A job at [site_name]."
 
@@ -127,6 +129,7 @@
 
 // ---------------------------------------------------------------- the board
 
+/// Returns the contracts held by this office, optionally filtered by state and taker party.
 /obj/structure/sea_office/proc/contracts(with_state = null, party = null)
 	. = list()
 	for (var/obj/craft_contract/sea/C in contents)
@@ -136,6 +139,7 @@
 			continue
 		. += C
 
+/// Returns the contract for the given site id, or null.
 /obj/structure/sea_office/proc/contract_for(site_id)
 	for (var/obj/craft_contract/sea/C in contents)
 		if (C.site_id == site_id)
@@ -143,6 +147,7 @@
 	return null
 
 // Offers one contract for a site. Returns it, or null when the site has one.
+/// Posts a contract for sea site S on the board. Returns the contract or null.
 /obj/structure/sea_office/proc/offer(datum/chart_site/sea/S)
 	var/datum/chart/open_sea/chart = open_sea_chart()
 	if (!S || !chart || !chart.home || contract_for(S.id))
@@ -169,6 +174,7 @@
 	return C
 
 // Fills the free places on the board. Returns how many contracts were added.
+/// Tops up the office's board when due or when force is set. Returns the number added.
 /obj/structure/sea_office/proc/fill(force = FALSE)
 	. = 0
 	if (!npc_jobs_enabled)
@@ -200,6 +206,7 @@
 			return C
 	return null
 
+/// Returns the board text listing the office's contracts.
 /obj/structure/sea_office/proc/board_text()
 	var/list/all = contracts()
 	if (!all.len)
@@ -222,6 +229,7 @@
 	return FALSE
 
 // Pays every finished survey of this character's party. Returns how many.
+/// Pays H's party for finished surveys. Returns the number reported.
 /obj/structure/sea_office/proc/report(mob/living/human/H)
 	. = 0
 	var/party = party_train_party_of(H)
@@ -241,6 +249,7 @@
 		.++
 
 // Takes in one crate for each salvage contract of this character's party.
+/// Accepts H's party's salvage crates near the office and pays out. Returns the number handed in.
 /obj/structure/sea_office/proc/hand_in(mob/living/human/H)
 	. = 0
 	var/party = party_train_party_of(H)
@@ -267,6 +276,7 @@
 		.++
 
 // A crew gives a contract up: it goes back on offer.
+/// Lets H's party give up taken contract V, reopening it. Returns TRUE on success.
 /obj/structure/sea_office/proc/give_up(mob/living/human/H, obj/craft_contract/sea/V)
 	if (!istype(V) || V.loc != src || V.state != CONTRACT_TAKEN || V.taker_party != party_train_party_of(H))
 		return FALSE
@@ -277,6 +287,7 @@
 	V.done = 0
 	return TRUE
 
+/// Returns an assoc list of numbered contract descriptions to contracts for a menu.
 /obj/structure/sea_office/proc/choices(list/from)
 	. = list()
 	var/n = 0

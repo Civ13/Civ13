@@ -294,6 +294,7 @@
 		return
 	window_lob_release(I, ground, target, direction, current_path, landing && prob(accuracy), via_window)
 
+/// Starts throwing this item through opening for H along path, recording the lob in its flight. Returns FALSE if the throw did not start.
 /obj/item/proc/start_window_lob(mob/living/human/H, turf/opening, direction, list/path, can_enter, via_window = TRUE)
 	var/list/previous = throw_flight_token
 	throw_at(opening, length(path) + 1, max(1, throw_speed - 1), H)
@@ -309,6 +310,7 @@
 	throw_flight_token["window_lob_next_tick"] = world.time + 2
 	return TRUE
 
+/// Advances a window lob flight, hopping the item through the opening when it arrives.
 /obj/item/proc/window_lob_hop(list/flight)
 	if (!flight || throw_flight_token != flight)
 		return

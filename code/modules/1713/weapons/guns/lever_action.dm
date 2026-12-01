@@ -86,6 +86,7 @@
 		spawn (1)
 			new/obj/effect/effect/smoke/chem(get_step(src, dir))
 
+/// Cycles the lever of the gun for M, ejecting the casing and chambering the next one.
 /obj/item/weapon/gun/projectile/leveraction/proc/pump(mob/M as mob)
 	playsound(M, cocked_sound, 60, TRUE)
 	if (!chambered)

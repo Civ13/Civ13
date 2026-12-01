@@ -446,16 +446,20 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 // ---- The sheet ----
 
+/// Returns the vehicle design stored on this sheet, or null if it is blank.
 /obj/item/ship_draught/proc/vehicle_draught()
 	return draught_code ? vehicle_draught_from_code(draught_code) : null
 
+/// Returns TRUE when the sheet holds a car design.
 /obj/item/ship_draught/proc/vehicle_draught_kind()
 	return draught_code && design_code_kind(draught_code) == "CAR"
 
+/// Stores design D on the sheet and renames the sheet after it.
 /obj/item/ship_draught/proc/take_vehicle(datum/vehicle_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "vehicle sheet ([D.name])" : initial(name)
 
+/// Shows H a menu to draw on, export or import the sheet's vehicle design D.
 /obj/item/ship_draught/proc/vehicle_sheet_menu(mob/living/human/H, datum/vehicle_draught/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")
@@ -471,6 +475,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	// Saved: the design code of the vehicle sheet clipped to this axis.
 	var/vehicle_sheet_code = null
 
+/// Returns the design clipped to this vehicle frame, or null if none.
 /obj/structure/vehicleparts/axis/proc/clipped_sheet()
 	return vehicle_sheet_code ? vehicle_draught_from_code(vehicle_sheet_code) : null
 
@@ -481,6 +486,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		return
 	return ..()
 
+/// Clips sheet S to this unassembled vehicle for H. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/proc/clip_sheet(obj/item/ship_draught/S, mob/living/human/H)
 	if (components.len)
 		to_chat(H, SPAN_WARNING("\The [src] is assembled already. Take it apart first to build it again from a sheet."))
@@ -613,6 +619,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return result[2]
 
 // The facing the clipped sheet fits best, for the assembly menu.
+/// Returns the facing that the clipped sheet expects the vehicle to have, or null if no sheet is clipped.
 /obj/structure/vehicleparts/axis/proc/sheet_facing()
 	var/datum/vehicle_draught/D = clipped_sheet()
 	if (!D)
@@ -708,6 +715,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	return null
 
 // "Draw its lines" at the axis: a blank sheet in hand becomes its sheet.
+/// Has H draw this vehicle's lines onto a blank sheet of paper they hold.
 /obj/structure/vehicleparts/axis/proc/draw_vehicle_lines(mob/living/human/H)
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))

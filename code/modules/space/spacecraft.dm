@@ -453,6 +453,7 @@ var/global/list/spacecraft_helms = list()
 		ship = null
 	return ..()
 
+/// Deletes the helm's ship craft and chart token, if any.
 /obj/structure/chart_helm/orbit/proc/drop_ship()
 	if (ship)
 		qdel(ship)
@@ -495,10 +496,12 @@ var/global/list/spacecraft_helms = list()
 	fault = B.fault
 	return ship
 
+/// Returns TRUE when the ship is in the open lanes between places.
 /obj/structure/chart_helm/orbit/proc/in_lanes()
 	return orbit_plane_owner(z) == SPACECRAFT_LANES
 
 // The token of the place her hull lies off, or null in the lanes.
+/// Returns the chart place the ship lies at, or null when it is not on a turf or has no chart.
 /obj/structure/chart_helm/orbit/proc/lies_at()
 	var/datum/chart/orbit/C = orbit_chart()
 	if (!C || !isturf(loc))
@@ -531,12 +534,14 @@ var/global/list/spacecraft_helms = list()
 		token.stopping = FALSE
 		token.on_course = FALSE
 
+/// Sends text to the ship's crew if the ship exists.
 /obj/structure/chart_helm/orbit/proc/tell_crew(text)
 	if (ship && !QDELETED(ship))
 		ship.crew_message(text)
 
 // Takes her from the place she lies off into the lanes. Returns null when
 // she is there (or was already), else why she cannot leave.
+/// Tries to send the ship into the lanes. Returns a refusal text, or null when it can depart.
 /obj/structure/chart_helm/orbit/proc/depart()
 	var/datum/craft/S = helm_craft()
 	if (!S)
@@ -567,6 +572,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // The place her token has reached, or null.
+/// Returns the station token within arrival range of the ship's token, or null if none.
 /obj/structure/chart_helm/orbit/proc/landfall()
 	var/datum/chart/orbit/C = orbit_chart()
 	if (!C || !token)
@@ -577,6 +583,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // The level a place on the chart is, or 0.
+/// Returns the orbit plane level of place, or 0 when it has none.
 /obj/structure/chart_helm/orbit/proc/level_of(datum/chart_token/station/place)
 	if (!place)
 		return 0
@@ -587,6 +594,7 @@ var/global/list/spacecraft_helms = list()
 
 // Her token has reached the end of its course: she closes the place there.
 // TRUE when she lies off it.
+/// Brings the ship out of the lanes at the place it is near. Returns TRUE on success, FALSE otherwise.
 /obj/structure/chart_helm/orbit/proc/arrive()
 	var/datum/craft/S = helm_craft()
 	if (!S || !token || !in_lanes())
@@ -624,6 +632,7 @@ var/global/list/spacecraft_helms = list()
 
 // ---- Thrusters ----
 
+/// Returns the reason the ship cannot fire thrusters now, or null when it can.
 /obj/structure/chart_helm/orbit/proc/thrust_refusal()
 	var/datum/craft/S = helm_craft()
 	if (!S)
@@ -641,6 +650,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // Starts her moving up to tiles in a direction. Returns null or why not.
+/// Starts thrusting the ship in direction for tiles steps. Returns a refusal text, or null when begun.
 /obj/structure/chart_helm/orbit/proc/thrust(direction, tiles)
 	. = thrust_refusal()
 	if (.)
@@ -653,6 +663,7 @@ var/global/list/spacecraft_helms = list()
 	return null
 
 // One tile on her thrusters. TRUE when she moved.
+/// Moves the ship one tile along its thrust direction, using propellant. Returns FALSE when it cannot move.
 /obj/structure/chart_helm/orbit/proc/thrust_one()
 	var/datum/craft/S = helm_craft()
 	var/datum/craft_body/turfs/spacecraft/B = S ? S.body : null
@@ -741,6 +752,7 @@ var/global/list/spacecraft_helms = list()
 		return
 	tell_crew(SPAN_NOTICE("[H] fires the [ship ? ship.name : "ship"]'s thrusters."))
 
+/// Renames the ship, its hull and its chart token to new_name.
 /obj/structure/chart_helm/orbit/proc/set_ship_name(new_name)
 	ship_name = new_name
 	if (!helm_craft())

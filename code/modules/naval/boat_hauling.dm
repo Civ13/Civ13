@@ -33,6 +33,7 @@
 	value = 3
 
 // BOAT_HAUL_LIGHT or BOAT_HAUL_HEAVY for a boat, 0 for any other vehicle.
+/// Returns how heavy the boat is to drag over land, or 0 if it does not need hauling.
 /obj/structure/vehicle/proc/haul_class()
 	return takes_water() ? BOAT_HAUL_HEAVY : 0
 
@@ -42,10 +43,12 @@
 /obj/structure/vehicle/raft/dugout/outrigger/haul_class()
 	return BOAT_HAUL_HEAVY
 
+/// Returns TRUE when the boat is on open water.
 /obj/structure/vehicle/proc/afloat()
 	return is_open_water(loc)
 
 // People beside her, other than whoever drags, fit to lend a hand.
+/// Returns the number of standing humans beside the boat, other than puller, who can help drag it.
 /obj/structure/vehicle/proc/haul_helpers(mob/puller)
 	. = 0
 	for (var/mob/living/human/H in range(1, src))
@@ -64,6 +67,7 @@
 	return hands == 1 ? BOAT_DRAG_LIGHT : BOAT_DRAG_HEAVY
 
 // A loaded boat can be towed only if the whole step stays afloat.
+/// Returns the reason the boat cannot be hauled to destination (it is loaded), or null if it can.
 /obj/structure/vehicle/proc/haul_refusal(atom/destination = loc)
 	if (!haul_class() || (afloat() && is_open_water(destination)))
 		return null
@@ -106,6 +110,7 @@
 		if (puller)
 			to_chat(puller, SPAN_NOTICE("\The [src] floats off her rollers."))
 
+/// Takes the log rollers out from under the boat and drops them at T.
 /obj/structure/vehicle/proc/shed_rollers(turf/T)
 	if (!on_rollers)
 		return
@@ -115,6 +120,7 @@
 
 // The rollers show under her. A canoe's sheet is drawn a tile down and left
 // of where she stands, so they are shifted back onto her tile.
+/// Updates the boat's rollers image to match whether it is on rollers.
 /obj/structure/vehicle/proc/dress_rollers()
 	if (roller_image)
 		underlays -= roller_image
@@ -126,6 +132,7 @@
 		underlays += roller_image
 
 // Rollers used on a beached, empty boat go under her. TRUE when the click is done with.
+/// Puts rollers R under the boat for user. Returns TRUE when handled, even if it was refused.
 /obj/structure/vehicle/proc/take_rollers(obj/item/boat_rollers/R, mob/user)
 	if (!istype(R) || !haul_class())
 		return FALSE
@@ -147,6 +154,7 @@
 		to_chat(user, SPAN_NOTICE("\The [src] sits on her rollers. Drag her where you want her."))
 	return TRUE
 
+/// Has H pull the rollers out from under the boat.
 /obj/structure/vehicle/proc/take_out_rollers(mob/living/human/H)
 	if (!istype(H) || H.stat || H.restrained() || get_dist(H, src) > 1)
 		return
@@ -170,6 +178,7 @@
 	take_out_rollers(usr)
 
 // What a look tells about getting her to the water.
+/// Returns text describing how hard the boat is to drag, or null if it floats or needs no hauling.
 /obj/structure/vehicle/proc/haul_text()
 	if (!haul_class() || afloat())
 		return null

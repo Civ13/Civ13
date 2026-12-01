@@ -8,6 +8,7 @@
 				AO.trigger(trigger_type)
 				AO.update_aiming_deferred()
 
+/// Fires the aimed weapon at the target when the permission perm has been violated.
 /obj/aiming_overlay/proc/trigger(var/perm)
 	if (!owner || !aiming_with || !aiming_at || !locked)
 		return

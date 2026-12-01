@@ -53,6 +53,7 @@
 	..()
 	to_chat(user, "There is enough left for about [uses] seal[uses == 1 ? "" : "s"].")
 
+/// Uses up one use of the sealing wax, telling user when it runs out.
 /obj/item/sealing_wax/proc/use_one(mob/user)
 	uses--
 	if (uses > 0)
@@ -72,6 +73,7 @@
 			return W
 	return null
 
+/// Returns TRUE when this stamp is a wax seal. FALSE by default.
 /obj/item/weapon/stamp/proc/is_wax_seal()
 	return FALSE
 
@@ -121,6 +123,7 @@
 	return TRUE
 
 // Beeswax worked with pitch from a tar kiln.
+/// Makes sealing wax from pitch in container G for user. Returns TRUE when handled.
 /obj/item/weapon/beeswax/proc/make_sealing_wax(obj/item/weapon/reagent_containers/glass/G, mob/user)
 	if (!G.reagents || G.reagents.get_reagent_amount("pitch") < SEALING_WAX_PITCH)
 		to_chat(user, SPAN_NOTICE("You need at least [SEALING_WAX_PITCH] units of pitch in \the [G] to make sealing wax."))

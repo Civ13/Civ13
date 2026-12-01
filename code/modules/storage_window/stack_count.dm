@@ -67,9 +67,11 @@ var/global/list/stack_count_badges = list()
 	return key == "slot_count_badge" || key == "vis_contents" || ..()
 
 // How many things this one item stands for. 0 or 1 shows no number.
+/// Returns the count to show on the item's slot badge. Returns 0 by default.
 /obj/item/proc/slot_count()
 	return 0
 
+/// Returns TRUE when the slot badge should show as full. Returns FALSE by default.
 /obj/item/proc/slot_count_full()
 	return FALSE
 
@@ -88,6 +90,7 @@ var/global/list/stack_count_badges = list()
 
 // Show, change or take away this item's number to match where it is and how
 // many it holds. Cheap when nothing changed.
+/// Adds, removes or refreshes the stack count badge on the item depending on where it is held.
 /obj/item/proc/update_slot_count()
 	var/atom/movable/stack_count_badge/want = null
 	if (loc && !isturf(loc) && !QDELETED(src))

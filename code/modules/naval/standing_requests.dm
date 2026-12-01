@@ -72,24 +72,28 @@
 /obj/standing_request/ex_act(severity)
 	return
 
+/// Returns the storage object holding delivered goods, creating it when needed.
 /obj/standing_request/proc/store()
 	var/obj/standing_request_store/S = locate() in contents
 	if (!S)
 		S = new(src)
 	return S
 
+/// Returns the payment stack held by this request, or null.
 /obj/standing_request/proc/pay_stack()
 	for (var/obj/item/stack/S in contents)
 		return S
 	return null
 
 // The container a fuel request fills.
+/// Returns the container holding delivered fuel, or null.
 /obj/standing_request/proc/fuel_container()
 	var/obj/standing_request_store/S = store()
 	for (var/obj/item/weapon/reagent_containers/C in S.contents)
 		return C
 	return null
 
+/// Returns the amount of the wanted good received so far.
 /obj/standing_request/proc/received()
 	if (standing_request_is_fuel(good))
 		var/obj/item/weapon/reagent_containers/C = fuel_container()
@@ -99,6 +103,7 @@
 		n += S.amount
 	return n
 
+/// Returns the text describing the request, what is wanted and the payment.
 /obj/standing_request/proc/describe()
 	. = "[asked] [standing_request_good_name(good)] wanted by [party_train_party_name(poster_party)]"
 	. += wanted > 0 ? ": [wanted] still wanted" : ": filled"
@@ -114,6 +119,7 @@
 
 // What a delivery of amount is paid: the share that brings the paid total
 // to pay_total * delivered / asked, so the shares add up to the whole stack.
+/// Returns the payment owed for delivering amount more of the good.
 /obj/standing_request/proc/share_for(amount)
 	if (!pay_total || asked <= 0)
 		return 0
@@ -134,6 +140,7 @@
 
 // Hands goods in from I. Returns what was accepted (0 when nothing was).
 // The goods move into the store; the pay share goes to H.
+/// Fills the request from item I held by H. Returns the amount taken.
 /obj/standing_request/proc/fill(mob/living/human/H, obj/item/I)
 	if (wanted <= 0 || !istype(H) || !I)
 		return 0
@@ -188,6 +195,7 @@
 
 // Everything in the store goes to H. A fuel request's container goes with it
 // only once the request has ended, since it holds what is still to come.
+/// Hands the delivered goods to H. Returns the number of items given.
 /obj/standing_request/proc/collect(mob/living/human/H, ending = FALSE)
 	var/turf/T = get_turf(H)
 	if (!T)
@@ -202,6 +210,7 @@
 	return n
 
 // The poster ends the request: the goods and the pay left come back.
+/// Withdraws the request for H, giving back goods and payment, and deletes it.
 /obj/standing_request/proc/withdraw(mob/living/human/H)
 	collect(H, TRUE)
 	var/obj/item/stack/P = pay_stack()
@@ -211,6 +220,7 @@
 	qdel(src)
 
 // A depot that is destroyed leaves every request's goods and pay on the ground.
+/// Spills the goods and payment onto turf T.
 /obj/standing_request/proc/spill(turf/T)
 	if (!T)
 		return
@@ -222,18 +232,21 @@
 
 // ---------- At the depot ----------
 
+/// Returns the standing requests on this depot, optionally only those of the given party.
 /obj/structure/berth/quay/depot/proc/standing_requests(party = null)
 	. = list()
 	for (var/obj/standing_request/R in contents)
 		if (!party || R.poster_party == party)
 			. += R
 
+/// Spills and deletes every standing request on the depot.
 /obj/structure/berth/quay/depot/proc/spill_standing_requests()
 	var/turf/T = get_turf(src)
 	for (var/obj/standing_request/R in contents)
 		R.spill(T)
 		qdel(R)
 
+/// Returns the board text listing the depot's standing requests.
 /obj/structure/berth/quay/depot/proc/standing_requests_text()
 	var/list/lines = list()
 	for (var/obj/standing_request/R in standing_requests())
@@ -241,6 +254,7 @@
 	return lines.len ? jointext(lines, "<br>") : "No standing requests are posted here."
 
 // Why H may not post a request here now, or null.
+/// Returns why H cannot post a standing request here, or null.
 /obj/structure/berth/quay/depot/proc/standing_request_refusal(mob/living/human/H)
 	var/party = party_train_party_of(H)
 	if (!party)
@@ -255,6 +269,7 @@
 
 // Posts a request. pay is a stack H holds (or null); container is the empty
 // container a fuel request fills. Returns the request or null.
+/// Posts a standing request for amount of the good key from H. Returns the request or null.
 /obj/structure/berth/quay/depot/proc/post_standing_request(mob/living/human/H, key, amount, obj/item/stack/pay = null, obj/item/weapon/reagent_containers/container = null)
 	if (!istype(H) || standing_request_refusal(H) || !(key in standing_request_goods()))
 		return null
@@ -283,6 +298,7 @@
 	log_game("[key_name(H)] posted a standing request for [amount] [key] at the freight depot at [x],[y],[z] (pay [R.pay_total]).")
 	return R
 
+/// Opens the standing requests menu for H.
 /obj/structure/berth/quay/depot/proc/standing_requests_menu(mob/living/human/H)
 	var/party = party_train_party_of(H)
 	var/list/options = list("Post a request")

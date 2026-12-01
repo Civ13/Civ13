@@ -52,6 +52,7 @@ var/global/list/sub_designer_sprites = list(
 	sheet = null
 	return ..()
 
+/// Opens the submarine designer window for H on this sheet, replacing any earlier one.
 /obj/item/ship_draught/proc/open_sub_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))

@@ -38,16 +38,20 @@
 		return TRUE
 	return map.ID in silk_lands()
 
+/// Returns TRUE when this is a healthy mulberry tree that can be picked for silkworm leaves.
 /obj/structure/wild/tree/live_tree/proc/mulberry_tree()
 	return type == /obj/structure/wild/tree/live_tree && health > 0 && radiation < 15 && mulberries_here()
 
 // The waits and the egg roll, as procs so a test fixture can stand in for them.
+/// Waits for H to finish picking leaves from the tree. Returns TRUE if not interrupted.
 /obj/structure/wild/tree/live_tree/proc/silk_pick_wait(mob/living/human/H)
 	return do_after(H, SILK_PICK_TIME, src)
 
+/// Rolls the chance of finding silkworm eggs.
 /obj/structure/wild/tree/live_tree/proc/silk_egg_roll()
 	return prob(SILK_EGG_CHANCE)
 
+/// Waits for H to finish reeling the cocoons. Returns TRUE if not interrupted.
 /obj/item/stack/silk_cocoons/proc/silk_reel_wait(mob/living/human/H)
 	return do_after(H, SILK_REEL_TIME, src)
 
@@ -114,6 +118,7 @@
 		return
 	return ..()
 
+/// Reels the cocoons into silk using water in container RG for H. Returns TRUE on success.
 /obj/item/stack/silk_cocoons/proc/silk_reel(obj/item/weapon/reagent_containers/RG, mob/living/human/H)
 	if (!RG.is_open_container() || !RG.reagents)
 		to_chat(H, SPAN_WARNING("Open \the [RG] first."))
@@ -263,6 +268,7 @@
 		return
 	return ..()
 
+/// Starts rearing silkworms in the tray when it holds eggs and enough leaves. Returns TRUE when started.
 /obj/structure/silkworm_tray/proc/silk_try_start(mob/user)
 	if (!eggs || leaves < SILK_TRAY_LEAVES || rear_left > 0)
 		return FALSE
@@ -274,6 +280,7 @@
 	addtimer(CALLBACK(src, PROC_REF(rear_tick)), SILK_REAR_STEP)
 	return TRUE
 
+/// Advances the tray's silkworm rearing by one step.
 /obj/structure/silkworm_tray/proc/rear_tick()
 	if (QDELETED(src) || rear_left <= 0)
 		return

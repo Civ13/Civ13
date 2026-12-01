@@ -209,6 +209,7 @@ var/global/list/field_activity_caps = null
 	H.field_last_patient = who
 	return note_field_work(H, "diagnosis")
 
+/// Returns the list of valid field experiment ids this book has recorded.
 /obj/item/weapon/book/proc/field_work_list()
 	var/list/result = list()
 	if (istext(research_fieldwork) && length(research_fieldwork))
@@ -217,10 +218,12 @@ var/global/list/field_activity_caps = null
 				result |= id
 	return result
 
+/// Returns TRUE when this book has recorded the field experiment experiment_id.
 /obj/item/weapon/book/proc/has_field_work(experiment_id)
 	return experiment_id in field_work_list()
 
 // Writes one experiment into the book. Returns the points added, or 0.
+/// Records the field experiment experiment_id in this book and adds its share of research work. Returns the points gained, or 0.
 /obj/item/weapon/book/proc/record_field_work(experiment_id, mob/living/human/contributor = null)
 	var/list/E = field_experiments[experiment_id]
 	if (!E || has_field_work(experiment_id) || has_research_chapter(E[FIELD_EXP_NODE]))
@@ -236,6 +239,7 @@ var/global/list/field_activity_caps = null
 	return points
 
 // A finished chapter no longer needs its field work remembered.
+/// Removes this book's recorded field work for the experiments tied to node_id.
 /obj/item/weapon/book/proc/clear_field_work(node_id)
 	var/list/kept = list()
 	for (var/id in field_work_list())
@@ -246,6 +250,7 @@ var/global/list/field_activity_caps = null
 
 // Each bench tick: anyone standing at the bench with enough experience has it
 // written into the book. No scholarship is needed to report what you did.
+/// Credits any completed field work from people at the bench into the placed book. Returns TRUE when anything was credited.
 /obj/structure/research_bench/proc/credit_field_work()
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
@@ -281,6 +286,7 @@ var/global/list/field_activity_caps = null
 
 // Rows for the research windows: each experiment, whether the book has it,
 // and how far the viewer's own experience goes.
+/// Builds the interface rows describing node_id's field experiments and their status for H.
 /obj/structure/research_bench/proc/field_work_rows(mob/living/human/H, node_id)
 	var/list/rows = list()
 	if (!book_mode())

@@ -40,6 +40,7 @@
 	return V
 
 // Called from the vomit's attackby(): TRUE when the click took a sample.
+/// Scoops a stomach sample from the vomit into the empty open container W held by user. Returns TRUE on success.
 /obj/effect/decal/cleanable/vomit/proc/take_stomach_sample(obj/item/W, mob/user)
 	if (!istype(W, /obj/item/weapon/reagent_containers/glass) || istype(W, /obj/item/weapon/reagent_containers/glass/extraction_kit))
 		return FALSE
@@ -75,6 +76,7 @@
 	lines += worms ? "Illness confirmed: intestinal worms." : "No worms found."
 	return "<b>Stomach test</b>: sample from [donor]<br>[jointext(lines, "<br>")]"
 
+/// Prints a stomach test report from the centrifuge contents. Returns the paper, or null if there is nothing to report.
 /obj/structure/centrifuge/proc/print_stomach_report()
 	var/text = stomach_lab_report(reagents)
 	if (!text)

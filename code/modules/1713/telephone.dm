@@ -95,6 +95,7 @@ var/list/global/phone_numbers = list()
 	if (phonenumber == 0)
 		new_phonenumber()
 
+/// Gives the telephone a new unused four-digit phone number.
 /obj/item/weapon/telephone/proc/new_phonenumber()
 	var/tempnum = 0
 	tempnum = rand(1000,9999)
@@ -107,6 +108,7 @@ var/list/global/phone_numbers = list()
 		desc = "Used to communicate with other telephones. Number: [phonenumber]."
 		return
 
+/// Starts the phone ringing for the call from origin and rings it a few times.
 /obj/item/weapon/telephone/proc/ringproc(var/origin,var/obj/item/weapon/telephone/ocall)
 	ringing = TRUE
 	ringingnum = origin
@@ -132,6 +134,7 @@ var/list/global/phone_numbers = list()
 		if (!connected)
 			origincall = null
 	return
+/// Plays one ring for the call from origin, showing the caller's contact name if known.
 /obj/item/weapon/telephone/proc/ring(var/origin = null)
 	var/orname = "Unknown"
 	if (origin)
@@ -147,6 +150,7 @@ var/list/global/phone_numbers = list()
 	else
 		return
 
+/// Relays what speaker says to the humans who can hear this telephone. Ignores emotes.
 /obj/item/weapon/telephone/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
 
 	// ignore emotes.

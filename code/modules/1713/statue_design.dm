@@ -64,6 +64,7 @@
 	var/statue_author = null
 
 // Asked once, right after the statue is carved (stack.dm).
+/// Lets user choose the pose, clothing and other design details of the statue.
 /obj/structure/religious/statue/proc/statue_design(mob/user)
 	if (!user)
 		return
@@ -104,6 +105,7 @@
 	update_icon()
 
 // Called by update_icon (religious.dm): a posed figure draws from the pose art.
+/// Switches the statue to its pose icon. Returns FALSE when the statue is just standing and uses the default icon.
 /obj/structure/religious/statue/proc/statue_pose_icon()
 	if (!statue_pose_known(statue_pose) || statue_pose == "standing")
 		icon = initial(icon)
@@ -150,6 +152,7 @@
 	color = M ? M.icon_colour : null
 
 // Asked once, right after the figurine is carved (stack.dm).
+/// Sets the figurine's material and, if user is given, lets them choose its pose and name.
 /obj/item/statue_figurine/proc/figurine_design(mob/user, material)
 	if (istext(material) && get_material_by_name(material))
 		figurine_material = material

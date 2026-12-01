@@ -134,6 +134,7 @@
 /var/global/datum/topic_state/wiremod_circuit/wiremod_circuit_state = new()
 
 // The one question every way into the editor asks.
+/// Returns TRUE when user can interactively edit the circuit.
 /obj/item/integrated_circuit/proc/can_be_edited_by(mob/user)
 	return user && wiremod_circuit_state.can_use_topic(src, user) == STATUS_INTERACTIVE
 
@@ -142,6 +143,7 @@
 		return
 	open_tgui(user, ui_key, "wiremod_circuit.tmpl", name, 760, 700, circuit_editor_data(), ui, force_open, wiremod_circuit_state, keep_interaction = TRUE)
 
+/// Returns the data list the circuit editor interface needs, including components and variables.
 /obj/item/integrated_circuit/proc/circuit_editor_data()
 	var/list/component_data = list()
 	var/list/variable_data = list()
@@ -178,6 +180,7 @@
 // spammed remote, a delay loop) would otherwise send the whole editor each
 // time. A refresh that comes too soon is held back by a timer, never dropped,
 // so the editor always ends on the final state.
+/// Schedules a refresh of open editor windows, rate limited.
 /obj/item/integrated_circuit/proc/refresh_editor()
 	if(editor_refresh_timer || QDELETED(src))
 		return
@@ -188,6 +191,7 @@
 
 // Only a refresh that reached an open editor starts the interval, so a circuit
 // nobody is looking at never holds a timer.
+/// Refreshes open editor windows now and starts the refresh interval.
 /obj/item/integrated_circuit/proc/refresh_editor_now()
 	editor_refresh_timer = null
 	if(GLOB.nanomanager?.update_uis(src))
@@ -198,6 +202,7 @@
 // refuses any other action or field and any value that is not text or a number;
 // everything else about a value is untrusted and is checked by the handler.
 // A handler is named act_<action> and takes (list/params, mob/user).
+/// Returns the table mapping editor action names to their handler procs and parameters.
 /obj/item/integrated_circuit/proc/ui_action_table()
 	var/static/list/table = list(
 		"print_component" = list(PROC_REF(act_print_component), "component_to_print", "rel_x", "rel_y"),
@@ -236,12 +241,14 @@
 	return TRUE
 
 // The attached component a request names by its circuit_id, or null.
+/// Returns the component matching an editor id value, or null.
 /obj/item/integrated_circuit/proc/ui_component(value)
 	var/id = wiremod_action_index(value, last_component_id)
 	return id ? component_by_id(id) : null
 
 // The port a request names by its component's circuit_id and its own position
 // on that component, or null.
+/// Returns the port of an editor component given by index, from its outputs when is_output is set, or null.
 /obj/item/integrated_circuit/proc/ui_port(component_value, port_value, is_output = FALSE)
 	var/obj/item/circuit_component/component = ui_component(component_value)
 	if(!component)
@@ -252,6 +259,7 @@
 
 // The circuit variable a request names, or null. Only text is a name: a number
 // would index the list by position instead.
+/// Returns the circuit variable with the given name, or null.
 /obj/item/integrated_circuit/proc/ui_variable(value)
 	if(!istext(value) || !(value in circuit_variables))
 		return null
@@ -261,6 +269,7 @@
 // caller chooses the type; nothing a window sends reaches `new`. A component
 // made here is marked printed, so removing it deletes it: the editor cannot be
 // used to produce items.
+/// Creates and attaches a new component of typepath at the editor position. Returns it, or null at the limit.
 /obj/item/integrated_circuit/proc/ui_new_component(typepath, list/params, mob/user)
 	if(length(attached_components) >= CIRCUIT_MAX_COMPONENTS)
 		to_chat(user, "<span class='warning'>The circuit is at its component limit.</span>")
@@ -274,6 +283,7 @@
 	new_component.rel_y = wiremod_ui_coordinate(params["rel_y"], new_component.rel_y)
 	return new_component
 
+/// Editor action: prints a new component of the requested available type.
 /obj/item/integrated_circuit/proc/act_print_component(list/params, mob/user)
 	var/typepath
 	if(istext(params["component_to_print"]))
@@ -286,15 +296,18 @@
 		return
 	ui_new_component(typepath, params, user)
 
+/// Editor action: detaches the chosen component.
 /obj/item/integrated_circuit/proc/act_detach_component(list/params, mob/user)
 	detach_component(ui_component(params["component_id"]), user)
 
+/// Editor action: moves a component to new editor coordinates.
 /obj/item/integrated_circuit/proc/act_set_component_coordinates(list/params, mob/user)
 	var/obj/item/circuit_component/component = ui_component(params["component_id"])
 	if(component)
 		component.rel_x = wiremod_ui_coordinate(params["rel_x"], component.rel_x)
 		component.rel_y = wiremod_ui_coordinate(params["rel_y"], component.rel_y)
 
+/// Editor action: connects an output port to an input port.
 /obj/item/integrated_circuit/proc/act_add_connection(list/params, mob/user)
 	var/datum/port/input/input_port = ui_port(params["input_component_id"], params["input_port_id"])
 	var/datum/port/output/output_port = ui_port(params["output_component_id"], params["output_port_id"], TRUE)
@@ -303,6 +316,7 @@
 	if(input_port.connected_output != output_port && !input_port.connect(output_port))
 		to_chat(user, "<span class='warning'>Those circuit ports cannot be connected.</span>")
 
+/// Editor action: removes the connection at a port.
 /obj/item/integrated_circuit/proc/act_remove_connection(list/params, mob/user)
 	if(wiremod_ui_flag(params["is_input"]))
 		var/datum/port/input/input_port = ui_port(params["component_id"], params["port_id"])
@@ -311,6 +325,7 @@
 		var/datum/port/output/output_port = ui_port(params["component_id"], params["port_id"], TRUE)
 		output_port?.disconnect_all()
 
+/// Editor action: sets or fires the input of a component port.
 /obj/item/integrated_circuit/proc/act_set_component_input(list/params, mob/user)
 	var/datum/port/input/input_port = ui_port(params["component_id"], params["port_id"])
 	if(!input_port)
@@ -333,6 +348,7 @@
 // else in hand. tgstation marks a thing with a multitool first; this is the
 // Civ13 equivalent. A request never names the thing, so a player can only mark
 // what they hold or themselves.
+/// Returns the item user is holding other than the circuit, or user if nothing else is held.
 /obj/item/integrated_circuit/proc/marked_entity(mob/user)
 	var/obj/item/own = istype(loc, /obj/item/circuit_shell) ? loc : src
 	for(var/obj/item/held in list(user.get_active_hand(), user.get_inactive_hand()))
@@ -342,6 +358,7 @@
 
 // Sets an unwired input whose datatype takes one to what the player marks.
 // Marking the thing an input already holds clears the input.
+/// Sets or clears the entity marked by user on an input port.
 /obj/item/integrated_circuit/proc/mark_input(datum/port/input/input_port, mob/user)
 	if(!input_port.datatype_handler.takes_marked_entity)
 		to_chat(user, "<span class='warning'>That input does not take an entity.</span>")
@@ -359,6 +376,7 @@
 
 // Sets an unwired input from what a player typed. The port's datatype reads the
 // text; a value it cannot read is refused with that datatype's message.
+/// Parses and sets a typed input value on a port. Returns FALSE when invalid.
 /obj/item/integrated_circuit/proc/set_manual_input(datum/port/input/input_port, manual_value, mob/user)
 	if(!isnum(manual_value) && !istext(manual_value))
 		return FALSE
@@ -372,22 +390,27 @@
 	input_port.set_input(parsed_value)
 	return TRUE
 
+/// Editor action: tells user the current value of an output port.
 /obj/item/integrated_circuit/proc/act_get_component_value(list/params, mob/user)
 	var/datum/port/output/output_port = ui_port(params["component_id"], params["port_id"], TRUE)
 	if(output_port)
 		to_chat(user, "<span class='notice'>[html_encode(output_port.name)] value: [html_encode(wiremod_display_value(output_port.value))]</span>")
 
+/// Editor action: moves the editor view to new screen coordinates.
 /obj/item/integrated_circuit/proc/act_move_screen(list/params, mob/user)
 	screen_x = wiremod_ui_coordinate(params["screen_x"], screen_x)
 	screen_y = wiremod_ui_coordinate(params["screen_y"], screen_y)
 
+/// Editor action: toggles grid mode.
 /obj/item/integrated_circuit/proc/act_toggle_grid_mode(list/params, mob/user)
 	grid_mode = !grid_mode
 
+/// Editor action: sets the circuit's display name.
 /obj/item/integrated_circuit/proc/act_set_display_name(list/params, mob/user)
 	display_name = wiremod_clean_label(params["display_name"], 32)
 	name = length(display_name) ? "[initial(name)] ([display_name])" : initial(name)
 
+/// Editor action: shows the details of the chosen component.
 /obj/item/integrated_circuit/proc/act_set_examined_component(list/params, mob/user)
 	var/obj/item/circuit_component/component = ui_component(params["component_id"])
 	if(component)
@@ -395,9 +418,11 @@
 		examined_rel_x = wiremod_ui_coordinate(params["x"], 0)
 		examined_rel_y = wiremod_ui_coordinate(params["y"], 0)
 
+/// Editor action: stops showing the examined component.
 /obj/item/integrated_circuit/proc/act_remove_examined_component(list/params, mob/user)
 	examined_component = null
 
+/// Editor action: adds a circuit variable with a name and datatype, within the limits.
 /obj/item/integrated_circuit/proc/act_add_variable(list/params, mob/user)
 	var/variable_name = wiremod_clean_label(params["variable_name"], 24)
 	var/variable_datatype = params["variable_datatype"]
@@ -410,6 +435,7 @@
 	else
 		add_variable(variable_name, variable_datatype, wiremod_ui_flag(params["is_list"]) || wiremod_ui_flag(params["is_assoc_list"]))
 
+/// Editor action: removes the named circuit variable.
 /obj/item/integrated_circuit/proc/act_remove_variable(list/params, mob/user)
 	var/datum/circuit_variable/variable = ui_variable(params["variable_name"])
 	if(variable)
@@ -417,6 +443,7 @@
 	else
 		to_chat(user, "<span class='warning'>That circuit variable no longer exists.</span>")
 
+/// Editor action: adds a setter or getter component bound to a circuit variable.
 /obj/item/integrated_circuit/proc/act_add_setter_or_getter(list/params, mob/user)
 	var/datum/circuit_variable/variable = ui_variable(params["variable"])
 	if(!variable)

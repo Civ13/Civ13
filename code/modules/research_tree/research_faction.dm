@@ -42,6 +42,7 @@
 // Authoritative leader check: the faction's stored leader record (custom_civs
 // index 4) is the source of truth; fall back to the mob's own leader flag only
 // if the map keeps no such record.
+/// Returns TRUE when H leads the given faction.
 /obj/map_metadata/proc/is_faction_leader(mob/living/human/H, faction)
 	if (!H || !faction || faction == "none")
 		return FALSE
@@ -54,12 +55,14 @@
 		return seat == H || (istype(seat) && !QDELETED(seat) && faction_house_shares(seat, H))
 	return H.leader
 
+/// Returns TRUE when H is the appointed Research Director of faction.
 /obj/map_metadata/proc/is_research_director(mob/living/human/H, faction)
 	// A stale entry (the director left the faction some other way) grants nothing.
 	return H && faction && H.civilization == faction && faction_research_director[faction] == H
 
 // Who may change what a faction's benches research: the Leader, the Research
 // Director, or an appointed Researcher -- and only within their own faction.
+/// Returns TRUE when H may manage research for faction as its leader, director or a Researcher.
 /obj/map_metadata/proc/can_manage_faction_research(mob/living/human/H, faction)
 	if (!H || !faction || faction == "none")
 		return FALSE
@@ -73,6 +76,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns the faction's title for its Research Director, or the default title.
 /obj/map_metadata/proc/get_director_title(faction)
 	var/t = faction_director_title[faction]
 	// Only real text counts: the old prompt bug stored the number 1, which
@@ -80,6 +84,7 @@
 	return (istext(t) && t != "") ? t : "Research Director"
 
 // Returns the stored list(status, ticks) for a node, creating none.
+/// Returns the faction's stored progress entry for node_id, or null.
 /obj/map_metadata/proc/get_node_entry(faction, node_id)
 	if (!faction || !node_id)
 		return null
@@ -89,6 +94,7 @@
 	return fac[node_id]
 
 // Ensures a faction has a progress table and a live entry for node_id.
+/// Returns the faction's progress entry for node_id, creating it when missing.
 /obj/map_metadata/proc/ensure_node_entry(faction, node_id)
 	if (!faction || !node_id)
 		return null
@@ -103,18 +109,21 @@
 	return entry
 
 // Whether the prototype for a PROTOTYPE-mode node has been fed to a bench yet.
+/// Returns TRUE when faction has submitted the prototype for node_id.
 /obj/map_metadata/proc/node_prototype_submitted(faction, node_id)
 	var/list/entry = get_node_entry(faction, node_id)
 	return entry && entry.len >= RNODE_ENTRY_PROTOTYPE && entry[RNODE_ENTRY_PROTOTYPE]
 
 // Records that the prototype has been submitted (older 2-element entries are
 // grown to fit the flag first).
+/// Marks the prototype for node_id as submitted by faction.
 /obj/map_metadata/proc/set_prototype_submitted(faction, node_id)
 	var/list/entry = ensure_node_entry(faction, node_id)
 	while (entry.len < RNODE_ENTRY_PROTOTYPE)
 		entry += 0
 	entry[RNODE_ENTRY_PROTOTYPE] = 1
 
+/// Returns TRUE when faction has finished node_id, including free era baseline grants for main tree nodes.
 /obj/map_metadata/proc/is_node_done(faction, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (research_node_dormant(N))
@@ -163,6 +172,7 @@
 // The highest age the legacy research clock has reached, from the age flags.
 // ordinal_age is not used: an era capstone (complete_node) raises it without
 // setting the flags. Flags are set in order, so the first unset one ends it.
+/// Returns the highest era reached according to the legacy era completion flags.
 /obj/map_metadata/proc/legacy_age_reached()
 	var/list/flags = list(age1_done, age2_done, age3_done, age4_done, age5_done, age6_done, age7_done, age8_done, age9_done)
 	var/reached = 0
@@ -179,6 +189,7 @@
 // get for free. An age reached through one faction's capstone still has to
 // be researched by everyone else. Baselines are saved, so a raised baseline
 // survives a restart even though age9_done is not saved.
+/// Raises the faction baseline eras to the legacy era reached when auto research is on.
 /obj/map_metadata/proc/sync_autoresearch_baselines()
 	if (!autoresearch)
 		return
@@ -189,6 +200,7 @@
 			faction_baseline_era[faction] = reached
 
 // All prereqs of node_id must be DONE for this faction.
+/// Returns TRUE when faction has finished every prerequisite of node_id.
 /obj/map_metadata/proc/node_prereqs_met(faction, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -199,6 +211,7 @@
 	return TRUE
 
 // Computed status for display/UI.
+/// Returns the faction's research status (done, locked, in progress or available) for node_id.
 /obj/map_metadata/proc/node_status(faction, node_id)
 	if (is_node_done(faction, node_id))
 		return RNODE_DONE
@@ -211,6 +224,7 @@
 
 // Adds analysis ticks toward a node; completes it when cost is met.
 // Returns TRUE if the node became DONE on this call.
+/// Adds amount research ticks to faction's progress on node_id and finishes it when the cost is reached. Returns TRUE when ticks were added.
 /obj/map_metadata/proc/add_research_ticks(faction, node_id, amount)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || amount <= 0)
@@ -252,6 +266,7 @@
 // TRUE if at least one research-authorised member of faction (Leader, Research
 // Director or Researcher) is currently connected. Benches only tick while this
 // holds, so a faction can't research while nobody who could direct it is around.
+/// Returns TRUE when an active leader, director or Researcher of faction is online or controlled by an agent.
 /obj/map_metadata/proc/faction_has_active_researcher(faction)
 	if (!faction || faction == "none")
 		return FALSE
@@ -263,6 +278,7 @@
 	return FALSE
 
 // Marks a node DONE faction-wide. Returns TRUE.
+/// Marks node_id as finished for faction, producing its first book and advancing the era for capstones. Returns TRUE when it newly finished.
 /obj/map_metadata/proc/complete_node(faction, node_id)
 	if (is_node_done(faction, node_id))
 		return FALSE
@@ -300,18 +316,21 @@
 // can use them), so they never count toward a faction's cap; otherwise a
 // faction member's bench is their faction's, and a factionless builder's
 // bench stands unclaimed until a faction claims it (try_claim, under the cap).
+/// Returns the faction that H's benches belong to, or null in book mode or without a faction.
 /obj/map_metadata/proc/bench_owner_faction(mob/living/human/H)
 	if (!istype(H) || !H.civilization || H.civilization == "none" || book_research_enabled())
 		return null
 	return H.civilization
 
 // How many benches faction is allowed to own right now.
+/// Returns how many research benches faction may own.
 /obj/map_metadata/proc/get_bench_cap(faction)
 	var/bonus = faction_bench_cap_bonus[faction]
 	return BASE_BENCH_CAP(ordinal_age) + (bonus ? bonus : 0)
 
 // Counts benches already claimed by faction from the registered global list
 // (research_benches) -- no world scan.
+/// Returns how many real research benches faction owns, ignoring debug benches.
 /obj/map_metadata/proc/count_faction_benches(faction)
 	var/count = 0
 	for (var/obj/structure/research_bench/B in research_benches)
@@ -323,10 +342,12 @@
 
 // Read-side accessors so callers never poke the assoc lists directly
 // (mirrors get_bench_cap; keeps the faction-state representation private).
+/// Returns faction's progress toward its next extra bench allowance.
 /obj/map_metadata/proc/get_forge_progress(faction)
 	var/progress = faction_forge_progress[faction]
 	return progress ? progress : 0
 
+/// Returns the forge value faction needs for its next extra bench allowance.
 /obj/map_metadata/proc/get_forge_next_cost(faction)
 	var/bonus = faction_bench_cap_bonus[faction]
 	return FORGE_CAP_UPGRADE_COST(bonus ? bonus : 0)
@@ -335,6 +356,7 @@
 // +1 bench cap slot each time the escalating threshold is crossed. Progress
 // accumulates across calls and overshoot rolls into the next slot. Returns
 // TRUE if a new slot was granted on this call.
+/// Adds value to faction's forge progress and grants extra bench allowances when thresholds are reached. Returns TRUE when one was granted.
 /obj/map_metadata/proc/add_forge_value(faction, value)
 	if (!faction || value <= 0)
 		return FALSE

@@ -36,6 +36,7 @@ var/global/list/wire_bench_coils = list(
 	draw_wire(H, I)
 
 // Draw the stack in hand into coils on the bench's tile. Returns the metres made.
+/// Draws the metal stack S into a coil of wire for H at the bench. Returns 0 if the bench is busy or H cannot do it.
 /obj/structure/workshop_machine/wire_bench/proc/draw_wire(mob/living/human/H, obj/item/stack/material/S)
 	if (busy || !worker_ready(H, S))
 		return 0

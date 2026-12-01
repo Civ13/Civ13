@@ -142,6 +142,7 @@ var/global/list/naval_mines = list()
 
 // TRUE when a craft with this felt signature, d tiles away (0 = over it),
 // sets the mine off.
+/// Returns TRUE when the mine reacts to a magnetic signature at distance d.
 /obj/structure/naval_mine/proc/feels(signature, d)
 	if (!magnetic)
 		return d <= 0
@@ -152,6 +153,7 @@ var/global/list/naval_mines = list()
 
 // Goes off: the blast is under the nearest hull tile of the craft that set it
 // off (a magnetic mine breaks a keel from below), else where it lies.
+/// Sets the mine off against craft C, once.
 /obj/structure/naval_mine/proc/detonate(datum/craft/C)
 	if (fired)
 		return
@@ -175,6 +177,7 @@ var/global/list/naval_mines = list()
 		blast_at(hit)
 	qdel(src)
 
+/// Causes the mine's explosion at turf hit.
 /obj/structure/naval_mine/proc/blast_at(turf/hit)
 	explosion(hit, blast[1], blast[2], blast[3], blast[3] + 1)
 

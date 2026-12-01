@@ -35,6 +35,7 @@
 	track_lay_sleepers(T, user, (facing in cardinal) ? facing : user.dir)
 	return TRUE
 
+/// Lays rail sleepers on turf T for user after a delay. Returns FALSE if it cannot be done.
 /obj/item/stack/rail_sleepers/proc/track_lay_sleepers(turf/T, mob/user, facing = user.dir)
 	var/problem = track_lay_problem(T)
 	if (problem)
@@ -272,11 +273,13 @@
 	else
 		to_chat(user, SPAN_NOTICE("Put rails on the sleepers next, or pry the sleepers up with a crowbar."))
 
+/// Returns the two directions this rail bed connects, depending on whether it is curved.
 /obj/structure/rail_bed/proc/shape_dirs()
 	if (curved)
 		return list(OPPOSITE_DIR(dir), turn(dir, 90))
 	return list(dir, OPPOSITE_DIR(dir))
 
+/// Recomputes the rail bed's shape and direction from its neighbours.
 /obj/structure/rail_bed/proc/reshape(fallback_dir = dir)
 	var/list/shape = track_shape_for(get_turf(src), fallback_dir)
 	curved = shape[2]
@@ -284,6 +287,7 @@
 	update_icon()
 
 // After this tile is laid, loose ends it leads to turn to meet it.
+/// Reshapes the neighbouring track pieces so they connect to this rail bed.
 /obj/structure/rail_bed/proc/reshape_neighbours()
 	var/turf/T = get_turf(src)
 	for (var/d in shape_dirs())
@@ -296,6 +300,7 @@
 		else
 			track_bend_rail(N)
 
+/// Marks the bed as railed, reshaping it to fit the surrounding track.
 /obj/structure/rail_bed/proc/place_rails()
 	// The track around may have grown while the rails were carried over.
 	if (track_piece_bendable(src))
@@ -303,6 +308,7 @@
 	railed = TRUE
 	update_icon()
 
+/// Lays rail lengths R on the bed for user after a delay. Returns FALSE if it cannot be done.
 /obj/structure/rail_bed/proc/lay_rails(obj/item/stack/rail_lengths/R, mob/user)
 	if (railed)
 		to_chat(user, SPAN_WARNING("There are already rails on \the [src]. Spike them down with a hammer."))
@@ -320,6 +326,7 @@
 	return TRUE
 
 // Spikes the rails down: the tile becomes finished track. Returns the rails.
+/// Spikes the rails down, turning the bed into finished rails and returning them. Returns null if there are no rails on it.
 /obj/structure/rail_bed/proc/spike()
 	if (!railed)
 		return null
@@ -337,6 +344,7 @@
 	return R
 
 // Lifts loose rails off the sleepers, or pries up bare sleepers; returns the item.
+/// Pries the rails or the sleepers off the bed and returns the item recovered.
 /obj/structure/rail_bed/proc/pry()
 	var/turf/T = get_turf(src)
 	if (railed)
@@ -391,6 +399,7 @@
 // Takes finished track apart: plain track loses its spikes and becomes loose
 // rails on sleepers (returned); switches, rotators and buffer ends give their
 // iron back. Refused while a wagon stands on the tile.
+/// Pries finished rails apart back into a rail bed. Returns null if a train is on them or they cannot be split.
 /obj/structure/rails/proc/pry_apart()
 	var/turf/T = get_turf(src)
 	if (!T || (locate(/obj/structure/trains) in T))

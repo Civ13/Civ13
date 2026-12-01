@@ -509,16 +509,20 @@
 
 // ---- On the ship's draught ----
 
+/// Returns the train draught stored on this sheet, or null if it has none.
 /obj/item/ship_draught/proc/train_draught()
 	return draught_code ? train_draught_from_code(draught_code) : null
 
+/// Returns TRUE when the sheet holds a train design.
 /obj/item/ship_draught/proc/train_draught_kind()
 	return draught_code && design_code_kind(draught_code) == "TRAIN"
 
+/// Stores the train design D on the sheet and renames it.
 /obj/item/ship_draught/proc/take_train(datum/train_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "train sheet ([D.name])" : initial(name)
 
+/// Shows H the train sheet menu for drawing, exporting and importing designs.
 /obj/item/ship_draught/proc/train_sheet_menu(mob/living/human/H, datum/train_draught/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")

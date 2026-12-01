@@ -200,6 +200,7 @@ var/global/list/orbit_eva_notices = list()
 	anchor = null
 	return ..()
 
+/// Unclips the tether from its anchor and optionally tells user message.
 /obj/item/eva_tether/proc/unclip(mob/user, message)
 	anchor = null
 	if (user && message)

@@ -18,6 +18,7 @@
 
 // Check every external organ that replaced() will register from the donor,
 // including children carried as direct contents rather than as attached limbs.
+/// Returns TRUE when this limb and its children could be grafted onto target without clashing with existing limbs.
 /obj/item/organ/external/proc/graft_slots_clear(mob/living/human/target, list/seen, inside_slot = null)
 	if (QDELETED(src) || owner || is_stump() || !limb_name || seen[limb_name] || target.get_organ(limb_name) || !target.species.has_limbs[limb_name])
 		return FALSE

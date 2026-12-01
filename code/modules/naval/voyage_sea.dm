@@ -114,6 +114,7 @@
 	watchers.Cut()
 
 // Everyone aboard, awake or not, who has a client: they all see her sail.
+/// Returns the list of mobs aboard the hull who should see the voyage sea view.
 /obj/structure/hull_tiller/proc/voyage_sea_viewers()
 	. = list()
 	var/datum/craft_body/built/B = body()
@@ -123,6 +124,7 @@
 		if (M.client)
 			. += M
 
+/// Shows or refreshes the voyage sea view, or stops it when no voyage is under way.
 /obj/structure/hull_tiller/proc/voyage_sea_show()
 	if (!voyage)
 		voyage_sea_stop()
@@ -131,6 +133,7 @@
 		voyage_sea = new(src)
 	voyage_sea.refresh(voyage_sea_viewers())
 
+/// Deletes the voyage sea view if one exists.
 /obj/structure/hull_tiller/proc/voyage_sea_stop()
 	if (voyage_sea)
 		qdel(voyage_sea)

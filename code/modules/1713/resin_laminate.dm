@@ -98,6 +98,7 @@
 /obj/structure/bakelizer/var/nylon_thread = 0 // skeins of nylon thread made (nylon.dm)
 
 // One refining step's product (modern_items.dm calls this per 5 petroleum).
+/// Makes one batch of the bakelizer's current setting.
 /obj/structure/bakelizer/proc/bakelizer_make()
 	if (!(setting in bakelizer_settings()))
 		setting = "plastic"
@@ -120,6 +121,7 @@
 		stock = list()
 	stock[setting] = (stock[setting] || 0) + BAKELIZER_LIQUID_UNITS
 
+/// Returns a text listing what the bakelizer currently holds.
 /obj/structure/bakelizer/proc/bakelizer_desc()
 	var/list/parts = list("[plastic] plastic sheets")
 	if (polymer_pellets)
@@ -135,6 +137,7 @@
 	desc = "A machine used to transform petroleum into plastics and resins. It is set to make [bakelizer_settings()[setting]]. Has [volume] petroleum[alcohol ? ", [alcohol] alcohol" : ""], [english_list(parts)] inside."
 
 // Draw the bakelizer's liquid products into an empty-handed container.
+/// Fills the open container C from the bakelizer's stock for user. Returns TRUE when handled.
 /obj/structure/bakelizer/proc/bakelizer_fill(obj/item/weapon/reagent_containers/C, mob/user)
 	if (!stock || !stock.len)
 		return FALSE
@@ -158,6 +161,7 @@
 	to_chat(user, SPAN_NOTICE("You draw [drawn] units off \the [src] into \the [C]."))
 	return TRUE
 
+/// Returns TRUE when H may use setting id on the bakelizer given the map age and research.
 /obj/structure/bakelizer/proc/bakelizer_setting_allowed(id, mob/living/human/H)
 	return (!map || map.ordinal_age >= bakelizer_setting_age(id)) && (id != "polymer_pellets" || crafting_node_allowed(H, "industrial_plastics"))
 
@@ -191,6 +195,7 @@
 	to_chat(usr, SPAN_NOTICE("You set \the [src] to make [choice]."))
 
 // Eject at most one legal stack; remaining stock can be collected again.
+/// Ejects the bakelizer's polymer pellets onto its tile. Returns TRUE when any came out.
 /obj/structure/bakelizer/proc/bakelizer_eject_pellets(mob/user)
 	var/turf/site = get_turf(src)
 	var/obj/item/stack/pellet_type = /obj/item/stack/polymer_pellets
@@ -205,6 +210,7 @@
 	return TRUE
 
 // Hand out the nylon thread (the Remove verb, modern_items.dm). TRUE if any.
+/// Ejects the bakelizer's nylon thread onto its tile. Returns TRUE when any came out.
 /obj/structure/bakelizer/proc/bakelizer_eject_nylon(mob/user)
 	if (nylon_thread <= 0)
 		nylon_thread = 0
@@ -234,10 +240,12 @@
 	create_reagents(60)
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Waits for H to finish a laminate pressing. Returns TRUE if not interrupted.
 /obj/structure/hot_press/proc/press_wait(mob/living/human/H)
 	return do_after(H, LAMINATE_PRESS_TIME, src)
 
 // The resin a pressing would use: phenolic first, then plain resin.
+/// Returns the id of the resin the press holds enough of, or null.
 /obj/structure/hot_press/proc/press_resin()
 	if (reagents.get_reagent_amount("phenolic_resin") >= LAMINATE_RESIN)
 		return "phenolic_resin"
@@ -286,6 +294,7 @@
 		return TRUE
 	return ..()
 
+/// Presses cloth S into laminate for H using the press's resin. Returns TRUE on success.
 /obj/structure/hot_press/proc/press_laminate(obj/item/stack/material/S, mob/living/human/H)
 	var/resin_id = press_resin()
 	if (!resin_id)

@@ -10,6 +10,7 @@
 // How many of this round fit in one hand; 0 means it can't be carried that way.
 /obj/item/ammo_casing/var/handful_max = null
 
+/// Returns how many of this round fit in one handful, or 0 if it cannot be held in one.
 /obj/item/ammo_casing/proc/handful_capacity()
 	if (!isnull(handful_max))
 		return handful_max
@@ -23,6 +24,7 @@
 
 // Only live rounds and reusable shots (arrows, balls) go in a handful; spent
 // brass has its own stacks (handloading.dm).
+/// Returns TRUE when other can be put in a handful with this casing.
 /obj/item/ammo_casing/proc/handful_compatible(obj/item/ammo_casing/other)
 	if (!other || other == src || other.type != type || other.btype != btype)
 		return FALSE
@@ -30,6 +32,7 @@
 		return FALSE
 	return handful_loose_round() && other.handful_loose_round()
 
+/// Returns TRUE when the casing is an unspent loose round.
 /obj/item/ammo_casing/proc/handful_loose_round()
 	return BB || !spent_icon
 
@@ -45,25 +48,30 @@
 	grip_tightenable = TRUE
 	jostle_drop_chance = 75
 
+/// Returns the list of rounds in the handful.
 /obj/item/ammo_handful/proc/rounds()
 	. = list()
 	for (var/obj/item/ammo_casing/C in contents)
 		. += C
 
+/// Returns the first round in the handful, or null.
 /obj/item/ammo_handful/proc/top_round()
 	for (var/obj/item/ammo_casing/C in contents)
 		return C
 	return null
 
+/// Returns the number of rounds in the handful.
 /obj/item/ammo_handful/proc/round_count()
 	. = 0
 	for (var/obj/item/ammo_casing/C in contents)
 		.++
 
+/// Returns how many rounds this handful can hold.
 /obj/item/ammo_handful/proc/capacity()
 	var/obj/item/ammo_casing/C = top_round()
 	return C ? C.handful_capacity() : 0
 
+/// Returns TRUE when casing C can be added to this handful.
 /obj/item/ammo_handful/proc/accepts(obj/item/ammo_casing/C)
 	if (!istype(C) || C.loc == src)
 		return FALSE
@@ -73,6 +81,7 @@
 	return top.handful_compatible(C) && round_count() < capacity()
 
 // Moves C (on the floor nearby, or in user's hands) into the handful.
+/// Adds casing C, taken from user if held, to the handful. Returns TRUE when added.
 /obj/item/ammo_handful/proc/take_in(obj/item/ammo_casing/C, mob/user)
 	if (!accepts(C))
 		return FALSE
@@ -86,6 +95,7 @@
 	C.pixel_y = 0
 	return TRUE
 
+/// Refreshes the handful's icon and name from its rounds, deleting it when empty.
 /obj/item/ammo_handful/proc/update_handful()
 	var/list/held = rounds()
 	if (!held.len)
@@ -118,6 +128,7 @@
 
 // When one round is left in a hand or on the floor, it goes back to being a
 // plain round where the handful was.
+/// Turns a single-round handful back into its plain casing, or refreshes it otherwise.
 /obj/item/ammo_handful/proc/settle(mob/user)
 	var/list/held = rounds()
 	if (held.len != 1)
@@ -207,6 +218,7 @@
 // Feeds rounds into a gun, bow or magazine through its normal loading code,
 // as if each round were clicked on it by hand: a gun takes one per click, a
 // magazine as many as fit.
+/// Loads the handful's rounds one by one into target for user. Returns the number loaded.
 /obj/item/ammo_handful/proc/load_into(obj/item/target, mob/user)
 	var/loaded = 0
 	while (TRUE)
@@ -232,6 +244,7 @@
 	scatter(T)
 	return TRUE
 
+/// Scatters the rounds of the handful onto turf T and nearby open turfs.
 /obj/item/ammo_handful/proc/scatter(turf/T)
 	if (!T)
 		T = get_turf(src)

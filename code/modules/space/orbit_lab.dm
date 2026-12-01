@@ -65,6 +65,7 @@ var/global/list/orbit_lab_feeds = list(
 		to_chat(user, SPAN_WARNING(reason))
 
 // What it is set to and holds, for examine.
+/// Returns a text line with the lab's programme and loaded materials.
 /obj/structure/zero_g_lab/proc/status_line()
 	var/list/P = orbit_lab_programmes[programme]
 	var/list/have = list()
@@ -73,13 +74,16 @@ var/global/list/orbit_lab_feeds = list(
 	return "Programme: [P ? P[1] : "none"]. Loaded: [jointext(have, ", ")]."
 
 // Process ticks per batch.
+/// Returns how many work ticks one batch takes.
 /obj/structure/zero_g_lab/proc/batch_ticks()
 	return ORBIT_LAB_BATCH_TICKS
 
+/// Returns the display name of a material kind.
 /obj/structure/zero_g_lab/proc/kind_name(kind)
 	return kind == "bruise_pack" ? "bruise packs" : kind
 
 // Null when the lab can work here, otherwise why not.
+/// Returns a text reason the lab cannot work now, or null when it can.
 /obj/structure/zero_g_lab/proc/work_refusal()
 	if (!orbit_world())
 		return "It needs free fall: it only works in orbit."
@@ -94,6 +98,7 @@ var/global/list/orbit_lab_feeds = list(
 	return null
 
 // TRUE when the loaded feedstock covers one batch of the programme.
+/// Returns TRUE when the lab holds everything its programme needs for a batch.
 /obj/structure/zero_g_lab/proc/fed()
 	var/list/P = orbit_lab_programmes[programme]
 	if (!P)
@@ -105,11 +110,13 @@ var/global/list/orbit_lab_feeds = list(
 	return TRUE
 
 // Gives the lab's power back to the grid while it has nothing to do.
+/// Stops the lab drawing power from its power source.
 /obj/structure/zero_g_lab/proc/release_power()
 	if (powersource && powersource.power_consumers[src])
 		powersource.update_power(0, 1, src)
 
 // One step of work. Returns TRUE when a batch came out.
+/// Advances the lab's work by one tick. Returns TRUE when a batch finished.
 /obj/structure/zero_g_lab/proc/step_work()
 	if (work_refusal() || !fed())
 		release_power()
@@ -123,6 +130,7 @@ var/global/list/orbit_lab_feeds = list(
 	return finish_batch()
 
 // Uses one batch of feedstock and puts out the product. Returns TRUE if it did.
+/// Uses up the materials and produces a finished batch. Returns TRUE on success.
 /obj/structure/zero_g_lab/proc/finish_batch()
 	var/list/P = orbit_lab_programmes[programme]
 	if (!P || !fed())
@@ -144,6 +152,7 @@ var/global/list/orbit_lab_feeds = list(
 	step_work()
 
 // Takes feedstock from a stack. Returns how much it took.
+/// Loads material from stack S into the lab. Returns the amount taken.
 /obj/structure/zero_g_lab/proc/load(obj/item/stack/S)
 	if (!istype(S))
 		return 0

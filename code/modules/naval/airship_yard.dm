@@ -79,6 +79,7 @@
 			P.update_icon()
 	return ..()
 
+/// Returns the names of research H still lacks to build airship design D.
 /obj/structure/car_workshop/airship_yard/proc/air_missing_research(mob/living/human/H, datum/air_draught/D)
 	. = list()
 	if ((istype(src, /obj/structure/car_workshop/airship_yard/practice)) && tutorial_workshop_access(H, src))
@@ -92,10 +93,12 @@
 
 // The bay tile under the sheet's tile (col, row): her bow row along the
 // north edge of a length-deep box, her port column at its west.
+/// Returns the bay turf for the given column and row of design D.
 /obj/structure/car_workshop/airship_yard/proc/air_bay_turf(datum/air_draught/D, col, row)
 	return locate(x + col, y + D.length - row + 1, z)
 
 // TRUE when every tile her deck will cover is clear, level ground.
+/// Returns TRUE when the bay ground for design D is clear and floored.
 /obj/structure/car_workshop/airship_yard/proc/air_bay_clear(datum/air_draught/D)
 	if (!isturf(loc))
 		return FALSE
@@ -109,6 +112,7 @@
 				return FALSE
 	return TRUE
 
+/// Returns the reason H cannot build airship design D here, or null if they can.
 /obj/structure/car_workshop/airship_yard/proc/air_refusal(mob/living/human/H, datum/air_draught/D)
 	if (!D)
 		return "The sheet cannot be read."
@@ -135,6 +139,7 @@
 		return "The [D.name] costs [D.costs_text()]. The yard needs [english_list(short)]."
 	return null
 
+/// Has H build the airship on sheet S after confirming the cost. Returns the airship built, or null.
 /obj/structure/car_workshop/airship_yard/proc/build_from_air_sheet(mob/living/human/H, obj/item/ship_draught/S)
 	var/datum/air_draught/D = S.air_draught()
 	var/refusal = air_refusal(H, D)
@@ -177,6 +182,7 @@
 
 // Lays D in the bay and commissions her: her helm, or why it could not be done.
 // Spends the stock only on success.
+/// Builds the airship for design D in the bay. Returns a refusal text on failure.
 /obj/structure/car_workshop/airship_yard/proc/build_airship(datum/air_draught/D)
 	if (!air_bay_clear(D))
 		return "the ground is not clear"

@@ -27,19 +27,23 @@
 	. = ..()
 	populate_ports()
 
+/// Hook for subtypes to create their ports. Does nothing by default.
 /obj/item/circuit_component/proc/populate_ports()
 	return
 
+/// Adds an input port named port_name of port_type to the component. Returns the port.
 /obj/item/circuit_component/proc/add_input_port(port_name, port_type = PORT_TYPE_ANY, trigger = PROC_REF(input_received), default = null, list/options = null)
 	var/datum/port/input/new_port = new(src, port_name, port_type, trigger, default, options)
 	input_ports += new_port
 	return new_port
 
+/// Adds an output port named port_name of port_type to the component. Returns the port.
 /obj/item/circuit_component/proc/add_output_port(port_name, port_type = PORT_TYPE_ANY)
 	var/datum/port/output/new_port = new(src, port_name, port_type)
 	output_ports += new_port
 	return new_port
 
+/// Disconnects all of the component's ports.
 /obj/item/circuit_component/proc/disconnect()
 	for(var/datum/port/input/input_port in input_ports)
 		input_port.disconnect()
@@ -47,14 +51,17 @@
 		output_port.disconnect_all()
 
 // Called by the circuit as it lets go of this component, before the links are cut.
+/// Hook called after the component is removed from circuit. Does nothing by default.
 /obj/item/circuit_component/proc/removed_from_circuit(obj/item/integrated_circuit/circuit)
 	return
 
+/// Runs the trigger proc of input_port, or input_received when it has none.
 /obj/item/circuit_component/proc/trigger_component(datum/port/input/input_port)
 	if(input_port?.trigger && hascall(src, input_port.trigger))
 		return call(src, input_port.trigger)(input_port)
 	return input_received(input_port)
 
+/// Hook called when an input port receives a value. Does nothing by default.
 /obj/item/circuit_component/proc/input_received(datum/port/input/input_port)
 	return
 

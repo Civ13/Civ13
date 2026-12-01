@@ -115,9 +115,11 @@
 	computer_lan_changed()
 	return ..()
 
+/// Returns TRUE when this data cable is placed on a valid site with a valid port layout.
 /obj/structure/data_lan_cable/proc/valid_segment()
 	return !QDELETED(src) && anchored && isturf(loc) && civ_data_lan_site(loc, sealed) && (port_mask in list(15, 3, 12, 5, 9, 6, 10))
 
+/// Returns the sealed data cable in the riser tile linked to this one by a vertical feed, or null.
 /obj/structure/data_lan_cable/proc/data_riser_neighbor()
 	if (!istype(src, /obj/structure/data_lan_cable/sealed) || !vertical_feed || !valid_segment())
 		return null
@@ -231,15 +233,18 @@
 	// Wet cable is passive. No general permission to power equipment underwater.
 	return isturf(loc) && civ_data_lan_land(loc) && ..()
 
+/// Returns this terminal's data address, built from its coordinates.
 /obj/structure/telecom/terminal/data_lan/proc/data_address()
 	return "[x].[y].[z]"
 
+/// Returns the data cable on this terminal's tile, or null.
 /obj/structure/telecom/terminal/data_lan/proc/data_endpoint()
 	if (!isturf(loc))
 		return null
 	var/obj/structure/data_lan_cable/C = locate(/obj/structure/data_lan_cable) in loc
 	return C
 
+/// Returns TRUE when H may send a data message from this terminal under the given admission.
 /obj/structure/telecom/terminal/data_lan/proc/data_can_send(mob/living/human/H, datum/admission)
 	return civ_data_lan_ready(H, src) && admission == persistence_admission_identity && !(H.client && H.client.prefs && (H.client.prefs.muted & MUTE_IC))
 
@@ -301,6 +306,7 @@
 	else
 		to_chat(H, "Message not sent: wait two seconds, or check both terminals, their addresses and the cable path.")
 
+/// Delivers message to the target terminal at address if the cable network connects them. Returns TRUE on success.
 /obj/structure/telecom/terminal/data_lan/proc/deliver_data_message(obj/structure/telecom/terminal/data_lan/target, address, message)
 	if (!message || !target || QDELETED(target) || target == src || address != target.data_address() || world.time < last_message + 20 || !operational() || !target.operational())
 		return FALSE

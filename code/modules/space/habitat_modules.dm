@@ -94,6 +94,7 @@ var/global/list/habitat_cores = list()
 	health = 1200
 	initial_health = 1200
 
+/// Returns TRUE when the hatch is open.
 /obj/structure/simple_door/habitat_hatch/proc/is_open()
 	return !density
 
@@ -129,9 +130,11 @@ var/global/list/habitat_cores = list()
 	ledger = null
 	return ..()
 
+/// Returns the interior volume of the module in tiles.
 /obj/structure/habitat_core/proc/volume()
 	return (HABITAT_MODULE_RADIUS * 2 - 1) ** 2
 
+/// Returns the module's air ledger, creating it from the stored gas values when needed.
 /obj/structure/habitat_core/proc/air()
 	if (!ledger)
 		ledger = new /datum/habitat_ledger(volume())
@@ -141,6 +144,7 @@ var/global/list/habitat_cores = list()
 		ledger.resize(pocket_volume())
 	return ledger
 
+/// Copies the air ledger's gas values back into the module's stored values.
 /obj/structure/habitat_core/proc/store_air()
 	if (!ledger)
 		return
@@ -150,6 +154,7 @@ var/global/list/habitat_cores = list()
 	air_temperature = ledger.temperature
 
 // A fresh module ships pressurised with sea-level air.
+/// Resets the module's air to fresh sea level air at room temperature.
 /obj/structure/habitat_core/proc/fill_fresh()
 	ledger = null
 	air_oxygen = HABITAT_SEA_OXYGEN_KPA * volume()
@@ -157,6 +162,7 @@ var/global/list/habitat_cores = list()
 	air_inert = HABITAT_SEA_INERT_KPA * volume()
 	air_temperature = HABITAT_ROOM_C
 
+/// Returns the list of turfs inside the module.
 /obj/structure/habitat_core/proc/interior()
 	var/turf/C = get_turf(src)
 	if (!C)
@@ -165,6 +171,7 @@ var/global/list/habitat_cores = list()
 	return block(locate(max(1, C.x - r), max(1, C.y - r), C.z), locate(min(world.maxx, C.x + r), min(world.maxy, C.y + r), C.z))
 
 // The 16 hull tiles around the floor.
+/// Returns the list of turfs in the ring of wall and hatch tiles around the module interior.
 /obj/structure/habitat_core/proc/ring()
 	var/list/tiles = list()
 	var/turf/C = get_turf(src)
@@ -181,6 +188,7 @@ var/global/list/habitat_cores = list()
 	return tiles
 
 // The docked core beyond a ring tile in the middle of a side, if any.
+/// Returns the neighbouring module reached through the ring turf T, or null.
 /obj/structure/habitat_core/proc/neighbour_through(turf/T)
 	var/dx = T.x - x
 	var/dy = T.y - y
@@ -194,6 +202,7 @@ var/global/list/habitat_cores = list()
 
 // Open holes to the outside: ring tiles that are neither hull nor a closed
 // hatch, except an open hatch into a docked module (that one mixes instead).
+/// Returns the number of openings in the module's shell that let air or water out.
 /obj/structure/habitat_core/proc/breaches()
 	. = 0
 	var/turf/C = get_turf(src)
@@ -219,6 +228,7 @@ var/global/list/habitat_cores = list()
 	return istype(beyond, /turf/floor/lander_deck)
 
 // Docked modules behind open hatches.
+/// Returns the list of neighbouring modules joined to this one through open hatches.
 /obj/structure/habitat_core/proc/open_neighbours()
 	var/list/found = list()
 	for (var/turf/T in ring())
@@ -230,6 +240,7 @@ var/global/list/habitat_cores = list()
 			found += N
 	return found
 
+/// Returns the number of living people inside the module.
 /obj/structure/habitat_core/proc/breathers()
 	. = 0
 	for (var/turf/T in interior())
@@ -247,6 +258,7 @@ var/global/list/habitat_cores = list()
 // One bounded step: breathing, leaks and cooling, then water, then plants and
 // machines, then mixing through open hatches. Under water a breach floods
 // the module instead of venting its air (habitat_water.dm).
+/// Advances the module's air by seconds for the given occupants, including flooding and plants. Returns FALSE when the air could not advance.
 /obj/structure/habitat_core/proc/step_air(seconds, occupants)
 	var/datum/habitat_ledger/L = air()
 	var/holes = breaches()
@@ -309,6 +321,7 @@ var/global/list/habitat_cores = list()
 	return (o + c + n) * HABITAT_PUMP_EFFICIENCY
 
 // The docked module behind a closed hatch, which the pump works against.
+/// Returns the module this airlock is docked to through a closed hatch, or null.
 /obj/structure/habitat_core/airlock/proc/pump_partner()
 	for (var/turf/T in ring())
 		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
@@ -320,6 +333,7 @@ var/global/list/habitat_cores = list()
 
 // "down" empties the airlock into its partner; "up" fills it back to the
 // partner's pressure. Every hatch must be shut. Returns null or a reason.
+/// Pumps air between this airlock and its docked module in the given direction. Returns a message when it cannot.
 /obj/structure/habitat_core/airlock/proc/pump(direction)
 	if (breaches())
 		return "Close every hatch first."
@@ -619,10 +633,12 @@ var/global/list/habitat_cores = list()
 	if (!istype(get_turf(src), /turf/floor/habitat))
 		to_chat(user, SPAN_WARNING("It only works inside a habitat module."))
 
+/// Returns TRUE when the life support unit has power.
 /obj/structure/life_support/proc/has_power()
 	return draw_cable_power()
 
 // One step on the module's ledger L.
+/// Runs the unit's work on air ledger L for seconds. Overridden by subtypes.
 /obj/structure/life_support/proc/work(datum/habitat_ledger/L, seconds)
 	return FALSE
 

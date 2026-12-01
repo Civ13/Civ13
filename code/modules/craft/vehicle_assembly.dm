@@ -41,10 +41,12 @@
 	return null
 
 // The longest side a vehicle on this axis may have.
+/// Returns the largest size a hand-assembled vehicle may be.
 /obj/structure/vehicleparts/axis/proc/assembly_max_size()
 	return VEHICLE_CONSTANTS.MAX_VEHICLE_SIZE
 
 // The most frames a vehicle on this axis may have.
+/// Returns the most frames a hand-assembled vehicle may have.
 /obj/structure/vehicleparts/axis/proc/assembly_max_frames()
 	return VEHICLE_CONSTANTS.MAX_COMPONENTS
 
@@ -266,6 +268,7 @@
 
 // The turning square: the body's front left corner, then to its right and
 // to its back, as the workshop and the map vehicles lay it out.
+/// Returns the list of turfs in the square area an assembly may cover.
 /obj/structure/vehicleparts/axis/proc/assembly_square()
 	. = list()
 	var/obj/front_left = corners[2]
@@ -283,6 +286,7 @@
 
 // Fits the engine, tank, seat and corner wheels now standing on this
 // vehicle's frames. Returns how many parts were newly fitted.
+/// Fits the surveyed engine and other parts to the vehicle. Returns a count of changes made.
 /obj/structure/vehicleparts/axis/proc/fit_parts()
 	. = 0
 	var/datum/vehicle_survey/S = new(src)
@@ -350,6 +354,7 @@
 
 // Binds the surveyed frames and parts into a vehicle whose front points
 // facing. Returns null, or why it could not be done.
+/// Assembles the surveyed frames into a vehicle facing the given direction. Returns a refusal text on failure.
 /obj/structure/vehicleparts/axis/proc/assemble(facing = NORTH)
 	if (components.len)
 		return "it is assembled already"
@@ -389,6 +394,7 @@
 	return null
 
 // Why this character may not take the vehicle apart, or null.
+/// Returns the reason H cannot take this vehicle apart, or null if they can.
 /obj/structure/vehicleparts/axis/proc/take_apart_refusal(mob/living/human/H)
 	if (!components.len)
 		return "it is not assembled"
@@ -406,6 +412,7 @@
 	return null
 
 // Unbinds everything: the frames and parts stay where they stand, loose.
+/// Takes the hand-built vehicle apart, detaching wheels, turrets and frames.
 /obj/structure/vehicleparts/axis/proc/take_apart()
 	for (var/obj/structure/vehicleparts/movement/M in wheels)
 		var/obj/structure/vehicleparts/frame/F = M.connected
@@ -463,6 +470,7 @@
 
 // ---- What the builder sees ----
 
+/// Returns the assembled vehicle's build sheet, listing what it still needs.
 /obj/structure/vehicleparts/axis/proc/build_sheet()
 	var/datum/vehicle_survey/S = new(src)
 	if (!components.len)
@@ -501,6 +509,7 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 )
 
 // The colours this builder may paint a new vehicle.
+/// Returns the paint colours H may choose for this vehicle.
 /obj/structure/vehicleparts/axis/proc/assembly_colors(mob/living/human/H)
 	if (map && (map.ID == MAP_NOMADS_PERSISTENCE_BETA || map.ID == MAP_NATIONSRP_COLDWAR_CMP))
 		if (H.faction_text == REDFACTION)

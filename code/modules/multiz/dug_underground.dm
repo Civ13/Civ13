@@ -316,6 +316,7 @@ var/global/multiz_column_practice = 0
 // Seeded lattice noise: a cell's rock is the same whenever it forms, so only
 // the cells that formed are saved. The seed is the map's ID; a mine world's
 // is its generation's own (mine_world.dm).
+/// Returns the seed used to generate this map's underground, which is its map ID.
 /obj/map_metadata/proc/underground_seed()
 	return ID
 

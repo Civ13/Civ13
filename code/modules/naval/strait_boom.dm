@@ -51,14 +51,17 @@
 		lowered = FALSE
 	update_state()
 
+/// Updates the boom segment's density, icon and layer from its state.
 /obj/structure/strait_boom/proc/update_state()
 	density = !broken && !lowered
 	icon_state = broken ? "boom_broken" : (lowered ? "boom_lowered" : "boom")
 	layer = density ? 2.9 : 2.05
 
+/// Returns TRUE when the boom segment is up and not broken.
 /obj/structure/strait_boom/proc/raised()
 	return !broken && !lowered
 
+/// Breaks the boom segment and shows a message.
 /obj/structure/strait_boom/proc/break_segment()
 	if (broken)
 		return
@@ -141,6 +144,7 @@
 			.++
 
 // Its segments, from the winch outwards.
+/// Returns the boom segments in line with the winch.
 /obj/structure/strait_winch/proc/segments()
 	. = list()
 	var/turf/T = get_turf(src)
@@ -153,6 +157,7 @@
 			break
 		. += B
 
+/// Returns TRUE when any boom segment of the winch is raised.
 /obj/structure/strait_winch/proc/boom_raised()
 	for (var/obj/structure/strait_boom/B in segments())
 		if (B.raised())
@@ -160,6 +165,7 @@
 	return FALSE
 
 // The water a boom from here would span: a list of turfs, or a reason.
+/// Returns the span of water in front of the winch, or a text reason when it cannot be spanned.
 /obj/structure/strait_winch/proc/span()
 	. = list()
 	var/turf/T = get_turf(src)
@@ -173,6 +179,7 @@
 	return "the far shore is more than [STRAIT_BOOM_MAX] tiles away"
 
 // Why H may not lay or mend a boom from here, or null.
+/// Returns why H cannot lay the boom from this winch, or null.
 /obj/structure/strait_winch/proc/lay_refusal(mob/living/human/H)
 	if (owner_ckey && H.ckey != owner_ckey && (!owner_civ || owner_civ == "none" || H.civilization != owner_civ))
 		return "it is not your winch"
@@ -206,6 +213,7 @@
 	return ..()
 
 // The tiles that need a segment laid or mended, or why none can be.
+/// Returns the list of boom segments still to be laid.
 /obj/structure/strait_winch/proc/lay_todo()
 	var/list/water = span()
 	if (!islist(water))
@@ -216,6 +224,7 @@
 		if (!B || B.broken)
 			. += T
 
+/// Lays or repairs the boom segments on the todo turfs.
 /obj/structure/strait_winch/proc/lay_segments(list/todo)
 	for (var/turf/T in todo)
 		var/obj/structure/strait_boom/B = locate() in T
@@ -228,6 +237,7 @@
 
 // Lays the boom across to the far shore, or mends its broken segments. One
 // iron for each segment laid or mended.
+/// Has H lay a boom across the strait using iron W. Does nothing when the winch is busy or refuses.
 /obj/structure/strait_winch/proc/lay(mob/living/human/H, obj/item/stack/material/iron/W)
 	if (busy)
 		return
@@ -299,10 +309,12 @@
 				H.put_in_hands(M)
 			to_chat(H, SPAN_NOTICE("You take the tolls out of the strongbox."))
 
+/// Returns TRUE when H owns the winch, by key or civilization.
 /obj/structure/strait_winch/proc/owns(mob/living/human/H)
 	return H.ckey == owner_ckey || (owner_civ && owner_civ != "none" && H.civilization == owner_civ)
 
 // Pays the toll from a stack of money: the coins go into the winch's strongbox.
+/// Takes the toll for H in money M and lowers the boom. Does nothing when no toll is due.
 /obj/structure/strait_winch/proc/pay(mob/living/human/H, obj/item/stack/money/M)
 	if (toll <= 0 || owns(H))
 		to_chat(H, SPAN_NOTICE("There is no toll for you here; work the winch by hand."))
@@ -324,6 +336,7 @@
 	lower(H, STRAIT_BOOM_OPEN)
 
 // Drops every whole segment; raised again after `open` deciseconds (0: stays down).
+/// Lowers the boom segments for the given time, clearing any pending raise.
 /obj/structure/strait_winch/proc/lower(mob/living/human/H, open = STRAIT_BOOM_OPEN)
 	for (var/obj/structure/strait_boom/B in segments())
 		if (!B.broken)
@@ -337,6 +350,7 @@
 	if (H)
 		H.visible_message(SPAN_NOTICE("[H] lets out \the [src]; the boom sinks under the water."))
 
+/// Raises the boom segments again, keeping them down while a hull lies over one.
 /obj/structure/strait_winch/proc/raise()
 	raise_timer = 0
 	if (QDELETED(src))

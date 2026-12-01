@@ -52,6 +52,7 @@
 	return material_name == "iron" || material_name == "steel"
 
 // The watered quench tub beside this anvil, if any.
+/// Returns an anchored quench tub with water within one tile of the anvil, or null.
 /obj/structure/anvil/proc/quench_tub()
 	for (var/obj/structure/quench_tub/Q in range(1, src))
 		if (Q.anchored && Q.station_has_water())
@@ -59,6 +60,7 @@
 	return null
 
 // Quenches a freshly forged piece. TRUE when it was hardened.
+/// Quenches the forged item W in the tub, hardening it by its steel grade. Returns TRUE when it improved.
 /obj/structure/quench_tub/proc/quench(obj/item/weapon/material/W, mob/user)
 	if (!istype(W))
 		return FALSE

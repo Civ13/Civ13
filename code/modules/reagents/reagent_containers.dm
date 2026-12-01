@@ -17,6 +17,7 @@
 	smell_for(usr)
 
 // Keep the explicit actor when invoked by the secondary action, not ambient usr.
+/// Tells user what the container smells like, if they stand on its turf.
 /obj/item/weapon/reagent_containers/proc/smell_for(mob/user)
 	if (!user || !get_turf(user) || get_turf(user) != get_turf(src))
 		return
@@ -27,9 +28,11 @@
 	record_smell_discovery(user, observation)
 
 // Subtypes opt in only for information the Smell action actually disclosed.
+/// Hook for recording that user discovered observation by smell. Does nothing by default.
 /obj/item/weapon/reagent_containers/proc/record_smell_discovery(mob/user, observation)
 	return
 
+/// Returns a text description of the container's smell from its reagents, or null.
 /obj/item/weapon/reagent_containers/proc/smell_description()
 	var/list/tastes = list() //descriptor = strength
 	var/list/out = list()
@@ -109,11 +112,13 @@
 /obj/item/weapon/reagent_containers/afterattack(obj/target, mob/user, proximity)
 	return
 
+/// Returns the reagent list text used for attack logs.
 /obj/item/weapon/reagent_containers/proc/reagentlist() // For attack logs
 	if (reagents)
 		return reagents.get_reagents()
 	return "No reagent holder"
 
+/// Fills or empties the container from dispenser target for user. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/standard_dispenser_refill(var/mob/user, var/obj/structure/reagent_dispensers/target) // This goes into afterattack
 	if (!istype(target))
 		return FALSE
@@ -143,6 +148,7 @@
 		playsound(loc, 'sound/effects/watersplash.ogg', 100, TRUE)
 		return TRUE
 
+/// Spills water from the container onto the floor at target, in proportion to spill_amount.
 /obj/item/weapon/reagent_containers/proc/proper_spill(target, spill_amount) //puts water on the floor
 	if (!reagents)
 		return
@@ -164,6 +170,7 @@
 	reagents.splash(TGT, spill_amount)
 	playsound(src,'sound/effects/Splash_Small_01_mono.ogg',50,1)
 
+/// Splashes the container's contents onto target mob for user. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/standard_splash_mob(var/mob/user, var/mob/target)
 	if (!istype(target))
 		return
@@ -197,18 +204,23 @@
 	proper_spill(target, reagents.total_volume)
 	return TRUE
 
+/// Shows the message of user feeding themselves.
 /obj/item/weapon/reagent_containers/proc/self_feed_message(var/mob/user)
 	user.visible_message("span class='notice'[user] eats \the [src].</span>", "<span class='notice'>You eat \the [src].</span>")
 
+/// Shows the message of user starting to feed target.
 /obj/item/weapon/reagent_containers/proc/other_feed_message_start(var/mob/user, var/mob/target)
 	user.visible_message("<span class='warning'>[user] is trying to feed [target] \the [src]!</span>", "<span class='warning'>You try to feed [target] \the [src]!</span>")
 
+/// Shows the message of user having fed target.
 /obj/item/weapon/reagent_containers/proc/other_feed_message_finish(var/mob/user, var/mob/target)
 	user.visible_message("<span class='warning'>[user] has fed [target] \the [src]!</span>")
 
+/// Hook for the sound made when user feeds. Does nothing by default.
 /obj/item/weapon/reagent_containers/proc/feed_sound(var/mob/user)
 	return
 
+/// Feeds the container's contents to target for user. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/standard_feed_mob(var/mob/user, var/mob/target) // This goes into attack
 	if (!istype(target))
 		return FALSE
@@ -254,6 +266,7 @@
 			overfed.overfed_vomit(user)
 	return TRUE
 
+/// Pours the container's contents into target for user. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/standard_pour_into(var/mob/user, var/atom/target) // This goes into afterattack and yes, it's atom-level
 	if (!target.reagents)
 		return FALSE

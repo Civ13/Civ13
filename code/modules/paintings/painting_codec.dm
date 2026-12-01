@@ -343,6 +343,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 	var/material = floor == "s" ? "Steel deck" : "Wood deck"
 	return P ? "[material], [P["name"]] ([dir2text(facing)])" : material
 
+/// Builds the framed plan diagram of the draught's design for hanging in a frame. Returns null if the design cannot be read.
 /obj/item/ship_draught/proc/framed_plan_diagram()
 	var/kind = design_code_kind(draught_code)
 	var/list/K = draught_kind_row()

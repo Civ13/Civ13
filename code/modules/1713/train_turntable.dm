@@ -37,6 +37,7 @@
 	update_icon()
 
 // The turntable this piece of bridge belongs to, or null.
+/// Returns the turntable laid over this rail piece, or null.
 /obj/structure/rails/turntable/proc/table()
 	var/turf/here = get_turf(src)
 	for (var/obj/structure/train_turntable/T in range(5, src))
@@ -111,12 +112,14 @@
 	return ..()
 
 // Whether the bridge lies north and south.
+/// Returns TRUE when heading, by default the turntable's own, is north or south.
 /obj/structure/train_turntable/proc/upright(heading = null)
 	if (!heading)
 		heading = dir
 	return heading == NORTH || heading == SOUTH
 
 // The tiles the bridge covers, lying the way heading runs.
+/// Returns the list of bridge tiles of the turntable for the given heading.
 /obj/structure/train_turntable/proc/bridge_tiles(heading = null)
 	var/list/tiles = list()
 	var/turf/C = get_turf(src)
@@ -130,12 +133,14 @@
 	return tiles
 
 // The square the bridge sweeps, or null when it runs off the map.
+/// Returns the list of pit tiles around the turntable, or null when too near the edge of the map.
 /obj/structure/train_turntable/proc/pit_tiles()
 	var/turf/C = get_turf(src)
 	if (!C || C.x - radius < 1 || C.y - radius < 1 || C.x + radius > world.maxx || C.y + radius > world.maxy)
 		return null
 	return block(locate(C.x - radius, C.y - radius, C.z), locate(C.x + radius, C.y + radius, C.z))
 
+/// Returns the list of turntable rails on the bridge tiles.
 /obj/structure/train_turntable/proc/bridge_rails()
 	var/list/rails = list()
 	for (var/turf/T in bridge_tiles())
@@ -143,6 +148,7 @@
 			rails += R
 	return rails
 
+/// Returns TRUE when every bridge tile has its turntable rail.
 /obj/structure/train_turntable/proc/bridge_whole()
 	for (var/turf/T in bridge_tiles())
 		if (!(locate(/obj/structure/rails/turntable) in T))
@@ -150,6 +156,7 @@
 	return TRUE
 
 // Where T comes to when the table turns by angle (90 is a quarter to the left).
+/// Returns the turf that T moves to when turned by angle around the turntable centre.
 /obj/structure/train_turntable/proc/rotated(turf/T, angle)
 	var/turf/C = get_turf(src)
 	if (!C || !T)
@@ -166,6 +173,7 @@
 	return T
 
 // Why the bridge cannot be laid here, or null.
+/// Returns text saying why the bridge cannot be laid here, or null when it can.
 /obj/structure/train_turntable/proc/lay_problem()
 	var/list/pit = pit_tiles()
 	if (!pit)
@@ -186,6 +194,7 @@
 	return null
 
 // Lays the bridge rails, or sets back the ones that are missing.
+/// Lays the bridge rails over the pit. Returns TRUE when laid.
 /obj/structure/train_turntable/proc/lay()
 	if (lay_problem())
 		return FALSE
@@ -199,6 +208,7 @@
 	update_icon()
 	return TRUE
 
+/// Returns text saying why the bridge cannot be taken up, or null when it can.
 /obj/structure/train_turntable/proc/take_up_problem()
 	if (!laid)
 		return "Its bridge is not laid."
@@ -207,6 +217,7 @@
 			return "Run \the [TR] off the table first."
 	return null
 
+/// Takes up the bridge rails. Returns TRUE when done.
 /obj/structure/train_turntable/proc/take_up()
 	if (take_up_problem())
 		return FALSE
@@ -217,6 +228,7 @@
 	return TRUE
 
 // Every train section standing on the bridge.
+/// Returns the list of train cars standing on the bridge.
 /obj/structure/train_turntable/proc/units()
 	var/list/cars = list()
 	for (var/turf/T in bridge_tiles())
@@ -226,6 +238,7 @@
 
 // The tiles that turn with the table: the bridge, and the overhang of the
 // wide cars and engines standing on it.
+/// Returns the list of tiles that move when the turntable turns with the given cars.
 /obj/structure/train_turntable/proc/moving_tiles(list/cars)
 	var/list/tiles = bridge_tiles()
 	for (var/obj/structure/trains/TR in cars)
@@ -235,6 +248,7 @@
 	return tiles
 
 // Why the table cannot turn now, or null.
+/// Returns text saying why the turntable cannot turn now, or null when it can.
 /obj/structure/train_turntable/proc/turn_problem()
 	if (!laid)
 		return "Its bridge is not laid yet."
@@ -276,6 +290,7 @@
 	return null
 
 // How long a quarter turn takes one person, by what stands on the bridge.
+/// Returns the time the turntable takes to turn, rising with the weight on it up to a maximum.
 /obj/structure/train_turntable/proc/turn_time()
 	var/weight = 0
 	for (var/obj/structure/trains/TR in units())
@@ -284,6 +299,7 @@
 
 // The people who can put a shoulder to it: at either end of the bridge, or
 // standing on it.
+/// Returns the list of able humans standing at either end of the bridge.
 /obj/structure/train_turntable/proc/hands()
 	var/list/found = list()
 	var/list/bridge = bridge_tiles()
@@ -296,6 +312,7 @@
 	return found
 
 // Turns the bridge and everything on it by angle. Returns TRUE when it moved.
+/// Swings the table and everything on it by angle (90, -90 or 180). Returns FALSE when it cannot turn.
 /obj/structure/train_turntable/proc/swing(angle)
 	if (!(angle in list(90, -90, 180)) || turn_problem())
 		return FALSE
@@ -334,6 +351,7 @@
 	return TRUE
 
 // Whether user stands on the bridge or next to it.
+/// Returns TRUE when user is next to the bridge.
 /obj/structure/train_turntable/proc/in_reach(mob/user)
 	for (var/turf/T in bridge_tiles())
 		if (get_dist(user, T) <= 1)
@@ -341,6 +359,7 @@
 	return FALSE
 
 // user pushes the table round by angle.
+/// Has user push the table round by angle with a timed action. Returns FALSE when it cannot be done.
 /obj/structure/train_turntable/proc/work(mob/living/user, angle)
 	if (busy || !istype(user) || user.incapacitated())
 		return FALSE

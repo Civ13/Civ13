@@ -21,6 +21,7 @@ var/global/list/smart_hubs = list()
 /obj/structure/var/smart_off = FALSE
 
 // A paired light or plug the hub switched off draws no cable power.
+/// Returns TRUE when this object cuts power to its smart device. Always FALSE by default.
 /obj/proc/smart_power_cut()
 	return FALSE
 
@@ -30,6 +31,7 @@ var/global/list/smart_hubs = list()
 	return smart_off && smart_hub_id
 
 // What a hub can do with this structure: "light", "lock", "plug" or null.
+/// Returns the smart device kind of this structure, "plug" if it draws power, otherwise null.
 /obj/structure/proc/smart_kind()
 	if (powerneeded <= 0)
 		return null
@@ -135,6 +137,7 @@ var/global/list/smart_hubs = list()
 		processing_objects |= src
 
 // Timers, routines, the alarm and the heating all need the hub's process.
+/// Returns TRUE when the hub has timers, routines, an armed alarm, a heating target or an assistant request that need processing.
 /obj/structure/smart_hub/proc/needs_processing()
 	return timer_left.len || routines.len || armed || !isnull(heating_target) || assistant_slot
 
@@ -158,10 +161,12 @@ var/global/list/smart_hubs = list()
 	if (!operational())
 		to_chat(user, "Its light is off.")
 
+/// Returns TRUE when the hub is enabled, anchored and drawing cable power, and updates its lit icon.
 /obj/structure/smart_hub/proc/operational()
 	. = enabled && anchored && isturf(loc) && !QDELETED(src) && draw_cable_power()
 	smart_lit(.)
 
+/// Returns the access level (guest, resident or owner) that mob M has on this hub.
 /obj/structure/smart_hub/proc/access_level(mob/M)
 	if (!M)
 		return SMART_GUEST
@@ -180,6 +185,7 @@ var/global/list/smart_hubs = list()
 
 // A device is reachable when it sits on this hub's cable network, whether or
 // not it is switched off right now.
+/// Returns TRUE when device D is close enough or cable-connected to this hub to be controlled by it.
 /obj/structure/smart_hub/proc/reaches(obj/structure/D)
 	if (!D || QDELETED(D) || D.z != z || !D.anchored || !isturf(D.loc))
 		return FALSE
@@ -190,6 +196,7 @@ var/global/list/smart_hubs = list()
 		return FALSE
 	return powersource.component_id && D.powersource.component_id == powersource.component_id
 
+/// Returns a list of the devices in range that are paired to this hub and have a label.
 /obj/structure/smart_hub/proc/devices()
 	. = list()
 	if (!hub_id)
@@ -198,6 +205,7 @@ var/global/list/smart_hubs = list()
 		if (S.smart_hub_id == hub_id && S.smart_label && S.smart_kind())
 			. += S
 
+/// Returns a list of nearby smart devices that are not yet paired to a hub and can reach this one.
 /obj/structure/smart_hub/proc/pairable()
 	. = list()
 	for (var/obj/structure/S in range(SMART_HUB_SCAN_RANGE, src))
@@ -206,6 +214,7 @@ var/global/list/smart_hubs = list()
 		if (reaches(S))
 			. += S
 
+/// Returns a short text describing the current state of device S, such as open, locked or on.
 /obj/structure/smart_hub/proc/device_state(obj/structure/S)
 	var/reading = sensor_state(S)
 	if (reading)
@@ -223,6 +232,7 @@ var/global/list/smart_hubs = list()
 			return L.on ? "on" : "on, no power"
 	return S.smart_off ? "off" : "on"
 
+/// Pairs device S to this hub under the given label. Returns an error message text on failure.
 /obj/structure/smart_hub/proc/pair(obj/structure/S, label)
 	label = smart_clean_text(label)
 	if (!label || (label in list("all", "lights", "light", "doors", "door", "everything", "up")))
@@ -240,11 +250,13 @@ var/global/list/smart_hubs = list()
 	S.smart_off = FALSE
 	return "Paired [label]."
 
+/// Removes device S from this hub, clearing its hub id, label and off state.
 /obj/structure/smart_hub/proc/unpair(obj/structure/S)
 	S.smart_hub_id = null
 	S.smart_label = null
 	S.smart_off = FALSE
 
+/// Makes the hub say message aloud to players who can hear the point at.
 /obj/structure/smart_hub/proc/speak(message, atom/at = src)
 	var/turf/T = get_turf(at)
 	if (!T || !message)
@@ -255,6 +267,7 @@ var/global/list/smart_hubs = list()
 			to_chat(M, text)
 
 // Returns the command after the hub's name, or null when the line is not for it.
+/// Strips the hub's wake name from text and returns the remaining command, or null if the wake name was not used.
 /obj/structure/smart_hub/proc/strip_wake(text)
 	var/line = smart_clean_text(text, 200)
 	var/name = smart_clean_text(hub_name)
@@ -271,6 +284,7 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub/hear_talk(mob/M, text, verb, datum/language/speaking)
 	heard(M, text, src)
 
+/// Handles speech heard near the hub from M. Returns TRUE when it was a command the hub answered.
 /obj/structure/smart_hub/proc/heard(mob/M, text, atom/voice_point)
 	if (!ishuman(M) || M.stat != CONSCIOUS || !voice_point || get_dist(M, voice_point) > SMART_HUB_HEAR_RANGE)
 		return FALSE
@@ -282,12 +296,14 @@ var/global/list/smart_hubs = list()
 	speak(run_command(M, command), voice_point)
 	return TRUE
 
+/// Returns the help text listing the voice commands the hub understands.
 /obj/structure/smart_hub/proc/help_text()
 	return "Say \"[hub_name]\" then: status, devices, time, lights on or off, a device name with on or off, lock or unlock a door, lock up, timer 5 minutes, timers, cancel timers, arm or disarm the alarm, heating 20 or heating off, temperature, what's in the fridge, do the plants need water, who's at the door, factory status, routines, at dusk porch light on, when hall sensor sees someone at night call me, forget routine 1."
 
 // Fixed commands only: phase 1 has no language model. Anything else gets a
 // pointer to the help list. A routine runs with a resident's rights, except
 // that it can never unlock a door.
+/// Parses and runs a voice command from M, returning the reply text. Routines run with resident access.
 /obj/structure/smart_hub/proc/run_command(mob/M, command, routine = FALSE)
 	var/level = routine ? SMART_RESIDENT : access_level(M)
 	var/list/words = splittext(smart_clean_text(command, 200), " ")
@@ -342,6 +358,7 @@ var/global/list/smart_hubs = list()
 		return "I don't know that one."
 	return assistant_ask(M, command)
 
+/// Returns the paired devices matching the target name and optional kind.
 /obj/structure/smart_hub/proc/match_devices(target, kind)
 	. = list()
 	var/list/candidates = list()
@@ -366,6 +383,7 @@ var/global/list/smart_hubs = list()
 			if (findtext(target, S.smart_label))
 				. += S
 
+/// Switches the devices matching target on or off and returns the reply text.
 /obj/structure/smart_hub/proc/switch_command(on, target)
 	var/list/found = list()
 	if (target in list("lights", "light", "all lights", "all light"))
@@ -385,6 +403,7 @@ var/global/list/smart_hubs = list()
 		return "[capitalize(one.smart_label)] [on ? "on" : "off"]."
 	return "[found.len] devices [on ? "on" : "off"]."
 
+/// Toggles the single device matching target and returns the reply text.
 /obj/structure/smart_hub/proc/toggle_command(target)
 	var/list/found = match_devices(target, null)
 	if (found.len != 1)
@@ -397,6 +416,7 @@ var/global/list/smart_hubs = list()
 		return "[capitalize(S.smart_label)] has no switch. [device_state(S)]."
 	return switch_command(S.smart_off, S.smart_label)
 
+/// Locks or unlocks the paired doors matching target and returns the reply text.
 /obj/structure/smart_hub/proc/lock_command(lock, target)
 	var/list/found = match_devices(target, "lock")
 	if (!found.len)
@@ -422,6 +442,7 @@ var/global/list/smart_hubs = list()
 		reply += " [capitalize(jointext(problems, ", "))]."
 	return reply
 
+/// Handles a timer command (set or cancel) from the spoken words in kept and returns the reply text.
 /obj/structure/smart_hub/proc/timer_command(list/kept)
 	if (("cancel" in kept) || ("stop" in kept) || ("clear" in kept))
 		var/count = timer_left.len
@@ -481,6 +502,7 @@ var/global/list/smart_hubs = list()
 	if (!needs_processing())
 		return PROCESS_KILL
 
+/// Counts down the hub timers by deciseconds and announces any that finish. Returns PROCESS_KILL when nothing is left to process.
 /obj/structure/smart_hub/proc/advance_timers(deciseconds)
 	if (!timer_left.len)
 		return needs_processing() ? null : PROCESS_KILL
@@ -499,6 +521,7 @@ var/global/list/smart_hubs = list()
 
 // Buzzes the smartphones of the owner and residents in phone range, and
 // remembers the last alert (the fixture reads it; no client needed).
+/// Sends message to the smartphones of residents near the hub and remembers it as the last alert.
 /obj/structure/smart_hub/proc/alert_phones(message)
 	last_alert = message
 	for (var/client/C in clients)
@@ -511,6 +534,7 @@ var/global/list/smart_hubs = list()
 		H << sound('sound/machines/ping.ogg', volume = 40)
 		to_chat(H, "<b><font color=#FFAE19>\icon[getFlatIcon(P)] [capitalize(hub_name)]:</font></b> [message]")
 
+/// Returns a text listing each paired device with its state.
 /obj/structure/smart_hub/proc/device_list()
 	var/list/current = devices()
 	if (!current.len)
@@ -520,6 +544,7 @@ var/global/list/smart_hubs = list()
 		parts += "[S.smart_label] [device_state(S)]"
 	return "[jointext(parts, ", ")]."
 
+/// Returns a status summary text for the hub, with more detail for residents than for guests.
 /obj/structure/smart_hub/proc/status_report(level)
 	if (level < SMART_RESIDENT)
 		return "[capitalize(hub_name)] is online."
@@ -719,6 +744,7 @@ var/global/list/smart_hubs = list()
 
 /obj/structure/simple_door/var/smart_lock_fitted = FALSE
 
+/// Fits a smart lock item onto this door for user. Returns TRUE when it was fitted.
 /obj/structure/simple_door/proc/fit_smart_lock(obj/item/weapon/smart_lock/lock, mob/user)
 	if (smart_lock_fitted || haslock || door_lock || (istype(src, /obj/structure/simple_door/key_door) && !istype(src, /obj/structure/simple_door/key_door/anyone)))
 		to_chat(user, "<span class='warning'>This door already has a lock.</span>")
@@ -735,6 +761,7 @@ var/global/list/smart_hubs = list()
 
 // Residents of the paired hub open a locked smart door by hand, like a
 // fingerprint reader. Everyone else has to break it or ask a resident.
+/// Returns TRUE when the smart lock lets user through, because the hub is working and user is a resident.
 /obj/structure/simple_door/proc/smart_lock_admits(mob/user)
 	if (!smart_lock_fitted || !smart_hub_id || !user)
 		return FALSE

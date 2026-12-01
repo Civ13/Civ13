@@ -3,6 +3,7 @@
 // refused. See docs/storage-window.md.
 
 // 0-1: the tighter of the slot count and the space budget.
+/// Returns how full the storage is as a fraction from 0 to 1, by slots or space used.
 /obj/item/weapon/storage/proc/fullness()
 	var/share = 0
 	if (storage_slots)

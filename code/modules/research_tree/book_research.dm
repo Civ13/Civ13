@@ -17,6 +17,7 @@
 // needs a fresh world, since restored characters would know nothing.
 /obj/map_metadata/var/book_research = TRUE
 
+/// Returns TRUE when this map has recipe knowledge enabled and research is written into books.
 /obj/map_metadata/proc/book_research_enabled()
 	return recipe_knowledge_enabled() && book_research
 
@@ -32,9 +33,11 @@
 
 // Ordinary writable books carry research; sealed books (holy books, legacy
 // skill scrolls, trade goods) do not.
+/// Returns TRUE when research chapters can be written into this book (not for unique books).
 /obj/item/weapon/book/proc/can_hold_research()
 	return !unique
 
+/// Returns the list of valid research node ids that have a finished chapter in this book.
 /obj/item/weapon/book/proc/research_chapter_list()
 	var/list/result = list()
 	if (istext(research_chapters) && length(research_chapters))
@@ -43,12 +46,14 @@
 				result |= node_id
 	return result
 
+/// Returns TRUE when this book holds a finished chapter for node_id.
 /obj/item/weapon/book/proc/has_research_chapter(node_id)
 	return node_id in research_chapter_list()
 
 // A capstone chapter that comes into being by any route (research, writing it
 // from memory, copying, printing) can move the era: research announces a
 // discovery, any other route brings a lost era back (era_loss.dm).
+/// Writes a finished chapter for node_id into this book, recording its writer and language. Returns FALSE when it is invalid or already present.
 /obj/item/weapon/book/proc/add_research_chapter(node_id, discovered = FALSE, mob/living/human/writer = null, language = null)
 	if (!valid_recipe_node_id(node_id))
 		return FALSE
@@ -66,6 +71,7 @@
 	return TRUE
 
 // node_id => list(ticks, prototype_installed)
+/// Parses the book's stored progress text into a map of node id to a list of research ticks and prototype flag.
 /obj/item/weapon/book/proc/research_progress_map()
 	var/list/result = list()
 	if (!istext(research_progress) || !length(research_progress))
@@ -79,6 +85,7 @@
 		result[parts[1]] = list(max(0, isnum(ticks) ? ticks : 0), proto ? 1 : 0)
 	return result
 
+/// Stores the progress map back into the book's progress text.
 /obj/item/weapon/book/proc/set_research_progress_map(list/progress)
 	var/list/parts = list()
 	for (var/node_id in progress)
@@ -86,14 +93,17 @@
 		parts += "[node_id]=[entry[1]]=[entry[2]]"
 	research_progress = jointext(parts, ";")
 
+/// Returns the research ticks recorded in this book for node_id, or 0.
 /obj/item/weapon/book/proc/research_ticks(node_id)
 	var/list/entry = research_progress_map()[node_id]
 	return entry ? entry[1] : 0
 
+/// Returns 1 when a prototype has been installed in this book for node_id, otherwise 0.
 /obj/item/weapon/book/proc/research_prototype_installed(node_id)
 	var/list/entry = research_progress_map()[node_id]
 	return entry ? entry[2] : 0
 
+/// Removes the recorded progress for node_id from this book.
 /obj/item/weapon/book/proc/clear_research_progress(node_id)
 	var/list/progress = research_progress_map()
 	if (!(node_id in progress))
@@ -105,6 +115,7 @@
 // chapter when both the study and, for prototype nodes, the prototype are in.
 // Returns TRUE when the chapter was finished by this call. Field reports can
 // credit a contributor without changing who is recorded as chapter author.
+/// Adds amount ticks of work on node_id to this book, optionally with a prototype. Returns FALSE when the node is unknown or already written.
 /obj/item/weapon/book/proc/add_research_work(node_id, amount, prototype = FALSE, mob/living/human/writer = null, mob/living/human/contributor = writer)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || has_research_chapter(node_id))
@@ -134,6 +145,7 @@
 // The world era still moves on a capstone, the first time anyone finishes one.
 // No one learns the node here: it has to be studied from the book. A capstone
 // written down again after its era was lost (rewritten) brings the era back.
+/// Raises the map's era when a prototype research node N finishes in book mode, and announces it to the world.
 /obj/map_metadata/proc/book_research_node_finished(datum/research_node/N, rewritten = FALSE)
 	if (!N || !book_research_enabled() || N.mode != RESEARCH_MODE_PROTOTYPE || N.era_tier <= ordinal_age)
 		return
@@ -151,6 +163,7 @@
 
 // One era up, toward a later capstone that was carried into this land and
 // stayed there (check_era_records in era_loss.dm).
+/// Advances the map one era from written knowledge that has taken root. Returns FALSE at the latest era.
 /obj/map_metadata/proc/gain_era()
 	if (ordinal_age >= LATEST_ORDINAL_AGE)
 		return FALSE
@@ -209,19 +222,23 @@
 	return tool > 0 && knows_research_prereqs(node_id) && meets_scholar_requirement(node_id)
 
 // A writing tool left on the bench for whoever leads the work.
+/// Returns the writing tool resting on the bench, or null when there is none.
 /obj/structure/research_bench/proc/resting_tool()
 	for (var/obj/item/I in contents)
 		if (scholar_tool_rate(I) > 0)
 			return I
 	return null
 
+/// Returns the best writing tool rate between H's held tool and the tool resting on the bench.
 /obj/structure/research_bench/proc/lead_tool_rate(mob/living/human/H)
 	return max(H ? H.research_tool_rate() : 0, scholar_tool_rate(resting_tool()))
 
 // How fast H would lead node_id here: skill, tool and how close they stand.
+/// Returns H's research pace for node_id, scaled by tool rate and reduced when H is far from the bench.
 /obj/structure/research_bench/proc/lead_pace(mob/living/human/H, node_id)
 	return H.scholar_research_rate(node_id) * lead_tool_rate(H) * (get_dist(H, src) > BOOK_RESEARCH_REACH ? BOOK_RESEARCH_AWAY_RATE : 1)
 
+/// Rests the writing tool W from user on the bench. Returns TRUE when it was placed.
 /obj/structure/research_bench/proc/rest_writing_tool(obj/item/W, mob/living/human/user)
 	if (resting_tool())
 		to_chat(user, SPAN_WARNING("A writing tool already rests on \the [src]. Right-click the bench and choose Take Writing Tool to pick it up."))
@@ -252,6 +269,7 @@
 // Bench behaviour in book mode
 // ------------------------------------------------------------
 
+/// Returns TRUE when the bench's map uses book research.
 /obj/structure/research_bench/proc/book_mode()
 	return map && map.book_research_enabled()
 
@@ -259,15 +277,18 @@
 // research is written; Swap books changes which.
 #define BENCH_MAX_BOOKS 2
 
+/// Returns a list of the books currently placed on the bench.
 /obj/structure/research_bench/proc/placed_books()
 	var/list/books = list()
 	for (var/obj/item/weapon/book/B in contents)
 		books += B
 	return books
 
+/// Returns the first book placed on the bench (the research book), or null.
 /obj/structure/research_bench/proc/placed_book()
 	return locate(/obj/item/weapon/book) in contents
 
+/// Periodic bench tick that advances the book queue and the assigned research into the placed book.
 /obj/structure/research_bench/proc/book_analysis_tick()
 	if (book_advance_queue())
 		book_refresh_ui()
@@ -313,11 +334,13 @@
 // Whether this bench can work on node_id for its book. Prerequisites are
 // checked against whoever is at the bench each tick, not here, so anyone can
 // line up a subject for a scholar who knows the groundwork.
+/// Returns TRUE when node_id can be assigned to the placed book at this bench.
 /obj/structure/research_bench/proc/book_can_assign_node(node_id)
 	var/obj/item/weapon/book/B = placed_book()
 	var/datum/research_node/N = get_research_node(node_id)
 	return B && N && N.min_bench_tier <= bench_tier() && N.mode != RESEARCH_MODE_BOOK && !B.has_research_chapter(node_id)
 
+/// Sets the bench to research node_id for H, if a book is placed and the subject is allowed.
 /obj/structure/research_bench/proc/book_try_assign_node(mob/living/human/H, node_id)
 	if (!placed_book())
 		to_chat(H, SPAN_WARNING("Place a book on the bench first. Research is written into it."))
@@ -330,6 +353,7 @@
 	var/datum/research_node/N = get_research_node(node_id)
 	to_chat(H, SPAN_NOTICE("The bench is now set to research <b>[N.name]</b>."))
 
+/// Places book B from user on the bench, if it can hold research and there is room.
 /obj/structure/research_bench/proc/book_place(obj/item/weapon/book/B, mob/living/human/user)
 	if (!B.can_hold_research())
 		to_chat(user, SPAN_WARNING("Research can't be written into [B]."))
@@ -352,6 +376,7 @@
 	book_refresh_ui()
 
 // The research book becomes the other one.
+/// Swaps which placed book is the research book, for user.
 /obj/structure/research_bench/proc/book_swap(mob/living/human/user)
 	var/list/books = placed_books()
 	if (books.len < 2 || !in_range(src, user) || user.incapacitated())
@@ -365,6 +390,7 @@
 	to_chat(user, SPAN_NOTICE("Research here will now be written into [placed_book()]."))
 	book_refresh_ui()
 
+/// Takes the book at index from the bench into user's hands.
 /obj/structure/research_bench/proc/book_take(mob/living/human/user, index = 0)
 	var/list/books = placed_books()
 	if (!books.len || !in_range(src, user) || user.incapacitated())
@@ -379,6 +405,7 @@
 	to_chat(user, SPAN_NOTICE("You take [B] from the bench. Its research goes with it."))
 	book_refresh_ui()
 
+/// Handles user using item W on the bench in book mode: maintenance, placing books, notes and other deliveries.
 /obj/structure/research_bench/proc/book_attackby(obj/item/W, mob/living/human/user)
 	if (user.a_intent == I_HARM && (is_tool(W, TOOL_WRENCH) || is_tool(W, TOOL_HAMMER)))
 		maintain_bench(W, user)
@@ -465,6 +492,7 @@
 
 // Viewer-relative node status for the bench UI: what the viewer knows, plus
 // what the book on the bench holds.
+/// Returns the research node status (done, in progress, locked or available) of node_id for H at this bench.
 /obj/structure/research_bench/proc/book_node_status(mob/living/human/H, node_id)
 	if (H.knows_recipe_node(node_id))
 		return RNODE_DONE
@@ -633,6 +661,7 @@
 		var/list/entry = progress[node_id]
 		to_chat(user, "An unfinished chapter on [N.name] ([round(entry[1] / N.cost_ticks * 100)]%).[bill_status_text(src, node_id)]")
 
+/// Fills data with the book-mode bench state for H's research interface.
 /obj/structure/research_bench/proc/book_ui_data(mob/living/human/H, list/data)
 	var/obj/item/weapon/book/B = placed_book()
 	var/list/books = placed_books()
@@ -691,6 +720,7 @@
 		text += " Library: [shelved.len] related chapter\s shelved nearby, research [round((library_rate(assigned_node) - 1) * 100)]% faster."
 	data["assigned_status_text"] = text
 
+/// Prints the book-mode description of the bench to user when it is examined.
 /obj/structure/research_bench/proc/book_examine(mob/user)
 	to_chat(user, "Anyone can use this bench. Place a book on it and choose a subject; research done here is written into that book. Researchers need a pencil, pen or writing slate in hand, and better tools work faster. Bookcases within 3 tiles holding related chapters speed research up. Research needs light, and supplies for its discipline used on the bench keep it at full speed. From the Imperial Age, a subject needs its discipline's instrument on or next to the bench. Use Harm intent with a wrench to fasten or unfasten it, or with a hammer to dismantle it.")
 	to_chat(user, "It is tier [bench_tier()].")
@@ -711,6 +741,7 @@
 		return
 	return ..()
 
+/// Refreshes any open research interfaces for this bench.
 /obj/structure/research_bench/proc/book_refresh_ui()
 	if (GLOB.nanomanager)
 		GLOB.nanomanager.update_uis(src)
@@ -721,6 +752,7 @@
 
 // Copy a chapter from one book on the bench into the other. The scribe
 // needs no knowledge of it, only a blank sheet and stamina.
+/// Lets H copy a chapter between the two books on the bench. Returns TRUE when a copy was started.
 /obj/structure/research_bench/proc/book_copy_chapter(mob/living/human/H)
 	var/list/books = placed_books()
 	if (books.len < 2)
@@ -745,6 +777,7 @@
 	return book_copy_job(H, job[1], job[2], job[3])
 
 // One timed copy of node_id from source into dest, both lying on this bench.
+/// Runs the timed job for H to copy the chapter node_id from source to dest. Returns TRUE on success.
 /obj/structure/research_bench/proc/book_copy_job(mob/living/human/H, obj/item/weapon/book/source, obj/item/weapon/book/dest, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !istype(source) || !istype(dest) || source.loc != src || dest.loc != src || !source.has_research_chapter(node_id) || dest.has_research_chapter(node_id))
@@ -786,6 +819,7 @@
 	book_refresh_ui()
 	return TRUE
 
+/// Commits a chapter copy by spending H's stamina and a blank sheet, then writing node_id into dest. Returns TRUE on success.
 /obj/structure/research_bench/proc/copy_chapter_commit(mob/living/human/H, obj/item/weapon/book/source, obj/item/weapon/book/dest, node_id, obj/item/weapon/paper/sheet)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !source.has_research_chapter(node_id) || dest.has_research_chapter(node_id) || !blank_writing_sheet(sheet))
@@ -800,6 +834,7 @@
 	return dest.add_research_chapter(node_id, FALSE, H)
 
 // Study any chapter from the books on the bench without picking them up.
+/// Lets H pick a chapter from the books on the bench to study. Returns TRUE when one was chosen.
 /obj/structure/research_bench/proc/book_study_shelf(mob/living/human/H)
 	var/list/choices = list()
 	for (var/obj/item/weapon/book/B in placed_books())

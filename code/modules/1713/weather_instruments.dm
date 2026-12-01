@@ -243,13 +243,16 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	all -= src
 	return ..()
 
+/// Hook for updating the look of the instrument. Does nothing by default.
 /obj/structure/weather_instrument/proc/update_look()
 	return
 
+/// Returns TRUE when the instrument catches rain. Returns FALSE by default.
 /obj/structure/weather_instrument/proc/catches_rain()
 	return FALSE
 
 // Each weather tick: catch what falls on it.
+/// Adds the rain and snow falling on the open instrument to its gauge, then updates its look.
 /obj/structure/weather_instrument/proc/weather_tick()
 	if (catches_rain() && weather_storm_count && rain_mm < INSTRUMENT_GAUGE_MAX && weather_instrument_open(src))
 		var/turf/T = get_turf(src)
@@ -264,6 +267,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	update_look()
 
 // How much water it holds, in words.
+/// Returns the words describing how much water the gauge holds.
 /obj/structure/weather_instrument/proc/rain_words()
 	var/mm = round(rain_mm)
 	if (mm < 1)
@@ -274,6 +278,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	if (rain_mm >= INSTRUMENT_GAUGE_MAX)
 		. += ", to the brim"
 
+/// Empties the rain gauge for user. Returns TRUE when it held anything.
 /obj/structure/weather_instrument/proc/empty_rain(mob/user)
 	if (rain_mm <= 0)
 		return FALSE
@@ -365,6 +370,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	write_log()
 
 // One line in the log for the part of the day just begun.
+/// Writes a log line of time, temperature, humidity, pressure and rain, and empties the gauge.
 /obj/structure/weather_instrument/station/proc/write_log()
 	var/turf/T = get_turf(src)
 	if (!T)

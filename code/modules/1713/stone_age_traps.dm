@@ -75,9 +75,11 @@
 	var/set_time = 40
 	var/needs_water = FALSE
 
+/// Returns TRUE when turf T is a valid place to set this trap kit.
 /obj/item/weapon/trap_kit/proc/target_ok(turf/T)
 	return needs_water ? weir_water_ok(T) : trap_ground_ok(T)
 
+/// Returns the text telling the player where this trap kit can be set.
 /obj/item/weapon/trap_kit/proc/refuse_text()
 	return needs_water ? "It has to stand in shallow fresh water, outdoors." : "It has to be set on open ground outdoors: grass, dirt, sand or snow."
 
@@ -149,6 +151,7 @@
 	var/roll_interval = TRAP_SNARE_INTERVAL
 	var/base_state
 
+/// Sets the trap so it can catch animals.
 /obj/structure/stone_age_trap/proc/arm()
 	armed = TRUE
 	catch_type = null
@@ -164,6 +167,7 @@
 
 // Chance, per roll, that something is caught: more wild animals close by,
 // more catches; winter halves it.
+/// Returns the percent chance of a catch per roll, based on animals nearby and the season.
 /obj/structure/stone_age_trap/proc/catch_chance()
 	var/animals = 0
 	for (var/mob/living/simple_animal/A in range(TRAP_LURE_RANGE, src))
@@ -176,10 +180,12 @@
 		chance = round(chance / 2)
 	return chance
 
+/// Returns the type of animal this trap catches. A rabbit by default.
 /obj/structure/stone_age_trap/proc/pick_catch()
 	return /mob/living/simple_animal/rabbit
 
 // Rolls every interval since the last look. Returns the number of rolls made.
+/// Rolls for catches for the time passed up to now and records any catch. Returns how many rolls were made or 0.
 /obj/structure/stone_age_trap/proc/settle(now = trap_now_minutes())
 	if (!armed || catch_type)
 		return 0
@@ -206,6 +212,7 @@
 	..()
 	trap_status(user)
 
+/// Tells user whether the trap holds a catch, is set or has been sprung.
 /obj/structure/stone_age_trap/proc/trap_status(mob/user)
 	settle()
 	if (catch_type)
@@ -241,6 +248,7 @@
 	qdel(src)
 	return TRUE
 
+/// Takes the caught animal out of the trap for user. Returns FALSE if scavengers got it first.
 /obj/structure/stone_age_trap/proc/take_catch(mob/user)
 	var/caught = trap_minutes(caught_at)
 	var/path = catch_type
@@ -438,6 +446,7 @@
 		return H.civilization
 	return H.faction_text
 
+/// Records H as the one who dug the pit and the side they belong to.
 /obj/structure/stone_age_trap/pit/proc/dug_by(mob/living/human/H)
 	setter_name = H.real_name
 	var/side = pit_side_of(H)
@@ -454,6 +463,7 @@
 		name = staked ? "staked pit" : "pit"
 		desc = staked ? "A deep pit with sharpened stakes at the bottom." : "A deep pit dug into the ground."
 
+/// Covers the pit with cover C for user after a delay. Returns TRUE when the action was handled.
 /obj/structure/stone_age_trap/pit/proc/cover(mob/user, obj/item/weapon/pit_cover/C, delay = 40)
 	if (covered)
 		to_chat(user, SPAN_WARNING("The pit is already covered."))
@@ -482,6 +492,7 @@
 	if (buckled_mob)
 		to_chat(user, SPAN_WARNING("[buckled_mob] is trapped in it."))
 
+/// Returns TRUE when mob M knows where the pit is, because they dug it or belong to the same side.
 /obj/structure/stone_age_trap/pit/proc/knows_pit(mob/M)
 	if (!ishuman(M))
 		return FALSE
@@ -553,6 +564,7 @@
 		return
 	fall(L)
 
+/// Makes L fall into the pit, uncovering it and injuring them.
 /obj/structure/stone_age_trap/pit/proc/fall(mob/living/L)
 	covered = FALSE
 	update_icon()
@@ -580,12 +592,14 @@
 		to_chat(L, SPAN_WARNING("You are stuck in the pit. Resist to climb out."))
 
 // A trapped animal eventually scrambles out if nobody comes for it.
+/// Lets the trapped animal L out of the pit if it is still there.
 /obj/structure/stone_age_trap/pit/proc/release_animal(mob/living/L)
 	if (QDELETED(src) || buckled_mob != L)
 		return
 	unbuckle_mob()
 	climb_out(L)
 
+/// Moves L to an open adjacent turf. Returns TRUE when it got out.
 /obj/structure/stone_age_trap/pit/proc/climb_out(mob/living/L)
 	for (var/d in cardinal)
 		var/turf/T = get_step(src, d)

@@ -35,6 +35,7 @@
 	apply_frame_material()
 
 // A steel bicycle keeps the name, look and speed it always had.
+/// Applies the frame material's name, colour and speed to the bicycle, unless it is the default.
 /obj/structure/vehicle/bicycle/proc/apply_frame_material()
 	var/material/M = get_material_by_name(frame_material)
 	if (!M || frame_material == initial(frame_material))

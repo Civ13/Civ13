@@ -25,6 +25,7 @@
 		damage = round(damage * 0.4)
 	take_train_damage(damage)
 
+/// Damages the car by amount, wrecking it when its health runs out.
 /obj/structure/trains/platform/proc/take_train_damage(amount)
 	if (amount <= 0)
 		return
@@ -34,6 +35,7 @@
 		visible_message(SPAN_DANGER("\The [src] is wrecked and thrown off the rails!"))
 		apply_layout()
 
+/// Has user weld the car back together with a timed action. Returns TRUE when repaired.
 /obj/structure/trains/platform/proc/weld_repair(mob/user)
 	if (!wrecked && health >= initial(health))
 		to_chat(user, "\The [src] is in good repair.")
@@ -45,6 +47,7 @@
 	user.visible_message("[user] welds \the [src] back together.", "You weld \the [src] back together.")
 	return TRUE
 
+/// Repairs the car by amount, putting it back on the rails when it is sound enough.
 /obj/structure/trains/platform/proc/repair_by(amount)
 	health = min(initial(health), health + amount)
 	if (wrecked && health >= initial(health) / 2)
@@ -74,12 +77,14 @@
 	firedelay = 1
 
 // The car this gun stands on, if any.
+/// Returns the railway car the gun stands on, or null.
 /obj/structure/cannon/modern/railway/proc/gun_car()
 	for (var/obj/structure/trains/platform/P in range(1, src))
 		if (loc in train_platform_tiles(P.loc, P.dir))
 			return P
 	return null
 
+/// Returns text saying why the gun cannot fire now (not on a car, car not braced, wrecked), or null when it can.
 /obj/structure/cannon/modern/railway/proc/fire_problem()
 	var/obj/structure/trains/platform/P = gun_car()
 	if (!P)
@@ -111,12 +116,14 @@
 	flammable = FALSE
 	layer = 3.1
 
+/// Returns the railway car this brace lever belongs to, or null.
 /obj/structure/railway_gun_brace/proc/brace_car()
 	for (var/obj/structure/trains/platform/P in range(1, src))
 		if (loc in train_platform_tiles(P.loc, P.dir))
 			return P
 	return null
 
+/// Braces or releases the whole car according to state. Returns a message when it cannot, such as when the train has not stopped.
 /obj/structure/railway_gun_brace/proc/set_braced(state)
 	var/obj/structure/trains/platform/P = brace_car()
 	if (!P)

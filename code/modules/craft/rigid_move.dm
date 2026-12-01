@@ -43,6 +43,7 @@ var/global/list/craft_rigid_cargo = null
 	return
 
 // One link of a cable cut, the way disconnect() cuts them all.
+/// Removes the link between this cable and OB, and updates OB's power source if it relied on this cable.
 /obj/structure/cable/proc/cut_link(obj/OB)
 	connections -= OB
 	power_consumers -= OB

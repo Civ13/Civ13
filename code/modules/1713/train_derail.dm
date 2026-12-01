@@ -19,6 +19,7 @@
 	var/derailed = FALSE // off the rails until it is jacked back on
 
 // Puts this car on the ground. TRUE when it came off.
+/// Takes this train piece off the rails. Returns FALSE by default.
 /obj/structure/trains/proc/come_off()
 	return FALSE
 
@@ -42,6 +43,7 @@
 	return TRUE
 
 // A heavy engine and its body sections go off and on together.
+/// Sets the derailed state of the locomotive and of all pieces of its car.
 /obj/structure/trains/locomotive/proc/set_derailed(state)
 	derailed = !!state
 	if (!car_id || !isturf(loc))
@@ -64,6 +66,7 @@
 
 // The train driven by this engine leaves the rails: its first `count` cars
 // or engines in the way it runs. Returns how many came off.
+/// Derails the lead cars of the train and returns how many left the rails, giving why as the reason.
 /obj/structure/trains/locomotive/proc/leave_rails(count, force, why)
 	. = 0
 	var/list/cars = train_consist_list(train_head())
@@ -100,6 +103,7 @@
 // Looked at from the drive loop after each step: lead is the car that leads
 // the train, and where it stood and faced before the step. TRUE when the
 // train left the rails.
+/// Derails the lead car if it took the curve too fast. Returns TRUE if it left the rails.
 /obj/structure/trains/locomotive/proc/curve_check(obj/structure/trains/lead, before_dir, turf/before_loc)
 	if (!lead || QDELETED(lead) || rail_speed <= TRAIN_CURVE_SPEED || !isturf(lead.loc))
 		return FALSE
@@ -125,6 +129,7 @@
 
 // Looked at from the drive loop when the train could not step. TRUE when it
 // ran off the end of the rails.
+/// Checks whether the train ran past the end of the track at speed and derails it if so.
 /obj/structure/trains/locomotive/proc/overrun_check()
 	if (rail_speed <= TRAIN_OVERRUN_SPEED)
 		return FALSE
@@ -153,11 +158,13 @@
 	return null
 
 // The heavy engine this car is, or is a section of.
+/// Returns the heavy engine of this train piece, or null if it has none.
 /obj/structure/trains/proc/heavy_engine()
 	var/obj/structure/trains/locomotive/E = istype(src, /obj/structure/trains/locomotive) ? src : unit_engine()
 	return (E && E.body_kind) ? E : null
 
 // Why this car cannot be put back on the rails, or null when it can.
+/// Returns text explaining why the piece cannot be put back on the rails, or null if it can.
 /obj/structure/trains/proc/rerail_problem()
 	if (!derailed)
 		return "\The [src] stands on the rails."
@@ -170,6 +177,7 @@
 
 // Puts it back on the rails: a section of a car, or a whole heavy engine
 // under the crane. TRUE when it is back on.
+/// Puts the derailed piece back on the rails. Returns FALSE if it cannot be re-railed.
 /obj/structure/trains/proc/rerail()
 	if (rerail_problem())
 		return FALSE
@@ -187,6 +195,7 @@
 	return TRUE
 
 // A rerailing jack used on the car, from service_use() (train_servicing.dm).
+/// Has user use the jack J to put this piece back on the rails. Returns TRUE when handled.
 /obj/structure/trains/proc/jack_use(obj/item/train_jack/J, mob/living/user)
 	var/problem = rerail_problem()
 	if (problem)

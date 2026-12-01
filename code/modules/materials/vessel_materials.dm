@@ -36,6 +36,7 @@
 	apply_tank_material()
 
 // A steel tank keeps the name and look it always had.
+/// Applies the tank material's name, description, icon and colour, unless it is steel.
 /obj/structure/fluid_tank/proc/apply_tank_material()
 	var/material/M = get_material_by_name(tank_material)
 	if (!M || tank_material == "steel")

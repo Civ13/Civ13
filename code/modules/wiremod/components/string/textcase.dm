@@ -13,6 +13,7 @@
 	operation = add_input_port("Case", PORT_TYPE_OPTION, trigger = PROC_REF(convert_case), default = "Lower", options = list("Lower", "Upper"))
 	result = add_output_port("Result", PORT_TYPE_STRING)
 
+/// Outputs the input text converted to upper or lower case.
 /obj/item/circuit_component/string_case/proc/convert_case(datum/port/input/input)
 	if(isnull(value_input.value))
 		result.set_output(null)

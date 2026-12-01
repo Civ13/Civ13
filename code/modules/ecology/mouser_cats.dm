@@ -110,6 +110,7 @@ var/global/list/mouser_cat_list = list()
 	return null
 
 // Mice each cat (or half a dog) near a nest takes per settle step.
+/// Returns the predator pressure on the nest from awake cats and dogs nearby.
 /obj/structure/mouse_nest/proc/predator_pressure()
 	. = 0
 	for (var/mob/living/simple_animal/pet/P in range(MOUSER_RANGE, src))

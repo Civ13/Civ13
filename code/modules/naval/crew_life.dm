@@ -304,6 +304,7 @@
 // ---- Swinging across ----
 
 // The other ship's deck tile H can swing to from mast M, or null.
+/// Returns the turf on a grappled enemy craft that H could swing to from this sail, or null.
 /obj/structure/vehicleparts/movement/sail/proc/swing_target(mob/living/human/H)
 	var/datum/craft/C = craft_at(get_turf(src))
 	if (!C || !C.grapple || axis)
@@ -322,9 +323,11 @@
 			best_dist = d
 	return best
 
+/// Returns the menu choices for swinging across to a grappled craft, empty when no target exists.
 /obj/structure/vehicleparts/movement/sail/proc/swing_choices(mob/living/human/H)
 	return swing_target(H) ? list("Swing across on a line") : list()
 
+/// Makes H swing across a line to the grappled craft. Returns FALSE when it cannot be done.
 /obj/structure/vehicleparts/movement/sail/proc/swing_across(mob/living/human/H)
 	var/turf/T = swing_target(H)
 	if (!T || H.restrained() || H.incapacitated())

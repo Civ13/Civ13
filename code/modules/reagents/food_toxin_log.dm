@@ -16,6 +16,7 @@ var/global/list/food_toxin_log = list()
 // It only matters while the object actually holds a toxin.
 /obj/var/food_toxin_origin = null
 
+/// Records cause as a source of toxin in this food, within the stored length limit.
 /obj/proc/note_food_toxin(cause)
 	if (!cause)
 		return

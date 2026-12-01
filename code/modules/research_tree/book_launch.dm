@@ -7,6 +7,7 @@
 // slate (a pencil can still be cut from a plank by anyone, for writing in books).
 // ============================================================
 
+/// Starts the world in the book research setup, resetting the age and its progress. Returns FALSE if not enabled.
 /obj/map_metadata/proc/start_book_research_world()
 	if (!persistence || !book_research_enabled())
 		return FALSE

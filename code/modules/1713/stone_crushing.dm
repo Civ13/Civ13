@@ -80,12 +80,15 @@
 	..(user, distance)
 	to_chat(user, SPAN_NOTICE("Quarried stone can give sand. Stone of unknown origin can also give traces of ore as if from Gaia. Each chunk of named rubble gives one unit of its ore. Clear the output before twelve stacks pile up."))
 
+/// Waits while H works the crusher, faster for stronger people. Returns TRUE if not interrupted.
 /obj/structure/stone_crusher/proc/crushing_wait(mob/living/human/H)
 	return do_after(H, max(20, round(50 / H.getStatCoeff("strength"))), src)
 
+/// Returns TRUE when H's crushing of stack S should stop.
 /obj/structure/stone_crusher/proc/crushing_interrupted(mob/living/human/H, obj/item/stack/S)
 	return H.stat || !anchored || QDELETED(S) || S.loc != H || S.amount < 1 || get_dist(H, src) > 1
 
+/// Returns the turf where the crusher puts its output.
 /obj/structure/stone_crusher/proc/crushing_output_turf()
 	return get_turf(src)
 
@@ -94,6 +97,7 @@
 		return ..()
 	crush_stones(H, W)
 
+/// Has H crush stones from stack S one at a time until interrupted. Returns the number crushed.
 /obj/structure/stone_crusher/proc/crush_stones(mob/living/human/H, obj/item/stack/S)
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Anchor \the [src] before working it."))
@@ -121,6 +125,7 @@
 	return crushed
 
 // Output space is checked before the stone is spent; a full tile refunds nothing because nothing was taken.
+/// Crushes one stone from stack S for H and deposits the result. Returns TRUE on success.
 /obj/structure/stone_crusher/proc/crush_one_stone(mob/living/human/H, obj/item/stack/S, roll = null)
 	var/turf/T = crushing_output_turf()
 	if (!T || QDELETED(S) || !is_mill_feed(S) || !S.can_use(1) || persistence_admission_blocked())
@@ -149,16 +154,19 @@
 
 // What the hopper takes: stone blocks, quarry rubble and lode ore; milling machines
 // (milling.dm) take crushed ore or pay dirt.
+/// Returns TRUE when the stamp mill hopper accepts item I.
 /obj/structure/drill/stamp_mill/proc/hopper_accepts(obj/item/I)
 	return is_mill_feed(I)
 
 // Each feed stack is stamped in turn.
+/// Returns the first stone stack in the hopper, or null.
 /obj/structure/drill/stamp_mill/proc/loaded_stone()
 	for (var/obj/item/stack/S in contents)
 		if (hopper_accepts(S) && S.amount > 0)
 			return S
 	return null
 
+/// Returns the total amount of stone in the hopper.
 /obj/structure/drill/stamp_mill/proc/loaded_stone_amount()
 	var/total = 0
 	for (var/obj/item/stack/S in contents)
@@ -176,6 +184,7 @@
 		return
 	return ..()
 
+/// Loads stone stack S from H into the hopper. Returns how many were moved.
 /obj/structure/drill/stamp_mill/proc/load_stone(mob/living/human/H, obj/item/stack/S)
 	if (!istype(H) || S.loc != H || get_dist(src, H) > 1)
 		return 0
@@ -187,11 +196,13 @@
 		to_chat(H, SPAN_NOTICE("You load [moved] [moved == 1 ? S.singular_name : S.name] into \the [src]."))
 	return moved
 
+/// Returns how much room is left in the hopper.
 /obj/structure/drill/stamp_mill/proc/hopper_space()
 	return max(0, hopper_limit - loaded_stone_amount())
 
 // Move up to amount stone into the hopper. H is only passed for hand loading,
 // which keeps the existing stack-use rules for a worker.
+/// Moves up to amount from stack S into the hopper, taking it from H if given. Returns how many were moved.
 /obj/structure/drill/stamp_mill/proc/fill_hopper(obj/item/stack/S, amount, mob/living/human/H = null)
 	var/moved = min(hopper_space(), amount, S.amount)
 	if (moved <= 0)
@@ -254,6 +265,7 @@
 	if (active)
 		to_chat(H, "You power up \the [src].")
 
+/// Stamps one stone from the hopper into its output. Returns TRUE on success.
 /obj/structure/drill/stamp_mill/proc/stamp_one_stone(roll = null)
 	var/obj/item/stack/S = loaded_stone()
 	var/turf/T = get_turf(src)
@@ -265,6 +277,7 @@
 	consume_hopper_unit(S)
 	return TRUE
 
+/// Removes one unit from the hopper stack S, deleting it when empty.
 /obj/structure/drill/stamp_mill/proc/consume_hopper_unit(obj/item/stack/S)
 	S.amount--
 	if (S.amount <= 0)

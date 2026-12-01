@@ -1,5 +1,6 @@
 // Powder comes from the container the player used on the casing, never from
 // whatever happens to be in the other hand (#6843).
+/// Fills the casings with gunpowder taken from container RC. Returns TRUE when filled.
 /obj/item/stack/ammopart/casing/proc/fill_gunpowder_from(obj/item/weapon/reagent_containers/RC, mob/user, fill_name, filled_name)
 	var/needed = gunpowder_max*amount
 	if (!istype(RC) || !RC.reagents || !RC.reagents.has_reagent("gunpowder", needed))
@@ -65,6 +66,7 @@
 		make_chemical(W,user)
 		return
 
+/// Fills a grenade casing with a chemical from container CH, if it holds enough of a supported one.
 /obj/item/stack/ammopart/casing/grenade/proc/make_chemical(var/obj/item/weapon/reagent_containers/CH, var/mob/living/user)
 	for (var/reg in list("xylyl_bromide","mustard_gas","white_phosphorus_gas","chlorine","phosgene_gas","zyklon_b", "hexachloroetane", "napalm", "magnesium"))
 		if (CH.reagents.has_reagent(reg, 10))
@@ -170,6 +172,7 @@
 		make_chemical(W,user)
 		return
 
+/// Fills an artillery casing with a chemical warhead from container CH, if it holds enough of a supported one.
 /obj/item/stack/ammopart/casing/artillery/proc/make_chemical(var/obj/item/weapon/reagent_containers/CH, var/mob/living/user)
 	for (var/reg in list("xylyl_bromide","mustard_gas","white_phosphorus_gas","chlorine","phosgene_gas","zyklon_b","napalm"))
 		if (CH.reagents.has_reagent(reg, 20))

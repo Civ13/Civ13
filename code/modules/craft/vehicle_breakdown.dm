@@ -25,9 +25,11 @@
 // ============================================================
 
 // The side of the bay a vehicle to break down must lie wholly in.
+/// Returns the side length of the square bay used for breaking vehicles down.
 /obj/structure/car_workshop/proc/breakdown_bay_side()
 	return max(4, largest_model_size(), VEHICLE_DRAUGHT_MAX)
 
+/// Returns TRUE when turf T is inside the breakdown bay of the given side.
 /obj/structure/car_workshop/proc/in_breakdown_bay(turf/T, side)
 	return T && T.z == z && T.x > x && T.x <= x + side && T.y > y && T.y <= y + side
 
@@ -39,6 +41,7 @@
 			. |= F.loc
 
 // Vehicles lying wholly in the bay: axes and, at the airship yard, airship helms.
+/// Returns the vehicles parked in the breakdown bay that can be broken down.
 /obj/structure/car_workshop/proc/breakdown_targets()
 	. = list()
 	if (!isturf(loc))
@@ -83,6 +86,7 @@
 
 // What building V took at this press: material = amount, or the reason it
 // cannot be costed.
+/// Returns the cost list for breaking down vehicle V, or a refusal text.
 /obj/structure/car_workshop/proc/breakdown_cost(atom/V)
 	if (istype(V, /obj/structure/airship_helm))
 		var/survey = air_draught_survey(V)
@@ -145,6 +149,7 @@
 
 // list("parts", "loose", "refusal") for breaking V down. Anchored things on
 // its tiles that are not its parts (cables, signs) are left where they are.
+/// Returns an assoc list of the parts and loose items in vehicle V, plus any refusal.
 /obj/structure/car_workshop/proc/breakdown_inventory(atom/V)
 	. = list("parts" = list(), "loose" = list(), "refusal" = null)
 	var/air = istype(V, /obj/structure/airship_helm)
@@ -173,6 +178,7 @@
 				.["loose"] += M
 
 // Why H may not break V down here now, or null.
+/// Returns the reason H cannot break down vehicle V, or null if they can.
 /obj/structure/car_workshop/proc/breakdown_refusal(mob/living/human/H, atom/V)
 	if (!V || QDELETED(V) || !(V in breakdown_targets()))
 		return "Park it wholly in the bay northeast of \the [src] first."
@@ -202,6 +208,7 @@
 
 // Takes V apart: its cost's reclaim goes into stock, loose things are set
 // down by the press. Returns what came back, or the reason it stayed.
+/// Breaks vehicle V down into parts at the workshop. Returns a refusal text on failure.
 /obj/structure/car_workshop/proc/break_down(atom/V)
 	var/why = breakdown_refusal(null, V)
 	if (why)
@@ -238,6 +245,7 @@
 	log_game("Vehicle breakdown: the [label] at [src] at [x],[y],[z] was broken down ([length(I["parts"])] parts, [length(I["loose"])] things set down); back into stock: [vehicle_sheet_costs_text(.)].")
 
 // The press's menu entries for breaking vehicles down: label = vehicle.
+/// Returns the list of break-down choices offered for vehicles in the bay.
 /obj/structure/car_workshop/proc/breakdown_options()
 	. = list()
 	for (var/atom/V in breakdown_targets())
@@ -247,6 +255,7 @@
 		.[label] = V
 
 // Asks H to confirm, then works the press to break V down.
+/// Has H break vehicle V down into parts at the workshop, telling them if it is refused.
 /obj/structure/car_workshop/proc/breakdown_action(mob/living/human/H, atom/V)
 	var/why = breakdown_refusal(H, V)
 	if (why)

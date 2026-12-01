@@ -49,6 +49,7 @@
 		switch_on(null, TRUE)
 
 // The aircraft in the air within range of the mast, by distance.
+/// Returns the list of aircraft in radar range, mapped to their distance.
 /obj/structure/radar_station/proc/radar_contacts()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -68,6 +69,7 @@
 
 // The tile on the radar's level under an aircraft, or null when it flies
 // over some other ground.
+/// Returns the turf on level z beneath turf T, or null if there is none.
 /obj/structure/radar_station/proc/radar_ground_under(turf/T, z)
 	var/level = T.z
 	for (var/i in 1 to 4)
@@ -78,6 +80,7 @@
 			return null
 	return null
 
+/// Returns the scope text line describing aircraft A at the given distance for party.
 /obj/structure/radar_station/proc/radar_contact_line(obj/structure/vehicleparts/axis/aircraft/A, distance, party)
 	var/turf/here = get_turf(src)
 	var/turf/T = get_turf(A)
@@ -85,9 +88,11 @@
 	return "[sea_contact_name(A, party)]: [distance] tiles [submarine_bearing(here, ground)], heading [dir2text(A.dir)], [A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"]."
 
 // The party whose craft are marked as ours: the reader's faction.
+/// Returns the party H belongs to, or null.
 /obj/structure/radar_station/proc/radar_party(mob/living/human/H)
 	return istype(H) ? party_train_party_of(H) : null
 
+/// Returns the text of what the radar scope shows to H.
 /obj/structure/radar_station/proc/scope_text(mob/living/human/H)
 	var/list/contacts = radar_contacts()
 	if (!contacts.len)
@@ -98,6 +103,7 @@
 	return jointext(lines, "<br>")
 
 // TRUE when the grid gave it power.
+/// Returns TRUE when the radar can draw its required power from the cable.
 /obj/structure/radar_station/proc/radar_powered()
 	powerneeded = RADAR_POWER
 	if (draw_cable_power())
@@ -106,6 +112,7 @@
 	draw_cable_power()
 	return FALSE
 
+/// Switches the radar on if it can draw power. Returns TRUE when it is on.
 /obj/structure/radar_station/proc/switch_on(mob/user, quiet = FALSE)
 	if (on)
 		return TRUE
@@ -126,6 +133,7 @@
 		addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
 	return TRUE
 
+/// Switches the radar off and releases its power, telling nearby players the reason.
 /obj/structure/radar_station/proc/switch_off(mob/user, reason)
 	if (!on)
 		return
@@ -141,6 +149,7 @@
 		visible_message(SPAN_WARNING(reason))
 
 // One turn of the array: power, then any new contacts.
+/// Runs one radar sweep, announcing new contacts and shutting down if power fails.
 /obj/structure/radar_station/proc/radar_sweep()
 	if (QDELETED(src) || !on)
 		sweeping = FALSE
@@ -166,6 +175,7 @@
 	update_icon()
 	addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
 
+/// Announces aircraft A at the given distance to players near the radar.
 /obj/structure/radar_station/proc/radar_announce(obj/structure/vehicleparts/axis/aircraft/A, distance)
 	var/turf/here = get_turf(src)
 	var/turf/T = get_turf(A)

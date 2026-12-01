@@ -291,16 +291,20 @@
 
 // ---- The sheet ----
 
+/// Returns the spacecraft plan stored on the sheet, or null if it holds none.
 /obj/item/ship_draught/proc/spacecraft_plan()
 	return draught_code ? spacecraft_plan_from_code(draught_code) : null
 
+/// Returns TRUE when the sheet holds a spacecraft plan.
 /obj/item/ship_draught/proc/spacecraft_plan_kind()
 	return draught_code && design_code_kind(draught_code) == "CRAFT"
 
+/// Stores plan D on the sheet and renames the sheet after it, or clears the sheet when D is null.
 /obj/item/ship_draught/proc/take_spacecraft(datum/spacecraft_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "spacecraft plan ([D.name])" : initial(name)
 
+/// Shows H the sheet menu for plan D: draw, export or import.
 /obj/item/ship_draught/proc/spacecraft_sheet_menu(mob/living/human/H, datum/spacecraft_plan/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")
@@ -327,6 +331,7 @@
 	return "Q"
 
 // The plan of the ship the helm steers, or the reason it cannot be drawn.
+/// Surveys the ship's modules into a new spacecraft plan. Returns the plan, or a refusal text.
 /obj/structure/chart_helm/orbit/proc/survey_plan()
 	var/datum/craft/S = helm_craft()
 	if (!S)
@@ -384,6 +389,7 @@
 	return locate(bridge.x + (at[2] - bridge_at[2]) * HABITAT_MODULE_SPACING, bridge.y - (at[3] - bridge_at[3]) * HABITAT_MODULE_SPACING, level)
 
 // Module kits user can build with: in hand, on her floors and in crates aboard.
+/// Returns the habitat kits in user's hands and aboard the ship.
 /obj/structure/chart_helm/orbit/proc/kits_aboard(mob/user)
 	. = list()
 	if (user)
@@ -401,6 +407,7 @@
 
 // Why she cannot be built to plan D now, or null. Fills todo with the cells
 // still to build (in build order) and use with the kits they take.
+/// Returns the reason the ship cannot be built to plan D now, or null. Fills todo and use with the work and kits needed.
 /obj/structure/chart_helm/orbit/proc/plan_build_refusal(datum/spacecraft_plan/D, mob/user, list/todo, list/use)
 	if (!D)
 		return "There is no spacecraft plan on the sheet."
@@ -471,6 +478,7 @@
 	return null
 
 // Builds the planned modules she lacks. Returns null, or why not.
+/// Builds the ship out to match plan D using kits for user. Returns a refusal text on failure.
 /obj/structure/chart_helm/orbit/proc/build_to_plan(datum/spacecraft_plan/D, mob/user)
 	var/list/todo = list()
 	var/list/use = list()
@@ -505,6 +513,7 @@
 	helm_craft()
 	return null
 
+/// Handles a sheet or paper W used on the helm by H, such as drawing the ship's plan on blank paper. Returns TRUE when handled.
 /obj/structure/chart_helm/orbit/proc/plan_sheet_used(obj/item/W, mob/living/human/H)
 	// Blank paper: draw the plan of the ship she is.
 	if (recipe_blank_paper(W))

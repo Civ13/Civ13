@@ -194,13 +194,16 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	icon_state = working && shows_work ? "[base_state]_on" : base_state
 
 // One step of work; TRUE while it is making gas.
+/// Hook for the working step of the works. Does nothing by default.
 /obj/structure/gas_works/proc/work()
 	return FALSE
 
 // Whether its cable brings it the power it needs now.
+/// Returns TRUE when the works could draw its power from cable.
 /obj/structure/gas_works/proc/powered_now()
 	return draw_cable_power() ? TRUE : FALSE
 
+/// Adds up to amount of reagent id to the works, limited by free space.
 /obj/structure/gas_works/proc/make(id, amount)
 	return reagents.add_reagent(id, min(amount, reagents.get_free_space()))
 
@@ -352,6 +355,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	shows_work = FALSE
 	powerneeded = 6
 
+/// Returns the oil well adjacent to the separator that has a source, or null.
 /obj/structure/gas_works/helium_separator/proc/well()
 	for (var/obj/structure/oilwell/W in range(1, src))
 		if (W.has_source())
@@ -410,6 +414,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	to_chat(user, SPAN_NOTICE(id ? "It holds [round(reagents.get_reagent_amount(id))] of [GAS_HOLDER_VOLUME] units of [gas_name(id)]." : "It is empty."))
 
 // Takes amount of gas id, if it holds no other gas.
+/// Moves amount of gas id from the given reagents into the holder. Returns the amount moved, 0 if it holds another gas.
 /obj/structure/gas_holder/proc/take_in(datum/reagents/from, id, amount)
 	var/held = gas_held(reagents)
 	if (held && held != id)
@@ -474,6 +479,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	w_class = ITEM_SIZE_NORMAL
 	var/tmp/obj/structure/gas_holder/holder = null
 
+/// Returns TRUE when atom A is within the hose's reach of its holder.
 /obj/item/gas_hose/proc/reaches(atom/A)
 	if (!holder || QDELETED(holder) || !A)
 		return FALSE
@@ -565,13 +571,16 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 
 var/global/list/gas_works_compressors = list()
 
+/// Returns the gas cylinder inside the compressor, or null.
 /obj/structure/gas_compressor/proc/cylinder()
 	return locate(/obj/item/weapon/reagent_containers/gas_vessel/cylinder) in contents
 
+/// Returns TRUE when the compressor could draw its power from cable.
 /obj/structure/gas_compressor/proc/powered_now()
 	return draw_cable_power() ? TRUE : FALSE
 
 // The gas the cylinder takes now: what it holds, else what id offers.
+/// Returns TRUE when the cylinder can take gas id (a stored gas not mixed with another).
 /obj/structure/gas_compressor/proc/accepts(id)
 	var/obj/item/weapon/reagent_containers/gas_vessel/cylinder/C = cylinder()
 	if (!C || !(id in stored_gases))
@@ -579,6 +588,7 @@ var/global/list/gas_works_compressors = list()
 	var/held = gas_held(C.reagents)
 	return !held || held == id
 
+/// Compresses gas from an adjacent holder into the cylinder. Returns TRUE when gas moved.
 /obj/structure/gas_compressor/proc/compress()
 	var/obj/item/weapon/reagent_containers/gas_vessel/cylinder/C = cylinder()
 	if (!C || !anchored || C.reagents.get_free_space() <= 0)
@@ -655,6 +665,7 @@ var/global/list/gas_works_compressors = list()
 		return 0
 	return fluid_add_to(C.reagents, id, min(amount, fluid_demand(id)), data)
 
+/// Updates the compressor's powered state and runs one compression step.
 /obj/structure/gas_compressor/proc/compressor_step()
 	var/was = powered
 	powered = cylinder() && powered_now()

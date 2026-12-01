@@ -33,10 +33,12 @@ var/global/FREQG = rand(61,80)
 var/global/FREQP = rand(81,100)
 var/global/FREQM = rand(101,120)
 
+/// Returns TRUE when the original transmitter matches this radio's frequencies.
 /obj/item/weapon/radio/proc/check_freq(var/obj/original)
 	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency.
 	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist)
 
+/// Returns TRUE when the original transmitter matches this radio's frequencies.
 /obj/structure/radio/proc/check_freq(var/obj/original)
 	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency.
 	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist)
@@ -69,6 +71,7 @@ var/global/FREQM = rand(101,120)
 				return TRUE
 	return FALSE
 
+/// Returns TRUE when the radio has cable power, switching it on.
 /obj/structure/radio/proc/check_power()
 	if (!powersource || powerneeded == 0)
 		return FALSE
@@ -100,6 +103,7 @@ var/global/FREQM = rand(101,120)
 	set src in view(1)
 	radio_name_prompt(src, usr)
 
+/// Opens the radio's interface for mob m.
 /obj/structure/radio/proc/do_html(var/mob/m)
 	if (m)
 		ui_interact(m)
@@ -115,6 +119,7 @@ var/global/FREQM = rand(101,120)
 		style = "Radio Transmitter"
 	radio_panel(src, viewer, style, check_power() == FALSE && powerneeded > 0, ui, force_open)
 
+/// Broadcasts msg from speaker over this radio using the given verbage.
 /obj/structure/radio/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
 	radio_broadcast(src, msg, speaker, verbage)
 
@@ -519,6 +524,7 @@ var/global/FREQM = rand(101,120)
 	set src in view(1)
 	radio_name_prompt(src, usr)
 
+/// Opens the radio's interface for mob m.
 /obj/item/weapon/radio/proc/do_html(var/mob/m)
 	if (m)
 		ui_interact(m)
@@ -529,6 +535,7 @@ var/global/FREQM = rand(101,120)
 /obj/item/weapon/radio/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	radio_panel(src, viewer, "Portable radio", FALSE, ui, force_open)
 
+/// Broadcasts msg from speaker over this radio using the given verbage.
 /obj/item/weapon/radio/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
 	radio_broadcast(src, msg, speaker, verbage)
 

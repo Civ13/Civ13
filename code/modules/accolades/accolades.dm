@@ -454,6 +454,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 // Teacher: each chapter remembers the account that wrote it.
 /obj/item/weapon/book/var/list/chapter_authors = null // node id -> ckey
 
+/// Records writer's account as the author of chapter node_id in this book.
 /obj/item/weapon/book/proc/record_chapter_author(node_id, mob/living/human/writer)
 	var/account = accolade_mob_ckey(writer)
 	if(!account || !istext(node_id))

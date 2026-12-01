@@ -43,6 +43,7 @@
 		return
 	return ..()
 
+/// Returns TRUE when the rack accepts item I. Accepts everything by default.
 /obj/structure/storage_container/rack/proc/rack_takes(obj/item/I)
 	return TRUE
 

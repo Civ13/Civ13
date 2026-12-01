@@ -24,6 +24,7 @@
 	var/tmp/consist_own = 0 // weight the driver's brake holds: the engine itself
 
 // Engines are braked from the cab; everything else has a handbrake.
+/// Returns TRUE when this train piece has a handbrake. Always TRUE by default.
 /obj/structure/trains/proc/has_handbrake()
 	return TRUE
 
@@ -34,6 +35,7 @@
 	return !unit_engine()
 
 // The sections one handbrake holds: the whole of a car.
+/// Returns the list of train pieces that share this piece's handbrake. Just itself by default.
 /obj/structure/trains/proc/brake_sections()
 	return list(src)
 
@@ -47,6 +49,7 @@
 	return TRAIN_BRAKE_DECEL * min(1, held / max(1, weight))
 
 // Speed lost each step to the brakes, for the engine that drives the train.
+/// Returns the deceleration the train's brakes provide.
 /obj/structure/trains/locomotive/proc/brake_decel()
 	return train_brake_decel(consist_braked + (braking ? consist_own : 0), consist_weight)
 
@@ -54,6 +57,7 @@
 // resistance by its heft (heavier against a lower notch), and the brakes. With
 // the driver's brake on, a train always stops at least TRAIN_BRAKE_OVER_ACCEL
 // times as fast as it can gather way, however long it is.
+/// Returns the deceleration used to stop the train toward the target speed with the given heft.
 /obj/structure/trains/locomotive/proc/stopping_decel(target, heft)
 	. = (target > 0 ? 0.6 : 0.2) / max(1, heft) + brake_decel()
 	if (braking)
@@ -61,9 +65,11 @@
 
 // The weight the engine drags, braked cars counted heavier and a car with a
 // hot axle box (train_servicing.dm) twice.
+/// Returns the weight the locomotive must haul, including brake drag and hot axles.
 /obj/structure/trains/locomotive/proc/drag_weight()
 	return consist_weight + TRAIN_BRAKE_DRAG * consist_braked + consist_hot
 
+/// Returns TRUE when the train this piece belongs to is moving.
 /obj/structure/trains/proc/train_rolling()
 	var/obj/structure/trains/head = train_head()
 	if (head.roll_speed > 0)
@@ -74,6 +80,7 @@
 	return FALSE
 
 // How many cars of this train have their handbrakes on.
+/// Returns the number of cars in the train with the handbrake on.
 /obj/structure/trains/proc/train_handbrakes()
 	var/n = 0
 	var/list/counted = list()
@@ -87,6 +94,7 @@
 		n++
 	return n
 
+/// Sets the handbrake on or off for this car. Returns FALSE if it has none.
 /obj/structure/trains/proc/set_handbrake(state)
 	if (!has_handbrake())
 		return FALSE
@@ -115,6 +123,7 @@
 	work_handbrake(usr)
 
 // By hand from beside the car: only while it stands.
+/// Has user work the handbrake of this car, only while the train is standing. Returns TRUE if it was changed.
 /obj/structure/trains/proc/work_handbrake(mob/living/user)
 	if (!istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || get_dist(user, src) > 1)
 		return FALSE
@@ -153,6 +162,7 @@
 	var/tmp/next_use = 0
 
 // The car this wheel is bolted to, if any.
+/// Returns the railway car this brake wheel stands on, or null.
 /obj/structure/train_brake_wheel/proc/brake_car()
 	if (!anchored || !isturf(loc))
 		return null
@@ -177,6 +187,7 @@
 		to_chat(user, "The brakes of \the [P] are [P.handbrake ? "on" : "off"].")
 
 // Winds the brake on or off. TRUE when the brake changed.
+/// Turns the brake wheel, applying or releasing the car's handbrake. Returns FALSE if it cannot be worked.
 /obj/structure/train_brake_wheel/proc/wind(mob/user)
 	var/obj/structure/trains/platform/P = brake_car()
 	if (!P)

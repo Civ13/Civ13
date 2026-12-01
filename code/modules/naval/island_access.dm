@@ -131,6 +131,7 @@
 /obj/structure/region_gate/var/tmp/admin_sent = FALSE
 
 // Whether a trip through this gate keeps to island borders: never an admin's send.
+/// Returns TRUE when island access checks apply, that is when the gate was not admin sent.
 /obj/structure/region_gate/proc/island_access_checks()
 	return !admin_sent
 

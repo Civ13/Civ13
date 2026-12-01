@@ -212,6 +212,7 @@ tool('pen');size(1);mark();draw();
 				painting_editor_status(user, result)
 
 // Checks and keeps an upload. Returns a status line for the editor.
+/// Validates and stores a submitted painting from user. Returns an error text on failure.
 /obj/item/canvas/proc/accept_painting(mob/user, packed, palette_text, finish, new_title, imported = FALSE)
 	var/list/pal = painting_palette_list(palette_text)
 	if (!pal || pal[1] != base_colour)

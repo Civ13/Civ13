@@ -20,6 +20,7 @@
 // What her refit to draught D still wants in her hold, in the order it is
 // done: list(kind, deck turf, hold turf) with kind "floor" or "ladder".
 // Text when the draught cannot be laid over her.
+/// Returns the hold work needed to match sheet D, or a refusal text.
 /obj/structure/hull_tiller/proc/refit_hold_work(datum/ship_draught/D)
 	var/list/hold = D.decks["-1"]
 	if (!hold || !hold.len)
@@ -50,6 +51,7 @@
 	return deck["cost"]
 
 // Why piece W of her hold cannot be done now, or null.
+/// Returns the reason hold work item W cannot be done, or null if it can.
 /obj/structure/hull_tiller/proc/refit_hold_refusal(list/W)
 	var/datum/craft_body/built/B = body()
 	if (!istype(B))
@@ -71,6 +73,7 @@
 	return null
 
 // Does the work: floors first, then ladders.
+/// Places the hold floor or ladder described by W. Returns the object placed.
 /obj/structure/hull_tiller/proc/refit_hold_place(list/W)
 	var/turf/T = W[2]
 	var/turf/L = W[3]
@@ -91,6 +94,7 @@
 
 // The shipwright at her tiller digs out her hold with the stack in hand, piece
 // after piece while it pays.
+/// Has H dig out the hull's hold according to the refit sheet.
 /obj/structure/hull_tiller/proc/dig_out_hold(mob/living/human/H)
 	if (refit_digging)
 		to_chat(H, SPAN_WARNING("Her hold is already being dug out."))

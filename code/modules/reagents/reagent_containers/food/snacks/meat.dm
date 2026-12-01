@@ -6,6 +6,7 @@
 
 // Provisional balance: one unit of table salt doubles meat life, or quadruples
 // dried meat life. Scaling both values retains the fraction already spent.
+/// Marks the meat as salted, slowing its decay and changing its name.
 /obj/item/weapon/reagent_containers/food/snacks/proc/mark_salted_meat()
 	salted_meat = TRUE
 	var/multiplier = istype(src, /obj/item/weapon/reagent_containers/food/snacks/driedmeat) ? 4 : 2
@@ -13,13 +14,16 @@
 	decaytimer *= multiplier
 	name = "salted [name]"
 
+/// Returns TRUE when the food is a kind of meat that can be salted.
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_salt_meat()
 	return istype(src, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/bearmeat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawcutlet) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/driedmeat) || (istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawfish) && !istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted)) // salt fish (naval/ship_fishing.dm)
 
 // A disabled decay limit has no meaningful age fraction to transfer.
+/// Returns TRUE when the meat is fresh enough to be cut into preserved pieces.
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_cut_preserved_meat()
 	return !rotten && decay > 0 && decaytimer < decay && (!rots || decaytimer < decay / 2)
 
+/// Sets up cutlet from this meat, carrying over its salting and age, split into pieces.
 /obj/item/weapon/reagent_containers/food/snacks/proc/prepare_meat_cutlet(obj/item/weapon/reagent_containers/food/snacks/rawcutlet/cutlet, pieces = 2)
 	if (salted_meat)
 		cutlet.mark_salted_meat()
@@ -40,6 +44,7 @@
 		if (food_toxin_origin && length(food_toxin_amounts(cutlet.reagents)))
 			cutlet.note_food_toxin(food_toxin_origin)
 
+/// Salts the meat using salt_source for user, unless it is already salted or too spoiled.
 /obj/item/weapon/reagent_containers/food/snacks/proc/salt_meat(obj/item/weapon/reagent_containers/food/condiment/salt_source, mob/user)
 	if (salted_meat)
 		to_chat(user, SPAN_WARNING("\The [src] is already salted."))

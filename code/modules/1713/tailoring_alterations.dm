@@ -101,9 +101,11 @@
 	return null
 
 // The project must be the garment's own material.
+/// Returns TRUE when this project's fabric suits altering garment G.
 /obj/item/tailoring_project/proc/alteration_material_fits(obj/item/clothing/G)
 	return G.design_fabric ? G.design_fabric == fabric_kind : tailoring_body_fits(G.design_body, fabric_kind)
 
+/// Starts altering garment G with this tailoring project for user.
 /obj/item/tailoring_project/proc/alter_garment(mob/living/human/user, obj/item/clothing/G)
 	var/turf/site = get_turf(user)
 	var/datum/save_epoch = persistence_admission_identity
@@ -129,6 +131,7 @@
 	if (!QDELETED(src))
 		tailoring_busy = FALSE
 
+/// Runs the alteration menu for garment G so user can change its colours and pieces.
 /obj/item/tailoring_project/proc/alter_garment_menu(mob/living/human/user, turf/site, datum/save_epoch, obj/item/clothing/G)
 	var/body_id = G.design_body
 	var/list/body = tailoring_body(body_id)
@@ -167,6 +170,7 @@
 
 // Offers only swaps an alteration allows: known pieces that need no extra
 // fabric and leave the garment covering what it covers now.
+/// Lets user pick a garment piece to swap and returns the updated pieces text.
 /obj/item/tailoring_project/proc/choose_alteration_piece(mob/living/human/user, turf/site, datum/save_epoch, obj/item/clothing/G, pieces_text)
 	var/body_id = G.design_body
 	var/list/body = tailoring_body(body_id)
@@ -199,6 +203,7 @@
 	return tailoring_set_piece(body_id, pieces_text, label, selected)
 
 // Pays one sheet and the time, then puts the altered design on the garment.
+/// Sews the colour and piece changes onto garment G for user. Returns TRUE when the alteration was completed.
 /obj/item/tailoring_project/proc/sew_alteration(mob/living/human/user, turf/site, datum/save_epoch, obj/item/clothing/G, new_colors, new_pieces)
 	if (!alteration_ready(user, site, save_epoch, G) || !istype(G) || !alteration_material_fits(G))
 		return FALSE
@@ -223,6 +228,7 @@
 	to_chat(user, SPAN_NOTICE("You finish altering \the [G]."))
 	return TRUE
 
+/// Returns the list of piece options for the garment body, or null if it has none.
 /obj/item/tailoring_project/proc/body_options(body_id)
 	var/list/body = tailoring_body(body_id)
 	return body ? body["options"] : null

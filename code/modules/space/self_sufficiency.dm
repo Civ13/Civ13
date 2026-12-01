@@ -38,6 +38,7 @@
 	pipe_settle()
 	to_chat(user, SPAN_NOTICE("Reclaimed water: [round(water, 0.1)]/[reclaim_capacity] units."))
 
+/// Returns the habitat module the recycler stands in, or null.
 /obj/structure/life_support/water_recycler/proc/module_core()
 	var/turf/floor/habitat/F = get_turf(src)
 	return istype(F) ? F.habitat_core() : null
@@ -53,6 +54,7 @@
 	return feed_electrolysers(C) > 0 || occupants > 0
 
 // Tops up the module's electrolysers from the reclaimed water.
+/// Moves recycled water into the electrolysers of module C. Returns the amount moved.
 /obj/structure/life_support/water_recycler/proc/feed_electrolysers(obj/structure/habitat_core/C)
 	if (!C)
 		return 0
@@ -120,10 +122,12 @@
 	..()
 	to_chat(user, SPAN_NOTICE("Ice loaded: [ice]/[SPACE_PLANT_ICE_MAX]. [product_name]: [round(reagents ? reagents.get_reagent_amount(product) : 0)]/[max_capacity] units. [powersource ? "It is cabled." : "Run a cable to it to power it."]"))
 
+/// Returns TRUE when the plant is drawing power from its cable.
 /obj/structure/reagent_dispensers/propellant_plant/proc/has_power()
 	return draw_cable_power()
 
 // Takes ice from a stack; returns how many pieces it took.
+/// Loads ice from stack I into the plant. Returns the number of pieces taken.
 /obj/structure/reagent_dispensers/propellant_plant/proc/load_ice(obj/item/stack/ore/ice/I)
 	if (!istype(I))
 		return 0
@@ -135,19 +139,23 @@
 	return pieces
 
 // Gives the plant's power back to the grid while it has nothing to do.
+/// Stops the plant drawing power from its power source.
 /obj/structure/reagent_dispensers/propellant_plant/proc/release_power()
 	if (powersource && powersource.power_consumers[src])
 		powersource.update_power(0, 1, src)
 
 // TRUE when whatever else a batch needs besides ice is at hand (methalox.dm).
+/// Returns TRUE when the plant has the extra feedstock it needs. Overridden by subtypes.
 /obj/structure/reagent_dispensers/propellant_plant/proc/feedstock_ready()
 	return TRUE
 
 // Takes what feedstock_ready() found, for one batch.
+/// Uses up the plant's extra feedstock for one batch. Does nothing by default.
 /obj/structure/reagent_dispensers/propellant_plant/proc/use_feedstock()
 	return
 
 // Cracks one piece of ice while powered and with room. Returns TRUE if it did.
+/// Turns one piece of ice into propellant if there is room and power. Returns TRUE on success.
 /obj/structure/reagent_dispensers/propellant_plant/proc/crack()
 	if (ice <= 0 || !reagents || max_capacity - reagents.total_volume < SPACE_PLANT_PROPELLANT_PER_ICE || !feedstock_ready())
 		release_power()
@@ -196,6 +204,7 @@
 /obj/structure/life_support/water_recycler/persistence_runtime_var(key)
 	return key == "pipe_out" || key == "pipe_offered" || ..()
 
+/// Settles the water pipe output, taking from the recycler what was drawn and clearing the pipe.
 /obj/structure/life_support/water_recycler/proc/pipe_settle()
 	if (pipe_out && pipe_offered > 0)
 		var/taken = pipe_offered - pipe_out.get_reagent_amount("water")

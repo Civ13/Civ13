@@ -23,6 +23,7 @@
 
 // The speed and weight of the train this car is part of, as a list, or null
 // when it stands: an engine driving it, or the train rolling free.
+/// Returns the motion of the train as speed, weight and direction, taking the fastest driving locomotive or the rolling head.
 /obj/structure/trains/proc/train_motion()
 	var/obj/structure/trains/head = train_head()
 	var/speed = 0
@@ -41,11 +42,13 @@
 	return list(speed, max(1, weight), forward)
 
 // The way this car travels while its train moves as train_motion() says.
+/// Returns the heading the train travels in for the given motion list.
 /obj/structure/trains/proc/travel_way(list/motion)
 	return motion[3] ? train_heading() : OPPOSITE_DIR(train_heading())
 
 // Sets this car's train rolling free at speed, this car travelling towards
 // `way`. FALSE when an engine drives the train or it is too slow to roll.
+/// Sets the train rolling at speed in the direction way. Returns FALSE when too slow or a locomotive is driving.
 /obj/structure/trains/proc/start_rolling(speed, way)
 	if (speed <= TRAIN_ROLL_MIN || !isturf(loc))
 		return FALSE
@@ -68,6 +71,7 @@
 
 // Adds up the rolling train's weight and what its brakes hold. FALSE when
 // an engine has started to drive it: the engine takes the train over.
+/// Recomputes the rolling weight and brake load of the consist and wears axles and shoes for the distance rolled.
 /obj/structure/trains/proc/roll_refresh()
 	roll_steps = 6
 	roll_weight = 0
@@ -92,18 +96,22 @@
 	return TRUE
 
 // A rolling train hits by its own speed and weight.
+/// Returns the impact strength of the rolling train from its speed and weight.
 /obj/structure/trains/proc/roll_impact()
 	return (roll_speed / 4) * clamp(sqrt(max(1, roll_weight) / 4), 1, 2)
 
+/// Schedules the next roll loop after delay.
 /obj/structure/trains/proc/roll_wait(delay)
 	if (SStimer)
 		addtimer(CALLBACK(src, PROC_REF(roll_loop)), delay)
 
+/// Makes one rolling step and schedules the next when the train is still rolling.
 /obj/structure/trains/proc/roll_loop()
 	var/delay = roll_step()
 	if (delay > 0)
 		roll_wait(delay)
 
+/// Stops the train rolling and ends its movement. Returns 0.
 /obj/structure/trains/proc/stop_rolling()
 	roll_speed = 0
 	roll_steps = 0
@@ -114,6 +122,7 @@
 
 // One tile of a free roll. Returns the wait before the next, 0 when the
 // train has stopped.
+/// Makes one step of a freely rolling train, slowing it by drag and brakes. Returns the delay until the next step, or 0 when it stopped.
 /obj/structure/trains/proc/roll_step()
 	if (QDELETED(src) || !isturf(loc) || roll_speed <= 0 || train_head() != src)
 		return stop_rolling()
@@ -136,6 +145,7 @@
 // A moving train parts between this car and other: the part an engine does
 // not drive rolls on. motion is train_motion() from before they parted, and
 // the ways each car was travelling.
+/// Starts both halves of a parted train rolling in their own ways using the motion list.
 /obj/structure/trains/proc/parted_rolls(obj/structure/trains/other, list/motion, way, other_way)
 	if (!motion)
 		return
@@ -145,6 +155,7 @@
 
 // Hit at the end by a train moving as strike (its train_motion()), towards
 // way: standing cars with nothing holding them roll away.
+/// Handles the train being shoved by a strike in way. Returns FALSE when the blow is too weak or the train already rolls.
 /obj/structure/trains/proc/shoved(list/strike, way)
 	if (!strike || strike[1] < TRAIN_SHOVE_SPEED || !isturf(loc))
 		return FALSE

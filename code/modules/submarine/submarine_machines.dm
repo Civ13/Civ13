@@ -22,12 +22,14 @@
 
 // Refreshes every open panel once a second while the console works, then
 // schedules the next pass. Replaces the old spawn()/sleep loop.
+/// Refreshes open windows once a second while the console is active and unbroken.
 /obj/structure/machinery/sub_control/proc/auto_refresh_tick()
 	if(QDELETED(src) || !active || broken)
 		return
 	auto_refresh_pass()
 	addtimer(CALLBACK(src, PROC_REF(auto_refresh_tick)), 10)
 
+/// Drops stale users and refreshes the console window for each remaining user.
 /obj/structure/machinery/sub_control/proc/auto_refresh_pass()
 	var/list/stale = list()
 	for(var/mob/M in open_users)
@@ -50,6 +52,7 @@
 	if(active && !broken)
 		overlays += image(icon = icon, icon_state = scr_overlay)
 
+/// Returns TRUE when user may use the console, checking power, state and ability.
 /obj/structure/machinery/sub_control/proc/can_use(mob/user)
 	if(broken || !active)
 		to_chat(user, "<span class='warning'>The console is powered down or broken.</span>")
@@ -96,6 +99,7 @@
 	send_ui(user)
 	onclose(user, "sub_control", src)
 
+/// Builds and shows the console interface window to user.
 /obj/structure/machinery/sub_control/proc/send_ui(mob/user)
 	if(!user || !user.client) return
 	user << browse_rsc('UI/css/submarine.css', "submarine.css")
@@ -116,6 +120,7 @@
 	dat += "</body></html>"
 	show_browse(user, dat, "window=sub_control;size=[window_size]")
 
+/// Returns the header text with the vessel name for the console window.
 /obj/structure/machinery/sub_control/proc/vessel_name_header()
 	return "[my_sub ? my_sub.vessel_name : "NO LINK"] - SYSTEMS INTERFACE"
 
@@ -133,6 +138,7 @@
 		return 1
 	return 0
 
+/// Returns the HTML body of the console window. Overridden by subtypes.
 /obj/structure/machinery/sub_control/proc/get_ui_content()
 	return "BASE INTERFACE"
 
@@ -393,6 +399,7 @@
 	spawn(20)
 		assign_reactors()
 
+/// Finds the reactor cores by id and links them to this panel.
 /obj/structure/machinery/sub_control/reactor_panel/proc/assign_reactors()
 	for(var/obj/structure/machinery/sub_physical/reactor_core/R in world)
 		if(R.id == 1 && !reactor1)
@@ -1278,6 +1285,7 @@
 	if(global.subcom_map && global.subcom_map.missions)
 		global.subcom_map.missions.radio_console = src
 
+/// Adds message to the radio console log, dropping the oldest entry when full.
 /obj/structure/machinery/sub_control/radio_console/proc/add_log(var/message)
 	message_log.Add("\[[world.time / 10]\] [message]")
 	if(message_log.len > max_log_entries)

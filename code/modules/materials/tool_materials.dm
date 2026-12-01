@@ -12,6 +12,7 @@
 
 // Make this plain tool of another material. Returns FALSE and changes nothing
 // when the material cannot do the tool's job.
+/// Sets this tool to material_name, updating its name and colour. Returns TRUE on success.
 /obj/item/proc/set_tool_material(material_name)
 	if (!tool_noun || !tool_role || !istext(material_name))
 		return FALSE
@@ -96,11 +97,13 @@
 	return M ? M.sparks : FALSE
 
 // Enough powder or fuel to go up: the same amounts a bullet sets off.
+/// Returns TRUE when the barrel holds enough flammable liquid to ignite from a spark.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/spark_volatile()
 	if (!reagents)
 		return FALSE
 	return reagents.has_reagent("gasoline", 10) || reagents.has_reagent("diesel", 30) || reagents.has_reagent("biodiesel", 30) || reagents.has_reagent("ethanol", 10) || reagents.has_reagent("petroleum", 40) || reagents.has_reagent("gunpowder", 30)
 
+/// Explodes the barrel and deletes it.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/spark_explode()
 	explosion(loc, 1, 2, 2, 0)
 	qdel(src)
@@ -126,6 +129,7 @@
 
 #undef TOOL_SPARK_CHANCE
 
+/// Hook for warning user about sparks near the container. Does nothing by default.
 /obj/item/weapon/reagent_containers/glass/proc/spark_warning(mob/user)
 	return
 

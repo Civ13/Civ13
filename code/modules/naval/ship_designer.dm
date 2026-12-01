@@ -253,6 +253,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 			var/list/xy = splittext(key, ",")
 			decks += list(list(text2num(level), text2num(xy[1]) + ox, text2num(xy[2]) + oy, T[1] ? T[1] : "", T[2]))
 
+/// Opens the ship designer window for H on this sheet.
 /obj/item/ship_draught/proc/open_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
@@ -781,6 +782,7 @@ $('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();pal
 // Reads a drawing sent from the window. A preview answers with the summary;
 // a save keeps it on the sheet. Returns a status line, or null when the
 // summary alone answers.
+/// Accepts a drawing code from H's designer window, saving it under new_name or only previewing it.
 /obj/item/ship_draught/proc/accept_drawing(mob/living/human/H, code, new_name, save)
 	// Too soon after the last summary: the window only needs to know it may
 	// send again.

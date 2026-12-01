@@ -11,6 +11,7 @@
 	value_input = add_input_port("Value", PORT_TYPE_ANY, trigger = PROC_REF(calculate))
 	result = add_output_port("Length", PORT_TYPE_NUMBER)
 
+/// Outputs the length of the input text or list, or null for other values.
 /obj/item/circuit_component/length/proc/calculate(datum/port/input/input)
 	if(istext(value_input.value) || islist(value_input.value))
 		result.set_output(length(value_input.value))

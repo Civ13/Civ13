@@ -72,6 +72,7 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 	AREA_TELEPORTERS -= src
 	return ..()
 
+/// Moves everything in this area to the linked teleporter's level after a short delay.
 /obj/effect/area_teleporter/proc/Activated()
 	if (!id_target)
 		//user.loc = loc	//Stop at teleporter location, there is nowhere to teleport to.
@@ -86,6 +87,7 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 				for(var/mob/M in get_area(src))
 					M.persistence_set_z(BT.z)
 
+/// Moves everything in this area up one level after a short delay, unless the area is already at its top.
 /obj/effect/area_teleporter/proc/Simple_Up()
 	if (movement_location == "UP")
 		return
@@ -98,6 +100,7 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 				M.persistence_set_z(M.z+1)
 		return
 
+/// Moves everything in this area down one level after a short delay, unless the area is already at its bottom.
 /obj/effect/area_teleporter/proc/Simple_Down()
 	if (movement_location == "DOWN")
 		return

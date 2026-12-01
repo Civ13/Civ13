@@ -206,6 +206,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	var/static/regex/bad = regex(@"[^0-9a-vA-Z!#$%&+]")
 	return version == 1 ? !bad_v1.Find(row) : !bad.Find(row)
 
+/// Returns the map's parsed terrain height data, or null if none is available or it failed to load.
 /obj/map_metadata/proc/terrain_heights()
 	if (!terrain_height_file)
 		return null

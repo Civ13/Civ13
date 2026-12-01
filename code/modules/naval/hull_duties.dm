@@ -140,6 +140,7 @@
 	// How worn her running rigging is: 0 new, 1 parted.
 	var/chafe = 0
 
+/// Returns the condition word of the sail's rigging: sound, chafed or parted.
 /obj/structure/vehicleparts/movement/sail/proc/chafe_name()
 	if (chafe >= 1)
 		return "parted"
@@ -148,6 +149,7 @@
 	return "sound"
 
 // The share of her push the rigging leaves.
+/// Returns the push multiplier of the sail given its rigging chafe.
 /obj/structure/vehicleparts/movement/sail/proc/chafe_push()
 	if (chafe >= 1)
 		return HULL_CHAFE_PARTED_PUSH
@@ -178,6 +180,7 @@
 		craft.sail_trim()
 
 // Rope used on a mast with chafed rigging splices it.
+/// Has H splice rope R into the rigging to repair chafe. Returns TRUE when handled.
 /obj/structure/vehicleparts/movement/sail/proc/splice_rigging(obj/item/stack/material/rope/R, mob/living/human/H)
 	if (!istype(R) || !istype(H) || !handled_here() || chafe < 0.05)
 		return FALSE

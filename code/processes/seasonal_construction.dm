@@ -19,6 +19,7 @@ var/global/seasonal_construction_cursor = 1
 /obj/map_metadata
 	var/tmp/construction_last_season = null
 
+/// Records a season change for seasonal construction, advancing decay when asked.
 /obj/map_metadata/proc/record_construction_season_change(advance_decay)
 	if (src != map || construction_last_season == season)
 		return
@@ -33,6 +34,7 @@ var/global/seasonal_construction_cursor = 1
 	var/tmp/seasonal_construction_last = 0
 	var/tmp/seasonal_construction_index = 0
 
+/// Returns how many seasons this construction lasts, or 0 when it does not decay.
 /obj/proc/seasonal_construction_lifetime()
 	// Exact designs only, never an inherited Wood/material or world-year rule.
 	// Automatic paired slabs use generic wood roofs even under modern floors.
@@ -49,6 +51,7 @@ var/global/seasonal_construction_cursor = 1
 			return CONSTRUCTION_TIMBER_SEASONS
 	return 0
 
+/// Adds the construction to the seasonal decay list if it can decay.
 /obj/proc/register_seasonal_construction()
 	if (gc_destroyed || gcDestroyed || seasonal_construction_index || !seasonal_construction_lifetime())
 		return
@@ -56,6 +59,7 @@ var/global/seasonal_construction_cursor = 1
 	seasonal_construction_index = seasonal_construction.len
 	seasonal_construction_last = construction_season_changes
 
+/// Removes the construction from the seasonal decay list.
 /obj/proc/unregister_seasonal_construction()
 	var/index = seasonal_construction_index
 	if (!index)
@@ -66,12 +70,14 @@ var/global/seasonal_construction_cursor = 1
 	seasonal_construction.Cut(seasonal_construction.len, seasonal_construction.len + 1)
 	seasonal_construction_index = 0
 
+/// Returns TRUE when the construction is anchored on a turf and so exposed to the weather.
 /obj/proc/seasonal_construction_exposed()
 	return anchored && isturf(loc) && !gc_destroyed && !gcDestroyed
 
 /obj/covers/seasonal_construction_exposed()
 	return wall && !incomplete && ..()
 
+/// Adds the season changes since the last check to the construction's decay if it is exposed.
 /obj/proc/accrue_seasonal_construction()
 	// Only this mode's transitions increment the clock. No hourly fallback.
 	var/elapsed = max(0, construction_season_changes - seasonal_construction_last)
@@ -79,6 +85,7 @@ var/global/seasonal_construction_cursor = 1
 	if (map && seasonal_construction_lifetime() && seasonal_construction_exposed())
 		seasonal_construction_due += elapsed
 
+/// Returns the construction's current health for seasonal decay. Returns 0 by default.
 /obj/proc/seasonal_construction_health()
 	return 0
 
@@ -88,6 +95,7 @@ var/global/seasonal_construction_cursor = 1
 /obj/roof/seasonal_construction_health()
 	return health
 
+/// Returns the construction's design health for seasonal decay. Returns 0 by default.
 /obj/proc/seasonal_construction_design_health()
 	return 0
 
@@ -97,6 +105,7 @@ var/global/seasonal_construction_cursor = 1
 /obj/roof/seasonal_construction_design_health()
 	return initial(health)
 
+/// Applies damage from seasonal decay. Does nothing by default.
 /obj/proc/damage_seasonal_construction(damage)
 	return
 
@@ -129,6 +138,7 @@ var/global/seasonal_construction_cursor = 1
 	// always has at least the season it is in.
 	return max(left > 0 ? 1 : 0, left - seasonal_construction_due)
 
+/// Returns the warning text that the construction will fall apart within left seasons.
 /obj/proc/seasonal_construction_warning(left)
 	return "\The [src] is badly weathered and will fall apart within [left] season[left == 1 ? "" : "s"] unless it is repaired."
 
@@ -146,6 +156,7 @@ var/global/seasonal_construction_cursor = 1
 	else if (damage > 0 && now <= CONSTRUCTION_WARNING_SEASONS)
 		visible_message("<span class='notice'>\The [src] creaks, and a little dust drifts down from it.</span>")
 
+/// Returns a hint on how to repair the construction. Returns null by default.
 /obj/proc/seasonal_construction_repair_hint()
 	return null
 
@@ -171,6 +182,7 @@ var/global/seasonal_construction_cursor = 1
 	var/years = round(left / 4, 0.25)
 	return "<span class='notice'>Weathering: it should stand about [left] more seasons ([years] year[years == 1 ? "" : "s"]) unless it is repaired.</span>"
 
+/// Checks the construction's seasonal decay, warning, damaging or removing it as due.
 /obj/proc/check_seasonal_construction()
 	if (persistence_save_in_progress)
 		return

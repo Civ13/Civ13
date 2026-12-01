@@ -77,6 +77,7 @@
 	return FALSE
 
 // Shared by admission and the credit loop so going silent mid-read stops teaching.
+/// Returns a text reason H cannot speak to read aloud, or null when they can.
 /obj/item/weapon/book/proc/read_aloud_speaker_problem(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.incapacitated() || H.sleeping)
 		return "You are in no state to read aloud."
@@ -86,6 +87,7 @@
 	return null
 
 // Why H can't read node_id aloud from this book right now, or null.
+/// Returns a text reason H cannot read the chapter node_id aloud from this book, or null when they can.
 /obj/item/weapon/book/proc/read_aloud_problem(mob/living/human/H, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !holds_research_chapter(node_id))
@@ -103,6 +105,7 @@
 
 // Reads node_id aloud until the reader stops, the light fails or nobody
 // within hearing has anything left to learn. Returns how many finished it.
+/// Has H read the chapter node_id aloud so nearby listeners can learn it. Returns a nonzero value when it started.
 /obj/item/weapon/book/proc/read_chapter_aloud(mob/living/human/H, node_id)
 	if (!istype(H) || !map || !map.book_research_enabled())
 		return 0

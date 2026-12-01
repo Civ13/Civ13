@@ -38,12 +38,14 @@
 	var/blackpowder = FALSE
 	secondary_action = TRUE
 
+/// Drops the chambered casing on the turf and empties the chamber.
 /obj/item/weapon/gun/projectile/proc/eject_chambered_casing()
 	if (chambered)
 		chambered.loc = get_turf(src)
 		chambered.randomrotation()
 		chambered = null
 
+/// Moves the first loaded casing into the chamber.
 /obj/item/weapon/gun/projectile/proc/feed_first_loaded_casing()
 	if (loaded.len)
 		var/obj/item/ammo_casing/AC = loaded[1]

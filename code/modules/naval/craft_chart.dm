@@ -349,6 +349,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 // ---------------------------------------------------------------- berths
 
 // What a berth is called on a chart and in the crew's messages.
+/// Returns the berth's name.
 /obj/structure/berth/proc/berth_name()
 	return name
 
@@ -383,6 +384,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // The side the water is on: the way the post faces if there is water there,
 // else the first side that has some, else 0.
+/// Returns the direction of the open water beside the quay, or null when there is none.
 /obj/structure/berth/quay/proc/water_side()
 	for (var/side in list(dir, NORTH, EAST, SOUTH, WEST))
 		var/turf/T = get_step(src, side)
@@ -401,6 +403,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 // Where a craft would lie alongside: list(x, y, heading) for each way round
 // she can lie, her present heading first when it is one of them. She lies
 // along the shore with her middle abreast of the post.
+/// Returns the list of berth plans for craft C lying alongside this quay.
 /obj/structure/berth/quay/proc/berth_plans(datum/craft/C)
 	. = list()
 	var/side = water_side()
@@ -429,6 +432,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	for (var/heading in headings)
 		. += list(list(bx, by, heading))
 
+/// Returns the descriptive text shown for this mooring post: its harbour name, owner and who is welcome.
 /obj/structure/berth/quay/proc/status_text()
 	var/list/lines = list()
 	lines += length(harbour) ? "This is [harbour]." : "This mooring post has no harbour name."
@@ -459,6 +463,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	to_chat(user, status_text())
 
 // Strangers' ships within reach whose owners are not guests yet: name = party.
+/// Returns an assoc list of label to party for nearby crafts of other parties that could be made guests.
 /obj/structure/berth/quay/proc/guest_candidates()
 	. = list()
 	for (var/datum/craft/C in crafts)

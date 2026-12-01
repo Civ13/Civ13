@@ -48,6 +48,7 @@
 	return null
 
 // A phrase naming this as a running water feed, or null.
+/// Returns a description of the running water this object supplies to a station fixture, or null if none.
 /obj/proc/feeds_station_water()
 	return null
 
@@ -68,10 +69,12 @@
 /obj/structure/water_tap/feeds_station_water()
 	return reagents && reagents.get_reagent_amount("water") > 0 ? "the tap" : null
 
+/// Returns the running water source feeding this structure, or null if it has none or holds no water.
 /obj/structure/proc/station_water_feed()
 	return water_capacity ? running_water_feed(src) : null
 
 // Checks availability without drawing from the tank. A user can receive the shortage warning.
+/// Returns TRUE when the structure has running water or enough stored water for amount, warning user if not.
 /obj/structure/proc/station_has_water(amount = water_per_use, mob/user = null)
 	var/has_water = station_water_feed() || water_store >= amount
 	if (user && !has_water)
@@ -80,6 +83,7 @@
 
 // Takes the water for one use. TRUE when there was enough; otherwise tells
 // the user what to do and takes nothing.
+/// Uses amount of water for user, from the running feed or the stored water. Returns FALSE if there is not enough.
 /obj/structure/proc/station_take_water(mob/user, amount = water_per_use)
 	if (!water_capacity || amount <= 0 || station_water_feed())
 		return TRUE
@@ -89,11 +93,13 @@
 	station_warn_needs_water(user, amount)
 	return FALSE
 
+/// Tells user that the structure needs amount of water to work.
 /obj/structure/proc/station_warn_needs_water(mob/user, amount)
 	if (user)
 		to_chat(user, SPAN_WARNING("\The [src] needs water ([amount] units, it holds [round(water_store)]). Pour some in with a bucket, pipe it in, or set it beside running water."))
 
 // Pours the water from an open container into the tank. TRUE when handled.
+/// Pours water from the container O into this structure's tank for user. Returns TRUE when the item was handled.
 /obj/structure/proc/station_water_pour(obj/item/O, mob/user)
 	var/obj/item/weapon/reagent_containers/C = O
 	if (!water_capacity || !istype(C) || !C.is_open_container() || !C.reagents)
@@ -114,6 +120,7 @@
 	to_chat(user, SPAN_NOTICE("You pour [round(amount)] units of water into \the [src]."))
 	return TRUE
 
+/// Tells user how the structure is supplied with water and how much it holds.
 /obj/structure/proc/station_water_examine(mob/user)
 	if (!water_capacity)
 		return

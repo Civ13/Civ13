@@ -259,6 +259,7 @@ var/global/list/air_hull_crafts = list()
 	if (skin_layers)
 		to_chat(user, SPAN_NOTICE("It is lined with [skin_layers] of [AIR_HULL_SKIN_LAYERS] layers of goldbeater's skin."))
 
+/// Replaces this gas cell item with a new_type item, putting it in user's hands if they held it.
 /obj/item/airship_gas_cell/proc/become(new_type, mob/user)
 	var/held = (loc == user)
 	var/obj/item/N = new new_type(get_turf(src))
@@ -335,6 +336,7 @@ var/global/list/air_hull_crafts = list()
 	base_state = "gas_cell_skin"
 	folded_type = /obj/item/airship_gas_cell/skin
 
+/// Returns the lift this gas cell gives, based on its gas, fill and holes.
 /obj/structure/airship_gas_cell/proc/lift()
 	if (burnt || !gas || gas_amount <= 0)
 		return 0
@@ -345,6 +347,7 @@ var/global/list/air_hull_crafts = list()
 	icon_state = burnt ? "gas_cell_burnt" : (gas_amount <= 0 ? "[base_state]_empty" : (holes ? "[base_state]_holed" : base_state))
 
 // Only hydrogen catches fire.
+/// Returns TRUE when the cell still holds hydrogen, which can burn.
 /obj/structure/airship_gas_cell/proc/flammable_gas()
 	return gas == "hydrogen" && gas_amount > 0
 
@@ -393,6 +396,7 @@ var/global/list/air_hull_crafts = list()
 	return ..()
 
 // A shot from below rips through it.
+/// Punches a hole in the gas cell from projectile P, reducing its lift.
 /obj/structure/airship_gas_cell/proc/hole(obj/item/projectile/P)
 	holes++
 	update_icon()
@@ -400,6 +404,7 @@ var/global/list/air_hull_crafts = list()
 	playsound(get_turf(src), 'sound/effects/bang.ogg', 30, TRUE)
 
 // The gas catches: it burns out, and whoever stands under it is set alight.
+/// Sets the gas cell alight, burning it up and setting fire to people and the deck nearby.
 /obj/structure/airship_gas_cell/proc/ignite()
 	burnt = TRUE
 	update_icon()
@@ -999,6 +1004,7 @@ var/global/list/air_hull_crafts = list()
 	density = FALSE
 	not_movable = TRUE
 
+/// Returns the bombs held in the hatch.
 /obj/structure/airship_bomb_hatch/proc/bombs()
 	. = list()
 	for (var/obj/item/weapon/aircraft_bomb/B in contents)
@@ -1031,6 +1037,7 @@ var/global/list/air_hull_crafts = list()
 	return ..()
 
 // The ground straight under the hatch when it hangs in the open air.
+/// Returns the solid turf below the hatch where a bomb would land, or null if the hatch is not over open sky.
 /obj/structure/airship_bomb_hatch/proc/drop_turf()
 	var/turf/T = get_turf(src)
 	if (!istype(T, /turf/sky/building))
@@ -1117,11 +1124,13 @@ var/global/list/air_hull_crafts = list()
 	decommission()
 	return ..()
 
+/// Returns the airship's hull body, or null if the helm is not commissioned.
 /obj/structure/airship_helm/proc/body()
 	return craft ? craft.body : null
 
 // Surveys the deck around the helm and makes (or remakes) the airship.
 // Returns null when done, else the reason.
+/// Commissions the deck around the helm as an airship named hull_name with its bow toward heading. Returns a refusal text on failure.
 /obj/structure/airship_helm/proc/commission(hull_name = null, heading = null)
 	var/turf/T = get_turf(src)
 	var/survey = air_hull_survey(T, craft)
@@ -1142,6 +1151,7 @@ var/global/list/air_hull_crafts = list()
 	craft.update_views()
 	return null
 
+/// Strikes the airship's commission, removing its craft and hull body.
 /obj/structure/airship_helm/proc/decommission()
 	if (!craft)
 		return
@@ -1189,6 +1199,7 @@ var/global/list/air_hull_crafts = list()
 	craft.anchored = TRUE
 	craft.update_views()
 
+/// Returns a text status line for the airship: deck size, lift, speed, heading and engines.
 /obj/structure/airship_helm/proc/status_text()
 	if (!craft)
 		return "The helm is not commissioned. It must stand on an airship deck."
@@ -1286,6 +1297,7 @@ var/global/list/air_hull_crafts = list()
 		craft.note_flight_helm(H)
 		craft.crew_message(SPAN_NOTICE("[H] at the helm: [choice]. [status_text()]"))
 
+/// Asks H which way the bow should point and what to name her, then commissions the airship.
 /obj/structure/airship_helm/proc/commission_menu(mob/living/human/H)
 	var/survey = air_hull_survey(get_turf(src))
 	if (istext(survey))

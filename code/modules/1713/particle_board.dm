@@ -82,6 +82,7 @@ var/global/particle_board_timer_off
 		O.particle_board_soak()
 
 // Called once per wet minute on a tracked thing. Each kind overrides it.
+/// Hook called when an object is soaked in resin for particle board. Does nothing by default.
 /obj/proc/particle_board_soak()
 	return
 
@@ -117,6 +118,7 @@ var/global/particle_board_timer_off
 
 // Saw mill hook (production.dm finish_work): the large and powered mills
 // leave one pile of sawdust for every two logs cut.
+/// Turns wood W into sawdust piles on the sawmill's tile. Returns the sawdust stack, or null.
 /obj/structure/sawmill/proc/sawmill_sawdust(obj/item/stack/W)
 	if (is_primitive_mill() || !istype(W, /obj/item/stack/material/wood) || W.amount <= 0)
 		return null
@@ -223,6 +225,7 @@ var/global/particle_board_timer_off
 		return 2
 	return 0
 
+/// Presses resined sawdust S into particle board for H. Returns TRUE on success.
 /obj/structure/hot_press/proc/press_particle_board(obj/item/stack/sawdust/S, mob/living/human/H)
 	var/resin_id = press_resin()
 	if (!resin_id)
@@ -247,6 +250,7 @@ var/global/particle_board_timer_off
 	return TRUE
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Waits for H to finish a particle board pressing. Returns TRUE if not interrupted.
 /obj/structure/hot_press/proc/particle_press_wait(mob/living/human/H)
 	return do_after(H, PARTICLE_PRESS_TIME, src)
 

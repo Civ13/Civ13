@@ -228,19 +228,24 @@
 /obj/item/ship_draught
 	var/waterworks_peg_set = ""
 
+/// Returns TRUE when H is able and holds this sheet.
 /obj/item/ship_draught/proc/waterworks_held(mob/living/human/H)
 	return H && !QDELETED(H) && !H.incapacitated() && in_hand(H)
 
+/// Returns TRUE when the waterworks editing context is still valid for H, the client C and the expected code.
 /obj/item/ship_draught/proc/waterworks_context(mob/living/human/H, client/C, datum/identity, expected_code)
 	return !QDELETED(src) && waterworks_held(H) && C && H.client == C && C.mob == H && !persistence_admission_changed(identity) && draught_code == expected_code
 
+/// Returns the waterworks plan held on this sheet, or null when it holds another kind of drawing.
 /obj/item/ship_draught/proc/waterworks_plan()
 	return design_code_kind(draught_code) == "WATER" ? waterworks_plan_from_code(draught_code) : null
 
+/// Stores the plan D on the sheet and names the sheet after it.
 /obj/item/ship_draught/proc/take_waterworks(datum/waterworks_plan/D)
 	draught_code = D.to_code()
 	name = "waterworks plan ([D.name])"
 
+/// Shows H the menu for the waterworks sheet with plan D: edit, peg out, export and import.
 /obj/item/ship_draught/proc/waterworks_sheet_menu(mob/living/human/H, datum/waterworks_plan/D)
 	var/current = draught_code
 	var/client/actor = H.client
@@ -300,6 +305,7 @@
 		build_marker_place(waterworks_turf(origin, cell), list("waterworks_[cell[3]]=[parts[cell[3]]["name"]]"), set_id, name)
 	return missing.len
 
+/// Shows H the menu for pegging out the waterworks plan D on the ground.
 /obj/item/ship_draught/proc/waterworks_peg_menu(mob/living/human/H, datum/waterworks_plan/D)
 	if (sketch_refused(H))
 		return

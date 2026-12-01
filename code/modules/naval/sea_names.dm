@@ -149,6 +149,7 @@
 	// JSON list of bounties: list("kind", "target", "party", "money", "amount", "by").
 	var/bounty_state = ""
 
+/// Returns the list of bounties decoded from the board's saved state.
 /obj/structure/sea_bounty_board/proc/bounties()
 	. = list()
 	if (!bounty_state)
@@ -164,9 +165,11 @@
 		if (islist(B) && (B["kind"] in list("pirate", "ship")) && istext(B["target"]) && istext(B["money"]) && isnum(B["amount"]) && B["amount"] > 0 && ispath(text2path(B["money"]), /obj/item/stack/money))
 			. += list(B)
 
+/// Stores the bounty list L as the board's saved state.
 /obj/structure/sea_bounty_board/proc/set_bounties(list/L)
 	bounty_state = L.len ? json_encode(L) : ""
 
+/// Returns the display text for bounty B.
 /obj/structure/sea_bounty_board/proc/bounty_text(list/B)
 	var/obj/item/stack/money/M = text2path(B["money"])
 	return "[B["amount"]] [initial(M.name)] for [B["kind"] == "ship" ? "the ship [B["target"]]" : "the pirate [B["target"]]"], posted by [B["by"]]"
@@ -212,6 +215,7 @@
 				to_chat(H, SPAN_WARNING("You have no bounty posted here."))
 
 // Posts a bounty from the money M. Returns null, or why it cannot be.
+/// Posts a bounty from money M by H on a ship or pirate target. Returns an error string on refusal.
 /obj/structure/sea_bounty_board/proc/post_bounty(mob/living/human/H, obj/item/stack/money/M, kind, target)
 	var/list/L = bounties()
 	if (L.len >= SEA_BOUNTIES_MAX)
@@ -239,6 +243,7 @@
 	return null
 
 // Pays every bounty H brings proof for. Returns how many.
+/// Pays H any bounties they can claim at the board. Returns the number claimed.
 /obj/structure/sea_bounty_board/proc/claim_bounties(mob/living/human/H)
 	. = 0
 	var/list/L = bounties()
@@ -266,6 +271,7 @@
 	if (.)
 		set_bounties(kept)
 
+/// Lets H take down their own bounty and refunds the money. Returns TRUE when one was withdrawn.
 /obj/structure/sea_bounty_board/proc/withdraw_bounty(mob/living/human/H)
 	var/list/L = bounties()
 	for (var/list/B in L)

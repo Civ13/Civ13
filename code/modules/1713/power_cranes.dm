@@ -31,6 +31,7 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 	to_chat(user, SPAN_NOTICE("It has fuel for [round(fuel)] of [fuel_limit] hauls. Click with an empty hand to recover an unfastened waterlogged engine from directly below open sea within reach."))
 
 // TRUE, with the reason told, when the crane cannot haul for want of fuel.
+/// Returns TRUE and warns user when the steam crane has no fuel.
 /obj/structure/workshop_machine/shear_legs/crane/steam/proc/out_of_fuel(mob/user)
 	if (fuel >= 1)
 		return FALSE
@@ -38,6 +39,7 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 	return TRUE
 
 // Hauls this item would add, taking what it pays for from it. 0 when it is no fuel.
+/// Loads solid fuel I from H into the crane's bunker. Returns the amount moved, 0 if not fuel, or -1 if full.
 /obj/structure/workshop_machine/shear_legs/crane/steam/proc/take_fuel(obj/item/I, mob/living/human/H)
 	var/obj/item/stack/S = I
 	var/each = istype(S) ? solid_fuel_unit_value(S, steam_crane_fuel_rates) : 0

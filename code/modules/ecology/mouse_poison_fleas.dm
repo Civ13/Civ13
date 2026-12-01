@@ -80,6 +80,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 	return ..()
 
 // Each bait near the nest kills up to MOUSE_BAIT_KILLS mice and uses a dose.
+/// Has the mice eat the poison bait in baits, killing some of them. Returns the number killed.
 /obj/structure/mouse_nest/proc/take_bait(list/baits)
 	. = 0
 	for (var/obj/item/weapon/reagent_containers/food/snacks/mouse_poison_bait/B in baits)
@@ -98,6 +99,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 /proc/mouse_fleas_possible()
 	return (!map || map.mouse_fleas) && era_between(2, 3)
 
+/// Runs one step of flea buildup for an overrun household nest.
 /obj/structure/mouse_nest/proc/flea_step()
 	if (!commensal || !mouse_fleas_possible())
 		overrun_steps = 0
@@ -127,6 +129,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 	return FALSE
 
 // Fleas jump to anyone sleeping or lying close to a flea-ridden nest.
+/// Lets fleas from the nest bite sleeping or lying humans nearby. Returns the number infected.
 /obj/structure/mouse_nest/proc/flea_bites()
 	if (!fleas || !mouse_fleas_possible())
 		return 0

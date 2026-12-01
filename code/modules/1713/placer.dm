@@ -150,6 +150,7 @@ var/global/list/pay_dirt_stock = list()
 
 // Panning pay dirt in a wooden bowl beside water: slow, but it tells you what
 // the ground carries.
+/// Lets H pan pay dirt P in the bowl beside shallow fresh water.
 /obj/item/kitchen/wood_bowl/proc/pan_pay_dirt(obj/item/stack/ore/pay_dirt/P, mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/turf/water = T?.panning_water()
@@ -206,21 +207,26 @@ var/global/list/pay_dirt_stock = list()
 	..(user, distance)
 	station_water_examine(user)
 
+/// Returns TRUE when the washer holds mercury. FALSE by default.
 /obj/structure/placer_washer/proc/mercury_charged()
 	return FALSE
 
+/// Uses up the washer's mercury charge. Does nothing by default.
 /obj/structure/placer_washer/proc/spend_mercury()
 	return
 
 // What this washer takes: pay dirt here, crushed ore in a buddle (lode.dm).
+/// Returns TRUE when item I can be fed into the washer.
 /obj/structure/placer_washer/proc/accepts_feed(obj/item/I)
 	return istype(I, /obj/item/stack/ore/pay_dirt)
 
 // Whether another load can go through now (a cyanide vat needs its charge).
+/// Returns TRUE when H may wash another load. TRUE by default.
 /obj/structure/placer_washer/proc/can_wash_load(mob/living/human/H)
 	return TRUE
 
 // Washes one unit of feed P (already checked): ore type -> amount found.
+/// Washes one unit from pay dirt stack P and returns the yield.
 /obj/structure/placer_washer/proc/wash_load(obj/item/stack/P)
 	var/obj/item/stack/ore/pay_dirt/D = P
 	var/grade = D.grade
@@ -251,6 +257,7 @@ var/global/list/pay_dirt_stock = list()
 
 // Washes the held pay dirt one load at a time until it runs out, the water
 // does, or the worker stops.
+/// Lets H wash the pay dirt stack P in the washer, load by load, keeping the yield.
 /obj/structure/placer_washer/proc/wash(obj/item/stack/P, mob/living/human/H)
 	if (!crafting_node_allowed_or_warn(H, node))
 		return

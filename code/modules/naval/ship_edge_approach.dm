@@ -117,6 +117,7 @@
 
 // What would stop her sailing on to region id, or null. The crossing's own
 // checks still run at the edge; her load is weighed once per land ahead.
+/// Returns why the ship cannot approach the edge toward region id, or null when she can.
 /obj/structure/hull_tiller/proc/sea_approach_refusal(id)
 	var/reason = sea_edge_seaworthy_refusal()
 	if (reason)

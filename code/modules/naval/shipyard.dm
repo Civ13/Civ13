@@ -41,10 +41,12 @@ var/global/list/shipyard_models = shipyard_models_table()
 	return "Your aircraft carrier is laid down. Climb to the island by the ladder on the starboard side of the flight deck, pour diesel or petroleum into the bunker filling point on the hangar deck, then weigh anchor and ring down a speed at the wheel."
 
 // The corner of the ship's box: the tile diagonally north-east of the office.
+/// Returns the turf at the shipyard's corner, or null.
 /obj/structure/car_workshop/shipyard/proc/corner()
 	return isturf(loc) ? locate(x + 1, y + 1, z) : null
 
 // A fresh unplaced ship of the model, for fit checks and laying down.
+/// Returns a new vessel of the given model, or null when unknown.
 /obj/structure/car_workshop/shipyard/proc/new_vessel(model)
 	var/list/spec = models()[model]
 	if (!spec)
@@ -54,6 +56,7 @@ var/global/list/shipyard_models = shipyard_models_table()
 
 // Whether the model's ship would fit at the corner; the reason it would not
 // is returned through refusal (a list with one text entry) when given.
+/// Returns TRUE when a vessel of the given model fits at the shipyard, adding reasons to refusal if given.
 /obj/structure/car_workshop/shipyard/proc/vessel_fits(model, list/refusal)
 	var/turf/origin = corner()
 	var/list/spec = models()[model]

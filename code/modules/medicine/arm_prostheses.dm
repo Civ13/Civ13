@@ -90,6 +90,7 @@
 	return side == "l" ? "left" : "right"
 
 // Called from /obj/item/weapon/prosthesis/attack() for hands and arms.
+/// Starts fitting this prosthesis to the missing arm or hand of C, done by user. mod scales the medical experience gained.
 /obj/item/weapon/prosthesis/proc/attach_upper_limb(mob/living/human/C, mob/living/human/user, mod)
 	for (var/side in list("l", "r"))
 		var/obj/item/organ/external/arm = C.organs_by_name["[side]_arm"]
@@ -113,6 +114,7 @@
 	else
 		to_chat(user, "[C] has no arm or hand missing.")
 
+/// Finishes fitting the prosthesis to patient on the given side, granting user medical experience.
 /obj/item/weapon/prosthesis/proc/finish_upper_limb(mob/living/human/patient, mob/living/human/user, side, whole_arm, medical_experience)
 	if (QDELETED(src) || QDELETED(patient) || (patient != user && (!patient.Adjacent(user) || tree_melee_blocked(user, patient))))
 		return

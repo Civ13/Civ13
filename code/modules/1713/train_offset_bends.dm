@@ -38,6 +38,7 @@
 // What the next step will do to each thing the train moved last step:
 // thing = the cardinal way it will move one tile. Null when any of it cannot
 // be foretold (a platform car, a wide curve, something not on a car, a jump).
+/// Plans a bend step for the given way and next route. Returns the plan of what moves, or null when no bend can be drawn.
 /obj/structure/trains/locomotive/proc/train_bend_plan(way, list/next)
 	if (!next || !offset_mover || persistence_save_in_progress || !isturf(loc))
 		return null
@@ -92,6 +93,7 @@
 		.[car] = car_dirs[car]
 
 // TRUE when the next step can be drawn by pixels round the bend.
+/// Returns TRUE when the next step can be drawn round a bend.
 /obj/structure/trains/locomotive/proc/train_offset_bend_ready(way, list/next)
 	if (!train_offset_any || !next)
 		return FALSE
@@ -103,6 +105,7 @@
 // One step of the drive loop drawn round a bend over time deciseconds: the
 // first half and the tile step. train_offset_finish() draws the rest.
 // Returns TRUE if it moved. Sleeps, as the drive loop does.
+/// Makes a step round a bend in two drawn halves over time, falling back to a plain rail step when there is no plan.
 /obj/structure/trains/locomotive/proc/train_offset_bend_step(way, list/next, time)
 	var/datum/vehicle_offset/train/O = train_offset_mover()
 	var/list/plan = train_bend_plan(way, next)
@@ -159,6 +162,7 @@
 
 // From start, TRAIN_BEND_HALF pixels on over time deciseconds, a draw a tick.
 // FALSE when cut short (nobody near, a save, the train gone).
+/// Draws one half of a bend step from start over time. Returns FALSE when the drawing is interrupted.
 /obj/structure/trains/locomotive/proc/train_bend_half(datum/vehicle_offset/train/O, start, time)
 	var/began = world.time
 	while (TRUE)
@@ -172,6 +176,7 @@
 
 // The drive loop's tile step with everything square for it. Afterwards each
 // thing carries on from half a tile behind along the way it really moved.
+/// Commits a bend step: makes the real rail move while the carried objects glide. Returns the moves.
 /obj/structure/trains/locomotive/proc/train_bend_commit(datum/vehicle_offset/train/O, way, list/next)
 	O.bend_draw(0)
 	var/list/glides = list()
@@ -215,6 +220,7 @@
 
 // The second half of a bend step, from train_offset_finish(): from half a tile
 // behind on to the square; sleeps. TRUE when it ran a bend step.
+/// Finishes the second half of a bend step over time. Returns FALSE when no bend step was in progress.
 /obj/structure/trains/locomotive/proc/train_bend_finish(time)
 	var/datum/vehicle_offset/train/O = offset_mover
 	if (!O || !O.bend_stepped)

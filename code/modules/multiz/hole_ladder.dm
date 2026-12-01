@@ -38,6 +38,7 @@
 		return null
 	return locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in upper
 
+/// Returns TRUE when the pit is open to the level below the lower turf.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/dug_open_to_below(turf/lower)
 	var/turf/upper = loc
 	if (QDELETED(src) || !isturf(upper) || dug_pit_above_ladder_site(lower) != src || leaf_covered || upper.density || trapdoor_shut_at(upper))
@@ -49,11 +50,13 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when user can work on the ladder from the lower turf below the pit.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/below_ladder_worksite(mob/user, turf/lower)
 	if (!user || !lower || !isturf(user.loc) || user.z != lower.z || !lower.Adjacent(user) || persistence_active_operation || persistence_load_recovery_required || !dug_open_to_below(lower))
 		return FALSE
 	return !istype(get_area(src), /area/caribbean/no_mans_land) && !istype(get_area(lower), /area/caribbean/no_mans_land)
 
+/// Returns the pit above this ladder if it has a ladder, otherwise null.
 /obj/structure/multiz/ladder/up/hole_ladder/proc/hole_above()
 	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = dug_pit_above_ladder_site(get_turf(src))
 	return P && P.has_ladder ? P : null
@@ -113,6 +116,7 @@
 	new /obj/item/weapon/hole_ladder(user ? get_turf(user) : get_turf(src))
 	to_chat(user, SPAN_NOTICE("You pull the ladder out before the earth buries it."))
 
+/// Returns the ladder at the bottom of this hole, or null.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/lower_ladder()
 	var/level = multiz_level_below(z)
 	var/turf/T = level ? locate(x, y, level) : null
@@ -143,6 +147,7 @@
 	else
 		to_chat(user, SPAN_NOTICE("A wooden ladder would let people climb in and out safely."))
 
+/// Has user fit the ladder into this hole, from above or from the turf below. Does nothing if it cannot be fitted.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/fit_ladder(obj/item/weapon/hole_ladder/ladder, mob/user, turf/from_below = null)
 	if (has_ladder || leaf_covered)
 		to_chat(user, SPAN_WARNING(has_ladder ? "There already is a ladder in this hole." : "Brush the leaves aside first."))
@@ -171,6 +176,7 @@
 	update_icon()
 	to_chat(user, SPAN_NOTICE("You fit the ladder. People can now climb in and out without falling."))
 
+/// Has user pull the ladder out of this hole, from above or from below.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/remove_ladder(mob/user, obj/structure/multiz/ladder/up/hole_ladder/from_below = null)
 	if (!has_ladder || user.stat || user.restrained() || persistence_save_in_progress)
 		return

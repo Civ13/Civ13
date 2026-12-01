@@ -40,6 +40,7 @@
 	icon = 'icons/obj/vehicles/ship_mast_nest.dmi'
 	crows_nest = TRUE
 
+/// Returns the living mob up the mast or in its crow's nest, or null.
 /obj/structure/vehicleparts/movement/sail/proc/mast_aloft()
 	if (tree_climber && tree_climber.climbed_tree == src && tree_climber.loc == loc)
 		return tree_climber
@@ -141,6 +142,7 @@
 
 // Hook from the mast's attack_hand (hull_rigging.dm): grab intent and a free
 // hand climbs it. TRUE when handled.
+/// Makes H climb the mast when grabbing it with an empty hand. Returns TRUE when handled.
 /obj/structure/vehicleparts/movement/sail/proc/mast_grab_climb(mob/living/human/H)
 	if (!istype(H) || H.a_intent != I_GRAB || H.get_active_hand() || !isturf(loc) || axis)
 		return FALSE
@@ -159,6 +161,7 @@
 
 // Hook from the mast's attackby (hull_rigging.dm): wood fits a crow's nest.
 // TRUE when handled.
+/// Builds a crow's nest on the mast using wood I held by H. Returns TRUE when handled.
 /obj/structure/vehicleparts/movement/sail/proc/fit_crows_nest(obj/item/I, mob/living/human/H)
 	if (crows_nest || axis || !isturf(loc) || !istype(H) || !istype(I, /obj/item/stack/material/wood))
 		return FALSE
@@ -185,6 +188,7 @@
 /obj/structure/vehicleparts/movement/sail/building_support_tier()
 	return crows_nest && !broken && !axis && isturf(loc) && !QDELETED(src) ? 2 : 0
 
+/// Returns the crow's nest platform above the mast, or null.
 /obj/structure/vehicleparts/movement/sail/proc/nest_platform()
 	if (!crows_nest || axis || !isturf(loc))
 		return null
@@ -199,6 +203,7 @@
 
 // The platform on the level above, built when the level is there and the
 // tile above the mast is open air. Null where there is none.
+/// Returns the crow's nest platform, building it above the mast if it is missing and there is room.
 /obj/structure/vehicleparts/movement/sail/proc/ensure_nest_platform()
 	. = nest_platform()
 	if (. || !crows_nest || axis || broken || !isturf(loc))
@@ -228,6 +233,7 @@
 		return FALSE
 	return ..()
 
+/// Returns the mast under this crow's nest platform, or null.
 /obj/covers/repairedfloor/crows_nest/proc/nest_mast()
 	var/below = multiz_level_below(z)
 	var/turf/T = below ? locate(x, y, below) : null
@@ -277,6 +283,7 @@
 	return TRUE
 
 // What examining a mast adds, from hull_rigging.dm's examine.
+/// Shows user who is aloft on the mast and how to climb it.
 /obj/structure/vehicleparts/movement/sail/proc/aloft_examine(mob/user)
 	var/mob/living/human/up = mast_aloft()
 	if (up)

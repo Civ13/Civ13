@@ -101,6 +101,7 @@ var/global/list/specimen_organ_names = list(
 	preserve_specimen(I, J, user)
 	return TRUE
 
+/// Preserves organ_item in jar J on the anatomy table for the user. Returns TRUE on success.
 /obj/structure/table/wood/anatomy/proc/preserve_specimen(obj/item/organ_item, obj/item/weapon/reagent_containers/glass/preserve_jar/J, mob/living/human/user)
 	if (!istype(user) || user.stat != CONSCIOUS || !user.Adjacent(src))
 		return FALSE
@@ -172,6 +173,7 @@ var/global/list/specimen_organ_names = list(
 	var/studies_left = SPECIMEN_STUDIES
 	var/prepared_by = null
 
+/// Sets the specimen's kind, source name, pathological flag and preparer, and resets its studies.
 /obj/item/organ_specimen/proc/set_specimen(kind, source, is_pathological, preparer)
 	organ_kind = kind
 	source_name = source
@@ -180,6 +182,7 @@ var/global/list/specimen_organ_names = list(
 	studies_left = SPECIMEN_STUDIES
 	update_specimen()
 
+/// Updates the specimen's name and icon from its source.
 /obj/item/organ_specimen/proc/update_specimen()
 	name = "preserved [pathological ? "diseased " : ""][source_name ? source_name : "organ"]"
 	update_icon()
@@ -206,15 +209,18 @@ var/global/list/specimen_organ_names = list(
 		to_chat(user, SPAN_NOTICE("It has been studied as much as it can teach."))
 
 // Whether this specimen can be recorded right now.
+/// Returns TRUE when the specimen has studies left and lies on an anatomy table.
 /obj/item/organ_specimen/proc/studyable()
 	if (studies_left <= 0 || !organ_kind || !isturf(loc))
 		return FALSE
 	return locate(/obj/structure/table/wood/anatomy) in loc
 
+/// Returns the study kind key for this specimen.
 /obj/item/organ_specimen/proc/find_kind()
 	return "specimen:[organ_kind]"
 
 // Called once a record of this specimen is written; the specimen is finite.
+/// Uses up one study of the specimen.
 /obj/item/organ_specimen/proc/use_study()
 	studies_left = max(0, studies_left - 1)
 
@@ -231,6 +237,7 @@ var/global/list/specimen_organ_names = list(
 	cant_hold = list(/obj/item/organ/external)
 
 // How fast an organ out of a body spoils here: 1 is open air.
+/// Returns the spoil rate multiplier of the organ from its surroundings, such as a fridge.
 /obj/item/organ/proc/spoil_rate()
 	. = 1
 	var/atom/A = loc
@@ -243,14 +250,17 @@ var/global/list/specimen_organ_names = list(
 			return 0.15
 		A = A.loc
 
+/// Returns TRUE when the organ is inside an organ box.
 /obj/item/organ/proc/is_sealed()
 	return istype(loc, /obj/item/weapon/storage/organ_box)
 
 // Germs gained per organ tick out of a body. Never negative: cold and sealing
 // slow spoiling, they never repair it.
+/// Returns how many germs the organ gains from base, scaled by spoil rate and sealing.
 /obj/item/organ/proc/spoil_germs(base)
 	return max(0, base * spoil_rate() * (is_sealed() ? 0.25 : 1))
 
+/// Returns a warning text describing the organ's condition, or null when dead.
 /obj/item/organ/proc/condition_text()
 	if (status & ORGAN_DEAD)
 		return null

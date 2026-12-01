@@ -14,6 +14,7 @@
 /proc/airship_voyage_max_crew()
 	return AIRSHIP_VOYAGE_MAX_CREW
 
+/// Returns the helm's voyage hull id, creating one if it has none.
 /obj/structure/airship_helm/proc/airship_voyage_hull_id()
 	if (!voyage_hull_id)
 		voyage_hull_id = md5("[shard_group.region]|[world.realtime]|[rand(1, 1000000000)]|[REF(src)]")
@@ -27,6 +28,7 @@
 		if (WEST) return T.x <= AIRSHIP_VOYAGE_EDGE
 	return FALSE
 
+/// Returns TRUE when any deck tile of the airship is close to the map edge, on the given side if one is named.
 /obj/structure/airship_helm/proc/airship_voyage_near(side = null)
 	var/datum/craft_body/built/air/B = body()
 	for (var/turf/T in B.cells())
@@ -34,6 +36,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns the reason pilot cannot set out on a voyage, or null if they can.
 /obj/structure/airship_helm/proc/airship_voyage_refusal(mob/living/human/pilot)
 	var/datum/craft_body/built/air/B = body()
 	if (!istype(B) || !B.placed() || B.landed())
@@ -52,6 +55,7 @@
 		return "Wait for the world to finish saving or restoring."
 	return B.lift_refusal()
 
+/// Returns the route to the land the airship's heading leads to, or a refusal text.
 /obj/structure/airship_helm/proc/airship_voyage_route()
 	var/datum/craft_body/built/air/B = body()
 	var/side = air_edge_side(B.dir)
@@ -62,6 +66,7 @@
 		return "That course leads back to this land."
 	return route
 
+/// Shows pilot the voyage menu and starts the voyage if they confirm.
 /obj/structure/airship_helm/proc/airship_voyage_menu(mob/living/human/pilot)
 	if (voyage_pending)
 		return
@@ -106,6 +111,7 @@
 	if (why)
 		to_chat(pilot, SPAN_WARNING(why))
 
+/// Starts the airship's departure for land id with the crew aboard. Returns a refusal text on failure.
 /obj/structure/airship_helm/proc/airship_voyage_depart(mob/living/human/pilot, id, side, along)
 	var/list/peer = shard_group.peers[id]
 	if (!islist(peer))
@@ -127,6 +133,7 @@
 	. = airship_voyage_depart_held(pilot, id, side, along, crew)
 	travel_hold_end(hold)
 
+/// Completes the departure once the other land is ready, handing over the crew. Returns a refusal text on failure.
 /obj/structure/airship_helm/proc/airship_voyage_depart_held(mob/living/human/pilot, id, side, along, list/crew)
 	if (shard_group.peers[id]["state"] != "UP")
 		var/why = shard_group.wake_peer(id, pilot)
@@ -233,6 +240,7 @@
 
 // Encode the actual deck rather than a construction sheet (which would refill
 // or replace parts). Unsupported objects stop the whole voyage, not just cargo.
+/// Packs the airship, its crew and its cargo for sending to the other land. Returns a refusal text on failure.
 /obj/structure/airship_helm/proc/airship_voyage_pack(list/crew, side, along)
 	var/datum/craft_body/built/air/B = body()
 	if (!B || !B.placed() || x != B.px || y != B.py || z != B.z)

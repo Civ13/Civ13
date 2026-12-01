@@ -29,6 +29,7 @@
 		if (4) return 400
 	return 0
 
+/// Returns the saved province upkeep state, creating it if needed.
 /obj/map_metadata/proc/province_upkeep_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_upkeep"]))

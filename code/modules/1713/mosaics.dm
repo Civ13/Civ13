@@ -214,6 +214,7 @@
 /obj/structure/mosaic_floor/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the mosaic canvas held in this floor, if any.
 /obj/structure/mosaic_floor/proc/held_canvas()
 	return locate(/obj/item/canvas/mosaic) in contents
 

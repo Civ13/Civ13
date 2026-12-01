@@ -45,6 +45,7 @@
 	icon_state = "overhaul_kit"
 	w_class = ITEM_SIZE_NORMAL
 
+/// Returns TRUE when this section is an engine piece.
 /obj/structure/rocket_section/proc/engine()
 	return piece in list("E", "V", "N", "M")
 
@@ -92,6 +93,7 @@
 		return TRUE
 	return ..()
 
+/// Has H spend time inspecting the section and report its condition. Returns TRUE when inspected.
 /obj/structure/rocket_section/proc/inspect(mob/living/human/H)
 	if (H && !do_after(H, ROCKET_INSPECT_TIME, src))
 		return FALSE
@@ -118,6 +120,7 @@
 // ---------------------------------------------------------------- the capsule's record
 
 // What a launching rocket's capsule carries through the flight, or null.
+/// Returns the record of the rocket's capsule section and its neighbours for reuse, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/capsule_record()
 	var/datum/rocket_plan/D = plan()
 	if (!D)
@@ -237,6 +240,7 @@
 // ---------------------------------------------------------------- flying back
 
 // The first stage's sections, as records, when it flies back.
+/// Returns records of the recoverable first stage sections that fly back, or an empty list.
 /obj/structure/crewed_lander/modular_rocket/proc/flyback_records()
 	. = list()
 	var/datum/rocket_plan/D = plan()
