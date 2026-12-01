@@ -1984,6 +1984,11 @@ SUITES = {
         'paths': ('tests/faction_seals/',), 'shared_paths': (
             'code/modules/paperwork/faction_seals.dm', 'code/modules/paperwork/stamps.dm',
             'code/game/mob/groups/faction_roster.dm')},
+    # Admin proc browser: description index generator and wiring.
+    'proc_browser': {'files': ('tests/proc_browser/test_source.py',),
+        'paths': ('tests/proc_browser/',), 'shared_paths': (
+            'scripts/build_proc_index.py', 'code/modules/admin/callproc/',
+            'code/modules/admin/view_variables/topic.dm')},
     # Bead trade goods and the two-sided barter mat: source contracts only.
     'barter': {'files': ('tests/barter/test_source.py',),
         'paths': ('tests/barter/',), 'shared_paths': (

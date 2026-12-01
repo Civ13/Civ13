@@ -82,3 +82,15 @@ then Enter to follow it. Results are capped at 100; refine the query for more pr
 matches. JavaScript is required for search, while the generated reference remains
 browsable without it. This searches emitted documentation, not every source declaration.
 The footer and build.json identify the exact source commit.
+
+## Admin proc browser
+
+The same `///` and `/** */` comments describe procs in the in-game proc browser
+(View Variables "Call Proc", Advanced ProcCall Target, Debug Menu and Global Proc
+Browser). The game lists every proc itself; `scripts/build_proc_index.py` writes the
+argument lists and descriptions of documented procs, and of verbs with a `set desc`,
+to `code/modules/admin/callproc/proc_index.json`, which is embedded in the .rsc and
+read on first use. After adding or changing a doc comment run
+`python3 scripts/build_proc_index.py` (`agent_preflight.py generated --write` does it
+too). An override without its own comment shows the nearest documented definition up
+its type chain, so document the base proc first.

@@ -1597,6 +1597,7 @@
 #include "code\modules\admin\topic.dm"
 #include "code\modules\admin\ToRban.dm"
 #include "code\modules\admin\callproc\callproc.dm"
+#include "code\modules\admin\callproc\proc_browser.dm"
 #include "code\modules\admin\permissionverbs\permissionedit.dm"
 #include "code\modules\admin\province_blocs_admin.dm"
 #include "code\modules\admin\secrets\logs.dm"
