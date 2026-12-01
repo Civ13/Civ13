@@ -11,6 +11,12 @@
 // MAST_ALOFT_REACH tiles further through murk and dark, or MAST_NEST_REACH
 // from a crow's nest. A crow's nest is fitted to a mast with
 // MAST_NEST_WOOD wood; it is also a draught piece (N), a mast with its nest.
+//
+// Where her hull has a level above her deck, a crow's nest is a real platform
+// there: a roof over the mast's tile, which the nest holds up, with the
+// nest's floor as its upper face. Climbing the mast then puts the climber on
+// that floor, and a movement key there climbs back down. The platform sails
+// with her as any of her upper deck does (built_body.dm).
 // ============================================================
 
 #define MAST_CLIMB_TIME 40
@@ -35,7 +41,14 @@
 	crows_nest = TRUE
 
 /obj/structure/vehicleparts/movement/sail/proc/mast_aloft()
-	return tree_climber && tree_climber.climbed_tree == src && tree_climber.loc == loc ? tree_climber : null
+	if (tree_climber && tree_climber.climbed_tree == src && tree_climber.loc == loc)
+		return tree_climber
+	var/obj/covers/repairedfloor/crows_nest/N = nest_platform()
+	if (N)
+		for (var/mob/living/human/H in get_turf(N))
+			if (H.stat != DEAD)
+				return H
+	return null
 
 // Null when H can climb mast M now, otherwise why not.
 /mob/living/human/proc/mast_climb_refusal(obj/structure/vehicleparts/movement/sail/M)
@@ -82,7 +95,25 @@
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
+	var/obj/covers/repairedfloor/crows_nest/N = M.ensure_nest_platform()
+	if (N)
+		return go_up_to_nest(M, N)
 	return go_aloft(M)
+
+// Puts H on the crow's nest platform of M on the level above.
+/mob/living/human/proc/go_up_to_nest(obj/structure/vehicleparts/movement/sail/M, obj/covers/repairedfloor/crows_nest/N)
+	var/turf/T = get_turf(N)
+	if (!T || !persistence_movement_allowed(src, T))
+		return FALSE
+	stop_pulling()
+	if (pulledby)
+		pulledby.stop_pulling()
+	forceMove(T)
+	step_x = 0
+	step_y = 0
+	masts_aloft |= M
+	visible_message(SPAN_NOTICE("[src] climbs up into the crow's nest."), SPAN_NOTICE("You climb up into the crow's nest. The ship's lookout sees further while you keep watch. Press a movement key to climb back down."))
+	return TRUE
 
 // Puts H at the masthead of M at once.
 /mob/living/human/proc/go_aloft(obj/structure/vehicleparts/movement/sail/M)
@@ -145,7 +176,105 @@
 	crows_nest = TRUE
 	update_icon()
 	name = "[initial(name)] with a crow's nest"
+	ensure_nest_platform()
 	to_chat(H, SPAN_NOTICE("The crow's nest is up. Climb the mast to keep a lookout from it."))
+	return TRUE
+
+// The nest holds up the roof over its own mast's tile (building_levels.dm):
+// a support that reaches no further than that tile.
+/obj/structure/vehicleparts/movement/sail/building_support_tier()
+	return crows_nest && !broken && !axis && isturf(loc) && !QDELETED(src) ? 2 : 0
+
+/obj/structure/vehicleparts/movement/sail/proc/nest_platform()
+	if (!crows_nest || axis || !isturf(loc))
+		return null
+	var/uz = building_upper_z(z)
+	var/turf/U = uz ? locate(x, y, uz) : null
+	if (!U)
+		return null
+	for (var/obj/covers/repairedfloor/crows_nest/N in U)
+		if (!QDELETED(N))
+			return N
+	return null
+
+// The platform on the level above, built when the level is there and the
+// tile above the mast is open air. Null where there is none.
+/obj/structure/vehicleparts/movement/sail/proc/ensure_nest_platform()
+	. = nest_platform()
+	if (. || !crows_nest || axis || broken || !isturf(loc))
+		return
+	var/uz = building_upper_z(z)
+	var/turf/U = uz ? locate(x, y, uz) : null
+	if (!U || !building_open_turf(U) || (locate(/obj/covers) in U) || (locate(/obj/roof) in loc) || building_roof_error(loc))
+		return null
+	var/obj/roof/wood/R = new(loc)
+	var/obj/covers/repairedfloor/crows_nest/N = new(U)
+	N.building_take_upper_face(R)
+	N.name = "crow's nest"
+	N.desc = initial(N.desc)
+	building_link(R, N)
+	return N
+
+/obj/covers/repairedfloor/crows_nest
+	name = "crow's nest"
+	desc = "A small railed platform at the masthead. Press a movement key to climb back down the mast."
+
+// Leaving the nest is climbing down the mast: a movement key starts it.
+/obj/covers/repairedfloor/crows_nest/Uncross(atom/movable/mover, atom/newloc)
+	if (ishuman(mover) && isturf(mover.loc) && mover.loc == loc && newloc != loc)
+		var/mob/living/human/H = mover
+		if (!H.tree_climb_busy)
+			spawn(0)
+				H.climb_down_from_nest(src)
+		return FALSE
+	return ..()
+
+/obj/covers/repairedfloor/crows_nest/proc/nest_mast()
+	var/below = multiz_level_below(z)
+	var/turf/T = below ? locate(x, y, below) : null
+	if (!T)
+		return null
+	for (var/obj/structure/vehicleparts/movement/sail/M in T)
+		if (M.crows_nest && M.nest_platform() == src)
+			return M
+	return null
+
+/mob/living/human/proc/climb_down_from_nest(obj/covers/repairedfloor/crows_nest/N)
+	if (tree_climb_busy || QDELETED(N) || loc != get_turf(N))
+		return
+	var/obj/structure/vehicleparts/movement/sail/M = N.nest_mast()
+	var/turf/mast_turf = M ? get_turf(M) : null
+	if (!mast_turf)
+		to_chat(src, SPAN_WARNING("There is no mast under the nest to climb down."))
+		return
+	if (stat || restrained() || buckled)
+		return
+	tree_climb_busy = TRUE
+	visible_message(SPAN_NOTICE("[src] starts climbing down \the [M]."), SPAN_NOTICE("You start climbing down \the [M]..."))
+	var/climbed = hull_wait(src, MAST_CLIMB_TIME, N, climb = -1)
+	tree_climb_busy = FALSE
+	if (!climbed || QDELETED(N) || loc != get_turf(N) || QDELETED(M))
+		return
+	land_from_nest(N, M)
+
+// Puts the climber of nest N on a free deck tile beside its mast M, or on the
+// mast's own tile. TRUE when they came down.
+/mob/living/human/proc/land_from_nest(obj/covers/repairedfloor/crows_nest/N, obj/structure/vehicleparts/movement/sail/M)
+	var/turf/mast_turf = M ? get_turf(M) : null
+	if (!mast_turf)
+		return FALSE
+	var/turf/landing = mast_turf
+	for (var/d in cardinal)
+		var/turf/T = get_step(mast_turf, d)
+		if (T && !T.density && !building_open_turf(T) && !(locate(/obj/structure) in T))
+			landing = T
+			break
+	if (!persistence_movement_allowed(src, landing))
+		return FALSE
+	forceMove(landing)
+	step_x = 0
+	step_y = 0
+	visible_message(SPAN_NOTICE("[src] climbs down \the [M]."), SPAN_NOTICE("You climb down \the [M]."))
 	return TRUE
 
 // What examining a mast adds, from hull_rigging.dm's examine.
