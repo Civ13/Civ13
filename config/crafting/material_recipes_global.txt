@@ -3707,6 +3707,10 @@ RECIPE: /material/electronics/,television helmet camera,/obj/item/tv_camera/helm
 // Late Health and Military lines (book-research worlds only; see book_only_research_nodes)
 RECIPE: /material/electronics/,defibrillator,/obj/item/weapon/defibrillator/loaded,6,240,0,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,patient monitor,/obj/structure/patient_monitor,4,120,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,X-ray machine,/obj/structure/late_medicine/xray,8,240,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,ventilator,/obj/structure/late_medicine/bedside/ventilator,6,200,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,dialysis machine,/obj/structure/late_medicine/bedside/dialysis,6,200,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,chemo pump,/obj/structure/late_medicine/bedside/chemo_pump,4,120,1,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,medical analyzer,/obj/item/weapon/medical_analyzer,3,150,0,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,standard power cell,/obj/item/weapon/cell/standard,2,90,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,autoinjector,/obj/item/weapon/reagent_containers/syringe/autoinjector,1,45,0,1,medical,0,0,0,8,null
