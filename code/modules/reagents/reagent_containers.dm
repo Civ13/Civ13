@@ -286,6 +286,8 @@
 	if (!target.reagents.get_free_space())
 		to_chat(user, "<span class='notice'>[target] is full.</span>")
 		return TRUE
+	if (!poison_pour_check(src, target, user)) // poison_food.dm
+		return TRUE
 	var/trans = reagents.trans_to(target, amount_per_transfer_from_this)
 	if (trans)
 		arcane_cleansing_pour(target) // arcane_enchant.dm

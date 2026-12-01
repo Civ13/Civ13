@@ -49,6 +49,7 @@
 
 		return ..()
 	attackby(obj/item/weapon/W as obj, mob/user as mob)
+		silver_poison_test(W, src, user) // poison_food.dm
 		if (istype(W, /obj/item/weapon/pen))
 			var/tmp_label = sanitizeSafe(player_input(user, "Enter a label for [name]", "Label", label_text, "text", null, FALSE), MAX_NAME_LEN)
 			if (length(tmp_label) > 15)

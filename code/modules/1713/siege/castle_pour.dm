@@ -168,6 +168,7 @@
 	. = ..(user, distance)
 	if (is_hot())
 		to_chat(user, SPAN_WARNING("It is hot."))
+	poison_smell_examine(user) // poison_food.dm
 
 // ---- solids into a container --------------------------------------------------
 
