@@ -83,6 +83,23 @@ class CookedDishSourceTests(unittest.TestCase):
         self.assertIn('dish_bite_credit(H,', read(ROOT / 'code/game/objects/structures/kitchen/cooked_meals.dm'))
         self.assertIn('S.pickled = TRUE', read(ROOT / 'code/modules/1713/preserves.dm'))
 
+    def test_bite_credit_uses_food_removed_by_transfer(self):
+        meals = read(ROOT / 'code/game/objects/structures/kitchen/cooked_meals.dm')
+        bite = meals.split('/proc/take_food_bite(', 1)[1].split('\n/', 1)[0]
+        before = bite.find('var/before = reagents.get_reagent_amount("nutriment")'
+                           ' + reagents.get_reagent_amount("protein")')
+        transfer = bite.find('reagents.trans_to_mob(H, amount, CHEM_INGEST)')
+        measure = bite.find('var/food_eaten = max(0, before - reagents.get_reagent_amount("nutriment")'
+                            ' - reagents.get_reagent_amount("protein"))')
+        reward_choice = bite.find('if (istype(src, /obj/item/weapon/reagent_containers/food/snacks/prepared_meal))')
+        self.assertGreaterEqual(before, 0)
+        self.assertLess(before, transfer)
+        self.assertLess(transfer, measure)
+        self.assertLess(measure, reward_choice)
+        self.assertIn('min(food_eaten, max(0, M.meal_reward_food))', bite)
+        self.assertIn('max(0, M.meal_reward_food - food_eaten)', bite)
+        self.assertIn('dish_bite_credit(H, food_eaten, diet_flavours)', bite)
+
     def test_dishes_count_as_roasted(self):
         base = dish_blocks(self.source)['/obj/item/weapon/reagent_containers/food/snacks/cooked_dish']
         self.assertEqual(base.get('roasted'), 'TRUE')

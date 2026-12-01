@@ -177,13 +177,13 @@
 	if (ishuman(H))
 		amount = H.dental_bite(src, amount) // dentistry.dm: plaque and chewing
 	reagents.trans_to_mob(H, amount, CHEM_INGEST)
+	var/food_eaten = max(0, before - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein"))
 	if (istype(src, /obj/item/weapon/reagent_containers/food/snacks/prepared_meal))
 		var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/M = src
-		var/food = max(0, before - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein"))
-		var/paid_credit = min(food, max(0, M.meal_reward_food))
-		M.meal_reward_food = max(0, M.meal_reward_food - food)
+		var/paid_credit = min(food_eaten, max(0, M.meal_reward_food))
+		M.meal_reward_food = max(0, M.meal_reward_food - food_eaten)
 		if (!rotten)
 			H.credit_prepared_meal(M.meal_quality, paid_credit)
 			H.diet_credit_dish(M.meal_quality, paid_credit, diet_flavours)
 	else
-		dish_bite_credit(H, max(0, before - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein")), diet_flavours) // cooked_dishes.dm
+		dish_bite_credit(H, food_eaten, diet_flavours) // cooked_dishes.dm
