@@ -1,0 +1,11 @@
+{
+  "comment": "The Moon's colonies and the map edges joining them (docs/connected-regions-plan.md). Links are written once and hold both ways. A link takes effect only once both colonies run in the same shard group. Generate with python3 -m tools.space_bodies colonies --plan config/space/bodies/moon.json --out <new folder>.",
+  "body": "moon",
+  "colonies": {
+    "moon": {"name": "The Moon", "map": "maps/space/moon.dmm", "existing": true},
+    "moon2": {"name": "Mare Serenitatis", "map": "maps/space/moon2.dmm", "seed": "moon2-1", "width": 200, "height": 200, "sea": "south"}
+  },
+  "links": [
+    {"from": "moon", "side": "east", "to": "moon2"}
+  ]
+}

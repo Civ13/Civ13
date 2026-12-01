@@ -3564,6 +3564,11 @@ SUITES = {
     'medieval_visor': {'files': ('tests/medieval_visor/test_toggle.py',),
         'paths': ('tests/medieval_visor/',),
         'shared_paths': ('code/modules/1713/apparel_medieval.dm',)},
+    'space_bodies': {'files': ('tests/space_bodies/test_colonies.py',),
+        'paths': ('tests/space_bodies/', 'tools/space_bodies/', 'config/space/bodies/',
+                  'code/modules/space/space_body_links.dm'),
+        'shared_paths': ('code/modules/persistence/region_edge.dm', 'code/modules/space/barren_world.dm',
+                         'maps/space/moon.dmm', 'tools/procedural_maps/', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

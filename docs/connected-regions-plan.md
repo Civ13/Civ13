@@ -80,15 +80,38 @@ mainland); and every region follows the mainland's epoch.
 
 1. **Done:** the Moon as its own world (`moon`), probes and landers choosing
    the Moon or Mars, epoch gates, one survey record per world in each console.
-2. Body plan file and a `colonies` command that writes every colony's map,
-   survey map and group snippet from it.
-3. Edge exits: reserved exit strips in the generator, `links` in the region
-   config, and an edge-travel hook that hands a walker to the travel path.
-4. Colony stations: station plots in generated maps and a party train that runs
-   between two colonies.
+2. **Done:** the body plan, `config/space/bodies/moon.json`, and
+   `python3 -m tools.space_bodies colonies --plan <plan> --out <new folder>`
+   (`tools/space_bodies/colonies.py`). It generates every colony not marked
+   `existing` from its seed (barren preset with its sea on the side the plan
+   names, `playable --skin moon`, `survey`), writes `maps/`, `survey/`,
+   `links.json` and a `group.json` of region entries (no ports), and checks
+   the links on the real maps: each linked stretch needs open ground on both
+   sides (at least 8 tiles and half the stretch). Links are written once and
+   hold both ways, so they are always symmetric; a colony's sea may not face a
+   link, and links on one edge may not overlap. `--check-only` checks the plan
+   and the maps that already exist. The Moon plan joins `moon` (east) to
+   `moon2`, "Mare Serenitatis", seed `moon2-1`, 200 x 200.
+3. **Done:** edge exits. `code/modules/space/space_body_links.dm` reads the
+   plans once and `region_edge_links()` falls back to them after
+   `world_links`, so walkers, mounts, carts, bicycles, carriages and trains
+   cross between colonies over linked edges as between the lands of the earth
+   group. A link counts only while the colony beyond is a region of the same
+   shard group, so the planned `moon2` opens nothing until it runs. Barren and
+   Moon maps walk their surface, z 2 (`edge_crossing_z`).
+4. **Done, by the general railway:** colony stations. Trains cross linked
+   edges whole ([train edge crossing](train-edge-crossing.md)) and station
+   boards plan journeys over them ([interregion trains](interregion-trains-plan.md)),
+   so no colony-only party train is needed.
 5. Rovers crossing edge exits with their crew and cargo.
 6. A second Moon colony on the live group, after Val agrees to the RAM and
-   ports.
+   ports: run the colonies command, commit `maps/space/moon2.dmm` and
+   `config/space/survey/moon2.json` with map renders, and add the `group.json`
+   entry to the group.
 
 Adding any region to the live group, or starting a new world on the host,
 needs Val's approval.
+
+Checks: `space_bodies` offline suite (`tests/space_bodies/test_colonies.py`,
+which also generates two small linked colonies) and the native probe
+`python3 tests/ecology_spawning/run_linux.py . tests/space_bodies/links_probe.dm`.
