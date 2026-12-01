@@ -152,6 +152,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (reverse)
 				T = get_turf(get_step(FR.loc,OPPOSITE_DIR(dir)))
 			if (!T || canal_step_blocked(get_turf(FR), T))
+				// Off a linked map edge it drives on into the land beyond (ground_crossing.dm).
+				if (!T && !reverse)
+					ground_edge_drive_on(FR, dir)
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
