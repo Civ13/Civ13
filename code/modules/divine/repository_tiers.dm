@@ -126,7 +126,7 @@ var/global/list/magic_balance_cache = null
 
 /proc/magic_repo_capacity_for(obj/O, tier, skill)
 	var/ceiling = magic_tier_value(tier, "ceiling", tier == 1 ? 100 : 0)
-	return max(1, round(ceiling * magic_repo_size_factor(O) * max(0.05, skill / 100)))
+	return max(1, round(ceiling * magic_repo_size_factor(O) * max(0.05, skill / 100) * magic_era_mult())) // magic_era.dm
 
 /proc/magic_repo_tier_name(tier)
 	var/name = magic_tier_value(tier, "name", null)
@@ -159,6 +159,8 @@ var/global/list/magic_balance_cache = null
 		return
 	if (map && map.persistence && !persistence_player_restore_ready)
 		return
+	// Capacity follows the land's era; charge above it stays until spent.
+	magic_repo_capacity = magic_repo_capacity_for(src, magic_repo_tier, magic_repo_skill)
 	magic_repo_check_seat()
 	magic_repo_check_keepers() // repository_upkeep.dm
 	magic_repo_check_home()

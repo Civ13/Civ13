@@ -34,12 +34,12 @@ class ArcaneBlessSource(unittest.TestCase):
         self.assertIn('list(50, 150, 400)', TEXT)
         self.assertIn('#define ARCANE_BLESS_MAX 3', TEXT)
         raise_ = body(TEXT, '/obj/item/proc/arcane_bless_raise(')
-        self.assertIn('1 + 0.05 * tier', raise_)
-        self.assertIn('base[key] + 3 * tier', raise_)
+        self.assertIn('1 + magic_era_power(0.05) * tier', raise_)
+        self.assertIn('base[key] + round(magic_era_power(3) * tier)', raise_)
         self.assertIn('ARCANE_ARMOR_CAP', raise_)
         self.assertIn('#define ARCANE_ARMOR_CAP 90', TEXT)
         self.assertIn('1 + 0.2 * tier', raise_)
-        self.assertIn('1 + 0.08 *', body(TEXT, '/proc/arcane_bless_speed('))
+        self.assertIn('1 + magic_era_power(0.08) *', body(TEXT, '/proc/arcane_bless_speed('))
 
     def test_never_adds_a_stat(self):
         stats = body(TEXT, '/proc/arcane_bless_stats(')

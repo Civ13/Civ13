@@ -88,10 +88,10 @@
 /proc/justice_magic_cost(action)
 	var/list/costs = magic_balance("law_drain")
 	if (islist(costs) && isnum(costs[action]) && costs[action] >= 0)
-		return costs[action]
+		return magic_era_cost(costs[action]) // magic_era.dm
 	var/list/A = justice_magic_actions()
 	var/list/row = A[action]
-	return islist(row) ? row[2] : (action == "goods" ? 3 : 5)
+	return magic_era_cost(islist(row) ? row[2] : (action == "goods" ? 3 : 5))
 
 // effect -> list(description, "bane" or "blessing").
 /proc/justice_magic_effects()
@@ -226,7 +226,7 @@
 				to_chat(offender, SPAN_WARNING(action == "harm" ? "Your hand stops short." : "Your fingers will not close on it."))
 				return TRUE
 			if (ward_charge(repo) >= 1)
-				ward_drain(repo, 1, offender)
+				ward_drain(repo, magic_era_cost(1), offender)
 				map.justice_incident(court, faction_roster_account(offender), offender.real_name, law["text"], T, list())
 	return FALSE
 
@@ -316,7 +316,7 @@
 				var/obj/repo = justice_court_ward(court, T)
 				var/list/banes = courts[court]
 				if (repo && ward_charge(repo) >= 1)
-					ward_drain(repo, 0.1 * banes.len, null)
+					ward_drain(repo, magic_era_cost(0.1 * banes.len), null)
 					effects |= banes
 					break
 		if (nations.len)

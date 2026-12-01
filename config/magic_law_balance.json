@@ -1,5 +1,6 @@
 {
   "_comment": "Balance numbers for magic repositories (code/modules/divine/repository_tiers.dm). Hidden mechanic: never quote these in changelogs, the wiki or player guides. Days are real days. Each tier step is a set of tasks done at altars near the repository: attuned materials offered (cycling through task_aspects), the god's own rites led there, and helpers (different tied followers other than the rite's leader) who each offer once; then a closing rite of closing_seconds at an altar. The personal tier's row is the making itself: one attuned material of any aspect and its closing rite.",
+  "era_strength": [1.5, 1.4, 1.25, 1.0, 0.85, 0.7, 0.6, 0.5, 0.4, 0.35],
   "tiers": [
     {"name": "personal", "keepers": 1, "ceiling": 100, "skill": 5, "full_days": 0, "vigil": 1, "verified": false, "materials": 1, "rites": 0, "helpers": 0, "closing_seconds": 90, "seed": 10},
     {"name": "shrine", "keepers": 2, "ceiling": 400, "skill": 20, "full_days": 7, "vigil": 2, "verified": false, "materials": 2, "rites": 1, "helpers": 1, "closing_seconds": 90, "seed": 50},
