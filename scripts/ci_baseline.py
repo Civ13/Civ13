@@ -1868,6 +1868,11 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Horse artillery limbers (the native probe is tests/limber/probe.dm).
+    'limber': {'files': ('tests/limber/test_source.py',),
+        'paths': ('tests/limber/',), 'shared_paths': (
+            'code/modules/1713/limber.dm', 'code/game/objects/structures/cart_hitch.dm',
+            'icons/obj/limber.dmi', 'tests/sprites/create_limber.py')},
     # Diving bells, air pumps and hoses (the native probe is tests/diving_bell/probe.dm).
     'diving_bell': {'files': ('tests/diving_bell/test_source.py',),
         'paths': ('tests/diving_bell/',), 'shared_paths': (
