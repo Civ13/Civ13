@@ -102,6 +102,8 @@
 /proc/poison_coat_from_container(obj/item/weapon/reagent_containers/C, obj/item/target, mob/user)
 	if (!istype(target) || !istype(C) || !C.reagents || !C.is_open_container())
 		return FALSE
+	if (istype(target, /obj/item/weapon/reagent_containers/food/snacks))
+		return poison_lace_food(C, target, user) // poison_food.dm
 	var/list/capacity = target.coating_capacity()
 	if (!capacity)
 		return FALSE

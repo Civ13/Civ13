@@ -38,6 +38,12 @@ var/list/game_lines = list()
 	id = "cyanide"
 /datum/reagent/toxin/cholera
 	id = "cholera"
+/datum/reagent/arsenic
+	id = "arsenic"
+
+// Mirrors code/modules/medicine/treatment_matrix.dm.
+/proc/medicine_is_poison(datum/reagent/A)
+	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic", "mercury"))
 
 /datum/reagents
 	var/list/reagent_list = list()
@@ -104,6 +110,11 @@ var/list/game_lines = list()
 	var/list/amounts = food_toxin_amounts(mix)
 	check("only toxins with volume are counted", amounts.len == 1 && amounts["food_poisoning"] == 1.5)
 	check("no reagents means no toxins", !food_toxin_amounts(null).len)
+	var/datum/reagents/metal = new
+	metal.put(/datum/reagent/arsenic, 2)
+	metal.put(/datum/reagent/water, 5)
+	var/list/metal_amounts = food_toxin_amounts(metal)
+	check("arsenic counts as a food toxin", metal_amounts.len == 1 && metal_amounts["arsenic"] == 2)
 
 	var/obj/item/weapon/reagent_containers/food/plain = new(T)
 	plain.name = "stew"

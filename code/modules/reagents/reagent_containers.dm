@@ -143,6 +143,8 @@
 		if (target.reagents && !target.reagents.get_free_space())
 			to_chat(user, "<span class='notice'>[target] is full.</span>")
 			return TRUE
+		if (!poison_pour_check(src, target, user)) // poison_food.dm
+			return TRUE
 		var/trans = src.reagents.trans_to_obj(target, target.amount_per_transfer_from_this)
 		to_chat(user, "<span class='notice'>You fill \the [target] with [trans] units of the contents of [src].</span>")
 		playsound(loc, 'sound/effects/watersplash.ogg', 100, TRUE)
@@ -285,6 +287,8 @@
 		return TRUE
 	if (!target.reagents.get_free_space())
 		to_chat(user, "<span class='notice'>[target] is full.</span>")
+		return TRUE
+	if (!poison_pour_check(src, target, user)) // poison_food.dm
 		return TRUE
 	var/trans = reagents.trans_to(target, amount_per_transfer_from_this)
 	if (trans)

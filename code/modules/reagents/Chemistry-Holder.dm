@@ -362,7 +362,7 @@
 	var/carried_toxin = FALSE
 	for (var/datum/reagent/current in reagent_list)
 		var/amount_to_transfer = current.volume * part
-		if (istype(current, /datum/reagent/toxin))
+		if (medicine_is_poison(current))
 			carried_toxin = TRUE
 		target.add_reagent(current.id, amount_to_transfer * multiplier, current.get_data(), safety = TRUE) // We don't react until everything is in place
 		if (!copy)

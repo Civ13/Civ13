@@ -41,7 +41,7 @@ class FoodToxinLogWiring(unittest.TestCase):
 
     def test_transfers_carry_the_origin_only_with_a_toxin(self):
         holder = read("code/modules/reagents/Chemistry-Holder.dm").split("/datum/reagents/proc/trans_to_holder(", 1)[1].split("\n/", 1)[0]
-        self.assertIn("if (istype(current, /datum/reagent/toxin))", holder)
+        self.assertIn("if (medicine_is_poison(current))", holder)
         self.assertIn("if (carried_toxin && isobj(my_atom) && isobj(target.my_atom) && my_atom != target.my_atom)", holder)
         self.assertIn("food_toxin_cause(my_atom, TRUE)", holder)
 

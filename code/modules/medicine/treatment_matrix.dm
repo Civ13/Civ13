@@ -88,7 +88,7 @@ var/global/list/treatment_matrix_data
 // Poisons the handbook and the lab look for.
 /// Returns TRUE when reagent A counts as a poison.
 /proc/medicine_is_poison(datum/reagent/A)
-	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic"))
+	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic", "mercury"))
 
 // Lab confirmation: what a blood sample carries, by name and dose. Blood keeps
 // a record of the donor's bloodstream when drawn (trace_chem, organs/blood.dm)

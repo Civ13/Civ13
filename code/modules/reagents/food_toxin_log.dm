@@ -30,8 +30,8 @@ var/global/list/food_toxin_log = list()
 	. = list()
 	if (!R)
 		return
-	for (var/datum/reagent/toxin/T in R.reagent_list)
-		if (T.volume > 0)
+	for (var/datum/reagent/T in R.reagent_list)
+		if (T.volume > 0 && medicine_is_poison(T))
 			.[T.id] = T.volume
 
 // With known_only, returns null instead of a placeholder when nothing is recorded.

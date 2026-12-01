@@ -51,6 +51,8 @@ calculate text size per text.
 				out.Add("[size][tastes[i]]")
 	if (!smoked || prob(2)) //to prevent spam of "You taste X" every second
 		to_chat(src, "<span class='notice'>You can taste [english_list(out,"something indescribable")].</span>") //no taste means there are too many tastes and not enough flavor.)
+	if (!smoked)
+		poison_taste_notice(temp) // poison_food.dm
 	var/swallowed = from.trans_to_holder(target,amount,multiplier,copy) // complete transfer
 	if (!smoked)
 		swallow_germs(temp)

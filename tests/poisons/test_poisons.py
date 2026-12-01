@@ -115,5 +115,64 @@ class CoatingSourceTests(unittest.TestCase):
         self.assertNotIn('world.time', self.source)
 
 
+
+class PoisonFoodTests(unittest.TestCase):
+    """Poisoned food and drink (code/modules/reagents/poison_food.dm)."""
+
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/poison_food.dm').read_text(encoding='utf-8')
+
+    def body(self, signature):
+        start = self.source.index(signature)
+        return self.source[start:self.source.find('\n/', start + 1)]
+
+    def test_file_is_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\reagents\\poison_food.dm"', dme)
+
+    def test_hooks_are_called(self):
+        hooks = {
+            'code/game/mob/living/carbon/taste.dm': 'poison_taste_notice(temp)',
+            'code/modules/1713/siege/castle_pour.dm': 'poison_smell_examine(user)',
+            'code/_onclick/item_attack.dm': 'silver_poison_test(src, A, user)',
+            'code/modules/reagents/poison_coatings.dm': 'return poison_lace_food(C, target, user)',
+        }
+        for path, call in hooks.items():
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+        # Both the pour and the barrel refill paths check poison.
+        containers = (ROOT / 'code/modules/reagents/reagent_containers.dm').read_text(encoding='utf-8')
+        self.assertEqual(containers.count('if (!poison_pour_check(src, target, user))'), 2)
+
+    def test_poisoning_food_is_verified_and_recorded(self):
+        for signature in ('/proc/poison_pour_check(', '/proc/poison_lace_food('):
+            body = self.body(signature)
+            self.assertIn('poison_prep_allowed(user)', body, signature)
+            self.assertIn('poison_food_record(', body, signature)
+        record = self.body('/proc/poison_food_record(')
+        self.assertIn('note_food_toxin(', record)
+        self.assertIn('key_name(user)', record)
+        self.assertIn('poison_prep_log(', record)
+
+    def test_classic_tasteless_poisons(self):
+        tasteless = self.body('/proc/poison_is_tasteless(')
+        for poison in ('arsenic', 'lead_acetate', 'rat_poison'):
+            self.assertIn(f'"{poison}"', tasteless)
+
+    def test_silver_darkens_for_the_metal_poisons(self):
+        tarnish = self.body('/proc/poison_tarnishes_silver(')
+        self.assertIn('list("arsenic", "lead_acetate", "mercury")', tarnish)
+        test = self.body('/proc/silver_poison_test(')
+        self.assertIn('get_material_name() != "silver"', test)
+        self.assertNotIn('return TRUE\n\treturn TRUE', test)
+
+    def test_arsenic_is_logged_when_swallowed(self):
+        log = (ROOT / 'code/modules/reagents/food_toxin_log.dm').read_text(encoding='utf-8')
+        self.assertIn('if (T.volume > 0 && medicine_is_poison(T))', log)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'^#define (\w+)', self.source, re.M):
+            self.assertIn(f'#undef {name}', self.source)
+
+
 if __name__ == '__main__':
     unittest.main()

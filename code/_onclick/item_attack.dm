@@ -41,6 +41,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	// A hard tool struck against powder or fuel can spark (tool_materials.dm).
 	if (A.struck_by_tool(src, user))
 		return TRUE
+	silver_poison_test(src, A, user) // poison_food.dm: shows only, never takes the click
 	resolved = A.attackby(src, user, icon_x, icon_y)
 	if (resolved)
 		return TRUE
