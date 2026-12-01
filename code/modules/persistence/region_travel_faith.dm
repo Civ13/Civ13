@@ -5,10 +5,14 @@
 // communion rests; a god-granted true form. Cleaned on both sides: an entry
 // the destination does not know is dropped, never the character.
 //
-// Repositories and altars stand in one land, so the ids and spots a character
-// keeps there are set aside under that land's region id when they leave and
-// handed back when they return. Kept repositories and dedicated altars
-// elsewhere still count against the character's limits.
+// Altars stand in one land, so the spots a character dedicated there are set
+// aside under that land's region id when they leave and handed back when they
+// return. Repositories may travel (a worn or carried one goes as an item), so
+// each kept repository id carries the land it was last seen in, or "carried"
+// when it goes with the character; one in another land is never judged lost.
+// Kept repositories and dedicated altars elsewhere still count against the
+// character's limits. A tied character's tie id travels too, so ties on them
+// hold, and ties on them in the land they leave wait for their return.
 //
 // Hidden mechanic (the "divine" block): keep it out of changelog lines and
 // the wiki. The "faith" block is the public religion.
@@ -158,7 +162,24 @@
 			.["form_by"] = D["form_by"]
 		if (isnum(D["form_cooldown"]) && D["form_cooldown"] > 0)
 			.["form_cooldown"] = region_travel_faith_time(D["form_cooldown"])
-	// Repositories and altars left standing in other lands, by region id.
+	// Repositories kept and tied to (repository.dm), wherever they stand.
+	for (var/field in list("kept", "registered"))
+		var/list/ids = region_travel_faith_ids(D[field])
+		if (ids.len)
+			.[field] = ids
+	// Where each kept repository was last seen (repository.dm).
+	if (islist(D["repo_lands"]))
+		var/list/repo_lands = list()
+		for (var/id in D["repo_lands"])
+			if (repo_lands.len >= REGION_TRAVEL_DIVINE_IDS)
+				break
+			if (region_travel_faith_text(id) && region_travel_faith_text(D["repo_lands"][id], 32))
+				repo_lands[id] = D["repo_lands"][id]
+		if (repo_lands.len)
+			.["repo_lands"] = repo_lands
+	if (region_travel_faith_text(D["tie_id"], 32))
+		.["tie_id"] = D["tie_id"]
+	// Altars left standing in other lands, by region id.
 	if (islist(D["elsewhere"]))
 		var/list/lands = list()
 		for (var/region in D["elsewhere"])
@@ -181,15 +202,15 @@
 	if (!length(.))
 		return null
 
-// What is set aside in every land once this one's repositories and altars
-// are added under its region id. The character itself is left unchanged, so
+// What is set aside in every land once this one's altars are added under its
+// region id. The character itself is left unchanged, so
 // a trip that never leaves sets nothing aside twice.
 /mob/living/human/proc/region_travel_divine_lands()
 	. = islist(magic_elsewhere) ? magic_elsewhere.Copy() : list()
 	var/region = shard_group && shard_group.enabled ? shard_group.region : null
 	if (!region_travel_faith_text(region, 32))
 		return
-	var/list/held = region_travel_divine_land_clean(list("kept" = magic_kept_repos, "registered" = magic_registered_repos, "altars" = arcane_altar_spots))
+	var/list/held = region_travel_divine_land_clean(list("altars" = arcane_altar_spots))
 	if (held)
 		.[region] = held
 	else
@@ -204,10 +225,11 @@
 	magic_elsewhere -= region
 	if (!magic_elsewhere.len)
 		magic_elsewhere = null
+	// Repository ids set aside by the first version of this file rejoin the lists.
 	if (held["kept"])
-		magic_kept_repos = held["kept"].Copy()
+		magic_kept_repos = (islist(magic_kept_repos) ? magic_kept_repos : list()) | held["kept"]
 	if (held["registered"])
-		magic_registered_repos = held["registered"].Copy()
+		magic_registered_repos = (islist(magic_registered_repos) ? magic_registered_repos : list()) | held["registered"]
 	if (held["altars"])
 		arcane_altar_spots = held["altars"].Copy()
 
@@ -220,8 +242,23 @@
 		if (region != here && islist(held) && islist(held[field]))
 			. += length(held[field])
 
+// Where each kept repository is as this character leaves: "carried" when it
+// goes with them, this land when it stands here, else as last recorded.
+/mob/living/human/proc/region_travel_repo_lands()
+	. = list()
+	var/here = magic_region_here() // repository.dm
+	for (var/id in magic_kept_repos)
+		var/obj/O = magic_repo_find(id)
+		if (O && (O in GetAllContents()))
+			.[id] = "carried"
+		else if (O && here)
+			.[id] = here
+		else if (islist(magic_repo_lands) && istext(magic_repo_lands[id]))
+			.[id] = magic_repo_lands[id]
+
 /mob/living/human/proc/region_travel_divine()
-	var/list/D = list("patron" = divine_patron, "known" = divine_known, "spent_at" = divine_spent_realtime,
+	magic_tie_mark_away(src) // repository_ties.dm
+	var/list/D = list("kept" = magic_kept_repos, "registered" = magic_registered_repos, "repo_lands" = region_travel_repo_lands(), "tie_id" = magic_tie_id, "patron" = divine_patron, "known" = divine_known, "spent_at" = divine_spent_realtime,
 		"ask" = divine_ask, "joined_at" = divine_joined_at, "policy_version" = divine_policy_version,
 		"apostate_of" = arcane_apostate_of, "apostate_at" = arcane_apostate_at, "apostate_uses" = arcane_apostate_uses, "apostate_fades" = arcane_apostate_fades,
 		"gathers" = arcane_gathers_spent, "gathers_since" = arcane_gathers_since, "communed_at" = arcane_communed_at,
@@ -260,6 +297,14 @@
 		heteromorph_colour = D["form_colour"]
 		heteromorph_granted_by = D["form_by"]
 		heteromorph_cooldown_until = D["form_cooldown"] ? D["form_cooldown"] : 0
+	if (D["kept"])
+		magic_kept_repos = D["kept"]
+	if (D["registered"])
+		magic_registered_repos = D["registered"]
+	if (D["repo_lands"])
+		magic_repo_lands = D["repo_lands"]
+	if (D["tie_id"])
+		magic_tie_id = D["tie_id"]
 	if (D["elsewhere"])
 		magic_elsewhere = D["elsewhere"]
 	taboo_travel_restore(D["taboo"]) // taboo_core.dm
