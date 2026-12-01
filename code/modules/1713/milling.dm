@@ -72,9 +72,7 @@
 	if (!S)
 		return null
 	. = S.type
-	S.amount--
-	if (S.amount <= 0)
-		qdel(S)
+	consume_hopper_unit(S)
 
 //////////////////////////////////////////////////////////////////////////////
 // Trommel
@@ -272,9 +270,7 @@
 		return FALSE
 	var/obj/item/stack/ore/crushed_ore/sample = crushed
 	var/metal = initial(sample.metal_type)
-	S.amount--
-	if (S.amount <= 0)
-		qdel(S)
+	consume_hopper_unit(S)
 	finish_amalgam_load(T, metal, PLATES_LOSS, PLATES_RECOVERY, roll)
 	return TRUE
 

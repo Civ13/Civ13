@@ -180,51 +180,62 @@ herd built over generations is genuinely the keeper's work.
 ### Phase 5 - Hybrid seed and the atomic garden (eras 6-7)
 
 - New node **Hybrid Seed** (era 6, 1930s maize): crossing two strains each kept
-  pure for three harvests (the notebook tracks this) makes **F1 hybrid seed**:
-  every trait +1 over the better parent, up to 5. Seed saved from an F1 crop
-  segregates: each trait drops to a random parent's value minus 1. Farmers who
+  pure for three harvests (`strain_purity`) makes **F1 hybrid seed**, when the
+  farmer brushing the pollen knows the node: every trait +1 over the better
+  parent, up to 5. Seed saved from an F1 crop segregates: each trait falls by 1
+  or 2 and the strain is renamed F2. Farmers who
   want the hybrid every year must get fresh seed from whoever keeps the parent
   lines. This is the player seed company, with no NPC involved.
-- New node **Mutation Breeding** (era 7, 1950s): sow seeds on irradiated
-  ground (plants already take a turf's radiation in `New()`) or expose a seed
-  stack in a lead-lined **irradiation box** loaded with a radioactive source
-  from the existing nuclear chain, for a set time. Each seed stack rolls once: most traits shift randomly by -2 to +2,
-  a few stacks come out sterile. Cheap, risky and unpredictable on purpose.
+- New node **Mutation Breeding** (era 7, 1950s, after Hybrid Seed and Nuclear
+  Power): sow seeds on irradiated ground (plants already take a turf's
+  radiation in `New()`) or leave a seed pile beside a radioactive source, such
+  as uranium ore out of its lead crate, until it has soaked up a dose (built
+  without a separate irradiation box: seed takes radiation like other atoms,
+  capped below the dose that burns a crop). When a farmer who knows the node
+  harvests the crop, every trait shifts randomly by -2 to +2 and 15% of
+  harvests set no seed. Irradiated seed never merges with plain seed.
+  Cheap, risky and unpredictable on purpose.
 - The existing **Crop Breeding** node keeps its flat 25% bonus unchanged.
 
 ### Phase 6 - Genetic engineering and gene editing (eras 8-9)
 
+Built in `code/modules/1713/gene_lab.dm`, with the trait bits in
+`code/__defines/crop_genetics.dm` and art in `icons/obj/genetics.dmi`
+(`tests/sprites/create_genetics_lab.py`).
+
 - New node **Genetic Engineering** (era 8, after Crop Breeding and Modern
-  Medicine). A powered **gene lab bench** (Fable art) next to the existing
-  centrifuge and microscope:
-  1. Extract DNA from a donor sample (centrifuge, reagents already in the game).
-  2. The bench turns the extract into a **gene cartridge** for one trait.
-  3. A **gene gun** fires a cartridge into a seed stack, a fertilised egg or a
-     fish pen's brood. Success is a skill and power roll; failure wastes the
-     cartridge, never the seed.
-- Engineered traits (each a flag in `genes`):
+  Medicine). A cabled **gene lab bench** (8 power while it runs) holds up to
+  five empty **gene cartridges** (gold). Using a donor on it reads one gene into
+  one cartridge (15 seconds at the bench; one donor used):
 
 | Trait | Donor | Effect |
 | --- | --- | --- |
-| Bt (pest toxin) | soil bacterium culture (from a soil sample) | mice and blight never take the crop; no pesticide needed |
-| Herbicide tolerance | soil bacterium | survives the new broad-spectrum herbicide (below) |
-| Drought tolerance | desert plant (agave, cactus) | Hardiness 5 for water |
-| Cold tolerance | tundra or taiga crop | grows in one more biome (see questions) |
-| Vitamin enrichment | carrot or pumpkin | produce adds vitamins to the balanced diet |
-| Fast-growing fish | fish pen stock | pen fish reach catch size in half the time |
+| Pest toxin (Bt) | compost (soil bacteria) | mice and blight never take the crop |
+| Herbicide tolerance | compost (soil bacteria) | survives broad-spectrum herbicide |
+| Drought tolerance | agave or peyote seed | loses water as if bred to hardiness 5 |
+| Cold tolerance | seed of a crop that grows in the tundra | one more, colder biome (temperate, then taiga, then tundra) and frost-hardy |
+| Vitamin enrichment | carrot or pumpkin seed | each harvest's produce also counts as vegetables in the balanced diet |
+| Fast-growing fish | a fresh raw fish | a stocked fish pen breeds two fish a cycle instead of one |
 
-- **Broad-spectrum herbicide** (glyphosate, era 8): unlike the #8204 herbicide
-  it kills sown crops too, except those with herbicide tolerance. Spraying a
-  whole field clean of weeds is only safe for tolerant crops.
-- **Gene flow:** an engineered plant crossed with the phase 3 brush passes its
-  flags to half the seed; its own saved seed keeps them. Neighbouring fields
-  are not contaminated by wind, to keep it cheap and predictable.
-- New node **Gene Editing** (era 9, CRISPR): the bench can raise one existing
-  trait by 1 (to 5) without a donor, at a lower cost than a cartridge.
-- Optional, if Val wants it: **DNA fingerprinting** (era 8) adds a DNA reading
-  to the forensic kit from blood samples, matched against a suspect's swab.
-- Optional: factions may ban or license engineered crops through the same
-  allowed/licensed/banned record as `faction_substances.dm`.
+- The **gene gun** fires a loaded cartridge into one seed of a pile (the seed
+  is named for its gene, e.g. "common potato Bt") or a fish cartridge into a
+  stocked fish pen. The aim is 50% plus up to 40% by farming skill; a miss
+  spends the cartridge, never the seed. Traits are bits of `gene_flags`, one
+  more field the strain model already copies, compares and saves.
+- **Broad-spectrum herbicide** (glyphosate: phosphorus, ammonia and acetic
+  acid; jug and sprayer like the #8204 herbicide) kills the wild growth on a
+  tile and every sown crop there, except crops with herbicide tolerance.
+- **Gene flow:** a crop's own saved seed keeps its genes; the pollinating
+  brush carries the pollen parent's genes, each passing to the cross half the
+  time. Nothing spreads by wind.
+- New node **Gene Editing** (era 9, CRISPR): a seed pile used on the bench (help
+  intent) raises one chosen trait of one seed by 1, up to 5, with no donor or
+  cartridge.
+- **DNA fingerprinting**: the existing DNA analyzer (`forensics.dm`, until now
+  map-only) is craftable with Genetic Engineering; it reads used swabs, so a
+  blood swab can be matched against a suspect's mouth swab.
+- Not built: faction licences for engineered crops (only if asked), and
+  engineered livestock eggs.
 
 ### Phase 7 - Guides, atlas and roadmap
 

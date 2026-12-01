@@ -281,6 +281,10 @@ Crops grow about a quarter faster on **Gaia**, the starting continent: they reac
 Wet (winter and spring) and dry (summer and fall) seasons apply to the
 Desert, Savanna and Jungles biomes.
 
+### Strains and breeding
+
+Seed carries a strain with bred traits for yield, vigour, hardiness and resistance. Keep the seed of well-fed, watered harvests to improve it, cross strains, and later breed hybrids or engineer crops: see [Breeding & Genetics](Guide_to_Breeding_and_Genetics.md).
+
 ## Farm machinery
 
 Larger fields can be worked faster with machines. Each one works the ground on every tile it rolls onto.

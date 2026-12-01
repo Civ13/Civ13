@@ -3,7 +3,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 12
+	maxx = 16
 	maxy = 8
 	maxz = 1
 	turf = /turf/floor/dirt
@@ -45,6 +45,10 @@ var/cg_runtime_error = FALSE
 		cg_cross_checks()
 		cg_hardy_checks()
 		cg_blight_checks()
+		cg_hybrid_checks()
+		cg_mutation_checks()
+		cg_gm_checks()
+		cg_gene_lab_checks()
 	catch(var/exception/e)
 		cg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = cg_failures, "runtime_error" = cg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -318,3 +322,165 @@ var/cg_runtime_error = FALSE
 	for (var/x = 2 to 6)
 		cg_clear(locate(x, 3, 1))
 	cg_clear(locate(9, 3, 1))
+
+/proc/cg_hybrid_checks()
+	var/turf/T = locate(10, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	P.strain_name = "Tough"
+	P.gene_resistance = 3
+	P.gene_yield = 1
+	P.strain_purity = 3
+	P.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, TRUE)
+	cg_check(P.crop_genetics_harvest(null, 0) == "hybrid", "two pure lines cross into a hybrid")
+	cg_check(P.strain_hybrid && P.gene_yield == 4 && P.gene_resistance == 4 && P.gene_vigour == 1, "an F1 takes the better parent plus one ([P.gene_yield], [P.gene_resistance], [P.gene_vigour])")
+	cg_check(P.strain_name == "Tough x Tall F1" && P.strain_purity == 0, "the hybrid is named F1 ([P.strain_name])")
+	var/obj/item/stack/farming/seeds/potato/S = crop_spawn_seeds(/obj/item/stack/farming/seeds/potato, T, 2, P)
+	cg_check(istype(S) && S.strain_hybrid && S.gene_yield == 4, "F1 seed keeps the hybrid's traits")
+	cg_check(P.crop_genetics_harvest(null, 0) == "segregated", "an F1 crop's own harvest segregates")
+	cg_check(!P.strain_hybrid && P.gene_yield >= 2 && P.gene_yield <= 3 && P.strain_name == "Tough x Tall F2", "saved F1 seed is poorer ([P.gene_yield], [P.strain_name])")
+	var/obj/structure/farming/plant/potato/cg_probe/Q = new(T)
+	Q.strain_name = "Tough"
+	Q.gene_resistance = 3
+	Q.strain_purity = 1
+	Q.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, TRUE)
+	Q.crop_genetics_harvest(null, 0)
+	cg_check(!Q.strain_hybrid && Q.gene_yield <= 4, "an impure mother gives an ordinary cross")
+	var/obj/structure/farming/plant/potato/cg_probe/R = new(T)
+	R.strain_name = "Tough"
+	R.strain_purity = 3
+	R.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, FALSE)
+	R.crop_genetics_harvest(null, 0)
+	cg_check(!R.strain_hybrid, "a brusher without Hybrid Seed makes an ordinary cross")
+	var/obj/structure/farming/plant/potato/cg_probe/K = new(T)
+	K.strain_name = "Kept"
+	for (var/i = 1 to 5)
+		crop_keep_pure(K)
+	cg_check(K.strain_purity == 3, "a strain kept pure reaches a pure line and stops ([K.strain_purity])")
+	var/obj/structure/farming/plant/potato/cg_probe/L = new(T)
+	crop_keep_pure(L)
+	cg_check(L.strain_purity == 0, "a landrace has no line to keep pure")
+	cg_clear(T)
+
+/proc/cg_mutation_checks()
+	var/turf/T = locate(11, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	var/obj/item/stack/farming/seeds/potato/S = new(T, 1, FALSE)
+	S.radiation = 6
+	S.sow_genes(P)
+	cg_check(P.radiation == 6, "irradiated seed carries its radiation into the crop")
+	var/obj/item/stack/farming/seeds/potato/F = new(T, 2, FALSE)
+	var/obj/item/stack/farming/seeds/potato/G = new(T, 2, FALSE)
+	F.rad_act(100)
+	cg_check(F.radiation == 7, "seed soaks up radiation but never enough to burn its crop ([F.radiation])")
+	cg_check(!F.stack_compatible(G), "irradiated seed does not merge with plain seed")
+	var/obj/item/stack/farming/seeds/potato/H = F.split(1)
+	cg_check(H && H.radiation == 7, "split irradiated seed stays irradiated")
+	cg_check(P.crop_genetics_harvest(null, 0) != "mutant", "nobody without Mutation Breeding mutates a crop")
+	var/sterile = 0
+	var/changed = 0
+	for (var/i = 1 to 300)
+		var/obj/structure/farming/plant/potato/cg_probe/M = new(T)
+		M.gene_yield = 2
+		M.gene_vigour = 2
+		M.gene_hardiness = 2
+		M.gene_resistance = 2
+		var/result = M.crop_mutate(null)
+		if (result == "sterile")
+			sterile++
+			cg_check(!crop_spawn_seeds(/obj/item/stack/farming/seeds/potato, T, 2, M), "a sterile harvest sets no seed")
+		else
+			if (crop_gene_total(M) != 8)
+				changed++
+			cg_check(M.gene_yield >= 0 && M.gene_yield <= 4 && findtext(M.strain_name, "mutant"), "a mutant stays within 2 of its parent")
+		qdel(M)
+	cg_check(sterile > 20 && sterile < 80, "about one irradiated harvest in seven is sterile ([sterile]/300)")
+	cg_check(changed > 150, "most mutants differ from their parent ([changed])")
+	cg_clear(T)
+
+/proc/cg_gm_checks()
+	var/turf/T = locate(12, 5, 1)
+	var/obj/item/stack/farming/seeds/potato/S = new(T, 3, FALSE)
+	var/obj/item/stack/farming/seeds/potato/one = gene_insert(S, "pest toxin", null)
+	cg_check(one && one != S && one.amount == 1 && S.amount == 2, "the gene gun changes one seed of a pile")
+	cg_check((one.gene_flags & GM_BT) && one.strain_name == "common potato Bt" && !S.gene_flags, "the engineered seed is named for its gene ([one.strain_name])")
+	cg_check(!one.stack_compatible(S), "engineered seed does not merge with plain seed")
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	one.sow_genes(P)
+	cg_check(P.gene_flags & GM_BT, "the crop keeps the seed's gene")
+	cg_check(P.crop_gene_resists_pests() && !P.crop_blight_infect(), "a pest-toxin crop resists mice and blight")
+	var/obj/item/stack/farming/seeds/potato/saved = crop_spawn_seeds(/obj/item/stack/farming/seeds/potato, T, 2, P)
+	cg_check(saved && (saved.gene_flags & GM_BT), "its own saved seed keeps the gene")
+	cg_check(findtext(jointext(crop_strain_lines(P, 1), " "), "pest toxin"), "the crop reads as engineered")
+	var/obj/structure/farming/plant/potato/cg_probe/D = new(T)
+	D.gene_flags = GM_DROUGHT
+	cg_check(D.crop_gene_water_saved(25) == 10, "drought tolerance saves water like hardiness 5")
+	var/obj/structure/farming/plant/potato/cg_probe/C = new(T)
+	var/list/before = C.biomes.Copy()
+	var/obj/item/stack/farming/seeds/potato/cs = new(T, 1, FALSE)
+	cs.gene_flags = GM_COLD
+	cs.sow_genes(C)
+	cg_check(C.biomes.len == before.len + 1 || before.len >= 8 || (("temperate" in before) && ("taiga" in before) && ("tundra" in before)), "cold tolerance adds one colder biome")
+	var/obj/structure/farming/plant/potato/cg_probe/V = new(T)
+	V.gene_flags = GM_VITAMIN
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/old = new /obj/item/weapon/reagent_containers/food/snacks/grown/apple(T)
+	V.crop_genetics_harvest(null, 0)
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/fresh = new /obj/item/weapon/reagent_containers/food/snacks/grown/apple(T)
+	var/old_volume = old.reagents.total_volume
+	var/fresh_volume = fresh.reagents.total_volume
+	cg_check(V.crop_gm_enrich_produce() == 1 && fresh.reagents.total_volume == fresh_volume + 1 && old.reagents.total_volume == old_volume, "vitamin enrichment reaches only this harvest's produce")
+	var/flowed = 0
+	for (var/i = 1 to 200)
+		var/obj/structure/farming/plant/potato/cg_probe/X = new(T)
+		X.pollen = list("potato", "Engineered", 0, 0, 0, 0, 0, FALSE, GM_HERBICIDE)
+		X.crop_cross(null)
+		if (X.gene_flags & GM_HERBICIDE)
+			flowed++
+		qdel(X)
+	cg_check(flowed > 60 && flowed < 140, "a cross takes the pollen parent's gene half the time ([flowed]/200)")
+	cg_clear(T)
+
+/proc/cg_gene_lab_checks()
+	var/turf/T = locate(13, 5, 1)
+	cg_check(gene_donor_traits(new /obj/item/stack/farming/seeds/agave(T, 1, FALSE))[1] == "drought tolerance", "agave seed gives drought tolerance")
+	cg_check(gene_donor_traits(new /obj/item/stack/farming/seeds/carrot(T, 1, FALSE))[1] == "vitamin enrichment", "carrot seed gives vitamin enrichment")
+	cg_check(gene_donor_traits(new /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer(T)).len == 2, "compost offers two soil bacterium genes")
+	cg_check(!gene_donor_traits(new /obj/item/stack/farming/seeds/banana(T, 1, FALSE)).len, "banana seed gives nothing")
+	var/obj/structure/gene_lab/L = new(T)
+	L.cartridges = 1
+	var/obj/item/stack/farming/seeds/agave/A = new(T, 2, FALSE)
+	var/obj/item/gene_cartridge/C = L.finish_cartridge(A, "drought tolerance", null)
+	cg_check(C && C.trait == "drought tolerance" && C.icon_state == "gene_cartridge" && L.cartridges == 0 && A.amount == 1, "the bench uses one donor and fills one cartridge")
+	var/obj/item/gene_gun/G = new(T)
+	G.loaded = C
+	C.forceMove(G)
+	var/obj/item/stack/farming/seeds/wheat/W = new(T, 4, FALSE)
+	cg_check(!G.fire_at(W, null, FALSE) && !G.loaded && W.amount == 4 && !W.gene_flags, "a miss spends the cartridge and spares the seed")
+	var/obj/item/gene_cartridge/C2 = new(T)
+	C2.fill("herbicide tolerance")
+	G.loaded = C2
+	var/obj/item/stack/farming/seeds/wheat/hit = G.fire_at(W, null, TRUE)
+	cg_check(hit && (hit.gene_flags & GM_HERBICIDE) && W.amount == 3, "a hit changes one seed")
+	var/obj/item/gene_cartridge/F = new(T)
+	F.fill("fast-growing fish")
+	G.loaded = F
+	cg_check(!G.fire_at(W, null, TRUE) && G.loaded == F, "a fish gene will not go into seed")
+	var/obj/structure/fish_pen/pen = new(T)
+	pen.stock = 3
+	cg_check(G.fire_at(pen, null, TRUE) == pen && pen.fast_fish && pen.fish_breed_step() == 2, "a fish gene speeds a stocked pen's breeding")
+	var/obj/item/stack/farming/seeds/potato/E = new(T, 2, FALSE)
+	var/obj/item/stack/farming/seeds/potato/edited = L.finish_edit(E, "yield", null)
+	cg_check(edited && edited.gene_yield == 1 && E.gene_yield == 0 && E.amount == 1, "gene editing raises one trait of one seed")
+	cg_clear(T)
+	var/turf/field = locate(14, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/plain = new(field)
+	plain.stage = 4
+	var/obj/structure/farming/plant/potato/cg_probe/tolerant = new(field)
+	tolerant.stage = 4
+	tolerant.gene_flags = GM_HERBICIDE
+	var/datum/reagents/R = new(20)
+	R.add_reagent("glyphosate", 10)
+	var/used = glyphosate_treat_turf(field, R)
+	cg_check(used == 2, "a dose of broad-spectrum herbicide is spent ([used])")
+	cg_check(plain.stage > plain.readyStageMax, "broad-spectrum herbicide kills a sown crop ([plain.stage])")
+	cg_check(tolerant.stage == 4, "a tolerant crop survives it ([tolerant.stage])")
+	cg_clear(field)

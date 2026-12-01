@@ -133,6 +133,49 @@ class SharedBridgeTests(unittest.TestCase):
         self.assertGreaterEqual(json.loads((self.spool('deep') / 'health.json').read_text())['request_timeout_seconds'],
                                 help_bridge.SHARED_QUEUE_WAIT_SECONDS + self.config['timeout_seconds'] + 15)
 
+    def test_locked_file_failure_is_timed_and_its_recovery_is_logged(self):
+        # A file held for a moment (a scanner, an update copying files) fails one load; the
+        # operator's log tail must not keep reading as a live failure after the retry works.
+        self.regions.pop('deep')
+        self.publish()
+        held = PermissionError(13, 'D:/private/path must not be logged')
+        held.winerror = 32
+        loads = []
+        def corpus(root, *_):
+            loads.append(root.name)
+            if len(loads) == 1:
+                raise held
+            return [{'topic': 'Test', 'text': 'Common'}], {}
+        self.service.corpus_loader = corpus
+        with mock.patch('builtins.print') as printed:
+            self.until(lambda: len(loads) == 1 and self.service.loading is None)
+            self.assertNotIn('gaia', self.service.bridges)
+            self.service.retry_at['gaia'] = 0
+            self.until(lambda: 'gaia' in self.service.bridges)
+            for _ in range(3):
+                self.service.tick()
+        lines = [call.args[0] for call in printed.call_args_list]
+        self.assertEqual(2, len(lines))
+        self.assertRegex(lines[0], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d Player Help region gaia: '
+                                   r'PermissionError \(WinError 32\) while loading; retrying in 30 seconds\.$')
+        self.assertRegex(lines[1], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d Player Help region gaia: answering again\.$')
+
+    def test_atomic_json_waits_out_a_briefly_held_temp_file(self):
+        target = self.root / 'health.json'
+        real = Path.write_text
+        held = []
+        def write_text(path, *args, **kwargs):
+            if path.suffix == '.tmp' and len(held) < 2:
+                error = PermissionError(13, 'held')
+                error.winerror = 32
+                held.append(error)
+                raise error
+            return real(path, *args, **kwargs)
+        with mock.patch.object(Path, 'write_text', write_text), mock.patch.object(help_bridge.time, 'sleep'):
+            help_bridge.atomic_json(target, {'enabled': True})
+        self.assertEqual(2, len(held))
+        self.assertEqual({'enabled': True}, json.loads(target.read_text()))
+
     def test_two_starters_cannot_reclaim_the_same_stale_lock(self):
         lock = self.root / 'stale' / 'worker.lock'
         lock.mkdir(parents=True)

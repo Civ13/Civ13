@@ -461,6 +461,10 @@ var/global/list/node_grid_col_cache = null
 	// Mendelian Genetics (docs/genetics-plan.md phase 3): crosses by hand, the
 	// breeder's notebook and Bordeaux mixture against blight (crop_genetics.dm).
 	register_research_node(new /datum/research_node("mendelian_genetics", "Mendelian Genetics", "Agriculture", 270, 3, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 4, null, "Agriculture"))
+	// Hybrid Seed and Mutation Breeding (docs/genetics-plan.md phase 5): F1
+	// hybrids from two pure lines, and radiation-shaken seed (crop_genetics.dm).
+	register_research_node(new /datum/research_node("hybrid_seed", "Hybrid Seed", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("mendelian_genetics"), 6, null, "Agriculture"))
+	register_research_node(new /datum/research_node("mutation_breeding", "Mutation Breeding", "Agriculture", 420, 6, RESEARCH_MODE_ANALYSIS, list("hybrid_seed", "nuclear_power"), 7, null, "Agriculture"))
 	// Livestock lines (docs/genetics-plan.md phase 4, livestock_genetics.dm):
 	// Bakewell's herd books (1760s) and artificial insemination (1940s).
 	register_research_node(new /datum/research_node("stock_breeding", "Stock Breeding", "Agriculture", 200, 2, RESEARCH_MODE_ANALYSIS, list("basic_agriculture"), 3, null, "Agriculture"))
@@ -577,6 +581,10 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("emergency_medicine", "Emergency Medicine", "Health", 400, 7, RESEARCH_MODE_ANALYSIS, list("modern_medicine","anesthetic_surgery"), 8))
 	register_research_node(new /datum/research_node("soil_science", "Soil Science", "Agriculture", 340, 6, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 7, null, "Agriculture"))
 	register_research_node(new /datum/research_node("crop_breeding", "Crop Breeding", "Agriculture", 400, 7, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 8, null, "Agriculture"))
+	// Genetic Engineering and Gene Editing (docs/genetics-plan.md phase 6): the
+	// gene lab bench, gene gun, broad-spectrum herbicide and DNA analyzer (gene_lab.dm).
+	register_research_node(new /datum/research_node("genetic_engineering", "Genetic Engineering", "Agriculture", 460, 7, RESEARCH_MODE_ANALYSIS, list("crop_breeding", "modern_medicine"), 8, null, "Agriculture"))
+	register_research_node(new /datum/research_node("gene_editing", "Gene Editing", "Agriculture", 520, 8, RESEARCH_MODE_ANALYSIS, list("genetic_engineering"), 9, null, "Agriculture"))
 	// Infantry Support Weapons is a 1943 subject (land mines); the WW1 trench
 	// mortar and flamethrower sit on Trench Warfare instead.
 	register_research_node(new /datum/research_node("support_weapons", "Infantry Support Weapons", "Military", 340, 5, RESEARCH_MODE_ANALYSIS, list("field_artillery","selfloading_firearms"), 6))
@@ -616,6 +624,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux" = "mendelian_genetics",
 		"/obj/item/herd_book" = "stock_breeding",
 		"/obj/item/semen_straw" = "artificial_insemination",
+		"/obj/structure/gene_lab" = "genetic_engineering",
+		"/obj/item/gene_gun" = "genetic_engineering",
+		"/obj/item/gene_cartridge" = "genetic_engineering",
+		"/obj/item/weapon/reagent_containers/glass/farm_chemical/glyphosate" = "genetic_engineering",
+		"/obj/machinery/dnaforensics" = "genetic_engineering",
 		"/obj/item/weapon/storage/cold_flask" = "artificial_insemination",
 		// Trench mortars and flamethrowers are WW1 (1915): Trench Warfare, era 5.
 		"/obj/item/weapon/foldable/generic" = "trench_warfare",

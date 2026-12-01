@@ -1,5 +1,7 @@
 // Crop genetics (docs/genetics-plan.md): seed selection (phase 1), the
-// landraces of the lands (phase 2) and Mendel's crosses with blight (phase 3).
+// landraces of the lands (phase 2), Mendel's crosses with blight (phase 3) and
+// hybrid seed and mutation breeding (phase 5), and the engineered traits
+// of the gene lab (phase 6, gene_lab.dm: gene_flags).
 //
 // A seed stack, the crop grown from it and a hydroponics tray may carry a
 // strain: a name and four traits from 0 to 5. Seed with no strain is a
@@ -41,6 +43,16 @@
 //   blight to the crops beside it of the very same strain; other strains stop
 //   it, and resistance can shake it off. Bordeaux mixture sprayed on a crop
 //   cures it and keeps blight off for the rest of its life.
+//
+// Hybrid Seed (Agriculture, era 6): a strain kept pure (its own seed, no cross)
+// for 3 harvests is an inbred line. A farmer who knows Hybrid Seed crossing two
+// inbred lines gets F1 hybrid seed: every trait 1 better than the better parent,
+// up to 5. Seed saved from an F1 crop does not breed true: every trait falls by
+// 1 or 2. Fresh hybrid seed comes only from whoever keeps the two lines.
+// Mutation Breeding (Agriculture, era 7): a crop grown on irradiated ground (or
+// from seed left beside a radioactive source) and harvested by a farmer who knows it gives mutant
+// seed: each trait shifts by up to 2 either way, and now and then the seed is
+// sterile and none is kept.
 
 #define CROP_GENE_MAX 5
 #define CROP_SELECTION_CAP 2
@@ -62,6 +74,9 @@
 #define CROP_BLIGHT_STEPS 3
 #define CROP_BLIGHT_COLOR "#a89a6a"
 #define BORDEAUX_DOSE 2
+#define CROP_PURE_LINE 3
+#define CROP_MUTATION_RADIATION 5
+#define CROP_MUTATION_STERILE 15
 
 /obj/item/stack/farming/seeds
 	var/strain_name = null
@@ -70,6 +85,9 @@
 	var/gene_vigour = 0
 	var/gene_hardiness = 0
 	var/gene_resistance = 0
+	var/strain_purity = 0 // harvests kept pure since the last cross, up to 3
+	var/strain_hybrid = FALSE // F1 hybrid seed: it does not breed true
+	var/gene_flags = 0 // engineered traits, GM_* (code/__defines/crop_genetics.dm)
 
 /obj/structure/farming/plant
 	var/strain_name = null
@@ -78,10 +96,15 @@
 	var/gene_vigour = 0
 	var/gene_hardiness = 0
 	var/gene_resistance = 0
+	var/strain_purity = 0 // harvests kept pure since the last cross, up to 3
+	var/strain_hybrid = FALSE // F1 hybrid seed: it does not breed true
+	var/gene_flags = 0 // engineered traits, GM_* (code/__defines/crop_genetics.dm)
 	var/list/pollen = null // list(crop, strain name, yield, vigour, hardiness, resistance) brushed on
 	var/blighted = FALSE
 	var/blight_steps = 0
 	var/blight_proof = FALSE // sprayed with Bordeaux mixture
+	var/tmp/mutant_sterile = FALSE // an irradiated harvest that set no seed
+	var/tmp/list/produce_before = null // vitamin enrichment: produce already here at harvest
 
 /obj/structure/hydroponics_tray
 	var/strain_name = null
@@ -90,6 +113,9 @@
 	var/gene_vigour = 0
 	var/gene_hardiness = 0
 	var/gene_resistance = 0
+	var/strain_purity = 0 // harvests kept pure since the last cross, up to 3
+	var/strain_hybrid = FALSE // F1 hybrid seed: it does not breed true
+	var/gene_flags = 0 // engineered traits, GM_* (code/__defines/crop_genetics.dm)
 
 // ---- shared helpers ----------------------------------------------------------
 
@@ -99,7 +125,7 @@
 	return list("yield" = "gene_yield", "vigour" = "gene_vigour", "hardiness" = "gene_hardiness", "resistance" = "gene_resistance")
 
 /proc/crop_gene_fields()
-	return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance")
+	return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance", "strain_purity", "strain_hybrid", "gene_flags")
 
 /proc/crop_genes_copy(datum/from, datum/to_thing)
 	if (!from || !to_thing)
@@ -112,6 +138,9 @@
 		return
 	D.vars["strain_name"] = null
 	D.vars["strain_named"] = FALSE
+	D.vars["strain_purity"] = 0
+	D.vars["strain_hybrid"] = FALSE
+	D.vars["gene_flags"] = 0
 	for (var/trait in crop_gene_traits())
 		D.vars[crop_gene_traits()[trait]] = 0
 
@@ -196,6 +225,8 @@
 /proc/crop_spawn_seeds(seedpath, atom/target, amount, datum/source = null)
 	if (!seedpath || !target || amount <= 0)
 		return null
+	if (source && ("mutant_sterile" in source.vars) && source.vars["mutant_sterile"])
+		return null
 	var/obj/item/stack/farming/seeds/S = new seedpath(target, amount, FALSE)
 	if (source)
 		crop_genes_copy(source, S)
@@ -235,11 +266,14 @@
 			. += "Its flowers have been dusted with pollen from another strain."
 	var/strain = D.vars["strain_name"]
 	var/total = crop_gene_total(D)
-	if (!strain && !total)
+	if (!strain && !total && !D.vars["gene_flags"])
 		if (skill >= 1.6)
 			. += "It is a common, unimproved strain."
 		return
 	. += "Strain: <b>[strain ? strain : "unnamed"]</b>."
+	var/list/engineered = crop_gm_names(D.vars["gene_flags"])
+	if (engineered.len)
+		. += "Engineered: [jointext(engineered, ", ")]."
 	if (skill < 1.6)
 		return
 	var/list/traits = crop_gene_traits()
@@ -291,14 +325,21 @@
 // ---- seeds -------------------------------------------------------------------
 
 /obj/item/stack/farming/seeds/stack_compatible(obj/item/stack/S)
-	return istype(S, /obj/item/stack/farming/seeds) && crop_genes_same(src, S) && ..()
+	return istype(S, /obj/item/stack/farming/seeds) && crop_genes_same(src, S) && (radiation >= CROP_MUTATION_RADIATION) == (S.radiation >= CROP_MUTATION_RADIATION) && ..()
 
 /obj/item/stack/farming/seeds/split(var/_amount)
 	var/obj/item/stack/farming/seeds/S = ..()
 	if (istype(S))
 		crop_genes_copy(src, S)
+		S.radiation = radiation
 		S.update_strain_name()
 	return S
+
+// Mutation breeding: seed left beside a radioactive source (uranium ore out of
+// its lead crate, fallout) soaks up a dose and carries it into the crop.
+/obj/item/stack/farming/seeds/rad_act(amount)
+	if (amount > 0)
+		radiation = min(radiation + amount, CROP_MUTATION_RADIATION + 2) // below the 8 that burns a crop
 
 /obj/item/stack/farming/seeds/proc/update_strain_name()
 	name = strain_name ? "[initial(name)] ([strain_name])" : initial(name)
@@ -348,15 +389,45 @@
 	if (istype(P))
 		crop_genes_copy(src, P)
 		P.crop_hardy_seasons()
+		P.crop_cold_biome()
+		if (radiation >= CROP_MUTATION_RADIATION)
+			P.radiation = max(P.radiation, radiation) // irradiated seed (mutation breeding)
 
 // ---- crops -------------------------------------------------------------------
 
 // Seed selection, called by the harvest in farming.dm before the seed is made.
 /obj/structure/farming/plant/proc/crop_genetics_harvest(mob/user, bonus)
+	if (gene_flags & GM_VITAMIN)
+		produce_before = list()
+		for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in loc)
+			produce_before += G
 	if (pollen)
 		return crop_cross(user)
+	if (strain_hybrid)
+		return crop_segregate(src, user)
+	if (radiation >= CROP_MUTATION_RADIATION && user && crafting_node_allowed(user, "mutation_breeding"))
+		return crop_mutate(user)
 	var/well_grown = plant_nutrition >= CROP_SELECTION_FED && (!max_water || water >= max_water / 3)
-	return crop_select_seed(src, user, bonus, well_grown, plant_nutrition < CROP_DRIFT_STARVED, plant)
+	. = crop_select_seed(src, user, bonus, well_grown, plant_nutrition < CROP_DRIFT_STARVED, plant)
+	crop_keep_pure(src)
+
+// Mutation breeding: each trait shifts by up to 2; sometimes no seed at all.
+/obj/structure/farming/plant/proc/crop_mutate(mob/user)
+	if (prob(CROP_MUTATION_STERILE))
+		mutant_sterile = TRUE
+		if (user)
+			to_chat(user, SPAN_WARNING("The irradiated crop has set no good seed."))
+		return "sterile"
+	var/list/traits = crop_gene_traits()
+	for (var/trait in traits)
+		vars[traits[trait]] = clamp(vars[traits[trait]] + rand(-2, 2), 0, CROP_GENE_MAX)
+	strain_name = copytext("[strain_name ? strain_name : "common [plant]"] mutant", 1, CROP_STRAIN_NAME_MAX * 2)
+	strain_named = FALSE
+	strain_purity = 0
+	strain_hybrid = FALSE
+	if (user)
+		to_chat(user, SPAN_NOTICE("The irradiated crop's seed has changed. Grow it out to see how."))
+	return "mutant"
 
 // Bred yield: 1 when a crop with this yield trait gives one more unit.
 /proc/crop_gene_bonus_unit(yield_points)
@@ -364,19 +435,33 @@
 
 // Bred yield: one more unit of crop, after the normal produce.
 /obj/structure/farming/plant/proc/crop_gene_extra_yield()
-	if (!crop_gene_bonus_unit(gene_yield))
-		return null
-	return spawn_pollinated_extra(get_turf(src))
+	. = crop_gene_bonus_unit(gene_yield) ? spawn_pollinated_extra(get_turf(src)) : null
+	crop_gm_enrich_produce()
+
+// Vitamin enrichment: this harvest's produce also counts as vegetables.
+/obj/structure/farming/plant/proc/crop_gm_enrich_produce()
+	if (!(gene_flags & GM_VITAMIN) || !islist(produce_before))
+		return 0
+	. = 0
+	for (var/obj/item/weapon/reagent_containers/food/snacks/grown/G in loc)
+		if ((G in produce_before) || !G.reagents)
+			continue
+		G.reagents.add_reagent("nutriment", 1, list("vegetables" = 1))
+		.++
+	produce_before = null
 
 /obj/structure/farming/plant/proc/crop_gene_nutrition(soil)
 	return min(max_plant_nutrition, soil + gene_vigour * CROP_VIGOUR_NUTRITION)
 
 /obj/structure/farming/plant/proc/crop_gene_water_saved(lost)
-	if (lost <= 0 || gene_hardiness <= 0)
+	var/hardiness = (gene_flags & GM_DROUGHT) ? CROP_GENE_MAX : gene_hardiness
+	if (lost <= 0 || hardiness <= 0)
 		return 0
-	return round(lost * gene_hardiness * CROP_HARDINESS_WATER_SAVING)
+	return round(lost * hardiness * CROP_HARDINESS_WATER_SAVING)
 
 /obj/structure/farming/plant/proc/crop_gene_resists_pests()
+	if (gene_flags & GM_BT)
+		return TRUE
 	return gene_resistance > 0 && prob(gene_resistance * CROP_RESISTANCE_CHANCE)
 
 // ---- Mendel: crosses -----------------------------------------------------------
@@ -385,30 +470,46 @@
 	return list(P.plant, P.strain_name, P.gene_yield, P.gene_vigour, P.gene_hardiness, P.gene_resistance)
 
 /proc/crop_pollen_same(list/pollen, obj/structure/farming/plant/P)
-	return pollen && pollen.len == 6 && pollen[2] == P.strain_name && pollen[3] == P.gene_yield && pollen[4] == P.gene_vigour && pollen[5] == P.gene_hardiness && pollen[6] == P.gene_resistance
+	return pollen && pollen.len >= 6 && pollen[2] == P.strain_name && pollen[3] == P.gene_yield && pollen[4] == P.gene_vigour && pollen[5] == P.gene_hardiness && pollen[6] == P.gene_resistance
 
 // Turns this crop's genes into a cross with the pollen brushed on it.
 /obj/structure/farming/plant/proc/crop_cross(mob/user)
 	var/list/father = pollen
 	pollen = null
-	if (!islist(father) || father.len != 6 || father[1] != plant)
+	if (!islist(father) || father.len < 6 || father[1] != plant)
 		return null
+	// Two inbred lines crossed by someone who knows Hybrid Seed: an F1 hybrid.
+	var/hybrid = father.len >= 8 && father[8] && father[7] >= CROP_PURE_LINE && strain_purity >= CROP_PURE_LINE
 	var/list/traits = crop_gene_traits()
 	var/i = 3
 	for (var/trait in traits)
 		var/mine = vars[traits[trait]]
 		var/theirs = father[i++]
 		var/value = pick(mine, theirs)
-		if (mine > 0 && theirs > 0 && prob(CROP_CROSS_BOOST_CHANCE))
-			value = max(mine, theirs) + 1
-		vars[traits[trait]] = clamp(value, 0, CROP_CROSS_CAP)
+		if (hybrid)
+			value = min(max(mine, theirs) + 1, CROP_GENE_MAX)
+		else
+			if (mine > 0 && theirs > 0 && prob(CROP_CROSS_BOOST_CHANCE))
+				value = max(mine, theirs) + 1
+			value = clamp(value, 0, CROP_CROSS_CAP)
+		vars[traits[trait]] = value
+	strain_purity = 0
+	strain_hybrid = hybrid
+	// Gene flow: each engineered trait of the pollen parent passes half the time.
+	if (father.len >= 9 && isnum(father[9]))
+		for (var/flag in list(GM_BT, GM_HERBICIDE, GM_DROUGHT, GM_COLD, GM_VITAMIN))
+			if ((father[9] & flag) && prob(50))
+				gene_flags |= flag
 	var/mother_name = strain_name ? strain_name : "common [plant]"
 	var/father_name = father[2] ? father[2] : "common [plant]"
-	strain_name = copytext("[mother_name] x [father_name]", 1, CROP_STRAIN_NAME_MAX * 2)
+	strain_name = copytext("[mother_name] x [father_name][hybrid ? " F1" : ""]", 1, CROP_STRAIN_NAME_MAX * 2)
 	strain_named = FALSE
 	if (user)
-		to_chat(user, SPAN_NOTICE("The seed is a cross of [mother_name] and [father_name]. Name it with a pen."))
-	return "cross"
+		if (hybrid)
+			to_chat(user, SPAN_NOTICE("The seed is an F1 hybrid of [mother_name] and [father_name]: strong, but its own seed will not breed true."))
+		else
+			to_chat(user, SPAN_NOTICE("The seed is a cross of [mother_name] and [father_name]. Name it with a pen."))
+	return hybrid ? "hybrid" : "cross"
 
 // The pollinating brush and the notebook on a crop (farming.dm attackby).
 /obj/structure/farming/plant/proc/crop_genetics_tool(obj/item/W, mob/user)
@@ -451,12 +552,15 @@
 		return FALSE
 	if (!pollen)
 		pollen = crop_pollen_of(P)
+		pollen += P.strain_purity
+		pollen += crafting_node_allowed(user, "hybrid_seed") ? TRUE : FALSE
+		pollen += P.gene_flags
 		to_chat(user, SPAN_NOTICE("You gather pollen from \the [P]."))
 		return TRUE
 	if (pollen[1] != P.plant)
 		to_chat(user, SPAN_WARNING("[capitalize(pollen[1])] pollen will not take on \the [P]. Flick the brush clean first."))
 		return FALSE
-	if (crop_pollen_same(pollen, P))
+	if (crop_pollen_same(pollen, P) && (pollen.len < 9 || pollen[9] == P.gene_flags))
 		to_chat(user, SPAN_WARNING("That is the same strain. Brush a crop of another strain to make a cross."))
 		return FALSE
 	if (!do_after(user, 20, P))
@@ -506,6 +610,32 @@
 			return TRUE
 	return FALSE
 
+// Cold tolerance: the first of the colder biomes the crop lacks.
+/obj/structure/farming/plant/proc/crop_cold_biome()
+	if (!(gene_flags & GM_COLD) || !islist(biomes))
+		return FALSE
+	winter_hardy = TRUE
+	for (var/climate in list("temperate", "taiga", "tundra"))
+		if (!(climate in biomes))
+			biomes = biomes.Copy() + climate
+			return climate
+	return FALSE
+
+/proc/crop_gm_names(flags)
+	. = list()
+	if (!isnum(flags) || !flags)
+		return
+	if (flags & GM_BT)
+		. += "pest toxin"
+	if (flags & GM_HERBICIDE)
+		. += "herbicide tolerance"
+	if (flags & GM_DROUGHT)
+		. += "drought tolerance"
+	if (flags & GM_COLD)
+		. += "cold tolerance"
+	if (flags & GM_VITAMIN)
+		. += "vitamin enrichment"
+
 // ---- blight -------------------------------------------------------------------
 
 // Called on each growth step from water_proc (farming.dm). TRUE while blighted,
@@ -526,7 +656,7 @@
 	return TRUE
 
 /obj/structure/farming/plant/proc/crop_blight_infect()
-	if (blighted || blight_proof)
+	if (blighted || blight_proof || (gene_flags & GM_BT))
 		return FALSE
 	blighted = TRUE
 	blight_steps = 0
@@ -591,11 +721,35 @@
 	desc = "A metal can for Bordeaux mixture. Fill it from the chemistry bench and use it on a crop to cure blight and keep it off."
 	icon_state = "herbicide_jug"
 
+// ---- hybrid seed ----------------------------------------------------------------
+
+// Seed saved from an F1 crop: every trait falls by 1 or 2.
+/proc/crop_segregate(datum/D, mob/user)
+	var/list/traits = crop_gene_traits()
+	for (var/trait in traits)
+		D.vars[traits[trait]] = max(0, D.vars[traits[trait]] - rand(1, 2))
+	D.vars["strain_hybrid"] = FALSE
+	D.vars["strain_purity"] = 0
+	var/name_now = D.vars["strain_name"]
+	if (name_now && findtext(name_now, " F1"))
+		D.vars["strain_name"] = replacetext(name_now, " F1", " F2")
+	if (user)
+		to_chat(user, SPAN_WARNING("Seed saved from a hybrid does not breed true. This seed is poorer than its parent."))
+	return "segregated"
+
+// A strain sown from its own seed again grows towards a pure line.
+/proc/crop_keep_pure(datum/D)
+	if (D.vars["strain_name"] && D.vars["strain_purity"] < CROP_PURE_LINE)
+		D.vars["strain_purity"]++
+
 // ---- hydroponics -------------------------------------------------------------
 
 /obj/structure/hydroponics_tray/proc/crop_genetics_harvest(mob/user, harvested)
+	if (strain_hybrid)
+		return crop_segregate(src, user)
 	var/bonus = harvest_skill_user_bonus(user, "farming")
-	return crop_select_seed(src, user, bonus, TRUE, FALSE, harvested)
+	. = crop_select_seed(src, user, bonus, TRUE, FALSE, harvested)
+	crop_keep_pure(src)
 
 #undef CROP_GENE_MAX
 #undef CROP_SELECTION_CAP
@@ -617,3 +771,6 @@
 #undef CROP_BLIGHT_STEPS
 #undef CROP_BLIGHT_COLOR
 #undef BORDEAUX_DOSE
+#undef CROP_PURE_LINE
+#undef CROP_MUTATION_RADIATION
+#undef CROP_MUTATION_STERILE

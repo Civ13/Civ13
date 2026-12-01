@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '4cd5d238aa55d91fabf3e66113c9af6fe72abf31'
+WIKI_REVIEWED_REVISION = 'f9a51a476c21af9a92d2b5639819c773063b4e4a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -132,7 +132,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Cooking.md': ('9556302aeaff9c10c7ed25eed7e5bb94300f4051a7075db6c722cfc2670b33e8', 'cooking cook food meal ingredients field kitchen'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
-    'guides/Guide_to_Farming.md': ('fa2fa69864f1193efbee28def4dce309823fb83ed7ef9ccce2137a1303bed7d5', 'farming farm plant crops soil water frost mulch cloche'),
+    'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
+    'guides/Guide_to_Farming.md': ('3b8134079dd81dfe6d8cd4bf87987796a7a967cc2f2e193989273e7f19cadde8', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
@@ -141,7 +142,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('c5b92460b874621e2889ff2d1f4da25885f89060857e1133be2d5bb0c2748f39', 'ranching livestock animal breeding'),
+    'guides/Guide_to_Ranching.md': ('43115daa359aada2d9a5e3cb6cc186da081a0d419b1ba0761c673048920906f5', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
@@ -158,7 +159,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('ab4f1b431a1c13ac6b537c84b99cbe04624b65b157828a51ec2e7f3f4b00b23a', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('7ad7ee8e200386cae84d3a9a3febd07e40cf77224c3c12dbe4385610a7cec88b', 'weapons gun reload ammunition'),
-    'New_Player_Guide.md': ('b7fdfee9aabe7ff538786ee752513846a2ae3361d6dcf804b59739c2372044c0', 'new player beginner start first round basics'),
+    'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
     'Hotkeys.md': ('d7184103137b1ff83ffe7cd7ebc94878df8ed5a5c0a4b6a66447c9e25d4292fb', 'hotkeys hotkey keys keyboard controls key press'),
     'FAQ.md': ('6716a987dfb0788afb3c145a1eee028e6eaae9922848f4cccd8f822dd7c459c0', 'faq frequently asked questions common question quick answers'),
     'role_guides.md': ('4117070c23ff3cfd2581b612cd08ae70ee170637381972cffebdf9c0161d78d5', 'role roles job jobs responsibilities'),
@@ -174,7 +175,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('8068188a84551519f5e05607818ca94c24248affb46e32711fe11af1d22ba4c1', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('45f89c10ceec5dd549d25d806fe338e9e3f37bda757bf370f7b81199bc47857c', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('3cdd6e92dbf699b1175f6004285e6ac5ab13fd8a0e48b25c20fd1e98a19139aa', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -191,7 +192,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('3a18ec8355b1daf6c7b9832415bdc064e1a373b3f139f428143a258b3857efcb', 'guides overview list of guides index'),
+    'guides_overview.md': ('e3580b286fc5d9c4698bd7d87ea43edfb0089a6049b81673aff07b9d7d12fabb', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
@@ -1364,15 +1365,22 @@ def assistant_action(answer, assistant):
 
 def atomic_json(path, value):
     temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=True), encoding='utf-8')
-    for attempt in range(21):
-        try:
-            os.replace(temporary, path)
-            return
-        except PermissionError as error:
-            if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
-                raise
-            time.sleep(.05)
+    text = json.dumps(value, ensure_ascii=True)
+    # A scanner or indexer can hold either file for a moment on Windows (access denied or a
+    # sharing violation); both steps wait up to a second for it rather than failing the spool.
+    for step in (lambda: temporary.write_text(text, encoding='utf-8'), lambda: os.replace(temporary, path)):
+        for attempt in range(21):
+            try:
+                step()
+                break
+            except PermissionError as error:
+                if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
+                    raise
+                time.sleep(.05)
+
+
+def log_time():
+    return time.strftime('%Y-%m-%d %H:%M:%S')
 
 
 def bounded_json(path, limit):
@@ -2136,6 +2144,7 @@ class GroupBridge:
         self.bridges = {}
         self.retry_at = {}
         self.failed = set()
+        self.reported = set()  # regions whose last logged line is a failure
         self.loading = None
         self.regions = {}
         self.refresh_at = 0
@@ -2150,10 +2159,15 @@ class GroupBridge:
         # One service for the whole group: every region in the manifest, until help-stop.
         return region in self.regions and not (self.manifest.parent / 'stopped').exists()
 
-    def report_failure(self, region, now, error):
+    def report_failure(self, region, now, error, stage):
         if region not in self.failed and now >= self.retry_at.get(region, 0):
-            # Never include private paths, endpoints, or request data in logs.
-            print(f'Player Help region {region}: {type(error).__name__}; retrying in 30 seconds.', flush=True)
+            # Never include private paths, endpoints, or request data in logs. The time, the
+            # stage and a Windows error code say whether a line is old and what held the file.
+            code = getattr(error, 'winerror', None)
+            detail = f' (WinError {code})' if type(code) is int else ''
+            print(f'{log_time()} Player Help region {region}: {type(error).__name__}{detail} while {stage}; '
+                  'retrying in 30 seconds.', flush=True)
+            self.reported.add(region)
         self.retry_at[region] = now + 30
 
     def load_region(self, root):
@@ -2189,14 +2203,14 @@ class GroupBridge:
                     if admit:
                         bridge.expire_queued_requests(now)
             except Exception as error:
-                self.report_failure(region, now, error)
+                self.report_failure(region, now, error, 'serving')
                 self.failed.add(region)
                 admit = False
             if not admit and all(future.done() for _, future in bridge.active.values()):
                 try:
                     bridge.close()
                 except OSError as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'closing')
                 del self.bridges[region]
                 self.failed.discard(region)
 
@@ -2222,11 +2236,15 @@ class GroupBridge:
                             bridge.close()
                             raise
                         self.bridges[region] = bridge
+                        if region in self.reported:
+                            # Without this the log's last line keeps reading as a live failure.
+                            self.reported.discard(region)
+                            print(f'{log_time()} Player Help region {region}: answering again.', flush=True)
                     except FileExistsError:
                         # An old standalone worker or another supervisor has this spool.
                         self.retry_at[region] = now + 5
                     except Exception as error:
-                        self.report_failure(region, now, error)
+                        self.report_failure(region, now, error, 'loading')
         if not stopping and self.loading is None:
             for region, root in desired.items():
                 if region in self.bridges or now < self.retry_at.get(region, 0):
@@ -2256,7 +2274,7 @@ class GroupBridge:
                 try:
                     count = bridge.tick(capacity=1)
                 except Exception as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'answering')
                     self.failed.add(region)
                     continue
                 if count:
