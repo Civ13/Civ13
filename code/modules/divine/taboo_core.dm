@@ -45,6 +45,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	var/taboo_sacrifice_day = null      // saved: the real day a sacrifice last counted
 	var/taboo_last_act_at = 0           // saved: world.realtime of the last counted act
 	var/taboo_stain_checked_at = 0      // saved: world.realtime Stain decay was last applied
+	var/list/taboo_stain_by = null      // saved: the act that last raised Stain: list("ckey", "act", "at"); ckey is the victim's account or null
 
 // ---- Balance -------------------------------------------------------------------
 
@@ -103,8 +104,20 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"unbinding" = list("fire", "deed", "worked an Unbinding"),
 		"rob_repository" = list("fire", "deed", "robbed a repository"),
 		"burn_word" = list("fire", "deed", "burned the written word"),
+		"desecrate_dead" = list("grave", "victim", "desecrated the dead"),
 	)
 	return acts
+
+// Stain an act carries by itself (config "act_stain"), before any power or threshold.
+/proc/taboo_act_stain(act)
+	var/list/L = taboo_balance("act_stain")
+	return islist(L) && isnum(L[act]) ? clamp(round(L[act]), 0, 100) : 0
+
+// Acts no faith stance ever excuses (config "stance_exempt"); faith stances
+// arrive with the thresholds PR and the clergy plan.
+/proc/taboo_stance_exempt(act)
+	var/list/L = taboo_balance("stance_exempt")
+	return islist(L) && (act in L)
 
 /proc/taboo_act_path(act)
 	var/list/table = taboo_acts_table()
@@ -129,6 +142,21 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"deeds2_vow" = "Thousand-Faced",
 		"deeds2_hunger" = "The Unfed",
 		"deeds2_fire" = "Ash-Handed",
+		"t1_severed" = "Glimpse of the Severed Thread",
+		"t1_grave" = "Glimpse of the Open Grave",
+		"t1_vow" = "Glimpse of the Broken Vow",
+		"t1_hunger" = "Glimpse of the Gnawing Hunger",
+		"t1_fire" = "Glimpse of the Stolen Fire",
+		"t2_severed" = "Grasp of the Severed Thread",
+		"t2_grave" = "Grasp of the Open Grave",
+		"t2_vow" = "Grasp of the Broken Vow",
+		"t2_hunger" = "Grasp of the Gnawing Hunger",
+		"t2_fire" = "Grasp of the Stolen Fire",
+		"t3_severed" = "Dominion of the Severed Thread",
+		"t3_grave" = "Dominion of the Open Grave",
+		"t3_vow" = "Dominion of the Broken Vow",
+		"t3_hunger" = "Dominion of the Gnawing Hunger",
+		"t3_fire" = "Dominion of the Stolen Fire",
 		"crossing" = "Walker of Many Paths",
 		"return" = "One Who Came Back",
 	)
@@ -213,15 +241,25 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		taboo_recent.Cut(1, taboo_recent.len - TABOO_RECENT_MAX + 1)
 	log_admin("Taboo: [text]")
 
+// The account a victim belongs to: its player, or the last one for a body
+// that player has left (a corpse), or null.
+/proc/taboo_victim_ckey(mob/living/human/victim)
+	if (!istype(victim))
+		return null
+	var/key = victim.ckey
+	if (!istext(key) || !length(key))
+		key = victim.lastKnownCkey
+	return istext(key) && length(key) && copytext(key, 1, 2) != "@" ? ckey(key) : null
+
 // Whether victim is a real, separate player whose suffering can count.
 /proc/taboo_real_victim(mob/living/human/actor, mob/living/human/victim)
-	if (!istype(victim) || !istext(victim.ckey) || !length(victim.ckey) || victim.ckey == actor.ckey)
+	var/key = taboo_victim_ckey(victim)
+	if (!key || key == actor.ckey)
 		return FALSE
-	if (copytext(victim.ckey, 1, 2) == "@" || !victim.client)
+	if (shared_records.playtime_hours(key) < taboo_balance_num("victim_hours", 5))
 		return FALSE
-	if (shared_records.playtime_hours(victim.ckey) < taboo_balance_num("victim_hours", 5))
-		return FALSE
-	if (actor.client && victim.client && ((actor.client.computer_id && actor.client.computer_id == victim.client.computer_id) || (actor.client.address && actor.client.address == victim.client.address)))
+	var/client/VC = victim.client ? victim.client : directory[key]
+	if (actor.client && istype(VC) && ((actor.client.computer_id && actor.client.computer_id == VC.computer_id) || (actor.client.address && actor.client.address == VC.address)))
 		taboo_staff_note("[key_name(actor)] and [key_name(victim)] share a computer or address; their act did not count.")
 		return FALSE
 	return TRUE
@@ -249,10 +287,11 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		var/mob/living/human/V = victim
 		if (!taboo_real_victim(H, V))
 			return FALSE
-		if (world.realtime - taboo_pair_last(H.ckey, V.ckey, path) < taboo_balance_num("pair_days", 7) * TABOO_DAY)
+		var/victim_key = taboo_victim_ckey(V)
+		if (world.realtime - taboo_pair_last(H.ckey, victim_key, path) < taboo_balance_num("pair_days", 7) * TABOO_DAY)
 			return FALSE
-		distinct = V.ckey
-		taboo_ledger_note(H.ckey, V.ckey, path)
+		distinct = victim_key
+		taboo_ledger_note(H.ckey, victim_key, path)
 	else if (kind == "sacrifice")
 		if (!victim || (ishuman(victim) && victim.ckey) || H.taboo_sacrifice_day == today)
 			return FALSE
@@ -269,7 +308,14 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	if (H.taboo_seen.len < TABOO_SEEN_MAX)
 		H.taboo_seen |= "[path]|[distinct]"
 	var/list/path_names = taboo_paths()
-	taboo_staff_note("[key_name(H)] [row[3]][ismob(victim) ? " ([victim.real_name][victim.ckey ? ", [victim.ckey]" : ""])" : ""] on [path_names[path]].")
+	var/victim_note = ishuman(victim) ? taboo_victim_ckey(victim) : null
+	taboo_staff_note("[key_name(H)] [row[3]][ismob(victim) ? " ([victim.real_name][victim_note ? ", [victim_note]" : ""])" : ""] on [path_names[path]].")
+	// Some acts carry Stain of their own; only followers bear it.
+	var/stain = H.taboo_stance_stain(path, taboo_act_stain(act), act) // taboo_thresholds.dm
+	H.taboo_sanctioned_feed(path)
+	if (stain > 0 && H.taboo_follower())
+		H.taboo_add_stain(stain)
+		H.taboo_stain_by = list("ckey" = victim_note, "act" = act, "at" = world.realtime)
 	H.taboo_check_titles(path)
 	if (H.taboo_follower())
 		to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>Something stirs in you that was not there before.</i></span>"))
@@ -355,11 +401,12 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 
 // Beseech > Look inward (covenant.dm): the walker's own titles, for followers.
 /mob/living/human/proc/taboo_has_record()
-	return length(taboo_titles) || length(taboo_nodes)
+	return length(taboo_titles) || length(taboo_nodes) || length(taboo_ready_thresholds()) // taboo_thresholds.dm
 
 /mob/living/human/proc/taboo_look_inward()
 	if (!taboo_follower())
 		return
+	taboo_offer_thresholds() // taboo_thresholds.dm
 	var/list/lines = list()
 	for (var/id in taboo_titles)
 		var/name = taboo_title_name(id)
@@ -376,7 +423,8 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	var/list/T = list("acts" = taboo_acts, "seen" = taboo_seen, "nodes" = taboo_nodes, "refused" = taboo_refused,
 		"titles" = taboo_titles, "stain" = taboo_stain, "ruin" = taboo_ruin, "hoard" = taboo_hoard,
 		"last_threshold" = taboo_last_threshold_at, "day" = taboo_day, "day_count" = taboo_day_count,
-		"sacrifice_day" = taboo_sacrifice_day, "last_act_at" = taboo_last_act_at, "stain_checked_at" = taboo_stain_checked_at)
+		"sacrifice_day" = taboo_sacrifice_day, "last_act_at" = taboo_last_act_at, "stain_checked_at" = taboo_stain_checked_at,
+		"stain_by" = taboo_stain_by)
 	return taboo_travel_clean(T)
 
 // Cleaned on both sides: unknown acts, paths and titles are dropped.
@@ -415,6 +463,9 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	for (var/field in list("last_act_at", "stain_checked_at"))
 		if (isnum(T[field]) && T[field] > 0)
 			.[field] = region_travel_faith_time(T[field])
+	var/list/by = T["stain_by"]
+	if (islist(by) && istext(by["act"]) && (by["act"] in taboo_acts_table()) && isnum(by["at"]))
+		.["stain_by"] = list("ckey" = region_travel_faith_text(by["ckey"], 32) ? ckey(by["ckey"]) : null, "act" = by["act"], "at" = region_travel_faith_time(by["at"]))
 	if (!length(.))
 		return null
 
@@ -436,6 +487,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	taboo_sacrifice_day = T["sacrifice_day"]
 	taboo_last_act_at = T["last_act_at"] ? T["last_act_at"] : 0
 	taboo_stain_checked_at = T["stain_checked_at"] ? T["stain_checked_at"] : 0
+	taboo_stain_by = T["stain_by"]
 
 #undef TABOO_LEDGER_FILE
 #undef TABOO_SEEN_MAX

@@ -273,7 +273,8 @@ class CorpseTests(unittest.TestCase):
                    walk=lambda target, direction: trace.append(('walk', direction)),
                    delayed_decay=lambda target, timer: trace.append(('decay', timer)),
                    wildlife_deaths=N(record=lambda target: trace.append('tally')),
-                   accolade_animal_killed=lambda target: None)  # accolades.dm
+                   accolade_animal_killed=lambda target: None,  # accolades.dm
+                   taboo_on_animal_death=lambda target: None)  # taboo_hooks.dm
         return animal, project('/death()\n' + body + '\n', '/death', 'src', env)
 
     def test_first_death_schedules_one_decay(self):

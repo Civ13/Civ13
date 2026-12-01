@@ -31,3 +31,39 @@
 		to_chat(src, "<b>Accounts flagged for counting acts against each other:</b> [jointext(flagged, ", ")]")
 	if (length(taboo_recent))
 		to_chat(src, "<b>Recent taboo acts:</b><br>[jointext(taboo_recent, "<br>")]")
+
+// Divine Patron > Taboo stances: how this god regards each taboo path
+// (code/modules/divine/taboo_thresholds.dm). Forbidden is the default.
+/client/proc/taboo_edit_stances(claim)
+	if (!check_rights(R_ADMIN) || !claim)
+		return
+	var/list/paths = taboo_paths()
+	var/list/current = list()
+	for (var/path in paths)
+		current[path] = taboo_stance(claim, path)
+	while (TRUE)
+		var/list/menu = list()
+		for (var/path in paths)
+			menu["[paths[path]] - [current[path]]"] = path
+		menu["Done"] = "done"
+		var/pick = input(usr, "How [divine_label_for(claim)] regards each taboo path. Tolerated halves its Stain and you are not told of its thresholds; sanctioned also feeds a tied repository of yours for each act.", "Taboo stances") as null|anything in menu
+		var/path = menu[pick]
+		if (!path || path == "done")
+			break
+		var/how = input(usr, "[paths[path]] is...", "Taboo stances") as null|anything in list("forbidden", "tolerated", "sanctioned")
+		if (how)
+			current[path] = how
+	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
+		return
+	var/list/L = taboo_stances_load(TRUE)
+	var/list/row = list()
+	for (var/path in current)
+		if (current[path] != "forbidden")
+			row[path] = current[path]
+	if (row.len)
+		L[claim] = row
+	else
+		L -= claim
+	taboo_stances_save()
+	to_chat(src, SPAN_NOTICE("Taboo stances saved."))
+	log_admin("[key_name(src)] as [claim] set taboo stances: [json_encode(row)].")

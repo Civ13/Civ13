@@ -96,6 +96,8 @@
 	var/before = repo.magic_repo_charge
 	ward_drain(repo, magic_era_power(amount), src) // magic_era.dm
 	var/drained = max(0, before - repo.magic_repo_charge)
+	if (drained > 0 && repo.magic_repo_deity != divine_book_key(divine_patron))
+		taboo_record_act(src, "unbinding", null, "repo:[repo.magic_repo_id]") // taboo_core.dm
 	log_admin("Unbinding: [key_name(src)] burned [english_list(names)] in [fire] at [arcane_enchant_place(fire)] against [repo.magic_repo_id] of [repo.magic_repo_deity]: [drained] charge drained, [repo.magic_repo_charge] left.")
 	log_game("[key_name(src)] worked an Unbinding against [repo.magic_repo_id] of [repo.magic_repo_deity]: [drained] charge drained.")
 	to_chat(src, SPAN_NOTICE("<i>The smoke goes up thin and bitter. Something gives way.</i>"))
