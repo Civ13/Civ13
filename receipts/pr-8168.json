@@ -4,9 +4,10 @@
   "commit": "75599d4364eb7945133487b1ac302c85d274b5df",
   "messages": [
     {
-      "state": "pending",
+      "state": "sent",
       "chunk": 0,
-      "contentHash": "9e3c2a9600999d38b1165e684f070007eac74fc7a0822ffc1e3e540cf52bd23f"
+      "contentHash": "9e3c2a9600999d38b1165e684f070007eac74fc7a0822ffc1e3e540cf52bd23f",
+      "id": "1577132963618103373"
     }
   ],
   "skip": ""
