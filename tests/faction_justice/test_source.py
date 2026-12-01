@@ -51,10 +51,13 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('(M.handcuffed || M.legcuffed)', take)
 
     def test_trial_needs_a_gavel_and_rechecks(self):
-        trial = self.text.split('/mob/living/human/proc/justice_hold_trial(', 1)[1].split('\n/', 1)[0]
+        cases = read('code/game/mob/groups/faction_court_cases.dm')
+        trial = cases.split('/mob/living/human/proc/justice_hold_hearing(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_court_near(src)', trial.split('justice_pick_case(', 1)[0])
         tail = trial.split('// Everything is checked again after the prompts.', 1)[1]
         self.assertIn('justice_court_near(src)', tail)
         self.assertIn('justice_can_judge(faction, src, "criminal")', tail)
+        self.assertIn('justice_recusal(C, justice_judge_account())', tail)
 
     def test_law_prompts_keep_controls_separate_from_stored_text(self):
         choices = self.text.split('/proc/justice_law_choices(', 1)[1].split('\n/', 1)[0]
@@ -70,10 +73,27 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('options + "Cancel"', charge)
         self.assertNotIn('Something else', charge)
         self.assertIn('return offered[options[pick]]', charge)
-        for name in ('hold_trial', 'issue_warrant'):
-            action = self.text.split(f'/mob/living/human/proc/justice_{name}(', 1)[1].split('\n/', 1)[0]
-            self.assertIn('var/list/law = justice_charge(faction, ', action)
-            self.assertIn('var/charge = law["text"]', action)
+        summon = read('code/game/mob/groups/faction_court_cases.dm').split('/mob/living/human/proc/justice_summon(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('var/list/law = justice_charge(faction, "Under which law?", book)', summon)
+
+    def test_court_cases(self):
+        cases = read('code/game/mob/groups/faction_court_cases.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_court_cases.dm"', read('civ13.dme'))
+        self.assertIn('#define JUSTICE_HEARING_WAIT 18000', cases)
+        self.assertIn('#define JUSTICE_HEARING_GAP 36000', cases)
+        self.assertIn('#define JUSTICE_DAILY_SILVER 1000', cases)
+        self.assertIn('justice_cases_normalize(R)', self.text)
+        sentences = cases.split('/proc/justice_hearing_sentences(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (!present && (sentence in list("Confiscation", "Custody", "Pillory")))', sentences)
+        summon = cases.split('/mob/living/human/proc/justice_summon(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_holds_office(target)', summon)
+        self.assertIn('research_node_known(src, "papermaking")', summon)
+        enter = cases.split('/obj/map_metadata/proc/justice_case_enter(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('C["entries"] += list(', enter)
+        self.assertIn('"kind" = kept.len ? "evidence" : "text"', enter)
+        self.assertIn('/mob/living/human/verb/court_summons()', cases)
+        for define in ('JUSTICE_HEARING_WAIT', 'JUSTICE_CASE_FINE_MAX', 'JUSTICE_CASE_RANGE'):
+            self.assertIn(f'#undef {define}', cases)
 
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):
@@ -87,8 +107,8 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('#define JUSTICE_ALLOWANCE_START 20', books)
         self.assertIn('if (remedy == "Death" && class != "violence")', books)
         self.assertIn('justice_laws_normalize(R)', self.text)
-        trial = self.text.split('/mob/living/human/proc/justice_hold_trial(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('justice_sentences_for(law)', trial)
+        trial = read('code/game/mob/groups/faction_court_cases.dm').split('/mob/living/human/proc/justice_hold_hearing(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_hearing_sentences(C["law"], present)', trial)
         self.assertIn('!(sentence in sentences)', trial)
         for define in ('JUSTICE_LAW_DELAY', 'JUSTICE_ALLOWANCE_START', 'JUSTICE_PROPOSAL_DAYS'):
             self.assertIn(f'#undef {define}', books)
