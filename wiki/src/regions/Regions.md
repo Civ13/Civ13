@@ -79,5 +79,5 @@ Two small worlds help you get into the game. Nobody lives in either, and nothing
   - the **door** (or **Wake up**) takes you to your land, or to Gaia for a new character;
   - the **painting** on the wall shows your last-played character's portrait once they have slept in their own bed, or a painting of Gaia's volcano until then. Click it for a closer look.
 
-  The same choices are buttons in the room's window. If your land is restarting, the gateway keeps trying for a couple of minutes, then gives you a **Try again** link. While you wait it can offer you the practice rooms.
+  The same choices are buttons in the room's window. If your land is asleep, a small window shows it waking, then ready, then sends you on; you can close it and you are still sent. If your land is restarting, the gateway keeps trying for a couple of minutes, then gives you a **Try again** link. While you wait it can offer you the practice rooms.
 - **The tutorial** holds the [practice rooms](../New_Player_Guide.md#practice-room). Choose **Practice Room** in the lobby to get a private room and a practice body; when you leave, you are sent back on to your land.
