@@ -86,6 +86,20 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(self.n.snapshot(T)[nid]['head'], B)
         self.assertIn('Only a member', self.ask('alpha', 'head', A, candidate=D))
 
+    def test_holdings_reported_per_land(self):
+        nid = self.found()
+        self.assertIsNone(self.n.decide('beta', dict(op='holdings', actor='world', faction='civ:beta:nation ' + nid, nation=nid, count=2), T))
+        self.assertIsNone(self.n.decide('alpha', dict(op='holdings', actor='world', faction='civ:alpha:nation ' + nid, nation=nid, count=3), T))
+        self.assertEqual(self.n.snapshot(T)[nid]['holdings'], {'alpha': 3, 'beta': 2})
+        # A world speaks only for its own land.
+        self.assertIn('own land', self.n.decide('alpha', dict(op='holdings', actor='world', faction='civ:beta:nation ' + nid, nation=nid, count=0), T))
+        self.n.decide('beta', dict(op='holdings', actor='world', faction='civ:beta:nation ' + nid, nation=nid, count=0), T)
+        self.assertEqual(self.n.snapshot(T)[nid]['holdings'], {'alpha': 3})
+        self.assertIn('not understood', self.n.decide('alpha', dict(op='holdings', actor='world', faction='civ:alpha:x', nation=nid, count=-1), T))
+        self.assertIsNone(self.n.decide('alpha', dict(op='holdings', actor='world', faction='civ:alpha:x', nation='n999', count=1), T))
+        self.ask('alpha', 'secede', B)
+        self.assertIsNone(self.db.execute('SELECT 1 FROM nation_holdings WHERE nation = ?', (nid,)).fetchone())
+
     def test_flag_set_by_head_faction(self):
         nid = self.found()
         self.assertIsNone(self.n.snapshot(T)[nid]['flag'])

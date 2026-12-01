@@ -47,11 +47,13 @@ from tools.transfer_storage.region import account_key_valid, faction_id_valid
 
 NATION_OPS = ('found', 'apply', 'vote', 'head', 'secede', 'rename', 'assembly', 'currency', 'govern', 'stay', 'era', 'ballot',
               'stand', 'census', 'present', 'heir', 'deputy', 'faith', 'claim', 'revolt', 'sign', 'overthrow', 'staff',
-              'appoint', 'dismiss', 'treaty', 'siege_won', 'flag')
+              'appoint', 'dismiss', 'treaty', 'siege_won', 'flag', 'holdings')
 NATION_NAME_MAX = 40
 # National flag tinctures, as house_arms_tinctures() in house_arms.dm.
 FLAG_TINCTURES = ('#D4AF37', '#E8E8E8', '#B22222', '#1F4E9A', '#2E7D32', '#6A1B9A', '#202020', '#C0661C')
 FLAG_SHAPE_MAX = 24
+# Provinces one land may report a nation holds there (a land caps a side at 3).
+HOLDINGS_MAX = 50
 # Member factions allowed by assembly tier: none, meeting ground, assembly
 # hall, parliament.
 NATION_CAPACITY = (3, 4, 6, 8)
@@ -133,6 +135,11 @@ def nation_request_valid(r):
     if op == 'rename':
         to = r.get('to')
         return faction_id_valid(to) and to != r['faction'] and faction_land(to) == faction_land(r['faction'])
+    if op == 'holdings':
+        # A world's count of the provinces a nation holds in its land; the
+        # faction field only carries the land (civ:<land>:...).
+        return (type(r.get('nation')) is str and 0 < len(r['nation']) <= 16 and type(r.get('count')) is int
+                and 0 <= r['count'] <= HOLDINGS_MAX)
     if op == 'flag':
         shape, field, charge = r.get('shape'), r.get('field'), r.get('charge')
         return (type(shape) is str and 1 <= len(shape) <= FLAG_SHAPE_MAX and all(c.isalnum() or c in ' _-' for c in shape)
@@ -243,6 +250,9 @@ class Nations(NationMotions, NationSuccession, NationRevolt, NationStaff, Nation
             faction TEXT PRIMARY KEY, age INTEGER NOT NULL)''')
         # Member factions seceding after their government's notice.
         # The national flag: one charge (a banner shape) in one tincture on a field of another.
+        # Provinces each land last reported a nation holds there.
+        db.execute('''CREATE TABLE IF NOT EXISTS nation_holdings(
+            nation TEXT NOT NULL, land TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(nation, land))''')
         db.execute('''CREATE TABLE IF NOT EXISTS nation_flag(
             nation TEXT PRIMARY KEY, shape TEXT NOT NULL, field TEXT NOT NULL, charge TEXT NOT NULL)''')
         db.execute('''CREATE TABLE IF NOT EXISTS nation_leaving(
@@ -350,6 +360,8 @@ class Nations(NationMotions, NationSuccession, NationRevolt, NationStaff, Nation
                 'head_votes': votes.get('head', {}),
                 'currency': self.currency(nid), 'currency_votes': votes.get('currency', {}),
                 'flag': self.flag(nid),
+                'holdings': dict(self.db.execute('SELECT land, count FROM nation_holdings WHERE nation = ? AND count > 0',
+                                                 (nid,))),
                 'government': self.government_snapshot(nid),
                 'government_votes': {v: json.loads(c) for v, c in votes.get('government', {}).items()},
                 'leaving': dict(self.db.execute('SELECT faction, at FROM nation_leaving WHERE nation = ?', (nid,))),
@@ -421,6 +433,11 @@ class Nations(NationMotions, NationSuccession, NationRevolt, NationStaff, Nation
             return 'Only a faction in its own land can act for it.'
         self.expire(now)
         op = r['op']
+        if op == 'holdings':
+            if not self.db.execute('SELECT 1 FROM nation WHERE id = ?', (r['nation'],)).fetchone():
+                return None
+            self.db.execute('INSERT OR REPLACE INTO nation_holdings VALUES (?, ?, ?)', (r['nation'], source, r['count']))
+            return None
         if op == 'found':
             return self._found(source, r, now)
         if op == 'rename':
@@ -668,6 +685,7 @@ class Nations(NationMotions, NationSuccession, NationRevolt, NationStaff, Nation
             self.db.execute('DELETE FROM nation_vote WHERE nation = ?', (nation,))
             self.db.execute('DELETE FROM nation_currency WHERE nation = ?', (nation,))
             self.db.execute('DELETE FROM nation_flag WHERE nation = ?', (nation,))
+            self.db.execute('DELETE FROM nation_holdings WHERE nation = ?', (nation,))
             self.db.execute('DELETE FROM nation_government WHERE nation = ?', (nation,))
             self.db.execute('DELETE FROM nation_leaving WHERE nation = ?', (nation,))
             self.db.execute('DELETE FROM nation_term WHERE nation = ?', (nation,))
