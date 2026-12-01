@@ -187,6 +187,12 @@
 	if (!destination && origin)
 		destination = origin
 
+	// Jammers and voice scramblers between two sets (secure_comms.dm).
+	if (origin && destination && origin != destination && !isghost(src))
+		if (radio_jammed(origin) || radio_jammed(destination))
+			return
+		message = radio_scrambled_text(origin, destination, message)
+
 	message = capitalize(message)
 	message = replacetext(message, "&#39", "'")
 

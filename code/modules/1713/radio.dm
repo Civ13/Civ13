@@ -255,7 +255,8 @@ var/global/FREQM = rand(101,120)
 			continue
 		O.hear_radio(msg, verbage, speaker.default_language, speaker, R, R)
 	// other lands, through a keyed relay station (radio_relay.dm)
-	civ_relay_outbound(R:freq, speaker, msg, verbage)
+	if (!radio_jammed(R))
+		civ_relay_outbound(R:freq, speaker, radio_scrambled_text(R, null, msg), verbage)
 	// strong sets make nearby rusty metal hum along (rusty_bolt.dm)
 	rusty_bolt_from_radio(R, msg, speaker)
 
@@ -414,6 +415,8 @@ var/global/FREQM = rand(101,120)
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
 /obj/structure/radio/attackby(obj/item/W as obj, mob/user as mob)
+	if (radio_scrambler_attackby(src, W, user))
+		return
 	if (!anchored && !is_tool(W, TOOL_WRENCH))
 		to_chat(user, "<span class='notice'>Fix the radio in place with a wrench first.</span>")
 		return
