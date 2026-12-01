@@ -363,14 +363,18 @@
 	if (!id)
 		return
 	var/list/held = justice_held_evidence()
+	var/list/case_row = map.justice_case(faction, id)
+	var/list/records = justice_incident_evidence(faction, case_row["account"]) // faction_witness.dm
 	var/list/choices = list("A plain note (no evidence presented)")
 	if (held.len)
 		choices += "The evidence in my hands"
+	if (records.len)
+		choices += "The court's witness records of the accused"
 	var/how = WWinput(src, "What do you enter? Entries cannot be changed once filed.", "Case [id]", "Cancel", choices + "Cancel")
 	if (!(how in choices))
 		return
 	var/text = justice_text_clean(player_input(src, how == "The evidence in my hands" ? "A note beside the evidence (optional):" : "Your note:", "Case [id]", "", "text", null, TRUE))
-	if (how != "The evidence in my hands" && !length(text))
+	if (how == "A plain note (no evidence presented)" && !length(text))
 		return
 	if (civilization != faction || !justice_can_judge(faction, src, "criminal"))
 		return
@@ -378,6 +382,10 @@
 	if (how == "The evidence in my hands")
 		for (var/obj/item/I in justice_held_evidence())
 			evidence += list(I.court_evidence)
+		if (!evidence.len)
+			return
+	if (how == "The court's witness records of the accused")
+		evidence = justice_incident_evidence(faction, case_row["account"])
 		if (!evidence.len)
 			return
 	if (map.justice_case_enter(faction, id, real_name, justice_judge_account(), text, evidence))

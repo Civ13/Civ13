@@ -42,7 +42,7 @@
 	if (!islist(R))
 		R = list()
 		S[faction] = R
-	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due"))
+	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due", "incidents", "perjury", "signals"))
 		if (!islist(R[key]))
 			R[key] = list()
 	return R
@@ -59,6 +59,7 @@
 		justice_cases_normalize(R) // faction_court_cases.dm
 		justice_civil_normalize(R) // faction_civil.dm
 		justice_binding_normalize(R) // faction_binding.dm
+		justice_witness_normalize(R) // faction_witness.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -294,18 +295,18 @@
 	var/nation_law = nation && (justice_can_enact(nation, src, "criminal") || justice_can_propose(nation, src))
 	var/list/choices = list("Read the laws", "Read warrants, outlaws and fines", "Read the court record", "Take into custody")
 	if (leader)
-		choices += list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")
+		choices += list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees", "Crime signals")
 	if (nation_law)
 		choices += "Nation laws"
 	if (judge)
-		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")
+		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
-	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")) && !justice_can_enact(faction, src, "criminal"))
+	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees", "Crime signals")) && !justice_can_enact(faction, src, "criminal"))
 		return
-	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty")) && !justice_can_judge(faction, src, "criminal"))
+	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")) && !justice_can_judge(faction, src, "criminal"))
 		return
 	var/list/R = map.justice_record(faction)
 	switch (choice)
@@ -353,6 +354,10 @@
 			justice_hold_hearing(faction)
 		if ("Post a bounty")
 			justice_post_bounty(faction) // faction_binding.dm
+		if ("Find testimony false")
+			justice_find_false(faction) // faction_witness.dm
+		if ("Crime signals")
+			justice_signal_menu(faction) // faction_witness.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))

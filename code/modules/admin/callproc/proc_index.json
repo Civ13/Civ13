@@ -2168,6 +2168,7 @@
 "/mob/living/human:welcome_among_us": ["", "Verb for a faction leader to welcome someone raised among their people as one of their own.", "Welcome Among Us"],
 "/mob/living/human:wink": ["", "Emote verb that makes you perform the wink emote."],
 "/mob/living/human:worn_storage_group": ["group", "Returns the worn items in group (back, belt, worn or all) that may hold things."],
+"/mob/living/human:write_testimony": ["", "Testify about a crime you saw, on a blank page in your hand.", "Write Testimony"],
 "/mob/living/human:yawn": ["", "Emote verb that makes you perform the yawn emote."],
 "/mob/living/simple_animal/complex_animal:assess_friendlyness": ["var/mob/M", "Returns whether this animal is friendly toward M."],
 "/mob/living/simple_animal/complex_animal:assess_hostility": ["var/mob/M", "Returns TRUE when this animal considers M an enemy or not a friend."],
