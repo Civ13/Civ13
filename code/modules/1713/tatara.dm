@@ -157,6 +157,7 @@
 		light(H)
 
 // Charging stays open for the first half of the firing, as the smelters did.
+/// Loads charcoal or iron sand from stack S into the furnace for H.
 /obj/structure/tatara/proc/charge(obj/item/stack/S, mob/living/human/H)
 	if (burnt_out || (burning && burn_left < TATARA_BURN_TIME / 2))
 		to_chat(H, SPAN_WARNING("It is too late to charge \the [src] now."))
@@ -178,6 +179,7 @@
 	update_icon()
 	visible_message(SPAN_NOTICE("[H] charges \the [src] with [moved] [sand ? "iron sand" : "charcoal"]."))
 
+/// Lights the furnace for H once it holds enough charcoal and iron sand.
 /obj/structure/tatara/proc/light(mob/living/human/H)
 	if (burning || burnt_out)
 		return
@@ -197,9 +199,11 @@
 	visible_message(SPAN_NOTICE("\The [src] catches. Flame starts licking out of its open top."))
 	start_burn_loop()
 
+/// Starts the timer loop that steps the burn.
 /obj/structure/tatara/proc/start_burn_loop()
 	addtimer(CALLBACK(src, PROC_REF(burn_tick), ++burn_epoch), TATARA_TICK)
 
+/// Advances the burn by one tick for the given epoch, counting blown time, and finishes it when done.
 /obj/structure/tatara/proc/burn_tick(epoch)
 	if (QDELETED(src) || !burning || epoch != burn_epoch)
 		return
@@ -214,6 +218,7 @@
 
 // Only sand matched by charcoal smelts. The bellows decide how much becomes
 // steel bloom; a poorly charged furnace makes half the kera.
+/// Returns how much kera the burn yields, depending on the charge, bellows use and number of charges.
 /obj/structure/tatara/proc/kera_yield()
 	var/smelted = min(iron_sand, charcoal)
 	var/blown = burn_ticks ? blown_ticks / burn_ticks : 0
@@ -222,9 +227,11 @@
 		kera *= 0.5
 	return round(kera)
 
+/// Returns how much pig iron the burn yields.
 /obj/structure/tatara/proc/zuku_yield()
 	return round(min(iron_sand, charcoal) / TATARA_SAND_PER_ZUKU)
 
+/// Finishes the burn, working out the yields and leaving the furnace ready to be broken open.
 /obj/structure/tatara/proc/finish_burn()
 	kera_out = kera_yield()
 	zuku_out = zuku_yield()
@@ -237,6 +244,7 @@
 	update_icon()
 	visible_message(SPAN_NOTICE("\The [src] dies down, its clay walls cracked and glowing. It is ready to be broken open."))
 
+/// Has H break open the furnace to collect the kera, pig iron and clay.
 /obj/structure/tatara/proc/break_open(mob/living/human/H)
 	visible_message(SPAN_NOTICE("[H] starts breaking \the [src] open."))
 	playsound(src, 'sound/effects/pickaxe.ogg', 80, TRUE)
@@ -369,10 +377,12 @@ var/global/list/kanna_channel_stock = list()
 	not_movable = TRUE
 	var/tmp/washing = FALSE
 
+/// Returns the turf of shallow water beside the channel, if any.
 /obj/structure/kanna_channel/proc/water_beside()
 	var/turf/T = get_turf(src)
 	return T && T.panning_water()
 
+/// Returns the channel's resource stock for its location, creating it if needed.
 /obj/structure/kanna_channel/proc/stock()
 	var/key = "[x],[y],[z]"
 	var/datum/resource_stock/S = kanna_channel_stock[key]
@@ -389,6 +399,7 @@ var/global/list/kanna_channel_stock = list()
 		var/datum/resource_stock/S = stock()
 		to_chat(user, SPAN_NOTICE("The hillside here has [S.available()] of [KANNA_STOCK] loads of soil worth washing."))
 
+/// Starts washing sand in the channel for H. Returns FALSE if it is busy or has no water beside it.
 /obj/structure/kanna_channel/proc/start_washing(mob/living/human/H)
 	if (washing)
 		to_chat(H, SPAN_WARNING("Someone is already washing in \the [src]."))
@@ -400,6 +411,7 @@ var/global/list/kanna_channel_stock = list()
 	icon_state = "kanna_channel_working"
 	return TRUE
 
+/// Stops washing in the channel and resets its icon.
 /obj/structure/kanna_channel/proc/stop_washing()
 	washing = FALSE
 	if (!QDELETED(src))
@@ -457,6 +469,7 @@ var/global/list/kanna_channel_stock = list()
 	return TRUE
 
 // A wooden bowl pans ordinary sand the same way beside shallow fresh water.
+/// Washes the sand stack I in shallow water for H using the bowl.
 /obj/item/kitchen/wood_bowl/proc/pan_sand(obj/item/stack/ore/glass/I, mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/turf/water = T?.panning_water()
@@ -518,6 +531,7 @@ var/global/list/kanna_channel_stock = list()
 		return C.amount > 0
 	return I && I.type == /obj/item/weapon/clay
 
+/// Returns the hardening clay H holds or that lies at the anvil, or null.
 /obj/structure/anvil/proc/hardening_clay(mob/living/human/H)
 	var/obj/item/I = H.get_inactive_hand()
 	if (is_hardening_clay(I))
@@ -531,6 +545,7 @@ var/global/list/kanna_channel_stock = list()
 	return null
 
 // Why no quench tub beside this anvil can take a blade right now.
+/// Returns text explaining why there is no usable quench tub beside the anvil.
 /obj/structure/anvil/proc/clay_tub_problem()
 	for (var/obj/structure/quench_tub/Q in range(1, src))
 		if (!Q.anchored)
@@ -541,6 +556,7 @@ var/global/list/kanna_channel_stock = list()
 // Called for each piece forged on this anvil (quench_tub.dm), before the
 // plain quench. A smith who set out to clay-harden (clay to hand, or the
 // craft known with a tub beside the anvil) is told what is missing.
+/// Applies clay hardening to blade W for H at the anvil. Returns FALSE if it does not apply.
 /obj/structure/anvil/proc/clay_harden(obj/item/weapon/material/W, mob/living/human/H)
 	if (!istype(H) || !is_japanese_blade(W))
 		return FALSE

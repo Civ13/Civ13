@@ -15,6 +15,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when a scheduled save would catch this aircraft in a risky flight state.
 /obj/structure/vehicleparts/axis/aircraft/proc/scheduled_save_flight_risk()
 	if (!airborne() || air_crossing_asking || air_crossing_hold > world.time)
 		return FALSE

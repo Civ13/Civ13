@@ -330,13 +330,16 @@
 	plan = null
 	return ..()
 
+/// Returns the harbor plan decoded from this sheet's design code.
 /obj/item/ship_draught/proc/harbor_plan()
 	return harbor_plan_from_code(draught_code)
 
+/// Stores plan D on this sheet as its design code and renames the sheet.
 /obj/item/ship_draught/proc/take_harbor(datum/harbor_plan/D)
 	draught_code = D.to_code()
 	name = "harbor plan"
 
+/// Opens the harbor plan sheet menu for H, showing the summary of plan D.
 /obj/item/ship_draught/proc/harbor_sheet_menu(mob/living/human/H, datum/harbor_plan/D)
 	if (!harbor_can_draw(H, src))
 		return
@@ -354,6 +357,7 @@
 		if (DRAUGHT_IMPORT_LABEL)
 			draught_import(H)
 
+/// Opens the harbor planner window for H on this sheet, replacing any earlier one.
 /obj/item/ship_draught/proc/open_harbor_designer(mob/living/human/H)
 	if (!harbor_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a writing tool to draw on it."))

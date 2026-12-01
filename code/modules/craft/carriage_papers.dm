@@ -87,6 +87,7 @@
 // ---- The carriage ----
 
 // The craft around a carriage, made the first time it is asked for.
+/// Returns the carriage's craft record, creating it when make is TRUE and none exists.
 /obj/structure/vehicle/carriage/proc/carriage_craft(make = TRUE)
 	if (craft && !QDELETED(craft))
 		return craft
@@ -115,6 +116,7 @@
 
 // Whether this mob may urge the team on. A stranger is asked whether to force
 // the reins, which takes a while and warns the crew.
+/// Returns TRUE when H may drive the carriage under its papers, telling H why if not.
 /obj/structure/vehicle/carriage/proc/carriage_papers_allow(mob/living/human/H)
 	var/datum/craft/vehicle/carriage/C = craft
 	if (!C || QDELETED(C))
@@ -157,6 +159,7 @@
 		// were opened: the part of the carriage nearest the reader.
 		C.papers(H, nearest_cell(H))
 
+/// Returns the carriage tile nearest to atom A.
 /obj/structure/vehicle/carriage/proc/nearest_cell(atom/A)
 	var/turf/best = get_turf(src)
 	var/best_dist = get_dist(A, best)

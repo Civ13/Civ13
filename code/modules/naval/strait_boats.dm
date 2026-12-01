@@ -158,6 +158,7 @@
 
 // Called when a small boat's helm heads her against the edge of the map.
 // TRUE when that edge is a narrows (her own step does not happen).
+/// Handles a driven boat reaching the edge of a strait. Returns TRUE when handled.
 /obj/structure/vehicle/proc/strait_edge_reached()
 	var/mob/living/human/H = driver
 	if (!istype(H) || !strait_boat_ok(type) || !isturf(loc))
@@ -210,6 +211,7 @@
 
 // The boat's record as her helm leaves: they come off her, she is recorded
 // and taken out of reach at once. Null when no boat goes.
+/// Packs the strait boat of helmsman H for the crossing. Returns the packed record or null.
 /obj/structure/region_gate/land_edge/proc/pack_strait_boat(mob/living/human/H)
 	var/obj/structure/vehicle/V = strait_boat
 	if (!V || QDELETED(V) || H != strait_boat_helm || strait_boat_refusal(V, H))
@@ -225,6 +227,7 @@
 	return E
 
 // A helm who stayed, or could not leave, gets the boat back where she lay.
+/// Releases the held strait boat back to its starting turf and reboards its helmsman.
 /obj/structure/region_gate/land_edge/proc/release_strait_boat()
 	var/obj/structure/vehicle/V = strait_boat
 	if (strait_boat_held && V && !QDELETED(V) && V.loc == src)
@@ -237,6 +240,7 @@
 	strait_boat_helm = null
 
 // TRUE while H sits at the helm of the boat this gate takes across.
+/// Returns TRUE when H is driving the strait boat of this edge.
 /obj/structure/region_gate/land_edge/proc/strait_boat_aboard(mob/living/human/H)
 	return strait_boat && H && strait_boat_helm == H && H.driver_vehicle == strait_boat
 

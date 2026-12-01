@@ -54,6 +54,7 @@ var/global/list/train_instruments = list()
 
 // How far ahead of `from` this post stands for a train heading `heading`
 // (0 abreast, negative behind), or null when it is not beside that line.
+/// Returns how far ahead of from this lineside object lies for a viewer heading in heading, or null when elsewhere.
 /obj/structure/train_lineside/proc/ahead_of(atom/from, heading)
 	if (!from || z != from.z)
 		return null
@@ -79,14 +80,17 @@ var/global/list/train_instruments = list()
 	return along
 
 // TRUE when it speaks to trains running this way.
+/// Returns TRUE when this lineside object speaks to trains running in heading.
 /obj/structure/train_lineside/proc/speaks_to(heading)
 	return dir == heading
 
 // What the cab crew of an engine coming up to it are told.
+/// Hook for what a locomotive L sees of this lineside object. Returns null by default.
 /obj/structure/train_lineside/proc/sighting(obj/structure/trains/locomotive/L)
 	return null
 
 // A train driven by L has run past it.
+/// Hook called when locomotive L passes this lineside object. Does nothing by default.
 /obj/structure/train_lineside/proc/passed_by(obj/structure/trains/locomotive/L)
 	return
 
@@ -116,6 +120,7 @@ var/global/list/train_instruments = list()
 	icon_state = clear ? "signal_clear" : "signal_danger"
 
 // Puts the arm to clear or to danger. TRUE when it moved.
+/// Sets the signal clear or at danger according to state. Returns TRUE when it changed.
 /obj/structure/train_lineside/signal/proc/set_clear(state)
 	if (!!clear == !!state)
 		return FALSE
@@ -182,12 +187,14 @@ var/global/list/train_instruments = list()
 	var/frame_id = null
 	var/tmp/list/levers = null // the signals and switch levers it works
 
+/// Returns the id of this lever frame, making one when it has none.
 /obj/structure/train_lever_frame/proc/id()
 	if (!frame_id)
 		frame_id = "[rand(1, 9999999)]"
 	return frame_id
 
 // The signals, crossing gates and switch levers wired to this frame: signals first.
+/// Returns the list of signals, gates and levers worked from this frame, refreshing it when stale.
 /obj/structure/train_lever_frame/proc/worked()
 	if (levers)
 		for (var/atom/A in levers)
@@ -210,6 +217,7 @@ var/global/list/train_instruments = list()
 
 // Wires a signal or a switch lever to the frame, or takes it off again.
 // Returns a line for whoever did it.
+/// Wires the signal or switch lever A to this frame, or takes it off when already wired. Returns a message, or null when A cannot be wired.
 /obj/structure/train_lever_frame/proc/wire(atom/A)
 	if (istype(A, /obj/structure/train_lineside/gate))
 		return wire_gate(A)
@@ -239,6 +247,7 @@ var/global/list/train_instruments = list()
 
 // Wires the gates of a level crossing to the frame, or takes them off: one
 // lever swings them all.
+/// Wires the crossing gates G to this frame, or takes them off when already wired. Returns the message to show.
 /obj/structure/train_lever_frame/proc/wire_gate(obj/structure/train_lineside/gate/G)
 	var/list/gates = G.crossing_gates()
 	for (var/obj/structure/train_lineside/gate/other in gates)
@@ -270,6 +279,7 @@ var/global/list/train_instruments = list()
 	return abs(aside) <= 5 && along >= 0 && along <= POINT_LOCK * 2
 
 // What a lever is called at the frame.
+/// Returns the text describing lever A on this frame and its state.
 /obj/structure/train_lever_frame/proc/lever_label(atom/A)
 	var/where = (A.loc == loc) ? "here" : "[get_dist(A, src)] tile\s [dir2text(get_dir(src, A))]"
 	if (istype(A, /obj/structure/train_lineside/gate))
@@ -290,6 +300,7 @@ var/global/list/train_instruments = list()
 	return !isnull(ahead) && ahead > 0
 
 // Why the interlocking holds a lever, or null when it is free to move.
+/// Returns the reason lever A is locked by interlocking, or null when it can be pulled.
 /obj/structure/train_lever_frame/proc/locked_by(atom/A)
 	var/list/now = worked()
 	if (istype(A, /obj/structure/train_lineside/signal))
@@ -317,6 +328,7 @@ var/global/list/train_instruments = list()
 	return null
 
 // Pulls or restores one lever. TRUE when it moved.
+/// Pulls lever A on the frame for user. Returns FALSE when it is not on the frame or is locked.
 /obj/structure/train_lever_frame/proc/pull(atom/A, mob/user)
 	if (!A || QDELETED(A) || !(A in worked()))
 		return FALSE
@@ -394,6 +406,7 @@ var/global/list/train_instruments = list()
 
 // Runs the wire to O. Returns the line for whoever holds it, or null when O
 // takes no wire.
+/// Runs the signal wire to O, returning the message to show: fixing it to a frame or pairing token instruments.
 /obj/item/train_signal_wire/proc/run_to(atom/O)
 	if (run_from && QDELETED(run_from))
 		run_from = null
@@ -424,6 +437,7 @@ var/global/list/train_instruments = list()
 	return null
 
 // TRUE when the wire had something to do with O.
+/// Uses the wire on O by user, playing a sound and telling them the result. Returns TRUE when something happened.
 /obj/item/train_signal_wire/proc/use_on(atom/O, mob/user)
 	var/line = run_to(O)
 	if (!line)
@@ -485,6 +499,7 @@ var/global/list/train_instruments = list()
 	train_tokens -= src
 	return ..()
 
+/// Updates the token name from its section.
 /obj/item/train_token/proc/update_token()
 	name = "token for [train_section_name(section)]"
 
@@ -514,6 +529,7 @@ var/global/list/train_instruments = list()
 	return ..()
 
 // The instrument at the other end of the single line, or null.
+/// Returns the paired instrument for the same section, or null.
 /obj/structure/train_token_instrument/proc/partner()
 	if (!section)
 		return null
@@ -523,6 +539,7 @@ var/global/list/train_instruments = list()
 	return null
 
 // Wires this instrument and I as the two ends of one single line.
+/// Wires this instrument as a pair with I. Returns a message for the user, or null.
 /obj/structure/train_token_instrument/proc/pair_with(obj/structure/train_token_instrument/I)
 	if (!I || I == src)
 		return null
@@ -544,6 +561,7 @@ var/global/list/train_instruments = list()
 	return "You wire the two instruments as a pair. They hold the token for [train_section_name(section)]."
 
 // Draws the token. Returns it, or null when the instruments hold none.
+/// Draws a train token for user from this instrument. Returns the token, or null when unwired or the token is already out.
 /obj/structure/train_token_instrument/proc/draw_token(mob/user)
 	if (!section || !partner())
 		if (user)
@@ -563,6 +581,7 @@ var/global/list/train_instruments = list()
 	return T
 
 // Takes the token back. TRUE when the section is clear again.
+/// Puts the token T back into the instrument, rings the bells. Returns FALSE when it does not belong here.
 /obj/structure/train_token_instrument/proc/restore_token(obj/item/train_token/T, mob/user)
 	if (!istype(T))
 		return FALSE
@@ -578,6 +597,7 @@ var/global/list/train_instruments = list()
 	return TRUE
 
 // The bell of this instrument and of its partner.
+/// Rings the bells of this instrument and its partner and shows the message what.
 /obj/structure/train_token_instrument/proc/ring(what)
 	for (var/obj/structure/train_token_instrument/I in list(src, partner()))
 		if (!isturf(I.loc))
@@ -614,6 +634,7 @@ var/global/list/train_instruments = list()
 	icon_state = "section_board"
 	var/section = null
 
+/// Updates the board name from its section.
 /obj/structure/train_lineside/board/proc/update_board()
 	name = section ? "section board ([train_section_name(section)])" : "section board"
 
@@ -641,6 +662,7 @@ var/global/list/train_instruments = list()
 // From the engine
 
 // The tiles of every section of this engine.
+/// Returns the list of tiles this locomotive covers.
 /obj/structure/trains/locomotive/proc/engine_tiles()
 	. = list()
 	if (!isturf(loc))
@@ -657,6 +679,7 @@ var/global/list/train_instruments = list()
 			. |= train_platform_tiles(TR.loc, TR.dir)
 
 // The people standing in the cabs of the engines of this train.
+/// Returns the list of humans standing in the cabs of the train.
 /obj/structure/trains/locomotive/proc/cab_crew()
 	. = list()
 	for (var/obj/structure/trains/locomotive/L in train_consist_list(train_head()))
@@ -669,6 +692,7 @@ var/global/list/train_instruments = list()
 
 // TRUE when the token of a section is on an engine of this train: in a
 // pocket, in a hand or lying on its footplate.
+/// Returns TRUE when a token for the section is on a tile of this train.
 /obj/structure/trains/locomotive/proc/carries_token(section)
 	var/list/tiles = null
 	for (var/obj/item/train_token/T in train_tokens)
@@ -688,6 +712,7 @@ var/global/list/train_instruments = list()
 // Looked at from the drive loop (trains.dm) when the train starts and each
 // time it is counted: reads the signals and boards coming up, and marks the
 // ones just passed. Returns how many were passed.
+/// Checks the lineside objects ahead of the train, reacting to signals and boards as they are passed.
 /obj/structure/trains/locomotive/proc/lineside_watch()
 	. = 0
 	if (!train_lineside.len)

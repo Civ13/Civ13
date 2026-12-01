@@ -28,6 +28,7 @@
 // Two cabs
 
 // The rear cab of an engine with a cab at each end, or null.
+/// Returns the rear cab piece of this locomotive, or null if it has none.
 /obj/structure/trains/locomotive/proc/rear_cab()
 	var/list/L = body_layout()
 	if (!L || !L["cab2"])
@@ -39,6 +40,7 @@
 
 // TRUE when somebody fit to drive stands in a cab: 1 the front cab, 2 the
 // rear one, 0 either.
+/// Returns TRUE when a conscious person is standing at one of the cabs (or the given one).
 /obj/structure/trains/locomotive/proc/cab_manned(which = 0)
 	var/list/spots = list()
 	if (which != 2)
@@ -58,6 +60,7 @@
 // Working in multiple
 
 // TRUE for an engine that is worked with its neighbours from one cab.
+/// Returns TRUE when this locomotive can work in multiple with coupled units. FALSE by default.
 /obj/structure/trains/locomotive/proc/works_in_multiple()
 	return FALSE
 
@@ -67,6 +70,7 @@
 // The units worked with this one: the unbroken row of such engines it is
 // coupled into, itself included, as car id -> engine. Null for an engine that
 // works alone. `cars` is the train in order, when the caller has it.
+/// Returns the list of coupled locomotive units that work in multiple with this one, or null.
 /obj/structure/trains/locomotive/proc/linked_units(list/cars)
 	if (!works_in_multiple() || !car_id)
 		return null
@@ -102,6 +106,7 @@
 
 // The unit whose controls a cab of this engine works: the linked unit that
 // is driving the train, else this engine itself.
+/// Returns the linked unit that is driving the train, or this locomotive.
 /obj/structure/trains/locomotive/proc/linked_driver()
 	if (driving)
 		return src
@@ -114,6 +119,7 @@
 
 // Starts or stops the units linked to this one with it. Returns how many
 // changed.
+/// Switches the linked units on or off to match state. Returns how many changed.
 /obj/structure/trains/locomotive/proc/switch_linked(state, mob/user)
 	. = 0
 	var/list/units = linked_units()
@@ -150,6 +156,7 @@
 /////////////////////////////////////////////////////////////////////////////
 // The dead-man's handle
 
+/// Returns TRUE when this locomotive has a dead-man's handle. FALSE by default.
 /obj/structure/trains/locomotive/proc/has_deadman()
 	return FALSE
 
@@ -157,6 +164,7 @@
 	return TRUE
 
 // TRUE when a cab of this engine or of a unit linked to it is manned.
+/// Returns TRUE when someone is manning a cab of this or a linked locomotive.
 /obj/structure/trains/locomotive/proc/deadman_held()
 	if (cab_manned())
 		return TRUE
@@ -168,6 +176,7 @@
 
 // Looked at from the drive loop (trains.dm) each time the train is counted.
 // Returns TRUE when the handle trips.
+/// Checks the dead-man's handle, cutting power and braking when nobody is at the controls for too long.
 /obj/structure/trains/locomotive/proc/deadman_watch()
 	if (!has_deadman() || (throttle <= 0 && braking) || deadman_held())
 		deadman_missed = 0
@@ -183,6 +192,7 @@
 		playsound(loc, 'sound/effects/lever.ogg', 80, TRUE)
 	return TRUE
 
+/// Tells user about the dead-man's handle and multiple-unit working.
 /obj/structure/trains/locomotive/proc/diesel_examine(mob/user)
 	to_chat(user, "It has a dead-man's handle: with nobody fit to drive in a cab, the power shuts off and the brakes go on within a dozen tiles.")
 	var/list/units = linked_units()

@@ -114,6 +114,7 @@
 	overlays += arc_image
 
 // This tile's place in its curve: list(i, j).
+/// Returns this arc piece's position along and across the curve in the arc's local coordinates.
 /obj/structure/rails/arc/proc/arc_local()
 	var/wx = x - arc_sx
 	var/wy = y - arc_sy
@@ -126,6 +127,7 @@
 // share it out evenly (tile k of n stands at (k + 0.5) / n of the way round),
 // so a train keeps an even pace and spacing; a staircase has more tiles than
 // the circle is long, so cars stand a little closer there.
+/// Returns the position and heading frame of this arc piece used to draw and move along the curve.
 /obj/structure/rails/arc/proc/arc_frame()
 	var/list/L = arc_local()
 	var/rad = arc_radius + 0.5
@@ -260,6 +262,7 @@
 // ---- Easing a corner ----
 
 // The corner's two straights: list(list of tiles before it, list after).
+/// Returns the straight tiles before and after this corner for an arc of radius R.
 /obj/structure/rails/turn/proc/arc_legs(R)
 	var/turf/C = get_turf(src)
 	var/list/before = list()
@@ -270,6 +273,7 @@
 	return list(before, after)
 
 // Why this corner may not be eased to radius R, or null.
+/// Returns text explaining why the corner cannot be eased into an arc of radius R, or null if it can.
 /obj/structure/rails/turn/proc/arc_problem(R)
 	var/turf/C = get_turf(src)
 	if (!C || !turn_dir || !(R in train_arc_radii()))
@@ -346,12 +350,14 @@
 	return S
 
 // The tiles of this tile's curve, in order from S.
+/// Returns the turfs the whole arc covers.
 /obj/structure/rails/arc/proc/arc_tiles()
 	. = list()
 	var/turf/S = locate(arc_sx, arc_sy, z)
 	for (var/list/at in train_arc_path(arc_radius))
 		. += train_arc_turf(S, arc_h1, arc_b, at[1], at[2])
 
+/// Returns the arc pieces that belong to this same arc.
 /obj/structure/rails/arc/proc/arc_pieces()
 	. = list()
 	for (var/turf/T in arc_tiles())
@@ -361,6 +367,7 @@
 
 // The sharp corner and straights this curve was eased from: list(corner turf,
 // list of tiles before it, list after it).
+/// Returns the corner turf and the tiles around it for this arc.
 /obj/structure/rails/arc/proc/arc_corner()
 	var/turf/S = locate(arc_sx, arc_sy, z)
 	var/turf/C = train_arc_turf(S, arc_h1, arc_b, 0, arc_radius)
@@ -372,6 +379,7 @@
 	return list(C, before, after)
 
 // Why this curve may not be put back to a sharp corner, or null.
+/// Returns text explaining why the arc cannot be sharpened into a corner, or null if it can.
 /obj/structure/rails/arc/proc/sharpen_problem()
 	var/list/mine = arc_tiles()
 	var/list/corner = arc_corner()

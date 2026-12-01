@@ -22,6 +22,7 @@
 #define ROCKET_PROBE_REGION "moon"
 
 // "crew", "cargo", "probe", or null for a rocket with no payload.
+/// Returns the rocket's mission type (crew, probe or cargo) from its plan, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/mission_kind()
 	var/datum/rocket_plan/D = plan()
 	if (!D)
@@ -51,12 +52,14 @@
 	var/list/rockets = modular_rockets()
 	rockets |= src
 
+/// Returns the rocket's flight id, creating one when it has none.
 /obj/structure/crewed_lander/modular_rocket/proc/flight_id()
 	if (!rocket_id)
 		rocket_id = "rocket-[shard_group && shard_group.region ? shard_group.region : "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
 	return rocket_id
 
 // Why the stack cannot fly at all, or null: unfinished or unfit sections.
+/// Returns a text reason the rocket is not ready to fly, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/stack_refusal()
 	if (!complete())
 		return "\The [src] is not finished: mount every section first."
@@ -80,6 +83,7 @@
 
 // ---------------------------------------------------------------- heavy cargo
 
+/// Returns a text reason H cannot launch the cargo rocket now, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/cargo_refusal(mob/living/human/H)
 	var/obj/structure/region_gate/trail_marker/launch_pad/pad = find_pad()
 	if (!pad)
@@ -107,6 +111,7 @@
 		return "The flight network is down. Try again later."
 	return null
 
+/// Checks launch conditions for H, asks for confirmation and sends the cargo rocket.
 /obj/structure/crewed_lander/modular_rocket/proc/cargo_prompt(mob/living/human/H)
 	var/reason = cargo_refusal(H)
 	if (reason)
@@ -127,6 +132,7 @@
 		to_chat(H, SPAN_WARNING(reason))
 
 // Sends the bays to the pad's orbit for H's party. Null once it left.
+/// Launches the rocket's cargo from pad for H's party. Returns a message when it fails.
 /obj/structure/crewed_lander/modular_rocket/proc/launch_cargo(obj/structure/region_gate/trail_marker/launch_pad/pad, mob/living/human/H)
 	var/destination = pad.destination
 	var/party = party_train_party_of(H)
@@ -165,12 +171,14 @@
 
 // ---------------------------------------------------------------- lunar probe
 
+/// Returns an idle survey console in range for the probe, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/probe_console()
 	for (var/obj/structure/survey_console/C in range(ROCKET_PROBE_CONSOLE_RANGE, src))
 		if (!C.mission && !QDELETED(C))
 			return C
 	return null
 
+/// Returns a text reason the probe cannot launch now, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/probe_refusal()
 	if (!find_pad())
 		return "\The [src] must stand beside a launch pad."
@@ -190,6 +198,7 @@
 		return "No idle mission console within [ROCKET_PROBE_CONSOLE_RANGE] tiles to fly the probe from."
 	return null
 
+/// Checks launch conditions for H, asks for confirmation and launches the probe.
 /obj/structure/crewed_lander/modular_rocket/proc/probe_prompt(mob/living/human/H)
 	var/reason = probe_refusal()
 	if (reason)
@@ -204,6 +213,7 @@
 		to_chat(H, SPAN_WARNING(reason))
 
 // Starts the probe's mission at a console nearby. Null once it flew.
+/// Launches the probe on a survey mission from a nearby console. Returns a message when it fails.
 /obj/structure/crewed_lander/modular_rocket/proc/launch_probe()
 	var/obj/structure/survey_console/C = probe_console()
 	var/datum/survey_map/M = get_space_survey_map(ROCKET_PROBE_REGION)

@@ -14,6 +14,7 @@
 /obj/item/weapon/book
 	var/research_compared = "" // "node_a;node_b": subjects this book has already been compared on
 
+/// Returns the list of node ids this book has already been compared on.
 /obj/item/weapon/book/proc/compared_list()
 	var/list/result = list()
 	if (istext(research_compared) && length(research_compared))
@@ -22,9 +23,11 @@
 				result |= node_id
 	return result
 
+/// Returns TRUE when this book has already been compared on node_id.
 /obj/item/weapon/book/proc/has_compared(node_id)
 	return node_id in compared_list()
 
+/// Records that this book has been compared on node_id.
 /obj/item/weapon/book/proc/mark_compared(node_id)
 	var/list/done = compared_list()
 	done |= node_id
@@ -32,6 +35,7 @@
 
 // Subjects the two books on this bench could be compared on: both hold part
 // of the chapter, neither holds it whole, neither has been compared on it.
+/// Returns the node ids that the two placed books both have partial progress on and can be compared.
 /obj/structure/research_bench/proc/comparable_subjects()
 	var/list/result = list()
 	var/list/books = placed_books()
@@ -49,6 +53,7 @@
 
 // Why H can't compare notes on node_id here now, or null. Needs H and a
 // second scholar at the bench who could both research the subject.
+/// Returns a text reason H cannot compare notes on node_id here, or null when they can.
 /obj/structure/research_bench/proc/compare_notes_problem(mob/living/human/H, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !(node_id in comparable_subjects()))
@@ -65,6 +70,7 @@
 	return null
 
 // Writes the comparison. No waiting here. Returns the points gained.
+/// Compares the two placed books on node_id for H, merging their progress. Returns the amount gained, or 0.
 /obj/structure/research_bench/proc/compare_notes_commit(mob/living/human/H, node_id)
 	if (compare_notes_problem(H, node_id))
 		return 0
@@ -93,6 +99,7 @@
 	book_refresh_ui()
 	return points
 
+/// Lets H compare notes between the two placed books, choosing a subject if several apply.
 /obj/structure/research_bench/proc/compare_notes(mob/living/human/H)
 	if (!book_mode())
 		to_chat(H, SPAN_WARNING("There are no notes to compare here."))

@@ -30,9 +30,11 @@
 	force = 12
 	throwforce = 8
 
+/// Returns TRUE when a snowplough is fitted at the front (or rear) end.
 /obj/structure/trains/proc/plough_at(front)
 	return front ? front_plough : rear_plough
 
+/// Sets whether a snowplough is fitted at the front (or rear) end and refreshes the couplers.
 /obj/structure/trains/proc/set_plough(front, state)
 	if (front)
 		front_plough = !!state
@@ -55,6 +57,7 @@
 
 // The car that leads the train this engine drives, and which of its ends
 // goes first, as list(car, front).
+/// Returns the leading car of the train and whether its front end leads.
 /obj/structure/trains/locomotive/proc/leading_end()
 	var/forward = train_way() > 0
 	var/obj/structure/trains/lead = forward ? drive_head : drive_tail
@@ -64,6 +67,7 @@
 
 // The leading car has entered a tile: snow on it slows the train, unless a
 // plough leads.
+/// Works out the effect of snow on the rails ahead, ploughing it when a plough leads, and sets the snow slowdown factor.
 /obj/structure/trains/locomotive/proc/meet_snow()
 	var/list/end = leading_end()
 	var/obj/structure/trains/lead = end[1]
@@ -83,6 +87,7 @@
 
 // Fitting and taking off, at the coupling of that end (coupler_use()). TRUE
 // when W was used for the plough.
+/// Handles item W used by user to fit a snowplough at the given end. Returns TRUE when handled.
 /obj/structure/trains/proc/plough_use(mob/living/user, front, obj/item/W)
 	if (istype(W, /obj/item/train_snowplough))
 		if (plough_at(front))
@@ -117,12 +122,14 @@
 	return FALSE
 
 // Takes the plough off that end. Returns it as an item.
+/// Removes the snowplough from the given end and drops it at where. Returns the plough, or null.
 /obj/structure/trains/proc/remove_plough(front, turf/where)
 	if (!plough_at(front))
 		return null
 	set_plough(front, FALSE)
 	return new /obj/item/train_snowplough(where || get_turf(src))
 
+/// Returns the examine text for the fitted snowploughs, or null.
 /obj/structure/trains/proc/plough_text()
 	if (front_plough && rear_plough)
 		return "It carries a snowplough at each end."

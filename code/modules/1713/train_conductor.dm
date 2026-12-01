@@ -19,10 +19,12 @@
 /////////////////////////////////////////////////////////////////////////////
 // Door locks
 
+/// Returns TRUE when this door edge is locked.
 /obj/structure/train_part/edge/proc/is_locked()
 	return segment && is_door() && (segment.locked_doors & (1 << (edge_index - 1)))
 
 // Locks or unlocks a closed door. TRUE when the lock changed.
+/// Locks or unlocks this door edge. Returns TRUE if its state changed.
 /obj/structure/train_part/edge/proc/set_locked(state)
 	if (!segment || !is_door() || !edge_index || (state && open) || !!is_locked() == !!state)
 		return FALSE
@@ -34,9 +36,11 @@
 	return TRUE
 
 // TRUE when a locked door keeps user out: it opens by hand from its own tile.
+/// Returns TRUE when the door is locked against user, who is not on the door's tile.
 /obj/structure/train_part/edge/proc/locked_against(mob/user)
 	return is_locked() && !(user && user.loc == loc)
 
+/// Unlocks and opens the door edge by force.
 /obj/structure/train_part/edge/proc/open_by_force()
 	set_locked(FALSE)
 	set_open(TRUE)
@@ -218,6 +222,7 @@
 	to_chat(user, tickets > 0 ? "[tickets] blank ticket\s left." : "It is used up.")
 
 // Writes one ticket out. Returns it, or null when the book is used up.
+/// Issues a ticket to destination for the given fare, using up one from the book. Returns the ticket, or null if none are left.
 /obj/item/train_ticket_book/proc/issue(mob/user, destination, fare)
 	if (tickets <= 0 || !destination)
 		return null
@@ -260,6 +265,7 @@
 	var/issuer = null
 	var/punched_by = null
 
+/// Updates the ticket's name and icon from its destination and whether it is punched.
 /obj/item/train_ticket/proc/update_ticket()
 	name = destination ? "ticket to [destination]" : "railway ticket"
 	icon_state = punched_by ? "ticket_punched" : "ticket"
@@ -271,6 +277,7 @@
 	to_chat(user, punched_by ? "It has been punched by [punched_by] and is used." : "It has not been punched.")
 
 // Cancels the ticket. TRUE when it was still good.
+/// Punches the ticket for user. Returns FALSE if it was already punched.
 /obj/item/train_ticket/proc/punch(mob/user)
 	if (punched_by)
 		return FALSE
@@ -319,6 +326,7 @@
 
 // Shows a hand signal. Those in sight see it as usual; the crews in the cabs
 // of the train are told as well. Returns how many in the cabs were told.
+/// Has user show a hand signal with the flags and tells the crews of the locomotives who can see it.
 /obj/item/train_flags/proc/show_signal(mob/user, signal)
 	. = 0
 	var/what = train_hand_signals()[signal]

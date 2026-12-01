@@ -8,6 +8,7 @@
 #define OPEN_FRACTURE_WOUND 20
 
 // TRUE when this part's break lies under a deep open wound.
+/// Returns TRUE when the limb has a broken bone with a deep open wound.
 /obj/item/organ/external/proc/is_compound_fracture()
 	if (!(status & ORGAN_BROKEN))
 		return FALSE
@@ -18,6 +19,7 @@
 
 // Splinted mending held back this Life tick (handle_fracture_healing()):
 // an open fracture not yet set mends at half pace, resting or not.
+/// Returns the movement lag from an unset open fracture, or 0 if there is none.
 /obj/item/organ/external/proc/open_fracture_lag()
 	if (bone_set || !is_compound_fracture())
 		return 0
@@ -25,6 +27,7 @@
 
 // Called by try_set_bone() before a bone is set. Returns a refusal for an
 // open fracture the setter cannot set yet, or null when setting may go on.
+/// Returns the reason user cannot set this open fracture yet, or null if they can.
 /obj/item/organ/external/proc/open_fracture_refusal(mob/user)
 	if (!is_compound_fracture())
 		return null

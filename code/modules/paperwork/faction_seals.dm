@@ -28,6 +28,7 @@
 
 var/global/list/faction_seal_items = list() // every faction seal matrix
 
+/// Returns the icon state used for the stamp's impression.
 /obj/item/weapon/stamp/proc/impression_state()
 	return icon_state
 
@@ -50,9 +51,11 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 /obj/item/weapon/stamp/faction_seal/impression_state()
 	return "seal-court"
 
+/// Returns TRUE when the seal has been cut for a faction and serial.
 /obj/item/weapon/stamp/faction_seal/proc/is_cut()
 	return istext(seal_faction) && length(seal_faction) && istext(seal_serial) && length(seal_serial)
 
+/// Updates the seal's name and description from its faction, office and serial.
 /obj/item/weapon/stamp/faction_seal/proc/update_seal_name()
 	if (is_cut())
 		name = "seal of [seal_faction] ([seal_office])"
@@ -92,6 +95,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 		return ""
 	return clean
 
+/// Returns the saved list of faction seals, creating it if needed.
 /obj/map_metadata/proc/faction_seal_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["seals"]))
@@ -99,11 +103,13 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	return S["seals"]
 
 // The faction's seal rows, or an empty list.
+/// Returns the seal rows of faction, or an empty list.
 /obj/map_metadata/proc/faction_seals(faction)
 	var/list/seals = faction_seal_state()
 	var/list/rows = seals[faction]
 	return islist(rows) ? rows : list()
 
+/// Returns the row for the faction's seal with serial, or null if invalid.
 /obj/map_metadata/proc/faction_seal_row(faction, serial)
 	var/list/rows = faction_seals(faction)
 	var/list/row = rows[serial]
@@ -112,6 +118,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	return row
 
 // Drops malformed rows (a damaged save is never trusted).
+/// Removes malformed faction seal entries from the saved state.
 /obj/map_metadata/proc/faction_seal_normalize()
 	var/list/seals = faction_seal_state()
 	for (var/faction in seals.Copy())
@@ -124,6 +131,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 				rows -= serial
 
 // Records a new seal and returns its serial, or null when the faction is full.
+/// Registers a new seal for office in faction. Returns the new serial, or null if invalid.
 /obj/map_metadata/proc/faction_seal_register(faction, office)
 	if (!istext(faction) || !length(faction) || faction == "none" || !length(office))
 		return null
@@ -145,6 +153,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	rows[serial] = list(office, recruitment_now(), 0, 0)
 	return serial
 
+/// Revokes the faction's seal with serial. Returns TRUE when it was revoked.
 /obj/map_metadata/proc/faction_seal_revoke(faction, serial)
 	var/list/row = faction_seal_row(faction, serial)
 	if (!row || row[3])
@@ -154,6 +163,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	return TRUE
 
 // Advances and returns the seal clock.
+/// Advances and returns the seal clock used to order seal events.
 /obj/map_metadata/proc/faction_seal_tick()
 	var/list/S = recruitment_state()
 	var/clock = S["seal_clock"]
@@ -163,6 +173,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	S["seal_clock"] = clock
 	return clock
 
+/// Renames a faction in the seal records and updates its existing seal items.
 /obj/map_metadata/proc/faction_seal_rename(old_name, new_name)
 	faction_rename_assoc_key(faction_seal_state(), old_name, new_name)
 	for (var/obj/item/weapon/stamp/faction_seal/S in faction_seal_items)
@@ -172,6 +183,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 
 // Who may cut and revoke seals for a faction: the leader, or an officer with
 // the seals power (faction_offices.dm).
+/// Returns TRUE when H is alive and allowed to manage the faction's seals.
 /obj/map_metadata/proc/can_manage_faction_seals(mob/living/human/H, faction)
 	return istype(H) && H.stat != DEAD && faction_power(H, faction, "seals")
 
@@ -201,6 +213,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	else if (!is_cut())
 		faction_seal_cut_prompt(user, faction)
 
+/// Asks user for an office name and cuts this seal for faction. Returns TRUE when cut.
 /obj/item/weapon/stamp/faction_seal/proc/faction_seal_cut_prompt(mob/living/human/user, faction)
 	var/office = faction_seal_office_clean(player_input(user, "Which office does this seal speak for? (e.g. Leader, Treasurer, Registrar)", "Cut a seal", "Leader", "text", null, FALSE))
 	if (!length(office))
@@ -220,6 +233,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	log_game("[key_name(user)] cut seal no. [serial] of [faction] ([office]).")
 	return TRUE
 
+/// Returns a text listing the seals cut by faction.
 /obj/item/weapon/stamp/faction_seal/proc/faction_seal_list_text(faction)
 	var/list/rows = map.faction_seals(faction)
 	if (!rows.len)
@@ -232,6 +246,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 		lines += "No. [serial]: [html_encode(row[1])], cut [faction_seal_date(row[2])][row[3] ? ", REVOKED [faction_seal_date(row[4])]" : ""]"
 	return jointext(lines, "<br>")
 
+/// Asks user which of the faction's seals to revoke, and revokes it.
 /obj/item/weapon/stamp/faction_seal/proc/faction_seal_revoke_prompt(mob/living/human/user, faction)
 	var/list/options = list()
 	var/list/rows = map.faction_seals(faction)

@@ -31,6 +31,7 @@
 
 // Why she cannot put to sea for another world yet, or null: her crew rest
 // after a landfall. Scouting wakes no world and needs no rest.
+/// Returns why the ship cannot yet put to sea after landfall, or null.
 /obj/structure/hull_tiller/proc/landfall_rest_refusal()
 	if (isnull(landfall_at) || world.time >= landfall_at + VOYAGE_LANDFALL_REST)
 		return null
@@ -136,6 +137,7 @@
 
 // ---------------------------------------------------------------- at the tiller
 
+/// Returns the conscious human crew with clients aboard the ship.
 /obj/structure/hull_tiller/proc/voyage_crew()
 	. = list()
 	var/datum/craft_body/built/B = body()
@@ -147,6 +149,7 @@
 
 // Why she cannot set out on a voyage now, or null. One sailor aboard and
 // awake is crew enough; she may carry as many as she holds.
+/// Returns why H cannot start a voyage now, or null when they can.
 /obj/structure/hull_tiller/proc/voyage_refusal(mob/living/human/H)
 	if (voyage)
 		return "She is already on a voyage."
@@ -168,6 +171,7 @@
 
 // The continents are reached by sailing off the map edge (ship_edge_crossing.dm);
 // a voyage is plotted at the chart station, to a land across the sea.
+/// Opens the voyage menu for H, or tells them why it is refused.
 /obj/structure/hull_tiller/proc/voyage_menu(mob/living/human/H)
 	var/reason = voyage_refusal(H)
 	if (reason)
@@ -177,6 +181,7 @@
 
 // Sets her on a voyage of minutes chart tiles' time. A course asks the world
 // directory for the land at once, so it can be opened while she sails.
+/// Sends the ship out on a voyage ordered by H toward the given place. Returns FALSE when refused.
 /obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label, route_seed = null, planned_tile_time = null, list/waters = null)
 	// Her crew's prompts slept: another of them may have sent her somewhere meanwhile.
 	var/reason = voyage ? "She is already on a voyage." : crossing_hold_refusal()
@@ -227,6 +232,7 @@
 
 // Why she cannot sail for the land at chart tile (x, y), or null: a faction's
 // island takes only those it lets land, and all aboard sail (island_access.dm).
+/// Returns why a voyage to x, y is refused because of island access, or null.
 /obj/structure/hull_tiller/proc/voyage_island_refusal(x, y)
 	var/island = island_access_claimant_at("[x],[y]")
 	if (!island)
@@ -246,6 +252,7 @@
 		.["data"] = list("route_seed" = route_seed)
 
 // The accounts of her crew aboard and awake: who sailed with her.
+/// Returns the account names of the voyage crew.
 /obj/structure/hull_tiller/proc/voyage_crew_accounts()
 	. = list()
 	for (var/mob/living/human/H in voyage_crew())
@@ -254,6 +261,7 @@
 
 // A course the directory never answered is asked again, with the same voyage:
 // the directory gives back the course it has, or plots it now, never a second.
+/// Confirms the voyage's course with the world chart when it is still unconfirmed.
 /obj/structure/hull_tiller/proc/voyage_confirm_course(list/mine, list/course)
 	if (!mine["unconfirmed"])
 		return
@@ -265,6 +273,7 @@
 		mine["unconfirmed"] = FALSE
 		world_chart_refresh()
 
+/// Returns the status text of the current voyage, empty when there is none.
 /obj/structure/hull_tiller/proc/voyage_status_text()
 	if (!voyage)
 		return ""
@@ -277,6 +286,7 @@
 		return "The [craft.name] is at sea[islist(W) ? " in [W["name"]]" : ""], bound for [voyage["label"]]: about [left] minute\s to go."
 	return voyage["kind"] == "course" ? "The [craft.name] stands off [voyage["label"]]. The coast is not yet in sight." : "The [craft.name] is coming back from [voyage["label"]]."
 
+/// Opens the voyage status menu for H.
 /obj/structure/hull_tiller/proc/voyage_status_menu(mob/living/human/H)
 	// Bound for a land that was asked to wake: she holds her course for it.
 	var/held = crossing_hold_text()
@@ -313,6 +323,7 @@
 
 // H turns her back. Null when she turned, else why not. Once word was sent
 // ahead for her (ship_crossing.dm) she holds her course instead.
+/// Turns the voyage back for H. Returns an error string when it is refused.
 /obj/structure/hull_tiller/proc/voyage_turn_back(mob/living/human/H)
 	if (!voyage || !craft)
 		return "She is not on a voyage."
@@ -327,6 +338,7 @@
 
 // Ends her voyage. What she was bound for on it ends too, unless a crossing is
 // still at work on it.
+/// Ends the voyage and tells the crew text.
 /obj/structure/hull_tiller/proc/end_voyage(text)
 	var/list/hold = crossing_hold
 	if (hold && !hold["busy"] && islist(voyage) && hold["voyage"] == voyage["id"])
@@ -338,6 +350,7 @@
 
 // Looks at the voyage every VOYAGE_TICK until she makes landfall, turns back
 // or is gone. Landfall may wait on a waking world, so the timer never waits.
+/// Runs one tick of the given voyage.
 /obj/structure/hull_tiller/proc/voyage_tick(list/mine)
 	set waitfor = FALSE
 	if (voyage != mine || QDELETED(src) || !craft)
@@ -368,6 +381,7 @@
 		addtimer(CALLBACK(src, PROC_REF(voyage_tick), mine), VOYAGE_TICK)
 
 // TRUE when her course was refused while she is still at sea: she turned back.
+/// Checks whether the course was refused by the world chart while under way. Returns TRUE when it was handled.
 /obj/structure/hull_tiller/proc/voyage_refused_under_way(list/mine)
 	if (world.time < mine["asked"])
 		return FALSE
@@ -385,6 +399,7 @@
 	return TRUE
 
 // A scouting voyage is home: what she saw goes on her owner's chart.
+/// Finishes a scouting voyage and reports the scouted spots to the world chart.
 /obj/structure/hull_tiller/proc/voyage_scouted(list/mine)
 	var/list/origin = voyage_origin()
 	var/list/asked = list(list(mine["x"], mine["y"]))
@@ -397,6 +412,7 @@
 	end_voyage(SPAN_NOTICE("The [craft.name] is back from [mine["label"]]. What her crew saw goes on your chart within a minute."))
 
 // TRUE when the voyage is over (she crossed or turned back); FALSE to wait.
+/// Handles the ship's landfall at the end of the voyage. Returns TRUE when handled.
 /obj/structure/hull_tiller/proc/voyage_landfall(list/mine)
 	world_chart_refresh()
 	var/list/courses = world_chart["courses"]

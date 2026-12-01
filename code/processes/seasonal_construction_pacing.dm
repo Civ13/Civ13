@@ -75,6 +75,7 @@
 	// Land exactly on the boundary, so a last season always ends at zero.
 	return seasonal_construction_health() - floor * design / span
 
+/// Returns TRUE when the construction has been ruined by decay. Returns FALSE by default.
 /obj/proc/seasonal_construction_ruined()
 	return FALSE
 

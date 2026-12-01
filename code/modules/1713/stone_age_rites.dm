@@ -21,6 +21,7 @@
 /obj/structure/religious/grave/var/mound_raised = FALSE
 /obj/structure/religious/grave/var/mound_for // the name of the dead
 
+/// Returns TRUE when the grave holds a body, remains or a coffin.
 /obj/structure/religious/grave/proc/holds_the_dead()
 	for (var/mob/living/L in contents)
 		return TRUE
@@ -30,6 +31,7 @@
 		return TRUE
 	return FALSE
 
+/// Gives the grave the look of a raised burial mound, if one has been raised.
 /obj/structure/religious/grave/proc/apply_mound_look()
 	if (!mound_raised)
 		return
@@ -48,6 +50,7 @@
 	if (!open && !mound_raised)
 		to_chat(user, "Heap [MOUND_DIRT] piles of dirt on it to raise a burial mound.")
 
+/// Heaps dirt item D onto the grave for user. Returns TRUE when it was used.
 /obj/structure/religious/grave/proc/add_mound_dirt(obj/item/weapon/barrier/D, mob/user, who)
 	if (open || mound_raised)
 		return FALSE
@@ -66,6 +69,7 @@
 	record_deed(user, "burial_mound", who ? "Raised a burial mound over [who]" : "Raised a burial mound")
 	return TRUE
 
+/// Levels a raised burial mound for user, turning it back into an ordinary grave. Returns FALSE if interrupted.
 /obj/structure/religious/grave/proc/level_mound(mob/user)
 	user.visible_message(SPAN_NOTICE("[user] starts levelling \the [src]."), SPAN_NOTICE("You start levelling \the [src]."))
 	if (!do_after(user, MOUND_LEVEL_TIME, src) || !mound_raised)
@@ -145,6 +149,7 @@
 	not_disassemblable = FALSE
 	layer = 2.9
 
+/// Returns the food dishes laid on the feast mat.
 /obj/structure/feast_mat/proc/dishes()
 	. = list()
 	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
@@ -167,6 +172,7 @@
 		return TRUE
 	return ..()
 
+/// Returns the conscious humans within feasting range of the mat.
 /obj/structure/feast_mat/proc/guests()
 	. = list()
 	for (var/mob/living/human/H in range(FEAST_RANGE, src))
@@ -195,6 +201,7 @@
 		return
 	hold_feast(user)
 
+/// Returns text explaining why a feast cannot be held yet, or null if it can.
 /obj/structure/feast_mat/proc/feast_refusal(mob/user)
 	var/list/people = guests()
 	var/n = length(dishes())
@@ -204,6 +211,7 @@
 		return "There is not enough food for everyone: lay out a dish for each of the [length(people)] people here."
 	return null
 
+/// Holds a feast hosted by host, using up the dishes and feeding the guests. Returns 0 if conditions are not met.
 /obj/structure/feast_mat/proc/hold_feast(mob/living/human/host, now = trap_now_minutes())
 	var/list/people = guests()
 	var/list/food = dishes()

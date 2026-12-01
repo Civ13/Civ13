@@ -2,6 +2,7 @@
 /obj/item/organ/external/set_dir()
 	return
 
+/// Rebuilds the limb's overlay icon, including those of its child limbs.
 /obj/item/organ/external/proc/compile_icon()
 	overlays.Cut()
 	 // This is a kludge, only one icon has more than one generation of children though.
@@ -11,6 +12,7 @@
 				overlays += child.mob_icon
 		overlays += organ.mob_icon
 
+/// Copies skin tone and colours from human_mob onto the limb when species match.
 /obj/item/organ/external/proc/sync_colour_to_human(var/mob/living/human/human_mob)
 	s_tone = null
 	s_col = null
@@ -110,6 +112,7 @@
 	dir = EAST
 	icon = mob_icon
 
+/// Updates and returns the limb's mob icon.
 /obj/item/organ/external/proc/get_icon()
 	update_icon()
 	return mob_icon

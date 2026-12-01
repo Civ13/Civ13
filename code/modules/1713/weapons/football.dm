@@ -92,6 +92,7 @@
 	else
 		..()
 
+/// Shows user the jersey design window.
 /obj/item/clothing/under/football/custom/proc/show_jersey_ui(mob/user)
 	var/dat = "<html><head>"
 	dat += "[common_browser_style]"
@@ -195,6 +196,7 @@
 		to_chat(user, "<span class='notice'>You must set at least the shirt and shorts colors.</span>")
 		show_jersey_ui(user)
 //for automatic assignement of colors, ie, roundstart
+/// Builds the colour overlays of the jersey from its shirt and shorts colours.
 /obj/item/clothing/under/football/custom/proc/apply_overlays()
 	if (shirt_color && shorts_color)
 		var/image/shirt = image("icon" = 'icons/obj/clothing/uniforms.dmi', "icon_state" = "football_custom_shirt")
@@ -225,6 +227,7 @@
 			overlays += shirt_hstripes
 		var/image/symbols = image("icon" = 'icons/obj/clothing/uniforms.dmi', "icon_state" = "football_custom_symbols")
 		overlays += symbols
+/// Sets the team name and the colours of the jersey from the given values, ignoring empty ones.
 /obj/item/clothing/under/football/custom/proc/assign_style(tname,tshorts_color,tshirt_color,tshorts_sides_color=null,tshirt_sleeves_color=null,tshirt_sides_color=null,tshirt_vstripes_color=null,tshirt_hstripes_color=null,c_player_number=0)
 	uncolored = FALSE
 	if (tshorts_color != "null" && tshorts_color != "" && tshorts_color != "0")
@@ -292,6 +295,7 @@
 
 	var/mob/living/human/owner = null
 	var/mob/living/human/last_owner = null
+/// Keeps the ball with its owner, matching their direction and place.
 /obj/item/football/proc/update_movement()
 	if (owner)
 		src.dir = owner.dir
@@ -331,6 +335,7 @@
 		..()
 		spawn(10)
 			assign()
+/// Hook for assigning the goal to a team. Does nothing by default.
 /obj/effect/step_trigger/goal/proc/assign()
 	return
 
@@ -399,6 +404,7 @@
 	var/obj/item/clothing/under/football/custom/CU = W
 	show_team_ui(mob, CU)
 
+/// Shows user the team window for the jersey CU.
 /obj/structure/submitter/proc/show_team_ui(mob/user, var/obj/item/clothing/under/football/custom/CU)
 	var/dat = {"<html><head>
 [common_browser_style]

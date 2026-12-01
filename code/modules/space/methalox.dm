@@ -81,6 +81,7 @@
 
 // Where the CO2 comes from: "air" on open Martian ground, the module's ledger
 // inside a habitat module, or null.
+/// Returns the carbon dioxide source for the plant: a module's air ledger, the barren air, or null.
 /obj/structure/reagent_dispensers/propellant_plant/methalox/proc/co2_source()
 	var/turf/T = get_turf(src)
 	if (!T)

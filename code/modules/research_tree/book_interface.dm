@@ -109,6 +109,7 @@
 
 // Extra fields for one node on the bench screen in book mode. cache carries
 // values that are the same for every node of one refresh.
+/// Builds the bench interface data for research node node_id for H, using cache.
 /obj/structure/research_bench/proc/book_node_ui(mob/living/human/H, node_id, list/cache)
 	var/list/out = list()
 	var/datum/research_node/N = get_research_node(node_id)
@@ -197,6 +198,7 @@
 
 // Whoever would push node_id forward at this bench right now, and how fast:
 // list(researcher, rate), or null. The same choice the research tick makes.
+/// Returns the researcher near the bench who works node_id fastest, or null.
 /obj/structure/research_bench/proc/book_working_researcher(node_id)
 	var/mob/living/human/researcher = null
 	var/best_rate = 0
@@ -211,6 +213,7 @@
 
 // What sets the pace right now, one line each, for the bench window. Each is
 // list(label, effect, 1 good / 0 holding the work back).
+/// Returns the list of factors affecting research pace, with labels and effects, for display.
 /obj/structure/research_bench/proc/book_pace_factors(datum/research_node/N, mob/living/human/researcher, lead_rate, supply, library)
 	var/list/factors = list()
 	var/tool = lead_tool_rate(researcher)
@@ -238,6 +241,7 @@
 
 // The "Currently researching" panel: progress, pace and a checklist of what
 // the work needs, each line marked met or not.
+/// Returns interface data for the bench's currently assigned research, or null.
 /obj/structure/research_bench/proc/book_assigned_ui(mob/living/human/H)
 	var/datum/research_node/N = assigned_node ? get_research_node(assigned_node) : null
 	if (!N)
@@ -299,6 +303,7 @@
 
 // One book on the bench: its chapters marked for the viewer, its unfinished
 // work, and how many of its chapters the other book lacks.
+/// Returns interface data for the book at index among the books on the bench.
 /obj/structure/research_bench/proc/book_row_ui(mob/living/human/H, list/books, index)
 	var/obj/item/weapon/book/B = books[index]
 	var/obj/item/weapon/book/other = books.len >= 2 ? books[index == 1 ? 2 : 1] : null
@@ -347,6 +352,7 @@
 // When the bench is idle (no subject, or its chapter is finished), start the
 // next queued subject this bench can work on. Subjects the research book
 // already holds are dropped; ones needing a better bench wait their turn.
+/// Assigns the next queued research to the bench. Returns TRUE when it advanced the queue.
 /obj/structure/research_bench/proc/book_advance_queue()
 	if (!length(research_queue))
 		return FALSE
@@ -372,6 +378,7 @@
 	studied_samples = null
 	return TRUE
 
+/// Adds node_id to the bench's research queue for H.
 /obj/structure/research_bench/proc/book_queue_node(mob/living/human/H, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || N.mode == RESEARCH_MODE_BOOK)
@@ -395,6 +402,7 @@
 	to_chat(H, SPAN_NOTICE("Queued <b>[N.name]</b>. The bench moves on to it when the current chapter is finished."))
 	book_advance_queue()
 
+/// Removes node_id from the bench's research queue.
 /obj/structure/research_bench/proc/book_unqueue_node(mob/living/human/H, node_id)
 	var/list/q = queue_list()
 	if (!(node_id in q))
@@ -402,6 +410,7 @@
 	q -= node_id
 	set_queue(q)
 
+/// Stops the bench's current research, keeping the work already written.
 /obj/structure/research_bench/proc/book_stop_research(mob/living/human/H)
 	if (!assigned_node)
 		return
@@ -414,6 +423,7 @@
 // One-click chapter actions at the bench
 // ------------------------------------------------------------
 
+/// Starts H studying the book chapter on node_id. Returns TRUE when started.
 /obj/structure/research_bench/proc/book_study_node(mob/living/human/H, node_id)
 	for (var/obj/item/weapon/book/B in placed_books())
 		if (B.has_research_chapter(node_id))
@@ -422,6 +432,7 @@
 	return FALSE
 
 // The pair of books to copy node_id between: list(source, dest), or null.
+/// Returns the pair of source and destination books for copying node_id, or null.
 /obj/structure/research_bench/proc/book_copy_pair(node_id)
 	var/list/books = placed_books()
 	if (books.len < 2)
@@ -434,6 +445,7 @@
 		return list(B, A)
 	return null
 
+/// Copies the chapter on node_id between the books on the bench for H. Returns TRUE when started.
 /obj/structure/research_bench/proc/book_copy_node(mob/living/human/H, node_id)
 	var/list/pair = book_copy_pair(node_id)
 	if (!pair)
@@ -443,6 +455,7 @@
 
 // Copy every chapter the other book lacks, one after another, for as long as
 // the scribe has blank sheets and stamina. Moving away stops it.
+/// Copies all chapters from the book at source_index to the other book for H. Returns the number copied.
 /obj/structure/research_bench/proc/book_copy_all(mob/living/human/H, source_index)
 	var/list/books = placed_books()
 	if (books.len < 2 || (source_index != 1 && source_index != 2))
@@ -464,6 +477,7 @@
 	return copied
 
 // Write a chapter the scholar knows straight into a book on the bench.
+/// Writes down what H knows about node_id into a book on the bench. Returns TRUE when started.
 /obj/structure/research_bench/proc/book_write_node(mob/living/human/H, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !H.knows_recipe_node(node_id))
@@ -506,6 +520,7 @@
 /var/global/datum/topic_state/research_book/research_book_state = new()
 
 // The menu and its action share these non-mutating hand checks.
+/// Returns a text explaining what H must do with their hands to write, or null if ready.
 /obj/item/weapon/book/proc/research_book_write_hands_problem(mob/living/human/H)
 	if (!H.l_hand || !H.r_hand)
 		return null
@@ -515,6 +530,7 @@
 		return "Free the hand opposite your pen, or hold a blank sheet in it."
 	return null
 
+/// Returns the interface data of the book for H, including cipher and language notes.
 /obj/item/weapon/book/proc/research_book_ui_data(mob/living/human/H)
 	var/list/data = list()
 	data["name"] = "[name]"

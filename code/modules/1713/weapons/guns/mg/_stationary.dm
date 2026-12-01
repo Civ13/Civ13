@@ -136,12 +136,14 @@
 		to_chat(user, SPAN_WARNING("You're too far from the handles."))
 		return
 
+/// Sets the layer of the gun from the way it faces.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/update_layer()
 	if(dir == NORTH)
 		layer = OBJ_LAYER + 0.1
 	else
 		layer = FLY_LAYER
 
+/// Returns whether user may fire at A given the way the gun faces.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/check_direction(mob/user, atom/A)
 	if (user.buckled)
 		return TRUE
@@ -155,6 +157,7 @@
 
 	return TRUE
 
+/// Hook for turning the gun towards A for user. Does nothing now.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/rotate_to(mob/user, atom/A)
 	/*
 	var/shot_dir = get_carginal_dir(src, A)
@@ -168,6 +171,7 @@
 	*/
 	return
 
+/// Shifts the pixel offset of user to stand behind the gun according to the way it faces.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/update_pixels(mob/user as mob)
 	if(user.buckled)
 		return
@@ -183,6 +187,7 @@
 		diff_y = 16 + user_old_y
 	animate(user, pixel_x=diff_x, pixel_y=diff_y, 4, 1)
 
+/// Has user take hold of the gun, facing the way it faces and standing on its tile.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/started_using(mob/user as mob, var/need_message = TRUE)
 	if(user.buckled)
 		return
@@ -216,6 +221,7 @@
 			used_by_mob = user
 			break
 
+/// Has user let go of the gun and restores their pixel offset and the scope action.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/stopped_using(mob/user as mob, var/need_message = TRUE)
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] releases \the [src]."), SPAN_NOTICE("You release \the [src]."))
@@ -267,9 +273,11 @@
 /obj/item/weapon/gun/projectile/automatic/stationary/MouseDrop_T(mob/target, mob/user)
 	return
 
+/// Returns FALSE: the gun cannot be climbed.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/can_climb(var/mob/living/user, post_climb_check=0)
 	return FALSE
 
+/// Returns the dense object crowding the gun's turf, or FALSE when it is not crowded.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/turf_is_crowded()
 	var/turf/T = get_turf(src)
 	if (!T || !istype(T))
@@ -284,6 +292,7 @@
 			return O
 	return FALSE
 
+/// Has user climb over the gun when climbing is allowed.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/do_climb(var/mob/living/user)
 	if (!can_climb(user))
 		return
@@ -332,6 +341,7 @@
 		user.visible_message(SPAN_WARNING("[user] climbs onto \the [src]!"))
 	climbers -= user
 
+/// Returns TRUE when user can physically interact with the gun.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/can_touch(var/mob/user)
 	return can_physically_interact(user)
 

@@ -38,6 +38,7 @@
 	icon_state = stowed() ? "davit_boat" : "davit"
 
 // The boat stowed in the davits, or null.
+/// Returns the small boat stowed in the davit, or null.
 /obj/structure/lifeboat_davit/proc/stowed()
 	for (var/obj/structure/vehicle/V in contents)
 		if (boathouse_is_small_boat(V))
@@ -45,10 +46,12 @@
 	return null
 
 // The water below the davits, over her side.
+/// Returns the turf the davit hangs its boat over.
 /obj/structure/lifeboat_davit/proc/water_below()
 	return get_step(src, dir)
 
 // Why she cannot work her davits now, or null.
+/// Returns why the ship prevents working the davit now, or null when it is fine.
 /obj/structure/lifeboat_davit/proc/ship_refusal()
 	if (busy)
 		return "The falls are already being worked."
@@ -58,6 +61,7 @@
 	return null
 
 // Why boat V cannot be hoisted now, or null.
+/// Returns why boat V cannot be hoisted into the davit, or null when it can.
 /obj/structure/lifeboat_davit/proc/hoist_refusal(obj/structure/vehicle/V)
 	. = ship_refusal()
 	if (.)
@@ -79,6 +83,7 @@
 	return null
 
 // Why the stowed boat cannot be lowered now, or null.
+/// Returns why the stowed boat cannot be lowered, or null when it can.
 /obj/structure/lifeboat_davit/proc/lower_refusal()
 	. = ship_refusal()
 	if (.)
@@ -93,6 +98,7 @@
 			return "\The [M] is in the way below \the [src]."
 	return null
 
+/// Hoists boat V into the davit, with H doing the work if given. Returns TRUE on success.
 /obj/structure/lifeboat_davit/proc/hoist(obj/structure/vehicle/V, mob/living/human/H = null)
 	var/why = hoist_refusal(V)
 	if (why)
@@ -117,6 +123,7 @@
 		log_game("[key_name(H)] hoisted [V] into davits at [x],[y],[z].")
 	return TRUE
 
+/// Lowers the stowed boat into the water, with H doing the work if given. Returns the boat or null.
 /obj/structure/lifeboat_davit/proc/lower(mob/living/human/H = null)
 	var/why = lower_refusal()
 	if (why)

@@ -81,6 +81,7 @@
 	set_dir(turn(dir, -90))
 	siege_rotated()
 
+/// Hook called when the siege engine is rotated. Does nothing by default.
 /obj/structure/siege_engine/proc/siege_rotated()
 	return
 
@@ -93,6 +94,7 @@
 	var/tmp/swinging = FALSE
 
 // Able hands beside the ram, up to RAM_MAX_CREW.
+/// Returns the number of able humans next to the ram who can work it.
 /obj/structure/siege_engine/ram/proc/crew()
 	. = 0
 	for (var/mob/living/human/H in range(1, src))
@@ -102,6 +104,7 @@
 		if (. >= RAM_MAX_CREW)
 			return
 
+/// Returns the siege wall in front of the ram, if any.
 /obj/structure/siege_engine/ram/proc/target()
 	return siege_wall_at(get_step(src, dir))
 
@@ -126,6 +129,7 @@
 	swing(T)
 
 // One blow against T. Returns the damage done.
+/// Swings the ram at T, hitting harder with more crew.
 /obj/structure/siege_engine/ram/proc/swing(atom/T)
 	var/n = max(1, crew())
 	var/damage = RAM_BLOW * n
@@ -184,6 +188,7 @@
 	return ..()
 
 // The tile a bolt is aimed at.
+/// Returns the turf the ballista is aimed at along its facing.
 /obj/structure/siege_engine/ballista/proc/aim_turf()
 	var/turf/T = get_turf(src)
 	for (var/i in 1 to BALLISTA_RANGE)
@@ -214,6 +219,7 @@
 		return
 	loose(user)
 
+/// Looses the ballista's bolt at its aimed turf for user. Returns TRUE when fired.
 /obj/structure/siege_engine/ballista/proc/loose(mob/user)
 	var/turf/target = aim_turf()
 	if (!target || target == get_turf(src))
@@ -245,6 +251,7 @@
 /obj/structure/siege_engine/tower/update_icon()
 	icon_state = bridge ? "siege_tower_bridge" : "siege_tower"
 
+/// Lowers or raises the tower's bridge according to state.
 /obj/structure/siege_engine/tower/proc/set_bridge(state)
 	if (bridge == state)
 		return
@@ -260,10 +267,12 @@
 	set_bridge(FALSE)
 
 // The wall the bridge rests on, or null.
+/// Returns the siege wall in front of the tower, if any.
 /obj/structure/siege_engine/tower/proc/wall()
 	return siege_wall_at(get_step(src, dir))
 
 // Where a man crossing lands: the first clear tile beyond the wall.
+/// Returns the clear turf beyond the wall where the tower's bridge lands, or null.
 /obj/structure/siege_engine/tower/proc/landing()
 	var/turf/W = get_step(src, dir)
 	if (!W)
@@ -301,6 +310,7 @@
 	cross(user)
 
 // Climb the tower and cross the bridge over the wall. Returns TRUE on landing.
+/// Lets user cross the tower's bridge onto the wall. Returns TRUE when they crossed.
 /obj/structure/siege_engine/tower/proc/cross(mob/living/human/user, skip_wait = FALSE)
 	var/turf/L = landing()
 	if (!L)
@@ -348,10 +358,12 @@
 	..()
 	update_state()
 
+/// Updates the gate's density and icon from whether it is open.
 /obj/structure/castle_gate/proc/update_state()
 	density = !open
 	icon_state = open ? open_state : closed_state
 
+/// Opens or closes the gate according to state. Returns FALSE when nothing changed.
 /obj/structure/castle_gate/proc/set_open(state)
 	if (open == state || moving)
 		return FALSE
@@ -422,6 +434,7 @@
 	los_invalidate(src, TRUE)
 
 // Lowered across water, men walk over it dry-shod.
+/// Returns TRUE when the drawbridge is open and lies over water.
 /obj/structure/castle_gate/drawbridge/proc/spans_water()
 	return open && istype(get_turf(src), /turf/floor/beach/water)
 
@@ -437,6 +450,7 @@
 	var/tmp/busy = FALSE
 
 // Gates within two tiles, and every section of a wide portcullis they belong to.
+/// Returns the list of gates near the winch that it controls.
 /obj/structure/castle_winch/proc/gates()
 	. = list()
 	for (var/obj/structure/castle_gate/G in range(2, src))
@@ -482,6 +496,7 @@
 	work(raise)
 
 // Raise (open) or drop (shut) every gate on this winch.
+/// Works the winch, raising or lowering the gates it controls.
 /obj/structure/castle_winch/proc/work(raise)
 	var/list/targets = gates()
 	for (var/obj/structure/castle_gate/G in targets)
@@ -520,6 +535,7 @@
 	return ..()
 
 // The tile below shows through the hole, darkened like open air (open_air_view.dm).
+/// Shows the view of the level below through the murder hole.
 /obj/structure/murder_hole/proc/show_below()
 	if (below_view || QDELETED(src))
 		return
@@ -538,6 +554,7 @@
 
 // The tile under the hole: the level below on a multi-level castle,
 // otherwise the gateway tile in front of it (the way it faces).
+/// Returns the turf below the murder hole where things dropped land, or null.
 /obj/structure/murder_hole/proc/drop_turf()
 	var/turf/T = get_turf(src)
 	if (!T)

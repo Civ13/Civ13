@@ -11,6 +11,7 @@
 	var/pipe_fitting_direction = null
 
 // Find a pipe at the recorded fitting, or look around for a new fitting.
+/// Returns the pipe next to the barrel that it can connect to, or null.
 /obj/item/weapon/reagent_containers/glass/barrel/modern/proc/pipe_beside()
 	if (!isturf(loc))
 		return null
@@ -31,6 +32,7 @@
 				return P
 	return null
 
+/// Detaches the barrel from its pipe, telling user.
 /obj/item/weapon/reagent_containers/glass/barrel/modern/proc/pipe_disconnect(mob/user)
 	if (!pipe_connected)
 		return

@@ -465,12 +465,21 @@ var/global/list/region_travel_generic_defaults = list()
 		if(!I.reagents && volume > 0)
 			I.create_reagents(volume)
 		if(I.reagents)
-			I.reagents.clear_reagents()
-			if(I.reagents.maximum_volume < volume)
-				I.reagents.maximum_volume = volume
+			// Emptied before the recorded reagents go back in, an item that
+			// throws itself away when empty (a salt pile, a flour sack) must
+			// not see it: the holder is detached while it is refilled.
+			var/datum/reagents/holder = I.reagents
+			var/atom/owner = holder.my_atom
+			holder.my_atom = null
+			holder.clear_reagents()
+			if(holder.maximum_volume < volume)
+				holder.maximum_volume = volume
 			for(var/list/pair in held)
 				if(pair[2] > 0)
-					I.reagents.add_reagent(pair[1], pair[2], safety = TRUE)
+					holder.add_reagent(pair[1], pair[2], safety = TRUE)
+			holder.my_atom = owner
+			if(owner && holder.total_volume > 0)
+				owner.on_reagent_change()
 	for(var/key in R["p"])
 		if(parent && region_travel_generic_link_ok(I, key) && (isnull(I.vars[key]) || isdatum(I.vars[key])))
 			try

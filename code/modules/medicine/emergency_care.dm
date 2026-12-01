@@ -41,6 +41,7 @@
 		line += " It is tagged [H.triage_tag]."
 	return line
 
+/// Renames the bag after the blood type or saline it holds.
 /obj/item/weapon/reagent_containers/blood/proc/update_blood_label()
 	var/datum/reagent/blood/B = reagents ? locate() in reagents.reagent_list : null
 	if (B && islist(B.data) && B.data["blood_type"])

@@ -348,13 +348,16 @@
 
 // ---- The sheet ----
 
+/// Returns the rail plan stored on this draught sheet, or null.
 /obj/item/ship_draught/proc/rail_plan()
 	return draught_code && design_code_kind(draught_code) == "RAIL" ? rail_plan_from_code(draught_code) : null
 
+/// Stores rail plan D on this draught sheet and renames it.
 /obj/item/ship_draught/proc/take_rail(datum/rail_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "rail plan ([D.name])" : initial(name)
 
+/// Shows H the rail sheet menu for plan D.
 /obj/item/ship_draught/proc/rail_sheet_menu(mob/living/human/H, datum/rail_plan/D)
 	var/pegged = peg_z && length(peg_set)
 	var/list/options = list("Draw on the sheet", "Peg it out on the ground")
@@ -419,6 +422,7 @@
 			result["blocked"]++
 	return result
 
+/// Returns text describing how much of the pegged rail line is laid.
 /obj/item/ship_draught/proc/rail_pegs_text()
 	if (!peg_z || !length(peg_set))
 		return ""
@@ -427,6 +431,7 @@
 		return "It is pegged out, and every tile of its track is laid."
 	return "It is pegged out: [pegs] peg\s still stand along the line."
 
+/// Shows H the menu for pegging rail plan D out on the ground.
 /obj/item/ship_draught/proc/rail_peg_menu(mob/living/human/H, datum/rail_plan/D)
 	if (sketch_refused(H))
 		return

@@ -52,6 +52,7 @@
 /obj/structure/deck_hatch/ex_act(severity)
 	return
 
+/// Returns the deck module node this hatch belongs to, or null.
 /obj/structure/deck_hatch/proc/core()
 	var/turf/T = locate(x - 1, y + 1, z)
 	var/obj/structure/habitat_core/node/N = T ? locate() in T : null
@@ -59,12 +60,14 @@
 
 // The deck hatch of the node at the same spot on the deck in direction
 // ("up" or "down"), or null.
+/// Returns the hatch on the deck above or below in direction, or null.
 /obj/structure/deck_hatch/proc/partner(direction)
 	var/level = orbit_plane_link(z, direction)
 	var/turf/T = level ? locate(x, y, level) : null
 	var/obj/structure/deck_hatch/H = T ? locate() in T : null
 	return (H && !QDELETED(H) && H.core()) ? H : null
 
+/// Returns a map of directions to the linked hatches above and below.
 /obj/structure/deck_hatch/proc/partners()
 	var/list/found = list()
 	for (var/direction in list("up", "down"))
@@ -104,6 +107,7 @@
 	climb(user, choice == "Climb up" ? "up" : "down")
 
 // Moves user through the shaft. Returns null or a reason.
+/// Has user climb up or down through the hatch in direction. Returns a message when it fails.
 /obj/structure/deck_hatch/proc/climb(mob/living/human/user, direction)
 	var/obj/structure/deck_hatch/H = partner(direction)
 	if (!open || !H || !H.open)
@@ -132,12 +136,14 @@
 
 // ---------------------------------------------------------------- node air
 
+/// Returns the deck hatch belonging to this node, or null.
 /obj/structure/habitat_core/node/proc/deck_hatch()
 	var/turf/T = locate(x + 1, y - 1, z)
 	var/obj/structure/deck_hatch/H = T ? locate() in T : null
 	return (H && !QDELETED(H)) ? H : null
 
 // Nodes on other decks behind open deck hatches on both sides.
+/// Returns the nodes on other decks joined to this one through open deck hatches.
 /obj/structure/habitat_core/node/proc/deck_neighbours()
 	var/list/found = list()
 	var/obj/structure/deck_hatch/H = deck_hatch()

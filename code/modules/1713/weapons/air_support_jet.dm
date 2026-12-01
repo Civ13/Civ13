@@ -83,6 +83,7 @@
 
 // Works out where the jet starts and how long it flies. A start point beyond
 // the map edge becomes a later launch from the edge, so the timing holds.
+/// Plans the flight of the jet towards target heading in heading with the icon state, working out its start and number of steps.
 /obj/effect/air_support_jet/proc/plan(turf/target, heading, state, release_in)
 	icon_state = state
 	dir = heading
@@ -112,6 +113,7 @@
 		room = min(room, T.y - 1)
 	return max(room, 0)
 
+/// Puts the jet at its start turf and begins its flight, with a shadow.
 /obj/effect/air_support_jet/proc/launch()
 	launch_timer = null
 	if (QDELETED(src) || !start_turf)
@@ -123,6 +125,7 @@
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(fly)), AIR_SUPPORT_JET_STEP_TIME, TIMER_LOOP | TIMER_STOPPABLE)
 
 // One step: move a few tiles and draw it as one smooth slide.
+/// Moves the jet one step along its flight and removes it when the flight is over.
 /obj/effect/air_support_jet/proc/fly()
 	if (QDELETED(src))
 		return

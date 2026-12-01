@@ -25,10 +25,12 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 	// Work time against the times in lathe_parts.
 	var/turn_speed = 1
 
+/// Returns the materials this lathe can cut.
 /obj/structure/workshop_machine/lathe/proc/lathe_materials()
 	return pole_lathe_materials
 
 // Why this lathe cannot make this part type of this material, or null.
+/// Returns the reason this lathe cannot turn part_type from material_name, or null.
 /obj/structure/workshop_machine/lathe/proc/turn_refusal(part_type, material_name)
 	if (!(material_name in lathe_materials()))
 		return "\the [src] cannot cut [material_name]"
@@ -41,11 +43,13 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 		return "that is not turned on a lathe"
 	return machine_part_refusal(part_type, material_name)
 
+/// Returns the reason H lacks the tool needed to work the lathe, or null.
 /obj/structure/workshop_machine/lathe/proc/tool_refusal(mob/living/human/H)
 	if (needs_chisel && !craft_need_tool(H, "chisel", craft_need_candidates(H)))
 		return "You need a chisel (held, worn or at your feet) to work \the [src]."
 	return null
 
+/// Returns the part choices H may turn from material_name, keyed by menu text.
 /obj/structure/workshop_machine/lathe/proc/turn_choices(mob/living/human/H, material_name)
 	var/list/choices = list()
 	for (var/label in lathe_parts)
@@ -56,6 +60,7 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 	return choices
 
 // The worker still stands at the fastened lathe and can still use it.
+/// Returns TRUE when H is next to the lathe, holding item I, and able to work it.
 /obj/structure/workshop_machine/lathe/proc/turner_ready(mob/living/human/H, obj/item/I)
 	return !QDELETED(src) && anchored && istype(H) && !QDELETED(I) && I.loc == H && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && crafting_recipe_allowed(H, "[type]")
 
@@ -89,6 +94,7 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 	turn_part(H, S, choices[picked])
 
 // Turn one precise part from stock. Returns the part, or null.
+/// Has H turn the part label from stack S on the lathe. Returns the part made, or null.
 /obj/structure/workshop_machine/lathe/proc/turn_part(mob/living/human/H, obj/item/stack/material/S, label)
 	var/list/row = lathe_parts[label]
 	if (busy || !row || !turner_ready(H, S))
@@ -118,6 +124,7 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 	return made
 
 // Cut a rough part true. Returns TRUE when it became precise.
+/// Has H true machine part P on the lathe, making it precise. Returns TRUE on success.
 /obj/structure/workshop_machine/lathe/proc/true_part(mob/living/human/H, obj/item/machine_part/P)
 	if (busy || !turner_ready(H, P))
 		return FALSE

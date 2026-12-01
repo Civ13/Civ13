@@ -62,11 +62,13 @@
 /obj/effect/boathouse_pile/craft_left_behind()
 	return TRUE
 
+/// Deletes the boathouse's pile markers.
 /obj/structure/boathouse/proc/clear_piles()
 	for (var/obj/effect/boathouse_pile/P in piles)
 		qdel(P)
 	piles = list()
 
+/// Places pile markers at the corners of the slip.
 /obj/structure/boathouse/proc/place_piles()
 	clear_piles()
 	if (!isturf(loc))
@@ -110,6 +112,7 @@
 	var/off_y = 0
 
 // The boat's axis or small boat, found in the holders (no saved references).
+/// Returns the boat held in this stored record, or null if there is none.
 /obj/structure/boathouse_stored/proc/boat()
 	// An axis stands on its tile or rides inside one of its frames.
 	for (var/obj/structure/boathouse_stored_tile/H in contents)
@@ -124,6 +127,7 @@
 				return V
 	return null
 
+/// Removes the stored boat from the global ship and submarine lists.
 /obj/structure/boathouse_stored/proc/forget_axis()
 	var/obj/structure/vehicleparts/axis/A = boat()
 	if (!istype(A))
@@ -132,6 +136,7 @@
 	if (istype(A, /obj/structure/vehicleparts/axis/ship/submarine))
 		player_submarines -= A
 
+/// Returns the stored tile holders in this record.
 /obj/structure/boathouse_stored/proc/tiles()
 	. = list()
 	for (var/obj/structure/boathouse_stored_tile/H in contents)
@@ -139,12 +144,15 @@
 
 // ---- The slip ----
 
+/// Returns 1 or -1 for which way the slip extends in x.
 /obj/structure/boathouse/proc/slip_x()
 	return (slip_dir & EAST) ? 1 : -1
 
+/// Returns 1 or -1 for which way the slip extends in y.
 /obj/structure/boathouse/proc/slip_y()
 	return (slip_dir & NORTH) ? 1 : -1
 
+/// Returns the turfs that make up the boathouse slip.
 /obj/structure/boathouse/proc/slip()
 	. = list()
 	if (!isturf(loc))
@@ -155,11 +163,13 @@
 			if (T)
 				. += T
 
+/// Returns the boats stored in the boathouse.
 /obj/structure/boathouse/proc/stored_boats()
 	. = list()
 	for (var/obj/structure/boathouse_stored/B in contents)
 		. += B
 
+/// Returns the names of the boats stored in the boathouse.
 /obj/structure/boathouse/proc/stored_names()
 	. = list()
 	for (var/obj/structure/boathouse_stored/B in stored_boats())
@@ -189,6 +199,7 @@
 	return M.name
 
 // The boats lying wholly in the slip: modular axes and small boats.
+/// Returns the boats lying wholly in the slip.
 /obj/structure/boathouse/proc/boats_in_slip()
 	. = list()
 	var/list/cells = slip()
@@ -220,6 +231,7 @@
 				. += V
 
 // Why this boat cannot be put away now, in plain words, or null.
+/// Returns the reason the boat cannot be stored by H, or null if it can.
 /obj/structure/boathouse/proc/store_problem(atom/movable/boat, mob/living/human/H)
 	if (stored_boats().len >= capacity)
 		return "\The [src] is full: it holds [capacity] boats."
@@ -253,6 +265,7 @@
 	return null
 
 // The holder tile for dx, dy in a stored boat, made when first needed.
+/// Returns the stored tile holder at offset dx, dy, creating it if needed.
 /obj/structure/boathouse_stored/proc/tile_at(dx, dy)
 	for (var/obj/structure/boathouse_stored_tile/old in contents)
 		if (old.off_x == dx && old.off_y == dy)
@@ -263,6 +276,7 @@
 	return H
 
 // Packs the boat into a holder inside the office. Returns the holder or null.
+/// Stores the boat in the boathouse, moving its parts into a stored record.
 /obj/structure/boathouse/proc/store_boat(atom/movable/boat)
 	var/obj/structure/boathouse_stored/B = new(src)
 	B.boat_name = boathouse_boat_name(boat)
@@ -293,6 +307,7 @@
 	return B
 
 // Why the stored boat cannot come out now, or null.
+/// Returns the reason stored boat B cannot be brought out into the slip, or null if it can.
 /obj/structure/boathouse/proc/retrieve_problem(obj/structure/boathouse_stored/B)
 	for (var/obj/structure/boathouse_stored_tile/H in B.tiles())
 		var/turf/T = locate(x + H.off_x, y + H.off_y, z)
@@ -312,6 +327,7 @@
 	return null
 
 // Puts every piece back on the slip. Returns the axis or small boat.
+/// Brings stored boat B out into the slip. Returns null if it cannot be retrieved.
 /obj/structure/boathouse/proc/retrieve_boat(obj/structure/boathouse_stored/B)
 	if (retrieve_problem(B))
 		return null

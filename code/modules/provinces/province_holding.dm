@@ -33,6 +33,7 @@
 #define PROVINCE_STATION_RESIDENTS 3
 #define PROVINCE_PREVIEW_DAYS 21
 
+/// Returns the saved list of province holders, creating it if needed.
 /obj/map_metadata/proc/province_holders()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_holders"]))
@@ -40,6 +41,7 @@
 	return S["province_holders"]
 
 // The realtime station rules start here; set the first time stake is counted.
+/// Returns the real time from which province rules apply, setting it after the preview period on first use.
 /obj/map_metadata/proc/province_rules_from()
 	var/list/S = recruitment_state()
 	if (!isnum(S["province_rules_from"]))

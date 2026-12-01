@@ -29,15 +29,19 @@ var/global/list/active_node_lesson_stations = list()
 	stop_node_lesson(FALSE)
 	return ..()
 
+/// Returns TRUE when receiver R can currently hear this station's recipe lesson broadcast.
 /obj/structure/telecom/station/proc/node_receiver_available(obj/structure/telecom/R)
 	return R && !QDELETED(R) && (R.type in list(/obj/structure/telecom, /obj/structure/telecom/tv)) && R.television == television && R.frequency == frequency && R.z == z && get_dist(R, src) <= 60 && R.operational()
 
+/// Returns TRUE when H can learn node_id from a lesson heard through receiver R.
 /obj/structure/telecom/station/proc/node_listener_eligible(mob/living/human/H, obj/structure/telecom/R, node_id)
 	return H && !QDELETED(H) && H.node_lesson_active() && !H.knows_recipe_node(node_id) && H.can_learn_recipe_node(node_id) && !(H.sdisabilities & DEAF) && !H.ear_deaf && !H.find_trait("Deaf") && node_receiver_available(R) && (H in view(3, R))
 
+/// Returns TRUE when H is the presenter and may teach node_id from this station.
 /obj/structure/telecom/station/proc/node_teacher_eligible(mob/living/human/H, node_id)
 	return H && H == presenter && can_present(H) && H.node_lesson_active() && H.knows_recipe_node(node_id) && H.can_learn_recipe_node(node_id) && operational() && has_antenna()
 
+/// Stops H presenting at this station and ends any lesson. Returns TRUE when H was the presenter.
 /obj/structure/telecom/station/proc/stop_presenting(mob/living/human/H)
 	if (H != presenter) return FALSE
 	stop_node_lesson()
@@ -46,6 +50,7 @@ var/global/list/active_node_lesson_stations = list()
 
 // Explicit controls invalidate attendance immediately, even if toggled back
 // before the next one-second sample. Physical eligibility is sampled below.
+/// Ends recipe lessons that this receiver was carrying, telling its listeners they were interrupted.
 /obj/structure/telecom/proc/interrupt_node_reception()
 	for (var/obj/structure/telecom/station/S in active_node_lesson_stations.Copy())
 		if (S == src)
@@ -58,6 +63,7 @@ var/global/list/active_node_lesson_stations = list()
 					to_chat(listener, SPAN_WARNING("The receiver change interrupted your recipe lesson."))
 		if (!S.node_lesson_listeners.len) S.stop_node_lesson()
 
+/// Asks the presenter H which known recipe group to teach, then starts that lesson. Returns FALSE when it cannot start.
 /obj/structure/telecom/station/proc/prompt_node_lesson(mob/living/human/H)
 	if (!map || !map.recipe_knowledge_enabled() || !can_present(H) || H != presenter)
 		to_chat(H, SPAN_WARNING("Present live at this station before starting a recipe lesson."))
@@ -72,6 +78,7 @@ var/global/list/active_node_lesson_stations = list()
 	if (!choice) return FALSE
 	return start_node_lesson(H, options[choice])
 
+/// Starts a recipe lesson on node_id for H and gathers eligible listeners near receivers. Returns FALSE when it cannot start.
 /obj/structure/telecom/station/proc/start_node_lesson(mob/living/human/H, node_id)
 	if (node_lesson_id || active_node_lesson_stations.len >= NODE_LESSON_MAX_STATIONS || node_lesson_time() < node_lesson_cooldown_until || !node_teacher_eligible(H, node_id))
 		return FALSE
@@ -98,6 +105,7 @@ var/global/list/active_node_lesson_stations = list()
 	civ_relay_log_line("NODE LESSON", "[key_name(H)] at [broadcast_label()]: started [node_id] for [audience.len] listeners")
 	return TRUE
 
+/// Ends the current recipe lesson, starts its cooldown and optionally tells listeners it ended early.
 /obj/structure/telecom/station/proc/stop_node_lesson(announce = TRUE)
 	active_node_lesson_stations -= src
 	if (node_lesson_id)
@@ -111,6 +119,7 @@ var/global/list/active_node_lesson_stations = list()
 	node_lesson_progress = 0
 	node_lesson_last_tick = 0
 
+/// Advances the running recipe lesson, crediting attendance to eligible listeners and ending it when done or invalid.
 /obj/structure/telecom/station/proc/tick_node_lesson()
 	if (!node_lesson_id) return
 	var/now = node_lesson_time()

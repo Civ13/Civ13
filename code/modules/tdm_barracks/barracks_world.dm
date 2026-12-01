@@ -288,6 +288,7 @@
 	..()
 	watch()
 
+/// Watches the spawned object and respawns it after a delay when it goes missing or moves.
 /obj/effect/landmark/barracks_respawner/proc/watch()
 	set waitfor = FALSE
 	sleep(10)

@@ -161,6 +161,33 @@ var/global/gun_probe_checks = 0
 	arrived.load_ammo(M, H)
 	gun_assert(arrived.ammo_magazine == M && M.loc == arrived, "the arrived pistol reloads with a filled pistol magazine")
 
+// A gunsmithed rifle keeps its fire modes and the selected one after region
+// travel, which cannot carry them, and a travelled pistol can still fire.
+/proc/gun_probe_travelled_rifle()
+	var/obj/item/weapon/gun/projectile/custom/R = new(locate(1, 1, 1))
+	R.name = "Probe Rifle"
+	R.stock_type = "Steel Stock"
+	R.receiver_type = "Triple Selective Fire"
+	R.feeding_type = "External Magazine"
+	R.barrel_type = "Carbine Barrel"
+	R.caliber = "a556x45"
+	R.ammo_type = /obj/item/ammo_casing/a556x45
+	R.step = 4
+	R.finish()
+	gun_assert(R.firemodes.len == 3, "a finished selective-fire rifle has three fire modes")
+	R.switch_firemodes()
+	R.switch_firemodes()
+	gun_assert(R.sel_mode == 3 && R.full_auto, "the rifle is set to automatic")
+	var/obj/item/weapon/gun/projectile/custom/arrived = region_travel_make_generic(region_travel_generic_kind(R), locate(4, 4, 1))
+	gun_assert(istype(arrived) && arrived.firemodes.len == 3, "the arrived rifle still has its three fire modes")
+	var/datum/firemode/F = arrived.firemodes[arrived.sel_mode]
+	gun_assert(istype(F) && F.name == "automatic" && F.burst_delay == 1.2 && arrived.full_auto, "the arrived rifle is still set to automatic")
+	var/obj/item/weapon/gun/projectile/custom/P = null
+	for (var/obj/item/weapon/gun/projectile/custom/G in world)
+		if (G.receiver_type == "Semi-Auto (small)" && G.loc != locate(1, 1, 1))
+			P = G
+	gun_assert(P && P.receiver_type == "Semi-Auto (small)" && P.firemodes.len == 1 && istype(P.firemodes[1], /datum/firemode), "the arrived pistol has a fire mode to fire with")
+
 /world/New()
 	OpenPort("none")
 	sleep(1)
@@ -177,6 +204,7 @@ var/global/gun_probe_checks = 0
 		gun_probe_run()
 		gun_probe_clear()
 		gun_probe_travelled_pistol()
+		gun_probe_travelled_rifle()
 		result = "PASS: gun blueprint codes"
 	catch (var/exception/E)
 		world.log << "GUN FAIL: [E] at [E.file]:[E.line]"

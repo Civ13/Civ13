@@ -144,6 +144,7 @@
 	choose_destination(user)
 
 // The player picks where this pad flies; it is ready at once.
+/// Asks user where the launch pad should fly and sets its destination if allowed.
 /obj/structure/region_gate/trail_marker/launch_pad/proc/choose_destination(mob/living/human/user)
 	var/list/choices = peer_choices()
 	if (!length(choices))
@@ -336,6 +337,7 @@ var/global/list/space_cargo_stacks = list(
 			region_travel_unload_gun(I)
 	return C
 
+/// Returns the list of items in the lander's cargo hold.
 /obj/structure/crewed_lander/proc/hold()
 	var/list/found = list()
 	for (var/obj/item/I in contents)
@@ -343,6 +345,7 @@ var/global/list/space_cargo_stacks = list(
 	return found
 
 // Null when W can go in the hold, otherwise why not.
+/// Returns a text reason item W cannot be stowed in the hold, or null when it can.
 /obj/structure/crewed_lander/proc/stow_refusal(obj/item/W)
 	if (length(hold()) >= cargo_max)
 		return "The cargo hold is full."
@@ -350,6 +353,7 @@ var/global/list/space_cargo_stacks = list(
 		return "\The [W] will not survive the flight. The hold takes building materials, space gear, tools, packaged food and medicine, and empty containers."
 	return null
 
+/// Unloads every item from the cargo hold onto the lander's tile. Returns how many were unloaded.
 /obj/structure/crewed_lander/proc/unload(mob/user)
 	var/turf/T = get_turf(src)
 	var/count = 0
@@ -361,6 +365,7 @@ var/global/list/space_cargo_stacks = list(
 	return count
 
 // The hold as cargo entries; anything that can no longer fly is set down.
+/// Packs the hold's items into a cargo list for flight, dropping any that cannot travel.
 /obj/structure/crewed_lander/proc/pack_cargo()
 	var/list/cargo = list()
 	for (var/obj/item/I in hold())
@@ -372,10 +377,12 @@ var/global/list/space_cargo_stacks = list(
 	return cargo
 
 // TRUE when the tank holds the flight and an ascent home.
+/// Returns TRUE when the lander has enough propellant for the trip down and the ascent.
 /obj/structure/crewed_lander/proc/sortie_ready()
 	return ascent_propellant > 0 && propellant >= propellant_needed + ascent_propellant
 
 // TRUE when R holds any fuel this craft burns.
+/// Returns TRUE when the reagents R contain a fuel this lander can use.
 /obj/structure/crewed_lander/proc/fuel_offered(datum/reagents/R)
 	for (var/id in fuels)
 		if (R && R.get_reagent_amount(id) > 0)
@@ -384,6 +391,7 @@ var/global/list/space_cargo_stacks = list(
 
 // The fuel id in R this tank can take now, or null: the kind already in the
 // tank, or the first of fuels that R holds.
+/// Returns the id of the fuel in reagents R that the lander would take, or null.
 /obj/structure/crewed_lander/proc/fuel_in(datum/reagents/R)
 	if (!R)
 		return null
@@ -394,6 +402,7 @@ var/global/list/space_cargo_stacks = list(
 			return id
 	return null
 
+/// Moves propellant from reagents R into the lander tank. Returns the amount added.
 /obj/structure/crewed_lander/proc/add_propellant(datum/reagents/R)
 	var/id = fuel_in(R)
 	if (!id)
@@ -407,6 +416,7 @@ var/global/list/space_cargo_stacks = list(
 	return amount
 
 // Strapped-in crew still on the lander's tile, conscious and connected.
+/// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/crewed_lander/proc/crew()
 	var/list/found = list()
 	for (var/mob/living/human/H in get_turf(src))
@@ -414,6 +424,7 @@ var/global/list/space_cargo_stacks = list(
 			found += H
 	return found
 
+/// Returns the launch pad next to the lander, or null.
 /obj/structure/crewed_lander/proc/find_pad()
 	for (var/obj/structure/region_gate/trail_marker/launch_pad/P in range(1, src))
 		if (!QDELETED(P))
@@ -443,6 +454,7 @@ var/global/list/space_cargo_stacks = list(
 		if ("Unload hold")
 			unload(H)
 
+/// Straps H into the lander if there is a free seat. Returns TRUE on success.
 /obj/structure/crewed_lander/proc/strap_in(mob/living/human/H)
 	if (get_turf(H) != get_turf(src))
 		to_chat(H, SPAN_WARNING("Stand on \the [src] to strap in."))
@@ -455,6 +467,7 @@ var/global/list/space_cargo_stacks = list(
 	return TRUE
 
 // Null when the lander may fly now, otherwise why not.
+/// Returns a text reason H cannot launch the lander now, or null when it can launch.
 /obj/structure/crewed_lander/proc/launch_refusal(mob/living/human/H)
 	var/obj/structure/region_gate/trail_marker/launch_pad/pad = find_pad()
 	if (!pad)
@@ -481,11 +494,13 @@ var/global/list/space_cargo_stacks = list(
 	return null
 
 // Extra fields a craft adds to its flight to orbit (orbit_reusable.dm).
+/// Hook for adding extra data to the flight list. Does nothing by default.
 /obj/structure/crewed_lander/proc/flight_extras(list/flight)
 	return
 
 // Null when this craft can fly to destination, otherwise why not. A lander
 // cannot reach orbit; a two-stage rocket flies nowhere else.
+/// Returns a text reason this vehicle cannot fly to destination, or null.
 /obj/structure/crewed_lander/proc/vehicle_refusal(destination)
 	if (space_flight_orbit_ok(destination))
 		return "\The [src] cannot reach orbit. Build a two-stage rocket for that."
@@ -493,6 +508,7 @@ var/global/list/space_cargo_stacks = list(
 
 // Surveyed landing sites a nearby mission console holds for region, as
 // list(label = list(x, y)).
+/// Returns the landing sites in region that nearby survey consoles have surveyed.
 /obj/structure/crewed_lander/proc/surveyed_sites(region)
 	var/list/sites = list()
 	var/datum/survey_map/M = get_space_survey_map(region)
@@ -509,6 +525,7 @@ var/global/list/space_cargo_stacks = list(
 				sites["Surveyed site [sx],[sy]"] = list(sx, sy)
 	return sites
 
+/// Checks launch conditions for H, asks where to land and launches the lander.
 /obj/structure/crewed_lander/proc/launch_prompt(mob/living/human/H)
 	var/reason = launch_refusal(H)
 	if (reason)
@@ -558,6 +575,7 @@ var/global/list/space_cargo_stacks = list(
 // Sends every strapped-in crew member to the pad's world, landing at survey
 // cell lx,ly (or any flat cell when null). Returns null once anyone left, or
 // the reason nobody did.
+/// Launches the lander from pad, holding the crew still during the flight. Returns a message when it fails.
 /obj/structure/crewed_lander/proc/launch(obj/structure/region_gate/trail_marker/launch_pad/pad, lx = null, ly = null, mob/living/human/notify = null)
 	// The crew are held still and the lander guarded until it flies or stays (travel_hold.dm).
 	var/datum/travel_hold/held = travel_hold_begin(crew(), pad.destination_name(), list(src, pad), list(get_turf(src)))
@@ -566,6 +584,7 @@ var/global/list/space_cargo_stacks = list(
 
 // A flight to orbit: dock at a free berth that welcomes the crew, or (while
 // a plane is free) fly a capsule of their own (orbital_flight.dm).
+/// Asks H which station berth or open orbit to fly to, then launches into orbit.
 /obj/structure/crewed_lander/proc/orbit_launch_prompt(mob/living/human/H, obj/structure/region_gate/trail_marker/launch_pad/pad, region)
 	var/party = party_train_party_of(H)
 	var/list/berths = orbit_docking_berth_choices(region, party)
@@ -600,6 +619,7 @@ var/global/list/space_cargo_stacks = list(
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 
+/// Carries out the launch from pad to its destination, optionally to the landing cell lx, ly. Returns a message when it fails.
 /obj/structure/crewed_lander/proc/launch_on(obj/structure/region_gate/trail_marker/launch_pad/pad, lx, ly, mob/living/human/notify)
 	var/port = launch_port
 	var/destination = pad.destination
@@ -799,6 +819,7 @@ var/global/list/landed_landers = list()
 	return ..()
 
 // Reserves for a full crew over the power time.
+/// Fills the landed lander's cabin air, oxygen and power reserves to their starting values.
 /obj/structure/landed_lander/proc/fill_reserves()
 	var/volume = deck_volume()
 	cabin_oxygen = LANDER_OXYGEN_KPA * volume
@@ -810,9 +831,11 @@ var/global/list/landed_landers = list()
 	power_seconds = LANDER_POWER_SECONDS
 	air = null
 
+/// Returns the cabin volume in tiles.
 /obj/structure/landed_lander/proc/deck_volume()
 	return (LANDER_DECK_RADIUS * 2 + 1) ** 2
 
+/// Returns the cabin's air ledger, creating it from stored gas values when needed.
 /obj/structure/landed_lander/proc/cabin()
 	if (!air)
 		air = new /datum/habitat_ledger(deck_volume())
@@ -820,6 +843,7 @@ var/global/list/landed_landers = list()
 			air.temperature = BARREN_AMBIENT_C
 	return air
 
+/// Copies the cabin air ledger's gas values back into the stored values.
 /obj/structure/landed_lander/proc/store_cabin()
 	cabin_oxygen = air.oxygen
 	cabin_co2 = air.co2
@@ -827,6 +851,7 @@ var/global/list/landed_landers = list()
 	cabin_temperature = air.temperature
 
 // Living people on the deck.
+/// Returns the number of living people on the lander deck.
 /obj/structure/landed_lander/proc/breathers()
 	. = 0
 	for (var/mob/living/human/H in range(LANDER_DECK_RADIUS, src))
@@ -840,15 +865,18 @@ var/global/list/landed_landers = list()
 	hazards_pulse()
 	life_support(LANDER_TICK_SECONDS, breathers())
 
+/// Runs the barren world hazard pulse for the lander's surroundings.
 /obj/structure/landed_lander/proc/hazards_pulse()
 	barren_hazards_pulse()
 
 // The cold outside the cabin.
+/// Returns the outside temperature around the lander.
 /obj/structure/landed_lander/proc/ambient_c()
 	return barren_ambient_c()
 
 // One bounded step: the crew breathe and the cabin cools, then, while there
 // is power, the core tops the oxygen back up, scrubs CO2 and heats the cabin.
+/// Advances the cabin air by seconds for the occupants, using up reserves. Returns FALSE when the air could not advance.
 /obj/structure/landed_lander/proc/life_support(seconds, occupants)
 	var/datum/habitat_ledger/L = cabin()
 	if (!L.advance(seconds, occupants, 0, ambient_c()))
@@ -875,6 +903,7 @@ var/global/list/landed_landers = list()
 		to_chat(user, SPAN_WARNING("The core is out of power: the cabin is no longer refreshed or heated."))
 
 // Lays the deck and bunk around the core and fills the cabin.
+/// Lays out the lander deck floor and bunk around it and fills its reserves. Returns FALSE when it has no turf.
 /obj/structure/landed_lander/proc/deploy()
 	var/turf/center = get_turf(src)
 	if (!center)
@@ -893,16 +922,20 @@ var/global/list/landed_landers = list()
 
 // TRUE when this lander can fly its crew home: a sortie lander keeps one
 // ascent's propellant (orbital capsules always can, orbital_flight.dm).
+/// Returns TRUE when the lander has propellant ready for the flight home.
 /obj/structure/landed_lander/proc/can_lift_off()
 	return ascent_ready == 1
 
+/// Returns the message shown when the lander lifts off for home.
 /obj/structure/landed_lander/proc/lift_off_message()
 	return "\The [src] lifts off on a column of fire, bound for home!"
 
 // What the deck becomes once the lander is spent.
+/// Returns the turf type left behind when the lander deck is removed.
 /obj/structure/landed_lander/proc/spent_turf()
 	return moon_world() ? /turf/floor/dirt/dust/regolith/lunar : /turf/floor/dirt/dust/regolith
 
+/// Returns the strapped-in, conscious players standing on the lander.
 /obj/structure/landed_lander/proc/crew()
 	var/list/found = list()
 	for (var/mob/living/human/H in get_turf(src))
@@ -937,6 +970,7 @@ var/global/list/landed_landers = list()
 		deorbit_prompt(H)
 
 // Null when the crew may fly home now, otherwise why not.
+/// Returns a text reason H cannot fly the lander home now, or null when it can.
 /obj/structure/landed_lander/proc/deorbit_refusal(mob/living/human/H)
 	if (!can_lift_off())
 		return "\The [src] has no propellant left for the flight home."
@@ -958,6 +992,7 @@ var/global/list/landed_landers = list()
 			return "Someone who is not strapped in keeps the bunk here as their home."
 	return null
 
+/// Checks that H can fly home, asks for confirmation and lifts off.
 /obj/structure/landed_lander/proc/deorbit_prompt(mob/living/human/H)
 	var/reason = deorbit_refusal(H)
 	if (reason)
@@ -975,6 +1010,7 @@ var/global/list/landed_landers = list()
 
 // Sends every strapped-in crew member home. Returns null once anyone left (the
 // lander is then spent), or the reason nobody did.
+/// Flies the lander's crew home, holding them still during the flight. Returns a message when it fails.
 /obj/structure/landed_lander/proc/deorbit(mob/living/human/notify = null)
 	// The crew are held still and the lander guarded until it lifts off or stays (travel_hold.dm).
 	var/datum/travel_hold/held = travel_hold_begin(crew(), region_trail_name(shard_group.mainland), list(src), list(get_turf(src)))
@@ -982,9 +1018,11 @@ var/global/list/landed_landers = list()
 	travel_hold_end(held)
 
 // Extra fields for the flight home (a modular rocket's capsule, rocket_reuse.dm).
+/// Hook for adding extra data to the flight home. Does nothing by default.
 /obj/structure/landed_lander/proc/flight_home_extras(list/flight)
 	return
 
+/// Carries out the flight home, waking the home world if needed. Returns a message when it fails.
 /obj/structure/landed_lander/proc/deorbit_on(mob/living/human/notify)
 	var/home = shard_group.mainland
 	if (shard_group.enabled && shard_group.peers[home] && shard_group.peers[home]["state"] != "UP")
@@ -1023,6 +1061,7 @@ var/global/list/landed_landers = list()
 	return null
 
 // The lander is gone: its deck turns back to the ground and its bunk goes.
+/// Removes the lander, its bunks and deck floor, leaving ground behind.
 /obj/structure/landed_lander/proc/spend()
 	var/turf/center = get_turf(src)
 	if (center)

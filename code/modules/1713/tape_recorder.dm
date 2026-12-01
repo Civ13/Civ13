@@ -81,9 +81,11 @@ var/global/list/recording_tape_recorders = list()
 		return
 	return ..()
 
+/// Returns TRUE when the cassette has no room left for more recording.
 /obj/item/cassette/proc/is_full()
 	return used >= TAPE_CAPACITY || lines.len >= TAPE_MAX_LINES
 
+/// Adds a recorded line with its timestamp, speaker voice, verb and language to the cassette. Returns FALSE if full.
 /obj/item/cassette/proc/add_line(stamp, voice, verb, text, language_name)
 	if (lines.len >= TAPE_MAX_LINES)
 		return FALSE
@@ -94,6 +96,7 @@ var/global/list/recording_tape_recorders = list()
 	language_names += (language_name ? language_name : "")
 	return TRUE
 
+/// Erases everything recorded on the cassette.
 /obj/item/cassette/proc/wipe()
 	used = 0
 	stamps = list()
@@ -130,6 +133,7 @@ var/global/list/recording_tape_recorders = list()
 	recording_tape_recorders -= src
 	return ..()
 
+/// Returns the cassette inside the recorder, if any.
 /obj/item/tape_recorder/proc/get_tape()
 	return locate(/obj/item/cassette) in contents
 
@@ -210,6 +214,7 @@ var/global/list/recording_tape_recorders = list()
 	set src in usr
 	eject(usr)
 
+/// Starts recording onto the inserted tape. Returns FALSE if there is no tape, it is full or the recorder is busy.
 /obj/item/tape_recorder/proc/start_recording(mob/user)
 	if (recording || playing || (user && user.incapacitated()))
 		return FALSE
@@ -234,6 +239,7 @@ var/global/list/recording_tape_recorders = list()
 	return TRUE
 
 // Advances the tape while it records and stops at its end.
+/// Runs while recording to track the tape position and stop when the tape runs out.
 /obj/item/tape_recorder/proc/watch_recording()
 	set waitfor = FALSE
 	while (recording && !QDELETED(src))
@@ -251,6 +257,7 @@ var/global/list/recording_tape_recorders = list()
 			return
 
 // Where the tape is now while recording, in deciseconds.
+/// Returns the current position on the tape, capped at its capacity.
 /obj/item/tape_recorder/proc/tape_position()
 	return min(TAPE_CAPACITY, record_base + (world.time - record_start))
 
@@ -258,6 +265,7 @@ var/global/list/recording_tape_recorders = list()
 	if (recording && isturf(loc) && isliving(M))
 		record_speech(M, text, verb, speaking)
 
+/// Records speech from speaker onto the tape if the recorder is recording. Returns TRUE when it was recorded.
 /obj/item/tape_recorder/proc/record_speech(mob/living/speaker, text, verb, datum/language/speaking)
 	if (!recording)
 		return FALSE
@@ -275,6 +283,7 @@ var/global/list/recording_tape_recorders = list()
 	T.used = stamp
 	return T.add_line(stamp, voice, verb ? verb : "says", copytext(text, 1, MAX_MESSAGE_LEN), speaking ? speaking.name : null)
 
+/// Starts playing back the inserted tape. Returns FALSE if there is no tape, it is blank or the recorder is busy.
 /obj/item/tape_recorder/proc/start_playback(mob/user)
 	if (recording || playing || (user && user.incapacitated()))
 		return FALSE
@@ -295,6 +304,7 @@ var/global/list/recording_tape_recorders = list()
 	play_tape(T)
 	return TRUE
 
+/// Plays the lines of cassette T back in order with timing based on when they were recorded.
 /obj/item/tape_recorder/proc/play_tape(obj/item/cassette/T)
 	set waitfor = FALSE
 	var/last = 0
@@ -311,6 +321,7 @@ var/global/list/recording_tape_recorders = list()
 		update_icon()
 		visible_message("<span class='notice'>[src] clicks: the tape has finished playing.</span>")
 
+/// Plays one recorded line aloud to nearby listeners.
 /obj/item/tape_recorder/proc/play_line(voice, verb, text, language_name)
 	var/turf/source = get_turf(src)
 	if (!source)
@@ -327,6 +338,7 @@ var/global/list/recording_tape_recorders = list()
 		return L.scramble(text, M)
 	return text
 
+/// Stops recording or playback. Returns FALSE if the recorder was idle.
 /obj/item/tape_recorder/proc/stop(mob/user)
 	if (!recording && !playing)
 		return FALSE
@@ -343,6 +355,7 @@ var/global/list/recording_tape_recorders = list()
 	playsound(src, 'sound/machines/click.ogg', 30)
 	return TRUE
 
+/// Erases the inserted tape after user confirms. Returns TRUE when it was erased.
 /obj/item/tape_recorder/proc/erase(mob/user)
 	var/obj/item/cassette/T = get_tape()
 	if (!T || recording || playing)
@@ -355,6 +368,7 @@ var/global/list/recording_tape_recorders = list()
 	to_chat(user, "<span class='notice'>You wind the tape back and erase it.</span>")
 	return TRUE
 
+/// Ejects the tape into user's hands or onto the floor. Returns FALSE if there is no tape.
 /obj/item/tape_recorder/proc/eject(mob/user)
 	var/obj/item/cassette/T = get_tape()
 	if (!T)

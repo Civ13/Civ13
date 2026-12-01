@@ -90,6 +90,7 @@ var/global/orbit_artillery_busy = FALSE
 	if (strike_needs_commit && !strike_submit_busy)
 		commit_strike()
 
+/// Commits the prepared orbital strike with the remote service and logs when delivery was not confirmed.
 /obj/structure/orbital_battery/proc/commit_strike()
 	strike_submit_busy = TRUE
 	var/state = orbit_artillery_action_state("/orbit-actions/commit", list("id" = strike_action_id))
@@ -146,6 +147,7 @@ var/global/orbit_artillery_busy = FALSE
 	return ..()
 
 // Null when this battery stands where it can fire for user, otherwise why not.
+/// Returns a text reason user cannot use the battery here, or null when it can be used.
 /obj/structure/orbital_battery/proc/mount_refusal(mob/user)
 	if (!orbit_world())
 		return "It only works in orbit."
@@ -159,6 +161,7 @@ var/global/orbit_artillery_busy = FALSE
 	return null
 
 // The ground worlds it can fire on now, as name = region id.
+/// Returns a map of region names to ids for the worlds the battery can target.
 /obj/structure/orbital_battery/proc/targets()
 	var/list/found = list()
 	if (!shard_group || !shard_group.enabled)
@@ -173,6 +176,7 @@ var/global/orbit_artillery_busy = FALSE
 	return found
 
 // Null when a salvo in mode may fire on region now, otherwise why not.
+/// Returns a text reason the battery cannot fire at region with the aiming mode, or null.
 /obj/structure/orbital_battery/proc/fire_refusal(mob/user, mode, region)
 	var/reason = mount_refusal(user)
 	if (reason)
@@ -219,6 +223,7 @@ var/global/orbit_artillery_busy = FALSE
 	to_chat(user, result ? SPAN_WARNING(result) : SPAN_DANGER("\The [src] reserves [ORBIT_ARTILLERY_SALVO] shells for a salvo toward [pick] at [round(tx)], [round(ty)]. Examine the battery for its status."))
 
 // Fires a salvo. Returns null once it fired, or why it did not.
+/// Fires a salvo at tx, ty in region using the aiming mode. Returns a message when it fails.
 /obj/structure/orbital_battery/proc/fire(mob/user, mode, region, tx, ty)
 	var/reason = fire_refusal(user, mode, region)
 	if (reason)
@@ -402,6 +407,7 @@ var/global/orbit_artillery_busy = FALSE
 	processing_objects -= src
 	return ..()
 
+/// Warns people near the strike marker that a strike is falling.
 /obj/effect/orbital_strike/proc/warn()
 	for (var/mob/M in range(ORBIT_ARTILLERY_WARN_RANGE, src))
 		to_chat(M, SPAN_DANGER("A bright streak of fire falls out of the sky toward [get_dist(M, src) <= 2 ? "you" : "a spot [dir2text(get_dir(M, src))] of you"]! It will hit in about [left] seconds."))
@@ -416,6 +422,7 @@ var/global/orbit_artillery_busy = FALSE
 	impact()
 
 // Drops every shell within scatter tiles of here, then goes.
+/// Lands the strike's shells at scattered positions around the marker and removes it.
 /obj/effect/orbital_strike/proc/impact()
 	var/turf/C = get_turf(src)
 	processing_objects -= src
@@ -428,6 +435,7 @@ var/global/orbit_artillery_busy = FALSE
 				blast(T)
 	qdel(src)
 
+/// Detonates one shell as an explosion at turf T.
 /obj/effect/orbital_strike/proc/blast(turf/T)
 	explosion(T, 0, 1, 3, 4)
 

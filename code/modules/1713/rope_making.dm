@@ -19,6 +19,7 @@
 	set src in usr
 	tie_rope_bundle(usr)
 
+/// Ties hemp into a rope bundle for user. Returns TRUE on success.
 /obj/item/stack/material/hemp/proc/tie_rope_bundle(mob/user)
 	if (!crafting_node_allowed(user, "basic_tools")) return FALSE
 	if (!rope_worker_ready(user, src) || !rope_held(user, src) || amount < 2)
@@ -45,6 +46,7 @@
 		return TRUE
 	return key == "working" || ..()
 
+/// Returns TRUE when the bundle's stage is a valid whole number from 0 to 4.
 /obj/item/hemp_rope_bundle/proc/valid_stage()
 	return isnum(stage) && stage == round(stage) && stage >= 0 && stage <= 4
 
@@ -69,6 +71,7 @@
 	set src in view(1)
 	recover_bundle(usr)
 
+/// Lets user recover the bundle from the water into their hand. Returns TRUE on success.
 /obj/item/hemp_rope_bundle/proc/recover_bundle(mob/user)
 	if (!ishuman(user) || !rope_worker_ready(user, src) || !user.canmove || !user.can_use_hands() || !istype(loc, /turf/floor/beach/water))
 		return FALSE
@@ -82,6 +85,7 @@
 	to_chat(user, SPAN_NOTICE("You recover the hemp bundle and cancel its retting work. Completed preparation is retained."))
 	return TRUE
 
+/// Rets the bundle in fresh water W for user. Returns TRUE on success.
 /obj/item/hemp_rope_bundle/proc/ret(mob/user, turf/floor/beach/water/W)
 	if (!crafting_node_allowed(user, "basic_tools")) return FALSE
 	if (working || !valid_stage() || stage != 0 || !rope_worker_ready(user, src) || !istype(W) || loc != W || W.salty || W.radiation > 0)
@@ -128,6 +132,7 @@
 /obj/structure/hemp_dressing_bench/attack_hand(mob/user)
 	return dress(user)
 
+/// Lets user dress the hemp bundle on the bench. Returns TRUE on success.
 /obj/structure/hemp_dressing_bench/proc/dress(mob/user)
 	if (!crafting_node_allowed(user, "basic_tools")) return FALSE
 	var/obj/item/hemp_rope_bundle/B = locate() in contents
@@ -156,6 +161,7 @@
 	if (over_object == user && !working && rope_worker_ready(user, src))
 		release_rope_material()
 
+/// Releases the bench's rope material onto the ground.
 /obj/structure/hemp_dressing_bench/proc/release_rope_material()
 	rope_release_material(src, /obj/item/hemp_rope_bundle)
 
@@ -190,6 +196,7 @@
 	if (proximity && istype(target, /obj/item/stack))
 		spin(user, target)
 
+/// Spins fibre F into rope yarn for user. Returns TRUE on success.
 /obj/item/rope_spindle/proc/spin(mob/user, obj/item/stack/F)
 	if (!crafting_node_allowed(user, "basic_tools")) return FALSE
 	var/product
@@ -243,6 +250,7 @@
 /obj/item/laid_rope_work/flax
 	name = "flax rope-making batch"
 
+/// Returns TRUE when this laid rope work has a valid type and stage.
 /obj/item/laid_rope_work/proc/valid_stage()
 	return (type == /obj/item/laid_rope_work/hemp || type == /obj/item/laid_rope_work/flax) && isnum(stage) && stage == round(stage) && stage >= 0 && stage <= 1
 
@@ -267,6 +275,7 @@
 		return load_yarn(user, W)
 	return ..()
 
+/// Loads yarn W into the ropewalk for user. Returns TRUE on success.
 /obj/structure/ropewalk/proc/load_yarn(mob/user, obj/item/W)
 	if (working || contents.len || !anchored || !isturf(loc) || !rope_worker_ready(user, src) || !rope_held(user, W))
 		return FALSE
@@ -289,6 +298,7 @@
 /obj/structure/ropewalk/attack_hand(mob/user)
 	return lay_rope(user)
 
+/// Lays the loaded yarn into rope on the ropewalk for user. Returns TRUE on success.
 /obj/structure/ropewalk/proc/lay_rope(mob/user)
 	var/obj/item/laid_rope_work/B = locate() in contents
 	if (working || !B || !B.valid_stage() || !anchored || !isturf(loc) || !rope_worker_ready(user, src))
@@ -317,6 +327,7 @@
 	if (over_object == user && !working && rope_worker_ready(user, src))
 		release_rope_material()
 
+/// Releases the ropewalk's rope material onto the ground.
 /obj/structure/ropewalk/proc/release_rope_material()
 	rope_release_material(src, /obj/item/laid_rope_work)
 

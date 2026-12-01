@@ -31,6 +31,7 @@
 	return fire(configured_seconds)
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Carries out the noose on the person hanging from it, or clears it when empty.
 /obj/structure/noose/proc/fire(configured_seconds = 2)
 	if (hanging)
 		hanging.forceMove(loc)
@@ -143,6 +144,7 @@
 	return fire(configured_seconds)
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Carries out the gallows on the person hanging from it, or clears it when empty.
 /obj/structure/gallows/proc/fire(configured_seconds = 2)
 	if (hanging)
 		hanging.forceMove(loc)
@@ -317,6 +319,7 @@
 	fire()
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Carries out the cross on the person bound to it, or clears it when empty.
 /obj/structure/cross/proc/fire()
 	if (hanging)
 		hanging.forceMove(get_turf(locate(x,y+1,z)))
@@ -416,6 +419,7 @@
 	fire()
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Carries out the pillory on the person held in it, or clears it when empty.
 /obj/structure/pillory/proc/fire()
 	if (hanging)
 		hanging.forceMove(loc)
@@ -533,6 +537,7 @@
 	fire()
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Carries out the execution post on the person bound to it, or clears it when empty.
 /obj/structure/post_execution/proc/fire()
 	if (hanging)
 		hanging.forceMove(loc)

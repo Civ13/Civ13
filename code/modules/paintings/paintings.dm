@@ -105,6 +105,7 @@
 		return /obj/item/pigment/ultramarine
 	return null
 
+/// Grinds W with the mortar into a pigment for user. Returns TRUE when grinding started.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/grind_pigment(obj/item/W, mob/user)
 	var/pigment_type = mortar_pigment_result(W)
 	if (grinding || !pigment_type || !user || QDELETED(W))
@@ -261,6 +262,7 @@
 /obj/item/canvas/gallery/update_icon()
 	overlays.Cut()
 
+/// Returns the small framed overlays of the painting, or an empty list if there is none.
 /obj/item/canvas/proc/framed_overlays()
 	if (!small)
 		return list()
@@ -331,21 +333,26 @@
 	painting_hang(user, src, target)
 
 // Colours this canvas offers besides pigments (a sketch offers the pen's ink).
+/// Returns extra colours available to user in the editor. None by default.
 /obj/item/canvas/proc/extra_colours(mob/user)
 	return list()
 
 // After a finish has been kept and the editor closed.
+/// Hook called when user finishes the painting. Does nothing by default.
 /obj/item/canvas/proc/on_finished(mob/user)
 	return
 
 // The painter closed the editor.
+/// Hook called when the editor is closed. Does nothing by default.
 /obj/item/canvas/proc/editor_closed()
 	return
 
+/// Returns the painting's title in quotes, or a text for an untitled painting.
 /obj/item/canvas/proc/painting_name_text()
 	return title ? "\"[title]\"" : "an untitled painting"
 
 // The shown copies, rebuilt from the saved pixels.
+/// Rebuilds the small versions of the painting from its paint data.
 /obj/item/canvas/proc/refresh_small()
 	var/list/pal = painting_palette_list(palette)
 	var/plain = pal ? painting_unpack(paint_data, canvas_w * canvas_h) : null
@@ -357,6 +364,7 @@
 	worn_small = null
 	return TRUE
 
+/// Returns the small worn icon of the painting, building it when missing.
 /obj/item/canvas/proc/get_worn_small()
 	if (!worn_small)
 		var/list/pal = painting_palette_list(palette)
@@ -373,6 +381,7 @@
 
 // Pigment for a finished painting: each pigment whose colours it uses loses
 // one use per PAINT_PIXELS_PER_USE pixels painted with them.
+/// Uses up pigments for the colours in plain, if this canvas uses pigments.
 /obj/item/canvas/proc/use_pigments(mob/user, plain, list/pal)
 	if (!uses_pigments)
 		return
@@ -427,6 +436,7 @@
 	..()
 	update_icon()
 
+/// Returns the canvas held on the easel, or null.
 /obj/structure/easel/proc/held_canvas()
 	return locate(/obj/item/canvas) in contents
 
@@ -607,15 +617,19 @@
 /obj/structure/painting_frame/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the canvas held in the frame, or null.
 /obj/structure/painting_frame/proc/held_canvas()
 	return locate(/obj/item/canvas) in contents
 
+/// Returns the ship plan held in the frame, or null.
 /obj/structure/painting_frame/proc/held_plan()
 	return locate(/obj/item/ship_draught) in contents
 
+/// Returns the paper sketch held in the frame, or null.
 /obj/structure/painting_frame/proc/held_sketch()
 	return locate(/obj/item/weapon/paper) in contents
 
+/// Places the frame on the wall, offsetting it by direction, showing the diagram V if given.
 /obj/structure/painting_frame/proc/place(datum/framed_plan_diagram/V)
 	pixel_x = 0
 	pixel_y = 0
@@ -670,6 +684,7 @@
 /obj/structure/painting_frame/attack_hand(mob/user)
 	show_framed_work(user)
 
+/// Shows user the framed work with its title and painter.
 /obj/structure/painting_frame/proc/show_framed_work(mob/user)
 	if (QDELETED(src) || !user?.client)
 		return
@@ -723,6 +738,7 @@
 
 /////////////////////////////// Lockets ///////////////////////////////
 
+/// Returns the miniature painting held in the locket, or null.
 /obj/item/clothing/accessory/necklace/proc/held_miniature()
 	return locate(/obj/item/canvas/miniature) in contents
 
@@ -756,6 +772,7 @@
 		W.regenerate_icons()
 	to_chat(usr, SPAN_NOTICE("You take [M.painting_name_text()] out of \the [src]."))
 
+/// Adds the locket miniature overlay to target, as worn or carried.
 /obj/item/clothing/accessory/necklace/proc/add_locket_overlay(target, worn)
 	var/obj/item/canvas/miniature/M = held_miniature()
 	if (!M || !target)

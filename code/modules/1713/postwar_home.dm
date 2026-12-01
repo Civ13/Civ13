@@ -68,13 +68,16 @@ var/global/list/postwar_air_conditioners
 	icon_state = running ? "[base_state]_on" : base_state
 
 // Power for one check of the appliance's work.
+/// Returns TRUE when the appliance is anchored and drawing cable power.
 /obj/structure/postwar_appliance/proc/appliance_power()
 	return anchored && isturf(loc) && draw_cable_power()
 
+/// Releases the power the appliance was drawing from its power source.
 /obj/structure/postwar_appliance/proc/release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 
+/// Returns TRUE when H is conscious, has hands and stands next to the appliance.
 /obj/structure/postwar_appliance/proc/can_use(mob/living/human/H)
 	return istype(H) && H.stat == CONSCIOUS && H.can_use_hands() && get_dist(H, src) <= 1
 
@@ -142,6 +145,7 @@ var/global/list/postwar_air_conditioners
 	cooling()
 
 // TRUE while it is switched on and has power; keeps the sprite in step.
+/// Updates and returns whether the air conditioner is cooling, based on it being on and powered.
 /obj/structure/postwar_appliance/air_conditioner/proc/cooling()
 	. = on && appliance_power()
 	if (. != running)
@@ -219,6 +223,7 @@ var/global/list/postwar_air_conditioners
 	else if (choice == "Run a wash" && !start_cycle())
 		to_chat(H, SPAN_WARNING("\The [src] has no power."))
 
+/// Starts a wash cycle if the dishwasher holds items and has power. Returns TRUE when started.
 /obj/structure/postwar_appliance/dishwasher/proc/start_cycle()
 	if (running || !contents.len || !appliance_power())
 		return FALSE
@@ -240,6 +245,7 @@ var/global/list/postwar_air_conditioners
 		visible_message(SPAN_WARNING("\The [src] loses power and stops."))
 		return PROCESS_KILL
 
+/// Finishes the wash cycle for the given epoch, washing the contents. Returns TRUE when it finished.
 /obj/structure/postwar_appliance/dishwasher/proc/finish_cycle(epoch)
 	if (QDELETED(src) || !running || epoch != cycle_epoch)
 		return FALSE
@@ -279,6 +285,7 @@ var/global/list/postwar_air_conditioners
 		return
 	return ..()
 
+/// Returns TRUE when the microwave is anchored and drawing cable power.
 /obj/structure/oven/microwave/proc/microwave_power()
 	return anchored && isturf(loc) && draw_cable_power()
 
@@ -317,6 +324,7 @@ var/global/list/postwar_air_conditioners
 	if (!start_cooking())
 		to_chat(H, SPAN_WARNING(contents.len ? "\The [src] has no power." : "\The [src] is empty."))
 
+/// Starts the microwave if it holds food and has power. Returns TRUE when started.
 /obj/structure/oven/microwave/proc/start_cooking()
 	if (on || !contents.len || !microwave_power())
 		return FALSE
@@ -327,6 +335,7 @@ var/global/list/postwar_air_conditioners
 	addtimer(CALLBACK(src, PROC_REF(finish_cooking), fire_epoch), cooking_time)
 	return TRUE
 
+/// Finishes the microwave's cooking for the given epoch, cooking the food. Returns TRUE when it finished.
 /obj/structure/oven/microwave/proc/finish_cooking(epoch)
 	if (QDELETED(src) || !on || epoch != fire_epoch)
 		return FALSE
@@ -438,6 +447,7 @@ var/global/list/postwar_air_conditioners
 	if (!track && !restoring)
 		set_track(pick(vinyl_record_catalog()))
 
+/// Sets the record's track title, sound file and length from entry and renames it.
 /obj/item/vinyl_record/proc/set_track(list/entry)
 	track_title = entry[1]
 	track = entry[2]
@@ -477,6 +487,7 @@ var/global/list/postwar_air_conditioners
 	powerneeded = 4
 	max_records = POSTWAR_JUKEBOX_RECORDS
 
+/// Returns the list of vinyl records inside the music player.
 /obj/structure/postwar_appliance/music_player/proc/records()
 	. = list()
 	for (var/obj/item/vinyl_record/R in contents)
@@ -516,6 +527,7 @@ var/global/list/postwar_air_conditioners
 	else if (choice == "Play" && !start_music())
 		to_chat(H, SPAN_WARNING("\The [src] has no power."))
 
+/// Starts playing the first record if the player has records and power. Returns TRUE when started.
 /obj/structure/postwar_appliance/music_player/proc/start_music()
 	var/list/held = records()
 	if (running || !held.len || !appliance_power())
@@ -527,12 +539,14 @@ var/global/list/postwar_air_conditioners
 	begin_track(held[1])
 	return TRUE
 
+/// Begins playing record R and refreshes the listeners.
 /obj/structure/postwar_appliance/music_player/proc/begin_track(obj/item/vinyl_record/R)
 	now_playing = R
 	track_started = world.time
 	visible_message(SPAN_NOTICE("\The [src] starts to play \"[R.track_title]\"."))
 	refresh_listeners(TRUE)
 
+/// Returns TRUE when the current track has finished or its record is gone.
 /obj/structure/postwar_appliance/music_player/proc/track_over()
 	return !now_playing || now_playing.loc != src || world.time - track_started >= now_playing.track_length
 
@@ -548,6 +562,7 @@ var/global/list/postwar_air_conditioners
 		refresh_listeners(FALSE)
 
 // The next record in the stack, or silence after the last one.
+/// Moves to the next record, or stops the music at the end.
 /obj/structure/postwar_appliance/music_player/proc/next_track()
 	var/list/held = records()
 	play_index++
@@ -558,6 +573,7 @@ var/global/list/postwar_air_conditioners
 
 // Sends the track to everyone who has come into earshot (everyone, for a new
 // track) and silences it for anyone who has walked off.
+/// Updates which nearby clients hear the music, silencing those who left. fresh forces a resend.
 /obj/structure/postwar_appliance/music_player/proc/refresh_listeners(fresh)
 	var/list/heard = list()
 	for (var/mob/M in hearers(POSTWAR_MUSIC_REACH, get_turf(src)))
@@ -575,6 +591,7 @@ var/global/list/postwar_air_conditioners
 	for (var/key in heard)
 		listeners += key
 
+/// Sends the current track sound to client C.
 /obj/structure/postwar_appliance/music_player/proc/send_track(client/C)
 	if (!C || !now_playing || !now_playing.track)
 		return
@@ -584,6 +601,7 @@ var/global/list/postwar_air_conditioners
 #endif
 	C << S
 
+/// Stops the music for all listeners and powers the player down, showing message.
 /obj/structure/postwar_appliance/music_player/proc/stop_music(message)
 	for (var/key in listeners)
 		var/client/C = directory[key]
@@ -624,6 +642,7 @@ var/global/list/postwar_air_conditioners
 /obj/item/shamisen/era/guitar/electric/persistence_runtime_var(key)
 	return key == "amp_beat_time" || key == "amp_beat_listeners" || ..()
 
+/// Returns a live guitar amp within cord range of this guitar, or null.
 /obj/item/shamisen/era/guitar/electric/proc/live_amp()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -635,6 +654,7 @@ var/global/list/postwar_air_conditioners
 
 // Who hears this beat: the near few unplugged, a wide room through an amplifier.
 // One earshot scan per beat, like instrument_listeners().
+/// Returns the listeners who hear this guitar, widened by a nearby live amp or limited by the unplugged reach.
 /obj/item/shamisen/era/guitar/electric/proc/reach_listeners(turf/source, list/listeners)
 	var/obj/structure/postwar_appliance/guitar_amp/A = live_amp()
 	if (!A)
@@ -690,6 +710,7 @@ var/global/list/postwar_air_conditioners
 		return PROCESS_KILL
 	amp_live()
 
+/// Updates and returns whether the amp is on and powered.
 /obj/structure/postwar_appliance/guitar_amp/proc/amp_live()
 	. = on && appliance_power()
 	if (. != running)
@@ -745,6 +766,7 @@ var/global/list/postwar_air_conditioners
 	return key == "programme" || key == "scene" || key == "scene_ticks" || ..()
 
 // The screen in the projector's beam, or null. Walls and closed doors block it.
+/// Returns the cinema screen in front of the projector within range, or null.
 /obj/structure/postwar_appliance/film_projector/proc/find_screen()
 	var/turf/T = get_turf(src)
 	for (var/i = 1 to POSTWAR_SCREEN_RANGE)
@@ -784,6 +806,7 @@ var/global/list/postwar_air_conditioners
 	if (!start_film(choice))
 		to_chat(H, SPAN_WARNING("\The [src] has no power."))
 
+/// Starts showing the film programme title if the projector has power and a screen. Returns TRUE when started.
 /obj/structure/postwar_appliance/film_projector/proc/start_film(title)
 	var/list/films = postwar_film_programmes()
 	if (running || !(title in films) || !find_screen() || !appliance_power())
@@ -807,6 +830,7 @@ var/global/list/postwar_air_conditioners
 		scene_ticks = 0
 		show_next_scene()
 
+/// Shows the next scene of the current film on the screen, stopping at the end or when the screen is lost.
 /obj/structure/postwar_appliance/film_projector/proc/show_next_scene()
 	var/obj/structure/cinema_screen/S = find_screen()
 	if (!S)
@@ -821,6 +845,7 @@ var/global/list/postwar_air_conditioners
 		return
 	S.visible_message("<i>On the screen: [scenes[scene]]</i>")
 
+/// Stops the film, powers the projector down and optionally shows message.
 /obj/structure/postwar_appliance/film_projector/proc/stop_film(message)
 	running = FALSE
 	programme = null

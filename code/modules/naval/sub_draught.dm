@@ -374,6 +374,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	return D ? D : "Her hull is not one a sheet can show."
 
 // The bow-side wall of a hull section as a wall code letter pair.
+/// Returns the draught code letters for this frame's wall type, empty when none.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/wall_code()
 	if (!islist(w_front) || !length(w_front))
 		return ""
@@ -386,6 +387,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // "Draw her lines" at the ballast station: a blank sheet in hand becomes her
 // submarine sheet.
+/// Has H draw the submarine's lines onto a held blank sheet of paper.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/draw_lines(mob/living/human/H, obj/structure/vehicleparts/sub_station/station)
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))
@@ -411,14 +413,17 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // ---- The sheet ----
 
+/// Returns the submarine draught decoded from this sheet, or null when blank.
 /obj/item/ship_draught/proc/sub_draught()
 	return draught_code ? sub_draught_from_code(draught_code) : null
 
+/// Stores submarine draught D on the sheet as its design code and renames the sheet.
 /obj/item/ship_draught/proc/take_sub(datum/sub_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "submarine sheet ([D.name])" : initial(name)
 
 // The sheet in hand when it carries a submarine.
+/// Opens the submarine sheet menu for H, showing the summary of draught D.
 /obj/item/ship_draught/proc/sub_sheet_menu(mob/living/human/H, datum/sub_draught/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")
@@ -432,5 +437,6 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 #undef SUB_DRAUGHT_SECTION_STEEL
 
 // TRUE when the sheet carries a submarine code (read or not).
+/// Returns TRUE when the sheet holds a submarine design.
 /obj/item/ship_draught/proc/sub_draught_kind()
 	return draught_code && design_code_kind(draught_code) == "SUB"

@@ -33,6 +33,7 @@
 		F.rows += row
 	return F
 
+/// Returns the map's loaded river flow data, loading it once from the terrain height file.
 /obj/map_metadata/proc/river_flow()
 	if (river_flow_loaded)
 		return river_flow_cache

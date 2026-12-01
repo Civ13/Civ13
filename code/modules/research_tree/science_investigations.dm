@@ -269,6 +269,7 @@
 		return
 	H.science_investigation_credit("reaction:[reaction_id]", TRUE)
 
+/// Returns TRUE when the bench, H, their client and the beaker are all still valid for a science reaction.
 /obj/structure/reaction_bench/proc/science_reaction_actor_valid(mob/living/human/H, client/actor, obj/item/weapon/reagent_containers/glass/beaker, datum/admission)
 	return !QDELETED(src) && !QDELETED(H) && actor && H.client == actor && actor.mob == H && H.Adjacent(src) && !QDELETED(beaker) && collector == beaker && beaker.loc == src && !persistence_admission_changed(admission) && !H.science_investigation_problem(TRUE)
 

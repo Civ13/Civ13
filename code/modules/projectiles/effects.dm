@@ -14,6 +14,7 @@
 	if (istype(location))
 		loc = location
 
+/// Starts the projectile effect moving along direction and begins its fade.
 /obj/effect/projectile/proc/activate(var/direction)
 	pixel_x = cos(direction) * 25
 	pixel_y = sin(direction) * 25
@@ -25,10 +26,12 @@
 // The old per-tick updates sent a new appearance to every viewer up to twenty
 // times per puff; with about thirty puffs, tracers and impacts per shot that
 // was the main client frame cost during firefights.
+/// Updates the effect by fading it out from its current position.
 /obj/effect/projectile/proc/update()
 	fade_out(pixel_x, pixel_y)
 
 // Alpha left after the old loop's per-step fade over life_time.
+/// Returns the alpha the effect will have after fading for its whole lifetime.
 /obj/effect/projectile/proc/faded_alpha()
 	var/steps = 0
 	var/step = projectile_effect_step(update_time)
@@ -36,6 +39,7 @@
 		++steps
 	return round(alpha * (alpha_modifier ** steps))
 
+/// Animates the effect fading and moving to end_x and end_y, then removes it when its lifetime ends.
 /obj/effect/projectile/proc/fade_out(end_x, end_y)
 	var/end_alpha = faded_alpha()
 	if (end_alpha != alpha || end_x != pixel_x || end_y != pixel_y)

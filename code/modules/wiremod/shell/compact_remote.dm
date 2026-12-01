@@ -59,6 +59,7 @@
 
 // The user port carries a weak reference to the presser, never the mob itself:
 // a port must not keep a game object alive.
+/// Outputs the user and fires the trigger signal.
 /obj/item/circuit_component/compact_remote/proc/send_trigger(mob/user)
 	user_output.set_output(WEAKREF(user))
 	signal_output.set_output(COMPONENT_SIGNAL)

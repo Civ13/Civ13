@@ -57,6 +57,7 @@
 
 // Pours smokeless powder from RC into a casing stack. Returns the charge added,
 // 0 when there was none to pour, or -1 when the user cannot use it yet.
+/// Pours smokeless powder from container RC into the casings for user, up to needed. Returns the amount used, or -1 if user lacks the research.
 /obj/item/stack/ammopart/casing/proc/handload_pour_smokeless(obj/item/weapon/reagent_containers/RC, mob/user, needed)
 	var/available = RC.reagents ? RC.reagents.get_reagent_amount("smokeless_powder") : 0
 	if (available <= 0 || needed <= 0)

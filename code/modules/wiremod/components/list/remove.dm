@@ -13,6 +13,7 @@
 	value_input = add_input_port("Value", PORT_TYPE_ANY, trigger = PROC_REF(remove_value))
 	result = add_output_port("Result", PORT_TYPE_LIST)
 
+/// Outputs a copy of the input list with the value removed.
 /obj/item/circuit_component/list_remove/proc/remove_value(datum/port/input/input)
 	var/list/source_list = list_input.value
 	var/list/result_list = islist(source_list) ? source_list.Copy() : list()

@@ -167,6 +167,7 @@
 	return ..()
 
 // Null when user may fire it now, otherwise why not.
+/// Returns a text reason user cannot use the thruster to reboost the station now, or null.
 /obj/structure/orbit_thruster/proc/reboost_refusal(mob/user)
 	var/party = orbit_station_party(z)
 	if (!orbit_world() || !party)
@@ -180,6 +181,7 @@
 	return null
 
 // Burns once. Returns the new altitude, or 0.
+/// Burns propellant to raise the station's altitude. Returns the new altitude, or 0 when it cannot.
 /obj/structure/orbit_thruster/proc/reboost()
 	var/party = orbit_station_party(z)
 	if (!party || propellant < ORBIT_REBOOST_COST)

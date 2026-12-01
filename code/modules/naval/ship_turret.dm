@@ -52,6 +52,7 @@
 		hoist_shell(usr)
 
 // The shell rack its barbette reaches, or null.
+/// Returns the shell rack in the barbette below the turret, or null.
 /obj/structure/cannon/modern/ship_turret/proc/magazine()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -69,6 +70,7 @@
 	return null
 
 // The first shell in that rack this gun takes, or null.
+/// Returns a shell of the turret's ammo type from rack R, or null.
 /obj/structure/cannon/modern/ship_turret/proc/magazine_shell(obj/structure/shellrack/R)
 	if (!R || !R.storage)
 		return null
@@ -77,6 +79,7 @@
 			return S
 	return null
 
+/// Returns the text describing the turret's barbette and the shells in its rack.
 /obj/structure/cannon/modern/ship_turret/proc/barbette_text()
 	var/obj/structure/shellrack/R = magazine()
 	if (!R)
@@ -88,6 +91,7 @@
 	return "Its barbette reaches a shell rack below with [shells] shell\s for it. Alt-click the turret to hoist one into the breech."
 
 // Brings one shell up the barbette into the breech. TRUE when it did.
+/// Has M hoist a shell from the magazine into the breech. Returns FALSE when it cannot.
 /obj/structure/cannon/modern/ship_turret/proc/hoist_shell(mob/living/M)
 	if (!M || M.stat || M.restrained())
 		return FALSE
@@ -119,6 +123,7 @@
 	return TRUE
 
 // Moves one shell from the rack below into the breech. TRUE when it did.
+/// Loads a shell from the magazine into the breech. Returns FALSE when it cannot.
 /obj/structure/cannon/modern/ship_turret/proc/take_from_magazine()
 	if (broken || loaded.len >= max_loaded)
 		return FALSE

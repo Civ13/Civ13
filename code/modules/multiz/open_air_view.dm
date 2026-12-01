@@ -110,6 +110,7 @@ var/global/open_air_view_any = FALSE
 
 // Starts showing a turf: its look, what stands on it and, for open air, the
 // view under it.
+/// Starts showing the turf below as this open-air view's ground.
 /obj/effect/open_air_view/proc/open_air_show(turf/below)
 	open_air_unshow()
 	open_air_view_any = TRUE
@@ -119,6 +120,7 @@ var/global/open_air_view_any = FALSE
 	vis_contents += ground
 	open_air_view_sync()
 
+/// Stops showing the turf below and clears the view's ground.
 /obj/effect/open_air_view/proc/open_air_unshow()
 	if (shows && shows.open_air_shown_by)
 		shows.open_air_shown_by -= src
@@ -140,6 +142,7 @@ var/global/open_air_view_any = FALSE
 
 // TRUE when this view leaves what stands below to proxies (see above). A proxy
 // itself, seen one level further up, is held in the view like before.
+/// Returns TRUE when atom A on this view's cell should get a proxy copy in the view.
 /obj/effect/open_air_view/proc/open_air_view_proxies(atom/movable/A)
 	return cell && cell.open_air_view == src && !istype(A, /obj/effect/open_air_proxy)
 
@@ -234,6 +237,7 @@ var/global/list/open_air_proxies = list()
 
 // Drops a proxy whose thing went, or follows a raw loc change. Run by the
 // process for every proxy each time it fires.
+/// Deletes the proxy if its source is gone, otherwise refreshes the proxy's look.
 /obj/effect/open_air_proxy/proc/open_air_proxy_check()
 	var/atom/movable/A = shows
 	if (!A || QDELETED(A) || A.open_air_proxy != src)
@@ -243,6 +247,7 @@ var/global/list/open_air_proxies = list()
 
 // Brings the copy in line with the turf below: its look, what stands on it,
 // and the view under open air.
+/// Refreshes the view's ground to match the current look of the turf below.
 /obj/effect/open_air_view/proc/open_air_view_sync()
 	var/turf/below = shows
 	if (!below || !ground)

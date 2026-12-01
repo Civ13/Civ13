@@ -42,18 +42,21 @@
 	return ..()
 
 // TRUE while this vehicle should roll by pixels right now.
+/// Returns TRUE when the ridden vehicle should move by pixel offsets right now.
 /obj/structure/vehicle/proc/vehicle_offset_drives()
 	if (!offset_drive || !driver || !isturf(loc) || persistence_save_in_progress)
 		return FALSE
 	var/datum/vehicle_offset/single/O = vehicle_offset_mover()
 	return O.watched()
 
+/// Returns the vehicle's offset mover, creating it if needed.
 /obj/structure/vehicle/proc/vehicle_offset_mover()
 	if (!offset_mover)
 		offset_mover = new offset_mover_type(src)
 	return offset_mover
 
 // Everything that rides along at the vehicle's offset (besides the vehicle).
+/// Returns the things riding on the vehicle's tile.
 /obj/structure/vehicle/proc/vehicle_offset_aboard()
 	. = list()
 	for (var/atom/movable/A in (ontop | ontop_o))
@@ -61,10 +64,12 @@
 			. += A
 
 // The way the vehicle rolls: the driver's facing.
+/// Returns the direction the vehicle is heading, which is the driver's facing if there is a driver.
 /obj/structure/vehicle/proc/vehicle_offset_heading()
 	return driver ? driver.dir : dir
 
 // The vehicle, its riders and the things loaded on it share the offset.
+/// Syncs the offset mover with what is riding on the vehicle.
 /obj/structure/vehicle/proc/vehicle_offset_sync()
 	var/datum/vehicle_offset/single/O = vehicle_offset_mover()
 	if (!(src in O.footprint))
@@ -78,6 +83,7 @@
 			O.carry_at(A)
 
 // Back to whole tiles: square on the tile, nobody carried.
+/// Stops pixel movement, snaps the vehicle to its tile and drops its passengers from the mover.
 /obj/structure/vehicle/proc/vehicle_offset_release()
 	offset_coast = 0
 	if (!offset_mover)
@@ -88,6 +94,7 @@
 			offset_mover.drop(A, TRUE)
 
 // One tick of pixel driving. Returns the delay before the next one.
+/// Runs one tick of pixel movement for the ridden vehicle.
 /obj/structure/vehicle/proc/vehicle_offset_tick()
 	vehicle_offset_sync()
 	// Timers can fire a little later than one tick: cover the time that really
@@ -115,6 +122,7 @@
 	movement_processes++
 	addtimer(CALLBACK(src, PROC_REF(vehicle_offset_next)), vehicle_offset_tick())
 
+/// Schedules the next movement step if the vehicle is still in gear or rolling.
 /obj/structure/vehicle/proc/vehicle_offset_next()
 	movement_processes--
 	// Still in gear, or still rolling after the gear came out.
@@ -139,12 +147,14 @@
 	return FALSE
 
 // Drops a leftover offset once the vehicle is back on whole tiles.
+/// Releases the offset state if the vehicle is off its tile or carrying passengers.
 /obj/structure/vehicle/proc/vehicle_offset_settle()
 	if (offset_mover && (offset_mover.ox || offset_mover.oy || offset_mover.carried.len > 1))
 		vehicle_offset_release()
 
 // Pushes the shared offset along the driver's facing at speed px per tick
 // (already scaled by the ticks that passed). TRUE if it was stopped.
+/// Sets the vehicle's pixel speed along its heading. Returns TRUE when it is blocked.
 /obj/structure/vehicle/proc/vehicle_offset_roll(speed)
 	var/datum/vehicle_offset/single/O = vehicle_offset_mover()
 	if (!speed || !driver)
@@ -158,6 +168,7 @@
 	return O.blocked_dir ? TRUE : FALSE
 
 // Ticks of time since the last pixel tick: 1 to 4, 1 after a rest.
+/// Returns the number of ticks since the last offset update, treating odd gaps as one tick.
 /obj/structure/vehicle/proc/vehicle_offset_ticks()
 	var/ticks = (world.time - offset_last_tick) / world.tick_lag
 	if (ticks < 1 || ticks > 4)
@@ -170,6 +181,7 @@
 // middle of its tile. Whoever is aboard is seated at the vehicle's offset at
 // once, and whoever got off is let go, without waiting for the next stroke.
 
+/// Re-seats the vehicle and its riders in the offset mover after a change.
 /obj/structure/vehicle/proc/vehicle_offset_seat()
 	if (QDELETED(src) || !offset_mover || !isturf(loc))
 		return
@@ -262,11 +274,13 @@
 // Deciseconds per tile while paddling: the same pace as her tile steps, so
 // wear, a paddle in hand, a set sail and a running engine all count
 // (step_delay, naval/small_boat_upkeep.dm and naval/outrigger_canoe.dm).
+/// Returns and sets the raft's step delay for its current heading.
 /obj/structure/vehicle/raft/proc/vehicle_offset_paddle_delay()
 	vehicle_m_delay = step_delay(vehicle_offset_heading())
 	return vehicle_m_delay
 
 // TRUE while the driver holds a key for the way they face.
+/// Returns TRUE when the driver is awake and holding a direction key toward their facing.
 /obj/structure/vehicle/raft/proc/vehicle_offset_paddle_held()
 	if (!driver || driver.stat != CONSCIOUS || driver.incapacitated())
 		return FALSE
@@ -288,6 +302,7 @@
 		offset_last_tick = world.time
 		vehicle_offset_paddle()
 
+/// Runs the raft's paddling by pixel offsets, speeding up while the driver paddles.
 /obj/structure/vehicle/raft/proc/vehicle_offset_paddle()
 	if (QDELETED(src) || !offset_paddling)
 		return

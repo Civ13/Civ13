@@ -85,6 +85,7 @@
 		return "Settling a land takes a mooring post on its coast and [LAND_SETTLE_BEDS] beds slept in by different people near it."
 	return "Settling a land takes [LAND_SETTLE_BEDS] beds slept in by different people within [LAND_SETTLE_RANGE] tiles of a mooring post; the best has [best]."
 
+/// Asks H to confirm settling this land permanently, then settles it.
 /obj/structure/hull_tiller/proc/settle_menu(mob/living/human/H)
 	world_chart_refresh()
 	var/reason = expedition_settle_refusal()
@@ -153,6 +154,7 @@
 				return null
 	return "Claiming a land takes a mooring post on its coast and your own bed, slept in, within [LAND_SETTLE_RANGE] tiles of it."
 
+/// Lets H make or give up a personal claim on this land through a menu.
 /obj/structure/hull_tiller/proc/personal_claim_menu(mob/living/human/H)
 	world_chart_refresh()
 	var/me = expedition_personal_claimant(H)
@@ -181,6 +183,7 @@
 
 // The parent faction whose claim on this land user may give up at this
 // charter: the colony's leader, while the colony's parent holds the claim. Or null.
+/// Returns the faction's claimed parent land key that user may give up, or null.
 /obj/structure/colony_charter/proc/unclaim_parent(mob/living/human/user)
 	var/key = expedition_land_key()
 	if (!key || !faction || !map || user.civilization != faction || !user.leader || get_dist(user, src) > 1)
@@ -193,6 +196,7 @@
 
 // A faction claims one land across the sea; to claim another it gives this
 // one up. The charter comes down and the land stays, settled, on every chart.
+/// Asks user to confirm giving up the faction's claim on this land and does it. Returns FALSE when cancelled.
 /obj/structure/colony_charter/proc/unclaim_menu(mob/living/human/user)
 	if (WWinput(user, "Give up [faction]'s claim on this land? The charter comes down and the land stays on every chart, open to any faction's claim. Your faction may then claim another land across the sea.", "Colony Charter", "Keep the claim", list("Give up the claim", "Keep the claim")) != "Give up the claim")
 		return FALSE
@@ -210,6 +214,7 @@
 	return TRUE
 
 // Asked as the ship leaves a land nobody settled or claimed: TRUE to abandon it.
+/// Asks H whether to abandon this land as the ship leaves. Returns the choice, or FALSE when it does not apply.
 /obj/structure/hull_tiller/proc/abandon_choice(mob/living/human/H)
 	if (!expedition_land_unsettled() || !expedition_land_key())
 		return FALSE

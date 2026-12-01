@@ -53,6 +53,7 @@ Current Defines (_defines/attachment.dm)
 			G.pickup(user)
 
 // Use this under /New() of weapons if they spawn with attachments
+/// Grants the actions of this gun to user.
 /obj/item/weapon/gun/proc/update_attachment_actions(mob/user)
 	for (var/datum/action/action in actions)
 		action.Grant(user)

@@ -44,6 +44,7 @@
 // ---- Classical wound cleaning ----------------------------------------------
 
 // An alcohol in this container with enough to rinse a wound, by id.
+/// Returns the id of the alcohol in the container if there is enough to rinse a wound, otherwise null.
 /obj/item/weapon/reagent_containers/proc/wound_rinse_alcohol()
 	if (!reagents)
 		return null
@@ -53,6 +54,7 @@
 	return null
 
 // A part's open wounds that are not yet clean.
+/// Returns TRUE when the limb has an external wound that has not been disinfected.
 /obj/item/organ/external/proc/has_unclean_open_wound()
 	for (var/datum/wound/W in wounds)
 		if (!W.internal && !W.disinfected)
@@ -62,6 +64,7 @@
 // TRUE when this click should rinse a wound with spirits: help intent, a
 // wounded part other than the mouth, alcohol in an open container, and a
 // washer whose society knows Field Surgery.
+/// Returns TRUE when user clicking M with this container should rinse a wound with alcohol.
 /obj/item/weapon/reagent_containers/proc/rinses_wound_on_click(mob/living/M, mob/living/user)
 	if (!ishuman(user) || !ishuman(M) || user.a_intent != I_HELP || !is_open_container())
 		return FALSE
@@ -73,6 +76,7 @@
 		return FALSE
 	return medicine_can_supply(user, "field_surgery")
 
+/// Has user rinse the wounds on M's targeted limb with this container. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/rinse_wound_with(mob/living/human/M, mob/living/human/user)
 	var/obj/item/organ/external/E = M.get_organ(user.targeted_organ)
 	if (!E)
@@ -103,6 +107,7 @@
 
 // Called when a splint is used on a part that is already splinted. Returns
 // TRUE when this click was a bone setting (or an attempt at one).
+/// Tries to set a broken bone in affecting on H using the splint, by user. Returns TRUE when handled.
 /obj/item/stack/medical/splint/proc/try_set_bone(mob/living/human/H, obj/item/organ/external/affecting, mob/user)
 	if (!(affecting.status & ORGAN_BROKEN) || affecting.bone_set || !medicine_can_supply(user, "field_surgery"))
 		return FALSE

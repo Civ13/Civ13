@@ -50,9 +50,11 @@
 	update_icon()
 
 // Ready to take a mouse: set, empty and lying on the floor.
+/// Returns TRUE when the mousetrap is armed, empty and on a turf.
 /obj/item/weapon/mousetrap/proc/rodent_ready()
 	return armed && !caught && isturf(loc)
 
+/// Springs the mousetrap with a catch. Returns TRUE.
 /obj/item/weapon/mousetrap/proc/rodent_catch()
 	armed = FALSE
 	caught = TRUE
@@ -121,9 +123,11 @@
 	if (armed && !catch_type)
 		to_chat(user, baited ? SPAN_NOTICE("It is baited for mice.") : "Bait it with a bit of food to catch mice.")
 
+/// Returns TRUE when the deadfall is armed and baited and has not caught anything.
 /obj/structure/stone_age_trap/deadfall/proc/rodent_ready()
 	return armed && baited && !catch_type
 
+/// Springs the deadfall with a mouse caught. Returns TRUE.
 /obj/structure/stone_age_trap/deadfall/proc/rodent_catch()
 	armed = FALSE
 	baited = FALSE
@@ -165,6 +169,7 @@
 	return FALSE
 
 // Each ready trap near the nest takes one mouse. Returns how many were caught.
+/// Lets the nest's mice set off the ready traps in traps. Returns the number of mice caught.
 /obj/structure/mouse_nest/proc/spring_traps(list/traps)
 	. = 0
 	for (var/atom/movable/A in traps)

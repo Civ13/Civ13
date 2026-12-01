@@ -20,6 +20,7 @@
 		if(prob(30))//Probability for a donut to be decorated
 			decorate_donut()
 
+/// Decorates the donut with sprinkles and changes its name and icon.
 /obj/item/weapon/reagent_containers/food/snacks/donut/proc/decorate_donut()
 	if(is_decorated || !decorated_icon)
 		return
@@ -29,6 +30,7 @@
 	reagents.add_reagent("sprinkles", 1)
 	return TRUE
 
+/// Returns the icon state used when the donut is in a box.
 /obj/item/weapon/reagent_containers/food/snacks/donut/proc/in_box_sprite()
 	return "[icon_state]_inbox"
 

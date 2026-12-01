@@ -165,6 +165,7 @@ var/global/river_scum_revision = 0
 
 // A well or dug hole near a fouled river draws the river's filth through the
 // bank. Mapped sinks and fountains do not.
+/// Returns TRUE when a dug well is close enough to fouled river water to be seeped by it.
 /obj/structure/sink/proc/well_river_seepage()
 	if (!dug_depth && !istype(src, /obj/structure/sink/well))
 		return FALSE
@@ -225,6 +226,7 @@ var/global/river_scum_revision = 0
 		images += drawn
 
 // An outfall onto a river with a current fouls only what lies downstream of it.
+/// Returns TRUE when this sewer piece fouls toward atom A. TRUE by default.
 /obj/structure/sewer_piece/proc/fouls_toward(atom/A)
 	return TRUE
 

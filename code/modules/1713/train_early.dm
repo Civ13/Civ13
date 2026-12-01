@@ -39,6 +39,7 @@
 	return key == "pumped" || ..(key)
 
 // The riders pumping now: on the car, and at the beam lately.
+/// Returns how many people on the handcar have pumped recently.
 /obj/structure/trains/transport/handcar/proc/pump_crew()
 	. = 0
 	if (!pumped)
@@ -49,6 +50,7 @@
 			.++
 
 // Why it cannot be pumped, or null.
+/// Returns text explaining why user cannot pump the handcar, or null if they can.
 /obj/structure/trains/transport/handcar/proc/pump_problem(mob/living/user)
 	if (!isturf(loc) || !user || user.loc != loc)
 		return "Climb onto \the [src] to pump it: drag yourself onto it."
@@ -71,6 +73,7 @@
 
 // One stroke of the beam by user, towards way (the way the car faces when
 // that is not along the track). TRUE when the stroke told.
+/// Has user pump the handcar to move it. Returns FALSE if they cannot or pumped too recently.
 /obj/structure/trains/transport/handcar/proc/pump(mob/living/human/user, way = null)
 	if (pump_problem(user))
 		return FALSE
@@ -143,12 +146,14 @@
 /proc/train_draft_load(mob/living/simple_animal/A)
 	return TRAIN_DRAFT_LOAD * draft_animal_pull(A)
 
+/// Returns the total load weight of the train's cars.
 /obj/structure/trains/proc/draft_weight()
 	. = 0
 	for (var/obj/structure/trains/car in train_consist_list(train_head()))
 		. += car.car_load_weight()
 
 // Why A cannot be harnessed to this car (a sentence), or null.
+/// Returns text explaining why animal A cannot be harnessed to this train, or null if it can.
 /obj/structure/trains/proc/harness_refusal(mob/living/simple_animal/A)
 	if (QDELETED(src) || !isturf(loc))
 		return "\The [src] has to stand on the track."
@@ -180,6 +185,7 @@
 		return "This train is too heavy for \the [A]. Uncouple some of it or lighten the load."
 	return null
 
+/// Harnesses animal A to this train. Returns TRUE on success.
 /obj/structure/trains/proc/harness(mob/living/simple_animal/A)
 	if (harness_refusal(A))
 		return FALSE
@@ -192,6 +198,7 @@
 	return TRUE
 
 // Lets the animal go. With a reason, the people around are told why.
+/// Releases the draft animal from the train, telling onlookers the reason. Returns FALSE if there was none.
 /obj/structure/trains/proc/unharness(reason = null)
 	var/mob/living/simple_animal/A = draft_animal
 	if (!A)
@@ -205,16 +212,19 @@
 		visible_message(SPAN_WARNING("\The [A] comes out of the traces of \the [src]: [reason]."))
 	return TRUE
 
+/// Releases the draft animal when it is destroyed.
 /obj/structure/trains/proc/draft_gone(atom/movable/A)
 	if (A == draft_animal)
 		unharness()
 
+/// Makes the train follow when its draft animal moves.
 /obj/structure/trains/proc/draft_moved(atom/movable/A, atom/old_loc, atom/new_loc)
 	if (A == draft_animal)
 		draw()
 
 // The animal has moved: the train follows a tile behind it, or lets go.
 // TRUE while the animal is still in the traces.
+/// Moves the train to follow its harnessed draft animal. Returns FALSE if there is none or it was released.
 /obj/structure/trains/proc/draw()
 	var/mob/living/simple_animal/A = draft_animal
 	if (!A)
@@ -269,6 +279,7 @@
 	return TRUE
 
 // How much the train slows the animal that draws it, in move delay.
+/// Returns the drag the train's load puts on the draft animal A.
 /obj/structure/trains/proc/draft_drag(mob/living/simple_animal/A)
 	var/load = train_draft_load(A)
 	if (load <= 0)
@@ -276,11 +287,13 @@
 	return 3 * min(1, draft_weight() / load)
 
 // The line examine() shows (train_couplings.dm), or null.
+/// Returns the text describing the harnessed animal, or null if there is none.
 /obj/structure/trains/proc/draft_line()
 	if (draft_animal)
 		return "\The [draft_animal] is harnessed to it and draws the train: lead or ride the animal along the track. Use Harness Animal to let it go."
 	return null
 
+/// Has user harness animal A to the train after a delay. Returns TRUE on success.
 /obj/structure/trains/proc/player_harness(mob/living/human/user, mob/living/simple_animal/A)
 	if (!istype(user) || user.incapacitated() || get_dist(user, src) > 1)
 		return FALSE
@@ -342,6 +355,7 @@
 	var/wooden = FALSE // timber rails: a wagonway
 
 // Makes this tile wooden or iron track, and shows it.
+/// Makes these rails wooden or iron, changing their colour and name.
 /obj/structure/rails/proc/set_wooden(state)
 	wooden = !!state
 	color = wooden ? WOODEN_RAIL_COLOR : initial(color)

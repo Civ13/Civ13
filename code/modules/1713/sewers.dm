@@ -73,14 +73,17 @@ var/global/list/sewer_pumps = list()
 	. = ..()
 	sewer_update_around(T, src)
 
+/// Updates the sewer piece's icon. Overridden by subtypes.
 /obj/structure/sewer_piece/proc/sewer_update_icon()
 	return
 
 // TRUE while it has carried waste recently.
+/// Returns TRUE when waste passed through this piece recently.
 /obj/structure/sewer_piece/proc/recently_fouled()
 	return world.time - last_waste < SEWER_FOUL_TIME
 
 // Tiles away within which this piece fouls a well, or 0.
+/// Returns how far this piece fouls its surroundings. 0 by default.
 /obj/structure/sewer_piece/proc/foul_range()
 	return 0
 
@@ -162,6 +165,7 @@ var/global/list/sewer_pumps = list()
 	clog_chance = 0.1
 
 // The open water this drain spills into, or null.
+/// Returns the direction of the outfall for this drain, based on the bank.
 /obj/structure/sewer_piece/drain/proc/outfall_dir()
 	return sewer_bank_outfall_dir(get_turf(src))
 
@@ -189,6 +193,7 @@ var/global/list/sewer_pumps = list()
 	if (clogged)
 		overlays += image(icon, "clog")
 
+/// Sets whether the drain is clogged and updates the sewer.
 /obj/structure/sewer_piece/drain/proc/set_clogged(state)
 	if (clogged == state)
 		return
@@ -196,34 +201,41 @@ var/global/list/sewer_pumps = list()
 	sewer_revision++
 	sewer_update_icon()
 
+/// Returns the flap gate on the drain's tile, if any.
 /obj/structure/sewer_piece/drain/proc/flap_gate()
 	return locate(/obj/structure/sewer_flap_gate) in get_turf(src)
 
 // A flap gate, or a pumping station's non-return valve, shuts this outfall
 // against a river.
+/// Returns a true value when the drain has a flap gate or pump to stop backflow.
 /obj/structure/sewer_piece/drain/proc/gated()
 	return flap_gate() || (locate(/obj/structure/sewer_pump) in get_turf(src))
 
 // The pumping station working on this outfall now, or null.
+/// Returns the working pump on the drain's tile, or null.
 /obj/structure/sewer_piece/drain/proc/pump()
 	var/obj/structure/sewer_pump/P = locate() in get_turf(src)
 	return P && P.working() ? P : null
 
 // The settling tank on this outfall, or null.
+/// Returns the settling tank on the drain's tile, if any.
 /obj/structure/sewer_piece/drain/proc/settling_tank()
 	return locate(/obj/structure/sewer_settling_tank) in get_turf(src)
 
 // The level floodwater stands at over this outfall, or null when it is dry.
+/// Returns the flood water level at the outfall, or null when it is not flooded.
 /obj/structure/sewer_piece/drain/proc/outfall_flood_level()
 	var/turf/T = get_turf(src)
 	var/depth = flood_depth_at(T)
 	return depth > 0 ? terrain_height_at(T) + depth : null
 
 // A river in flood over an ungated outfall pushes back up the sewer.
+/// Returns TRUE when flood water backflows through the ungated drain.
 /obj/structure/sewer_piece/drain/proc/backflowing()
 	return !isnull(outfall_flood_level()) && !gated()
 
 // An outfall that takes waste now: not backflowing, not run full in a storm.
+/// Returns TRUE when the drain can currently discharge at its outfall.
 /obj/structure/sewer_piece/drain/proc/outfall_open()
 	return !clogged && outfall_dir() && !backflowing() && world.time >= full_until
 
@@ -272,9 +284,11 @@ var/global/list/sewer_pumps = list()
 /obj/structure/sewer_piece/cesspit/sewer_update_icon()
 	icon_state = "[fill_prefix][waste <= 0 ? 0 : (waste >= capacity ? 3 : (waste * 2 >= capacity ? 2 : 1))]"
 
+/// Returns TRUE when the cesspit has reached its waste capacity.
 /obj/structure/sewer_piece/cesspit/proc/is_full()
 	return waste >= capacity
 
+/// Adds one load of waste to the cesspit. Returns FALSE when it is full.
 /obj/structure/sewer_piece/cesspit/proc/take_waste()
 	if (is_full())
 		return FALSE
@@ -432,6 +446,7 @@ var/global/list/sewer_pumps = list()
 	return FALSE
 
 // The outfall this drain empties to, cached until the network changes.
+/// Finds the outfall this drain connects to by walking the sewer, caching the result.
 /obj/structure/sewer_piece/drain/proc/find_outfall()
 	if (outfall_cache_revision == sewer_revision && (!outfall_cache || !QDELETED(outfall_cache)))
 		return outfall_cache
@@ -565,6 +580,7 @@ var/global/list/sewer_pumps = list()
 		digested_at = world.realtime
 
 // Counts what digested since it was last looked at: nothing ticks.
+/// Digests stored waste in the septic tank according to the time elapsed.
 /obj/structure/sewer_piece/cesspit/septic/proc/digest()
 	if (waste <= 0)
 		digested_at = world.realtime
@@ -601,10 +617,12 @@ var/global/list/sewer_pumps = list()
 	not_disassemblable = FALSE
 	var/sludge = 0
 
+/// Updates the settling tank's icon from its sludge level.
 /obj/structure/sewer_settling_tank/proc/sewer_update_icon()
 	icon_state = "settling[sludge <= 0 ? 0 : (sludge >= SETTLING_CAPACITY ? 3 : (sludge * 2 >= SETTLING_CAPACITY ? 2 : 1))]"
 
 // Catches one load of waste: FALSE when it is full and the waste runs through.
+/// Adds one load of sludge to the tank. Returns FALSE when it is full.
 /obj/structure/sewer_settling_tank/proc/take_sludge()
 	if (sludge >= SETTLING_CAPACITY)
 		return FALSE
@@ -671,19 +689,23 @@ var/global/list/sewer_pump_fuel_rates = list(
 	return ..()
 
 // The outfall drain this station stands on, or null.
+/// Returns the outfall drain on the pump's tile, or null.
 /obj/structure/sewer_pump/proc/pump_drain()
 	var/obj/structure/sewer_piece/drain/D = locate() in get_turf(src)
 	return D && D.outfall_dir() ? D : null
 
 // Whatever drives it: fuel or power. Electric pumps draw it here.
+/// Returns TRUE when the pump is being driven. FALSE by default.
 /obj/structure/sewer_pump/proc/driven()
 	return FALSE
 
 // Called when it is switched off.
+/// Hook called when the pump stops. Does nothing by default.
 /obj/structure/sewer_pump/proc/stopped()
 	return
 
 // Lifting water now.
+/// Returns TRUE when the pump is on, on an outfall and driven.
 /obj/structure/sewer_pump/proc/working()
 	return on && pump_drain() && driven()
 
@@ -691,9 +713,11 @@ var/global/list/sewer_pump_fuel_rates = list(
 	icon_state = "[state_prefix][on && driven() ? "_on" : ""]"
 
 // Once a minute with the hollows.
+/// Runs once a minute while the pump works, updating its icon.
 /obj/structure/sewer_pump/proc/pump_minute()
 	update_icon()
 
+/// Returns a text explaining why the pump is not running, or null.
 /obj/structure/sewer_pump/proc/why_not_running()
 	if (!pump_drain())
 		return "It stands on no outfall. Build it on the end of a drain where it spills into the water."
@@ -804,6 +828,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 // ---- fixtures ------------------------------------------------------------
 
 // Whether this plumbed fixture's waste is carried away from where it stands.
+/// Returns TRUE when the toilet is plumbed and its waste drains away.
 /obj/structure/toilet/proc/drains_away()
 	if (!is_plumbed())
 		return FALSE
@@ -819,6 +844,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 
 // Send waste V down a plumbed fixture. Returns TRUE when it went; otherwise
 // the fixture backs up and V is left on the floor.
+/// Flushes item V down the toilet. Returns TRUE when it went down the drain.
 /obj/structure/toilet/proc/flush_waste(obj/item/V)
 	if (!sewers_apply() || sewer_carry_waste(get_turf(src)))
 		qdel(V)
@@ -839,6 +865,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 
 // ---- digging ---------------------------------------------------------------
 
+/// Lets user dig a sewer or cesspit at floor turf TB with the shovel.
 /obj/item/weapon/material/shovel/proc/shovel_dig_sewer(mob/user, turf/floor/TB, cesspit)
 	if (!istype(TB) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old))
 		to_chat(user, SPAN_WARNING("You can't dig that here."))

@@ -1128,6 +1128,13 @@
 	item_state = "japboots_ww2_navy"
 	puttees = FALSE
 
+// Without puttees the navy boots keep their own black look when redrawn.
+/obj/item/clothing/shoes/heavyboots/wrappedboots/jap_ww2/navy/update_icon()
+	..()
+	if (!puttees)
+		item_state = "japboots_ww2_navy"
+		icon_state = "japboots_ww2_navy"
+
 /obj/item/clothing/shoes/heavyboots/wrappedboots/jap_ww2/navy/puttees
 	puttees = TRUE
 /obj/item/clothing/shoes/heavyboots/wrappedboots/jap_ww2/navy/puttees/New()

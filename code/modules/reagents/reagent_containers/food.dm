@@ -33,6 +33,7 @@
 		pixel_x = rand(-6.0, 6) //Randomizes position
 		pixel_y = rand(-6.0, 6)
 
+/// Makes the food rotten, changing its name and icon and removing protein.
 /obj/item/weapon/reagent_containers/food/proc/rot()
 	if (rotten || !rots)
 		return
@@ -48,6 +49,7 @@
 	// Rot no longer creates pests: mice, cockroaches and flies come from their own sources.
 
 
+/// Schedules the food to decay over time, advancing its decay timer.
 /obj/item/weapon/reagent_containers/food/proc/food_decay()
 	spawn(rand(590,610)) //some spreading and randomness
 		if (decay == 0 || fertilizer_value > 0)

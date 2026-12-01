@@ -14,6 +14,7 @@
 	trigger = add_input_port("Trigger", PORT_TYPE_SIGNAL, trigger = PROC_REF(run_delay))
 	output = add_output_port("Output", PORT_TYPE_SIGNAL)
 
+/// Restarts the delay timer, clamped to the allowed minimum and maximum.
 /obj/item/circuit_component/delay/proc/run_delay(datum/port/input/input)
 	if(timer_id)
 		deltimer(timer_id)
@@ -21,6 +22,7 @@
 	delay = max(CIRCUIT_DELAY_MIN, min(delay, CIRCUIT_DELAY_MAX))
 	timer_id = addtimer(CALLBACK(src, PROC_REF(fire_delayed_output)), delay * 10, TIMER_STOPPABLE)
 
+/// Fires the output signal when the delay timer ends.
 /obj/item/circuit_component/delay/proc/fire_delayed_output()
 	timer_id = null
 	if(parent && output && !QDELETED(src))

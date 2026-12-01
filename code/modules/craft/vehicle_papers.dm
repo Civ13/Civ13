@@ -143,6 +143,7 @@ var/global/list/vehicle_crafts = list()
 
 // Whether this mob may start or speed up the vehicle. A stranger is asked
 // whether to force the controls, which takes a while and warns the crew.
+/// Returns TRUE when H may use the vehicle's controls under its papers, telling H why if not.
 /obj/structure/vehicleparts/axis/proc/papers_allow(mob/living/human/H, atom/at)
 	var/datum/craft/vehicle/C = craft
 	if (!C || QDELETED(C))
@@ -175,6 +176,7 @@ var/global/list/vehicle_crafts = list()
 
 // Whether this mob may steer a vehicle that is already rolling: its crew, or
 // whoever forced the controls.
+/// Returns TRUE when user may steer the vehicle under its papers.
 /obj/structure/vehicleparts/axis/proc/papers_steer(mob/user)
 	var/datum/craft/vehicle/C = craft
 	if (!C || QDELETED(C) || !user)
@@ -225,6 +227,7 @@ var/global/list/vehicle_crafts = list()
 
 // ---- The driver's seat ----
 
+/// Returns the vehicle axis this driver's seat is attached to, or null.
 /obj/structure/bed/chair/drivers/proc/seat_axis()
 	if (axis && !QDELETED(axis))
 		return axis

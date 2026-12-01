@@ -26,16 +26,19 @@
 	var/tmp/last_knock = -1000
 
 // The submarine this tube is fitted in, or null.
+/// Returns the submarine this tube is fitted to, or null.
 /obj/structure/torpedo_tube/proc/sub_boat()
 	return isturf(loc) ? submarine_at(loc) : null
 
 // The direction a torpedo leaves this tube.
+/// Returns the direction the tube fires, the submarine's heading when aboard one.
 /obj/structure/torpedo_tube/proc/fire_dir()
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sub_boat()
 	return B ? B.dir : dir
 
 // The first cell past her bow straight ahead of the tube, on her own level,
 // or null when the tube does not stand in her bow sections.
+/// Returns the turf just ahead of the submarine's bow for tube firing, or null.
 /obj/structure/torpedo_tube/proc/sub_bow_cell(obj/structure/vehicleparts/axis/ship/submarine/B)
 	var/turf/T = get_step(get_turf(src), B.dir)
 	if (!T || submarine_at(T) == B)
@@ -43,6 +46,7 @@
 	return T
 
 // Where a submarine's torpedo starts its run.
+/// Returns the turf torpedoes leave the tube from on submarine B.
 /obj/structure/torpedo_tube/proc/sub_tube_muzzle(obj/structure/vehicleparts/axis/ship/submarine/B)
 	var/turf/T = sub_bow_cell(B)
 	if (!T || !B.submerged)
@@ -53,6 +57,7 @@
 	return T
 
 // Why a submarine's tube cannot fire, or null.
+/// Returns why the tube cannot fire from submarine B, or null.
 /obj/structure/torpedo_tube/proc/sub_tube_problem(obj/structure/vehicleparts/axis/ship/submarine/B)
 	if (!sub_bow_cell(B))
 		return "A submarine's torpedo tube fires only from her bow sections."
@@ -61,6 +66,7 @@
 	return null
 
 // The tube's hand hook (torpedoes.dm). TRUE when handled here.
+/// Handles H using the tube by hand aboard a submarine. Returns TRUE when handled.
 /obj/structure/torpedo_tube/proc/sub_tube_attack_hand(mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sub_boat()
 	if (!B || !anchored || !istype(H))
@@ -93,11 +99,13 @@
 			H.visible_message(SPAN_NOTICE("[H] [outer_open ? "opens" : "shuts"] the outer door of \the [src]."))
 	return TRUE
 
+/// Opens or closes the tube's outer door.
 /obj/structure/torpedo_tube/proc/set_outer_open(open)
 	outer_open = !!open
 	playsound(loc, 'sound/effects/door_lock_unlock.ogg', 50)
 
 // The open seabed a diver leaves the tube onto, or null.
+/// Returns the open sea turf in front of the tube, or null when blocked.
 /obj/structure/torpedo_tube/proc/tube_exit()
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sub_boat()
 	var/turf/T = B ? sub_bow_cell(B) : null
@@ -109,6 +117,7 @@
 	return T
 
 // Why a diver cannot use the tube now, or null.
+/// Returns why nobody can lock through the tube now, or null.
 /obj/structure/torpedo_tube/proc/tube_lock_refusal()
 	if (loaded)
 		return "\The [src] has a torpedo in it."
@@ -116,6 +125,7 @@
 		return "Someone is already in \the [src]."
 	return null
 
+/// Lets diver H lock out of the tube into the sea. Returns FALSE when refused.
 /obj/structure/torpedo_tube/proc/tube_lock_out(mob/living/human/H)
 	var/problem = tube_lock_refusal()
 	if (!problem && !H.can_walk_seabed())
@@ -137,6 +147,7 @@
 	to_chat(H, SPAN_NOTICE("The tube floods, the outer door swings open and you pull yourself out onto the seabed."))
 	return TRUE
 
+/// Lets diver H lock back into the tube from the sea. Returns FALSE when refused.
 /obj/structure/torpedo_tube/proc/tube_lock_in(mob/living/human/H)
 	var/problem = tube_lock_refusal()
 	if (!problem && !outer_open)
@@ -160,6 +171,7 @@
 	B.crew_message(SPAN_NOTICE("[H] crawls out of the breech of \the [src]."))
 	return TRUE
 
+/// Handles H knocking on the shut outer door of the tube, with a cooldown. Returns TRUE when the knock was sounded.
 /obj/structure/torpedo_tube/proc/tube_knock(mob/living/human/H)
 	to_chat(H, SPAN_WARNING("The outer door of \the [src] is shut[loaded ? " and there is a torpedo in it" : ""]. You hammer on the hull for the crew."))
 	if (world.time < last_knock + SUB_TUBE_KNOCK_COOLDOWN)

@@ -92,10 +92,12 @@
 	icon_state = open ? "trapdoor_open" : "trapdoor_shut"
 	name = open ? "open drop trapdoor" : "drop trapdoor"
 
+/// Returns the pit trap on the trapdoor's tile, if any.
 /obj/structure/castle_trapdoor/proc/pit()
 	return locate(/obj/structure/stone_age_trap/pit) in loc
 
 // Over open air with a level below: what drops falls a level.
+/// Returns TRUE when the trapdoor is over open air with a level below.
 /obj/structure/castle_trapdoor/proc/over_air()
 	var/turf/T = get_turf(src)
 	return T && building_open_turf(T) && multiz_level_below(T.z)
@@ -108,6 +110,7 @@
 		to_chat(user, SPAN_NOTICE("A pin holds it shut. A trap lever within three tiles drops it."))
 
 // Pull the pin: everyone on it drops.
+/// Drops the trapdoor open. Returns FALSE when already open.
 /obj/structure/castle_trapdoor/proc/drop()
 	if (open)
 		return FALSE
@@ -126,6 +129,7 @@
 			trapdoor_catch(L)
 	return TRUE
 
+/// Closes the trapdoor. Returns FALSE when already shut.
 /obj/structure/castle_trapdoor/proc/shut()
 	if (!open)
 		return FALSE
@@ -136,6 +140,7 @@
 	return TRUE
 
 // Someone on an open trapdoor over a pit falls in.
+/// Drops mob L into the pit when the trapdoor is open. Returns TRUE when it fell.
 /obj/structure/castle_trapdoor/proc/trapdoor_catch(mob/living/L)
 	var/obj/structure/stone_age_trap/pit/P = pit()
 	if (!P || !open || L.stat == DEAD || L.buckled || L == P.buckled_mob || isobserver(L))
@@ -183,6 +188,7 @@
 	icon_state = pulled ? "trap_lever_pulled" : "trap_lever"
 
 // Trapdoors within reach, on this level and the one below.
+/// Returns the list of trapdoors this lever controls.
 /obj/structure/castle_trap_lever/proc/trapdoors()
 	. = list()
 	for (var/obj/structure/castle_trapdoor/D in range(TRAP_LEVER_RANGE, src))
@@ -216,6 +222,7 @@
 		return
 	work(drop)
 
+/// Works the lever, dropping or shutting its trapdoors according to drop.
 /obj/structure/castle_trap_lever/proc/work(drop)
 	pulled = drop
 	update_icon()
@@ -234,6 +241,7 @@
 		crush_under()
 
 // Whoever stands under it when it comes down is struck and pinned.
+/// Crushes living mobs standing under the portcullis.
 /obj/structure/castle_gate/portcullis/proc/crush_under()
 	for (var/mob/living/L in loc)
 		if (L.stat == DEAD || isobserver(L))
@@ -301,6 +309,7 @@
 		return TRUE
 	return S.armor && S.armor["melee"] >= 10
 
+/// Hurts mob L stepping on the caltrops. Returns TRUE when it was affected.
 /obj/item/weapon/caltrops/proc/caltrop_step(mob/living/L)
 	if (L.stat == DEAD || L.buckled)
 		return FALSE
@@ -325,6 +334,7 @@
 			A.adjustBruteLoss(rand(CALTROP_MIN, CALTROP_MAX) / 2)
 	return FALSE
 
+/// Injures and may lame the horse A, throwing its rider.
 /obj/item/weapon/caltrops/proc/lame_horse(mob/living/simple_animal/A, mob/living/human/rider)
 	if (!A)
 		return FALSE
@@ -362,6 +372,7 @@
 	return ..()
 
 // Throw a deployed ladder down off the wall, and whoever is climbing it.
+/// Lets user push the siege ladder off the wall. Returns TRUE when it was pushed.
 /obj/item/weapon/siegeladder/proc/push_off(mob/living/human/user)
 	if (!Adjacent(user))
 		return FALSE

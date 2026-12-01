@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////
 
 // Return the original pool so research from a book or bookcase is credited in place.
+/// Returns the research datum of the named civilization, or null if none matches.
 /obj/map_metadata/proc/named_civilization_research(civilization)
 	if (civilization == civname_a)
 		return civa_research
@@ -41,6 +42,7 @@
 		return ""
 	return "[M.ckey]|[M.real_name]"
 
+/// Returns TRUE when mob M has already read this research book.
 /obj/item/weapon/book/research/proc/has_read(mob/M)
 	return (research_book_reader_id(M) in completed) || (M in completed)
 

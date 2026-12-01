@@ -83,6 +83,7 @@ var/global/list/orbit_freighters = list()
 	return null
 
 // Null when the freighter may be launched by H now, otherwise why not.
+/// Returns a text reason H cannot launch the freighter now, or null when it can.
 /obj/structure/crewed_lander/freighter/proc/freight_refusal(mob/living/human/H)
 	var/obj/structure/region_gate/trail_marker/launch_pad/pad = find_pad()
 	if (!pad)
@@ -102,6 +103,7 @@ var/global/list/orbit_freighters = list()
 		return "The world is saving. Try again in a moment."
 	return vehicle_refusal(pad.destination)
 
+/// Checks launch conditions for H, asks for confirmation and sends the freighter.
 /obj/structure/crewed_lander/freighter/proc/freight_prompt(mob/living/human/H)
 	var/reason = freight_refusal(H)
 	if (reason)
@@ -127,6 +129,7 @@ var/global/list/orbit_freighters = list()
 // left, or the reason it did not.
 // A freight dispatcher (orbit_freight_routes.dm) passes no H, its route's
 // party and who set the route up, and never wakes a sleeping world.
+/// Launches the freighter's cargo from pad for a party, waking the destination if needed. Returns a message when it fails.
 /obj/structure/crewed_lander/freighter/proc/launch_freight(obj/structure/region_gate/trail_marker/launch_pad/pad, mob/living/human/H, route_party = null, route_by = null)
 	var/destination = pad.destination
 	var/party = route_party || party_train_party_of(H)

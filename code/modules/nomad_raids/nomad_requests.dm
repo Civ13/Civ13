@@ -99,6 +99,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 	return error
 
 // The telegraph hook: wired telegraphs only, and the reply comes back down the wire.
+/// Sends a nomad caravan request for word from user over the telegraph, if a phone line is nearby.
 /obj/structure/telegraph/proc/nomad_request(mob/user, word)
 	if (!user || !user.ckey || !(locate(/obj/structure/phoneline) in range(2, src)))
 		return
@@ -107,6 +108,7 @@ var/global/nomad_request_pending = FALSE // a called visit is on its way
 		return
 	addtimer(CALLBACK(src, PROC_REF(nomad_reply), reply), 3 SECONDS)
 
+/// Displays the nomad clans reply on this telegraph.
 /obj/structure/telegraph/proc/nomad_reply(reply)
 	receive("<b><font size=2 color=#FFAE19>\icon[getFlatIcon(src)] Nomad clans:</b></font> \"...[reply]...\"", reply)
 

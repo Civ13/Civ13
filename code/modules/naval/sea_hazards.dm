@@ -86,6 +86,7 @@
 		to_chat(L, SPAN_DANGER("The shock of the strike throws you off your feet!"))
 
 // The craft a mast belongs to, or null.
+/// Returns the craft that this sail drives, or null.
 /obj/structure/vehicleparts/movement/sail/proc/craft_owner()
 	for (var/datum/hull_ledger/L in hull_ledgers)
 		var/datum/craft/C = L.craft
@@ -140,6 +141,7 @@
 	return key == "hauling" || ..()
 
 // Gone under when nobody is watching; otherwise it waits a little longer.
+/// Deletes the flotsam once no player can see it, retrying every minute.
 /obj/structure/flotsam/proc/sink_unwatched()
 	if (QDELETED(src))
 		return
@@ -154,6 +156,7 @@
 	sea_flotsam_haul(src, H)
 
 // What the wreckage gives up at T when it is hauled in.
+/// Spawns the flotsam's contents on turf T.
 /obj/structure/flotsam/proc/haul_out(turf/T)
 	var/list/got = sea_flotsam_contents()
 	for (var/path in got)

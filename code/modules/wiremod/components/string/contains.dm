@@ -13,5 +13,6 @@
 	needle = add_input_port("Search", PORT_TYPE_STRING, trigger = PROC_REF(check))
 	result = add_output_port("Contains", PORT_TYPE_BOOLEAN)
 
+/// Outputs whether the haystack text contains the needle text.
 /obj/item/circuit_component/string_contains/proc/check(datum/port/input/input)
 	result.set_output(!isnull(haystack.value) && !isnull(needle.value) && findtext(haystack.value, needle.value))

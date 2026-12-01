@@ -3,12 +3,12 @@
  "source": "tests/firearm_coverage/run.py (pinned compiler, initial() values)",
  "scope_rule": "modern = cartridge revolvers, pistols, rifles, shotguns, SMGs and machine guns; blackpowder, energy, launchers, bows, darts and custom gunsmith guns are separate categories",
  "summary": {
-  "types": 537,
+  "types": 538,
   "modern": 434,
   "by_category": {
    "base": 2,
    "blackpowder": 33,
-   "bow": 8,
+   "bow": 9,
    "custom_gunsmith": 1,
    "dart": 5,
    "energy": 23,
@@ -2698,6 +2698,19 @@
   {
    "path": "/obj/item/weapon/gun/projectile/bow",
    "name": "primitive bow",
+   "category": "bow",
+   "scope": "separate",
+   "caliber": "arrow",
+   "load_method": 1,
+   "max_shells": 1,
+   "magazine_type": null,
+   "ammo_type": "/obj/item/ammo_casing/arrow",
+   "family": null,
+   "migration": "pending"
+  },
+  {
+   "path": "/obj/item/weapon/gun/projectile/bow/composite",
+   "name": "composite bow",
    "category": "bow",
    "scope": "separate",
    "caliber": "arrow",

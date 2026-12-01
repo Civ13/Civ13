@@ -96,6 +96,7 @@ var/global/list/orbit_freight_dispatchers = list()
 			paused = FALSE
 			to_chat(user, SPAN_NOTICE("You clear the route."))
 
+/// Sets the dispatcher's route for user's party and the number of items per load, between 1 and the cargo maximum.
 /obj/structure/freight_dispatcher/proc/set_route(mob/living/human/user, n)
 	party = party_train_party_of(user)
 	by = user && user.client ? user.client.ckey : null
@@ -103,6 +104,7 @@ var/global/list/orbit_freight_dispatchers = list()
 	paused = FALSE
 
 // The freighter standing at the pad beside this dispatcher, or null.
+/// Returns a ready freighter within range of the dispatcher, or null.
 /obj/structure/freight_dispatcher/proc/freighter()
 	for (var/obj/structure/crewed_lander/freighter/F in orbit_freighters)
 		if (!QDELETED(F) && isturf(F.loc) && F.z == z && get_dist(F, src) <= ORBIT_ROUTE_RANGE && !F.launching && F.find_pad())
@@ -111,6 +113,7 @@ var/global/list/orbit_freight_dispatchers = list()
 
 // Moves what the hold takes from the crates beside the dispatcher into F.
 // Returns how many items it loaded.
+/// Loads items from nearby closed crates into freighter F up to the route load. Returns how many were loaded.
 /obj/structure/freight_dispatcher/proc/load_freighter(obj/structure/crewed_lander/freighter/F)
 	. = 0
 	for (var/obj/structure/closet/crate/C in range(1, src))
@@ -123,6 +126,7 @@ var/global/list/orbit_freight_dispatchers = list()
 			.++
 
 // Null when F may fly on this route now, otherwise why not.
+/// Returns a text reason freighter F cannot be sent on the route now, or null.
 /obj/structure/freight_dispatcher/proc/route_refusal(obj/structure/crewed_lander/freighter/F)
 	if (!F)
 		return "No freighter stands at the pad."
@@ -153,6 +157,7 @@ var/global/list/orbit_freight_dispatchers = list()
 		dispatch(F)
 
 // Launches F for the route's party without sleeping the caller.
+/// Starts a route launch of freighter F in the background, marking the dispatcher busy meanwhile.
 /obj/structure/freight_dispatcher/proc/dispatch(obj/structure/crewed_lander/freighter/F)
 	set waitfor = FALSE
 	dispatching = TRUE
@@ -160,6 +165,7 @@ var/global/list/orbit_freight_dispatchers = list()
 	dispatching = FALSE
 
 // Launches F now. Returns null once it left, or why it did not.
+/// Launches freighter F on the route if allowed and records any refusal. Returns the refusal text, or null.
 /obj/structure/freight_dispatcher/proc/route_launch(obj/structure/crewed_lander/freighter/F)
 	var/reason = route_refusal(F)
 	if (!reason)

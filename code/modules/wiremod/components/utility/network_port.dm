@@ -34,12 +34,15 @@
 		ports -= src
 	return ..()
 
+/// Returns the cleaned hostname set on the name input.
 /obj/item/circuit_component/network_port/proc/port_name()
 	return computer_clean_hostname(name_input.value)
 
+/// Returns the LAN network at the circuit's location, or null.
 /obj/item/circuit_component/network_port/proc/port_network()
 	return computer_lan_network_at(get_turf(parent))
 
+/// Sends the message input to the target host on the local network, rate limited.
 /obj/item/circuit_component/network_port/proc/send_line(datum/port/input/input)
 	if (!parent || (!isnull(last_send) && world.time < last_send + COMPUTER_SEND_DELAY))
 		return
@@ -54,6 +57,7 @@
 		if (P != src && !QDELETED(P) && P.parent && P.port_name() == target && P.port_network() == N)
 			P.receive_line(sender, text)
 
+/// Outputs the sender and text of a received line and fires the received signal.
 /obj/item/circuit_component/network_port/proc/receive_line(sender, text)
 	sender_output.set_output(sender)
 	received_output.set_output(text)

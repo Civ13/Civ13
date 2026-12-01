@@ -105,6 +105,7 @@
 	..()
 
 // Draw the first thing a worn holder carries into an empty active hand.
+/// Draws the first stored item from the worn accessory into the free hand of user. Returns TRUE when it was drawn.
 /obj/item/clothing/accessory/storage/proc/draw_worn_contents(mob/user)
 	if (!has_suit || has_suit.loc != user || !hold.contents.len || user.get_active_hand())
 		return FALSE
@@ -190,6 +191,7 @@
 	return sparking
 
 // What the pouch can strike or drill a light with, and how long it takes.
+/// Returns the flint or fire drill stored in the pouch, or null if there is none.
 /obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/proc/spark_source()
 	for (var/obj/item/weapon/flint/F in hold.contents)
 		return F
@@ -212,6 +214,7 @@
 		return TRUE
 	return ..()
 
+/// Lights item I held by H using the flint or fire drill in the pouch. Returns TRUE when it lit.
 /obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/proc/light_held(obj/item/I, mob/living/human/H)
 	var/obj/item/source = spark_source()
 	if (!source)
@@ -259,6 +262,7 @@
 	H.visible_message(SPAN_NOTICE("\The [H] works \the [src] until the dust glows."), SPAN_NOTICE("An ember glows in the notch. You have a few seconds to light something."))
 	addtimer(CALLBACK(src, PROC_REF(snuff)), 5 SECONDS)
 
+/// Puts out the fire drill if it is lit and turns off its light.
 /obj/item/weapon/flame/fire_drill/proc/snuff()
 	if (!lit)
 		return
@@ -379,6 +383,7 @@
 		return TRUE
 	return ..()
 
+/// Hones blade B on the pendant for H, repairing some wear. Returns TRUE when it was honed.
 /obj/item/clothing/accessory/pendant_hone/proc/hone(obj/item/weapon/material/B, mob/living/human/H)
 	if (B.unbreakable || B.health >= B.maxhealth)
 		to_chat(H, SPAN_NOTICE("\The [B] needs no honing."))

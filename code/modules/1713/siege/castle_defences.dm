@@ -95,11 +95,13 @@
 
 // ---- arrow slits and gun loops -----------------------------------------------
 
+/// Returns the display name of a slit kind, gun loop or arrow slit.
 /obj/covers/proc/slit_name(kind = slit)
 	return kind == SLIT_GUN ? "gun loop" : "arrow slit"
 
 // Walls solid enough to hold an opening: stone, clay and timber, not straw or
 // paper screens, and not unfinished walls or archways.
+/// Returns TRUE when this wall cover can have an arrow slit or gun loop cut into it.
 /obj/covers/proc/can_take_slit()
 	if (!wall || !density || incomplete || afloat)
 		return FALSE
@@ -109,12 +111,14 @@
 
 // The tool that cuts this wall: a chisel through stone and clay, a chisel or
 // hatchet through timber.
+/// Returns TRUE when W can cut a slit in this wall.
 /obj/covers/proc/slit_tool(obj/item/W)
 	if (is_tool(W, TOOL_CHISEL))
 		return TRUE
 	return material == "Wood" && is_tool(W, TOOL_HATCHET)
 
 // Why user can't cut an opening here now, or null.
+/// Returns a text explaining why user cannot cut a slit here, or null when they can.
 /obj/covers/proc/slit_cut_refusal(mob/living/human/user)
 	if (!can_take_slit())
 		return "\The [src] is not a wall you can cut a loophole through."
@@ -133,6 +137,7 @@
 	if (research_node_known(user, "gunpowder"))
 		. += "Cut a gun loop"
 
+/// Cuts a slit of the given kind facing outside, weakening the wall.
 /obj/covers/proc/cut_slit(kind, outside)
 	slit = kind
 	slit_dir = outside
@@ -145,6 +150,7 @@
 		T.recalc_atom_opacity()
 	update_icon()
 
+/// Fills in the wall's slit, returning any shutter wood.
 /obj/covers/proc/fill_slit()
 	if (slit_shutter)
 		new /obj/item/stack/material/wood(get_step(src, turn(slit_dir, 180)) || get_turf(src), SLIT_SHUTTER_WOOD)
@@ -163,6 +169,7 @@
 // Help intent with a chisel (or a hatchet on timber) cuts an opening from the
 // side user stands on, which becomes the inside; the wall's own material
 // fills it in again. Returns TRUE if it handled the click.
+/// Handles tools and materials used on the wall's slit by user. Returns TRUE when handled.
 /obj/covers/proc/slit_attackby(obj/item/W, mob/living/human/user)
 	if (!wall || !ishuman(user) || user.a_intent != I_HELP)
 		return FALSE
@@ -207,10 +214,12 @@
 // ---- slit shutters -------------------------------------------------------------------
 
 // Standing right behind the slit, on its inside.
+/// Returns TRUE when user stands inside the wall right behind its slit.
 /obj/covers/proc/slit_inside_user(mob/user)
 	return slit && slit_dir && get_turf(user) == get_step(src, turn(slit_dir, 180))
 
 // Planks used on a slit from the inside fit a shutter that opens and shuts by hand.
+/// Fits a shutter made of wood S over the slit for user. Returns TRUE when handled.
 /obj/covers/proc/fit_slit_shutter(obj/item/stack/material/wood/S, mob/living/human/user)
 	if (!slit_inside_user(user))
 		to_chat(user, SPAN_WARNING("Fit the shutter from the inside, standing right behind \the [slit_name()]."))
@@ -226,6 +235,7 @@
 	to_chat(user, SPAN_NOTICE("You fit a shutter over \the [slit_name()]. Click the wall from here to shut or open it."))
 	return TRUE
 
+/// Opens or closes the slit shutter. Returns FALSE when nothing changed.
 /obj/covers/proc/set_slit_shut(state)
 	if (!slit_shutter || slit_shut == state)
 		return FALSE

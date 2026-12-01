@@ -41,12 +41,14 @@
 	return ..()
 
 // The caller has checked the name, the datatype and the variable limit.
+/// Adds a circuit variable with the given name and datatype. Returns it.
 /obj/item/integrated_circuit/proc/add_variable(variable_name, variable_datatype, is_list)
 	var/datum/circuit_variable/variable = new(variable_name, variable_datatype, is_list)
 	circuit_variables[variable_name] = variable
 	return variable
 
 // Deletes a variable together with every node that reads or writes it.
+/// Removes a circuit variable and the components bound to it.
 /obj/item/integrated_circuit/proc/remove_variable(datum/circuit_variable/variable)
 	for(var/obj/item/circuit_component/variable/node in attached_components.Copy())
 		if(node.circuit_variable == variable)
@@ -66,9 +68,11 @@
 
 // Ties the node to its variable: its port takes the variable's datatype. The
 // node is already in its circuit.
+/// Binds this component to a circuit variable.
 /obj/item/circuit_component/variable/proc/bind(datum/circuit_variable/variable)
 	circuit_variable = variable
 
+/// Unbinds this component from its circuit variable.
 /obj/item/circuit_component/variable/proc/unbind()
 	if(circuit_variable)
 		circuit_variable.listeners -= src
@@ -111,6 +115,7 @@
 	display_name = "Setter: [variable.name]"
 	value_input.set_datatype(variable.port_datatype)
 
+/// Sets the bound variable to the value of the input port.
 /obj/item/circuit_component/variable/setter/proc/set_variable(datum/port/input/input_port)
 	if(circuit_variable)
 		circuit_variable.set_value(input_port.value)

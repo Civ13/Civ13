@@ -32,6 +32,7 @@
 	return ..()
 
 // TRUE when a craft of that party may lie here.
+/// Returns TRUE when the berth welcomes party, based on its owner and welcome setting.
 /obj/structure/berth/proc/welcomes(party)
 	if (!owner_party || welcome == BERTH_WELCOME_EVERYONE)
 		return TRUE
@@ -42,11 +43,13 @@
 	return welcome == BERTH_WELCOME_GUESTS && (party in guests)
 
 // TRUE when a craft of that length and beam fits.
+/// Returns TRUE when a craft of the given length and beam fits this berth.
 /obj/structure/berth/proc/fits_size(length, beam)
 	return length <= berth_length && beam <= berth_beam
 
 // Why this craft cannot have the berth, or null when it can. forced skips the
 // welcome (a boarding under the raid rule); nothing skips size or a taken berth.
+/// Returns the reason craft C cannot berth here (taken, promised, too big, not welcome), or null if it can.
 /obj/structure/berth/proc/refusal(datum/craft/C, forced = FALSE)
 	if (!C || !C.body)
 		return "there is nothing to berth"
@@ -63,6 +66,7 @@
 // Answers a craft that asks to dock: always a ticket, with refusal set when
 // the answer is no. A granted ticket holds the berth until it is completed
 // or released.
+/// Makes a berth ticket for craft C, carrying a refusal reason if the berth cannot take it. Returns the ticket.
 /obj/structure/berth/proc/request(datum/craft/C, forced = FALSE)
 	var/datum/berth_ticket/T = new
 	T.berth = src

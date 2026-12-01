@@ -193,6 +193,7 @@
 	last_pulse_time = world.time
 	update_icon()
 
+/// Shows user the Geiger counter's current radiation reading.
 /obj/item/weapon/geiger_counter/proc/check_radiation(mob/user)
 	if(!scanning || !checked)
 		radiation_count = 0
@@ -236,10 +237,12 @@
 		start_scanning()
 
 // Starts the single scan loop; any older loop sees a stale generation and stops.
+/// Starts a new scanning loop on the Geiger counter.
 /obj/item/weapon/geiger_counter/proc/start_scanning()
 	scan_generation++
 	processing(scan_generation)
 
+/// Runs one scan step for the given generation, measuring background and nearby radiation.
 /obj/item/weapon/geiger_counter/proc/processing(generation)
 	if (generation != scan_generation)
 		return

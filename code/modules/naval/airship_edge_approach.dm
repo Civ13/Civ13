@@ -75,6 +75,7 @@
 
 // What would stop a voyage on route, or null. The helm's own checks still run
 // when she sets out; her load is packed once per land ahead.
+/// Returns the reason the airship cannot approach the neighbouring land along route, or null if it can.
 /obj/structure/airship_helm/proc/air_approach_refusal(list/route)
 	var/id = route[1]
 	var/list/peer = shard_group.peers[id]

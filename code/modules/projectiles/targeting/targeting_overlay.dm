@@ -24,6 +24,7 @@
 	loc = null
 	verbs.Cut()
 
+/// Toggles the permission flag perm on the aim target.
 /obj/aiming_overlay/proc/toggle_permission(var/perm)
 
 	if (target_permissions & perm)
@@ -68,6 +69,7 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 	sleep(0)
 	update_aiming()
 
+/// Updates the aim overlay, deleting it when the owner is gone and cancelling when the target is lost.
 /obj/aiming_overlay/proc/update_aiming()
 
 	if (!owner)
@@ -115,6 +117,7 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 		spawn(0)
 			owner.set_dir(get_dir(get_turf(owner), get_turf(src)))
 
+/// Starts aiming thing at target for the owner.
 /obj/aiming_overlay/proc/aim_at(var/mob/target, var/obj/thing)
 
 	if (!owner)
@@ -180,6 +183,7 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 	else
 		icon_state = "locking"
 
+/// Toggles the aim overlay on or off, or sets it to force_state.
 /obj/aiming_overlay/proc/toggle_active(var/force_state = null)
 	if (!isnull(force_state))
 		if (active == force_state)
@@ -199,6 +203,7 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 			to_chat(owner, "<span class='notice'>You will no longer aim rather than fire.</span>")
 			owner.client.remove_gun_icons()
 
+/// Stops aiming, lowering the weapon. no_message suppresses the message.
 /obj/aiming_overlay/proc/cancel_aiming(var/no_message = FALSE)
 	if (!aiming_with || !aiming_at)
 		return
@@ -218,6 +223,7 @@ obj/aiming_overlay/proc/update_aiming_deferred()
 	loc = null
 	processing_objects -= src
 
+/// Called when the target moves; updates aiming and triggers the move permission.
 /obj/aiming_overlay/proc/target_moved()
 	update_aiming()
 	trigger(TARGET_CAN_MOVE)

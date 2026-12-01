@@ -44,12 +44,14 @@
 	return key == "bark_regrow_pending" || key == "bark_busy" || ..()
 
 // Stable per tile, so a reload shows the same tree.
+/// Returns which of three willow looks (1 to 3) this tree has, based on its position.
 /obj/structure/wild/tree/live_tree/willow/proc/willow_variant()
 	var/turf/T = get_turf(src)
 	if (!T)
 		return 1
 	return ((T.x * 7 + T.y * 13 + T.z) % 3) + 1
 
+/// Returns the icon state for the willow, varying with the season.
 /obj/structure/wild/tree/live_tree/willow/proc/willow_state()
 	var/suffix = ""
 	if (season == SEASON_WINTER)
@@ -73,12 +75,14 @@
 	current_icon = 'icons/obj/flora/willow.dmi'
 	update_icon()
 
+/// Schedules one bark strip to regrow on the willow, unless a regrowth is already pending.
 /obj/structure/wild/tree/live_tree/willow/proc/schedule_bark_regrowth()
 	if (bark_regrow_pending)
 		return
 	bark_regrow_pending = TRUE
 	addtimer(CALLBACK(src, PROC_REF(regrow_bark)), WILLOW_BARK_REGROW)
 
+/// Timer callback that regrows one bark strip and schedules another until the tree is full.
 /obj/structure/wild/tree/live_tree/willow/proc/regrow_bark()
 	if (QDELETED(src))
 		return
@@ -162,6 +166,7 @@
 	steep(vessel, user)
 	return TRUE
 
+/// Steeps the willow bark in vessel for user, making tea. The vessel must be open and hold at least 10 units of water.
 /obj/item/weapon/reagent_containers/food/snacks/willow_bark/proc/steep(obj/vessel, mob/user)
 	if (!user || QDELETED(src) || QDELETED(vessel) || !reagents || !reagents.total_volume)
 		return FALSE

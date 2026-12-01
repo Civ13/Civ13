@@ -77,6 +77,7 @@ var/global/list/yard_offices
 // ---- The stock ----
 
 // material key -> amount the office holds.
+/// Returns an assoc list of material key to total amount of stacks stored in the yard office.
 /obj/structure/yard_office/proc/stock()
 	. = list()
 	for (var/obj/item/stack/S in contents)
@@ -85,6 +86,7 @@ var/global/list/yard_offices
 			.[key] = (.[key] || 0) + S.amount
 
 // A stack of the stock that pays one of the materials in needed, or null.
+/// Returns the first stored stack whose material is in needed, or null.
 /obj/structure/yard_office/proc/stock_for(list/needed)
 	for (var/obj/item/stack/S in contents)
 		var/key = piece_material(S)
@@ -92,10 +94,12 @@ var/global/list/yard_offices
 			return S
 	return null
 
+/// Returns a text line describing what the yard currently holds.
 /obj/structure/yard_office/proc/stock_text()
 	var/list/S = stock()
 	return S.len ? "The yard holds [piece_cost_text(S)]." : "The yard's stock is empty."
 
+/// Returns the list of ship draughts stored in the yard office.
 /obj/structure/yard_office/proc/draughts()
 	. = list()
 	for (var/obj/item/ship_draught/D in contents)
@@ -124,12 +128,14 @@ var/global/list/yard_offices
 // ---- The yard ----
 
 // The berths in reach: slipways, boathouses and dock gates.
+/// Returns the slipways, boathouses and dock gates within reach of the yard office.
 /obj/structure/yard_office/proc/yard_berths()
 	. = list()
 	for (var/obj/structure/S in range(YARD_OFFICE_REACH, src))
 		if (istype(S, /obj/structure/slipway) || istype(S, /obj/structure/boathouse) || istype(S, /obj/structure/canal_lock/dock_gate))
 			. += S
 
+/// Returns text lines surveying each berth in reach and the hulls on it.
 /obj/structure/yard_office/proc/survey_lines()
 	. = list()
 	var/list/seen = list()
@@ -194,6 +200,7 @@ var/global/list/yard_offices
 // ---- The slipway draws on the stock ----
 
 // Adds "Fit from the yard stock" to the post's menu while a ship is building.
+/// Adds the option to fit from the yard stock to options when a nearby yard office has needed material.
 /obj/structure/slipway/proc/yard_options(list/options)
 	if (!design || finished())
 		return
@@ -202,6 +209,7 @@ var/global/list/yard_offices
 		options["Fit from the yard stock"] = "yard"
 
 // TRUE when the action was the yard's.
+/// Handles the yard menu action for H. Returns TRUE when it fitted pieces from the yard stock.
 /obj/structure/slipway/proc/yard_action(mob/living/human/H, action)
 	if (action != "yard")
 		return FALSE
@@ -212,6 +220,7 @@ var/global/list/yard_offices
 	return TRUE
 
 // Fits pieces from the yard's stock until it runs short. Returns the number fitted.
+/// Fits pieces from the nearby yard stock onto the build for H. Returns the number of pieces fitted.
 /obj/structure/slipway/proc/fit_from_stock(mob/living/human/H, wait = TRUE)
 	. = 0
 	if (busy || !design)

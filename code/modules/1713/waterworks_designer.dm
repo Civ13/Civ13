@@ -24,6 +24,7 @@
 	admission = null
 	return ..()
 
+/// Opens the waterworks designer on this sheet for H, who must hold the sheet and a pen or pencil.
 /obj/item/ship_draught/proc/open_waterworks_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src) || !waterworks_held(H))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw waterworks."))

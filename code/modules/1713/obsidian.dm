@@ -229,6 +229,7 @@ var/global/list/obsidian_volcano_cells = list()
 		return
 	..()
 
+/// Lets H knap a chosen product out of the obsidian nodule using the given hammer.
 /obj/item/weapon/obsidian_nodule/proc/knap(mob/living/human/H, obj/item/hammer)
 	if (!H.may_do_after || !obsidian_work_reachable(H, src, hammer))
 		return
@@ -315,6 +316,7 @@ var/global/list/obsidian_volcano_cells = list()
 	icon_state = "arrow_obsidian_flight"
 
 // Arrows and atlatl darts only: glass points were never fitted to crossbow bolts.
+/// Attaches an obsidian arrowhead W to a shaft of type shaft_path, producing an obsidian-tipped ammo casing for user. Returns TRUE on success.
 /obj/item/ammo_casing/proc/attach_obsidian_arrowhead(obj/item/W, mob/user, shaft_path)
 	if (shaft_path != "/obj/item/ammo_casing/arrow" && shaft_path != "/obj/item/ammo_casing/atlatl_dart")
 		to_chat(user, SPAN_WARNING("An obsidian point is too brittle for that."))
@@ -485,6 +487,7 @@ var/global/list/obsidian_volcano_cells = list()
 	..()
 	update_edge()
 
+/// Updates the macuahuitl's force, sharpness, icon and attack verbs from how many obsidian blades remain.
 /obj/item/weapon/macuahuitl/proc/update_edge()
 	blades = clamp(blades, 0, max_blades)
 	if (blades > 0)
@@ -574,6 +577,7 @@ var/global/list/obsidian_volcano_cells = list()
 // ---------------------------------------------------------------- polished stone
 // Chisel in the active hand, hammer in the other: grind a nodule into a
 // polished bead, set into clothing or necklaces like the cut gemstones.
+/// Lets H shape and polish the obsidian nodule with a chisel, needing a hammer in the other hand.
 /obj/item/weapon/obsidian_nodule/proc/polish(mob/living/human/H, obj/item/chisel)
 	if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
 		to_chat(H, SPAN_WARNING("You need a hammer in your other hand to use a chisel."))

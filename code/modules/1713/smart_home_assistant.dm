@@ -26,6 +26,7 @@
 /proc/smart_assistant_actions()
 	return list("switch_on", "switch_off", "timer", "heating")
 
+/// Builds the list of hub, device and action information sent to the help assistant for the given access level.
 /obj/structure/smart_hub/proc/assistant_context(level)
 	var/list/rows = list()
 	for (var/obj/structure/S in devices())
@@ -40,6 +41,7 @@
 	return context
 
 // Called by run_command for a line no fixed command matched.
+/// Sends command from M to the help assistant service and returns a reply text, or null while waiting for the answer.
 /obj/structure/smart_hub/proc/assistant_ask(mob/M, command)
 	if (!M || !M.client || !command)
 		return assistant_offline(command)
@@ -57,6 +59,7 @@
 	return "Let me think."
 
 // The fixed commands that share a word with the question.
+/// Returns a reply suggesting built-in commands when the assistant is unavailable for command.
 /obj/structure/smart_hub/proc/assistant_offline(command)
 	var/list/hints = list()
 	var/list/table = list(
@@ -81,6 +84,7 @@
 		reply += " Say \"[hub_name], help\" for my commands."
 	return "[reply] You can still use Ask for help."
 
+/// Checks whether the assistant has answered or timed out, and speaks the reply if it has.
 /obj/structure/smart_hub/proc/assistant_poll()
 	if (!assistant_slot)
 		return
@@ -97,12 +101,14 @@
 		if (operational())
 			speak("Sorry, that took too long. Ask again later, or use Ask for help.")
 
+/// Clears the hub's pending assistant request.
 /obj/structure/smart_hub/proc/assistant_done()
 	assistant_slot = null
 	assistant_id = null
 	assistant_asker = null
 
 // The spoken reply to a helper response, after running at most one action.
+/// Turns an assistant response into the text the hub speaks, running any requested action.
 /obj/structure/smart_hub/proc/assistant_answer(list/response)
 	if (!islist(response))
 		return null
@@ -119,6 +125,7 @@
 
 // Runs one action named by the model, re-checked from scratch. Returns what
 // happened, or null when there was no usable action.
+/// Runs the action requested by the assistant on behalf of asker, if they are a resident. Returns reply text or null.
 /obj/structure/smart_hub/proc/assistant_action(list/action, mob/asker)
 	if (!islist(action) || !(action["name"] in smart_assistant_actions()))
 		return null

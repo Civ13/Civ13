@@ -136,6 +136,7 @@ var/global/list/barracks_bay_turfs = list()
 			barracks_runs -= run_key
 	return TRUE
 
+/// Records the timed run of vehicle V that began at started and announces the result.
 /obj/effect/step_trigger/barracks_timing/proc/finish_run(obj/structure/vehicleparts/axis/V, started)
 	var/seconds = round((world.time - started) / 10, 0.1)
 	var/who = barracks_axis_pilot(V)
@@ -286,6 +287,7 @@ var/global/list/barracks_bay_turfs = list()
 	icon_state = "map_board"
 	density = FALSE
 
+/// Returns the aircraft flying on the level above this board.
 /obj/structure/barracks/flight_board/proc/airborne_here()
 	. = list()
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)

@@ -29,6 +29,7 @@
 		return TRUE
 	return ..()
 
+/// Puts an integrated circuit into the shell from user's hand. Returns TRUE on success.
 /obj/item/circuit_shell/proc/insert_circuit(obj/item/integrated_circuit/new_circuit, mob/user)
 	if(!istype(new_circuit) || QDELETED(new_circuit))
 		return FALSE
@@ -62,6 +63,7 @@
 	to_chat(user, "<span class='notice'>You insert [new_circuit] into [src].</span>")
 	return TRUE
 
+/// Takes the circuit out of the shell and gives it to user or drops it. Returns FALSE if empty.
 /obj/item/circuit_shell/proc/remove_circuit(mob/user)
 	if(!circuit)
 		return FALSE
@@ -78,9 +80,11 @@
 
 // Hooks for shells that bring parts of their own into the circuit. Returning
 // FALSE from circuit_installed cancels the insertion and hands the circuit back.
+/// Hook called when a circuit is installed. Returns TRUE to allow it by default.
 /obj/item/circuit_shell/proc/circuit_installed(obj/item/integrated_circuit/installed, mob/user)
 	return TRUE
 
+/// Hook called when a circuit is removed. Does nothing by default.
 /obj/item/circuit_shell/proc/circuit_uninstalled(obj/item/integrated_circuit/removed, mob/user)
 	return
 

@@ -19,11 +19,13 @@
 	var/tank_amount = 0 // units, on the car's first section
 
 // Units of liquid this kind of car carries; 0 for a car with no tank.
+/// Returns the tank capacity of this car, or 0 when it has no tank.
 /obj/structure/trains/platform/proc/tank_max()
 	var/list/L = layout()
 	return (L && L["tank"]) ? L["tank"] : 0
 
 // The section that holds the car's liquid, or null when it has no tank.
+/// Returns the section that holds the tank contents (the first of the car), or null for a car without a tank.
 /obj/structure/trains/platform/proc/tank_store()
 	if (!tank_max())
 		return null
@@ -35,6 +37,7 @@
 	return null
 
 // The liquid's weight, counted once for the car.
+/// Returns the weight of the tank contents carried by this section.
 /obj/structure/trains/platform/proc/tank_weight()
 	return (seg_index == 1 && tank_amount > 0) ? tank_amount / TANK_PER_WEIGHT : 0
 
@@ -55,6 +58,7 @@
 	return R.id
 
 // TRUE when the tank can take more of this liquid.
+/// Returns TRUE when the tank can take more of the liquid id.
 /obj/structure/trains/platform/proc/tank_takes(id)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || !id)
@@ -64,6 +68,7 @@
 	return S.tank_amount < tank_max()
 
 // Runs liquid in. Returns the units the tank took.
+/// Pours amount of the liquid id into the tank. Returns how much went in.
 /obj/structure/trains/platform/proc/tank_fill(id, amount)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || !tank_takes(id) || amount <= 0)
@@ -74,6 +79,7 @@
 	train_weights_changed()
 
 // Draws up to `want` units off. Returns what came out.
+/// Draws up to want units out of the tank. Returns how much was drawn.
 /obj/structure/trains/platform/proc/tank_draw(want)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || S.tank_amount <= 0 || want <= 0)
@@ -85,6 +91,7 @@
 		S.tank_reagent = null
 	train_weights_changed()
 
+/// Returns the examine text for the tank and what it holds, or null for a car without a tank.
 /obj/structure/trains/platform/proc/tank_text()
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S)
@@ -95,6 +102,7 @@
 	return "Its tank holds [round(S.tank_amount)] of [tank_max()] units of [train_tank_name(S.tank_reagent)]. [how]"
 
 // TRUE on the sections the tank itself stands on.
+/// Returns a true value when this section shows the tank shell.
 /obj/structure/trains/platform/proc/tank_shell()
 	if (!tank_max())
 		return FALSE
@@ -102,6 +110,7 @@
 	return seg && seg["tank"]
 
 // The tank a section shows (update_car_overlays()).
+/// Returns the overlay image of the tank shell for this section, or null.
 /obj/structure/trains/platform/proc/tank_overlay()
 	var/list/L = layout()
 	if (!L || !L["tank"])
@@ -116,6 +125,7 @@
 
 // An open vessel at the tank or its valve: one with liquid in pours it in, an
 // empty one is filled. TRUE when W was used.
+/// Fills the tank from or draws it into an open vessel W held by user. Returns TRUE when handled.
 /obj/structure/trains/platform/proc/tank_vessel(obj/item/W, mob/living/user)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || !istype(user) || !istype(W, /obj/item/weapon/reagent_containers) || !W.reagents || !W.is_open_container())
@@ -147,6 +157,7 @@
 	return TRUE
 
 // By hand at the tank shell (attackby()). The end platforms are plain deck.
+/// Handles item W used on the tank by user. Returns FALSE when this section has no tank shell.
 /obj/structure/trains/platform/proc/tank_use(obj/item/W, mob/living/user)
 	if (!tank_shell())
 		return FALSE
@@ -156,6 +167,7 @@
 // The valve
 
 // Fuel this engine takes straight from a tank car's valve.
+/// Returns the list of liquid ids this locomotive takes as fuel. Returns null by default.
 /obj/structure/trains/locomotive/proc/tank_fuel_ids()
 	return null
 
@@ -165,6 +177,7 @@
 // Runs the tank out through the valve into what stands beside it: water into
 // a water tower, fuel into a heavy diesel locomotive. Returns the units that
 // ran out.
+/// Runs the tank contents out into water towers or other receivers near from. Returns the amount run out.
 /obj/structure/trains/platform/proc/tank_run_out(atom/from)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || S.tank_amount <= 0 || !from)
@@ -191,6 +204,7 @@
 		if (S.tank_amount <= 0)
 			return
 
+/// Has user couple a hose and run the tank out near from with a timed action. Returns FALSE when it cannot be done.
 /obj/structure/trains/platform/proc/tank_run_out_by(mob/living/user, atom/from)
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S || !istype(user))
@@ -225,6 +239,7 @@
 	layer = 3.1
 
 // The tank car this valve is bolted to, if any.
+/// Returns the tank car platform this valve is fitted to, or null.
 /obj/structure/train_tank_valve/proc/tank()
 	if (!anchored || !isturf(loc))
 		return null

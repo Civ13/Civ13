@@ -30,6 +30,7 @@
 	var/magnetic_base = 0
 
 // TRUE for a floor or wall that a magnetic mine would feel.
+/// Returns TRUE when this cover is made of magnetic metal such as steel or iron.
 /obj/covers/proc/magnetic_hull()
 	if (wood)
 		return FALSE

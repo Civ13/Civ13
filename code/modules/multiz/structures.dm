@@ -94,6 +94,7 @@
 // The level a ladder or stair pair leads to, through the multiz helpers so a
 // dug cave or an added building level counts (GetAbove/GetBelow read a
 // connection bitfield that no map sets, so they never found a target).
+/// Returns the turf on the connected level above or below this structure, or null.
 /obj/structure/multiz/proc/paired_turf()
 	var/level = istop ? multiz_level_below(z) : multiz_level_above(z)
 	return level ? locate(x, y, level) : null
@@ -202,6 +203,7 @@
 	if (z != laddervision_origin_z || QDELETED(peer) || (client && client.eye != peer))
 		update_laddervision(null)
 
+/// Returns "up" for a top-end structure and "down" otherwise.
 /obj/structure/multiz/proc/laddervision_direction()
 	if (istop)
 		return "up"
@@ -498,6 +500,7 @@
 	. |= list("filled")
 
 // Called just before a filled entrance is deleted.
+/// Hook called when user fills in the tunnel. Does nothing by default.
 /obj/structure/multiz/ladder/ww2/tunneltop/proc/tunnel_filled(mob/user)
 	return
 

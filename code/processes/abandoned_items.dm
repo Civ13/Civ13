@@ -11,6 +11,7 @@ var/global/abandonment_season_changes = 0
 	var/abandonment_season_cycle = FALSE
 	var/abandonment_season_autonomous = FALSE
 
+/// Returns TRUE when abandonment is counted in season changes, not real time.
 /obj/map_metadata/proc/abandonment_uses_seasons()
 	if (!abandonment_season_cycle)
 		return FALSE
@@ -22,11 +23,13 @@ var/global/abandonment_season_changes = 0
 	// Natural cycles age debris. Forced calls preserve it unless explicitly opted in.
 	return isnull(advance_decay) ? !force : advance_decay
 
+/// Records a season change for abandonment and construction decay, advancing decay when asked.
 /obj/map_metadata/proc/record_abandonment_season_change(advance_decay = TRUE)
 	if (advance_decay && src == map)
 		abandonment_season_changes++
 	record_construction_season_change(advance_decay)
 
+/// Returns TRUE when this item's abandonment is counted in seasons on the current map.
 /obj/item/proc/abandonment_uses_seasons()
 	if (!map)
 		return FALSE
@@ -60,9 +63,11 @@ var/global/abandoned_item_cursor = 1
 	// Arrows/bolts/balls are recoverable ammunition, even without a loaded BB.
 	return abandonment_decay && spent_icon && !BB
 
+/// Returns TRUE when this item is waste that decays when abandoned.
 /obj/item/proc/is_abandonment_waste()
 	return abandonment_decay
 
+/// Adds the item to the abandoned item list if it can decay.
 /obj/item/proc/register_abandoned_item()
 	if (!is_abandonment_waste() || gcDestroyed || abandonment_index)
 		return
@@ -70,6 +75,7 @@ var/global/abandoned_item_cursor = 1
 	abandonment_index = abandoned_items.len
 	reset_abandonment()
 
+/// Removes the item from the abandoned item list.
 /obj/item/proc/unregister_abandoned_item()
 	var/index = abandonment_index
 	if (!index)
@@ -84,6 +90,7 @@ var/global/abandoned_item_cursor = 1
 	abandonment_seasonal = FALSE
 	abandonment_location = null
 
+/// Clears the item's abandonment timers and location.
 /obj/item/proc/reset_abandonment()
 	abandonment_since = null
 	abandonment_season_since = null
@@ -121,6 +128,7 @@ var/global/abandoned_item_cursor = 1
 	register_abandoned_item()
 	arcane_enchant_loaded() // arcane_enchant.dm
 
+/// Returns TRUE when the item is protected from abandonment decay, such as when held, stored or anchored.
 /obj/item/proc/abandonment_protected()
 	if (anchored || nodrop || abstract || contents.len || pulledby || throwing)
 		return TRUE
@@ -144,6 +152,7 @@ var/global/abandoned_item_cursor = 1
 		container = container.loc
 	return TRUE // pathological containment depth: conservative, bounded traversal
 
+/// Checks whether the item has been abandoned long enough at time now. Returns TRUE when it should be disposed.
 /obj/item/proc/check_abandonment(now)
 	if (gcDestroyed)
 		unregister_abandoned_item()
@@ -168,6 +177,7 @@ var/global/abandoned_item_cursor = 1
 		return TRUE
 	return FALSE
 
+/// Returns the examine text warning that the item will crumble away, or an empty string.
 /obj/item/proc/abandonment_notice()
 	if (isnull(abandonment_since) || abandonment_location != "\ref[loc]" || !is_abandonment_waste() || abandonment_protected() || abandonment_seasonal != abandonment_uses_seasons())
 		return ""

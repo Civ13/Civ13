@@ -28,6 +28,7 @@
 	randomrotation()
 	register_abandoned_item()
 
+/// Applies the casing's bullet type to its bullet and updates its name suffix.
 /obj/item/ammo_casing/proc/checktype()
 	if (BB)
 		BB.btype = btype
@@ -95,6 +96,7 @@
 // box, pouch or gun was loaded ammunition, not fired brass.
 /obj/item/ammo_casing/var/tmp/bullet_state_unknown = FALSE
 
+/// Recreates the bullet of a casing whose bullet state was not recorded.
 /obj/item/ammo_casing/proc/repair_unrecorded_bullet()
 	if (!bullet_state_unknown)
 		return
@@ -135,6 +137,7 @@
 	qdel(C.expend())
 	return C
 
+/// Gives the casing a random rotation and small random pixel offset.
 /obj/item/ammo_casing/proc/randomrotation()
 	transform = matrixangle(rand(1,360))
 	spawn(1)
@@ -142,6 +145,7 @@
 		pixel_y = rand(-10, 10)
 
 //removes the projectile from the ammo casing
+/// Expends the casing's bullet, leaving it spent. Returns the bullet that was inside.
 /obj/item/ammo_casing/proc/expend()
 	. = BB
 	BB = null
@@ -390,6 +394,7 @@
 	else
 		return ..()
 
+/// Unloads the magazine's rounds into the hand of user, or onto the floor when allow_dump is set.
 /obj/item/ammo_magazine/proc/unload_ammo(var/mob/living/human/user, allow_dump=0)
 	if (stored_ammo.len > 0)
 		if (allow_dump)

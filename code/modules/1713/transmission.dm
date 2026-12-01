@@ -67,10 +67,12 @@
 	flammable = TRUE
 
 // TRUE while this part passes drive on.
+/// Returns TRUE when this transmission part is anchored on a turf and so carries power.
 /obj/structure/workshop_machine/transmission/proc/carries()
 	return anchored && isturf(loc)
 
 // Parts this one passes drive to beyond the tiles touching it.
+/// Returns the list of other transmission parts linked to this one. Returns an empty list by default.
 /obj/structure/workshop_machine/transmission/proc/linked_parts()
 	return list()
 
@@ -143,6 +145,7 @@
 	if (!engaged)
 		to_chat(user, SPAN_NOTICE("It is thrown out: nothing past it turns."))
 
+/// Engages or disengages the clutch according to want. Returns TRUE when it changed.
 /obj/structure/workshop_machine/transmission/line_shaft/clutch/proc/set_engaged(want)
 	if (want == engaged)
 		return FALSE
@@ -189,6 +192,7 @@
 	flammable = FALSE
 	var/link = "" // "dx,dy" to the wheel its rope runs to
 
+/// Returns the rope drive wheel this one is tied to, or null.
 /obj/structure/workshop_machine/transmission/rope_drive/proc/partner()
 	var/list/xy = splittext(link, ",")
 	if (xy.len != 2)
@@ -205,6 +209,7 @@
 	var/obj/structure/workshop_machine/transmission/rope_drive/R = partner()
 	return R ? list(R) : list()
 
+/// Ties this rope drive wheel to R, or unties it when R is null.
 /obj/structure/workshop_machine/transmission/rope_drive/proc/tie_to(obj/structure/workshop_machine/transmission/rope_drive/R)
 	link = R ? "[R.x - x],[R.y - y]" : ""
 	if (R)
@@ -224,6 +229,7 @@
 		return
 	return ..()
 
+/// Has H put the rope R on this wheel, or take the rope off when the wheel is already tied.
 /obj/structure/workshop_machine/transmission/rope_drive/proc/rope_on_wheel(obj/item/stack/material/rope/R, mob/living/human/H)
 	var/obj/structure/workshop_machine/transmission/rope_drive/old = partner()
 	if (old)

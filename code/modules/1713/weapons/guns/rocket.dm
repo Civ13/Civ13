@@ -33,6 +33,7 @@
 			return
 
 
+/// Hook for updating the release force from the projectile. Returns FALSE by default.
 /obj/item/weapon/gun/launcher/proc/update_release_force(obj/item/projectile)
 	return FALSE
 
@@ -115,6 +116,7 @@
 
 // Both sides of the wait use the same check. The launcher may be carried or
 // reachable from the ground; the round must still belong to the loading hand.
+/// Returns text saying why loader cannot load the rocket R, or null when they can.
 /obj/item/weapon/gun/launcher/rocket/proc/rocket_load_refusal(obj/item/ammo_casing/rocket/R, mob/living/loader)
 	if (QDELETED(src) || QDELETED(R) || QDELETED(loader) || R.loc != loader || loader.get_active_hand() != R)
 		return "You must keep the rocket in your active hand."
@@ -151,6 +153,7 @@
 	to_chat(loader, "You put the [R] into the [src].")
 	update_icon()
 
+/// Takes the last loaded rocket out of the launcher into the hands of user.
 /obj/item/weapon/gun/launcher/rocket/proc/unload(mob/user)
 	if(rockets.len)
 		var/obj/item/ammo_casing/rocket/G = rockets[rockets.len]
@@ -330,6 +333,7 @@
 					playsound(user, 'sound/weapons/guns/fire/flaregun.ogg', 90, TRUE)
 					user.visible_message(SPAN_WARNING("[user] fires a flare into the air! Although it isn't night..."),SPAN_WARNING("You fire a flare into the air! And feel a little stupid for firing it while it's day..."))
 
+/// Handles a flare fired by user from the turf fired_from, which at night or evening can call a supply drop.
 /obj/item/weapon/gun/launcher/flaregun/proc/fired_flare(mob/living/human/user as mob,var/turf/fired_from)
 	if (user)
 		if (time_of_day == "Night" || time_of_day == "Evening")

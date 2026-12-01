@@ -41,6 +41,7 @@
 	return round((rand() + rand() + rand() + rand() - 2) * 1.732 * sd, 1)
 
 // Ground height under T on a hill map, or 0 without heights.
+/// Returns the ground height of turf T for lobbed flight, or 0.
 /obj/item/projectile/proc/lob_ground(turf/T)
 	if (!lob_heights || !T)
 		return 0
@@ -48,6 +49,7 @@
 
 // Turns this launched projectile into a lob at target, scattering the landing
 // tile by spread tiles (standard deviation). Returns FALSE if it cannot lob.
+/// Plans a lobbed flight toward target with random spread. Returns TRUE when planned.
 /obj/item/projectile/proc/lob_plan(atom/target, spread = 0)
 	var/turf/aim = get_turf(target)
 	if (!starting || !aim || aim.z != starting.z)
@@ -83,11 +85,13 @@
 	return TRUE
 
 // Absolute height of the arc d tiles from the start.
+/// Returns the lobbed projectile's height at distance d along its arc.
 /obj/item/projectile/proc/lob_height_at(d)
 	var/f = lob_distance ? clamp(d / lob_distance, 0, 1) : 1
 	return lob_start_height + (lob_land_height - lob_start_height) * f + 4 * lob_apex * f * (1 - f)
 
 // TRUE once enough of the flight time has passed for the next tile.
+/// Returns TRUE when the lobbed projectile is due to advance to its next turf.
 /obj/item/projectile/proc/lob_ready()
 	if (!lob_flight_time)
 		return TRUE
@@ -95,6 +99,7 @@
 
 // handleTurf for a lob: fly over T, strike a hillside rising above the arc, or
 // come down on the landing tile.
+/// Handles the lobbed projectile entering turf T. Returns TRUE when it continues.
 /obj/item/projectile/proc/lob_enter(turf/T)
 	if (T == starting)
 		forceMove(T)
@@ -124,6 +129,7 @@
 	permutated += T
 	return TRUE
 
+/// Stops the lobbed projectile at turf T, impacting and deleting it. Returns FALSE.
 /obj/item/projectile/proc/lob_stop(turf/T)
 	bumped = TRUE
 	loc = null
@@ -135,6 +141,7 @@
 /proc/lob_hit_zone()
 	return pickweight(list("head" = 3, "chest" = 4, "l_arm" = 2, "r_arm" = 2, "groin" = 1, "l_leg" = 1, "r_leg" = 1))
 
+/// Lands the lobbed projectile on turf T, stopping on roofs or dense turfs.
 /obj/item/projectile/proc/lob_land(turf/T)
 	forceMove(T)
 	permutated += T
@@ -169,6 +176,7 @@
 	return lob_stop(T)
 
 // The arrow grows and rises toward the top of its arc and shrinks as it falls.
+/// Updates the lobbed projectile's icon offset and scale to show its arc.
 /obj/item/projectile/proc/lob_update_icon()
 	var/f = lob_steps ? clamp(permutated.len / lob_steps, 0, 1) : 1
 	var/rise = sin(180 * f)

@@ -195,6 +195,7 @@
 
 // The waters she would sail through out over the heading edge, for the chart
 // tile target, from where her hull lies now.
+/// Works out the waters reached by sailing toward heading from the voyage origin, filling target.
 /obj/structure/hull_tiller/proc/voyage_waters_toward(heading, list/target)
 	var/list/origin = voyage_origin()
 	var/side = heading ? lowertext(dir2text(heading)) : null

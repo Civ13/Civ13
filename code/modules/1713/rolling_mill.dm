@@ -33,6 +33,7 @@ var/global/list/rolling_mill_products = list(
 	icon_state = "rolling_mill"
 
 // TRUE while a prime mover next to the fastened mill is turning its rolls.
+/// Returns TRUE when the mill is anchored and mechanically driven.
 /obj/structure/workshop_machine/rolling_mill/proc/rolling()
 	return anchored && isturf(loc) && mechanical_drive_factor(src) < 1
 
@@ -46,6 +47,7 @@ var/global/list/rolling_mill_products = list(
 		to_chat(user, SPAN_WARNING("Nothing is turning its rolls. It needs a turning prime mover next to it."))
 
 // What this worker may roll from this stock: list(label, ...).
+/// Returns the product labels H may roll from stack S.
 /obj/structure/workshop_machine/rolling_mill/proc/roll_choices(mob/living/human/H, obj/item/stack/S)
 	var/list/choices = list()
 	for (var/label in rolling_mill_products)
@@ -54,6 +56,7 @@ var/global/list/rolling_mill_products = list(
 			choices += label
 	return choices
 
+/// Returns TRUE when the mill accepts item I as stock.
 /obj/structure/workshop_machine/rolling_mill/proc/takes(obj/item/I)
 	if (!I)
 		return FALSE
@@ -91,6 +94,7 @@ var/global/list/rolling_mill_products = list(
 	roll_stock(H, I, choice)
 
 // Roll the stack in hand into product on the mill's tile. Returns the pieces made.
+/// Rolls stock S into the product label for H. Returns the amount produced, 0 on failure.
 /obj/structure/workshop_machine/rolling_mill/proc/roll_stock(mob/living/human/H, obj/item/stack/S, label)
 	var/list/row = rolling_mill_products[label]
 	if (busy || !row || !worker_ready(H, S) || rolling_mill_stock_type(S) != row[1] || !rolling())

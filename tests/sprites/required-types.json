@@ -42,6 +42,8 @@
   "/obj/structure/reactor_fuel_processor",
   "/obj/item/stack/reactor_fuel",
   "/obj/structure/component_workbench",
+  "/obj/structure/component_workbench/bowyer",
+  "/obj/item/weapon/gun/projectile/bow/composite",
   "/obj/item/weapon/reagent_containers/food/snacks/grown/cinchona",
   "/obj/item/weapon/material/handle",
   "/obj/item/weapon/material/part",

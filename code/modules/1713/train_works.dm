@@ -39,13 +39,16 @@
 	icon_state = initial(icon_state)
 
 // The rail tile the train's front car is built on.
+/// Returns the turf two steps in front of the works, where the train is built.
 /obj/structure/rail_works/proc/centre()
 	return get_step(get_step(src, dir), dir)
 
 // The two ways along the track a train can be built heading.
+/// Returns the two directions a train can be built heading in, to the sides of the works.
 /obj/structure/rail_works/proc/headings()
 	return list(turn(dir, 90), turn(dir, -90))
 
+/// Returns the stock key for the item I (iron, steel, wood, glass or cloth), or null when it is not stocked.
 /obj/structure/rail_works/proc/stock_key(obj/item/I)
 	if (istype(I, /obj/item/stack/material/iron)) return "iron"
 	if (istype(I, /obj/item/stack/material/steel)) return "steel"
@@ -54,9 +57,11 @@
 	if (is_cloth_sheet(I)) return "cloth"
 	return null
 
+/// Returns the stock capacity for the material key.
 /obj/structure/rail_works/proc/stock_cap(key)
 	return key == "cloth" ? 400 : 1500
 
+/// Returns a text listing the materials in stock.
 /obj/structure/rail_works/proc/stock_text()
 	var/list/parts = list()
 	for (var/key in stock)
@@ -98,6 +103,7 @@
 	else if (choice == "Draw the train on the track")
 		draw_train(H)
 
+/// Drops all stocked materials as stacks on the turf.
 /obj/structure/rail_works/proc/unload()
 	var/list/paths = list("iron" = /obj/item/stack/material/iron, "steel" = /obj/item/stack/material/steel, "wood" = /obj/item/stack/material/wood, "glass" = /obj/item/stack/material/glass, "cloth" = /obj/item/stack/material/cloth)
 	for (var/key in paths)
@@ -112,6 +118,7 @@
 	busy = FALSE
 	return ..()
 
+/// Returns the list of research names H lacks to build the draught D.
 /obj/structure/rail_works/proc/missing_research(mob/living/human/H, datum/train_draught/D)
 	. = list()
 	if ((istype(src, /obj/structure/rail_works/practice)) && tutorial_workshop_access(H, src))
@@ -121,6 +128,7 @@
 			var/datum/research_node/N = get_research_node(node_id)
 			. += N ? N.name : node_id
 
+/// Returns the list of material shortages for building the draught D.
 /obj/structure/rail_works/proc/shortages(datum/train_draught/D)
 	. = list()
 	var/list/costs = D.costs()
@@ -129,6 +137,7 @@
 			. += "[costs[key] - (stock[key] || 0)] more [key]"
 
 // Why the works will not take on this sheet at all, or null.
+/// Returns text saying why the sheet cannot be built by H, or null when it can.
 /obj/structure/rail_works/proc/sheet_refusal(mob/living/human/H, datum/train_draught/D)
 	if (istype(src, /obj/structure/rail_works/practice) && !tutorial_workshop_access(H, src))
 		return "Only your own practice rail works can build here."
@@ -153,6 +162,7 @@
 
 // The rail tiles the whole train covers, front first, or null when the
 // track runs out.
+/// Returns the list of turfs the train of draught D would cover heading in heading, or null when it runs off the map.
 /obj/structure/rail_works/proc/train_turfs(datum/train_draught/D, heading)
 	. = list()
 	var/turf/T = centre()
@@ -164,6 +174,7 @@
 		T = get_step(T, OPPOSITE_DIR(heading))
 
 // Why the train cannot be laid out heading that way, or null.
+/// Returns text saying why the train of draught D cannot be built heading in heading, or null when the track is fine.
 /obj/structure/rail_works/proc/track_problem(datum/train_draught/D, heading)
 	if (!isturf(loc))
 		return "The works must stand on the ground."
@@ -188,6 +199,7 @@
 					return "\The [AM] is in the way of the train's deck."
 	return null
 
+/// Has H choose a heading and build the train described by the sheet S. Returns null when refused.
 /obj/structure/rail_works/proc/build_from_sheet(mob/living/human/H, obj/item/ship_draught/S)
 	var/datum/train_draught/D = S.train_draught()
 	var/refusal = sheet_refusal(H, D)
@@ -244,6 +256,7 @@
 
 // Lays D out on the track and couples it: its front car, or why it could not
 // be done. Spends the stock only on success.
+/// Builds the train of draught D heading in heading from the stock. Returns a problem text when it cannot.
 /obj/structure/rail_works/proc/build_train(datum/train_draught/D, heading)
 	var/problem = track_problem(D, heading)
 	if (problem)
@@ -291,6 +304,7 @@
 
 // "Draw the train on the track": the train standing in front of the works,
 // onto a blank sheet of paper in hand.
+/// Returns the head of the train standing in front of the works, or null.
 /obj/structure/rail_works/proc/train_in_front()
 	var/turf/C = centre()
 	if (!C)
@@ -307,6 +321,7 @@
 				return TR.train_head()
 	return null
 
+/// Has H draw the train in front of the works on a blank sheet of paper.
 /obj/structure/rail_works/proc/draw_train(mob/living/human/H)
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))

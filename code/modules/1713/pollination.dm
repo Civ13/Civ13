@@ -83,6 +83,7 @@
 		pollination_harvest(user, T)
 
 // Called once per harvested plant, after its normal produce.
+/// Rolls for bee pollination at harvest and spawns extra crop on success. Returns TRUE when extra crop appeared.
 /obj/structure/farming/plant/proc/pollination_harvest(mob/user, turf/T = null)
 	if (!T)
 		T = get_turf(src)
@@ -95,6 +96,7 @@
 		to_chat(user, SPAN_NOTICE("Bees have worked these flowers well. There is extra crop."))
 	return TRUE
 
+/// Spawns one extra crop item of this plant on turf T.
 /obj/structure/farming/plant/proc/spawn_pollinated_extra(turf/T = null)
 	if (!T)
 		T = get_turf(src)
@@ -117,6 +119,7 @@
 	return I
 
 // Shown to a farmer looking at a flowering crop.
+/// Returns a text describing whether bees are pollinating this plant, or null if not relevant.
 /obj/structure/farming/plant/proc/pollination_diagnostic()
 	if (!insect_pollinated || vstatic || stage > readyStageMax)
 		return null

@@ -31,6 +31,7 @@
 		return
 	..()
 
+/// Extracts collagen from a stack of cleaned bones into the kit. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/extraction_kit/proc/extract_clean_bone(obj/item/stack/cleaned_bones/bones)
 	if(!bones || bones.gcDestroyed || bones.gc_destroyed || !bones.can_use(1) || !reagents || reagents.total_volume || reagents.get_free_space() < 4 || !chemical_reagents_list["collagen"])
 		return FALSE
@@ -201,6 +202,7 @@
 
 // One paid chip batch becomes a finite amount of pulp. An occupied kit or
 // unavailable reagent must never consume the batch.
+/// Extracts wood pulp from a stack of wood chips into the kit. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/extraction_kit/proc/extract_wood_pulp(obj/item/stack/wood_chips/chips)
 	if(!chips || chips.gcDestroyed || chips.gc_destroyed || !chips.can_use(1) || !reagents || reagents.total_volume || reagents.get_free_space() < 4 || !chemical_reagents_list["woodpulp"])
 		return FALSE
@@ -289,6 +291,7 @@
 	return controlled_reaction_site(holder, TRUE)
 
 // Commit the extraction only after a registered product fits in an empty kit.
+/// Extracts a biological product from source, such as raw meat, into the kit. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/extraction_kit/proc/extract_biological(atom/source)
 	if(!source || !reagents || reagents.total_volume > 0 || reagents.get_free_space() < 4)
 		return FALSE

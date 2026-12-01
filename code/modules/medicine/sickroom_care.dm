@@ -48,6 +48,7 @@
 		return null
 	return locate(/obj/item/weapon/bedsheet) in loc
 
+/// Returns TRUE when the bedsheet is stained with blood or waste.
 /obj/item/weapon/bedsheet/proc/is_soiled()
 	return istype(blood_DNA, /list) || shit_overlay || piss_overlay
 

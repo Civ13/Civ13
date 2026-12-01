@@ -31,6 +31,7 @@
 /obj/structure/vehicle/raft/dugout
 	lash_wear = 0
 
+/// Returns TRUE when the boat has lashings that wear. TRUE by default.
 /obj/structure/vehicle/raft/proc/has_lashings()
 	return TRUE
 
@@ -40,6 +41,7 @@
 /obj/structure/vehicle/raft/dugout/outrigger/has_lashings()
 	return TRUE
 
+/// Returns TRUE when the boat soaks up water. FALSE by default.
 /obj/structure/vehicle/raft/proc/soaks()
 	return FALSE
 
@@ -49,6 +51,7 @@
 // ---- Wear ----
 
 // One tile travelled with someone at the paddle.
+/// Wears the boat's lashings and soaking for one afloat step, messaging the crew as it worsens.
 /obj/structure/vehicle/raft/proc/boat_wear()
 	var/turf/floor/beach/water/W = loc
 	var/rate = BOAT_WEAR_FRESH * ((istype(W) && W.salty) ? 2 : 1)
@@ -72,10 +75,12 @@
 			small_craft_message(SPAN_DANGER("\The [src] is waterlogged and wallows. Haul her out to dry, or dress the hull with fat."))
 	sail_weather()
 
+/// Hook for weather effects on the sail. Does nothing by default.
 /obj/structure/vehicle/raft/proc/sail_weather()
 	return
 
 // Tenths of a second her wear adds to every tile.
+/// Returns the extra move delay from slack lashings and soaking.
 /obj/structure/vehicle/raft/proc/wear_delay()
 	. = 0
 	if (has_lashings() && lash_wear >= BOAT_LASH_SLACK)
@@ -87,6 +92,7 @@
 			. += 1
 
 // Tenths of a second her next tile takes, heading m_dir.
+/// Returns the boat's move delay including wear.
 /obj/structure/vehicle/raft/proc/step_delay(m_dir)
 	return initial(vehicle_m_delay) + wear_delay()
 
@@ -101,9 +107,11 @@
 
 // ---- Drying ----
 
+/// Hook called when the vehicle comes ashore. Does nothing by default.
 /obj/structure/vehicle/proc/came_ashore()
 	return
 
+/// Hook called when the vehicle takes on water. Does nothing by default.
 /obj/structure/vehicle/proc/took_water()
 	return
 
@@ -115,6 +123,7 @@
 	ashore_since = null
 
 // Takes the time she has lain ashore off her soak.
+/// Dries out the boat while she lies ashore.
 /obj/structure/vehicle/raft/proc/dry_out()
 	if (isnull(ashore_since))
 		if (!afloat())
@@ -128,6 +137,7 @@
 // ---- Work ----
 
 // TRUE when the click was upkeep and is done with.
+/// Handles upkeep work by H with item W, such as re-lashing with rope. Returns TRUE when handled.
 /obj/structure/vehicle/raft/proc/upkeep_work(obj/item/W, mob/living/human/H)
 	if (istype(W, /obj/item/stack/material/rope) && has_lashings())
 		if (lash_wear < 10)
@@ -162,6 +172,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns why upkeep cannot be done on the boat now, or null.
 /obj/structure/vehicle/raft/proc/upkeep_refusal()
 	if (istype(loc, /turf/floor/beach/water/deep))
 		return "she has to be ashore or in the shallows"
@@ -169,6 +180,7 @@
 		return "she has to be empty"
 	return null
 
+/// Warns user that they cannot do what to the boat now. Returns TRUE when upkeep is refused.
 /obj/structure/vehicle/raft/proc/upkeep_refused(mob/user, what)
 	var/why = upkeep_refusal()
 	if (why)
@@ -205,6 +217,7 @@
 
 // ---- What a look tells ----
 
+/// Returns the text describing the boat's lashings and soaking.
 /obj/structure/vehicle/raft/proc/upkeep_text()
 	. = ""
 	if (has_lashings())

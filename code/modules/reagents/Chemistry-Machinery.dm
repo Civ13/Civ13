@@ -221,6 +221,7 @@
 	sanitize_reagents()
 	ui_interact(user)
 
+/// Removes empty entries from the dispenser's list of dispensable reagents.
 /obj/structure/chemical_dispenser/proc/sanitize_reagents()
 	var/list/temp_dr = list()
 	for (var/list/r in dispensable_reagents)
@@ -229,6 +230,7 @@
 	dispensable_reagents = temp_dr
 	return
 
+/// Dispenses up to requested units of reagent id into the beaker from stock. Returns the amount added.
 /obj/structure/chemical_dispenser/proc/dispense_into_beaker(id, requested)
 	if(!beaker || beaker.loc != src || !beaker.is_open_container() || !beaker.reagents || !chemical_reagents_list[id] || !isnum(requested) || requested <= 0)
 		return 0
@@ -348,6 +350,7 @@
 
 	return
 
+/// Runs the distillery cycle, refining its contents after a delay if a collector is in place.
 /obj/structure/lab_distillery/proc/process_machine()
 	if (!active)
 		return
@@ -396,6 +399,7 @@
 	..()
 	reagents = new /datum/reagents(80)
 
+/// Updates and returns whether the centrifuge has power, drawing from its cable.
 /obj/structure/centrifuge/proc/check_power()
 	if (!powersource || !powerneeded)
 		powered = FALSE
@@ -411,6 +415,7 @@
 			return FALSE
 
 // An idle centrifuge holds no grid capacity; only a running cycle does.
+/// Releases the power the centrifuge draws from its source.
 /obj/structure/centrifuge/proc/release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
@@ -510,6 +515,7 @@
 		return
 	return
 
+/// Runs the centrifuge cycle, stopping with a warning if power fails.
 /obj/structure/centrifuge/proc/process_machine()
 	var/this_cycle = ++cycle_token
 	if (!check_power())
@@ -534,6 +540,7 @@
 			playsound(loc, 'sound/machines/ping.ogg', 100, TRUE)
 
 // Resolve supported outputs and their capacity before consuming any input.
+/// Separates the centrifuge's contents into the collector. Returns TRUE on success.
 /obj/structure/centrifuge/proc/separate_batch()
 	if(!collector || collector.loc != src || !collector.reagents || !collector.is_open_container())
 		return FALSE
@@ -573,6 +580,7 @@
 	return TRUE
 
 // Lab confirmation of poisons and illness (docs/era-medicine.md).
+/// Prints a blood test report paper for the centrifuge's contents, or returns null if there is none.
 /obj/structure/centrifuge/proc/print_blood_report()
 	var/text = blood_lab_report(reagents)
 	if(!text)
@@ -607,6 +615,7 @@
 /obj/structure/grinder/persistence_runtime_var(key)
 	return key == "active" || key == "grinding_batch" || ..()
 
+/// Updates and returns whether the grinder has power, stopping grinding when it does not.
 /obj/structure/grinder/proc/check_power()
 	powered = powersource && powerneeded > 0 && draw_cable_power()
 	if (!powered)
@@ -614,6 +623,7 @@
 	return powered
 
 // An old callback must never stop a replacement batch.
+/// Stops grinding and frees the power draw. When expected_batch is given, only stops that batch.
 /obj/structure/grinder/proc/stop_grinding(datum/grinder_batch/expected_batch)
 	if (expected_batch && grinding_batch != expected_batch)
 		return FALSE
@@ -634,6 +644,7 @@
 
 // One abstract chip batch contains five log units; preserve integer input payment.
 // Never consume fractional, burning, concurrently worked or unsupported stock.
+/// Returns TRUE when the stack of wood stock is a valid input for the grinder.
 /obj/structure/grinder/proc/can_grind_input(obj/item/stack/material/wood/stock)
 	return istype(stock) && !stock.gcDestroyed && !stock.gc_destroyed && stock.material && stock.material.name == "wood" && !stock.onfire && !stock.splitting_in_progress && !stock.woodwork_owner && isnum(stock.amount) && stock.amount == round(stock.amount) && stock.amount >= wood_chip_logs_per_batch() && stock.amount <= stock.max_amount
 
@@ -708,6 +719,7 @@
 		return
 	return
 
+/// Starts a grinding batch if none is running. Returns TRUE when it started.
 /obj/structure/grinder/proc/process_machine()
 	if (!active || grinding_batch)
 		return FALSE
@@ -1025,12 +1037,14 @@
 		"createpill", "createpill_multiple", "createbottle", "change_pill", "change_bottle", "pill_sprite", "bottle_sprite")
 
 // One line of a reagent list: its amount and the buttons that move it.
+/// Returns the panel row for reagent G with its amount and transfer buttons of the given kind.
 /obj/structure/chem_master/proc/reagent_line(datum/reagent/G, kind)
 	return panel_item(G.name, "[G.volume] units", list(panel_button("Analyze", "analyze", G.id),
 		panel_button("1", "[kind]_1", G.id), panel_button("5", "[kind]_5", G.id), panel_button("10", "[kind]_10", G.id),
 		panel_button("All", "[kind]_all", G.id), panel_button("Custom", "[kind]custom", G.id)))
 
 // The reagent the window is describing, from the beaker or the buffer.
+/// Returns the reagent currently being analyzed, or null.
 /obj/structure/chem_master/proc/analyzed_reagent()
 	if (!analyzing)
 		return null
@@ -1176,12 +1190,14 @@
 
 	return
 
+/// Runs the distillery cycle, finishing distilling after a delay.
 /obj/structure/distillery/proc/process_machine()
 	if (!active)
 		return
 	spawn(150)
 		finish_distilling()
 
+/// Completes distilling into the collector. Returns TRUE when it ran.
 /obj/structure/distillery/proc/finish_distilling()
 	if (!active)
 		return FALSE
@@ -1209,5 +1225,6 @@
 	visible_message("\The [src] finishes distilling.")
 	return TRUE
 
+/// Tells nearby players the distillery stopped for reason and nothing was consumed.
 /obj/structure/distillery/proc/warn_distillation_stopped(reason)
 	visible_message(SPAN_WARNING("\The [src] stops: [reason]. Nothing was consumed."))

@@ -42,6 +42,7 @@
 		to_chat(user, "It is empty and takes [LOADING_STAGE_MAX] units of one kind: tip ore, coal or sand onto it.")
 
 // Heaps a stack on the stage. Returns the units taken.
+/// Loads bulk ore from the stack W into the stage. Returns 0 when it is not bulk goods, a different bulk type is stored, or the stage is full.
 /obj/structure/rail_depot/loading_stage/proc/load_bulk(obj/item/stack/ore/W)
 	if (!train_bulk_item(W))
 		return 0
@@ -57,6 +58,7 @@
 	return take
 
 // The cars within reach that carry bulk, each once, by its load section.
+/// Returns the list of bulk stores of platforms within reach that can take bulk goods from this stage.
 /obj/structure/rail_depot/loading_stage/proc/takers()
 	var/list/found = list()
 	for (var/obj/structure/trains/platform/P in range(reach, src))
@@ -66,6 +68,7 @@
 	return found
 
 // Runs the heap down the chute. Returns the units that went into cars.
+/// Moves stored bulk goods from the stage into the bulk stores of nearby platforms, matching bulk type and free room.
 /obj/structure/rail_depot/loading_stage/proc/fill_takers()
 	. = 0
 	for (var/obj/structure/trains/platform/S in takers())
@@ -88,6 +91,7 @@
 		update_icon()
 
 // Shovels up to `want` units back off onto where. Returns what came off.
+/// Takes up to want units of bulk goods out of the stage and spills them onto the turf where. Returns the amount spilled, or 0.
 /obj/structure/rail_depot/loading_stage/proc/take_off(want, turf/where)
 	if (bulk_amount <= 0 || want <= 0 || !where)
 		return 0
@@ -230,9 +234,11 @@
 	busy = FALSE
 
 // The deck tile at the head of the ramp, and the car it belongs to.
+/// Returns the turf in front of the ramp, where the car deck should stand.
 /obj/structure/train_livestock_ramp/proc/head_tile()
 	return get_step(src, dir)
 
+/// Returns the train car platform standing at the head of the ramp, if any.
 /obj/structure/train_livestock_ramp/proc/car()
 	return train_deck_at(head_tile())
 
@@ -256,6 +262,7 @@
 	return TRUE
 
 // The deck tiles of the whole car, nearest the ramp first.
+/// Returns the list of deck tiles of the car at the head of the ramp, ordered from the ramp.
 /obj/structure/train_livestock_ramp/proc/deck_tiles()
 	var/list/tiles = list()
 	var/obj/structure/trains/platform/P = car()
@@ -276,6 +283,7 @@
 	return tiles
 
 // The pen: ground behind and beside the ramp, off the track and off any car.
+/// Returns the list of pen tiles around the ramp, within ramp reach and not on the track side.
 /obj/structure/train_livestock_ramp/proc/pen_tiles()
 	var/list/tiles = list()
 	var/turf/here = get_turf(src)
@@ -293,6 +301,7 @@
 			tiles += T
 	return tiles
 
+/// Returns text saying why the ramp cannot be used now (no car, train moving, blocked head), or null when it can be used.
 /obj/structure/train_livestock_ramp/proc/ramp_problem()
 	var/obj/structure/trains/platform/P = car()
 	if (!P)
@@ -305,6 +314,7 @@
 	return null
 
 // Drives the penned animals aboard. Returns how many went up.
+/// Moves animals from the pen tiles onto free deck tiles of the car. Returns how many were moved.
 /obj/structure/train_livestock_ramp/proc/drive_aboard()
 	. = 0
 	if (ramp_problem())
@@ -327,6 +337,7 @@
 			.++
 
 // Drives the animals on the car down into the pen. Returns how many came off.
+/// Moves animals from the car deck onto free pen tiles. Returns how many were moved.
 /obj/structure/train_livestock_ramp/proc/drive_off()
 	. = 0
 	if (ramp_problem())
@@ -348,6 +359,7 @@
 			A.train_shift(dest, FALSE)
 			.++
 
+/// Has user drive the animals aboard or off the car with a timed action. Returns 0 when it cannot start.
 /obj/structure/train_livestock_ramp/proc/work(mob/living/user, aboard)
 	if (busy || !istype(user) || user.incapacitated())
 		return 0
@@ -404,6 +416,7 @@
 	var/destination_card = null // what is written on the card in its holder
 
 // The section that carries the card of this car or engine.
+/// Returns the train part that holds the destination card, by default this object.
 /obj/structure/trains/proc/card_holder()
 	return src
 
@@ -417,11 +430,13 @@
 				return P
 	return src
 
+/// Returns the text of the destination card in the holder, or null when empty.
 /obj/structure/trains/proc/card_text()
 	var/obj/structure/trains/holder = card_holder()
 	return holder ? holder.destination_card : null
 
 // Writes the card, or wipes it with an empty text. TRUE when it changed.
+/// Sets the destination card text, or clears it when blank. Returns TRUE when the card changed.
 /obj/structure/trains/proc/set_card(text)
 	var/obj/structure/trains/holder = card_holder()
 	if (!holder)
@@ -435,11 +450,13 @@
 	return TRUE
 
 // The line examine() shows (train_couplings.dm).
+/// Returns the examine line describing the destination card holder and its card.
 /obj/structure/trains/proc/card_line()
 	var/text = card_text()
 	return text ? "The card in its holder reads: [text]. A pen writes a new one." : "Its card holder is empty. A pen writes a destination card."
 
 // A pen on the car (train_servicing.dm asks first). TRUE when W was used.
+/// Lets user write or remove the destination card with a pen W. Returns TRUE when the item was a pen and the use was handled.
 /obj/structure/trains/proc/card_use(obj/item/W, mob/living/user)
 	if (!istype(W, /obj/item/weapon/pen) || !istype(user))
 		return FALSE

@@ -25,6 +25,7 @@
 
 // Only these three fuel-bearing families call this helper. Unknown legacy fuel
 // is deliberately unattributed; it must never become free wood ash after load.
+/// Returns this structure's wood fuel residue account, creating it (seeded from current fuel for fireplaces and stoves) if needed.
 /obj/structure/proc/wood_residue_account(loaded = FALSE)
 	var/datum/wood_fuel_residue/account = vars["wood_residue"]
 	if (!account)
@@ -36,6 +37,7 @@
 		vars["wood_residue"] = account
 	return account
 
+/// Records amount of wood fuel burned from item I, so ash can be tracked, when I is plant-based wood.
 /obj/structure/proc/record_wood_fuel(obj/item/I, amount)
 	if (!I || !I.loc || amount <= 0)
 		return
@@ -47,6 +49,7 @@
 		var/datum/wood_fuel_residue/account = wood_residue_account()
 		account.wood_remaining += amount
 
+/// Burns up to requested fuel from this structure, updates its residue account and returns the amount actually burned.
 /obj/structure/proc/burn_structure_fuel(requested)
 	var/available = max(0, vars["fuel"])
 	var/paid = min(max(0, requested), available)
@@ -76,6 +79,7 @@
 /obj/structure/compost/persistence_runtime_var(key)
 	return key == "nitrary_last_tick" || key == "composting" || ..()
 
+/// Returns TRUE when H is a conscious human standing next to this bin on the same level.
 /obj/structure/compost/proc/nitrary_actor(mob/living/human/H)
 	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && get_dist(H, src) <= 1
 
@@ -85,6 +89,7 @@
 	set category = null
 	nitrary_convert(usr)
 
+/// Converts this empty compost bin into a plant nitrary for H. Returns the new nitrary, or FALSE if it cannot be converted.
 /obj/structure/compost/proc/nitrary_convert(mob/living/human/H)
 	if (!nitrary_actor(H) || nitrary_mode || current > 0 || contents.len)
 		return FALSE
@@ -103,6 +108,7 @@
 	desc = "An airy compost bin dedicated to aging plant waste for nitrate leaching."
 	nitrary_mode = TRUE
 
+/// Lets H feed item W (leaves, crop plants or water) into the nitrary. Returns TRUE when it was accepted.
 /obj/structure/compost/proc/nitrary_feed(obj/item/W, mob/living/human/H)
 	if (!nitrary_mode || !nitrary_actor(H) || !W || !W.loc || (H.l_hand != W && H.r_hand != W))
 		return FALSE
@@ -139,6 +145,7 @@
 	to_chat(H, "The nitrary needs paid plants and water first, then time, then ash. Examine it for progress.")
 	return FALSE
 
+/// Draws finished leachate from the nitrary into the small pot W held by H. Returns TRUE on success.
 /obj/structure/compost/proc/nitrary_draw(obj/item/W, mob/living/human/H)
 	if (!nitrary_mode || !nitrary_actor(H) || nitrary_stage != 4 || !istype(W, /obj/item/weapon/reagent_containers/glass/small_pot) || (H.l_hand != W && H.r_hand != W) || !W.reagents || !W.is_open_container() || W.reagents.total_volume || W.reagents.maximum_volume < 10)
 		return FALSE
@@ -163,6 +170,7 @@
 		nitrary_stage = nitrary_stage == 1 ? 2 : 4
 		visible_message(nitrary_stage == 2 ? "The plant compost has matured. It is ready for ash-assisted leaching." : "The nitrary leachate is ready to draw into an empty small pot.")
 
+/// Tells user the nitrary's current stage, plant and water amounts, and time left.
 /obj/structure/compost/proc/nitrary_examine(mob/user)
 	to_chat(user, "Plant nitrary: stage [nitrary_stage]/4; plants [nitrary_plants]/8; water [nitrary_water]/10; [round(nitrary_time_left / 600, 0.1)] running-server minutes remain. Add 32 leaves or eight crop plants and ten units of water; age for thirty minutes, add one ash, leach for one minute, then draw into an empty small pot and boil. This mode does not accept ordinary food, wood, urine or fertilizer as plant credit.")
 

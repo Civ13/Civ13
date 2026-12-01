@@ -218,6 +218,7 @@
 			. += M
 
 // H at the tiller orders her anchor weighed. TRUE once it is up.
+/// Has H weigh the craft's anchor, faster with capstan hands. Returns TRUE when the anchor came up.
 /obj/structure/hull_tiller/proc/weigh_anchor(mob/living/human/H, with_shanty = FALSE)
 	var/datum/hull_ledger/L = craft ? craft.ledger : null
 	var/time = L ? L.weigh_time() : 0
@@ -276,10 +277,12 @@
 		craft.sail_trim()
 		craft.crew_message(SPAN_WARNING("Coming about, the [craft.name]'s sails are taken aback: [.] sail\s pull[. == 1 ? "s" : ""] half as hard until trimmed at the mast."))
 
+/// Returns the push multiplier of the sail, reduced when it is aback.
 /obj/structure/vehicleparts/movement/sail/proc/aback_push()
 	return aback ? HULL_ABACK_PUSH : 1
 
 // H trims this sail. TRUE when it was done.
+/// Has H trim an aback sail to the wind. Returns TRUE when it was trimmed.
 /obj/structure/vehicleparts/movement/sail/proc/trim_sail(mob/living/human/H)
 	if (!aback || !handled_here() || handling || !istype(H))
 		return FALSE

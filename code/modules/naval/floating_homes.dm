@@ -154,6 +154,7 @@
 
 // TRUE when this bed may be where a new character starts: always ashore;
 // aboard a built hull only while she lies at a mooring of the bed's owner.
+/// Returns TRUE when a bed aboard a craft may be used as a start bed by its owner.
 /obj/structure/bed/proc/afloat_start_ok()
 	var/datum/craft/C = craft_at(loc)
 	if (!C || !C.ledger)
@@ -161,6 +162,7 @@
 	var/obj/structure/buoy/mooring/B = C.ledger.mooring_buoy()
 	return B && B.owner_ckey && B.owner_ckey == persistence_bed_owner_ckey
 
+/// Returns TRUE when H may use this bed as a start bed, including the afloat check.
 /obj/structure/bed/proc/valid_start_bed(mob/living/human/H)
 	return valid_character_bed(H) && afloat_start_ok()
 

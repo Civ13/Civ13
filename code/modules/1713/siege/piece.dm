@@ -675,6 +675,7 @@
 
 	do_html(user)
 
+/// Opens the cannon's aiming interface for mob m.
 /obj/structure/cannon/proc/do_html(var/mob/m)
 	if (m)
 		max_distance = maxrange
@@ -698,6 +699,7 @@
 	open_panel(viewer, name, 520, 320, list(panel_section("Laying", rows = rows, buttons = list(panel_button("FIRE!", "fire")))), ui = ui, force_open = force_open, state = conscious_state)
 	//		<A href = '?src=\ref[src];topic_type=[topic_custom_input];continue_num=1'>
 
+/// Points the cannon in new_dir by setting its azimuth.
 /obj/structure/cannon/proc/face_dir(var/new_dir)
 	if (new_dir == EAST)
 		azimuth = 90
@@ -711,11 +713,13 @@
 	get_target_coords()
 	update_icon()
 
+/// Computes the target offsets from the cannon's azimuth and distance.
 /obj/structure/cannon/proc/get_target_coords()
 	var/actual_azimuth = azimuth - 90
 	target_x = trunc(distance * cos(-actual_azimuth))
 	target_y = trunc(distance * sin(-actual_azimuth))
 
+/// Returns the target offset along the axis the cannon sways on, based on its azimuth.
 /obj/structure/cannon/proc/sway()
 	if (azimuth > 315 || azimuth < 45)
 		return target_x
@@ -726,9 +730,11 @@
 	else
 		return (-1 * target_y)
 // Rocket artillery hooks: after a rocket leaves, and where it bursts.
+/// Hook called when a rocket is launched. Does nothing by default.
 /obj/structure/cannon/proc/rocket_launched()
 	return
 
+/// Explodes the rocket at the target turf.
 /obj/structure/cannon/proc/rocket_burst(turf/target)
 	explosion(target, 1, 2, 3, 4)
 
@@ -737,6 +743,7 @@
 	if (user)
 		draw_aiming_line(user)
 
+/// Removes the aiming line images from user's screen.
 /obj/structure/cannon/proc/clear_aiming_line(var/mob/user)
 	if(!user || !user.client)
 		return
@@ -744,6 +751,7 @@
 		user.client.images -= aiming_images
 		aiming_images.Cut()
 
+/// Draws the aiming line for user on their screen.
 /obj/structure/cannon/proc/draw_aiming_line(var/mob/user)
 	if(!user)
 		return
@@ -1216,6 +1224,7 @@
 				icon = 'icons/obj/cannon.dmi'
 				icon_state = "cannon"
 
+/// Fires the tank cannon at its target for user. Returns FALSE when nothing is loaded.
 /obj/structure/cannon/modern/tank/proc/do_tank_fire(var/mob/user)
 	if (!loaded.len)
 		return FALSE
@@ -1256,6 +1265,7 @@
 // A fired cased shell leaves its empty brass beside the gun, ready to refill:
 // tank shells give a cannon casing of their calibre, field artillery shells an
 // artillery casing. Cannonballs, mortar bombs, rockets and naval shells have none.
+/// Ejects the spent casing of shell onto the cannon's tile. Returns the casing, or null.
 /obj/structure/cannon/proc/eject_shell_casing(obj/item/cannon_ball/shell)
 	var/turf/T = get_turf(src)
 	if (!T || !istype(shell, /obj/item/cannon_ball/shell) || istype(shell, /obj/item/cannon_ball/shell/naval))
@@ -1269,6 +1279,7 @@
 
 // Fires the loaded shot: smoke, sound, flight and impact. user is whoever pulled
 // the lanyard, or null when the gun is fired by an order (see naval_broadside.dm).
+/// Discharges the cannon on behalf of user, unless it is silenced.
 /obj/structure/cannon/proc/discharge(mob/user)
 	// A ship that has struck her colours keeps her guns silent (naval/prizes.dm).
 	var/silent = craft_guns_refusal(src)

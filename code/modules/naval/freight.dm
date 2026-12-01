@@ -34,12 +34,14 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	var/seal_broken = 0
 
 // The mooring post the crate is bound for, or null when it is gone.
+/// Returns the destination quay of this freight contract, or null.
 /obj/craft_contract/freight/proc/destination()
 	var/turf/T = locate(dest_x, dest_y, dest_z)
 	return T ? (locate(/obj/structure/berth/quay) in T) : null
 
 // The crate: in the record while the contract is on offer, out in the world
 // once it is taken, null when it has been destroyed.
+/// Returns the sealed crate of this contract, or null when it is lost.
 /obj/craft_contract/freight/proc/crate()
 	var/obj/structure/closet/crate/C = locate(/obj/structure/closet/crate) in contents
 	if (C)
@@ -94,6 +96,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	return here
 
 // Takes the seal off the crate and forgets it.
+/// Removes the contract's seal from the given crate and restores its name.
 /obj/craft_contract/freight/proc/unseal(obj/structure/closet/crate/box)
 	if (!box)
 		return
@@ -105,6 +108,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // The sealed crate arrives at its harbour. Returns TRUE when the reward was
 // paid; FALSE with last_refusal set when it was not.
+/// Delivers the crate at quay and pays H. Returns FALSE when it is not due there or the seal is broken.
 /obj/craft_contract/freight/proc/deliver(mob/living/human/H, obj/structure/berth/quay/at)
 	var/obj/structure/closet/crate/box = crate()
 	if (state != CONTRACT_TAKEN || !box || !at || at != destination())
@@ -121,6 +125,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	return TRUE
 
 // The poster takes an offer down: crate and reward come back out.
+/// Lets the poster H withdraw an open contract and take the crate back. Returns TRUE on success.
 /obj/craft_contract/freight/proc/withdraw(mob/living/human/H)
 	if (state != CONTRACT_OPEN || !istype(H) || party_train_party_of(H) != poster_party)
 		return FALSE
@@ -133,6 +138,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	return TRUE
 
 // The poster can close freight whose crate or destination has been lost.
+/// Returns why a taken contract can be written off, or null when it cannot.
 /obj/craft_contract/freight/proc/write_off_reason()
 	if (!crate())
 		return "the crate was lost"
@@ -140,6 +146,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		return "the destination board is gone"
 	return null
 
+/// Lets the poster H write off a lost taken contract. Returns TRUE on success.
 /obj/craft_contract/freight/proc/write_off(mob/living/human/H)
 	if (state != CONTRACT_TAKEN || !istype(H) || party_train_party_of(H) != poster_party)
 		return FALSE
@@ -151,6 +158,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	return TRUE
 
 // Everything comes out where the board stood.
+/// Spills the crate and rewards onto turf T and deletes the contract.
 /obj/craft_contract/freight/proc/spill(turf/T)
 	var/obj/structure/closet/crate/box = crate()
 	unseal(box)
@@ -205,9 +213,11 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // The registered craft of this character that lies near enough to carry
 // freight from here, or null.
+/// Returns the craft H crews that is within dock range of this quay.
 /obj/structure/berth/quay/proc/freight_crew_craft(mob/living/human/H)
 	return craft_contract_crew_craft(H, get_turf(src), QUAY_DOCK_RANGE)
 
+/// Returns the contracts on this board, optionally only those in state with_state.
 /obj/structure/berth/quay/proc/contracts(with_state = null)
 	. = list()
 	for (var/obj/craft_contract/C in contents)
@@ -216,6 +226,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // Whether this party may offer contracts here: anyone at an unclaimed post,
 // otherwise whoever the post welcomes.
+/// Returns TRUE when the given party may post contracts at this quay.
 /obj/structure/berth/quay/proc/may_post(party)
 	if (!party)
 		return FALSE
@@ -225,6 +236,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // A closed crate by the post that is not freight already: the one being
 // pulled, else the nearest.
+/// Returns the closed crate near the post that H would send, preferring one they are pulling.
 /obj/structure/berth/quay/proc/crate_to_send(mob/living/human/H)
 	var/obj/structure/closet/crate/best = null
 	for (var/obj/structure/closet/crate/C in range(FREIGHT_REACH, src))
@@ -238,6 +250,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // Offers a crate for carriage to another harbour. Returns the contract, or
 // null with freight_refusal set.
+/// Posts a freight contract for box bound for dest. Returns the contract, or null with a refusal set.
 /obj/structure/berth/quay/proc/offer_freight(mob/living/human/H, obj/structure/closet/crate/box, obj/structure/berth/quay/dest, obj/item/reward)
 	freight_refusal = ""
 	var/party = party_train_party_of(H)
@@ -281,6 +294,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // Hands in every sealed crate by the post that is due here. Returns how many
 // were paid for; freight_refusal says why the last one was not.
+/// Takes in sealed crates bound for this quay and pays H. Returns the number delivered.
 /obj/structure/berth/quay/proc/hand_in(mob/living/human/H)
 	. = 0
 	freight_refusal = "no sealed crate bound for this [place_word] stands within [FREIGHT_REACH] tiles of the post"
@@ -298,6 +312,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		else
 			freight_refusal = F.last_refusal
 
+/// Returns the board text listing freight at this quay, with distances from the given turf.
 /obj/structure/berth/quay/proc/freight_text(turf/from)
 	var/list/all = contracts()
 	if (!all.len)
@@ -314,6 +329,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	return ..()
 
 // Contracts of this party on the board in a state, by a line to pick from.
+/// Returns an assoc list of numbered contract descriptions to contracts for a menu.
 /obj/structure/berth/quay/proc/contract_choices(with_state, party = null, lost_only = FALSE)
 	. = list()
 	var/n = 0
@@ -325,6 +341,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		n++
 		.["[n]. [F.describe(get_turf(src))]"] = F
 
+/// Returns an assoc list of numbered destination quays for a freight menu.
 /obj/structure/berth/quay/proc/freight_destination_choices()
 	. = list()
 	var/n = 0
@@ -335,6 +352,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		n++
 		.["[n]. [capitalize(Q.berth_name())][where] ([Q.x], [Q.y], level [Q.z])"] = Q
 
+/// Opens the freight menu for H.
 /obj/structure/berth/quay/proc/freight_menu(mob/living/human/H)
 	var/party = party_train_party_of(H)
 	var/list/options = list()

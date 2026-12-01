@@ -77,6 +77,7 @@
 // Smart devices drawn in icons/obj/smart_home.dmi show whether they are
 // working: the hub and steward go dark, a sensor's LED and a heater's glow
 // light up. Called wherever a device checks its own power.
+/// Updates the icon state of this smart device to show whether it is lit or powered.
 /obj/structure/proc/smart_lit(lit)
 	var/base = smart_icon_base()
 	if (!base || icon != 'icons/obj/smart_home.dmi')
@@ -90,6 +91,7 @@
 	if (icon_state != want)
 		icon_state = want
 
+/// Returns the base icon state name for this smart device. Null by default.
 /obj/structure/proc/smart_icon_base()
 	return null
 
@@ -128,11 +130,13 @@
 		return
 	return ..()
 
+/// Returns TRUE when the sensor is anchored and powered, and updates its lit icon.
 /obj/structure/smart_sensor/proc/watching()
 	. = anchored && isturf(loc) && draw_cable_power()
 	smart_lit(.)
 
 // Living people in range. hearers() ignores darkness, like an infrared sensor.
+/// Returns a list of living humans within the sensor's range.
 /obj/structure/smart_sensor/proc/people()
 	. = list()
 	for (var/mob/living/human/H in hearers(sensor_range, src))
@@ -154,6 +158,7 @@
 /obj/structure/smart_sensor/doorbell/smart_kind()
 	return "camera"
 
+/// Returns a list of the visible names of people near the doorbell.
 /obj/structure/smart_sensor/doorbell/proc/visitors()
 	. = list()
 	for (var/mob/living/human/H in people())
@@ -167,6 +172,7 @@
 	playsound(get_turf(src), 'sound/effects/deskbell.ogg', 60, TRUE)
 	ring(user)
 
+/// Rings the doorbell for user and notifies the hub. Returns TRUE when the hub was reached.
 /obj/structure/smart_sensor/doorbell/proc/ring(mob/living/human/user)
 	var/obj/structure/smart_hub/hub = smart_hub_by_id(smart_hub_id)
 	if (!hub || !watching() || !hub.operational() || !hub.reaches(src))
@@ -194,9 +200,11 @@
 		return
 	return ..()
 
+/// Returns TRUE when the thermostat is anchored and powered.
 /obj/structure/smart_thermostat/proc/working()
 	return anchored && isturf(loc) && draw_cable_power()
 
+/// Returns the rounded temperature at the thermostat.
 /obj/structure/smart_thermostat/proc/reading()
 	return round(get_temp(src))
 
@@ -240,6 +248,7 @@
 	..()
 	to_chat(user, on ? (heating() ? "It is warm." : "It is switched on but has no power.") : "It is switched off.")
 
+/// Returns TRUE when the heater is on, anchored and powered, and updates its lit icon.
 /obj/structure/smart_heater/proc/heating()
 	. = on && anchored && isturf(loc) && draw_cable_power()
 	smart_lit(.)
@@ -255,6 +264,7 @@
 
 // ---------------------------------------------------------------- hub
 
+/// Returns the state text for sensor-type device S, or null for other devices.
 /obj/structure/smart_hub/proc/sensor_state(obj/structure/S)
 	switch (S.smart_kind())
 		if ("sensor", "camera")
@@ -288,6 +298,7 @@
 	return null
 
 // Commands for phase 2, or null to let the phase 1 parser carry on.
+/// Handles sensor, routine, heating and report voice commands. Returns the reply text, or null if the command is not one of those.
 /obj/structure/smart_hub/proc/sensor_command(mob/M, level, list/kept, phrase, routine)
 	if (!kept.len)
 		return null
@@ -362,12 +373,14 @@
 		return factory_report()
 	return null
 
+/// Returns the paired devices of the given kind.
 /obj/structure/smart_hub/proc/devices_of(kind)
 	. = list()
 	for (var/obj/structure/S in devices())
 		if (S.smart_kind() == kind)
 			. += S
 
+/// Handles a heating command, turning heating off, reporting the temperature, or setting a target number.
 /obj/structure/smart_hub/proc/heating_command(list/kept, number)
 	if ("off" in kept)
 		return set_heating(null)
@@ -375,6 +388,7 @@
 		return temperature_report()
 	return set_heating(number)
 
+/// Sets the heating target temperature, or turns heating off if target is not a number. Returns the reply text.
 /obj/structure/smart_hub/proc/set_heating(target)
 	if (!isnum(target))
 		heating_target = null
@@ -390,6 +404,7 @@
 	processing_objects |= src
 	return "Heating to [heating_target] C."
 
+/// Returns a text report of the temperature at each paired thermostat and the heating state.
 /obj/structure/smart_hub/proc/temperature_report()
 	var/list/parts = list()
 	for (var/obj/structure/smart_thermostat/T in devices_of("thermostat"))
@@ -398,6 +413,7 @@
 		return "No thermostat is paired."
 	return "[capitalize(jointext(parts, ", "))]. [isnull(heating_target) ? "The heating is off." : "Heating to [heating_target] C."]"
 
+/// Returns a text report of the contents of paired fridges and what is spoiling.
 /obj/structure/smart_hub/proc/fridge_report()
 	var/list/fridges = devices_of("fridge")
 	if (!fridges.len)
@@ -429,6 +445,7 @@
 		parts += line
 	return jointext(parts, " ")
 
+/// Returns a text report of which paired hydroponics trays are empty or need water.
 /obj/structure/smart_hub/proc/garden_report()
 	var/list/trays = devices_of("garden")
 	if (!trays.len)
@@ -445,6 +462,7 @@
 		parts += "[P.smart_label] has [P.crop] at stage [P.stage] with [round(P.water_units)] water[dry ? ", needs water" : ""]"
 	return "[capitalize(jointext(parts, "; "))]. [thirsty ? "[thirsty] tray[thirsty == 1 ? " needs" : "s need"] water." : "Nothing needs water."]"
 
+/// Returns a text report of the paired doorbell cameras and who they see.
 /obj/structure/smart_hub/proc/camera_report()
 	var/list/cameras = devices_of("camera")
 	if (!cameras.len)
@@ -458,6 +476,7 @@
 		parts += who.len ? "at [C.smart_label]: [jointext(who, ", ")]" : "nobody at [C.smart_label]"
 	return "[capitalize(jointext(parts, "; "))]."
 
+/// Returns a text report of the machines seen by paired factory monitors.
 /obj/structure/smart_hub/proc/factory_report()
 	var/list/monitors = devices_of("factory")
 	if (!monitors.len)
@@ -479,6 +498,7 @@
 
 // ---------------------------------------------------------------- routines
 
+/// Returns a readable description of a stored routine entry.
 /obj/structure/smart_hub/proc/routine_text(entry)
 	var/list/parts = splittext(entry, "|")
 	if (parts.len != 4)
@@ -489,6 +509,7 @@
 	var/event = parts[1] == "opens" ? "opens" : (parts[1] == "rings" ? "rings" : "sees someone")
 	return "when [parts[2]] [event][parts[3] == "night" ? " at night" : ""], [action]"
 
+/// Returns a text listing the hub's routines, or a hint on how to make one.
 /obj/structure/smart_hub/proc/routine_list()
 	if (!routines.len)
 		return "No routines. Say \"[hub_name], at dusk porch light on\" to make one."
@@ -497,6 +518,7 @@
 		parts += "[i]: [routine_text(routines[i])]"
 	return "[jointext(parts, ". ")]."
 
+/// Forgets a routine by number, or all routines, from the spoken words in kept. Returns the reply text.
 /obj/structure/smart_hub/proc/forget_routine(list/kept)
 	if (!routines.len)
 		return "No routines are set."
@@ -513,6 +535,7 @@
 		return "Forgot [count] routine[count == 1 ? "" : "s"]."
 	return "Say which routine, for example \"forget routine 1\"."
 
+/// Adds a routine from the spoken words in kept. Returns the reply text.
 /obj/structure/smart_hub/proc/add_routine(list/kept)
 	if (routines.len >= SMART_ROUTINE_LIMIT)
 		return "I can only keep [SMART_ROUTINE_LIMIT] routines."
@@ -571,6 +594,7 @@
 	processing_objects |= src
 	return "Routine [routines.len]: [routine_text(entry)]."
 
+/// Shows H the routine list and lets them pick one to forget.
 /obj/structure/smart_hub/proc/routine_panel(mob/living/human/H)
 	if (!routines.len)
 		to_chat(H, routine_list())
@@ -584,6 +608,7 @@
 		routines -= entry
 		to_chat(H, "Forgot: [routine_text(entry)].")
 
+/// Runs the routines that match the event and target, alerting phones with message or running their command.
 /obj/structure/smart_hub/proc/fire_routines(event, target, message)
 	for (var/entry in routines.Copy())
 		var/list/parts = splittext(entry, "|")
@@ -597,6 +622,7 @@
 			run_command(null, parts[4], TRUE)
 
 // One look at the time, the sensors, the smart doors and the heating.
+/// Periodic step that fires time-based routines and checks sensors and heating.
 /obj/structure/smart_hub/proc/routine_step()
 	if (!operational())
 		return
@@ -630,6 +656,7 @@
 			D.smart_was_open = open
 	heating_step(current)
 
+/// Handles a sensor event on S, sounding the alarm if the hub is armed and a stranger is among people.
 /obj/structure/smart_hub/proc/sensor_event(obj/structure/S, event, list/people)
 	var/stranger = FALSE
 	for (var/mob/living/human/H in people)
@@ -644,6 +671,7 @@
 		alert_phones("Alarm: someone [what].")
 	fire_routines(event, S.smart_label, "Someone [what].")
 
+/// Announces a doorbell ring at C, alerts resident phones and fires matching routines.
 /obj/structure/smart_hub/proc/doorbell(obj/structure/smart_sensor/doorbell/C, mob/living/human/user)
 	var/list/who = C.visitors()
 	var/text = who.len ? jointext(who, ", ") : "Someone"
@@ -652,6 +680,7 @@
 	alert_phones("Doorbell at [C.smart_label]: [text].")
 	fire_routines("rings", C.smart_label, "Doorbell at [C.smart_label]: [text].")
 
+/// Switches the paired heaters on or off to reach the heating target using the thermostat readings.
 /obj/structure/smart_hub/proc/heating_step(list/current)
 	if (isnull(heating_target) || world.time < next_heating_switch)
 		return

@@ -96,6 +96,7 @@ var/global/list/figurehead_carvings = list(
 /obj/structure/figurehead/hull_load()
 	return 0.1
 
+/// Carves the given figure on the figurehead. Returns FALSE when it is not a known carving.
 /obj/structure/figurehead/proc/carve(figure)
 	var/list/look = figurehead_carvings[figure]
 	if (!look)

@@ -55,6 +55,7 @@ var/global/list/orbit_asteroid_ores = list(
 	return ..()
 
 // Gives a new asteroid its ore.
+/// Fills the asteroid with a random amount of each ore kind.
 /obj/structure/orbit_asteroid/proc/fill()
 	ore = list()
 	for (var/kind in orbit_asteroid_ores)
@@ -63,6 +64,7 @@ var/global/list/orbit_asteroid_ores = list(
 		if (n > 0)
 			ore[kind] = n
 
+/// Returns the number of ore lumps left in the asteroid.
 /obj/structure/orbit_asteroid/proc/lumps_left()
 	var/n = 0
 	for (var/kind in ore)
@@ -99,6 +101,7 @@ var/global/list/orbit_asteroid_ores = list(
 
 // Breaks off one swing's worth of ore at T. Returns what came loose, as
 // text, or null. The asteroid crumbles once it is worked out.
+/// Mines one batch of ore at turf T. Returns a description of what was mined, or null when empty.
 /obj/structure/orbit_asteroid/proc/mine_once(turf/T)
 	if (!length(ore))
 		return null
@@ -116,6 +119,7 @@ var/global/list/orbit_asteroid_ores = list(
 		qdel(src)
 
 // Counts the drift down. Returns TRUE if it drifted away.
+/// Advances the asteroid's drift by seconds and removes it when it drifts away. Returns TRUE when it left.
 /obj/structure/orbit_asteroid/proc/drift(seconds)
 	if (tethered)
 		return FALSE

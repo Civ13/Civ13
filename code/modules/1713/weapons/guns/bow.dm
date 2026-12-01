@@ -117,6 +117,7 @@
 	update_arrow_overlay()
 	return
 
+/// Updates the overlay to show the last loaded arrow.
 /obj/item/weapon/gun/projectile/bow/proc/update_arrow_overlay()
 	src.overlays = null
 	if (loaded.len)
@@ -158,6 +159,7 @@
 
 // Direct fire shoots straight at what you click (with arrow drop on hill maps);
 // lobbed fire arcs high over cover and comes down on the clicked tile.
+/// Toggles lobbing arrows high over cover for user, when the bow can lob.
 /obj/item/weapon/gun/projectile/bow/proc/toggle_lob(mob/user)
 	if (!can_lob)
 		return
@@ -180,6 +182,9 @@
 
 /obj/item/weapon/gun/projectile/bow/examine(mob/user)
 	..()
+	var/made = bowyer_summary() // bowyer.dm
+	if (made)
+		to_chat(user, SPAN_NOTICE(made))
 	if (can_lob)
 		to_chat(user, SPAN_NOTICE("It is set to [lob_mode ? "lob arrows high over cover" : "shoot straight"]. Alt-click it to switch."))
 

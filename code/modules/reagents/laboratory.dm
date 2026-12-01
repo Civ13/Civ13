@@ -39,6 +39,7 @@ var/global/list/controlled_reactions_by_id = null
 	var/heated_until = 0
 	var/list/reaction_paths = null
 
+/// Installs beaker B as the bench's collector, taking it from user. Returns TRUE when installed.
 /obj/structure/reaction_bench/proc/install_beaker(obj/item/weapon/reagent_containers/glass/B, mob/user)
 	if(collector || !B || !B.reagents)
 		return FALSE
@@ -51,6 +52,7 @@ var/global/list/controlled_reactions_by_id = null
 	B.loc = src
 	return TRUE
 
+/// Removes the collector beaker from the bench, returning it to the world.
 /obj/structure/reaction_bench/proc/remove_beaker()
 	var/obj/item/weapon/reagent_containers/glass/B = collector
 	collector = null
@@ -66,11 +68,13 @@ var/global/list/controlled_reactions_by_id = null
 		B.reagents.handle_reactions()
 	return B
 
+/// Transfers amount from beaker B into the collector. Returns the amount moved.
 /obj/structure/reaction_bench/proc/add_solution(obj/item/weapon/reagent_containers/glass/B, amount)
 	if(!collector || collector.loc != src || !B || B == collector || !B.reagents || !isnum(amount) || amount <= 0)
 		return 0
 	return B.reagents.trans_to_holder(collector.reagents, amount)
 
+/// Returns a new reaction datum with the given id, or null.
 /obj/structure/reaction_bench/proc/find_reaction(id)
 	for(var/path in reaction_paths)
 		var/datum/chemical_reaction/R = new path()
@@ -78,6 +82,7 @@ var/global/list/controlled_reactions_by_id = null
 			return R
 	return null
 
+/// Runs the reaction with the given id on the collector's contents. Returns TRUE when the product was made.
 /obj/structure/reaction_bench/proc/synthesize(id)
 	if(!collector || collector.loc != src || !(collector.flags & NOREACT))
 		return FALSE
@@ -177,10 +182,12 @@ var/global/list/controlled_reactions_by_id = null
 	remove_beaker()
 	return ..()
 
+/// Returns TRUE when the collector is in place and the bench is currently heated.
 /obj/structure/reaction_bench/proc/is_heated()
 	return collector && collector.loc == src && heated_until > world.time
 
 // Four units of either fibre produce one ordinary cloth sheet.
+/// Turns the collector's fibre solution id into cloth. Returns TRUE on success.
 /obj/structure/reaction_bench/proc/finish_wood_fiber(id)
 	if(gcDestroyed || gc_destroyed || !(id in list("rayon_fiber", "lyocell_fiber")) || !collector || collector.gcDestroyed || collector.gc_destroyed || collector.loc != src || !(collector.flags & NOREACT) || !collector.reagents || !isturf(loc) || !collector.reagents.has_reagent(id, 4))
 		return FALSE
@@ -189,6 +196,7 @@ var/global/list/controlled_reactions_by_id = null
 	return TRUE
 
 // Paid polymer batches become existing functional containers.
+/// Turns the collector's contents into the polymer product. Returns TRUE on success.
 /obj/structure/reaction_bench/proc/finish_polymer_product(product)
 	if(gcDestroyed || gc_destroyed || !collector || collector.gcDestroyed || collector.gc_destroyed || collector.loc != src || !(collector.flags & NOREACT) || !collector.reagents || !isturf(loc))
 		return FALSE
@@ -268,6 +276,7 @@ var/global/list/controlled_reactions_by_id = null
 	name = "butyl rubber gasket"
 	desc = "A rubber gasket for sealing a vial or drink bottle. Apply it to an open container."
 
+/// Seals an open bottle with the butyl stopper. Returns TRUE when sealed.
 /obj/item/butyl_stopper/proc/seal_bottle(obj/item/weapon/reagent_containers/container)
 	if(gcDestroyed || gc_destroyed || !container || container.gcDestroyed || container.gc_destroyed || !container.is_open_container())
 		return FALSE
@@ -295,6 +304,7 @@ var/global/list/controlled_reactions_by_id = null
 	name = "butyl adhesive tape"
 	desc = "A roll of butyl adhesive tape. Use it on copper to make insulated cable, or to repair a broken drone."
 
+/// Wraps copper conductor in butyl tape to make a cable coil. Returns TRUE on success.
 /obj/item/taperoll/butyl/proc/insulate_copper(obj/item/stack/material/copper/conductor)
 	var/turf/site = get_turf(src)
 	if(gcDestroyed || gc_destroyed || !site || !conductor || conductor.gcDestroyed || conductor.gc_destroyed || !conductor.can_use(1))
@@ -336,6 +346,7 @@ var/global/list/controlled_reactions_by_id = null
 	..()
 	reagents = new /datum/reagents(20, src)
 
+/// Heats the adjacent reaction bench for a while, using up fuel. Returns TRUE when heated.
 /obj/item/weapon/laboratory_burner/proc/heat_bench(obj/structure/reaction_bench/bench)
 	var/turf/burner_turf = get_turf(src)
 	var/turf/bench_turf = get_turf(bench)

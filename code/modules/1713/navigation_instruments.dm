@@ -45,6 +45,7 @@
 	return 1
 
 // What the instruments aboard this ship save on a voyage.
+/// Returns the voyage navigation factor for the vessel, based on the navigation instruments found aboard.
 /obj/structure/hull_tiller/proc/voyage_navigation_factor()
 	var/datum/craft_body/built/B = body()
 	if (!B)

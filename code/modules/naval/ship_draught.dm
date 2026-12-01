@@ -907,28 +907,35 @@ var/global/list/ship_draught_decks = list(
 // A sketch (design_sketches.dm) is a sheet kept in its owner's notes rather
 // than in a hand. These answer for either: whether H may draw on it, whether
 // it counts as held, and whether it can be used on the ground (it cannot).
+/// Returns TRUE when H is working on this sheet as a sketch. FALSE by default.
 /obj/item/ship_draught/proc/sketch_for(mob/H)
 	return FALSE
 
+/// Returns TRUE when H can reach this sheet, as a sketch or holding it.
 /obj/item/ship_draught/proc/in_reach(mob/H)
 	return sketch_for(H) || loc == H
 
+/// Returns TRUE when H is sketching on this sheet or holds it in hand.
 /obj/item/ship_draught/proc/in_hand(mob/living/human/H)
 	return sketch_for(H) || (istype(H) && loc == H && (H.get_active_hand() == src || H.get_inactive_hand() == src))
 
+/// Returns TRUE when sketching by H is refused. FALSE by default.
 /obj/item/ship_draught/proc/sketch_refused(mob/H)
 	return FALSE
 
+/// Returns the ship draught decoded from this sheet, or null when blank.
 /obj/item/ship_draught/proc/draught()
 	return draught_code ? ship_draught_from_code(draught_code) : null
 
 // The name of the ship drawn on the sheet, or null when it is blank.
+/// Returns the name of the drawn draught, or null when blank.
 /obj/item/ship_draught/proc/draughts_name()
 	var/datum/ship_draught/D = draught()
 	. = D ? D.name : null
 	if (D)
 		qdel(D)
 
+/// Stores draught D on the sheet as its design code and renames the sheet.
 /obj/item/ship_draught/proc/take(datum/ship_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "ship sheet ([D.name])" : initial(name)
@@ -1130,6 +1137,7 @@ var/global/list/ship_draught_decks = list(
 		qdel(D)
 
 // "Draw her lines" at the tiller: a blank sheet in hand becomes her draught.
+/// Has H draw the ship's lines onto a held blank sheet of paper.
 /obj/structure/hull_tiller/proc/draw_lines(mob/living/human/H)
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))

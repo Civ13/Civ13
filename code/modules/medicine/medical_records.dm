@@ -23,6 +23,7 @@
 			line += ", fitted with [fitted[E.prosthesis_type]]"
 		. += "[line]."
 
+/// Returns the text of H's medical record as examined by user: blood type, illness, immunity and limbs.
 /obj/item/weapon/doctor_handbook/proc/medical_record_text(mob/living/human/user, mob/living/human/H)
 	var/list/lines = list()
 	lines += "Blood type: [H.b_type]"
@@ -36,6 +37,7 @@
 	return "<b>Medical record</b>: [H.real_name || H.name]<br>[jointext(lines, "<br>")]<br><i>Examined by [doctor].</i>"
 
 // Called at the end of the handbook's examination of a living patient.
+/// Writes H's medical record onto a blank paper in user's other hand. Returns the paper, or null.
 /obj/item/weapon/doctor_handbook/proc/write_medical_record(mob/living/human/user, mob/living/human/H)
 	if (!istype(user) || !istype(H) || H.stat == DEAD)
 		return null
