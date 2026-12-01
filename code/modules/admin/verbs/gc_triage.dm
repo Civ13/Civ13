@@ -1,6 +1,7 @@
 /client/proc/gc_outcomes()
 	set category = "Debug"
 	set name = "GC Outcomes"
+	set desc = "Table of what happened to queued deletions, by type: deleted, pending or failed."
 	if (!check_rights(R_DEBUG) || !processes.garbage)
 		return
 	var/process/garbage/G = processes.garbage
@@ -23,6 +24,7 @@
 /client/proc/gc_inspect_owner_field()
 	set category = "Debug"
 	set name = "GC Inspect Owner Field"
+	set desc = "Check whether an owner object still holds a reference to a pending GC target."
 	if (!check_rights(R_DEBUG) || !processes.garbage)
 		return
 	var/ref_id = input(src, "Pending target ref from GC Outcomes", "GC target") as null|text

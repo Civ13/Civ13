@@ -79,14 +79,17 @@
 			return "pet door"
 	return "fitting"
 
+/// Whether the door has feature, a DOOR_FEATURE_ flag.
 /obj/structure/simple_door/proc/door_has_feature(feature)
 	return (door_features & feature) ? TRUE : FALSE
 
+/// Whether user stands on the side the door's features serve.
 /obj/structure/simple_door/proc/door_on_feature_side(mob/user)
 	return door_feature_side && user && door_side_of(user) == door_feature_side
 
 // ---- fitting and removing ----------------------------------------------------------
 
+/// user fits feature F (peephole, hatch, mail slot or pet door) to serve their side.
 /obj/structure/simple_door/proc/fit_door_feature(obj/item/door_feature/F, mob/living/human/user)
 	if (is_window_door())
 		to_chat(user, SPAN_WARNING("\The [F] is made for doors, not \the [src]."))
@@ -118,6 +121,7 @@
 	update_fitting_overlays()
 	return TRUE
 
+/// How to use feature, for examine text.
 /obj/structure/simple_door/proc/door_feature_hint(feature)
 	switch (feature)
 		if (DOOR_FEATURE_PEEPHOLE)
@@ -130,6 +134,7 @@
 			return "Use Lock Pet Door to keep animals in or out."
 	return ""
 
+/// user unscrews feature with W from its side, getting the item back.
 /obj/structure/simple_door/proc/remove_door_feature(feature, obj/item/W, mob/living/human/user)
 	if (!door_has_feature(feature))
 		return FALSE
@@ -155,6 +160,7 @@
 	return TRUE
 
 // A screwdriver from the features' side: pick which to take off. TRUE when handled.
+/// A screwdriver on the feature side: asks which feature to remove. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_feature_screwdriver(obj/item/W, mob/living/human/user)
 	if (!door_features || !door_on_feature_side(user))
 		return FALSE
@@ -170,6 +176,7 @@
 	return TRUE
 
 // Items used on a door: fitting a feature, posting through the slot. TRUE when handled.
+/// Item interactions for features: fitting, posting mail and removal. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_feature_attackby(obj/item/W, mob/living/human/user)
 	if (istype(W, /obj/item/door_feature))
 		fit_door_feature(W, user)
@@ -190,6 +197,7 @@
 		return TRUE
 	return I.w_class <= ITEM_SIZE_TINY
 
+/// user posts item I through the mail slot to the feature side, into a mailbox there if any.
 /obj/structure/simple_door/proc/post_through_door(obj/item/I, mob/living/human/user)
 	var/turf/drop = get_step(src, door_feature_side)
 	if (!drop || drop.density)
@@ -218,6 +226,7 @@
 
 // ---- judas hatch ----------------------------------------------------------------------
 
+/// Opens or shuts the judas hatch, so the shut door is see-through or not.
 /obj/structure/simple_door/proc/set_judas_open(open)
 	judas_open = open ? TRUE : FALSE
 	if (!state)
@@ -226,6 +235,7 @@
 		refresh_door_lighting(old_opacity)
 	update_fitting_overlays()
 
+/// user slides the judas hatch from the feature side of the shut door.
 /obj/structure/simple_door/proc/slide_judas_hatch(mob/user)
 	if (!door_has_feature(DOOR_FEATURE_HATCH))
 		return FALSE
@@ -254,9 +264,11 @@
 		return TRUE
 	return FALSE
 
+/// Whether animal A can pass the unlocked pet door.
 /obj/structure/simple_door/proc/pet_door_admits(atom/movable/A)
 	return door_has_feature(DOOR_FEATURE_PET) && !pet_door_locked && door_pet_sized(A)
 
+/// user locks or unlocks the pet door from its feature side.
 /obj/structure/simple_door/proc/toggle_pet_door_lock(mob/user)
 	if (!door_has_feature(DOOR_FEATURE_PET))
 		return FALSE
@@ -272,6 +284,7 @@
 // ---- looking through --------------------------------------------------------------
 
 // Whether user can look through the shut door right now.
+/// Whether user can see through the shut door, by open hatch or peephole.
 /obj/structure/simple_door/proc/door_can_look_through(mob/user)
 	if (state || !user || get_dist(user, src) > 1)
 		return FALSE
@@ -280,6 +293,7 @@
 	return door_has_feature(DOOR_FEATURE_PEEPHOLE) && door_on_feature_side(user)
 
 // The tile a look through the door shows: the one beyond it from user.
+/// The turf user sees when looking through the door: the one beyond it.
 /obj/structure/simple_door/proc/door_view_turf(mob/user)
 	var/side = door_side_of(user)
 	return side ? get_step(src, turn(side, 180)) : null
@@ -366,6 +380,7 @@
 
 // ---- display and wreckage ----------------------------------------------------------
 
+/// Overlay states for the door's features while shut.
 /obj/structure/simple_door/proc/door_feature_overlay_states()
 	. = list()
 	if (state || !door_features)
@@ -379,6 +394,7 @@
 	if (door_has_feature(DOOR_FEATURE_PET))
 		. += pet_door_locked ? "pet_door_locked" : "pet_door"
 
+/// Examine lines for the door's features.
 /obj/structure/simple_door/proc/door_feature_examine(mob/user)
 	if (!door_features)
 		return
@@ -392,6 +408,7 @@
 	if (door_has_feature(DOOR_FEATURE_PET) && pet_door_locked)
 		to_chat(user, SPAN_NOTICE("The pet door is locked."))
 
+/// Drops the fitted features' items on T and clears them, when the door is taken down.
 /obj/structure/simple_door/proc/door_feature_parts_returned(turf/T)
 	if (!T || !door_features)
 		return

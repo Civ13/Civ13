@@ -13,6 +13,7 @@
 	return ..()
 
 
+/// Buckles M into this object if allowed. Returns TRUE when buckled.
 /obj/proc/buckle_mob(mob/living/M)
 	if (!can_buckle || !istype(M) || (M.loc != loc) || M.buckled || M.pinned.len || (buckle_require_restraints && !M.restrained()))
 		return FALSE
@@ -49,6 +50,7 @@
 		var/mob/living/simple_animal/A = src
 		A.npc_subtile_offset_owned = FALSE
 
+/// Unbuckles the buckled mob and returns it.
 /obj/proc/unbuckle_mob()
 	if (buckled_mob && buckled_mob.buckled == src)
 		. = buckled_mob
@@ -68,9 +70,11 @@
 			BR.check_use(.)
 		post_buckle_mob(.)
 
+/// Called after a mob is buckled in. Does nothing by default.
 /obj/proc/post_buckle_mob(mob/living/M)
 	return
 
+/// user buckles M into this object, with messages and checks.
 /obj/proc/user_buckle_mob(mob/living/M, mob/user)
 	if (!ticker)
 		to_chat(user, SPAN_WARNING("You can't buckle anyone in before the game starts."))
@@ -99,6 +103,7 @@
 				"<span class='danger'>You are buckled to [src] by [user.name]!</span>",\
 				"<span class='notice'>You hear metal clanking.</span>")
 
+/// user unbuckles whoever is buckled in, with messages.
 /obj/proc/user_unbuckle_mob(mob/user)
 	if (isliving(buckled_mob))
 		var/mob/living/sleeper = buckled_mob

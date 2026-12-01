@@ -257,6 +257,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // or a window. For a shut trapdoor (walked across like floor) it says whether
 // a hand opens it. A thumb-turn or latch on M's side and a hidden catch M knows
 // let them through; a seal is broken in passing.
+/// Whether M's path can go through this door: open, or one M could open from their side (route planning).
 /obj/structure/simple_door/proc/door_route_passable(mob/M)
 	if (state || (!density && !is_trapdoor()))
 		return TRUE
@@ -273,6 +274,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return !door_locked_against(M)
 
 // The door's own older locks (keypads, keyslots, faction membership), with no side effects.
+/// Whether the door is locked against M. Overridden by key doors.
 /obj/structure/simple_door/proc/door_locked_against(mob/M)
 	return locked
 
@@ -1047,16 +1049,19 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // ---- doors ---------------------------------------------------------------------------
 
+/// Hook when the door opens: a closed seal breaks.
 /obj/structure/simple_door/proc/door_lock_opened()
 	if (door_lock && door_lock.kind == LOCK_SEAL && door_lock.locked)
 		door_lock.locked = FALSE
 		visible_message(SPAN_WARNING("The seal on \the [src] breaks."))
 
+/// Hook when the door shuts: a latch locks itself.
 /obj/structure/simple_door/proc/door_lock_closed()
 	if (door_lock && door_lock.kind == LOCK_LATCH && !door_lock.locked)
 		door_lock.locked = TRUE
 		playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 40)
 
+/// Overlay state for the fitted lock on the shut door, or null.
 /obj/structure/simple_door/proc/door_lock_overlay_state()
 	if (!door_lock || state)
 		return null

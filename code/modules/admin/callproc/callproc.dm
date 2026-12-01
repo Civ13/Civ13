@@ -2,6 +2,7 @@
 /client/proc/callproc_target(atom/A in range(7))
 	set category = "Debug"
 	set name = "Advanced ProcCall Target"
+	set desc = "Browse and call the procs of an object near you."
 
 	if (!check_rights(R_DEBUG)) return
 	if (config.debugparanoid && !check_rights(R_ADMIN)) return

@@ -12,6 +12,7 @@
 /client/proc/debug_variables(datum/D in world)
 	set category = "Debug"
 	set name = "View Variables"
+	set desc = "View and edit an object's variables."
 
 	if (!check_rights(0))
 		return

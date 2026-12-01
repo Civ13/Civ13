@@ -56,6 +56,7 @@
 
 // ---- the rating -------------------------------------------------------------------
 
+/// Whether this is a fire door. Overridden by fire doors.
 /obj/structure/simple_door/proc/is_fire_door()
 	return FALSE
 
@@ -74,6 +75,7 @@
 	return FALSE
 
 // The frame is set in a rated wall on both sides of the doorway.
+/// Whether fire-rated walls flank the door on both sides.
 /obj/structure/simple_door/proc/door_in_rated_wall()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -97,6 +99,7 @@
 		return "it is not set in a masonry, stone, brick or concrete wall"
 	return null
 
+/// Whether the door counts as a rated fire door. Overridden by fire doors.
 /obj/structure/simple_door/proc/fire_door_rated()
 	return FALSE
 
@@ -126,6 +129,7 @@
 // ---- fire against doors -----------------------------------------------------------
 
 // The share of a fire's heat a door takes, by what it is made of.
+/// How much fire passes the door by material: 1 for wood and soft materials, 0.05 for stone and brick, otherwise 0.2.
 /obj/structure/simple_door/proc/door_fire_share()
 	switch (lowertext("[get_material_name()]"))
 		if ("wood", "bamboo", "paper", "cloth", "leather", "log", "hide", "thatch")
@@ -141,6 +145,7 @@
 
 // Nearby fires share the same rating interval for each door. When its time
 // is spent, the seals burn away and the door burns like its material.
+/// Hook for nearby fire heating the door. Does nothing on ordinary doors.
 /obj/structure/simple_door/proc/fire_door_exposure()
 	return
 
@@ -164,6 +169,7 @@
 
 // ---- fusible link -------------------------------------------------------------------
 
+/// user hooks fusible link L to hold the open door against its closer.
 /obj/structure/simple_door/proc/fit_fire_link(obj/item/fusible_link/L, mob/living/human/user)
 	if (isSwitchingStates)
 		to_chat(user, SPAN_WARNING("\The [src] is moving. Wait until it is fully open."))
@@ -188,6 +194,7 @@
 	update_fitting_overlays()
 	return TRUE
 
+/// user unhooks the fusible link and the closer shuts the door.
 /obj/structure/simple_door/proc/unhook_fire_link(mob/living/human/user)
 	if (!fire_link_holding)
 		return FALSE
@@ -200,6 +207,7 @@
 	door_schedule_close(10)
 	return TRUE
 
+/// Fire melts the fusible link and the door swings shut.
 /obj/structure/simple_door/proc/fire_link_melt()
 	if (!fire_link_holding)
 		return
@@ -213,11 +221,13 @@
 
 // ---- panic bar ----------------------------------------------------------------------
 
+/// Whether user stands on the panic bar's side.
 /obj/structure/simple_door/proc/user_on_panic_bar_side(mob/user)
 	return panic_bar_side && user && door_side_of(user) == panic_bar_side
 
 // From the panic bar's side, pushing the bar draws that side's bolt and opens
 // any lock. Returns TRUE when it released something.
+/// Pushing the panic bar from its side frees the bolt and unlocks the door. Returns TRUE when it released something.
 /obj/structure/simple_door/proc/door_panic_release(mob/user)
 	if (state || !user_on_panic_bar_side(user))
 		return FALSE
@@ -238,6 +248,7 @@
 		user.visible_message(SPAN_NOTICE("[user] pushes the panic bar of \the [src]."), SPAN_NOTICE("You push the panic bar and the door unlatches."))
 		update_fitting_overlays()
 
+/// user fits panic bar P on their side, with a screwdriver in the other hand.
 /obj/structure/simple_door/proc/fit_panic_bar(obj/item/panic_bar/P, mob/living/human/user)
 	var/side = door_side_of(user)
 	if (!side)
@@ -262,6 +273,7 @@
 	update_fitting_overlays()
 	return TRUE
 
+/// user takes the panic bar off with W.
 /obj/structure/simple_door/proc/remove_panic_bar(obj/item/W, mob/living/human/user)
 	user.visible_message(SPAN_NOTICE("[user] starts taking the panic bar off \the [src]."), SPAN_NOTICE("You start taking the panic bar off."))
 	if (!do_after(user, 40, src))
@@ -276,6 +288,7 @@
 // ---- items on doors -------------------------------------------------------------------
 
 // Fire door items, the panic bar and taking the panic bar off. TRUE when handled.
+/// Item interactions for fusible links, panic bars and fire seals. Returns TRUE when handled.
 /obj/structure/simple_door/proc/fire_door_attackby(obj/item/W, mob/living/human/user)
 	if (istype(W, /obj/item/fusible_link))
 		fit_fire_link(W, user)
@@ -317,6 +330,7 @@
 	return TRUE
 
 // A fire door's closer is part of the rated assembly and stays on.
+/// Whether the closer is part of the frame and cannot be removed. Overridden by fire doors.
 /obj/structure/simple_door/proc/door_closer_fixed()
 	return FALSE
 
@@ -325,6 +339,7 @@
 
 // ---- display and wreckage ----------------------------------------------------------
 
+/// Overlay states for the fusible link and panic bar.
 /obj/structure/simple_door/proc/fire_door_overlay_states()
 	. = list()
 	if (state && fire_link_holding)
@@ -337,12 +352,14 @@
 	if (!fire_seals_intact)
 		. += "seals_burnt"
 
+/// Examine lines for the panic bar and fusible link.
 /obj/structure/simple_door/proc/fire_door_examine(mob/user)
 	if (panic_bar_side)
 		to_chat(user, SPAN_NOTICE("It has a panic bar [door_side_words(panic_bar_side, user)]."))
 	if (fire_link_holding && state)
 		to_chat(user, SPAN_NOTICE("A fusible link holds it open."))
 
+/// Drops the panic bar and fusible link on T and clears them, when the door is taken down.
 /obj/structure/simple_door/proc/fire_door_parts_returned(turf/T)
 	if (!T)
 		return
