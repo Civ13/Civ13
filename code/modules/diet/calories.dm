@@ -245,8 +245,7 @@
 			trend = delta > 1 ? "rising" : (delta < -1 ? "falling" : "steady")
 		groups += list(list("name" = group, "value" = round(value), "max" = 150, "adequate" = 40, "plenty" = 100,
 			"level" = diet_level_word(value), "trend" = trend, "sources" = diet_group_sources[group]))
-	diet_last_check = diet_reserves.Copy()
-	data["groups"] = groups
+	data["groups"] = groups // trends compare with the last Check Diet; the window keeps its own baseline
 	data["adequate_groups"] = diet_adequate_groups()
 	data["stamina_bonus"] = round(diet_capacity_bonus() * 100)
 	data["enjoying"] = diet_enjoyment >= 100 / 3 ? TRUE : FALSE

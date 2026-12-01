@@ -632,6 +632,8 @@
 
 	for (var/line in H.calorie_status_lines()) // diet/calories.dm
 		to_chat(H, "<span class = '[H.calories <= 0 ? "danger" : "warning"]'>[line]</span>")
+	if (istype(H) && usr == H)
+		H.show_body_status() // diet/body_status_window.dm
 
 //--------------------------------------------------nutrition end---------------------------------------------------------
 
@@ -698,6 +700,8 @@
 	var/list/S = stamina_pair()
 	if (S && S[2] > 0)
 		to_chat(H, "<span class = 'warning'>You have about [round(clamp(S[1] / S[2], 0, 1) * 100)]% of your stamina.</span>")
+	if (usr == H)
+		H.show_body_status() // diet/body_status_window.dm
 
 #undef NEEDS_BAR_PX
 //--------------------------------------------------needs end---------------------------------------------------------

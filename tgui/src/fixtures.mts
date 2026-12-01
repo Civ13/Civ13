@@ -2,11 +2,11 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
-  'appearance_changer.tmpl': AppearanceData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
+  'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
   'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
@@ -15,7 +15,7 @@ export type Fixture = { name: string; template: string; title: string; width: nu
 export const screens: Fixture[] = [];
 // Window sizes as the game opens them (width, height).
 const sizes = {
-  'appearance_changer.tmpl': [800, 450], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
+  'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520],
   'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
@@ -445,3 +445,23 @@ add('computer-mobile-market', 'computer.tmpl', { ...phoneLan, active: 'market', 
 add('computer-mobile-smarthome', 'computer.tmpl', { ...phoneLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Smartphone', phoneSize);
 add('computer-mobile-no-signal', 'computer.tmpl', { ...phone, battery: 15, active: 'chat', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } }, 'Smartphone', phoneSize);
 add('computer-mobile-parts', 'computer.tmpl', { ...phone, tab: 'hardware' }, 'Smartphone', phoneSize);
+// Body Status: a well-fed settler, and one who is hungry, short of vitamins and needs the privy.
+const bodyGroup = (name: string, value: number, level: string, trend: string, sources: string) => ({ name, value, max: 150, adequate: 40, plenty: 100, level, trend, sources });
+const bodyMarks = { low: 2000, lean: 4000, healthy: 8000, set_point: 15000 };
+add('body-status', 'body_status.tmpl', {
+  calories: 8240, calories_max: 20000, calories_marks: bodyMarks, calories_word: 'healthy', work_hours: 41, stomach_percent: 62, stomach_max_percent: 150, stuffed: 0,
+  groups: [bodyGroup('carbohydrate', 112, 'plenty', 'rising', 'bread, grain, potatoes, corn or honey'), bodyGroup('protein', 74, 'adequate', 'steady', 'meat, eggs, beans or mushrooms'),
+    bodyGroup('fat', 58, 'adequate', 'falling', 'meat, eggs, cheese, coconut or cooking oil'), bodyGroup('vitamins', 27, 'low', 'falling', 'vegetables, fruit, berries, turnips, mushrooms or pine bark tea')],
+  adequate_groups: 3, stamina_bonus: 7, enjoying: 1, malnourishment: 0, malnourish_word: null, scurvy: null,
+  bladder: { value: 180, stage: 1, urgent: 400, certain: 550 }, bowels: { value: 120, stage: 0, urgent: 450, certain: 550 }, kidney_busy: 0,
+  meals: [{ name: 'barley bread', kcal: 420, nutrients: 'Nutrients: mostly carbohydrate.', minutes_ago: 4 }, { name: 'roast mutton', kcal: 610, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 38 },
+    { name: 'boiled egg', kcal: 150, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 95 }],
+}, 'Body Status');
+add('body-status-hungry', 'body_status.tmpl', {
+  calories: 1460, calories_max: 20000, calories_marks: bodyMarks, calories_word: 'nearly spent', work_hours: 7, stomach_percent: 118, stomach_max_percent: 150, stuffed: 1,
+  groups: [bodyGroup('carbohydrate', 46, 'adequate', 'rising', 'bread, grain, potatoes, corn or honey'), bodyGroup('protein', 131, 'plenty', 'rising', 'meat, eggs, beans or mushrooms'),
+    bodyGroup('fat', 22, 'low', 'steady', 'meat, eggs, cheese, coconut or cooking oil'), bodyGroup('vitamins', 6, 'depleted', 'falling', 'vegetables, fruit, berries, turnips, mushrooms or pine bark tea')],
+  adequate_groups: 2, stamina_bonus: 4, enjoying: 0, malnourishment: 68, malnourish_word: 'severely malnourished', scurvy: 'You have scurvy. Fruit or vegetables will cure it; pine bark tea helps.',
+  bladder: { value: 470, stage: 3, urgent: 400, certain: 550 }, bowels: { value: 420, stage: 2, urgent: 450, certain: 550 }, kidney_busy: 1,
+  meals: [{ name: 'salt pork', kcal: 980, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 0 }, { name: 'ship biscuit', kcal: 260, nutrients: 'Nutrients: mostly carbohydrate.', minutes_ago: 190 }],
+}, 'Body Status');

@@ -3261,7 +3261,7 @@ SUITES = {
         'paths': ('tests/fit_viewport/', 'code/modules/client/fullscreen.dm', 'code/modules/client/interface.dm'),
         'shared_paths': ('interface/skin.dmf', 'code/modules/client/client_procs.dm')},
     # Customizable HUD wiring; tests/hud_layout/run.py is the manual native fixture.
-    'hud_layout': {'files': ('tests/hud_layout/test_layout.py', 'tests/hud_layout/test_console_style.py', 'tests/hud_layout/test_tap_step.py', 'tests/hud_layout/test_slots.py'),
+    'hud_layout': {'files': ('tests/hud_layout/test_layout.py', 'tests/hud_layout/test_console_style.py', 'tests/hud_layout/test_tap_step.py', 'tests/hud_layout/test_slots.py', 'tests/hud_layout/test_toilet_tile.py'),
         'paths': ('tests/hud_layout/', 'code/_onclick/hud/hud_layout.dm', 'tools/hud-skin/',
             'icons/mob/screen/ConsoleStyle.dmi', 'icons/mob/screen/needs.dmi',
             'icons/mob/screen/healthdoll_console.dmi', 'icons/mob/screen/zone_sel_console.dmi'),
@@ -3697,7 +3697,7 @@ SUITES = {
     'calories': {'files': ('tests/calories/test_source.py',),
         'paths': ('tests/calories/', 'code/modules/diet/calories.dm', 'code/__defines/calories.dm'),
         'shared_paths': ('code/game/mob/living/carbon/human/human_life.dm',
-                         'code/game/mob/living/carbon/human/shit_piss.dm',
+                         'code/game/mob/living/carbon/human/shit_piss.dm', 'code/modules/diet/body_status_window.dm',
                          'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Food-Drinks.dm',
                          'code/game/mob/living/carbon/human/human_movement.dm', 'code/modules/1713/movement_check.dm',
                          'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm',

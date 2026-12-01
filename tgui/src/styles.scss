@@ -829,3 +829,26 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .remember-empty p { margin: 0; } .remember-empty .remember-portrait { margin-bottom: 12px; }
 .remember-empty-title { font-size: 16px; color: var(--civ-text); }
 .remember-nobody { color: var(--civ-faint); }
+// Body Status (BodyStatus.tsx). --body-tone is the bar colour of one meter; the pill beside it carries the same state in words.
+.body-status .Section { margin-bottom: 10px; }
+.body-figure { margin: 0 0 6px; color: var(--civ-dim); } .body-figure strong { font-size: 22px; color: var(--civ-text); } .body-figure .kit-pill { margin-left: 6px; vertical-align: 3px; }
+.body-meter { --body-tone: var(--civ-accent); min-width: 0; }
+.body-good { --body-tone: var(--civ-good-line); } .body-fair { --body-tone: #e0b85a; } .body-low { --body-tone: #d98f3d; } .body-bad { --body-tone: #d9534f; }
+.body-track { position: relative; height: 14px; overflow: hidden; background: #17130f; border: 1px solid var(--civ-line); border-radius: 3px; }
+.body-fill { position: absolute; inset: 0 auto 0 0; background: var(--body-tone); }
+.body-zone { position: absolute; inset: 0 0 0 auto; right: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(217, 143, 61, .28) 4px 6px); }
+.body-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--civ-text); opacity: .7; }
+.body-scale { position: relative; display: block; height: 16px; font-size: 11px; color: var(--civ-dim); } .body-scale span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.body-pill-bad { color: var(--civ-bad-text); background: #4a1f1c; border-color: var(--civ-bad); }
+.body-rows { list-style: none; margin: 0; padding: 0; }
+.body-rows li, .body-legend { display: grid; grid-template-columns: 112px minmax(0, 1fr) 176px; align-items: center; gap: 2px 10px; }
+.body-rows li { padding: 5px 0; border-bottom: 1px solid var(--civ-line-soft); } .body-rows li:last-child { border-bottom: 0; }
+.body-rows .body-track { height: 12px; } .body-name { font-weight: normal; }
+.body-state { display: flex; align-items: center; gap: 8px; } .body-trend { font-size: 12px; color: var(--civ-dim); }
+.body-trend-rising { color: var(--civ-good); } .body-trend-falling { color: var(--civ-warn); }
+.body-rows .body-tip { grid-column: 2 / -1; margin: 0; }
+.body-stats { display: flex; flex-wrap: wrap; gap: 8px; } .body-stat { flex: 1 1 180px; padding: 8px 10px; background: #2a231b; border: 1px solid var(--civ-line-soft); border-radius: 4px; }
+.body-stat p { margin: 0 0 2px; color: var(--civ-dim); } .body-stat strong { font-size: 18px; color: var(--civ-text); }
+.body-pips { display: flex; gap: 4px; margin-bottom: 6px; } .body-pips i { flex: 1 1 0; height: 8px; background: #17130f; border: 1px solid var(--civ-line); border-radius: 2px; } .body-pips .body-pip-on { background: var(--civ-good-line); border-color: var(--civ-good-line); }
+.body-kidneys { color: var(--civ-warn); }
+.body-status .kit-table td, .body-status .kit-table th { padding: 4px 8px; }

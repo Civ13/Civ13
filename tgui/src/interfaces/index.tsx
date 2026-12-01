@@ -26,6 +26,7 @@ import { WiremodCircuit } from './WiremodCircuit';
 import { Haircut } from './Haircut';
 import { Computer } from './Computer';
 import { PeopleRemembered } from './PeopleRemembered';
+import { BodyStatus } from './BodyStatus';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
 export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl']);
@@ -64,4 +65,5 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'wiremod_circuit.tmpl': WiremodCircuit,
   'haircut.tmpl': Haircut,
   'computer.tmpl': Computer,
+  'body_status.tmpl': BodyStatus,
 };

@@ -104,6 +104,7 @@ describe('standard screen parity', () => {
   it('registers converted renderer routes, the Paper editor and prompts', () => {
     expect(Object.keys(interfaces).sort()).toEqual([
       'appearance_changer.tmpl',
+      'body_status.tmpl',
       'book_reader.tmpl',
       'character_flavor.tmpl',
       'character_notes.tmpl',

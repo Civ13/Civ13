@@ -172,3 +172,14 @@ export type ComputerBoard = {
   posts?: { index?: number; author?: string; body?: string }[] | null; moderator?: Flag; max_threads?: number; max_body?: number;
 };
 export type ComputerFactory = { monitors?: { where?: string; rows?: { name?: string; state?: string; rate?: number; power?: number; detail?: string }[] }[] };
+// Body Status (code/modules/diet/body_status_window.dm). Read-only: calories, stomach, nutrient reserves, bladder and bowels.
+export type BodyNutrient = { name?: string; value?: number; max?: number; adequate?: number; plenty?: number; level?: string; trend?: string; sources?: string };
+export type BodyUrge = { value?: number; stage?: number; urgent?: number; certain?: number };
+export type BodyStatusData = {
+  calories?: number; calories_max?: number; calories_marks?: { low?: number; lean?: number; healthy?: number; set_point?: number }; calories_word?: string; work_hours?: number;
+  stomach_percent?: number; stomach_max_percent?: number; stuffed?: Flag;
+  groups?: BodyNutrient[]; adequate_groups?: number; stamina_bonus?: number; enjoying?: Flag;
+  malnourishment?: number; malnourish_word?: string | null; scurvy?: string | null;
+  bladder?: BodyUrge; bowels?: BodyUrge; kidney_busy?: Flag;
+  meals?: { name?: string; kcal?: number; nutrients?: string; minutes_ago?: number }[];
+};
