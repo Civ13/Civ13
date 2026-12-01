@@ -60,7 +60,7 @@ def herbs(files):
     """{type path: habitat text} from wild_herb_climates()."""
     found = {}
     body = files.get(HERBS, '')
-    for typepath, climates in re.findall(r'if \((/obj/structure/wild/flowers/wild_herb/\w+)\)\s*\n\s*return list\(([^)]*)\)', body):
+    for typepath, climates in re.findall(r'if \((/obj/structure/wild/flowers/wild_herb/[\w/]+)\)\s*\n\s*return list\(([^)]*)\)', body):
         lands = [BIOMES[c] for c in re.findall(r'"(\w+)"', climates) if c in BIOMES]
         if lands:
             found[typepath] = f'Grows wild on grass in {joined(lands)} lands'
