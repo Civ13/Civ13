@@ -15,6 +15,7 @@
 #define SPIN_SECONDS_PER_SKEIN 3
 #define GIN_SECONDS_PER_PILE 1
 #define GIN_PILES_PER_SEED 5
+#define CLOTH_PER_SKEIN 2
 
 // ---- Yarn ----
 
@@ -103,7 +104,12 @@
 
 // What one pile of feed weaves into on a hand loom (production.dm).
 /obj/structure/loom/proc/loom_yield(obj/item/stack/W)
-	return istype(W, /obj/item/stack/yarn) ? 2 : 1
+	return istype(W, /obj/item/stack/yarn) ? CLOTH_PER_SKEIN : 1
+
+// Power looms store feed counts by kind, so read the yarn type without making an item.
+/proc/spun_yarn_loom_recipe(yarn_type)
+	var/obj/item/stack/yarn/yarn = yarn_type
+	return list(yarn_type, initial(yarn.cloth_type), CLOTH_PER_SKEIN)
 
 // ---- Spinning machines ----
 
@@ -264,3 +270,4 @@
 #undef SPIN_SECONDS_PER_SKEIN
 #undef GIN_SECONDS_PER_PILE
 #undef GIN_PILES_PER_SEED
+#undef CLOTH_PER_SKEIN
