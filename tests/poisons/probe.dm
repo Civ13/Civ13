@@ -65,6 +65,7 @@ var/poison_runtime_error = FALSE
 		poison_coating_checks()
 		poison_food_checks()
 		poison_treatment_checks()
+		poison_evidence_checks()
 	catch(var/exception/e)
 		poison_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = poison_failures, "runtime_error" = poison_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -338,3 +339,10 @@ var/poison_runtime_error = FALSE
 	qdel(S2)
 	qdel(W)
 	qdel(H)
+
+/proc/poison_evidence_checks()
+	var/obj/item/weapon/paper/P = new(locate(20, 20, 1))
+	P.info = "<b>Blood test</b>: sample from Ann<br>Poisons found:<br>Strychnine: 4 units"
+	justice_forensic_evidence(P, "blood test")
+	poison_check(justice_evidence_valid(P.court_evidence) && P.court_evidence["kind"] == "blood test" && findtext(P.court_evidence["facts"], "Strychnine: 4 units"), "a blood test report is court evidence naming the poison")
+	qdel(P)
