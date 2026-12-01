@@ -130,5 +130,34 @@ var/justice_p_runtime_error = FALSE
 	var/latest_record = record[record.len]
 	var/judgment = justice_judgment_text("Eagles", "Cy Miller", literal_trial, sentence, "Bo Tanner")
 	justice_p_check(findtext(latest_record, "guilty of Cancel:") && findtext(judgment, "Cancel") && !findtext(judgment, "1. Cancel"), "the trial log and paper keep the original Cancel law without its display label")
+	// Law books (faction_law_books.dm).
+	justice_p_check(!justice_remedy_allowed("criminal", "theft", "Death") && justice_remedy_allowed("criminal", "violence", "Death"), "death is only for violence")
+	justice_p_check(!justice_remedy_allowed("civil", "debt", "Custody") && justice_remedy_allowed("civil", "debt", "Distraint"), "civil laws give only civil remedies")
+	var/now = recruitment_now()
+	var/list/theft = justice_law_make("No stealing", "criminal", "theft", "Custody", "Ada Reeve", now)
+	justice_p_check(!justice_law_in_force(theft) && justice_law_in_force(theft, now + 432000), "a new law takes effect twelve hours after it passes")
+	justice_p_check(justice_sentences_for(theft) ~= list("Warning", "Fine", "Custody"), "a ruling cannot be heavier than the law allows")
+	var/list/before = map.justice_laws_in_force("Eagles", "criminal")
+	justice_p_check(map.justice_enact("Eagles", theft) && map.justice_laws_in_force("Eagles", "criminal").len == before.len, "a pending law cannot be charged yet")
+	theft["effective"] = now - 1
+	justice_p_check(map.justice_laws_in_force("Eagles", "criminal").len == before.len + 1, "it can be charged once in force")
+	justice_p_check(!map.justice_laws_in_force("Eagles", "civil").len, "the civil book is separate")
+	var/list/legacy = list("laws" = list("Old law", 5))
+	map.justice_laws_normalize(legacy)
+	var/list/old = legacy["laws"]
+	justice_p_check(old.len == 1 && old[1]["book"] == "criminal" && justice_law_in_force(old[1]) && old[1]["text"] == "Old law", "laws written before the books become criminal laws in force")
+	map.justice_allowance_grant("Eagles", "civil", 0, "probe")
+	justice_p_check(!map.justice_enact("Eagles", justice_law_make("Pay debts", "civil", "debt", "Damages", "Ada Reeve", now)), "the allowance caps laws")
+	map.justice_allowance_grant("Eagles", "civil", 25, "probe")
+	justice_p_check(map.justice_allowance("Eagles", "civil") == 25 && map.justice_enact("Eagles", justice_law_make("Pay debts", "civil", "debt", "Damages", "Ada Reeve", now)), "staff raise the allowance")
+	justice_p_check(justice_can_enact("Eagles", L, "criminal") && !justice_can_enact("Eagles", J, "criminal"), "the leader enacts")
+	justice_p_check(justice_can_judge("Eagles", J, "criminal") && !justice_can_judge("Eagles", A, "criminal"), "the justice power judges")
+
+	// Jurisdiction.
+	justice_p_check(!justice_courts_at(locate(3, 3, 1)).len, "no court binds on open land")
+	var/plot = map.land_register("Eagles", "Hall", locate(1, 1, 1), locate(8, 8, 1), "Ada Reeve")
+	justice_p_check(istext(plot) && justice_jurisdiction(locate(3, 3, 1)) == "Eagles" && justice_binds("Eagles", locate(3, 3, 1)), "a court binds on its registered plot")
+	justice_p_check(!justice_binds("Eagles", locate(20, 20, 1)), "and not beyond it")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

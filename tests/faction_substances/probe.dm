@@ -95,9 +95,9 @@ var/subst_p_runtime_error = FALSE
 	subst_p_check(rule && rule[2] == "licensed" && !item_sniffable(B, inside), "a licensed class is not sniffed")
 	subst_p_check(!item_substance_rule(O, outside), "off the land nothing applies")
 	var/list/lines = map.substance_rule_lines("Eagles")
-	subst_p_check(lines.len == 2 && findtext(jointext(lines, " "), "opiates are banned") && findtext(jointext(lines, " "), "substance licence"), "the rules are listed with the laws")
+	subst_p_check(lines.len == 2 && findtext(jointext(lines, " "), "opiates are banned") && findtext(jointext(lines, " "), "goods licence"), "the rules are listed with the laws")
 	var/serial = map.papers_issue("Eagles", "substance", "Cy Trader", "cytrader", 0, "Ada Reeve")
-	subst_p_check(serial && map.papers_row("Eagles", serial)[1] == "substance", "a substance licence is a faction paper")
+	subst_p_check(serial && map.papers_row("Eagles", serial)[1] == "substance", "a goods licence is a faction paper")
 	map.papers_record("Eagles")["substances"]["nonsense"] = "banned"
 	map.papers_record("Eagles")["substances"]["cannabis"] = "maybe"
 	map.papers_normalize()

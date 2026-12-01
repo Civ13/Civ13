@@ -67,6 +67,7 @@ var/list/admin_verbs_admin = list(
 	/client/proc/cmd_admin_karma,	//a player's hidden karma: standing, who rated them, void and bar (code/modules/karma)
 	/client/proc/accolades_admin,	//see, grant or remove a player's lifetime accolades (code/modules/accolades)
 	/client/proc/province_blocs_admin,	//mark blocs, freeze claims, release provinces (code/modules/provinces/province_blocs.dm)
+	/client/proc/courts_admin,	//faction courts: law allowances and requests (code/modules/admin/courts_admin.dm)
 	/client/proc/cmd_admin_divine_patron,	//speak as a god: initiate followers, teach invocations, answer prayers,
 	/client/proc/divine_sight,			//observe as a god: prayers, followers and bound spirits in one panel,
 	/client/proc/cmd_admin_lift_sleep_protection,	//remove a logged-off sleeper's protection on request (persistence/offline_sleep_protection.dm),

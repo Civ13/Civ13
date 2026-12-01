@@ -1,16 +1,17 @@
-// Substance rules (drug_classes.dm has the classes). On its registered land
-// (land_registry.dm) a faction may mark each class of drug as allowed (the
-// default), licensed or banned. The game only shows the rule: examine says it,
+// Regulated goods (drug_classes.dm has the drug classes; firearms and
+// explosives are regulated goods too, binding law plan PR 1). On its
+// registered land (land_registry.dm) a faction may mark each class as allowed
+// (the default), licensed or banned. The game only shows the rule: examine says it,
 // "Read the laws" lists it and police dogs sniff for what is banned there.
 // Arrest, trial, fines and confiscation stay with the faction's justice.
 //
-// A licensed class needs a substance licence, a faction paper like a trading
+// A licensed class needs a goods licence, a faction paper like a trading
 // licence (faction_papers.dm). Members of the faction never need one.
 //
 // The rules live in the faction's papers record (map.faction_recruitment["papers"]):
 //   faction -> list(..., "substances" = list(class = "licensed" or "banned"))
 
-var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulant" = "stimulants", "nicotine" = "tobacco", "cannabis" = "cannabis", "alcohol" = "alcohol")
+var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulant" = "stimulants", "nicotine" = "tobacco", "cannabis" = "cannabis", "alcohol" = "alcohol", "firearms" = "firearms", "explosives" = "explosives")
 
 /obj/map_metadata/proc/substance_rules(faction)
 	var/list/R = papers_record(faction)
@@ -66,6 +67,10 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 	var/raw = substance_raw_class(I)
 	if (raw)
 		. |= raw
+	if (istype(I, /obj/item/weapon/gun))
+		. |= "firearms"
+	else if (istype(I, /obj/item/weapon/grenade) || istype(I, /obj/item/weapon/plastique))
+		. |= "explosives"
 	if (I.reagents)
 		for (var/datum/reagent/R in I.reagents.reagent_list)
 			var/class = drug_reagent_class(R)
@@ -114,11 +119,11 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 	var/list/options = list()
 	for (var/class in faction_substance_classes)
 		options["[capitalize(faction_substance_classes[class])]: [map.substance_rule(faction, class)]"] = class
-	var/pick = WWinput(src, "On the registered land of [faction], each kind of drug can be allowed, licensed for outsiders or banned.", "Substance rules", "Cancel", options + "Cancel")
+	var/pick = WWinput(src, "On the registered land of [faction], each kind of regulated goods can be allowed, licensed for outsiders or banned.", "Regulated goods", "Cancel", options + "Cancel")
 	if (!pick || pick == "Cancel" || !(pick in options) || civilization != faction || !map.is_faction_leader(src, faction))
 		return
 	var/class = options[pick]
-	var/rule = WWinput(src, "[capitalize(faction_substance_classes[class])] on the land of [faction]:", "Substance rules", "Cancel", list("allowed", "licensed", "banned", "Cancel"))
+	var/rule = WWinput(src, "[capitalize(faction_substance_classes[class])] on the land of [faction]:", "Regulated goods", "Cancel", list("allowed", "licensed", "banned", "Cancel"))
 	if (!(rule in list("allowed", "licensed", "banned")) || civilization != faction || !map.is_faction_leader(src, faction))
 		return
 	map.substance_set_rule(faction, class, rule)

@@ -19,7 +19,7 @@ class FactionSubstanceSourceTests(unittest.TestCase):
 
     def test_hooks(self):
         papers = (ROOT / 'code/game/mob/groups/faction_papers.dm').read_text(encoding='utf-8')
-        self.assertIn('"substance" = "substance licence"', papers)
+        self.assertIn('"substance" = "goods licence"', papers)
         self.assertIn('substance_rules_menu(faction)', papers)
         self.assertIn('substance_rules(faction) // faction_substances.dm', papers)
         justice = (ROOT / 'code/game/mob/groups/faction_justice.dm').read_text(encoding='utf-8')

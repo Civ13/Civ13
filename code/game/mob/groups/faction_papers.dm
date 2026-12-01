@@ -25,7 +25,7 @@
 
 var/global/list/faction_paper_items = list()
 // Kinds of papers and what they are called. Permits are in faction_permits.dm.
-var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers", "pass" = "travel pass", "build" = "building permit", "trade" = "trading licence", "substance" = "substance licence")
+var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers", "pass" = "travel pass", "build" = "building permit", "trade" = "trading licence", "substance" = "goods licence")
 
 // --- Register ------------------------------------------------------------------
 
@@ -310,14 +310,14 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 	var/clerk = map.faction_power(src, faction, "papers")
 	var/list/choices = list("Read the census", "Read the papers in force")
 	if (clerk)
-		choices += list("Issue citizenship papers", "Issue a travel pass", "Issue a building permit", "Issue a trading licence", "Issue a substance licence", "Issue a letter of marque", "Revoke papers", "Record a change of name", "Set the border doors beside me", "Require permits on our land")
+		choices += list("Issue citizenship papers", "Issue a travel pass", "Issue a building permit", "Issue a trading licence", "Issue a goods licence", "Issue a letter of marque", "Revoke papers", "Record a change of name", "Set the border doors beside me", "Require permits on our land")
 	if (map.is_faction_leader(src, faction))
-		choices += "Set substance rules on our land" // faction_substances.dm
+		choices += "Set regulated goods on our land" // faction_substances.dm
 	choices += "Cancel"
 	var/choice = WWinput(src, "Papers of [faction]", "Faction papers", "Read the census", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
-	if (choice == "Set substance rules on our land")
+	if (choice == "Set regulated goods on our land")
 		substance_rules_menu(faction)
 		return
 	if (!(choice in list("Read the census", "Read the papers in force")) && !map.faction_power(src, faction, "papers"))
@@ -335,7 +335,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			papers_issue_to(faction, "build")
 		if ("Issue a trading licence")
 			papers_issue_to(faction, "trade")
-		if ("Issue a substance licence")
+		if ("Issue a goods licence")
 			papers_issue_to(faction, "substance")
 		if ("Issue a letter of marque")
 			sea_marque_issue_to(faction) // naval/sea_names.dm
