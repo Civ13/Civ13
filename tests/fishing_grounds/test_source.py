@@ -47,12 +47,29 @@ class FishingGrounds(unittest.TestCase):
                       '\t// Mooring tackle lays a private mooring (naval/floating_homes.dm).\n'
                       '\tif (ishuman(user) && istype(C, /obj/item/weapon/mooring))\n\t\tmooring_lay(C, user, src)\n\t\treturn\n\t..()\n',
                       self.source)
-        cast = self.source[self.source.index('/turf/floor/beach/water/proc/fish_cast('):]
-        # The stock is asked before the wait and debited after the roll.
+        cast = self.source.split('/turf/floor/beach/water/proc/fish_cast(', 1)[1].split('\n/proc/', 1)[0]
+        # The stock is asked before the wait, and landing happens afterwards.
         self.assertLess(cast.index('G.available() < 1'), cast.index('do_after('))
-        self.assertLess(cast.index('do_after('), cast.index('prob(round(chance))'))
-        self.assertLess(cast.index('prob(round(chance))'), cast.index('G.take(1)'))
-        self.assertLess(cast.index('G.take(1)'), cast.index('new catch_path('))
+        self.assertLess(cast.index('do_after('), cast.index('fish_land('))
+
+    def test_casts_and_longlines_share_stock_and_contamination(self):
+        landing = self.source.split('/proc/fish_land_one(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertRegex(self.source, r'(?m)^#define FISH_SHOAL_FREE 50$')
+        self.assertIn('if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1))\n\t\treturn null', landing)
+        self.assertLess(landing.index('G.take(1)'), landing.index('fish_catch_type(water, kind, baited, towed, shoal)'))
+        self.assertLess(landing.index('new catch_path(get_turf(H))'), landing.index('river_mercury_taint_catch(fish, water)'))
+        self.assertLess(landing.index('river_mercury_taint_catch(fish, water)'), landing.index('return fish'))
+
+        casts = self.source.split('/proc/fish_land(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('if (!prob(round(chance)))\n\t\t\tcontinue\n'
+                      '\t\tvar/obj/item/fish = fish_land_one(H, water, G, kind, baited, towed, shoal)\n'
+                      '\t\tif (!fish)\n\t\t\tescaped = TRUE\n\t\t\tcontinue\n\t\tlanded += fish', casts)
+
+        ship = (ROOT / 'code/modules/naval/ship_fishing.dm').read_text(encoding='utf-8')
+        longline = ship.split('/proc/longline_catch(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('if (!prob(round(chance)))\n\t\t\tcontinue\n'
+                      '\t\tif (!fish_land_one(H, T, G, G.kind, B.baited, FALSE, shoal))\n'
+                      '\t\t\tbreak\n\t\t.++', longline)
 
     def test_cast_rechecks_current_water_before_using_bait_or_stock(self):
         water_kind = self.source.split('/proc/fish_water_kind(turf/T)\n', 1)[1].split('\n/proc/', 1)[0]
@@ -82,7 +99,6 @@ class FishingGrounds(unittest.TestCase):
         self.assertIn('/proc/fish_shoal_position(z, index, t)', shoals)
         self.assertIn('world.timeofday', shoals)
         self.assertIn('* fish_shoal_factor(T)', self.source)
-        self.assertIn('if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1))', self.source)
 
     def test_set_gear_draws_on_the_ground(self):
         self.assertIn('/proc/fish_ground_trap_catch(turf/T)', self.source)

@@ -142,11 +142,8 @@
 	for (var/hook = 1 to LONGLINE_HOOKS)
 		if (!prob(round(chance)))
 			continue
-		if (!(shoal && prob(50)) && !G.take(1))
+		if (!fish_land_one(H, T, G, G.kind, B.baited, FALSE, shoal))
 			break
-		var/catch_path = fish_catch_type(T, G.kind, B.baited, FALSE, shoal)
-		var/obj/item/fish = new catch_path(get_turf(H))
-		river_mercury_taint_catch(fish, T)
 		.++
 
 // H hauls in the line under buoy B. TRUE when it came in.
