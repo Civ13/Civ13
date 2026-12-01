@@ -50,6 +50,7 @@
 	bridge_teeth = 0
 	denture_type = null
 	denture_teeth = 0
+	reset_modern_dental_state()
 
 // Keep every count inside the natural teeth left after a loss.
 /obj/item/organ/external/head/proc/clamp_dental_state()
@@ -63,6 +64,7 @@
 	var/gaps = max(0, max_teeth - natural)
 	bridge_teeth = Clamp(bridge_teeth, 0, gaps)
 	denture_teeth = Clamp(denture_teeth, 0, max(0, gaps - bridge_teeth))
+	clamp_modern_dental_state()
 
 // Teeth lost by a blow or a pull are a random mix of rotten, filled and sound.
 /obj/item/organ/external/head/proc/lose_dental_teeth(lost, natural_before)
@@ -151,7 +153,7 @@
 		return
 	var/share = min(1, amount / R.total_volume)
 	var/sweet = (R.get_reagent_amount("sugar") + R.get_reagent_amount("honey") + R.get_reagent_amount("syrup")) * share
-	dental_plaque = min(DENTAL_PLAQUE_MAX, dental_plaque + min(DENTAL_SWEET_PLAQUE, sweet) + 0.2)
+	dental_plaque = min(DENTAL_PLAQUE_MAX, dental_plaque + (min(DENTAL_SWEET_PLAQUE, sweet) + 0.2) * dental_plaque_factor())
 
 /obj/item/organ/external/head/proc/clean_teeth(amount)
 	dental_plaque = max(0, dental_plaque - amount)
@@ -173,7 +175,8 @@
 	H.clamp_dental_state()
 	// Saliva slowly washes some of it away on its own.
 	H.dental_plaque = max(0, H.dental_plaque - 0.5)
-	if (H.dental_plaque >= DENTAL_PLAQUE_ROT && H.sound_teeth() && prob(DENTAL_ROT_CHANCE))
+	handle_modern_teeth(H)
+	if (H.dental_plaque >= DENTAL_PLAQUE_ROT && H.sound_teeth() && prob(H.dental_rot_chance(DENTAL_ROT_CHANCE)))
 		H.decayed_teeth++
 		H.dental_plaque -= 50
 		to_chat(src, SPAN_WARNING("One of your teeth twinges when you bite down. A cavity is starting."))
@@ -189,16 +192,23 @@
 		if (getToxLoss() < DENTAL_ABSCESS_TOX_CAP)
 			adjustToxLoss(0.5)
 		if (prob(50))
-			custom_pain("Your jaw throbs around a swollen, abscessed tooth!", DENTAL_ABSCESS_PAIN)
+			dental_pain("Your jaw throbs around a swollen, abscessed tooth!", DENTAL_ABSCESS_PAIN)
 			adjust_mood(-2, "an abscessed tooth")
 		return
 	if (H.caries_minutes >= DENTAL_ABSCESS_AFTER && prob(DENTAL_ABSCESS_CHANCE))
 		H.abscess = TRUE
-		custom_pain("Your jaw swells hot and tight around a rotten tooth!", DENTAL_ABSCESS_PAIN, TRUE)
+		dental_pain("Your jaw swells hot and tight around a rotten tooth!", DENTAL_ABSCESS_PAIN, TRUE)
 		return
-	if (prob(20))
+	if (prob(20) && !dental_numb())
 		custom_pain("A dull toothache nags at you.", DENTAL_TOOTHACHE_PAIN)
 		adjust_mood(-1, "a toothache")
+
+// Pain from the teeth or dental work, unless a local anaesthetic numbs it
+// (dental_numb(), dentistry_modern.dm).
+/mob/living/human/proc/dental_pain(message, power, force = FALSE)
+	if (dental_numb())
+		return
+	custom_pain(message, power, force)
 
 // Called by take_food_bite before the bite is swallowed; returns its size.
 /mob/living/human/proc/dental_bite(obj/item/weapon/reagent_containers/food/snacks/S, amount)
@@ -207,7 +217,7 @@
 		return amount
 	H.add_food_plaque(S.reagents, amount)
 	if (H.decayed_teeth && prob(H.abscess ? 50 : 15))
-		custom_pain("Pain shoots through a bad tooth as you bite down!", H.abscess ? DENTAL_ABSCESS_PAIN : DENTAL_TOOTHACHE_PAIN)
+		dental_pain("Pain shoots through a bad tooth as you bite down!", H.abscess ? DENTAL_ABSCESS_PAIN : DENTAL_TOOTHACHE_PAIN)
 	var/chew = H.chewing_teeth()
 	if (chew >= DENTAL_CHEW_FULL)
 		return amount
@@ -243,6 +253,7 @@
 		. += "[T.He] [T.has] false teeth bound in with gold bands.\n"
 	if (O.abscess)
 		. += "<span class='warning'>[T.His] jaw is swollen on one side.</span>\n"
+	. += modern_dental_examine_text(T, O)
 
 // Self-click on the mouth with an empty hand on help intent.
 /mob/living/human/proc/take_out_dentures()
@@ -360,11 +371,16 @@
 		return
 	H.clean_teeth(clean_amount)
 	to_chat(user, SPAN_NOTICE("Your teeth feel clean."))
+	after_cleaning(user, H)
 	if (uses)
 		uses--
 		if (!uses)
 			to_chat(user, SPAN_NOTICE("\The [src] is chewed to a stub. You throw it away."))
 			qdel(src)
+
+// Subtypes add what a brushing leaves behind (toothpaste, dentistry_modern.dm).
+/obj/item/weapon/tooth_cleaner/proc/after_cleaning(mob/living/human/user, obj/item/organ/external/head/H)
+	return
 
 /obj/item/weapon/tooth_cleaner/chewing_stick
 	name = "chewing stick"
@@ -541,7 +557,7 @@
 	var/obj/item/organ/external/head/H = target.dental_head()
 	user.visible_message("[user] grips one of [target]'s [H.decayed_teeth ? "rotten " : ""]teeth with \the [tool] and starts to pull.", \
 		"You grip one of [target]'s [H.decayed_teeth ? "rotten " : ""]teeth with \the [tool] and start to pull.")
-	target.custom_pain("Your tooth is being wrenched from its socket!", 60)
+	target.dental_pain("Your tooth is being wrenched from its socket!", 60)
 	..()
 
 /datum/surgery_step/dental/extract/end_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
@@ -570,7 +586,7 @@
 	var/obj/item/organ/external/head/H = target.dental_head()
 	user.visible_message(SPAN_WARNING("[user]'s grip slips and the tooth cracks in [target]'s jaw!"), \
 		SPAN_WARNING("Your grip slips and the tooth cracks!"))
-	target.custom_pain("A crack of pain splits your jaw!", 70, TRUE)
+	target.dental_pain("A crack of pain splits your jaw!", 70, TRUE)
 	if (H)
 		H.take_damage(5, 0)
 
@@ -597,7 +613,7 @@
 /datum/surgery_step/dental/replant/begin_step(mob/user, mob/living/human/target, target_zone, obj/item/tool)
 	user.visible_message("[user] starts pressing a knocked-out tooth back into [target]'s gum.", \
 		"You start pressing the tooth back into its socket.")
-	target.custom_pain("Your gum aches as the tooth is pressed home.", 30)
+	target.dental_pain("Your gum aches as the tooth is pressed home.", 30)
 	..()
 
 /datum/surgery_step/dental/replant/end_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
@@ -636,7 +652,7 @@
 	if (H.decayed_teeth - H.prepared_teeth <= 0)
 		return FALSE
 	if (H.abscess)
-		to_chat(user, SPAN_WARNING("That tooth is abscessed. Draw it, or clear the infection first, before filling it."))
+		to_chat(user, SPAN_WARNING("That tooth is abscessed. Draw it, clear the infection, or give it a root canal before filling it."))
 		return DENTAL_REFUSED
 	if (!known_or_warn(user, "surgical_theory"))
 		return DENTAL_REFUSED
@@ -645,7 +661,7 @@
 /datum/surgery_step/dental/prepare_cavity/begin_step(mob/user, mob/living/human/target, target_zone, obj/item/tool)
 	user.visible_message("[user] starts working the rot out of one of [target]'s teeth with \the [tool].", \
 		"You start working the rot out of the cavity with \the [tool].")
-	target.custom_pain("Your tooth screams as it is [istype(tool, /obj/item/weapon/surgery/surgicaldrill) ? "drilled" : "scraped"]!", 50)
+	target.dental_pain("Your tooth screams as it is [istype(tool, /obj/item/weapon/surgery/surgicaldrill) ? "drilled" : "scraped"]!", 50)
 	..()
 
 /datum/surgery_step/dental/prepare_cavity/end_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
@@ -659,7 +675,7 @@
 /datum/surgery_step/dental/prepare_cavity/fail_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
 	user.visible_message(SPAN_WARNING("[user]'s [tool.name] skids off the tooth and into [target]'s gum!"), \
 		SPAN_WARNING("Your [tool.name] skids into the gum!"))
-	target.custom_pain("Something stabs into your gum!", 40, TRUE)
+	target.dental_pain("Something stabs into your gum!", 40, TRUE)
 	var/obj/item/organ/external/head/H = target.dental_head()
 	if (H)
 		H.take_damage(3, 0)
