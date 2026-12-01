@@ -1547,6 +1547,7 @@
 	item_state = "blackcap"
 	var/base_state = "blackcap"
 	var/flipped = FALSE
+	var/has_flipped_sprite = TRUE // worn and held "[base_state]_flipped" states exist
 
 /obj/item/clothing/head/cap/verb/flip()
 	set category = null
@@ -1560,7 +1561,7 @@
 
 /obj/item/clothing/head/cap/update_icon()
 	..()
-	if (flipped)
+	if (flipped && has_flipped_sprite)
 		icon_state = "[base_state]_flipped"
 		item_state = icon_state
 	else
@@ -1744,6 +1745,7 @@
 	icon_state = "ukraine_cap"
 	item_state = "ukraine_cap"
 	base_state = "ukraine_cap"
+	has_flipped_sprite = FALSE
 
 
 /obj/item/clothing/under/russian
@@ -1900,6 +1902,7 @@
 	icon_state = "usec_cap"
 	item_state = "usec_cap"
 	base_state = "usec_cap"
+	has_flipped_sprite = FALSE
 
 /obj/item/clothing/head/cap/bear
 	name = "BEAR field cap"
@@ -1907,6 +1910,7 @@
 	icon_state = "bear_cap"
 	item_state = "bear_cap"
 	base_state = "bear_cap"
+	has_flipped_sprite = FALSE
 
 //african militias
 /obj/item/clothing/under/warband1
