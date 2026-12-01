@@ -992,6 +992,7 @@
 #include "code\modules\1713\automation.dm"
 #include "code\modules\1713\bag_styling.dm"
 #include "code\modules\1713\balloons.dm"
+#include "code\modules\1713\banking.dm"
 #include "code\modules\1713\bridges.dm"
 #include "code\modules\1713\chariots.dm"
 #include "code\modules\1713\factory_arms.dm"
