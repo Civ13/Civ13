@@ -145,12 +145,13 @@
 		sum_h = 0
 		for (var/obj/item/weapon/book/research/RB in contents)
 			if (RB.completed.len)
-				if (RB.k_class == "medicine" || RB.k_class == "anatomy")
-					sum_h += RB.k_level
-				if (RB.k_class == "gunpowder" || RB.k_class == "fencing" || RB.k_class == "archery")
-					sum_m += RB.k_level
-				if (RB.k_class == "industry" || RB.k_class == "philosophy")
+				var/research_track = research_book_track(RB.k_class)
+				if (research_track == 1)
 					sum_i += RB.k_level
+				else if (research_track == 2)
+					sum_m += RB.k_level
+				else if (research_track == 3)
+					sum_h += RB.k_level
 		current_research = sum_i+sum_m+sum_h
 
 /obj/structure/bookcase/attackby(obj/O as obj, mob/living/human/user as mob)
