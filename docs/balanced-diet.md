@@ -2,7 +2,8 @@
 
 Design and implementation notes for issue #3313. Eating a varied diet, and eating
 foods your character happens to like, raises the amount of stamina your character
-can store and spend. Hunger, thirst and digestion work exactly as before.
+can store and spend. Calories, the stomach, malnourishment and waste are in
+[calories.md](calories.md).
 
 ## Player behavior
 
@@ -76,11 +77,13 @@ here causes damage, disease or death.
 Each digested tick adds `nutrition points * share` to each group, where nutrition
 points are what hunger already received (`nutriment_factor * removed`, or a
 drink's `nutrition * removed`). The sum of the four reserves therefore equals the
-nutrition eaten, up to the cap.
+nutrition eaten while each group is below *plenty* (100). A group already at
+plenty stores nothing more: the body passes it to the bowels, and excess protein
+also loads the kidneys ([calories.md](calories.md)).
 
 | Constant | Value | Meaning |
 |---|---|---|
-| Reserve cap | 150 per group | Over-eating one group cannot bank more |
+| Reserve cap | 150 per group; nothing more is stored once a group is at plenty (100) | Over-eating one group cannot bank more |
 | Start value | 80 per group | New and legacy bodies begin adequate, never penalized |
 | Adequate | 40 | Counts toward the bonus; below it the group is "low" |
 | Decay | 0.04% of each reserve per Life tick | About an hour half-life, so one missed meal changes little and one bite fixes little |

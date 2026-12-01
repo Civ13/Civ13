@@ -54,12 +54,11 @@
 /mob/living/human/proc/digest_food(points)
 	if (points <= 0 || stat == DEAD)
 		return 0
+	var/waste = (calories < CALORIE_LEAN ? 0.5 : 1) * WASTE_PER_FOOD_POINT // a hungry body keeps nearly everything
 	var/kept = points * calorie_absorb_share()
 	kept = min(kept, max(0, CALORIE_MAX - calories) / KCAL_PER_FOOD_POINT)
 	calories += kept * KCAL_PER_FOOD_POINT
-	var/waste = kept * WASTE_PER_FOOD_POINT
-	if (calories < CALORIE_LEAN)
-		waste *= 0.5 // a hungry body keeps nearly everything
+	waste *= kept
 	bowels += waste + pass_excess_food(points - kept)
 	return kept
 

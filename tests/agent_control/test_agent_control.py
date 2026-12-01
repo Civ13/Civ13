@@ -2719,10 +2719,10 @@ class MovementParityTests(unittest.TestCase):
         'move_delay += mob.get_run_delay() + standing_on_snow',
         'move_delay += mob.get_walk_delay() + standing_on_snow',
         'move_delay += mob.get_stealth_delay() + standing_on_snow',
-        'H.nutrition -= 0.005 * distance_fraction',
-        'H.nutrition -= 0.002 * distance_fraction',
-        'H.nutrition -= 0.004 * distance_fraction',
-        'H.nutrition -= 0.0015 * distance_fraction',
+        'H.burn_food(0.005 * distance_fraction',
+        'H.burn_food(0.002 * distance_fraction',
+        'H.burn_food(0.004 * distance_fraction',
+        'H.burn_food(0.0015 * distance_fraction',
         'move_delay += terrain_slope_delay(mob_loc, n, move_delay - world.time)',
         'terrain_completed_step(H, slope_origin, n, slope_start_x, slope_start_y, direct, distance_fraction',
         'if (mob.drowsyness > 0)\n\t\t\tmove_delay += 3',
@@ -2747,7 +2747,7 @@ class MovementParityTests(unittest.TestCase):
         movement = dm_source("agent_movement.dm")
         for anchor in ("check_caribbean_block(M, ref)", "agent_queue_only(", "terrain_slope_delay(old, n, delay)",
                        "terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)", "M.get_run_delay()", "M.get_walk_delay()", "M.get_stealth_delay()",
-                       "H.nutrition -= 0.005", "H.nutrition -= 0.002", "H.nutrition -= 0.004", "H.nutrition -= 0.0015",
+                       "H.burn_food(0.005)", "H.burn_food(0.002)", "H.burn_food(0.004)", "H.burn_food(0.0015)",
                        "delay += pulled_structure.drag_delay(M)", "delay = H.riding_mob.ride_delay() + H.riding_mob.hitch_drag()"):
             self.assertIn(anchor, movement)
 

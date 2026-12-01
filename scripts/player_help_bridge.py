@@ -904,7 +904,7 @@ def medical_knowledge(root):
             'antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herbal_remedy" = 0.5, "silver" = 0.25)',
             'A dose of 5 halts infection; 30 stops necrosis'),
         'code/modules/organs/internal/heart.dm': (
-            'owner.nutrition >= 150 && owner.water >= 150', 'nothing bleeds below a tourniquet', '// pressure bandage'),
+            'owner.calories >= CALORIE_LEAN && owner.malnourishment < MALNOURISH_MILD && owner.water >= 150', 'nothing bleeds below a tourniquet', '// pressure bandage'),
         'code/predefines.dm': (
             '#define TOURNIQUET_CLOT_TICKS 600', '#define TOURNIQUET_NUMB_TICKS 1800', '#define FRACTURE_HEAL_TICKS 1200'),
         'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Elements.dm': (
@@ -982,7 +982,10 @@ def region_travel_knowledge(root):
 TOXIN_SOURCE_SECTIONS = (
     ('code/game/mob/living/carbon/human/human_life.dm',
      '/mob/living/human/handle_stomach()', '/mob/living/human/proc/handle_shock()',
-     'ea4d74d3b3f4adc3b143c2c356eb2f35573d98c4ada794297ac6a793c1873a19'),
+     'a5152b5cc1ea0b4b42b14eab536656b2030b2852c73f2af3420fbf7290cac22a'),
+    ('code/modules/diet/calories.dm',
+     '/mob/living/human/proc/handle_starvation()', '/mob/living/human/proc/calorie_status_lines()',
+     '13de9610a2c96fbedfdd131e9a63d0edb0349f7f8967f5c7e1ca27d5c0866b34'),
     ('code/game/mob/living/carbon/human/human_life.dm',
      '/mob/living/human/handle_chemicals_in_body()', '/mob/living/human/handle_regular_status_updates()',
      '6617bf5ecc8f8d3a5530534b2b3042724af964338892879bfcab05c174215291'),
@@ -1035,7 +1038,8 @@ def toxin_knowledge(root):
         sections[relative + ':' + first] = digest
     text = ('REVIEWED CURRENT GAMEPLAY CODE - GENERAL TOXIN DAMAGE MECHANICS: '
             'In Civ13, poison or toxin damage is a shared damage category, not proof that someone poisoned you. '
-            'Possible causes include starvation and dehydration when those game systems are enabled, '
+            'Possible causes include starvation (only once the body\'s calorie store is empty; an empty stomach '
+            'alone does no damage) and dehydration when those game systems are enabled, '
             'toxic reagents, reagent overdoses, and sufficiently severe wound infection. '
             'These are general possibilities, not evidence that any happened to this character. '
             'Check the hunger and thirst warnings your character has actually received; '

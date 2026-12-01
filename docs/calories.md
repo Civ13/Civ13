@@ -1,0 +1,75 @@
+# Calories, the stomach and malnourishment
+
+Val's rework (2026-12-01): players can go a long time without food, overeating
+banks energy, the stomach is no longer tied to health, nutrition and
+malnourishment are tracked separately with calorie counts, and starving is hard.
+Hydration is unchanged. Code: `code/modules/diet/calories.dm`; shared numbers:
+`code/__defines/calories.dm`; tests: `tests/calories/`.
+
+## Three things the body tracks
+
+| State | Var | Range | What it does |
+|---|---|---|---|
+| Calories | `calories` | 0 to 20,000 kcal (new characters 10,000) | Energy. Work burns it, sleep does not. Only an empty store starves. |
+| Stomach | `nutrition` | 0 to 150% of `max_nutrition` (600) | Hunger only. Fills as food digests, empties at a steady pace. Never damages. |
+| Malnourishment | `malnourishment` | 0 to 100 | Builds while the store is lean or the diet narrow; slows recovery. |
+
+The four diet groups and scurvy are unchanged ([balanced-diet.md](balanced-diet.md)),
+except that a group already at plenty stores nothing more.
+
+## Calories
+
+- One food point (`nutriment_factor * units`, the old hunger unit) is 4 kcal, so a
+  unit of nutriment is 120 kcal and a full stomach about 2,400 kcal.
+- Burn per hour (the old hunger rates times 4): heavy labour about 2,200,
+  ordinary work or walking 1,250, light work 1,000, awake and resting 750, idle
+  for a minute 125. Asleep, unconscious or logged out: none (only a very cold
+  sleeper shivers off a little). Cold adds 30% or 60%. Walking, training,
+  worms, blood loss and the cold burn all spend calories through `burn_food()`.
+- A full store with no food lasts about 16 hours of ordinary work, 27 hours
+  awake and resting, or 9 hours of heavy labour.
+- Equilibrium: below 15,000 kcal everything digested is absorbed. From 15,000
+  to the 20,000 cap absorption falls steadily to 25%; the rest passes to the
+  bowels three times as fast as ordinary waste.
+
+## Stomach and overeating
+
+- `nutrition` empties at 600 per 2 hours awake and a quarter of that asleep.
+  When it is nearly empty the player is told they are hungry every 5 minutes.
+- Players may eat to 150% (stuffed); a stuffed player walks a little slower.
+  The refusal and vomiting limit is `stomach_capacity() + 180`.
+
+## Starving and malnourishment
+
+- Below 2,000 kcal: weak, a slower walk and a reminder every 3 minutes.
+- At 0 kcal: about 3 toxin damage a minute, occasional stumbling, a reminder
+  every minute, slower stamina recovery. Any food stops it.
+- Malnourishment rises a point a minute while the store is under 4,000 kcal or
+  three groups are depleted, and a point every 6 seconds at 0 kcal. It falls a
+  point a minute above 8,000 kcal with three adequate groups. At 25 stamina
+  recovers 25% slower; at 60 the stamina cap drops 25% and walking slows.
+- Food no longer heals wounds when eaten. The well-fed bonus to blood
+  regrowth needs 4,000 kcal and no malnourishment.
+
+## Waste and the kidneys
+
+- Absorbed food adds 1 bowels point per 6 food points (half that below 4,000
+  kcal). Food the body does not want adds three times as much.
+- Excess protein costs 0.2 water and adds 0.2 bladder per food point (a roast
+  steak eaten on full protein: about 60). Salt costs 2 water and 2 bladder per
+  unit on top of its thirst. Water drunk past full goes to the bladder.
+
+## Toilet grace
+
+Warnings no longer raise the bladder or bowels. One message on reaching each
+stage (need to go, really need to go, urgent), then reminders every 3, 2 or 1
+minutes. At the urgent stage (bladder 400, bowels 450) an accident is a 0.2% a
+second chance, 1% from 500, and certain at 550. Holding it in is unchanged.
+
+## Display and travel
+
+The hunger icon and the ConsoleStyle food bar show the calorie store. Clicking
+them, Check Diet and the Body Status window show kcal, hours of work, the
+stomach, the four groups, malnourishment, bladder, bowels and recent meals.
+Calories, malnourishment and the diet reserves are saved with the body and
+travel between regions in the travel condition.

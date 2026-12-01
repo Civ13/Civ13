@@ -248,7 +248,7 @@ class ConsoleStyleWiring(unittest.TestCase):
     def test_needs_bars_read_food_water_and_stamina(self):
         source = read('code/_onclick/hud/base_screen_objects.dm')
         body = source[source.index('/obj/screen/needs/update_icon()'):source.index('/obj/screen/needs/Click()')]
-        self.assertIn('hud_need_bar_px(H.nutrition, H.max_nutrition)', body)
+        self.assertIn('hud_need_bar_px(H.calories, CALORIE_SET_POINT)', body)
         self.assertIn('hud_need_bar_px(H.water, H.max_water)', body)
         self.assertIn('stamina_pair()', body)
         self.assertIn('if (now == shown)', body)

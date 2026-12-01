@@ -20,7 +20,8 @@ class TravelConditionSources(unittest.TestCase):
         for var in ('disease_type', 'disease_progression', 'disease_treatment', 'disease_course', 'disease_resist_checked',
                     'disease_immunity', 'disease_resistance', 'poison_exposure', 'addictions', 'drug_tolerance',
                     'mercury_burden', 'mercury_stage', 'mercury_cause', 'mercury_told', 'hygiene',
-                    'pending_deeds', 'carved_deeds', 'studied_paper_sections', 'circumcised'):
+                    'pending_deeds', 'carved_deeds', 'studied_paper_sections', 'circumcised',
+                    'calories', 'malnourishment', 'diet_reserves'):
             send = CONDITION[CONDITION.index('/mob/living/human/proc/region_travel_condition()'):]
             self.assertIn(var, send.split('/mob/living/human/proc/region_travel_restore_condition', 1)[0], var)
             self.assertIn(var, send.split('/mob/living/human/proc/region_travel_restore_condition', 1)[1], var)

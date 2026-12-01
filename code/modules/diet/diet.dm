@@ -333,7 +333,7 @@ var/global/list/diet_validated_category_cache
 /mob/living/human/proc/diet_stamina_cap()
 	var/base = stats["stamina"][2]
 	// Malnourishment lowers it (diet/calories.dm).
-	return round((base + round(base * diet_capacity_bonus())) * justice_ward_pool * malnourish_stamina_factor()) // faction_magic_law.dm
+	return round(round((base + round(base * diet_capacity_bonus())) * justice_ward_pool) * malnourish_stamina_factor()) // faction_magic_law.dm
 
 // Mild fatigue only after prolonged imbalance, only when enabled, never on top of starvation.
 /// Returns the factor applied to stamina recovery, lowered by scurvy or a long unbalanced diet.

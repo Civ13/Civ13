@@ -35,7 +35,7 @@ class HudLayoutWiring(unittest.TestCase):
     def test_nutrition_icon_checks_both_reserves_before_taking_the_inverse(self):
         source = read('code/_onclick/hud/base_screen_objects.dm')
         update = proc_body(source, '/obj/screen/nutrition/update_icon()')
-        self.assertIn('var/nstatus = need_severity(H.nutrition, H.max_nutrition)', update)
+        self.assertIn('var/nstatus = H.calorie_severity()', update)  # the calorie store (diet/calories.dm)
         self.assertIn('var/wstatus = need_severity(H.water, H.max_water)', update)
         self.assertIn('icon_state = "nutrition[max(nstatus, wstatus)]"', update)
 
