@@ -97,6 +97,25 @@ var/religion_probe_runtime_error = FALSE
 	religion_probe_check(faith_style("Temple") == "Clerics" && !map.custom_religions.len, "an absorbed row never overwrites a registered faith, and the old list is emptied")
 	religion_probe_check(!faith_register("Bad", "Combat", "Shamans", "Star", "red", "#FFFFFF") || faith_get("Bad")["color1"] == "#000000", "bad colours are cleaned")
 	religion_probe_check(!faith_register("none", "Combat", "Shamans", "Star", "#000000", "#FFFFFF") && !faith_get("none"), "the name none is refused")
+	// Rows waiting for a world load to end are still known, then absorbed after it.
+	persistence_active_operation = TRUE
+	map.custom_religions["Late Creed"] = list(null, "Production", 2, "Sun", "#555555", "#666666", "Priests")
+	religion_probe_check(faith_style("Late Creed") == "Priests" && map.custom_religions.len, "a row pending during a world load is still known")
+	persistence_active_operation = FALSE
+	faith_registry()
+	religion_probe_check(!map.custom_religions.len && islist(faith_registry_cache["Late Creed"]), "the pending row is absorbed on the next read after the load")
+	// A saved world never registers over a half-written shared file.
+	var/old_persistence = map.persistence
+	var/list/old_cache = faith_registry_cache
+	map.persistence = TRUE
+	var/registry_path = faith_registry_path()
+	fdel(registry_path)
+	text2file("{\"Old Creed\":{\"na", registry_path)
+	religion_probe_check(!faith_register("Torn Creed", "Combat", "Shamans", "Star", "#000000", "#FFFFFF"), "registration is refused on a torn read")
+	religion_probe_check(findtext(file2text(registry_path), "{\"Old Creed\":{\"na") == 1 && !findtext(file2text(registry_path), "Torn Creed"), "a torn shared file is never written over")
+	fdel(registry_path)
+	map.persistence = old_persistence
+	faith_registry_cache = old_cache
 	map.tribes = FALSE
 	K.religion = "Father in the Sky"
 	K.abandon_religion()

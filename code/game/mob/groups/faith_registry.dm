@@ -56,28 +56,39 @@ var/global/list/faith_registry_cache = null
 /proc/faith_new_id(name)
 	return copytext(md5("[name]:[world.realtime]:[rand(1, 1000000)]"), 1, 13)
 
+// The shared file read whole, or null when it is half-written or damaged, so
+// that a torn read is read again later and never saved back over the file.
+/proc/faith_registry_read(path)
+	. = list()
+	if (!fexists(path))
+		return
+	var/list/raw = null
+	try
+		raw = json_decode(file2text(path))
+	catch
+		raw = null
+	if (!islist(raw))
+		return null
+	for (var/name in raw)
+		var/list/F = faith_clean(raw[name], name)
+		if (F)
+			.[name] = F
+
 // The registry, read again when another region has changed the shared file.
 /proc/faith_registry(fresh = FALSE)
 	if (!faith_registry_saved())
 		if (!islist(faith_registry_cache))
 			faith_registry_cache = list()
+		faith_absorb_legacy()
 		return faith_registry_cache
 	var/path = faith_registry_path()
-	if (islist(faith_registry_cache) && !account_whole_file_stale(path, fresh))
-		return faith_registry_cache
-	faith_registry_cache = list()
-	if (fexists(path))
-		var/list/raw = null
-		try
-			raw = json_decode(file2text(path))
-		catch
-			raw = null
-		if (islist(raw))
-			for (var/name in raw)
-				var/list/F = faith_clean(raw[name], name)
-				if (F)
-					faith_registry_cache[name] = F
-	faith_absorb_legacy()
+	if (!islist(faith_registry_cache) || account_whole_file_stale(path, fresh))
+		var/list/read = faith_registry_read(path)
+		if (read)
+			faith_registry_cache = read
+		else if (!islist(faith_registry_cache))
+			return list() // nothing good read yet; try again next time
+	faith_absorb_legacy() // retried until it has run outside a world load
 	return faith_registry_cache
 
 /proc/faith_registry_save()
@@ -95,15 +106,9 @@ var/global/list/faith_registry_cache = null
 	var/list/R = faith_registry_cache
 	var/changed = FALSE
 	for (var/name in map.custom_religions)
-		var/list/row = map.custom_religions[name]
-		if (!istext(name) || R[name] || !islist(row) || row.len < 7)
+		if (!istext(name) || R[name])
 			continue
-		var/list/F = list("focus" = row[2], "symbol" = row[4], "color1" = row[5], "color2" = row[6], "style" = row[7])
-		var/mob/living/human/head = row[1]
-		if (istype(head) && head.ckey)
-			F["head"] = head.ckey
-			F["head_name"] = head.real_name
-		F = faith_clean(F, name)
+		var/list/F = faith_legacy_record(name)
 		if (F)
 			R[name] = F
 			changed = TRUE
@@ -113,12 +118,28 @@ var/global/list/faith_registry_cache = null
 		faith_registry_save()
 	return changed
 
+// One old positional row as a record, or null.
+/proc/faith_legacy_record(name)
+	if (!map || !islist(map.custom_religions))
+		return null
+	var/list/row = map.custom_religions[name]
+	if (!islist(row) || row.len < 7)
+		return null
+	var/list/F = list("focus" = row[2], "symbol" = row[4], "color1" = row[5], "color2" = row[6], "style" = row[7])
+	var/mob/living/human/head = row[1]
+	if (istype(head) && head.ckey)
+		F["head"] = head.ckey
+		F["head_name"] = head.real_name
+	return faith_clean(F, name)
+
 /proc/faith_get(name)
 	if (!istext(name) || name == "none")
 		return null
 	var/list/R = faith_registry()
 	var/list/F = R[name]
-	return islist(F) ? F : null
+	if (islist(F))
+		return F
+	return faith_legacy_record(name) // old rows still waiting for the world load to end
 
 /proc/faith_style(name)
 	var/list/F = faith_get(name)
@@ -128,8 +149,17 @@ var/global/list/faith_registry_cache = null
 /proc/faith_register(name, focus, style, symbol, color1, color2, mob/living/human/head = null)
 	if (!istext(name) || !length(name) || length(name) > FAITH_NAME_MAX || name == "none")
 		return null
-	var/list/R = faith_registry(TRUE)
-	if (R[name])
+	var/list/R
+	if (faith_registry_saved())
+		// Register only on a whole read of the shared file, never on a torn one.
+		R = faith_registry_read(faith_registry_path())
+		if (!R)
+			return null
+		faith_registry_cache = R
+		faith_absorb_legacy()
+	else
+		R = faith_registry()
+	if (faith_get(name))
 		return null
 	var/list/F = list("focus" = focus, "style" = style, "symbol" = symbol, "color1" = color1, "color2" = color2, "founded" = world.realtime)
 	if (istype(head) && head.ckey)
