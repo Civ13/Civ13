@@ -158,10 +158,12 @@
 	user.visible_message(SPAN_DANGER("[user] hits \the [src]!"))
 	detonate(null)
 
+/// Returns TRUE when turf T is liquid water.
 /proc/torpedo_water(turf/T)
 	return is_liquid_water(T)
 
 // The craft over this turf, modular boats included.
+/// Returns the craft occupying turf T, either through a frame axis or directly, or null.
 /proc/torpedo_craft_at(turf/T)
 	if (!T)
 		return null
@@ -171,6 +173,7 @@
 	return craft_at(T)
 
 // The crafts with a cell within r tiles of T.
+/// Returns the list of crafts within r tiles of turf T.
 /proc/crafts_near(turf/T, r)
 	. = list()
 	if (!T)

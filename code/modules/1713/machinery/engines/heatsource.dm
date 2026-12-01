@@ -1,11 +1,14 @@
 // Heat-source fuel units are seconds of burn time. These values also let
 // other heat equipment use the same paid fuels without inventing energy.
+/// Returns the liquid fuel ids a heat source can burn.
 /proc/heat_source_liquid_fuels()
 	return list("petroleum", "gasoline", "diesel", "pethanol", "biodiesel", "olive_oil", "fat_oil")
 
+/// Returns the energy released by burning amount of liquid fuel.
 /proc/heat_source_liquid_fuel_energy(amount)
 	return 30 * amount
 
+/// Returns the energy released by burning solid fuel item I, or 0 if it is not fuel.
 /proc/heat_source_solid_fuel_energy(obj/item/I)
 	if (!I || !I.loc)
 		return 0

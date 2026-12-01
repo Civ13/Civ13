@@ -46,15 +46,18 @@
 
 // Sonar across the thermal layer: a boat below the layer and a listener above
 // it (or the other way round) hear each other at half range.
+/// Returns the sound shadow factor between two depths, reduced when one is above the thermocline layer and the other below.
 /proc/sub_layer_factor(depth_a, depth_b)
 	var/a_below = depth_a >= SUB_THERMOCLINE_DEPTH
 	var/b_below = depth_b >= SUB_THERMOCLINE_DEPTH
 	return a_below == b_below ? 1 : SUB_THERMOCLINE_SHADOW
 
+/// Returns TRUE when the submarine is below the thermocline depth.
 /datum/submarine/proc/below_layer()
 	return depth >= SUB_THERMOCLINE_DEPTH
 
 // Where an enemy sits relative to the layer: ships and aircraft are on the
 // surface, patrolling submarines run shallow above it.
+/// Returns the depth an NPC vessel patrols at, half the thermocline depth for submerged contacts and the surface otherwise.
 /datum/vessel_contact/npc/proc/patrol_depth()
 	return contact_type == SUB_CONTACT_SUBMERGED ? SUB_THERMOCLINE_DEPTH / 2 : 0

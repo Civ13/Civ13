@@ -1,5 +1,6 @@
 // Discrete actions only. Movement and held-item activation retain their paired
 // key-down/key-up macros. Commands and skin IDs are never supplied by players.
+/// Returns the catalog of rebindable actions with their labels and default keys per input mode.
 /proc/action_keybinding_catalog()
 	var/static/list/catalog = list(
 		"prone" = list("Prone / stand", "m-intent-prone", list(), list(",")),
@@ -29,6 +30,7 @@
 // Actions added after players had already saved bindings. Their defaults give
 // way to any key a player saved for another action, so an older saved layout
 // (for example prone on K) is kept instead of failing validation and resetting.
+/// Returns the actions that yield to other key handling instead of consuming the key.
 /proc/action_keybinding_yielding()
 	return list("storage", "storage_back", "storage_belt", "storage_clothing", "resist", "craft", "sprint")
 
@@ -36,34 +38,42 @@
 // release macro (skin IDs held_<action>_1 and held_<action>_1_up). They use
 // their own key family, F4-F10 and Numpad0, which no discrete action or fixed
 // macro uses. Their commands are the catalog command plus -down and -up.
+/// Returns the catalog of hold-to-use actions such as voice talk, with default keys.
 /proc/held_keybinding_catalog()
 	var/static/list/catalog = list(
 		"voice_talk" = list("Voice: talk to players in sight (hold)", "voice-talk", list("F5"), list("F5")),
 		"voice_team" = list("Voice: team radio (hold)", "voice-team", list("F6"), list("F6")))
 	return catalog
 
+/// Returns the keys that can be bound to hold-to-use actions.
 /proc/held_keybinding_candidates()
 	return list("F4", "F5", "F6", "F7", "F8", "F9", "F10", "Numpad0")
 
+/// Returns TRUE when action is a hold-to-use action.
 /proc/action_keybinding_held(action)
 	return !isnull(held_keybinding_catalog()[action])
 
 // Every rebindable action, discrete first.
+/// Returns every rebindable action, normal and hold-to-use.
 /proc/action_keybinding_actions()
 	return action_keybinding_catalog() + held_keybinding_catalog()
 
+/// Returns the catalog entry for action, or null when unknown.
 /proc/action_keybinding_entry(action)
 	var/list/entry = action_keybinding_catalog()[action]
 	return entry ? entry : held_keybinding_catalog()[action]
 
+/// Returns TRUE when key may be bound to action in the given input mode.
 /proc/action_keybinding_allowed(mode, action, key)
 	if (action_keybinding_held(action))
 		return key in held_keybinding_candidates()
 	return key in action_keybinding_candidates(mode)
 
+/// Returns the input modes that have separate keybindings: macro and hotkeymode.
 /proc/action_keybinding_modes()
 	return list("macro", "hotkeymode")
 
+/// Returns a copy of the default keys for action in the given input mode.
 /proc/action_keybinding_defaults(mode, action)
 	var/list/entry = action_keybinding_entry(action)
 	if (!entry || !(mode in action_keybinding_modes()))
@@ -71,6 +81,7 @@
 	var/list/keys = entry[mode == "macro" ? 3 : 4]
 	return keys.Copy()
 
+/// Returns the keys that may be assigned to actions in the given input mode, excluding reserved families.
 /proc/action_keybinding_candidates(mode)
 	var/list/keys = list()
 	// Reserve whole key families used for movement or held activation. In
@@ -87,6 +98,7 @@
 			keys += "[modifier][base]"
 	return keys
 
+/// Returns the fixed key macros in the given mode that actions may not use.
 /proc/action_keybinding_reserved(mode)
 	// Fixed macros whose base is also an available action key. The offline
 	// skin audit fails if this set drifts. All other fixed key families are
@@ -101,6 +113,7 @@
 	// Missing records mean defaults; NONE explicitly unbinds a mode/action.
 	var/list/action_keybindings = list()
 
+/// Returns a sanitised map of mode and action to bound keys built from saved records, or null when invalid.
 /datum/preferences/proc/action_keybinding_map(list/records)
 	var/list/bindings = list()
 	for (var/mode in action_keybinding_modes())
@@ -149,10 +162,12 @@
 				used += key
 	return bindings
 
+/// Resets saved action keybindings if they are invalid.
 /datum/preferences/proc/sanitize_action_keybindings()
 	if (!action_keybinding_map(action_keybindings))
 		action_keybindings = list()
 
+/// Binds key to action in the given mode, replacing conflicting bindings. Returns TRUE on success.
 /datum/preferences/proc/set_action_keybinding(mode, action, key)
 	if (!(mode in action_keybinding_modes()) || !(action in action_keybinding_actions()))
 		return FALSE
@@ -176,6 +191,7 @@
 
 /client/var/tmp/list/held_until = list() // held action -> world.time it lapses
 
+/// Marks a hold-to-use action as pressed or released for this client.
 /client/proc/hold_action(action, down)
 	if (!action_keybinding_held(action))
 		return
@@ -184,10 +200,12 @@
 	else
 		held_until -= action
 
+/// Returns TRUE while the client is holding the given hold-to-use action.
 /client/proc/action_held(action)
 	var/until = held_until[action]
 	return isnum(until) && world.time < until && world.time >= until - HELD_ACTION_MAX
 
+/// Clears all held actions for this client.
 /client/proc/release_held_actions()
 	held_until = list()
 
@@ -195,6 +213,7 @@
 
 // Held slots: the press and release macros move together. Any hold in
 // progress is released first, because its old release macro is about to go.
+/// Assigns the hold-to-use key macros in the skin from bindings.
 /client/proc/apply_held_keybindings(list/bindings)
 	release_held_actions()
 	for (var/mode in action_keybinding_modes())
@@ -209,6 +228,7 @@
 			winset(src, "[mode].held_[action]_1", list("name" = keys[1], "is-disabled" = "false"))
 			winset(src, "[mode].held_[action]_1_up", list("name" = "[keys[1]]+UP", "is-disabled" = "false"))
 
+/// Applies the player's saved action keybindings to the skin's key macros.
 /client/proc/apply_action_keybindings()
 	if (!prefs)
 		return
@@ -227,6 +247,7 @@
 				winset(src, "[mode].action_[action]_[i]", list("name" = keys[i], "is-disabled" = "false"))
 	apply_held_keybindings(bindings)
 
+/// Player verb: opens the window to change and save action keys for typing and hotkey modes.
 /client/verb/configure_action_keybindings()
 	set name = "Keybindings"
 	set category = "OOC"

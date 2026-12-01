@@ -9,9 +9,11 @@
 var/global/list/civ_telecom_devices = list()
 var/global/civ_telecom_cursor = 1
 
+/// Returns the current time used to schedule broadcasts.
 /proc/civ_broadcast_time()
 	return world.time
 
+/// Returns the minimum map era needed to build the given telecom result_type.
 /proc/civ_telecom_required_age(result_type)
 	if (ispath(result_type, /obj/structure/telecom/tv) || ispath(result_type, /obj/structure/telecom/station/tv) || ispath(result_type, /obj/item/tv_camera))
 		return CIV_TELECOM_TV_AGE
@@ -19,9 +21,11 @@ var/global/civ_telecom_cursor = 1
 		return CIV_TELECOM_RADIO_AGE
 	return CIV_TELECOM_MODERN_AGE
 
+/// Returns TRUE when the current map era is advanced enough to build result_type.
 /proc/civ_telecom_era_allowed(result_type)
 	return map && map.ordinal_age >= civ_telecom_required_age(result_type)
 
+/// Returns the crafting skill needed to build the given telecom result_type, 0 if none.
 /proc/civ_telecom_crafting_skill(result_type)
 	if (ispath(result_type, /obj/item/tv_camera))
 		return 160
@@ -31,6 +35,7 @@ var/global/civ_telecom_cursor = 1
 		return 160
 	return ispath(result_type, /obj/structure/telecom) ? 105 : 0
 
+/// Returns TRUE when H meets the era, skill and research requirements to build result_type.
 /proc/civ_telecom_can_build(mob/living/human/H, result_type)
 	var/required_skill = civ_telecom_crafting_skill(result_type)
 	if (!required_skill)
@@ -39,6 +44,7 @@ var/global/civ_telecom_cursor = 1
 
 // Authoritative running-server time, not wall time or per-device timers.
 // Each course occupies one minute in a repeating ten-minute schedule.
+/// Returns the broadcast lesson slot for a skill at time now, or 0 when no broadcast is on air.
 /proc/civ_broadcast_slot(skill, now)
 	if (!map || map.ordinal_age < CIV_TELECOM_RADIO_AGE || !isnum(now) || now < 0)
 		return 0
@@ -266,9 +272,11 @@ var/global/civ_telecom_cursor = 1
 	if (!television) rusty_bolt_reradiate(src, message, speaking)
 	return delivered.len
 
+/// Returns TRUE when this mob is awake, hearing and able to listen to a broadcast.
 /mob/living/human/proc/station_can_hear()
 	return broadcast_online() && stat == CONSCIOUS && !sleeping && !(sdisabilities & DEAF) && !ear_deaf && !find_trait("Deaf")
 
+/// Delivers a broadcast line to this mob as a heard radio message.
 /mob/living/human/proc/hear_station_line(message)
 	on_hear_radio(null, message)
 
@@ -327,6 +335,7 @@ var/global/civ_telecom_cursor = 1
 			H.hear_station_line("[R]: [program] workshop, lesson [line] of 6. [telecom_lesson_text(program, line)]")
 			H.learn_broadcast(program, line)
 
+/// Returns the text of the given lesson line for a skill, or an empty string.
 /proc/telecom_lesson_text(skill, line)
 	var/list/lessons
 	if (skill == "crafting")
@@ -341,6 +350,7 @@ var/global/civ_telecom_cursor = 1
 	// Fixed 18-entry curriculum, durable on the actual human save graph.
 	var/list/broadcast_lessons = list()
 
+/// Credits a small skill gain for hearing a unique broadcast lesson. Returns FALSE if no gain applied.
 /mob/living/human/proc/learn_broadcast(skill, line)
 	if (!broadcast_online() || stat != CONSCIOUS || (sdisabilities & DEAF) || ear_deaf || find_trait("Deaf") || !(skill in list("crafting", "farming", "medical")) || line != round(line) || line < 1 || line > 6 || line != civ_broadcast_slot(skill, civ_broadcast_time()))
 		return FALSE
@@ -360,9 +370,11 @@ var/global/civ_telecom_cursor = 1
 	values[2] = min(CIV_BROADCAST_SKILL_CAP, max(values[1], values[2]))
 	return TRUE
 
+/// Returns TRUE when this mob has a connected client and can receive broadcasts.
 /mob/living/human/proc/broadcast_online()
 	return !!client
 
+/// Returns the practice level, 0 to 10, of a skill from its trained value.
 /mob/living/human/proc/practice_level(skill)
 	var/list/value = stats[skill]
 	if (!islist(value) || value.len < 2)
@@ -375,6 +387,7 @@ var/global/civ_telecom_cursor = 1
 			level++
 	return level
 
+/// Verb that lists the practice level of each skill and the broadcast lessons credited.
 /mob/living/human/verb/show_practice_progress()
 	set name = "Skill Progress"
 	set category = "IC"

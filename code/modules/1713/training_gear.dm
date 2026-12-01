@@ -278,6 +278,7 @@
 	return null
 
 // Called for each tile a human walks onto with a weight in hand (turf/Entered).
+/// Applies the exercise from carrying a lifting weight for one step.
 /mob/living/human/proc/exercise_carry_step()
 	var/obj/item/weapon/lifting_weight/W = l_hand
 	if (!istype(W) || !W.carry_trains)

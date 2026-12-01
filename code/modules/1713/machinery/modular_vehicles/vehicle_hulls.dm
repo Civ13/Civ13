@@ -14,6 +14,7 @@
 
 // list(weight, armour, health) against steel for a hull material, or null
 // for steel and anything unknown.
+/// Returns the stat multipliers of the named hull material.
 /proc/vehicle_hull_stats(hull)
 	switch (hull)
 		if ("aluminium")
@@ -76,6 +77,7 @@
 // A works model's cost in hull: the frame and body steel becomes four
 // fifths as much aluminium, in a multiple of 4 (one quarter per piece); the
 // engine and gun stay steel.
+/// Returns the cost list for the hull, converting steel to aluminium when needed.
 /proc/works_hull_cost(list/cost, gun, hull)
 	if (hull != "aluminium" || cost["aluminium"])
 		return cost

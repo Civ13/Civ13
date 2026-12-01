@@ -28,6 +28,7 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 
 //This proc sends the asset to the client, but only if it needs it.
 //This proc blocks(sleeps) unless verify is set to false
+/// Sends the named cached asset to client, once, optionally verifying the transfer. Returns TRUE if it sent.
 /proc/send_asset(var/client/client, var/asset_name, var/verify = TRUE)
 	if(!istype(client))
 		if(ismob(client))
@@ -75,6 +76,7 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 	return TRUE
 
 //This proc blocks(sleeps) unless verify is set to false
+/// Sends every asset named in asset_list to client, skipping ones already sent.
 /proc/send_asset_list(var/client/client, var/list/asset_list, var/verify = TRUE)
 	if (!istype(client))
 		if (ismob(client))
@@ -125,6 +127,7 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 
 //This proc will download the files without clogging up the browse() queue, used for passively sending files on connection start.
 //The proc calls procs that sleep for long times.
+/// Sends files to client one at a time, optionally registering each as an asset.
 /proc/getFilesSlow(var/client/client, var/list/files, var/register_asset = TRUE)
 	var/concurrent_tracker = 1
 	for (var/file in files)
@@ -142,6 +145,7 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 
 //This proc "registers" an asset, it adds it to the cache for further use, you cannot touch it from this point on or you'll fuck things up.
 //if it's an icon or something be careful, you'll have to copy it before further use.
+/// Adds asset to the asset cache under asset_name.
 /proc/register_asset(var/asset_name, var/asset)
 	asset_cache.cache[asset_name] = asset
 
@@ -151,6 +155,7 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 /var/global/list/asset_datums = list()
 
 //get a assetdatum or make a new one
+/// Returns the asset datum of the given type, creating and registering it on first use.
 /proc/get_asset_datum(var/type)
 	if (!(type in asset_datums))
 		var/datum/asset/A = new type()
@@ -162,9 +167,11 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 /datum/asset/New()
 	asset_datums[type] = src
 
+/// Registers this asset's files in the cache. Overridden by subtypes.
 /datum/asset/proc/register()
 	return
 
+/// Sends this asset's files to client. Overridden by subtypes.
 /datum/asset/proc/send(client)
 	return
 
@@ -230,6 +237,7 @@ var/decl/asset_cache/asset_cache = new()
 	cache = new
 
 
+/// Roundstart hook: registers all asset datums and sends them to connected clients.
 /hook/roundstart/proc/send_assets()
 	for (var/type in typesof(/datum/asset) - list(/datum/asset, /datum/asset/simple))
 		var/datum/asset/A = new type()
@@ -257,12 +265,14 @@ var/global/civ13_tgui_assets_version = ""
 // reconnects to an updated world keeps its browser's memory of the old files
 // by name, so plain names gave it the old bundle against new data: a blank
 // window until the game was restarted.
+/// Returns an asset file name with version inserted before the extension, or name unchanged without a version.
 /proc/civ13_tgui_versioned_name(name, version)
 	if (!version)
 		return name
 	var/dot = findlasttext(name, ".")
 	return dot ? "[copytext(name, 1, dot)].[version][copytext(name, dot)]" : "[name].[version]"
 
+/// Returns the current version tag of the TGUI assets, registering them if needed.
 /proc/civ13_tgui_version()
 	get_asset_datum(/datum/asset/simple/civ13_tgui)
 	return civ13_tgui_assets_version

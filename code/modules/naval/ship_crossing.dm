@@ -60,6 +60,7 @@
 // ---------------------------------------------------------------- where
 
 // TRUE when one of the hull's tiles lies within SEA_CROSSING_EDGE of the map edge.
+/// Returns TRUE when any tile of the hull is near a map edge.
 /datum/craft_body/built/proc/at_map_edge()
 	for (var/turf/T in cells())
 		if (T.x <= SEA_CROSSING_EDGE || T.y <= SEA_CROSSING_EDGE || T.x > world.maxx - SEA_CROSSING_EDGE || T.y > world.maxy - SEA_CROSSING_EDGE)
@@ -67,6 +68,7 @@
 	return FALSE
 
 // "Name" = region id of every land a ship can cross to from here, now.
+/// Returns the list of places a ship can cross the sea to from here.
 /proc/sea_crossing_destinations()
 	. = list()
 	if (!shard_group || !shard_group.enabled)
@@ -88,6 +90,7 @@
 
 // The sides of the map a ship arrives on: the coasts facing the continent
 // she sailed from (sea_lanes.dm), a land's coasts, then the rest.
+/// Returns the list of map sides from which a crossing may leave or arrive, including the land's coast.
 /proc/sea_crossing_sides(from = null)
 	. = sea_lane_sides(from)
 	var/list/land = expedition_land()
@@ -100,6 +103,7 @@
 		if (!(d in .))
 			. += d
 
+/// Returns the direction for a side letter N, S, E or W, or null.
 /proc/text2dir_side(side)
 	switch (side)
 		if ("N") return NORTH
@@ -109,6 +113,7 @@
 	return null
 
 // A tile a ship can be built on: deep water with nothing standing in it.
+/// Returns TRUE when turf T is free deep water a ship can arrive on.
 /proc/sea_crossing_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water/deep))
 		return FALSE
@@ -126,6 +131,7 @@
 // hold: offsets of her hold, which must also find rock or deep water free on
 // the level below (sea_crossing_hold_ground). upper: offsets of her upper
 // deck, which must find open air free on the building level above.
+/// Returns TRUE when a hull with the given offsets fits on water at x, y, z, with optional hold and upper tiles.
 /proc/sea_crossing_fits(list/offsets, x, y, z, list/hold = null, list/upper = null)
 	var/list/mine = list()
 	for (var/list/O in offsets)
@@ -165,6 +171,7 @@
 	return TRUE
 
 // The offsets of a record's hold tiles, or an empty list.
+/// Returns the hold tile offsets from a ship record R.
 /proc/sea_crossing_hold_offsets(list/R)
 	. = list()
 	if (islist(R) && islist(R["hold"]))
@@ -173,6 +180,7 @@
 
 // The offsets of a record's upper deck tiles, then of her second deck above
 // as list(x, y, 2), or an empty list.
+/// Returns the upper deck tile offsets from a ship record R.
 /proc/sea_crossing_upper_offsets(list/R)
 	. = list()
 	if (islist(R) && islist(R["upper"]))
@@ -184,6 +192,7 @@
 
 // Where a ship with these offsets is built: off the first side in sides that
 // has room, as near the edge as she fits. Returns a turf for her pivot, or null.
+/// Finds an anchorage on the given sides for a hull with the given offsets, or null.
 /proc/sea_crossing_anchorage(list/offsets, list/sides, list/hold = null, list/upper = null)
 	var/list/B = list(0, 0, 0, 0)
 	for (var/list/O in offsets)
@@ -225,37 +234,47 @@
 
 // What an item on her deck or in a chest records, list(kind, amount), or null
 // when it cannot cross. Anything a traveller could carry can (region_travel_gear.dm).
+/// Returns the saved travel entry for item I.
 /proc/sea_crossing_item_entry(obj/item/I)
 	return region_travel_worn_entry(I)
 
+/// Returns TRUE when path is a closet type that may cross, excluding body bags.
 /proc/sea_crossing_closet_ok(path)
 	return ispath(path, /obj/structure/closet) && !ispath(path, /obj/structure/closet/body_bag)
 
+/// Returns TRUE when path is a cover type that may cross, excluding boarding ropes.
 /proc/sea_crossing_cover_ok(path)
 	return ispath(path, /obj/covers) && !ispath(path, /obj/covers/repairedfloor/rope/boarding)
 
+/// Returns TRUE when path is a roof type.
 /proc/sea_crossing_roof_ok(path)
 	return ispath(path, /obj/roof)
 
+/// Returns TRUE when path is a sail type.
 /proc/sea_crossing_sail_ok(path)
 	return ispath(path, /obj/structure/vehicleparts/movement/sail)
 
+/// Returns TRUE when path is a rowing bench type.
 /proc/sea_crossing_bench_ok(path)
 	return ispath(path, /obj/structure/bed/chair/wood/rowing_bench)
 
 // Her gunwales, bulwarks and any other built railing cross as part of her
 // hull, not as cargo (hull_sides.dm).
+/// Returns TRUE when path is a built railing type.
 /proc/sea_crossing_rail_ok(path)
 	return ispath(path, /obj/structure/railing/built)
 
 // Her belt armour is part of her hull, not cargo (hull_armour.dm).
+/// Returns TRUE when path is a hull armour type.
 /proc/sea_crossing_armour_ok(path)
 	return ispath(path, /obj/structure/hull_armour)
 
+/// Returns TRUE when path is a tiller type.
 /proc/sea_crossing_helm_ok(path)
 	return ispath(path, /obj/structure/hull_tiller)
 
 // Ladders that cross with her, rebuilt in pairs between her deck and hold.
+/// Returns TRUE when path is a ladder type that may cross.
 /proc/sea_crossing_ladder_ok(path)
 	return path in list(/obj/structure/multiz/ladder, /obj/structure/multiz/ladder/up, /obj/structure/multiz/ladder/placed, /obj/structure/multiz/ladder/up/placed)
 
@@ -263,6 +282,7 @@
 // or a text reason. Writes nothing. Her hold (hull_hold.dm) packs as
 // record["hold"], tile by tile like her deck, and her upper deck (the upper
 // faces of the roofs over her deck, built_body.dm) as record["upper"].
+/// Packs the ship at the tiller into a record for crossing, or returns a refusal text.
 /proc/sea_crossing_pack(obj/structure/hull_tiller/tiller)
 	var/datum/craft/C = tiller.craft
 	var/datum/craft_body/built/B = C ? C.body : null
@@ -340,6 +360,7 @@
 // S holds what the whole packing gathers (see sea_crossing_pack). below: for
 // a tile of her upper deck, the deck tile under it, whose roof the floor here
 // is the upper face of.
+/// Packs the contents of tile T into entries for the crossing record, noting crew and refused items in S.
 /proc/sea_crossing_pack_tile(turf/T, obj/structure/hull_tiller/tiller, list/S, turf/below = null, turf/carried_above = null)
 	var/list/entries = list()
 	var/list/crew = S["crew"]
@@ -469,6 +490,7 @@
 // Points an arrow over each thing that stops a crossing, for a few seconds,
 // as a player points (Point To). At most once every few seconds per tile.
 var/global/list/sea_crossing_marked = list()
+/// Briefly marks each blocking object on deck so the crew can find what cannot cross.
 /proc/sea_crossing_mark(list/blocking)
 	for (var/atom/movable/M in blocking)
 		var/turf/T = get_turf(M)
@@ -489,6 +511,7 @@ var/global/list/sea_crossing_marked = list()
 // bind long before this budget does: a 200-tile battleship with a full hold,
 // turrets, racks and crates fills about an eighth of it
 // (tests/naval_carrier/passage_probe.dm), so a record never needs splitting.
+/// Returns how full the crossing record would be as a percent, or a refusal text.
 /proc/sea_crossing_load(obj/structure/hull_tiller/tiller)
 	var/list/packed = sea_crossing_pack(tiller)
 	if (istext(packed))
@@ -496,6 +519,7 @@ var/global/list/sea_crossing_marked = list()
 	return round(100 * length(json_encode(packed["record"])) / SEA_CROSSING_RECORD_MAX)
 
 // TRUE when a record could be built: types, numbers and items all as packing makes them.
+/// Returns TRUE when R is a valid saved ship record.
 /proc/sea_crossing_record_ok(list/R)
 	if (!islist(R) || R["v"] != 1 || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
 		return FALSE
@@ -568,6 +592,7 @@ var/global/list/sea_crossing_marked = list()
 
 // Version 1 ledgers used only scalar fields. The only nested field is the
 // compartment water map, keyed by a one-based index in the wire deck order.
+/// Returns TRUE when the saved water ledger is valid for a hull of tile_count tiles.
 /proc/sea_crossing_ledger_ok(list/ledger, tile_count)
 	if (!islist(ledger) || ledger.len > 16)
 		return FALSE
@@ -600,6 +625,7 @@ var/global/list/sea_crossing_marked = list()
 // structures, and whether the pivot was seen: list(items, cargo, pivot).
 // floored: every tile has a floor; a tile of her upper deck may be only the
 // top of a ladder.
+/// Validates the tile entries of a ship record and returns counts, or null when invalid.
 /proc/sea_crossing_tiles_ok(list/tiles, list/counts, floored = TRUE)
 	var/list/seen = list()
 	var/has_pivot = FALSE
@@ -684,6 +710,7 @@ var/global/list/sea_crossing_marked = list()
 // Her hold is hollowed out under her deck where the ground below takes it
 // (rock or deep water); where it does not, what the hold carried is stowed on
 // the deck above instead and only its floor is lost.
+/// Rebuilds a ship from record R around pivot, returning its tiller or null on failure.
 /proc/sea_crossing_build(list/R, turf/pivot, voyage = null, skip_mobs = FALSE)
 	if (!sea_crossing_record_ok(R) || !istype(pivot))
 		return null
@@ -838,6 +865,7 @@ var/global/list/sea_crossing_marked = list()
 
 // Ground under her deck that can take her hold as she is built: rock or
 // deep water with nothing standing in it (hull_hold.dm).
+/// Returns TRUE when hold ground at L can be closed over, with nothing on it that needs the hold.
 /proc/sea_crossing_hold_ground(turf/L)
 	if (!L || !hull_hold_ground(L))
 		return FALSE
@@ -848,6 +876,7 @@ var/global/list/sea_crossing_marked = list()
 
 // Builds one deck entry E at T. in_hold: T is a tile of her hold, and a floor
 // hollows it first. Returns what was made, or null.
+/// Builds the object or mob for one saved entry E on turf T and returns it.
 /proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE)
 	var/path = E[1] == "i" ? null : text2path(E[2])
 	switch (E[1])
@@ -927,6 +956,7 @@ var/global/list/sea_crossing_marked = list()
 
 // Everything a record holds, put down at T when no ship can be built: her
 // floors and masts are lost, nothing carried is, the animals and dead included.
+/// Leaves a ship's wreck and cargo at T when it cannot be brought in.
 /proc/sea_crossing_wreck(list/R, turf/T, skip_mobs = FALSE)
 	if (!islist(R) || !istype(T))
 		return
@@ -954,6 +984,7 @@ var/global/list/sea_crossing_marked = list()
 // animals and dead she packed go too (her living crew are never on deck then).
 // hold: they wait inside it instead, until the crossing is known to have gone
 // (sea_crossing_cargo_gone) or failed; returns them, each with the turf it left.
+/// Removes the ship's deck, hold and contents when it crosses. Returns the list of parked objects.
 /proc/sea_crossing_strip(obj/structure/hull_tiller/tiller, cargo = FALSE, atom/movable/hold = null)
 	var/list/parked = list()
 	var/datum/craft_body/built/B = tiller.body()
@@ -1010,6 +1041,7 @@ var/global/list/sea_crossing_marked = list()
 // Deletes what structure M holds before M itself goes: it crossed in M's
 // record, and many structures put their contents down as they are deleted,
 // which would leave a second copy behind. A creature inside is put out at T.
+/// Empties M onto T, moving mobs out and deleting other contents.
 /proc/sea_crossing_empty(atom/movable/M, turf/T)
 	for (var/atom/movable/inside in M)
 		if (ismob(inside))
@@ -1019,6 +1051,7 @@ var/global/list/sea_crossing_marked = list()
 
 // An animal or body that crossed is removed from here. A player still in
 // their dead body watches it go as a ghost.
+/// Removes mob L from the world when it crosses as cargo, ghosting any client.
 /proc/sea_crossing_cargo_gone(mob/living/L)
 	if (QDELETED(L))
 		return
@@ -1027,6 +1060,7 @@ var/global/list/sea_crossing_marked = list()
 	qdel(L)
 
 // TRUE for a deck entry that rebuilds a creature: a body, or an animal's record.
+/// Returns TRUE when entry E is a body or generic mob.
 /proc/sea_crossing_entry_mob(list/E)
 	if (E[1] == "b")
 		return TRUE
@@ -1036,6 +1070,7 @@ var/global/list/sea_crossing_marked = list()
 	return R && ispath(text2path(R["t"]), /mob)
 
 // TRUE for a mob a crossing packed as cargo: an animal nobody plays, or a body.
+/// Returns TRUE when M is a mob that may cross as cargo: a clientless animal or a dead human.
 /proc/sea_crossing_packed_mob(atom/movable/M)
 	if (!ismob(M) || region_travel_ignorable(M))
 		return FALSE
@@ -1457,6 +1492,7 @@ var/global/list/sea_crossing_marked = list()
 // ---------------------------------------------------------------- arriving
 
 // TRUE when a travel payload's crossing fields are absent or well formed.
+/// Returns TRUE when crossing payload P is well formed.
 /proc/sea_crossing_payload_ok(list/P)
 	if (isnull(P["voyage"]))
 		return isnull(P["ship"])
@@ -1467,6 +1503,7 @@ var/global/list/sea_crossing_marked = list()
 // Ships built from a crossing this round, so their crew find them.
 var/global/list/sea_crossing_tillers = list()
 
+/// Returns the tiller of the ship on the given voyage, or null.
 /proc/sea_crossing_ship(voyage)
 	for (var/obj/structure/hull_tiller/T in sea_crossing_tillers.Copy())
 		if (QDELETED(T))
@@ -1477,6 +1514,7 @@ var/global/list/sea_crossing_tillers = list()
 
 // Where an arriving (or refused) crew member of a crossing appears. The one
 // carrying the ship builds her first; the rest come aboard her.
+/// Returns the turf where the crossing described by P arrives, or null.
 /proc/sea_crossing_arrival_turf(list/P, incoming)
 	if (!islist(P) || !istext(P["voyage"]))
 		return null
@@ -1527,6 +1565,7 @@ var/global/list/sea_crossing_tillers = list()
 	var/list/deck = B ? B.cells() : list()
 	return deck.len ? pick(deck) : get_turf(tiller)
 
+/// Tells H how the crossing in P ended on arrival.
 /proc/sea_crossing_arrived(mob/living/human/H, list/P, incoming)
 	if (!istype(H) || !islist(P) || !istext(P["voyage"]))
 		return
@@ -1537,6 +1576,7 @@ var/global/list/sea_crossing_tillers = list()
 		to_chat(H, SPAN_WARNING("There was no water to bring her in. What she carried is ashore here."))
 
 // A departure replayed after a reload: the save still holds the ship that left.
+/// Handles H returning for a replayed crossing in P.
 /proc/sea_crossing_replayed(mob/living/human/H, list/P)
 	if (!istype(H) || !islist(P) || !islist(P["ship"]))
 		return

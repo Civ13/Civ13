@@ -37,6 +37,7 @@
 			if (prob(15))
 				crater()
 
+/// Marks the deck as cratered, changing its name and appearance. Does nothing if already cratered.
 /turf/floor/plating/carrier_deck/proc/crater(quiet = FALSE)
 	if (cratered)
 		return
@@ -46,6 +47,7 @@
 	if (!quiet)
 		visible_message(SPAN_DANGER("The deck plating buckles and tears open!"))
 
+/// Repairs a cratered deck, restoring its name and appearance.
 /turf/floor/plating/carrier_deck/proc/repair_crater()
 	if (!cratered)
 		return
@@ -163,6 +165,7 @@
 // with one blast door on the centreline. Two 4x4 elevator floors sit on the
 // port side of the hangar, under the flight deck elevators, each with its
 // lever on the tile aft of it.
+/// Returns the layout of the carrier hangar level.
 /proc/carrier_hangar_level()
 	var/datum/vessel_level/L = new
 	L.dz = -1
@@ -202,6 +205,7 @@
 // along the port side of the bow (u 35-38) with its lever aft of it, deck
 // lights stand along both edges, a ladder goes down to the hangar amidships
 // and another up to the island on the starboard side.
+/// Returns the layout of the carrier flight deck level.
 /proc/carrier_flight_deck_level()
 	var/datum/vessel_level/L = new
 	L.dz = 0
@@ -230,6 +234,7 @@
 // The island on the open-air level: a 5x3 superstructure on the starboard
 // side amidships with the helm, the radar set and two searchlights, reached
 // by the flight deck ladder.
+/// Returns the layout of the carrier island level.
 /proc/carrier_island_level()
 	var/datum/vessel_level/L = new
 	L.dz = 1
@@ -261,6 +266,7 @@
 
 // Lays a carrier down with its south-west corner at origin, bow to heading.
 // Returns the vessel, or null with the reason in the last vessel's refusal.
+/// Lays down a carrier at origin facing heading. Returns the carrier, or a list holding the refusal reason.
 /proc/carrier_lay_down(turf/origin, heading = EAST)
 	if (!origin)
 		return null

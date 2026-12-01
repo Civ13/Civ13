@@ -28,6 +28,7 @@
 /turf/wall/sub_hull/New(var/newloc)
 	..(newloc,"submarine hull")
 
+/// Reduces hull integrity by damage and breaches the hull when it reaches zero.
 /turf/wall/sub_hull/proc/apply_breach_damage(var/damage)
 	hull_integrity -= damage
 	if(hull_integrity <= 0 && !breached)
@@ -36,12 +37,14 @@
 		shoring_fails()
 
 // Change the water pouring through this breach onto the decks around it.
+/// Sets the water inflow of this breach to rate on the nearby decks.
 /turf/wall/sub_hull/proc/set_breach_inflow(var/rate)
 	for(var/turf/floor/sub_deck/D in range(1, src))
 		D.water_inflow_rate = max(0, D.water_inflow_rate - breach_inflow_rate + rate)
 	breach_inflow_rate = rate
 
 // A shoring kit cuts the breach to a seep.
+/// Shores up a breach, reducing its inflow.
 /turf/wall/sub_hull/proc/shore_breach()
 	if(!breached || shored) return
 	shored = TRUE
@@ -50,6 +53,7 @@
 	overlays -= image(icon='icons/obj/machines/submarine.dmi',icon_state="breach_glow")
 
 // The next hit knocks the shoring out.
+/// Makes the shoring give way, restoring the full breach inflow.
 /turf/wall/sub_hull/proc/shoring_fails()
 	if(!shored) return
 	shored = FALSE
@@ -58,6 +62,7 @@
 	playsound(src, 'sound/machines/submarine/hull_breach.ogg', 70, 1)
 	overlays += image(icon='icons/obj/machines/submarine.dmi',icon_state="breach_glow")
 
+/// Breaches this hull section, starting water inflow.
 /turf/wall/sub_hull/proc/breach_hull()
 	if(breached) return
 	breached = TRUE
@@ -74,6 +79,7 @@
 	overlays += image(icon='icons/turf/damage_overlays.dmi',icon_state=pick("damaged1","damaged2","damaged3"))
 	overlays += image(icon='icons/obj/machines/submarine.dmi',icon_state="breach_glow")
 
+/// Repairs a breach and stops its water inflow.
 /turf/wall/sub_hull/proc/repair_breach()
 	if(!breached) return
 	// Undo whatever this breach still pours onto the decks, shored or not.
@@ -131,6 +137,7 @@
 	sub_bulkheads |= src
 
 // A shoring kit wedges buckled seals shut without mending the steel.
+/// Shores the bulkhead seals so it holds water again.
 /turf/wall/sub_bulkhead/proc/shore_seals()
 	if(watertight || health <= 0) return
 	watertight = TRUE
@@ -163,6 +170,7 @@
 		return
 	..()
 
+/// Damages the bulkhead by damage, making it leak when its health runs out.
 /turf/wall/sub_bulkhead/proc/take_bulkhead_damage(var/damage)
 	health -= damage
 	if(health <= 0)
@@ -234,6 +242,7 @@
 // ============================================================
 
 // Add water to this tile (cm). Called by breaches, flooding, etc.
+/// Adds cm of water to this deck unless it is sealed.
 /turf/floor/sub_deck/proc/add_water(var/cm)
 	if(water_sealed) return
 	var/was_dry = water_depth < 1
@@ -243,11 +252,13 @@
 		playsound(src, 'sound/machines/submarine/flooding_start.ogg', 50, 1)
 
 // Remove water from this tile (cm). Called by bilge pumps, draining.
+/// Removes cm of water from this deck.
 /turf/floor/sub_deck/proc/remove_water(var/cm)
 	water_depth = max(0, water_depth - cm)
 	refresh_water_overlay()
 
 // Called each tick by the flooding controller - handles water spreading and drowning
+/// Runs one flooding tick for this deck, applying breach inflow and spreading water.
 /turf/floor/sub_deck/proc/flood_tick()
 	// 1. Apply inflow from breaches
 	if(water_inflow_rate > 0)
@@ -264,6 +275,7 @@
 	// shrinks the compartment's air pocket and inflow lets air escape.
 
 // Water flows to adjacent tiles with lower water depth
+/// Spreads water from this deck to neighbouring decks in the same compartment.
 /turf/floor/sub_deck/proc/spread_water()
 	if(water_depth <= 0) return
 	if(compartment_id == "") return  // No compartment = no spreading logic
@@ -292,6 +304,7 @@
 // Fire Spread System
 // ============================================================
 
+/// Runs one fire tick for this deck, burning down or being put out by water.
 /turf/floor/sub_deck/proc/fire_tick()
 	if(!fire_active) return
 
@@ -333,6 +346,7 @@
 			neighbor.ignite_deck_fire(rand(15, 30), fire_temperature)
 			break  // Only spread to one tile per tick
 
+/// Starts a fire on this deck for duration at the given temperature, unless it is already burning or too wet.
 /turf/floor/sub_deck/proc/ignite_deck_fire(var/duration = 20, var/temperature = 800)
 	if(fire_active) return  // Already burning
 	if(water_depth > 50) return  // Too much water
@@ -354,6 +368,7 @@
 	if(prob(30))
 		playsound(src, 'sound/machines/submarine/fire.ogg', 50, 1)
 
+/// Puts out the fire on this deck.
 /turf/floor/sub_deck/proc/extinguish_fire()
 	if(!fire_active) return
 	fire_active = FALSE
@@ -365,6 +380,7 @@
 		qdel(F)
 
 // Drowning damage to mobs standing on this tile
+/// Damages mobs drowning in water on this deck, at most once a second.
 /turf/floor/sub_deck/proc/apply_drowning_damage()
 	if(world.time - last_damage_tick < 10) return  // 1 second cooldown
 	last_damage_tick = world.time
@@ -393,6 +409,7 @@
 				to_chat(L, "<span class='notice'>Water sloshes around your boots.</span>")
 
 // Update the turf's visual appearance based on water depth
+/// Redraws the water overlay of this deck.
 /turf/floor/sub_deck/proc/refresh_water_overlay()
 	overlays.Cut()
 	icon_state = "steel_grid"
@@ -465,6 +482,7 @@
 // ============================================================
 
 // The compartment air this tile shares, or null outside any compartment.
+/// Returns the air ledger of this deck's compartment, or null.
 /turf/floor/sub_deck/proc/compartment_air()
 	var/datum/flooding_controller/F = flooding_owner || flooding_for(src)
 	if(!F)

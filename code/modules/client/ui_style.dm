@@ -6,6 +6,7 @@
 	"FoFStyle",
 	)
 
+/// Player verb: choose the user interface style. Only usable as a human.
 /client/verb/change_ui()
 	set name = "ChangeHUD"
 	set category = "OOC"
@@ -32,6 +33,7 @@
 	usr:regenerate_icons()
 
 
+/// Player verb: choose the mouse cursor.
 /client/verb/change_cursor()
 	set name = "Change Cursor"
 	set category = "OOC"

@@ -181,6 +181,7 @@
 		qdel(H)
 	return ..()
 
+/// Places a deck hatch beside the habitat node N if none is there.
 /proc/orbit_place_deck_hatch(obj/structure/habitat_core/node/N)
 	var/turf/T = locate(N.x + 1, N.y - 1, N.z)
 	if (T && !(locate(/obj/structure/deck_hatch) in T))
@@ -192,6 +193,7 @@
 // A station grows onto a plane it claims. A spacecraft (spacecraft.dm) grows
 // onto the plane linked there, or a berth plane lent to her, so building her
 // decks never spends a station's planes.
+/// Returns text explaining why a deck cannot be built through hatch H in direction by user, or null when it can.
 /proc/orbit_deck_refusal(obj/structure/deck_hatch/H, direction, mob/user)
 	if (!orbit_world())
 		return "Decks are only built in orbit."
@@ -226,6 +228,7 @@
 // Unfolds a node at the same spot on the deck in direction: the plane linked
 // there, or one claimed for the station (or lent to the ship) and linked.
 // Returns the new node, or null.
+/// Adds a deck above or below hatch H in direction, claiming a plane if needed. Returns the new deck, or null.
 /proc/orbit_add_deck(obj/structure/deck_hatch/H, direction)
 	var/obj/structure/chart_helm/orbit/ship = spacecraft_carrying(get_turf(H))
 	var/party = orbit_station_party(H.z)
@@ -252,6 +255,7 @@
 	log_game("Orbit [ship ? "spacecraft [ship.ship_name || ship.ship_id]" : "station: [party]"] added a deck [direction] (plane [level]) from plane [H.z].")
 	return made
 
+/// Asks user whether to build a new deck up or down through hatch H with kit K, and builds it.
 /proc/orbit_build_deck(obj/structure/deck_hatch/H, obj/item/habitat_kit/node/K, mob/user)
 	var/list/choices = list()
 	for (var/direction in list("up", "down"))

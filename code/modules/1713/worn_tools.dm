@@ -5,6 +5,7 @@
 
 // The worn things a person can reach into without unpacking: the belt slot item,
 // the hip slot item, and whatever hangs from the uniform, belt, coat and shoes.
+/// Returns the list of worn items that can hold tools: belt, ID and clothing accessories.
 /mob/living/human/proc/worn_tool_holders()
 	. = list()
 	for (var/obj/item/I in list(belt, wear_id))
@@ -15,6 +16,7 @@
 
 // The first worn thing of tool_type a free hand can reach: the other hand first,
 // then the worn holders above and what they carry (one level deep).
+/// Returns a tool of tool_type from the inactive hand or worn tool holders, or null.
 /mob/living/human/proc/reach_worn_tool(tool_type)
 	var/obj/item/held = get_inactive_hand()
 	if (istype(held, tool_type))
@@ -27,6 +29,7 @@
 				return I
 	return null
 
+/// Returns the items stored inside a worn tool holder such as a storage accessory or storage item.
 /proc/worn_tool_contents(obj/item/holder)
 	if (istype(holder, /obj/item/clothing/accessory/storage))
 		var/obj/item/clothing/accessory/storage/S = holder
@@ -82,6 +85,7 @@
 
 // Knives too big to hide in a boot or sleeve: farm and kitchen blades and
 // large fighting knives.
+/// Returns TRUE when W is a specialised knife that does not fit in a worn small knife holder.
 /proc/worn_fitting_refuses_knife(obj/item/W)
 	return is_type_in_list(W, list(
 		/obj/item/weapon/material/kitchen/utensil/knife/sickle,
@@ -117,6 +121,7 @@
 	playsound(user, 'sound/items/unholster_knife.ogg', 50, TRUE)
 	return TRUE
 
+/// Returns TRUE when W is a small utensil knife that a worn holder accepts.
 /proc/worn_small_knife(obj/item/W)
 	return is_tool(W, TOOL_KNIFE) && istype(W, /obj/item/weapon/material/kitchen/utensil) && !worn_fitting_refuses_knife(W)
 
@@ -199,6 +204,7 @@
 		return D
 	return null
 
+/// Returns TRUE when I is an unlit candle or smokable that can be lit.
 /proc/worn_lightable(obj/item/I)
 	if (istype(I, /obj/item/weapon/flame/candle))
 		var/obj/item/weapon/flame/candle/C = I
@@ -296,6 +302,7 @@
 
 // Sinew in a worn needle case, for the bone needle (stone_age_arms.dm). Only
 // the case is searched, so mending never eats leather from a belt pouch.
+/// Returns sinew thread from a worn needle case, or null if none is reachable.
 /mob/living/human/proc/needle_case_thread()
 	for (var/obj/item/holder in worn_tool_holders())
 		var/list/reachable = list(holder) + worn_tool_contents(holder) // a case may hang from a chatelaine
@@ -374,6 +381,7 @@
 	flammable = FALSE
 	value = 2
 
+/// Returns TRUE when I is a material weapon with a sharp or edged blade that can be honed.
 /proc/honable_blade(obj/item/I)
 	return istype(I, /obj/item/weapon/material) && (I.sharp || I.edge)
 

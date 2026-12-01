@@ -65,6 +65,7 @@
 	return ..()
 
 // Moves the towed vehicle still owes the tug.
+/// Returns how many moves the towed vehicle still owes to catch up with the tug.
 /datum/vehicle_tow/proc/owed()
 	. = -gap
 	for (var/act in queue)
@@ -72,6 +73,7 @@
 			.++
 
 // Lets the line go. With give_rope the rope lands beside the towed vehicle.
+/// Ends the tow, with an optional message and optionally giving the rope back.
 /datum/vehicle_tow/proc/part(reason = null, give_rope = FALSE)
 	var/obj/structure/vehicleparts/axis/B = towed
 	var/turf/T = B ? get_turf(B) : null
@@ -82,6 +84,7 @@
 	qdel(src)
 
 // Why the towed vehicle cannot roll one tile forward, or null.
+/// Returns TRUE when the towed vehicle is blocked ahead.
 /datum/vehicle_tow/proc/blocked_ahead()
 	var/obj/structure/vehicleparts/axis/B = towed
 	B.add_transporting(FALSE)
@@ -123,6 +126,7 @@
 
 // The towed vehicle does what it has reached in the queue: any turns that
 // come first, then one roll forward for each tile it has fallen behind.
+/// Makes the towed vehicle follow the tug's queued moves. Returns FALSE when the tow ended.
 /datum/vehicle_tow/proc/follow()
 	var/obj/structure/vehicleparts/axis/B = towed
 	if (!tug || !B || QDELETED(tug) || QDELETED(B))
@@ -158,10 +162,12 @@
 		return FALSE
 	return TRUE
 
+/// Queues a move after the tug moved and lets the tow follow.
 /datum/vehicle_tow/proc/tug_moved()
 	queue += TOW_MOVE
 	return follow()
 
+/// Queues a turn to tdir after the tug turned and lets the tow follow.
 /datum/vehicle_tow/proc/tug_turned(tdir)
 	queue += tdir
 	return follow()
@@ -199,6 +205,7 @@
 
 // ---- Hitching ----
 
+/// Returns TRUE when A is an aircraft that is airborne.
 /proc/vehicle_tow_airborne(obj/structure/vehicleparts/axis/A)
 	var/obj/structure/vehicleparts/axis/aircraft/P = A
 	return istype(P) && P.airborne()

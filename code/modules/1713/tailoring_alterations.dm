@@ -12,6 +12,7 @@
 
 // Menu labels mapped to their full colour indices. Body and panels are
 // always drawn; an optional piece only draws when its selected state exists.
+/// Returns the dye slots that are visible for the pieces of a tailored garment.
 /proc/tailoring_alteration_dye_slots(body_id, pieces_text)
 	var/list/visible = list()
 	var/list/body = tailoring_body(body_id)
@@ -28,6 +29,7 @@
 	return visible
 
 // Keep the stored colour of any piece the altered garment will not draw.
+/// Returns the colours a tailoring alteration would give the garment, limited to its visible dye slots.
 /proc/tailoring_alteration_colors(body_id, old_colors, new_colors, new_pieces)
 	var/list/colors = tailoring_colors(body_id, old_colors)
 	var/list/proposed = tailoring_colors(body_id, new_colors)
@@ -39,6 +41,7 @@
 
 // How many parts differ: each changed dye visible in the new design and
 // each swapped piece counts once.
+/// Returns which colours and pieces would change when altering a tailored garment from old to new.
 /proc/tailoring_alteration_changes(body_id, old_colors, old_pieces, new_colors, new_pieces)
 	var/list/before = tailoring_colors(body_id, old_colors)
 	var/list/after = tailoring_colors(body_id, new_colors)
@@ -58,11 +61,13 @@
 	return changes
 
 // What a design covers as a number: a body that leaves cover to its item has none.
+/// Returns the coverage of a tailored garment design, or 0 if it has none.
 /proc/tailoring_alteration_covers(body_id, pieces_text)
 	var/covers = tailoring_design_covers(body_id, pieces_text)
 	return covers ? covers : 0
 
 // Why this change is more than a minor alteration, or null when it is one.
+/// Returns a message explaining why H cannot alter garment G to the new colours and pieces, or null if they can.
 /proc/tailoring_alteration_problem(mob/living/human/H, obj/item/clothing/G, new_colors, new_pieces)
 	var/list/body = istype(G) ? tailoring_body(G.design_body) : null
 	if (!body || !tailoring_design_valid(G.design_body, G.design_colors, G.design_pieces))

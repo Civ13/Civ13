@@ -2,6 +2,7 @@
 // (docs/agent-control.md#doors), so it can tell a door it can walk through
 // from one that is locked, barred or braced, and which side it is on.
 
+/// Returns a list describing door D for agents: kind, open state, passability for M and lock info.
 /proc/agent_door_row(obj/structure/simple_door/D, mob/M)
 	. = list()
 	.["kind"] = D.is_trapdoor() ? "trapdoor" : (D.is_window_door() ? "window" : "door")

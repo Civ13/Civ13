@@ -33,6 +33,7 @@ var/global/list/civ_relay_peer_links = list()
 // Envelopes waiting for the radio process to post them to the agent.
 var/global/list/civ_relay_outbound_queue = list()
 
+/// Returns TRUE when value is a valid relay network key.
 /proc/civ_relay_key_valid(value)
 	return shard_id_valid(value) && length(value) <= CIV_RELAY_KEY_LIMIT
 
@@ -203,6 +204,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 // Called once a second by the civ_telecom process. Wear only accrues while
 // the world has players, so a sleeping or empty world never catches up.
+/// Periodic tick that wears down relay masts according to the weather over each.
 /proc/civ_relay_tick()
 	if (!length(clients))
 		return
@@ -219,6 +221,7 @@ var/global/list/civ_relay_outbound_queue = list()
 				amount = CIV_RELAY_WEAR_EXTREME
 		R.wear(amount)
 
+/// Returns the list of relay masts that are currently on the air.
 /proc/civ_relay_on_air_list()
 	. = list()
 	for (var/obj/structure/telecom/relay/R in civ_telecom_devices)
@@ -228,6 +231,7 @@ var/global/list/civ_relay_outbound_queue = list()
 // -- sending ----------------------------------------------------------------
 
 // Called by every radio broadcast(). One envelope per distinct key on the air.
+/// Sends a message spoken by speaker on freq out through the on-air relays to other regions.
 /proc/civ_relay_outbound(freq, mob/living/human/speaker, message, verbage = "says")
 	if (!transfer_bridge.enabled() || !istype(speaker) || !istext(message) || !length(message))
 		return
@@ -270,6 +274,7 @@ var/global/list/civ_relay_outbound_queue = list()
 // /radio/send_batch. Returns how many the agent accepted (0 when it cannot be
 // reached). Not used by the radio process yet, which sends one per request;
 // switch to it when relay traffic makes the per-message round trips matter.
+/// Sends a batch of radio envelopes to the relay service. Returns the number accepted.
 /proc/civ_relay_send_batch(list/envelopes)
 	if (!transfer_bridge.enabled() || !length(envelopes))
 		return 0
@@ -293,6 +298,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	var/relay = ""
 	var/datum/language/language = null
 
+/// Returns the language datum with the given name, or null.
 /proc/civ_relay_language(language_name)
 	if (!istext(language_name) || language_name == "-")
 		return null
@@ -302,6 +308,7 @@ var/global/list/civ_relay_outbound_queue = list()
 			return L
 	return null
 
+/// Returns TRUE when the radio is tuned to freq, including multifrequency radios.
 /proc/civ_relay_frequency_matches(obj/radio, freq)
 	var/radio_freq
 	var/list/multi
@@ -321,6 +328,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 // Every conscious human with a receiver on the frequency hears the relayed
 // line through it; the same scan as global_broadcast(), one hearing per hearer.
+/// Plays a relayed radio message to every listener near a receiving radio tuned to freq.
 /proc/civ_relay_rebroadcast(freq, datum/remote_speaker/speaker, message, verbage, obj/structure/telecom/relay/origin)
 	var/list/tried = list()
 	for (var/mob/living/human/hearer in human_mob_list)
@@ -362,6 +370,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (origin)
 		rusty_bolt_reradiate(origin, message, speaker.language)
 
+/// Shows a relayed radio message to this mob, handling sleep, deafness and language.
 /mob/proc/hear_relayed_radio(message, verbage, datum/remote_speaker/speaker, obj/destination)
 	if (!client || !message || !speaker)
 		return
@@ -386,6 +395,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 // One arrival from the agent's inbox: checked field by field, then heard
 // through every relay here that shares its key.
+/// Validates an incoming relayed radio envelope and rebroadcasts it. Returns TRUE if accepted.
 /proc/civ_relay_receive(list/envelope)
 	if (!islist(envelope))
 		return FALSE
@@ -504,6 +514,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
 			civ_relay_peer_links = answer["result"]["peers"]
 
+/// Fetches waiting messages for the given channels from the relay service and hands them on.
 /process/civ_radio_relay/proc/poll_message_inboxes(list/channels)
 	if (world.time >= legacy_inbox_until)
 		var/list/http_meta = list()
@@ -523,6 +534,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		if (islist(answer) && answer["ok"] && islist(answer["result"]))
 			take_message_inbox(channel, answer["result"]["envelopes"])
 
+/// Passes the envelopes received for a message channel to the matching handler.
 /process/civ_radio_relay/proc/take_message_inbox(channel, list/envelopes)
 	if (!islist(envelopes))
 		return
@@ -536,6 +548,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		if ("radio")
 			return take_radio_inbox(envelopes)
 
+/// Processes up to 50 received radio envelopes.
 /process/civ_radio_relay/proc/take_radio_inbox(list/envelopes)
 	var/count = 0
 	for (var/list/envelope in envelopes)
@@ -550,6 +563,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 // Game log (RADIO) and a bounded ring that admins read with view variables
 // and agents read with the logs action (kind "radio").
+/// Adds a line to the radio relay log and the game log, trimming the log to its limit.
 /proc/civ_relay_log_line(direction, text)
 	var/line = "[direction] [text]"
 	game_log("RADIO", line)

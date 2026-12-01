@@ -10,6 +10,7 @@
 
 // Player text: no control characters except line breaks, no carriage returns,
 // trimmed and capped. multiline FALSE turns line breaks into spaces (titles).
+/// Returns text stripped of control characters and cut to max_length, keeping newlines only when multiline.
 /proc/bug_report_clean(text, max_length = BUG_REPORT_TEXT_MAX, multiline = TRUE)
 	if (!istext(text))
 		return ""
@@ -41,6 +42,7 @@
 
 // Player text goes into a fenced block, so links, @mentions, #references and markup
 // stay inert. A player cannot close the fence early.
+/// Returns text made safe to place inside a code fence, with a placeholder when empty.
 /proc/bug_report_fence(text)
 	text = replacetext(text, "```", "'''")
 	if (!length(text))
@@ -48,6 +50,7 @@
 	return "```text\n[text]\n```"
 
 // One table cell: one line, no pipes, backticks or markup that could break the table.
+/// Returns value cleaned to a single line with markdown and table characters replaced by spaces.
 /proc/bug_report_cell(value)
 	var/text = bug_report_clean("[value]", BUG_REPORT_CONTEXT_MAX, FALSE)
 	for (var/bad in list("|", "`", "<", ">", "\[", "]", "*", "_", "@"))
@@ -56,17 +59,20 @@
 
 // The staff Discord line for a new report (CivilizationBot's admin channel). Player text
 // goes through bug_report_cell, so it cannot @mention, link or break the markup.
+/// Returns the Discord log line announcing a new bug report.
 /proc/bug_report_discord_line(stamp, map_id, id, who, title, screenshot)
 	return "__**\[[stamp]] ([length("[map_id]") ? map_id : "NULL"]) BUG REPORT #[id]:**__ **[bug_report_cell(who)]** [bug_report_cell(title)][screenshot ? " (with a screenshot)" : ""] - review it in game with Admin > Bug Reports."
 
 // The issue title as filed: one line, capped, with a marker so in-game reports are easy
 // to find on GitHub.
+/// Returns the cleaned GitHub issue title for a bug report title.
 /proc/bug_report_issue_title(title)
 	title = bug_report_clean(title, BUG_REPORT_TITLE_MAX, FALSE)
 	return "\[In-game] [length(title) ? title : "Bug report"]"
 
 // context is an ordered list of label -> value (Server, Map, Round, ...). screenshot is the
 // uploaded picture's address, "server" when the picture stayed on the game server, or null.
+/// Returns the GitHub issue body text built from a bug report's fields, context and admin note.
 /proc/bug_report_issue_body(reporter, what, steps, expected, list/context, admin_note, screenshot)
 	var/list/lines = list()
 	lines += "Reported in game by **[bug_report_cell(reporter)]** with Help > Report bug, and approved by a game admin."
@@ -102,6 +108,7 @@
 	return jointext(lines, "\n")
 
 // Owner/name with GitHub's allowed characters only.
+/// Returns TRUE when repo looks like a valid owner/name GitHub repository.
 /proc/bug_report_repo_valid(repo)
 	if (!istext(repo) || length(repo) < 3 || length(repo) > 100)
 		return FALSE
@@ -119,6 +126,7 @@
 // The fallback when the server has no token: a link that opens GitHub's new-issue form
 // filled in, for the admin to submit with their own account. The body is cut to keep
 // the link short enough for GitHub.
+/// Returns a GitHub new-issue link prefilled with title, body and labels, or null when too long or invalid.
 /proc/bug_report_prefill_url(repo, title, body, labels)
 	if (!bug_report_repo_valid(repo))
 		return null
@@ -131,6 +139,7 @@
 
 // An uploaded screenshot's address: raw.githubusercontent.com, plain path characters only, so
 // it cannot break out of the Markdown image.
+/// Returns TRUE when url is an acceptable screenshot link.
 /proc/bug_report_screenshot_url_valid(url)
 	var/prefix = "https://raw.githubusercontent.com/"
 	if (!istext(url) || length(url) > 300 || findtext(url, prefix) != 1 || length(url) <= length(prefix))
@@ -142,6 +151,7 @@
 	return !findtext(url, "..")
 
 // A kept screenshot's file name: "<report id>.png".
+/// Returns TRUE when name is an acceptable screenshot file name.
 /proc/bug_report_screenshot_name_valid(name)
 	if (!istext(name) || length(name) < 5 || length(name) > 16 || copytext(name, -4) != ".png")
 		return FALSE
@@ -154,6 +164,7 @@
 // A token from config lines ("BUG_REPORT_GITHUB_TOKEN value", or the setting named by name).
 // The last setting wins, "#BUG_REPORT_GITHUB_TOKEN" lines are comments. Only plain token
 // characters count.
+/// Returns the credential value found in config lines under the given setting name, or null.
 /proc/bug_report_token_from_lines(list/lines, name = "bug_report_github_token")
 	. = null
 	for (var/raw in lines)
@@ -165,6 +176,7 @@
 		if (bug_report_token_valid(value))
 			. = value
 
+/// Returns TRUE when value has the shape of a usable credential.
 /proc/bug_report_token_valid(value)
 	if (!istext(value) || length(value) < 20 || length(value) > 255)
 		return FALSE
@@ -175,6 +187,7 @@
 	return TRUE
 
 // Comma separated labels from config, each cleaned to plain words.
+/// Returns the list of issue labels parsed from text.
 /proc/bug_report_labels(text)
 	. = list()
 	if (!istext(text))

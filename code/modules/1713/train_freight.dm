@@ -20,14 +20,17 @@
 	var/bulk_fill = 0 // 0 empty, 1 part loaded, 2 full: what each section shows
 
 // What travels in bulk: ore, coal and sand by the stack.
+/// Returns TRUE when ore stack S is non-radioactive bulk that can be carried in a freight car.
 /proc/train_bulk_item(obj/item/stack/ore/S)
 	return istype(S) && !S.radioactive && S.amount > 0
 
+/// Returns the name of the bulk item at path, or bulk if unknown.
 /proc/train_bulk_name(path)
 	var/obj/item/stack/S = text2path("[path]")
 	return S ? initial(S.name) : "bulk"
 
 // How a load looks from above: "coal", "sand" or "ore".
+/// Returns the tone used to show the bulk cargo at path.
 /proc/train_bulk_tone(path)
 	var/kind = text2path("[path]")
 	if (ispath(kind, /obj/item/stack/ore/coal) || ispath(kind, /obj/item/stack/ore/charcoal))
@@ -37,6 +40,7 @@
 	return "ore"
 
 // Puts `units` of a bulk kind on the ground at where, in stacks.
+/// Spills units of the bulk item at path onto the turfs in where. Returns the number spilled.
 /proc/train_bulk_spill(path, units, list/where)
 	var/kind = text2path("[path]")
 	if (!ispath(kind, /obj/item/stack) || units <= 0 || !where || !where.len)

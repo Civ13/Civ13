@@ -1,17 +1,20 @@
 // Startup observation only. Default-off; never authorizes recovery or server control.
 var/global/datum/game_ready_startup/game_ready_startup = new
 
+/// Returns TRUE when value is non-empty text within maximum length using only letters, digits, underscore and hyphen.
 /proc/game_ready_identifier(value, maximum)
 	if(!istext(value) || !length(value) || length(value) > maximum) return FALSE
 	for(var/i = 1, i <= length(value), i++)
 		if(!findtextEx("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-", copytext(value, i, i+1))) return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a valid lowercase server name.
 /proc/game_ready_server(value)
 	if(!game_ready_identifier(value, 32)) return FALSE
 	if(lowertext(value) != value || findtextEx(value, "-")) return FALSE
 	return TRUE
 
+/// Returns TRUE when value is a 32 character lowercase hex string.
 /proc/game_ready_hex(value)
 	if(!istext(value) || length(value) != 32) return FALSE
 	for(var/i = 1, i <= 32, i++)
@@ -197,6 +200,7 @@ var/global/datum/game_ready_startup/game_ready_startup = new
 
 // Same authenticated destination as existing webhooks. Never logs the URL/key.
 // Export may outlive the admission window; this is not hard transport containment.
+/// Sends the game ready payload to the webhook if enabled and valid. Returns the reply or null.
 /proc/game_ready_export(payload_json)
 	if(!config || !config.webhook_game_ready || !config.webhook_can_fire || !config.webhook_address || !config.webhook_key) return null
 	if(!istext(payload_json) || length(payload_json) > 1024 || !istext(config.webhook_address) || length(config.webhook_address) > 2048 || !istext(config.webhook_key) || length(config.webhook_key) > 512) return null
@@ -205,6 +209,7 @@ var/global/datum/game_ready_startup/game_ready_startup = new
 
 // Fixed internal observer seam. Minimal persistence probes may omit this module;
 // absence means no notification, never permission to bypass save/load admission.
+/// Routes a startup event to the game ready startup tracker and returns its result.
 /proc/game_ready_startup_event(event, first, second, third, fourth, fifth, sixth)
 	switch(event)
 		if("begin")

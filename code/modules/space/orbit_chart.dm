@@ -42,6 +42,7 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 
 // The chart of this orbit world, with its stations brought up to date, or
 // null off an orbit world.
+/// Returns the orbit chart, creating and syncing it when needed, or null outside the orbit world.
 /proc/orbit_chart()
 	if (!orbit_world() || !orbit_get_registry())
 		return null
@@ -53,6 +54,7 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 
 // Where the nth station to be charted lies: a spiral out from the beacon, so
 // neighbours are never on top of each other. list(x, y).
+/// Returns the chart coordinates for the nth station spot.
 /proc/orbit_chart_spot(n)
 	var/middle = ORBIT_CHART_SIZE / 2
 	var/radius = min(12 + 6 * sqrt(n), middle - ORBIT_CHART_EDGE)
@@ -61,6 +63,7 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 
 // Makes the station tokens match the plane registry: one for every party
 // that owns a plane, none for a party that owns none.
+/// Syncs the chart tokens with the stations in the registry. Returns 0 when there is no registry.
 /datum/chart/orbit/proc/sync_stations()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R)
@@ -105,6 +108,7 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 	return stations.len
 
 // The token of a party's station, or null.
+/// Returns the chart token of the station owned by owner, or null.
 /proc/orbit_chart_station(owner)
 	var/datum/chart/orbit/C = orbit_chart()
 	return C ? C.stations[owner] : null
@@ -112,6 +116,7 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 // The token of whatever holds a plane: the arrival beacon, a station, or
 // a loaded site (orbit_sites.dm), or null for the lanes and for a plane
 // nobody holds.
+/// Returns the chart token for owner, which may be the arrival beacon, a site or a station.
 /datum/chart/orbit/proc/place_of_owner(owner)
 	if (owner == "arrival")
 		return arrival

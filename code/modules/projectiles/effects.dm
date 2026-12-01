@@ -51,12 +51,14 @@
 			qdel(src)
 
 // The old loop's real step: a sleep shorter than a tick still waits a tick.
+/// Rounds update_time up to a whole number of server ticks, at least one tick.
 /proc/projectile_effect_step(update_time)
 	return max(world.tick_lag, -round(-update_time / world.tick_lag) * world.tick_lag)
 
 // Total pixel drift of the old per-step loop: each step moved sqrt(base / d),
 // where d is first_divisor at dt 0 and divisor * dt afterwards (a zero
 // divisor counted as 1, as the old loops skipped dividing by it).
+/// Returns the total drift distance for a projectile effect over life_time, stepping by update_time and dividing by the given divisors.
 /proc/projectile_effect_drift(base, divisor, first_divisor, life_time, update_time)
 	var/total = 0
 	var/step = projectile_effect_step(update_time)

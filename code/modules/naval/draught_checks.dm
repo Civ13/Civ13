@@ -23,10 +23,12 @@
 		return
 	ship_check(D, R)
 
+/// Hook for the ship sheet check on draught D, reporting into R. Does nothing by default.
 /datum/design_check/ship/proc/ship_check(datum/ship_draught/D, datum/design_report/R)
 	return
 
 // The "x,y" keys of every tile carrying piece.
+/// Returns the keys of all cells holding the given piece.
 /datum/ship_draught/proc/piece_cells(piece)
 	. = list()
 	for (var/key in cells)
@@ -35,6 +37,7 @@
 			. += key
 
 // The "x,y" keys of every tile whose piece row has flag set.
+/// Returns the keys of all cells whose piece has the given flag set.
 /datum/ship_draught/proc/flagged_cells(flag)
 	. = list()
 	for (var/key in cells)
@@ -46,6 +49,7 @@
 			. += key
 
 // The tile next to key in direction d, as a key.
+/// Returns the key of the cell one step from key in direction d.
 /proc/ship_draught_step_key(key, d)
 	var/list/xy = splittext(key, ",")
 	var/x = text2num(xy[1])
@@ -63,6 +67,7 @@
 
 // TRUE when a person can stand on the tile: no piece, or one they walk over
 // or through.
+/// Returns TRUE when crew can walk through the cell at key. Empty cells and doors count.
 /datum/ship_draught/proc/walkable(key)
 	var/list/C = cells[key]
 	if (!C)
@@ -79,6 +84,7 @@
 	return !initial(A.density)
 
 // The tiles crew can walk to from her sides, where they come aboard.
+/// Returns the walkable cells that can be reached from the outside of the sheet.
 /datum/ship_draught/proc/reachable_cells()
 	. = list()
 	var/list/queue = list()
@@ -410,9 +416,11 @@
 	if (istype(D))
 		sub_check(D, R)
 
+/// Hook for the submarine sheet check on draught D, reporting into R. Does nothing by default.
 /datum/design_check/sub/proc/sub_check(datum/sub_draught/D, datum/design_report/R)
 	return
 
+/// Returns the keys of all cells holding the given fitting.
 /datum/sub_draught/proc/fitting_cells(fitting)
 	. = list()
 	for (var/key in cells)

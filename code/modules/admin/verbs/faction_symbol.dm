@@ -1,3 +1,4 @@
+/// Admin verb that wipes a faction's custom-drawn banner symbol to blank white as a moderation action.
 /client/proc/reset_faction_symbol()
 	set category = "Admin"
 	set name = "Reset Faction Symbol"

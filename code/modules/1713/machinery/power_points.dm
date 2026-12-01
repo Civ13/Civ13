@@ -14,6 +14,7 @@ var/global/list/power_points = list()
 var/global/list/power_point_dirty_turfs
 
 // Coalesce topology edits through construction/destruction and door animation.
+/// Notes that a barrier changed at turf T so power points are rechecked later.
 /proc/power_point_barrier_changed(turf/T)
 	if (!T || !power_points.len || cable_autolink_holds)
 		return
@@ -22,6 +23,7 @@ var/global/list/power_point_dirty_turfs
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(power_point_flush_barriers)), 1)
 	power_point_dirty_turfs |= T
 
+/// Rechecks power points around the turfs where barriers changed.
 /proc/power_point_flush_barriers()
 	var/list/changed = power_point_dirty_turfs
 	power_point_dirty_turfs = null
@@ -42,6 +44,7 @@ var/global/list/power_point_dirty_turfs
 	for (var/obj/O in candidates)
 		O.power_point_moved()
 
+/// Returns TRUE when object B blocks power points, such as a wall or window.
 /proc/power_point_barrier(obj/B)
 	return B.density && (B.opacity || B.takes_wall_slot() || istype(B, /obj/structure/window))
 

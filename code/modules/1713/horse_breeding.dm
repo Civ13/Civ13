@@ -64,6 +64,7 @@
 	return /mob/living/simple_animal/horse
 
 // Sprites and riding for a foal or a grown horse.
+/// Updates the horse's icons and traits to match whether it is a foal or an adult.
 /mob/living/simple_animal/horse/proc/horse_apply_age()
 	var/base = adult_state ? adult_state : initial(icon_living)
 	if (foal)
@@ -93,6 +94,7 @@
 	horse_tick()
 
 // Growing up and breeding, a few times a minute.
+/// Periodic update that grows foals into adults and handles pregnant mares giving birth.
 /mob/living/simple_animal/horse/proc/horse_tick(now = trap_now_minutes())
 	if (foal)
 		var/grown = trap_minutes(grown_at)
@@ -120,12 +122,14 @@
 /mob/living/simple_animal/horse/var/foal_sire_stamina = 50
 
 // A tame grown stallion standing beside her.
+/// Returns a nearby healthy adult tame stallion that can sire a foal, or null.
 /mob/living/simple_animal/horse/proc/horse_sire()
 	for (var/mob/living/simple_animal/horse/H in range(1, src))
 		if (H != src && !H.female && !H.foal && !H.wild && H.stat == CONSCIOUS)
 			return H
 	return null
 
+/// Returns TRUE when the area around this horse has room for another horse.
 /mob/living/simple_animal/horse/proc/horse_herd_room()
 	var/count = 0
 	for (var/mob/living/simple_animal/horse/H in range(7, src))
@@ -133,9 +137,11 @@
 			count++
 	return count <= HORSE_HERD_CAP && !animal_spot_crowded(src, 0)
 
+/// Returns a foal trait value inherited from parent values a and b, averaged with small random variation.
 /proc/horse_inherit(a, b)
 	return clamp(round((a + b) / 2) + rand(-5, 5), HORSE_TRAIT_MIN, HORSE_TRAIT_MAX)
 
+/// Spawns a foal from this mare, inheriting speed and stamina from both parents.
 /mob/living/simple_animal/horse/proc/give_birth()
 	var/path = sire_type && prob(50) ? sire_type : type
 	var/mob/living/simple_animal/horse/F = new path(loc)
@@ -159,6 +165,7 @@
 	return ..()
 
 // One go at riding a wild horse: it always throws you, but it learns.
+/// Has user attempt to break in this horse by riding it bareback. Returns FALSE if interrupted.
 /mob/living/simple_animal/horse/proc/break_in(mob/living/human/user)
 	user.visible_message(SPAN_WARNING("[user] grabs \the [src]'s mane and swings onto its bare back!"), SPAN_WARNING("You swing onto \the [src]'s bare back. Hold on!"))
 	if (!do_after(user, HORSE_BREAK_TIME, src) || QDELETED(src) || stat != CONSCIOUS)
@@ -176,6 +183,7 @@
 // ---- riding pace and shoes --------------------------------------------------------
 
 // Deciseconds a ridden step takes, before a hitched cart.
+/// Returns the movement delay while riding this animal.
 /mob/living/simple_animal/proc/ride_delay()
 	return 0.5
 
@@ -189,6 +197,7 @@
 		else
 			. *= HORSE_UNSHOD_ROUGH
 
+/// Returns TRUE when turf T is rough ground that wears unshod horses' hooves.
 /proc/horse_rough_ground(turf/T)
 	if (!T)
 		return FALSE
@@ -199,6 +208,7 @@
 			return TRUE
 	return FALSE
 
+/// Makes this horse lose its worn-out horseshoes, dropping them on the ground.
 /mob/living/simple_animal/horse/proc/throw_shoes()
 	shod = FALSE
 	shoe_wear = 0
@@ -261,6 +271,7 @@
 		to_chat(user, SPAN_NOTICE("She is in foal."))
 
 // A rider's eye for a horse.
+/// Returns a text description of how fast and tireless this horse looks.
 /mob/living/simple_animal/horse/proc/horse_judgement()
 	var/pace = horse_speed >= 60 ? "fleet" : (horse_speed >= 45 ? "steady" : "slow")
 	var/wind = stamina >= 60 ? "tireless" : (stamina >= 45 ? "sound" : "soon winded")

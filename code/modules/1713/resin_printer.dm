@@ -25,6 +25,7 @@
 	value = 4
 
 // TRUE when a factory recipe is a resin print (its feedstock is photopolymer).
+/// Returns TRUE when factory recipe R uses photopolymer resin.
 /proc/factory_resin_print(datum/factory_recipe/R)
 	if (!R || !R.inputs)
 		return FALSE

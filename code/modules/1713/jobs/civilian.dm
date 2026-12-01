@@ -4,6 +4,7 @@
 
 // Call from the existing gender branch so job-specific clothing and headwear
 // retain their original order. Each entry has equal probability.
+/// Equips H with a random colonial uniform, using female styles when female_styles is set.
 /datum/job/civilian/proc/equip_random_colonial_uniform(var/mob/living/human/H, var/female_styles)
 	var/static/list/male_uniforms = list(/obj/item/clothing/under/civ1, /obj/item/clothing/under/civ2, /obj/item/clothing/under/civ3, /obj/item/clothing/under/civ5, /obj/item/clothing/under/civ6)
 	var/static/list/female_uniforms = list(/obj/item/clothing/under/civf1, /obj/item/clothing/under/civf2, /obj/item/clothing/under/civf3)

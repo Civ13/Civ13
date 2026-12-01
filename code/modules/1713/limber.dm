@@ -62,6 +62,7 @@
 	return ..()
 
 // TRUE for a gun light enough to ride on a limber: a field cannon.
+/// Returns TRUE when cannon C can be attached to a limber.
 /proc/limberable_gun(obj/structure/cannon/C)
 	if (!istype(C))
 		return FALSE

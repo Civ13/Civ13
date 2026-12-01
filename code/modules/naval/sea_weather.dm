@@ -19,6 +19,7 @@
 #define SEA_DARK_NIGHT_RANGE 10
 
 // Tiles the weather and the chart's hazards take off a lookout at this turf.
+/// Returns how much murk reduces sight at turf T, from weather.
 /proc/sea_murk_at(turf/T)
 	. = 0
 	if (!T)
@@ -45,6 +46,7 @@
 			. += S.interference_at(at[1], at[2])
 
 // What is in the air at this turf, for the helm, or null in clear weather.
+/// Returns the name of the murk or hazard at turf T, or null.
 /proc/sea_murk_name(turf/T)
 	if (!T)
 		return null
@@ -68,16 +70,19 @@
 			return fog
 	return null
 
+/// Returns TRUE when it is night.
 /proc/sea_night()
 	return time_of_day == "Night" || time_of_day == "Dark Night"
 
 // How far her lookout sees where she lies.
+/// Returns how far the craft's lookout can see, reduced by murk.
 /datum/craft/proc/lookout_range()
 	var/base = token ? token.sensor_range : CHART_SENSOR_RANGE
 	// Someone aloft sees further through murk (hull_masts.dm).
 	return max(min(base, SEA_LOOKOUT_FLOOR), base - sea_murk_at(centre())) + aloft_reach()
 
 // TRUE when her lookout can make out the other ship.
+/// Returns TRUE when this craft can sight the other craft.
 /datum/craft/proc/sights(datum/craft/other)
 	var/turf/here = centre()
 	var/turf/there = other ? other.centre() : null

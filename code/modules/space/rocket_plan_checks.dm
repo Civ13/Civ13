@@ -19,6 +19,7 @@
 	if (istype(D))
 		plan_check(D, R)
 
+/// Hook for a rocket plan design check on plan D, adding findings to report R. Does nothing by default.
 /datum/design_check/rocket_plan/proc/plan_check(datum/rocket_plan/D, datum/design_report/R)
 	return
 

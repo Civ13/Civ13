@@ -7,6 +7,7 @@
 // Pickaxe and shovel values are usespeed (higher is faster); hatchet values
 // are chopping_speed (lower is faster).
 var/global/list/tool_speed_families = tool_speed_families_table()
+/// Returns the table of tool speeds by tool family and material.
 /proc/tool_speed_families_table()
 	return list(
 	/obj/item/weapon/material/pickaxe = list("bone" = 1, "stone" = 1.5, "iron" = 2, "steel" = 3),
@@ -17,6 +18,7 @@ var/global/list/tool_speed_families = tool_speed_families_table()
 
 // The family's speed for a head of this material, or 0 when the family or
 // material is unknown.
+/// Returns the speed of a tool of family made of material_name, or 0 if unknown.
 /proc/tool_material_speed(family, material_name)
 	var/list/anchors = tool_speed_families[family]
 	if (!anchors || !material_name)
@@ -47,6 +49,7 @@ var/global/list/tool_speed_families = tool_speed_families_table()
 
 // The material a tool is made of: a material item's own, or the plain
 // tool's tool_material.
+/// Returns the name of the material tool I is made of.
 /proc/tool_material_name(obj/item/I)
 	if (!isitem(I))
 		return null

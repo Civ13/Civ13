@@ -255,6 +255,7 @@ var/global/orbit_artillery_busy = FALSE
 	commit_strike()
 	return null
 
+/// Sends an orbital strike action request to the bridge and returns the resulting state, or null.
 /proc/orbit_artillery_action_state(path, list/body)
 	if (!transfer_bridge.enabled())
 		return null
@@ -277,6 +278,7 @@ var/global/orbit_artillery_busy = FALSE
 	to_chat(H, reason ? SPAN_WARNING(reason) : SPAN_NOTICE("You paint [T.x], [T.y] for your station. Its crew has five minutes to fire on it."))
 
 // Paints T for H's party. Returns null once painted, or why not.
+/// Marks turf T for H's party with the targeting laser. Returns a refusal text, or null when painted.
 /proc/orbit_artillery_paint(mob/living/human/H, turf/T)
 	var/party = party_train_party_of(H)
 	if (!party)
@@ -291,6 +293,7 @@ var/global/orbit_artillery_busy = FALSE
 	return null
 
 // The painted turf of party within reach of x,y on this world, or null.
+/// Returns the live spotter mark of party near x and y, or null.
 /proc/orbit_artillery_mark(party, x, y)
 	for (var/list/mark in orbit_artillery_marks.Copy())
 		if (world.time - mark[3] > ORBIT_ARTILLERY_MARK_LIFE || QDELETED(mark[2]))
@@ -304,6 +307,7 @@ var/global/orbit_artillery_busy = FALSE
 // ---------------------------------------------------------------- arrival
 
 // Called by the radio process: takes strikes aimed at this world.
+/// Periodic tick that polls the orbital strike inbox when the bridge is enabled.
 /proc/orbit_artillery_tick()
 	if (orbit_artillery_busy || world.time < orbit_artillery_next_poll || !transfer_bridge.enabled())
 		return
@@ -315,6 +319,7 @@ var/global/orbit_artillery_busy = FALSE
 		log_game("Orbital strike inbox: [E]")
 	orbit_artillery_busy = FALSE
 
+/// Reads the orbital strike inbox, claims waiting actions and lets each arrive.
 /proc/orbit_artillery_consume()
 	var/list/answer = transfer_bridge.request("/orbit-actions/inbox", list())
 	if (answer?["ok"] && islist(answer["result"]))
@@ -340,6 +345,7 @@ var/global/orbit_artillery_busy = FALSE
 	if (legacy?["ok"] && islist(legacy["result"]))
 		orbit_artillery_consume_legacy(legacy["result"]["envelopes"])
 
+/// Lets each of up to ten legacy strike envelopes arrive.
 /proc/orbit_artillery_consume_legacy(list/envelopes)
 	if (!islist(envelopes))
 		return
@@ -351,6 +357,7 @@ var/global/orbit_artillery_busy = FALSE
 
 // Where a strike lands on this world and how: list(turf, warning seconds,
 // scatter), or the reason it burns up, as text.
+/// Works out where an orbital strike envelope lands. Returns a list of turf, warning time and scatter, or a failure text.
 /proc/orbit_artillery_aim(list/envelope)
 	if (!islist(envelope) || !istext(envelope["party"]) || !isnum(envelope["x"]) || !isnum(envelope["y"]))
 		return "The strike was garbled."
@@ -371,6 +378,7 @@ var/global/orbit_artillery_busy = FALSE
 		return "[party] has no spy satellite over this world."
 	return "The strike was garbled."
 
+/// Resolves an orbital strike envelope, creating the strike at its target and logging it. Returns null on failure.
 /proc/orbit_artillery_arrive(list/envelope)
 	var/aim = orbit_artillery_aim(envelope)
 	var/from = istext(envelope["source"]) ? envelope["source"] : "orbit"

@@ -174,6 +174,7 @@
 	return ..()
 
 // Refills a tank from a module's air, keeping the module breathable.
+/// Refills air tank A from spare gas in ledger L. Returns the amount used, or 0.
 /proc/pressure_tank_refill_from_ledger(obj/item/pressure_tank/A, datum/habitat_ledger/L, mob/user, atom/source)
 	if (!istype(A) || !L)
 		return 0
@@ -213,6 +214,7 @@
 
 // ---------------------------------------------------------------- wearer
 
+/// Returns TRUE when this human wears a sound pressure suit, helmet and a tank with air.
 /mob/living/human/proc/pressure_suit_sealed()
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || S.integrity <= 0)
@@ -222,10 +224,12 @@
 	var/obj/item/pressure_tank/A = back
 	return istype(A) && A.air_seconds > 0
 
+/// Returns TRUE when a value fell from above threshold to at or below it.
 /proc/pressure_crossed(before, after, threshold)
 	return before > threshold && after <= threshold
 
 // One breath from the tank while sealed outside.
+/// Uses up seconds of air from the suit's tank, with more lost through a leaky suit. Returns FALSE when no suit is worn.
 /mob/living/human/proc/pressure_suit_breathe(seconds = SUIT_LIFE_SECONDS)
 	var/obj/item/pressure_tank/A = back
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
@@ -245,6 +249,7 @@
 	return TRUE
 
 // The temperature a sealed wearer feels against this ambient.
+/// Returns the temperature inside the suit given the ambient temperature, draining the heater.
 /mob/living/human/proc/pressure_suit_temperature_c(ambient)
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
 	if (!istype(S) || ambient >= SUIT_ROOM_C)

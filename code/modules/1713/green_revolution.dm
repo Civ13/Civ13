@@ -91,6 +91,7 @@
 	return TRUE
 
 // Wild growth herbicide kills. Sown crops and medicinal cinchona are spared.
+/// Returns TRUE when atom A is a weed or wild plant that herbicide should destroy.
 /proc/herbicide_target(atom/movable/A)
 	if (istype(A, /obj/structure/farming/plant))
 		var/obj/structure/farming/plant/P = A
@@ -100,6 +101,7 @@
 	return istype(A, /obj/structure/wild/tallgrass) || istype(A, /obj/structure/wild/flowers) || istype(A, /obj/structure/wild/smallbush) || istype(A, /obj/structure/wild/bush) || istype(A, /obj/structure/wild/burnedbush) || istype(A, /obj/structure/wild/junglebush)
 
 // Kills the wild growth on T and returns how many plants died.
+/// Destroys herbicide-vulnerable plants on turf T. Returns the number destroyed.
 /proc/herbicide_turf(turf/T)
 	. = 0
 	if (!T)
@@ -111,6 +113,7 @@
 
 // Treats T from the holder R: pesticide on its crops, herbicide on its weeds.
 // Returns the units used.
+/// Applies pesticide and other farm chemicals from reagents R to turf T. Returns the total dose consumed.
 /proc/farm_chemical_treat_turf(turf/T, datum/reagents/R)
 	. = 0
 	if (!T || !R)
@@ -130,6 +133,7 @@
 	. += glyphosate_treat_turf(T, R) // broad-spectrum herbicide (gene_lab.dm)
 
 // Feeds the soil of the 3x3 plot around centre. Returns the tiles fed.
+/// Raises soil nutrition on dirt turfs within one tile of centre by value. Returns the number of turfs fed.
 /proc/fertilize_plot(turf/centre, value)
 	. = 0
 	if (!centre)
@@ -274,6 +278,7 @@
 	..()
 	create_reagents(CROP_HOPPER_UNITS)
 
+/// Returns the reagent ids a crop duster can spray.
 /proc/crop_duster_reagents()
 	return list("pesticide", "synthetic_fertilizer", "superphosphate")
 

@@ -167,6 +167,7 @@ var/global/list/orbit_freighters = list()
 
 // ---------------------------------------------------------------- payload
 
+/// Returns the encoded freight payload text for cargo sent by by from turf T.
 /proc/orbit_freight_payload(id, party, turf/T, list/cargo, by)
 	var/list/P = list("v" = 1, "kind" = "freight", "id" = id, "party" = party, "from" = shard_group.region, "at" = list(T.x, T.y, T.z), "cargo" = cargo)
 	if (by)
@@ -174,6 +175,7 @@ var/global/list/orbit_freighters = list()
 	return json_encode(P)
 
 // Returns the decoded freight payload, or null when any field is out of bounds.
+/// Decodes and validates a freight payload text. Returns the list, or null when invalid.
 /proc/orbit_freight_decode(payload)
 	if (!istext(payload) || length(payload) > ORBIT_FREIGHT_PAYLOAD_MAX)
 		return null
@@ -213,6 +215,7 @@ var/global/list/orbit_freighters = list()
 	return P
 
 // TRUE when every payload of a journal entry or transfer is freight.
+/// Returns TRUE when every payload in payloads is a valid freight or forwarded payload.
 /proc/orbit_freight_payloads(list/payloads)
 	if (!length(payloads))
 		return FALSE
@@ -235,6 +238,7 @@ var/global/list/orbit_freighters = list()
 // Where a freight crate lands: beside the party's station hatch in orbit,
 // beside its launch complex office elsewhere, else the usual arrival point.
 // A refused flight comes back where it left.
+/// Returns the turf where freight with payload P arrives or returns.
 /proc/orbit_freight_arrival_turf(list/P, incoming)
 	if (!incoming)
 		var/list/at = P["at"]
@@ -253,6 +257,7 @@ var/global/list/orbit_freighters = list()
 	return region_travel_arrival_turf()
 
 // A free tile beside T for a crate, so it does not block a hatch or a desk.
+/// Returns a clear turf next to T for freight to appear on, or null.
 /proc/orbit_freight_beside(turf/T)
 	if (!T)
 		return null
@@ -271,6 +276,7 @@ var/global/list/orbit_freighters = list()
 // Unpacks recorded freight: arrivals at the destination, or a refused flight
 // back at the source. Callers have already recorded the effect, so this never
 // refuses; an unreadable payload is reported and dropped.
+/// Unpacks each arriving or returning freight payload into a crate at its destination.
 /proc/orbit_freight_arrive(list/payloads, incoming)
 	for (var/payload in payloads)
 		if (safehouse_forward_arrive(payload, incoming)) // safehouse_forwarding.dm
@@ -291,6 +297,7 @@ var/global/list/orbit_freighters = list()
 
 // A departure replayed after a reload: the save still holds the freighter
 // with the hold that flew, so it goes again.
+/// Replays the departure of the freight payloads, removing what left.
 /proc/orbit_freight_replay_departure(list/payloads)
 	for (var/payload in payloads)
 		if (safehouse_forward_replay_departure(payload)) // safehouse_forwarding.dm

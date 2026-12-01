@@ -59,6 +59,7 @@
 
 // The water tiles from T onward in direction d up to the far bank, or a
 // reason (text) the gap cannot be spanned.
+/// Scans from T in direction d for a bridgeable stretch of water. Returns the list of water turfs, or a text reason it is not possible.
 /proc/bailey_gap(turf/T, d)
 	. = list()
 	var/turf/at = T

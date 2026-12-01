@@ -33,6 +33,7 @@
 	attack_verb = list("bashed", "hooked")
 
 // Why a grapnel cannot be thrown from turf from at turf at now, or null.
+/// Returns the reason a grapnel cannot be thrown from one turf at another, or null when it can.
 /proc/grapnel_refusal(turf/from, turf/at)
 	var/datum/craft/mine = from ? craft_at(from) : null
 	if (!mine)
@@ -50,6 +51,7 @@
 
 // Grapnel hook has caught: it throws mine's lines on other, or holds on the
 // lines already out between them. Null when it holds, otherwise why not.
+/// Handles the grapnel hook catching other from craft mine. Returns a failure text, or the result of the catch.
 /proc/grapnel_catch(obj/item/weapon/grapnel/hook, datum/craft/mine, datum/craft/other)
 	var/datum/craft_grapple/G = mine.grapple
 	if (!G)

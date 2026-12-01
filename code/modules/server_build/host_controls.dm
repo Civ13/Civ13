@@ -19,6 +19,7 @@
 
 var/global/host_controls_waiting = null // the id of the request still waiting for its answer
 
+/// Reads and decodes a JSON file at path into a list, or returns null when missing or invalid.
 /proc/host_controls_read(path)
 	if(!fexists(path)) return null
 	var/list/value = null
@@ -29,13 +30,16 @@ var/global/host_controls_waiting = null // the id of the request still waiting f
 	return islist(value) ? value : null
 
 // Minutes since the host last wrote its status, or null when it never did.
+/// Returns how many minutes ago the host service status was written, or null when unknown.
 /proc/host_controls_status_age(list/status, now_realtime = world.realtime)
 	if(!status || !isnum(status["at_minute"])) return null
 	return max(0, round(now_realtime / 600) - status["at_minute"])
 
+/// Returns text shortened to 200 characters and HTML encoded, or null when not text.
 /proc/host_controls_short(text)
 	return istext(text) ? html_encode(copytext(text, 1, 201)) : null
 
+/// Returns the HTML summary of the host service status for the admin.
 /proc/host_controls_status_html(list/status, now_realtime = world.realtime)
 	var/list/lines = list("<b>Host controls</b>")
 	var/age = host_controls_status_age(status, now_realtime)
@@ -70,6 +74,7 @@ var/global/host_controls_waiting = null // the id of the request still waiting f
 	return jointext(lines, "<br>")
 
 // Writes the request; the id, or null when the file could not be written.
+/// Sends a host action request on behalf of by to the host service. Returns the request id, or null on failure.
 /proc/host_controls_send(action, by)
 	var/id = copytext(md5("[world.realtime]-[world.time]-[rand(1, 1000000)]-[action]"), 1, 17)
 	fdel(HOST_REQUEST_PATH)
@@ -77,11 +82,13 @@ var/global/host_controls_waiting = null // the id of the request still waiting f
 		return null
 	return id
 
+/// Returns the host service reply for request id, or null when none has arrived.
 /proc/host_controls_reply(id)
 	var/list/reply = host_controls_read(HOST_REPLY_PATH)
 	if(!reply || reply["id"] != id) return null
 	return reply
 
+/// Admin verb: shows the host service status and lets an admin with server rights request a host action.
 /datum/admins/proc/host_controls()
 	set category = "Server"
 	set name = "Host Controls"
@@ -147,6 +154,7 @@ var/global/host_controls_waiting = null // the id of the request still waiting f
 	to_chat(requester, "Sent to the host service; it answers within about 30 seconds.")
 	host_controls_await(id, action, choice, requester) // returns at its first sleep
 
+/// Waits for the host service to answer request id for choice and reports the result to requester.
 /proc/host_controls_await(id, action, choice, mob/requester)
 	set waitfor = FALSE
 	var/deadline = world.time + HOST_REPLY_WAIT

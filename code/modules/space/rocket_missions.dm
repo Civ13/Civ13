@@ -41,6 +41,7 @@
 /obj/structure/crewed_lander/modular_rocket/var/rocket_id = null
 
 // Every rocket on the stands of this world, for replays.
+/// Returns the list of modular rockets.
 /proc/modular_rockets()
 	var/static/list/rockets
 	if (!rockets)
@@ -160,6 +161,7 @@
 	return null
 
 // A replayed departure finds the rocket that flew by its saved id.
+/// Removes the modular rocket with id and its cargo after it departed, when a cargo flight is replayed.
 /proc/rocket_cargo_replay_departure(id)
 	for (var/obj/structure/crewed_lander/modular_rocket/R in modular_rockets().Copy())
 		if (R.rocket_id != id || QDELETED(R))

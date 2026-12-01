@@ -15,14 +15,17 @@ var/global/list/zombie_city_evacuations = list() // ordered by ordinal
 var/global/zombie_city_seed = null
 var/global/zombie_city_evac_turn = 0
 
+/// Returns TRUE when the current map is a zombie city map.
 /proc/zombie_city_map()
 	return map && ("zombie_city" in map.vars) && map.vars["zombie_city"]
 
+/// Adds turf T as a place where players arrive. Returns TRUE when added.
 /proc/zombie_city_add_insertion(turf/T)
 	if(!isturf(T)) return FALSE
 	zombie_city_insertions |= T
 	return TRUE
 
+/// Creates an evacuation point on turf T with the given ordinal. Returns it, or null when T is not a turf.
 /proc/zombie_city_add_evacuation(turf/T, ordinal = 0)
 	if(!isturf(T)) return null
 	var/obj/structure/region_gate/raid_exit/zombie_city/E = new(T)
@@ -31,6 +34,7 @@ var/global/zombie_city_evac_turn = 0
 	zombie_city_sort_evacuations()
 	return E
 
+/// Sorts the evacuation points by ordinal.
 /proc/zombie_city_sort_evacuations()
 	var/list/sorted = list()
 	for(var/obj/structure/region_gate/raid_exit/zombie_city/E in zombie_city_evacuations)
@@ -45,6 +49,7 @@ var/global/zombie_city_evac_turn = 0
 	zombie_city_evacuations = sorted
 
 // An insertion point no raider has used in the last minute, else any.
+/// Returns a free arrival turf not near any player, or null when none exist.
 /proc/zombie_city_arrival_turf()
 	if(!zombie_city_insertions.len) return null
 	var/list/free = list()
@@ -58,6 +63,7 @@ var/global/zombie_city_evac_turn = 0
 
 // Which evacuation points are open this turn: ZOMBIE_CITY_EVAC_OPEN of them,
 // moving round the list each turn.
+/// Returns TRUE when evacuation point E is currently open.
 /proc/zombie_city_evac_open(obj/structure/region_gate/raid_exit/zombie_city/E)
 	var/count = zombie_city_evacuations.len
 	if(!count) return FALSE
@@ -69,17 +75,20 @@ var/global/zombie_city_evac_turn = 0
 		if(((first + i) % count) + 1 == index) return TRUE
 	return FALSE
 
+/// Returns the names of the open evacuation points as a readable list.
 /proc/zombie_city_open_names()
 	var/list/names = list()
 	for(var/obj/structure/region_gate/raid_exit/zombie_city/E in zombie_city_evacuations)
 		if(zombie_city_evac_open(E)) names += E.name
 	return english_list(names)
 
+/// Rotates which evacuation points are open and announces them to everyone.
 /proc/zombie_city_next_turn()
 	if(!zombie_city_evacuations.len) return
 	zombie_city_evac_turn++
 	to_chat(world, SPAN_NOTICE("Evacuation points now open: [zombie_city_open_names()]."))
 
+/// Generates the city from a random seed on a zombie city map. Returns FALSE when it does not apply.
 /proc/zombie_city_start()
 	if(!zombie_city_map() || zombie_city_seed) return FALSE
 	zombie_city_seed = rand(1, 16777215) // exact in a BYOND number, so the logged seed rebuilds the city
@@ -104,6 +113,7 @@ var/global/zombie_city_evac_turn = 0
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(zombie_city_next_turn)), ZOMBIE_CITY_EVAC_TURN, TIMER_LOOP)
 	return TRUE
 
+/// Round start hook: starts the zombie city generation.
 /hook/roundstart/proc/zombie_city_roundstart()
 	zombie_city_start()
 	return TRUE

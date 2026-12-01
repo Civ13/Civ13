@@ -331,6 +331,7 @@
 // Takes engine steel from a held stack after the build wait. The amount shown
 // before the prompts can be stale (a lagged repeat click), so pay from the
 // stack as it is now and refuse when it is short.
+/// Takes cost steel from the hands of H. Returns TRUE when it was paid.
 /proc/enginemaker_pay_steel(mob/living/human/H, cost)
 	if (QDELETED(H) || cost <= 0)
 		return FALSE

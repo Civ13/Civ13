@@ -2,6 +2,7 @@
 // SUBCOM13 Admin Panel - debug tools for testing and balance
 // ============================================================
 
+/// Admin proc that opens the Submarine Commander debug panel.
 /datum/admins/proc/subcom13_panel()
 	set category = "Map Controls"
 	set name = "Subcom13 Panel"
@@ -14,6 +15,7 @@
 
 	usr.client.holder.show_subcom13_panel()
 
+/// Builds and shows the Submarine Commander debug panel page.
 /datum/admins/proc/show_subcom13_panel()
 	var/dat = {"
 	<html><head>

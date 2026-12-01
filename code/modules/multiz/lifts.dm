@@ -60,11 +60,13 @@
 // ---- the shaft -----------------------------------------------------------------------
 
 // The turf at the same x and y on level z, or null.
+/// Returns the turf at the same x and y as T on level z, or null.
 /proc/lift_turf_on(turf/T, z)
 	return (T && z) ? locate(T.x, T.y, z) : null
 
 // TRUE when a lift can stand on T in a shaft: open air with nothing laid over
 // it (the platform rides through), or the ground at the bottom of the shaft.
+/// Returns TRUE when turf T is open enough for a lift to stop at.
 /proc/lift_stop_open(turf/T)
 	if (!T || T.density)
 		return FALSE

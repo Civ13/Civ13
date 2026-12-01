@@ -92,6 +92,7 @@
 	return ..()
 
 // A patient lying buckled in a bed, medical bed or on an operating table.
+/// Returns TRUE when H is lying in a bed or on an operating table.
 /proc/late_medicine_in_bed(mob/living/human/H)
 	return istype(H) && (istype(H.buckled, /obj/structure/bed) || istype(H.buckled, /obj/structure/medicalbed) || istype(H.buckled, /obj/structure/optable))
 
@@ -149,6 +150,7 @@
 	return film
 
 // What an X-ray shows of H: bones, foreign objects, lost limbs, organs.
+/// Returns the list of X-ray findings for H.
 /proc/xray_findings(mob/living/human/H)
 	. = list()
 	if (!istype(H))
@@ -190,6 +192,7 @@
 	var/list/lines = xray_findings(H)
 	findings = lines.len ? jointext(lines, "<br>") : "No broken bones, foreign objects or damaged organs."
 
+/// Returns TRUE when user has enough medical skill to read an X-ray film.
 /proc/xray_film_readable_by(mob/user)
 	if (!ishuman(user))
 		return FALSE

@@ -47,6 +47,7 @@
 // type => node id it belongs to, or "" for none.
 var/global/list/familiarity_node_cache = list()
 
+/// Returns the research node that using or seeing A builds familiarity with, or null.
 /proc/familiarity_node_of(atom/movable/A)
 	if (!isobj(A))
 		return null
@@ -58,15 +59,18 @@ var/global/list/familiarity_node_cache = list()
 	return length(node_id) ? node_id : null
 
 // Most of N that familiarity alone can teach.
+/// Returns the familiarity cap of node N, lower for later eras.
 /proc/familiarity_cap(datum/research_node/N)
 	if (!N)
 		return 0
 	var/tier = isnum(N.era_tier) ? max(0, N.era_tier) : 0
 	return max(FAMILIARITY_CAP_FLOOR, FAMILIARITY_CAP_BASE - tier * FAMILIARITY_CAP_STEP)
 
+/// Returns the current familiarity day number.
 /proc/familiarity_today()
 	return round(world.realtime / FAMILIARITY_DAY)
 
+/// Returns this mob's familiarity amount for key, or 0.
 /mob/living/human/proc/familiarity_value(key)
 	if (!islist(familiarity))
 		return 0
@@ -74,6 +78,7 @@ var/global/list/familiarity_node_cache = list()
 	return isnum(value) ? max(0, value) : 0
 
 // Whether src can come to know more of node_id by familiarity now.
+/// Returns TRUE when this mob can currently build familiarity with node_id.
 /mob/living/human/proc/can_grow_familiar(node_id)
 	if (!map || !map.book_research_enabled() || stat != CONSCIOUS)
 		return FALSE
@@ -84,6 +89,7 @@ var/global/list/familiarity_node_cache = list()
 		return FALSE
 	return familiarity_value(node_id) < familiarity_cap(N) && study_fraction(node_id) < 0.99
 
+/// Returns a cleaned copy of a familiarity record for today.
 /proc/clean_familiarity(value)
 	var/list/result = list()
 	if (!islist(value))
@@ -119,6 +125,7 @@ var/global/list/familiarity_node_cache = list()
 	familiarity = list()
 
 // Adds up to share of node_id by familiarity. Returns the share added.
+/// Adds share of familiarity with node_id from thing, up to the daily cap. Returns the amount gained.
 /mob/living/human/proc/add_familiarity(node_id, share, atom/movable/thing, used = TRUE)
 	if (share <= 0 || !can_grow_familiar(node_id))
 		return 0
@@ -150,6 +157,7 @@ var/global/list/familiarity_node_cache = list()
 
 // src used thing: the first use of a kind teaches more, later ones a little,
 // spaced out.
+/// Counts using thing as familiarity with its research node. Returns the amount gained.
 /mob/living/human/proc/note_familiar_use(atom/movable/thing)
 	var/node_id = familiarity_node_of(thing)
 	if (!node_id || !can_grow_familiar(node_id))
@@ -171,6 +179,7 @@ var/global/list/familiarity_node_cache = list()
 	return add_familiarity(node_id, FAMILIARITY_REPEAT_USE, thing, TRUE)
 
 // src noticed thing nearby: once per kind.
+/// Counts seeing thing as familiarity with its research node. Returns the amount gained.
 /mob/living/human/proc/note_familiar_sight(atom/movable/thing)
 	var/node_id = familiarity_node_of(thing)
 	if (!node_id)
@@ -186,6 +195,7 @@ var/global/list/familiarity_node_cache = list()
 	return add_familiarity(node_id, FAMILIARITY_NEARBY, thing, FALSE)
 
 // Called from ClickOn: using the thing in hand, or working an object by hand.
+/// Counts clicking target with held as familiarity for user. Returns the amount gained.
 /proc/note_familiar_click(mob/user, obj/item/held, atom/target)
 	if (!ishuman(user) || !map || !map.book_research_enabled())
 		return 0
@@ -201,6 +211,7 @@ var/global/list/familiarity_node_cache = list()
 
 // Called from Life: what src wears counts as use; one new kind of thing
 // nearby is noticed.
+/// Periodic update that builds familiarity from clothing and things this mob can see.
 /mob/living/human/proc/handle_familiarity()
 	if ((life_tick % FAMILIARITY_LOOK_EVERY) || !client || stat != CONSCIOUS || !isturf(loc) || !map || !map.book_research_enabled())
 		return

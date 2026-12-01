@@ -46,6 +46,7 @@
 /datum/craft_body/built/placed()
 	return z > 0 && offsets.len > 0
 
+/// Replaces the hull's tile offsets with new_offsets and resets cached planning data.
 /datum/craft_body/built/proc/set_offsets(list/new_offsets)
 	plan_memo = null
 	// A step without a turn keeps the same offsets: nothing to rebuild.
@@ -74,12 +75,14 @@
 	return T && placed() && T.z == z && offset_index["[T.x - px],[T.y - py]"]
 
 // The level her upper deck stands on, or 0 where the map has none above her.
+/// Returns the z level of the deck above this hull, or 0 when it is not placed.
 /datum/craft_body/built/proc/upper_z()
 	return placed() ? building_upper_z(z) : 0
 
 // The tile above hull tile S when it is part of her upper deck: it holds the
 // upper face of a roof built on S, or the top of a ladder that stands on S.
 // A floor or ladder that belongs to anything else is not hers.
+/// Returns the open upper deck turf above S at z level uz, or null when there is none.
 /datum/craft_body/built/proc/upper_deck_cell(turf/S, uz)
 	if (!S || !uz)
 		return null
@@ -96,6 +99,7 @@
 	return null
 
 // Her upper deck: one entry per offset, the tile above it or null.
+/// Returns the upper deck turfs above the given lower cells, or above all hull cells by default.
 /datum/craft_body/built/proc/upper_cells(list/below = null)
 	. = list()
 	var/uz = upper_z()
@@ -104,12 +108,14 @@
 	for (var/turf/S in below)
 		. += upper_deck_cell(S, uz)
 
+/// Returns how many upper deck tiles the hull has.
 /datum/craft_body/built/proc/upper_tile_count()
 	. = 0
 	for (var/turf/U in upper_cells())
 		.++
 
 // The level her second deck above stands on, or 0 where there is none.
+/// Returns the z level of the topmost deck of this hull, or 0 when there is none.
 /datum/craft_body/built/proc/top_z()
 	var/uz = upper_z()
 	return uz ? building_upper_z(uz) : 0
@@ -117,6 +123,7 @@
 // Her second deck above: one entry per entry of upper (her upper deck), the
 // tile above it that holds the upper face of a roof built on her upper deck,
 // or the top of a ladder that stands there; null where there is none.
+/// Returns the turfs of the topmost deck above the given upper cells.
 /datum/craft_body/built/proc/top_cells(list/upper = null)
 	. = list()
 	var/tz = top_z()
@@ -125,6 +132,7 @@
 	for (var/i = 1, i <= upper.len, i++)
 		. += upper_deck_cell(upper[i], tz)
 
+/// Returns how many tiles the topmost deck has.
 /datum/craft_body/built/proc/top_tile_count()
 	. = 0
 	for (var/turf/T in top_cells())
@@ -144,6 +152,7 @@
 
 // Why a tile of the building level cannot take a tile of her upper deck, or
 // null. Only open air with nothing built or standing in it will do.
+/// Returns the reason an upper deck tile may not be placed on D, or null when it may.
 /datum/craft_body/built/proc/upper_tile_refusal(turf/D)
 	// A dived submarine's upper deck rides awash (naval/hull_diving.dm).
 	if (craft?.ledger)
@@ -152,6 +161,7 @@
 
 // The same for any tile, so a ship built from a crossing record can ask it
 // before she exists (naval/ship_crossing.dm).
+/// Returns the reason a hull's upper deck may not occupy turf D, or null when it may.
 /proc/built_hull_upper_refusal(turf/D)
 	if (!D)
 		return "the edge of the world"
@@ -170,6 +180,7 @@
 
 // Why a tile of the level above cannot take the top of one of her masts, or
 // null. Open air, or the edge of the levels, will do.
+/// Returns the reason the mast space over turf D is blocked, or null when it is clear.
 /datum/craft_body/built/proc/mast_tile_refusal(turf/D)
 	if (!D)
 		return null
@@ -184,6 +195,7 @@
 	return null
 
 // The box around a set of offsets: list(min dx, min dy, max dx, max dy).
+/// Returns the bounding box of the offset list of as a list of four numbers.
 /datum/craft_body/built/proc/box(list/of)
 	if (of == offsets && offset_box)
 		return offset_box.Copy()
@@ -221,6 +233,7 @@
 	// Ground she may be hauled onto during one haul-out (turf = TRUE).
 	var/tmp/list/ways_tiles = null
 
+/// Returns the tile offsets turned to face heading.
 /datum/craft_body/built/proc/turned_offsets(heading)
 	var/angle = craft_turn_angle(dir, heading)
 	// Bow where she points already: the offsets themselves (never changed in
@@ -236,6 +249,7 @@
 			else . += list(list(O[1], O[2]))
 
 // Why a tile the hull does not already cover cannot take it, or null.
+/// Returns the reason the hull cannot rest on turf D, or null when it can.
 /datum/craft_body/built/proc/tile_refusal(turf/D)
 	// Hauled up a slipway (slipway_haul.dm), she may come to rest on the
 	// ground of its berth; she floats in a flooded dock basin (drydock.dm).
@@ -263,6 +277,7 @@
 // go, the refusal says so: otherwise a crew that lifted a plank to clear an
 // obstacle is told only of the obstacle. index is the offset's place in
 // offsets (turned_offsets() keeps the order).
+/// Returns a hint text when the floor under tile index has been lifted, otherwise an empty string.
 /datum/craft_body/built/proc/lifted_floor_hint(index)
 	if (!craft || !craft.ledger || index < 1 || index > offsets.len)
 		return ""
@@ -275,6 +290,7 @@
 // Plans a move that puts the box corner at (x, y) with the bow to heading.
 // Returns list(new px, new py, new offsets, destination turfs in offset
 // order), or null with last_refusal set. Writes nothing.
+/// Plans moving the hull to x, y facing heading. Returns the plan, or null with last_refusal set.
 /datum/craft_body/built/proc/plan(x, y, heading)
 	if (!placed())
 		last_refusal = "she is not afloat"
@@ -425,10 +441,12 @@
 // What a plan depends on: where she is, where she goes and when. A plan is
 // reused only within the tick it was made: the sailing loop asks and moves in
 // one call (next_hop() then move_to()), with nothing between.
+/// Returns a cache key identifying a plan for the given position, heading and current hull state.
 /datum/craft_body/built/proc/plan_key(x, y, heading)
 	return "[x],[y],[heading],[px],[py],[z],[dir],[offsets.len],[world.time]"
 
 // The water level a tile has under whatever floors stand on it.
+/// Returns the highest water level at turf T, including covers built over it.
 /datum/craft_body/built/proc/true_water_level(turf/T)
 	. = T.water_level
 	for (var/obj/covers/C in T)
@@ -677,6 +695,7 @@
 
 // Adds each thing of riders that a turn carried from S to D to was_at (S is
 // D on the tile she turns about).
+/// Records in was_at where each rider now at D was before, taken from S.
 /proc/built_hull_swing_from(list/was_at, list/riders, turf/S, turf/D)
 	if (!S || !D)
 		return
@@ -688,6 +707,7 @@
 // tiles in old, list(old tiles, new tiles, each old tile's area, the area of
 // each new tile she did not already cover), else null. old and dest pair up
 // by index and may hold nulls where a deck has no tile.
+/// Prepares the area changes for a hull's cargo when it moves, from old cells to dest cells, and returns the saved state.
 /proc/built_hull_areas_before(list/cargo, list/old, list/dest)
 	var/roofed = FALSE
 	for (var/list/riders in cargo)
@@ -716,6 +736,7 @@
 
 // After the move: each new tile takes the area of the tile it came from, and
 // each tile she left takes the area of the open tiles she moved onto.
+/// Applies the area changes saved by built_hull_areas_before once the hull has moved.
 /proc/built_hull_areas_after(list/state)
 	if (!state)
 		return
@@ -758,6 +779,7 @@
 // floor on it that joins start edge to edge. At a berth (berth_build.dm) her
 // floors may stand on the berth's ground as well. Returns the list of turfs,
 // or a text saying why this is not a hull.
+/// Surveys the floor connected to start for a new hull. Returns an error text, or the list of tiles found.
 /proc/built_hull_survey(turf/start, datum/craft/refitting = null)
 	if (!start || !hull_floor_in(start))
 		return "It must stand on a floor built over water."
@@ -787,6 +809,7 @@
 	return found
 
 // Makes the body from surveyed turfs, with the pivot at pivot.
+/// Makes this body take over the given turfs around pivot, facing heading.
 /datum/craft_body/built/proc/adopt(list/turfs, turf/pivot, heading)
 	z = pivot.z
 	px = pivot.x
@@ -800,12 +823,14 @@
 
 // Marks every floor of the hull as part of a ship, or as plain planks again.
 // A floor that is afloat does not sink when a load finds it on the deep sea.
+/// Sets the afloat state of every cover on the hull's cells.
 /datum/craft_body/built/proc/set_afloat(state)
 	for (var/turf/T in cells())
 		for (var/obj/covers/C in T)
 			C.afloat = state
 
 // The body as plain numbers for a saved field, and back around a pivot.
+/// Returns the hull's name, direction and cells as a list for saving.
 /datum/craft_body/built/proc/body_state()
 	var/list/flat = list()
 	for (var/list/O in offsets)
@@ -813,6 +838,7 @@
 		flat += O[2]
 	return list("name" = hull_name, "dir" = dir, "cells" = flat)
 
+/// Restores the hull from saved state around pivot. Returns FALSE when the state is invalid.
 /datum/craft_body/built/proc/restore_state(list/state, turf/pivot)
 	if (!islist(state) || !pivot)
 		return FALSE

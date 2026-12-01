@@ -43,6 +43,7 @@
 	return FALSE
 
 // The berth that holds every tile of C, or null.
+/// Returns the berth structure holding craft C, such as a dock basin or slipway, or null if it is afloat in open water.
 /proc/craft_berth(datum/craft/C)
 	if (!C || !C.body || !C.body.placed())
 		return null
@@ -71,6 +72,7 @@
 	return null
 
 // TRUE when she lies at a berth out of the water.
+/// Returns TRUE when the hull lies dry in its berth.
 /datum/hull_ledger/proc/lies_dry()
 	var/obj/structure/S = craft_berth(craft)
 	return S && S.berth_dry(craft)
@@ -100,12 +102,14 @@
 
 // TRUE when her bottom and her seams can be got at where she lies: in the
 // shallows, or at a berth.
+/// Returns TRUE when the hull's bottom can be reached: it is not over deep water or it lies in a berth.
 /datum/hull_ledger/proc/bottom_reachable()
 	return !over_deep() || craft_berth(craft)
 
 // ---- Planking over a patch ----
 
 // The floor a stack lays over a patch, or null.
+/// Returns the deck type laid over a patch with sheet W: steel plating for steel, ship planks for wood, otherwise null.
 /proc/berth_plank_path(obj/item/stack/W)
 	if (istype(W, /obj/item/stack/material/steel))
 		return /obj/covers/steelplating
@@ -114,6 +118,7 @@
 	return null
 
 // Why H cannot plank over the patch P with W, or null.
+/// Returns the reason H cannot plank or plate patch P with sheet W, or null when it is allowed.
 /proc/berth_plank_refusal(mob/living/human/H, obj/item/stack/W, obj/covers/repairedfloor/ship/patch/P)
 	if (!istype(H) || !istype(W) || !istype(P))
 		return "nothing to plank over"
@@ -139,6 +144,7 @@
 	return null
 
 // Lays the new floor where the patch was and pays for it. Returns the floor.
+/// Cuts out patch P and lays sound deck from sheet W in its place on craft C. Returns the new deck or null.
 /proc/berth_plank_lay(datum/craft/C, obj/item/stack/W, obj/covers/repairedfloor/ship/patch/P)
 	var/turf/T = get_turf(P)
 	var/path = berth_plank_path(W)
@@ -154,6 +160,7 @@
 	return N
 
 // H planks over the patch P.
+/// Has H plank or plate over patch P using sheet W, taking time and checking the refusal reasons.
 /proc/berth_plank(mob/living/human/H, obj/item/stack/W, obj/covers/repairedfloor/ship/patch/P)
 	var/why = berth_plank_refusal(H, W, P)
 	if (why)
@@ -183,6 +190,7 @@
 // ---- Survey her condition ----
 
 // What she needs done and what it costs, as a list of lines.
+/// Returns the list of repair jobs the hull wants: holes, patches, water to bail, caulking and scraping.
 /datum/hull_ledger/proc/berth_work()
 	. = list()
 	if (holes > 0)
@@ -200,6 +208,7 @@
 	if (takes_copper() && copper_wanted() > 0)
 		. += "Copper sheathing to finish (optional): [copper_wanted()] copper sheet\s, hammer in the other hand."
 
+/// Returns the hull's condition text with the list of work wanted.
 /datum/hull_ledger/proc/berth_condition_text()
 	. = "<b>The [craft ? craft.name : "hull"].</b> [status_text()]"
 	var/list/work = berth_work()

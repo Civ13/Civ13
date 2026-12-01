@@ -36,6 +36,7 @@
 	return ..()
 
 // The water tiles round her, as drawn. A tile under her hull is hers, not the sea's.
+/// Builds the sea overlay images shown around the tiller's ship.
 /datum/voyage_sea/proc/build()
 	clear_images()
 	var/datum/craft_body/built/B = tiller && tiller.body()
@@ -76,11 +77,13 @@
 		voyage_sea_flow(I, shift_x, shift_y)
 
 // Slides I one tile sternwards and back, forever.
+/// Animates image I so it flows by shift_x, shift_y over each tile time, looping.
 /proc/voyage_sea_flow(image/I, shift_x, shift_y)
 	animate(I, pixel_x = shift_x, pixel_y = shift_y, time = VOYAGE_SEA_TILE_TIME, loop = -1)
 	animate(pixel_x = 0, pixel_y = 0, time = 0)
 
 // Shows the stream to whoever of her crew can see it now, and to nobody else.
+/// Updates the sea overlay for the crew, rebuilding it when the ship's heading changes.
 /datum/voyage_sea/proc/refresh(list/crew)
 	var/datum/craft_body/built/B = tiller && tiller.body()
 	if (!istype(B) || !B.placed())
@@ -104,11 +107,13 @@
 			C.images += images
 			watchers += C
 
+/// Removes the sea images from all watchers and empties the image list.
 /datum/voyage_sea/proc/clear_images()
 	for (var/client/C in watchers)
 		C.images -= images
 	images.Cut()
 
+/// Clears the sea images and forgets all watchers.
 /datum/voyage_sea/proc/clear()
 	clear_images()
 	watchers.Cut()

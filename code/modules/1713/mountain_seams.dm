@@ -31,6 +31,7 @@ var/global/list/mountain_seam_busy = list()
 var/global/mountain_seam_marked = FALSE
 
 // Ore -> weight out of 100, its age gate, and its per-load amount range.
+/// Returns the table of ores that mountain seams can hold, with their weights and era limits.
 /proc/mountain_seam_ores()
 	var/static/list/ores = list(
 		/obj/item/stack/ore/copper = list(22, 0, 4, 8),
@@ -50,16 +51,20 @@ var/global/mountain_seam_marked = FALSE
 	return ores
 
 // 16 bits from md5, exact in BYOND numbers.
+/// Returns a number from 0 to 65535 derived from the hash of text, used for stable seam placement.
 /proc/mountain_seam_hash(text)
 	return hex2num(copytext(md5(text), 1, 5))
 
+/// Returns the current map's ID as text, used to vary seam placement per map.
 /proc/mountain_seam_map_key()
 	return map ? "[map.ID]" : ""
 
+/// Returns TRUE when the tile at x, y is a mountain seam.
 /proc/mountain_seam_is_seam(x, y)
 	return mountain_seam_hash("[x],[y],[mountain_seam_map_key()]") % MOUNTAIN_SEAM_SHARE == 0
 
 // The ore of the district holding x, y (ignoring the age gate).
+/// Returns the ore type that seams in the district around x, y hold.
 /proc/mountain_seam_district_ore(x, y)
 	var/bx = round((x - 1) / MOUNTAIN_SEAM_DISTRICT)
 	var/by = round((y - 1) / MOUNTAIN_SEAM_DISTRICT)
@@ -73,11 +78,13 @@ var/global/mountain_seam_marked = FALSE
 	return /obj/item/stack/ore/copper
 
 // The ore a seam tile gives, or null for a seam whose ore is not open yet.
+/// Returns the ore type of the seam at x, y if the map era is advanced enough to work it, otherwise null.
 /proc/mountain_seam_live_ore(x, y)
 	var/ore_type = mountain_seam_district_ore(x, y)
 	var/list/row = mountain_seam_ores()[ore_type]
 	return map && map.ordinal_age >= row[2] ? ore_type : null
 
+/// Returns TRUE when turf T is open cave floor where a mountain seam can exist.
 /proc/mountain_seam_ground(turf/T)
 	if (!T || !map || !map.mountain_seams || T.z != 1)
 		return FALSE
@@ -92,6 +99,7 @@ var/global/mountain_seam_marked = FALSE
 			return FALSE
 	return TRUE
 
+/// Returns the remaining ore stock of the seam at T, creating it on first use.
 /proc/mountain_seam_stock_at(turf/T)
 	var/key = "[T.x],[T.y],[T.z]"
 	var/datum/resource_stock/stock = mountain_seam_stock[key]
@@ -100,6 +108,7 @@ var/global/mountain_seam_marked = FALSE
 		mountain_seam_stock[key] = stock
 	return stock
 
+/// Returns the plain name of an ore type, without the word ore.
 /proc/mountain_seam_ore_name(ore_type)
 	var/obj/item/stack/ore/O = ore_type
 	var/text = initial(O.name)
@@ -107,6 +116,7 @@ var/global/mountain_seam_marked = FALSE
 
 // ---------------------------------------------------------------- marker
 // The seam's own ore sprite, faded and small, on the floor tile. Runtime only.
+/// Returns the shared marker image used to show an ore type on a seam tile.
 /proc/mountain_seam_marker(ore_type)
 	var/static/list/markers = list()
 	var/image/I = markers[ore_type]
@@ -119,6 +129,7 @@ var/global/mountain_seam_marked = FALSE
 		markers[ore_type] = I
 	return I
 
+/// Marks T with its seam ore overlay if it is a seam, optionally announcing it. Returns the ore type or null.
 /proc/mountain_seam_show(turf/T, announce = FALSE)
 	if (!mountain_seam_ground(T) || !mountain_seam_is_seam(T.x, T.y))
 		return null
@@ -140,6 +151,7 @@ var/global/mountain_seam_marked = FALSE
 		mountain_seam_show(locate(tx, ty, tz), TRUE)
 
 // Markers are runtime, so put them back once the world is up.
+/// Marks every seam tile in the caves. Returns the number marked.
 /proc/mountain_seam_mark_all()
 	. = 0
 	var/work = 0
@@ -153,6 +165,7 @@ var/global/mountain_seam_marked = FALSE
 		if (environment_sweep_pause(++work))
 			work = 0
 
+/// Waits until the map is ready, then marks all mountain seams once.
 /proc/mountain_seam_watch_loop()
 	set waitfor = FALSE
 	while (!mountain_seam_marked)
@@ -165,6 +178,7 @@ var/global/mountain_seam_marked = FALSE
 			return
 		sleep(MOUNTAIN_SEAM_POLL)
 
+/// Startup hook that begins the mountain seam marking loop.
 /hook/startup/proc/mountain_seams()
 	mountain_seam_watch_loop()
 	return TRUE
@@ -194,6 +208,7 @@ var/global/mountain_seam_marked = FALSE
 	to_chat(user, "A seam of [ore_name] runs down into the rock. It looks [state].")
 
 // Puts the load on the tile; returns the ore type given, or null for stone only.
+/// Takes ore from the seam stock at T for H and returns the ore stack made, or null when it is exhausted.
 /proc/mountain_seam_yield(turf/T, mob/living/human/H)
 	var/ore_type = mountain_seam_is_seam(T.x, T.y) ? mountain_seam_live_ore(T.x, T.y) : null
 	if (ore_type)
@@ -224,6 +239,7 @@ var/global/mountain_seam_marked = FALSE
 	S.update_icon()
 	return ore_type
 
+/// Has H work the mountain floor at T with pickaxe P. Returns TRUE when the work completed.
 /proc/mountain_seam_work(mob/living/human/H, obj/item/weapon/material/pickaxe/P, turf/T)
 	var/tile_key = "[T.x],[T.y],[T.z]"
 	var/worker_key = "\ref[H]"

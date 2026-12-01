@@ -12,6 +12,7 @@
 
 // The shared look of the staff pages: dark green, the same palette as the
 // admin map. Raw string: no DM interpolation inside.
+/// Returns the shared style block used by the admin player panel pages.
 /proc/admin_panel_css()
 	return @{"<style>
 body{background:#1d2420;color:#d8e2d0;font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:1.45;margin:0;padding:10px}
@@ -70,6 +71,7 @@ details .btns{margin-top:6px}
 
 // The state staff pages show for a mob, as list(key, label). Keys: alive,
 // down, dead, ghost, lobby, other.
+/// Returns a list of a state code and a label for M, such as alive, dead, ghost or in the lobby.
 /proc/admin_player_state(mob/M)
 	if (isnewplayer(M))
 		return list("lobby", "In the lobby")
@@ -85,6 +87,7 @@ details .btns{margin-top:6px}
 	return list("other", "Other")
 
 // What the mob is: the job for humans, else the kind of mob.
+/// Returns a short role description for M, such as their job title, Ghost or Animal.
 /proc/admin_player_role(mob/M)
 	if (ishuman(M))
 		var/mob/living/human/H = M
@@ -100,12 +103,14 @@ details .btns{margin-top:6px}
 	return "[M.type]"
 
 // The mob's faction or civilization, or "".
+/// Returns the name of the side M is on in the tactical map, or an empty string.
 /proc/admin_player_side(mob/M)
 	var/side = tactical_map_side(M)
 	if (!side)
 		return ""
 	return copytext(side, findtext(side, ":") + 1)
 
+/// Returns the area name and coordinates where M is standing.
 /proc/admin_player_where(mob/M)
 	var/turf/T = get_turf(M)
 	if (!T)
@@ -114,6 +119,7 @@ details .btns{margin-top:6px}
 	return "[A ? A.name : "Unknown area"] ([T.x], [T.y], [T.z])"
 
 // Minutes since the client last did anything, or 0 when under five.
+/// Returns how many minutes M's client has been idle, or 0 if under five minutes.
 /proc/admin_player_idle_minutes(mob/M)
 	if (!M || !M.client)
 		return 0
@@ -122,6 +128,7 @@ details .btns{margin-top:6px}
 
 // Hidden karma of one account as tiles. Callers show it to R_ADMIN only, like
 // the Karma window it links to (code/modules/karma/karma_admin.dm).
+/// Returns HTML summary tiles of the karma record for ckey.
 /proc/player_karma_tiles_html(ckey)
 	ckey = ckey(ckey)
 	if (!length(ckey))
@@ -144,6 +151,7 @@ details .btns{margin-top:6px}
 
 // --- The player list ---------------------------------------------------------
 
+/// Opens the player list window for the calling admin.
 /datum/admins/proc/player_panel_new()
 	if (!usr || !usr.client || !usr.client.holder)
 		return
@@ -151,6 +159,7 @@ details .btns{margin-top:6px}
 
 // Mentors see who is on and can message them; addresses, records and variables
 // are for moderators and admins.
+/// Returns the HTML of the player list for user, with counts and a row for each player.
 /datum/admins/proc/player_list_html(mob/user)
 	var/staff = rights & (R_ADMIN|R_MOD)
 	var/list/order = list("alive" = 1, "down" = 2, "dead" = 3, "ghost" = 4, "lobby" = 5, "other" = 6)
@@ -245,6 +254,7 @@ details .btns{margin-top:6px}
 
 // Search, filters and sorting for the list. Raw string: no DM interpolation
 // inside. It reads attributes and text only and never writes HTML.
+/// Returns the script used by the player list page.
 /proc/admin_player_list_script()
 	return @{"
 var F='all',SC=-1,SD=1;
@@ -265,6 +275,7 @@ document.getElementById('q').onkeyup=apply;document.getElementById('q').focus();
 
 // --- One player's panel --------------------------------------------------------
 
+/// Admin verb that opens the options panel for mob M (respawn, ban, heal and so on).
 /datum/admins/proc/show_player_panel(var/mob/M in mob_list)
 	set category = null
 	set name = "Show Player Panel"
@@ -283,6 +294,7 @@ document.getElementById('q').onkeyup=apply;document.getElementById('q').focus();
 	usr << browse(player_options_html(M, usr), "window=adminplayeropts;size=640x760")
 
 // A member profile takes the raw BYOND key, not its normalized ckey.
+/// Returns the public BYOND profile address for account_key, or null for guests and invalid keys.
 /proc/admin_byond_profile_url(account_key)
 	if (!istext(account_key) || !ckey(account_key) || copytext(account_key, 1, 2) == "@")
 		return null
@@ -291,6 +303,7 @@ document.getElementById('q').onkeyup=apply;document.getElementById('q').focus();
 	var/path_key = replacetext(url_encode(account_key), "+", "%20")
 	return "https://www.byond.com/members/[path_key]?format=text"
 
+/// Returns the HTML of the options panel for mob M as seen by user.
 /datum/admins/proc/player_options_html(mob/M, mob/user)
 	var/list/state = admin_player_state(M)
 	var/list/body = list("<html><head><meta charset='utf-8'><title>Options for [html_encode("[M.key]")]</title>[admin_panel_css()]</head><body>")

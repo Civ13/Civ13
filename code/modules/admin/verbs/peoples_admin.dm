@@ -3,6 +3,7 @@
 // Every change is logged and announced to admins.
 
 // Renames a world people. Returns null on success, else why not.
+/// Renames the people id to new_name. Returns an error text on failure.
 /proc/rename_world_people(id, new_name)
 	var/list/records = people_records()
 	var/list/record = records[id]
@@ -28,6 +29,7 @@
 // Merges a world people back into its first parent: every member moves to the
 // parent, the record goes, and characters not in the world follow when they
 // next log in (peoples_merged). Returns the member count, or null.
+/// Merges the people id back into the people it grew from. Returns null if it cannot be merged.
 /proc/merge_world_people(id)
 	var/list/records = people_records()
 	var/list/record = records[id]
@@ -58,6 +60,7 @@
 		H.origin_id = parent_id
 		H.add_note("Origin", H.origin_summary())
 
+/// Returns report lines describing every people that formed in this world.
 /proc/world_peoples_report()
 	var/list/lines = list()
 	var/list/records = people_records()
@@ -75,6 +78,7 @@
 		lines += "<b>[O.name]</b>[O.meaning ? " ([O.meaning])" : ""]: from [parent_names.len ? jointext(parent_names, " and ") : "?"], speaking [O.language], formed in year [O.formed_year][O.homeland ? " at [O.homeland]" : ""][O.nation ? " among the [O.nation]" : ""][O.imported ? ", arrived with a traveller" : ""]. [people_members(id)] living."
 	return lines
 
+/// Returns a list of the peoples of this world, keyed by name and living member count.
 /proc/world_people_choices()
 	var/list/choices = list()
 	for (var/id in people_records())
@@ -83,6 +87,7 @@
 			choices["[O.name] ([people_members(id)] living)"] = id
 	return choices
 
+/// Admin verb that lists every people that formed in this world, with parents, language and members.
 /client/proc/cmd_admin_check_peoples()
 	set category = "Admin"
 	set name = "Check Peoples"
@@ -91,6 +96,7 @@
 		return
 	to_chat(usr, jointext(world_peoples_report() + list("<b>Nations growing apart</b>") + people_isolation_report(), "<br>"))
 
+/// Admin verb that records a new people by hand. Nobody joins it until Set Origin is used.
 /client/proc/cmd_admin_found_people()
 	set category = "Admin"
 	set name = "Found People"
@@ -116,6 +122,7 @@
 	log_admin("[key_name(usr)] founded the people [O.name] from [parent.name].")
 	message_admins("[key_name_admin(usr)] founded the people [O.name] from [parent.name].")
 
+/// Admin verb that renames a people that formed in this world.
 /client/proc/cmd_admin_rename_people()
 	set category = "Admin"
 	set name = "Rename People"
@@ -142,6 +149,7 @@
 	log_admin("[key_name(usr)] renamed the people [old_name] to [people_clean_name(wanted)].")
 	message_admins("[key_name_admin(usr)] renamed the people [old_name] to [people_clean_name(wanted)].")
 
+/// Admin verb that undoes a people so its members return to the people it grew from.
 /client/proc/cmd_admin_merge_people()
 	set category = "Admin"
 	set name = "Merge People Back"
@@ -167,6 +175,7 @@
 	log_admin("[key_name(usr)] merged the people [old_name] back ([moved] characters moved).")
 	message_admins("[key_name_admin(usr)] merged the people [old_name] back ([moved] characters moved).")
 
+/// Admin verb that makes one nation's members of a people ready to become a people of their own, optionally naming it.
 /client/proc/cmd_admin_force_people_split()
 	set category = "Admin"
 	set name = "Force People Split"

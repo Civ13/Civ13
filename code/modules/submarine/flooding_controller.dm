@@ -12,6 +12,7 @@ var/global/datum/flooding_controller/subcom_flooding
 var/global/list/flooding_controllers = list()
 
 // The controller a deck tile reports to: its vessel's, or the SUBCOM13 one.
+/// Returns the flooding controller of the vessel at turf T, or null.
 /proc/flooding_for(turf/T)
 	var/datum/vessel/V = vessel_at(T)
 	if(V && V.flooding)
@@ -47,6 +48,7 @@ var/global/list/sub_blast_doors = list()
 
 // ---- Registration ----
 
+/// Registers deck turf T with the controller and its compartment.
 /datum/flooding_controller/proc/register_turf(var/turf/floor/sub_deck/T)
 	if(!T) return
 	if(T in tracked_turfs) return  // Already registered
@@ -65,6 +67,7 @@ var/global/list/sub_blast_doors = list()
 			L.resize(L.volume + 1)
 		L.add_gas(SUB_AIR_SEA_O2_KPA, 0, SUB_AIR_SEA_INERT_KPA)
 
+/// Removes deck turf T from the controller and its compartment.
 /datum/flooding_controller/proc/unregister_turf(var/turf/floor/sub_deck/T)
 	if(!T) return
 	if(T.compartment_id && compartment_turfs[T.compartment_id])
@@ -86,6 +89,7 @@ var/global/list/sub_blast_doors = list()
 	tracked_turfs -= T
 
 // The partial pressures of every compartment, for rebind_turfs.
+/// Returns a snapshot of the air state of every compartment.
 /datum/flooding_controller/proc/air_snapshot()
 	var/list/snapshot = list()
 	for(var/cid in compartment_air)
@@ -99,6 +103,7 @@ var/global/list/sub_blast_doors = list()
 // point at whatever stands where the decks were. Each compartment keeps the
 // air it had (from snapshot) at its new tile count; a compartment seen for
 // the first time gets sea-level air.
+/// Re-registers the list of deck turfs, restoring compartment air from snapshot.
 /datum/flooding_controller/proc/rebind_turfs(var/list/turfs, var/list/snapshot)
 	tracked_turfs = list()
 	compartment_turfs = list()
@@ -132,16 +137,19 @@ var/global/list/sub_blast_doors = list()
 			L.add_gas(SUB_AIR_SEA_O2_KPA * tiles.len, 0, SUB_AIR_SEA_INERT_KPA * tiles.len)
 
 // The air a compartment shares, or null for decks outside any compartment.
+/// Returns the air ledger of compartment_id, or null.
 /datum/flooding_controller/proc/get_air(var/compartment_id)
 	if(!compartment_id)
 		return null
 	return compartment_air[compartment_id]
 
+/// Returns TRUE when the compartment has air and its ventilation is on.
 /datum/flooding_controller/proc/is_ventilated(var/compartment_id)
 	return compartment_id && compartment_air[compartment_id] && !(compartment_id in ventilation_off)
 
 // ---- Main Processing Loop ----
 
+/// Runs one flooding tick: spreads water between decks and updates compartment air.
 /datum/flooding_controller/proc/process_tick()
 	var/static/list/flood_directions = list(NORTH, SOUTH, EAST, WEST)
 	tick_counter++
@@ -226,6 +234,7 @@ var/global/list/sub_blast_doors = list()
 // the world has players, so a breached compartment keeps losing air after the
 // crew leaves it; only breathing depends on who is inside. Nothing ticks
 // while the world is empty.
+/// Runs the air simulation for seconds, given the water and inflow per compartment, when it is allowed to tick.
 /datum/flooding_controller/proc/air_tick(var/seconds, var/list/water_by_compartment, var/list/inflow_by_compartment)
 	if(!air_may_tick())
 		return
@@ -249,12 +258,14 @@ var/global/list/sub_blast_doors = list()
 
 // Air runs only while someone is connected to the world; an empty world
 // never catches up on the time it spent idle.
+/// Returns TRUE when the air simulation should run, which is when any clients are connected.
 /datum/flooding_controller/proc/air_may_tick()
 	return clients.len > 0
 
 // Whether an open hull lets air out: TRUE on the surface, FALSE submerged.
 // With no submarine datum (fixtures, a bare map) the hull is treated as
 // surfaced so a breach still vents.
+/// Returns TRUE when a hull breach is venting the vessel.
 /datum/flooding_controller/proc/breaches_vent()
 	if(vessel)
 		return vessel.breaches_vent()
@@ -263,6 +274,7 @@ var/global/list/sub_blast_doors = list()
 	return TRUE
 
 // Living humans on each compartment's deck (compartment_id -> count).
+/// Returns the number of living people breathing in each compartment.
 /datum/flooding_controller/proc/count_breathers()
 	var/list/counts = list()
 	for(var/mob/living/human/H in human_mob_list)
@@ -275,6 +287,7 @@ var/global/list/sub_blast_doors = list()
 
 // Ventilated compartments with a working duct draw toward the shared partial
 // pressures of the ventilation system. Gas is conserved.
+/// Runs the vent ducts, moving air between compartments.
 /datum/flooding_controller/proc/ventilate()
 	var/list/pool = list()
 	for(var/obj/structure/machinery/sub_physical/vent_duct/D in sub_physical_machines)
@@ -303,6 +316,7 @@ var/global/list/sub_blast_doors = list()
 		L.inert += (n * share - L.inert) * SUB_AIR_VENT_FLOW
 
 // Bad air hurts whoever breathes it.
+/// Applies the effects of compartment air quality to the people inside.
 /datum/flooding_controller/proc/apply_air_effects()
 	for(var/mob/living/human/H in human_mob_list)
 		if(H.stat == DEAD)
@@ -328,6 +342,7 @@ var/global/list/sub_blast_doors = list()
 
 // ---- Compartment Queries ----
 
+/// Returns the average water depth of compartment_id.
 /datum/flooding_controller/proc/get_compartment_water_level(var/compartment_id)
 	if(!compartment_turfs[compartment_id]) return 0
 	var/total = 0
@@ -338,24 +353,29 @@ var/global/list/sub_blast_doors = list()
 	return count > 0 ? total / count : 0
 
 // Oxygen partial pressure in kPa (sea level is about 21).
+/// Returns the oxygen pressure of compartment_id, or 0.
 /datum/flooding_controller/proc/get_compartment_oxygen(var/compartment_id)
 	var/datum/habitat_ledger/L = get_air(compartment_id)
 	return L ? L.oxygen_kpa() : 0
 
 // CO2 partial pressure in kPa.
+/// Returns the carbon dioxide pressure of compartment_id, or 0.
 /datum/flooding_controller/proc/get_compartment_co2(var/compartment_id)
 	var/datum/habitat_ledger/L = get_air(compartment_id)
 	return L ? L.co2_kpa() : 0
 
+/// Returns TRUE when compartment_id is flooded.
 /datum/flooding_controller/proc/is_compartment_flooded(var/compartment_id)
 	return get_compartment_water_level(compartment_id) >= 150
 
+/// Returns TRUE when compartment_id has too little oxygen to breathe.
 /datum/flooding_controller/proc/is_compartment_vacuum(var/compartment_id)
 	return get_compartment_oxygen(compartment_id) < SUB_AIR_VACUUM_O2_KPA
 
 // ---- Emergency Drain ----
 
 // Emergency drain: pumps water out of all turfs in a compartment at once
+/// Drains water from compartment_id at drain_rate per deck. Returns the amount drained.
 /datum/flooding_controller/proc/emergency_drain(var/compartment_id, var/drain_rate = 15)
 	if(!compartment_turfs[compartment_id]) return 0
 	var/drained = 0
@@ -370,6 +390,7 @@ var/global/list/sub_blast_doors = list()
 
 // Add oxygen to a compartment (from electrolysis, O2 tanks, etc.), in
 // kPa-tiles. Stops at SUB_AIR_MAX_O2_KPA. Returns the amount added.
+/// Adds up to amount of oxygen to compartment_id. Returns the amount added.
 /datum/flooding_controller/proc/inject_oxygen(var/compartment_id, var/amount)
 	var/datum/habitat_ledger/L = get_air(compartment_id)
 	if(!L) return 0
@@ -380,6 +401,7 @@ var/global/list/sub_blast_doors = list()
 	return added
 
 // Remove CO2 from a compartment (scrubbers), in kPa-tiles. Returns the amount removed.
+/// Scrubs up to amount of carbon dioxide from compartment_id. Returns the amount removed.
 /datum/flooding_controller/proc/scrub_co2(var/compartment_id, var/amount)
 	var/datum/habitat_ledger/L = get_air(compartment_id)
 	if(!L) return 0
@@ -387,6 +409,7 @@ var/global/list/sub_blast_doors = list()
 
 // ---- Compartment Breach Status Summary ----
 
+/// Returns a status list for every compartment.
 /datum/flooding_controller/proc/get_all_compartment_status()
 	var/list/status = list()
 	for(var/cid in compartment_turfs)

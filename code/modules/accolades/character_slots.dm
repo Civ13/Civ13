@@ -24,6 +24,7 @@
 #define CHARACTER_SLOT_IDLE_MINUTES 30 // a body left in the lobby this long may be switched from
 
 // The points each slot costs, in the order they are bought.
+/// Returns the point cost of unlocking character slot, or 0.
 /proc/character_slot_cost(slot)
 	switch(slot)
 		if(2) return 100
@@ -32,21 +33,25 @@
 	return 0
 
 // The verified soft whitelist: a Discord-linked account. Fails closed.
+/// Returns TRUE when client C has a verified account or linked Discord id.
 /proc/character_slots_verified(client/C)
 	if(!C || !C.ckey || IsGuestKey(C.key))
 		return FALSE
 	return account_verified(C.ckey) || is_discord_id(C.discord_id)
 
+/// Returns the record id used to store a character slot record of kind for ckey and key.
 /proc/character_slot_record_id(kind, ckey, key)
 	return md5("[kind]|[ckey]|[key]")
 
 var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
+/// Clears the cached character slot state for ckey.
 /proc/character_slot_forget(ckey)
 	character_slot_cache -= ckey
 
 // What one account has: unlocked slots, points spent, the slot it plays, when
 // each slot was last left (unix seconds) and each slot's latest name.
+/// Returns the character slot state for ckey (unlocked, locked, names, spent points and active slot), cached briefly unless fresh is set.
 /proc/character_slot_state(ckey, fresh = FALSE)
 	ckey = ckey(ckey)
 	var/list/cached = character_slot_cache[ckey]
@@ -96,21 +101,25 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	character_slot_cache[ckey] = list(world.time, state)
 	return state
 
+/// Returns TRUE when character slot is unlocked in state. The first slot is always open.
 /proc/character_slot_open(list/state, slot)
 	if(slot == 1)
 		return TRUE
 	var/list/unlocked = state["unlocked"]
 	return !!unlocked["[slot]"]
 
+/// Returns how many character slots are unlocked in state, including the first.
 /proc/character_slot_count(list/state)
 	var/list/unlocked = state["unlocked"]
 	return 1 + length(unlocked)
 
+/// Returns the accolade points ckey has left to spend on character slots.
 /proc/character_slot_balance(ckey)
 	var/list/state = character_slot_state(ckey)
 	return max(0, accolade_points(ckey) - state["spent"])
 
 // The next slot to buy, or 0 when every slot is bought or staff locked one.
+/// Returns the next character slot that can be unlocked in state, or 0 if none.
 /proc/character_slot_next(list/state)
 	var/list/locked = state["locked"]
 	for(var/slot = 2 to character_slots_max)
@@ -123,6 +132,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 // -- unlocking -------------------------------------------------------------------
 
 // Buys the next slot with lifetime points. Returns the record, or why not.
+/// Unlocks the next character slot for client C if the account is verified and has points. Returns a message.
 /proc/character_slot_unlock(client/C)
 	var/ckey = accolade_client_ckey(C)
 	if(!ckey)
@@ -132,6 +142,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return character_slot_buy(ckey)
 
 // Buys the next slot for a verified account's ckey (callers check verification).
+/// Buys the next character slot for ckey with accolade points. Returns a message describing the result.
 /proc/character_slot_buy(ckey)
 	var/list/state = character_slot_state(ckey)
 	var/slot = character_slot_next(state)
@@ -154,6 +165,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 /mob/living/human/var/tmp/character_idle_minutes = 0 // minutes this owned body has had no player
 
 // Why this body cannot be switched away from now, or null.
+/// Returns the reason this body cannot be switched away from (restrained, wanted, held or recently hurt), or null.
 /mob/living/human/proc/character_slot_body_refusal()
 	if(stat == DEAD || QDELETED(src))
 		return null
@@ -168,6 +180,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return null
 
 // The assigned bed must still be valid when used to leave a durable body.
+/// Returns the bed owner owns that this sleeping human is lying in, or null.
 /mob/living/human/proc/character_lobby_assigned_bed(owner)
 	if(!owner || stat == DEAD || !inducedSSD || sleeping <= 0 || !isturf(loc))
 		return null
@@ -177,6 +190,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return null
 
 // TRUE when this body rests asleep in its own bed (Sleep in a bed).
+/// Returns TRUE when this human is resting asleep in a bed owned by owner.
 /mob/living/human/proc/character_slot_resting(owner)
 	if(persistence_bed_return_enabled())
 		return !!character_lobby_assigned_bed(owner)
@@ -188,6 +202,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return FALSE
 
 // Why the client cannot leave the character it plays now, or null.
+/// Returns the reason client C cannot leave their character to switch, or null when they can.
 /proc/character_slot_leave_refusal(client/C)
 	var/owner = C.owner_key()
 	var/mob/living/human/H = C.mob
@@ -209,6 +224,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return null
 
 // Seconds until a slot left can be played again (0 when it can).
+/// Returns the time left before character slot may be returned to, or 0.
 /proc/character_slot_return_wait(list/state, slot)
 	var/list/left = state["left"]
 	var/left_at = left["[slot]"]
@@ -224,6 +240,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return a >= b ? a - b : a + 10000000 - b
 
 // Why the client cannot play slot now, or null.
+/// Returns the reason client C cannot switch to character slot, or null when allowed.
 /proc/character_slot_switch_refusal(client/C, slot)
 	if(region_gateway_here())
 		return "Use the gateway character lobby. A switch must be admitted in your character's land."
@@ -250,6 +267,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // Puts the current character to rest and loads the one in slot. Returns
 // null on success, else why not.
+/// Switches client C to character slot if allowed and records it. Returns a message on refusal.
 /proc/character_slot_switch(client/C, slot)
 	var/why = character_slot_switch_refusal(C, slot)
 	if(why)
@@ -273,6 +291,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // At every lobby login: play the slot the account last chose, unless it is
 // no longer open to this client. Fails closed to slot 1.
+/// Restores this client's active character slot, falling back to the first slot when unverified or locked.
 /client/proc/character_slot_restore()
 	var/ckey = accolade_client_ckey(src)
 	if(!ckey)
@@ -289,6 +308,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 // -- kin -------------------------------------------------------------------------
 
 // The other characters of the account behind this body, by name.
+/// Returns the names of this human's other characters on the same account.
 /mob/living/human/proc/character_kin_names()
 	. = list()
 	var/owner = persistence_owner_ckey
@@ -306,6 +326,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // Compare names, not ckeys: punctuation that distinguishes two character
 // names should remain significant, but capitalization and spacing should not.
+/// Returns name in a normalised lowercase form for comparing character names, or null.
 /proc/character_slot_name_key(name)
 	if(!istext(name))
 		return null
@@ -315,6 +336,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 // Returns the other existing slot using this name, or 0. Staff locking a
 // purchased slot preserves its body. A living body here takes priority over
 // its last recorded name; other lands use this account's shared records.
+/// Returns the other character slot of account that already uses name, or 0 if none does.
 /proc/character_slot_name_conflict(account, slot, name)
 	var/name_key = character_slot_name_key(name)
 	if(!account || !slot || !name_key)
@@ -334,6 +356,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // Remember the current name, including slot 1 before it has any siblings.
 // A slot that later returns to an older name needs a new latest record.
+/// Records this human's current name in its character slot.
 /mob/living/human/proc/character_slot_note_name()
 	var/owner = persistence_owner_ckey
 	var/slot = owner_key_slot(owner)
@@ -357,6 +380,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			to_chat(user, SPAN_NOTICE("[real_name] is kin to [english_list(kin)]: one player plays them all."))
 
 // Called every minute from the accolades process.
+/// Periodic tick: records names of played characters and counts idle minutes of unplayed ones.
 /proc/character_slots_tick()
 	for(var/mob/living/human/H in human_mob_list)
 		if(QDELETED(H) || !H.persistence_owner_ckey)
@@ -371,6 +395,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // This is narrower than the legacy switch/idle admission. Only a living,
 // actually sleeping body on its own valid assigned bed can enter this picker.
+/// Returns the sleeping body of client C if it can be used from the lobby, or null.
 /proc/character_lobby_sleep_body(client/C)
 	if(!accolade_client_ckey(C) || !persistence_bed_return_enabled())
 		return null
@@ -380,6 +405,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		return null
 	return H.character_lobby_assigned_bed(owner) ? H : null
 
+/// Returns the reason client C cannot leave their sleeping character from the lobby, or null when they can.
 /proc/character_lobby_departure_refusal(client/C)
 	var/mob/living/human/H = character_lobby_sleep_body(C)
 	if(!H)
@@ -393,6 +419,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 // Text only, placed in the private window after exact slot ownership and
 // unique local body checks. Never publishes location or condition to a peer.
+/// Returns a short text summarizing whether H is dead, asleep or awake in this land.
 /proc/character_local_body_summary(mob/living/human/H)
 	if(H.stat == DEAD)
 		return "Dead in this land."
@@ -401,9 +428,11 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return "Awake in this land."
 
 // The base skills the picker lists, in its order.
+/// Returns the list of skill names shown for local characters.
 /proc/character_local_body_skills()
 	return list("strength", "dexterity", "stamina", "crafting", "medical", "philosophy", "farming")
 
+/// Opens the sleeping character picker for this client. Returns TRUE when opened.
 /client/proc/open_character_sleep_picker()
 	var/mob/living/human/H = character_lobby_sleep_body(src)
 	if(!H)
@@ -419,6 +448,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 /client/var/datum/character_slot_window/character_slot_window = null
 /client/var/datum/character_slot_window/character_sleep_picker = null
 
+/// Opens the Characters window showing the player's characters and extra slots bought with lifetime points.
 /client/verb/characters_window()
 	set name = "Characters"
 	set category = "OOC"
@@ -472,6 +502,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 // The panel (designed by Fable): the balance and who is played now, then one
 // line per slot with its state, its button and why a disabled button is
 // disabled, then the rules.
+/// Builds the sections of the Characters window from the owner's current state.
 /datum/character_slot_window/proc/window_sections()
 	var/ckey = accolade_client_ckey(owner)
 	var/list/state = character_slot_state(ckey)
@@ -565,6 +596,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		panel_section("Character slots", notes = slot_notes, items = items),
 		panel_section("Rules", notes = rules))
 
+/// Builds the sections of the sleeping character picker listing the owner's local bodies.
 /datum/character_slot_window/proc/sleep_picker_sections()
 	var/client/C = owner
 	var/list/state = character_slot_state(accolade_client_ckey(C))

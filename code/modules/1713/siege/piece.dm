@@ -316,12 +316,14 @@
 
 /mob/var/obj/structure/cannon/using_cannon = null
 
+/// Makes this mob use cannon O, or stops using one if O is not a cannon.
 /mob/proc/use_cannon(var/obj/O)
 	if (!O || !istype(O, /obj/structure/cannon))
 		using_cannon = null
 	else
 		using_cannon = O
 
+/// Stops this mob using its current cannon and clears its aiming line.
 /mob/proc/stop_using_cannon()
 	if (using_cannon)
 		to_chat(src, "You stopped using [using_cannon.name].")

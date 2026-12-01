@@ -46,6 +46,7 @@
 		var/turf/floor/trench/flooded/water = src
 		water.check_bridge()
 
+/// Refreshes the trench icon and tries to flood it if not flooded.
 /turf/floor/trench/proc/trench_refresh()
 	update_icon()
 	if (!flooded)
@@ -64,6 +65,7 @@
 
 // Take the highest eligible adjacent surface, with saltwater winning a tie.
 // A corner alone is not a navigable connection.
+/// Returns the best neighbouring water source for the trench, optionally requiring it to reach.
 /turf/floor/trench/proc/trench_best_inlet(require_reach = TRUE)
 	var/best_level = null
 	var/turf/floor/best
@@ -79,9 +81,11 @@
 			best_level = level
 	return best
 
+/// Returns the level of the trench bed.
 /turf/floor/trench/proc/trench_bed_level()
 	return terrain_height_at(src) - trench_cut + trench_filling
 
+/// Tries to flood the trench from a neighbouring water source. Returns TRUE when it flooded.
 /turf/floor/trench/proc/trench_try_flood()
 	if (flooded || !map)
 		return FALSE
@@ -91,6 +95,7 @@
 	return trench_take_water(canal_flood_source_level(water), water.salty)
 
 // Keep persistent cut and fill state across the dry/wet turf subtype change.
+/// Fills the trench with water at the given level, salt or fresh. Returns FALSE when it cannot be filled.
 /turf/floor/trench/proc/trench_take_water(level, salt = FALSE)
 	var/obj/structure/canal_lock/dock_gate/gate = dock_basin_turfs[src]
 	if (flooded || isnull(level) || level < trench_bed_level() || (gate && !QDELETED(gate) && gate.drained))
@@ -98,6 +103,7 @@
 	trench_change_water(salt ? /turf/floor/trench/flooded/salty : /turf/floor/trench/flooded, level)
 	return TRUE
 
+/// Changes the trench into the water turf path at the given level, keeping its cut, filling and lining.
 /turf/floor/trench/proc/trench_change_water(path, level)
 	var/cut = trench_cut
 	var/fill = trench_filling
@@ -131,6 +137,7 @@
 	salty = FALSE
 	move_delay = 4
 
+/// Checks whether a bridge or vehicle frame covers the flooded trench and adjusts movement delay.
 /turf/floor/trench/flooded/proc/check_bridge()
 	if(locate(/obj/covers/repairedfloor) in contents)
 		move_delay = 0
@@ -155,6 +162,7 @@
 			if (difference > 0)
 				to_chat(user, SPAN_NOTICE("The trench bed is [difference] level[difference == 1 ? "" : "s"] above the adjacent water."))
 
+/// Returns the deepest cut allowed for the trench's lining.
 /turf/floor/trench/proc/trench_max_cut()
 	switch (trench_lining)
 		if ("stone")
@@ -163,6 +171,7 @@
 			return 2
 	return 1
 
+/// Returns TRUE when H can still work on the trench with tool and nothing has changed since admission.
 /turf/floor/trench/proc/trench_can_work(mob/living/human/H, obj/item/tool, datum/admission)
 	if (persistence_admission_changed(admission) || !istype(H) || QDELETED(H) || QDELETED(tool) || tool.loc != H || H.get_active_hand() != tool || !isturf(H.loc) || H.z != z || !H.Adjacent(src) || H.incapacitated() || H.restrained())
 		return FALSE
@@ -177,6 +186,7 @@
 			return FALSE
 	return TRUE
 
+/// Deepens the trench by one level using tool, if H can work on it.
 /turf/floor/trench/proc/trench_deepen(mob/living/human/H, obj/item/tool)
 	var/datum/admission = persistence_admission_identity
 	if (!trench_can_work(H, tool, admission))
@@ -202,6 +212,7 @@
 	if (trench_try_flood())
 		to_chat(H, SPAN_NOTICE("Water flows into the deepened trench."))
 
+/// Lines the trench with the given lining using material stack S, if H can work on it.
 /turf/floor/trench/proc/trench_line(mob/living/human/H, obj/item/stack/S, lining)
 	var/datum/admission = persistence_admission_identity
 	var/cost = lining == "stone" ? 4 : 2
@@ -285,6 +296,7 @@
 	else
 		..()
 
+/// Handles filling in the trench by one level.
 /turf/floor/trench/proc/check_filling()
 	if (trench_cut > 0)
 		trench_cut--
@@ -318,6 +330,7 @@
 // Ground level a climbing mob stands at on this turf: a bare trench is 1, and
 // open ground, a bridge or a frame over a trench is 0. Smooth movement leaves a
 // step between levels to the tile path, since the climb waits in Enter/Exit.
+/// Returns the climb level of this turf, 0 by default.
 /turf/proc/trench_climb_level()
 	return 0
 
@@ -331,6 +344,7 @@
 // A climb settles the mob squarely on its tile before moving it. Moving by loc
 // keeps any smooth-movement offset, and a body still straddling the edge is
 // refused by the next tile's Enter, so it would never leave the trench.
+/// Aligns mob L to the tile centre before a climb.
 /proc/trench_climb_align(mob/living/L)
 	if (!L.step_x && !L.step_y)
 		return
@@ -340,12 +354,14 @@
 		var/mob/living/human/H = L
 		H.human_subtile_offset_owned = FALSE
 
+/// Moves mob L to destination after a climb, aligning it first.
 /proc/trench_climb_place(mob/living/L, atom/destination)
 	trench_climb_align(L)
 	. = L.forceMove(destination)
 
 // A free-movement climb lands at an offset on its tile, keeping the body's
 // sideways position (human_subtile_trench_climb picks a spot that fits).
+/// Moves human H to destination with the given pixel offsets after a climb. Returns FALSE when the move fails.
 /proc/trench_climb_place_offset(mob/living/human/H, turf/destination, sx, sy)
 	// A body whose centre is already past the edge is filed under destination.
 	if (H.loc != destination && !H.forceMove(destination))
@@ -653,12 +669,14 @@
 /turf/floor/persistence_runtime_var(key)
 	return key == "irrigation_overlay" || ..()
 
+/// Throws an exception if this floor's irrigation state is invalid.
 /turf/floor/proc/irrigation_validate_state()
 	if (irrigation_save_version != 1 || !isnum(irrigation) || irrigation != TRUE || !isnum(flooded) || (flooded != FALSE && flooded != TRUE) || !isnum(salty) || (salty != FALSE && salty != TRUE) || (salty && !flooded))
 		throw EXCEPTION("Invalid active irrigation state")
 
 // ChangeTurf can reuse the same turf. Reset before payload fields decode, without
 // propagating into partially loaded neighbors or drying native source subtypes.
+/// Prepares this floor's irrigation for loading by removing its overlay.
 /turf/floor/proc/irrigation_prepare_load()
 	if (irrigation_overlay)
 		overlays -= irrigation_overlay
@@ -674,6 +692,7 @@
 		var/turf/floor/F = src
 		F.irrigation_after_load()
 
+/// Validates and restores this floor's irrigation after loading.
 /turf/floor/proc/irrigation_after_load()
 	if (irrigation)
 		irrigation_validate_state()
@@ -681,6 +700,7 @@
 
 // All same-level turf fields have decoded before after_load. Restore the saved
 // wetness/salinity exactly; a load is not a new water-source/propagation event.
+/// Restores the irrigation channel overlay according to neighbouring channels.
 /turf/floor/proc/irrigation_restore_overlay()
 	var/junction = 0
 	for (var/checkdir in cardinal)
@@ -695,6 +715,7 @@
 
 // Read scalar envelopes only. This does not call the graph decoder or create
 // objects/lists from references during preflight. Legacy strings stay strings.
+/// Reads a saved irrigation field from savefile F according to its version.
 /proc/irrigation_saved_scalar(savefile/F, field, version)
 	var/value = F[field]
 	if (version == 2)
@@ -710,6 +731,7 @@
 		throw EXCEPTION("Invalid irrigation scalar envelope")
 	return value
 
+/// Validates the irrigation fields in savefile F for the given version.
 /proc/validate_saved_irrigation(savefile/F, version)
 	var/list/fields = F.dir
 	if (!fields.Find("irrigation_save_version"))
@@ -806,6 +828,7 @@
 			else
 				return
 
+/// Turns this floor into an irrigation channel of the given type.
 /turf/floor/proc/irrigate(var/irrigation_type = "empty")
 	switch(irrigation_type)
 		if ("empty")
@@ -864,6 +887,7 @@
 		irrigation_overlay = image(icon = 'icons/turf/trench.dmi', icon_state = "irrigation[junction][tpicon]", layer = src.layer + 0.01)
 	update_icon()
 
+/// Spreads flooding through the connected irrigation channels.
 /turf/floor/proc/expand_flood()
 	if (!irrigation || !flooded)
 		return

@@ -16,6 +16,7 @@
 //Call these procs to dump your world to a series of image files (!!)
 //NOTE: Does not explicitly support non 32x32 icons or stuff with large pixel_* values, so don't blame me if it doesn't work perfectly
 
+/// Dumps a map image of the tiles between the given start and end coordinates on one level.
 /client/proc/nanomapgen_DumpTile(var/startX = TRUE, var/startY = TRUE, var/currentZ = TRUE, var/endX = -1, var/endY = -1)
 
 	if (endX < 0 || endX > world.maxx)

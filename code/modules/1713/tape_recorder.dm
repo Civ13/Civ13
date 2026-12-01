@@ -18,6 +18,7 @@ var/global/list/recording_tape_recorders = list()
 // Called by spoken speech with the atoms that could hear it. A recorder lying on
 // the ground hears through hear_talk() like other objects (also whispers); this
 // covers recorders that are carried or packed, which hear_talk() never reaches.
+/// Passes speech by speaker to every recording tape recorder that can hear it.
 /proc/tape_recorders_hear(mob/living/speaker, text, verb, datum/language/speaking, list/heard)
 	if (!recording_tape_recorders.len || !speaker || !text || !heard)
 		return
@@ -105,6 +106,7 @@ var/global/list/recording_tape_recorders = list()
 	lines = list()
 	language_names = list()
 
+/// Converts a time in deciseconds into minutes and seconds text.
 /proc/tape_time_text(ds)
 	var/seconds = round(ds / 10)
 	return "[round(seconds / 60)]:[seconds % 60 < 10 ? "0" : ""][seconds % 60]"
@@ -332,6 +334,7 @@ var/global/list/recording_tape_recorders = list()
 		to_chat(M, "<span class='game say'><b>[src]</b> plays: <i>[voice] [verb], \"[tape_heard_text(M, text, language_name)]\"</i></span>")
 
 // What a listener makes of a recorded line: scrambled unless they speak its language.
+/// Returns the text mob M hears from a tape in the named language, scrambled if they do not understand it.
 /proc/tape_heard_text(mob/M, text, language_name)
 	var/datum/language/L = language_name ? all_languages[language_name] : null
 	if (L && !(L.flags & INNATE) && !M.say_understands(null, L))

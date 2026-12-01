@@ -1,5 +1,6 @@
 // Server-wide agent actions. See agent_control.dm for transport and scopes.
 
+/// Agent action that lists the actions available to agent A and whether it is allowed to use each.
 /datum/agent_control/proc/act_discover(datum/agent_identity/A, list/req)
 	var/list/available = list()
 	for (var/name in agent_control_actions())
@@ -7,6 +8,7 @@
 		available[name] = list("scope" = spec["scope"], "allowed" = A.has_scope(spec["scope"]) ? TRUE : FALSE)
 	return list("agent" = A.name, "scopes" = A.scopes.Copy(), "rights" = rights2text(A.rights), "allow_handover" = allow_handover, "max_characters" = max_characters, "actions" = available)
 
+/// Agent action that returns a status summary of the world, players, round and map.
 /datum/agent_control/proc/act_status(datum/agent_identity/A, list/req)
 	audit_read(A, "status")
 	var/list/out = list()
@@ -26,6 +28,7 @@
 	out["agent_characters"] = agent_characters.len
 	return out
 
+/// Agent action that lists connected players with their mob and state.
 /datum/agent_control/proc/act_players(datum/agent_identity/A, list/req)
 	audit_read(A, "players")
 	var/list/out = list()
@@ -55,6 +58,7 @@
 		out += list(row)
 	return out
 
+/// Agent action that returns details about a target object, such as its description, location and area.
 /datum/agent_control/proc/act_inspect(datum/agent_identity/A, list/req)
 	var/datum/D = agent_resolve_target(req["target"])
 	audit_read(A, "inspect", "[req["target"]]")
@@ -87,6 +91,7 @@
 				out["max_health"] = L.maxHealth
 	return out
 
+/// Agent action that lists the turfs within a small radius of a target.
 /datum/agent_control/proc/act_look(datum/agent_identity/A, list/req)
 	var/turf/center = agent_resolve_target(req["target"])
 	center = get_turf(center)
@@ -109,6 +114,7 @@
 		turfs += list(row)
 	return list("center" = list(center.x, center.y, center.z), "radius" = radius, "turfs" = turfs, "truncated" = count > 256)
 
+/// Agent action that finds up to a limit of atoms of a given type, optionally by level and name.
 /datum/agent_control/proc/act_find(datum/agent_identity/A, list/req)
 	var/path = text2path("[req["type"]]")
 	if (!ispath(path, /atom))
@@ -154,6 +160,7 @@
 						break
 	return list("results" = out, "limited" = out.len >= limit || scan_capped, "scan_capped" = scan_capped)
 
+/// Returns TRUE when AT is of the given path, on level z (if set) and its name contains name_filter (if set).
 /proc/agent_find_match(atom/AT, path, z, name_filter)
 	if (!istype(AT, path))
 		return FALSE
@@ -163,6 +170,7 @@
 		return FALSE
 	return TRUE
 
+/// Agent action that returns the most recent lines of the admin, food or radio log.
 /datum/agent_control/proc/act_logs(datum/agent_identity/A, list/req)
 	var/count = clamp(round(text2num("[req["count"]]") || 50), 1, 200)
 	var/kind = req["kind"] == "food" ? "food" : (req["kind"] == "radio" ? "radio" : "admin")
@@ -178,6 +186,7 @@
 		return list("radio_relay_log" = out)
 	return list("admin_log" = out)
 
+/// Agent action that returns the report of a background job started by the agent, removing it once done.
 /datum/agent_control/proc/act_job(datum/agent_identity/A, list/req)
 	var/datum/agent_job/J = jobs["[req["job"]]"]
 	if (!J || J.agent != A.name)
@@ -191,6 +200,7 @@
 
 // Agent control's own state (tokens, scopes, proxy rights) is never readable
 // or writable through the API, whatever scopes an agent holds.
+/// Returns TRUE when target is agent control state that agents may not touch.
 /proc/agent_protected_target(target)
 	if (istype(target, /datum/agent_control) || istype(target, /datum/agent_identity) || istype(target, /mob/agent_proxy) || istype(target, /datum/agent_job))
 		return TRUE
@@ -201,9 +211,11 @@
 				return TRUE
 	return FALSE
 
+/// Returns TRUE when the variable name is protected and may not be read by agents.
 /proc/agent_protected_var(name)
 	return name in list("agent_control", "agent_characters", "address", "computer_id", "lastKnownIP", "token")
 
+/// Returns the variable list of target for an agent, or fails if target is protected or has none.
 /proc/agent_vars_of(target)
 	if (target == "global")
 		return global.vars
@@ -216,6 +228,7 @@
 		return D.vars
 	agent_fail("bad_target", "target has no variables")
 
+/// Agent action that reads the named variables (at most 100) of a target, hiding protected ones.
 /datum/agent_control/proc/act_get_vars(datum/agent_identity/A, list/req)
 	var/target = agent_resolve_target(req["target"])
 	var/list/V = agent_vars_of(target)
@@ -241,9 +254,11 @@
 			out[name] = islist(value) ? list("list_len" = length(value)) : agent_encode(value, 2)
 	return list("target" = target == "global" ? "global" : agent_encode(target), "vars" = out)
 
+/// Returns TRUE when the variable name may not be changed by agents.
 /proc/agent_locked_var(name)
 	return (name in VVlocked) || (name in list("type", "parent_type", "vars", "ckey", "key", "computer_id", "lastKnownIP"))
 
+/// Agent action that sets a variable on a target, subject to locked variable rules.
 /datum/agent_control/proc/act_set_var(datum/agent_identity/A, list/req)
 	var/target = agent_resolve_target(req["target"])
 	var/name = req["name"]
@@ -270,6 +285,7 @@
 // ---------------------------------------------------------------------------
 // Procs and admin verbs
 
+/// Decodes the raw argument list from an agent request (at most 16). Fails if it is not a list.
 /proc/agent_decode_arguments(list/raw)
 	var/list/arguments = list()
 	if (isnull(raw))
@@ -282,6 +298,7 @@
 		arguments += list(agent_decode(item))
 	return arguments
 
+/// Agent action that calls a proc on a target or a global proc with the given arguments.
 /datum/agent_control/proc/act_call_proc(datum/agent_identity/A, list/req)
 	var/procname = req["proc"]
 	if (!istext(procname) || !length(procname))
@@ -303,6 +320,7 @@
 	return run_job(A, "call_proc [procname]", target, procref, arguments)
 
 // Admin verbs the agent's configured rights would give an admin client.
+/// Returns the list of admin verbs allowed by agent A's rights.
 /datum/agent_control/proc/verbs_for(datum/agent_identity/A)
 	var/list/out = list()
 	if (!A.rights)
@@ -328,6 +346,7 @@
 	if (rights & R_HOST) out |= admin_verbs_host
 	return out
 
+/// Agent action that lists the admin verbs the agent may run.
 /datum/agent_control/proc/act_list_verbs(datum/agent_identity/A, list/req)
 	audit_read(A, "list_verbs")
 	var/list/out = list()
@@ -335,6 +354,7 @@
 		out += "[path]"
 	return list("rights" = rights2text(A.rights), "verbs" = out, "note" = "Verbs run with usr set to the agent; interactive prompts receive no answer, so pass arguments where the verb declares them.")
 
+/// Agent action that runs an admin verb allowed by the agent's rights.
 /datum/agent_control/proc/act_call_verb(datum/agent_identity/A, list/req)
 	var/name = req["verb"]
 	if (!istext(name) || !length(name))
@@ -361,18 +381,21 @@
 // ---------------------------------------------------------------------------
 // Messaging, moderation and round control
 
+/// Returns the trimmed text argument name from req, shortened to max_length. Fails if missing.
 /proc/agent_text_arg(list/req, name, max_length = 1024)
 	var/text = req[name]
 	if (!istext(text) || !length(trim(text)))
 		agent_fail("bad_args", "[name] is required")
 	return copytext(trim(text), 1, max_length + 1)
 
+/// Agent action that announces a message to the whole world as a server agent.
 /datum/agent_control/proc/act_announce(datum/agent_identity/A, list/req)
 	var/message = html_encode(agent_text_arg(req, "text"))
 	to_chat(world, "<big><span class=notice><b>[html_encode(A.name)] (server agent) Announces:</b></big><p style='text-indent: 50px'>[replacetext(message, "\n", "<br>")]</p></span>")
 	audit(A, "announce", message, FALSE)
 	return list("sent_to" = clients.len)
 
+/// Agent action that sends a private message to one player as a server agent.
 /datum/agent_control/proc/act_admin_pm(datum/agent_identity/A, list/req)
 	var/client/C = agent_resolve_target("client:[req["ckey"]]")
 	var/message = html_encode(agent_text_arg(req, "text"))
@@ -380,6 +403,7 @@
 	audit(A, "admin_pm to [C.ckey]", message)
 	return list("ckey" = C.ckey)
 
+/// Agent action that shows a message to one player or to the whole world.
 /datum/agent_control/proc/act_narrate(datum/agent_identity/A, list/req)
 	var/message = html_encode(agent_text_arg(req, "text"))
 	if (istext(req["ckey"]))
@@ -391,6 +415,7 @@
 	audit(A, "narrate to world", message)
 	return list("sent_to" = clients.len)
 
+/// Agent action that sends a message to the admin chat as an agent.
 /datum/agent_control/proc/act_asay(datum/agent_identity/A, list/req)
 	var/message = sanitize(agent_text_arg(req, "text"))
 	if (!message)
@@ -402,6 +427,7 @@
 	region_asay_outbound(name, "agent", message)
 	return list("sent_to" = shown)
 
+/// Agent action that kicks a non-admin player with a reason.
 /datum/agent_control/proc/act_kick(datum/agent_identity/A, list/req)
 	var/client/C = agent_resolve_target("client:[req["ckey"]]")
 	var/reason = istext(req["reason"]) ? html_encode(copytext(req["reason"], 1, 257)) : "No reason given"
@@ -413,6 +439,7 @@
 	qdel(C)
 	return list("ckey" = ckey)
 
+/// Agent action that starts the round while it is in the pregame lobby.
 /datum/agent_control/proc/act_start_round(datum/agent_identity/A, list/req)
 	if (!ticker)
 		agent_fail("unavailable", "the ticker is not set up")
@@ -424,6 +451,7 @@
 	audit(A, "start_round")
 	return list("starting" = TRUE)
 
+/// Agent action that schedules a server restart with a countdown, when confirmed and no save is running.
 /datum/agent_control/proc/act_restart(datum/agent_identity/A, list/req)
 	if (req["confirm"] != TRUE && req["confirm"] != 1)
 		agent_fail("confirm_required", "pass confirm: true")
@@ -443,6 +471,7 @@
 // ---------------------------------------------------------------------------
 // Spawning and deletion
 
+/// Agent action that spawns up to 20 objects or mobs of a type at a target.
 /datum/agent_control/proc/act_spawn_atom(datum/agent_identity/A, list/req)
 	var/path = text2path("[req["type"]]")
 	if (!ispath(path, /obj) && !ispath(path, /mob))
@@ -457,6 +486,7 @@
 	audit(A, "spawn_atom", "[amount] x [path] at [T.x],[T.y],[T.z]")
 	return list("spawned" = out)
 
+/// Agent action that deletes a movable target, except a mob with a connected player.
 /datum/agent_control/proc/act_delete_atom(datum/agent_identity/A, list/req)
 	var/atom/movable/M = agent_resolve_target(req["target"])
 	if (!istype(M))

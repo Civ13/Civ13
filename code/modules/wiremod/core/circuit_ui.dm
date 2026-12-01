@@ -1,6 +1,7 @@
 // The circuit editor window: who may use it, the data it shows and the actions
 // it may send. Everything a window sends is untrusted and is checked here.
 
+/// Returns a value as text for the circuit editor, such as a list size, a name or an unset marker.
 /proc/wiremod_display_value(value)
 	if(isnull(value))
 		return "(unset)"
@@ -15,6 +16,7 @@
 
 // Letters, digits, spaces and plain punctuation only: the result is shown in
 // chat and examine text, which render HTML.
+/// Returns value stripped to safe characters and cut to max_length for use as a label.
 /proc/wiremod_clean_label(value, max_length)
 	if(!istext(value))
 		return ""
@@ -23,12 +25,14 @@
 
 // A number field of a request, sent as a number or as its text: a finite
 // number, or null.
+/// Converts a value from the circuit editor to a safe number, or null.
 /proc/wiremod_ui_number(value)
 	if(istext(value))
 		value = text2num(value)
 	return wiremod_safe_number(value)
 
 // A whole number from 1 to maximum, or 0.
+/// Returns value as a whole number from 1 to maximum, or 0 when it is not valid.
 /proc/wiremod_action_index(value, maximum)
 	value = wiremod_ui_number(value)
 	if(isnull(value) || value < 1 || value > maximum || value != round(value))
@@ -36,9 +40,11 @@
 	return value
 
 // A yes/no field of a request; absent or unreadable is no.
+/// Returns TRUE or FALSE for a boolean-like value from the circuit editor.
 /proc/wiremod_ui_flag(value)
 	return wiremod_parse_boolean(value) ? TRUE : FALSE
 
+/// Returns an editor coordinate as a whole number clamped to the allowed range, or fallback when invalid.
 /proc/wiremod_ui_coordinate(value, fallback = 0)
 	value = wiremod_ui_number(value)
 	if(isnull(value))
@@ -48,6 +54,7 @@
 // The editor's name for a port: its component's circuit_id and its position on
 // that component. A component keeps its id for as long as it is in the circuit,
 // so the name of a port does not change when another component is removed.
+/// Returns the editor reference text identifying a port of a circuit component.
 /proc/wiremod_ui_port_ref(datum/port/port)
 	var/obj/item/circuit_component/component = port.connected_component
 	if(!component?.circuit_id)
@@ -56,6 +63,7 @@
 		return "output-[component.circuit_id]-[component.output_ports.Find(port)]"
 	return "input-[component.circuit_id]-[component.input_ports.Find(port)]"
 
+/// Returns the data the circuit editor needs to draw a component and its ports.
 /proc/wiremod_ui_component_data(obj/item/circuit_component/component)
 	var/list/input_data = list()
 	for(var/datum/port/input/input_port as anything in component.input_ports)
@@ -99,6 +107,7 @@
 
 // The buttons under a component's description in the editor's info panel: one
 // for each port, in the port's colour, naming its datatype.
+/// Returns notices listing the input and output ports of a component with their datatypes.
 /proc/wiremod_ui_component_notices(obj/item/circuit_component/component)
 	var/list/notices = list()
 	for(var/datum/port/input/input_port as anything in component.input_ports)
@@ -107,6 +116,7 @@
 		notices += list(list("content" = "Out: [output_port.name] ([output_port.datatype])", "color" = output_port.datatype_handler.color))
 	return notices
 
+/// Returns the cached catalog of editor data for every component a player can add.
 /proc/wiremod_ui_component_catalog()
 	var/static/list/catalog
 	if(catalog)

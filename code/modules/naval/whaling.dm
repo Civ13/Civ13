@@ -30,15 +30,18 @@
 #define SEA_MAMMAL_VISIT_RANGE 6 // tiles from salt water a player counts as a visitor
 
 // Whether a dead mob floats on deep water instead of sinking (floor_types.dm).
+/// Returns whether this mob floats when dead. FALSE by default.
 /mob/living/proc/floats_when_dead()
 	return FALSE
 
 // Open salt water a whale can swim in: deep, salty, not under a hull and not
 // the sea layer below the surface.
+/// Returns TRUE when T is open deep salt water that is not covered.
 /proc/whale_water(turf/T)
 	return istype(T, /turf/floor/beach/water/deep) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater) && T:salty && !T.iscovered()
 
 // Salt water of any depth at the surface.
+/// Returns TRUE when T is salt water a sea mammal can use.
 /proc/sea_mammal_salt(turf/T)
 	return istype(T, /turf/floor/beach/water) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater) && T:salty
 
@@ -74,14 +77,17 @@
 	return TRUE
 
 // Where this animal may go.
+/// Returns TRUE when the sea mammal can enter turf T. FALSE by default.
 /mob/living/simple_animal/sea_mammal/proc/mammal_can_enter(turf/T)
 	return FALSE
 
 // A hull came within SEA_MAMMAL_HULL_RANGE: H is its nearest covered tile.
 // Sea mammals shy away; other features may override this per kind.
+/// Called when a hull is near turf H. The mammal flees from it.
 /mob/living/simple_animal/sea_mammal/proc/hull_near(turf/H)
 	mammal_flee(H)
 
+/// Makes the sea mammal flee from source for a short time.
 /mob/living/simple_animal/sea_mammal/proc/mammal_flee(atom/source)
 	var/turf/T = get_turf(source)
 	if (!T)
@@ -114,6 +120,7 @@
 		mammal_step(pick(alldirs))
 
 // The nearest covered tile (a boat's or ship's hull) in range, or null.
+/// Returns the nearest covered water turf within hull range of the mammal, or null.
 /mob/living/simple_animal/sea_mammal/proc/mammal_nearest_hull()
 	var/turf/best = null
 	var/best_dist = SEA_MAMMAL_HULL_RANGE + 1
@@ -126,6 +133,7 @@
 	return best
 
 // One step in dir, or the nearest open direction beside it.
+/// Moves the sea mammal one step in dir, or a random direction, trying nearby headings. Returns TRUE when it moved.
 /mob/living/simple_animal/sea_mammal/proc/mammal_step(dir)
 	if (!dir)
 		dir = pick(alldirs)
@@ -139,6 +147,7 @@
 
 // A spot beside site where what is cut from a carcass floating in deep water
 // will not sink: a deck, the shore or the shallows.
+/// Returns a nearby uncovered turf instead of site when site is covered deep water.
 /mob/living/simple_animal/sea_mammal/proc/dry_site(turf/site)
 	if (!istype(site, /turf/floor/beach/water/deep) || site.iscovered())
 		return site
@@ -185,6 +194,7 @@
 		blow()
 
 // Breathing out: a spout of spray a lookout can see.
+/// Makes the whale blow a spout of spray and schedules the next blow.
 /mob/living/simple_animal/sea_mammal/whale/proc/blow()
 	next_blow = world.time + rand(WHALE_BLOW_GAP_MIN, WHALE_BLOW_GAP_MAX)
 	flick("whale_blow", src)
@@ -220,6 +230,7 @@
 		return sea_mammal_salt(T) && !istype(T, /turf/floor/beach/water/deep)
 	return seal_shore(T)
 
+/// Returns TRUE when T is dry floor within two tiles of the sea, suitable for seals to haul out.
 /proc/seal_shore(turf/T)
 	if (!istype(T, /turf/floor) || istype(T, /turf/floor/beach/water) || T.density)
 		return FALSE

@@ -2,6 +2,7 @@
 // runtime references or registry positions. Existing IDs are a save contract.
 // Curated ordinary Earth/human language definitions; animal/fantasy/Binary and
 // speech-only sign/nonverbal/innate/hivemind forms have no admitted written form.
+/// Returns the list mapping written language ids to their language types.
 /proc/paper_written_language_types()
 	return list(\
 		"civ13:portuguese:v1" = /datum/language/portuguese, \
@@ -67,6 +68,7 @@
 		"civ13:blugoslavian:v1" = /datum/language/blugoslavian, \
 		"civ13:greenistani:v1" = /datum/language/greenistani)
 
+/// Returns the language datum for a written language id, or null if the id is unknown or not writable.
 /proc/paper_written_language(language_id)
 	if (!istext(language_id))
 		return null
@@ -82,6 +84,7 @@
 
 // Writing knowledge is independent of voice/mute/silent status. Membership is
 // required: neither dead/admin status nor universal understanding grants text.
+/// Returns TRUE when actor knows the written language language_id well enough to read and write it.
 /proc/paper_knows_written_language(mob/actor, language_id)
 	var/datum/language/L = paper_written_language(language_id)
 	if (!actor || !L)
@@ -95,6 +98,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns a list of id and name entries for the written languages actor can use.
 /proc/paper_written_language_choices(mob/actor)
 	var/list/choices = list()
 	var/list/types = paper_written_language_types()
@@ -104,6 +108,7 @@
 			choices += list(list("id" = id, "name" = L.name))
 	return choices
 
+/// Returns the written language id matching actor's default spoken language, or null if none.
 /proc/paper_written_default_language(mob/actor)
 	var/mob/living/L = actor
 	if (!istype(L) || !L.default_language)

@@ -1,3 +1,4 @@
+/// Debug verb that rolls new weather, which may send a storm in from upwind.
 /client/proc/randomly_change_weather()
 	set category = "Debug"
 	set name = "Randomly Change the Weather"
@@ -7,6 +8,7 @@
 	message_admins("[key_name(src)] randomly changed the weather.", key_name(src))
 	log_admin("[key_name(src)] randomly changed the weather.")
 
+/// Debug verb that randomly changes the intensity of the current weather.
 /client/proc/randomly_modify_weather()
 	set category = "Debug"
 	set name = "Randomly Modify the Weather"
@@ -17,6 +19,7 @@
 	message_admins("[key_name(src)] randomly modified the weather.", key_name(src))
 	log_admin("[key_name(src)] randomly modified the weather.")
 
+/// Debug verb that moves to the next season, optionally ageing abandoned debris by a season.
 /client/proc/change_season()
 	set category = "Debug"
 	set name = "Change the Season"
@@ -34,6 +37,7 @@
 	message_admins("[key_name(src)] requested a season change [decay_action].", key_name(src))
 	log_admin("[key_name(src)] requested a season change [decay_action].")
 
+/// Debug verb that turns automatic season change on or off.
 /client/proc/toggle_season()
 	set category = "Debug"
 	set name = "Toggle Season Change"

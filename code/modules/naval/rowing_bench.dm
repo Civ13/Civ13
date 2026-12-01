@@ -55,6 +55,7 @@
 	top_step = VESSEL_SPEED_FULL
 	sustained = FALSE
 
+/// Returns the mob rowing at the oars' bench, or null.
 /datum/craft_drive/fitted/oars/proc/rower()
 	var/obj/structure/bed/chair/wood/rowing_bench/B = source
 	return istype(B) ? B.rower() : null

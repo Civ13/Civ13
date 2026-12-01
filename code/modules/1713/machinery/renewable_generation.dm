@@ -138,12 +138,14 @@
 	update_icon()
 
 // The flowing water tile a builder on the bank would place a wheel on.
+/// Returns the turf in front of user where a waterwheel or dam would be built, or null.
 /proc/waterwheel_build_target(mob/user)
 	if (!user || !isturf(user.loc))
 		return null
 	return get_step(user, user.dir)
 
 // Null when user may build result_type facing this way, otherwise why not.
+/// Returns text explaining why user cannot build the river structure result_type, or null if allowed.
 /proc/waterwheel_build_refusal(mob/user, result_type)
 	if (!river_built_path(result_type))
 		return null

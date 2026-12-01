@@ -39,6 +39,7 @@
 	return (key in list("altitude", "target_altitude", "terrain_warned_at", "ground_hold_warned")) || ..(key)
 
 // How far above its terrain height the tallest thing on ground tile G reaches.
+/// Returns the height of the obstacle on ground turf G that aircraft must clear.
 /proc/aircraft_obstacle_height(turf/G)
 	if (!G)
 		return 0
@@ -57,6 +58,7 @@
 			. = AIRCRAFT_LOW_OBSTACLE
 
 // The highest point on ground tile G, on the altitude scale.
+/// Returns the height of the top of turf G, including terrain and obstacles.
 /proc/aircraft_ground_top(turf/G)
 	if (!G)
 		return 0
@@ -64,6 +66,7 @@
 
 // What the aircraft would fly into at ground tile G: the hillside itself or
 // the thing standing on it.
+/// Returns a name for what is on ground turf G, used in aircraft messages.
 /proc/aircraft_ground_obstacle_name(turf/G)
 	if (!G)
 		return "the ground"

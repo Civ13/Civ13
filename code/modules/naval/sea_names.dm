@@ -57,6 +57,7 @@
 	to_chat(user, SPAN_NOTICE("A letter of marque of [issuer_faction], issued by [issued_by] to [holder_name]. [world.realtime < good_until ? "It is good for [max(1, round((good_until - world.realtime) / SEA_REAL_DAY))] more day\s." : "It has run out."]"))
 
 // The letter H carries that licenses taking a ship of party, or null.
+/// Returns a valid letter of marque held by H that was not issued by party, or null.
 /proc/sea_marque_of(mob/living/human/H, party)
 	if (!istype(H))
 		return null
@@ -68,6 +69,7 @@
 			return L
 	return null
 
+/// Issues a letter of marque from faction to someone beside this mob.
 /mob/living/human/proc/sea_marque_issue_to(faction)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))
@@ -100,6 +102,7 @@
 	log_game("[key_name(src)] issued a letter of marque of [faction] to [key_name(M)] for [days] days.")
 	return L
 
+/// Creates a letter of marque for M from faction, good for the given days.
 /proc/sea_marque_make(faction, issuer_name, mob/living/human/M, days)
 	var/obj/item/sea_letter_of_marque/L = new(get_turf(M))
 	L.issuer_faction = faction
@@ -115,6 +118,7 @@
 
 // H did something to victim from the ship from. Returns TRUE when it was
 // piracy and is now on record.
+/// Records H attacking victim craft, as piracy unless covered by a marque. Returns TRUE when it counted.
 /proc/sea_piracy_act(mob/living/human/H, datum/craft/victim, datum/craft/from = null, what = "attacked")
 	if (!istype(H) || !victim || !victim.register || !victim.register.party)
 		return FALSE
@@ -134,6 +138,7 @@
 	return TRUE
 
 // What other ships and her papers say of her.
+/// Returns text noting the craft is known for piracy, or empty text.
 /datum/craft/proc/piracy_text()
 	return piracy ? ", known for piracy" : ""
 
@@ -236,6 +241,7 @@
 	log_game("[key_name(H)] posted a bounty at [x],[y],[z]: [bounty_text(B)].")
 	return null
 
+/// Returns the craft with the given ship name, or null.
 /proc/sea_bounty_ship(ship_name)
 	for (var/datum/craft/C in crafts)
 		if (C.name == ship_name)

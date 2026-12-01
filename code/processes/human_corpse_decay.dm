@@ -15,6 +15,7 @@ var/global/corpse_decay_cursor = 1
 	var/corpse_decay_warned = FALSE
 	var/tmp/datum/corpse_decay_record/corpse_decay_record = null
 
+/// Resets this body's corpse decay age and counters and restarts its decay record clock.
 /atom/movable/proc/reset_corpse_decay_age()
 	corpse_decay_age = 0
 	corpse_decay_seasons = 0
@@ -23,6 +24,7 @@ var/global/corpse_decay_cursor = 1
 	if (corpse_decay_record)
 		corpse_decay_record.reset_clock()
 
+/// Creates a corpse decay record for this body if it is a human or decaying remains and has none.
 /atom/movable/proc/register_corpse_decay()
 	if (gcDestroyed || corpse_decay_record)
 		return
@@ -30,6 +32,7 @@ var/global/corpse_decay_cursor = 1
 		return
 	corpse_decay_record = new(src)
 
+/// Removes and deletes this body's corpse decay record.
 /atom/movable/proc/unregister_corpse_decay()
 	if (corpse_decay_record)
 		var/datum/corpse_decay_record/R = corpse_decay_record
@@ -60,6 +63,7 @@ var/global/corpse_decay_cursor = 1
 	index = corpse_decay_candidates.len
 	reset_clock()
 
+/// Restarts the record's clock at the current time, season and body location.
 /datum/corpse_decay_record/proc/reset_clock()
 	last_time = world.time
 	last_season = abandonment_season_changes
@@ -78,6 +82,7 @@ var/global/corpse_decay_cursor = 1
 	location_ref = null
 	return ..()
 
+/// Returns TRUE when the body is protected from decay, such as when carried, held, buckled, alive or holding contents.
 /datum/corpse_decay_record/proc/protected()
 	if (!body || body.gcDestroyed || !isturf(body.loc) || body.pulledby || body.throwing)
 		return TRUE
@@ -86,6 +91,7 @@ var/global/corpse_decay_cursor = 1
 		return H.stat != DEAD || H.buckled
 	return body.contents.len > 0
 
+/// Adds elapsed time and season changes to the body's decay age as of now. Returns FALSE and resets the age if it is protected or moved.
 /datum/corpse_decay_record/proc/update_age(now)
 	if (!body || body.gcDestroyed)
 		return FALSE
@@ -101,6 +107,7 @@ var/global/corpse_decay_cursor = 1
 	last_season = abandonment_season_changes
 	return TRUE
 
+/// Checks the tracked body at time now, updates its decay age and retires the corpse when it has decayed enough.
 /datum/corpse_decay_record/proc/check(now)
 	if (!body || body.gcDestroyed)
 		qdel(src)
@@ -134,6 +141,7 @@ var/global/corpse_decay_cursor = 1
 	else if (!protected())
 		qdel(body)
 
+/// Tries to retire this corpse, guarding against re-entry. Returns TRUE when it was removed.
 /mob/living/human/proc/retire_corpse()
 	var/datum/corpse_decay_record/R = corpse_decay_record
 	if (!R || R.retiring)
@@ -143,6 +151,7 @@ var/global/corpse_decay_cursor = 1
 	if (R && corpse_decay_record == R)
 		R.retiring = FALSE
 
+/// Removes this corpse if it is unprotected and carries only a bounded set of simple gear. Returns TRUE on success.
 /mob/living/human/proc/try_retire_corpse()
 	var/datum/corpse_decay_record/R = corpse_decay_record
 	if (!R || R.protected() || contents.len > CORPSE_GEAR_LIMIT)

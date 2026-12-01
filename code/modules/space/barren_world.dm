@@ -13,20 +13,24 @@
 
 // Whether a person standing here in the open could breathe. Habitat
 // modules (phase 3) answer for the turfs they enclose.
+/// Returns TRUE when the air outside on this turf is breathable.
 /turf/proc/outside_air_breathable()
 	return TRUE
 
 // The open-air temperature this ground imposes, or null to keep the
 // ordinary weather and climate rules.
+/// Returns the ambient temperature in Celsius outside on this turf, or null for the world default.
 /turf/proc/outside_ambient_c()
 	return null
 
 // TRUE for unsheltered barren ground, where surface hazards reach people.
+/// Returns TRUE when this turf is open ground on a barren world.
 /turf/proc/barren_open_ground()
 	return FALSE
 
 // The barren surface temperature now: the world's base (colder on the Moon,
 // moon_world.dm), driven lower for a while by a cold snap (surface_hazards.dm).
+/// Returns the ambient temperature of a barren world, colder during a cold snap.
 /proc/barren_ambient_c()
 	return space_world_base_ambient_c() - (barren_cold_seconds > 0 ? BARREN_COLD_SNAP_DROP_C : 0)
 

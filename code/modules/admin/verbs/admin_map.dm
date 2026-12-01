@@ -27,18 +27,22 @@ var/global/datum/admin_map_controller/admin_maps = new
 	var/refresh_timer // looping refresh while anyone is watching
 
 // Who may open the map at all.
+/// Returns TRUE when client C may open the admin map.
 /proc/admin_map_allowed(client/C)
 	return C && C.holder && (C.holder.rights & (R_ADMIN|R_MOD|R_DEBUG))
 
 // Who sees names and keys and may jump to, follow or watch a player. Others
 // see unnamed dots, as the weather map showed them.
+/// Returns TRUE when client C may see player names on the admin map.
 /proc/admin_map_sees_players(client/C)
 	return C && C.holder && (C.holder.rights & (R_ADMIN|R_MOD))
 
 // Who may send, end or clear weather.
+/// Returns TRUE when client C may change weather from the admin map.
 /proc/admin_map_changes_weather(client/C)
 	return C && C.holder && (C.holder.rights & (R_ADMIN|R_DEBUG))
 
+/// Admin verb that opens a live map of a level showing players, weather systems and wind.
 /client/proc/admin_map()
 	set category = "Admin"
 	set name = "Admin Map"
@@ -53,6 +57,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 // player, s = disconnected body, g = ghost, n = NPC human, m = other mob a
 // player controls. Without named, only where players are: state p, no side,
 // name, key or ref.
+/// Returns the list of player markers on level z for viewer, with names when named is set.
 /datum/admin_map_controller/proc/blips_for(z, client/viewer, named = TRUE)
 	var/list/blips = list()
 	if (!named)
@@ -98,6 +103,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 	return blips
 
 // Players (not NPCs or ghosts) on each level, for the level picker.
+/// Returns the number of players on each level.
 /datum/admin_map_controller/proc/level_counts()
 	var/list/counts = list()
 	for (var/z in 1 to world.maxz)
@@ -113,6 +119,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 // Weather systems as list(id, kind, severe, x, y, radius x, radius y,
 // strength %, heading x, heading y, minutes left). The sky is the same over
 // every level.
+/// Returns the list of weather systems with their positions, sizes and power.
 /datum/admin_map_controller/proc/systems()
 	var/list/systems = list()
 	for (var/datum/weather_system/S in weather_systems)
@@ -120,6 +127,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 	return systems
 
 // select: the ref of a mob to open the page with already picked.
+/// Opens the admin map window on level z for client C, optionally selecting something.
 /datum/admin_map_controller/proc/open(client/C, z, select = null)
 	if (!admin_map_allowed(C))
 		return
@@ -134,11 +142,13 @@ var/global/datum/admin_map_controller/admin_maps = new
 		onclose(C.mob, AMAP_WINDOW, src)
 	start()
 
+/// Starts the periodic refresh of open admin maps if it is not running.
 /datum/admin_map_controller/proc/start()
 	if (refresh_timer)
 		return
 	refresh_timer = addtimer(CALLBACK(src, PROC_REF(tick)), AMAP_REFRESH, TIMER_LOOP | TIMER_STOPPABLE)
 
+/// Periodic update that refreshes viewers and stops the timer when nobody is viewing.
 /datum/admin_map_controller/proc/tick()
 	refresh()
 	if (!viewers.len && refresh_timer)
@@ -146,6 +156,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 		refresh_timer = null
 
 // Pushes fresh positions and weather to every viewer.
+/// Sends an update to every admin viewing the map, dropping viewers who lost access.
 /datum/admin_map_controller/proc/refresh()
 	for (var/client/C in viewers.Copy())
 		if (!admin_map_allowed(C))
@@ -161,6 +172,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 
 // b = markers, c = players per level, s = weather systems, w = the map's wind,
 // a = the air grid with each cell's wind (weather_wind.dm), pc = pressure centres (weather_fronts.dm), who = the viewer sees names, edit = the viewer may change the weather.
+/// Returns the JSON update text for level z as seen by C: markers, counts, weather systems and wind.
 /datum/admin_map_controller/proc/update_json(client/C, z)
 	var/named = C ? admin_map_sees_players(C) : TRUE
 	var/list/wind = weather_wind_vector()
@@ -177,10 +189,12 @@ var/global/datum/admin_map_controller/admin_maps = new
 		"zone" = zone, "season" = season ? "[season]" : "none", "cap" = weather_system_capacity(), "a" = weather_air_map_data(), "pc" = weather_centres_map_data(),
 		"who" = named ? 1 : 0, "edit" = admin_map_changes_weather(C) ? 1 : 0))
 
+/// Sends the map update for level z to client C's open window.
 /datum/admin_map_controller/proc/send_update(client/C, z)
 	C << output(list2params(list(update_json(C, z))), "[AMAP_WINDOW].browser:upd")
 
 // Ghosts the admin if needed and returns their ghost, or null.
+/// Returns C's ghost body, turning the admin into a ghost first if needed. Returns null on failure.
 /datum/admin_map_controller/proc/admin_ghost_of(client/C)
 	if (!C || !C.mob)
 		return null
@@ -189,6 +203,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 		sleep(2)
 	return isghost(C.mob) ? C.mob : null
 
+/// Moves C's ghost to mob M. Returns TRUE on success, FALSE if M is gone or jumping is disabled.
 /datum/admin_map_controller/proc/jump_to(client/C, mob/M)
 	if (!istype(M) || !get_turf(M))
 		to_chat(C, SPAN_WARNING("That mob is not in the game world any more."))
@@ -208,6 +223,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 	G.loc = T
 	return TRUE
 
+/// Makes C's ghost follow mob M. Returns TRUE on success, FALSE if M is gone or jumping is disabled.
 /datum/admin_map_controller/proc/follow(client/C, mob/M)
 	if (!istype(M) || !get_turf(M))
 		to_chat(C, SPAN_WARNING("That mob is not in the game world any more."))
@@ -222,6 +238,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 	G.ManualFollow(M)
 	return TRUE
 
+/// Spawns a storm, severe storm or heat wave at x, y from the admin map. Returns FALSE if the sky is full.
 /datum/admin_map_controller/proc/send_weather(client/C, kind, x, y)
 	x = clamp(round(text2num("[x]")) || 1, 1, world.maxx)
 	y = clamp(round(text2num("[y]")) || 1, 1, world.maxy)
@@ -238,6 +255,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 	message_admins("[key_name_admin(C)] sent a [label] toward [x],[y].", key_name_admin(C))
 	return TRUE
 
+/// Ends the weather system with the given id from the admin map. Returns TRUE if found.
 /datum/admin_map_controller/proc/end_weather(client/C, id)
 	for (var/datum/weather_system/S in weather_systems)
 		if (S.id == id)
@@ -247,6 +265,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 			return TRUE
 	return FALSE
 
+/// Ends every weather system and clears the weather, logging it for admins.
 /datum/admin_map_controller/proc/clear_weather(client/C)
 	weather_systems_clear()
 	change_weather(WEATHER_NONE)
@@ -298,6 +317,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 				clear_weather(C)
 		refresh()
 
+/// Returns a label for each level, used on the admin map.
 /datum/admin_map_controller/proc/level_labels()
 	var/list/labels = list()
 	for (var/z in 1 to world.maxz)
@@ -305,6 +325,7 @@ var/global/datum/admin_map_controller/admin_maps = new
 		labels += T ? cartography_land_label(T) : ""
 	return labels
 
+/// Returns the HTML page of the admin map for level z at the given scale.
 /datum/admin_map_controller/proc/page_html(client/C, z, list/base, scale, select = null)
 	var/list/html = list("<html><head><meta charset='utf-8'><title>Admin map</title>[admin_panel_css()]<style>")
 	html += "body{box-sizing:border-box;height:100vh;min-height:260px;display:flex;flex-direction:column}"
@@ -346,11 +367,13 @@ var/global/datum/admin_map_controller/admin_maps = new
 
 // JSON safe to place inside a <script> block: a name holding "</script>"
 // cannot end the block early.
+/// Returns value as JSON text made safe to embed in the page script.
 /proc/admin_map_json(value, encoded = FALSE)
 	return replacetext(encoded ? value : json_encode(value), "</", "<\\/")
 
 // Client-side drawing. Raw string: no DM interpolation inside. Names and keys
 // are set with textContent only, never as HTML.
+/// Returns the script of the admin map page.
 /proc/admin_map_script()
 	return @{"
 var cv=document.getElementById('m'),g=cv.getContext('2d'),bg=document.createElement('canvas'),SEL=PICK||null,SYS=null,AT=null,LAY='',SIDES={},

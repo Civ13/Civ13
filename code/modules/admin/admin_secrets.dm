@@ -30,6 +30,7 @@ var/datum/admin_secrets/admin_secrets = new()
 /datum/admin_secret_category
 	items = list()
 
+/// Returns TRUE when user may view at least one item in this category.
 /datum/admin_secret_category/proc/can_view(var/mob/user)
 	for (var/datum/admin_secret_item/item in items)
 		if (item.can_view(user))
@@ -47,18 +48,22 @@ var/datum/admin_secrets/admin_secrets = new()
 /datum/admin_secret_item/dd_SortValue()
 	return "[name]"
 
+/// Returns the display name of this admin secret item.
 /datum/admin_secret_item/proc/name()
 	return name
 
+/// Returns TRUE when user has the rights needed to see this item.
 /datum/admin_secret_item/proc/can_view(var/mob/user)
 	return check_rights(permissions, FALSE, user)
 
+/// Returns TRUE when user may run this item, asking for confirmation if it warns first.
 /datum/admin_secret_item/proc/can_execute(var/mob/user)
 	if (can_view(user))
 		if (!warn_before_use || WWinput(usr, "Execute the command '[name]'?", name, "Yes", list("No","Yes")) == "Yes")
 			return TRUE
 	return FALSE
 
+/// Runs this item for user if allowed, logging its use. Returns TRUE when it ran.
 /datum/admin_secret_item/proc/execute(var/mob/user)
 	if (!can_execute(user))
 		return FALSE

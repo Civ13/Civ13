@@ -21,10 +21,12 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 
 /mob/observer/ghost/var/tmp/admin_hidden = FALSE
 
+/// Returns TRUE when client C may spectate players as an admin.
 /proc/admin_spectate_allowed(client/C)
 	return C && C.holder && (C.holder.rights & (R_ADMIN|R_MOD))
 
 // Hides or shows this ghost to everyone else. SEE_SELF keeps it visible to its owner.
+/// Hides or shows this admin ghost to players and other ghosts.
 /mob/observer/ghost/proc/set_admin_hidden(hidden)
 	hidden = hidden ? TRUE : FALSE
 	if (admin_hidden == hidden)
@@ -47,10 +49,12 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	updateallghostimages()
 
 // True when this ghost should be left out of lists shown to user (players' follow/jump lists).
+/// Returns TRUE when this ghost is an admin ghost that user cannot see.
 /mob/observer/ghost/proc/admin_hidden_from(mob/user)
 	return admin_hidden && !(user && user.client && user.client.holder)
 
 // getfitmobs() for the ghost Follow / Jump to Mob verbs, without hidden admin ghosts for non-staff.
+/// Returns the follow targets list, leaving out hidden admin ghosts.
 /proc/ghost_follow_targets()
 	var/list/mobs = getfitmobs()
 	for (var/name in mobs.Copy())
@@ -59,6 +63,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 			mobs -= name
 	return mobs
 
+/// Admin verb that toggles whether your admin ghost is visible to players and other ghosts.
 /client/proc/toggle_admin_ghost_hidden()
 	set category = "Admin"
 	set name = "Hide Ghost"
@@ -76,6 +81,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	log_admin("[key_name(src)] [admin_ghost_hidden ? "hid" : "unhid"] their admin ghost")
 
 // Keep the mode on this aghost only, never on the account or the living mob.
+/// Admin verb that switches an admin ghost between normal lighting and full-bright sight through walls.
 /client/proc/toggle_admin_ghost_sight()
 	set category = "Admin"
 	set name = "Toggle Aghost Sight"
@@ -94,6 +100,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	G.updateghostsight()
 	to_chat(src, SPAN_NOTICE(G.seedarkness ? "Aghost sight: world lighting and wall occlusion." : "Aghost sight: full brightness through walls."))
 
+/// Admin verb that lets you see exactly what a chosen player sees, sharing their camera.
 /client/proc/admin_view_player()
 	set category = "Admin"
 	set name = "View As Player"
@@ -113,6 +120,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 		return
 	admin_start_player_view(choices[pick])
 
+/// Admin verb that stops viewing a player's camera.
 /client/proc/admin_stop_player_view()
 	set category = "Admin"
 	set name = "Stop Viewing Player"
@@ -123,6 +131,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	admin_player_view.stop(TRUE)
 
 // Starts sharing M's camera, aghosting first. Returns TRUE when the view started.
+/// Starts viewing mob M as a player. Returns TRUE on success, FALSE when it cannot be done.
 /client/proc/admin_start_player_view(mob/M)
 	if (!admin_spectate_allowed(src))
 		return FALSE
@@ -230,6 +239,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	target_client = null
 	return ..()
 
+/// Starts the shared view: saves the viewer's own display and mirrors the target's. Returns TRUE on success.
 /datum/admin_player_view/proc/start()
 	if (!viewer || !ghost || viewer.mob != ghost || !target)
 		qdel(src)
@@ -257,15 +267,18 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	sync_timer = addtimer(CALLBACK(src, PROC_REF(tick)), ADMIN_VIEW_SYNC_DELAY, TIMER_LOOP | TIMER_STOPPABLE)
 	return TRUE
 
+/// Periodic update that keeps the view in sync and stops it if it can no longer be shown.
 /datum/admin_player_view/proc/tick()
 	if (active && !sync())
 		stop(TRUE, TRUE)
 
+/// Updates the on-screen label to name the player being viewed.
 /datum/admin_player_view/proc/relabel()
 	if (label)
 		label.maptext = "<span style='color:#ffd24a;font-family:Verdana;font-size:7pt;-dm-text-outline:1px black'>Viewing as [html_encode(target ? target.name : "?")] - click to stop</span>"
 
 // Follows the player into another body when their client moves (death, ghosting, cloning).
+/// Switches the view to the body the target player now controls.
 /datum/admin_player_view/proc/follow_player_client()
 	if (!target_client || QDELETED(target_client.mob) || target_client.mob == target)
 		return
@@ -277,6 +290,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	relabel()
 
 // One camera sync. FALSE ends the view.
+/// Copies the target player's view to the viewer. Returns FALSE when the view can no longer continue.
 /datum/admin_player_view/proc/sync()
 	if (!active || !viewer || QDELETED(ghost) || viewer.mob != ghost || !admin_spectate_allowed(viewer))
 		return FALSE
@@ -319,6 +333,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 	return TRUE
 
 // Makes current (a client's screen or images) hold exactly the keys of want. Returns want.
+/// Updates the list current so it matches want, adding and removing entries as needed.
 /datum/admin_player_view/proc/mirror(list/current, list/want)
 	var/list/have = list()
 	var/list/remove = list()
@@ -341,6 +356,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 // the admin's own back, with their ghost's plane masters even when the saved
 // screen lacks them. Without its plane masters the lighting plane is not
 // multiplied over the world and the view draws pitch black.
+/// Removes mirrored display elements and restores the viewer's own screen and images.
 /datum/admin_player_view/proc/put_back(list/screen, list/images)
 	screen -= mirrored_screen
 	images -= mirrored_images
@@ -364,6 +380,7 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 // a view ended without it left the later one restoring a screen with no plane
 // masters, pitch black once the admin moved off. announce tells the admin and
 // drops the follow. A new mob's Login rebuilds everything when they left the ghost.
+/// Ends the shared view and restores the viewer's own display. Optionally announces it.
 /datum/admin_player_view/proc/stop(announce = TRUE, live_view_unavailable = FALSE)
 	if (!active)
 		return

@@ -45,6 +45,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	var/has_heights = FALSE
 
 // Shores and slopes, once, after the cells are surveyed.
+/// Surveys the terrain of every grid cell to set up shore, slope and height effects on wind.
 /datum/weather_air_grid/proc/survey_wind()
 	var/count = cols * rows
 	wind_x.len = count
@@ -100,22 +101,26 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 
 // 1 in the northern hemisphere, -1 in the southern (a map with a sun south
 // of the equator).
+/// Returns -1 for the southern hemisphere and 1 otherwise.
 /proc/weather_hemisphere()
 	if (map && isnum(map.sun_latitude) && map.sun_latitude < 0)
 		return -1
 	return 1
 
 // list(x, y) turned clockwise by angle degrees.
+/// Returns the vector x, y turned by angle.
 /proc/weather_turn_vector(x, y, angle)
 	var/c = cos(angle)
 	var/s = sin(angle)
 	return list(x * c + y * s, y * c - x * s)
 
 // m/s for a map wind strength.
+/// Returns the wind speed in metres per second for wind strength level.
 /proc/weather_wind_ms(strength)
 	return weather_wind_strength_ms[clamp(round(strength), 0, 4) + 1]
 
 // The map's wind as list(east, north) in m/s.
+/// Returns the map's background wind as an x, y speed vector.
 /proc/weather_background_wind()
 	var/list/v = weather_wind_vector()
 	var/n = sqrt(v[1] * v[1] + v[2] * v[2])
@@ -125,6 +130,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	return list(v[1] / n * speed, v[2] / n * speed)
 
 // Move every cell's wind toward what the air calls for; at once when snap.
+/// Recomputes the wind of every grid cell from background wind, terrain, time of day and storms.
 /datum/weather_air_grid/proc/settle_wind(snap = FALSE)
 	if (wind_x.len != cols * rows)
 		survey_wind()
@@ -186,6 +192,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 // ---- per-tile readers ----------------------------------------
 
 // The open-sky wind over A as list(east, north) in m/s, before any storm gust.
+/// Returns the wind vector at A from the air grid.
 /proc/weather_wind_vector_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T || !weather_air || weather_air.wind_x.len != weather_air.cols * weather_air.rows)
@@ -195,6 +202,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 
 // Exposed land gusts are directional. Keep the raw grid reader separate so
 // weather admission, advection and sea mechanics never feed on these gusts.
+/// Returns the wind vector at A including storm and tornado gusts.
 /proc/weather_effective_wind_vector_at(atom/A, storm_strength = null, severe_convection = FALSE)
 	var/list/v = weather_wind_vector_at(A)
 	if (!weather_storm_count)
@@ -222,6 +230,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	return v
 
 // Wind speed over A in m/s, with the gale under a storm.
+/// Returns the wind speed in metres per second at A, raised in heavy storms.
 /proc/weather_wind_ms_at(atom/A)
 	var/turf/T = get_turf(A)
 	var/strength = 0
@@ -239,6 +248,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 		. = max(., 7)
 
 // Beaufort force 0 to 12 for a speed in m/s.
+/// Returns the Beaufort force for a wind speed ms.
 /proc/weather_beaufort(ms)
 	. = 0
 	for (var/edge in weather_beaufort_ms)
@@ -246,10 +256,12 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 			return
 		.++
 
+/// Returns the Beaufort force of the wind at A.
 /proc/weather_wind_beaufort_at(atom/A)
 	return weather_beaufort(weather_wind_ms_at(A))
 
 // The old 0 (calm) to 4 (gale) scale for a speed in m/s.
+/// Returns the wind strength level for a wind speed ms.
 /proc/weather_wind_strength(ms)
 	. = 0
 	for (var/edge in weather_wind_strength_steps)
@@ -259,10 +271,12 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 
 // The compass direction (a BYOND dir) the wind over A blows from. A calm
 // keeps the map's heading.
+/// Returns the direction the wind at A blows from.
 /proc/weather_wind_dir_at(atom/A)
 	var/list/v = weather_effective_wind_vector_at(A)
 	return weather_wind_dir_from_vector(v[1], v[2])
 
+/// Returns the compass direction the wind blows from, given its east and north components.
 /proc/weather_wind_dir_from_vector(east, north)
 	if (east * east + north * north < 0.25)
 		return weather_wind_from_dir(map?.winddirection)
@@ -276,6 +290,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	return dirs[compass + 1]
 
 // "north-east" and so on, for players.
+/// Returns the heading name for the direction dir.
 /proc/weather_wind_heading(dir)
 	switch (dir)
 		if (NORTH)

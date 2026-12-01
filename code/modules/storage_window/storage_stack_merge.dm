@@ -39,6 +39,7 @@
 		. += other
 
 // TRUE when the whole of W fits onto stacks already in S.
+/// Returns TRUE when stack W can be added to storage S by user.
 /proc/storage_stack_fits(obj/item/weapon/storage/S, obj/item/W, mob/user)
 	var/obj/item/stack/ST = W
 	if (!istype(S) || !istype(ST) || ST.anchored)

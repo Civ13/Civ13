@@ -65,6 +65,7 @@
 // user's faction research nodes; is_node_done() falls back to the era
 // baseline for factionless users, so TDM maps keep the old ordinal_age
 // behavior (cartridge_ammo era5 / selfloading era6 / automatic era7).
+/// Returns the gunsmithing tech band (4 to 7) for human H based on the research they know.
 /proc/gunsmith_tech_band(mob/living/human/H)
 	if (!map)
 		return 4
@@ -194,6 +195,7 @@
 				.[l] = l
 
 // Calibers a bench-made gun of this receiver and feed can take on this map.
+/// Returns the list of caliber labels available for a custom gun with this receiver and feeding type on the current map.
 /proc/custom_gun_calibers(receiver_type, feeding_type)
 	. = list()
 	if (map.ID == MAP_NOMADS_KARAFUTO)
@@ -226,6 +228,7 @@
 			. = list("9x19 Parabellum","9x18 Makarov",".45 Colt")
 
 // A caliber's name on the bench -> list(caliber id, casing path), or null.
+/// Returns the caliber id and casing type for a caliber label, used by custom guns.
 /proc/custom_gun_caliber(label)
 	switch (label)
 		if ("shotgun")

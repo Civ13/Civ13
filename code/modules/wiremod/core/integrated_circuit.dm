@@ -4,6 +4,7 @@
 // The components the editor's component menu offers, and the only types
 // print_component will create. Kept by hand on purpose: a new component type is
 // not reachable by players until someone adds it here.
+/// Returns the list of component types players can add to a circuit.
 /proc/wiremod_available_components()
 	return list(
 		/obj/item/circuit_component/operator/arithmetic,
@@ -30,6 +31,7 @@
 // Every other component type, with the reason it is not in the menu. The tests
 // require each /obj/item/circuit_component subtype to be in exactly one of the
 // two lists, so a new type cannot be left out of both by accident.
+/// Returns component types left out of the catalog, each with the reason.
 /proc/wiremod_unlisted_components()
 	return list(
 		/obj/item/circuit_component/operator = "Base of the two-input components; it does nothing itself.",

@@ -143,6 +143,7 @@
 	var/tmp/obj/structure/trains/hitched_train = null // the car it is harnessed to
 
 // What this animal draws on rails.
+/// Returns the draught load that animal A can pull.
 /proc/train_draft_load(mob/living/simple_animal/A)
 	return TRAIN_DRAFT_LOAD * draft_animal_pull(A)
 

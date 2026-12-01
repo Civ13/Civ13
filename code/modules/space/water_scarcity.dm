@@ -10,6 +10,7 @@
 // ============================================================
 
 // TRUE on a barren world (Mars, the Moon and their colonies).
+/// Returns TRUE when the current map is the barren world.
 /proc/barren_world()
 	return istype(map, /obj/map_metadata/nomads/barren)
 

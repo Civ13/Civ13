@@ -22,6 +22,7 @@
 
 // Called from throw_up() before the stomach empties: record what comes up in
 // the newest pool of vomit on the turf.
+/// Leaves a vomit sample holding stomach contents on turf T and returns it.
 /mob/living/human/proc/leave_stomach_sample(turf/T)
 	if (!istype(T))
 		return null
@@ -55,6 +56,7 @@
 	qdel(src)
 	return TRUE
 
+/// Returns the lab report text for the stomach sample in sample, or null.
 /proc/stomach_lab_report(datum/reagents/sample)
 	if (!sample)
 		return null

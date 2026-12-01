@@ -1,5 +1,6 @@
 // Trusted physical handlers only, not player edit/pen/language authorization.
 // The public item label is metadata; language-tagged written titles stay intact.
+/// Renames paper P to value, handling document records. Returns TRUE when renamed.
 /proc/paper_document_set_name(obj/item/weapon/paper/P, value, list/edit = null)
 	if (!P || P.gc_destroyed || !istext(value) || !length(value))
 		return FALSE
@@ -21,6 +22,7 @@
 	return paper_document_commit_edit(P, edit)
 
 // Damage once per invocation; later readers/copies never reroll that damage.
+/// Crumples paper P, scrambling its text. Returns TRUE when it worked.
 /proc/paper_document_crumple(obj/item/weapon/paper/P)
 	if (!P || P.gc_destroyed)
 		return FALSE

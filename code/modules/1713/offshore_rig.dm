@@ -38,9 +38,11 @@
 		return 0
 	return 1 + (round(h / OFFSHORE_FIELD_ODDS) % 3)
 
+/// Returns the grid cell number that a map coordinate falls in.
 /proc/offshore_field_cell(coordinate)
 	return round((coordinate - 1) / OFFSHORE_FIELD_CELL)
 
+/// Returns the anchor turf of the offshore field cell containing T, or null if T is not open sea.
 /proc/offshore_field_anchor(turf/T)
 	if (!offshore_sea_turf(T))
 		return null
@@ -69,6 +71,7 @@
 /obj/structure/offshore_field_reserve/fire_act(temperature)
 	return FALSE
 
+/// Returns the oil reserve marker of the field at T, creating it when create is set and the field has oil.
 /proc/offshore_field_reserve(turf/T, create = FALSE)
 	var/turf/A = offshore_field_anchor(T)
 	if (!A)
@@ -83,6 +86,7 @@
 	F.petroleum_remaining = richness * OFFSHORE_RESERVE_PER_RICHNESS
 	return F
 
+/// Returns TRUE when T lies over the continental shelf, where offshore rigs can be built.
 /proc/offshore_on_shelf(turf/T)
 	if (!offshore_sea_turf(T) || !map)
 		return FALSE
@@ -101,10 +105,12 @@
 				return TRUE
 	return FALSE
 
+/// Returns the built vessel at T if there is one afloat there, otherwise null.
 /proc/offshore_vessel(turf/T)
 	var/datum/craft/C = craft_holding(T)
 	return C && C.ledger && istype(C.body, /datum/craft_body/built) && !hull_depth_underwater(T) ? C : null
 
+/// Returns TRUE when the boat H is on is anchored and holding still.
 /proc/offshore_boat_stationary(mob/H)
 	if (!H)
 		return FALSE
@@ -173,6 +179,7 @@
 	return null
 
 // Open-sea surface water: deep saltwater, not the seabed layer.
+/// Returns TRUE when T is open sea.
 /proc/offshore_sea_turf(turf/T)
 	return is_open_sea(T)
 
@@ -181,6 +188,7 @@
 		return 0
 	return offshore_field_richness_at(offshore_map_seed(), T.x, T.y, T.z)
 
+/// Returns a word such as thin, good or rich describing a richness level.
 /proc/offshore_richness_text(richness)
 	switch (richness)
 		if (1)
@@ -192,6 +200,7 @@
 	return "no"
 
 // Null when user may build result_type where they stand, otherwise why not.
+/// Returns the reason user cannot build an offshore rig where they stand, or null when they can.
 /proc/offshore_rig_build_refusal(mob/user, result_type)
 	if (!ispath(result_type, /obj/structure/oilwell/offshore))
 		return null

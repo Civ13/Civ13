@@ -107,9 +107,11 @@ var/list/preferences_datums = list()
 	save_preferences()
 	..()
 
+/// Updates every part of the player setup.
 /datum/preferences/proc/update_setup()
 	player_setup.update_setup()
 
+/// Opens the character setup window for user.
 /datum/preferences/proc/ShowChoices(mob/user)
 	if (!user || !user.client)	return
 
@@ -119,6 +121,7 @@ var/list/preferences_datums = list()
 
 	ui_interact(user)
 
+/// Handles a link click from the preferences window sent by a new player.
 /datum/preferences/proc/process_link(mob/user, list/href_list)
 	if (!user)	return
 
@@ -137,6 +140,7 @@ var/list/preferences_datums = list()
 
 	return TRUE
 
+/// Copies these preferences onto human character. Returns FALSE when the trait selection is invalid.
 /datum/preferences/proc/copy_to(mob/living/human/character, safety = FALSE)
 	if (get_trait_selection_error(traits))
 		return FALSE
@@ -199,6 +203,7 @@ var/list/preferences_datums = list()
 
 	return TRUE
 
+/// Returns whether the preference (a key or type) is enabled for this client.
 /client/proc/is_preference_enabled(var/preference)
 
 	if (ispath(preference))
@@ -210,14 +215,17 @@ var/list/preferences_datums = list()
 		return FALSE
 
 // Keep the supported targets in one place for stored values and the chooser.
+/// Returns the frame rates a client may choose.
 /proc/client_fps_choices()
 	return list(30, 60, 100, 120, 144, 165, 240)
 
+/// Returns value if it is an allowed frame rate, otherwise the default.
 /proc/sanitize_client_fps(value)
 	if (!isnum(value) || !(value in client_fps_choices()))
 		return DEFAULT_CLIENT_FPS
 	return value
 
+/// Applies the player's chosen frame rate to the client.
 /client/proc/apply_client_fps_preference()
 	if (prefs)
 		prefs.client_fps = sanitize_client_fps(prefs.client_fps)
@@ -225,6 +233,7 @@ var/list/preferences_datums = list()
 	else
 		fps = DEFAULT_CLIENT_FPS
 
+/// Sets the preference (a key or type) to set_preference for this client and saves it.
 /client/proc/set_preference(var/preference, var/set_preference)
 	var/datum/client_preference/cp
 	if (ispath(preference))
@@ -255,11 +264,13 @@ var/list/preferences_datums = list()
 
 	prefs.save_preferences()
 
+/// Returns whether the preference is enabled for this mob's client. FALSE without a client.
 /mob/proc/is_preference_enabled(var/preference)
 	if (!client)
 		return FALSE
 	return client.is_preference_enabled(preference)
 
+/// Sets the preference for this mob's client. Returns FALSE without a client or preferences.
 /mob/proc/set_preference(var/preference, var/set_preference)
 	if (!client)
 		return FALSE
@@ -270,6 +281,7 @@ var/list/preferences_datums = list()
 	return client.set_preference(preference, set_preference)
 
 /client/var/initially_loaded_preferences = FALSE
+/// Applies the effects of a preference after it loads, such as starting lobby music.
 /client/proc/onload_preferences(var/preference)
 	if (initially_loaded_preferences)
 		if (preference == "SOUND_LOBBY")

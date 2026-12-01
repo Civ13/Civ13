@@ -580,6 +580,7 @@
 /var/global/list/magazine_icondata_keys = list()
 /var/global/list/magazine_icondata_states = list()
 
+/// Makes sure icon data for magazine M's type is cached.
 /proc/initialize_magazine_icondata(var/obj/item/ammo_magazine/M)
 	var/typestr = "[M.type]"
 	if (!(typestr in magazine_icondata_keys) || !(typestr in magazine_icondata_states))
@@ -588,6 +589,7 @@
 	M.icon_keys = magazine_icondata_keys[typestr]
 	M.ammo_states = magazine_icondata_states[typestr]
 
+/// Stores the icon state data for magazine M's type in the icon cache.
 /proc/magazine_icondata_cache_add(var/obj/item/ammo_magazine/M)
 	if (!M.icon)
 		return

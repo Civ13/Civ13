@@ -42,6 +42,7 @@
 	if (user)
 		to_chat(user, SPAN_NOTICE("You detach \the [src] from the pipe."))
 
+/// Returns TRUE while a save load is running or recovery is pending, so barrel fittings must not be restored.
 /proc/fluid_barrel_fitting_restore_blocked()
 	return persistence_active_operation?.kind == "load" || persistence_load_recovery_required
 

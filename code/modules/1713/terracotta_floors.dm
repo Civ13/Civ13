@@ -182,6 +182,7 @@
 
 // Transparent base, full pigment colours. Render once for identical tiles;
 // retain a bounded cache so browsing or changing designs cannot fill it forever.
+/// Builds, and caches, the floor icon for a painted palette and packed pixel string. Returns null if invalid.
 /proc/floor_design_icon(palette, packed)
 	var/static/list/cache = null
 	if (!istext(palette) || length(palette) > PAINT_MAX_COLOURS * 8 || !istext(packed) || length(packed) > FLOOR_PAINT_SIZE * FLOOR_PAINT_SIZE)

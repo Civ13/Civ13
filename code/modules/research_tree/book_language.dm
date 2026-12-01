@@ -48,6 +48,7 @@
 
 // What a character writes in: the language they have set as default when they
 // command it, otherwise their mother tongue.
+/// Returns the language this mob writes in, or null if they have none they can write.
 /mob/living/human/proc/writing_language()
 	var/datum/language/chosen = canonical_language(default_language)
 	if (language_learnable(chosen) && language_score(chosen) >= LANGUAGE_CONVERSATIONAL)
@@ -84,6 +85,7 @@
 	if (istype(original))
 		chapter_languages = original.chapter_languages
 
+/// Returns the reason H cannot read language L at the needed score, or null when they can.
 /proc/language_reading_problem(mob/living/human/H, datum/language/L, needed)
 	if (!L || !map || !map.book_research_enabled() || !istype(H))
 		return null
@@ -104,6 +106,7 @@
 
 // Studying a chapter in a half-known language is slower: twice as long at
 // Broken, easing to no penalty at Fluent.
+/// Returns the study time multiplier for H reading language L, higher the less fluent they are.
 /proc/language_study_factor(mob/living/human/H, datum/language/L)
 	if (!L || !istype(H) || !map || !map.book_research_enabled())
 		return 1

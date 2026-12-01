@@ -76,6 +76,7 @@ var/global/list/sub_designer_sprites = list(
 
 // A sheet for the window: list(name, length, list(list(col, row, frame,
 // fitting, wall), ...)).
+/// Returns the draught D as a list of name, length and cell entries for the designer window.
 /proc/sub_designer_sheet(datum/sub_draught/D)
 	var/list/cells = list()
 	for (var/key in D.cells)
@@ -84,6 +85,7 @@ var/global/list/sub_designer_sprites = list(
 		cells += list(list(text2num(xy[1]), text2num(xy[2]), C[1], C[2] ? C[2] : "", C[3] ? C[3] : ""))
 	return list(D.name, D.length, cells)
 
+/// Returns the HTML page for the submarine designer window for session S and draught D.
 /proc/sub_designer_html(datum/sub_designer/S, datum/sub_draught/D)
 	var/list/fittings = list()
 	for (var/key in sub_draught_fittings)
@@ -127,6 +129,7 @@ var/global/list/sub_designer_sprites = list(
 	return jointext(html, "")
 
 // Raw string: no DM interpolation inside.
+/// Returns the script text used by the submarine designer window.
 /proc/sub_designer_script()
 	return @{"
 var L=5,cells={},cur='h',hist=[],timer=null;
@@ -209,9 +212,11 @@ document.onmouseover=function(e){var b=e.target;while(b&&b.tagName!='BUTTON')b=b
 load(START);tool('h');draw();
 "}
 
+/// Shows a status line in the user's submarine designer window.
 /proc/sub_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[SUB_DESIGNER_WINDOW].browser:subStatus")
 
+/// Sends the summary and design check results of draught D to the user's designer window.
 /proc/sub_designer_stats(mob/user, datum/sub_draught/D)
 	user << output(list2params(list(D.summary_text())), "[SUB_DESIGNER_WINDOW].browser:subStats")
 	// The same findings as fields, for the window's checks panel to lay out

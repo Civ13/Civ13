@@ -5,6 +5,7 @@
 	var/depth_disabled = FALSE
 	var/tmp/depth_blocked = FALSE
 
+/// Capsizes the hull in a storm, sinking it away from the wind. Returns FALSE if a save is in progress.
 /datum/hull_ledger/proc/storm_capsize()
 	if (depth_disabled || persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
@@ -14,6 +15,7 @@
 
 // The pivot normally is the tiller, but a restored or concave hull can have
 // its pivot off the decks. Sample an occupied XY cell instead of open water.
+/// Returns the deck cell used to judge the hull's depth, the helm's tile if it is on the hull.
 /datum/hull_ledger/proc/depth_reference_cell(datum/craft_body/built/B)
 	var/turf/T = get_turf(helm())
 	if (B.contains(T))
@@ -22,6 +24,7 @@
 		return D
 	return null
 
+/// Steps a foundering hull through the sea layers, sinking or rising with its water and holes. Returns FALSE if nothing happened.
 /datum/hull_ledger/proc/step_hull_depth()
 	if (!depth_disabled || !craft || persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
@@ -60,6 +63,7 @@
 // A vertical move keeps the registered XY footprint. Every deck, including a
 // hold, needs an existing linked level. A hold may temporarily cover open sea
 // but must not excavate rock or form any new sea cells.
+/// Moves the foundering hull to the sea level target, rising or sinking, with its contents. Returns FALSE if it cannot.
 /datum/craft_body/built/proc/shift_foundering_level(target, rising)
 	if (!placed() || !craft || moving || craft_rigid_cargo || !target || target == z || persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
@@ -279,15 +283,18 @@
 
 // A hold made in real underwater cells must still expose that fact to
 // breathing, diving and machinery rules even when its actual turf is plating.
+/// Returns TRUE when path is a sea layer underwater turf type.
 /proc/hull_depth_sea_path(path)
 	return ispath(path, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
 
+/// Returns TRUE when T is under the sea, or is a hold floor over sea layer ground.
 /proc/hull_depth_underwater(turf/T)
 	if (sea_layer_cell(T))
 		return TRUE
 	var/obj/covers/C = hull_hold_cover(T)
 	return C && hull_depth_sea_path(hull_hold_origin_path(C.hold_origin))
 
+/// Returns the sea zone of T, or 0 if it is not under the sea.
 /proc/hull_depth_zone(turf/T)
 	if (sea_layer_cell(T))
 		return sea_zone_of(T)
@@ -297,6 +304,7 @@
 	return 0
 
 // A cover over submerged water doesn't make a surface ship a pressure hull.
+/// Returns TRUE when T is the deck of a built hull that has sunk below the surface.
 /proc/submerged_built_hull_deck(turf/T)
 	if (!hull_depth_underwater(T))
 		return FALSE

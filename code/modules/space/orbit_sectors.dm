@@ -29,6 +29,7 @@
 var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 
 // TRUE when the square of radius r around centre keeps clear of the seams.
+/// Returns TRUE when a module of radius r at centre stays clear of the plane's seams.
 /proc/orbit_clear_of_seams(turf/centre, r)
 	if (!centre)
 		return FALSE
@@ -36,6 +37,7 @@ var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 	return centre.x - r > m && centre.y - r > m && centre.x + r <= world.maxx - m && centre.y + r <= world.maxy - m
 
 // The nearest plane edge within reach of T ("north", ...), or null.
+/// Returns the plane edge side (north, south, east or west) nearest turf T within reach, or null.
 /proc/orbit_sector_side(turf/T)
 	if (!T)
 		return null
@@ -57,6 +59,7 @@ var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 	flammable = FALSE
 
 // Null when a sector may be claimed from T on side, otherwise why not.
+/// Returns text saying why a sector cannot be added at T on side by user, or null when it can.
 /proc/orbit_sector_refusal(turf/T, side, mob/user)
 	if (!orbit_world() || !T)
 		return "Sectors are only claimed in orbit."
@@ -81,6 +84,7 @@ var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 
 // Claims a plane for the station on z and links it on side. Returns the new
 // plane, or 0.
+/// Adds a sector on side of plane z for its station, linking the planes. Returns the new plane, or 0.
 /proc/orbit_add_sector(z, side)
 	var/party = orbit_station_party(z)
 	if (!party || !(side in orbit_sector_sides) || orbit_plane_link(z, side))
@@ -128,6 +132,7 @@ var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 
 // The tiles across a linked seam that match T (one per linked side T sits
 // on, so a corner tile can match two).
+/// Returns the spots on turf T's plane edges where a sector coupler can go.
 /proc/orbit_coupler_spots(turf/T)
 	var/list/spots = list()
 	if (!T || !orbit_world())
@@ -165,6 +170,7 @@ var/global/list/orbit_sector_sides = list("north", "east", "south", "west")
 	return partners
 
 // Joins the couplers already secured along one edge, after a new link.
+/// Joins the seam between plane z and its neighbour on side.
 /proc/orbit_couple_seam(z, side)
 	var/turf/A
 	var/turf/B

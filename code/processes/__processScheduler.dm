@@ -72,10 +72,12 @@ var/global/processScheduler/processScheduler
  * this treatment.
  */
 
+/// Defers the setup of the process at processPath until the scheduler starts.
 /processScheduler/proc/deferSetupFor (var/processPath)
 	if (!(processPath in deferredSetupList))
 		deferredSetupList += processPath
 
+/// Finds and creates all process instances and registers them with the scheduler. Returns FALSE when another scheduler exists.
 /processScheduler/proc/setup()
 	// There can be only one
 	if (processScheduler && processScheduler != src)
@@ -96,6 +98,7 @@ var/global/processScheduler/processScheduler
 
 	return TRUE
 
+/// Starts the scheduler loop with a fresh run token.
 /processScheduler/proc/start()
 	run_token = list()
 	var/list/token = run_token
@@ -115,6 +118,7 @@ var/global/processScheduler/processScheduler
 					priority_ordered_processes += P
 		process(token)
 
+/// Scheduler loop: checks running processes, queues due ones and runs the queue each tick until stopped.
 /processScheduler/proc/process(list/token)
 
 	while (isRunning && run_token == token)
@@ -124,10 +128,12 @@ var/global/processScheduler/processScheduler
 		last_process = world.time
 		sleep(scheduler_sleep_interval)
 
+/// Stops the scheduler loop.
 /processScheduler/proc/stop()
 	isRunning = FALSE
 	run_token = null
 
+/// Updates running processes and restarts or kills those found hung.
 /processScheduler/proc/checkRunningProcesses()
 	for (var/process/p in running)
 		p.update()
@@ -147,6 +153,7 @@ var/global/processScheduler/processScheduler
 				if (PROCESS_STATUS_HUNG)
 					message_admins("Process '[p.name]' is hung and will be restarted.")
 
+/// Queues each idle process whose schedule interval has elapsed.
 /processScheduler/proc/queueProcesses()
 	var/current_time = world.time
 	for (var/process/p in priority_ordered_processes)
@@ -163,6 +170,7 @@ var/global/processScheduler/processScheduler
 			setQueuedProcessState(p)
 
 
+/// Runs the queued processes in priority order within the tick usage limit.
 /processScheduler/proc/runQueuedProcesses()
 	#define MINIMUM_TICK_USAGE 10
 	#define MAXIMUM_TICK_USAGE 90
@@ -200,6 +208,7 @@ var/global/processScheduler/processScheduler
 	#undef MAXIMUM_TICK_USAGE
 
 
+/// Runs process p without blocking and removes it from queue when it finishes.
 /processScheduler/proc/relayProcess(var/process/p, var/list/queue)
 	set waitfor = FALSE
 	if (isnull(p.current_list))
@@ -208,6 +217,7 @@ var/global/processScheduler/processScheduler
 		if (p)
 			queue -= p
 
+/// Registers a process with the scheduler and its run time records.
 /processScheduler/proc/addProcess(var/process/process)
 
 	processes.Add(process)
@@ -240,6 +250,7 @@ var/global/processScheduler/processScheduler
 		priorityToProcessMap[key] = list()
 	priorityToProcessMap[key] += process
 
+/// Replaces oldProcess with newProcess in the scheduler, moving its records and queue position.
 /processScheduler/proc/replaceProcess(var/process/oldProcess, var/process/newProcess)
 	processes.Remove(oldProcess)
 	processes.Add(newProcess)
@@ -294,24 +305,29 @@ var/global/processScheduler/processScheduler
 		if (priority_ordered_processes[v] == oldProcess)
 			priority_ordered_processes[v] = newProcess
 
+/// Resets the last queued time of processes that have a start delay.
 /processScheduler/proc/updateStartDelays()
 	for (var/process/p in processes)
 		if (p.start_delay)
 			last_queued[p] = world.time - p.start_delay
 
+/// Marks a process as running and records its start.
 /processScheduler/proc/processStarted(var/process/process)
 	setRunningProcessState(process)
 	recordStart(process)
 
+/// Marks a process as idle and records its end.
 /processScheduler/proc/processFinished(var/process/process)
 	setIdleProcessState(process)
 	recordEnd(process)
 
+/// Moves a process to the idle list.
 /processScheduler/proc/setIdleProcessState(var/process/process)
 	running -= process
 	queued -= process
 	idle |= process
 
+/// Moves a process to the queued list.
 /processScheduler/proc/setQueuedProcessState(var/process/process)
 	running -= process
 	idle -= process
@@ -320,11 +336,13 @@ var/global/processScheduler/processScheduler
 	// The other state transitions are handled internally by the process.
 	process.queued()
 
+/// Moves a process to the running list.
 /processScheduler/proc/setRunningProcessState(var/process/process)
 	queued -= process
 	idle -= process
 	running |= process
 
+/// Records when a process started running, at time or now.
 /processScheduler/proc/recordStart(var/process/process, var/time = null)
 	if (isnull(time))
 		time = TimeOfGame
@@ -337,6 +355,7 @@ var/global/processScheduler/processScheduler
 		last_queued[process] = (time == 0 ? 0 : world.time)
 		last_start[process] = time
 
+/// Records the end of a run of a process and updates its run time statistics.
 /processScheduler/proc/recordEnd(var/process/process, var/time = null)
 	if (isnull(time))
 		time = TimeOfGame
@@ -382,12 +401,15 @@ var/global/processScheduler/processScheduler
 
 	return c
 
+/// Returns how long the process took on its last run.
 /processScheduler/proc/getProcessLastRunTime(var/process/process)
 	return last_run_time[process]
 
+/// Returns the longest run time recorded for the process.
 /processScheduler/proc/getProcessHighestRunTime(var/process/process)
 	return highest_run_time[process]
 
+/// Returns a list with the status data of every process.
 /processScheduler/proc/getStatusData()
 	var/list/data = list()
 
@@ -397,13 +419,16 @@ var/global/processScheduler/processScheduler
 
 	return data
 
+/// Returns TRUE when a process with the given name exists.
 /processScheduler/proc/hasProcess(var/processName as text)
 	if (nameToProcessMap[processName])
 		return TRUE
 
+/// Kills the named process by restarting it.
 /processScheduler/proc/killProcess(var/processName as text)
 	restartProcess(processName)
 
+/// Replaces the named process with a fresh copy that keeps its state and kills the old one.
 /processScheduler/proc/restartProcess(var/processName as text)
 	if (hasProcess(processName))
 		var/process/oldInstance = nameToProcessMap[processName]
@@ -412,16 +437,19 @@ var/global/processScheduler/processScheduler
 		replaceProcess(oldInstance, newInstance)
 		oldInstance.kill()
 
+/// Enables the named process.
 /processScheduler/proc/enableProcess(var/processName as text)
 	if (hasProcess(processName))
 		var/process/process = nameToProcessMap[processName]
 		process.enable()
 
+/// Disables the named process so it stops being queued.
 /processScheduler/proc/disableProcess(var/processName as text)
 	if (hasProcess(processName))
 		var/process/process = nameToProcessMap[processName]
 		process.disable()
 
+/// Adds the process statistics to the stat panel of client C.
 /processScheduler/proc/statProcesses(client/C)
 	if (!isRunning)
 		C.add_stat("Processes", "Scheduler not running")
@@ -430,6 +458,7 @@ var/global/processScheduler/processScheduler
 	for (var/process/p in processes)
 		p.statProcess(C)
 
+/// Returns an HTML page listing the processes and their statistics.
 /processScheduler/proc/htmlProcesses()
 	. = "<html><body>"
 	if (!isRunning)
@@ -440,9 +469,11 @@ var/global/processScheduler/processScheduler
 		. += "<p><b>[p.name]</b>: [p.htmlProcess()]</p>"
 	. += "</body></html>"
 
+/// Returns the process with the given name, or null.
 /processScheduler/proc/getProcess(var/process_name)
 	return nameToProcessMap[process_name]
 
+/// Returns the share of run time allowed for a process of the given priority.
 /processScheduler/proc/calculate_run_time_allowance(var/priority)
 	. = 100
 	switch (priority)
@@ -463,6 +494,7 @@ var/global/processScheduler/processScheduler
 /* returns a list of which processes need to run the most.
  * whenever a process fails to run on time, its priority gets bumped up by one.
  * it still won't run, however, unless there is enough of the tick left. Super expensive processes are screwed - Kachnov */
+/// Returns the processes ordered by priority, cached for a short time.
 /processScheduler/proc/get_priority_ordered_processes()
 
 	if (last_priority_ordered_processes && world.time < next_get_priority_ordered_processes)

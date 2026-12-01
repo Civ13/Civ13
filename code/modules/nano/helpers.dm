@@ -1,3 +1,4 @@
+/// Fixes the interface of mob H for user, if it has a client.
 /proc/fix_nanoUI(var/mob/user, var/mob/H)
 	if (!istype(H) || !H.client)
 		if (user) to_chat(user, "This can only be done on mobs with clients")

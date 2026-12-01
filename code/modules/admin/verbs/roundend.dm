@@ -1,3 +1,4 @@
+/// Server verb that toggles whether the round can end, and announces the change to admins.
 /client/proc/toggle_round_ending()
 	set name = "Toggle Round Ending"
 	set category = "Server"
@@ -21,6 +22,7 @@
 // Stops or allows sites being loaded onto planes of an orbit world, for when
 // memory is tight (craft/plane_pool.dm). Planes already held are untouched,
 // and stations still claim their own decks and sectors.
+/// Server verb that pauses or resumes loading of orbit sites on an orbit world.
 /client/proc/toggle_orbit_site_loading()
 	set name = "Toggle Orbit Site Loading"
 	set category = "Server"

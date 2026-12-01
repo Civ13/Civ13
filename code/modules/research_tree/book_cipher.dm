@@ -28,6 +28,7 @@
 	var/cipher_readers = ""  // "identity|identity": characters who can read it
 	var/cipher_progress = "" // "identity=fraction|...": code-breaking so far
 
+/// Returns a cleaned lowercase cipher key word, or null when it is not a valid key.
 /proc/clean_cipher_key(word)
 	if (!istext(word))
 		return null
@@ -67,6 +68,7 @@
 	to_chat(H, SPAN_WARNING("[src] is written in cipher. Write in it with a pen and choose Cipher to enter its key word or to break it."))
 	return TRUE
 
+/// Returns the cipher strength H can write, based on their mathematics skill.
 /proc/cipher_strength_for(mob/living/human/H)
 	return clamp(1 + round(H.scholar_level("mathematics") / 20), 1, CIPHER_MAX_STRENGTH)
 

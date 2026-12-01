@@ -15,6 +15,7 @@
 #define VEHICLE_MIN_DELAY 0.2     // Fastest delay a land vehicle may be given.
 
 var/global/list/vehicle_speed_ladder = vehicle_speed_ladder_table()
+/// Returns the table of speed settings by vehicle type.
 /proc/vehicle_speed_ladder_table()
 	return list(
 	// Road vehicles.

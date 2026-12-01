@@ -4,6 +4,7 @@
 // patient carries the sheet like any paper, so it travels between regions
 // with them; nothing is stored anywhere else (Val chose this on 2026-11-29).
 
+/// Returns record lines describing H's missing and fitted limbs.
 /proc/medical_record_limb_lines(mob/living/human/H)
 	. = list()
 	var/list/names = list("l_arm" = "left arm", "r_arm" = "right arm", "l_hand" = "left hand", "r_hand" = "right hand", "l_leg" = "left leg", "r_leg" = "right leg", "l_foot" = "left foot", "r_foot" = "right foot")

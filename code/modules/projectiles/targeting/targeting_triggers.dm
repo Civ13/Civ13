@@ -1,3 +1,4 @@
+/// Fires the aiming triggers of the given trigger_type for everyone this mob is aiming at.
 /mob/living/proc/trigger_aiming(var/trigger_type)
 	if (!aimed.len)
 		return

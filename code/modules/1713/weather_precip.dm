@@ -34,6 +34,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	var/list/glaze_until = list() // per cell: world.time the ground stays iced to
 
 // The air temperature on a tile, with hill cooling; null with no air grid.
+/// Returns the air temperature at T for precipitation, adjusted for terrain height.
 /proc/weather_precip_temp(turf/T)
 	if (!T || !weather_air)
 		return null
@@ -42,6 +43,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // What falls at this temperature: "rain", "drizzle", "sleet", "freezing_rain",
 // "snow" or "hail".
+/// Returns the precipitation kind (hail, freezing rain, snow, sleet, drizzle or rain) from temperature and storm conditions.
 /proc/weather_precip_kind(temp, intensity, warm_aloft, convective, severe, strength, humidity)
 	if (convective && severe && strength >= WEATHER_BAND_HEAVY && temp >= WEATHER_HAIL_FROM)
 		return "hail"
@@ -58,6 +60,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 // A storm state, list(look, class, intensity), turned into what actually
 // falls on the tile: list(look, class, intensity, kind). Sandstorms and
 // cloud stay as they are, and so does everything before the air grid exists.
+/// Adjusts a weather state list for T so precipitation matches the local temperature.
 /proc/weather_precip_adjust(list/state, turf/T, strength)
 	if (!state || !T)
 		return state
@@ -93,6 +96,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // What the client draws for a precipitation state: sleet and hail have their
 // own art (tests/sprites/create_weather_precip.py); everything else draws its look.
+/// Returns the icon look to draw for a weather state list.
 /proc/weather_precip_draw_look(list/state)
 	if (!state || state.len < 4)
 		return state ? state[1] : null
@@ -105,6 +109,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // The kind of precipitation on A: "" when nothing falls, else "rain",
 // "drizzle", "sleet", "freezing_rain", "snow" or "hail".
+/// Returns the precipitation at A as rain, snow, another kind, or empty text when dry.
 /proc/weather_precip_at(atom/A)
 	weather_sample(A)
 	if (weather_sample_kind)
@@ -116,6 +121,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // ---- hills and glaze, each weather tick ---------------------
 
+/// Updates the grid's precipitation lift and glaze (freezing rain) state for every cell.
 /datum/weather_air_grid/proc/settle_precip()
 	var/count = cols * rows
 	if (lift.len != count)
@@ -145,12 +151,14 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // Share of a storm's rain that reaches x, y: more on windward slopes, less
 // in a rain shadow. 1 on flat maps.
+/// Returns the mountain lift factor on precipitation at x, y, or 1 without height data.
 /proc/weather_orographic_at(x, y)
 	if (!weather_air || !weather_air.has_heights || weather_air.lift.len != weather_air.cols * weather_air.rows)
 		return 1
 	return weather_air.value_at(weather_air.lift, x, y)
 
 // TRUE where freezing rain has left the open ground iced over.
+/// Returns TRUE when outdoor ground at T is glazed with freezing rain.
 /proc/weather_glazed_at(turf/T)
 	if (!T || !weather_air || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)
 		return FALSE
@@ -171,6 +179,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 // ---- hail ---------------------------------------------------
 
 // TRUE when what is on H's head stops hailstones.
+/// Returns TRUE when H wears a helmet or tough hat that protects against hail.
 /proc/weather_hail_proof(mob/living/human/H)
 	var/obj/item/clothing/head/hat = H.head
 	if (!istype(hat))
@@ -180,6 +189,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	return hat.armor && hat.armor["melee"] >= 20
 
 // Each weather tick, hail stings everyone out under it without a helmet.
+/// Strikes players with hail during storms, one chance per client mob.
 /proc/weather_hail_step()
 	if (!weather_storm_count || !weather_air)
 		return
@@ -190,6 +200,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 
 // One tick of hail on H: "blocked" by a helmet, "hit", or null when no hail
 // reaches them or it missed.
+/// Possibly hurts outdoor human H with hail, chance percent. Returns null when no hail hits.
 /proc/weather_hail_strike(mob/living/human/H, chance = WEATHER_HAIL_HURT_PROB)
 	if (!istype(H) || H.stat == DEAD)
 		return null

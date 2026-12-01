@@ -12,11 +12,13 @@
 #define AGENT_AUTOSPAWN_FIRST_DELAY 600 // ds after round start: lets a persistent world finish restoring bodies
 #define AGENT_AUTOSPAWN_RECHECK 12000 // ds between checks for a dead character
 
+/// Returns the default goal text given to automatically spawned agent characters.
 /proc/agent_autospawn_default_goal()
 	return "Survive, explore, gather food and be friendly to other players."
 
 var/global/agent_autospawn_started = FALSE
 
+/// Round start hook that begins the automatic spawning of agent characters.
 /hook/roundstart/proc/agent_autospawn_start()
 	agent_autospawn_begin()
 	return TRUE
@@ -24,10 +26,12 @@ var/global/agent_autospawn_started = FALSE
 // A round a persistent world restores resumes without the round start hooks
 // (restore_round_state), so the loop starts with the world and waits for a
 // round that is playing, fresh or restored. It starts once per world.
+/// Startup hook that begins watching for agent characters to spawn automatically.
 /hook/startup/proc/agent_autospawn_watch()
 	agent_autospawn_begin()
 	return TRUE
 
+/// Starts the background loop that keeps agent characters spawned once the game is running.
 /proc/agent_autospawn_begin()
 	if (agent_autospawn_started)
 		return
@@ -43,6 +47,7 @@ var/global/agent_autospawn_started = FALSE
 			agent_control.autospawn_all()
 			sleep(AGENT_AUTOSPAWN_RECHECK)
 
+/// Reloads the agent settings and spawns a character for each agent set to autospawn.
 /datum/agent_control/proc/autospawn_all()
 	reload()
 	for (var/agent_name in autospawns)
@@ -52,6 +57,7 @@ var/global/agent_autospawn_started = FALSE
 			world.log << "agent-control: autospawn for [agent_name] failed: [istype(E) && E.name == "agent_control_error" ? E.desc : "[E]"]"
 
 // The agent's living character, adopting a restored or arrived body first.
+/// Returns the living character that agent A already controls, or null.
 /datum/agent_control/proc/autospawn_living(datum/agent_identity/A)
 	adopt_travellers(A)
 	prune_characters()
@@ -61,6 +67,7 @@ var/global/agent_autospawn_started = FALSE
 			return C
 	return null
 
+/// Spawns a character for the named agent if it has none. Returns the new character, or null.
 /datum/agent_control/proc/autospawn_one(agent_name)
 	var/datum/agent_identity/A = agents[agent_name]
 	var/list/entry = autospawns[agent_name]
@@ -96,6 +103,7 @@ var/global/agent_autospawn_started = FALSE
 	message_admins("[M] was spawned for agent [agent_name] (autospawn).")
 	return C
 
+/// Returns the turf where an autospawned character for job should appear.
 /datum/agent_control/proc/autospawn_turf(datum/job/job)
 	if (job && istype(map, /obj/map_metadata/nomads) && map.uses_random_new_player_spawn(job))
 		var/obj/map_metadata/nomads/N = map

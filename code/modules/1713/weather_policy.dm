@@ -3,6 +3,7 @@
 	var/list/weather_timing = null // Deciseconds; keys below, null inherits process values.
 	var/list/weather_transitions = null // Current identifier or ANY -> allowed target identifiers.
 
+/// Returns the policy identifier text for a weather type, or null if unknown.
 /proc/weather_policy_identifier(value)
 	switch (value)
 		if (WEATHER_NONE) return "NONE"

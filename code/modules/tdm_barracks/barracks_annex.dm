@@ -65,6 +65,7 @@
 
 var/global/list/barracks_factions = null
 
+/// Returns the faction roster by player, loading it on first use.
 /proc/barracks_faction_roster()
 	if (islist(barracks_factions))
 		return barracks_factions
@@ -85,6 +86,7 @@ var/global/list/barracks_factions = null
 			barracks_factions[ckey] = role
 	return barracks_factions
 
+/// Saves the faction roster.
 /proc/barracks_faction_save()
 	var/text = json_encode(barracks_faction_roster())
 	var/temporary = "[BARRACKS_FACTIONS_FILE].new"
@@ -97,11 +99,13 @@ var/global/list/barracks_factions = null
 	fdel(temporary)
 	return TRUE
 
+/// Returns the faction of mob M, or null.
 /proc/barracks_faction_of(mob/M)
 	if (!M || !M.ckey)
 		return null
 	return barracks_faction_roster()[M.ckey]
 
+/// Returns TRUE when mob M may play the given faction.
 /proc/barracks_faction_admits(mob/M, faction)
 	if (!M || !M.ckey)
 		return FALSE
@@ -110,6 +114,7 @@ var/global/list/barracks_factions = null
 	var/role = barracks_faction_of(M)
 	return role && (role == faction || role == BARRACKS_COORDINATOR)
 
+/// Returns the list of players holding the given role in the faction roster.
 /proc/barracks_faction_names(role)
 	. = list()
 	var/list/roster = barracks_faction_roster()
@@ -276,6 +281,7 @@ var/global/list/barracks_factions = null
 
 var/global/list/barracks_orders = null
 
+/// Returns the list of barracks orders, loading it on first use.
 /proc/barracks_orders_list()
 	if (islist(barracks_orders))
 		return barracks_orders
@@ -292,6 +298,7 @@ var/global/list/barracks_orders = null
 					barracks_orders[board] = saved[board]
 	return barracks_orders
 
+/// Saves the barracks orders.
 /proc/barracks_orders_save()
 	var/text = json_encode(barracks_orders_list())
 	var/temporary = "[BARRACKS_ORDERS_FILE].new"

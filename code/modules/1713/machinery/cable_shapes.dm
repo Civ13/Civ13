@@ -12,6 +12,7 @@
 // corner such as "1-4"), secured connectors and powered machines on a cable:
 // everything joins once when the map has loaded. None of this runs per tick.
 
+/// Returns the direction opposite dir.
 /proc/cable_reverse_dir(dir)
 	return turn(dir, 180)
 
@@ -93,6 +94,7 @@
 	return joined
 
 // A cable on the tile next to T in dir with a loose end pointing at T.
+/// Returns TRUE when the neighbouring turf in direction dir has a loose cable end facing turf T.
 /proc/cable_loose_end_toward(turf/T, dir)
 	var/turf/N = get_step(T, dir)
 	if (!N)
@@ -105,6 +107,7 @@
 
 // Two pieces may share a tile, but never share a directional end there:
 // an adjacent cable would otherwise link them even without a connector.
+/// Returns TRUE when turf T has no cable already using the ends end_a and end_b.
 /proc/cable_endpoints_available(turf/T, end_a, end_b)
 	for (var/obj/structure/cable/C in T)
 		if (QDELETED(C))
@@ -118,6 +121,7 @@
 // null for the usual straight piece. A corner only when nothing waits behind
 // and exactly one side has a loose end: it turns from that side into dirn.
 // A corner that would overlap a cable already on T stays straight.
+/// Returns the corner cable shape to place on turf T toward dirn, or null if none fits.
 /proc/cable_corner_for(turf/T, dirn)
 	if (!T || !(dirn in list(NORTH, SOUTH, EAST, WEST)))
 		return null
@@ -138,9 +142,11 @@
 var/global/cable_autolink_holds = 1
 var/global/list/cable_autolink_queue = list()
 
+/// Pauses cable automatic linking until released.
 /proc/hold_cable_autolink()
 	cable_autolink_holds++
 
+/// Releases one pause on cable automatic linking and links queued cables when none remain. Returns the number linked.
 /proc/release_cable_autolink()
 	cable_autolink_holds = max(0, cable_autolink_holds - 1)
 	if (!cable_autolink_holds)
@@ -165,6 +171,7 @@ var/global/list/cable_autolink_queue = list()
 		connect_cables()
 
 // Cables first, then same-tile junctions, then machines on the cable tiles.
+/// Links all queued cables to their neighbours. Returns the number linked.
 /proc/autolink_queued_cables()
 	var/list/queue = cable_autolink_queue
 	cable_autolink_queue = list()

@@ -1,3 +1,4 @@
+/// Admin verb that makes a mob drop everything it carries, after confirmation.
 /client/proc/cmd_admin_drop_everything(mob/M as mob in mob_list)
 	set category = null
 	set name = "Drop Everything"
@@ -16,6 +17,7 @@
 	message_admins("[key_name_admin(usr)] made [key_name_admin(M)] drop everything!", key_name_admin(usr))
 
 
+/// Admin verb that sends a private message to a mob that only they see.
 /client/proc/cmd_admin_subtle_message(mob/M as mob in mob_list)
 	set category = "Special"
 	set name = "Subtle Message"
@@ -38,6 +40,7 @@
 	message_admins("<span class = 'notice'>\bold SubtleMessage: [key_name_admin(usr)] -> [key_name_admin(M)] : [msg]</span>", key_name_admin(usr))
 
 
+/// Verb for mentors and admins to list players whose accounts are younger than a chosen age.
 /client/proc/cmd_mentor_check_new_players()	//Allows mentors / admins to determine who the newer players are.
 	set category = "Admin"
 	set name = "Check new Players"
@@ -71,6 +74,7 @@
 		to_chat(src, "No matches for that age range found.")
 
 
+/// Admin verb that shows a message of your choosing to everyone.
 /client/proc/cmd_admin_world_narrate() // Allows administrators to fluff events a little easier -- TLE
 	set category = "Special"
 	set name = "Global Narrate"
@@ -88,6 +92,7 @@
 	message_admins("<span class = 'notice'>\bold GlobalNarrate: [key_name_admin(usr)] : [msg]</span><br>", key_name_admin(usr))
 
 
+/// Admin verb that sends a message of your choosing to one chosen player.
 /client/proc/cmd_admin_direct_narrate(var/mob/M)	// Targeted narrate -- TLE
 	set category = "Special"
 	set name = "Direct Narrate"
@@ -112,6 +117,7 @@
 	message_admins("<span class = 'notice'>\bold DirectNarrate: [key_name(usr)] to ([M.name]/[M.key]): [msg]</span><BR>", key_name(usr))
 
 
+/// Admin verb that toggles damage immunity on a mob.
 /client/proc/cmd_admin_godmode(mob/M as mob in mob_list)
 	set category = "Special"
 	set name = "Godmode"
@@ -178,6 +184,7 @@ Allow admins to set players to be able to respawn/bypass 30 min wait, without th
 Ccomp's first proc.
 */
 
+/// Returns the ghosts in the world, as a list of ghost mobs by default or a named list when what is TRUE. Optionally notifies the admin.
 /client/proc/get_ghosts(var/notify = FALSE,var/what = 2)
 	// what = TRUE, return ghosts ass list.
 	// what = 2, return mob list
@@ -203,6 +210,7 @@ Ccomp's first proc.
 		return mobs
 
 
+/// Admin verb that lets a chosen ghost skip the respawn wait or re-enter their corpse.
 /client/proc/allow_character_respawn()
 	set category = "Special"
 	set name = "Allow player to respawn"
@@ -232,6 +240,7 @@ If a guy was gibbed and you want to revive him, this is a good way to do so.
 Works kind of like entering the game with a new character. Character receives a new mind if they didn't have one.
 Traitors and the like can also be revived with the previous role mostly intact.
 /N */
+/// Admin verb that respawns the character of a chosen key who is now a ghost.
 /client/proc/respawn_character()
 	set category = "Special"
 	set name = "Respawn Character"
@@ -299,6 +308,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 	return new_character
 
+/// Admin verb that fully heals or revives a living mob, if admin revives are allowed.
 /client/proc/cmd_admin_rejuvenate(mob/living/M as mob in mob_list)
 	set category = "Special"
 	set name = "Rejuvenate"
@@ -321,6 +331,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 // Clears an illness without healing injuries or reviving the dead, so admins
 // can stop an outbreak without the side effects of Rejuvenate. Bodies are
 // cleared too: a body that died sick could otherwise keep infecting people.
+/// Cures this character's illness without healing or reviving them. Returns TRUE if they were ill.
 /mob/living/human/proc/admin_cure_disease()
 	if (!disease && disease_type == "none")
 		return FALSE
@@ -329,6 +340,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		bodytemperature = species ? species.body_temperature : 310.055
 	return TRUE
 
+/// Admin verb that cures a person's illness without healing or reviving them.
 /client/proc/cmd_admin_cure_disease(mob/living/human/H as mob in human_mob_list)
 	set category = "Special"
 	set name = "Cure Disease"
@@ -345,6 +357,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		to_chat(H, SPAN_NOTICE("You feel much better. Your illness is gone."))
 	log_and_message_admins("cured [key_name(H)] of [old_type].")
 
+/// Admin verb that cures every living person and body in the world of illness, after confirmation.
 /client/proc/cmd_admin_cure_all_diseases()
 	set category = "Special"
 	set name = "Cure All Diseases"
@@ -367,6 +380,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 // Read-only illness summary for one person, or null when they are not ill.
 // Shared by the Check Illnesses admin verb and the agent `players` read.
+/// Returns a list describing this character's illness (type, severity, stage, progression), or null if healthy.
 /mob/living/human/proc/illness_summary()
 	if (!disease || !disease_type || disease_type == "none")
 		return null
@@ -385,6 +399,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 // Lists everyone who is ill: players first, then characters without a
 // player and bodies. Looks only; it changes nothing.
+/// Admin verb that lists every ill person with their illness, stage and treatment.
 /client/proc/cmd_admin_check_illnesses()
 	set category = "Special"
 	set name = "Check Illnesses"
@@ -434,11 +449,13 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	html += "</table></body></html>"
 	src << browse(html, "window=check_illnesses;size=760x480")
 
+/// Disabled verb for creating a command report. Does nothing.
 /client/proc/cmd_admin_create_centcom_report()
 	set category = "Special"
 	set name = "Create Command Report"
 	return FALSE
 
+/// Admin verb that washes an item.
 /client/proc/cmd_admin_clean_item(obj/item/I as obj in world)
 	set category = "Admin"
 	set name = "Clean"
@@ -466,6 +483,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	log_admin("[key_name(src)] cleaned [I] at [get_turf(I)]")
 	message_admins("[key_name_admin(src)] cleaned [I] at [get_turf(I)]", key_name_admin(src))
 
+/// Admin verb that restores a player's hygiene and removes dirt and fleas from worn clothing, keeping forensic stains.
 /client/proc/cmd_admin_clean_player(mob/living/human/H as mob in mob_list)
 	set category = "Admin"
 	set name = "Clean Player"
@@ -489,6 +507,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	log_admin("[key_name(src)] restored hygiene for [key_name(H)]")
 	message_admins("[key_name_admin(src)] restored hygiene for [key_name_admin(H)]", key_name_admin(src))
 
+/// Admin verb that restores a character's baseline morale without removing mood boosts.
 /client/proc/cmd_admin_restore_mood(mob/living/human/H as mob in mob_list)
 	set category = "Admin"
 	set name = "Restore Mood"
@@ -505,6 +524,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	log_admin("[key_name(src)] restored mood for [key_name(H)]")
 	message_admins("[key_name_admin(src)] restored mood for [key_name_admin(H)]", key_name_admin(src))
 
+/// Admin verb that deletes a nearby object, mob or turf after confirmation, and logs it.
 /client/proc/cmd_admin_delete(atom/O as obj|mob|turf in range(7))
 	set category = "Admin"
 	set name = "Delete"
@@ -519,6 +539,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 		qdel(O)
 
+/// Admin verb that moves a nearby object or mob to your location.
 /client/proc/cmd_admin_get(atom/movable/O as obj|mob in range(7))
 	set category = "Admin"
 	set name = "Get"
@@ -534,6 +555,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	if (WWinput(src, "Are you sure you want to get:\n[O]\nat ([O.x], [O.y], [O.z])?", "Get Confirmation", "Yes", list("Yes", "No")) == "Yes")
 		O.loc = get_turf(mob)
 
+/// Admin verb that lists each job with its total number of positions.
 /client/proc/cmd_admin_list_open_jobs()
 	set category = "Admin"
 	set name = "List free slots"
@@ -546,6 +568,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 			to_chat(src, "[job.title]: [job.total_positions]")
 
 
+/// Admin verb that causes an explosion with chosen ranges at a nearby target.
 /client/proc/cmd_admin_explosion(atom/O as obj|mob|turf in range(7))
 	set category = "Special"
 	set name = "Explosion"
@@ -574,6 +597,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	else
 		return
 
+/// Admin verb that gibs a mob after confirmation, and logs it.
 /client/proc/cmd_admin_gib(mob/M as mob in mob_list)
 	set category = "Special"
 	set name = "Gib"
@@ -594,6 +618,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 	M.gib()
 
+/// Admin verb that crushes a mob after confirmation, and logs it.
 /client/proc/cmd_admin_crush(mob/M as mob in mob_list)
 	set category = "Special"
 	set name = "Crush"
@@ -614,6 +639,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 	M.crush()
 
+/// Fun verb that gibs your own mob after confirmation.
 /client/proc/cmd_admin_gib_self()
 	set name = "Gibself"
 	set category = "Fun"
@@ -628,6 +654,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		log_admin("[key_name(usr)] used gibself.")
 		message_admins("<span class = 'notice'>[key_name_admin(usr)] used gibself.</span>", key_name_admin(usr))
 
+/// Fun verb that crushes your own mob after confirmation.
 /client/proc/cmd_admin_crush_self()
 	set name = "Crushself"
 	set category = "Fun"
@@ -643,11 +670,13 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		message_admins("<span class = 'notice'>[key_name_admin(usr)] used crushself.</span>", key_name_admin(usr))
 
 
+/// Obsolete hook that does nothing.
 /client/proc/update_world()
 	// If I see anyone granting powers to specific keys like the code that was here,
 	// I will both remove their SVN access and permanently ban them from my servers.
 	return
 
+/// Admin verb that lists everything a mob is carrying.
 /client/proc/cmd_admin_check_contents(mob/living/M as mob in mob_list)
 	set category = "Special"
 	set name = "Check Contents"
@@ -657,6 +686,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		to_chat(usr, "[t]")
 
 
+/// Admin verb that switches your view range between the default and a chosen custom size.
 /client/proc/toggle_view_range()
 	set category = "Special"
 	set name = "Change View Range"
@@ -671,6 +701,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	//message_admins("\blue [key_name_admin(usr)] changed their view range to [view].", key_name_admin(usr))	//why? removed by order of XSI
 
 
+/// Admin verb that shows the recent attack log of a mob.
 /client/proc/cmd_admin_attack_log(mob/M as mob in mob_list)
 	set category = "Special"
 	set name = "Attack Log"
@@ -681,6 +712,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		to_chat(usr, t)
 
 //A verb so that admins can toggle right click if they need to use debug stuff. - Matt
+/// Admin verb that toggles whether right-click popup menus are shown.
 /client/proc/toggle_right_click()
 	set name = "Toggle Right Click"
 	set category = "Special"

@@ -22,6 +22,7 @@ var/global/datum/chat_translator/chat_translator = new
 
 // The languages the chat window offers (TRANSLATE_LANGS in chat.html).
 var/global/list/chat_translate_languages = chat_translate_languages_table()
+/// Returns the table of language codes and their English names offered for chat translation.
 /proc/chat_translate_languages_table()
 	return list(
 	"en" = "English", "es" = "Spanish", "pt" = "Portuguese", "fr" = "French", "de" = "German",
@@ -33,6 +34,7 @@ var/global/list/chat_translate_languages = chat_translate_languages_table()
 // Common English chat words. A line in plain letters where a quarter of the
 // words are on this list is English and never reaches the translator.
 var/global/list/chat_translate_english_words = chat_translate_english_words_table()
+/// Returns the list of common English words used to guess whether text is already English.
 /proc/chat_translate_english_words_table()
 	return list(
 	"the", "a", "an", "and", "or", "but", "is", "are", "was", "were", "be", "been", "am",
@@ -48,6 +50,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 // Wraps words a player said in the marker the chat window translates (chat-tr),
 // or in chat-notr when this listener did not understand them. Lines without
 // either marker are game messages and are never translated.
+/// Wraps message in a span marking whether the reader understood it, optionally tagged with the sender.
 /proc/chat_translate_mark(message, understood, sender = null, ooc_body = FALSE)
 	if (!understood)
 		return "<span class='chat-notr'>[message]</span>"
@@ -61,6 +64,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	var/tmp/chat_translate_persona_name
 	var/tmp/chat_translate_persona_token
 
+/// Returns an anonymous per-persona translation sender id for public_name, or null when not applicable.
 /mob/living/human/proc/chat_translate_ic_sender(public_name)
 	if (!client || !length(public_name))
 		return null
@@ -71,6 +75,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 		chat_translate_persona_token = "ic_[md5("[chat_translate_persona_seed]:[public_name]")]"
 	return chat_translate_persona_token
 
+/// Returns the translation sender id for an OOC speaker called public_name, or null.
 /proc/chat_translate_ooc_sender(public_name)
 	var/sender = ckey(public_name)
 	return length(sender) ? "ooc_[sender]" : null
@@ -88,12 +93,14 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	var/tmp/list/rate = list() // "\ref[client]" -> requests in this minute
 	var/tmp/rate_window = 0
 
+/// Returns TRUE when chat translation is configured and available.
 /datum/chat_translator/proc/enabled()
 	return config && istext(config.chat_translate_url) && length(config.chat_translate_url) && !no_rust_g
 
 // Tells a chat window whether this world translates for it, and the reader's
 // saved Translate chat choice. Sent once the page is ready
 // (/datum/chat/proc/on_ready).
+/// Tells client C's chat page its saved translation mode, language and scope.
 /datum/chat_translator/proc/announce(client/C)
 	if (!C)
 		return
@@ -107,19 +114,23 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 // Translate chat (Val, 2026-11-29): "off" (no Translate buttons, nothing is
 // sent), "demand" (a Translate button on lines that may be foreign) or "auto"
 // (new lines are translated as they arrive). "" when not a known mode.
+/// Returns mode when it is off, demand or auto, otherwise an empty string.
 /proc/chat_translate_clean_mode(mode)
 	return (mode in list("off", "demand", "auto")) ? mode : ""
 
 // System is a saved choice, not a legal language for a translation request.
+/// Returns lang when it is system or a known language code, otherwise an empty string.
 /proc/chat_translate_clean_language_choice(lang)
 	return (istext(lang) && (lang == "system" || chat_translate_languages[lang])) ? lang : ""
 
 // The scope follows the account, but the actual speaker tags do not leave the client.
+/// Returns scope when it is all or selected, otherwise an empty string.
 /proc/chat_translate_clean_scope(scope)
 	return (scope in list("all", "selected")) ? scope : ""
 
 // The chat window's ?chat_translate_pref=<mode>&lang=<choice>&scope=<scope>. Saved with the
 // player's preferences, so the choice follows the account to other computers.
+/// Saves client C's translation mode, language and scope in their preferences.
 /datum/chat_translator/proc/save_reader_choice(client/C, mode, lang, scope)
 	if (!istype(C, /client) || !C.prefs)
 		return
@@ -140,6 +151,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 
 // A reader who turned translation off never reaches the translator, even if
 // an old page still asks.
+/// Returns TRUE when client C has turned chat translation off.
 /datum/chat_translator/proc/reader_turned_off(C)
 	if (!istype(C, /client))
 		return FALSE
@@ -147,6 +159,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	return reader.prefs && reader.prefs.chat_translate_mode == "off"
 
 // The page's request: chat_translate=<id>&lang=<code>&text=<plain text>.
+/// Handles a translation request or setting change sent from client C's chat page.
 /datum/chat_translator/proc/handle_topic(client/C, list/href_list)
 	if (!C)
 		return
@@ -196,6 +209,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 		drain()
 
 // Rate limit per client so one window cannot flood the translator.
+/// Returns TRUE when client C is under the per-minute translation request limit, and counts the request.
 /datum/chat_translator/proc/allow(C)
 	if (world.time >= rate_window + 600)
 		rate_window = world.time
@@ -206,6 +220,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	rate[ref] = rate[ref] + 1
 	return TRUE
 
+/// Returns text trimmed, length limited and flattened to one line, or null when there is nothing to translate.
 /datum/chat_translator/proc/clean_text(text)
 	text = copytext_char(text, 1, CHAT_TRANSLATE_MAX_CHARS + 1)
 	for (var/control in list("\n", ascii2text(13), "\t"))
@@ -216,6 +231,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 		return null
 	return text
 
+/// Returns TRUE when text looks like English, judged by common English words.
 /datum/chat_translator/proc/looks_english(text)
 	if (length(text) != length_char(text)) // accented or non-Latin letters
 		return FALSE
@@ -230,20 +246,24 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 			common++
 	return total > 0 && common * 4 >= total
 
+/// Stores a finished translation in the cache under key, dropping old entries when full.
 /datum/chat_translator/proc/remember(key, source, translation)
 	if (cache.len >= CHAT_TRANSLATE_CACHE_LIMIT)
 		cache.Cut(1, CHAT_TRANSLATE_CACHE_LIMIT / 5 + 1)
 	cache[key] = list(source, translation)
 
+/// Sends one translation result for message id to client C.
 /datum/chat_translator/proc/deliver_one(client/C, id, source, translation)
 	if (!istype(C, /client))
 		return
 	C << output(list2params(list("[id]", source, translation)), "browser_chat:receiveTranslation")
 
+/// Sends a translation to every waiting reader in list W.
 /datum/chat_translator/proc/answer_all(list/W, source, translation)
 	for (var/list/entry in W)
 		deliver_one(entry[1], entry[2], source, translation)
 
+/// Works through the translation queue, asking the translator for each entry and delivering answers.
 /datum/chat_translator/proc/drain()
 	set waitfor = FALSE
 	while (queue.len && enabled() && world.time >= paused_until)
@@ -276,11 +296,13 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	running = FALSE
 
 // The translator service's body for one line.
+/// Returns the JSON request body asking for text to be translated into lang.
 /datum/chat_translator/proc/request_body(lang, text)
 	return json_encode(list("text" = text, "target" = lang))
 
 // list(source, translation) from the service, translation "" when the line is
 // already in the reader's language; null when the service did not answer.
+/// Sends the queued request key to the translation service and returns the parsed reply, or null.
 /datum/chat_translator/proc/ask_translator(key)
 	var/split = findtext(key, "\n")
 	var/lang = copytext(key, 1, split)
@@ -307,6 +329,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 		return null
 	return parse_reply(response.body, lang, text)
 
+/// Parses a translation service reply body. Returns the translation or null when it is unusable.
 /datum/chat_translator/proc/parse_reply(body, lang, text)
 	if (!istext(body))
 		return null
@@ -326,6 +349,7 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	return list(source, translation)
 
 // One line for the Debug Controller.
+/// Returns a one line text summary of translator state and counters.
 /datum/chat_translator/proc/summary()
 	return "[enabled() ? "on" : "off"], queued [queue.len], cached [cache.len], translated [translated], dropped [dropped][world.time < paused_until ? ", paused" : ""]"
 

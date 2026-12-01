@@ -27,6 +27,7 @@
 	flammable = TRUE
 
 // Why this turf cannot be tamped, or null when it can.
+/// Returns the reason the ground at T cannot be packed with a rammer, or null when it can.
 /proc/road_tamping_problem(turf/T)
 	if (!istype(T, /turf/floor/dirt))
 		if (istype(T, /turf/floor/grass))
@@ -75,6 +76,7 @@
 
 // -1 when the rammer should pound T down toward the level of the tile the user
 // stands on (T is higher and both are on the map's hills), otherwise 0.
+/// Returns -1 when the ground at T is higher than where the user stands, so it can be levelled down, otherwise 0.
 /proc/stone_rammer_level_direction(turf/T, turf/standing)
 	if (!T || !standing || T == standing || T.z != standing.z || !map || !map.terrain_height_file)
 		return 0
@@ -152,6 +154,7 @@
 		terrain_grade_apply()
 
 // Puts this turf's grade into the map's heights and reshades around it.
+/// Applies this turf's grade change to the terrain height and refreshes nearby shading. Returns TRUE on success.
 /turf/proc/terrain_grade_apply()
 	var/datum/terrain_heights/H = map ? map.terrain_heights() : null
 	if (!H || !H.rows_by_z["[z]"])
@@ -165,6 +168,7 @@
 	return TRUE
 
 // Why this turf cannot be graded by one level in direction (1 up, -1 down), or null.
+/// Returns the reason the ground at T cannot be graded up or down in the given direction, or null.
 /proc/terrain_grade_problem(turf/T, direction)
 	if (!map || !map.terrain_height_file || !map.terrain_heights())
 		return "There are no hills here to grade."
@@ -196,6 +200,7 @@
 // on the tile and leaves tamped earth. A shovel cut leaves loose dirt and a
 // dirt pile on the tile; a rammer cut leaves tamped earth and drops the pile
 // on pile_at (the user's tile), so the next blow keeps cutting.
+/// Has user grade the ground at T up or down using tool. Returns TRUE when the work was done.
 /proc/terrain_grade_work(turf/T, mob/user, direction, obj/item/tool, turf/pile_at = null)
 	var/problem = terrain_grade_problem(T, direction)
 	if (!problem && direction > 0 && !(locate(/obj/item/weapon/barrier) in T) && !wheelbarrow_for(user, "dirt", FALSE))
@@ -237,6 +242,7 @@
 
 // Applies one level of grading after the work is done. Returns the new turf.
 // user, when given, sends cut earth into a wheelbarrow at their side.
+/// Finishes grading at T, changing its grade and ground type and using up the dirt pile.
 /proc/terrain_grade_finish(turf/T, direction, obj/item/tool, turf/pile_at = null, obj/item/weapon/barrier/pile = null, mob/user = null)
 	var/grade = T.terrain_grade + direction
 	if (direction > 0)

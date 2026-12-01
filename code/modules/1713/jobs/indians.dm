@@ -369,6 +369,7 @@ datum/job/indians/tribes/black
 	if (prob(25))
 		H.equip_to_slot_or_del(new /obj/item/clothing/glasses/sunglasses(H), slot_eyes)
 
+/// Gives H a random firearm for this job.
 /datum/job/indians/warlords/proc/give_gun(var/mob/living/human/H)
 	var/randgun = pick(1,2,3,4)
 	if (map.ID == MAP_TADOJSVILLE)
@@ -743,6 +744,7 @@ datum/job/indians/tribes/black
 	if (prob(25))
 		H.equip_to_slot_or_del(new /obj/item/clothing/glasses/sunglasses(H), slot_eyes)
 
+/// Gives H a random firearm for this job.
 /datum/job/civilian/warlords/proc/give_gun(var/mob/living/human/H)
 	var/randgun = pick(1,2,3,4)
 	switch(randgun)

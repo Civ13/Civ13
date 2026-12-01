@@ -3,6 +3,7 @@
 // bags included, with who has already searched each thing and which faction
 // filled it. Read-only; it marks nothing as seen.
 
+/// Admin verb that lists the contents of the chosen object or mob, including nested containers.
 /client/proc/admin_view_storage(atom/movable/O as obj|mob in range(7))
 	set category = "Admin"
 	set name = "View Storage"
@@ -17,6 +18,7 @@
 	show_browse(src, html, "window=admin_view_storage;size=620x520")
 
 // Adds a table row per thing inside A, depth first; returns how many it listed.
+/// Appends lines describing the contents of A to lines, down to a depth limit. Returns the item count.
 /proc/storage_admin_list(atom/A, list/lines, depth)
 	if (depth > 5)
 		return 0

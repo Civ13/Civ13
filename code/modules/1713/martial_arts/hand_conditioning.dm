@@ -17,9 +17,11 @@
 	var/hand_conditioning_at = 0
 
 // Overridden by the probe so it can move time on.
+/// Returns the clock time used to age hand conditioning.
 /mob/living/human/proc/hand_conditioning_clock()
 	return world.realtime
 
+/// Returns this human's hand conditioning after fading with time.
 /mob/living/human/proc/current_hand_conditioning()
 	if (hand_conditioning > 0 && hand_conditioning_at > 0)
 		var/days = round((hand_conditioning_clock() - hand_conditioning_at) / HAND_CONDITIONING_FADE_DAY)
@@ -29,14 +31,17 @@
 	return hand_conditioning
 
 // Each full 10 points cuts the punch injury chance by 6%, 60% at 100.
+/// Returns the damage taken factor from hand conditioning, lower when more conditioned.
 /mob/living/human/proc/hand_conditioning_factor()
 	return 1 - 0.06 * round(current_hand_conditioning() / 10)
 
 // The unarmed skill. Saves made before it existed lack the entry.
+/// Ensures this human has an unarmed stat, adding the starting value if missing.
 /mob/living/human/proc/ensure_unarmed_stat()
 	if (!islist(stats["unarmed"]))
 		stats["unarmed"] = list(100, 100)
 
+/// Trains the unarmed stat by amount, optionally while sparring with another human.
 /mob/living/human/proc/practice_unarmed(amount, mob/living/human/sparring = null)
 	ensure_unarmed_stat()
 	adaptStat("unarmed", amount)
@@ -46,6 +51,7 @@
 		martial_practice(amount / 2, sparring)
 
 // Punch damage from the unarmed skill: +25% at 200, -12.5% at 50.
+/// Returns the damage multiplier from this human's unarmed skill.
 /mob/living/human/proc/unarmed_damage_mult()
 	var/coeff = getStatCoeff("unarmed")
 	if (!coeff)
@@ -105,14 +111,17 @@
 // --- One set ----------------------------------------------------------------
 
 // Overridden by the probe, which has no do_after timing.
+/// Waits while this human sets their hand against target. Returns TRUE if they finished.
 /mob/living/human/proc/conditioning_set_wait(atom/target)
 	return do_after(src, HAND_CONDITIONING_SET_TIME, target)
 
 // Overridden by the probe so it decides each roll.
+/// Returns TRUE with the given percent chance.
 /mob/living/human/proc/conditioning_roll(chance)
 	return prob(chance)
 
 // Why the striking hand cannot train now, or null.
+/// Returns text explaining why the striking hand cannot be used for conditioning, or null if it can.
 /mob/living/human/proc/conditioning_refusal()
 	var/obj/item/organ/external/E = organs_by_name[hand ? "l_hand" : "r_hand"]
 	if (!E || E.is_stump() || !E.is_usable())
@@ -125,6 +134,7 @@
 
 // The injury chance for one set on a target, after protection, fatigue and
 // an already hurt hand.
+/// Returns the success chance of a conditioning strike, reduced by punch protection.
 /mob/living/human/proc/conditioning_set_chance(base_chance)
 	var/protection = punch_protection()
 	if (protection >= 100)
@@ -139,12 +149,14 @@
 
 // The conditioning one set adds: half through wraps or gloves, none through
 // padding that stops every injury.
+/// Returns the conditioning gain from a strike, reduced or removed by punch protection.
 /mob/living/human/proc/conditioning_set_gain(base_gain)
 	var/protection = punch_protection()
 	if (protection >= 100)
 		return 0
 	return protection > 0 ? base_gain / 2 : base_gain
 
+/// Strikes target to condition the hand. Returns FALSE if the hand cannot be used.
 /mob/living/human/proc/strike_conditioning_target(atom/target, noun, gain, cap, base_chance, fracture_share, sharp)
 	var/refusal = conditioning_refusal()
 	if (refusal)
@@ -179,6 +191,7 @@
 		to_chat(src, "<span class='notice'>Your knuckles ache, but they are a little harder for it.</span>")
 	return TRUE
 
+/// Injures the striking hand, possibly fracturing it. Returns FALSE if the hand is missing.
 /mob/living/human/proc/hurt_striking_hand(noun, fracture_share, sharp)
 	var/hand_zone = hand ? "l_hand" : "r_hand"
 	var/obj/item/organ/external/E = organs_by_name[hand_zone]

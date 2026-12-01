@@ -1,4 +1,5 @@
 //shows a list of clients we could send PMs to, then forwards our choice to cmd_admin_pm
+/// Admin verb that opens a list of players to send an admin private message to.
 /client/proc/cmd_admin_pm_panel()
 	set category = "Admin"
 	set name = "Admin PM"
@@ -25,6 +26,7 @@
 //takes input from cmd_admin_pm_context, cmd_admin_pm_panel or /client/Topic and sends them a PM.
 //Fetching a message if needed. src is the sender and C is the target client
 
+/// Sends a private message from this client to C (or asks for the text if msg is empty), logging it for admins.
 /client/proc/cmd_admin_pm(var/client/C, var/msg = null)
 	if (prefs.muted & MUTE_ADMINHELP)
 		to_chat(src, "<font color='red'>Error: Private-Message: You are unable to use PM-s (muted).</font>")
@@ -111,6 +113,7 @@
 /client
 	var/pm_sender = "admins" //this is a fucking horrible hack but fuck this
 
+/// Delivers a private message msg from a named sender relayed from Discord to client C.
 /proc/cmd_admin_pm_fromdiscord(var/client/C, var/msg = null, var/sender_name = "admins")
 	//get message text, limit it's length.and clean/escape html
 	

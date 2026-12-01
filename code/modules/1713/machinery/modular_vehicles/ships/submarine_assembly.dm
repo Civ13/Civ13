@@ -34,6 +34,7 @@
 	anchored = FALSE
 
 // Which pen plan a hull of this many sections takes, or null.
+/// Returns the submarine class name for a hull of the given length.
 /proc/submarine_class_for_length(length)
 	switch (length)
 		if (5)
@@ -151,6 +152,7 @@
 // The art tile for a section of a boat this long. Every length has a hull
 // drawn for it (scripts/draw_submarine_hull.py): the Coaster's for 4, the
 // Scout's for 5, the Cruiser's for 6 and the Explorer's for 7, row for row.
+/// Returns the art tile name for a submarine tile by hull length, column and row.
 /proc/submarine_art_tile(length, col, row)
 	var/art
 	switch (length)

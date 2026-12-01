@@ -33,10 +33,12 @@
 
 // Standard deviation of the landing point, in tiles, for a lob of distance
 // tiles fired with the bow's dispersion for this shot.
+/// Returns the scatter radius of a lobbed shot from its distance and dispersion.
 /proc/lob_scatter(distance, dispersion)
 	return 0.25 + distance * 0.08 + abs(dispersion) / 25
 
 // Roughly normal random offset with standard deviation sd (sum of four uniforms).
+/// Returns a random whole-number offset with a roughly bell-shaped spread of standard deviation sd.
 /proc/lob_random_offset(sd)
 	return round((rand() + rand() + rand() + rand() - 2) * 1.732 * sd, 1)
 
@@ -138,6 +140,7 @@
 	return FALSE
 
 // Where an arrow coming down from above strikes someone.
+/// Returns a randomly chosen body zone for a lobbed hit, weighted toward the chest and head.
 /proc/lob_hit_zone()
 	return pickweight(list("head" = 3, "chest" = 4, "l_arm" = 2, "r_arm" = 2, "groin" = 1, "l_leg" = 1, "r_leg" = 1))
 

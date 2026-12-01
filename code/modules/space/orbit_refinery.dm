@@ -23,6 +23,7 @@
 
 // kind = list(ore type, output type, ore per output)
 var/global/list/orbit_refinery_ores = orbit_refinery_ores_table()
+/// Returns the table of ores the orbital refinery turns into materials.
 /proc/orbit_refinery_ores_table()
 	return list(
 	"iron" = list(/obj/item/stack/ore/iron, /obj/item/stack/material/steel, 2),

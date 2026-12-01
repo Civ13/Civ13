@@ -27,6 +27,7 @@ var/global/list/naval_mines = list()
 
 // TRUE for things a moving hull leaves where they are (craft bodies and
 // modular boats skip them when they gather what they carry).
+/// Returns TRUE when this object stays behind when a craft moves. FALSE by default.
 /atom/movable/proc/craft_left_behind()
 	return FALSE
 
@@ -55,6 +56,7 @@ var/global/list/naval_mines = list()
 	to_chat(user, SPAN_NOTICE("Click a tile of open water next to you with it in hand to lay it."))
 
 // Why a mine cannot be laid here, or null.
+/// Returns a message saying why a mine cannot be laid on turf T, or null when it can.
 /proc/naval_mine_lay_problem(turf/T)
 	if (!T)
 		return "There is nothing there."
@@ -213,6 +215,7 @@ var/global/list/naval_mines = list()
 // ---- What a mine does to each kind of body ----
 
 // Damage a body takes beyond the explosion itself.
+/// Hook for a mine blast damaging this body at the hit turf. Does nothing by default.
 /datum/craft_body/proc/mine_damage(turf/hit)
 	return
 
@@ -239,6 +242,7 @@ var/global/list/naval_mines = list()
 // ---- The check ----
 
 // The box a craft covers on its level: list(x1, y1, x2, y2, z), or null.
+/// Returns the bounding box of this body's cells as x1, y1, x2, y2 and z, or null.
 /datum/craft_body/proc/mine_box()
 	var/list/B = null
 	for (var/turf/T in cells())
@@ -265,6 +269,7 @@ var/global/list/naval_mines = list()
 
 // Called after every move. Looks for mines near the box she swept from her
 // last place to this one and sets off any that feel her.
+/// Checks the craft's hull area against naval mines. Returns the number of mines triggered.
 /datum/craft/proc/check_naval_mines()
 	if (!naval_mines.len || !body || !body.placed())
 		mine_box = null

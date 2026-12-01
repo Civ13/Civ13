@@ -38,6 +38,7 @@ var/global/area/caribbean/zombie_city/indoors/zombie_city_indoor_area = null
 /obj/roof/wood/zombie_city/collapse_check()
 	return
 
+/// Switches the generator between the ground floor and upper floor plan.
 /datum/zombie_city_generator/proc/use_level(upper)
 	if (!layout.upper_z || upper == planning_upper)
 		return
@@ -62,6 +63,7 @@ var/global/area/caribbean/zombie_city/indoors/zombie_city_indoor_area = null
 // The upper floor of one building: the same shell without exterior doors,
 // windows that never break, rooms along the same corridor (the room kinds
 // carry on from the ground floor), furniture, mess and a few loot spots.
+/// Plans the upper floor of building D.
 /datum/zombie_city_generator/proc/plan_upper_floor(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	use_level(TRUE)
 	var/wall = wall_code(D.kind, B.district)
@@ -91,6 +93,7 @@ var/global/area/caribbean/zombie_city/indoors/zombie_city_indoor_area = null
 
 // Every upper door and loot spot must be walkable from a staircase. The
 // walk runs from all staircases at once; upper floors never touch.
+/// Checks that the upper floor can be walked through. Returns TRUE when valid.
 /datum/zombie_city_generator/proc/validate_upper()
 	if (!layout.upper_z)
 		return TRUE
@@ -136,6 +139,7 @@ var/global/area/caribbean/zombie_city/indoors/zombie_city_indoor_area = null
 // Interior cells of every building, on every floor it has, join one
 // indoor area so daylight and weather stop at the walls and roofs hide the
 // inside from the street but not from whoever stands in it.
+/// Assigns the built floors of each building to indoor areas.
 /datum/zombie_city_generator/proc/commit_areas()
 	if (!zombie_city_indoor_area)
 		zombie_city_indoor_area = new
@@ -157,6 +161,7 @@ var/global/area/caribbean/zombie_city/indoors/zombie_city_indoor_area = null
 
 // Stairs on both floors of every two-storey building, then a roof over the
 // top floor of every building.
+/// Places roofs and links levels for the buildings after they are built.
 /datum/zombie_city_generator/proc/commit_levels()
 	var/roofs = 0
 	for (var/datum/zombie_city_building/D in layout.buildings)

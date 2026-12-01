@@ -109,12 +109,15 @@
 /datum/job
 	var/_base_type_flag = -1
 
+/// Returns TRUE when special conditions allow this job to be taken. Subtypes may override.
 /datum/job/proc/specialcheck()
 	return TRUE
 
+/// Returns this job's type as text.
 /datum/job/proc/type_flag()
 	return "[type]"
 
+/// Returns the faction flag this job belongs to, cached after the first lookup.
 /datum/job/proc/base_type_flag(var/most_specific = FALSE)
 
 	if (_base_type_flag != -1)
@@ -181,9 +184,11 @@
 	_base_type_flag = .
 	return _base_type_flag
 
+/// Returns the capitalised side name of this job.
 /datum/job/proc/get_side_name()
 	return capitalize(lowertext(base_type_flag()))
 
+/// Sets user's faction text and base faction from this job's side.
 /datum/job/proc/assign_faction(var/mob/living/human/user)
 
 	if (istype(src, /datum/job/pirates))
@@ -274,6 +279,7 @@
 		user.faction_text = "TSFSR"
 		user.base_faction = new/datum/faction/tsfsr(user, src)
 
+/// Returns the name of the opposing faction to this job.
 /datum/job/proc/opposite_faction_name()
 	if (istype(src, /datum/job/pirates))
 		return "British Empire"
@@ -282,6 +288,7 @@
 		/*
 
 */
+/// Returns the display name for the given side, or null.
 /proc/get_side_name(var/side, var/datum/job/j)
 	if (side == BRITISH)
 		return "British Empire"

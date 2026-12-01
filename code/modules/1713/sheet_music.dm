@@ -28,23 +28,27 @@
 	var/list/music_lines = list()
 
 // A blank, plain sheet of paper that music can be written on.
+/// Returns TRUE when I is a plain blank sheet of paper with no text or stamps.
 /proc/sheet_music_blank_paper(obj/item/I)
 	var/obj/item/weapon/paper/P = I
 	return istype(P) && P.type == /obj/item/weapon/paper && !length(P.info) && !length(P.stamps)
 
 // The blank paper in either of the user's hands, or null.
+/// Returns the blank paper held in either hand of user, or null if none.
 /proc/sheet_music_held_paper(mob/user)
 	for (var/obj/item/I in list(user.l_hand, user.r_hand))
 		if (sheet_music_blank_paper(I))
 			return I
 	return null
 
+/// Returns the sheet music with written lines held in either hand of user, or null if none.
 /proc/sheet_music_held_sheet(mob/user)
 	for (var/obj/item/sheet_music/S in list(user.l_hand, user.r_hand))
 		if (S.music_lines.len)
 			return S
 	return null
 
+/// Cleans a typed sheet music title into a single trimmed line. Returns null if text is not valid text.
 /proc/sheet_music_clean_title(text)
 	if (!istext(text))
 		return null
@@ -96,6 +100,7 @@
 // --- The instrument's song panel (instrument_song.dm) ---------------------------
 
 // Writes the instrument's song onto blank paper held by the user.
+/// Writes the song currently on instrument I onto blank paper held by user, turning it into sheet music.
 /proc/sheet_music_write(obj/I, mob/user)
 	var/datum/song/song = I:song
 	if (!song || !song.lines.len)
@@ -119,6 +124,7 @@
 // Sets the music on a held sheet up on the instrument. A sheet written on
 // another instrument keeps only what this one can hold: at most max_lines lines
 // of at most MAX_CHARS_PER_LINE characters, the same limits as an imported song.
+/// Loads the held sheet music into instrument I so user can play from it, up to max_lines lines.
 /proc/sheet_music_read(obj/I, mob/user, max_lines)
 	var/obj/item/sheet_music/S = sheet_music_held_sheet(user)
 	if (!S)
@@ -147,6 +153,7 @@
 	return TRUE
 
 // The chords in a song: a tune worth listening to has PERFORMANCE_MIN_CHORDS.
+/// Returns the number of chords in the given song, or 0 if there is no song.
 /proc/sheet_music_chords(datum/song/song)
 	. = 0
 	if (!song)
@@ -155,6 +162,7 @@
 		. += length(splittext(line, ","))
 
 // A song played to its end lifts the listeners' mood (instrument_playsong).
+/// Returns a measure of how well instrument I's song can be heard as a performance, or 0 if it has too few chords.
 /proc/instrument_performance_heard(obj/I)
 	var/datum/song/song = I:song
 	if (sheet_music_chords(song) < PERFORMANCE_MIN_CHORDS)

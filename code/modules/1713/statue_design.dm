@@ -13,10 +13,12 @@
 #define STATUE_INSCRIPTION_MAX 80
 
 // pose -> list(label, era it needs or null)
+/// Returns the cached table of statue poses.
 /proc/statue_pose_table()
 	var/static/list/poses = statue_design_poses_table()
 	return poses
 
+/// Builds the table of statue poses and their descriptions.
 /proc/statue_design_poses_table()
 	return list(
 		"standing" = list("standing", null),
@@ -27,6 +29,7 @@
 	)
 
 // label -> pose, for the poses this era allows.
+/// Returns the statue pose choices offered to players, grouped by era.
 /proc/statue_pose_choices()
 	var/list/eras = list()
 	var/list/poses = statue_pose_table()
@@ -40,10 +43,12 @@
 				choices[label] = pose
 	return choices
 
+/// Returns TRUE when pose is a known statue pose.
 /proc/statue_pose_known(pose)
 	return istext(pose) && (pose in statue_pose_table())
 
 // An inscription as typed: one line, no markup, at most STATUE_INSCRIPTION_MAX.
+/// Cleans a statue inscription into a single trimmed line. Returns null if text is not valid text.
 /proc/statue_clean_inscription(text)
 	if (!istext(text))
 		return null
@@ -52,6 +57,7 @@
 		return null
 	return sanitize(copytext(text, 1, STATUE_INSCRIPTION_MAX + 1), STATUE_INSCRIPTION_MAX)
 
+/// Asks user for an inscription to cut into the base of what and returns it cleaned.
 /proc/statue_ask_inscription(mob/user, what)
 	var/text = player_input(user, "What to cut into the base of [what]? Leave it blank for none (at most [STATUE_INSCRIPTION_MAX] letters).", "Inscription", "", "text", null, TRUE)
 	return statue_clean_inscription(text)

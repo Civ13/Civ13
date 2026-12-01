@@ -1,4 +1,5 @@
 //dont use this! use epoch vote
+/// Server verb that starts the epoch vote now, unless round-ending votes are disabled.
 /client/proc/start_epochswap_vote()
 	set category = "Server"
 	set name = "Start Epoch Vote"
@@ -16,6 +17,7 @@
 	else
 		to_chat(src, "<span class = 'notice'>There is no processes.epochswap datum, or it is not ready.</span>")
 
+/// Server verb that enables or disables automatic and manual round-ending votes.
 /client/proc/toggle_disruptive_votes()
 	set category = "Server"
 	set name = "Toggle Round-Ending Votes"
@@ -25,6 +27,7 @@
 	log_admin("[key_name(usr)] [status] automatic and manual round-ending votes.")
 	message_admins("[key_name(usr)] [status] automatic and manual round-ending votes.")
 
+/// Server verb that closes the current vote now, using the votes cast so far.
 /client/proc/end_vote_early()
 	set category = "Server"
 	set name = "End Vote Early"
@@ -37,6 +40,7 @@
 	if (!vote.admin_close(key))
 		to_chat(src, "The vote already ended.")
 
+/// Server verb that ends the current vote with the option the admin picks.
 /client/proc/force_vote_choice()
 	set category = "Server"
 	set name = "Force Vote Choice"

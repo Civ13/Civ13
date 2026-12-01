@@ -48,6 +48,7 @@
 	var/tmp/settle_warned = FALSE
 
 // Words for a collective notch.
+/// Returns the text name of a helicopter collective setting.
 /proc/helicopter_collective_name(notch)
 	switch (notch)
 		if (-2)

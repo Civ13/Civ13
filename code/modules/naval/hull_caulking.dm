@@ -38,6 +38,7 @@
 	value = 2
 
 // Rope dipped in pitch is picked into oakum. TRUE when handled here.
+/// Dips rope R in pitch from container C to make tarred oakum for user. Returns TRUE when the dip was handled.
 /proc/oakum_dip(obj/item/stack/material/rope/R, obj/item/weapon/reagent_containers/C, mob/user)
 	if (!istype(R) || !istype(C) || !C.reagents || !C.is_open_container() || !C.reagents.has_reagent("pitch"))
 		return FALSE
@@ -61,16 +62,19 @@
 
 // How tight caulking can make her where she lies: sound afloat on deep water,
 // tight in the shallows or at a berth (berth.dm).
+/// Returns the lowest seam value caulking can reach: zero when the bottom is reachable, otherwise a fair seam level.
 /datum/hull_ledger/proc/caulk_floor()
 	return bottom_reachable() ? 0 : HULL_SEAMS_FAIR
 
 // Twists of oakum it takes to caulk her as tight as she can be made here.
+/// Returns how many twists of oakum the hull's seams still want.
 /datum/hull_ledger/proc/caulk_wanted()
 	if (!has_seams() || seams <= caulk_floor() + 0.001)
 		return 0
 	return CEILING((seams - caulk_floor()) * seep_tiles / CAULK_TILES_PER_TWIST, 1)
 
 // Why H cannot caulk the hull under plank P with W, or null.
+/// Returns the reason H cannot caulk deck P with oakum W, or null when it is allowed.
 /proc/hull_caulk_refusal(mob/living/human/H, obj/item/stack/tarred_oakum/W, obj/covers/P)
 	if (!istype(H) || !istype(W) || !P)
 		return "nothing to caulk with"
@@ -98,6 +102,7 @@
 	return null
 
 // One twist driven home. Returns how much tighter her seams are.
+/// Drives one twist of oakum into the seams and returns how much the seams improved.
 /datum/hull_ledger/proc/caulk_twist()
 	var/was = seams
 	seams = max(caulk_floor(), seams - CAULK_TILES_PER_TWIST / max(1, seep_tiles))
@@ -106,6 +111,7 @@
 
 // H caulks until she is tight, the oakum is gone or they stop. Returns the
 // twists used.
+/// Has H caulk the seams of the hull at deck P with oakum W. Returns the work done.
 /proc/hull_caulk(mob/living/human/H, obj/item/stack/tarred_oakum/W, obj/covers/P)
 	. = 0
 	var/why = hull_caulk_refusal(H, W, P)

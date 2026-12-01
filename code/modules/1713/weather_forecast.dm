@@ -16,6 +16,7 @@
 
 // The system's strength over a place, this many deciseconds from now, if it
 // keeps its course.
+/// Returns this system's strength at x, y, ahead ticks from now, or 0 when it does not reach there.
 /datum/weather_system/proc/strength_in(x, y, ahead)
 	var/age = world.time + ahead - born
 	if (age < 0 || age >= lifetime)
@@ -42,6 +43,7 @@
 //   "severe"  TRUE if the storm coming, or overhead, is a severe one
 //   "bearing" where the coming storm is now, as "north", "southwest"...
 //   "heat"    TRUE under a heat system now
+/// Returns a list forecasting nearby storms and heat for A over horizon: current strength, arrival and clearing times, peak, severity and bearing.
 /proc/weather_forecast(atom/A, horizon = FORECAST_HORIZON)
 	var/list/result = list("now" = 0, "eta" = -1, "clears" = -1, "peak" = 0, "severe" = FALSE, "bearing" = "", "heat" = FALSE)
 	var/turf/T = get_turf(A)
@@ -79,10 +81,12 @@
 			result["bearing"] = weather_bearing(S.centre_x() - T.x, S.centre_y() - T.y)
 	return result
 
+/// Returns a time as text in whole minutes, at least one.
 /proc/weather_minutes(time)
 	var/minutes = max(1, round(time / 600, 1))
 	return "[minutes] minute[minutes == 1 ? "" : "s"]"
 
+/// Returns a plain wind description for a wind strength level.
 /proc/weather_wind_word(strength)
 	switch (strength)
 		if (-INFINITY to 0)
@@ -96,6 +100,7 @@
 	return "a gale"
 
 // The state of open water at a tile, from the wind over it.
+/// Returns the sea state at A (calm, choppy, rough or raging) from the local wind.
 /proc/weather_sea_state(atom/A)
 	switch (weather_wind_at(A))
 		if (-INFINITY to 1)
@@ -107,6 +112,7 @@
 	return "raging"
 
 // One plain sentence of forecast, as the almanac prints it.
+/// Returns a sentence describing the weather outlook at A.
 /proc/weather_forecast_line(atom/A)
 	var/list/forecast = weather_forecast(A)
 	if (forecast["now"] >= WEATHER_BAND_LIGHT)
@@ -174,6 +180,7 @@ var/global/list/weather_vanes = list()
 		to_chat(user, "The sky upwind is clear.")
 
 // Called each weather tick: every vane out of doors swings to the wind.
+/// Turns every weather vane to face the current wind.
 /proc/weather_vanes_turn()
 	for (var/obj/structure/weather_vane/V in weather_vanes)
 		V.turn_to_wind()
@@ -191,6 +198,7 @@ var/global/list/weather_vanes = list()
 	throwforce = WEAPON_FORCE_HARMLESS
 
 // What the column says at a place, in one sentence.
+/// Returns the barometer's text reading and weather outlook at A.
 /proc/barometer_reading(atom/A)
 	var/list/forecast = weather_forecast(A)
 	if (forecast["now"] >= WEATHER_BAND_LIGHT)

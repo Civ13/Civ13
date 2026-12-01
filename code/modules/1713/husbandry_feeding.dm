@@ -6,6 +6,7 @@
 #define ANIMAL_FED_HUNGER 500
 #define ANIMAL_STARVING_HUNGER 180
 
+/// Returns the production multiplier for animal A from its hunger: 1 when fed, 0.5 when hungry, 0 when starving.
 /proc/animal_product_factor(mob/living/simple_animal/A)
 	if (!istype(A))
 		return 1
@@ -16,6 +17,7 @@
 	return 0
 
 // One production chance (an egg cycle): TRUE at the animal's current rate.
+/// Returns TRUE when animal A produces this time, rolling against its hunger factor.
 /proc/animal_product_roll(mob/living/simple_animal/A)
 	var/factor = animal_product_factor(A)
 	return factor >= 1 || (factor > 0 && prob(factor * 100))

@@ -41,12 +41,14 @@
 /obj/structure/trains/platform/proc/tank_weight()
 	return (seg_index == 1 && tank_amount > 0) ? tank_amount / TANK_PER_WEIGHT : 0
 
+/// Returns the lowercase name of the reagent id, or liquid if unknown.
 /proc/train_tank_name(id)
 	var/datum/reagent/R = id ? chemical_reagents_list[id] : null
 	return R ? lowertext(R.name) : "liquid"
 
 // The one liquid an open vessel holds, as a reagent id; null for an empty or
 // closed vessel, a mixture, or anything that does not pour.
+/// Returns the single liquid in open container W, or null if it holds none or several.
 /proc/train_tank_liquid(obj/item/W)
 	if (!istype(W, /obj/item/weapon/reagent_containers) || !W.reagents || !W.is_open_container())
 		return null

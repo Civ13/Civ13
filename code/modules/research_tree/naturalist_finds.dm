@@ -41,6 +41,7 @@ var/global/list/find_not_animals = list(
 	/mob/living/simple_animal/hostile/wizard)
 
 // The discipline a thing's record belongs to, or null when it is no find.
+/// Returns the scholar discipline that studying atom A as a find counts toward, or null when A is not a valid find.
 /proc/find_discipline(atom/A)
 	// Preserved organs on an anatomy table (organ_uses.dm), a few records each.
 	if (istype(A, /obj/item/organ_specimen))
@@ -62,17 +63,20 @@ var/global/list/find_not_animals = list(
 	return null
 
 // The night sky can be recorded outdoors at night, once per season.
+/// Returns TRUE when H is outdoors at night with the sky visible.
 /proc/find_sky_visible(mob/living/human/H)
 	if (!istype(H) || time_of_day != "Night")
 		return FALSE
 	var/area/A = get_area(H)
 	return A && A.location == AREA_OUTSIDE
 
+/// Returns the find kind key for the sky in the current season.
 /proc/find_sky_kind()
 	return "sky:[lowertext("[season]")]"
 
 // The weather falling on H outdoors, as list(kind, name), or null. Each kind
 // is one find a season.
+/// Returns the weather find kind and description at H's outdoor location as a list, or null when there is none.
 /proc/find_weather(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/area/A = get_area(H)
@@ -103,6 +107,7 @@ var/global/list/find_not_animals = list(
 	return list("weather:[what]:[lowertext("[season]")]", "the [what]")
 
 // The kind of water T is, for a find: list(kind, name), or null.
+/// Returns a list of find kind and description for the water on turf T, or null when T is not recordable water.
 /proc/find_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water) || T.density || istype(T, /turf/floor/beach/water/deep/saltwater/underwater))
 		return null
@@ -121,6 +126,7 @@ var/global/list/find_not_animals = list(
 
 // Finds that are no thing to point at: the sky, the weather and the waters
 // near H. Each is list(kind, discipline, name).
+/// Returns the list of places and phenomena (sky, weather, water) H can record as finds right now.
 /proc/find_place_targets(mob/living/human/H)
 	var/list/found = list()
 	if (!istype(H))
@@ -141,6 +147,7 @@ var/global/list/find_not_animals = list(
 	return found
 
 // Whether a place find of this kind is still there for H.
+/// Returns TRUE when H can still record the place find of the given kind where they stand.
 /proc/find_place_still_here(mob/living/human/H, kind)
 	for (var/list/P in find_place_targets(H))
 		if (P[1] == kind)
@@ -148,6 +155,7 @@ var/global/list/find_not_animals = list(
 	return FALSE
 
 // Whether records made here count double.
+/// Returns TRUE when finds count double here, on expedition land.
 /proc/find_double_here()
 	return expedition_land() ? TRUE : FALSE
 
@@ -201,6 +209,7 @@ var/global/list/find_not_animals = list(
 	return points
 
 // Subjects of a discipline that H could research now and this book has room for.
+/// Returns the research node ids that book B could still take a find of the given kind for H in discipline.
 /proc/find_subjects(mob/living/human/H, discipline, obj/item/weapon/book/B, kind, double = FALSE)
 	var/list/found = list()
 	if (!istype(H) || !istype(B) || !map || !map.book_research_enabled())
@@ -214,13 +223,16 @@ var/global/list/find_not_animals = list(
 			found += node_id
 	return found
 
+/// Returns TRUE when paper P is plain enough to hold a naturalist's find record.
 /proc/find_paper_ok(obj/item/weapon/paper/P)
 	return istype(P) && !istype(P, /obj/item/weapon/paper/research_page) && !P.demonstration_node && !P.field_study_node && !P.find_kind
 
+/// Returns TRUE when book B can hold find records (any book but the tree book).
 /proc/find_book_ok(obj/item/weapon/book/B)
 	return istype(B) && !istype(B, /obj/item/weapon/book/research/tree_book)
 
 // Things near H that can be recorded, label => list(kind, discipline, atom, name).
+/// Returns the list of nearby things H can record as finds, with labels, kinds and disciplines.
 /proc/find_targets(mob/living/human/H)
 	var/list/found = list()
 	if (!istype(H))
@@ -244,6 +256,7 @@ var/global/list/find_not_animals = list(
 
 // Writes a finished record down. No waiting here. Returns the points added
 // (1 for a sheet of notes), or 0.
+/// Writes a find of the given kind and discipline into the carrier paper or book for H. Returns the result, or 0 on failure.
 /proc/commit_find(mob/living/human/H, obj/item/carrier, kind, discipline, thing_name, node_id = null)
 	if (!istype(H) || !istext(kind) || !(discipline in scholar_disciplines))
 		return 0
@@ -265,6 +278,7 @@ var/global/list/find_not_animals = list(
 	. = B.record_find(node_id, kind, double, H)
 	H.gain_active_scholarship(node_id, ., "find:[kind]")
 
+/// Lets the human record a find onto carrier, a held paper or book, with a pen. Returns TRUE when a record was made.
 /mob/living/human/proc/record_a_find(obj/item/carrier)
 	if (!map || !map.book_research_enabled())
 		to_chat(src, SPAN_WARNING("There is nothing here to record."))

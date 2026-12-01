@@ -87,6 +87,7 @@
 
 // Lays sleepers on T shaped to the track around them; loose ends they lead to
 // turn to meet them.
+/// Places a rail bed on turf T shaped to the given facing and reshapes its neighbours.
 /proc/track_place_bed(turf/T, facing)
 	var/obj/structure/rail_bed/B = new(T)
 	B.reshape(facing)
@@ -94,6 +95,7 @@
 	return B
 
 // Why track cannot be laid on T, or null.
+/// Returns a message explaining why track cannot be laid on turf T, or null when it can.
 /proc/track_lay_problem(turf/T)
 	if (!istype(T, /turf/floor) || T.density)
 		return "You can't lay track there."
@@ -109,6 +111,7 @@
 	return null
 
 // The piece of track on T: finished rails first, then an unfinished bed.
+/// Returns the rail or rail bed on turf T, or null if there is none.
 /proc/track_piece_at(turf/T)
 	if (!T)
 		return null
@@ -116,6 +119,7 @@
 
 // The directions a piece of track leads to (rails answer for their own
 // shape: /obj/structure/rails/proc/exits() in trains.dm).
+/// Returns the directions the given rail piece connects to.
 /proc/track_piece_dirs(atom/piece)
 	if (istype(piece, /obj/structure/rail_bed))
 		var/obj/structure/rail_bed/B = piece
@@ -126,6 +130,7 @@
 	return list()
 
 // The directions from piece's tile whose neighbouring track leads back to it.
+/// Returns the directions in which the rail piece is linked to neighbouring track.
 /proc/track_linked_dirs(atom/piece)
 	. = list()
 	var/turf/T = get_turf(piece)
@@ -136,6 +141,7 @@
 
 // Whether a piece may still turn to meet new track: an unfinished bed, or a
 // finished plain tile at the loose end of a line with no wagon on it.
+/// Returns TRUE when the rail piece can still be bent, because it has fewer than two links.
 /proc/track_piece_bendable(atom/piece)
 	if (istype(piece, /obj/structure/rail_bed))
 		var/list/linked = track_linked_dirs(piece)
@@ -149,12 +155,14 @@
 
 // Plain straight or curved track, the kind laid by hand. Switches, rotators and
 // buffer ends are left alone.
+/// Returns TRUE when the piece is a regular or turn rail.
 /proc/track_plain_rail(atom/piece)
 	return istype(piece, /obj/structure/rails/regular) || istype(piece, /obj/structure/rails/turn)
 
 // The shape a tile of track on T should take: list(dir, curved).
 // Track already leading to T wins; otherwise a loose end in line with the
 // layer joins it; a lone tile follows fallback_dir (the way the layer faces).
+/// Works out the track shape for turf T from neighbouring track, using fallback_dir when none links.
 /proc/track_shape_for(turf/T, fallback_dir)
 	var/list/linked = list()
 	var/list/loose = list()
@@ -205,6 +213,7 @@
 
 // The dir of a /obj/structure/rails/turn joining perpendicular sides a and b.
 // A turn faces dir and leads to OPPOSITE_DIR(dir) and turn(dir, 90).
+/// Returns the direction of the curve joining directions a and b.
 /proc/track_curve_dir(a, b)
 	var/d = OPPOSITE_DIR(a)
 	if (turn(d, 90) == b)
@@ -212,6 +221,7 @@
 	return OPPOSITE_DIR(b)
 
 // Re-bends finished plain rail into the shape its neighbours now ask for.
+/// Bends rail R to fit the shape its surroundings call for.
 /proc/track_bend_rail(obj/structure/rails/R)
 	var/turf/T = get_turf(R)
 	var/list/shape = track_shape_for(T, R.dir)
@@ -227,6 +237,7 @@
 	bent.show_wear()
 	return bent
 
+/// Creates a rail on turf T facing d, curved or straight.
 /proc/track_make_rail(turf/T, d, curved)
 	var/obj/structure/rails/R
 	if (curved)

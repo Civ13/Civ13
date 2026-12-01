@@ -6,10 +6,12 @@
 
 var/datum/world_z_budget/world_z_budget = new
 
+/// Returns TRUE when value is a whole number from 0 to maximum.
 /proc/new_z_integer(value, maximum)
 	return isnum(value) && value >= 0 && value <= maximum && value == round(value)
 
 // Pure prospective check: large-map cases need no native grid allocation.
+/// Returns the reason a new level of the given size cannot be allocated, or null if it can.
 /proc/new_z_grid_error(width, height, current_z, base_z, target_z, purpose, cell_limit, roof_limit, instance_reserve, safehouse_reserve, instance_used = 0, safehouse_used = 0, free_planes = 0)
 	if (!new_z_integer(width, NEW_Z_CELL_CEILING) || !width || !new_z_integer(height, NEW_Z_CELL_CEILING) || !height || !new_z_integer(current_z, BUILDING_MAX_Z) || !current_z || !new_z_integer(base_z, BUILDING_MAX_Z) || !base_z || base_z > current_z || !new_z_integer(target_z, BUILDING_MAX_Z) || target_z < current_z)
 		return "Invalid or unsupported world dimensions; no level was allocated."
@@ -45,6 +47,7 @@ var/datum/world_z_budget/world_z_budget = new
 		return "Level budget refused: [width] x [height] x [target_z] requested, plus [pending_instance + pending_safehouse] reserved level(s); ceiling [cell_limit] total cells. Preserve existing saves; a reviewed recovery/profile change is required."
 	return null
 
+/// Returns TRUE when key names one of the world dimension variables.
 /proc/new_z_dimension_variable(key)
 	return istext(key) && (lowertext(key) in list("maxx", "maxy", "maxz"))
 
@@ -73,6 +76,7 @@ var/datum/world_z_budget/world_z_budget = new
 	var/datum/new_z_reservation/active
 	var/last_error
 
+/// Records the compiled world dimensions as the base for level budgeting.
 /datum/world_z_budget/proc/record_compiled_dimensions()
 	if (!base_z)
 		base_width = world.maxx
@@ -83,6 +87,7 @@ var/datum/world_z_budget/world_z_budget = new
 // Only worlds no larger than the measured Gaia profile may grow, and only for
 // a dug cave level, an opted-in building level or a restore; other growth
 // stays refused until a profile covers it. There is no config opt-out.
+/// Returns the memory reason a level for purpose cannot be admitted, or null if it can.
 /datum/world_z_budget/proc/memory_admission_error(target_z, purpose)
 	if ((purpose in list("underground", "restore")) && underground_admitted(target_z))
 		return null
@@ -96,25 +101,30 @@ var/datum/world_z_budget/world_z_budget = new
 // A map that opted into a dug cave level (multiz/dug_underground.dm) may add
 // that one level, or restore it, while the whole world stays within the
 // measured Gaia profile. Isolated fixtures and other maps admit nothing here.
+/// Returns TRUE when an underground level at target_z is admitted. FALSE by default.
 /datum/world_z_budget/proc/underground_admitted(target_z)
 	return FALSE
 
 // The compiled levels plus any other full ground plane (the dug cave).
+/// Returns the number of ground planes in the world.
 /datum/world_z_budget/proc/ground_planes()
 	return base_z
 
 // Added planes that cost about nothing until play reaches them (the
 // unformed cave, dug_underground.dm) and are left out of the cell ceiling.
+/// Returns how many free planes remain for purpose. Zero by default.
 /datum/world_z_budget/proc/free_planes(target_z, purpose)
 	return 0
 
 // A map that opted into an open-air building level (building_levels.dm) may
 // add that one level, or restore it, within the measured profile there.
+/// Returns TRUE when a building level at target_z is admitted. FALSE by default.
 /datum/world_z_budget/proc/building_admitted(target_z)
 	return FALSE
 
 // Config values are decimal integers and can lower, never raise, the ceiling.
 // While an admitted interval is initializing, its policy is immutable.
+/// Sets the budget option name to value if valid. Returns TRUE when accepted.
 /datum/world_z_budget/proc/configure(name, value)
 	if (active || !istext(value) || !length(value) || length(value) > 12)
 		return FALSE
@@ -135,6 +145,7 @@ var/datum/world_z_budget/world_z_budget = new
 		return FALSE
 	return TRUE
 
+/// Returns the reason a level for purpose at target_z cannot be allocated, or null if it can.
 /datum/world_z_budget/proc/error(target_z, purpose, datum/new_z_reservation/owner)
 	if (active && active != owner)
 		return "Another level request owns allocation; try again shortly."
@@ -161,6 +172,7 @@ var/datum/world_z_budget/world_z_budget = new
 	return memory_admission_error(target_z, purpose)
 
 // No sleeps, input, callbacks or tick checks between admission and publication.
+/// Reserves a new level for purpose at target_z. Returns the reservation, or null with last_error set.
 /datum/world_z_budget/proc/reserve(target_z, purpose)
 	last_error = error(target_z, purpose)
 	if (last_error || target_z <= world.maxz)
@@ -177,6 +189,7 @@ var/datum/world_z_budget/world_z_budget = new
 
 // Recheck the whole target after any prospective-save validation yields.
 // The caller sets its busy flag and resizes immediately after this returns.
+/// Claims the next level for reservation R at target_z. Returns TRUE on success.
 /datum/world_z_budget/proc/claim_level(datum/new_z_reservation/R, target_z)
 	if (!R || active != R || R.failed || R.next_z != target_z || target_z != world.maxz + 1 || target_z > R.target_z || R.width != world.maxx || R.height != world.maxy)
 		last_error = "Level reservation is stale; no level was allocated."
@@ -188,6 +201,7 @@ var/datum/world_z_budget/world_z_budget = new
 	R.next_z++
 	return TRUE
 
+/// Finishes reservation R, keeping the level when success is TRUE.
 /datum/world_z_budget/proc/finish(datum/new_z_reservation/R, success)
 	if (!R || active != R)
 		return FALSE

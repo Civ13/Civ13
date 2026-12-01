@@ -19,6 +19,7 @@
 #define AIR_SUPPORT_JET_OVERRUN 30      // Tiles flown past the target before the jet leaves.
 
 // The aircraft.dmi state drawn for an aircraft, or null when it has no art.
+/// Returns the icon state for the named aircraft, or null if unknown.
 /proc/air_support_jet_state(aircraft_name)
 	switch (aircraft_name)
 		if ("F-16")
@@ -29,12 +30,14 @@
 
 // Tiles the jet travels before it reaches the release point, when the
 // payload leaves it in release_in ticks.
+/// Returns how far ahead of the target the jet starts its release, given release_in.
 /proc/air_support_jet_lead(release_in)
 	return AIR_SUPPORT_RELEASE_LEAD + round(max(release_in, 0) / AIR_SUPPORT_JET_STEP_TIME) * AIR_SUPPORT_JET_STEP
 
 // Sends a visible jet over target heading in direction ("NORTH", "EAST"...),
 // timed so that it reaches the release point in release_in ticks.
 // Returns the jet, or null when the aircraft has no art or the call is bad.
+/// Creates a jet flyby effect over target heading in direction. Returns it, or null if the input is invalid.
 /proc/air_support_jet_pass(turf/target, direction, aircraft_name, release_in)
 	var/state = air_support_jet_state(aircraft_name)
 	var/heading = text2dir(direction)
@@ -101,6 +104,7 @@
 		launch()
 
 // Tiles available from T in direction (sx, sy), up to want, inside the map.
+/// Returns how many tiles, up to want, fit from T in the direction sx, sy before the map edge.
 /proc/air_support_room(turf/T, sx, sy, want)
 	var/room = want
 	if (sx > 0)
@@ -191,6 +195,7 @@
 
 // Leaves puffs along a rocket's path from its start offset (sx, sy, in
 // pixels) to its target turf T, as the rocket covers it in time ticks.
+/// Schedules a line of smoke puffs along the jet's path from T over time.
 /proc/air_support_smoke_trail(turf/T, sx, sy, time)
 	if (!istype(T))
 		return
@@ -201,6 +206,7 @@
 
 // One puff at offset (px, py) pixels from T, placed on the nearest turf so it
 // is drawn wherever that part of the path is in view.
+/// Creates one smoke puff at pixel offset px, py from T, clamped to the map.
 /proc/air_support_smoke_puff(turf/T, px, py)
 	if (!istype(T))
 		return

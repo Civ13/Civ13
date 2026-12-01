@@ -28,10 +28,12 @@
 /mob/living/human/persistence_runtime_var(key)
 	return (key in list("charge_steps", "charge_dir", "charge_last", "braced_until", "braced_at")) || ..()
 
+/// Returns TRUE when item I is a spear, pike or halberd usable for a mounted charge.
 /proc/is_charge_polearm(obj/item/I)
 	return istype(I, /obj/item/weapon/material/spear) || istype(I, /obj/item/weapon/material/pike) || istype(I, /obj/item/weapon/material/halberd)
 
 // Called after every ridden step.
+/// Tracks a rider moving from a tile, counting consecutive steps in one direction to build up a charge.
 /mob/living/human/proc/ride_charge_step(turf/from)
 	if (!riding_mob || !isturf(from) || get_turf(src) == from)
 		return
@@ -63,6 +65,7 @@
 		lance_strike(M, W)
 		return
 
+/// Resolves a charging strike on M with weapon W. Returns FALSE if a shield turned it aside.
 /mob/living/human/proc/lance_strike(mob/living/M, obj/item/W)
 	charge_steps = 0
 	var/damage = round(W.force * 1.5) + 10
@@ -80,6 +83,7 @@
 
 // ---- bracing --------------------------------------------------------------------
 
+/// Returns TRUE when this mob is facing rider and braced with a polearm against a charge.
 /mob/living/human/proc/is_braced_against(mob/living/human/rider)
 	if (stat != CONSCIOUS || lying || incapacitated())
 		return FALSE
@@ -94,6 +98,7 @@
 		return FALSE
 	return braced_until > world.time && braced_at == get_turf(src)
 
+/// Throws a charging rider off their mount when it hits this mob's braced polearm, hurting the mount. Returns TRUE.
 /mob/living/human/proc/break_charge(mob/living/human/rider)
 	var/mob/living/simple_animal/horse = rider.riding_mob
 	rider.charge_steps = 0
@@ -106,6 +111,7 @@
 	return TRUE
 
 // Throws the rider off without the usual wait (death and pulling-off use the same steps).
+/// Throws rider off animal A and resets their riding state. Returns FALSE if rider is not on A.
 /proc/horse_throw_rider(mob/living/simple_animal/A, mob/living/human/rider)
 	if (!A || !rider || A.rider != rider)
 		return FALSE
@@ -126,6 +132,7 @@
 	A.stop_automated_movement = FALSE
 	return TRUE
 
+/// Verb that sets a held spear, pike or halberd against the ground for a short time to meet a charge.
 /mob/living/human/verb/brace_polearm()
 	set name = "Brace"
 	set category = "IC"

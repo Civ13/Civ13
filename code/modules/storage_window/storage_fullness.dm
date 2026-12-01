@@ -15,6 +15,7 @@
 		share = max(share, used / max_storage_space)
 	return min(1, share)
 
+/// Returns the description of how full a container is for the given share between 0 and 1.
 /proc/storage_fullness_text(share)
 	if (share <= 0)
 		return "It is empty."

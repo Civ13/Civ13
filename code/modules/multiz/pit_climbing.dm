@@ -88,6 +88,7 @@
 // barriers, occupied cells, deep water or lava, unsupported air, or another
 // dug shaft. Shallow water you can wade in, and a floor built over any water,
 // are footing.
+/// Returns TRUE when turf T is a clear place to land after climbing, optionally allowing occupants.
 /proc/ledge_landing_clear(turf/T, allow_occupants = FALSE)
 	if (!T || T.density || istype(T, /turf/floor/dirt/underground) || istype(T, /turf/floor/lava))
 		return FALSE
@@ -110,11 +111,13 @@
 		return FALSE
 	return supported
 
+/// Returns TRUE when H is able to climb a ledge right now.
 /proc/ledge_climber_ready(mob/living/human/H)
 	return istype(H) && !ledge_climber_problem(H)
 
 // Why a climber cannot climb right now, or null. Each refusal names its cause
 // so a player stuck in a hole knows what to change.
+/// Returns the reason H cannot climb a ledge right now, or null if they can.
 /proc/ledge_climber_problem(mob/living/human/H)
 	if (!istype(H) || !isturf(H.loc) || H.stat)
 		return "You can't climb right now."
@@ -131,6 +134,7 @@
 // The upper turf a climb from H toward direction lands on, or null. When it is
 // null and why is a list, why[1] says what stopped the climb. With
 // terrain_only, only the ground is checked, not whether H can climb right now.
+/// Returns the turf H would reach by climbing the ledge in direction, or null. Fills why with the reason.
 /proc/ledge_climb_destination(mob/living/human/H, direction, list/why, terrain_only = FALSE)
 	. = null
 	var/problem = terrain_only ? null : ledge_climber_problem(H)
@@ -176,6 +180,7 @@
 
 // Cardinal directions to try for a facing: the facing itself, or both halves
 // of a diagonal (free movement often leaves a body facing diagonally).
+/// Returns the directions in which a mob facing facing may try to climb a ledge.
 /proc/ledge_climb_directions(facing)
 	if (facing in list(NORTH, SOUTH, EAST, WEST))
 		return list(facing)
@@ -185,6 +190,7 @@
 	if (facing & (EAST|WEST))
 		. += facing & (EAST|WEST)
 
+/// Climbs the wall or dug hole rim you face to the floor above, or climbs the stairs you stand on.
 /mob/living/human/verb/climb_up_ledge()
 	set name = "Climb Up"
 	set category = "IC"
@@ -202,6 +208,7 @@
 
 // Shared by the Climb Up verb and an empty-handed grab-intent click on the wall
 // or rim, so both take the same checks, wait and placement.
+/// Climbs this mob up the ledge in direction, if possible.
 /mob/living/human/proc/climb_ledge(direction)
 	var/turf/start = get_turf(src)
 	var/list/why = list()
@@ -228,6 +235,7 @@
 // Grab intent with an empty hand on a wall or hole rim next to you climbs it,
 // exactly as Climb Up would. Returns TRUE only when it took over the click;
 // otherwise the click falls through to the normal attack_hand().
+/// Climbs a ledge A when clicked with grab intent and an empty hand. Returns TRUE if it did.
 /mob/living/human/proc/grab_climb_ledge(atom/A)
 	if (a_intent != I_GRAB || get_active_hand())
 		return FALSE
@@ -246,6 +254,7 @@
 	return TRUE
 
 // True when a dug hole opens directly over H.
+/// Returns TRUE when H stands under a pit shaft that leads to the level above.
 /proc/ledge_under_shaft(mob/living/human/H)
 	var/turf/here = get_turf(H)
 	var/level = here ? multiz_level_above(here.z) : 0

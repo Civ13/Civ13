@@ -48,9 +48,11 @@
 		S["province_rules_from"] = world.realtime + PROVINCE_PREVIEW_DAYS * 864000
 	return S["province_rules_from"]
 
+/// Returns TRUE when province holding rules are active on this map.
 /proc/province_rules_active()
 	return map && map.province_map() && world.realtime >= map.province_rules_from()
 
+/// Returns the stored holder record for province c, or null if it is invalid.
 /proc/province_holder_row(c)
 	var/list/H = map.province_holders()
 	var/list/row = H[c]
@@ -59,6 +61,7 @@
 		H[c] = row
 	return row
 
+/// Returns the group holding province c, or null.
 /proc/province_holder_of(c)
 	if (!map || !c)
 		return null
@@ -66,6 +69,7 @@
 	var/list/row = H[c]
 	return islist(row) && row.len == 5 ? row[1] : null
 
+/// Returns how many provinces group holds.
 /proc/province_holdings_count(group)
 	var/count = 0
 	for (var/c in map.province_holders())
@@ -77,6 +81,7 @@
 // counts the group's whole bloc (province_blocs.dm): factions staff marked as
 // one bloc and factions led by the same player share it, and a bloc never
 // holds more than half of a land's provinces.
+/// Returns the reason group cannot claim more provinces, or null when it can.
 /proc/province_cap_refusal(group)
 	if (province_claims_frozen(group))
 		return "staff froze its claims"
@@ -94,6 +99,7 @@
 // Provinces a nation holds in every land: here as counted, elsewhere as the
 // other worlds last told the coordinator. A faction outside a nation lives in
 // one land, so for it this is only the count here.
+/// Returns how many provinces group holds across all linked servers.
 /proc/province_holdings_worldwide(group)
 	. = province_holdings_count(group)
 	if (!istext(group) || findtext(group, "nation:") != 1)
@@ -108,6 +114,7 @@
 
 // Tells the coordinator how many provinces each nation holds in this land,
 // when that differs from the registry. Sleeps (nations_refresh calls it).
+/// Reports the province holdings of each nation to the registry.
 /proc/province_holdings_report()
 	if (!map || !map.province_map())
 		return
@@ -121,10 +128,12 @@
 			nation_send(list("op" = "holdings", "actor" = "world", "faction" = carrier, "nation" = nid, "count" = count))
 
 // TRUE when the group's stake meets the minimum to lead or keep a province.
+/// Returns TRUE when stake list G is large enough to claim a province.
 /proc/province_stake_enough(list/G)
 	return islist(G) && G[1] >= 6 && G[2] >= 4
 
 // The strongest rival able to take a held province from its holder, or null.
+/// Returns the rival group whose stake in S beats the holder's by the given margin, or null.
 /proc/province_rival(list/S, holder, margin = 1.25)
 	var/list/groups = S["groups"]
 	var/list/HG = groups[holder]
@@ -142,6 +151,7 @@
 			best_stake = G[1]
 	return best
 
+/// Sends message to the leaders of group who are online.
 /proc/province_tell_leaders(group, message)
 	for (var/mob/living/human/H in human_mob_list)
 		if (!H.client || H.stat == DEAD || !H.civilization || H.civilization == "none")
@@ -150,6 +160,7 @@
 			to_chat(H, SPAN_WARNING(message))
 
 // Moves holdings on by the current stake. Called after each activity count.
+/// Re-evaluates province holders from current stakes and updates the holdings.
 /proc/province_holding_update()
 	var/datum/province_map/P = map ? map.province_map() : null
 	if (!P)
@@ -210,6 +221,7 @@
 	province_ruins_update(stakes) // province_upkeep.dm
 
 // Why a station here cannot recruit under the province rules, or null.
+/// Returns the reason a recruitment station cannot work for faction under province rules, or null.
 /proc/province_station_problem(obj/structure/recruitment_station/S, faction = null)
 	faction = faction || S.faction
 	if (!faction || !province_rules_active())
@@ -229,6 +241,7 @@
 		return "[faction] has [own] of the [PROVINCE_STATION_RESIDENTS] residents it needs in the [P.names[c]]"
 	return null
 
+/// Returns the text describing who holds province c.
 /proc/province_holding_text(c)
 	var/holder = province_holder_of(c)
 	var/list/H = map.province_holders()
@@ -244,6 +257,7 @@
 			parts += "[html_encode(province_group_name(row[4]))] taking it in [round(max(0, PROVINCE_GAIN_HOURS * 36000 - (world.realtime - row[5])) / 36000)] h"
 	return jointext(parts, ", ")
 
+/// Returns the text explaining the province holding rules.
 /proc/province_rules_text()
 	if (!map || !map.province_map())
 		return ""

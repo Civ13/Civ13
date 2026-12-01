@@ -21,6 +21,7 @@
 	icon_state = "ore_ice"
 
 // The ore a drill brings up on this ground, or null for the drill's own.
+/// Returns the table of ores a drill yields on this turf, or null by default.
 /turf/proc/drill_ore_table()
 	return null
 

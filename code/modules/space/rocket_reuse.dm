@@ -108,6 +108,7 @@
 	return TRUE
 
 // A section coming back from a flight, worn, needing inspection.
+/// Builds a returned rocket section at T from piece and frame, carrying its condition, flights and wear. Returns null without a turf.
 /proc/rocket_section_returned(turf/T, piece, frame, condition, flights, wear)
 	if (!T)
 		return null
@@ -142,6 +143,7 @@
 	qdel(D)
 
 // TRUE when a payload's capsule record is absent or well formed.
+/// Returns TRUE when R is a valid stored capsule record (or null).
 /proc/rocket_capsule_record_ok(list/R)
 	if (isnull(R))
 		return TRUE
@@ -156,6 +158,7 @@
 	return R["x"] in list("", "X", "Y")
 
 // TRUE when the record brings its crew home: a heat shield and parachutes.
+/// Returns TRUE when capsule record R holds enough data for the capsule to be returned.
 /proc/rocket_capsule_can_return(list/R)
 	return islist(R) && R["x"] && R["r"]
 
@@ -174,6 +177,7 @@
 
 // Where a returning capsule comes down near T, and the wear it takes:
 // list(turf, wear, how).
+/// Lands a returned capsule described by record R at T. Returns null without a turf.
 /proc/rocket_capsule_landing(turf/T, list/R)
 	if (!T)
 		return null
@@ -190,6 +194,7 @@
 	return list(T, ROCKET_WEAR_HARD, "comes down hard under its parachutes")
 
 // The clear dry floor nearest T within range; with by_water, only one beside water.
+/// Finds the best floor turf within range of T for a landing, optionally by water. Returns the turf or null.
 /proc/rocket_landing_ground(turf/T, range, by_water)
 	var/turf/best = null
 	var/best_d = 0
@@ -211,12 +216,14 @@
 	return best
 
 // The capsule, its parachutes and landing rockets come down once per flight.
+/// Returns the static list of capsules already recovered, so each is recovered once.
 /proc/rocket_capsules_recovered()
 	var/static/list/seen
 	if (!seen)
 		seen = list()
 	return seen
 
+/// Recovers the capsule recorded in payload P and lands it at T. Returns null when it cannot be returned.
 /proc/rocket_capsule_recover(list/P, turf/T)
 	var/list/R = P["capsule"]
 	if (!rocket_capsule_can_return(R) || !istext(P["lander"]))
@@ -257,6 +264,7 @@
 	qdel(D)
 
 // Lands flyback_records() taken before launch beside T.
+/// Lands the flyback pieces in list back near T, preferring ground within landing range.
 /proc/rocket_flyback_land(turf/T, list/back)
 	if (!T || !length(back))
 		return

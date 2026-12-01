@@ -91,6 +91,7 @@
 	longline_haul(src, user)
 
 // Why H cannot set a longline on water T, or null.
+/// Returns the reason H cannot set a longline at T, or null when allowed.
 /proc/longline_refusal(mob/living/human/H, turf/T)
 	if (!fish_water_kind(T) || !fish_water_deep(T))
 		return "a longline needs open deep water"
@@ -107,6 +108,7 @@
 	return null
 
 // H pays out longline W on water T (turf/floor/beach/water attackby hook).
+/// Has H set longline W at turf T after a delay. Returns TRUE when set.
 /proc/longline_set(obj/item/weapon/longline/W, mob/living/human/H, turf/T)
 	var/why = longline_refusal(H, T)
 	if (why)
@@ -125,6 +127,7 @@
 	return TRUE
 
 // One hook's chance to come up with a fish, in percent.
+/// Returns the percent chance a longline hooks something at T, from bait, ground and soak time.
 /proc/longline_hook_chance(turf/T, datum/fishing_ground/G, baited, soak)
 	. = fish_tool_chance(list(0, LONGLINE_CHANCE), baited, G) * soak
 	if (G.kind == FISH_WATER_SALT)
@@ -132,6 +135,7 @@
 	. = min(95, . * fish_condition_factor_at(T, G.kind))
 
 // Fish come up off the hooks of line B, landing at H's feet. Returns the number.
+/// Works out what longline buoy B catches for H and returns the number caught.
 /proc/longline_catch(obj/structure/buoy/longline/B, mob/living/human/H)
 	var/turf/T = get_turf(B)
 	var/datum/fishing_ground/G = fishing_ground_at(T)
@@ -148,6 +152,7 @@
 		.++
 
 // H hauls in the line under buoy B. TRUE when it came in.
+/// Has H haul in longline buoy B after a delay. Returns TRUE when hauled.
 /proc/longline_haul(obj/structure/buoy/longline/B, mob/living/human/H)
 	if (B.hauling || get_dist(H, B) > 1 || H.stat || H.lying || H.restrained())
 		return FALSE

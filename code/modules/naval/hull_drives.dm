@@ -37,6 +37,7 @@
 	var/sustained = TRUE
 
 // Told when the craft gets under way or stops, for sails and smoke.
+/// Hook for showing whether the drive is working under way. Does nothing by default.
 /datum/craft_drive/proc/under_way(state)
 	return
 
@@ -58,6 +59,7 @@
 	return enabled && source && !QDELETED(source) && craft && craft.body && craft.body.carries(get_turf(source)) && isturf(source.loc)
 
 // The drive this thing gives a craft it stands on, or null.
+/// Returns the craft drive this object provides, or null when it is not a drive.
 /atom/movable/proc/craft_drive()
 	return null
 
@@ -121,6 +123,7 @@
 // Finds every drive aboard again. Called when the hull is commissioned or
 // refitted, when a speed is rung and before each hop, so a mast that was
 // raised, stripped or shot away counts at once.
+/// Re-fits the craft's drives from the objects aboard and returns the result, also weighing the load.
 /datum/craft/proc/fit_drives()
 	for (var/datum/craft_drive/fitted/D in drives)
 		D.under_way(FALSE)
@@ -166,6 +169,7 @@
 	return VESSEL_SPEED_SLOW
 
 // TRUE when drives that never tire can make full ahead: engines, not oars.
+/// Returns TRUE when the craft's sustained drives can hold full ahead.
 /datum/craft/proc/sustained_full_ahead()
 	if (running_dark)
 		return FALSE
@@ -176,18 +180,21 @@
 	return fast / mass() >= CRAFT_THRUST_FULL
 
 // Sails are set while she is under way and furled when she is not.
+/// Shows each drive as working or idle depending on whether the craft is under way.
 /datum/craft/proc/show_drives()
 	var/moving = speed > 0 && !anchored
 	for (var/datum/craft_drive/D in drives)
 		D.under_way(moving && D.ready())
 
 // Every working drive pays for the hop just made, by the telegraph step.
+/// Burns fuel of the craft's drives in proportion to its speed.
 /datum/craft/proc/burn_drives()
 	var/share = clamp(speed / VESSEL_SPEED_FULL, 0, 1)
 	for (var/datum/craft_drive/D in drives)
 		D.burn(share)
 
 // What drives she has, for the helm.
+/// Returns text describing the craft's ready drives and the speeds available.
 /datum/craft/proc/drives_text()
 	var/list/speeds = list("all stop", "slow ahead", "half ahead", "full ahead")
 	var/sails = 0
@@ -222,6 +229,7 @@
 // engine in uncovered sea-layer water is wet without a ledger. Built decks
 // need their own check because iscovered() also considers their floor.
 #define HULL_ENGINE_FLOOD_SHARE 0.75
+/// Returns TRUE when engine E aboard a hull is under water or the hull is awash.
 /proc/ship_engine_wet(obj/structure/engine/E, datum/hull_ledger/L = null)
 	if (QDELETED(E))
 		return FALSE
@@ -249,6 +257,7 @@
 
 // No new world scan or process. Only the existing awake ledger considers
 // its own engines, and a dry hull at the surface needs no cargo walk.
+/// Waterlogs the engines aboard that are wet and not running.
 /datum/hull_ledger/proc/step_waterlogged_engines()
 	var/datum/craft_body/built/B = craft?.body
 	if (!istype(B) || !B.placed() || (!water && !depth_disabled))

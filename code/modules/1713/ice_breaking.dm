@@ -28,6 +28,7 @@
 
 // Base ticks for an average worker to break a tile of thick ice with W, or 0
 // when W cannot break ice.
+/// Returns the time delay to break ice with tool W, or 0 if the tool cannot.
 /proc/ice_break_tool_delay(obj/item/W)
 	if (!W)
 		return 0
@@ -40,6 +41,7 @@
 	return 0
 
 // TRUE when the ice at T is thin: newly frozen, or rotting in a thaw.
+/// Returns TRUE when ice on turf T is thin or salted.
 /proc/ice_is_thin(turf/T)
 	if (!istype(T, /turf/floor/beach/water/ice))
 		return FALSE
@@ -50,6 +52,7 @@
 
 // The open water a tile of ice becomes: deep when deep water of its kind
 // lies beside it, shallow otherwise.
+/// Returns the open water turf type that ice turf T becomes when broken.
 /proc/ice_open_water_type(turf/floor/beach/water/ice/T)
 	var/salty = istype(T, /turf/floor/beach/water/ice/salty)
 	// Ice that froze over deep water remembers it (ice_dynamics.dm).
@@ -68,6 +71,7 @@
 	return salty ? /turf/floor/beach/water/shallowsaltwater : /turf/floor/beach/water
 
 // Why the ice at T cannot be broken by H now, or null.
+/// Returns text saying why H cannot break ice turf T, or null when allowed.
 /proc/ice_break_refusal(turf/floor/beach/water/ice/T, mob/living/human/H)
 	if (!istype(T))
 		return "That is not ice."
@@ -82,6 +86,7 @@
 
 // Turns the ice at T into open water and leaves the marker that freezes it
 // again. Returns the new water turf, or null.
+/// Breaks ice turf T into open water. Returns the new turf, or null.
 /proc/ice_break_turf(turf/floor/beach/water/ice/T)
 	if (!istype(T, /turf/floor/beach/water/ice))
 		return null
@@ -99,6 +104,7 @@
 	return W
 
 // H breaks the ice at T with W (null for bare hands). Returns the water turf.
+/// Has human H break ice turf T with item W, taking time based on the tool.
 /proc/ice_break(turf/floor/beach/water/ice/T, obj/item/W, mob/living/human/H)
 	if (!ishuman(H) || !istype(T))
 		return null
@@ -208,6 +214,7 @@
 var/global/list/broken_ice_marks
 var/global/broken_ice_pass_due = FALSE
 
+/// Registers broken ice marker M for periodic processing.
 /proc/broken_ice_register(obj/structure/broken_ice/M)
 	if (!M || QDELETED(M))
 		return
@@ -217,6 +224,7 @@ var/global/broken_ice_pass_due = FALSE
 		broken_ice_pass_due = TRUE
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(broken_ice_pass)), ICE_BREAK_CHECK)
 
+/// Processes all registered broken ice markers.
 /proc/broken_ice_pass()
 	broken_ice_pass_due = FALSE
 	if (!broken_ice_marks)
@@ -360,6 +368,7 @@ var/global/broken_ice_pass_due = FALSE
 	return FALSE
 
 // A built ship: no ice, except thin ice ahead of belt armour at her bow.
+/// Returns text saying why a built craft cannot move onto ice turf D, or null if it can.
 /datum/craft_body/built/proc/ice_refusal(turf/D, list/mine_set)
 	if (!istype(D, /turf/floor/beach/water/ice))
 		return null
@@ -376,6 +385,7 @@ var/global/broken_ice_pass_due = FALSE
 	return null
 
 // Breaks the thin ice a planned move has cleared her to enter.
+/// Breaks ice in the turfs ahead of a built craft that are new in dest.
 /datum/craft_body/built/proc/break_ice_ahead(list/dest, list/old)
 	var/list/old_set = list()
 	for (var/turf/S in old)

@@ -82,6 +82,7 @@
 
 var/global/list/npc_type_cache = list()
 
+/// Returns the cached table of NPC vessel types, loading it on first use.
 /proc/load_npc_types()
 	if(npc_type_cache.len)
 		return npc_type_cache
@@ -120,6 +121,7 @@ var/global/list/npc_type_cache = list()
 	return npc_type_cache
 
 // Apply stats from the type cache to this NPC instance
+/// Loads the NPC vessel type type_name. Returns FALSE when it is unknown.
 /datum/vessel_contact/npc/proc/load_type(var/type_name)
 	var/list/types = load_npc_types()
 	if(!types[type_name])
@@ -158,12 +160,14 @@ var/global/list/npc_type_cache = list()
 
 // ---- Patrol Waypoints ----
 
+/// Picks a random patrol target inside the patrol area.
 /datum/vessel_contact/npc/proc/generate_patrol_target()
 	patrol_target_x = rand(patrol_min_x, patrol_max_x)
 	patrol_target_y = rand(patrol_min_y, patrol_max_y)
 
 // ---- Main AI Tick ----
 
+/// Runs one tick of this NPC vessel: cooldowns, detection and behaviour.
 /datum/vessel_contact/npc/proc/process_tick()
 	tick_counter++
 
@@ -182,6 +186,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- AI State: PATROL ----
 
+/// Moves the vessel toward its patrol target at patrol speed.
 /datum/vessel_contact/npc/proc/process_patrol()
 	speed = patrol_speed
 	navigate_to(patrol_target_x, patrol_target_y)
@@ -193,6 +198,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- AI State: HUNT ----
 
+/// Moves the vessel toward the last known player position at attack speed.
 /datum/vessel_contact/npc/proc/process_hunt()
 	speed = attack_speed
 	navigate_to(last_known_x, last_known_y)
@@ -219,6 +225,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- AI State: ATTACK ----
 
+/// Attacks the player submarine when in range.
 /datum/vessel_contact/npc/proc/process_attack()
 	if(!global.subcom_map || !global.subcom_map.player_sub)
 		return
@@ -256,6 +263,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- Toroidal Distance Helper ----
 
+/// Returns the distance between two points on the wrapping map.
 /datum/vessel_contact/npc/proc/toroidal_distance(var/x1, var/y1, var/x2, var/y2)
 	var/dx = abs(x1 - x2)
 	var/dy = abs(y1 - y2)
@@ -265,6 +273,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- Navigation ----
 
+/// Steers the vessel toward target_x and target_y by the shortest way around the wrapping map.
 /datum/vessel_contact/npc/proc/navigate_to(var/target_x, var/target_y)
 	var/dx = target_x - x_pos
 	var/dy = target_y - y_pos
@@ -294,6 +303,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- Detection Checks (called by world_map_controller) ----
 
+/// Checks whether this vessel detects the player submarine.
 /datum/vessel_contact/npc/proc/check_player_detection(var/datum/submarine/player)
 	if(!player)
 		return
@@ -324,6 +334,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- Detection Reaction ----
 
+/// Records the detected position and reacts to it.
 /datum/vessel_contact/npc/proc/react_to_detection(var/detected_x, var/detected_y)
 	last_known_x = detected_x
 	last_known_y = detected_y
@@ -334,6 +345,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- Weapons ----
 
+/// Fires this vessel's weapons at the player submarine.
 /datum/vessel_contact/npc/proc/fire_weapons_at_player()
 	if(!global.subcom_map || !global.subcom_map.player_sub)
 		return
@@ -363,6 +375,7 @@ var/global/list/npc_type_cache = list()
 
 // ---- NPC Taking Damage ----
 
+/// Reduces hull strength by damage and removes the vessel when it reaches zero.
 /datum/vessel_contact/npc/proc/apply_damage(var/damage)
 	hull_strength -= damage
 	if(hull_strength <= 0)

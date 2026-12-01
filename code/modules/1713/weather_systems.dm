@@ -37,13 +37,16 @@ var/global/weather_storm_count = 0
 	var/list/warned = list() // ckeys told it is coming
 	var/list/inside = list() // ckeys under a heat system
 
+/// Returns the current x position of this weather system as it moves.
 /datum/weather_system/proc/centre_x()
 	return origin_x + vel_x * (world.time - origin_time)
 
+/// Returns the current y position of this weather system as it moves.
 /datum/weather_system/proc/centre_y()
 	return origin_y + vel_y * (world.time - origin_time)
 
 // Grows for its first minute and fades over its last two.
+/// Returns this system's current power, rising as it forms and falling as it dies.
 /datum/weather_system/proc/power()
 	var/age = world.time - born
 	if (age < 0 || age >= lifetime)
@@ -51,6 +54,7 @@ var/global/weather_storm_count = 0
 	return peak * min(1, age / 600, (lifetime - age) / 1200)
 
 // 0 outside the oval, rising to the system's power over its outer 40%.
+/// Returns this system's strength at x, y, with a ragged edge.
 /datum/weather_system/proc/strength_at(x, y)
 	var/offset_x = x - centre_x()
 	var/dx = offset_x / radius_x
@@ -68,6 +72,7 @@ var/global/weather_storm_count = 0
 	return power() * min(1, (1 - d) * 2.5)
 
 // Point the system along a new course without moving it.
+/// Changes this system's velocity to new_vel_x, new_vel_y from its current position.
 /datum/weather_system/proc/set_course(new_vel_x, new_vel_y)
 	origin_x = centre_x()
 	origin_y = centre_y()
@@ -77,6 +82,7 @@ var/global/weather_storm_count = 0
 	weather_sample_time = -1
 
 // TRUE once it has faded or left the map for good.
+/// Returns TRUE when this system has expired or moved off the map.
 /datum/weather_system/proc/spent()
 	if (world.time - born >= lifetime)
 		return TRUE
@@ -88,6 +94,7 @@ var/global/weather_storm_count = 0
 		return TRUE
 	return FALSE
 
+/// Ends the weather system S and removes it.
 /proc/weather_system_end(datum/weather_system/S)
 	if (!S || !(S in weather_systems))
 		return
@@ -101,6 +108,7 @@ var/global/weather_storm_count = 0
 
 // Break up the weather over a place: storms there fade within two minutes,
 // and pinned zone weather lifts.
+/// Shortens the storms over A so they pass soon, and clears the weather if it is wet.
 /proc/weather_disperse(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -114,6 +122,7 @@ var/global/weather_storm_count = 0
 	if (weather == WEATHER_WET || weather == WEATHER_EXTREME)
 		change_weather(WEATHER_NONE)
 
+/// Ends every weather system and tornado.
 /proc/weather_systems_clear()
 	weather_tornado_clear()
 	weather_tornado_cooldown_until = 0
@@ -125,6 +134,7 @@ var/global/weather_storm_count = 0
 // The compass heading the wind blows from, shared by storms and sailing.
 // Saved winds and current selection use the cardinal headings. The parser
 // also accepts diagonal headings without changing which winds are selected.
+/// Returns the direction the wind blows from for the given direction text, defaulting to west.
 /proc/weather_wind_from_dir(direction)
 	if (istext(direction))
 		var/heading = text2dir(direction)
@@ -134,6 +144,7 @@ var/global/weather_storm_count = 0
 
 // The opposite heading, as a grid step, not a normalized speed vector.
 // For example, a "North" wind carries a storm south.
+/// Returns the map's wind as an x, y vector.
 /proc/weather_wind_vector()
 	var/from_dir = weather_wind_from_dir(map?.winddirection)
 	var/wind_x = 0
@@ -152,6 +163,7 @@ var/global/weather_storm_count = 0
 // oval is outside one map edge. Choosing the nearer exit avoids overshooting
 // the first boundary for diagonal winds; cardinal inputs keep their old starts.
 // The vector need not be normalized. Callers supply an aim inside the map.
+/// Returns the distance upwind a system must start so it enters the map and reaches the aim point.
 /proc/weather_upwind_distance(wind_x, wind_y, aim_x, aim_y, radius_x, radius_y, width, height)
 	var/back_x = null
 	var/back_y = null
@@ -171,6 +183,7 @@ var/global/weather_storm_count = 0
 
 // The map's wind as a unit vector, so a diagonal wind carries storms no
 // faster than a straight one.
+/// Returns the wind vector scaled to unit length.
 /proc/weather_wind_unit()
 	var/list/v = weather_wind_vector()
 	if (v[1] && v[2])
@@ -178,10 +191,12 @@ var/global/weather_storm_count = 0
 	return v
 
 // Tiles a decisecond: a tile every 8 seconds in a calm, every 2.5 in a gale.
+/// Returns how fast weather systems drift, based on the map's wind speed.
 /proc/weather_wind_speed()
 	return 0.0125 + 0.007 * (map ? map.windspeedvar : 1)
 
 // The next wind direction: it holds or veers an eighth of a turn, never reverses.
+/// Returns the compass direction next to direction, or the same one, to veer the wind a little.
 /proc/weather_veer(direction)
 	var/static/list/compass = list("North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest")
 	var/at = compass.Find(direction)
@@ -197,6 +212,7 @@ var/global/weather_storm_count = 0
 
 // Wind strength 0 to 4 at a tile: the local wind (weather_wind.dm), and a
 // gale under a storm. Before the air grid exists it is the map's wind.
+/// Returns the wind strength level at A, raised in storms.
 /proc/weather_wind_at(atom/A)
 	. = map ? map.windspeedvar : 1
 	var/turf/T = get_turf(A)
@@ -216,6 +232,7 @@ var/global/weather_storm_count = 0
 // A new system upwind of the map, set to pass over (aim_x, aim_y), or over a
 // random spot when none is given. arrive_in (deciseconds) puts its edge that
 // far from the aim, for a storm that is called down rather than rolled.
+/// Creates a new weather system of kind. Returns null when the maximum is reached.
 /proc/weather_system_spawn(kind = WEATHER_SYSTEM_STORM, severe = FALSE, aim_x, aim_y, arrive_in)
 	if (weather_systems.len >= WEATHER_SYSTEM_MAX)
 		return null
@@ -259,11 +276,13 @@ var/global/weather_storm_count = 0
 
 // How many systems the map holds at once, and how much more often the sky is
 // rolled than on a small map: one storm covers a battle map, not a region.
+/// Returns how many weather systems this map size can hold.
 /proc/weather_system_capacity()
 	return clamp(round((world.maxx * world.maxy) / 40000), 1, WEATHER_SYSTEM_MAX)
 
 // One roll of the season's weather pool. A wet or extreme result sends a
 // storm across the map; a clear result lifts any zone weather still pinned.
+/// Applies a rolled weather result by spawning a storm when the map allows it.
 /proc/weather_roll(result)
 	if (isnull(result))
 		return
@@ -292,6 +311,7 @@ var/global/weather_storm_severe = FALSE
 // The strongest storm over a place, 0 to 1, with more on windward hills and
 // less in their rain shadow (weather_precip.dm). Sets weather_storm_severe
 // and weather_storm_convective.
+/// Returns the strongest storm strength at x, y and records whether it is severe or convective.
 /proc/weather_storm_strength(x, y)
 	. = 0
 	weather_storm_severe = FALSE
@@ -310,6 +330,7 @@ var/global/weather_storm_severe = FALSE
 		. = min(1, . * weather_orographic_at(x, y))
 
 // TRUE under a mass of hot dry air: more thirst, thirstier crops, no dew.
+/// Returns TRUE when a heat wave covers A.
 /proc/weather_heat_at(atom/A)
 	if (weather_systems.len == weather_storm_count)
 		return FALSE
@@ -323,6 +344,7 @@ var/global/weather_storm_severe = FALSE
 
 var/global/list/weather_state_cache = list()
 
+/// Returns the weather state for climate, class and strength, using a per-season cache.
 /proc/weather_state_cached(climate, class, strength)
 	var/key = "[season]|[climate]|[class]|[strength]"
 	var/list/state = weather_state_cache[key]
@@ -333,6 +355,7 @@ var/global/list/weather_state_cache = list()
 
 // What a storm of this strength is over this climate: list(look, class,
 // intensity), or null where it is only cloud.
+/// Returns the weather state a storm of strength brings in climate, or null if it is below light rain.
 /proc/weather_storm_state(climate, strength, severe)
 	if (strength < WEATHER_BAND_LIGHT)
 		return null
@@ -358,6 +381,7 @@ var/global/weather_sample_kind = null // weather_precip.dm: what falls, when a s
 var/global/weather_sample_zone_class = null
 var/global/weather_sample_zone_look = null
 
+/// Samples the weather at A and stores the class, look and intensity in the sample variables.
 /proc/weather_sample(atom/A)
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
@@ -401,28 +425,33 @@ var/global/weather_sample_zone_look = null
 
 // WEATHER_NONE, WEATHER_WET, WEATHER_EXTREME or WEATHER_SMOG on this tile.
 // Roofed areas are always WEATHER_NONE, as they were as zones.
+/// Returns the weather class at A.
 /proc/weather_at(atom/A)
 	weather_sample(A)
 	return weather_sample_class
 
 // What is falling: "", "rain1" to "rain3", "monsoon", "snow1", "snow2",
 // "snow_storm" or "sandstorm".
+/// Returns the weather look (icon state) at A.
 /proc/weather_look_at(atom/A)
 	weather_sample(A)
 	return weather_sample_look
 
 // 0 in clear weather, 1 to 3 in wet or extreme weather.
+/// Returns the weather intensity at A.
 /proc/weather_intensity_at(atom/A)
 	weather_sample(A)
 	return weather_sample_intensity
 
 // TRUE while any precipitation, storm or zone weather is about. A cheap gate
 // for callers that would otherwise look up an area every tick.
+/// Returns TRUE when any storm or wet weather is active anywhere.
 /proc/weather_anywhere()
 	return weather_storm_count || weather == WEATHER_WET || weather == WEATHER_EXTREME
 
 // ---- the sky, each weather tick -----------------------------
 
+/// Moves every weather system one step, ends spent ones and updates vanes and instruments.
 /proc/weather_systems_step()
 	weather_vanes_turn()
 	weather_instruments_step() // weather_instruments.dm
@@ -444,6 +473,7 @@ var/global/weather_sample_zone_look = null
 	weather_air_step()
 	weather_tornado_consider()
 
+/// Returns a compass bearing word for the offset dx, dy.
 /proc/weather_bearing(dx, dy)
 	if (abs(dx) > abs(dy) * 2)
 		return dx > 0 ? "east" : "west"
@@ -453,6 +483,7 @@ var/global/weather_sample_zone_look = null
 
 // Tell the players in a storm's path that it is coming, and those under a
 // heat system when it arrives and when it has gone. Nobody else hears of it.
+/// Tells outdoor players about storms approaching or overhead.
 /proc/weather_systems_tell()
 	if (!weather_systems.len)
 		return
@@ -503,6 +534,7 @@ var/global/weather_sample_zone_look = null
 
 // ---- what the sky holds, for admins and instruments ---------
 
+/// Returns a text report listing every weather system and tornado.
 /proc/weather_system_report()
 	var/list/lines = list()
 	for (var/datum/weather_system/S in weather_systems)

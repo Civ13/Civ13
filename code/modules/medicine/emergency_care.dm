@@ -10,6 +10,7 @@
 #define CPR_TRAINED_BONUS 15
 
 // The tag the handbook suggests, or null when the patient is unhurt.
+/// Returns the suggested triage colour for H.
 /proc/triage_suggestion(mob/living/human/H)
 	if (H.stat == DEAD)
 		return "black"
@@ -29,6 +30,7 @@
 		return "green"
 	return null
 
+/// Returns the handbook triage line for H if user can triage, else null.
 /proc/handbook_triage_line(mob/user, mob/living/human/H)
 	if (!can_triage(user))
 		return null
@@ -51,6 +53,7 @@
 	else if (!reagents || !reagents.total_volume)
 		name = initial(name)
 
+/// Returns the CPR bonus for rescuer when they have modern medicine.
 /proc/cpr_trained_bonus(mob/living/human/rescuer)
 	return medicine_can_supply(rescuer, "modern_medicine") ? CPR_TRAINED_BONUS : 0
 

@@ -1,15 +1,18 @@
 // Constructed tablets reuse the pill maker's buffer, never its legacy Topic transfers.
+/// Returns TRUE when the map year allows the tablet press.
 /proc/tablet_press_year_allowed()
 	if (!map || !istext(map.age))
 		return FALSE
 	var/year = text2num(map.age)
 	return isnum(year) && year == round(year) && "[year]" == map.age && year > 1843
 
+/// Returns TRUE when user may build result_path, checking the tablet press year and research.
 /proc/tablet_press_build_allowed(mob/living/human/user, result_path)
 	if (result_path != /obj/structure/chem_master/tablet_press/constructed)
 		return TRUE
 	return user && tablet_press_year_allowed() && research_node_known(user, "pharmacology")
 
+/// Returns TRUE when value is a finite number.
 /proc/tablet_press_finite(value)
 	return isnum(value) && value == value && value - value == 0
 
@@ -22,6 +25,7 @@
 /datum/tablet_metadata/New(input)
 	value = copy_value(input, list(), 0, list(0, 0))
 
+/// Returns a bounded deep copy of input, limited in depth and size.
 /datum/tablet_metadata/proc/copy_value(input, list/ancestors, depth, list/budget)
 	if (isnull(input) || tablet_press_finite(input))
 		return input
@@ -53,6 +57,7 @@
 			ok = FALSE
 	return result
 
+/// Returns TRUE when two metadata values are equal, comparing lists deeply.
 /proc/tablet_metadata_equal(left, right)
 	if (isnull(left) || isnull(right))
 		return isnull(left) && isnull(right)
@@ -114,6 +119,7 @@
 	if (!tablet_press_finite(maximum) || maximum < 0 || !tablet_press_finite(total) || total != sum || total > maximum || total < 0)
 		ok = FALSE
 
+/// Returns TRUE when the saved buffer state still matches the live buffer.
 /datum/tablet_buffer_state/proc/valid()
 	if (!ok || !buffer || buffer.gcDestroyed || buffer.gc_destroyed || buffer.my_atom != owner || buffer.reagent_list != listing || buffer.total_volume != total || buffer.maximum_volume != maximum)
 		return FALSE
@@ -127,6 +133,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns the saved reagent with exactly the given id, or null.
 /datum/tablet_buffer_state/proc/find_exact(id)
 	var/datum/reagent/found
 	for (var/datum/reagent/R in order)
@@ -138,6 +145,7 @@
 			found = R
 	return found
 
+/// Restores the saved reagents and volumes into the buffer.
 /datum/tablet_buffer_state/proc/restore()
 	buffer.reagent_list = listing
 	buffer.total_volume = total
@@ -146,6 +154,7 @@
 		R.holder = buffer
 
 // Only these exact two types enter new transfers. No ethanol-family ID removal.
+/// Returns the reagent type for a tablet reagent id, or null.
 /proc/tablet_reagent_type(id)
 	if (id == "calcium_carbonate")
 		return /datum/reagent/calcium_carbonate
@@ -310,6 +319,7 @@
 	cost = amounts.Copy()
 	save_epoch = persistence_admission_identity
 
+/// Returns TRUE when this tablet transfer is still valid to carry out.
 /datum/tablet_transfer/proc/valid()
 	if (committed || !machine || machine.tablet_action != src || !machine.can_operate(actor) || get_turf(machine) != site || !isturf(machine.loc))
 		return FALSE
@@ -321,6 +331,7 @@
 		return source.buffer == machine.reagents && product.type == /obj/item/weapon/reagent_containers/pill && !product.loc && product.reagents == target.buffer && !target.owner && target.total == 0
 	return vessel && vessel.loc == machine && ((source.buffer == machine.reagents && target.buffer == vessel.reagents) || (source.buffer == vessel.reagents && target.buffer == machine.reagents))
 
+/// Prepares the staged result of this tablet transfer. Returns TRUE when ready to commit.
 /datum/tablet_transfer/proc/prepare()
 	if (!valid() || !cost.len || cost.len > 2)
 		return FALSE
@@ -379,6 +390,7 @@
 	prepared = TRUE
 	return TRUE
 
+/// Returns TRUE when the prepared transfer has everything it needs to be applied.
 /datum/tablet_transfer/proc/ready()
 	if (!prepared || !valid())
 		return FALSE
@@ -390,6 +402,7 @@
 	return TRUE
 
 // No notifications, touch, reactions, ID-family removal or cleanup in this phase.
+/// Applies the prepared transfer, setting the final reagent volumes.
 /datum/tablet_transfer/proc/apply()
 	for (var/datum/reagent/R in source_after)
 		R.volume = after_volumes[R]
@@ -404,12 +417,14 @@
 	source.buffer.total_volume = sum_volume(source_after)
 	target.buffer.total_volume = sum_volume(target_after)
 
+/// Returns the total volume of the reagents in order.
 /datum/tablet_transfer/proc/sum_volume(list/order)
 	var/total = 0
 	for (var/datum/reagent/R in order)
 		total += R.volume
 	return total
 
+/// Returns TRUE when the staged transfer's source and target buffers match the expected final state.
 /datum/tablet_transfer/proc/balanced()
 	if (source.buffer.reagent_list != source_after || target.buffer.reagent_list != target_after)
 		return FALSE
@@ -435,12 +450,14 @@
 			return FALSE
 	return source.buffer.total_volume == sum_volume(source_after) && target.buffer.total_volume == sum_volume(target_after)
 
+/// Undoes a staged transfer by restoring both buffers.
 /datum/tablet_transfer/proc/rollback()
 	source.restore()
 	target.restore()
 	for (var/datum/reagent/R in created)
 		R.holder = staging
 
+/// Finishes a transfer, handing created reagents to the target and deleting retired ones.
 /datum/tablet_transfer/proc/finish()
 	// Created datums now belong to the target. Never destroy them with staging.
 	for (var/datum/reagent/R in created)
@@ -454,6 +471,7 @@
 	source.buffer.handle_reactions()
 	target.buffer.handle_reactions()
 
+/// Prepares, applies and checks the transfer, rolling back if the result is unbalanced. Returns TRUE on success.
 /datum/tablet_transfer/proc/commit_staged()
 	if (!prepare() || !ready())
 		return FALSE
@@ -464,6 +482,7 @@
 	committed = TRUE
 	return TRUE
 
+/// Commits the transfer, rolling it back on error. Returns TRUE when it was committed.
 /datum/tablet_transfer/proc/commit()
 	try
 		if (!commit_staged())
@@ -517,6 +536,7 @@
 	amount = stock.amount
 	save_epoch = persistence_admission_identity
 
+/// Returns TRUE when this tablet press construction is still valid to carry out.
 /datum/tablet_press_construction/proc/valid()
 	if (!stock || stock.gcDestroyed || stock.gc_destroyed || !actor || actor.stat || actor.restrained() || quantity != 1)
 		return FALSE

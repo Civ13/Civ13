@@ -16,6 +16,7 @@
 
 // Pays up to worth in whole coins from stacks, never more, largest coins first.
 // With dry_run nothing moves. Returns the worth paid (or that would be).
+/// Pays worth from the coin stacks, largest coins first. Returns the amount paid; dry_run only counts.
 /proc/coin_pay_from(list/stacks, worth, mob/living/human/to_user, dry_run = FALSE)
 	var/list/sorted = list()
 	stacks = stacks.Copy()
@@ -47,11 +48,13 @@
 		paid += count * out.value
 	return round(paid, 0.1)
 
+/// Returns the display label for coins of the given issuer.
 /proc/changer_issuer_label(issuer)
 	return length(issuer) ? "[issuer] coin" : "unmarked coin"
 
 // A nation's common money (nation.dm keeps the vote menu entry).
 // Member factions adopt one member's coin as the nation's common money by majority.
+/// Lets this mob vote on which member faction's coin their nation adopts as common money.
 /mob/living/human/proc/nation_currency_vote(faction, id, nid)
 	var/list/N = nation_registry[nid]
 	var/list/options = list()
@@ -66,6 +69,7 @@
 
 // The nations whose common money is the coin of the faction named issuer here,
 // as text, or null.
+/// Returns a text list of the nations whose common money is the given issuer's coin, or null.
 /proc/nation_currency_names(issuer)
 	if (!istext(issuer) || !length(issuer))
 		return null

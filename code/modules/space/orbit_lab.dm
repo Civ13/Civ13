@@ -21,6 +21,7 @@
 
 // programme = list(name, list(feed = amount per batch), output path, output amount)
 var/global/list/orbit_lab_programmes = orbit_lab_programmes_table()
+/// Returns the table of orbital lab programmes with their inputs and outputs.
 /proc/orbit_lab_programmes_table()
 	return list(
 	"semiconductors" = list("semiconductor crystals", list("glass" = 6, "copper" = 1), /obj/item/stack/material/electronics, 3),

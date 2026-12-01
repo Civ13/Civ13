@@ -12,6 +12,7 @@
 	var/tmp/next_science_investigation = 0
 
 // No player-supplied display text or object references are stored.
+/// Returns TRUE when key is a well formed science investigation key.
 /proc/science_investigation_key_valid(key)
 	if (!istext(key) || length(key) > 128)
 		return FALSE
@@ -25,6 +26,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns a sanitised list of science investigation keys from saved value.
 /proc/clean_science_investigations(value)
 	var/list/clean = list()
 	if (!islist(value) || length(value) > SCIENCE_INVESTIGATION_HISTORY_MAX)
@@ -34,10 +36,12 @@
 			clean |= key
 	return clean
 
+/// Returns TRUE when value is a valid science investigation history list.
 /proc/science_investigations_valid(value)
 	return islist(value) && length(value) <= SCIENCE_INVESTIGATION_HISTORY_MAX && length(clean_science_investigations(value)) == length(value)
 
 // Lab actions and sample comparisons use the same eligibility and payout.
+/// Returns how much Natural Science level investigations can still add, for basic or advanced work.
 /mob/living/human/proc/science_investigation_room(advanced)
 	var/level = scholar_level("natural_science")
 	if (advanced)
@@ -48,6 +52,7 @@
 		return 0
 	return max(0, SCIENCE_LAB_MIN - level)
 
+/// Returns text explaining why this human cannot investigate now, or null when they can.
 /mob/living/human/proc/science_investigation_problem(advanced)
 	if (!client || client.mob != src || !map || !map.book_research_enabled())
 		return "There's no investigation to record here."
@@ -64,6 +69,7 @@
 // Called only after the same actor finishes an admitted comparison or a
 // successful controlled bench reaction. First-time exact signatures pay 1.8;
 // known evidence continues to teach 0.6, even if a player alternates samples.
+/// Credits Natural Science for a new investigation key of the matching kind. Returns the gain, or 0.
 /mob/living/human/proc/science_investigation_credit(key, advanced)
 	if (!science_investigation_key_valid(key))
 		return 0
@@ -91,6 +97,7 @@
 	to_chat(src, SPAN_NOTICE("You finish the [novel ? "new" : "repeated"] investigation and gain [round(points * 100 + 0.5) / 100] Natural Science."))
 	return points
 
+/// Returns the ore kind name of item I, or null when it is not a known ore.
 /proc/science_ore_kind(obj/item/I)
 	switch (I.type)
 		if (/obj/item/stack/ore/iron)
@@ -113,11 +120,13 @@
 			return "iron_sand"
 	return null
 
+/// Returns TRUE when fired is the fired result of the unfired clay item raw.
 /proc/science_fired_pair(obj/item/weapon/clay/raw, obj/item/fired)
 	return istype(raw) && ispath(raw.result, /obj/item) && raw.result != raw.type && raw.result == fired.type && !stone_mold_type(raw.type) && raw.amount >= 1
 
 // Classify actual contents, not container labels or player-written notes.
 // These are observations of in-game sample composition, not claims of origin.
+/// Returns the kind of water held in container C, or null when it is not a plain water sample.
 /proc/science_water_kind(obj/item/weapon/reagent_containers/C)
 	if ((!istype(C, /obj/item/weapon/reagent_containers/glass) && !istype(C, /obj/item/weapon/reagent_containers/food/drinks)) || !C.is_open_container() || !C.reagents)
 		return null
@@ -132,6 +141,7 @@
 		return germs >= 0.05 ? "salty_dirty" : "salty"
 	return germs >= 0.05 ? "dirty" : "fresh"
 
+/// Returns the investigation key for the pair first and second in the given family, or null for an invalid pair.
 /proc/science_pair_key(family, first, second)
 	if (!first || !second || first == second)
 		return null
@@ -141,6 +151,7 @@
 // Exact game outputs with real production paths; no permission bypass or
 // crafting action is performed here. The samples can be made by the scholar
 // or acquired from someone else, but the investigation itself is their work.
+/// Returns the investigation key when B is the processed form of A, or null.
 /proc/science_processed_pair(obj/item/A, obj/item/B)
 	if (A.type == /obj/item/stack/ore/glass && B.type == /obj/item/stack/material/glass)
 		return "glass:sand+sheet"
@@ -164,6 +175,7 @@
 
 // Data describes the actual evidence and cost: family, stable key, optional
 // unfired piece to debit. Ordinary sample stacks are always whole game units.
+/// Returns the kind and key of the comparison between samples A and B, or null when they cannot be compared.
 /proc/science_sample_comparison(obj/item/A, obj/item/B)
 	if (QDELETED(A) || QDELETED(B) || A == B)
 		return null
@@ -187,6 +199,7 @@
 		return list("firing", "firing:[B.type]", B)
 	return null
 
+/// Verb: compares the samples held in both hands to improve Natural Science.
 /mob/living/human/verb/investigate_science_samples()
 	set name = "Investigate Samples"
 	set category = "IC"

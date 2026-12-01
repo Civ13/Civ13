@@ -1,3 +1,4 @@
+/// Debug verb that edits a variable on all instances of an object's type, exact or including subtypes.
 /client/proc/cmd_mass_modify_object_variables(atom/A, var/var_name)
 	set category = "Debug"
 	set name = "Mass Edit Variables"
@@ -23,6 +24,7 @@
 
 
 
+/// Sets the variable var_name to a chosen value on every matching instance of O's type. method TRUE includes subtypes.
 /client/proc/massmodify_variables(var/atom/O, var/var_name = "", var/method = FALSE)
 	if (!check_rights(R_VAREDIT))	return
 

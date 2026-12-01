@@ -102,6 +102,7 @@
 	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
 		. += S
 
+/// Returns TRUE when the food S is fresh grown produce that can be pickled in a crock.
 /proc/crock_can_pickle(obj/item/weapon/reagent_containers/food/snacks/S)
 	if (!istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown))
 		return FALSE
@@ -236,6 +237,7 @@
 		. = TRUE
 	crock_schedule()
 
+/// Turns food S into a pickled version that no longer rots.
 /proc/pickle_food(obj/item/weapon/reagent_containers/food/snacks/S)
 	S.name = "pickled [S.name]"
 	S.pickled = TRUE // a garnish (cooked_dishes.dm)

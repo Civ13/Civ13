@@ -30,6 +30,7 @@
 #define GENE_TRAIT_FISH "fast-growing fish"
 #define CROP_GENE_EDIT_MAX 5
 
+/// Returns the gene flag bit for the named trait, or null for an unknown trait.
 /proc/gene_trait_flag(trait)
 	switch (trait)
 		if ("pest toxin")
@@ -45,6 +46,7 @@
 	return 0
 
 // Short words added to the strain's name for each trait.
+/// Returns the short tag text shown for the named gene trait.
 /proc/gene_trait_tag(trait)
 	switch (trait)
 		if ("pest toxin")
@@ -60,6 +62,7 @@
 	return "GM"
 
 // The traits a donor item can give. A list: a compost donor offers two.
+/// Returns the list of gene traits a donor item can supply, or an empty list if it is not a valid donor.
 /proc/gene_donor_traits(obj/item/I)
 	. = list()
 	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer))
@@ -334,6 +337,7 @@
 	return gene_insert(S, trait, user)
 
 // One seed of S takes trait. Returns that seed.
+/// Inserts the named trait gene into one seed from stack S and returns the modified seed, or null on failure. Messages user if the seed already has it.
 /proc/gene_insert(obj/item/stack/farming/seeds/S, trait, mob/user)
 	var/flag = gene_trait_flag(trait)
 	if (!istype(S) || !flag)
@@ -390,6 +394,7 @@
 	icon_state = "herbicide_jug"
 
 // Kills the wild growth and every sown crop without herbicide tolerance on T.
+/// Kills wild plants on turf T that lack herbicide tolerance. Returns the number removed.
 /proc/glyphosate_turf(turf/T)
 	. = 0
 	if (!T)
@@ -410,12 +415,14 @@
 			.++
 
 // green_revolution.dm farm_chemical_treat_turf. Returns the units used.
+/// Applies glyphosate from reagents R to turf T if it kills anything. Returns the dose used, or 0.
 /proc/glyphosate_treat_turf(turf/T, datum/reagents/R)
 	if (!T || !R || !R.has_reagent("glyphosate", GLYPHOSATE_DOSE) || !glyphosate_turf(T))
 		return 0
 	R.remove_reagent("glyphosate", GLYPHOSATE_DOSE)
 	return GLYPHOSATE_DOSE
 
+/// Returns TRUE when reagents R hold at least one dose of glyphosate.
 /proc/holds_glyphosate(datum/reagents/R)
 	return R && R.has_reagent("glyphosate", GLYPHOSATE_DOSE)
 

@@ -425,10 +425,12 @@
 
 // Where a submersible sits in bay, or null. (Global: inside an obj, the bare
 // name would resolve to the obj's own submersible_dock_site().)
+/// Returns the dock site turfs of bay, or null.
 /proc/submersible_bay_site(obj/bay)
 	return bay ? bay.submersible_dock_site() : null
 
 // The submersible in a bay, or null.
+/// Returns the submersible docked at bay, or null.
 /proc/submersible_in_bay(obj/bay)
 	for (var/obj/structure/submersible/S in submersible_bay_site(bay))
 		if (S.docked == bay)
@@ -629,10 +631,12 @@
 // ---- Shared hooks ----
 
 // The sealed cabin air a container gives the mob inside it, or null.
+/// Returns the sealed cabin this object provides to its occupants, or null. Null by default.
 /atom/movable/proc/sealed_cabin()
 	return null
 
 // The sealed vehicle cabin this person sits in, or null.
+/// Returns the sealed cabin the mob is sheltering in, or null when it is on a turf.
 /mob/living/human/proc/sheltering_cabin()
 	var/atom/movable/A = loc
 	if (!istype(A) || isturf(A))
