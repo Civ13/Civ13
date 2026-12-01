@@ -110,6 +110,7 @@
 	var/text = tame_state_text()
 	if (text)
 		to_chat(user, text)
+	livestock_examine(user) // a herder's read of its line (livestock_genetics.dm)
 
 /mob/living/simple_animal/feed(obj/item/O, mob/user)
 	var/before = istype(O, /obj/item/stack) ? O:amount : 0
