@@ -195,8 +195,26 @@ class FactionJusticeSource(unittest.TestCase):
         admin = read('code/modules/admin/courts_admin.dm')
         for action in ('Decide an appeal', 'Void or reduce a ruling', 'Freeze or unfreeze a court', "Lift a judge's immunity"):
             self.assertIn(action, admin)
-        self.assertEqual(admin.count('check_rights(R_ADMIN)'), 6)
+        self.assertEqual(admin.count('check_rights(R_ADMIN)'), 7)
         self.assertIn('message_admins(', appeals.split('/obj/map_metadata/proc/justice_ruling_note(', 1)[1].split('\n/', 1)[0])
+
+    def test_warded_laws_stay_hidden(self):
+        ward = read('code/game/mob/groups/faction_magic_law.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_appeals.dm"\n#include "code\\game\\mob\\groups\\faction_magic_law.dm"', read('civ13.dme'))
+        self.assertIn('justice_magic_normalize(R)', self.text)
+        self.assertIn('if (leader && magic_allowed())', self.text)
+        self.assertIn('if (!magic_allowed())', ward.split('/mob/living/human/proc/justice_magic_menu(', 1)[1].split('\n/', 1)[0])
+        self.assertIn('if (!magic_allowed() ||', ward.split('/mob/living/human/proc/justice_magic_sentence_offer(', 1)[1].split('\n/', 1)[0])
+        check = ward.split('/proc/justice_magic_check(', 1)[1].split('\n/', 1)[0]
+        for part in ('JUSTICE_WARD_STRIKE_BACK', 'justice_can_judge(court, offender, "criminal")', 'ward_charge(repo) < cost', 'ward_drain(repo, cost, offender)', 'justice_law_in_force(law)'):
+            self.assertIn(part, check)
+        self.assertIn('justice_magic_check(user, "harm", src)', read('code/game/mob/living/carbon/human/human_defense.dm'))
+        self.assertIn('justice_magic_check(P.firer, "harm", src, FALSE)', read('code/game/mob/living/carbon/human/human_defense.dm'))
+        self.assertIn('justice_magic_check(H, "harm", src)', read('code/game/mob/living/carbon/human/human_attackhand.dm'))
+        self.assertIn('justice_ward_hunger_m()', read('code/game/mob/living/carbon/human/human_life.dm'))
+        docs = read('docs/faction-justice.md').lower()
+        self.assertNotIn('warded', docs)
+        self.assertNotIn('repository', docs)
 
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):

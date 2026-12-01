@@ -195,7 +195,10 @@
 			var/hit_zone = tgt
 			var/obj/item/organ/external/affecting = get_organ(hit_zone)
 			if (H != src)
+				if (justice_magic_check(H, "harm", src)) // faction_magic_law.dm
+					return TRUE
 				note_struck_by(H, hit_zone, H.attacking_arm())
+				justice_magic_struck(H, src)
 				justice_crime_signal(H, "harm", src) // faction_witness.dm
 
 			if (!affecting || affecting.is_stump())

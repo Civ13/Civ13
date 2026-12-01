@@ -156,6 +156,8 @@
 		if ("Damages")
 			if (istext(C["judgment"]))
 				R["judgments"] -= C["judgment"]
+	if (C["ward_days"])
+		R["ward_sentences"] -= account // faction_magic_law.dm
 	if (isnum(C["costs"]) && C["costs"] > 0)
 		refund += justice_fine_strike(court, account, C["costs"])
 	C["voided"] = by

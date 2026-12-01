@@ -73,6 +73,8 @@ var/list/nonbreaking_types = list(
 	// The pick took time: the door may have been opened, broken or left.
 	if (QDELETED(src) || QDELETED(W) || state || isSwitchingStates || !H.Adjacent(src))
 		return
+	if (justice_magic_check(H, "lockpick")) // faction_magic_law.dm
+		return
 	if (prob(H.getStatCoeff("dexterity")*35))
 		to_chat(H, SPAN_NOTICE("You pick the lock."))
 		log_game("Faction door: [key_name(H)] picked [faction]'s door at [x],[y],[z].")
