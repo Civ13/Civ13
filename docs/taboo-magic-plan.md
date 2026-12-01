@@ -212,6 +212,9 @@ only taboo.
   policy they choose: new grants only, new followers only, or all existing
   followers too; offline followers pick it up when they next log in (policy
   version on the human).
+- **Policy keyed by scope.** The policy is stored as rows keyed by scope
+  (`all` today) and ability id, so the clergy rebuild plan can add rank-scoped
+  rows (its PR 4 builds on this PR 1).
 - **Gods still see use.** Free uses are not prompted but are listed for the
   god (Divine Patron > Recent uses) and logged for staff.
 - **Taboo powers** are not god-given and never prompt; a god's lever over
@@ -306,15 +309,20 @@ killing stays as allowed as it is today, taboo only rewards some kinds of it.
 
 ## Data, travel and globals
 
-All taboo state is plain text and numbers on the character, so region travel
-carries it, and the farming ledger lives with the account.
+All taboo state is plain text and numbers on the character, and the farming
+ledger lives with the account. Region travel does not carry any divine state
+today: the character payload in `region_travel.dm` has no divine or apostate
+fields (`region_travel_generic.dm` carries items only). The clergy rebuild
+plan's PR 1 adds "faith" and "divine" payload blocks with validators; the
+`taboo_*` fields and `divine_ask` go in that divine block.
 
 - **On the human (saved, travels):** `taboo_acts` (act id to count),
   `taboo_nodes` (accepted node ids), `taboo_refused`, `taboo_titles`,
   `taboo_stain`, `taboo_ruin` (ruin id to expiry), `taboo_hoard`,
-  `taboo_last_threshold_at`. Lists of text and numbers only, which
-  `region_travel_generic.dm` already carries; the travel round-trip probe
-  (`tests/travel_roundtrip`) gets a human check for them.
+  `taboo_last_threshold_at`. Lists of text and numbers only, carried in the
+  divine payload block with a validator; the travel round-trip probe
+  (`tests/travel_roundtrip`) gets a human check for them. Taboo PRs that add
+  saved fields wait for that divine block, or add it if they land first.
 - **Death.** Taboo dies with the character, like the magic skill
   (death_legacy.dm skips magic). The account ledger stays.
 - **On the account:** a taboo ledger through account_files.dm
