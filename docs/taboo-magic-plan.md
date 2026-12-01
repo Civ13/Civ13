@@ -165,7 +165,7 @@ the god's behalf.
 Taboo powers sit outside the gods: they need no Grant click, which is what
 makes them forbidden, but gods see who walks the paths and can answer it.
 
-- **Faith stance per god.** Divine Patron > Set customs gains a taboo line:
+- **Faith stance per god.** Divine Patron > Taboo stances:
   each god marks each path *forbidden* (default), *tolerated* or *sanctioned*.
   Tolerated halves that path's Stain and drops the per-threshold alert;
   sanctioned also counts that path's acts as devotion at the god's altars.
@@ -374,9 +374,14 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    burning the written word (Stolen Fire powers), breaking a sworn deed (law
    tie-ins) and robbing a repository (the clergy plan's drawing from other
    repositories, counted only when the drawer's god forbids the draw).
-5. **Thresholds and titles.** Offer on waking, Accept / Refuse / Not yet, magic
-   gates and waits, god alerts, faith stance per god in Set customs, title
-   names and passives.
+5. **Thresholds and titles.** A quiet word on waking (never a prompt in the
+   life tick); Beseech > Look inward offers each ready threshold (Take it /
+   Not now, refused ones stay on offer there); magic gates and waits; god
+   alerts; threshold titles and sealed-journal lines; held titles revealed on
+   taking a god; faith stance per god in its own Divine Patron > Taboo stances
+   page (`data/taboo_stances.json`); the `taboo_threshold_accepted()` hook for
+   the clergy plan (`code/modules/divine/taboo_thresholds.dm`). Deed-title
+   passives land with the powers they boost (PRs 6 and 7).
 6. **Powers: Severed Thread, Open Grave, Gnawing Hunger.** Verbs, body costs,
    Ruin.
 7. **Powers: Broken Vow, Stolen Fire.** Including Siphon and the Hoard.
