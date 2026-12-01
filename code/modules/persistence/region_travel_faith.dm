@@ -1,6 +1,7 @@
 // A character's religion and everything a god gave them travel between
 // regions: the faith, clergy rank and title; the patron god, taught
-// invocations, which of them need approval, and the day's spent slot; apostate state; attunement and
+// invocations, which of them need approval, and the day's spent slot; apostate state; taboo acts,
+// titles and Stain; attunement and
 // communion rests; a god-granted true form. Cleaned on both sides: an entry
 // the destination does not know is dropped, never the character.
 //
@@ -148,6 +149,10 @@
 		.["gathers_since"] = region_travel_faith_time(D["gathers_since"])
 	if (isnum(D["communed_at"]) && D["communed_at"] > 0)
 		.["communed_at"] = region_travel_faith_time(D["communed_at"])
+	// Taboo acts, titles and Stain (taboo_core.dm).
+	var/list/taboo = taboo_travel_clean(D["taboo"])
+	if (taboo)
+		.["taboo"] = taboo
 	// A god-granted true form (heteromorph.dm).
 	var/datum/heteromorph/K = heteromorph_kind(D["form"])
 	if (K)
@@ -258,7 +263,7 @@
 		"apostate_of" = arcane_apostate_of, "apostate_at" = arcane_apostate_at, "apostate_uses" = arcane_apostate_uses, "apostate_fades" = arcane_apostate_fades,
 		"gathers" = arcane_gathers_spent, "gathers_since" = arcane_gathers_since, "communed_at" = arcane_communed_at,
 		"form" = heteromorph_id, "form_colour" = heteromorph_colour, "form_by" = heteromorph_granted_by, "form_cooldown" = heteromorph_cooldown_until,
-		"elsewhere" = region_travel_divine_lands())
+		"elsewhere" = region_travel_divine_lands(), "taboo" = taboo_travel())
 	if (divine_slot_spent)
 		D["spent"] = 1
 	if (arcane_renounced)
@@ -302,6 +307,7 @@
 		magic_tie_id = D["tie_id"]
 	if (D["elsewhere"])
 		magic_elsewhere = D["elsewhere"]
+	taboo_travel_restore(D["taboo"]) // taboo_core.dm
 	region_travel_divine_take_back()
 	divine_refresh_verbs() // covenant.dm
 
