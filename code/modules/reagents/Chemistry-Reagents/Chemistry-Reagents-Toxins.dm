@@ -69,19 +69,22 @@
 //	T.assume_gas("plasma", volume, T20C)
 	remove_self(volume)
 
-/datum/reagent/toxin/cyanide //Fast and Lethal
+// Lethal, but a lethal dose still takes a couple of minutes, so there is time
+// for sodium thiosulfate or the stomach to be emptied (poisons plan).
+/datum/reagent/toxin/cyanide
 	name = "Cyanide"
 	id = "cyanide"
 	description = "A highly toxic chemical."
+	taste_description = "bitter almonds"
 	taste_mult = 0.6
 	reagent_state = LIQUID
 	color = "#CF3600"
-	strength = 17
-	metabolism = REM * 1
+	strength = 12
+	metabolism = REM * 0.25
 
 /datum/reagent/toxin/cyanide/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	..()
-	M.adjustOxyLoss(20 * removed)
+	M.adjustOxyLoss(16 * removed)
 	M.sleeping += 0
 
 /datum/reagent/toxin/batrachotoxin
@@ -91,12 +94,12 @@
 	taste_mult = 0.6
 	reagent_state = LIQUID
 	color = "#CF3600"
-	strength = 25
-	metabolism = REM * 1
+	strength = 20
+	metabolism = REM * 0.25 // a full arrow vial now kills over minutes, not seconds
 
 /datum/reagent/toxin/batrachotoxin/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	..()
-	M.adjustBrainLoss(6.5 * removed)
+	M.adjustBrainLoss(2 * removed)
 
 /datum/reagent/toxin/food_poisoning
 	name = "Food Poisoning"

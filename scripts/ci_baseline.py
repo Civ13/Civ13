@@ -1989,7 +1989,8 @@ SUITES = {
             'code/game/objects/structures/key_doors/fitted_locks.dm', 'code/modules/1713/forensics.dm',
             'code/game/mob/groups/faction_death.dm', 'code/game/mob/living/carbon/human/death.dm',
             'code/modules/research_tree/death_legacy.dm', 'code/game/mob/living/carbon/human/resuscitation.dm',
-            'code/modules/persistence/region_travel_condition.dm', 'code/game/mob/groups/faction_treaties.dm')},
+            'code/modules/persistence/region_travel_condition.dm', 'code/game/mob/groups/faction_treaties.dm',
+            'code/game/mob/groups/faction_appeals.dm')},
     # Faction offices, powers and elections (the native probe is tests/faction_offices/probe.dm).
     'faction_offices': {'files': ('tests/faction_offices/test_source.py',),
         'paths': ('tests/faction_offices/',), 'shared_paths': (
@@ -3443,6 +3444,9 @@ SUITES = {
                   'code/modules/research_tree/book_interface.dm', 'code/modules/research_tree/book_research.dm', 'code/modules/research_tree/era_loss.dm',
                   'code/modules/research_tree/scholar_tools.dm', 'code/modules/research_tree/trade_learning.dm',
                   'code/modules/research_tree/_research_tree_defines.dm')},
+    'poisons': {'files': ('tests/poisons/test_poisons.py',),
+        'paths': ('tests/poisons/', 'code/modules/reagents/poisons.dm', 'icons/farming/poison_plants.dmi',
+                  'tests/sprites/create_poison_plants.py')},
     'wild_herbs': {'files': ('tests/wild_herbs/test_wild_herbs.py',),
         'paths': ('tests/wild_herbs/', 'code/modules/ecology/wild_herbs.dm', 'icons/farming/humanity_wild_herbs.dmi',
                   'icons/obj/food/food.dmi')},

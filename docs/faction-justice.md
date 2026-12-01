@@ -208,6 +208,26 @@ Every effect holds only where the court binds (`justice_courts_at()`), never a w
   courts honour each other's warrants (take into custody), exiles (on their land and at their
   doors) and civil judgments (distraint on their land).
 
+## Appeals and staff oversight (`code/game/mob/groups/faction_appeals.dm`, `code/modules/admin/courts_admin.dm`)
+
+- **Appeal a ruling** (Court Summons): either side of a guilty or liable ruling, once, within 24
+  real hours, from anywhere. The nation's court hears it when the faction is in a nation (Faction
+  Justice > Hear appeals; not the judge who ruled); otherwise staff do. An appeal nobody decides
+  in 3 days stands upheld.
+- While an appeal is pending, the ruling's exile, outlawry and bounty, court mark, keep-off
+  order, distraint and death warrant wait. Fines and damages stay owed.
+- **Overturn** undoes the ruling: owed silver is struck and silver already paid is held for the
+  convict at the strongbox; exile, outlawry, mark, keep-off order, judgment and death sentence
+  end; custody under it is released. A brand stays on the body. Confiscated goods wait in the
+  evidence locker for the court to return. **Reduce** lowers a fine, damages or exile days.
+- **Admin > Courts:** rulings of the last 7 days with their appeals, decide an appeal, void or
+  reduce any ruling (with a reason on the court record), freeze a court for up to 30 days (it
+  keeps its records but holds no hearings, signs no warrants, writes no laws, sends no signals,
+  and its binding effects wait), lift a player's judicial immunity for proven corruption (every
+  character of that player), set law allowances and the death mark window.
+- Staff are pinged on death sentences and their service, custody held past its term, appeals,
+  and a court ruling against more than 5 accounts from outside it in a real day.
+
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
 someone else.

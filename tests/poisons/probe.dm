@@ -1,0 +1,192 @@
+// Native poisons probe, included by tests/ecology_spawning/run_linux.py, never
+// by the game DME. It drives code/modules/reagents/poisons.dm and the
+// rebalanced cyanide, frog poison and arsenic.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/poison_probe/New()
+	map = src
+/obj/map_metadata/poison_probe/is_node_done(faction, node_id)
+	return TRUE
+/mob/living/human/poison_probe/New()
+	icon_update = FALSE // skip body overlays when held items change
+	species = all_species["Human"]
+	if (!species)
+		species = new /datum/species/human
+	body_build = new /datum/body_build
+	stat = CONSCIOUS
+	return
+var/poison_failures = 0
+var/poison_runtime_error = FALSE
+/proc/poison_check(condition, label)
+	if (!condition)
+		poison_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	poison_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		if (!all_species.len)
+			makeDatumRefLists()
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+		if (!research_nodes.len)
+			build_research_tree()
+		new /obj/map_metadata/poison_probe
+		season = "SUMMER"
+		var/area/A = get_area(locate(1, 1, 1))
+		A.location = AREA_OUTSIDE
+		A.climate = "temperate"
+		A.weather = WEATHER_NONE
+		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+		poison_dose_checks()
+		poison_curare_checks()
+		poison_route_checks()
+		poison_steep_checks()
+		poison_plant_checks()
+	catch(var/exception/e)
+		poison_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = poison_failures, "runtime_error" = poison_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+// Toxin and suffocation damage. The probe body has no brain organ, so brain
+// damage (frog poison's small extra) is left out.
+/proc/poison_damage(mob/living/human/H)
+	return H.toxloss + H.oxyloss
+
+// Metabolises dose units of id straight into the blood, one life tick at a
+// time, and returns the ticks until 200 damage (dead), or 0 if it never kills.
+/proc/poison_ticks_to_kill(id, dose)
+	var/mob/living/human/poison_probe/H = new(locate(2, 2, 1))
+	var/path = null
+	for (var/candidate in subtypesof(/datum/reagent))
+		var/datum/reagent/C = candidate
+		if (initial(C.id) == id)
+			path = candidate
+			break
+	var/datum/reagent/R = new path
+	R.volume = dose
+	. = 0
+	var/ticks = 0
+	while (R.volume > 0 && ticks < 5000)
+		ticks++
+		var/removed = min(R.metabolism, R.volume)
+		R.affect_blood(H, null, removed)
+		R.volume -= removed
+		if (poison_damage(H) >= 200)
+			. = ticks
+			break
+	qdel(R)
+	qdel(H)
+
+/proc/poison_dose_checks()
+	// Life ticks are about a second; a lethal dose must take two minutes or more.
+	for (var/id in list("cyanide", "batrachotoxin", "arsenic", "hemlock", "aconite", "strychnine", "snake_venom"))
+		var/ticks = poison_ticks_to_kill(id, 15)
+		poison_check(ticks == 0 || ticks >= 120, "15 units of [id] never kill in under two minutes ([ticks] ticks)")
+	poison_check(poison_ticks_to_kill("cyanide", 15) > 0, "15 units of cyanide is still lethal")
+	poison_check(poison_ticks_to_kill("batrachotoxin", 15) > 0, "a full vial of frog poison is still lethal")
+	poison_check(!poison_ticks_to_kill("cyanide", 3), "a 3 unit coating dose of cyanide is not lethal alone")
+	poison_check(!poison_ticks_to_kill("curare", 15), "curare alone does not kill")
+
+/proc/poison_curare_checks()
+	var/mob/living/human/poison_probe/H = new(locate(3, 3, 1))
+	var/datum/reagent/toxin/curare/C = new
+	C.volume = 5
+	C.affect_blood(H, null, C.metabolism)
+	poison_check(H.weakened > 0 && H.weakened <= 60, "curare fells the victim for a capped time ([H.weakened])")
+	var/resist = H.curare_resist_until
+	poison_check(resist >= H.curare_weaken_until + 1200, "two minutes of resistance follow the collapse")
+	H.weakened = 0
+	H.curare_weaken_until = 0
+	C.affect_blood(H, null, C.metabolism)
+	poison_check(H.weakened == 0, "a second dose during the resistance does not fell again")
+	C.volume = 50
+	H.curare_resist_until = 0
+	C.affect_blood(H, null, C.metabolism)
+	poison_check(H.weakened <= 60, "even a huge dose is capped at 60 ticks ([H.weakened])")
+	qdel(C)
+	qdel(H)
+
+/proc/poison_route_checks()
+	var/mob/living/human/poison_probe/H = new(locate(4, 4, 1))
+	var/datum/reagent/toxin/curare/C = new
+	C.volume = 10
+	C.affect_ingest(H, null, 1)
+	poison_check(H.weakened == 0 && !H.getToxLoss(), "swallowed curare does nothing")
+	var/datum/reagent/toxin/snake_venom/V = new
+	V.volume = 10
+	V.affect_ingest(H, null, 1)
+	poison_check(!H.getToxLoss(), "swallowed venom does nothing")
+	V.affect_blood(H, null, 1)
+	poison_check(H.getToxLoss() > 0, "venom in the blood poisons")
+	for (var/id in list("hemlock", "aconite", "nightshade", "foxglove", "curare", "snake_venom", "lead_acetate", "strychnine", "rat_poison"))
+		var/datum/reagent/R = chemical_reagents_list[id]
+		poison_check(R && medicine_is_poison(R), "[id] is a poison that tests name")
+	qdel(C)
+	qdel(V)
+	qdel(H)
+
+/proc/poison_steep_checks()
+	var/turf/stand = locate(10, 10, 1)
+	var/mob/living/human/poison_probe/H = new(stand)
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(11, 10, 1))
+	B.reagents.add_reagent("water", 20)
+	var/obj/item/stack/medical/wild_herb/poison/hemlock/P = new(null, 2)
+	P.loc = H
+	poison_check(!P.steep(B, H) && P.amount == 2 && !B.reagents.has_reagent("hemlock"), "an unverified account cannot steep a poison")
+	approved_list_ready = TRUE
+	approved_list = list("poisonprobe")
+	H.ckey = "poisonprobe"
+	poison_check(account_verified(H.ckey), "the probe account is verified")
+	poison_check(P.steep(B, H) && P.amount == 1 && B.reagents.get_reagent_amount("hemlock") == 5, "a verified account steeps 5 units of hemlock")
+	var/obj/item/stack/medical/wild_herb/poison/strychnos/S = new(null, 2)
+	S.loc = H
+	var/obj/item/weapon/reagent_containers/glass/beaker/W = new(locate(11, 10, 1))
+	W.reagents.add_reagent("water", 20)
+	poison_check(S.steep(W, H) && W.reagents.get_reagent_amount("curare") == 5, "strychnos bark in water gives curare")
+	var/obj/item/weapon/reagent_containers/glass/beaker/E = new(locate(11, 10, 1))
+	E.reagents.add_reagent("ethanol", 20)
+	poison_check(S.steep_strychnine(E, H) && E.reagents.get_reagent_amount("strychnine") == 5 && E.reagents.get_reagent_amount("ethanol") == 15, "strychnos bark in spirits gives strychnine")
+	approved_list = list()
+	H.ckey = null
+	qdel(B)
+	qdel(W)
+	qdel(E)
+	qdel(H)
+
+/proc/poison_plant_checks()
+	poison_check(wild_herb_types_for("temperate").len == 10 && wild_herb_types_for("semiarid").len == 4 && wild_herb_types_for("jungle").len == 1, "poison plants join the herbs of their climates")
+	var/temperate_poison = 0
+	for (var/i = 1, i <= 400, i++)
+		var/path = wild_herb_pick(wild_herb_types_for("temperate"))
+		if (ispath(path, /obj/structure/wild/flowers/wild_herb/poison))
+			temperate_poison++
+	poison_check(temperate_poison > 40 && temperate_poison < 160, "poison plants are rarer than medicinal herbs ([temperate_poison] of 400)")
+	var/obj/structure/wild/flowers/wild_herb/poison/strychnos/V = new(locate(20, 20, 1))
+	poison_check(V.icon == 'icons/farming/poison_plants.dmi' && V.sprig_type == /obj/item/stack/medical/wild_herb/poison/strychnos, "the strychnos vine gives strychnos bark")
+	qdel(V)
+
+// The probe body only measures damage; it never dies or draws a HUD.
+/mob/living/human/poison_probe/death(gibbed)
+	return
+/mob/living/human/poison_probe/handle_hud_list()
+	return

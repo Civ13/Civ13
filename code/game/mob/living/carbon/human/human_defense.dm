@@ -161,6 +161,8 @@ bullet_act
 	if (round_facts && P.firer && ishuman(P.firer))
 		round_facts.record_hit(src, P.firer, P.firedfrom ? P.firedfrom.name : null)
 	if (P.firer != src && ishuman(P.firer) && P.damage > 0)
+		justice_magic_check(P.firer, "harm", src, FALSE) // faction_magic_law.dm
+		justice_magic_struck(P.firer, src)
 		justice_crime_signal(P.firer, "harm", src) // faction_witness.dm
 	if (P.firer && ishuman(P.firer))
 		if (map.ID == MAP_THE_ART_OF_THE_DEAL)// To be optimized in the future
@@ -591,6 +593,9 @@ bullet_act
 /mob/living/human/hit_with_weapon(obj/item/I, mob/living/user, var/effective_force, var/hit_zone)
 	effective_force *= death_weakness_scale(user, src)
 	if (user != src && effective_force > 0)
+		if (justice_magic_check(user, "harm", src)) // faction_magic_law.dm
+			return
+		justice_magic_struck(user, src)
 		justice_crime_signal(user, "harm", src) // faction_witness.dm
 	var/obj/item/organ/external/affecting = get_organ(hit_zone)
 	if (!affecting)
