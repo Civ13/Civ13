@@ -401,7 +401,8 @@
 	C.remaining--
 	// Existing constructors receive an explicit single unit for stacks.
 	if (ispath(output, /obj/item/stack))
-		new output(T, 1)
+		var/obj/item/stack/found = new output(T, 1)
+		crop_land_landrace(found) // seed of this land's own strain (crop_genetics.dm)
 	else
 		new output(T)
 	return output

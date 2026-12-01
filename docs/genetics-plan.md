@@ -73,17 +73,15 @@ traits 0 and behaves exactly as today.
 | Hardiness | less water use (-8% per point) and, at 4+, one extra season the crop will grow in | growth step |
 | Resistance | 15% per point that mice pass the ripe crop by; blight resistance (phase 3) | pest bite, blight roll |
 
-Stored as two vars on the seed stack, plant and hydroponics tray: `strain_name`
-(text, null for landrace) and `genes` (a compact text such as `"Y2V1H0R1"`, so
-saves stay small and readable). Optional flags for engineered traits (phase 5)
-are appended to the same text (`"Y3V1H2R2+bt+ht"`).
+Built as plain saved vars on the seed stack, crop and hydroponics tray:
+`strain_name`, `strain_named` and `gene_yield`, `gene_vigour`,
+`gene_hardiness`, `gene_resistance` (`code/modules/1713/crop_genetics.dm`).
+Engineered traits (phase 6) add their own flags.
 
-**Stacks.** Two seed stacks merge only when crop type, strain name and genes
-match. This needs one hook, `/obj/item/stack/proc/merge_blocked(obj/item/stack/S)`,
-returning FALSE on the base type, called from `merge()` and `Crossed()` in
-`stack.dm` and from the existing stack-matching in `spawn_crop_stack()`, with
-the seed override in `farming.dm`. Hopper machines that merge produce are
-unaffected because produce carries no strain.
+**Stacks.** Two seed stacks merge only when crop type, strain name and every
+trait match. Built on the existing `stack_compatible()` hook (which `merge()`
+and `transfer_to()` already check); a split stack copies the strain to the new
+half.
 
 **Reading a strain.** Examine follows the crop-diagnostics skill steps: below
 1.3 farming you see only the name; at 1.6 a word per trait ("poor", "good",
@@ -141,9 +139,9 @@ herd built over generations is genuinely the keeper's work.
   Andean potato with Hardiness, Mediterranean olive with Yield). The table is a
   proc keyed on `map.ID`, not a global list.
 - This makes crossing between lands worth a trip, and gives sea trade a cargo.
-- **Seed jar** (reuses a jar sprite): stores up to 10 seed stacks of different
-  strains, labelled, so a granary can keep a library. Optional **seed vault**
-  building for factions later, if Val wants it.
+- **Seed library:** the existing fired clay storage jar
+  (`stone_age_storage.dm`) already holds seed, so no new jar is added. A
+  faction seed vault can follow later if Val wants it.
 
 ### Phase 3 - Mendel, crosses and blight (era 4)
 

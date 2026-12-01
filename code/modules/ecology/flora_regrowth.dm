@@ -128,6 +128,7 @@ var/global/list/regrowing_stump_list = list()
 	name = "wild [plant] plant"
 	desc = "A wild [plant] plant, ready to harvest with a knife, scythe or hatchet."
 	wild_plant_list |= src
+	crop_land_landrace(src) // this land's own strain (crop_genetics.dm)
 
 /obj/structure/farming/plant/after_load()
 	. = ..()

@@ -1,4 +1,5 @@
-// Crop genetics (docs/genetics-plan.md), phase 1: seed selection.
+// Crop genetics (docs/genetics-plan.md): seed selection (phase 1) and the
+// landraces of the lands (phase 2).
 //
 // A seed stack, the crop grown from it and a hydroponics tray may carry a
 // strain: a name and four traits from 0 to 5. Seed with no strain is a
@@ -21,6 +22,11 @@
 // Selection alone raises a trait to 2, or to 3 with Advanced Agriculture.
 // The first improvement names the strain after the farmer; a pen can rename a
 // strain's seed once.
+//
+// Landraces: on each Earth land, seed found wild (foraging, a bush) and the
+// wild crops that grow there carry that land's own strain, named for the land
+// with one trait at 1. Gaia and the older maps have none, so a farmer who wants
+// a hardier wheat or a tougher potato has to bring the seed home.
 
 #define CROP_GENE_MAX 5
 #define CROP_SELECTION_CAP 2
@@ -215,6 +221,39 @@
 		. += "Bred for [jointext(parts, ", ")] (of [CROP_GENE_MAX])."
 	else if (parts.len)
 		. += "It looks bred for [jointext(parts, ", ")]."
+
+// ---- landraces of the lands -----------------------------------------------------
+
+// map.ID -> list(name prefix, trait). A proc, not a global list.
+/proc/crop_land_landrace_table()
+	return list(
+		MAP_NOMADS_EARTH_EUROPE = list("European", "yield"),
+		MAP_NOMADS_EARTH_MEDITERRANEAN = list("Mediterranean", "hardiness"),
+		MAP_NOMADS_EARTH_AFRICA = list("African", "resistance"),
+		MAP_NOMADS_EARTH_ASIA = list("Asian", "vigour"),
+		MAP_NOMADS_EARTH_OCEANIA = list("Oceanian", "resistance"),
+		MAP_NOMADS_EARTH_GREENLAND = list("Greenland", "hardiness"),
+		MAP_NOMADS_EARTH_ANTARCTICA = list("Antarctic", "hardiness"),
+		MAP_NOMADS_AMERICAS_NORTH = list("North American", "vigour"),
+		MAP_NOMADS_AMERICAS_SOUTH = list("Andean", "yield"),
+	)
+
+// Gives D (wild seed or a wild crop) this land's landrace if it has no strain.
+/proc/crop_land_landrace(datum/D)
+	if (!D || !map || !(istype(D, /obj/item/stack/farming/seeds) || istype(D, /obj/structure/farming/plant)))
+		return FALSE
+	var/list/entry = crop_land_landrace_table()[map.ID]
+	if (!entry || D.vars["strain_name"] || crop_gene_total(D))
+		return FALSE
+	var/cropname = D.vars["plant"]
+	if (!cropname || istype(D, /obj/item/stack/farming/seeds/herbs) || istype(D, /obj/structure/farming/plant/herbs))
+		return FALSE
+	D.vars["strain_name"] = "[entry[1]] [cropname]"
+	D.vars[crop_gene_traits()[entry[2]]] = 1
+	if (istype(D, /obj/item/stack/farming/seeds))
+		var/obj/item/stack/farming/seeds/S = D
+		S.update_strain_name()
+	return TRUE
 
 // ---- seeds -------------------------------------------------------------------
 
