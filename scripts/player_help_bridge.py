@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '9b392a9de80cdd3fc9080efb5692694cf57ca874'
+WIKI_REVIEWED_REVISION = '8d43d56d02125be85d33278df01576a399054903'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -196,7 +196,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
-    'guides/Guide_to_Factions.md': ('49396e9eac47911fd13fd425f0b00068cb54d8e92cd57164cf1cc3fd6c8f311c', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
+    'guides/Guide_to_Factions.md': ('17607a3e294e65f3b023070d5b21b95e8069a7db08d3b7622c20575afdf7f722', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
