@@ -86,7 +86,7 @@ CONTEXT = {  # style sheet -> neighbouring icons shown in the preview
 def draw(sheet_name, dmi, state):
     spec = SHEETS[sheet_name]
     # The stage colours must be ones the sheet's own hunger icon already has.
-    have = set(dmi.get_state(SOURCE[state]).get_frame(0).convert('RGBA').get_flattened_data())
+    have = set(colour for _, colour in dmi.get_state(SOURCE[state]).get_frame(0).convert('RGBA').getcolors(1 << 16) or ())
     for tone in TONES[state].values():
         assert tone + (255,) in have, (sheet_name, state, tone)
     im = dmi.get_state(spec['frame']).get_frame(0).convert('RGBA').copy()
