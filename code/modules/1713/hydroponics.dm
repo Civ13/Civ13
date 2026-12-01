@@ -264,10 +264,14 @@
 	clear_crop()
 	var/seed_path = text2path("/obj/item/stack/farming/seeds/[harvested]")
 	var/produce_path = text2path("/obj/item/weapon/reagent_containers/food/snacks/grown/[harvested]")
+	// The seed keeps the tray crop's strain, after seed selection (crop_genetics.dm).
+	var/bred_yield = gene_yield
+	crop_genetics_harvest(user, harvested)
 	if (seed_path)
-		new seed_path(T, 2)
+		crop_spawn_seeds(seed_path, T, 2, src)
+	crop_genes_clear(src)
 	if (isnull(produce_count))
-		produce_count = rand(1, 3)
+		produce_count = rand(1, 3) + crop_gene_bonus_unit(bred_yield)
 	if (produce_path)
 		for (var/i = 1, i <= produce_count, i++)
 			new produce_path(T)
@@ -286,7 +290,9 @@
 		to_chat(user, SPAN_WARNING("Fasten \the [src] with a wrench first."))
 		return FALSE
 	var/planted = S.plant
+	crop_genes_copy(S, src) // the seed's strain (crop_genetics.dm)
 	if (!S.use(1))
+		crop_genes_clear(src)
 		return FALSE
 	crop = planted
 	stage = 1

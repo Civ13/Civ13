@@ -1999,6 +1999,11 @@ SUITES = {
             'code/modules/1713/siege/portcullis_runs.dm', 'code/game/objects/controls.dm',
             'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/siege_tower.dmi',
             'tests/sprites/create_siege_engines.py')},
+    # Crop genetics, seed selection: source contracts (native probe tests/crop_genetics/probe.dm).
+    'crop_genetics': {'files': ('tests/crop_genetics/test_source.py',),
+        'paths': ('tests/crop_genetics/',), 'shared_paths': (
+            'code/modules/1713/crop_genetics.dm', 'code/game/objects/farming.dm', 'code/modules/1713/hydroponics.dm',
+            'code/modules/ecology/mouse_nests.dm', 'code/modules/1713/farm_machinery.dm')},
     # Horse breaking, breeding and shoeing: source contracts (native probe tests/horse_breeding/probe.dm).
     'horse_breeding': {'files': ('tests/horse_breeding/test_source.py',),
         'paths': ('tests/horse_breeding/',), 'shared_paths': (

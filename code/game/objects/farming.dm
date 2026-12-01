@@ -1042,10 +1042,13 @@
 
 /obj/item/stack/farming/seeds/proc/spawn_plant(turf/loc_to_plant)
 	var/plantpath = "/obj/structure/farming/plant/[plant]"
+	var/obj/structure/farming/plant/P
 	if (isturf(loc_to_plant))
-		new plantpath(loc_to_plant)
+		P = new plantpath(loc_to_plant)
 	else
-		new plantpath(loc)
+		P = new plantpath(loc)
+	sow_genes(P) // the seed's strain (crop_genetics.dm)
+	return P
 
 // Ordinary crops retain their existing planting admission.
 /obj/item/stack/farming/seeds/proc/planting_error(turf/T)
@@ -1072,7 +1075,8 @@
 	if (istype(src, /obj/structure/farming/plant/herbs))
 		return
 	var/seedpath = "/obj/item/stack/farming/seeds/[plant]"
-	new seedpath(loc, harvest_skill_amount(2, bonus))
+	// The seed keeps this crop's strain (crop_genetics.dm).
+	crop_spawn_seeds(text2path(seedpath), loc, harvest_skill_amount(2, bonus), src)
 
 /obj/structure/farming/plant/proc/spawn_produce(bonus = 0)
 	var/fruitpath
@@ -1216,8 +1220,11 @@
 		else if (readyHarvest()) // harvest
 			// A skilled farmer saves more seed and gathers more crop.
 			var/bonus = harvest_skill_user_bonus(user, "farming")
+			// Seed selection and bred yield (crop_genetics.dm).
+			crop_genetics_harvest(user, bonus)
 			spawn_seeds(bonus)
 			spawn_produce(bonus)
+			crop_gene_extra_yield()
 			to_chat(user, SPAN_NOTICE("You [harvest_verb] the [name]."))
 			// Book research: Soil Science feeds the plot; a harvest is field work.
 			soil_node_return(user, get_turf(src))
@@ -1238,7 +1245,7 @@
 		D.soil_nutrition = D.min_soil_nutrition // Cap soil nutrition at mininum possible
 	if (!D.soil_recovery_index)
 		D.soil_recovery_schedule() // Depleted soil joins the shared recovery registry
-	src.plant_nutrition = D.soil_nutrition
+	src.plant_nutrition = crop_gene_nutrition(D.soil_nutrition) // bred vigour (crop_genetics.dm)
 
 // Helper function to set plant to dead
 /obj/structure/farming/plant/proc/set_dead(type = "dead")
@@ -1287,6 +1294,7 @@
 			return
 
 	// Decrease water level based on climate and heat wave
+	var/water_before = water
 	var/climate = A.climate
 	if (!(climate in list("desert", "savanna", "semiarid")))
 		water -= 15
@@ -1294,6 +1302,7 @@
 		water -= 25
 	if (weather_heat_at(src))
 		water -= 10
+	water += crop_gene_water_saved(water_before - water) // bred hardiness (crop_genetics.dm)
 
 	// Set plant to dead if water level is too low
 	if (water <= 0)
@@ -1333,6 +1342,7 @@
 		messages += "The plant is well nourished and may give extra crops."
 	if (pest_proof)
 		messages += "It has been sprayed against pests."
+	messages += crop_strain_lines(src, farming_skill)
 	return messages
 
 /obj/structure/farming/plant/examine(mob/user)

@@ -1,0 +1,195 @@
+// Native probe for crop genetics (code/modules/1713/crop_genetics.dm).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/crop_genetics/probe.dm
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 8
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/cg_probe/New()
+	return
+/obj/structure/farming/plant/potato/cg_probe/New()
+	return
+
+var/cg_failures = 0
+var/cg_runtime_error = FALSE
+/proc/cg_check(condition, label)
+	if (!condition)
+		cg_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	cg_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		map = new /obj/map_metadata/cg_probe
+		cg_stack_checks()
+		cg_harvest_checks()
+		cg_selection_checks()
+		cg_trait_checks()
+		cg_tray_checks()
+		cg_save_checks()
+	catch(var/exception/e)
+		cg_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = cg_failures, "runtime_error" = cg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/cg_clear(turf/T)
+	for (var/atom/movable/A in T)
+		qdel(A)
+
+/proc/cg_seed_piles(turf/T)
+	. = list()
+	for (var/obj/item/stack/farming/seeds/S in T)
+		if (!QDELETED(S))
+			. += S
+
+/proc/cg_stack_checks()
+	var/turf/T = locate(2, 2, 1)
+	var/obj/item/stack/farming/seeds/potato/plain = new(T, 5, FALSE)
+	cg_check(crop_gene_total(plain) == 0 && !plain.strain_name && plain.name == initial(plain.name), "plain seed is an unnamed landrace")
+	var/obj/item/stack/farming/seeds/potato/bred = new(T, 3, FALSE)
+	bred.strain_name = "Ada's potato"
+	bred.gene_yield = 2
+	bred.update_strain_name()
+	cg_check(findtext(bred.name, "Ada's potato"), "a strain's seed carries its name ([bred.name])")
+	cg_check(!plain.stack_compatible(bred) && !bred.stack_compatible(plain), "a strain and a landrace are not compatible")
+	cg_check(!bred.merge(plain) && plain.amount == 5 && bred.amount == 3, "a strain never merges into landrace seed")
+	var/obj/item/stack/farming/seeds/potato/half = bred.split(1)
+	cg_check(half && crop_genes_same(half, bred) && half.amount == 1 && bred.amount == 2, "a split stack keeps its strain")
+	cg_check(half.stack_compatible(bred) && half.merge(bred) && bred.amount == 3, "seed of one strain merges")
+	var/obj/item/stack/farming/seeds/potato/other = new(T, 1, FALSE)
+	crop_genes_copy(bred, other)
+	other.gene_vigour = 1
+	cg_check(!other.stack_compatible(bred), "different traits do not merge")
+	var/obj/item/stack/farming/seeds/potato/arrival = new(T, 1)
+	cg_check(!QDELETED(arrival) || plain.amount == 6, "a new plain stack still joins plain seed on its tile")
+	cg_check(bred.amount == 3, "a new plain stack leaves the strain pile alone")
+	cg_clear(T)
+
+/proc/cg_harvest_checks()
+	var/turf/T = locate(4, 2, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	var/obj/item/stack/farming/seeds/potato/seed = new(T, 2, FALSE)
+	seed.strain_name = "Ada's potato"
+	seed.gene_yield = 1
+	seed.gene_resistance = 2
+	seed.sow_genes(P)
+	cg_check(crop_genes_same(P, seed), "sowing copies the seed's strain into the crop")
+	qdel(seed)
+	var/obj/item/stack/farming/seeds/potato/landrace = new(T, 4, FALSE)
+	P.spawn_seeds(0)
+	var/list/piles = cg_seed_piles(T)
+	var/found_strain = FALSE
+	for (var/obj/item/stack/farming/seeds/S in piles)
+		if (S != landrace && crop_genes_same(S, P))
+			found_strain = TRUE
+	cg_check(found_strain && landrace.amount == 4, "harvest seed keeps the crop's strain and stays off the landrace pile")
+	P.spawn_seeds(0)
+	var/list/strain_piles = list()
+	for (var/obj/item/stack/farming/seeds/S in cg_seed_piles(T))
+		if (crop_genes_same(S, P))
+			strain_piles += S
+	// Seed piles do not auto-merge (can_stack is off), as before; by hand they do.
+	var/obj/item/stack/farming/seeds/first = strain_piles.len == 2 ? strain_piles[1] : null
+	var/obj/item/stack/farming/seeds/second = strain_piles.len == 2 ? strain_piles[2] : null
+	cg_check(first && second && first.merge(second), "two harvests of one strain merge by hand")
+	cg_clear(T)
+	// Sowing through the farming path copies the strain too.
+	var/obj/item/stack/farming/seeds/potato/sown = new(T, 1, FALSE)
+	sown.strain_name = "Sown"
+	sown.gene_hardiness = 1
+	var/obj/structure/farming/plant/grown = sown.spawn_plant(T)
+	cg_check(istype(grown) && grown.strain_name == "Sown" && grown.gene_hardiness == 1, "spawn_plant gives the crop the seed's strain")
+	cg_clear(T)
+
+/proc/cg_selection_checks()
+	var/turf/T = locate(6, 2, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	var/raised = 0
+	for (var/i = 1 to 400)
+		if (crop_select_seed(P, null, 0, TRUE, FALSE, "potato"))
+			raised++
+	cg_check(raised == 8, "selection raises each trait to the cap of 2 and no further ([raised] raises)")
+	cg_check(P.gene_yield == 2 && P.gene_vigour == 2 && P.gene_hardiness == 2 && P.gene_resistance == 2, "every trait reaches 2 by selection")
+	cg_check(P.strain_name == "Common potato", "the first improvement names the strain ([P.strain_name])")
+	cg_check(crop_gene_raise(P, 3) && crop_gene_total(P) == 9, "a higher cap allows another point")
+	var/before = crop_gene_total(P)
+	var/drifted = 0
+	for (var/i = 1 to 400)
+		if (crop_select_seed(P, null, 0, FALSE, TRUE, "potato"))
+			drifted++
+	cg_check(drifted > 0 && crop_gene_total(P) < before, "a starved crop loses traits ([before] -> [crop_gene_total(P)])")
+	var/obj/structure/farming/plant/potato/cg_probe/Q = new(T)
+	for (var/i = 1 to 200)
+		crop_select_seed(Q, null, 0, FALSE, FALSE, "potato")
+	cg_check(crop_gene_total(Q) == 0 && !Q.strain_name, "an ordinary crop neither gains nor loses")
+	cg_check(crop_selection_cap(null) == 2, "selection without Advanced Agriculture caps at 2")
+	cg_clear(T)
+
+/proc/cg_trait_checks()
+	var/turf/T = locate(8, 2, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	cg_check(P.crop_gene_nutrition(30) == 30, "a landrace reads the soil as it is")
+	cg_check(P.crop_gene_water_saved(25) == 0, "a landrace saves no water")
+	var/resisted = 0
+	for (var/i = 1 to 200)
+		if (P.crop_gene_resists_pests())
+			resisted++
+	cg_check(resisted == 0, "a landrace never resists mice")
+	cg_check(crop_gene_bonus_unit(0) == 0, "no yield trait, no extra crop")
+	P.gene_vigour = 3
+	P.gene_hardiness = 5
+	P.gene_resistance = 5
+	cg_check(P.crop_gene_nutrition(30) == 60, "vigour 3 reads poor soil 30 as 60")
+	cg_check(P.crop_gene_nutrition(140) == P.max_plant_nutrition, "vigour never exceeds the crop's nutrition cap")
+	cg_check(P.crop_gene_water_saved(25) == 10, "hardiness 5 saves 40% of 25 water")
+	for (var/i = 1 to 400)
+		if (P.crop_gene_resists_pests())
+			resisted++
+	cg_check(resisted > 220 && resisted < 380, "resistance 5 turns most mice away ([resisted]/400)")
+	var/extra = 0
+	for (var/i = 1 to 1000)
+		extra += crop_gene_bonus_unit(5)
+	cg_check(extra > 720 && extra < 880, "yield 5 adds a unit about 80% of the time ([extra]/1000)")
+	cg_clear(T)
+
+/proc/cg_tray_checks()
+	var/turf/T = locate(10, 2, 1)
+	var/obj/structure/hydroponics_tray/tray = new(T)
+	tray.anchored = TRUE
+	var/obj/item/stack/farming/seeds/potato/seed = new(T, 2, FALSE)
+	seed.strain_name = "Tray potato"
+	seed.gene_yield = 2
+	cg_check(tray.plant_seed(null, seed), "a tray takes strain seed")
+	cg_check(tray.strain_name == "Tray potato" && tray.gene_yield == 2, "the tray crop keeps the strain")
+	tray.stage = 7
+	cg_check(tray.ready() && tray.harvest(null, 1), "the tray harvests")
+	var/kept = FALSE
+	for (var/obj/item/stack/farming/seeds/potato/S in T)
+		if (S != seed && S.strain_name == "Tray potato" && S.gene_yield >= 2)
+			kept = TRUE
+	cg_check(kept, "tray seed keeps the strain")
+	cg_check(!tray.strain_name && crop_gene_total(tray) == 0, "an empty tray forgets the strain")
+	cg_clear(T)
+
+/proc/cg_save_checks()
+	var/obj/item/stack/farming/seeds/potato/S = new(locate(1, 7, 1), 1, FALSE)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(locate(2, 7, 1))
+	var/obj/structure/hydroponics_tray/tray = new(locate(3, 7, 1))
+	var/saved = issaved(S.strain_name) && issaved(S.strain_named) && issaved(S.gene_yield) && issaved(S.gene_vigour) && issaved(S.gene_hardiness) && issaved(S.gene_resistance)
+	saved = saved && issaved(P.strain_name) && issaved(P.strain_named) && issaved(P.gene_yield) && issaved(P.gene_vigour) && issaved(P.gene_hardiness) && issaved(P.gene_resistance)
+	saved = saved && issaved(tray.strain_name) && issaved(tray.strain_named) && issaved(tray.gene_yield) && issaved(tray.gene_vigour) && issaved(tray.gene_hardiness) && issaved(tray.gene_resistance)
+	cg_check(saved, "strain fields are saved fields on seeds, crops and trays")

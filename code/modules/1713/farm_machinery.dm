@@ -58,6 +58,7 @@
 		before += I
 	P.spawn_seeds(0)
 	P.spawn_produce(0)
+	P.crop_gene_extra_yield()
 	qdel(P)
 	. = list()
 	for (var/obj/item/I in T)
