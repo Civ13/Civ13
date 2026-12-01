@@ -1870,6 +1870,11 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Steam fire engine and fire hydrants (the native probe is tests/fire_engine/probe.dm).
+    'fire_engine': {'files': ('tests/fire_engine/test_source.py',),
+        'paths': ('tests/fire_engine/',), 'shared_paths': (
+            'code/modules/1713/fire_engine.dm', 'code/modules/1713/firefighting_pump.dm',
+            'icons/obj/fire_engine.dmi', 'tests/sprites/create_fire_engine.py')},
     # War rockets (the native probe is tests/war_rockets/probe.dm).
     'war_rockets': {'files': ('tests/war_rockets/test_source.py',),
         'paths': ('tests/war_rockets/',), 'shared_paths': (

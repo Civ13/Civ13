@@ -2578,6 +2578,8 @@ RECIPE: /material/wood/,dugout log,/obj/structure/dugout_log,12,200,1,1,vehicle 
 RECIPE: /material/wood/,paddle,/obj/item/weapon/paddle,2,40,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/wood/,log rollers,/obj/item/boat_rollers,3,40,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/wood/,hand pump fire engine,/obj/structure/fire_pump,20,200,1,1,logistics,20,0,0,8,null
+RECIPE: /material/iron/,steam fire engine,/obj/structure/fire_pump/steam,25,300,1,1,logistics,0,0,0,8,null
+RECIPE: /material/iron/,fire hydrant,/obj/structure/fire_hydrant,8,150,1,1,logistics,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,carriage,/obj/structure/vehicle/carriage,50,180,1,1,vehicle parts,22,0,0,8,null
 RECIPE: /material/steel/,pontoon section,/obj/item/weapon/bridge_span/pontoon,8,120,0,1,vehicle parts,0,0,0,8,null
