@@ -868,7 +868,6 @@
 			stat = "rifle"
 			move_delay = 2
 			fire_delay = 2
-			good_mags = list(/obj/item/ammo_magazine/emptyclip)
 
 			load_delay = 4
 		if ("Revolver")
@@ -888,7 +887,6 @@
 			single_action = FALSE
 			equiptimer -= 1
 			slot_flags = SLOT_HOLSTER
-			good_mags = list(/obj/item/ammo_magazine/emptyspeedloader)
 
 			KD_chance = KD_CHANCE_LOW
 			load_delay = 6
@@ -902,7 +900,6 @@
 			equiptimer -= 1
 			gun_type = GUN_TYPE_PISTOL
 			slot_flags = SLOT_BELT | SLOT_HOLSTER
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
 
 			w_class = ITEM_SIZE_SMALL
 			slot_flags = SLOT_BELT|SLOT_POCKET|SLOT_HOLSTER
@@ -913,7 +910,6 @@
 			gtype = "rifle"
 			w_class = ITEM_SIZE_LARGE
 			slot_flags = SLOT_SHOULDER
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle)
 
 			KD_chance = KD_CHANCE_MEDIUM
 			load_delay = 5
@@ -933,7 +929,6 @@
 			sel_mode = 1
 			full_auto = TRUE
 			attachment_slots = ATTACH_BARREL|ATTACH_IRONSIGHTS
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
 			firemodes = list(
 				list(name = "automatic", burst=1, burst_delay=1, recoil=1, move_delay=5)
 			)
@@ -950,7 +945,6 @@
 			w_class = ITEM_SIZE_HUGE
 			heavy = TRUE
 			attachment_slots = ATTACH_BARREL|ATTACH_IRONSIGHTS
-			good_mags = list(/obj/item/ammo_magazine/emptybelt)
 			firemodes = list(
 				list(name = "automatic", burst=1, burst_delay=1.3, recoil = 1.6, move_delay=8),
 			)
@@ -969,7 +963,6 @@
 			sel_mode = 1
 			full_auto = TRUE
 		if ("Dual Selective Fire")
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
 			item_state = "ak47"
 			gtype = "rifle"
 			stat = "rifle"
@@ -990,7 +983,6 @@
 
 			KD_chance = KD_CHANCE_MEDIUM
 		if ("Triple Selective Fire")
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
 			item_state = "m16"
 			gtype = "rifle"
 			stat = "rifle"
@@ -1027,7 +1019,6 @@
 			caliber = "12gauge"
 			load_method = SINGLE_CASING
 			ammo_type = /obj/item/ammo_casing/shotgun
-			magazine_type = /obj/item/ammo_magazine/shellbox
 			handle_casings = HOLD_CASINGS
 			move_delay = 4
 			load_delay = 5
@@ -1038,16 +1029,9 @@
 			load_method = SINGLE_CASING | SPEEDLOADER
 			load_shell_sound = 'sound/weapons/guns/interact/clip_reload.ogg'
 			max_shells = 5
-			magazine_type = /obj/item/ammo_magazine/emptyclip
 		if ("Internal Magazine (Removable)")
 			handle_casings = EJECT_CASINGS
 			load_method = MAGAZINE
-			if (receiver_type == "Semi-Auto (small)")
-				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol
-				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
-			else
-				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol/a45
-				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol/a45)
 		if ("Tubular")
 			handle_casings = EJECT_CASINGS
 			load_method = SINGLE_CASING
@@ -1061,28 +1045,12 @@
 			handle_casings = EJECT_CASINGS
 			load_method = MAGAZINE
 			slot_flags &= ~SLOT_HOLSTER
-			if (receiver_type == "Semi-Auto (small)")
-				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol
-				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
-			else
-				magazine_type = /obj/item/ammo_magazine/emptymagazine/rifle
-				good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle)
-				if (map.ID == MAP_NOMADS_PERSISTENCE_BETA || map.ID == MAP_NATIONSRP_COLDWAR_CMP)
-					if (caliber == "a556x45")
-						good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle,/obj/item/ammo_magazine/emptymagazine/rifle/m16/filled)
-					else if (caliber == "a762x39")
-						good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle,/obj/item/ammo_magazine/emptymagazine/rifle/ak47/filled)
-					else
-						good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle)
 		if ("Large External Magazine")
 			load_method = MAGAZINE
-			magazine_type = /obj/item/ammo_magazine/emptymagazine
-			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
 			slot_flags &= ~SLOT_HOLSTER
 		if ("Open (Belt-Fed)")
 			load_method = MAGAZINE
-			magazine_type = /obj/item/ammo_magazine/emptybelt
-			good_mags = list(/obj/item/ammo_magazine/emptybelt)
+	set_magazine_compatibility()
 
 	switch (barrel_type)
 		if ("Pistol Barrel")
@@ -1150,6 +1118,62 @@
 		if (FM.fire_delay == -1)
 			FM.fire_delay = fire_delay
 	update_icon()
+
+// Which magazines the gun takes follows from its receiver and feeding system
+// alone. good_mags is a list of types, which region travel cannot carry, so a
+// gun rebuilt after a trip or a load sets it again here; otherwise it keeps
+// the empty list a new gun starts with and no magazine fits.
+/obj/item/weapon/gun/projectile/custom/proc/set_magazine_compatibility()
+	good_mags = list()
+	switch (receiver_type)
+		if ("Bolt-Action")
+			good_mags = list(/obj/item/ammo_magazine/emptyclip)
+		if ("Revolver")
+			good_mags = list(/obj/item/ammo_magazine/emptyspeedloader)
+		if ("Semi-Auto (small)")
+			good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
+		if ("Semi-Auto (large)")
+			good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle)
+		if ("Open-Bolt (small)", "Dual Selective Fire", "Triple Selective Fire")
+			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
+		if ("Open-Bolt (large)")
+			good_mags = list(/obj/item/ammo_magazine/emptybelt)
+		if ("Pump-Action")
+			magazine_type = /obj/item/ammo_magazine/shellbox
+	switch (feeding_type)
+		if ("Internal Magazine")
+			magazine_type = /obj/item/ammo_magazine/emptyclip
+		if ("Internal Magazine (Removable)")
+			if (receiver_type == "Semi-Auto (small)")
+				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol
+				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
+			else
+				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol/a45
+				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol/a45)
+		if ("External Magazine")
+			if (receiver_type == "Semi-Auto (small)")
+				magazine_type = /obj/item/ammo_magazine/emptymagazine/pistol
+				good_mags = list(/obj/item/ammo_magazine/emptymagazine/pistol)
+			else
+				magazine_type = /obj/item/ammo_magazine/emptymagazine/rifle
+				good_mags = list(/obj/item/ammo_magazine/emptymagazine/rifle)
+				if (map && (map.ID == MAP_NOMADS_PERSISTENCE_BETA || map.ID == MAP_NATIONSRP_COLDWAR_CMP))
+					if (caliber == "a556x45")
+						good_mags += /obj/item/ammo_magazine/emptymagazine/rifle/m16/filled
+					else if (caliber == "a762x39")
+						good_mags += /obj/item/ammo_magazine/emptymagazine/rifle/ak47/filled
+		if ("Large External Magazine")
+			magazine_type = /obj/item/ammo_magazine/emptymagazine
+			good_mags = list(/obj/item/ammo_magazine/emptymagazine,/obj/item/ammo_magazine/emptymagazine/rifle)
+		if ("Open (Belt-Fed)")
+			magazine_type = /obj/item/ammo_magazine/emptybelt
+			good_mags = list(/obj/item/ammo_magazine/emptybelt)
+
+// A gun rebuilt by a world load or region travel gets its magazines back.
+/obj/item/weapon/gun/projectile/custom/after_load()
+	..()
+	if (receiver_type != "none" && feeding_type != "none")
+		set_magazine_compatibility()
 
 /obj/item/weapon/gun/projectile/custom/update_icon()
 	if (!override_sprite)

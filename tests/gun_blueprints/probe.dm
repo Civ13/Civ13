@@ -132,6 +132,35 @@ var/global/gun_probe_checks = 0
 	B = gun_probe_bench()
 	gun_assert(!B.can_design(H), "an unskilled maker cannot design")
 
+// A gunsmithed pistol still takes its magazine after region travel, which
+// cannot carry its list of magazine types.
+/proc/gun_probe_travelled_pistol()
+	var/obj/item/weapon/gun/projectile/custom/P = new(locate(1, 1, 1))
+	P.name = "Probe Pistol"
+	P.stock_type = "Pistol Grip"
+	P.receiver_type = "Semi-Auto (small)"
+	P.feeding_type = "External Magazine"
+	P.barrel_type = "Pistol Barrel"
+	P.caliber = "a9x19"
+	P.ammo_type = /obj/item/ammo_casing/a9x19
+	P.step = 4
+	P.finish()
+	gun_assert(P.load_method == MAGAZINE && P.good_mags.Find(/obj/item/ammo_magazine/emptymagazine/pistol), "a finished pistol takes pistol magazines")
+	var/kind = region_travel_generic_kind(P)
+	gun_assert(kind, "the pistol can travel")
+	var/obj/item/weapon/gun/projectile/custom/arrived = region_travel_make_generic(kind, locate(4, 4, 1))
+	gun_assert(istype(arrived) && arrived.name == "Probe Pistol" && arrived.receiver_type == "Semi-Auto (small)", "the pistol arrives as itself")
+	gun_assert(arrived.good_mags.Find(/obj/item/ammo_magazine/emptymagazine/pistol) && arrived.magazine_type == /obj/item/ammo_magazine/emptymagazine/pistol, "the arrived pistol still takes pistol magazines")
+	var/mob/living/human/H = gun_probe_smith()
+	// A smith-made magazine: an empty pistol magazine filled by hand.
+	var/obj/item/ammo_magazine/emptymagazine/pistol/M = new(H)
+	for (var/i in 1 to 3)
+		M.attackby(new /obj/item/ammo_casing/a9x19(H), H)
+	H.r_hand = M
+	arrived.load_delay = 0
+	arrived.load_ammo(M, H)
+	gun_assert(arrived.ammo_magazine == M && M.loc == arrived, "the arrived pistol reloads with a filled pistol magazine")
+
 /world/New()
 	OpenPort("none")
 	sleep(1)
@@ -146,6 +175,8 @@ var/global/gun_probe_checks = 0
 		GLOB.nanomanager = new /datum/nanomanager
 		map = new /obj/map_metadata/gun_code_tester
 		gun_probe_run()
+		gun_probe_clear()
+		gun_probe_travelled_pistol()
 		result = "PASS: gun blueprint codes"
 	catch (var/exception/E)
 		world.log << "GUN FAIL: [E] at [E.file]:[E.line]"
