@@ -198,6 +198,20 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertEqual(admin.count('check_rights(R_ADMIN)'), 7)
         self.assertIn('message_admins(', appeals.split('/obj/map_metadata/proc/justice_ruling_note(', 1)[1].split('\n/', 1)[0])
 
+    def test_court_offices(self):
+        offices = read('code/game/mob/groups/faction_court_offices.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_magic_law.dm"\n#include "code\\game\\mob\\groups\\faction_court_offices.dm"', read('civ13.dme'))
+        self.assertIn('justice_offices_normalize(R)', self.text)
+        self.assertIn('justice_office_choices(faction, judge, leader)', self.text)
+        self.assertIn('!justice_office_allows(faction, src, choice)', self.text)
+        cases = read('code/game/mob/groups/faction_court_cases.dm')
+        for hook in ('return justice_office_recusal(C, judge_account)', 'justice_holds_court_office(M)', 'justice_office_case_lines(C)', 'justice_office_verdicts(faction, id, C, found, cleared)', '!justice_can_record(faction, src)'):
+            self.assertIn(hook, cases)
+        self.assertIn('if (!justice_can_serve(P.court, user))', read('code/game/mob/groups/faction_death.dm'))
+        self.assertIn('faction_power_label_list()', read('code/game/mob/groups/faction_offices.dm'))
+        self.assertNotIn('var/global', offices)
+        self.assertIn('return guilty * 2 > votes.len ? "Guilty" : "Not guilty"', offices)
+
     def test_warded_laws_stay_hidden(self):
         ward = read('code/game/mob/groups/faction_magic_law.dm')
         self.assertIn('#include "code\\game\\mob\\groups\\faction_appeals.dm"\n#include "code\\game\\mob\\groups\\faction_magic_law.dm"', read('civ13.dme'))

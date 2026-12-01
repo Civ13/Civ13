@@ -1990,7 +1990,7 @@ SUITES = {
             'code/game/mob/groups/faction_death.dm', 'code/game/mob/living/carbon/human/death.dm',
             'code/modules/research_tree/death_legacy.dm', 'code/game/mob/living/carbon/human/resuscitation.dm',
             'code/modules/persistence/region_travel_condition.dm', 'code/game/mob/groups/faction_treaties.dm',
-            'code/game/mob/groups/faction_appeals.dm')},
+            'code/game/mob/groups/faction_appeals.dm', 'code/game/mob/groups/faction_court_offices.dm')},
     # Faction offices, powers and elections (the native probe is tests/faction_offices/probe.dm).
     'faction_offices': {'files': ('tests/faction_offices/test_source.py',),
         'paths': ('tests/faction_offices/',), 'shared_paths': (
