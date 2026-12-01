@@ -461,6 +461,10 @@ var/global/list/node_grid_col_cache = null
 	// Mendelian Genetics (docs/genetics-plan.md phase 3): crosses by hand, the
 	// breeder's notebook and Bordeaux mixture against blight (crop_genetics.dm).
 	register_research_node(new /datum/research_node("mendelian_genetics", "Mendelian Genetics", "Agriculture", 270, 3, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 4, null, "Agriculture"))
+	// Hybrid Seed and Mutation Breeding (docs/genetics-plan.md phase 5): F1
+	// hybrids from two pure lines, and radiation-shaken seed (crop_genetics.dm).
+	register_research_node(new /datum/research_node("hybrid_seed", "Hybrid Seed", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("mendelian_genetics"), 6, null, "Agriculture"))
+	register_research_node(new /datum/research_node("mutation_breeding", "Mutation Breeding", "Agriculture", 420, 6, RESEARCH_MODE_ANALYSIS, list("hybrid_seed", "nuclear_power"), 7, null, "Agriculture"))
 	// Livestock lines (docs/genetics-plan.md phase 4, livestock_genetics.dm):
 	// Bakewell's herd books (1760s) and artificial insemination (1940s).
 	register_research_node(new /datum/research_node("stock_breeding", "Stock Breeding", "Agriculture", 200, 2, RESEARCH_MODE_ANALYSIS, list("basic_agriculture"), 3, null, "Agriculture"))
