@@ -1519,7 +1519,12 @@
 
         function receiveExamine(data) {
             try {
-                const packet = decodeURIComponent(data);
+                // BYOND decodes the output() argument once before calling
+                // here, so the packet normally arrives as plain JSON. Decoding
+                // it again threw on any line with a percent sign (a hatchet's
+                // "Head condition: 80%") and dropped the whole examine.
+                let packet = data;
+                if (typeof packet === 'string' && packet.charAt(0) !== '{') packet = decodeURIComponent(packet);
                 const batch = JSON.parse(packet);
                 if (!batch || typeof batch.id !== 'string' || !batch.id || recentExamineDeliveries.has(batch.id)) return;
                 const lines = batch.lines;

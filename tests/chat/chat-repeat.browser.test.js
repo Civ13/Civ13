@@ -165,6 +165,16 @@ const check = (ok, label) => { if (!ok) failures.push(label); };
     await examine('new-world:1', shovel);
     now = await lines();
     check(now.length === 9 && now[8].badge === '', 'a new world can restart its delivery sequence without sharing counters');
+    // BYOND hands the page an already decoded packet; a percent sign in a
+    // line must not drop the examine (hatchet head and handle condition).
+    await page.evaluate(() => window.clearChat());
+    const hatchet = ["That's an iron hatchet.", '<b>Head condition:</b> 80%. <b>Handle condition:</b> 100%.'];
+    await page.evaluate(args => window.receiveExamine(JSON.stringify({ id: 'first-world:100', lines: args })), hatchet);
+    now = await lines();
+    check(now.length === 1 && (await page.locator('#messages .chat-examine').first().textContent()).includes('Head condition: 80%. Handle condition: 100%.'), 'a decoded packet with a percent sign is shown');
+    await page.evaluate(args => window.receiveExamine(encodeURIComponent(JSON.stringify({ id: 'first-world:101', lines: args }))), ['50% done']);
+    now = await lines();
+    check(now.length === 2, 'an encoded packet with a percent sign is shown');
 
     if (process.env.CHAT_SCREENSHOT) {
       await page.evaluate(() => window.clearChat());

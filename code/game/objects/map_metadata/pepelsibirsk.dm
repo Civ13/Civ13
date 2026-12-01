@@ -374,6 +374,8 @@ var/global/datum/external_relations/external_relations = new()
 
 /obj/item/weapon/personal_documents/examine(mob/user)
 	..(user)
+	if (length(document_details) < 4)
+		return
 	to_chat(user, "<span class='info'>*---------*</span>")
 	to_chat(user, "<b><span class='info'>Hair:</b> [document_details[1]]</span>")
 	to_chat(user, "<b><span class='info'>Gender:</b> [document_details[2]]</span>")
