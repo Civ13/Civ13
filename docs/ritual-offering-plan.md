@@ -7,7 +7,8 @@ document does not authorize merging, deployment, live-server work or feature
 activation; each phase below is its own PR once Val approves building. The
 god-side effects are part of the hidden magic system: those PRs leave the
 `Changelog:` line blank and nothing about them goes in the wiki or the public
-Crafting Atlas. Whether the rite itself is public is decision 1.
+Crafting Atlas. The rite itself and Offering rank are public religion
+(decision 1): their PRs get a Changelog line that never mentions gods' powers.
 
 Related plans: `docs/taboo-magic-plan.md`, the clergy rebuild plan (faiths,
 sanctified clergy, burying the dead, a god's might), `docs/death-legacy.md`,
@@ -251,9 +252,9 @@ the record cleaners and gates, compile, preflight.
 
 ## Decisions for Val
 
-1. **Public or hidden rite.** Recommended: the rite and Offering rank are public
-   religion (a Changelog line and a religion guide entry that never mention
-   gods' powers); god favour stays hidden.
+1. **Public or hidden rite.** Decided by Val, 2026-12-01: the rite and Offering
+   rank are public religion (a Changelog line and a religion guide entry that
+   never mention gods' powers); god favour and the taboo side stay hidden.
 2. **Account reward size.** Recommended: +4% learning per rank, 5 ranks.
 3. **Show the rank.** Recommended: no examine line.
 4. **God reward.** Recommended: temple charge by knowledge given up plus +2
