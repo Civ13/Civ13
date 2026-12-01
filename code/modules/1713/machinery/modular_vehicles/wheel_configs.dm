@@ -4,6 +4,7 @@
 
 var/global/list/WHEEL_CONFIGS = list()
 
+/// Returns the wheel config with this name, building all configs first if needed.
 /proc/get_wheel_config(name)
 	if (!WHEEL_CONFIGS.len)
 		build_all()
@@ -15,6 +16,7 @@ var/global/list/WHEEL_CONFIGS = list()
 	proc/register(name, config)
 		WHEEL_CONFIGS[name] = config
 
+/// Builds all wheel configs into the wheel config list.
 /proc/build_all()
 	/// Standard Wheels
 	WHEEL_CONFIGS["standard_wheel"] = new /datum/wheel_config(

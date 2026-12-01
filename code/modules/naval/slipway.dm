@@ -91,6 +91,7 @@
 
 var/global/list/slipway_designs = null
 
+/// Returns the cached list of slipway designs keyed by name, creating it on first use.
 /proc/slipway_design_list()
 	if (!slipway_designs)
 		slipway_designs = list()
@@ -185,6 +186,7 @@ var/global/list/slipway_designs = null
 			.[T] = list(u, v)
 
 // Whether a berth tile is ground a hull can be built on.
+/// Returns TRUE when T is a non-dense floor turf a slipway can stand on.
 /proc/slipway_ground(turf/T)
 	return istype(T, /turf/floor) && !T.density
 
@@ -577,6 +579,7 @@ var/global/list/slipway_designs = null
 	frames = list()
 
 // Whether cell (u, v) of level L lies on the outside of the hull.
+/// Returns TRUE when the cell at u, v of level L has an empty neighbour on any side.
 /proc/slipway_edge_cell(datum/vessel_level/L, u, v)
 	return !L.spec_at(u - 1, v) || !L.spec_at(u + 1, v) || !L.spec_at(u, v - 1) || !L.spec_at(u, v + 1)
 

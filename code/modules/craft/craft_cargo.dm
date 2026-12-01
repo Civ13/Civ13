@@ -13,6 +13,7 @@
 // says so with craft_left_behind().
 
 // TRUE when a craft moving under this thing carries it along.
+/// Returns TRUE when this thing counts as cargo of a craft, meaning it is not left behind by it.
 /atom/movable/proc/craft_cargo()
 	return !craft_left_behind()
 

@@ -65,6 +65,7 @@
 	item_icons = list(slot_back_str = 'icons/mob/diving.dmi')
 
 // TRUE while mask and set with air let this person breathe under the water.
+/// Returns TRUE when this human wears a working dive mask and scuba tank with air left.
 /mob/living/human/proc/scuba_ready()
 	if (pressure_suit_sealed())
 		return FALSE
@@ -72,10 +73,12 @@
 	return istype(wear_mask, /obj/item/clothing/mask/dive_mask) && istype(A) && A.air_seconds > 0
 
 // Air used a second: a better swimmer breathes calmer.
+/// Returns how fast this human uses scuba air, lower with swimming skill.
 /mob/living/human/proc/scuba_air_rate()
 	return SCUBA_AIR_PER_SECOND * sqrt(100 / swimming_skill())
 
 // One breath from the set on the seabed at T, and the nitrogen it brings.
+/// Uses scuba air for one breath at turf T. Returns FALSE without a tank.
 /mob/living/human/proc/scuba_breathe(turf/T)
 	var/obj/item/pressure_tank/scuba/A = back
 	if (!istype(A))
@@ -94,6 +97,7 @@
 // Nitrogen builds in open water and leaves again on the shelf.
 // Only breathing compressed air in open water adds nitrogen; a held breath
 // adds none, while the shelf still releases the load.
+/// Updates this human's nitrogen load for one step at turf T.
 /mob/living/human/proc/scuba_nitrogen_step(turf/T, breathing = TRUE)
 	var/before = nitrogen_load
 	if (hull_depth_zone(T) >= SEA_ZONE_OPEN)
@@ -108,6 +112,7 @@
 			to_chat(src, SPAN_NOTICE("You have waited out your safety stop on the shelf."))
 
 // Breaking the surface with what is left of the nitrogen.
+/// Handles this human surfacing, checking for decompression sickness.
 /mob/living/human/proc/scuba_surfaced()
 	if (nitrogen_load > SCUBA_BENDS_SAFE)
 		bends = min(SCUBA_NITROGEN_MAX, bends + nitrogen_load - SCUBA_BENDS_SAFE)
@@ -115,6 +120,7 @@
 	nitrogen_load = 0
 
 // Ascend Slowly: a safety stop on the way up, then the surface.
+/// Makes this diver ascend slowly with a safety stop, avoiding the bends. Returns FALSE if not diving.
 /mob/living/human/proc/scuba_slow_ascent()
 	if (!free_diving)
 		to_chat(src, SPAN_WARNING("You are not diving."))
@@ -134,6 +140,7 @@
 	nitrogen_load = 0
 	return free_dive_surface()
 
+/// Verb that swims up from the seabed with a safety stop so you do not get the bends.
 /mob/living/human/verb/ascend_slowly_verb()
 	set name = "Ascend Slowly"
 	set desc = "Swim up from the seabed with a safety stop, so you do not get the bends."
@@ -142,6 +149,7 @@
 
 // ---- The bends ----
 
+/// Per tick update of the bends for this human, easing off when resting.
 /mob/living/human/proc/bends_tick()
 	if (bends <= 0 || stat == DEAD)
 		bends = 0

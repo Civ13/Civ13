@@ -48,6 +48,7 @@
 	station_water_examine(user)
 
 // Whether forged work in this material is hardened by quenching.
+/// Returns TRUE when quenching hardens the named material, which is iron or steel.
 /proc/quench_hardens(material_name)
 	return material_name == "iron" || material_name == "steel"
 

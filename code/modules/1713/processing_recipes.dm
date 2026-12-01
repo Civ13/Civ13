@@ -38,6 +38,7 @@
 
 var/global/list/processing_recipes = null
 
+/// Returns the list of all processing recipes, creating it on first use.
 /proc/processing_recipe_list()
 	if (!processing_recipes)
 		processing_recipes = list(
@@ -71,6 +72,7 @@ var/global/list/processing_recipes = null
 	return processing_recipes
 
 // Every row of one station, in menu order.
+/// Returns the processing recipes that belong to the given station.
 /proc/processing_recipes_for(station)
 	. = list()
 	for (var/datum/processing_recipe/R in processing_recipe_list())
@@ -78,6 +80,7 @@ var/global/list/processing_recipes = null
 			. += R
 
 // The first row of this station that accepts the item, or null.
+/// Returns the recipe at the station that accepts item I, or null.
 /proc/processing_recipe_for_input(station, obj/item/I)
 	if (!I)
 		return null
@@ -86,6 +89,7 @@ var/global/list/processing_recipes = null
 			return R
 	return null
 
+/// Returns the recipe at the station with the given menu choice, or null.
 /proc/processing_recipe_choice(station, choice)
 	for (var/datum/processing_recipe/R in processing_recipes_for(station))
 		if (R.choice == choice)
@@ -93,12 +97,14 @@ var/global/list/processing_recipes = null
 	return null
 
 // A gated row is offered only once its output's recipe is known.
+/// Returns TRUE when H may use recipe R, which depends on research when it is gated.
 /proc/processing_recipe_allowed(datum/processing_recipe/R, mob/living/human/H)
 	if (!R)
 		return FALSE
 	return !R.gated || crafting_recipe_allowed(H, "[R.output]")
 
 // The menu labels this builder may pick, in order.
+/// Returns the menu choices of the station's recipes that H may use.
 /proc/processing_recipe_choices(station, mob/living/human/H)
 	. = list()
 	for (var/datum/processing_recipe/R in processing_recipes_for(station))
@@ -106,6 +112,7 @@ var/global/list/processing_recipes = null
 			. += R.choice
 
 // Make the row's product at T, recording practice for a gated row. Null if refused.
+/// Makes the output of recipe R at T for H. Returns the new item, or null if not allowed.
 /proc/processing_recipe_make(datum/processing_recipe/R, turf/T, mob/living/human/H)
 	if (!R || !ispath(R.output) || !processing_recipe_allowed(R, H))
 		return null

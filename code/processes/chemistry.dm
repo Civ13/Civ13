@@ -48,6 +48,7 @@
 /process/chemistry/htmlProcess()
 	return ..() + "[active_holders.len] reagent holders"
 
+/// Runs reactions for holder once immediately and adds it to the active holders if it needs more processing.
 /process/chemistry/proc/mark_for_update(var/datum/reagents/holder)
 	if (holder in active_holders)
 		return

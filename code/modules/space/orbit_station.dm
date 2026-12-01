@@ -44,6 +44,7 @@ var/global/orbit_day_last_advance = -1
 
 // Advances the orbital day by the time since the last call, capped, while
 // the world has players.
+/// Advances the orbit day by the real time since the last call. Returns TRUE when the sun state changed.
 /proc/orbit_day_advance()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R)
@@ -56,6 +57,7 @@ var/global/orbit_day_last_advance = -1
 	return orbit_day_step(min(ORBIT_DAY_MAX_STEP, max(0, (now - last) / 10)))
 
 // Counts the orbital day on by seconds. Returns TRUE when it turned.
+/// Advances the orbit day by seconds, switching between sunlit and shade. Returns TRUE when it switched.
 /proc/orbit_day_step(seconds)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !isnum(seconds) || seconds <= 0)
@@ -70,6 +72,7 @@ var/global/orbit_day_last_advance = -1
 	orbit_day_announce(R.sunlit ? SPAN_NOTICE("The sun rises over the edge of the world.") : SPAN_WARNING("The station passes into the world's shadow. Solar power fails until sunrise."))
 	return TRUE
 
+/// Returns TRUE when the orbit world is currently in sunlight.
 /proc/orbit_sunlit()
 	if (!orbit_world())
 		return FALSE
@@ -78,10 +81,12 @@ var/global/orbit_day_last_advance = -1
 	return R && R.sunlit ? TRUE : FALSE
 
 // Seconds until the orbital day turns, for consoles and examine text.
+/// Returns the seconds left in the current sunlit or shaded phase.
 /proc/orbit_day_left()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	return R ? max(0, round(R.sun_left)) : 0
 
+/// Sends message to every player in the orbit world.
 /proc/orbit_day_announce(message)
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
@@ -92,6 +97,7 @@ var/global/orbit_day_last_advance = -1
 
 // A module's heat for one step: sunlight on the hull, then the radiators
 // (machines add their own heat as they work, habitat_modules.dm).
+/// Heats the module air L for seconds of sunlight. Returns TRUE when applied.
 /proc/orbit_module_heat(datum/habitat_ledger/L, seconds)
 	if (!L || !orbit_world())
 		return FALSE
@@ -100,6 +106,7 @@ var/global/orbit_day_last_advance = -1
 	L.clamp_contents()
 	return TRUE
 
+/// Heats the module air L from machine M running for seconds. Returns TRUE when applied.
 /proc/orbit_machine_heat(datum/habitat_ledger/L, obj/structure/life_support/M, seconds)
 	if (!L || !M || !orbit_world() || istype(M, /obj/structure/life_support/radiator))
 		return FALSE

@@ -46,6 +46,7 @@
 				log_debug("Callproc process callproc for a '[target]' failed because it didn't have the proc '[function]'")
 	current = null
 
+/// Removes helper C from the queue and the per-object index, clearing its queued state.
 /process/callproc/proc/release_helper(callproc_helper/C)
 	if (!C || !C.queued)
 		return
@@ -70,6 +71,7 @@
 /* function_as_path must be an absolute path because compile errors are better than runtime errors
  * it might work if you supply a relative path due to the way splittext() works, but don't - Kachnov */
 
+/// Schedules a delayed call of the proc named by function_as_path on object with proc_args, after time ticks.
 /process/callproc/proc/queue(object, function_as_path, proc_args = null, time = 10)
 	// turn "/object/proc/name" into "name"
 	var/list/function_as_list = splittext(path2text(function_as_path), "/")

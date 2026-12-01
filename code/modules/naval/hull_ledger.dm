@@ -134,14 +134,17 @@ var/global/hull_ledger_timer_off = FALSE
 	return ..()
 
 // TRUE for a plank that lets no water through its seams.
+/// Returns TRUE when plank C is made of a watertight metal.
 /proc/hull_plank_tight(obj/covers/C)
 	return lowertext("[C.material]") in list("steel", "iron", "aluminium", "aluminum")
 
 // TRUE for a floor of a hull: a plank or plate, not a wall built aboard.
+/// Returns TRUE when C is a standing floor plank on T.
 /proc/hull_floor_plank(obj/covers/C, turf/T)
 	return C.loc == T && !C.wall && !QDELETED(C)
 
 // TRUE when this tile of her hull has no floor left.
+/// Returns TRUE when T on the hull has no floor, optionally ignoring the plank leaving.
 /datum/hull_ledger/proc/hole_at(turf/T, obj/covers/leaving = null)
 	if (!craft || !craft.body || !craft.body.contains(T))
 		return FALSE
@@ -153,6 +156,7 @@ var/global/hull_ledger_timer_off = FALSE
 // TRUE when T is a hole on the outside of her hull: a floor lifted from her
 // edge, which a refit cuts away from her shape (built_hull.dm). A hole with
 // her own tiles on every side is in her bottom and must be patched.
+/// Returns TRUE when T is a hole on the edge of the hull.
 /datum/hull_ledger/proc/edge_hole_at(turf/T)
 	if (!hole_at(T))
 		return FALSE
@@ -163,6 +167,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Holes a refit cannot cut away: holes inside her outline and breaches in her
 // hold.
+/// Returns the number of holes that are not on the hull's edge, plus hold breaches.
 /datum/hull_ledger/proc/inner_holes()
 	. = hold_breaches()
 	if (!craft || !craft.body)
@@ -172,6 +177,7 @@ var/global/hull_ledger_timer_off = FALSE
 			.++
 
 // Counts her tiles again: after she is commissioned, refitted or loaded.
+/// Surveys the hull's tiles, counting seep tiles, holes and patches.
 /datum/hull_ledger/proc/survey()
 	tiles = 1
 	seep_tiles = 0
@@ -205,6 +211,7 @@ var/global/hull_ledger_timer_off = FALSE
 	// Her bulkheads are walked again at the next look (hull_compartments.dm).
 	bays_dirty = TRUE
 
+/// Returns the hull class by size: small craft, boat or ship.
 /datum/hull_ledger/proc/hull_class()
 	if (tiles <= HULL_SMALL_MAX_TILES)
 		return HULL_CLASS_SMALL
@@ -212,6 +219,7 @@ var/global/hull_ledger_timer_off = FALSE
 		return HULL_CLASS_BOAT
 	return HULL_CLASS_SHIP
 
+/// Returns the name of the hull class.
 /datum/hull_ledger/proc/class_name()
 	switch (hull_class())
 		if (HULL_CLASS_SMALL)
@@ -221,20 +229,25 @@ var/global/hull_ledger_timer_off = FALSE
 	return "ship"
 
 // Bucketfuls she holds when full, and the most the bilge takes now.
+/// Returns how much bilge water the hull holds when full.
 /datum/hull_ledger/proc/capacity()
 	return hull_bilge_capacity(tiles)
 
+/// Returns the bilge capacity of a hull of the given number of tiles.
 /proc/hull_bilge_capacity(tiles)
 	return tiles * HULL_BILGE_PER_TILE
 
 // What her seams and patches fill her to. Holes fill her to the brim.
+/// Returns the water amount at which the hull is awash.
 /datum/hull_ledger/proc/limit()
 	return capacity() * HULL_AWASH
 
 // The share of her capacity that is water, 0 to 1.
+/// Returns how full of water the hull is, from 0 to 1.
 /datum/hull_ledger/proc/fill()
 	return clamp(water / capacity(), 0, 1)
 
+/// Returns the depth class of water in the hull, from dry to listing.
 /datum/hull_ledger/proc/depth()
 	var/share = fill()
 	if (water < 1)
@@ -251,6 +264,7 @@ var/global/hull_ledger_timer_off = FALSE
 		return HULL_DEPTH_LISTING
 	return HULL_DEPTH_FULL
 
+/// Returns a word describing a water depth class.
 /proc/hull_depth_name(depth)
 	switch (depth)
 		if (HULL_DEPTH_DAMP)
@@ -269,10 +283,12 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Tiles of hull the water in her weighs as much as. A damp bilge weighs
 // nothing she would notice.
+/// Returns the weight of the water the hull carries above its slack.
 /datum/hull_ledger/proc/water_weight()
 	return round(tiles * max(0, fill() - HULL_SLACK_WATER))
 
 // Bucketfuls a minute through her seams, under way.
+/// Returns how fast water seeps into the hull, per minute.
 /datum/hull_ledger/proc/seep_rate()
 	if (hull_class() == HULL_CLASS_SMALL)
 		return 0
@@ -282,13 +298,16 @@ var/global/hull_ledger_timer_off = FALSE
 	return seep_tiles * HULL_SEEP_PER_TILE_MINUTE * seam_factor()
 
 // How much faster or slower than fair seams hers let water in.
+/// Returns the factor that the state of the seams puts on the seep rate.
 /datum/hull_ledger/proc/seam_factor()
 	return 0.5 + 1.5 * clamp(seams, 0, 1)
 
 // TRUE when she has seams that wear and can be caulked.
+/// Returns TRUE when the hull has seams that can wear, so it is a boat or ship with seep tiles.
 /datum/hull_ledger/proc/has_seams()
 	return seep_tiles > 0 && hull_class() != HULL_CLASS_SMALL
 
+/// Returns a word for the state of the seams: tight, sound, fair, working loose or open.
 /datum/hull_ledger/proc/seam_name()
 	if (seams >= HULL_SEAMS_OPEN)
 		return "open"
@@ -301,6 +320,7 @@ var/global/hull_ledger_timer_off = FALSE
 	return "tight"
 
 // Sailing works the caulking out of her seams.
+/// Wears the hull's seams over the given seconds and warns the crew as they loosen.
 /datum/hull_ledger/proc/wear_seams(seconds)
 	if (!has_seams() || seams >= 1)
 		return
@@ -314,14 +334,17 @@ var/global/hull_ledger_timer_off = FALSE
 			craft.crew_message(SPAN_WARNING("The caulking of the [craft.name] is working loose and she seeps faster. Tarred oakum driven into her seams would tighten her."))
 	seams_told = now
 
+/// Returns TRUE when the craft is moving and not anchored.
 /datum/hull_ledger/proc/under_way()
 	return craft && craft.speed > 0 && !craft.anchored
 
 // TRUE while she changes: under way, or with a player aboard.
+/// Returns TRUE when the hull needs regular updating: crewed, under way or submerged.
 /datum/hull_ledger/proc/awake()
 	return crewed || under_way() || depth_disabled
 
 // TRUE when this turf is on one of her decks or in her hold.
+/// Returns TRUE when T is part of the hull's deck, hold or upper works.
 /datum/hull_ledger/proc/deck_holds(turf/T)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!T || !istype(B) || !B.placed())
@@ -337,6 +360,7 @@ var/global/hull_ledger_timer_off = FALSE
 // Takes water in, at turf at when it comes in at one place (a hole, a
 // bucket emptied), or along her whole length. Her crew hears of it when the
 // bilge is a step deeper.
+/// Adds water to the hull up to cap, at the given turf if it is divided into compartments.
 /datum/hull_ledger/proc/add_water(amount, cap = null, turf/at = null)
 	if (amount <= 0)
 		return
@@ -363,6 +387,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Takes water out, from the compartment of turf at when it is pumped or
 // bailed there. Returns what came out.
+/// Removes up to amount of water from the hull and returns the amount removed.
 /datum/hull_ledger/proc/remove_water(amount, turf/at = null)
 	if (bays_split())
 		. = bays_remove(amount, at)
@@ -374,6 +399,7 @@ var/global/hull_ledger_timer_off = FALSE
 	depth_told = min(depth_told, depth())
 
 // One step of seconds.
+/// Advances the hull's water, seepage and wear by the given seconds.
 /datum/hull_ledger/proc/step_ledger(seconds)
 	if (!craft || !craft.body || !craft.body.placed() || sinking)
 		return
@@ -434,6 +460,7 @@ var/global/hull_ledger_timer_off = FALSE
 	// Standing lookout counts on the duty tally (crew_life.dm).
 	tally_lookout()
 
+/// Returns a text description of the hull's class and bilge state.
 /datum/hull_ledger/proc/status_text()
 	. = "She is a [class_name()]."
 	var/now = depth()
@@ -472,6 +499,7 @@ var/global/hull_ledger_timer_off = FALSE
 			. += " Tarred oakum used on her planks, with a chisel or hammer in the other hand, caulks her."
 
 // The ledger as plain numbers for a saved field, and back.
+/// Returns the hull's state as a list for saving: water, holes, patches, seams, compartments and more.
 /datum/hull_ledger/proc/to_list()
 	. = list("water" = round(water, 0.01), "holes" = holes, "patches" = patches, "grounded" = grounded ? 1 : 0, "depth_disabled" = depth_disabled ? 1 : 0, "seams" = round(seams, 0.001), "old_anchor" = old_anchor ? 1 : 0)
 	var/list/bays = bays_to_list()
@@ -493,6 +521,7 @@ var/global/hull_ledger_timer_off = FALSE
 		if (length(air))
 			.["pressure_air"] = air
 
+/// Restores the hull's state from a saved list, clamping the values to sane ranges.
 /datum/hull_ledger/proc/from_list(list/state)
 	if (!islist(state))
 		return
@@ -528,6 +557,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Gives a hull on the water her ledger, or surveys the one she has. An
 // airship and a turf-built vessel have none.
+/// Creates or updates the hull ledger of this craft and surveys its hull, restoring a saved state if given. Returns the ledger or null.
 /datum/craft/proc/fit_ledger(list/state = null)
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || istype(B, /datum/craft_body/built/air) || !B.placed())
@@ -572,6 +602,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // A floor of her hull is gone: the tile under it is a hole, unless another
 // floor still lies there.
+/// Handles the loss of plank C at T: removes a patch from the count, and opens a hole letting the sea in.
 /datum/hull_ledger/proc/plank_lost(obj/covers/C, turf/T)
 	if (sinking || !craft)
 		return
@@ -600,6 +631,7 @@ var/global/hull_ledger_timer_off = FALSE
 	afloat = TRUE
 
 // Why H cannot patch the hole at T with W, or null.
+/// Returns the reason H cannot patch the hole at T with wood W, or null when it is allowed.
 /proc/hull_patch_refusal(mob/living/human/H, obj/item/stack/material/wood/W, turf/T)
 	if (!istype(H) || !istype(W) || !T)
 		return "nothing to patch with"
@@ -618,6 +650,7 @@ var/global/hull_ledger_timer_off = FALSE
 	return null
 
 // H nails a patch over the hole at T. Returns the patch.
+/// Has H nail a wood patch over the hole at T. Returns the patch, or null if it fails.
 /proc/hull_patch(mob/living/human/H, obj/item/stack/material/wood/W, turf/T)
 	var/why = hull_patch_refusal(H, W, T)
 	if (why)
@@ -633,6 +666,7 @@ var/global/hull_ledger_timer_off = FALSE
 	return hull_patch_lay(C, W, T)
 
 // Lays the patch and pays for it.
+/// Lays a patch over the hole at T on craft C, using wood W. Returns the patch.
 /proc/hull_patch_lay(datum/craft/C, obj/item/stack/material/wood/W, turf/T)
 	W.use(HULL_PATCH_PLANKS)
 	var/obj/covers/repairedfloor/ship/patch/P = new(T)
@@ -645,6 +679,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Wood used on the open water of a hole patches it.
 // Water and flooded canal trenches (trench.dm) both ask it: TRUE when it did.
+/// Patches the hull hole at T when user hits it with wood C. Returns TRUE when it handled the action.
 /proc/hull_patch_attack(obj/item/C, mob/user, turf/T)
 	if (istype(C, /obj/item/stack/material/wood) && ishuman(user))
 		var/datum/craft/aboard = craft_at(T)
@@ -661,6 +696,7 @@ var/global/hull_ledger_timer_off = FALSE
 // ---- Foundering ----
 
 // TRUE when most of her lies over deep water.
+/// Returns TRUE when more than half of the hull's tiles are over deep water.
 /datum/hull_ledger/proc/over_deep()
 	var/deep = 0
 	var/list/cells = craft.body.cells()
@@ -670,6 +706,7 @@ var/global/hull_ledger_timer_off = FALSE
 	return deep * 2 > cells.len
 
 // Called after every step: a full hull founders, a grounded one may float.
+/// Checks whether the hull is so full of water that it grounds, floats again or begins to sink.
 /datum/hull_ledger/proc/check_founder()
 	if (sinking || !craft || !craft.body || !craft.body.placed())
 		return
@@ -699,6 +736,7 @@ var/global/hull_ledger_timer_off = FALSE
 	craft.crew_message(SPAN_DANGER("<b>The [craft.name] settles on the bottom.</b> She is full of water, but the shallows hold her. Patch every hole and bail her below awash to float her."))
 	log_game("Built hull [craft.name] grounded in the shallows ([holes] holes).")
 
+/// Cancels a sinking countdown.
 /datum/hull_ledger/proc/stop_sinking()
 	sink_left = 0
 	if (sink_timer)
@@ -706,6 +744,7 @@ var/global/hull_ledger_timer_off = FALSE
 		sink_timer = 0
 
 // One half minute of foundering. TRUE when she went down.
+/// Advances the sinking countdown by one step. Returns FALSE if the hull holds or the sinking is stopped.
 /datum/hull_ledger/proc/sink_tick()
 	if (sinking || !craft || !craft.body || !craft.body.placed())
 		stop_sinking()
@@ -723,6 +762,7 @@ var/global/hull_ledger_timer_off = FALSE
 	return sink()
 
 // Loss of buoyancy stops travel, not the life of the hull or her crew.
+/// Sinks the hull, stopping it and lowering it under the sea. Returns FALSE if it cannot sink now.
 /datum/hull_ledger/proc/sink(storm_lee = 0)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed() || depth_disabled || persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
@@ -757,6 +797,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // Steps every ledger that is awake. Players are found from the client list,
 // so a harbour of empty boats costs one lookup a player and no deck walk.
+/// Periodic update of every hull ledger, marking which hulls have crew aboard. Returns the number updated.
 /proc/hull_ledgers_tick()
 	if (persistence_save_in_progress || !hull_ledgers.len)
 		return 0
@@ -782,6 +823,7 @@ var/global/hull_ledger_timer_off = FALSE
 // ---- Bailing ----
 
 // Why H cannot bail the hull under plank P with W, or null.
+/// Returns the reason H cannot bail the hull with bucket W from deck P, or null when it is allowed.
 /proc/hull_bail_refusal(mob/living/human/H, obj/item/weapon/reagent_containers/glass/bucket/W, obj/covers/P)
 	if (!istype(H) || !istype(W) || !P)
 		return "nothing to bail with"
@@ -803,6 +845,7 @@ var/global/hull_ledger_timer_off = FALSE
 
 // H bails with bucket W until the bilge is dry or they stop. Returns the
 // bucketfuls that went over the side.
+/// Has H bail water out of the hull with bucket W from deck P. Returns the amount bailed.
 /proc/hull_bail(mob/living/human/H, obj/item/weapon/reagent_containers/glass/bucket/W, obj/covers/P)
 	. = 0
 	var/why = hull_bail_refusal(H, W, P)

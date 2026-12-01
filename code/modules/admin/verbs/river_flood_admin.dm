@@ -2,6 +2,7 @@
 
 /client/var/tmp/list/river_flood_images
 
+/// Debug verb that shows the map's river catchments and flood stages.
 /client/proc/river_flood_map()
 	set category = "Debug"
 	set name = "Flood Map"
@@ -26,6 +27,7 @@
 	rows += "</table>"
 	usr << browse("<html><head><title>Flood Map</title></head><body><p>[F.count] reaches on level [F.z_level], season [season]. Highest 60 shown.</p>[jointext(rows, "")]</body></html>", "window=flood_map;size=640x700")
 
+/// Debug verb that sets a river's flood stage in levels above normal.
 /client/proc/river_flood_set_stage()
 	set category = "Debug"
 	set name = "Set River Stage"
@@ -56,6 +58,7 @@
 	log_admin("[key_name(src)] set river stage [target] on [only ? "reach [only]" : "every reach"].")
 	message_admins("[key_name_admin(src)] set river stage [target] on [only ? "reach [only]" : "every reach"].")
 
+/// Debug verb that gives every catchment a winter's snow that melts from now, starting a spring flood.
 /client/proc/river_flood_spring()
 	set category = "Debug"
 	set name = "Start Spring Flood"
@@ -73,6 +76,7 @@
 	log_admin("[key_name(src)] laid a winter's snowpack on every river catchment.")
 	message_admins("[key_name_admin(src)] laid a winter's snowpack on every river catchment; it melts outside winter.")
 
+/// Debug verb that shows or hides the flood threshold of each river tile.
 /client/proc/toggle_flood_thresholds()
 	set category = "Debug"
 	set name = "Show Flood Thresholds"
@@ -122,6 +126,7 @@
 
 // Fishing grounds (code/modules/1713/fishing_grounds.dm): every stretch of
 // water someone has fished, emptiest first. Unlisted water is full.
+/// Debug verb that shows the fishing grounds and how full each one is.
 /client/proc/fishing_grounds_map()
 	set category = "Debug"
 	set name = "Fishing Grounds"

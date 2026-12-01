@@ -27,6 +27,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	var/runtime_icons = 0
 	var/skipped_icons = 0
 
+/// Returns the index of icon in the dump's icon table, adding it when new.
 /datum/agent_view_dump/proc/icon_index(icon)
 	if (!icon)
 		return null
@@ -46,6 +47,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	icons[key] = icon_rows.len
 	return icon_rows.len
 
+/// Returns v for the dump, copying it when it is a list.
 /datum/agent_view_dump/proc/value(v)
 	if (islist(v))
 		var/list/L = v
@@ -55,6 +57,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	return "[v]"
 
 // Index of one appearance (an atom's, or an overlay/underlay entry), recorded once.
+/// Returns the index of the appearance of source in the dump, adding it under ref_key when new.
 /datum/agent_view_dump/proc/app_index(source, ref_key)
 	if (apps[ref_key])
 		return apps[ref_key]
@@ -83,6 +86,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	return n
 
 // A runtime icon's DMI bytes as base64: a savefile's text export carries them.
+/// Returns icon I encoded as base64 text.
 /proc/agent_icon_base64(icon/I)
 	var/savefile/S = new
 	S["i"] << I
@@ -93,6 +97,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		return null
 	return replacetext(replacetext(copytext(text, open + 2, close), "\n", ""), ascii2text(13), "")
 
+/// Returns the cached list of plane master types used when dumping a view, building it on first use.
 /proc/agent_view_masters()
 	if (!agent_view_plane_masters)
 		agent_view_plane_masters = list()
@@ -106,6 +111,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
+/// Builds a dump of everything M can see within radius, for agent clients to render.
 /proc/agent_view_dump(mob/living/M, radius)
 	var/turf/here = get_turf(M)
 	if (!here)
@@ -151,6 +157,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		"icons" = D.icon_rows, "cells" = cells, "skipped_icons" = D.skipped_icons, "screen" = screen, "view" = view_size, "hud" = M.client ? 1 : 0,
 		"provenance" = list("truthLayer" = "live-character-view", "character" = agent_ref(M)))
 
+/// Agent action: returns one part of the character's view dump.
 /datum/agent_control/proc/act_character_view(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/part = round(text2num("[req["part"]]") || 1)

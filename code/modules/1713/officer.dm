@@ -6,38 +6,47 @@ var/global/list/valid_coordinates = list()
 /mob/living/human/var/checking_coords[4]
 /mob/living/human/var/can_check_distant_coordinates = FALSE
 
+/// Gives this mob the artillery officer coordinate verbs.
 /mob/living/human/proc/make_artillery_officer()
 	verbs += /mob/living/human/proc/Check_Coordinates
 	verbs += /mob/living/human/proc/Reset_Coordinates
 	can_check_distant_coordinates = TRUE
 
+/// Gives this mob the artillery scout coordinate verbs.
 /mob/living/human/proc/make_artillery_scout()
 	verbs += /mob/living/human/proc/Check_Coordinates_Chump
 	verbs += /mob/living/human/proc/Reset_Coordinates_Chump
 	can_check_distant_coordinates = TRUE
 
+/// Gives this mob the airstrike ordering verb.
 /mob/living/human/proc/make_artillery_radioman()
 	verbs += /mob/living/human/proc/order_airstrike
 
+/// Gives this mob the commander announcement verb.
 /mob/living/human/proc/make_commander()
 	verbs += /mob/living/human/proc/Commander_Announcement
 
+/// Removes the commander announcement verb from this mob.
 /mob/living/human/proc/remove_commander()
 	verbs -= /mob/living/human/proc/Commander_Announcement
 
 
+/// Gives this mob the verbs to add and remove titles.
 /mob/living/human/proc/make_title_changer()
 	verbs += /mob/living/human/proc/Add_Title
 	verbs += /mob/living/human/proc/Remove_Title
 
+/// Removes the add and remove title verbs from this mob.
 /mob/living/human/proc/remove_title_changer()
 	verbs -= /mob/living/human/proc/Add_Title
 	verbs -= /mob/living/human/proc/Remove_Title
 
 
+/// Returns TRUE when at least one faction can cross blocks, so coordinates may be checked.
 /proc/check_coords_check()
 	return (!map || map.faction2_can_cross_blocks() || map.faction1_can_cross_blocks())
 
+/// Verb that tells the player where their squad leader is.
 /mob/living/human/proc/find_nco()
 	set category = "Officer"
 	set name = "Find Squad Leader"
@@ -67,6 +76,7 @@ var/global/list/valid_coordinates = list()
 		var/tdir = dir2text(get_dir(src,TSL))
 		to_chat(src, "<big><font color='yellow'>Your squad leader is [tdist] meters [tdir] from you.</font></big>")
 
+/// Verb that lets a squad leader announce a message to their squad.
 /mob/living/human/proc/Squad_Announcement()
 	set category = "Officer"
 	set name = "Squad Announcement"
@@ -86,6 +96,7 @@ var/global/list/valid_coordinates = list()
 	else
 		to_chat(usr, "You can't make an announcement while you're dead!")
 
+/// Verb that lets a commander announce a message to the whole faction.
 /mob/living/human/proc/Commander_Announcement()
 	set category = "Officer"
 	set name = "Faction Announcement"
@@ -114,26 +125,31 @@ var/global/list/valid_coordinates = list()
 
 // Officers and scouts share the same coordinate tracking; only the verb category differs.
 
+/// Verb for officers that starts or finishes measuring a coordinate offset from the current position.
 /mob/living/human/proc/Check_Coordinates()
 	set category = "Officer"
 	set name = "Check Coordinates"
 	track_coordinates()
 
+/// Verb for officers that clears the coordinate measurement in progress.
 /mob/living/human/proc/Reset_Coordinates()
 	set category = "Officer"
 	set name = "Reset Coordinates"
 	reset_coordinates_tracking()
 
+/// Verb for scouts that starts or finishes measuring a coordinate offset from the current position.
 /mob/living/human/proc/Check_Coordinates_Chump()
 	set category = "Scout"
 	set name = "Check Coordinates"
 	track_coordinates()
 
+/// Verb for scouts that clears the coordinate measurement in progress.
 /mob/living/human/proc/Reset_Coordinates_Chump()
 	set category = "Scout"
 	set name = "Reset Coordinates"
 	reset_coordinates_tracking()
 
+/// Records the current position as the start, or the end, of a coordinate measurement and reports the offset.
 /mob/living/human/proc/track_coordinates()
 	if (!check_coords_check())
 		to_chat(usr, "<span class = 'warning'>You can't use this yet.</span>")
@@ -151,6 +167,7 @@ var/global/list/valid_coordinates = list()
 		checking_coords[2] = y
 		to_chat(usr, "<span class = 'notice'>You've started checking coordinates at <b>[x],[y]</b>.</span>")
 
+/// Clears the stored coordinate measurement, when coordinate checking is allowed.
 /mob/living/human/proc/reset_coordinates_tracking()
 	if (!check_coords_check())
 		to_chat(usr, "<span class = 'warning'>You can't use this yet.</span>")
@@ -179,6 +196,7 @@ var/global/list/valid_coordinates = list()
 
 
 
+/// Verb that lets a radioman at a radio call in an airstrike on chosen coordinates.
 /mob/living/human/proc/order_airstrike()
 	set category = "Officer"
 	set name = "Order Airstrike"
@@ -299,6 +317,7 @@ var/global/list/valid_coordinates = list()
 		else
 			to_chat(src, "<span class='warning'>You can't order an airstrike yet! Wait [round(((map.artillery_last+map.artillery_timer)-world.time)/600)] minutes.</span>")
 			return
+/// Carries out an airstrike of the given type at the target coordinates.
 /mob/living/human/proc/airstrike(var/type, var/inputx, var/inputy, var/inputz)
 	var/turf/T = get_turf(locate(inputx,inputy,inputz))
 	if (!T)
@@ -394,6 +413,7 @@ var/global/list/valid_coordinates = list()
 
 ////FBI COMMAND TO FIND HVT
 
+/// Verb that tells the player how far away and in which direction the high value target is.
 /mob/living/human/proc/find_hvt()
 	set category = "Officer"
 	set name = "Locate HVT"

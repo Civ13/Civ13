@@ -23,6 +23,7 @@
 #define ISLAND_CLAIM_LAPSE_DAYS 14
 
 // The faction id (civ:<land>:<name>) whose claim this land carries, or null.
+/// Returns the faction that owns this expedition land's claim, or null.
 /proc/island_claim_parent()
 	var/key = expedition_land_key()
 	if (!key)
@@ -37,10 +38,12 @@
 	return null
 
 // TRUE when parent's colony here stands on its claim, charter or not.
+/// Returns TRUE when parent is the faction holding this land's claim.
 /proc/island_claim_holds(parent)
 	return parent && parent == island_claim_parent()
 
 // The colony's parent when user leads the colony holding this land's claim.
+/// Returns the claim parent if user leads a faction that holds this land, or null.
 /proc/island_claim_leader_parent(mob/living/human/user)
 	var/parent = island_claim_parent()
 	if (!parent || !map || !user.civilization || user.civilization == "none")
@@ -51,6 +54,7 @@
 	return parent
 
 // Residents of the colony holding the claim: roster accounts with a bed here.
+/// Returns how many members of the named faction have anchored beds on this land.
 /proc/island_claim_residents(name)
 	var/count = 0
 	var/list/roster = map.faction_roster(name)
@@ -63,12 +67,14 @@
 		count++
 	return count
 
+/// Warns every online member of the named faction with message.
 /proc/island_claim_tell(name, message)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.client && H.stat != DEAD && H.civilization == name)
 			to_chat(H, SPAN_WARNING(message))
 
 // Runs with the land's chart refresh (land_stage.dm).
+/// Checks whether the claim has enough residents and lapses it if not, warning the faction.
 /proc/island_claim_check()
 	var/parent = island_claim_parent()
 	if (!parent || !map)
@@ -106,6 +112,7 @@
 	log_game("Colony: [parent]'s claim on this land lapsed after [ISLAND_CLAIM_LAPSE_DAYS] days with fewer than [ISLAND_CLAIM_RESIDENTS] residents.")
 	to_chat(world, "<big><b>[html_encode(name || party_train_party_name(parent))]</b> left this land empty too long. Its claim has lapsed.</big>")
 
+/// Returns text about when the claim lapses, or null when parent does not hold it.
 /proc/island_claim_text(parent)
 	if (!island_claim_holds(parent) || !map)
 		return null

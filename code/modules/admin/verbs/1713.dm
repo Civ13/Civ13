@@ -1,4 +1,5 @@
 
+/// Admin verb that toggles whether players can join the game and announces it.
 /client/proc/toggle_playing()
 	set category = "Special"
 	set name = "Toggle Playing"
@@ -7,6 +8,7 @@
 	to_chat(world, "<big><b>You [(ticker.players_can_join) ? "can" : "can't"] join the game [(ticker.players_can_join) ? "now" : "anymore"].</b></big>")
 	message_admins("[key_name(src)] changed the playing setting.", key_name(src))
 
+/// Admin verb that assigns teams on the football map.
 /client/proc/set_teams()
 	set category = "Special"
 	set name = "Set Teams"
@@ -14,6 +16,7 @@
 		var/obj/map_metadata/football/FM = map
 		FM.assign_teams(triggerer = src)
 
+/// Admin verb that ends all grace periods after confirmation.
 /client/proc/end_all_grace_periods()
 	set category = "Special"
 	set name = "End All Grace Periods"
@@ -23,6 +26,7 @@
 		message_admins("[key_name(src)] ended all grace periods!", key_name(src))
 		log_admin("[key_name(src)] ended all grace periods.")
 
+/// Admin verb that resets all grace periods to normal after confirmation.
 /client/proc/reset_all_grace_periods()
 	set category = "Special"
 	set name = "Reset All Grace Periods"
@@ -32,6 +36,7 @@
 		message_admins("[key_name(src)] reset all grace periods!", key_name(src))
 		log_admin("[key_name(src)] reset all grace periods.")
 
+/// Admin verb that changes the species of a chosen faction.
 /client/proc/faction_species()
 	set category = "Special"
 	set name = "Faction Species"
@@ -209,6 +214,7 @@ var/redfaction_toggled = TRUE
 var/cafr_toggled = TRUE
 var/tsfsr_toggled = TRUE
 
+/// Admin verb that enables or disables chosen factions.
 /client/proc/toggle_factions()
 	set name = "Toggle Factions"
 	set category = "Special"
@@ -401,6 +407,7 @@ var/redfaction_forceEnabled = FALSE
 var/cafr_forceEnabled = FALSE
 var/tsfsr_forceEnabled = FALSE
 
+/// Admin verb that forcibly enables or disables chosen factions.
 /client/proc/forcibly_enable_faction()
 	set name = "Forcibly Enable Faction"
 	set category = "Special"
@@ -563,6 +570,7 @@ var/tsfsr_forceEnabled = FALSE
 		to_chat(world, "<span class = 'notice'>The Redfaction faction [polish_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the Redfaction faction 'forceEnabled' setting to [polish_forceEnabled].", key_name(src))
 
+/// Admin verb that toggles respawn delays and announces it to the world.
 /client/proc/toggle_respawn_delays()
 	set category = "Special"
 	set name = "Toggle Respawn Delays"
@@ -574,6 +582,7 @@ var/tsfsr_forceEnabled = FALSE
 
 
 
+/// Admin verb that sends the battle report to all players, when the round state allows it.
 /client/proc/show_battle_report()
 	set category = "Special"
 	set name = "Show Battle Report"
@@ -593,6 +602,7 @@ var/tsfsr_forceEnabled = FALSE
 	else
 		show_global_battle_report(src)
 
+/// Admin verb that shows the battle report privately to the admin.
 /client/proc/see_battle_report()
 	set category = "Special"
 	set name = "See Battle Report"
@@ -601,6 +611,7 @@ var/tsfsr_forceEnabled = FALSE
 		return
 	show_global_battle_report(src, TRUE)
 
+/// Builds and shows the battle report to shower, or to everyone unless private is set.
 /proc/show_global_battle_report(var/shower, var/private = FALSE)
 	// Scheduled, manual, and end-of-round callers all use this entry point.
 	if (!private && persistence_round_active())

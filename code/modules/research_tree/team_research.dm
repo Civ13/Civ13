@@ -29,6 +29,7 @@
 
 // node id => list(second discipline, facility id)
 var/global/list/big_science_nodes = big_science_nodes_table()
+/// Returns the table of big science research nodes with their discipline and required facility.
 /proc/big_science_nodes_table()
 	return list(
 	"nuclear_power" = list("engineering", "laboratory"),
@@ -40,6 +41,7 @@ var/global/list/big_science_nodes = big_science_nodes_table()
 
 // facility id => list(what to call it, the structure that makes one)
 var/global/list/research_facilities = research_facilities_table()
+/// Returns the table of research facilities with their description and required structure type.
 /proc/research_facilities_table()
 	return list(
 	"laboratory" = list("A laboratory (a reaction bench)", /obj/structure/reaction_bench),
@@ -51,11 +53,13 @@ var/global/list/research_facilities = research_facilities_table()
 /obj/structure/research_bench
 	var/rushed = FALSE // rushing late subjects: faster, with accidents
 
+/// Returns TRUE when node_id is a big science node needing a facility and a team.
 /proc/is_big_science(node_id)
 	return node_id in big_science_nodes
 
 // The level the second scholar needs in the second discipline: half of what
 // leading a subject of that era in it would take.
+/// Returns the scholarship level an assistant needs to help with research node_id.
 /proc/big_science_assistant_level(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	var/list/B = big_science_nodes[node_id]
@@ -64,6 +68,7 @@ var/global/list/research_facilities = research_facilities_table()
 	var/steps = max(0, N.era_tier - scholar_entry_tier(B[1]))
 	return round(min(SCHOLAR_MAX_LEVEL, steps * SCHOLAR_LEVEL_PER_TIER) / 2)
 
+/// Returns TRUE when this human is able and close enough to assist research at bench B.
 /mob/living/human/proc/can_assist_research_at(obj/structure/research_bench/B)
 	return stat == CONSCIOUS && !incapacitated() && research_presence() && isturf(loc) && loc.z == B.z && get_dist(src, B) <= BOOK_RESEARCH_REACH
 
@@ -100,6 +105,7 @@ var/global/list/research_facilities = research_facilities_table()
 			return H
 	return null
 
+/// Returns this human's research pace on node_id, from scholarship and held tools.
 /mob/living/human/proc/bench_pace(node_id)
 	return scholar_research_rate(node_id) * research_tool_rate()
 
@@ -174,6 +180,7 @@ var/global/list/research_facilities = research_facilities_table()
 // Rushed research
 // ------------------------------------------------------------
 
+/// Returns TRUE when research node N is advanced enough to be rushed with a team.
 /proc/node_can_be_rushed(datum/research_node/N)
 	return N && N.era_tier >= TEAM_MIN_TIER
 
@@ -193,6 +200,7 @@ var/global/list/research_facilities = research_facilities_table()
 	return TRUE
 
 // Percent chance of an accident for one bench interval of rushed work.
+/// Returns the chance of an accident when researcher rushes node_id, lower with more scholarship.
 /proc/rush_accident_chance(mob/living/human/researcher, node_id)
 	if (!researcher)
 		return 0
@@ -200,6 +208,7 @@ var/global/list/research_facilities = research_facilities_table()
 	return RUSH_ACCIDENT_CHANCE * clamp(1 - margin / 40, 0.2, 1)
 
 // What goes wrong, by subject: "radiation", "blast", "poison", "injury" or "error".
+/// Returns the kind of accident a rushed research of node_id can cause.
 /proc/rush_accident_kind(node_id)
 	if (node_id == "nuclear_power")
 		return "radiation"

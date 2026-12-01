@@ -12,6 +12,7 @@ var/global/floorIsLava = FALSE
 	for (var/client/C in admins)
 		to_chat(C, msg)
 
+/// Logs an attack message and shows it to admins who have attack logs enabled.
 /proc/msg_admin_attack(var/text, var/ckey = "", var/ckey2 = "") //Toggleable Attack Messages
 	webhook_send_attacklog("ATTACK LOG: [text]", ckey, ckey2)
 	log_attack(text)
@@ -38,6 +39,7 @@ proc/admin_notice(var/message, var/rights)
 /datum/player_info/var/timestamp // Because this is bloody annoying
 
 #define PLAYER_NOTES_ENTRIES_PER_PAGE 50
+/// Admin verb that opens the player notes list.
 /datum/admins/proc/PlayerNotes()
 	set category = "Admin"
 	set name = "Player Notes"
@@ -48,6 +50,7 @@ proc/admin_notice(var/message, var/rights)
 		return
 	PlayerNotesPage(1)
 
+/// Shows page of the player notes list to the admin.
 /datum/admins/proc/PlayerNotesPage(page)
 	var/dat = "<b>Player notes</b> (every region)<HR>"
 	var/list/note_keys = shared_records.ckeys_with(list("note", "warning"))
@@ -84,14 +87,17 @@ proc/admin_notice(var/message, var/rights)
 
 	usr << browse(dat, "window=player_notes;size=400x400")
 
+/// Returns the folder where player note saves are kept.
 /proc/get_player_notes_file_dir()
 	return "data/player_saves/"
 
 // Notes and warnings come from every region (shared_player_records.dm).
+/// Returns TRUE when the player key has any notes or warnings.
 /datum/admins/proc/player_has_info(var/key as text)
 	var/list/summary = shared_records.summary(key)
 	return (summary["notes"] + summary["warnings"]) > 0
 
+/// Admin verb that shows the notes and warnings recorded for the player key.
 /datum/admins/proc/show_player_info(var/key as text)
 	set category = "Admin"
 	set name = "Show Player Info"
@@ -144,6 +150,7 @@ proc/admin_notice(var/message, var/rights)
 	dat += "</body></html>"
 	usr << browse(dat, "window=adminplayerinfo;size=480x480")
 
+/// Shows the admin game panel with links to create objects and other tools.
 /datum/admins/proc/game_panel()
 	if (!check_rights(R_ADMIN))	return
 
@@ -174,6 +181,7 @@ proc/admin_notice(var/message, var/rights)
 //i.e. buttons/verbs
 
 
+/// Admin verb that restarts the game world after confirmation.
 /datum/admins/proc/restart()
 	set category = "Server"
 	set name = "Restart"
@@ -200,6 +208,7 @@ proc/admin_notice(var/message, var/rights)
 		world.Reboot()
 		planned_shutdown_clear() // only reached when the reboot was refused
 
+/// Admin verb that sends a global announcement to all players.
 /datum/admins/proc/announce()
 	set category = "Special"
 	set name = "Announce"
@@ -217,6 +226,7 @@ proc/admin_notice(var/message, var/rights)
 // Announce for every region of a sharded group: shown here like Announce and
 // sent to the other regions' players through the transfer agents
 // (region_announce.dm). Regions that are down or asleep miss it.
+/// Admin verb that sends an announcement to the players of every linked region.
 /datum/admins/proc/announce_all_regions()
 	set category = "Special"
 	set name = "Announce (All Regions)"
@@ -238,6 +248,7 @@ proc/admin_notice(var/message, var/rights)
 	else
 		to_chat(usr, "<span class='warning'>The announcement could not be queued for the other regions; only this world saw it.</span>")
 
+/// Admin verb that sends a titled in-character announcement to the world.
 /datum/admins/proc/ic_announce()
 	set category = "Special"
 	set name = "IC Announcement"
@@ -252,6 +263,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(world, "<big><span class=notice><b>[messaget]</b></big><p style='text-indent: 30px'>[message]</p></span>")
 		log_admin("Announce: [key_name(usr)] - [messaget] : [message]")
 
+/// Admin verb that sends an announcement to one faction only.
 /datum/admins/proc/custom_faction_announce()
 	set category = "Special"
 	set name = "Custom Faction Announcement"
@@ -280,6 +292,7 @@ proc/admin_notice(var/message, var/rights)
 		return
 
 
+/// Admin verb that toggles the OOC channel for everyone.
 /datum/admins/proc/toggleooc()
 	set category = "Server"
 	set desc = "Globally Toggles OOC"
@@ -296,6 +309,7 @@ proc/admin_notice(var/message, var/rights)
 	log_and_message_admins("toggled OOC.")
 
 
+/// Admin verb that toggles the LOOC channel for everyone.
 /datum/admins/proc/togglelooc()
 	set category = "Server"
 	set desc = "Globally Toggles LOOC"
@@ -312,6 +326,7 @@ proc/admin_notice(var/message, var/rights)
 	log_and_message_admins("toggled LOOC.")
 
 
+/// Admin verb that toggles deadchat for everyone.
 /datum/admins/proc/toggledsay()
 	set category = "Server"
 	set desc = "Globally Toggles DSAY"
@@ -329,6 +344,7 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("[key_name_admin(usr)] toggled deadchat.", key_name_admin(usr))
 
 
+/// Admin verb that toggles OOC for dead players.
 /datum/admins/proc/toggleoocdead()
 	set category = "Server"
 	set desc = "Toggle Dead OOC."
@@ -341,6 +357,7 @@ proc/admin_notice(var/message, var/rights)
 	log_admin("[key_name(usr)] toggled Dead OOC.")
 	message_admins("[key_name_admin(usr)] toggled Dead OOC.", key_name_admin(usr))
 
+/// Admin verb that starts the round immediately from the pregame lobby.
 /datum/admins/verb/startnow()
 	set category = "Server"
 	set desc = "Start the round immediately"
@@ -360,6 +377,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(usr, "<font color='red'>Error: Start Now: Game has already started</font>")
 		return FALSE
 
+/// Admin verb that toggles whether new players can enter the game.
 /datum/admins/proc/toggleenter()
 	set category = "Server"
 	set desc = "People can't enter"
@@ -375,6 +393,7 @@ proc/admin_notice(var/message, var/rights)
 	world.update_status()
 
 
+/// Admin verb that toggles whether players may respawn.
 /datum/admins/proc/toggleaban()
 	set category = "Server"
 	set desc = "Respawn basically"
@@ -388,6 +407,7 @@ proc/admin_notice(var/message, var/rights)
 	log_admin("[key_name(usr)] toggled respawn to [GLOB.abandon_allowed ? "On" : "Off"].")
 	world.update_status()
 
+/// Admin verb that delays the game start or end.
 /datum/admins/proc/delay()
 	set category = "Server"
 	set desc = "Delay the game start/end"
@@ -417,6 +437,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(world, "<b>The game will start soon.</b>")
 		log_admin("[key_name(usr)] removed the roundstart delay.")
 
+/// Admin verb that toggles whether admins can jump around the map.
 /datum/admins/proc/adjump()
 	set category = "Server"
 	set desc = "Toggle admin jumping"
@@ -425,6 +446,7 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("<span class = 'notice'>[key_name(usr)] toggled admin jumping to [config.allow_admin_jump].</span>", key_name(usr))
 
 
+/// Admin verb that toggles whether admins can spawn items.
 /datum/admins/proc/adspawn()
 	set category = "Server"
 	set desc = "Toggle admin spawning"
@@ -433,6 +455,7 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("<span class = 'notice'>[key_name(usr)] toggled admin item spawning to [config.allow_admin_spawning].</span>", key_name(usr))
 
 
+/// Admin verb that toggles single-player mode on the SUBCOM13 map.
 /datum/admins/proc/toggle_subcom_singleplayer()
 	set category = "Map Controls"
 	set desc = "Toggle single-player mode for SUBCOM13"
@@ -455,6 +478,7 @@ proc/admin_notice(var/message, var/rights)
 		ticker.pregame_timeleft = 1
 		ticker.admin_started = TRUE
 
+/// Admin verb that toggles whether admins can revive players.
 /datum/admins/proc/adrev()
 	set category = "Server"
 	set desc = "Toggle admin revives"
@@ -463,6 +487,7 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("<span class = 'notice'>Toggled reviving to [config.allow_admin_rev].</span>", key_name(usr))
 
 
+/// Admin verb that reboots the server immediately after confirmation.
 /datum/admins/proc/immreboot()
 	set category = "Server"
 	set desc = "Reboots the server post haste"
@@ -474,6 +499,7 @@ proc/admin_notice(var/message, var/rights)
 	log_admin("[key_name(usr)] initiated an immediate reboot.")
 	planned_shutdown_countdown("reboot", 0, "immediate reboot by an admin") // tells Discord; no wait
 	world.Reboot()
+/// Admin verb that activates or deactivates research on Civ and Nomads maps.
 /datum/admins/proc/set_research()
 	set category = "Nomads"
 	set desc = "Activates or Deactivates research."
@@ -491,6 +517,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(world, "<big>Research has been <b>deactivated.</b></big>")
 		log_admin("[key_name(usr)] has deactivated the Research.")
 		return
+/// Admin verb that redirects all players to another server address.
 /datum/admins/proc/redirect_all_players()
 	set category = "Debug"
 	set desc = "Redirects all players to another server."
@@ -506,6 +533,7 @@ proc/admin_notice(var/message, var/rights)
 			C << link(redirect_all_players)
 	else
 		return
+/// Admin verb that sets the research points gained per minute in Auto-Research mode.
 /datum/admins/proc/set_research_speed()
 	set category = "Nomads"
 	set desc = "Changes research speed in Auto-Research mode."
@@ -528,6 +556,7 @@ proc/admin_notice(var/message, var/rights)
 		log_admin("[key_name(usr)] has changed the research modifier to [map.autoresearch_mult].")
 		return
 
+/// Admin verb that sets the current research value on Civ and Nomads maps.
 /datum/admins/proc/set_custom_research()
 	set category = "Nomads"
 	set desc = "Changes the research."
@@ -554,6 +583,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(world, "<big>The research has been set to  <b>[customresearch]</b>.</big>")
 		log_admin("[key_name(usr)] set the research to [customresearch].")
 		return
+/// Admin verb that sets the starting age (epoch) of the map.
 /datum/admins/proc/set_custom_age()
 	set category = "Nomads"
 	set desc = "Changes the starting age."
@@ -572,6 +602,7 @@ proc/admin_notice(var/message, var/rights)
 		return
 ////////////////////////////////////////////////////////////////////////////////////////////////ADMIN HELPER PROCS
 
+/// Returns TRUE for special characters and 2 for heroes of the gamemode.
 /proc/is_special_character(mob/M as mob) // returns TRUE for special characters and 2 for heroes of gamemode
 /*	if (!ticker || !ticker.mode)
 		return FALSE*/
@@ -590,6 +621,7 @@ proc/admin_notice(var/message, var/rights)
 	return FALSE
 
 	/*
+/// Admin verb that spawns a custom item registered for a chosen ckey.
 /datum/admins/proc/spawn_custom_item()
 	set category = "Debug"
 	set desc = "Spawn a custom item."
@@ -608,6 +640,7 @@ proc/admin_notice(var/message, var/rights)
 
 	item_to_spawn.spawn_item(get_turf(usr))
 
+/// Admin verb that lists the custom item registrations.
 /datum/admins/proc/check_custom_items()
 
 	set category = "Debug"
@@ -631,6 +664,7 @@ proc/admin_notice(var/message, var/rights)
 			to_chat(usr, "- name: [item.name] icon: [item.item_icon] path: [item.item_path] desc: [item.item_desc]")
 */
 
+/// Admin verb that spawns an atom by path, or opens a searchable picker when none is typed.
 /datum/admins/proc/spawn_atom(var/object as null|text)
 	set category = "Debug"
 	set desc = "(atom path) Spawn an atom; with nothing typed, opens the searchable picker"
@@ -660,6 +694,7 @@ proc/admin_notice(var/message, var/rights)
 	// Several or none: the picker shows the matches, searching names as well.
 	holder.get_spawn_menu().open(usr, object)
 
+/// Admin verb that spawns an observer into the game as a chosen job.
 /datum/admins/proc/spawn_player_as_job()
 	set category = "Admin"
 	set desc = "Spawn a player in as a job"
@@ -691,6 +726,7 @@ proc/admin_notice(var/message, var/rights)
 
 
 
+/// Admin verb that toggles whether guests can enter the game.
 /datum/admins/proc/toggleguests()
 	set category = "Server"
 	set desc = "Guests can't enter"
@@ -704,12 +740,14 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("<span class = 'notice'>[key_name_admin(usr)] toggled guests game entering [config.guests_allowed?"":"dis"]allowed.</span>", key_name_admin(usr))
 
 
+/// Stub that does nothing and returns FALSE.
 /datum/admins/proc/output_ai_laws()
 	return FALSE
 
 /*
 	helper proc to test if someone is a mentor or not.  Got tired of writing this same check all over the place.
 */
+/// Returns TRUE when client C is an admin with only mentor rights.
 /proc/is_mentor(client/C)
 
 	if (!istype(C))
@@ -721,6 +759,7 @@ proc/admin_notice(var/message, var/rights)
 		return TRUE
 	return FALSE
 
+/// Returns the admin options link bar text for whom, a client or mob.
 /proc/get_options_bar(whom, detail = 2, name = FALSE, link = TRUE, highlight_special = TRUE)
 	if (!whom)
 		return "<b>(*null*)</b>"
@@ -754,6 +793,7 @@ proc/admin_notice(var/message, var/rights)
 			return "<b>[key_name(C, link, name, highlight_special)] (<A HREF='?_src_=holder;adminmoreinfo=\ref[M]'>?</A>) (<A HREF='?_src_=holder;adminplayeropts=[ref_mob]'>PP</A>) (<A HREF='?_src_=vars;Vars=[ref_mob]'>VV</A>) (<A HREF='?_src_=holder;subtlemessage=[ref_mob]'>SM</A>)</b>"
 
 
+/// Returns TRUE when whom is a client or mob of a host admin.
 /proc/ishost(whom)
 	if (!whom)
 		return FALSE
@@ -776,6 +816,7 @@ proc/admin_notice(var/message, var/rights)
 
 //Returns TRUE to let the dragdrop code know we are trapping this event
 //Returns FALSE if we don't plan to trap the event
+/// Moves the observer frommob into the living mob tomob after confirmation, for admins with the needed rights.
 /datum/admins/proc/cmd_ghost_drag(var/mob/observer/ghost/frommob, var/mob/living/tomob)
 	if (!istype(frommob))
 		return //Extra sanity check to make sure only observers are shoved into things
@@ -803,6 +844,7 @@ proc/admin_notice(var/message, var/rights)
 	qdel(frommob)
 	return TRUE
 
+/// Admin verb that paralyzes or unparalyzes a player or the area around them.
 /datum/admins/proc/paralyze_mob(mob/living/H as mob)
 	set category = "Admin"
 	set name = "Toggle Paralyze"
@@ -834,6 +876,7 @@ proc/admin_notice(var/message, var/rights)
 				H.paralysis = FALSE
 				msg = "has unparalyzed [key_name(H)]."
 		log_and_message_admins(msg)
+/// Admin verb that punishes a player with an illness or brain damage.
 /datum/admins/proc/punish(mob/living/human/H as mob)
 	set category = "Admin"
 	set name = "Punish"
@@ -855,6 +898,7 @@ proc/admin_notice(var/message, var/rights)
 			msg = "has given [key_name(H)] 15 units of brain damage."
 		log_and_message_admins(msg)
 
+/// Admin verb that reloads the admin, whitelist and approved player lists from file.
 /client/proc/reload_admins()
 	set name = "Reload Lists"
 	set desc = "Reload the admin, whitelist and approved player lists from file."
@@ -893,6 +937,7 @@ proc/admin_notice(var/message, var/rights)
 	else
 		message_admins("<span class='danger'>Failed to load factionlist!</span>", key_name(usr))
 
+/// Admin verb that reloads bans and shared player records.
 /client/proc/reload_bans()
 	set name = "Update Bans"
 	set desc = "Reload bans and shared player records."
@@ -904,6 +949,7 @@ proc/admin_notice(var/message, var/rights)
 	load_bans()
 	shared_records.refresh(TRUE)
 
+/// Admin verb that restarts the Life loop of every living mob that is not running it.
 /client/proc/start_forcelife()
 	set name = "Start Forcelife"
 	set desc = "Restart the Life() loop of every living mob that is not running it."
@@ -916,6 +962,7 @@ proc/admin_notice(var/message, var/rights)
 		if (!L.life_forced)
 			L.forcelife()
 
+/// Admin verb that reloads crafting recipes from the crafting config.
 /client/proc/reload_craft_list()
 	set name = "Reload Crafting"
 	set desc = "Reload crafting recipes from config/crafting."
@@ -926,6 +973,7 @@ proc/admin_notice(var/message, var/rights)
 	message_admins("[key_name(usr)] manually reloaded crafting recipes.", key_name(usr))
 	load_recipes()
 
+/// Admin verb that loads a voyage event on the Voyage map.
 /client/proc/load_voyage_event()
 	set name = "Load Event"
 	set desc = "Voyage map only: load a voyage event."
@@ -982,6 +1030,7 @@ proc/admin_notice(var/message, var/rights)
 		nmap.load_map(nam,loct)
 		message_admins("[key_name(usr)] manually loaded an event.", key_name(usr))
 
+/// Admin verb that loads a ship on the Battle Ships map.
 /client/proc/load_battle_ship()
 	set name = "Load Battle Ship"
 	set desc = "Battle Ships map only: load a ship."
@@ -1031,6 +1080,7 @@ proc/admin_notice(var/message, var/rights)
 		nmap.load_map(nam,loct)
 		message_admins("[key_name(usr)] manually loaded a map.", key_name(usr))
 
+/// Admin verb that opens View Variables on the current map's metadata.
 /client/proc/debug_variables_map()
 	set name = "Debug Map Variables"
 	set desc = "Open View Variables on the current map's metadata."
@@ -1040,6 +1090,7 @@ proc/admin_notice(var/message, var/rights)
 
 	debug_variables(map)
 
+/// Loads the crafting recipe lists from the crafting config files.
 /proc/load_recipes()
 	var/all_craft_lists = flist("config/crafting/")
 	for (var/i in all_craft_lists)
@@ -1063,6 +1114,7 @@ proc/admin_notice(var/message, var/rights)
 		map.load_new_recipes()
 	world.log << "Finished loading recipes."
 	
+/// Admin verb that toggles the ore spawners on or off.
 /datum/admins/proc/toggle_ores()
 	set category = "Nomads"
 	set desc = "Toggle ore spawners on and off"
@@ -1087,6 +1139,7 @@ proc/admin_notice(var/message, var/rights)
 // Bans live in the shared player records (quickBan.dm), which drop expired
 // bans when read. This copies the old SQL/bans.txt in once; after that every
 // world rewrites SQL/bans.txt from the shared records for the Discord bot.
+/// Migrates old bans into the shared player records and refreshes them. Returns TRUE.
 /proc/load_bans()
 	var/copied = quickBan_migrate_legacy()
 	world.log << "Bans: [copied] old bans and connections copied to the shared player records."
@@ -1094,6 +1147,7 @@ proc/admin_notice(var/message, var/rights)
 	return TRUE
 
 //Radiation/Pollution stuff
+/// Admin verb that displays some global world variables such as radiation, pollution and animal counts.
 /datum/admins/proc/get_world_values()
 	set category = "Debug"
 	set desc = "Display some of the global vars."
@@ -1113,6 +1167,7 @@ proc/admin_notice(var/message, var/rights)
 	to_chat(src, "Bears: [bear_count.len]")
 
 
+/// Admin verb that sets the world's radiation level.
 /datum/admins/proc/set_radiation()
 	set category = "Fun"
 	set desc = "Set the radiation level of the world."
@@ -1125,6 +1180,7 @@ proc/admin_notice(var/message, var/rights)
 		set_global_radiation(num)
 		world.log << "[usr] set the worlds radiation to [num]."
 
+/// Admin verb that sets the world's pollution level.
 /datum/admins/proc/set_pollution()
 	set category = "Debug"
 	set desc = "Set the pollution level of the world."
@@ -1137,6 +1193,7 @@ proc/admin_notice(var/message, var/rights)
 		set_global_pollution(num)
 		world.log << "[usr] set the worlds pollution to [num]."
 
+/// Admin verb that sets the supply points of faction 1.
 /datum/admins/proc/set_faction1_supply_points()
 	set category = "Fun"
 	set desc = "Set Faction 1 Supply Points."
@@ -1149,6 +1206,7 @@ proc/admin_notice(var/message, var/rights)
 		faction1_supply_points = num
 		world.log << "[usr] set faction 1 supply points to [num]."
 
+/// Admin verb that sets the supply points of faction 2.
 /datum/admins/proc/set_faction2_supply_points()
 	set category = "Fun"
 	set desc = "Set Faction 2 Supply Points."
@@ -1161,6 +1219,7 @@ proc/admin_notice(var/message, var/rights)
 		faction2_supply_points = num
 		world.log << "[usr] set faction 2 supply points to [num]."
 
+/// Admin verb that toggles the zombie mechanic for the current round.
 /datum/admins/proc/zombiemechanic()
 	set category = "Fun"
 	set desc = "toggle zombie mechanic in the current round."
@@ -1174,6 +1233,7 @@ proc/admin_notice(var/message, var/rights)
 		to_chat(world, "<big><b>Zombie mechanics have been disabled in the current round.</b></big>")
 	return
 
+/// Admin verb that toggles fantasy race selection for the current round.
 /datum/admins/proc/fantasy_races()
 	set category = "Fun"
 	set desc = "Enable fantasy race selection in the current round."

@@ -275,6 +275,7 @@ var/global/list/submarine_stripe_paints = list(
 
 // ---- Contacts ----
 
+/// Returns the compass bearing text from one turf to another, or overhead.
 /proc/submarine_bearing(turf/from, turf/target)
 	var/d = get_dir(from, target)
 	return d ? dir2text(d) : "overhead"
@@ -686,6 +687,7 @@ var/global/list/ship_axes = list()
 #define SUB_HULL /obj/structure/vehicleparts/frame/ship/steel/submarine
 #define SUB_HATCH /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch
 var/global/list/submarine_layouts = submarine_layouts_table()
+/// Returns the table of submarine part layouts by class.
 /proc/submarine_layouts_table()
 	return list(
 	// Scout: helm under the glass bow, the lock-out chambers amidships and
@@ -766,6 +768,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 // bottom-left turf of its turning square; the hull lies against the square's
 // east edge with the bow to the south. Returns the axis, or null when a tile
 // is off the map.
+/// Builds a submarine of the given model at origin and returns it, or null.
 /proc/build_submarine(turf/origin, name = null, model = /obj/structure/vehicleparts/axis/ship/submarine)
 	if (!origin || !ispath(model, /obj/structure/vehicleparts/axis/ship/submarine))
 		return null

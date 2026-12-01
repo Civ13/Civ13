@@ -45,6 +45,7 @@
 #define TRAIN_DESIGNER_WINDOW "train_designer"
 #define TRAIN_DESIGNER_PREVIEW_GAP 3 // deciseconds between summaries per drawer
 
+/// Returns the list of open train designer sessions.
 /proc/train_designers()
 	var/static/list/open
 	if (!open)
@@ -62,6 +63,7 @@
 //   fit_<key>             a fitting
 // No two names differ only by case: Windows serves the browser's cache
 // without it.
+/// Returns the table of sprites used by the train designer.
 /proc/train_designer_sprites()
 	var/static/list/table
 	if (!table)
@@ -163,9 +165,11 @@
 	train_designer_stats(H, D)
 	qdel(D)
 
+/// Returns the sheet form of draught D, its name and a copy of its cars.
 /proc/train_designer_sheet(datum/train_draught/D)
 	return list(D.name, D.cars.Copy())
 
+/// Returns the designer group, such as goods, that a car kind belongs to.
 /proc/train_designer_group(kind)
 	var/list/L = train_car_layout(kind)
 	if (!L)
@@ -178,6 +182,7 @@
 		return "passenger"
 	return "goods"
 
+/// Builds the data sent to the train designer page for session A and draught D.
 /proc/train_designer_data(datum/train_designer/A, datum/train_draught/D)
 	var/list/stock = list()
 	var/list/look = list()
@@ -228,13 +233,16 @@
 		"HELP" = design_part_help_for("train_sheet"),
 	)
 
+/// Builds the full train designer page for session A and draught D.
 /proc/train_designer_html(datum/train_designer/A, datum/train_draught/D)
 	var/list/halves = splittext(train_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(train_designer_data(A, D)) + halves[2]
 
+/// Sends a status text to the user's train designer window.
 /proc/train_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[TRAIN_DESIGNER_WINDOW].browser:trainStatus")
 
+/// Sends the draught summary and design check results to the user's train designer window.
 /proc/train_designer_stats(mob/user, datum/train_draught/D)
 	user << output(list2params(list(D.summary_text())), "[TRAIN_DESIGNER_WINDOW].browser:trainStats")
 	var/datum/design_report/R = D.check_design()
@@ -280,6 +288,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML template of the train designer page.
 /proc/train_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Train sheet</title><style>

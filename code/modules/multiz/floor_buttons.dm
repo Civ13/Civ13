@@ -12,6 +12,7 @@
 
 // The nearest ladder within reach that leads direction (UP or DOWN): the one
 // underfoot first, then a neighbour.
+/// Returns the ladder this mob can climb in the given direction (UP or DOWN), or null.
 /mob/living/human/proc/updown_ladder(direction)
 	var/turf/here = get_turf(src)
 	if (!here)
@@ -27,6 +28,7 @@
 
 // The first side, facing first, a ledge climb (UP) or edge descent (DOWN)
 // could use from here, or 0.
+/// Returns the direction of an edge this mob can climb in the given vertical direction, or 0.
 /mob/living/human/proc/updown_edge(direction)
 	for (var/d in edge_descent_directions(dir))
 		if (direction == UP ? ledge_climb_destination(src, d, null, TRUE) : edge_descent_destination(src, d, null, TRUE))

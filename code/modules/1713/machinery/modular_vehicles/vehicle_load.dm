@@ -73,12 +73,14 @@
 
 // TRUE for things standing on a frame that count as cargo rather than
 // fitted parts: loose items (other than the fuel tank) and crates.
+/// Returns TRUE when object O counts as cargo for a vehicle.
 /proc/vehicle_load_is_cargo(obj/O)
 	if (istype(O, /obj/item))
 		return !istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
 	return istype(O, /obj/structure/closet) || istype(O, /obj/structure/supply_crate)
 
 // What a rider adds to the load: half in a seat, in full standing.
+/// Returns the weight of rider L, doubled when not seated in a chair.
 /proc/vehicle_rider_weight(mob/living/L)
 	return istype(L.buckled, /obj/structure/bed/chair) ? L.mob_size : L.mob_size * 2
 

@@ -13,6 +13,7 @@
 #define BICYCLE_FRAME_SHARE 0.25
 
 // Deciseconds per tile against a steel frame: aluminium 0.85.
+/// Returns a speed factor for a bicycle frame of material_name compared with steel.
 /proc/bicycle_frame_factor(material_name)
 	var/material/M = get_material_by_name(material_name)
 	var/material/steel = get_material_by_name("steel")

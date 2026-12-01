@@ -14,6 +14,7 @@
 // list(striking weight, grappling weight, focus zones) for a school, or null.
 // A switch rather than a global list: the world's global initialiser is at
 // the compiler's size limit, so new globals must not add to it.
+/// Returns the move multipliers for the given martial school.
 /proc/martial_school_moves(school_id)
 	switch (school_id)
 		if ("grappling")
@@ -43,11 +44,13 @@
 	return null
 
 // Ranks above Novice: 0 for none or Novice, then 1, 2, 3.
+/// Returns this human's martial move tier from their school rank.
 /mob/living/human/proc/martial_move_tier()
 	if (!martial_school)
 		return 0
 	return max(0, martial_rank(martial_school) - MARTIAL_RANK_NOVICE)
 
+/// Returns the punch damage multiplier from this human's martial school for the given body zone.
 /mob/living/human/proc/martial_punch_mult(zone)
 	var/tier = martial_move_tier()
 	var/list/moves = martial_school_moves(martial_school)
@@ -61,6 +64,7 @@
 		mult += 0.1 * tier * current_hand_conditioning() / 100
 	return mult
 
+/// Returns this human's grapple power from their martial school.
 /mob/living/human/proc/martial_grapple_power()
 	var/tier = martial_move_tier()
 	var/list/moves = martial_school_moves(martial_school)
@@ -69,6 +73,7 @@
 	return 1 + 0.1 * tier * moves[2]
 
 // How much better A grapples than B through their schools (1 between equals).
+/// Returns the grapple edge between mobs A and B, based on their grapple power.
 /proc/martial_grapple_edge(mob/A, mob/B)
 	var/mob/living/human/HA = A
 	var/mob/living/human/HB = B

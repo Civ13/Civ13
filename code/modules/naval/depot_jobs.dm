@@ -50,6 +50,7 @@
 
 // The compass point from one tile towards another, by the angle between
 // them, so a spot a long way east and a little north reads as east.
+/// Returns the compass bearing word from one turf to the target, or here when they are the same.
 /proc/depot_bearing(turf/from, turf/target)
 	var/dx = target.x - from.x
 	var/dy = target.y - from.y
@@ -208,6 +209,7 @@ var/global/list/depot_cargo = list()
 
 // TRUE when a spot can be surveyed or a crate can lie there: open ground
 // under the sky with nothing standing on it.
+/// Returns TRUE when T is clear outdoor ground suitable for a depot job.
 /proc/depot_job_ground(turf/T)
 	if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/space))
 		return FALSE

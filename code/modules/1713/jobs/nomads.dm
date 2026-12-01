@@ -1,13 +1,16 @@
+/// Gives this human a random English name.
 /mob/living/human/proc/give_random_civ_name()
 	name = species.get_random_english_name(gender)
 	real_name = name
 
+/// Gives this human a pouch of starting copper coins, unless they have a nomad job.
 /mob/living/human/proc/give_starting_copper_coins()
 	// Clothing is shared with civilization and fantasy roles that keep their coins.
 	if (original_job && original_job.is_nomad)
 		return
 	equip_to_slot_or_del(new /obj/item/stack/money/coppercoin/twohundred(src), slot_r_store)
 
+/// Equips this human with starting clothes suited to the current map.
 /mob/living/human/proc/give_clothes()
 	if (map.chad_mode)
 		add_note("Chad Mode", "Starting epoch is the Stone Age, research is done by sacrificing players <b>Sacrificing someone from your own faction will reduce the research level!</b>. Reduced starting items and more hostile conditions.")
@@ -93,6 +96,7 @@
 			traits_dirty = TRUE
 
 // Starting clothes by era alone, for maps without peoples.
+/// Equips this human with starting clothes matching the current map's era.
 /mob/living/human/proc/give_era_clothes()
 	switch (map.ordinal_age)
 		if (0)
@@ -421,6 +425,7 @@
 
 ///////////////LANGUAGE PROC/////////////////////////
 
+/// Gives this human their starting languages for the current map.
 /mob/living/human/proc/give_languages()
 	if (map && map.civilizations)
 		if (map.ID == MAP_NOMADS_CONTINENTAL)

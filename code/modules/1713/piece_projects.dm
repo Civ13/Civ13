@@ -13,11 +13,13 @@
 	// "part" = what the stage builds, "verb" = what one piece is).
 	var/list/stages = list()
 
+/// Returns the total number of pieces across all stages of the plan.
 /datum/piece_plan/proc/total_pieces()
 	. = 0
 	for (var/list/stage in stages)
 		. += stage["pieces"]
 
+/// Returns the total materials needed for the whole plan as a list of material to amount.
 /datum/piece_plan/proc/total_cost()
 	. = list()
 	for (var/list/stage in stages)
@@ -27,6 +29,7 @@
 
 // list(stage index, piece index within it), both from 1, for the piece after
 // the first done pieces; null when the project is finished.
+/// Returns the stage and piece number of the next piece to fit after done pieces, or null when finished.
 /datum/piece_plan/proc/next_piece(done)
 	var/left = done
 	for (var/i in 1 to stages.len)
@@ -37,6 +40,7 @@
 	return null
 
 // The number of pieces done when next_piece() returned next.
+/// Returns the zero-based overall index of the piece described by next.
 /datum/piece_plan/proc/index_of(list/next)
 	. = next[2] - 1
 	for (var/i in 1 to next[1] - 1)
@@ -44,6 +48,7 @@
 		. += stage["pieces"]
 
 // What the next piece still needs after paid: material -> amount.
+/// Returns the materials still needed for the next piece after counting what is already paid.
 /datum/piece_plan/proc/still_needed(done, list/paid)
 	. = list()
 	var/list/next = next_piece(done)
@@ -57,6 +62,7 @@
 			.[key] = left
 
 // How many pieces of each stage are fitted: "stage index" -> count.
+/// Returns how many pieces of each stage are finished after done pieces.
 /datum/piece_plan/proc/stage_progress(done)
 	. = list()
 	var/left = done
@@ -67,6 +73,7 @@
 		left -= n
 
 // "Building a X: 3 of 16 pieces fitted. Stage 2 of 6, Frames: the next ..."
+/// Returns a text describing the plan's progress and the next piece, or null when finished.
 /datum/piece_plan/proc/progress_text(done, list/paid)
 	var/list/next = next_piece(done)
 	if (!next)
@@ -74,6 +81,7 @@
 	var/list/stage = stages[next[1]]
 	return "Building a [name]: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
 
+/// Returns a readable list of materials and amounts from cost.
 /proc/piece_cost_text(list/cost)
 	var/list/parts = list()
 	for (var/key in cost)
@@ -81,6 +89,7 @@
 	return english_list(parts)
 
 // What material a held stack pays as, or null.
+/// Returns the material key, such as wood or steel, that item I counts as, or null.
 /proc/piece_material(obj/item/I)
 	if (istype(I, /obj/item/stack/material/wood))
 		return "wood"
@@ -106,6 +115,7 @@
 
 // Pays what S can towards the next piece of plan D. paid is updated in place.
 // Returns list(amount taken, TRUE if the piece is now fully paid).
+/// Uses material from stack S toward the next piece. Returns a list of amount taken and whether the piece is fully paid.
 /proc/piece_pay(datum/piece_plan/D, done, list/paid, obj/item/stack/S)
 	var/key = piece_material(S)
 	var/list/needed = D.still_needed(done, paid)
@@ -120,6 +130,7 @@
 
 // What the first done pieces of the plan cost, with what is paid towards the
 // next one: material -> amount.
+/// Returns the materials already spent on the plan, including partial payments in paid.
 /datum/piece_plan/proc/spent(done, list/paid)
 	. = list()
 	var/left = done
@@ -135,6 +146,7 @@
 			.[key] = (.[key] || 0) + paid[key]
 
 // The stack a material key pays as, or null.
+/// Returns the stack type for a material key, or null.
 /proc/piece_material_stack(key)
 	switch (key)
 		if ("wood")
@@ -161,6 +173,7 @@
 
 // Puts the materials in cost (material -> amount) back on T as stacks, when
 // a project is given up. Returns the amount given back of each.
+/// Drops refund stacks of the materials in cost onto turf T. Returns the list of amounts refunded.
 /proc/piece_refund(list/cost, turf/T)
 	. = list()
 	if (!T || !cost)
@@ -179,6 +192,7 @@
 			amount -= n
 
 // Splits list L into n consecutive shares, as even as they come.
+/// Splits list L into n consecutive shares of nearly equal size and returns them as a list of lists.
 /proc/piece_split(list/L, n)
 	. = list()
 	var/start = 1

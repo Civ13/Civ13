@@ -1,5 +1,6 @@
 var/list/sounds_cache = list()
 
+/// Admin verb that plays an uploaded sound to all players, after confirmation.
 /client/proc/play_sound(S as sound)
 	set category = "Fun"
 	set name = "Play Global Sound"
@@ -21,6 +22,7 @@ var/list/sounds_cache = list()
 			if (M.is_preference_enabled(/datum/client_preference/play_admin_midis))
 				M.client << uploaded_sound
 
+/// Admin verb that plays a sound at your location.
 /client/proc/play_local_sound(S as sound)
 	set category = "Fun"
 	set name = "Play Local Sound"
@@ -31,6 +33,7 @@ var/list/sounds_cache = list()
 	playsound(get_turf(src.mob), S, 50, 0, 0)
 
 
+/// Admin verb that picks a sound from the server sound list or cache to play.
 /client/proc/play_server_sound()
 	set category = "Fun"
 	set name = "Play Server Sound"
@@ -46,6 +49,7 @@ var/list/sounds_cache = list()
 
 	play_sound(melody)
 
+/// Admin verb that plays an uploaded sound to everyone in the world, after confirmation.
 /client/proc/play_world_sound(S as sound)
 	set category = "Fun"
 	set name = "Play World Sound"

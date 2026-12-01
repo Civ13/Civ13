@@ -25,6 +25,7 @@
 #define STANDING_REQUEST_MAX_AMOUNT 5000
 
 // good key => list(what to call it, stack type) or list(what to call it, reagent id, TRUE).
+/// Returns the table of goods a standing request can ask for, keyed by good name.
 /proc/standing_request_goods()
 	var/static/list/goods
 	if (!goods)
@@ -37,10 +38,12 @@
 			"cloth" = list("cloth", /obj/item/stack/material/cloth))
 	return goods
 
+/// Returns the display name of the requested good key, or key itself when unknown.
 /proc/standing_request_good_name(key)
 	var/list/G = standing_request_goods()[key]
 	return G ? G[1] : key
 
+/// Returns TRUE when the requested good key is a fuel measured in reagent units.
 /proc/standing_request_is_fuel(key)
 	var/list/G = standing_request_goods()[key]
 	return G && G.len >= 3 && G[3]
@@ -128,6 +131,7 @@
 	return max(0, owed - paid)
 
 // The good of key a held thing could fill, and how much of it it holds.
+/// Returns how much of the requested good key item I offers, or 0 when it does not match.
 /proc/standing_request_offer_amount(obj/item/I, key)
 	var/list/G = standing_request_goods()[key]
 	if (!G || !I)

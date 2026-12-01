@@ -20,10 +20,12 @@
 #define HYDROPONICS_COMPOST_NUTRIENT 3
 #define HYDROPONICS_FRAGILE_DRY_TIME 6000 // ten productive-clock minutes without water
 
+/// Returns the list of crops that can be grown in hydroponics.
 /proc/hydroponics_crops()
 	return list("potato", "carrot", "cabbage", "tomato", "beans", "wheat")
 
 // Fragile crops die after a long water shortage; every other crop only pauses.
+/// Returns the list of hydroponic crops that are fragile.
 /proc/hydroponics_fragile_crops()
 	return list("tomato", "beans")
 

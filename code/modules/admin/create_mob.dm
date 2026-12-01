@@ -1,4 +1,5 @@
 /var/create_mob_html = null
+/// Opens the admin window for creating a mob, building its type list once and caching the page.
 /datum/admins/proc/create_mob(var/mob/user)
 	if (!create_mob_html)
 		var/mobjs = null

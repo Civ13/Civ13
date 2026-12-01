@@ -222,6 +222,7 @@
 // that still lists it, or the only cable on that tile. The link itself is
 // runtime state, and without this a restored battery or generator could not
 // be re-cabled because its old cable already fills the tile.
+/// Returns the single cable on the turf of O when it is anchored there, or null.
 /proc/restored_port_cable(obj/O)
 	if (!O || !O.anchored || !isturf(O.loc))
 		return null

@@ -108,9 +108,11 @@ var/global/zombie_city_generating = FALSE
 	var/list/ascii_rows = list()
 	var/list/ascii_upper = list()
 
+/// Returns the x and y of turf T as a two item list, or null.
 /datum/zombie_city_layout/proc/turf_xy(turf/T)
 	return T ? list(T.x, T.y) : null
 
+/// Returns the layout as a list of block, building and other rows suitable for JSON.
 /datum/zombie_city_layout/proc/manifest()
 	var/list/block_rows = list()
 	for (var/datum/zombie_city_block/B in blocks)
@@ -145,6 +147,7 @@ var/global/zombie_city_generating = FALSE
 		stair_rows += list(turf_xy(T))
 	return list("schema" = 3, "seed" = seed, "stairs" = stair_rows, "attempt" = attempt, "width" = width, "height" = height, "ground_z" = ground_z, "upper_z" = upper_z, "generation_ds" = generation_ds, "center" = list(center_x, center_y), "industrial_edge" = industrial_edge, "blocks" = block_rows, "buildings" = building_rows, "roads" = roads, "entries" = entry_rows, "exits" = exit_rows, "pois" = poi_rows, "counts" = counts)
 
+/// Returns the layout manifest as JSON text.
 /datum/zombie_city_layout/proc/to_json()
 	return json_encode(manifest())
 
@@ -191,19 +194,23 @@ var/global/zombie_city_generating = FALSE
 	layout.width = w
 	layout.height = h
 
+/// Returns the cell list index for coordinates (x, y).
 /datum/zombie_city_generator/proc/index(x, y)
 	return (y - 1) * w + x
 
+/// Returns the cell code at (x, y), or the rim code when outside the map.
 /datum/zombie_city_generator/proc/cell(x, y)
 	if (x < 1 || y < 1 || x > w || y > h)
 		return ZC_RIM
 	return cells[index(x, y)]
 
+/// Sets the cell code at (x, y) to value. Ignores coordinates outside the map.
 /datum/zombie_city_generator/proc/set_cell(x, y, value)
 	if (x < 1 || y < 1 || x > w || y > h)
 		return
 	cells[index(x, y)] = value
 
+/// Places prop path at (x, y), marking the cell blocked when dense.
 /datum/zombie_city_generator/proc/set_prop(x, y, path, dense = TRUE)
 	if (x < 1 || y < 1 || x > w || y > h)
 		return
@@ -211,14 +218,17 @@ var/global/zombie_city_generating = FALSE
 	props[i] = path
 	blocked[i] = dense
 
+/// Returns TRUE when code is a road or parking cell.
 /datum/zombie_city_generator/proc/is_road(code)
 	return code == ZC_ROAD || code == ZC_ROAD_CENTER || code == ZC_PARKING
 
+/// Returns TRUE when a cell with this code can be walked on.
 /datum/zombie_city_generator/proc/passable(code)
 	return !(code == ZC_RIM || code == ZC_WALL_CEMENT || code == ZC_WALL_BLOCKS || code == ZC_WALL_INNER || code == ZC_WINDOW)
 
 // ---------------------------------------------------------------- planning
 
+/// Plans the whole city layout. Returns FALSE and sets failure when the world is too small or planning fails.
 /datum/zombie_city_generator/proc/plan()
 	if (w < ZC_MIN_SIZE || h < ZC_MIN_SIZE)
 		failure = "world [w]x[h] is smaller than [ZC_MIN_SIZE]x[ZC_MIN_SIZE]"
@@ -248,17 +258,20 @@ var/global/zombie_city_generating = FALSE
 	dress_roads()
 	return validate()
 
+/// Picks a random city centre and the edge where industry sits.
 /datum/zombie_city_generator/proc/plan_center()
 	layout.center_x = round(w / 2) + rng.between(-round(w / 14), round(w / 14))
 	layout.center_y = round(h / 2) + rng.between(-round(h / 14), round(h / 14))
 	layout.industrial_edge = rng.choose(list("north", "south", "east", "west"))
 
 // Distance from the centre as a share of the half-size, Chebyshev style.
+/// Returns how far (x, y) is from the city centre, from 0 at the centre to 1 at the edge.
 /datum/zombie_city_generator/proc/centrality(x, y)
 	var/dx = abs(x - layout.center_x) / (w / 2)
 	var/dy = abs(y - layout.center_y) / (h / 2)
 	return max(dx, dy)
 
+/// Returns the district name for the position (x, y).
 /datum/zombie_city_generator/proc/district_at(x, y)
 	var/edge_distance = w
 	switch (layout.industrial_edge)
@@ -281,6 +294,7 @@ var/global/zombie_city_generating = FALSE
 
 // Street positions along one axis: each cut is list(start, width). Width 3
 // is an avenue with a centre line, width 2 a street.
+/// Returns a list of random road cut positions and widths along an axis of the given length.
 /datum/zombie_city_generator/proc/axis_cuts(length)
 	var/list/result = list()
 	var/pos = ZC_LAND_START
@@ -294,10 +308,12 @@ var/global/zombie_city_generating = FALSE
 		pos = start + width
 	return result
 
+/// Chooses the road cuts for both axes.
 /datum/zombie_city_generator/proc/plan_cuts()
 	vertical_cuts = axis_cuts(w)
 	horizontal_cuts = axis_cuts(h)
 
+/// Paints one road cell at (x, y), marking the centre line when center is set.
 /datum/zombie_city_generator/proc/paint_road_cell(x, y, center)
 	var/code = cell(x, y)
 	if (code == ZC_RIM)
@@ -307,6 +323,7 @@ var/global/zombie_city_generating = FALSE
 	else if (code != ZC_ROAD_CENTER)
 		set_cell(x, y, ZC_ROAD)
 
+/// Paints the rim and the ring road around the edge of the map.
 /datum/zombie_city_generator/proc/paint_ring()
 	for (var/x = 1 to w)
 		for (var/y = 1 to h)
@@ -317,6 +334,7 @@ var/global/zombie_city_generating = FALSE
 				paint_road_cell(x, y, center)
 	layout.roads += list(list("kind" = "ring", "x1" = 2, "y1" = 2, "x2" = w - 1, "y2" = h - 1))
 
+/// Paints the planned road cuts across the map.
 /datum/zombie_city_generator/proc/paint_cuts()
 	for (var/list/cut in vertical_cuts)
 		var/start = cut[1]
@@ -349,6 +367,7 @@ var/global/zombie_city_generating = FALSE
 
 // Blocks are the 4-connected patches of land between roads. Every patch is a
 // rectangle: only whole horizontal segments between vertical cuts are dropped.
+/// Finds the city blocks between roads by flood filling the land cells.
 /datum/zombie_city_generator/proc/find_blocks()
 	var/list/seen = new/list(w * h)
 	var/list/steps = list(list(1, 0), list(-1, 0), list(0, 1), list(0, -1))
@@ -403,6 +422,7 @@ var/global/zombie_city_generating = FALSE
 					if (is_road(cell(bx - 1, by)) || is_road(cell(bx + 1, by)) || is_road(cell(bx, by - 1)) || is_road(cell(bx, by + 1)))
 						set_cell(bx, by, ZC_SIDEWALK)
 
+/// Gives each block a district and a density.
 /datum/zombie_city_generator/proc/assign_districts()
 	for (var/datum/zombie_city_block/B in layout.blocks)
 		B.district = district_at(round((B.x1 + B.x2) / 2), round((B.y1 + B.y2) / 2))
@@ -416,6 +436,7 @@ var/global/zombie_city_generating = FALSE
 			else
 				B.density = rng.chance(50) ? "sparse" : "normal"
 
+/// Picks the best unassigned block of the given districts and minimum size for a special building. Returns the block or null.
 /datum/zombie_city_generator/proc/pick_special(kind, list/districts, min_w, min_h)
 	var/datum/zombie_city_block/best = null
 	var/best_area = 0
@@ -439,6 +460,7 @@ var/global/zombie_city_generating = FALSE
 		best.special = kind
 	return best
 
+/// Assigns special blocks such as the hospital and police station.
 /datum/zombie_city_generator/proc/assign_specials()
 	var/datum/zombie_city_block/B
 	B = pick_special("hospital", list("downtown"), 20, 16)
@@ -452,6 +474,7 @@ var/global/zombie_city_generating = FALSE
 
 // ---------------------------------------------------------------- lots
 
+/// Returns the yard cell code for a district.
 /datum/zombie_city_generator/proc/yard_code(district)
 	switch (district)
 		if ("residential")
@@ -460,11 +483,13 @@ var/global/zombie_city_generating = FALSE
 			return ZC_YARD_DIRT
 	return ZC_YARD_PAVED
 
+/// Fills the rectangle from (x1, y1) to (x2, y2) with cell code.
 /datum/zombie_city_generator/proc/fill_rect(x1, y1, x2, y2, code)
 	for (var/x = x1 to x2)
 		for (var/y = y1 to y2)
 			set_cell(x, y, code)
 
+/// Fills a block with its buildings, yards and open ground.
 /datum/zombie_city_generator/proc/fill_block(datum/zombie_city_block/B)
 	var/ix1 = B.x1 + 1
 	var/iy1 = B.y1 + 1
@@ -496,6 +521,7 @@ var/global/zombie_city_generating = FALSE
 	else
 		fill_row(B, ix1, iy1, ix2, iy2, SOUTH)
 
+/// Fills an open area with a park or empty ground, depending on the district.
 /datum/zombie_city_generator/proc/fill_open(x1, y1, x2, y2, district)
 	var/choice = rng.between(1, 100)
 	if (district == "residential" && choice <= 60)
@@ -519,6 +545,7 @@ var/global/zombie_city_generating = FALSE
 				if (rng.chance(18))
 					set_prop(x, y, rng.chance(30) ? /obj/structure/props/car_wreck/van : /obj/structure/props/car_wreck)
 
+/// Returns the minimum and maximum lot width for a district.
 /datum/zombie_city_generator/proc/lot_width_range(district)
 	switch (district)
 		if ("residential")
@@ -529,6 +556,7 @@ var/global/zombie_city_generating = FALSE
 			return list(12, 18)
 	return list(16, 24)
 
+/// Returns the building kind for a lot of lot_width in a district.
 /datum/zombie_city_generator/proc/choose_kind(district, lot_width)
 	var/roll = rng.between(1, 100)
 	switch (district)
@@ -554,6 +582,7 @@ var/global/zombie_city_generating = FALSE
 			return "pharmacy"
 	return roll <= 60 ? "warehouse" : "workshop"
 
+/// Fills a row of a block with lots and buildings facing the given direction.
 /datum/zombie_city_generator/proc/fill_row(datum/zombie_city_block/B, x1, y1, x2, y2, facing)
 	fill_rect(x1, y1, x2, y2, yard_code(B.district))
 	var/list/widths = lot_width_range(B.district)
@@ -575,6 +604,7 @@ var/global/zombie_city_generating = FALSE
 			paint_building(D, B)
 		x += lw
 
+/// Creates a building of the given kind in block B and records it in the layout.
 /datum/zombie_city_generator/proc/new_building(datum/zombie_city_block/B, x1, y1, x2, y2, kind)
 	var/datum/zombie_city_building/D = new
 	D.id = layout.buildings.len + 1
@@ -621,6 +651,7 @@ var/global/zombie_city_generating = FALSE
 	B.buildings += D
 	return D
 
+/// Returns the floor cell code for a building kind.
 /datum/zombie_city_generator/proc/floor_code(kind)
 	switch (kind)
 		if ("house", "apartment")
@@ -633,11 +664,13 @@ var/global/zombie_city_generating = FALSE
 			return ZC_FLOOR_WHITE
 	return ZC_FLOOR_CONCRETE
 
+/// Returns the wall cell code for a building kind and district.
 /datum/zombie_city_generator/proc/wall_code(kind, district)
 	if (kind == "warehouse" || kind == "workshop" || kind == "garage" || district == "industrial")
 		return ZC_WALL_BLOCKS
 	return ZC_WALL_CEMENT
 
+/// Paints the walls, floor and doors of building D within block B.
 /datum/zombie_city_generator/proc/paint_building(datum/zombie_city_building/D, datum/zombie_city_block/B)
 	var/wall = wall_code(D.kind, B.district)
 	var/floor = floor_code(D.kind)
@@ -682,6 +715,7 @@ var/global/zombie_city_generating = FALSE
 
 // ---------------------------------------------------------------- markers
 
+/// Returns the coordinates of the ring road cell at position along on the given edge.
 /datum/zombie_city_generator/proc/ring_cell(edge, along)
 	switch (edge)
 		if ("north")
@@ -692,6 +726,7 @@ var/global/zombie_city_generating = FALSE
 			return list(w - 2, along)
 	return list(3, along)
 
+/// Chooses and records the entry and exit points along the map edges.
 /datum/zombie_city_generator/proc/place_entries_and_exits()
 	var/list/slots = list()
 	for (var/edge in list("north", "south", "east", "west"))
@@ -731,6 +766,7 @@ var/global/zombie_city_generating = FALSE
 
 // Wrecks on the outer lanes of avenues and the ring road, never on a centre
 // line, a sidewalk, or within six tiles of an insertion or evacuation point.
+/// Adds street furniture and clutter to the roads, keeping entries and exits clear.
 /datum/zombie_city_generator/proc/dress_roads()
 	var/list/keep_clear = list()
 	for (var/list/p in entry_cells)
@@ -764,6 +800,7 @@ var/global/zombie_city_generating = FALSE
 // ---------------------------------------------------------------- checks
 
 // Breadth-first walk from the first insertion point over passable cells.
+/// Checks the plan, such as entry and exit spacing. Returns TRUE when valid and sets failure otherwise.
 /datum/zombie_city_generator/proc/validate()
 	if (!entry_cells.len || !exit_cells.len)
 		failure = "no insertion or evacuation points"
@@ -835,6 +872,7 @@ var/global/zombie_city_generating = FALSE
 
 // ---------------------------------------------------------------- commit
 
+/// Returns the turf type to build for a cell code.
 /datum/zombie_city_generator/proc/turf_path(code)
 	switch (code)
 		if (ZC_RIM)
@@ -871,6 +909,7 @@ var/global/zombie_city_generating = FALSE
 			return /turf/sky
 	return /turf/floor/dirt
 
+/// Returns the character used to draw a cell code in the ASCII map.
 /datum/zombie_city_generator/proc/ascii_char(code)
 	switch (code)
 		if (ZC_RIM)
@@ -899,6 +938,7 @@ var/global/zombie_city_generating = FALSE
 			return "~"
 	return "f"
 
+/// Returns the plan as a list of ASCII text rows.
 /datum/zombie_city_generator/proc/ascii_rows()
 	var/list/rows = list()
 	for (var/y = h, y >= 1, y--)
@@ -924,6 +964,7 @@ var/global/zombie_city_generating = FALSE
 
 // Writes the plan into the world. Turfs first, one row per yield slot, then
 // doors, windows, props and markers; the horde and loot calls come last.
+/// Builds the planned city in the world: turfs, objects, markers and lighting.
 /datum/zombie_city_generator/proc/commit()
 	var/phase_started = world.timeofday
 	// Each new wall would otherwise refresh every lighting overlay within 21
@@ -959,6 +1000,7 @@ var/global/zombie_city_generating = FALSE
 	place_markers()
 	layout.counts["marker_ds"] = world.timeofday - phase_started
 
+/// Updates the lighting overlays of the whole level level_z.
 /datum/zombie_city_generator/proc/refresh_lighting(level_z)
 	for (var/y = 1 to h)
 		for (var/x = 1 to w)
@@ -967,6 +1009,7 @@ var/global/zombie_city_generating = FALSE
 				T.lighting_overlay.update_overlay()
 		TICK_CHECK
 
+/// Replaces the world turfs with the planned ones.
 /datum/zombie_city_generator/proc/commit_turfs()
 	var/replaced = 0
 	for (var/y = 1 to h)
@@ -982,6 +1025,7 @@ var/global/zombie_city_generating = FALSE
 		TICK_CHECK
 	layout.counts["turfs_replaced"] = (layout.counts["turfs_replaced"] || 0) + replaced
 
+/// Places the planned objects and props on the turfs.
 /datum/zombie_city_generator/proc/commit_objects()
 	for (var/y = 1 to h)
 		for (var/x = 1 to w)
@@ -1009,6 +1053,7 @@ var/global/zombie_city_generating = FALSE
 					new path(T)
 		TICK_CHECK
 
+/// Places the entry and exit marker objects in the world.
 /datum/zombie_city_generator/proc/place_markers()
 	var/ordinal = 0
 	for (var/list/p in entry_cells)
@@ -1070,6 +1115,7 @@ var/global/zombie_city_generating = FALSE
 
 // ---------------------------------------------------------------- entry
 
+/// Generates the zombie city for the given seed on ground_z and optional upper_z. Returns the layout, or null when one is already being generated.
 /proc/zombie_city_generate(seed, ground_z = 1, upper_z = 0)
 	if (zombie_city_layout)
 		return zombie_city_layout

@@ -18,16 +18,19 @@
 #define MOON_AMBIENT_C -100
 
 // TRUE when this world is the Moon (or a Moon colony region).
+/// Returns TRUE when the current map is the moon.
 /proc/moon_world()
 	return istype(map, /obj/map_metadata/nomads/barren/moon)
 
 // The open-ground temperature of this barren world before any cold snap.
+/// Returns the base ambient temperature in Celsius for the current space world.
 /proc/space_world_base_ambient_c()
 	if (orbit_world())
 		return orbit_ambient_c()
 	return moon_world() ? MOON_AMBIENT_C : BARREN_AMBIENT_C
 
 // Only a world with an atmosphere raises dust storms.
+/// Returns TRUE when the current space world has dust storms.
 /proc/space_world_has_dust_storms()
 	return !moon_world() && !orbit_world()
 

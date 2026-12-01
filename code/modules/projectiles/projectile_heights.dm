@@ -58,6 +58,7 @@
 // (p_y, 1 to 32 pixels; the default 16 is mid-body). The top of the sprite
 // aims a little under the head's top, leaving room for the arc's rise. A body
 // lying down is aimed at its middle wherever it is clicked.
+/// Returns the aim height fraction on mob M for a click at vertical pixel p_y, lower when M is lying.
 /proc/projectile_click_aim(mob/M, p_y)
 	if (M.lying || M.prone || M.resting)
 		return 0.25
@@ -68,6 +69,7 @@
 /obj/item/projectile/proc/height_at(d)
 	return height_start + height_slope * d - drop_rate * d * (d - drop_zero)
 
+/// Returns the height a projectile aims at on atom A.
 /proc/projectile_aim_height(atom/A)
 	if (ismob(A))
 		var/mob/M = A
@@ -77,6 +79,7 @@
 
 // TRUE when start lies under an airborne aircraft frame: its guns fire from the
 // air, above the hills.
+/// Returns TRUE when a projectile starting at start is fired from an airborne aircraft.
 /proc/projectile_from_airborne_aircraft(turf/start)
 	if (!airborne_aircraft.len)
 		return FALSE

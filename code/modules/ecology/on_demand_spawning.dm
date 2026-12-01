@@ -44,67 +44,82 @@
 // ---- Hooks for each scenario ----
 
 // TRUE when the population can run on this map at all.
+/// Returns TRUE when this population can run now. TRUE by default.
 /datum/on_demand_population/proc/ready()
 	return TRUE
 
 // The z-level it lives on, or 0 for any.
+/// Returns the z level this population lives on. Overridden by subtypes.
 /datum/on_demand_population/proc/level()
 	return 0
 
 // Where a player could meet these animals: the turf of a living client mob
 // that counts as a visitor, or null.
+/// Returns the turf where visitor M counts for spawning, or null. Overridden by subtypes.
 /datum/on_demand_population/proc/visitor_at(mob/living/M)
 	return null
 
 // The kinds it spawns: a list of /datum/on_demand_kind.
+/// Returns the kinds of animal this population spawns. Overridden by subtypes.
 /datum/on_demand_population/proc/kinds()
 	return list()
 
 // Most animals alive at once on the map.
+/// Returns the total number of animals this population may have. Overridden by subtypes.
 /datum/on_demand_population/proc/cap()
 	return 0
 
 // Most of one kind alive at once.
+/// Returns the highest number of animals of kind K allowed.
 /datum/on_demand_population/proc/kind_ceiling(datum/on_demand_kind/K)
 	return K.max_target
 
 // TRUE when K may stand at T.
+/// Returns TRUE when T is a valid site for kind K.
 /datum/on_demand_population/proc/site_ok(turf/T, datum/on_demand_kind/K)
 	return T && !T.density
 
 // Called on each new animal.
+/// Hook called after animal A of kind K spawned. Marks it as not saved.
 /datum/on_demand_population/proc/spawned(mob/living/A, datum/on_demand_kind/K)
 	A.should_save = FALSE
 
 // TRUE when this population counts, keeps or removes living mob A. By default
 // every mob of mob_root; a population sharing its root with animals it must
 // never touch (owned land animals) narrows this.
+/// Returns TRUE when A belongs to this population.
 /datum/on_demand_population/proc/owns(mob/living/A)
 	return istype(A, mob_root)
 
 // TRUE to keep an unwatched animal this cycle anyway.
+/// Returns TRUE when A must be kept even though nobody watches it, such as when it is being pulled.
 /datum/on_demand_population/proc/keep_anyway(mob/living/A)
 	return A.pulledby ? TRUE : FALSE
 
 // The kind a living animal counts as, and the same key for a kind. Kinds with
 // several mob types (a male and a female) share one key.
+/// Returns the key under which animal A is counted.
 /datum/on_demand_population/proc/mob_kind_key(mob/living/A)
 	return "[A.type]"
 
+/// Returns the key under which kind K is counted.
 /datum/on_demand_population/proc/kind_key(datum/on_demand_kind/K)
 	return "[K.path]"
 
 // The kinds worth trying around visitor turf V (default: all of them).
+/// Returns the kinds that can spawn near visitor turf V.
 /datum/on_demand_population/proc/kinds_near(turf/V)
 	return kinds()
 
 // Makes herd member number index of K at T. Returns the mob.
+/// Creates an animal of kind K at T.
 /datum/on_demand_population/proc/make_animal(datum/on_demand_kind/K, turf/T, index)
 	return new K.path(T)
 
 // ---- The cycle ----
 
 // Turfs of the players who could meet these animals now.
+/// Returns the turfs of the visiting players this population spawns around.
 /datum/on_demand_population/proc/visitors()
 	. = list()
 	var/z = level()
@@ -117,6 +132,7 @@
 			. += T
 
 // TRUE when no visitor is within keep_range of T.
+/// Returns TRUE when no visitor is within keep range of T.
 /datum/on_demand_population/proc/unwatched(turf/T, list/visitors)
 	if (!T)
 		return TRUE
@@ -126,6 +142,7 @@
 	return TRUE
 
 // A free site for K in the ring around V, out of every player's sight, or null.
+/// Finds a spawn site for kind K in a ring around visitor turf V, or null.
 /datum/on_demand_population/proc/find_site(datum/on_demand_kind/K, turf/V)
 	for (var/i = 1, i <= attempts, i++)
 		var/r = rand(ring_min, ring_max)
@@ -147,6 +164,7 @@
 
 // One cycle: remove the animals nobody is near, then top up around each
 // visitor. visitors defaults to visitors(). Returns the animals placed.
+/// Runs one cycle: removes unwatched animals and spawns new ones around visitors. Returns the number of changes.
 /datum/on_demand_population/proc/cycle(list/visitors = null)
 	if (!mob_root || !ready())
 		last_report = "not running here"
@@ -211,6 +229,7 @@
 // One instance of every concrete population, made on first use.
 var/global/list/on_demand_population_list = null
 
+/// Returns the list of on demand populations, creating it on first use.
 /proc/on_demand_populations()
 	if (!on_demand_population_list)
 		on_demand_population_list = list()
@@ -221,6 +240,7 @@ var/global/list/on_demand_population_list = null
 	return on_demand_population_list
 
 // The population of one type, or null.
+/// Returns the on demand population of the given type, or null.
 /proc/on_demand_population(path)
 	for (var/datum/on_demand_population/P in on_demand_populations())
 		if (P.type == path)
@@ -229,6 +249,7 @@ var/global/list/on_demand_population_list = null
 
 // Runs every population once (from the ecology spawner). Returns the animals
 // placed; each population keeps its own last_report.
+/// Runs a cycle of every on demand population. Returns the total changes.
 /proc/on_demand_cycle_all()
 	. = 0
 	for (var/datum/on_demand_population/P in on_demand_populations())

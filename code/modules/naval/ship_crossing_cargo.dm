@@ -19,6 +19,7 @@
 
 // A cargo entry for an animal or structure M on deck, list("g", kind), or a
 // sentence saying why it stays. A person's cargo never goes without them.
+/// Returns the saved entry for cargo M, or a text saying why it cannot cross.
 /proc/sea_crossing_cargo_entry(atom/movable/M)
 	if (ismob(M))
 		var/mob/living/simple_animal/A = M
@@ -49,10 +50,12 @@
 	return list("g", kind)
 
 // TRUE when a "g" deck entry is well formed.
+/// Returns TRUE when E is a valid saved cargo entry.
 /proc/sea_crossing_cargo_valid(list/E)
 	return islist(E) && E.len == 2 && istext(E[2]) && !!region_travel_generic_record(E[2], TRUE)
 
 // Builds a "g" entry at T. Returns what was made, or null.
+/// Builds the cargo saved in entry E on turf T and returns it.
 /proc/sea_crossing_cargo_build(list/E, turf/T)
 	var/atom/movable/made = region_travel_make_generic(E[2], T, TRUE)
 	if (istype(made, /obj/structure/vehicle))
@@ -87,6 +90,7 @@
 // list("e", kind, dx, dy) with where its fuel tank stands from it, or a
 // sentence saying why it stays. It goes whole like any structure; the tank
 // crosses as an item of its own, and the two are coupled again on arrival.
+/// Returns the saved entry for engine M and its nearby fuel tank, or a text saying why it cannot cross.
 /proc/sea_crossing_engine_entry(obj/structure/engine/M)
 	var/list/G = sea_crossing_cargo_entry(M)
 	if (istext(G))
@@ -98,6 +102,7 @@
 	return E
 
 // TRUE when an "e" deck entry is well formed.
+/// Returns TRUE when E is a valid saved engine entry.
 /proc/sea_crossing_engine_valid(list/E)
 	if (!islist(E) || (E.len != 2 && E.len != 4) || !istext(E[2]))
 		return FALSE
@@ -111,6 +116,7 @@
 	return TRUE
 
 // Builds an "e" entry at T, stopped: her crew start it again. Returns it.
+/// Builds the engine in entry E on turf T, switched off and without a tank. Returns it or null.
 /proc/sea_crossing_engine_build(list/E, turf/T)
 	var/obj/structure/engine/M = region_travel_make_generic(E[2], T, TRUE)
 	if (!istype(M))
@@ -122,6 +128,7 @@
 
 // Couples each engine built from record R to the barrel standing where its
 // tank stood. made: everything the build put down.
+/// Reconnects fuel tanks to the engines in made after a ship is rebuilt around pivot.
 /proc/sea_crossing_couple_tanks(list/R, list/made, turf/pivot)
 	var/list/coupled = list()
 	for (var/obj/structure/engine/M in made)
@@ -155,6 +162,7 @@
 // ---------------------------------------------------------------- the dead
 
 // A body entry for dead human H, list("b", record), or a sentence saying why it stays.
+/// Returns the saved entry for a dead human H, or a text saying why they cannot cross.
 /proc/sea_crossing_body_entry(mob/living/human/H)
 	if (!istype(H) || H.stat != DEAD)
 		return "a body cannot make the crossing"
@@ -191,6 +199,7 @@
 	return list("b", B)
 
 // TRUE when a "b" deck entry is well formed.
+/// Returns TRUE when E is a valid saved body entry.
 /proc/sea_crossing_body_valid(list/E)
 	if (!islist(E) || E.len != 2 || !islist(E[2]))
 		return FALSE
@@ -229,6 +238,7 @@
 	return TRUE
 
 // Lays a "b" entry's body down at T, dressed as it was and dead. Returns it.
+/// Builds a body from entry E on turf T and returns it.
 /proc/sea_crossing_body_build(list/E, turf/T)
 	var/list/B = E[2]
 	var/mob/living/human/H = new /mob/living/human(T)
@@ -274,6 +284,7 @@
 // = every atom a record holds), or why not. deck: her main deck tiles; a
 // vehicle anywhere else, or partly off her deck, cannot cross. pivot: her
 // tiller's tile. Writes nothing: each part keeps whether it saves.
+/// Packs the vehicles on the deck tiles into entries. Returns the list of entries.
 /proc/sea_crossing_pack_vehicles(list/tiles, list/deck, turf/pivot)
 	var/list/entries = list()
 	var/list/claimed = list()
@@ -301,6 +312,7 @@
 
 // One vehicle's entry, list(dx, dy, record) with its axis's tile from her
 // pivot, and what it holds, or why it cannot cross.
+/// Returns the saved entry for vehicle A, or a text saying why it cannot cross.
 /proc/sea_crossing_vehicle_entry(obj/structure/vehicleparts/axis/A, turf/pivot)
 	var/turf/at = get_turf(A)
 	if (!at || A.driver || A.moving || A.currentspeed || (A.engine && A.engine.on))
@@ -328,6 +340,7 @@
 	return list("entry" = list(at.x - pivot.x, at.y - pivot.y, record), "claimed" = claimed)
 
 // TRUE when record R's vehicles are well formed.
+/// Returns TRUE when the vehicle entries in R are valid.
 /proc/sea_crossing_vehicles_ok(list/R)
 	if (isnull(R["vehicles"]))
 		return TRUE
@@ -346,6 +359,7 @@
 // Builds record R's vehicles round pivot, parked as they stood. Returns
 // everything made. One whose tiles are taken is put down beside her instead
 // (sea_crossing_vehicle_ashore) or, failing that, lost and logged.
+/// Rebuilds the vehicles of record R on the deck around pivot. Returns the list of vehicles.
 /proc/sea_crossing_build_vehicles(list/R, turf/pivot)
 	. = list()
 	for (var/list/E in R["vehicles"])
@@ -361,6 +375,7 @@
 			. |= vehicle_storage_objects(transfer.parts)
 
 // Decodes one vehicle record with its axis at T, saved like any vehicle. The axis, or null.
+/// Decodes a saved vehicle record at turf T and returns it, or null.
 /proc/sea_crossing_vehicle_decode(list/record, turf/T)
 	if (!T)
 		return null
@@ -381,6 +396,7 @@
 
 // A record's vehicles put down near T when no ship can be built: each at the
 // first clear spot within a few tiles, or lost and logged.
+/// Places the vehicles of a wrecked ship record near T.
 /proc/sea_crossing_wreck_vehicles(list/R, turf/T)
 	for (var/list/E in R["vehicles"])
 		var/obj/structure/vehicleparts/axis/A = null
@@ -393,6 +409,7 @@
 
 // Takes the vehicles parked on tiles off her deck: every part and what is in
 // its boot. They crossed in her record.
+/// Removes the vehicles standing on the given tiles after they are packed.
 /proc/sea_crossing_strip_vehicles(list/tiles)
 	var/list/seen = list()
 	for (var/turf/T in tiles)

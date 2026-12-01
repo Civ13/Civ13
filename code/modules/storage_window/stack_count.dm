@@ -35,6 +35,7 @@ var/global/list/stack_count_badges = list()
 	vis_flags = VIS_INHERIT_ID | VIS_INHERIT_LAYER | VIS_INHERIT_PLANE
 
 // The figures shown for a count: at most four, larger counts written short.
+/// Returns a short text for a stack count, using k and m suffixes for large numbers.
 /proc/stack_count_text(count)
 	count = round(count)
 	if (count >= 1000000)
@@ -43,6 +44,7 @@ var/global/list/stack_count_badges = list()
 		return "[round(count / 1000)]k"
 	return "[count]"
 
+/// Returns the cached count badge image for count, in a full or narrow style.
 /proc/stack_count_badge(count, full)
 	var/text = stack_count_text(count)
 	var/prefix = full ? "f" : "n"
@@ -163,6 +165,7 @@ var/global/list/stack_count_badges = list()
 /mob/living/human/persistence_runtime_var(key)
 	return key == "slot_count_tracked" || ..()
 
+/// Refreshes the stack count badges on the items this human carries.
 /mob/living/human/proc/refresh_slot_counts()
 	var/list/shown = list()
 	for (var/obj/item/I in contents)

@@ -23,6 +23,7 @@ var/global/list/survival_hint_texts = list(
 #define SURVIVAL_HINT_WATER 125
 
 // The hint this character's situation calls for that `seen` lacks, or null.
+/// Returns the id of the next survival hint this human qualifies for and has not seen, or null.
 /mob/living/human/proc/survival_hint_due(list/seen)
 	if (stat != CONSCIOUS)
 		return null
@@ -44,6 +45,7 @@ var/global/list/survival_hint_texts = list(
 			return "stack"
 	return null
 
+/// Periodically shows the player a survival hint when they qualify, if tips are enabled.
 /mob/living/human/proc/handle_survival_hints()
 	if (!client || (life_tick % SURVIVAL_HINT_EVERY) || istype(src, /mob/living/human/practice))
 		return

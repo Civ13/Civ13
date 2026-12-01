@@ -20,6 +20,7 @@
 // Whether T holds a building part that blocks a vehicle.
 // A heavy vehicle (tank) still crushes crushable things outright, so they
 // are not in its way.
+/// Returns the list of parts on turf T that block a ramming vehicle.
 /proc/vehicle_ram_blockers(turf/T, crush_crushable = FALSE)
 	var/list/parts = list()
 	if (!T)

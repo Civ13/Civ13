@@ -46,6 +46,7 @@
 // Moves up to room seconds of light out of the first accepted reagent in C.
 // accepted is reagent id = seconds per unit. Returns list(seconds, reagent name),
 // or null when C holds nothing the light can burn.
+/// Takes accepted fuel from container C up to room and returns what was taken, or null.
 /proc/light_fuel_from_container(obj/item/weapon/reagent_containers/C, list/accepted, room)
 	if (!istype(C) || !C.reagents || !accepted || room <= 0)
 		return null
@@ -64,6 +65,7 @@
 
 // A piece of animal fat is burnt as the lard in it, so a light takes only what
 // it has room for and the rest of the piece is kept. A used-up piece is gone.
+/// Consumes animal fat F after it has been used as light fuel.
 /proc/light_fuel_fat_used(obj/item/weapon/reagent_containers/food/snacks/animalfat/F)
 	if (!istype(F) || QDELETED(F))
 		return
@@ -81,6 +83,7 @@
 		to_chat(user, "Part of it has been used. About [max(1, round(left * 10))]% is left.")
 
 // Human-readable list of what a light burns.
+/// Returns a readable list of the fuel names in accepted.
 /proc/light_fuel_names(list/accepted)
 	var/list/names = list()
 	for (var/id in accepted)
@@ -279,6 +282,7 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when tool W can dismantle a tiki torch.
 /proc/tiki_torch_dismantle_tool(obj/item/W)
 	if (!W)
 		return FALSE

@@ -176,6 +176,7 @@ var/global/list/subsea_interconnectors
 
 // An offer from the other land's station (radio_relay.dm). Returns TRUE when
 // a station here shares its key.
+/// Handles an interconnector message envelope arriving from source. Returns FALSE when it cannot be used.
 /proc/subsea_interconnector_receive(list/envelope, source)
 	if (!subsea_interconnectors || !islist(envelope))
 		return FALSE
@@ -198,6 +199,7 @@ var/global/list/subsea_interconnectors
 
 // Mail from another land over the subsea cable (radio_relay.dm): filed
 // through the region uplinks beside a ready station on the same key.
+/// Handles an interconnector data envelope arriving from region_name. Returns FALSE when it cannot be used.
 /proc/subsea_interconnector_data_receive(list/envelope, region_name)
 	if (!subsea_interconnectors || !islist(envelope))
 		return FALSE
@@ -212,6 +214,7 @@ var/global/list/subsea_interconnectors
 
 // TRUE while a station here is keyed and switched on: the radio process then
 // reads the agent's inbox even with no relay on the air (radio_relay.dm).
+/// Returns TRUE when at least one interconnector is enabled and has a link key set.
 /proc/subsea_interconnector_listening()
 	for (var/obj/structure/civ_generator/interconnector/I in subsea_interconnectors)
 		if (!QDELETED(I) && I.enabled && length(I.link_key))

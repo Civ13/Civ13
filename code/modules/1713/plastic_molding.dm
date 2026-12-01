@@ -16,6 +16,7 @@
 
 // Distinguish the dedicated catalog by its feedstock, not its player-facing name.
 // The existing factory ports, buffering, power, progress and output are reused.
+/// Returns TRUE when the factory recipe R uses polymer pellets.
 /proc/factory_plastic_molding(datum/factory_recipe/R)
 	return R && R.inputs && R.inputs[/obj/item/stack/polymer_pellets]
 

@@ -11,6 +11,7 @@
 	desc = "A short Roman dagger, small enough to carry hidden under a toga."
 
 // Toga, sandals and Latin, shared by every role on both sides.
+/// Dresses H in Roman shoes and a toga of toga_type and sets basic stats.
 /proc/ides_dress(mob/living/human/H, toga_type = /obj/item/clothing/under/toga)
 	H.equip_to_slot_or_del(new /obj/item/clothing/shoes/roman(H), slot_shoes)
 	H.equip_to_slot_or_del(new toga_type(H), slot_w_uniform)
@@ -23,6 +24,7 @@
 	H.setStat("bows", STAT_LOW)
 	H.setStat("medical", STAT_NORMAL)
 
+/// Adds H to the list of Caesars on the Ides of March map.
 /proc/ides_add_caesar(mob/living/human/H)
 	if (map && map.ID == MAP_IDES_OF_MARCH)
 		var/obj/map_metadata/ides_of_march/IM = map

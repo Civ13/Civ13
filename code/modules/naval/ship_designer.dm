@@ -27,6 +27,7 @@ var/global/list/ship_designers = list() // mob -> sheet being drawn
 // has one picture per facing. The window falls back to the letter of a piece
 // whose picture is missing.
 var/global/list/ship_designer_sprites = ship_designer_sprites_table()
+/// Returns the table mapping ship designer sprite file names to icon files.
 /proc/ship_designer_sprites_table()
 	return list(
 	"shipd_floor_w.png" = 'icons/ship_designer/floor_w.png',
@@ -113,6 +114,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 
 // The names the window asks for: one picture for a floor or a fixed piece,
 // one per facing for a piece that turns.
+/// Returns the list of sprite file names the ship designer needs.
 /proc/ship_designer_sprite_names()
 	. = list()
 	for (var/key in ship_draught_floors())
@@ -133,17 +135,20 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	var/tmp/last_preview = null
 
 // The pen or pencil (or pigment) H holds in either hand, or null.
+/// Returns a pen or pigment held by H, or null.
 /proc/ship_designer_pen(mob/living/human/H)
 	for (var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()))
 		if (istype(I, /obj/item/weapon/pen) || istype(I, /obj/item/pigment))
 			return I
 	return null
 
+/// Returns TRUE when H may draw on ship sheet S.
 /proc/ship_designer_can_draw(mob/living/human/H, obj/item/ship_draught/S)
 	return istype(H) && S && !QDELETED(S) && H.client && !H.incapacitated() && (S.sketch_for(H) || ((S in H.get_contents()) && ship_designer_pen(H)))
 
 // Ready-made draughts to start from. Each one can be built as drawn (the
 // probe checks).
+/// Returns the list of example ship draughts.
 /proc/ship_draught_examples()
 	. = list()
 	// A rowing galley: 27 planks, seven benches a side, steered from the stern,
@@ -232,6 +237,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 // mirror reflects about: list(cells, decks) where
 //   cells: list(list(x, y, floor, piece, dir, upper), ...) for her main deck
 //   decks: list(list(level, x, y, piece, dir), ...) for every other deck.
+/// Returns the cells and decks laid out for draught D.
 /proc/ship_designer_layout(datum/ship_draught/D)
 	var/list/cells = list()
 	var/list/decks = list()
@@ -291,6 +297,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 // Which heading of the window's palette each piece is drawn under. A piece
 // in none of them goes under "Other", so a new piece still shows.
 var/global/list/ship_designer_groups = ship_designer_groups_table()
+/// Returns the table grouping ship designer pieces for the palette.
 /proc/ship_designer_groups_table()
 	return list(
 	"Steering and drive" = list("O", "T", "M", "N", "J", "R", "E"),
@@ -302,6 +309,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	"Diving" = list("BT", "DV", "SB"),
 )
 
+/// Returns the palette group name of the piece key.
 /proc/ship_designer_group(key)
 	for (var/group in ship_designer_groups)
 		if (key in ship_designer_groups[group])
@@ -315,6 +323,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 //           main deck, climbs to the deck above)
 //   FLOORS: list(key, name)
 //   DECKS: list(level, name, floor key) for every deck but the main one
+/// Returns the ship designer page HTML for sheet S and draught D.
 /proc/ship_designer_html(obj/item/ship_draught/S, datum/ship_draught/D)
 	var/list/pieces = list()
 	for (var/key in ship_draught_pieces())
@@ -361,6 +370,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 // what it is, what it is for and how to use it (DATA.HELP). The Checks
 // panel lists what the server found (F.checks): pointing at a finding, or
 // clicking it to keep it, lights its tiles on the sheet.
+/// Returns the HTML template of the ship designer page.
 /proc/ship_designer_page()
 	return @{"<!doctype html><html><head><meta charset='utf-8'><title>Ship sheet</title><style>
 :root{--line:#66513b;--dim:#bfae96;--bg:#211c16;--text:#eee5d3;--panel:#30271e;--accent:#b48c4d;--hi:#ffd985;--soft:#54432f;--chip:#443623;--inset:#262019;--good:#c4e8c0;--goodline:#6caa68;--goodbg:#253b25;--warn:#f3c79a;--warnline:#c77a39;--warnbg:#3a2a1a;--amber:#f2dc8f;--amberline:#c9a52e;--amberbg:#373016}
@@ -712,17 +722,21 @@ $('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();pal
 </script></body></html>
 "}
 
+/// Tells the designer window of user that change n was accepted.
 /proc/ship_designer_ack(mob/user, n)
 	user << output(list2params(list("[n]")), "[SHIP_DESIGNER_WINDOW].browser:shipAck")
 
+/// Shows status text in the designer window of user.
 /proc/ship_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[SHIP_DESIGNER_WINDOW].browser:shipStatus")
 
 // The figures go as fields (summary_data()); the window lays them out.
+/// Sends the summary statistics of draught D to the designer window of user.
 /proc/ship_designer_stats(mob/user, datum/ship_draught/D)
 	user << output(list2params(list(json_encode(D.summary_data()))), "[SHIP_DESIGNER_WINDOW].browser:shipStats")
 
 // Tells the window its drawing is the one on the sheet now.
+/// Tells the designer window of user that the draught was saved.
 /proc/ship_designer_saved(mob/user)
 	user << output(null, "[SHIP_DESIGNER_WINDOW].browser:shipSaved")
 

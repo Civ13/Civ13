@@ -40,6 +40,7 @@
 	item_window = FALSE
 
 // dump_contents() for a window opening: people and other objects come out, things stay.
+/// Moves everything in closet C that is not an item out onto its turf.
 /proc/closet_release_all_but_items(obj/structure/closet/C)
 	for (var/obj/O in C)
 		if (!istype(O, /obj/item))
@@ -50,11 +51,13 @@
 			M.client.eye = M.client.mob
 			M.client.perspective = MOB_PERSPECTIVE
 
+/// Returns TRUE when closet C uses the item window and user wants the storage window.
 /proc/closet_window_user(obj/structure/closet/C, mob/user)
 	var/mob/living/human/H = user
 	return istype(C) && C.item_window && istype(H) && H.storage_window_wanted()
 
 // Who may reach into it now: the lid is open, it isn't welded, no lock bars the way.
+/// Returns TRUE when user may use the item window of closet C, which must be open and not welded or locked.
 /proc/closet_window_access(mob/user, obj/structure/closet/C)
 	if (!C.opened || C.welded || C.locked)
 		return FALSE
@@ -63,6 +66,7 @@
 	return TRUE
 
 // Lid toggling for a window player. TRUE when handled here.
+/// Toggles the storage window of closet C for user. Returns TRUE when the classic lid handling should carry on.
 /proc/closet_window_toggle(obj/structure/closet/C, mob/user)
 	if (!closet_window_user(C, user))
 		// Strip players search before the classic lid tips things out.
@@ -78,6 +82,7 @@
 		closet_window_show(user, C)
 	return TRUE
 
+/// Opens the storage window of human H on closet C.
 /proc/closet_window_show(mob/living/human/H, obj/structure/closet/C)
 	var/datum/storage_window/W = H.storage_window
 	if (!W)
@@ -91,6 +96,7 @@
 	W.ui_interact(H)
 
 // Room for one more: crates count things (storagecap), closets count size units.
+/// Returns TRUE when closet C has room for item I. When not quiet, tells user why not.
 /proc/closet_has_room(obj/structure/closet/C, obj/item/I, mob/user, quiet = FALSE)
 	if (!istype(I) || I.anchored || istype(I, /obj/item/weapon/grab))
 		return FALSE
@@ -107,12 +113,14 @@
 		to_chat(user, SPAN_NOTICE("\The [C] is full."))
 	return !full
 
+/// Returns the number of items inside closet C.
 /proc/closet_item_count(obj/structure/closet/C)
 	. = 0
 	for (var/obj/item/I in C.contents)
 		.++
 
 // An item used on an open closet goes inside for window players. TRUE when handled.
+/// Puts item I into closet C through its storage window for user. Returns TRUE on success.
 /proc/closet_window_put(obj/structure/closet/C, obj/item/I, mob/user)
 	if (!closet_window_user(C, user) || !closet_window_access(user, C))
 		return FALSE

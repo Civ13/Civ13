@@ -8,6 +8,7 @@
 // Powered cultivation also supplies light in caves and replaces unsuitable
 // climate only on sheltered plots. Soil, water and pollution still apply.
 
+/// Returns TRUE when a glass roof covers T.
 /proc/greenhouse_glass_over(turf/T)
 	return istype(T) && (locate(/obj/roof/glass) in T)
 
@@ -69,10 +70,12 @@
 	var/obj/structure/cable/C = powersource
 	return anchored && lamp_inside && !lamp_broken && C && !QDELETED(C) && C.powered && C.currentflow <= C.powerflow && C.power_consumers[src] == powerneeded && (src in C.connections) && cable_reach(C) && !smart_power_cut() && C.reservation_engines_running()
 
+/// Returns TRUE when T is under a roof or underground and so is sheltered.
 /proc/greenhouse_sheltered(turf/T)
 	var/area/A = get_area(T)
 	return A && !A.no_air && A.has_gravity && (istype(A, /area/caribbean/void/caves) || (locate(/obj/roof) in T))
 
+/// Returns TRUE when T is open for greenhouse light, not blocked by dense doors, windows or covers.
 /proc/greenhouse_open_tile(turf/T, climate)
 	if (!T || T.density || (climate && !greenhouse_sheltered(T)))
 		return FALSE
@@ -84,6 +87,7 @@
 // Short, same-level path. Refuse a diagonal that would thread a closed corner;
 // climate equipment cannot condition a plot through a wall, door or a gap in
 // the roof. No flood fill or world search is needed.
+/// Returns TRUE when there is a clear line of open tiles within 3 tiles from source to target.
 /proc/greenhouse_clear_path(turf/source, turf/target, climate)
 	if (!source || !target || source.z != target.z || get_dist(source, target) > 3)
 		return FALSE
@@ -99,6 +103,7 @@
 		previous = T
 	return TRUE
 
+/// Returns TRUE when a powered grow light with a clear path is within 3 tiles of T.
 /proc/greenhouse_powered_near(turf/T, climate = FALSE)
 	if (!T || (climate && !greenhouse_sheltered(T)))
 		return FALSE
@@ -109,6 +114,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when T gets light for crops from glass overhead or a powered grow light.
 /proc/greenhouse_has_crop_light(turf/T)
 	var/area/A = get_area(T)
 	if (!A || A.no_air || !A.has_gravity)

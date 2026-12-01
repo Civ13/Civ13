@@ -40,13 +40,16 @@
 	var/tmp/list/bottom_hands = list()
 
 // TRUE when her bottom fouls at all.
+/// Returns TRUE when the hull is large enough to foul.
 /datum/hull_ledger/proc/fouls()
 	return hull_class() != HULL_CLASS_SMALL
 
 // TRUE when she is a wooden hull that copper can be nailed to.
+/// Returns TRUE when the hull can take a copper sheathing.
 /datum/hull_ledger/proc/takes_copper()
 	return fouls() && seep_tiles > 0
 
+/// Returns a word for the state of the hull's bottom: clean, slimed, weedy or foul.
 /datum/hull_ledger/proc/fouling_name()
 	if (fouling >= HULL_FOUL_FOUL)
 		return "foul"
@@ -56,16 +59,19 @@
 		return "slimed"
 	return "clean"
 
+/// Returns the fouling warning step reached: 0, 1 or 2.
 /datum/hull_ledger/proc/fouling_step_told()
 	return fouling >= HULL_FOUL_FOUL ? 2 : (fouling >= HULL_FOUL_WEEDY ? 1 : 0)
 
 // Tiles of weight her bottom drags.
+/// Returns the extra drag, in tiles of hull, that fouling adds.
 /datum/hull_ledger/proc/foul_weight()
 	if (!fouls() || fouling < HULL_FOUL_SLIMED)
 		return 0
 	return round(clamp(fouling, 0, 1) * tiles * HULL_FOUL_DRAG, 1)
 
 // Growth on her bottom over seconds of use.
+/// Advances the fouling of the hull's bottom by the given seconds, slowed by copper, and warns the crew.
 /datum/hull_ledger/proc/step_fouling(seconds)
 	if (!fouls() || grounded || fouling >= 1)
 		return
@@ -78,6 +84,7 @@
 			craft.crew_message(SPAN_NOTICE("Weed is growing on the bottom of the [craft.name] and she is slower for it."))
 	fouling_told = now
 
+/// Returns text describing the hull's bottom: its fouling, drag and copper sheathing.
 /datum/hull_ledger/proc/fouling_text()
 	if (!fouls())
 		return ""
@@ -109,6 +116,7 @@
 // ---- Work on her bottom ----
 
 // Why H cannot get at the bottom of the hull under plank P, or null.
+/// Returns the reason H cannot work on the hull's bottom from deck P, or null when it is allowed.
 /proc/hull_bottom_refusal(mob/living/human/H, obj/covers/P)
 	if (!istype(H) || !P)
 		return "nothing to work with"
@@ -130,6 +138,7 @@
 	return null
 
 // One go with the scraper. Returns how much cleaner she is.
+/// Scrapes one tile's worth of fouling off the bottom and returns how much was removed.
 /datum/hull_ledger/proc/scrape_go()
 	var/was = fouling
 	fouling = max(0, fouling - SCRAPE_TILES / max(1, tiles))
@@ -137,6 +146,7 @@
 	return was - fouling
 
 // H scrapes until she is clean or they stop. Returns the goes made.
+/// Has H scrape the hull's bottom using W from deck P. Returns the work done.
 /proc/hull_scrape(mob/living/human/H, obj/item/W, obj/covers/P)
 	. = 0
 	var/why = hull_bottom_refusal(H, P)
@@ -165,22 +175,26 @@
 			to_chat(H, SPAN_NOTICE("You scrape her down. Her bottom is [L.fouling_name()][L.fouling > 0.001 ? ", with more to come off" : ""]."))
 
 // Goes with the scraper it takes to clean her bottom.
+/// Returns how many scrapings the hull's bottom still wants.
 /datum/hull_ledger/proc/scrape_wanted()
 	if (!fouls() || fouling <= 0.001)
 		return 0
 	return CEILING(fouling * tiles / SCRAPE_TILES, 1)
 
 // One sheet nailed on. Returns how much more of her is sheathed.
+/// Adds one copper sheet to the hull's sheathing and returns how much it covered.
 /datum/hull_ledger/proc/copper_sheet()
 	var/was = coppered
 	coppered = min(1, coppered + COPPER_TILES_PER_SHEET / max(1, tiles))
 	return coppered - was
 
 // Sheets of copper it takes to finish her sheathing.
+/// Returns how many copper sheets the hull still wants.
 /datum/hull_ledger/proc/copper_wanted()
 	return max(0, round((1 - coppered) * tiles / COPPER_TILES_PER_SHEET + 0.499))
 
 // Why H cannot sheathe the hull under plank P, or null.
+/// Returns the reason H cannot sheathe the hull's bottom from deck P, or null when it is allowed.
 /proc/hull_sheathe_refusal(mob/living/human/H, obj/covers/P)
 	. = hull_bottom_refusal(H, P)
 	if (.)
@@ -199,6 +213,7 @@
 
 // H sheathes until she is done, the copper is gone or they stop. Returns
 // the sheets used.
+/// Has H nail copper sheet W to the hull's bottom from deck P. Returns the work done.
 /proc/hull_sheathe(mob/living/human/H, obj/item/stack/W, obj/covers/P)
 	. = 0
 	var/why = hull_sheathe_refusal(H, P)

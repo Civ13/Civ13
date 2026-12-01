@@ -12,6 +12,7 @@
 // Read-only knowledge summary: known node ids in tree order, partial studies
 // as node id => percent read, and whether the character is exempt (an agent
 // character, who crafts as if it knew everything).
+/// Returns a list of the research this character knows, the research they are partway through studying (as percentages), and whether they are exempt.
 /mob/living/human/proc/research_knowledge_summary()
 	var/list/known = list()
 	var/list/studying = list()
@@ -25,6 +26,7 @@
 	return list("known" = known, "studying" = studying, "exempt" = recipe_knowledge_exempt() ? TRUE : FALSE)
 
 // The account behind a character, connected or not.
+/// Returns the account ckey of this character's player, or null if none.
 /mob/living/human/proc/research_knowledge_account()
 	if (ckey)
 		return ckey
@@ -32,6 +34,7 @@
 		return owner_key_account(persistence_owner_ckey)
 	return null
 
+/// Returns a word for this character's player state: dead, online, disconnected, offline or no player.
 /mob/living/human/proc/research_knowledge_status()
 	if (stat == DEAD)
 		return "dead"
@@ -43,28 +46,33 @@
 		return "offline"
 	return "no player"
 
+/// Returns the display name of research node node_id.
 /proc/research_node_label(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	return N ? N.name : "[node_id]"
 
+/// Returns the research being studied in studying as HTML text with percentages, or a dash if none.
 /proc/research_knowledge_studying_text(list/studying)
 	var/list/parts = list()
 	for (var/node_id in studying)
 		parts += "[html_encode(research_node_label(node_id))] ([studying[node_id]]%)"
 	return parts.len ? jointext(parts, ", ") : "-"
 
+/// Returns the known research in known as HTML text, or a dash if none.
 /proc/research_knowledge_known_text(list/known)
 	var/list/parts = list()
 	for (var/node_id in known)
 		parts += html_encode(research_node_label(node_id))
 	return parts.len ? jointext(parts, ", ") : "-"
 
+/// Returns an HTML page with the given title and body for the research knowledge panels.
 /proc/research_knowledge_page(title, body)
 	var/html = "<html><head><meta charset='utf-8'><title>[title]</title><style>body{font-family:Verdana,sans-serif;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:3px;vertical-align:top}th{background:#ddd;text-align:left}h3{margin:12px 0 4px}</style>"
 	html += "<script>function rkFilter(v){v=v.toLowerCase();var rows=document.getElementsByTagName('tr');for(var i=0;i<rows.length;i++){var r=rows\[i\];if(r.className!='rk')continue;r.style.display=(r.innerText||r.textContent).toLowerCase().indexOf(v)>=0?'':'none';}}</script>"
 	html += "</head><body>[body]</body></html>"
 	return html
 
+/// Returns a note saying whether personal research knowledge is checked for crafting on this map.
 /proc/research_knowledge_mode_note()
 	if (!map || !map.recipe_knowledge_enabled())
 		return "<i>Personal research knowledge is off on this map, so crafting does not check it here.</i><br>"
@@ -75,6 +83,7 @@
 // Everyone at once: one row per character with a player or any knowledge,
 // then the reverse view, one row per research node that anybody knows or is
 // part-way through.
+/// Admin verb that lists what research each character knows or is studying, and who knows each research.
 /client/proc/cmd_admin_check_research()
 	set category = "Special"
 	set name = "Check Research Knowledge"
@@ -138,6 +147,7 @@
 	src << browse(research_knowledge_page("Research Knowledge", body), "window=check_research;size=900x600")
 
 // One character, from the right-click menu or the verb list.
+/// Admin verb that shows which research a character knows and how far through their studies they are.
 /client/proc/cmd_admin_show_research(mob/living/human/H as mob in human_mob_list)
 	set category = "Admin"
 	set name = "Show Research Knowledge"

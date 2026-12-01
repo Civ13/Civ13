@@ -10,11 +10,13 @@
 // handlers enforce that on every write, so a circuit can neither keep a game
 // object alive nor grow a value without bound.
 
+/// Returns value if it is a finite number, otherwise null.
 /proc/wiremod_safe_number(value)
 	if(!isnum(value) || isnan(value) || isinf(value))
 		return null
 	return value
 
+/// Returns value if it is text, cut to the maximum length, otherwise null.
 /proc/wiremod_safe_text(value)
 	if(!istext(value))
 		return null
@@ -23,6 +25,7 @@
 	return value
 
 // Any value a port may hold, or null for anything else.
+/// Returns value cleaned according to its kind: number, text, list or entity. Returns null when not valid.
 /proc/wiremod_safe_value(value)
 	if(isnum(value))
 		return wiremod_safe_number(value)
@@ -50,30 +53,36 @@
 	// Told to a player whose typed value parse_manual() could not read.
 	var/manual_error = "That value cannot be entered here."
 
+/// Returns TRUE when a port of this datatype can take values from other_type.
 /datum/circuit_datatype/proc/can_receive_from_datatype(other_type)
 	return datatype == other_type || (other_type in can_receive_from)
 
+/// Converts value to this datatype. Returns null when it cannot be converted.
 /datum/circuit_datatype/proc/convert(value)
 	return wiremod_safe_value(value)
 
 // A value a player typed into the editor (text or a number) as a value of this
 // type, or null when it cannot be read as one. Stricter than convert(), which
 // has to make something of whatever a wire delivers.
+/// Converts a value typed by a player into this datatype.
 /datum/circuit_datatype/proc/parse_manual(value)
 	return convert(value)
 
 // What the editor is shown of a value a port of this type holds: a number, a
 // text or nothing. An entity is shown as its name; the editor escapes it.
+/// Returns value in a form the editor can display.
 /datum/circuit_datatype/proc/ui_value(value)
 	if(isnum(value) || istext(value))
 		return value
 	return wiremod_entity_name(value)
 
 // Anything more the editor needs to draw an input of this type, or null.
+/// Returns extra editor data for a port of this datatype. Null by default.
 /datum/circuit_datatype/proc/ui_data(datum/port/input/port)
 	return null
 
 // Every datatype by name, built once from the subtypes above.
+/// Returns the list of datatype handlers keyed by datatype name, built on first use.
 /proc/wiremod_datatypes()
 	var/static/list/handlers
 	if(!handlers)
@@ -85,5 +94,6 @@
 	return handlers
 
 // The one handler of a datatype, or null for a name that is not one.
+/// Returns the datatype handler for type_key, or null when unknown.
 /proc/circuit_datatype_for(type_key)
 	return istext(type_key) ? wiremod_datatypes()[type_key] : null

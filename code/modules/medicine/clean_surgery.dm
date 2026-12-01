@@ -11,6 +11,7 @@
 
 #define CLEAN_SURGERY_GERMS 0.25
 
+/// Returns the infection risk scale for surgery by user on patient, from how clean the place is.
 /proc/surgery_germ_scale(mob/user, mob/living/human/patient)
 	if (!istype(patient) || !isturf(patient.loc))
 		return 1
@@ -27,6 +28,7 @@
 		return 1
 	return CLEAN_SURGERY_GERMS
 
+/// Returns a text reading of H's body temperature.
 /proc/body_temperature_reading(mob/living/human/H)
 	var/celsius = round(H.bodytemperature - T0C, 0.1)
 	var/feel
@@ -42,6 +44,7 @@
 		feel = "normal"
 	return "[H]'s temperature is [celsius] degrees: [feel]."
 
+/// Returns the handbook line describing H's pulse.
 /proc/handbook_pulse_line(mob/living/human/H)
 	var/pulse = H.pulse()
 	var/reading = pulse == PULSE_THREADY ? null : H.get_pulse(FALSE)

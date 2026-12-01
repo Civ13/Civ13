@@ -25,6 +25,7 @@
 	autoresearch = FALSE
 	return TRUE
 
+/// Returns the ids of all Stone Age recipe nodes that are not book-only.
 /proc/stone_age_node_ids()
 	var/list/ids = list()
 	for (var/node_id in research_nodes)
@@ -33,6 +34,7 @@
 			ids += node_id
 	return ids
 
+/// Creates a Stone Age master book at site holding every Stone Age chapter.
 /proc/create_stone_age_master_book(turf/site)
 	var/obj/item/weapon/book/B = new(site)
 	B.name = "Stone Age master book"
@@ -43,6 +45,7 @@
 	return B
 
 // The founding gift. Returns the book, or null when book research is off.
+/// Gives this mob its founding books at their location when book research is enabled.
 /mob/living/human/proc/receive_founding_books()
 	if (!map || !map.book_research_enabled())
 		return null

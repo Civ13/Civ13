@@ -29,17 +29,20 @@ var/global/list/vehicle_offsets = list()
 var/global/list/vehicle_offset_riders = list()
 
 // Pixels per tick that cover one tile in this many deciseconds.
+/// Returns the offset speed in pixels per tick for a movement taking ds_per_tile per tile.
 /proc/vehicle_offset_speed(ds_per_tile)
 	if (!isnum(ds_per_tile) || ds_per_tile <= 0)
 		return 0
 	return VEHICLE_OFFSET_TILE * world.tick_lag / ds_per_tile
 
 // Drops every vehicle offset before a save collects the world.
+/// Snaps every vehicle offset mover back onto the tile grid.
 /proc/vehicle_offset_snap_all()
 	for (var/datum/vehicle_offset/O in vehicle_offsets)
 		O.snap()
 
 // The tiles an atom covers: its bounds, plus its step offset when with_step is set.
+/// Returns the turfs that A covers, optionally including its pixel step.
 /proc/vehicle_offset_tiles(atom/movable/A, with_step = FALSE)
 	. = list()
 	if (!A || !isturf(A.loc))
@@ -92,6 +95,7 @@ var/global/list/vehicle_offset_riders = list()
 	return ..()
 
 // Carries A; its own offset now (minus the shared one) is kept on top of the shared offset.
+/// Starts carrying A, keeping its current offset from the vehicle.
 /datum/vehicle_offset/proc/carry(atom/movable/A, body = FALSE)
 	if (!A)
 		return
@@ -101,6 +105,7 @@ var/global/list/vehicle_offset_riders = list()
 // Each entry is list(own x, own y, drawn x, drawn y): the last two are where
 // draw() last put A, in absolute pixels, so that settle() can tell when A
 // moved by itself (a person walking on the deck).
+/// Starts carrying A at the given own offset. Counts it in the footprint when body is set.
 /datum/vehicle_offset/proc/carry_at(atom/movable/A, own_x = 0, own_y = 0, body = FALSE)
 	if (!A)
 		return
@@ -111,6 +116,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // Stops carrying A. With keep_place it stays where it is drawn (a rider getting
 // off steps off where the vehicle is); otherwise it gets its own offset back.
+/// Stops carrying A, optionally leaving it where it stands.
 /datum/vehicle_offset/proc/drop(atom/movable/A, keep_place = FALSE)
 	if (!(A in carried))
 		return
@@ -124,6 +130,7 @@ var/global/list/vehicle_offset_riders = list()
 		A.step_y = own[2]
 
 // Writes the shared offset on everything carried. Direct writes: no Move(), no turf events.
+/// Redraws every carried thing at the current offset.
 /datum/vehicle_offset/proc/draw()
 	for (var/atom/movable/A in carried)
 		if (QDELETED(A))
@@ -132,6 +139,7 @@ var/global/list/vehicle_offset_riders = list()
 			continue
 		draw_one(A)
 
+/// Writes the current offset onto one carried thing.
 /datum/vehicle_offset/proc/draw_one(atom/movable/A)
 	var/list/own = carried[A]
 	if (write_changed_steps_only)
@@ -151,6 +159,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // Square on the tile again, everything with it. A walk made on the deck since
 // the last pulse is taken in first, so squaring does not undo it.
+/// Snaps the vehicle and everything it carries back onto whole tiles and stops its motion.
 /datum/vehicle_offset/proc/snap()
 	var/list/walkers = walks_in_step()
 	settle()
@@ -166,6 +175,7 @@ var/global/list/vehicle_offset_riders = list()
 	vehicle_offset_rebase_walks(walkers)
 
 // TRUE when a player is close enough to see the pixels; cached for two seconds.
+/// Returns TRUE when a player is near enough to see the vehicle move. The result is cached briefly.
 /datum/vehicle_offset/proc/watched()
 	if (world.time < watch_checked + VEHICLE_OFFSET_WATCH_RECHECK)
 		return watch_cached
@@ -181,6 +191,7 @@ var/global/list/vehicle_offset_riders = list()
 	return watch_cached
 
 // The tiles the body would newly cover one step in dir.
+/// Returns the turfs the footprint would enter moving in dir, or null if blocked.
 /datum/vehicle_offset/proc/tiles_ahead(dir)
 	var/list/body = list()
 	for (var/atom/movable/A in footprint)
@@ -197,6 +208,7 @@ var/global/list/vehicle_offset_riders = list()
 // Vehicles with their own rules (crashes, water, rails) override this.
 // People and animals are the vehicle's own business (run over, shoved, a
 // crash), so only walls and dense objects stop it here.
+/// Returns TRUE when the vehicle can move a tile in dir without hitting anything dense.
 /datum/vehicle_offset/proc/can_cover(dir)
 	var/list/ahead = tiles_ahead(dir)
 	if (!ahead)
@@ -211,6 +223,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // The whole-tile step. TRUE when everything carried moved one tile in dir.
 // Vehicles override this with their own step (axis do_move, vehicle do_move).
+/// Moves every carried thing one tile in dir. Returns FALSE when it cannot.
 /datum/vehicle_offset/proc/commit(dir)
 	var/list/destinations = list()
 	for (var/atom/movable/A in carried)
@@ -225,6 +238,7 @@ var/global/list/vehicle_offset_riders = list()
 	return TRUE
 
 // Advances the offset along one axis by d pixels (sign = way). Returns the pixels moved.
+/// Advances the offset by d pixels along one axis, committing whole tiles. Returns the distance moved.
 /datum/vehicle_offset/proc/advance(d, horizontal)
 	. = 0
 	while (d)
@@ -272,6 +286,7 @@ var/global/list/vehicle_offset_riders = list()
 // has left every body tile has stepped off: they are dropped where they stand
 // and filed by their own centre again. Runs at the start of every pulse;
 // seated riders and cargo that did not move cost one comparison each.
+/// Files carried things back onto the deck tiles beneath them after a move.
 /datum/vehicle_offset/proc/settle()
 	var/list/deck = null
 	for (var/atom/movable/A in carried)
@@ -295,6 +310,7 @@ var/global/list/vehicle_offset_riders = list()
 		own[4] = A.y * VEHICLE_OFFSET_TILE + A.step_y
 
 // The tiles the body is filed on (its drawn offset aside).
+/// Returns an assoc list of the turfs under the footprint.
 /datum/vehicle_offset/proc/deck_tiles()
 	. = list()
 	for (var/atom/movable/F in footprint)
@@ -303,6 +319,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // Files A under the body tile beneath its centre as the body is drawn, keeping
 // where A is drawn. FALSE when no body tile is under its centre.
+/// Moves A onto its deck tile when it stands on one. Returns TRUE when it did.
 /datum/vehicle_offset/proc/file_on_deck(atom/movable/A, list/deck)
 	if (!isturf(A.loc) || A.bound_x || A.bound_y || A.bound_width != VEHICLE_OFFSET_TILE || A.bound_height != VEHICLE_OFFSET_TILE)
 		return FALSE
@@ -321,6 +338,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // The logical tile underneath A's centre on a body drawn at (ox, oy).
 // This read-only inverse is also used by placement; never refile its caller.
+/// Returns the turf under A once the offset ox, oy is taken off, or null.
 /proc/vehicle_offset_turf_under(atom/movable/A, ox, oy)
 	if (!isturf(A?.loc))
 		return null
@@ -330,6 +348,7 @@ var/global/list/vehicle_offset_riders = list()
 	return locate(cx, cy, A.z)
 
 // One pulse at the current speed: x first, then y. Returns TRUE if anything moved.
+/// Advances the vehicle by one pulse of its speed and redraws what it carries.
 /datum/vehicle_offset/proc/pulse()
 	pulses++
 	var/list/walkers = walks_in_step()
@@ -391,6 +410,7 @@ var/global/list/vehicle_offset_riders = list()
 
 // Files A under the tile beneath its own centre again (offsets -16 to 15),
 // keeping where it is drawn. For things a vehicle offset stops carrying.
+/// Puts A back onto the tile grid after it was carried.
 /proc/vehicle_offset_refile(atom/movable/A)
 	if (!A || !isturf(A.loc) || A.bound_x || A.bound_y || A.bound_width != VEHICLE_OFFSET_TILE || A.bound_height != VEHICLE_OFFSET_TILE)
 		return
@@ -412,6 +432,7 @@ var/global/list/vehicle_offset_riders = list()
 	A.step_y = py - cy * VEHICLE_OFFSET_TILE
 
 // Called on every carried mob after each draw.
+/// Hook called after this mover is redrawn by a vehicle offset. Does nothing by default.
 /atom/movable/proc/vehicle_offset_drawn()
 	return
 
@@ -425,12 +446,14 @@ var/global/list/vehicle_offset_riders = list()
 // pulse. The deck carrying them is not somebody else: the step goes on from
 // where the deck put them. Only a walk whose snapshot still matched before the
 // deck moved is carried on, so a shove from anyone else still stops it.
+/// Returns the carried humans who are in the middle of a walking step.
 /datum/vehicle_offset/proc/walks_in_step()
 	for (var/mob/living/human/H in carried)
 		var/datum/human_subtile_transaction/T = H.human_subtile_transaction
 		if (T && !T.cancelled && human_subtile_same(T.expected, H.human_subtile_snapshot()))
 			LAZYADD(., H)
 
+/// Updates the expected position of walkers so their steps stay valid after the vehicle moved.
 /proc/vehicle_offset_rebase_walks(list/walkers)
 	for (var/mob/living/human/H in walkers)
 		var/datum/human_subtile_transaction/T = H.human_subtile_transaction

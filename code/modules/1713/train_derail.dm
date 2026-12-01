@@ -54,6 +54,7 @@
 			P.apply_layout()
 
 // Derails a whole car or engine: the leading half of a car comes off.
+/// Takes the engine of a unit off the rails. Returns the engine's result, or null if none.
 /proc/train_unit_come_off(list/unit)
 	var/obj/structure/trains/locomotive/E = train_crash_engine(unit)
 	if (E)
@@ -149,6 +150,7 @@
 // Rerailing
 
 // The fired crane of a braced crane car near enough to lift A, or null.
+/// Returns the rerailing crane within reach of A, or null.
 /proc/train_breakdown_crane(atom/A)
 	if (!A)
 		return null

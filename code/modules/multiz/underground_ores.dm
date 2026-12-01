@@ -15,10 +15,12 @@
 // at 1, the precious and alloy ores keep rising, bauxite and flint are gone.
 
 // Factors for depths 2 to 8; depth 1 and the surface are always 1.
+/// Returns the table of ore factors by depth.
 /proc/underground_ore_depth_table()
 	var/static/list/table = underground_ores_table_table()
 	return table
 
+/// Builds the table of ore factors by depth.
 /proc/underground_ores_table_table()
 	return list(
 		"copper" = list(1.5, 1.25, 1, 1, 1, 1, 1),
@@ -50,6 +52,7 @@
 	return depth
 
 // What resource's chance is multiplied by at turf T for its depth.
+/// Returns the factor applied to resource at turf T, based on its underground depth.
 /proc/underground_ore_factor(resource, turf/T)
 	if (!T)
 		return 1
@@ -66,6 +69,7 @@
 
 // The surface tile over an underground cell, for checks that look at the
 // land above (volcanoes); null when T is not underground.
+/// Returns the surface turf above underground turf T, or null.
 /proc/underground_surface_over(turf/T)
 	if (!T || !underground_depth_of(T.z))
 		return null

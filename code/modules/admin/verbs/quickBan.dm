@@ -8,6 +8,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 /* admin procedures */
 // Alt lookups read every region's connections (shared_player_records.dm),
 // then this region's own log for anything the snapshot does not have yet.
+/// Looks up the wanted column (ckey, ip or cID) in the local connection log for the row matching current. Returns FALSE if none.
 /proc/quickBan_find_local(current, currentvar, want)
 	if (!fexists("SQL/playerlogs.txt"))
 		return FALSE
@@ -20,6 +21,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 			return full_logs_split_two[columns[want]]
 	return FALSE
 
+/// Finds the wanted identifier (ckey, ip or cID) recorded with the given one, in shared records or the local log.
 /proc/quickBan_find(current, currentvar, want)
 	if (currentvar == null)
 		return FALSE
@@ -29,15 +31,19 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		return found
 	return quickBan_find_local(current, currentvar, want)
 
+/// Returns the computer ID recorded with the given ckey, ip or other identifier.
 /proc/find_cID(var/current = "ckey", var/currentvar = null)
 	return quickBan_find(current, currentvar, "cID")
 
+/// Returns the ip recorded with the given ckey, computer ID or other identifier.
 /proc/find_ip(var/current = "ckey", var/currentvar = null)
 	return quickBan_find(current, currentvar, "ip")
 
+/// Returns the ckey recorded with the given ip, computer ID or other identifier.
 /proc/find_ckey(var/current = "ip", var/currentvar = null)
 	return quickBan_find(current, currentvar, "ckey")
 
+/// Ban verb that walks a moderator through banning a connected player or manually entered identifiers.
 /client/proc/quickBan_person()
 	set category = "Bans"
 
@@ -131,13 +137,16 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	quickBan_details(fields, acting_holder, null)
 
 // Match the existing Bans tab's moderator and trial-admin verb categories.
+/// Returns nonzero when these admin rights allow quick bans.
 /datum/admins/proc/has_quickBan_rights()
 	return rights & (R_MOD | R_TRIALADMIN)
 
+/// Returns TRUE when acting_holder is still this client's admin data and may ban.
 /client/proc/quickBan_actor_current(datum/admins/acting_holder)
 	return acting_holder && holder == acting_holder && acting_holder.owner == src && acting_holder.has_quickBan_rights()
 
 // A panel action binds the actual account, not the character name or login history.
+/// Returns the ckey of target if it is a real, non-guest account tied to its client, otherwise null.
 /proc/quickBan_panel_account(mob/target)
 	if (!ismob(target) || QDELETED(target) || !target.ckey)
 		return null
@@ -148,6 +157,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		return null
 	return target.ckey
 
+/// Starts a quick ban from the player panel for target, checking it is still the expected account.
 /client/proc/quickBan_from_panel(mob/target, expected_account)
 	var/datum/admins/acting_holder = holder
 	if (!quickBan_actor_current(acting_holder))
@@ -163,10 +173,12 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		"client" = target.client, "connected" = !!target.client)
 	quickBan_details(list("ckey" = account), acting_holder, selection)
 
+/// Returns TRUE when the panel selection still matches the same target account and connection.
 /proc/quickBan_panel_selection_current(list/selection)
 	var/mob/target = selection["target"]
 	return target && quickBan_panel_account(target) == selection["account"] && (!!target.client) == selection["connected"] && target.client == selection["client"]
 
+/// Returns TRUE when the admin and the panel selection are both still valid for continuing a ban dialog.
 /client/proc/quickBan_dialog_current(datum/admins/acting_holder, list/selection)
 	if (!quickBan_actor_current(acting_holder))
 		return FALSE
@@ -175,6 +187,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		return FALSE
 	return TRUE
 
+/// Asks for the ban type, reason and duration and then applies the ban described by fields.
 /client/proc/quickBan_details(list/fields, datum/admins/acting_holder, list/selection)
 	if (!quickBan_dialog_current(acting_holder, selection))
 		return
@@ -261,6 +274,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	fields["banned_by"] = key
 	quickBan_ban(fields, src)
 
+/// Returns TRUE and warns the admin when the ban target in fields is an admin.
 /client/proc/quickBan_protected_target(list/fields)
 	// Also protect staff who gained their role while a dialog was open.
 	var/target_account = fields["ckey"]
@@ -270,6 +284,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	return trying_to_quickBan_admin(target_account, fields["cID"], fields["ip"])
 
 /* helpers */
+/// Fills any missing ban fields with nil placeholders.
 /proc/quickBan_sanitize_fields(var/list/fields)
 
 	if (!fields.Find("ckey") || fields["ckey"] == "")
@@ -314,6 +329,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 // Bans are shared player records (shared_player_records.dm), so a ban made on
 // one region holds on every region. scope groups the types: game is a server
 // ban, play keeps someone out of play, ooc mutes OOC, and job covers the rest.
+/// Returns the record scope (game, play, ooc or job) that a ban type belongs to.
 /proc/quickBan_scope(ban_type)
 	switch (ban_type)
 		if ("Server")
@@ -325,6 +341,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	return "job"
 
 /* the actual banning procedure */
+/// Records a ban described by fields in the shared records, optionally by banner, and kicks connected players.
 /proc/quickBan_ban(var/list/fields, var/client/banner = null)
 
 	if (!fields)
@@ -377,6 +394,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 
 // The first active ban of ban_type (with type_specific_info, unless any_info)
 // on this ckey, computer id or IP, from any region. Null when none.
+/// Returns the active ban of ban_type matching the ckey, computer ID or ip, or null.
 /proc/quickBan_find_ban(ckey, cid, ip, ban_type, type_specific_info = "nil", any_info = FALSE)
 	for (var/list/ban in shared_records.active_bans_matching(null, quickBan_scope(ban_type)))
 		if (ban["type"] != ban_type)
@@ -388,10 +406,12 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	return null
 
 /* checking if we're banned */
+/// Returns TRUE when this client is currently banned for ban_type.
 /client/proc/quickBan_isbanned(var/ban_type = "Server", var/type_specific_info = "nil")
 	return quickBan_find_ban(ckey, computer_id, public_address(), ban_type, type_specific_info) ? TRUE : FALSE
 
 /* check if we're banned and tell us why we're banned */
+/// Tells this client why they are banned for bantype and returns TRUE when a ban applies, otherwise FALSE.
 /client/proc/quickBan_rejected(var/bantype = "Server")
 	var/list/ban = quickBan_find_ban(ckey, computer_id, public_address(), bantype, any_info = TRUE)
 	if (!ban)
@@ -411,6 +431,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 
 /* lifting bans */
 // Lifts one ban (from active_bans_matching()) on every region.
+/// Lifts the ban by unbanner and informs the player. Returns TRUE on success.
 /proc/quickBan_lift(list/ban, unbanner, mob/user = null)
 	if (!islist(ban))
 		return FALSE
@@ -426,6 +447,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	return TRUE
 
 // Lifts every active ban on ckey (Discord unban).
+/// Lifts every active ban of ckey by unbanner. Returns how many were lifted.
 /proc/quickBan_lift_ckey(ckey, unbanner)
 	. = 0
 	for (var/list/ban in shared_records.active_bans(ckey, "any"))
@@ -433,9 +455,11 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 			.++
 
 // Match the Unban verb's staff categories in admin_verbs.dm.
+/// Returns nonzero when this client may lift bans.
 /client/proc/can_quickBan_unban()
 	return holder && (holder.rights & (R_MOD | R_TRIALADMIN))
 
+/// Ban verb that lets a moderator pick and lift an active ban.
 /client/proc/quickBan_unban()
 	set category = "Bans"
 	set name = "Unban"
@@ -463,6 +487,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 // Copies this region's SQL/bans.txt (still active bans) and SQL/playerlogs.txt
 // into the shared records once. Ids come from their content, so the same ban
 // or connection copied on several regions is stored once. The files are kept.
+/// Imports bans from the old ban files into the shared records once. Returns how many were imported.
 /proc/quickBan_migrate_legacy()
 	if (fexists("SQL/bans.migrated"))
 		return 0
@@ -503,11 +528,13 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 	return bans
 
 /* kick us if we just got banned */
+/// Tells this client they were banned, with reason and expiry, and disconnects them.
 /client/proc/quickBan_kicked(var/bantype, var/reason, var/expire_info)
 	to_chat(src, "<span class = 'userdanger'>You have been given a [lowertext(bantype)]-ban. Reason: '[reason]'. [expire_info].</span>")
 	del src
 
 /* check if we're an admin trying to quickBan another admin */
+/// Returns TRUE and warns the admin when the given ckey belongs to an admin.
 /client/proc/trying_to_quickBan_admin(_ckey, cID, ip)
 	// check to see if we're trying to ban an admin by ckey
 	var/F = admins_file()
@@ -523,6 +550,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 
 
 
+/// Bans gckey for the given duration on behalf of banner, as requested from Discord. Returns a result text.
 /proc/quickBan_discord(var/gckey = null, var/duration = 0, var/ban_reason = "No reason provided. Appeal in the Discord.", var/banner = "Unknown")
 	if (!gckey)
 		return "no ckey provided"

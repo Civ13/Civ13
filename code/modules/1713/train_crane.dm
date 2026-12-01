@@ -25,6 +25,7 @@
 	return reach
 
 // The rail car a turf is part of the deck of, if any.
+/// Returns the train deck platform within one tile of turf T, or null.
 /proc/train_deck_at(turf/T)
 	if (!T)
 		return null

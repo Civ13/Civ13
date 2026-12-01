@@ -1,11 +1,13 @@
 // Controlled game reactions avoid ambiguous automatic elemental mixtures.
 // The reaction bench and the factory reaction vessel offer these recipes.
+/// Returns the list of reaction types that need a controlled reaction site.
 /proc/controlled_reaction_paths()
 	return list(/datum/chemical_reaction/ethanoic_acid, /datum/chemical_reaction/calcium_carbonate, /datum/chemical_reaction/calcium_chloride, /datum/chemical_reaction/gluconic_acid, /datum/chemical_reaction/calcium_gluconate, /datum/chemical_reaction/sodium_sulfide, /datum/chemical_reaction/sodium_hydroxide, /datum/chemical_reaction/sulfurous_acid, /datum/chemical_reaction/hydrogen_sulfites, /datum/chemical_reaction/n_methylmorpholine_n_oxide, /datum/chemical_reaction/isobutylene, /datum/chemical_reaction/butylrubber, /datum/chemical_reaction/titaniumchloride, /datum/chemical_reaction/titaniumtrichloride, /datum/chemical_reaction/aluminumchloride, /datum/chemical_reaction/borontrifluoride, /datum/chemical_reaction/ethylene, /datum/chemical_reaction/propylene, /datum/chemical_reaction/polyethylene, /datum/chemical_reaction/octane, /datum/chemical_reaction/cyclopentane, /datum/chemical_reaction/toluene, /datum/chemical_reaction/butene, /datum/chemical_reaction/gasoline, /datum/chemical_reaction/hydrogen_chloride, /datum/chemical_reaction/hclacid, /datum/chemical_reaction/polypropylene, /datum/chemical_reaction/gelatin_acid, /datum/chemical_reaction/gelatin_enzyme, /datum/chemical_reaction/gelatin_fruit, /datum/chemical_reaction/gelatin_water, /datum/chemical_reaction/gelatin_ethanol, /datum/chemical_reaction/gelatin_mixed_solvent, /datum/chemical_reaction/gelatin_foam, /datum/chemical_reaction/enginefuel, /datum/chemical_reaction/rayon_fiber, /datum/chemical_reaction/lyocell_fiber, /datum/chemical_reaction/penicillin, /datum/chemical_reaction/prontosil, /datum/chemical_reaction/procaine, /datum/chemical_reaction/phosphorus_from_bone_ash, /datum/chemical_reaction/bromine_from_brine, /datum/chemical_reaction/iodine_from_brine)
 
 var/global/list/controlled_reactions_by_id = null
 
 // One shared reaction datum per controlled recipe id.
+/// Returns the controlled reaction with the given id, building the lookup on first use.
 /proc/controlled_reaction(id)
 	if (!controlled_reactions_by_id)
 		controlled_reactions_by_id = list()
@@ -17,6 +19,7 @@ var/global/list/controlled_reactions_by_id = null
 // Whether holder sits where a controlled reaction may run: the secured beaker
 // of a reaction bench, or a powered factory reaction vessel. Heat comes from
 // the bench's burner or the vessel's power.
+/// Returns TRUE when holder is at a valid controlled reaction site, optionally one that supplies heat.
 /proc/controlled_reaction_site(datum/reagents/holder, needs_heat = FALSE)
 	var/atom/A = holder ? holder.my_atom : null
 	if (!A)

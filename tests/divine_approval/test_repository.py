@@ -71,7 +71,7 @@ class Repository(unittest.TestCase):
 
     def test_allowance_grows_with_skill(self):
         self.assertIn('min(5, 1 + round(magic_skill() / 25))', body(REPO, '/mob/living/human/proc/magic_repo_allowance()'))
-        self.assertIn('magic_repos_kept().len >= magic_repo_allowance()', body(REPO, '/mob/living/human/proc/magic_repo_begin_problem()'))
+        self.assertIn('magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()', body(REPO, '/mob/living/human/proc/magic_repo_begin_problem()'))
 
     def test_refill_is_capped_and_never_feeds_a_dormant_repository(self):
         refill = body(REPO, '/proc/ward_refill(')

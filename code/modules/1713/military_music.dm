@@ -60,6 +60,7 @@
 	call_word = "sounds"
 
 // The field instrument on this human that reaches furthest, or null.
+/// Returns the carried field music item with the longest order reach, or null.
 /mob/living/human/proc/field_music_carried()
 	var/obj/item/field_music/best = null
 	for (var/obj/item/field_music/F in contents)

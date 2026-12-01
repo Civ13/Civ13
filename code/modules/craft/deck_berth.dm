@@ -23,6 +23,7 @@ var/global/list/deck_berths = list()
 // ---- Carrying, on the craft ----
 
 // Takes another craft aboard. FALSE when that would make a ring.
+/// Takes craft C aboard this craft as carried cargo. Returns TRUE on success.
 /datum/craft/proc/take_aboard(datum/craft/C)
 	if (!C || C == src || QDELETED(C) || (src in C.all_carried()))
 		return FALSE
@@ -34,6 +35,7 @@ var/global/list/deck_berths = list()
 	carried += C
 	return TRUE
 
+/// Sets the carried craft C down off this craft. Returns TRUE on success.
 /datum/craft/proc/set_down(datum/craft/C)
 	if (!C || C.carrier != src)
 		return FALSE
@@ -42,6 +44,7 @@ var/global/list/deck_berths = list()
 	return TRUE
 
 // The craft that carries the craft that carries this one, and so on up.
+/// Returns the outermost craft that carries this one, or this craft if none does.
 /datum/craft/proc/top_carrier()
 	. = src
 	var/datum/craft/C = src
@@ -52,6 +55,7 @@ var/global/list/deck_berths = list()
 	return .
 
 // Called on a ship after she hopped: everything she carries came with her.
+/// Refreshes the berths and carrier links of every craft carried aboard.
 /datum/craft/proc/tell_carried()
 	for (var/datum/craft/C in carried.Copy())
 		var/obj/structure/berth/deck/D = C.berth
@@ -61,12 +65,14 @@ var/global/list/deck_berths = list()
 			C.on_carried()
 
 // Called on a carried craft after its carrier moved it.
+/// Called when this craft is carried: makes its token follow it and refreshes what it carries.
 /datum/craft/proc/on_carried()
 	if (token)
 		token.follow_craft()
 	tell_carried()
 
 // Every davit on her decks.
+/// Returns the deck berths (davits) belonging to this craft.
 /datum/craft/proc/davits()
 	. = list()
 	for (var/obj/structure/berth/deck/D in deck_berths)
@@ -74,6 +80,7 @@ var/global/list/deck_berths = list()
 			. += D
 
 // What she carries in her davits' cradles, by name, looked at afresh.
+/// Returns the names of the craft held in this craft's deck berths.
 /datum/craft/proc/carried_names()
 	. = list()
 	for (var/obj/structure/berth/deck/D in davits())
@@ -135,6 +142,7 @@ var/global/list/deck_berths = list()
 			T = get_step(T, side)
 
 // The frames of a vehicle that stand on the map.
+/// Returns the live frame parts on axis A that sit on turfs.
 /proc/deck_berth_frames(obj/structure/vehicleparts/axis/A)
 	. = list()
 	if (!A || QDELETED(A))
@@ -144,6 +152,7 @@ var/global/list/deck_berths = list()
 			. += F
 
 // The box around some atoms: list(min x, min y, max x, max y), or null.
+/// Returns the bounding box of the given atoms' turfs, or null when there are none.
 /proc/deck_berth_box(list/atoms)
 	var/list/box = null
 	for (var/atom/A in atoms)
@@ -224,10 +233,12 @@ var/global/list/deck_berths = list()
 	var/turf/O = (parent && parent.body) ? parent.body.origin() : null
 	return O ? O.z : z
 
+/// Returns TRUE when T is open water for a deck berth.
 /proc/deck_berth_water(turf/T)
 	return is_open_water(T)
 
 // Why a boat cannot be set down on this tile of water, or null.
+/// Returns the reason T cannot hold a berth for axis A, or null when it is fine.
 /proc/deck_berth_water_refusal(turf/T, obj/structure/vehicleparts/axis/A)
 	if (!deck_berth_water(T))
 		return "there is no water"

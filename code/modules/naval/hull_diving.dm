@@ -48,10 +48,12 @@
 /datum/hull_ledger/var/dive_plates = 0
 
 // Sheets of deep hull plating it takes to rate her for the deep.
+/// Returns the number of plates the hull needs to be rated for the deep.
 /datum/hull_ledger/proc/plates_needed()
 	return max(1, CEILING(tiles / HULL_DIVE_PLATE_TILES, 1))
 
 // Rivets one sheet of deep hull plating on her. Returns why not, or null.
+/// Adds a dive plate to the hull. Returns a refusal text, or null on success.
 /datum/hull_ledger/proc/add_plating()
 	if (dive_rating >= SEA_ZONE_DEEP)
 		return "She is already rated for the deep."
@@ -64,6 +66,7 @@
 	return null
 
 // Tiles of hull her ballast tanks trim.
+/// Returns the ballast the hull carries, counted in tiles.
 /datum/hull_ledger/proc/ballast()
 	. = 0
 	var/datum/craft_body/built/B = craft ? craft.body : null
@@ -73,6 +76,7 @@
 		if (!QDELETED(T) && deck_holds(get_turf(T)))
 			. += HULL_BALLAST_TILES
 
+/// Returns the dive station aboard the hull, or null if there is none.
 /datum/hull_ledger/proc/dive_station()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -83,11 +87,13 @@
 	return null
 
 // TRUE when she is built to dive: tanks for every tile and a diving station.
+/// Returns TRUE when the hull has a dive station and ballast for all its tiles.
 /datum/hull_ledger/proc/submersible()
 	return dive_station() && ballast() >= tiles
 
 // The sealed-hull check: the first tile of her main deck outside a pressure
 // compartment, or null when every tile is inside one.
+/// Returns the first hull tile whose room is not sealed, or null when all are intact.
 /datum/hull_ledger/proc/unsealed_tile()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -99,6 +105,7 @@
 			return T
 	return null
 
+/// Returns the reason the hull cannot dive now, or null when it can.
 /datum/hull_ledger/proc/dive_refusal()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -138,6 +145,7 @@
 	return null
 
 // Dives her. Returns null when she is down, else why not.
+/// Dives the hull. Returns the refusal text if it cannot dive.
 /datum/hull_ledger/proc/dive()
 	var/why = dive_refusal()
 	if (why)
@@ -158,9 +166,11 @@
 	return null
 
 // Air it takes to blow her tanks.
+/// Returns the air it costs to blow the hull's ballast tanks and surface.
 /datum/hull_ledger/proc/blow_cost()
 	return tiles
 
+/// Returns the reason the hull cannot surface now, or null when it can.
 /datum/hull_ledger/proc/surface_refusal()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -174,6 +184,7 @@
 	return null
 
 // Surfaces her. Returns null when she is up, else why not.
+/// Surfaces the hull, spending air from the bank. Returns the refusal text if it cannot.
 /datum/hull_ledger/proc/surface()
 	var/why = surface_refusal()
 	if (why)
@@ -193,6 +204,7 @@
 	return null
 
 // One ledger step while she is dived (hull_ledger.dm).
+/// Advances a dived hull by the given seconds: checks it is still submerged, and handles flooding and air.
 /datum/hull_ledger/proc/step_dive(seconds)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -215,6 +227,7 @@
 	top_up_air()
 
 // Refills her sealed, dry compartments from the bank.
+/// Tops up the air of the pressure rooms from the hull's air bank.
 /datum/hull_ledger/proc/top_up_air()
 	pressure_scan()
 	for (var/key in pressure_rooms)
@@ -231,6 +244,7 @@
 		air_bank -= give
 
 // Why a dived hull cannot take seabed tile D (craft/built_body.dm), or null.
+/// Returns the reason tile D is unfit for a dived hull, such as water too deep, or null.
 /datum/hull_ledger/proc/dived_tile_refusal(turf/D)
 	if (!dived || !sea_layer_cell(D))
 		return null
@@ -239,6 +253,7 @@
 	return null
 
 // A dived hull's deck above rides awash on the surface: open sea takes it.
+/// Returns the reason the upper deck at D cannot fit when dived, or null when it can.
 /datum/hull_ledger/proc/dived_upper_refusal(turf/D)
 	if (!dived || !sea_layer_open_surface(D))
 		return built_hull_upper_refusal(D)
@@ -253,6 +268,7 @@
 			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
 	return null
 
+/// Returns text describing the hull's ballast, depth rating, dive plating and air bank.
 /datum/hull_ledger/proc/dive_text()
 	if (!dive_station() && !ballast())
 		return ""

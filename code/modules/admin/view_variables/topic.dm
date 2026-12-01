@@ -1,4 +1,5 @@
 
+/// Handles the links clicked in the variable viewer, such as renaming or editing, for admins with the needed rights.
 /client/proc/view_var_Topic(href, href_list, hsrc)
 	//This should all be moved over to datum/admins/Topic() or something ~Carn
 	if ( (usr.client != src) || !holder )

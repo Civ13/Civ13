@@ -1,3 +1,4 @@
+/// Returns the highest z-level that has lighting.
 /proc/max_lighting_z()
 	. = world.maxz
 	if (map)
@@ -9,10 +10,12 @@
 // Transient startup barrier; initial map turfs are owned by the bulk sweeps.
 /var/lighting_startup_in_progress = FALSE
 
+/// Creates lighting overlays on every lit z-level.
 /proc/create_all_lighting_overlays()
 	for (var/zlevel = 1 to max_lighting_z())
 		create_lighting_overlays_zlevel(zlevel)
 
+/// Creates lighting overlays for the turfs of z-level zlevel.
 /proc/create_lighting_overlays_zlevel(var/zlevel)
 	ASSERT(zlevel)
 	var/work = 0
@@ -36,6 +39,7 @@
 
 // Initial turf New historically filled sites excluded by the bulk overlay sweep.
 // Preserve its dynamic-area/default-constructor behavior without per-turf waits.
+/// Creates compatibility overlays for turfs that still lack one at startup.
 /proc/create_startup_compatibility_overlays()
 	var/work = 0
 	for (var/turf/T in world)
@@ -48,6 +52,7 @@
 
 // Startup defers activity until all overlays exist. Standalone callers retain
 // ordinary constructor callbacks; the returned list owns only newly made corners.
+/// Creates lighting corners on every lit z-level.
 /proc/create_all_lighting_corners(var/defer_activity = FALSE)
 	var/list/fresh_corners = list()
 	for (var/zlevel = 1 to max_lighting_z())
@@ -59,6 +64,7 @@
 // A later startup can add overlays to previously inactive, already shared
 // corners. Once activated through an overlay master, further visits skip them.
 // This uses no retained registry and does not reactivate fresh active corners.
+/// Activates the lighting corners that already exist, in the background.
 /proc/activate_existing_lighting_corners()
 	// Startup walks every turf; BYOND already moved it to the background on
 	// every boot ("Infinite loop suspected"), so say so instead of tripping the check.
@@ -74,6 +80,7 @@
 			work = 0
 
 // Bulk startup appends directly to its accumulator. Standalone calls own a fresh list.
+/// Creates lighting corners for the turfs of z-level zlevel.
 /proc/create_lighting_corners_zlevel(var/zlevel, var/defer_activity = FALSE, var/list/fresh_corners = null)
 	if (isnull(fresh_corners))
 		fresh_corners = list()
@@ -97,11 +104,13 @@
 			fresh_corners += C
 	return fresh_corners
 
+/// Startup hook that builds the lighting system.
 /hook/startup/proc/setup_lighting()
 	create_lighting()
 	return TRUE
 
 var/created_lighting_corners_and_overlays = FALSE
+/// Creates all lighting overlays and corners and sets the starting time of day.
 /proc/create_lighting(_time_of_day)
 
 	if (_time_of_day)
@@ -142,6 +151,7 @@ var/created_lighting_corners_and_overlays = FALSE
 // applied, so world restoration applies the restored time of day for every
 // restored round, including legacy saves without durable metadata. Imports run
 // after startup has built the overlays.
+/// Reapplies the saved time of day lighting after a load. Returns FALSE when it cannot.
 /proc/apply_restored_lighting()
 	var/process/time_of_day_change/P = processes.time_of_day_change
 	if (!P || !created_lighting_corners_and_overlays)
@@ -155,6 +165,7 @@ var/created_lighting_corners_and_overlays = FALSE
 	if (.)
 		sun_shadows_phase(time_of_day)
 
+/// Changes the world's time of day to _time_of_day and updates the lighting, optionally announcing it.
 /proc/update_lighting(_time_of_day, var/client/admincaller = null, var/announce = TRUE)
 
 	while (!created_lighting_corners_and_overlays)
@@ -166,6 +177,7 @@ var/created_lighting_corners_and_overlays = FALSE
 	processes.time_of_day_change.fire(TRUE)
 
 // Run map effects for the completed request, after a queued target has settled.
+/// Runs the world effects that depend on the time of day target.
 /proc/apply_time_of_day_effects(target)
 	sun_shadows_phase(target)
 	antarctic_meteorite_step() // antarctic_meteorites.dm

@@ -139,6 +139,7 @@ var/global/sickle_reaping = FALSE
 /mob/living/simple_animal/bison/persistence_runtime_var(key)
 	return key == "next_herd_alarm" || ..()
 
+/// Raises the alarm in the bison's herd, at most once per cooldown. Returns 0 when on cooldown.
 /mob/living/simple_animal/bison/proc/herd_alarm()
 	if (world.time < next_herd_alarm)
 		return 0

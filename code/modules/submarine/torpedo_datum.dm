@@ -26,6 +26,7 @@ var/global/next_torpedo_id = 1
 	is_homing = _homing
 	uid = next_torpedo_id++
 
+/// Moves the torpedo on one tick and expires it when its life runs out.
 /datum/projectile/torpedo/proc/process_tick()
 	life_left--
 	if(life_left <= 0)
@@ -81,6 +82,7 @@ var/global/next_torpedo_id = 1
 
 // ---- Detonation ----
 
+/// Checks whether the torpedo is close enough to its target to detonate.
 /datum/projectile/torpedo/proc/check_detonation()
 	// Against NPC vessel contact
 	if(target && !QDELETED(target))
@@ -96,6 +98,7 @@ var/global/next_torpedo_id = 1
 			detonate_player(sub_target)
 			return
 
+/// Detonates on NPC vessel N, damaging it.
 /datum/projectile/torpedo/proc/detonate_npc(var/datum/vessel_contact/npc/N)
 	if(!N)
 		return
@@ -103,6 +106,7 @@ var/global/next_torpedo_id = 1
 	// Torpedo is consumed on detonation
 	qdel(src)
 
+/// Detonates on the player submarine sub, damaging it.
 /datum/projectile/torpedo/proc/detonate_player(var/datum/submarine/sub)
 	if(!sub)
 		return
@@ -120,5 +124,6 @@ var/global/next_torpedo_id = 1
 
 // ---- Helper ----
 
+/// Returns the straight line distance between two points.
 /proc/euclidean_distance(var/x1, var/y1, var/x2, var/y2)
 	return sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)

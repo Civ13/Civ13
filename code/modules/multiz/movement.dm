@@ -1,3 +1,4 @@
+/// Moves the ghost up one level.
 /mob/observer/ghost/verb/moveup()
 	set name = "Move Upwards"
 	set category = "Ghost"
@@ -5,6 +6,7 @@
 		persistence_set_z(z+1)
 
 
+/// Moves the ghost down one level.
 /mob/observer/ghost/verb/movedown()
 	set name = "Move Downwards"
 	set category = "Ghost"

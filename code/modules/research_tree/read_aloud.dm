@@ -21,14 +21,17 @@
 
 /mob/living/human/var/tmp/reading_aloud = FALSE
 
+/// Returns TRUE when this human is awake and able to hear someone reading aloud.
 /mob/living/human/proc/can_hear_reading()
 	return stat == CONSCIOUS && !sleeping && !(sdisabilities & DEAF) && !ear_deaf && !find_trait("Deaf")
 
 // Whether L gains anything from hearing node_id read by reader.
+/// Returns TRUE when L can learn node_id by hearing reader read it aloud.
 /proc/read_aloud_listener(mob/living/human/L, mob/living/human/reader, node_id)
 	return istype(L) && L != reader && !QDELETED(L) && L.can_hear_reading() && !L.knows_recipe_node(node_id) && L.knows_research_prereqs(node_id)
 
 // Everyone who hears this reader and could learn node_id from it.
+/// Returns the list of listeners who can learn node_id from this human reading aloud, including those on the air.
 /mob/living/human/proc/read_aloud_audience(node_id)
 	var/list/audience = list()
 	for (var/mob/living/human/L in range(READ_ALOUD_RANGE, src))
@@ -51,6 +54,7 @@
 	return audience
 
 // One step of listening. Returns TRUE when it finished the chapter.
+/// Credits heard_time of listening to reader reading node_id as study progress. Returns TRUE when it counted.
 /mob/living/human/proc/hear_chapter_read(node_id, heard_time, mob/living/human/reader)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || heard_time <= 0)

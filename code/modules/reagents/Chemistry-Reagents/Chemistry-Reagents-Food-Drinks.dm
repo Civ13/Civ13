@@ -343,6 +343,7 @@
 // quench thirst, so drinking seawater still leaves you thirsty.
 #define SALT_BRINE_RATIO 0.03
 
+/// Makes M thirstier in proportion to the amount of salt taken, down to a floor.
 /datum/reagent/sodiumchloride/proc/salt_thirst(var/mob/living/human/M, var/amount)
 	if (!istype(M) || M.water <= SALT_THIRST_FLOOR)
 		return
@@ -361,6 +362,7 @@
 	if (M.ingested)
 		M.ingested.remove_reagent("sodiumchloride", 10)
 
+/// Returns TRUE when R holds enough salt for its water_volume of water to count as brine.
 /proc/reagents_are_brine(var/datum/reagents/R, var/water_volume, var/salt_roundoff = 0)
 	if (!R || water_volume <= 0)
 		return FALSE

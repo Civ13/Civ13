@@ -123,6 +123,7 @@
 		M.update_inv_l_hand(0)
 		M.update_inv_r_hand(0)
 
+/// Returns the pixel offset pairs used to scatter rounds in a handful of ammo.
 /proc/ammo_handful_offsets_table()
 	return list(list(-3, 2), list(3, -2), list(-1, -4), list(2, 4))
 

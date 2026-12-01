@@ -58,6 +58,7 @@
 	return ..()
 
 // Kill ourselves.
+/// Destroys this light source, detaching it from its atom and removing its light.
 /datum/light_source/proc/destroy()
 	destroyed = TRUE
 	force_update()
@@ -70,6 +71,7 @@
 		top_atom				   = null
 
 #ifdef LIGHTING_INSTANT_UPDATES
+/// Re-checks this light source and reapplies its light if anything changed.
 /datum/light_source/proc/effect_update()
 	. = check()
 	if (destroyed || . || force_update)
@@ -97,6 +99,7 @@
 #endif
 
 // This proc will cause the light source to update the top atom, and add itself to the update queue.
+/// Updates this light source, re-parenting it to new_atom's top atom if that changed.
 /datum/light_source/proc/update(var/atom/new_top_atom)
 	// This top atom is different.
 	if (new_top_atom && new_top_atom != top_atom)
@@ -114,16 +117,19 @@
 	effect_update(null)
 
 // Will force an update without checking if it's actually needed.
+/// Forces a full recalculation of this light source.
 /datum/light_source/proc/force_update()
 	force_update = TRUE
 	effect_update(null)
 
 // Will cause the light source to recalculate turfs that were removed or added to visibility only.
+/// Forces this light source to recompute which turfs it can see.
 /datum/light_source/proc/vis_update()
 	vis_update = TRUE
 	effect_update(null)
 
 // Will check if we actually need to update, and update any variables that may need to be updated.
+/// Checks whether the source atom and its light settings changed. Destroys the source if it no longer emits light.
 /datum/light_source/proc/check()
 	if (!source_atom || !light_range || !light_power)
 		destroy()
@@ -158,6 +164,7 @@
 		. = TRUE
 
 // Decompile the hexadecimal colour into lumcounts of each perspective.
+/// Converts the light colour into red, green and blue fractions.
 /datum/light_source/proc/parse_light_color()
 	if (light_color)
 		lum_r = GetRedPart   (light_color) / 255
@@ -201,6 +208,7 @@
 // This is the define used to calculate falloff.
 #define LUM_FALLOFF(C, T, RANGE_DIVISOR) (1 - CLAMP01(sqrt((C.x - T.x) ** 2 + (C.y - T.y) ** 2 + LIGHTING_HEIGHT) / (RANGE_DIVISOR)))
 
+/// Applies this light's brightness to every corner it reaches.
 /datum/light_source/proc/apply_lum()
 	applied = TRUE
 
@@ -249,6 +257,7 @@
 			affecting_turfs += T
 		END_FOR_DVIEW
 
+/// Removes this light's brightness from every corner it affected.
 /datum/light_source/proc/remove_lum()
 	applied = FALSE
 
@@ -274,12 +283,14 @@
 
 	effect_str.Cut()
 
+/// Recalculates this light's effect on corner C.
 /datum/light_source/proc/recalc_corner(var/datum/lighting_corner/C)
 	if (effect_str.Find(C)) // Already have one.
 		REMOVE_CORNER(C)
 
 	APPLY_CORNER(C, max(1, light_range))
 
+/// Recomputes which corners this light reaches, skipping turfs blocked by opaque atoms.
 /datum/light_source/proc/smart_vis_update()
 	var/list/datum/lighting_corner/corners = list()
 	var/list/turf_corners

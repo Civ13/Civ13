@@ -4,6 +4,7 @@ var/list/create_object_forms = list(/obj, /obj/structure,
 								/obj/item/clothing, /obj/item/stack, /obj/item,
 								/obj/item/weapon/reagent_containers, /obj/item/weapon/gun)
 
+/// Opens the admin window for creating an object, building its type list once and caching the page.
 /datum/admins/proc/create_object(var/mob/user)
 	if (!create_object_html)
 		var/objectjs = null
@@ -13,6 +14,7 @@ var/list/create_object_forms = list(/obj, /obj/structure,
 
 	user << browse(replacetext(create_object_html, "/* ref src */", "\ref[src]"), "window=create_object;size=425x475")
 
+/// Asks for a parent path, then opens the create-object window limited to that path's subtypes.
 /datum/admins/proc/quick_create_object(var/mob/user)
 	var/path = input("Select the path of the object you wish to create.", "Path", /obj) in create_object_forms
 	var/html_form = create_object_forms[path]

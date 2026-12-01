@@ -60,6 +60,7 @@
 	icon_state = "life_ring"
 
 // TRUE when H holds a life ring.
+/// Returns TRUE when the mob holds a life ring in either hand.
 /mob/living/human/proc/holds_life_ring()
 	return istype(l_hand, /obj/item/life_ring) || istype(r_hand, /obj/item/life_ring)
 
@@ -99,6 +100,7 @@
 		to_chat(user, SPAN_NOTICE("It needs a lit brazier or stove beside it."))
 
 // TRUE when a lit brazier, stove or oven stands within a tile of A.
+/// Returns TRUE when a lit heat source is within one tile of A.
 /proc/sea_still_heated(atom/A)
 	for (var/obj/structure/S in range(1, A))
 		if (pour_heat_source_lit(S))
@@ -135,6 +137,7 @@
 	return TRUE
 
 // An empty container draws fresh water from the tank, or the salt from a dry pan.
+/// Fills container C from the sea still's fresh water for user. Returns TRUE when water was drawn.
 /proc/sea_still_draw(obj/structure/sea_still/S, obj/item/weapon/reagent_containers/C, mob/user)
 	if (S.fresh >= 1)
 		var/amount = min(S.fresh, C.reagents.get_free_space())

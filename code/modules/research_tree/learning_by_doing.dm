@@ -49,6 +49,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 	var/list/skill_variety = null   // "stat:thing" => times done, up to SKILL_VARIETY_TIRED_UNTIL
 	var/list/skill_mastery = null   // mastery milestones already paid, "mastery:discipline:value"
 
+/// Returns TRUE when the current map has book research enabled, so learning by doing applies.
 /proc/learning_by_doing_enabled()
 	return map && map.book_research_enabled()
 
@@ -65,6 +66,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 #define PHILOSOPHY_WRITE 0.6
 #define PHILOSOPHY_COMPARE 0.6
 
+/// Adds amount of philosophy skill for the given reason string what. Returns TRUE when it was applied.
 /mob/living/human/proc/gain_philosophy(amount, what)
 	if (!learning_by_doing_enabled() || amount <= 0 || stat == DEAD)
 		return FALSE
@@ -76,6 +78,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 // Teaches the scholarship of `points` chapter points written by active work
 // on node_id. lesson_key names the piece of work; each teaches once.
 // Returns the discipline levels gained.
+/// Grants scholarship from one-off active practice on node_id, once per lesson_key and within the lesson limit. Returns the gain, or 0.
 /mob/living/human/proc/gain_active_scholarship(node_id, points, lesson_key)
 	if (!learning_by_doing_enabled() || stat == DEAD || !isnum(points) || points <= 0 || !istext(lesson_key) || !valid_recipe_node_id(node_id))
 		return 0
@@ -93,9 +96,11 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 	return gained
 
 // What a demonstration teaches: it writes no points of its own.
+/// Returns the study points a demonstration of research node N is worth, at least 1, or 0 with no node.
 /proc/demonstration_lesson_points(datum/research_node/N)
 	return N ? max(1, round(N.cost_ticks * SCHOLAR_DEMONSTRATION_SHARE)) : 0
 
+/// Returns a sanitised list of scholar lesson keys from saved value, dropping bad or overlong entries and capping the count.
 /proc/clean_scholar_lessons(value)
 	var/list/result = list()
 	if (islist(value))
@@ -106,6 +111,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 
 // ---------- Variety and masters for body skills ----------
 
+/// Returns a sanitised skill variety record from saved value, keeping valid keys with whole counts capped at the tired limit.
 /proc/clean_skill_variety(value)
 	var/list/result = list()
 	if (islist(value))
@@ -118,6 +124,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 	return result
 
 // The multiplier for doing variety_key once more, by how often before.
+/// Returns the learning multiplier for a skill action done times_before times already: first-time bonus, normal, tired or rote.
 /proc/skill_variety_factor(times_before)
 	if (times_before <= 0)
 		return SKILL_VARIETY_FIRST
@@ -128,6 +135,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 	return SKILL_VARIETY_ROTE
 
 // Counts one more of variety_key for statname and returns its multiplier.
+/// Returns the variety multiplier for training statname with variety_key, and records the use. Returns 1 when disabled or the record is full.
 /mob/living/human/proc/skill_variety_mult(statname, variety_key)
 	if (!learning_by_doing_enabled() || isnull(variety_key))
 		return 1
@@ -148,12 +156,14 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 
 // The most one gain may teach statname, as an adaptStat multiplier, or null
 // for no limit. Applied after variety, masters and traits.
+/// Returns the cap on a single skill gain for statname, or null when no cap applies.
 /mob/living/human/proc/skill_gain_cap(statname)
 	if (statname == "crafting" && learning_by_doing_enabled())
 		return SKILL_CRAFTING_GAIN_CAP
 	return null
 
 // Someone nearby, awake and clearly better at statname.
+/// Returns a nearby conscious human far enough ahead in statname to act as a master for it, or null.
 /mob/living/human/proc/skill_master_nearby(statname)
 	if (!learning_by_doing_enabled() || !(statname in skill_master_stats) || !isturf(loc) || !islist(stats[statname]))
 		return null
@@ -165,11 +175,13 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 			return M
 	return null
 
+/// Returns the skill gain multiplier for statname when a master is nearby, otherwise 1.
 /mob/living/human/proc/skill_master_mult(statname)
 	return skill_master_nearby(statname) ? SKILL_MASTER_GAIN : 1
 
 // The Craftsman pilot teaches the existing Crafting skill, not a new skill
 // or a benefit of selecting a trade. Call only after the useful work commits.
+/// Credits crafting skill for effort spent on a craftsman's work of the given lesson and result_type.
 /mob/living/human/proc/note_craftsman_work(lesson, result_type, effort)
 	if (!learning_by_doing_enabled() || stat != CONSCIOUS || !ispath(result_type) || effort <= 0)
 		return
@@ -186,6 +198,7 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 
 // body skill => the discipline it belongs to.
 var/global/list/skill_mastery_disciplines = skill_mastery_disciplines_table()
+/// Returns the table mapping each skill stat name to the scholar discipline its mastery counts toward.
 /proc/skill_mastery_disciplines_table()
 	return list(
 	"medical" = "medicine",
@@ -209,6 +222,7 @@ var/global/list/skill_mastery_milestones = list(
 	list(200, 8, "expert"),
 	list(250, 12, "master"))
 
+/// Returns a sanitised list of earned skill mastery keys from saved value, keeping only keys that can exist.
 /proc/clean_skill_mastery(value)
 	var/list/result = list()
 	if (!islist(value) || !length(value))
@@ -223,6 +237,7 @@ var/global/list/skill_mastery_milestones = list(
 			result |= key
 	return result
 
+/// Returns the mastery record key text for the given discipline and value.
 /proc/skill_mastery_key(discipline, value)
 	return "mastery:[discipline]:[value]"
 
@@ -230,6 +245,7 @@ var/global/list/skill_mastery_milestones = list(
 // it, so a big jump (a first try at a large recipe beside a master, a eureka,
 // an old study book) stops at each milestone and pays it as it is reached
 // instead of skipping to the cap and paying them all at once.
+/// Returns the next mastery milestone above value for statname that blocks further gain, or null when none applies.
 /mob/living/human/proc/skill_mastery_ceiling(statname, value)
 	if (!isnum(value) || !skill_mastery_disciplines[statname] || !learning_by_doing_enabled())
 		return null
@@ -240,6 +256,7 @@ var/global/list/skill_mastery_milestones = list(
 
 // Pays every milestone statname has reached and its discipline has not yet
 // been paid for. Returns the scholarship levels gained.
+/// Checks statname against the mastery milestones and records any newly reached, rewarding scholarship. Returns the amount gained.
 /mob/living/human/proc/note_skill_mastery(statname)
 	. = 0
 	var/discipline = skill_mastery_disciplines[statname]
@@ -268,6 +285,7 @@ var/global/list/skill_mastery_milestones = list(
 
 // First Master in any school pays Military Science once, like the body-skill
 // milestones above (martial_schools.dm names the levels). Returns the levels gained.
+/// Records the one-time martial school mastery and rewards scholarship for it. Returns the amount gained, or 0.
 /mob/living/human/proc/note_martial_mastery(levels)
 	. = 0
 	if (!learning_by_doing_enabled() || stat == DEAD)
@@ -301,15 +319,19 @@ var/global/list/skill_mastery_milestones = list(
 	..()
 	scholar_lessons = list()
 
+/// Grants philosophy for studying node_id.
 /mob/living/human/proc/philosophy_from_study(node_id)
 	return gain_philosophy(PHILOSOPHY_STUDY, "study:[node_id]")
 
+/// Grants philosophy for tutoring student in node_id.
 /mob/living/human/proc/philosophy_from_tutoring(node_id, mob/living/human/student)
 	return gain_philosophy(PHILOSOPHY_TUTOR, "tutor:[node_id]:[student ? student.scholar_identity() : ""]")
 
+/// Grants philosophy for writing about node_id.
 /mob/living/human/proc/philosophy_from_writing(node_id)
 	return gain_philosophy(PHILOSOPHY_WRITE, "write:[node_id]")
 
+/// Grants philosophy for comparing notes on node_id with partner.
 /mob/living/human/proc/philosophy_from_comparing(node_id, mob/living/human/partner)
 	return gain_philosophy(PHILOSOPHY_COMPARE, "compare:[node_id]:[partner ? partner.scholar_identity() : ""]")
 

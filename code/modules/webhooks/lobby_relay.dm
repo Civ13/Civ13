@@ -21,14 +21,17 @@ var/global/list/lobby_relay_waiting = list() // ckey = TRUE while announced and 
 
 // Arrivals also carry readable text: a bot without the "kind" field (older
 // CivilizationBot, e.g. the civ13.com host) relayed them as "key: (NULL)".
+/// Sends a lobby arrival message for key to the webhook, with kind entered or on the join screen.
 /proc/webhook_send_lobby_arrival(key, kind)
 	var/line = kind == "entered" ? "[key] entered the world." : "[key] is on the join screen."
 	var/list/query = list("ckey" = key, "kind" = kind, "message" = line)
 	webhook_send("lobbymessage", query)
 
+/// Returns TRUE when client C should not be announced, such as an admin using a fake key.
 /proc/lobby_relay_hidden(client/C)
 	return !C || (C.holder && C.holder.fakekey)
 
+/// Announces a player arriving on the join screen once the round is running. Returns TRUE when announced.
 /proc/lobby_relay_arrival(mob/new_player/P)
 	if (!webhook_enabled() || QDELETED(P) || !P.client || P.client.mob != P)
 		return FALSE
@@ -46,6 +49,7 @@ var/global/list/lobby_relay_waiting = list() // ckey = TRUE while announced and 
 	webhook_send_lobby_arrival(C.key, "join_screen")
 	return TRUE
 
+/// Announces that a waiting player entered the world. Returns TRUE when announced.
 /proc/lobby_relay_entered(ckey, client/C)
 	if (!ckey || !lobby_relay_waiting[ckey])
 		return FALSE
@@ -60,6 +64,7 @@ var/global/list/lobby_relay_waiting = list() // ckey = TRUE while announced and 
 	return TRUE
 
 // Discord lobby channel lines, shown to the join screen only.
+/// Shows a message from the Discord lobby relay to players on the join screen. Returns TRUE when shown.
 /proc/discord_lobby_show(sender, msg)
 	log_discord("LOBBY [sender]: [msg]")
 	if (!config.ooc_allowed)

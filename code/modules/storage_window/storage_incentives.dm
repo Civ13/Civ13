@@ -9,6 +9,7 @@
 // one container and no more than HOME_TIDY_LOOSE loose things on the floor.
 
 // Burns a storage's contents as its container burns away. Mobs walk out.
+/// Burns the things in container, moving mobs out onto turf T first.
 /proc/storage_burn_contents(atom/movable/container, list/things, turf/T)
 	for (var/atom/movable/A in things)
 		if (ismob(A))
@@ -42,6 +43,7 @@
 	qdel(src)
 
 // Does this hold things a player can put away?
+/// Returns TRUE when A is a container that counts as a home for items.
 /proc/home_is_container(atom/movable/A)
 	if (istype(A, /obj/structure/storage_container))
 		return TRUE
@@ -53,6 +55,7 @@
 	return FALSE
 
 // Loose things lying about: not fixed down, not rubbish (that's the clean point).
+/// Returns TRUE when A is a loose item that is not kept in a home container.
 /proc/home_is_loose_thing(atom/movable/A)
 	if (!istype(A, /obj/item))
 		return FALSE

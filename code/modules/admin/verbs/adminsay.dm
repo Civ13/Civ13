@@ -3,6 +3,7 @@
 // asay webhook, like admin helps) and to the other regions of a sharded group
 // (region_asay.dm). Discord admin-channel messages arrive through
 // SQL/discord2admin.txt (start_messaging_loop in world.dm).
+/// Admin verb that sends a message to the other online admins, unless muted.
 /client/proc/cmd_admin_say(msg as text)
 	set category = "Admin"
 	set name = "Asay"
@@ -27,6 +28,7 @@
 // Shows one admin chat line to every online admin. name, msg and rank are
 // already sanitized or html-encoded; region is the source region's name for a
 // line from another region, and discord is TRUE for a Discord message.
+/// Shows an admin chat message from name to every admin, tagged with rank, region and Discord origin. Returns how many saw it.
 /proc/admin_say_show(name, msg, rank = "", region = "", discord = FALSE)
 	if (!istext(name) || !length(name) || !istext(msg) || !length(msg))
 		return 0
@@ -45,6 +47,7 @@
 // Posts one admin chat line to CivilizationBot's admin channel (admin.log and
 // the asay webhook), in the format admin helps use. place is the map ID, or a
 // region name for a line the mainland posts for another region.
+/// Writes an admin chat line from name to the admin log and the staff webhook. Returns TRUE.
 /proc/discord_asay_log(name, text, place = null)
 	if (!place)
 		place = map ? map.ID : "NULL"

@@ -7,6 +7,7 @@
 
 // Every TDM battle map once, in vote order: map id -> list("epoch", "players").
 // With a player count, only the maps that many players can start.
+/// Returns the battle maps that can start with the given player count, as a list keyed by map id with epoch and player minimum.
 /proc/tdm_battle_map_choices(players = null)
 	. = list()
 	for(var/epoch in tdm_epochs())
@@ -20,12 +21,14 @@
 			.[id] = list("epoch" = epoch, "players" = needed)
 
 // The battle world is waiting for players with nobody in it.
+/// Returns TRUE when the battle world is in pregame with no players in it.
 /datum/tdm_barracks/proc/battle_idle()
 	if(!status_fresh() || status["phase"] != "pregame")
 		return FALSE
 	return !status["players"]
 
 // Why a map vote cannot start now, or null when it can.
+/// Returns the reason a battle map vote cannot start now, or null when one can.
 /datum/tdm_barracks/proc/map_vote_block()
 	if(!tdm_barracks_active())
 		return "This server is not a TDM barracks."
@@ -37,6 +40,7 @@
 		return "No battle map can start with the [length(clients)] player\s here."
 	return null
 
+/// Starts a battle map vote for C, or takes them to the running ballot. Returns TRUE on success.
 /datum/tdm_barracks/proc/start_map_vote(client/C)
 	if(!C)
 		return FALSE
@@ -56,6 +60,7 @@
 	return TRUE
 
 // The vote's callback: the winning map id.
+/// Vote callback: asks the battle world to switch to the winning map and announces the outcome.
 /datum/tdm_barracks/proc/map_vote_won(winner)
 	if(!istext(winner) || !tdm_barracks_active())
 		return
@@ -76,9 +81,11 @@
 	log_game("TDM barracks: the battle map vote chose [winner].")
 	announce("<big>The battle world is loading <b>[html_encode(title)]</b>.</big> You will be told when it is ready to join.")
 
+/// Returns a clickable link with the given text that opens the battle map vote.
 /datum/tdm_barracks/proc/map_vote_link(text)
 	return "<a href='byond://?src=\ref[src];tdm_map_vote=1'>[text]</a>"
 
+/// Verb: starts or joins the vote for the next battle map from the barracks.
 /client/proc/tdm_vote_battle_map()
 	set name = "Vote Battle Map"
 	set category = "Barracks"

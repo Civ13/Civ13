@@ -3,6 +3,7 @@
 // land it sends players to an event region, lists who is away and can bring
 // their characters back; in the event region it sends players home.
 
+/// Admin verb that sends players to an event region and brings them back, keeping their characters here safe meanwhile.
 /datum/admins/proc/event_transfer()
 	set category = "Admin"
 	set name = "Event Transfer"
@@ -39,12 +40,14 @@
 	else if(choice == "Bring characters back now")
 		region_event_release_panel(requester, away)
 
+/// Asks requester where returning characters should be placed. Returns "bed", "spot", or null if cancelled.
 /proc/region_event_mode_choice(mob/requester)
 	var/answer = WWinput(requester, "When they come back, where should their characters return?", "Return to", "Where they stood", list("Where they stood", "Their bed"))
 	if(!answer) return null
 	return answer == "Their bed" ? "bed" : "spot"
 
 // Picks clients: everyone, or one at a time until Done.
+/// Lets requester pick everyone or specific clients from pool. Returns the chosen list, or null if cancelled.
 /proc/region_event_pick_clients(mob/requester, list/pool, title)
 	var/everyone = WWinput(requester, "Who?", title, "Everyone", list("Everyone", "Choose players", "Cancel"))
 	if(!everyone || everyone == "Cancel") return null
@@ -60,6 +63,7 @@
 		picked += options[pick]
 	return picked.len ? picked : null
 
+/// Walks requester through choosing an event region and which players to send there.
 /proc/region_event_send_panel(mob/requester)
 	var/list/events = region_event_peers()
 	var/event_id
@@ -81,6 +85,7 @@
 	if(!check_rights(R_ADMIN)) return
 	region_event_send(requester, picked, event_id, mode)
 
+/// Lets requester bring characters left behind for an event back into play, for everyone or one owner.
 /proc/region_event_release_panel(mob/requester, list/away)
 	var/client/release_actor = requester?.client
 	if(!release_actor || !check_rights(R_ADMIN, TRUE, requester)) return
@@ -98,6 +103,7 @@
 	log_admin("[key_name(requester)] brought [count] event character\s back into play here ([mode]).")
 	message_admins("[key_name_admin(requester)] brought [count] event character\s back into play.")
 
+/// Lets requester pick connected players and send them home from an event region.
 /proc/region_event_send_home_panel(mob/requester)
 	var/list/pool = list()
 	for(var/client/C in clients) pool += C

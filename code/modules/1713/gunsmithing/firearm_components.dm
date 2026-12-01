@@ -42,6 +42,7 @@ var/global/list/firearm_slot_order = list(FIREARM_SLOT_ACTION, FIREARM_SLOT_BARR
 // Field strip by hand; the rest needs a firearm bench.
 var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNITURE)
 
+/// Builds the registry of firearm component definitions once, on first use.
 /proc/firearm_registry_init()
 	if (firearm_component_defs)
 		return
@@ -1554,6 +1555,7 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 	)
 
 var/global/list/firearm_family_labels = firearm_family_labels_table()
+/// Returns the table mapping firearm family ids to display names.
 /proc/firearm_family_labels_table()
 	return list("ak" = "AK", "ar" = "AR", "mauser" = "Mauser", "mosin" = "Mosin", "arisaka" = "Arisaka",
 	"enfield" = "Lee-Enfield", "springfield" = "Springfield", "lebel" = "Lebel", "berthier" = "Berthier", "carcano" = "Carcano",
@@ -1565,6 +1567,7 @@ var/global/list/firearm_family_labels = firearm_family_labels_table()
 	"pump" = "Pump-action", "ks23" = "KS-23", "coachgun" = "Coach gun", "mts225" = "MTS-225", "remington11" = "Remington 11", "spas" = "SPAS-12", "saiga" = "Saiga-12", "usas12" = "USAS-12", "ar12" = "AR-12", "mp40" = "MP40", "erma" = "Erma EMP", "mab38" = "MAB 38", "sten" = "Sten", "thompson" = "Thompson", "greasegun" = "M3 Grease Gun", "ppsh" = "PPSh", "ppd" = "PPD", "pps" = "PPS", "type100" = "Type 100", "mp5" = "MP5", "uzi" = "Uzi", "skorpion" = "Skorpion", "tec9" = "TEC-9", "vector" = "Kriss Vector", "mac10" = "MAC-10", "p90" = "P90", "sr3" = "SR-3", "stg" = "StG-44", "fg42" = "FG42", "m14" = "M14", "fal" = "FAL", "g3" = "G3", "ar10" = "AR-10", "hk417" = "HK417", "scar" = "SCAR", "aug" = "AUG", "l85" = "L85", "qbz95" = "QBZ-95", "vz58" = "VZ-58",
 	"bar" = "BAR", "breda30" = "Breda 30", "browninglmg" = "Browning M1919", "dp" = "DP", "madsen" = "Madsen", "mg13" = "MG 13", "mg34" = "MG 34", "type99" = "Type 96/99", "mg3" = "MG 3", "m60" = "M60", "c6" = "C6", "m249" = "M249", "negev" = "Negev", "rpd" = "RPD", "rpk" = "RPK", "pkm" = "PKM", "nsv" = "NSV")
 var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
+/// Returns the table mapping caliber ids to display names.
 /proc/firearm_caliber_labels_table()
 	return list("a762x39" = "7.62x39mm", "a545x39" = "5.45x39mm", "a556x45" = "5.56x45mm",
 	"a792x57" = "7.92x57mm", "a765x53" = "7.65x53mm", "a7x57" = "7x57mm", "a762x54" = "7.62x54mmR",
@@ -1578,6 +1581,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	"12gauge" = "12 gauge", "a57x28" = "5.7x28mm", "a58x42" = "5.8x42mm",
 	"a3006_weak" = ".30-06", "a762x54_weak" = "7.62x54mmR", "a792x57_weak" = "7.92x57mm", "a762x51_weak" = "7.62x51mm", "a127" = "12.7x108mm")
 
+/// Returns the firearm component definition for id, initialising the registry first if needed.
 /proc/firearm_component_def(id)
 	firearm_registry_init()
 	return firearm_component_defs[id]
@@ -3288,6 +3292,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 // Why a set of parts (slot -> id, slot -> condition) cannot fire, or null. Pure,
 // so the parts panel can preview a swap without touching the gun.
+/// Returns text explaining why the assembled parts cannot form a firearm, or null when they can.
 /proc/firearm_assembly_block(list/ids, list/conditions)
 	for (var/slot in firearm_required_slots)
 		if (!firearm_component_def(ids[slot]))
@@ -3301,6 +3306,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	return null
 
 // Handling factor of a set of parts: the stock's, or x0.75 with none.
+/// Returns the handling (ergonomics) value of an assembly from its furniture component.
 /proc/firearm_assembly_handling(list/ids)
 	var/datum/firearm_component/furniture = firearm_component_def(ids[FIREARM_SLOT_FURNITURE])
 	return furniture ? furniture.ergonomics : 0.75
@@ -3473,6 +3479,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 // you carry would change, and remove, fit and salvage actions.
 
 // Cartridge a set of parts chambers, or null when barrel and feed disagree.
+/// Returns the caliber of an assembly when barrel and feed match, otherwise null.
 /proc/firearm_assembly_caliber(list/ids)
 	var/datum/firearm_component/barrel = firearm_component_def(ids[FIREARM_SLOT_BARREL])
 	var/datum/firearm_component/feed = firearm_component_def(ids[FIREARM_SLOT_FEED])
@@ -3480,6 +3487,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		return null
 	return barrel.caliber
 
+/// Returns the display text for a caliber id, or "none" when it is empty.
 /proc/firearm_caliber_text(caliber)
 	if (!caliber)
 		return "none"
@@ -3615,6 +3623,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 // condition, rounded to the nearest unit. The part is destroyed.
 #define FIREARM_SALVAGE_RETURN 0.5
 
+/// Returns the factory recipe that makes the gun component with this id, or null.
 /proc/firearm_component_recipe(id)
 	for (var/recipe_name in factory_get_recipes())
 		var/datum/factory_recipe/R = factory_recipes[recipe_name]
@@ -3626,6 +3635,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	return null
 
 // Material type -> amount salvaging P would return (may be empty).
+/// Returns a list of materials and amounts recovered by salvaging gun part P, scaled by its condition.
 /proc/firearm_salvage_yield(obj/item/weapon/gun_component/P)
 	var/list/yield = list()
 	var/datum/factory_recipe/R = firearm_component_recipe(P.component_id)
@@ -3637,6 +3647,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 			yield[input_type] = amount
 	return yield
 
+/// Returns text describing what salvaging gun part P would destroy and return.
 /proc/firearm_salvage_preview(obj/item/weapon/gun_component/P)
 	var/list/yield = firearm_salvage_yield(P)
 	var/list/returned = list()
@@ -3658,6 +3669,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 // Destroys P at a firearm bench and drops its salvage. The caller has already
 // shown firearm_salvage_preview and had it confirmed.
+/// Salvages gun part P carried by human H at a firearm bench, returning its materials. Returns TRUE on success.
 /proc/firearm_salvage(obj/item/weapon/gun_component/P, mob/living/human/H)
 	if (!istype(P) || !istype(H) || QDELETED(P) || P.component_busy || P.loc != H || !P.salvage_bench(H))
 		if (istype(H)) to_chat(H, SPAN_WARNING("Carry the part to a firearm bench to salvage it."))
@@ -3681,6 +3693,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 // Hitting the firearm bench with a loose part offers to salvage it, showing
 // what it destroys and returns first.
+/// Asks human H whether to salvage gun part P and does so if they agree. Returns TRUE if salvaged.
 /proc/firearm_offer_salvage(obj/item/weapon/gun_component/P, mob/living/human/H)
 	if (!istype(P) || !istype(H))
 		return FALSE

@@ -137,6 +137,7 @@ var/global/open_air_view_any = FALSE
 	open_air_unshow()
 	return ..()
 
+/// Returns TRUE when movable A should be shown in open air views.
 /proc/open_air_view_shows_movable(atom/movable/A)
 	return !(A.vis_flags & VIS_HIDE) && !istype(A, /obj/effect/open_air_view)
 
@@ -172,6 +173,7 @@ var/global/list/open_air_proxies = list()
 	return ..()
 
 // The open-air cell that shows the turf A stands on, or null.
+/// Returns the open air cell showing movable A, or null.
 /proc/open_air_proxy_cell(atom/movable/A)
 	var/turf/T = A.loc
 	if (!isturf(T) || !T.open_air_shown_by || !open_air_view_shows_movable(A) || istype(A, /obj/effect/open_air_proxy))
@@ -183,6 +185,7 @@ var/global/list/open_air_proxies = list()
 
 // Puts A's proxy on the open-air cell above it, moved with A's glide, or drops
 // the proxy once nothing above shows A.
+/// Updates the proxy that displays movable A in an open air cell.
 /proc/open_air_proxy_update(atom/movable/A)
 	var/turf/sky/building/cell = open_air_proxy_cell(A)
 	var/obj/effect/open_air_proxy/P = A.open_air_proxy
@@ -286,6 +289,7 @@ var/global/list/open_air_proxies = list()
 // Called after a movable moves with Move() or forceMove(): the views of the
 // turf it left drop it, the views of the turf it entered show it.
 // A step within the same tile (old_loc == loc) only moves its proxy.
+/// Updates open air views after movable A moves from old_loc.
 /proc/open_air_view_moved(atom/movable/A, atom/old_loc)
 	var/turf/from = old_loc
 	if (from != A.loc && isturf(from) && from.open_air_shown_by)
@@ -321,6 +325,7 @@ var/global/list/open_air_proxies = list()
 	gaps_show_below = TRUE
 
 // TRUE when a floor here hides the level below entirely.
+/// Returns TRUE when something on this cell covers the view below.
 /turf/sky/building/proc/open_air_view_floored()
 	for (var/obj/covers/C in src)
 		if (!C.gaps_show_below)
@@ -329,6 +334,7 @@ var/global/list/open_air_proxies = list()
 
 // Shows the level below through this cell, or stops if a solid floor now covers it.
 // The turf below is shown whole; open air there shows the level under it.
+/// Refreshes what this open air cell shows from the level below.
 /turf/sky/building/proc/open_air_view_refresh(depth = 1, wake = TRUE)
 	var/below_z = multiz_level_below(z)
 	var/turf/below = below_z ? locate(x, y, below_z) : null
@@ -368,6 +374,7 @@ var/global/list/open_air_proxies = list()
 		next.open_air_view_refresh(depth + 1, FALSE)
 	open_air_view.open_air_view_sync()
 
+/// Clears what this open air cell shows from below.
 /turf/sky/building/proc/open_air_view_clear()
 	if (!open_air_view)
 		return
@@ -395,6 +402,7 @@ var/global/list/open_air_proxies = list()
 
 // Links the open-air cells on and just beyond the client's screen. The eye may
 // be panned (Look into Distance), so the screen centre counts the pan.
+/// Scans the area around this client's view for open air cells to update.
 /client/proc/open_air_view_scan()
 	var/turf/centre = get_turf(eye)
 	if (!centre || !multiz_level_below(centre.z))
@@ -424,6 +432,7 @@ var/global/list/open_air_proxies = list()
 // Links every open-air cell in the box around (cx, cy) on level z and resyncs
 // the views already there; the box reaches lead_x/lead_y tiles further on the
 // side the viewer is moving towards. Returns how many cells show the level below.
+/// Links the open air cells on level z around cx, cy within radius rx, ry. Returns how many were linked.
 /proc/open_air_view_link_around(z, cx, cy, rx, ry, lead_x = 0, lead_y = 0)
 	var/turf/low = locate(max(1, cx - rx + min(0, lead_x)), max(1, cy - ry + min(0, lead_y)), z)
 	var/turf/high = locate(min(world.maxx, cx + rx + max(0, lead_x)), min(world.maxy, cy + ry + max(0, lead_y)), z)
@@ -447,6 +456,7 @@ var/global/list/open_air_proxies = list()
 // does not flood the log and is still found.
 var/global/open_air_view_last_error = null
 
+/// Records an error E from open air view code once per distinct message.
 /proc/open_air_view_error(exception/E, atom/where)
 	var/text = "[E ? E.name : "unknown"] at [E ? E.file : "?"]:[E ? E.line : "?"]"
 	if (text == open_air_view_last_error)
@@ -460,6 +470,7 @@ var/global/list/open_air_views_fixed = list()
 
 // The saver owns turf fields and the lighting registry while it works, and a
 // lighting startup would make a woken cell wait (and the process look hung).
+/// Returns TRUE when a save, load or lighting startup is busy, so view updates should wait.
 /proc/open_air_view_busy()
 	return persistence_active_operation || persistence_save_in_progress || lighting_startup_in_progress
 

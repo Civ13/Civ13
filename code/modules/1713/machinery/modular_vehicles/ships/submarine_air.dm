@@ -67,6 +67,7 @@
 		last_air_step = world.time
 	return hull_air
 
+/// Refreshes habitat ledger L to fresh air at normal composition and temperature.
 /proc/sub_air_freshen(datum/habitat_ledger/L)
 	L.oxygen = SUB_AIR_OXYGEN_KPA * L.volume
 	L.co2 = 0
@@ -151,6 +152,7 @@
 	return "Hull air: [state]. Oxygen [round(L.oxygen_kpa(), 0.1)] kPa, CO2 [round(L.co2_kpa(), 0.1)] kPa, pressure [round(L.pressure_kpa())] kPa. Air bank [round(100 * air_bank / air_capacity())]%[submerged ? "" : ", recharging"]."
 
 // The submarine whose hull covers T, if any.
+/// Returns the submarine whose hull includes turf T, or null.
 /proc/submarine_at(turf/T)
 	if (!T)
 		return null

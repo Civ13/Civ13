@@ -54,6 +54,7 @@ var/global/list/smart_hubs = list()
 /obj/structure/simple_door/smart_kind()
 	return smart_lock_fitted ? "lock" : null
 
+/// Returns the smart hub with the given id, or null if there is none.
 /proc/smart_hub_by_id(id)
 	if (!id)
 		return null
@@ -62,11 +63,13 @@ var/global/list/smart_hubs = list()
 			return hub
 	return null
 
+/// Returns the identity key this mob uses with smart hubs, its ckey.
 /mob/proc/smart_hub_identity()
 	return ckey
 
 // Lowercase words of letters, digits and dashes only; apostrophes vanish
 // ("what's" -> "whats") and every other character separates words.
+/// Cleans text for smart home use: lowercased, shortened and limited in length. Returns an empty string for non-text.
 /proc/smart_clean_text(text, limit = 32)
 	if (!istext(text))
 		return ""
@@ -484,6 +487,7 @@ var/global/list/smart_hubs = list()
 	processing_objects |= src
 	return "Timer set for [smart_duration(length)]."
 
+/// Returns a readable duration text for the given number of deciseconds.
 /proc/smart_duration(deciseconds)
 	var/seconds = max(0, round(deciseconds / 10))
 	if (seconds >= 60)

@@ -1324,9 +1324,11 @@
 			qdel(src)
 
 // Symbol choice -> its icon state in icons/obj/flags.dmi.
+/// Returns the list of flag symbols available for a pole flag, keyed by name.
 /proc/pole_flag_symbols()
 	return list("Moon" = "cust_f_moon", "Cross" = "cust_f_cross", "Star" = "cust_f_star", "Sun" = "cust_f_sun", "Plus" = "cust_f_plus", "Saltire" = "cust_f_saltire", "None" = "cust_f_blank")
 
+/// Returns TRUE when symbol is one of the valid pole flag symbols.
 /proc/pole_flag_symbol_valid(symbol)
 	var/list/symbols = pole_flag_symbols()
 	for (var/label in symbols)
@@ -1357,6 +1359,7 @@
 	return "C13POLE/1/[cloth]/[copytext(symbol, 8)]/[mark]"
 
 // A pole flag code -> list(cloth, symbol state, symbol colour), or null.
+/// Parses a pole flag design code into its fields. Returns null if it is malformed.
 /proc/pole_flag_parse(code)
 	var/list/F = design_code_fields(code, "POLE")
 	if (!F || F.len != 3)

@@ -44,6 +44,7 @@
 
 // mob -> /datum/rocket_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the list of rocket designer sessions currently open.
 /proc/rocket_designers()
 	var/static/list/open
 	if (!open)
@@ -93,9 +94,11 @@
 	qdel(D)
 
 // A plan for the window: list(name, frame, boosters, stack text bottom first).
+/// Returns the plan D as a short list of its name, frame, boosters and stack text.
 /proc/rocket_designer_sheet(datum/rocket_plan/D)
 	return list(D.name, D.frame, D.boosters, jointext(D.stack, ""))
 
+/// Returns the data list the rocket designer page needs for plan D and designer A.
 /proc/rocket_designer_data(datum/rocket_designer/A, datum/rocket_plan/D)
 	var/list/pieces = list()
 	var/list/piece_table = rocket_plan_pieces()
@@ -124,6 +127,7 @@
 		"HELP" = design_part_help_for("rocket_plan"),
 	)
 
+/// Returns the designer page HTML with the data for plan D filled in.
 /proc/rocket_designer_html(datum/rocket_designer/A, datum/rocket_plan/D)
 	var/list/halves = splittext(rocket_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(rocket_designer_data(A, D)) + halves[2]
@@ -132,6 +136,7 @@
 // to a segment of D.segments(). A segment that burns (an engine and a tank,
 // as burns() counts them) is the next stage; whatever rides above the last
 // decoupler is the payload.
+/// Returns the list of stage summaries for plan D, shown in the designer.
 /proc/rocket_designer_stages(datum/rocket_plan/D)
 	. = list()
 	var/list/segs = D.segments()
@@ -155,6 +160,7 @@
 
 // What the window is told of a plan: its legs, burns, figures and findings.
 // Every figure is worded here, by the procs chat uses, not by the window.
+/// Returns the designer's answer for plan D: each flight leg, its need and what the rocket has.
 /proc/rocket_designer_answer(datum/rocket_plan/D)
 	var/list/legs = list()
 	var/list/L = D.legs()
@@ -202,9 +208,11 @@
 	)
 	qdel(R)
 
+/// Shows text as the status line in user's rocket designer window.
 /proc/rocket_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[ROCKET_DESIGNER_WINDOW].browser:rocketStatus")
 
+/// Sends the stats of plan D to user's rocket designer window.
 /proc/rocket_designer_stats(mob/user, datum/rocket_plan/D)
 	user << output(list2params(list(json_encode(rocket_designer_answer(D)))), "[ROCKET_DESIGNER_WINDOW].browser:rocketPlan")
 
@@ -253,6 +261,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML page of the rocket designer.
 /proc/rocket_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Rocket sheet</title><style>

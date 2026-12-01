@@ -29,9 +29,11 @@
 	var/list/bend_dirs = null   // While a bend step is drawn: thing = the way it goes.
 	var/bend_stepped = FALSE    // The tile step of this bend step is made.
 
+/// Returns the east-west step, 1, 0 or -1, of direction d.
 /proc/train_bend_dx(d)
 	return (d & EAST) ? 1 : ((d & WEST) ? -1 : 0)
 
+/// Returns the north-south step, 1, 0 or -1, of direction d.
 /proc/train_bend_dy(d)
 	return (d & NORTH) ? 1 : ((d & SOUTH) ? -1 : 0)
 
@@ -133,6 +135,7 @@
 		throw E
 
 // Draws everything carried s pixels along its own way, on top of its own offset.
+/// Draws every carried object for a bend at stage s.
 /datum/vehicle_offset/train/proc/bend_draw(s)
 	for (var/atom/movable/A in carried)
 		var/list/own = carried[A]
@@ -153,6 +156,7 @@
 			A.vehicle_offset_drawn()
 
 // Square on the tiles, nobody carried.
+/// Ends the bend drawing and clears the bend directions.
 /datum/vehicle_offset/train/proc/bend_release()
 	if (bend_dirs)
 		bend_draw(0)

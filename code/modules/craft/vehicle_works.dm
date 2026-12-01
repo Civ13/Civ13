@@ -12,6 +12,7 @@
 // and crew seats (vehicle_turret.dm), not the map tank's armed one.
 
 var/global/list/works_vehicle_specs = works_vehicle_specs_table()
+/// Returns the table of vehicles the works can build, with size, cost and research node.
 /proc/works_vehicle_specs_table()
 	return list(
 	"Scout car" = list("path" = /obj/effects/premadevehicles/kurogane/type95, "size" = 3, "node" = null, "gun" = 0,
@@ -84,6 +85,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 // What a layout part becomes when the press builds it, or null to leave it
 // out: tanks leave empty, items other than the tank are never made, and the
 // free guns, shells, supplies and radios of map vehicles stay behind.
+/// Returns the part path a workshop layout uses for partpath, or null for items it ignores.
 /proc/workshop_layout_part(partpath)
 	if (ispath(partpath, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
 		return ispath(partpath, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank) ? /obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank : /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank
@@ -120,6 +122,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 	A.hand_built = TRUE
 
 // How many columns wide a layout is.
+/// Returns the width of premade vehicle B in tiles.
 /proc/workshop_layout_width(obj/effects/premadevehicles/B)
 	. = 0
 	for (var/coords in B.tocreate)
@@ -130,6 +133,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 		. = max(., text2num(C[1]))
 
 // Which piece-project material a loose wheel or track pays as, or null.
+/// Returns the cost key (wheels or tracks) for mover W, or null.
 /proc/workshop_wheel_key(atom/movable/W)
 	if (W.type == /obj/structure/vehicleparts/movement)
 		return "wheels"

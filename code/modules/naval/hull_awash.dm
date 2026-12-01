@@ -12,6 +12,7 @@
 
 var/global/image/hull_awash_image = null
 
+/// Returns the shared overlay image used for awash decks.
 /proc/hull_awash_overlay()
 	if (!hull_awash_image)
 		hull_awash_image = image(icon = 'icons/effects/hull_awash.dmi', icon_state = "awash")
@@ -22,10 +23,12 @@ var/global/image/hull_awash_image = null
 	var/tmp/list/awash_planks = list()
 
 // TRUE when her deck should be drawn awash.
+/// Returns TRUE when the water in the hull has reached deck level.
 /datum/hull_ledger/proc/deck_awash()
 	return craft && craft.body && craft.body.placed() && depth() >= HULL_DEPTH_AWASH
 
 // Draws or clears the film to match her bilge. Returns the planks drawn on.
+/// Adds or removes the awash overlay on the deck planks. Returns the number of planks changed.
 /datum/hull_ledger/proc/show_awash()
 	var/want = deck_awash()
 	if (!want && !awash_planks.len)

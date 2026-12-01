@@ -24,12 +24,14 @@
 /obj/item/weapon/reagent_containers/food/snacks/var/tmp/hands_rolled = FALSE
 
 // Dirt from a finished task, and optionally dirty hands.
+/// Lowers hygiene by amount and raises the dirtiness of hands to hands if not wearing gloves.
 /mob/living/human/proc/soil(amount, hands = 0)
 	if (amount > 0)
 		adjust_hygiene(-amount)
 	if (hands > dirty_hands && !gloves)
 		dirty_hands = hands
 
+/// Cleans this human's hands.
 /mob/living/human/proc/wash_hands()
 	dirty_hands = 0
 	if (!gloves) // bare hands also show clean on self-examine (body_washing.dm)
@@ -41,6 +43,7 @@
 	. = ..()
 	wash_hands()
 
+/// Lowers hygiene from sweating when the surrounding temperature is hot.
 /mob/living/human/proc/hygiene_sweat()
 	if (stat == DEAD || inducedSSD)
 		return
@@ -95,6 +98,7 @@
 		H.dirty_hands_bite(src)
 	return ..()
 
+/// Rolls illness chances when eating food with dirty hands.
 /mob/living/human/proc/dirty_hands_bite(atom/food)
 	if (dirty_hands >= DIRTY_HANDS_WASTE && catch_dirty_water_illness(DIRTY_HANDS_CHOLERA_CHANCE))
 		return

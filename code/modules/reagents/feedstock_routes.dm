@@ -143,6 +143,7 @@
 // Whether user knows what this recipe needs. Recipes without a node are open.
 /datum/chemical_reaction/var/required_node = null
 
+/// Returns TRUE when user may use this reaction, having any research node it requires.
 /datum/chemical_reaction/proc/known_by(mob/user)
 	if (!required_node)
 		return TRUE

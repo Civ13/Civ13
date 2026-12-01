@@ -1,9 +1,11 @@
 // The Sea Events admin verb (Fun): starts the events of naval/sea_events.dm.
 
+/// Startup hook that adds the sea events verb to the admin fun verbs.
 /hook/startup/proc/sea_events_admin_verbs()
 	admin_verbs_fun |= /client/proc/sea_events
 	return TRUE
 
+/// Fun verb that starts a chosen sea event.
 /client/proc/sea_events()
 	set category = "Fun"
 	set name = "Sea Events"

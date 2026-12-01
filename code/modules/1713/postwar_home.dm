@@ -158,6 +158,7 @@ var/global/list/postwar_air_conditioners
 
 // Called by feels_like_temperature() (feels_like.dm): a running air
 // conditioner within reach in the same area cools the air a person feels.
+/// Returns the felt temperature at T, lowered if a working air conditioner is nearby.
 /proc/air_conditioner_feels_like(turf/T, temp_c)
 	if (!T || !LAZYLEN(postwar_air_conditioners) || temp_c <= POSTWAR_AC_TARGET)
 		return temp_c
@@ -183,10 +184,12 @@ var/global/list/postwar_air_conditioners
 	return key == "cycle_epoch" || ..()
 
 // Tableware a dishwasher takes.
+/// Returns TRUE when item I is a dish that can be washed.
 /proc/postwar_dish(obj/item/I)
 	return istype(I, /obj/item/kitchen) || istype(I, /obj/item/trash/tray) || istype(I, /obj/item/weapon/material/kitchen/utensil) || istype(I, /obj/item/weapon/material/kitchen/rollingpin) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/drinkingglass) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/britmug) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/teapot) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/clay) || istype(I, /obj/item/weapon/reagent_containers/food/drinks/golden_cup) || istype(I, /obj/item/weapon/reagent_containers/glass/small_pot) || istype(I, /obj/item/weapon/reagent_containers/glass/beaker)
 
 // Washes one piece: rinses out what is left in it and the blood on it.
+/// Empties and cleans the dish I.
 /proc/postwar_wash_dish(obj/item/I)
 	if (I.reagents)
 		I.reagents.clear_reagents()
@@ -363,10 +366,12 @@ var/global/list/postwar_air_conditioners
 	value = 20
 
 // Dry mess a vacuum lifts. Blood, vomit, smudges and paint need a mop.
+/// Returns TRUE when a vacuum cleaner can pick up the cleanable decal C.
 /proc/vacuum_can_lift(obj/effect/decal/cleanable/C)
 	return istype(C, /obj/effect/decal/cleanable/dirt) || istype(C, /obj/effect/decal/cleanable/ash) || istype(C, /obj/effect/decal/cleanable/debris) || istype(C, /obj/effect/decal/cleanable/flour) || istype(C, /obj/effect/decal/cleanable/cobweb) || istype(C, /obj/effect/decal/cleanable/generic)
 
 // Lifts what it can from T. Returns how much it took.
+/// Removes dirt and light mess from turf T. Returns how many items were cleaned.
 /proc/vacuum_turf(turf/T)
 	. = 0
 	for (var/obj/effect/decal/cleanable/C in T)
@@ -378,6 +383,7 @@ var/global/list/postwar_air_conditioners
 		.++
 
 // A live cable next to A, or a working power point that reaches A.
+/// Returns TRUE when a live power cable or power point is close enough to A to plug into.
 /proc/postwar_socket_near(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -418,6 +424,7 @@ var/global/list/postwar_air_conditioners
 // Title, sound file and length in deciseconds of every pressing. Existing
 // tracks from sound/music, loaded at play time so they add nothing to the
 // resource file.
+/// Returns the list of vinyl records as title, sound file and length entries.
 /proc/vinyl_record_catalog()
 	return list(
 		list("Uranium Fever", "sound/music/uranium_fever.ogg", 1400),
@@ -673,6 +680,7 @@ var/global/list/postwar_air_conditioners
 	return amp_beat_listeners
 
 // Called by instrument_play_note() (instrument_song.dm) with a beat's listeners.
+/// Returns the list of listeners who can hear an instrument I, widened for electric guitars.
 /proc/instrument_amplified_listeners(obj/I, turf/source, list/listeners)
 	if (!istype(I, /obj/item/shamisen/era/guitar/electric))
 		return listeners
@@ -720,6 +728,7 @@ var/global/list/postwar_air_conditioners
 // ---- film projector and cinema screen -------------------------------------------
 
 // Film name to its scenes, shown one at a time on the screen.
+/// Returns the list of film programmes with the lines shown for each.
 /proc/postwar_film_programmes()
 	return list(
 		"Newsreel" = list(

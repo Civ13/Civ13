@@ -11,6 +11,7 @@
 /process/python/fire()
 	return
 
+/// Runs the script command with py_args through the shell. Returns FALSE if it cannot run or one is already running.
 /process/python/proc/execute(var/command, var/list/py_args = list())
 	#ifdef OPENDREAM
 	if (command == "mapswap.py" && py_args.len == 1)
@@ -34,6 +35,7 @@
 		return shell("python3 [getScriptDir()]/windows/[command]")
 	#endif
 
+/// Returns the name of the directory that holds the scripts.
 /process/python/proc/getScriptDir()
 	return "scripts"
 

@@ -24,6 +24,7 @@
 	var/tmp/list/sea_approach_load = null
 
 // The tiller she is steered from, or null.
+/// Returns the tiller at the craft's origin, or null.
 /datum/craft/proc/sea_approach_tiller()
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || !B.placed())
@@ -35,6 +36,7 @@
 
 // What lies over the edge ahead of bounds B heading d, within range: list(route,
 // tiles), or null. route is sea_edge_link_at()'s.
+/// Looks ahead from here along direction d for a place over the horizon within range.
 /proc/sea_approach_ahead(here, list/B, d, range)
 	var/dx = 0
 	var/dy = 0
@@ -56,6 +58,7 @@
 	return null
 
 // After each hop: every few hops the navigator reckons what lies ahead.
+/// Periodically checks for a place over the horizon ahead and notifies the navigator.
 /datum/craft/proc/sea_approach_notice()
 	if (++sea_approach_hops < SEA_APPROACH_HOPS)
 		return
@@ -98,6 +101,7 @@
 		crew_message(S["state"] == "CLOSED" ? SPAN_WARNING(sea_approach_call(S)) : SPAN_NOTICE(sea_approach_call(S)))
 
 // The navigator's call for a reckoning S.
+/// Returns the navigator's message about the place ahead, given its state S.
 /datum/craft/proc/sea_approach_call(list/S)
 	var/where = "[S["place"]] lies [S["tiles"]] tile\s ahead, over the horizon"
 	switch (S["state"])
@@ -108,6 +112,7 @@
 	return "<b>Navigator:</b> [where], but she cannot sail on: [S["why"]]."
 
 // One line for the sea chart, or null.
+/// Returns a one-line description of the place over the horizon, or null.
 /datum/craft/proc/sea_approach_line()
 	if (!islist(sea_approach))
 		return null

@@ -17,6 +17,7 @@
 #define TRAIN_DERAIL_HEALTH 0.4 // a derailed car is left at this share of its health
 
 // How many of the train's leading cars leave the rails.
+/// Returns how many cars derail for the given crash impact.
 /proc/train_crash_derailed(impact)
 	if (impact >= 3)
 		return 3
@@ -27,6 +28,7 @@
 	return 0
 
 // The cars of a train grouped into whole cars and engines, in the order given.
+/// Splits the list of cars into coupled units for crash handling.
 /proc/train_crash_units(list/cars)
 	var/list/units = list()
 	var/list/unit = null
@@ -40,6 +42,7 @@
 	return units
 
 // The engine a group of sections belongs to, if it is one.
+/// Returns the locomotive in a crash unit, or null.
 /proc/train_crash_engine(list/unit)
 	for (var/obj/structure/trains/car in unit)
 		if (istype(car, /obj/structure/trains/locomotive))
@@ -95,6 +98,7 @@
 	return TRUE
 
 // Derails a whole car or engine: the half of a car nearest the blow comes off.
+/// Derails the cars of a crash unit, starting with its engine.
 /proc/train_crash_derail(list/unit)
 	var/obj/structure/trains/locomotive/E = train_crash_engine(unit)
 	if (E)
@@ -156,6 +160,7 @@
 
 // Whether something thrown from A may come to rest on the next tile B: the
 // rules of turf/Enter, without bumping anything. People do not stop it.
+/// Returns TRUE when AM can slide from turf A to adjacent turf B in a crash.
 /proc/train_crash_can_slide(atom/movable/AM, turf/A, turf/B)
 	if (!A || !B || A.z != B.z || B.density || !B.CanPass(AM, B))
 		return FALSE
@@ -171,6 +176,7 @@
 	return TRUE
 
 // Slides something along the train; walls, doors and furniture hold it.
+/// Throws AM in direction way for far tiles as the result of a crash.
 /proc/train_crash_throw(atom/movable/AM, way, far)
 	for (var/i in 1 to far)
 		if (QDELETED(AM) || !isturf(AM.loc))

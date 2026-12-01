@@ -144,25 +144,31 @@
 	data["change_facial_hair_color"] = can_change(APPEARANCE_FACIAL_HAIR_COLOR)
 	open_tgui(user, ui_key, "appearance_changer.tmpl", name, 800, 450, data, ui, force_open, _state, auto_update = TRUE)
 
+/// Updates the owner's DNA if the changer allows it.
 /datum/nano_module/appearance_changer/proc/update_dna()
 	if (owner && (flags & APPEARANCE_UPDATE_DNA))
 		owner.update_dna()
 
+/// Returns TRUE when the changer allows changing flag.
 /datum/nano_module/appearance_changer/proc/can_change(var/flag)
 	return owner && (flags & flag)
 
+/// Returns TRUE when the owner's skin tone can be changed.
 /datum/nano_module/appearance_changer/proc/can_change_skin_tone()
 	return owner && (flags & APPEARANCE_SKIN) && owner.species.appearance_flags & HAS_SKIN_TONE
 
+/// Returns TRUE when the owner's skin colour can be changed.
 /datum/nano_module/appearance_changer/proc/can_change_skin_color()
 	return owner && (flags & APPEARANCE_SKIN) && owner.species.appearance_flags & HAS_SKIN_COLOR
 
+/// Clears the cached hairstyle lists and regenerates the window data.
 /datum/nano_module/appearance_changer/proc/cut_and_generate_data()
 	// Making the assumption that the available species remain constant
 	valid_facial_hairstyles.Cut()
 	valid_facial_hairstyles.Cut()
 	generate_data()
 
+/// Builds the window data from the owner's species and appearance options.
 /datum/nano_module/appearance_changer/proc/generate_data()
 	if (!owner)
 		return

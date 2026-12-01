@@ -23,14 +23,17 @@
 	return granted_status
 
 // The window's own rule, rechecked on every status and transport check.
+/// Returns TRUE: a reader state allows any user. Subtypes narrow this.
 /datum/topic_state/reader/proc/reader_allowed(mob/user)
 	return TRUE
 
+/// Returns TRUE when this state is bound to the given subject and reader.
 /datum/topic_state/reader/proc/bound_to(datum/expected_subject, mob/expected_reader)
 	return subject == expected_subject && reader == expected_reader
 
 // The reader's open window on this subject. A window of another type or with a
 // stale binding is closed and null is returned, so the caller opens a new one.
+/// Returns the open reader UI for user and subject if it is of the expected type and state and still bound to them, otherwise closes it and returns null.
 /proc/open_reader_ui(mob/user, datum/subject, ui_key, ui_type, state_type)
 	var/datum/nanoui/ui = GLOB.nanomanager.get_open_ui(user, subject, ui_key)
 	if (!ui)

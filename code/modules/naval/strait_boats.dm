@@ -34,10 +34,12 @@
 // TRUE for a small boat that crosses a narrows: rafts, canoes, outriggers and
 // boats. Their helm meets the edge in do_vehicle_check (small_craft_leaks.dm,
 // dugout_canoe.dm).
+/// Returns TRUE when path is a raft or boat type that can cross a strait.
 /proc/strait_boat_ok(path)
 	return ispath(path, /obj/structure/vehicle/raft) || ispath(path, /obj/structure/vehicle/boat)
 
 // This world's narrows, in the shape of world_links, or null.
+/// Returns the strait boat link table for this region, or null when none applies.
 /proc/strait_boat_links()
 	if (!shard_group || !shard_group.enabled || !istext(shard_group.region))
 		return null
@@ -46,6 +48,7 @@
 	return length(here) ? here : null
 
 // list(first, last) positions of the stretch of a side whose narrows lead to id, or null.
+/// Returns the lo, hi range along the given map side for strait link id, or null.
 /proc/strait_boat_bounds(side, id)
 	var/list/links = strait_boat_links()
 	var/list/sides = links ? links[side] : null
@@ -57,6 +60,7 @@
 	return list(lo, clamp(round(R[2] * length), lo, length))
 
 // The region a small boat at position a along a side paddles on into, or null.
+/// Returns the id of the strait link on side that covers position a along the edge, or null.
 /proc/strait_boat_destination(side, a)
 	var/list/links = strait_boat_links()
 	var/list/sides = links ? links[side] : null
@@ -69,6 +73,7 @@
 	return null
 
 // How far along the narrows T is, 0 to 1.
+/// Returns how far along the link id on side the turf T lies, from 0 to 1.
 /proc/strait_boat_fraction(side, id, turf/T)
 	var/list/B = strait_boat_bounds(side, id)
 	if (!B || B[2] <= B[1])
@@ -76,6 +81,7 @@
 	return round(clamp((region_edge_along(side, T) - B[1]) / (B[2] - B[1]), 0, 1), 0.001)
 
 // The side whose narrows T lies on going that way, or null.
+/// Returns the map side name T is on when heading direction can start a strait crossing there, else null.
 /proc/strait_boat_side(turf/T, direction)
 	if (!istype(T) || !(direction in cardinal) || T.z != (map ? map.edge_crossing_z : 1))
 		return null
@@ -90,6 +96,7 @@
 	return side
 
 // Why boat V cannot cross with H at her helm, or null.
+/// Returns a message saying why vehicle V cannot cross with H, or null when it can.
 /proc/strait_boat_refusal(obj/structure/vehicle/V, mob/living/human/H)
 	if (!istype(V) || QDELETED(V) || !strait_boat_ok(V.type) || !isturf(V.loc))
 		return "She cannot make the crossing."
@@ -108,6 +115,7 @@
 	return null
 
 // TRUE when a payload's boat is well formed: a cargo record of a small boat.
+/// Returns TRUE when record E describes valid cargo holding a boat that can cross a strait.
 /proc/strait_boat_record_valid(list/E)
 	if (!sea_crossing_cargo_valid(E))
 		return FALSE
@@ -117,6 +125,7 @@
 // ---------------------------------------------------------------- the helm
 
 // Puts H at V's helm at once, as getting aboard does (transports.dm MouseDrop_T).
+/// Puts H at the helm of boat V. Returns FALSE when either is invalid or already driving.
 /proc/strait_boat_board(obj/structure/vehicle/V, mob/living/human/H)
 	if (!istype(V) || !istype(H) || QDELETED(V) || QDELETED(H) || V.driver || H.driver || H.buckled)
 		return FALSE
@@ -136,6 +145,7 @@
 	return TRUE
 
 // Takes H from V's helm at once, the tiller or wheel left aboard.
+/// Takes H off the helm of boat V and clears the driver state.
 /proc/strait_boat_leave_helm(obj/structure/vehicle/V, mob/living/human/H)
 	if (!istype(V) || !istype(H) || V.driver != H)
 		return
@@ -176,6 +186,7 @@
 	return TRUE
 
 // Crosses asynchronously, like region_edge_cross() for a walker.
+/// Carries the boat V across the strait on side with this mob at the helm, if the crossing is allowed.
 /mob/living/human/proc/strait_boat_cross(side, obj/structure/vehicle/V)
 	set waitfor = FALSE
 	var/reason = strait_boat_refusal(V, src)
@@ -246,6 +257,7 @@
 
 // ---------------------------------------------------------------- arriving
 
+/// Returns TRUE when T is open water with no dense or vehicle objects on it.
 /proc/strait_boat_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water) || T.density || istype(T, /turf/floor/beach/water/ice))
 		return FALSE
@@ -258,6 +270,7 @@
 
 // Where a boat that crossed comes out: open water at the matching place on
 // the facing narrows here, a few tiles in. Null when there is none.
+/// Finds the arrival turf for a boat described by P, for an incoming or outgoing crossing, or null.
 /proc/strait_boat_arrival_turf(list/P, incoming)
 	var/list/E = P["edge"]
 	if (!islist(E))
@@ -282,6 +295,7 @@
 	return null
 
 // Builds the boat under them and puts them at her helm.
+/// Rebuilds the arriving boat from record P and seats H at its helm after a strait crossing.
 /proc/strait_boat_arrived(mob/living/human/H, list/P, side)
 	if (!istype(H) || !strait_boat_record_valid(P["boat"]))
 		return
@@ -300,6 +314,7 @@
 		to_chat(H, SPAN_NOTICE("\The [V] came across the strait with you."))
 
 // A departure replayed after a reload: the save still holds the boat that left.
+/// Re-seats H on a nearby matching boat after a replayed strait crossing, if the boat record P is valid.
 /proc/strait_boat_replayed(mob/living/human/H, list/P)
 	if (!istype(H) || !strait_boat_record_valid(P["boat"]))
 		return

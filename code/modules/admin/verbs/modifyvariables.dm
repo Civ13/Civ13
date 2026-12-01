@@ -7,6 +7,7 @@ var/list/VVicon_edit_lock = list("icon", "icon_state", "overlays", "underlays")
 var/list/VVckey_edit = list("key", "ckey")
 
 /*
+/// Debug verb that opens the variable editor for a chosen object, mob, turf or area.
 /client/proc/cmd_modify_object_variables(obj/O as obj|mob|turf|area in world)   // Acceptable 'in world', as VV would be incredibly hampered otherwise
 	set category = "Debug"
 	set name = "Edit Variables"
@@ -15,6 +16,7 @@ var/list/VVckey_edit = list("key", "ckey")
 
 */
 
+/// Debug verb that opens the variable editor for the game ticker.
 /client/proc/cmd_modify_ticker_variables()
 	set category = "Debug"
 	set name = "Edit Ticker Variables"
@@ -26,6 +28,7 @@ var/list/VVckey_edit = list("key", "ckey")
 		modify_variables(ticker)
 
 
+/// Asks the admin what kind of value to add to a list and returns it.
 /client/proc/mod_list_add_ass()
 	var/class = "text"
 	var/list/class_input = list("text","num","type","reference","mob reference", "icon","file","list", "empty list", "edit referenced object","restore to default")
@@ -78,6 +81,7 @@ var/list/VVckey_edit = list("key", "ckey")
 	return var_value
 
 
+/// Asks the admin for a kind and value of entry and adds it to list L, owned by O.
 /client/proc/mod_list_add(var/list/L, atom/O, original_name, objectvar)
 
 	var/class = "text"
@@ -138,6 +142,7 @@ var/list/VVckey_edit = list("key", "ckey")
 	log_admin("[key_name(src)] modified [original_name]'s [objectvar]: ADDED=[var_value]")
 	message_admins("[key_name_admin(src)] modified [original_name]'s [objectvar]: ADDED=[var_value]", key_name_admin(src))
 
+/// Opens the list editor for L, letting the admin add, change or remove entries.
 /client/proc/mod_list(var/list/L, atom/O, original_name, objectvar)
 	if (!check_rights(R_VAREDIT))	return
 	if (!istype(L,/list)) to_chat(src, "Not a List.")
@@ -365,6 +370,7 @@ var/list/VVckey_edit = list("key", "ckey")
 	log_admin("[key_name(src)] modified [original_name]'s [objectvar]: [original_var]=[new_var]")
 	message_admins("[key_name_admin(src)] modified [original_name]'s varlist [objectvar]: [original_var]=[new_var]", key_name_admin(src))
 
+/// Lets the admin view and change the variables of O, optionally starting with param_var_name.
 /client/proc/modify_variables(var/atom/O, var/param_var_name = null, var/autodetect_class = FALSE)
 	if (!check_rights(R_VAREDIT))	return
 

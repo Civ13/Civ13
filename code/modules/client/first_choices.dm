@@ -28,15 +28,18 @@ var/global/list/first_choice_hud = list(
 	"FoF" = "FoFStyle")
 
 // The label in choices whose value is current, or the first label.
+/// Returns the label in choices whose value equals current, or the first label.
 /proc/first_choice_current(list/choices, current)
 	for (var/label in choices)
 		if (choices[label] == current)
 			return label
 	return choices[1]
 
+/// Returns TRUE when this client should be asked the first-time choices for human H.
 /client/proc/first_choices_due(mob/living/human/H)
 	return prefs && !prefs.first_choices_done && !first_choices_open && istype(H) && !istype(H, /mob/living/human/practice)
 
+/// Switches this client to the UI style. Returns TRUE when it changed.
 /client/proc/set_ui_style(style)
 	if (!prefs || !(style in all_ui_styles) || style == prefs.UI_style)
 		return FALSE
@@ -51,6 +54,7 @@ var/global/list/first_choice_hud = list(
 	return TRUE
 
 // Asks the three questions when they are due, then starts the tutorial.
+/// Asks a new player the first-time choices on login, once.
 /client/proc/first_choices_login(mob/living/human/H)
 	set waitfor = FALSE
 	if (first_choices_due(H))
@@ -64,6 +68,7 @@ var/global/list/first_choice_hud = list(
 	if (ishuman(mob))
 		tutorial_login(mob)
 
+/// Asks the three first-time questions (movement, UI style and so on) and saves the answers.
 /client/proc/ask_first_choices()
 	var/intro = "Three quick choices before you start (1 of 3). You can change them later in Settings.\n\n"
 	var/pick = player_input(src, "[intro]How should movement feel?", "Movement", first_choice_current(first_choice_movement, prefs.tap_step ? TRUE : FALSE), "anything", first_choice_movement, TRUE)

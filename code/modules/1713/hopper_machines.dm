@@ -282,6 +282,7 @@
 // Millstones: grain to flour.
 
 var/global/list/millstone_grains = millstone_grains_table()
+/// Returns the table mapping grain names to their input item and milled output.
 /proc/millstone_grains_table()
 	return list(
 	"wheat" = list(/obj/item/weapon/reagent_containers/food/snacks/grown/wheat, /obj/item/weapon/reagent_containers/food/condiment/flour),
@@ -463,6 +464,7 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 // Feed kind -> list(feed type, cloth type, optional amount). A plain proc, not a global or static list:
 // the world's global initialiser is at BYOND's procedure size limit.
+/// Returns the table mapping yarn and fibre names to the input item and cloth output of the power loom.
 /proc/power_loom_yarns()
 	return list(
 		"cotton" = list(/obj/item/stack/material/cotton, /obj/item/stack/material/cloth),

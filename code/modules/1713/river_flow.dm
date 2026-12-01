@@ -10,6 +10,7 @@
 	var/z_level = 0
 	var/list/rows = list()
 
+/// Parses the text of a river flow file for the current world. Returns the flow data, or null if it is invalid.
 /proc/river_flow_read(text)
 	if (!istext(text) || !length(text))
 		return null
@@ -47,6 +48,7 @@
 			log_debug("River flow [path] ignored: invalid sidecar")
 	return river_flow_cache
 
+/// Returns the direction the river current runs at T, or 0 if there is no current.
 /proc/river_current_direction(turf/T)
 	// Ice holds what lies on it; the water under it is not this turf's affair.
 	if (!is_liquid_water(T) || !map)
@@ -71,6 +73,7 @@ var/global/list/river_initial_scan = null
 var/global/river_scan_index = 1
 var/global/list/river_moved = list()
 
+/// Returns TRUE when the current can carry A along, such as loose items and swimmers.
 /proc/river_carryable(atom/movable/A)
 	if (QDELETED(A) || A.anchored)
 		return FALSE
@@ -89,6 +92,7 @@ var/global/list/river_moved = list()
 
 // An empty raft goes where the water takes it. One with anybody or anything aboard is
 // being handled, and the wide boats keep their place.
+/// Returns TRUE when A is an empty raft that the current carries away.
 /proc/river_adrift(atom/movable/A)
 	if (!istype(A, /obj/structure/vehicle/raft) || QDELETED(A) || A.anchored)
 		return FALSE
@@ -110,6 +114,7 @@ var/global/list/river_moved = list()
 			to_chat(user, "The current flows [dir2text(direction)].")
 	rip_examine(user)
 
+/// Marks this water as active if something on it can be carried by the current.
 /turf/floor/beach/water/proc/river_wake_if_occupied()
 	if (!river_current_direction(src))
 		return
@@ -118,6 +123,7 @@ var/global/list/river_moved = list()
 			river_active_water |= src
 			return
 
+/// Moves anything drifting on this water one tile downstream.
 /turf/floor/beach/water/proc/river_current_step()
 	var/direction = river_current_direction(src)
 	var/turf/destination = direction ? get_step(src, direction) : null
@@ -162,6 +168,7 @@ var/global/list/river_moved = list()
 // are never clickable and never saved. Ice and still water have none.
 var/global/list/water_flow_images = list()
 
+/// Returns the shared image showing the current direction at T, or null.
 /proc/water_flow_image(turf/T)
 	var/direction = river_current_direction(T)
 	if (!direction)

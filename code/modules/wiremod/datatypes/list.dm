@@ -1,4 +1,5 @@
 // A bounded list of numbers and texts. Nested lists, entities and objects are dropped.
+/// Returns a bounded copy of a list with only safe values, or null when value is not a list.
 /proc/wiremod_safe_list(value)
 	if(!islist(value))
 		return null

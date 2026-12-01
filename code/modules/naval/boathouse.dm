@@ -175,6 +175,7 @@
 	for (var/obj/structure/boathouse_stored/B in stored_boats())
 		. += B.boat_name
 
+/// Returns TRUE when axis A belongs to a boat or ship.
 /proc/boathouse_is_boat_axis(obj/structure/vehicleparts/axis/A)
 	if (!A || QDELETED(A))
 		return FALSE
@@ -184,9 +185,11 @@
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when M is a small boat or raft.
 /proc/boathouse_is_small_boat(atom/movable/M)
 	return istype(M, /obj/structure/vehicle/boat) || istype(M, /obj/structure/vehicle/raft)
 
+/// Returns the display name of boat M, including its registration number if it has one.
 /proc/boathouse_boat_name(atom/movable/M)
 	if (istype(M, /obj/structure/vehicleparts/axis))
 		var/obj/structure/vehicleparts/axis/A = M

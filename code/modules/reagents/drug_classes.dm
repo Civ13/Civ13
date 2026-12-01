@@ -28,10 +28,12 @@
 		"alcohol" = list(), // every /datum/reagent/ethanol
 	)
 
+/// Returns the list of drug class names.
 /proc/drug_classes()
 	return list("opioid", "stimulant", "nicotine", "cannabis", "caffeine", "alcohol")
 
 // Old saved keys from before drugs had classes.
+/// Returns the drug class for an older drug key, or null.
 /proc/drug_legacy_class(key)
 	switch (key)
 		if ("cocaine")
@@ -42,6 +44,7 @@
 			return "nicotine"
 	return key
 
+/// Returns the drug class name of reagent R, or null if it is not a drug.
 /proc/drug_reagent_class(datum/reagent/R)
 	if (!R)
 		return null
@@ -59,6 +62,7 @@
 	return null
 
 // Reagents of the class in the bloodstream or stomach.
+/// Returns the ids of the reagents of the given drug class currently in this mob's blood or stomach.
 /mob/living/human/proc/drug_class_reagent_ids(class)
 	. = list()
 	for (var/datum/reagents/holder in list(reagents, ingested))
@@ -66,11 +70,13 @@
 			if (R.volume > 0 && drug_reagent_class(R) == class)
 				. |= R.id
 
+/// Returns TRUE when this mob has any drug of the given class in its system.
 /mob/living/human/proc/drug_class_active(class)
 	var/list/ids = drug_class_reagent_ids(class)
 	return ids.len > 0
 
 // A dose of a class: dependence and tolerance build with use.
+/// Adds dependence and tolerance for a drug class after a dose.
 /mob/living/human/proc/drug_dose(class, dependence, tolerance)
 	if (!class)
 		return
@@ -78,16 +84,20 @@
 	drug_tolerance[class] = clamp((drug_tolerance[class] || 0) + tolerance, 0, 100)
 
 // 1 with no tolerance, 0.4 at full tolerance.
+/// Returns the multiplier applied to a drug class's effects, reduced by tolerance.
 /mob/living/human/proc/drug_effect_scale(class)
 	return 1 - 0.6 * (drug_tolerance[class] || 0) / 100
 
+/// Adjusts mood by amount, scaled by tolerance to the drug class.
 /mob/living/human/proc/drug_mood(class, amount, reason)
 	adjust_mood(amount * drug_effect_scale(class), reason)
 
+/// Adds a painkiller effect scaled by tolerance to the drug class.
 /mob/living/human/proc/drug_painkiller(class, amount)
 	add_chemical_effect(CE_PAINKILLER, round(amount * drug_effect_scale(class)))
 
 // Stimulants restore stamina, up to the diet's stamina cap (as coffee does).
+/// Restores some stamina scaled by tolerance to the drug class, up to the stamina cap.
 /mob/living/human/proc/drug_stamina(class, amount)
 	if (!islist(stats) || !islist(stats["stamina"]))
 		return
@@ -96,6 +106,7 @@
 		stats["stamina"][1] = min(cap, stats["stamina"][1] + amount * drug_effect_scale(class))
 
 // A stimulant overdose drives the heart until it fails.
+/// Strains the heart by amount, raising the pulse and damaging the heart.
 /mob/living/human/proc/drug_heart_strain(amount)
 	add_chemical_effect(CE_PULSE, 3)
 	var/obj/item/organ/heart/heart = internal_organs_by_name["heart"]
@@ -107,6 +118,7 @@
 		to_chat(src, "<span class='danger'>Your chest tightens and your heart stutters.</span>")
 
 // Overdose threshold, raised by tolerance (Chemistry-Reagents.dm on_mob_life).
+/// Returns the overdose limit of this reagent for mob M, adjusted for drug tolerance.
 /datum/reagent/proc/overdose_limit(mob/living/M)
 	var/mob/living/human/H = M
 	if (!overdose || !istype(H))
@@ -117,6 +129,7 @@
 	return overdose * (1 + (H.drug_tolerance[class] || 0) / 100)
 
 // One Life tick (human_life.dm).
+/// Periodic update of addiction, tolerance and withdrawal for this mob's drug use.
 /mob/living/human/proc/handle_drugs()
 	if (!islist(addictions))
 		addictions = list()
@@ -141,6 +154,7 @@
 	drug_mixing()
 
 // Two depressants stop breathing at a far lower dose; two stimulants strain the heart.
+/// Applies the harmful effects of mixing different drug classes in this mob.
 /mob/living/human/proc/drug_mixing()
 	if (stat == DEAD)
 		return
@@ -160,6 +174,7 @@
 			to_chat(src, "<span class='danger'>Your heart is pounding against your ribs.</span>")
 
 // Heavy use over a long time leaves lasting damage that heals slowly.
+/// Occasionally causes lasting organ harm to heavy users of a drug class.
 /mob/living/human/proc/drug_lasting_harm(class, value)
 	if (value < DRUG_HEAVY_USE || stat == DEAD || !prob(2))
 		return
@@ -180,6 +195,7 @@
 		O.take_damage(0.5, TRUE)
 
 // What other players can see on examine: courts and doctors can act on it.
+/// Returns the examine text describing the visible signs of drugs in this mob.
 /mob/living/human/proc/drug_examine_text(datum/gender/T)
 	. = ""
 	if (!T || stat == DEAD)

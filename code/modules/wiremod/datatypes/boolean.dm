@@ -1,5 +1,6 @@
 // The one reading of a truth value: TRUE, FALSE, or null for anything that is
 // not one. Every caller decides for itself what an unreadable value means.
+/// Parses a number or word such as yes, off or 1 into TRUE or FALSE. Returns null when not recognised.
 /proc/wiremod_parse_boolean(value)
 	if(isnum(value))
 		value = wiremod_safe_number(value)

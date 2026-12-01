@@ -66,12 +66,14 @@ var/global/list/study_field_focus_rate = list(
 	return key == "next_science_investigation" || key == "adhd_read_start" || key == "adhd_read_last" || key == "adhd_bench_start" || key == "adhd_bench_last" || ..()
 
 // The discipline this character focuses on, or null.
+/// Returns the discipline of this human's chosen field of study, or null.
 /mob/living/human/proc/study_field()
 	for (var/name in study_field_traits)
 		if (find_trait(name))
 			return study_field_traits[name]
 	return null
 
+/// Returns the name of this human's field of study trait, or null.
 /mob/living/human/proc/study_field_trait()
 	for (var/name in study_field_traits)
 		if (find_trait(name))
@@ -79,6 +81,7 @@ var/global/list/study_field_focus_rate = list(
 	return null
 
 // Bench research speed for work in discipline.
+/// Returns the research speed multiplier for discipline from the field of study.
 /mob/living/human/proc/study_field_research_mult(discipline)
 	var/field = study_field()
 	if (!field || discipline == "mathematics")
@@ -88,6 +91,7 @@ var/global/list/study_field_focus_rate = list(
 	return STUDY_FIELD_OTHER_RATE
 
 // Scholarship gained in discipline itself (not its Basic Mathematics share).
+/// Returns the scholarship gain multiplier for discipline from the field of study.
 /mob/living/human/proc/study_field_gain_mult(discipline)
 	var/field = study_field()
 	if (!field || discipline == "mathematics")
@@ -95,6 +99,7 @@ var/global/list/study_field_focus_rate = list(
 	return discipline == field ? STUDY_FIELD_FOCUS_GAIN : STUDY_FIELD_OTHER_GAIN
 
 // Study time for a chapter of discipline.
+/// Returns the reading time multiplier for discipline from the field of study.
 /mob/living/human/proc/study_field_study_mult(discipline)
 	var/field = study_field()
 	if (!field || !discipline || discipline == "mathematics" || discipline == field)
@@ -107,6 +112,7 @@ var/global/list/study_field_focus_rate = list(
 
 // The special interest: the field of study when there is one, else the
 // discipline chosen from the Scholarship tab (Basic Mathematics allowed).
+/// Returns the discipline of this human's special interest, or null when they have none.
 /mob/living/human/proc/special_interest()
 	if (!find_trait("Autistic"))
 		return null
@@ -117,6 +123,7 @@ var/global/list/study_field_focus_rate = list(
 
 // Study time for a chapter of node_id. Resuming a part-read chapter or
 // returning to the special interest never costs a switch.
+/// Returns the study time multiplier for node_id from the Autistic trait's interest and switching.
 /mob/living/human/proc/autistic_study_mult(node_id)
 	if (!find_trait("Autistic") || !node_id)
 		return 1
@@ -134,6 +141,7 @@ var/global/list/study_field_focus_rate = list(
 // Real time an ADHD reader needs for base_time of reading, starting
 // sitting_time into the current sitting: x1.3 for the first minute, x1 until
 // three minutes, x0.8 after that.
+/// Returns the real time needed to read base_time of text after sitting_time already, given ADHD burst and tiring.
 /proc/adhd_reading_time(base_time, sitting_time = 0)
 	var/real = 0
 	var/t = max(0, sitting_time)
@@ -153,6 +161,7 @@ var/global/list/study_field_focus_rate = list(
 	return real
 
 // Real reading time for base_time, starting or continuing a sitting.
+/// Returns the adjusted reading time for base_time and starts the ADHD reading session when needed.
 /mob/living/human/proc/adhd_begin_reading(base_time)
 	if (!find_trait("ADHD"))
 		return base_time
@@ -160,10 +169,12 @@ var/global/list/study_field_focus_rate = list(
 		adhd_read_start = world.time
 	return max(1, round(adhd_reading_time(base_time, world.time - adhd_read_start)))
 
+/// Marks the end of an ADHD reading stretch.
 /mob/living/human/proc/adhd_end_reading()
 	adhd_read_last = world.time
 
 // Bench speed for the session so far.
+/// Returns the research bench speed multiplier from the ADHD trait.
 /mob/living/human/proc/adhd_bench_mult()
 	if (!find_trait("ADHD"))
 		return 1
@@ -177,11 +188,13 @@ var/global/list/study_field_focus_rate = list(
 	return 1
 
 // Called each bench tick for the scholar who set the pace.
+/// Notes bench work for the ADHD session timing.
 /mob/living/human/proc/note_bench_work()
 	if (world.time - adhd_bench_last > ADHD_BENCH_BREAK)
 		adhd_bench_start = world.time
 	adhd_bench_last = world.time
 
+/// Returns the text describing the effects of field of study name.
 /proc/study_field_summary(name)
 	var/discipline = study_field_traits[name]
 	if (!discipline)
@@ -192,6 +205,7 @@ var/global/list/study_field_focus_rate = list(
 // Picking a field in play
 // ------------------------------------------------------------
 
+/// Returns text for how long until the field of study can be changed, or null when it can.
 /mob/living/human/proc/study_field_wait_text()
 	var/left = study_field_lock - world.realtime
 	if (left <= 0)
@@ -201,6 +215,7 @@ var/global/list/study_field_focus_rate = list(
 		return "[round(hours / 24)] day\s and [hours % 24] hour\s"
 	return hours >= 1 ? "[hours] hour\s" : "less than an hour"
 
+/// Returns the field of study traits this human may pick.
 /mob/living/human/proc/study_field_choices()
 	. = list()
 	// Only the field's own exclusions matter: body traits can include ones
@@ -215,6 +230,7 @@ var/global/list/study_field_focus_rate = list(
 		if (!blocked)
 			. += name
 
+/// Sets this human's field of study to name (or none) and starts the change lock.
 /mob/living/human/proc/set_study_field(name)
 	traits -= study_field_traits
 	if (name)
@@ -222,10 +238,12 @@ var/global/list/study_field_focus_rate = list(
 	traits_dirty = TRUE
 	study_field_lock = world.realtime + STUDY_FIELD_LOCK
 
+/// Sets this human's special interest discipline and starts the change lock.
 /mob/living/human/proc/set_study_interest(discipline)
 	study_interest = discipline
 	study_field_lock = world.realtime + STUDY_FIELD_LOCK
 
+/// Verb: lets the player choose a field of study to focus on one discipline.
 /mob/living/human/verb/choose_field_of_study()
 	set name = "Choose field of study"
 	set category = "IC"
@@ -286,6 +304,7 @@ var/global/list/study_field_focus_rate = list(
 	to_chat(src, SPAN_NOTICE("You now focus your studies as a <b>[picked]</b>."))
 
 // Rows for the Scholarship tab.
+/// Returns the rows of the field of study section for the character panel.
 /mob/living/human/proc/study_field_panel_rows()
 	var/list/rows = list()
 	var/field = study_field_trait()

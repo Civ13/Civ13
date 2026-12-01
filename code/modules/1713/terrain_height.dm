@@ -15,6 +15,7 @@ var/global/list/terrain_height_levels = terrain_height_level_table()
 // Character for each half level: index level * 2 + 1.
 var/global/list/terrain_height_chars = terrain_height_char_table()
 
+/// Builds the lookup table from height characters to height levels.
 /proc/terrain_height_level_table()
 	var/list/table = new /list(127)
 	for (var/i in 1 to 32)
@@ -22,6 +23,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 		table[text2ascii(TERRAIN_HEIGHT_HALF, i)] = i - 0.5
 	return table
 
+/// Builds the list of characters used to write terrain heights.
 /proc/terrain_height_char_table()
 	var/list/table = list()
 	for (var/i in 1 to 32)
@@ -30,6 +32,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	return table
 
 // The character a height file uses for a level, rounded to the nearest half.
+/// Returns the character that stands for the given terrain height level.
 /proc/terrain_height_char(level)
 	return terrain_height_chars[clamp(round(level, 0.5), 0, TERRAIN_MAX_LEVEL) * 2 + 1]
 
@@ -117,6 +120,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	var/list/base_rows_by_z = list()
 	var/error = null
 
+/// Returns the terrain height at x, y, z, or 0 outside the map.
 /datum/terrain_heights/proc/at(x, y, z)
 	var/list/rows = rows_by_z["[z]"]
 	if (!rows || x < 1 || x > maxx || y < 1 || y > maxy)
@@ -125,6 +129,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Parses the height text. Returns null and sets error on any problem, so a bad
 // file leaves the map flat instead of half-loaded.
+/// Parses terrain height file text into a heights datum, recording an error if it is invalid.
 /proc/terrain_heights_parse(text, world_maxx, world_maxy, world_maxz)
 	var/datum/terrain_heights/H = new
 	if (!istext(text) || !length(text))
@@ -172,6 +177,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	return H
 
 // The file's level for a tile, ignoring grading.
+/// Returns the base terrain height at x, y, z, or 0 outside the map.
 /datum/terrain_heights/proc/base_at(x, y, z)
 	var/list/rows = base_rows_by_z["[z]"]
 	if (!rows || x < 1 || x > maxx || y < 1 || y > maxy)
@@ -179,6 +185,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	return terrain_height_levels[text2ascii(rows[maxy - y + 1], x)]
 
 // Sets a graded tile's level and updates the corner lights around it.
+/// Sets the terrain height at x, y, z to level. Returns FALSE when out of range.
 /datum/terrain_heights/proc/set_level(x, y, z, level)
 	var/list/rows = rows_by_z["[z]"]
 	if (!rows || x < 1 || x > maxx || y < 1 || y > maxy)
@@ -201,6 +208,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	los_terrain_heights_changed(locate(x, y, z))
 	return TRUE
 
+/// Returns TRUE when a height file row uses only valid characters for the given version.
 /proc/terrain_height_row_valid(row, version = 2)
 	var/static/regex/bad_v1 = regex(@"[^0-9a-f]")
 	var/static/regex/bad = regex(@"[^0-9a-vA-Z!#$%&+]")
@@ -219,6 +227,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 		return null
 	return terrain_heights_cache
 
+/// Returns the terrain height of turf T, or 0 when the map has no height data.
 /proc/terrain_height_at(turf/T)
 	if (!T || !map || !map.terrain_height_file)
 		return 0
@@ -228,14 +237,17 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // Built ground (wood, stone, tiles, roads, decks, built walls, tamped earth)
 // is laid level: it has no slope cost and no shading. Natural ground keeps the
 // hill unless a player-built floor or road cover lies on it.
+/// Returns TRUE when this turf's terrain is smoothed flat, which is when it is covered by a floor cover.
 /turf/proc/terrain_smoothed()
 	return terrain_floor_covered()
 
 // Packed paths (tamped earth) keep the hill but are easier to climb.
+/// Returns TRUE when the turf's ground is packed hard. Never by default.
 /turf/proc/terrain_packed()
 	return FALSE
 
 // Floor and road covers (not cover walls) are built level over the slope.
+/// Returns TRUE when a non-wall floor cover lies on this turf.
 /turf/proc/terrain_floor_covered()
 	for (var/obj/covers/CV in src)
 		if (!CV.wall && !QDELETED(CV))
@@ -280,6 +292,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Signed level change of one step between two neighbouring turfs, capped at
 // TERRAIN_MAX_LEVEL_STEP either way; 0 across built ground or without heights.
+/// Returns the height difference in levels between two adjacent turfs, or 0 if it does not apply.
 /proc/terrain_step_levels(turf/origin, turf/destination)
 	if (!origin || !destination || origin.z != destination.z || !map || !map.terrain_height_file)
 		return 0
@@ -290,6 +303,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // Humans feel a steep step: scrambling up spends stamina (half of it on packed
 // ground) and either direction is described in chat, at most once per
 // TERRAIN_SLOPE_MESSAGE_DELAY. distance_fraction is the share of a tile moved.
+/// Applies the effects of climbing a steep step from origin to destination to human H.
 /proc/terrain_climb_effects(mob/living/human/H, turf/origin, turf/destination, distance_fraction = 1)
 	var/levels = terrain_step_levels(origin, destination)
 	if (abs(levels) < TERRAIN_STEEP_LEVELS)
@@ -308,6 +322,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	return levels
 
 // Percent chance that this step trips a running human; 0 when it cannot.
+/// Returns the chance that H trips on a steep step between origin and destination.
 /proc/terrain_trip_chance(mob/living/human/H, turf/origin, turf/destination, distance_fraction = 1, started_running = null)
 	if (isnull(started_running))
 		started_running = H.m_intent == "run"
@@ -323,12 +338,14 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	chance *= footwear_slope_grip(H)
 	return min(TERRAIN_TRIP_MAX, chance)
 
+/// Returns TRUE when the step between origin and destination is steep.
 /proc/terrain_steep_step(turf/origin, turf/destination)
 	return abs(terrain_step_levels(origin, destination)) >= TERRAIN_STEEP_LEVELS
 
 // Charge forward progress based on the actual body position, not SelfMove's
 // boolean or its requested destination. Tile coordinates and step offsets
 // together survive centre refiling and represent partial movement correctly.
+/// Handles a finished step by H from origin to destination, applying terrain effects. Returns FALSE if the step did not complete.
 /proc/terrain_completed_step(mob/living/human/H, turf/origin, turf/destination, start_x, start_y, direct, max_fraction, step_delay, started_running = null)
 	var/turf/arrival = H.loc
 	if (!isturf(arrival) || !origin || !destination || arrival.z != origin.z || get_step(origin, direct) != destination)
@@ -358,6 +375,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // Running down a completed steep step may trip the runner. A legacy tile
 // step still waits out its remaining move delay, without rolling somewhere
 // else if the body has moved, changed hands, or been thrown in the meantime.
+/// Rolls whether H trips after stepping on a steep slope, and tumbles them if so. Returns TRUE when they tripped.
 /proc/terrain_trip_check(mob/living/human/H, turf/origin, turf/destination, distance_fraction = 1, step_delay = 0, started_running = null)
 	var/chance = terrain_trip_chance(H, origin, destination, distance_fraction, started_running)
 	if (!chance || H.loc != destination || H.throwing || !prob(chance))
@@ -367,6 +385,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(terrain_tumble_arrival), H, destination, H.step_x, H.step_y, H.client, !!H.client), max(world.tick_lag, step_delay))
 	return TRUE
 
+/// Makes H tumble on arrival at a turf, if they are still in the same place. Returns TRUE when they did.
 /proc/terrain_tumble_arrival(mob/living/human/H, turf/arrival, step_x, step_y, client/owner, had_client = FALSE)
 	if (QDELETED(H) || (had_client && !owner) || H.client != owner || H.loc != arrival || H.step_x != step_x || H.step_y != step_y || H.throwing)
 		return FALSE
@@ -374,6 +393,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Where a fall from T rolls to: down the steepest neighbour, tile by tile,
 // while each tile drops at least TERRAIN_TUMBLE_DROP levels.
+/// Returns the list of turfs a tumbling mob falls through starting from turf T.
 /proc/terrain_tumble_path(turf/T)
 	. = list()
 	var/turf/at = T
@@ -397,6 +417,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // The fall: the human is knocked down. The throw processor walks the slope
 // route and accounts for actual travel and any impacts.
+/// Makes human H tumble down the slope, if able. Returns FALSE when they cannot.
 /proc/terrain_tumble(mob/living/human/H)
 	if (QDELETED(H) || H.stat || H.lying || H.buckled || H.riding || H.throwing || !isturf(H.loc))
 		return FALSE
@@ -418,6 +439,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Use the throw processor's existing ownership and impact handling. A normal
 // throw creates a new token, so an old downhill route cannot resume it.
+/// Returns the turf T if it blocks a tumble, such as a wall, water or a structure, otherwise null.
 /proc/terrain_tumble_blocker(turf/T)
 	if (!T || T.density || istype(T, /turf/floor/beach/water))
 		return T
@@ -431,6 +453,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 			return C
 	return null
 
+/// Moves a tumbling human H one hop along their tumble path, if their flight token is still valid.
 /proc/terrain_tumble_hop(mob/living/human/H, list/flight_token)
 	if (QDELETED(H) || !flight_token || H.throw_flight_token != flight_token)
 		return
@@ -478,6 +501,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Delay factor for a grade in levels per tile (negative downhill), capped at
 // TERRAIN_MAX_LEVEL_STEP. Packed ground halves the extra climbing cost.
+/// Returns the speed factor for walking a slope of the given grade, packed ground being easier.
 /proc/terrain_grade_factor(grade, packed = FALSE)
 	grade = clamp(grade, -TERRAIN_MAX_LEVEL_STEP, TERRAIN_MAX_LEVEL_STEP)
 	if (grade > 0)
@@ -493,6 +517,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // Extra move delay (negative when it saves time) for one whole-tile step
 // between two neighbouring turfs, given the step's delay before this term.
 // Tile steps (tap to step, pulling, riding, NPC agents, bicycles) use this.
+/// Returns the extra step delay for moving between origin and destination because of the slope.
 /proc/terrain_slope_delay(turf/origin, turf/destination, step_delay)
 	var/levels = terrain_step_levels(origin, destination)
 	if (!levels)
@@ -501,6 +526,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Height at a point in tile coordinates, where tile centres are whole numbers,
 // blended between the four nearest tile centres.
+/// Returns the interpolated terrain height at the fractional position u, v on level z.
 /datum/terrain_heights/proc/sample(u, v, z)
 	var/x0 = floor(u)
 	var/y0 = floor(v)
@@ -513,6 +539,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // Grade of a free (sub-tile) step: the blended height one tile ahead of the
 // body's exact position minus the height under it, per tile travelled. Between
 // tile centres it changes smoothly, so the pace follows the hill as you slide.
+/// Returns the slope grade mob M faces moving freely toward destination in direction direct.
 /proc/terrain_free_grade(mob/living/human/M, turf/destination, direct)
 	var/turf/origin = M.loc
 	if (!isturf(origin) || !destination || origin.z != destination.z || !map || !map.terrain_height_file)
@@ -540,6 +567,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 
 // Slope factor for a free step. held is TRUE for a held slide (not a 2px
 // nudge): only held slides build and spend downhill momentum.
+/// Returns the speed factor for mob M moving toward destination, optionally while holding the pace.
 /proc/terrain_free_factor(mob/living/human/M, turf/destination, direct, step_delay, held = TRUE)
 	var/grade = terrain_free_grade(M, destination, direct)
 	var/factor = terrain_grade_factor(grade, destination && destination.terrain_packed())
@@ -575,6 +603,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // for this step. Speed is constant within a step, so each step takes the speed
 // at its own midpoint: the steps follow a straight line in speed over time
 // that starts at the speed the body set off with.
+/// Ramps mob M's terrain pace toward the target speed for the given factor and flat pace.
 /proc/terrain_pace_ramp(mob/living/human/M, factor, flat_pace)
 	var/target = 1 / factor
 	var/speed = M.terrain_pace_speed
@@ -599,6 +628,7 @@ var/global/list/terrain_height_chars = terrain_height_char_table()
 // slope. Held slides therefore aim at factor x the flat pace and carry the
 // part of a tick left over into the next step, so over a few steps the pace
 // follows the hill exactly. Flat ground keeps exactly the flat pace.
+/// Returns the extra step delay for mob M moving freely toward destination because of the slope.
 /proc/terrain_free_slope_delay(mob/living/human/M, turf/destination, direct, step_delay, held = TRUE)
 	step_delay = max(0, step_delay)
 	var/factor = terrain_free_factor(M, destination, direct, step_delay, held)
@@ -650,6 +680,7 @@ var/global/terrain_shading_applied = FALSE
 // through a colour matrix that turns the highlight near-white and the shadow blue.
 #define TERRAIN_SNOW_COLOUR list(1.07, 0, 0, 0, 1.27, 0, 0, 0, 2.8)
 
+/// Returns the cached terrain shading image for key, using a snowy variant when snow is TRUE.
 /proc/terrain_shade_image(key, snow = FALSE)
 	var/cache_key = snow ? "[key]s" : key
 	var/image/I = terrain_shade_images[cache_key]
@@ -662,6 +693,7 @@ var/global/terrain_shading_applied = FALSE
 		terrain_shade_images[cache_key] = I
 	return I
 
+/// Returns TRUE when this turf's terrain shading should look snowy.
 /turf/proc/terrain_shade_snowy()
 	return istype(src, /turf/floor/winter)
 
@@ -669,9 +701,11 @@ var/global/terrain_shading_applied = FALSE
 /datum/terrain_heights/var/list/light_rows_by_z = list()
 
 // Level at a north-first row and column, clamped to the edge like the tool.
+/// Returns the height level at row and col of the given rows, clamped to the map.
 /datum/terrain_heights/proc/level_rc(list/rows, row, col)
 	return terrain_height_levels[text2ascii(rows[clamp(row, 1, maxy)], clamp(col, 1, maxx))]
 
+/// Returns the lighting rows for level z, building and caching them if needed.
 /datum/terrain_heights/proc/light_rows(z)
 	var/key = "[z]"
 	if (light_rows_by_z[key])
@@ -704,11 +738,13 @@ var/global/terrain_shading_applied = FALSE
 	return out
 
 // One corner light, computed alone; matches light_rows() exactly.
+/// Returns the average height level at a corner between four tiles.
 /datum/terrain_heights/proc/corner_level(list/rows, cy, cx)
 	cy = clamp(cy, 0, maxy)
 	cx = clamp(cx, 0, maxx)
 	return (level_rc(rows, cy, cx) + level_rc(rows, cy + 1, cx) + level_rc(rows, cy, cx + 1) + level_rc(rows, cy + 1, cx + 1)) / 4
 
+/// Returns the light character for a corner, used to shade terrain.
 /datum/terrain_heights/proc/light_char(list/rows, cy, cx)
 	var/static/light_x = -1 / sqrt(3.44)
 	var/static/light_y = -1 / sqrt(3.44)
@@ -721,6 +757,7 @@ var/global/terrain_shading_applied = FALSE
 	return ascii2text(99 + clamp(floor(intensity / TERRAIN_LIGHT_STEP + 0.5), -2, 2))
 
 // Sprite key for a tile: corner lights nw, ne, sw, se; "cccc" means flat.
+/// Returns the shading key for the tile at x, y, z, lit by the sun if there is one.
 /datum/terrain_heights/proc/shade_key(x, y, z)
 	// Lit by the sun where there is one (sun_hills.dm), else from the north-west.
 	var/list/lights = sun_hill_rows(z) || light_rows(z)
@@ -746,6 +783,7 @@ var/global/list/terrain_terrace_images = list()
 // from the north. The sun's other six sides (sun_terrace_octant, sun_hills.dm)
 // are the same sprites turned by quarter turns: the tile's corners are read a
 // quarter turn back for each, and the sprite is turned forward again.
+/// Returns the cached terrace image for key, using a snowy variant when snow is TRUE.
 /proc/terrain_terrace_image(key, snow = FALSE)
 	var/cache_key = "[key][snow ? "s" : ""][sun_terrace_octant]"
 	var/image/I = terrain_terrace_images[cache_key]
@@ -768,12 +806,14 @@ var/global/list/terrain_terrace_images = list()
 	return I
 
 // Corner height in half levels (a whole number), matching the tool's corner_heights().
+/// Returns the corner height in half levels, rounded.
 /datum/terrain_heights/proc/corner_half_levels(list/rows, cy, cx)
 	return floor(corner_level(rows, cy, cx) * 2 + 0.5)
 
 // Sprite key for a tile's terrace lines, or null when it crosses no whole level:
 // the lowest corner's half-level remainder, then each corner's half levels above
 // the lowest (capped), as nw, ne, sw, se. Matches the tool's terrace_key().
+/// Returns the terrace key for the tile at x, y, z, or null outside the map.
 /datum/terrain_heights/proc/terrace_key(x, y, z)
 	var/list/rows = rows_by_z["[z]"]
 	if (!rows || x < 1 || x > maxx || y < 1 || y > maxy)
@@ -790,6 +830,7 @@ var/global/list/terrain_terrace_images = list()
 		return null
 	return "[rest][min(nw - low, TERRAIN_TERRACE_CAP)][min(ne - low, TERRAIN_TERRACE_CAP)][min(sw - low, TERRAIN_TERRACE_CAP)][min(se - low, TERRAIN_TERRACE_CAP)]"
 
+/// Recomputes this turf's terrain shading and terrace images and applies them.
 /turf/proc/terrain_shade_refresh()
 	var/image/shade = null
 	var/image/terrace = null
@@ -808,6 +849,7 @@ var/global/list/terrain_terrace_images = list()
 			terrace = terrain_terrace_image(key, snow)
 	terrain_shade_set(shade, terrace)
 
+/// Sets this turf's shading and terrace overlays, replacing the old ones.
 /turf/proc/terrain_shade_set(image/shade, image/terrace)
 	if (terrain_shade_overlay)
 		overlays -= terrain_shade_overlay
@@ -821,6 +863,7 @@ var/global/list/terrain_terrace_images = list()
 		overlays += terrace
 
 // Floor icon rebuilds clear every overlay; this puts the shading back.
+/// Re-adds this turf's terrain shading overlay so it stays on top.
 /turf/proc/terrain_shade_icon()
 	if (terrain_shade_overlay)
 		overlays -= terrain_shade_overlay
@@ -844,6 +887,7 @@ var/global/list/terrain_terrace_images = list()
 	if (T && floor_cover && terrain_shading_applied)
 		T.terrain_shade_refresh()
 
+/// Applies terrain shading to every turf of the map. Returns the number of turfs shaded.
 /proc/terrain_shading_apply()
 	var/datum/terrain_heights/H = map ? map.terrain_heights() : null
 	if (!H)
@@ -872,6 +916,7 @@ var/global/list/terrain_terrace_images = list()
 	return count
 
 // Called by the ticker every 2 seconds; places the shading once per round.
+/// Starts terrain shading once, if the map has height data and it has not been applied.
 /proc/terrain_shading_check()
 	if (terrain_shading_applied || !map || !map.terrain_height_file)
 		return
@@ -879,6 +924,7 @@ var/global/list/terrain_terrace_images = list()
 	terrain_shading_place()
 
 // Runs on its own so the ticker is not held while tiles are shaded.
+/// Applies terrain shading to the map in the background and logs how long it took.
 /proc/terrain_shading_place()
 	set waitfor = FALSE
 	var/started = REALTIMEOFDAY
@@ -890,6 +936,7 @@ var/global/list/terrain_terrace_images = list()
 // Admin view: the height number on every tile in view, until toggled off.
 /client/var/tmp/list/terrain_height_images
 
+/// Shows or hides terrain height numbers on the map.
 /client/proc/toggle_terrain_heights()
 	set category = "Debug"
 	set name = "Show Terrain Heights"

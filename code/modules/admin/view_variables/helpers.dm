@@ -1,6 +1,7 @@
 
 // Keep these two together, they *must* be defined on both
 // If /client ever becomes /datum/client or similar, they can be merged
+/// Returns the HTML header line shown at the top of the variable viewer for this datum.
 /datum/proc/get_view_variables_header()
 	return "<b>[src]</b>"
 
@@ -29,6 +30,7 @@
 		</font>
 		"}
 
+/// Returns extra HTML options shown in the variable viewer for this datum. Empty by default.
 /datum/proc/get_view_variables_options()
 	return ""
 

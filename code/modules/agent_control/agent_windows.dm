@@ -17,6 +17,7 @@
 
 // show_browse: use instead of "target << browse(html, options)": the same window for a
 // player, and a readable copy for an agent character (which has no client).
+/// Sends html to target as a browser window, and records it for agent-controlled characters.
 /proc/show_browse(target, html, options)
 	target << browse(html, options)
 	if (!agent_characters.len)
@@ -28,11 +29,13 @@
 	if (C)
 		C.note_window(html, options)
 
+/// Returns the window name given in options, or browser when none is set.
 /proc/agent_window_name(options)
 	var/list/opts = params2list("[options]")
 	var/window = opts["window"]
 	return istext(window) && length(window) ? copytext(window, 1, 65) : "browser"
 
+/// Records html shown to this agent character in the window named in options, or forgets the window when html is null.
 /datum/agent_character/proc/note_window(html, options)
 	var/window = agent_window_name(options)
 	if (isnull(html))
@@ -72,6 +75,7 @@
 		windows.Cut(1, 2)
 
 // The query part of a game link ("?src=...;x=y" or "byond://?src=..."), or null.
+/// Returns the query part of href with any leading question mark removed, or null if href is not text.
 /proc/agent_window_href_query(href)
 	if (!istext(href))
 		return null
@@ -82,6 +86,7 @@
 	return null
 
 // Open windows for character_observe, links without their raw hrefs.
+/// Returns rows for the windows this character has open that changed since the given time.
 /datum/agent_character/proc/window_rows(since = 0)
 	. = list()
 	for (var/window in windows)
@@ -95,6 +100,7 @@
 
 // The object a link's Topic goes to, as /client/Topic would route it, or null
 // for links only a client or an admin could follow.
+/// Returns the object a window link points at for mob M, or null when the link is not allowed.
 /proc/agent_window_target(list/href_list, mob/M)
 	if (href_list["_src_"])
 		return href_list["_src_"] == "usr" ? M : null // holder, prefs and vars are client and admin routes
@@ -105,6 +111,7 @@
 		return null
 	return D
 
+/// Agent request handler: sends a link click on an open window to its object as the character.
 /datum/agent_control/proc/agent_window_topic(datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("topic", from_queue) // a Topic may start timed work or open a prompt
 	var/mob/living/M = C.body
@@ -134,6 +141,7 @@
 	return "[W["title"]]: [chosen["label"]]"
 
 // Closing a window: forget it, as a player closing it does.
+/// Agent request handler: closes an open window of the character.
 /datum/agent_control/proc/agent_window_close(datum/agent_character/C, list/req)
 	var/window = agent_text_arg(req, "window", 64)
 	if (!C.windows[window])

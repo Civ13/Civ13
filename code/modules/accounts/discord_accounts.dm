@@ -21,6 +21,7 @@
 
 // The Discord ID behind a client: its redeemed ticket first, then the verified
 // list for a real BYOND key. Guests without a ticket have none.
+/// Returns the Discord id of client C, from the client or a verified link, or null.
 /proc/account_discord_id(client/C)
 	if(!C) return null
 	if(is_discord_id(C.discord_id)) return C.discord_id
@@ -29,6 +30,7 @@
 
 // The key durable data should use for this client: "d:<id>" when a Discord ID
 // is known, the ckey for an unlinked BYOND key, and null for an unsigned guest.
+/// Returns the account key of client C, based on Discord id or ckey, or null for guests.
 /proc/account_key(client/C)
 	if(!C) return null
 	var/id = account_discord_id(C)
@@ -37,6 +39,7 @@
 	return C.ckey
 
 // The ticket from a join link's topic, or null. Anything malformed is ignored.
+/// Returns the sign-in ticket in a topic string if it is well formed, or null.
 /proc/account_ticket_from_topic(topic)
 	if(!istext(topic) || !length(topic) || length(topic) > 2048) return null
 	var/list/params = params2list(topic)
@@ -80,11 +83,13 @@ var/global/datum/account_signin/account_signin = new
 	token = secret
 	server = name
 
+/// Returns TRUE when the account sign-in service is configured.
 /datum/account_signin/proc/enabled()
 	return port && token && server
 
 // Redeems the client's join ticket once. The ticket is dropped whatever the
 // answer, so it cannot be retried or logged later.
+/// Redeems the sign-in ticket of client C with the account service. Returns FALSE when there is no ticket or the service is off.
 /datum/account_signin/proc/redeem(client/C)
 	set waitfor = FALSE
 	if(!C) return FALSE

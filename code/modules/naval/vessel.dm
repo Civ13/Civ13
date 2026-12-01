@@ -11,6 +11,7 @@
 var/global/list/naval_vessels = list()
 
 // The vessel whose footprint holds T on T's level, or null.
+/// Returns the vessel that occupies turf T, or null.
 /proc/vessel_at(turf/T)
 	if (!T)
 		return null
@@ -31,6 +32,7 @@ var/global/list/naval_vessels = list()
 	var/list/originals = list() // "x,y" -> the turf type found before the ship arrived.
 	var/list/allowed = list()  // Turf types the ship may move onto.
 
+/// Returns the cell spec at column u, row v of this level, or null outside the plan.
 /datum/vessel_level/proc/spec_at(u, v)
 	if (v < 0 || v >= rows.len)
 		return null
@@ -96,25 +98,30 @@ var/global/list/naval_vessels = list()
 	return ..()
 
 // Fuel oil one hop burns at a telegraph step. A ship under sail burns none.
+/// Returns the fuel burned per hop at the given speed.
 /datum/vessel/proc/fuel_burn(at_speed)
 	return at_speed * VESSEL_FUEL_PER_STEP
 
 // Whether a breached compartment lets its air out. A hangar deck below the
 // waterline keeps its pocket like a submerged hull.
+/// Returns whether this vessel breaches vents. FALSE by default.
 /datum/vessel/proc/breaches_vent()
 	return FALSE
 
 // ---- Geometry ----
 
 // Bounding box width and height for the current heading.
+/// Returns the width of the vessel's bounding box for its current heading.
 /datum/vessel/proc/box_w()
 	return (dir == EAST || dir == WEST) ? length : beam
 
+/// Returns the height of the vessel's bounding box for its current heading.
 /datum/vessel/proc/box_h()
 	return (dir == EAST || dir == WEST) ? beam : length
 
 // World offset of ship cell (u, v) for a heading, relative to the box corner.
 // Port (v = 0) is to the left of the bow.
+/// Returns the world x offset of plan cell u, v for the given heading.
 /datum/vessel/proc/cell_dx(u, v, heading)
 	switch (heading)
 		if (EAST) return u
@@ -123,6 +130,7 @@ var/global/list/naval_vessels = list()
 		if (SOUTH) return beam - 1 - v
 	return u
 
+/// Returns the world y offset of plan cell u, v for the given heading.
 /datum/vessel/proc/cell_dy(u, v, heading)
 	switch (heading)
 		if (EAST) return beam - 1 - v
@@ -132,6 +140,7 @@ var/global/list/naval_vessels = list()
 	return v
 
 // Inverse of cell_dx/cell_dy.
+/// Returns the plan column u for the world offset dx, dy at the given heading.
 /datum/vessel/proc/cell_u(dx, dy, heading)
 	switch (heading)
 		if (EAST) return dx
@@ -140,6 +149,7 @@ var/global/list/naval_vessels = list()
 		if (SOUTH) return length - 1 - dy
 	return dx
 
+/// Returns the plan row v for the world offset dx, dy at the given heading.
 /datum/vessel/proc/cell_v(dx, dy, heading)
 	switch (heading)
 		if (EAST) return beam - 1 - dy
@@ -148,12 +158,14 @@ var/global/list/naval_vessels = list()
 		if (SOUTH) return beam - 1 - dx
 	return dy
 
+/// Returns the vessel level on world level z, or null.
 /datum/vessel/proc/level_for_z(z)
 	for (var/datum/vessel_level/L in levels)
 		if (L.z == z)
 			return L
 	return null
 
+/// Returns TRUE when the placed vessel covers turf T.
 /datum/vessel/proc/contains(turf/T)
 	if (!placed || !T)
 		return FALSE
@@ -163,10 +175,12 @@ var/global/list/naval_vessels = list()
 	return L.spec_at(cell_u(T.x - ox, T.y - oy, dir), cell_v(T.x - ox, T.y - oy, dir)) != null
 
 // The world turf of ship cell (u, v) on level L at a given box corner and heading.
+/// Returns the world turf for plan cell u, v of level L with the origin at x, y and the given heading.
 /datum/vessel/proc/cell_turf(datum/vessel_level/L, u, v, x, y, heading)
 	return locate(x + cell_dx(u, v, heading), y + cell_dy(u, v, heading), L.z)
 
 // Every turf of the ship as it stands.
+/// Returns the list of turfs the placed vessel covers on all its levels.
 /datum/vessel/proc/cells()
 	. = list()
 	if (!placed)
@@ -180,17 +194,20 @@ var/global/list/naval_vessels = list()
 				if (T)
 					. += T
 
+/// Returns the list of deck floor turfs of the vessel.
 /datum/vessel/proc/deck_turfs()
 	. = list()
 	for (var/turf/floor/sub_deck/T in cells())
 		. += T
 
+/// Returns the list of living mobs aboard the vessel.
 /datum/vessel/proc/crew()
 	. = list()
 	for (var/turf/T in cells())
 		for (var/mob/living/M in T)
 			. += M
 
+/// Sends text to every aboard mob that has a client.
 /datum/vessel/proc/crew_message(text)
 	for (var/mob/living/M in crew())
 		if (M.client)
@@ -200,6 +217,7 @@ var/global/list/naval_vessels = list()
 
 // Lays the ship down with its box corner at (x, y) on level z, bow to heading.
 // Returns TRUE, or FALSE with the reason in last_refusal.
+/// Places the vessel with its origin at x, y, z facing heading. Returns TRUE on success.
 /datum/vessel/proc/place(x, y, z, heading = EAST)
 	if (placed)
 		last_refusal = "already afloat"
@@ -209,6 +227,7 @@ var/global/list/naval_vessels = list()
 	return relocate(x, y, heading)
 
 // Gives each deck its level around surface level z.
+/// Assigns each vessel level its world z relative to base level z. Returns FALSE when a level is missing.
 /datum/vessel/proc/assign_levels(z)
 	base_z = z
 	for (var/datum/vessel_level/L in levels)
@@ -222,6 +241,7 @@ var/global/list/naval_vessels = list()
 // Whether an unplaced ship could be laid down with its box corner at (x, y)
 // on level z, bow to heading, without writing anything. The reason it could
 // not is in last_refusal.
+/// Returns TRUE when the unplaced vessel would fit at x, y, z facing heading.
 /datum/vessel/proc/fits(x, y, z, heading = EAST)
 	if (placed)
 		last_refusal = "already afloat"
@@ -232,6 +252,7 @@ var/global/list/naval_vessels = list()
 
 // Takes the ship off the map, putting back what was under it. Whatever stood
 // on it is left where it was.
+/// Removes the vessel from the world, restoring the turfs it covered.
 /datum/vessel/proc/remove()
 	if (!placed)
 		return
@@ -255,6 +276,7 @@ var/global/list/naval_vessels = list()
 // dest_turfs (turf -> spec) and dest_source (turf -> the cell it comes from,
 // or null for a cell the ship did not cover). Cells in old_cells are the
 // ship's own and need no terrain check. Returns FALSE with last_refusal set.
+/// Checks whether the vessel can move to x, y facing heading, filling the turf lists. Returns TRUE when it can.
 /datum/vessel/proc/plan_move(x, y, heading, list/old_cells, list/dest_turfs, list/dest_source)
 	// A vehicle half on her deck would be torn in two (craft/vehicle_aboard.dm).
 	if (placed && length(old_cells))
@@ -294,6 +316,7 @@ var/global/list/naval_vessels = list()
 // is not water, sea or sky the ship may use, or holds something solid that is
 // not ours. One call does the whole move and never sleeps, so nobody sees a
 // half-moved ship.
+/// Moves the whole vessel to x, y facing heading in one step. Returns TRUE on success.
 /datum/vessel/proc/relocate(x, y, heading)
 	// The whole block is written in this one call: anything aboard that
 	// slept here would let a save begin between decks.
@@ -436,12 +459,14 @@ var/global/list/naval_vessels = list()
 
 // ---- Sailing ----
 
+/// Starts the repeating sailing timer for the vessel if not already running.
 /datum/vessel/proc/start_sailing()
 	if (hop_timer)
 		return
 	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), VESSEL_HOP_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
 	schedule_path_warning()
 
+/// Stops the sailing and warning timers.
 /datum/vessel/proc/stop_sailing()
 	if (hop_timer)
 		deltimer(hop_timer)
@@ -473,6 +498,7 @@ var/global/list/naval_vessels = list()
 /obj/effect/vessel_path/craft_turned(datum/craft/C, angle)
 	return
 
+/// Removes the path markers shown ahead of the vessel.
 /datum/vessel/proc/clear_path()
 	for (var/obj/effect/vessel_path/M in path_markers)
 		qdel(M)
@@ -480,6 +506,7 @@ var/global/list/naval_vessels = list()
 
 // Where the next hop would put the box corner, as list(x, y), or null when
 // she would not move. Writes nothing.
+/// Returns the next hop as x, y, heading when the vessel can sail, or null when it cannot move.
 /datum/vessel/proc/next_hop()
 	if (!placed || anchored || speed <= 0 || turning_to || fuel < fuel_burn(speed))
 		return null
@@ -501,6 +528,7 @@ var/global/list/naval_vessels = list()
 
 // Marks every tile a move to (x, y, heading) would newly cover. Returns the
 // number of tiles marked, or 0 with last_refusal set when the move is refused.
+/// Marks the path the vessel would take from x, y facing heading and returns how far it reaches.
 /datum/vessel/proc/mark_path(x, y, heading)
 	clear_path()
 	if (!placed)
@@ -520,12 +548,14 @@ var/global/list/naval_vessels = list()
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))
 	return path_markers.len
 
+/// Schedules the path warning shortly before the next hop.
 /datum/vessel/proc/schedule_path_warning()
 	if (warn_timer)
 		deltimer(warn_timer)
 	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), VESSEL_HOP_INTERVAL - VESSEL_PATH_WARNING, TIMER_STOPPABLE)
 
 // Runs VESSEL_PATH_WARNING before each hop.
+/// Timer callback that marks the path ahead shortly before the next hop.
 /datum/vessel/proc/warn_tick()
 	warn_timer = 0
 	if (persistence_save_in_progress || turning_to)
@@ -537,23 +567,27 @@ var/global/list/naval_vessels = list()
 	. = mark_path(hop[1], hop[2], dir)
 	last_refusal = refusal_was
 
+/// Sets the vessel speed within the allowed cap and starts sailing when moving.
 /datum/vessel/proc/set_speed(new_speed)
 	speed = clamp(new_speed, VESSEL_SPEED_STOP, speed_cap())
 	if (speed > 0 && !anchored)
 		start_sailing()
 
+/// Sets whether the anchor is down, resuming sailing when raised at speed.
 /datum/vessel/proc/set_anchor(down)
 	anchored = down
 	if (!anchored && speed > 0)
 		start_sailing()
 
 // The hop timer: one hop, then the warning for the next.
+/// Timer callback that sails one hop and reschedules the path warning.
 /datum/vessel/proc/sail_tick()
 	. = sail_hop()
 	if (hop_timer)
 		schedule_path_warning()
 
 // One hop along the heading. Returns TRUE when the ship moved.
+/// Sails the vessel one hop forward, burning fuel. Returns TRUE when it moved.
 /datum/vessel/proc/sail_hop()
 	if (!placed || anchored || speed <= 0 || turning_to)
 		return FALSE
@@ -588,6 +622,7 @@ var/global/list/naval_vessels = list()
 
 // Turning swaps the long axis of the footprint about the box centre; the new
 // box must be clear like any other move. The box corner after the turn:
+/// Returns the new origin corner for turning the vessel about its centre to heading.
 /datum/vessel/proc/turn_origin(heading)
 	var/cx = ox + (box_w() - 1) / 2
 	var/cy = oy + (box_h() - 1) / 2
@@ -598,6 +633,7 @@ var/global/list/naval_vessels = list()
 	dir = old_dir
 	return list(nx, ny)
 
+/// Turns the vessel to heading at once. Returns TRUE on success.
 /datum/vessel/proc/turn_to(heading)
 	if (heading == dir)
 		return TRUE
@@ -607,6 +643,7 @@ var/global/list/naval_vessels = list()
 // A turn ordered at the wheel: the water she will swing over is marked, and
 // she comes about VESSEL_PATH_WARNING later. Returns FALSE with last_refusal
 // set when she cannot turn here.
+/// Orders a turn to heading, which completes after a delay. Returns FALSE when refused.
 /datum/vessel/proc/order_turn(heading)
 	if (turning_to)
 		last_refusal = "she is already coming about"
@@ -621,6 +658,7 @@ var/global/list/naval_vessels = list()
 	addtimer(CALLBACK(src, PROC_REF(finish_turn)), VESSEL_PATH_WARNING)
 	return TRUE
 
+/// Completes a pending turn, waiting while the world saves. Returns TRUE when the turn was made.
 /datum/vessel/proc/finish_turn()
 	var/heading = turning_to
 	if (!heading)
@@ -644,6 +682,7 @@ var/global/list/naval_vessels = list()
 		crew_message(SPAN_WARNING("The ship cannot come about: [last_refusal]."))
 
 // Switches every deck light aboard.
+/// Turns the vessel's deck lamps on or off according to state.
 /datum/vessel/proc/set_deck_lights(state)
 	deck_lights_on = state
 	for (var/turf/T in cells())
@@ -654,6 +693,7 @@ var/global/list/naval_vessels = list()
 // ---- Damage control ----
 
 // The compartments the decks below the waterline are divided into.
+/// Returns the list of compartment ids of the vessel.
 /datum/vessel/proc/compartments()
 	. = list()
 	if (!flooding)
@@ -662,17 +702,20 @@ var/global/list/naval_vessels = list()
 		if (cid)
 			. += cid
 
+/// Returns how many compartments are flooded.
 /datum/vessel/proc/flooded_compartments()
 	. = 0
 	for (var/cid in compartments())
 		if (flooding.is_compartment_flooded(cid))
 			.++
 
+/// Returns how many flooded compartments sink the vessel.
 /datum/vessel/proc/sink_threshold()
 	return VESSEL_SINK_COMPARTMENTS
 
 // Called every second by the ship's flooding controller: the list grows
 // with each flooded compartment, and at the threshold the ship goes down.
+/// Periodic check that slows the vessel for flooding and sinks it when too many compartments flood.
 /datum/vessel/proc/damage_tick()
 	if (!placed || sunk)
 		return
@@ -697,6 +740,7 @@ var/global/list/naval_vessels = list()
 // water above them, those on the upper decks fall to it, and those on the
 // surface deck find themselves swimming where the deck was. Wreckage floats
 // where she sank; the sea, rock and sky come back as for remove().
+/// Sinks the vessel, warning the crew to abandon ship.
 /datum/vessel/proc/sink()
 	if (sunk || !placed)
 		return
@@ -746,11 +790,13 @@ var/global/list/naval_vessels = list()
 	qdel(src)
 
 // Takes fuel oil into the bunkers; returns how much was taken.
+/// Adds up to amount of fuel to the bunkers and returns how much was taken.
 /datum/vessel/proc/bunker(amount)
 	var/taken = clamp(amount, 0, fuel_capacity - fuel)
 	fuel += taken
 	return taken
 
+/// Returns how many hops the current fuel allows at the present speed.
 /datum/vessel/proc/hops_of_fuel()
 	if (!fuel_burn(VESSEL_SPEED_SLOW))
 		return INFINITY
@@ -760,6 +806,7 @@ var/global/list/naval_vessels = list()
 
 // The first thing the surface deck would meet ahead of the bow within
 // VESSEL_CHART_RANGE tiles, as "name, N tiles ahead", or null for open sea.
+/// Returns text describing what lies ahead of the vessel, or null when not placed.
 /datum/vessel/proc/ahead_text()
 	if (!placed)
 		return null
@@ -797,6 +844,7 @@ var/global/list/naval_vessels = list()
 	return null
 
 // The chart and telegraph read at the helm.
+/// Returns the chart report text for the vessel: position, heading, speed, anchor and fuel.
 /datum/vessel/proc/chart_text()
 	var/list/speeds = list("all stop", "slow ahead", "half ahead", "full ahead")
 	var/list/lines = list()
@@ -823,6 +871,7 @@ var/global/list/naval_vessels = list()
 // Everything a world save needs to bring the ship back: its type, place,
 // telegraph and fuel, and what lay under each cell. The decks themselves are
 // saved as turfs; the helm keeps this text and rebuilds the datum on load.
+/// Returns the vessel's state serialized as JSON text for saving.
 /datum/vessel/proc/save_state()
 	var/list/state = list("type" = "[type]", "ox" = ox, "oy" = oy, "base_z" = base_z, "dir" = dir, "speed" = speed, "anchored" = anchored, "fuel" = fuel, "deck_lights" = deck_lights_on)
 	var/list/decks = list()
@@ -836,6 +885,7 @@ var/global/list/naval_vessels = list()
 
 // Rebuilds a placed vessel from save_state() text over decks that are already
 // on the map, or returns null when the text is unusable.
+/// Rebuilds and returns a vessel from saved JSON text, or null when invalid.
 /proc/vessel_restore_state(text)
 	if (!text)
 		return null
@@ -881,9 +931,11 @@ var/global/list/naval_vessels = list()
 
 // ---- Turf state carried across a hop ----
 
+/// Hook for capturing a turf's state when a vessel covers it. Returns null by default.
 /turf/proc/vessel_capture()
 	return null
 
+/// Hook for restoring a turf's captured state from state. Does nothing by default.
 /turf/proc/vessel_restore(list/state)
 	return
 

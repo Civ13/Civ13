@@ -5,12 +5,14 @@ var/mob/living/human/next_gas_skin_message = -1
 var/mob/living/human/next_gas_lung_message = -1
 var/mob/living/human/next_gas_flesh_message = -1
 
+/// Returns TRUE when m wears a gas mask.
 /datum/reagent/proc/mask_check(var/mob/living/human/m)
 	if (m && istype(m))
 		if (m.wear_mask && istype(m.wear_mask, /obj/item/clothing/mask/gas))
 			return TRUE
 	return FALSE
 
+/// Damages the eyes of m from a gas unless a mask or eye cover protects them, scaled by severity.
 /datum/reagent/proc/eye_damage(var/mob/living/human/m, var/severity = TRUE) // damage eyes
 	if (mask_check(m)) return
 	for (var/obj/item/clothing/C in m.get_equipped_items())
@@ -28,6 +30,7 @@ var/mob/living/human/next_gas_flesh_message = -1
 			m.Weaken(rand(2,3))
 			m.eye_blurry = max(m.eye_blurry+2, FALSE)
 
+/// Burns the skin of m from a gas, scaled by severity.
 /datum/reagent/proc/external_damage(var/mob/living/human/m, var/severity = TRUE) // damage skin
 	if (m && istype(m) && severity)
 		var/base = ((rand(2,3)) * severity)/CHEMNERF
@@ -78,6 +81,7 @@ var/mob/living/human/next_gas_flesh_message = -1
 			else if (pts == "feet")
 				m.adjustBurnLossByPart(base, "l_foot")
 				m.adjustBurnLossByPart(base, "r_foot")
+/// Damages the lungs of m from a gas unless a mask protects them, scaled by severity.
 /datum/reagent/proc/internal_damage(var/mob/living/human/m, var/severity = TRUE) // damage things like lungs
 	if (mask_check(m)) return
 	if (m && istype(m) && severity)
@@ -92,6 +96,7 @@ var/mob/living/human/next_gas_flesh_message = -1
 			if (prob(70))
 				m.Weaken(rand(3,4))
 
+/// Suffocates m from a gas unless a mask protects them, scaled by severity.
 /datum/reagent/proc/suffocation(var/mob/living/human/m, var/severity = TRUE)
 	if (mask_check(m)) return
 	if (m && istype(m) && severity)
@@ -105,6 +110,7 @@ var/mob/living/human/next_gas_flesh_message = -1
 			m.adjustOxyLoss(base)
 
 
+/// Damages the wounds of m from a gas, more for badly hurt mobs, scaled by severity.
 /datum/reagent/proc/open_wound_damage(var/mob/living/human/m, var/severity = TRUE) // damage wounded skin
 	if (m && istype(m) && severity)
 		var/base = ((m.getBruteLoss() + m.getBurnLoss())/10) * severity
@@ -119,6 +125,7 @@ var/mob/living/human/next_gas_flesh_message = -1
 					m.emote("scream")
 			m.adjustBurnLoss(base)
 
+/// Returns a severity level for a gas amount.
 /proc/get_severity(var/amount)
 	switch (amount)
 		if (0)

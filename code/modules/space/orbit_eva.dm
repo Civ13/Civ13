@@ -33,6 +33,7 @@ var/global/list/orbit_eva_notices = list()
 
 // TRUE when this turf itself is something to hold: not vacuum, or holding a
 // truss or an anchored or solid structure.
+/// Returns TRUE when this turf offers something to hold on to in open space, ignoring except.
 /turf/proc/orbit_hold_point(atom/except)
 	if (!istype(src, /turf/floor/space/orbit))
 		return TRUE
@@ -44,18 +45,21 @@ var/global/list/orbit_eva_notices = list()
 	return FALSE
 
 // TRUE when a hold point is within reach of this turf.
+/// Returns TRUE when this turf or any neighbour offers a handhold.
 /turf/proc/orbit_handhold(atom/except)
 	for (var/turf/T in range(1, src))
 		if (T.orbit_hold_point(except))
 			return TRUE
 	return FALSE
 
+/// Sends message to H once, skipping repeats of the same notice.
 /proc/orbit_eva_notice(mob/living/human/H, message)
 	if (!H || orbit_eva_notices[H] == message)
 		return
 	orbit_eva_notices[H] = message
 	to_chat(H, message)
 
+/// Returns the tether H carries that is clipped to an anchor, or null.
 /proc/orbit_eva_tether(mob/living/human/H)
 	if (!H)
 		return null
@@ -66,6 +70,7 @@ var/global/list/orbit_eva_notices = list()
 
 // ---------------------------------------------------------------- drifting
 
+/// Starts H drifting in direction in open space.
 /proc/orbit_start_drift(mob/living/human/H, direction)
 	if (!H || !direction)
 		return
@@ -74,10 +79,12 @@ var/global/list/orbit_eva_notices = list()
 	to_chat(H, "<span class='warning'>You push off into open space and drift.</span>")
 	orbit_drift_wake()
 
+/// Stops H drifting.
 /proc/orbit_stop_drift(mob/living/human/H)
 	orbit_drifters -= H
 	orbit_eva_notices -= H
 
+/// Schedules the next drift tick when anyone is drifting and players are connected.
 /proc/orbit_drift_wake()
 	if (orbit_drift_running || !orbit_drifters.len || !clients.len)
 		return
@@ -86,6 +93,7 @@ var/global/list/orbit_eva_notices = list()
 
 // One drift tick for everyone drifting; queues the next while anyone drifts
 // and someone is connected.
+/// Moves every drifting human one step and schedules the next tick.
 /proc/orbit_drift_tick()
 	orbit_drift_running = FALSE
 	orbit_drifters -= null
@@ -96,6 +104,7 @@ var/global/list/orbit_eva_notices = list()
 	orbit_drift_wake()
 
 // One tile of drift. Returns TRUE when the drifter moved.
+/// Moves H one step along their drift. Returns FALSE when they stopped.
 /proc/orbit_drift_step(mob/living/human/H)
 	var/direction = orbit_drifters[H]
 	if (!direction || !H || QDELETED(H) || H.stat == DEAD || !orbit_world())
@@ -151,6 +160,7 @@ var/global/list/orbit_eva_notices = list()
 	return FALSE
 
 // Called from /turf/floor/space/orbit/Entered once a move ends here.
+/// Handles H entering this open space turf: they catch a handhold or start drifting.
 /turf/floor/space/orbit/proc/orbit_eva_entered(mob/living/human/H, atom/old_loc)
 	if (!orbit_world() || H.buckled || H.pulledby)
 		return

@@ -14,6 +14,7 @@
 	if (!pref.real_name)
 		pref.real_name	= random_name(pref.gender, pref.species)
 
+/// Returns the total point value of the traits in traitlist.
 /proc/check_trait_points(var/list/traitlist = list())
 	if (!islist(traitlist) || !traitlist.len)
 		return 0

@@ -42,6 +42,7 @@ var/global/list/all_beds = list() // every bed; bed.dm New and Destroy keep it
 var/global/list/province_stake_cache = null
 var/global/province_stake_cached_at = 0
 
+/// Returns the current day number.
 /proc/province_day()
 	return round(world.realtime / 864000)
 
@@ -52,12 +53,14 @@ var/global/province_stake_cached_at = 0
 		S["province_activity"] = list()
 	return S["province_activity"]
 
+/// Starts the repeating timer that tracks player activity in provinces.
 /proc/province_activity_start()
 	if (province_activity_timer || !map || !map.province_map())
 		return
 	province_activity_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(province_activity_tick)), STAKE_TICK, TIMER_LOOP | TIMER_STOPPABLE)
 
 // Adds STAKE_TICK_MINUTES for every active player with a living character.
+/// Periodic tick that records which accounts are active in provinces today.
 /proc/province_activity_tick()
 	if (!map || !map.province_map())
 		return
@@ -89,6 +92,7 @@ var/global/province_stake_cached_at = 0
 	province_rich_mark_all() // province_rich.dm
 
 // list(total minutes, minutes in the last 7 days, days played of the last 7).
+/// Returns a list of the recent activity counts for account.
 /proc/province_activity_of(account)
 	var/list/row = map ? map.province_activity()[account] : null
 	if (!islist(row) || row.len != 2 || !isnum(row[1]) || !islist(row[2]))
@@ -107,6 +111,7 @@ var/global/province_stake_cached_at = 0
 // --- Residents ----------------------------------------------------------------
 
 // The faction whose roster holds the account here, or null.
+/// Returns the faction whose roster holds account, or null.
 /proc/province_faction_of(account)
 	if (!map || !account)
 		return null
@@ -117,6 +122,7 @@ var/global/province_stake_cached_at = 0
 
 // TRUE when the turf is within reach of one of the faction's fastened halls,
 // or on a plot it registered.
+/// Returns TRUE when turf T is within hall range of an anchored hall of faction.
 /proc/province_near_faction_seat(faction, turf/T)
 	for (var/obj/structure/faction_hall/H in faction_halls)
 		if (QDELETED(H) || H.faction != faction || !H.anchored || !isturf(H.loc))
@@ -127,6 +133,7 @@ var/global/province_stake_cached_at = 0
 	return islist(plot) && plot[1] == faction
 
 // Every faction with a fastened hall within reach of T (faction_law_books.dm).
+/// Returns the list of factions with an anchored hall in range of turf T.
 /proc/province_seat_factions_at(turf/T)
 	. = list()
 	if (!T)
@@ -138,6 +145,7 @@ var/global/province_stake_cached_at = 0
 			. |= H.faction
 
 // Why an account's bed does not count here, or null when it does. B may be null.
+/// Returns the reason account does not count as a resident of faction using bed B, or null when it does.
 /proc/province_resident_problem(account, faction, obj/structure/bed/B)
 	if (!faction)
 		return "you are on no faction's roster here"
@@ -165,6 +173,7 @@ var/global/province_stake_cached_at = 0
 	return null
 
 // account -> claimed bed, for every fastened claimed bed in the world.
+/// Returns a list of claimed anchored beds keyed by their owner.
 /proc/province_claimed_beds()
 	var/list/beds = list()
 	for (var/obj/structure/bed/B in all_beds)
@@ -175,14 +184,17 @@ var/global/province_stake_cached_at = 0
 // --- Stake ----------------------------------------------------------------------
 
 // Pooled residents count in full up to 10, half up to 30, a quarter past it.
+/// Returns the stake points that count residents are worth, with diminishing returns.
 /proc/province_resident_points(count)
 	return min(count, 10) + 0.5 * Clamp(count - 10, 0, 20) + 0.25 * max(count - 30, 0)
 
 // The group a faction's stake pools into: its nation, or the faction itself.
+/// Returns the stake group of faction, its nation or the faction itself.
 /proc/province_group_of(faction)
 	var/nid = nation_of_id(nation_faction_id(faction))
 	return nid ? "nation:[nid]" : "faction:[faction]"
 
+/// Returns the display name of a stake group.
 /proc/province_group_name(group)
 	if (findtext(group, "nation:") == 1)
 		var/list/N = nation_registry[copytext(group, 8)]
@@ -191,6 +203,7 @@ var/global/province_stake_cached_at = 0
 
 // province char -> list("groups" = group -> list(stake, accounts, list(faction -> residents)),
 // "lead" = group or null, "total" = all stake). Cached for STAKE_CACHE.
+/// Returns the province stakes of every group, using a cached result unless force is set.
 /proc/province_stakes(force = FALSE)
 	if (!map)
 		return list()
@@ -269,11 +282,13 @@ var/global/province_stake_cached_at = 0
 	province_stake_cached_at = world.time
 	return out
 
+/// Returns a stake number as text, rounded to the nearest half.
 /proc/province_stake_text(n)
 	return "[round(n, 0.5)]"
 
 // --- Views ------------------------------------------------------------------------
 
+/// Returns the HTML page of province standings, optionally highlighting viewer_faction's group.
 /proc/province_standings_html(viewer_faction = null)
 	var/datum/province_map/P = map ? map.province_map() : null
 	if (!P)
@@ -297,6 +312,7 @@ var/global/province_stake_cached_at = 0
 	lines += "</table>"
 	return jointext(lines, "")
 
+/// Verb that shows who has a stake in this land's provinces and whether you count as a resident.
 /mob/living/human/proc/province_holdings()
 	set name = "Province Holdings"
 	set category = "Faction"

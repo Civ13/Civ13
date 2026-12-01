@@ -81,6 +81,7 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- footprint
 
 // Null when a pod centred on T has room, otherwise "edge", "pod" or "hull".
+/// Returns why a pod cannot stand at turf T (edge or pod), or null when it can.
 /proc/orbit_pod_blocker(turf/T, obj/structure/orbit_pod/self)
 	var/r = ORBIT_POD_RADIUS
 	if (!T || !orbit_clear_of_seams(T, r))
@@ -101,6 +102,7 @@ var/global/list/orbit_pods = list()
 	return null
 
 // The core a pod centred on T lines up with to dock, or null.
+/// Returns the habitat core a pod at T would line up to dock with, or null.
 /proc/orbit_pod_dock_core_at(turf/T)
 	if (!T)
 		return null
@@ -118,6 +120,7 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- control
 
 // Null when user may steer, dock or fold here, otherwise why not.
+/// Returns text saying why user may not use a pod of party on plane z, or null.
 /proc/orbit_pod_party_refusal(mob/user, party, z)
 	var/station = orbit_station_party(z)
 	if (station && !party_train_may_board(user, station))
@@ -155,6 +158,7 @@ var/global/list/orbit_pods = list()
 	return null
 
 // One tile of a burn. Each tile costs one unit of propellant.
+/// Moves pod P one step of its burn and schedules the next, stopping and docking when done.
 /proc/orbit_pod_step(obj/structure/orbit_pod/P)
 	if (!P || QDELETED(P) || P.burn_left <= 0)
 		return
@@ -226,6 +230,7 @@ var/global/list/orbit_pods = list()
 
 // Lays a folded pod's contents out in its new module: furniture and machines
 // one to a floor tile around the core, everything else on the core's tile.
+/// Unpacks the contents of pod P into habitat core C.
 /proc/orbit_pod_unpack(obj/structure/orbit_pod/P, obj/structure/habitat_core/C)
 	var/list/slots = list()
 	for (var/turf/T in C.interior())
@@ -293,6 +298,7 @@ var/global/list/orbit_pods = list()
 		to_chat(user, SPAN_NOTICE("It is lined up with a docking port. Hard dock it with a wrench."))
 
 // Asks user for a direction and a number of tiles, then burns.
+/// Asks user for a direction and distance and fires pod P's thrusters.
 /proc/orbit_pod_steer(obj/structure/orbit_pod/P, mob/living/human/user)
 	var/reason = P.burn_refusal(user)
 	if (reason)
@@ -314,6 +320,7 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- release
 
 // Where a kit held by user is released as a pod: a few tiles in front.
+/// Returns the turf in front of user where a pod would be released.
 /proc/orbit_pod_release_site(mob/user)
 	var/turf/T = get_turf(user)
 	for (var/i in 1 to ORBIT_POD_RELEASE_DISTANCE)
@@ -321,6 +328,7 @@ var/global/list/orbit_pods = list()
 	return T
 
 // Releases kit as a pod. Returns the pod, or null and tells user why not.
+/// Releases the module kit K as a pod in front of user. Returns the pod, or null when blocked.
 /proc/orbit_pod_release(obj/item/habitat_kit/K, mob/user)
 	var/turf/T = orbit_pod_release_site(user)
 	var/blocker = orbit_pod_blocker(T, null)
@@ -337,6 +345,7 @@ var/global/list/orbit_pods = list()
 
 // In orbit a kit can be unfolded where it is or released as a pod. TRUE when
 // the choice was handled here.
+/// Offers user to unfold kit K here or release it as a pod. Returns TRUE when the kit was handled.
 /proc/orbit_kit_offer_pod(obj/item/habitat_kit/K, mob/user)
 	if (!orbit_world() || !ishuman(user) || !isturf(user.loc))
 		return FALSE
@@ -415,6 +424,7 @@ var/global/list/orbit_pods = list()
 	return P
 
 // Another core whose hull ring T belongs to.
+/// Returns another habitat core whose ring includes turf T, or null.
 /proc/orbit_other_ring_core(turf/T, obj/structure/habitat_core/self)
 	for (var/obj/structure/habitat_core/C in range(HABITAT_MODULE_RADIUS, T))
 		if (C != self && !QDELETED(C) && max(abs(C.x - T.x), abs(C.y - T.y)) == HABITAT_MODULE_RADIUS)

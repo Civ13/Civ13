@@ -1050,6 +1050,7 @@
 
 //Helper proc to check if you can hit them or not.
 
+/// Returns TRUE when a projectile can travel from firer to target without being blocked, given the pass flags.
 /proc/check_trajectory(atom/target as mob|obj, atom/firer as mob|obj, var/pass_flags=PASSTABLE|PASSGLASS|PASSGRILLE, flags=null)
 	if (!istype(target) || !istype(firer))
 		return FALSE

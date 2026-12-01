@@ -31,6 +31,7 @@
 // ---- what a cord can be tied to ------------------------------------------------------
 
 // TRUE when a cord pull can work A.
+/// Returns TRUE when A is a door, trapdoor, winch, bell or similar object a cord can actuate.
 /proc/mechanism_actuatable(atom/A)
 	if (istype(A, /obj/structure/simple_door))
 		// Doors with keypads, key slots or faction locks keep their own rules.
@@ -38,6 +39,7 @@
 	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate)
 
 // The first thing on T a cord can work, or null.
+/// Returns the first actuatable object on turf T, or null.
 /proc/mechanism_actuator_on(turf/T)
 	if (!T)
 		return null
@@ -47,6 +49,7 @@
 	return null
 
 // "3 north, 2 east" from origin to T.
+/// Returns a text such as 3 north, 2 east describing where T lies relative to origin.
 /proc/mechanism_offset_words(atom/origin, turf/T)
 	var/list/parts = list()
 	var/dy = T.y - origin.y
@@ -60,6 +63,7 @@
 	return parts.len ? jointext(parts, ", ") : "here"
 
 // A pulley block within a tile of A carries its cords up and down a level.
+/// Returns TRUE when an anchored pulley is within one tile of A.
 /proc/mechanism_pulley_near(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -70,6 +74,7 @@
 	return FALSE
 
 // 1 when T is on the level above origin, -1 below, 0 on its level.
+/// Returns 1 if T is the level above origin, -1 if below, 0 otherwise.
 /proc/mechanism_level_dz(atom/origin, turf/T)
 	var/turf/here = get_turf(origin)
 	if (!here || !T || T.z == here.z)
@@ -81,12 +86,14 @@
 	return 0
 
 // The saved link entry for a cord from origin to T.
+/// Returns the stored link text for T as an offset from origin.
 /proc/mechanism_link_entry(atom/origin, turf/T)
 	var/turf/here = get_turf(origin)
 	var/dz = mechanism_level_dz(origin, T)
 	return dz ? "[T.x - here.x],[T.y - here.y],[dz]" : "[T.x - here.x],[T.y - here.y]"
 
 // The "dx,dy" offsets in a saved link text.
+/// Splits a stored links text into its list of offset entries.
 /proc/mechanism_link_offsets(links)
 	. = list()
 	if (!links)
@@ -96,6 +103,7 @@
 			. += entry
 
 // The tiles a link text reaches from origin, in order.
+/// Returns the list of turfs that the stored links of origin point to.
 /proc/mechanism_link_turfs(atom/origin, links)
 	. = list()
 	var/turf/here = get_turf(origin)
@@ -122,6 +130,7 @@
 
 // Pulls every cord in links. state: TRUE thrown, FALSE thrown back, null a
 // single pull. Returns how many things moved or rang.
+/// Actuates every object tied to origin by links with the given state. Returns how many responded.
 /proc/mechanism_pull_links(atom/origin, links, state)
 	. = 0
 	for (var/turf/T in mechanism_link_turfs(origin, links))
@@ -130,6 +139,7 @@
 			.++
 
 // One cord pulls A. TRUE when it moved or rang.
+/// Opens, closes or toggles A according to state. Returns TRUE if it changed.
 /proc/mechanism_actuate(atom/A, state)
 	if (istype(A, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = A
@@ -214,6 +224,7 @@
 
 // Rope used on a trigger: tie a cord to something in reach, or cut one.
 // The trigger keeps its own link text in its links var. TRUE when handled.
+/// Handles user using rope R on a trigger: tie a new cord or cut an existing one. Returns TRUE if handled.
 /proc/mechanism_rope_on_trigger(atom/trigger, obj/item/stack/material/rope/R, mob/living/human/user)
 	if (!istype(R) || !istype(user))
 		return FALSE
@@ -262,6 +273,7 @@
 
 // Everything a new cord from trigger could be tied to: on its own level, and
 // one level up and down when a pulley block stands beside it.
+/// Returns the list of actuatable objects that a trigger could be tied to.
 /proc/mechanism_reachable_actuators(atom/trigger)
 	. = list()
 	var/turf/here = get_turf(trigger)
@@ -283,6 +295,7 @@
 				. += A
 
 // What a trigger's cords are tied to, for examine.
+/// Tells user which objects the cords of a trigger run to.
 /proc/mechanism_links_examine(atom/trigger, mob/user)
 	var/list/names = list()
 	for (var/turf/T in mechanism_link_turfs(trigger, trigger.vars["links"]))
@@ -479,17 +492,20 @@
 // ---- clock alarms ------------------------------------------------------------------------
 
 // The hour of the day, 0 to 23, from the game clock.
+/// Returns the current in-game hour of the clock as a number from 0 to 23.
 /proc/mechanism_hour24()
 	var/exact = clock_time()
 	var/hr = text2num(copytext(exact, 1, 3)) % 12
 	return hr + (copytext(exact, 7) == "PM" ? 12 : 0)
 
 // "6 AM", "12 PM" for an hour 0 to 23.
+/// Returns h24 as 12-hour text such as 3 PM.
 /proc/mechanism_hour_name(h24)
 	var/h12 = h24 % 12
 	return "[h12 ? h12 : 12] [h24 >= 12 ? "PM" : "AM"]"
 
 // alarm: -1 off, MECHANISM_ALARM_HOURLY every hour, or the hour 0 to 23.
+/// Returns text describing an alarm setting: every hour, off, or a given hour.
 /proc/mechanism_alarm_name(alarm)
 	if (alarm == MECHANISM_ALARM_HOURLY)
 		return "every hour"
@@ -498,6 +514,7 @@
 	return "at [mechanism_hour_name(alarm)]"
 
 // Pull the clock's cords when the hour that just struck is its alarm hour.
+/// Pulls the cords of a clock when its alarm matches h24. Returns the number of objects actuated.
 /proc/mechanism_clock_alarm(atom/clock, alarm, links, h24)
 	if (alarm < 0 || !links)
 		return 0
@@ -508,6 +525,7 @@
 	return mechanism_pull_links(clock, links, null)
 
 // Ask for an alarm setting; returns the new setting or null when cancelled.
+/// Asks user to pick an alarm setting for clock. Returns the chosen hour, hourly or off value, or null if cancelled.
 /proc/mechanism_choose_alarm(mob/user, atom/clock, hourly_allowed)
 	var/list/choices = list("Off" = -1)
 	if (hourly_allowed)

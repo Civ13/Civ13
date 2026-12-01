@@ -33,6 +33,7 @@
 // ---- the shared cover rule ---------------------------------------------------
 
 // What a one-sided defence at A does to the shot P entering its tile.
+/// Works out how much cover an atom gives against projectile P, taking facing into account.
 /proc/directional_cover_verdict(atom/A, obj/item/projectile/P)
 	var/out = 0
 	var/out_pass = 100
@@ -80,6 +81,7 @@
 // A parapet runs along the outside edge of its own tile: whoever stands on that
 // tile is behind it. Shots going out across it pass; shots coming in across it
 // are mostly stopped, and always when someone lies down behind it.
+/// Decides how a parapet window barrier W affects projectile P, depending on its facing and the projectile's travel direction.
 /proc/parapet_verdict(obj/structure/window/barrier/W, obj/item/projectile/P)
 	var/out = W.dir
 	var/travel = P.get_direction()
@@ -130,6 +132,7 @@
 	return null
 
 // The openings user knows how to cut.
+/// Returns the list of slit types user knows how to cut, based on researched nodes.
 /proc/slit_kinds_known(mob/living/human/user)
 	. = list()
 	if (research_node_known(user, "fortifications"))
@@ -337,11 +340,13 @@
 
 // ---- battlements ----------------------------------------------------------------
 
+/// Returns TRUE when O is a crenelated stone barricade, i.e. a battlement.
 /proc/is_battlement_type(obj/O)
 	return istype(O, /obj/structure/barricade/stone_h/crenelated) || istype(O, /obj/structure/barricade/stone_v/crenelated) || istype(O, /obj/structure/barricade/sandstone_h/crenelated) || istype(O, /obj/structure/barricade/sandstone_v/crenelated)
 
 // A player builds a crenelated wall standing on its tile and facing out, so it
 // covers the side they faced. Mapped ones keep the old two-way cover.
+/// Hook run after a battlement O is built by user. Does nothing for other objects.
 /proc/battlement_after_build(obj/O, mob/user)
 	if (!is_battlement_type(O) || !user)
 		return

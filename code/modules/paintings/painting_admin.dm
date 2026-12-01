@@ -5,6 +5,7 @@ var/global/datum/painting_admin/painting_admin = new
 
 /datum/painting_admin
 
+/// Admin verb that lists every finished player painting, who painted it and lets admins remove offensive ones.
 /datum/admins/proc/player_art()
 	set category = "Admin"
 	set name = "Player Art"
@@ -13,6 +14,7 @@ var/global/datum/painting_admin/painting_admin = new
 		return
 	painting_admin.show(usr)
 
+/// Returns a text description of where the canvas C is located.
 /datum/painting_admin/proc/painting_place(atom/C)
 	var/turf/T = get_turf(C)
 	if (!T)
@@ -25,6 +27,7 @@ var/global/datum/painting_admin/painting_admin = new
 		holder = holder.loc
 	return where
 
+/// Shows the player art window to the user.
 /datum/painting_admin/proc/show(mob/user)
 	if (!user || !user.client)
 		return

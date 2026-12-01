@@ -29,6 +29,7 @@ var/global/list/cable_wire_loss_cache = list()
 
 // Share of the supply one tile of this cable costs: iron 2.4%, aluminium
 // 0.3%, gold 0.2%, silver and copper nothing.
+/// Returns the power loss fraction of cable of the given colour, from its wire material.
 /proc/cable_wire_loss(cable_color)
 	var/material_name = cable_wire_materials[cable_color]
 	if (!material_name)
@@ -41,12 +42,14 @@ var/global/list/cable_wire_loss_cache = list()
 	return cached
 
 // What reaches the consumers of a grid whose cables add up to this loss.
+/// Returns the power delivered from capacity after loss.
 /proc/cable_delivered(capacity, loss)
 	if (loss <= 0)
 		return capacity
 	return round(capacity * (1 - min(WIRE_LOSS_MAX, loss)), 0.1)
 
 // The coil a cut cable of this colour gives back.
+/// Returns the cable coil type for cable_color.
 /proc/cable_coil_type(cable_color)
 	return cable_wire_coils[cable_color] || /obj/item/stack/cable_coil
 

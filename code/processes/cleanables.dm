@@ -65,6 +65,7 @@
 			finish_location()
 			PROCESS_TICK_CHECK
 
+/// Finishes the current location's cleanable pass and resets the pass state when no locations remain.
 /process/cleanables/proc/finish_location()
 	turf2cleanables -= current
 	PROCESS_LIST_CHECK

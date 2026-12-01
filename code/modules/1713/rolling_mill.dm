@@ -9,6 +9,7 @@
 // By hand a unit of iron makes one pair of rails in 5 seconds and a hull
 // armour plate takes 15 steel and 15 seconds.
 var/global/list/rolling_mill_products = rolling_mill_products_table()
+/// Returns the table of rolling mill products with their input and output materials.
 /proc/rolling_mill_products_table()
 	return list(
 	"rails from iron" = list(/obj/item/stack/material/iron, 1, /obj/item/stack/rail_lengths, 2, 50),
@@ -18,6 +19,7 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 
 // The stock a stack counts as at the mill. Preset-count stacks (mapped or
 // job-issued) are ordinary iron and steel; special steel grades stay distinct.
+/// Returns the base stack type for item I used as rolling mill stock.
 /proc/rolling_mill_stock_type(obj/item/I)
 	if (!I)
 		return null

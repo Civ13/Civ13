@@ -20,10 +20,12 @@
 /obj/structure/oven/fireplace/persistence_runtime_var(key)
 	return key == "next_signal" || ..()
 
+/// Returns TRUE when item I is leather or cloth, which can be used to smother or signal a fire.
 /proc/signal_fire_material(obj/item/I)
 	return istype(I, /obj/item/stack/material/leather) || istype(I, /obj/item/stack/material/cloth)
 
 // Smoke escapes, and can be seen, only under the open sky.
+/// Returns TRUE when A has open sky above it so its fire can be seen from afar.
 /proc/signal_fire_open_sky(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -36,10 +38,12 @@
 #define SIGNAL_FIRE_STOREY_RANGE 100 // extra tiles per storey above the ground
 #define SIGNAL_FIRE_MAX_STOREYS 4
 
+/// Returns the flat distance between A and B on the map, ignoring height.
 /proc/signal_fire_flat_dist(atom/A, atom/B)
 	return max(abs(A.x - B.x), abs(A.y - B.y))
 
 // Storeys T stands above the ground: 0 on the ground.
+/// Returns how many storeys above ground turf T is, up to the signal fire limit.
 /proc/signal_fire_storeys(turf/T)
 	. = 0
 	while (T && . < SIGNAL_FIRE_MAX_STOREYS && turf_is_above_ground(T))
@@ -47,11 +51,13 @@
 		var/below = multiz_level_below(T.z)
 		T = below ? locate(T.x, T.y, below) : null
 
+/// Returns the range at which a signal fire on fire_turf can be seen, larger when it is higher up.
 /proc/signal_fire_range(turf/fire_turf)
 	return SIGNAL_FIRE_RANGE + SIGNAL_FIRE_STOREY_RANGE * signal_fire_storeys(fire_turf)
 
 // Whether someone on level z can see smoke rising from fire_turf: the same
 // level, or any level below a rooftop fire.
+/// Returns TRUE when a viewer on level z can see a signal fire on fire_turf's level.
 /proc/signal_fire_level_sees(z, turf/fire_turf)
 	if (z == fire_turf.z)
 		return TRUE
@@ -67,6 +73,7 @@
 // "to the north-west, far off" as seen from viewer_turf: one of eight compass
 // points by the true bearing, plus a vague distance. get_dir would call a fire
 // 200 tiles north and 1 east "northeast".
+/// Returns a text description of the bearing from viewer_turf to a fire at fire_turf.
 /proc/signal_fire_bearing(turf/viewer_turf, turf/fire_turf)
 	var/dist = signal_fire_flat_dist(viewer_turf, fire_turf)
 	if (dist <= 1)
@@ -90,6 +97,7 @@
 		dir_text = ew
 	return "to the [dir_text], [how_far]"
 
+/// Returns TRUE when human H is awake, conscious and able to see a signal fire.
 /proc/signal_fire_can_see(mob/living/human/H)
 	return H && H.stat == CONSCIOUS && !H.blinded && !H.paralysis && H.sleeping <= 0
 

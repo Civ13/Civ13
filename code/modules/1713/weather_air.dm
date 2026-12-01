@@ -66,11 +66,13 @@ var/global/datum/weather_air_grid/weather_air = null
 	survey_wind() // weather_wind.dm
 	settle(TRUE)
 
+/// Returns the list index of the grid cell at col, row.
 /datum/weather_air_grid/proc/index(col, row)
 	return row * cols + col + 1
 
 // The climate and the water share of a cell, read from the highest open-sky
 // ground at nine points across it (centre, corners and edge middles).
+/// Samples the terrain of grid cell col, row to record its climate, wetness and height.
 /datum/weather_air_grid/proc/survey(col, row)
 	var/i = index(col, row)
 	var/list/votes = list()
@@ -104,9 +106,11 @@ var/global/datum/weather_air_grid/weather_air = null
 // The open-sky ground at x, y: the highest level whose area is outdoors, or
 // the first level when none is.
 // TRUE from morning to evening, when the sun is up.
+/// Returns TRUE during the daylight hours of the day cycle.
 /proc/weather_air_daytime()
 	return time_of_day == "Morning" || time_of_day == "Midday" || time_of_day == "Afternoon" || time_of_day == "Evening"
 
+/// Returns the highest outdoor turf at x, y, or the bottom level turf if none is outdoors.
 /proc/weather_air_sky_turf(x, y)
 	for (var/z = world.maxz, z >= 1, z--)
 		var/turf/T = locate(x, y, z)
@@ -115,6 +119,7 @@ var/global/datum/weather_air_grid/weather_air = null
 			return T
 	return locate(x, y, 1)
 
+/// Returns the usual relative humidity for climate, adjusted for savanna seasons.
 /proc/weather_air_humidity_normal(climate)
 	var/rh = climate_humidity[climate]
 	if (!isnum(rh))
@@ -127,17 +132,20 @@ var/global/datum/weather_air_grid/weather_air = null
 	return rh
 
 // Dew point (C) of air at temp_c with relative humidity rh % (Magnus formula).
+/// Returns the dew point in Celsius for air at temp_c and relative humidity rh.
 /proc/weather_dew_point(temp_c, rh)
 	rh = clamp(rh, 1, 100)
 	var/g = log(rh / 100) + 17.62 * temp_c / (243.12 + temp_c)
 	return 243.12 * g / (17.62 - g)
 
 // Relative humidity (%) of air at temp_c whose dew point is dew_c.
+/// Returns the relative humidity percent for air at temp_c with dew point dew_c.
 /proc/weather_relative_humidity(temp_c, dew_c)
 	dew_c = min(dew_c, temp_c)
 	return clamp(100 * (WEATHER_AIR_E ** (17.62 * dew_c / (243.12 + dew_c) - 17.62 * temp_c / (243.12 + temp_c))), 0, 100)
 
 // Strongest storm and heat system over a point, as list(storm, heat, severe).
+/// Returns the strongest storm, heat and severity values of weather systems at x, y.
 /proc/weather_air_systems_at(x, y)
 	var/storm = 0
 	var/heat = 0
@@ -152,6 +160,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	return list(storm, heat, severe)
 
 // Move every cell toward what it should be now; at once when snap is TRUE.
+/// Recomputes every grid cell's temperature, dew point, pressure and cloud from climate and weather systems.
 /datum/weather_air_grid/proc/settle(snap = FALSE)
 	var/fraction = climate_season_fraction()
 	for (var/row = 0, row < rows, row++)
@@ -201,6 +210,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	steps++
 
 // One weather tick (processes/weather.dm, through weather_systems_step()).
+/// Advances the weather centres and the air grid by one step, then the hail step.
 /proc/weather_air_step()
 	weather_centres_step()
 	if (!weather_air)
@@ -209,12 +219,14 @@ var/global/datum/weather_air_grid/weather_air = null
 	weather_air.settle()
 	weather_hail_step() // weather_precip.dm
 
+/// Returns the global weather air grid, creating it if needed.
 /proc/weather_air_grid()
 	if (!weather_air)
 		weather_air = new
 	return weather_air
 
 // The four cells round a tile and their weights, as list(i1, w1, ... i4, w4).
+/// Returns the four surrounding grid cell indexes and their blend weights for x, y.
 /datum/weather_air_grid/proc/blend_at(x, y)
 	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
 	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
@@ -226,6 +238,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	var/ay = fy - r0
 	return list(index(c0, r0), (1 - ax) * (1 - ay), index(c1, r0), ax * (1 - ay), index(c0, r1), (1 - ax) * ay, index(c1, r1), ax * ay)
 
+/// Returns the interpolated value of grid field at map position x, y.
 /datum/weather_air_grid/proc/value_at(list/field, x, y)
 	var/list/b = blend_at(x, y)
 	return field[b[1]] * b[2] + field[b[3]] * b[4] + field[b[5]] * b[6] + field[b[7]] * b[8]
@@ -233,6 +246,7 @@ var/global/datum/weather_air_grid/weather_air = null
 // ---- per-tile readers ----------------------------------------
 
 // Air temperature of the open sky over A, in C (not shelter or fires).
+/// Returns the air temperature at A, or null if it is not on a turf.
 /proc/weather_air_temp_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -240,6 +254,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return G.value_at(G.temp, T.x, T.y)
 
+/// Returns the dew point at A, or null if it is not on a turf.
 /proc/weather_dew_point_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -248,6 +263,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	return G.value_at(G.dew, T.x, T.y)
 
 // Relative humidity over A, in %.
+/// Returns the relative humidity at A, or null if it is not on a turf.
 /proc/weather_humidity_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -256,6 +272,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	return weather_relative_humidity(G.value_at(G.temp, T.x, T.y), G.value_at(G.dew, T.x, T.y))
 
 // Air pressure over A at sea level, in hPa.
+/// Returns the air pressure at A, or null if it is not on a turf.
 /proc/weather_pressure_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -264,6 +281,7 @@ var/global/datum/weather_air_grid/weather_air = null
 	return G.value_at(G.pressure, T.x, T.y)
 
 // Cloud cover over A, 0 (clear) to 1 (overcast).
+/// Returns the cloud cover from 0 to 1 at A, or null if it is not on a turf.
 /proc/weather_cloud_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -274,6 +292,7 @@ var/global/datum/weather_air_grid/weather_air = null
 // The grid for the Admin Map (admin_map.dm): list(cols, rows, cell size, temperatures,
 // humidities, pressures, clouds, wind east and wind north in m/s, fog %), each rounded,
 // one entry per cell by index.
+/// Returns the air grid fields as lists for the weather map display.
 /proc/weather_air_map_data()
 	var/datum/weather_air_grid/G = weather_air_grid()
 	var/list/t = list()

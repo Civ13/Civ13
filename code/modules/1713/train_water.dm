@@ -24,6 +24,7 @@
 	var/tender_fuel = 0
 
 // What a piece is worth in a steam engine's firebox; 0 when it does not burn there.
+/// Returns the steam fuel value of item I.
 /proc/steam_fuel_value(obj/item/I)
 	if (istype(I, /obj/item/stack/ore/coal))
 		return 15
@@ -134,6 +135,7 @@
 		return null
 	return "The bunker is [round(100 * S.tender_fuel / TENDER_FUEL_MAX)]% full of fuel and the tank holds [round(100 * S.tender_water / TENDER_WATER_MAX)]% water. Load it with coal or wood and pour water in; a fireman shovels the fuel into the engine next to it."
 
+/// Returns TRUE when W is an open container holding water.
 /proc/train_water_vessel(obj/item/W)
 	return istype(W, /obj/item/weapon/reagent_containers) && W.reagents && W.is_open_container() && W.reagents.has_reagent("water")
 

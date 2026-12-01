@@ -11,6 +11,7 @@
 #define MANIFEST_DEPTH 2
 
 // One manifest line for an item, or null when it carries no medical stock.
+/// Returns the manifest line for item I, or null if it is not medical supply.
 /proc/manifest_line(obj/item/I)
 	if (istype(I, /obj/item/stack/medical))
 		var/obj/item/stack/medical/S = I
@@ -26,6 +27,7 @@
 
 // Manifest lines for everything inside `holder`, looking into nested bags
 // and boxes up to MANIFEST_DEPTH deep.
+/// Returns manifest lines for the medical supplies in holder.
 /proc/manifest_lines(atom/holder, depth = 1, list/out = null)
 	if (!out)
 		out = list()
@@ -39,6 +41,7 @@
 			manifest_lines(I, depth + 1, out)
 	return out
 
+/// Returns the supply manifest text for container as packed by user.
 /proc/supply_manifest_text(mob/living/user, atom/container)
 	var/list/lines = manifest_lines(container)
 	var/packer = istype(user) ? (user.real_name || user.name) : "unknown"
@@ -49,6 +52,7 @@
 
 // Hooked from storage and closet attackby. TRUE when the click wrote (or
 // tried to write) a manifest, so the handbook is not put inside.
+/// Writes a supply manifest on the blank paper in user's other hand when W is clicked on container. Returns TRUE if it did.
 /proc/medical_manifest_click(obj/item/W, mob/living/user, atom/container)
 	if (!istype(W, /obj/item/weapon/doctor_handbook) || !istype(user) || user.a_intent == I_HARM)
 		return FALSE

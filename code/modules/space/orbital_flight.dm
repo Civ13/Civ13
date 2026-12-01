@@ -29,6 +29,7 @@
 
 // TRUE when a pad here may fly to region id: an orbit region, from a world
 // that is not itself in orbit, once the epoch has reached 1969.
+/// Returns TRUE when id is an orbit server a lander may fly to.
 /proc/space_flight_orbit_ok(id)
 	if (!istext(id) || !shard_group || !shard_group.enabled || orbit_world())
 		return FALSE
@@ -36,6 +37,7 @@
 	return islist(peer) && peer["kind"] == "ORBIT" && map && map.ordinal_age >= ORBIT_MIN_AGE
 
 // TRUE when the orbit region last said it has no free plane.
+/// Returns TRUE when the orbit server id has no free planes.
 /proc/space_flight_orbit_full(id)
 	var/list/peer = shard_group && shard_group.peers[id]
 	return islist(peer) && isnum(peer["free_planes"]) && peer["free_planes"] <= 0
@@ -127,6 +129,7 @@
 // ---------------------------------------------------------------- arrival
 
 // TRUE when nothing but vacuum and passing effects is left on plane z.
+/// Returns TRUE when plane z is open space with nothing on it but ghosts and effects.
 /proc/orbit_plane_empty(z)
 	if (!orbit_valid_plane(z))
 		return FALSE
@@ -141,6 +144,7 @@
 
 // TRUE when a capsule deck centred on x,y,z lies on open vacuum, clear of the
 // edge seams.
+/// Returns TRUE when a capsule can be placed at x, y, z in open space.
 /proc/orbit_capsule_site_clear(x, y, z)
 	if (x - LANDER_DECK_RADIUS < 2 || y - LANDER_DECK_RADIUS < 2 || x + LANDER_DECK_RADIUS > world.maxx - 1 || y + LANDER_DECK_RADIUS > world.maxy - 1)
 		return FALSE
@@ -152,6 +156,7 @@
 	return TRUE
 
 // The clear capsule site on plane z nearest its middle, or null.
+/// Returns the open space turf nearest the centre of plane z where a capsule can land, or null.
 /proc/orbit_capsule_site(z)
 	var/cx = round(world.maxx / 2)
 	var/cy = round(world.maxy / 2)
@@ -167,6 +172,7 @@
 // Where an arriving crew member of a flight to orbit appears: their capsule,
 // built by the first arrival. Null off an orbit world, or when no site is
 // left; they then arrive like any traveller.
+/// Returns the turf where the capsule of an arriving flight with payload P appears, or null.
 /proc/orbit_capsule_arrival_turf(list/P)
 	if (!orbit_world() || !islist(P) || !istext(P["lander"]))
 		return null

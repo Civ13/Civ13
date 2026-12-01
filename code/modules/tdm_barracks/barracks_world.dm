@@ -98,6 +98,7 @@
 	..()
 	barracks_area_entered(A, src)
 
+/// Sets or clears invulnerability on a human entering a barracks area depending on whether it is safe.
 /proc/barracks_area_entered(atom/movable/A, area/caribbean/barracks/B)
 	if (!ishuman(A) || !istype(B) || !map || map.ID != MAP_TDM_BARRACKS)
 		return
@@ -350,11 +351,13 @@ var/global/barracks_course_best_key = null
 
 // -- deaths cost nothing: patched up and back in the arrival hall ------------------
 
+/// Death hook: sends a dead human with a ckey back to the barracks lobby area.
 /hook/death/proc/barracks_death(mob/living/human/H, gibbed)
 	if (istype(H) && !gibbed && map && map.ID == MAP_TDM_BARRACKS && H.ckey)
 		barracks_return(H)
 	return TRUE
 
+/// Revives a dead human after a short delay and moves them to the barracks spawn point.
 /proc/barracks_return(mob/living/human/H)
 	set waitfor = FALSE
 	sleep(30)
@@ -380,11 +383,13 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 // Barracks pitch) the boots and jersey come off like any clothes, and only a
 // player in football boots on the pitch takes or keeps the ball, so nobody
 // walks off with it stuck to their feet or loses their clicks to kicking.
+/// Returns TRUE when H may dribble a football here.
 /proc/barracks_can_dribble(mob/living/human/H)
 	if (istype(map, /obj/map_metadata/football))
 		return TRUE
 	return istype(H) && istype(H.shoes, /obj/item/clothing/shoes/football) && istype(get_area(H), /area/caribbean/barracks/pitch)
 
+/// Returns whether item I may be removed from slot of M as part of a barracks kit change.
 /proc/barracks_kit_unequip(obj/item/I, mob/M, slot, disable_warning)
 	if (!slot || !M || !I.canremove)
 		return FALSE
@@ -460,6 +465,7 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 	barracks_football_reset(FB)
 	return TRUE
 
+/// Releases the football from its owner and returns it to the ball spot.
 /proc/barracks_football_reset(obj/item/football/FB)
 	if (!FB)
 		return

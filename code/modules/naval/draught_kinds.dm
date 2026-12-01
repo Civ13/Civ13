@@ -27,6 +27,7 @@
 // for one procedure, and a call costs it far less than the nested lists.
 var/global/list/draught_kinds = draught_kinds_list()
 
+/// Returns the table of design sheet kinds, with their names, titles, code limits and handlers.
 /proc/draught_kinds_list()
 	return list(
 		"SHIP" = list("name" = "ship", "title" = "Ship sheet", "max" = DESIGN_CODE_SHIP_MAX, "read" = /proc/ship_draught_from_code, "take" = "take", "open" = "open_designer", "window" = "ship_designer"),
@@ -46,6 +47,7 @@ var/global/list/draught_kinds = draught_kinds_list()
 	)
 
 // The longest code any kind of sheet accepts.
+/// Returns the longest design code length of any design kind.
 /proc/draught_code_max()
 	. = 0
 	for (var/kind in draught_kinds)

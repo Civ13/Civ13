@@ -56,15 +56,18 @@ var/global/sun_terrace_pending = FALSE
 // "z|azimuth|elevation" -> list of (maxy + 1) strings of (maxx + 1) light chars a-e.
 /datum/terrain_heights/var/list/sun_rows_by_key = list()
 
+/// Returns the cache key for a level z and sun angles list.
 /proc/sun_hill_key(z, list/angles)
 	return "[z]|[angles[1]]|[angles[2]]"
 
 // The corner lights for the hills' current sun on z, or null for the fixed light.
+/// Returns the cached sun-lit hill rows for level z at the current sun angles, or null.
 /datum/terrain_heights/proc/sun_hill_rows(z)
 	return sun_hill_angles ? sun_rows_by_key[sun_hill_key(z, sun_hill_angles)] : null
 
 // A corner's height for sun_corner_char: corner_level(), remembered in memo
 // when one is given (list(first column, first row, columns, then the heights)).
+/// Returns the terrain level at a corner, using memo to reuse a cached window of rows.
 /datum/terrain_heights/proc/sun_corner_at(list/rows, cy, cx, list/memo)
 	if (!memo)
 		return corner_level(rows, cy, cx)
@@ -80,6 +83,7 @@ var/global/sun_terrace_pending = FALSE
 
 // One corner's light under a sun. corner_level() reads the graded heights.
 // top: the highest corner on the map. Must match sun_light_rows() exactly.
+/// Returns the shading character for a hill corner given the sun angles.
 /datum/terrain_heights/proc/sun_corner_char(list/rows, cy, cx, list/angles, top, list/memo)
 	var/h0 = sun_corner_at(rows, cy, cx, memo)
 	var/el = angles[2]
@@ -137,6 +141,7 @@ var/global/sun_terrace_pending = FALSE
 	return ascii2text(99 + floor(level + 0.5))
 
 // The highest corner of z (heights only rise by grading, so callers refresh it).
+/// Returns the highest terrain level found on level z.
 /datum/terrain_heights/proc/sun_top(z)
 	var/list/rows = rows_by_z["[z]"]
 	. = 0
@@ -147,6 +152,7 @@ var/global/sun_terrace_pending = FALSE
 				. = level
 
 // Works out (or returns the cached) corner lights for a sun on z. Yields.
+/// Returns the sun-lit rows for level z at the given sun angles, building and caching them if needed.
 /datum/terrain_heights/proc/sun_light_rows(z, list/angles)
 	var/key = sun_hill_key(z, angles)
 	if (sun_rows_by_key[key])
@@ -234,6 +240,7 @@ var/global/sun_terrace_pending = FALSE
 	return out
 
 // Keeps the hills' current sun and the newest others, at most SUN_HILL_TABLES per z.
+/// Prunes cached sun-lit rows for level z that are no longer needed.
 /datum/terrain_heights/proc/sun_hill_prune(z)
 	var/prefix = "[z]|"
 	var/list/mine = list()
@@ -253,6 +260,7 @@ var/global/sun_terrace_pending = FALSE
 // A graded tile changes the corners around it and the shadows it casts: redo,
 // in every cached sun, the corners whose light can depend on it, and re-shade
 // the tiles whose sprite changed. Called from set_level.
+/// Updates cached sun-lit rows after the terrain height at x, y, z changed.
 /datum/terrain_heights/proc/sun_heights_changed(x, y, z)
 	var/prefix = "[z]|"
 	var/r = maxy - y + 1
@@ -294,6 +302,7 @@ var/global/sun_terrace_pending = FALSE
 			sun_hills_reshade_box(z, cx1, maxy - cy2, cx2 + 1, maxy - cy1 + 1)
 
 // Re-shades a box of tiles for the hills' current sun. Returns tiles changed.
+/// Re-shades the box from x1, y1 to x2, y2 on level z after a terrain change.
 /proc/sun_hills_reshade_box(z, x1, y1, x2, y2, serial = 0)
 	var/datum/terrain_heights/H = map ? map.terrain_heights() : null
 	if (!H)
@@ -324,6 +333,7 @@ var/global/sun_terrace_pending = FALSE
 // The hills follow a new sun: work out its lights if they are not ready, show
 // them around players at once, then across the rest of the map in batches, and
 // start on the next phase's sun. Called from sun_shadows_phase.
+/// Moves the hill shading to the new sun angles for the next time of day.
 /proc/sun_hills_phase(list/angles, next_tod)
 	set waitfor = FALSE
 	if (!angles || sun_same_angles(angles, sun_hill_angles) || !map || !map.terrain_height_file)

@@ -47,6 +47,7 @@
 
 // mob -> /datum/seabase_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the static list of open seabase designer sessions.
 /proc/seabase_designers()
 	var/static/list/open
 	if (!open)
@@ -56,6 +57,7 @@
 // Picture name -> its picture, sent to the window as "sead_<name>.png". The
 // hull, floor, hatch and shared modules are the station designer's; the moon
 // pool is cut by scripts/build_seabase_designer_icons.py.
+/// Returns the static table of sprites used by the seabase designer pieces.
 /proc/seabase_designer_sprites()
 	var/static/list/table
 	if (!table)
@@ -120,6 +122,7 @@
 
 // A plan for the window: list(name, rating, list(list(col, row, key), ...)),
 // the slots north row first.
+/// Returns the grid sheet of piece slots for seabase plan D.
 /proc/seabase_designer_sheet(datum/seabase_plan/D)
 	var/list/slots = list()
 	for (var/row = 1, row <= STATION_PLAN_SIDE, row++)
@@ -129,6 +132,7 @@
 				slots += list(list(col, row, key))
 	return list(D.name, D.hull_rating, slots)
 
+/// Returns the data object sent to the seabase designer page for session A and plan D, including the piece table.
 /proc/seabase_designer_data(datum/seabase_designer/A, datum/seabase_plan/D)
 	var/list/pieces = list()
 	var/list/piece_table = seabase_plan_pieces()
@@ -156,6 +160,7 @@
 		"HELP" = design_part_help_for("seabase_plan"),
 	)
 
+/// Returns the designer page HTML with the data for session A and plan D filled in.
 /proc/seabase_designer_html(datum/seabase_designer/A, datum/seabase_plan/D)
 	var/list/halves = splittext(seabase_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(seabase_designer_data(A, D)) + halves[2]
@@ -165,6 +170,7 @@
 // being the step (-1, 0 or 1) from the airlock to the sea its outer hatch
 // faces. An airlock docked to none or to several has no outer hatch to draw
 // (the checks say so).
+/// Returns the list of outer docking locks and their facing for seabase plan D.
 /proc/seabase_designer_locks(datum/seabase_plan/D)
 	. = list()
 	for (var/at in D.piece_cells("A"))
@@ -176,6 +182,7 @@
 
 // What the window is told of a plan: its figures, its airlocks' outer
 // hatches and its findings.
+/// Returns the summary for plan D shown in the designer: costs, design report and quarters.
 /proc/seabase_designer_answer(datum/seabase_plan/D)
 	var/list/C = D.costs()
 	var/datum/design_report/R = D.check_design()
@@ -193,9 +200,11 @@
 	)
 	qdel(R)
 
+/// Sends a status message text to the seabase designer window of user.
 /proc/seabase_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[SEABASE_DESIGNER_WINDOW].browser:seabaseStatus")
 
+/// Sends the stats of seabase plan D to the seabase designer window of user.
 /proc/seabase_designer_stats(mob/user, datum/seabase_plan/D)
 	user << output(list2params(list(json_encode(seabase_designer_answer(D)))), "[SEABASE_DESIGNER_WINDOW].browser:seabasePlan")
 
@@ -245,6 +254,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML page source of the seabase designer.
 /proc/seabase_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Base plan</title><style>

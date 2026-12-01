@@ -62,6 +62,7 @@
 
 // ---- Main Process Tick ----
 
+/// Runs one mission tick: counts down to the next mission or checks the active one for completion.
 /datum/mission_controller/proc/process_tick()
 	if(!mission_active)
 		if(next_mission_delay > 0)
@@ -87,6 +88,7 @@
 
 // ---- Completion Checks (per mission type) ----
 
+/// Completes or fails a sink mission depending on the target vessel.
 /datum/mission_controller/proc/check_sink_completion()
 	if(target_vessel)
 		if(QDELETED(target_vessel) || target_vessel.hull_strength <= 0)
@@ -94,6 +96,7 @@
 	else
 		complete_mission("Target vessel confirmed destroyed.")
 
+/// Completes a patrol mission once the sub reaches the target area and survives long enough.
 /datum/mission_controller/proc/check_patrol_completion()
 	// Patrol completes when the sub reaches the target area and survives 20 ticks
 	if(!global.subcom_map || !global.subcom_map.player_sub)
@@ -107,6 +110,7 @@
 	else
 		mission_timer = 0  // Reset if they leave the area
 
+/// Completes an escort mission when the escorted vessel arrives, or fails it when it is destroyed.
 /datum/mission_controller/proc/check_escort_completion()
 	// Escort completes when the escorted vessel reaches the destination
 	if(!escort_target || QDELETED(escort_target) || escort_target.hull_strength <= 0)
@@ -118,6 +122,7 @@
 		if(dist <= 100)
 			complete_mission("Escort vessel reached safe waters. Mission complete.")
 
+/// Completes a recon mission after the sub holds position at the target long enough.
 /datum/mission_controller/proc/check_recon_completion()
 	// Recon completes after holding position at target for SUB_MISSION_RECON_DURATION ticks
 	if(!global.subcom_map || !global.subcom_map.player_sub)
@@ -133,6 +138,7 @@
 			mission_timer = 0
 			send_radio_message("WARNING: You have left the recon area. Return to grid immediately.")
 
+/// Completes a rescue mission when the damaged vessel is escorted to safety, or fails it when it is destroyed.
 /datum/mission_controller/proc/check_rescue_completion()
 	// Rescue completes when the damaged vessel is escorted within rescue range of start
 	if(!target_vessel || QDELETED(target_vessel) || target_vessel.hull_strength <= 0)
@@ -143,6 +149,7 @@
 	if(dist <= SUB_MISSION_RESCUE_RANGE)
 		complete_mission("Rescued vessel brought to safe waters. Outstanding work, Commander.")
 
+/// Completes an ambush mission when all hostiles are destroyed, or fails it on timeout.
 /datum/mission_controller/proc/check_ambush_completion()
 	// Ambush completes when all hostiles are destroyed, or fails on timeout
 	mission_timer--
@@ -160,6 +167,7 @@
 
 // ---- Mission Generation ----
 
+/// Picks a new mission type by weighted random choice and sets it up.
 /datum/mission_controller/proc/generate_new_mission()
 	// Weighted random type selection: SINK 30, PATROL 25, ESCORT 20, RECON 15, AMBUSH 8, RESCUE 2
 	var/total_weight = 30 + 25 + 20 + 15 + 8 + 2
@@ -211,6 +219,7 @@
 
 // ---- Spawn: Sink Cargo ----
 
+/// Sets up a sink mission by spawning a hostile cargo ship at the target.
 /datum/mission_controller/proc/spawn_sink_mission()
 	target_vessel = spawn_enemy_npc(/datum/subcom_enemy/cargo_ship, target_x, target_y)
 	if(target_vessel)
@@ -228,6 +237,7 @@
 
 // ---- Spawn: Patrol ----
 
+/// Sets up a patrol mission by spawning a hostile patrol at the target.
 /datum/mission_controller/proc/spawn_patrol_mission()
 	var/datum/vessel_contact/npc/patrol_enemy = spawn_random_enemy(target_x, target_y)
 	if(global.subcom_map)
@@ -244,6 +254,7 @@
 
 // ---- Spawn: Escort ----
 
+/// Sets up an escort mission by spawning a friendly cargo vessel near the sub.
 /datum/mission_controller/proc/spawn_escort_mission()
 	// Spawn the friendly cargo vessel near the sub
 	var/escort_x = start_x + rand(-30, 30)
@@ -282,6 +293,7 @@
 
 // ---- Spawn: Recon ----
 
+/// Sets up a recon mission by spawning a few hostile patrols in the area.
 /datum/mission_controller/proc/spawn_recon_mission()
 	mission_timer = 0
 	// Spawn a few hostile patrols in the area (they don't know you're there yet)
@@ -305,6 +317,7 @@
 
 // ---- Spawn: Rescue ----
 
+/// Sets up a rescue mission by spawning a damaged friendly sub at the target.
 /datum/mission_controller/proc/spawn_rescue_mission()
 	// Spawn a damaged friendly sub at the target coordinates
 	target_vessel = spawn_enemy_npc(/datum/subcom_enemy/sub_diesel, target_x, target_y)
@@ -348,6 +361,7 @@
 
 // ---- Spawn: Ambush ----
 
+/// Sets up an ambush mission by spawning a group of hostiles that transit the area.
 /datum/mission_controller/proc/spawn_ambush_mission()
 	mission_timer = SUB_MISSION_AMBUSH_TIMEOUT
 	ambush_hostiles = list()
@@ -379,6 +393,7 @@
 
 // ---- Mission Completion ----
 
+/// Ends the mission as completed, with flavor_msg as the radio message.
 /datum/mission_controller/proc/complete_mission(var/flavor_msg)
 	mission_active = FALSE
 	is_completed = TRUE
@@ -392,6 +407,7 @@
 
 // ---- Mission Failure ----
 
+/// Ends the mission as failed, giving the reason.
 /datum/mission_controller/proc/fail_mission(var/reason)
 	mission_active = FALSE
 	is_completed = FALSE
@@ -404,6 +420,7 @@
 
 // ---- Cleanup ----
 
+/// Clears the targets of the previous mission.
 /datum/mission_controller/proc/cleanup_previous_mission()
 	if(target_vessel)
 		target_vessel = null
@@ -414,6 +431,7 @@
 
 // ---- Radio Relay ----
 
+/// Sends message over the radio console.
 /datum/mission_controller/proc/send_radio_message(var/message)
 	if(!radio_console || QDELETED(radio_console))
 		for(var/obj/structure/machinery/sub_control/radio_console/RC in world)
@@ -424,6 +442,7 @@
 
 // ---- Mission Status Query ----
 
+/// Returns the current mission as status text.
 /datum/mission_controller/proc/get_status_text()
 	if(!mission_active)
 		return "NO ACTIVE ORDERS"

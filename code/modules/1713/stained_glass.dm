@@ -14,6 +14,7 @@
 var/global/list/stained_glass_windows // lazy; laid stained windows, for the time of day
 
 // colour name -> hex
+/// Returns the table of named stained glass colours and their hex values.
 /proc/stained_glass_colour_table()
 	var/static/list/colours
 	if (!colours)
@@ -61,6 +62,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	painting_open_editor(user, src)
 
 // "#rgb" shrunk copy -> list of 25 "#rrggbb", top row first.
+/// Parses a stained glass design string small into a list of cell colours, or null if it is malformed.
 /proc/stained_glass_cells(small)
 	if (!istext(small) || length(small) != STAINED_CELLS * STAINED_CELLS * 3)
 		return null
@@ -73,6 +75,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	return out
 
 // The window drawn with its design: frame, coloured cells, lead and shine.
+/// Builds, and caches, the icon for a stained glass design string.
 /proc/stained_glass_build_icon(small)
 	var/key = "stained|[small]"
 	var/icon/cached = painting_icon_cache[key]
@@ -94,6 +97,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	return I
 
 // The mean colour of the glass, for the light it casts.
+/// Returns the colour a stained glass design glows with in daylight, or null if the design is invalid.
 /proc/stained_glass_glow_colour(small)
 	var/list/cells = stained_glass_cells(small)
 	if (!cells)
@@ -109,6 +113,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	return rgb(round(r / cells.len), round(g / cells.len), round(b / cells.len))
 
 // Called first by window_frame/attackby (window.dm).
+/// Fits the finished stained glass canvas C into window frame F for user. Returns TRUE when handled.
 /proc/stained_glass_fit(obj/item/canvas/stained_glass/C, obj/structure/window_frame/F, mob/user)
 	if (!C.finished)
 		to_chat(user, SPAN_WARNING("Lay out the design first: use \the [C] in hand."))
@@ -136,6 +141,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	return TRUE
 
 // Every stained window rechecks its light when the time of day changes (lighting_system.dm).
+/// Updates the daylight glow on every stained glass window.
 /proc/stained_glass_daylight_step()
 	for (var/obj/structure/window/classic/stained/W in stained_glass_windows)
 		W.daylight_glow()
@@ -236,6 +242,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	return ..()
 
 // A stained window counts as art (mood_living.dm).
+/// Returns TRUE when S is a stained glass window holding a canvas.
 /proc/stained_glass_is_art(obj/S)
 	var/obj/structure/window/classic/stained/W = S
 	return istype(W) && !isnull(W.held_canvas())

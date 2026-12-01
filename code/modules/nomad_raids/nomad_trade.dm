@@ -5,6 +5,7 @@
 // caravan on the thief. Unspent credit is handed back when the caravan
 // packs up.
 
+/// Returns the list of goods nomad traders may offer for the given age.
 /proc/nomad_trade_goods(age)
 	var/list/goods = list(
 		/obj/item/stack/material/leather,
@@ -24,6 +25,7 @@
 		goods += list(/obj/item/weapon/reagent_containers/pill/penicillin, /obj/item/weapon/reagent_containers/pill/paracetamol)
 	return goods
 
+/// Returns the price nomads ask for item I.
 /proc/nomad_trade_price(obj/item/I)
 	var/base = I.value
 	if (istype(I, /obj/item/stack))
@@ -35,6 +37,7 @@
 // the stall, else the nearest player there. Gloves leave no prints, so an item
 // a gloved player drops still carries whoever touched it before; on Gaia that
 // credited a dead player instead of the one standing at the stall.
+/// Returns the nearby defender who paid with item I, based on its fingerprints, or null.
 /datum/nomad_raid/proc/payer_of(obj/item/I)
 	var/list/near = nomad_raid_defenders_near(get_turf(leader), 3)
 	var/printed = I.fingerprintslast ? ckey(I.fingerprintslast) : null
@@ -50,6 +53,7 @@
 		return nearest.ckey
 	return printed
 
+/// Starts the trade stall: raiders halt, turn peaceful and set out goods.
 /datum/nomad_raid/proc/begin_trade()
 	set_state("trade", "customers in sight")
 	set_hostile(FALSE)
@@ -81,12 +85,14 @@
 	cue("Traders of the [clan]! Lay payment at my feet, then take what you paid for. Fair prices, no thieves.", "spreads their wares on the ground and gestures at them.")
 
 // Price list for the coordinator and status.
+/// Returns the stall goods as a list of ref, name, price and base price entries.
 /datum/nomad_raid/proc/goods_list()
 	var/list/out = list()
 	for (var/obj/item/I in goods)
 		out += list(list("ref" = "\ref[I]", "name" = "[I.name]", "price" = goods[I], "base" = base_price[I]))
 	return out
 
+/// Runs one trading tick, handling attacks on the stall and customers.
 /datum/nomad_raid/proc/tick_trade(list/alive, hurt, decide)
 	if (hurt)
 		cue("Bandits! Guards, to me!")
@@ -170,6 +176,7 @@
 
 // A caravan aimed at players waits for one of them to come to the stall,
 // up to NOMAD_TRADE_WAIT, before packing up unsold goods.
+/// Returns TRUE while the traders are still waiting for expected guests to visit.
 /datum/nomad_raid/proc/waiting_for_guests()
 	if (!target_ckeys.len || world.time - state_at > NOMAD_TRADE_WAIT)
 		return FALSE
@@ -179,6 +186,7 @@
 	return TRUE
 
 // Payments a sale spent stay with the trader; the rest can be handed back.
+/// Spends the stored payments of who toward price, keeping the newest that cover remaining credit.
 /datum/nomad_raid/proc/spend_payments(who, price)
 	var/list/paid = payments[who]
 	if (!islist(paid))
@@ -197,6 +205,7 @@
 	payments[who] = keep
 
 // Unsold goods are packed away, and unspent payments are handed back.
+/// Packs up the trade stall, deleting unsold goods left on the floor.
 /datum/nomad_raid/proc/pack_up()
 	if (kind != "trade")
 		return

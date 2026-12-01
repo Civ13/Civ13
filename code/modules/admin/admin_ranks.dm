@@ -1,6 +1,7 @@
 var/list/admin_ranks = list()								//list of all ranks with associated rights
 
 //load our rank - > rights associations
+/// Loads the admin ranks and their rights from the admin ranks config.
 /proc/load_admin_ranks()
 	admin_ranks.Cut()
 
@@ -60,6 +61,7 @@ var/loaded_admins = FALSE
 var/loaded_admins_text = null
 var/admins_file_path = null
 
+/// Startup hook that loads the admins. Returns TRUE.
 /hook/startup/proc/loadAdmins()
 	load_admins()
 	return TRUE
@@ -70,6 +72,7 @@ var/admins_file_path = null
 // (scripts/shard-group/shard_group.py region_dir), so that file is
 // ../<gate>/SQL/admins.txt. A lone server, and that world itself, use their own.
 // The gate stays put when the host moves the mainland (Gaia, 2026-11-15).
+/// Returns the path of the admins list file, choosing it once from the region setup.
 /proc/admins_file()
 	if (admins_file_path)
 		return admins_file_path
@@ -92,6 +95,7 @@ var/admins_file_path = null
 				admins_file_path = shared
 	return admins_file_path
 
+/// Returns the text of the admins list file with Windows line endings removed, or empty text if missing.
 /proc/admins_file_text()
 	var/F = admins_file()
 	if (!fexists(F))
@@ -102,6 +106,7 @@ var/admins_file_path = null
 	// The loader splits on "|||\n"; a file saved with Windows line endings must too.
 	return replacetext(text, ascii2text(13), "")
 
+/// Loads the admin list from file and gives admins their rights. Skips the work when nothing changed unless force is set.
 /proc/load_admins(var/force = FALSE)
 	if (loaded_admins && !force)
 		if (admins_file_text() == loaded_admins_text)
@@ -168,6 +173,7 @@ var/admins_file_path = null
 	loaded_admins = TRUE
 
 #ifdef TESTING
+/// Changes this client's admin rank to newrank and refreshes their admin verbs.
 /client/verb/changerank(newrank in admin_ranks)
 	if (holder)
 		holder.rank = newrank
@@ -177,6 +183,7 @@ var/admins_file_path = null
 	remove_admin_verbs()
 	holder.associate(src)
 
+/// Sets this client's admin rights to newrights and refreshes their admin verbs.
 /client/verb/changerights(newrights as num)
 	if (holder)
 		holder.rights = newrights

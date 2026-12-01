@@ -31,9 +31,11 @@ var/global/list/agent_characters = list()
 	var/rate_count = 0
 	var/mob/agent_proxy/proxy
 
+/// Returns TRUE when this agent has the given scope or all scopes.
 /datum/agent_identity/proc/has_scope(scope)
 	return ("*" in scopes) || (scope in scopes)
 
+/// Returns this agent's proxy mob, creating it if needed.
 /datum/agent_identity/proc/get_proxy()
 	if (!proxy)
 		proxy = new /mob/agent_proxy(src)
@@ -53,12 +55,14 @@ var/global/list/agent_characters = list()
 	var/next_job = 1
 	var/datum/agent_identity/current_agent
 
+/// Reloads the settings and returns TRUE when at least one agent is configured.
 /datum/agent_control/proc/enabled()
 	reload()
 	return agents.len > 0
 
 // Re-parse only when the file text changes. Invalid lines are ignored and
 // reported to the server log by line number, never by content.
+/// Reloads the agent settings from the config file if it changed.
 /datum/agent_control/proc/reload()
 	var/text = fexists(AGENT_CONTROL_CONFIG) ? file2text(AGENT_CONTROL_CONFIG) : ""
 	if (text == config_text)
@@ -120,15 +124,18 @@ var/global/list/agent_characters = list()
 	for (var/client/C in clients)
 		update_handover_verbs(C)
 
+/// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()
 	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "visits", "ooc", "bug_report")
 
+/// Returns TRUE when name is a valid agent name (1 to 32 letters, digits, dashes or underscores).
 /proc/agent_control_valid_name(name)
 	if (!istext(name) || length(name) < 1 || length(name) > 32)
 		return FALSE
 	var/static/regex/allowed = regex(@"^[A-Za-z0-9_-]+$")
 	return allowed.Find(name)
 
+/// Returns TRUE when token has a valid shape and length.
 /proc/agent_control_valid_token(token)
 	if (!istext(token) || length(token) < 32 || length(token) > 128)
 		return FALSE
@@ -136,6 +143,7 @@ var/global/list/agent_characters = list()
 	return allowed.Find(token)
 
 // Accepts a rank name from config/admin_ranks.txt or a number of R_* flags.
+/// Converts value, a number or an admin rank name, into a rights value.
 /proc/agent_control_parse_rights(value)
 	if (!istext(value))
 		return 0
@@ -148,6 +156,7 @@ var/global/list/agent_characters = list()
 	return isnum(rank_rights) ? rank_rights : 0
 
 // Same-length comparison that does not stop at the first difference.
+/// Returns TRUE when the two tokens are identical, comparing every character.
 /proc/agent_control_token_matches(supplied, expected)
 	if (!istext(supplied) || !istext(expected) || length(supplied) != length(expected))
 		return FALSE
@@ -157,6 +166,7 @@ var/global/list/agent_characters = list()
 			diff++
 	return diff == 0
 
+/// Returns the JSON text of payload, with request_id attached, or an error if it is too large.
 /datum/agent_control/proc/respond(list/payload, request_id)
 	if (request_id)
 		payload["request_id"] = request_id
@@ -168,6 +178,7 @@ var/global/list/agent_characters = list()
 		text = json_encode(short)
 	return text
 
+/// Returns the JSON text of an error response with the given code and detail.
 /datum/agent_control/proc/error(code, detail, request_id)
 	var/list/payload = list("ok" = FALSE, "error" = code)
 	if (detail)
@@ -175,6 +186,7 @@ var/global/list/agent_characters = list()
 	return respond(payload, request_id)
 
 // Entry point from /world/Topic. Credentials stay out of the generic Topic log.
+/// Handles one request from an agent, checking its address and credentials. Returns the JSON response text.
 /datum/agent_control/proc/handle(list/input, addr)
 	var/request_id = input["request_id"]
 	if (!istext(request_id) || length(request_id) > 64)
@@ -242,28 +254,33 @@ var/global/list/agent_characters = list()
 	return respond(list("ok" = TRUE, "action" = action, "result" = result), request_id)
 
 // Raised inside actions; handle() turns it into {"ok": false}.
+/// Aborts the current agent request with an error code and detail.
 /proc/agent_fail(code, detail = "")
 	var/exception/E = new("agent_control_error")
 	E.desc = "[code]:[detail]"
 	throw E
 
 // Audit helpers. Mutating actions always reach the admin log.
+/// Logs an agent action to the admin log, and tells admins unless notify_admins is FALSE.
 /datum/agent_control/proc/audit(datum/agent_identity/A, action, detail, notify_admins = TRUE)
 	var/line = "AGENT [A.name]: [action][detail ? " - [detail]" : ""]"
 	log_admin(line)
 	if (notify_admins)
 		message_admins(html_encode(line))
 
+/// Logs a read-only agent action to the game log without notifying admins.
 /datum/agent_control/proc/audit_read(datum/agent_identity/A, action, detail)
 	game_log("AGENT", "[A.name]: [action][detail ? " - [detail]" : ""]")
 
 // The action catalog. Keep in sync with tools/agent-control/catalog.py; the
 // offline test compares the two.
+/// Returns the cached table of agent actions and their required scopes.
 /proc/agent_control_actions()
 	var/static/list/actions = agent_control_actions_table()
 	return actions
 
 
+/// Builds the table of agent actions and their required scopes.
 /proc/agent_control_actions_table()
 	return list(
 		"discover" = list("scope" = "observe"),
@@ -303,6 +320,7 @@ var/global/list/agent_characters = list()
 
 // Direct calls, not call(): BYOND does not propagate agent_fail() exceptions
 // out of procs started with call().
+/// Runs the named agent action for agent A with request req and returns its result.
 /datum/agent_control/proc/dispatch(action, datum/agent_identity/A, list/req)
 	switch (action)
 		if ("discover") return act_discover(A, req)
@@ -343,9 +361,11 @@ var/global/list/agent_characters = list()
 // ---------------------------------------------------------------------------
 // Value encoding. Everything leaving the server is JSON-safe and bounded.
 
+/// Returns the reference text of datum D, used to identify it in agent requests.
 /proc/agent_ref(datum/D)
 	return "\ref[D]"
 
+/// Converts value into a form that can be sent to agents as JSON, to the given depth.
 /proc/agent_encode(value, depth = 0)
 	if (isnull(value))
 		return null
@@ -403,6 +423,7 @@ var/global/list/agent_characters = list()
 // Arguments arriving from agents. Scalars pass through; objects describe refs:
 //   {"ref": "[0x...]"}  {"type": "/obj/item"}  {"ckey": "name"}
 //   {"turf": [x, y, z]}  {"list": [...]}  {"text": "literal"}
+/// Converts a decoded request value back into a game value, resolving references, paths and clients.
 /proc/agent_decode(value)
 	if (!islist(value))
 		return value
@@ -435,6 +456,7 @@ var/global/list/agent_characters = list()
 
 // Targets: "world", "global", "global:<var>", "[0x...]" refs, "ckey:<ckey>"
 // (that player's mob), "client:<ckey>", "turf:x,y,z".
+/// Returns the object, client, world or global that the target text names. Fails if it does not exist.
 /proc/agent_resolve_target(target)
 	if (!istext(target) || !length(target))
 		agent_fail("bad_target", "target is required")
@@ -503,6 +525,7 @@ var/global/list/agent_characters = list()
 	agent_holder = new /datum/admins("Agent", A.rights, "agent-[lowertext(A.name)]")
 	admin_datums -= "agent-[lowertext(A.name)]"
 
+/// Returns TRUE when the agent proxy has the required rights, or any rights if none are required.
 /mob/agent_proxy/proc/has_rights(rights_required)
 	if (!identity)
 		return FALSE
@@ -511,11 +534,13 @@ var/global/list/agent_characters = list()
 		return identity.rights != 0
 	return (identity.rights & rights_required) != 0
 
+/// Stores a message received by the proxy as plain text, keeping only the latest ones.
 /mob/agent_proxy/proc/capture(message)
 	if (agent_output.len >= 50)
 		agent_output.Cut(1, 2)
 	agent_output += agent_plain_text(message)
 
+/// Returns message with tags removed and shortened to 1024 characters.
 /proc/agent_plain_text(message)
 	var/static/regex/tags = regex(@"<[^>]*>", "g")
 	var/text = html_decode(tags.Replace("[message]", ""))
@@ -535,6 +560,7 @@ var/global/list/agent_characters = list()
 	var/list/output = list()
 	var/started
 
+/// Returns a list reporting this job's state, result, error and output.
 /datum/agent_job/proc/report()
 	var/list/out = list("job" = id, "label" = label, "done" = done)
 	if (done)
@@ -545,6 +571,7 @@ var/global/list/agent_characters = list()
 		out["output"] = output.Copy()
 	return out
 
+/// Starts a background job calling procref on target with arguments for agent A. Fails when too many are running.
 /datum/agent_control/proc/run_job(datum/agent_identity/A, label, target, procref, list/arguments)
 	if (jobs.len >= AGENT_CONTROL_MAX_JOBS)
 		for (var/id in jobs)
@@ -566,6 +593,7 @@ var/global/list/agent_characters = list()
 	execute_job(J, P, target, procref, arguments)
 	return J.report()
 
+/// Runs the job's proc call as the agent proxy and stores its result, error and output.
 /datum/agent_control/proc/execute_job(datum/agent_job/J, mob/agent_proxy/P, target, procref, list/arguments)
 	set waitfor = FALSE
 	usr = P

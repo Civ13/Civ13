@@ -37,6 +37,7 @@
 	var/list/trade_watched = null // "node>path" => 1 for each kind of thing watched, "node" => kinds watched
 
 // How much of a subject can be learned from a teacher.
+/// Returns the largest fraction of research node N that can be learned by hand from a teacher.
 /proc/trade_learning_cap(datum/research_node/N)
 	if (!N)
 		return 0
@@ -44,6 +45,7 @@
 	return (N.era_tier < TRADE_FULL_BELOW_TIER || knowledge_band(N.id) == KNOWLEDGE_SPREADING) ? 1 : TRADE_LATE_CAP
 
 // Whether src could learn more of node_id from a teacher now.
+/// Returns TRUE when this human can learn node_id by working with a teacher.
 /mob/living/human/proc/can_learn_trade(node_id)
 	if (!map || !map.book_research_enabled() || stat != CONSCIOUS)
 		return FALSE
@@ -55,6 +57,7 @@
 	return study_fraction(node_id) < trade_learning_cap(N)
 
 // Someone within reach, awake and present, who knows node_id.
+/// Returns a nearby conscious human who knows node_id and could teach it, or null.
 /mob/living/human/proc/trade_teacher(node_id)
 	if (!isturf(loc))
 		return null
@@ -65,12 +68,14 @@
 			return M
 	return null
 
+/// Returns how many times this human has watched the work identified by key.
 /mob/living/human/proc/trade_watch_count(key)
 	if (!islist(trade_watched))
 		return 0
 	var/value = trade_watched[key]
 	return isnum(value) ? max(0, value) : 0
 
+/// Returns a sanitised watched work list from saved value.
 /proc/clean_trade_watched(value)
 	var/list/result = list()
 	if (islist(value))
@@ -94,6 +99,7 @@
 
 // Adds share of node_id to what src has learned of it. Reaching the whole of
 // an early subject teaches it. Returns the share actually added.
+/// Adds share of hands-on learning of node_id, possibly completing it. Returns the progress added, or 0.
 /mob/living/human/proc/add_trade_learning(node_id, share, mob/living/human/teacher)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || share <= 0 || !can_learn_trade(node_id))
@@ -119,6 +125,7 @@
 	return after - before
 
 // Teaching someone through a subject teaches the teacher too, once per pupil.
+/// Rewards the teacher for this human learning N from them. Returns the scholarship gained, or 0.
 /mob/living/human/proc/reward_trade_teacher(mob/living/human/teacher, datum/research_node/N)
 	if (!istype(teacher) || !N || teacher == src)
 		return 0
@@ -129,6 +136,7 @@
 
 // Called when someone finishes making something (practice_work.dm): people
 // within reach who could learn its subject pick some of it up.
+/// Credits nearby watchers who could learn from user making result_path_string. Returns how many learned.
 /proc/note_craft_watched(mob/user, result_path_string)
 	var/mob/living/human/maker = user
 	if (!istype(maker) || !isturf(maker.loc) || !map || !map.book_research_enabled())
@@ -159,6 +167,7 @@
 // ---------- Guided work ----------
 
 // The subject H could make result_path_string for under guidance, or null.
+/// Returns the node H works guided on when making result_path_string beside a teacher, or null.
 /proc/guided_work_node(mob/living/human/H, result_path_string)
 	if (!istype(H) || !istext(result_path_string) || !map || !map.book_research_enabled())
 		return null
@@ -167,15 +176,18 @@
 		return null
 	return node_id
 
+/// Returns TRUE when H may make result_path_string as guided work.
 /proc/guided_work_allowed(mob/living/human/H, result_path_string)
 	return guided_work_node(H, result_path_string) ? TRUE : FALSE
 
 // Percent of guided attempts a pupil spoils, by their crafting skill.
+/// Returns the percent chance that guided work fails, lower with higher crafting skill.
 /mob/living/human/proc/guided_fail_chance()
 	var/skill = islist(stats) && islist(stats["crafting"]) ? stats["crafting"][1] : 100
 	return clamp(round(TRADE_GUIDED_FAIL - (skill - 100) * 0.6), TRADE_GUIDED_FAIL_FLOOR, TRADE_GUIDED_FAIL)
 
 // A spoiled guided attempt: the materials are gone, the lesson is not.
+/// Handles a failed guided craft by H: leaves a ruined item and still teaches a little. Returns the learning added.
 /proc/commit_guided_failure(mob/living/human/H, node_id, result_path_string)
 	var/mob/living/human/teacher = H.trade_teacher(node_id)
 	var/turf/T = get_turf(H)
@@ -189,6 +201,7 @@
 
 // Called when something is made (practice_work.dm). TRUE if it was guided
 // work, which then is no prototype.
+/// Credits H for guided work on result_path_string beside a teacher. Returns TRUE when it counted.
 /proc/record_guided_work(mob/user, result_path_string)
 	var/mob/living/human/H = user
 	var/node_id = guided_work_node(H, result_path_string)

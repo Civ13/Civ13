@@ -22,6 +22,7 @@
 	..()
 	reseed(seed)
 
+/// Resets the generator to the given seed.
 /datum/zombie_city_rng/proc/reseed(seed)
 	seed = isnum(seed) ? abs(round(seed)) : 1
 	state = seed % ZOMBIE_CITY_RNG_MOD
@@ -31,6 +32,7 @@
 		advance()
 
 // Every intermediate value stays below 2^24, where floats are exact integers.
+/// Advances the random state and returns the next number.
 /datum/zombie_city_rng/proc/advance()
 	var/s_hi = round(state / ZOMBIE_CITY_RNG_LIMB)
 	var/s_lo = state - s_hi * ZOMBIE_CITY_RNG_LIMB
@@ -48,6 +50,7 @@
 	return round(state / 256)
 
 // Integer in [low, high]. Reversed bounds are swapped; equal bounds return low.
+/// Returns a random whole number from low to high inclusive.
 /datum/zombie_city_rng/proc/between(low, high)
 	low = round(low)
 	high = round(high)
@@ -61,15 +64,18 @@
 	return low + advance() % span
 
 // TRUE with the given percentage.
+/// Returns TRUE with the given percent chance.
 /datum/zombie_city_rng/proc/chance(percent)
 	return advance() % 100 < percent
 
+/// Returns a random item from options, or null when it is empty.
 /datum/zombie_city_rng/proc/choose(list/options)
 	if (!islist(options) || !options.len)
 		return null
 	return options[between(1, options.len)]
 
 // Fisher-Yates in place, so callers can take the first n as a sample.
+/// Shuffles items in place and returns it.
 /datum/zombie_city_rng/proc/shuffle(list/items)
 	for (var/i = items.len, i > 1, i--)
 		var/j = between(1, i)

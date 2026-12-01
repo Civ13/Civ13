@@ -25,6 +25,7 @@
 
 // The kinds of treaty in force between two province groups, or an empty
 // list when either is not a nation.
+/// Returns the list of treaty kinds in force between two nation groups.
 /proc/province_treaty_kinds(group_a, group_b)
 	. = list()
 	if (!istext(group_a) || !istext(group_b) || group_a == group_b)
@@ -36,19 +37,23 @@
 		if (R["other"] == other)
 			. += R["kind"]
 
+/// Returns TRUE when the two groups are at war.
 /proc/province_groups_at_war(group_a, group_b)
 	return ("war" in province_treaty_kinds(group_a, group_b))
 
 // An alliance, or an overlord and its vassal.
+/// Returns TRUE when the two groups are allied or in an overlord and vassal bond.
 /proc/province_groups_allied(group_a, group_b)
 	var/list/kinds = province_treaty_kinds(group_a, group_b)
 	return ("alliance" in kinds) || ("overlord" in kinds) || ("vassal" in kinds)
 
 // TRUE when group_a may not contest group_b's provinces (allied, a pact, or vassalage).
+/// Returns TRUE when the two groups are allied or have a pact.
 /proc/province_groups_friendly(group_a, group_b)
 	return province_groups_allied(group_a, group_b) || ("pact" in province_treaty_kinds(group_a, group_b))
 
 // Why attacker may not besiege holder under their treaties, or null.
+/// Returns the reason attacker cannot besiege holder for lack of a war, or null when it can.
 /proc/province_treaty_siege_block(attacker, holder)
 	if (findtext(attacker, "nation:") != 1 || findtext(holder, "nation:") != 1)
 		return null
@@ -57,6 +62,7 @@
 	return "Your nation must be at war with [province_group_name(holder)] to besiege it: declare war under Nation > Foreign affairs."
 
 // Which side a person at the seat stands for: "attack", "defend" or null.
+/// Returns which side of a siege between attacker and holder a group is on: attack, defend or neither.
 /proc/province_siege_side(group, attacker, holder)
 	if (group == attacker)
 		return "attack"
@@ -72,6 +78,7 @@
 // --- Vassals -------------------------------------------------------------------------
 
 // Tells the coordinator that faction (a besieger) won a siege against holder.
+/// Reports a siege won by faction against holder to the nation system.
 /proc/province_siege_report(faction, holder)
 	var/id = nation_faction_id(faction)
 	if (!id || findtext(holder, "nation:") != 1 || findtext(province_group_of(faction), "nation:") != 1)
@@ -79,6 +86,7 @@
 	nation_send(list("op" = "siege_won", "actor" = "world", "faction" = id, "other" = copytext(holder, 8)))
 
 // The overlord of nation nid, or null.
+/// Returns the overlord of nation nid, or null if it is not a vassal.
 /proc/nation_overlord_of(nid)
 	for (var/list/R in nation_treaties_of(nid)["in_force"])
 		if (R["kind"] == "vassal")
@@ -86,6 +94,7 @@
 	return null
 
 // Moves up to worth in whole coins from box A to box B, largest first.
+/// Moves coins between two faction strongboxes.
 /proc/province_coin_move(obj/structure/closet/crate/faction_strongbox/A, obj/structure/closet/crate/faction_strongbox/B, worth)
 	var/list/stacks = A.coin_stacks()
 	var/list/sorted = list()
@@ -112,6 +121,7 @@
 	return round(paid, 0.1)
 
 // Called with each nation refresh (nation.dm). Nothing sleeps.
+/// Moves vassal tribute payments to their overlords.
 /proc/province_vassal_tribute()
 	if (!map || !shard_group || !shard_group.enabled)
 		return

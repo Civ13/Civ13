@@ -28,6 +28,7 @@
 // The sea beyond side of region at fraction f along it (0 west/south, 1
 // east/north): an ocean id, "mediterranean", "coastal", or null when the
 // links do not say.
+/// Returns the sea beyond the given side of region, or null when none is known.
 /proc/voyage_waters_sea_beyond(region, side, f)
 	if (!istext(region) || !istext(side))
 		return null
@@ -50,6 +51,7 @@
 	return null
 
 // How warm the chart is at row y: 1 in the middle rows, 0 at the top and bottom.
+/// Returns the warmth of chart row y from 0 to 1, warmest at the middle.
 /proc/voyage_waters_warmth(y)
 	var/height = world_chart["height"]
 	if (!isnum(height) || height < 2 || !isnum(y))
@@ -57,6 +59,7 @@
 	var/half = (height - 1) / 2
 	return clamp(1 - abs(y - half) / half, 0, 1)
 
+/// Returns the climate band, icy, temperate or tropic, for the given warmth and sea.
 /proc/voyage_waters_band(warmth, sea = null)
 	if (sea == "arctic" || sea == "southern" || warmth < VOYAGE_WATERS_ICY)
 		return "icy"
@@ -67,6 +70,7 @@
 // hazard and a sighting each chart tile; sail multiplies a chart tile's time
 // under sail (engines are not driven by the wind); eat is rations a crew
 // member eats a tile.
+/// Returns the waters description list for sea and band, with its hazard modifiers.
 /proc/voyage_waters(sea, band)
 	if (!(band in list("icy", "temperate", "tropic")))
 		band = "temperate"
@@ -112,6 +116,7 @@
 	W["name"] = voyage_waters_name(sea, band)
 	return W
 
+/// Returns the display name of the waters for sea and band.
 /proc/voyage_waters_name(sea, band)
 	var/list/O = sea ? world_oceans[sea] : null
 	if (islist(O) && istext(O[3]))
@@ -124,6 +129,7 @@
 		return band == "icy" ? "icy coastal waters" : (band == "tropic" ? "warm coastal waters" : "coastal waters")
 	return band == "icy" ? "icy waters" : (band == "tropic" ? "tropical waters" : "the open sea")
 
+/// Returns the display name of a hazard of the given kind in waters W.
 /proc/voyage_waters_hazard_name(kind, list/W)
 	switch (kind)
 		if ("storm") return "squalls"
@@ -134,6 +140,7 @@
 	return kind
 
 // What the crew read at the chart station about the waters that way.
+/// Returns the description text of waters W, including ration needs for the given crew and tiles.
 /proc/voyage_waters_text(list/W, crew = 0, tiles = 0)
 	if (!islist(W))
 		return ""
@@ -162,11 +169,13 @@
 	return jointext(parts, " ")
 
 // Rations crew eat over tiles chart tiles in waters W (rounded up).
+/// Returns the rations needed for crew over tiles of voyage in waters W, rounded up.
 /proc/voyage_rations_needed(crew, tiles, list/W = null)
 	var/eat = islist(W) && isnum(W["eat"]) ? W["eat"] : 1
 	return -round(-crew * tiles * eat)
 
 // Something said aboard now and then as she sails, or null.
+/// Returns a flavour line for the waters W, or null when W is invalid.
 /proc/voyage_waters_line(list/W)
 	if (!islist(W))
 		return null

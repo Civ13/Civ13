@@ -1,3 +1,4 @@
+/// Returns the blended colour of the reagents in this holder.
 /datum/reagents/proc/get_color()
 	if (!reagent_list || !reagent_list.len)
 		return "#ffffffff"

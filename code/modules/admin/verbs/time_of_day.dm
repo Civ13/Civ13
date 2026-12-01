@@ -1,3 +1,4 @@
+/// Debug verb that picks a new time of day and relights the map.
 /client/proc/change_time_of_day()
 	set category = "Debug"
 	set name = "Change Time of Day"
@@ -11,6 +12,7 @@
 	to_chat(src, "<span class = 'warning'>Updating lights, please wait...</span>")
 	progress_time_of_day(caller_ref = src, force = TRUE)
 
+/// Debug verb that turns the day and night cycle on or off.
 /client/proc/toggle_time_of_day()
 	set category = "Debug"
 	set name = "Toggle Time of Day"
@@ -24,6 +26,7 @@
 		to_chat(src, "<span class = 'good'>Time of Day is now <b>enabled.</span>")
 		message_admins("[key_name(src)] enabled time of day change.", key_name(src))
 		
+/// Debug verb that picks a random wind direction. Editing map variables is preferred.
 /client/proc/change_wind_dir()
 	set category = "Debug"
 	set name = "Change Wind Direction (USE VAR EDIT!)"
@@ -54,6 +57,7 @@
 	if (map.winddirection != oldwind)
 		to_chat(world, "<big>The wind changes direction. It is now blowing from the <b>[map.winddirection]</b>.</big>")
 
+/// Debug verb that nudges the wind speed up or down. Editing map variables is preferred.
 /client/proc/change_wind_spd()
 	set category = "Debug"
 	set name = "Change Wind Speed (USE VAR EDIT!)"

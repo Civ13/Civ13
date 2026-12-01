@@ -21,6 +21,7 @@
 // node id => list(material key => amount). Starting sizes, to tune from play.
 // Every era capstone from Steam Power on, then the biggest late subjects with
 // smaller bills, so finishing an era is hard and not only entering it.
+/// Returns the table of material bills needed for each capstone node.
 /proc/capstone_bills()
 	var/static/list/bills
 	if (!bills)
@@ -44,6 +45,7 @@
 	return bills
 
 // material key => list(what to call it, the stack type it takes)
+/// Returns the table of bill materials with their names and item types.
 /proc/bill_materials()
 	var/static/list/materials
 	if (!materials)
@@ -69,25 +71,30 @@
 	return materials
 
 // The bill node_id needs here, or null.
+/// Returns the material bill of node_id, or null if it has none.
 /proc/node_bill(node_id)
 	if (!map || !map.book_research_enabled() || !istext(node_id))
 		return null
 	var/list/bills = capstone_bills()
 	return bills[node_id]
 
+/// Returns TRUE when node_id has a material bill.
 /proc/node_has_bill(node_id)
 	return node_bill(node_id) ? TRUE : FALSE
 
 // A capstone with no demonstration takes its bill in place of the prototype.
+/// Returns TRUE when a bill replaces the prototype requirement of node_id.
 /proc/capstone_bill_replaces_prototype(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	return N && N.mode == RESEARCH_MODE_PROTOTYPE && node_has_bill(node_id) && !node_needs_demonstration(node_id)
 
+/// Returns the display name of a bill material key.
 /proc/bill_material_name(key)
 	var/list/M = bill_materials()[key]
 	return M ? M[1] : key
 
 // The bill's material key a stack counts as, or null.
+/// Returns the bill material key that item I counts as for the bill, or null.
 /proc/bill_material_key(obj/item/I, list/bill)
 	if (!istype(I, /obj/item/stack) || !islist(bill))
 		return null
@@ -222,6 +229,7 @@
 	book_refresh_ui()
 	return TRUE
 
+/// Returns the remaining bill materials as readable text.
 /proc/bill_left_text(list/left)
 	var/list/parts = list()
 	for (var/key in left)
@@ -229,6 +237,7 @@
 	return english_list(parts)
 
 // Rows for the research windows: one per material, ticked when delivered.
+/// Returns the display rows of the bill of node_id as paid into book B.
 /proc/bill_rows(obj/item/weapon/book/B, node_id)
 	var/list/rows = list()
 	var/list/bill = node_bill(node_id)
@@ -240,6 +249,7 @@
 	return rows
 
 // One line for the bench's plain text status.
+/// Returns the text describing how much of the bill of node_id is still owed on book B.
 /proc/bill_status_text(obj/item/weapon/book/B, node_id)
 	var/list/bill = node_bill(node_id)
 	if (!bill)

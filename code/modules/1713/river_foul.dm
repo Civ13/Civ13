@@ -38,6 +38,7 @@ var/global/list/river_foul_items = list()
 /datum/river_flood/var/foul_scum_anywhere = FALSE
 var/global/river_scum_revision = 0
 
+/// Makes sure the foul load list exists with one entry per reach.
 /datum/river_flood/proc/foul_ready()
 	if (!islist(foul) || foul.len != count)
 		foul = new /list(count)
@@ -45,6 +46,7 @@ var/global/river_scum_revision = 0
 			foul[i] = 0
 
 // Load a minute that A lying in water adds, or 0.
+/// Returns how much foul load A adds to the river, from waste or carcasses.
 /proc/river_foul_rate_of(atom/movable/A)
 	if (istype(A, /obj/item/weapon/reagent_containers/food/snacks/poo))
 		return istype(A, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer) ? 0 : RIVER_FOUL_WASTE
@@ -54,6 +56,7 @@ var/global/river_scum_revision = 0
 	return 0
 
 // Whether A is worth watching while it lies in this water.
+/// Returns TRUE when A is something whose fouling of the river is tracked.
 /proc/river_foul_trackable(atom/movable/A)
 	return istype(A, /obj/item/weapon/reagent_containers/food/snacks/poo) || istype(A, /mob/living/human) || istype(A, /mob/living/simple_animal)
 
@@ -62,6 +65,7 @@ var/global/river_scum_revision = 0
 	if (!salty && river_foul_items.len < RIVER_FOUL_TRACK_LIMIT && river_foul_trackable(A))
 		river_foul_items |= A
 
+/// Adds amount to the foul rate of the reach at T.
 /datum/river_flood/proc/add_foul_rate(list/rate, turf/T, amount)
 	if (!T || T.z != z_level || T.x < 1 || T.x > maxx || T.y < 1 || T.y > maxy)
 		return
@@ -70,6 +74,7 @@ var/global/river_scum_revision = 0
 		rate[r] = (rate[r] || 0) + amount
 
 // Load a minute entering each reach from its sources.
+/// Returns the foul rate added to each reach by sewer outfalls and waste in the water.
 /datum/river_flood/proc/foul_rates()
 	var/list/rate = new /list(count)
 	for (var/obj/structure/sewer_piece/drain/D in sewer_drains)
@@ -88,6 +93,7 @@ var/global/river_scum_revision = 0
 	return rate
 
 // One minute of foul load, upstream reaches first like the water.
+/// Advances the river foul load by one step, decaying it and carrying it downstream.
 /datum/river_flood/proc/step_foul()
 	foul_ready()
 	var/list/rate = foul_rates()
@@ -103,6 +109,7 @@ var/global/river_scum_revision = 0
 	foul_update_shown()
 
 // Scum each reach shows (0 to 3), with some give so it does not flicker as the load drifts.
+/// Updates how foul each reach looks and refreshes the drawn scum if it changed.
 /datum/river_flood/proc/foul_update_shown()
 	if (!islist(foul_shown) || foul_shown.len != count)
 		foul_shown = new /list(count)
@@ -130,12 +137,14 @@ var/global/river_scum_revision = 0
 		river_scum_revision++
 
 // Germ level reach r's load adds to its water.
+/// Returns the germ level of reach r from its foul load, capped.
 /datum/river_flood/proc/foul_germs(r)
 	if (!r || r > foul.len || !foul[r])
 		return 0
 	return min(RIVER_FOUL_GERM_CAP, foul[r] / max(storage[r], RIVER_FOUL_MIN_STORAGE) * RIVER_FOUL_GERMS_PER_LOAD)
 
 // Germ level the river's foul load adds at T (0 off a charted river).
+/// Returns the river germ level at T, or 0 if there is no river there.
 /proc/river_foul_germs(turf/T)
 	if (!T || !map)
 		return 0
@@ -145,6 +154,7 @@ var/global/river_scum_revision = 0
 	return F.foul_germs(F.reach_at(T.x, T.y))
 
 // TRUE when the river's load at T makes it foul to look at and to take water from.
+/// Returns TRUE when the river at T is foul enough to be dangerous.
 /proc/river_fouled_at(turf/T)
 	return river_foul_germs(T) >= RIVER_FOUL_THRESHOLD
 
@@ -152,6 +162,7 @@ var/global/river_scum_revision = 0
 #define RIVER_FOUL_WELL_SEEP 3
 
 // TRUE when non-salt river water within `radius` tiles of T is foul.
+/// Returns TRUE when any fresh water within radius of T is fouled.
 /proc/river_fouled_near(turf/T, radius)
 	if (!T || !map)
 		return FALSE
@@ -172,6 +183,7 @@ var/global/river_scum_revision = 0
 	return river_fouled_near(get_turf(src), RIVER_FOUL_WELL_SEEP)
 
 // Share of its usual regrowth a fishing ground gets in foul water.
+/// Returns a fish catch factor from 0.25 to 1 that drops as the river at that spot gets fouler.
 /proc/river_foul_fish_factor(x, y, z)
 	var/turf/T = locate(x, y, z)
 	return max(0.25, 1 - river_foul_germs(T) / RIVER_FOUL_GERM_CAP)
@@ -189,11 +201,13 @@ var/global/river_scum_revision = 0
 	var/tmp/scum_drawn_y = 0
 	var/tmp/scum_drawn_z = 0
 
+/// Removes the scum images shown to this client.
 /client/proc/scum_clear_images()
 	if (scum_images)
 		images -= scum_images
 		scum_images = null
 
+/// Redraws the river scum around this client's view if it changed.
 /client/proc/scum_refresh_view()
 	var/turf/centre = get_turf(eye)
 	var/datum/river_flood/F = centre && map ? map.river_flood() : null

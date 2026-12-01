@@ -54,6 +54,7 @@ var/global/list/mouser_cat_list = list()
 		real_name = "cat"
 		desc = "A striped cat that has made its home among people. It keeps the mice down."
 
+/// Returns TRUE when I is food that a mouser cat accepts.
 /proc/mouser_food(obj/item/I)
 	return istype(I, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/rawfish) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/fishfillet) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/driedfish)
 
@@ -73,6 +74,7 @@ var/global/list/mouser_cat_list = list()
 		return
 	return ..()
 
+/// Returns TRUE when H holds food a mouser cat accepts.
 /mob/living/simple_animal/pet/cat/proc/mouser_holds_food(mob/living/human/H)
 	return mouser_food(H.get_active_hand()) || mouser_food(H.get_inactive_hand())
 
@@ -89,6 +91,7 @@ var/global/list/mouser_cat_list = list()
 		return
 	mouser_try_litter()
 
+/// Tries to have this cat give birth to a litter. Returns the kittens or null.
 /mob/living/simple_animal/pet/cat/proc/mouser_try_litter(now = trap_now_minutes())
 	if (istype(src, /mob/living/simple_animal/pet/cat/kitten) || mouser_cat_list.len >= MOUSER_CAT_CAP || !isturf(loc))
 		return null

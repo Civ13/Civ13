@@ -11,6 +11,7 @@
 // One more neighbour for each this much firmness: bronze and iron 3, steel 4.
 #define SICKLE_REACH_FIRMNESS 50
 
+/// Returns the reach of a sickle made of material_name.
 /proc/sickle_reach(material_name)
 	var/material/M = get_material_by_name(material_name)
 	return M ? SICKLE_REACH_MIN + round(M.firmness / SICKLE_REACH_FIRMNESS) : SICKLE_REACH_MIN

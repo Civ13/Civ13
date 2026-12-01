@@ -46,6 +46,7 @@ var/global/mouse_nest_cursor = 1
 var/global/datum/ecology_species/mouse_burrow_habitat = null
 
 // Dusk and night outdoors; indoors mice keep their own hours.
+/// Returns TRUE when mice are active at T, indoors or at evening and night.
 /proc/mouse_active_time(turf/T)
 	var/area/A = get_area(T)
 	if (A && A.location != AREA_OUTSIDE)
@@ -145,6 +146,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 // crops, baskets and racks are open; wooden chests, crates and pits are gnawed
 // into at a quarter of the rate; fired clay, metal, stone and cold stores keep
 // them out, and so does anything a person carries.
+/// Returns how easily mice can get into this thing. Rodent proof by default.
 /atom/movable/proc/rodent_access_level()
 	return RODENT_PROOF
 
@@ -170,6 +172,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return RODENT_PROOF
 	return RODENT_GNAW
 
+/// Returns a sentence describing how easily mice can get in at the given access level.
 /proc/rodent_access_text(level)
 	switch (level)
 		if (RODENT_OPEN)
@@ -178,6 +181,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 			return "Mice could gnaw their way in, slowly."
 	return "Mice cannot get into it."
 
+/// Returns TRUE when I is food that mice would eat.
 /proc/rodent_food_item(obj/item/I)
 	if (istype(I, /obj/item/stack/farming/seeds))
 		return TRUE
@@ -223,6 +227,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 						found[++found.len] = list(I, level, A)
 	return found
 
+/// Returns how much food the scanned entries give mice, counting hard to reach food less.
 /proc/rodent_food_units(list/scan)
 	. = 0
 	for (var/list/entry in scan)
@@ -325,6 +330,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 			gnaw -= list(entry)
 		rodent_foul_neighbour(entry[3], eaten, scan)
 
+/// Eats or uses up A as mouse food.
 /proc/rodent_eat(atom/movable/A)
 	if (istype(A, /obj/item/stack/farming/seeds))
 		var/obj/item/stack/farming/seeds/S = A
@@ -340,6 +346,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		qdel(A)
 
 // Droppings and nibbling spoil one more thing in the same store.
+/// Fouls a neighbouring food item in the same holder as the eaten one. Returns it, or null.
 /proc/rodent_foul_neighbour(holder, atom/movable/eaten, list/scan)
 	for (var/list/entry in scan)
 		if (entry[3] != holder || entry[1] == eaten || QDELETED(entry[1]))
@@ -380,6 +387,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return TRUE
 
 // House nests found on soft ground and wooden floors, never stone, tile or metal.
+/// Returns TRUE when the floor at T can hold a mouse nest.
 /proc/mouse_nest_floor_ok(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -387,6 +395,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return !istype(T, /turf/floor/dirt/flooded)
 	return istype(T, /turf/floor/grass) || istype(T, /turf/floor/wood) || istype(T, /turf/floor/wood_broken) || istype(T, /turf/floor/carpet)
 
+/// Returns the reason T cannot hold a mouse nest, or null when it can.
 /proc/mouse_nest_site_error(turf/T)
 	if (!mouse_nest_floor_ok(T))
 		return "floor"
@@ -487,6 +496,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 
 // ---------------------------------------------------------------- wild burrows
 
+/// Returns how many wild mouse burrows exist.
 /proc/mouse_burrow_count()
 	. = 0
 	for (var/obj/structure/mouse_nest/N in mouse_nest_list)
@@ -494,6 +504,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 			.++
 
 // Burrow habitat: grass and dirt in temperate, semiarid, savanna, taiga and jungle land.
+/// Returns the species entry used to size the wild mouse burrow population.
 /datum/ecology_spawner/proc/mouse_burrow_species()
 	if (!mouse_burrow_habitat)
 		mouse_burrow_habitat = eco_species("mouse burrow", list(/obj/structure/mouse_nest/burrow), list("temperate", "semiarid", "savanna", "taiga", "jungle"), ECO_GRASS | ECO_DIRT, 0, MOUSE_BURROW_CAP, 1, 1)
@@ -503,6 +514,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return S
 
 // Called from cycle(): places a few burrows out of sight until the wild target is met.
+/// Runs one cycle that digs new wild mouse burrows while below target.
 /datum/ecology_spawner/proc/mouse_burrow_cycle()
 	var/datum/ecology_species/S = mouse_burrow_species()
 	var/wild = mouse_burrow_count()
@@ -527,6 +539,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 /mob/living/simple_animal/mouse/persistence_runtime_var(key)
 	return key == "home" || key == "left_home_at" || key == "stray_since" || key == "stray" || ..()
 
+/// Sets nest N as this mouse's home.
 /mob/living/simple_animal/mouse/proc/set_home(obj/structure/mouse_nest/N)
 	home = N
 	left_home_at = world.time
@@ -534,17 +547,20 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	N.out_mice |= src
 	mouse_out_list |= src
 
+/// Makes this mouse homeless and a stray.
 /mob/living/simple_animal/mouse/proc/lose_home()
 	home = null
 	become_stray()
 
 // A mouse with no nest lives a while, then slips away out of sight.
+/// Turns this mouse into a stray with no home.
 /mob/living/simple_animal/mouse/proc/become_stray()
 	should_save = FALSE
 	stray = TRUE
 	stray_since = world.time
 	mouse_out_list |= src
 
+/// Returns a nearby person, cat or dog that threatens this mouse, or null.
 /mob/living/simple_animal/mouse/proc/threat_near()
 	for (var/mob/living/L in range(MOUSE_THREAT_RANGE, src))
 		if (L.stat == DEAD || L == src)
@@ -553,6 +569,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 			return L
 	return null
 
+/// Sends this mouse back to its nest. Returns TRUE when it arrived.
 /mob/living/simple_animal/mouse/proc/go_home()
 	if (!home || QDELETED(home))
 		home = null

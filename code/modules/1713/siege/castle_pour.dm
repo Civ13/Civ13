@@ -57,6 +57,7 @@
 
 // The pour liquid that leads in RG, or null if none of these: the hot metal and
 // pitch first, then whichever of the rest there is most of.
+/// Returns the liquid id being poured from container RG (such as lead or pitch), or null if it holds nothing pourable.
 /proc/pour_liquid_of(obj/item/weapon/reagent_containers/RG)
 	if (!RG || !RG.reagents || !RG.reagents.total_volume)
 		return null
@@ -74,6 +75,7 @@
 		return "oil"
 	return best || "other"
 
+/// Returns the splash colour used for the given poured liquid.
 /proc/pour_colour(liquid)
 	switch (liquid)
 		if ("water")
@@ -91,6 +93,7 @@
 	return "#9aa0a8"
 
 // Seconds over a fire before it counts as hot.
+/// Returns how long the given liquid takes to heat up.
 /proc/pour_heat_time(liquid)
 	switch (liquid)
 		if ("oil")
@@ -104,6 +107,7 @@
 	return 50
 
 // Burn damage one person takes at full strength, before armour.
+/// Returns the burn damage dealt by a poured liquid, or 0 when it is not hot.
 /proc/pour_burn_damage(liquid, hot)
 	if (!hot)
 		return 0
@@ -123,6 +127,7 @@
 // ---- heating ----------------------------------------------------------------------
 
 // A lit fire, brazier, hearth or stove that heats a held container.
+/// Returns TRUE when A is a lit heat source that can heat poured liquids.
 /proc/pour_heat_source_lit(atom/A)
 	if (istype(A, /obj/structure/brazier))
 		var/obj/structure/brazier/B = A
@@ -134,6 +139,7 @@
 
 // Grab intent with an open container over a lit fire heats it. Returns TRUE
 // if it handled the click.
+/// Handles a held reagent container W used on a heat source with the grab intent, so user can heat its liquid. Returns TRUE when handled.
 /proc/pour_heat_attackby(atom/source, obj/item/W, mob/user)
 	if (!istype(W, /obj/item/weapon/reagent_containers) || !user || user.a_intent != I_GRAB)
 		return FALSE
@@ -173,6 +179,7 @@
 // ---- solids into a container --------------------------------------------------
 
 // Tips one piece of a stack into an open container as SOLID_TIP_UNITS of id.
+/// Tips solid material from stack S into open container C so it can be melted. Returns TRUE on success.
 /proc/tip_solid_into(obj/item/stack/S, obj/item/weapon/reagent_containers/C, id, mob/user)
 	if (!istype(C) || !C.is_open_container() || !C.reagents)
 		return FALSE
@@ -203,6 +210,7 @@
 	return null
 
 // Pours RG through `opening` onto T. Returns TRUE if anything was poured.
+/// Pours the liquid in RG down through opening onto turf T. Returns TRUE when something was poured.
 /proc/castle_pour(atom/opening, obj/item/weapon/reagent_containers/RG, mob/user, turf/T)
 	var/liquid = pour_liquid_of(RG)
 	if (!liquid || !T)
@@ -234,11 +242,13 @@
 	RG.heated_until = 0
 	return TRUE
 
+/// Spawns a splash effect on turf T coloured for the given liquid.
 /proc/pour_splash_effect(turf/T, liquid)
 	var/obj/effect/castle_splash/S = new(T)
 	S.color = pour_colour(liquid)
 
 // What one person takes from a pour at `strength` (1 under it, 0.5 beside it).
+/// Applies the effects of a poured liquid to mob L, scaled by strength, with extra burns when hot.
 /proc/pour_hit(mob/living/L, liquid, hot, strength, wet_with_lime = FALSE)
 	var/zone = pick("head", "chest", "l_arm", "r_arm")
 	var/burn = round(pour_burn_damage(liquid, hot) * strength)
@@ -274,6 +284,7 @@
 			to_chat(L, hot ? SPAN_DANGER("Scalding liquid pours down on you from above!") : SPAN_WARNING("Something wet pours down on you from above."))
 
 // Brute damage an item does to someone it falls on, before a helmet.
+/// Returns the damage a dropped item I deals when it falls on someone.
 /proc/falling_item_damage(obj/item/I)
 	if (!istype(I))
 		return 0
@@ -289,6 +300,7 @@
 	return rand(0, 5)
 
 // I has just landed on T from above: it hits whoever stands there.
+/// Spawns a falling item strike effect for item I on turf T.
 /proc/falling_item_strike(obj/item/I, turf/T)
 	if (!istype(I) || !T)
 		return
@@ -309,6 +321,7 @@
 		break
 
 // Drops a held item through `opening` onto T.
+/// Drops item I from user down through opening onto turf T. Returns TRUE when dropped.
 /proc/castle_drop(atom/opening, obj/item/I, mob/user, turf/T)
 	if (!T || !user.unEquip(I))
 		return FALSE
@@ -318,6 +331,7 @@
 	return TRUE
 
 // Shared by every opening: a container is poured, anything else dropped.
+/// Handles a pouring or dropping attempt with item W by user on an opening structure. Returns TRUE when handled.
 /proc/castle_opening_attackby(obj/structure/opening, obj/item/W, mob/user)
 	if (!W || !user || user.a_intent == I_HARM)
 		return FALSE
@@ -527,6 +541,7 @@
 
 // A fire arrow or bolt that lands lights a slick on its tile, and may set
 // alight a hoarding hanging over it.
+/// Called when a fire shot lands at A, to react at the turf it hit.
 /proc/fire_shot_landed(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)

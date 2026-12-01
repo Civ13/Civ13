@@ -19,6 +19,7 @@
 	name = port_name
 	set_datatype(port_type)
 
+/// Changes the port's datatype to new_type and clears its value. Crashes on an unknown type.
 /datum/port/proc/set_datatype(new_type)
 	var/datum/circuit_datatype/new_handler = circuit_datatype_for(new_type)
 	if(!new_handler)
@@ -27,6 +28,7 @@
 	datatype = new_type
 	datatype_handler = new_handler
 
+/// Sets the port's value after converting it to the port's datatype.
 /datum/port/proc/set_value(new_value)
 	hold(datatype_handler.convert(new_value))
 
@@ -34,6 +36,7 @@
 // port that holds an entity listens for the deletion of the thing it stands
 // for, and stops listening when it holds something else. The listening is what
 // has to be undone here: the weak reference itself keeps nothing alive.
+/// Stores new_value as is, updating the watch on any entity it refers to.
 /datum/port/proc/hold(new_value)
 	if(new_value == value)
 		return
@@ -48,6 +51,7 @@
 // Called as a thing this port listens to is deleted: the port empties and an
 // open editor is told. Nothing is run: a deletion must never set a player's
 // circuit going from inside another object's cleanup.
+/// Clears the port when the entity it referred to was deleted and refreshes the editor.
 /datum/port/proc/entity_deleted(datum/source)
 	if(istype(value, /datum/weakref) && !wiremod_entity(value))
 		hold(null)
@@ -83,6 +87,7 @@
 	..()
 
 // Both ports must sit on components of the same circuit.
+/// Connects this input to output when the datatypes and circuit match. Returns TRUE on success.
 /datum/port/input/proc/connect(datum/port/output/output)
 	if(!istype(output) || output == connected_output || !datatype_handler || !datatype_handler.can_receive_from_datatype(output.datatype))
 		return FALSE
@@ -98,12 +103,14 @@
 		receive_from(output)
 	return TRUE
 
+/// Disconnects this input from its output.
 /datum/port/input/proc/disconnect()
 	if(connected_output)
 		if(connected_output.connected_inputs)
 			connected_output.connected_inputs -= src
 		connected_output = null
 
+/// Sets the input value and triggers the component unless should_trigger is FALSE.
 /datum/port/input/proc/set_input(new_value, should_trigger = TRUE)
 	set_value(new_value)
 	if(should_trigger)
@@ -114,6 +121,7 @@
 // output holds is already a bounded list of plain values, and for an input
 // whose handler would only copy it the same list is kept. Every other value is
 // converted as usual.
+/// Takes the value of the connected output and triggers the component.
 /datum/port/input/proc/receive_from(datum/port/output/output)
 	if(islist(output.value) && !options && datatype_handler.keeps_port_lists)
 		hold(output.value)
@@ -121,6 +129,7 @@
 		set_value(output.value)
 	queue_trigger()
 
+/// Queues the component to run when this input triggers it.
 /datum/port/input/proc/queue_trigger()
 	if(trigger && connected_component?.parent)
 		connected_component.parent.queue_input(src)
@@ -133,6 +142,7 @@
 /datum/port/output
 	var/list/datum/port/input/connected_inputs
 
+/// Sets the output value and passes it to every connected input.
 /datum/port/output/proc/set_output(new_value)
 	set_value(new_value)
 	if(!connected_inputs)
@@ -140,6 +150,7 @@
 	for(var/datum/port/input/input in connected_inputs.Copy())
 		input.receive_from(src)
 
+/// Disconnects every input from this output and clears its value.
 /datum/port/output/proc/disconnect_all()
 	if(connected_inputs)
 		for(var/datum/port/input/input in connected_inputs.Copy())

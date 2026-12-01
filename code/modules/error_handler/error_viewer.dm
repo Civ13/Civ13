@@ -39,6 +39,7 @@ GLOBAL_DATUM_INIT(error_cache, /datum/error_viewer/error_cache, new)
 		else
 			error_viewer.show_to(user, null, href_list["viewruntime_linear"])
 
+/// Shows html to user in the error viewer window, for users with debug rights only.
 /datum/error_viewer/proc/browse_to(client/user, html)
 	// Enforce the same debugger right for every viewer page and refresh.
 	if (!check_rights(R_DEBUG, FALSE, user))
@@ -64,6 +65,7 @@ GLOBAL_DATUM_INIT(error_cache, /datum/error_viewer/error_cache, new)
 	"})
 	browser.open()
 
+/// Builds the common header HTML (back link and refresh link) for an error viewer page.
 /datum/error_viewer/proc/build_header(datum/error_viewer/back_to, linear)
 	// Common starter HTML for show_to
 
@@ -74,10 +76,12 @@ GLOBAL_DATUM_INIT(error_cache, /datum/error_viewer/error_cache, new)
 
 	. += "[make_link("Refresh")]<br><br>"
 
+/// Shows this error page to user. Overridden by subtypes.
 /datum/error_viewer/proc/show_to(user, datum/error_viewer/back_to, linear)
 	// Specific to each child type
 	return
 
+/// Returns an HTML link that opens this error page, labelled linktext.
 /datum/error_viewer/proc/make_link(linktext, datum/error_viewer/back_to, linear)
 	var/back_to_param = ""
 	if (!linktext)
@@ -113,6 +117,7 @@ GLOBAL_DATUM_INIT(error_cache, /datum/error_viewer/error_cache, new)
 
 	browse_to(user, html)
 
+/// Records a runtime exception e in the cache, grouped by its source file and line.
 /datum/error_viewer/error_cache/proc/log_error(exception/e, list/desclines, skip_count, datum/e_src)
 	if (!istype(e))
 		return // Abnormal exception, don't even bother
@@ -146,6 +151,7 @@ GLOBAL_DATUM_INIT(error_cache, /datum/error_viewer/error_cache, new)
 		log_debug("Runtime in [e.file],[e.line]: [html_encode(e.name)] [error_entry.make_link(viewtext)]")
 		error_source.next_message_at = world.time + ERROR_MSG_DELAY
 
+/// Removes an old error entry from the cache and clears its references.
 /datum/error_viewer/error_cache/proc/retire_error(datum/error_viewer/error_entry/error_entry)
 	if (!error_entry)
 		return

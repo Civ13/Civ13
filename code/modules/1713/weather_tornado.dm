@@ -32,12 +32,15 @@ var/global/weather_tornado_cooldown_until = 0
 	var/list/affected = list()
 	var/image/funnel
 
+/// Returns the tornado's x position at time at.
 /datum/weather_tornado/proc/x_at(at)
 	return origin_x + vel_x * (at - landfall)
 
+/// Returns the tornado's y position at time at.
 /datum/weather_tornado/proc/y_at(at)
 	return origin_y + vel_y * (at - landfall)
 
+/// Returns the tornado's strength from 0 to 1 at time at, rising after landfall and fading before it ends.
 /datum/weather_tornado/proc/strength(at)
 	if (at < landfall || at >= expires)
 		return 0
@@ -45,6 +48,7 @@ var/global/weather_tornado_cooldown_until = 0
 
 // A tornado has a narrow rotating core and an inflow, both fading away from
 // the funnel. Returns a local wind contribution, never feeds the air grid.
+/// Returns the wind push vector the tornado applies at T at time at, or null outside its radius.
 /datum/weather_tornado/proc/gust(turf/T, at)
 	if (!T || T.z != z)
 		return null
@@ -61,6 +65,7 @@ var/global/weather_tornado_cooldown_until = 0
 	var/inward = 0.28 * tangent
 	return list(-spin * dy * tangent - dx * inward, spin * dx * tangent - dy * inward)
 
+/// Returns TRUE when the tornado's path will reach T within its look-ahead time.
 /datum/weather_tornado/proc/threatens(turf/T, at)
 	if (!T || T.z != z || at >= expires)
 		return FALSE
@@ -77,6 +82,7 @@ var/global/weather_tornado_cooldown_until = 0
 	// Margin for players on the outer edge of the projected track.
 	return dx * dx + dy * dy <= (TORNADO_RADIUS + 2) ** 2
 
+/// Returns TRUE when T is open land a tornado can touch down on.
 /proc/weather_tornado_land(turf/T)
 	if (!T || (!istype(T, /turf/floor) && !istype(T, /turf/wall)) || building_open_turf(T) || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
 		return FALSE
@@ -85,6 +91,7 @@ var/global/weather_tornado_cooldown_until = 0
 
 // The same rain-sky gate as lightning, but classify this parent rather than
 // whichever overlapping storm currently owns the tile's general weather.
+/// Returns TRUE when T lies under a heavy rain sky of the given strength.
 /proc/weather_tornado_rain_sky(turf/T, strength)
 	var/area/caribbean/A = T ? T.loc : null
 	if (!istype(A) || strength < WEATHER_BAND_HEAVY)
@@ -95,6 +102,7 @@ var/global/weather_tornado_cooldown_until = 0
 // Require moist, warm inflow, a mature intense convective parent, and both
 // speed/directional contrast between surface air and estimated steering flow.
 // Return the signed crosswind, which also determines the model's rotation.
+/// Returns the wind shear value at T for storm S, or 0 when conditions do not favour a tornado.
 /proc/weather_tornado_shear(datum/weather_system/S, turf/T)
 	if (!weather_air || !S || S.kind != WEATHER_SYSTEM_STORM || !S.severe || !S.convective || S.power() < 0.8 || !weather_tornado_land(T) || T.density || home_turf_inside(T))
 		return 0
@@ -112,6 +120,7 @@ var/global/weather_tornado_cooldown_until = 0
 	var/crosswind = surface[1] * uy - surface[2] * ux
 	return dx * dx + dy * dy >= 144 && abs(crosswind) >= 3 ? crosswind : 0
 
+/// Creates a tornado from storm S at T if none exists. Returns it, or null.
 /proc/weather_tornado_form(datum/weather_system/S, turf/T, shear, at = world.time)
 	if (weather_tornado || !S || S.tornado_spawned || !shear || !weather_tornado_land(T))
 		return null
@@ -132,6 +141,7 @@ var/global/weather_tornado_cooldown_until = 0
 
 // Once per normal weather tick, after the grid updates. No new standalone
 // random weather event: each parent must sustain favorable conditions.
+/// Checks the severe convective storms and may form a tornado, subject to cooldown and map rules.
 /proc/weather_tornado_consider(roll = null)
 	if (weather_tornado || world.time < weather_tornado_cooldown_until || !map?.persistence || !weather_fronts_allowed(WEATHER_EXTREME) || persistence_admission_blocked())
 		return
@@ -154,6 +164,7 @@ var/global/weather_tornado_cooldown_until = 0
 
 // Use room boundaries, but a curtain, glazing, unfinished wall or open door
 // is not a windproof boundary. Limit each search and rebuild per impact pulse.
+/// Returns TRUE when T has a solid wall, cover or sealed door that blocks wind.
 /proc/weather_tornado_solid_edge(turf/T)
 	if (!T)
 		return FALSE
@@ -167,6 +178,7 @@ var/global/weather_tornado_cooldown_until = 0
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when start is inside a sealed room or underground, so a tornado cannot reach it.
 /proc/weather_tornado_sheltered(turf/start, list/pulse_cache)
 	if (!start)
 		return TRUE
@@ -208,6 +220,7 @@ var/global/weather_tornado_cooldown_until = 0
 				pulse_cache[T] = TRUE
 	return sealed
 
+/// Applies the tornado's damage and wind to mobs, objects and tiles around centre at time at.
 /datum/weather_tornado/proc/impact(turf/centre, at)
 	var/radius = TORNADO_RADIUS
 	var/list/shelter = list()
@@ -277,6 +290,7 @@ var/global/weather_tornado_cooldown_until = 0
 
 /client/var/tmp/image/weather_tornado_shown
 
+/// Shows the funnel image and warnings to players for the tornado at centre.
 /datum/weather_tornado/proc/announce(turf/centre, at)
 	if (centre)
 		if (!funnel)
@@ -316,6 +330,7 @@ var/global/weather_tornado_cooldown_until = 0
 		if (show)
 			C.images += show
 
+/// Removes the current tornado and its funnel images from all clients.
 /proc/weather_tornado_clear()
 	if (!weather_tornado)
 		return
@@ -326,6 +341,7 @@ var/global/weather_tornado_cooldown_until = 0
 	qdel(weather_tornado)
 	weather_tornado = null
 
+/// Advances the current tornado by one step at time at, ending it when expired.
 /proc/weather_tornado_step(at = world.time)
 	var/datum/weather_tornado/V = weather_tornado
 	if (!V)

@@ -5,6 +5,7 @@
 // server then changes the time of day with one appearance per client instead
 // of a 350k-overlay sweep. Needs the V2 mask plane; off by default (config
 // DAYNIGHT_CLIENT_TINT) until the look is signed off.
+/// Returns TRUE when daylight tint is applied on the client side.
 /proc/daylight_on_client()
 	#ifdef OPENDREAM
 	return FALSE
@@ -13,6 +14,7 @@
 	#endif
 
 // The daylight term for a cell: its luminosity times its window coefficient.
+/// Returns the current daylight luminosity scaled by window_coeff.
 /proc/daylight_lum(window_coeff = 1)
 	return time_of_day2luminosity[time_of_day] * window_coeff
 
@@ -20,6 +22,7 @@
 // so native visibility must count daylight even when the client draws it.
 // Without daylight in the mask, every daylit tile beyond see_in_dark was sent
 // as unseen: a climber's or Look into Distance's far view came out black.
+/// Returns TRUE when the current time of day is bright enough to reveal turfs.
 /proc/daylight_reveals_turfs()
 	return time_of_day2luminosity[time_of_day] > 0
 
@@ -97,6 +100,7 @@
 
 	lighting_overlay_register()
 
+/// Adds this overlay to the global lighting overlay list if it is not already there.
 /atom/movable/lighting_overlay/proc/lighting_overlay_register()
 	if (registry_index && registry_index <= lighting_overlay_list.len && lighting_overlay_list[registry_index] == src)
 		return
@@ -104,6 +108,7 @@
 	registry_index = lighting_overlay_list.len
 
 // Swap-remove: the last overlay takes this slot. Order is not meaningful.
+/// Removes this overlay from the global lighting overlay list.
 /atom/movable/lighting_overlay/proc/lighting_overlay_unregister()
 	var/index = registry_index
 	registry_index = 0
@@ -134,11 +139,13 @@
 	lighting_overlay_unregister()
 	..()
 
+/// Returns a copy of list L, or an empty list if L is not a list.
 /proc/copylist(var/list/L)
 	if (!L || !islist(L))
 		return list()
 	return L.Copy()
 
+/// Recomputes this overlay's colour and alpha from the light at its turf's corners.
 /atom/movable/lighting_overlay/proc/update_overlay()
 	var/turf/T = loc
 	if (!T || !istype(T)) // Erm...

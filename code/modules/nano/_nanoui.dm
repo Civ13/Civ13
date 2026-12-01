@@ -101,6 +101,7 @@ nanoui is used to open and update nano browser uis
 
 // The scripts, styles and images a classic NanoUI page needs. A window with
 // its own renderer overrides this and sends only what it uses.
+/// Sends the base assets for template_filename to the user.
 /datum/nanoui/proc/send_base_assets(template_filename)
 	add_common_assets()
 	var/datum/asset/assets = get_asset_datum(/datum/asset/nanoui)
@@ -501,6 +502,7 @@ nanoui is used to open and update nano browser uis
   * @return nothing
   */
 // Subtypes may handle a fixed owned action after the same status/owner checks.
+/// Handles a topic link for this window. Returns FALSE by default.
 /datum/nanoui/proc/consume_topic(href, href_list)
 	return FALSE
 

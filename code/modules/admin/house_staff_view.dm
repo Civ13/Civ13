@@ -8,6 +8,7 @@
 // Ages past this many days are shown as a date instead.
 #define HOUSE_STAFF_AGE_DAYS 60
 
+/// Returns the style block used by the house staff panel.
 /proc/house_staff_style()
 	var/list/css = list(
 		"<style>",
@@ -39,6 +40,7 @@
 	return jointext(css, "")
 
 // "3d ago" for a world.realtime stamp, a date once it is old, "-" for none.
+/// Returns a short text for how long ago the time when was, such as 5m ago or 3d ago.
 /proc/house_staff_age(when)
 	if (!isnum(when) || when <= 0)
 		return "-"
@@ -54,12 +56,14 @@
 	return time2text(when, "DD MMM YYYY")
 
 // "18h" or "3d 4h" for a cooldown's hours left.
+/// Returns hours formatted as hours, or days and hours once it reaches 48.
 /proc/house_staff_hours(hours)
 	if (!isnum(hours) || hours < 48)
 		return "[isnum(hours) ? hours : 0]h"
 	var/rest = hours % 24
 	return "[round(hours / 24)]d[rest ? " [rest]h" : ""]"
 
+/// Returns the HTML for the house staff panel built from rows, with summary counts.
 /proc/house_staff_html(list/rows)
 	if (!length(rows))
 		return "<p class='hnone'>No player houses in this land yet.</p>"

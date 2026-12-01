@@ -29,6 +29,7 @@ var/global/list/all_submarines = list()
 	else
 		role = "crew"
 
+/// Updates this crew member's status from their body. Returns FALSE when the member is gone.
 /datum/crew_member/proc/update_status()
 	if(!member || QDELETED(member))
 		return FALSE
@@ -136,12 +137,14 @@ var/global/list/all_submarines = list()
 	all_submarines += src
 
 // Ship alarms reach the people aboard, not the lobby or observers.
+/// Sends message to every crew member with a client inside the submarine.
 /datum/submarine/proc/crew_message(var/message)
 	for(var/turf/T in internal_turfs)
 		for(var/mob/M in T)
 			if(M.client)
 				to_chat(M, message)
 
+/// Runs one simulation tick of the submarine: reactor, power, sensors, hull and crew.
 /datum/submarine/proc/process_tick()
 	tick_counter++
 
@@ -345,6 +348,7 @@ var/global/list/all_submarines = list()
 	if(tick_counter % 10 == 0)
 		update_crew_status()
 
+/// Returns the distance between two points on the wrapping map.
 /datum/submarine/proc/toroidal_distance(var/x1, var/y1, var/x2, var/y2)
 	var/dx = abs(x1 - x2)
 	var/dy = abs(y1 - y2)
@@ -352,6 +356,7 @@ var/global/list/all_submarines = list()
 	dy = min(dy, SUB_MAP_SIZE - dy)
 	return sqrt(dx*dx + dy*dy)
 
+/// Sweeps the sonar and radar for other vessels and updates the detected contacts.
 /datum/submarine/proc/sensor_sweep()
 	if(!sonar_active && !radar_active)
 		detected_targets.Cut()
@@ -554,12 +559,14 @@ var/global/list/all_submarines = list()
 			stale_tags += tname
 	tagged_contacts -= stale_tags
 
+/// Returns the detected contact called contact_name, or null.
 /datum/submarine/proc/find_existing_contact(var/contact_name)
 	for(var/datum/vessel_contact/C in detected_targets)
 		if(C.name == contact_name)
 			return C
 	return null
 
+/// Handles a meltdown of reactor index.
 /datum/submarine/proc/handle_meltdown(var/index)
 	r_scrammed[index] = TRUE
 	r_power_output[index] = 0
@@ -590,6 +597,7 @@ var/global/list/all_submarines = list()
 
 	shake_crew(10, 6)
 
+/// Causes random structural damage to the hull from an impact.
 /datum/submarine/proc/trigger_structural_damage()
 	if(!internal_turfs.len) return
 	
@@ -609,12 +617,14 @@ var/global/list/all_submarines = list()
 				for(var/turf/floor/sub_deck/D in range(1, T))
 					D.add_water(SUB_BREACH_INFLOW_BASE)
 
+/// Injects oxygen into all compartments through the flooding controller.
 /datum/submarine/proc/generate_oxygen()
 	// Inject oxygen into all compartments via the flooding controller
 	if(global.subcom_flooding)
 		for(var/cid in global.subcom_flooding.compartment_turfs)
 			global.subcom_flooding.inject_oxygen(cid, SUB_AIR_ELECTROLYSIS_O2)
 
+/// Shuts down battery powered systems such as radar, sonar and electrolysis.
 /datum/submarine/proc/battery_shutdown()
 	radar_active = FALSE
 	sonar_active = FALSE
@@ -641,15 +651,18 @@ var/global/list/all_submarines = list()
 // Called when a virtual torpedo detonates near this submarine.
 // Randomly damages physical hull turfs to simulate flooding/breach.
 
+/// Applies a hit of base_damage to the submarine as a torpedo hit.
 /datum/submarine/proc/apply_hit(var/base_damage)
 	torpedo_hit(base_damage)
 
+/// Shakes the camera of living crew inside for duration at the given strength.
 /datum/submarine/proc/shake_crew(var/duration = 4, var/strength = 3)
 	for(var/turf/T in internal_turfs)
 		for(var/mob/living/L in T)
 			if(L.client && L.stat != DEAD)
 				shake_camera(L, duration, strength)
 
+/// Applies a torpedo hit of base_damage: shakes the crew and damages the hull.
 /datum/submarine/proc/torpedo_hit(var/base_damage)
 	if(!internal_turfs.len) return
 
@@ -677,6 +690,7 @@ var/global/list/all_submarines = list()
 		to_chat(L, "<span class='danger'><b>A violent explosion shakes the entire submarine!</b></span>")
 		playsound(pick(internal_turfs), 'sound/machines/submarine/crash.ogg', 100, 1)
 
+/// Fires the torpedo in tube_index at the selected target. Returns FALSE when it cannot fire.
 /datum/submarine/proc/launch_torpedo(var/tube_index)
 	if(!master_arm || !tubes_loaded[tube_index] || !selected_target) return FALSE
 	
@@ -710,6 +724,7 @@ var/global/list/all_submarines = list()
 // ---- Weapon Impact Handler ----
 // Handles different weapon types hitting the submarine.
 
+/// Applies a hit of damage from weapon_type at hit_x and hit_y, warning the crew.
 /datum/submarine/proc/apply_weapon_hit(var/damage, var/weapon_type, var/hit_x = 0, var/hit_y = 0)
 	// Announce to all crew
 	for(var/turf/T in internal_turfs)
@@ -760,6 +775,7 @@ var/global/list/all_submarines = list()
 
 // ---- Critical Damage Check ----
 
+/// Checks the breached hull sections and applies critical damage when too many are breached.
 /datum/submarine/proc/check_critical_damage()
 	if(!internal_turfs.len) return
 
@@ -777,6 +793,7 @@ var/global/list/all_submarines = list()
 // Attack Simulation (Admin Debug)
 // ============================================================
 
+/// Runs a simulated attack of attack_type against the submarine, for testing.
 /datum/submarine/proc/simulate_attack(var/attack_type)
 	if(!internal_turfs.len) return
 
@@ -796,6 +813,7 @@ var/global/list/all_submarines = list()
 		if("missile")
 			sim_missile_strike()
 
+/// Simulates a depth charge damaging several hull sections.
 /datum/submarine/proc/sim_depth_charge()
 	// Area damage across multiple hull sections
 	var/turfs_to_hit = rand(2, 5)
@@ -815,6 +833,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("ALERT: Multiple depth charge detonations detected in vicinity! Hull damage reported.")
 
+/// Simulates a reactor SCRAM and meltdown.
 /datum/submarine/proc/sim_reactor_meltdown()
 	// SCRAM reactor 1 and force meltdown
 	var/index = pick(1, 2)
@@ -832,6 +851,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("EMERGENCY: Reactor [index] control rods failed! Core temperature exceeding limits! MELTDOWN IMMINENT!")
 
+/// Simulates fires starting in a few random internal turfs.
 /datum/submarine/proc/sim_start_fire()
 	// Ignite fires in 1-3 random internal turfs
 	var/fires_to_start = rand(1, 3)
@@ -849,6 +869,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("ALERT: Fire reported aboard the submarine! All hands to damage control!")
 
+/// Simulates a breach of a random hull section.
 /datum/submarine/proc/sim_hull_breach()
 	// Directly breach a random hull section
 	var/turf/wall/sub_hull/H = locate(/turf/wall/sub_hull) in internal_turfs
@@ -864,6 +885,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("EMERGENCY: Hull breach detected! Flooding in progress!")
 
+/// Simulates a large flood in a random compartment.
 /datum/submarine/proc/sim_flood_compartment()
 	// Add significant water to a random compartment
 	if(!global.subcom_flooding || !global.subcom_flooding.compartment_turfs.len)
@@ -890,6 +912,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("ALERT: Flooding reported in [tcomptext]! Emergency bulkheads engaging!")
 
+/// Simulates a torpedo hit on the submarine.
 /datum/submarine/proc/sim_torpedo_hit()
 	torpedo_hit(SUB_TORPEDO_DAMAGE)
 	if(internal_turfs.len)
@@ -898,6 +921,7 @@ var/global/list/all_submarines = list()
 	if(global.subcom_map && global.subcom_map.missions && global.subcom_map.missions.radio_console)
 		global.subcom_map.missions.radio_console.add_log("EMERGENCY: TORPEDO IMPACT! Hull damage sustained! Casualties reported!")
 
+/// Simulates a missile strike on the submarine.
 /datum/submarine/proc/sim_missile_strike()
 	torpedo_hit(SUB_TORPEDO_DAMAGE + 100)
 	if(internal_turfs.len)
@@ -913,6 +937,7 @@ var/global/list/all_submarines = list()
 // Crew Management Procs
 // ============================================================
 
+/// Adds human H to the crew with the given assignment, unless already tracked.
 /datum/submarine/proc/add_crew_member(var/mob/living/human/H, var/assignment)
 	if(!H) return
 	// Check if already tracked
@@ -923,6 +948,7 @@ var/global/list/all_submarines = list()
 	crew += CM
 	return CM
 
+/// Removes human H from the crew, along with any deleted members.
 /datum/submarine/proc/remove_crew_member(var/mob/living/human/H)
 	for(var/datum/crew_member/CM in crew)
 		if(CM.member == H || QDELETED(CM.member))
@@ -930,6 +956,7 @@ var/global/list/all_submarines = list()
 			qdel(CM)
 			return
 
+/// Removes dead or deleted crew and updates the status of the rest.
 /datum/submarine/proc/update_crew_status()
 	// Remove dead/deleted crew
 	var/list/to_remove = list()
@@ -954,9 +981,11 @@ var/global/list/all_submarines = list()
 			if(!found)
 				add_crew_member(H, H.original_job_title ? H.original_job_title : "Crewman")
 
+/// Returns the number of crew.
 /datum/submarine/proc/get_crew_count()
 	return crew.len
 
+/// Returns the list of crew with the given role.
 /datum/submarine/proc/get_crew_by_role(var/role)
 	var/list/result = list()
 	for(var/datum/crew_member/CM in crew)
@@ -964,6 +993,7 @@ var/global/list/all_submarines = list()
 			result += CM
 	return result
 
+/// Returns the list of injured crew.
 /datum/submarine/proc/get_injured_crew()
 	var/list/result = list()
 	for(var/datum/crew_member/CM in crew)
@@ -971,6 +1001,7 @@ var/global/list/all_submarines = list()
 			result += CM
 	return result
 
+/// Returns the list of crew whose oxygen status is not nominal.
 /datum/submarine/proc/get_suffocating_crew()
 	var/list/result = list()
 	for(var/datum/crew_member/CM in crew)
@@ -978,6 +1009,7 @@ var/global/list/all_submarines = list()
 			result += CM
 	return result
 
+/// Returns the list of crew in compartment_id.
 /datum/submarine/proc/get_crew_in_compartment(var/compartment_id)
 	var/list/result = list()
 	for(var/datum/crew_member/CM in crew)
@@ -985,6 +1017,7 @@ var/global/list/all_submarines = list()
 			result += CM
 	return result
 
+/// Returns a summary of the crew counts, including injured and suffocating.
 /datum/submarine/proc/get_crew_summary()
 	var/total = crew.len
 	var/injured_count = 0

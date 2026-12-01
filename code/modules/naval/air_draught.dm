@@ -20,6 +20,7 @@
 #define AIR_DRAUGHT_NAME_MAX 40
 
 // What her deck is laid from: each tile weighs air_weight against her lift.
+/// Returns the table of airship deck kinds with their names, types, costs and research nodes.
 /proc/air_draught_decks()
 	var/static/list/table
 	if (!table)
@@ -31,6 +32,7 @@
 	return table
 
 // The gas cells hung over a tile of deck; each holds up max_lift when full.
+/// Returns the table of airship gas cell kinds with their names, types, costs and research nodes.
 /proc/air_draught_cells()
 	var/static/list/table
 	if (!table)
@@ -43,6 +45,7 @@
 
 // What can stand on a tile of deck. "E" is the sheet's own engine; the fuel
 // tanks are the vehicle sheet's (craft/vehicle_draught.dm).
+/// Returns the table of placeable airship parts such as helm, engine, fuel tanks and bomb hatch.
 /proc/air_draught_parts()
 	var/static/list/table
 	if (!table)
@@ -73,9 +76,11 @@
 	if (!set_size(new_width, new_length))
 		set_size(3, 5)
 
+/// Returns the cell data for the given column and row of the sheet.
 /datum/air_draught/proc/cell(col, row)
 	return cells["[col],[row]"]
 
+/// Returns TRUE when w and l are whole numbers within the allowed airship sheet size.
 /datum/air_draught/proc/size_allowed(w, l)
 	if (!isnum(w) || !isnum(l) || w != round(w) || l != round(l))
 		return FALSE
@@ -83,6 +88,7 @@
 
 // Resizes the sheet, keeping what is drawn on the tiles it keeps. New tiles
 // are empty air.
+/// Resizes the sheet to w by l, keeping existing cells. Returns FALSE if the size is not allowed.
 /datum/air_draught/proc/set_size(w, l)
 	if (!size_allowed(w, l))
 		return FALSE
@@ -96,6 +102,7 @@
 			cells["[col],[row]"] = old ? old.Copy() : list(null, null, null)
 	return TRUE
 
+/// Sets the engine kind and displacement. Returns FALSE if the engine or its cc is out of range.
 /datum/air_draught/proc/set_engine(new_engine, new_cc)
 	var/list/E = vehicle_draught_engines[new_engine]
 	if (!E || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
@@ -104,6 +111,7 @@
 	cc = new_cc
 	return TRUE
 
+/// Sets the crew count. Returns FALSE if it is not a valid whole number in range.
 /datum/air_draught/proc/set_crew(new_crew)
 	if (!isnum(new_crew) || new_crew != round(new_crew) || new_crew < 0 || new_crew > AIR_DRAUGHT_MAX_DECK)
 		return FALSE
@@ -111,6 +119,7 @@
 	return TRUE
 
 // A deck key, or null to leave the tile open air (taking its cell and part).
+/// Sets or clears the deck kind of a cell. Returns FALSE if the cell or deck kind is invalid.
 /datum/air_draught/proc/set_deck(col, row, deck)
 	var/list/C = cell(col, row)
 	if (!C || (deck && !air_draught_decks()[deck]))
@@ -121,6 +130,7 @@
 		C[3] = null
 	return TRUE
 
+/// Sets or clears the gas cell of a cell. Returns FALSE if invalid or the cell has no deck.
 /datum/air_draught/proc/set_gas_cell(col, row, gas_cell)
 	var/list/C = cell(col, row)
 	if (!C || (gas_cell && (!air_draught_cells()[gas_cell] || !C[1])))
@@ -128,6 +138,7 @@
 	C[2] = gas_cell
 	return TRUE
 
+/// Sets or clears the part of a cell. Returns FALSE if invalid or the cell has no deck.
 /datum/air_draught/proc/set_part(col, row, part)
 	var/list/C = cell(col, row)
 	if (!C || (part && (!air_draught_parts()[part] || !C[1])))
@@ -136,6 +147,7 @@
 	return TRUE
 
 // The "col,row" keys of the tiles with this part key.
+/// Returns the keys of all cells holding the given part.
 /datum/air_draught/proc/part_cells(part)
 	. = list()
 	for (var/key in cells)
@@ -143,10 +155,12 @@
 		if (C[3] == part)
 			. += key
 
+/// Returns how many cells hold the given part.
 /datum/air_draught/proc/count_parts(part)
 	var/list/L = part_cells(part)
 	return L.len
 
+/// Returns the keys of all cells holding a fuel tank.
 /datum/air_draught/proc/tank_cells()
 	. = list()
 	for (var/key in cells)
@@ -155,6 +169,7 @@
 		if (P && P["tank"])
 			. += key
 
+/// Returns the keys of all cells that have a deck.
 /datum/air_draught/proc/deck_cells()
 	. = list()
 	for (var/key in cells)
@@ -162,6 +177,7 @@
 		if (C[1])
 			. += key
 
+/// Returns the keys of all cells that have a gas cell.
 /datum/air_draught/proc/gas_cells()
 	. = list()
 	for (var/key in cells)
@@ -171,6 +187,7 @@
 
 // The tiles of deck joined edge to edge to the first, as the helm's survey
 // takes her deck; the rest would be left behind.
+/// Returns the deck cells connected to the first deck cell by orthogonal steps.
 /datum/air_draught/proc/joined_deck()
 	var/list/deck = deck_cells()
 	if (!deck.len)
@@ -190,6 +207,7 @@
 				queue += key
 	return found
 
+/// Returns the type path built for the given part, using the chosen engine for the engine part.
 /datum/air_draught/proc/part_path(part)
 	if (part == "E")
 		var/list/E = vehicle_draught_engines[engine]
@@ -197,18 +215,21 @@
 	var/list/P = air_draught_parts()[part]
 	return P ? P["path"] : null
 
+/// Returns the display name of the given part.
 /datum/air_draught/proc/part_name(part)
 	if (part == "E")
 		return "[cc]cc [engine_name()]"
 	var/list/P = air_draught_parts()[part]
 	return P ? P["name"] : part
 
+/// Returns the display name of the chosen engine kind.
 /datum/air_draught/proc/engine_name()
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? E["name"] : engine
 
 // What her deck weighs against her lift, as the helm weighs it: each tile's
 // air_weight. People aboard weigh one each.
+/// Returns the total weight of all deck cells.
 /datum/air_draught/proc/weight()
 	. = 0
 	for (var/key in cells)
@@ -218,10 +239,12 @@
 			var/obj/covers/airship_deck/P = K["path"]
 			. += initial(P.air_weight)
 
+/// Returns the deck weight plus the crew count.
 /datum/air_draught/proc/crewed_weight()
 	return weight() + crew
 
 // What her gas cells hold up full of hydrogen, whole. Helium lifts a tenth less.
+/// Returns the total lift of all gas cells.
 /datum/air_draught/proc/lift()
 	. = 0
 	for (var/key in cells)
@@ -232,6 +255,7 @@
 			. += initial(P.max_lift)
 
 // What her engines push: each one's power, against her tiles of deck.
+/// Returns the engine power for the chosen engine kind and displacement.
 /datum/air_draught/proc/engine_power()
 	var/list/E = vehicle_draught_engines[engine]
 	if (!E)
@@ -239,10 +263,12 @@
 	var/obj/structure/engine/internal/P = E["path"]
 	return initial(P.maxpower) * cc / 1000
 
+/// Returns the steel the chosen engine costs at its displacement.
 /datum/air_draught/proc/engine_steel()
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? -round(-E["steel"] * cc / 1000) : 0
 
+/// Returns the combined material cost list of every deck, gas cell and part in the design.
 /datum/air_draught/proc/costs()
 	. = list()
 	for (var/key in cells)
@@ -256,6 +282,7 @@
 		else if (C[3])
 			ship_draught_add_cost(., air_draught_parts()[C[3]]["cost"])
 
+/// Returns the material cost of the design as readable text.
 /datum/air_draught/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -264,6 +291,7 @@
 	return english_list(parts)
 
 // The research nodes what is drawn needs.
+/// Returns the research nodes the design needs.
 /datum/air_draught/proc/nodes()
 	. = list("lighter_than_air_flight")
 	for (var/key in cells)
@@ -276,13 +304,16 @@
 			. |= air_draught_parts()[C[3]]["node"]
 
 // Why she could not be built and flown as drawn; an empty list when she could.
+/// Returns the list of problems found in the design by the airship sheet checks.
 /datum/air_draught/proc/problems()
 	return design_errors("air_sheet", src)
 
 // Everything the checks find. The caller owns the report.
+/// Runs the airship sheet checks and returns the design report.
 /datum/air_draught/proc/check_design()
 	return design_report("air_sheet", src)
 
+/// Returns an HTML summary of the design: size, cost, weight, lift and whether it can be built.
 /datum/air_draught/proc/summary_text()
 	var/list/lines = list()
 	var/list/deck = deck_cells()
@@ -297,6 +328,7 @@
 
 // ---- Design codes ----
 
+/// Returns the design encoded as a shareable text code.
 /datum/air_draught/proc/to_code()
 	var/list/tiles = list()
 	for (var/row = 1, row <= length, row++)
@@ -309,6 +341,7 @@
 
 // A sheet from a code, or null when the code is not a working airship code.
 // Only tiles with deck are written; the rest are open air.
+/// Decodes a shared design code into an airship draught. Returns null when the code is invalid.
 /proc/air_draught_from_code(code)
 	var/list/F = design_code_fields(code, "AIR", DESIGN_CODE_AIR_MAX)
 	if (!F || F.len != 7)
@@ -341,6 +374,7 @@
 			return null
 	return D
 
+/// Returns a cleaned, length-limited name for an airship, or a default if text is not usable.
 /proc/air_draught_clean_name(text)
 	if (!istext(text))
 		return "airship"
@@ -352,6 +386,7 @@
 
 // A sheet from rows of "deck cell part" triples, bow row first, port tile
 // first; "." is none, and a tile whose deck is "." is open air.
+/// Builds an airship draught named new_name from rows of tile codes, with the given engine, cc and crew.
 /proc/air_draught_from_rows(new_name, new_engine, new_cc, new_crew, list/rows)
 	var/list/first = splittext(rows[1], " ")
 	var/datum/air_draught/D = new(first.len, rows.len)
@@ -370,6 +405,7 @@
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns the list of example airship draughts.
 /proc/air_draught_examples()
 	. = list()
 	// A wooden scout gondola with a small engine aft.
@@ -426,6 +462,7 @@
 
 // The sheet of a commissioned airship, or the reason she cannot be drawn.
 // Her bow is the way her helm faces.
+/// Returns a text survey of the commissioned airship at helm, or a refusal message if it has no deck.
 /proc/air_draught_survey(obj/structure/airship_helm/helm)
 	if (!helm || !helm.craft || !helm.craft.body)
 		return "Only a commissioned airship can have her lines drawn."
@@ -483,6 +520,7 @@
 		break
 	return D
 
+/// Returns the draught deck key of the airship deck on T, or null if there is none.
 /proc/air_draught_deck_on(turf/T)
 	var/obj/covers/airship_deck/K = locate() in T
 	if (!K)
@@ -492,6 +530,7 @@
 			return key
 	return "p"
 
+/// Returns the draught gas cell key of the gas cell on T, or null if there is none.
 /proc/air_draught_cell_on(turf/T)
 	var/obj/structure/airship_gas_cell/G = locate() in T
 	if (!G)
@@ -502,6 +541,7 @@
 	return "c"
 
 // The most telling part on T: the helm, an engine, a bomb hatch, a tank.
+/// Returns the draught part key of the airship part on T, or null if there is none.
 /proc/air_draught_part_on(datum/air_draught/D, turf/T)
 	if (locate(/obj/structure/airship_helm) in T)
 		return "W"

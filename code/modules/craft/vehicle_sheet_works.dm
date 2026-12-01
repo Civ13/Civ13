@@ -83,6 +83,7 @@
 		.["wheels"] = wheels
 	.["cable"] = (.["cable"] || 0) + VEHICLE_SHEET_WORK_CABLE
 
+/// Returns the costs list as readable text.
 /proc/vehicle_sheet_costs_text(list/costs)
 	var/list/parts = list()
 	for (var/key in costs)
@@ -92,6 +93,7 @@
 // Research a sheet needs beyond the press's own: a turret or tracks are
 // armoured vehicles, as the works vehicles' tanks and carriers; a twin's
 // wings are the later all-metal planes.
+/// Returns the research nodes that draught D needs.
 /proc/vehicle_sheet_nodes(datum/vehicle_draught/D)
 	. = list()
 	if (!D)
@@ -114,6 +116,7 @@
 			. += N ? N.name : node_id
 
 // The side of the square bay a sheet needs: its turning square.
+/// Returns the bay size needed to build draught D.
 /proc/vehicle_sheet_bay_size(datum/vehicle_draught/D)
 	return D ? max(D.width, D.length) : 0
 

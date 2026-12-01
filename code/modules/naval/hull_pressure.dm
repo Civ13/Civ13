@@ -10,6 +10,7 @@
 	var/tmp/list/pressure_rooms = null
 	var/tmp/pressure_mapped_at = -1
 
+/// Returns TRUE when turf T holds an intact bulkhead or closed watertight door.
 /proc/hull_pressure_barrier(turf/T)
 	for (var/obj/structure/hull_bulkhead/W in T)
 		if (!QDELETED(W) && W.loc == T && W.health >= initial(W.health) * HULL_PRESSURE_MIN_INTEGRITY)
@@ -19,6 +20,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when turf T has intact steel plating and a sound ceiling (the deck above or a roof) to hold pressure.
 /proc/hull_pressure_shell(turf/T, turf/top = null)
 	var/obj/covers/steelplating/F = locate() in T
 	if (QDELETED(F) || F.loc != T || F.health < F.maxhealth * HULL_PRESSURE_MIN_INTEGRITY || istype(F, /obj/covers/steelplating/hold/breach))
@@ -42,12 +44,14 @@
 		return FALSE
 	return TRUE
 
+/// Returns a text key for turf T relative to the hull's origin and deck level, or null when T is not on the hull.
 /datum/hull_ledger/proc/pressure_key(turf/T)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!T || !istype(B) || !B.placed() || (T.z != B.z && T.z != B.lower_z()))
 		return null
 	return "[T.z == B.z ? 0 : -1],[T.x - B.px],[T.y - B.py]"
 
+/// Rebuilds the map of sealed air pockets in the hull, at most once per tick.
 /datum/hull_ledger/proc/pressure_scan()
 	if (pressure_mapped_at == world.time)
 		return
@@ -67,6 +71,7 @@
 		if (!pressure_rooms[key])
 			pressure_air -= key
 
+/// Scans one deck of the hull for sealed rooms, optionally using the deck above as the ceiling.
 /datum/hull_ledger/proc/pressure_scan_deck(list/on_deck, list/above = null)
 	var/list/shell = list()
 	var/list/walls = list()
@@ -114,11 +119,13 @@
 			for (var/key in keys)
 				pressure_rooms[key] = keys
 
+/// Returns TRUE when turf T lies in a sealed, intact room.
 /datum/hull_ledger/proc/pressure_room_intact(turf/T)
 	pressure_scan()
 	var/key = pressure_key(T)
 	return key && pressure_rooms[key] ? TRUE : FALSE
 
+/// Returns the sealed room list for turf T if it still holds air on a submerged hull deck, otherwise null.
 /datum/hull_ledger/proc/pressure_room_air(turf/T)
 	if (!depth_disabled || !pressure_air || !pressure_air.len || !submerged_built_hull_deck(T))
 		return null
@@ -134,6 +141,7 @@
 		return null
 	return room
 
+/// Returns TRUE when the room at T has breathable air left. When consume is TRUE, uses up one breath.
 /datum/hull_ledger/proc/pressure_breath(turf/T, consume = FALSE)
 	var/list/room = pressure_room_air(T)
 	for (var/key in room)
@@ -147,6 +155,7 @@
 
 // Called once, only on the first successful surface-to-sea-layer move.
 // A saved submerged hull with no record conservatively starts with no air.
+/// Fills every sealed room with a full supply of breaths before the hull descends.
 /datum/hull_ledger/proc/pressure_prepare_descent()
 	pressure_clear()
 	pressure_scan()
@@ -154,17 +163,20 @@
 		LAZYINITLIST(pressure_air)
 		pressure_air[key] = HULL_PRESSURE_CELL_BREATHS
 
+/// Discards the stored room air and room map.
 /datum/hull_ledger/proc/pressure_clear()
 	pressure_air = null
 	pressure_rooms = null
 	pressure_mapped_at = -1
 
+/// Returns a copy of the stored room air counts for saving, or null if none.
 /datum/hull_ledger/proc/pressure_to_list()
 	if (!pressure_air)
 		return null
 	pressure_scan()
 	return pressure_air.Copy()
 
+/// Restores the stored room air counts from a saved record, ignoring invalid entries.
 /datum/hull_ledger/proc/pressure_from_list(list/record)
 	pressure_clear()
 	if (!depth_disabled || !islist(record))
@@ -182,6 +194,7 @@
 
 // Doors can briefly open and close between life ticks. Vent while they are
 // actually open, not only when someone next breathes beside one.
+/// Marks the pressure map of the hull at turf T for rescanning after a change.
 /proc/hull_pressure_changed(turf/T)
 	if (!hull_ledgers.len || !T)
 		return
@@ -190,6 +203,7 @@
 		L.pressure_mapped_at = -1
 		L.pressure_scan()
 
+/// Returns TRUE when a sunken hull has breathable air at T. When consume is TRUE, uses up one breath.
 /proc/sunken_hull_pressure_breath(turf/T, consume = FALSE)
 	if (!submerged_built_hull_deck(T))
 		return FALSE
@@ -198,6 +212,7 @@
 
 // An oxygen-depleted but still sealed pocket is not open to the surrounding
 // water. This never substitutes for a successful breath.
+/// Returns TRUE when T is inside a sunken hull room that still holds air.
 /proc/sunken_hull_pressure_sheltered(turf/T)
 	if (!submerged_built_hull_deck(T))
 		return FALSE
@@ -210,6 +225,7 @@
 
 // Sheltered crew can walk only inside one connected pocket of their own
 // hull. A recorded zero breath budget is exhausted air, not seawater.
+/// Returns TRUE when from and destination are underwater in the same air-holding room of a sunken hull.
 /proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination)
 	if (!from || !destination || from.z != destination.z || !hull_depth_underwater(from) || !hull_depth_underwater(destination))
 		return FALSE

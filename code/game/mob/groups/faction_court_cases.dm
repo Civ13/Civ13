@@ -184,14 +184,14 @@
 		return "you signed its warrant"
 	if (C["complainant"] && faction_house_same(judge_account, C["complainant"]))
 		return "you brought the complaint"
-	return null
+	return justice_office_recusal(C, judge_account) // master and public advocate: faction_court_offices.dm
 
 // TRUE when this character holds the justice power of any court here.
 /// Returns TRUE when M holds a justice office in their civilization.
 /proc/justice_holds_office(mob/living/human/M)
 	if (!map || !istype(M) || !M.civilization || M.civilization == "none")
 		return FALSE
-	return map.faction_power(M, M.civilization, "justice")
+	return map.faction_power(M, M.civilization, "justice") || justice_holds_court_office(M) // faction_court_offices.dm
 
 /obj/map_metadata/proc/justice_heard_recently(court, account)
 	var/list/R = justice_record(court)
@@ -344,6 +344,7 @@
 	. += C["defence"] ? "Written defence: \"[C["defence"]]\"" : "No written defence."
 	if (C["advocate"])
 		. += "Advocate: [C["advocate"]]."
+	. += justice_office_case_lines(C) // faction_court_offices.dm
 	var/list/entries = C["entries"]
 	if (!entries.len)
 		. += "No entries."
@@ -369,17 +370,24 @@
 	var/list/case_row = map.justice_case(faction, id)
 	var/list/records = justice_incident_evidence(faction, case_row["account"]) // faction_witness.dm
 	var/list/choices = list("A plain note (no evidence presented)")
+	if (!justice_can_judge(faction, src, "criminal"))
+		choices.Cut() // clerks enter evidence only: faction_court_offices.dm
 	if (held.len)
 		choices += "The evidence in my hands"
 	if (records.len)
 		choices += "The court's witness records of the accused"
+	if (!choices.len)
+		to_chat(src, SPAN_NOTICE("A clerk enters evidence: hold it, or wait for the court's witness records of the accused."))
+		return
 	var/how = WWinput(src, "What do you enter? Entries cannot be changed once filed.", "Case [id]", "Cancel", choices + "Cancel")
 	if (!(how in choices))
 		return
 	var/text = justice_text_clean(player_input(src, how == "The evidence in my hands" ? "A note beside the evidence (optional):" : "Your note:", "Case [id]", "", "text", null, TRUE))
 	if (how == "A plain note (no evidence presented)" && !length(text))
 		return
-	if (civilization != faction || !justice_can_judge(faction, src, "criminal"))
+	if (civilization != faction || !justice_can_record(faction, src)) // judges and clerks: faction_court_offices.dm
+		return
+	if (how == "A plain note (no evidence presented)" && !justice_can_judge(faction, src, "criminal"))
 		return
 	var/list/evidence = list()
 	if (how == "The evidence in my hands")
@@ -466,8 +474,11 @@
 			if (finding == "Quash it")
 				var/list/R = map.justice_record(faction)
 				R["warrants"] -= C["account"]
-	var/verdict = WWinput(src, "[C["name"]], under [C["law"]["text"]][civil ? ", sued by [C["complainant_name"]]" : ""]. Your verdict?", "Hearing", "Cancel", list(found, cleared, "Cancel"))
-	if (!(verdict in list(found, cleared)))
+	var/list/verdicts = justice_office_verdicts(faction, id, C, found, cleared) // jury and special master: faction_court_offices.dm
+	if (!verdicts)
+		return
+	var/verdict = WWinput(src, "[C["name"]], under [C["law"]["text"]][civil ? ", sued by [C["complainant_name"]]" : ""]. Your verdict?", "Hearing", "Cancel", verdicts + "Cancel")
+	if (!(verdict in verdicts))
 		return
 	var/present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE
 	var/sentence = civil ? "Damages" : "Warning"

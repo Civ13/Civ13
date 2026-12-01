@@ -2,6 +2,7 @@
 //types of walls/borders
 //format: type of wall, opacity, density, armor, current health, can open/close, is open?, doesn't get colored
 var/global/list/vehicle_walls = vehicle_walls_table()
+/// Returns the table of vehicle wall types and their properties.
 /proc/vehicle_walls_table()
 	return list( \
 	"" = list("",FALSE,FALSE,0,40,FALSE,FALSE), \

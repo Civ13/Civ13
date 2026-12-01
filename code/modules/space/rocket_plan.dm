@@ -36,6 +36,7 @@
 //   name, what (one line), dry (t), prop (t), thrust (kN), ve (exhaust speed),
 //   height (0 for a fitting, which takes no section), age (earliest ordinal age),
 //   framed (dry mass scales with the frame material).
+/// Returns the table of rocket pieces with names, descriptions, masses and thrust.
 /proc/rocket_plan_pieces()
 	var/static/list/table
 	if (!table)
@@ -58,6 +59,7 @@
 	return table
 
 // Frame materials: key = list(name, dry mass factor for framed pieces, earliest age).
+/// Returns the table of rocket frame materials.
 /proc/rocket_plan_frames()
 	var/static/list/table
 	if (!table)
@@ -69,6 +71,7 @@
 
 // The legs, in the order a mission flies them: id = list(name, delta-v it
 // costs on top of the leg it follows, the leg it follows).
+/// Returns the table of flight legs a rocket plan can be checked against.
 /proc/rocket_plan_leg_table()
 	var/static/list/table
 	if (!table)
@@ -83,6 +86,7 @@
 	return table
 
 // Total delta-v a leg needs from the pad.
+/// Returns the total delta-v needed to fly the leg id and all the legs before it.
 /proc/rocket_leg_total_dv(id)
 	var/list/legs = rocket_plan_leg_table()
 	. = 0
@@ -93,6 +97,7 @@
 		. += L["dv"]
 		id = L["after"]
 
+/// Returns the delta-v n as text, rounded to one decimal.
 /proc/rocket_dv_text(n)
 	return num2text(round(n, 0.1))
 
@@ -103,10 +108,12 @@
 	// Piece keys, from the pad up.
 	var/list/stack = list()
 
+/// Returns the name of this plan's frame.
 /datum/rocket_plan/proc/frame_name()
 	var/list/F = rocket_plan_frames()[frame]
 	return F ? F["name"] : "unknown"
 
+/// Returns the dry mass of one piece key, scaled by the frame.
 /datum/rocket_plan/proc/piece_dry(key)
 	var/list/P = rocket_plan_pieces()[key]
 	if (!P)
@@ -117,6 +124,7 @@
 		. *= F ? F["factor"] : 1
 
 // Sections: pieces that take height in the stack.
+/// Returns how many sections (pieces with height) the stack has.
 /datum/rocket_plan/proc/section_count()
 	. = 0
 	for (var/key in stack)
@@ -124,6 +132,7 @@
 		if (P && P["height"])
 			.++
 
+/// Returns how many pieces of kind key the stack has.
 /datum/rocket_plan/proc/count(key)
 	. = 0
 	for (var/k in stack)
@@ -131,6 +140,7 @@
 			.++
 
 // Positions (1 = the bottom) of every piece key in the stack.
+/// Returns the stack positions, as text, of pieces of kind key.
 /datum/rocket_plan/proc/positions(key)
 	. = list()
 	for (var/i = 1, i <= stack.len, i++)
@@ -139,6 +149,7 @@
 
 // The stack split at its decouplers, bottom first: each segment is a list of
 // positions. A decoupler belongs to the segment below it (it drops with it).
+/// Returns the stack split into stages, each ending at a decoupler.
 /datum/rocket_plan/proc/segments()
 	. = list()
 	var/list/current = list()
@@ -151,12 +162,14 @@
 		. += list(current)
 
 // The top segment: whatever is left above the last decoupler.
+/// Returns the top stage of the stack.
 /datum/rocket_plan/proc/top_segment()
 	var/list/S = segments()
 	return S.len ? S[S.len] : list()
 
 // From ROCKET_FLYBACK_AGE, landing legs on the first stage fly it back to
 // the stand after staging (rocket_reuse.dm).
+/// Returns TRUE when the first stage can fly back and be recovered.
 /datum/rocket_plan/proc/first_stage_recovers()
 	if (!map || map.ordinal_age < ROCKET_FLYBACK_AGE)
 		return FALSE
@@ -168,10 +181,12 @@
 			return TRUE
 	return FALSE
 
+/// Returns the number of crew seats.
 /datum/rocket_plan/proc/seats()
 	return count("C") * 3
 
 // Planned cargo: every bay full, unless cargo_t says what is loaded.
+/// Returns the cargo mass in tonnes, using cargo_t when given.
 /datum/rocket_plan/proc/cargo_mass(cargo_t = null)
 	if (isnum(cargo_t))
 		return max(0, cargo_t)
@@ -179,6 +194,7 @@
 
 // The mass of the pieces at positions, with their propellant and the cargo
 // and crew they carry.
+/// Returns the mass in tonnes of the stack positions at, optionally with propellant and the given cargo.
 /datum/rocket_plan/proc/mass_of(list/at, cargo_t = null, with_propellant = TRUE)
 	. = 0
 	var/bays = count("K")
@@ -196,9 +212,11 @@
 		if (key == "C")
 			. += 3 * ROCKET_CREW_MASS
 
+/// Returns the total mass of the boosters.
 /datum/rocket_plan/proc/booster_mass()
 	return boosters * (ROCKET_BOOSTER_DRY + ROCKET_BOOSTER_PROPELLANT)
 
+/// Returns the total mass of the whole rocket and its boosters.
 /datum/rocket_plan/proc/total_mass(cargo_t = null)
 	var/list/all = list()
 	for (var/i = 1, i <= stack.len, i++)
@@ -206,6 +224,7 @@
 	return mass_of(all, cargo_t) + booster_mass()
 
 // Propellant to load, in tonnes (boosters come filled).
+/// Returns the propellant carried, in tonnes.
 /datum/rocket_plan/proc/propellant_tonnes()
 	. = 0
 	for (var/key in stack)
@@ -213,12 +232,14 @@
 		if (P)
 			. += P["prop"]
 
+/// Returns the propellant carried, in game units.
 /datum/rocket_plan/proc/propellant_units()
 	return round(propellant_tonnes() * ROCKET_UNITS_PER_TONNE)
 
 // The burns, in order: list of list("name", "dv", "twr", "thrust", "m0",
 // "m1", "pieces"). A segment with no engine is no burn: its mass rides on.
 // The service module burns last, from whatever stays with it.
+/// Returns the list of burns, one per stage, with thrust and delta-v.
 /datum/rocket_plan/proc/burns(cargo_t = null)
 	. = list()
 	var/list/segs = segments()
@@ -285,6 +306,7 @@
 		if (m1 > 0)
 			. += list(list("name" = "Service module", "dv" = SM["ve"] * log(m0 / m1), "twr" = thrust / (m0 * ROCKET_G), "thrust" = thrust, "m0" = m0, "m1" = m1, "first" = FALSE, "service" = TRUE))
 
+/// Returns the total delta-v of all burns.
 /datum/rocket_plan/proc/total_dv(cargo_t = null)
 	. = 0
 	for (var/list/B in burns(cargo_t))
@@ -292,6 +314,7 @@
 
 // The legs as list(id = list("name", "ok", "need", "have", "why")). why is
 // what is missing, or "" when the leg is supported.
+/// Returns the flight legs this plan can or cannot fly, with their needs and reasons.
 /datum/rocket_plan/proc/legs(cargo_t = null)
 	. = list()
 	var/list/table = rocket_plan_leg_table()
@@ -351,11 +374,13 @@
 			missing += "[rocket_dv_text(need - dv)] more delta-v ([rocket_dv_text(dv)] of [rocket_dv_text(need)])"
 		.[id] = list("name" = L["name"], "ok" = !missing.len, "need" = need, "have" = dv, "why" = missing.len ? jointext(missing, "; ") : "")
 
+/// Returns TRUE when this plan can fly the leg id.
 /datum/rocket_plan/proc/supports(id, cargo_t = null)
 	var/list/L = legs(cargo_t)[id]
 	return L && L["ok"]
 
 // One line per leg, for chat and the planner.
+/// Returns the launch planner text lines for each leg.
 /datum/rocket_plan/proc/planner_lines(cargo_t = null)
 	. = list()
 	var/list/L = legs(cargo_t)
@@ -367,6 +392,7 @@
 			. += "<span class='warning'>[leg["name"]]: no - [leg["why"]].</span>"
 
 // A hint for the first leg past orbit that is missing.
+/// Returns a hint on how to improve the rocket to reach the next leg, or null.
 /datum/rocket_plan/proc/next_leg_hint(cargo_t = null)
 	var/list/L = legs(cargo_t)
 	var/list/orbit = L[ROCKET_LEG_ORBIT]
@@ -377,6 +403,7 @@
 		return "An upper stage turns an orbital rocket into a lunar one: add a third stage or more tanks above the first decoupler."
 	return null
 
+/// Returns the list of materials needed to build this rocket.
 /datum/rocket_plan/proc/costs()
 	. = list("steel" = 0, "aluminium" = 0, "copper" = 0, "electronics" = 0)
 	var/framed = frame == "a" ? "aluminium" : "steel"
@@ -390,6 +417,7 @@
 		if (!.[material])
 			. -= material
 
+/// Returns the build costs as readable text.
 /datum/rocket_plan/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -397,12 +425,15 @@
 		parts += "[C[material]] [material]"
 	return english_list(parts)
 
+/// Returns the design errors of this plan.
 /datum/rocket_plan/proc/problems()
 	return design_errors("rocket_plan", src)
 
+/// Returns the design report for this plan.
 /datum/rocket_plan/proc/check_design()
 	return design_report("rocket_plan", src)
 
+/// Returns the text summary of the plan, with the launch planner and build problems.
 /datum/rocket_plan/proc/summary_text()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a rocket of [section_count()] section\s on a [frame_name()] frame[boosters ? " with [boosters] boosters" : ""], [round(total_mass(), 0.1)] tonnes on the pad, [propellant_units()] units of propellant to load."
@@ -421,6 +452,7 @@
 // ---- Fittings ----
 
 // The capsule has the right heat shield directly under it.
+/// Returns TRUE when plan D has a heat shield under its capsule, with heavy choosing the heavy kind.
 /proc/rocket_plan_shield_ok(datum/rocket_plan/D, heavy)
 	for (var/at in D.positions("C"))
 		var/i = text2num(at)
@@ -428,6 +460,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when plan D has parachutes over its capsule.
 /proc/rocket_plan_chutes_ok(datum/rocket_plan/D)
 	for (var/at in D.positions("C"))
 		var/i = text2num(at)
@@ -436,6 +469,7 @@
 	return FALSE
 
 // What each piece costs at the rocket works; "frame" is steel or aluminium.
+/// Returns the material costs of one rocket piece key.
 /proc/rocket_plan_piece_costs(key)
 	switch (key)
 		if ("E")
@@ -467,14 +501,17 @@
 	return list()
 
 // Pieces that burn propellant as a stage's engine.
+/// Returns TRUE when key is an engine piece.
 /proc/rocket_engine_key(key)
 	return key == "E" || key == "V" || key == "N"
 
 // ---- Design codes ----
 
+/// Returns the shareable design code text for this plan.
 /datum/rocket_plan/proc/to_code()
 	return "C13ROCKET/1/[ship_draught_code_name(name)]/[frame]/[boosters]/[jointext(stack, "")]"
 
+/// Returns a rocket plan decoded from a design code, or null when the code is invalid.
 /proc/rocket_plan_from_code(code)
 	var/list/F = design_code_fields(code, "ROCKET", DESIGN_CODE_ROCKET_MAX)
 	if (!F || F.len != 4)
@@ -502,6 +539,7 @@
 		D.stack += key
 	return D
 
+/// Returns text cleaned for use as a rocket plan name, or a default name.
 /proc/rocket_plan_clean_name(text)
 	if (!istext(text))
 		return "rocket"
@@ -511,6 +549,7 @@
 
 // ---- Ready-made plans: the three starter missions (the probe checks) ----
 
+/// Returns a new rocket plan with the given name, frame, boosters and stack text.
 /proc/rocket_plan_make(new_name, frame, boosters, stack_text)
 	var/datum/rocket_plan/D = new
 	D.name = new_name
@@ -520,6 +559,7 @@
 		D.stack += copytext(stack_text, i, i + 1)
 	return D
 
+/// Returns the list of example rocket plans.
 /proc/rocket_plan_examples()
 	. = list()
 	// Orbit and return: two stages on aluminium, capsule home on parachutes.

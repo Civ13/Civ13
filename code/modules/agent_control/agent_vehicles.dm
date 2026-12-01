@@ -8,6 +8,7 @@
 // walking. tests/agent_control (VehicleParityTests) pins the client lines.
 
 // The modular vehicle axis behind the driver's seat the character sits in, or null.
+/// Returns the vehicle axis M is driving from a driver's seat, or null.
 /proc/agent_driven_axis(mob/living/M)
 	if (!M || !istype(M.buckled, /obj/structure/bed/chair/drivers))
 		return null
@@ -17,6 +18,7 @@
 	return D.axis
 
 // What a player reads off the vehicle HUD: gear, direction, engine and height.
+/// Returns a list describing the vehicle M drives (gear, direction, engine, fuel, key access), or null.
 /proc/agent_driving_row(mob/living/M)
 	var/obj/structure/vehicleparts/axis/V = agent_driven_axis(M)
 	if (!V)
@@ -43,6 +45,7 @@
 	return row
 
 // Turret and drone controls the character holds, as the arrow keys would steer them.
+/// Returns rows describing the turret and drone controls M carries.
 /proc/agent_remote_rows(mob/living/M)
 	. = list()
 	for (var/obj/item/turret_controls/TC in M)
@@ -67,6 +70,7 @@
 // stopped (north, south), turret controls change range (north, south) or turn
 // (east, west), and an active drone moves. hold is how long the key stays
 // down for turrets and drones before the matching stopmoving* releases it.
+/// Presses an arrow key d on the vehicle, turret or drone controls H holds. Returns a list of what happened.
 /proc/agent_arrow_key(mob/living/human/H, d, hold)
 	. = list()
 	for (var/obj/item/vehicleparts/wheel/modular/MW in H)
@@ -118,6 +122,7 @@
 					RC.stop_move_drone()
 
 // Whether a held control answers the arrow keys at all.
+/// Returns TRUE when M carries something that arrow keys control: a wheel, turret controls or a drone.
 /proc/agent_holds_arrow_controls(mob/living/M)
 	if (!ishuman(M))
 		return FALSE
@@ -128,6 +133,7 @@
 	return M.using_drone ? TRUE : FALSE
 
 // One move step's arrow-key extras: a diagonal presses both of its keys.
+/// Presses the arrow keys for direction d, splitting diagonals into two keys. Returns what happened.
 /proc/agent_arrow_keys(mob/living/human/H, d, hold)
 	. = list()
 	var/list/keys = (d in cornerdirs) ? list(d & (NORTH|SOUTH), d & (EAST|WEST)) : list(d)
@@ -135,6 +141,7 @@
 		. += agent_arrow_key(H, key, hold)
 
 // The driver's seat HUD buttons (hud_vehicles.dm, hud_aircraft.dm).
+/// Agent request handler: operates the vehicle the character is driving (gear, steering, engine).
 /datum/agent_control/proc/agent_drive(datum/agent_character/C, list/req)
 	var/mob/living/M = C.body
 	if (M.stat != CONSCIOUS)

@@ -33,12 +33,14 @@ var/global/train_catenary_serial = 0
 	var/list/drawn_at = list() // engine -> when it last asked
 	var/live = FALSE
 
+/// Returns the powered catenary masts that feed this net.
 /datum/catenary_net/proc/feeders()
 	. = list()
 	for (var/obj/structure/train_catenary/M in masts)
 		if (!QDELETED(M) && M.anchored && M.powersource)
 			. += M
 
+/// Returns the total power demand of the locomotives drawing from this net.
 /datum/catenary_net/proc/demand()
 	. = 0
 	for (var/E in drawing.Copy())
@@ -51,6 +53,7 @@ var/global/train_catenary_serial = 0
 
 // Puts the whole demand on the first feeder whose grid can carry it; the
 // others stand by on their idle draw. Returns whether the line is live.
+/// Energises the net from its feeders against current demand. Returns TRUE when it is live.
 /datum/catenary_net/proc/energise()
 	var/total = demand()
 	live = FALSE
@@ -66,6 +69,7 @@ var/global/train_catenary_serial = 0
 
 // An engine asks for kw. A line that cannot carry it refuses this engine and
 // keeps what the others draw.
+/// Records that locomotive L draws kw from the net and energises it.
 /datum/catenary_net/proc/request(obj/structure/trains/locomotive/L, kw)
 	drawing[L] = kw
 	drawn_at[L] = world.time
@@ -76,6 +80,7 @@ var/global/train_catenary_serial = 0
 	energise()
 	return FALSE
 
+/// Stops locomotive L drawing power from the net.
 /datum/catenary_net/proc/release(obj/structure/trains/locomotive/L)
 	if (!(L in drawing))
 		return
@@ -136,6 +141,7 @@ var/global/train_catenary_serial = 0
 	return along <= CATENARY_REACH && across <= 1
 
 // The mast whose wire hangs over T, or null.
+/// Returns the catenary mast covering turf T, or null.
 /proc/train_catenary_over(turf/T)
 	if (!T)
 		return null
@@ -146,6 +152,7 @@ var/global/train_catenary_serial = 0
 
 // Physical wire continuity uses the drawn centerlines, not the deliberately
 // wider collector pickup area. Collinear wires on neighboring tiles meet.
+/// Returns TRUE when catenary spans between turfs C and D, facing c_dir and d_dir, join up.
 /proc/catenary_spans_join(turf/C, c_dir, turf/D, d_dir)
 	if (!C || !D || C.z != D.z || !(c_dir in cardinal) || !(d_dir in cardinal))
 		return FALSE
@@ -312,6 +319,7 @@ var/global/train_catenary_serial = 0
 
 // Somebody riding on a car roof meets a live wire (vehicle_decks.dm). Returns
 // TRUE when they were struck.
+/// Handles human H being struck by a catenary wire while moving in back_dir. Returns TRUE when it hit.
 /proc/train_catenary_strike(mob/living/human/H, back_dir)
 	if (!train_catenary.len || !H || !isturf(H.loc))
 		return FALSE
@@ -473,6 +481,7 @@ var/global/train_catenary_serial = 0
 	line_draw = 40
 	line_idle = 2
 
+/// Adds the electric train car layouts to the layouts list.
 /proc/train_electric_layouts(list/layouts)
 	var/list/cab_end = list(list(-1, "back", "cab_end"), list(0, "back", "cab_end"), list(1, "back", "cab_end"))
 	var/list/windows = list(list(-1, "out", "window"), list(1, "out", "window"))

@@ -29,6 +29,7 @@
 
 // What feeds water to something at A, as a short phrase ("the river"), or
 // null when nothing does.
+/// Returns the running water feed near A, or null if there is none.
 /proc/running_water_feed(atom/A)
 	var/turf/centre = get_turf(A)
 	if (!centre)
@@ -152,6 +153,7 @@
 
 // Whatever pays `amount` units of water for a hand recipe: a container held
 // or at the builder's feet, a running water phrase, or null.
+/// Finds the water source human H can use for a craft needing amount water, from running water or the candidates.
 /proc/craft_need_water(mob/living/human/H, amount, list/candidates)
 	var/feed = running_water_feed(H)
 	if (feed)

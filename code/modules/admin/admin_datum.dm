@@ -8,6 +8,7 @@ var/list/admin_datums = list()
 
 	var/datum/weakref/marked_datum_weak
 
+/// Returns the rank name shown in OOC for this admin.
 /datum/admins/proc/OOC_rank()
 	switch (rank)
 		if ("Admiral")
@@ -22,6 +23,7 @@ var/list/admin_datums = list()
 			return "Host"
 	return rank
 
+/// Returns the datum this admin has marked, or null if it is gone.
 /datum/admins/proc/marked_datum()
 	if (marked_datum_weak)
 		return marked_datum_weak.resolve()
@@ -46,6 +48,7 @@ var/list/admin_datums = list()
 
 	admin_datums[ckey] = src
 
+/// Links this admin datum to client C and gives them the admin verbs.
 /datum/admins/proc/associate(client/C)
 	if (istype(C))
 		owner = C
@@ -53,6 +56,7 @@ var/list/admin_datums = list()
 		owner.add_admin_verbs()
 		admins |= C
 
+/// Unlinks this admin datum from its client and removes the admin verbs, remembering it for re-admin.
 /datum/admins/proc/disassociate()
 	if (owner)
 		admins -= owner
@@ -60,6 +64,7 @@ var/list/admin_datums = list()
 		owner.deadmin_holder = owner.holder
 		owner.holder = null
 
+/// Restores the admin rights of a client that deadmined, with their verbs.
 /datum/admins/proc/reassociate()
 	if (owner)
 		admins |= owner
@@ -68,6 +73,7 @@ var/list/admin_datums = list()
 		owner.add_admin_verbs()
 
 
+/// Temporarily removes this client's admin rights. Returns TRUE.
 /client/proc/deadmin()
 	if (holder)
 		holder.disassociate()

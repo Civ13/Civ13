@@ -21,6 +21,7 @@
 	throwforce = 3
 
 // How quickly I lets its holder research (0 if it isn't a writing tool).
+/// Returns the research writing speed rate of item I, such as a pen or slate, or 0 when unusable.
 /proc/scholar_tool_rate(obj/item/I)
 	if (istype(I, /obj/item/weapon/writing_slate))
 		return 1
@@ -35,14 +36,17 @@
 	return 1.25
 
 // How quickly P writes chapters into books (0 if it can't).
+/// Returns the writing rate of pen P, or 0 when P is not a pen.
 /proc/scholar_pen_rate(obj/item/P)
 	return istype(P, /obj/item/weapon/pen) ? scholar_tool_rate(P) : 0
 
 // The best research tool in either hand.
+/// Returns the best research tool rate among the held items.
 /mob/living/human/proc/research_tool_rate()
 	return max(scholar_tool_rate(l_hand), scholar_tool_rate(r_hand))
 
 // The best pen or pencil in either hand, or null.
+/// Returns the best writing pen held in either hand, or null.
 /mob/living/human/proc/held_writing_pen()
 	var/obj/item/weapon/pen/best = null
 	for (var/obj/item/weapon/pen/P in list(l_hand, r_hand))
@@ -52,6 +56,7 @@
 
 // Writing or copying time for a chapter of era tier, with pen P, by writer
 // (a writing desk beside them speeds it up too).
+/// Returns the time to write a book of tier with pen P, shortened by the writer's desk.
 /proc/scholar_write_time(tier, obj/item/P, mob/living/human/writer = null)
 	var/rate = scholar_pen_rate(P)
 	if (rate <= 0)
@@ -97,17 +102,20 @@
 		return
 	return ..()
 
+/// Returns TRUE when an anchored writing desk is next to this human.
 /mob/living/human/proc/at_writing_desk()
 	for (var/obj/structure/writing_desk/D in range(1, src))
 		if (D.anchored)
 			return TRUE
 	return FALSE
 
+/// Returns the speed multiplier for scholarly work, higher at a writing desk.
 /mob/living/human/proc/scholar_desk_rate()
 	return at_writing_desk() ? SCHOLAR_DESK_RATE : 1
 
 // Studying a chapter of era tier, at a desk or not. With node_id, a field of
 // study or the Autistic trait can change it too (study_fields.dm).
+/// Returns the time this human needs to study a book of tier, adjusted by traits, desk and node.
 /mob/living/human/proc/scholar_study_time(tier, node_id = null)
 	var/mult = trait_study_time_mult()
 	if (node_id)
@@ -168,6 +176,7 @@
 	return supplies[discipline] || 0
 
 // Supply points one unit of I is worth to research in discipline (0 if none).
+/// Returns the supply value of item I for practising discipline, or 0 when it is not useful.
 /proc/scholar_supply_value(obj/item/I, discipline)
 	switch (discipline)
 		if ("mathematics")
@@ -199,6 +208,7 @@
 	return 0
 
 // What feeds research in each discipline, for examine and the bench screen.
+/// Returns text naming the supplies used when practising discipline.
 /proc/scholar_supply_text(discipline)
 	switch (discipline)
 		if ("mathematics")
@@ -322,6 +332,7 @@
 	throwforce = 3
 
 // Item types that serve as each discipline's instrument.
+/// Returns the list of instrument types that count for discipline.
 /proc/scholar_instrument_types(discipline)
 	switch (discipline)
 		if ("mathematics")
@@ -338,6 +349,7 @@
 			return list(/obj/item/weapon/cartography_map)
 	return list()
 
+/// Returns text naming the instrument needed for discipline.
 /proc/scholar_instrument_text(discipline)
 	switch (discipline)
 		if ("mathematics")
@@ -354,10 +366,12 @@
 			return "a map"
 	return "nothing"
 
+/// Returns TRUE when research node node_id needs an instrument to study.
 /proc/node_needs_instrument(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	return N && N.era_tier >= SCHOLAR_INSTRUMENT_TIER
 
+/// Returns TRUE when item I is an instrument for discipline.
 /proc/is_scholar_instrument(obj/item/I, discipline)
 	for (var/path in scholar_instrument_types(discipline))
 		if (istype(I, path))
@@ -382,6 +396,7 @@
 // ------------------------------------------------------------
 
 // Someone next to student who knows node_id and can teach it right now.
+/// Returns an adjacent conscious human who knows node_id and can tutor this one, or null.
 /mob/living/human/proc/find_tutor(node_id)
 	for (var/mob/living/human/T in range(1, src))
 		if (T == src || T.stat != CONSCIOUS || T.incapacitated() || !T.research_presence())
@@ -391,9 +406,11 @@
 	return null
 
 // Menacing tutors put students on edge, so their help counts for less.
+/// Returns the tutoring rate of this human.
 /mob/living/human/proc/tutor_rate()
 	return find_trait("Menacing") ? 1.25 : SCHOLAR_TUTOR_RATE
 
+/// Returns TRUE when this human can still tutor student in node_id.
 /mob/living/human/proc/still_tutoring(mob/living/human/student, node_id)
 	return student && !QDELETED(src) && stat == CONSCIOUS && !incapacitated() && get_dist(src, student) <= 1 && knows_recipe_node(node_id)
 
@@ -405,12 +422,15 @@
 // not an account, and ends when either of them dies.
 /mob/living/human/var/scholar_master = null
 
+/// Returns the identity text used to recognise this scholar across saves.
 /mob/living/human/proc/scholar_identity()
 	return "[ckey ? ckey : "npc"]:[real_name]"
 
+/// Returns TRUE when this human is the apprentice of master.
 /mob/living/human/proc/is_apprentice_of(mob/living/human/master)
 	return istype(master) && master != src && istext(scholar_master) && scholar_master == master.scholar_identity()
 
+/// Returns how many living apprentices this human has.
 /mob/living/human/proc/scholar_apprentice_count()
 	var/count = 0
 	for (var/mob/living/human/H in human_mob_list)
@@ -419,6 +439,7 @@
 	return count
 
 // Whether this character's master stands close by.
+/// Returns TRUE when this human's master is within apprenticeship reach.
 /mob/living/human/proc/master_nearby()
 	if (!istext(scholar_master))
 		return FALSE
@@ -428,6 +449,7 @@
 	return FALSE
 
 // Binds apprentice to master once both agree. Returns a problem or null.
+/// Returns text explaining why apprentice cannot be taken on, or null when they can.
 /mob/living/human/proc/scholar_apprentice_problem(mob/living/human/apprentice)
 	if (!istype(apprentice) || apprentice == src || apprentice.stat != CONSCIOUS || stat != CONSCIOUS)
 		return "They can't become your apprentice now."
@@ -441,6 +463,7 @@
 		return "You already have [SCHOLAR_MAX_APPRENTICES] apprentices."
 	return null
 
+/// Verb: take a nearby player as an apprentice in scholarship.
 /mob/living/human/verb/take_apprentice()
 	set name = "Take an apprentice"
 	set category = "IC"
@@ -470,6 +493,7 @@
 	to_chat(src, SPAN_NOTICE("[apprentice] is now your apprentice."))
 	to_chat(apprentice, SPAN_NOTICE("You are now [src]'s apprentice. Research beside them to learn faster."))
 
+/// Verb: stop being someone's apprentice.
 /mob/living/human/verb/leave_apprenticeship()
 	set name = "Leave apprenticeship"
 	set category = "IC"
@@ -493,6 +517,7 @@
 // ------------------------------------------------------------
 
 // "Scholar of Engineering" from the character's highest discipline, or null.
+/// Returns this human's scholar title from their best discipline, or null when too low.
 /mob/living/human/proc/scholar_title()
 	var/best = null
 	var/best_level = 0
