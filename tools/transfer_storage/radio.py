@@ -31,6 +31,7 @@ queues the strike. The target world checks the aim (a spotter's mark or the
 striking party's spy satellite) itself; a strike in flight is lost with a
 restart, like a chat line.
 """
+import json
 import re
 import time
 import uuid
@@ -44,6 +45,8 @@ MAX_NAME = 64
 MAX_TEXT = 32              # language, verb, relay name, frequency as text
 MAX_OOC = 6144             # the game's 1024-character limit after html_encode
 OOC_STYLES = ('everyone', 'elevated', 'mentor', 'moderator', 'developer', 'admin', 'highstaff')
+INBOX_LIMITS = {'radio': 50, 'ooc': 50, 'asay': 50, 'announce': 20}
+INBOX_CHANNEL_BYTES = 128 * 1024  # encoded objects and delimiters per channel
 MAX_BATCH = 50             # envelopes per send_batch call (the world queues at most 50)
 STRIKE_MODES = ('spotter', 'imagery')
 MAX_COORD = 1000           # x, y and z of a strike's aim
@@ -181,11 +184,7 @@ class RadioRelay:
         return clean['id']
 
     def asay_inbox(self):
-        """Admin chat lines from peers, oldest first, each handed out once."""
-        self._expire()
-        due = list(self._asay_in)
-        self._asay_in.clear()
-        return [self._public(e) for e in due]
+        return self.message_inbox(['asay'])['asay']
 
     def deliver_asay(self, envelopes):
         """Accept admin chat lines from other regions. Returns how many were queued."""
@@ -203,11 +202,7 @@ class RadioRelay:
         return clean['id']
 
     def announce_inbox(self):
-        """Admin announcements from peers, oldest first, each handed out once."""
-        self._expire()
-        due = list(self._announce_in)
-        self._announce_in.clear()
-        return [self._public(e) for e in due]
+        return self.message_inbox(['announce'])['announce']
 
     def deliver_announce(self, envelopes):
         """Accept admin announcements from other regions. Returns how many were queued."""
@@ -263,18 +258,43 @@ class RadioRelay:
         return queued
 
     def ooc_inbox(self):
-        """OOC lines from peers, oldest first, each handed out once."""
-        self._expire()
-        due = list(self._ooc_in)
-        self._ooc_in.clear()
-        return [self._public(e) for e in due]
+        return self.message_inbox(['ooc'])['ooc']
 
     def inbox(self):
-        """Messages from peers, oldest first, each handed out once."""
+        return self.message_inbox(['radio'])['radio']
+
+    def message_inbox(self, channels):
+        """Drain bounded, separate FIFO prefixes for the requested ephemeral channels."""
+        if (type(channels) is not list or not 1 <= len(channels) <= len(INBOX_LIMITS)
+                or any(type(channel) is not str or channel not in INBOX_LIMITS for channel in channels)
+                or len(set(channels)) != len(channels)):
+            raise RadioError('channels must contain distinct radio, ooc, asay, or announce names')
         self._expire()
-        due = list(self._inbox)
-        self._inbox.clear()
-        return [self._public(e) for e in due]
+        rings = {'radio': self._inbox, 'ooc': self._ooc_in,
+                 'asay': self._asay_in, 'announce': self._announce_in}
+        result = {}
+        now = self.clock()
+        for channel in channels:
+            ring = rings[channel]
+            batch = result[channel] = []
+            size = 2  # JSON array brackets
+            while ring and len(batch) < INBOX_LIMITS[channel]:
+                # Sources can deliver in different orders; a fresh front does
+                # not imply that every queued row behind it is still fresh.
+                if now - ring[0]['at'] > TTL:
+                    ring.popleft()
+                    self.dropped += 1
+                    continue
+                item = self._public(ring[0])
+                # Match the HTTP encoder (ASCII escaping included). Keep room for
+                # commas/spaces. Even the largest valid single line always fits.
+                wire_size = len(json.dumps(item)) + 2
+                if size + wire_size > INBOX_CHANNEL_BYTES:
+                    break
+                size += wire_size
+                ring.popleft()
+                batch.append(item)
+        return result
 
     def status(self):
         """What the world shows on a relay: every peer's matching relays and their age."""

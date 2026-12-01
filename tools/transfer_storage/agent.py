@@ -65,6 +65,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/radio/send_batch': lambda body: radio.send_batch(body.get('envelopes')),
         '/radio/heartbeat': lambda body: {'relays': radio.heartbeat(body.get('relays', []))},
         '/radio/inbox': lambda body: {'envelopes': radio.inbox()},
+        '/messages/inbox': lambda body: radio.message_inbox(body.get('channels')),
         '/radio/status': lambda body: radio.status(),
         '/radio/outbox': lambda body: radio.outbox(),
         '/radio/deliver': lambda body: {'queued': radio.deliver(body.get('envelopes', []), body.get('heartbeats')),
