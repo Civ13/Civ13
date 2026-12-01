@@ -6,7 +6,7 @@ from PIL import Image, ImageFilter, PngImagePlugin
 # Pixel masks extracted from the approved 2x concept render, reduced to one
 # game tile. Kept here so regeneration needs only Pillow and the checkout.
 MASKS = (
-    ((255, 228, 166), ("#####..###..###.####", "#####..###..###.####", "##................##", "##................##")),
+    ((255, 228, 166), ("####..###..###..####", "####..###..###..####", "##................##", "##................##")),
     ((212, 248, 219), ("####################", "####################", "##................##", "##................##")),
 )
 
