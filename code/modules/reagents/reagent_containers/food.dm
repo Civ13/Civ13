@@ -98,11 +98,15 @@
 			decaytimer += 300
 		decaytimer = decay_before + cool_cellar_decay_step(src, decaytimer - decay_before) // a cellar keeps food cool (cool_cellars.dm)
 		if (decaytimer >= decay)
-			qdel(src)
+			expire_food()
 			return
 		else if (decaytimer >= decay/2 && !rotten && rots)
 			rot()
 		food_decay()
+
+/// Removes food that has reached its decay limit.
+/obj/item/weapon/reagent_containers/food/proc/expire_food()
+	qdel(src)
 
 /obj/item/weapon/reagent_containers/food/afterattack(atom/A, mob/user, proximity, params)
 	if (center_of_mass.len && proximity && params && istype(A, /obj/structure/table))
