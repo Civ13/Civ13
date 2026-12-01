@@ -77,6 +77,8 @@ To make soap, mix 20 units of corn oil with 2 units of lye in a container. Using
 
 Use a pit latrine, wooden outhouse or glass toilet. Keep the area private and clean up afterwards. Open the toilet lid before using it.
 
+**Knowing when to go:** a small toilet icon appears on your screen when you need to go, and turns orange and then red as it gets urgent. Click it, or use **Body Status** in the IC tab, to see how full your bladder and bowels are. You are told once when you need to go, again when you really need to, and once more when it is urgent, with a reminder every few minutes after that. Even when it is urgent you usually have several minutes to find a toilet. Drinking past full, salty food and more protein than your body needs all fill the bladder faster; food your body has no use for fills the bowels faster.
+
 **Holding it in:** if you are about to wet or soil yourself and no toilet is near, switch to grab intent, aim at your groin and click yourself with both hands empty. You can hold it for a little while, but you move slowly, your mood drops and your hands are busy. Click again to let go. If you hold on until you can't any longer, the urge only gets worse, so head for a toilet.
 
 **Digging a latrine:**
