@@ -511,7 +511,7 @@ var/global/list/divine_invocation_names = list(
 	caster.divine_spent_realtime = world.realtime
 	if (arcane_storm_focus(caster.divine_focus())) // storm wood brings the slot back after 45 minutes
 		caster.divine_spent_realtime -= DIVINE_REST_FALLBACK / 4
-	var/bonus = arcane_component_bonus(component, spell) // arcane_altars.dm
+	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() // arcane_altars.dm, magic_era.dm
 	if (component)
 		var/obj/item/weapon/storage/S = component.loc
 		if (istype(S))
@@ -519,16 +519,16 @@ var/global/list/divine_invocation_names = list(
 		qdel(component)
 	switch (spell)
 		if ("mercy")
-			divine_drain(caster, 0.3)
+			divine_drain(caster, magic_era_cost(0.3))
 			target.adjustHalLoss(-round(40 * bonus))
-			divine_drain(target, -0.25)
+			divine_drain(target, -magic_era_power(0.25))
 			to_chat(target, SPAN_NOTICE("Your pain eases and you feel a little stronger."))
 			if (target != caster)
 				to_chat(caster, SPAN_NOTICE("You feel drained."))
 		if ("affliction")
-			divine_drain(caster, 0.3)
+			divine_drain(caster, magic_era_cost(0.3))
 			target.adjustHalLoss(round(20 * bonus))
-			divine_drain(target, 0.4)
+			divine_drain(target, magic_era_power(0.4))
 			to_chat(target, SPAN_WARNING("A sudden ache runs through you and your limbs feel heavy."))
 			to_chat(caster, SPAN_NOTICE("You feel drained."))
 		if ("omen")
@@ -536,7 +536,7 @@ var/global/list/divine_invocation_names = list(
 		if ("vigil")
 			var/datum/divine_use_request/ritual/V = R
 			for (var/mob/living/human/M in V.participants)
-				divine_drain(M, 0.25)
+				divine_drain(M, magic_era_cost(0.25))
 				if (M != target)
 					to_chat(M, SPAN_NOTICE("The vigil is over. You feel tired."))
 			target.heal_overall_damage(round(15 * bonus), round(15 * bonus))

@@ -219,7 +219,7 @@ var/global/list/arcane_enchanted = list()
 	if (!recipe)
 		return 0
 	var/list/charges = recipe["charges"]
-	return charges[arcane_imbue_strength(materials)]
+	return max(1, round(magic_era_power(charges[arcane_imbue_strength(materials)]))) // magic_era.dm
 
 // Why the Imbue being asked for can't go ahead, or null. Called by divine_problem().
 /mob/living/human/proc/arcane_imbue_problem(kind)
