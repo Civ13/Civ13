@@ -336,6 +336,10 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	else if (istype(A, /obj/structure/farming/plant))
 		var/obj/structure/farming/plant/P = A
 		P.rodent_strip_harvest()
+	else if (istype(A, /obj/item/weapon/reagent_containers/food/snacks))
+		var/obj/item/weapon/reagent_containers/food/snacks/F = A
+		if (!F.return_food_bowl())
+			qdel(F)
 	else
 		qdel(A)
 

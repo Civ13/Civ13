@@ -71,7 +71,8 @@ def main():
     paths = [CORE, 'code/modules/persistence/saving.dm',
              'code/modules/persistence/loading.dm', 'code/modules/persistence/functions.dm',
              'code/game/objects/structures/kitchen/pot.dm', 'code/modules/reagents/reagent_containers/food.dm',
-             'code/modules/reagents/reagent_containers/food/snacks.dm', 'code/game/mob/living/carbon/human/human_life.dm',
+             'code/modules/reagents/reagent_containers/food/snacks.dm', 'code/modules/ecology/mouse_nests.dm',
+             'code/game/mob/living/carbon/human/human_life.dm',
              'tests/cooked_meals/probe.dm', 'tests/cooked_meals/bowl_lifecycle.dm', 'tests/cooked_meals/run.py']
     metadata = {'head_sha': commit, 'control': args.negative_control,
                 'source_sha256': {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}}

@@ -41,3 +41,9 @@
 	finished.On_Consume(U)
 	var/obj/item/kitchen/snack_bowl/finished_bowl = locate(/obj/item/kitchen/snack_bowl) in finished_site
 	meal_assert(QDELETED(finished) && finished_bowl && finished_site.contents.len == 1, "finishing bowl food without a player action still leaves its bowl")
+
+	var/turf/gnawed_site = locate(8,6,1)
+	var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/gnawed = new(gnawed_site)
+	rodent_eat(gnawed)
+	var/obj/item/kitchen/wood_bowl/gnawed_bowl = locate(/obj/item/kitchen/wood_bowl) in gnawed_site
+	meal_assert(QDELETED(gnawed) && gnawed_bowl && gnawed_site.contents.len == 1, "rodents eat the food, not the bowl")
