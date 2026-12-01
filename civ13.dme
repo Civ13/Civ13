@@ -1550,6 +1550,7 @@
 #include "code\modules\1713\weapons\guns\mg\smg.dm"
 #include "code\modules\1713\weapons\guns\mg\special.dm"
 #include "code\modules\1713\weapons\guns\mg\stationary\aa_gun.dm"
+#include "code\modules\1713\weapons\guns\mg\stationary\gatling.dm"
 #include "code\modules\1713\weapons\guns\mg\stationary\mg.dm"
 #include "code\modules\accolades\accolades.dm"
 #include "code\modules\accolades\character_slots.dm"

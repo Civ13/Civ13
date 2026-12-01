@@ -2206,6 +2206,7 @@ RECIPE: /material/copper/,field cannon casing,/obj/item/stack/ammopart/casing/ta
 
 RECIPE: /material/copper/,ammo clip (5),/obj/item/ammo_magazine/emptyclip,1,30,0,1,ammunition,105,0,0,8,null
 RECIPE: /material/copper/,ammo belt (100),/obj/item/ammo_magazine/emptybelt,7,25,0,1,ammunition,125,0,0,8,null
+RECIPE: /material/iron/,Gatling magazine,/obj/item/ammo_magazine/gatling,2,60,0,1,ammunition,0,0,0,8,null
 
 RECIPE: /material/copper/,grenade casing,/obj/item/stack/ammopart/casing/grenade,2,35,0,1,ammunition,115,0,0,8,null
 

@@ -1327,6 +1327,8 @@ var/global/list/node_grid_col_cache = null
 		// Emplaced machine guns, forged at the anvil: the water-cooled WW1 guns
 		// with cartridges, the WW2 guns and the 12.7mm heavies with self-loading
 		// arms, the post-war general-purpose guns with automatic weapons.
+		"/obj/item/weapon/gun/projectile/automatic/stationary/gatling" = "rifling",
+		"/obj/item/ammo_magazine/gatling" = "rifling",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/maxim" = "cartridge_ammo",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg08" = "cartridge_ammo",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/vickers" = "cartridge_ammo",
