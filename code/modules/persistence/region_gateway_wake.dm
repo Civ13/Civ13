@@ -15,11 +15,11 @@
 		lobby.gateway_wake_land = land
 	land = lobby.gateway_wake_land
 	var/retry = phase == "failed" ? "byond://?gateway_retry=1" : null
-	lobby << browse(region_gateway_wake_page(html_encode(land ? land : "Your land"), phase, html_encode(line), retry), "window=[GATEWAY_WAKE_WINDOW];size=440x300;can_resize=0")
+	show_browse(lobby, region_gateway_wake_page(html_encode(land ? land : "Your land"), phase, html_encode(line), retry), "window=[GATEWAY_WAKE_WINDOW];size=440x300;can_resize=0")
 
 /proc/region_gateway_wake_close(mob/new_player/lobby)
 	if(istype(lobby) && lobby.client)
-		lobby << browse(null, "window=[GATEWAY_WAKE_WINDOW]")
+		show_browse(lobby, null, "window=[GATEWAY_WAKE_WINDOW]")
 
 /mob/new_player
 	// The land the wake panel is about, so a later line keeps its name.
