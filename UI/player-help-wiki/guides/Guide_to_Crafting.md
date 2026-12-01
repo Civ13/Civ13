@@ -469,13 +469,28 @@ Examine an assembled tool to see its components. Existing tools keep their stats
 
 #### Tool assembly workbench
 
-Servers with the merged workbench update offer an optional staged alternative to hand assembly. Craft a **tool assembly workbench from 10 soft wood** through the ordinary global material catalog; construction takes **100 ticks**. Maps using replacement catalogs keep their own availability, and the bench does not unlock restricted heads or handles.
+The tool assembly workbench is a staged alternative to hand assembly. Craft a **tool assembly workbench from 10 soft wood** through the ordinary global material catalog; construction takes **100 ticks**. Maps using replacement catalogs keep their own availability, and the bench does not unlock restricted heads or handles.
 
-Click the bench with an empty hand and choose **Select recipe**, then **Pickaxe**, **Shovel** or **Hatchet**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
+Click the bench with an empty hand and choose **Select recipe**, then pick one of nine tools: **Pickaxe**, **Shovel**, **Hatchet**, **Hoe**, **Sickle**, **Scythe**, **Mattock**, **Pitchfork** or **Hammer**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
 
 Choose **Retrieve / cancel** to return stored inputs or the finished tool to the bench's tile. Cancellation preserves ingredients; the bench remains busy until the active action returns. It holds two ingredients or one finished tool. Choosing **Select recipe** while it holds items returns them to the bench's tile and switches recipe in one step; this works the same on every dedicated bench below and on the armor assembly workbench. Destruction releases its contents. Assembly preserves the same component materials, quality and condition as hand assembly; existing hand recipes and the gunsmithing bench remain available.
 
 Native saves retain staged parts and finished tools. An active assembly loads as idle, and saved assembly time produces no offline work.
+
+**Tool heads.** Every bench tool has its own head. Forge them at the anvil under **tool heads**:
+
+| Head | Steel | Iron | Bronze |
+| --- | --- | --- | --- |
+| Hoe blade | 2 | 2 | 2 |
+| Sickle blade | 2 | 2 | 2 |
+| Scythe blade | 3 | 3 | - |
+| Mattock head | 3 | 3 | 3 |
+| Pitchfork head | 3 | 3 | - |
+| Hammer head | 2 | 2 | 2 |
+
+A filled axe mold on the anvil can also make the heads that have a bronze cost: choose **tool heads** when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a **stone hatchet head**, **stone pickaxe head**, **stone hoe blade** or **stone hammer head** from 2 stone, then fit a handle by hand or at the bench. Each head can also be fitted to a handle by hand, like a pickaxe head.
+
+**Rehafting.** A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool's recipe, put the tool on the empty bench and choose **Take apart to rehaft**. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and **Assemble**. Hoes, hammers, pitchforks and special variants such as the stone pickaxe can't be taken apart.
 
 #### Dedicated crafting stations
 
@@ -485,12 +500,17 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | --- | --- | --- | --- |
 | Weapon assembly workbench | 10 soft wood | Spear, battle axe or throwing axe | Matching anvil or mold head and a handle |
 | Fletcher's bench | 10 soft wood (arrow-shaft research) | Arrows or crossbow bolts | One bare shaft and one arrowhead or sharpened flint |
+| Bowyer's bench | 10 soft wood (archery research) | Primitive bow, shortbow, longbow or composite bow | A wood stave, a bowstring, and bone and sinew for a composite bow |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
 
 **Weapon assembly workbench.** Works like the tool assembly workbench, but for weapon heads from the anvil or a mold. Insert one matching head and one handle, then **Assemble** (10 seconds). The weapon keeps the head's material, quality and condition.
 
 **Fletcher's bench.** Pick **Arrows** or **Crossbow bolts**. Load up to 20 bare shafts by hand, or use **Load shafts from floor** to gather them from your tile and the bench's tile. Then load one stack of arrowheads (stone, copper, iron, bronze, steel or vial) or several pieces of sharpened flint. Only one kind of head fits at a time. **Fletch** fits every shaft that has a head in one action, half a second per shaft.
+
+**Bowyer's bench.** Pick a bow, then load one stack of stave wood (logs, hardwood logs, planks or bamboo) and one bowstring (sinew, catgut, or flax or hemp yarn). A primitive bow or shortbow takes 6 stave, a longbow 10, and a composite bow 4 stave plus 2 bone and 2 sinew for its backing. Every bow also takes one string. **Make bow** takes about 10 seconds plus a moment per stave unit, and the bow is left beside the bench.
+
+What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, then plain logs, and planks are weakest because they are sawn across the grain. Sinew and catgut strings pull harder than flax, and hemp is weakest. A bone-and-sinew backing adds a lot more. A heavier draw adds arrow damage but takes longer to draw, and a light draw is quicker but hits softer. Examine a bench-made bow to see its stave, string and draw. Bows made by hand work as before.
 
 **Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
