@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = 'code/modules/diet/diet.dm'
 CONTROLS = {
  'balance': ('diet_adequate_groups() * DIET_GROUP_BONUS', 'DIET_GROUP_BONUS', 'FAIL: balanced diet raises capacity over equal narrow intake'),
- 'conservation': ('diet_store_group(group, points * profile[group])', 'diet_store_group(group, points)', 'FAIL: nutrient reserves conserve the eaten nutrition'),
+ 'conservation': ('diet_store_group(group, points * profile[group])', 'diet_store_group(group, points)', 'FAIL: nutrient reserves conserve the eaten nutrition up to plenty'),
  'trace': ('if (share < DIET_TASTE_SHARE)', 'if (share <= 0)', 'FAIL: trace liked flavour neither rewards nor reveals'),
  'penalty': ('return diet_penalties_enabled && map && map.diet_penalties', 'return diet_penalties_enabled', 'FAIL: penalties stay off on maps without the diet gate'),
  'lineage': ('for (var/datum/reagent/ingredient in holder.reagent_list)', 'for (var/datum/reagent/ingredient in list(diet_find_reagent(holder, "nutriment")))', 'FAIL: dish lineage weighs every nutritious ingredient, including meat'),
