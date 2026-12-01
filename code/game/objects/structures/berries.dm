@@ -11,6 +11,7 @@
 	var/berries = 0
 	var/btype = /obj/item/weapon/reagent_containers/food/snacks/grown/berries
 
+/// Adds a berry to the bush after a delay.
 /obj/structure/wild/berrybush/proc/berryproc()
 	spawn(3000)
 		berries++
@@ -34,6 +35,7 @@
 	else
 		..()
 
+/// Gathers berries from the bush for user, showing a message while gathering is set.
 /obj/structure/wild/berrybush/proc/harvest_berries(mob/user, gathering)
 	if (gathering)
 		to_chat(user, "You start gathering some berries...")
@@ -121,6 +123,7 @@
 	if (!restoring)
 		apply_berry_effect()
 
+/// Applies this berry's random effect from the map's berry effect list.
 /obj/item/weapon/reagent_containers/food/snacks/grown/berries/proc/apply_berry_effect()
 	for (var/list/i in map.berryeffects)
 		if (i[1] == randeffect)

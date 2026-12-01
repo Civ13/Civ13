@@ -1476,6 +1476,16 @@ SUITES = {
                          'config/crafting/material_recipes_global.txt', 'code/modules/1713/production.dm',
                          'code/modules/1713/factory_pipes.dm', 'code/modules/1713/machinery/cables.dm',
                          'code/modules/1713/machinery/cables_types.dm')},
+    # Extra work-tool heads, stone heads and rehafting at the tool assembly workbench.
+    'tool_heads': {'files': ('tests/tool_heads/test_tool_heads.py',),
+        'paths': ('tests/tool_heads/', 'code/game/objects/structures/blacksmithing/tool_heads.dm',
+                  'tests/sprites/create_tool_heads.py', 'icons/obj/tool_heads.dmi',
+                  'code/game/objects/structures/blacksmithing/component_workbench.dm',
+                  'code/game/objects/structures/blacksmithing/parts.dm'),
+        'shared_paths': ('code/game/objects/structures/blacksmithing/blacksmithing_recipes.dm',
+                         'code/game/objects/structures/blacksmithing/blacksmithing.dm',
+                         'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt',
+                         'code/game/objects/items/stacks/craft_needs.dm', 'civ13.dme')},
     'anvil_mold_costs': {'files': ('tests/anvil_mold_costs/test_anvil_mold_costs.py',),
         'paths': ('tests/anvil_mold_costs/',), 'shared_paths': ()},
     'processing_recipes': {'files': ('tests/processing_recipes/test_processing_recipes.py',),
@@ -1952,7 +1962,10 @@ SUITES = {
     'faction_justice': {'files': ('tests/faction_justice/test_source.py',),
         'paths': ('tests/faction_justice/',), 'shared_paths': (
             'code/game/mob/groups/faction_justice.dm', 'code/modules/1713/cmss13_ops.dm',
-            'code/game/mob/groups/faction_treasury.dm', 'code/game/mob/groups/factions.dm')},
+            'code/game/mob/groups/faction_treasury.dm', 'code/game/mob/groups/factions.dm',
+            'code/game/mob/groups/faction_law_books.dm', 'code/modules/admin/courts_admin.dm',
+            'code/game/mob/groups/faction_custody.dm', 'code/modules/accolades/accolades.dm',
+            'code/game/mob/groups/faction_court_cases.dm', 'code/modules/1713/fingerprint_register.dm')},
     # Faction offices, powers and elections (the native probe is tests/faction_offices/probe.dm).
     'faction_offices': {'files': ('tests/faction_offices/test_source.py',),
         'paths': ('tests/faction_offices/',), 'shared_paths': (
@@ -1984,6 +1997,11 @@ SUITES = {
         'paths': ('tests/faction_seals/',), 'shared_paths': (
             'code/modules/paperwork/faction_seals.dm', 'code/modules/paperwork/stamps.dm',
             'code/game/mob/groups/faction_roster.dm')},
+    # Admin proc browser: description index generator and wiring.
+    'proc_browser': {'files': ('tests/proc_browser/test_source.py',),
+        'paths': ('tests/proc_browser/',), 'shared_paths': (
+            'scripts/build_proc_index.py', 'code/modules/admin/callproc/',
+            'code/modules/admin/view_variables/topic.dm')},
     # Bead trade goods and the two-sided barter mat: source contracts only.
     'barter': {'files': ('tests/barter/test_source.py',),
         'paths': ('tests/barter/',), 'shared_paths': (
@@ -3449,6 +3467,8 @@ SUITES = {
         'paths': ('tests/drug_crops/',)},
     'coffee': {'files': ('tests/coffee/test_coffee.py',),
         'paths': ('tests/coffee/', 'code/modules/1713/coffee.dm', 'tests/sprites/create_coffee.py')},
+    'pine_tea': {'files': ('tests/pine_tea/test_pine_tea.py',),
+        'paths': ('tests/pine_tea/', 'code/modules/1713/pine_tea.dm', 'tests/sprites/create_bark.py')},
     'dentistry': {'files': ('tests/dentistry/test_dentistry.py',),
         'paths': ('tests/dentistry/', 'code/modules/1713/dentistry.dm', 'tests/sprites/create_dentistry.py')},
     'butter': {'files': ('tests/butter/test_butter.py',),

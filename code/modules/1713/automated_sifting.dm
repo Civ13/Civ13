@@ -22,6 +22,7 @@
 /obj/structure/drill/sifter/update_icon()
 	icon_state = active ? "[machine_icon]_active" : (powered ? "[machine_icon]_powered" : machine_icon)
 
+/// Returns TRUE when the sifter stands on a turf where it may sift resources.
 /obj/structure/drill/sifter/proc/valid_trace_site()
 	if (!anchored || !isturf(loc))
 		return FALSE

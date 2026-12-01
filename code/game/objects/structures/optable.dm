@@ -60,6 +60,7 @@
 		step(O, get_dir(O, src))
 	return
 
+/// Returns TRUE when someone is lying on the table.
 /obj/structure/optable/proc/check_victim()
 	for (var/mob/living/human/M in loc)
 		if (M.lying)
@@ -70,6 +71,7 @@
 /obj/structure/optable/process()
 	check_victim()
 
+/// Puts C on the table, as done by user. Returns FALSE when not allowed.
 /obj/structure/optable/proc/take_victim(mob/living/human/C, mob/living/human/user as mob)
 	if (!C || !persistence_movement_allowed(C, loc)) return FALSE
 	if (C == user)
@@ -110,6 +112,7 @@
 			qdel(W)
 			return
 
+/// Returns TRUE when the table is free for patient, warning if it is occupied.
 /obj/structure/optable/proc/check_table(mob/living/human/patient as mob)
 	if (check_victim())
 		to_chat(usr, "<span class='warning'>\The [src] is already occupied!</span>")

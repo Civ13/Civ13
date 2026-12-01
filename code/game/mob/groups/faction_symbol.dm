@@ -160,6 +160,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	var/list/faction_symbol_color = list()       // faction => current active paint color
 	var/list/faction_symbol_undo = list()        // faction => bounded stack of grid snapshots
 
+/// Returns the faction symbol's undo stack, creating it when missing.
 /obj/map_metadata/proc/ensure_faction_symbol_undo(faction)
 	var/list/stack = faction_symbol_undo[faction]
 	if (!stack)
@@ -167,6 +168,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 		faction_symbol_undo[faction] = stack
 	return stack
 
+/// Returns the faction symbol's pixel grid, creating a blank one when missing.
 /obj/map_metadata/proc/ensure_faction_symbol_grid(faction)
 	var/list/grid = faction_symbol_grid[faction]
 	if (!grid)
@@ -174,21 +176,25 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 		faction_symbol_grid[faction] = grid
 	return grid
 
+/// Sets one pixel of the faction symbol at x, y to color when inside the grid.
 /obj/map_metadata/proc/set_faction_symbol_pixel(faction, x, y, color)
 	if (x < 1 || x > FACTION_SYMBOL_SIZE || y < 1 || y > FACTION_SYMBOL_SIZE)
 		return
 	var/list/grid = ensure_faction_symbol_grid(faction)
 	grid[faction_symbol_grid_index(x, y)] = color
 
+/// Stamps the shape onto the faction symbol grid.
 /obj/map_metadata/proc/stamp_faction_symbol(faction, shape)
 	faction_symbol_stamp_grid(ensure_faction_symbol_grid(faction), shape)
 
 // Clears only the DRAFT grid. The baked icon stays active until the next
 // Save -- Clear followed by closing the editor (or Undo) must not change
 // what banners display. admin_reset_faction_symbol() re-bakes explicitly.
+/// Resets the faction symbol to a blank grid.
 /obj/map_metadata/proc/clear_faction_symbol(faction)
 	faction_symbol_grid[faction] = faction_symbol_new_grid()
 
+/// Fills the connected area at x, y of the faction symbol with new_color, recording undo.
 /obj/map_metadata/proc/bucket_fill_faction_symbol(faction, x, y, new_color)
 	faction_symbol_bucket_fill_grid(ensure_faction_symbol_grid(faction), x, y, new_color, ensure_faction_symbol_undo(faction))
 
@@ -196,6 +202,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // already used by the -- currently non-functional -- painting canvas
 // feature) and loads it back as the faction's active /icon. Returns TRUE on
 // success.
+/// Renders the faction symbol grid into a PNG file and icon. Returns TRUE on success.
 /obj/map_metadata/proc/bake_faction_symbol_png(faction)
 	// text2file() into a not-yet-existing directory creates the missing
 	// parent folders as a side effect (standard, reliable DM file I/O
@@ -218,12 +225,14 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 
 // Player-facing save: bake the PNG, then re-derive the faction's two display
 // colors from the drawing.
+/// Bakes the faction symbol PNG and applies its colors. Returns TRUE on success.
 /obj/map_metadata/proc/finalize_faction_symbol(faction)
 	if (!bake_faction_symbol_png(faction))
 		return FALSE
 	apply_faction_symbol_colors(faction)
 	return TRUE
 
+/// Returns the baked faction symbol icon, or null.
 /obj/map_metadata/proc/get_faction_symbol_icon(faction)
 	return faction_symbol_icon[faction]
 
@@ -233,6 +242,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // whatever fixed shape they originally picked at creation -- not what an
 // admin wiping an offending drawing wants). The faction's colors are left
 // alone; only the symbol art itself is reset.
+/// Clears a faction's symbol for an admin and rebakes it. Returns TRUE on success.
 /obj/map_metadata/proc/admin_reset_faction_symbol(faction)
 	clear_faction_symbol(faction)
 	return bake_faction_symbol_png(faction)
@@ -297,6 +307,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // ~40 degrees of hue away as secondary. If nothing is far enough away (the
 // drawing is genuinely one hue family), falls back to a lighter shade of
 // that same hue instead of forcing an unrelated color.
+/// Sets the faction's colors from the most used colors in its symbol.
 /obj/map_metadata/proc/apply_faction_symbol_colors(faction)
 	var/list/grid = ensure_faction_symbol_grid(faction)
 	var/list/freq = list()

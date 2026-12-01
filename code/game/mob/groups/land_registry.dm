@@ -32,12 +32,14 @@ var/global/list/land_deeds = list()
 
 // --- Register -------------------------------------------------------------------
 
+/// Returns the saved land plots state, creating it when missing.
 /obj/map_metadata/proc/land_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["plots"]))
 		S["plots"] = list()
 	return S["plots"]
 
+/// Returns the land plots registered to a faction, or an empty list.
 /obj/map_metadata/proc/land_plots(faction)
 	var/list/S = land_state()
 	var/list/rows = S[faction]
@@ -51,11 +53,13 @@ var/global/list/land_deeds = list()
 			return FALSE
 	return row[2] <= row[4] && row[3] <= row[5] && row[4] - row[2] < LAND_PLOT_MAX_SIDE && row[5] - row[3] < LAND_PLOT_MAX_SIDE && row[8] >= 0
 
+/// Returns the faction's plot with the given id, or null when missing or invalid.
 /obj/map_metadata/proc/land_plot(faction, id)
 	var/list/rows = land_plots(faction)
 	var/list/row = rows[id]
 	return land_row_valid(row) ? row : null
 
+/// Removes malformed land plot records from the saved state.
 /obj/map_metadata/proc/land_normalize()
 	var/list/S = land_state()
 	for (var/faction in S.Copy())
@@ -67,6 +71,7 @@ var/global/list/land_deeds = list()
 			if (!istext(id) || !land_row_valid(rows[id]))
 				rows -= id
 
+/// Renames a faction in the land registry and on its deeds.
 /obj/map_metadata/proc/land_rename(old_name, new_name)
 	faction_rename_assoc_key(land_state(), old_name, new_name)
 	for (var/obj/item/land_deed/D in land_deeds)
@@ -78,6 +83,7 @@ var/global/list/land_deeds = list()
 	return row[6] == z && x >= row[2] && x <= row[4] && y >= row[3] && y <= row[5]
 
 // list(faction, id) of the registered plot covering a turf, or null.
+/// Returns the registered plot covering turf T, or null.
 /obj/map_metadata/proc/land_plot_at(turf/T)
 	if (!T)
 		return null
@@ -93,6 +99,7 @@ var/global/list/land_deeds = list()
 	return null
 
 // TRUE when the rectangle overlaps any registered plot.
+/// Returns TRUE when the rectangle from x1, y1 to x2, y2 on level z overlaps a registered plot.
 /obj/map_metadata/proc/land_overlaps(x1, y1, x2, y2, z)
 	var/list/S = land_state()
 	for (var/faction in S)
@@ -107,6 +114,7 @@ var/global/list/land_deeds = list()
 
 // Registers a plot between two corners and returns its id, or an error text
 // prefixed with "!".
+/// Registers a plot for a faction between corners A and B. Returns an error text starting with an exclamation mark, or the new plot id.
 /obj/map_metadata/proc/land_register(faction, name, turf/A, turf/B, holder_name)
 	if (!istext(faction) || !length(faction) || faction == "none" || !A || !B || A.z != B.z)
 		return "!The corners must be on the same level."
@@ -192,16 +200,19 @@ var/global/list/land_deeds = list()
 	..()
 	update_deed_name()
 
+/// Updates the deed's name and description from its plot and faction.
 /obj/item/land_deed/proc/update_deed_name()
 	name = length(plot_name) ? "deed to [plot_name]" : initial(name)
 	desc = length(faction) ? "A deed to [plot_name], registered with [faction]. Whoever holds it holds the land." : initial(desc)
 
+/// Returns the registry row of this deed's plot, or null.
 /obj/item/land_deed/proc/plot_row()
 	if (!map)
 		return null
 	return map.land_plot(faction, plot_id)
 
 // "valid", "void" (reissued or released) or "unknown".
+/// Returns whether this deed is valid, void or unknown by checking its serial against the registry.
 /obj/item/land_deed/proc/verdict()
 	var/list/row = plot_row()
 	if (!row)
@@ -218,6 +229,7 @@ var/global/list/land_deeds = list()
 	else
 		to_chat(user, SPAN_WARNING("The register of [faction] no longer honours this deed."))
 
+/// Creates a deed for a registered plot at where. Returns it, or null when the plot is missing.
 /obj/map_metadata/proc/land_issue_deed(faction, id, atom/where)
 	var/list/row = land_plot(faction, id)
 	if (!row)
@@ -231,6 +243,7 @@ var/global/list/land_deeds = list()
 	return D
 
 // Locks the deed can work: doors and chests standing on its plot.
+/// Returns the doors and closets near user that this valid deed can lock.
 /obj/item/land_deed/proc/lockables(mob/user)
 	var/list/found = list()
 	var/list/row = plot_row()
@@ -382,6 +395,7 @@ var/global/list/land_deeds = list()
 			land_log(faction, "[user.real_name] struck [row[1]] from the register.")
 			to_chat(user, SPAN_NOTICE("[row[1]] is struck from the register."))
 
+/// Lets user register a plot between this boundary stone and another for faction.
 /obj/structure/boundary_stone/proc/register_plot(mob/living/human/user, faction)
 	var/list/options = list()
 	for (var/obj/structure/boundary_stone/B in boundary_stones)
@@ -419,6 +433,7 @@ var/global/list/land_deeds = list()
 
 // --- Land tax at the strongbox ----------------------------------------------------------
 
+/// Takes user's held coins as payment of land tax on a plot of the strongbox's faction.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_land_tax(mob/living/human/user)
 	var/obj/item/stack/money/M = user.get_active_hand()
 	if (!istype(M) || !M.is_metal_coin() || M.amount < 1)

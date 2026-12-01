@@ -4,7 +4,53 @@ Code: `code/game/mob/groups/faction_justice.dm`. Tests: `python3 tests/faction_j
 native probe `python3 tests/ecology_spawning/run_linux.py . tests/faction_justice/probe.dm`.
 
 Step 7 of the bureaucracy and currency plan. Factions write laws, hold trials and keep a court record.
-The game enforces none of it beyond the cell timer: players do.
+The binding law plan builds on it step by step (law books and jurisdiction:
+`code/game/mob/groups/faction_law_books.dm`).
+
+## Law books
+
+Every law is in one of two books, chosen when it is written:
+
+- **Criminal** (violence, theft, trespass, damage, contraband, public order): brought by the court.
+  Remedies from lightest to heaviest: warning, fine, confiscation, custody, pillory, exile,
+  outlawry, brand, death. Death is only for violence laws.
+- **Civil** (debt, property damage, broken agreement, land and boundary, injury): brought by
+  whoever was wronged. Remedies: damages, return of goods, keep-off order, distraint.
+
+Each law names its class and the heaviest remedy a ruling under it may give. A law takes effect
+12 real hours after it passes. A charge must name a law in force; free-text charges are gone, and
+a sentence can be no heavier than the law allows.
+
+Each court starts with an allowance of 20 laws per book. The leader can ask staff for more
+("Ask staff for more laws"); staff answer from **Admin > Courts**, which lists every court, its
+counts and allowances, and pending requests. There is no hard cap.
+
+Laws written before the books become criminal public-order laws, in force, up to outlawry.
+
+### Nation laws
+
+A nation keeps its own books in each land (court key `nation:<id>`). Under a personal government
+(theocracy, monarchy, dictatorship and the like) the ruler writes them directly. Otherwise a member
+faction's leader proposes a law or a repeal ("Nation laws") and it passes when leaders of more
+than half of the nation's member factions in this land agree; proposals lapse after 3 days. A
+member faction's court can charge under its own laws and its nation's.
+
+### Jurisdiction
+
+`justice_courts_at(turf)` lists the courts that bind at a spot, strongest first: the holder of the
+province, then the owner of a registered plot, then a faction whose hall is within 40 tiles, then
+the faction holding the island's claim. A member faction's land is also bound by its nation's laws.
+"Read the laws" says which courts bind where the reader stands. Elsewhere a court keeps records
+only. Later plan steps use this for exile, custody and the other binding effects.
+
+Until faction governments exist, `justice_can_enact()` is the leader and `justice_can_judge()` is
+the justice power. For a nation court, the ruler under a personal government, otherwise anyone
+holding the justice power of a member faction here.
+
+### Regulated goods
+
+The faction's regulated goods table (Faction Papers, `docs/faction-permits.md`) covers drug classes,
+alcohol, firearms and explosives; a licensed class needs a goods licence.
 
 ## Faction Justice verb
 
@@ -12,26 +58,63 @@ The verb is on the Faction tab.
 
 - Every member can read the laws, the warrants, outlaws and fines, and the court record (the last 40
   rulings).
-- The leader writes laws (up to 20, 160 letters each) and repeals them. Every online member is told.
+- The leader writes laws (book, class, heaviest remedy and up to 160 letters) and repeals them.
+  Every online member is told.
 - Anyone with the **justice** power (`docs/faction-offices.md`: the leader, an appointed Judge, or
-  whoever carries a seal of such an office) can:
-  - **Hold a trial.** The judge must stand beside a gavel block. They pick the accused from people
-    within 5 tiles, then choose the charge (a law, or free text), the verdict and the sentence. The
-    trial ends any warrant for the accused and writes a judgment paper, which the judge can seal.
-  - **Issue a warrant** for someone in sight or already in the court's books. It prints a wanted
-    poster.
-  - **Pardon**, which clears a warrant, outlawry and fines.
+  whoever carries a seal of such an office) works cases (see Cases below) and can **Pardon**, which
+  clears a warrant, outlawry, exile and fines.
 
 Sentences:
 
 - Fine: 1-500 silver, added to what the person owes, paid at the strongbox.
-- Jail: 1-30 minutes, written in the judgment.
-- Banishment.
+- Custody: 1-30 minutes of play time.
+- Exile: 1-7 days.
 - Outlawry.
 - Warning.
 
-The justice power can now set a door's Cell Timer, so jail is served by shutting the convict
-behind a door.
+## Cases (`code/game/mob/groups/faction_court_cases.dm`)
+
+- **Open a case:** a summons against someone in sight or in the court's books, under a law in
+  force. A judge who knows papermaking writes a summons paper to post; before writing it is cried
+  aloud. The accused is told in chat if playing in this land, and online members are told.
+- **Court Summons** (IC tab, anyone): read every case against you, its entries and evidence, send a
+  written defence (up to 600 letters) and name an advocate, from anywhere, until the hearing.
+- **Enter on a case:** append-only entries by magistrates. A plain note is marked "no evidence
+  presented". Holding evidence papers enters their transcribed facts, marked "evidence presented".
+  Evidence papers carry `court_evidence` written by the game (today: fingerprint register search
+  reports); rewriting the paper does not change it.
+- **Sign a warrant:** rests on every entry so far and prints a wanted poster; without evidence it
+  is still valid but marked "issued without evidence".
+- **Hear a case** at a gavel block, from 30 minutes after the summons, or at once when the accused
+  is present and agrees. The accused pleads if present. The judge reads the record and may review
+  the warrant (sound, insufficient, issued without evidence, or quash it). Sentences: warning, fine,
+  confiscation (up to 5 items or 200 silver, banned goods destroyed, the rest to the strongbox),
+  custody, pillory (custody served at a pillory), exile (1-7 days, recorded) and outlawry, never
+  above the law's maximum. Confiscation, custody and the pillory need the accused present.
+  Optional court costs (up to 50 silver) are added to what they owe.
+- Recusal: the judge who opened the case, signed its warrant, brought the complaint, or the accused
+  cannot hear it. Per account and court: one hearing per real hour, 1000 silver of fines and costs a
+  day.
+- Judicial immunity: opening a case against someone holding the justice power needs the opener to
+  attest it is not about a ruling, warrant or finding made in office; the attestation is on the
+  record. Immunity ends for acts outside the office and for corruption proven on appeal or by staff.
+
+## Custody (`code/game/mob/groups/faction_custody.dm`)
+
+The cell timer is gone, in civilization worlds and battle rounds alike. Factions build and guard
+their own jails with ordinary doors, locks and restraints; the court says how long holding is lawful.
+
+- **Holding:** any member may take a restrained person beside them into holding ("Take into
+  custody") when the court has a live warrant for them and binds where they stand: up to 30
+  minutes of their play time, to await a hearing.
+- **Custody sentence:** up to 30 minutes of the prisoner's play time per ruling.
+- **Daily cap:** at most 60 minutes per account per real day across every court.
+- Only time the prisoner is playing counts (counted once a minute with the accolades tick), so
+  logging off does not run it down and never adds to it. Custody ends with the body.
+- Examining a prisoner shows the lawful term, and afterwards that it is over. A prisoner still
+  restrained 10 minutes of play after the term, or who uses **Demand Release** (IC tab) that long
+  after it, is reported to staff as possible unlawful detention.
+- The character slot switch refuses a body that is lawfully held.
 
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
@@ -41,5 +124,6 @@ The gavel block and gavel hammer are now craftable (1 wood each, paper & printin
 
 ## Saved state
 
-`map.faction_recruitment["justice"]`: faction -> laws, warrants, outlaws, fines, record.
+`map.faction_recruitment["justice"]`: court (faction, or `nation:<id>`) -> laws (rows), allowance,
+proposals, allowance_request, warrants, outlaws, fines, record.
 Renamed through `faction_roster_rename()` and cleaned by `faction_roster_normalize()`.

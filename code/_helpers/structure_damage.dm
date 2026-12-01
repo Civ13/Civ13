@@ -54,9 +54,11 @@
 	qdel(src)
 	return TRUE
 
+/// Returns the message shown when this structure is broken.
 /obj/structure/proc/break_message()
 	return "\The [src] is broken into pieces!"
 
+/// Hook called when the structure breaks. Does nothing by default.
 /obj/structure/proc/on_break()
 	return
 

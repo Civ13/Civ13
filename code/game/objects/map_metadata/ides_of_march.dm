@@ -96,6 +96,7 @@
 	return ""
 
 // TRUE once a Caesar has joined and every Caesar is dead.
+/// Returns TRUE when every Caesar is dead.
 /obj/map_metadata/ides_of_march/proc/caesar_fallen()
 	if (!caesars.len)
 		return FALSE
@@ -104,6 +105,7 @@
 			return FALSE
 	return TRUE
 
+/// Ends the round and announces message.
 /obj/map_metadata/ides_of_march/proc/end_ides(message)
 	ticker.finished = TRUE
 	next_win = -1

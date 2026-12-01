@@ -73,8 +73,9 @@
 		to_chat(H, "You finish assembling the [result_name].")
 		return
 
+/// Returns TRUE when this part is the head of a work tool.
 /obj/item/weapon/material/part/proc/is_work_tool_head()
-	return result == /obj/item/weapon/material/pickaxe || result == /obj/item/weapon/material/shovel || result == /obj/item/weapon/material/hatchet
+	return !isnull(result) && (result in work_tool_head_parts())
 
 // Shared whitelist for newly forged and genuinely restored work-tool heads.
 /proc/note_craftsman_head_work(mob/user, obj/item/item, lesson, effort)
@@ -86,6 +87,7 @@
 
 // No waits or prompts between validation and consumption: a second callback
 // cannot reuse a queued-for-deletion ingredient or produce another output.
+/// Assembles this head with HANDLE into a work tool for H.
 /obj/item/weapon/material/part/proc/assemble_work_tool(obj/item/weapon/material/handle/HANDLE, mob/living/human/H)
 	if (!is_work_tool_head() || QDELETED(src) || QDELETED(HANDLE) || !istype(HANDLE) || !istype(H))
 		return
@@ -99,10 +101,14 @@
 		return
 	if (loc != H && !isturf(loc))
 		return
-	var/obj/item/weapon/material/M = new result(get_turf(H), material.name)
+	var/obj/item/M = new result(get_turf(H), material.name)
 	if (QDELETED(M))
 		return
-	M.record_tool_components(src, HANDLE)
+	if (!tool_took_head_material(M, material.name))
+		qdel(M)
+		to_chat(H, SPAN_WARNING("[material.display_name] is too poor a metal for a working [result_name]."))
+		return
+	fit_tool_components(M, src, HANDLE)
 	H.drop_from_inventory(HANDLE)
 	if (loc == H)
 		H.drop_from_inventory(src)

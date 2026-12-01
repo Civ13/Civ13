@@ -137,6 +137,7 @@
 /obj/structure/quarry_cluster/ex_act(severity)
 	return
 
+/// Returns TRUE when H can still work the quarry cluster with item W at site.
 /obj/structure/quarry_cluster/proc/quarry_ready(mob/living/human/H, obj/item/W, turf/site, datum/identity)
 	return !QDELETED(src) && !QDELETED(H) && !QDELETED(W) && site && loc == site && H.z == site.z && Adjacent(H) && H.pickaxe_mining_ready() && W.loc == H && (H.l_hand == W || H.r_hand == W) && !persistence_admission_changed(identity)
 
@@ -159,6 +160,7 @@
 	working = FALSE
 	return TRUE
 
+/// Takes one load of stone from the quarry cluster and drops it. Returns FALSE when blocked.
 /obj/structure/quarry_cluster/proc/quarry_take_load()
 	var/turf/site = get_turf(src)
 	if (QDELETED(src) || persistence_admission_blocked() || !site || !(stone_type in list(/obj/item/stack/material/stone, /obj/item/stack/material/marble, /obj/item/stack/material/sandstone)))

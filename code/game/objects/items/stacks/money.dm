@@ -556,6 +556,7 @@
 	..()
 	check_value()
 
+/// Totals the petroleum in barrels near the deposit and updates its description.
 /obj/structure/oil_deposits/proc/check_value()
 	storedvalue = 0
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/BB in range(1, src))

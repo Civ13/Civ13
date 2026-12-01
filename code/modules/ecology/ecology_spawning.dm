@@ -786,6 +786,7 @@ var/global/ecology_world_unwatched = FALSE
 /client/proc/toggle_ecology_spawning()
 	set category = "Debug"
 	set name = "Toggle Ecology Spawning"
+	set desc = "Turn wild plant and animal spawning on or off."
 	if (!check_rights(R_DEBUG))
 		return
 	if (!ecology_spawner)
@@ -804,6 +805,7 @@ var/global/ecology_world_unwatched = FALSE
 /client/proc/ecology_spawning_status()
 	set category = "Debug"
 	set name = "Ecology Spawning Status"
+	set desc = "Report what ecology spawning and regrowth have done."
 	if (!check_rights(R_DEBUG))
 		return
 	if (!ecology_spawner || !ecology_spawner.enabled)

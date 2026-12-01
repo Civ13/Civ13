@@ -82,6 +82,7 @@ var/global/list/station_dishes = null
 	dish_station = "fryer"
 
 // Called from oven process() before plain roasting. TRUE when the item became a dish.
+/// Cooks item I as a station dish in the oven. Returns TRUE when it was cooked.
 /obj/structure/oven/proc/cook_station_dish(obj/item/I)
 	var/datum/station_dish/row = station_dish_for(dish_station, I)
 	if (!row)
@@ -209,12 +210,14 @@ var/global/list/station_dishes = null
 	var/dish_garnish = null // what garnishes it, as a phrase ("fresh mint")
 	var/pickled = FALSE // set by pickle_food() (preserves.dm)
 
+/// Returns TRUE when this food can be seasoned as a dish.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_can_season()
 	if (rotten || raw || !reagents || istype(src, /obj/item/weapon/reagent_containers/food/snacks/prepared_meal))
 		return FALSE
 	return roasted || istype(src, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/fries)
 
 // Seasoning on the dish, counting salt from salted meat it was cooked from.
+/// Returns the flags of the seasonings applied to this dish.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_seasoning_flags()
 	. = dish_seasoning
 	if (salted_meat && dish_can_season())
@@ -226,6 +229,7 @@ var/global/list/station_dishes = null
 		if (flags & bit)
 			.++
 
+/// Returns the dish's quality from its seasonings and garnish.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_quality()
 	if (!dish_can_season())
 		return 0
@@ -281,6 +285,7 @@ var/global/list/station_dishes = null
 // Called first from snacks attackby(). TRUE when the click seasoned or garnished
 // the dish (or explained why not); FALSE leaves the click to the usual handling,
 // such as salting raw meat to keep it.
+/// Handles item W used on the dish by user, such as seasoning. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_attackby(obj/item/W, mob/user)
 	if (!W || !user || W == src || !dish_can_season())
 		return FALSE
@@ -338,6 +343,7 @@ var/global/list/station_dishes = null
 		to_chat(user, SPAN_NOTICE("You season \the [src] with [dish_seasoning_name(flag)]."))
 	return TRUE
 
+/// Shows user the seasonings used on the dish when examined.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_examine(mob/user)
 	if (!dish_can_season())
 		return
@@ -356,6 +362,7 @@ var/global/list/station_dishes = null
 	to_chat(user, SPAN_NOTICE("[text] Dish quality: [quality]/3. A substantial helping can lift mood to [50 + 5 * quality]."))
 
 // Called from take_food_bite() (cooked_meals.dm) with the food the bite took.
+/// Credits H for eating a dish of its quality, given the food amount and flavours.
 /obj/item/weapon/reagent_containers/food/snacks/proc/dish_bite_credit(mob/living/human/H, food, list/flavours)
 	if (!ishuman(H) || food <= 0 || rotten)
 		return

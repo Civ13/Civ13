@@ -73,12 +73,28 @@ var/justice_p_runtime_error = FALSE
 	var/mob/living/human/justice_probe/A = justice_p_member("Cy Miller", "cymiller", 12)
 	A.civilization = "Wolves"
 
-	justice_p_check(!justice_can_jail(J), "an ordinary member cannot set cell timers")
+	justice_p_check(!justice_can_judge("Eagles", J, "criminal"), "an ordinary member cannot judge")
 	var/list/O = map.office_record("Eagles")
 	O["offices"]["Judge"] = list("justice")
 	map.office_appoint("Eagles", "Judge", "botanner", "Bo Tanner", 0)
-	justice_p_check(justice_can_jail(J) && can_set_cell_timer(J), "a judge can set cell timers")
-	justice_p_check(can_set_cell_timer(L), "so can the leader")
+	justice_p_check(justice_can_judge("Eagles", J, "criminal"), "a judge can")
+
+	// Lawful custody (faction_custody.dm).
+	justice_p_check(justice_custody_start(A, "Eagles", "sentence", 99, "Bo Tanner") == 30 && A.justice_custody_left == 30, "a custody ruling is capped at 30 minutes")
+	justice_p_check(!justice_custody_start(A, "Eagles", "sentence", 10, "Bo Tanner"), "someone already held cannot be held twice")
+	justice_p_check(findtext(justice_custody_examine_line(A), "lawfully held"), "examining a prisoner shows the lawful term")
+	justice_custody_tick()
+	justice_p_check(A.justice_custody_left == 30, "offline time does not count")
+	justice_custody_release(A, "Bo Tanner")
+	justice_p_check(!A.justice_custody_left && A.justice_custody_over == 0 && findtext(justice_custody_examine_line(A), "is over"), "after the term the holding is over")
+	justice_p_check(justice_custody_start(A, "Eagles", "holding", 99, "Bo Tanner") == 30, "the day's custody across courts is capped at 60 minutes")
+	justice_custody_release(A, "Bo Tanner")
+	justice_p_check(!justice_custody_start(A, "Eagles", "sentence", 5, "Bo Tanner") && !map.justice_custody_room("cymiller"), "no more custody that day")
+	A.stat = DEAD
+	A.justice_custody_left = 5
+	justice_custody_tick()
+	justice_p_check(!A.justice_custody_left && A.justice_custody_over == -1, "custody ends with the body")
+	A.stat = CONSCIOUS
 
 	justice_p_check(map.justice_warrant("Eagles", "cymiller", "Cy Miller", "theft", "Bo Tanner"), "a warrant is issued")
 	var/list/lines = justice_examine_lines(A)
@@ -130,5 +146,65 @@ var/justice_p_runtime_error = FALSE
 	var/latest_record = record[record.len]
 	var/judgment = justice_judgment_text("Eagles", "Cy Miller", literal_trial, sentence, "Bo Tanner")
 	justice_p_check(findtext(latest_record, "guilty of Cancel:") && findtext(judgment, "Cancel") && !findtext(judgment, "1. Cancel"), "the trial log and paper keep the original Cancel law without its display label")
+	// Law books (faction_law_books.dm).
+	justice_p_check(!justice_remedy_allowed("criminal", "theft", "Death") && justice_remedy_allowed("criminal", "violence", "Death"), "death is only for violence")
+	justice_p_check(!justice_remedy_allowed("civil", "debt", "Custody") && justice_remedy_allowed("civil", "debt", "Distraint"), "civil laws give only civil remedies")
+	var/now = recruitment_now()
+	var/list/theft = justice_law_make("No stealing", "criminal", "theft", "Custody", "Ada Reeve", now)
+	justice_p_check(!justice_law_in_force(theft) && justice_law_in_force(theft, now + 432000), "a new law takes effect twelve hours after it passes")
+	justice_p_check(justice_sentences_for(theft) ~= list("Warning", "Fine", "Custody"), "a ruling cannot be heavier than the law allows")
+	var/list/before = map.justice_laws_in_force("Eagles", "criminal")
+	justice_p_check(map.justice_enact("Eagles", theft) && map.justice_laws_in_force("Eagles", "criminal").len == before.len, "a pending law cannot be charged yet")
+	theft["effective"] = now - 1
+	justice_p_check(map.justice_laws_in_force("Eagles", "criminal").len == before.len + 1, "it can be charged once in force")
+	justice_p_check(!map.justice_laws_in_force("Eagles", "civil").len, "the civil book is separate")
+	var/list/legacy = list("laws" = list("Old law", 5))
+	map.justice_laws_normalize(legacy)
+	var/list/old = legacy["laws"]
+	justice_p_check(old.len == 1 && old[1]["book"] == "criminal" && justice_law_in_force(old[1]) && old[1]["text"] == "Old law", "laws written before the books become criminal laws in force")
+	map.justice_allowance_grant("Eagles", "civil", 0, "probe")
+	justice_p_check(!map.justice_enact("Eagles", justice_law_make("Pay debts", "civil", "debt", "Damages", "Ada Reeve", now)), "the allowance caps laws")
+	map.justice_allowance_grant("Eagles", "civil", 25, "probe")
+	justice_p_check(map.justice_allowance("Eagles", "civil") == 25 && map.justice_enact("Eagles", justice_law_make("Pay debts", "civil", "debt", "Damages", "Ada Reeve", now)), "staff raise the allowance")
+	justice_p_check(justice_can_enact("Eagles", L, "criminal") && !justice_can_enact("Eagles", J, "criminal"), "the leader enacts")
+	justice_p_check(justice_can_judge("Eagles", J, "criminal") && !justice_can_judge("Eagles", A, "criminal"), "the justice power judges")
+
+	// Jurisdiction.
+	justice_p_check(!justice_courts_at(locate(3, 3, 1)).len, "no court binds on open land")
+	var/plot = map.land_register("Eagles", "Hall", locate(1, 1, 1), locate(8, 8, 1), "Ada Reeve")
+	justice_p_check(istext(plot) && justice_jurisdiction(locate(3, 3, 1)) == "Eagles" && justice_binds("Eagles", locate(3, 3, 1)), "a court binds on its registered plot")
+	justice_p_check(!justice_binds("Eagles", locate(20, 20, 1)), "and not beyond it")
+
+	// Cases (faction_court_cases.dm).
+	var/list/rob = justice_law_make("No robbery", "criminal", "theft", "Exile", "Ada Reeve", 0)
+	rob["effective"] = 0
+	var/case_id = map.justice_case_open("Eagles", "criminal", "cymiller", "Cy Miller", rob, list("Bo Tanner", "botanner"))
+	var/list/CS = map.justice_case("Eagles", case_id)
+	justice_p_check(justice_case_valid(CS) && CS["state"] == "open" && map.justice_open_case_of("Eagles", "cymiller") == case_id, "a summons opens a case")
+	justice_p_check(justice_recusal(CS, "botanner") == "you opened this case" && justice_recusal(CS, "cymiller") == "you are the accused" && isnull(justice_recusal(CS, "adareeve")), "the judge who opened it, or the accused, cannot hear it")
+	map.justice_case_enter("Eagles", case_id, "Bo Tanner", "botanner", "Seen near the barn", list())
+	map.justice_case_warrant("Eagles", case_id, "Bo Tanner", "botanner")
+	justice_p_check(CS["entries"][1]["kind"] == "text" && !CS["warrant"]["evidence"] && findtext(justice_warrant_line(CS["warrant"]), "issued without evidence"), "a warrant without evidence is marked so")
+	justice_p_check(islist(R["warrants"]["cymiller"]), "the warrant is live")
+	var/obj/item/weapon/paper/report = new(locate(4, 4, 1))
+	report.court_evidence = justice_evidence_record("fingerprint register search", "the lifted print fits the card filed for Cy Miller")
+	map.justice_case_enter("Eagles", case_id, "Bo Tanner", "botanner", "", list(report.court_evidence, list("forged" = TRUE)))
+	justice_p_check(length(CS["entries"]) == 2 && CS["entries"][2]["kind"] == "evidence" && length(CS["entries"][2]["evidence"]) == 1 && justice_case_has_evidence(CS), "evidence entries keep only transcribed records")
+	report.info = "Cy Miller is innocent"
+	justice_p_check(findtext(justice_entry_line(CS["entries"][2]), "fits the card filed"), "rewriting the paper does not change the entry")
+	justice_p_check(justice_hearing_sentences(rob, FALSE) ~= list("Warning", "Fine", "Exile") && ("Custody" in justice_hearing_sentences(rob, TRUE)), "body sentences need the accused present")
+	justice_p_check(map.justice_silver_room("Eagles", "cymiller") == 1000, "a day allows 1000 silver")
+	map.justice_silver_spend("Eagles", "cymiller", 700)
+	justice_p_check(map.justice_silver_room("Eagles", "cymiller") == 300, "fines and costs count against it")
+	map.justice_case_close("Eagles", case_id, "Guilty: exiled", "Ada Reeve")
+	justice_p_check(CS["state"] == "closed" && map.justice_heard_recently("Eagles", "cymiller"), "one hearing per account per hour")
+	map.justice_sentence("Eagles", "cymiller", "Cy Miller", "No robbery", "Exile", 99, "Ada Reeve")
+	justice_p_check(islist(R["exiles"]["cymiller"]) && R["exiles"]["cymiller"][3] <= recruitment_now() + 7 * 864000 + 1, "exile is recorded for at most seven days")
+	map.justice_pardon("Eagles", "cymiller", "Ada Reeve")
+	justice_p_check(!R["exiles"]["cymiller"], "a pardon ends exile")
+	CS["law"] = "broken"
+	map.justice_normalize()
+	justice_p_check(!map.justice_case("Eagles", case_id), "malformed cases are dropped")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

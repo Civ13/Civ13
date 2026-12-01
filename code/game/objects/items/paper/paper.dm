@@ -197,6 +197,7 @@
 		add_fingerprint(usr)
 
 // A classified section marks the sheet as written without exposing its text.
+/// Returns TRUE when the paper has any writing on it.
 /obj/item/weapon/paper/proc/has_document_writing()
 	if (info)
 		return TRUE
@@ -231,6 +232,7 @@
 		else
 			icon_state = "Decree_empty"
 
+/// Reduces the paper's free space by the length of new_text and notifies authoring watchers.
 /obj/item/weapon/paper/proc/update_space(var/new_text)
 	if (!new_text)
 		return
@@ -238,6 +240,7 @@
 	free_space -= length(strip_html_properly(new_text))
 	paper_authoring_notify(src, "physical")
 
+/// Returns TRUE when the legacy list has the expected keys and valid value types for copying.
 /obj/item/weapon/paper/proc/document_copy_legacy_valid(list/legacy)
 	if (!paper_document_keys(legacy, list("name", "info", "stamps", "fields", "free_space", "stamped", "ico", "offset_x", "offset_y")))
 		return FALSE
@@ -266,6 +269,7 @@
 		to_chat(user, SPAN_NOTICE("You have to go closer if you want to read it."))
 	return
 
+/// Shows the paper's contents to user. Wrapper around show_document.
 /obj/item/weapon/paper/proc/show_content(var/mob/user, var/forceshow=0)
 	return show_document(user, forceshow)
 
@@ -343,6 +347,7 @@
 					H.lip_style = null
 					H.update_body()
 
+/// Returns the text offset of field number id in field_text, or 0 if it is invalid or missing.
 /obj/item/weapon/paper/proc/legacy_field_offset(field_text, id)
 	if (!isnum(id) || id != round(id) || id < 1 || id > MAX_FIELDS)
 		return 0
@@ -353,6 +358,7 @@
 			return 0
 	return findtext(field_text, "</span>", start)
 
+/// Rebuilds info_links from info, adding a link for each writable field.
 /obj/item/weapon/paper/proc/updateinfolinks()
 	info_links = info
 	var/i = FALSE
@@ -364,6 +370,7 @@
 	info_links = info_links + "<font face=\"[deffont]\"><A href='?src=\ref[src];write=end'>write</A></font>"
 
 
+/// Erases all writing on the paper, as with a solvent.
 /obj/item/weapon/paper/proc/clearpaper()
 	if (!isnull(document_record))
 		// Trusted physical erasure (acetone/ethanol), not an actor/UI edit grant.
@@ -392,11 +399,13 @@
 	update_icon()
 	return TRUE
 
+/// Returns the signature to use, from pen P if given, else the real name of user or Anonymous.
 /obj/item/weapon/paper/proc/get_signature(var/obj/item/weapon/pen/P, mob/user as mob)
 	if (P && istype(P, /obj/item/weapon/pen))
 		return P.get_signature(user)
 	return (user && user.real_name) ? user.real_name : "Anonymous"
 
+/// Converts bracket formatting codes in t into HTML for the paper, applying pen P colour and field limits.
 /obj/item/weapon/paper/proc/parsepencode(var/t, var/obj/item/weapon/pen/P, mob/user as mob, var/iscrayon = FALSE, var/count_fields = TRUE)
 
 	t = replacetext(t, "\[center\]", "<center>")
@@ -461,6 +470,7 @@
 			fields += new_fields
 	return t
 
+/// Counts the new writable fields in text, up to limit.
 /obj/item/weapon/paper/proc/legacy_new_fields(text, limit)
 	var/count = 0
 	var/start = 0
@@ -471,6 +481,7 @@
 		count++
 	return count
 
+/// Tries to set the paper alight with flame source P held by user, or fails with a message.
 /obj/item/weapon/paper/proc/burnpaper(obj/item/weapon/flame/P, mob/user)
 	var/class = "warning"
 

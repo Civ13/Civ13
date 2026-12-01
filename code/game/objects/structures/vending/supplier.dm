@@ -247,10 +247,12 @@
 	return
 
 // A steward's second dialog must not outlive their authority or active order.
+/// Returns TRUE when user may still edit the supply order using item W.
 /obj/structure/supplier/proc/accept_supply_order_edit(mob/user, obj/item/W)
 	return !QDELETED(src) && !QDELETED(W) && W.loc == user && !ordertype && in_range(src, user) && company_may_operate(user, owner)
 
 // Never round a real fractional balance up; allow only noise around a whole copper.
+/// Returns amount of silver converted to a whole number of coppers, rounding up tiny float shortfalls.
 /obj/structure/supplier/proc/whole_balance_coppers(amount)
 	var/scaled = max(0, amount * SUPPLY_COPPERS_PER_SILVER)
 	var/whole = floor(scaled)
@@ -258,6 +260,7 @@
 		return whole + 1
 	return whole
 
+/// Returns amount as coppers when it is an exact whole number of coppers, otherwise 0.
 /obj/structure/supplier/proc/exact_order_coppers(amount)
 	if (!isnum(amount) || amount <= 0)
 		return 0
@@ -266,6 +269,7 @@
 		return 0
 	return coppers
 
+/// Returns the price to charge user for amount in the machine's currency, or null if it is not payable.
 /obj/structure/supplier/proc/payable_order_price(mob/user, amount)
 	if (!isnum(amount))
 		return null
@@ -278,10 +282,12 @@
 	return coppers / SUPPLY_COPPERS_PER_SILVER
 
 // Both sale and withdrawal pay already-validated integer units and keep the remainder.
+/// Pays out coppers in standard coins and reduces the machine's stored money by that value.
 /obj/structure/supplier/proc/settle_standard_coppers(coppers)
 	pay_standard_coppers(coppers)
 	moneyin = max(0, moneyin - coppers / SUPPLY_COPPERS_PER_SILVER)
 
+/// Spawns gold, silver and copper coins totalling coppers.
 /obj/structure/supplier/proc/pay_standard_coppers(coppers)
 	var/golds = floor(coppers / (4 * SUPPLY_COPPERS_PER_SILVER))
 	coppers -= golds * 4 * SUPPLY_COPPERS_PER_SILVER

@@ -52,6 +52,7 @@
 	return ..()
 
 // Adds the rest of a piece that is wider than one tile.
+/// Adds an overlay for each state in states, placed side by side.
 /obj/screen/spirit_hud/proc/extend(list/states)
 	var/offset = 0
 	for (var/state in states)
@@ -60,6 +61,7 @@
 		part.pixel_x = offset
 		overlays += part
 
+/// Sets the shown maptext to text when it changed.
 /obj/screen/spirit_hud/proc/show(text)
 	if (text == shown_text)
 		return
@@ -77,6 +79,7 @@
 		G.spirit_hud_refresh()
 	return TRUE
 
+/// Hook called when G presses this element. Does nothing by default.
 /obj/screen/spirit_hud/proc/pressed(mob/observer/ghost/G)
 	return
 

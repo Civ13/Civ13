@@ -31,12 +31,14 @@
 	..()
 	update_era_appearance()
 
+/// Updates the pen's icon to match the current era.
 /obj/item/weapon/pen/proc/update_era_appearance()
 	if (map && map.ordinal_age >= 4 && !istype(src, /obj/item/weapon/pen/pencil) && !istype(src, /obj/item/weapon/pen/crayon))
 		icon_state = "pennew" // from feather to modern black-point plastic pen.
 	name_as_quill()
 
 // Before the Industrial Age the plain ink pen is drawn as a feather: call it a quill.
+/// Renames the basic pens to a quill in early eras.
 /obj/item/weapon/pen/proc/name_as_quill()
 	if (!map || !(type in list(/obj/item/weapon/pen, /obj/item/weapon/pen/blue, /obj/item/weapon/pen/red)))
 		return
@@ -172,6 +174,7 @@
 	*/
 	signature = sanitize(WWinput(user, "Enter new signature. Leave blank for 'Anonymous'", "New Signature", signature, "text"))
 
+/// Returns the signature user writes with this pen, their real name or Anonymous.
 /obj/item/weapon/pen/proc/get_signature(var/mob/user)
 	return (user && user.real_name) ? user.real_name : "Anonymous"
 

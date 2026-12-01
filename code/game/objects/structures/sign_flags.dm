@@ -837,6 +837,7 @@
 	icon_state = "f_white"
 	var/design_code = null // C13FLAG code of its design (design_codes.dm)
 
+/// Applies flag design layers to the flag. Returns TRUE when the layers were valid.
 /obj/structure/sign/flag/custom/proc/apply_design(list/layers)
 	if (!flagmaker_layers_valid(layers))
 		return FALSE
@@ -954,6 +955,7 @@ var/global/list/flagmaker_step_list = null
 	return flagmaker_layers_valid(layers) ? layers : null
 
 // Asks each step in turn. Returns the layers, or null when cancelled.
+/// Walks user through choosing each flag layer by hand and returns the chosen layers.
 /obj/item/flagmaker/proc/design_by_hand(mob/user)
 	var/list/steps = flagmaker_steps()
 	var/list/layers = list()

@@ -19,14 +19,17 @@
 
 // Monk copying consumes its blank input and only copies ordinary writing.
 // Research chapters and unfinished research use the bench copying workflow.
+/// Returns TRUE when the book may be used as a source for copying.
 /obj/item/weapon/book/proc/monk_copy_source_allowed()
 	return !page_busy && !istype(src, /obj/item/weapon/book/node_book) && !istype(src, /obj/item/weapon/book/node_compendium) && !length(research_chapters) && !length(research_progress) && !length(research_bills)
 
+/// Returns TRUE when the book is a blank one that can receive a copy.
 /obj/item/weapon/book/proc/monk_copy_blank()
 	return !unique && !page_busy && !author && !title && !dat && !length(written_pages) && !length(research_chapters) && !length(research_progress) && !length(research_bills) && !store && !length(contents)
 
 // Whether players may write their own pages in this book. Ordinary books
 // and recipe manuals take notes; sealed books (holy books, skill scrolls) do not.
+/// Returns TRUE when notes can be held in the book.
 /obj/item/weapon/book/proc/can_hold_notes()
 	return !unique
 
@@ -147,6 +150,7 @@
 		to_chat(user, "<span class='notice'>You have to go closer if you want to read it.</span>")
 	return
 
+/// Shows the book's contents to user, scrambled for those who cannot read it unless forceshow is set.
 /obj/item/weapon/book/proc/show_content(var/mob/user, var/forceshow=0)
 	var/display_snapshot
 	if (!(istype(user, /mob/living/human) || isghost(user) && !forceshow))
@@ -182,11 +186,13 @@
 	return
 
 
+/// Returns the signature to use for user, from pen P if given.
 /obj/item/weapon/book/proc/get_signature(var/obj/item/weapon/pen/P, mob/user as mob)
 	if (P && istype(P, /obj/item/weapon/pen))
 		return P.get_signature(user)
 	return (user && user.real_name) ? user.real_name : "Anonymous"
 
+/// Converts the pencode markup in t into HTML, using pen P and user.
 /obj/item/weapon/book/proc/parsepencode(var/t, var/obj/item/weapon/pen/P, mob/user as mob)
 
 	t = replacetext(t, "\[center\]", "<center>")

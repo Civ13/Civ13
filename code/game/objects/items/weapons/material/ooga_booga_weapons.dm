@@ -24,6 +24,7 @@
 	if (cutting_viable && branched)
 		to_chat(user, SPAN_NOTICE("Pick it up with an empty hand on Help intent to plant it as a cutting. Removing its small twigs makes it unusable for planting."))
 
+/// Lets H pick up a viable tree cutting from the branch. Returns FALSE if they cannot.
 /obj/structure/branch/proc/pick_up_cutting(mob/living/human/H)
 	if (QDELETED(src) || !cutting_viable || !branched || !istype(H) || H.incapacitated() || H.get_active_hand() || !isturf(H.loc) || !isturf(loc) || !H.Adjacent(src))
 		return FALSE
@@ -101,6 +102,7 @@
 	qdel(src)
 	to_chat(user, SPAN_NOTICE("You set down the branch. Grab to strip any leaves, then Harm to trim it into a stick."))
 
+/// Returns TRUE when user can currently handle the cutting.
 /obj/item/tree_cutting/proc/can_handle_cutting(mob/user)
 	return !QDELETED(src) && ishuman(user) && !user.incapacitated() && isturf(user.loc) && loc == user && user.get_active_hand() == src && !persistence_active_operation && !persistence_save_in_progress && !persistence_load_recovery_required
 
@@ -108,6 +110,7 @@
 	if (proximity_flag && isturf(target))
 		plant_cutting(target, user)
 
+/// Plants the cutting at turf T for user if the site allows it. Returns FALSE on failure.
 /obj/item/tree_cutting/proc/plant_cutting(turf/T, mob/user)
 	if (!can_handle_cutting(user) || !T || !user.Adjacent(T))
 		return FALSE
@@ -149,6 +152,7 @@
 		return TRUE
 	return ..()
 
+/// Finds a binding stack of sinew, rope or twine near user for tying an axe head, or null.
 /obj/item/weapon/branch/proc/axe_binding(mob/user)
 	var/turf/site = get_turf(user)
 	if (!site)
@@ -157,12 +161,15 @@
 		if (!QDELETED(S) && S.amount >= 1 && (istype(S, /obj/item/stack/sinew) || istype(S, /obj/item/stack/material/rope) || istype(S, /obj/item/stack/crude_twine)))
 			return S
 
+/// Returns TRUE when the branch, flint head and binding can still be assembled into an axe by user.
 /obj/item/weapon/branch/proc/axe_parts_valid(mob/user, obj/item/weapon/flint/head, obj/item/stack/binding)
 	return !QDELETED(src) && !QDELETED(user) && !QDELETED(head) && !QDELETED(binding) && sharpened && head.sharpened && user.stat == CONSCIOUS && (loc == user || loc == get_turf(user)) && head.loc == user && binding.amount >= 1 && (binding.loc == user || binding.loc == get_turf(user)) && (istype(binding, /obj/item/stack/sinew) || istype(binding, /obj/item/stack/material/rope) || istype(binding, /obj/item/stack/crude_twine))
 
+/// Waits while user assembles the axe. Returns whether they finished.
 /obj/item/weapon/branch/proc/axe_assembly_wait(mob/user)
 	return do_after(user, 100, src)
 
+/// Returns TRUE when user is a connected player or agent-driven character.
 /obj/item/weapon/branch/proc/axe_actor_connected(mob/user)
 	// An agent-controlled character has no client but is driven like a player.
 	return user && (user.client || agent_character_for(user))
@@ -173,6 +180,7 @@
 		return FALSE
 	return user.put_in_active_hand(axe)
 
+/// Assembles a flint axe from this branch and the flint head for user.
 /obj/item/weapon/branch/proc/assemble_flint_axe(mob/user, obj/item/weapon/flint/head)
 	if (!user || !user.may_do_after)
 		return

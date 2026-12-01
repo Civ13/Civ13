@@ -16,7 +16,8 @@
 //   SCURVY_ONSET (about an hour) it shows: sore bleeding gums, aching old
 //   bruises, and stamina comes back three quarters as fast. At SCURVY_SEVERE
 //   it comes back half as fast. Fruit and vegetables that bring the vitamins
-//   back to adequate clear it four times as fast as it came.
+//   back to adequate clear it four times as fast as it came. Pine bark tea
+//   (pine_tea.dm) lifts the vitamins to just past adequate, so it cures too.
 //
 // Sea legs and scurvy belong to the character and travel between regions
 // (region_travel_condition.dm).
@@ -111,13 +112,17 @@
 	else if (vitamins >= DIET_ADEQUATE && scurvy > 0)
 		scurvy = max(0, scurvy - SCURVY_CURE)
 	if (was < SCURVY_ONSET && scurvy >= SCURVY_ONSET)
-		to_chat(src, SPAN_WARNING("Your gums are sore and bleed, and old bruises ache. You have scurvy: you need fresh fruit or vegetables."))
+		to_chat(src, SPAN_WARNING("Your gums are sore and bleed, and old bruises ache. You have scurvy: you need fresh fruit or vegetables, or pine bark tea."))
 	else if (was < SCURVY_SEVERE && scurvy >= SCURVY_SEVERE)
-		to_chat(src, SPAN_DANGER("Your scurvy is getting worse. You tire easily and your teeth feel loose. Eat fruit or vegetables."))
+		to_chat(src, SPAN_DANGER("Your scurvy is getting worse. You tire easily and your teeth feel loose. Eat fruit or vegetables, or drink pine bark tea."))
 	else if (was >= SCURVY_ONSET && scurvy < SCURVY_ONSET)
 		to_chat(src, SPAN_NOTICE("Your gums have stopped bleeding. The scurvy has passed."))
 	else if (scurvy >= SCURVY_ONSET && prob(0.2))
 		to_chat(src, SPAN_WARNING(pick("Your gums bleed.", "Your joints ache.", "An old bruise throbs.")))
+
+// Whether scurvy shows yet (the doctor's handbook, pine_tea.dm).
+/mob/living/human/proc/has_scurvy()
+	return scurvy >= SCURVY_ONSET
 
 // The share of stamina recovery scurvy leaves.
 /mob/living/human/proc/scurvy_recovery_factor()
@@ -130,9 +135,9 @@
 // A line for Check Diet, or null.
 /mob/living/human/proc/scurvy_text()
 	if (scurvy >= SCURVY_SEVERE)
-		return "You have bad scurvy. Fruit or vegetables will cure it."
+		return "You have bad scurvy. Fruit or vegetables will cure it; pine bark tea helps."
 	if (scurvy >= SCURVY_ONSET)
-		return "You have scurvy. Fruit or vegetables will cure it."
+		return "You have scurvy. Fruit or vegetables will cure it; pine bark tea helps."
 	return null
 
 #undef SEA_LEGS_MAX

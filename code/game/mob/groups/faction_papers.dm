@@ -25,16 +25,18 @@
 
 var/global/list/faction_paper_items = list()
 // Kinds of papers and what they are called. Permits are in faction_permits.dm.
-var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers", "pass" = "travel pass", "build" = "building permit", "trade" = "trading licence", "substance" = "substance licence")
+var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers", "pass" = "travel pass", "build" = "building permit", "trade" = "trading licence", "substance" = "goods licence")
 
 // --- Register ------------------------------------------------------------------
 
+/// Returns the saved papers state, creating it when missing.
 /obj/map_metadata/proc/papers_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["papers"]))
 		S["papers"] = list()
 	return S["papers"]
 
+/// Returns a faction's papers record, creating and repairing it when needed.
 /obj/map_metadata/proc/papers_record(faction)
 	var/list/S = papers_state()
 	var/list/R = S[faction]
@@ -50,6 +52,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 /proc/papers_row_valid(list/row)
 	return islist(row) && row.len == 6 && (row[1] in faction_paper_kinds) && istext(row[2]) && istext(row[3]) && length(row[3]) && isnum(row[4]) && isnum(row[5]) && istext(row[6])
 
+/// Removes malformed papers records from the saved state.
 /obj/map_metadata/proc/papers_normalize()
 	var/list/S = papers_state()
 	for (var/faction in S.Copy())
@@ -64,6 +67,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 		permits_required(faction)
 		substance_rules(faction) // faction_substances.dm
 
+/// Renames a faction's papers records and issued papers from old_name to new_name.
 /obj/map_metadata/proc/papers_rename(old_name, new_name)
 	faction_rename_assoc_key(papers_state(), old_name, new_name)
 	for (var/obj/item/faction_papers/P in faction_paper_items)
@@ -72,6 +76,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			P.update_papers_name()
 
 // Registers papers and returns the serial, or null when the register is full.
+/// Issues a paper of the given kind to the account for a number of days. Returns its serial, or null when refused.
 /obj/map_metadata/proc/papers_issue(faction, kind, name, account, days, issuer)
 	if (!(kind in faction_paper_kinds) || !istext(account) || !length(account))
 		return null
@@ -93,6 +98,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 	return serial
 
 // Drops passes that have run out.
+/// Removes expired or malformed papers from a faction's register.
 /obj/map_metadata/proc/papers_prune(faction)
 	var/list/R = papers_record(faction)
 	var/list/open = R["open"]
@@ -103,6 +109,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			open -= serial
 
 // The register row if the papers are still in force, else null.
+/// Returns the register row for the paper serial, or null when missing or expired.
 /obj/map_metadata/proc/papers_row(faction, serial)
 	var/list/R = papers_record(faction)
 	var/list/row = R["open"][serial]
@@ -113,6 +120,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 		return null
 	return row
 
+/// Revokes the paper with the given serial. Returns TRUE when it existed.
 /obj/map_metadata/proc/papers_revoke(faction, serial)
 	var/list/R = papers_record(faction)
 	var/list/row = R["open"][serial]
@@ -147,6 +155,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 	..()
 	update_papers_name()
 
+/// Updates the paper's icon, name and description from its faction, kind and holder.
 /obj/item/faction_papers/proc/update_papers_name()
 	icon_state = kind == "citizenship" ? "paper_seal-gaul" : "paper_stamp-gaul"
 	if (!length(faction))
@@ -167,6 +176,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			name = "citizenship papers of [faction] for [holder]"
 			desc = "[faction] counts [holder] among its citizens. No. [serial]."
 
+/// Returns TRUE when this paper is still listed in its faction's register.
 /obj/item/faction_papers/proc/in_force()
 	return map && length(faction) && map.papers_row(faction, serial) && TRUE
 
@@ -183,6 +193,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 /obj/item/faction_papers/attack_self(mob/user)
 	examine(user)
 
+/// Creates the paper item for a registered serial at where. Returns it, or null when not registered.
 /obj/map_metadata/proc/papers_make(faction, serial, atom/where)
 	var/list/row = papers_row(faction, serial)
 	if (!row)
@@ -223,6 +234,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 // --- Census ----------------------------------------------------------------------------
 
 // The name a roster account goes by: a living character, an office holder or papers.
+/// Returns the character name known for the account in faction, if any.
 /obj/map_metadata/proc/census_name(faction, account)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.stat != DEAD && H.civilization == faction && faction_roster_account(H) == account)
@@ -239,6 +251,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			return row[2]
 	return "an absent member"
 
+/// Builds the text lines of a faction's census report.
 /obj/map_metadata/proc/census_lines(faction)
 	var/list/lines = list("<b>Census of [faction]</b>")
 	var/list/roster = faction_roster(faction)
@@ -287,6 +300,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			lines += "- [line]"
 	return lines
 
+/// Builds the text lines listing the papers of a faction currently in force.
 /obj/map_metadata/proc/papers_lines(faction)
 	papers_prune(faction)
 	var/list/lines = list("<b>Papers of [faction] in force</b>")
@@ -310,14 +324,14 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 	var/clerk = map.faction_power(src, faction, "papers")
 	var/list/choices = list("Read the census", "Read the papers in force")
 	if (clerk)
-		choices += list("Issue citizenship papers", "Issue a travel pass", "Issue a building permit", "Issue a trading licence", "Issue a substance licence", "Issue a letter of marque", "Revoke papers", "Record a change of name", "Set the border doors beside me", "Require permits on our land")
+		choices += list("Issue citizenship papers", "Issue a travel pass", "Issue a building permit", "Issue a trading licence", "Issue a goods licence", "Issue a letter of marque", "Revoke papers", "Record a change of name", "Set the border doors beside me", "Require permits on our land")
 	if (map.is_faction_leader(src, faction))
-		choices += "Set substance rules on our land" // faction_substances.dm
+		choices += "Set regulated goods on our land" // faction_substances.dm
 	choices += "Cancel"
 	var/choice = WWinput(src, "Papers of [faction]", "Faction papers", "Read the census", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
-	if (choice == "Set substance rules on our land")
+	if (choice == "Set regulated goods on our land")
 		substance_rules_menu(faction)
 		return
 	if (!(choice in list("Read the census", "Read the papers in force")) && !map.faction_power(src, faction, "papers"))
@@ -335,7 +349,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			papers_issue_to(faction, "build")
 		if ("Issue a trading licence")
 			papers_issue_to(faction, "trade")
-		if ("Issue a substance licence")
+		if ("Issue a goods licence")
 			papers_issue_to(faction, "substance")
 		if ("Issue a letter of marque")
 			sea_marque_issue_to(faction) // naval/sea_names.dm

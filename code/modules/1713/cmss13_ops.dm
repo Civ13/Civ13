@@ -1,7 +1,8 @@
-// Ghillie camouflage, night-vision dazzle, the ghost respawn countdown, cell
-// door timers and breaching charges. Ideas from CM-SS13 (cmss13-devs/cmss13,
-// AGPL-3.0): the sniper ghillie's stillness camouflage, NVG flare dazzle, the
-// observer respawn timer, the brig cell timer and breaching charges.
+// Ghillie camouflage, night-vision dazzle, the ghost respawn countdown and
+// breaching charges. Ideas from CM-SS13 (cmss13-devs/cmss13, AGPL-3.0): the
+// sniper ghillie's stillness camouflage, NVG flare dazzle, the observer
+// respawn timer and breaching charges. (The brig cell timer was removed by the
+// binding law plan: courts track lawful custody instead, faction_custody.dm.)
 // Reimplemented for Civ13.
 
 //////////////////////////////////////////////////////////////////////////////
@@ -178,107 +179,6 @@
 	. = ..()
 	if (. && client.shows_status_tab())
 		client.add_stat("<b>Respawn in:</b>", respawn_wait_text(respawn_wait_seconds(client)))
-
-//////////////////////////////////////////////////////////////////////////////
-// CELL TIMERS: a leader sets a sentence on a closed door; it stays shut until
-// the time is served, then opens itself. The time left is saved.
-//////////////////////////////////////////////////////////////////////////////
-
-#define CELL_MAX_MINUTES 30
-
-/obj/structure/simple_door/var/cell_sentence_left = 0 // deciseconds
-/obj/structure/simple_door/var/cell_sentence_by = null
-/obj/structure/simple_door/var/tmp/cell_note_time = -100
-
-/obj/structure/simple_door/persistence_runtime_var(key)
-	return key == "cell_note_time" || ..()
-
-/obj/structure/simple_door/after_load()
-	..()
-	if (cell_sentence_left > 0)
-		processing_objects |= src
-
-/proc/can_set_cell_timer(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS)
-		return FALSE
-	if (team_round_active())
-		return H.original_job && (H.original_job.is_officer || H.original_job.is_commander)
-	return map && H.civilization && H.civilization != "none" && (map.is_faction_leader(H, H.civilization) || justice_can_jail(H))
-
-/obj/structure/simple_door/canOpen(var/mob/user as mob)
-	if (cell_sentence_left > 0)
-		if (user && world.time - cell_note_time > 20)
-			cell_note_time = world.time
-			to_chat(user, "<span class='warning'>The cell timer holds [src] shut: [cell_time_text()] left.</span>")
-		return FALSE
-	return ..()
-
-/obj/structure/simple_door/proc/cell_time_text()
-	return respawn_wait_text(ceil(cell_sentence_left / 10))
-
-/obj/structure/simple_door/proc/start_sentence(minutes, setter_name)
-	if (state || minutes <= 0)
-		return FALSE
-	minutes = min(round(minutes), CELL_MAX_MINUTES)
-	if (minutes <= 0)
-		return FALSE
-	cell_sentence_left = minutes * 600
-	cell_sentence_by = setter_name
-	processing_objects |= src
-	playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 60, TRUE)
-	return TRUE
-
-/obj/structure/simple_door/proc/end_sentence(early)
-	if (!cell_sentence_by && cell_sentence_left <= 0)
-		return FALSE
-	cell_sentence_left = 0
-	cell_sentence_by = null
-	processing_objects -= src
-	visible_message("<span class='notice'>The cell timer on [src] clicks[early ? " off" : ""]: the prisoner is free to go.</span>")
-	playsound(get_turf(src), 'sound/machines/click.ogg', 50, TRUE)
-	if (!state && !isSwitchingStates)
-		Open()
-	return TRUE
-
-/obj/structure/simple_door/process_interval(configured_seconds)
-	if (cell_sentence_left <= 0)
-		return PROCESS_KILL
-	cell_sentence_left -= configured_seconds * 10
-	if (cell_sentence_left <= 0)
-		end_sentence(FALSE)
-		return PROCESS_KILL
-	return null
-
-/obj/structure/simple_door/verb/cell_timer()
-	set name = "Cell Timer"
-	set category = null
-	set src in view(1)
-	var/mob/living/human/H = usr
-	if (!istype(H) || !H.Adjacent(src))
-		return
-	if (!can_set_cell_timer(H))
-		to_chat(H, "<span class='warning'>Only faction leaders and judges, and officers in battle, can set a cell timer.</span>")
-		return
-	if (cell_sentence_left > 0)
-		var/choice = WWinput(H, "[src] is held shut for [cell_time_text()] more (set by [cell_sentence_by]).", "Cell Timer", "Keep", list("Keep", "Release now"))
-		if (choice == "Release now" && H.Adjacent(src))
-			end_sentence(TRUE)
-		return
-	if (state)
-		to_chat(H, "<span class='warning'>Close the door first.</span>")
-		return
-	var/minutes = WWinput(H, "Sentence in minutes (1 to [CELL_MAX_MINUTES]):", "Cell Timer", 5, "num")
-	if (!isnum(minutes) || !H.Adjacent(src) || !can_set_cell_timer(H))
-		return
-	if (start_sentence(minutes, H.real_name))
-		H.visible_message("<span class='notice'>[H] sets the cell timer on [src] for [cell_time_text()].</span>", "<span class='notice'>You set the cell timer on [src] for [cell_time_text()].</span>")
-
-/obj/structure/simple_door/examine(mob/user)
-	. = ..()
-	if (cell_sentence_left > 0)
-		to_chat(user, "<span class='notice'>Its cell timer shows [cell_time_text()] left.</span>")
-
-#undef CELL_MAX_MINUTES
 
 //////////////////////////////////////////////////////////////////////////////
 // BREACHING CHARGE: blows one door or window open after a short fuse and

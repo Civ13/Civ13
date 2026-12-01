@@ -77,6 +77,7 @@ var/global/building_collapse_running = FALSE
 			R.building_collapse_step(stage)
 	return done
 
+/// Advances the roof's collapse by one stage when it is no longer supported.
 /obj/roof/proc/building_collapse_step(stage)
 	if (is_supported())
 		return
@@ -118,6 +119,7 @@ var/global/building_collapse_running = FALSE
 			return list(/obj/item/stack/material/stone, 1)
 	return null
 
+/// Brings the roof down, hurting those below and leaving debris.
 /obj/roof/proc/building_collapse_fall()
 	var/turf/T = get_turf(src)
 	var/weight = building_debris_weight(structure_impact_material())
@@ -170,6 +172,7 @@ var/global/building_collapse_running = FALSE
 		building_debris_land(below, weight, salvage)
 	return TRUE
 
+/// Returns the salvage list of a collapsed wall, half its build stack, or null.
 /obj/covers/proc/building_wall_salvage()
 	if (!buildstack)
 		return null
@@ -240,6 +243,7 @@ var/global/building_collapse_running = FALSE
 		return
 	return ..()
 
+/// Lets user clear this rubble with an optional tool after a delay.
 /obj/structure/rubble/proc/clear(mob/living/user, obj/item/tool)
 	if (!ishuman(user) || clearing || !Adjacent(user))
 		return

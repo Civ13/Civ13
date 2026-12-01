@@ -1,5 +1,6 @@
 #define SANDBAG_BLOCK_ITEMS_CHANCE 40
 
+/// Returns TRUE when the barrier covers a shot projectile P.
 /obj/structure/window/barrier/proc/check_cover(obj/item/projectile/P)
 	. = TRUE
 
@@ -70,6 +71,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns whether projectile proj may pass out of the barrier, based on a chance to hit it.
 /obj/structure/window/barrier/proc/CanPassOut(var/obj/item/projectile/proj)
 	if(!check_dir(opposite_direction(proj.get_direction())))
 		return TRUE
@@ -99,6 +101,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when direction is on the side the barrier faces.
 /obj/structure/window/barrier/proc/check_dir(var/direction)
 	switch(dir)
 		if(SOUTH)

@@ -211,6 +211,7 @@
 /obj/structure/exercise/attack_hand(mob/user)
 	replace_legacy()
 
+/// Replaces this legacy exercise structure with its modern replacement.
 /obj/structure/exercise/proc/replace_legacy()
 	if (QDELETED(src) || !isturf(loc))
 		return

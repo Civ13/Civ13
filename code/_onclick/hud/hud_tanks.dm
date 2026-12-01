@@ -113,10 +113,12 @@
 	parentmob = null
 	return ..()
 
+/// Hook to display the readout list R. Does nothing by default.
 /obj/screen/tank/proc/show(list/R)
 	return
 
 // Lays states over the tile, rebuilding only when they change.
+/// Sets the overlays to the given icon states, skipping the change when they are already shown.
 /obj/screen/tank/proc/lay(list/states)
 	var/wanted = jointext(states, " ")
 	if (wanted == shown_overlays)
@@ -126,12 +128,14 @@
 	for (var/state in states)
 		overlays += state
 
+/// Sets the small outlined white readout text when it changed.
 /obj/screen/tank/proc/figure(text)
 	text = "<span style='font-size:6pt;color:#ffffff;text-align:center;-dm-text-outline:1px #000000'>[text]</span>"
 	if (maptext != text)
 		maptext = text
 
 // The turret this tile's owner works, if they still may: conscious and in the seat.
+/// Returns the turret worked by the viewer at the given crew station, or null when they are not operating one.
 /obj/screen/tank/proc/worked_turret(station)
 	if (!parentmob || usr != parentmob || parentmob.stat != CONSCIOUS || !parentmob.hud_used)
 		return null
@@ -260,6 +264,7 @@
 
 // The gunner's buttons. Each works the same control the keys or the weapons
 // panel do, under the same rules.
+/// Hook for operating turret T from this control. Does nothing by default.
 /obj/screen/tank/control/proc/work(obj/structure/turret/T)
 	return
 
@@ -329,6 +334,7 @@
 	maptext_x = -32
 	maptext_y = -16
 
+/// Returns a HUD line of text, uppercased and truncated, in the given colour.
 /obj/screen/tank/notes/proc/line(text, colour = "#ffffff")
 	return "<span style='color:[colour]'>[html_encode(uppertext(copytext("[text]", 1, TANK_HUD_LINE_CHARS + 1)))]</span>"
 
@@ -364,10 +370,12 @@
 	if (maptext != text)
 		maptext = text
 
+/// Returns the bearing rounded and padded to three digits.
 /obj/screen/tank/notes/proc/pad_bearing(bearing)
 	bearing = round(bearing)
 	return bearing < 10 ? "00[bearing]" : (bearing < 100 ? "0[bearing]" : "[bearing]")
 
+/// Returns the HUD lines describing weapon W: its name and loading state.
 /obj/screen/tank/notes/proc/weapon_lines(list/W)
 	. = list()
 	if (!W || !W["name"])
@@ -382,6 +390,7 @@
 		. += line("EMPTY", "#ff6060")
 
 // Up to most warnings about the engine, fuel, tracks and armour, worst first.
+/// Returns HUD warning lines for the vehicle readout R, such as engine and fuel problems.
 /obj/screen/tank/notes/proc/vehicle_warnings(list/R, most)
 	var/list/out = list()
 	switch (R["engine"])

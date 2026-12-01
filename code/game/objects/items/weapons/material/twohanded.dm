@@ -42,6 +42,7 @@
 	..()
 
 // A missing or stumped hand is not a free hand: wielding needs the other hand's item slot empty and its organ present.
+/// Returns whether M has a free off hand to hold the two-handed weapon.
 /obj/item/weapon/material/twohanded/proc/has_free_offhand(mob/living/M)
 	var/offhand_slot
 	if(M.r_hand == src && !M.l_hand)

@@ -170,6 +170,7 @@
 
 	adjust_position()
 
+/// Handles a grab on the mouth or eyes of target by user, covering them and announcing it when the zone changes.
 /obj/item/weapon/grab/proc/handle_eye_mouth_covering(mob/living/human/target, mob/user, var/target_zone)
 	var/announce = (target_zone != last_hit_zone) //only display messages when switching between different target zones
 	last_hit_zone = target_zone
@@ -240,6 +241,7 @@
 		if (EAST)
 			animate(affecting, pixel_x =-shift, pixel_y = FALSE, 5, TRUE, LINEAR_EASING)
 
+/// Handles a click on the grab's HUD element S, upgrading or changing the grab state when allowed.
 /obj/item/weapon/grab/proc/s_click(obj/screen/S)
 	if (!affecting)
 		return
@@ -403,6 +405,7 @@
 	if (!destroying)
 		qdel(src)
 
+/// Drops a kill grab back to a neck grab and resets its HUD icon.
 /obj/item/weapon/grab/proc/reset_kill_state()
 	if (state == GRAB_KILL)
 		if (assailant)

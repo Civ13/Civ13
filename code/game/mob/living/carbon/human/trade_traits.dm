@@ -84,6 +84,7 @@ var/global/list/trade_work_names = list(
 	return max(1, round(delay * H.trade_time_mult(kind)))
 
 // Which trade crafting from this stack belongs to, by its material.
+/// Returns the trade this stack belongs to, such as carpenter or tailor, or null.
 /obj/item/stack/proc/stack_trade()
 	if (istype(src, /obj/item/stack/material/wood) || istype(src, /obj/item/stack/material/woodplank) || istype(src, /obj/item/stack/material/bamboo) || istype(src, /obj/item/stack/material/wood_piece) || istype(src, /obj/item/stack/material/crude_plank) || istype(src, /obj/item/stack/material/stone) || istype(src, /obj/item/stack/material/sandstone) || istype(src, /obj/item/stack/material/stonebrick) || istype(src, /obj/item/stack/material/marble) || istype(src, /obj/item/stack/material/marblebrick) || istype(src, /obj/item/stack/material/terracotta))
 		return "carpenter"

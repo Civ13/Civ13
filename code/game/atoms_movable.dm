@@ -139,6 +139,7 @@
 
 	return TRUE
 
+/// Late setup after the map loads. Warns if called on a deleted object.
 /atom/movable/proc/initialize()
 	if (gcDestroyed)
 		crash_with("GC: -- [type] had initialize() called after qdel() --")
@@ -161,6 +162,7 @@
 	..()
 	return
 
+/// Moves the atom straight into destination, skipping movement checks but calling Exited/Entered. Returns TRUE when it moved.
 /atom/movable/proc/forceMove(atom/destination, var/special_event, list/throw_hop_token = null)
 	if (!isnull(throw_hop_token) && throw_hop_token != throw_flight_token)
 		return FALSE
@@ -238,6 +240,7 @@
 		open_air_view_moved(src, origin)
 	return TRUE
 
+/// Moves the atom to the same x and y on level target_z. Returns TRUE when it moved.
 /atom/movable/proc/persistence_set_z(target_z)
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -247,6 +250,7 @@
 		return FALSE
 	return persistence_set_loc(destination)
 
+/// forceMove that refuses a dense turf.
 /atom/movable/proc/forceMove_nondenseturf(atom/destination, var/special_event, list/throw_hop_token = null)
 	if (isturf(destination))
 		var/turf/T = destination
@@ -290,6 +294,7 @@
 				qdel(SB)
 			return
 
+/// Forgets where the current throw was launched from.
 /atom/movable/proc/clear_throw_launch()
 	throw_launch_source = null
 	throw_launch_dx = null
@@ -297,6 +302,7 @@
 	throw_launch_x = null
 	throw_launch_y = null
 
+/// Records the thrower's position for an item thrown from the thrower's own tile.
 /atom/movable/proc/begin_throw_launch()
 	clear_throw_launch()
 	if (!isitem(src) || !ishuman(thrower) || !isturf(loc))
@@ -371,6 +377,7 @@
 	var/by = L.y * size + L.step_y + L.bound_y
 	return bx < cx + reach && bx + L.bound_width > cx - reach && by < cy + reach && by + L.bound_height > cy - reach
 
+/// Throws the atom at target up to _range tiles at _speed, by _thrower. Returns FALSE when it cannot.
 /atom/movable/proc/throw_at(atom/target, _range, _speed, _thrower)
 	. = TRUE
 	if (!target || !src)	return FALSE
@@ -413,6 +420,7 @@
 	begin_throw_launch()
 	thrown_list += src
 
+/// Throws the atom at a random turf within maxrange, optionally including its own turf.
 /atom/movable/proc/throw_at_random(var/include_own_turf, var/maxrange, var/speed)
 	var/list/turfs = trange(maxrange, src)
 	if(!maxrange)
@@ -423,6 +431,7 @@
 	if (length(turfs))
 		throw_at(pick(turfs), maxrange, speed)
 
+/// Ends a throw: lands the atom and runs its impact.
 /atom/movable/proc/finished_throwing()
 	clear_throw_launch()
 	throw_flight_token = null
@@ -446,6 +455,7 @@
 		if (istype(B))
 			B.throw_impact(new_loc, speed)
 
+/// Moves the atom into destination, or where destination redirects it with onDropInto.
 /atom/movable/proc/dropInto(atom/destination)
 	while(istype(destination))
 		var/atom/drop_destination = destination.onDropInto(src)
@@ -454,6 +464,7 @@
 		destination = drop_destination
 	return forceMove(null)
 
+/// Where AM dropped into this atom should go instead; null keeps it here.
 /atom/proc/onDropInto(atom/movable/AM)
 	return // If onDropInto returns null, then dropInto will forceMove AM into us.
 

@@ -1,4 +1,5 @@
 // Upgrade the existing campfire into the existing stone kiln, without creating fuel.
+/// Returns TRUE when upgrading the fireplace to a stone kiln with stone S by H is still valid.
 /obj/structure/oven/fireplace/proc/stone_kiln_upgrade_valid(obj/item/stack/material/stone/S, mob/living/human/H, turf/site, epoch, datum/save_identity)
 	if (QDELETED(src) || QDELETED(S) || QDELETED(H) || type != /obj/structure/oven/fireplace || !istype(S, /obj/item/stack/material/stone))
 		return FALSE
@@ -13,6 +14,7 @@
 			return FALSE
 	return TRUE
 
+/// Upgrades the fireplace to a stone kiln using stone S for H. Returns FALSE if busy or invalid.
 /obj/structure/oven/fireplace/proc/upgrade_to_stone_kiln(obj/item/stack/material/stone/S, mob/living/human/H)
 	if (stone_upgrade_busy)
 		return FALSE
@@ -92,10 +94,12 @@
 	..()
 	to_chat(user, SPAN_NOTICE("For a wooden mug, heat a stone during a lit kiln cycle and use the mug's hot-stone action; keep the mug out of the flames. A filled flammable vessel is only burned as solid fuel when used with harm intent."))
 
+/// Tells user to keep a filled vessel away from the flame and how to boil water. Returns TRUE.
 /obj/structure/furnace/kiln/stone/campfire/proc/filled_vessel_hint(mob/user)
 	to_chat(user, SPAN_NOTICE("Keep the filled vessel away from the flame. To boil water in a wooden mug, use its hot-stone action beside the lit kiln."))
 	return TRUE
 
+/// Returns the list of boiled contents for pot P, or null if it cannot boil.
 /obj/structure/furnace/kiln/stone/campfire/proc/boil_mixture(obj/item/weapon/reagent_containers/glass/small_pot/P)
 	if (QDELETED(P) || P.flammable || !P.is_open_container() || !P.reagents || P.reagents.my_atom != P || P.reagents.get_reagent_amount("water") <= 0)
 		return null

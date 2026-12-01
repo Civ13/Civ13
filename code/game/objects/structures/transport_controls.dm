@@ -49,6 +49,7 @@
 	return FALSE
 
 // The driver let go of the controls without leaving: stop the vehicle.
+/// Shuts off the vehicle engine when the driver H lets go of the controls.
 /obj/structure/vehicle/proc/controls_released(var/mob/living/human/H)
 	if (engine && engine.on)
 		engine.on = FALSE
@@ -64,6 +65,7 @@
 
 // A seated driver who is not holding the controls (for example after waking
 // up) takes them back by clicking the vehicle. Returns TRUE when handled.
+/// Lets user take the controls back from the driver seat. Returns TRUE on success.
 /obj/structure/vehicle/proc/retake_controls(var/mob/living/human/user)
 	if (!wheeled || !dwheel || !istype(user) || dwheel.loc != src)
 		return FALSE
@@ -82,6 +84,7 @@
 	to_chat(user, SPAN_NOTICE("You take hold of \the [dwheel] again."))
 	return TRUE
 
+/// Makes user the driver, buckling them in and updating the vehicle.
 /obj/structure/vehicle/proc/take_driver_seat(var/mob/living/human/user)
 	user.driver = TRUE
 	user.driver_vehicle = src
@@ -100,6 +103,7 @@
 // A driver who dies gives up the driver's place: the controls go back to the
 // vehicle, it stops, and the body is left lying where the vehicle is, so the
 // next person to board can drive it.
+/// Handles the driver H dying, returning the wheel and releasing the controls. Returns FALSE if H is not the driver.
 /obj/structure/vehicle/proc/driver_died(var/mob/living/human/H)
 	if (!istype(H) || H != driver)
 		return FALSE

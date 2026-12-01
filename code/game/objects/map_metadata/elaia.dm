@@ -34,6 +34,7 @@
 	spawn(1800)
 		handle_reinforcements()
 
+/// Calls reinforcements once the reinforcement time has passed, checking repeatedly.
 /obj/map_metadata/elaia/proc/handle_reinforcements()
 	if (processes.ticker.playtime_elapsed  >= it_reinforcements_time && !reinforcements_called)
 		it_reinforcements()
@@ -42,6 +43,7 @@
 	spawn(100)
 		handle_reinforcements()
 
+/// Activates the reinforcement spawners and opens the reinforcement jobs.
 /obj/map_metadata/elaia/proc/it_reinforcements()
 	for (var/obj/effect/spawner/objspawner/m13/T in world)
 		T.activated = TRUE

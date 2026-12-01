@@ -75,6 +75,7 @@
 	last_win_condition = win_condition.hash
 	return TRUE
 
+/// Checks whether the round's victory condition has been met.
 /obj/map_metadata/lightsout/proc/check_victory_condition()
 	if (no_loop) // Game already ended
 		return

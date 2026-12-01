@@ -91,6 +91,7 @@
 
 // Apply a tailoring dye with a fresh sheet, on yourself only. Head and mouth
 // select separate RGBs; neither the cut nor the hair's growth is changed.
+/// Dyes H's hair or facial hair using a cloth sheet from this stack.
 /obj/item/stack/material/proc/dye_own_hair(mob/living/human/H, facial)
 	var/datum/save_epoch = persistence_admission_identity
 	var/turf/site = get_turf(H)
@@ -118,6 +119,7 @@
 	to_chat(H, SPAN_NOTICE("You finish dyeing your [part]."))
 	return TRUE
 
+/// Returns TRUE when H can dye hair with this stack right now.
 /obj/item/stack/material/proc/hair_dye_ready(mob/living/human/H, turf/site, datum/save_epoch)
 	if (!site || QDELETED(H) || !is_cloth_sheet(src) || !can_use(1) || loc != H || H.get_active_hand() != src || H.incapacitated() || H.a_intent != I_HELP || get_turf(H) != site || persistence_admission_changed(save_epoch))
 		return FALSE
@@ -147,6 +149,7 @@
 		return TRUE
 	return colour != "#ffffff" && crafting_node_allowed(H, tailoring_dye_node(colour))
 
+/// Asks H to choose a dye colour for part, returning the colour or null.
 /obj/item/stack/material/proc/choose_hair_dye(mob/living/human/H, part, previous)
 	var/list/dyes = tailoring_known_dyes(H)
 	if (isnull(dyes))

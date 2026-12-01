@@ -45,12 +45,14 @@
 	spawn(18000)
 		seasons()
 
+/// Turns the rock wall into dirt, lifting the grace period and announcing it.
 /obj/map_metadata/civilizations/proc/walldown()
 	for (var/turf/wall/rockwall/RW)
 		RW.ChangeTurf(/turf/floor/dirt/jungledirt)
 	to_chat(world, "<font color=#CECE00><big><b>THE WALL HAS GONE DOWN!</b></big></font>")
 	admin_ended_all_grace_periods = TRUE
 	return
+/// Turns the dirt back into a rock wall, restoring the grace period and announcing it.
 /obj/map_metadata/civilizations/proc/wallup()
 	for (var/turf/floor/dirt/jungledirt/JD)
 		JD.ChangeTurf(/turf/wall/rockwall)

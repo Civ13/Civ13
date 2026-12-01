@@ -125,6 +125,17 @@ var/global/province_stake_cached_at = 0
 	var/list/plot = map.land_plot_at(T)
 	return islist(plot) && plot[1] == faction
 
+// Every faction with a fastened hall within reach of T (faction_law_books.dm).
+/proc/province_seat_factions_at(turf/T)
+	. = list()
+	if (!T)
+		return
+	for (var/obj/structure/faction_hall/H in faction_halls)
+		if (QDELETED(H) || !istext(H.faction) || !H.anchored || !isturf(H.loc))
+			continue
+		if (max(abs(H.x - T.x), abs(H.y - T.y)) <= STAKE_HALL_RANGE)
+			. |= H.faction
+
 // Why an account's bed does not count here, or null when it does. B may be null.
 /proc/province_resident_problem(account, faction, obj/structure/bed/B)
 	if (!faction)

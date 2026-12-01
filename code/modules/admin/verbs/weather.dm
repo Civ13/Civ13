@@ -1,6 +1,7 @@
 /client/proc/randomly_change_weather()
 	set category = "Debug"
 	set name = "Randomly Change the Weather"
+	set desc = "Roll new weather; a wet or extreme roll sends a storm in from upwind."
 	change_weather_somehow()
 	to_chat(src, "<span class = 'good'>Rolled the weather. A wet or extreme roll sends a storm in from upwind; see the Admin Map.</span>")
 	message_admins("[key_name(src)] randomly changed the weather.", key_name(src))
@@ -9,6 +10,7 @@
 /client/proc/randomly_modify_weather()
 	set category = "Debug"
 	set name = "Randomly Modify the Weather"
+	set desc = "Randomly change the current weather's intensity."
 	var/old_intensity = weather_intensity
 	modify_weather_somehow()
 	to_chat(src, "<span class = 'good'>Successfully modified the weather from [old_intensity] to [weather_intensity]!</span>")
@@ -18,6 +20,7 @@
 /client/proc/change_season()
 	set category = "Debug"
 	set name = "Change the Season"
+	set desc = "Move to the next season, optionally ageing abandoned debris by a season."
 
 	if (!map)
 		return
@@ -34,6 +37,7 @@
 /client/proc/toggle_season()
 	set category = "Debug"
 	set name = "Toggle Season Change"
+	set desc = "Turn automatic season change on or off."
 
 	if (config.seasons_on)
 		config.seasons_on = FALSE

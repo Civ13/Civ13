@@ -11,6 +11,7 @@
 // Not world.maxz: roofs and isolated instances may add levels above it.
 /obj/map_metadata/nomads/var/new_player_start_z = 0
 
+/// Returns TRUE when new players for job start at a random location. FALSE by default.
 /obj/map_metadata/proc/uses_random_new_player_spawn(datum/job/job)
 	return FALSE
 
@@ -18,6 +19,7 @@
 	return new_player_start_z && istype(job, /datum/job/civilian/civnomad)
 
 // These are the climates handled by nomads_spawn(), not a new language table.
+/// Returns TRUE when T is a dry, solid, safe surface turf a new player may start on.
 /obj/map_metadata/nomads/proc/new_player_ground(turf/floor/T)
 	if (!istype(T) || T.z != new_player_start_z || T.density || T.water_level || T.watertile || T.radiation || T.to_be_destroyed)
 		return FALSE
@@ -40,6 +42,7 @@
 
 // Reject tiny trapped pockets. Only cardinal dry, unobstructed steps count;
 // this is bounded local egress, not a promise of a route to every settlement.
+/// Returns TRUE when start is valid ground connected to enough reachable open turfs to walk away from.
 /obj/map_metadata/nomads/proc/new_player_has_exit(turf/start)
 	if (!new_player_ground(start))
 		return FALSE
@@ -59,6 +62,7 @@
 			reachable += next
 	return FALSE
 
+/// Returns a random eligible surface turf for a new player start, or null if none is found.
 /obj/map_metadata/nomads/proc/pick_new_player_ground()
 	// Independent uniform coordinates make every currently eligible surface
 	// tile equally likely. No landmark/biome weighting or map-sized cache.
@@ -69,6 +73,7 @@
 	// Fail closed in the lobby. Never fall back to a landmark or unsafe tile.
 	return null
 
+/// Returns the turf a lobby new player should be placed on when joining the map.
 /obj/map_metadata/nomads/proc/new_player_destination(mob/new_player/lobby)
 	// A member who chose to start with their faction (faction_roster.dm).
 	var/turf/faction_turf = lobby.faction_start_destination()

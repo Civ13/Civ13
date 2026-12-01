@@ -37,9 +37,11 @@
 		return TRUE
 	return FALSE
 
+/// Returns the cable running through this cover's tile, or null.
 /obj/covers/proc/service_cable()
 	return locate(/obj/structure/cable) in get_turf(src)
 
+/// Returns the pipe running through this cover's tile, or null.
 /obj/covers/proc/service_pipe()
 	for (var/obj/O in get_turf(src))
 		if (building_service_pipe(O))
@@ -70,6 +72,7 @@
 		return TRUE
 	return FALSE
 
+/// Cuts a service chase into this wall with tool W by user. Hard walls need a pickaxe.
 /obj/covers/proc/cut_service_chase(obj/item/W, mob/living/user)
 	var/hard = building_service_hard_wall(src)
 	if (hard && !is_tool(W, TOOL_PICKAXE))
@@ -83,6 +86,7 @@
 	health = min(health, maxhealth)
 	user.visible_message(SPAN_NOTICE("[user] cuts a chase into \the [src]."), SPAN_NOTICE("You cut a chase into \the [src]. A cable coil or a pipe beside it can now go inside."))
 
+/// Runs cable from coil through this wall for user, who must stand straight in front of it.
 /obj/covers/proc/fit_service_cable(obj/item/stack/cable_coil/coil, mob/living/user)
 	var/dirn = get_dir(user, src)
 	if (!(dirn in cardinal) || get_dist(user, src) > 1)
@@ -103,6 +107,7 @@
 	coil.use(1)
 	user.visible_message(SPAN_NOTICE("[user] feeds a cable through \the [src]."), SPAN_NOTICE("You feed a cable through the chase in \the [src]."))
 
+/// Pushes a pipe through this wall for user, who must stand straight in front of it.
 /obj/covers/proc/fit_service_pipe(mob/living/user)
 	if (get_dist(user, src) > 1 || !(get_dir(user, src) in cardinal))
 		to_chat(user, SPAN_WARNING("Stand straight in front of \the [src] to push a pipe into it."))

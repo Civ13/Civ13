@@ -119,6 +119,7 @@
 			else
 				return TRUE
 
+/// Returns whether the ship barricade covers a shot projectile P coming from turf from.
 /obj/structure/barricade/ship/proc/check_cover(obj/item/projectile/P, turf/from)
 	var/turf/cover = get_turf(src)
 	if (!cover)
@@ -562,6 +563,7 @@
 		if (istype(usr, /mob/living/human))
 			toggle_port(usr)
 
+/// Opens or closes the ship port after a delay, for user.
 /obj/structure/barricade/ship/aport0/proc/toggle_port(mob/living/human/user)
 	var/should_open = !open
 	if (!do_after(user, 35, src))

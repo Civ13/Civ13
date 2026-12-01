@@ -157,6 +157,7 @@
 	return
 
 
+/// Removes the grille when its health is gone.
 /obj/structure/grille/proc/healthcheck()
 	if (health <= 0)
 		if (!destroyed)

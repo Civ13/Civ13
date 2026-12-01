@@ -42,6 +42,7 @@
 			add_fingerprint(usr)
 			return
 
+/// Returns the paper currently on top of the clipboard, repairing the selection if it is stale.
 /obj/item/weapon/clipboard/proc/contained_top_paper()
 	if (istype(toppaper, /obj/item/weapon/paper) && !QDELETED(toppaper) && toppaper.loc == src)
 		return toppaper
@@ -52,6 +53,7 @@
 			toppaper = P
 	return toppaper
 
+/// Returns the paper or photo on the clipboard matching reference, or null if it is not there.
 /obj/item/weapon/clipboard/proc/contained_document(reference)
 	var/obj/item/weapon/document = locate(reference)
 	if (document && document.loc == src && (istype(document, /obj/item/weapon/paper) || istype(document, /obj/item/weapon/photo)))

@@ -221,6 +221,7 @@
 	var/nul = ascii2text(0)
 	return !(length(nul) && findtext(value, nul)) && !findtext(value, ascii2text(127))
 
+/// Shows the book reader interface to reader using the given snapshots. Returns FALSE if they have no client.
 /obj/item/weapon/book/proc/present_book_reader(mob/reader, legacy_snapshot, visible_snapshot, title_snapshot, name_snapshot)
 	if (!reader || !reader.client)
 		return FALSE

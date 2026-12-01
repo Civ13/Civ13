@@ -4,6 +4,7 @@
 	appearance_flags = NO_CLIENT_COLOR | PLANE_MASTER | RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA
 	blend_mode = BLEND_OVERLAY
 
+/// Hook to set up the backdrop for mymob. Does nothing by default.
 /obj/screen/plane_master/proc/backdrop(mob/mymob)
 
 /obj/screen/plane_master/game_world

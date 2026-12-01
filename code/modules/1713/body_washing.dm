@@ -264,6 +264,7 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 
 // TRUE when this click should wash rather than drink: help intent, a part
 // other than the mouth, and an open container with water in it.
+/// Returns TRUE when clicking M with this open container should wash them, requiring help intent and water.
 /obj/item/weapon/reagent_containers/proc/washes_on_click(mob/living/M, mob/living/user)
 	if (!ishuman(user) || !ishuman(M) || user.a_intent != I_HELP || !is_open_container() || !reagents)
 		return FALSE
@@ -272,6 +273,7 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 	return reagents.get_reagent_amount("water") > 0
 
 // Washes the targeted part of M with this container's water.
+/// Washes the targeted body part of M with water from the container, for user. Returns TRUE when handled.
 /obj/item/weapon/reagent_containers/proc/wash_with(mob/living/human/M, mob/living/human/user)
 	if (reagents.get_reagent_amount("water") < WASH_PART_WATER)
 		to_chat(user, SPAN_WARNING("There is not enough water in \the [src] to wash with."))

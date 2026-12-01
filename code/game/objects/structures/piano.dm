@@ -206,6 +206,7 @@
 	"Cb9" = 'sound/piano/Cb9.ogg',
 	"Cn9" = 'sound/piano/Cn9.ogg')
 
+/// Plays a single note of the piano's instrument samples.
 /obj/structure/piano/proc/playnote(note)
 	instrument_play_note(src, note, samples)
 

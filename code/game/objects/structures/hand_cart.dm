@@ -12,12 +12,14 @@
 #define HAND_CART_PERSON_WEIGHT 70
 
 // How much pulling this slows the puller, in move delay.
+/// Returns the drag delay multiplier when puller drags this structure.
 /obj/structure/proc/drag_delay(mob/puller)
 	return 0.75
 
 /obj/structure/closet/crate/cart
 	dir = WEST
 
+/// Returns the total weight loaded in the cart, including any people.
 /obj/structure/closet/crate/cart/proc/cart_load()
 	. = carriage_cargo_weight(src)
 	for (var/mob/living/L in contents)
@@ -37,6 +39,7 @@
 		set_dir(old_dir)
 
 // The handles point at the puller; going round a corner they follow the step.
+/// Turns the cart to face the one pulling it, given its old turf.
 /obj/structure/closet/crate/cart/proc/face_puller(turf/old)
 	var/moved = isturf(old) ? get_dir(old, loc) : 0
 	var/want = (pulledby && pulledby.z == z) ? get_dir(src, pulledby) : moved

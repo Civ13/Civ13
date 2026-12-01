@@ -13,7 +13,10 @@
 /world/New()
 	OpenPort("none")
 	var/list/rows = list()
-	for(var/T in typesof(/obj/item, /obj/structure, /obj/machinery) + typesof(/obj/effect/boathouse_pile))
+	var/list/audited_types = typesof(/obj/item, /obj/structure, /obj/machinery) + typesof(/obj/effect/boathouse_pile)
+	// Atlas extraction already includes mobs; union keeps the explicit rows unique.
+	audited_types |= list(/mob/living/simple_animal/sea_mammal/whale, /mob/living/simple_animal/sea_mammal/seal)
+	for(var/T in audited_types)
 		var/I = initial(T:icon)
 		var/S = initial(T:icon_state)
 		var/list/states = I ? icon_states(I) : list()

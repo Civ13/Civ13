@@ -22,7 +22,6 @@
 #define CHARACTER_SLOT_RETURN_WAIT 3600 // seconds before a slot left can be played again
 #define CHARACTER_SLOT_HURT_WAIT 6000 // deciseconds after being hurt before switching
 #define CHARACTER_SLOT_IDLE_MINUTES 30 // a body left in the lobby this long may be switched from
-#define CHARACTER_SLOT_JAIL_RANGE 4
 
 // The points each slot costs, in the order they are bought.
 /proc/character_slot_cost(slot)
@@ -162,9 +161,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		return "is restrained"
 	if(length(justice_examine_lines(src)))
 		return "is wanted or outlawed"
-	for(var/obj/structure/simple_door/D in range(CHARACTER_SLOT_JAIL_RANGE, src))
-		if(D.cell_sentence_left > 0)
-			return "is serving a jail sentence"
+	if(justice_custody_left > 0)
+		return "is lawfully held by a court"
 	if(round_fact_hit_time >= 0 && world.time - round_fact_hit_time < CHARACTER_SLOT_HURT_WAIT)
 		return "was hurt in the last ten minutes"
 	return null
@@ -659,4 +657,3 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 #undef CHARACTER_SLOT_RETURN_WAIT
 #undef CHARACTER_SLOT_HURT_WAIT
 #undef CHARACTER_SLOT_IDLE_MINUTES
-#undef CHARACTER_SLOT_JAIL_RANGE

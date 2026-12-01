@@ -114,6 +114,7 @@
 		loc = null
 	return ..()
 
+/// Whether the item has a cutting edge; a gun counts when its bayonet does.
 /obj/item/proc/has_edge()
 	. = FALSE
 	if (edge)
@@ -300,15 +301,19 @@
 
 	return
 
+/// M speaks text into the item (radios and the like). Does nothing by default.
 /obj/item/proc/talk_into(mob/M as mob, text)
 	return
 
+/// Called when user moves while carrying the item from old_loc. Does nothing by default.
 /obj/item/proc/moved(mob/user as mob, old_loc as turf)
 	return
 
+/// Extra reason the item cannot be dropped. FALSE by default.
 /obj/item/proc/nodrop_special_check()
 	return FALSE
 
+/// Extra reason the item cannot be thrown. FALSE by default.
 /obj/item/proc/nothrow_special_check()
 	return FALSE
 
@@ -475,6 +480,7 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 				return FALSE
 	return TRUE
 
+/// Whether M can take the item off slot; disable_warning hides the message.
 /obj/item/proc/mob_can_unequip(mob/M, slot, disable_warning = FALSE)
 	if (!slot) return FALSE
 	if (!M) return FALSE
@@ -533,9 +539,11 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 //If a negative value is returned, it should be treated as a special return value for bullet_act() and handled appropriately.
 //For non-projectile attacks this usually means the attack is blocked.
 //Otherwise should return FALSE to indicate that the attack is not affected in any way.
+/// Chance for the item to block an attack on user; returns TRUE when it blocked. FALSE by default.
 /obj/item/proc/handle_shield(mob/user, var/damage, atom/damage_source = null, mob/attacker = null, var/def_zone = null, var/attack_text = "the attack")
 	return FALSE
 
+/// user stabs M in the eyes with the item, unless a mask or helmet covers them.
 /obj/item/proc/eyestab(mob/living/human/M as mob, mob/living/human/user as mob)
 
 	var/mob/living/human/H = M
@@ -654,6 +662,7 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 
 var/global/list/item_blood_overlay_cache = list()
 
+/// Makes the item's shared blood overlay image, once per icon and state.
 /obj/item/proc/generate_blood_overlay()
 	if (blood_overlay)
 		return
@@ -670,6 +679,7 @@ var/global/list/item_blood_overlay_cache = list()
 		item_blood_overlay_cache[cache_key] = I
 	blood_overlay = image(I)
 
+/// user holds the item up for everyone in view to inspect.
 /obj/item/proc/showoff(mob/user)
 	for (var/mob/M in view(user))
 		M.show_message("[user] holds up [src]. <a HREF=?src=\ref[M];lookitem=\ref[src]>Take a closer look.</a>",1)
@@ -682,9 +692,11 @@ var/global/list/item_blood_overlay_cache = list()
 	if (I && !I.abstract)
 		I.showoff(src)
 
+/// Drains the item's power. Unused; returns FALSE.
 /obj/item/proc/pwr_drain()
 	return FALSE // Process Kill
 
+/// The item's weight.
 /obj/item/proc/get_weight()
 	return weight
 

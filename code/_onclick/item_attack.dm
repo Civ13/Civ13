@@ -19,12 +19,15 @@ item/apply_hit_effect() can be overridden to do whatever you want. However "stan
 avoid code duplication. This includes items that may sometimes act as a standard weapon in addition to having other effects (e.g. stunbatons on harm intent).
 */
 
+/// Hands attacking with this to attack_obj.
 /atom/proc/resolve_attack_obj(atom/A, mob/user, icon_x, icon_y)
 	return src.attack_obj(A, user, icon_x, icon_y)
 
+/// Hands attacking with this to attack_turf.
 /atom/proc/resolve_attack_turf(atom/A, mob/user, icon_x, icon_y)
 	return src.attack_turf(A, user, icon_x, icon_y)
 
+/// Resolves an attack on A with this item by user, trying tool work and turf attacks first. Returns TRUE when resolved.
 /obj/item/proc/resolve_attackby(atom/A, mob/user, icon_x, icon_y) //resolving attack of atom A by src item in active hand of user
 	var/resolved = FALSE
 	add_fingerprint(user)
@@ -47,15 +50,19 @@ avoid code duplication. This includes items that may sometimes act as a standard
 			return TRUE
 	return FALSE
 
+/// Called when the item is used in hand by user. Returns FALSE by default.
 /obj/item/proc/attack_self(mob/user, icon_x, icon_y) // called when the item is in the active hand, and clicked; alternately, there is an 'activate held object' verb or you can hit Z.
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user uses item W on this atom. Returns TRUE when it handled the action.
 /atom/proc/attackby(obj/item/W, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user attacks turf attacked with this. Returns TRUE when handled.
 /atom/proc/attack_turf(turf/attacked, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user attacks object attacked with this. Returns TRUE when handled.
 /atom/proc/attack_obj(obj/attacked, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
@@ -100,6 +107,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 /obj/item/proc/on_weapon_contact(mob/living/target, mob/living/user, hit_zone = null)
 	return
 
+/// Performs a melee attack on M by user with this item, spending stamina. Returns TRUE when the attack was made.
 /obj/item/proc/attack(mob/living/M, mob/living/user, var/target_zone)
 	if (!force || (flags & NOBLUDGEON))
 		return FALSE
@@ -130,6 +138,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		apply_hit_effect(M, user, hit_zone)
 	return TRUE
 
+/// Applies the result of a successful melee hit on target by user, including sound and damage.
 /obj/item/proc/apply_hit_effect(mob/living/target, mob/living/user, var/hit_zone) //Called when a weapon is used to make a successful melee attack on a mob. Returns the blocked result
 	if (hitsound)
 		playsound(loc, hitsound, 50, TRUE, -1)

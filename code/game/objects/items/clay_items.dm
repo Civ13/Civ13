@@ -280,6 +280,7 @@
 	var/obj/item/weapon/clayshards/B = shatter(target.loc, target)
 	user.put_in_active_hand(B)
 
+/// Shatters the clay container at newloc, spilling its contents and leaving shards.
 /obj/item/weapon/reagent_containers/food/drinks/clay/proc/shatter(var/newloc, atom/against = null)
 
 	if (!newloc)

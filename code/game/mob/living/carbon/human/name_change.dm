@@ -147,6 +147,7 @@
 	log_admin("[key_name(src)] changed name from [old_name] to [new_name] ([how]).")
 
 // Faction records keyed by account that also show the holder's name.
+/// Records that the account renamed a character from old_name to new_name, with a history line.
 /obj/map_metadata/proc/character_renamed(account, old_name, new_name, faction, line)
 	var/list/S = recruitment_state()
 	if (!islist(S["names"]))
@@ -323,6 +324,7 @@
 	return "<center><b>CHANGE OF NAME</b><hr>Register of [html_encode(faction)]</center><br>The member formerly known as [html_encode(old_name)] is from this day known as [html_encode(new_name)].<br><br>Recorded by [html_encode(clerk)], [faction_seal_date(recruitment_now())]."
 
 // A faction's own list of changes of name, read with its census.
+/// Adds a dated line to the faction's name change history, keeping the latest 40.
 /obj/map_metadata/proc/papers_name_change_log(faction, text)
 	var/list/R = papers_record(faction)
 	if (!islist(R["names"]))
@@ -332,6 +334,7 @@
 	while (L.len > 40)
 		L.Cut(1, 2)
 
+/// Returns the faction's name change history lines.
 /obj/map_metadata/proc/papers_name_change_lines(faction)
 	var/list/R = papers_record(faction)
 	var/list/L = R["names"]

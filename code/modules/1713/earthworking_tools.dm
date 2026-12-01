@@ -40,6 +40,11 @@
 	if (speed)
 		usespeed = speed
 
+// A handle scales the mattock's own family speed, not the shovel's.
+/obj/item/weapon/material/shovel/mattock/apply_handle_speed(multiplier, head_name)
+	var/head_speed = tool_material_speed(/obj/item/weapon/material/shovel/mattock, head_name) || initial(usespeed)
+	usespeed = head_speed * multiplier
+
 // ---- wheelbarrow ----------------------------------------------------------
 
 #define WHEELBARROW_LOADS 6

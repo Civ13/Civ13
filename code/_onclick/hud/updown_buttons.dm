@@ -83,6 +83,7 @@
 // Re-checks when the body moves, turns or changes control, and every few
 // seconds while it stands still (a ladder may have been built meanwhile).
 // The first check runs on the first Life tick.
+/// Updates this up or down button's icon to show whether climbing is offered, skipping unchanged states unless force is set.
 /obj/screen/updown/proc/refresh(force = FALSE)
 	var/mob/living/human/H = parentmob
 	if (!istype(H))

@@ -52,6 +52,7 @@
 		. = TRUE // Do not also dip the lit cigarette and drain the rag's fuel.
 	update_name()
 
+/// Updates the rag's name to show if it is burning or damp.
 /obj/item/weapon/reagent_containers/glass/rag/proc/update_name()
 	if (on_fire)
 		name = "burning [initial(name)]"
@@ -71,6 +72,7 @@
 	if (istype(B))
 		B.update_icon()
 
+/// Empties the rag's contents onto trans_dest or the floor under user.
 /obj/item/weapon/reagent_containers/glass/rag/proc/remove_contents(mob/user, atom/trans_dest = null)
 	if (!trans_dest && !user.loc)
 		return
@@ -89,6 +91,7 @@
 			user.visible_message("<span class='danger'>\The [user] wrings out [src] over [target_text].</span>", "<span class='notice'>You finish to wringing out [src].</span>")
 			update_name()
 
+/// Wipes down A with the rag for user, transferring some of its liquid.
 /obj/item/weapon/reagent_containers/glass/rag/proc/wipe_down(atom/A, mob/user)
 	if (!reagents.total_volume)
 		to_chat(user, "<span class='warning'>The [initial(name)] is dry!</span>")
@@ -169,6 +172,7 @@
 */
 //rag must have a minimum of 2 units welder fuel and at least 80% of the reagents must be welder fuel.
 //maybe generalize flammable reagents someday
+/// Returns TRUE when the rag holds enough fuel or alcohol to be set alight.
 /obj/item/weapon/reagent_containers/glass/rag/proc/can_ignite()
 	var/fuel = reagents.get_reagent_amount("fuel")
 	for (var/datum/reagent/R in reagents.reagent_list)
@@ -177,6 +181,7 @@
 
 	return (fuel >= 2 && fuel >= reagents.total_volume*0.8)
 
+/// Sets the rag on fire if it holds enough fuel.
 /obj/item/weapon/reagent_containers/glass/rag/proc/ignite()
 	if (on_fire)
 		return
@@ -198,6 +203,7 @@
 	update_name()
 	update_icon()
 
+/// Puts out the burning rag and stops it processing.
 /obj/item/weapon/reagent_containers/glass/rag/proc/extinguish()
 	processing_objects -= src
 	set_light(0)

@@ -195,6 +195,7 @@ var/global/list/building_room_of = list()
 			return 0.25
 	return 0
 
+/// Lines this wall with the stack S for user, adding insulation.
 /obj/covers/proc/building_line_wall(obj/item/stack/S, mob/living/user)
 	var/kind = building_lining_kind(S)
 	if (insulation_lining)

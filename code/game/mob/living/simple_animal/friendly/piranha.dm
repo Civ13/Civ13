@@ -71,6 +71,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 		if (T)
 			new /obj/structure/piranha(T)
 
+/// Returns TRUE when the piranha may bite H.
 /obj/structure/piranha/proc/can_bite(mob/living/human/H)
 	if (!istype(H) || H.stat == DEAD)
 		return FALSE
@@ -87,6 +88,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 		return FALSE
 	return TRUE
 
+/// Bites one of H's feet or legs, unless it bit recently.
 /obj/structure/piranha/proc/bite(mob/living/human/H)
 	if (world.time - H.piranha_last_bite < PIRANHA_BITE_DELAY)
 		return
@@ -123,6 +125,7 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 		visible_message("<span class='notice'>The piranhas bite [H]'s [affecting.name]!</span>")
 
 // Keeps biting anyone who stays in the water within a tile of the swarm.
+/// Starts the piranha's feeding loop on nearby humans.
 /obj/structure/piranha/proc/feed()
 	if (feeding)
 		return

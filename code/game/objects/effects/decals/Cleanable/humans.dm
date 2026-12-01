@@ -103,6 +103,7 @@
 	perp.update_inv_shoes(1)
 	amount--
 
+/// Dries the blood, changing its name, description and color.
 /obj/effect/decal/cleanable/blood/proc/dry()
 	name = dryname
 	desc = drydesc
@@ -210,6 +211,7 @@
 	random_icon_states = list("gibmid1", "gibmid2", "gibmid3")
 
 
+/// Sends gibs along one of the given directions, leaving blood splatters.
 /obj/effect/decal/cleanable/blood/gibs/proc/streak(var/list/directions)
 		spawn (0)
 				var/direction = pick(directions)

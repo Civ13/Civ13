@@ -51,6 +51,7 @@
 	if (!empty)
 		stock_combat_kit()
 
+/// Fills the combat first aid kit with its standard medical items.
 /obj/item/weapon/storage/firstaid/combat/proc/stock_combat_kit()
 	new /obj/item/weapon/reagent_containers/syringe/adrenaline(src)
 	new /obj/item/weapon/reagent_containers/syringe/adrenaline(src)

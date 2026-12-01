@@ -257,12 +257,13 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // or a window. For a shut trapdoor (walked across like floor) it says whether
 // a hand opens it. A thumb-turn or latch on M's side and a hidden catch M knows
 // let them through; a seal is broken in passing.
+/// Whether M's path can go through this door: open, or one M could open from their side (route planning).
 /obj/structure/simple_door/proc/door_route_passable(mob/M)
 	if (state || (!density && !is_trapdoor()))
 		return TRUE
 	if (is_window_door())
 		return FALSE
-	if (door_barred() || door_braced_against(M) || cell_sentence_left > 0)
+	if (door_barred() || door_braced_against(M))
 		return FALSE
 	if (door_lock && door_lock.blocks())
 		if (door_lock.kind == LOCK_CATCH)
@@ -273,6 +274,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return !door_locked_against(M)
 
 // The door's own older locks (keypads, keyslots, faction membership), with no side effects.
+/// Whether the door is locked against M. Overridden by key doors.
 /obj/structure/simple_door/proc/door_locked_against(mob/M)
 	return locked
 
@@ -786,9 +788,11 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	var/key_type = /obj/item/weapon/key/warded
 	var/list/refuses = null		// see /datum/lock: methods this lock refuses, for events
 
+/// Returns TRUE when this lock is a combination lock.
 /obj/item/fitted_lock/proc/combination_lock()
 	return lock_kind == LOCK_COMBINATION || lock_kind == LOCK_COMBO_PADLOCK
 
+/// Creates the lock datum for this fitted lock, for user.
 /obj/item/fitted_lock/proc/make_lock(mob/user)
 	var/datum/lock/L = new
 	L.kind = lock_kind
@@ -927,10 +931,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 #define KEY_LABEL_MAX 24
 
 // The name a nickname is added to: the key's own name, kept from before labelling.
+/// Returns the key's name without its label.
 /obj/item/weapon/key/proc/key_unlabelled_name()
 	return key_base_name || name
 
 // Display only: the code, family and lock fit are never touched.
+/// Sets the key's label to label, or clears it when empty.
 /obj/item/weapon/key/proc/set_key_label(label)
 	var/base = key_unlabelled_name()
 	label = sanitizeSafe(label, KEY_LABEL_MAX)
@@ -944,6 +950,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		key_base_name = null
 
 // Write on the key with a pen. Cancel leaves it alone; an empty label clears it.
+/// Lets user write a label on the key with pen P. Returns TRUE when handled.
 /obj/item/weapon/key/proc/label_with_pen(obj/item/weapon/pen/P, mob/user)
 	if (!key_label_reachable(P, user))
 		return TRUE
@@ -958,6 +965,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // The pen is still in hand and the key is on the writer or on the floor beside them,
 // never inside someone else's container.
+/// Returns TRUE when user can reach the key with pen P to label it.
 /obj/item/weapon/key/proc/key_label_reachable(obj/item/weapon/pen/P, mob/user)
 	if (QDELETED(src) || QDELETED(P) || !user || user.incapacitated())
 		return FALSE
@@ -1047,16 +1055,19 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // ---- doors ---------------------------------------------------------------------------
 
+/// Hook when the door opens: a closed seal breaks.
 /obj/structure/simple_door/proc/door_lock_opened()
 	if (door_lock && door_lock.kind == LOCK_SEAL && door_lock.locked)
 		door_lock.locked = FALSE
 		visible_message(SPAN_WARNING("The seal on \the [src] breaks."))
 
+/// Hook when the door shuts: a latch locks itself.
 /obj/structure/simple_door/proc/door_lock_closed()
 	if (door_lock && door_lock.kind == LOCK_LATCH && !door_lock.locked)
 		door_lock.locked = TRUE
 		playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 40)
 
+/// Overlay state for the fitted lock on the shut door, or null.
 /obj/structure/simple_door/proc/door_lock_overlay_state()
 	if (!door_lock || state)
 		return null

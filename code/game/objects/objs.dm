@@ -65,6 +65,7 @@
 		return FALSE
 	return TRUE
 
+/// A matrix turned by x degrees.
 /obj/proc/matrixangle(x)
 	var/matrix/M = matrix()
 	M.Turn(x)
@@ -96,6 +97,7 @@
 		return ..()
 	to_chat(user, SPAN_DANGER("\icon[getFlatIcon(src)]Access Denied!"))
 	return STATUS_CLOSE
+/// Hook to refresh the turf this object stands on. TRUE by default.
 /obj/proc/updateturf()
 	return TRUE
 // for cover floors
@@ -103,6 +105,7 @@
 /mob/proc/CanUseObjTopic()
 	return TRUE
 
+/// Records that user used this object's window.
 /obj/proc/CouldUseTopic(var/mob/user)
 	user.AddTopicPrint(src)
 
@@ -116,15 +119,19 @@
 		target.add_hiddenprint(src)
 
 
+/// Called when user is refused this object's window. Does nothing by default.
 /obj/proc/CouldNotUseTopic(var/mob/user)
 	// Nada
 
+/// Hook called when this item is used on obj O by user. Does nothing by default.
 /obj/item/proc/is_used_on(obj/O, mob/user)
 
+/// Per-tick processing for objects in processing_objects; the default removes the object from the list.
 /obj/proc/process()
 	processing_objects -= src
 	return FALSE
 
+/// Refreshes this object's window for everyone using it nearby, including usr.
 /obj/proc/updateUsrDialog()
 	// Windows drawn by the interface manager refresh themselves; the rest are
 	// redrawn for whoever is still using this object.
@@ -148,6 +155,7 @@
 						attack_hand(usr)*/
 		in_use = is_in_use
 
+/// Refreshes this object's window for everyone still using it nearby.
 /obj/proc/updateDialog()
 	// Check that people are actually using the machine. If not, don't update anymore.
 	if (GLOB.nanomanager)
@@ -166,6 +174,7 @@
 	ui_interact(user)
 	..()
 
+/// Redraws the object's icon. Does nothing by default.
 /obj/proc/update_icon()
 	return
 
@@ -199,17 +208,21 @@
 			client.eye = using_drone.connected_drone
 			client.perspective = EYE_PERSPECTIVE
 
+/// Refreshes the item's dialog for the mob holding it.
 /obj/item/proc/updateSelfDialog()
 	var/mob/M = loc
 	if (istype(M) && M.client && M.using_object == src)
 		attack_self(M)
 
+/// Hides the object (under flooring) or shows it again.
 /obj/proc/hide(var/hide)
 	invisibility = hide ? INVISIBILITY_MAXIMUM : initial(invisibility)
 
+/// Whether the object sits under the floor (level 1).
 /obj/proc/hides_under_flooring()
 	return level == TRUE
 
+/// Called when M says text nearby. Does nothing by default.
 /obj/proc/hear_talk(mob/M as mob, text, verb, datum/language/speaking)
 	//if (talking_atom)
 		//talking_atom.catchMessage(text, M)
@@ -221,12 +234,15 @@
 		*/
 	return
 
+/// Called when M emotes nearby. Does nothing by default.
 /obj/proc/see_emote(mob/M as mob, text, var/emote_type)
 	return
 
+/// Shows a message to the object. Does nothing by default.
 /obj/proc/show_message(msg, type, alt, alt_type)//Message, type of message (1 or 2), alternative message, alt message type (1 or 2)
 	return
 
+/// DAM_EDGE, DAM_SHARP and DAM_LASER flags for damage this object deals.
 /obj/proc/damage_flags()
 	. = 0
 	if(has_edge(src))
@@ -236,6 +252,7 @@
 		if(damtype == BURN)
 			. |= DAM_LASER
 
+/// The object's second use-in-hand action. Does nothing by default.
 /obj/proc/secondary_attack_self(mob/living/human/user)
 	return
 

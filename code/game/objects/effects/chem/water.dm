@@ -11,9 +11,11 @@
 		if (src)
 			qdel(src)
 
+/// Tints the water by its reagents. Call after moving reagents into it.
 /obj/effect/effect/water/proc/set_color() // Call it after you move reagents to it
 	icon += reagents.get_color()
 
+/// Moves the water toward target over step_count steps, waiting delay between them.
 /obj/effect/effect/water/proc/set_up(var/turf/target, var/step_count = 5, var/delay = 5)
 	if (!target)
 		return

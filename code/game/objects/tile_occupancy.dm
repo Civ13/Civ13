@@ -6,6 +6,7 @@
 // A plain floor cover (also the walkable face of a roof) is a subfloor: any
 // other floor can be laid straight over it and takes its place.
 
+/// Returns TRUE when this cover is a low floor cover rather than a wall.
 /obj/covers/proc/is_floor_cover()
 	return !wall && layer < 2.1
 

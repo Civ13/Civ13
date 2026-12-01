@@ -418,7 +418,10 @@
 	else if (href_list["call_proc"])
 		var/datum/D = locate(href_list["call_proc"])
 		if (istype(D) || istype(D, /client)) // can call on clients too, not just datums
-			callproc_targetpicked(1, D)
+			proc_browser_open(D)
+
+	else if (href_list["proc_browser_call"] || href_list["proc_browser_manual"] || href_list["proc_browser_verb"])
+		proc_browser_topic(href_list)
 
 	else if (href_list["mass_call_proc"])
 		var/datum/D = locate(href_list["mass_call_proc"])

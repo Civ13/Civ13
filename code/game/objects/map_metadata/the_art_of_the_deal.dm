@@ -95,10 +95,12 @@
 		map.globalmarketplace += list("green1" = list("Kogama Kraftsmen",null,1,1000+scores["Kogama Krafsmen"],"bank","green1",1))
 		map.globalmarketplace += list("yellow1" = list("Goldstein Solutions",null,1,1000+scores["Goldstein Solutions"],"bank","yellow1",1))
 
+/// Builds the list of delivery locations from all delivery floor turfs.
 /obj/map_metadata/art_of_the_deal/proc/assign_delivery_zones()
 	for(var/turf/floor/delivery/D in turfs)
 		var/list/tlist = list(list(D.name,D.x,D.y,D.get_coded_loc()))
 		delivery_locations += tlist
+/// Sends buy orders by mail from the trading companies to delivery locations.
 /obj/map_metadata/art_of_the_deal/proc/send_buy_orders()
 	for(var/i in list("mail@kogama.ug","mail@rednikov.ug","mail@goldstein.ug","mail@blu.ug"))
 		var/list/tloc = pick(delivery_locations)
@@ -239,6 +241,7 @@
 			spawn_disks(repeat)
 	to_chat(world, "<font size=2 color ='yellow'>New disks have arrived at the vaults!</font>")
 
+/// Restocks the marketplace stocks of trade goods, optionally rescheduling itself when repeat is set.
 /obj/map_metadata/art_of_the_deal/proc/refill_marketplace(repeat = FALSE)
 	if (precursor_stocks.len >= 4)
 		precursor_stocks["galdonium crystals"][1] += 2
@@ -289,6 +292,7 @@
 	if (repeat)
 		spawn(rand(12000,14000))
 			refill_marketplace(repeat)
+/// Announces the score of each faction's safe to the world.
 /obj/map_metadata/art_of_the_deal/proc/score()
 	to_chat(world, "<b><font color='yellow' size=3>Scores:</font></b>")
 	for(var/obj/structure/closet/safe/SF in world)
@@ -417,6 +421,7 @@ var/global/list/police_paper_bins = list()
 	spawn(50)
 		update()
 
+/// Updates the area name text shown on the HUD for the parent mob's current location.
 /obj/screen/areashow_aod/proc/update()
 	if (!parentmob || !src)
 		return

@@ -384,6 +384,7 @@
 	var/hatchet_handle_max
 	var/hatchet_handle_hp
 
+/// Sets up the hatchet's separate head and handle wear values once.
 /obj/item/weapon/material/hatchet/proc/init_hatchet_wear()
 	if (hatchet_head_max)
 		return
@@ -395,6 +396,7 @@
 	hatchet_head_hp = hatchet_head_max * condition
 	hatchet_handle_hp = hatchet_handle_max * condition
 
+/// Updates the hatchet's condition and health from its head and handle wear.
 /obj/item/weapon/material/hatchet/proc/sync_hatchet_wear()
 	tool_head_condition = hatchet_head_hp / hatchet_head_max
 	tool_handle_condition = hatchet_handle_hp / hatchet_handle_max
@@ -412,6 +414,7 @@
 	forged_grade = hatchet_stock_grade
 	sync_hatchet_wear()
 
+/// Returns TRUE when the hatchet head is brittle, as for flint.
 /obj/item/weapon/material/hatchet/proc/hatchet_brittle_head()
 	// Flint tools are brittle without changing the material globally.
 	return material.is_brittle() || material.name == "flint"
@@ -446,6 +449,7 @@
 	break_hatchet(consumed)
 	return TRUE
 
+/// Breaks the hatchet, leaving debris behind unless consumed is set.
 /obj/item/weapon/material/hatchet/proc/break_hatchet(consumed)
 	var/turf/T = get_turf(src)
 	if (!consumed && drops_debris && T)
@@ -470,6 +474,25 @@
 		var/mob/living/M = loc
 		M.drop_from_inventory(src)
 	qdel(src)
+
+// Taken apart at the tool assembly workbench: the head keeps its own wear and
+// stock grade, as when the handle breaks (break_hatchet).
+/obj/item/weapon/material/hatchet/recover_tool_head(atom/T, part_type)
+	if (!component_wear || !material)
+		return ..()
+	init_hatchet_wear()
+	if (hatchet_head_hp <= 0)
+		return null
+	var/obj/item/weapon/material/part/P = new part_type(T, material.name)
+	if (QDELETED(P))
+		return null
+	P.maxhealth = hatchet_head_max
+	P.health = hatchet_head_hp
+	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
+	P.hatchet_stock_grade = hatchet_stock_grade
+	P.forged_grade = hatchet_stock_grade
+	P.update_force()
+	return P
 
 /obj/item/weapon/material/hatchet/wear_fraction()
 	if (!component_wear || !material)
@@ -804,6 +827,7 @@
 			check_dmg()
 			return
 
+/// Repeatedly checks whether the deployed sarissa is still held and damages it as needed.
 /obj/item/weapon/material/spear/sarissa/proc/check_dmg()
 	if (deployed)
 		spawn(3)

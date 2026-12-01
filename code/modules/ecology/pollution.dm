@@ -326,6 +326,7 @@ var/global/pollution_cleaned_total = 0
 /client/proc/pollution_status()
 	set category = "Debug"
 	set name = "Pollution Status"
+	set desc = "Report how many tiles are polluted and the worst level."
 	if (!check_rights(R_DEBUG))
 		return
 	var/heavy = 0
@@ -339,6 +340,7 @@ var/global/pollution_cleaned_total = 0
 /client/proc/set_local_pollution()
 	set category = "Debug"
 	set name = "Set Pollution Here"
+	set desc = "Set pollution around your tile; 0 clears it."
 	if (!check_rights(R_DEBUG))
 		return
 	var/turf/T = get_turf(mob)

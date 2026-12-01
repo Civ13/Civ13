@@ -11,6 +11,7 @@
 		spawn(2000)
 			eruption_check()
 
+/// Schedules the next volcano eruption check after a random delay.
 /obj/map_metadata/nomads/africa/proc/eruption_check()
 	var/delay = rand(33000,40000)
 	if(durable_schedule("nomads_eruption_check", delay)) return
@@ -19,6 +20,7 @@
 			do_eruption()
 		eruption_check()
 
+/// Warns the world and triggers a volcano eruption when eruptions are enabled and enough players are online.
 /obj/map_metadata/nomads/africa/proc/do_eruption()
 	if (eruptions_enabled)
 		if (clients.len>5)

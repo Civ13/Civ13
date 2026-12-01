@@ -60,9 +60,11 @@
 	layer = aloft ? 5 : 3.2
 
 // TRUE when it has the lift to rise now (fuel or gas); otherwise says why.
+/// Returns a message explaining why the balloon cannot lift off, or null. Overridden by subtypes.
 /obj/structure/balloon/proc/lift_problem()
 	return null
 
+/// Hook called once the balloon is aloft. Does nothing by default.
 /obj/structure/balloon/proc/on_aloft()
 	return
 
@@ -111,6 +113,7 @@
 		return
 	to_chat(user, SPAN_NOTICE("Drag yourself onto \the [src] to climb into the basket. From the basket, use it to rise or come down."))
 
+/// Lets the observer climb out of the basket when it is on the ground.
 /obj/structure/balloon/proc/climb_out()
 	if (!observer || aloft)
 		return
@@ -118,6 +121,7 @@
 	let_down_observer()
 	to_chat(H, SPAN_NOTICE("You climb out of the basket."))
 
+/// Removes the observer from the basket and takes back the spyglass.
 /obj/structure/balloon/proc/let_down_observer()
 	take_glass()
 	if (observer)
@@ -126,6 +130,7 @@
 			observer.update_canmove()
 		observer = null
 
+/// Lifts the balloon off the ground for user if nothing prevents it. Returns TRUE on success.
 /obj/structure/balloon/proc/rise(mob/user)
 	if (aloft || rising)
 		return FALSE
@@ -148,6 +153,7 @@
 	on_aloft()
 	return TRUE
 
+/// Brings the balloon down, with a delay for user unless quick is set. Returns TRUE when it landed.
 /obj/structure/balloon/proc/descend(mob/user = null, quick = FALSE)
 	if (!aloft)
 		return FALSE
@@ -162,6 +168,7 @@
 	return TRUE
 
 // The observer's long view from the basket: a spyglass that stays aboard.
+/// Gives the observer a spyglass to look about from the basket.
 /obj/structure/balloon/proc/give_glass()
 	if (!observer || glass)
 		return
@@ -172,6 +179,7 @@
 		qdel(glass)
 		glass = null
 
+/// Takes the spyglass back from the observer and deletes it.
 /obj/structure/balloon/proc/take_glass()
 	if (!glass)
 		return
@@ -227,6 +235,7 @@
 /obj/structure/balloon/hot_air/on_aloft()
 	burn_timer = addtimer(CALLBACK(src, PROC_REF(burn_tick)), BALLOON_BURN_CHECK, TIMER_STOPPABLE)
 
+/// Burns some fuel while aloft and brings the balloon down when it runs out.
 /obj/structure/balloon/hot_air/proc/burn_tick()
 	burn_timer = null
 	if (QDELETED(src) || !aloft)
@@ -281,6 +290,7 @@
 	if (aloft && prob(BALLOON_SHOT_CHANCE))
 		shot_down()
 
+/// Sets the gas balloon on fire and brings it down when it is shot.
 /obj/structure/balloon/gas/proc/shot_down()
 	visible_message(SPAN_DANGER("\The [src] bursts into flame and falls!"))
 	gas = 0

@@ -162,6 +162,7 @@ var/building_compiled_maxz = 0
 /proc/building_upper_z(z)
 	return underground_added(z) ? 0 : multiz_level_above(z)
 
+/// Returns the paired floor cover on the level above this roof, or null.
 /obj/roof/proc/building_floor()
 	if (!building_pair_id || building_floor_z != building_upper_z(z))
 		return null
@@ -169,6 +170,7 @@ var/building_compiled_maxz = 0
 		if (C.building_pair_id == building_pair_id && C.building_roof_z == z && !C.gc_destroyed && !C.gcDestroyed)
 			return C
 
+/// Returns the paired roof on the level below this floor cover, or null.
 /obj/covers/proc/building_roof()
 	if (!building_pair_id || building_roof_z != multiz_level_below(z))
 		return null
@@ -197,6 +199,7 @@ var/building_compiled_maxz = 0
 /turf/floor/dirt/underground/building_foundation()
 	return TRUE
 
+/// Returns TRUE when this cover is a sound stone, metal or concrete floor that can serve as a foundation.
 /obj/covers/proc/building_foundation()
 	if (wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
 		return FALSE
@@ -529,6 +532,7 @@ var/global/building_assume_founded = FALSE
 		material = "Stone"
 		amount = 0
 
+/// Finishes the upper floor by pairing it with a roof below it. Returns TRUE when done or not needed.
 /obj/covers/proc/building_finish_floor()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -549,6 +553,7 @@ var/global/building_assume_founded = FALSE
 	var/obj/roof/R = new /obj/roof/wood(below)
 	return building_link(R, src)
 
+/// Unpairs this roof from its floor above and deletes that floor.
 /obj/roof/proc/building_remove_floor()
 	var/obj/covers/C = building_floor()
 	building_pair_id = null
@@ -556,6 +561,7 @@ var/global/building_assume_founded = FALSE
 	if (C)
 		qdel(C)
 
+/// Unpairs this floor from its roof below and removes that roof.
 /obj/covers/proc/building_remove_roof()
 	if (!building_pair_id)
 		return
@@ -613,6 +619,7 @@ var/global/building_assume_founded = FALSE
 /obj/covers/proc/building_slab_face()
 	return building_pair_id && building_roof()
 
+/// Returns the paired floor when this roof is a slab face, otherwise null.
 /obj/roof/proc/building_slab_face()
 	return building_pair_id && building_floor()
 

@@ -93,6 +93,7 @@
 			return add_product(W, inputp, user)
 
 // A free product row, reusing an emptied one when the stall is full.
+/// Returns TRUE when a new product can be added, either by free space or an emptied slot.
 /obj/structure/vending/sales/proc/product_slot_free()
 	if (product_records.len < max_products)
 		return TRUE
@@ -102,6 +103,7 @@
 	return FALSE
 
 // Lists a new product: the item moves into the stall (a stack becomes a count).
+/// Adds item W to the machine as a product priced at price, for user.
 /obj/structure/vending/sales/proc/add_product(obj/item/W, price, mob/user)
 	if (product_records.len >= max_products)
 		var/datum/data/vending_product/free = null
@@ -151,10 +153,12 @@
 	else
 		to_chat(usr, "You do not have permission to manage this vendor.")
 
+/// Opens the management interface of the sales machine for user.
 /obj/structure/vending/sales/proc/show_management_ui(mob/user)
 	ui_interact(user, "manage")
 
 // The owner's management window: name, prices, stock removal and currency.
+/// Builds and shows the management interface for user, closing it if they may not operate the machine.
 /obj/structure/vending/sales/proc/manage_interact(mob/user, ui_key, datum/nanoui/ui, force_open)
 	if (owner == "Global" || !company_may_operate(user, owner))
 		GLOB.nanomanager.close_user_uis(user, src, ui_key)
@@ -177,6 +181,7 @@
 		ui_key = ui_key, ui = ui, force_open = force_open)
 
 // A press in the management window. A product is its row number in product_records.
+/// Handles a management action with its params from user.
 /obj/structure/vending/sales/proc/manage_act(action, list/params, mob/user)
 	if (isliving(user))
 		if (user.stat || user.restrained())
@@ -415,11 +420,13 @@
 		GLOB.nanomanager.update_uis(src)
 
 
+/// Returns TRUE when user belongs to the owning company and so may not buy from it.
 /obj/structure/vending/sales/proc/company_sales_buyer_disqualified(mob/user)
 	return company_may_operate(user, owner) || find_company_member(user, owner)
 
 // A buyer who pressed Buy before depositing enough finishes the purchase by
 // depositing the rest.
+/// Finishes the pending purchase for user. Returns FALSE when the purchase is no longer valid.
 /obj/structure/vending/sales/proc/finish_pending_purchase(mob/user)
 	if (!currently_vending || pending_buyer != user || !vend_ready)
 		GLOB.nanomanager.update_uis(src)
@@ -437,6 +444,7 @@
 // Charges a buyer for inp of product R from the money already deposited and
 // hands the goods over. Without enough money the purchase waits, and the next
 // deposit from the same buyer completes it.
+/// Completes the sale of product R to user with payment inp, including any tax.
 /obj/structure/vending/sales/proc/complete_purchase(datum/data/vending_product/R, mob/user, inp)
 	var/mob/living/human/H = ishuman(user) ? user : null
 	var/list/civ_entry = null
@@ -745,6 +753,7 @@
 // The owning company's colour; a company missing from the colour list (one
 // dissolved, or not loaded yet) falls back to the global colours instead of
 // a runtime that would leave the stall invisible.
+/// Returns the owner company's colour at index, with black and white as fallbacks.
 /obj/structure/vending/sales/proc/company_color(index)
 	var/list/colors = map && map.custom_company_colors ? map.custom_company_colors[owner] : null
 	if (!islist(colors) || colors.len < index)

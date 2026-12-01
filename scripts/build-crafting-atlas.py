@@ -337,9 +337,14 @@ if assembly:
 bench_path='code/game/objects/structures/blacksmithing/component_workbench.dm'
 bench=uncomment(files.get(bench_path,''))
 if bench:
-    for name,result in re.findall(r'"(Pickaxe|Shovel|Hatchet)"\s*=\s*(/obj/item/weapon/material/\w+)',bench):
-        head={'Pickaxe':'pickaxe','Shovel':'shovel','Hatchet':'axehead/hatchet'}[name]
-        add('Workbench '+name,'Tool assembly',[(f'/obj/item/weapon/material/part/{head}',1),('/obj/item/weapon/material/handle',1)],[(result,1)],bench_path,1,'Tool assembly workbench; usable matching head and handle acquired through native gates; 100 ticks; nearby conscious actor; cancellation retains inputs. Preserves component material, quality and wear. Legacy hand assembly remains available.', 'tool_recipes staged guarded finish_assembly')
+    # Finished tool -> head part, from tool_heads.dm's work_tool_head_parts().
+    head_parts=dict(re.findall(r'^\t\t\t(/obj/item/[\w/]+) = (/obj/item/weapon/material/part/[\w/]+)',uncomment(files.get('code/game/objects/structures/blacksmithing/tool_heads.dm','')),re.M))
+    base_recipes=re.search(r'^/obj/structure/component_workbench/proc/tool_recipes\(\)\n\treturn list\((.*)\)$',bench,re.M)
+    for name,result in re.findall(r'"(\w+)"\s*=\s*(/obj/item/[\w/]+)',base_recipes[1] if base_recipes else ''):
+        if result not in head_parts:
+            issues.append(dict(file=bench_path,line=1,reason='Tool bench recipe has no head part in tool_heads.dm; inspect atlas extraction',raw=name))
+            continue
+        add('Workbench '+name,'Tool assembly',[(head_parts[result],1),('/obj/item/weapon/material/handle',1)],[(result,1)],bench_path,1,'Tool assembly workbench; usable matching head and handle acquired through native gates; 100 ticks; nearby conscious actor; cancellation retains inputs. Preserves component material, quality and wear. A finished tool of the selected kind can be taken apart on the bench to fit a new handle; the head keeps its metal, quality and wear and the old handle is spent. Legacy hand assembly remains available.', 'tool_recipes staged guarded finish_assembly')
 dedicated_path='code/game/objects/structures/blacksmithing/dedicated_workbenches.dm'
 dedicated=uncomment(files.get(dedicated_path,''))
 weapon_recipes=re.search(r'^/obj/structure/component_workbench/weapon/tool_recipes\(\)\n\treturn list\((.*)\)$',dedicated,re.M)

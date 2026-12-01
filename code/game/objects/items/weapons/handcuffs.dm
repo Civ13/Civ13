@@ -34,6 +34,7 @@
 		to_chat(user, "<span class='warning'>\The [C] is already handcuffed!</span>")
 
 
+/// Returns whether user can put handcuffs on target, for example when the target is lying down.
 /obj/item/weapon/handcuffs/proc/can_place(var/mob/target, var/mob/user)
 	if(user == target)
 		return 1
@@ -45,6 +46,7 @@
 				return 1
 	return 0
 
+/// Handcuffs target on behalf of user. Returns FALSE if target is not human.
 /obj/item/weapon/handcuffs/proc/place_handcuffs(var/mob/living/human/target, var/mob/user)
 	playsound(loc, cuff_sound, 30, 1, -2)
 

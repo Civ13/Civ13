@@ -134,12 +134,15 @@ var/global/list/train_raid_loot_pads = list()
 	for (var/id in list("west", "east"))
 		crews[id] = new /datum/train_raid_crew(id, src)
 
+/// Returns the crew datum with the given id, or null.
 /obj/map_metadata/train_raid/proc/crew(id)
 	return istext(id) ? crews[id] : null
 
+/// Returns the crew datum that human H belongs to, or null.
 /obj/map_metadata/train_raid/proc/crew_of(mob/living/human/H)
 	return istype(H) ? crew(H.train_raid_crew) : null
 
+/// Returns the ckey used to track raider H, or null if H is not a human.
 /obj/map_metadata/train_raid/proc/raider_key(mob/living/human/H)
 	if (!istype(H)) return null
 	if (H.client) return H.client.ckey
@@ -147,6 +150,7 @@ var/global/list/train_raid_loot_pads = list()
 	if (H.mind && H.mind.key) return ckey(H.mind.key)
 	return null
 
+/// Returns the time remaining in the round as text.
 /obj/map_metadata/train_raid/proc/remaining_text()
 	var/remaining = max(0, round_deadline - world.time)
 	var/minutes = round(remaining / (1 MINUTE))
@@ -173,6 +177,7 @@ var/global/list/train_raid_loot_pads = list()
 			to_chat(world, SPAN_DANGER("<font size=3>The line collapses in [mark] minute[mark == 1 ? "" : "s"]. Anything still on the Hauler will be lost.</font>"))
 			break
 
+/// Starts the round timer and the crews' play.
 /obj/map_metadata/train_raid/proc/start_round()
 	round_started = world.time
 	round_deadline = world.time + round_duration
@@ -183,6 +188,7 @@ var/global/list/train_raid_loot_pads = list()
 
 // Every raider has lives; a death with lives left and a claimed bed returns
 // them beside that bed, otherwise in their shuttle's bunks.
+/// Handles a raider H dying, updating their crew's records.
 /obj/map_metadata/train_raid/proc/raider_died(mob/living/human/H)
 	var/datum/train_raid_crew/C = crew_of(H)
 	var/key = raider_key(H)
@@ -198,6 +204,7 @@ var/global/list/train_raid_loot_pads = list()
 
 // Called from the job's equip: binds the body to its crew and points the
 // spawn at the claimed bed when the raider still has lives.
+/// Registers human H as a member of the crew with crew_id. Returns TRUE on success.
 /obj/map_metadata/train_raid/proc/register(mob/living/human/H, crew_id)
 	var/datum/train_raid_crew/C = crew(crew_id)
 	if (!C) return FALSE
@@ -215,10 +222,12 @@ var/global/list/train_raid_loot_pads = list()
 	to_chat(H, "You are a raider of the [C.title] shuttle. Lives left: [C.lives_of(key)]. [C.status_text()]")
 	return TRUE
 
+/// Returns TRUE when atom A is inside the hauler or station area.
 /obj/map_metadata/train_raid/proc/on_hauler(atom/A)
 	var/area/AR = get_area(A)
 	return istype(AR, /area/train_raid/hauler) || istype(AR, /area/train_raid/station)
 
+/// Returns the total loot value of atom A and its contents, searching to the given depth.
 /obj/map_metadata/train_raid/proc/value_of(atom/A, depth = 0)
 	var/total = 0
 	if (istype(A, /obj/item))
@@ -230,6 +239,7 @@ var/global/list/train_raid_loot_pads = list()
 			total += value_of(AM, depth + 1)
 	return total
 
+/// Ends the round and works out the results for each crew.
 /obj/map_metadata/train_raid/proc/collapse()
 	if (game_over) return
 	game_over = TRUE
@@ -641,6 +651,7 @@ var/global/list/train_raid_loot_pads = list()
 	train_raid_bridges -= src
 	return ..()
 
+/// Extends or retracts the bridge according to out.
 /obj/structure/train_raid_bridge/proc/set_extended(out)
 	if (extended == out) return
 	extended = out
@@ -744,6 +755,7 @@ var/global/list/train_raid_loot_pads = list()
 	..(newloc, "steel")
 	name = initial(name)
 
+/// Returns TRUE when user is a member of the crew this door belongs to.
 /obj/structure/simple_door/train_raid_crew/proc/crew_member(mob/user)
 	var/mob/living/human/H = user
 	return istype(H) && H.train_raid_crew == crew
@@ -838,6 +850,7 @@ var/global/list/train_raid_loot_pads = list()
 	train_raid_loot_pads -= src
 	return ..()
 
+/// Returns the list of loot spawner types this loot marker can roll for its tier.
 /obj/effect/train_raid_loot/proc/tables()
 	switch (tier)
 		if (1) return list(null, null, /obj/effect/spawner/lootdrop/melee, /obj/effect/spawner/lootdrop/accessories, /obj/random/medical/bandage, /obj/random/melee, /obj/item/train_raid_fuel)
@@ -846,6 +859,7 @@ var/global/list/train_raid_loot_pads = list()
 		if (4) return list(null, /obj/effect/spawner/lootdrop/guns, /obj/effect/spawner/lootdrop/armor, /obj/effect/spawner/lootdrop/explosives, /obj/random/gun/western_random, /obj/random/accessories, /obj/item/train_raid_balloon, /obj/item/train_raid_pass/locomotive)
 	return list(/obj/effect/spawner/lootdrop/guns, /obj/effect/spawner/lootdrop/armor, /obj/effect/spawner/lootdrop/explosives, /obj/random/gun/ak_modern, /obj/random/magazine/western_random, /obj/item/train_raid_balloon, /obj/item/train_raid_balloon)
 
+/// Rolls and spawns this marker's loot once. Returns FALSE if already rolled or not on a turf.
 /obj/effect/train_raid_loot/proc/roll_loot()
 	if (rolled || !isturf(loc)) return FALSE
 	rolled = TRUE

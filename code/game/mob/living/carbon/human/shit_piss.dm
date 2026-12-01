@@ -172,6 +172,7 @@
 	..()
 	update_manure_ground_age(world.time)
 
+/// Updates how long this manure has lain on the ground, ignoring time spent in storage.
 /obj/item/weapon/reagent_containers/food/snacks/poo/animal/proc/update_manure_ground_age(now)
 	if (restoring)
 		return

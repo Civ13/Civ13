@@ -47,7 +47,7 @@ var/global/list/diet_group_sources = list(
 	"carbohydrate" = "bread, grain, potatoes, corn or honey",
 	"protein" = "meat, eggs, beans or mushrooms",
 	"fat" = "meat, eggs, cheese, coconut or cooking oil",
-	"vitamins" = "vegetables, fruit, berries, turnips or mushrooms")
+	"vitamins" = "vegetables, fruit, berries, turnips, mushrooms or pine bark tea")
 
 // Flavour descriptors carried in nutriment data (ingredient lineage) to nutrient shares.
 var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()

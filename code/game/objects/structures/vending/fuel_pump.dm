@@ -62,6 +62,7 @@
 	..()
 	set_premade_fuel("diesel")
 
+/// Sets the premade pump's fuel type to new_fuel and refreshes its name and description.
 /obj/structure/fuelpump/premade/proc/set_premade_fuel(new_fuel)
 	fueltype = new_fuel
 	name = "[brand] [fueltype] pump"
@@ -92,12 +93,14 @@
 /obj/structure/fuelpump/star
 	icon_state = "oilpump1"
 
+/// Updates the pump's description with its fuel amount and price.
 /obj/structure/fuelpump/proc/updatedesc()
 	if (map.ID == MAP_THE_ART_OF_THE_DEAL)
 		desc = "This pump has [vol] units of [fueltype] available. Price: [price/4] dollars per unit."
 	else
 		desc = "This pump has [vol] units of [fueltype] available. Price: [price] silver coins per unit. Copper and Gold accepted too."
 
+/// Adds the custom colour overlay to the pump.
 /obj/structure/fuelpump/proc/do_color()
 	if (customcolor)
 		var/image/colorov = image("icon" = icon, "icon_state" = "[icon_state]mask")
@@ -197,10 +200,12 @@
 		to_chat(user, "<span class = 'notice'>You are not part of [owner]!</span>")
 		return
 
+/// Opens the pump's management interface for user.
 /obj/structure/fuelpump/proc/show_manage_ui(mob/user)
 	ui_interact(user, "manage")
 
 // The fuels a pump can be set to sell.
+/// Returns the list of fuel types the pump can be set to.
 /obj/structure/fuelpump/proc/fuel_choices()
 	return list("gasoline", "diesel", "biodiesel", "pethanol", "petroleum")
 
@@ -224,6 +229,7 @@
 	fuel = fuel_type
 	units = payment_count * payment_value / unit_price
 
+/// Shows user a purchase quote for the money stack they are holding.
 /obj/structure/fuelpump/proc/show_purchase_quote(mob/living/human/user, obj/item/stack/money/money)
 	if (!istype(user) || user.stat || QDELETED(money) || money.loc != user || !user.item_is_in_hands(money))
 		return
@@ -241,6 +247,7 @@
 		return
 	ui_interact(user, "buy", quote = quote)
 
+/// Completes the fuel purchase described by quote for user.
 /obj/structure/fuelpump/proc/complete_purchase(mob/living/human/user, datum/topic_state/default/fuel_pump_purchase/quote)
 	if (!istype(quote) || quote.buyer != user)
 		return
@@ -308,6 +315,7 @@
 			return
 	open_panel(user, name, 400, height, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = quote)
 
+/// Sets the pump's price to custp, clamped to the allowed range, on behalf of user.
 /obj/structure/fuelpump/proc/update_management_price(mob/user, custp)
 	if (!isnum(custp))
 		return

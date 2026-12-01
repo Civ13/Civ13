@@ -130,6 +130,13 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 	"Hatchet Head" = list("Hatchet Head","axes",0,8,3,3,3,0,/obj/item/weapon/material/part/axehead/hatchet),
 	"Throwing Axe Head" = list("Throwing Axe Head","axes",0,8,3,3,3,0,/obj/item/weapon/material/part/axehead/throwing),
 	"Battle Axe Head" = list("Battle Axe Head","axes",0,3,8,8,8,0,/obj/item/weapon/material/part/axehead/battleaxe),
+//TOOL HEADS (tool_heads.dm): fitted to a handle by hand or at a tool assembly workbench
+	"Hoe Blade" = list("Hoe Blade","tool heads",0,8,2,2,2,0,/obj/item/weapon/material/part/hoe),
+	"Sickle Blade" = list("Sickle Blade","tool heads",0,8,2,2,2,0,/obj/item/weapon/material/part/sickle),
+	"Scythe Blade" = list("Scythe Blade","tool heads",0,8,3,3,0,0,/obj/item/weapon/material/part/scythe),
+	"Mattock Head" = list("Mattock Head","tool heads",0,8,3,3,3,0,/obj/item/weapon/material/part/mattock),
+	"Pitchfork Head" = list("Pitchfork Head","tool heads",0,8,3,3,0,0,/obj/item/weapon/material/part/pitchfork),
+	"Hammer Head" = list("Hammer Head","tool heads",0,8,2,2,2,0,/obj/item/weapon/material/part/hammer),
 
 	"Bolo Machete" = list("Bolo Machete","machetes",4,5,12,12,0,0,/obj/item/weapon/material/sword/bolo),
 	"Reproduction Bolo Machete" = list("Reproduction Bolo Machete","machetes",6,8,16,16,0,0,/obj/item/weapon/material/sword/bolo), //price inflated +4 out of era
@@ -428,4 +435,4 @@ var/global/list/anvil_mold_costs = anvil_mold_costs_table()
 	if (!(row && row[2] == category && map.ordinal_age >= row[3] && recipe_age_allowed(row[4]) && cost > 0))
 		return FALSE
 	// A machine part is only offered in a metal that can do its job.
-	return !material || !machine_part_refusal(row[9], material, cast)
+	return !material || (!machine_part_refusal(row[9], material, cast) && !tool_head_refusal(row[9], material))

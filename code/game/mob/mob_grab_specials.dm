@@ -1,4 +1,5 @@
 
+/// Lets user inspect the bodypart of H at target_zone.
 /obj/item/weapon/grab/proc/inspect_organ(mob/living/human/H, mob/user, var/target_zone)
 
 	var/obj/item/organ/external/E = H.get_organ(target_zone)
@@ -41,6 +42,7 @@
 		if (!bad)
 			to_chat(user, SPAN_NOTICE("[H]'s skin is normal."))
 
+/// Attempts a joint lock on the target's limb at target_zone. Needs an aggressive grab.
 /obj/item/weapon/grab/proc/jointlock(mob/living/human/target, mob/attacker, var/target_zone)
 	if (state < GRAB_AGGRESSIVE)
 		to_chat(attacker, SPAN_WARNING("You require a better grab to do this."))
@@ -56,6 +58,7 @@
 		to_chat(target, SPAN_DANGER("You feel extreme pain!"))
 		affecting.adjustHalLoss(Clamp(0, 60-affecting.halloss, 30)) //up to 60 halloss
 
+/// Attacks the target's eyes with the attacker's unarmed attack.
 /obj/item/weapon/grab/proc/attack_eye(mob/living/human/target, mob/living/human/attacker)
 	if (!istype(attacker))
 		return
@@ -81,6 +84,7 @@
 
 	attack.handle_eye_attack(attacker, target)
 
+/// Headbutts the target, hurting both. Does nothing when the target is on the ground.
 /obj/item/weapon/grab/proc/headbut(mob/living/human/target, mob/living/human/attacker)
 	if (!istype(attacker))
 		return
@@ -111,6 +115,7 @@
 	qdel(src)
 	return
 
+/// Tries to dislocate the target's joint at target_zone. Needs a neck grab.
 /obj/item/weapon/grab/proc/dislocate(mob/living/human/target, mob/living/attacker, var/target_zone)
 	if (state < GRAB_NECK)
 		to_chat(attacker, SPAN_WARNING("You require a better grab to do this."))
@@ -119,6 +124,7 @@
 		playsound(loc, 'sound/weapons/thudswoosh.ogg', 50, TRUE, -1)
 		return
 
+/// Starts pinning the target to the ground. Needs an aggressive grab.
 /obj/item/weapon/grab/proc/pin_down(mob/target, mob/attacker)
 	if (state < GRAB_AGGRESSIVE)
 		to_chat(attacker, SPAN_WARNING("You require a better grab to do this."))
@@ -132,6 +138,7 @@
 		attacker.visible_message("<span class='danger'>[attacker] forces [target] to the ground!</span>")
 		apply_pinning(target, attacker)
 
+/// Applies the pin by weakening the target and laying them down.
 /obj/item/weapon/grab/proc/apply_pinning(mob/target, mob/attacker)
 	force_down = TRUE
 	target.Weaken(20)
@@ -140,6 +147,7 @@
 	attacker.set_dir(EAST) //face the victim
 	target.set_dir(SOUTH) //face up
 
+/// Lets a gluttonous user swallow the target if it is small enough.
 /obj/item/weapon/grab/proc/devour(mob/target, mob/user)
 	var/can_eat
 

@@ -429,6 +429,7 @@
 	hold.max_storage_space = 50
 	hold.can_hold = list(/obj/item/weapon/visa)
 
+/// Sets the passport's faction, name and description from its owner.
 /obj/item/clothing/accessory/storage/passport/proc/own()
 	spawn(5)
 		if (owner)
@@ -497,6 +498,7 @@
 						return
 	else
 		..()
+/// Deletes the visa once its duration has passed.
 /obj/item/weapon/visa/proc/do_duration()
 	spawn(duration*600)
 		qdel(src)

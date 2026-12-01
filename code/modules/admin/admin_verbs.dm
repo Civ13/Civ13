@@ -69,6 +69,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 	/client/proc/cmd_admin_karma,	//a player's hidden karma: standing, who rated them, void and bar (code/modules/karma)
 	/client/proc/accolades_admin,	//see, grant or remove a player's lifetime accolades (code/modules/accolades)
 	/client/proc/province_blocs_admin,	//mark blocs, freeze claims, release provinces (code/modules/provinces/province_blocs.dm)
+	/client/proc/courts_admin,	//faction courts: law allowances and requests (code/modules/admin/courts_admin.dm)
 	/client/proc/cmd_admin_divine_patron,	//speak as a god: initiate followers, teach invocations, answer prayers,
 	/client/proc/divine_sight,			//observe as a god: prayers, followers and bound spirits in one panel,
 	/client/proc/cmd_admin_lift_sleep_protection,	//remove a logged-off sleeper's protection on request (persistence/offline_sleep_protection.dm),
@@ -244,6 +245,8 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/reload_bans,
 //	/client/proc/start_forcelife,
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
+	/client/proc/proc_browser_debug_menu,
 	/client/proc/jumptocoord,
 	/client/proc/dsay,
 	/client/proc/change_time_of_day,
@@ -268,6 +271,7 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 
 var/list/admin_verbs_paranoid_debug = list(
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
 	/client/proc/debug_controller
 	)
 
@@ -326,6 +330,8 @@ var/list/admin_verbs_hideable = admin_verbs_hideable_table()
 	/datum/admins/proc/adjump,
 	/client/proc/cmd_admin_list_open_jobs,
 	/client/proc/callproc_target,
+	/client/proc/proc_browser_global,
+	/client/proc/proc_browser_debug_menu,
 	/client/proc/Debug2,
 	/client/proc/reload_admins,
 	/client/proc/debug_controller,
@@ -1138,6 +1144,7 @@ var/global/list/global_colour_matrix = null
 /client/proc/gc_deletion_costs()
 	set category = "Debug"
 	set name = "GC Deletion Costs"
+	set desc = "Table of time spent deleting objects, by type."
 	if (!check_rights(R_DEBUG) || !processes.garbage)
 		return
 	var/list/snapshot = processes.garbage.profile_snapshot()
@@ -1197,6 +1204,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/toggle_gc_helper()
 	set category = "Debug"
 	set name = "Toggle GC Helper"
+	set desc = "Turn the background GC helper on or off."
 	if (!check_rights(R_DEBUG))	return
 
 	message_admins("[key_name(src)] toggled the GC helper [gc_helper_on ? "OFF" : "ON"].", key_name(src))
@@ -1209,6 +1217,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/run_gc_helper()
 	set category = "Debug"
 	set name = "Run GC Helper"
+	set desc = "Run the GC helper once now."
 	if (!check_rights(R_DEBUG))	return
 
 	gc_helper()
@@ -1216,6 +1225,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/check_null_atoms()
 	set category = "Debug"
 	set name = "Check null Atoms"
+	set desc = "Find deletable atoms sitting at a null location and offer to remove them."
 	if (!check_rights(R_DEBUG))	return
 
 	var/list/result = check_null_atoms_proc()

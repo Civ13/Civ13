@@ -343,13 +343,16 @@ var/global/list/specialist_trader_sell_floor = null
 		names += specialist_trader_coin_name(path)
 	return "[english_list(names, and_text = " or ")] coins"
 
+/// Returns the trader datum for this post, or null if it has none.
 /obj/structure/specialist_trader/proc/trader()
 	return trader_id ? specialist_trader_get(trader_id) : null
 
+/// Returns TRUE when H is conscious, unrestrained and next to the trader.
 /obj/structure/specialist_trader/proc/can_deal(mob/living/human/H)
 	return istype(H) && H.stat == CONSCIOUS && !H.restrained() && Adjacent(H)
 
 // FALSE, with a note to the player, while outside dealers are off.
+/// Returns TRUE when the trading post is open, otherwise tells H it is closed.
 /obj/structure/specialist_trader/proc/open_for_trade(mob/living/human/H)
 	if (npc_traders_enabled)
 		return TRUE
@@ -364,6 +367,7 @@ var/global/list/specialist_trader_sell_floor = null
 		return
 	show_stock(H)
 
+/// Opens the trader's stock list for H.
 /obj/structure/specialist_trader/proc/show_stock(mob/living/human/H)
 	if (trader() && can_deal(H))
 		ui_interact(H)
@@ -428,6 +432,7 @@ var/global/list/specialist_trader_sell_floor = null
 	busy = FALSE
 	return TRUE
 
+/// Sells the catalogue entry at index to H, checking any quoted_price. Returns TRUE on success.
 /obj/structure/specialist_trader/proc/buy(mob/living/human/H, index, quoted_price = null)
 	if (!open_for_trade(H))
 		return FALSE
@@ -518,6 +523,7 @@ var/global/list/specialist_trader_sell_floor = null
 		sell(H, W)
 	busy = FALSE
 
+/// Buys item I from H at the trader's offer, asking for confirmation if confirm is set. Returns TRUE on success.
 /obj/structure/specialist_trader/proc/sell(mob/living/human/H, obj/item/I, confirm = TRUE)
 	if (!open_for_trade(H))
 		return FALSE
@@ -550,6 +556,7 @@ var/global/list/specialist_trader_sell_floor = null
 	return TRUE
 
 // The jeweller changes coins into another kind, keeping a twentieth.
+/// Exchanges the coin stack M held by H for another coin type, optionally the given target.
 /obj/structure/specialist_trader/proc/change_coins(mob/living/human/H, obj/item/stack/money/M, target = null)
 	if (!open_for_trade(H))
 		return FALSE

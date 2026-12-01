@@ -66,6 +66,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Returns the normalized state root. Malformed parts (from a damaged or
 // hand-edited save) are dropped, never trusted; a missing root starts empty.
+/// Returns the saved recruitment state, creating or repairing it as needed.
 /obj/map_metadata/proc/recruitment_state()
 	var/list/S = faction_recruitment
 	if (!islist(S) || S["schema"] != RECRUITMENT_SCHEMA)
@@ -105,6 +106,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	return islist(A["results"])
 
 // Drop anything malformed. Called after a load and before any use.
+/// Removes malformed recruitment policies and applications and returns the state.
 /obj/map_metadata/proc/recruitment_normalize()
 	var/list/S = recruitment_state()
 	var/list/policies = S["policies"]
@@ -123,6 +125,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	faction_roster_normalize()
 	return S
 
+/// Adds a line of text to a faction's recruitment audit log.
 /obj/map_metadata/proc/recruitment_audit(faction, text, account = "")
 	var/list/S = recruitment_state()
 	var/list/audit = S["audit"]
@@ -137,6 +140,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // A faction a station may recruit for: player-founded on a map that allows
 // them, and still in existence (some member alive).
+/// Returns TRUE when faction is a player faction that can recruit on this map.
 /obj/map_metadata/proc/recruitment_supported(faction)
 	if (!istext(faction) || faction == "none" || !allows_custom_factions())
 		return FALSE
@@ -144,6 +148,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 		return FALSE
 	return faction_is_extant(faction)
 
+/// Returns the faction's recruitment policy, or null when it has none.
 /obj/map_metadata/proc/recruitment_policy(faction)
 	var/list/S = recruitment_state()
 	var/list/policies = S["policies"]
@@ -152,6 +157,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // First designated station: manual approval, no rules, closed to non-matches
 // only by choice. A missing policy means no station recruitment at all.
+/// Returns the faction's recruitment policy, creating a default one when needed.
 /obj/map_metadata/proc/recruitment_ensure_policy(faction)
 	var/list/P = recruitment_policy(faction)
 	if (P)
@@ -167,6 +173,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 // changes: any of mode, open, language, skills (skill = level), nonmatch.
 // Invalid values are refused as a whole; nothing is half-applied. Returns
 // null on success, otherwise a reason.
+/// Applies changes to a faction's recruitment policy on behalf of leader H. Returns an error text, or null on success.
 /obj/map_metadata/proc/recruitment_set_policy(mob/living/human/H, faction, list/changes)
 	if (!is_faction_leader(H, faction) || H.stat == DEAD)
 		return "Only your faction's leader can change recruitment rules."
@@ -317,6 +324,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Mandatory checks at submission and at enrollment. A faction rule can never
 // bypass them. Returns null when they pass, otherwise a reason.
+/// Returns a message explaining why H cannot apply to faction, or null when they may.
 /obj/map_metadata/proc/recruitment_mandatory_block(mob/living/human/H, faction)
 	if (!istype(H) || H.stat == DEAD)
 		return "Only the living can join a faction."
@@ -335,6 +343,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // --- Applications --------------------------------------------------------
 
+/// Returns the application with the given id, or null when missing or invalid.
 /obj/map_metadata/proc/recruitment_app(id)
 	var/list/S = recruitment_state()
 	var/list/apps = S["applications"]
@@ -344,6 +353,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 /proc/recruitment_active_status(status)
 	return status == RECRUIT_PENDING || status == RECRUIT_APPROVED
 
+/// Sets the status of application A, with an optional reason, and stamps the change time.
 /obj/map_metadata/proc/recruitment_set_status(list/A, status, reason = null)
 	A["status"] = status
 	A["changed"] = recruitment_now()
@@ -353,6 +363,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Expire overdue records, end offers from disbanded factions and prune old
 // terminal records. Bounded by the queue.
+/// Expires old applications and invalidates those of disbanded factions.
 /obj/map_metadata/proc/recruitment_expire()
 	var/list/S = recruitment_normalize()
 	recruitment_invalidate_disbanded()
@@ -367,6 +378,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			apps -= id
 
 // This character's active application to faction, if any.
+/// Returns H's active application to faction, or null.
 /obj/map_metadata/proc/recruitment_active_for(mob/living/human/H, faction)
 	var/list/S = recruitment_state()
 	var/list/apps = S["applications"]
@@ -378,6 +390,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Last retained terminal outcome for this account's current character life.
 // Chat delivery does not make the record unavailable at a station.
+/// Returns H's most recent finished application to faction, or null.
 /obj/map_metadata/proc/recruitment_outcome_for(mob/living/human/H, faction)
 	var/list/S = recruitment_state()
 	var/list/apps = S["applications"]
@@ -391,6 +404,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			latest = A
 	return latest
 
+/// Returns the faction's applications, optionally only those whose status is in statuses.
 /obj/map_metadata/proc/recruitment_queue(faction, statuses = null)
 	var/list/result = list()
 	var/list/S = recruitment_state()
@@ -403,6 +417,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Submit at a station. Returns list("result" = ..., "text" = ..., "id" = ...).
 // result is one of: "joined", "pending", "existing", "refused".
+/// Submits an application from H to faction with an intro. Returns a result list with its outcome text.
 /obj/map_metadata/proc/recruitment_submit(mob/living/human/H, faction, intro = "")
 	recruitment_expire()
 	var/blocked = recruitment_mandatory_block(H, faction)
@@ -453,6 +468,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Approve, reject or revoke. reviewer must be able to recruit for the
 // application's faction now. Returns null on success, otherwise a reason.
+/// Records reviewer R's decision on an application. Returns an error text, or null on success.
 /obj/map_metadata/proc/recruitment_decide(mob/living/human/R, id, decision, reason = "")
 	recruitment_expire()
 	var/list/A = recruitment_app(id)
@@ -491,6 +507,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	recruitment_notify_applicant(A)
 	return null
 
+/// Withdraws H's own application. Returns an error text, or null on success.
 /obj/map_metadata/proc/recruitment_withdraw(mob/living/human/H, id)
 	var/list/A = recruitment_app(id)
 	if (!A || !recruitment_identity_matches(H, A))
@@ -504,6 +521,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // Join on an approved offer. Every condition is checked again now, and the
 // membership change and the record change happen together.
+/// Lets H accept an approved offer and join the faction. Returns an error text, or null on success.
 /obj/map_metadata/proc/recruitment_confirm(mob/living/human/H, id)
 	recruitment_expire()
 	var/list/A = recruitment_app(id)
@@ -535,6 +553,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	return null
 
 // Joining any faction ends this character's other applications.
+/// Closes H's other active applications after they enroll in faction.
 /obj/map_metadata/proc/recruitment_after_enrollment(mob/living/human/H, faction)
 	var/list/S = recruitment_state()
 	var/list/apps = S["applications"]
@@ -546,6 +565,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // --- Lifecycle -----------------------------------------------------------
 
+/// Renames a faction in the recruitment policies, audit log, roster and applications.
 /obj/map_metadata/proc/recruitment_rename_faction(old_name, new_name)
 	var/list/S = recruitment_state()
 	faction_rename_assoc_key(S["policies"], old_name, new_name)
@@ -559,6 +579,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			A["faction"] = new_name
 
 // A faction with nobody left alive is disbanded: its open offers end.
+/// Invalidates active applications to factions that no longer exist.
 /obj/map_metadata/proc/recruitment_invalidate_disbanded()
 	var/list/S = recruitment_state()
 	var/list/apps = S["applications"]
@@ -575,11 +596,13 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // --- Notifications -------------------------------------------------------
 
+/// Sends message to every online member who can review recruits for faction.
 /obj/map_metadata/proc/recruitment_notify_reviewers(faction, message)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.client && can_recruit_for_faction(H, faction))
 			to_chat(H, message)
 
+/// Tells the online applicant of application A about its decision.
 /obj/map_metadata/proc/recruitment_notify_applicant(list/A)
 	for (var/mob/living/human/H in human_mob_list)
 		if (H.client && recruitment_identity_matches(H, A))

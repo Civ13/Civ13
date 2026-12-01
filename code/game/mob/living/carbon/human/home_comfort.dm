@@ -145,6 +145,7 @@ var/list/home_comfort_categories = list(
 	return list("turfs" = turfs, "walls" = walls)
 
 // Whether a wall face has been finished (whitewashed, plastered, painted).
+/// Returns TRUE when this cover counts as a finished home piece. Returns FALSE by default.
 /obj/covers/proc/home_finished()
 	return FALSE
 

@@ -92,6 +92,7 @@ AWARDS:
 				return TRUE
 	return FALSE
 
+/// Writes the recorded awards to the awards file.
 /obj/map_metadata/proc/save_awards()
 	var/F = file("SQL/awards.txt")
 	if (!awards.len)
@@ -103,6 +104,7 @@ AWARDS:
 			world << SPAN_NOTICE("<font size=2>[awards[i][2]] ([awards[i][1]]) has received a <b>[awards[i][3]]</b></font>!")
 	return TRUE
 
+/// Records an award of awardtype for the character charname of _ckey in faction on this map.
 /obj/map_metadata/proc/give_award(var/_ckey, var/charname, var/awardtype, var/faction, var/mob/living/human/L = null)
 	//ckey,charname,award,faction,map,date
 	var/parsed_title = splittext(title, " (")
@@ -157,6 +159,7 @@ AWARDS:
 					L.update_inv_w_uniform()
 	return
 
+/// Removes a recorded award of awardtype for the character charname of _ckey.
 /obj/map_metadata/proc/remove_award(var/_ckey, var/charname, var/awardtype)
 	for (var/i=1, i<=awards.len, i++)
 		if (awards[i][1] == _ckey && awards[i][2] == charname && awards[i][3] == awardtype)

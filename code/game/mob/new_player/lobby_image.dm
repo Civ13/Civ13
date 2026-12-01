@@ -18,6 +18,7 @@
 		if (map && map.ID == MAP_BATTLEROYALE_MODERN)
 			update_icon_proc()
 
+/// Returns the lobby picture of the current map, or an empty string.
 /obj/screen/lobby_image/proc/lobby_picture()
 	return map ? map.lobby_icon : ""
 
@@ -70,6 +71,7 @@
 	if (map && map.ID == MAP_LIGHTS_OUT)
 		icon = 'icons/lobby/lights_out.dmi'
 		icon_state = "lights_out"
+/// Refreshes the icon periodically, rescheduling itself every 10 seconds.
 /obj/screen/lobby_image/proc/update_icon_proc()
 	spawn(100)
 		update_icon()

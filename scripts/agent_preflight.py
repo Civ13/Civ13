@@ -122,6 +122,11 @@ def generated(args):
         else:
             print('docs/crafting-recipe-audit-index.json: STALE (rerun with --write)')
             status = 1
+    # The admin proc browser's description index follows the source doc comments.
+    command = [sys.executable, '-B', 'scripts/build_proc_index.py']
+    result = subprocess.run(command + ([] if args.write else ['--check']), cwd=ROOT, capture_output=True, text=True)
+    print(result.stdout.strip() or result.stderr.strip())
+    status = status or result.returncode
     # The CI digest must watch every pull_request workflow (docs/agent-ci-digest.md).
     command = [sys.executable, '-B', 'scripts/ci_digest.py', 'sync-workflows'] + (['--write'] if args.write else [])
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -324,7 +329,7 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('pins', help='List tests/manifests that reference changed files')
     p.add_argument('paths', nargs='*')
-    p = sub.add_parser('generated', help='Check generated crafting files')
+    p = sub.add_parser('generated', help='Check generated crafting files and the proc browser index')
     p.add_argument('--write', action='store_true')
     p = sub.add_parser('suites', help='Run offline CI suites exactly as CI does')
     p.add_argument('--affected', action='store_true', help='Only suites CI maps to the changed files')

@@ -118,16 +118,17 @@ var/list/component_errors = list()
 	for (var/obj/item/weapon/material/pickaxe/P in T)
 		if (P.tool_handle_material == "woodplank")
 			interaction = P
-	component_check(interaction && interaction.usespeed == 2.5 && !B.loc && !A.loc, "attackby did not assemble plank-handled tool")
+	component_check(interaction && abs(interaction.usespeed - 2.7) < 0.001 && !B.loc && !A.loc, "attackby did not assemble plank-handled tool")
 	A = new(T, "iron")
 	B = component_handle(H, "iron")
 	var/obj/item/weapon/material/pickaxe/heavy = A.assemble_work_tool(B, H)
-	component_check(heavy.usespeed < 2 && heavy.maxhealth == round(25 * 1.5), "reinforced handle tradeoff missing")
+	component_check(heavy.usespeed == 2 && heavy.maxhealth == round(25 * 1.5), "reinforced handle tradeoff missing")
 	run_workbench_checks(H, T)
 	run_armor_checks(H, T)
 	run_dedicated_checks(H, T)
 	run_toolsmith_checks(H, T)
 	run_foundry_checks(H, T)
+	run_tool_head_checks(H, T)
 	var/report = "Production assembly, rejection, bounds, condition, provenance and native save/load checks\n"
 	for (var/error in component_errors)
 		report += "FAIL: [error]\n"
@@ -138,3 +139,4 @@ var/list/component_errors = list()
 #include "workbench.dm"
 #include "armor.dm"
 #include "dedicated.dm"
+#include "tool_heads.dm"

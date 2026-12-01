@@ -38,6 +38,7 @@
 	icon_state = "orange"
 	var/obj/item/weapon/handcuffs/chained = null
 
+/// Chains the shoes together with handcuffs held by user.
 /obj/item/clothing/shoes/color/orange/proc/attach_cuffs(var/obj/item/weapon/handcuffs/cuffs, mob/user as mob)
 	if (chained) return
 
@@ -47,6 +48,7 @@
 	slowdown = 15
 	icon_state = "orange1"
 
+/// Removes the chaining handcuffs from the shoes and hands them to user.
 /obj/item/clothing/shoes/color/orange/proc/remove_cuffs(mob/user as mob)
 	if (!chained) return
 

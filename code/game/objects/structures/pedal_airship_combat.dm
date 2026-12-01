@@ -24,13 +24,16 @@
 	var/bag_holes = 0
 
 // Share of its full lift the holed bag still gives.
+/// Returns the fraction of full lift the gas bag still provides after holes.
 /obj/structure/vehicle/bicycle/airship/proc/bag_lift()
 	return max(0, 1 - bag_holes * PEDAL_AIRSHIP_HOLE_LIFT)
 
+/// Returns TRUE when the gas bag has too many holes to stay aloft.
 /obj/structure/vehicle/bicycle/airship/proc/bag_too_holed()
 	return bag_holes >= PEDAL_AIRSHIP_SINK_HOLES
 
 // Whether the holed bag can still hold H and what H carries up.
+/// Returns TRUE when the gas bag can still lift rider H and their load.
 /obj/structure/vehicle/bicycle/airship/proc/bag_holds(mob/living/human/H)
 	if (bag_too_holed())
 		return FALSE
@@ -72,6 +75,7 @@
 
 // P strikes the airship from below. Returns what it hit: the rider, or the
 // ground turf T under the bag.
+/// Handles projectile P striking the airship at turf T. Returns the rider hit, if any.
 /obj/structure/vehicle/bicycle/airship/proc/struck_by(obj/item/projectile/P, turf/T)
 	var/mob/living/rider = driver
 	if (rider && (rider in ontop) && prob(PEDAL_AIRSHIP_RIDER_HIT_CHANCE))
@@ -85,6 +89,7 @@
 	hole_bag(P)
 	return T
 
+/// Adds a hole to the gas bag from projectile P and sinks the airship if it can no longer lift its load.
 /obj/structure/vehicle/bicycle/airship/proc/hole_bag(obj/item/projectile/P)
 	bag_holes++
 	visible_message(SPAN_DANGER("\The [P] rips through the gas bag of \the [src]!"))
@@ -100,6 +105,7 @@
 	return TRUE
 
 // The gas catches: the airship falls and the rider is hurt in the fire and the fall.
+/// Sets the gas bag on fire, burning it out and dropping the airship if aloft.
 /obj/structure/vehicle/bicycle/airship/proc/ignite_bag()
 	bag_holes = max(bag_holes, PEDAL_AIRSHIP_BURNT_HOLES)
 	visible_message(SPAN_DANGER("The gas bag of \the [src] bursts into flame!"))
@@ -119,6 +125,7 @@
 	return TRUE
 
 // Cloth over a hole, one at a time, on the ground.
+/// Stitches a hole in the gas bag using a cloth stack C. Returns TRUE when the attempt was handled.
 /obj/structure/vehicle/bicycle/airship/proc/patch_bag(obj/item/stack/material/cloth/C, mob/living/human/user)
 	if (!istype(C) || !bag_holes)
 		return FALSE
@@ -199,6 +206,7 @@
 // Forced down over a forest: the bag tears on the branches, the rider is
 // thrown down beside the trunk, and the airship hangs in the tree until the
 // tree comes down.
+/// Snags the airship in a tree, tearing the gas bag and throwing off its riders.
 /obj/structure/vehicle/bicycle/airship/proc/snag_in_tree(turf/G, obj/structure/wild/tree)
 	snagged = TRUE
 	stopmovementloop()
@@ -244,6 +252,7 @@
 		against.visible_message(SPAN_WARNING("\The [src] smashes on \the [T]!"))
 	shatter(T, against, power)
 
+/// Hook called when a falling item lands on turf T. Does nothing by default.
 /obj/item/proc/landed_from_fall(turf/T)
 	return
 

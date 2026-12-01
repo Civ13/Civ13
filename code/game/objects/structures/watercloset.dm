@@ -41,6 +41,7 @@
 	open = !open
 	update_icon()
 
+/// Lets user take a random item out of the toilet cistern.
 /obj/structure/toilet/proc/retrieve_cistern_item(mob/living/user)
 	if (!contents.len)
 		to_chat(user, SPAN_NOTICE("The cistern is empty."))
@@ -58,6 +59,7 @@
 	icon_state = "toilet[open][cistern]"
 
 // Plumbed fixtures carry waste away; pits and outhouses keep it in the ground.
+/// Returns TRUE when the toilet is plumbed.
 /obj/structure/toilet/proc/is_plumbed()
 	return TRUE
 
@@ -214,6 +216,7 @@
 /obj/structure/toilet/outhouse/AltClick(var/mob/living/user)
 	return
 
+/// Moves mobs on the outhouse tile inside, up to its capacity, given stored_units already inside.
 /obj/structure/toilet/outhouse/proc/store_mobs(var/stored_units)
 	var/added_units = FALSE
 	for (var/mob/living/M in loc)
@@ -229,6 +232,7 @@
 		added_units += M.mob_size
 	return added_units
 
+/// Moves everything stored in the outhouse back onto its tile.
 /obj/structure/toilet/outhouse/proc/dump_contents()
 	//Cham Projector Exception
 	for (var/mob/M in src)
@@ -366,6 +370,7 @@
 
 				//STONE AGE WOODEN BATHTUB//
 
+/// Adds the water overlays to the bathtub.
 /obj/structure/shower/bathtub/proc/add_water_overlays()
 	// The water drawn over a bather must not take clicks meant for them.
 	var/image/top = image('icons/obj/bathtub.dmi', src, "full_bathtub_overlay_2_2", MOB_LAYER + 1, dir)
@@ -556,6 +561,7 @@
 	return (!w_uniform) ? 1 : 0
 
 //Yes, showers are super powerful as far as washing goes.
+/// Washes object or mob O under the shower, extinguishing fire and cleaning.
 /obj/structure/shower/proc/wash(atom/movable/O as obj|mob)
 	if (!on) return
 
@@ -671,6 +677,7 @@
 	wash_floor()
 	reagents.add_reagent("water", reagents.get_free_space())
 
+/// Splashes the shower's water onto the floor and cleans the turf.
 /obj/structure/shower/proc/wash_floor()
 	if (!ismist && is_washing)
 		return
@@ -681,6 +688,7 @@
 	spawn(100)
 		is_washing = FALSE
 
+/// Warms or cools mob M toward the shower's water temperature.
 /obj/structure/shower/proc/process_heat(mob/living/M)
 	if (!on || !istype(M)) return
 
@@ -717,6 +725,7 @@
 	..()
 	refill()
 
+/// Refills the sink's water volume over time.
 /obj/structure/sink/proc/refill()
 	if (!well_pauses_recharge() && volume < max_volume)
 		if (volume < max_volume)
@@ -914,6 +923,7 @@
 // no sewers, waste on a plumbed toilet's tile is carried away rather than
 // seeping into the ground; where there are, waste a toilet backs up counts, and
 // so does sewage close by (sewers.dm).
+/// Returns TRUE when fecal waste lies near the sink and may foul its water.
 /obj/structure/sink/proc/has_nearby_fecal_waste()
 	var/sewers = sewers_apply()
 	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/PP in range(4,src))
@@ -962,6 +972,7 @@
 
 // This is only a sensory cue for the well's existing fecal-dirty flag.
 // A clean flag says nothing about other contamination, including radiation.
+/// Returns TRUE when user is close enough to notice the dirty well's smell.
 /obj/structure/sink/well/proc/has_observable_fecal_odor(mob/user)
 	return dirty && isliving(user) && isturf(loc) && isturf(user.loc) && user.z == z && get_dist(src, user) <= 1
 
@@ -1048,6 +1059,7 @@
 			mosquito_limit = 1
 			mosquito_proc()
 
+/// Spawns a mosquito from a puddle if below the mosquito limit.
 /obj/structure/sink/proc/mosquito_proc()
 	if (istype(src, /obj/structure/sink/puddle))
 		if (mosquito_count < mosquito_limit && mosquito_limit != 0)
@@ -1081,6 +1093,7 @@
 	icon_state = "fountain_tb"
 
 // Dry by its own flag, or a well or puddle under a heat wave (weather_systems.dm).
+/// Returns TRUE when the sink or water source has dried up from heat.
 /obj/structure/sink/proc/heat_dried()
 	if (dry)
 		return TRUE

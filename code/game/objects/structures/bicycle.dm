@@ -97,6 +97,7 @@ var/global/list/region_edge_bikes
 	var/region_crossing_id = null
 
 // The handlebars' secondary action.
+/// Brakes the bicycle for rider H, stopping its movement.
 /obj/structure/vehicle/bicycle/proc/secondary_control(mob/living/human/H)
 	stopmovementloop()
 	to_chat(H, SPAN_NOTICE("You brake."))
@@ -111,12 +112,14 @@ var/global/list/region_edge_bikes
 		driver.pixel_y = rider_lift
 
 // What the next tile does to a step: list(rough, snowy, levels climbed).
+/// Returns a list of whether the step from start to target is rough, snowy, and its step levels.
 /obj/structure/vehicle/bicycle/proc/ground_ahead(turf/start, turf/target)
 	var/rough = !target.terrain_smoothed()
 	var/snowy = target.has_snow_cover() && !target.terrain_floor_covered()
 	return list(rough, snowy, terrain_step_levels(start, target))
 
 // Hills: the walking slope rule.
+/// Returns the movement delay for the slope from start to target at the given interval.
 /obj/structure/vehicle/bicycle/proc/slope_delay(turf/start, turf/target, interval)
 	return terrain_slope_delay(start, target, interval)
 
@@ -132,6 +135,7 @@ var/global/list/region_edge_bikes
 	..()
 	ensure_region_crossing_id()
 
+/// Returns the region crossing id for this bicycle, creating it if allowed, or null.
 /obj/structure/vehicle/bicycle/proc/ensure_region_crossing_id()
 	if (!region_edge_bike_ok(type))
 		return null
@@ -168,6 +172,7 @@ var/global/list/region_edge_bikes
 /obj/structure/vehicle/bicycle/controls_released(mob/living/human/H)
 	stopmovementloop()
 
+/// Returns TRUE when the rider is able to keep pedalling.
 /obj/structure/vehicle/bicycle/proc/rider_ready()
 	// ssd_check() lets agent-run bodies ride; a disconnected player stops.
 	if (!driver || driver.ssd_check() || driver.stat != CONSCIOUS || health <= 0 || !isturf(loc) || anchored)
@@ -209,6 +214,7 @@ var/global/list/region_edge_bikes
 	update_icon()
 	user.visible_message(SPAN_NOTICE("[user] gets on \the [src]."), SPAN_NOTICE("You get on \the [src]. [mount_hint()]"))
 
+/// Returns the hint text shown to riders about pedalling and dismounting.
 /obj/structure/vehicle/bicycle/proc/mount_hint()
 	return "Use the handlebars to pedal; click the bicycle to get off."
 

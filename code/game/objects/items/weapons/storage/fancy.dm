@@ -26,6 +26,7 @@
 		opened = 1
 		update_icon()
 
+/// Returns the number of key items in the box.
 /obj/item/weapon/storage/fancy/proc/count_key_items()
 	return count_by_type(contents, key_type)
 
@@ -199,6 +200,7 @@
 /obj/item/weapon/storage/fancy/cigarettes/randompack/lighter
 	lighter = TRUE
 
+/// Adds the custom colour overlay to the pack.
 /obj/item/weapon/storage/fancy/cigarettes/proc/do_color()
 	if (customcolor)
 		var/image/colorov = image("icon" = icon, "icon_state" = "[icon_state]_o")

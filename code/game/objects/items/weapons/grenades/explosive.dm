@@ -55,6 +55,7 @@
 			qdel(src)
 
 
+/// Throws fragment_number fragments from T out to spreading_range using fragtypes.
 /obj/proc/fragmentate(var/turf/T, var/fragment_number = 30, var/spreading_range = 5, var/list/fragtypes=list(/obj/item/projectile/bullet/pellet/fragment/short_range = 1))
 	set waitfor = 0
 
@@ -85,6 +86,7 @@
 
 
 
+/// Causes the grenade's explosion at O when it goes off.
 /obj/item/weapon/grenade/frag/proc/on_explosion(var/turf/O)
 	if(explosion_size)
 		explosion(O, -1, -1, explosion_size, round(explosion_size/2), 0)

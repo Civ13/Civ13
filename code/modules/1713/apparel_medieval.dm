@@ -808,6 +808,7 @@
 
 /*Sallets*/
 
+/// Updates the wearer's hair and head icon after the visor changes.
 /obj/item/clothing/head/helmet/proc/refresh_worn_visor()
 	var/mob/living/human/wearer = loc
 	if (istype(wearer) && wearer.head == src)
@@ -1216,6 +1217,7 @@
 	if (istype(W, /obj/item/stack/material/bone))
 		crusader_upgrade(W, user, 3, "bones", "You affix the bone horns upon the crusader helm.", /obj/item/clothing/head/helmet/medieval/baltic)
 
+/// Spends amount of stack S for user to upgrade the helmet into result_type.
 /obj/item/clothing/head/helmet/medieval/crusader/proc/crusader_upgrade(obj/item/stack/material/S, mob/user, amount, material_name, message, result_type)
 	if (!S.use(amount))
 		to_chat(user, "<span class='warning'>You need [amount] [material_name].</span>")
@@ -1786,6 +1788,7 @@
 	siemens_coefficient = 0.6
 	var/obj/item/weapon/handcuffs/chained = null
 
+/// Attaches handcuffs cuffs to the geta from user, slowing the wearer.
 /obj/item/clothing/shoes/geta/proc/attach_cuffs(var/obj/item/weapon/handcuffs/cuffs, mob/user as mob)
 	if (chained) return
 
@@ -1796,6 +1799,7 @@
 	icon_state = "geta1"
 	update_icon()
 
+/// Removes the attached cuffs from the geta and gives them to user.
 /obj/item/clothing/shoes/geta/proc/remove_cuffs(mob/user as mob)
 	if (!chained) return
 

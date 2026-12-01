@@ -36,6 +36,7 @@
 	peridots = 3
 
 // What examining it says about working it (antarctic_meteorites.dm examine).
+/// Returns a hint on how the meteorite can be worked, or null.
 /obj/item/meteorite/proc/working_hint()
 	if (iron_bars)
 		return "It is mostly metal: it could be cold-hammered into bars on an anvil, or dissolved for its rarer metals at a reaction bench."
@@ -91,6 +92,7 @@
 	value = 16
 
 // What one meteorite gives on the anvil in this age: list(path = amount).
+/// Returns a list of item types and amounts obtained by hammering, depending on age.
 /obj/item/meteorite/proc/hammer_yield(age)
 	. = list()
 	if (!iron_bars)
@@ -104,6 +106,7 @@
 		.[/obj/item/stack/gemstone/peridot] = rand(1, peridots)
 
 // What one meteorite gives at the reaction bench in this age, or null when it can't be done.
+/// Returns a list of item types and amounts obtained by dissolving, or null when not yet known.
 /obj/item/meteorite/proc/dissolve_yield(age)
 	if (!iron_bars || age < METEORITE_IRIDIUM_AGE)
 		return null
@@ -113,6 +116,7 @@
 	.[/obj/item/stack/ore/nickel] = rand(4, 8)
 	.[/obj/item/stack/ore/cobalt] = rand(2, 4)
 
+/// Spawns the items in yield on turf T and returns a description of them.
 /obj/item/meteorite/proc/give_yield(list/yield, turf/T)
 	var/list/words = list()
 	for (var/path in yield)
@@ -123,6 +127,7 @@
 		words += "[amount] [S ? (amount == 1 ? S.singular_name : S.name) : "pieces"]"
 	return words.len ? english_list(words) : "nothing useful"
 
+/// Hammers the meteorite on anvil A for H. Returns TRUE on success.
 /obj/item/meteorite/proc/hammer_on_anvil(obj/structure/anvil/A, mob/living/human/H)
 	if (!iron_bars)
 		to_chat(H, SPAN_WARNING("There is too little metal in \the [src] to hammer into anything."))
@@ -146,6 +151,7 @@
 	qdel(src)
 	return TRUE
 
+/// Dissolves the meteorite at reaction bench B for H. Returns TRUE on success.
 /obj/item/meteorite/proc/dissolve_at_bench(obj/structure/reaction_bench/B, mob/living/human/H)
 	if (!iron_bars)
 		to_chat(H, SPAN_WARNING("\The [src] is stone, not metal: there is nothing in it to dissolve out."))
@@ -168,6 +174,7 @@
 // ---------- Lunar and Martian meteorites at a mission console ----------
 
 // The survey sample a meteorite stands for, or null.
+/// Returns the space sample made from this meteorite, or null by default.
 /obj/item/meteorite/proc/as_space_sample()
 	return null
 
