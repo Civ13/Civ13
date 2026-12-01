@@ -44,6 +44,7 @@ var/code_runtime_error = FALSE
 		code_pole_checks()
 		code_cloth_checks()
 		code_symbol_checks()
+		code_palette_compatibility_checks()
 	catch(var/exception/e)
 		code_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = code_failures, "runtime_error" = code_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -174,3 +175,18 @@ var/code_runtime_error = FALSE
 	code_check(faction_symbol_parse_design_code(" c13symbol/1/FFFFFF/\n0~1024. ") != null, "spaces, line breaks and upper case pixels are forgiven")
 	code_check(isnull(faction_symbol_parse_design_code("C13ART/1/32x32/ffffff/0~1024.")), "a picture code is not a faction symbol")
 	code_check(findtext(design_code_refusal("C13FLAG/1/x", "SYMBOL"), "not a faction symbol"), "a code of the wrong kind says what the symbol editor wants")
+
+// The two version-one formats share palette validation, with distinct pixel rules.
+/proc/code_palette_compatibility_checks()
+	var/multi_colour_field = "ABCDEF,abcdef,123456"
+	var/list/picture = painting_parse_design_code("C13ART/1/3x1/[multi_colour_field]/012")
+	code_check(picture && picture["palette"] == "#abcdef,#abcdef,#123456" && picture["plain"] == "012", "a picture keeps repeated palette entries in order")
+	var/list/symbol = faction_symbol_parse_design_code("C13SYMBOL/1/[multi_colour_field]/0~1022.12")
+	code_check(symbol && symbol[1023] == "#ABCDEF" && symbol[1024] == "#123456", "a symbol keeps repeated palette indices in order")
+	for (var/invalid in list("", "abcdef,zzzzzz", "#abcdef"))
+		code_check(isnull(painting_parse_design_code("C13ART/1/1x1/[invalid]/0")), "a picture refuses an invalid palette field ([invalid])")
+		code_check(isnull(faction_symbol_parse_design_code("C13SYMBOL/1/[invalid]/0~1024.")), "a symbol refuses an invalid palette field ([invalid])")
+	var/eleven_colours = jointext(painting_palette_hex_list(11), ",")
+	code_check(isnull(painting_parse_design_code("C13ART/1/1x1/[eleven_colours]/A")), "a picture still refuses upper case packed pixels")
+	var/list/upper_symbol = faction_symbol_parse_design_code("C13SYMBOL/1/[eleven_colours]/0~1023.A")
+	code_check(upper_symbol && upper_symbol[1024] == "#6E0000", "a symbol still accepts upper case packed pixels")
