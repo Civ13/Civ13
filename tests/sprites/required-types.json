@@ -156,5 +156,8 @@
   "/mob/living/simple_animal/sea_mammal/whale",
   "/mob/living/simple_animal/sea_mammal/seal",
   "/obj/item/weapon/harpoon_gun",
-  "/obj/structure/pot/field_kitchen"
+  "/obj/structure/pot/field_kitchen",
+  "/obj/structure/gene_lab",
+  "/obj/item/gene_gun",
+  "/obj/item/gene_cartridge"
 ]

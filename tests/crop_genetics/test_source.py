@@ -30,12 +30,12 @@ class CropGeneticsSource(unittest.TestCase):
         self.assertEqual(defined, undefined)
 
     def test_every_holder_declares_the_fields(self):
-        fields = ('strain_name', 'strain_named', 'gene_yield', 'gene_vigour', 'gene_hardiness', 'gene_resistance', 'strain_purity', 'strain_hybrid')
+        fields = ('strain_name', 'strain_named', 'gene_yield', 'gene_vigour', 'gene_hardiness', 'gene_resistance', 'strain_purity', 'strain_hybrid', 'gene_flags')
         for holder in ('/obj/item/stack/farming/seeds', '/obj/structure/farming/plant', '/obj/structure/hydroponics_tray'):
             block = SRC.split('\n' + holder + '\n', 1)[1].split('\n\n', 1)[0]
             for field in fields:
                 self.assertIn('\tvar/' + field + ' = ', block, (holder, field))
-        self.assertIn('return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance", "strain_purity", "strain_hybrid")', SRC)
+        self.assertIn('return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance", "strain_purity", "strain_hybrid", "gene_flags")', SRC)
 
     def test_hooks_are_called_by_the_base_procs(self):
         farming = read('code/game/objects/farming.dm')
@@ -103,6 +103,29 @@ class CropGeneticsSource(unittest.TestCase):
         scholarship = read('code/modules/research_tree/scholarship.dm')
         for node in ('hybrid_seed', 'mutation_breeding'):
             self.assertIn('"%s" = "natural_science"' % node, scholarship)
+
+    def test_gene_lab_hooks(self):
+        lab = read('code/modules/1713/gene_lab.dm')
+        defines = read('code/__defines/crop_genetics.dm')
+        for flag in ('GM_BT', 'GM_HERBICIDE', 'GM_DROUGHT', 'GM_COLD', 'GM_VITAMIN'):
+            self.assertIn('#define ' + flag + ' ', defines)
+            self.assertIn(flag, SRC)
+        self.assertIn('"strain_hybrid", "gene_flags")', SRC)
+        self.assertIn('stock = min(FISH_PEN_CAP, stock + fish_breed_step())', read('code/modules/1713/fish_pen.dm'))
+        green = read('code/modules/1713/green_revolution.dm')
+        self.assertIn('. += glyphosate_treat_turf(T, R)', green)
+        self.assertIn('|| holds_glyphosate(reagents)', green)
+        self.assertIn('required_node = "genetic_engineering"', lab)
+        defined = set(re.findall(r'(?m)^#define (\w+)', lab))
+        self.assertEqual(defined, set(re.findall(r'(?m)^#undef (\w+)', lab)))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        self.assertIn('research_node("genetic_engineering", "Genetic Engineering", "Agriculture", 460, 7, RESEARCH_MODE_ANALYSIS, list("crop_breeding", "modern_medicine"), 8', nodes)
+        self.assertIn('research_node("gene_editing", "Gene Editing", "Agriculture", 520, 8, RESEARCH_MODE_ANALYSIS, list("genetic_engineering"), 9', nodes)
+        for path in ('/obj/structure/gene_lab', '/obj/item/gene_gun', '/obj/item/gene_cartridge', '/obj/machinery/dnaforensics'):
+            self.assertIn('"%s" = "genetic_engineering"' % path, nodes)
+        dme = read('civ13.dme')
+        self.assertIn('#include "code\\modules\\1713\\gene_lab.dm"', dme)
+        self.assertIn('#include "code\\__defines\\crop_genetics.dm"', dme)
 
     def test_probe_registered(self):
         self.assertIn("'crop_genetics'", read('scripts/ci_baseline.py'))
