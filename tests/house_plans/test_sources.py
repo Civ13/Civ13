@@ -39,7 +39,7 @@ def table(name):
         rows[key] = {
             'name': re.search(r'"name" = "([^"]+)"', body).group(1),
             'type': re.search(r'"type" = ([\w/]+)', body).group(1),
-            'cost': float(cost.group(2)),
+            'cost': float(cost.group(2)) if cost else None,
         }
     return rows
 
@@ -50,8 +50,8 @@ def recipe_costs(path):
 
 class HousePlanTables(unittest.TestCase):
     def test_tables_are_read(self):
-        self.assertEqual(len(table('house_plan_pieces')), 15)
-        self.assertEqual(len(table('house_plan_floors')), 3)
+        self.assertEqual(len(table('house_plan_pieces')), 16)
+        self.assertEqual(len(table('house_plan_floors')), 4)
         self.assertEqual(len(table('house_plan_roofs')), 5)
 
     def test_every_part_is_described(self):
@@ -68,6 +68,11 @@ class HousePlanTables(unittest.TestCase):
                 **{'r' + k: v for k, v in table('house_plan_roofs').items()}}
         for key, row in rows.items():
             if row['type'] in STAGED:
+                continue
+            # The cellar's dug-out floor is dug, not built: it costs nothing.
+            if row['type'] == 'null':
+                self.assertEqual(key, 'fd')
+                self.assertIsNone(row['cost'])
                 continue
             costs = recipe_costs(ROOFING.get(row['type'], row['type']))
             self.assertTrue(costs, '%s has no recipe for %s' % (row['name'], row['type']))
@@ -99,7 +104,7 @@ class BuildersPegs(unittest.TestCase):
 
     def test_every_kind_has_a_tag_and_a_rule(self):
         kinds = dict(re.findall(r'^\t\t"(\w+)" = list\("name" = "[^"]+", "state" = "(\w+)"\),$', MARKERS, re.M))
-        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'rail'})
+        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'rail', 'dig', 'shaft'})
         states = self.dmi_states()
         built = MARKERS.split('/proc/build_marker_built(', 1)[1].split('\n/proc/', 1)[0]
         for kind, state in kinds.items():

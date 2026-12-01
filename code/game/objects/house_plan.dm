@@ -17,6 +17,11 @@
 // to the weather. The checks are design checks of kind "house_plan"
 // (house_plan_checks.dm); the window is the house designer (house_designer.dm).
 //
+// Under the ground floor a plan can hold a cellar (storey 0): tiles dug out of
+// the cave level, held up by mine supports as a mine is (mine_supported() in
+// floor_attackby.dm), with a ladder down a shaft from the ground floor. Its
+// ceiling is the rock overhead, so it takes no roofing and no stairs.
+//
 // A builder can pin notes to tiles of the plan; they travel with it.
 //
 // A plan travels as a design code (design_codes.dm):
@@ -54,10 +59,11 @@
 		"N" = list("name" = "timber window", "kind" = "window", "tier" = 2, "reach" = 1, "solid" = TRUE, "type" = /obj/structure/window_frame, "cost" = list("wood" = 5)),
 		"M" = list("name" = "stone window", "kind" = "window", "tier" = 4, "reach" = 1, "solid" = TRUE, "type" = /obj/structure/window_frame/stone, "cost" = list("stone" = 5)),
 		"R" = list("name" = "roof support", "kind" = "pillar", "tier" = 2, "reach" = 3, "solid" = TRUE, "type" = /obj/structure/roof_support, "cost" = list("wood" = 2)),
-		"P" = list("name" = "stone pillar", "kind" = "pillar", "tier" = 4, "reach" = 2, "solid" = TRUE, "type" = /obj/structure/mine_support/stone, "cost" = list("stone" = 2)),
-		"Q" = list("name" = "concrete pillar", "kind" = "pillar", "tier" = 6, "reach" = 2, "solid" = TRUE, "type" = /obj/structure/mine_support/stone/concrete, "cost" = list("concrete" = 2)),
+		"P" = list("name" = "stone pillar", "kind" = "pillar", "tier" = 4, "reach" = 2, "solid" = TRUE, "type" = /obj/structure/mine_support/stone, "cost" = list("stone" = 2), "mine" = TRUE),
+		"Q" = list("name" = "concrete pillar", "kind" = "pillar", "tier" = 6, "reach" = 2, "solid" = TRUE, "type" = /obj/structure/mine_support/stone/concrete, "cost" = list("concrete" = 2), "mine" = TRUE),
 		"U" = list("name" = "stairs", "kind" = "stairs", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/covers/wood/stairs, "cost" = list("wood" = 2)),
 		"H" = list("name" = "ladder", "kind" = "ladder", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/item/weapon/hole_ladder, "cost" = list("wood" = 4)),
+		"Y" = list("name" = "mine support", "kind" = "pillar", "tier" = 0, "reach" = 0, "solid" = TRUE, "type" = /obj/structure/mine_support, "cost" = list("wood" = 2), "mine" = TRUE),
 		"B" = list("name" = "buttress", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = TRUE, "type" = /obj/structure/building_brace, "cost" = list("stone" = 6), "distance" = 1, "plus" = 1, "brace_reach" = 0, "masonry" = TRUE),
 		"F" = list("name" = "flying buttress", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = TRUE, "type" = /obj/structure/building_brace/flying, "cost" = list("stone" = 10), "distance" = 2, "plus" = 1, "brace_reach" = 2, "masonry" = TRUE),
 		"K" = list("name" = "stone corbel", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/structure/building_brace/corbel, "cost" = list("stone" = 1), "distance" = 1, "plus" = 0, "brace_reach" = 2, "masonry" = FALSE),
@@ -65,7 +71,8 @@
 		)
 	return table
 
-/// The floors. foundation: ground-floor supports on it carry more than two storeys.
+/// The floors. foundation: ground-floor supports on it carry more than two
+/// storeys. cellar: drawn only in the cellar, where it is bare dug-out rock.
 /proc/house_plan_floors()
 	var/static/list/table
 	if (!table)
@@ -73,6 +80,7 @@
 		"w" = list("name" = "wood floor", "foundation" = FALSE, "type" = /obj/covers/wood, "cost" = list("wood" = 1)),
 		"s" = list("name" = "stone floor", "foundation" = TRUE, "type" = /obj/covers/cobblestone, "cost" = list("stone" = 1)),
 		"c" = list("name" = "concrete floor", "foundation" = TRUE, "type" = /obj/covers/concretefloor, "cost" = list("concrete" = 1)),
+		"d" = list("name" = "dug-out floor", "foundation" = FALSE, "type" = null, "cost" = list(), "cellar" = TRUE),
 		)
 	return table
 
@@ -94,6 +102,8 @@
 	// storeys[storey][HOUSE_AT(x, y)] = "<floor><piece><roof>" or null. Storey
 	// 1 is the ground floor; x 1 is west, y 1 north.
 	var/list/storeys
+	// cellar[HOUSE_AT(x, y)]: storey 0, the same three keys.
+	var/list/cellar
 	// list(list(storey, x, y, text), ...)
 	var/list/notes = list()
 	/// One reckoning's answers, dropped when the drawing changes.
@@ -104,15 +114,20 @@
 	storeys = list()
 	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
 		storeys[++storeys.len] = new /list(HOUSE_PLAN_SIDE * HOUSE_PLAN_SIDE)
+	cellar = new /list(HOUSE_PLAN_SIDE * HOUSE_PLAN_SIDE)
+
+/// The tiles of storey s, 0 for the cellar.
+/datum/house_plan/proc/level(s)
+	return s ? storeys[s] : cellar
 
 /datum/house_plan/proc/in_grid(s, x, y)
-	return isnum(s) && isnum(x) && isnum(y) && s == round(s) && x == round(x) && y == round(y) && s >= 1 && s <= HOUSE_PLAN_STOREYS && x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE
+	return isnum(s) && isnum(x) && isnum(y) && s == round(s) && x == round(x) && y == round(y) && s >= 0 && s <= HOUSE_PLAN_STOREYS && x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE
 
 /// The three keys of a tile, or null when it is empty or off the sheet.
 /datum/house_plan/proc/cell(s, x, y)
-	if (s < 1 || s > HOUSE_PLAN_STOREYS || x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE)
+	if (s < 0 || s > HOUSE_PLAN_STOREYS || x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE)
 		return null
-	var/list/L = storeys[s]
+	var/list/L = level(s)
 	return L[HOUSE_AT(x, y)]
 
 /datum/house_plan/proc/floor_key(s, x, y)
@@ -145,7 +160,9 @@
 	return key ? house_plan_pieces()[key] : null
 
 /// Sets a tile's three keys; null (or "-") clears one. FALSE when the tile is
-/// off the sheet or a key is not in its table.
+/// off the sheet, a key is not in its table, or the key does not belong on
+/// that storey: in the cellar every tile is dug out (a floor is laid on that),
+/// with no roofing and no stairs; above it, no dug-out floor.
 /datum/house_plan/proc/set_cell(s, x, y, floor, piece, roof)
 	if (!in_grid(s, x, y))
 		return FALSE
@@ -157,7 +174,14 @@
 		roof = null
 	if ((floor && !house_plan_floors()[floor]) || (piece && !house_plan_pieces()[piece]) || (roof && !house_plan_roofs()[roof]))
 		return FALSE
-	var/list/L = storeys[s]
+	if (s == 0)
+		if (roof || piece == "U")
+			return FALSE
+		if (piece && !floor)
+			floor = "d"
+	else if (floor && house_plan_floors()[floor]["cellar"])
+		return FALSE
+	var/list/L = level(s)
 	L[HOUSE_AT(x, y)] = (floor || piece || roof) ? "[floor ? floor : "-"][piece ? piece : "-"][roof ? roof : "-"]" : null
 	memo = null
 	return TRUE
@@ -172,7 +196,15 @@
 /datum/house_plan/proc/set_roof(s, x, y, key)
 	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key)
 
-/// The highest storey with anything drawn on it, or 0 for a blank sheet.
+/// Whether anything is drawn in the cellar.
+/datum/house_plan/proc/has_cellar()
+	for (var/text in cellar)
+		if (text)
+			return TRUE
+	return FALSE
+
+/// The highest storey with anything drawn on it, or 0 for a blank sheet or
+/// a plan of a cellar alone.
 /datum/house_plan/proc/top_storey()
 	for (var/s = HOUSE_PLAN_STOREYS, s >= 1, s--)
 		var/list/L = storeys[s]
@@ -183,7 +215,7 @@
 
 /datum/house_plan/proc/tile_count()
 	. = 0
-	for (var/list/L in storeys)
+	for (var/list/L in storeys + list(cellar))
 		for (var/text in L)
 			if (text)
 				.++
@@ -194,7 +226,7 @@
 	var/north = 0
 	var/east = 0
 	var/south = 0
-	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
+	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!cell(s, x, y))
@@ -495,6 +527,108 @@
 			if (way_up(s, x, y))
 				. += "[x],[y]"
 
+// ---- The cellar ----
+// A dug tile of the cave level stays up when a mine support stands within 2
+// tiles of it (mine_supported(), which looks 5 seconds after the dig, so a
+// support set on the tile at once counts); otherwise it caves in. Its rock
+// count never finds a turf (it looks in each turf's contents), so rock beside
+// a tile holds nothing. The shaft from the ground floor opens the tile under
+// it without that roll. The plan looks for an order to dig the cellar in from
+// its shafts, a tile at a time beside one already open, setting each support
+// as soon as its tile is open.
+
+/datum/house_plan/proc/dug(x, y)
+	return x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE && !isnull(cell(0, x, y))
+
+/// A cellar ladder: a shaft up to the ground floor.
+/datum/house_plan/proc/shaft(x, y)
+	var/list/P = piece_info(0, x, y)
+	return P && P["kind"] == "ladder"
+
+/datum/house_plan/proc/mine_support(x, y)
+	var/list/P = piece_info(0, x, y)
+	return P && P["mine"]
+
+/// list("order" = list("x,y", ...) in the order dug, "unreached" = tiles no
+/// open tile leads to, "caved" = tiles reached that cave in whatever the order).
+/datum/house_plan/proc/dig_order()
+	if (!memo)
+		memo = list()
+	var/list/known = memo["dig"]
+	if (known)
+		return known
+	var/list/open = list()
+	var/list/propped = list() // "x,y" of a support already set
+	var/list/order = list()
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			if (shaft(x, y))
+				open["[x],[y]"] = TRUE
+				order += "[x],[y]"
+				if (mine_support(x, y))
+					propped["[x],[y]"] = TRUE
+	var/progress = TRUE
+	while (progress)
+		progress = FALSE
+		// A tile whose own support holds the rest comes first, then one a
+		// support already covers.
+		var/best = null
+		var/best_rank = 0
+		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+				if (!dug(x, y) || open["[x],[y]"])
+					continue
+				if (!open["[x],[y - 1]"] && !open["[x],[y + 1]"] && !open["[x - 1],[y]"] && !open["[x + 1],[y]"])
+					continue
+				var/covered = FALSE
+				for (var/id in propped)
+					var/list/at = splittext(id, ",")
+					if (max(abs(text2num(at[1]) - x), abs(text2num(at[2]) - y)) <= 2)
+						covered = TRUE
+						break
+				var/rank = mine_support(x, y) ? 2 : (covered ? 1 : 0)
+				if (!rank)
+					continue
+				if (rank > best_rank)
+					best = list(x, y)
+					best_rank = rank
+		if (best)
+			open["[best[1]],[best[2]]"] = TRUE
+			order += "[best[1]],[best[2]]"
+			if (mine_support(best[1], best[2]))
+				propped["[best[1]],[best[2]]"] = TRUE
+			progress = TRUE
+	// What is left: tiles cut off from every shaft, and tiles that cave in.
+	var/list/reach = list()
+	var/list/queue = list()
+	for (var/id in open)
+		reach[id] = TRUE
+		queue += id
+	var/at = 1
+	while (at <= queue.len)
+		var/list/Q = splittext(queue[at++], ",")
+		var/qx = text2num(Q[1])
+		var/qy = text2num(Q[2])
+		for (var/list/step in list(list(0, -1), list(0, 1), list(-1, 0), list(1, 0)))
+			var/nx = qx + step[1]
+			var/ny = qy + step[2]
+			if (dug(nx, ny) && !reach["[nx],[ny]"])
+				reach["[nx],[ny]"] = TRUE
+				queue += "[nx],[ny]"
+	var/list/unreached = list()
+	var/list/caved = list()
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			if (!dug(x, y) || open["[x],[y]"])
+				continue
+			if (reach["[x],[y]"])
+				caved += "[x],[y]"
+			else
+				unreached += "[x],[y]"
+	known = list("order" = order, "unreached" = unreached, "caved" = caved)
+	memo["dig"] = known
+	return known
+
 // ---- What it takes ----
 
 /// The parts drawn: name = how many, pieces first, then floors and roofs.
@@ -506,7 +640,7 @@
 	for (var/list/table in list(pieces, floors, roofs))
 		for (var/key in table)
 			.[table[key]["name"]] = 0
-	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
+	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!cell(s, x, y))
@@ -567,15 +701,18 @@
 	return design_report("house_plan", src)
 
 /proc/house_plan_storey_name(s)
-	return s <= 1 ? "ground floor" : "[building_storey_name(s)] storey"
+	if (!s)
+		return "cellar"
+	return s == 1 ? "ground floor" : "[building_storey_name(s)] storey"
 
 /datum/house_plan/proc/summary_text()
 	var/list/lines = list()
 	var/top = top_storey()
-	if (!top)
+	var/dug = has_cellar()
+	if (!top && !dug)
 		return "<b>[name]</b>: a house plan with nothing drawn on it yet."
 	var/list/box = extent()
-	lines += "<b>[name]</b>: a house plan of [top] storey\s, [box[3] - box[1] + 1] by [box[4] - box[2] + 1] tiles, north to the top of the sheet."
+	lines += "<b>[name]</b>: a house plan of [top ? "[top] storey\s" : "nothing above ground"][dug ? " and a cellar" : ""], [box[3] - box[1] + 1] by [box[4] - box[2] + 1] tiles, north to the top of the sheet."
 	lines += "It shows [parts_text()]."
 	lines += "By the usual recipes that is about [materials_text()]."
 	var/datum/design_report/R = check_design()
@@ -641,7 +778,7 @@
 
 /datum/house_plan/proc/to_code()
 	var/list/runs = list()
-	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
+	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			var/x = 1
 			while (x <= HOUSE_PLAN_SIDE)
