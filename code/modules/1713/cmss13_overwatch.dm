@@ -125,11 +125,14 @@
 		return FALSE
 	if (watcher && watcher != user)
 		stop_watching()
+	var/obj/item/overwatch_laptop/previous = user.using_object
 	watcher = user
 	watching = target
 	watch_from = get_turf(user)
 	icon_state = "laptop"
 	user.set_using_object(src)
+	if (istype(previous) && previous != src && previous.watcher == user)
+		previous.stop_watching(null)
 	user.reset_view(target)
 	to_chat(user, "<span class='notice'>You watch through [target.real_name]'s helmet camera. Move, or use the laptop again, to stop.</span>")
 	return TRUE
@@ -139,11 +142,12 @@
 
 /obj/item/overwatch_laptop/proc/stop_watching(message = "The feed cuts out.")
 	var/mob/living/human/user = watcher
+	var/owns_view = user && (user.using_object == src || (!user.using_object && watching && user.client && user.client.eye == watching))
 	watcher = null
 	watching = null
 	watch_from = null
 	icon_state = "laptop_close"
-	if (user)
+	if (owns_view)
 		if (user.using_object == src)
 			user.unset_using_object()
 		user.reset_view(null)
