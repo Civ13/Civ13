@@ -50,5 +50,6 @@ The isolated fixture removes map inclusion and normal world/global-controller st
 - `naval_mines.dmi`: original hand-placed pixels (contact and magnetic naval mines, carried and laid); reproducible with `tests/sprites/create_naval_mines.py`. No AI or third-party source artwork.
 - `naval_gear.dmi`: original hand-placed pixels (degaussing coil, wiping station, sweep reels, torpedo tube and torpedoes); reproducible with `tests/sprites/create_naval_gear.py`. No AI or third-party source artwork.
 - `vehicles/huey.dmi`, `vehicles/huey_icon.dmi`: original pixels placed by script (top-down UH-1 airframe with door gunners, turning and stopped rotors, shadow, list icon); reproducible with `tests/sprites/create_huey.py`. No AI or third-party source artwork.
+- `tool_heads.dmi`: original hand-placed pixels (loose hoe, sickle, scythe, mattock, pitchfork and hammer heads in a tintable pale grey ramp); reproducible with `tests/sprites/create_tool_heads.py`. No AI or third-party source artwork.
 - Five optics: unmodified existing `icons/obj/guns/parts.dmi` sprites. Their existing repository attribution/license remains intact.
 - New/adapted assets and scripts are distributed under Civ13's existing AGPL-3.0 license. No Pocket Stronghold assets were needed or imported; its third-party rights were therefore not implicated.

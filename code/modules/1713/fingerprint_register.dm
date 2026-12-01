@@ -84,6 +84,8 @@
 		else
 			report.info += "fits the cards filed for [english_list(fits)]; too few clear ridges to tell them apart.<br>"
 	report.info += "<br>Searched by [user.name]."
+	// The court record takes the facts as the register gave them (faction_court_cases.dm).
+	report.court_evidence = justice_evidence_record("fingerprint register search", "[strip_html_properly(replacetext(copytext(report.info, 1, findtext(report.info, "<br>Searched by")), "<br>", " "))] Searched by [user.name] at [src].")
 	report.update_icon()
 	to_chat(user, report.info)
 

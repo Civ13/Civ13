@@ -61,21 +61,43 @@ The verb is on the Faction tab.
 - The leader writes laws (book, class, heaviest remedy and up to 160 letters) and repeals them.
   Every online member is told.
 - Anyone with the **justice** power (`docs/faction-offices.md`: the leader, an appointed Judge, or
-  whoever carries a seal of such an office) can:
-  - **Hold a trial.** The judge must stand beside a gavel block. They pick the accused from people
-    within 5 tiles, then choose the charge (a law in force), the verdict and the sentence. The
-    trial ends any warrant for the accused and writes a judgment paper, which the judge can seal.
-  - **Issue a warrant** for someone in sight or already in the court's books. It prints a wanted
-    poster.
-  - **Pardon**, which clears a warrant, outlawry and fines.
+  whoever carries a seal of such an office) works cases (see Cases below) and can **Pardon**, which
+  clears a warrant, outlawry, exile and fines.
 
 Sentences:
 
 - Fine: 1-500 silver, added to what the person owes, paid at the strongbox.
-- Custody: 1-30 minutes, written in the judgment.
-- Exile.
+- Custody: 1-30 minutes of play time.
+- Exile: 1-7 days.
 - Outlawry.
 - Warning.
+
+## Cases (`code/game/mob/groups/faction_court_cases.dm`)
+
+- **Open a case:** a summons against someone in sight or in the court's books, under a law in
+  force. A judge who knows papermaking writes a summons paper to post; before writing it is cried
+  aloud. The accused is told in chat if playing in this land, and online members are told.
+- **Court Summons** (IC tab, anyone): read every case against you, its entries and evidence, send a
+  written defence (up to 600 letters) and name an advocate, from anywhere, until the hearing.
+- **Enter on a case:** append-only entries by magistrates. A plain note is marked "no evidence
+  presented". Holding evidence papers enters their transcribed facts, marked "evidence presented".
+  Evidence papers carry `court_evidence` written by the game (today: fingerprint register search
+  reports); rewriting the paper does not change it.
+- **Sign a warrant:** rests on every entry so far and prints a wanted poster; without evidence it
+  is still valid but marked "issued without evidence".
+- **Hear a case** at a gavel block, from 30 minutes after the summons, or at once when the accused
+  is present and agrees. The accused pleads if present. The judge reads the record and may review
+  the warrant (sound, insufficient, issued without evidence, or quash it). Sentences: warning, fine,
+  confiscation (up to 5 items or 200 silver, banned goods destroyed, the rest to the strongbox),
+  custody, pillory (custody served at a pillory), exile (1-7 days, recorded) and outlawry, never
+  above the law's maximum. Confiscation, custody and the pillory need the accused present.
+  Optional court costs (up to 50 silver) are added to what they owe.
+- Recusal: the judge who opened the case, signed its warrant, brought the complaint, or the accused
+  cannot hear it. Per account and court: one hearing per real hour, 1000 silver of fines and costs a
+  day.
+- Judicial immunity: opening a case against someone holding the justice power needs the opener to
+  attest it is not about a ruling, warrant or finding made in office; the attestation is on the
+  record. Immunity ends for acts outside the office and for corruption proven on appeal or by staff.
 
 ## Custody (`code/game/mob/groups/faction_custody.dm`)
 

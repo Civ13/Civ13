@@ -175,5 +175,36 @@ var/justice_p_runtime_error = FALSE
 	justice_p_check(istext(plot) && justice_jurisdiction(locate(3, 3, 1)) == "Eagles" && justice_binds("Eagles", locate(3, 3, 1)), "a court binds on its registered plot")
 	justice_p_check(!justice_binds("Eagles", locate(20, 20, 1)), "and not beyond it")
 
+	// Cases (faction_court_cases.dm).
+	var/list/rob = justice_law_make("No robbery", "criminal", "theft", "Exile", "Ada Reeve", 0)
+	rob["effective"] = 0
+	var/case_id = map.justice_case_open("Eagles", "criminal", "cymiller", "Cy Miller", rob, list("Bo Tanner", "botanner"))
+	var/list/CS = map.justice_case("Eagles", case_id)
+	justice_p_check(justice_case_valid(CS) && CS["state"] == "open" && map.justice_open_case_of("Eagles", "cymiller") == case_id, "a summons opens a case")
+	justice_p_check(justice_recusal(CS, "botanner") == "you opened this case" && justice_recusal(CS, "cymiller") == "you are the accused" && isnull(justice_recusal(CS, "adareeve")), "the judge who opened it, or the accused, cannot hear it")
+	map.justice_case_enter("Eagles", case_id, "Bo Tanner", "botanner", "Seen near the barn", list())
+	map.justice_case_warrant("Eagles", case_id, "Bo Tanner", "botanner")
+	justice_p_check(CS["entries"][1]["kind"] == "text" && !CS["warrant"]["evidence"] && findtext(justice_warrant_line(CS["warrant"]), "issued without evidence"), "a warrant without evidence is marked so")
+	justice_p_check(islist(R["warrants"]["cymiller"]), "the warrant is live")
+	var/obj/item/weapon/paper/report = new(locate(4, 4, 1))
+	report.court_evidence = justice_evidence_record("fingerprint register search", "the lifted print fits the card filed for Cy Miller")
+	map.justice_case_enter("Eagles", case_id, "Bo Tanner", "botanner", "", list(report.court_evidence, list("forged" = TRUE)))
+	justice_p_check(length(CS["entries"]) == 2 && CS["entries"][2]["kind"] == "evidence" && length(CS["entries"][2]["evidence"]) == 1 && justice_case_has_evidence(CS), "evidence entries keep only transcribed records")
+	report.info = "Cy Miller is innocent"
+	justice_p_check(findtext(justice_entry_line(CS["entries"][2]), "fits the card filed"), "rewriting the paper does not change the entry")
+	justice_p_check(justice_hearing_sentences(rob, FALSE) ~= list("Warning", "Fine", "Exile") && ("Custody" in justice_hearing_sentences(rob, TRUE)), "body sentences need the accused present")
+	justice_p_check(map.justice_silver_room("Eagles", "cymiller") == 1000, "a day allows 1000 silver")
+	map.justice_silver_spend("Eagles", "cymiller", 700)
+	justice_p_check(map.justice_silver_room("Eagles", "cymiller") == 300, "fines and costs count against it")
+	map.justice_case_close("Eagles", case_id, "Guilty: exiled", "Ada Reeve")
+	justice_p_check(CS["state"] == "closed" && map.justice_heard_recently("Eagles", "cymiller"), "one hearing per account per hour")
+	map.justice_sentence("Eagles", "cymiller", "Cy Miller", "No robbery", "Exile", 99, "Ada Reeve")
+	justice_p_check(islist(R["exiles"]["cymiller"]) && R["exiles"]["cymiller"][3] <= recruitment_now() + 7 * 864000 + 1, "exile is recorded for at most seven days")
+	map.justice_pardon("Eagles", "cymiller", "Ada Reeve")
+	justice_p_check(!R["exiles"]["cymiller"], "a pardon ends exile")
+	CS["law"] = "broken"
+	map.justice_normalize()
+	justice_p_check(!map.justice_case("Eagles", case_id), "malformed cases are dropped")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")
