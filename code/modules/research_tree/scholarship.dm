@@ -72,6 +72,7 @@ var/global/list/scholar_node_related = list(
 	"aluminium_refining" = "natural_science",
 	"soil_science" = "natural_science",
 	"crop_breeding" = "natural_science",
+	"mendelian_genetics" = "natural_science",
 	"planetary_survey" = "natural_science",
 	"off_world_mining" = "natural_science",
 	"local_resources" = "natural_science")

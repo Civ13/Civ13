@@ -1,5 +1,5 @@
-// Crop genetics (docs/genetics-plan.md): seed selection (phase 1) and the
-// landraces of the lands (phase 2).
+// Crop genetics (docs/genetics-plan.md): seed selection (phase 1), the
+// landraces of the lands (phase 2) and Mendel's crosses with blight (phase 3).
 //
 // A seed stack, the crop grown from it and a hydroponics tray may carry a
 // strain: a name and four traits from 0 to 5. Seed with no strain is a
@@ -27,6 +27,20 @@
 // wild crops that grow there carry that land's own strain, named for the land
 // with one trait at 1. Gaia and the older maps have none, so a farmer who wants
 // a hardier wheat or a tougher potato has to bring the seed home.
+//
+// Mendelian Genetics (Agriculture, era 4) gives the pollinating brush, the
+// breeder's notebook and Bordeaux mixture:
+// - Brush a flowering crop to gather its pollen, then a flowering crop of the
+//   same kind and another strain: that crop's seed is a cross, each trait from
+//   one parent at random, sometimes one better where both parents share it,
+//   up to 4.
+// - The notebook used on a crop or seed reads its strain exactly.
+// - A crop bred to hardiness 4 or more grows one season more (frost-hardy).
+// - Blight: a crop with resistance 0 or 1 can rarely catch blight as it grows.
+//   A blighted crop stops growing, dies after a few minutes and passes the
+//   blight to the crops beside it of the very same strain; other strains stop
+//   it, and resistance can shake it off. Bordeaux mixture sprayed on a crop
+//   cures it and keeps blight off for the rest of its life.
 
 #define CROP_GENE_MAX 5
 #define CROP_SELECTION_CAP 2
@@ -41,6 +55,13 @@
 #define CROP_HARDINESS_WATER_SAVING 0.08
 #define CROP_RESISTANCE_CHANCE 15
 #define CROP_STRAIN_NAME_MAX 32
+#define CROP_CROSS_CAP 4
+#define CROP_CROSS_BOOST_CHANCE 20
+#define CROP_HARDY_SEASON 4
+#define CROP_BLIGHT_CHANCE 0.02 // percent per growth step, resistance 0
+#define CROP_BLIGHT_STEPS 3
+#define CROP_BLIGHT_COLOR "#a89a6a"
+#define BORDEAUX_DOSE 2
 
 /obj/item/stack/farming/seeds
 	var/strain_name = null
@@ -57,6 +78,10 @@
 	var/gene_vigour = 0
 	var/gene_hardiness = 0
 	var/gene_resistance = 0
+	var/list/pollen = null // list(crop, strain name, yield, vigour, hardiness, resistance) brushed on
+	var/blighted = FALSE
+	var/blight_steps = 0
+	var/blight_proof = FALSE // sprayed with Bordeaux mixture
 
 /obj/structure/hydroponics_tray
 	var/strain_name = null
@@ -200,6 +225,14 @@
 	. = list()
 	if (!D)
 		return
+	if (istype(D, /obj/structure/farming/plant))
+		var/obj/structure/farming/plant/P = D
+		if (P.blighted)
+			. += "<span class='warning'>Its leaves are spotted brown with blight.</span>"
+		else if (P.blight_proof)
+			. += "It has been sprayed with Bordeaux mixture against blight."
+		if (P.pollen)
+			. += "Its flowers have been dusted with pollen from another strain."
 	var/strain = D.vars["strain_name"]
 	var/total = crop_gene_total(D)
 	if (!strain && !total)
@@ -285,6 +318,10 @@
 	if (istype(W, /obj/item/weapon/pen))
 		name_strain(user)
 		return
+	if (istype(W, /obj/item/breeders_notebook))
+		var/obj/item/breeders_notebook/N = W
+		N.read_strain(src, user)
+		return
 	return ..()
 
 /obj/item/stack/farming/seeds/proc/name_strain(mob/user)
@@ -310,11 +347,14 @@
 /obj/item/stack/farming/seeds/proc/sow_genes(obj/structure/farming/plant/P)
 	if (istype(P))
 		crop_genes_copy(src, P)
+		P.crop_hardy_seasons()
 
 // ---- crops -------------------------------------------------------------------
 
 // Seed selection, called by the harvest in farming.dm before the seed is made.
 /obj/structure/farming/plant/proc/crop_genetics_harvest(mob/user, bonus)
+	if (pollen)
+		return crop_cross(user)
 	var/well_grown = plant_nutrition >= CROP_SELECTION_FED && (!max_water || water >= max_water / 3)
 	return crop_select_seed(src, user, bonus, well_grown, plant_nutrition < CROP_DRIFT_STARVED, plant)
 
@@ -339,6 +379,218 @@
 /obj/structure/farming/plant/proc/crop_gene_resists_pests()
 	return gene_resistance > 0 && prob(gene_resistance * CROP_RESISTANCE_CHANCE)
 
+// ---- Mendel: crosses -----------------------------------------------------------
+
+/proc/crop_pollen_of(obj/structure/farming/plant/P)
+	return list(P.plant, P.strain_name, P.gene_yield, P.gene_vigour, P.gene_hardiness, P.gene_resistance)
+
+/proc/crop_pollen_same(list/pollen, obj/structure/farming/plant/P)
+	return pollen && pollen.len == 6 && pollen[2] == P.strain_name && pollen[3] == P.gene_yield && pollen[4] == P.gene_vigour && pollen[5] == P.gene_hardiness && pollen[6] == P.gene_resistance
+
+// Turns this crop's genes into a cross with the pollen brushed on it.
+/obj/structure/farming/plant/proc/crop_cross(mob/user)
+	var/list/father = pollen
+	pollen = null
+	if (!islist(father) || father.len != 6 || father[1] != plant)
+		return null
+	var/list/traits = crop_gene_traits()
+	var/i = 3
+	for (var/trait in traits)
+		var/mine = vars[traits[trait]]
+		var/theirs = father[i++]
+		var/value = pick(mine, theirs)
+		if (mine > 0 && theirs > 0 && prob(CROP_CROSS_BOOST_CHANCE))
+			value = max(mine, theirs) + 1
+		vars[traits[trait]] = clamp(value, 0, CROP_CROSS_CAP)
+	var/mother_name = strain_name ? strain_name : "common [plant]"
+	var/father_name = father[2] ? father[2] : "common [plant]"
+	strain_name = copytext("[mother_name] x [father_name]", 1, CROP_STRAIN_NAME_MAX * 2)
+	strain_named = FALSE
+	if (user)
+		to_chat(user, SPAN_NOTICE("The seed is a cross of [mother_name] and [father_name]. Name it with a pen."))
+	return "cross"
+
+// The pollinating brush and the notebook on a crop (farming.dm attackby).
+/obj/structure/farming/plant/proc/crop_genetics_tool(obj/item/W, mob/user)
+	if (istype(W, /obj/item/pollinating_brush))
+		var/obj/item/pollinating_brush/B = W
+		B.brush(src, user)
+		return TRUE
+	if (istype(W, /obj/item/breeders_notebook))
+		var/obj/item/breeders_notebook/N = W
+		N.read_strain(src, user)
+		return TRUE
+	return FALSE
+
+/obj/structure/farming/plant/proc/crop_flowering()
+	return !vstatic && stage >= 3 && stage < readyStageMin
+
+/obj/item/pollinating_brush
+	name = "pollinating brush"
+	desc = "A small soft brush for carrying pollen by hand. Brush a flowering crop to gather its pollen, then brush a flowering crop of the same kind and another strain: its seed will be a cross of the two."
+	icon = 'icons/obj/dentistry.dmi'
+	icon_state = "toothbrush"
+	w_class = ITEM_SIZE_TINY
+	var/list/pollen = null
+
+/obj/item/pollinating_brush/examine(mob/user, distance)
+	..()
+	if (pollen)
+		to_chat(user, SPAN_NOTICE("It is dusted with [pollen[1]] pollen[pollen[2] ? " of [pollen[2]]" : ""]."))
+
+/obj/item/pollinating_brush/attack_self(mob/user)
+	if (pollen)
+		pollen = null
+		to_chat(user, SPAN_NOTICE("You flick the brush clean."))
+
+/obj/item/pollinating_brush/proc/brush(obj/structure/farming/plant/P, mob/user)
+	if (ishuman(user) && !crafting_node_allowed_or_warn(user, "mendelian_genetics"))
+		return FALSE
+	if (!P.crop_flowering())
+		to_chat(user, SPAN_WARNING("\The [P] is not in flower. Crops flower while they are young, before the crop is ready."))
+		return FALSE
+	if (!pollen)
+		pollen = crop_pollen_of(P)
+		to_chat(user, SPAN_NOTICE("You gather pollen from 	he [P]."))
+		return TRUE
+	if (pollen[1] != P.plant)
+		to_chat(user, SPAN_WARNING("[capitalize(pollen[1])] pollen will not take on 	he [P]. Flick the brush clean first."))
+		return FALSE
+	if (crop_pollen_same(pollen, P))
+		to_chat(user, SPAN_WARNING("That is the same strain. Brush a crop of another strain to make a cross."))
+		return FALSE
+	if (!do_after(user, 20, P))
+		return FALSE
+	P.pollen = pollen
+	pollen = null
+	to_chat(user, SPAN_NOTICE("You dust the flowers of 	he [P]. Its seed will be a cross."))
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.adaptStat("farming", 1)
+	return TRUE
+
+/obj/item/breeders_notebook
+	name = "breeder's notebook"
+	desc = "A stout notebook for a plant breeder. Use it on a crop or on seed to read its strain exactly."
+	icon = 'icons/obj/vehicles/train_platforms.dmi'
+	icon_state = "guard_journal"
+	w_class = ITEM_SIZE_SMALL
+
+/obj/item/breeders_notebook/proc/read_strain(datum/D, mob/user)
+	if (ishuman(user) && !crafting_node_allowed_or_warn(user, "mendelian_genetics"))
+		return FALSE
+	var/list/lines = crop_strain_lines(D, 3)
+	if (!lines.len)
+		lines += "There is nothing to note."
+	to_chat(user, SPAN_NOTICE("You note down 	he [D]:"))
+	for (var/line in lines)
+		to_chat(user, SPAN_NOTICE(line))
+	return TRUE
+
+// ---- hardiness 4+: one more season -----------------------------------------------
+
+// Adds the first season next to the crop's own that it lacks. Temperate seasons only.
+/obj/structure/farming/plant/proc/crop_hardy_seasons()
+	if (gene_hardiness < CROP_HARDY_SEASON || !islist(seasons))
+		return FALSE
+	winter_hardy = TRUE
+	var/list/cycle = list("WINTER", "SPRING", "SUMMER", "FALL")
+	for (var/i = 1 to cycle.len)
+		var/here = cycle[i]
+		if (here in seasons)
+			continue
+		var/before = cycle[i == 1 ? cycle.len : i - 1]
+		var/after = cycle[i == cycle.len ? 1 : i + 1]
+		if ((before in seasons) || (after in seasons))
+			seasons = seasons.Copy() + here
+			return TRUE
+	return FALSE
+
+// ---- blight -------------------------------------------------------------------
+
+// Called on each growth step from water_proc (farming.dm). TRUE while blighted,
+// which skips the rest of the step's weather and water.
+/obj/structure/farming/plant/proc/crop_blight_step()
+	if (vstatic || wild || stage > readyStageMax)
+		return FALSE
+	if (!blighted)
+		if (!blight_proof && gene_resistance < 2 && prob(gene_resistance ? CROP_BLIGHT_CHANCE / 2 : CROP_BLIGHT_CHANCE))
+			crop_blight_infect()
+		return FALSE
+	blight_steps++
+	if (stage > 1 && stage < readyStageMin)
+		stage-- // the blight holds it back
+	crop_blight_spread()
+	if (blight_steps >= CROP_BLIGHT_STEPS)
+		set_dead("blighted")
+	return TRUE
+
+/obj/structure/farming/plant/proc/crop_blight_infect()
+	if (blighted || blight_proof)
+		return FALSE
+	blighted = TRUE
+	blight_steps = 0
+	color = CROP_BLIGHT_COLOR
+	return TRUE
+
+// Only crops of the very same strain catch it from this one.
+/obj/structure/farming/plant/proc/crop_blight_spread()
+	. = 0
+	for (var/obj/structure/farming/plant/P in orange(1, src))
+		if (P.blighted || P.blight_proof || P.vstatic || P.wild || P.stage > P.readyStageMax || P.plant != plant || !crop_genes_same(P, src))
+			continue
+		if (P.crop_gene_resists_pests())
+			continue
+		if (P.crop_blight_infect())
+			.++
+
+/obj/structure/farming/plant/proc/crop_bordeaux_treat()
+	if (vstatic || wild || stage > readyStageMax || (blight_proof && !blighted))
+		return FALSE
+	blight_proof = TRUE
+	if (blighted)
+		blighted = FALSE
+		blight_steps = 0
+		color = initial(color)
+	return TRUE
+
+// Bordeaux mixture sprayed on T (green_revolution.dm farm_chemical_treat_turf).
+/proc/crop_bordeaux_treat_turf(turf/T, datum/reagents/R)
+	. = 0
+	if (!T || !R || !R.has_reagent("bordeaux_mixture", BORDEAUX_DOSE))
+		return
+	var/hit = FALSE
+	for (var/obj/structure/farming/plant/P in T)
+		if (P.crop_bordeaux_treat())
+			hit = TRUE
+	if (hit)
+		R.remove_reagent("bordeaux_mixture", BORDEAUX_DOSE)
+		. = BORDEAUX_DOSE
+
+/proc/crop_holds_fungicide(datum/reagents/R)
+	return R && R.has_reagent("bordeaux_mixture", BORDEAUX_DOSE)
+
+/datum/reagent/toxin/bordeaux_mixture
+	name = "Bordeaux Mixture"
+	id = "bordeaux_mixture"
+	description = "Blue copper sulphate and slaked lime in water: a fungicide sprayed on crops against blight."
+	taste_description = "bitter metal"
+	color = "#4A90C8"
+	strength = 1
+
+/datum/chemical_reaction/bordeaux_mixture
+	name = "Bordeaux Mixture"
+	id = "bordeaux_mixture"
+	result = "bordeaux_mixture"
+	required_reagents = list("copper" = 1, "sacid" = 1, "quicklime_powder" = 1, "water" = 2)
+	result_amount = 5
+	required_node = "mendelian_genetics"
+
+/obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux
+	name = "Bordeaux mixture jug"
+	desc = "A metal can for Bordeaux mixture. Fill it from the chemistry bench and use it on a crop to cure blight and keep it off."
+	icon_state = "herbicide_jug"
+
 // ---- hydroponics -------------------------------------------------------------
 
 /obj/structure/hydroponics_tray/proc/crop_genetics_harvest(mob/user, harvested)
@@ -358,3 +610,10 @@
 #undef CROP_HARDINESS_WATER_SAVING
 #undef CROP_RESISTANCE_CHANCE
 #undef CROP_STRAIN_NAME_MAX
+#undef CROP_CROSS_CAP
+#undef CROP_CROSS_BOOST_CHANCE
+#undef CROP_HARDY_SEASON
+#undef CROP_BLIGHT_CHANCE
+#undef CROP_BLIGHT_STEPS
+#undef CROP_BLIGHT_COLOR
+#undef BORDEAUX_DOSE
