@@ -3760,6 +3760,11 @@ RECIPE: /material/bone/,human-tooth dentures,/obj/item/dentures/human,2,150,0,1,
 RECIPE: /material/clay/,unfired porcelain dentures,/obj/item/weapon/clay/porcelain_dentures,2,90,0,1,healthcare,0,0,0,8,null
 RECIPE: /material/rubber/,vulcanite dentures,/obj/item/dentures/vulcanite,2,90,0,1,healthcare,0,0,0,8,null
 RECIPE: /material/plastic/,acrylic dentures,/obj/item/dentures/acrylic,2,60,0,1,healthcare,0,0,0,8,null
+RECIPE: /material/steel/,root canal files,/obj/item/weapon/surgery/endodontic_files,1,60,0,1,healthcare,0,0,0,8,null
+RECIPE: /material/gold/,gold crown,/obj/item/dental_crown,1,60,0,1,healthcare,0,0,0,8,null
+RECIPE: /material/clay/,unfired porcelain crown,/obj/item/weapon/clay/porcelain_crown,1,60,0,1,healthcare,0,0,0,8,null
+RECIPE: /material/steel/,braces,/obj/item/dental_braces,1,60,0,1,healthcare,0,0,0,8,null
+RECIPE: /material/plastic/,fluoride toothpaste,/obj/item/weapon/toothpaste,1,30,0,1,healthcare,0,0,0,8,null
 
 // Pigeon post.
 RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,paper & printing,14,0,0,8,null

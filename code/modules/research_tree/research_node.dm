@@ -967,6 +967,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/shoes/weather/climbing_boots" = "alloys",
 		// --- anesthetic_surgery (4) ---
 		"/obj/item/dentures/vulcanite" = "anesthetic_surgery",
+		"/obj/item/dental_crown" = "anesthetic_surgery",
 		"/obj/item/weapon/clay/porcelain_dentures" = "anesthetic_surgery",
 		"/obj/item/clothing/mask/sterile" = "anesthetic_surgery",
 		"/obj/item/clothing/suit/storage/jacket/surgeon" = "anesthetic_surgery",
@@ -2303,6 +2304,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/roller" = "field_medicine",
 		// --- modern_medicine (2) ---
 		"/obj/item/dentures/acrylic" = "modern_medicine",
+		"/obj/item/weapon/surgery/endodontic_files" = "modern_medicine",
+		"/obj/item/weapon/clay/porcelain_crown" = "modern_medicine",
+		"/obj/item/dental_braces" = "modern_medicine",
+		"/obj/item/weapon/toothpaste" = "modern_medicine",
 		"/obj/item/weapon/prosthesis/arm_jointed" = "modern_medicine",
 		// --- monuments (17) ---
 		"/obj/item/weapon/material/bust" = "monuments",
