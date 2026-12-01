@@ -270,8 +270,8 @@ var/global/list/los_active_contexts
 		blocking_tiles = list()
 		for (var/datum/los_cell/B in blockers)
 			blocking_tiles["[B.tile_x],[B.tile_y]"] = TRUE
-	for (var/dx = -1, dx <= 1, dx++)
-		for (var/dy = -1, dy <= 1, dy++)
+	for (var/dx in -1 to 1)
+		for (var/dy in -1 to 1)
 			if (!dx && !dy)
 				continue
 			var/nx = target_tile_x + dx
