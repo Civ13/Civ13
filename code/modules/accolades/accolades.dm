@@ -504,6 +504,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		if(H.client && !QDELETED(H))
 			H.accolade_minute()
 	character_slots_tick()
+	justice_custody_tick() // faction_custody.dm: custody runs on play time
 
 // -- the window ------------------------------------------------------------------
 

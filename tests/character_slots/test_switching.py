@@ -41,7 +41,7 @@ class CharacterSlotSourceTest(unittest.TestCase):
         self.assertIn("character_slot_resting(owner)", leave)
         self.assertIn("character_idle_minutes < CHARACTER_SLOT_IDLE_MINUTES", leave)
         trouble = body("/mob/living/human/proc/character_slot_body_refusal()")
-        for needle in ("handcuffed || legcuffed", "justice_examine_lines(src)", "cell_sentence_left > 0", "round_fact_hit_time"):
+        for needle in ("handcuffed || legcuffed", "justice_examine_lines(src)", "justice_custody_left > 0", "round_fact_hit_time"):
             self.assertIn(needle, trouble)
         self.assertIn("#define CHARACTER_SLOT_RETURN_WAIT 3600", SOURCE)
         self.assertIn("#define CHARACTER_SLOT_IDLE_MINUTES 30", SOURCE)

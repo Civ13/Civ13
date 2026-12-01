@@ -31,9 +31,24 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('RECIPE: /material/wood/,gavel block,/obj/item/weapon/gavelblock,', recipes)
         self.assertIn('RECIPE: /material/wood/,gavel hammer,/obj/item/weapon/gavelhammer,', recipes)
 
-    def test_judges_set_cell_timers(self):
+    def test_cell_timer_is_gone(self):
         ops = read('code/modules/1713/cmss13_ops.dm')
-        self.assertIn('justice_can_jail(H)', ops.split('/proc/can_set_cell_timer(', 1)[1].split('\n/', 1)[0])
+        self.assertNotIn('cell_sentence', ops)
+        self.assertNotIn('Cell Timer', ops)
+        self.assertNotIn('justice_can_jail', self.text)
+
+    def test_custody_runs_on_play_time(self):
+        custody = read('code/game/mob/groups/faction_custody.dm')
+        self.assertIn('justice_custody_tick()', read('code/modules/accolades/accolades.dm'))
+        self.assertIn('#define CUSTODY_HOLD_MINUTES 30', custody)
+        self.assertIn('#define CUSTODY_RULING_MAX 30', custody)
+        self.assertIn('#define CUSTODY_DAY_MAX 60', custody)
+        tick = custody.split('/proc/justice_custody_tick(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (!H.client)', tick)
+        self.assertIn('H.justice_custody_left = 0 // custody ends with the body', tick)
+        take = custody.split('/mob/living/human/proc/justice_take_into_custody(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_binds(faction, get_turf(M))', take)
+        self.assertIn('(M.handcuffed || M.legcuffed)', take)
 
     def test_trial_needs_a_gavel_and_rechecks(self):
         trial = self.text.split('/mob/living/human/proc/justice_hold_trial(', 1)[1].split('\n/', 1)[0]

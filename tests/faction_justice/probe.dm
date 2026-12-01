@@ -73,12 +73,28 @@ var/justice_p_runtime_error = FALSE
 	var/mob/living/human/justice_probe/A = justice_p_member("Cy Miller", "cymiller", 12)
 	A.civilization = "Wolves"
 
-	justice_p_check(!justice_can_jail(J), "an ordinary member cannot set cell timers")
+	justice_p_check(!justice_can_judge("Eagles", J, "criminal"), "an ordinary member cannot judge")
 	var/list/O = map.office_record("Eagles")
 	O["offices"]["Judge"] = list("justice")
 	map.office_appoint("Eagles", "Judge", "botanner", "Bo Tanner", 0)
-	justice_p_check(justice_can_jail(J) && can_set_cell_timer(J), "a judge can set cell timers")
-	justice_p_check(can_set_cell_timer(L), "so can the leader")
+	justice_p_check(justice_can_judge("Eagles", J, "criminal"), "a judge can")
+
+	// Lawful custody (faction_custody.dm).
+	justice_p_check(justice_custody_start(A, "Eagles", "sentence", 99, "Bo Tanner") == 30 && A.justice_custody_left == 30, "a custody ruling is capped at 30 minutes")
+	justice_p_check(!justice_custody_start(A, "Eagles", "sentence", 10, "Bo Tanner"), "someone already held cannot be held twice")
+	justice_p_check(findtext(justice_custody_examine_line(A), "lawfully held"), "examining a prisoner shows the lawful term")
+	justice_custody_tick()
+	justice_p_check(A.justice_custody_left == 30, "offline time does not count")
+	justice_custody_release(A, "Bo Tanner")
+	justice_p_check(!A.justice_custody_left && A.justice_custody_over == 0 && findtext(justice_custody_examine_line(A), "is over"), "after the term the holding is over")
+	justice_p_check(justice_custody_start(A, "Eagles", "holding", 99, "Bo Tanner") == 30, "the day's custody across courts is capped at 60 minutes")
+	justice_custody_release(A, "Bo Tanner")
+	justice_p_check(!justice_custody_start(A, "Eagles", "sentence", 5, "Bo Tanner") && !map.justice_custody_room("cymiller"), "no more custody that day")
+	A.stat = DEAD
+	A.justice_custody_left = 5
+	justice_custody_tick()
+	justice_p_check(!A.justice_custody_left && A.justice_custody_over == -1, "custody ends with the body")
+	A.stat = CONSCIOUS
 
 	justice_p_check(map.justice_warrant("Eagles", "cymiller", "Cy Miller", "theft", "Bo Tanner"), "a warrant is issued")
 	var/list/lines = justice_examine_lines(A)
