@@ -517,6 +517,7 @@
 "/mob/living/human:combat_reaction_try": ["mob/living/attacker, trigger, zone, obj/item/attacking_weapon", "Called from the attack and grab procs with the zone the attack aims at. TRUE means a \"before\" reaction stopped the opponent's action."],
 "/mob/living/human:combat_reaction_weapon": ["", "The weapon in the active hand, if any. Wraps and gloves are worn, not held."],
 "/mob/living/human:combat_stance_examine_line": ["datum/gender/T", "One line for examine: a stance others can read and counter."],
+"/mob/living/human:court_summons": ["", "Cases against you: read them, send a written defence or name an advocate.", "Court Summons"],
 "/mob/living/human:craft_within_reach_listed": ["", "Open the Crafting window for the materials in your hands and on the tiles around you.", "Craft With Nearby Materials"],
 "/mob/living/human:demand_release": ["", "Say your lawful custody is over.", "Demand Release"],
 "/mob/living/human:design_faction_symbol": ["", "Modify your faction's symbol. Changes appear on banners once saved.", "Modify Faction Symbol"],
