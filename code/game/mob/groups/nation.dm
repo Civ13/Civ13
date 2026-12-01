@@ -85,6 +85,7 @@ var/global/list/nation_assembly_tiers = nation_assembly_tiers_table()
 	nation_assemblies_report()
 	nation_eras_report()
 	nation_census_report()
+	province_holdings_report() // province_holding.dm
 	province_vassal_tribute() // province_treaties.dm
 	nation_succession_report()
 	return TRUE

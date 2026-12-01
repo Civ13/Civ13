@@ -9,7 +9,10 @@
 // - A holder that falls below 6 points from 4 people is warned and loses the
 //   province after 48 hours (up to 72 for a ranked settlement) unless it recovers. A destroyed bed or hall is a
 //   fall like any other, so it has the same 48 hours to be rebuilt.
-// - A nation, or a faction outside one, holds at most 3 provinces of a land.
+// - A nation, or a faction outside one, holds at most 3 provinces of a land,
+//   and a nation at most 6 across every land of the group: each world tells
+//   the coordinator how many it holds there (op "holdings", nations.py) and
+//   counts the other lands from the registry.
 // - A take or a loss that falls due waits for the province's daily defence
 //   window (province_siege.dm), so a side asleep in another time zone is safe.
 // A recruitment station works on a continent only in a province its side
@@ -26,6 +29,7 @@
 
 #define PROVINCE_GAIN_HOURS 72
 #define PROVINCE_CAP_PER_LAND 3
+#define PROVINCE_CAP_WORLDWIDE 6
 #define PROVINCE_STATION_RESIDENTS 3
 #define PROVINCE_PREVIEW_DAYS 21
 
@@ -80,7 +84,39 @@
 	var/datum/province_map/P = map.province_map()
 	if (P && (held + 1) * 2 > length(P.names))
 		return "its bloc would hold more than half of this land"
+	var/everywhere = province_holdings_worldwide(group)
+	if (everywhere >= PROVINCE_CAP_WORLDWIDE)
+		return "its nation already holds [everywhere] provinces across the lands"
 	return null
+
+// Provinces a nation holds in every land: here as counted, elsewhere as the
+// other worlds last told the coordinator. A faction outside a nation lives in
+// one land, so for it this is only the count here.
+/proc/province_holdings_worldwide(group)
+	. = province_holdings_count(group)
+	if (!istext(group) || findtext(group, "nation:") != 1)
+		return
+	var/list/N = nation_registry[copytext(group, 8)]
+	var/list/elsewhere = islist(N) ? N["holdings"] : null
+	if (!islist(elsewhere))
+		return
+	for (var/land in elsewhere)
+		if (land != shard_group.region && isnum(elsewhere[land]))
+			. += max(0, elsewhere[land])
+
+// Tells the coordinator how many provinces each nation holds in this land,
+// when that differs from the registry. Sleeps (nations_refresh calls it).
+/proc/province_holdings_report()
+	if (!map || !map.province_map())
+		return
+	for (var/nid in nation_registry)
+		var/list/N = nation_registry[nid]
+		var/list/known = islist(N["holdings"]) ? N["holdings"] : list()
+		var/count = min(50, province_holdings_count("nation:[nid]"))
+		var/was = isnum(known[shard_group.region]) ? known[shard_group.region] : 0
+		var/carrier = "civ:[shard_group.region]:nation [nid]"
+		if (count != was && !nation_pending_for(carrier, "holdings"))
+			nation_send(list("op" = "holdings", "actor" = "world", "faction" = carrier, "nation" = nid, "count" = count))
 
 // TRUE when the group's stake meets the minimum to lead or keep a province.
 /proc/province_stake_enough(list/G)
@@ -212,9 +248,10 @@
 	if (province_rules_active())
 		return "Recruitment stations here work only in a province your side holds, for a faction with [PROVINCE_STATION_RESIDENTS] residents of its own there."
 	var/days = round((map.province_rules_from() - world.realtime) / 864000, 0.1)
-	return "In [days] days, recruitment stations here will work only in a province your side holds. Taking a province takes [PROVINCE_GAIN_HOURS] hours of leading it; a side holds at most [PROVINCE_CAP_PER_LAND] provinces of a land."
+	return "In [days] days, recruitment stations here will work only in a province your side holds. Taking a province takes [PROVINCE_GAIN_HOURS] hours of leading it; a side holds at most [PROVINCE_CAP_PER_LAND] provinces of a land, and a nation at most [PROVINCE_CAP_WORLDWIDE] across every land."
 
 #undef PROVINCE_GAIN_HOURS
 #undef PROVINCE_CAP_PER_LAND
+#undef PROVINCE_CAP_WORLDWIDE
 #undef PROVINCE_STATION_RESIDENTS
 #undef PROVINCE_PREVIEW_DAYS
