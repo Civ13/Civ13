@@ -281,7 +281,9 @@
 //////////////////////////////////////////////////////////////////////////////
 // Millstones: grain to flour.
 
-var/global/list/millstone_grains = list(
+var/global/list/millstone_grains = millstone_grains_table()
+/proc/millstone_grains_table()
+	return list(
 	"wheat" = list(/obj/item/weapon/reagent_containers/food/snacks/grown/wheat, /obj/item/weapon/reagent_containers/food/condiment/flour),
 	"oat" = list(/obj/item/weapon/reagent_containers/food/snacks/grown/oat, /obj/item/weapon/reagent_containers/food/condiment/flour/oatflour),
 	"barley" = list(/obj/item/weapon/reagent_containers/food/snacks/grown/barley, /obj/item/weapon/reagent_containers/food/condiment/flour/barleyflour),

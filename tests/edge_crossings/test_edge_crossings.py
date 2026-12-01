@@ -92,8 +92,8 @@ class EdgeCrossingTests(unittest.TestCase):
         self.assertEqual(build.main(['--check']), 0)
         dm = (ROOT / 'code/modules/persistence/world_links.dm').read_text(encoding='utf-8')
         self.assertIn('#include "code\\modules\\persistence\\world_links.dm"', (ROOT / 'civ13.dme').read_text(encoding='utf-8'))
-        self.assertIn('var/global/list/world_links = list(', dm)
-        self.assertIn('var/global/list/continent_layout = list(', dm)
+        self.assertIn('var/global/list/world_links = world_links_table()', dm)
+        self.assertIn('var/global/list/continent_layout = continent_layout_table()', dm)
         lanes = (ROOT / 'code/modules/naval/sea_lanes.dm').read_text(encoding='utf-8')
         self.assertNotIn('var/global/list/continent_layout', lanes)
 

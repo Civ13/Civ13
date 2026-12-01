@@ -18,7 +18,9 @@ var/global/list/scholar_disciplines = list(
 	"military" = "Military Science")
 
 // Nodes whose discipline differs from their category's default.
-var/global/list/scholar_node_disciplines = list(
+var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
+/proc/scholar_node_disciplines_table()
+	return list(
 	"early_economy" = "mathematics",
 	"papermaking" = "mathematics",
 	"printing_currency" = "mathematics",
@@ -51,7 +53,9 @@ var/global/list/scholar_node_disciplines = list(
 // SCHOLAR_RELATED_SHARE of the gain in the related discipline, never its
 // Basic Mathematics share again. Nothing is gated by it: a subject still
 // needs only its own discipline, and the tree order is unchanged.
-var/global/list/scholar_node_related = list(
+var/global/list/scholar_node_related = scholar_node_related_table()
+/proc/scholar_node_related_table()
+	return list(
 	"pottery_storage" = "natural_science",
 	"herbalism" = "natural_science",
 	"stone_masonry" = "natural_science",

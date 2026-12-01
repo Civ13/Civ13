@@ -345,6 +345,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 						new kind(G)
 						placed++
 
+/// Slowly decays every custom religion's points, then reschedules itself every two minutes.
 /obj/map_metadata/proc/religious_timer()
 	if (custom_religions.len > 0)
 		for (var/rel in custom_religions)

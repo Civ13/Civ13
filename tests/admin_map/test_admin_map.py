@@ -98,7 +98,7 @@ class AdminMapTests(unittest.TestCase):
             self.assertFalse((ROOT / 'code/modules/admin/verbs' / old).exists(), old)
         verbs = read('code/modules/admin/admin_verbs.dm')
         for name in ('admin_verbs_admin', 'admin_verbs_mod', 'admin_verbs_trialadmin'):
-            start = verbs.index(f'var/list/{name} = list(')
+            start = verbs.index(f'/proc/{name}_table()\n\treturn list(')
             self.assertIn('/client/proc/admin_map,', verbs[start:verbs.index('\n)', start)], name)
         start = verbs.index('var/list/admin_verbs_mentor = list(')
         self.assertNotIn('admin_map', verbs[start:verbs.index('\n)', start)])

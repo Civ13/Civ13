@@ -31,7 +31,9 @@
 	var/part_wear = 0
 
 // machine type -> list(slot = list(part type, standard material)). The nearest listed ancestor applies.
-var/global/list/machine_slot_tables = list(
+var/global/list/machine_slot_tables = machine_slot_tables_table()
+/proc/machine_slot_tables_table()
+	return list(
 	/obj/structure/mill = list(
 		"shaft" = list(/obj/item/machine_part/shaft, "wood"),
 		"bearing" = list(/obj/item/machine_part/bearing, "wood")),

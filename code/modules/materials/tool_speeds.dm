@@ -6,7 +6,9 @@
 // by its ROLE_WORK_HEAD performance, and never outside the listed range.
 // Pickaxe and shovel values are usespeed (higher is faster); hatchet values
 // are chopping_speed (lower is faster).
-var/global/list/tool_speed_families = list(
+var/global/list/tool_speed_families = tool_speed_families_table()
+/proc/tool_speed_families_table()
+	return list(
 	/obj/item/weapon/material/pickaxe = list("bone" = 1, "stone" = 1.5, "iron" = 2, "steel" = 3),
 	/obj/item/weapon/material/shovel = list("bone" = 0.6, "iron" = 1.5, "steel" = 2),
 	/obj/item/weapon/material/shovel/mattock = list("copper" = 1.3, "bronze" = 1.6, "iron" = 2, "steel" = 2.5),

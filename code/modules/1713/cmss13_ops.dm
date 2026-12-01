@@ -242,6 +242,7 @@
 	plant(A, user)
 
 // Hidden in nullspace like other planted charges; the door shows it.
+/// Plants the charge on structure `A`, logs it and starts the fuse.
 /obj/item/weapon/breaching_charge/proc/plant(obj/structure/A, mob/user)
 	if (persistence_save_active())
 		return FALSE
@@ -258,6 +259,7 @@
 	addtimer(CALLBACK(src, PROC_REF(detonate)), BREACH_FUSE)
 	return TRUE
 
+/// Blows the charge: breaks the target, stuns people right behind it and deafens others nearby.
 /obj/item/weapon/breaching_charge/proc/detonate()
 	var/obj/structure/A = target
 	target = null

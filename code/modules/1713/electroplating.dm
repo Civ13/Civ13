@@ -9,7 +9,9 @@
 
 // metal id = list(sheet type, adjective, tint, value bonus, wear multiplier).
 // A value bonus stays below the value of the sheet the coat uses up.
-var/global/list/plating_metals = list(
+var/global/list/plating_metals = plating_metals_table()
+/proc/plating_metals_table()
+	return list(
 	"gold" = list(/obj/item/stack/material/gold, "gold-plated", "#e8c547", 30, 1),
 	"silver" = list(/obj/item/stack/material/silver, "silver-plated", "#dfe3e8", 15, 1),
 	"copper" = list(/obj/item/stack/material/copper, "copper-plated", "#d08a52", 0, 0.75),

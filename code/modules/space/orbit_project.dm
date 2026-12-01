@@ -25,7 +25,9 @@
 #define ORBIT_RECOVERY_DELAY 100
 
 // Material kind = list(stack type, amount needed, label), for the starter layout.
-var/global/list/orbit_station_requirements = list(
+var/global/list/orbit_station_requirements = orbit_station_requirements_table()
+/proc/orbit_station_requirements_table()
+	return list(
 	"steel" = list(/obj/item/stack/material/steel, 180, "steel"),
 	"glass" = list(/obj/item/stack/material/glass, 40, "glass"),
 	"copper" = list(/obj/item/stack/material/copper, 40, "copper"),

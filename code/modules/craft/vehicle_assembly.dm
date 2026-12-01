@@ -491,7 +491,9 @@
 		lines += "It is too heavy to move."
 	return jointext(lines, "<br>")
 
-var/global/list/vehicle_assembly_colors = list(
+var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
+/proc/vehicle_assembly_colors_table()
+	return list(
 	"light gray" = "#A9A9A9",
 	"medium gray" = "#585A5C",
 	"dark gray" = "#3B3F41",

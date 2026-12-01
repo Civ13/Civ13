@@ -20,7 +20,7 @@ class AdminResearchRestore(unittest.TestCase):
     def test_included_and_registered(self):
         self.assertIn('#include "code\\modules\\admin\\verbs\\research_restore.dm"', read('civ13.dme'))
         lists = read('code/modules/admin/admin_verbs.dm')
-        admin = lists.split('var/list/admin_verbs_admin = list(', 1)[1].split('\n\t)', 1)[0]
+        admin = lists.split('var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list(', 1)[1].split('\n\t)', 1)[0]
         self.assertIn('/client/proc/cmd_admin_restore_research', admin)
 
     def test_admin_only_and_logged(self):

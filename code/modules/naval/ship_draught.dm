@@ -118,7 +118,9 @@
 // Her decks off the main deck, by level (her main deck is level 0). A deck
 // above stands on the level below it, her hold under her hull. "floor" is
 // what each tile of it is laid with, and what that costs.
-var/global/list/ship_draught_decks = list(
+var/global/list/ship_draught_decks = ship_draught_decks_table()
+/proc/ship_draught_decks_table()
+	return list(
 	"-1" = list("name" = "hold", "floor" = "s", "cost" = list("steel" = 1)),
 	"1" = list("name" = "deck above", "floor" = "w", "cost" = list("wood" = 2)),
 	"2" = list("name" = "second deck above", "floor" = "w", "cost" = list("wood" = 2)),

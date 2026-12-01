@@ -42,7 +42,7 @@ class CheckIllnesses(unittest.TestCase):
         for forbidden in ("admin_cure_disease(", "clear_disease(", "disease_type =", "disease ="):
             self.assertNotIn(forbidden, verb)
         lists = read("code/modules/admin/admin_verbs.dm")
-        admin = lists.split("var/list/admin_verbs_admin = list(", 1)[1].split("\n\t)", 1)[0]
+        admin = lists.split("var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list(", 1)[1].split("\n\t)", 1)[0]
         self.assertIn("/client/proc/cmd_admin_check_illnesses", admin)
 
     def test_agent_players_reports_illness(self):

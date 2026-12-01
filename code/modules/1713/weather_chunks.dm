@@ -90,13 +90,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 	// Prefer the middle or a corner for the chunk's climate. A narrow gap
 	// in the roofs can leave any other tile as the only open ground.
 	var/area/place
-	var/static/list/sample_offsets = list(
-		list(2, 2), list(0, 0), list(3, 3), list(0, 3), list(3, 0),
-		list(1, 0), list(2, 0),
-		list(0, 1), list(1, 1), list(2, 1), list(3, 1),
-		list(0, 2), list(1, 2), list(3, 2),
-		list(1, 3), list(2, 3)
-	)
+	var/static/list/sample_offsets = weather_chunks_sample_offsets_table()
 	for (var/list/at in sample_offsets)
 		var/turf/T = locate(min(x + at[1], world.maxx), min(y + at[2], world.maxy), z)
 		var/area/here = T ? T.loc : null
@@ -115,6 +109,15 @@ var/global/list/weather_chunk_images = list() // image key = image
 	if (strength < WEATHER_BAND_STEADY)
 		alpha = round(70 + 185 * max(0, strength - WEATHER_BAND_LIGHT) / (WEATHER_BAND_STEADY - WEATHER_BAND_LIGHT))
 	return list(weather_precip_draw_look(state), alpha, shadow, shadow_mask, rain_mask)
+
+/proc/weather_chunks_sample_offsets_table()
+	return list(
+		list(2, 2), list(0, 0), list(3, 3), list(0, 3), list(3, 0),
+		list(1, 0), list(2, 0),
+		list(0, 1), list(1, 1), list(2, 1), list(3, 1),
+		list(0, 2), list(1, 2), list(3, 2),
+		list(1, 3), list(2, 3)
+	)
 
 // The cloud shadow slides the way the wind carries the storms.
 /proc/weather_shadow_look()

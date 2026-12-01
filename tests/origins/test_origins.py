@@ -140,7 +140,7 @@ class OriginTable(unittest.TestCase):
             self.assertIn('"civ13:%s:v1" = /datum/language/%s' % (language, language), written)
             for gender in ('male', 'female'):
                 # In code, not config/names: fixtures stage an exact pinned set of name files.
-                row = re.search(r'^var/global/list/first_names_%s_%s = list\((.+)\)$' % (gender, language), ORIGINS, re.M)
+                row = re.search(r'^/proc/first_names_%s_%s_table\(\)\n\treturn list\((.+)\)$' % (gender, language), ORIGINS, re.M)
                 names = dm_list(row.group(1))
                 self.assertGreaterEqual(len(names), 20)
                 self.assertTrue(all(n.isascii() and n.isalpha() for n in names), language)

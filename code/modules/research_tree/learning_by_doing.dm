@@ -185,7 +185,9 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 // raise crafting, so there is no separate count for them.
 
 // body skill => the discipline it belongs to.
-var/global/list/skill_mastery_disciplines = list(
+var/global/list/skill_mastery_disciplines = skill_mastery_disciplines_table()
+/proc/skill_mastery_disciplines_table()
+	return list(
 	"medical" = "medicine",
 	"crafting" = "engineering",
 	"farming" = "agriculture",

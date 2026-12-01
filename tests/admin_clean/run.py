@@ -22,7 +22,7 @@ def proc(path, signature):
 
 def prepare(output, control):
     registration = (ROOT / "code/modules/admin/admin_verbs.dm").read_text()
-    group = registration.split("var/list/admin_verbs_admin = list(", 1)[1].split("\n)", 1)[0]
+    group = registration.split("var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list(", 1)[1].split("\n)", 1)[0]
     assert group.count("/client/proc/cmd_admin_clean_item") == 1
     assert registration.count("/client/proc/cmd_admin_clean_item") == 1
     assert "if (holder.rights & R_ADMIN)\t\t\tverbs += admin_verbs_admin" in registration

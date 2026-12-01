@@ -58,6 +58,9 @@ class WikiLinkTests(unittest.TestCase):
                     # The rewriter itself names the old host.
                     if path.name == 'configuration.dm' and 'civ13.com/wiki' in line and ('findtext' in line or line.lstrip().startswith('//')):
                         continue
+                    # The generated proc index copies that rewriter's doc comment.
+                    if path.name == 'proc_index.json' and line.startswith('":wiki_page_url":'):
+                        continue
                     if LEGACY.search(line):
                         offenders.append(f'{path.relative_to(ROOT)}:{number}')
         self.assertEqual(offenders, [])

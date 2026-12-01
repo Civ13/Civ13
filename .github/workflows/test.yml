@@ -1770,7 +1770,7 @@ jobs:
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 tests/travel_roundtrip/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/building-levels/travel-roundtrip"
       - name: Upload linked building evidence
-        if: always() && needs.changes.result == 'success' && (needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/building_levels') || inputs.persistence_integration_regressions == true)
+        if: always() && needs.changes.result == 'success' && (needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/building_levels') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/travel_roundtrip') || inputs.persistence_integration_regressions == true)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: building-levels-${{ github.event.pull_request.head.sha || github.sha }}

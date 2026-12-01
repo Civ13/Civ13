@@ -58,7 +58,9 @@
 // ---- Figureheads ----
 
 // The figures a figurehead may be carved as: name = list(icon, state).
-var/global/list/figurehead_carvings = list(
+var/global/list/figurehead_carvings = figurehead_carvings_table()
+/proc/figurehead_carvings_table()
+	return list(
 	"bear" = list('icons/obj/ship_edges.dmi', "figurehead_bear"),
 	"wolf" = list('icons/obj/ship_edges.dmi', "figurehead_wolf"),
 	"goose" = list('icons/obj/ship_edges.dmi', "figurehead_goose"),

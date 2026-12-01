@@ -11,7 +11,9 @@
 #define ARMOR_FAMILY_CAP 95
 #define ARMOR_GRADE_CAP 90 /// a stock grade never lifts a value past this
 
-var/global/list/armor_family_multipliers = list(
+var/global/list/armor_family_multipliers = armor_family_multipliers_table()
+/proc/armor_family_multipliers_table()
+	return list(
 	ARMOR_FAMILY_PADDED = list(HIT_CUT = 1.0, HIT_PIERCE = 0.7, HIT_BLUNT = 1.3, "arrow" = 1.0),
 	ARMOR_FAMILY_LEATHER = list(HIT_CUT = 1.2, HIT_PIERCE = 0.7, HIT_BLUNT = 0.7, "arrow" = 0.9),
 	ARMOR_FAMILY_LAMELLAR = list(HIT_CUT = 1.2, HIT_PIERCE = 0.8, HIT_BLUNT = 0.9, "arrow" = 1.3),
