@@ -1397,9 +1397,12 @@ var/global/train_solo_move = FALSE
 			var/step_time = clamp(10 / max(0.5, rail_speed), max_train_speed, 20)
 			var/moved
 			// On a straight run with someone near, the step is drawn by pixels (train_offset.dm).
-			var/list/next_step = train_offset_dir ? train_offset_next(way, route, reverse_cars) : null
+			var/list/next_step = (train_offset_dir || train_offset_any) ? train_offset_next(way, route, reverse_cars) : null
 			if (train_offset_ready(way, next_step))
 				moved = train_offset_drive_step(way, next_step[2], next_step[3], step_time)
+			// Round a bend or through a switch, each thing along its own way (train_offset_bends.dm).
+			else if (train_offset_bend_ready(way, next_step))
+				moved = train_offset_bend_step(way, next_step, step_time)
 			else
 				// The whole train slides over the step instead of jumping (train_glide.dm).
 				train_glide_begin(src, step_time)

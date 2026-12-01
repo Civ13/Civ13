@@ -1221,6 +1221,7 @@
 #include "code\modules\1713\train_freight.dm"
 #include "code\modules\1713\train_glide.dm"
 #include "code\modules\1713\train_offset.dm"
+#include "code\modules\1713\train_offset_bends.dm"
 #include "code\modules\1713\train_goods.dm"
 #include "code\modules\1713\train_locomotives.dm"
 #include "code\modules\1713\train_platforms.dm"

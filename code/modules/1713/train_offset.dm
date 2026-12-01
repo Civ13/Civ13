@@ -34,7 +34,7 @@ var/global/list/train_step_moves = null
 	var/tmp/list/train_offset_args = null // The step the next commit makes: list(way, route, cars).
 
 /obj/structure/trains/locomotive/persistence_runtime_var(key)
-	return key == "offset_mover" || key == "train_offset_dir" || key == "train_offset_args" || ..()
+	return key == "offset_mover" || key == "train_offset_dir" || key == "train_offset_args" || key == "train_offset_any" || ..()
 
 /obj/structure/trains/locomotive/proc/train_offset_mover()
 	if (!offset_mover)
@@ -126,7 +126,9 @@ var/global/list/train_step_moves = null
 		throw E
 	var/list/moves = train_step_record_end(was)
 	train_offset_dir = moved ? train_step_common_dir(moves) : 0
-	if (train_offset_dir)
+	// Round a bend the moves still tell the next bend step what rides (train_offset_bends.dm).
+	train_offset_any = !!moved
+	if (moved)
 		var/datum/vehicle_offset/train/O = train_offset_mover()
 		O.last_moves = moves
 	else if (offset_mover)
@@ -164,6 +166,9 @@ var/global/list/train_step_moves = null
 // The second half of a pixel step: from half a tile behind on to the square,
 // over the second half of the step's time deciseconds; sleeps. Squares the train if it is cut short.
 /obj/structure/trains/locomotive/proc/train_offset_finish(time)
+	// The second half of a step drawn round a bend (train_offset_bends.dm).
+	if (train_bend_finish(time))
+		return
 	var/datum/vehicle_offset/train/O = offset_mover
 	if (!O || !O.stepped)
 		sleep(time)
@@ -204,8 +209,9 @@ var/global/list/train_step_moves = null
 // Squares the train where it stands, everything let go.
 /obj/structure/trains/locomotive/proc/train_offset_rest()
 	if (offset_mover)
-		offset_mover.release()
+		offset_mover.bend_release()
 	train_offset_dir = 0
+	train_offset_any = FALSE
 
 // ---- The offset -----------------------------------------------------------
 
