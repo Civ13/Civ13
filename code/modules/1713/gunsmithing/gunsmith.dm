@@ -1108,6 +1108,7 @@
 
 // The drawn parts of a gun without its own sprite. Images are not saved and
 // cannot travel, so a rebuilt gun draws them again.
+/// Builds the stock, barrel and receiver overlay images from the chosen part types.
 /obj/item/weapon/gun/projectile/custom/proc/set_part_images()
 	stock_img = image("icon" = src.icon, "icon_state" = src.stock_type)
 	barrel_img = image("icon" = src.icon, "icon_state" = src.barrel_type)
@@ -1115,6 +1116,7 @@
 
 // The fire modes a receiver gives, as /datum/firemode properties; an empty
 // list means the one default mode.
+/// Returns the fire mode specs for this gun's receiver type.
 /obj/item/weapon/gun/projectile/custom/proc/custom_firemode_specs()
 	switch (receiver_type)
 		if ("Semi-Auto (large)")
@@ -1145,6 +1147,7 @@
 // Fire modes are datums, which region travel cannot carry either: a gun
 // rebuilt after a trip came back with none and could not fire. They are made
 // again from the receiver, keeping the selected mode when it still exists.
+/// Rebuilds the gun's fire modes from its receiver and resets the selected mode if it is out of range.
 /obj/item/weapon/gun/projectile/custom/proc/set_firemodes()
 	firemodes = list()
 	for (var/list/spec in custom_firemode_specs())
