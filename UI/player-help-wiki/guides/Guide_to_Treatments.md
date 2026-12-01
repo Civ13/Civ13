@@ -46,7 +46,7 @@ works.
 | Washing the wound | halves the germs before infection sets in | from the start |
 | Washing with soap | cleans the wound before infection sets in | from the start |
 | Rinsing with wine or spirits | cleans the wound before infection sets in | Field Surgery (313 B.C.) |
-| A clean operating room | surgery brings in far fewer germs | Germ Theory (1903) |
+| A clean operating room | surgery brings in far fewer germs | Germ Theory (1873) |
 | Chewed healing herbs | fights the infection | from the start |
 | Silver dressings | cleans the wound | Herbalism (5000 B.C.) |
 | Trauma kits | cleans the wound | Apothecary (1013) |
@@ -66,6 +66,7 @@ works.
 | --- | --- | --- |
 | Wooden splints | holds the bone; it mends with time | Herbalism (5000 B.C.) |
 | Setting the bone | halves the mending time left | Field Surgery (313 B.C.) |
+| An X-ray machine | shows every break | Modern Medicine (1969) |
 | Surgery | mends the bone at once | Field Surgery (313 B.C.) |
 
 #### Open fractures
@@ -122,7 +123,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | blood comes back faster when fed, watered and kept warm in bed | from the start |
-| Blood transfusion | replaces lost blood | Surgical Theory (1713); new blood packs need Field Medicine (1943) |
+| Blood transfusion | replaces lost blood | Surgical Theory (1713) |
 | Saline glucose drip | replaces lost volume | Surgical Theory (1713) |
 
 
@@ -139,6 +140,7 @@ works.
 | Trained resuscitation | restarts a stopped heart more often | Modern Medicine (1969) |
 | A patient monitor | warns the moment the heart stops | Modern Medicine (1969) |
 | A bag valve mask | breathes for the patient | Modern Medicine (1969) |
+| A ventilator | breathes for a patient in bed, even unconscious | Modern Medicine (1969) |
 | A defibrillator | restarts a stopped heart | Emergency Medicine (2013) |
 
 
@@ -148,19 +150,68 @@ works.
 
 - **Signs:** Vomiting, sweating, weakness after eating, drinking or being bitten.
 - **First aid:** Stop the exposure: nothing more from the same food, drink or fumes. Keep the patient drinking and resting.
-- **Limits:** A doctor's handbook only shows the signs; a lab test names the poison.
+- **Limits:** A doctor's handbook lists each poison's signs; with Pharmacology it also says which poison they point to. A lab test names the poison and the dose.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Tea | slowly clears poisons | from the start |
-| Milk thistle tea | clears poisons | from the start |
+| Milk thistle tea | clears poisons and binds death cap poison | from the start |
 | Powdered charcoal | binds poisons in the stomach and blood | Apothecary (1013) |
 | A centrifuge blood test | names the poison and how much | Pharmacology (1903) |
+| A poison residue swab | names the poison left on the weapon, cup or dish | Criminal Investigation (1903) |
 | A centrifuge stomach test | names a swallowed poison not yet absorbed | Pharmacology (1903) |
 | A medical analyzer | names the poisons and doses at the bedside | Emergency Medicine (2013) |
 | Dimercaprol | draws out mercury and arsenic | Modern Medicine (1969) |
 | Sodium thiosulfate | binds cyanide | Modern Medicine (1969) |
 | Naloxone | reverses an opioid overdose | Emergency Medicine (2013) |
+| A dialysis machine | filters toxins and purges the blood | Modern Medicine (1969) |
+
+#### Snake bite and venom
+
+- **Signs:** A swollen, burning wound; faintness and sweating.
+- **First aid:** Keep the patient still and lying down, with the bitten limb low.
+- **Limits:** Swallowed venom does no harm; only venom in the blood does.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Bed rest | helps the body recover | from the start |
+| Powdered charcoal | binds some of the venom | Apothecary (1013) |
+| A centrifuge blood test | confirms venom | Pharmacology (1903) |
+| Antivenom | binds the venom | Pharmacology (1903) |
+
+#### Poison convulsions
+
+- **Signs:** Rigid spasms, an arched back and a clenched jaw; startles at every sound.
+- **First aid:** Keep the patient somewhere quiet and dark, away from anything they could strike.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Powdered charcoal | binds the poison | Apothecary (1013) |
+| A sedative | stops the spasms and halves the harm while it lasts | Pharmacology (1903) |
+| A centrifuge blood test | names the poison | Pharmacology (1903) |
+
+#### Paralysis from a dart or arrow
+
+- **Signs:** Limp, heavy limbs and shallow breathing after a dart or arrow wound, though awake.
+- **First aid:** Keep the patient breathing. The weakness passes within a minute and leaves a short spell of resistance.
+- **Limits:** Swallowed dart poison does no harm.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| A bag valve mask | breathes for the patient | Modern Medicine (1969) |
+| A ventilator | breathes for a patient in bed | Modern Medicine (1969) |
+
+#### Bleeding from rat poison
+
+- **Signs:** Bruises that came up from nothing; bleeding gums.
+- **First aid:** Keep the patient still and away from blows. Stop any bleeding.
+- **Limits:** Rat poison works slowly, over a long time.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Vitamin K | undoes the poison and lets the blood clot | Modern Medicine (1969) |
+| Blood transfusion | replaces lost blood | Surgical Theory (1713) |
+| A centrifuge blood test | names the poison | Pharmacology (1903) |
 
 #### Radiation sickness
 
@@ -171,6 +222,7 @@ works.
 | --- | --- | --- |
 | Powdered charcoal | draws some out | Apothecary (1013) |
 | Potassium iodide | draws it out | found or traded |
+| A chemo pump | drips charcoal or potassium iodide in steadily and draws out far more | Modern Medicine (1969) |
 
 
 ### Dental and organ damage
@@ -184,6 +236,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | helps organs recover | from the start |
+| An X-ray machine | shows which organ is hurt and any shrapnel | Modern Medicine (1969) |
 | Surgery | repairs damaged organs | Field Surgery (313 B.C.) |
 
 #### Tooth decay and lost teeth
@@ -216,7 +269,6 @@ works.
 | --- | --- | --- |
 | Boiled water | safe to drink | from the start |
 | Salted, sweetened water | rehydrates fast | from the start |
-
 
 #### Scurvy
 

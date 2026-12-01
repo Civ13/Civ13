@@ -34,4 +34,8 @@ Use a blank card on a person to press their fingers onto it. They have to take o
 
 The register only knows the people whose cards have been filed, so take and file prints often.
 
+## Poison residue
+
+Use a swab kit on a weapon, cup or dish that held poison and choose **Poison Residue**. Put the swab on a slide and read it under the forensic microscope. The report names the poison, whether it came from a coated blade, arrow or dart or from a poisoned drink or meal. See the [Guide to Poisons](Guide_to_Poisons.md).
+
 See also: [Paperwork](Guide_to_Paperwork.md), [Factions, Provinces & Nations](Guide_to_Factions.md).
