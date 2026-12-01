@@ -72,7 +72,7 @@ internal sealed partial class LauncherWindow : Form {
     private static readonly TimeSpan WmiCheckEvery = TimeSpan.FromMinutes(10);
     private bool? plainRunning;
     private DateTime hostCheckedAt;
-    private bool hostRefreshing, hostRefreshAgain;
+    private bool hostRefreshing, hostRefreshAgain, hostRefreshLive;
     private IReadOnlyDictionary<string, int>? regionsBehind;
     private string? mainlandRegion;
     private bool controlInGroup = true;
@@ -405,7 +405,7 @@ internal sealed partial class LauncherWindow : Form {
         if (profile.Control != null) {
             // Group actions poll faster too (ApplyHostGates), so the timer does not depend on the server's own buttons.
             hostPoll = new System.Windows.Forms.Timer { Interval = 5000 };
-            hostPoll.Tick += async (_, _) => await RefreshHostState();
+            hostPoll.Tick += async (_, _) => await RefreshHostState(live: false);
         }
         var refresh = new Button { Text = "Check status", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
         refresh.Click += async (_, _) => await RefreshHostState();
@@ -413,11 +413,12 @@ internal sealed partial class LauncherWindow : Form {
         var details = new LinkLabel { Text = "Setup details", AutoSize = true, Margin = new Padding(8, 8, 0, 3) };
         details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         server.Controls.Add(details);
-        page.Enter += async (_, _) => await RefreshHostState();
+        page.Enter += async (_, _) => await RefreshHostState(live: false);
         // While the tab is open the board follows the servers by itself; a running action polls faster (hostPoll).
         hostIdlePoll = new System.Windows.Forms.Timer { Interval = 30000, Enabled = true };
         hostIdlePoll.Tick += async (_, _) => {
-            if (tabs.SelectedTab == page && !hostControlBusy && WindowState != FormWindowState.Minimized) await RefreshHostState();
+            if (tabs.SelectedTab == page && !hostControlBusy && WindowState != FormWindowState.Minimized)
+                await RefreshHostState(live: false);
         };
         return page;
     }
@@ -857,15 +858,17 @@ internal sealed partial class LauncherWindow : Form {
         UpdateJoinButton();
     }
 
-    private async Task RefreshHostState() {
+    private async Task RefreshHostState(bool live = true) {
         if (host == null || hostBoard == null) return;
         // One check at a time; a request that arrives meanwhile runs once more afterwards so it never shows older news.
-        if (hostRefreshing) { hostRefreshAgain = true; return; }
+        if (hostRefreshing) { hostRefreshAgain = true; hostRefreshLive |= live; return; }
         hostRefreshing = true;
         try {
             do {
                 hostRefreshAgain = false;
-                await ReadHostState(host);
+                hostRefreshLive = false;
+                await ReadHostState(host, live);
+                live = hostRefreshLive;
             } while (hostRefreshAgain);
         } finally { hostRefreshing = false; }
     }
@@ -884,7 +887,7 @@ internal sealed partial class LauncherWindow : Form {
         } finally { wmiChecking = false; }
     }
 
-    private async Task ReadHostState(HostProfile profile) {
+    private async Task ReadHostState(HostProfile profile, bool live) {
         if (profile.Control is { } control) {
             ControlAnswer answer;
             // host.json's server is one of the regions: the group status below answers for it, and its own
@@ -903,10 +906,12 @@ internal sealed partial class LauncherWindow : Form {
             serverBusy = answer.Busy;
             var text = answer.Message;
             hostStatusProblem = answer.Ok ? null : answer.Message;
+            DateTimeOffset? groupSample = null;
             if (control.Group != null) {
                 ControlAnswer group;
                 try {
-                    var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, "status")));
+                    var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live));
+                    groupSample = sampledAt;
                     group = LocalHosting.ParseGroup("status", exit, output);
                     groupStatusOutput = group.Ok ? output : "";
                 } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
@@ -914,8 +919,8 @@ internal sealed partial class LauncherWindow : Form {
                     groupStatusOutput = "";
                 }
                 text = text.Length == 0 ? group.Message : text + Environment.NewLine + group.Message;
-                // A failed read keeps the last answer, so a busy region is not unlocked by a hiccup.
-                if (group.Ok) busyRegions = HostBoard.BusyRegions(groupStatusOutput);
+                // A failed read keeps the last answer; a failed row keeps just that region's lock.
+                if (group.Ok) busyRegions = HostBoard.BusyRegions(groupStatusOutput, busyRegions);
                 // The group config can change while the launcher is open (a new mainland), so the
                 // board re-reads it with each status instead of keeping the one read at start.
                 try { mainlandRegion = LocalHosting.GroupRegions(control.Group).FirstOrDefault(region => region.Mainland)?.Id ?? mainlandRegion; }
@@ -924,7 +929,7 @@ internal sealed partial class LauncherWindow : Form {
                 else if (hostStatusProblem != null) hostStatusProblem = "This server: " + hostStatusProblem;
             }
             hostStateText = text;
-            hostCheckedAt = DateTime.Now;
+            hostCheckedAt = groupSample?.LocalDateTime ?? DateTime.Now;
             // A status read that timed out is the usual first sign of a broken WMI; check it at once then.
             var timedOut = hostStatusProblem?.Contains("did not answer within", StringComparison.Ordinal) == true;
             _ = WatchWmi(timedOut);

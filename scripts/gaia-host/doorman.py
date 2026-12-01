@@ -142,6 +142,7 @@ class Instance:
         self.status = None        # last {"players", "map_name", "map_gamemode"} the world reported
         self.region = None        # last shard_region answer of a world in a region group
         self.status_at = None
+        self.launcher_region = None  # full private observation, not the public Topic projection
         self.waking_since = None
         self.waking_limit = WAKING_SECONDS
         self.preparing_since = None   # a traveller's wake started this stopped world then
@@ -219,6 +220,7 @@ class Doorman:
             region = None
         with self.lock:
             instance.region = region
+            instance.launcher_region = (time.monotonic(), answer) if region is not None else None
         return True
 
     def state(self, instance):
@@ -649,9 +651,35 @@ class Doorman:
             soonest = min(soonest, instance.next_watch - now, instance.next_refresh - now if host.frozen() is None else 30)
         return max(0.05, soonest)
 
+    def launcher_observations(self, hosts):
+        """Copy recent observations without taking the watcher's network path."""
+        now = time.monotonic()
+        with self.lock:
+            result = {}
+            for host in hosts:
+                instance = self.instances.get(host.config['port'])
+                if instance is None or instance.host is not host:
+                    return None
+                world = getattr(host, 'launcher_world', None)
+                region = instance.launcher_region
+                result[instance.port] = tuple(item[1] if item and now - item[0] <= 45 else None
+                                              for item in (world, region))
+            return result
+
+    def publish_launcher_status(self, watch):
+        """Local status work must not delay the doorman's wake/watch loop."""
+        while True:
+            try:
+                watch.publish_launcher_status(self.launcher_observations, self.wall)
+            except (OSError, RuntimeError, ValueError) as error:
+                print(json.dumps({'launcher_status_error': str(error)[:300], 'time': int(self.wall())}), flush=True)
+            time.sleep(5)
+
     def run(self):
         server = self.listen()
         threading.Thread(target=self.accept_forever, args=(server,), daemon=True).start()
+        for watch in self.groups:
+            threading.Thread(target=self.publish_launcher_status, args=(watch,), daemon=True).start()
         print(json.dumps({'doorman': '%s:%d' % (self.bind, self.port), 'instances': sorted(self.instances)}), flush=True)
         while True:
             self.platform.sleep(self.step())
