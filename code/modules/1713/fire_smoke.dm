@@ -46,6 +46,15 @@
 	var/opaque = thickness >= FIRE_SMOKE_OPAQUE
 	if (opacity != opaque)
 		opacity = opaque
+		var/turf/T = loc
+		if (istype(T))
+			T.recalc_atom_opacity()
+			T.reconsider_lights()
+			if (!T.has_opaque_atom)
+				// An occluded tile can drop a light that still reaches its neighbors.
+				for (var/turf/adjacent in orange(1, T))
+					adjacent.reconsider_lights()
+		los_invalidate(src, TRUE)
 
 // Thicken the smoke on a tile, making it there if needed.
 /proc/add_fire_smoke(turf/T, amount = 1)

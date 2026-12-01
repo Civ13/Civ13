@@ -70,6 +70,9 @@ var/fire_smoke_runtime = null
 /area/fire_smoke_probe_outside
 	location = AREA_OUTSIDE
 
+/obj/effect/fire_smoke_probe_blocker
+	opacity = TRUE
+
 /proc/fire_smoke_tick(times = 1)
 	for (var/i in 1 to times)
 		var/list/all = list()
@@ -170,13 +173,59 @@ var/fire_smoke_runtime = null
 	fire_smoke_tick(1)
 	fire_smoke_assert(!fire_smoke_at(still), "thins_indoors")
 
-	// Outdoors it clears fast.
+	// Stationary light must be refreshed at both opacity crossings.
+	fire_smoke_clear()
+	for (var/x in 10 to 12)
+		new /turf/wall(locate(x, 10, 1))
+		new /turf/wall(locate(x, 12, 1))
+	for (var/x in 9 to 12)
+		for (var/y in 10 to 12)
+			var/turf/T = locate(x, y, 1)
+			for (var/i in 1 to 4)
+				if (!T.get_corner(i))
+					var/datum/lighting_corner/C = new(T, LIGHTING_CORNER_DIAGONAL[i], TRUE)
+					T.set_corner(i, C)
+					C.active = TRUE
 	var/turf/open = locate(11, 11, 1)
 	var/area/fire_smoke_probe_outside/outside = new
 	outside.contents += open
-	add_fire_smoke(open, 5)
-	fire_smoke_tick()
-	fire_smoke_assert(fire_smoke_at(open) == 3, "clears_outdoors")
+	var/turf/lamp_turf = locate(10, 11, 1)
+	lamp_turf.set_light(3)
+	var/datum/light_source/lamp = lamp_turf.light
+	var/process/lighting_sources/source_updates = new
+	source_updates.fire()
+	fire_smoke_assert(lamp in open.affecting_lights, "smoke_tile_receives_stationary_light")
+	var/turf/rear = locate(12, 11, 1)
+	var/light_before = rear.corner_nw.lum_r
+	fire_smoke_assert(light_before > 0, "clear_corridor_receives_light")
+
+	// Regular fires feed two units per tick.
+	S = add_fire_smoke(open, 2)
+	fire_smoke_assert(!S.opacity && !open.has_opaque_atom && !lamp.vis_update, "thin_smoke_keeps_lighting_clear")
+	add_fire_smoke(open, 2)
+	fire_smoke_assert(S.opacity && open.has_opaque_atom && lamp.vis_update, "thickening_smoke_updates_lighting")
+	source_updates.fire()
+	fire_smoke_assert(rear.corner_nw.lum_r < light_before, "thick_smoke_darkens_corridor")
+	add_fire_smoke(open, 1)
+	fire_smoke_assert(S.thickness == 5 && !lamp.vis_update, "unchanged_opacity_leaves_lighting_settled")
+
+	// Outdoors it goes from five to three in one smoke tick.
+	S.process()
+	fire_smoke_assert(S.thickness == 3 && !S.opacity, "clears_outdoors")
+	fire_smoke_assert(!open.has_opaque_atom && lamp.vis_update, "clearing_smoke_updates_lighting")
+	source_updates.fire()
+	fire_smoke_assert(abs(rear.corner_nw.lum_r - light_before) < 0.00001, "cleared_smoke_restores_light")
+
+	var/obj/effect/fire_smoke_probe_blocker/blocker = new(open)
+	add_fire_smoke(open, 2)
+	S.process()
+	fire_smoke_assert(!S.opacity && open.has_opaque_atom, "clearing_smoke_preserves_other_blocker")
+	qdel(blocker)
+
+	qdel(S)
+	source_updates.fire()
+	S = add_fire_smoke(open, 4)
+	fire_smoke_assert(S.opacity && open.has_opaque_atom && lamp.vis_update, "new_thick_smoke_updates_lighting")
 
 /world/New()
 	OpenPort("none")

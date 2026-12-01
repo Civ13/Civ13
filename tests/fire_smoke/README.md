@@ -11,6 +11,8 @@ two walled rooms joined by a doorway, checks `code/modules/1713/fire_smoke.dm`:
 - an ordinary shut door lets only a thin wisp seep round it, and an open one
   lets it through;
 - indoors, smoke with no fire lingers and then thins; outdoors it clears fast;
+- crossing the smoke opacity threshold refreshes stationary lights and
+  preserves other light blockers on the same tile;
 - no runtime errors.
 
 It needs the pinned compiler (`bash scripts/cloud_byond_setup.sh`).
