@@ -97,31 +97,37 @@
 	name = "entry permit"
 	desc = "A permit granting right of entry to a specified country"
 	icon_state = "entry_permit"
+	base_icon = "entry_permit" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/asylum
 	name = "asylum grant"
 	desc = "an official document granting political asylum to the recipient in a specified country"
 	icon_state = "asylum_grant"
+	base_icon = "asylum_grant" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/id_supp
 	name = "id supplement"
 	desc = "A small document supplement detailing physical appearance"
 	icon_state = "id_supp"
+	base_icon = "id_supp" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/vaccine
 	name = "vaccine certificate"
 	desc = "an official medical certificate confirming that a person has been vaccinated against certain disease(s)"
 	icon_state = "vaccine_cert"
+	base_icon = "vaccine_cert" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/diplomatic_auth
 	name = "diplomatic authorisation"
 	desc = "an official document from an international organisation confirming the diplomatic status and diplomatic right to travel of the recipient"
 	icon_state = "diplomatic_auth"
+	base_icon = "diplomatic_auth" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/entry_ticket
 	name = "entry ticket"
 	desc = "A simple small ticket granting right of entry"
 	icon_state = "entry_ticket"
+	base_icon = "entry_ticket" // keeps its own look when it is redrawn
 
 /obj/item/weapon/paper/official/New()
 	..()
