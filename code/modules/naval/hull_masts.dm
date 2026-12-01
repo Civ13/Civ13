@@ -224,8 +224,7 @@
 	if (ishuman(mover) && isturf(mover.loc) && mover.loc == loc && newloc != loc)
 		var/mob/living/human/H = mover
 		if (!H.tree_climb_busy)
-			spawn(0)
-				H.climb_down_from_nest(src)
+			addtimer(CALLBACK(H, TYPE_PROC_REF(/mob/living/human, climb_down_from_nest), src), 1)
 		return FALSE
 	return ..()
 
