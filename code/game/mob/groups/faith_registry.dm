@@ -51,6 +51,7 @@ var/global/list/faith_registry_cache = null
 		clean["head"] = F["head"]
 		if (istext(F["head_name"]))
 			clean["head_name"] = copytext(F["head_name"], 1, 65)
+	faith_clean_ranks(F, clean) // faith_ranks.dm
 	return clean
 
 /proc/faith_new_id(name)

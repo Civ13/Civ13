@@ -30,8 +30,9 @@ class NationGovernmentSource(unittest.TestCase):
         cls.text = SOURCE.read_text(encoding='utf-8')
 
     def test_included_after_nation(self):
-        self.assertIn('#include "code\\game\\mob\\groups\\nation.dm"\n#include "code\\game\\mob\\groups\\nation_government.dm"',
-                      read('civ13.dme'))
+        dme = read('civ13.dme')
+        nation = dme.index('#include "code\\game\\mob\\groups\\nation.dm"\n')
+        self.assertLess(nation, dme.index('#include "code\\game\\mob\\groups\\nation_government.dm"\n'))
 
     def test_prompt_table_matches_the_coordinator(self):
         rows = {k: (n, int(a), int(b), int(h)) for k, n, a, b, h in

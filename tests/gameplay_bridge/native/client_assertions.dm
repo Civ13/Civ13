@@ -245,7 +245,7 @@
 	var/turf/site = get_turf(H)
 	var/before = L.amount
 	action(list("type"="craft","recipe"="leather_canopy"),L)
-	check(L.amount == before-(H.religion_check()=="Production" ? 4 : 5), "bridge_shelter_real_material_charge")
+	check(L.amount == before-5, "bridge_shelter_real_material_charge")
 	var/obj/item/weapon/tent/T = locate() in site
 	check(T,"bridge_shelter_real_folded_item")
 	if (H.get_active_hand())

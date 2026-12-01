@@ -19,9 +19,6 @@
 	ingested = new /datum/reagents(100, src)
 	reagents = new /datum/reagents(100, src)
 
-/mob/living/human/nitrary_tester/religion_check()
-	return "Production"
-
 /mob/living/human/nitrary_tester/remove_from_mob(obj/O)
 	if (l_hand == O)
 		l_hand = null

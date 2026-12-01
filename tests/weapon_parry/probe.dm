@@ -17,8 +17,6 @@ var/parry_allowed = 1
 	proc/drop_from_inventory(obj/item/I)
 		return
 /mob/living/human
-	proc/religion_check()
-		return ""
 	proc/getStatCoeff(stat)
 		return 1
 	proc/adaptStat(stat, amount)

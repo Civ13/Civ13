@@ -26,8 +26,6 @@
 /mob/living/human/forage_tester/New()
 	species = new /datum/species/human
 	body_build = new /datum/body_build
-/mob/living/human/forage_tester/religion_check()
-	return "none"
 /mob/living/human/forage_tester/foraging_connected()
 	return connected
 /mob/living/human/forage_tester/foraging_wait(delay, turf/T)

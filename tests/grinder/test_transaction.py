@@ -926,7 +926,7 @@ class GrinderAcquisition(unittest.TestCase):
             self.assertFalse(p.menu(grinder_recipe(), done=True))
 
     def test_build_requires_twenty_and_uses_existing_paid_debit(self):
-        for production, debit in ((False, 20), (True, 18)):
+        for production, debit in ((False, 20), (True, 20)):  # faith focus no longer discounts
             for amount in (0, 18, 19, 20, 21, 40):
                 with self.subTest(production=production, amount=amount):
                     p = AcquisitionProjection()
@@ -968,7 +968,7 @@ class GrinderAcquisition(unittest.TestCase):
             actor = Record(getStatCoeff=lambda _name: coefficient)
             self.assertEqual(bool(p.run('/datum/acquisition/proc/circuit_skill', Record(), H=actor, recipe=None)), accepted)
         self.assertIn('circuit_iron.use(quantity)', STACK_SOURCE)
-        self.assertIn('else if (used >= 10)\n\t\t\t\tamount -= (used-2)', STACK_SOURCE)
+        self.assertIn('\tamount -= used\n', STACK_SOURCE)  # no faith focus discount
 
     def test_subtype_only_changes_dismantling_flag_and_blocks_generic_salvage(self):
         block = SOURCE.split(CONSTRUCTED + '\n', 1)[1].split('\n/', 1)[0]
@@ -999,10 +999,10 @@ class GrinderAcquisition(unittest.TestCase):
         stock = p.build()
         self.assertEqual(len(p.created), 1)
         self.assertNotEqual(20 - stock.amount, 20)
-        p = AcquisitionProjection(stack=STACK_SOURCE.replace('amount -= (used-2)', 'amount -= (used-3)', 1))
+        p = AcquisitionProjection(stack=STACK_SOURCE.replace('\tamount -= used\n', '\tamount -= used - 2\n', 1))
         stock = p.build(production=True)
         self.assertEqual(len(p.created), 1)
-        self.assertNotEqual(20 - stock.amount, 18)
+        self.assertNotEqual(20 - stock.amount, 20)
 
 
 class ConstructedGrinderTransaction(GrinderTransaction):

@@ -394,8 +394,7 @@
 		if (!active(action_lease.run_generation))
 			return FALSE
 		var/remaining = !L || L.gcDestroyed || L.gc_destroyed || !L.loc ? 0 : L.amount
-		// Match stack.use's current production religion adjustment at completion.
-		var/paid = builder.religion_check() == "Production" ? 4 : 5
+		var/paid = 5
 		return before_input - remaining == paid && stock(/obj/item/weapon/tent) == before_output + 1
 	if (recipe == "deploy_canopy")
 		if (!canopy_site() || target.type != /obj/item/weapon/tent || target != actor.get_active_hand())

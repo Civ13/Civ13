@@ -82,24 +82,11 @@
 		return TRUE
 	return FALSE
 
-/// Takes used from the stack, deleting it when empty; H's Production religion may save material. Returns TRUE when used.
+/// Takes used from the stack, deleting it when empty. Returns TRUE when used.
 /obj/item/stack/proc/use(var/used,var/mob/living/human/H = null)
 	if (!can_use(used))
 		return FALSE
-	if (H)
-		if (H.religion_check() == "Production")
-			if (used < 4)
-				amount -= used
-			else if (used >= 4 && used < 10)
-				amount -= (used-1)
-			else if (used >= 10)
-				amount -= (used-2)
-			else
-				amount -= used
-		else
-			amount -= used
-	else
-		amount -= used
+	amount -= used
 	if (amount <= 0)
 		if (usr)
 			usr.remove_from_mob(src)

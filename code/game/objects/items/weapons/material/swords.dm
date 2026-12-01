@@ -24,8 +24,6 @@
 	var/mob/living/human/H_user = user
 	var/isdefend = 1 //the defend tactic modifier
 	var/modif = 1
-	if (H_user.religion_check() == "Combat")
-		modif = 1.1
 	if (user.tactic == "defend")
 		isdefend = 1.2
 	if(default_parry_check(user, attacker, damage_source) && prob(isdefend*(min(block_chance * (H_user.getStatCoeff("swords")*modif),92))) && (user.get_active_hand() == src))//You gotta be holding onto that sheesh bro.
