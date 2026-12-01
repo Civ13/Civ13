@@ -872,6 +872,8 @@ A boat or ship of 13 tiles or more needs something to hold her when you choose *
 
 **Weighing anchor** takes work. Whoever chooses **Weigh anchor** at the tiller heaves her anchors up, and has to stay beside the tiller while it happens: a killick takes eight seconds, an iron anchor twenty, and two anchors take as long as both. A **capstan** (10 soft wood, vehicle parts, **Wagons & Ships**) built on her deck shares the work: everyone standing beside a capstan when the order is given adds a pair of hands, so one hand at the capstan halves the time and three cut it to a quarter. Lines to a mooring post alone are cast off at once, and small craft weigh anchor at once.
 
+To make a song of it, choose **Weigh anchor with a shanty** instead. You lead a short call-and-response verse while the anchor comes up, and it repeats until the work is done. Anyone beside a capstan can click it to answer the chorus, before or during the call; click again, or walk away from the capstan, to drop out. Crew aboard within five tiles see the verse in IC chat. To hear it sung, open **Tabs...** in the chat panel and turn on **Sing sea shanties aloud on this device**. It uses your computer's own speech voice and is separate from reading ordinary speech aloud. A sung shanty is for spirit only and does not make the anchor come up faster.
+
 ### Handling sail
 
 Every mast on a hull you built carries its sail one of three ways. A new sail is **set full**, and a hull you leave alone sails as she always did. Click a rigged mast to change it; it takes four seconds and you can do it under way.
@@ -1315,7 +1317,7 @@ These work at the tiller of a hull you built.
 - **The duty tally.** Every job of the ship's work counts points for the sailor who does it, on the ship they do it aboard. That includes bailing, pumping, swabbing, splicing, caulking, the capstan and trimming, plus each half minute on lookout in the bow. Points count double in a storm or while lines hold her. Your tally for each ship follows you between regions until it is shared out.
 - **Ship's articles.** Her papers hold the articles. They set how many shares the captain, an officer (helmsman, engineer or gunner) and a hand each draw. By default these are 2, 1.5 and 1, and half the haul goes by the tally rather than by rank. The captain may hold back or add up to one share for any sailor, and this is written in the papers' log for the crew to read.
 - **Sharing out the haul.** Put the coin in an open chest or crate beside the tiller. At the tiller, the captain or an owner chooses **Share out the haul**, and it is divided among the crew aboard by the articles and the tally. Any coin left over goes to whoever shared it out. **The duty tally** at the tiller shows everyone's points. Each share-out is logged on her papers and spends the tallies for her.
-- **Shanties.** While someone plays an instrument aboard, the capstan, sail handling and pumps go faster for everyone aboard.
+- **Shanties.** While someone plays an instrument aboard, the capstan, sail handling and pumps go faster for everyone aboard. A shanty sung while [weighing anchor](#anchors-and-mooring) adds no speed of its own.
 - **Swinging across.** While lines hold two ships, stand beside your mast and click it to swing on a line to the other ship's deck, up to 4 tiles away. It is quicker than walking the boarding lines.
 
 ## Mines, torpedoes and degaussing
