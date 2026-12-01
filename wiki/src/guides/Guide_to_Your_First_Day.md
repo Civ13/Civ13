@@ -230,7 +230,7 @@ A container that is too small or too full refuses what you drop on it and says w
 
 ## Sleeping and logging off
 
-**Don't just log off.** Your character stays in the world, asleep on the ground, where it can be robbed or killed and still slowly gets hungry.
+**Don't just log off.** Your character stays in the world, asleep on the ground, where it can be robbed or killed and still slowly gets thirsty.
 
 1. Make a **bed** (Basic Furniture, 4 planks) or a **leather bedroll** (Weaving, 5 leather) and stand on it. Sleeping in a free bed makes it yours.
 2. Put away anything in your hands.
