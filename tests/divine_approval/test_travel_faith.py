@@ -36,6 +36,7 @@ class TravelFaithSources(unittest.TestCase):
         send = between(FAITH, '/mob/living/human/proc/region_travel_divine()', '/mob/living/human/proc/region_travel_restore_divine')
         restore = FAITH[FAITH.index('/mob/living/human/proc/region_travel_restore_divine'):]
         for var in ('divine_patron', 'divine_known', 'divine_slot_spent', 'divine_spent_realtime',
+                    'divine_ask', 'divine_joined_at', 'divine_policy_version',
                     'arcane_renounced', 'arcane_apostate_of', 'arcane_apostate_at', 'arcane_apostate_uses', 'arcane_apostate_fades',
                     'arcane_gathers_spent', 'arcane_gathers_since', 'arcane_communed_at',
                     'heteromorph_id', 'heteromorph_colour', 'heteromorph_granted_by', 'heteromorph_cooldown_until'):

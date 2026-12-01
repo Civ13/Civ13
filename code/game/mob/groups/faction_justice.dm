@@ -42,7 +42,7 @@
 	if (!islist(R))
 		R = list()
 		S[faction] = R
-	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due", "incidents", "perjury", "signals", "death", "death_day"))
+	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish", "marks", "bounties", "fine_due", "incidents", "perjury", "signals", "death", "death_day", "ward_sentences"))
 		if (!islist(R[key]))
 			R[key] = list()
 	return R
@@ -62,6 +62,7 @@
 		justice_witness_normalize(R) // faction_witness.dm
 		justice_death_normalize(R) // faction_death.dm
 		justice_appeals_normalize(R) // faction_appeals.dm
+		justice_magic_normalize(R) // faction_magic_law.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -185,7 +186,7 @@
 /obj/map_metadata/proc/justice_pardon(faction, account, judge)
 	var/list/R = justice_record(faction)
 	var/name = null
-	for (var/key in list("warrants", "outlaws", "fines", "exiles", "bounties", "marks"))
+	for (var/key in list("warrants", "outlaws", "fines", "exiles", "bounties", "marks", "ward_sentences"))
 		var/list/row = R[key][account]
 		if (islist(row))
 			name = row[1]
@@ -304,6 +305,8 @@
 		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")
 	if (nation && justice_can_judge(nation, src, "criminal"))
 		choices += "Hear appeals"
+	if (leader && magic_allowed())
+		choices += "Warded laws"
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
@@ -366,6 +369,8 @@
 			justice_death_toggle(faction) // faction_death.dm
 		if ("Hear appeals")
 			justice_hear_appeals(faction) // faction_appeals.dm
+		if ("Warded laws")
+			justice_magic_menu(faction) // faction_magic_law.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))

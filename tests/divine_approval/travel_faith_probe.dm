@@ -69,6 +69,9 @@ var/travel_faith_runtime_error = FALSE
 	H.divine_patron = "The Ember"
 	H.divine_known = list("mercy", "omen", "not a prayer")
 	H.divine_slot_spent = TRUE
+	H.divine_ask = list("omen")
+	H.divine_joined_at = 3000
+	H.divine_policy_version = 4
 	H.divine_spent_realtime = 5000
 	H.arcane_renounced = TRUE
 	H.arcane_apostate_of = "the old flame"
@@ -100,6 +103,7 @@ var/travel_faith_runtime_error = FALSE
 	var/list/row = map.custom_religions["Order of the Ash"]
 	travel_faith_check(islist(row) && row.len == 7 && row[1] == A && row[4] == "Tree" && row[5] == "#112233" && row[7] == "Monks" && ("Order of the Ash" in map.custom_religion_nr), "a land that never heard of the faith learns it from the traveller")
 	travel_faith_check(A && A.divine_patron == "The Ember" && ("mercy" in A.divine_known) && ("omen" in A.divine_known) && A.divine_slot_spent && A.divine_spent_realtime == 5000, "the patron, taught invocations and spent slot arrive")
+	travel_faith_check(A && length(A.divine_ask) == 1 && ("omen" in A.divine_ask) && A.divine_joined_at == 3000 && A.divine_policy_version == 4, "uses needing approval and the applied policy arrive")
 	travel_faith_check(A && A.arcane_renounced && A.arcane_apostate_of == "the old flame" && A.arcane_apostate_at == 4000 && A.arcane_apostate_uses["mercy"] == 3 && A.arcane_apostate_fades["mercy"] == 9000, "apostate state arrives")
 	travel_faith_check(A && A.arcane_gathers_spent == 2 && A.arcane_gathers_since == 4500 && A.arcane_communed_at == 4600, "attunement and communion rests arrive")
 	travel_faith_check(A && A.heteromorph_id == "dragonoid" && A.heteromorph_colour == "ash" && A.heteromorph_granted_by == "somestaff" && A.heteromorph_cooldown_until == 7000, "a granted true form arrives")

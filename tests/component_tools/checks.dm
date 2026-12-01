@@ -130,6 +130,7 @@ var/list/component_errors = list()
 	run_foundry_checks(H, T)
 	run_tool_head_checks(H, T)
 	run_bowyer_checks(H, T)
+	run_armourer_checks(H, T)
 	var/report = "Production assembly, rejection, bounds, condition, provenance and native save/load checks\n"
 	for (var/error in component_errors)
 		report += "FAIL: [error]\n"
@@ -142,3 +143,4 @@ var/list/component_errors = list()
 #include "dedicated.dm"
 #include "tool_heads.dm"
 #include "bowyer.dm"
+#include "armourer.dm"

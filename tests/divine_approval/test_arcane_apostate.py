@@ -33,12 +33,14 @@ class ArcaneApostateSource(unittest.TestCase):
         self.assertIn('kept.len < ARCANE_APOSTATE_KEEP', renounce)
         self.assertIn('#define ARCANE_APOSTATE_KEEP 2', TEXT)
 
-    def test_renouncing_strips_ties_altars_and_teaching(self):
+    def test_renouncing_strips_ties_and_altars_but_keeps_teaching(self):
         become = body(TEXT, '/mob/living/human/proc/arcane_become_apostate(')
         for step in ('magic_repo_withdraw_all()', 'magic_registered_repos = null', 'arcane_altar_end()',
-                     'divine_patron = null', 'divine_known = null', 'arcane_renounced = TRUE',
+                     'divine_patron = null', 'arcane_renounced = TRUE',
                      'divine_online_operators(former)', 'log_admin('):
             self.assertIn(step, become)
+        # Val 2026-12-01: an apostate keeps what they were taught.
+        self.assertNotIn('divine_known = null', become)
 
     def test_kept_invocations_fade_and_cost_material(self):
         self.assertIn('#define ARCANE_APOSTATE_USES 5', TEXT)
@@ -81,8 +83,9 @@ class ArcaneApostateSource(unittest.TestCase):
 
     def test_coming_back(self):
         join = body(TEXT, '/mob/living/human/proc/arcane_apostate_may_join(')
-        self.assertIn('arcane_apostate_of == claim', join)
-        self.assertIn('ARCANE_APOSTATE_DAYS', join)
+        # Val 2026-12-01: no waiting before any god may take an apostate in.
+        self.assertIn('return TRUE', join)
+        self.assertNotIn('ARCANE_APOSTATE_DAYS', join)
         self.assertIn('H.arcane_apostate_may_join(claim)', PATRON)
         self.assertIn('H.arcane_apostate_return(claim)', PATRON)
         self.assertIn('"List apostates"', PATRON)

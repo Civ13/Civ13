@@ -115,6 +115,7 @@
 		return
 	justice_signal_tick() // faction_witness.dm
 	justice_ledger_tick() // faction_death.dm
+	justice_magic_tick() // faction_magic_law.dm
 	var/list/exiled = list()
 	var/list/S = map.justice_state()
 	for (var/court in S)

@@ -158,4 +158,4 @@ var/herb_runtime_error = FALSE
 	herb_check(wild_herb_seed_state == 2 && !wild_herb_seed_interrupted && wild_herb_list.len == 4, "the retried pass tops the patches back up and finishes [wild_herb_seed_report]")
 	var/obj/structure/wild/flowers/wild_herb/occupied = wild_herb_list[1]
 	herb_check(T && !wild_herb_site_ok(occupied.loc), "an occupied tile is not a site")
-	herb_check(wild_herb_types_for("temperate").len == 5 && wild_herb_types_for("semiarid").len == 3 && !wild_herb_types_for("desert").len, "herbs follow their climates")
+	herb_check(wild_herb_types_for("temperate").len == 10 && wild_herb_types_for("semiarid").len == 4 && !wild_herb_types_for("desert").len, "herbs follow their climates")

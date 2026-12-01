@@ -1,6 +1,6 @@
 // A character's religion and everything a god gave them travel between
 // regions: the faith, clergy rank and title; the patron god, taught
-// invocations and the day's spent slot; apostate state; attunement and
+// invocations, which of them need approval, and the day's spent slot; apostate state; attunement and
 // communion rests; a god-granted true form. Cleaned on both sides: an entry
 // the destination does not know is dropped, never the character.
 //
@@ -114,6 +114,14 @@
 	var/list/known = region_travel_faith_ids(D["known"], divine_invocation_names)
 	if (known.len || ("patron" in .))
 		.["known"] = known
+	// Uses that need the god's approval, and the policy last applied (divine_permissions.dm).
+	var/list/ask = region_travel_faith_ids(D["ask"], divine_invocation_names)
+	if (ask.len)
+		.["ask"] = ask
+	if (isnum(D["joined_at"]) && D["joined_at"] > 0)
+		.["joined_at"] = region_travel_faith_time(D["joined_at"])
+	if (isnum(D["policy_version"]) && D["policy_version"] > 0)
+		.["policy_version"] = clamp(round(D["policy_version"]), 0, 1e9)
 	if (D["spent"] == 1)
 		.["spent"] = 1
 	if (isnum(D["spent_at"]) && D["spent_at"] > 0)
@@ -209,6 +217,7 @@
 
 /mob/living/human/proc/region_travel_divine()
 	var/list/D = list("patron" = divine_patron, "known" = divine_known, "spent_at" = divine_spent_realtime,
+		"ask" = divine_ask, "joined_at" = divine_joined_at, "policy_version" = divine_policy_version,
 		"apostate_of" = arcane_apostate_of, "apostate_at" = arcane_apostate_at, "apostate_uses" = arcane_apostate_uses, "apostate_fades" = arcane_apostate_fades,
 		"gathers" = arcane_gathers_spent, "gathers_since" = arcane_gathers_since, "communed_at" = arcane_communed_at,
 		"form" = heteromorph_id, "form_colour" = heteromorph_colour, "form_by" = heteromorph_granted_by, "form_cooldown" = heteromorph_cooldown_until,
@@ -225,6 +234,9 @@
 	if (D["patron"])
 		divine_patron = D["patron"]
 		divine_known = D["known"]
+	divine_ask = D["ask"]
+	divine_joined_at = D["joined_at"] ? D["joined_at"] : 0
+	divine_policy_version = D["policy_version"] ? D["policy_version"] : 0
 	divine_slot_spent = D["spent"] == 1
 	divine_spent_realtime = D["spent_at"] ? D["spent_at"] : 0
 	arcane_renounced = D["renounced"] == 1

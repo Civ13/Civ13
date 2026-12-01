@@ -281,6 +281,9 @@
 		if (istype(buckled, /obj/structure/cross))
 			food_m *= 1.5
 			water_m *= 5
+		var/ward_m = justice_ward_hunger_m() // faction_magic_law.dm
+		food_m *= ward_m
+		water_m *= ward_m
 
 		var/activity_m = stat == CONSCIOUS ? survival_idle_multiplier() : 1
 		if (inducedSSD) //if sleeping in SSD mode = takes ~72 hours to starve

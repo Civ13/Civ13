@@ -410,5 +410,28 @@ var/justice_p_runtime_error = FALSE
 	justice_lift_immunity("botanner", "staff", "bribes")
 	justice_p_check(justice_immunity_lifted("@2botanner")[2] == "bribes", "lifting immunity covers every character of the player")
 
+	// Warded laws (faction_magic_law.dm).
+	justice_p_check(justice_magic_row_valid(list("action" = "harm", "binds" = "everyone", "effect" = "Prevent")) && !justice_magic_row_valid(list("action" = "fly", "binds" = "everyone", "effect" = "Prevent")), "a ward names a known act, whom it binds and its effect")
+	justice_p_check(justice_magic_cost("harm") == 10 && justice_magic_cost("lockpick") == 3, "harm costs the ward most")
+	var/list/guard = justice_law_make("No brawling", "civil", "injury", "Damages", "Ada Reeve", 0)
+	guard["ward"] = list("action" = "harm", "binds" = "everyone", "effect" = "Prevent")
+	R["laws"] += list(guard)
+	map.justice_normalize()
+	justice_p_check(!guard["ward"], "only criminal laws are warded")
+	justice_p_check(justice_magic_binds_on("Eagles", "everyone but members", W) && !justice_magic_binds_on("Eagles", "everyone but members", J), "members can be spared")
+	justice_p_check(!justice_magic_check(W, "harm", J), "no repository, no ward")
+	justice_magic_struck(W, J)
+	justice_p_check(islist(J.justice_struck_at) && J.justice_struck_at["\ref[W]"] == world.time, "a blow lets the victim strike back")
+	map.justice_ward_sentence("Eagles", "diwolfe", "Di Wolfe", 99, "Ada Reeve")
+	justice_p_check(R["ward_sentences"]["diwolfe"][2] <= recruitment_now() + 7 * 864000 + 1, "a warded hunger lasts at most seven days")
+	W.justice_ward_hunger = 1.5
+	W.nutrition = 400
+	W.water = 400
+	justice_p_check(W.justice_ward_hunger_m() == 1.5, "it quickens hunger")
+	W.nutrition = 100
+	justice_p_check(W.justice_ward_hunger_m() == 1, "but never below a safe floor")
+	map.justice_pardon("Eagles", "diwolfe", "Ada Reeve")
+	justice_p_check(!R["ward_sentences"]["diwolfe"], "a pardon lifts it")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

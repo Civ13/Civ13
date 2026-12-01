@@ -254,12 +254,12 @@ Not verified in a live client: the prompts, links, timings and effects.
 `test_travel_faith.py` checks that the character's religion and everything a
 god gave them ride the region travel payload
 (`code/modules/persistence/region_travel_faith.dm`, the `faith` and `divine`
-blocks): faith, clergy rank and title; patron, taught invocations and spent
-slot; apostate state; attunement and communion rests; a granted true form.
+blocks): faith, clergy rank and title; patron, taught invocations, uses needing approval, policy version and
+spent slot; apostate state; attunement and communion rests; a granted true form.
 Repository ids and altar spots wait under the region they stand in and come
 back when the character returns there. `travel_faith_probe.dm` sends a body
 there and back through `region_travel_payload`, `region_travel_decode` and
-`region_travel_build` (14 checks):
+`region_travel_build` (15 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_travel_faith.py -v
