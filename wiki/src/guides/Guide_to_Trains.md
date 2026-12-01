@@ -348,7 +348,7 @@ An **automatic coupler** is a steel knuckle that takes the place of the hook and
 
 Examine the locomotive to see its notch, reverser, speed, a steam locomotive's pressure and water, and whether the train is too heavy for it.
 
-A moving train slides smoothly along the line with everyone and everything aboard. Round bends and through switches each car follows its own rail, so the train bends with the track instead of jumping. On straight track you can walk up and down a car while it moves and stay with it.
+A moving train slides smoothly along the line with everyone and everything aboard. Round bends and through switches each car follows its own rail, so the whole train bends with the track. On straight track you can walk up and down a car while it moves and stay with it.
 
 ### The instrument panel
 
