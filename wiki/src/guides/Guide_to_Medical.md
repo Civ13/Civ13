@@ -764,6 +764,25 @@ Aim at the **mouth** on **help intent** and use the tool on the patient
     of lead, tin or gold, or a lump of silver amalgam (Anesthetic
     Surgery). A filled tooth no longer decays. An abscessed tooth must be
     drawn, or the infection cleared, before it can be filled.
+  - **Numbing the mouth:** inject a unit or more of **procaine** (a heated
+    laboratory recipe: benzene, nitric acid and diethylamine, one part each)
+    before dental work, and nothing done to the teeth hurts while it lasts.
+    Cocaine numbs the mouth too. Numbing also stops toothache and abscess pain.
+  - **Root canal** (Modern Medicine): **root canal files** (1 steel) on an
+    abscessed tooth clear the infection and leave the tooth cleaned out, so
+    you can fill or crown it instead of drawing it. Without numbing it is
+    agony.
+  - **Crowns:** a **gold crown** (Anesthetic Surgery, 1 gold) or a
+    **porcelain crown** (Modern Medicine, 1 clay fired in an oven or kiln)
+    goes over a cleaned-out tooth instead of a filling. A crowned tooth no
+    longer decays.
+  - **Braces** (Modern Medicine, 1 steel): fitted on someone with at least
+    16 teeth, they stay on for about four hours of play. Food sticks to them,
+    so clean your teeth more often. Wirecutters or a hemostat on the mouth
+    take them off; after the full time the teeth are left straight.
+  - **Fluoride toothpaste** (Modern Medicine, 1 plastic, 10 uses): squeeze it
+    onto a toothbrush, then brush. For about twelve hours of play your teeth
+    rot half as often.
 
 ### Replacing lost teeth
 
