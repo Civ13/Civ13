@@ -71,6 +71,16 @@ Every faction strikes its own coin, so traders often carry coin that a market wo
 
 Anyone can examine the table to see its rates and which coin is in its till. To change money, use your coins on the table and pick which coin you want back. You are paid in whole coins from the till, never more than the rate. The coins you hand over stay in the table, and a table can only pay with coin someone put there. **Give up the table** leaves its coin inside for the next person to claim it. Like a strongbox, an open table can be emptied by anyone.
 
+## Banks
+
+A **bank counter** (10 wood, needs the Printing Press) lets a player run a bank: take deposits, lend coin and insure ships. Banks are run by players; nothing pays out coin that nobody put in.
+
+- **Opening a bank.** The first person to use an unclaimed counter can keep it. The keeper names the bank, sets its rates, and stocks the vault by using coin on the closed counter. A keeper can only give the bank up once its books are clear.
+- **Deposits and notes.** Anyone can use struck metal coin on the counter and pick **Deposit**. The coin goes into the vault and you get a **bank note** for its weighed worth. The note earns the bank's deposit rate (up to 2 percent a day, for at most 90 days). Whoever brings the note back is paid its worth that day, largest coins first. A note is only good at the bank that wrote it.
+- **Loans.** The keeper picks **Lend coin**, chooses someone at the counter, the sum, a daily rate (up to 10 percent) and a term (1 to 60 days). The borrower has to accept. What they owe grows by simple interest but never past twice the sum. Repay by using coin on the counter and picking **Repay my loan**.
+- **Marine insurance.** If the keeper sets a premium, anyone can pick **Insure a ship** for a ship registered to their party: choose the cover and 1 to 30 days and pay the premium. If the ship sinks on deep water while the policy is in force, bring the policy back to the counter and the bank pays the full cover.
+- **The books are public.** Examine the counter to read every loan, how overdue it is, and any claim the vault could not meet. Days are real days, so terms keep running across restarts.
+
 ## Land and deeds
 
 A faction can register land and hand it out by deed.

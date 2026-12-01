@@ -45,17 +45,20 @@ On maps set in the twentieth century before the modern era, officers and squad l
 
 ## Giving orders
 
-Squad leaders, officers and commanders can call an order to the allies around them with **Issue Order** in the **IC** tab. In Civilizations and Nomads, a faction leader can do the same. Pick one of three orders:
+Squad leaders, officers and commanders can call an order to the allies around them with **Issue Order** in the **IC** tab. In Civilizations and Nomads, a faction leader can do the same. Pick one of four orders:
 
 | Order | Effect on allies within 7 tiles |
 | --- | --- |
 | **Move** | They run faster. |
 | **Hold** | They feel less pain from their wounds. |
 | **Focus** | Their aim is steadier, so shots spread less. |
+| **Volley** | For 8 seconds their aim is steadier still, so a line fires together. |
 
 The order lasts 20 seconds from a squad leader and longer from officers and commanders. You shout the order, a short word floats over your head, and everyone who receives it gets a message. After giving an order you must wait one minute before the next.
 
 Carry a **whistle** to make orders stronger: they reach 10 tiles instead of 7, last longer and blow the whistle, but you must wait 90 seconds before the next one. Orders from several leaders do not stack; your allies keep the strongest one. Giving an order within 2 tiles of a flag (a flagpole with a flag on it) also makes it stronger and lets it reach 2 more tiles.
+
+**Field music.** A **field drum** (4 wood), **fife** (1 wood) or **bugle** (3 brass), made with Gunsmithing, also makes a leader's orders stronger and carries them further: 5 more tiles for the drum, 3 for the fife and 6 for the bugle. Anyone carrying one who has just heard an order can use the instrument in hand to sound it again: allies around the musician get the same order for whatever time it has left. A musician needs 20 seconds between calls. Put drummers and buglers along a long line to carry an officer's orders to the far end.
 
 ## Tactical map
 
