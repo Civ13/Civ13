@@ -50,6 +50,10 @@ SUITES = {
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
+    # Wider view for the helmsman at top speed on open water.
+    'captain_view': {'files': ('tests/captain_view/test_captain_view.py',),
+        'paths': ('tests/captain_view/', 'code/modules/naval/captain_view.dm'),
+        'shared_paths': ('code/__defines/__game.dm', 'code/game/mob/mob_view.dm')},
     'voyage_waters': {'files': ('tests/voyage_waters/test_source.py',), 'paths': ('tests/voyage_waters/', 'code/modules/naval/voyage_waters.dm'),
         'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'code/modules/naval/ship_voyage.dm', 'code/modules/naval/sea_routes.dm')},
     'science_investigations': {'files': ('tests/science_investigations/test_source.py',),
@@ -2000,13 +2004,14 @@ SUITES = {
             'code/modules/1713/siege/portcullis_runs.dm', 'code/game/objects/controls.dm',
             'icons/obj/doors/material_doors.dmi', 'icons/obj/siege_engines.dmi', 'icons/obj/trebuchet.dmi', 'icons/obj/siege_tower.dmi',
             'tests/sprites/create_siege_engines.py')},
-    # Crop genetics (selection, landraces, Mendel crosses, blight): source contracts (native probe tests/crop_genetics/probe.dm).
+    # Crop genetics (selection, landraces, Mendel crosses, blight, hybrids, mutation, gene lab): source contracts (native probe tests/crop_genetics/probe.dm).
     'crop_genetics': {'files': ('tests/crop_genetics/test_source.py',),
         'paths': ('tests/crop_genetics/',), 'shared_paths': (
             'code/modules/1713/crop_genetics.dm', 'code/game/objects/farming.dm', 'code/modules/1713/hydroponics.dm',
             'code/modules/ecology/mouse_nests.dm', 'code/modules/1713/farm_machinery.dm',
             'code/modules/ecology/foraging.dm', 'code/modules/ecology/flora_regrowth.dm',
-            'code/game/objects/structures/wild.dm', 'code/modules/1713/green_revolution.dm')},
+            'code/game/objects/structures/wild.dm', 'code/modules/1713/green_revolution.dm',
+            'code/modules/1713/gene_lab.dm', 'code/__defines/crop_genetics.dm', 'code/modules/1713/fish_pen.dm')},
     # Livestock lines: source contracts (native probe tests/livestock_genetics/probe.dm).
     'livestock_genetics': {'files': ('tests/livestock_genetics/test_source.py',),
         'paths': ('tests/livestock_genetics/',), 'shared_paths': (

@@ -90,7 +90,7 @@
 				feed -= need
 				hungry_cycles = 0
 				if (stock >= 2 && stock < FISH_PEN_CAP && !cold_season())
-					stock++
+					stock = min(FISH_PEN_CAP, stock + fish_breed_step()) // engineered brood breeds faster (gene_lab.dm)
 			else
 				feed = 0
 				hungry_cycles++

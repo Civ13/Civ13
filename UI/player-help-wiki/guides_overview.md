@@ -37,6 +37,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Cooking](guides/Guide_to_Cooking.md)
 - [Food Decay Times](Food_Decay_Times.md)
 - [Farming](guides/Guide_to_Farming.md)
+- [Breeding & Genetics](guides/Guide_to_Breeding_and_Genetics.md)
 - [Fishing](guides/Guide_to_Fishing.md)
 - [Trapping](guides/Guide_to_Trapping.md)
 - [Ranching](guides/Guide_to_Ranching.md)

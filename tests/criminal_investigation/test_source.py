@@ -40,9 +40,13 @@ class CriminalInvestigationTest(unittest.TestCase):
             self.assertRegex(RECIPES, rf'(?m)^RECIPE: [^,]+,[^,]+,{re.escape(path)},', path)
 
     def test_modern_pieces_stay_out(self):
-        for path in ('/obj/item/device/uv_light', '/obj/machinery/dnaforensics',
+        for path in ('/obj/item/device/uv_light',
                      '/obj/item/weapon/reagent_containers/spray/luminol'):
             self.assertNotIn(f',{path},', RECIPES)
+        # 2026-12-01: the DNA analyzer is craftable, but only with the era-8
+        # Genetic Engineering node (gene_lab.dm), never with the kit's node.
+        self.assertIn('"/obj/machinery/dnaforensics" = "genetic_engineering"', NODES)
+        self.assertNotIn('"/obj/machinery/dnaforensics" = "criminal_investigation"', NODES)
 
     def test_crafted_case_starts_empty(self):
         self.assertIn('if (!prefilled)\n\t\treturn', body(FORENSICS, '/obj/item/weapon/storage/briefcase/crimekit/New()'))
