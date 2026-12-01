@@ -179,6 +179,25 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('justice_set_death_days(days)', read('code/modules/admin/courts_admin.dm'))
         self.assertNotIn('var/global', death)
 
+    def test_appeals_and_oversight(self):
+        appeals = read('code/game/mob/groups/faction_appeals.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_death.dm"\n#include "code\\game\\mob\\groups\\faction_appeals.dm"', read('civ13.dme'))
+        self.assertIn('justice_appeals_normalize(R)', self.text)
+        self.assertIn('#define JUSTICE_APPEAL_HOURS 24', appeals)
+        cases = read('code/game/mob/groups/faction_court_cases.dm')
+        self.assertIn('map.justice_ruling_note(faction, id, verdict,', cases)
+        self.assertIn('justice_immunity_lifted(account)', cases)
+        self.assertIn('justice_appeal_menu()', cases)
+        books = read('code/game/mob/groups/faction_law_books.dm')
+        self.assertEqual(books.count('map.justice_frozen(court)'), 2)
+        for path in ('code/game/mob/groups/faction_binding.dm', 'code/game/mob/groups/faction_civil.dm', 'code/game/mob/groups/faction_death.dm', 'code/game/mob/groups/faction_witness.dm'):
+            self.assertIn('justice_paused(', read(path), path)
+        admin = read('code/modules/admin/courts_admin.dm')
+        for action in ('Decide an appeal', 'Void or reduce a ruling', 'Freeze or unfreeze a court', "Lift a judge's immunity"):
+            self.assertIn(action, admin)
+        self.assertEqual(admin.count('check_rights(R_ADMIN)'), 6)
+        self.assertIn('message_admins(', appeals.split('/obj/map_metadata/proc/justice_ruling_note(', 1)[1].split('\n/', 1)[0])
+
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):
             body = self.text.split(proc, 1)[1].split('\n/', 1)[0]

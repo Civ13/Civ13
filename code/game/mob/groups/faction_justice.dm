@@ -61,6 +61,7 @@
 		justice_binding_normalize(R) // faction_binding.dm
 		justice_witness_normalize(R) // faction_witness.dm
 		justice_death_normalize(R) // faction_death.dm
+		justice_appeals_normalize(R) // faction_appeals.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -301,6 +302,8 @@
 		choices += "Nation laws"
 	if (judge)
 		choices += list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")
+	if (nation && justice_can_judge(nation, src, "criminal"))
+		choices += "Hear appeals"
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
@@ -361,6 +364,8 @@
 			justice_signal_menu(faction) // faction_witness.dm
 		if ("Death sentences")
 			justice_death_toggle(faction) // faction_death.dm
+		if ("Hear appeals")
+			justice_hear_appeals(faction) // faction_appeals.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))

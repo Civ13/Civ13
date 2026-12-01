@@ -294,7 +294,10 @@
 		to_chat(src, SPAN_NOTICE("[pick] already has an open case before [faction]. Add to it instead."))
 		return null
 	var/immunity = null
-	if (ismob(target) && justice_holds_office(target))
+	var/list/lifted = justice_immunity_lifted(account) // faction_appeals.dm
+	if (lifted)
+		immunity = "judicial immunity lifted by staff for corruption ([lifted[2]])"
+	else if (ismob(target) && justice_holds_office(target))
 		if (WWinput(src, "[pick] holds judicial office. Judges and magistrates cannot be charged for rulings, warrants or findings made in office. Is this charge about something else?", "Judicial immunity", "Cancel", list("It is about something else", "Cancel")) != "It is about something else")
 			return null
 		immunity = "[real_name] attested the charge is not about an act in office"
@@ -526,6 +529,8 @@
 		to_chat(src, SPAN_WARNING("Hold a hot branding iron in your hand to carry out a brand."))
 		return
 	var/line
+	var/list/record_now = map.justice_record(faction)
+	var/judgment_next = isnum(record_now["next_case"]) ? record_now["next_case"] : 1
 	if (verdict == found)
 		if (civil)
 			line = "Liable: [C["name"]] is [justice_civil_carry_out(faction, id, C, sentence, amount, items, A)]" // faction_civil.dm
@@ -544,6 +549,7 @@
 		map.justice_log(faction, "[real_name] found [C["name"]] not guilty of [C["law"]["text"]].")
 		line = "Not guilty: [C["name"]] goes free"
 	map.justice_case_close(faction, id, "[line] (plea: [plea][present ? "" : ", heard in absence"])", real_name)
+	map.justice_ruling_note(faction, id, verdict, verdict == found ? sentence : null, amount, costs, (verdict == found && sentence == "Damages") ? "j[judgment_next]" : null) // faction_appeals.dm
 	playsound(get_turf(G), 'sound/effects/gavel.ogg', 90, 1)
 	visible_message(SPAN_NOTICE("<b>The court of [faction] finds [C["name"]] [lowertext(verdict)] [civil ? "under" : "of"] [C["law"]["text"]].</b>"))
 	var/obj/item/weapon/paper/P = justice_paper(get_turf(src), "judgment on [C["name"]]", justice_judgment_text(faction, C["name"], C["law"]["text"], line, real_name))
@@ -664,12 +670,15 @@
 	if (!account)
 		to_chat(src, SPAN_NOTICE("No court has a case against you."))
 		return
-	var/side = WWinput(src, "Which matters?", "Court Summons", "Cases against me", list("Cases against me", "Judgments owed to me", "Claim a bounty", "Cancel"))
+	var/side = WWinput(src, "Which matters?", "Court Summons", "Cases against me", list("Cases against me", "Judgments owed to me", "Appeal a ruling", "Claim a bounty", "Cancel"))
 	if (side == "Judgments owed to me")
 		justice_creditor_menu() // faction_civil.dm
 		return
 	if (side == "Claim a bounty")
 		justice_claim_bounty() // faction_binding.dm
+		return
+	if (side == "Appeal a ruling")
+		justice_appeal_menu() // faction_appeals.dm
 		return
 	if (side != "Cases against me")
 		return

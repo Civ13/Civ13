@@ -163,8 +163,8 @@
 		return FALSE
 	var/list/R = map.justice_record(P.court)
 	var/list/row = R["death"][P.account]
-	if (!islist(row) || row[3] != "pending" || row[4] <= recruitment_now())
-		to_chat(user, SPAN_WARNING("This death warrant is spent or voided."))
+	if (!islist(row) || row[3] != "pending" || row[4] <= recruitment_now() || justice_paused(P.court, P.account))
+		to_chat(user, SPAN_WARNING("This death warrant is spent, voided or waiting on an appeal."))
 		return FALSE
 	if (!justice_binds(P.court, get_turf(H)))
 		to_chat(user, SPAN_WARNING("A death warrant can only be served in the land of the court of [justice_court_name(P.court)]."))
@@ -192,7 +192,7 @@
 	var/account = faction_roster_account(H)
 	if (H.justice_death_until > recruitment_now() && H.justice_death_key && !justice_binds(H.justice_death_key, get_turf(H)))
 		to_chat(H, SPAN_WARNING("You died outside the land of the court of [H.justice_death_court]: its death mark does not take."))
-	else if (H.justice_death_until > recruitment_now())
+	else if (H.justice_death_until > recruitment_now() && justice_death_mark_stands(H, account))
 		H.justice_executed = H.justice_death_court || "a court"
 		H.justice_death_until = 0
 		if (H.justice_death_key && account)
@@ -209,6 +209,18 @@
 		log_game("COURT: [key_name(H)] died marked for death by [H.justice_executed]; character wiped.")
 	if (account)
 		justice_estate_opens(account, H.real_name)
+
+// A mark from this land stands only while its court still has it marked
+// (an appeal or staff may have voided it); one from another land stands.
+/proc/justice_death_mark_stands(mob/living/human/H, account)
+	if (!H.justice_death_key)
+		return TRUE
+	var/list/S = map.justice_state()
+	if (!islist(S[H.justice_death_key]))
+		return FALSE
+	var/list/R = map.justice_record(H.justice_death_key)
+	var/list/row = R["death"][account]
+	return islist(row) && row[3] == "marked"
 
 // The estate pays first: unpaid judgments against the dead open to distraint.
 /proc/justice_estate_opens(account, name)
