@@ -424,7 +424,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"titles" = taboo_titles, "stain" = taboo_stain, "ruin" = taboo_ruin, "hoard" = taboo_hoard,
 		"last_threshold" = taboo_last_threshold_at, "day" = taboo_day, "day_count" = taboo_day_count,
 		"sacrifice_day" = taboo_sacrifice_day, "last_act_at" = taboo_last_act_at, "stain_checked_at" = taboo_stain_checked_at,
-		"stain_by" = taboo_stain_by)
+		"stain_by" = taboo_stain_by, "refused_end_day" = taboo_refused_end_day)
 	return taboo_travel_clean(T)
 
 // Cleaned on both sides: unknown acts, paths and titles are dropped.
@@ -455,7 +455,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	var/list/last = region_travel_faith_numbers(T["last_threshold"], taboo_paths(), 1e12)
 	if (last.len)
 		.["last_threshold"] = last
-	for (var/field in list("day", "sacrifice_day"))
+	for (var/field in list("day", "sacrifice_day", "refused_end_day"))
 		if (region_travel_faith_text(T[field], 8))
 			.[field] = T[field]
 	if (isnum(T["day_count"]) && T["day_count"] > 0)
@@ -488,6 +488,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	taboo_last_act_at = T["last_act_at"] ? T["last_act_at"] : 0
 	taboo_stain_checked_at = T["stain_checked_at"] ? T["stain_checked_at"] : 0
 	taboo_stain_by = T["stain_by"]
+	taboo_refused_end_day = T["refused_end_day"]
 
 #undef TABOO_LEDGER_FILE
 #undef TABOO_SEEN_MAX

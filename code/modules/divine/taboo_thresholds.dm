@@ -196,6 +196,7 @@ var/global/list/taboo_stances = null
 	if (taboo_my_stance(path) == "forbidden")
 		for (var/client/C in divine_online_operators(divine_patron)) // covenant.dm
 			to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='warning'>[divine_patron]: [real_name] ([ckey]) has taken [label].</span>"))
+	taboo_refresh_verbs() // taboo_powers.dm
 	taboo_threshold_accepted(path, tier)
 	return TRUE
 

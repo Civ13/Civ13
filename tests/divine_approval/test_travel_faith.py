@@ -53,7 +53,7 @@ class TravelFaithSources(unittest.TestCase):
         restore = core[core.index('/mob/living/human/proc/taboo_travel_restore'):]
         for var in ('taboo_acts', 'taboo_seen', 'taboo_nodes', 'taboo_refused', 'taboo_titles', 'taboo_stain', 'taboo_ruin',
                     'taboo_hoard', 'taboo_last_threshold_at', 'taboo_day', 'taboo_day_count', 'taboo_sacrifice_day',
-                    'taboo_last_act_at', 'taboo_stain_checked_at', 'taboo_stain_by'):
+                    'taboo_last_act_at', 'taboo_stain_checked_at', 'taboo_stain_by', 'taboo_refused_end_day'):
             self.assertIn(var, send, var)
             self.assertIn(var, restore, var)
 

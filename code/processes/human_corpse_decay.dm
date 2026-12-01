@@ -88,7 +88,7 @@ var/global/corpse_decay_cursor = 1
 		return TRUE
 	if (istype(body, /mob/living/human))
 		var/mob/living/human/H = body
-		return H.stat != DEAD || H.buckled
+		return H.stat != DEAD || H.buckled || H.taboo_vessel_kept() // taboo_powers.dm: Keep the vessel
 	return body.contents.len > 0
 
 /// Adds elapsed time and season changes to the body's decay age as of now. Returns FALSE and resets the age if it is protected or moved.

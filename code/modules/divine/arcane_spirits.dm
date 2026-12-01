@@ -66,6 +66,7 @@ var/global/list/datum/arcane_communion/arcane_communions = list()
 		return
 	arcane_communions -= src
 	if (living)
+		living.taboo_end_gaze() // taboo_powers.dm: Borrowed eyes
 		if (living.arcane_communing == src)
 			living.arcane_communing = null
 		to_chat(living, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("<i>The presence fades.</i>")))

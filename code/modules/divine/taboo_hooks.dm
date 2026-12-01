@@ -107,6 +107,8 @@
 /proc/taboo_on_eat(mob/living/human/H, obj/item/F)
 	if (istype(H) && istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human) && taboo_enabled("hunger"))
 		taboo_record_act(H, "eat_forbidden")
+	if (istype(H) && length(H.taboo_nodes))
+		H.taboo_feast(F) // taboo_powers.dm
 
 // Called each life tick from handle_malnourishment().
 /mob/living/human/proc/taboo_hunger_tick(starving)

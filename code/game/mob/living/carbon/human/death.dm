@@ -49,6 +49,8 @@
 	water_overlay = FALSE
 	update_fire(1)
 	if (stat == DEAD) return
+	if (taboo_refuse_end(gibbed)) // taboo_powers.dm: Refuse the end
+		return
 	taboo_on_death(src) // taboo_hooks.dm, before the death mark is settled
 	justice_on_death(src) // faction_death.dm: a court's death mark, the estate
 	note_revival_window() // before the dead forget what they knew
