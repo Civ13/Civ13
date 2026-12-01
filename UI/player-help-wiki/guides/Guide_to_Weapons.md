@@ -524,6 +524,16 @@ Craft an **atlatl dart shaft** from **1 wood** in the **Weapons** menu. Then use
 <td>Arrows</td>
 </tr>
 <tr>
+<td>Composite bow</td>
+<td>
+<img src="../images/Composite_bow1.png"> <img src="../images/Composite_bow2.png">
+</td>
+<td>A short, strongly recurved bow with a wood core, a bone belly and a sinew back. It pulls hard for its size. Made only at the <a href="Guide_to_Crafting.md#dedicated-crafting-stations">bowyer's bench</a>.</td>
+<td>Any era with a bowyer's bench</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
 <td>Crossbow</td>
 <td>
 <img src="../images/Crossbow1.png"> <img src="../images/Crossbow2.png">
