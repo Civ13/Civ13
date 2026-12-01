@@ -141,8 +141,6 @@
 				else
 					choice = k_class
 			user.adaptStat("philosophy", 1)
-			if (user.religious_clergy == "Monks")
-				map.custom_religions[user.religion][3] += 6
 			author = "[user]"
 			completed += research_book_reader_id(user)
 			icon_state = "[styleb]1"

@@ -453,16 +453,14 @@ obj/structure/religious/monument
 
 /// Dedicates the totem to its custom religion, updating its name, description and look.
 /obj/structure/religious/totem/proc/dedicate_totem()
-	if (QDELETED(src) || religion == "none" || !map || !islist(map.custom_religions))
+	if (QDELETED(src) || religion == "none")
 		return
-	var/list/faith = map.custom_religions[religion]
-	if (!islist(faith) || faith.len < 7)
+	var/list/faith = faith_get(religion) // faith_registry.dm
+	if (!faith)
 		return
 	name = "[religion]'s stone totem"
 	desc = "A stone totem dedicated to the [religion] religion."
 	icon_state = pick(totem_dedicated_icon_states())
-	if (faith[7] == "Shamans")
-		faith[3] += 25
 
 /obj/structure/religious/totem/sandstone
 	name = "sandstone totem"

@@ -158,7 +158,8 @@ class LiveSweepContract(unittest.TestCase):
         self.assertNotIn("/obj/structure/religious/totem/New()", source)
         self.assertNotIn("/obj/structure/religious/totem/sandstone/New()", source)
         dedicate = proc(source, "/obj/structure/religious/totem/proc/dedicate_totem")
-        self.assertLess(dedicate.index("!islist(faith)"), dedicate.index("faith[3] += 25"))
+        self.assertLess(dedicate.index("if (!faith)"), dedicate.index("name = \"[religion]'s stone totem\""))
+        self.assertNotIn("faith[3]", dedicate)
 
     def test_press_retries_other_adjacent_cables(self):
         source = read("code/modules/1713/machinery/modular_vehicles/car_workshop.dm")

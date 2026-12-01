@@ -85,9 +85,9 @@
 		F["clergy"] = religious_clergy
 	if (religious_leader)
 		F["leader"] = 1
-	var/list/row = map && islist(map.custom_religions) ? map.custom_religions[religion] : null
-	if (islist(row) && row.len >= 7)
-		F["look"] = list("focus" = row[2], "symbol" = row[4], "color1" = row[5], "color2" = row[6], "clergy" = row[7])
+	var/list/row = faith_get(religion) // faith_registry.dm
+	if (row)
+		F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
 	F = region_travel_faith_clean(F)
 	return F.len ? F : null
 
@@ -101,12 +101,12 @@
 	religious_clergy = F["clergy"] ? F["clergy"] : FALSE
 	religious_leader = F["leader"] == 1
 	religious_title = F["title"] ? F["title"] : ""
-	// A faith this land has never heard of is known from the traveller.
+	// A faith this land has never heard of (a lone server, or a registry not
+	// shared with the land they came from) is known from the traveller.
 	var/list/look = F["look"]
-	if (!map || !islist(look) || religion_name_registered(religion))
+	if (!islist(look) || religion_name_registered(religion))
 		return
-	map.custom_religion_nr += religion
-	map.custom_religions[religion] = list(religious_leader ? src : null, look["focus"], 0, look["symbol"], look["color1"], look["color2"], look["clergy"])
+	faith_register(religion, look["focus"], look["clergy"], look["symbol"], look["color1"], look["color2"], religious_leader ? src : null)
 
 // ---------- what a god gave them (hidden) ----------
 

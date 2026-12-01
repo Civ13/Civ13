@@ -323,9 +323,6 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	if(!durable_schedule("wind", 2400))
 		spawn(2400)
 			wind()
-	if(!durable_schedule("religion", 2000))
-		spawn(2000)
-			religious_timer()
 	if(!durable_schedule("tips", 2000))
 		spawn(2000)
 			tip_process()
@@ -346,17 +343,10 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 						new kind(G)
 						placed++
 
-/// Slowly decays every custom religion's points, then reschedules itself every two minutes.
+/// Retired: faith points are gone. Kept only so a saved world whose timer queue
+/// still holds the old "religion" callback loads; it fires once and stops.
 /obj/map_metadata/proc/religious_timer()
-	if (custom_religions.len > 0)
-		for (var/rel in custom_religions)
-			if (custom_religions[rel][3] > 0)
-				custom_religions[rel][3] -= 0.2
-			if (custom_religions[rel][3] < 0)
-				custom_religions[rel][3] = 0
-	if(durable_schedule("religion", 1200)) return
-	spawn(1200)
-		religious_timer()
+	return
 
 /// Updates the wind direction and speed with a random drift.
 /obj/map_metadata/proc/wind()

@@ -8161,7 +8161,7 @@
 "/obj/map_metadata:recruitment_submit": ["mob/living/human/H, faction, intro = \"\"", "Submits an application from H to faction with an intro. Returns a result list with its outcome text."],
 "/obj/map_metadata:recruitment_supported": ["faction", "Returns TRUE when faction is a player faction that can recruit on this map."],
 "/obj/map_metadata:recruitment_withdraw": ["mob/living/human/H, id", "Withdraws H's own application. Returns an error text, or null on success."],
-"/obj/map_metadata:religious_timer": ["", "Slowly decays every custom religion's points, then reschedules itself every two minutes."],
+"/obj/map_metadata:religious_timer": ["", "Retired: faith points are gone. Kept only so a saved world whose timer queue still holds the old \"religion\" callback loads; it fires once and stops."],
 "/obj/map_metadata:remove_award": ["var/_ckey, var/charname, var/awardtype", "Removes a recorded award of awardtype for the character charname of _ckey."],
 "/obj/map_metadata:rename_faction": ["old_name, new_name", "Renames the faction old_name to new_name across all records. Returns TRUE on success."],
 "/obj/map_metadata:reverse_cross_message": ["faction", "Returns the message announcing that faction may no longer cross the invisible wall."],

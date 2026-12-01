@@ -966,16 +966,19 @@ var/tsfsr_forceEnabled = FALSE
 		msg_companies = "<b>Richest Company:</b> [relpc]"
 
 
+	// Persistent worlds never end a round, so only round maps name the
+	// largest faith: the most living members now.
 	var/msg_religions = ""
-	var/relp = ""
-	var/relp_am = 0
-	if (map && map.civilizations)
-		for (var/rel in map.custom_religions)
-			if (map.custom_religions[rel][3] > relp_am)
+	if (map && map.civilizations && !map.persistence)
+		var/relp = ""
+		var/relp_am = 0
+		for (var/rel in faith_registry())
+			var/members = faith_members_here(rel)
+			if (members > relp_am)
 				relp = rel
-				relp_am = map.custom_religions[rel][3]
-	if (relp_am > 0 && relp != "")
-		msg_religions = "<b>Most Powerful Religion:</b> [relp]"
+				relp_am = members
+		if (relp_am > 0)
+			msg_religions = "<b>Largest Faith:</b> [relp]"
 
 	var/msg_factions = ""
 	var/relpf = ""
