@@ -378,6 +378,8 @@ SUITES = {
     'secure_comms': {'files': ('tests/secure_comms/test_sources.py',), 'paths': ('tests/secure_comms/', 'code/modules/1713/secure_comms.dm', 'tests/sprites/create_secure_comms.py', 'icons/obj/secure_comms.dmi'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/game/mob/living/say.dm', 'code/modules/1713/gem_science.dm', 'config/crafting/material_recipes_global.txt')},
     'hydro_power': {'files': ('tests/hydro_power/test_sources.py',), 'paths': ('tests/hydro_power/', 'code/modules/1713/machinery/hydro_power.dm', 'tests/river_flow/hydro_probe.dm', 'tests/sprites/create_hydro_power.py', 'icons/obj/hydro_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/renewable_generation.dm', 'code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm', 'code/game/turfs/floor_types.dm', 'config/crafting/material_recipes_global.txt')},
     'late_medicine': {'files': ('tests/late_medicine/test_sources.py',), 'paths': ('tests/late_medicine/', 'code/modules/medicine/late_machines.dm', 'tests/sprites/create_late_medicine.py', 'icons/obj/late_medicine.dmi'), 'shared_paths': ('code/modules/medicine/treatment_matrix.json', 'code/modules/research_tree/research_node.dm', 'tests/sprites/required-types.json', 'config/crafting/material_recipes_global.txt')},
+    'postwar_home': {'files': ('tests/postwar_home/test_sources.py',), 'paths': ('tests/postwar_home/', 'code/modules/1713/postwar_home.dm', 'tests/sprites/create_postwar_home.py', 'icons/obj/postwar_home.dmi'), 'shared_paths': ('code/modules/1713/feels_like.dm', 'code/game/objects/items/devices/instrument_song.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'containers_freight': {'files': ('tests/containers_freight/test_sources.py',), 'paths': ('tests/containers_freight/', 'code/modules/1713/containers_freight.dm', 'tests/sprites/create_containers_freight.py', 'icons/obj/containers_freight.dmi'), 'shared_paths': ('config/crafting/material_recipes_global.txt',)},
     'balloons': {'files': ('tests/balloons/test_sources.py',), 'paths': ('tests/balloons/', 'code/modules/1713/balloons.dm', 'tests/sprites/create_balloons.py', 'icons/obj/balloons.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_altitude.dm', 'config/crafting/material_recipes_global.txt')},
     'gas_lighting': {'files': ('tests/gas_lighting/test_sources.py',), 'paths': ('tests/gas_lighting/', 'code/modules/1713/gas_lighting.dm', 'tests/sprites/create_gas_lamp.py', 'icons/obj/gas_lamp.dmi'), 'shared_paths': ('code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
     'navigation_instruments': {'files': ('tests/navigation_instruments/test_sources.py',), 'paths': ('tests/navigation_instruments/', 'code/modules/1713/navigation_instruments.dm', 'tests/sprites/create_navigation_instruments.py', 'icons/obj/navigation_instruments.dmi'), 'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'config/crafting/material_recipes_global.txt')},
@@ -1870,6 +1872,27 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Steam fire engine and fire hydrants (the native probe is tests/fire_engine/probe.dm).
+    'fire_engine': {'files': ('tests/fire_engine/test_source.py',),
+        'paths': ('tests/fire_engine/',), 'shared_paths': (
+            'code/modules/1713/fire_engine.dm', 'code/modules/1713/firefighting_pump.dm',
+            'icons/obj/fire_engine.dmi', 'tests/sprites/create_fire_engine.py')},
+    # War rockets (the native probe is tests/war_rockets/probe.dm).
+    'war_rockets': {'files': ('tests/war_rockets/test_source.py',),
+        'paths': ('tests/war_rockets/',), 'shared_paths': (
+            'code/modules/1713/siege/war_rockets.dm', 'code/modules/1713/siege/piece.dm',
+            'icons/obj/war_rockets.dmi', 'tests/sprites/create_war_rockets.py')},
+    # The Gatling gun (the native probe is tests/gatling/probe.dm).
+    'gatling': {'files': ('tests/gatling/test_source.py',),
+        'paths': ('tests/gatling/',), 'shared_paths': (
+            'code/modules/1713/weapons/guns/mg/stationary/gatling.dm',
+            'code/modules/1713/weapons/guns/mg/_stationary.dm',
+            'icons/obj/guns/gatling.dmi', 'tests/sprites/create_gatling.py')},
+    # Horse artillery limbers (the native probe is tests/limber/probe.dm).
+    'limber': {'files': ('tests/limber/test_source.py',),
+        'paths': ('tests/limber/',), 'shared_paths': (
+            'code/modules/1713/limber.dm', 'code/game/objects/structures/cart_hitch.dm',
+            'icons/obj/limber.dmi', 'tests/sprites/create_limber.py')},
     # Diving bells, air pumps and hoses (the native probe is tests/diving_bell/probe.dm).
     'diving_bell': {'files': ('tests/diving_bell/test_source.py',),
         'paths': ('tests/diving_bell/',), 'shared_paths': (

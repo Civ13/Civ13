@@ -316,6 +316,25 @@ var/castle_defences_runtime = null
 	castle_defences_assert(directional_cover_verdict(SP, castle_defences_shot(locate(12, 15, 1), 90)) == DIRECTIONAL_COVER_PASS, "sandstone_parapet_shared_rule")
 	castle_defences_assert(!PP.climbable && !SP.climbable, "parapet_not_vaulted")
 
+	var/turf/cover_tile = get_turf(PP)
+	var/turf/empty_tile = locate(11, 14, 1)
+	castle_defences_assert(directional_cover_parapet_edges(cover_tile, 0) == NORTH, "hud_shows_only_own_tile_north_parapet")
+	castle_defences_assert(!directional_cover_parapet_edges(empty_tile, 0), "hud_does_not_read_adjacent_cover")
+	SP.forceMove(cover_tile)
+	SP.set_dir(EAST)
+	castle_defences_assert(directional_cover_parapet_edges(cover_tile, 0) == (NORTH | EAST), "hud_separate_cover_edges_at_corner")
+	SP.invisibility = 10
+	castle_defences_assert(directional_cover_parapet_edges(cover_tile, 0) == NORTH, "hud_does_not_show_invisible_parapet")
+	SP.invisibility = 0
+	SP.alpha = 0
+	castle_defences_assert(directional_cover_parapet_edges(cover_tile, 0) == NORTH, "hud_does_not_show_transparent_parapet")
+	PP.forceMove(empty_tile)
+	castle_defences_assert(!directional_cover_parapet_edges(cover_tile, 0), "hud_removed_parapet_does_not_leave_cover")
+	castle_defences_assert(directional_cover_tdm_default(), "hud_tdm_default")
+	map.nomads = TRUE
+	castle_defences_assert(!directional_cover_tdm_default(), "hud_nomads_default_off_even_with_tdm_label")
+	map.nomads = FALSE
+
 /world/New()
 	OpenPort("none")
 	var/error = null
