@@ -145,12 +145,10 @@ activity…** (Gui/PlayerActivityDialog.cs, PlayerActivity.cs, launcher 1.5.27) 
 which reads new lines from every region into `<group root>/player-activity.sqlite` and returns the report text
 plus which regions record (`PLAYER_ACTIVITY 1`). Read-only; see docs/player-activity.md.
 
-<!-- 2026-11-15: Magic whitelist dialog -->
-Val asked (2026-11-15) that magic and patrons be gated by a whitelist like the old TDM job whitelist. All regions >
-More > **Magic whitelist…** (Gui/MagicWhitelistDialog.cs, MagicWhitelist.cs) runs `shard_group.py magic-whitelist
-[--add K,..] [--remove K,..]`, which edits the one shared file (gate, else mainland `SQL/magic_whitelist.txt`) that
-every world rereads within 30 s (code/modules/divine/magic_whitelist.dm). Staff can also use Admin > Magic Whitelist
-in game. Hidden mechanic: no changelog line or wiki page.
+<!-- 2026-11-15: Magic whitelist dialog (removed 2026-12-01) -->
+The Magic whitelist dialog (2026-11-15) and `shard_group.py magic-whitelist` were removed on 2026-12-01: Val opened
+magic to every Discord-verified player (code/modules/divine/magic_access.dm), so there is no list to edit. Hidden
+mechanic: no changelog line or wiki page.
 
 <!-- 2026-11-15: Players dialog (Send Player to Region) -->
 Val asked (2026-11-15) for tooling instead of hand-run call_proc transfers between regions. The selected

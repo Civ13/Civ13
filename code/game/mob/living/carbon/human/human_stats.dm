@@ -61,7 +61,7 @@
 	statname = lowertext(statname)
 	if (!stats.Find(statname))
 		return
-	// Persistent worlds: no magic skill off the magic whitelist (magic_whitelist.dm).
+	// Persistent worlds: no magic skill without a Discord-verified account (magic_access.dm).
 	if (statname == "magic" && !magic_allowed())
 		stats[statname] = list(0, 0)
 		return
@@ -132,7 +132,7 @@
 	ensure_late_stats()
 	if (!stats.Find(statname))
 		return
-	// Persistent worlds: no magic skill gains off the magic whitelist (magic_whitelist.dm).
+	// Persistent worlds: no magic skill gains without a Discord-verified account (magic_access.dm).
 	if (statname == "magic" && multiplier > 0 && !magic_allowed())
 		return
 	if (multiplier > 0)

@@ -92,7 +92,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
                  'mine-status', 'mine-issue', 'mine-give', 'mine-release',
-                 'players', 'send-players', 'publish-verified-access', 'consume-verified-access', 'magic-whitelist',
+                 'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-underground', 'records', 'accounts', 'add-regions')
@@ -101,9 +101,6 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
 CKEY_LIST = re.compile(r'^[A-Za-z0-9_ .@-]{1,32}(,[A-Za-z0-9_ .@-]{1,32}){0,19}$')
 COORDS = re.compile(r'^\d{1,5},\d{1,5},\d{1,5}$')
-# Magic whitelist (code/modules/divine/magic_whitelist.dm): one player key per line in the
-# source region's SQL folder, read by every region like admins.txt. Keep the header in step.
-MAGIC_WHITELIST_HEADER = '# Magic whitelist: one player key per line. Shared by every region of the group.\n'
 # Kinds nobody can start in: worlds that reset, transit/orbit, battles, events,
 # expedition slots, practice rooms and the gateway (the mainland's own rules).
 START_REGION_REFUSED_KINDS = ('RAID', 'ORBIT', 'BATTLE', 'EVENT', 'EXPEDITION', 'TUTORIAL', 'GATEWAY')
@@ -193,11 +190,11 @@ RESERVED_PORTS = (1714,)  # live Gaia
 AUTO_PORT_BASE = 1724  # where fill_ports starts when the group names no port at all (1714 for a live group)
 TRANSFER_PORT_OFFSET = 10  # a transfer agent the group does not place sits this far above its region's port
 # <root>/front-door holds what belongs to whichever region is the front door (the relay's gate,
-# else the mainland), so moving the front door carries nothing: SQL/admins.txt and the magic
-# whitelist every region reads, and config.local.txt, the bot link lines merged into the front
+# else the mainland), so moving the front door carries nothing: SQL/admins.txt, which every
+# region reads, and config.local.txt, the bot link lines merged into the front
 # door's config.txt only (adopt_front_door).
 FRONT_FOLDER = 'front-door'
-FRONT_FILES = ('admins.txt', 'magic_whitelist.txt')
+FRONT_FILES = ('admins.txt',)
 FRONT_CONFIG_KEYS = ('WEBHOOK_CAN_FIRE', 'WEBHOOK_ADDRESS', 'WEBHOOK_KEY')
 # Regions other than expedition slots. Slots come and go with ships' lands and
 # factions' islands, and are never capped for the host (Val, 2026-11-22): the
@@ -695,7 +692,7 @@ def front_shared(group):
 
 
 def shared_file(group, name):
-    """SQL/<name> as every region reads it (admins_file() and magic_whitelist_file() in the
+    """SQL/<name> as every region reads it (admins_file() in the
     game): the group's front-door folder once it is adopted, else the front door's own."""
     if front_shared(group):
         return front_dir(group) / 'SQL' / name
@@ -741,7 +738,7 @@ def plan_front_door(group, also=()):
 def adopt_front_door(group, stamp=None, also=()):
     """Move what belongs to the front door, whichever region that is, into <root>/front-door.
 
-    The shared admins file and magic whitelist are copied from the current front door's
+    The shared admins file is copied from the current front door's
     SQL folder (worlds find them by the admins file being there), and the bot link lines
     leave its overlay's config.local.txt for front-door/config.local.txt, which
     apply_overlays merges into the front door's config.txt only. Safe to repeat; a file
@@ -751,13 +748,13 @@ def adopt_front_door(group, stamp=None, also=()):
     folders = [region_dir(group, region_id) / 'SQL' for region_id in front_sources(group, also)]
     (front / 'SQL').mkdir(parents=True, exist_ok=True)
     moved = []
-    # The whitelist first: the admins file is what tells a world the folder is in use.
+    # The admins file last: it is what tells a world the folder is in use.
     for name in sorted(plan['files'], key=lambda name: name == 'admins.txt'):
         source = next((folder / name for folder in folders if (folder / name).is_file()), None)
         if source:
             shutil.copy2(source, front / 'SQL' / name)
         else:
-            (front / 'SQL' / name).write_text(MAGIC_WHITELIST_HEADER if name == 'magic_whitelist.txt' else '', encoding='utf-8')
+            (front / 'SQL' / name).write_text('', encoding='utf-8')
         moved.append('SQL/' + name)
     if plan['keys']:
         local, target = front_link_file(group, also), front / 'config.local.txt'
@@ -5292,56 +5289,6 @@ def send_players(group, region_id, ckeys, destination, landing='shore', at=None,
     return {'region': region_id, 'to': destination, 'landing': landing, 'send': send, 'rows': answer.get('rows') or []}
 
 
-def ckey(text):
-    """BYOND's ckey(): lower case, letters, digits and @ only."""
-    return re.sub(r'[^a-z0-9@]', '', str(text).lower())
-
-
-def magic_whitelist_path(group):
-    """The one file every region reads (magic_whitelist_file() in the game)."""
-    return shared_file(group, 'magic_whitelist.txt')
-
-
-def magic_whitelist_keys(text):
-    keys = []
-    for line in text.replace('\r', '').split('\n'):
-        key = ckey(line.split('#', 1)[0])
-        if key and len(key) <= 32 and key not in keys:
-            keys.append(key)
-    return keys
-
-
-def magic_whitelist(group, add=None, remove=None):
-    """List the magic whitelist, or add/remove comma-separated player keys. Worlds reread it within 30 seconds."""
-    path = magic_whitelist_path(group)
-    try:
-        keys = magic_whitelist_keys(path.read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        keys = []
-    changed = {'added': [], 'removed': []}
-    for value, adding in ((add, True), (remove, False)):
-        if value is None:
-            continue
-        if not isinstance(value, str) or not CKEY_LIST.match(value):
-            raise Refused('give up to 20 player keys separated by commas')
-        for raw in value.split(','):
-            key = ckey(raw)
-            if not key:
-                raise Refused('%r is not a player key' % raw)
-            if adding and key not in keys:
-                keys.append(key)
-                changed['added'].append(key)
-            elif not adding and key in keys:
-                keys.remove(key)
-                changed['removed'].append(key)
-    if changed['added'] or changed['removed']:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temp = path.with_name(path.name + '.tmp')
-        temp.write_text(MAGIC_WHITELIST_HEADER + ''.join(k + '\n' for k in sorted(keys)), encoding='utf-8')
-        gaia_host.replace_file(temp, path)
-    return {'file': str(path), 'keys': sorted(keys), 'added': changed['added'], 'removed': changed['removed']}
-
-
 class _ThisModule:
     """This module as group_ports sees it (it cannot import us back: we may be __main__)."""
     def __getattr__(self, name):
@@ -5377,10 +5324,8 @@ def main(argv=None):
     parser.add_argument('--at', help='send-players: X,Y,Z for --landing coords')
     parser.add_argument('--ship', action='store_true', help='send-players: send the ship the first player is aboard, with everyone aboard')
     parser.add_argument('--send', action='store_true', help='send-players: really send (without it, only the dry run)')
-    parser.add_argument('--add', help='magic-whitelist: player keys to add, comma separated')
     parser.add_argument('--stop-run', type=int, help='agents: stop this AI character run (its watcher plays the character again)')
     parser.add_argument('--restart-watcher', type=int, help='agents: restart this AI character watcher as it was started')
-    parser.add_argument('--remove', help='magic-whitelist: player keys to remove, comma separated')
     parser.add_argument('--port', type=int, help='set-port: the game port')
     parser.add_argument('--transfer-port', type=int, help='set-port: the transfer agent port')
     parser.add_argument('--standby-port', type=int, help='set-port: the handover standby port')
@@ -5499,10 +5444,6 @@ def main(argv=None):
                 result = verified_admission.publish(group, inbox=True)
             except (OSError, ValueError):
                 raise Refused('gateway verified access proposal refused')
-        elif args.action == 'magic-whitelist':
-            if args.region:
-                raise Refused('the magic whitelist is shared by the whole group; leave out --region')
-            result = magic_whitelist(group, args.add, args.remove)
         elif args.action == 'agents':
             # AI characters on this host (agent_runs.py): autopilot watchers, their runs and logs.
             if args.region:

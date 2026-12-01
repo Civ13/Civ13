@@ -123,6 +123,6 @@ bed and home, faction membership (`faction_roster_account`), recruitment,
 party trains, travel and death legacy.
 
 Use `owner_key_account(key)` for anything that belongs to the person: accolades
-and lifetime points, karma, the magic whitelist, player activity, admin
+and lifetime points, karma, magic access, player activity, admin
 lookups and nation actors. Staff tools that take a ckey still find the
 character being played.

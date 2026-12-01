@@ -65,7 +65,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	return isnum(v) ? v : fallback
 
 /proc/taboo_enabled(path = null)
-	if (taboo_balance("enabled") != TRUE || !magic_whitelist_applies())
+	if (taboo_balance("enabled") != TRUE || !magic_access_applies())
 		return FALSE
 	if (!path)
 		return TRUE

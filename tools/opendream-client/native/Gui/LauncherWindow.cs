@@ -328,13 +328,6 @@ internal sealed partial class LauncherWindow : Form {
                     return Task.CompletedTask;
                 }, null),
                 ("Hub names…", () => { ShowHubNames(); return Task.CompletedTask; }, null),
-                ("Magic whitelist…", () => {
-                    // One shared file for the whole group (MagicWhitelist, shard_group.py magic-whitelist): no host gate.
-                    if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    using var dialog = new MagicWhitelistDialog(control, HostLine);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
                 ("AI characters…", () => {
                     // Ada and other autopilot runs on this host (AgentRuns, shard_group.py agents): status, logs, stop and restart.
                     if (host?.Control is not { Group: not null } control) return Task.CompletedTask;

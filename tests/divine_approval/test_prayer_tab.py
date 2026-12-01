@@ -61,7 +61,7 @@ class PrayerTab(unittest.TestCase):
         self.assertIn('divine_invite_follower(M)', topic)
         invite = body(VERB, '/client/proc/divine_invite_follower(')
         for guard in ('check_rights(R_ADMIN)', 'if (H.divine_patron)', 'H.divine_invite_from',
-                      'arcane_apostate_may_join(claim)', 'magic_whitelist_admit(H)', 'log_admin('):
+                      'arcane_apostate_may_join(claim)', 'magic_access_admit(H)', 'log_admin('):
             self.assertIn(guard, invite)
         self.assertNotIn('H.divine_patron =', invite)  # only the player's acceptance changes devotion
         answer = body(VERB, '/mob/living/human/proc/divine_answer_invitation(')

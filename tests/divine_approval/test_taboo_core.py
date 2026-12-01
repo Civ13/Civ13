@@ -41,7 +41,7 @@ class TabooCoreSource(unittest.TestCase):
         self.assertEqual(BALANCE['victim_hours'], 5)
         enabled = body(TEXT, '/proc/taboo_enabled(')
         self.assertIn('taboo_balance("enabled") != TRUE', enabled)
-        self.assertIn('magic_whitelist_applies()', enabled)
+        self.assertIn('magic_access_applies()', enabled)
 
     def test_every_act_has_a_known_path(self):
         table = body(TEXT, '/proc/taboo_acts_table()')
