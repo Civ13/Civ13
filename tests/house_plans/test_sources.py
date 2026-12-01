@@ -50,7 +50,7 @@ def recipe_costs(path):
 
 class HousePlanTables(unittest.TestCase):
     def test_tables_are_read(self):
-        self.assertEqual(len(table('house_plan_pieces')), 11)
+        self.assertEqual(len(table('house_plan_pieces')), 15)
         self.assertEqual(len(table('house_plan_floors')), 3)
         self.assertEqual(len(table('house_plan_roofs')), 5)
 
@@ -111,7 +111,10 @@ class BuildersPegs(unittest.TestCase):
     def test_every_plan_piece_is_a_kind_of_peg(self):
         kinds = set(re.findall(r'^\t\t"(\w+)" = list\("name" = "[^"]+", "state"', MARKERS, re.M))
         pieces = PLAN.split('/proc/house_plan_pieces()', 1)[1].split('\n\treturn table', 1)[0]
-        self.assertTrue(set(re.findall(r'"kind" = "(\w+)"', pieces)) <= kinds)
+        # A brace is pegged as brace_<key>, a kind made from the plan's own rows.
+        self.assertTrue(set(re.findall(r'"kind" = "(\w+)"', pieces)) - {'brace'} <= kinds)
+        self.assertIn('table["brace_[key]"] = list("name" = P["name"], "state" = "peg", "type" = P["type"])', MARKERS)
+        self.assertIn('. += "brace_[key]=[row["name"]]', PEGS)
         self.assertIn('. += "floor=[', PEGS)
         self.assertIn('. += "roof=[', PEGS)
 

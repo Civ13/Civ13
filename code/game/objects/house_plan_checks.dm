@@ -172,6 +172,21 @@
 	if (!roofed)
 		R.warning("The plan has no roof, so it gives no shelter. Pick a roofing and draw it over every tile, the tiles the walls stand on included.")
 
+/// Braces that serve no wall.
+/datum/design_check/house_plan/braces
+	order = 65
+
+/datum/design_check/house_plan/braces/plan_check(datum/house_plan/D, datum/design_report/R, top)
+	for (var/s = 1, s <= top, s++)
+		var/list/idle = list()
+		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+				var/list/P = D.piece_info(s, x, y)
+				if (P && P["kind"] == "brace" && !D.brace_side(s, x, y))
+					idle += "[x],[y]"
+		if (idle.len)
+			R.warning("[idle.len] buttress or corbel tile\s on the [house_plan_storey_name(s)] [house_plan_verb(idle.len, "braces", "brace")] no wall. A buttress or corbel stands right beside its wall and a flying buttress two tiles out from it; buttresses only brace stone or concrete walls, not windows or doors.", idle, "B", s)
+
 /// Advice worth having before the first wall goes up.
 /datum/design_check/house_plan/advice
 	order = 70
@@ -219,6 +234,10 @@
 		"Q" = list("what" = "A concrete pillar.", "use" = "Holds the roof up to 2 tiles away, and carries six storeys.", "how" = "2 concrete blocks from a cement mixer."),
 		"U" = list("what" = "Stairs to the storey above.", "use" = "People, animals, crates and loose items go up and down them.", "how" = "2 wood or 2 stone. Leave the tile above them open, with a roofed tile beside it to step onto, and roof over the opening on the top storey."),
 		"H" = list("what" = "A wooden ladder to the storey above.", "use" = "A way up that takes one tile. Needs both hands, so crates and furniture cannot follow.", "how" = "4 wood. Leave the tile above it open, with a roofed tile beside it to step onto."),
+		"B" = list("what" = "A buttress: a mass of masonry built against a wall.", "use" = "The stone or concrete wall beside it carries one storey more, and stands up better to rams and shot from the other side.", "how" = "6 stone. Draw it right beside the wall, outside the room; set it facing the wall when you build it."),
+		"F" = list("what" = "A flying buttress: a pier two tiles out with an arch to the wall.", "use" = "The stone or concrete wall it serves carries one storey more and holds the roof 2 tiles away instead of 1, for a wider hall.", "how" = "10 stone. Draw it two tiles out from the wall, with the tile between left free; set it facing the wall."),
+		"K" = list("what" = "A stone corbel: a carved bracket under the edge of a wall.", "use" = "The wall beside it holds the roof 2 tiles away instead of 1: a balcony, a jettied upper floor, a wider room. It does not carry more storeys, and you can walk under it.", "how" = "1 stone. Draw it right beside the wall, on the side the floor should reach; set it facing the wall."),
+		"W" = list("what" = "A wooden corbel: a timber bracket with a diagonal brace.", "use" = "Like a stone corbel, the wall beside it holds the roof 2 tiles away. It serves timber walls too.", "how" = "1 wood. Draw it right beside the wall; set it facing the wall. It burns."),
 		"floor_w" = list("what" = "A wood floor.", "use" = "A clean floor to live on. It is not a foundation: walls on it carry two storeys.", "how" = "1 wood a tile. Upstairs it is laid over the plain upper floor."),
 		"floor_s" = list("what" = "A stone floor: cobblestone, brick, slate, marble or sandstone.", "use" = "On the ground it is a foundation: walls and pillars built on it carry as many storeys as their material allows.", "how" = "1 stone a tile, laid before the wall that stands on it."),
 		"floor_c" = list("what" = "A concrete floor.", "use" = "A foundation, like a stone floor, for a concrete building.", "how" = "1 concrete block a tile, laid before the wall that stands on it."),

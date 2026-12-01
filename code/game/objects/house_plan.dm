@@ -39,13 +39,17 @@
 ///   solid   nobody walks through it
 ///   type    what it is built as, for the probe that compares the two
 ///   cost    what one costs by its usual recipe
+///   masonry a buttress can brace it (building_masonry)
+/// A brace (building_buttresses.dm) holds nothing itself; it serves the wall
+/// "distance" tiles from it: "plus" more storeys (masonry only, "masonry") and
+/// a roof "brace_reach" tiles from that wall.
 /proc/house_plan_pieces()
 	var/static/list/table
 	if (!table)
 		table = list(
 		"T" = list("name" = "timber wall", "kind" = "wall", "tier" = 2, "reach" = 1, "solid" = TRUE, "type" = /obj/covers/wood_wall/log, "cost" = list("wood" = 4)),
-		"S" = list("name" = "stone wall", "kind" = "wall", "tier" = 4, "reach" = 1, "solid" = TRUE, "type" = /obj/covers/stone_wall, "cost" = list("stone" = 8)),
-		"C" = list("name" = "concrete wall", "kind" = "wall", "tier" = 6, "reach" = 1, "solid" = TRUE, "type" = /obj/covers/cement_wall, "cost" = list("cement bricks" = 2)),
+		"S" = list("name" = "stone wall", "kind" = "wall", "tier" = 4, "reach" = 1, "solid" = TRUE, "type" = /obj/covers/stone_wall, "cost" = list("stone" = 8), "masonry" = TRUE),
+		"C" = list("name" = "concrete wall", "kind" = "wall", "tier" = 6, "reach" = 1, "solid" = TRUE, "type" = /obj/covers/cement_wall, "cost" = list("cement bricks" = 2), "masonry" = TRUE),
 		"D" = list("name" = "door", "kind" = "door", "tier" = 2, "reach" = 0, "solid" = FALSE, "type" = /obj/structure/simple_door/key_door/anyone/wood, "cost" = list("wood" = 5)),
 		"N" = list("name" = "timber window", "kind" = "window", "tier" = 2, "reach" = 1, "solid" = TRUE, "type" = /obj/structure/window_frame, "cost" = list("wood" = 5)),
 		"M" = list("name" = "stone window", "kind" = "window", "tier" = 4, "reach" = 1, "solid" = TRUE, "type" = /obj/structure/window_frame/stone, "cost" = list("stone" = 5)),
@@ -54,6 +58,10 @@
 		"Q" = list("name" = "concrete pillar", "kind" = "pillar", "tier" = 6, "reach" = 2, "solid" = TRUE, "type" = /obj/structure/mine_support/stone/concrete, "cost" = list("concrete" = 2)),
 		"U" = list("name" = "stairs", "kind" = "stairs", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/covers/wood/stairs, "cost" = list("wood" = 2)),
 		"H" = list("name" = "ladder", "kind" = "ladder", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/item/weapon/hole_ladder, "cost" = list("wood" = 4)),
+		"B" = list("name" = "buttress", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = TRUE, "type" = /obj/structure/building_brace, "cost" = list("stone" = 6), "distance" = 1, "plus" = 1, "brace_reach" = 0, "masonry" = TRUE),
+		"F" = list("name" = "flying buttress", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = TRUE, "type" = /obj/structure/building_brace/flying, "cost" = list("stone" = 10), "distance" = 2, "plus" = 1, "brace_reach" = 2, "masonry" = TRUE),
+		"K" = list("name" = "stone corbel", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/structure/building_brace/corbel, "cost" = list("stone" = 1), "distance" = 1, "plus" = 0, "brace_reach" = 2, "masonry" = FALSE),
+		"W" = list("name" = "wooden corbel", "kind" = "brace", "tier" = 0, "reach" = 0, "solid" = FALSE, "type" = /obj/structure/building_brace/corbel/wood, "cost" = list("wood" = 1), "distance" = 1, "plus" = 0, "brace_reach" = 2, "masonry" = FALSE),
 		)
 	return table
 
@@ -199,6 +207,68 @@
 				south = max(south, y)
 	return west ? list(west, north, east, south) : null
 
+// ---- Braces ----
+// As building_brace_best_dir(): a brace serves the first wall it can, looking
+// north, south, east and west (the order of cardinal). A builder who sets one
+// facing another wall it can serve gets that wall instead; the pegs say which.
+
+/// The way from a brace to the wall it serves, list(dx, dy), or null.
+/datum/house_plan/proc/brace_side(s, x, y)
+	var/list/P = piece_info(s, x, y)
+	if (!P || P["kind"] != "brace")
+		return null
+	var/d = P["distance"]
+	for (var/list/side in list(list(0, -1), list(0, 1), list(1, 0), list(-1, 0)))
+		var/list/W = piece_info(s, x + side[1] * d, y + side[2] * d)
+		if (W && W["kind"] == "wall" && (!P["masonry"] || W["masonry"]))
+			return side
+	return null
+
+/// The braces serving the wall on a tile: list of their pieces.
+/datum/house_plan/proc/braces_of(s, x, y)
+	. = list()
+	for (var/list/side in list(list(0, -1), list(0, 1), list(1, 0), list(-1, 0)))
+		for (var/i = 1, i <= 2, i++)
+			var/bx = x + side[1] * i
+			var/by = y + side[2] * i
+			var/list/B = piece_info(s, bx, by)
+			if (!B || B["kind"] != "brace" || B["distance"] != i)
+				continue
+			var/list/to_wall = brace_side(s, bx, by)
+			if (to_wall && to_wall[1] == -side[1] && to_wall[2] == -side[2])
+				. += list(B)
+
+/// The storeys a support on a tile carries, its braces counted.
+/datum/house_plan/proc/support_tier(s, x, y)
+	var/list/P = piece_info(s, x, y)
+	if (!P || !P["tier"])
+		return 0
+	. = P["tier"]
+	if (P["kind"] == "wall" && P["masonry"])
+		for (var/list/B in braces_of(s, x, y))
+			if (B["plus"])
+				return . + B["plus"]
+
+/// How far a support on a tile holds a roof, its braces counted.
+/datum/house_plan/proc/support_reach(s, x, y)
+	var/list/P = piece_info(s, x, y)
+	if (!P)
+		return 0
+	. = P["reach"]
+	if (P["kind"] == "wall")
+		for (var/list/B in braces_of(s, x, y))
+			. = max(., B["brace_reach"])
+
+/// "north", "south", "east" or "west": the way from a brace to its wall.
+/proc/house_plan_side_name(list/side)
+	if (!side)
+		return null
+	if (side[2] < 0)
+		return "north"
+	if (side[2] > 0)
+		return "south"
+	return side[1] > 0 ? "east" : "west"
+
 // ---- What holds a roof up ----
 // The plan's own reading of building_slab_info(), building_support_base(),
 // building_column_carries() and building_design_error(): the same answers
@@ -239,15 +309,15 @@
 	var/list/best
 	for (var/dy = -3 to 3)
 		for (var/dx = -3 to 3)
-			var/list/P = piece_info(s, x + dx, y + dy)
-			if (!P || !P["tier"] || max(abs(dx), abs(dy)) > P["reach"])
+			var/tier = support_tier(s, x + dx, y + dy)
+			if (!tier || max(abs(dx), abs(dy)) > support_reach(s, x + dx, y + dy))
 				continue
 			var/list/under = support_base(s, x + dx, y + dy, founded)
 			if (!under)
 				continue
 			var/h = under[1] + 1
 			// A chain is as strong as its weakest support.
-			var/cap = min(P["tier"], under[2])
+			var/cap = min(tier, under[2])
 			if (h > cap)
 				continue
 			if (!best || cap > best[2])
@@ -268,8 +338,7 @@
 	for (var/list/step in list(list(0, 0), list(0, -1), list(0, 1), list(-1, 0), list(1, 0), list(-1, -1), list(1, -1), list(-1, 1), list(1, 1)))
 		var/ax = x + step[1]
 		var/ay = y + step[2]
-		var/list/P = piece_info(s - 1, ax, ay)
-		if (!P || P["tier"] < h)
+		if (support_tier(s - 1, ax, ay) < h)
 			continue
 		if (s == 2 && !founded && !founded_at(ax, ay) && HOUSE_PLAN_SOFT_STOREYS < h)
 			continue
@@ -305,8 +374,8 @@
 		var/weak = FALSE
 		for (var/dy = -3 to 3)
 			for (var/dx = -3 to 3)
-				var/list/P = piece_info(s, x + dx, y + dy)
-				if (!P || !P["tier"] || max(abs(dx), abs(dy)) > P["reach"])
+				var/tier = support_tier(s, x + dx, y + dy)
+				if (!tier || max(abs(dx), abs(dy)) > support_reach(s, x + dx, y + dy))
 					continue
 				any = TRUE
 				if (support_base(s, x + dx, y + dy, founded))
@@ -320,8 +389,8 @@
 	var/list/sides = list()
 	for (var/dy = -3 to 3)
 		for (var/dx = -3 to 3)
-			var/list/P = piece_info(s, x + dx, y + dy)
-			if (!P || P["tier"] < h || max(abs(dx), abs(dy)) > P["reach"])
+			var/tier = support_tier(s, x + dx, y + dy)
+			if (!tier || tier < h || max(abs(dx), abs(dy)) > support_reach(s, x + dx, y + dy))
 				continue
 			var/list/under = support_base(s, x + dx, y + dy, founded)
 			if (!under || under[1] + 1 != h || under[2] < h)

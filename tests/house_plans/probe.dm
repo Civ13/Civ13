@@ -53,6 +53,24 @@ var/global/house_probe_checks = 0
 			return TRUE
 	return FALSE
 
+// Sets the braces of storey s of plan D against their walls, facing them as
+// the plan reads them.
+/proc/house_probe_braces(datum/house_plan/D, s)
+	var/list/pieces = house_plan_pieces()
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			var/key = D.piece_key(s, x, y)
+			if (!key || pieces[key]["kind"] != "brace")
+				continue
+			var/turf/T = house_probe_turf(s, x, y)
+			if (!house_probe_floor_under(T))
+				continue
+			var/brace_type = pieces[key]["type"]
+			var/obj/structure/building_brace/B = new brace_type(T)
+			var/list/side = D.brace_side(s, x, y)
+			if (side)
+				B.set_dir(side[2] < 0 ? NORTH : (side[2] > 0 ? SOUTH : (side[1] > 0 ? EAST : WEST)))
+
 // Builds plan D storey by storey and compares every roof tile. Returns the
 // roof tiles the game and the plan both refused.
 /proc/house_probe_build(datum/house_plan/D, label)
@@ -75,6 +93,7 @@ var/global/house_probe_checks = 0
 				if (key && pieces[key]["tier"])
 					var/piece_type = pieces[key]["type"]
 					new piece_type(T)
+		house_probe_braces(D, s)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!D.has_roof(s, x, y))
@@ -200,6 +219,42 @@ var/global/house_probe_checks = 0
 			house_assert(length(E.materials_text()) && length(E.summary_text()), "[E.name] has its bill of materials")
 			dump += list(list("data" = house_designer_data(null, E), "answer" = house_designer_answer(E), "code" = code))
 			qdel(again)
+
+		// ---- Braces do what the plan says ----
+		for (var/key in pieces)
+			var/list/P = pieces[key]
+			if (P["kind"] != "brace")
+				continue
+			for (var/wall in list("T", "S", "C"))
+				house_probe_clear()
+				var/datum/house_plan/braced = new
+				braced.set_piece(1, 10, 10, wall)
+				braced.set_piece(1, 10 - P["distance"], 10, key)
+				house_probe_build(braced, "[P["name"]] by a [pieces[wall]["name"]]")
+				var/atom/W = null
+				for (var/obj/covers/C in house_probe_turf(1, 10, 10))
+					W = C
+				house_assert(W && W.building_support_tier() == braced.support_tier(1, 10, 10), "a [pieces[wall]["name"]] with a [P["name"]] carries [braced.support_tier(1, 10, 10)] storeys as built")
+				house_assert(building_support_reach(W) == braced.support_reach(1, 10, 10), "a [pieces[wall]["name"]] with a [P["name"]] reaches [braced.support_reach(1, 10, 10)] tile\s as built")
+				house_assert(!braced.brace_side(1, 10 - P["distance"], 10) == (P["masonry"] && !pieces[wall]["masonry"]), "a [P["name"]] [P["masonry"] && !pieces[wall]["masonry"] ? "does not brace" : "braces"] a [pieces[wall]["name"]]")
+				qdel(braced)
+		house_assert(house_plan_pieces()["S"]["tier"] + 1 == 5, "a buttressed stone wall carries five storeys")
+		// A hall three tiles across, its middle tile two from the walls: a
+		// flying buttress lets the west wall reach it.
+		var/datum/house_plan/hall = new
+		house_probe_box(hall, 1, 5, 5, "S")
+		hall.set_piece(1, 8, 10, "D")
+		house_assert(hall.roof_fault(1, 8, 8) == "none", "the middle of a stone hall three tiles across has no support")
+		hall.set_piece(1, 4, 8, "F")
+		house_assert(house_plan_side_name(hall.brace_side(1, 4, 8)) == "east" && !length(hall.problems()), "a flying buttress two tiles west of the wall mends it: [jointext(hall.problems(), " | ")]")
+		house_assert(house_probe_build(hall, "buttressed hall") == 0, "the game builds the same roof")
+		house_assert(jointext(hall.tile_wants(1, 4, 8), ";") == "brace_F=flying buttress, facing the wall to the east", "the peg says which way the flying buttress faces")
+		var/list/brace_peg_wants = hall.tile_wants(1, 4, 8)
+		house_assert(build_marker_built(build_marker_want_kind(brace_peg_wants[1]), house_probe_turf(1, 4, 8)), "the built flying buttress answers its peg")
+		hall.set_piece(1, 4, 8, null)
+		hall.set_piece(1, 3, 3, "K")
+		house_assert(findtext(house_probe_texts(hall, DESIGN_WARNING), "no wall. A buttress"), "a corbel by no wall is warned of")
+		qdel(hall)
 
 		// ---- Faults the game refuses ----
 		// A room three tiles across: the middle tile is two from every wall.
