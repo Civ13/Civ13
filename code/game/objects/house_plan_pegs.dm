@@ -38,9 +38,13 @@
 			. += "brace_[key]=[row["name"]][side ? ", facing the wall to the [side]" : ""]"
 		else
 			. += "[row["kind"]]=[row["name"]]"
+	if (s == 0 && dug(x, y))
+		. += "dig=[house_plan_floors()["d"]["name"]]"
 	key = floor_key(s, x, y)
-	if (key)
+	if (key && !house_plan_floors()[key]["cellar"])
 		. += "floor=[house_plan_floors()[key]["name"]]"
+	if (s == 1 && shaft(x, y))
+		. += "shaft=shaft down to the cellar"
 	key = roof_key(s, x, y)
 	if (key)
 		. += "roof=[house_plan_roofs()[key]["name"]]"
@@ -54,7 +58,15 @@
 	if (. > world.maxz)
 		. = 0
 
-/// The storey of the sheet's site that level z is, or 0.
+/// The level a cellar under a house whose ground floor is on ground_z is dug
+/// in, or 0 when there is no level below.
+/proc/house_peg_cellar_level(ground_z)
+	. = multiz_level_below(ground_z)
+	if (. < 1 || . > world.maxz)
+		. = 0
+
+/// The storey of the sheet's site that level z is, or 0 (the cellar too: see
+/// house_peg_cellar_level()).
 /obj/item/ship_draught/proc/house_peg_storey(z)
 	if (!peg_z)
 		return 0
@@ -94,7 +106,7 @@
 					result["full"] = TRUE
 				continue
 			result["pegs"]++
-			if (T.density || istype(T, /turf/floor/beach/water))
+			if (s && (T.density || istype(T, /turf/floor/beach/water)))
 				result["blocked"]++
 	return result
 
@@ -117,14 +129,14 @@
 	var/turf/here = get_turf(H)
 	if (!here || loc != H)
 		return
-	if (!D.top_storey())
+	if (!D.top_storey() && !D.has_cellar())
 		to_chat(H, "<span class='warning'>Nothing is drawn on the sheet to peg out.</span>")
 		return
 	var/s = 1
 	var/fresh = !peg_z || !length(peg_set)
 	if (!fresh)
-		s = house_peg_storey(here.z)
-		if (!s || abs(here.x - peg_x) > HOUSE_PEG_REACH * 2 || abs(here.y - peg_y) > HOUSE_PEG_REACH * 2)
+		s = (D.has_cellar() && here.z == house_peg_cellar_level(peg_z)) ? 0 : house_peg_storey(here.z)
+		if ((!s && !(D.has_cellar() && here.z == house_peg_cellar_level(peg_z))) || abs(here.x - peg_x) > HOUSE_PEG_REACH * 2 || abs(here.y - peg_y) > HOUSE_PEG_REACH * 2)
 			to_chat(H, "<span class='warning'>This plan is pegged out somewhere else. Stand on a storey of that building to peg it, or forget the site first.</span>")
 			return
 		if (s > D.top_storey())
@@ -160,6 +172,14 @@
 	if (!result)
 		to_chat(H, "<span class='warning'>The plan does not fit here: it would run off the edge of the land.</span>")
 		return
+	// Marking out a house marks out its cellar under it too.
+	var/list/below = null
+	var/cellar_z = fresh && D.has_cellar() ? house_peg_cellar_level(here.z) : 0
+	if (cellar_z)
+		below = house_plan_peg_out(D, 0, origin_x, origin_y, cellar_z, set_id)
+		if (below)
+			result["pegs"] += below["pegs"]
+			result["full"] = result["full"] || below["full"]
 	if (fresh)
 		if (!result["pegs"])
 			to_chat(H, "<span class='warning'>[result["full"] ? "You have too many pegs in the ground already: pull up an old plan first." : "Nothing of the ground floor is left to build here."]</span>")
@@ -170,7 +190,9 @@
 		peg_z = here.z
 	var/list/lines = list("You peg out the [house_plan_storey_name(s)] of [D.name]: [result["pegs"]] peg\s, each tagged with what to build on its tile.")
 	if (result["skipped"])
-		lines += "[result["skipped"]] tile\s have no floor under them yet. Peg this storey again when the roof below is laid."
+		lines += s ? "[result["skipped"]] tile\s have no floor under them yet. Peg this storey again when the roof below is laid." : "[result["skipped"]] tile\s of the cellar lie in rock nobody has reached yet. Peg the cellar again from inside it as you dig."
+	if (below)
+		lines += "The cellar is pegged out in the rock below: [below["pegs"]] peg\s[below["skipped"] ? ", and [below["skipped"]] tile\s in rock nobody has reached yet" : ""]."
 	if (result["blocked"])
 		lines += "<span class='warning'>[result["blocked"]] peg\s stand on rock or water.</span>"
 	if (result["full"])
