@@ -80,7 +80,7 @@
 
 /obj/item/weapon/reagent_containers/food/snacks/csandwich/examine(mob/user)
 	..(user)
-	if (contents)
+	if (length(contents))
 		var/obj/item/O = pick(contents)
 		to_chat(user, "<span class = 'notice'>You think you can see [O.name] in there.</span>")
 
