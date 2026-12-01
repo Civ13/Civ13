@@ -256,6 +256,19 @@ use electronics or copper wire on it to repair it (crafting 100).
 whether each other land is linked, has no key set, has no working relay, or
 is down.
 
+## Secure communications
+
+Radios can be overheard by anyone on the same frequency. Cold War electronics give you ways to keep messages private, or to listen in on others.
+
+| Device | Built from | Research | What it does |
+| --- | --- | --- | --- |
+| **Cipher machine** | 8 electronics | **Electricity** | Put a written paper in with a key word to encipher it. The same key word deciphers it. |
+| **Radio jammer** | 15 electronics | **Mechanized Warfare** | A powered cabinet. While it runs, no radio within **15 tiles** can send or receive. |
+| **Voice scrambler** | 4 electronics | **Electronic Computing** | Set a key number and fit it to any radio; a screwdriver takes it out again. A scrambled radio sounds like warble to every set that has no scrambler on the same key, and to relays in other lands. |
+| **Listening bug** | 2 electronics | **Electronic Computing** | Hide it anywhere. A **bug receiver** (4 electronics) on the bug's channel hears speech within **3 tiles** of it. |
+
+A jammer needs power from the cable grid: use a cable coil on it. Jammers silence listening bugs as well as radios.
+
 ## Data cables
 
 In the Modern era you can link **land data terminals** with physical cable and send short text messages between them. Data cable carries no electricity, and it doesn't connect to cable network terminals or landline phones.

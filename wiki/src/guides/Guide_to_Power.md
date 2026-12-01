@@ -30,6 +30,16 @@ Wind output follows the wind speed where the generator stands, shown when you ex
 
 The **waterwheel generator** runs on a river current. Rivers flow on North America, South America, Gaia, Europe, Jungle and Asia; lakes, ponds, swamps and the sea are still. Examine the water to see which way it flows. To build a wheel, stand on the bank, face a flowing river tile and craft it: the wheel goes into the water in front of you and turns to face the current. It gives its full output day and night as long as its own tile flows, and nothing in still water. Use a cable coil on the wheel from the bank to run the cable ashore.
 
+### Hydroelectric dams
+
+A dam across a flowing river gives more power than a waterwheel. All three parts need **Electricity** research.
+
+- **Concrete dam block** (6 concrete) and **spillway gate** (6 concrete) are built like a waterwheel: stand on the bank, face a flowing river tile and craft. After the first block you can keep building from the dam's own walkway. People walk along the top of the dam, but boats, rafts and floating things stop against it.
+- **Hydroelectric turbine** (20 steel) is set in the dam the same way and needs a crafting skill of 105. On its own it gives **30 kW**. Each shut block joined to it along the dam, up to four on each side, adds a quarter, up to **60 kW**. Like the waterwheel, it gives more when the river is high.
+- Wind a **spillway gate** open or shut by hand. An open gate lets water through, so it adds nothing to a turbine's output. When the river floods, a dam with every gate shut trips its turbines to protect the wall. Open a spillway to start them again.
+
+Use a cable coil on the turbine to connect it to the grid. Examine a turbine to see how long its dam is and whether it has tripped.
+
 **LED panels** (Modern Age, Digital Computing, 2 electronics) are light fixtures built like a [light tube](Guide_to_Construction.md#lighting). They light a little farther than a tube, with a whiter light, on a third of the power, and take ordinary replacement tubes.
 
 Machines that use the cable grid include [hydroponics trays](Guide_to_Farming.md#hydroponics) and the belts, arms and fabricators in [Factory Automation](Guide_to_Factory_Automation.md).
