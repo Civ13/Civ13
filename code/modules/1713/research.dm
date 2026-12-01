@@ -19,6 +19,16 @@
 		return civf_research
 	return null
 
+// Returns the faction research slot for a legacy research-book subject.
+/proc/research_book_track(subject)
+	if (subject == "industry" || subject == "philosophy")
+		return 1
+	if (subject == "gunpowder" || subject == "fencing" || subject == "archery")
+		return 2
+	if (subject == "medicine" || subject == "anatomy")
+		return 3
+	return null
+
 //TO DO: Split research book items to diiferent items
 /obj/item/weapon/book/research
 	name = "blank scroll"
@@ -243,6 +253,7 @@
 		to_chat(user, "Studying this document... This will take [displaytime] to finish.")
 		if (do_after(user,(studytime/user.getStatCoeff("philosophy"))/modif,src))
 
+			var/research_track = research_book_track(k_class)
 			if (user.civilization != null && user.civilization != "none")
 				if (alive_civilians.len <= 12)
 					current_tribesmen = alive_civilians.len
@@ -250,12 +261,8 @@
 					current_tribesmen = alive_civilians.len/2
 				else
 					current_tribesmen = alive_civilians.len/min(2+((alive_civilians.len-30)*0.1),5)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.custom_civs[user.civilization][3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.custom_civs[user.civilization][2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.custom_civs[user.civilization][1] += k_level/current_tribesmen
+				if (research_track)
+					map.custom_civs[user.civilization][research_track] += k_level/current_tribesmen
 			else
 				to_chat(user, "You don't belong to any faction.")
 				return
@@ -263,12 +270,8 @@
 			var/list/named_research = map.named_civilization_research(user.civilization)
 			if (!isnull(named_research))
 				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					named_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					named_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					named_research[1] += k_level/current_tribesmen
+				if (research_track)
+					named_research[research_track] += k_level/current_tribesmen
 
 			to_chat(user, "You finish studying this document. The knowledge gained will be useful in the development of our society.")
 			user.adaptStat("philosophy", 1*k_level*modif)

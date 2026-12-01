@@ -58,7 +58,7 @@ class Repository(unittest.TestCase):
         self.assertIn('arcane_virtue()', body(REPO, '/mob/living/human/proc/magic_repo_making_material('))
         self.assertIn('altar.arcane_altar_live() != god', body(REPO, '/mob/living/human/proc/magic_repo_make_ready('))
         pay = body(REPO, '/mob/living/human/proc/magic_repo_make_pay(')
-        self.assertIn('nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)', pay)
+        self.assertIn('burn_food(max_nutrition / MAGIC_REPO_BODY_SHARE)', pay)
         self.assertIn('water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)', pay)
         self.assertIn('magic_repo_seed_source(I, seed)', pay)
 

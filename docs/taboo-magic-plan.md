@@ -244,9 +244,14 @@ system uses it, not only taboo.
 | Digital Age | 0.35x | Floor: magic still works, weakly |
 
 - **What it scales.** Effect strength and duration are multiplied; charge and
-  body costs are divided. That covers taboo powers, Beseech invocations,
-  blessings, ward and law drain, repository upkeep and capacity. All values
-  live in the balance JSON.
+  body costs are divided. That covers taboo powers, Beseech invocations
+  (strength and the caster's body cost), Imbue charges, blessed tool speed,
+  blessing raises to force and armour (fixed at the strength of the land where
+  the blessing is given; durability raises are not scaled), Unbinding drain,
+  ward and law drain, and repository capacity (which follows the land a
+  repository stands in). Upkeep costs no charge, so nothing there scales. The
+  table is `era_strength` in `config/magic_law_balance.json`; the code is
+  `code/modules/divine/magic_era.dm`.
 - **Felt, not shown.** No number is ever displayed; magic users feel it in
   flavour text when they arrive in a land.
 - **Why mages turn on science.** A land drops an era when its last copy of the

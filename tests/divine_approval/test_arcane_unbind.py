@@ -42,7 +42,7 @@ class ArcaneUnbindSource(unittest.TestCase):
     def test_drains_fifty_per_strength_and_logs(self):
         self.assertIn('#define ARCANE_UNBIND_PER_STRENGTH 50', TEXT)
         apply = body(TEXT, '/mob/living/human/proc/arcane_unbind_apply(')
-        self.assertIn('ward_drain(repo, amount, src)', apply)
+        self.assertIn('ward_drain(repo, magic_era_power(amount), src)', apply)
         self.assertIn('log_admin("Unbinding:', apply)
         # the amount is worked out before the materials burn
         imbue = body(ENCHANT, '/mob/living/human/proc/arcane_imbue_apply(')

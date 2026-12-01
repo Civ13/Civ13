@@ -816,6 +816,7 @@ var/global/list/region_travel_carry_types = list(
 	H.note_birth_chart()
 	region_admin_send_claimed(H)
 	to_chat(H, SPAN_NOTICE("You arrive in [shard_group.enabled ? shard_group.name : "a new land"]."))
+	H.magic_era_felt() // magic_era.dm
 	qdel(lobby)
 	return TRUE
 

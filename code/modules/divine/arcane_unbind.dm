@@ -94,7 +94,7 @@
 	if (!istype(repo) || QDELETED(repo) || amount <= 0)
 		return FALSE
 	var/before = repo.magic_repo_charge
-	ward_drain(repo, amount, src)
+	ward_drain(repo, magic_era_power(amount), src) // magic_era.dm
 	var/drained = max(0, before - repo.magic_repo_charge)
 	log_admin("Unbinding: [key_name(src)] burned [english_list(names)] in [fire] at [arcane_enchant_place(fire)] against [repo.magic_repo_id] of [repo.magic_repo_deity]: [drained] charge drained, [repo.magic_repo_charge] left.")
 	log_game("[key_name(src)] worked an Unbinding against [repo.magic_repo_id] of [repo.magic_repo_deity]: [drained] charge drained.")

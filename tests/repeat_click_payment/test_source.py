@@ -352,11 +352,46 @@ class RepeatClickPayment(unittest.TestCase):
         finally:
             adapter.FIELDS = old_fields
 
+    def test_bookcase_counts_only_completed_books_in_their_research_track(self):
+        source = read('code/game/objects/structures/bookcase.dm')
+        research_source = read('code/modules/1713/research.dm')
+        track = adapter.project(research_source, '/proc/research_book_track', 'subject', {})
+        old_fields = adapter.FIELDS
+        try:
+            adapter.FIELDS += ('sum_i', 'sum_m', 'sum_h', 'current_research')
+            tally = adapter.project(
+                source, '/obj/structure/bookcase/proc/check_research', 'src',
+                {'map': SimpleNamespace(civilizations=True, tribes=False),
+                 'research_book_track': track,
+                 'typed_iter': lambda things, path: (item for item in things if item.path == path)},
+                method=True,
+            )
+        finally:
+            adapter.FIELDS = old_fields
+
+        book_path = '/obj/item/weapon/book/research'
+        cases = (
+            ('industry', 1), ('philosophy', 1), ('gunpowder', 2), ('fencing', 2),
+            ('archery', 2), ('medicine', 3), ('anatomy', 3), ('unknown', None),
+            ('none', None), ('Medicine', None), (None, None),
+        )
+        for subject, slot in cases:
+            with self.subTest(subject=subject):
+                contents = [
+                    SimpleNamespace(path=book_path, completed=SimpleNamespace(len=1), k_class=subject, k_level=7),
+                    SimpleNamespace(path=book_path, completed=SimpleNamespace(len=0), k_class='industry', k_level=100),
+                    SimpleNamespace(path='/obj/item/weapon/book'),
+                ]
+                shelf = SimpleNamespace(contents=contents, sum_i=99, sum_m=99, sum_h=99, current_research=99)
+                tally(shelf)
+                self.assertEqual((shelf.sum_i, shelf.sum_m, shelf.sum_h),
+                                 tuple(7 if index == slot else 0 for index in (1, 2, 3)))
+                self.assertEqual(shelf.current_research, 7 if slot else 0)
+
     def test_individual_research_book_credits_custom_and_named_pools(self):
         source = read('code/modules/1713/research.dm')
         attack = adapter.extract(source, '/obj/item/weapon/book/research/attackby')
-        start = attack.index('\t\t\tif (user.civilization != null && user.civilization != "none")',
-                             attack.index('if (do_after(user,'))
+        start = attack.index('\t\t\tvar/research_track = research_book_track(k_class)')
         end = attack.index('\n\t\t\tto_chat(user, "You finish studying', start)
         body = '\n'.join(line[2:] if line.startswith('\t\t') else line
                          for line in attack[start:end].splitlines())
@@ -374,6 +409,7 @@ class RepeatClickPayment(unittest.TestCase):
         finally:
             adapter.FIELDS = old_fields
         world_map.named_civilization_research = lambda civilization: pick_pool(world_map, civilization)
+        env['research_book_track'] = adapter.project(source, '/proc/research_book_track', 'subject', {})
         credit = adapter.project(fixture, '/fixture/credit', 'user, k_class, k_level', env)
 
         names['civname_f'] = 'a'  # Duplicate names retain the first named pool.

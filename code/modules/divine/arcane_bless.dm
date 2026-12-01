@@ -61,14 +61,14 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 /proc/arcane_bless_speed(obj/item/tool)
 	if (!isitem(tool) || tool.arcane_bless_stat != "speed")
 		return 1
-	return 1 + 0.08 * clamp(tool.arcane_bless_tier, 0, ARCANE_BLESS_MAX)
+	return 1 + magic_era_power(0.08) * clamp(tool.arcane_bless_tier, 0, ARCANE_BLESS_MAX) // magic_era.dm
 
 /obj/item/proc/arcane_bless_raise(stat, tier)
 	switch (stat)
 		if ("force")
 			if (!isnum(arcane_bless_base))
 				arcane_bless_base = force
-			force = round(arcane_bless_base * (1 + 0.05 * tier), 0.1)
+			force = round(arcane_bless_base * (1 + magic_era_power(0.05) * tier), 0.1) // the land where it is blessed
 		if ("armor")
 			if (!islist(arcane_bless_base))
 				arcane_bless_base = armor.Copy()
@@ -76,7 +76,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 			var/list/raised = base.Copy()
 			for (var/key in base)
 				if (isnum(base[key]) && base[key] > 0)
-					raised[key] = max(base[key], min(ARCANE_ARMOR_CAP, base[key] + 3 * tier))
+					raised[key] = max(base[key], min(ARCANE_ARMOR_CAP, base[key] + round(magic_era_power(3) * tier)))
 			armor = raised
 		if ("durability")
 			var/step = (1 + 0.2 * tier) / (1 + 0.2 * (tier - 1))
