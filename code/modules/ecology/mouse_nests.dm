@@ -361,6 +361,8 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 /obj/structure/farming/plant/proc/rodent_strip_harvest()
 	if (vstatic || pest_proof || !readyHarvest())
 		return FALSE
+	if (crop_gene_resists_pests()) // bred resistance (crop_genetics.dm)
+		return FALSE
 	stage = max(1, readyStageMin - 1)
 	var/sprite_name = sprite_plant ? sprite_plant : plant
 	icon_state = "[sprite_name]-grow[stage]"

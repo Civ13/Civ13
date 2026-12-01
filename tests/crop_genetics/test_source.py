@@ -1,0 +1,73 @@
+"""Crop genetics (seed selection): source contracts. Behaviour is in probe.dm:
+
+    python3 tests/crop_genetics/test_source.py
+    python3 tests/ecology_spawning/run_linux.py . tests/crop_genetics/probe.dm
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = (ROOT / 'code/modules/1713/crop_genetics.dm').read_text(encoding='utf-8')
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+class CropGeneticsSource(unittest.TestCase):
+    def test_included(self):
+        self.assertIn('#include "code\\modules\\1713\\crop_genetics.dm"', read('civ13.dme'))
+
+    def test_no_eager_globals(self):
+        self.assertNotRegex(SRC, r'(?m)^var/')
+        self.assertNotIn('var/global', SRC)
+
+    def test_defines_are_file_local(self):
+        defined = set(re.findall(r'(?m)^#define (\w+)', SRC))
+        undefined = set(re.findall(r'(?m)^#undef (\w+)', SRC))
+        self.assertTrue(defined)
+        self.assertEqual(defined, undefined)
+
+    def test_every_holder_declares_the_fields(self):
+        fields = ('strain_name', 'strain_named', 'gene_yield', 'gene_vigour', 'gene_hardiness', 'gene_resistance')
+        for holder in ('/obj/item/stack/farming/seeds', '/obj/structure/farming/plant', '/obj/structure/hydroponics_tray'):
+            block = SRC.split('\n' + holder + '\n', 1)[1].split('\n\n', 1)[0]
+            for field in fields:
+                self.assertIn('\tvar/' + field + ' = ', block, (holder, field))
+        self.assertIn('return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance")', SRC)
+
+    def test_hooks_are_called_by_the_base_procs(self):
+        farming = read('code/game/objects/farming.dm')
+        self.assertIn('\tsow_genes(P)', farming)
+        self.assertIn('crop_spawn_seeds(text2path(seedpath), loc, harvest_skill_amount(2, bonus), src)', farming)
+        harvest = farming.split('var/bonus = harvest_skill_user_bonus(user, "farming")', 1)[1].split('to_chat', 1)[0]
+        self.assertLess(harvest.index('crop_genetics_harvest(user, bonus)'), harvest.index('spawn_seeds(bonus)'))
+        self.assertLess(harvest.index('spawn_produce(bonus)'), harvest.index('crop_gene_extra_yield()'))
+        self.assertIn('src.plant_nutrition = crop_gene_nutrition(D.soil_nutrition)', farming)
+        self.assertIn('water += crop_gene_water_saved(water_before - water)', farming)
+        self.assertIn('messages += crop_strain_lines(src, farming_skill)', farming)
+        self.assertIn('if (crop_gene_resists_pests())', read('code/modules/ecology/mouse_nests.dm'))
+        self.assertIn('P.crop_gene_extra_yield()', read('code/modules/1713/farm_machinery.dm'))
+        tray = read('code/modules/1713/hydroponics.dm')
+        self.assertIn('crop_genes_copy(S, src)', tray)
+        self.assertIn('crop_spawn_seeds(seed_path, T, 2, src)', tray)
+        self.assertIn('crop_genes_clear(src)', tray)
+
+    def test_stacks_keep_strains_apart(self):
+        self.assertIn('/obj/item/stack/farming/seeds/stack_compatible(obj/item/stack/S)', SRC)
+        self.assertIn('crop_genes_same(src, S) && ..()', SRC)
+        split = SRC.split('/obj/item/stack/farming/seeds/split(var/_amount)', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('crop_genes_copy(src, S)', split)
+
+    def test_selection_caps(self):
+        self.assertIn('#define CROP_SELECTION_CAP 2', SRC)
+        self.assertIn('#define CROP_SELECTION_CAP_ADVANCED 3', SRC)
+        self.assertIn('crafting_node_allowed(user, "advanced_agriculture")', SRC)
+
+    def test_probe_registered(self):
+        self.assertIn("'crop_genetics'", read('scripts/ci_baseline.py'))
+
+
+if __name__ == '__main__':
+    unittest.main()
