@@ -219,7 +219,7 @@
 // (bronze working) and brands need iron smithing (faction_binding.dm).
 /proc/justice_hearing_sentences(list/law, present, mob/living/human/judge = null)
 	. = list()
-	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand"))
+	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand", "Death"))
 		if (!justice_remedy_within(law, sentence))
 			continue
 		if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Brand")))
@@ -454,6 +454,8 @@
 	var/list/items = null
 	if (verdict == found)
 		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present, src)
+		if (("Death" in sentences) && justice_death_refusal(faction, C)) // faction_death.dm
+			sentences -= "Death"
 		sentence = WWinput(src, "The [civil ? "remedy" : "sentence"]? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", sentences[1], sentences)
 		if (!(sentence in sentences))
 			return
@@ -496,6 +498,9 @@
 	present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE && faction_roster_account(A) == C["account"]
 	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods", "Brand")))
 		to_chat(src, SPAN_WARNING("[C["name"]] is no longer before the court."))
+		return
+	if (sentence == "Death" && justice_death_refusal(faction, C))
+		to_chat(src, SPAN_WARNING("No death sentence: [justice_death_refusal(faction, C)]."))
 		return
 	var/obj/item/weapon/branding_iron/iron = get_active_hand()
 	if (sentence == "Brand" && (!istype(iron) || !iron.is_branding_hot()))
@@ -608,6 +613,10 @@
 			return "to forfeit [english_list(names)]"
 		if ("Exile")
 			return map.justice_sentence(court, C["account"], C["name"], C["law"]["text"], "Exile", amount, real_name)
+		if ("Death")
+			map.justice_death_sentence(court, C["account"], C["name"], C["law"]["text"], real_name) // faction_death.dm
+			put_in_hands(justice_death_warrant(get_turf(src), court, C["account"], C["name"], C["law"]["text"], real_name))
+			return "sentenced to death: marked for death for [justice_death_days()] days once the death warrant is served on them in person"
 		if ("Brand")
 			if (!justice_apply_brand(court, A)) // faction_binding.dm
 				return "sentenced to a brand, but it was not carried out"

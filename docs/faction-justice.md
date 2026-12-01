@@ -182,6 +182,32 @@ Every effect holds only where the court binds (`justice_courts_at()`), never a w
 - Forensic microscope and DNA reports (`forensics.dm`) carry court evidence like the fingerprint
   register's search reports, so they can be entered on a case.
 
+## Death sentences, other lands and extradition (`code/game/mob/groups/faction_death.dm`)
+
+- **Death sentence:** a court kills no one. It marks the character for death. The lawmaker
+  turns it on ("Death sentences"); only a court whose holder holds a Town or City may pass it,
+  only under a violence law that allows it, only on a case with evidence entered, at most 2 a
+  day per court, and one live sentence per account in the land. It may be passed in absence.
+- The judge gets a **death warrant**. The mark starts only when someone serves it on the
+  character in person (attack them with it) inside the court's land, and lasts the staff-set window (7 real days unless
+  changed in Admin > Courts, at most 14). An unserved sentence lapses after 14 days.
+- If the marked character dies inside the court's land within the window, by any means, it is
+  wiped (a death elsewhere is an ordinary death and the mark stands): nothing it knew is
+  kept for a next character and it cannot be revived. Records on the account (warrants, fines,
+  marks, the custody cap) still follow the player, who carries on with a new character. Staff
+  are told of each sentence, service and death under one.
+- The mark and a brand are on the character, so they travel with it between regions.
+- **Estates:** when a debtor dies, distraint opens on their unpaid civil judgments.
+- Members and citizens of a court see "known to the court" on any character of an account with
+  fines, an exile or unpaid judgments there, and a pending death sentence.
+- **Other lands:** every 10 minutes this land writes, per account, only "wanted / outlawed /
+  exiled / owes a judgment" by which court into the account's shared file
+  (`<group root>/shared-accounts/court-ledger/`). Anyone with justice power in another land sees
+  those lines on examine. Lone servers write nothing.
+- **Extradition:** a treaty may carry an extradition clause (asked when drafting). Its parties'
+  courts honour each other's warrants (take into custody), exiles (on their land and at their
+  doors) and civil judgments (distraint on their land).
+
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
 someone else.
@@ -193,5 +219,7 @@ The gavel block and gavel hammer are now craftable (1 wood each, paper & printin
 `map.faction_recruitment["justice"]`: court (faction, or `nation:<id>`) -> laws (rows), allowance,
 proposals, allowance_request, warrants, outlaws, fines, record, exiles, marks (account -> name,
 charge, until), bounties (account -> name, silver, posted by), fine_due (account -> realtime), incidents (id -> account, name,
-law, place, at, witnesses, testimony), perjury (account -> times), signals (minute, count).
+law, place, at, witnesses, testimony), perjury (account -> times), signals (minute, count), death (account -> name,
+charge, state, until, judge), death_day (day, count), death_allowed. `recruitment_state()`:
+`justice_death_days`, `justice_ledger_accounts`.
 Renamed through `faction_roster_rename()` and cleaned by `faction_roster_normalize()`.

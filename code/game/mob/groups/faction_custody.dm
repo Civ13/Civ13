@@ -169,8 +169,7 @@
 		if (M == src || M.stat == DEAD || !(M.handcuffed || M.legcuffed))
 			continue
 		var/account = faction_roster_account(M)
-		var/list/R = map.justice_record(faction)
-		if (account && (islist(R["warrants"][account]) || justice_outlaw_at(M, get_turf(M)) == faction)) // outlaws and overstaying exiles: faction_binding.dm
+		if (account && (justice_warrant_honoured(faction, account) || justice_outlaw_at(M, get_turf(M)) == faction)) // outlaws and overstaying exiles: faction_binding.dm
 			people[M.real_name] = M
 	if (!people.len)
 		to_chat(src, SPAN_NOTICE("Restrain someone your court has a warrant for, or its outlaw on its land, and stand beside them."))

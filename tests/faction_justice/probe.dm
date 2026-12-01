@@ -261,7 +261,7 @@ var/justice_p_runtime_error = FALSE
 	justice_p_check(islist(R["bounties"]["cymiller"]) && !R["bounties"]["nobody"], "a bounty lasts only while its outlaw does")
 	map.justice_mark("Eagles", "cymiller", "Cy Miller", "theft")
 	var/list/marks = justice_mark_lines(A, L)
-	justice_p_check(marks.len == 1 && findtext(marks[1], "court mark of Eagles"), "members see the court mark")
+	justice_p_check(marks.len >= 1 && findtext(marks[1], "court mark of Eagles"), "members see the court mark")
 	var/mob/living/human/justice_probe/W = justice_p_member("Di Wolfe", "diwolfe", 13)
 	W.civilization = "Wolves"
 	justice_p_check(!justice_mark_lines(A, W).len, "strangers do not")
@@ -319,6 +319,61 @@ var/justice_p_runtime_error = FALSE
 	lab.info = "<b>Fingerprint analysis</b><br>string abc"
 	justice_forensic_evidence(lab, "microscope analysis")
 	justice_p_check(justice_evidence_valid(lab.court_evidence) && findtext(lab.court_evidence["facts"], "string abc"), "forensic reports become court evidence")
+
+	// Death sentences, estates, travel and extradition (faction_death.dm).
+	var/list/killing = justice_law_make("No murder", "criminal", "violence", "Death", "Ada Reeve", 0)
+	killing["effective"] = 0
+	var/death_case = map.justice_case_open("Eagles", "criminal", "cymiller", "Cy Miller", killing, list("Bo Tanner", "botanner"))
+	var/list/DC = map.justice_case("Eagles", death_case)
+	justice_p_check(("Death" in justice_hearing_sentences(killing, FALSE)), "a death sentence may be passed in absence")
+	justice_p_check(findtext(justice_death_refusal("Eagles", DC), "does not pass death sentences"), "a court must allow death sentences first")
+	R["death_allowed"] = TRUE
+	justice_p_check(findtext(justice_death_refusal("Eagles", DC), "Town or City"), "only a Town or City court")
+	var/list/holders = map.province_holders()
+	holders["P"] = list("faction:Eagles", 0, 0, null, 0)
+	var/list/ranks = map.province_ranks()
+	ranks["P"] = list(3, 0)
+	justice_p_check(justice_court_rank("Eagles") == 3 && findtext(justice_death_refusal("Eagles", DC), "needs evidence"), "and only with evidence on the case")
+	map.justice_case_enter("Eagles", death_case, "Bo Tanner", "botanner", "", list(justice_evidence_record("witness record", "seen")))
+	justice_p_check(isnull(justice_death_refusal("Eagles", DC)), "then it may")
+	map.justice_death_sentence("Eagles", "cymiller", "Cy Miller", "No murder", "Ada Reeve")
+	justice_p_check(R["death"]["cymiller"][3] == "pending" && justice_death_live("cymiller") == "Eagles" && findtext(justice_death_refusal("Eagles", DC), "already under"), "one live death sentence per account")
+	var/obj/item/weapon/paper/death_warrant/DW = justice_death_warrant(locate(11, 10, 1), "Eagles", "cymiller", "Cy Miller", "No murder", "Ada Reeve")
+	J.probe_hand = DW
+	A.loc = locate(12, 10, 1)
+	J.loc = locate(11, 10, 1)
+	justice_p_check(!justice_serve_death(J, A, DW) && R["death"]["cymiller"][3] == "pending", "a death warrant is not served outside the court's land")
+	A.loc = locate(4, 3, 1)
+	J.loc = locate(3, 3, 1)
+	justice_p_check(!A.justice_death_until && justice_serve_death(J, A, DW), "serving the warrant in person on the court's land")
+	justice_p_check(R["death"]["cymiller"][3] == "marked" && A.justice_death_until > recruitment_now() && A.justice_death_until <= recruitment_now() + 7 * 864000 + 1 && A.justice_death_court == "Eagles", "starts the death mark")
+	justice_p_check(findtext(jointext(justice_mark_lines(A, L), " "), "marked for death"), "the court's members see the mark")
+	var/list/travel = A.justice_travel_state()
+	var/list/cleaned = justice_travel_clean(travel)
+	justice_p_check(cleaned["death"] == "Eagles" && cleaned["until"] == A.justice_death_until, "the mark travels between regions")
+	var/list/forged = justice_travel_clean(list("death" = "Eagles", "until" = recruitment_now() + 400 * 864000))
+	justice_p_check(forged["until"] <= recruitment_now() + 14 * 864000, "a travelled mark is capped")
+	var/jid2 = map.justice_judgment_add("Eagles", "cymiller", "Cy Miller", "adareeve", "Ada Reeve", 50)
+	A.loc = locate(20, 20, 1)
+	justice_on_death(A)
+	justice_p_check(!A.justice_executed && A.justice_death_until > recruitment_now() && R["death"]["cymiller"][3] == "marked", "dying outside the court's land does not carry out the sentence")
+	A.loc = locate(4, 3, 1)
+	justice_on_death(A)
+	justice_p_check(A.justice_executed == "Eagles" && R["death"]["cymiller"][3] == "carried out" && !A.justice_death_until, "dying while marked carries out the sentence")
+	justice_p_check(R["judgments"][jid2][7], "the estate opens to distraint")
+	A.justice_executed = null
+	map.treaty_draft("Eagles", list("Wolves"), "Peace", "Peace and law", "Ada Reeve")
+	var/list/treaties = map.treaty_list()
+	var/list/TR = treaties[treaties[treaties.len]]
+	TR["extradition"] = TRUE
+	justice_p_check(!justice_extradition_partners("Eagles").len, "a draft binds nobody")
+	TR["status"] = "in force"
+	justice_p_check(justice_extradition_partners("Eagles") ~= list("Wolves"), "extradition partners")
+	map.justice_warrant("Wolves", "diwolfe", "Di Wolfe", "theft", "Wolf judge")
+	justice_p_check(justice_warrant_honoured("Eagles", "diwolfe") == "Wolves", "a partner's warrant is honoured")
+	map.justice_sentence("Wolves", "diwolfe", "Di Wolfe", "theft", "Exile", 2, "Wolf judge")
+	justice_p_check(justice_exiled_at("diwolfe", locate(3, 3, 1)) == "Wolves" && justice_door_refuses(W, "Eagles"), "and a partner's exile")
+	justice_p_check(("exiled by Wolves" in justice_ledger_entries("diwolfe")) && ("owes a judgment of Eagles" in justice_ledger_entries("cymiller")), "the ledger says what follows an account to other lands")
 
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

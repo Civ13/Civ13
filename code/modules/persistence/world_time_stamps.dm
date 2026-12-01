@@ -167,7 +167,8 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"strain_time" = list(/obj/item/car_door_hold),
 	"ashore_since" = list(/obj/structure/vehicle/raft),
 	"hot_until" = list(/obj/item/weapon/branding_iron),
-	"justice_signal_at" = list(/mob/living/human)
+	"justice_signal_at" = list(/mob/living/human),
+	"justice_ledger_cache" = list(/obj/map_metadata)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)
