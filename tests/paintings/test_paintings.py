@@ -78,7 +78,8 @@ class PaintingsTest(unittest.TestCase):
     def test_server_checks_uploads_and_logs(self):
         text = source()
         self.assertIn('painting_allowed_colours(user, src)', text)
-        self.assertIn('painting_unpack(packed, canvas_w * canvas_h)', text)
+        self.assertIn('var/plain = painting_unpack_for_palette(packed, canvas_w * canvas_h, pal)\n'
+                      '\tif (!plain)\n\t\treturn "The painting could not be read."', text)
         self.assertIn('sanitizeSafe(new_title, PAINT_TITLE_LENGTH)', text)
         self.assertIn('log_game("[key_name(user)] finished the', text)
         self.assertIn('log_admin("[key_name(user)] removed the painting', text)
