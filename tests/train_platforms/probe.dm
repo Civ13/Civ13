@@ -1277,6 +1277,44 @@ var/global/platform_probe_runtime_error = FALSE
 	lone.water = 40
 	var/list/near = crane.takers()
 	platform_check("water/crane_draws_from_the_tower", crane.source() == TW && near.len == 1 && near[1] == lone && crane.fill_takers() == 200 && lone.water == 240 && TW.water == 3160)
+
+	var/tower_before = TW.water
+	L.water = 0
+	tender.tender_water = 0
+	L.rail_speed = 1.5
+	var/rolling_fill = TW.fill_takers()
+	platform_check("water/tower_refuses_a_rolling_consist", !rolling_fill && !L.water && !tender.tender_water && TW.water == tower_before)
+	L.rail_speed = 0
+	TW.water = tower_before
+
+	var/mob/living/human/platform_rider/attendant = new(platform_turf(152, 21))
+	lone.water = 40
+	lone.rail_speed = 1.5
+	var/initial_click = world.time
+	crane.attack_hand(attendant)
+	platform_check("water/crane_refuses_an_already_rolling_train", world.time == initial_click && !crane.busy && lone.water == 40 && TW.water == tower_before)
+	lone.rail_speed = 0
+	lone.water = 40
+	TW.water = tower_before
+
+	// The crane must recheck the train when its timed fill finishes.
+	spawn(0)
+		crane.attack_hand(attendant)
+	sleep(5)
+	var/started = crane.busy
+	lone.rail_speed = 1.5
+	for (var/i in 1 to 50)
+		if (!crane.busy)
+			break
+		sleep(1)
+	platform_check("water/crane_refuses_a_train_that_starts_moving", started && !crane.busy && lone.water == 40 && TW.water == tower_before)
+	lone.rail_speed = 0
+	lone.water = 40
+	TW.water = tower_before
+	crane.attack_hand(attendant)
+	platform_check("water/crane_operator_fills_a_stopped_train", !crane.busy && lone.water == 240 && TW.water == tower_before - 200)
+	qdel(attendant)
+
 	lone.water = 0
 	qdel(TW)
 	var/list/sheet = icon_states('icons/obj/vehicles/rail_water.dmi')
