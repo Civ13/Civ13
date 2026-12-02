@@ -247,6 +247,18 @@ class CheckerTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.upper_reachability(ground, upper[:-1])
 
+    def test_only_walkable_landings_above_ground_stairs_start_the_upper_walk(self):
+        ground = ["S..S.."]
+        for blocked in sorted(check.BLOCKED):
+            with self.subTest(blocked=blocked):
+                upper = ["Sf~" + blocked + "SL"]
+                result = check.upper_reachability(ground, upper)
+                self.assertEqual(result["entries"], 1)
+                self.assertEqual(result["unreachable"]["all stairs"], ["column 6 row 1"])
+                self.assertEqual(result["unreachable"]["invalid stair landings"],
+                                 ["column 4 row 1", "column 5 row 1"])
+        self.assertEqual(check.upper_reachability(ground, ["Sf~ffL"])["unreachable"], {})
+
     def test_upper_loot_across_open_sky_is_unreachable(self):
         ground = ["S.."]
         self.assertEqual(check.upper_reachability(ground, ["ffL"])["unreachable"], {})
