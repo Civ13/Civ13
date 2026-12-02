@@ -99,6 +99,7 @@
 		"hunger" = list("quickened hunger and thirst", "bane"),
 		"weariness" = list("a smaller store of stamina", "bane"),
 		"dullness" = list("dulled skills", "bane"),
+		"seal" = list("a seal on forbidden powers", "bane"), // taboo_law.dm: sentences only, never a nation's
 		"plenty" = list("slower hunger and thirst", "blessing"),
 		"vigour" = list("a larger store of stamina", "blessing"),
 		"keenness" = list("sharper skills", "blessing"))
@@ -343,9 +344,12 @@
 		H.justice_ward_hunger = 1
 		H.justice_ward_pool = 1
 		H.justice_ward_dull = 0
+		H.taboo_sealed = FALSE
 		var/list/mine = felt[H]
 		if (!islist(mine))
 			continue
+		if ("seal" in mine)
+			H.taboo_sealed = TRUE // taboo_law.dm
 		if (owing[H] in unpaid)
 			mine = mine.Copy()
 			for (var/list/N in nations[owing[H]])
@@ -614,7 +618,8 @@
 		return
 	var/list/named = list()
 	for (var/effect in E)
-		named["[capitalize(E[effect][1])] ([E[effect][2]])"] = effect
+		if (effect != "seal") // a seal is laid only by a sentence
+			named["[capitalize(E[effect][1])] ([E[effect][2]])"] = effect
 	var/effect_pick = WWinput(src, "Lay what?", "Wards", "Cancel", named + "Cancel")
 	if (!(effect_pick in named))
 		return

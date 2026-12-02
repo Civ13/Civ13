@@ -42,6 +42,10 @@
 	var/tmp/taboo_gazing = FALSE
 
 /mob/living/human/proc/taboo_has(path, tier)
+	return !taboo_sealed && taboo_holds(path, tier) // taboo_law.dm: a court's Seal
+
+// Held, sealed or not.
+/mob/living/human/proc/taboo_holds(path, tier)
 	return islist(taboo_nodes) && (taboo_node_id(path, tier) in taboo_nodes) && taboo_enabled(path) // taboo_thresholds.dm
 
 // After a Grasp or Dominion use: Stain, and Ruin for a Dominion.
@@ -254,10 +258,10 @@
 // ---- The verb ---------------------------------------------------------------------
 
 /mob/living/human/proc/taboo_refresh_verbs()
-	var/active = taboo_has("severed", 2) || taboo_has_unspoken()
+	var/active = taboo_holds("severed", 2) || taboo_has_unspoken()
 	for (var/path in list("grave", "vow", "fire"))
 		for (var/tier in 1 to 3)
-			active = active || taboo_has(path, tier)
+			active = active || taboo_holds(path, tier)
 	if (active)
 		verbs |= /mob/living/human/proc/taboo_draw
 	else
@@ -269,6 +273,9 @@
 	set desc = "Reach for what you have become."
 
 	if (usr != src || !client || client.mob != src || stat != CONSCIOUS || restrained())
+		return
+	if (taboo_sealed)
+		to_chat(src, SPAN_WARNING("You reach inward and find it shut."))
 		return
 	var/list/choices = list()
 	if (taboo_has("severed", 2))

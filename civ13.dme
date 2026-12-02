@@ -1780,6 +1780,7 @@
 #include "code\modules\divine\ritual.dm"
 #include "code\modules\divine\taboo_core.dm"
 #include "code\modules\divine\taboo_hooks.dm"
+#include "code\modules\divine\taboo_law.dm"
 #include "code\modules\divine\taboo_powers.dm"
 #include "code\modules\divine\taboo_powers_vow_fire.dm"
 #include "code\modules\divine\taboo_stain.dm"

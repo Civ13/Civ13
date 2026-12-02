@@ -119,6 +119,7 @@
 		if (!H.client)
 			continue
 		if (H.justice_custody_left > 0)
+			taboo_custody_check(H) // taboo_law.dm: fleeing a served sentence
 			H.justice_custody_left--
 			if (H.justice_custody_left <= 0)
 				H.justice_custody_over = 0

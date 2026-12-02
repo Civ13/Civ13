@@ -412,7 +412,7 @@ var/justice_p_runtime_error = FALSE
 
 	// Warded laws (faction_magic_law.dm).
 	justice_p_check(justice_magic_row_valid(list("action" = "harm", "binds" = "everyone", "effect" = "Prevent")) && !justice_magic_row_valid(list("action" = "fly", "binds" = "everyone", "effect" = "Prevent")), "a ward names a known act, whom it binds and its effect")
-	justice_p_check(justice_magic_cost("harm") == 10 && justice_magic_cost("lockpick") == 3, "harm costs the ward most")
+	justice_p_check(justice_magic_cost("harm") == magic_era_cost(10) && justice_magic_cost("lockpick") == magic_era_cost(3), "harm costs the ward most (scaled by the land's era)")
 	var/list/guard = justice_law_make("No brawling", "civil", "injury", "Damages", "Ada Reeve", 0)
 	guard["ward"] = list("action" = "harm", "binds" = "everyone", "effect" = "Prevent")
 	R["laws"] += list(guard)
