@@ -44,7 +44,7 @@ From the First World War, the armor assembly workbench makes a **resin body shie
 
 The same workbench makes the **Dayfield body armor** from 4 resin laminate and 6 steel: steel plates between resin-hardened layers. It stops more than the resin shield and is not too heavy. The **heavy Dayfield body armor** takes 6 resin laminate and 14 steel. It can stop a rifle bullet, but it is very heavy. Make resin laminate at a hot press.
 
-Select the recipe on the workbench first, then click it with each material in one stack big enough for the whole cost. Any steel works, including blister, fine and nickel steel. If the bench refuses something, it tells you why, and Status shows which inputs are still missing.
+Select the recipe on the workbench first, then click it with each material in one stack big enough for the whole cost. Any steel works, including blister, fine and nickel steel. Nickel and maraging steel make the armor stop bullets and arrows better, as they do for armor forged at the anvil. If the bench refuses something, it tells you why, and Status shows which inputs are still missing.
 
 ## The armourer's bench
 
