@@ -67,3 +67,28 @@
 	taboo_stances_save()
 	to_chat(src, SPAN_NOTICE("Taboo stances saved."))
 	log_admin("[key_name(src)] as [claim] set taboo stances: [json_encode(row)].")
+
+// Divine Patron > Renounce a follower (taboo magic plan, PR 8): the god turns
+// away from a follower for any reason. Like Release they keep what they were
+// taught, their repositories, ties and altars; everything that needs a god
+// lies dormant until the same or another god takes them in. Taboo paths and
+// Stain are not god-given and keep working. They are told only that their god
+// has turned away.
+/client/proc/taboo_renounce_follower(claim)
+	if (!claim || !check_rights(R_ADMIN))
+		return
+	var/mob/living/human/H = divine_pick_human("Renounce which follower of [divine_label_for(claim)]?", claim)
+	if (!H || divine_claim_of(src) != claim || divine_book_key(H.divine_patron) != claim)
+		return
+	if (alert(usr, "Renounce [H.real_name]? They keep what they were taught, unused until a god takes them in.", "Renounce a follower", "Renounce", "Cancel") != "Renounce")
+		return
+	if (QDELETED(H) || divine_claim_of(src) != claim || divine_book_key(H.divine_patron) != claim)
+		return
+	if (H.divine_covenant)
+		H.divine_break_covenant()
+	H.divine_patron = null
+	H.divine_refresh_verbs()
+	to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class='warning'><i>You feel your god turn away from you.</i></span>"))
+	to_chat(src, SPAN_NOTICE("You have renounced [H.real_name]."))
+	taboo_staff_note("[key_name(H)] was renounced by [claim] (Stain [H.taboo_stain]).")
+	log_admin("[key_name(src)] as [claim] renounced [key_name(H)].")

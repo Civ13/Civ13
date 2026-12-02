@@ -209,6 +209,12 @@ var/global/kept_hive_cycle_count = 0
 /proc/bee_forage_full()
 	return KEPT_HIVE_FORAGE_FULL
 
+/// Returns the strength of a managed colony after one active forage tick.
+/proc/bee_colony_strength_after_forage(strength, forage_fraction)
+	if (forage_fraction < 0.1)
+		return max(strength - 1, 1)
+	return min(strength + 4 * forage_fraction, 100)
+
 /// Advances the colony by one tick, foraging when active and producing comb or swarming by season.
 /obj/structure/kept_hive/proc/colony_tick(active, swarm_season)
 	if (!occupied)
@@ -217,10 +223,7 @@ var/global/kept_hive_cycle_count = 0
 		if (forage_at < 0 || world.time - forage_at > KEPT_HIVE_FORAGE_REFRESH)
 			refresh_forage()
 		var/f = forage / KEPT_HIVE_FORAGE_FULL
-		if (f < 0.1)
-			strength = max(strength - 1, 1)
-		else
-			strength = min(strength + 4 * f, 100)
+		strength = bee_colony_strength_after_forage(strength, f)
 		if (combs < max_combs && prob(strength * f * 0.5))
 			combs++
 		if (swarm_season && strength >= 80 && prob(8) && cast_swarm(src, 40))

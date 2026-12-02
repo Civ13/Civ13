@@ -405,7 +405,13 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
 8. **Stain consequences, Absolution and renouncing.** The Stain bands' effects
    on healing, blessings, ties and residents; the Absolve invocation; Divine
    Patron > Renounce a follower (knowledge kept, god-dependent abilities
-   dormant until any god accepts them); the Unspoken capstone.
+   dormant until any god accepts them); the Unspoken capstone
+   (`code/modules/divine/taboo_stain.dm`). Pets flee a walker at 25+; the
+   god is told of Grasp and Dominion uses on forbidden paths at 50+; at 75+
+   Bless fails in their hands and a nation's blessings do not reach them.
+   `taboo_absolve(H, amount, floor, source, by_ckey, repo)` is the shared
+   entry point for Absolve and the clergy plan's penance and petitions; a
+   Return lets the walker set aside one deed title at Look inward.
 9. **Law tie-ins.** Seal sentence and Breaking a sworn deed (Refuse the end
    already yields to a death mark, and False allegiance already skips goods
    bans). After the law plan's

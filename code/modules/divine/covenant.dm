@@ -36,6 +36,7 @@ var/global/list/divine_invocation_names = list(
 	"repository" = "Keep a repository", // repository.dm
 	"imbue" = "Imbue", // arcane_enchant.dm
 	"bless" = "Bless", // arcane_bless.dm
+	"absolve" = "Absolve", // taboo_stain.dm
 	// Rites the repository grant brings (repository_tiers.dm); never taught alone.
 	"repository_strengthen" = "Strengthen a repository",
 	"repository_attune" = "Re-attune a repository",
@@ -195,7 +196,11 @@ var/global/list/divine_invocation_names = list(
 	if (spell == "imbue")
 		return arcane_imbue_problem(arcane_imbue_pick) // arcane_enchant.dm
 	if (spell == "bless")
+		if (taboo_shunned()) // taboo_stain.dm: blessings fail on the deeply stained
+			return "No blessing will take in your hands."
 		return arcane_bless_problem(arcane_bless_pick) // arcane_bless.dm
+	if (spell == "absolve")
+		return taboo_absolve_problem() // taboo_stain.dm
 	if (magic_repo_rite_spell(spell))
 		return magic_repo_rite_problem(spell) // repository_tiers.dm
 	return null
@@ -225,6 +230,8 @@ var/global/list/divine_invocation_names = list(
 			return get_dist(A, B) <= 1
 		if ("repository")
 			return target == caster
+		if ("absolve")
+			return get_dist(A, B) <= 1 && taboo_absolve_target(caster, target) // taboo_stain.dm
 	return FALSE
 
 // Fixed, server-made effect and cost specification shown to the god.
@@ -246,6 +253,8 @@ var/global/list/divine_invocation_names = list(
 			return "repository-attune-v1: raise a repository's skill to the keeper's own; a set of tasks at altars beside it like a strengthening at its tier, and a short closing rite paid from stored charge; costs the slot, one pouch item"
 		if ("repository_move")
 			return "repository-move-v1: move a repository they keep, charge and all, into a greater object beside them; the old one becomes ordinary; costs the slot, one pouch item"
+		if ("absolve")
+			return "absolve-v1: lift up to 25 Stain from another follower beside them at your altar; costs a tenth of the ceiling of a repository they keep; costs the slot, one pouch item"
 		if ("repository_consecrate")
 			return "repository-consecrate-v1: take up a settlement or greater repository whose seat has fallen, for their own god, keeping its charge; costs the slot, one pouch item"
 	return null
@@ -315,6 +324,12 @@ var/global/list/divine_invocation_names = list(
 			return
 	if (magic_repo_rite_spell(spell) && !magic_repo_rite_choose(spell)) // repository_tiers.dm
 		return
+	if (spell == "absolve")
+		if (!taboo_absolve_choose()) // taboo_stain.dm
+			return
+		scope = taboo_absolve_scope(target)
+		if (!scope)
+			return
 	var/list/helpers = null
 	if (spell == "vigil")
 		helpers = divine_gather_vigil(target)
@@ -517,6 +532,8 @@ var/global/list/divine_invocation_names = list(
 	if (arcane_storm_focus(caster.divine_focus())) // storm wood brings the slot back after 45 minutes
 		caster.divine_spent_realtime -= DIVINE_REST_FALLBACK / 4
 	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() // arcane_altars.dm, magic_era.dm
+	if (spell == "mercy" || spell == "vigil")
+		bonus *= target.taboo_mercy_mult() // taboo_stain.dm: half for the stained
 	if (component)
 		var/obj/item/weapon/storage/S = component.loc
 		if (istype(S))
@@ -555,6 +572,8 @@ var/global/list/divine_invocation_names = list(
 			caster.arcane_bless_apply(R.target) // arcane_bless.dm
 		if ("repository_strengthen", "repository_attune", "repository_move", "repository_consecrate")
 			caster.magic_repo_rite_granted(spell) // repository_tiers.dm
+		if ("absolve")
+			caster.taboo_absolve_granted(target) // taboo_stain.dm
 	log_admin("Divine use applied: [spell] by [key_name(caster)] on [ismob(target) ? key_name(target) : "[R.target] ([R.target.type])"] for [R.approved_deity] (approved by [R.approver_ckey]).")
 	divine_finish_request(R)
 	return TRUE

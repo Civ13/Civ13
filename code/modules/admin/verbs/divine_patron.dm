@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
@@ -134,6 +134,8 @@
 			H.divine_refresh_verbs()
 			to_chat(usr, SPAN_NOTICE("[H.real_name] no longer follows [claim_label]. They keep what they were taught, unused until a god takes them in."))
 			log_admin("[key_name(usr)] released [key_name(H)] from following [claim].")
+		if ("Renounce a follower")
+			taboo_renounce_follower(claim) // taboo_admin.dm
 		if ("Permissions")
 			divine_follower_permissions(claim) // divine_permissions.dm
 		if ("Permission policy")

@@ -49,8 +49,9 @@
 	var/stain = taboo_stance_stain(path, tier >= 3 ? 2 : (tier == 2 ? 1 : 0))
 	if (stain > 0)
 		taboo_add_stain(stain)
-	if (tier >= 3)
+	if (tier >= 3 && !taboo_unnamed()) // taboo_stain.dm: Name no god leaves no Ruin
 		taboo_add_ruin(path)
+	taboo_use_noticed(path, tier, what) // taboo_stain.dm
 	log_game("[key_name(src)] used the taboo power [what].")
 
 /proc/taboo_ruin_kind(path)
@@ -83,11 +84,12 @@
 // the court's own effects are set, for every living walker.
 /proc/taboo_ward_tick()
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.stat == DEAD || !H.client || (!length(H.taboo_nodes) && !length(H.taboo_ruin)))
+		if (H.stat == DEAD || !H.client || (!length(H.taboo_nodes) && !length(H.taboo_ruin) && H.taboo_stain < 25))
 			continue
 		H.taboo_body_tick()
 
 /mob/living/human/proc/taboo_body_tick()
+	taboo_stain_tick() // taboo_stain.dm: bands
 	var/list/ruins = taboo_ruins_now()
 	if (taboo_has("hunger", 1) && justice_ward_hunger <= 1)
 		justice_ward_hunger *= 0.8 // Lean belly
@@ -116,8 +118,11 @@
 // Called from human examine (examine.dm): Read the wound.
 /mob/living/human/proc/taboo_examine(mob/user)
 	var/mob/living/human/H = user
-	if (!istype(H) || H == src || !H.taboo_has("severed", 1) || stat == DEAD)
+	if (!istype(H) || H == src || stat == DEAD)
 		return ""
+	. = taboo_eyes_examine(H) // taboo_stain.dm
+	if (!H.taboo_has("severed", 1))
+		return
 	var/share = species && species.total_health ? health / species.total_health : 1
 	var/word
 	if (share > 0.75)
@@ -128,7 +133,7 @@
 		word = "close to the end"
 	else
 		word = "at the very edge of death"
-	return "<br><i>You sense that [src] is [word].</i>"
+	return . + "<br><i>You sense that [src] is [word].</i>"
 
 /mob/living/human/proc/taboo_drink_fading(mob/living/human/V)
 	if (!istype(V) || V == src || !Adjacent(V) || V.stat == DEAD || V.stat == CONSCIOUS)
@@ -249,7 +254,7 @@
 // ---- The verb ---------------------------------------------------------------------
 
 /mob/living/human/proc/taboo_refresh_verbs()
-	var/active = taboo_has("severed", 2)
+	var/active = taboo_has("severed", 2) || taboo_has_unspoken()
 	for (var/path in list("grave", "vow", "fire"))
 		for (var/tier in 1 to 3)
 			active = active || taboo_has(path, tier)
@@ -286,12 +291,17 @@
 		choices["Siphon"] = "siphon"
 	if (taboo_has("fire", 3))
 		choices["Burn the hoard"] = "burn"
+	if (taboo_has_unspoken())
+		choices["Name no god"] = "unnamed"
 	if (!choices.len)
 		taboo_refresh_verbs()
 		return
 	var/pick = player_input(src, "What do you reach for?", "Draw Within", null, "anything", choices, TRUE)
 	var/power = choices[pick]
 	if (!power)
+		return
+	if (power == "unnamed")
+		taboo_name_no_god() // taboo_stain.dm
 		return
 	if (power == "burn") // paid from the hoard itself
 		taboo_burn_hoard() // taboo_powers_vow_fire.dm
