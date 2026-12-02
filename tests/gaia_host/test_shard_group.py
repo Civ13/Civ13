@@ -540,6 +540,27 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(self.write_group(), self.machine)
         self.assertFalse((self.base / 'regions' / 'gaia' / 'config' / 'event-token.txt').exists())
 
+    def test_group_status_reports_each_regions_own_completed_save(self):
+        group = self.write_group()
+        stamps = {'gaia': '2026-12-02 09:15', 'deep': '2026-12-02 10:23'}
+        for index, (region, stamp) in enumerate(stamps.items()):
+            saves = self.base / 'regions' / region / 'map_saves'
+            saves.mkdir(parents=True)
+            generation = 'round-v2:' + str(index) * 32
+            (saves / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                          'saved_at': {'utc': stamp}}), encoding='utf-8')
+            (saves / 'save_complete.txt').write_text(generation, encoding='utf-8')
+
+        field = 'last_successful_save_utc'
+        live = shard_group.group_status(group, platform=self.machine)['regions']
+        cached = shard_group.group_status(group, platform=self.machine, observations={})['regions']
+        for report in (live, cached):
+            self.assertEqual(stamps, {key: report[key][field] for key in stamps})
+
+        self.group['persistent'] = False
+        unsupported = shard_group.group_status(self.write_group(), platform=self.machine)['regions']
+        self.assertTrue(all(unsupported[key][field] is None for key in stamps))
+
     def test_status_shows_characters_away_at_an_event(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
@@ -726,6 +747,27 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual(['--region-port', '1720', '--region-port', '1721', '--capture'], argv[-5:])
         self.assertEqual('1731', argv[argv.index('--control-port') + 1])
         self.assertEqual('1713', argv[argv.index('--doorman-port') + 1])
+
+    def test_supervise_retries_daily_maintenance_after_a_worker_fails_to_start(self):
+        self.group['maintenance'] = {'enabled': True, 'time': '03:00'}
+        group = self.write_group()
+        maintenance = shard_group.daily_maintenance
+        now = time.mktime((2026, 11, 23, 3, 1, 0, 0, 0, -1))
+        state_path = maintenance.folder(group) / 'state.json'
+        previous = {'day': '2026-11-22', 'scheduled': True, 'phase': 'done'}
+        maintenance.write_json(state_path, previous)
+        start = mock.Mock(side_effect=[FileNotFoundError('Python is unavailable'), 5151])
+
+        with mock.patch.object(maintenance.time, 'time', return_value=now):
+            self.assertEqual({'maintenance_error': 'Python is unavailable'}, shard_group.supervise(group, start))
+            self.assertEqual(previous, maintenance.status(shard_group, group)['last'])
+            self.assertEqual('2026-11-23 03:00', maintenance.next_run(group))
+            self.assertEqual({'maintenance': '2026-11-23'}, shard_group.supervise(group, start))
+            self.assertEqual({}, shard_group.supervise(group, start), 'a successful launch consumes the slot')
+            self.assertEqual('2026-11-24 03:00', maintenance.next_run(group))
+
+        self.assertEqual(2, start.call_count)
+        self.assertIn('--scheduled', start.call_args.args[0])
 
     def test_setup_of_one_region_tells_the_running_relay_its_port(self):
         self.group['relay_port'] = 1730
@@ -3941,6 +3983,26 @@ class HandoverTests(unittest.TestCase):
         self.assertIn('World save failed', host.read_state()['error'])
         self.recover_current_build(host)
         self.assertTrue(self.host(group, 'gaia').failed_staged_handover())
+
+    def test_manual_update_reports_the_standby_only_after_the_handover_starts(self):
+        _, host = self.staged()
+        accepted = host.request('update-handover')
+        self.assertNotIn('standby', host.status(), 'the build has not begun its handover')
+        status = []
+        start = self.machine.start_standby
+
+        def observe_standby(build, port):
+            pid = start(build, port)
+            status.extend((host.status(), host.status(observed_world=lambda: {'ready': True})))
+            return pid
+
+        with mock.patch.object(self.machine, 'start_standby', observe_standby):
+            host.work('update-handover', accepted['operation'])
+
+        self.assertEqual('done', host.read_state()['phase'], host.read_state())
+        self.assertEqual([{'port': self.STANDBY, 'listening': True}] * 2,
+                         [report.get('standby') for report in status])
+        self.assertNotIn('standby', host.status(), 'the handover completed')
 
     def test_manual_update_handover_failure_and_retry_survive_recovery(self):
         group, host = self.staged(load_error='invalid save')

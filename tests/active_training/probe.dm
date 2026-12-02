@@ -35,10 +35,22 @@
 /mob/living/human/training_probe/human_subtile_authority(client/owner)
 	return TRUE
 
-// No timer subsystem in the probe: a held set never lapses by itself.
+// Most checks run without the timer subsystem. The timeout checks below drive it
+// with a shorter window so they can cover recent strides and genuine inactivity.
+/mob/living/human/training_probe
+	var/tmp/tread_probe_window = 0
+
 /mob/living/human/training_probe/hold_exercise(datum/E, window)
+	if (tread_probe_window)
+		return ..(E, tread_probe_window)
 	exercise_equipment = E
 	exercise_token++
+
+/proc/training_probe_run_timers_until(deadline)
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
 
 var/training_probe_checks = 0
 var/training_probe_waits = 0
@@ -314,6 +326,17 @@ var/training_probe_overlap = null
 	training_probe_assert(R.stats["dexterity"][1] == dexterity && R.stats["stamina"][1] > stamina && R.stats["stamina"][1] - stamina < run_stamina && R.exercise_fatigue == 2, "walking_set_pays_less_stamina")
 	R.exercise_fatigue = 0
 	R.m_intent = "run"
+	// A stride shortly before the initial timer fires keeps the set alive.
+	R.tread_probe_window = 12
+	wheel.relaymove(R, EAST)
+	var/set_start = exercise_time()
+	training_probe_run_timers_until(set_start + 8)
+	wheel.relaymove(R, EAST)
+	training_probe_run_timers_until(set_start + 15)
+	training_probe_assert(wheel.strides == 2 && R.exercise_equipment == wheel, "recent_stride_keeps_set_alive")
+	training_probe_run_timers_until(set_start + 24)
+	training_probe_assert(!wheel.strides && !R.exercise_equipment && R.buckled == wheel, "idle_wheel_set_expires_after_last_stride")
+	R.tread_probe_window = 0
 	// Stopping too long starts the set over.
 	for (var/i = 1, i <= 5, i++)
 		wheel.relaymove(R, EAST)

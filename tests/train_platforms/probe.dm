@@ -2890,6 +2890,17 @@ var/global/platform_probe_runtime_error = FALSE
 	qdel(big)
 	platform_check("turntable/taken_up", findtext(busy_table, "off the table") && taken && !(locate(/obj/structure/rails/turntable) in platform_turf(316, 24)) && !(locate(/obj/structure/rails/turntable) in platform_turf(316, 19)))
 
+	var/obj/structure/train_turntable/first = new(platform_turf(314, 18))
+	var/obj/structure/train_turntable/second = new(platform_turf(314, 21))
+	var/first_laid = first.lay()
+	var/refused = !second.lay()
+	if (second.laid)
+		second.take_up()
+	platform_check("turntable/overlapping_pits_do_not_share_bridge_rails", first_laid && refused && first.bridge_whole() && first.bridge_rails().len == 5)
+	platform_check("turntable/taken_up_pit_allows_a_new_bridge", first.take_up() && second.lay() && second.bridge_whole())
+	qdel(first)
+	qdel(second)
+
 // Step 15: track wear. Traffic wears the rails, worn track brings the line
 // speed down, and a platelayer packs it or puts in new sleepers.
 /proc/platform_trackwear_run()
@@ -3021,6 +3032,19 @@ var/global/platform_probe_runtime_error = FALSE
 	last.amount = 40
 	platform_check("goods/loading_stage_holds_so_much", stage.load_bulk(last) == 10 && last.amount == 30 && stage.bulk_amount == 3000 && !stage.load_bulk(last))
 	qdel(last)
+
+	// A wagon can start rolling while the operator is opening the chute.
+	store.bulk_amount = 0
+	store.update_bulk()
+	platform_check("goods/loading_stage_skips_a_rolling_wagon", wagon.start_rolling(0.8, NORTH) && !stage.takers().len)
+	wagon.stop_rolling()
+	var/wagon_y = wagon.y
+	spawn(32)
+		if (stage.busy && wagon.start_rolling(0.8, NORTH))
+			wagon.roll_step()
+	stage.attack_hand(hand)
+	platform_check("goods/loading_stage_keeps_its_heap_when_wagon_rolls", wagon.y == wagon_y + 1 && store.train_rolling() && store.bulk_amount == 0 && stage.bulk_amount == 3000 && stage.icon_state == "loading_stage_coal")
+	wagon.stop_rolling()
 
 	// The goods crane: a load swings onto a car's deck, and off it again.
 	var/obj/structure/trains/platform/flat = platform_car("flatbed", 330, 12, NORTH)

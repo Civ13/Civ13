@@ -216,6 +216,37 @@ class GaiaHostTests(unittest.TestCase):
         self.machine.hung = True
         self.assertNotIn('world', self.host.status())
 
+    def test_status_keeps_the_completed_save_stamp_through_failure_and_restart(self):
+        current = self.repo / 'map_saves'
+        backup = self.repo / 'map_backups'
+        backup.mkdir()
+        previous, candidate = 'round-v2:' + 'a' * 32, 'round-v2:' + 'b' * 32
+        earlier, later = '2026-12-02 08:06', '2026-12-02 12:17'
+        marker = 'save_complete.txt'
+        field = 'last_successful_save_utc'
+
+        def metadata(directory, generation, stamp):
+            (directory / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                              'saved_at': {'utc': stamp}}), encoding='utf-8')
+
+        self.assertIsNone(self.host.status()[field])
+        for directory in (current, backup):
+            metadata(directory, previous, earlier)
+            (directory / marker).write_text(previous, encoding='utf-8')
+        self.assertEqual(earlier, self.host.status()[field])
+
+        metadata(current, candidate, later)
+        self.assertEqual(earlier, self.host.status()[field], 'a mismatched marker cannot publish a candidate')
+        (current / marker).unlink()
+        restarted = gaia_host.Host(self.config, self.machine)
+        self.assertEqual(earlier, restarted.status()[field])
+        self.assertEqual(earlier, restarted.status(observed_world=lambda: None)[field])
+
+        (current / marker).write_text(candidate, encoding='utf-8')
+        self.assertEqual(later, restarted.status()[field])
+        metadata(current, candidate, None)
+        self.assertIsNone(restarted.status()[field], 'do not substitute an older timestamp for an unstamped save')
+
     def test_start_fresh_world_writes_revision_and_runs_the_task(self):
         operation = self.accept('start')
         self.host.work('start', operation)

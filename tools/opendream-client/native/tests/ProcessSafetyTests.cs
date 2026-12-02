@@ -47,9 +47,10 @@ static class ProcessSafetyTests {
             catch (LocalHosting.StepTimedOut e) { Require(e.Message.Contains("did not answer within 1 s"), "timeout message: " + e.Message); }
             Require(watch.Elapsed < TimeSpan.FromSeconds(10), "the limit holds: " + watch.Elapsed);
             watch.Restart();
-            // A grandchild keeping stdout open used to block the read forever (the limit was never reached).
-            var (exit, output) = LocalHosting.RunCaptured(Shell("sleep 2 & echo hi").WithLimit(TimeSpan.FromSeconds(30)));
-            Require(exit == 0 && output.Contains("hi") && watch.Elapsed < TimeSpan.FromSeconds(15), "a finished step answers: " + output);
+            // The grandchild keeps both pipes open past the drain limit. The script's answer still counts.
+            var (exit, output) = LocalHosting.RunCaptured(Shell("sleep 13 & echo out; echo err >&2; exit 3"));
+            Require(exit == 3 && output.Contains("out") && output.Contains("err") && watch.Elapsed < TimeSpan.FromSeconds(15),
+                "a finished step retains the output it wrote before exit: " + output);
             Require(LocalHosting.RunCaptured(Shell("echo out; echo err >&2; exit 3")) is (3, var both) && both.Contains("out") && both.Contains("err"), "exit and both streams");
 
             // Streamed steps (deploy.bat, restart-host.bat): lines arrive, a hung one is ended by its limit or by Cancel.

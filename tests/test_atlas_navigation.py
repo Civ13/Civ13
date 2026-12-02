@@ -130,6 +130,23 @@ class AtlasNavigationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Sawmill source contract changed'):
             metadata.add_processors({'code/modules/1713/production.dm': changed}, lambda *a: None, [])
 
+    def test_pellet_routes_reject_changed_cost_payment_or_yield(self):
+        lab = 'code/modules/reagents/laboratory.dm'
+        files = {path: (ROOT/path).read_text() for path in (
+            lab, 'code/modules/1713/plastic_molding.dm', 'code/modules/1713/modern_items.dm',
+            'code/modules/1713/resin_laminate.dm')}
+        for before, after in (
+                ('polymer_pellets, list("polyethylene" = 4)', 'polymer_pellets, list("polyethylene" = 3)'),
+                ('polymer_pellets, list("polypropylene" = 4)', 'polymer_pellets, list("polyethylene" = 4)'),
+                ('holder.remove_reagent(id, inputs[id], is_pellets)', 'holder.remove_reagent(id, 1, is_pellets)'),
+                ('new path(loc, 1)', 'new path(loc, 2)')):
+            with self.subTest(change=after):
+                self.assertEqual(files[lab].count(before), 1)
+                changed = files | {lab: files[lab].replace(before, after)}
+                records = []
+                with self.assertRaisesRegex(ValueError, 'Industrial plastics source contract changed'):
+                    metadata.add_plastics(changed, lambda *args: records.append({}), records)
+
     def test_existing_entrypoints_use_default_and_legacy_is_deliberate(self):
         source = (ROOT/'code/game/mob/crafting_atlas.dm').read_text()
         verb = source.split('/mob/verb/crafting_atlas()')[1].split('/obj/')[0]

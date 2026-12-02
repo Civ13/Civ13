@@ -58,19 +58,21 @@ public static class GroupPorts {
         return action is "add-gateway" or "add-regions" ? step : step.WithLimit(LocalHosting.RequestLimit);
     }
 
-    // The regions that can be the front door, in the group's order, with their game ports.
-    public static IReadOnlyList<Choice> GateChoices(HostGroup group) {
+    // Read both pickers from one config snapshot. Only the front door has kind restrictions.
+    internal static (IReadOnlyList<Choice> Gate, IReadOnlyList<Choice> Port) PickerChoices(HostGroup group) {
         using var document = JsonDocument.Parse(File.ReadAllText(group.Config));
         var json = document.RootElement;
         if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("regions", out var list) || list.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("The group config lists no regions.");
-        var choices = new List<Choice>();
+        var gates = new List<Choice>();
+        var ports = new List<Choice>();
         foreach (var region in list.EnumerateArray().Take(LocalHosting.MaxRegions)) {
             if (region.ValueKind != JsonValueKind.Object || Str(region, "id") is not { } id || !RegionId.IsMatch(id)) continue;
-            if (NoGateKinds.Contains(Str(region, "kind") ?? "")) continue;
-            choices.Add(new Choice(id, Clean(Str(region, "name") ?? id, 64), Int(region, "port") ?? 0));
+            var choice = new Choice(id, Clean(Str(region, "name") ?? id, 64), Int(region, "port") ?? 0);
+            ports.Add(choice);
+            if (!NoGateKinds.Contains(Str(region, "kind") ?? "")) gates.Add(choice);
         }
-        return choices;
+        return (gates, ports);
     }
 
     public static Report ParseReport(int exit, string output) {
