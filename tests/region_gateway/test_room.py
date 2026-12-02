@@ -182,6 +182,10 @@ class CartographersRoom(unittest.TestCase):
         self.assertIn('wake_panel(notify, id, "ready"', proc(SHARD, "/datum/shard_group/proc/ready_notice("))
         self.assertIn("istype(notify, /mob/new_player)", proc(SHARD, "/datum/shard_group/proc/wake_panel("))
         self.assertIn('"sending"', GATE)
+        # An awake land opens no panel around link() (Val, 2026-12-02).
+        awake = GATE.index('var/awake = peer && peer["state"] == "UP"')
+        self.assertLess(awake, GATE.index('region_gateway_wake_panel(lobby, name, "sending"'))
+        self.assertLess(awake, GATE.index('if(shard_group.send_player(C, home'))
         self.assertIn("region_gateway_wake_close(", GATE)
         panel = proc(WAKE, "/proc/region_gateway_wake_panel(")
         self.assertIn('phase == "failed" ? "byond://?gateway_retry=1" : null', panel)

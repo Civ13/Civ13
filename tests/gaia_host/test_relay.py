@@ -131,6 +131,17 @@ class RelayedRegionSendsOnTest(unittest.TestCase):
         self.assertIn('region_relay_ip_loopback(address)', login)
 
 
+    def test_send_player_links_the_host_straight_to_loopback(self):
+        # The host joining the gateway from 127.0.0.1 is never routed out
+        # through the public relay address (Val, 2026-12-02).
+        send = self.proc_body('/datum/shard_group/proc/send_player(')
+        self.assertIn('var/host_direct = C.local_connection()', send)
+        self.assertIn('if(!public && !host_direct)', send)
+        direct = send.index('if(host_direct)')
+        self.assertLess(send.index('wake_peer(id, C.mob)'), direct)
+        self.assertLess(direct, send.index('ask_relay(route)'))
+        self.assertIn('link("byond://127.0.0.1:[port][slot_check]")', send)
+
 class ControlTest(unittest.TestCase):
     def setUp(self):
         self.logged = []
