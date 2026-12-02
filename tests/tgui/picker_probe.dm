@@ -92,6 +92,30 @@ var/picker_runtime_error = FALSE
 	picker_check(obsidian_drawn, "every obsidian row has a picture that exists in its icon file")
 	text2file(json_encode(list("flint" = picker_probe_rows("flint knapping", H, every_flint, /obj/item/weapon/flint/sharpened), "obsidian" = picker_probe_rows("obsidian knapping", H, every_obsidian))), "picker_rows.json")
 
+	// Products shown by the digging, hay, whittling and brick mould pickers.
+	var/menus_drawn = TRUE
+	for (var/path in list(/obj/structure/multiz/ladder/ww2/tunneltop/pit, /obj/structure/religious/grave, /obj/structure/toilet/pit_latrine, /obj/structure/sewer_piece/drain/ditch,
+		/obj/structure/sewer_piece/cesspit, /obj/structure/sink/well, /obj/structure/hay_bale, /obj/item/weapon/roofbuilder/leaves, /obj/item/weapon/material/wooden_wedge,
+		/obj/item/weapon/hammer/tribalhammer, /obj/item/weapon/clay/claybricks, /obj/item/weapon/clay/advclaybricks, /obj/item/weapon/clay/advclaybricks/cement))
+		var/atom/prototype = path
+		if (!(initial(prototype.icon_state) in icon_states(initial(prototype.icon))))
+			menus_drawn = FALSE
+			world.log << "no picture: [path]"
+	picker_check(menus_drawn && ("irrigation0" in icon_states('icons/turf/trench.dmi')), "the digging, hay, whittling and brick rows have pictures that exist")
+	var/anvil_drawn = 0
+	var/anvil_rows = 0
+	for (var/i in anvil_recipes)
+		var/list/row = anvil_recipes[i]
+		var/atom/prototype = row[9]
+		if (!ispath(prototype, /atom))
+			continue
+		anvil_rows++
+		if (initial(prototype.icon_state) in icon_states(initial(prototype.icon)))
+			anvil_drawn++
+		else
+			world.log << "anvil row without a picture: [i]"
+	picker_check(anvil_rows > 20 && anvil_drawn >= anvil_rows * 0.9, "anvil rows have pictures ([anvil_drawn] of [anvil_rows])")
+
 	// The window's answers.
 	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
 	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)

@@ -601,6 +601,7 @@
 /datum/reagent/drink/lard
 	name = "lard"
 	id = "lard"
+	nutrition = 15 // Same per-unit nutrition as butter.
 	description = "A thick and smelling lard, with meat and bones fragments. Doesn't looks good."
 	taste_description = "greasy"
 	color = "#F6EFE2"

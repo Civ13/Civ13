@@ -4,6 +4,7 @@
 // torches) take batteries. Map fixtures marked unlimited keep burning.
 
 #define TORCH_NEW_FUEL 600 // seconds of light a new torch is soaked for: one whole piece of animal fat
+#define FAT_LAMP_BURN_RATIO 3 // the lamp's wick burns fat three times slower than a torch, so a torch costs this many times its seconds from a lamp
 
 /////////////
 // BATTERY //
@@ -223,6 +224,19 @@
 			return TRUE
 		make_torch(user, round(lard * accepted["lard"]), W)
 		return TRUE
+	// A fat lamp gives the fat it holds: the same piece of fat a torch needs, at the lamp's slower burn.
+	if (istype(W, /obj/item/flashlight/lantern/fat_lamp))
+		var/obj/item/flashlight/lantern/fat_lamp/lamp = W
+		var/lamp_fuel_needed = TORCH_NEW_FUEL * FAT_LAMP_BURN_RATIO
+		if (lamp.fuel < lamp_fuel_needed)
+			to_chat(user, "<span class='warning'>\The [lamp] does not hold enough fat to make a torch. It needs about [round(lamp_fuel_needed / 180)] units of lard.</span>")
+			return TRUE
+		if (make_torch(user, TORCH_NEW_FUEL))
+			lamp.fuel -= lamp_fuel_needed
+			if (lamp.fuel <= 0)
+				lamp.on = FALSE
+			lamp.update_icon()
+		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents && !istype(W, /obj/item/weapon/reagent_containers/food/snacks))
 		var/reagent_id
 		var/units_needed = 0
@@ -428,3 +442,4 @@
 		return PROCESS_KILL
 
 #undef TORCH_NEW_FUEL
+#undef FAT_LAMP_BURN_RATIO

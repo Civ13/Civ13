@@ -850,7 +850,7 @@ def detach(argv, cwd, log):
         # A hidden console (its own children open no window), outside the starter's job.
         return gaia_host.popen_detached(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                                        start_new_session=os.name != 'nt', close_fds=True).pid
+                                        start_new_session=os.name != 'nt', close_fds=True, log=log).pid
     finally:
         if log:
             out.close()

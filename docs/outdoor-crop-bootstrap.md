@@ -50,7 +50,7 @@ map, from empty hands, with player actions only
 | Digging stick | Craft it from two wood with Basic Toolmaking known. |
 | Plough | Use the digging stick on grass (it becomes dirt) and again on the dirt (it becomes a ploughed plot). |
 | Seed | Use the knife on a wild small bush on Help intent. Each bush gives one seed for the area's biome, then rests ten minutes. |
-| Plant and grow | Use the seed on the ploughed plot. Within two tiles of fresh water the crop needs no watering. A stage takes a minute; most crops are ready at the seventh. |
+| Plant and grow | Use the seed on the ploughed plot. Within two tiles of liquid fresh water (including fresh, filled irrigation), the crop needs no manual watering. Saltwater and ice do not count. Examine the crop to check for a nearby source. A stage takes a minute; most crops are ready at the seventh. |
 | Harvest and replant | Use the knife on the ready crop. It leaves produce and at least two seeds; the plot stays ploughed, so a seed goes straight back in. |
 
 The walkthrough saves the world while the crop is growing, restarts the server,

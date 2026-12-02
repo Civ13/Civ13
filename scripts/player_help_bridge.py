@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8765cf0bf5b72c98be514777607e41009815c0d2'
+WIKI_REVIEWED_REVISION = '381a6788735442c2f5dff061967d5154aba8d99f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -144,7 +144,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('43115daa359aada2d9a5e3cb6cc186da081a0d419b1ba0761c673048920906f5', 'ranching livestock animal breeding'),
+    'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
@@ -155,7 +155,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('1790184b829f91190803d99e57b0b150a4f486ef0ea37ab3d79b7c8a44c82e34', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('989f6900ffc1b3ea72fcc7022ed5bd08318c591aa68b65f0ac21464731d7a563', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('a85f65e24fe693ee4d9e35451bce7e5ed454428016f03855d04821c2591f2130', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('5711c47a34128f234cf989f8b01774fc13a8d2f4399719b72a78d73b4e620bff', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -230,7 +230,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('4f73022e633b3a57d808b6d63ba644fd55756308c757cc7b291d76094711d4b4', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
-    'Starter_Guide.md': ('eb8267d24e4b65121b646f526f64ec0ce94db419e28b4381e73015c2b534e12b', 'starter guide beginner basics first steps controls interface intents'),
+    'Starter_Guide.md': ('ba8284ad474f5ab351e9f776cc5117491b0628afe0a98c576bd66be2f3f03fbd', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
     'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
@@ -850,14 +850,14 @@ def urine_knowledge(root):
     """Reviewed collection instructions only, never a player's private bladder state."""
     identities = reviewed_sources(root, {
         'code/game/mob/living/carbon/human/shit_piss.dm': (
-            '/mob/living/human/proc/handle_piss()', 'if (bladder < 30 && stat != DEAD)',
+            '/mob/living/human/proc/handle_piss(intentional = FALSE)', 'if (bladder < 30 && stat != DEAD)',
             'var/obj/item/weapon/reagent_containers/RC = locate() in src.loc',
             'if((S) && gender != FEMALE)', 'else if(T && T.open)', 'else if (in_outhouse)',
             'else if(RC && (istype(RC, /obj/item/weapon/reagent_containers/food/drinks) || istype(RC, /obj/item/weapon/reagent_containers/glass)) && RC.is_open_container())',
             'var/amount = rand(5,10)\n\t\tRC.reagents.add_reagent("urine", amount)',
-            'reagents.trans_to(RC, amount)', 'else if(w_uniform)'),
+            'reagents.trans_to(RC, amount)', 'else if(w_uniform && (!intentional || !isturf(loc)))'),
         'code/game/mob/living/carbon/human/emotes/emote.dm': (
-            'if ("pee")\n\t\t\t\thandle_piss()',),
+            'if ("pee")\n\t\t\t\thandle_piss(TRUE)',),
         'code/modules/reagents/reagent_containers/glass.dm': (
             '/obj/item/weapon/reagent_containers/glass/bucket\n',
             '/obj/item/weapon/reagent_containers/glass/New()\n\t..()\n\tbase_name = name\n\tflags |= OPENCONTAINER'),
@@ -876,7 +876,8 @@ def urine_knowledge(root):
                       'toilets and being inside an outhouse take priority. Leave only the intended '
                       'container on the tile: the code selects the first reagent container, not the '
                       'first suitable open one. Clothing does not block successful container collection; '
-                      'without a valid destination you may soil your clothes or the floor.')}]
+                      'using the pee emote on a floor tile can also relieve you without undressing. '
+                      'Accidents can still soil clothing.')}]
 
 
 # Field care questions where this compact record must lead generic damage hits.

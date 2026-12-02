@@ -448,13 +448,15 @@
 	return design_report("train_sheet", src)
 
 /// Returns a short text summary of the draught.
-/datum/train_draught/proc/summary_text()
+/datum/train_draught/proc/summary_text(with_figures = TRUE)
 	var/list/lines = list()
 	var/list/names = list()
 	for (var/kind in cars)
 		names += train_draught_car_name(kind)
 	lines += "<b>[name]</b>: a train of [cars.len] car\s, [total_tiles()] tiles long[names.len ? ": [jointext(names, ", ")], from the front" : ""]."
 	lines += "Building it takes [costs_text()]."
+	if (with_figures)
+		lines += figure_lines()
 	var/datum/design_report/R = check_design()
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn it can be built at a rail works."
 	lines += R.chat_lines()
