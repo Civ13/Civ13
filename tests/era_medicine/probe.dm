@@ -56,6 +56,8 @@ var/medicine_runtime_error = FALSE
 		medicine_supply_checks()
 		medicine_cholera_checks()
 		medicine_lab_checks()
+		medicine_foot_support(FALSE)
+		medicine_foot_support(TRUE)
 		medicine_first_line_checks()
 		medicine_sickroom_checks()
 		medicine_clean_surgery_checks()
@@ -598,4 +600,37 @@ var/medicine_runtime_error = FALSE
 	qdel(sheet)
 	qdel(book)
 	qdel(box)
+	qdel(doctor)
+
+/proc/medicine_foot_support(lost)
+	var/mob/living/human/medicine_probe/fitting_patient/patient = new(locate(14, 14, 1))
+	patient.species = new /datum/species/human
+	patient.vessel = new /datum/reagents(1000, patient)
+	new /obj/item/organ/external/chest(patient)
+	new /obj/item/organ/external/groin(patient)
+	var/obj/item/organ/external/leg/leg = new(patient)
+	new /obj/item/organ/external/leg/right(patient)
+	var/obj/item/organ/external/foot/template = new
+	var/obj/item/organ/external/stump/stump = new(patient, FALSE, template)
+	var/mob/living/human/medicine_probe/fitting_doctor/doctor = new(locate(13, 14, 1))
+	doctor.stats["medical"] = list(160, 160)
+	doctor.a_intent = I_HELP
+	doctor.hand = FALSE
+	var/obj/item/weapon/prosthesis/woodfoot/foot = new(doctor)
+	doctor.r_hand = foot
+	spawn(4)
+		medicine_check(!doctor.may_do_after, "the doctor begins the wooden foot fitting (support lost: [lost])")
+		if (lost)
+			leg.removed()
+			medicine_check(!patient.get_organ("l_leg") && !patient.get_organ("l_foot"), "the supporting leg and foot stump are removed during fitting")
+	foot.attack(patient, doctor)
+	if (lost)
+		medicine_check(!doctor.fitting_rewards, "the clinician earns no credit for an interrupted wooden foot fitting")
+		medicine_check(!QDELETED(foot) && doctor.r_hand == foot, "the unused wooden foot stays in hand")
+	else
+		medicine_check(stump.prosthesis && stump.prosthesis_type == "woodfoot", "an attached foot stump accepts the wooden foot")
+		medicine_check(doctor.fitting_rewards == 1 && QDELETED(foot), "the completed foot fitting consumes the item and awards credit once")
+	qdel(template)
+	qdel(leg)
+	qdel(patient)
 	qdel(doctor)
