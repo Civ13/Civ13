@@ -167,6 +167,16 @@ var/effort_runtime = FALSE
 	before = carrier.stamina_reserve_left()
 	effort_check(abs(carrier.movement_check_intent_mult() - 1 / 1.2) < 0.001 && carrier.stamina_reserve_left() == before, "Check Movement previews paid running without drawing on reserve")
 	G.stop_fireman_carry()
+	H.m_intent = "run"
+	H.set_stamina_weight("Movement", "Push")
+	H.stats["stamina"][1] = 0
+	H.stamina_reserve_spent = 8
+	var/datum/agent_identity/identity = new
+	var/start_turf = get_turf(H)
+	var/list/step_result = agent_control.agent_walk_step(identity, C, EAST, TRUE)
+	effort_check(step_result["moved"] && get_turf(H) != start_turf && H.stamina_reserve_spent == 9.5 && H.m_intent == "run", "a normal agent running step spends shared reserve and can continue")
+	agent_control.agent_walk_step(identity, C, EAST, TRUE)
+	effort_check(H.stamina_reserve_spent == 11 && H.m_intent == "walk", "the runner slows once the shared reserve cannot fund another step")
 	var/obj/screen/needs/hud = new
 	hud.parentmob = H
 	H.stamina_reserve_spent = 0

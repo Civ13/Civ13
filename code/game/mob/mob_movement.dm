@@ -917,7 +917,7 @@
 				to_chat(H, SPAN_WARNING("You're starting to tire from running so much."))
 				H.next_stamina_message = world.time + 20
 
-			if (H.getStat("stamina") <= 0 && H.m_intent == "run")
+			if (H.getStat("stamina") <= 0 && H.m_intent == "run" && !H.can_run_on_reserve())
 				to_chat(H, SPAN_WARNING("You're too tired to keep running."))
 				if (H.m_intent != "walk")
 					H.m_intent = "walk" // Incase we don't set the intent to walk somehow, force-set it here...

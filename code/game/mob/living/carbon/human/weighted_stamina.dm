@@ -83,6 +83,17 @@
 		stamina_conserve_ticks = EFFORT_RECOVERY_TICKS
 	return output
 
+/// Checks whether a runner at zero normal stamina can fund another ordinary step.
+/mob/living/human/proc/can_run_on_reserve()
+	return stamina_weight("Movement") == "Push" && can_exert("Movement", find_trait("Flat Footed") ? 2 : 1)
+
+/// Quotes the running pace without consuming either pool.
+/mob/living/human/proc/running_effort_quote(base)
+	if (stamina_weight("Movement") == "Balanced")
+		return 1
+	var/pace = quoted_stamina_effort("Movement", base)
+	return pace ? pace : 1
+
 /// Pays for a running step. Exhausted runners keep the ordinary game's running pace.
 /mob/living/human/proc/pay_running_effort(base)
 	if (stamina_weight("Movement") != "Balanced")
@@ -132,7 +143,7 @@
 		return ..()
 	if (user != src)
 		return
-	return open_tgui(user, ui_key, "panel.tmpl", "Stamina", 620, 520, list("sections" = stamina_sections()), ui, force_open, interactive_state, TRUE, TRUE)
+	return open_tgui(user, ui_key, "panel.tmpl", "Stamina", 760, 620, list("sections" = stamina_sections()), ui, force_open, interactive_state, TRUE, TRUE)
 
 /mob/living/human/ui_actions(ui_key)
 	if (ui_key == "stamina")
