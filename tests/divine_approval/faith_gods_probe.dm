@@ -88,7 +88,7 @@ var/faith_gods_runtime_error = FALSE
 	M.faith_join("Probe Faith")
 	M.complete_religion_leave()
 	faith_gods_check(M.faith_god_dormant() && M.faith_dormant_of == god, "leaving the god's faith makes the gifts dormant")
-	faith_gods_check(findtext(M.divine_problem(), "silent"), "Beseech refuses while dormant")
+	faith_gods_check(findtext(M.divine_problem("mercy"), "silent") && !findtext(M.divine_problem() || "", "silent"), "casting is refused while dormant, renouncing is not")
 	M.faith_join("Probe Faith")
 	faith_gods_check(!M.faith_god_dormant(), "rejoining wakes them")
 	M.complete_religion_leave()
@@ -106,6 +106,16 @@ var/faith_gods_runtime_error = FALSE
 	M.faith_dormant_of = god
 	var/list/D = M.region_travel_divine()
 	faith_gods_check(D && D["faith_dormant"] == god, "dormancy travels")
+	// Review fixes: a blank title restores the default; the head observation is only of that head.
+	faith_change("Probe Faith", /proc/faith_set_title, "clergy", "Seer")
+	faith_change("Probe Faith", /proc/faith_set_title, "clergy", "")
+	var/list/titled = faith_get("Probe Faith")
+	faith_gods_check(!islist(titled["titles"]) || !("clergy" in titled["titles"]), "a blank rank title restores the tradition's own")
+	faith_change("Probe Faith", /proc/faith_god_head_note, god)
+	titled = faith_get("Probe Faith")
+	faith_gods_check(titled["head_follows_of"] == titled["head"], "the head observation names its head")
+	titled["head"] = "someoneelse"
+	faith_gods_check(!faith_god_head_follows(titled, god), "a new head does not inherit the old head's observation")
 	// Letting go.
 	faith_change("Probe Faith", /proc/faith_god_set, null, "let go")
 	faith_gods_check(!faith_god_of("Probe Faith"), "a god lets a faith go")

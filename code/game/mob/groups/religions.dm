@@ -438,6 +438,7 @@
 /obj/item/weapon/book/holybook/attack_self(var/mob/living/human/user as mob)
 	if (user.religion == religion && religion != "none")
 		to_chat(user, "You stare at the glorious holy book of your religion.")
+		faith_god_show_commandments(user, religion) // faith_gods.dm
 	else if (religion != "none")
 		if (faith_barred(religion, user))
 			to_chat(user, SPAN_WARNING("The [religion] faith has cast you out."))

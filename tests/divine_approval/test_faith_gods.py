@@ -37,7 +37,7 @@ class FaithGodSources(unittest.TestCase):
         self.assertIn('H.faith_god_founded(newname)', RELIGIONS)
 
     def test_dormant_gifts_stop_prayer_and_travel(self):
-        self.assertIn('if (faith_god_dormant())', COVENANT)
+        self.assertIn('if (spell && faith_god_dormant())', COVENANT)
         self.assertIn('faith_dormant_of = null', PERMISSIONS)
         self.assertIn('D["faith_dormant"] = faith_dormant_of', TRAVEL)
         self.assertIn('faith_dormant_of = D["faith_dormant"]', TRAVEL)

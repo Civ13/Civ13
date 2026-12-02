@@ -112,7 +112,7 @@ var/global/list/faith_god_rules_cache = null
 
 // Called by faith_clean() (faith_registry.dm): copies the god fields that are well formed.
 /proc/faith_clean_god(list/F, list/clean)
-	for (var/key in list("god", "seeking", "head_follows"))
+	for (var/key in list("god", "seeking", "head_follows", "head_follows_of"))
 		if (istext(F[key]) && length(F[key]) && length(F[key]) <= 64)
 			clean[key] = F[key]
 	for (var/key in list("god_since", "checked", "grace_from"))
@@ -174,7 +174,7 @@ var/global/list/faith_god_rules_cache = null
 	for (var/mob/living/human/H in human_mob_list)
 		if (!QDELETED(H) && H.ckey == F["head"] && H.religion == F["name"])
 			return divine_book_key(H.divine_patron) == god
-	return F["head_follows"] == god
+	return F["head_follows"] == god && F["head_follows_of"] == F["head"] // the observation is only of this head
 
 // ---- Taking up and letting go ----------------------------------------------------
 
@@ -214,8 +214,10 @@ var/global/list/faith_god_rules_cache = null
 /proc/faith_god_head_note(list/F, god)
 	if (god)
 		F["head_follows"] = god
+		F["head_follows_of"] = F["head"]
 	else
 		F -= "head_follows"
+		F -= "head_follows_of"
 	return TRUE
 
 // The god that has taken up a faith, after the daily check when it is due.
@@ -338,7 +340,21 @@ var/global/list/faith_god_rules_cache = null
 		return
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("With your new rank you understand new prayers: [english_list(taught)].")))
 	log_game("[key_name(src)] was taught [english_list(taught)] by [god]'s rank policy for [rank].")
+	if (divine_invocation_names["repository"] in taught)
+		magic_grant_received() // repository.dm: skill floor and withdrawn repositories, as when taught by hand
 	divine_refresh_verbs()
+
+// Holy books of a faith a god has taken up carry the god's commandments.
+/proc/faith_god_show_commandments(mob/user, name)
+	var/god = faith_god_of(name)
+	var/list/row = god ? faith_god_rules_load()[god] : null
+	if (!islist(row) || !islist(row["commandments"]) || !row["commandments"].len)
+		return FALSE
+	var/list/lines = list()
+	for (var/line in row["commandments"])
+		lines += "<i>[html_encode(line)]</i>"
+	to_chat(user, "<div class='examine'>[jointext(lines, "<br>")]</div>")
+	return TRUE
 
 // ---- Divine Patron pages ----------------------------------------------------------
 

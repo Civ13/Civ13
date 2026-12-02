@@ -61,7 +61,7 @@
 	if (islist(titles))
 		var/list/T = list()
 		for (var/rank in faith_ranks())
-			if (istext(titles[rank]) && length(titles[rank]) <= FAITH_TITLE_MAX)
+			if (istext(titles[rank]) && length(titles[rank]) && length(titles[rank]) <= FAITH_TITLE_MAX)
 				T[rank] = titles[rank]
 		if (T.len)
 			clean["titles"] = T
@@ -574,7 +574,10 @@
 	if (!islist(titles))
 		titles = list()
 		F["titles"] = titles
-	titles[rank] = title
+	if (istext(title) && length(title))
+		titles[rank] = title
+	else
+		titles -= rank // the tradition's own title again
 	return TRUE
 
 /proc/faith_set_successor(list/F, account, name)

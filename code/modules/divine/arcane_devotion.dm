@@ -158,6 +158,8 @@ var/global/list/arcane_customs = null
 			why = "What you kept it for is gone."
 		else if (arcane_custom_missing(god))
 			why = "You no longer keep your god's custom."
+		else if (faith_god_dormant()) // faith_gods.dm
+			why = "Your god is silent since you left the faith."
 		if (why)
 			break
 		kept += ARCANE_DEVOTION_TICK
