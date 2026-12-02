@@ -294,6 +294,25 @@ static class LocalHostingTests {
         Require(RegionPlayers.DescribeFollow(sent, during, ["old"], 900, RegionPlayers.FollowState.TimedOut).Contains("Stopped following after 15 minutes."), "follow timed out");
         Require(RegionPlayers.Describe(RegionPlayers.ParseSend(0, "{\"ok\": true, \"send\": \"refused:another transfer is running\", \"rows\": []}")).Contains("Not sent: another transfer is running."), "refused send");
         // Front door and ports dialog (GroupPorts, shard_group.py ports / set-gate / set-port).
+        var pickerConfig = Path.Combine(dir, "port-picker.json");
+        File.WriteAllText(pickerConfig, """
+            {"regions":[
+              {"id":"main","name":"Main","kind":"SURFACE","port":2100},
+              {"id":"fair","name":"Fair","kind":"EVENT","port":2101},
+              {"id":"raid","name":"Raid","kind":"RAID","port":2102},
+              {"id":"tutorial","name":"Tutorial","kind":"TUTORIAL","port":2103},
+              {"id":"expedition","name":"Expedition","kind":"EXPEDITION","port":2104},
+              {"id":"ocean","name":"Ocean","kind":"OCEANIC","port":2105}
+            ]}
+            """);
+        var pickerGroup = host.Control!.Group! with { Config = pickerConfig };
+        var (gateChoices, portChoices) = GroupPorts.PickerChoices(pickerGroup);
+        Require(gateChoices.Select(choice => choice.Id).SequenceEqual(["main", "ocean"]), "ineligible front door choices");
+        Require(portChoices.Select(choice => choice.Id).SequenceEqual(["main", "fair", "raid", "tutorial", "expedition", "ocean"]),
+            "the game-port picker omitted configured regions that cannot be the front door");
+        var fairChoice = portChoices.Single(choice => choice.Id == "fair");
+        Require(fairChoice.Port == 2101 && GroupPorts.Step(host.Control!, "set-port", fairChoice.Id, 2301).ArgumentList
+            .TakeLast(4).SequenceEqual(["--region", "fair", "--port", "2301"]), "the game-port picker targeted the wrong region");
         Require(GroupPorts.Step(host.Control!, "ports").ArgumentList.SequenceEqual(new[] { "-I", "-B", shard, "--config", groupConfig, "ports" }), "ports argv");
         Require(LocalHosting.LimitOf(GroupPorts.Step(host.Control!, "ports")) == LocalHosting.RequestLimit
             && LocalHosting.LimitOf(GroupPorts.Step(host.Control!, "set-port", "moon", 1721, true)) == LocalHosting.RequestLimit

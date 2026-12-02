@@ -273,13 +273,16 @@
 
 // Hitches this vehicle behind the one ahead. Returns the line, or null with
 // tow_refusal set.
-/// Hitches a tow line to the vehicle ahead. Returns the new tow line, or null.
-/obj/structure/vehicleparts/axis/proc/hitch_tow()
+/// Hitches a tow line to the vehicle ahead, requiring expected_tug if given. Returns the line or null.
+/obj/structure/vehicleparts/axis/proc/hitch_tow(obj/structure/vehicleparts/axis/expected_tug = null)
 	if (tow_in)
 		tow_refusal = "it is already on a tow line"
 		return null
 	var/list/plan = tow_plan()
 	if (!plan)
+		return null
+	if (expected_tug && plan[1] != expected_tug)
+		tow_refusal = "the towing vehicle ahead has changed"
 		return null
 	return new /datum/vehicle_tow(plan[1], src, plan[2])
 
@@ -316,7 +319,10 @@
 		return
 	if (!R.can_use(1))
 		return
-	if (!A.hitch_tow())
+	if (QDELETED(tug))
+		to_chat(H, SPAN_WARNING("The towing vehicle is gone. Start again to make a new tow line."))
+		return
+	if (!A.hitch_tow(tug))
 		to_chat(H, SPAN_WARNING("You cannot hitch \the [A] to a tow: [A.tow_refusal]."))
 		return
 	R.use(1)

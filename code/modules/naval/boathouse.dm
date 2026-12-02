@@ -362,6 +362,51 @@
 
 // ---- Players ----
 
+// Use a deck tile for modular craft, whose control axis is not the hull sprite.
+/// Returns a preview sprite for the boat, including when its frames are in storage.
+/proc/boathouse_boat_preview(atom/movable/boat)
+	if (!istype(boat, /obj/structure/vehicleparts/axis))
+		return boat
+	var/obj/structure/vehicleparts/axis/A = boat
+	for (var/obj/structure/vehicleparts/frame/ship/F in A.components)
+		if (!QDELETED(F))
+			return F
+	return /obj/structure/vehicleparts/frame/ship
+
+/// Makes picker rows for the boats in the slip or the stored records.
+/// Numbered labels also keep identical names distinct in the classic fallback.
+/obj/structure/boathouse/proc/boat_picker_rows(list/boats, retrieving = FALSE)
+	. = list()
+	for (var/i in 1 to boats.len)
+		var/atom/movable/entry = boats[i]
+		var/atom/movable/boat = entry
+		var/label
+		var/list/details = list()
+		if (retrieving)
+			var/obj/structure/boathouse_stored/B = entry
+			boat = B.boat()
+			label = B.boat_name
+			var/atom/holder = boat?.loc
+			if (istype(holder, /obj/structure/vehicleparts/frame))
+				holder = holder.loc
+			var/obj/structure/boathouse_stored_tile/S = holder
+			if (istype(S) && S.loc == B)
+				details += "Returns to slip tile [x + S.off_x], [y + S.off_y]"
+			else
+				details += "Stored in this boathouse"
+		else
+			label = boathouse_boat_name(boat)
+			var/turf/T = get_turf(boat)
+			if (T)
+				details += "Slip tile [T.x], [T.y]"
+		var/description = null
+		if (istype(boat, /obj/structure/vehicleparts/axis/ship/submarine))
+			description = "A submarine kept with its fittings and cargo."
+		else if (istype(boat, /obj/structure/vehicleparts/axis))
+			description = "A modular boat kept with its fittings and cargo."
+		. += list(picker_option("[i]. [label]", description, boathouse_boat_preview(boat), details, null, entry))
+
+
 /obj/structure/boathouse/examine(mob/user, distance)
 	..()
 	var/list/names = stored_names()
@@ -409,16 +454,9 @@
 			return
 		var/atom/movable/boat = boats[1]
 		if (boats.len > 1)
-			var/list/picks = list()
-			for (var/atom/movable/M in boats)
-				var/label = boathouse_boat_name(M)
-				while (picks[label])
-					label += " "
-				picks[label] = M
-			var/pick = WWinput(H, "Choose the boat to put away.", name, "Cancel", picks + list("Cancel"))
-			boat = picks[pick]
-			if (!boat)
-				return
+			boat = pick_option(H, "Choose the boat to put away.", "[name]: Put away", boat_picker_rows(boats))
+		if (QDELETED(src) || !boat || QDELETED(boat) || busy || !Adjacent(H) || !(boat in boats_in_slip()))
+			return
 		var/why = store_problem(boat, H)
 		if (why)
 			to_chat(H, SPAN_WARNING(why))
@@ -440,14 +478,9 @@
 		return
 	var/obj/structure/boathouse_stored/B = stored[1]
 	if (stored.len > 1)
-		var/list/picks = list()
-		for (var/i in 1 to stored.len)
-			var/obj/structure/boathouse_stored/S = stored[i]
-			picks["[i]. [S.boat_name]"] = S
-		var/pick = WWinput(H, "Choose the boat to put back in the water.", name, "Cancel", picks + list("Cancel"))
-		B = picks[pick]
-		if (!B)
-			return
+		B = pick_option(H, "Choose the boat to put back in the water.", "[name]: Take out", boat_picker_rows(stored, TRUE))
+	if (QDELETED(src) || !B || QDELETED(B) || B.loc != src || busy || !Adjacent(H))
+		return
 	var/obj/structure/vehicleparts/axis/key_axis = B.boat()
 	if (istype(key_axis) && !key_axis.key_access(H))
 		to_chat(H, SPAN_WARNING("You need the key for [B.boat_name] to take it out."))

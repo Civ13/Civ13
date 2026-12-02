@@ -218,14 +218,21 @@
 			"<span class='notice'>The sounds of \the [src.name] were gone.</span>")
 		icon_state = "loom"
 		qdel(current_material)
-		var/obj/item/stack/this_production = new current_work.type(null, current_work.amount, FALSE) //deleting and creating for sterilization effect (we need really new object)
-		current_user.put_in_active_hand(this_production)
-		qdel(current_work)
+		var/cloth_amount = current_work.amount
 		if (current_user.give_exp(list("crafting","dexterity"), list(67,33), work_time_amount) == -2)
-			var/newamount = clamp(ceil(this_production.amount/2+rand(1,ceil(this_production.amount/2))),ceil(this_production.amount/2),this_production.amount)
-			if (newamount < this_production.amount)
-				to_chat(current_user, "<span class='bad'>You produced [this_production.amount - newamount] less [this_production.name].</span>")
-				this_production.amount = newamount
+			var/reduced_amount = clamp(ceil(cloth_amount/2+rand(1,ceil(cloth_amount/2))),ceil(cloth_amount/2),cloth_amount)
+			if (reduced_amount < cloth_amount)
+				to_chat(current_user, "<span class='bad'>You produced [cloth_amount - reduced_amount] less [current_work.name].</span>")
+				cloth_amount = reduced_amount
+		var/turf/output_site = get_turf(current_user)
+		var/stack_limit = current_work.max_amount
+		// Keep the original yield, but publish only stacks that fit the cloth limit.
+		for (var/remaining = cloth_amount; remaining > 0; remaining -= stack_limit)
+			var/obj/item/stack/product = new current_work.type(output_site, min(remaining, stack_limit), FALSE)
+			product.update_icon()
+			if (remaining == cloth_amount)
+				current_user.put_in_active_hand(product)
+		qdel(current_work)
 		current_user.adjust_mood(-(work_time_amount*MOOD_LOSS_PER_DECISECOND_OF_MENTAL_WORK*0.67), "hard work")
 		current_user.adjust_mood(-(work_time_amount*MOOD_LOSS_PER_DECISECOND_OF_PHYSICAL_WORK*0.33), "hard work")
 		current_user.stats["stamina"][1] -= work_time_amount*STAMINA_LOSS_BASE_PER_DECISECOND_SDS_OF_WORK*0.33

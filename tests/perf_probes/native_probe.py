@@ -139,6 +139,15 @@ def main():
             dest = output / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / path, dest)
+        run_daemon(args, output)
+    finally:
+        for path in created:
+            if path.exists():
+                path.unlink()
+
+
+def run_daemon(args, output):
+    try:
         params = f"skip_persistence=1&window_ds={args.window_ds}"
         command = [str(args.byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-ip", "127.0.0.1",
                    "-params", params, "-log", "startup.log"]
@@ -173,10 +182,11 @@ def main():
         write_summary(output, summary)
         if not summary["passed"]:
             raise SystemExit(1)
-    finally:
-        for path in created:
-            if path.exists():
-                path.unlink()
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        reason = f"Invalid JSON in result.json: {error}"
+        write_summary(output, {"probe": args.probe, "passed": False, "failure": reason,
+                               "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode})
+        raise SystemExit(reason)
 
 
 if __name__ == "__main__":

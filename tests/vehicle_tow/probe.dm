@@ -146,6 +146,36 @@ var/naval_runtime_error = FALSE
 	qdel(towed)
 	naval_check(!tug.tow_out && QDELETED(line), "a towed car that is destroyed lets the tug go")
 
+/proc/tow_click_frame(turf/T)
+	var/obj/structure/vehicleparts/frame/F = new(T)
+	var/obj/structure/vehicleparts/axis/A = new(F)
+	A.dir = SOUTH
+	A.components = list(F)
+	F.axis = A
+	return F
+
+/proc/tow_click_checks()
+	var/obj/structure/vehicleparts/frame/original = tow_click_frame(locate(8, 38, 1))
+	var/obj/structure/vehicleparts/frame/replacement = tow_click_frame(locate(10, 38, 1))
+	var/obj/structure/vehicleparts/frame/target = tow_click_frame(locate(8, 40, 1))
+	var/mob/living/human/naval_probe/worker = new(locate(7, 40, 1))
+	var/obj/item/stack/material/rope/rope = new(worker, 3)
+	worker.hand = TRUE
+	worker.l_hand = rope
+	var/list/plan = target.axis.tow_plan()
+	naval_check(plan && plan[1] == original.axis, "the rope action starts with the original tug in reach")
+	spawn(20)
+		if (!worker.may_do_after)
+			original.forceMove(locate(6, 38, 1))
+			replacement.forceMove(locate(8, 38, 1))
+	target.attackby(rope, worker)
+	naval_check(replacement.loc == locate(8, 38, 1) && !target.axis.tow_in && !replacement.axis.tow_out && rope.amount == 3, "the timed rope action leaves the replacement tug free and keeps the rope")
+	if (target.axis.tow_in)
+		target.axis.tow_in.part()
+	var/remaining = rope.amount
+	target.attackby(rope, worker)
+	naval_check(target.axis.tow_in?.tug == replacement.axis && rope.amount == remaining - 1, "starting again lets the worker deliberately hitch the replacement tug")
+
 // A truck tows a light plane on the ground (out of a hangar, along a taxiway),
 // but never one in the air, and a towed plane cannot take off.
 /proc/tow_plane_checks()
@@ -178,6 +208,7 @@ var/naval_runtime_error = FALSE
 /proc/naval_run()
 	try
 		naval_checks()
+		tow_click_checks()
 		tow_plane_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
