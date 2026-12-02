@@ -130,6 +130,97 @@ var/event_regions_probe_checks = 0
 	var/list/reply = answer.Run(list("token" = "x", "mode" = "spot", "ckeys" = "\[\"alice\"]"))
 	event_regions_probe_assert(reply["ok"] == 0, "no_group_no_answer")
 
+	probe_event_trip_origins()
+
+/datum/event_trip_client
+	var/key = "Elm"
+	var/ckey = "elm"
+	var/slot = 1
+	var/mob/mob
+	var/linked_to
+	proc/owner_key()
+		return owner_key_for(ckey, slot)
+	proc/link_to(region)
+		linked_to = region
+
+// Only client I/O and the transport are substituted. Both worlds' ordinary
+// message handlers consume the fields produced by their peers' send loops.
+/proc/probe_event_deliver(destination, action, list/fields)
+	fields["token"] = region_event.token
+	var/home = shard_group.region
+	var/kind = shard_group.kind
+	shard_group.region = destination
+	shard_group.kind = shard_group.peers[destination]["kind"]
+	var/datum/world_topic/handler = action == "event_arrive" ? new /datum/world_topic/event_arrive : new /datum/world_topic/event_return
+	var/list/result = handler.Run(fields)
+	shard_group.region = home
+	shard_group.kind = kind
+	return result["ok"]
+
+/proc/probe_event_trip_origins()
+	shard_group.enabled = TRUE
+	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
+	text2file("disposable-event-fixture", "config/event-token.txt")
+	event_regions_probe_assert(region_event.configure(), "event_configured")
+	var/datum/event_trip_client/C = new
+	for(var/slot in 1 to 2)
+		shard_group.region = "land"
+		shard_group.kind = "LAND"
+		C.slot = slot
+		var/mob/living/human/H = event_regions_probe_actor(7, 7, C.owner_key())
+		var/mob/living/human/other = event_regions_probe_actor(8, 8, owner_key_for(C.ckey, 3 - slot))
+		var/obj/structure/event_stash/neighbor = event_stash_character(other, other.persistence_owner_ckey, "fair", "spot")
+		C.mob = H
+		probe_region_event_send(null, list(C), "fair", "spot")
+		var/obj/structure/event_stash/chosen = event_stash_of(H.persistence_owner_ckey)
+		event_regions_probe_assert(C.linked_to == "fair" && chosen?.body() == H && neighbor?.body() == other, "slot_[slot]_sent")
+		shard_group.region = "fair"
+		shard_group.kind = "EVENT"
+		C.slot = 3 - slot // The fresh event character can use a different slot.
+		region_event = new // Reload the arrival file as an event world would after restart.
+		event_regions_probe_assert(region_event.configure() && region_event.origin_of(C.ckey) == "land", "slot_[slot]_route_reloaded")
+		probe_region_event_send_home(null, list(C), "bed")
+		event_regions_probe_assert(C.linked_to == "land" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
+		event_regions_probe_assert(chosen.body() == H && neighbor.body() == other, "slot_[slot]_bodies_preserved")
+		chosen.release("spot")
+		neighbor.release("spot")
+
+	// Old arrival files contain only a home region. Both old and new event
+	// clients may still go there; an account alone cannot pick a home body.
+	var/obj/structure/event_stash/first = event_stash_character(event_regions_probe_actor(7, 7, "elm"), "elm", "fair", "spot")
+	var/obj/structure/event_stash/second = event_stash_character(event_regions_probe_actor(8, 8, "@2elm"), "@2elm", "fair", "spot")
+	region_event.origins = list("elm" = "land")
+	region_event.save_origins()
+	region_event = new
+	event_regions_probe_assert(region_event.configure() && region_event.origin_of("elm") == "land", "legacy_home_reloaded")
+	C.linked_to = null
+	probe_region_event_send_home(null, list(C), "bed")
+	event_regions_probe_assert(C.linked_to == "land" && first.return_mode == "spot" && second.return_mode == "spot", "legacy_home_keeps_departure_choices")
+	// A previous-version event sends just ckeys. A late note from another event
+	// also leaves the active trip alone.
+	for(var/event_id in list(null, "other_fair"))
+		probe_event_deliver("land", "event_return", list("event" = event_id, "mode" = "bed", "ckeys" = json_encode(list("elm"))))
+		event_regions_probe_assert(first.return_mode == "spot" && second.return_mode == "spot", "unrelated_note_preserves_both_slots")
+
+	// A legacy arrival or a spectator trip following a known slot must replace
+	// that older slot record, even though both trips have the same home.
+	for(var/legacy in list(TRUE, FALSE))
+		region_event.origins["elm"] = list("home" = "land", "slot" = 2)
+		if(legacy)
+			probe_event_deliver("fair", "event_arrive", list("origin" = "land", "ckeys" = json_encode(list("elm"))))
+		else
+			shard_group.region = "land"
+			shard_group.kind = "LAND"
+			C.mob = null
+			probe_region_event_send(null, list(C), "fair", "spot")
+		shard_group.region = "fair"
+		shard_group.kind = "EVENT"
+		region_event = new
+		event_regions_probe_assert(region_event.configure() && region_event.origin_of("elm") == "land", "unknown_slot_keeps_home")
+		C.linked_to = null
+		probe_region_event_send_home(null, list(C), "bed")
+		event_regions_probe_assert(C.linked_to == "land" && first.return_mode == "spot" && second.return_mode == "spot", "unknown_slot_cannot_reuse_previous_trip")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

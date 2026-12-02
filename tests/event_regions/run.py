@@ -37,6 +37,18 @@ def isolate(stage):
              if not re.match(r'#include "maps[\\/].*\.dmm"', line)]
     lines.append('#include "tests\\event_regions\\probe.dm"')
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    # Drive both admin send loops with headless clients and in-process peer delivery.
+    event = stage / 'code/modules/persistence/region_event.dm'
+    source = event.read_text(encoding='utf-8')
+    for name in ('region_event_send', 'region_event_send_home'):
+        start = source.index(f'/proc/{name}(')
+        end = source.index('\n\n', start)
+        sender = source[start:end].replace(f'/proc/{name}(', f'/proc/probe_{name}(')
+        sender = sender.replace('var/client/C in ', 'var/datum/event_trip_client/C in ')
+        sender = sender.replace('region_event.tell(', 'probe_event_deliver(')
+        sender = sender.replace('region_event_link(C, ', 'C.link_to(')
+        source = source[:end] + '\n\n' + sender + source[end:]
+    event.write_text(source, encoding='utf-8')
 
 
 def main():
