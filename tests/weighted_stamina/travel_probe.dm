@@ -107,15 +107,16 @@ var/stamina_travel_runtime_error = FALSE
 	H.set_stamina_weight("Footwork", "Push")
 	H.stamina_reserve_spent = 9.5
 	H.stamina_conserve_ticks = 2
+	agent.refuse_escrow = TRUE
 	var/reply = gate.depart(H)
 	stamina_travel_check(reply != "departed" && !agent.escrows && H.loc == source && stamina_travel_matches(H), "older destination refuses before escrow and leaves the traveller intact")
+	var/attempts_before_retry = agent.escrows
 	source_group.peer_reply = receiver.describe()
-	agent.refuse_escrow = TRUE
 	reply = gate.depart(H)
-	stamina_travel_check(reply != "departed" && agent.escrows == 1 && !agent.cargo && H.loc == source && stamina_travel_matches(H), "failed escrow restores the traveller without refilling reserve")
+	stamina_travel_check(reply != "departed" && agent.escrows == attempts_before_retry + 1 && !agent.cargo && H.loc == source && stamina_travel_matches(H), "failed escrow restores the traveller without refilling reserve")
 	agent.refuse_escrow = FALSE
 	reply = gate.depart(H)
-	stamina_travel_check(reply == "departed" && agent.escrows == 2 && length(agent.cargo) == 1 && QDELETED(H), "retry escrows one character and removes the sender")
+	stamina_travel_check(reply == "departed" && agent.escrows == attempts_before_retry + 2 && length(agent.cargo) == 1 && QDELETED(H), "retry escrows one character and removes the sender")
 	shard_group.region = "coast"
 	gate.forceMove(destination)
 	gate.destination = "gaia"
@@ -134,7 +135,7 @@ var/stamina_travel_runtime_error = FALSE
 	old.stamina_reserve_spent = 12
 	old.stamina_conserve_ticks = 3
 	P = region_travel_decode(old.region_travel_payload(list()))
-	stamina_travel_check(P && P["stamina_effort"]["reserve_spent"] == 12 && P["stamina_effort"]["conserve_ticks"] == 3 && !length(P["stamina_effort"]["weights"]), "switching every row to Balanced still carries outstanding debt and recovery")
+	stamina_travel_check(P && islist(P["stamina_effort"]) && P["stamina_effort"]["reserve_spent"] == 12 && P["stamina_effort"]["conserve_ticks"] == 3 && !length(P["stamina_effort"]["weights"]), "switching every row to Balanced still carries outstanding debt and recovery")
 	for (var/activity in list("Work", "Movement", "Power", "Footwork"))
 		old.set_stamina_weight(activity, "Push")
 	P = region_travel_decode(old.region_travel_payload(list()))
