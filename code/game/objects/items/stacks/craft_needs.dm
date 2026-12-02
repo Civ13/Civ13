@@ -183,7 +183,7 @@ var/global/list/craft_need_input_names = list(
 // Take the second materials. Call only right after craft_needs_refusal()
 // returned null, with no wait in between.
 /// Consumes the supplies required by R's needs from H.
-/proc/craft_needs_pay(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null)
+/proc/craft_needs_pay(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null, list/paid_materials = null)
 	for (var/list/line in craft_need_lines(H, R, quantity, paying))
 		if (line["kind"] == "water")
 			var/obj/item/weapon/reagent_containers/C = line["item"]
@@ -194,9 +194,13 @@ var/global/list/craft_need_input_names = list(
 			continue
 		var/obj/item/stack/S = line["item"]
 		if (istype(S))
-			S.use(line["amount"])
+			var/stack_type = S.type
+			if (S.use(line["amount"]) && paid_materials)
+				paid_materials["[stack_type]"] += line["amount"]
 		else if (islist(line["item"]))
 			for (var/obj/item/I in line["item"])
+				if (paid_materials)
+					paid_materials["[I.type]"]++
 				if (I.loc == H)
 					H.drop_from_inventory(I)
 				qdel(I)

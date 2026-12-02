@@ -62,6 +62,13 @@
     {
       "ancestors": [
         "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
+        "if (use(required, (joinery || carving) ? null : H))"
+      ],
+      "statement": "var/list/wall_materials = wall_build_material ? list(\"[wall_build_material]\" = required) : null"
+    },
+    {
+      "ancestors": [
+        "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
         "if (use(required, (joinery || carving) ? null : H))",
         "else if (istype(O, /obj/structure/research_bench))",
         "if (owner_faction)",

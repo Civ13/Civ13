@@ -239,10 +239,8 @@
 	if (!wall_foundation_tile_free(user, /obj/covers/dirt_wall/blocks/incomplete))
 		return
 	to_chat(user, SPAN_NOTICE("You start building the dirt blocks wall..."))
-	if (do_after(user, 25, src) && wall_foundation_tile_free(user, /obj/covers/dirt_wall/blocks/incomplete))
+	if (do_after(user, 25, src) && wall_foundation_tile_free(user, /obj/covers/dirt_wall/blocks/incomplete) && wall_lay_foundation(src, user, /obj/covers/dirt_wall/blocks/incomplete))
 		to_chat(user, SPAN_NOTICE("You finish the placement of the dirt blocks wall foundation."))
-		new /obj/covers/dirt_wall/blocks/incomplete(user.loc)
-		qdel(src)
 		return
 
 /obj/structure/window/barrier/sandbag

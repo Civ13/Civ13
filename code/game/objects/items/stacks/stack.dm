@@ -1848,9 +1848,13 @@
 	// Structural floors on open air need a supported ceiling below. Recheck
 	// after the action wait and before material consumption.
 	var/building_floor_recipe = FALSE
+	var/wall_build_material
 	if (ispath(recipe.result_type, /obj/covers))
-		var/obj/covers/floor_type = recipe.result_type
-		building_floor_recipe = !initial(floor_type.wall) && initial(floor_type.layer) < 2.1
+		var/obj/covers/cover_type = recipe.result_type
+		if (initial(cover_type.wall))
+			wall_build_material = type
+		else
+			building_floor_recipe = initial(cover_type.layer) < 2.1
 	// Anything else is built where the builder stands now.
 	if (!stairs_down && !ship_craft)
 		build_loc = user.loc
@@ -1943,7 +1947,8 @@
 			// No wait between revalidation and commit. Clear the actual equipment slot.
 			H.remove_from_mob(crafting_handle)
 			qdel(crafting_handle)
-		craft_needs_pay(H, recipe, quantity, src)
+		var/list/wall_materials = wall_build_material ? list("[wall_build_material]" = required) : null
+		craft_needs_pay(H, recipe, quantity, src, wall_materials)
 		// Trial and error: an early attempt at an unknown subject can fail (subject_prototypes.dm).
 		if (trial_craft_ruined(user, "[recipe.result_type]"))
 			return
@@ -1970,6 +1975,10 @@
 				floor.afloat = subfloor.afloat
 			if (!subfloor || !floor.replace_subfloor(subfloor))
 				floor.building_finish_floor()
+
+		if (wall_materials)
+			var/obj/covers/W = O
+			W.wall_build_materials = wall_materials
 
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)
