@@ -57,13 +57,13 @@
 	update_icon()
 	return take
 
-// The cars within reach that carry bulk, each once, by its load section.
-/// Returns the list of bulk stores of platforms within reach that can take bulk goods from this stage.
+// The standing cars within reach that carry bulk, each once, by its load section.
+/// Returns the bulk stores of stopped platforms within reach of this stage.
 /obj/structure/rail_depot/loading_stage/proc/takers()
 	var/list/found = list()
 	for (var/obj/structure/trains/platform/P in range(reach, src))
 		var/obj/structure/trains/platform/S = P.bulk_store()
-		if (S)
+		if (S && !S.train_rolling())
 			found |= S
 	return found
 
@@ -156,7 +156,7 @@
 		playsound(loc, 'sound/effects/shovelling.ogg', 100, TRUE)
 		user.visible_message("[user] loads the wagons from \the [src].", "[gave] units rumble down the chute. [bulk_amount ? "[bulk_amount] stay on the stage." : "The stage is bare."]")
 	else
-		to_chat(user, "The wagons here are full, or loaded with something else.")
+		to_chat(user, "No stopped wagon or hopper within reach can take this load.")
 
 /////////////////////////////////////////////////////////////////////////////
 // Goods crane
