@@ -111,5 +111,17 @@ var/tame_runtime_error = FALSE
 	C.wild = FALSE
 	C.attackby(L, H)
 	tame_check(L.onedefined, "a tame cow takes the leash")
+	C.attackby(L, H)
+	tame_check(C.following_mob != C && L && !isDeleted(L) && L.S1 == C, "clicking the first cow twice keeps the free end of the leash")
+	var/mob/living/simple_animal/cattle/cow/second = new(locate(21, 20, 1))
+	if (L && !isDeleted(L))
+		second.attackby(L, H)
+	tame_check(second.following_mob == C && (!L || isDeleted(L)), "the other cow can take the free end after a repeated click")
+	var/mob/living/simple_animal/hostile/human/kenobi/K = new(locate(21, 21, 1))
+	var/obj/item/weapon/leash/spare = new(H)
+	K.attackby(spare, H)
+	K.attackby(spare, H)
+	tame_check(!K.following_mob && spare && !isDeleted(spare) && spare.S1 == K, "Kenobi's separate handler also keeps the free end")
+
 	tame_check(domestication_refused(new /obj/item/weapon/shears) && domestication_refused(new /obj/item/weapon/reagent_containers/glass/bucket), "shears and milk pails are refused")
 	tame_check(!domestication_refused(new /obj/item/weapon/reagent_containers/food/snacks/grown/wheat), "food is not refused")
