@@ -340,6 +340,45 @@
 			return S.use(cost)
 	return FALSE
 
+// The same limits the size prompt clamps to in attack_self(), and the fuels each type burns.
+/// Returns list(smallest cc, largest cc, fuel text) for the engine type path the engine maker builds.
+/proc/enginemaker_facts(path)
+	switch (path)
+		if (/obj/structure/engine/internal/hotbulb)
+			return list(200, 45000, "Any liquid fuel")
+		if (/obj/structure/engine/internal/turbine)
+			return list(250, 18000, "Any liquid fuel")
+		if (/obj/structure/engine/internal/gasoline/twostroke)
+			return list(49, 1000, "Gasoline")
+		if (/obj/structure/engine/internal/gasoline)
+			return list(80, 30000, "Gasoline")
+		if (/obj/structure/engine/internal/gasoline/efficient)
+			return list(100, 30000, "Gasoline")
+		if (/obj/structure/engine/internal/gasoline/ethanol)
+			return list(80, 30000, "Gasoline or ethanol")
+		if (/obj/structure/engine/internal/diesel)
+			return list(300, 45000, "Diesel")
+		if (/obj/structure/engine/internal/diesel/biodiesel)
+			return list(300, 45000, "Diesel or biodiesel")
+		if (/obj/structure/engine/internal/hesselman)
+			return list(200, 55000, "Diesel, biodiesel or gasoline")
+	return list(0, 0, "")
+
+// label is the engine maker's own choice text, "Name (N sheets per 1000 cc)", and stays the answer.
+/// Returns the picker row for building engine type path with steel sheets of steel in hand.
+/proc/enginemaker_row(label, path, steel)
+	var/bracket = findtext(label, " (")
+	var/per_litre = text2num(copytext(label, bracket + 2))
+	var/list/facts = enginemaker_facts(path)
+	var/smallest_cost = -round(-(facts[1] / 1000 * per_litre))
+	var/list/details = list("Runs on: [facts[3]]", "[per_litre] steel per 1000 cc", "[facts[1]] to [facts[2]] cc")
+	var/refusal = null
+	if (steel < smallest_cost)
+		refusal = "The smallest needs [smallest_cost] steel; you hold [steel]."
+	else
+		details += "Up to [min(facts[2], Floor(steel / per_litre * 1000))] cc with your steel"
+	return picker_option(copytext(label, 1, bracket), null, path, details, refusal, label)
+
 /obj/item/weapon/enginemaker/attack_self(mob/living/human/H)
 	if (!istype(H.l_hand, /obj/item/stack/material/steel) && !istype(H.r_hand, /obj/item/stack/material/steel))
 		to_chat(H, "<span class = 'warning'>You need to have a steel stack in one of your hands in order to make this.</span>")
@@ -354,7 +393,7 @@
 		if (steelamt == 0)
 			return
 
-		var/list/display = list()
+		var/list/rows = list()
 		var/list/offered = list(
 			"Turbine Engine (73 sheets per 1000 cc)" = /obj/structure/engine/internal/turbine,
 			"Hot Bulb Engine (33 sheets per 1000 cc)" = /obj/structure/engine/internal/hotbulb,
@@ -368,10 +407,9 @@
 		// Later engines wait for their era (engine_age_allowed).
 		for (var/label in offered)
 			if (engine_age_allowed(offered[label]))
-				display += label
-		display += "Cancel"
-		var/choice = WWinput(H, "What engine do you want to make?", "Engines", "Cancel", display)
-		if (choice == "Cancel")
+				rows += list(enginemaker_row(label, offered[label], steelamt))
+		var/choice = pick_option(H, "What engine do you want to make? You choose its size next; a bigger engine costs more steel and gives more power.", "Engines", rows)
+		if (!choice)
 			return
 		else if (choice == "Hot Bulb Engine (33 sheets per 1000 cc)")
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 200, maximum 45000)", null, null, "num", null, FALSE)
