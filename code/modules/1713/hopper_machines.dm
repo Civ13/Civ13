@@ -195,11 +195,22 @@
 			update_icon()
 		return
 	var/loaded = 0
-	if (istype(I, /obj/item/weapon/storage))
-		for (var/obj/item/C in I)
-			if (feed_kind(C) && hopper_count() < capacity)
-				var/obj/item/weapon/storage/bag = I
-				bag.remove_from_storage(C, src)
+	var/obj/item/weapon/storage/bag = I
+	if (istype(bag))
+		for (var/obj/item/C in bag)
+			var/room = capacity - hopper_count()
+			if (room <= 0)
+				break
+			if (!feed_kind(C))
+				continue
+			var/obj/item/stack/S = C
+			if (istype(S) && S.amount > room)
+				// Debit the part that fits while the rest is still in the bag.
+				if (S.extraction_surface_source || !persistence_movement_allowed(S, src))
+					continue
+				loaded += load_item(S, H)
+				S.update_slot_count()
+			else if (bag.remove_from_storage(C, src) && C.loc == src)
 				loaded += load_item(C, H)
 	else if (feed_kind(I))
 		loaded = load_item(I, H)
@@ -231,6 +242,10 @@
 	for (var/kind in hopper)
 		return_feed(kind, hopper[kind], T)
 	hopper.Cut()
+	// Older hoppers may contain loose stacks left behind by partial bag loads.
+	for (var/obj/item/stack/S in contents)
+		if (feed_kind(S))
+			S.forceMove(T)
 
 // TRUE while the machine still has work: then it stays on the object loop.
 /// Performs one work step of the hopper. Returns TRUE while there is more work to do.
