@@ -64,3 +64,22 @@ var/hw_runtime_error = FALSE
 	dressed.handle_excrement()
 	hw_check(dressed.bladder < 550 && dressed.w_uniform.piss_overlay && dressed.hygiene == 125, "a bladder accident still wets clothing and costs hygiene")
 	hw_check(!(locate(/obj/effect/decal/cleanable/urine) in ground), "a clothed accident does not move the stain to the ground")
+
+	// Same contract for defecation.
+	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/old in ground)
+		qdel(old)
+	var/mob/living/human/hw_tester/shitter = new(ground)
+	shitter.stat = CONSCIOUS
+	shitter.w_uniform = new /obj/item/clothing/under(shitter)
+	shitter.hygiene = 150
+	shitter.bowels = 150
+	shitter.emote("poop")
+	sleep(2)
+	hw_check((locate(/obj/item/weapon/reagent_containers/food/snacks/poo) in ground) && shitter.bowels < 150, "the poop emote relieves a clothed character onto the ground")
+	hw_check(!shitter.w_uniform.shit_overlay, "the poop emote does not soil the uniform")
+	shitter.bowels = 150
+	shitter.hygiene = 150
+	if (!shitter.reagents)
+		shitter.create_reagents(100)
+	shitter.handle_shit()
+	hw_check(shitter.w_uniform.shit_overlay && shitter.hygiene < 150, "a bowel accident still soils clothing")

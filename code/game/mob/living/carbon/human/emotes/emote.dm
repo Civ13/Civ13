@@ -798,7 +798,7 @@ var/list/vocal_emotes = list(
 				handle_piss(TRUE)
 
 			if ("poop")
-				handle_shit()
+				handle_shit(TRUE)
 
 			if ("help")
 				to_chat(src, {"blink, blink_r, blush, bow-(none)/mob, burp, choke, chuckle, clap, collapse, cough,)

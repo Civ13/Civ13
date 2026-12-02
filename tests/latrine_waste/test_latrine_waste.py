@@ -30,7 +30,7 @@ class LatrineWasteTest(unittest.TestCase):
         self.assertIn("/obj/structure/toilet/outhouse/is_plumbed()\n\treturn FALSE", closet)
 
     def test_using_a_pit_fills_it(self):
-        shit = proc(POO, "/mob/living/human/proc/handle_shit()")
+        shit = proc(POO, "/mob/living/human/proc/handle_shit(")
         self.assertIn("T.flush_waste(V)", shit)
         self.assertIn("var/obj/structure/toilet/pit = in_outhouse ? loc : T", shit)
         self.assertIn("pit.take_night_soil(V)", shit)
