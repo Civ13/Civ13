@@ -76,6 +76,7 @@ function startGesture(windowId: string, event: ReactPointerEvent<HTMLElement>, e
   const apply = () => {
     frame = 0;
     if (!base || !latest || cancelled || gesture !== newestGesture[property] || !handle.isConnected) return;
+    if ((window.devicePixelRatio || 1) !== ratio) return;
     const dx = (latest.x - start.x) * ratio, dy = (latest.y - start.y) * ratio;
     if (!edge) winset(windowId, { pos: `${Math.round(base.x + dx)},${Math.round(base.y + dy)}` });
     else winset(windowId, { size: `${Math.max(MIN_WIDTH, Math.round(base.x + dx * edge.x))}x${Math.max(MIN_HEIGHT, Math.round(base.y + dy * edge.y))}` });

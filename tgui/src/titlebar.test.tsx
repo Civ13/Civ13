@@ -113,6 +113,25 @@ describe('window title bar', () => {
     }
   });
 
+  it('drops a pending position write if the native display scale changes after release', async () => {
+    const urls = capture();
+    render(<TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} />);
+    const handle = screen.getByRole('heading').parentElement!;
+    const pointer = { button: 0, pointerId: 1, isPrimary: true, screenX: 50, screenY: 40 };
+    try {
+      vi.stubGlobal('devicePixelRatio', 1);
+      fireEvent.pointerDown(handle, pointer);
+      fireEvent.pointerUp(handle, { ...pointer, screenX: 70 });
+      vi.stubGlobal('devicePixelRatio', 2);
+      const reply = urls[0].searchParams.get('callback')!;
+      (window as unknown as Record<string, (props: unknown) => void>)[reply]({ pos: { x: 300, y: 200 } });
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      expect(urls.map(url => url.host)).toEqual(['winget']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('completes a released drag while a resize is waiting for its own reply', async () => {
     const urls = capture();
     const view = render(<><TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} /><ResizeHandles windowId="w1" /></>);
