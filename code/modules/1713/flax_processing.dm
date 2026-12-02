@@ -107,14 +107,34 @@
 /obj/structure/flax_comb
 	name = "flax comb"
 	desc = "A wooden comb for separating rotted flax. Load up to ten portions, then use by hand to separate straw, tow and textile lint. Drag it onto yourself to recover an unfinished batch."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "drying_rack_empty"
+	icon = 'icons/obj/rope_tools.dmi'
+	icon_state = "flax_comb"
 	anchored = TRUE
 	density = TRUE
 	var/tmp/combing = FALSE
 
 /obj/structure/flax_comb/persistence_runtime_var(key)
 	return key == "combing" || ..()
+
+/obj/structure/flax_comb/update_icon()
+	icon = initial(icon)
+	var/obj/item/flax_work/B = locate() in contents
+	if (!B || QDELETED(B))
+		icon_state = "flax_comb"
+	else
+		icon_state = combing ? "flax_comb_use" : "flax_comb_loaded"
+
+/obj/structure/flax_comb/after_load()
+	..()
+	update_icon()
+
+/obj/structure/flax_comb/Entered(atom/movable/AM, atom/old_loc, special_event)
+	..()
+	update_icon()
+
+/obj/structure/flax_comb/Exited(atom/movable/AM, atom/new_loc)
+	..()
+	update_icon()
 
 /obj/structure/flax_comb/attackby(obj/item/W, mob/user)
 	if (combing || !W || !flax_worker_can_reach(user, src) || W.loc != user || contents.len)
@@ -132,6 +152,7 @@
 			return
 		var/obj/item/flax_work/B = new(src)
 		B.units = count
+		update_icon()
 		return
 	return ..()
 
@@ -144,11 +165,14 @@
 	if (combing || !B || !flax_worker_can_reach(user, src))
 		return FALSE
 	combing = TRUE
+	update_icon()
 	if (!user.flax_processing_wait(100, src) || !flax_worker_can_reach(user, src) || !B || B.loc != src)
 		combing = FALSE
+		update_icon()
 		return FALSE
 	var/completed = finish_stage(B)
 	combing = FALSE
+	update_icon()
 	return completed
 
 /// Finishes the current processing stage of flax B and drops its products. Returns TRUE on success.
