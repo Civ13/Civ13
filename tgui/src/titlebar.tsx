@@ -54,38 +54,75 @@ export function useNativeTitleBar(windowId: string | undefined, own: boolean) {
 }
 
 type Edge = { x: number; y: number };
+const newestGesture = { pos: 0, size: 0 };
 // Moves (edge null) or resizes the window while the pointer is held. Screen
 // coordinates are CSS pixels; BYOND's are device pixels.
 function startGesture(windowId: string, event: ReactPointerEvent<HTMLElement>, edge: Edge | null) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || !event.isPrimary) return;
   const target = event.target as HTMLElement;
   if (!edge && target.closest('button, input, select, textarea, a, .civ13-titlebar__slot')) return;
   event.preventDefault();
   const handle = event.currentTarget;
-  const ratio = window.devicePixelRatio || 1;
-  const start = { x: event.screenX * ratio, y: event.screenY * ratio };
+  // A resize and a drag update independent native window properties.
+  const property = edge ? 'size' : 'pos';
+  const gesture = ++newestGesture[property];
+  const pointerId = event.pointerId;
+  let cancelled = false;
+  let ratio = window.devicePixelRatio || 1;
+  let start = { x: event.screenX, y: event.screenY };
   let base: Point | null = null;
   let latest: Point | null = null;
   let frame = 0;
   const apply = () => {
     frame = 0;
-    if (!base || !latest) return;
-    const dx = latest.x - start.x, dy = latest.y - start.y;
+    if (!base || !latest || cancelled || gesture !== newestGesture[property] || !handle.isConnected) return;
+    if ((window.devicePixelRatio || 1) !== ratio) return;
+    const dx = (latest.x - start.x) * ratio, dy = (latest.y - start.y) * ratio;
     if (!edge) winset(windowId, { pos: `${Math.round(base.x + dx)},${Math.round(base.y + dy)}` });
     else winset(windowId, { size: `${Math.max(MIN_WIDTH, Math.round(base.x + dx * edge.x))}x${Math.max(MIN_HEIGHT, Math.round(base.y + dy * edge.y))}` });
   };
-  const schedule = () => { if (!frame) frame = window.requestAnimationFrame(apply); };
-  winget(windowId, edge ? 'size' : 'pos').then(value => { base = value; schedule(); });
-  const move = (moved: PointerEvent) => { latest = { x: moved.screenX * ratio, y: moved.screenY * ratio }; schedule(); };
-  const end = () => {
+  const schedule = () => { if (base && latest && !frame) frame = window.requestAnimationFrame(apply); };
+  const readBase = (origin: Point) => {
+    winget(windowId, property).then(value => {
+      if (start !== origin) return;
+      base = value;
+      schedule();
+    });
+  };
+  readBase(start);
+  const move = (moved: PointerEvent) => {
+    if (moved.pointerId !== pointerId) return;
+    const point = { x: moved.screenX, y: moved.screenY };
+    const currentRatio = window.devicePixelRatio || 1;
+    if (currentRatio !== ratio) {
+      // Screen coordinates can change origin when a window changes displays.
+      // Resume from the native geometry on the new display.
+      ratio = currentRatio;
+      start = point;
+      base = null;
+      latest = null;
+      readBase(start);
+      return;
+    }
+    const previous = latest ?? start;
+    if (point.x === previous.x && point.y === previous.y) return;
+    latest = point;
+    schedule();
+  };
+  const end = (ended: PointerEvent) => {
+    if (ended.pointerId !== pointerId) return;
+    if (ended.type === 'pointerup') move(ended);
+    else cancelled = true;
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', end);
     handle.removeEventListener('pointercancel', end);
+    handle.removeEventListener('lostpointercapture', end);
   };
-  try { handle.setPointerCapture(event.pointerId); } catch { /* Keeps working while the pointer stays inside. */ }
+  try { handle.setPointerCapture(pointerId); } catch { /* Keeps working while the pointer stays inside. */ }
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
+  handle.addEventListener('lostpointercapture', end);
 }
 
 const STATUS = {
