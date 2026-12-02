@@ -252,6 +252,7 @@ var/hs_runtime_error = FALSE
 	var/obj/item/weapon/storage/produce_basket/basket = new(H)
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/parsnip/first = new(T)
 	basket.afterattack(T, H, TRUE, null)
+	hs_check(basket.persistence_runtime_var("next_usage"), "the pickup deadline is excluded from saves")
 	hs_check(first.loc == basket, "basket collects the first parsnip")
 	hs_check(basket.next_usage == world.time + 10, "basket cooldown uses elapsed round time across midnight")
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/parsnip/second = new(T)
