@@ -5,8 +5,7 @@ import type { ScreenProps } from '../types';
 import { list, str } from './common';
 import { Pill, SnapshotTable } from './kit';
 
-// Body Status: calories, stomach, nutrient reserves, bladder and bowels. Read-only;
-// the server refreshes it while it is open (code/modules/diet/body_status_window.dm).
+// The server refreshes the body readings while the window is open.
 
 // A bar's colour says how things stand; the label beside it always says the same in words.
 type Shade = 'good' | 'fair' | 'low' | 'bad' | 'plain';
@@ -115,21 +114,26 @@ function Deficiency({ data }: { data: BodyStatusData }) {
 
 const urgeWords = ['No urge', 'Need to go', 'Really need to go', 'Urgent'];
 const urgeShade: Shade[] = ['plain', 'fair', 'low', 'bad'];
-function Urge({ name, urge }: { name: string; urge: BodyUrge }) {
+function Urge({ name, urge, button, ui }: { name: string; urge: BodyUrge; button: 'Pee' | 'Poop'; ui: ScreenProps<BodyStatusData> }) {
   const stage = Math.min(Math.max(Math.round(num(urge.stage)), 0), 3), max = num(urge.certain) || 550;
   return <li>
     <strong className="body-name">{name}</strong>
     <Meter label={name} value={num(urge.value)} max={max} shade={urgeShade[stage]} marks={[{ at: num(urge.urgent) }]} text={urgeWords[stage]} />
-    <span className="body-state"><State shade={urgeShade[stage]}>{urgeWords[stage]}</State></span>
+    <span className="body-state">
+      <State shade={urgeShade[stage]}>{urgeWords[stage]}</State>
+      <button type="button" className="Button" disabled={!ui.interactive} onClick={() => ui.act(button.toLowerCase())}>{button}</button>
+    </span>
   </li>;
 }
-function Urges({ data }: { data: BodyStatusData }) {
+function Urges(ui: ScreenProps<BodyStatusData>) {
+  const { data } = ui;
   if (!data.bladder && !data.bowels) return null;
   return <Section title="Bladder and bowels">
     <ul className="body-rows" aria-label="Bladder and bowels">
-      {data.bladder && <Urge name="Bladder" urge={data.bladder} />}
-      {data.bowels && <Urge name="Bowels" urge={data.bowels} />}
+      {data.bladder && <Urge name="Bladder" urge={data.bladder} button="Pee" ui={ui} />}
+      {data.bowels && <Urge name="Bowels" urge={data.bowels} button="Poop" ui={ui} />}
     </ul>
+    {!ui.interactive && <p className="kit-hint">You need to be conscious and able to act to use these buttons.</p>}
     <p className="kit-hint">The line on each bar is where it becomes urgent. A full bar means an accident.</p>
     {!!data.kidney_busy && <p className="kit-hint body-kidneys">Your kidneys are clearing excess protein or salt, so you are thirstier and need to pee more often.</p>}
   </Section>;
@@ -145,14 +149,15 @@ function ago(minutes: unknown) {
 // "Nutrients: mostly protein, some fat." reads as "Mostly protein, some fat" in its own column.
 const nutrientWords = (value: unknown) => cap(str(value).replace(/^Nutrients:\s*/i, '').replace(/\.$/, ''));
 
-export function BodyStatus({ data }: ScreenProps<BodyStatusData>) {
+export function BodyStatus(ui: ScreenProps<BodyStatusData>) {
+  const { data } = ui;
   return <div className="body-status">
     <Calories data={data} />
     <Stomach data={data} />
     <Nutrients data={data} />
     <Balance data={data} />
     <Deficiency data={data} />
-    <Urges data={data} />
+    <Urges {...ui} />
     <SnapshotTable title="Recent meals" label="Recent meals" rows={data.meals} empty="Nothing eaten recently." columns={[
       { label: 'Food', cell: row => cap(row.name) },
       { label: 'Energy', align: 'right', cell: row => `${count(row.kcal)} kcal` },

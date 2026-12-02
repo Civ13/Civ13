@@ -42,6 +42,7 @@ var/calories_runtime_error = FALSE
 		map = new /obj/map_metadata/calories_probe
 		Master.start_timer_loop()
 		calories_checks()
+		body_button_checks()
 	catch(var/exception/e)
 		calories_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = calories_failures, "runtime_error" = calories_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -154,3 +155,59 @@ var/calories_runtime_error = FALSE
 	H.note_meal("bread", 10, "Nutrients: mostly carbohydrate.")
 	data = H.body_status_data()
 	calories_check(length(data["meals"]) == 1 && data["meals"][1]["kcal"] == 80, "bites of one food count as one meal")
+
+/proc/body_button_message(datum/agent_character/reader, text)
+	for (var/list/entry in reader.messages)
+		if (findtext(entry["text"], text))
+			return TRUE
+	return FALSE
+
+// A headless player uses Body Status's typed screen actions, then the real verbs.
+/proc/body_button_checks()
+	var/turf/site = locate(9, 9, 1)
+	var/mob/living/human/H = new(site)
+	var/datum/agent_character/reader = new
+	reader.body = H
+	agent_characters[H] = reader
+	usr = H
+	var/datum/nanoui/tgui/body_status/ui = new(H, H, "body_status", "body_status.tmpl", "Body Status", _state = body_status_state)
+	H.bladder = 200
+	H.bowels = 210
+	H.w_uniform = new /obj/item/clothing/under(H)
+	H.next_emote["normal"] = world.time
+	calories_check(ui.agent_topic(list("pee" = 1)), "the owner presses Pee")
+	sleep(2)
+	var/obj/effect/decal/cleanable/urine/puddle = locate() in site
+	calories_check(H.bladder < 200 && H.bowels == 210 && puddle && !H.w_uniform.piss_overlay, "Pee uses the intentional floor action while dressed")
+	ui.agent_topic(list("poop" = 1))
+	sleep(2)
+	calories_check(H.bowels == 210 && body_button_message(reader, "Wait a moment"), "a second press respects the shared emote cooldown and explains the delay")
+	H.next_emote["normal"] = world.time
+	var/bladder_after = H.bladder
+	ui.agent_topic(list("poop" = 1))
+	sleep(2)
+	var/obj/item/weapon/reagent_containers/food/snacks/poo/dropping = locate() in site
+	calories_check(H.bowels < 210 && H.bladder == bladder_after && dropping && !H.w_uniform.shit_overlay, "Poop uses the intentional floor action while dressed")
+	H.bladder = 0
+	H.bowels = 0
+	for (var/action in list("pee", "poop"))
+		H.next_emote["normal"] = world.time
+		reader.messages = list()
+		ui.agent_topic(list((action) = 1))
+		sleep(2)
+		calories_check(!H.bladder && !H.bowels && body_button_message(reader, action == "pee" ? "don't have to piss" : "don't have to shit"), "[action] with no urge preserves levels and gives the verb's feedback")
+	H.bladder = 200
+	H.bowels = 210
+	H.stat = UNCONSCIOUS
+	calories_check(!ui.agent_topic(list("pee" = 1)) && ui.state && ui.status == STATUS_UPDATE, "an unconscious owner can read but cannot act")
+	H.stat = CONSCIOUS
+	H.handcuffed = new /obj/item/weapon/handcuffs(H)
+	calories_check(!ui.agent_topic(list("poop" = 1)) && ui.state && ui.status == STATUS_UPDATE, "a restrained owner can read but cannot act")
+	H.handcuffed = null
+	H.next_emote["normal"] = world.time
+	H.verbs -= /mob/living/human/verb/pee
+	reader.messages = list()
+	ui.agent_topic(list("pee" = 1))
+	sleep(2)
+	calories_check(body_button_message(reader, "unavailable") && H.bladder == 200 && H.bowels == 210, "removing the player verb prevents the action and gives feedback")
+	agent_characters -= H
