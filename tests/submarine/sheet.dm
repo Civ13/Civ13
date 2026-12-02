@@ -137,7 +137,7 @@
 	submarine_lay_sections(10, 10, 12, 15)
 	new /obj/structure/vehicleparts/shipwheel(locate(11, 10, 2))
 	new /obj/structure/vehicleparts/sub_station/loose(locate(10, 11, 2))
-	new /obj/structure/engine/internal/diesel/premade/chiha(locate(11, 15, 2))
+	new /obj/structure/engine/internal/diesel/premade/submarine(locate(11, 15, 2))
 	new /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank(locate(11, 15, 2))
 	new /obj/structure/vehicleparts/sub_fitting/battery/loose(locate(10, 13, 2))
 	new /obj/structure/vehicleparts/sub_fitting/battery/loose(locate(12, 13, 2))

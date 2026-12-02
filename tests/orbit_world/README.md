@@ -263,8 +263,8 @@ her plan back, and a one-deck cutter is built around a lone bridge. The
 plan's flight figures (`spacecraft_figures.dm`) are compared with the built
 freighter: tiles of hull against her mass, her engine's push, a measured burn
 to full speed and back to rest, the helm's estimate for a 25 square passage
-and the propellant a thruster tile takes; a twelve-module plan is warned that
-full speed and a stop take more than her tank.
+and the propellant a thruster tile takes; a twelve-module plan reaches full
+speed and stops twice on a tank.
 
 ## Encounter sites
 
