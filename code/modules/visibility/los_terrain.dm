@@ -209,7 +209,6 @@ var/global/los_eye_offsets_paused = FALSE
 	var/maxx = H.maxx
 	var/maxy = H.maxy
 	ground = new /list(side * side)
-	required = new /list(side * side)
 	var/list/floor_h = new /list(side * side)
 	var/base = 0
 	if (x >= 1 && x <= maxx && y >= 1 && y <= maxy)
@@ -233,6 +232,7 @@ var/global/los_eye_offsets_paused = FALSE
 		ground = null
 		required = null
 		return FALSE
+	required = new /list(side * side)
 	eye = base + eye_level
 	// The sweep works in sight units: ground scaled by LOS_TERRAIN_RELIEF.
 	var/sight_eye = base * LOS_TERRAIN_RELIEF + eye_level

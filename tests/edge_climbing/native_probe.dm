@@ -176,6 +176,15 @@ var/list/edge_probe_log = list()
 	// The up button climbs the ladder H stands on; from the floor above, the
 	// down button prefers the ladder beside you to the open edge.
 	edge_probe_check(H.loc == bottom.loc && findtext(H.updown_offer(H, UP), "Climb up") && findtext(H.updown_offer(H, UP), "ladder"), "button_up_ladder")
+	// A nearby ladder is usable on foot, but a climber must come down first.
+	H.climbed_tree = new /obj/structure/wild/tree(H.loc)
+	edge_probe_check(!H.updown_offer(H, UP) && H.updown_offer(H, DOWN) == "Climb down from the tree", "button_tree_only_down")
+	qdel(H.climbed_tree)
+	H.climbed_tree = null
+	H.vehicle_deck = new /obj/structure/vehicleparts/frame(H.loc)
+	edge_probe_check(!H.updown_offer(H, UP) && H.updown_offer(H, DOWN) == "Climb down from the vehicle", "button_vehicle_only_down")
+	qdel(H.vehicle_deck)
+	H.vehicle_deck = null
 	var/mob/living/human/L = edge_probe_human(locate(5, 6, 2))
 	edge_probe_check(findtext(L.updown_offer(L, DOWN), "Climb down") && findtext(L.updown_offer(L, DOWN), "ladder"), "button_down_ladder_beside")
 	qdel(L)

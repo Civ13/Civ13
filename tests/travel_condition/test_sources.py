@@ -1,5 +1,7 @@
 """Source contracts: the body condition travels between regions. Never launches BYOND."""
 from pathlib import Path
+import json
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -10,6 +12,12 @@ CONDITION = (ROOT / 'code/modules/persistence/region_travel_condition.dm').read_
 class TravelConditionSources(unittest.TestCase):
     def test_built(self):
         self.assertIn('#include "code\\modules\\persistence\\region_travel_condition.dm"', (ROOT / 'civ13.dme').read_text())
+
+    def test_all_documented_diseases_can_travel(self):
+        matrix = json.loads((ROOT / 'code/modules/medicine/treatment_matrix.json').read_text())
+        expected = {row['disease'] for row in matrix['ailments'] if 'disease' in row}
+        illness_table = CONDITION.split('/proc/region_travel_illnesses()', 1)[1].split('/proc/', 1)[0]
+        self.assertEqual(expected, set(re.findall(r'"([a-z]+)"', illness_table)))
 
     def test_sent_cleaned_and_restored(self):
         self.assertIn('var/list/condition = region_travel_condition()\n\tif(condition)\n\t\tP["condition"] = condition', TRAVEL)

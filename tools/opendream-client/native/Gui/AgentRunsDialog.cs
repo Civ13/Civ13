@@ -17,10 +17,7 @@ internal sealed class AgentRunsDialog : Form {
     private readonly Button refresh = new() { Text = "Refresh", AutoSize = true };
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 15000 };
     private bool busy;
-
-    private sealed record Choice(AgentRuns.Watcher Watcher, AgentRuns.Run? Run, string Text) {
-        public override string ToString() => Text;
-    }
+    private bool chooseFirst = true;
 
     public AgentRunsDialog(HostControl control) {
         this.control = control;
@@ -52,13 +49,13 @@ internal sealed class AgentRunsDialog : Form {
         runs.SelectedIndexChanged += (_, _) => Enable();
         refresh.Click += async (_, _) => await Fill();
         stop.Click += async (_, _) => {
-            if (runs.SelectedItem is not Choice { Run: { } run } choice) return;
+            if (runs.SelectedItem is not AgentRuns.Choice { Run: { } run }) return;
             if (MessageBox.Show(this, $"Stop the run for {run.Character}? Its watcher plays the character again within a few minutes.",
                     "Stop run", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             await Act(() => AgentRuns.Request(control, stopRun: run.Pid));
         };
         restart.Click += async (_, _) => {
-            if (runs.SelectedItem is not Choice choice) return;
+            if (runs.SelectedItem is not AgentRuns.Choice choice) return;
             if (MessageBox.Show(this, $"Restart the watcher for agent {choice.Watcher.Agent}? Its runs stop and start again.",
                     "Restart watcher", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             await Act(() => AgentRuns.Request(control, restartWatcher: choice.Watcher.Pid));
@@ -69,7 +66,7 @@ internal sealed class AgentRunsDialog : Form {
     }
 
     private void Enable() {
-        var choice = runs.SelectedItem as Choice;
+        var choice = runs.SelectedItem as AgentRuns.Choice;
         stop.Enabled = !busy && choice?.Run != null;
         restart.Enabled = !busy && choice != null && choice.Watcher.Restartable;
         refresh.Enabled = !busy;
@@ -98,15 +95,17 @@ internal sealed class AgentRunsDialog : Form {
             var answer = await Task.Run(() => AgentRuns.Request(control));
             if (!answer.Ok) { if (!keepSummary) summary.Text = answer.Error ?? "No answer."; return; }
             report.Text = answer.Text;
-            var selected = (runs.SelectedItem as Choice)?.Text;
+            var selected = runs.SelectedItem as AgentRuns.Choice;
+            var choices = AgentRuns.Choices(answer.Watchers);
             runs.Items.Clear();
-            foreach (var watcher in answer.Watchers) {
-                if (watcher.Runs.Count == 0)
-                    runs.Items.Add(new Choice(watcher, null, $"{(watcher.Agent.Length > 0 ? watcher.Agent : "agent")} watcher (pid {watcher.Pid}), no character"));
-                foreach (var run in watcher.Runs) runs.Items.Add(new Choice(watcher, run, AgentRuns.Label(watcher, run)));
+            foreach (var choice in choices) runs.Items.Add(choice);
+            var index = AgentRuns.SelectionIndex(choices, selected);
+            // Pick a default only once. Losing an active target must not select another process for an action.
+            if (chooseFirst && choices.Count > 0) {
+                index = 0;
+                chooseFirst = false;
             }
-            var again = runs.Items.Cast<Choice>().FirstOrDefault(c => c.Text == selected);
-            if (again != null) runs.SelectedItem = again; else if (runs.Items.Count > 0) runs.SelectedIndex = 0;
+            runs.SelectedIndex = index;
             if (!keepSummary) {
                 var stalled = answer.Watchers.SelectMany(w => w.Runs).Count(r => r.Stalled);
                 summary.Text = answer.Watchers.Count == 0 ? "No AI character watcher is running on this host."

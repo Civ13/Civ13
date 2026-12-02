@@ -6,6 +6,11 @@ Tests: `python3 tests/spinning/test_source.py`; native probe
 `python3 tests/ecology_spawning/run_linux.py . tests/spinning/probe.dm`. Sprites:
 `icons/obj/spinning.dmi` from `tests/sprites/create_spinning.py` (Fable).
 
+The hand-loom probe runs with
+`python3 tests/ecology_spawning/run_linux.py . tests/spinning/handloom_probe.dm 180`.
+It uses the normal weaving interaction to check that raw fibre and yarn retain
+their yields and that cloth from a large batch fits into legal stacks.
+
 From the 1713-1899 gap audit: fibre went straight from the field to the loom, with no spinning step.
 
 - Weaving raw cotton, retted fibre or wool still gives one cloth a pile. Spun yarn weaves **two**

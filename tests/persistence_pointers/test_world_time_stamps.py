@@ -26,6 +26,7 @@ REVIEWED = {
     'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
+    'next_usage': 'temporary produce basket cooldown, checked against its declaration below',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
     'next_blow': 'declared var/tmp on whales (whaling.dm), which are never saved',
     'fired_at': 'declared var/tmp on harpoons (whaling.dm), so never saved',
@@ -223,6 +224,13 @@ class WorldTimeStampRegistry(unittest.TestCase):
             if any(saved_owner(candidate) for candidate in owners):
                 missing.add(f'{name} on {owners}')
         self.assertEqual(sorted(missing), [], 'add these world.time stamps to world_time_stamps.dm or review them')
+
+    def test_produce_basket_cooldown_is_temporary(self):
+        owner = '/obj/item/weapon/storage/produce_basket'
+        self.assertEqual(DECLARED['next_usage'], {owner})
+        production = (CODE / 'modules/1713/production.dm').read_text()
+        basket = production.split(owner + '\n', 1)[1].split('\n/', 1)[0]
+        self.assertRegex(basket, r'(?m)^\tvar/tmp/next_usage\b')
 
     def test_bandage_overlay_stamp_is_temporary(self):
         wound = (CODE / 'modules/organs/wound.dm').read_text()

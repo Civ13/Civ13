@@ -926,7 +926,7 @@
 /datum/job/civilian/bank_teller_pioneer/job_stats = list("strength" = STAT_NORMAL, "crafting" = STAT_MEDIUM_HIGH, "rifle" = STAT_MEDIUM_LOW, "dexterity" = STAT_MEDIUM_HIGH, "swords" = STAT_MEDIUM_LOW, "pistol" = STAT_MEDIUM_LOW, "bows" = STAT_MEDIUM_LOW, "medical" = STAT_NORMAL)
 /datum/job/civilian/bank_teller_pioneer/job_loadout = list(
 	/obj/item/stack/money/real/twenty = slot_l_store,
-	/obj/item/stack/money/dollar/five = slot_l_store,
+	/obj/item/stack/money/dollar/five = slot_r_hand,
 	/obj/item/weapon/key/civ/hall = slot_r_store,
 	/obj/item/clothing/accessory/storage/coinpouch/wallet = slot_wear_id)
 /datum/job/civilian/bank_teller_pioneer/equip(var/mob/living/human/H)

@@ -1,4 +1,4 @@
-import { type ComponentType, createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type ComponentType, createContext, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
 import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
@@ -130,11 +130,23 @@ type Program<T> = { ui: UI; say: Say; hold: Hold } & T;
 const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY', smarthome: 'SMART HOME' };
 // While a form or the chat line is on the screen the typed command line steps aside, so there is one place to type.
 function useHold(hold: Hold) { useEffect(() => { hold(true); return () => hold(false); }, [hold]); }
-// A draft is thrown away only when the server's answer to the send says it went; a refusal leaves it to be corrected.
-function useSent(ui: UI, went: RegExp, clear: () => void) {
-  const waiting = useRef(false);
-  useEffect(() => { if (!waiting.current) return; waiting.current = false; if (went.test(str(ui.data.status))) clear(); }, [ui.data]);
-  return () => { waiting.current = true; };
+type SubmitDraft = (action: string, params: Params) => void;
+let draftSequence = 0;
+// Replies are scoped to a window. Match the submission as well as the draft:
+// two clicks may both be in flight, and typing after either click creates a new draft.
+function useDraftSubmit<Draft>(ui: UI, say: Say, went: RegExp, draft: Draft | null, setDraft: Dispatch<SetStateAction<Draft | null>>): SubmitDraft {
+  const pending = useRef<{ id: string; draft: Draft } | null>(null);
+  const reply = ui.data.draft_reply;
+  useEffect(() => {
+    const submitted = pending.current;
+    if (!submitted || reply?.id !== submitted.id) return;
+    pending.current = null;
+    if (went.test(reply.status)) setDraft(current => current === submitted.draft ? null : current);
+  }, [reply, went, setDraft]);
+  return (action, params) => {
+    const id = `${Date.now()}-${++draftSequence}`;
+    if (draft !== null && send(ui, say, action, { ...params, draft_id: id })) pending.current = { id, draft };
+  };
 }
 function send(ui: UI, say: Say, action: string, params: Params) {
   if (bytes(JSON.stringify(params)) > PAYLOAD_LIMIT) { say('This is too long to send. Shorten it and send again.'); return false; }
@@ -215,13 +227,13 @@ function Net({ ui, say, hold, net }: Program<{ net: ComputerNet }>) {
 }
 
 type MailDraft = { to: string; subject: string; body: string };
-function MailForm({ ui, say, hold, mail, draft, set, sent, close }: Program<{ mail: ComputerMail; draft: MailDraft; set: (draft: MailDraft) => void; sent: () => void; close: () => void }>) {
+function MailForm({ ui, say, hold, mail, draft, set, submitDraft, close }: Program<{ mail: ComputerMail; draft: MailDraft; set: (draft: MailDraft) => void; submitDraft: SubmitDraft; close: () => void }>) {
   useHold(hold);
   const submit = () => {
     const to = draft.to.trim();
     if (!to) return say('Address the mail to a hostname.');
     if (!draft.body.trim()) return say('Write something first.');
-    if (send(ui, say, 'mail_send', { value: 1, to, subject: draft.subject.trim(), body: draft.body })) sent();
+    submitDraft('mail_send', { value: 1, to, subject: draft.subject.trim(), body: draft.body });
   };
   return <>
     <p><U>NEW MAIL</U> <span className="computer-dim">- not sent</span></p>
@@ -236,14 +248,14 @@ function MailForm({ ui, say, hold, mail, draft, set, sent, close }: Program<{ ma
 }
 function Mail({ ui, say, hold, mail }: Program<{ mail: ComputerMail }>) {
   const [draft, setDraft] = useState<MailDraft | null>(null);
-  const sent = useSent(ui, /^Mail sent/i, () => setDraft(null));
+  const submitDraft = useDraftSubmit(ui, say, /^Mail sent/i, draft, setDraft);
   const servers = list(mail.servers).map(str), inbox = list(mail.inbox), open = mail.open;
   const many = servers.length > 1;
   const write = (to = '', subject = '') => { say(''); setDraft({ to, subject, body: '' }); };
   return <section aria-label="Mail">
     <Head ui={ui} title="MAIL" />
     {!servers.length ? <NoServer ui={ui} none="NO MAIL SERVER ON THE NETWORK." what="mail server" />
-    : draft ? <MailForm ui={ui} say={say} hold={hold} mail={mail} draft={draft} set={setDraft} sent={sent} close={() => setDraft(null)} />
+    : draft ? <MailForm ui={ui} say={say} hold={hold} mail={mail} draft={draft} set={setDraft} submitDraft={submitDraft} close={() => setDraft(null)} />
     : open ? <>
       <dl className="computer-facts" aria-label="Message">
         <dt><U>FROM</U></dt><dd>{str(open.from)}</dd><dt><U>TO</U></dt><dd>{str(open.to)}@{str(open.server)}</dd><dt><U>SUBJECT</U></dt><dd>{str(open.subject)}</dd>
@@ -301,12 +313,12 @@ function Chat({ ui, say, hold, chat }: Program<{ chat: ComputerChat }>) {
 
 // fresh: a new thread, so the title is typed too; otherwise a reply in the open thread.
 type PostDraft = { title: string; body: string; fresh: boolean };
-function PostForm({ ui, say, hold, board, draft, set, sent, close }: Program<{ board: ComputerBoard; draft: PostDraft; set: (draft: PostDraft) => void; sent: () => void; close: () => void }>) {
+function PostForm({ ui, say, hold, board, draft, set, submitDraft, close }: Program<{ board: ComputerBoard; draft: PostDraft; set: (draft: PostDraft) => void; submitDraft: SubmitDraft; close: () => void }>) {
   useHold(hold);
   const submit = () => {
     const title = draft.title.trim();
     if (!title || !draft.body.trim()) return say('A post needs a thread title and some text.');
-    if (send(ui, say, 'board_post', { value: 1, title, body: draft.body })) sent();
+    submitDraft('board_post', { value: 1, title, body: draft.body });
   };
   return <>
     <p><U>{draft.fresh ? 'NEW THREAD' : 'REPLY'}</U> <span className="computer-dim">- not posted</span></p>
@@ -319,10 +331,10 @@ function PostForm({ ui, say, hold, board, draft, set, sent, close }: Program<{ b
 }
 function Board({ ui, say, hold, board }: Program<{ board: ComputerBoard }>) {
   const [draft, setDraft] = useState<PostDraft | null>(null);
-  const sent = useSent(ui, /^Posted/i, () => setDraft(null));
+  const submitDraft = useDraftSubmit(ui, say, /^Posted/i, draft, setDraft);
   const servers = list(board.servers).map(str), threads = list(board.threads), posts = board.posts ? list(board.posts) : null;
   const thread = str(board.thread), max = Number(board.max_threads) || 20, full = threads.length >= max;
-  const form = draft && <PostForm ui={ui} say={say} hold={hold} board={board} draft={draft} set={setDraft} sent={sent} close={() => setDraft(null)} />;
+  const form = draft && <PostForm ui={ui} say={say} hold={hold} board={board} draft={draft} set={setDraft} submitDraft={submitDraft} close={() => setDraft(null)} />;
   const write = (title: string, fresh: boolean) => { say(''); setDraft({ title, body: '', fresh }); };
   return <section aria-label="Board">
     <Head ui={ui} title="BOARD" />
@@ -432,12 +444,12 @@ function Browser({ ui, web }: { ui: UI; web: ComputerWeb }) {
 }
 
 type AdDraft = { title: string; price: string; body: string };
-function AdForm({ ui, say, hold, market, draft, set, sent, close }: Program<{ market: ComputerMarket; draft: AdDraft; set: (draft: AdDraft) => void; sent: () => void; close: () => void }>) {
+function AdForm({ ui, say, hold, market, draft, set, submitDraft, close }: Program<{ market: ComputerMarket; draft: AdDraft; set: (draft: AdDraft) => void; submitDraft: SubmitDraft; close: () => void }>) {
   useHold(hold);
   const submit = () => {
     const title = draft.title.trim(), price = draft.price.trim();
     if (!title || !price) return say('A listing needs an item and a price.');
-    if (send(ui, say, 'market_post', { value: 1, title, price, body: draft.body })) sent();
+    submitDraft('market_post', { value: 1, title, price, body: draft.body });
   };
   return <>
     <p><U>NEW LISTING</U> <span className="computer-dim">- not listed</span></p>
@@ -452,12 +464,12 @@ function AdForm({ ui, say, hold, market, draft, set, sent, close }: Program<{ ma
 }
 function Market({ ui, say, hold, market }: Program<{ market: ComputerMarket }>) {
   const [draft, setDraft] = useState<AdDraft | null>(null);
-  const sent = useSent(ui, /^Listed/i, () => setDraft(null));
+  const submitDraft = useDraftSubmit(ui, say, /^Listed/i, draft, setDraft);
   const servers = list(market.servers).map(str), ads = list(market.ads), max = Number(market.max_ads) || 40, full = ads.length >= max, moderator = on(market.moderator);
   return <section aria-label="Market">
     <Head ui={ui} title="MARKET" />
     {!servers.length || !market.server ? <NoServer ui={ui} none="NO MARKET ON THE NETWORK." what="market" />
-    : draft ? <AdForm ui={ui} say={say} hold={hold} market={market} draft={draft} set={setDraft} sent={sent} close={() => setDraft(null)} />
+    : draft ? <AdForm ui={ui} say={say} hold={hold} market={market} draft={draft} set={setDraft} submitDraft={submitDraft} close={() => setDraft(null)} />
     : <>
       <Servers ui={ui} label="Markets" action="market_join" servers={servers} current={str(market.server)} />
       <p className="computer-dim"><U>MARKET ON</U> {str(market.server)} - {ads.length} of {max} listings{full ? '. The market is full: no new listings.' : ''}{moderator ? '. This machine is the market: you can remove any listing.' : ''}</p>
@@ -475,12 +487,12 @@ function Market({ ui, say, hold, market }: Program<{ market: ComputerMarket }>) 
 
 // index 0 is a new entry; otherwise the entry being amended.
 type EntryDraft = { index: number; book: string; id: string; holder: string; notes: string };
-function EntryForm({ ui, say, registry, draft, set, sent, close }: { ui: UI; say: Say; registry: ComputerRegistry; draft: EntryDraft; set: (draft: EntryDraft) => void; sent: () => void; close: () => void }) {
+function EntryForm({ ui, say, registry, draft, set, submitDraft, close }: { ui: UI; say: Say; registry: ComputerRegistry; draft: EntryDraft; set: (draft: EntryDraft) => void; submitDraft: SubmitDraft; close: () => void }) {
   const max = Number(registry.max_field) || 40;
   const submit = () => {
     const book = draft.book.trim(), id = draft.id.trim();
     if (!book || !id) return say('An entry needs a book and a number or name.');
-    if (send(ui, say, 'registry_save', { value: draft.index, book, id, holder: draft.holder.trim(), notes: draft.notes })) sent();
+    submitDraft('registry_save', { value: draft.index, book, id, holder: draft.holder.trim(), notes: draft.notes });
   };
   return <>
     <p><U>{draft.index ? 'AMEND ENTRY' : 'NEW ENTRY'}</U> <span className="computer-dim">- not saved</span></p>
@@ -499,7 +511,7 @@ function RegistryBooks({ ui, say, hold, registry }: Program<{ registry: Computer
   // The search box is a place to type, so the command line steps aside for the whole program.
   useHold(hold);
   const [draft, setDraft] = useState<EntryDraft | null>(null);
-  const sent = useSent(ui, /^Entry saved/i, () => setDraft(null));
+  const submitDraft = useDraftSubmit(ui, say, /^Entry saved/i, draft, setDraft);
   const servers = list(registry.servers).map(str), books = list(registry.books).map(str), entries = list(registry.entries);
   const book = str(registry.book), query = str(registry.query), clerk = on(registry.clerk), max = Number(registry.max_field) || 40;
   const [text, setText] = useState(query);
@@ -507,7 +519,7 @@ function RegistryBooks({ ui, say, hold, registry }: Program<{ registry: Computer
   useEffect(() => { if (seen.current !== query) { seen.current = query; setText(query); } }, [query]);
   const search = () => { if (text.trim()) send(ui, say, 'registry_search', { value: 1, query: text.trim() }); };
   const write = (entry: EntryDraft) => { say(''); setDraft(entry); };
-  if (draft) return <EntryForm ui={ui} say={say} registry={registry} draft={draft} set={setDraft} sent={sent} close={() => setDraft(null)} />;
+  if (draft) return <EntryForm ui={ui} say={say} registry={registry} draft={draft} set={setDraft} submitDraft={submitDraft} close={() => setDraft(null)} />;
   return <>
     <Servers ui={ui} label="Registries" action="registry_join" servers={servers} current={str(registry.server)} />
     <p className="computer-dim"><U>REGISTRY ON</U> {str(registry.server)}. {clerk ? 'This machine is the registry: you can write, amend and strike entries.' : 'Entries are written only at the registry\'s own console.'}</p>

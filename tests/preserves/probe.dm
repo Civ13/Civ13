@@ -44,6 +44,7 @@ var/preserve_runtime_error = FALSE
 		preserve_vinegar_checks()
 		preserve_pickle_checks()
 		preserve_jam_checks()
+		preserve_sandwich_checks()
 		preserve_reseal_checks()
 	catch(var/exception/e)
 		preserve_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -143,6 +144,20 @@ var/preserve_runtime_error = FALSE
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
+
+// A slice used as the base of a sandwich keeps its share of the loaf.
+/proc/preserve_sandwich_checks()
+	var/turf/stand = locate(7, 7, 1)
+	var/mob/living/human/preserve_probe/H = new(stand)
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/slice = new(stand)
+	slice.reagents.add_reagent("nutriment", 3)
+	var/obj/item/weapon/reagent_containers/food/snacks/cheesewedge/cheese = new(stand)
+	cheese.reagents.add_reagent("protein", 2)
+	slice.attackby(cheese, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/csandwich/sandwich = locate() in stand
+	preserve_check(sandwich && QDELETED(slice), "the slice becomes a sandwich")
+	preserve_check(sandwich && sandwich.reagents.get_reagent_amount("nutriment") == 3, "the base slice's food stays in the sandwich")
+	preserve_check(sandwich && sandwich.reagents.get_reagent_amount("protein") == 2 && cheese.loc == sandwich, "the sandwich keeps the filling and its food")
 
 // Run the real timer subsystem without bringing up the game master loop.
 /proc/preserve_run_timers_until(deadline)

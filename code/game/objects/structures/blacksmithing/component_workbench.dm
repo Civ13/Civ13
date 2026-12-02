@@ -83,7 +83,27 @@
 	cancelled = FALSE
 	return TRUE
 
+// Only this bench assembles these work-tool heads. Derived benches keep their
+// own recipe requirements and their existing prompt until converted separately.
+/obj/structure/component_workbench/proc/work_tool_recipe_options(mob/living/human/H)
+	var/list/recipes = tool_recipes()
+	var/list/parts = work_tool_head_parts()
+	. = list()
+	for (var/recipe_name in recipes)
+		var/obj/item/product = recipes[recipe_name]
+		var/obj/item/weapon/material/part/head_part = parts[product]
+		var/hint = recipe_manual_hint(H, recipe_name)
+		var/description = initial(product.desc)
+		if (hint)
+			description = description ? "[description] [hint]." : hint
+		var/head_name = head_part ? initial(head_part.name) : "matching tool head"
+		. += list(picker_option(recipe_name, description, product, list("1 [head_name]", "1 usable handle")))
+
 /obj/structure/component_workbench/proc/recipe_prompt(mob/living/human/H)
+	if (type == /obj/structure/component_workbench && H.client && !H.client.modern_ui_failed)
+		var/work_tool = pick_option(H, "Choose a tool to assemble. Changing recipes returns stored items to the floor.", name, work_tool_recipe_options(H), selected_tool)
+		if (work_tool && select_recipe(H, work_tool)) to_chat(H, "[src] is now set to [selected_tool].")
+		return
 	var/list/choices = list()
 	var/default_label = selected_tool
 	for (var/recipe_name in tool_recipes())

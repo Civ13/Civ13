@@ -160,6 +160,14 @@ def slot_for(settings, now):
     return local, local.replace(hour=hour, minute=minute, second=0, microsecond=0)
 
 
+def scheduled_today(group, day):
+    """Whether the supervisor launched a worker or a worker already recorded the daily run."""
+    directory = folder(group)
+    state = read_json(directory / 'state.json')
+    return ((state.get('day') == day and state.get('scheduled'))
+            or read_json(directory / 'scheduled.json').get('day') == day)
+
+
 def due(group, now=None):
     """Today's date (YYYY-MM-DD) when the daily run should start now, else None."""
     settings = group.get('maintenance') or {}
@@ -170,8 +178,7 @@ def due(group, now=None):
     if local < slot or (local - slot).total_seconds() > settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60:
         return None
     day = slot.strftime('%Y-%m-%d')
-    state = read_json(folder(group) / 'state.json')
-    if state.get('day') == day and state.get('scheduled'):
+    if scheduled_today(group, day):
         return None  # today's run already started (or ended)
     return day
 
@@ -183,8 +190,7 @@ def next_run(group, now=None):
         return None
     now = time.time() if now is None else now
     local, slot = slot_for(settings, now)
-    state = read_json(folder(group) / 'state.json')
-    if local >= slot and (state.get('day') == slot.strftime('%Y-%m-%d') and state.get('scheduled')
+    if local >= slot and (scheduled_today(group, slot.strftime('%Y-%m-%d'))
                           or (local - slot).total_seconds() > settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60):
         slot += datetime.timedelta(days=1)
     return slot.strftime('%Y-%m-%d %H:%M')
@@ -208,9 +214,12 @@ def ensure(this, group, start, now=None):
     day = due(group, now)
     if not day or running(this, group):
         return None
-    write_json(folder(group) / 'state.json', {'day': day, 'scheduled': True, 'phase': 'starting',
-                                              'started': int(now or time.time())})
-    start(worker_argv(group, True), group['root'], str(folder(group) / 'maintenance.log'))
+    directory = folder(group)
+    directory.mkdir(parents=True, exist_ok=True)
+    start(worker_argv(group, True), group['root'], str(directory / 'maintenance.log'))
+    # Only a successful launch uses the slot. The worker owns state.json and
+    # may already have reported progress by the time start returns.
+    write_json(directory / 'scheduled.json', {'day': day})
     return day
 
 

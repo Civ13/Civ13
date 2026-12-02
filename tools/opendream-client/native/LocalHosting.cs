@@ -164,18 +164,31 @@ public static class LocalHosting {
         var limit = LimitOf(step);
         using var process = Process.Start(step) ?? throw new IOException("Could not start " + Path.GetFileName(step.FileName) + ".");
         if (step.RedirectStandardInput) process.StandardInput.Close();
-        var output = step.RedirectStandardOutput ? process.StandardOutput.ReadToEndAsync() : Task.FromResult("");
-        var error = step.RedirectStandardError ? process.StandardError.ReadToEndAsync() : Task.FromResult("");
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        var readOutput = step.RedirectStandardOutput ? Capture(process.StandardOutput, output) : Task.CompletedTask;
+        var readError = step.RedirectStandardError ? Capture(process.StandardError, error) : Task.CompletedTask;
         if (!process.WaitForExit(limit)) {
             // Everything the step started is ended, except work it already handed to a detached worker.
             ProcessSafety.EndScript(process);
             process.WaitForExit(5000);
             throw new StepTimedOut($"{Path.GetFileName(step.FileName)} did not answer within {Describe(limit)} and was ended.");
         }
-        // The process has exited; a grandchild that inherited its pipes must not hold the answer back.
-        Task.WaitAll([output, error], TimeSpan.FromSeconds(10));
-        string Text(Task<string> read) => read.IsCompletedSuccessfully ? read.Result : "";
+        // Keep the output already read even when an inherited pipe never reaches EOF.
+        Task.WaitAll([readOutput, readError], TimeSpan.FromSeconds(10));
         return (process.ExitCode, Text(output) + Text(error));
+
+        static async Task Capture(StreamReader stream, StringBuilder text) {
+            var buffer = new char[4096];
+            int count;
+            while ((count = await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) != 0) {
+                lock (text) text.Append(buffer, 0, count);
+            }
+        }
+
+        static string Text(StringBuilder text) {
+            lock (text) return text.ToString();
+        }
     }
 
     private static string Describe(TimeSpan limit) => limit.TotalHours >= 1 && limit.TotalMinutes % 60 == 0 ? $"{limit.TotalHours:0} h"

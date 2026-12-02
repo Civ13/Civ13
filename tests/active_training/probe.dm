@@ -35,10 +35,22 @@
 /mob/living/human/training_probe/human_subtile_authority(client/owner)
 	return TRUE
 
-// No timer subsystem in the probe: a held set never lapses by itself.
+// Most checks run without the timer subsystem. The timeout checks below drive it
+// with a shorter window so they can cover recent strides and genuine inactivity.
+/mob/living/human/training_probe
+	var/tmp/tread_probe_window = 0
+
 /mob/living/human/training_probe/hold_exercise(datum/E, window)
+	if (tread_probe_window)
+		return ..(E, tread_probe_window)
 	exercise_equipment = E
 	exercise_token++
+
+/proc/training_probe_run_timers_until(deadline)
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
 
 var/training_probe_checks = 0
 var/training_probe_waits = 0
@@ -94,7 +106,7 @@ var/training_probe_overlap = null
 	H.lastarea = get_area(H)
 	H.real_name = "Runner [tx]"
 	H.name = H.real_name
-	H.nutrition = 300
+	H.calories = CALORIE_START
 	H.water = 300
 	for (var/skill in list("strength", "dexterity", "stamina"))
 		H.stats[skill] = list(60, 60)
@@ -135,7 +147,7 @@ var/training_probe_overlap = null
 	training_probe_assert(small.item_state == "lifting_stone_small", "lift_pose_put_down")
 	training_probe_set(H, small)
 	training_probe_assert(small.reps == 0 && !H.exercise_equipment && H.stats["strength"][1] > before && H.exercise_fatigue == 1, "three_lifts_pay_a_small_set")
-	training_probe_assert(H.nutrition < 300 && H.water < 300, "set_costs_food_and_water")
+	training_probe_assert(H.calories < CALORIE_START && H.water < 300, "set_costs_food_and_water")
 	var/full_gain = H.stats["strength"][1] - before
 
 	// One use keeps lifting, set after set, with no further clicks.
@@ -224,10 +236,10 @@ var/training_probe_overlap = null
 	training_probe_set(H, great)
 	training_probe_assert(H.stats["strength"][1] == before && H.exercise_fatigue == 6, "fatigue_blocks_gain")
 	H.exercise_fatigue = 0
-	H.nutrition = 10
+	H.calories = CALORIE_LOW - 1
 	training_probe_set(H, great)
 	training_probe_assert(H.stats["strength"][1] == before && H.exercise_fatigue == 0 && training_probe_waits == 6, "hunger_blocks_training")
-	H.nutrition = 300
+	H.calories = CALORIE_START
 
 	// Hauling: forty tiles with a heavy stone in hand pay strength and stamina.
 	before = H.stats["strength"][1]
@@ -237,7 +249,20 @@ var/training_probe_overlap = null
 	training_probe_assert(H.stats["strength"][1] == before && great.carry_tiles == 39, "hauling_counts_tiles")
 	H.exercise_carry_step()
 	training_probe_assert(H.stats["strength"][1] > before && H.stats["stamina"][1] > stamina && H.exercise_fatigue == 1 && great.carry_tiles == 0, "hauling_pays")
+	// Two people carrying the same stone must earn their own hauling sets.
+	for (var/i = 1, i <= 39, i++)
+		H.exercise_carry_step()
 	H.drop_from_inventory(great)
+	var/mob/living/human/training_probe/partner = training_probe_actor(3, 3)
+	partner.put_in_active_hand(great)
+	var/partner_strength = partner.stats["strength"][1]
+	var/partner_stamina = partner.stats["stamina"][1]
+	partner.exercise_carry_step()
+	training_probe_assert(great.carry_tiles == 1 && partner.stats["strength"][1] == partner_strength && partner.stats["stamina"][1] == partner_stamina && partner.exercise_fatigue == 0, "the_next_carrier_starts_their_own_set")
+	for (var/i = 2, i <= 40, i++)
+		partner.exercise_carry_step()
+	training_probe_assert(great.carry_tiles == 0 && partner.stats["strength"][1] > partner_strength && partner.stats["stamina"][1] > partner_stamina && partner.exercise_fatigue == 1, "the_next_carrier_earns_their_own_set")
+	partner.drop_from_inventory(great)
 	H.put_in_active_hand(small)
 	for (var/i = 1, i <= 45, i++)
 		H.exercise_carry_step()
@@ -266,7 +291,7 @@ var/training_probe_overlap = null
 	training_probe_assert(H.stats["strength"][1] == 150, "barbell_cap")
 	map.ordinal_age = 0
 	H.drop_from_inventory(bar)
-	training_probe_assert(great.persistence_runtime_var("reps") && great.persistence_runtime_var("lifting") && great.persistence_runtime_var("carry_tiles") && great.persistence_runtime_var("winded") && !great.persistence_runtime_var("name"), "weight_runtime_fields_unsaved")
+	training_probe_assert(great.persistence_runtime_var("reps") && great.persistence_runtime_var("lifting") && great.persistence_runtime_var("carry_tiles") && great.persistence_runtime_var("last_hauler") && great.persistence_runtime_var("winded") && !great.persistence_runtime_var("name"), "weight_runtime_fields_unsaved")
 	training_probe_assert(H.persistence_runtime_var("exercise_equipment") && H.persistence_runtime_var("exercise_token") && !H.persistence_runtime_var("exercise_fatigue"), "human_runtime_fields_unsaved")
 
 	// --- the tread wheel -------------------------------------------------
@@ -301,6 +326,17 @@ var/training_probe_overlap = null
 	training_probe_assert(R.stats["dexterity"][1] == dexterity && R.stats["stamina"][1] > stamina && R.stats["stamina"][1] - stamina < run_stamina && R.exercise_fatigue == 2, "walking_set_pays_less_stamina")
 	R.exercise_fatigue = 0
 	R.m_intent = "run"
+	// A stride shortly before the initial timer fires keeps the set alive.
+	R.tread_probe_window = 12
+	wheel.relaymove(R, EAST)
+	var/set_start = exercise_time()
+	training_probe_run_timers_until(set_start + 8)
+	wheel.relaymove(R, EAST)
+	training_probe_run_timers_until(set_start + 15)
+	training_probe_assert(wheel.strides == 2 && R.exercise_equipment == wheel, "recent_stride_keeps_set_alive")
+	training_probe_run_timers_until(set_start + 24)
+	training_probe_assert(!wheel.strides && !R.exercise_equipment && R.buckled == wheel, "idle_wheel_set_expires_after_last_stride")
+	R.tread_probe_window = 0
 	// Stopping too long starts the set over.
 	for (var/i = 1, i <= 5, i++)
 		wheel.relaymove(R, EAST)

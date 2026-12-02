@@ -37,6 +37,7 @@ class Wiring(unittest.TestCase):
         drill = drill[:drill.index('\n// ')]
         self.assertIn('if (opened || !hitched_to)', drill)
         self.assertIn('S.planting_error(T)', module)
+        self.assertIn('S = seed_for(T)\n\t\tif (!S)\n\t\t\tcontinue', drill)
         reaper = module[module.index('/obj/structure/closet/crate/cart/reaper/follow_leader'):]
         reaper = reaper[:reaper.index('\n// ')]
         self.assertIn('!opened && hitched_to', reaper)

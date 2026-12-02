@@ -187,11 +187,12 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 		var/brick_type = cut[2]
 		S.use(cut[1])
 		if (QDELETED(pile) || pile.loc != get_turf(src) || pile.amount + cut[3] > pile.max_amount)
-			pile = new brick_type(get_turf(src))
-			pile.amount = cut[3]
+			// Construction can merge the output into a pile already on this tile.
+			pile = new brick_type(get_turf(src), cut[3])
 		else
 			pile.amount += cut[3]
-		pile.update_icon()
+		if (!QDELETED(pile))
+			pile.update_icon()
 		made += cut[3]
 		if (last)
 			break

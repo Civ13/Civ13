@@ -15,6 +15,13 @@ public sealed record BotStatus(bool Ok, bool Running, bool StopPending, string? 
 // One component's answer to check-update: the server (gaia_host.py) and the bot (control.php) share this shape.
 public sealed record UpdateCheck(bool Ok, string Component, string Current, string Available, int Behind, bool CanUpdate, string? Reason, string? Error) {
     public bool HasUpdate => Ok && Behind > 0;
+    public bool IsIncomplete => Ok && IsIncompleteResult(Behind, CanUpdate, Reason);
+
+    // The host also returns zero when it cannot compare builds, with a reason explaining why.
+    internal static bool IsIncompleteResult(int behind, bool canUpdate, string? reason) =>
+        behind == 0 && !canUpdate && !string.IsNullOrWhiteSpace(reason)
+        && !string.Equals(reason.Trim(), "up to date", StringComparison.OrdinalIgnoreCase);
+
     // The only thing in the way is a running server: a save, update and restart (deploy) can still run.
     // A group joins its regions' reasons with "; ", so each one must be a running world.
     public bool OnlyNeedsStop => HasUpdate && !CanUpdate && !string.IsNullOrEmpty(Reason) &&
@@ -31,6 +38,7 @@ public sealed record UpdateCheck(bool Ok, string Component, string Current, stri
 
     public string Describe(bool withReason = true) {
         if (!Ok) return "Check failed: " + (Error ?? "no answer");
+        if (IsIncomplete) return "Check incomplete: " + Capital(Reason!.Trim()) + ".";
         var at = Short(Current);
         if (Behind <= 0) return $"Up to date ({at}).";
         var line = $"Update available: {Behind} new commit{(Behind == 1 ? "" : "s")} ({at} -> {Short(Available)}).";

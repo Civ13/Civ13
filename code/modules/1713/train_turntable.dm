@@ -14,6 +14,7 @@
 #define TURNTABLE_TIME 20 // deciseconds for a quarter turn of the empty bridge
 #define TURNTABLE_WEIGHT_TIME 6 // more for each unit of weight standing on it
 #define TURNTABLE_TIME_MAX 150
+#define TURNTABLE_LARGE_RADIUS 5
 
 /obj/structure/rails/turntable
 	name = "turntable bridge"
@@ -84,7 +85,7 @@
 /obj/structure/train_turntable/large
 	name = "large turntable"
 	desc = "The pivot of a large locomotive turntable. Its bridge carries eleven tiles of rail across a pit eleven tiles square: room for a main-line engine with its tender."
-	radius = 5
+	radius = TURNTABLE_LARGE_RADIUS
 
 /obj/structure/train_turntable/persistence_runtime_var(key)
 	return key == "busy" || ..(key)
@@ -178,6 +179,9 @@
 	var/list/pit = pit_tiles()
 	if (!pit)
 		return "\The [src] is too near the edge of the land: its pit is [radius * 2 + 1] tiles square."
+	for (var/obj/structure/train_turntable/other in range(radius + TURNTABLE_LARGE_RADIUS, src))
+		if (other != src && other.laid && get_dist(src, other) <= radius + other.radius)
+			return "The pit overlaps \the [other]. Leave room between the tables."
 	var/list/bridge = bridge_tiles()
 	for (var/turf/T in pit)
 		if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/trench) || (istype(T, /turf/floor/beach/water) && !bridge_deck_at(T)))
@@ -446,3 +450,4 @@
 #undef TURNTABLE_TIME
 #undef TURNTABLE_WEIGHT_TIME
 #undef TURNTABLE_TIME_MAX
+#undef TURNTABLE_LARGE_RADIUS
