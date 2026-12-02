@@ -226,7 +226,8 @@ public static class Program {
                 Console.WriteLine("Verified launcher update downloaded. Restarting after this launcher exits...");
                 return true;
             }
-        } catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or OperationCanceledException or TimeoutException or JsonException or FormatException) {
+        } catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or OperationCanceledException or TimeoutException
+            or JsonException or FormatException or System.ComponentModel.Win32Exception) {
             Console.WriteLine("Launcher update unavailable during " + updateStage + ": " + Updater.DescribeFailure(e));
         }
         return false;
