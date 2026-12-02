@@ -35,7 +35,7 @@ class LatrineWasteTest(unittest.TestCase):
         self.assertIn("var/obj/structure/toilet/pit = in_outhouse ? loc : T", shit)
         self.assertIn("pit.take_night_soil(V)", shit)
         self.assertNotIn("V.forceMove(T)", shit)
-        piss = proc(POO, "/mob/living/human/proc/handle_piss()")
+        piss = proc(POO, "/mob/living/human/proc/handle_piss(")
         self.assertIn("T.take_urine(rand(5,10))", piss)
         self.assertIn("O.take_urine(rand(5,10))", piss)
 
