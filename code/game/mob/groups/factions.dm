@@ -242,6 +242,13 @@
 			to_chat(usr, "You are not part of any faction.")
 			return
 		else
+			// The seat of a leader away in another land is held for their house (faction_seat_hold.dm).
+			if (U.faction_seat_returns())
+				visible_message("<big>[U] is again the Leader of [U.civilization]!</big>")
+				return
+			if (map.faction_seat_blocks_claim(U.civilization, U))
+				to_chat(usr, SPAN_WARNING("The leader of [U.civilization] is away in another land, and the seat is held for them for up to [office_leader_away_days()] days."))
+				return
 			if (!map.change_faction_leader(U.civilization, null, U))
 				to_chat(usr, SPAN_WARNING("You cannot claim leadership. The faction must have a vacant leader position and you must be a living member."))
 				return
