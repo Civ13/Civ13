@@ -56,6 +56,7 @@
 	OpenPort("none")
 	sleep(1)
 	try
+		movementMachine = new
 		new /obj/map_metadata/combat_fixture
 		var/mismatches = 0
 		for (var/path in typesof(/mob/living/simple_animal))

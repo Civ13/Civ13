@@ -1022,6 +1022,9 @@
 /mob/living/simple_animal/proc/LostTarget()
 	if (npc_subtile_pursuit_enabled)
 		npc_subtile_stop_pursuit()
+	// Hunters scan for eligible prey from idle. A stale target can suppress that scan.
+	if (behaviour == "hunt")
+		npc_set_combat_target(null)
 	stance = HOSTILE_STANCE_IDLE
 	walk(src, FALSE)
 
