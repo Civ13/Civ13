@@ -181,6 +181,9 @@ def check(evidence: Path) -> dict:
         if not run.get("passed"):
             problems.append(f"seed {seed}: probe failed: {run.get('failure')}")
             continue
+        if run.get("daemon_exit"):
+            problems.append(f"seed {seed}: DreamDaemon exited with status {run['daemon_exit']}")
+            continue
         mode_errors = {k: v for k, v in run.get("runtime_errors", {}).items() if "zombie_city" in k}
         if mode_errors:
             problems.append(f"seed {seed}: runtime errors in zombie city code: {mode_errors}")
@@ -188,6 +191,13 @@ def check(evidence: Path) -> dict:
             problems.append(f"seed {seed}: generation took {run['generation_ds'] / 10:.1f} s, over {MAX_GENERATION_DS / 10:.0f} s")
         manifest = json.loads((run_dir / "layout.json").read_text())
         rows = parse_grid((run_dir / "grid.txt").read_text())
+        for field, marker in (("entries", "E"), ("exits", "V")):
+            expected = {(p["x"], p["y"]) for p in manifest[field]}
+            actual = {(x, y) for y, row in enumerate(reversed(rows), 1)
+                      for x, cell in enumerate(row, 1) if cell == marker}
+            if expected != actual:
+                problems.append(f"seed {seed}: {field} grid markers disagree with manifest "
+                                f"({len(expected - actual)} missing, {len(actual - expected)} unexpected)")
         reach = reachability(rows)
         if reach["unreachable"]:
             problems.append(f"seed {seed}: unreachable required cells {reach['unreachable']}")

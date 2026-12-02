@@ -181,6 +181,9 @@ var/global/sun_shadows_busy = FALSE
 	layer = SUN_TREE_SHADOW_LAYER
 	plane = FLOOR_PLANE
 	mouse_opacity = 0
+	// Keep the existing plane, but let the shadow use its own transparent
+	// mouse mask. Movables normally inherit the vis parent's ID and mask.
+	vis_flags = VIS_INHERIT_PLANE
 	anchored = TRUE
 	should_save = FALSE
 	appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM

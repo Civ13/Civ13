@@ -168,6 +168,11 @@
 	arcane_examine(user)
 	substance_examine(user) // faction_substances.dm
 	heap_examine(user) // item_heaps.dm
+	var/turf/site = loc
+	if (isturf(site) && length(site.item_pile_labels?[src]))
+		var/count_text = item_pile_count_text(user, site, src, group_only = TRUE)
+		if (count_text)
+			to_chat(user, "There are [count_text] in this group.")
 	coating_examine(user) // poison_coatings.dm
 
 /obj/item/attack_hand(mob/user as mob)
