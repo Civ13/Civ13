@@ -393,6 +393,99 @@ var/global/train_codec_runtime_error = FALSE
 	var/list/steam_wire = islist(steam_state) ? json_decode(json_encode(steam_state)) : null
 	var/obj/structure/trains/locomotive/coal/mainline/other = new(locate(11, 10, 1))
 	train_codec_check("steam_state_roundtrip", train_transfer_apply_car_state(other, steam_wire) && other.water == 56 && other.pressure == 40 && other.clinker == 30 && other.plug_dropped && !other.injector)
+// Replay a departure against an earlier checkpoint with different stock at the edge.
+/proc/train_codec_departure_probe()
+	var/turf/dock = locate(3, 1, 1)
+	var/turf/earlier = locate(8, 1, 1)
+	var/mob/living/human/train_codec_rider/H = new(dock)
+	H.persistence_owner_ckey = "driver"
+	H.real_name = "Alex Driver"
+	var/obj/structure/trains/locomotive/engine = new(earlier)
+	engine.dir = EAST
+	var/obj/structure/closet/crate/crate = new(earlier)
+	var/obj/item/weapon/crowbar/taken = new(crate)
+	var/obj/item/weapon/crowbar/spare = new(crate)
+	var/savefile/F = new("train-checkpoint.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/crate_ref = map_storage.BuildVarDirectory(F, crate, 1)
+	var/ref = map_storage.BuildVarDirectory(F, engine, 1)
+	var/spare_id = spare.train_edge_source_id
+	var/taken_id = taken.train_edge_source_id
+	train_codec_check("two identical checkpoint tools have distinct IDs", train_edge_source_id_valid(spare_id) && spare_id != taken_id && train_edge_source_id_valid(taken_id))
+	map_storage.clear_bookkeeping()
+	spare.forceMove(earlier)
+	crate.forceMove(dock)
+	engine.forceMove(dock)
+	var/list/captured = train_transfer_capture(engine, "ckey:driver", "alpha", "beta", "edge", null, list())
+	var/list/M = captured["manifest"]
+	train_codec_check("production capture accepts the train", islist(M))
+	if (!M)
+		world.log << "Capture refused: [captured["error"]]"
+		return
+	var/list/record = list("manifest" = M, "from" = list(list(dock.x, dock.y, dock.z)), "heading" = EAST, "edge" = list("east", 0.5, "beta"))
+	var/list/P = json_decode(json_encode(list("train" = record, "rail_trip" = M["journey"], "rail_seat" = list(1, 2))))
+	train_codec_check("the train journal payload is valid", train_edge_payload_ok(P))
+	train_edge_strip(captured)
+	qdel(spare)
+	crate = map_storage.Load_Entry(F, crate_ref, null, earlier)
+	if (crate)
+		crate.after_load()
+		crate.persistence_restore_finished()
+	spare = null
+	taken = null
+	for (var/obj/item/weapon/crowbar/I in crate)
+		if (I.train_edge_source_id == spare_id)
+			spare = I
+		if (I.train_edge_source_id == taken_id)
+			taken = I
+	train_codec_check("the checkpoint restores the crate and both tools", crate && taken && spare)
+	if (!crate || !taken || !spare) return
+	engine = map_storage.Load_Entry(F, ref, null, earlier)
+	if (engine)
+		engine.after_load()
+		engine.persistence_restore_finished()
+	train_codec_check("production loader restores the engine to its earlier tile", engine && engine.loc == earlier)
+	if (!engine) return
+	var/obj/structure/trains/locomotive/other = new(dock)
+	var/obj/item/weapon/crowbar/bar = new(dock)
+	var/list/bad = json_decode(json_encode(P))
+	bad["train"]["manifest"]["entities"][1]["payload"]["items"][1]["edge_source_id"] = 17
+	train_codec_check("invalid crate item identity is rejected", !train_edge_payload_ok(bad))
+	var/list/legacy = json_decode(json_encode(P))
+	legacy["train"]["manifest"]["segments"][1]["id"] = "[M["id"]]:s1"
+	train_codec_check("legacy positional manifests still decode", train_edge_payload_ok(legacy))
+	train_edge_replayed(H, legacy)
+	train_codec_check("a legacy journal preserves both trains", !QDELETED(engine) && !QDELETED(other))
+	other.train_edge_source_id = engine.train_edge_source_id
+	train_edge_replayed(H, P)
+	train_codec_check("duplicate checkpoint IDs preserve both trains", !QDELETED(engine) && !QDELETED(other))
+	other.train_edge_source_id = null
+	var/obj/structure/trains/locomotive/tail = new(get_step(earlier, WEST))
+	var/list/segments = M["segments"].Copy()
+	var/list/second = segments[1].Copy()
+	second["id"] = tail.ensure_train_edge_source_id()
+	segments += list(second)
+	engine.connected = tail
+	var/list/pair = train_edge_checkpoint_cars(segments)
+	train_codec_check("both identified sections of a coupled train match", length(pair) == 2 && pair[1] == engine && pair[2] == tail)
+	engine.connected = other
+	train_codec_check("a same-type replacement tail of the same length does not match", !train_edge_checkpoint_cars(segments))
+	train_edge_replayed(H, P)
+	train_codec_check("a changed consist is left intact", !QDELETED(engine) && !QDELETED(other))
+	engine.connected = null
+	var/obj/item/weapon/crowbar/extra = new(earlier)
+	train_edge_replayed(H, P)
+	train_codec_check("another locomotive and its cargo survive at the recorded departure tile", !QDELETED(other) && !QDELETED(bar))
+	train_codec_check("the reloaded locomotive at its earlier position leaves", QDELETED(engine))
+	train_codec_check("only the crate and the tool that crossed leave the checkpoint", QDELETED(crate) && QDELETED(taken) && !QDELETED(spare) && spare.loc == earlier)
+	train_codec_check("uncaptured cargo stays on the restored deck tile", !QDELETED(extra) && extra.loc == earlier)
+	var/obj/structure/trains/returning = train_transfer_build(M, list(earlier), EAST, TRUE)
+	train_codec_check("the returning train rebuilds from the same manifest", istype(returning))
+	train_edge_replayed(H, P)
+	train_codec_check("a repeated departure preserves the rebuilt train and the bystander", returning && !QDELETED(returning) && !QDELETED(other))
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -407,6 +500,7 @@ var/global/train_codec_runtime_error = FALSE
 		train_codec_heavy_probe()
 		train_codec_journey_probe()
 		train_codec_edge_probe()
+		train_codec_departure_probe()
 	catch(var/exception/E)
 		train_codec_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"

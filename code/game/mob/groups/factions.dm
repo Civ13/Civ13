@@ -527,7 +527,8 @@
 			else if (house_arms && (symbol in faction_symbol_shapes))
 				if (!nation_flag)
 					desc = "This is the banner of [faction], a house of no faction."
-				overs = image("icon" = icon, "icon_state" = "b_[symbol]")
+				// "big cross" is drawn by the state "b_big_cross".
+				overs = image("icon" = icon, "icon_state" = "b_[replacetext(symbol, " ", "_")]")
 				overs.color = color1
 			if (overs)
 				overlays += overs

@@ -123,6 +123,9 @@
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	if (engine && (!engine.on || !(fueltank?.reagents?.total_volume > 0)))
+		stopmovementloop()
+		return FALSE
 	return ..()
 
 /obj/structure/vehicle/raft/do_move(m_dir = null, interval = null)

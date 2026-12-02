@@ -97,7 +97,7 @@ class VehicleDesignerPictures(unittest.TestCase):
         source = (CRAFT / 'vehicle_designer.dm').read_text(encoding='utf-8')
         block = source.split('var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()\n/proc/vehicle_designer_sprites_table()\n\treturn list(', 1)[1].split('\n)', 1)[0]
         pairs = re.findall(r'"(\w+)" = \'([^\']+)\'', block)
-        self.assertEqual(len(pairs), 16)
+        self.assertEqual(len(pairs), 20)
         self.assertEqual(len({k.lower() for k, _ in pairs}), len(pairs))
         for key, path in pairs:
             with self.subTest(picture=key):

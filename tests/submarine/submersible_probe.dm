@@ -117,7 +117,15 @@ var/submersible_runtime_error = FALSE
 		sea_hull_ram(S, get_turf(S), null)
 	submersible_check(S.health == 25 && S.depth_rating() == SEA_ZONE_SHELF, "rams alone never wreck it, but a battered hull is only fit for the shelf")
 	S.health = 150
+	S.battery = 2
+	S.last_process = 0
+	S.process()
+	submersible_check(!S.battery && !S.lamps && !S.light_range && !S.light, "a lamp goes out on the systems tick that spends its last charge")
+	S.battery = 20
+	S.set_lamps(TRUE)
+	submersible_check(S.ping(P) && !S.battery && !S.lamps && !S.light_range && !S.light, "an exactly funded sonar ping succeeds and puts out the lamps immediately")
 	S.battery = 1
+	S.set_lamps(TRUE)
 	S.process()
 	S.last_process = world.time - 20
 	S.process()

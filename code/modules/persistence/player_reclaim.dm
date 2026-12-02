@@ -62,7 +62,7 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 	if(!istext(key) || !length(key)) return 0
 	if(copytext(key, 1, 2) != "@") return 1
 	var/slot = text2num(copytext(key, 2, 3))
-	if(!isnum(slot) || slot < 2 || slot > character_slots_max || length(key) < 4) return 0
+	if(!isnum(slot) || slot < 2 || slot > character_slots_max || length(key) < 3) return 0
 	if(copytext(key, 3, 4) == "@") return 0 // slot keys never nest
 	return slot
 

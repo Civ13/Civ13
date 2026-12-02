@@ -14,4 +14,4 @@ python3 tests/ecology_spawning/run_linux.py . tests/travel_condition/probe.dm 30
 ```
 
 The probe sends a body through `region_travel_payload`, `region_travel_decode`
-and `region_travel_build` and checks every field arrives, sea legs, scurvy and calories too (15 checks).
+and `region_travel_build` and checks every field arrives, including malaria, worms and zombie infection, as well as sea legs, scurvy and calories.

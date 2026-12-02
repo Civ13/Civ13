@@ -207,6 +207,15 @@ var/mouse_runtime_error = FALSE
 	P.stage = P.readyStageMin
 	mouse_check(P.rodent_strip_harvest() && !QDELETED(P) && P.stage < P.readyStageMin, "mice eat a ripe crop but the plant lives")
 	qdel(P)
+	var/turf/plot = locate(5, 8, 1)
+	plot = plot.ChangeTurf(/turf/floor/dirt/ploughed, FALSE, FALSE)
+	var/obj/structure/farming/plant/liquorice/crop = new(plot)
+	crop.stage = crop.readyStageMin - 1
+	crop.growth()
+	mouse_check(crop.icon_state == "liquorice-grow5" && (crop.icon_state in icon_states(crop.icon)) && !crop.readyHarvest(), "unripe liquorice stays visible at its last growth stage")
+	crop.stage = crop.readyStageMin
+	mouse_check(crop.rodent_strip_harvest() && crop.icon_state == "liquorice-grow5" && crop.stage == 6, "a stripped liquorice crop keeps its stage and visible sprite")
+	qdel(crop)
 	qdel(S)
 
 	// Spreading needs soft ground, room and nobody watching.

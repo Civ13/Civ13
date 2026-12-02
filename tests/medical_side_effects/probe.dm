@@ -43,7 +43,32 @@ var/se_runtime_error = FALSE
 		se_check(length(H.side_effects) == 2 && istype(H.side_effects[2], /datum/medical_effect/cramps), "a different effect is registered separately")
 		H.add_side_effect("Nonexistent")
 		se_check(length(H.side_effects) == 2, "an unknown effect name is ignored")
+		se_cure_checks()
 	catch(var/exception/e)
 		se_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = se_failures, "runtime_error" = se_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/proc/se_cure_checks()
+	initialize_chemical_reagents()
+	var/mob/living/human/side_effect_probe/H = new(locate(3, 3, 1))
+	H.create_reagents(100)
+	H.reagents.add_reagent("tricordrazine", 15)
+	H.life_tick = 60
+	H.handle_medical_side_effects()
+	var/datum/medical_effect/headache/headache = locate() in H.side_effects
+	se_check(headache && headache.start == 60, "the trigger registers a headache on the medical tick")
+	H.reagents.clear_reagents()
+	H.add_side_effect("Cramps", 5)
+	var/datum/medical_effect/cramps/cramps = locate() in H.side_effects
+	H.reagents.add_reagent("paracetamol", 1)
+	H.life_tick = 61
+	H.handle_medical_side_effects()
+	se_check(headache && (headache in H.side_effects), "treatment waits for the next medical tick")
+	H.life_tick = 75
+	H.handle_medical_side_effects()
+	se_check(!(headache in H.side_effects) && (cramps in H.side_effects), "a cure between flares clears only the matching effect")
+	H.reagents.clear_reagents()
+	H.life_tick = 135
+	H.handle_medical_side_effects()
+	se_check(!(headache in H.side_effects), "the headache stays cleared after the cure leaves the bloodstream")

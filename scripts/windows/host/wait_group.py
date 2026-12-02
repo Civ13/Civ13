@@ -29,16 +29,17 @@ def reached(entry, until):
     if until == 'compiled':
         return operation.get('action') == 'update' and phase in ('compiled', 'done') and not entry.get('busy')
     if until == 'handed-over':
-        # A region that is not awake has nothing to hand over: the host service installs the
-        # staged build when it wakes or starts.
-        if entry.get('state') != 'awake':
-            return not entry.get('busy')
-        # A region the stage step found already on the latest revision has nothing to hand
-        # over either (its handover is refused as "no staged build"); deploying it again, or
-        # deploying the group after one region was done alone, must not fail on it.
-        if (entry.get('stage') or {}).get('phase') == 'current':
-            return not entry.get('busy')
-        return operation.get('action') == 'handover' and phase == 'done' and not entry.get('busy')
+        if entry.get('busy'):
+            return False
+        state = entry.get('state')
+        if state in ('stopped', 'cold', 'asleep'):
+            return True  # the host service installs the staged build when the region starts or wakes
+        stage = entry.get('stage') or {}
+        revision = stage.get('revision')
+        # An older handover can still be the last action if the new request was refused.
+        # The answering world also confirms updates that finished by another route.
+        return (state == 'awake' and entry.get('listening') and stage.get('phase') in ('ready', 'current')
+                and bool(revision) and (entry.get('world') or {}).get('revision') == revision)
     if until == 'mainland-active':
         stage = entry.get('stage') or {}
         world = entry.get('world') or {}
@@ -73,8 +74,15 @@ def failed(entry, until=None):
         return 'it is still running and not saving (its stop was refused; see the answer above)'
     if until == 'mainland-active' and entry.get('state') in ('stopped', 'cold', 'asleep') and not entry.get('busy'):
         return 'the mainland must be awake before other regions can update'
-    if until in ('handed-over', 'mainland-active') and entry.get('state') == 'awake' and not entry.get('busy') and operation.get('action') != 'handover':
-        return 'its handover was refused (see the answer above); it keeps running on the old build'
+    if until in ('handed-over', 'mainland-active') and entry.get('state') == 'awake' and not entry.get('busy'):
+        stage = entry.get('stage') or {}
+        handover = operation.get('action') in ('handover', 'auto-handover')
+        if stage.get('phase') == 'current' or (handover and operation.get('phase') == 'done'):
+            running = (entry.get('world') or {}).get('revision')
+            if running and stage.get('revision') and running != stage['revision']:
+                return 'its running build does not match the staged build'
+        elif not handover:
+            return 'its handover was refused (see the answer above); it keeps running on the old build'
     return None
 
 

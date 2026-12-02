@@ -523,6 +523,71 @@ var/naval_runtime_error = FALSE
 	naval_check(!ways.design && !ways.draught_code && !slipway_frame_count(ways), "giving her up clears the post")
 	qdel(skiff)
 
+	// ---- Fuel tanks and bolted gear (naval/ship_fittings.dm) ----
+	// Her bow is up the sheet: the engine sits ahead of the tiller at 1,2.
+	var/datum/ship_draught/tanker = draught_box(3, 5, "Tanker")
+	tanker.set_piece(1, 3, "ED")
+	naval_check(!tanker.tank_pairs().len && tanker.untanked_engines().len == 1 && !tanker.coupled_tank_units() && findtext(jointext(tanker.figure_lines(), " "), "on 450 units"), "an engine with no tank drawn is figured on a huge tank")
+	tanker.set_piece(0, 3, "FY")
+	tanker.set_piece(2, 4, "FX")
+	tanker.set_piece(2, 0, "FM")
+	var/list/tank_pairs = tanker.tank_pairs()
+	naval_check(tank_pairs.len == 1 && tank_pairs["1,3"] == "2,4" && tanker.coupled_tank_units() == 450 && tanker.spare_tanks().len == 2 && !tanker.untanked_engines().len, "an engine takes the biggest tank touching it and the others are spare ([tank_pairs["1,3"]])")
+	tanker.set_piece(2, 4, null)
+	tanker.set_piece(2, 0, null)
+	naval_check(tanker.tank_pairs()["1,3"] == "0,3" && tanker.coupled_tank_units() == 120 && findtext(jointext(tanker.figure_lines(), " "), "on 120 units"), "her fuel figures are for the tank drawn beside her engine ([jointext(tanker.figure_lines(), " ")])")
+	tanker.set_piece(0, 0, "DC", SOUTH)
+	tanker.set_piece(2, 0, "HY")
+	var/datum/design_report/tank_report = tanker.check_design()
+	naval_check(draught_report_has(tank_report, DESIGN_NOTE, "coupled to the engine beside it") && !draught_report_has(tank_report, DESIGN_WARNING, "no fuel tank") && !draught_report_has(tank_report, DESIGN_WARNING, "depth charge rack"), "the checks say her tank is coupled at launch")
+	qdel(tank_report)
+	tanker.set_piece(0, 0, "DC", NORTH)
+	tanker.set_piece(1, 1, "ED")
+	tank_report = tanker.check_design()
+	naval_check(draught_report_has(tank_report, DESIGN_WARNING, "no fuel tank beside") && draught_report_has(tank_report, DESIGN_WARNING, "depth charge rack points onto her own deck"), "a second engine with no tank and a rack facing inboard are warned of")
+	qdel(tank_report)
+	tanker.set_piece(1, 1, null)
+	tanker.set_piece(0, 0, "DC", SOUTH)
+	var/list/gated = list()
+	for (var/key in list("FY", "FM", "FT", "FX", "SL", "GT", "SR", "AP", "DC", "HY", "SO", "SM", "DG", "L", "BT", "DV", "SB", "CR"))
+		var/list/row = ship_draught_pieces()[key]
+		if (!row || !istext(row["node"]))
+			gated += key
+	naval_check(!gated.len, "fuel tanks and the later fittings wait for their research like an engine ([jointext(gated, " ")])")
+	var/obj/structure/slipway/tank_ways = new(locate(5, 20, 2))
+	tank_ways.dir = EAST
+	naval_check(!tank_ways.draught_refusal(tanker), "the berth takes the Tanker ([tank_ways.draught_refusal(tanker)])")
+	tank_ways.lay_draught(tanker)
+	guard = 0
+	while (tank_ways.next_piece() && guard++ < 80)
+		var/list/needed = tank_ways.still_needed()
+		for (var/key in needed)
+			var/path = pay_paths[key]
+			var/obj/item/stack/stack = new path(tank_ways.loc)
+			stack.amount = needed[key]
+			tank_ways.pay(stack)
+	var/list/tank_berth = tank_ways.draught_berth(tanker)
+	var/obj/structure/engine/internal/diesel/tank_engine
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/built_tank
+	var/obj/structure/depth_charge_rack/built_rack
+	var/obj/structure/hydrophone/built_phone
+	for (var/turf/T in tank_berth)
+		tank_engine = tank_engine || (locate(/obj/structure/engine/internal/diesel) in T)
+		built_tank = built_tank || (locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small) in T)
+		built_rack = built_rack || (locate(/obj/structure/depth_charge_rack) in T)
+		built_phone = built_phone || (locate(/obj/structure/hydrophone) in T)
+	naval_check(tank_ways.finished() && tank_engine && built_tank && built_rack && built_phone && tank_engine.enginesize == 2000, "the slipway builds her engine, tank, rack and hydrophone ([tank_ways.status_text()])")
+	naval_check(built_rack && built_rack.anchored && built_rack.dir == WEST && built_phone && built_phone.anchored && tank_engine && !tank_engine.fueltank, "her rack and hydrophone are bolted down as built, the rack facing astern, and her tank waits for the launch")
+	launched = tank_ways.launch()
+	var/obj/structure/hull_tiller/tanker_tiller = launched
+	naval_check(istype(tanker_tiller) && tanker_tiller.craft && tank_engine && built_tank && tank_engine.fueltank == built_tank && built_tank.anchored && get_dist(tank_engine, built_tank) <= 1, "launched, her engine is coupled to the tank drawn beside it and both slid down with her ([istext(launched) ? launched : "launched"])")
+	if (istype(tanker_tiller) && tanker_tiller.craft)
+		var/datum/ship_draught/tanker_lines = ship_draught_survey(tanker_tiller)
+		naval_check(istype(tanker_lines) && tanker_lines.piece_count("FY") == 1 && tanker_lines.piece_count("DC") == 1 && tanker_lines.piece_count("HY") == 1 && tanker_lines.tank_pairs().len == 1, "her lines drawn from the hull show her tank, rack and hydrophone ([istext(tanker_lines) ? tanker_lines : "drawn"])")
+		if (istype(tanker_lines))
+			qdel(tanker_lines)
+	qdel(tanker)
+
 	// ---- Her sides (naval/hull_sides.dm) ----
 	var/obj/structure/railing/built/gunwale/G = new(locate(3, 3, 2))
 	var/obj/structure/railing/built/gunwale/bulwark/BW = new(locate(3, 3, 2))

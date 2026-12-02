@@ -107,10 +107,12 @@
 			burns += "[round(step_burn(VESSEL_SPEED_HALF) * 60, 0.1)] half"
 		if (step >= VESSEL_SPEED_FULL)
 			burns += "[round(step_burn(VESSEL_SPEED_FULL) * 60, 0.1)] full"
-		. += list(list("Engines burn", "[jointext(burns, ", ")] a minute", "Units of [fuels], all [engines.len] engine\s together. Each burns from the fuel tank or barrel coupled to it; built engines have none. An engine needs [round(start_fuel(), 0.1)] units in its tank to start."))
+		. += list(list("Engines burn", "[jointext(burns, ", ")] a minute", "Units of [fuels], all [engines.len] engine\s together. Each burns from the fuel tank or barrel coupled to it; an engine is built with the tank drawn beside it, or none. An engine needs [round(start_fuel(), 0.1)] units in its tank to start."))
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small = SHIP_SHEET_SMALL_TANK
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/big = SHIP_SHEET_BIG_TANK
-		var/units = initial(big.volume)
+		// The tanks drawn beside her engines, or the biggest tank there is.
+		var/drawn = coupled_tank_units()
+		var/units = drawn ? drawn : initial(big.volume)
 		var/list/lasts = list()
 		var/list/ranges = list()
 		for (var/order in list(VESSEL_SPEED_SLOW, VESSEL_SPEED_HALF, VESSEL_SPEED_FULL))
@@ -119,7 +121,7 @@
 			var/word = order == VESSEL_SPEED_FULL ? "full" : (order == VESSEL_SPEED_HALF ? "half" : "slow")
 			lasts += "[vehicle_figure_time(tank_seconds(units, order))] [word]"
 			ranges += "[tank_range(units, order)] [word]"
-		. += list(list("Fuel lasts", "[jointext(lasts, ", ")] on [units] units", "A huge fuel tank of [units] units coupled to each engine; the thirstiest engine runs dry first. A small tank of [initial(small.volume)] units lasts [vehicle_figure_time(tank_seconds(initial(small.volume), step))] at [ship_draught_step_name(step)]."))
+		. += list(list("Fuel lasts", "[jointext(lasts, ", ")] on [units] units", "[drawn ? "The smallest fuel tank drawn beside one of her engines, [units] units" : "A huge fuel tank of [units] units coupled to each engine; draw fuel tanks beside her engines to have them fitted"]; the thirstiest engine runs dry first. A small tank of [initial(small.volume)] units lasts [vehicle_figure_time(tank_seconds(initial(small.volume), step))] at [ship_draught_step_name(step)]."))
 		. += list(list("Range", "[jointext(ranges, ", ")] tiles", "On that tank, under her engines alone. A bigger engine burns more for the same pace, so draw no more engine than her speed needs, and sail or row when you can."))
 	if (piece_count("E"))
 		. += list(list("Steam", "[piece_count("E")] steam engine\s", "A steam engine burns the fires lit under its boiler, not a fuel tank: keep fuel for them aboard."))
@@ -133,8 +135,14 @@
 	var/guns = piece_count("H") + piece_count("Z")
 	if (guns)
 		aboard += "[guns] cannon\s"
+	if (piece_count("GT"))
+		aboard += "[piece_count("GT")] gun turret\s"
 	if (piece_count("L"))
 		aboard += "[piece_count("L")] torpedo tube\s"
+	if (piece_count("DC"))
+		aboard += "[piece_count("DC")] depth charge rack\s"
+	if (piece_count("AP"))
+		aboard += "[piece_count("AP")] belt armour plate\s"
 	var/pumps = piece_count("P") + piece_count("Q") + piece_count("U")
 	if (pumps)
 		aboard += "[pumps] pump\s"

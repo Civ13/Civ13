@@ -1,4 +1,5 @@
 """Offline tests for scripts/shard-group/shard_group.py with a fake machine."""
+from functools import partial
 import importlib.util
 import io
 import json
@@ -54,6 +55,40 @@ class SelectedMapTests(unittest.TestCase):
                                             cwd=cwd, capture_output=True, text=True, timeout=30)
                     self.assertEqual(expected, result.returncode, result.stderr)
                     self.assertIn('usage:', result.stdout.lower())
+
+    def test_battle_rotation_preserves_build_pair_when_dmb_replace_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            region = root / 'battle'
+            (region / 'maps').mkdir(parents=True)
+            (region / 'maps' / 'tiny.dmm').write_text('fixture')
+            (region / 'config').mkdir()
+            settings = {'root': str(root), 'region': 'battle', 'git': 'git', 'compiler': 'DreamMaker'}
+            (region / 'config' / 'shard_build.json').write_text(json.dumps(settings))
+            (region / 'region.dme').write_text(DME, newline='')
+            dmb, rsc = region / 'region.dmb', region / 'region.rsc'
+            dmb.write_bytes(b'old dmb')
+            rsc.write_bytes(b'old rsc')
+            build = root / '.rotation' / 'battle'
+            build.mkdir(parents=True)
+            (build / '.git').touch()
+            replace = os.replace
+
+            def fail_dmb_replace(source, target):
+                if target == dmb:
+                    raise OSError('fixture DMB replace failure')
+                return replace(source, target)
+
+            rotate = partial(battle_mapswap.rotate, runner=FakeMachine().run)
+            with mock.patch.object(battle_mapswap.Path, 'cwd', return_value=region), \
+                    mock.patch.object(battle_mapswap, 'rotate', rotate), \
+                    mock.patch.object(battle_mapswap, 'shard_group_module', return_value=shard_group), \
+                    mock.patch.object(os, 'replace', side_effect=fail_dmb_replace):
+                self.assertEqual(1, battle_mapswap.main(['battle_mapswap.py', 'tiny']))
+            state = battle_mapswap.read_json(region / 'data' / 'shard-host' / 'rotation.json')
+            self.assertEqual(('failed', 'fixture DMB replace failure'), (state['state'], state['error']))
+            self.assertEqual(b'old dmb', dmb.read_bytes())
+            self.assertEqual(b'old rsc', rsc.read_bytes())
 
 
 
@@ -2495,6 +2530,24 @@ class StagedBuildTests(unittest.TestCase):
 
     def compiles(self, cwd):
         return sum(1 for argv, where in self.machine.calls if argv[-1] == 'region.dme' and where == str(cwd))
+
+    def test_stage_request_can_retry_when_its_status_write_failed(self):
+        group, host = self.built()
+        region = next(region for region in group['regions'] if region['id'] == 'gaia')
+        command = ['--config', str(self.path), 'stage', '--region', 'gaia']
+        with mock.patch.object(shard_group, 'hosts', return_value=[(region, host)]):
+            with mock.patch.object(host, 'write_json', side_effect=PermissionError('stage status file is busy')), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                self.assertEqual(1, shard_group.main(command))
+            self.assertIn('stage status file is busy', json.loads(out.getvalue())['refused']['gaia'])
+            left_markers = (host.stage_lock.exists(), host.urgent_marker().exists())
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                code = shard_group.main(command)
+            answer = json.loads(out.getvalue())
+            self.assertEqual(0, code, answer)
+        self.assertEqual((False, False), left_markers)
+        host.work('stage', answer['accepted']['gaia']['operation'])
+        self.assertEqual('ready', host.read_json(host.stage_file)['phase'])
 
     def test_a_stage_whose_worker_ended_does_not_block_the_next_build(self):
         # A stage worker killed mid-compile (or by a restart of the machine) kept "a build is

@@ -46,6 +46,7 @@ var/global/list/region_travel_generic_skip = region_travel_generic_skip_table()
 /proc/region_travel_generic_skip_table()
 	return list(
 	"type", "parent_type", "vars", "contents", "loc", "x", "y", "z", "tag", "key", "ckey",
+	"train_edge_source_id",
 	"verbs", "locs", "overlays", "underlays", "vis_contents", "vis_locs", "appearance",
 	"screen_loc", "layer", "plane", "mouse_opacity", "group", "reagents", "client",
 	"animate_movement", "override", "glide_size", "particles", "filters", "transform",

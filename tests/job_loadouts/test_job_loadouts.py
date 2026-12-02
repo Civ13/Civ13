@@ -25,6 +25,15 @@ CAMP = '/datum/job/japanese/camp_officer'
 IJN = '/datum/job/japanese/ijn_sergeant'
 NAMBU = '/obj/item/weapon/gun/projectile/pistol/ww2/nambu'
 
+CIVILIAN_SLOT_FIXES = {
+    f'/datum/job/{faction}/civilian/medic': {'/obj/item/stack/money/real': 'slot_r_store'}
+    for faction in ('british', 'french', 'spanish', 'portuguese')
+}
+CIVILIAN_SLOT_FIXES['/datum/job/civilian/bank_teller_pioneer'] = {'/obj/item/stack/money/dollar/five': 'slot_r_hand'}
+CIVILIAN_SLOT_FIXES['/datum/job/civilian/townrancher'] = {
+    '/obj/item/weapon/gun/projectile/revolver/peacemaker': 'slot_r_hand',
+}
+
 
 def job_files():
     return {path: path.read_text(encoding='utf-8') for path in sorted(JOBS.glob('*.dm'))}
@@ -63,6 +72,9 @@ class JobLoadoutsTest(unittest.TestCase):
                 # #7000 moves this rejected fixed-slot item to a free-hand equip.
                 self.assertIn([NAMBU, 'slot_l_store'], items)
                 expected = [item for item in items if item != [NAMBU, 'slot_l_store']]
+            # These civilian jobs reused an occupied slot in the original loadout.
+            corrected_slots = CIVILIAN_SLOT_FIXES.get(path, {})
+            expected = [[item, corrected_slots.get(item, slot)] for item, slot in expected]
             self.assertEqual(found[path], expected, path)
             types = [t for t, _ in expected]
             self.assertEqual(len(types), len(set(types)), path)

@@ -118,7 +118,7 @@ class TrainingGearSources(unittest.TestCase):
                     'survival_workload', 'survival_ordinary_actions', 'survival_heavy_actions', 'exercise_token'):
             self.assertIn('"%s"' % key, body)
         self.assertNotIn('"exercise_fatigue"', body)
-        self.assertIn('return (key in list("reps", "lifting", "carry_tiles", "winded")) || ..()', GEAR)
+        self.assertIn('return (key in list("reps", "lifting", "carry_tiles", "last_hauler", "winded")) || ..()', GEAR)
         self.assertIn('return (key in list("strides", "run_strides", "last_stride")) || ..()', COURSE)
         self.assertIn('return (key in list("skips", "skipping", "winded")) || ..()', COURSE)
 
