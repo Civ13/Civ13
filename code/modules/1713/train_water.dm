@@ -51,6 +51,14 @@
 			return P
 	return null
 
+/// Returns the fuel a walkable tender's bunker holds, in firebox units.
+/proc/train_tender_fuel_max()
+	return TENDER_FUEL_MAX
+
+/// Returns the water a walkable tender's tank holds.
+/proc/train_tender_water_max()
+	return TENDER_WATER_MAX
+
 /// Returns the tender water capacity. Returns 0 by default.
 /obj/structure/trains/proc/tender_water_max()
 	return 0
