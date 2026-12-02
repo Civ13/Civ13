@@ -4601,7 +4601,7 @@
 "/mob/living/human:language_exposure": ["datum/language/L, mob/speaker", "Applies language gain from hearing speaker use language L, when the speaker knows it better."],
 "/mob/living/human:language_rows": ["", "Returns one row per learnable language this character knows, with score and whether it is their mother tongue or default."],
 "/mob/living/human:lanyard_for": ["obj/item/I", "Returns a worn lanyard with room that accepts item I, or null."],
-"/mob/living/human:lapse_exercise": ["token", "Cancels the set and tells the player they rested too long when token is still current."],
+"/mob/living/human:lapse_exercise": ["token, window = 0", "Cancels the set and tells the player they rested too long when token is still current."],
 "/mob/living/human:laugh": ["", "Emote verb that makes you perform the laugh emote."],
 "/mob/living/human:leader_order_hold_mult": ["", "Returns the damage multiplier from an active Hold order."],
 "/mob/living/human:leader_order_move_mult": ["", "Returns the movement multiplier from an active Move order."],
