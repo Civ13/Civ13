@@ -247,6 +247,7 @@ export function StorageWindow(ui: ScreenProps<StorageWindowData>) {
         <h2>You</h2>
         <div className={`stor-hands${drag && over === handsId ? ' stor-group-drop' : ''}`} {...dropProps(handsGroup)}>
           {hands.map(hand => {
+            if (hand.item && !matches(hand.item)) return null;
             const side = str(hand.side) === 'left' ? 'Left hand' : 'Right hand';
             return hand.item
               ? <Tile key={str(hand.side)} item={hand.item} query={find} interactive={interactive} selected={picked.includes(str(hand.item.id))}
