@@ -152,8 +152,11 @@ def main():
         if not result_path.exists():
             raise SystemExit(f"No result.json (daemon exit {process.returncode}); see {output}")
         result = json.loads(result_path.read_text())
-        summary = {"probe": args.probe, "passed": bool(result.get("passed")), "failure": result.get("failure"),
-                   "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode}
+        summary = {"probe": args.probe, "passed": bool(result.get("passed")) and process.returncode == 0,
+                   "failure": result.get("failure"), "wall_seconds": round(time.monotonic() - started),
+                   "daemon_exit": process.returncode}
+        if process.returncode and not summary["failure"]:
+            summary["failure"] = f"DreamDaemon exited with status {process.returncode}"
         if summary["passed"]:
             summary.update(summarize_projectile(result) if args.probe == "projectile" else summarize_range(result))
         (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
