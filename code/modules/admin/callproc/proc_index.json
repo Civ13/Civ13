@@ -1454,6 +1454,7 @@
 "/datum/crafting_window:processing_row": ["list/route, row_id, list/budget", "Builds one processing route row showing its outputs for the crafting window."],
 "/datum/crafting_window:product_image": ["typepath, list/budget", "Returns the cached image data for typepath, within the per-push picture budget."],
 "/datum/crafting_window:push_cached": ["", "Pushes the cached window data to the viewer without rebuilding it."],
+"/datum/crafting_window:recover_images": ["names", "Builds a bounded inline recovery batch for preview names already offered to this window."],
 "/datum/crafting_window:refresh": ["", "Refreshes the window, switching to the next material in reach if the current one ran out."],
 "/datum/crafting_window:row_data": ["datum/stack_recipe/R, sublist, index, category, list/budget, list/pinned, list/recent", "Builds the data for one recipe row of the crafting window."],
 "/datum/crafting_window:still_valid": ["mob/living/human/H", "Returns TRUE when H is still the viewer and the source stack is still usable for this window."],
