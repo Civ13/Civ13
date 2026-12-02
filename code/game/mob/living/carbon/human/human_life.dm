@@ -920,8 +920,11 @@
 			jitteriness = max(0, jitteriness - 3)
 			halloss = max(0, halloss - 1)
 
-		//Other
+		var/was_stunned = stunned
+		var/was_weakened = weakened
 		handle_statuses()
+		if ((was_stunned && !stunned) || (was_weakened && !weakened))
+			update_icons()
 
 		if (drowsyness)
 			drowsyness--
@@ -947,6 +950,11 @@
 				set_light(0)
 				to_chat(src, "<span class='notice'>The glowing phosphor dye has finally faded.</span>")
 	return TRUE
+
+/mob/living/human/handle_status_effects()
+	// Living humans already tick these timers in handle_regular_status_updates().
+	if (stat == DEAD)
+		return ..()
 
 /mob/living/human/handle_regular_hud_updates()
 	for (var/obj/screen/H in HUDprocess)
