@@ -33,6 +33,9 @@
 	var/per_second = A.cruise_fuel_per_second(null)
 	aircraft_check(per_second > 0 && A.fuel_holding(per_second * 20 * 6) && !A.fuel_holding(1000), "a flight's fuel is reckoned from cruise burn ([per_second] a second)")
 	var/old_turf = get_turf(A)
+	// An experimental plane keeps its use left across the crossing (demonstrations.dm).
+	A.make_experimental("powered_flight")
+	A.experimental_use_left = 3000
 	var/list/packed = A.air_crossing_pack()
 	aircraft_check(islist(packed) && islist(packed["record"]), "a flying, empty, stopped plane packs into a record ([istext(packed) ? packed : "ok"])")
 	var/list/record = islist(packed) ? packed["record"] : null
@@ -64,6 +67,7 @@
 	var/obj/structure/vehicleparts/axis/aircraft/B = air_crossing_build(plane, pivot, "gaia-1-2")
 	aircraft_check(istype(B) && B.airborne() && B.flight_state == AIRCRAFT_CRUISE && aircraft_frames_z(B, 2), "she is built flying on the open-air level")
 	aircraft_check(B && air_crossing_find("gaia-1-2") == B && B.air_crossing_hold > world.time, "and holds steady for her crew")
+	aircraft_check(B && B.experimental_node == "powered_flight" && B.experimental_use_left == 3000 && B.experimental_use_watching, "an experimental plane arrives still experimental, with its use left, still counting")
 	var/obj/structure/engine/internal/BE = B ? B.engine : null
 	aircraft_check(BE && BE.fueltank && BE.fueltank.reagents.total_volume >= 99, "her fuel came with her ([BE && BE.fueltank ? BE.fueltank.reagents.total_volume : 0])")
 	aircraft_check(B && !air_crossing_clear(record, pivot), "the sky she fills is no longer clear")

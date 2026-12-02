@@ -133,7 +133,7 @@
 		// An experimental section's piece is experimental too (demonstrations.dm).
 		if (F.experimental_node)
 			N.make_experimental(F.experimental_node)
-			N.experimental_expires = F.experimental_expires
+			N.experimental_use_left = F.experimental_use_left
 		F.broken = TRUE
 		qdel(F)
 

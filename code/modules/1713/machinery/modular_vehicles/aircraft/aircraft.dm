@@ -68,7 +68,7 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/edge_blocked = FALSE
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "experimental_use_watching")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()

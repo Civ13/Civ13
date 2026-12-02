@@ -437,17 +437,41 @@ var/late_wait_result = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 1 && demonstration_trial_going("powered_flight", plane), "landing intact finishes the flight trial")
 	W.broken = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 2, "a crash with broken wheels fails it")
-	// The experimental plane is one machine: parts hand their time to the controls.
+	// The experimental plane is one machine: parts hand their use left to the controls.
 	var/obj/structure/bed/chair/drivers/aircraft/loose/seat = new(locate(6,2,1))
 	seat.make_experimental("powered_flight")
-	var/seat_expires = world.realtime + 600
-	seat.experimental_expires = seat_expires
+	late_check(seat.experimental_use_left == 12000 && !seat.experimental_expires, "a plane's experimental part wears by use, not by the clock")
+	seat.experimental_use_left = 600
 	var/obj/structure/vehicleparts/frame/car/aircraft/section/F = new(locate(6,2,1))
 	plane.components += F
-	late_check(plane.absorb_experimental_parts() && plane.experimental_node == "powered_flight" && plane.experimental_expires == seat_expires && !seat.experimental_node && seat.name == initial(seat.name), "an experimental seat makes the whole plane experimental")
+	late_check(plane.absorb_experimental_parts() && plane.experimental_node == "powered_flight" && plane.experimental_use_left == 600 && !plane.experimental_expires && !seat.experimental_node && seat.name == initial(seat.name), "an experimental seat makes the whole plane experimental with the seat's use left")
 	plane.components -= F
 	qdel(F)
 	qdel(seat)
+	// Only use counts: an idle plane on the ground keeps its time.
+	plane.flight_state = AIRCRAFT_GROUND
+	var/obj/structure/engine/internal/plane_motor = plane.engine
+	var/was_on = plane_motor ? plane_motor.on : FALSE
+	if (plane_motor)
+		plane_motor.on = FALSE
+	late_check(!plane.experimental_count_use(500) && plane.experimental_use_left == 600, "a parked plane with its engine off uses none of its time")
+	plane.flight_state = AIRCRAFT_LOW
+	late_check(!plane.experimental_count_use(500) && plane.experimental_use_left == 100, "flying uses its time")
+	plane.flight_state = AIRCRAFT_GROUND
+	if (plane_motor)
+		plane_motor.on = TRUE
+		late_check(!plane.experimental_count_use(50) && plane.experimental_use_left == 50, "running its engine on the ground uses its time too")
+		plane_motor.on = was_on
+	plane.experimental_use_left = 50
+	plane.flight_state = AIRCRAFT_LOW
+	var/obj/structure/vehicleparts/axis/aircraft/scrap = new(locate(6,2,1))
+	scrap.make_experimental("powered_flight")
+	scrap.experimental_use_left = 50
+	scrap.flight_state = AIRCRAFT_GROUND
+	late_check(scrap.experimental_use_left == 50 && !scrap.experimental_count_use(100), "a parked experimental plane does not fall apart")
+	scrap.flight_state = AIRCRAFT_LOW
+	late_check(scrap.experimental_count_use(100) && QDELETED(scrap), "used up, the experimental plane falls apart")
+	plane.flight_state = AIRCRAFT_GROUND
 	// Convoy: a fueled motor vehicle with a loaded crate, counted in tiles.
 	var/obj/structure/vehicleparts/axis/car/truck = new(locate(7,2,1))
 	var/obj/structure/engine/internal/gasoline/truck_motor = new(locate(7,3,1))

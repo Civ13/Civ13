@@ -29,8 +29,11 @@
 #define DEMO_STEP 50
 // Share of the chapter a carried book needs before experimental builds.
 #define DEMO_KIT_SHARE 0.5
-// Experimental machines fall apart after this long (deciseconds, real time).
+// Experimental machines fall apart after this long (deciseconds): real time,
+// or for a build that wears by use (a plane) time in use.
 #define EXPERIMENTAL_LIFETIME 12000
+// How often a build that wears by use counts its use (deciseconds).
+#define EXPERIMENTAL_USE_TICK 100
 // Chance per check that an experimental machine fails during a demonstration.
 #define EXPERIMENTAL_MISHAP_CHANCE 4
 // A trial with an end (landing, distance) gets this many more checks to reach it.
@@ -123,6 +126,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /obj/structure
 	var/experimental_node = null // capstone this crude experimental build was made for
 	var/experimental_expires = 0 // world.realtime it falls apart at
+	var/experimental_use_left = 0 // deciseconds of use left, for a build that wears by use
 
 /obj/item/weapon/paper
 	var/demonstration_node = null // capstone these notes record a demonstration of
@@ -351,7 +355,11 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time.
 /obj/structure/proc/make_experimental(node_id)
 	experimental_node = node_id
-	experimental_expires = world.realtime + EXPERIMENTAL_LIFETIME
+	if (experimental_wears_by_use())
+		experimental_expires = 0
+		experimental_use_left = EXPERIMENTAL_LIFETIME
+	else
+		experimental_expires = world.realtime + EXPERIMENTAL_LIFETIME
 	name = "experimental [initial(name)]"
 	desc = "[initial(desc)] It is a crude experimental build, held together for a demonstration. It won't last."
 	// Generators wait for their age; an experimental one runs now.
@@ -362,6 +370,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 /// Schedules the check that makes an experimental structure decay when its lifetime ends.
 /obj/structure/proc/schedule_experimental_decay()
+	if (experimental_wears_by_use())
+		experimental_use_watch()
+		return
 	addtimer(CALLBACK(src, PROC_REF(experimental_decay_check)), max(10, experimental_expires - world.realtime))
 
 /// Timer callback that makes an expired experimental structure fall apart, or reschedules itself.
@@ -372,6 +383,62 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		schedule_experimental_decay()
 		return
 	experimental_fall_apart("falls apart")
+
+// A plane's experimental parts last for EXPERIMENTAL_LIFETIME of flying, not
+// of real time (Val, 2026-12-02): a kit waits while it is built and fuelled.
+/// Returns TRUE when this experimental build wears out by use rather than with time.
+/obj/structure/proc/experimental_wears_by_use()
+	return FALSE
+
+/// Starts counting use for a build that wears by use. Does nothing by default: loose parts wait.
+/obj/structure/proc/experimental_use_watch()
+	return
+
+/obj/structure/vehicleparts/axis/aircraft/experimental_wears_by_use()
+	return TRUE
+
+/obj/structure/vehicleparts/frame/car/aircraft/experimental_wears_by_use()
+	return TRUE
+
+/obj/structure/bed/chair/drivers/aircraft/experimental_wears_by_use()
+	return TRUE
+
+/obj/structure/vehicleparts/axis/aircraft
+	var/tmp/experimental_use_watching = FALSE
+
+/// Returns TRUE while the plane is in use: its engine running or it is off the ground.
+/obj/structure/vehicleparts/axis/aircraft/proc/experimental_in_use()
+	return (engine && engine.on) || airborne()
+
+/obj/structure/vehicleparts/axis/aircraft/experimental_use_watch()
+	if (experimental_use_watching || !experimental_node)
+		return
+	// Built before planes wore by use: give it a full lifetime of use.
+	if (experimental_use_left <= 0)
+		experimental_use_left = EXPERIMENTAL_LIFETIME
+		experimental_expires = 0
+	experimental_use_watching = TRUE
+	addtimer(CALLBACK(src, PROC_REF(experimental_use_tick)), EXPERIMENTAL_USE_TICK)
+
+/// Timer callback: counts a tick of use and makes the plane fall apart once its use runs out.
+/obj/structure/vehicleparts/axis/aircraft/proc/experimental_use_tick()
+	experimental_use_watching = FALSE
+	if (QDELETED(src) || !experimental_node)
+		return
+	if (experimental_count_use(EXPERIMENTAL_USE_TICK))
+		return
+	experimental_use_watch()
+
+// Counts amount of use while the plane is in use. TRUE when it fell apart.
+/// Spends amount deciseconds of use if the plane is in use; makes it fall apart when none is left. Returns TRUE when it fell apart.
+/obj/structure/vehicleparts/axis/aircraft/proc/experimental_count_use(amount)
+	if (!experimental_node || !experimental_in_use())
+		return FALSE
+	experimental_use_left = max(0, experimental_use_left - amount)
+	if (experimental_use_left > 0)
+		return FALSE
+	experimental_fall_apart("falls apart")
+	return TRUE
 
 /// Shows a message about how the experimental structure fails, then deletes it.
 /obj/structure/proc/experimental_fall_apart(how)
@@ -394,16 +461,18 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /// Takes over the earliest-expiring experimental marking from parts attached to this aircraft frame.
 /obj/structure/vehicleparts/axis/aircraft/proc/absorb_experimental_parts()
 	var/node = experimental_node
-	var/expires = experimental_expires
+	var/use_left = experimental_node ? experimental_use_left : EXPERIMENTAL_LIFETIME
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		for (var/obj/structure/O in get_turf(F))
 			if (O == src || !O.experimental_node)
 				continue
-			if (!node || O.experimental_expires < expires)
-				node = O.experimental_node
-				expires = O.experimental_expires
+			node = node || O.experimental_node
+			// A part from an older build (real-time decay) brings a full lifetime.
+			if (O.experimental_use_left > 0)
+				use_left = min(use_left, O.experimental_use_left)
 			O.experimental_node = null
 			O.experimental_expires = 0
+			O.experimental_use_left = 0
 			if (!istype(O, /obj/structure/vehicleparts/frame))
 				O.name = initial(O.name)
 			O.desc = initial(O.desc)
@@ -411,9 +480,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return FALSE
 	if (!experimental_node)
 		make_experimental(node)
-	if (expires < experimental_expires)
-		experimental_expires = expires
-		schedule_experimental_decay()
+	experimental_use_left = use_left
+	experimental_use_watch()
 	return TRUE
 
 /obj/structure/vehicleparts/axis/aircraft/experimental_fall_apart(how)
@@ -651,6 +719,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 #undef DEMO_KIT_SHARE
 #undef DEMO_NEEDS
 #undef EXPERIMENTAL_LIFETIME
+#undef EXPERIMENTAL_USE_TICK
 #undef EXPERIMENTAL_MISHAP_CHANCE
 #undef DEMO_TRIAL_EXTRA_STEPS
 #undef DEMO_CONVOY_TILES
