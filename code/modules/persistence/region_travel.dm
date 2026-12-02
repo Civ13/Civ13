@@ -242,10 +242,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/carried_traits = region_travel_traits(traits)
 	if(carried_traits.len)
 		P["traits"] = carried_traits
-	if(study_field_lock > world.realtime)
-		P["study_field_lock"] = study_field_lock
-	if(trade_lock > world.realtime)
-		P["trade_lock"] = trade_lock
+	region_travel_pack_deadline(P, "study_field_lock", study_field_lock)
+	region_travel_pack_deadline(P, "trade_lock", trade_lock)
 	if(study_interest in scholar_disciplines)
 		P["study_interest"] = study_interest
 	// Former names and the wait for the next change travel too (name_change.dm).
@@ -253,12 +251,7 @@ var/global/list/region_travel_carry_types = list(
 		P["former_names"] = former_names.Copy()
 	if(name_history_valid(name_history) && name_history.len)
 		P["name_history"] = name_history.Copy()
-	if(name_change_lock > world.realtime)
-		P["name_change_lock"] = name_change_lock
-		// Keep the numeric deadline for older peers. BYOND JSON rounds large
-		// numbers to six significant digits, which can move the deadline by minutes.
-		if(!region_travel_generic_exact_num(name_change_lock))
-			P["name_change_lock_exact"] = num2text(name_change_lock, 20)
+	region_travel_pack_deadline(P, "name_change_lock", name_change_lock)
 	// People and languages travel whole (region_travel_tongues.dm).
 	var/list/tongues = region_travel_tongues()
 	if(tongues)
@@ -333,6 +326,26 @@ var/global/list/region_travel_carry_types = list(
 			P[key] = extra[key]
 	return json_encode(P)
 
+// Older peers read the numeric deadline. Include its full decimal representation
+// when BYOND's six significant JSON digits would move it by minutes.
+/proc/region_travel_pack_deadline(list/P, field, deadline)
+	if(deadline > world.realtime)
+		P[field] = deadline
+		if(!region_travel_generic_exact_num(deadline))
+			P["[field]_exact"] = num2text(deadline, 20)
+
+/proc/region_travel_unpack_deadline(list/P, field)
+	if((field in P) && !isnum(P[field])) return FALSE
+	var/exact_field = "[field]_exact"
+	if(!(exact_field in P)) return TRUE
+	var/encoded = P[exact_field]
+	if(!isnum(P[field]) || !istext(encoded) || length(encoded) > 40) return FALSE
+	var/deadline = text2num(encoded)
+	if(!isnum(deadline) || deadline <= 0 || num2text(deadline, 20) != encoded) return FALSE
+	if(json_encode(deadline) != json_encode(P[field])) return FALSE
+	P[field] = deadline
+	return TRUE
+
 // Returns the decoded payload, or null when any field is out of bounds.
 /proc/region_travel_decode(payload)
 	if(!istext(payload) || length(payload) > REGION_TRAVEL_SHIP_PAYLOAD_MAX) return null
@@ -374,19 +387,11 @@ var/global/list/region_travel_carry_types = list(
 		P["faith"] = region_travel_faith_clean(P["faith"])
 	if("divine" in P)
 		P["divine"] = region_travel_divine_clean(P["divine"])
-	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
-	if(("trade_lock" in P) && !isnum(P["trade_lock"])) return null
+	for(var/field in list("study_field_lock", "trade_lock", "name_change_lock"))
+		if(!region_travel_unpack_deadline(P, field)) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
 	for(var/field in list("former_names", "name_history"))
 		if((field in P) && !name_history_valid(P[field])) return null
-	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
-	if("name_change_lock_exact" in P)
-		var/encoded_lock = P["name_change_lock_exact"]
-		if(!isnum(P["name_change_lock"]) || !istext(encoded_lock) || length(encoded_lock) > 40) return null
-		var/exact_lock = text2num(encoded_lock)
-		if(!isnum(exact_lock) || exact_lock <= 0 || num2text(exact_lock, 20) != encoded_lock) return null
-		if(json_encode(exact_lock) != json_encode(P["name_change_lock"])) return null
-		P["name_change_lock"] = exact_lock
 	var/owner = P["owner"]
 	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null

@@ -85,15 +85,19 @@ var/travel_condition_runtime_error = FALSE
 	H.name_change_lock = world.realtime + 6000000
 	if (region_travel_generic_exact_num(H.name_change_lock))
 		H.name_change_lock += 1024
+	H.study_field_lock = H.name_change_lock + 2048
+	H.trade_lock = H.name_change_lock + 4096
 	var/payload = H.region_travel_payload(list())
 	var/list/decoded = region_travel_decode(payload)
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
 	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
 	var/list/legacy = json_decode(payload)
 	travel_condition_check(A && A.name_change_lock == H.name_change_lock && A.name_change_lock != legacy["name_change_lock"], "the arrival keeps the exact rename deadline lost by numeric JSON")
-	legacy -= "name_change_lock_exact"
+	travel_condition_check(A && A.trade_lock == H.trade_lock && A.study_field_lock == H.study_field_lock, "trade and study-field deadlines also survive the crossing exactly")
+	for (var/field in list("name_change_lock", "trade_lock", "study_field_lock"))
+		legacy -= "[field]_exact"
 	var/list/old = region_travel_decode(json_encode(legacy))
-	travel_condition_check(old && old["name_change_lock"] == legacy["name_change_lock"], "legacy transfers keep their numeric rename deadline")
+	travel_condition_check(old && old["name_change_lock"] == legacy["name_change_lock"] && old["trade_lock"] == legacy["trade_lock"] && old["study_field_lock"] == legacy["study_field_lock"], "legacy transfers keep their numeric deadlines")
 	legacy["name_change_lock_exact"] = "123"
 	travel_condition_check(!region_travel_decode(json_encode(legacy)), "a conflicting precise rename deadline is refused")
 	legacy -= "name_change_lock"
