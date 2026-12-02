@@ -10246,6 +10246,7 @@
 "/obj/structure/oven:cook_station_dish": ["obj/item/I", "Cooks item I as a station dish in the oven. Returns TRUE when it was cooked."],
 "/obj/structure/oven:fire_loop": ["", "Burns fuel each cycle while the oven is lit and updates its icon."],
 "/obj/structure/oven:firing_charge": ["", "Returns the firing work this oven's glass and clay contents count for, tracking items already counted."],
+"/obj/structure/oven:recover_brine_salt": ["datum/reagents/brine", "Moves dissolved salt from brine into as many floor piles as it needs."],
 "/obj/structure/oven:refuel_wood_chips": ["obj/item/stack/wood_chips/chips, mob/living/human/H", "Adds wood chips as fuel to the oven for H. Returns TRUE when they were added."],
 "/obj/structure/painting_frame:held_canvas": ["", "Returns the canvas held in the frame, or null."],
 "/obj/structure/painting_frame:held_plan": ["", "Returns the ship plan held in the frame, or null."],
