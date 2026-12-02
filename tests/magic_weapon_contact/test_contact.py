@@ -76,7 +76,7 @@ class MagicWeaponContact(unittest.TestCase):
         for pattern in (r'if \(!force\s*\|\|[^\n]*\)\s*\n\s*return',
                         r'if \(M == user && user\.a_intent != I_HARM\)\s*\n\s*return',
                         r'if \(user\.pacifist\)[\s\S]*?\n\t\treturn',
-                        r'else\s*\n\s*to_chat\(H,[^\n]*catch your breath[^\n]*\)\s*\n\s*return'):
+                        r'if \(!effort\)\s*\n\s*to_chat\(H,[^\n]*catch your breath[^\n]*\)\s*\n\s*return'):
             match = re.search(pattern, body)
             self.assertIsNotNone(match, pattern)
             self.assertLess(match.end(), dispatch)

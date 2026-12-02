@@ -42,7 +42,7 @@
 		return "You can't get your legs under you."
 	if (shock_stage >= GET_UP_MAX_SHOCK)
 		return "The pain is too much to get up."
-	if (!ignore_stamina && stats["stamina"][1] < GET_UP_STAMINA)
+	if (!ignore_stamina && !can_exert("Footwork", GET_UP_STAMINA))
 		return "You're too exhausted to get up."
 	if (!ignore_cooldown && (getting_up || world.time < next_get_up))
 		return "You need to catch your breath before trying again."
@@ -79,8 +79,8 @@
 		return FALSE
 	getting_up = TRUE
 	next_get_up = world.time + GET_UP_COOLDOWN
-	stats["stamina"][1] = max(0, stats["stamina"][1] - GET_UP_STAMINA)
-	var/delay = get_up_delay()
+	var/effort = exert_stamina("Footwork", GET_UP_STAMINA)
+	var/delay = get_up_delay() / effort
 	visible_message(SPAN_NOTICE("[src] tries to push [gender == FEMALE ? "herself" : gender == MALE ? "himself" : "themselves"] back up."), \
 					SPAN_NOTICE("You try to push yourself back up."))
 	var/start = world.time

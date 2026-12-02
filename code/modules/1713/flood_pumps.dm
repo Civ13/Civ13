@@ -95,8 +95,8 @@ var/global/list/windmill_pumps = list()
 	return world.time < pumped_until
 
 /// Registers one stroke of the lever, keeping the cellar dry for a while.
-/obj/structure/cellar_pump/lever/proc/stroke()
-	pumped_until = min(max(pumped_until, world.time) + LEVER_STROKE_DRY, world.time + LEVER_MAX_DRY)
+/obj/structure/cellar_pump/lever/proc/stroke(effort = 1)
+	pumped_until = min(max(pumped_until, world.time) + LEVER_STROKE_DRY * effort, world.time + LEVER_MAX_DRY)
 	flood_draw_revision++
 	refresh_after_dry_window()
 
@@ -120,7 +120,11 @@ var/global/list/windmill_pumps = list()
 	to_chat(user, SPAN_NOTICE("You start working the handle of \the [src]."))
 	var/strokes = 0
 	while (do_after(user, LEVER_STROKE_TIME, src))
-		stroke()
+		var/effort = 1
+		var/mob/living/human/H = user
+		if (istype(H) && H.stamina_weight("Work") == "Push" && pumped_until + LEVER_STROKE_DRY < world.time + LEVER_MAX_DRY)
+			effort = max(1, H.exert_stamina("Work", 2))
+		stroke(effort)
 		strokes++
 		if (pumped_until >= world.time + LEVER_MAX_DRY)
 			to_chat(user, SPAN_NOTICE("The pump sucks air: the cellar is as dry as it will get for now."))
