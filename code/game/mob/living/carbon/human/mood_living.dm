@@ -280,6 +280,7 @@
 			parts["being sick"] = -LIVING_SICK
 	if (traumatic_shock >= LIVING_PAIN_SHOCK)
 		parts["being in pain"] = -LIVING_PAIN
+	faith_uplift_mood(parts) // faith_worship.dm
 	if (!mood_needs_mode())
 		return
 	if (sleep_comfort > 0)

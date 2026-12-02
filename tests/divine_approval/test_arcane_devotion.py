@@ -37,7 +37,7 @@ class ArcaneDevotionSource(unittest.TestCase):
         self.assertIn('return min(rate, 4)', body(TEXT, '/mob/living/human/proc/arcane_devotion_rate('))
         repo = read('code/modules/divine/repository.dm')
         self.assertIn('"devotion" = list("flat" = 150)', repo)
-        self.assertIn('magic_repo_follower_caps = list("devotion" = 30)', repo)
+        self.assertIn('magic_repo_follower_caps = list("devotion" = 30', repo)
 
     def test_ends_on_move_harm_sleep_or_logout(self):
         loop = body(TEXT, '/mob/living/human/proc/arcane_devotion_loop(')

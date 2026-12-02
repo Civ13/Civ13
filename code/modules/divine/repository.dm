@@ -43,11 +43,12 @@ var/global/list/magic_repo_source_caps = magic_repo_source_caps_table()
 	"offering" = list("capacity" = 0.05),
 	"devotion" = list("flat" = 150),
 	"rite" = list("flat" = 400),
+	"worship" = list("flat" = 200), // faith_altars.dm: worship sessions at faith altars
 	"vigil" = list("flat" = 0),     // 0: no cap of its own (bounded by the rest slot)
 	"residents" = list("flat" = 0),
 	"favour" = list("flat" = 0),
 )
-var/global/list/magic_repo_follower_caps = list("devotion" = 30)
+var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 
 /obj
 	var/magic_repo_id = null             // saved: set once this object is (being made into) a repository
