@@ -61,7 +61,16 @@ var/sl_runtime_error = FALSE
 	sl_check(male.mob_size == MOB_SMALL && male.icon_living == "boar_piglet", "the male wild piglet has its juvenile size and appearance")
 	sl_check(female.mob_size == MOB_SMALL && female.icon_living == "boar_piglet", "the female wild piglet has its juvenile size and appearance")
 	sl_check(domestic.mob_size == MOB_SMALL && domestic.icon_living == "pig_piglet", "the domestic male piglet has its juvenile size and appearance")
-	sleep(3005)
-	sl_check(!male.piglet && male.mob_size == MOB_MEDIUM, "the male wild boar matures")
+	var/mob/living/simple_animal/boar_boar/restored = new(locate(25, 4, 1))
+	restored.piglet = TRUE
+	restored.after_load()
+	sl_check(restored.mob_size == MOB_SMALL, "restoring an old piglet rebuilds its juvenile appearance")
+	var/deadline = world.time + 3005
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
+	sl_check(!restored.piglet && restored.icon_living == initial(restored.icon_living), "a restored male piglet grows into its adult form")
+	sl_check(!male.piglet && male.mob_size == MOB_MEDIUM && male.icon_living == initial(male.icon_living) && male.meat_amount == initial(male.meat_amount), "the male wild boar matures")
 	sl_check(!female.piglet && female.mob_size == MOB_MEDIUM, "the female wild boar matures")
 	sl_check(!domestic.piglet && domestic.mob_size == MOB_MEDIUM, "the domestic male pig matures")
