@@ -163,6 +163,7 @@
 		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step")
 		if (faith_head_open(F))
 			options += "Vote for a new head"
+		options += "Dedicate a holy site here"
 	options += faith_sanctity_options(rank) // faith_sanctity.dm (hidden)
 	if (rank == "head")
 		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
@@ -173,6 +174,8 @@
 	switch (choice)
 		if ("Roster")
 			faith_show_roster()
+		if ("Dedicate a holy site here")
+			faith_dedicate_site() // faith_holy_sites.dm
 		if ("Appeal to the head")
 			faith_appeal_step(religion)
 		if ("Make a novice")
@@ -539,17 +542,7 @@ obj/structure/altar
 	spawn(10)
 		var/list/look = religion_look_data(religion)
 		if (look)
-			name = "[religion]'s altar"
-			desc = "This is a altar dedicated to the [religion] religion."
-			var/image/overc = image("icon" = icon, "icon_state" = "thin_banner_1")
-			overc.color = look["color2"]
-			overlays += overc
-			var/image/overc1 = image("icon" = icon, "icon_state" = "thin_banner_2")
-			overc1.color = look["color1"]
-			overlays += overc1
-			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look["symbol"]]")
-			overs.color = look["color1"]
-			overlays += overs
+			faith_altar_dress(look) // faith_holy_sites.dm
 		update_icon()
 		invisibility = 0
 

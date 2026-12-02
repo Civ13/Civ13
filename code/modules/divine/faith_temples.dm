@@ -103,7 +103,7 @@
 // Repositories this character keeps that could become the temple at this altar.
 /mob/living/human/proc/faith_temple_candidates(obj/structure/altar/A)
 	. = list()
-	if (!istype(A) || !A.arcane_altar_fixed() || A.religion != religion || !magic_has_grant() || faith_god_dormant() || !faith_may_worship())
+	if (!istype(A) || !A.arcane_altar_fixed() || A.religion != religion || !A.faith_site_temple_ok() || !magic_has_grant() || faith_god_dormant() || !faith_may_worship())
 		return
 	var/god = A.arcane_altar_live()
 	if (!god || divine_book_key(divine_patron) != god)

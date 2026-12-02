@@ -169,5 +169,16 @@
   "/obj/structure/gene_lab",
   "/obj/item/gene_gun",
   "/obj/item/gene_cartridge",
-  "/obj/item/weapon/branding_iron"
+  "/obj/item/weapon/branding_iron",
+  "/obj/structure/altar/holy_site/menhir",
+  "/obj/structure/altar/holy_site/fire_altar",
+  "/obj/structure/altar/holy_site/shrine",
+  "/obj/structure/altar/holy_site/shrine/icon",
+  "/obj/structure/altar/holy_site/shrine/lamp",
+  "/obj/structure/altar/holy_site/stupa",
+  "/obj/structure/altar/holy_site/prayer_wheel",
+  "/obj/structure/altar/holy_site/marker",
+  "/obj/structure/altar/holy_site/marker/ribbons",
+  "/obj/structure/altar/holy_site/marker/handprints",
+  "/obj/structure/religious/torii"
 ]
