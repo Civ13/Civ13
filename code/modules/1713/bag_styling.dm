@@ -159,11 +159,8 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 		if (how != "Dye")
 			return null
 		return WWinput(user, "Choose the [lowertext(zone)] colour.", "Colour", current ? current : "#ffffff", "color")
-	var/list/menu = list("As it was made" = BAG_STYLE_UNSET)
-	for (var/dye in dyes)
-		menu["[dye][dyes[dye] == current ? " (current)" : ""]"] = dyes[dye]
-	var/picked = WWinput(user, "Choose a dye for the [lowertext(zone)]. Learning more tailoring brings more dyes.", "Dye", null, menu)
-	return (picked in menu) ? menu[picked] : null
+	return tailoring_pick_dye(user, "Choose a dye for the [lowertext(zone)]. Learning more tailoring brings more dyes.", dyes, current,
+		list(picker_option("As it was made", "Take the dye off this part.", null, null, null, BAG_STYLE_UNSET)))
 
 // Every dye in a style must be one this person can make.
 /proc/bag_style_allowed(mob/living/human/H, list/colors)

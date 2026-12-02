@@ -18,11 +18,7 @@
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
 		return WWinput(user, "Choose a colour for [what].", "Dye", current || FABRIC_UNDYED, "color")
-	var/list/menu = list()
-	for (var/dye in dyes)
-		menu["[dye][dyes[dye] == lowertext(current) ? " (current)" : ""]"] = dyes[dye]
-	var/picked = WWinput(user, "Choose a dye for [what]. Learning more tailoring brings more dyes.", "Dye", null, menu)
-	return (picked in menu) ? menu[picked] : null
+	return tailoring_pick_dye(user, "Choose a dye for [what]. Learning more tailoring brings more dyes.", dyes, current)
 
 /// Returns the dye name for a fabric colour, dyed for unknown dyes, or null when undyed.
 /proc/fabric_dye_label(color)

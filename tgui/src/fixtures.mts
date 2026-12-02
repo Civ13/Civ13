@@ -100,6 +100,12 @@ add('picker', 'picker.tmpl', { message: 'What do you want to knap from the flint
   { id: 4, name: 'Spearhead', desc: 'A long knapped flint point. Use it on a branch to make a spear.', details: ['About 8 s', '30% chance it breaks'] },
   { id: 5, name: 'Hand axe', desc: 'A teardrop of flint knapped sharp on both faces.', details: ['About 10 s'], why: 'Needs a larger flint' },
 ] }, 'Knapping');
+add('picker-colours', 'picker.tmpl', { message: 'Choose a dye for the sleeves. Learning more tailoring brings more dyes.', options: [
+  { id: 1, name: 'undyed', swatches: ['#ffffff'], details: ['Current'] },
+  { id: 2, name: 'walnut brown', swatches: ['#6e4c30'] },
+  { id: 3, name: 'madder red', swatches: ['#a8342c'] },
+  { id: 4, name: 'woad blue', swatches: ['#3e5a86'] },
+] }, 'Dye', [470, 466]);
 add('vending', 'vending_machine2.tmpl', { company: 'Dawnward Trading', moneyin: 12, currency_name: 'silver', currency_short: 'sp', mode: 0, products: [{ key: 1, name: 'Bread loaf', price: 2, amount: 8 }, { key: 2, name: 'Iron hatchet', price: 14, amount: 1 }, { key: 3, name: 'Linen shirt', price: 6, amount: 0 }] });
 add('recruitment', 'recruitment_station.tmpl', {
   station: 1, bound: 1, supported: 1, faction: 'Dawnward Guild', motto: 'Build together, discover together', summary: 'Open to anyone who speaks Common and has Crafting 3.', expiry_days: 3, can_unbind: 1, can_review: 1,

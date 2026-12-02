@@ -15,12 +15,28 @@
 // This client's open pickers by title, so asking again replaces the old window.
 /client/var/tmp/list/open_pickers
 
-// icon_source is a type path, an atom, or list(icon file, icon state). details
-// is a list of short texts (time, cost, risk). disabled is the reason the option
-// cannot be picked now, or null. value is returned instead of name when given.
+// icon_source is a type path, an atom, list(icon file, icon state) or a
+// picker_layers() stack. details is a list of short texts (time, cost, risk).
+// disabled is the reason the option cannot be picked now, or null. value is
+// returned instead of name when given. swatches is a list of "#rrggbb" colours.
 /// Returns one option row for pick_option().
-/proc/picker_option(name, desc, icon_source, list/details, disabled, value)
-	return list("name" = "[name]", "desc" = desc, "icon" = icon_source, "details" = details, "disabled" = disabled, "value" = value)
+/proc/picker_option(name, desc, icon_source, list/details, disabled, value, list/swatches)
+	return list("name" = "[name]", "desc" = desc, "icon" = icon_source, "details" = details, "disabled" = disabled, "value" = value, "swatches" = swatches)
+
+// A picture drawn in the window from plain sprites stacked bottom to top, each
+// list(icon file, icon state, "#rrggbb" tint or null). No icon is built here.
+/// Returns a layered picture source for picker_option().
+/proc/picker_layers(list/layers)
+	return list("layers" = layers)
+
+/// Returns TRUE when value is a plain "#rrggbb" colour.
+/proc/picker_swatch_valid(value)
+	if (!istext(value) || length(value) != 7 || copytext(value, 1, 2) != "#")
+		return FALSE
+	for (var/i in 2 to 7)
+		if (!findtext("0123456789abcdef", lowertext(copytext(value, i, i + 1))))
+			return FALSE
+	return TRUE
 
 // The option's own description, or the described type's or atom's.
 /// Returns the description text shown for option O.
@@ -72,6 +88,25 @@
 	C.pick_icon_cache[key] = filename
 	return filename
 
+/// Returns TRUE when source is a picker_layers() stack.
+/proc/picker_is_layered(source)
+	return islist(source) && islist(source["layers"])
+
+// Each layer's sprite goes through picker_image(), so it is sent once per client.
+/// Returns the window's rows for a layered source: picture file name and tint.
+/proc/picker_layer_rows(client/C, source, list/budget)
+	var/list/rows = list()
+	if (!picker_is_layered(source))
+		return rows
+	for (var/list/layer in source["layers"])
+		if (length(layer) < 2)
+			continue
+		var/tint = length(layer) >= 3 ? layer[3] : null
+		rows += list(list(
+			"image" = picker_image(C, list(layer[1], layer[2]), budget),
+			"tint" = picker_swatch_valid(tint) ? lowertext(tint) : ""))
+	return rows
+
 /datum/nano_module/prompt/picker
 	name = "Picker"
 	var/list/options
@@ -100,13 +135,19 @@
 		var/list/details = list()
 		for (var/detail in O["details"])
 			details += html_encode("[detail]")
+		var/list/swatches = list()
+		for (var/swatch in O["swatches"])
+			if (picker_swatch_valid(swatch))
+				swatches += lowertext(swatch)
 		rows += list(list(
 			"id" = i,
 			"name" = html_encode(O["name"]),
 			"desc" = html_encode(picker_option_desc(O)),
 			"details" = details,
 			"why" = html_encode(O["disabled"] ? "[O["disabled"]]" : ""),
-			"image" = picker_image(C, O["icon"], budget)))
+			"swatches" = swatches,
+			"image" = picker_is_layered(O["icon"]) ? "" : picker_image(C, O["icon"], budget),
+			"layers" = picker_layer_rows(C, O["icon"], budget)))
 	return list("message" = html_encode(message), "options" = rows, "usual" = default_index, "more_images" = budget[2] ? 1 : 0)
 
 /datum/nano_module/prompt/picker/open()

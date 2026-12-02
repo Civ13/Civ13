@@ -268,13 +268,21 @@ button.rs-row-main { cursor: pointer; }
 .pick-search { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--civ-dim); }
 .pick-search input { font: inherit; font-size: 14px; color: var(--civ-text); background: var(--civ-bg); border: 1px solid var(--civ-line); border-radius: 3px; padding: 5px 7px; }
 .pick-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.pick-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 10px 5px 5px; font: inherit; text-align: left; color: var(--civ-text); background: var(--civ-panel); border: 1px solid var(--civ-line-soft); border-radius: 4px; cursor: pointer; }
+.pick-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 5px 10px 5px 8px; font: inherit; text-align: left; color: var(--civ-text); background: var(--civ-panel); border: 1px solid var(--civ-line-soft); border-radius: 4px; cursor: pointer; }
 .pick-row:hover:not(:disabled), .pick-row:focus-visible { background: #4a3b22; border-color: var(--civ-accent); }
 .pick-row-usual { border-color: var(--civ-accent-line); }
 .pick-row:disabled { cursor: default; }
 .pick-row-off strong { color: var(--civ-faint); } .pick-row-off .pick-desc { color: var(--civ-faint); } .pick-row-off .pick-pic img { opacity: .45; }
 .pick-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; background: var(--civ-bg); border: 1px solid var(--civ-line); border-radius: 3px; }
 .pick-pic img { width: 48px; height: 48px; image-rendering: pixelated; }
+.pick-stack { position: relative; width: 48px; height: 48px; }
+.pick-layer, .pick-tint { position: absolute; inset: 0; background-size: 48px 48px; image-rendering: pixelated; }
+.pick-layer { isolation: isolate; }
+.pick-tint { mix-blend-mode: multiply; mask-size: 48px 48px; -webkit-mask-size: 48px 48px; }
+.pick-pic-fill { box-shadow: inset 0 0 0 3px var(--civ-bg); }
+.pick-row-compact { padding-left: 8px; min-height: 40px; } .pick-row-compact .pick-pic { width: 30px; height: 30px; }
+.pick-row-compact .pick-text { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .pick-row-compact .pick-details { margin-top: 0; }
+.pick-swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--civ-line); border-radius: 3px; }
 .pick-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
 .pick-text strong { font-size: 14px; }
 .pick-desc { font-size: 12.5px; line-height: 1.35; color: var(--civ-dim); overflow-wrap: anywhere; }

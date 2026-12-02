@@ -45,7 +45,7 @@ class PickerContract(unittest.TestCase):
         self.assertIn('C.open_pickers -= title', pick)
 
     def test_pictures_are_budgeted_cached_per_client_and_text_is_escaped(self):
-        image = section(PICKER, '/proc/picker_image(', '/datum/nano_module/prompt/picker\n')
+        image = section(PICKER, '/proc/picker_image(', '/proc/picker_is_layered(')
         self.assertLess(image.index('C.pick_icon_cache[key]'), image.index('browse_rsc('))
         self.assertLess(image.index('if (budget[1] <= 0)'), image.index('browse_rsc('))
         self.assertIn('"pick_[md5(key)].png"', image)
@@ -95,6 +95,23 @@ class PickerContract(unittest.TestCase):
         anvil = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithing.dm').read_text()
         self.assertIn('hint ? hint : (ML.capacity < mat ? "The mold holds [ML.capacity] [material]" : null)', anvil)
 
+
+    def test_tailoring_menus_use_the_picker_and_cutting_stays_a_plain_confirmation(self):
+        dress = (ROOT / 'code/modules/1713/dressmaking.dm').read_text(errors='replace')
+        for call in ('"Garment", garments', '"Pieces", piece_rows', '"Pattern book", rows)', '"Pattern book", code_rows)', '"Pattern book", remove_rows)'):
+            self.assertIn(call, dress)
+        self.assertIn('WWinput(user, "Cut this design? You can no longer change the garment or colours afterward.", "Cut fabric", "Keep designing", list("Keep designing", "Cut fabric"))', dress)
+        # One dye menu for clothes, bags and furniture.
+        self.assertIn('return tailoring_pick_dye(user, ', (ROOT / 'code/modules/1713/furniture_fabric_dye.dm').read_text())
+        self.assertIn('return tailoring_pick_dye(user, ', (ROOT / 'code/modules/1713/bag_styling.dm').read_text())
+        self.assertEqual(dress.count('tailoring_pick_dye('), 2)
+        # Dyed garments are stacked by the window: the server builds and uploads no icon for them.
+        helper = dress[dress.index('/proc/tailoring_picker_icon('):].split('\n/', 1)[0]
+        self.assertIn('picker_layers(stack)', helper)
+        self.assertNotIn('.Blend(', PICKER)
+        rows = section(PICKER, '/proc/picker_layer_rows(', '/datum/nano_module/prompt/picker\n')
+        self.assertIn('picker_image(C, list(layer[1], layer[2]), budget)', rows)
+        self.assertIn('picker_swatch_valid(tint)', rows)
 
 if __name__ == '__main__':
     unittest.main()
