@@ -86,6 +86,9 @@
 		var/list/kept = list("land" = faith_text_ok(row["land"], 64) ? row["land"] : "here", "x" = round(row["x"]), "y" = round(row["y"]), "z" = round(row["z"]), \
 			"score" = isnum(row["score"]) ? clamp(row["score"], 0, 1000) : 0, "size" = isnum(row["size"]) ? clamp(round(row["size"]), 0, FAITH_HOUSE_MAX_TILES) : 0, \
 			"at" = row["at"], "tended" = isnum(row["tended"]) ? row["tended"] : row["at"], "box" = list(round(box[1]), round(box[2]), round(box[3]), round(box[4]), round(box[5])))
+		for (var/measure in list("quality", "repair", "furnish"))
+			if (isnum(row[measure]))
+				kept[measure] = clamp(round(row[measure], 0.01), 0, 3)
 		kept["grade"] = faith_house_grade_of_score(kept["score"])
 		H[key] = kept
 		var/grade = kept["grade"] - (world.realtime - kept["tended"] > FAITH_HOUSE_NEGLECT ? 1 : 0)
@@ -235,7 +238,8 @@
 	if (!S)
 		return null
 	var/turf/T = get_turf(A)
-	var/list/row = list("land" = faith_house_land(), "x" = T.x, "y" = T.y, "z" = T.z, "score" = S["score"], "size" = S["size"], "at" = world.realtime, "box" = S["box"])
+	var/list/row = list("land" = faith_house_land(), "x" = T.x, "y" = T.y, "z" = T.z, "score" = S["score"], "size" = S["size"], "at" = world.realtime, "box" = S["box"], \
+		"quality" = S["quality"], "repair" = S["repair"], "furnish" = S["furnish"]) // the measures: god_ledger.dm
 	if (tended)
 		row["tended"] = world.realtime
 	faith_change(A.religion, /proc/faith_house_set, faith_house_key(A), row)

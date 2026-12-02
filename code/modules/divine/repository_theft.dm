@@ -19,7 +19,7 @@
 // the kinds "wards", "invocations", "blessings", "laws" and "upkeep". Any other
 // loss (ward_drain) takes honest and stolen charge alike.
 //
-// The god's stance (Set requirements > Stolen power):
+// The god's stance (Ledger > Requirements > Stolen power):
 //   Forbidden (default)  drawing from another god is the taboo act
 //                        "rob_repository" and breaks the rule; never spent.
 //   Tolerated            not taboo; spent on the kinds of act the god ticks.

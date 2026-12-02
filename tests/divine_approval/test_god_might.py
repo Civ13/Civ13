@@ -47,8 +47,9 @@ class GodMightSources(unittest.TestCase):
         self.assertIn('god_conduct_hit(victim, attacker)', read('code/modules/1713/round_facts.dm'))
         self.assertIn('M.faith_note_worship()', read('code/modules/divine/faith_altars.dm'))
         self.assertIn('god_conduct_catalogue()', GODS)
-        self.assertIn('god_rules_since(row, draft)', GODS)
-        self.assertIn('god_might_line(claim)', GODS)
+        LEDGER = (ROOT / 'code/modules/divine/god_ledger.dm').read_text(encoding='utf-8')
+        self.assertIn('god_rules_since(row, draft)', LEDGER)
+        self.assertIn('god_ledger_might_at(M, strict_draft)', LEDGER)
 
 
 if __name__ == '__main__':

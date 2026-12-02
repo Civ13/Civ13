@@ -39,7 +39,7 @@ class FaithTempleSources(unittest.TestCase):
         self.assertIn('if (faith_temple_form(O))', TIERS)
         self.assertIn('faith_altar_broken(user)', RELIGIONS)
         self.assertIn('"desecrate_altar"', TEMPLES)
-        self.assertIn('faith_temple_lines(name)', GODS)
+        self.assertIn('F["temples"][land]', (ROOT / 'code/modules/divine/god_ledger.dm').read_text(encoding='utf-8'))
         self.assertIn('"Make this the faith\'s temple"', ARCANE)
 
 
