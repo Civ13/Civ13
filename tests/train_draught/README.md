@@ -15,7 +15,13 @@ works refuses missing research, missing stock and track with no room, builds
 the branch train heading north from the rail tile in front of it, couples
 every section into one train, lays out and furnishes the drawn saloon,
 spends its stock, blocks a second build, draws the train back car for car,
-and a drawn car packs into a kit that keeps its design.
+and a drawn car packs into a kit that keeps its design. The sheet's figures (`train_figures.dm`) are the built
+train's: its weight is the sum of the built cars', its pull the engine's
+`haul`, its fuel a tile and firebox range the engine's `fuel_per_tile()` at
+full throttle, its water the engine's tank and boiler, and its top speed the
+engine's pace on that weight. Sheets no works builds here cover a tender's
+fuel and water, a train heavier than its pull, an electric and a train with
+no engine.
 
     python3 tests/ecology_spawning/run_linux.py . tests/train_draught/probe.dm 300
 

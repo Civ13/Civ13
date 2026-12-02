@@ -244,7 +244,9 @@
 
 /// Sends the draught summary and design check results to the user's train designer window.
 /proc/train_designer_stats(mob/user, datum/train_draught/D)
-	user << output(list2params(list(D.summary_text())), "[TRAIN_DESIGNER_WINDOW].browser:trainStats")
+	user << output(list2params(list(D.summary_text(FALSE))), "[TRAIN_DESIGNER_WINDOW].browser:trainStats")
+	// What it will do: rows of label, value and hint (train_figures.dm).
+	user << output(list2params(list(json_encode(D.figures()))), "[TRAIN_DESIGNER_WINDOW].browser:trainFigures")
 	var/datum/design_report/R = D.check_design()
 	user << output(list2params(list(json_encode(R.data()))), "[TRAIN_DESIGNER_WINDOW].browser:trainChecks")
 	qdel(R)
@@ -368,6 +370,12 @@ img.pic{vertical-align:middle}
 
 /* Figures */
 .fg{display:flex;margin:0 0 5px 0}
+#perf{margin-top:5px;border-top:1px solid #54432f;padding-top:3px}
+.pf{display:flex;align-items:baseline;line-height:1.45;cursor:help}
+.pf i{flex:0 0 66px;font-style:normal;color:#bfae96;font-size:11px}
+.pf b{flex:1 1 auto;min-width:0;font-weight:normal}
+.pf b em{font-style:normal;font-weight:bold;color:#ffd985}
+.pf:hover i{color:#ffd985}
 .fg div{flex:1 1 0;background:#262019;border:1px solid #54432f;padding:3px 0;text-align:center;margin-right:4px}
 .fg div:last-child{margin-right:0}
 .fg b{display:block;font-size:15px;color:#ffd985}
@@ -430,7 +438,7 @@ img.pic{vertical-align:middle}
 
 <div id='info'>
 <div class='sec'><h2>Part</h2><div class='in' id='part'></div></div>
-<div class='sec'><h2>Figures</h2><div class='in' id='stats'><span class='hint'>Reckoning...</span></div></div>
+<div class='sec'><h2>Figures</h2><div class='in'><div id='stats'><span class='hint'>Reckoning...</span></div><div id='perf'></div></div></div>
 <div class='sec' style='margin-bottom:0'><h2>Checks<span id='chkn'></span></h2><div class='in' id='checks'><span class='hint'>Reckoning...</span></div></div>
 </div>
 
@@ -615,6 +623,12 @@ var COST='';
 function figures(){var n=tiles(),d=0,e=0,i,r,o;for(i=0;i<cars.length;i++){if(drawn(cars[i]))d++;else{r=row(STOCK,cars[i]);if(r&&r[3]=='engine'&&cars[i]!='tender')e++;}}
 o='<div class="fg"><div><b'+(cars.length>MAX_CARS?' class="bad"':'')+'>'+cars.length+'</b><span>cars of '+MAX_CARS+'</span></div><div><b'+(n>MAX_TILES?' class="bad"':'')+'>'+n+'</b><span>tiles of '+MAX_TILES+'</span></div><div><b>'+e+'</b><span>'+(e==1?'engine':'engines')+'</span></div><div><b>'+d+'</b><span>drawn</span></div></div>';
 o+='<div><span class="hint">Cost</span> &nbsp;<b>'+(COST||'...')+'</b></div>';$('stats').innerHTML=o;}
+// What it will do: rows of [label, value, hint], numbers lit.
+function trainFigures(s){var A=null,h='',i,v;try{A=JSON.parse(s);}catch(e){A=null;}
+if(!A){s=(s+'').replace(/\+/g,' ');try{s=decodeURIComponent(s);}catch(e2){}try{A=JSON.parse(s);}catch(e3){A=null;}}
+if(!A||!A.length){$('perf').innerHTML='';return;}
+for(i=0;i<A.length;i++){v=esc(A[i][1]);h+='<div class="pf" title="'+esc(A[i][2]||'')+'"><i>'+esc(A[i][0])+'</i><b>'+v.replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
+$('perf').innerHTML=h;if(window.fit)fit();}
 function trainStats(t){var k=/Building it takes (.*?)\.(<br>|$)/.exec(t+'');COST=k?k[1]:'';figures();}
 
 // ---- The Part and Checks panels ----

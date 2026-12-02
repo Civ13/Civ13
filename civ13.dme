@@ -1252,6 +1252,7 @@
 #include "code\modules\1713\train_dismantle.dm"
 #include "code\modules\1713\train_draught.dm"
 #include "code\modules\1713\train_draught_checks.dm"
+#include "code\modules\1713\train_figures.dm"
 #include "code\modules\1713\train_early.dm"
 #include "code\modules\1713\train_electric.dm"
 #include "code\modules\1713\train_freight.dm"
