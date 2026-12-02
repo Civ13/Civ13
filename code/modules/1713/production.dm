@@ -1672,8 +1672,8 @@
 	return some_items
 
 /obj/item/weapon/storage/produce_basket/afterattack(atom/target, mob/user, proximity_flag, params)
-	if (world.timeofday>next_usage)
-		next_usage = world.timeofday + 10
+	if (world.time >= next_usage)
+		next_usage = world.time + 10
 		if (proximity_flag)
 			if (user.a_intent <> I_HARM)
 				var/to_loc = target.loc
