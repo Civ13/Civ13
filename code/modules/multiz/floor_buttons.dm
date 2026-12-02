@@ -42,6 +42,8 @@
 	if (sea)
 		return sea
 	if (direction == UP)
+		if (vehicle_deck || climbed_tree)
+			return null
 		var/obj/structure/multiz/ladder/L = updown_ladder(UP)
 		if (L)
 			return "Climb up \the [L]"
