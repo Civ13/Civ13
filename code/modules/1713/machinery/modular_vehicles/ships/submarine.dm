@@ -706,7 +706,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 		"2,4" = list(SUB_HULL, "Fd"),
 		"3,4" = list(SUB_HULL, "Lh Fb", /obj/structure/vehicleparts/sub_fitting/air),
 		"1,5" = list(SUB_HULL, "Rh Bh Ft Lt"),
-		"2,5" = list(SUB_HULL, "Bh", /obj/structure/engine/internal/diesel/premade/chiha, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank),
+		"2,5" = list(SUB_HULL, "Bh", /obj/structure/engine/internal/diesel/premade/submarine, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank),
 		"3,5" = list(SUB_HULL, "Lh Bh Ft Rt"),
 		),
 	// Explorer: the Scout's plan with a berth forward of the lock-out
@@ -731,7 +731,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 		"2,6" = list(SUB_HULL, "Fd"),
 		"3,6" = list(SUB_HULL, "Lh Fb", /obj/structure/vehicleparts/sub_fitting/air),
 		"1,7" = list(SUB_HULL, "Rh Bh Ft Lt"),
-		"2,7" = list(SUB_HULL, "Bh", /obj/structure/engine/internal/diesel/premade/chiha, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank),
+		"2,7" = list(SUB_HULL, "Bh", /obj/structure/engine/internal/diesel/premade/submarine, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank),
 		"3,7" = list(SUB_HULL, "Lh Bh Ft Rt"),
 		),
 	)
