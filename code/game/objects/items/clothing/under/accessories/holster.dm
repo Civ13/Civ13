@@ -226,18 +226,18 @@
 
 // The keyboard action addresses the wearer, not an ambiguous item verb.
 // Only worn garments are scanned; a loose or stored carrier never qualifies.
-/// Verb bound to a key that draws from or returns an item to a holster worn on the body.
+/// Verb bound to a key that uses a worn holster, sheath, or the shoulder slot.
 /mob/living/human/verb/toggle_worn_holster()
 	set name = "toggle-worn-holster"
 	set hidden = TRUE
 	try_worn_holster()
 
-/// Tries to holster or draw using a holster worn on belt, uniform, suit or shoes. Returns FALSE if the user cannot act.
+/// Uses worn holsters and sheaths first, then falls back to the shoulder slot.
 /mob/living/human/proc/try_worn_holster()
 	if (incapacitated() || using_look())
 		return FALSE
 	var/obj/item/W = get_active_hand()
-	for (var/obj/item/clothing/C in list(belt, w_uniform, wear_suit, shoes))
+	for (var/obj/item/clothing/C in list(belt, w_uniform, wear_suit, shoes, shoulder))
 		if (C.loc != src)
 			continue
 		for (var/obj/item/clothing/accessory/A in C.accessories)
@@ -263,5 +263,26 @@
 				if (!W && !S.hold.contents.len)
 					continue
 				return S.quick_sheath(src, W)
-	to_chat(src, SPAN_NOTICE(W ? "No worn holster or sheath can take that item. Use an empty active hand to draw." : "There is no weapon to draw from your worn holsters or sheaths."))
+	// The sling is an inventory slot, not an accessory with its own storage.
+	if (W && !shoulder && (W.slot_flags & SLOT_SHOULDER))
+		if (lying || restrained() || W.nodrop || W.nodrop_special_check() || !canUnEquip(W))
+			return FALSE
+		if (equip_to_slot_if_possible(W, slot_shoulder))
+			W.on_changed_slot()
+			return TRUE
+	else if (!W && shoulder?.loc == src)
+		var/obj/item/slung = shoulder
+		var/active_slot = hand ? slot_l_hand : slot_r_hand
+		if (lying || restrained() || slung.nodrop || slung.nodrop_special_check() || !canUnEquip(slung) || !persistence_movement_allowed(slung, src))
+			return FALSE
+		if (!slung.inventory_drag_hand_usable(active_slot, src))
+			return FALSE
+		u_equip(slung)
+		if (put_in_active_hand(slung))
+			return TRUE
+		// A failed hand placement must not drop or untrack the item.
+		shoulder = slung
+		update_inv_shoulder()
+		return FALSE
+	to_chat(src, SPAN_NOTICE(W ? "No worn holster, sheath, or shoulder slot can take that item. Use an empty active hand to draw." : "There is nothing to draw from your worn holsters, sheaths, or shoulder slot."))
 	return FALSE
