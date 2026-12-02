@@ -55,6 +55,7 @@ var/handcart_replay_runtime_error = FALSE
 	H.age = 30
 	var/obj/structure/closet/crate/cart/original = new(elsewhere)
 	var/obj/item/weapon/material/kitchen/utensil/fork/load = new(original)
+	var/obj/item/weapon/material/kitchen/utensil/fork/spare = new(original)
 	var/checkpoint_id = original.region_cart_id
 	handcart_replay_check(region_edge_bike_id_valid(checkpoint_id) && ("region_cart_id" in original.get_saved_vars()), "the cart already has a saved ID before its first trip")
 	var/savefile/checkpoint = new("cart-checkpoint.sav")
@@ -63,7 +64,15 @@ var/handcart_replay_runtime_error = FALSE
 	map_storage.saving_z = 1
 	var/saved_ref = map_storage.BuildVarDirectory(checkpoint, original, 1)
 	map_storage.clear_bookkeeping()
+	var/load_id = load.region_cart_cargo_id
+	var/spare_id = spare.region_cart_cargo_id
+	handcart_replay_check(region_edge_bike_id_valid(load_id) && region_edge_bike_id_valid(spare_id) && spare_id != load_id, "the checkpoint assigns two identical tools different IDs")
+	spare.forceMove(elsewhere)
 	original.forceMove(start)
+	var/checkpoint_health = load.health
+	var/pristine = json_encode(region_travel_worn_entry(load))
+	load.health = max(1, load.health - 3)
+	handcart_replay_check(load.health < checkpoint_health && json_encode(region_travel_worn_entry(load)) != pristine, "the traveller packs the same tool after its condition changed")
 	var/obj/structure/region_gate/land_edge/gate = new(start)
 	gate.crossing = list("east", 0.5, "beta")
 	H.pulling = original
@@ -76,6 +85,7 @@ var/handcart_replay_runtime_error = FALSE
 	// beside somebody else's cart; their own cart is at its earlier position.
 	gate.release_cart()
 	qdel(load)
+	qdel(spare)
 	qdel(original)
 	original = map_storage.Load_Entry(checkpoint, saved_ref, null, elsewhere)
 	if (original)
@@ -83,13 +93,20 @@ var/handcart_replay_runtime_error = FALSE
 		original.persistence_restore_finished()
 	handcart_replay_check(original && original.region_cart_id == checkpoint_id, "the production save entry restores the same cart ID")
 	if (!original) return
-	load = locate(/obj/item/weapon/material/kitchen/utensil/fork) in original
-	handcart_replay_check(load && original.loc == elsewhere, "the checkpoint restores its cargo and earlier location")
+	load = null
+	spare = null
+	for (var/obj/item/weapon/material/kitchen/utensil/fork/F in original)
+		if (F.region_cart_cargo_id == load_id)
+			load = F
+		if (F.region_cart_cargo_id == spare_id)
+			spare = F
+	handcart_replay_check(load && spare && load.health == checkpoint_health && original.loc == elsewhere, "the checkpoint restores both tools, their IDs and the earlier condition")
+	if (!load || !spare) return
 	var/obj/structure/closet/crate/cart/other = new(start)
 	var/obj/item/weapon/material/kitchen/utensil/fork/other_load = new(other)
-	var/obj/item/weapon/material/kitchen/utensil/fork/spare = new(original)
 	var/list/legacy = P.Copy()
 	legacy -= "cart_id"
+	legacy -= "cart_cargo_ids"
 	handcart_replay_check(region_travel_decode(json_encode(legacy)), "a legacy arrival still decodes")
 	region_edge_replayed(H, legacy)
 	handcart_replay_check(!QDELETED(other) && !QDELETED(original), "an unidentified legacy departure retires neither cart")
@@ -101,13 +118,14 @@ var/handcart_replay_runtime_error = FALSE
 	handcart_replay_check(P["cart_id"] == checkpoint_id, "the travel payload carries the checkpoint identity")
 	region_edge_replayed(H, P)
 	handcart_replay_check(!QDELETED(other) && other_load.loc == other && !QDELETED(other_load), "the neighbouring cart and its cargo survive")
-	handcart_replay_check(QDELETED(original) && (QDELETED(load) != QDELETED(spare)), "the recorded cart leaves from its checkpoint position")
-	var/obj/item/spared = QDELETED(spare) ? load : spare
-	handcart_replay_check(spared.loc == elsewhere, "one extra matching cargo item stays on its checkpoint tile")
+	handcart_replay_check(QDELETED(original) && QDELETED(load) && !QDELETED(spare), "the recorded cart leaves from its checkpoint position")
+	handcart_replay_check(!QDELETED(spare) && spare.loc == elsewhere, "one extra matching cargo item stays on its checkpoint tile")
 	region_edge_replayed(H, P)
 	handcart_replay_check(!QDELETED(other) && !QDELETED(other_load), "repeating the departure never substitutes the bystander")
-	var/obj/structure/closet/crate/arrival = region_edge_cart_build(P["cart"], elsewhere, P["cart_id"])
+	var/obj/structure/closet/crate/arrival = region_edge_cart_build(P["cart"], elsewhere, P["cart_id"], P["cart_cargo_ids"])
 	handcart_replay_check(arrival && arrival.region_cart_id == checkpoint_id, "a rebuilt cart keeps its ID for its return trip")
+	var/obj/item/arrived_load = locate(/obj/item/weapon/material/kitchen/utensil/fork) in arrival
+	handcart_replay_check(arrived_load && arrived_load.region_cart_cargo_id == P["cart_cargo_ids"][1], "the arrived tool keeps its distinct ID")
 	var/obj/structure/closet/crate/travois/sled = new(start)
 	sled.region_cart_id = null
 	sled.persistence_restore_finished()
@@ -121,3 +139,16 @@ var/handcart_replay_runtime_error = FALSE
 	malformed = P.Copy()
 	malformed -= "cart"
 	handcart_replay_check(!region_travel_decode(json_encode(malformed)), "a cart ID without a cart is rejected")
+	malformed = P.Copy()
+	malformed["cart_cargo_ids"] = list()
+	handcart_replay_check(!region_travel_decode(json_encode(malformed)), "a mismatched cargo ID count is rejected")
+	malformed = P.Copy()
+	malformed -= "cart_id"
+	handcart_replay_check(!region_travel_decode(json_encode(malformed)), "cargo IDs without a cart ID are rejected")
+	var/list/record = P["cart"]
+	var/list/entries = record[2]
+	var/list/two_entries = list(record[1], list(entries[1], entries[1]))
+	malformed = P.Copy()
+	malformed["cart"] = two_entries
+	malformed["cart_cargo_ids"] = list(load_id, load_id)
+	handcart_replay_check(!region_travel_decode(json_encode(malformed)), "duplicate cargo IDs are rejected")

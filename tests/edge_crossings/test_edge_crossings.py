@@ -179,7 +179,7 @@ class HandcartReplayTests(unittest.TestCase):
         self.assertIn('.["cart_id"] = cart.ensure_region_cart_id()', edge)
         extra = travel.split('for(var/key in extra)', 1)[1].split('P[key] = extra[key]', 1)[0]
         self.assertIn('"cart_id"', extra)
-        self.assertIn('region_edge_cart_replayed(H, P["cart"], P["cart_id"])', edge)
+        self.assertIn('region_edge_cart_replayed(H, P["cart"], P["cart_id"], P["cart_cargo_ids"])', edge)
         replay = edge.split('/proc/region_edge_cart_replayed(', 1)[1].split('/proc/', 1)[0]
         self.assertIn('C.region_cart_id != id', replay)
         self.assertNotIn('range(', replay)

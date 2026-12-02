@@ -51,7 +51,7 @@ var/global/list/region_travel_generic_skip = region_travel_generic_skip_table()
 	"animate_movement", "override", "glide_size", "particles", "filters", "transform",
 	"fingerprints", "fingerprintshidden", "fingerprintslast", "suit_fibers", "invisibility", "status_flags",
 	"gc_destroyed", "gcDestroyed", "datum_flags", "weak_reference", "active_timers",
-	"train_transfer_id", "train_transfer_journey", "train_transfer_digest")
+	"train_transfer_id", "train_transfer_journey", "train_transfer_digest", "region_cart_cargo_id")
 
 // Per type: the fields worth looking at, and what each holds on new items.
 var/global/list/region_travel_generic_keys = list()
