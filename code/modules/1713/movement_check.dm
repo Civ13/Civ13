@@ -146,8 +146,13 @@
 
 /// Returns the step delay multiplier of the current move intent, such as walk, sprint or stealth.
 /mob/living/human/proc/movement_check_intent_mult()
-	if (is_sprinting())
-		return 1 / SPRINT_SPEED_MULT
+	if (m_intent == "run")
+		var/sprint = is_sprinting()
+		var/pace = 1
+		if (stamina_weight("Movement") != "Balanced")
+			var/cost = (sprint ? SPRINT_STAMINA_MULT : 1) * (find_trait("Flat Footed") ? 2 : 1)
+			pace = quoted_stamina_effort("Movement", cost)
+		return 1 / (sprint ? SPRINT_SPEED_MULT : 1) / (pace ? pace : 1)
 	switch (m_intent)
 		if ("walk")
 			return 1.5

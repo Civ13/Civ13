@@ -54,23 +54,34 @@
 		available += stamina_reserve_left()
 	return available >= weighted_stamina_cost(activity, base)
 
-/// Pays the whole cost once. Returns the output multiplier purchased, or zero on exhaustion.
-/mob/living/human/proc/exert_stamina(activity, base)
+/// Returns the output available for this action without reserving or spending anything.
+/mob/living/human/proc/quoted_stamina_effort(activity, base)
 	if (base <= 0)
 		return 1
 	if (!can_exert(activity, base))
 		return 0
+	switch (stamina_weight(activity))
+		if ("Push")
+			return EFFORT_PUSH_OUTPUT
+		if ("Conserve")
+			return EFFORT_CONSERVE_OUTPUT
+	return 1
+
+/// Pays the whole cost once. Returns the output multiplier purchased, or zero on exhaustion.
+/mob/living/human/proc/exert_stamina(activity, base)
+	if (base <= 0)
+		return 1
+	var/output = quoted_stamina_effort(activity, base)
+	if (!output)
+		return 0
 	var/cost = weighted_stamina_cost(activity, base)
 	var/normal = min(max(0, stats["stamina"][1]), cost)
 	stats["stamina"][1] = max(0, stats["stamina"][1] - normal)
-	switch (stamina_weight(activity))
-		if ("Push")
-			stamina_reserve_spent = clamp(stamina_reserve_spent + cost - normal, 0, EFFORT_RESERVE)
-			return EFFORT_PUSH_OUTPUT
-		if ("Conserve")
-			stamina_conserve_ticks = EFFORT_RECOVERY_TICKS
-			return EFFORT_CONSERVE_OUTPUT
-	return 1
+	if (cost > normal)
+		stamina_reserve_spent = min(EFFORT_RESERVE, stamina_reserve_spent + (cost - normal))
+	if (output < 1)
+		stamina_conserve_ticks = EFFORT_RECOVERY_TICKS
+	return output
 
 /// Pays for a running step. Exhausted runners keep the ordinary game's running pace.
 /mob/living/human/proc/pay_running_effort(base)

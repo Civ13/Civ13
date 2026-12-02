@@ -145,6 +145,28 @@ var/effort_runtime = FALSE
 	var/stood = H.try_get_up()
 	effort_check(stood && !H.weakened && world.time - started < usual_wait, "Push gets the character back up sooner")
 	effort_check(H.stats["stamina"][1] == before - 22.5, "Push rise pays its Footwork cost once")
+	var/mob/living/human/carrier = new(locate(13, 13, 1))
+	var/mob/living/human/passenger = new(locate(14, 13, 1))
+	passenger.Weaken(100)
+	passenger.lying = TRUE
+	var/obj/item/weapon/grab/G = new(carrier, passenger)
+	carrier.put_in_active_hand(G)
+	G.state = GRAB_AGGRESSIVE
+	G.fireman_carry_click()
+	carrier.m_intent = "run"
+	carrier.stats["stamina"] = list(10, 100)
+	effort_check(G.carrying && carrier.grab_move_delay() == 0.25 && carrier.stats["stamina"][1] == 9, "ordinary loaded run keeps its pace and one-point cost")
+	carrier.set_stamina_weight("Work", "Conserve")
+	before = carrier.stats["stamina"][1]
+	effort_check(carrier.grab_move_cost() == 1 && carrier.stats["stamina"][1] == before, "Check Movement quotes the slower carry without spending")
+	effort_check(carrier.grab_move_delay() == 1 && abs(before - carrier.stats["stamina"][1] - 0.65) < 0.01, "conserved carrying saves stamina")
+	carrier.set_stamina_weight("Work", "Push")
+	carrier.stats["stamina"][1] = 0
+	effort_check(carrier.grab_move_delay() == 0 && carrier.stamina_reserve_spent == 1.5, "a pushed carry removes its extra delay and borrows from reserve")
+	carrier.set_stamina_weight("Movement", "Push")
+	before = carrier.stamina_reserve_left()
+	effort_check(abs(carrier.movement_check_intent_mult() - 1 / 1.2) < 0.001 && carrier.stamina_reserve_left() == before, "Check Movement previews paid running without drawing on reserve")
+	G.stop_fireman_carry()
 	var/obj/screen/needs/hud = new
 	hud.parentmob = H
 	H.stamina_reserve_spent = 0
@@ -156,7 +178,11 @@ var/effort_runtime = FALSE
 	H.set_stamina_weight("Footwork", "Conserve")
 	H.set_stamina_weight("Movement", "Push")
 	H.stamina_conserve_ticks = 2
-	text2file(json_encode(list("sections" = H.stamina_sections())), "stamina-menu.json")
+	H.stamina_menu()
+	var/datum/nanoui/window = GLOB.nanomanager.get_open_ui(H, H, "stamina")
+	text2file(json_encode(window.agent_screen_data()), "stamina-menu.json")
+	agent_control.agent_screen(C, list("screen" = "Stamina", "act" = "effort_work", "value" = "Conserve"), TRUE)
+	text2file(json_encode(window.agent_screen_data()), "stamina-menu-click.json")
 	GLOB.nanomanager.close_user_uis(H, H)
 	agent_characters -= H
 	H.persistence_owner_ckey = "effortfixture"
@@ -172,3 +198,8 @@ var/effort_runtime = FALSE
 	var/mob/living/human/restored = map_storage.Load_Entry(F, entry, starting_loc = site)
 	effort_check(restored && restored != H && restored.stamina_weights ~= H.stamina_weights, "a new body restores independent choices")
 	effort_check(restored && restored.stamina_reserve_spent == H.stamina_reserve_spent && restored.stamina_conserve_ticks == 2, "save and load preserve reserve debt and recent exertion")
+	var/savefile/legacy = new("legacy.sav")
+	legacy["/entries/1/type"] << /mob/living/human
+	map_storage.clear_bookkeeping()
+	var/mob/living/human/old = map_storage.Load_Entry(legacy, 1, starting_loc = locate(18, 18, 1))
+	effort_check(old && !old.stamina_weights && old.stamina_weight("Work") == "Balanced" && old.stamina_reserve_left() == 12 && !old.stamina_conserve_ticks, "a legacy body with no effort fields loads Balanced and fully rested")

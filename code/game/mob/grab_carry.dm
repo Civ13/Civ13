@@ -102,6 +102,11 @@
 /mob/proc/grab_move_cost()
 	for (var/obj/item/weapon/grab/G in grab_list)
 		if (G.carrying && G.fireman_carrier_ready())
+			var/mob/living/human/H = src
+			if (m_intent == "run" && istype(H) && H.stamina_weight("Work") != "Balanced")
+				var/effort = H.quoted_stamina_effort("Work", FIREMAN_CARRY_RUN_STAMINA)
+				if (effort)
+					return effort > 1 ? 0 : DEFAULT_GRAB_MOVE_DELAY
 			return FIREMAN_CARRY_GRAB_DELAY
 	return DEFAULT_GRAB_MOVE_DELAY
 
