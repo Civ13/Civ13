@@ -133,7 +133,7 @@ class RegionWakeTests(unittest.TestCase):
         send = relay[relay.index('/datum/shard_group/proc/send_player('):relay.index('/datum/shard_group/proc/send_player_soon')]
         self.assertIn('if(id == gate)', send)
         self.assertLess(send.index('if(id == gate)'), send.index('ask_relay(route)'))
-        self.assertLess(send.index('if(id == gate)'), send.index('if(!public)'))
+        self.assertLess(send.index('if(id == gate)'), send.index('if(!public && !host_direct)'))
 
     def test_the_doorman_address_is_validated(self):
         body = proc(GROUP, '/datum/shard_group/proc/configure')
@@ -267,7 +267,7 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn('!C.local_connection() && gate_address())', send)
         self.assertLess(send.index('if(id == gate)'), front)
         self.assertLess(front, send.index('ask_relay(route)'))
-        self.assertLess(front, send.index('if(!public)'))
+        self.assertLess(front, send.index('if(!public && !host_direct)'))
         # Preserve the normal front-door redirect; an explicit roster
         # handoff must re-open its chooser rather than auto-forwarding.
         self.assertIn('var/roster = slot_check ? "?character_lobby=1" : ""', send)
