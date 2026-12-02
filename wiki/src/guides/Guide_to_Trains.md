@@ -381,6 +381,8 @@ On the big steam engines only the person at the driver's stand gets the buttons.
 - **TRACK ENDS** with the tiles left when the rails stop ahead.
 - Where the line runs on over a border into another land, the name of that land, the tiles left, and **READY**, **WAKE** with the seconds left, or **CLOSED**.
 
+**Sending word down the line.** Before you set out, the driver in the cab can right-click the engine and choose **Send Word Down the Line**. If the line runs on over a border the way the train is set to run, that land is woken while you prepare, and you are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
+
 ### Speed, load and stopping
 
 - A steam locomotive at full throttle is faster than a carriage or any tank, about as fast as a running person. The armored locomotive is a little slower.

@@ -163,6 +163,8 @@ Every land can be reached by air: Gaia, North and South America, Europe, Africa,
 2. The plane flies on by itself to whatever lies that way. A land that shares the edge is a short hop. Oceans are crossed straight over on the same heading, to the land on the far side, or to Gaia or Greenland if your line passes over the island.
 3. The whole flight's fuel is taken from the tank as you set off: about 20 seconds of cruise fuel for a hop, and more for each stretch of ocean, so fill the tank before a long flight. With too little fuel, or with nothing to land on that way (north over the Arctic, or round the Southern Ocean), the plane stops at the edge and stalls unless you turn back.
 
+**Sending word ahead.** A land that nobody is playing in sleeps, and it wakes when a plane comes within 30 tiles of its edge. To have it ready sooner, use **Tune ILS** on the control column and choose **Send word ahead**, on the ground or in the air, then pick the land over one of the edges. You are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
+
 Everyone aboard flies with you, with what they carry and what is stowed in the hold. Animals cannot make the flight, and a plane too big for a hangar, or with something loose aboard, is refused. You arrive in the air near the edge of the other land, flying inward from it in the same gear, with the controls in your hands. Your character lives in the land you fly to from then on; fly back to return.
 
 ## Weight
