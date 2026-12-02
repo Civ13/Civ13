@@ -23,17 +23,21 @@
 	secondary_action = TRUE
 
 /obj/item/clothing/secondary_attack_self(mob/living/human/user)
-	if (secondary_action && ripable && rag_amount > 0)
-		to_chat(user, SPAN_WARNING("You start ripping apart \the [src]..."))
-		if (do_after(user, 100, get_turf(user)))
-			playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
-			to_chat(user, SPAN_WARNING("You rip \the [src] apart into rags."))
-			var/obj/item/stack/material/rags/R = new/obj/item/stack/material/rags(user.loc)
-			R.amount = rag_amount
-			qdel(src)
-			return
-	else
+	if (!secondary_action || !ripable || rag_amount <= 0 || user?.get_active_hand() != src)
 		return
+	var/turf/T = get_turf(user)
+	if (!T)
+		return
+	to_chat(user, SPAN_WARNING("You start ripping apart \the [src]..."))
+	if (!do_after(user, 100, T) || QDELETED(src) || user.get_active_hand() != src)
+		return
+	playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
+	to_chat(user, SPAN_WARNING("You rip \the [src] apart into rags."))
+	// Don't merge with loose rags while trying to hand over the result.
+	var/obj/item/stack/material/rags/R = new/obj/item/stack/material/rags(T, rag_amount, FALSE)
+	qdel(src)
+	user.put_in_hands(R)
+
 //Updates the icons of the mob wearing the clothing item, if any.
 /// Hook to refresh the clothing's worn icon. Does nothing by default.
 /obj/item/clothing/proc/update_clothing_icon()
