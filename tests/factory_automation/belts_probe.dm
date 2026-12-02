@@ -74,6 +74,7 @@ var/belt_runtime_error = FALSE
 		belt_arm_checks()
 		belt_wrench_checks()
 		belt_catalog_checks()
+		belt_hopper_output_checks()
 	catch(var/exception/e)
 		belt_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = belt_failures, "runtime_error" = belt_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -347,3 +348,42 @@ var/belt_runtime_error = FALSE
 			if (findtext(line, "RECIPE: ") == 1 && findtext(line, path))
 				found |= path
 	belt_check(found.len == 4, "all four parts have global recipes")
+
+/proc/belt_hopper_output_checks()
+	var/turf/site = locate(9, 4, 1)
+	var/obj/structure/workshop_machine/mover/steam_engine/engine = new(locate(9, 5, 1))
+	engine.fuel = 10
+	var/list/cases = list(
+		list(/obj/structure/workshop_machine/hopper/sash_saw, /obj/item/stack/material/wood, /obj/item/stack/material/woodplank, 2),
+		list(/obj/structure/workshop_machine/hopper/fulling_stocks, /obj/item/stack/material/wool, /obj/item/stack/material/woolcloth, 1),
+		list(/obj/structure/workshop_machine/hopper/bark_stamps, /obj/item/stack/bark, /obj/item/stack/bark/crushed, 2),
+		list(/obj/structure/workshop_machine/hopper/power_loom, /obj/item/stack/material/cotton, /obj/item/stack/material/cloth, 1),
+	)
+	for (var/list/row in cases)
+		var/machine_type = row[1]
+		var/feed_type = row[2]
+		var/product_type = row[3]
+		var/obj/structure/workshop_machine/hopper/M = new machine_type(site)
+		var/obj/structure/factory_belt/B = belt_make(10, 4, EAST)
+		var/obj/item/stack/pile = new product_type(site, 3, FALSE)
+		var/obj/item/stack/bark/bark_pile
+		if (istype(M, /obj/structure/workshop_machine/hopper/sash_saw))
+			bark_pile = new(site, 3, FALSE)
+		var/turf/feed_site = locate(8, 4, 1)
+		var/obj/item/stack/feed = new feed_type(feed_site, M.batch, FALSE)
+		belt_check(M.factory_insert(feed) == M.batch, "[M] takes a batch of feed")
+		M.work_step()
+		belt_check(!QDELETED(pile) && pile.loc == site && pile.amount == 3 && belt_count(B.loc, product_type) == M.batch * row[4] && !M.hopper_count(), "[M] sends a full batch onto the belt and leaves the existing pile alone")
+		if (bark_pile)
+			belt_check(bark_pile.loc == site && bark_pile.amount == 3 && belt_count(B.loc, /obj/item/stack/bark) == 1, "the sash saw sends fresh bark onto the belt and leaves the old bark pile alone")
+		for (var/obj/item/I in B.loc)
+			qdel(I)
+		qdel(B)
+		var/amount_before = pile.amount
+		feed = new feed_type(feed_site, 1, FALSE)
+		M.factory_insert(feed)
+		M.work_step()
+		belt_check(pile.amount == amount_before + row[4] && !M.hopper_count(), "[M] tops up the output pile with no outgoing belt")
+		for (var/obj/item/I in site)
+			qdel(I)
+		qdel(M)
