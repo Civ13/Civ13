@@ -15044,6 +15044,8 @@
 ":furniture_joinery_equipped": ["mob/living/human/H, obj/item/I", "Returns TRUE when I is equipped by H and still in working order."],
 ":furniture_joinery_spec": ["datum/stack_recipe/R", "Returns the configured joinery specification for recipe R, or null."],
 ":furniture_joinery_tool": ["obj/item/I, role, material/stock", "Returns TRUE when I is a working tool that fits the joinery role for stock."],
+":furniture_padding_label": ["material/padding_material, padding_color, use_name = FALSE", "Returns the padding material label, with the dye name for coloured cloth."],
+":furniture_padding_shade": ["material/padding_material, padding_color", "Returns the cloth dye when set, otherwise the padding material colour."],
 ":furniture_padding_sheet": ["material/padding, turf/site", "Creates and returns the sheet of padding material at site, or null for unsupported materials."],
 ":furniture_project_body": ["shape", "Returns the furniture type built for a project shape (Chair, Bed or Stool), or null."],
 ":furniture_refit_ready": ["atom/movable/F, mob/living/human/H, obj/item/W, turf/site, datum/save_epoch", "Returns TRUE when furniture F can still be refitted by H with W at site."],
