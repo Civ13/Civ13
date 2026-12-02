@@ -221,13 +221,11 @@
 				if (!preventable)
 					continue
 				var/cost = justice_magic_cost(action)
-				if (ward_charge(repo) < cost)
+				if (!ward_spend(repo, cost, "laws", offender)) // repository_theft.dm
 					continue
-				ward_drain(repo, cost, offender)
 				to_chat(offender, SPAN_WARNING(action == "harm" ? "Your hand stops short." : "Your fingers will not close on it."))
 				return TRUE
-			if (ward_charge(repo) >= 1)
-				ward_drain(repo, magic_era_cost(1), offender)
+			if (ward_charge(repo) >= 1 && ward_spend(repo, min(ward_spendable(repo, "laws"), magic_era_cost(1)), "laws", offender))
 				map.justice_incident(court, faction_roster_account(offender), offender.real_name, law["text"], T, list())
 	return FALSE
 
@@ -316,8 +314,8 @@
 			for (var/court in courts)
 				var/obj/repo = justice_court_ward(court, T)
 				var/list/banes = courts[court]
-				if (repo && ward_charge(repo) >= 1)
-					ward_drain(repo, magic_era_cost(0.1 * banes.len), null)
+				if (repo && ward_spendable(repo, "laws") >= 1)
+					ward_spend(repo, min(ward_spendable(repo, "laws"), magic_era_cost(0.1 * banes.len)), "laws")
 					effects |= banes
 					break
 		if (nations.len)
@@ -479,10 +477,10 @@
 			if (!repo)
 				continue
 			var/cost = justice_magic_cost(kind == "goods" ? "goods" : "border")
-			if (ward_charge(repo) < cost)
+			if (ward_spendable(repo, "laws") < cost)
 				continue
 			if (world.time >= H.justice_border_stopped_at + 20)
-				ward_drain(repo, cost, H)
+				ward_spend(repo, cost, "laws", H) // repository_theft.dm
 				H.justice_border_stopped_at = world.time
 				if (kind == "exit")
 					H.justice_exit_held += world.time

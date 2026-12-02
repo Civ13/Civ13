@@ -26,7 +26,7 @@ class RepositoryNations(unittest.TestCase):
         self.assertIn('for (var/pass in 1 to 2)', draw)
         self.assertIn('pass == 1 ? O.magic_repo_tier != 5 : (O.magic_repo_tier == 5 || !O.magic_repo_nation_share)', draw)
         self.assertIn('O.magic_repo_dormant()', draw)
-        self.assertIn('ward_drain(O, take)', draw)
+        self.assertIn('ward_spend(O, take, "invocations")', draw)
         self.assertIn('var/magic_repo_nation_share = FALSE', NATIONS)
         # Only the maker lends it, from the keeper menu.
         self.assertIn('O.magic_repo_maker != magic_key()', body(NATIONS, '/mob/living/human/proc/magic_repo_nation_option('))
