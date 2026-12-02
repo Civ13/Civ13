@@ -123,6 +123,7 @@ describe('standard screen parity', () => {
       'paper_editor.tmpl',
       'people_remembered.tmpl',
       'photo_viewer.tmpl',
+      'picker.tmpl',
       'prompt.tmpl',
       'recruitment_station.tmpl',
       'religion_list.tmpl',
