@@ -2950,6 +2950,7 @@ RECIPE: /material/wood/soft/,household shrine,/obj/structure/altar/holy_site/shr
 RECIPE: /material/wood/soft/,household icon shrine,/obj/structure/altar/holy_site/shrine/icon,7,140,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/soft/,household lamp shrine,/obj/structure/altar/holy_site/shrine/lamp,7,140,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/soft/,prayer wheel,/obj/structure/altar/holy_site/prayer_wheel,10,200,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,offering box,/obj/structure/faith_offering_box,5,100,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/soft/,torii gate,/obj/structure/religious/torii,30,300,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,decorative wood mask,/obj/structure/religious/tribalmask,2,50,1,1,religious & decoration,0,0,0,2,null
 RECIPE: /material/wood/,impaled skull,/obj/structure/religious/impaledskull,2,50,1,1,religious & decoration,0,0,0,8,null

@@ -258,6 +258,7 @@ var/const/enterloopsanity = 100
 ///expects an atom containing the reagents used to clean the turf
 /turf/proc/clean(atom/source, mob/user)
 	if (source.reagents.has_reagent("water", TRUE) || source.reagents.has_reagent("cleaner", TRUE))
+		var/messes = dirt ? 1 : 0
 		clean_blood()
 		if (istype(src, /turf))
 			var/turf/T = src
@@ -265,6 +266,8 @@ var/const/enterloopsanity = 100
 		for (var/obj/effect/O in src)
 			if (istype(O,/obj/effect/decal/cleanable) || istype(O,/obj/effect/overlay))
 				qdel(O)
+				messes++
+		faith_house_cleaned(user, src, messes) // faith_houses.dm
 	else
 		to_chat(user, "<span class='warning'>\The [source] is too dry to wash that.</span>")
 	source.reagents.trans_to_turf(src, TRUE, 10)	//10 is the multiplier for the reaction effect. probably needed to wet the floor properly.

@@ -395,7 +395,10 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 		if (members[name] >= GOD_MIGHT_FAITH_MEMBERS && faith_god_of(name) == god)
 			faiths++
 	var/martyrs = islist(G) && islist(G["martyrs"]) ? G["martyrs"].len : 0
-	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs)
+	var/houses = 0 // faith_houses.dm: each grade above Shrine adds 1
+	for (var/name in faith_god_faiths(god))
+		houses += max(0, faith_house_grade(name))
+	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs) + houses
 	var/might = min(GOD_MIGHT_CAP, 1 + 0.25 * log(2, 1 + score / 4))
 	var/strictness = god_strictness(god, followers)
 	var/strict_mult = followers.len ? min(GOD_MIGHT_STRICT_CAP, 1 + 0.04 * strictness) : 1
@@ -445,6 +448,10 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 // Sources of repository charge that are a god's gift (ward_refill, repository.dm).
 /proc/god_might_feeds(source)
 	return source in list("offering", "devotion", "rite", "worship")
+
+// A follower's own god-given effects rise by 2% per 50 faith points (faith_houses.dm), up to 10%.
+/mob/living/human/proc/faith_points_gift_mult()
+	return 1 + min(0.1, 0.02 * round(faith_points_now() / 50))
 
 // The line on Divine Patron > Faiths.
 /proc/god_might_line(god)

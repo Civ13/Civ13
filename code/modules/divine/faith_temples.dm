@@ -87,6 +87,7 @@
 	if (!R || R == except)
 		return 0
 	amount *= faith_stain_feed_mult(name) // faith_sanctity.dm
+	amount *= 1 + 0.1 * max(0, faith_house_grade(name)) // faith_houses.dm: a finer house feeds its temple more
 	. = ward_refill(R, round(amount, 1), source)
 	if (.)
 		log_game("The temple of [name] ([R.magic_repo_id]) took [.] charge from [source].")

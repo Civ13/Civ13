@@ -75,6 +75,9 @@
 		.["title"] = F["title"]
 	if (isnum(F["uplifted"]) && F["uplifted"] > 0)
 		.["uplifted"] = region_travel_faith_time(F["uplifted"]) // faith_worship.dm
+	var/list/points = faith_points_clean(F["points"]) // faith_houses.dm
+	if (points)
+		.["points"] = points
 	// How the faith looks, so a land that has never heard of it can know it.
 	var/list/look = F["look"]
 	if (islist(look) && region_travel_faith_text(look["focus"], 32) && region_travel_faith_text(look["symbol"], 32) \
@@ -92,6 +95,8 @@
 	F["rank"] = faith_rank_now() // faith_ranks.dm
 	if (faith_uplifted_at)
 		F["uplifted"] = faith_uplifted_at
+	if (islist(faith_points))
+		F["points"] = faith_points
 	var/list/row = faith_get(religion) // faith_registry.dm
 	if (row)
 		F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
@@ -110,6 +115,7 @@
 	religious_title = F["title"] ? F["title"] : ""
 	faith_rank = F["rank"]
 	faith_uplifted_at = F["uplifted"] ? F["uplifted"] : 0
+	faith_points = F["points"]
 	// A faith this land has never heard of (a lone server, or a registry not
 	// shared with the land they came from) is known from the traveller.
 	var/list/look = F["look"]
