@@ -29,6 +29,8 @@ var/last_candle_remains_type
     var/retired = 0
     proc/visible_message(message)
         return
+    proc/after_load()
+        return
 /obj/proc/process(actor, tank)
     return 77
 /obj/legacy/process(actor, tank)
@@ -132,14 +134,22 @@ var/global/interval_observations = 0
     check(M.expired == 1, "match expiry")
     var/obj/item/flashlight/flare/F = new
     F.process()
-    check(F.fuel == 9, "direct flare balance")
-    F.process_interval(1)
-    check(F.fuel == 8.5, "fractional flare lifetime")
+    check(F.fuel == 8, "direct flare balance")
+    F.process_interval(0.5)
+    check(F.fuel == 7.5, "fractional flare lifetime")
     // Configured seconds are supplied explicitly, independent of wall time.
     F.process_interval(2)
-    check(F.fuel == 7.5, "explicit configured cadence")
+    check(F.fuel == 5.5, "explicit configured cadence")
     F.process_interval(20)
     check(F.fuel == 0 && F.expired == 1, "flare clamped expiry")
+    F.on = 1
+    F.fuel = 60
+    F.after_load()
+    F.after_load()
+    check(processing_objects.len == 1 && processing_objects[1] == F && F.fuel == 60, "lit flare restore registers exactly once without refueling")
+    F.on = 0
+    F.after_load()
+    check(!processing_objects.len && F.fuel == 60, "unlit flare restore does not burn fuel")
     check(object_interval_probability(5, 2) == 5, "legacy probability balance")
     check(object_interval_probability(5, 0) == 0, "zero interval probability")
     check(object_interval_probability(0, 2) == 0 && object_interval_probability(100, 1) == 100, "probability endpoints")
@@ -175,7 +185,7 @@ var/global/interval_observations = 0
     loop.run_time_tick_usage = world.tick_usage
     loop.run_time_tick_usage_allowance = 1000000
     loop.fire()
-    check(S.fuel == 9.5, "production loop seconds dispatch")
+    check(S.fuel == 9, "production loop seconds dispatch")
     check(!(K in processing_objects) && !(R in processing_objects), "loop kill/deleted removal")
     check(loop.errors == 2 && !loop.current_list.len, "loop exception and snapshot semantics")
     interval_test_loop = loop
@@ -194,10 +204,10 @@ var/global/interval_observations = 0
     loop.current_list = processing_objects.Copy()
     loop.run_time_tick_usage_allowance = -1
     check(loop.fire() == PROCESS_TICK_CHECK_RETURNED_EARLY, "loop budget yield result")
-    check(loop.current_list.len == 1 && A.fuel == 9.5 && B.fuel == 10, "yield retains only unfinished snapshot")
+    check(loop.current_list.len == 1 && A.fuel == 9 && B.fuel == 10, "yield retains only unfinished snapshot")
     sleep(world.tick_lag)
     loop.run_time_tick_usage_allowance = 1000000
     loop.fire()
-    check(A.fuel == 9.5 && B.fuel == 9.5 && !loop.current_list.len, "resume does not replay configured time")
+    check(A.fuel == 9 && B.fuel == 9 && !loop.current_list.len, "resume does not replay configured time")
     world.log << "PASS process time"
     del(world)

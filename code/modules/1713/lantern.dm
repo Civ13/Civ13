@@ -88,7 +88,8 @@
 	..()
 	if (!max_fuel)
 		max_fuel = fuel
-	if (!unlimited)
+	// Flares burn through object processing after activation.
+	if (!unlimited && !istype(src, /obj/item/flashlight/flare))
 		do_torch()
 
 /obj/item/flashlight/lantern/anchored
