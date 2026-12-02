@@ -81,6 +81,7 @@
 	var/list/F = faith_get(newname)
 	H.religion_type = F ? F["focus"] : "none"
 	H.faith_set_rank("head")
+	H.faith_god_founded(newname) // faith_gods.dm (hidden)
 	to_chat(H, "<big>You are now the head of the <b>[newname]</b> religion.</big>")
 	return TRUE
 
@@ -123,6 +124,7 @@
 	religious_clergy = FALSE
 	faith_rank = "member"
 	religious_title = faith_title(name, "member", gender)
+	faith_god_joined(name) // faith_gods.dm (hidden)
 	return TRUE
 
 // ---------- Manage Faith (faith_ranks.dm keeps the records) ----------
@@ -436,6 +438,7 @@
 /obj/item/weapon/book/holybook/attack_self(var/mob/living/human/user as mob)
 	if (user.religion == religion && religion != "none")
 		to_chat(user, "You stare at the glorious holy book of your religion.")
+		faith_god_show_commandments(user, religion) // faith_gods.dm
 	else if (religion != "none")
 		if (faith_barred(religion, user))
 			to_chat(user, SPAN_WARNING("The [religion] faith has cast you out."))
@@ -587,10 +590,15 @@ obj/structure/altar
 
 obj/structure/altar/attack_hand(mob/living/human/H as mob)
 	if (H.religion == religion && (H.faith_rank_now() in list("clergy", "head")) && H.faith_may_worship())
-		var/choice = WWinput(H, "What action do you want to perform?", "[religion]'s Altar", "Cancel", list("Cancel", "Worshipping Session", "Conversion"))
+		var/list/actions = list("Cancel", "Worshipping Session", "Conversion")
+		if (H.religious_leader && H.divine_patron && !H.faith_god_dormant() && !faith_god_of(religion)) // faith_gods.dm (hidden)
+			actions += "Seek our god"
+		var/choice = WWinput(H, "What action do you want to perform?", "[religion]'s Altar", "Cancel", actions)
 		switch(choice)
 			if ("Cancel")
 				return
+			if ("Seek our god")
+				H.faith_god_seek_here()
 			if ("Worshipping Session")
 				if (faith_interdicted(religion, get_turf(src)))
 					to_chat(H, SPAN_WARNING("An interdict forbids worship of the [religion] faith here."))

@@ -177,6 +177,8 @@ var/global/list/divine_invocation_names = list(
 		return "You have no one to pray to."
 	if (!magic_allowed())
 		return "No answer comes."
+	if (spell && faith_god_dormant()) // faith_gods.dm: they left their god's faith; Renounce and Look inward stay open
+		return "No answer comes. Your god is silent since you left the faith."
 	if (stat != CONSCIOUS || incapacitated())
 		return "You can't pray like this."
 	if (map && map.persistence && (!persistence_player_restore_ready || persistence_save_in_progress || persistence_active_operation))

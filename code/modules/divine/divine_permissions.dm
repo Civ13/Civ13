@@ -72,7 +72,15 @@ var/global/list/divine_recent_uses = null
 		who = "grants"
 	var/since = isnum(row["since"]) ? row["since"] : 0
 	var/version = isnum(row["version"]) ? max(0, round(row["version"])) : 0
-	return list("modes" = modes, "who" = who, "since" = since, "version" = version)
+	. = list("modes" = modes, "who" = who, "since" = since, "version" = version)
+	// Rank rows (faith_gods.dm) also name invocations taught on reaching the rank.
+	if (islist(row["teach"]))
+		var/list/teach = list()
+		for (var/spell in row["teach"])
+			if (divine_invocation_names[spell] && !magic_repo_rite_spell(spell) && spell != "omen")
+				teach |= spell
+		if (teach.len)
+			.["teach"] = teach
 
 /proc/divine_permissions_save()
 	var/list/L = islist(divine_permissions) ? divine_permissions : divine_permissions_load()
@@ -92,6 +100,9 @@ var/global/list/divine_recent_uses = null
 
 // The mode a newly taught invocation starts with under the god's policy.
 /mob/living/human/proc/divine_default_mode(spell, god)
+	var/list/rank_row = faith_god_rank_row(god, faith_god_rank_for(god)) // faith_gods.dm: the row for their rank in a faith of this god
+	if (rank_row)
+		return rank_row["modes"][spell] == "ask" ? "ask" : "free"
 	var/list/row = divine_policy_of(god)
 	if (!row)
 		return "free"
@@ -135,6 +146,7 @@ var/global/list/divine_recent_uses = null
 // Called when a character takes a god (initiation or an accepted invitation).
 /mob/living/human/proc/divine_joined(god)
 	divine_joined_at = world.realtime
+	faith_dormant_of = null // faith_gods.dm: any god taking them in wakes their gifts
 	var/list/row = divine_policy_of(god)
 	divine_policy_version = row ? row["version"] : 0
 	divine_ask = null

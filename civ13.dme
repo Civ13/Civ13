@@ -1758,6 +1758,7 @@
 #include "code\modules\divine\divine_book.dm"
 #include "code\modules\divine\divine_permissions.dm"
 #include "code\modules\divine\divine_sight.dm"
+#include "code\modules\divine\faith_gods.dm"
 #include "code\modules\divine\divine_sight_panel.dm"
 #include "code\modules\divine\heteromorph.dm"
 #include "code\modules\divine\heteromorph_breath.dm"

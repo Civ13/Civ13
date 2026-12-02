@@ -112,6 +112,9 @@ var/global/list/arcane_customs = null
 	if (arcane_devoting)
 		to_chat(src, SPAN_WARNING("You are already keeping a devotion."))
 		return FALSE
+	if (faith_god_dormant()) // faith_gods.dm
+		to_chat(src, SPAN_WARNING("Your god is silent since you left the faith."))
+		return FALSE
 	var/list/repos = list()
 	for (var/obj/R in magic_registered_repositories())
 		if (R.magic_repo_deity == god)
@@ -155,6 +158,8 @@ var/global/list/arcane_customs = null
 			why = "What you kept it for is gone."
 		else if (arcane_custom_missing(god))
 			why = "You no longer keep your god's custom."
+		else if (faith_god_dormant()) // faith_gods.dm
+			why = "Your god is silent since you left the faith."
 		if (why)
 			break
 		kept += ARCANE_DEVOTION_TICK
