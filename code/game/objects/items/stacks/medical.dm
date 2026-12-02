@@ -402,6 +402,13 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 	name = "wooden splints"
 	singular_name = "wooden splint"
 	desc = "Straight sticks for lashing a broken limb still while it heals."
+	icon = 'icons/obj/wooden_splint.dmi'
+	icon_state = "wooden_splint"
+	item_state = "wooden_splint"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_wooden_splint.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_wooden_splint.dmi',
+		)
 	amount = 1
 	flags = 0
 	flammable = TRUE
