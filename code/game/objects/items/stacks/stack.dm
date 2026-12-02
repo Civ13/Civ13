@@ -23,6 +23,7 @@
 	var/customcolor1 = "#000000"
 	var/customcolor2 = "#FFFFFF"
 	var/customname = ""
+	var/tmp/landing_sequence = 0
 
 /obj/item/stack/New(var/loc, var/_amount=0, var/merge = can_stack)
 	..()
@@ -46,6 +47,40 @@
 		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing)
 			merge(S)
 	. = ..()
+
+/obj/item/stack/finished_throwing()
+	var/was_in_flight = (src in thrown_list)
+	. = ..()
+	if (!was_in_flight || QDELETED(src) || throwing || throw_flight_token || !isturf(loc))
+		return
+	// Impact queues the drop sound for the following decisecond.
+	landing_sequence++
+	addtimer(CALLBACK(src, PROC_REF(merge_landed_stack), loc, landing_sequence), 2)
+
+/// Top up loose compatible piles at the stack's actual landing point.
+/obj/item/stack/proc/merge_landed_stack(turf/landing, sequence)
+	if (sequence != landing_sequence || loc != landing || throwing || throw_flight_token)
+		return
+	if (!factory_movable_item(src) || amount <= 0)
+		return
+	var/obj/item/stack/material/sheets = src
+	if (istype(sheets) && !sheets.material)
+		return
+	for (var/obj/item/stack/pile in landing)
+		if (pile == src || pile.loc != landing || pile.throwing || pile.throw_flight_token || !factory_movable_item(pile))
+			continue
+		if (pile.amount <= 0 || pile.amount >= pile.max_amount || pile.stacktype != stacktype || pile.color != color)
+			continue
+		// Quantity presets share their base stack identity; untyped stacks only match their own type.
+		if ((!stacktype && pile.type != type) || !stack_compatible(pile) || !pile.stack_compatible(src))
+			continue
+		// Each subtype's transfer handles its own material, provenance and state.
+		if (!transfer_to(pile))
+			continue
+		pile.update_icon()
+		if (QDELETED(src) || amount <= 0)
+			return
+		update_icon()
 
 //Merging two stacks, logic to avoid going over the max_amount cap.
 //If we get stack with amount 0, we delete it.
