@@ -25,15 +25,37 @@ A ship's draught (`/obj/item/ship_draught`) can carry a crewed airship
 Design code: `C13AIR/1/<name>/<engine>/<cc>/<crew>/<width>/<length>/<col,row,deck,cell,part>;...`
 with only deck tiles written and `-` for no cell or part (`DESIGN_CODE_AIR_MAX`).
 
+## Figures
+
+`code/modules/naval/air_figures.dm`: `figures()` returns rows of label, value
+and hint that the window's Figures panel lists and `summary_text()` prints.
+
+- Best speed: the best telegraph step the engines with tanks make
+  (`best_step()`, as `max_speed()` finds it: `CRAFT_THRUST_HALF` of push a
+  tile of deck for half ahead, `CRAFT_THRUST_FULL` for full) and the way it
+  gives, `VESSEL_TILES_PER_STEP` tiles every `VESSEL_HOP_INTERVAL` for each
+  step.
+- Fuel tank: each engine draws from its own tank, so the figures reckon on
+  the smallest. Starting: `engine_start_fuel()`.
+- Engine burns, full tank lasts and range at each step up to her best: an
+  engine burns its idle share every second it runs
+  (`engine_fuel_per_second()`) and pays `engine_craft_fuel()` for each half
+  minute under way by the telegraph step, the proc `craft_burn()` spends.
+  An engine burns in proportion to its size, so one bigger than full ahead
+  needs only shortens her range; the ready-made sheets are sized that way.
+- Lifting gas to fill her cells, and her bomb hatches.
+
 ## Checks
 
 Kind `air_sheet` (`air_draught_checks.dm`, framework in
 [design-checks.md](design-checks.md)): errors for no deck, too many deck tiles,
 a deck in pieces, no helm, no gas cells, a deck too heavy to lift and a crew
 too heavy to lift; warnings for extra helms, a thin lift margin, engines
-without tanks, tanks without engines and engines too weak for half ahead;
-notes for empty cells, slow ahead only, full ahead, fuel, wooden decks under
-engines and bomb hatches. The part book covers every deck, cell, part and
+without tanks, tanks without engines, engines too weak for half ahead, a full tank
+that lasts under five minutes at her best speed and an engine whose start
+needs over half its tank (an error when it needs more than the tank holds);
+notes for empty cells, slow ahead only, full ahead, fuel, how long and how
+far a full tank takes her, wooden decks under engines and bomb hatches. The part book covers every deck, cell, part and
 engine key plus the eraser.
 
 ## The airship yard
@@ -60,6 +82,7 @@ in hand, draws her on a new sheet bow to the helm's facing
 ## The window
 
 `code/modules/naval/air_designer.dm`: "Draw an airship on the sheet" on a blank
-draught, or "Draw on the sheet" on an airship sheet.
+draught, or "Draw on the sheet" on an airship sheet. Every change is answered
+with `airStats`, `airFigures`, `airChecks` and `airStatus`.
 
 Tests: `tests/airship_sheets/probe.dm`, `tests/ship_draught/test_design_checks.py`.

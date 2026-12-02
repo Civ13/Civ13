@@ -47,10 +47,13 @@ var/sun_shadows_probe_checks = 0
 	if (!ok)
 		throw EXCEPTION(label)
 
-/proc/sun_shadows_probe_shadows(atom/A)
+/proc/sun_shadows_probe_shadows(atom/movable/A)
 	. = 0
 	for (var/O in A.overlays)
 		if (O:icon == 'icons/effects/sun_shadow.dmi')
+			throw EXCEPTION("shadow_is_overlay")
+	for (var/atom/movable/O in A.vis_contents)
+		if (O.icon == 'icons/effects/sun_shadow.dmi')
 			.++
 
 // The seven continents' latitudes as the maps set them.
@@ -130,10 +133,12 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	sun_shadows_probe_assert((T1 in sun_shadow_casters) && (T2 in sun_shadow_casters), "casters_registered")
 	sun_shadows_probe_phase("Morning")
 	sun_shadows_probe_assert(sun_shadows_probe_shadows(T1) == 1 && T1.sun_shadow_overlay && T1.sun_shadow_overlay == T2.sun_shadow_overlay, "morning_shared_shadow")
-	sun_shadows_probe_assert(T1.sun_shadow_overlay.mouse_opacity == 0 && T1.sun_shadow_overlay.plane == FLOOR_PLANE, "shadow_not_clickable")
+	// An overlay is hit-tested as part of its tree whatever its own mouse_opacity,
+	// so the shadow is a vis_contents object the mouse skips, never saved.
+	sun_shadows_probe_assert(istype(T1.sun_shadow_overlay, /obj/effect/sun_tree_shadow) && T1.sun_shadow_overlay.mouse_opacity == 0 && T1.sun_shadow_overlay.plane == FLOOR_PLANE && !T1.sun_shadow_overlay.should_save && !T1.sun_shadow_overlay.loc, "shadow_not_clickable")
 	// The shadow carries the pool of shade at the trunk's foot, which keeps its
 	// own shape (no stretch or turn) and darkens as the sun climbs.
-	var/image/morning = T1.sun_shadow_overlay
+	var/obj/effect/sun_tree_shadow/morning = T1.sun_shadow_overlay
 	sun_shadows_probe_assert(morning.overlays.len == 1, "shadow_has_pool")
 	var/image/morning_pool = sun_tree_pool_image("canopy", 1.5, 16, 0, sun_tree_angles)
 	sun_shadows_probe_assert(morning_pool.icon_state == "pool" && (morning_pool.appearance_flags & RESET_TRANSFORM) && morning_pool.transform.b == 0 && morning_pool.transform.a == morning_pool.transform.e, "pool_keeps_shape")

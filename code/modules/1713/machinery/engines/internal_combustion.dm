@@ -155,6 +155,12 @@
 /proc/engine_start_fuel(efficiency)
 	return efficiency * 5
 
+// Driving a hull, on top of its own running (naval/air_figures.dm reckons a
+// drawn airship's engines with it).
+/// Returns the fuel an engine of that full-load burn pays to drive a hull for seconds at share of full power.
+/proc/engine_craft_fuel(efficiency, share = 1, seconds = 1)
+	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * 0.9
+
 /// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
 /proc/engine_fuel_per_second(efficiency, share = 1)
 	return efficiency * clamp(share, 0, 1) * FUEL_CONSUMPTION_MODIFIER
@@ -242,7 +248,7 @@
 /obj/structure/engine/internal/craft_burn(share = 1, seconds = 1)
 	if (!on || broken || waterlogged)
 		return 0
-	var/need = fuelefficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * 0.9
+	var/need = engine_craft_fuel(fuelefficiency, share, seconds)
 	for (var/F in fuels)
 		if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, need))
 			fueltank.reagents.remove_reagent(F, need)
