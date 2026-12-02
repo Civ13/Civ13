@@ -161,6 +161,12 @@
 	var/list/requirements = R["inputs"]
 	// Claim completion before payment/constructors. No sleeps from validation to output.
 	cancelled = TRUE
+	// Build and grade before payment, while the steel stack still exists:
+	// nickel and maraging steel strengthen Dayfield as they do anvil armour.
+	var/result_type = R["result"]
+	var/obj/item/result = new result_type(src)
+	var/obj/item/stack/material/steel/stock = locate() in staged
+	if (stock) grade_forged_armor(result, stock)
 	for (var/obj/item/I in staged)
 		if (istype(I, /obj/item/stack))
 			var/obj/item/stack/S = I
@@ -168,8 +174,7 @@
 			S.use(cost[1]) // Exact cost, no Production-religion discount.
 		else
 			qdel(I)
-	var/result_type = R["result"]
-	return new result_type(src)
+	return result
 
 /obj/structure/component_workbench/armor/assemble(mob/living/human/H)
 	if (busy || !can_use(H) || !recipe_available(H, selected_tool)) return
