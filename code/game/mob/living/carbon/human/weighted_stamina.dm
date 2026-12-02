@@ -30,6 +30,24 @@
 		stamina_weights[activity] = weight
 	return TRUE
 
+/// Checks a complete effort record before a region accepts custody of the body.
+/proc/region_travel_stamina_valid(list/effort)
+	if (!islist(effort) || effort.len != 3)
+		return FALSE
+	var/list/weights = effort["weights"]
+	var/spent = effort["reserve_spent"]
+	var/ticks = effort["conserve_ticks"]
+	if (!islist(weights) || weights.len > 4)
+		return FALSE
+	if (!isnum(spent) || spent < 0 || spent > EFFORT_RESERVE)
+		return FALSE
+	if (!isnum(ticks) || ticks != round(ticks) || ticks < 0 || ticks > EFFORT_RECOVERY_TICKS)
+		return FALSE
+	for (var/activity in weights)
+		if (!(activity in list("Work", "Movement", "Power", "Footwork")) || !(weights[activity] in list("Conserve", "Push")))
+			return FALSE
+	return TRUE
+
 /// Returns the remaining shared reserve in stamina points.
 /mob/living/human/proc/stamina_reserve_left()
 	return clamp(EFFORT_RESERVE - stamina_reserve_spent, 0, EFFORT_RESERVE)

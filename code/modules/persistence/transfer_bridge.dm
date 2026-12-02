@@ -144,6 +144,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/needs_birth_chart = FALSE
 	var/needs_immunization = FALSE
 	var/needs_airship = FALSE
+	var/needs_stamina = FALSE
 	var/needs_mastery = FALSE
 	for(var/payload in payloads)
 		// Only authoritative world-created payloads reach this point.
@@ -157,10 +158,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			needs_airship = TRUE
 		if(findtextEx(payload, "\"skill_mastery\":"))
 			needs_mastery = TRUE
-	if(needs_airship || needs_mastery)
+		if(findtextEx(payload, "\"stamina_effort\":"))
+			needs_stamina = TRUE
+	if(needs_airship || needs_mastery || needs_stamina)
 		if(!shard_group.poll_peer(peer) || shard_group.peer_transfers_held(peer))
 			return null
 		var/list/receiver = shard_group.peers[peer]
+		if(needs_stamina && receiver["stamina_effort_records"] != TRUE)
+			return null
 		if((needs_airship && receiver["airship_voyages"] != TRUE) || (needs_mastery && receiver["skill_mastery_records"] != TRUE) || (needs_birth_chart && receiver["birth_chart_records"] != TRUE) || (needs_immunization && receiver["immunization_records"] != TRUE))
 			return null
 	else if(needs_immunization)
