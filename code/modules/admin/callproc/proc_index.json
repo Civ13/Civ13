@@ -5317,6 +5317,7 @@
 "/mob/living/simple_animal:livestock_conceive": ["mob/living/simple_animal/sire", "Records the sire's traits when this animal conceives. Returns FALSE if sire is not an animal."],
 "/mob/living/simple_animal:livestock_crowd_cap": ["base", "Returns the crowding cap from base, one higher for hardy animals."],
 "/mob/living/simple_animal:livestock_examine": ["mob/user", "Shows skilled farmers a description of this animal's traits when they examine it."],
+"/mob/living/simple_animal:livestock_juvenile": ["", "Whether this herd animal is still in its juvenile growth stage."],
 "/mob/living/simple_animal:livestock_lay_egg": ["obj/item/weapon/reagent_containers/food/snacks/egg/E", "Passes this animal's productivity to egg E when it is laid."],
 "/mob/living/simple_animal:livestock_lay_interval": ["base", "Returns the egg or product interval from base, shorter for productive animals."],
 "/mob/living/simple_animal:livestock_meat_bonus": ["", "Returns the fractional meat yield bonus from this animal's productivity."],
