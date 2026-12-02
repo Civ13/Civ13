@@ -130,9 +130,8 @@
 	var/list/options = processing_recipe_choices("flint knapping", H)
 	if (sharpened)
 		options -= "Sharp flake"
-	options += "Cancel"
-	var/choice = WWinput(H, "What do you want to knap from \the [src]?", "Knapping", "Cancel", options)
-	if (!choice || choice == "Cancel" || (choice == "Sharp flake" && sharpened) || !knap_reachable(H, hammer))
+	var/choice = processing_recipe_pick("flint knapping", H, options, "What do you want to knap from \the [src]?", "Knapping", /obj/item/weapon/flint/sharpened)
+	if (!choice || (choice == "Sharp flake" && sharpened) || !knap_reachable(H, hammer))
 		return
 	var/datum/processing_recipe/R = processing_recipe_choice("flint knapping", choice)
 	if (!R)

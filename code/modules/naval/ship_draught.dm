@@ -692,6 +692,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		drives += "with all of them: [ship_draught_step_name(best_step())]"
 	if (drives.len)
 		lines += "Empty, she should make [jointext(drives, "; ")]."
+	lines += figure_lines()
 	var/datum/design_report/R = check_design()
 	if (R.blocked())
 		lines += "<span class='warning'>Not ready to build:</span>"
@@ -753,6 +754,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		"masts" = masts,
 		"gunwales" = length(gunwale_sides()),
 		"ballast" = cells.len ? wants_ballast() : 0,
+		"figures" = figures(),
 		"problems" = problems(),
 		"checks" = checks,
 	)
