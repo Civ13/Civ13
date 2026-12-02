@@ -323,7 +323,7 @@ class BackendContract(unittest.TestCase):
         frontend = (ROOT / 'tgui/src/interfaces/CraftingWindow.tsx').read_text()
         topic = source.split('/datum/crafting_window/Topic', 1)[1]
         allowed = declared('code/game/objects/items/stacks/crafting_window.dm', 'datum/crafting_window')
-        self.assertEqual(allowed, {'make', 'makeable_only', 'images', 'atlas', 'pin', 'source', 'detail', 'process_atlas', 'tech_tree'})
+        self.assertEqual(allowed, {'make', 'makeable_only', 'images', 'image_retry', 'atlas', 'pin', 'source', 'detail', 'process_atlas', 'tech_tree'})
         self.assertEqual(set(re.findall(r'href_list\["([^"\n]+)"\]', topic)), allowed | {'quantity', 'options'})
         self.assertEqual(set(re.findall(r"ui\.act\('([^'\n]+)'", frontend)), allowed)
         transport = DM.split('/datum/nanoui/tgui/Topic', 1)[1]
