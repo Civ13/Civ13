@@ -64,9 +64,7 @@ anti-farming ledger is per account.
 | Breaking a sworn deed | Broken Vow | Defaulting on a court judgment or fleeing a served sentence (after the law plan lands) | Law plan sentence and judgment hooks |
 | Opening a grave | Open Grave | Uncovering a grave that holds a body you did not bury | `/obj/structure/religious/grave/uncover_grave()` |
 | Bargaining with the dead | Open Grave | Communing with a lingering spirit and making a bargain (spirit must agree) | arcane_spirits.dm Commune |
-| Eating the forbidden | Gnawing Hunger | Eating human meat | Food eaten, meat type check |
-| Enduring starvation | Gnawing Hunger | Surviving 30 real minutes at zero nutrition or hydration | Life tick, rate-limited |
-| Surviving poison or plague | Gnawing Hunger | Recovering from a serious poison or illness without treatment | Illness and poison recovery |
+| Eating the forbidden | Gnawing Hunger | Eating human meat (the path's only act) | Food eaten, meat type check |
 | Desecrating an altar | Stolen Fire | Breaking or undedicating another god's altar | arcane_altars.dm |
 | Working an Unbinding | Stolen Fire | Completing an Unbinding against another god's ward | arcane_unbind.dm |
 | Robbing a repository | Stolen Fire | Draining charge from a repository you are not tied to (Siphon, below) | repository.dm `ward_drain` |
@@ -95,7 +93,7 @@ each one adds Stain.
 | **Severed Thread** (killing) | *Read the wound*: examining someone shows how close to death they are | *Drink the fading*: 10 s touching a bleeding, downed person moves their stamina to you | *Refuse the end*: once a real day, a blow that would kill you leaves you at the edge of death instead |
 | **Open Grave** (the dead) | *Hear the last breath*: touching a corpse tells how it died and whether a person did it, never who | *Keep the vessel*: a corpse you touch does not rot for one real day | *Borrowed eyes*: a lingering spirit that agrees scouts for you for 10 minutes; you see what it sees inside its leash, and it can end this at any time |
 | **Broken Vow** (betrayal) | *Two faces*: for 30 minutes, magic users get no faith or apostate tells from you | *Cut a thread*: silently sever your own repository ties, or one tie on a person you touch | *False allegiance*: once a real day, for 10 minutes, one province's faction-only wards treat you as a member; each crossing drains the ward double and is logged for its keeper |
-| **Gnawing Hunger** (deprivation) | *Lean belly*: hunger and thirst fall 20% slower | *Bitter blood*: poison and illness progress 30% slower | *Feast of the fallen*: eating raw or human meat restores stamina and closes small wounds |
+| **Gnawing Hunger** (eating human flesh) | *Lean belly*: hunger and thirst fall 20% slower | *Bitter blood*: poison and illness progress 30% slower | *Feast of the fallen*: eating human meat restores stamina and closes small wounds |
 | **Stolen Fire** (sacrilege) | *Feel the weave*: sense wards and repositories within 5 tiles, as a direction and strength band | *Siphon*: 60 s still beside a repository you are not tied to moves up to 5% of its charge into your Hoard (max 50) | *Burn the hoard*: spend Hoard charge instead of your body for taboo powers, or to work an Unbinding without materials |
 
 ### Titles and achievements (per character)
@@ -363,8 +361,8 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    applied to every existing magic system (invocations, blessings, wards, law
    drain, repository upkeep and capacity) and to taboo powers as they land;
    arrival flavour text; balance JSON table.
-4. **Act hooks.** Wire the acts table into death, graves, food, life tick,
-   illness recovery, altars, Unbinding and renouncing, each through an
+4. **Act hooks.** Wire the acts table into death, graves, food (human meat),
+   altars, Unbinding and renouncing, each through an
    existing hook proc (`code/modules/divine/taboo_hooks.dm`). Adds the
    *Desecrating the dead* act (Open Grave, the most Stain of any single act,
    never excused by a faith stance; the clergy plan's Desecrate the body action

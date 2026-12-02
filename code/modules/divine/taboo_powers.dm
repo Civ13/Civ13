@@ -17,7 +17,7 @@
 //                   Dominion Borrowed eyes     during a communion, a spirit that agrees lends its sight
 //   Gnawing Hunger  Glimpse  Lean belly        hunger and thirst fall 20% slower
 //                   Grasp    Bitter blood      illness and poison progress 30% slower
-//                   Dominion Feast of the fallen  raw or human meat restores stamina and closes small wounds
+//                   Dominion Feast of the fallen  human meat restores stamina and closes small wounds
 //
 // Ruin and Lean belly ride the magical-sentence multipliers in
 // faction_magic_law.dm (justice_ward_hunger/pool/dull) and never pass the
@@ -244,9 +244,7 @@
 /mob/living/human/proc/taboo_feast(obj/item/weapon/reagent_containers/food/snacks/F)
 	if (!taboo_has("hunger", 3) || world.realtime < taboo_feast_at)
 		return
-	if (!istype(F) || !(F.raw || istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human)))
-		return
-	if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat) && !F.raw)
+	if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human)) // human meat only (Val, 2026-12-02)
 		return
 	taboo_feast_at = world.realtime + TABOO_FEAST_GAP
 	var/mult = taboo_deed_mult("hunger")

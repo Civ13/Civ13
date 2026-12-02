@@ -819,6 +819,45 @@ class NoConsoleWindowTests(unittest.TestCase):
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x08000000, 0x08000000)
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x00000008, 0)
 
+    def test_detached_children_leave_the_starters_job_on_windows(self):
+        # Gaia, 2026-12-01: an app update ended its job and took the world it had started.
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            return mock.Mock(pid=7)
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+            gaia_host.popen_detached(['dd.exe'], stdin=None)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB])
+
+    def test_a_job_that_forbids_leaving_still_starts_the_child(self):
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            if kwargs['creationflags'] & gaia_host.CREATE_BREAKAWAY_FROM_JOB:
+                error = OSError('Access is denied')
+                error.winerror = 5
+                raise error
+            return mock.Mock(pid=7)
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+            self.assertEqual(7, gaia_host.popen_detached(['dd.exe']).pid)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB, gaia_host.DETACH_FLAGS])
+
+    def test_other_start_failures_are_not_retried(self):
+        from unittest import mock
+        calls = []
+
+        def popen(argv, **kwargs):
+            calls.append(argv)
+            raise FileNotFoundError(2, 'missing')
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+            with self.assertRaises(FileNotFoundError):
+                gaia_host.popen_detached(['dd.exe'])
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

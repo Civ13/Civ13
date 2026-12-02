@@ -28,14 +28,24 @@ class TabooHooksSource(unittest.TestCase):
             'code/game/mob/living/simple_animal/simple_animal.dm': 'taboo_on_animal_death(src)',
             'code/game/objects/structures/religious.dm': 'taboo_on_grave_dug(user, src)',
             'code/modules/reagents/reagent_containers/food/snacks.dm': 'taboo_on_eat(H, src)',
-            'code/modules/diet/calories.dm': '/mob/living/human/proc/handle_malnourishment()\n\ttaboo_hunger_tick(calories <= 0 || water <= 0)',
-            'code/game/mob/living/carbon/human/human_disease.dm': 'taboo_on_illness_beaten(taboo_serious, taboo_treated)',
             'code/modules/divine/arcane_altars.dm': 'taboo_record_act(src, "desecrate_altar"',
             'code/modules/divine/arcane_unbind.dm': 'taboo_record_act(src, "unbinding"',
             'code/modules/divine/arcane_apostate.dm': 'taboo_record_act(src, "renounce"',
         }
         for path, call in calls.items():
             self.assertIn(call, read(path), path)
+
+    def test_gnawing_hunger_is_human_meat_only(self):
+        core = read('code/modules/divine/taboo_core.dm')
+        self.assertIn('"eat_forbidden" = list("hunger", "deed"', core)
+        for gone in ('"starvation" = list(', '"survive_poison" = list('):
+            self.assertNotIn(gone, core)
+        self.assertNotIn('taboo_hunger_tick', read('code/modules/diet/calories.dm'))
+        self.assertNotIn('taboo_on_illness_beaten', read('code/game/mob/living/carbon/human/human_disease.dm'))
+        self.assertIn('istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human)', read('code/modules/divine/taboo_hooks.dm'))
+        feast = read('code/modules/divine/taboo_powers.dm').split('/mob/living/human/proc/taboo_feast(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human))', feast)
+        self.assertNotIn('F.raw', feast)
 
     def test_death_hook_runs_before_the_death_mark(self):
         death = read('code/game/mob/living/carbon/human/death.dm')
