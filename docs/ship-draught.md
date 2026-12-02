@@ -270,6 +270,26 @@ Codes only describe a plan: building one still needs the materials, research,
 site and workers, so imports are not gated behind Discord verification. `S.draught()` still returns only a ship, so the slipway never sees a
 submarine; it refuses a submarine sheet by name.
 
+## Figures
+
+`code/modules/naval/ship_figures.dm`: `figures()` returns rows of label, value
+and hint. `summary_text()` prints them and `summary_data()` carries them as
+`figures` for the window's "Her figures" table. Nothing is reckoned twice:
+
+- Push: `sail_push()`, her benches by `CRAFT_OAR_THRUST` and `engine_push()`
+  against `mass()`, with the pushes half and full ahead need
+  (`CRAFT_THRUST_HALF`, `CRAFT_THRUST_FULL`, as `max_speed()` reads them).
+- Pace: tiles a minute at `best_step()`.
+- Engines burn, Fuel lasts, Range (only with engines that burn fuel from a
+  tank): each engine's full-load burn is `ship_draught_engine_burn()`, the
+  figure `draught_size_engine()` gives the built engine; under way it burns
+  its idle share (`engine_fuel_per_second()`) and the order's share of full
+  load (`engine_craft_fuel()`, which `craft_burn()` takes at every hop).
+  Fuel time and range are for a 450-unit tank coupled to each engine at every
+  order up to `engine_step()`; the thirstiest engine runs dry first.
+- Steam: a steam engine burns its boiler fires, not a tank.
+- Aboard: rowers, beds, crates, cannon, torpedo tubes and pumps drawn.
+
 ## Submarine sheets
 
 `code/modules/naval/sub_draught.dm` and the window in `sub_designer.dm`.

@@ -235,9 +235,8 @@ var/global/list/obsidian_volcano_cells = list()
 		return
 	// The choices, times and products live in processing_recipes.dm.
 	var/list/options = processing_recipe_choices("obsidian knapping", H)
-	options += "Cancel"
-	var/choice = WWinput(H, "What do you want to knap from \the [src]?", "Knapping", "Cancel", options)
-	if (!choice || choice == "Cancel" || !obsidian_work_reachable(H, src, hammer))
+	var/choice = processing_recipe_pick("obsidian knapping", H, options, "What do you want to knap from \the [src]?", "Knapping")
+	if (!choice || !obsidian_work_reachable(H, src, hammer))
 		return
 	var/datum/processing_recipe/R = processing_recipe_choice("obsidian knapping", choice)
 	if (!R)

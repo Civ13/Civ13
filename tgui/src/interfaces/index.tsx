@@ -15,6 +15,7 @@ import { CharacterNotes } from './CharacterNotes';
 import { PhotoViewer } from './PhotoViewer';
 import { BookReader } from './BookReader';
 import { PaperEditor } from './PaperEditor';
+import { Picker } from './Picker';
 import { Prompt } from './Prompt';
 import { RecruitmentStation } from './RecruitmentStation';
 import { CraftingWindow } from './CraftingWindow';
@@ -54,6 +55,7 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'photo_viewer.tmpl': PhotoViewer,
   'book_reader.tmpl': BookReader,
   'paper_editor.tmpl': PaperEditor,
+  'picker.tmpl': Picker,
   'prompt.tmpl': Prompt,
   'recruitment_station.tmpl': RecruitmentStation,
   'crafting_window.tmpl': CraftingWindow,

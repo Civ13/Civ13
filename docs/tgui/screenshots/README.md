@@ -29,6 +29,7 @@ artifact on every tgui change; refresh the committed copy after a visible change
 | Iron safe | `panel.tmpl` | 380 x 420 | [panel.png](panel.png) |
 | Factory monitor | `panel.tmpl` | 680 x 658 | [panel-readings.png](panel-readings.png) |
 | Prompt | `prompt.tmpl` | 420 x 240 | [prompt.png](prompt.png) |
+| Knapping (icon picker) | `picker.tmpl` | 470 x 550 | [picker.png](picker.png) |
 | Vending | `vending_machine2.tmpl` | 540 x 600 | [vending.png](vending.png) |
 | Recruitment | `recruitment_station.tmpl` | 520 x 961 | [recruitment.png](recruitment.png) |
 | Crafting | `crafting_window.tmpl` | 940 x 694 | [crafting.png](crafting.png) |
