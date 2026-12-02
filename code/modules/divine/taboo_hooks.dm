@@ -7,9 +7,7 @@
 //   human death (death.dm)          kill_helpless, kinslaying, ritual_sacrifice of an NPC
 //   animal death (simple_animal.dm)  ritual_sacrifice
 //   digging up a grave (religious.dm) open_grave
-//   eating (snacks.dm)               eat_forbidden
-//   starvation (calories.dm)         starvation
-//   beating a serious severe illness (human_disease.dm) survive_poison
+//   eating human meat (snacks.dm)    eat_forbidden (Gnawing Hunger's only act)
 //   re-dedicating an altar (arcane_altars.dm) desecrate_altar
 //   an Unbinding (arcane_unbind.dm)  unbinding
 //   renouncing (arcane_apostate.dm)  renounce
@@ -23,7 +21,6 @@
 #define TABOO_KILL_WINDOW (60 SECONDS)
 
 /mob/living/human
-	var/tmp/taboo_starving_since = 0 // world.realtime the body last began starving or parching
 
 /obj/structure/religious/grave
 	var/taboo_buried_by = null // ckey of whoever last filled it in
@@ -110,24 +107,6 @@
 		taboo_record_act(H, "eat_forbidden")
 	if (istype(H) && length(H.taboo_nodes))
 		H.taboo_feast(F) // taboo_powers.dm
-
-// Called each life tick from handle_malnourishment().
-/mob/living/human/proc/taboo_hunger_tick(starving)
-	if (!starving || stat == DEAD)
-		taboo_starving_since = 0
-		return
-	if (!taboo_starving_since)
-		taboo_starving_since = world.realtime
-		return
-	if (world.realtime - taboo_starving_since >= taboo_balance_num("starve_minutes", 30) * 600 && taboo_enabled("hunger"))
-		taboo_starving_since = world.realtime
-		taboo_record_act(src, "starvation")
-
-// Called when the body beats a serious illness on its own (handle_disease()).
-/mob/living/human/proc/taboo_on_illness_beaten(kind, treated)
-	var/static/list/severe = list("plague", "typhus", "malaria", "cholera")
-	if (!treated && (kind in severe) && taboo_enabled("hunger"))
-		taboo_record_act(src, "survive_poison", null, "illness:[kind]")
 
 // Called when a sheet or bundle burns to ash in someone's hand (paper.dm,
 // bundle.dm burnpaper()): a torn chapter of this land's current era capstone is
