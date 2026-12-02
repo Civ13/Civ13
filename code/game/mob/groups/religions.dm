@@ -163,10 +163,13 @@
 		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step")
 		if (faith_head_open(F))
 			options += "Vote for a new head"
+	options += faith_sanctity_options(rank) // faith_sanctity.dm (hidden)
 	if (rank == "head")
 		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
 	options += "Cancel"
 	var/choice = WWinput(src, "What do you want to do?", "[religion]", "Cancel", options)
+	if (faith_sanctity_choice(choice))
+		return
 	switch (choice)
 		if ("Roster")
 			faith_show_roster()
@@ -262,6 +265,8 @@
 	if (islist(F["guard"]) && F["guard"]["[ckey]|[M.ckey]|[step]"])
 		to_chat(src, SPAN_WARNING("You imposed that on [M.real_name] within the last 7 days."))
 		return FALSE
+	if ((step in list("admonition", "minor")) && faith_sanct_blocks()) // faith_sanctity.dm
+		return FALSE
 	reason = copytext("[reason]", 1, 121)
 	if (step == "major" && (rank != "head" || M.faith_rank_now() == "head"))
 		faith_change(religion, /proc/faith_propose, M.ckey, ckey, reason)
@@ -277,6 +282,7 @@
 	if (step != "admonition" && M.faith_rank_now() != "member")
 		M.faith_set_rank("member")
 	M.faith_sync()
+	faith_cast_out_rite(M, step) // faith_sanctity.dm
 	return TRUE
 
 /mob/living/human/proc/faith_lift_menu(any_step)
@@ -605,6 +611,8 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 				H.faith_hold_worship(src) // faith_worship.dm
 
 			if ("Conversion")
+				if (H.faith_sanct_blocks()) // faith_sanctity.dm
+					return
 				var/list/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(2,loc))
 					if (M.religion != religion && !faith_barred(religion, M))

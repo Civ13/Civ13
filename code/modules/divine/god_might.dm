@@ -270,7 +270,10 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 			if (catalogue[id] && H.god_kept(id, rules[id], catalogue[id]))
 				kept += id
 		var/faith = (istext(H.religion) && faith_god_of(H.religion) == god) ? H.religion : null
-		G["followers"][H.magic_key()] = list("c" = H.faith_link_cid, "i" = H.faith_link_ip, "faith" = faith, "worship" = H.faith_days_sum("worship"), "kept" = kept)
+		var/list/row = list("c" = H.faith_link_cid, "i" = H.faith_link_ip, "faith" = faith, "worship" = H.faith_days_sum("worship"), "kept" = kept)
+		if (faith && faith_step_on(faith_get(faith), H.ckey))
+			row["out"] = 1 // faith_sanctity.dm: the excommunicated stop counting towards strictness
+		G["followers"][H.magic_key()] = row
 
 // ---- The shared file ---------------------------------------------------------------
 
@@ -410,6 +413,14 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	if (!islist(row) || !islist(row["rules"]))
 		return
 	var/list/since = islist(row["since"]) ? row["since"] : list()
+	var/list/counted = list()
+	for (var/key in followers)
+		var/list/F = followers[key]
+		if (islist(F) && !F["out"])
+			counted[key] = F
+	followers = counted
+	if (!followers.len)
+		return
 	for (var/id in row["rules"])
 		var/started = isnum(since[id]) ? since[id] : row["published"]
 		if (!isnum(started) || world.realtime - started < GOD_MIGHT_GRACE_DAYS * GOD_MIGHT_DAY)
