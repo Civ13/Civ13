@@ -150,19 +150,23 @@ var/event_regions_probe_checks = 0
 	event_regions_probe_assert(S.loc == locate(5, 5, 1), "stash_does_not_move")
 	passer.forceMove(locate(2, 2, 1))
 
-	// Back where it stood, as it was.
+	// A restored body still has its ordinary bed when event return chooses the spot.
+	var/obj/structure/bed/B = new(locate(12, 12, 1))
+	B.anchored = TRUE
+	B.persistence_bed_owner_ckey = "alice"
 	event_regions_probe_assert(S.release(), "released")
+	event_regions_probe_assert(map_storage.character_return_turf(H) == locate(5, 5, 1), "first_reclaim_keeps_event_spot")
+	map_storage.finish_character_return(H)
+	event_regions_probe_assert(map_storage.character_return_turf(H) == B.loc, "later_first_return_uses_bed_again")
 	event_regions_probe_assert(H.loc == locate(5, 5, 1) && QDELETED(S) && isnull(event_stash_of("alice")), "back_where_it_stood")
 	event_regions_probe_assert(H.r_hand == F && H.getBruteLoss() == brute && H.nutrition == 321 && !event_stash_holds(H), "unchanged_after_return")
 
 	// Back beside its assigned bed when asked.
-	var/obj/structure/bed/B = new(locate(12, 12, 1))
-	B.anchored = TRUE
-	B.persistence_bed_owner_ckey = "alice"
 	S = event_stash_character(H, "alice", "fair", "spot")
 	event_regions_probe_assert(S && H.loc == S, "stashed_again")
 	S.return_mode = "bed"
-	event_regions_probe_assert(S.release() && H.loc == B.loc, "back_at_bed")
+	event_regions_probe_assert(S.release() && H.loc == B.loc && map_storage.character_return_turf(H) == B.loc, "back_at_bed")
+	event_regions_probe_assert(H.r_hand == F && F.loc == H, "bed_return_keeps_same_inventory")
 
 	// Bed mode without a usable bed: where it stood.
 	H.forceMove(locate(3, 3, 1))
