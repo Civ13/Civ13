@@ -10,6 +10,9 @@
 	explosion_resistance = TRUE
 	health = 10 // 50 is waaaaaay to fucking high.
 	var/destroyed = FALSE
+	// Map-authored bars and fences can use a different sheet or state from their type.
+	var/intact_icon
+	var/intact_icon_state
 	var/hitsound = 'sound/effects/grillehit.ogg'
 	flammable = TRUE
 	not_movable = TRUE
@@ -19,6 +22,8 @@
 
 /obj/structure/grille/New()
 	..()
+	intact_icon = icon
+	intact_icon_state = icon_state
 	for (var/obj/structure/wild/W in get_turf(src))
 		qdel(W)
 
@@ -27,11 +32,8 @@
 		icon = 'icons/obj/structures.dmi'
 		icon_state = "grille-b"
 		return
-	icon = initial(icon)
-	if (istype(src, /obj/structure/grille/broken))
-		icon_state = "grille"
-	else
-		icon_state = initial(icon_state)
+	icon = intact_icon
+	icon_state = intact_icon_state
 /*
 /obj/structure/grille/Bumped(atom/user)
 	if (ismob(user)) shock(user, 70)
@@ -207,6 +209,7 @@
 	density = FALSE
 	New()
 		..()
+		intact_icon_state = "grille"
 		health = rand(-5, -1) //In the destroyed but not utterly threshold.
 		healthcheck() //Send this to healthcheck just in case we want to do something else with it.
 /*

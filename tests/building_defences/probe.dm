@@ -178,6 +178,12 @@ var/vr_runtime_error = FALSE
 	vr_check(!(new /obj/covers/metal(locate(28, 12, 1))).wall_dismantle_tool(HM, walker), "unbreakable map hull plating cannot be taken down")
 	vr_check(!(new /obj/covers/wood(locate(28, 14, 1))).wall_dismantle_tool(HM, walker), "a floor is not a wall")
 
+// A map can override both values before initialization, as bank maps do for iron fences.
+/obj/structure/grille/ironfence/bank_probe/New()
+	icon = 'icons/obj/structures.dmi'
+	icon_state = "bars_bank"
+	..()
+
 // Exercise the rod repair entry point between two breaks, including runtime
 // cut and gate positions that differ from the subtype's mapped defaults.
 /proc/vr_grille_checks()
