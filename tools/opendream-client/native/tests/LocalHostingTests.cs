@@ -381,6 +381,21 @@ static class LocalHostingTests {
             && agents.Watchers[0].Runs[0] is { Pid: 156612, Stalled: true, IdleSeconds: 900, Needs: "thirst 98" }
             && agents.Text == "Watcher for agent ada" + Environment.NewLine + "  STALLED"
             && AgentRuns.Label(agents.Watchers[0], agents.Watchers[0].Runs[0]) == "ada [0x3000135] (pid 156612) - stalled", "agents parse");
+        var selectedWatcher = agents.Watchers.Single();
+        var selectedRun = selectedWatcher.Runs.Single();
+        var otherWatcher = new AgentRuns.Watcher(201, "other", "1714", true,
+            [new AgentRuns.Run(202, "Other character", false, 4, "")]);
+        var selectedChoice = AgentRuns.Choices([otherWatcher, selectedWatcher])[1];
+        var recoveredChoices = AgentRuns.Choices([otherWatcher,
+            selectedWatcher with { Runs = [selectedRun with { Stalled = false, IdleSeconds = 2 }] }]);
+        var recoveredIndex = AgentRuns.SelectionIndex(recoveredChoices, selectedChoice);
+        Require(recoveredIndex == 1 && recoveredChoices[recoveredIndex].Run?.Pid == selectedRun.Pid,
+            $"refresh selected a different run after the stalled label changed (index {recoveredIndex})");
+        Require(AgentRuns.Step(host.Control!, stopRun: recoveredChoices[recoveredIndex].Run!.Pid).ArgumentList
+            .TakeLast(2).SequenceEqual(["--stop-run", "156612"]), "the refreshed Stop run action targeted a different run");
+        Require(AgentRuns.SelectionIndex(AgentRuns.Choices([otherWatcher]), selectedChoice) == -1,
+            "refresh silently selected another run after the chosen run exited");
+        Require(AgentRuns.SelectionIndex(recoveredChoices, null) == -1, "refresh replaced a cleared selection");
         var agentsRefused = AgentRuns.Parse(1, "{\"ok\": false, \"refused\": \"pid 5 is not an AI character run on this host\"}");
         Require(!agentsRefused.Ok && agentsRefused.Error == "Refused: pid 5 is not an AI character run on this host" && !AgentRuns.Parse(1, "").Ok, "agents refusal");
         var groupStep = LocalHosting.GroupStep(host.Control!, "stop");
