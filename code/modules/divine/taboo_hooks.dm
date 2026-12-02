@@ -107,6 +107,8 @@
 		taboo_record_act(H, "eat_forbidden")
 	if (istype(H) && length(H.taboo_nodes))
 		H.taboo_feast(F) // taboo_powers.dm
+	if (istype(H) && H.divine_patron)
+		H.god_conduct_eat(F) // god_might.dm
 
 // Called when a sheet or bundle burns to ash in someone's hand (paper.dm,
 // bundle.dm burnpaper()): a torn chapter of this land's current era capstone is

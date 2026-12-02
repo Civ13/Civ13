@@ -43,6 +43,7 @@ REVIEWED = {
     'knocked_out_at': 'declared var/tmp on teeth stacks (dentistry.dm), so never saved',
     'body_motion_started': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'body_motion_watch_checked': 'declared var/tmp on humans (body_motion.dm), so never saved',
+    'faith_next_sample': 'declared var/tmp on humans (god_might.dm), so never saved',
     'body_motion_stroke_next': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'faction_text': 'regex hit on a comparison, not an assignment',
     'original_job_title': 'regex hit on a comparison, not an assignment',

@@ -531,7 +531,8 @@ var/global/list/divine_invocation_names = list(
 	caster.divine_spent_realtime = world.realtime
 	if (arcane_storm_focus(caster.divine_focus())) // storm wood brings the slot back after 45 minutes
 		caster.divine_spent_realtime -= DIVINE_REST_FALLBACK / 4
-	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() // arcane_altars.dm, magic_era.dm
+	var/god = divine_book_key(caster.divine_patron)
+	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() * magic_god_might(god) // arcane_altars.dm, magic_era.dm, god_might.dm
 	if (spell == "mercy" || spell == "vigil")
 		bonus *= target.taboo_mercy_mult() // taboo_stain.dm: half for the stained
 	if (component)
@@ -543,14 +544,14 @@ var/global/list/divine_invocation_names = list(
 		if ("mercy")
 			divine_drain(caster, magic_era_cost(0.3))
 			target.adjustHalLoss(-round(40 * bonus))
-			divine_drain(target, -magic_era_power(0.25))
+			divine_drain(target, -magic_god_power(0.25, god))
 			to_chat(target, SPAN_NOTICE("Your pain eases and you feel a little stronger."))
 			if (target != caster)
 				to_chat(caster, SPAN_NOTICE("You feel drained."))
 		if ("affliction")
 			divine_drain(caster, magic_era_cost(0.3))
 			target.adjustHalLoss(round(20 * bonus))
-			divine_drain(target, magic_era_power(0.4))
+			divine_drain(target, magic_god_power(0.4, god))
 			to_chat(target, SPAN_WARNING("A sudden ache runs through you and your limbs feel heavy."))
 			to_chat(caster, SPAN_NOTICE("You feel drained."))
 		if ("omen")

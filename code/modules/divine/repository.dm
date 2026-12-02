@@ -135,6 +135,8 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 		return 0
 	if (istype(by))
 		amount *= by.taboo_feed_mult() // taboo_stain.dm: half for the stained
+	if (god_might_feeds(source)) // god_might.dm: a god's gift grows with its might
+		amount = round(amount * magic_god_might(repo.magic_repo_deity), 1)
 	repo.magic_repo_tick() // repository_tiers.dm
 	if (repo.magic_repo_dormant())
 		return 0

@@ -46,6 +46,7 @@ var/global/datum/round_facts/round_facts = new
 	if (!istype(victim) || !istype(attacker) || victim == attacker)
 		return
 	victim.lastattacker = attacker
+	god_conduct_hit(victim, attacker) // god_might.dm
 	victim.round_fact_weapon = weapon ? "[weapon]" : null
 	victim.round_fact_hit_time = world.time
 	record_friendly_fire(victim, attacker, weapon)
