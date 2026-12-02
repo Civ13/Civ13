@@ -52,12 +52,14 @@ internal sealed class PlayerRecordsDialog : Form {
         AcceptButton = lookUp;
 
         lookUp.Click += async (_, _) => {
-            if (entry.Text.Trim().Length == 0) { summary.Text = "Type a player key."; return; }
-            await Fill("Player " + entry.Text.Trim(), () => PlayerRecords.Run(control, ckey: entry.Text));
+            var key = entry.Text.Trim();
+            if (key.Length == 0) { summary.Text = "Type a player key."; return; }
+            await Fill("Player " + key, () => PlayerRecords.Run(control, ckey: key));
         };
         search.Click += async (_, _) => {
-            if (entry.Text.Trim().Length == 0) { summary.Text = "Type something to search for."; return; }
-            await Fill("Search for " + entry.Text.Trim(), () => PlayerRecords.Run(control, search: entry.Text));
+            var query = entry.Text.Trim();
+            if (query.Length == 0) { summary.Text = "Type something to search for."; return; }
+            await Fill("Search for " + query, () => PlayerRecords.Run(control, search: query));
         };
         overview.Click += async (_, _) => await Fill("Summary", () => PlayerRecords.Run(control));
         export.Click += async (_, _) => {
