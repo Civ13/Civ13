@@ -16,11 +16,13 @@ import re
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_base  # noqa: E402
 import check  # noqa: E402
+import native_probe  # noqa: E402
 
 MODULE = ROOT / "code/modules/zombie_city"
 GENERATOR = MODULE / "generator.dm"
@@ -212,6 +214,29 @@ class CheckerTest(unittest.TestCase):
     def test_ragged_grid_rejected(self):
         with self.assertRaises(ValueError):
             check.parse_grid("###\n##\n")
+
+
+class MissingSeedReceiptTest(unittest.TestCase):
+    def test_missing_receipt_returns_a_failed_seed_for_the_batch(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            for status in (0, 23):
+                with self.subTest(status=status):
+                    run = root / f"exit-{status}"
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch:
+                        launch.return_value.poll.return_value = status
+                        launch.return_value.returncode = status
+                        result = native_probe.run_seed(root, dmb, rsc, run, 2, 10)
+                    self.assertFalse(result["passed"])
+                    self.assertEqual(result["seed"], 2)
+                    self.assertEqual(result["daemon_exit"], status)
+                    self.assertIn("No result.json", result["failure"])
+                    self.assertEqual(result["run_dir"], str(run))
+                    self.assertFalse((run / "result.json").exists())
 
 
 if __name__ == "__main__":
