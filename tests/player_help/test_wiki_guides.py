@@ -140,7 +140,7 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, 'c7cba0610e5e7d1a9c3bbe63ee86e319a32f9557')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '381a6788735442c2f5dff061967d5154aba8d99f')
         cases = {
             'Chemistry': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667',
                           'chemistry reaction bench',
@@ -154,7 +154,7 @@ class WikiGuideTests(unittest.TestCase):
                              'construction trench digging save',
                              'Partial trench digging and filling progress survives world saves, alongside trench layout and contents.',
                              'Does trench digging progress survive world saves?'),
-            'Trains': ('a85f65e24fe693ee4d9e35451bce7e5ed454428016f03855d04821c2591f2130',
+            'Trains': ('5711c47a34128f234cf989f8b01774fc13a8d2f4399719b72a78d73b4e620bff',
                        'train trains railway track locomotive station switcher rails wagon',
                        'A split switcher moves the vehicle one tile sideways without changing its heading.',
                        'How does a train switcher work?'),
