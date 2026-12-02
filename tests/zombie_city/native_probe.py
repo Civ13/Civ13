@@ -76,7 +76,11 @@ def run_seed(byond_bin: Path, dmb: Path, rsc: Path, run_dir: Path, seed: int, de
     (run_dir / "runtime-errors.json").write_text(json.dumps(errors, indent=2), encoding="utf-8")
     result_path = run_dir / "result.json"
     if result_path.exists():
-        result = json.loads(result_path.read_text())
+        try:
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            result = {"seed": seed, "passed": False,
+                      "failure": f"Invalid JSON in result.json for seed {seed}: {error}"}
     else:
         result = {"seed": seed, "passed": False,
                   "failure": f"No result.json for seed {seed} (daemon exit {process.returncode})"}
