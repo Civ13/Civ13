@@ -66,3 +66,25 @@ it('does nothing while the window is not interactive', () => {
   fireEvent.click(screen.getByText('One'));
   expect(ui.act).not.toHaveBeenCalled();
 });
+
+it('shows a colour as the picture when there is none, and extra colours as chips', () => {
+  const ui = props({ message: 'Pick', options: [
+    { id: 1, name: 'madder red', swatches: ['#a8342c'] },
+    { id: 2, name: 'Coat', image: 'pick_0123456789abcdef0123456789abcdef.png', swatches: ['#232f58', '#e0b030', 'red;x'] }] });
+  const view = render(<Picker {...ui} />);
+  const fills = view.container.querySelectorAll('.pick-pic-fill');
+  expect(fills.length).toBe(1);
+  expect((fills[0] as HTMLElement).style.background).toMatch(/168, 52, 44|#a8342c/i);
+  expect(view.container.querySelectorAll('.pick-swatch').length).toBe(2);
+});
+
+it('stacks a layered picture and tints each layer inside its own shape', () => {
+  const a = 'pick_0123456789abcdef0123456789abcdef.png';
+  const b = 'pick_fedcba9876543210fedcba9876543210.png';
+  const ui = props({ message: 'Pick', options: [{ id: 1, name: 'Coat', layers: [{ image: a, tint: '#3e5a86' }, { image: b, tint: '' }, { image: 'evil.png', tint: '#000000' }] }] });
+  const view = render(<Picker {...ui} />);
+  expect(view.container.querySelectorAll('.pick-layer').length).toBe(2);
+  const tints = view.container.querySelectorAll('.pick-tint');
+  expect(tints.length).toBe(1);
+  expect((tints[0] as HTMLElement).style.maskImage || (tints[0] as HTMLElement).style.getPropertyValue('-webkit-mask-image')).toContain(a);
+});

@@ -136,6 +136,32 @@ var/picker_runtime_error = FALSE
 			world.log << "anvil row without a picture: [i]"
 	picker_check(anvil_rows > 20 && anvil_drawn >= anvil_rows * 0.9, "anvil rows have pictures ([anvil_drawn] of [anvil_rows])")
 
+	// Tailoring: every garment can be drawn for the picker, in every material.
+	var/garments_drawn = 0
+	var/list/bodies = tailoring_bodies()
+	for (var/body_id in bodies)
+		var/list/source = tailoring_picker_icon(body_id, jointext(tailoring_colors(body_id, "#a8342c"), "|"))
+		var/drawn = picker_is_layered(source) && length(source["layers"])
+		if (drawn)
+			for (var/list/layer in source["layers"])
+				if (!(layer[2] in icon_states(layer[1])))
+					drawn = FALSE
+					world.log << "garment layer without a sprite: [body_id] [layer[2]]"
+		if (drawn)
+			garments_drawn++
+		else
+			world.log << "garment without a picture: [body_id]"
+	picker_check(bodies.len > 10 && garments_drawn == bodies.len, "every tailoring garment draws a picker picture ([garments_drawn] of [bodies.len])")
+	picker_check(isnull(tailoring_picker_icon("no_such_garment", "#ffffff")), "an unknown garment has no picture")
+	var/list/saved = pattern_book_row("1. long tunic", list("body" = "long_tunic", "colors" = "#3e5a86", "pieces" = null))
+	picker_check(saved["name"] == "1. long tunic" && length(saved["swatches"]) == 1 && saved["swatches"][1] == "#3e5a86" && picker_is_layered(saved["icon"]) && saved["icon"]["layers"][1][3] == "#3e5a86", "a saved pattern row carries its layers, tint and colours")
+	picker_check(!length(picker_layer_rows(null, /obj/item/weapon/flint, list(5, FALSE))) && length(picker_layer_rows(null, saved["icon"], list(5, FALSE))) == 1, "only a layered source gives layer rows")
+	picker_check(picker_swatch_valid("#A8342c") && !picker_swatch_valid("red") && !picker_swatch_valid("#12345") && !picker_swatch_valid("#12345g"), "only plain hex colours are swatches")
+	var/datum/nano_module/prompt/picker/dyes = new(H, "Dye", "Dye", list(picker_option("madder red", null, null, null, null, "#a8342c", list("#A8342C", "url(x)"))))
+	var/list/dye_rows = dyes.prompt_data()["options"]
+	picker_check(length(dye_rows[1]["swatches"]) == 1 && dye_rows[1]["swatches"][1] == "#a8342c", "the snapshot sends only valid swatches, lower case")
+	qdel(dyes)
+
 	// The window's answers.
 	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
 	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)
