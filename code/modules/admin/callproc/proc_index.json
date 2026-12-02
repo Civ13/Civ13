@@ -4927,7 +4927,7 @@
 "/mob/living/human:scholar_apprentice_count": ["", "Returns how many living apprentices this human has."],
 "/mob/living/human:scholar_apprentice_problem": ["mob/living/human/apprentice", "Returns text explaining why apprentice cannot be taken on, or null when they can."],
 "/mob/living/human:scholar_desk_rate": ["", "Returns the speed multiplier for scholarly work, higher at a writing desk."],
-"/mob/living/human:scholar_identity": ["", "Returns the identity text used to recognise this scholar across saves."],
+"/mob/living/human:scholar_identity": ["character_name = real_name", "Returns the identity text used to recognise this scholar across saves."],
 "/mob/living/human:scholar_level": ["discipline", "Returns this human's scholarship level in discipline, between 0 and the maximum."],
 "/mob/living/human:scholar_practice_commit": ["discipline, rate = 1, duration = null", "Spends stamina and credits scholarship for practising discipline over duration. Returns the gain, or 0."],
 "/mob/living/human:scholar_practice_gain": ["discipline, rate = 1", "Returns the scholarship gain for one practice session in discipline at the given rate, shrinking near the practice cap."],
