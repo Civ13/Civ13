@@ -7,6 +7,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 
 /datum/zombie_city_probe
 	var/started_tod = 0
+	var/started_realtime = 0
 
 /datum/zombie_city_probe/New()
 	if (!all_species || !all_species.len)
@@ -19,6 +20,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		config.webhook_can_fire = FALSE
 		config.ToRban = FALSE
 	started_tod = world.timeofday
+	started_realtime = world.realtime
 	spawn(10)
 		drive()
 
@@ -43,9 +45,10 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		if (!M.zombie_city)
 			throw EXCEPTION("map.zombie_city is not set")
 		var/before = world.timeofday
+		var/before_realtime = world.realtime
 		var/upper = world.maxz >= 2 ? 2 : 0
 		var/datum/zombie_city_layout/L = zombie_city_generate(seed, 1, upper)
-		var/elapsed = world.timeofday - before
+		var/elapsed = wall_clock_elapsed(before, before_realtime, world.timeofday, world.realtime)
 		if (!L)
 			throw EXCEPTION("zombie_city_generate returned null for seed [seed]")
 		if (zombie_city_generate(seed + 1, 1, upper) != L)
@@ -89,7 +92,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 	result["seed"] = seed
 	result["passed"] = isnull(failure)
 	result["failure"] = failure
-	result["wall_ds"] = world.timeofday - started_tod
+	result["wall_ds"] = wall_clock_elapsed(started_tod, started_realtime, world.timeofday, world.realtime)
 	fdel("result.json")
 	text2file(json_encode(result), "result.json")
 	world.log << (failure ? "FAIL: zombie city probe: [failure]" : "PASS: zombie city probe")
