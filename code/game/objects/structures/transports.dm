@@ -182,7 +182,7 @@
 		var/obj/structure/O = A
 		if (O != src && ontop_o.len < storagecapacity && !(O.anchored) && !(O in ontop_o))
 			user.visible_message(SPAN_NOTICE("[user] starts putting \the [O] on \the [src]..."), SPAN_NOTICE("You start putting \the [O] on \the [src]..."))
-			if (do_after(user, 40, src) && ontop_o.len < storagecapacity)
+			if (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && !(O in ontop_o) && ontop_o.len < storagecapacity)
 				if (!O.persistence_set_loc(get_turf(src))) return FALSE
 				user.visible_message(SPAN_NOTICE("[user] sucessfully puts \the [O] on \the [src]."), SPAN_NOTICE("You sucessfully put \the [O] on \the [src]."))
 				O.pixel_x = pixel_x + 16
@@ -606,7 +606,7 @@
 		var/obj/structure/O = A
 		if (O.anchored == FALSE && !(O in ontop_o) && ontop_o.len < storagecapacity)
 			user.visible_message(SPAN_NOTICE("[user] starts putting \the [O] on \the [src]..."), SPAN_NOTICE("You start putting \the [O] on \the [src]..."))
-			if (do_after(user, 40, src) && ontop_o.len < storagecapacity)
+			if (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && !(O in ontop_o) && ontop_o.len < storagecapacity)
 				if (!O.persistence_set_loc(get_turf(src))) return FALSE
 				user.visible_message(SPAN_NOTICE("[user] sucessfully puts \the [O] on \the [src]."), SPAN_NOTICE("You sucessfully put \the [O] on \the [src]."))
 				O.pixel_x = pixel_x + 16
