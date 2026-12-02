@@ -67,6 +67,55 @@
 		return null
 	return "a [lowertext(house_arms_tincture_name(arms[3]))] [arms[1]] on [lowertext(house_arms_tincture_name(arms[2]))]"
 
+// The banner as it will fly: the cloth, its two tinted halves and the charge,
+// the layers /obj/structure/banner/faction lays down. Stacked by the picker window.
+/// Returns the picker picture of a banner bearing shape in charge colour on field colour.
+/proc/heraldry_picture(shape, field, charge)
+	var/banners = 'icons/obj/banners.dmi'
+	return picker_layers(list(list(banners, "banner_a", null), list(banners, "banner_a_1", charge), list(banners, "banner_a_2", field), list(banners, "b_[replacetext(shape, " ", "_")]", charge)))
+
+// The shared editor for house arms and national flags: one window that always
+// shows the banner as designed so far, with a row for each thing to change.
+/// Lets user design a charge on a field, starting from current. Returns list(shape, field colour, charge colour), or null when they cancel.
+/proc/heraldry_edit(mob/user, title, list/current)
+	var/list/tinctures = house_arms_tinctures()
+	var/shape = house_arms_valid(current) ? current[1] : faction_symbol_shapes[1]
+	var/field = house_arms_valid(current) ? current[2] : tinctures["Azure (blue)"]
+	var/charge = house_arms_valid(current) ? current[3] : tinctures["Or (gold)"]
+	while (TRUE)
+		var/list/design = list(shape, field, charge)
+		var/list/rows = list(
+			picker_option("Charge", "The symbol the banner bears. Now a [shape].", heraldry_picture(shape, field, charge)),
+			picker_option("Field tincture", "The colour behind the charge. Now [lowertext(house_arms_tincture_name(field))].", null, null, null, null, list(field)),
+			picker_option("Charge tincture", "The colour of the [shape]. Now [lowertext(house_arms_tincture_name(charge))].", null, null, null, null, list(charge)),
+			picker_option("Use this design", "Take [house_arms_blazon(design)].", heraldry_picture(shape, field, charge), null, null, null, list(field, charge)))
+		var/step = pick_option(user, "Design the banner. Nothing is decided until you choose Use this design.", title, rows)
+		switch (step)
+			if ("Charge")
+				var/list/shapes = list()
+				for (var/offered in faction_symbol_shapes)
+					shapes += list(picker_option(offered, null, heraldry_picture(offered, field, charge)))
+				var/picked = pick_option(user, "Which charge does it bear?", title, shapes, shape)
+				if (picked in faction_symbol_shapes)
+					shape = picked
+			if ("Field tincture", "Charge tincture")
+				var/for_field = step == "Field tincture"
+				var/list/colours = list()
+				for (var/name in tinctures)
+					var/colour = tinctures[name]
+					var/taken = colour == (for_field ? charge : field)
+					colours += list(picker_option(name, null, for_field ? heraldry_picture(shape, colour, charge) : heraldry_picture(shape, field, colour), null, taken ? "The [for_field ? "charge" : "field"] already has this tincture" : null, null, list(colour)))
+				var/picked = pick_option(user, for_field ? "Which tincture is the field?" : "Which tincture is the [shape]?", title, colours, house_arms_tincture_name(for_field ? field : charge))
+				if (picked && tinctures[picked] && tinctures[picked] != (for_field ? charge : field))
+					if (for_field)
+						field = tinctures[picked]
+					else
+						charge = tinctures[picked]
+			if ("Use this design")
+				return house_arms_valid(design) ? design : null
+			else
+				return null
+
 // Called from the Player Houses verb once the house is known.
 /// Opens the menu for choosing the arms of house id.
 /mob/living/human/proc/house_arms_menu(id)
@@ -91,17 +140,8 @@
 		return
 	if (WWinput(src, arms ? "Change your house's arms?" : "Your house belongs to no faction, so it may take arms of its own and raise them on a cloth banner. Take arms now?", "House Arms", "No", list("Yes", "No")) != "Yes")
 		return
-	var/shape = WWinput(src, "Which charge do your arms bear?", "House Arms", "Cancel", faction_symbol_shapes + "Cancel")
-	if (!(shape in faction_symbol_shapes))
-		return
-	var/list/tinctures = house_arms_tinctures()
-	var/field = WWinput(src, "Which tincture is the field?", "House Arms", "Cancel", tinctures + "Cancel")
-	if (!(field in tinctures))
-		return
-	var/list/charges = tinctures.Copy()
-	charges -= field
-	var/charge = WWinput(src, "Which tincture is the [shape]?", "House Arms", "Cancel", charges + "Cancel")
-	if (!(charge in charges))
+	var/list/new_arms = heraldry_edit(src, "House Arms", arms)
+	if (!new_arms)
 		return
 	// Everything may have changed while the menus were open.
 	if (land != map || land.player_house_of(src) != id || house_arms_unaligned_house(src) != id || player_house_account(src) != account || persistence_admission_blocked())
@@ -109,7 +149,6 @@
 	house = land.player_houses_state[id]
 	if (!islist(house))
 		return
-	var/list/new_arms = list(shape, tinctures[field], tinctures[charge])
 	if (!house_arms_valid(new_arms))
 		return
 	house["arms"] = new_arms

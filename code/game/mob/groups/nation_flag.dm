@@ -38,22 +38,13 @@
 	var/current = nation_flag_blazon(nid)
 	if (WWinput(src, current ? "The flag of [nation_registry[nid]["name"]] is [current]. Choose a new one?" : "[nation_registry[nid]["name"]] has no flag yet. Choose one?", "National Flag", "No", list("Yes", "No")) != "Yes")
 		return
-	var/shape = WWinput(src, "Which charge does the flag bear?", "National Flag", "Cancel", faction_symbol_shapes + "Cancel")
-	if (!(shape in faction_symbol_shapes))
-		return
-	var/list/tinctures = house_arms_tinctures()
-	var/field = WWinput(src, "Which tincture is the field?", "National Flag", "Cancel", tinctures + "Cancel")
-	if (!(field in tinctures))
-		return
-	var/list/charges = tinctures.Copy()
-	charges -= field
-	var/charge = WWinput(src, "Which tincture is the [shape]?", "National Flag", "Cancel", charges + "Cancel")
-	if (!(charge in charges))
+	var/list/chosen = heraldry_edit(src, "National Flag", nation_flag_of(nid)) // house_arms.dm
+	if (!chosen)
 		return
 	// The dialogs block; the faction and the right to choose must still hold.
 	if (stat || civilization != faction || nation_of_id(id) != nid || !nation_flag_may_choose(faction, id, nid))
 		return
-	nation_ask(list("op" = "flag", "faction" = id, "shape" = shape, "field" = tinctures[field], "charge" = tinctures[charge]), faction)
+	nation_ask(list("op" = "flag", "faction" = id, "shape" = chosen[1], "field" = chosen[2], "charge" = chosen[3]), faction)
 
 // A citizen turns a banner of their own faction beside them into the flag.
 /// Lets this human raise the flag of nation nid.

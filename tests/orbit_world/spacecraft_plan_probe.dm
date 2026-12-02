@@ -137,7 +137,7 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(jointext(told, " "), "Hull: [F.hull_tiles()] tiles.") && findtext(F.summary_text(), "Thrusters: 120 tiles a tank"), "her summary lists her figures ([jointext(told, " ")])")
 	var/datum/spacecraft_plan/big = spacecraft_plan_from_decks("liner", list(list("QNQ", "Q.."), list("SNH", "S.."), list("QNA", "S..")))
 	var/datum/design_report/big_report = big.check_design()
-	naval_check(big.passage_burn() > spacecraft_tank_units() && findtext(jointext(big_report.texts(DESIGN_WARNING), " "), "plan her passages below full speed"), "a twelve-module liner is warned that full speed and a stop take more than her tank ([big.hull_tiles()] tiles, [big.passage_burn()] units)")
+	naval_check(big.passage_burn() * 2 <= spacecraft_tank_units() && big.passage_burn() > F.passage_burn() && findtext(jointext(big_report.texts(DESIGN_NOTE), " "), "back to rest 2 times"), "a twelve-module liner reaches full speed and stops twice on a tank, burning more than the freighter ([big.hull_tiles()] tiles, [big.passage_burn()] units)")
 	qdel(big_report)
 	qdel(big)
 	todo = list()

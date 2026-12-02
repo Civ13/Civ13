@@ -705,6 +705,8 @@ var/global/list/region_edge_spans = list()
 	if (!match || match.type != text2path(R[1]) || !isturf(match.loc) || (match.driver && match.driver != H))
 		log_game("Region travel: skipped bicycle departure cleanup for [id]; no eligible checkpoint match.")
 		return
+	if (!H && (match.buckled_mob || length(match.ontop)))
+		return
 	log_game("Region travel: replayed the crossing of the bicycle [match.name] ([id]); it leaves again.")
 	qdel(match)
 

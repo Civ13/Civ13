@@ -4,6 +4,8 @@ These rules apply to every task. Step-by-step procedures live in the skills
 listed below; subsystem notes live in the scoped guides at the end. Read a
 skill or guide when its trigger matches, not for every task.
 
+For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.md).
+
 ## Every task
 
 - Start with one sentence naming the task's scope, deliverable and stopping

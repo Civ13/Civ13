@@ -357,6 +357,38 @@ SPRITES = {
     'piece_SB': {'layers': [('icons/obj/machines/submarine.dmi', 'steel_grid', None)], 'frame': True},
     # /obj/structure/subsea_cable_drum, as it faces in the game
     'piece_CR': {'layers': [('icons/obj/strait_booms.dmi', 'winch', None)], 'turns': True, 'outline': True},
+    # Fuel tanks for her engines (glass.dm), as the vehicle sheet shows them.
+    # /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small
+    'piece_FY': {'layers': [('icons/obj/vehicles/vehicleparts.dmi', 'fueltank_small', None)], 'outline': True},
+    # .../fueltank/smalltank
+    'piece_FM': {'layers': [('icons/obj/vehicles/vehicleparts.dmi', 'fueltank_small_tank', None)], 'outline': True},
+    # .../fueltank
+    'piece_FT': {'layers': [('icons/obj/vehicles/vehicleparts.dmi', 'fueltank_large', None)], 'outline': True},
+    # .../fueltank/tank
+    'piece_FX': {'layers': [('icons/obj/vehicles/vehicleparts.dmi', 'fueltank_large_tank', None)], 'outline': True},
+    # /obj/structure/hull_capstan
+    'piece_CP': {'layers': [('icons/obj/vehicles/vehicleparts.dmi', 'capstan', None)], 'outline': True},
+    # /obj/structure/closet/crate/sea_strongbox
+    'piece_SX': {'layers': [('icons/obj/storage.dmi', 'treasure_chest', None)], 'outline': True},
+    # /obj/structure/searchlight, as it faces in the game
+    'piece_SL': {'layers': [('icons/obj/cmss13_ports.dmi', 'searchlight', None)], 'turns': True, 'outline': True},
+    # /obj/structure/cannon/modern/ship_turret (64x64 in the game: shown here
+    # at half size, every second pixel of the game's own sprite)
+    'piece_GT': {'layers': [('icons/obj/cannon.dmi', 'modern_ship', None)], 'turns': True, 'halve': True, 'outline': True},
+    # /obj/structure/shellrack
+    'piece_SR': {'layers': [('icons/obj/structures.dmi', 'shellrack0', None)], 'outline': True},
+    # /obj/structure/hull_armour: the plate fills its tile
+    'piece_AP': {'layers': [('icons/obj/materials.dmi', 'sheet-plasteel', None)], 'outline': True},
+    # /obj/structure/depth_charge_rack, as it faces in the game
+    'piece_DC': {'layers': [('icons/obj/naval_asw.dmi', 'depth_charge_rack', None)], 'turns': True, 'outline': True},
+    # /obj/structure/hydrophone
+    'piece_HY': {'layers': [('icons/obj/naval_asw.dmi', 'hydrophone', None)], 'outline': True},
+    # /obj/structure/mine_sweep/oropesa
+    'piece_SO': {'layers': [('icons/obj/naval_gear.dmi', 'oropesa', None)], 'outline': True},
+    # /obj/structure/mine_sweep/magnetic
+    'piece_SM': {'layers': [('icons/obj/naval_gear.dmi', 'sweep_reel', None)], 'outline': True},
+    # /obj/structure/degaussing_coil
+    'piece_DG': {'layers': [('icons/obj/naval_gear.dmi', 'coil', None)], 'outline': True},
 }
 
 _sheets = {}
@@ -482,6 +514,9 @@ def build(spec, facing=2):
         out = img if out is None else Image.alpha_composite(out, img)
     if 'crop' in spec:
         out = out.crop(spec['crop'])
+    if spec.get('halve'):
+        # A two-tile sprite at one tile: every second pixel, no blending.
+        out = out.resize((out.width // 2, out.height // 2), Image.NEAREST)
     if out.size != (TILE, TILE):
         raise SystemExit('a picture must be one %dx%d tile: give a bigger sprite a "crop"' % (TILE, TILE))
     if spec.get('frame'):

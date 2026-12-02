@@ -102,6 +102,12 @@
 		. += "mechanized_war"
 	if (D.plane() && D.width == 5)
 		. += aircraft_model_node("Twin-engine plane")
+	// A store or fitting waits for the research of its hand recipe.
+	for (var/key in D.store_cells())
+		var/list/C = D.cells[key]
+		var/list/P = vehicle_draught_parts[C[3]]
+		if (P["node"])
+			. |= P["node"]
 
 /// Returns the names of research H still lacks to build design D.
 /obj/structure/car_workshop/proc/sheet_missing_research(mob/living/human/H, datum/vehicle_draught/D)
@@ -223,6 +229,9 @@
 	if (!bay_clear(size))
 		return "the bay is not clear"
 	var/list/made = list()
+	// Stores and fittings (key, turf) go inside the airframe once it stands.
+	var/list/stores = list()
+	var/turf/seat_turf = null
 	var/list/A_spec = vehicle_draught_axes[D.axis]
 	var/axis_path = A_spec["path"]
 	var/obj/structure/vehicleparts/axis/A = null
@@ -247,8 +256,13 @@
 				var/list/M = vehicle_draught_movers[C[2]]
 				var/mover_path = M["path"]
 				made += new mover_path(T)
-			if (C[3])
+			var/list/part = C[3] ? vehicle_draught_parts[C[3]] : null
+			if (part && (part["hung"] || part["fitted"]))
+				stores += list(list(C[3], T))
+			else if (C[3])
 				made += make_sheet_part(D, C[3], T)
+				if (C[3] == "D")
+					seat_turf = T
 	if (!A)
 		return "the sheet has no frames"
 	A.name = D.name
@@ -261,12 +275,30 @@
 			if (!QDELETED(O))
 				qdel(O)
 		return result
+	fit_sheet_stores(stores, seat_turf)
 	var/list/costs = sheet_costs(D)
 	for (var/key in costs)
 		stock[key] -= costs[key]
 	stock["woolcloth"] = min(stock["woolcloth"] || 0, stock["cloth"])
 	vehicle_key_service.issue_constructed(A, get_turf(src))
 	return A
+
+// Hangs each store under its wing and fits each fitting inside its section,
+// as a hand does who uses it on the section (fitting_attackby()). The
+// ejection seat goes under the pilot. One with nowhere to go is left on its
+// tile for the crew to fit.
+/// Fits the stores (lists of part key and turf) of a newly assembled plane into its airframe.
+/obj/structure/car_workshop/proc/fit_sheet_stores(list/stores, turf/seat_turf)
+	for (var/list/entry in stores)
+		var/list/spec = vehicle_draught_parts[entry[1]]
+		var/turf/T = entry[2]
+		var/path = spec["path"]
+		var/turf/into = (entry[1] == "J" && seat_turf) ? seat_turf : T
+		var/obj/structure/vehicleparts/frame/car/aircraft/F = locate() in into
+		if (!F || (spec["hung"] && (!F.is_hardpoint() || length(F.hung_stores()))) || (locate(path) in F))
+			new path(T)
+			continue
+		new path(F)
 
 // The objects for part key on T, made as their makers make them.
 /// Creates the part of design D at turf T. Returns a list of the objects made.

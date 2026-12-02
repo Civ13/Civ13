@@ -377,7 +377,7 @@ var/global/list/region_travel_carry_types = list(
 		if((field in P) && !name_history_valid(P[field])) return null
 	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
 	var/owner = P["owner"]
-	if(!persistence_owner_valid(owner) || length(owner) > 32) return null
+	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
 	if(!(P["gender"] in list(MALE, FEMALE, PLURAL, NEUTER))) return null
 	if(!isnum(P["age"]) || P["age"] < 1 || P["age"] > 200) return null
@@ -581,8 +581,10 @@ var/global/list/region_travel_carry_types = list(
 		if(!P)
 			message_admins("Region travel: an unreadable departure could not be replayed.")
 			continue
+		var/replayed_body = FALSE
 		for(var/mob/living/human/H in human_mob_list.Copy())
 			if(H.persistence_owner_ckey != P["owner"] || QDELETED(H)) continue
+			replayed_body = TRUE
 			log_game("Region travel: replayed [P["owner"]]'s departure; [H.real_name] leaves again.")
 			if(H.client)
 				var/client/C = H.client
@@ -609,6 +611,9 @@ var/global/list/region_travel_carry_types = list(
 			region_edge_replayed(H, P)
 			train_edge_replayed(H, P)
 			qdel(H)
+		// A checkpoint can hold the identified bicycle from before its rider joined.
+		if(!replayed_body && islist(P["bike"]))
+			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)

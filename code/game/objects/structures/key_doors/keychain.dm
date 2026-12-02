@@ -51,8 +51,19 @@
 	var/list/choices = key_items()
 	if (!choices.len)
 		return
-	var/obj/item/weapon/key/which = WWinput(user, "Take out which key?", "Keychain", choices[1], choices)
-	if (!which || QDELETED(which) || !(which in choices) || which.loc != src)
+	// Each row is the key itself, so two keys with one name stay two choices.
+	var/list/rows = list()
+	for (var/obj/item/weapon/key/key in choices)
+		var/list/details = list()
+		if (key.key_label)
+			details += "Label: [key.key_label]"
+		if (key.skeleton)
+			details += "Skeleton key"
+		if (key.blank)
+			details += "Blank"
+		rows += list(picker_option("[rows.len + 1]. [key.key_unlabelled_name()]", null, key, details, null, key))
+	var/obj/item/weapon/key/which = pick_option(user, "Take out which key?", "Keychain", rows)
+	if (!istype(which) || QDELETED(which) || !(which in choices) || which.loc != src)
 		return
 	if (!(loc == user || locate(src) in get_step(user, user.dir) || locate(src) in get_turf(user)))
 		return

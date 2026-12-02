@@ -135,11 +135,14 @@ lesson rooms and what the trainee carries stay.
   railways, are pegged out in either yard and built with materials from the
   stores. The rocket works fabricates the pieces; nothing stacks, fuels or
   launches a rocket.
-- **Five more physical exercises:** assemble a five-row submarine in a
+- **Seven more physical exercises:** assemble a five-row submarine in a
   freshwater basin (no movement or diving); survey and lay a two-span pier;
   peg and build an intake, channel and fountain; build a lever and tie it to a
-  bell; unfold a workshop and its airlocks on the ground. These are small
-  training builds, not complete live-world installations.
+  bell; unfold a workshop and its airlocks on the ground; draw an underwater
+  base and unfold its command module and airlock on dry ground (no flooding
+  or pressure); draw a spacecraft and unfold her bridge and airlock (no helm,
+  orbit or flight). These are small training builds, not complete live-world
+  installations.
 - **Lesson board** (in the camp): all in-game character tutorial topics
   (including the HUD, Crafting Atlas, book research, chat and Help) can be
   reread here. The camp's tree, tall grass and flint serve the branch, twine

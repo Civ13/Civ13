@@ -2143,6 +2143,7 @@
 #include "code\modules\naval\ship_designer.dm"
 #include "code\modules\naval\ship_draught.dm"
 #include "code\modules\naval\ship_figures.dm"
+#include "code\modules\naval\ship_fittings.dm"
 #include "code\modules\naval\ship_papers.dm"
 #include "code\modules\naval\ship_turret.dm"
 #include "code\modules\naval\ship_voyage.dm"

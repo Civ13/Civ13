@@ -31,8 +31,8 @@ deck is a shaft that joins the two decks.
 - Notes: no quarters past the bridge, no greenhouse, a node with no node over
   or under it.
 
-- Warning: reaching full speed and stopping again would take more than her
-  tank holds. Otherwise a note says how many such passages a tank gives.
+- Note: how many times a tank takes her to full speed and back to rest (a
+  twelve-module ship twice, a bridge alone two dozen times).
 
 ## Figures
 

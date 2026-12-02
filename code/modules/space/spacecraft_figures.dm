@@ -69,10 +69,7 @@
 	. += list(list("Full speed", "[CHART_MAX_SPEED] square a second after [vehicle_figure_time(full_speed_seconds())]", "Of full burn from rest, on the orbit chart. A bigger hull is slower to get going and slower to stop."))
 	. += list(list("Tank", "[tank] units", "Of rocket propellant, poured in at her helm. Every ship has the same tank; a built ship's is empty."))
 	. += list(list("Passage", "[round(passage_burn(SPACECRAFT_FIGURE_PASSAGE), 0.1)] units and [vehicle_figure_time(passage_seconds(SPACECRAFT_FIGURE_PASSAGE))] for [SPACECRAFT_FIGURE_PASSAGE] squares", "From rest to rest on the orbit chart: she burns to speed up and again to stop. A shorter passage takes less."))
-	if (passage > tank)
-		. += list(list("Flat out", "[round(passage, 0.1)] units, more than her tank", "To reach full speed and stop again. She makes her passages below full speed."))
-	else
-		. += list(list("Flat out", "[round(passage, 0.1)] units to full speed and a stop", "The most one passage can burn, however long: [round(tank / passage)] a tank."))
+	. += list(list("Flat out", "[round(passage, 0.1)] units to full speed and a stop", "The most one passage can burn, however long: [round(tank / passage)] a tank."))
 	. += list(list("Full burn", vehicle_figure_time(tank_burn_seconds()), "Of her main engine on a full tank."))
 	. += list(list("Thrusters", "[thruster_tiles()] tiles a tank at [spacecraft_thruster_pace()] a second", "For docking and close work: [spacecraft_thruster_tile_burn()] unit a tile, at most [spacecraft_thruster_reach()] tiles a firing."))
 
@@ -93,9 +90,6 @@
 		return
 	var/tank = spacecraft_tank_units()
 	var/passage = D.passage_burn()
-	if (passage > tank)
-		R.warning("Her [D.hull_tiles()] tiles of hull take [round(passage, 0.1)] units of propellant to reach full speed and stop again, and her tank holds [tank]: plan her passages below full speed, or draw fewer modules.")
-	else
-		R.note("A full tank of [tank] units takes her to full speed and back to rest [round(tank / passage)] time\s, or [D.thruster_tiles()] tiles on her thrusters.")
+	R.note("A full tank of [tank] units takes her to full speed and back to rest [round(tank / passage)] time\s, or [D.thruster_tiles()] tiles on her thrusters.")
 
 #undef SPACECRAFT_FIGURE_PASSAGE

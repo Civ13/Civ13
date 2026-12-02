@@ -10,7 +10,7 @@ controls=[
  ('record-identity','SOURCE',None,'if (P.document_record != current)','if (FALSE)',1,'test_stale_identity_content_metadata_location_and_deleted_source_reject'),
  ('canonical-revision-drift','SOURCE',None,'json_encode(current) != snapshot["record_json"] || ','',1,'test_stale_identity_content_metadata_location_and_deleted_source_reject'),
  ('metadata-drift','SOURCE',None,' && json_encode(metadata) == snapshot["metadata_json"]','',1,'test_stale_identity_content_metadata_location_and_deleted_source_reject'),
- ('stock-rechecks','SOURCE',None,' || !paper_document_copy_current(stock_snapshot)','',2,'test_press_constructor_callback_rechecks_stock_and_owns_failed_output'),
+ ('stock-rechecks','SOURCE',None,' && paper_document_copy_current(stock_snapshot)','',1,'test_press_constructor_callback_rechecks_stock_and_owns_failed_output'),
  ('actual-control-session','SOURCE',None,'actor.client == expected_client && expected_client.mob == actor && ','',1,'test_cancel_or_stale_press_wait_keeps_inputs_and_resets_busy'),
  ('mail-receiver-location','SOURCE',None,' || checked_receiver.loc != places[check_index]','',1,'test_mail_no_receivers_and_constructor_changes_preserve_original_and_cleanup'),
  ('mail-failed-output-cleanup','SOURCE',None,'\t\t\tqdel(failed_output)\n','\t\t\tfailed_output.loc = null\n',1,'test_mail_no_receivers_and_constructor_changes_preserve_original_and_cleanup'),

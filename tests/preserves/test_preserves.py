@@ -36,6 +36,13 @@ class PreservesSourceTests(unittest.TestCase):
     def setUp(self):
         self.source = SOURCE.read_text(encoding='utf-8')
 
+    def test_sandwich_moves_the_slice_after_laying_down_the_filling(self):
+        source = (SNACKS.parent / 'sandwich.dm').read_text(encoding='utf-8')
+        make = source.split('\n/obj/item/', 1)[0]
+        transfer = make.index('transfer_reagents_to_spread(S.reagents, S.reagents.total_volume)')
+        self.assertLess(make.index('S.attackby(W,user)'), transfer)
+        self.assertLess(transfer, make.index('qdel(src)'))
+
     def test_spread_transfer_reserves_enough_space_before_moving_the_slice(self):
         source = SNACKS.read_text(encoding='utf-8')
         transfer = '/obj/item/weapon/reagent_containers/food/snacks/breadslice/proc/transfer_reagents_to_spread'

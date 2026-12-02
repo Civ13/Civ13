@@ -25,7 +25,8 @@ Code: `code/modules/naval/ship_draught.dm`. Limits: `code/__defines/naval.dm`.
   tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`, and
   the engine maker's engines: gasoline `EG`, two-stroke `ET`, ethanol `EA`,
   high efficiency `EF`, diesel `ED`, biodiesel `EB`, Hesselman `EH`, hot bulb
-  `EO`, turbine `EU`) or null. Every piece is something a built
+  `EO`, turbine `EU`, their fuel tanks `FY` `FM` `FT` `FX`, and the fitted
+  gear below) or null. Every piece is something a built
   hull takes aboard and works afloat; a row's `fires` flag marks a gun and
   `drive = "engine"` an engine;
 - upper deck: TRUE when the tile carries deck on the level above (the same
@@ -97,6 +98,36 @@ designer palette leaves such engines off. Each one needs a fuel barrel coupled
 to it afloat, which the checks note. Breaking a hull up sets an internal engine
 down whole. The estimate is for an empty ship; cargo, crew and bilge water
 make her slower.
+
+### Fuel tanks and fitted gear
+
+`code/modules/naval/ship_fittings.dm`. Everything a hull is fitted with by
+hand can be drawn, at its hand recipe's cost
+(`tests/ship_draught/test_draught_sources.py`):
+
+- Fuel tanks (`"tank"` rows): small 120u `FY`, medium 180u `FM`, large 250u
+  `FT`, huge 450u `FX`. A tank on one of the eight tiles round an engine is
+  that engine's: `tank_pairs()` takes her engines from the stern row forward
+  and gives each the biggest tank beside it that no earlier engine took. The
+  slipway couples each pair as she is launched (`couple_draught_tanks()`), as
+  a hand does who clicks the engine with the tank. A tank beside no engine is
+  built loose. The `fuel_tanks` check notes the coupled tanks and warns of an
+  engine left without one once any tank is drawn.
+- Deck gear: capstan `CP`, ship's strongbox `SX`, searchlight `SL`.
+- A warship's fittings: ship's gun turret `GT`, shell rack `SR` (in her hold
+  under a turret it is the turret's magazine), belt armour plate `AP`, depth
+  charge rack `DC`, hydrophone set `HY`, Oropesa sweep `SO`, magnetic sweep
+  reel `SM`, degaussing coil `DG`. The `war_fittings` check notes a turret
+  with no rack under it, a rack that points onto her own deck and a plate
+  away from her sides.
+- `"bolted"` rows (rack, hydrophone, sweeps, coil) are bolted to her deck as
+  the slipway builds them (`draught_fit_piece()`); hand-built ones want a
+  wrench first.
+- `"node"` is the research a piece's hand recipe is under
+  (`research_tree/research_node.dm`); `draught_research_refusal()` will not
+  lay a draught out for a hand who lacks it. Fuel tanks, the searchlight, the
+  warship fittings, the torpedo tube and the diving fittings carry one, as the
+  engines do.
 
 ## Codes and the sheet
 
@@ -285,10 +316,13 @@ and hint. `summary_text()` prints them and `summary_data()` carries them as
   figure `draught_size_engine()` gives the built engine; under way it burns
   its idle share (`engine_fuel_per_second()`) and the order's share of full
   load (`engine_craft_fuel()`, which `craft_burn()` takes at every hop).
-  Fuel time and range are for a 450-unit tank coupled to each engine at every
-  order up to `engine_step()`; the thirstiest engine runs dry first.
+  Fuel time and range are for the smallest tank drawn beside one of her
+  engines (`coupled_tank_units()`), or a 450-unit tank coupled to each engine
+  when none is drawn, at every order up to `engine_step()`; the thirstiest
+  engine runs dry first.
 - Steam: a steam engine burns its boiler fires, not a tank.
-- Aboard: rowers, beds, crates, cannon, torpedo tubes and pumps drawn.
+- Aboard: rowers, beds, crates, cannon, gun turrets, torpedo tubes, depth
+  charge racks, belt armour plates and pumps drawn.
 
 ## Submarine sheets
 

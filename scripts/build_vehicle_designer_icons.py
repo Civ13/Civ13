@@ -83,6 +83,15 @@ SPRITES = {
     'part_U': {'layers': [('icons/obj/vehicles/vehicles256x256.dmi', 'tank_turret0', TURRET)], 'fit': True, 'outline': True},
     # /obj/structure/cargo_hold
     'part_H': {'layers': [('icons/obj/closet.dmi', 'securecargo', None)], 'outline': True},
+    # What a plane is fitted with once assembled.
+    # /obj/item/aircraft_rocket_pod
+    'part_R': {'layers': [('icons/obj/air_defence.dmi', 'rocket_pod', None)], 'outline': True},
+    # /obj/item/crop_duster_hopper
+    'part_P': {'layers': [('icons/obj/farm_machines.dmi', 'crop_duster_hopper', None)], 'outline': True},
+    # /obj/item/flare_dispenser
+    'part_F': {'layers': [('icons/obj/air_defence.dmi', 'flare_dispenser', None)], 'outline': True},
+    # /obj/item/ejection_seat
+    'part_J': {'layers': [('icons/obj/air_defence.dmi', 'ejection_seat', None)], 'outline': True},
 }
 
 
