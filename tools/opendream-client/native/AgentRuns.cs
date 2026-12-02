@@ -13,6 +13,10 @@ public static class AgentRuns {
     public sealed record Watcher(int Pid, string Agent, string Port, bool Restartable, IReadOnlyList<Run> Runs);
     public sealed record Answer(bool Ok, string? Error, IReadOnlyList<Watcher> Watchers, string Text);
 
+    internal sealed record Choice(Watcher Watcher, Run? Run, string Text) {
+        public override string ToString() => Text;
+    }
+
     private const int MaxText = 60000;
 
     // stopRun / restartWatcher: a pid from the last answer, or null to only read the status.
@@ -67,6 +71,19 @@ public static class AgentRuns {
 
     public static string Label(Watcher watcher, Run run) =>
         $"{(watcher.Agent.Length > 0 ? watcher.Agent : "agent")} {run.Character} (pid {run.Pid}){(run.Stalled ? " - stalled" : "")}";
+
+    internal static List<Choice> Choices(IEnumerable<Watcher> watchers) {
+        var choices = new List<Choice>();
+        foreach (var watcher in watchers) {
+            if (watcher.Runs.Count == 0)
+                choices.Add(new Choice(watcher, null, $"{(watcher.Agent.Length > 0 ? watcher.Agent : "agent")} watcher (pid {watcher.Pid}), no character"));
+            foreach (var run in watcher.Runs) choices.Add(new Choice(watcher, run, Label(watcher, run)));
+        }
+        return choices;
+    }
+
+    internal static int SelectionIndex(List<Choice> choices, Choice? selected) => selected == null ? -1 :
+        choices.FindIndex(choice => choice.Watcher.Pid == selected.Watcher.Pid && choice.Run?.Pid == selected.Run?.Pid);
 
     private static int? Int(JsonElement json, string name) =>
         json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var n) && n >= 0 ? n : null;
