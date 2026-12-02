@@ -42,6 +42,7 @@ var/vr_runtime_error = FALSE
 		map = new /obj/map_metadata/building_defences_probe
 		Master.start_timer_loop()
 		vr_checks()
+		vr_grille_checks()
 	catch(var/exception/e)
 		vr_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = vr_failures, "runtime_error" = vr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -176,3 +177,40 @@ var/vr_runtime_error = FALSE
 	vr_check(building_load_held(free) == 0 && free.wall_dismantle_tool(HM, walker) && free.wall_dismantle_check(walker), "a free-standing wall can come down")
 	vr_check(!(new /obj/covers/metal(locate(28, 12, 1))).wall_dismantle_tool(HM, walker), "unbreakable map hull plating cannot be taken down")
 	vr_check(!(new /obj/covers/wood(locate(28, 14, 1))).wall_dismantle_tool(HM, walker), "a floor is not a wall")
+
+// A map can override both values before initialization, as bank maps do for iron fences.
+/obj/structure/grille/ironfence/bank_probe/New()
+	icon = 'icons/obj/structures.dmi'
+	icon_state = "bars_bank"
+	..()
+
+// Exercise the rod repair entry point between two breaks, including runtime
+// cut and gate positions that differ from the subtype's mapped defaults.
+/proc/vr_grille_checks()
+	var/turf/T = locate(2, 19, 1)
+	var/mob/living/human/user = new(T)
+	for (var/path in typesof(/obj/structure/grille))
+		var/obj/structure/grille/G = new path(T)
+		if (path == /obj/structure/grille/chainlinkfence)
+			var/obj/structure/grille/chainlinkfence/F = G
+			F.hole_size = 2
+			F.update_cut_status()
+		if (path == /obj/structure/grille/chainlinkfence/door)
+			var/obj/structure/grille/chainlinkfence/door/D = G
+			D.open = TRUE
+			D.update_door_status()
+		var/mapped_broken = istype(G, /obj/structure/grille/broken)
+		var/intact_icon = G.icon
+		var/intact_state = mapped_broken ? "grille" : G.icon_state
+		var/intact_density = mapped_broken || G.density
+		var/obj/item/stack/rods/R = new(user, 3, FALSE)
+		for (var/cycle = 1 to 2)
+			G.health = 1
+			G.hitby(R)
+			vr_check(G.destroyed && !G.density && G.icon_state == "grille-b" && (G.icon_state in icon_states(G.icon)), "[path] break [cycle] uses the broken sprite")
+			R.attack_self(user)
+			vr_check(!G.destroyed && G.health == initial(G.health) && G.density == intact_density && R.amount == 3 - cycle, "[path] repair [cycle] restores its state for one rod")
+			vr_check(G.icon == intact_icon && G.icon_state == intact_state && (G.icon_state in icon_states(G.icon)), "[path] repair [cycle] restores its intact sprite")
+		G.forceMove(null)
+		qdel(G)
+		qdel(R)
