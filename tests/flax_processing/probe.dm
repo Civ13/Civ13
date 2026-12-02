@@ -180,6 +180,7 @@
 		C.attackby(R, U)
 		var/obj/item/flax_work/batch = locate() in C
 		flax_assert(batch && batch.units == 10 && R.amount == 2, "batch cap and payment")
+		flax_assert(C.icon == 'icons/obj/rope_tools.dmi' && C.icon_state == "flax_comb_loaded", "loaded comb shows its hank")
 		C.attackby(R, U)
 		flax_assert(R.amount == 2 && C.contents.len == 1, "occupied comb rejects more inputs")
 		U.wait_mode = "cancel"
@@ -193,6 +194,7 @@
 		C.attackby(batch, U)
 		flax_assert(C.comb(U) && batch.stage == 2, "tow stage resumes")
 		flax_assert(C.comb(U) && !batch.loc, "lint stage retires paid batch")
+		flax_assert(C.icon_state == "flax_comb", "finished comb stands empty")
 		flax_assert(!C.finish_stage(batch), "completed batch cannot replay")
 		flax_assert(flax_amount(site, /obj/item/stack/flax_tow) == 10 && flax_amount(site, /obj/item/stack/textile_lint) == 10, "comb products conserved")
 		var/obj/item/stack/flax_tow/tow = locate() in site
@@ -237,6 +239,7 @@
 		flax_assert(restored_bundle && restored_bundle.soak_stage == 2 && !restored_bundle.soaking, "bundle disk round trip")
 		var/obj/item/flax_work/restored_batch = locate() in restored_comb
 		flax_assert(restored_batch && restored_batch.units == 2 && restored_batch.stage == 1 && !restored_comb.combing, "nested paid comb batch disk round trip")
+		flax_assert(restored_comb.icon_state == "flax_comb_loaded", "restored comb shows its hank")
 		flax_assert(restored_tow && restored_tow.amount == 8 && !restored_tow.spinning, "tow disk round trip")
 		var/before_straw = flax_amount(site, /obj/item/stack/material/straw)
 		U.wait_mode = "complete"

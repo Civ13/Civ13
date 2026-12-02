@@ -108,6 +108,9 @@ var/naval_runtime_error = FALSE
 		ledger.old_anchor = FALSE
 	mast.canvas = SAIL_REEFED
 	mast.torn = TRUE
+	// Her rigging's chafe goes too: an eighth field the check once refused,
+	// which failed every crossing by a ship with a mast (Val, 2026-12-02).
+	mast.chafe = 0.4
 	var/list/packed = sea_crossing_pack(tiller)
 	naval_check(islist(packed), "with it ashore she packs ([istext(packed) ? packed : "ok"])")
 	var/list/R = islist(packed) ? packed["record"] : list()
@@ -120,6 +123,12 @@ var/naval_runtime_error = FALSE
 
 	// ---- Bad records ----
 	var/list/bad = json_decode(text)
+	for (var/list/tile in bad["tiles"])
+		for (var/list/E in tile[3])
+			if (E[1] == "s")
+				E[8] = 2
+	naval_check(!sea_crossing_record_ok(bad), "a record with a sail chafed past worn through is refused")
+	bad = json_decode(text)
 	var/list/first_tile = bad["tiles"][1]
 	first_tile[3] = list(list("c", "/obj/structure/probe_rock", 2, 100))
 	naval_check(!sea_crossing_record_ok(bad), "a record naming a type that is not a floor is refused")
@@ -174,6 +183,7 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/vehicleparts/movement/sail/new_mast = locate() in mast_turf
 	naval_check(new_mast && new_mast.sails, "her mast stands rigged where it stood")
 	naval_check(new_mast && new_mast.canvas == SAIL_REEFED && new_mast.torn, "its sail is still reefed and still torn")
+	naval_check(new_mast && abs(new_mast.chafe - 0.4) < 0.001, "and its rigging is as chafed as it was ([new_mast ? new_mast.chafe : "no mast"])")
 	var/datum/hull_ledger/arrived = built && built.craft ? built.craft.ledger : null
 	naval_check(arrived && arrived.water == 3 && arrived.seams == 0.5 && !arrived.old_anchor, "her bilge water and her seams crossed with her ([arrived ? "[arrived.water] [arrived.seams]" : "no ledger"])")
 	var/list/old_record = json_decode(json_encode(R))

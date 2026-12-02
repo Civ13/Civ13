@@ -102,7 +102,7 @@ var/global/list/sub_designer_sprites = list(
 	html += "body{background:#211c16;color:#e9dfc8;font-family:Verdana,sans-serif;font-size:12px;margin:6px}"
 	html += "#wrap{display:flex;gap:12px;align-items:flex-start}table{border-collapse:collapse}td.s{width:54px;height:54px;text-align:center;vertical-align:middle;cursor:pointer;font-size:10px;color:#fff;box-sizing:border-box}"
 	html += "button{background:#4a3a2a;color:#e9dfc8;border:1px solid #806040;margin:1px;padding:3px 6px;cursor:pointer}button.on{background:#b48c4d;color:#211c16}"
-	html += "#side{width:300px}#stats{margin-top:6px;padding:4px;background:#1d1916;border:1px solid #5a3d22;min-height:80px}#st{margin-top:4px;color:#ffd985;min-height:16px}.warning{color:#e08060}"
+	html += "#side{width:300px}#stats{margin-top:6px;padding:4px;background:#1d1916;border:1px solid #5a3d22;min-height:80px}#st{margin-top:4px;color:#ffd985;min-height:16px}#part{min-height:96px}.pf{display:flex;align-items:baseline;line-height:1.45;cursor:help}.pf i{flex:0 0 82px;font-style:normal;color:#bfae96;font-size:11px}.pf b{flex:1 1 auto;min-width:0;font-weight:normal}.pf b em{font-style:normal;font-weight:bold;color:#ffd985}.pf:hover i{color:#ffd985}.warning{color:#e08060}"
 	// The Part and Checks panels (the third column).
 	html += "#info{flex:1 1 0;min-width:0}.sec{border:1px solid #66513b;background:#30271e;margin-bottom:8px}.sec h2{font-size:13px;margin:0;padding:5px 8px;border-bottom:2px solid #b48c4d}.sec h2 span{float:right;font-size:11px;font-weight:normal;color:#bfae96;margin-top:1px}.sec .in{padding:6px 8px}"
 	html += "#part{min-height:118px;line-height:1.35}.pn{font-size:13px;font-weight:bold;margin-bottom:3px}.pn span{font-size:11px;font-weight:normal;color:#bfae96;margin-left:8px}.pr{display:flex;margin-top:2px}.pr i{flex:0 0 38px;font-style:normal;color:#b48c4d;font-size:11px;padding-top:1px}.pr span{flex:1 1 auto;min-width:0}"
@@ -122,7 +122,7 @@ var/global/list/sub_designer_sprites = list(
 	html += "<div id='stats'></div><div id='st'></div>"
 	html += "<div style='margin-top:6px'><button onclick=\"send('save')\">Save to the sheet</button><button onclick=\"send('export')\" title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>"
 	html += "<div class='hint' style='margin-top:6px'>The glass bow and the engine room in the stern, with its fuel and ballast tanks, are part of every boat. Hatches go in her side sections. Right-click a section to take its fitting out.</div>"
-	html += "</div><div id='info'><div class='sec'><h2>Part</h2><div class='in' id='part'></div></div><div class='sec'><h2>Checks<span id='chkn'></span></h2><div class='in' id='checks'><span class='hint'>Reckoning...</span></div></div></div></div><script>"
+	html += "</div><div id='info'><div class='sec'><h2>Part</h2><div class='in' id='part'></div></div><div class='sec'><h2>Figures<span>hover a row for more</span></h2><div class='in' id='perf'><span class='hint'>Reckoning...</span></div></div><div class='sec'><h2>Checks<span id='chkn'></span></h2><div class='in' id='checks'><span class='hint'>Reckoning...</span></div></div></div></div><script>"
 	html += "var REF='\ref[S]',BEAM=[SUB_DRAUGHT_BEAM],MINL=[SUB_DRAUGHT_MIN_LENGTH],MAXL=[SUB_DRAUGHT_MAX_LENGTH],FITS=[json_encode(fittings)],PICS=[json_encode(pictures)],EXAMPLES=[json_encode(examples)],START=[json_encode(sub_designer_sheet(D))],HELP=[json_encode(design_part_help_for("sub"))];"
 	html += sub_designer_script()
 	html += "</script></body></html>"
@@ -164,6 +164,12 @@ function changed(){if(timer)clearTimeout(timer);timer=setTimeout(function(){time
 function status(t){document.getElementById('st').innerHTML=t;}
 function subStatus(t){status(t);}
 function subStats(t){document.getElementById('stats').innerHTML=t;}
+// What she will do: rows of [label, value, hint], numbers lit.
+function subFigures(s){var A=null,h='',i,v;try{A=JSON.parse(s);}catch(e){A=null;}
+if(!A){s=(s+'').replace(/\+/g,' ');try{s=decodeURIComponent(s);}catch(e2){}try{A=JSON.parse(s);}catch(e3){A=null;}}
+if(!A||!A.length){document.getElementById('perf').innerHTML='';return;}
+for(i=0;i<A.length;i++){v=subEsc(A[i][1]);h+='<div class=pf title=\"'+subEsc(A[i][2]||'')+'\"><i>'+subEsc(A[i][0])+'</i><b>'+v.replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
+document.getElementById('perf').innerHTML=h;}
 function loadExample(){var i=document.getElementById('ex').value;if(i==='')return;push();load(EXAMPLES[+i]);draw();changed();}
 (function(){var s=document.getElementById('len');for(var n=MINL;n<=MAXL;n++){var o=document.createElement('option');o.value=n;o.innerHTML=n;s.appendChild(o);}
 var f=document.getElementById('fits');var h='';for(var i=0;i<FITS.length;i++)h+='<button id=\"t_'+FITS[i][0]+'\" onclick=\"tool(\''+FITS[i][0]+'\')\">'+fitPic(FITS[i][0],24)+FITS[i][1]+'</button>';f.innerHTML=h;
@@ -218,7 +224,9 @@ load(START);tool('h');draw();
 
 /// Sends the summary and design check results of draught D to the user's designer window.
 /proc/sub_designer_stats(mob/user, datum/sub_draught/D)
-	user << output(list2params(list(D.summary_text())), "[SUB_DESIGNER_WINDOW].browser:subStats")
+	user << output(list2params(list(D.summary_text(FALSE))), "[SUB_DESIGNER_WINDOW].browser:subStats")
+	// What she will do: rows of label, value and hint (sub_figures.dm).
+	user << output(list2params(list(json_encode(D.figures()))), "[SUB_DESIGNER_WINDOW].browser:subFigures")
 	// The same findings as fields, for the window's checks panel to lay out
 	// and light up ("col,row" cells).
 	var/datum/design_report/R = D.check_design()

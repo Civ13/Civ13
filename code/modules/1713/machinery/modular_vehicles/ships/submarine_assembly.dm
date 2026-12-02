@@ -122,7 +122,7 @@
 		// A boat drawn on a sheet: its plan, and the art of the hull of her
 		// length (submarine_art_tile()). She handles as the pen's boat of
 		// the nearest length.
-		hull = length >= 6 ? "explorer" : "scout"
+		hull = submarine_sheet_hull(length)
 		shape_hull(S, facing, hull, D.layout(), length)
 		qdel(D)
 	else
@@ -134,7 +134,7 @@
 	battery = min(battery, battery_capacity())
 	air_bank = min(air_bank, air_capacity())
 	// The longer boat is the Explorer, as slow as the pen's.
-	speedlist = hull == "explorer" ? alist(1=18,2=14,3=11) : alist(1=16,2=12,3=9)
+	speedlist = submarine_speeds(hull)
 	for (var/obj/O in components)
 		O.update_icon()
 
@@ -251,3 +251,13 @@
 			tube.anchored = FALSE
 
 #undef SUBMARINE_ASSEMBLY_BEAM
+
+// A boat drawn on a sheet handles as the pen's boat of the nearest length.
+/// Returns the hull class ("scout" or "explorer") a sheet-built boat of length sections handles as.
+/proc/submarine_sheet_hull(length)
+	return length >= 6 ? "explorer" : "scout"
+
+// Tenths of a second a tile in each gear. The longer boat is the slower.
+/// Returns the speed list of a boat of the given hull class.
+/proc/submarine_speeds(hull)
+	return hull == "explorer" ? alist(1=18,2=14,3=11) : alist(1=16,2=12,3=9)
