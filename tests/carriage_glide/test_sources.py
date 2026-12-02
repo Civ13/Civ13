@@ -213,6 +213,16 @@ class Sources(unittest.TestCase):
         projected_motorcycle = projected_motorcycle.replace(
             rider_unbuckled + refresh_icon, rider_unbuckled + refresh_cover + refresh_icon)
         s = s.replace(motorcycle, projected_motorcycle, 1)
+        # Project out only the live cargo recheck in each loading handler.
+        cargo_recheck = (
+            '\t\t\tif (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && '
+            '!(O in ontop_o) && ontop_o.len < storagecapacity)\n'
+        )
+        legacy_load = '\t\t\tif (do_after(user, 40, src) && ontop_o.len < storagecapacity)\n'
+        for path in ('/obj/structure/vehicle/MouseDrop_T', '/obj/structure/vehicle/boat/MouseDrop_T'):
+            loading = proc(s, path)
+            self.assertEqual(loading.count(cargo_recheck), 1)
+            s = s.replace(loading, loading.replace(cargo_recheck, legacy_load), 1)
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
     def test_ci_is_explicit_source_only_and_preserves_mixed_file_fallback(self):
         s=(ROOT/'scripts/ci_baseline.py').read_text()

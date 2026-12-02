@@ -42,6 +42,7 @@ var/canoe_runtime_error = FALSE
 		GLOB.event_listen_count = list()
 		movementMachine = new
 		new /obj/map_metadata/canoe_probe
+		canoe_check(!world.port, "fixture has no listening port")
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		for (var/turf/T in block(locate(10, 1, 1), locate(12, 30, 1)))
@@ -58,6 +59,8 @@ var/canoe_runtime_error = FALSE
 		canoe_ocean_checks()
 		canoe_outrigger_checks()
 		canoe_hauling_checks()
+		canoe_cargo_load_overlap(/obj/structure/vehicle/raft/dugout, /obj/structure/vehicle/boat)
+		canoe_cargo_load_overlap(/obj/structure/vehicle/boat, /obj/structure/vehicle/raft/dugout)
 		canoe_upkeep_checks()
 	catch(var/exception/e)
 		canoe_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -349,6 +352,34 @@ var/canoe_runtime_error = FALSE
 	canoe_check(ice_haul.Move(ice, EAST) && !ice_haul.afloat() && ice_haul.on_rollers && !(locate(/obj/item/boat_rollers) in shore), "solid ice keeps fitted rollers in place")
 	canoe_check(ice_haul.Move(locate(11, 14, 1), EAST) && !ice_haul.on_rollers && (locate(/obj/item/boat_rollers) in ice), "she sheds the rollers only on reaching liquid water")
 	canoe_check(findtext(D.haul_text(), "light enough") && findtext(R.small_craft_text(), "light enough"), "a look says how she drags")
+
+// Two crews may begin lifting the same crate before either finishes.
+/proc/canoe_cargo_load_overlap(first_type, second_type)
+	var/obj/structure/vehicle/first = new first_type(locate(10, 29, 1))
+	var/obj/structure/vehicle/second = new second_type(locate(12, 29, 1))
+	var/mob/living/human/canoe_probe/first_loader = new(locate(10, 28, 1))
+	var/mob/living/human/canoe_probe/second_loader = new(locate(12, 28, 1))
+	var/obj/structure/closet/crate/cargo = new(locate(11, 29, 1))
+	var/list/finished = list(FALSE, FALSE)
+	spawn(0)
+		first.MouseDrop_T(cargo, first_loader)
+		finished[1] = TRUE
+	sleep(5)
+	spawn(0)
+		second.MouseDrop_T(cargo, second_loader)
+		finished[2] = TRUE
+	sleep(5)
+	var/both_working = !first_loader.may_do_after && !second_loader.may_do_after
+	for (var/i in 1 to 50)
+		if (finished[1] && finished[2])
+			break
+		sleep(1)
+	canoe_check(both_working && finished[1] && finished[2] && cargo.anchored && cargo.loc == first.loc && (cargo in first.ontop_o) && !(cargo in second.ontop_o), "overlapping loads keep the crate with the [first.name] that finished first")
+	qdel(first_loader)
+	qdel(second_loader)
+	qdel(cargo)
+	qdel(first)
+	qdel(second)
 
 // Upkeep from use (code/modules/naval/small_boat_upkeep.dm).
 /proc/canoe_upkeep_checks()
