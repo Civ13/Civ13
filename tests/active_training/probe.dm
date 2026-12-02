@@ -94,7 +94,7 @@ var/training_probe_overlap = null
 	H.lastarea = get_area(H)
 	H.real_name = "Runner [tx]"
 	H.name = H.real_name
-	H.nutrition = 300
+	H.calories = CALORIE_START
 	H.water = 300
 	for (var/skill in list("strength", "dexterity", "stamina"))
 		H.stats[skill] = list(60, 60)
@@ -135,7 +135,7 @@ var/training_probe_overlap = null
 	training_probe_assert(small.item_state == "lifting_stone_small", "lift_pose_put_down")
 	training_probe_set(H, small)
 	training_probe_assert(small.reps == 0 && !H.exercise_equipment && H.stats["strength"][1] > before && H.exercise_fatigue == 1, "three_lifts_pay_a_small_set")
-	training_probe_assert(H.nutrition < 300 && H.water < 300, "set_costs_food_and_water")
+	training_probe_assert(H.calories < CALORIE_START && H.water < 300, "set_costs_food_and_water")
 	var/full_gain = H.stats["strength"][1] - before
 
 	// One use keeps lifting, set after set, with no further clicks.
@@ -224,10 +224,10 @@ var/training_probe_overlap = null
 	training_probe_set(H, great)
 	training_probe_assert(H.stats["strength"][1] == before && H.exercise_fatigue == 6, "fatigue_blocks_gain")
 	H.exercise_fatigue = 0
-	H.nutrition = 10
+	H.calories = CALORIE_LOW - 1
 	training_probe_set(H, great)
 	training_probe_assert(H.stats["strength"][1] == before && H.exercise_fatigue == 0 && training_probe_waits == 6, "hunger_blocks_training")
-	H.nutrition = 300
+	H.calories = CALORIE_START
 
 	// Hauling: forty tiles with a heavy stone in hand pay strength and stamina.
 	before = H.stats["strength"][1]
@@ -237,7 +237,20 @@ var/training_probe_overlap = null
 	training_probe_assert(H.stats["strength"][1] == before && great.carry_tiles == 39, "hauling_counts_tiles")
 	H.exercise_carry_step()
 	training_probe_assert(H.stats["strength"][1] > before && H.stats["stamina"][1] > stamina && H.exercise_fatigue == 1 && great.carry_tiles == 0, "hauling_pays")
+	// Two people carrying the same stone must earn their own hauling sets.
+	for (var/i = 1, i <= 39, i++)
+		H.exercise_carry_step()
 	H.drop_from_inventory(great)
+	var/mob/living/human/training_probe/partner = training_probe_actor(3, 3)
+	partner.put_in_active_hand(great)
+	var/partner_strength = partner.stats["strength"][1]
+	var/partner_stamina = partner.stats["stamina"][1]
+	partner.exercise_carry_step()
+	training_probe_assert(great.carry_tiles == 1 && partner.stats["strength"][1] == partner_strength && partner.stats["stamina"][1] == partner_stamina && partner.exercise_fatigue == 0, "the_next_carrier_starts_their_own_set")
+	for (var/i = 2, i <= 40, i++)
+		partner.exercise_carry_step()
+	training_probe_assert(great.carry_tiles == 0 && partner.stats["strength"][1] > partner_strength && partner.stats["stamina"][1] > partner_stamina && partner.exercise_fatigue == 1, "the_next_carrier_earns_their_own_set")
+	partner.drop_from_inventory(great)
 	H.put_in_active_hand(small)
 	for (var/i = 1, i <= 45, i++)
 		H.exercise_carry_step()
