@@ -269,6 +269,11 @@ var/pile_runtime_error = FALSE
 	pile_check(count_text == "4 items", "right-click label counts four members")
 	var/image/shown = item_pile_named_image(rep, count_text)
 	pile_check(shown.loc == rep && shown.override && shown.name == "raw cutlet (4 items)" && shown.mouse_opacity == rep.mouse_opacity && shown.icon == rep.icon && shown.icon_state == rep.icon_state && rep.name == "raw cutlet", "Dream Seeker override has a counted name, the original target and its unchanged hit mask and icon")
+	var/list/disguised = list()
+	disguised[four[1]] = TRUE
+	pile_check(item_pile_count_text(H, site, rep, overridden = disguised) == "3 items", "an individually overridden member is excluded from the visible group")
+	disguised[rep] = TRUE
+	pile_check(!item_pile_count_text(H, site, rep, overridden = disguised), "a masked representative supplies no count")
 	var/obj/item/one = four[1]
 	one.forceMove(H)
 	pile_check(item_pile_count_text(H, site, rep) == "3 items", "a pickup is excluded immediately before the regroup")

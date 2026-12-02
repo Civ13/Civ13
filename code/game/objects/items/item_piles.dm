@@ -194,7 +194,7 @@ var/global/item_pile_flush_pending = FALSE
 	return (I.loose_pile_max || istype(I, /obj/item/stack)) ? I.amount : I.heap_count
 
 /// Returns the count H can see and reach in I's native entry, or null for an uncounted name.
-/proc/item_pile_count_text(mob/living/human/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot, group_only = FALSE)
+/proc/item_pile_count_text(mob/living/human/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot, group_only = FALSE, list/overridden = null)
 	if (!ishuman(H) || !isturf(H.loc) || !isturf(site) || !site.item_pile_labels || !(I in site.item_pile_labels) || H.z != site.z || !site.Adjacent(H) || (H.client && H.client.eye != H))
 		return
 	if (!context && CIV13_GEOMETRIC_LOS_CORE && H.client?.los_context?.eligible())
@@ -202,7 +202,9 @@ var/global/item_pile_flush_pending = FALSE
 		snapshot = context.capture(FALSE, site)
 	if (context && (!snapshot || context.body != H || context.owner != H.client))
 		return
-	if (I.screen_loc || I.pile_hidden || !item_pile_selectable(H, site, I, context, snapshot))
+	if (isnull(overridden) && H.client)
+		overridden = item_pile_other_overrides(H.client, site)
+	if (overridden?[I] || I.screen_loc || I.pile_hidden || !item_pile_selectable(H, site, I, context, snapshot))
 		return
 	var/objects = 1
 	var/units = item_pile_quantity(I)
@@ -212,7 +214,7 @@ var/global/item_pile_flush_pending = FALSE
 		var/appearance = I.appearance
 		var/mutable_appearance/scratch = new
 		for (var/obj/item/member in members)
-			if (member.screen_loc || !member.pile_hidden || !item_pile_selectable(H, site, member, context, snapshot))
+			if (overridden?[member] || member.screen_loc || !member.pile_hidden || !item_pile_selectable(H, site, member, context, snapshot))
 				continue
 			if (item_pile_key(member) != key || item_pile_original_appearance(member, scratch) != appearance)
 				continue
@@ -222,6 +224,15 @@ var/global/item_pile_flush_pending = FALSE
 		return units == objects ? "[objects] items" : "[units] units in [objects] piles"
 	if (!group_only && units > 1 && !I.loose_pile_max)
 		return istype(I, /obj/item/stack) ? "[units] units" : "[units] items"
+
+/// Lists direct items on this tile whose appearance another system replaces for C.
+/proc/item_pile_other_overrides(client/C, turf/site)
+	// Do not replace an existing viewer-specific disguise or visibility mask.
+	var/list/overridden = list()
+	for (var/image/other in C.images)
+		if (other.override && other.loc?.loc == site && !istype(other, /image/item_pile_label))
+			overridden[other.loc] = TRUE
+	return overridden
 
 /image/item_pile_label
 	var/source_appearance
@@ -281,15 +292,9 @@ var/global/item_pile_flush_pending = FALSE
 		context = los_context
 		snapshot = context.capture(FALSE, site)
 	var/list/next = list()
-	// Do not replace an existing viewer-specific disguise or visibility mask.
-	var/list/overridden = list()
-	for (var/image/other in images)
-		if (other.override && other.loc?.loc == site && !istype(other, /image/item_pile_label))
-			overridden[other.loc] = TRUE
+	var/list/overridden = item_pile_other_overrides(src, site)
 	for (var/obj/item/I in site.item_pile_labels)
-		if (overridden[I])
-			continue
-		var/count_text = item_pile_count_text(H, site, I, context, snapshot)
+		var/count_text = item_pile_count_text(H, site, I, context, snapshot, overridden = overridden)
 		if (!count_text)
 			continue
 		var/image/item_pile_label/shown = item_pile_images?[I]

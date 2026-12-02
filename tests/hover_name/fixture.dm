@@ -90,8 +90,8 @@
 	return get_dist(src, H) <= 1
 // The full game probe tests which objects count. Here the tile supplies that
 // result to the production pointer callbacks, image list and tooltip.
-/proc/item_pile_count_text(mob/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot)
-	return site.item_pile_labels[I]
+/proc/item_pile_count_text(mob/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot, list/overridden)
+	return overridden?[I] ? null : site.item_pile_labels[I]
 /datum/hover_client
 	var/list/images = list()
 	var/datum/los_context/los_context
