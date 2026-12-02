@@ -1,4 +1,4 @@
-// Native prototype contract. No networked clients, saves or servers are used.
+// Native prototype contract. An isolated world exercises gameplay, menu actions and temporary body saves.
 /world
 	hub = ""
 	hub_password = ""
@@ -173,9 +173,9 @@ var/effort_runtime = FALSE
 	H.stamina_reserve_spent = 8
 	var/datum/agent_identity/identity = new
 	var/start_turf = get_turf(H)
-	var/list/step_result = agent_control.agent_walk_step(identity, C, EAST, TRUE)
+	var/list/step_result = agent_control.agent_walk_step(identity, C, NORTH, TRUE)
 	effort_check(step_result["moved"] && get_turf(H) != start_turf && H.stamina_reserve_spent == 9.5 && H.m_intent == "run", "a normal agent running step spends shared reserve and can continue")
-	agent_control.agent_walk_step(identity, C, EAST, TRUE)
+	agent_control.agent_walk_step(identity, C, NORTH, TRUE)
 	effort_check(H.stamina_reserve_spent == 11 && H.m_intent == "walk", "the runner slows once the shared reserve cannot fund another step")
 	var/obj/screen/needs/hud = new
 	hud.parentmob = H

@@ -11,7 +11,7 @@ These are draft playtest values. For actions that already cost stamina, Conserve
 | Activity | What changes when the character acts |
 | --- | --- |
 | Work | Running while carrying someone over the shoulder usually adds 0.25 deciseconds of grab delay. Conserve takes the ordinary dragging delay of 1 decisecond. Push removes that extra delay. A completed hand-pump stroke can also use 3 stamina on Push for 36 seconds of drainage instead of 30. Its ordinary stroke remains free. |
-| Movement | Running and sprinting use their existing distance and trait costs. The running component of the delay is divided by 0.8 on Conserve or 1.2 on Push. Terrain and unrelated delays keep their own rules. If extra effort is unaffordable, running falls back to the ordinary pace. |
+| Movement | Running and sprinting use their existing distance and trait costs. The running component of the delay is divided by 0.8 on Conserve or 1.2 on Push. Terrain and unrelated delays keep their own rules. If extra effort is unaffordable, running falls back to the ordinary pace. An exhausted runner drops to a walk once the reserve cannot fund another running step. |
 | Power | A deliberate item swing pays on the attempt, including a miss. The shared melee hit path applies 80% or 120% of its ordinary force. Automatic stance attacks keep their ordinary cost and force. Special effects outside this hit path keep their existing behavior. |
 | Footwork | Getting up from a knockdown normally costs 15 stamina. Conserve costs 9.75 and takes 25% longer. Push costs 22.5 and divides the wait by 1.2. In dodge stance, Push can spend 6 points on an incoming attack for 10 additional percentage points of dodge chance, capped at 95%. Ordinary dodges remain free. |
 
