@@ -421,6 +421,39 @@
 // The master's identity, saved on the apprentice's body. It names a character,
 // not an account, and ends when either of them dies.
 /mob/living/human/var/scholar_master = null
+// A life in this region, shared only with the local transfer agent on escrow.
+// The existing account:name record remains the label and supports older saves.
+/mob/living/human/var/scholar_life_id = null
+/mob/living/human/var/scholar_master_life_id = null
+
+/mob/living/human/proc/ensure_scholar_life_id()
+	if(!scholar_life_id)
+		scholar_life_id = md5("scholar|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return scholar_life_id
+
+// Resolve legacy links only while their current name has a unique claimant.
+// Once bound to a life, a name or an owner slot can never reassign the link.
+/mob/living/human/proc/local_scholar_master()
+	if(!istext(scholar_master)) return null
+	var/split = findtext(scholar_master, ":")
+	if(!split) return null
+	var/account = copytext(scholar_master, 1, split)
+	var/character_name = copytext(scholar_master, split + 1)
+	var/mob/living/human/found
+	for(var/mob/living/human/M in human_mob_list)
+		if(M == src || QDELETED(M)) continue
+		if(scholar_master_life_id)
+			if(M.scholar_life_id != scholar_master_life_id) continue
+		else
+			// A sleeping player's live ckey may be empty. Their saved slot
+			// retains the account used when the original link was made.
+			if(account != (M.ckey || "npc") && account != owner_key_account(M.persistence_owner_ckey)) continue
+			if(M.real_name != character_name)
+				if(M.answers_to_name(character_name)) return null
+				continue
+		if(found || M.stat == DEAD) return null
+		found = M
+	return found
 
 /// Returns the identity text used to recognise this scholar across saves.
 /mob/living/human/proc/scholar_identity(character_name = real_name)
@@ -433,14 +466,16 @@
 	var/old_identity = scholar_identity(old_name)
 	var/new_identity = scholar_identity()
 	for (var/mob/living/human/apprentice in human_mob_list)
-		if (apprentice.scholar_master == old_identity)
+		if (apprentice.scholar_master_life_id ? apprentice.scholar_master_life_id == scholar_life_id : apprentice.scholar_master == old_identity)
 			apprentice.scholar_master = new_identity
-		if (apprentice.revival_scholar_master == old_identity)
+		if (apprentice.revival_scholar_master_life_id ? apprentice.revival_scholar_master_life_id == scholar_life_id : apprentice.revival_scholar_master == old_identity)
 			apprentice.revival_scholar_master = new_identity
 
 /// Returns TRUE when this human is the apprentice of master.
 /mob/living/human/proc/is_apprentice_of(mob/living/human/master)
-	return istype(master) && master != src && istext(scholar_master) && scholar_master == master.scholar_identity()
+	if(!istype(master) || master == src || !istext(scholar_master)) return FALSE
+	if(scholar_master_life_id) return scholar_master_life_id == master.scholar_life_id
+	return scholar_master == master.scholar_identity()
 
 /// Returns how many living apprentices this human has.
 /mob/living/human/proc/scholar_apprentice_count()
@@ -502,6 +537,7 @@
 		to_chat(src, SPAN_WARNING(problem ? problem : "[apprentice] declines."))
 		return
 	apprentice.scholar_master = scholar_identity()
+	apprentice.scholar_master_life_id = ensure_scholar_life_id()
 	to_chat(src, SPAN_NOTICE("[apprentice] is now your apprentice."))
 	to_chat(apprentice, SPAN_NOTICE("You are now [src]'s apprentice. Research beside them to learn faster."))
 
@@ -513,6 +549,7 @@
 		to_chat(src, SPAN_WARNING("You aren't anyone's apprentice."))
 		return
 	scholar_master = null
+	scholar_master_life_id = null
 	to_chat(src, SPAN_NOTICE("You are no longer an apprentice."))
 
 // Research at a bench: the researcher's apprentices nearby learn by watching,

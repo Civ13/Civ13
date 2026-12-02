@@ -214,7 +214,15 @@ var/global/list/scholar_entry_tiers = null
 	next_science_investigation = 0
 	if (!istext(scholar_master) || length(scholar_master) > 200)
 		scholar_master = null
+	var/static/regex/life_id = regex(@"^[0-9a-f]{32}$")
+	if (!istext(scholar_life_id) || !life_id.Find(scholar_life_id))
+		scholar_life_id = null
+	if (!isnull(scholar_master_life_id) && (!istext(scholar_master_life_id) || !life_id.Find(scholar_master_life_id)))
+		scholar_master = null
+	if (!scholar_master) scholar_master_life_id = null
 	if (stat == DEAD)
+		scholar_life_id = null
+		scholar_master_life_id = null
 		scholarship = list()
 		science_investigations = null
 		scholar_master = null
@@ -225,6 +233,7 @@ var/global/list/scholar_entry_tiers = null
 	science_investigations = null
 	next_science_investigation = 0
 	scholar_master = null
+	scholar_master_life_id = null
 
 /// Returns text describing the scholarship needed for node_id.
 /mob/living/human/proc/scholar_requirement_text(node_id)
