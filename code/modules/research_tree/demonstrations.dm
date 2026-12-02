@@ -352,14 +352,11 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	O.make_experimental(kit_node)
 	return TRUE
 
-/// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time.
+/// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time of use.
 /obj/structure/proc/make_experimental(node_id)
 	experimental_node = node_id
-	if (experimental_wears_by_use())
-		experimental_expires = 0
-		experimental_use_left = EXPERIMENTAL_LIFETIME
-	else
-		experimental_expires = world.realtime + EXPERIMENTAL_LIFETIME
+	experimental_expires = 0
+	experimental_use_left = EXPERIMENTAL_LIFETIME
 	name = "experimental [initial(name)]"
 	desc = "[initial(desc)] It is a crude experimental build, held together for a demonstration. It won't last."
 	// Generators wait for their age; an experimental one runs now.
@@ -368,60 +365,60 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		G.min_age = 0
 	schedule_experimental_decay()
 
-/// Schedules the check that makes an experimental structure decay when its lifetime ends.
+// An experimental build lasts for EXPERIMENTAL_LIFETIME of use, not of real
+// time (Val, 2026-12-02): it waits while it is built, fuelled and wired, and
+// wears only while it runs.
+/// Schedules the use count that makes an experimental structure fall apart once its use runs out.
 /obj/structure/proc/schedule_experimental_decay()
-	if (experimental_wears_by_use())
-		experimental_use_watch()
-		return
-	addtimer(CALLBACK(src, PROC_REF(experimental_decay_check)), max(10, experimental_expires - world.realtime))
+	experimental_use_watch()
 
-/// Timer callback that makes an expired experimental structure fall apart, or reschedules itself.
-/obj/structure/proc/experimental_decay_check()
-	if (QDELETED(src) || !experimental_node)
-		return
-	if (world.realtime < experimental_expires - 10)
-		schedule_experimental_decay()
-		return
-	experimental_fall_apart("falls apart")
-
-// A plane's experimental parts last for EXPERIMENTAL_LIFETIME of flying, not
-// of real time (Val, 2026-12-02): a kit waits while it is built and fuelled.
-/// Returns TRUE when this experimental build wears out by use rather than with time.
-/obj/structure/proc/experimental_wears_by_use()
-	return FALSE
-
-/// Starts counting use for a build that wears by use. Does nothing by default: loose parts wait.
-/obj/structure/proc/experimental_use_watch()
-	return
-
-/obj/structure/vehicleparts/axis/aircraft/experimental_wears_by_use()
-	return TRUE
-
-/obj/structure/vehicleparts/frame/car/aircraft/experimental_wears_by_use()
-	return TRUE
-
-/obj/structure/bed/chair/drivers/aircraft/experimental_wears_by_use()
-	return TRUE
-
-/obj/structure/vehicleparts/axis/aircraft
+/obj/structure
 	var/tmp/experimental_use_watching = FALSE
 
+/// Returns TRUE while this experimental build is in use. Overridden by each kind of experimental machine.
+/obj/structure/proc/experimental_in_use()
+	return FALSE
+
+/obj/structure/engine/experimental_in_use()
+	return on
+
+/obj/structure/lamp/experimental_in_use()
+	return on
+
+/obj/structure/civ_generator/experimental_in_use()
+	return enabled
+
+/obj/structure/reactor_fuel_processor/experimental_in_use()
+	return fuel_processing
+
+/obj/structure/factory_fabricator/experimental_in_use()
+	return fab_status == "running"
+
 /// Returns TRUE while the plane is in use: its engine running or it is off the ground.
-/obj/structure/vehicleparts/axis/aircraft/proc/experimental_in_use()
+/obj/structure/vehicleparts/axis/aircraft/experimental_in_use()
 	return (engine && engine.on) || airborne()
 
-/obj/structure/vehicleparts/axis/aircraft/experimental_use_watch()
+/// Starts counting use for an experimental build, every EXPERIMENTAL_USE_TICK.
+/obj/structure/proc/experimental_use_watch()
 	if (experimental_use_watching || !experimental_node)
 		return
-	// Built before planes wore by use: give it a full lifetime of use.
+	// Built while experimental builds wore with time: give it a full lifetime of use.
 	if (experimental_use_left <= 0)
 		experimental_use_left = EXPERIMENTAL_LIFETIME
 		experimental_expires = 0
 	experimental_use_watching = TRUE
 	addtimer(CALLBACK(src, PROC_REF(experimental_use_tick)), EXPERIMENTAL_USE_TICK)
 
-/// Timer callback: counts a tick of use and makes the plane fall apart once its use runs out.
-/obj/structure/vehicleparts/axis/aircraft/proc/experimental_use_tick()
+// A plane's experimental airframe parts are never used on their own: they wait
+// loose, and the assembled plane counts their use (absorb_experimental_parts()).
+/obj/structure/vehicleparts/frame/car/aircraft/experimental_use_watch()
+	return
+
+/obj/structure/bed/chair/drivers/aircraft/experimental_use_watch()
+	return
+
+/// Timer callback: counts a tick of use and makes the build fall apart once its use runs out.
+/obj/structure/proc/experimental_use_tick()
 	experimental_use_watching = FALSE
 	if (QDELETED(src) || !experimental_node)
 		return
@@ -429,9 +426,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return
 	experimental_use_watch()
 
-// Counts amount of use while the plane is in use. TRUE when it fell apart.
-/// Spends amount deciseconds of use if the plane is in use; makes it fall apart when none is left. Returns TRUE when it fell apart.
-/obj/structure/vehicleparts/axis/aircraft/proc/experimental_count_use(amount)
+// Counts amount of use while the build is in use. TRUE when it fell apart.
+/// Spends amount deciseconds of use if the build is in use; makes it fall apart when none is left. Returns TRUE when it fell apart.
+/obj/structure/proc/experimental_count_use(amount)
 	if (!experimental_node || !experimental_in_use())
 		return FALSE
 	experimental_use_left = max(0, experimental_use_left - amount)
