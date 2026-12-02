@@ -63,6 +63,7 @@
 		/obj/item/stack/material/steel/twentyfive = "Heavy Dayfield body armor",
 		/obj/item/stack/material/steel/fine = "Heavy Dayfield body armor",
 		/obj/item/stack/material/steel/nickel = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/maraging = "Dayfield body armor",
 		/obj/item/stack/material/steel/blister = "Dayfield body armor")
 	for (var/stock_type in dayfield_stock)
 		var/recipe = dayfield_stock[stock_type]
@@ -84,6 +85,12 @@
 		var/obj/item/armor = W.assemble(H)
 		component_check(armor && armor.type == result_type && armor.loc == W, "[recipe] assembles with [stock_type]")
 		component_check(laminate.amount == 1 && stock.amount == 2, "[recipe] pays exact laminate and steel cost")
+		// Graded steel strengthens Dayfield like anvil armour; ordinary grades leave it as is.
+		var/base_gun = is_heavy ? 65 : 40
+		if (armor && stock.armor_pierce_grade > 1)
+			component_check(armor:armor["gun"] > base_gun && findtext(armor.desc, "forged from"), "[recipe] ignores [stock_type] grade")
+		else if (armor)
+			component_check(armor:armor["gun"] == base_gun, "[recipe] changed by ungraded [stock_type]")
 		W.retrieve(H)
 		qdel(armor)
 		qdel(laminate)
