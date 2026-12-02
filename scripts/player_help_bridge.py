@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '046d7ccb04a3c47bc51e56c08a4db5ee682f908b'
+WIKI_REVIEWED_REVISION = '91adcc09991f83ac6e8814af47ecc5c85f53a852'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -124,7 +124,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Poisons.md': ('ba93fe663f3cdf5334a428d214cb93af05b1629448caa51a22a059cf9dec2eec', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue'),
-    'guides/Guide_to_Combat.md': ('543a1460875f5c8e14a000f2f7ba6ce1733aebcb9e529a4dcff4ee8517ab41bd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
+    'guides/Guide_to_Combat.md': ('7510fd674ec2b5effc2cd8aa60b32a812525e59ec288b9d673f79f9c79f1fb26', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('a17f99abef3ac3b0af63a5d508c2604906d3a2726b90c5bafd9c27a0bd22998b', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),

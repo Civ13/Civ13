@@ -173,8 +173,12 @@
 	if (!isturf(loc) || !rail_at(loc))
 		return "There is no rail under \the [src]. Lay the track again first."
 	var/obj/structure/trains/locomotive/E = heavy_engine()
-	if (E && !train_breakdown_crane(E))
-		return "\The [E] is far too heavy for a jack alone. Bring up a crane car, lower its outriggers within [TRAIN_RERAIL_REACH] tiles of the engine and fire its crane."
+	if (E)
+		for (var/obj/structure/trains/section in E.service_sections())
+			if (!isturf(section.loc) || !rail_at(section.loc))
+				return "There is no rail under \the [section]. Lay the track again first."
+		if (!train_breakdown_crane(E))
+			return "\The [E] is far too heavy for a jack alone. Bring up a crane car, lower its outriggers within [TRAIN_RERAIL_REACH] tiles of the engine and fire its crane."
 	return null
 
 // Puts it back on the rails: a section of a car, or a whole heavy engine

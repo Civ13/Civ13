@@ -57,6 +57,7 @@
 	death_legacy_note(src, gibbed)
 	faith_note_death(src) // faith_ranks.dm: a head's death starts the 7 days to a new head
 	forget_recipe_knowledge()
+	scholar_life_id = null
 	recruitment_life_id = null // a death ends every recruitment application of this life
 	player_house_life_id = null // obsolete invitation token; never grants house authority
 	region_home_death(src)

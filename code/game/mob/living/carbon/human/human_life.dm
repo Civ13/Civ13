@@ -354,10 +354,14 @@
 	..()
 
 	// recover stamina, except while a training session is spending it (Val, 2026-11-22)
+	var/stamina_before = stats["stamina"][1]
 	if (!training_in_progress())
 		diet_recover_stamina()
 		wanderer_recover_stamina()
 		home_recover_stamina()
+		settle_stamina_recovery(stamina_before, TRUE)
+	else if (stamina_conserve_ticks)
+		settle_stamina_recovery(stamina_before, FALSE)
 
 	// recover juice (mana) - ~0.5 per second at standard 2ds Life() ticks
 	if (juice < max_juice)

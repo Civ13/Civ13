@@ -159,11 +159,7 @@
 /obj/item/stack/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, type))
 		var/obj/item/stack/S = W
-		merge(S)
-		S.update_icon()
-		S.update_strings()
-		src.update_icon()
-		src.update_strings()
+		merge(S) // A successful transfer updates both stacks.
 		spawn(0) //give the stacks a chance to delete themselves if necessary
 			if (S && usr.using_object == S)
 				S.interact(usr)

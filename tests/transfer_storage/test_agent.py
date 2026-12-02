@@ -13,7 +13,7 @@ sys.path.insert(0, ROOT)
 from tools.transfer_storage import agent, coordinator  # noqa: E402
 from tools.transfer_storage.agent import make_server  # noqa: E402
 from tools.transfer_storage.coordinator import Coordinator, call  # noqa: E402
-from tools.transfer_storage.region import IN, OUT, RegionStore  # noqa: E402
+from tools.transfer_storage.region import IN, OUT, RegionStore, TransferError  # noqa: E402
 
 TOKEN_A = 'a' * 40
 TOKEN_B = 'b' * 40
@@ -72,6 +72,41 @@ class AgentTests(unittest.TestCase):
         self.assertEqual([], store.outbox())
         # Ordinary goods and settlement of already recorded trips are not gated.
         self.assertIn('effect_id', route['/escrow'](dict(check, payloads=['bread'])))
+
+    def test_canceled_scholar_returns_with_source_state_only(self):
+        owner = '@2pupil'
+        payloads = [json.dumps({'v': 1, 'kind': 'character', 'owner': owner})]
+        records = {owner: {'master_life': 'a' * 32, 'master_label': 'mentor:Before'}}
+        body = {'peer': 'beta', 'fast': 1, 'payloads': payloads, 'return_scholars': records}
+        source = self.stores['alpha']
+        with self.assertRaisesRegex(TransferError, 'matching traveller'):
+            source.begin_escrow('beta', payloads, fast=True, return_scholars={'someoneelse': records[owner]})
+        self.assertFalse(source.status()['active'])
+        escrow = self.a('/escrow', body)['result']
+        self.assertNotIn('master_life', json.dumps(source.outbox()))
+        source.abort(escrow['transfer_id'])
+        for _ in range(3):
+            self.coordinator.relay_once()
+        result = self.a('/return', {'transfer_id': escrow['transfer_id'], 'fast': 1})['result']
+        self.assertEqual(records, result['return_scholars'])
+        self.assertEqual(payloads, result['payloads'])
+        self.assertEqual([None, records], [r.get('return_scholars') for r in source.replay()])
+        self.assertFalse(source.db.execute('SELECT * FROM scholar_escrow').fetchall())
+        self.a('/save', {'generation': 'alpha-g1', 'effects': [r['effect_id'] for r in source.replay()],
+                         'ledger_seq': 1})
+        self.assertFalse(source.replay())
+        for _ in range(3):
+            self.coordinator.relay_once()
+        accepted = self.a('/escrow', body)['result']
+        for _ in range(3):
+            self.coordinator.relay_once()
+        credit = self.b('/import', {'transfer_id': accepted['transfer_id'], 'fast': 1})['result']
+        self.assertEqual(payloads, credit['payloads'])
+        self.assertNotIn('return_scholars', credit)
+        self.assertNotIn('return_scholars', self.stores['beta'].replay()[0])
+        for _ in range(3):
+            self.coordinator.relay_once()
+        self.assertFalse(source.db.execute('SELECT * FROM scholar_escrow').fetchall())
 
     def test_transfer_end_to_end(self):
         escrow = self.a('/escrow', {'peer': 'beta', 'payloads': ['axe', 'bread']})['result']

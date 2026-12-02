@@ -47,7 +47,7 @@ class RegionAdminSendSeams(unittest.TestCase):
     def test_the_landing_travels_in_the_ordinary_payload(self):
         self.assertIn('else if(key == "admin_send")\n\t\t\tP[key] = extra[key]', TRAVEL)
         self.assertIn('if(!region_admin_send_payload_ok(P)) return null', body(TRAVEL, '/proc/region_travel_decode(payload)'))
-        arrive = body(TRAVEL, '/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE)')
+        arrive = body(TRAVEL, '/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)')
         # A ship's crew still come aboard her; the admin's landing comes before the trail back.
         self.assertLess(arrive.index('sea_crossing_arrival_turf(P, incoming)'), arrive.index('region_admin_send_arrival_turf(P, incoming)'))
         self.assertLess(arrive.index('region_admin_send_arrival_turf(P, incoming)'), arrive.index('region_travel_return_trail_turf(P)'))
@@ -58,7 +58,7 @@ class RegionAdminSendSeams(unittest.TestCase):
         bridge = read('code/modules/persistence/transfer_bridge.dm')
         group = read('code/modules/persistence/shard_group.dm')
         # Every departure records its escrow here, so one check covers them all.
-        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE)')
+        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)')
         self.assertLess(escrow.index('if(shard_group.peer_transfers_held(peer)) return null'), escrow.index('begin_effect('))
         # A held land says so, and its peers remember it.
         self.assertIn('.["transfers_held"] = 1', body(group, '/datum/shard_group/proc/describe()'))

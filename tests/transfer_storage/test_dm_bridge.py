@@ -226,7 +226,7 @@ class BirthChartTravel(unittest.TestCase):
                                 peer_accepts_immunization_records=vaccine_poll,
                                 poll_peer=poll, peers={"land": capabilities})
         escrow = adapter.project(source, '/datum/transfer_bridge/proc/begin_escrow',
-            'peer, payloads, fast=False', dict(shard_group=shard, begin_effect=effect,
+            'peer, payloads, fast=False, return_scholars=None', dict(shard_group=shard, begin_effect=effect,
                 make_args=lambda peer, payloads, fast: (peer, payloads, fast),
                 istext=lambda v: isinstance(v, str), findtextEx=lambda s, x: x in s))
         legacy = json.dumps({"kind": "character", "chart": "owl"})
@@ -413,7 +413,7 @@ class TradePost(unittest.TestCase):
         self.assertIn('begin_import(transfer_id) : begin_return(transfer_id)',
                       proc(BRIDGE, '/datum/transfer_bridge/proc/poll_once'))
         travel = read('code/modules/persistence/region_travel.dm')
-        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow())', travel)
+        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)', travel)
         self.assertIn('/obj/structure/region_gate/proc/departure_fast_escrow()\n\treturn TRUE', travel)
         self.assertNotIn('begin_escrow(peer, list(payload), TRUE)', POST)
 
