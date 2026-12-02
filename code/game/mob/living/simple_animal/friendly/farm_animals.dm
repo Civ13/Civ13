@@ -610,6 +610,32 @@
 	wandersounds = list('sound/animals/pig/pig_1.ogg','sound/animals/pig/pig_2.ogg')
 	fat_extra = 2
 
+/mob/living/simple_animal/boar_boar/proc/start_piglet_growth()
+	if (stat == DEAD)
+		return
+	piglet = TRUE
+	icon_state = "boar_piglet"
+	icon_living = "boar_piglet"
+	icon_dead = "pig_piglet_dead"
+	meat_amount = 2
+	mob_size = MOB_SMALL
+	addtimer(CALLBACK(src, PROC_REF(finish_piglet_growth)), 3000, TIMER_UNIQUE)
+
+/mob/living/simple_animal/boar_boar/proc/finish_piglet_growth()
+	if (!piglet || stat == DEAD)
+		return
+	piglet = FALSE
+	icon_state = initial(icon_state)
+	icon_living = initial(icon_living)
+	icon_dead = initial(icon_dead)
+	meat_amount = initial(meat_amount)
+	mob_size = initial(mob_size)
+
+/mob/living/simple_animal/boar_boar/after_load()
+	. = ..()
+	if (piglet)
+		start_piglet_growth()
+
 /mob/living/simple_animal/boar_gilt
 	name = "boar gilt"
 	desc = "A small, wooly mammal with a stocky body, long snout, and small eyes. They are a member of the Suidae family."
@@ -728,7 +754,7 @@
 			else
 				var/mob/living/simple_animal/boar_boar/B = new/mob/living/simple_animal/boar_boar(loc)
 				livestock_offspring(B) // the dam's and sire's lines (livestock_genetics.dm)
-				B.piglet = TRUE
+				B.start_piglet_growth()
 			visible_message("A boar piglet has been born!")
 
 
