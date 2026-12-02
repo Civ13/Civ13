@@ -81,10 +81,11 @@
 /mob/living/human/proc/stop_looking_up(quiet = FALSE)
 	if (!looking_up_at)
 		return
+	var/owned_eye = client && client.eye == looking_up_at
 	looking_up_at = null
 	if (client)
 		client.screen -= look_up_label
-		if (client.eye != src && !laddervision)
+		if (owned_eye && !laddervision)
 			client.perspective = MOB_PERSPECTIVE
 			client.eye = src
 	if (look_up_label)
@@ -100,16 +101,16 @@
 		return TRUE
 	return start_looking_up()
 
-// Each vision update: keep the eye up there while nothing changed, else stop.
+// A camera that takes over the eye also ends the Look Up preview.
 /// Updates the upward view, stopping it if this mob can no longer see it.
 /mob/living/human/proc/look_up_vision()
 	if (!looking_up_at)
 		return
-	if (!client || !look_up_can_see() || look_up_target() != looking_up_at)
-		stop_looking_up()
+	if (!client || client.eye != looking_up_at)
+		stop_looking_up(TRUE)
 		return
-	client.perspective = EYE_PERSPECTIVE
-	client.eye = looking_up_at
+	if (!look_up_can_see() || look_up_target() != looking_up_at)
+		stop_looking_up()
 
 /mob/living/human/handle_vision()
 	. = ..()

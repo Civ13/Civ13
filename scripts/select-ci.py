@@ -105,6 +105,8 @@ AMERICAS_MAPS_OFFLINE_TESTS = frozenset({'tests/americas_maps/test_americas_maps
                                          'tests/americas_maps/build.py',
                                          'tests/americas_maps/continents.py'})
 EDGE_CROSSINGS_OFFLINE_TESTS = frozenset({'tests/edge_crossings/test_edge_crossings.py'})
+# Isolated DreamDaemon fixture run manually via tests/ecology_spawning/run_linux.py.
+EDGE_CROSSINGS_MANUAL_NATIVE = frozenset({'tests/edge_crossings/handcart_replay_probe.dm'})
 OCEAN_MAPS_OFFLINE_TESTS = frozenset({'tests/ocean_maps/test_ocean_maps.py'})
 EARTH_MAPS_OFFLINE_TESTS = frozenset({'tests/earth_maps/test_earth_maps.py', 'tests/earth_maps/generate.py',
                                       'tests/earth_maps/world_overview.py', 'tests/earth_maps/lands.py',
@@ -472,7 +474,7 @@ def introduced_tests(base, head, event):
             continue
         if path.startswith('tests/americas_maps/') and PurePosixPath(path).suffix.lower() in {'.py', '.ps1', '.dm', '.sh'}:
             raise RuntimeError('Unregistered americas-maps executable test requires explicit CI review')
-        if path in EDGE_CROSSINGS_OFFLINE_TESTS:
+        if path in EDGE_CROSSINGS_OFFLINE_TESTS or path in EDGE_CROSSINGS_MANUAL_NATIVE:
             continue
         if path.startswith('tests/edge_crossings/') and PurePosixPath(path).suffix.lower() in {'.py', '.ps1', '.dm', '.sh'}:
             raise RuntimeError('Unregistered edge-crossings executable test requires explicit CI review')

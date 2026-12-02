@@ -1,6 +1,7 @@
 """Source contracts for the icon picker that replaces input() lists. Not DM or
 native execution; tests/tgui/picker_probe.dm runs the same code on the engine."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,6 +113,90 @@ class PickerContract(unittest.TestCase):
         rows = section(PICKER, '/proc/picker_layer_rows(', '/datum/nano_module/prompt/picker\n')
         self.assertIn('picker_image(C, list(layer[1], layer[2]), budget)', rows)
         self.assertIn('picker_swatch_valid(tint)', rows)
+
+    def test_garden_fabricator_well_and_stores_menus_use_the_picker(self):
+        garden = (ROOT / 'code/modules/1713/garden_design.dm').read_text(errors='replace')
+        self.assertIn('list(icon, "topiary_[key]")', garden)
+        # Blooms are tinted by the window from the bed's own plain sprites.
+        self.assertIn('list(icon, "flowerbed_bloom", colours[colour])', garden)
+        self.assertIn('picker_layers(bloom_picture)', garden)
+        self.assertNotIn('WWinput(', garden)
+        # One searchable list replaces the group prompt and the recipe prompt.
+        fab = (ROOT / 'code/modules/1713/factory_fabricators.dm').read_text(errors='replace')
+        self.assertNotIn('player_input(', fab)
+        self.assertNotIn('FACTORY_GROUP_THRESHOLD', fab)
+        self.assertIn('factory_recipe_group(R))', section(fab, '/proc/fab_recipe_row(', '/obj/structure/factory_fabricator/attack_hand('))
+        hand = section(fab, '/obj/structure/factory_fabricator/attack_hand(', '/obj/structure/factory_fabricator/attackby(')
+        self.assertEqual(hand.count('pick_option('), 1)
+        # The pick is still checked against tier, medium and knowledge.
+        self.assertIn('!crafting_node_allowed(H, R.node)', hand[hand.index('pick_option('):])
+        wells = (ROOT / 'code/modules/1713/dug_wells.dm').read_text(errors='replace')
+        improve = section(wells, '/obj/structure/sink/well/verb/improve_well()', '// ---- municipal well trials')
+        self.assertIn('pick_option(H, ', improve)
+        for kind in ('rim', 'cover', 'drain'):
+            self.assertIn(f'_option, "{kind}")', improve)
+        # The row's reason is advice: the tool, material and outlet checks still run on the pick.
+        after = improve[improve.index('pick_option(H, '):]
+        self.assertIn('Hold the required tool and, for building, enough of the specified materials.', after)
+        self.assertIn('!well_runoff_outlet(outlet_dir)', after)
+        stores = (ROOT / 'code/modules/1713/practice_workshop.dm').read_text(errors='replace')
+        self.assertIn('picker_option(label, practice_stores_note(label), stock[label], ', stores)
+        stock = section(stores, '/proc/practice_stores_stock()', '/proc/practice_stores_note(')
+        note = section(stores, '/proc/practice_stores_note(', '/obj/structure/practice_stores/proc/usable_by(')
+        labels = re.findall(r'^\t\t"([^"]+)" = /obj', stock, re.M)
+        self.assertGreater(len(labels), 25)
+        for label in labels:
+            self.assertIn(f'if ("{label}")', note)
+
+    def test_bookcase_keychain_and_engine_menus_use_the_picker(self):
+        # A row answers with the object itself, so same-named books and keys cannot be confused.
+        shelf = (ROOT / 'code/game/objects/structures/bookcase.dm').read_text(errors='replace')
+        self.assertIn('picker_option("[rows.len + 1]. [I.name]", null, I, details, null, I)', shelf)
+        self.assertIn('if (istype(choice) && !QDELETED(choice) && choice.loc == src)', shelf)
+        chain = (ROOT / 'code/game/objects/structures/key_doors/keychain.dm').read_text(errors='replace')
+        self.assertIn('picker_option("[rows.len + 1]. [key.key_unlabelled_name()]", null, key, details, null, key)', chain)
+        self.assertIn('if (!istype(which) || QDELETED(which) || !(which in choices) || which.loc != src)', chain)
+        # The engine row's limits are the ones the size prompt clamps to.
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(errors='replace')
+        facts = section(engines, '/proc/enginemaker_facts(', '/proc/enginemaker_row(')
+        maker = section(engines, '/obj/item/weapon/enginemaker/attack_self(', '/obj/structure/engine/proc/disconnect_cables()')
+        pairs = re.findall(r'if \((/obj/structure/engine/internal[a-z/]*)\)\n\t\t\treturn list\((\d+), (\d+), "', facts)
+        self.assertEqual(len(pairs), 9)
+        for path, low, high in pairs:
+            self.assertIn(f'" = {path}', maker)
+            built = maker.index(f'new{path}(get_turf(H))')
+            self.assertIn(f'enginesize = Clamp(enginesize, {low}, {high})', maker[:built].rsplit('else if (choice ==', 1)[1], path)
+        self.assertIn('rows += list(enginemaker_row(label, offered[label], steelamt))', maker)
+        self.assertNotIn('WWinput(', maker)
+
+    def test_furniture_project_menus_use_the_picker_and_cutting_stays_a_plain_confirmation(self):
+        furniture = (ROOT / 'code/modules/1713/modular_furniture.dm').read_text(errors='replace')
+        for call in ('"Upholstery", furniture_slot_rows(', '"Furniture project", rows)', '"Frame", frames, design_shape)', '"Wood finish", finishes, design_finish)', '"Remove upholstery", furniture_slot_rows('):
+            self.assertIn(call, furniture)
+        self.assertIn('WWinput(H, "Cutting locks this design. Cut the parts?", "Cut parts", "Keep designing", list("Keep designing", "Cut parts")) == "Cut parts"', furniture)
+        self.assertEqual(furniture.count('WWinput('), 1)
+        # The preview is the finished item's own layers, stacked by the window.
+        parts = (ROOT / 'code/modules/1713/furniture_upholstery.dm').read_text(errors='replace')
+        picture = section(parts, '/proc/furniture_design_picture(', '/proc/furniture_slot_rows(')
+        self.assertIn('furniture_design_layers(shape, finish, part_a, part_b)', picture)
+        self.assertIn('return picker_layers(stack)', picture)
+        self.assertNotIn('icon(', picture)
+
+    def test_house_arms_and_national_flags_share_one_editor(self):
+        arms = (ROOT / 'code/game/mob/groups/house_arms.dm').read_text(errors='replace')
+        flag = (ROOT / 'code/game/mob/groups/nation_flag.dm').read_text(errors='replace')
+        self.assertIn('var/list/new_arms = heraldry_edit(src, "House Arms", arms)', arms)
+        self.assertIn('var/list/chosen = heraldry_edit(src, "National Flag", nation_flag_of(nid))', flag)
+        editor = section(arms, '/proc/heraldry_edit(', '/mob/living/human/proc/house_arms_menu(')
+        # Nothing is decided by closing the window, and the result is validated.
+        self.assertIn('if ("Use this design")\n\t\t\t\treturn house_arms_valid(design) ? design : null', editor)
+        self.assertIn('\t\t\telse\n\t\t\t\treturn null', editor)
+        # The two tinctures can never be made equal.
+        self.assertIn('tinctures[picked] != (for_field ? charge : field)', editor)
+        # The preview and the banner draw the same charge sprite, "big cross" included.
+        picture = section(arms, '/proc/heraldry_picture(', '/proc/heraldry_edit(')
+        self.assertIn('"b_[replacetext(shape, " ", "_")]"', picture)
+        self.assertIn('"b_[replacetext(symbol, " ", "_")]"', (ROOT / 'code/game/mob/groups/factions.dm').read_text(errors='replace'))
 
 if __name__ == '__main__':
     unittest.main()

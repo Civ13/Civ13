@@ -137,6 +137,8 @@
 	if (hand)
 		hand.prosthesis = TRUE
 		hand.prosthesis_type = hand_type
+	else if (!whole_arm)
+		return
 	user.visible_message("[user] finishes fitting \the [src] to [patient].", "You finish fitting \the [src] to [patient].")
 	patient.update_mutations(1)
 	user.adaptStat("medical", medical_experience)

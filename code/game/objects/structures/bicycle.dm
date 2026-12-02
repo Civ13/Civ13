@@ -203,7 +203,7 @@ var/global/list/region_edge_bikes
 	// Another rider, restraint or movement may have changed during the wait.
 	if (driver || ontop.len || user.driver || user.buckled || user.anchored || !user.Adjacent(src) || user.incapacitated())
 		return
-	if (!user.put_in_active_hand(dwheel))
+	if (!user.put_in_active_hand(dwheel) && !user.put_in_inactive_hand(dwheel))
 		to_chat(user, SPAN_WARNING("You need a free hand for the handlebars."))
 		return
 	user.stop_pulling()

@@ -117,6 +117,30 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_CR_2.png" = 'icons/ship_designer/piece_CR_2.png',
 	"shipd_piece_CR_4.png" = 'icons/ship_designer/piece_CR_4.png',
 	"shipd_piece_CR_8.png" = 'icons/ship_designer/piece_CR_8.png',
+	"shipd_piece_FY.png" = 'icons/ship_designer/piece_FY.png',
+	"shipd_piece_FM.png" = 'icons/ship_designer/piece_FM.png',
+	"shipd_piece_FT.png" = 'icons/ship_designer/piece_FT.png',
+	"shipd_piece_FX.png" = 'icons/ship_designer/piece_FX.png',
+	"shipd_piece_CP.png" = 'icons/ship_designer/piece_CP.png',
+	"shipd_piece_SX.png" = 'icons/ship_designer/piece_SX.png',
+	"shipd_piece_SL_1.png" = 'icons/ship_designer/piece_SL_1.png',
+	"shipd_piece_SL_2.png" = 'icons/ship_designer/piece_SL_2.png',
+	"shipd_piece_SL_4.png" = 'icons/ship_designer/piece_SL_4.png',
+	"shipd_piece_SL_8.png" = 'icons/ship_designer/piece_SL_8.png',
+	"shipd_piece_GT_1.png" = 'icons/ship_designer/piece_GT_1.png',
+	"shipd_piece_GT_2.png" = 'icons/ship_designer/piece_GT_2.png',
+	"shipd_piece_GT_4.png" = 'icons/ship_designer/piece_GT_4.png',
+	"shipd_piece_GT_8.png" = 'icons/ship_designer/piece_GT_8.png',
+	"shipd_piece_SR.png" = 'icons/ship_designer/piece_SR.png',
+	"shipd_piece_AP.png" = 'icons/ship_designer/piece_AP.png',
+	"shipd_piece_DC_1.png" = 'icons/ship_designer/piece_DC_1.png',
+	"shipd_piece_DC_2.png" = 'icons/ship_designer/piece_DC_2.png',
+	"shipd_piece_DC_4.png" = 'icons/ship_designer/piece_DC_4.png',
+	"shipd_piece_DC_8.png" = 'icons/ship_designer/piece_DC_8.png',
+	"shipd_piece_HY.png" = 'icons/ship_designer/piece_HY.png',
+	"shipd_piece_SO.png" = 'icons/ship_designer/piece_SO.png',
+	"shipd_piece_SM.png" = 'icons/ship_designer/piece_SM.png',
+	"shipd_piece_DG.png" = 'icons/ship_designer/piece_DG.png',
 	"shipd_piece_X.png" = 'icons/ship_designer/piece_X.png',
 	"shipd_piece_S.png" = 'icons/ship_designer/piece_S.png',
 )
@@ -311,8 +335,10 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	return list(
 	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
 	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU"),
-	"Gear" = list("K", "A", "P", "Q", "U", "C", "B", "CR"),
-	"Arms" = list("H", "Z", "L"),
+	"Fuel tanks" = list("FY", "FM", "FT", "FX"),
+	"Gear" = list("K", "A", "CP", "P", "Q", "U", "C", "SX", "B", "SL", "CR"),
+	"Arms" = list("H", "Z", "GT", "SR", "L", "AP"),
+	"Mines and submarines" = list("DC", "HY", "SO", "SM", "DG"),
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
@@ -420,7 +446,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sec .in{padding:8px 9px}
 #pal{display:flex;flex-wrap:wrap;gap:6px 12px}
 .grp{color:var(--dim);font-size:11px;margin:0 0 2px}
-.pal{display:flex;gap:3px}
+#pal>div{max-width:100%}
+.pal{display:flex;flex-wrap:wrap;gap:3px}
 button.tile{width:38px;height:38px;padding:1px;border:2px solid transparent;font-weight:normal;flex:0 0 auto}
 button.tile canvas{width:32px;height:32px;display:block;border-radius:2px;image-rendering:pixelated}
 button.tile.on,button.tile.on:hover{border-color:var(--hi);background:#5a4526;color:var(--text);font-weight:normal}

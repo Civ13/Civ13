@@ -402,6 +402,7 @@
 	var/readyStageMax = 10
 	var/plant = "name" // icon and name control, also harvested product type: /obj/item/weapon/reagent_containers/food/snacks/grown/plant
 	var/sprite_plant = null // Optional existing sprite family for new crops.
+	var/last_growth_sprite = 6 // Keep the last drawn stage visible until the crop ripens.
 	var/condiment = "product_name" // change it if product is condiment type: /obj/item/weapon/reagent_containers/food/condiment/product_name
 	var/stack = "product_name" // change it if product is stack type: /obj/item/stack/product_name
 	var/stack_amount = 1 // if product is stack type, then this is amount of harvested material, change it if it not 1
@@ -635,7 +636,7 @@
 /obj/structure/farming/plant/bamboo
 	name = "bamboo"
 	desc = "A bamboo tree, grown for its shoots."
-	icon_state = "bambooo-grow1"
+	icon_state = "bamboo-grow1"
 	plant = "bamboo"
 	stack = "material/bamboo"
 	stack_amount = 3
@@ -995,6 +996,7 @@
 	desc = "A liquorice plant."
 	icon = 'icons/farming/plants.dmi'
 	icon_state = "liquorice-grow1"
+	last_growth_sprite = 5
 	plant = "liquorice"
 	biomes = list("temperate", "semiarid", "sea", "desert")
 	max_water = 38
@@ -1155,7 +1157,7 @@
 		if (stage > readyStageMax)
 			return
 		if (stage < readyStageMin)
-			icon_state = "[sprite_name]-grow[stage]"
+			icon_state = "[sprite_name]-grow[min(stage, last_growth_sprite)]"
 			desc = "A young [plant] plant."
 			name = "young [plant] plant"
 		else if (readyHarvest())

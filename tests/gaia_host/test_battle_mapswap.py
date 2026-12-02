@@ -1,6 +1,7 @@
 """Offline tests for scripts/shard-group/battle_mapswap.py (TDM battle map rotation)."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import contextlib
 import tempfile
@@ -184,6 +185,8 @@ class FakeShardGroup:
     def place_map(self, group, region, path):
         return 'maps\\1713\\karak.dmm'
 
+    publish_compile_outputs = staticmethod(battle_mapswap.shard_group_module().publish_compile_outputs)
+
 
 class UpdateBetweenRoundsTests(unittest.TestCase):
     """Val (2026-11-18): the TDM battle takes the latest update between rounds."""
@@ -238,6 +241,25 @@ class UpdateBetweenRoundsTests(unittest.TestCase):
         self.assertIsNone(include, 'the same broken revision waits for a newer one')
         include, _, _ = self.update(host=FakeHost(self.region, latest='f' * 40))
         self.assertEqual('maps\\1713\\karak.dmm', include)
+
+    def test_round_update_preserves_build_pair_when_dmb_replace_fails(self):
+        host = FakeHost(self.region)
+        dmb, rsc = self.region / 'region.dmb', self.region / 'region.rsc'
+        replace = os.replace
+
+        def fail_dmb_replace(source, target):
+            if target == dmb:
+                raise OSError('fixture DMB replace failure')
+            return replace(source, target)
+
+        with mock.patch.object(os, 'replace', side_effect=fail_dmb_replace):
+            with self.assertRaisesRegex(OSError, 'fixture DMB replace failure'):
+                self.update(host=host)
+        self.assertEqual(('failed', NEWER), (self.round_update()['phase'], self.round_update()['revision']))
+        self.assertEqual([], host.builds)
+        self.assertEqual([], host.server_builds)
+        self.assertEqual(b'old dmb', dmb.read_bytes())
+        self.assertEqual(b'old rsc', rsc.read_bytes())
 
     def test_a_voted_map_missing_from_the_update_is_a_failure(self):
         with self.assertRaisesRegex(RuntimeError, 'not in the update'):

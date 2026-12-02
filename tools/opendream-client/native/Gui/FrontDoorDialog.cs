@@ -26,7 +26,7 @@ internal sealed class FrontDoorDialog : Form {
     private readonly ListView ports = new() { View = View.Details, FullRowSelect = true, Width = 620, Height = 220, HeaderStyle = ColumnHeaderStyle.Nonclickable };
     private readonly Button refresh = new() { Text = "Refresh", AutoSize = true };
     private readonly System.Windows.Forms.Timer poll = new() { Interval = 3000 };
-    private IReadOnlyList<GroupPorts.Choice> choices = [];
+    private (IReadOnlyList<GroupPorts.Choice> Gate, IReadOnlyList<GroupPorts.Choice> Port) choices = ([], []);
     private string? gate;
     private bool busy;
     private bool following;
@@ -112,7 +112,10 @@ internal sealed class FrontDoorDialog : Form {
         FormClosed += (_, _) => poll.Dispose();
     }
 
-    private GroupPorts.Choice? Picked(ComboBox picker) => picker.SelectedIndex >= 0 && picker.SelectedIndex < choices.Count ? choices[picker.SelectedIndex] : null;
+    private GroupPorts.Choice? Picked(ComboBox picker) {
+        var entries = picker == gatePicker ? choices.Gate : choices.Port;
+        return picker.SelectedIndex >= 0 && picker.SelectedIndex < entries.Count ? entries[picker.SelectedIndex] : null;
+    }
 
     private void UpdateButtons() {
         var idle = !busy && !following;
@@ -195,15 +198,15 @@ internal sealed class FrontDoorDialog : Form {
                     row.Public ? "Yes" : "", row.Listening switch { true => "Yes", false => "No", null => "" } }));
             ports.EndUpdate();
             if (full) {
-                try { choices = GroupPorts.GateChoices(control.Group!); }
+                try { choices = GroupPorts.PickerChoices(control.Group!); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException) {
                     result.Text = "Could not read the group config: " + e.Message;
-                    choices = [];
+                    choices = ([], []);
                 }
-                foreach (var picker in new[] { gatePicker, portPicker }) {
+                foreach (var (picker, entries) in new[] { (gatePicker, choices.Gate), (portPicker, choices.Port) }) {
                     picker.Items.Clear();
-                    foreach (var choice in choices) picker.Items.Add(choice.Name + (choice.Id == gate ? " (front door)" : ""));
-                    picker.SelectedIndex = Math.Max(choices.Count > 0 ? 0 : -1, choices.ToList().FindIndex(choice => choice.Id == gate));
+                    foreach (var choice in entries) picker.Items.Add(choice.Name + (choice.Id == gate ? " (front door)" : ""));
+                    picker.SelectedIndex = Math.Max(entries.Count > 0 ? 0 : -1, entries.ToList().FindIndex(choice => choice.Id == gate));
                 }
             }
             if (report.Problems.Count > 0) result.Text = "Port problems:" + Environment.NewLine + string.Join(Environment.NewLine, report.Problems.Select(problem => "  - " + problem));

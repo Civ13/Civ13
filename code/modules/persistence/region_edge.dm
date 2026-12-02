@@ -243,13 +243,16 @@ var/global/list/region_edge_spans = list()
 		.["led"] = led
 	// The cart is recorded as the traveller leaves, not when they were asked,
 	// and taken out of reach at once so its load cannot change after that.
-	var/list/load = region_edge_cart_record(H)
+	var/list/cargo_ids = list()
+	var/list/load = region_edge_cart_record(H, cargo_ids)
 	if (islist(load))
 		cart = H.pulling
 		cart_from = get_turf(cart)
 		H.stop_pulling()
 		cart.forceMove(src)
 		.["cart"] = load
+		.["cart_id"] = cart.ensure_region_cart_id()
+		.["cart_cargo_ids"] = cargo_ids
 	var/list/ridden = region_edge_bike_record(bike, H)
 	if (ridden)
 		bike_from = get_turf(bike)
@@ -451,12 +454,47 @@ var/global/list/region_edge_spans = list()
 /proc/region_edge_cart_ok(path)
 	return ispath(path, /obj/structure/closet/crate/cart) || ispath(path, /obj/structure/closet/crate/travois)
 
+// The ordinary world saver persists this scalar. Old checkpoints that lack it
+// receive a new identity, so an older journal cannot claim an unrelated cart.
+/obj/structure/closet/crate/var/region_cart_id = null
+
+/obj/structure/closet/crate/proc/ensure_region_cart_id()
+	if (!region_edge_bike_id_valid(region_cart_id))
+		region_cart_id = md5("cart|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return region_cart_id
+
+/obj/structure/closet/crate/on_runtime_spawn()
+	..()
+	if (region_edge_cart_ok(type))
+		ensure_region_cart_id()
+
+/obj/structure/closet/crate/persistence_restore_finished()
+	..()
+	if (region_edge_cart_ok(type))
+		ensure_region_cart_id()
+
+// Stamp cargo by the checkpoint that contains it, before a later journey can
+// change its condition or unload and repack it.
+/obj/item/var/region_cart_cargo_id = null
+
+/obj/item/proc/ensure_region_cart_cargo_id()
+	if (!region_edge_bike_id_valid(region_cart_cargo_id))
+		region_cart_cargo_id = md5("cart-cargo|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return region_cart_cargo_id
+
+/obj/item/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
+	if (istype(loc, /obj/structure/closet/crate) && region_edge_cart_ok(loc.type))
+		ensure_region_cart_cargo_id()
+	return ..()
+
 // list(type, list(list(kind, amount), ...)) for the cart H pulls, a sentence
 // when its load cannot cross, or null when H pulls no cart.
-/proc/region_edge_cart_record(mob/living/human/H)
+/proc/region_edge_cart_record(mob/living/human/H, list/cargo_ids = null)
 	var/obj/structure/closet/crate/C = H.pulling
 	if (!istype(C) || QDELETED(C) || !region_edge_cart_ok(C.type) || C.pulledby != H || !isturf(C.loc) || get_dist(C, H) > 2)
 		return null
+	if (isnull(cargo_ids))
+		cargo_ids = list()
 	var/list/held = list()
 	var/list/blockers = list()
 	for (var/atom/movable/M in C)
@@ -465,6 +503,11 @@ var/global/list/region_edge_spans = list()
 		var/list/entry = istype(M, /obj/item) ? region_travel_worn_entry(M) : null
 		if (entry)
 			held += list(entry)
+			var/obj/item/I = M
+			var/id = I.ensure_region_cart_cargo_id()
+			if (id in cargo_ids)
+				return "Two things in \the [C] share a crossing ID. Unload them before crossing."
+			cargo_ids += id
 		else
 			blockers += M.name
 	if (blockers.len)
@@ -486,18 +529,35 @@ var/global/list/region_edge_spans = list()
 			return FALSE
 	return TRUE
 
+// The IDs follow the order of the cargo entries. Old cart payloads lack them.
+/proc/region_edge_cart_cargo_ids_valid(list/record, ids)
+	if (!islist(ids) || !islist(record) || record.len < 2 || length(ids) != length(record[2]))
+		return FALSE
+	var/list/seen = list()
+	for (var/id in ids)
+		if (!region_edge_bike_id_valid(id) || seen[id] || !isnull(ids[id]))
+			return FALSE
+		seen[id] = TRUE
+	return TRUE
+
 // Builds the recorded cart at T, shut, holding exactly what travelled.
-/proc/region_edge_cart_build(list/R, turf/T)
-	if (!region_edge_cart_valid(R) || !istype(T))
+/proc/region_edge_cart_build(list/R, turf/T, id = null, list/cargo_ids = null)
+	if (!region_edge_cart_valid(R) || !istype(T) || (!isnull(cargo_ids) && !region_edge_cart_cargo_ids_valid(R, cargo_ids)))
 		return null
 	var/path = text2path(R[1])
 	var/obj/structure/closet/crate/C = new path(T)
+	if (region_edge_bike_id_valid(id))
+		C.region_cart_id = id
 	// A shut crate takes in what lies on its tile; that is not part of the load.
 	for (var/atom/movable/M in C)
 		M.forceMove(T)
+	var/index = 0
 	for (var/list/E in R[2])
+		index++
 		var/obj/item/I = region_travel_make_worn(E[1], E[2], T)
 		if (I)
+			if (cargo_ids)
+				I.region_cart_cargo_id = cargo_ids[index]
 			I.forceMove(C)
 	C.update_capacity(length(C.contents))
 	C.update_icon()
@@ -526,6 +586,7 @@ var/global/list/region_edge_spans = list()
 		return FALSE
 	return R[3] >= 1 && R[3] <= initial(path.health) && R[3] == round(R[3])
 
+// Carts use the same 32-lowercase-hex identity format as bicycles.
 /proc/region_edge_bike_id_valid(id)
 	if (!istext(id) || length(id) != 32)
 		return FALSE
@@ -549,10 +610,14 @@ var/global/list/region_edge_spans = list()
 /proc/region_edge_payload_ok(list/P)
 	var/list/E = P["edge"]
 	if (isnull(E))
-		return isnull(P["mount"]) && isnull(P["led"]) && isnull(P["cart"]) && isnull(P["bike"]) && isnull(P["wagon"]) && isnull(P["bike_id"]) && isnull(P["boat"])
+		return isnull(P["mount"]) && isnull(P["led"]) && isnull(P["cart"]) && isnull(P["bike"]) && isnull(P["wagon"]) && isnull(P["bike_id"]) && isnull(P["boat"]) && isnull(P["cart_id"]) && isnull(P["cart_cargo_ids"])
 	if (!isnull(P["bike_id"]) && (isnull(P["bike"]) || !region_edge_bike_id_valid(P["bike_id"])))
 		return FALSE
+	if (!isnull(P["cart_id"]) && (isnull(P["cart"]) || !region_edge_bike_id_valid(P["cart_id"])))
+		return FALSE
 	if (!isnull(P["cart"]) && !region_edge_cart_valid(P["cart"]))
+		return FALSE
+	if (!isnull(P["cart_cargo_ids"]) && (isnull(P["cart_id"]) || !region_edge_cart_cargo_ids_valid(P["cart"], P["cart_cargo_ids"])))
 		return FALSE
 	if (!isnull(P["bike"]) && !region_edge_bike_valid(P["bike"]))
 		return FALSE
@@ -642,7 +707,7 @@ var/global/list/region_edge_spans = list()
 	// And the cart they pulled, with its load.
 	if (islist(P["cart"]))
 		var/turf/behind = get_step(H, turn(H.dir, 180))
-		var/obj/structure/closet/crate/C = region_edge_cart_build(P["cart"], (behind && region_edge_ground(behind, TRUE)) ? behind : get_turf(H))
+		var/obj/structure/closet/crate/C = region_edge_cart_build(P["cart"], (behind && region_edge_ground(behind, TRUE)) ? behind : get_turf(H), P["cart_id"], P["cart_cargo_ids"])
 		if (C)
 			to_chat(H, SPAN_NOTICE("You hauled \the [C] across."))
 	// And the bicycle they wheeled over.
@@ -675,16 +740,43 @@ var/global/list/region_edge_spans = list()
 	region_edge_wagon_replayed(H, P)
 	strait_boat_replayed(H, P)
 	region_edge_bike_replayed(H, P["bike"], P["bike_id"])
-	// The cart that left stands near them in the older save, load and all.
-	if (region_edge_cart_valid(P["cart"]))
-		var/path = text2path(P["cart"][1])
-		for (var/obj/structure/closet/crate/C in range(2, H))
-			if (C.type == path)
-				log_game("Region travel: replayed the crossing of the cart [C.name]; it leaves again.")
-				for (var/atom/movable/M in C)
-					qdel(M)
-				qdel(C)
-				break
+	region_edge_cart_replayed(H, P["cart"], P["cart_id"], P["cart_cargo_ids"])
+
+// The checkpoint can place the traveller beside a different cart. Only the
+// recorded cart may leave, and only cargo represented in the payload goes too.
+/proc/region_edge_cart_replayed(mob/living/human/H, list/R, id, list/cargo_ids)
+	if (!region_edge_cart_valid(R))
+		return
+	if (!region_edge_bike_id_valid(id))
+		log_game("Region travel: skipped cart departure cleanup; legacy record has no cart ID.")
+		return
+	var/obj/structure/closet/crate/match = null
+	for (var/obj/structure/closet/crate/C in crate_list)
+		if (QDELETED(C) || C.region_cart_id != id)
+			continue
+		if (match)
+			log_game("Region travel: skipped cart departure cleanup for [id]; duplicate cart ID.")
+			return
+		match = C
+	if (!match || match.type != text2path(R[1]) || !isturf(match.loc) || (match.pulledby && match.pulledby != H))
+		log_game("Region travel: skipped cart departure cleanup for [id]; no eligible checkpoint match.")
+		return
+	// An item can wear down or be exchanged for an identical one between save
+	// and departure. Only a unique recorded item ID proves it went with the cart.
+	var/list/checkpoint_counts = list()
+	for (var/obj/item/I in match)
+		if (I.region_cart_cargo_id)
+			checkpoint_counts[I.region_cart_cargo_id] = (checkpoint_counts[I.region_cart_cargo_id] || 0) + 1
+	for (var/atom/movable/M in match.contents.Copy())
+		if (region_travel_ignorable(M))
+			continue
+		var/obj/item/I = M
+		if (islist(cargo_ids) && istype(I) && (I.region_cart_cargo_id in cargo_ids) && checkpoint_counts[I.region_cart_cargo_id] == 1)
+			qdel(I)
+		else
+			M.forceMove(match.loc)
+	log_game("Region travel: replayed the crossing of the cart [match.name] ([id]); it leaves again.")
+	qdel(match)
 
 // Never substitute a nearby bike for an unidentified departure. The checkpoint
 // may predate identity assignment, or already have lost the original object.
@@ -704,6 +796,8 @@ var/global/list/region_edge_spans = list()
 		match = B
 	if (!match || match.type != text2path(R[1]) || !isturf(match.loc) || (match.driver && match.driver != H))
 		log_game("Region travel: skipped bicycle departure cleanup for [id]; no eligible checkpoint match.")
+		return
+	if (!H && (match.buckled_mob || length(match.ontop)))
 		return
 	log_game("Region travel: replayed the crossing of the bicycle [match.name] ([id]); it leaves again.")
 	qdel(match)

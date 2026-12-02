@@ -14,14 +14,26 @@
 	var/next_activation = -1;
 	var/trip_id = 0 // Each departure invalidates callbacks left by an earlier trip.
 
+/obj/structure/transport_lever/proc/set_ramps_blocked(blocked)
+	for (var/turf/floor/plating/concrete/T in range(10, src))
+		T.density = blocked
+		if (T.opacity == blocked)
+			continue
+		T.opacity = blocked
+		T.recalc_atom_opacity()
+		T.reconsider_lights()
+		if (!T.has_opaque_atom)
+			// A blocked ramp may have dropped a source that still reaches its neighbours.
+			for (var/turf/adjacent in orange(1, T))
+				adjacent.reconsider_lights()
+		los_invalidate(T, TRUE)
+
 /// Puts the lever back to the previous position and clears the area after a failed transfer. Returns FALSE.
 /obj/structure/transport_lever/proc/cancel_save_transfer(previous_position)
 	position = previous_position
 	icon_state = none_state
 	next_activation = world.time
-	for (var/turf/floor/plating/concrete/T in range(10, src))
-		T.opacity = FALSE
-		T.density = FALSE
+	src.set_ramps_blocked(FALSE)
 	return FALSE
 
 /obj/structure/transport_lever/attack_hand(var/mob/user as mob)
@@ -41,9 +53,7 @@
 			visible_message("The Landing Craft is departing!</span>")
 			if (icon_state == none_state) // Push lever
 				icon_state = pushed_state
-			for (var/turf/floor/plating/concrete/T in range(10, src))
-				T.opacity = TRUE
-				T.density = TRUE
+			set_ramps_blocked(TRUE)
 			spawn (5)
 				icon_state = none_state // Reset lever
 			spawn (200)
@@ -63,9 +73,7 @@
 							if (!O.persistence_set_z(1)) return cancel_save_transfer("docked")
 				visible_message("The Landing Craft has arrived.</span>")
 				spawn(5)
-					for (var/turf/floor/plating/concrete/T in range(10, src))
-						T.opacity = FALSE
-						T.density = FALSE
+					set_ramps_blocked(FALSE)
 				spawn (400)
 					if (gcDestroyed || gc_destroyed) return FALSE
 					if (trip_id != this_trip) return FALSE
@@ -87,18 +95,14 @@
 									if (!O.persistence_set_z(2)) return cancel_save_transfer(position)
 						if (!persistence_set_z(2)) return cancel_save_transfer(position)
 					spawn(5)
-						for (var/turf/floor/plating/concrete/T in range(10, src))
-							T.opacity = FALSE
-							T.density = FALSE
+						set_ramps_blocked(FALSE)
 			position = "launched"
 
 		else if (position == "launched")
 			visible_message("The Landing Craft is departing!</span>")
 			if (icon_state == none_state)
 				icon_state = pushed_state
-			for (var/turf/floor/plating/concrete/T in range(10, src))
-				T.opacity = TRUE
-				T.density = TRUE
+			set_ramps_blocked(TRUE)
 			position = "docked"
 			spawn (5)
 				icon_state = none_state
@@ -119,9 +123,7 @@
 							if (!O.persistence_set_z(1)) return cancel_save_transfer("launched")
 				visible_message("The Landing Craft has arrived.</span>")
 				spawn(5)
-					for (var/turf/floor/plating/concrete/T in range(10, src))
-						T.opacity = FALSE
-						T.density = FALSE
+					set_ramps_blocked(FALSE)
 				spawn (400)
 					if (gcDestroyed || gc_destroyed) return FALSE
 					if (trip_id != this_trip) return FALSE
@@ -143,9 +145,7 @@
 									if (!O.persistence_set_z(2)) return cancel_save_transfer(position)
 						if (!persistence_set_z(2)) return cancel_save_transfer(position)
 					spawn(5)
-						for (var/turf/floor/plating/concrete/T in range(10, src))
-							T.opacity = FALSE
-							T.density = FALSE
+						set_ramps_blocked(FALSE)
 
 /obj/structure/boat_spawn_lever // same icon as the train lever for now
 	name = "boat spawner"

@@ -142,6 +142,37 @@ var/naval_runtime_error = FALSE
 	naval_check(istype(A, /obj/structure/vehicleparts/axis/aircraft) && A.components.len, "the hangar assembles the light plane from its sheet ([A])")
 	works_clear_bay(G, 7)
 
+	// Stores under the wings and fittings inside the airframe (aircraft_arming.dm, air_defence.dm).
+	works_fill(G)
+	var/datum/vehicle_draught/armed = vehicle_draught_from_rows("armed plane", "plane", "gasoline", 3000, list("aWE a.. aWT", "a.R a.D a.P", "a.F a.. a.J", "aW. a.. aW."))
+	var/datum/vehicle_draught/bare_plane = vehicle_draught_from_rows("bare plane", "plane", "gasoline", 3000, list("aWE a.. aWT", "a.. a.D a..", "a.. a.. a..", "aW. a.. aW."))
+	var/list/armed_nodes = vehicle_sheet_nodes(armed)
+	naval_check(!length(armed.problems()) && armed.store_cells().len == 4 && armed.wing_cell(1, 2) && armed.wing_cell(3, 2) && !armed.wing_cell(2, 2) && !armed.wing_cell(1, 3), "a plane sheet takes a rocket pod and a hopper under its wings, a flare dispenser and an ejection seat ([jointext(armed.problems(), " ")])")
+	naval_check(armed.weight() == bare_plane.weight() && armed.costs()["steel"] == bare_plane.costs()["steel"] + 8 + 10 + 4 + 12, "they cost their hand recipes and weigh nothing on a section ([armed.weight()], [armed.costs()["steel"]])")
+	naval_check(("missiles" in armed_nodes) && ("crop_breeding" in armed_nodes) && ("aviation_rocketry" in armed_nodes) && !vehicle_sheet_nodes(bare_plane).len, "each waits for the research of its hand recipe ([jointext(armed_nodes, " ")])")
+	var/datum/vehicle_draught/misfit = vehicle_draught_from_rows("misfit plane", "plane", "gasoline", 3000, list("aWE a.. aWT", "a.. a.D a..", "a.R a.. a..", "aW. a.. aW."))
+	naval_check(length(misfit.problems()) && findtext(jointext(misfit.problems(), " "), "not under a wing"), "a store off the wings is refused ([jointext(misfit.problems(), " ")])")
+	var/datum/vehicle_draught/armed_car = vehicle_draught_from_rows("armed car", "car", "gasoline", 2000, list("sWE sWT", "s.D s.R", "sW. sW."))
+	naval_check(length(armed_car.problems()) && findtext(jointext(armed_car.problems(), " "), "Only a plane"), "a car cannot carry one ([jointext(armed_car.problems(), " ")])")
+	var/obj/structure/vehicleparts/axis/aircraft/AA = G.build_sheet_vehicle(armed)
+	naval_check(istype(AA) && AA.components.len, "the hangar assembles the armed plane ([AA])")
+	if (istype(AA))
+		var/pods = 0
+		var/hoppers = 0
+		var/obj/item/ejection_seat/under_pilot = null
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/F in AA.frames())
+			for (var/obj/item/aircraft_rocket_pod/pod in F.hung_stores())
+				pods += (F.is_hardpoint() && !pod.rockets) ? 1 : 0
+			for (var/obj/item/crop_duster_hopper/hopper in F.hung_stores())
+				hoppers += F.is_hardpoint() ? 1 : 0
+			if (istype(F, /obj/structure/vehicleparts/frame/car/aircraft/cockpit))
+				under_pilot = locate() in F
+		naval_check(pods == 1 && hoppers == 1 && AA.crop_hoppers().len == 1, "with an empty rocket pod under one wing and a hopper under the other ([pods], [hoppers])")
+		naval_check(AA.flare_dispenser() && under_pilot, "a flare dispenser inside her and the ejection seat under the pilot")
+		var/datum/vehicle_draught/armed_back = vehicle_draught_survey(AA)
+		naval_check(istype(armed_back) && armed_back.count_parts("R") == 1 && armed_back.count_parts("P") == 1 && armed_back.count_parts("F") == 1, "and her lines draw back with her stores ([istext(armed_back) ? armed_back : "drawn"])")
+	works_clear_bay(G, 7)
+
 	// A twin longer than the hangar's own: 5 wide and 5 long.
 	works_fill(G)
 	var/datum/vehicle_draught/twin = examples[5]

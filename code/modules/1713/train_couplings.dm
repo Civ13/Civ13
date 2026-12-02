@@ -31,6 +31,7 @@
 	update_couplers()
 
 /obj/structure/trains/Destroy()
+	LAZYREMOVE(train_edge_rolling_stock, src)
 	clear_couplers()
 	unharness()
 	return ..()

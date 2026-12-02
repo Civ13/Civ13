@@ -145,10 +145,8 @@
 					coffee_brew_notice(I.reagents, src, I.reagents.brew_coffee())
 					pine_tea_brew_notice(I.reagents, src, I.reagents.brew_pine_tea()) // pine_tea.dm
 					syrup_boil_notice(I.reagents, src, I.reagents.boil_syrups()) // syrups.dm
-					if (I.reagents.get_reagent_amount("sodiumchloride")>0 && I.reagents.get_reagent_amount("water")>0)
-						var/obj/item/weapon/reagent_containers/food/condiment/saltpile/empty/NSP = new /obj/item/weapon/reagent_containers/food/condiment/saltpile/empty(get_turf(src))
-						NSP.reagents.add_reagent("sodiumchloride",I.reagents.get_reagent_amount("sodiumchloride"))
-						I.reagents.del_reagent("sodiumchloride")
+					if (I.reagents.get_reagent_amount("sodiumchloride") > 0 && I.reagents.get_reagent_amount("water") > 0)
+						recover_brine_salt(I.reagents)
 						I.reagents.del_reagent("water")
 					if (I.reagents.get_reagent_amount("ash") > 0)
 						var/ash_amnt = I.reagents.get_reagent_amount("ash")
@@ -162,6 +160,23 @@
 				visible_message("<span class = 'warning'>\The [src] burns out.</span>")
 				new/obj/item/stack/ore/charcoal(loc)
 				qdel(src)
+
+/// Moves dissolved salt from brine into as many floor piles as it needs.
+/obj/structure/oven/proc/recover_brine_salt(datum/reagents/brine)
+	var/turf/site = get_turf(src)
+	var/salt = brine.get_reagent_amount("sodiumchloride")
+	while (salt > 0)
+		var/obj/item/weapon/reagent_containers/food/condiment/saltpile/empty/pile = new(site)
+		var/portion = min(salt, pile.reagents.get_free_space())
+		// Divide the last two piles when a full pile would leave a trace the holder prunes.
+		if (salt > portion && salt - portion < MINIMUM_CHEMICAL_VOLUME)
+			portion = salt / 2
+		pile.reagents.add_reagent("sodiumchloride", portion)
+		var/recovered = pile.reagents.get_reagent_amount("sodiumchloride")
+		if (!recovered || !brine.remove_reagent("sodiumchloride", recovered, TRUE))
+			qdel(pile)
+			return
+		salt = brine.get_reagent_amount("sodiumchloride")
 
 /obj/structure/oven/process()
 	for (var/obj/item/I in contents)

@@ -5,6 +5,8 @@ Code: `code/modules/1713/glass_stone_machines.dm` (on the workshop machine base 
 `tests/sprites/create_glass_stone.py` (edit the script, not the DMI).
 Tests: `python3 tests/glass_stone_machines/test_contract.py`. The offline native
 boundary probe is `python3 tests/glass_stone_machines/bench_probe.py --byond-bin <pinned-bin>`.
+The mason's saw yield probe runs with
+`python3 tests/ecology_spawning/run_linux.py . tests/glass_stone_machines/saw_probe.dm 300`.
 
 | Station | Built from | Research node | Use |
 | --- | --- | --- | --- |

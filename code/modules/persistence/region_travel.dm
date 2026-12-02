@@ -242,10 +242,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/carried_traits = region_travel_traits(traits)
 	if(carried_traits.len)
 		P["traits"] = carried_traits
-	if(study_field_lock > world.realtime)
-		P["study_field_lock"] = study_field_lock
-	if(trade_lock > world.realtime)
-		P["trade_lock"] = trade_lock
+	region_travel_pack_deadline(P, "study_field_lock", study_field_lock)
+	region_travel_pack_deadline(P, "trade_lock", trade_lock)
 	if(study_interest in scholar_disciplines)
 		P["study_interest"] = study_interest
 	// Former names and the wait for the next change travel too (name_change.dm).
@@ -253,8 +251,7 @@ var/global/list/region_travel_carry_types = list(
 		P["former_names"] = former_names.Copy()
 	if(name_history_valid(name_history) && name_history.len)
 		P["name_history"] = name_history.Copy()
-	if(name_change_lock > world.realtime)
-		P["name_change_lock"] = name_change_lock
+	region_travel_pack_deadline(P, "name_change_lock", name_change_lock)
 	// People and languages travel whole (region_travel_tongues.dm).
 	var/list/tongues = region_travel_tongues()
 	if(tongues)
@@ -316,7 +313,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -328,6 +325,26 @@ var/global/list/region_travel_carry_types = list(
 		else if(key in list("flight", "pilot", "plane", "airship", "airship_flight", "airship_seat"))
 			P[key] = extra[key]
 	return json_encode(P)
+
+// Older peers read the numeric deadline. Include its full decimal representation
+// when BYOND's six significant JSON digits would move it by minutes.
+/proc/region_travel_pack_deadline(list/P, field, deadline)
+	if(deadline > world.realtime)
+		P[field] = deadline
+		if(!region_travel_generic_exact_num(deadline))
+			P["[field]_exact"] = num2text(deadline, 20)
+
+/proc/region_travel_unpack_deadline(list/P, field)
+	if((field in P) && !isnum(P[field])) return FALSE
+	var/exact_field = "[field]_exact"
+	if(!(exact_field in P)) return TRUE
+	var/encoded = P[exact_field]
+	if(!isnum(P[field]) || !istext(encoded) || length(encoded) > 40) return FALSE
+	var/deadline = text2num(encoded)
+	if(!isnum(deadline) || deadline <= 0 || num2text(deadline, 20) != encoded) return FALSE
+	if(json_encode(deadline) != json_encode(P[field])) return FALSE
+	P[field] = deadline
+	return TRUE
 
 // Returns the decoded payload, or null when any field is out of bounds.
 /proc/region_travel_decode(payload)
@@ -370,14 +387,13 @@ var/global/list/region_travel_carry_types = list(
 		P["faith"] = region_travel_faith_clean(P["faith"])
 	if("divine" in P)
 		P["divine"] = region_travel_divine_clean(P["divine"])
-	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
-	if(("trade_lock" in P) && !isnum(P["trade_lock"])) return null
+	for(var/field in list("study_field_lock", "trade_lock", "name_change_lock"))
+		if(!region_travel_unpack_deadline(P, field)) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
 	for(var/field in list("former_names", "name_history"))
 		if((field in P) && !name_history_valid(P[field])) return null
-	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
 	var/owner = P["owner"]
-	if(!persistence_owner_valid(owner) || length(owner) > 32) return null
+	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
 	if(!(P["gender"] in list(MALE, FEMALE, PLURAL, NEUTER))) return null
 	if(!isnum(P["age"]) || P["age"] < 1 || P["age"] > 200) return null
@@ -581,8 +597,10 @@ var/global/list/region_travel_carry_types = list(
 		if(!P)
 			message_admins("Region travel: an unreadable departure could not be replayed.")
 			continue
+		var/replayed_body = FALSE
 		for(var/mob/living/human/H in human_mob_list.Copy())
 			if(H.persistence_owner_ckey != P["owner"] || QDELETED(H)) continue
+			replayed_body = TRUE
 			log_game("Region travel: replayed [P["owner"]]'s departure; [H.real_name] leaves again.")
 			if(H.client)
 				var/client/C = H.client
@@ -609,6 +627,11 @@ var/global/list/region_travel_carry_types = list(
 			region_edge_replayed(H, P)
 			train_edge_replayed(H, P)
 			qdel(H)
+		// A checkpoint can hold the identified bicycle or handcart from before its traveller joined.
+		if(!replayed_body && islist(P["bike"]))
+			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
+		if(!replayed_body && islist(P["cart"]))
+			region_edge_cart_replayed(null, P["cart"], P["cart_id"], P["cart_cargo_ids"])
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)

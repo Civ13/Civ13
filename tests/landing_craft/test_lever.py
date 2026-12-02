@@ -16,7 +16,7 @@ LEVER = 'code/modules/1713/transporter/lever.dm'
 DECLARATION = '/obj/structure/transport_lever/attack_hand'
 FIELDS = ('next_activation', 'trip_id', 'position', 'icon_state', 'none_state', 'pushed_state',
           'depart_sound', 'cancel_save_transfer', 'gcDestroyed', 'gc_destroyed', 'persistence_set_z',
-          'visible_message', 'z')
+          'visible_message', 'set_ramps_blocked', 'z')
 
 
 def qualify(body):
@@ -37,6 +37,19 @@ class Thing(SimpleNamespace):
         return True
 
 
+class Ramp(SimpleNamespace):
+    def __init__(self, z, blocked=False, other_blocker=False):
+        super().__init__(z=z, opacity=blocked, density=blocked, other_blocker=other_blocker,
+                         has_opaque_atom=blocked or other_blocker, updates=[])
+        self.neighbours = [SimpleNamespace(reconsider_lights=lambda: self.updates.append(('nearby light',)))]
+
+    def recalc_atom_opacity(self):
+        self.has_opaque_atom = self.opacity or self.other_blocker
+
+    def reconsider_lights(self):
+        self.updates.append(('light', self.has_opaque_atom))
+
+
 class Lever(Thing):
     pass
 
@@ -53,13 +66,28 @@ def lever_at(now, next_activation=-1, position='docked'):
 def run(lever, now, nearby=(), fire=lambda delay, lever: False, text=None):
     env = {'world': SimpleNamespace(time=now), 'LEVER_TYPE': 'lever', 'SECONDS': 10}
     env['persistence_save_active'] = lambda: False
-    env['typed_iter'] = lambda items, path: [i for i in items if path.startswith('/mob') == hasattr(i, 'mob')]
-    env['range'] = lambda dist, centre: list(nearby) + [lever]
+    def typed_nearby(items, path):
+        if path == '/turf':
+            return items
+        if path == '/turf/floor/plating/concrete':
+            return [item for item in items if isinstance(item, Ramp)]
+        if path.startswith('/mob'):
+            return [item for item in items if hasattr(item, 'mob')]
+        return [item for item in items if isinstance(item, Thing) and not hasattr(item, 'mob')]
+
+    env['typed_iter'] = typed_nearby
+    env['range'] = lambda dist, centre: [item for item in (*nearby, lever) if item.z == centre.z]
+    env['orange'] = lambda dist, centre: centre.neighbours
+    env['los_invalidate'] = lambda ramp, possible_opacity: ramp.updates.append(
+        ('los', possible_opacity, ramp.has_opaque_atom))
     env['istype'] = lambda obj, kind: getattr(obj, 'kind', None) == kind
     env['get_turf'] = lambda obj: None
     env['get_dist'] = lambda a, b: 0
     env['deferred'] = lambda delay: fire(delay, lever)
-    source = DECLARATION + '(var/mob/user as mob)\n' + qualify(extract(text or read(LEVER), DECLARATION))
+    full_source = text or read(LEVER)
+    ramp_helper = '/obj/structure/transport_lever/proc/set_ramps_blocked'
+    lever.set_ramps_blocked = project(full_source, ramp_helper, 'src, blocked', env).__get__(lever)
+    source = DECLARATION + '(var/mob/user as mob)\n' + qualify(extract(full_source, DECLARATION))
     project(source, DECLARATION, 'src, user', env)(lever, None)
     return lever
 
@@ -81,6 +109,25 @@ class LandingCraftLever(unittest.TestCase):
         crate = Thing(z=2, anchored=False, kind='crate')
         lever = run(lever_at(500), 500, nearby=(sign, crate), fire=lambda delay, _: delay == 200)
         self.assertEqual((sign.z, crate.z, lever.z), (2, 1, 1))
+
+    def test_departure_and_arrival_refresh_ramp_lighting_and_visibility(self):
+        origin = Ramp(z=2)
+        destination = Ramp(z=1, blocked=True)
+        still_opaque = Ramp(z=1, blocked=True, other_blocker=True)
+        already_open = Ramp(z=1)
+        lever = run(lever_at(500), 500, nearby=(origin, destination, still_opaque, already_open),
+                    fire=lambda delay, _: delay in (5, 200))
+
+        self.assertEqual(lever.z, 1)
+        self.assertEqual((origin.opacity, origin.density, origin.has_opaque_atom), (True, True, True))
+        self.assertEqual(origin.updates, [('light', True), ('los', True, True)])
+        self.assertEqual((destination.opacity, destination.density, destination.has_opaque_atom),
+                         (False, False, False))
+        self.assertEqual(destination.updates, [('light', False), ('nearby light',), ('los', True, False)])
+        self.assertEqual((still_opaque.opacity, still_opaque.density, still_opaque.has_opaque_atom),
+                         (False, False, True))
+        self.assertEqual(still_opaque.updates, [('light', True), ('los', True, True)])
+        self.assertEqual(already_open.updates, [])
 
     def test_stale_return_is_ignored_after_a_newer_trip(self):
         crate = Thing(z=2, anchored=False, kind='crate')

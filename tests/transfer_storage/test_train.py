@@ -46,6 +46,23 @@ def install_fixture_lease(store):
 
 
 class TrainTests(unittest.TestCase):
+    def test_rider_and_solo_party_use_the_full_slot_owner_key(self):
+        from tools.transfer_storage.train_lease import lease_binding, lease_request
+        account = "abcdefghijklmnopqrstuvwxyz123456"
+        for owner in (account, "@2" + account, "@3" + account, "@4" + account):
+            with self.subTest(owner=owner):
+                m = manifest()
+                m["accounts"] = [owner]
+                m["party"] = "ckey:" + owner
+                m["entities"][0]["payload"] = json.dumps({"kind": "character", "owner": owner, "party": m["party"]})
+                self.assertEqual(validate(json.dumps(m))["accounts"], [owner])
+                self.assertEqual(lease_request(lease_binding(m))["accounts"], [owner])
+                m["accounts"] = [owner + "7"]
+                with self.assertRaisesRegex(ValueError, "accounts"):
+                    validate(json.dumps(m))
+                with self.assertRaisesRegex(ValueError, "accounts"):
+                    lease_request(lease_binding(m))
+
     def test_local_body_budget_is_not_remote_transport_budget(self):
         m = manifest()
         m['entities'][0]['payload'] = json.dumps({'kind': 'character', 'owner': 'alice',

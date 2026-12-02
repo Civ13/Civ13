@@ -2,6 +2,9 @@
 // builds one data list per change; the window keeps typing drafts locally and
 // sends a file only when the player saves it.
 
+// Each open computer window retains its own latest form reply across shared machine refreshes.
+/datum/nanoui/var/tmp/list/computer_draft_reply
+
 /obj/structure/modular_computer/ui_actions(ui_key)
 	return list("power", "open_program", "home", "new_file", "open_file", "close_file", "save_file",
 		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions()
@@ -16,7 +19,7 @@
 	var/shell = O ? O.shell : "cli"
 	var/width = shell == "desktop" ? 800 : (shell == "mobile" ? 380 : 640)
 	var/height = shell == "desktop" ? 600 : (shell == "mobile" ? 640 : 480)
-	open_tgui(user, ui_key, "computer.tmpl", name, width, height, ui_data(user), ui, force_open, ui_state())
+	open_tgui(user, ui_key, "computer.tmpl", name, width, height, ui_data(user, ui), ui, force_open, ui_state())
 
 // Battery left as a whole percentage, or null for a machine without one shown.
 /// Returns the battery charge percentage, or null when there is no battery.
@@ -57,7 +60,7 @@
 	return O && O.bundled ? O.bundled : list()
 
 /// Builds the interface data for user.
-/obj/structure/modular_computer/proc/ui_data(mob/user)
+/obj/structure/modular_computer/proc/ui_data(mob/user, datum/nanoui/ui = null)
 	var/datum/computer_os/O = os()
 	var/list/caps = capabilities()
 	var/list/hardware = list()
@@ -89,6 +92,8 @@
 		"programs" = programs,
 		"active" = active_program,
 		"files" = active_program == "files" ? files_data() : null)
+	if (ui?.computer_draft_reply)
+		.["draft_reply"] = ui.computer_draft_reply
 	lan_ui_data(.)
 	// A phone shows its signal on every screen.
 	if (!.["lan"] && O && O.shell == "mobile" && network_card())
@@ -136,6 +141,9 @@
 		return TRUE
 	. = TRUE
 	status_line = computer_action(action, params, H, H.ckey)
+	var/draft_id = params?["draft_id"]
+	if (ui && istext(draft_id) && length(draft_id) && length(draft_id) <= 48)
+		ui.computer_draft_reply = list("id" = draft_id, "status" = status_line)
 	playsound(loc, pick('sound/machines/computer/key_1.ogg', 'sound/machines/computer/key_2.ogg', 'sound/machines/computer/key_3.ogg'), 10, TRUE)
 
 // Runs one window action on a working computer; returns the status line.

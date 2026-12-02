@@ -24,6 +24,21 @@
 		shapes = list("ball" = "ball", "cone" = "cone", "spiral" = "spiral", "tiers" = "tiered", "bird" = "bird")
 	return shapes
 
+/// Returns what the clipped topiary shape looks like, for the shape picker.
+/proc/topiary_shape_desc(shape)
+	switch (shape)
+		if ("ball")
+			return "A round, even ball of leaves."
+		if ("cone")
+			return "A tall cone that narrows to a point."
+		if ("spiral")
+			return "A spiral that winds up around the stem."
+		if ("tiers")
+			return "Three stacked tiers, widest at the base."
+		if ("bird")
+			return "A bird perched on a clipped base."
+	return ""
+
 // flower -> list(seed path, colour name -> hex)
 /// Returns the table of flower bed species with their seed types and colours.
 /proc/flower_bed_species()
@@ -144,11 +159,14 @@
 	if (!is_tool(W, TOOL_KNIFE))
 		return ..()
 	var/list/names = list()
+	var/list/rows = list()
+	var/kept = kept_shape()
 	for (var/key in topiary_shape_table())
-		names[topiary_shape_table()[key]] = key
-	var/default = kept_shape() ? topiary_shape_table()[shape] : names[1]
-	var/pick = WWinput(user, "Clip the hedge into which shape?", "Topiary", default, names + "Cancel")
-	if (!(pick in names) || !Adjacent(user))
+		var/shape_name = topiary_shape_table()[key]
+		names[shape_name] = key
+		rows += list(picker_option(shape_name, topiary_shape_desc(key), list(icon, "topiary_[key]"), list("About [TOPIARY_CLIP_TIME / 10] s", "Keeps for [TOPIARY_REGROW_DAYS] days") + (kept == key ? list("Its shape now") : list())))
+	var/pick = pick_option(user, "Clip the hedge into which shape? It grows shaggy again unless it is clipped once more.", "Topiary", rows, kept ? topiary_shape_table()[kept] : null)
+	if (!(pick in names) || QDELETED(src) || !Adjacent(user) || W.loc != user)
 		return
 	user.visible_message(SPAN_NOTICE("[user] starts clipping \the [src]."), SPAN_NOTICE("You start clipping \the [src]."))
 	if (!do_after(user, TOPIARY_CLIP_TIME, src) || QDELETED(src) || W.loc != user)
@@ -268,7 +286,13 @@
 		to_chat(user, SPAN_WARNING("Only roses, sunflowers, chamomile and dandelions grow in a flower bed."))
 		return FALSE
 	var/list/colours = species[kind][2]
-	var/pick = colours.len == 1 ? colours[1] : WWinput(user, "Which colour of [kind] should bloom?", "Flower bed", colours[1], colours + "Cancel")
+	var/pick = colours[1]
+	if (colours.len > 1)
+		var/list/rows = list()
+		for (var/colour in colours)
+			var/list/bloom_picture = list(list(icon, "flowerbed_soil", null), list(icon, "flowerbed_leaves", null), list(icon, "flowerbed_bloom", colours[colour]))
+			rows += list(picker_option(colour, "A bed of [colour] [kind]s.", picker_layers(bloom_picture), list("1 seed", "Water every [FLOWER_BED_DRY_DAYS] days"), null, null, list(colours[colour])))
+		pick = pick_option(user, "Which colour of [kind] should bloom?", "Flower bed", rows)
 	if (!(pick in colours) || QDELETED(S) || S.loc != user || flower || !S.use(1))
 		return FALSE
 	flower = kind

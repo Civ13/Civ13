@@ -20,7 +20,7 @@
 #define SUB_SHEET_WATCH 2
 #define SUB_SHEET_FULL_CREW 6
 // The diesel the pen fits (sub_draught/layout()).
-#define SUB_SHEET_DIESEL /obj/structure/engine/internal/diesel/premade/chiha
+#define SUB_SHEET_DIESEL /obj/structure/engine/internal/diesel/premade/submarine
 #define SUB_SHEET_TANK /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank
 
 /// Returns the tenths of a second a tile takes in the boat's top gear.
@@ -83,9 +83,9 @@
 	. += list(list("Air", "[sub_figure_air_time(air_seconds(SUB_SHEET_WATCH))] for [SUB_SHEET_WATCH] aboard, [sub_figure_air_time(air_seconds(SUB_SHEET_FULL_CREW))] for [SUB_SHEET_FULL_CREW]", "Submerged with a sound hull, until the air cannot be breathed. Each air bank adds to it; leaks and blowing the lock-out chamber cost air. Empty, the bank fills in [vehicle_figure_time(submarine_air_recharge_seconds(air_units()))] on the surface."))
 	var/cc = pen_diesel_cc()
 	. += list(list("Fuel tank", "[fuel_capacity()] units", "Of diesel, in her stern. Built tanks leave empty."))
-	. += list(list("Diesel runs", "[vehicle_figure_time(run_seconds(cc))] on a [cc]cc diesel", "It burns [round(diesel_burn(cc) * 60, 0.1)] units a minute while it runs, surfaced or submerged. Any diesel drives her as fast: a 1000cc one runs [vehicle_figure_time(run_seconds(1000))] on the same tank."))
+	. += list(list("Diesel runs", "[vehicle_figure_time(run_seconds(cc))] on a [cc]cc diesel", "It burns [round(diesel_burn(cc) * 60, 0.1)] units a minute while it runs, surfaced or submerged. The pen fits a slow-running marine diesel that sips its fuel."))
 	// Her diesel must run for her to make way, dived or not, so the tank and not the battery sets how far she goes.
-	. += list(list("Range", "[round(run_seconds(cc) * 10 / interval, 10)] tiles on a full tank", "At top speed with the pen's [cc]cc diesel running all the way; with a 1000cc one, [round(run_seconds(1000) * 10 / interval, 10)] tiles. Her diesel must run for her to make way, surfaced or submerged."))
+	. += list(list("Range", "[round(run_seconds(cc) * 10 / interval, 10)] tiles on a full tank", "At top speed with the pen's diesel running all the way. Her diesel must run for her to make way, surfaced or submerged."))
 	var/berths = fitting_count("B")
 	var/tubes = fitting_count("T")
 	. += list(list("Aboard", "[berths] berth\s, [fitting_count("L")] locker\s, [hatches()] hatch[hatches() == 1 ? "" : "es"]", "Berths and lockers for her crew, and the lock-out hatches they board and dive by."))

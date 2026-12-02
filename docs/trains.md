@@ -882,8 +882,9 @@ square, enough for a heavy locomotive or a four-tile car. The large one has
 - **Setting out.** A wrench on the unlaid pivot sets which way the bridge
   will lie; an empty hand lays it (`lay()`, 10 seconds). `lay_problem()`
   wants the whole pit on firm, dry, open floor with no track, sleepers,
-  trains or solid objects in it. Lines are then brought up to the edge of
-  the pit in line with the pivot, on any of its four sides.
+  trains or solid objects in it. The pit cannot overlap another laid turntable.
+  Lines are then brought up to the edge of the pit in line with the pivot,
+  on any of its four sides.
 - **The bridge** is `/obj/structure/rails/turntable`: rails to a train
   (`rail_canmove()` and `rail_target()` treat it as straight track), but not
   plain track, so it is never bent, joined to or prised up. A car kit is not

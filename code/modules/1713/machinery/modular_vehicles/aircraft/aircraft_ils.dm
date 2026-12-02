@@ -418,7 +418,8 @@ var/global/list/ils_stations
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_watch_tick()
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
 	air_approach_tick()
-	if (!ils_tuned_ref || !ils_coupled)
+	// The cockpit reading can clear a removed station before this watch runs.
+	if (!ils_coupled)
 		return
 	var/list/R = ils_reading()
 	if (!R || !R["signal"])

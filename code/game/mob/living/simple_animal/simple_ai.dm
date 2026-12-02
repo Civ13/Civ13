@@ -1,5 +1,13 @@
 // Simple AI logic for non-hostile behaviors (wandering, feeding, etc.)
 
+// A new timed flee replaces the previous one, even if both flee the same attacker.
+/mob/living/simple_animal/proc/schedule_native_flee_stop()
+	var/list/ticket = list()
+	npc_subtile_flee_ticket = ticket
+	spawn(50)
+		if (npc_subtile_stop_flee_ticket(ticket))
+			walk(src, 0)
+
 /mob/living/simple_animal/proc/handle_ai()
 
 	if (stat == DEAD || stat == UNCONSCIOUS)
@@ -96,8 +104,7 @@
 							npc_subtile_stop_flee_ticket(flee_ticket)
 				else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
 					walk_away_od(src, H, 7, 2)
-					spawn(50)
-						walk(src, 0)
+					schedule_native_flee_stop()
 				return "scared"
 
 		if ("wander")
