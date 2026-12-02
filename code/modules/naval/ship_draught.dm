@@ -83,7 +83,7 @@
 	"E" = list("name" = "steam engine", "path" = /obj/structure/engine/external/steam, "cost" = list("steel" = 15), "load" = 1, "drive" = "engine"),
 	"H" = list("name" = "wooden cannon", "path" = /obj/structure/cannon/hooped, "cost" = list("wood" = 12), "load" = 1.5, "turns" = TRUE, "fires" = TRUE),
 	"Z" = list("name" = "cannon", "path" = /obj/structure/cannon, "cost" = list("steel" = 35), "load" = 1.5, "turns" = TRUE, "fires" = TRUE),
-	"L" = list("name" = "torpedo tube", "path" = /obj/structure/torpedo_tube, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "fires" = TRUE),
+	"L" = list("name" = "torpedo tube", "path" = /obj/structure/torpedo_tube, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "fires" = TRUE, "node" = "naval_mines"),
 	"V" = list("name" = "steel window", "path" = /obj/structure/window_frame/metal, "cost" = list("steel" = 5), "load" = 0.1, "decks" = TRUE),
 	"I" = list("name" = "steel door", "path" = /obj/structure/simple_door/key_door/anyone/fire_door/steel, "cost" = list("steel" = 15), "load" = 0.5, "turns" = TRUE, "decks" = TRUE),
 	// A mast with a crow's nest at her masthead (hull_masts.dm).
@@ -110,10 +110,10 @@
 	// What makes a steel hull a submarine (hull_diving.dm, hull_sub_bay.dm),
 	// and a drum that lays subsea cable from her deck (subsea_cable_drum.dm).
 	// All four work from her main deck.
-	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5),
-	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE),
-	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1),
-	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE),
+	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5, "node" = "sealed_habitats"),
+	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
+	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
+	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
 	// Engines that burn liquid fuel from a barrel coupled to them
 	// (internal_combustion.dm), as the engine maker makes them: "engine" is
 	// their row in vehicle_draught_engines (steel per 1000 cc) and "cc" the
@@ -128,6 +128,30 @@
 	"EH" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "cost" = list("steel" = 86), "load" = 1, "drive" = "engine", "engine" = "hesselman", "cc" = 2000, "node" = "machined_tools"),
 	"EO" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "cost" = list("steel" = 66), "load" = 1, "drive" = "engine", "engine" = "hotbulb", "cc" = 2000, "node" = "machined_tools"),
 	"EU" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 146), "load" = 1, "drive" = "engine", "engine" = "turbine", "cc" = 2000, "node" = "machined_tools"),
+	// Fuel tanks for those engines (glass.dm): a tank drawn beside an engine
+	// is coupled to it when she is launched (ship_fittings.dm). "tank" marks
+	// them; a tank is an item, so crew step round or over it.
+	"FY" = list("name" = "small fuel tank (120u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, "cost" = list("steel" = 10), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FM" = list("name" = "medium fuel tank (180u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank, "cost" = list("steel" = 15), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FT" = list("name" = "large fuel tank (250u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank, "cost" = list("steel" = 20), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FX" = list("name" = "huge fuel tank (450u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank, "cost" = list("steel" = 36), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	// Deck gear a hull works afloat (hull_capstan.dm, plunder.dm,
+	// cmss13_marks.dm). "bolted" pieces are bolted to her deck as they are
+	// built, where a hand-built one wants a wrench first.
+	"CP" = list("name" = "capstan", "path" = /obj/structure/hull_capstan, "cost" = list("wood" = 10), "load" = 0.5),
+	"SX" = list("name" = "ship's strongbox", "path" = /obj/structure/closet/crate/sea_strongbox, "cost" = list("iron" = 8), "load" = 0.5, "decks" = TRUE),
+	"SL" = list("name" = "searchlight", "path" = /obj/structure/searchlight, "cost" = list("steel" = 6), "load" = 0.5, "turns" = TRUE, "node" = "utilities"),
+	// A warship's fittings (ship_turret.dm, hull_armour.dm, anti_submarine.dm,
+	// minesweeping.dm, degaussing.dm). The turret's shells come up from a
+	// shell rack on the deck below it.
+	"GT" = list("name" = "ship's gun turret", "path" = /obj/structure/cannon/modern/ship_turret, "cost" = list("steel" = 60), "load" = 1.5, "turns" = TRUE, "node" = "naval_mines"),
+	"SR" = list("name" = "shell rack", "path" = /obj/structure/shellrack, "cost" = list("wood" = 6), "load" = 0.1, "decks" = TRUE, "node" = "gunsmithing"),
+	"AP" = list("name" = "belt armour plate", "path" = /obj/structure/hull_armour, "cost" = list("steel" = 15), "load" = 1, "node" = "naval_mines"),
+	"DC" = list("name" = "depth charge rack", "path" = /obj/structure/depth_charge_rack, "cost" = list("steel" = 15), "load" = 0.5, "turns" = TRUE, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"HY" = list("name" = "hydrophone set", "path" = /obj/structure/hydrophone, "cost" = list("steel" = 12), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"SO" = list("name" = "Oropesa sweep", "path" = /obj/structure/mine_sweep/oropesa, "cost" = list("steel" = 8), "load" = 0.5, "bolted" = TRUE, "node" = "naval_mines"),
+	"SM" = list("name" = "magnetic sweep reel", "path" = /obj/structure/mine_sweep/magnetic, "cost" = list("steel" = 10), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"DG" = list("name" = "degaussing coil", "path" = /obj/structure/degaussing_coil, "cost" = list("steel" = 15), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
 )
 	return table
 
