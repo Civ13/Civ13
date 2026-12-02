@@ -23,7 +23,8 @@ PROCS = {
     'code/game/objects/items/weapons/cigs_lighters.dm': [
         '/obj/item/weapon/flame/match/process', '/obj/item/weapon/flame/match/process_interval'],
     'code/game/objects/items/devices/flashlight.dm': [
-        '/obj/item/flashlight/flare/process', '/obj/item/flashlight/flare/process_interval'],
+        '/obj/item/flashlight/flare/after_load', '/obj/item/flashlight/flare/process',
+        '/obj/item/flashlight/flare/process_interval'],
 }
 
 def run(byond, control, compile_only=False):
@@ -44,7 +45,7 @@ def run(byond, control, compile_only=False):
     elif control == 'legacy':
         source = source.replace('return process()', 'return process(configured_seconds)')
     elif control == 'fuel':
-        source = source.replace('fuel - configured_seconds / 2', 'fuel - 1')
+        source = source.replace('fuel - configured_seconds', 'fuel - 2')
     elif control == 'probability':
         source = source.replace('100 * (1 - (1 - percent / 100) ** (configured_seconds / 2))', 'percent')
     elif control == 'damage':
@@ -57,9 +58,11 @@ def run(byond, control, compile_only=False):
         (temp / sound).parent.mkdir(parents=True)
         shutil.copyfile(ROOT / sound, temp / sound)
         (temp / 'production.dm').write_text(source)
+        shutil.copyfile(ROOT / 'code/__defines/subsystem.dm', temp / 'subsystem_defines.dm')
         (temp / 'defines.dm').write_text((ROOT / 'code/processes/___defines.dm').read_text())
         (temp / 'fixture.dm').write_text((Path(__file__).parent / 'fixture.dm').read_text())
-        (temp / 'probe.dme').write_text('#include "defines.dm"\n#include "fixture.dm"\n#include "production.dm"\n')
+        (temp / 'probe.dme').write_text(
+            '#include "subsystem_defines.dm"\n#include "defines.dm"\n#include "fixture.dm"\n#include "production.dm"\n')
         windows = (byond / 'dm.exe').exists()
         compile_result = subprocess.run([str(byond / ('dm.exe' if windows else 'DreamMaker')), 'probe.dme'], cwd=temp, capture_output=True, text=True, timeout=60)
         print(compile_result.stdout)
