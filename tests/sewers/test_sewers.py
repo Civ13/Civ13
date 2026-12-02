@@ -45,7 +45,8 @@ class SewersSource(unittest.TestCase):
 
     def test_digging_and_recipe(self):
         tools = (ROOT / 'code/modules/1713/tools.dm').read_text(encoding='utf-8')
-        self.assertIn('"Drain Ditch", "Cesspit"', tools)
+        self.assertIn('picker_option("Drain Ditch", ', tools)
+        self.assertIn('picker_option("Cesspit", ', tools)
         self.assertIn('shovel_dig_sewer(user, TB, input == "Cesspit")', tools)
         recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
         self.assertIn('RECIPE: /material/stone/,stone drain,/obj/structure/sewer_piece/drain/stone,', recipes)

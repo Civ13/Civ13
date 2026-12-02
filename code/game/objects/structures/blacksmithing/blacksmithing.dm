@@ -81,17 +81,20 @@
 /// Forges a mold recipe in category using the mold ML for H.
 /obj/structure/anvil/proc/forge_mold_recipe(obj/item/weapon/clay/mold/ML, mob/user, mob/living/human/H, category, list/materials = null)
 	var/material = ML.current_material
-	var/list/newlist = list("Cancel")
+	// One picker row per piece: its picture, its metal cost and whether the mold holds enough.
+	var/list/newlist = list()
 	if (!materials || (material in materials))
 		for(var/i in anvil_recipes)
 			var/mat = anvil_mold_cost(anvil_recipes[i], material)
 			if (anvil_recipe_offered(anvil_recipes[i], category, mat, material, TRUE))
-				newlist += "[anvil_recipes[i][1]] - [mat] [material]" + crafting_recipe_manual_suffix(H, "[anvil_recipes[i][9]]")
-	if (newlist.len <= 1)
+				var/hint = crafting_recipe_manual_hint(H, "[anvil_recipes[i][9]]")
+				newlist += list(picker_option("[anvil_recipes[i][1]]", null, anvil_recipes[i][9], list("[mat] [material]"),
+					hint ? hint : (ML.capacity < mat ? "The mold holds [ML.capacity] [material]" : null)))
+	if (!newlist.len)
 		to_chat(user, "There is nothing that you can craft of this type.")
 		return
-	var/choice2 = WWinput(H, "What do you want to craft?", "Anvil", "Cancel", newlist)
-	if (choice2 == "Cancel")
+	var/choice2 = pick_option(H, "What do you want to craft from the [material] in \the [ML]?", "Anvil", newlist)
+	if (!choice2)
 		return
 	var/list/parsed_choice2 = splittext(choice2," - ")
 	var/list/row = anvil_recipes[parsed_choice2[1]]

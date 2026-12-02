@@ -71,5 +71,24 @@ class PickerContract(unittest.TestCase):
         self.assertIn('R.output ? R.output : plain_display', options)
 
 
+    def test_everyday_making_menus_use_the_picker(self):
+        for path, start, question in (
+                ('code/modules/1713/tools.dm', '/obj/item/weapon/material/shovel/attack_self(', '"What do you want to dig?", "Digging"'),
+                ('code/modules/1713/hay.dm', '/obj/item/stack/hay/attack_self(', '"What do you want to make from the hay?", "Hay"'),
+                ('code/modules/1713/primitive_woodworking.dm', '/obj/item/stack/material/wood_piece/attackby(', '"Whittle which tool?", "Whittling"'),
+                ('code/modules/1713/clay_lime_fire.dm', '/obj/structure/workshop_machine/brick_bench/attackby(', '"What do you want to mould?", "Brick mould bench"'),
+                ('code/game/objects/structures/blacksmithing/blacksmithing.dm', '/obj/structure/anvil/proc/forge_mold_recipe(', '"Anvil", newlist')):
+            text = (ROOT / path).read_text(errors='replace')
+            body = text[text.index(start):].split('\n/', 1)[0]
+            call = body[body.index('pick_option('):].split('\n', 1)[0]
+            self.assertIn(question, call, path)
+            self.assertNotIn('WWinput(', body[:body.index('pick_option(')].split('picker_option(')[-1], path)
+        # A row the player cannot afford or has not learned is shown with its reason.
+        bench = (ROOT / 'code/modules/1713/clay_lime_fire.dm').read_text()
+        self.assertIn('batch_refusal(I, choices[label])))', bench)
+        anvil = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithing.dm').read_text()
+        self.assertIn('hint ? hint : (ML.capacity < mat ? "The mold holds [ML.capacity] [material]" : null)', anvil)
+
+
 if __name__ == '__main__':
     unittest.main()

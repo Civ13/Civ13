@@ -235,8 +235,15 @@ var/global/list/brick_bench_batches = list(
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("You do not know how to mould anything on \the [src] yet."))
 		return
-	var/picked = WWinput(H, "What do you want to mould?", "Brick mould bench", choices[1], choices + "Cancel")
-	if (!picked || picked == "Cancel" || !(picked in choices))
+	var/list/options = list()
+	for (var/label in choices)
+		var/list/cost = brick_bench_batches[choices[label]]
+		var/list/details = list("[cost[1]] clay")
+		if (cost[2])
+			details += "[cost[2]] quicklime"
+		options += list(picker_option(label, "Moulds a batch of unfired [label]. Fire them in a kiln or oven to harden them.", choices[label], details, batch_refusal(I, choices[label])))
+	var/picked = pick_option(H, "What do you want to mould?", "Brick mould bench", options, choices[1])
+	if (!picked || !(picked in choices))
 		return
 	mould_bricks(H, I, choices[picked], picked)
 

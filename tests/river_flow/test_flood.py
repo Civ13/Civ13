@@ -481,7 +481,7 @@ class DugWellsTest(unittest.TestCase):
         self.assertNotIn('in world', wells)
         self.assertNotIn('/process()', wells)
         tools = (ROOT / 'code/modules/1713/tools.dm').read_text(encoding='utf-8')
-        self.assertIn('"Cesspit", "Well", "Cancel")', tools)
+        self.assertIn('picker_option("Well", ', tools)
         self.assertIn('shovel_dig_well(user, TB)', tools)
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
         self.assertIn('if (!well_build_site(get_turf(H)))', stack)
