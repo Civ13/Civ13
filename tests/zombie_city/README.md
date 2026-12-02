@@ -11,7 +11,8 @@ per seed and then runs `check.py` over the evidence; it is developer evidence,
 not CI. A seed passes only when its receipt passes and DreamDaemon exits
 with status zero. The runner preserves each original receipt in its seed
 directory. If a receipt is missing, `runs.json` records the failed seed and
-its exit status alongside the other seed results.
+its exit status alongside the other seed results. A daemon that exceeds its
+deadline also gets a failed row, and the runner continues to the next seed.
 
 ```text
 python3 -I -B tests/zombie_city/build_base.py --check
