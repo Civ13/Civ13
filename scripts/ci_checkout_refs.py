@@ -171,6 +171,7 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
 
 MAX_ATLAS_COMMITS = 2048
 INITIAL_ATLAS_DEPTH = 32
+INTERMEDIATE_ATLAS_DEPTH = 64
 ATLAS_FETCH_BUDGET_SECONDS = 90
 
 
@@ -245,11 +246,12 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
         if not fetch:
             raise
     # Most PRs can prove their ancestry close to the tips. Only an incomplete
-    # proof warrants the old full-depth attempt; invalid evidence still fails
-    # immediately. Both fetches use the same exact tips and time budget.
+    # proof warrants fetching more history. Try a modest deepening before the
+    # maximum depth. All fetches use the same exact tips and time budget.
     deadline = time.monotonic() + ATLAS_FETCH_BUDGET_SECONDS
     maximum_depth = MAX_ATLAS_COMMITS + 1
-    depths = (INITIAL_ATLAS_DEPTH, maximum_depth) if INITIAL_ATLAS_DEPTH < maximum_depth else (maximum_depth,)
+    depths = [depth for depth in (INITIAL_ATLAS_DEPTH, INTERMEDIATE_ATLAS_DEPTH) if depth < maximum_depth]
+    depths.append(maximum_depth)
     for depth in depths:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
