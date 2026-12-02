@@ -57,6 +57,14 @@ var/list/verb_metadata = list()
 	var/nomads = FALSE
 	var/tribes = FALSE
 	var/campaign = FALSE
+var/gateway_fixture = FALSE
+var/gateway_room_opens = 0
+/proc/region_gateway_room_here()
+	return gateway_fixture
+/proc/region_gateway_room_show(mob/new_player/player)
+	gateway_room_opens++
+	return TRUE
+
 // The practice-room region refuses joins; this fixture is an ordinary region.
 /proc/tutorial_region_refuse_join(mob/new_player/lobby)
 	return FALSE
@@ -213,6 +221,15 @@ var/list/verb_metadata = list()
 	expect("client_entry_not_entered", player.test_client.lobby_native_join_attempts == 0 && player.test_client.lobby_native_join_reason == "not_entered")
 	player.test_client.invoke_native_join()
 	expect("client_entry_forwards_own_lobby", player.test_client.lobby_native_join_attempts == 1 && player.test_client.lobby_native_join_reason == "forwarded" && player.dispatches == 1 && player.lobby_join_attempts == 1)
+	player = fresh_player()
+	gateway_fixture = TRUE
+	ticker.current_state = GAME_STATE_PREGAME
+	player.test_client.invoke_native_join()
+	expect("gateway_native_join_reopens_room_without_roles", gateway_room_opens == 1 && player.dispatches == 0 && player.prompts == 0)
+	expect("gateway_button_reopens_room_without_roles", player.handle_lobby_join(list("late_join" = 1)) && gateway_room_opens == 2 && player.dispatches == 0 && player.prompts == 0)
+	test_actor = null
+	expect("gateway_refuses_non_owner", !player.handle_lobby_join(list("late_join" = 1)) && gateway_room_opens == 2)
+	gateway_fixture = FALSE
 	player = fresh_player()
 	player.test_client.mob = new /mob
 	player.test_client.invoke_native_join()
