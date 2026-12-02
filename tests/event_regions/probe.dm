@@ -48,6 +48,64 @@ var/event_regions_probe_checks = 0
 	H.persistence_owner_ckey = account
 	return H
 
+/datum/event_link_probe_client
+	var/ckey = "linktest"
+	var/slot
+	var/mob/mob
+	var/delay_failure = FALSE
+	var/accept = FALSE
+
+/datum/event_link_probe_client/proc/owner_key()
+	return owner_key_for(ckey, slot)
+
+/datum/event_link_probe_client/proc/send_player(id, wake)
+	if(delay_failure)
+		delay_failure = FALSE
+		sleep(2)
+		return FALSE
+	return accept
+
+/proc/event_regions_probe_failed_links()
+	var/datum/event_link_probe_client/C = new
+	var/list/bodies = list()
+	var/list/items = list()
+	for(var/slot in 1 to 2)
+		var/mob/living/human/H = event_regions_probe_actor(10, slot + 5, owner_key_for(C.ckey, slot))
+		bodies += H
+		items += new /obj/item/weapon/hammer(H)
+	for(var/slot in 1 to 2)
+		C.slot = slot
+		var/mob/living/human/H = bodies[slot]
+		var/mob/living/human/other = bodies[3 - slot]
+		var/obj/item/weapon/hammer/item = items[slot]
+		C.mob = H
+		var/turf/spot = get_turf(H)
+		var/obj/structure/event_stash/other_stash = event_stash_character(other, other.persistence_owner_ckey, "fair")
+		for(var/attempt in 1 to 2)
+			var/obj/structure/event_stash/S = event_stash_character(H, C.owner_key(), "fair")
+			event_regions_probe_assert(S && S.body() == H, "slot_[slot]_attempt_[attempt]_stashed")
+			probe_event_link(C, "fair")
+			event_regions_probe_assert(H.loc == spot && QDELETED(S) && !event_stash_of(C.owner_key()), "slot_[slot]_attempt_[attempt]_returned")
+			var/list/owned = map_storage.local_character_bodies(C.owner_key())
+			var/list/hammers = list()
+			for(var/obj/item/weapon/hammer/I in H) hammers += I
+			event_regions_probe_assert(owned.len == 1 && owned[1] == H && hammers.len == 1 && hammers[1] == item, "slot_[slot]_attempt_[attempt]_same_body_and_item")
+			event_regions_probe_assert(other_stash.body() == other && other.loc == other_stash, "slot_[slot]_other_stash_untouched")
+		other_stash.release()
+
+	// A slow refusal from the old stash may arrive after a successful retry.
+	var/mob/living/human/retrying = C.mob
+	var/obj/structure/event_stash/old = event_stash_character(retrying, C.owner_key(), "fair")
+	C.delay_failure = TRUE
+	probe_event_link(C, "fair")
+	old.release()
+	var/obj/structure/event_stash/replacement = event_stash_character(retrying, C.owner_key(), "fair")
+	C.accept = TRUE
+	probe_event_link(C, "fair")
+	sleep(3)
+	event_regions_probe_assert(event_stash_of(C.owner_key()) == replacement && retrying.loc == replacement, "late_failure_preserves_successful_retry")
+	replacement.release()
+
 /proc/event_regions_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -124,6 +182,8 @@ var/event_regions_probe_checks = 0
 	S = event_stash_character(H, "alice", "fair", "spot")
 	qdel(S)
 	event_regions_probe_assert(H.loc == locate(8, 8, 1) && !QDELETED(H) && isnull(event_stash_of("alice")), "destroyed_stash_releases")
+
+	event_regions_probe_failed_links()
 
 	// Outside a region group nothing answers the loopback messages.
 	var/datum/world_topic/event_return/answer = new

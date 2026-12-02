@@ -32,6 +32,19 @@ def isolate(stage):
     if text.count(marker) != 1:
         raise RuntimeError('Startup isolation anchor drift: globals.dm')
     globals_dm.write_text(text.replace(marker, marker + '\treturn\n', 1), encoding='utf-8')
+    # Exercise the same link code with a headless client and a controlled relay result.
+    event = stage / 'code/modules/persistence/region_event.dm'
+    source = event.read_text(encoding='utf-8')
+    declaration = '/proc/region_event_link(client/C, id)'
+    transport = 'shard_group.send_player(C, id, TRUE)'
+    start = source.index(declaration + '\n')
+    end = source.index('\n//', start)
+    link = source[start:end]
+    if link.count(transport) != 1:
+        raise RuntimeError('Event link transport boundary changed')
+    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id)')
+    link = link.replace(transport, 'C.send_player(id, TRUE)')
+    event.write_text(source[:end] + '\n' + link + source[end:], encoding='utf-8')
     dme = stage / 'civ13.dme'
     lines = [line for line in dme.read_text(encoding='utf-8').splitlines()
              if not re.match(r'#include "maps[\\/].*\.dmm"', line)]

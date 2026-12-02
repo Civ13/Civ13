@@ -307,10 +307,11 @@ var/global/list/event_stash_registry = list()
 /proc/region_event_link(client/C, id)
 	set waitfor = FALSE
 	var/ckey = C.ckey
+	// Keep this slot's stash across the relay wait. A retry can create another.
+	var/obj/structure/event_stash/S = event_stash_of(C.owner_key())
 	if(shard_group.send_player(C, id, TRUE)) return
 	if(region_event_world()) return
-	var/obj/structure/event_stash/S = event_stash_of(ckey)
-	if(S && C && S.body() && C.mob == S.body())
+	if(!QDELETED(S) && C && C.mob && C.mob == S.body())
 		S.release(EVENT_RETURN_SPOT)
 		to_chat(C, SPAN_WARNING("The way to the event is closed, so you stay here."))
 		message_admins("Event: [ckey] could not be linked to [id]; their character stays here.")
