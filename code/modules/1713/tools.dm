@@ -469,9 +469,16 @@
 	var/turf/floor/TB = get_turf(user)
 	if (istype(TB, /turf/floor/beach/water))
 		return
-	var/display = list("Tunnel", "Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well", "Cancel")
-	var/input =  WWinput(user, "What do you want to dig?", "Digging", "Cancel", display)
-	if (input == "Cancel")
+	var/list/display = list(
+		picker_option("Tunnel", "A shaft to the level below. Underground with open ground above, it digs up instead.", /obj/structure/multiz/ladder/ww2/tunneltop/pit),
+		picker_option("Grave", "An open grave to bury the dead in.", /obj/structure/religious/grave),
+		picker_option("Irrigation Channel", "A channel that carries water past your crops once it connects to water. Needs Irrigation research.", list('icons/turf/trench.dmi', "irrigation0")),
+		picker_option("Pit Latrine", null, /obj/structure/toilet/pit_latrine),
+		picker_option("Drain Ditch", null, /obj/structure/sewer_piece/drain/ditch),
+		picker_option("Cesspit", null, /obj/structure/sewer_piece/cesspit),
+		picker_option("Well", "A shaft dug down to groundwater. Keep digging it deeper until it strikes water.", /obj/structure/sink/well))
+	var/input = pick_option(user, "What do you want to dig?", "Digging", display)
+	if (!input)
 		return
 	else if (input == "Tunnel")
 		if (dug_underground_tunnel(user))
