@@ -782,7 +782,7 @@ Click the tiller to sail:
 A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submarine, a vehicle, a plane, an airship, a train, a railway, a house and more. With a ship drawn on it, it is her **ship sheet**: every tile of her hull, the floor it has, what stands on it and where she has deck above, drawn with her bow to the top of the sheet.
 
 - **Designing one:** craft a blank **design sheet** (1 wood, paper & printing, with Papermaking). Hold it with a pen, pencil or pigment in your other hand, use it and choose **Draw on the sheet**. A drawing window opens with the sheet as a parchment grid, bow to the top, with port and starboard marked on its edges:
-    - pick what to draw from the pictures on the right. Under **Hull**: **plank floor**, **steel floor**, **deck above** and **erase**. Under the other headings, the fittings: tiller or steering oar, ship mast, mast with a crow's nest, rowing bench, killick, iron anchor, hand bilge pump, steam bilge pump, sump pump, wood crate, bed, wooden cannon, cannon, torpedo tube, plank wall, door, window, steel window, steel door, gangway, wooden gun port, steel gun port, lifeboat davits, cargo hatch, bowsprit and figurehead. Under **Engines**: the steam engine and the engines the [engine maker](Guide_to_Crafting.md#engines) makes (see [Engines on a design sheet](#engines-on-a-design-sheet)). A fitting needs a floor under it. Picking anything, or pointing at it in the palette, shows under the sheet what it is, what it is for and how to use it;
+    - pick what to draw from the pictures on the right. Under **Hull**: **plank floor**, **steel floor**, **deck above** and **erase**. Under the other headings, the fittings: tiller or steering oar, ship mast, mast with a crow's nest, rowing bench, killick, iron anchor, capstan, hand bilge pump, steam bilge pump, sump pump, wood crate, ship's strongbox, bed, searchlight, wooden cannon, cannon, ship's gun turret, shell rack, torpedo tube, belt armour plate, plank wall, door, window, steel window, steel door, gangway, wooden gun port, steel gun port, lifeboat davits, cargo hatch, bowsprit and figurehead. Under **Engines**: the steam engine and the engines the [engine maker](Guide_to_Crafting.md#engines) makes (see [Engines on a design sheet](#engines-on-a-design-sheet)). Under **Fuel tanks**: the four [fuel tanks](#fuel-tanks-and-warship-fittings-on-a-design-sheet). Under **Mines and submarines**: depth charge rack, hydrophone set, Oropesa sweep, magnetic sweep reel and degaussing coil. A fitting needs a floor under it. Picking anything, or pointing at it in the palette, shows under the sheet what it is, what it is for and how to use it;
     - click or drag on the sheet to draw. The tile under the pointer shows what a click will lay, and the line under the sheet names what is already there. **Right-click** takes a fitting off a tile, or the deck above when that tool is picked;
     - **gunwales** are drawn for you: a boat or ship of more than 12 tiles gets one along every open edge, shown as a gold rim inside her outline and counted under **Sides** in her figures. A wall, door or window on an edge tile closes it instead. A **gangway** or **gun port** goes on an edge tile facing out over the side, and closes that side. **Lifeboat davits** also stand on an edge tile facing out. A **cargo hatch** goes on her main deck over a tile of her hold;
     - benches, doors, guns, gangways, gun ports, davits and figureheads take a **facing**: use the arrows, or press **R** to turn the piece. A gold arrow on the sheet shows which way each one faces;
@@ -792,7 +792,7 @@ A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submar
     - **Start from** loads a ready-made rowing galley, sloop or steel cutter to change as you like;
     - **Decks:** the **Deck** buttons above the sheet switch between her **hold**, her **main deck**, her **deck above** and her **second deck above**. A hold tile goes under a tile of her hull, a deck-above tile over one, and a second-deck tile over a tile of the deck above. The other decks show faintly so you can line them up. Walls, doors, windows, crates, beds, pumps, **deck pillars** and **ladders** can stand on any deck; masts, helms, benches, anchors, guns and engines stand only on her main deck. A **deck pillar** (2 wood) holds up the deck above it for 3 tiles around, and a plank wall holds up only the tiles beside it. A **ladder** climbs from the deck it stands on to a clear tile of the deck above;
     - **Checks** updates as you draw. Each line is marked **Fix**, **Warning** or **Note**. A **Fix** stops her being built: she needs exactly one tiller or steering oar, every tile must touch another, a gangway, gun port or pair of davits must face out over the side, a cargo hatch must stand over her hold, and she must stay within the most tiles a hull may have. A **Warning** still lets her be built but tells you what will not work well afloat: no masts, benches or engine, no bilge pump on a boat or ship, no anchor or anchors too small to hold every tile, too little ballast for her masts, a bowsprit with her deck ahead of it, a gun pointing across her own deck or with no open deck behind it, or a fitting walled in where the crew cannot reach it. On her other decks, a ladder that leads nowhere, a hold with no ladder up out of it and deck above with nothing holding it up are each a **Fix**. A **Note** is advice. Point at a line to light up the tiles it is about, or click it to keep them lit;
-    - **Her figures** shows her size against the most tiles a hull may have, her decks, her sides, what she costs, and her speed under sail, at the oars and under her engines. Below that it lists what her sails, oars and engines push against her weight, her pace in tiles a minute, what her engines burn at slow, half and full ahead, and how long and how far a huge fuel tank on each engine takes her. A bigger engine burns more for the same pace, so draw no more engine than her speed needs. Point at a row for more;
+    - **Her figures** shows her size against the most tiles a hull may have, her decks, her sides, what she costs, and her speed under sail, at the oars and under her engines. Below that it lists what her sails, oars and engines push against her weight, her pace in tiles a minute, what her engines burn at slow, half and full ahead, and how long and how far her fuel takes her: on the smallest fuel tank drawn beside one of her engines, or on a huge tank for each engine when you have drawn none. A bigger engine burns more for the same pace, so draw no more engine than her speed needs. Point at a row for more;
     - **Save to the sheet** keeps the drawing, finished or not. **Unsaved changes** shows beside her name until you do.
 - **Copying a ship afloat:** hold a blank sheet of paper and click her tiller, then choose **Draw her lines**. Only her crew can draw her, and only while she is commissioned.
 - **Reading it:** examine the sheet, or use it in your hand. It tells you how many tiles she has and whether she is a small craft, a boat or a ship. It also lists the materials her floors and fittings cost to build by hand, and the speed she should make empty under sail on a reach and with every rowing bench manned. If her masts need more weight low in her, it tells you about how much ballast to carry.
@@ -824,8 +824,39 @@ The **Engines** group offers the steam engine and the engines the engine maker m
 - Engines from a later era are not shown in the designer, and a sheet that has one cannot be built.
 - The slipway won't lay out a sheet with an engine-maker engine unless you know **Machined Tools**.
 - The turbine pushes hardest, then the high efficiency and 4-stroke gasoline engines. The diesel is weaker than gasoline but burns less fuel.
-- Every engine but the steam engine needs a fuel barrel. Once she is launched, put a barrel beside the engine, connect it to the engine and fill it with a fuel that engine burns. Then start the engine.
+- Every engine but the steam engine needs a fuel tank. Draw one beside it on the sheet (see below), or once she is launched put a tank or barrel beside the engine and connect it by clicking the engine with it. Fill it with a fuel that engine burns, then start the engine.
 - Breaking up a ship gives you her engine-maker engines back whole.
+
+#### Fuel tanks and warship fittings on a design sheet
+
+**Fuel tanks.** Draw a tank on any of the eight tiles touching an engine, one tank for each engine. The slipway builds the tank and couples it to that engine as she is launched, so she leaves the ways ready to be fuelled. If two tanks touch an engine it takes the bigger; a tank that touches no engine is built loose. The Checks panel warns when an engine has been left without a tank.
+
+| Fuel tank | Holds | Steel |
+| --- | --- | --- |
+| Small | 120 units | 10 |
+| Medium | 180 units | 15 |
+| Large | 250 units | 20 |
+| Huge | 450 units | 36 |
+
+Fuel tanks need **Combustion Engine** research.
+
+**Deck gear and arms.** These cost what they cost to craft by hand, and the slipway won't lay out a sheet that has one unless you know its research:
+
+| Fitting | Cost | Research | Notes |
+| --- | --- | --- | --- |
+| Capstan | 10 wood | - | Hands standing beside it share the work of weighing her anchors. |
+| Ship's strongbox | 8 iron | - | Fit a lock to it afloat. May stand in her hold. |
+| Searchlight | 6 steel | Utilities | Turn it with R to face the way it should shine. |
+| Ship's gun turret | 60 steel | Naval Mines | Draw a shell rack in her hold on the tile right under it, or every shell is loaded by hand. |
+| Shell rack | 6 wood | Gunsmithing | Under a turret it is that turret's magazine. |
+| Belt armour plate | 15 steel | Naval Mines | Draw plates along the tiles at her sides. Each weighs a tile of hull. |
+| Depth charge rack | 15 steel | Magnetic Mines & Degaussing | Stand it at her edge, usually her stern, facing out over the water. |
+| Hydrophone set | 12 steel | Magnetic Mines & Degaussing | |
+| Oropesa sweep | 8 steel | Naval Mines | |
+| Magnetic sweep reel | 10 steel | Magnetic Mines & Degaussing | |
+| Degaussing coil | 15 steel | Magnetic Mines & Degaussing | |
+
+The depth charge rack, hydrophone, sweeps and coil come off the slipway already bolted to her deck. The torpedo tube needs **Naval Mines** research, and the ballast tank, diving station, submersible bay and cable drum need **Sealed Habitats**.
 
 #### Sharing plans as design codes
 
