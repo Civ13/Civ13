@@ -102,6 +102,44 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(why) && B.cores.len == 8 && B.deck_count() == 2 && !length(B.fault), "with the kits in a crate aboard she is built to plan: 8 modules on 2 decks ([why] [B.fault])")
 	naval_check(below && orbit_plane_owner(below) == SPACECRAFT_BERTHS && locate(/obj/structure/habitat_core/airlock) in locate(30, 30, below), "her lower deck is on a berth plane below the station, her airlock where the plan puts it")
 	naval_check(!(locate(/obj/item/habitat_kit) in crate), "every kit was used")
+
+	// ---- Her plan's figures against the ship herself (spacecraft_figures.dm) ----
+	var/datum/chart_token/her_token = helm.ship.token
+	var/datum/craft_drive/spacecraft/her_drive = locate() in helm.ship.drives
+	naval_check(F.hull_tiles() == helm.ship.mass() && F.hull_tiles() < 8 * 25, "her plan counts the tiles of hull her engine pushes, shared walls once ([F.hull_tiles()] against [helm.ship.mass()])")
+	helm.propellant = spacecraft_tank_units()
+	naval_check(her_token && her_drive && her_drive.fuel_capacity() == spacecraft_tank_units() && F.full_accel() == her_token.full_accel(), "and her tank and her engine's push ([F.full_accel()] against [her_token ? her_token.full_accel() : "no token"])")
+	// A full burn from rest to full speed and back, as a passage makes it.
+	var/steps = 0
+	while (her_token.speed() < her_token.max_speed && steps < 2000)
+		her_token.push_towards(0, her_token.max_speed, CHART_STEP_SECONDS)
+		steps++
+	var/up = steps
+	while (her_token.speed() > 0.0001 && steps < 4000)
+		her_token.push_towards(0, 0, CHART_STEP_SECONDS)
+		steps++
+	her_token.vx = 0
+	her_token.vy = 0
+	var/spent = spacecraft_tank_units() - helm.propellant
+	naval_check(abs(up * CHART_STEP_SECONDS - F.full_speed_seconds()) <= CHART_STEP_SECONDS, "she reaches full speed in the time her plan gives ([up * CHART_STEP_SECONDS] s against [F.full_speed_seconds()] s)")
+	naval_check(abs(spent - F.passage_burn()) <= spacecraft_step_burn(1) * 2, "and the passage burns what her plan says ([spent] against [F.passage_burn()] units)")
+	naval_check(round(F.passage_seconds(25)) == her_token.eta(her_token.x, her_token.y + 25) && F.passage_burn(25) < F.passage_burn() && F.passage_burn(5000) == F.passage_burn(), "a 25 square passage takes the time her helm estimates and less than a flat-out one ([round(F.passage_seconds(25))] s, [F.passage_burn(25)] units)")
+	helm.propellant = 3
+	helm.thrust_dir = NORTH
+	helm.thrust_left = 1
+	var/moved = helm.thrust_one()
+	naval_check(moved && helm.propellant == 3 - spacecraft_thruster_tile_burn() && F.thruster_tiles() == spacecraft_tank_units(), "a tile on her thrusters takes what her plan reckons on ([helm.propellant] left of 3)")
+	helm.thrust_dir = SOUTH
+	helm.thrust_left = 1
+	helm.thrust_one()
+	helm.propellant = 0
+	var/list/told = F.figure_lines()
+	naval_check(findtext(jointext(told, " "), "Hull: [F.hull_tiles()] tiles.") && findtext(F.summary_text(), "Thrusters: 120 tiles a tank"), "her summary lists her figures ([jointext(told, " ")])")
+	var/datum/spacecraft_plan/big = spacecraft_plan_from_decks("liner", list(list("QNQ", "Q.."), list("SNH", "S.."), list("QNA", "S..")))
+	var/datum/design_report/big_report = big.check_design()
+	naval_check(big.passage_burn() > spacecraft_tank_units() && findtext(jointext(big_report.texts(DESIGN_WARNING), " "), "plan her passages below full speed"), "a twelve-module liner is warned that full speed and a stop take more than her tank ([big.hull_tiles()] tiles, [big.passage_burn()] units)")
+	qdel(big_report)
+	qdel(big)
 	todo = list()
 	why = helm.plan_build_refusal(F, builder, todo, use)
 	naval_check(findtext(why, "already built"), "built, she says so ([why])")

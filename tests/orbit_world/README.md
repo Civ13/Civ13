@@ -259,7 +259,12 @@ refused, each check fires (no bridge, two bridges, a loose deck, a node with
 no node over it, six modules on a deck, no airlock as a warning), the
 freighter is refused with no kits and built to plan from a crate of kits with
 its lower deck on a lent berth plane, a built ship says so, the helm draws
-her plan back, and a one-deck cutter is built around a lone bridge.
+her plan back, and a one-deck cutter is built around a lone bridge. The
+plan's flight figures (`spacecraft_figures.dm`) are compared with the built
+freighter: tiles of hull against her mass, her engine's push, a measured burn
+to full speed and back to rest, the helm's estimate for a 25 square passage
+and the propellant a thruster tile takes; a twelve-module plan is warned that
+full speed and a stop take more than her tank.
 
 ## Encounter sites
 
