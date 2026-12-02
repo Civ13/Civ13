@@ -89,7 +89,7 @@ exclusion. Other selectors keep their original event base/head comparisons.
 
 When local history cannot prove the merge base, the shallow selection checkout
 fetches both exact event SHAs to depth 32. Only if the history is still incomplete
-does it retry at depth 2049. Both attempts share a 90-second fetch budget;
+does it deepen to 64 and, if still needed, to 2049. All attempts share a 90-second fetch budget;
 invalid evidence or a failed fetch stops selection. Preparation matches
 actual selector eligibility: legacy callers with `build_prefix=false` retain
 all PR bases/actions, while build-prefix callers retain only supported ordinary
