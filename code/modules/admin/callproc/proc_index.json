@@ -6754,6 +6754,7 @@
 "/obj/item/stack:find_crafting_handle": ["mob/living/human/H", "A tool handle H can use for crafting, or null."],
 "/obj/item/stack:list_recipes": ["mob/user as mob, recipes_sublist", "Shows user the stack's crafting recipes, or the sublist recipes_sublist."],
 "/obj/item/stack:merge": ["obj/item/stack/S", "Moves as much of this stack as fits into stack S."],
+"/obj/item/stack:merge_landed_stack": ["turf/landing, sequence", "Top up loose compatible piles at the stack's actual landing point."],
 "/obj/item/stack:needs_drill_steel": ["datum/stack_recipe/recipe", "Whether recipe is a drill built from electronics, which also needs steel."],
 "/obj/item/stack:produce_recipe": ["datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE", "user makes quantity of recipe from the stack, with options. Returns TRUE when it made something."],
 "/obj/item/stack:qdelHandReturn": ["var/datum/A, var/mob/user", "Hands user back the item A that a craft used up from their hand."],
