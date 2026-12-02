@@ -239,7 +239,7 @@ public static class BoardAdvice {
 
 public static class HostBoard {
     // check-update's "regions": how many commits each region's build is behind the group revision.
-    // Empty when the line is missing or refused, so the board says "Not checked" instead of guessing.
+    // Omit incomplete results so a zero from an unknown build cannot mark it current.
     public static IReadOnlyDictionary<string, int> RegionsBehind(string checkOutput) {
         var behind = new Dictionary<string, int>();
         if (LastObject(checkOutput) is not { } document) return behind;
@@ -248,7 +248,8 @@ public static class HostBoard {
             if (!Bool(json, "ok") || !json.TryGetProperty("regions", out var regions) || regions.ValueKind != JsonValueKind.Object) return behind;
             foreach (var region in regions.EnumerateObject().Take(LocalHosting.MaxRegions))
                 if (region.Value.ValueKind == JsonValueKind.Object && region.Value.TryGetProperty("behind", out var count)
-                        && count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var commits) && commits >= 0)
+                        && count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var commits) && commits >= 0
+                        && !UpdateCheck.IsIncompleteResult(commits, Bool(region.Value, "can_update"), Str(region.Value, "reason")))
                     behind[region.Name] = commits;
         }
         return behind;
