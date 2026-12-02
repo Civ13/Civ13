@@ -137,7 +137,9 @@ var/global/redirect_all_players = null
 	output +="<hr>"
 	output += "<p><a href='byond://?src=\ref[src];show_preferences=1'>Setup Character & Preferences</A></p>"
 
-	if (!ticker || ticker.current_state <= GAME_STATE_PREGAME)
+	if (region_gateway_room_here() && !region_gateway_overview_session(client))
+		output += "<p><a href='byond://?src=\ref[src];late_join=1'>Open Cartographer's Room</a></p>"
+	else if (!ticker || ticker.current_state <= GAME_STATE_PREGAME)
 		output += "<p><a href='byond://?src=\ref[src];ready=0'>The game has not started yet.</a></p>"
 	else
 		if (map.tribes)
@@ -379,7 +381,7 @@ var/global/redirect_all_players = null
 	lobby_join_attempts = min(lobby_join_attempts + 1, 65535)
 	lobby_join_result = null
 	lobby_join_trace("native_entry", "none")
-	var/join_mode = lobby_join_mode()
+	var/join_mode = region_gateway_room_here() ? "late_join" : lobby_join_mode()
 	if (!join_mode)
 		lobby_join_trace("native_denied", "round_not_started")
 		to_chat(src, "The game has not started yet.")
@@ -404,6 +406,9 @@ var/global/redirect_all_players = null
 	if (lobby_join_active || src != usr || !client || client.mob != src || spawning)
 		lobby_join_trace("handler_denied", "owner_or_busy")
 		return FALSE
+	// Reopen the Gateway room without touching character custody or the role picker.
+	if (region_gateway_room_here())
+		return region_gateway_room_show(src)
 	if(tutorial_region_refuse_join(src))
 		return FALSE
 	if(!map_storage.allow_new_character(src))
