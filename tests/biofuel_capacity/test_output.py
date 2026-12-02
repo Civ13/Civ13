@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('biofuel_projection', ROOT / 'tests/save_movement/source_adapter.py')
 vm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vm)
-vm.FIELDS += ('powered', 'active', 'volume_et', 'volume_di', 'barrel', 'product', 'refine_scheduled', 'update_icon')
+vm.FIELDS += ('powered', 'active', 'volume_et', 'volume_di', 'barrel', 'product', 'refine_scheduled',
+              'powersource', 'powerneeded', 'update_icon')
 SOURCE = (ROOT / 'code/modules/1713/modern_items.dm').read_text()
 DECL = '/obj/structure/refinery/biofuel/refine'
 
@@ -28,9 +29,10 @@ class Reagents:
 def cycle(product='ethanol', feed=10, room=1, source=SOURCE, powered=True, active=True, barrel=True):
     holder = Reagents(room)
     events = []
+    cable = SimpleNamespace(update_power=lambda amount, recheck, consumer: events.append(('power', amount)))
     actor = SimpleNamespace(powered=powered, active=active, volume_et=feed,
         volume_di=feed, product=product, barrel={1: SimpleNamespace(reagents=holder)} if barrel else {},
-        refine_scheduled=False, update_icon=lambda: events.append('icon'))
+        refine_scheduled=False, powersource=cable, powerneeded=1, update_icon=lambda: events.append('icon'))
     def deferred(delay):
         events.append(('timer', delay))
         return False
@@ -62,9 +64,11 @@ class BiofuelOutputTests(unittest.TestCase):
                         self.assertAlmostEqual(holder.added[reagent], min(10, feed, room / ratio) * ratio)
                         self.assertAlmostEqual((feed - remaining) * ratio, holder.added[reagent])
                         self.assertLessEqual(holder.total_volume, 300.000001)
-    def test_full_barrel_stops_without_debit(self):
+    def test_full_barrel_stops_and_releases_power_without_debit(self):
         actor, holder, events = cycle(room=0)
         self.assertFalse(actor.active)
+        self.assertFalse(actor.powered)
+        self.assertEqual(events.count(('power', -1)), 1)
         self.assertEqual(actor.volume_et, 10)
         self.assertEqual(holder.added, {})
         self.assertNotIn(('timer', 600), events)
