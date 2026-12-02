@@ -2293,6 +2293,10 @@ class RegionHost(Host):
     def dmb(self):
         return self.repo / self.live_dmb_name()
 
+    def save_owner_ports(self):
+        # A standby loading the save listens on its own port.
+        return super().save_owner_ports() + [self.standby_port()]
+
     def standby_port(self):
         port = self.config.get('standby_port')
         if port:

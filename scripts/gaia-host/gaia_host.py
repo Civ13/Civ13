@@ -988,6 +988,7 @@ class Host:
             if listening:
                 raise Refused('the server is already running')
             self.recover_interrupted_save()
+            self.release_locks_of_ended_world()
             check_save(self.repo / 'map_saves')
             if not self.byond_signed_in():
                 raise SignedOut('BYOND is not signed in yet: the host starts the BYOND pager and retries once '
@@ -1364,6 +1365,32 @@ class Host:
         if saves.is_symlink() or not saves.is_dir():
             return []
         return [item for item in sorted(saves.iterdir()) if item.name.endswith('.lk') and item.is_file() and not item.is_symlink()]
+
+    def save_owner_ports(self):
+        """The ports a world that may have map_saves open listens on (a region adds its standby)."""
+        return [self.config['port']]
+
+    def release_locks_of_ended_world(self):
+        """Before a start: remove the BYOND lock files a world that ended without being
+        stopped left in map_saves, and return their names.
+
+        Gaia, 2026-12-02: the world crashed with 2.sav still open, and every watchdog and
+        traveller start after it refused "the save still has BYOND lock files" until a person
+        ran Unlock. A start holds the action lock, so no save, stop or handover of this host
+        can be using them; they are left alone while the world is frozen or anything still
+        listens on its ports. A lock the system will not let go of is still in use."""
+        locks = self.save_locks()
+        if not locks or self.frozen():
+            return []
+        for port in self.save_owner_ports():
+            if self.platform.listening(port) or self.platform.server_pid(port):
+                return []
+        try:
+            removed = self.remove_save_locks(locks)
+        except OSError as error:
+            raise Refused('the save still has BYOND lock files that are in use: %s' % error)
+        self.log({'stale_save_locks_removed': removed})
+        return removed
 
     @staticmethod
     def remove_save_locks(locks):
