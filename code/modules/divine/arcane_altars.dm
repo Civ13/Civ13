@@ -195,6 +195,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 			options += "Let this altar go"
 	else if (!O.arcane_altar_fixed()) // faith_altars.dm: a faith altar follows its faith's god
 		options += "Dedicate it to [divine_label_for(divine_patron)]"
+	options += faith_temple_options(O) // faith_temples.dm
 	if (!options.len)
 		to_chat(src, SPAN_WARNING("[O] belongs to another faith."))
 		return
@@ -209,6 +210,10 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		arcane_rite_at(O) // arcane_rites.dm
 	else if (pick == "Work on a repository")
 		magic_repo_altar_work(O) // repository_tiers.dm
+	else if (pick == "Make this the faith's temple")
+		faith_temple_mark(O) // faith_temples.dm
+	else if (pick == "Release the faith's temple")
+		faith_temple_release() // faith_temples.dm
 	else if (pick == "Let this altar go")
 		if (O.arcane_altar_by == ckey)
 			arcane_altar_spots -= O.arcane_altar_spot
@@ -285,6 +290,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		O.arcane_altar_feeds = list()
 	O.arcane_altar_feeds[ckey] = target.magic_repo_id
 	O.arcane_altar_worship(src)
+	faith_temple_from(O, added / 2, "offering", target) // faith_temples.dm
 	log_game("[key_name(src)] offered [I] ([I.arcane_virtue()] [I.arcane_strength]) at an altar of [god]: [added] charge to [target.magic_repo_id][task ? ", counted as [task] work on its rite" : ""].")
 	var/obj/item/stack/S = I
 	if (istype(S) && S.amount > 1)

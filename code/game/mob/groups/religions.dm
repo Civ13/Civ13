@@ -583,6 +583,8 @@ obj/structure/altar
 			health -= W.force * 0.20
 	playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
 	user.do_attack_animation(src)
+	if (health <= 0)
+		faith_altar_broken(user) // faith_temples.dm
 	try_destroy()
 	..()
 

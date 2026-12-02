@@ -125,6 +125,7 @@ var/global/list/faith_god_rules_cache = null
 				missing += text
 		if (missing.len)
 			clean["missing"] = missing
+	faith_clean_temples(F, clean) // faith_temples.dm
 
 // ---- Checking a faith ----------------------------------------------------------
 
@@ -394,6 +395,9 @@ var/global/list/faith_god_rules_cache = null
 		if (islist(F["missing"]) && isnum(F["grace_from"]))
 			var/left = max(0, round((F["grace_from"] + FAITH_GOD_GRACE_DAYS * FAITH_GOD_DAY - world.realtime) / 36000))
 			line += " - <font color='red'>out of compliance ([html_encode(english_list(F["missing"]))]); [left] hours of grace left</font>"
+		var/list/temples = faith_temple_lines(name) // faith_temples.dm
+		if (temples.len)
+			line += "<br>&nbsp;&nbsp;Temples: [jointext(temples, "; ")]"
 		lines += line
 	var/list/R = faith_registry()
 	for (var/name in R)
