@@ -65,6 +65,7 @@ var/effort_runtime = FALSE
 	agent_characters[H] = C
 	usr = H
 	H.stats["stamina"] = list(100, 100)
+	effort_check(!length(H.ui_actions("known_languages")), "the existing Known Languages reader still has no actions")
 	H.stamina_menu()
 	var/list/screens = agent_screen_rows(H)
 	effort_check(length(screens) == 1 && screens[1]["status"] == "interactive", "IC Stamina opens an interactive window")
