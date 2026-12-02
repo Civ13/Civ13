@@ -37,6 +37,8 @@ class RepeatClickPayment(unittest.TestCase):
                                        initial_health=initial_health, initial_icon=initial_icon,
                                        broken_type=broken_type)
                        for value in destroyed]
+            for grille in grilles:
+                grille.set_broken_opacity = lambda broken: None  # Native fence probe covers sight.
             stock = [available]
 
             def use(amount):

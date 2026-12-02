@@ -9674,6 +9674,7 @@
 "/obj/structure/grille/chainlinkfence/door:update_door_status": ["", "Updates the gate's density and icon for whether it is open."],
 "/obj/structure/grille/chainlinkfence:update_cut_status": ["", "Updates the fence's icon and density for the size of the hole cut in it."],
 "/obj/structure/grille:healthcheck": ["", "Removes the grille when its health is gone."],
+"/obj/structure/grille:set_broken_opacity": ["broken", "Preserve the actual intact opacity, including map overrides, across repairs."],
 "/obj/structure/grinder:can_grind_input": ["obj/item/stack/material/wood/stock", "Returns TRUE when the stack of wood stock is a valid input for the grinder."],
 "/obj/structure/grinder:check_power": ["", "Updates and returns whether the grinder has power, stopping grinding when it does not."],
 "/obj/structure/grinder:process_machine": ["", "Starts a grinding batch if none is running. Returns TRUE when it started."],

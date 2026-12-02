@@ -23,6 +23,7 @@
 			if (G.destroyed)
 				if (!use(1))
 					return TRUE
+				G.set_broken_opacity(FALSE)
 				G.health = initial(G.health)
 				G.density = TRUE
 				G.destroyed = FALSE
