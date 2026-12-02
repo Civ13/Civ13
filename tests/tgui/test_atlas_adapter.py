@@ -75,7 +75,8 @@ class AtlasAdapterContract(unittest.TestCase):
   dedicated=(ROOT/'code/game/objects/structures/blacksmithing/dedicated_workbenches.dm').read_text()
   self.assertIn('crafting_node_manual_hint(H, "machined_tools")',dedicated)
   factory=(ROOT/'code/modules/1713/factory_fabricators.dm').read_text()
-  for marker in ('crafting_node_manual_hint(H, R.node)', 'labels[label] = recipe_choice', 'labels[selected_label]'):
+  # The picker row keeps the canonical recipe name as its answer; the hint is the row's reason.
+  for marker in ('crafting_node_manual_hint(user, R.node)', 'picker_option(R.name, ', 'hint ? hint : null)', 'factory_get_recipes()[choice]'):
    self.assertIn(marker,factory)
 
  def test_existing_catalog_matching_and_real_classic_renderers_remain_unchanged(self):
