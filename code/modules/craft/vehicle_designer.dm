@@ -75,6 +75,10 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	"part_C" = 'icons/vehicle_designer/part_C.png',
 	"part_U" = 'icons/vehicle_designer/part_U.png',
 	"part_H" = 'icons/vehicle_designer/part_H.png',
+	"part_R" = 'icons/vehicle_designer/part_R.png',
+	"part_P" = 'icons/vehicle_designer/part_P.png',
+	"part_F" = 'icons/vehicle_designer/part_F.png',
+	"part_J" = 'icons/vehicle_designer/part_J.png',
 )
 
 /datum/vehicle_designer
