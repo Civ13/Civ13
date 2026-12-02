@@ -1,4 +1,4 @@
-import { type ComponentType, createContext, type Dispatch, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
+import { type ComponentType, createContext, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
 import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
@@ -13,6 +13,10 @@ type UI = ScreenProps<ComputerData>;
 // fit is stopped here with a plain message instead of vanishing.
 export const PAYLOAD_LIMIT = 8000;
 const bytes = (value: string) => typeof TextEncoder === 'function' ? new TextEncoder().encode(value).length : unescape(encodeURIComponent(value)).length;
+// Enter confirms the current IME candidate before it can submit a finished line.
+function isSubmitEnter(event: KeyboardEvent<HTMLInputElement>) {
+  return event.key === 'Enter' && !event.nativeEvent.isComposing;
+}
 const on = (value: unknown) => value === true || value === 1;
 const kb = (value: unknown) => `${Number(value) || 0} KB`;
 
@@ -189,7 +193,7 @@ function Rename({ ui, say, hold, current, max, close }: Program<{ current: strin
   };
   return <>
     <label className="computer-field"><U>HOSTNAME</U> <input type="text" value={name} maxLength={max} spellCheck={false} disabled={!ui.interactive} autoFocus
-      onChange={event => setName(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} onKeyDown={event => { if (event.key === 'Enter') set(); }} /></label>
+      onChange={event => setName(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} onKeyDown={event => { if (isSubmitEnter(event)) set(); }} /></label>
     <p className="computer-dim">Letters, digits and dashes, up to {max} characters. Mail for this machine is addressed to this name.</p>
     <Prompt><Cmd ui={ui} disabled={!ui.interactive} onClick={set}>SET NAME</Cmd><Cmd ui={ui} onClick={close}>CANCEL</Cmd></Prompt>
   </>;
@@ -292,7 +296,7 @@ function ChatRoom({ ui, say, hold, chat }: Program<{ chat: ComputerChat }>) {
         : <div className="computer-dim"><U>NO LINES YET.</U></div>}
     </div>
     <label className="computer-typed"><span aria-hidden="true">SAY&gt;</span><input type="text" aria-label="Say in chat" placeholder={words('TYPE A LINE AND PRESS ENTER')} maxLength={Number(chat.max_line) || 200}
-      value={text} disabled={!ui.interactive} autoFocus onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') speak(); }} /></label>
+      value={text} disabled={!ui.interactive} autoFocus onChange={event => setText(event.target.value)} onKeyDown={event => { if (isSubmitEnter(event)) speak(); }} /></label>
     <Prompt><Cmd ui={ui} disabled={!ui.interactive || !text.trim()} onClick={speak}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
   </>;
 }
@@ -524,7 +528,7 @@ function RegistryBooks({ ui, say, hold, registry }: Program<{ registry: Computer
       : <p><U>THE REGISTRY HAS NO ENTRIES YET.</U></p>}
     {books.length > 0 && <div className="computer-prompt">
       <label className="computer-field"><U>SEARCH</U> <input type="text" aria-label="Search by number, name or holder" value={text} maxLength={max} disabled={!ui.interactive}
-        onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') search(); }} /></label>
+        onChange={event => setText(event.target.value)} onKeyDown={event => { if (isSubmitEnter(event)) search(); }} /></label>
       <Cmd ui={ui} disabled={!ui.interactive || !text.trim()} onClick={search}>SEARCH</Cmd>
       {query && <Cmd ui={ui} action="registry_search" params={{ query: '' }}>CLEAR SEARCH</Cmd>}
     </div>}
@@ -584,7 +588,7 @@ function SmartHome({ ui, say, hold, home }: Program<{ home: ComputerSmartHome }>
     <p className="computer-prompt" role="group" aria-label="Quick commands"><span><U>QUICK</U></span>
       {HOME_QUICK.filter(line => resident || line === 'STATUS').map(line => <Cmd key={line} ui={ui} disabled={!ui.interactive} onClick={() => tell(line.toLowerCase())}>{line}</Cmd>)}</p>
     <label className="computer-typed"><span aria-hidden="true">TELL&gt;</span><input type="text" aria-label={`Command for ${name}`} placeholder={words('TYPE A COMMAND AND PRESS ENTER')} maxLength={max}
-      value={text} disabled={!ui.interactive} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') speak(); }} /></label>
+      value={text} disabled={!ui.interactive} onChange={event => setText(event.target.value)} onKeyDown={event => { if (isSubmitEnter(event)) speak(); }} /></label>
     <Prompt><Cmd ui={ui} disabled={!ui.interactive || !text.trim()} onClick={speak}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
     {help && <p className="computer-dim">{help}</p>}
   </section>;
@@ -695,7 +699,7 @@ function CliShell(ui: UI) {
     <p className="computer-status" role="status">{status ? `* ${status}` : ''}</p>
     {!files?.open && !(held && tab === 'terminal') && <label className="computer-typed"><span aria-hidden="true">&gt;</span><input type="text" aria-label="Type a command" placeholder="TYPE A COMMAND, E.G. HELP" maxLength={40}
       spellCheck={false} value={typed} disabled={!ui.interactive} onChange={event => setTyped(event.target.value)}
-      onKeyDown={event => { if (event.key === 'Enter') { run(typed); setTyped(''); } }} /></label>}
+      onKeyDown={event => { if (isSubmitEnter(event)) { run(typed); setTyped(''); } }} /></label>}
   </div>;
 }
 // ---- The 2013 desktop shell: launcher tiles, one framed program at a time, and a taskbar ----

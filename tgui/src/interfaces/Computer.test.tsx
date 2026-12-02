@@ -343,6 +343,11 @@ describe('Computer, network programs', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(props.act).not.toHaveBeenCalled();
     expect(button('SEND').disabled).toBe(true);
+    // Confirming an IME candidate uses Enter while the line is still being composed.
+    fireEvent.change(box, { target: { value: 'Cart at に' } });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    expect(props.act).not.toHaveBeenCalled();
+    expect(box.value).toBe('Cart at に');
     fireEvent.change(box, { target: { value: ' Cart at noon ' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(props.act).toHaveBeenCalledWith('chat_send', { value: 1, text: 'Cart at noon' });
