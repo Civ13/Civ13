@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '0f156dd51e9db2b0698339581575dbbd2e00e1de'
+WIKI_REVIEWED_REVISION = 'b6253d374a9ce8351e5483fab14ecd2d6f1b4628'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -197,7 +197,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides_overview.md': ('0e486c9ac730b143248477083960b43164fd4b5c3498a0e33c35226298a5d0a6', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
-    'guides/Guide_to_Armor.md': ('b16b42b7372d94dad04d37814492a4a6f24465831544c99a5b01078bee0d06c2', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
+    'guides/Guide_to_Armor.md': ('7d1903d7f2f07848ddfeb98b342f1df63058ee892b8be8e4b4184b3b2095e1ac', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
     'guides/Guide_to_Factions.md': ('17607a3e294e65f3b023070d5b21b95e8069a7db08d3b7622c20575afdf7f722', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
