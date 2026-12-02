@@ -272,10 +272,11 @@ train's weight is recounted (`tender_top_up()`).
 
 `/obj/structure/rail_water/tower` holds 6000 water. It is filled from
 vessels, or by its hand pump when fresh water lies within two tiles. Used
-with an empty hand it fills every steam engine and tender whose rail tile is
-within three tiles (`takers()`, `fill_takers()`). `/obj/structure/rail_water`
-is the water crane: the same, two tiles, drawing from the fullest tower
-within twelve. Region travel does not carry a tender's fuel and water.
+with an empty hand it fills stopped steam engines, tenders and water-compatible
+tank cars within three tiles (`takers()`, `fill_takers()`). The water crane
+(`/obj/structure/rail_water`) reaches two tiles and draws from the fullest
+tower within twelve. A train that is moving when the fill finishes receives
+no water. Region travel does not carry a tender's fuel and water.
 
 ## Heavy locomotives
 
