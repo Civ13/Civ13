@@ -316,7 +316,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -611,9 +611,11 @@ var/global/list/region_travel_carry_types = list(
 			region_edge_replayed(H, P)
 			train_edge_replayed(H, P)
 			qdel(H)
-		// A checkpoint can hold the identified bicycle from before its rider joined.
+		// A checkpoint can hold the identified bicycle or handcart from before its traveller joined.
 		if(!replayed_body && islist(P["bike"]))
 			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
+		if(!replayed_body && islist(P["cart"]))
+			region_edge_cart_replayed(null, P["cart"], P["cart_id"], P["cart_cargo_ids"])
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)
