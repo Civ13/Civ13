@@ -36,9 +36,17 @@ public sealed class GameServer {
         if (now < CheckedAt || now - CheckedAt > TimeSpan.FromSeconds(FreshSeconds))
             throw new IOException("Game status expired. Refresh and choose again.");
     }
-    internal bool Matches(GameServer current) => Target == current.Target &&
-        (Map.Length == 0 || Map == current.Map) && (Mode.Length == 0 || Mode == current.Mode) &&
-        (RoundId.Length == 0 || RoundId == current.RoundId);
+    internal bool Matches(GameServer current, bool allowSameRoundModeChange = false) {
+        if (Target != current.Target || (Map.Length > 0 && Map != current.Map) ||
+                (RoundId.Length > 0 && RoundId != current.RoundId)) return false;
+        if (Mode.Length == 0 || Mode == current.Mode) return true;
+
+        // Persistence settings can change the mode label within a running round.
+        // Require an established map and Civ13 round ID before accepting the new label.
+        return allowSameRoundModeChange && current.Mode.Length > 0 && Map.Length > 0 && Map != "Loading..." &&
+            RoundId.Length == 8 && RoundId[3] == '-' &&
+            RoundId.Where((_, index) => index != 3).All(char.IsAsciiLetterOrDigit);
+    }
 }
 
 // Bind the status, literal and configured port to one successful probe.

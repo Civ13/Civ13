@@ -154,9 +154,11 @@
 			to_chat(user, SPAN_WARNING("Add some product first!"))
 			return
 		if (saltamount < 30)
-			user.visible_message(SPAN_NOTICE("[user] adds salt to the container."), "You [pick("drop", "throw", "lightly throw", "sprinkle")] \the [W] into the container.")
-			saltamount += W.reagents.get_reagent_amount("sodiumchloride")
-			qdel(W)
+			var/salt_added = min(30 - saltamount, W.reagents.get_reagent_amount("sodiumchloride"))
+			if (salt_added <= 0 || !W.reagents.remove_reagent("sodiumchloride", salt_added, TRUE))
+				return
+			saltamount += salt_added
+			user.visible_message(SPAN_NOTICE("[user] adds salt to the container."), "You add [salt_added] units of salt to the container.")
 			if (saltamount >= 30)
 				visible_message(SPAN_WARNING("The salting container is now full."))
 				icon_state = "salting_container_processing"
@@ -585,7 +587,14 @@
 	force = 0
 	throw_range = 1
 	w_class = 0.0
+	max_amount = 50
 	flammable = TRUE
+
+/obj/item/stack/sausagecasing/merge(obj/item/stack/S)
+	// An older stack may already exceed the limit. Do not transfer in reverse.
+	if (S && S.amount > S.max_amount)
+		return 0
+	return ..()
 
 /obj/item/weapon/reagent_containers/food/snacks/cow/stomach/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (!rotten && is_tool(W, TOOL_KNIFE))
