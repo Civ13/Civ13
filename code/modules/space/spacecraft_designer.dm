@@ -194,6 +194,7 @@
 		"kits" = D.kits_text(),
 		"bridge" = D.bridge_deck(),
 		"locks" = spacecraft_designer_locks(D),
+		"figures" = D.figures(),
 		"checks" = R.data(),
 	)
 	qdel(R)
@@ -324,6 +325,11 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 .fg b{display:block;font-size:15px;color:#ffd985}
 .fg b.bad{color:#f3a26a}
 .fg span{font-size:10px;color:#bfae96}
+.pf{display:flex;align-items:baseline;line-height:1.45;cursor:help}
+.pf i{flex:0 0 70px;font-style:normal;color:#bfae96;font-size:11px}
+.pf b{flex:1 1 auto;min-width:0;font-weight:normal}
+.pf b em{font-style:normal;font-weight:bold;color:#ffd985}
+.pf:hover i{color:#ffd985}
 #st{flex:1 1 auto;min-width:0;color:#ffd985;margin-left:9px;font-size:11px;line-height:1.25}
 
 /* Palette */
@@ -387,6 +393,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 <div class='hint' style='margin-top:6px'>Pick a deck above the plan; deck 1 is the lowest. Decks join through a node over a node. The deck below shows faintly through empty slots, so the nodes can be lined up.</div>
 <div class='hint' style='margin-top:6px'>An airlock's outer hatch (ringed in blue) faces away from the one module it docks to.</div>
 <div class='hint' style='margin-top:6px'>To build her, unfold the bridge, set an orbital helm in it and use this sheet on the helm with the module kits aboard.</div>
+<div class='ph' style='margin-top:9px'>In flight <span class='hint'>- as drawn, on a full tank; hover a line</span></div><div id='perf'></div>
 </div>
 
 <div id='info'>
@@ -526,6 +533,8 @@ function craftPlan(s){var A=parse(s),o,i,k;if(!A)return;
 OUT=[];if(A.locks)for(i=0;i<A.locks.length;i++){k=A.locks[i];if(inGrid(+k[0],+k[1],+k[2])&&Math.abs(+k[3])+Math.abs(+k[4])==1)OUT.push([+k[0],+k[1],+k[2],+k[3],+k[4]]);}
 o='<div class="fg"><div><b'+(A.count>A.max?' class="bad"':'')+'>'+(+A.count)+'</b><span>modules of '+(+A.max)+'</span></div><div><b>'+(+A.decks)+'</b><span>'+(A.decks==1?'deck':'decks')+' of '+DECKS+'</span></div><div><b>'+(+A.bunks)+'</b><span>bunks</span></div><div><b>'+(+A.steel)+'</b><span>steel for kits</span></div></div>';
 o+='<div><span class="hint">Kits</span> &nbsp;Her helm builds her to plan from <b>'+esc(A.kits)+'</b>.</div>';
+k='';var f;if(A.figures)for(i=0;i<A.figures.length;i++){f=A.figures[i];k+='<div class="pf" title="'+esc(f[2]||'')+'"><i>'+esc(f[0])+'</i><b>'+esc(f[1]).replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
+$('perf').innerHTML=k;
 $('stats').innerHTML=o;$('figk').innerHTML=A.bridge?'bridge on deck '+(+A.bridge):'no bridge yet';
 draw();checks(A.checks||[]);}
 
