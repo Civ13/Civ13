@@ -260,6 +260,11 @@ it through a proc on first use, never an eagerly initialised global
   them (only once they are up). The timed collapse warns everyone
   inside at 15, 5 and 1 minutes, then brings every living character up (below)
   before it reports empty.
+- **A mine waits for its drifts.** A mine's world counts only those inside
+  itself, not anyone down a drift dug from it. So the host never collapses a mine
+  while a slot holds one of its drifts (`open_drifts` in `expedition_slots.py`),
+  and shows it as not empty meanwhile, so travellers can still come through it.
+  Once the drift collapses and frees its slot, the parent goes on its next pass.
 - **Nothing loose is lost.** Before the world reports `mine_empty`, it
   gathers every item not worn or carried by a living character (on the
   floors, in crates, carts and other containers built inside, and the gear of

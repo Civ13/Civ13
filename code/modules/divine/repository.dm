@@ -135,6 +135,8 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 		return 0
 	if (istype(by))
 		amount *= by.taboo_feed_mult() // taboo_stain.dm: half for the stained
+	if (god_might_feeds(source)) // god_might.dm: a god's gift grows with its might
+		amount = round(amount * magic_god_might(repo.magic_repo_deity), 1)
 	repo.magic_repo_tick() // repository_tiers.dm
 	if (repo.magic_repo_dormant())
 		return 0
@@ -167,6 +169,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 	var/before = repo.magic_repo_charge
 	if (isnum(amount) && amount > 0)
 		repo.magic_repo_charge = max(0, repo.magic_repo_charge - amount)
+		repo.magic_repo_stolen_scale(before) // repository_theft.dm
 		ward_low_warning(repo, before) // repository_wards.dm
 	repo.magic_repo_tick() // repository_tiers.dm
 	if (!repo.magic_repo_finished())
@@ -306,7 +309,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 // seed charge in place of the body.
 /mob/living/human/proc/magic_repo_seed_source(obj/except, amount)
 	for (var/obj/O in magic_repos_kept())
-		if (O == except || O.magic_repo_dormant() || O.magic_repo_charge < amount)
+		if (O == except || O.magic_repo_dormant() || ward_spendable(O, "upkeep") < amount) // repository_theft.dm
 			continue
 		if (O in GetAllContents(4))
 			return O
@@ -371,8 +374,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 /mob/living/human/proc/magic_repo_make_pay(obj/item/I)
 	var/seed = magic_tier_value(1, "seed", 10)
 	var/obj/source = magic_repo_seed_source(I, seed)
-	if (source)
-		source.magic_repo_charge = max(0, source.magic_repo_charge - seed)
+	if (source && ward_spend(source, seed, "upkeep")) // repository_theft.dm
 		return TRUE
 	if (calories < CALORIE_LEAN || water < max_water * 0.25)
 		to_chat(src, SPAN_WARNING("You are too hungry and thirsty to finish it."))
@@ -425,7 +427,10 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 		held["[O ? O.name : "something far away"] ([id])"] = id
 	if (held.len)
 		options += "Loosen a tie"
+	options += magic_draw_options() // repository_theft.dm
 	var/pick = player_input(src, "What do you do?", "Ties", null, "anything", options, TRUE)
+	if (magic_draw_choice(pick))
+		return
 	switch (pick)
 		if ("Tie myself to the next thing I touch")
 			magic_tie_ready = TRUE

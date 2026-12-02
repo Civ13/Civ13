@@ -321,7 +321,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		WWalert(src, "Cannot revive a ghost", "Rejuvenate - Error")
 		return
 	if (config.allow_admin_rev)
-		M.revive()
+		M.revive(TRUE)
 		log_admin("[key_name(usr)] healed / revived [key_name(M)]")
 		message_admins("<span class = 'red'>Admin [key_name_admin(usr)] healed / revived [key_name_admin(M)]!</span>", key_name_admin(usr))
 	else

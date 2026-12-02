@@ -139,4 +139,26 @@
 		craft.sea_approach_load = L
 	return edge_approach_clause(L[2])
 
+// The lands her navigator can send word ahead to from the helm
+// (edge_approach.dm): what lies over the horizon each way she could head,
+// from where she lies. label => region id.
+/// Returns the lands over the horizon the ship could sail on to, label => id.
+/obj/structure/hull_tiller/proc/sea_call_ahead_places()
+	. = list()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!sea_edge_travel_on() || !istype(B))
+		return
+	var/list/bounds = B.sea_edge_bounds()
+	if (!bounds)
+		return
+	var/range = max(world.maxx, world.maxy)
+	for (var/d in list(NORTH, EAST, SOUTH, WEST))
+		var/list/ahead = sea_approach_ahead(shard_group.region, bounds, d, range)
+		if (!ahead)
+			continue
+		var/list/route = ahead[1]
+		if (route[1] == shard_group.region)
+			continue
+		.["[sea_edge_place(route[1])], [ahead[2]] tile\s to the [dir2text(d)]"] = route[1]
+
 #undef SEA_APPROACH_HOPS

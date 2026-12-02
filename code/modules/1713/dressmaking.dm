@@ -503,6 +503,27 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		layers += image(icon = art, icon_state = state)
 	return layers
 
+// A design as worn, for the pickers: the same layers and tints as the worn
+// garment, handed to the window to stack. No icon is built here.
+/// Returns an icon source for pick_option() showing the design, or null when it is not valid.
+/proc/tailoring_picker_icon(body_id, colors_text, pieces_text = null, fabric_kind = null)
+	var/list/stack = list()
+	for (var/image/layer in tailoring_layers(body_id, colors_text, TRUE, pieces_text, fabric_kind))
+		stack += list(list(layer.icon, layer.icon_state, layer.color))
+	return stack.len ? picker_layers(stack) : null
+
+// The dye menu shared by clothes, bags and furniture: one row per dye with its
+// colour. extra rows (such as "As it was made") come first.
+/// Asks user to pick one of dyes (name -> hex). Returns the hex, an extra row's value, or null.
+/proc/tailoring_pick_dye(mob/living/human/user, message, list/dyes, current, list/extra)
+	var/list/options = list()
+	if (extra)
+		options += extra
+	for (var/dye in dyes)
+		var/is_current = istext(current) && dyes[dye] == lowertext(current)
+		options += list(picker_option(dye, null, null, is_current ? list("Current") : null, null, dyes[dye], list(dyes[dye])))
+	return pick_option(user, message, "Dye", options, istext(current) ? lowertext(current) : null)
+
 /proc/tailoring_set_color(body_id, colors_text, index, value)
 	var/list/colors = tailoring_colors(body_id, colors_text)
 	if (!colors || index < 1 || index > colors.len || !tailoring_color_valid(value))
@@ -992,7 +1013,16 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 				if (!known.len)
 					to_chat(user, SPAN_WARNING("You don't know anything to make from [material["name"]] yet."))
 					return
-				var/selected = WWinput(user, "Choose what to make from [material["name"]]. Cloth and woolcloth make clothes and hats; leather makes gloves, footwear and belts. The list grows as you learn more tailoring.", "Garment", null, known)
+				// Each garment is drawn in the colours the design has now.
+				var/list/garments = list()
+				for (var/known_label in known)
+					var/list/known_body = tailoring_body(known[known_label])
+					var/fitted = jointext(tailoring_colors(known[known_label], design_colors), "|")
+					var/list/pieces = tailoring_piece_labels(known_body)
+					garments += list(picker_option(known_body["name"], "Worn as [tailoring_slot_name(known_body)]. [pieces.len > 1 ? "[pieces.len] pieces to colour." : "One colour."]",
+						tailoring_picker_icon(known[known_label], fitted, null, fabric_kind),
+						fabric < known_body["cost"] ? list("[known_body["cost"]] [material["name"]] sheet\s", "Project holds only [fabric]") : list("[known_body["cost"]] [material["name"]] sheet\s"), null, known_label))
+				var/selected = pick_option(user, "Choose what to make from [material["name"]]. Cloth and woolcloth make clothes and hats; leather makes gloves, footwear and belts. The list grows as you learn more tailoring.", "Garment", garments, design_body ? tailoring_known_label(known, design_body) : null)
 				if (actor_ready(user, site, save_epoch) && stage == 0 && (selected in known) && tailoring_body_allowed(user, known[selected]) && tailoring_body_fits(known[selected], fabric_kind))
 					design_body = known[selected]
 					design_colors = jointext(tailoring_colors(design_body, design_colors), "|")
@@ -1007,7 +1037,12 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 				if (stage != 0 || !body)
 					return
 				var/list/labels = tailoring_piece_labels(body)
-				var/piece = WWinput(user, "Choose a piece to colour. Body colours everything the other pieces leave uncovered.", "Pieces", null, labels)
+				var/list/piece_colors = tailoring_colors(design_body, design_colors)
+				var/list/piece_rows = list()
+				for (var/i = 1, i <= labels.len, i++)
+					var/dye_name = i <= length(piece_colors) ? tailoring_dye_name(piece_colors[i]) : null
+					piece_rows += list(picker_option(labels[i], null, null, list(dye_name ? dye_name : "custom colour"), null, null, i <= length(piece_colors) ? list(piece_colors[i]) : null))
+				var/piece = pick_option(user, "Choose a piece to colour. Body colours everything the other pieces leave uncovered.", "Pieces", piece_rows)
 				if (!actor_ready(user, site, save_epoch) || stage != 0 || !piece || !(piece in labels))
 					continue
 				var/index = labels.Find(piece)
@@ -1042,11 +1077,14 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
 		return WWinput(user, "Choose the [lowertext(piece)] colour.", "Colour", current, "color")
-	var/list/menu = list()
-	for (var/dye in dyes)
-		menu["[dye][dyes[dye] == lowertext(current) ? " (current)" : ""]"] = dyes[dye]
-	var/picked = WWinput(user, "Choose a dye for the [lowertext(piece)]. Learning more tailoring brings more dyes.", "Dye", null, menu)
-	return (picked in menu) ? menu[picked] : null
+	return tailoring_pick_dye(user, "Choose a dye for the [lowertext(piece)]. Learning more tailoring brings more dyes.", dyes, current)
+
+// The garment menu's label for a body id, so the picker can mark the current one.
+/proc/tailoring_known_label(list/known, body_id)
+	for (var/label in known)
+		if (known[label] == body_id)
+			return label
+	return null
 
 // Pick a piece option, then one of its variants this person knows.
 /// Asks user to choose optional pieces for the design.
@@ -1527,6 +1565,17 @@ var/global/list/tailoring_books = list()
 		return "[entry["name"]] ([garment])"
 	return garment
 
+// A saved design as a picker row: the garment in its saved colours, with each colour as a chip.
+/// Returns the picker row for pattern book entry under label.
+/proc/pattern_book_row(label, list/entry)
+	var/list/body = tailoring_body(entry["body"])
+	var/list/colors = tailoring_colors(entry["body"], entry["colors"])
+	var/list/details = list()
+	if (body)
+		details += "[tailoring_design_cost(entry["body"], entry["pieces"])] fabric"
+		details += tailoring_slot_name(body)
+	return picker_option(label, body ? null : "This garment is no longer known.", tailoring_picker_icon(entry["body"], entry["colors"], entry["pieces"]), details, null, null, colors)
+
 /// Shows user their pattern book to load a saved design.
 /obj/item/tailoring_project/proc/pattern_book_menu(mob/living/human/user, turf/site, datum/save_epoch)
 	var/list/book = tailoring_book(user.ckey)
@@ -1534,16 +1583,22 @@ var/global/list/tailoring_books = list()
 		return
 	var/list/menu = list()
 	var/list/entries = list()
+	var/list/rows = list()
 	for (var/i = 1, i <= book.len, i++)
 		var/label = "[i]. [tailoring_book_label(book[i])]"
 		menu += label
 		entries[label] = book[i]
+		rows += list(pattern_book_row(label, book[i]))
 	menu += "Save this design"
+	rows += list(picker_option("Save this design", "Add the design on this project to your pattern book.", null, null, book.len >= TAILORING_BOOK_MAX ? "Your pattern book is full" : null))
 	if (book.len)
 		menu += "Remove a design"
+		rows += list(picker_option("Remove a design", "Strike a saved design from your pattern book."))
 	menu += "Copy a design code"
+	rows += list(picker_option("Copy a design code", "Show a design as a code that anyone can paste into their own project."))
 	menu += "Paste a design code"
-	var/picked = WWinput(user, "Your pattern book holds [book.len] of [TAILORING_BOOK_MAX] designs, shared by every character you play here. Choose one to copy onto the project.", "Pattern book", null, menu)
+	rows += list(picker_option("Paste a design code", "Load a design onto this project from a code someone gave you."))
+	var/picked = pick_option(user, "Your pattern book holds [book.len] of [TAILORING_BOOK_MAX] designs, shared by every character you play here. Choose one to copy onto the project.", "Pattern book", rows)
 	if (!actor_ready(user, site, save_epoch) || stage != 0 || !(picked in menu))
 		return
 	if (picked == "Save this design")
@@ -1560,10 +1615,10 @@ var/global/list/tailoring_books = list()
 			code_menu[label] = entries[label]
 		if (!code_menu.len)
 			return
-		var/list/code_labels = list()
+		var/list/code_rows = list()
 		for (var/label in code_menu)
-			code_labels += label
-		var/chosen = WWinput(user, "Copy the design code of which design? Paste it into any tailoring project's pattern book to make it again.", "Pattern book", null, code_labels)
+			code_rows += list(pattern_book_row(label, code_menu[label]))
+		var/chosen = pick_option(user, "Copy the design code of which design? Paste it into any tailoring project's pattern book to make it again.", "Pattern book", code_rows)
 		if (!(chosen in code_menu))
 			return
 		var/list/E = code_menu[chosen]
@@ -1572,10 +1627,10 @@ var/global/list/tailoring_books = list()
 			design_code_show(user, "Clothing design code", code, "Paste it in a tailoring project: Pattern book, Paste a design code.")
 		return
 	if (picked == "Remove a design")
-		var/list/remove_menu = list()
+		var/list/remove_rows = list()
 		for (var/label in entries)
-			remove_menu += label
-		var/removed = WWinput(user, "Remove which design from your pattern book?", "Pattern book", null, remove_menu)
+			remove_rows += list(pattern_book_row(label, entries[label]))
+		var/removed = pick_option(user, "Remove which design from your pattern book?", "Pattern book", remove_rows)
 		if (actor_ready(user, site, save_epoch) && (removed in entries) && tailoring_book_remove(user.ckey, entries[removed]))
 			to_chat(user, SPAN_NOTICE("You strike \"[tailoring_book_label(entries[removed])]\" from your pattern book."))
 		return

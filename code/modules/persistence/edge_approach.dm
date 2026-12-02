@@ -130,4 +130,85 @@ var/global/list/edge_approach_lands
 			return "[S["place"]] lies [tiles] tile\s ahead, over the edge. Word is sent ahead[S["eta"] ? ": it should be ready in about [S["eta"]] second\s" : ""]."
 	return "[S["place"]] lies [tiles] tile\s ahead, over the edge, but you cannot go on: [S["why"]]."
 
+// ---------------------------------------------------------------- calling ahead
+// Word sent ahead before setting out (Val, 2026-12-02): a pilot's radio (the
+// ILS menu), a ship's helm and a locomotive's cab can wake the land a journey
+// is bound for while the traveller still prepares, through the same ask as the
+// look-ahead above (once a minute per land). Waking costs the host a whole
+// world, so only a Discord-verified player may call ahead, once per
+// EDGE_CALL_AHEAD_COOLDOWN; a land that is up (Gaia never sleeps) is only
+// checked for arrivals.
+
+#define EDGE_CALL_AHEAD_COOLDOWN (2 MINUTES)
+
+// ckey -> world.time of that player's last call ahead. Null until the first.
+var/global/list/edge_call_ahead_at
+
+/// Returns why user cannot send word ahead now, or null when they can.
+/proc/edge_call_ahead_refusal(mob/user)
+	if (!shard_group || !shard_group.enabled || !istext(shard_group.region))
+		return "No other land answers from here."
+	var/client/C = user ? user.client : null
+	if (!C || !character_slots_verified(C))
+		return "Only a Discord-verified player can send word ahead. Use Verify Discord first."
+	var/last = edge_call_ahead_at ? edge_call_ahead_at[C.ckey] : null
+	if (isnum(last) && world.time < last + EDGE_CALL_AHEAD_COOLDOWN)
+		return "You sent word ahead not long ago. Try again in about [max(1, round((last + EDGE_CALL_AHEAD_COOLDOWN - world.time) / 10))] second\s."
+	return null
+
+// What the traveller hears about land id after calling ahead.
+/// Returns one line telling the caller whether land state S is ready.
+/proc/edge_call_ahead_text(list/S)
+	switch (S["state"])
+		if ("READY")
+			return "[S["place"]] answers: it is ready for you."
+		if ("WAKING")
+			return "Word is sent ahead to [S["place"]][S["eta"] ? ": it should be ready in about [S["eta"]] second\s" : ", and it is waking"]. Prepare for the journey and set out."
+	return "[S["place"]] cannot take you now: [S["why"]]."
+
+/// Has user pick a land from places (label => region id) and sends word ahead to it. Sleeps. Returns the id called, or null.
+/proc/edge_call_ahead(mob/user, list/places, title = "Send word ahead")
+	var/why = edge_call_ahead_refusal(user)
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return null
+	if (!length(places))
+		to_chat(user, SPAN_WARNING("No land you could reach from here lies beyond the edge."))
+		return null
+	var/choice = places.len == 1 ? places[1] : player_input(user, "Which land do you send word ahead to? A sleeping land wakes for you while you prepare.", title, null, "anything", places, TRUE)
+	if (!choice || !(choice in places))
+		return null
+	// The choice took time: ask again, so two windows make one call.
+	why = edge_call_ahead_refusal(user)
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return null
+	var/id = places[choice]
+	return edge_call_ahead_send(user, id)
+
+/// Sends word ahead from user to land id and tells them how it answers. Returns id, or null when refused.
+/proc/edge_call_ahead_send(mob/user, id)
+	if (!istext(id) || !shard_group || !islist(shard_group.peers) || id == shard_group.region)
+		return null
+	LAZYINITLIST(edge_call_ahead_at)
+	if (user && user.client)
+		edge_call_ahead_at[user.client.ckey] = world.time
+	edge_approach_warm(id)
+	log_game("Edge approach: [key_name(user)] sent word ahead to [id].")
+	var/list/S = edge_approach_state(id)
+	to_chat(user, S["state"] == "CLOSED" ? SPAN_WARNING(edge_call_ahead_text(S)) : SPAN_NOTICE(edge_call_ahead_text(S)))
+	if (S["state"] == "WAKING")
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(edge_call_ahead_answer), WEAKREF(user), id), 10 SECONDS)
+	return id
+
+// A little later, the answer: how long the land still needs, or that it is up.
+/// Tells the caller how land id answered their word.
+/proc/edge_call_ahead_answer(datum/weakref/who, id)
+	var/mob/user = who ? who.resolve() : null
+	if (!user || !user.client)
+		return
+	var/list/S = edge_approach_state(id)
+	to_chat(user, S["state"] == "CLOSED" ? SPAN_WARNING(edge_call_ahead_text(S)) : SPAN_NOTICE(edge_call_ahead_text(S)))
+
+#undef EDGE_CALL_AHEAD_COOLDOWN
 #undef EDGE_APPROACH_REASK

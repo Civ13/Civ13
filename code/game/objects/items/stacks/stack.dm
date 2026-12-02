@@ -1995,6 +1995,7 @@
 		// Practice: making it counts as field work for the next node (practice_work.dm).
 		note_craft_practice(user, "[recipe.result_type]")
 		player_activity.crafted(H, recipe.result_type)
+		faith_house_built(H, O) // faith_houses.dm: building a house of worship earns faith points
 		H.accolade_crafted(recipe.result_type)
 		// Built only through a demonstration kit: a crude experimental machine (demonstrations.dm).
 		mark_experimental_build(H, O, "[recipe.result_type]")
@@ -2216,6 +2217,10 @@
 				P.symbol = PF["symbol"]
 				P.color1 = PF["color1"]
 				P.color2 = PF["color2"]
+		else if (istype(O, /obj/structure/religious/torii)) // faith_holy_sites.dm
+			var/obj/structure/religious/torii/G = O
+			G.religion = H.religion
+			G.torii_named()
 		else if (istype(O,/obj/covers/roads))
 			var/obj/covers/roads/DR = O
 			if (H.dir == NORTH || H.dir == SOUTH)

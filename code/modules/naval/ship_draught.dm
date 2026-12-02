@@ -83,7 +83,7 @@
 	"E" = list("name" = "steam engine", "path" = /obj/structure/engine/external/steam, "cost" = list("steel" = 15), "load" = 1, "drive" = "engine"),
 	"H" = list("name" = "wooden cannon", "path" = /obj/structure/cannon/hooped, "cost" = list("wood" = 12), "load" = 1.5, "turns" = TRUE, "fires" = TRUE),
 	"Z" = list("name" = "cannon", "path" = /obj/structure/cannon, "cost" = list("steel" = 35), "load" = 1.5, "turns" = TRUE, "fires" = TRUE),
-	"L" = list("name" = "torpedo tube", "path" = /obj/structure/torpedo_tube, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "fires" = TRUE),
+	"L" = list("name" = "torpedo tube", "path" = /obj/structure/torpedo_tube, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "fires" = TRUE, "node" = "naval_mines"),
 	"V" = list("name" = "steel window", "path" = /obj/structure/window_frame/metal, "cost" = list("steel" = 5), "load" = 0.1, "decks" = TRUE),
 	"I" = list("name" = "steel door", "path" = /obj/structure/simple_door/key_door/anyone/fire_door/steel, "cost" = list("steel" = 15), "load" = 0.5, "turns" = TRUE, "decks" = TRUE),
 	// A mast with a crow's nest at her masthead (hull_masts.dm).
@@ -110,10 +110,48 @@
 	// What makes a steel hull a submarine (hull_diving.dm, hull_sub_bay.dm),
 	// and a drum that lays subsea cable from her deck (subsea_cable_drum.dm).
 	// All four work from her main deck.
-	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5),
-	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE),
-	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1),
-	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE),
+	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5, "node" = "sealed_habitats"),
+	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
+	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
+	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
+	// Engines that burn liquid fuel from a barrel coupled to them
+	// (internal_combustion.dm), as the engine maker makes them: "engine" is
+	// their row in vehicle_draught_engines (steel per 1000 cc) and "cc" the
+	// size the slipway builds. "node" is the research the engine maker needs;
+	// later engines also wait for their era (engine_age_allowed()).
+	"EG" = list("name" = "gasoline engine", "path" = /obj/structure/engine/internal/gasoline, "cost" = list("steel" = 100), "load" = 1, "drive" = "engine", "engine" = "gasoline", "cc" = 2000, "node" = "machined_tools"),
+	"ET" = list("name" = "two-stroke gasoline engine", "path" = /obj/structure/engine/internal/gasoline/twostroke, "cost" = list("steel" = 40), "load" = 1, "drive" = "engine", "engine" = "twostroke", "cc" = 1000, "node" = "machined_tools"),
+	"EA" = list("name" = "ethanol-gasoline engine", "path" = /obj/structure/engine/internal/gasoline/ethanol, "cost" = list("steel" = 120), "load" = 1, "drive" = "engine", "engine" = "ethanol", "cc" = 2000, "node" = "machined_tools"),
+	"EF" = list("name" = "high efficiency gasoline engine", "path" = /obj/structure/engine/internal/gasoline/efficient, "cost" = list("steel" = 200), "load" = 1, "drive" = "engine", "engine" = "efficient", "cc" = 2000, "node" = "machined_tools"),
+	"ED" = list("name" = "diesel engine", "path" = /obj/structure/engine/internal/diesel, "cost" = list("steel" = 80), "load" = 1, "drive" = "engine", "engine" = "diesel", "cc" = 2000, "node" = "machined_tools"),
+	"EB" = list("name" = "biodiesel engine", "path" = /obj/structure/engine/internal/diesel/biodiesel, "cost" = list("steel" = 90), "load" = 1, "drive" = "engine", "engine" = "biodiesel", "cc" = 2000, "node" = "machined_tools"),
+	"EH" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "cost" = list("steel" = 86), "load" = 1, "drive" = "engine", "engine" = "hesselman", "cc" = 2000, "node" = "machined_tools"),
+	"EO" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "cost" = list("steel" = 66), "load" = 1, "drive" = "engine", "engine" = "hotbulb", "cc" = 2000, "node" = "machined_tools"),
+	"EU" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 146), "load" = 1, "drive" = "engine", "engine" = "turbine", "cc" = 2000, "node" = "machined_tools"),
+	// Fuel tanks for those engines (glass.dm): a tank drawn beside an engine
+	// is coupled to it when she is launched (ship_fittings.dm). "tank" marks
+	// them; a tank is an item, so crew step round or over it.
+	"FY" = list("name" = "small fuel tank (120u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, "cost" = list("steel" = 10), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FM" = list("name" = "medium fuel tank (180u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank, "cost" = list("steel" = 15), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FT" = list("name" = "large fuel tank (250u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank, "cost" = list("steel" = 20), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	"FX" = list("name" = "huge fuel tank (450u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank, "cost" = list("steel" = 36), "load" = 0.1, "tank" = TRUE, "node" = "combustion"),
+	// Deck gear a hull works afloat (hull_capstan.dm, plunder.dm,
+	// cmss13_marks.dm). "bolted" pieces are bolted to her deck as they are
+	// built, where a hand-built one wants a wrench first.
+	"CP" = list("name" = "capstan", "path" = /obj/structure/hull_capstan, "cost" = list("wood" = 10), "load" = 0.5),
+	"SX" = list("name" = "ship's strongbox", "path" = /obj/structure/closet/crate/sea_strongbox, "cost" = list("iron" = 8), "load" = 0.5, "decks" = TRUE),
+	"SL" = list("name" = "searchlight", "path" = /obj/structure/searchlight, "cost" = list("steel" = 6), "load" = 0.5, "turns" = TRUE, "node" = "utilities"),
+	// A warship's fittings (ship_turret.dm, hull_armour.dm, anti_submarine.dm,
+	// minesweeping.dm, degaussing.dm). The turret's shells come up from a
+	// shell rack on the deck below it.
+	"GT" = list("name" = "ship's gun turret", "path" = /obj/structure/cannon/modern/ship_turret, "cost" = list("steel" = 60), "load" = 1.5, "turns" = TRUE, "node" = "naval_mines"),
+	"SR" = list("name" = "shell rack", "path" = /obj/structure/shellrack, "cost" = list("wood" = 6), "load" = 0.1, "decks" = TRUE, "node" = "gunsmithing"),
+	"AP" = list("name" = "belt armour plate", "path" = /obj/structure/hull_armour, "cost" = list("steel" = 15), "load" = 1, "node" = "naval_mines"),
+	"DC" = list("name" = "depth charge rack", "path" = /obj/structure/depth_charge_rack, "cost" = list("steel" = 15), "load" = 0.5, "turns" = TRUE, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"HY" = list("name" = "hydrophone set", "path" = /obj/structure/hydrophone, "cost" = list("steel" = 12), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"SO" = list("name" = "Oropesa sweep", "path" = /obj/structure/mine_sweep/oropesa, "cost" = list("steel" = 8), "load" = 0.5, "bolted" = TRUE, "node" = "naval_mines"),
+	"SM" = list("name" = "magnetic sweep reel", "path" = /obj/structure/mine_sweep/magnetic, "cost" = list("steel" = 10), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"DG" = list("name" = "degaussing coil", "path" = /obj/structure/degaussing_coil, "cost" = list("steel" = 15), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
 )
 	return table
 
@@ -593,8 +631,36 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		var/list/P = ship_draught_pieces()[C[2]]
 		if (P["drive"] != "engine")
 			continue
-		var/obj/structure/engine/E = P["path"]
-		. += max(0, initial(E.maxpower))
+		. += ship_draught_engine_power(P)
+
+// What an engine piece puts out at full power: a steam engine with every
+// fire lit, an internal engine at the size the slipway builds it.
+/// Returns the full power of engine piece P (a row of ship_draught_pieces()).
+/proc/ship_draught_engine_power(list/P)
+	if (!P || P["drive"] != "engine")
+		return 0
+	var/obj/structure/engine/E = P["path"]
+	. = max(0, initial(E.maxpower))
+	if (P["cc"])
+		. = round(. * P["cc"] / 1000, 0.1)
+
+// The engine pieces on her main deck, as piece keys (each key once).
+/// Returns the distinct engine piece keys drawn on the draught.
+/datum/ship_draught/proc/engine_kinds()
+	. = list()
+	for (var/key in cells)
+		var/list/C = cells[key]
+		if (!C[2] || (C[2] in .))
+			continue
+		var/list/P = ship_draught_pieces()[C[2]]
+		if (P && P["drive"] == "engine")
+			. += C[2]
+
+// "steam" when every engine drawn is a steam engine, else "engines".
+/// Returns the word the summary uses for her engines.
+/datum/ship_draught/proc/engine_word()
+	var/list/kinds = engine_kinds()
+	return (kinds.len == 1 && kinds[1] == "E") ? "Steam" : "Engines"
 
 /// Returns the speed step the draught reaches under engines.
 /datum/ship_draught/proc/engine_step()
@@ -645,11 +711,12 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (benches)
 		drives += "with every bench manned: [ship_draught_step_name(oar_step())]"
 	if (engines)
-		drives += "under steam with every fire lit: [ship_draught_step_name(engine_step())]"
+		drives += "[engine_word() == "Steam" ? "under steam with every fire lit" : "with every engine at full power"]: [ship_draught_step_name(engine_step())]"
 	if ((masts ? 1 : 0) + (benches ? 1 : 0) + (engines ? 1 : 0) > 1)
 		drives += "with all of them: [ship_draught_step_name(best_step())]"
 	if (drives.len)
 		lines += "Empty, she should make [jointext(drives, "; ")]."
+	lines += figure_lines()
 	var/datum/design_report/R = check_design()
 	if (R.blocked())
 		lines += "<span class='warning'>Not ready to build:</span>"
@@ -692,7 +759,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			drives += list(list("Oars", ship_draught_step_name(oar_step())))
 		var/engines = engine_push()
 		if (engines)
-			drives += list(list("Steam", ship_draught_step_name(engine_step())))
+			drives += list(list(engine_word(), ship_draught_step_name(engine_step())))
 		if ((masts ? 1 : 0) + (benches ? 1 : 0) + (engines ? 1 : 0) > 1)
 			drives += list(list("All", ship_draught_step_name(best_step())))
 	var/datum/design_report/R = check_design()
@@ -711,6 +778,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		"masts" = masts,
 		"gunwales" = length(gunwale_sides()),
 		"ballast" = cells.len ? wants_ballast() : 0,
+		"figures" = figures(),
 		"problems" = problems(),
 		"checks" = checks,
 	)
@@ -1005,7 +1073,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	..()
 	var/datum/vehicle_draught/car = vehicle_draught()
 	if (car)
-		to_chat(user, car.summary_text())
+		to_chat(user, car.summary_text(user))
 		qdel(car)
 		return
 	var/datum/air_draught/air = air_draught()

@@ -443,6 +443,9 @@ var/list/mutate_on_tick = null
 
 /obj/map_metadata/proc/uses_durable_metadata()
 	return FALSE
+// Faction seats (code/modules/persistence/durable_faction_seats.dm) are outside these fixtures.
+/obj/map_metadata/proc/release_unsaved_faction_seats()
+	return 0
 // Book research and the auto-research clock live outside these fixtures.
 /obj/map_metadata/proc/book_research_enabled()
 	return FALSE

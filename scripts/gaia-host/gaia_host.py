@@ -64,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle')
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
 import player_changelog  # noqa: E402
 import process_safety  # noqa: E402
+import spawn_relay  # noqa: E402
 from process_safety import Unverified  # noqa: E402,F401
 
 # Console programs (git, dm.exe, schtasks, netstat) run by the windowless host
@@ -73,6 +74,37 @@ NO_WINDOW = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
 # none (DETACHED_PROCESS): a console program they start, such as the cmd.exe behind DM's shell(),
 # then shares that hidden console instead of opening a window that takes focus.
 DETACH_FLAGS = NO_WINDOW | 0x00000200 if os.name == 'nt' else 0  # | CREATE_NEW_PROCESS_GROUP
+# Gaia, 2026-12-01 19:15 ET: the Claude desktop app updated itself and Windows ended every
+# process in its job. A handover run from a session inside that app had started Gaia's world,
+# and a Windows child stays in its starter's job even after the starter exits, so DreamDaemon
+# went down with the app (no crash report, no log line). Long-lived children leave the
+# starter's job where it allows that.
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+ERROR_ACCESS_DENIED = 5
+
+
+def popen_detached(argv, relay=True, log=None, **options):
+    """subprocess.Popen for a process that must outlive its starter (DETACH_FLAGS).
+
+    On Windows it is started outside the starter's job. A job that forbids that (the
+    Claude desktop app's does, Gaia 2026-12-02) refuses with access denied: the host
+    service then starts it (spawn_relay.py), and only with no service answering is it
+    started inside the job as before. log names the file its output goes to when the
+    service starts it; the caller's stdout/stderr apply when it starts it itself."""
+    flags = options.pop('creationflags', DETACH_FLAGS)
+    if os.name == 'nt':
+        try:
+            return subprocess.Popen(argv, creationflags=flags | CREATE_BREAKAWAY_FROM_JOB, **options)
+        except OSError as error:
+            if getattr(error, 'winerror', None) != ERROR_ACCESS_DENIED:
+                raise
+        if relay:
+            pid = spawn_relay.request(argv, cwd=options.get('cwd'), log=log)
+            if pid is not None:
+                return spawn_relay.Relayed(pid)
+            print(json.dumps({'spawn_relay': 'no host service answered; starting inside this job',
+                              'argv0': str(argv[0])[:200]}), file=sys.stderr, flush=True)
+    return subprocess.Popen(argv, creationflags=flags, **options)
 
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
            'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover')
@@ -373,9 +405,8 @@ class Platform:
                          creationflags=0x00000200 if os.name == 'nt' else 0)  # CREATE_NEW_PROCESS_GROUP
 
     def detach(self, argv):
-        flags = DETACH_FLAGS
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         creationflags=flags, start_new_session=os.name != 'nt', close_fds=True)
+        popen_detached(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       start_new_session=os.name != 'nt', close_fds=True)
 
     def sleep(self, seconds):
         time.sleep(seconds)
@@ -731,6 +762,17 @@ def world_saves(world):
     round is set up counts as saving, so such a world is still asked to save."""
     return world.get('persistence_mode') not in (False, 0)
 
+def world_unplayed(world):
+    """Whether a world reports that nobody has played it since it started, so its last save
+    already holds everything and an update may hand it over without saving again (Val,
+    2026-12-02; unplayed_since_load.dm). Only a world that advertises unplayed_handover
+    understands the request to skip the save. DM's json_encode writes TRUE as 1."""
+    world = world or {}
+    advertised = world.get('unplayed_handover')
+    played = world.get('played_since_load')
+    return (advertised is True or (type(advertised) is int and advertised == 1)) and \
+        (played is False or (type(played) is int and played == 0))
+
 class Host:
     def __init__(self, config, platform=None, script=None):
         self.config = config
@@ -988,6 +1030,7 @@ class Host:
             if listening:
                 raise Refused('the server is already running')
             self.recover_interrupted_save()
+            self.release_locks_of_ended_world()
             check_save(self.repo / 'map_saves')
             if not self.byond_signed_in():
                 raise SignedOut('BYOND is not signed in yet: the host starts the BYOND pager and retries once '
@@ -1365,6 +1408,32 @@ class Host:
             return []
         return [item for item in sorted(saves.iterdir()) if item.name.endswith('.lk') and item.is_file() and not item.is_symlink()]
 
+    def save_owner_ports(self):
+        """The ports a world that may have map_saves open listens on (a region adds its standby)."""
+        return [self.config['port']]
+
+    def release_locks_of_ended_world(self):
+        """Before a start: remove the BYOND lock files a world that ended without being
+        stopped left in map_saves, and return their names.
+
+        Gaia, 2026-12-02: the world crashed with 2.sav still open, and every watchdog and
+        traveller start after it refused "the save still has BYOND lock files" until a person
+        ran Unlock. A start holds the action lock, so no save, stop or handover of this host
+        can be using them; they are left alone while the world is frozen or anything still
+        listens on its ports. A lock the system will not let go of is still in use."""
+        locks = self.save_locks()
+        if not locks or self.frozen():
+            return []
+        for port in self.save_owner_ports():
+            if self.platform.listening(port) or self.platform.server_pid(port):
+                return []
+        try:
+            removed = self.remove_save_locks(locks)
+        except OSError as error:
+            raise Refused('the save still has BYOND lock files that are in use: %s' % error)
+        self.log({'stale_save_locks_removed': removed})
+        return removed
+
     @staticmethod
     def remove_save_locks(locks):
         for item in locks:
@@ -1487,8 +1556,9 @@ class Host:
         if not world or world.get('busy') or not world.get('ready') or world.get('clients'):
             return None, 30
         now = self.platform.now()
-        if self.update_when_empty() and world_saves(world) and self.saved_since_last_client():
-            # Empty and saved: an update waiting goes in now, not after the idle wait.
+        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
+            # Empty and saved (or unplayed since it started): an update waiting goes in now,
+            # not after the idle wait.
             wait = self.update_while_empty()
             if wait is not None:
                 return (now if idle_since is None else idle_since), wait

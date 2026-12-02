@@ -111,6 +111,27 @@ var/global/list/processing_recipes = null
 		if (R.choice && processing_recipe_allowed(R, H))
 			. += R.choice
 
+// The picker row of each offered choice: the product's picture and description,
+// the time this builder needs and the chance the piece breaks. plain_display is
+// the type shown for a row that reshapes its input instead of making a product.
+/// Returns the icon picker rows for the station's choices as H would work them.
+/proc/processing_recipe_options(station, mob/living/human/H, list/choices, plain_display)
+	. = list()
+	for (var/choice in choices)
+		var/datum/processing_recipe/R = processing_recipe_choice(station, choice)
+		if (!R)
+			continue
+		var/list/details = list()
+		if (R.delay)
+			details += "About [max(1, round(R.delay / max(0.5, H.getStatCoeff("dexterity")) / 10))] s"
+		if (R.fail_chance)
+			details += "[min(100, round(R.fail_chance / max(0.5, H.getStatCoeff("crafting"))))]% chance it breaks"
+		. += list(picker_option(choice, null, R.output ? R.output : plain_display, details))
+
+/// Asks H to pick one of the station's choices in an icon picker. Returns the choice, or null.
+/proc/processing_recipe_pick(station, mob/living/human/H, list/choices, message, title, plain_display)
+	return pick_option(H, message, title, processing_recipe_options(station, H, choices, plain_display))
+
 // Make the row's product at T, recording practice for a gated row. Null if refused.
 /// Makes the output of recipe R at T for H. Returns the new item, or null if not allowed.
 /proc/processing_recipe_make(datum/processing_recipe/R, turf/T, mob/living/human/H)

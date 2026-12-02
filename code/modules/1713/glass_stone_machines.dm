@@ -93,8 +93,15 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("You do not know how to blow anything on \the [src] yet."))
 		return
-	var/picked = WWinput(H, "What do you want to blow?", "Glassblowing bench", choices[1], choices + "Cancel")
-	if (!picked || picked == "Cancel" || !(picked in choices))
+	var/obj/item/stack/material/glass/sheets = I
+	var/list/options = list()
+	for (var/label in choices)
+		var/list/cost = glass_bench_wares[choices[label]]
+		options += list(picker_option(label, null, choices[label],
+			list("[cost[1]] glass a gather", "Makes [GLASS_BENCH_YIELD]", "About [max(1, round(cost[2] / 10))] s a gather"),
+			sheets.amount < cost[1] ? "You need [cost[1]] glass" : null))
+	var/picked = pick_option(H, "What do you want to blow? Each gather also burns a little of the furnace's fuel.", "Glassblowing bench", options)
+	if (!picked || !(picked in choices))
 		return
 	blow_wares(H, I, choices[picked], picked, admission)
 

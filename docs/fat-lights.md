@@ -19,6 +19,10 @@ rendered:
 | Lantern | 20 minutes | 60 minutes (bronze lamp 90) |
 | Stone fat lamp | 30 minutes | 60 minutes |
 
+A stone fat lamp holding a whole piece of fat's worth (1800 seconds, 10 lard) turns a tool
+handle into a torch when used on it: the torch gets the usual ten minutes and
+the lamp gives up that fat (`make_torch` in `light_fuel.dm`). A lamp with less says so.
+
 A light takes only the lard it has room for. A piece of fat used in part keeps
 the rest (`light_fuel_fat_used` deletes it once the lard is gone) and its
 examine text says how much is left. Wrapping a tool handle takes the whole

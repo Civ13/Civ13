@@ -169,15 +169,58 @@ var/train_sheet_runtime_error = FALSE
 		train_sheet_check(tiles[2] && (locate(/obj/structure/table/modern/table) in tiles[2]), "the saloon is furnished")
 		train_sheet_check(W.stock["steel"] == steel_was - 45 && W.stock["iron"] == 500 - 52, "the works spends its stock")
 		train_sheet_check(W.track_problem(branch, NORTH), "the built train blocks the next build")
+		// The sheet's figures are the built train's own (train_figures.dm).
+		var/built_weight = 0
+		for (var/obj/structure/trains/built_car in consist)
+			built_weight += built_car.train_weight
+		train_sheet_check(abs(branch.weight() - built_weight) < 0.001 && branch.pull() == E.haul, "the sheet weighs and pulls what the built train does ([branch.weight()] against [built_weight], pull [branch.pull()])")
+		train_sheet_check(abs(branch.engine_fuel_per_tile(1) - E.fuel_per_tile(train_full_notch(), built_weight)) < 0.0001 && branch.engine_fuel(1) == E.max_fuel && branch.fuel_tiles(1) == round(E.max_fuel / E.fuel_per_tile(train_full_notch(), built_weight)), "and burns what its engine does at full throttle ([branch.engine_fuel_per_tile(1)] a tile, [branch.fuel_tiles(1)] tiles a firebox)")
+		var/obj/structure/trains/locomotive/coal/steamer = E
+		train_sheet_check(istype(steamer) && branch.engine_water(1) == steamer.max_water + steamer.max_boiler && branch.water_tiles(1) > 0 && branch.water_tiles(1, TRUE) == branch.water_tiles(1), "its water is the engine's tank and boiler, and no tender adds to it ([branch.engine_water(1)] units, [branch.water_tiles(1)] tiles)")
+		E.on = TRUE
+		E.fuel = E.max_fuel
+		E.throttle = train_full_notch()
+		E.refresh_consist(0)
+		var/cruise = E.cruise_speed()
+		E.on = FALSE
+		E.throttle = 0
+		train_sheet_check(cruise > 0 && abs(branch.top_speed() - train_top_speed(E.max_train_speed) * min(1, E.haul / built_weight)) < 0.0001, "its top speed is the engine's pace on that weight ([branch.top_speed()] tiles a second; the standing engine cruises at [cruise])")
 		var/datum/train_draught/drawn = train_draught_survey(W.train_in_front())
 		train_sheet_check(istype(drawn) && drawn.cars.len == branch.cars.len && drawn.cars[3] == saloon && drawn.cars[1] == "loco_steam", "the train is drawn back onto a sheet car for car")
 		// A drawn car keeps its layout in a kit.
 		var/obj/structure/train_car_kit/K = S ? S.pack_car() : null
 		train_sheet_check(K && K.car_kind == saloon && K.car_length() == 4, "a drawn car packs into a kit that keeps its design")
 
+// Figures of sheets no works builds here: a tender, an overloaded engine,
+// an electric and a train without an engine.
+/proc/train_figure_checks()
+	var/datum/train_draught/goods = new
+	goods.name = "goods"
+	for (var/kind in list("loco_mainline", "tender", "boxcar", "boxcar"))
+		goods.add_car(kind)
+	train_sheet_check(goods.tenders_beside(1) == 1 && goods.fuel_tiles(1, TRUE) > goods.fuel_tiles(1) && goods.water_tiles(1, TRUE) > goods.water_tiles(1), "a tender beside the engine adds to its fuel and water ([goods.fuel_tiles(1)] and [goods.fuel_tiles(1, TRUE)] tiles of fuel, [goods.water_tiles(1)] and [goods.water_tiles(1, TRUE)] of water)")
+	var/told = jointext(goods.figure_lines(), " ")
+	train_sheet_check(findtext(told, "Weight: [goods.weight()] empty") && findtext(told, "Pull: 60 from 1 engine") && findtext(told, "with its tender") && findtext(goods.summary_text(), "Top speed:") && !findtext(goods.summary_text(FALSE), "Top speed:"), "the summary lists the figures and the window's leaves them to its panel ([told])")
+	qdel(goods)
+	var/datum/train_draught/heavy = new
+	heavy.add_car("loco_tram")
+	for (var/n in 1 to 8)
+		heavy.add_car("bogie_coach")
+	var/obj/structure/trains/locomotive/electric/tram/tram = /obj/structure/trains/locomotive/electric/tram
+	train_sheet_check(heavy.weight() > heavy.pull() && heavy.top_speed() < train_top_speed(initial(tram.max_train_speed)) && heavy.top_speed() > 0, "a train heavier than its pull runs slower in proportion ([heavy.weight()] against [heavy.pull()]: [heavy.top_speed()] tiles a second)")
+	told = jointext(heavy.figure_lines(), " ")
+	train_sheet_check(findtext(told, "Fuel: none") && !findtext(told, "Water:") && !heavy.fuel_tiles(1), "an electric burns no fuel and boils no water ([told])")
+	qdel(heavy)
+	var/datum/train_draught/rake = new
+	rake.add_car("coach")
+	told = jointext(rake.figure_lines(), " ")
+	train_sheet_check(findtext(told, "Pull: no engine") && !rake.top_speed() && !findtext(told, "Top speed"), "a train with no engine says so ([told])")
+	qdel(rake)
+
 /proc/train_sheet_run()
 	try
 		train_sheet_checks()
+		train_figure_checks()
 	catch(var/exception/caught)
 		train_sheet_runtime_error = TRUE
 		world.log << "exception [caught] [caught.file]:[caught.line]"

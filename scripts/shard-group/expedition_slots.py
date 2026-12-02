@@ -755,16 +755,40 @@ def serve(group, hosts, launch, now=None):
     return {k: v for k, v in done.items() if v}
 
 
+def open_drifts(group, mine_id):
+    """Region ids of the slots holding a drift mine dug from mine_id: while one is
+    open somebody may be down it, and its way up leads back through this mine."""
+    held = []
+    for region in group['regions']:
+        if region['kind'] != 'EXPEDITION':
+            continue
+        try:
+            other = read_slot(group, region['id'])
+            if other['state'] == 'MINE' and other.get('mine') != mine_id \
+                    and mine_records.read(slots_dir(group), other['mine']).get('parent') == mine_id:
+                held.append(region['id'])
+        except (Refused, OSError, ValueError, KeyError):
+            continue
+    return held
+
+
 def serve_mine(group, host, record, now):
     """One pass over a slot holding a mine. The mine world says when nobody is
     inside, online or asleep (its status field mine_empty, after it has brought
     everyone up): then the slot is stopped and released, and the mine collapses.
     The host never collapses a mine its world has not reported empty; a park or
-    abandon wish for a mine slot is dropped. Returns what it did, or None."""
+    abandon wish for a mine slot is dropped. A mine also stays up while any drift
+    dug from it is held by a slot: whoever is down a drift is not counted by this
+    mine's world. Returns what it did, or None."""
     name = record['region']
     for folder in (PARK, ABANDONED):
         if read_wish(group, folder, name):
             wish_file(group, folder, name).unlink(missing_ok=True)
+    if record.get('mine') and open_drifts(group, record['mine']):
+        if record.get('mine_empty'):
+            record['mine_empty'] = False  # not empty while a drift is open: travellers still come through it
+            write_slot(group, record)
+        return None
     if host.lock.exists() or record.get('phase') == 'building':
         return None
     listening = host.platform.listening(host.config['port'])

@@ -119,7 +119,8 @@ SUITES = {
     # Issue 5126: casings, specimens, organ spoiling, transplant guard, catgut.
     'intestine_casings': {'files': ('tests/organ_utilities/test_casings.py',
         'tests/organ_utilities/test_organ_uses.py'),
-        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm'),
+        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm',
+            'tests/sprites/create_anatomy_table.py', 'icons/obj/anatomy_table.dmi'),
         'shared_paths': ('code/modules/1713/animal_harvest.dm', 'scripts/atlas/catalog_metadata.py',
             'code/modules/organs/organ.dm', 'code/modules/surgery/organs_internal.dm',
             'code/modules/research_tree/naturalist_finds.dm')},
@@ -2034,6 +2035,11 @@ SUITES = {
     'barter': {'files': ('tests/barter/test_source.py',),
         'paths': ('tests/barter/',), 'shared_paths': (
             'code/modules/1713/barter.dm', 'icons/obj/barter.dmi')},
+    # Updating a world nobody has played since it started, without a new save (Val, 2026-12-02).
+    'unplayed_handover': {'files': ('tests/unplayed_handover/test_source.py',),
+        'paths': ('tests/unplayed_handover/', 'code/modules/persistence/unplayed_since_load.dm'), 'shared_paths': (
+            'civ13.dme', 'code/modules/client/client_procs.dm', 'code/modules/agent_control/agent_control.dm',
+            'code/modules/persistence/nomads_lifecycle.dm', 'code/modules/persistence/restart_transaction.dm')},
     # Aqueducts: source contracts (the native probe is tests/aqueducts/probe.dm).
     'aqueducts': {'files': ('tests/aqueducts/test_source.py',),
         'paths': ('tests/aqueducts/',), 'shared_paths': (
@@ -3168,7 +3174,7 @@ SUITES = {
         'code/modules/persistence/save_validator.dm', 'code/modules/persistence/stream/',
         'code/modules/persistence/train_body_graph.dm', 'code/modules/persistence/derived_assets.dm')},
     # Offline source contracts for the disabled per-use divine approval foundation.
-    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'), 'paths': (
+    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'), 'paths': (
         'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
     # Offline source contracts for the fireman carry (grab on a downed human).
     'fireman_carry': {'files': ('tests/fireman_carry/test_source.py',), 'paths': (

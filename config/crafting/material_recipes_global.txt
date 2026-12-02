@@ -1721,6 +1721,9 @@ RECIPE: /material/stone/,moai,/obj/structure/religious/moai,20,250,1,1,religious
 RECIPE: /material/stone/,long moai,/obj/structure/religious/moai/long,20,250,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/stone/,gravestone,/obj/structure/religious/gravestone,3,60,1,1,religious & decoration,26,0,0,8,null
 RECIPE: /material/stone/,cairn,/obj/structure/religious/cairn,5,80,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,menhir,/obj/structure/altar/holy_site/menhir,20,200,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,fire altar,/obj/structure/altar/holy_site/fire_altar,15,200,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,stupa,/obj/structure/altar/holy_site/stupa,40,400,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/stone/,stone beads,/obj/item/stack/barter_beads/stone,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/stone/,gargoyle statue,/obj/structure/religious/gargoyle,12,190,1,1,religious & decoration,32,0,0,8,null
 RECIPE: /material/stone/,angel statue,/obj/structure/religious/angel,12,190,1,1,religious & decoration,32,0,0,8,null
@@ -2943,6 +2946,12 @@ RECIPE: /material/wood/,torch mount,/obj/structure/torch_stand,1,35,1,1,furnitur
 //*********************| WOOD DECORATION & MONUMENTS |**************************
 
 RECIPE: /material/wood/soft/,wood altar,/obj/structure/altar/wood,20,200,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,household shrine,/obj/structure/altar/holy_site/shrine,6,120,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,household icon shrine,/obj/structure/altar/holy_site/shrine/icon,7,140,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,household lamp shrine,/obj/structure/altar/holy_site/shrine/lamp,7,140,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,prayer wheel,/obj/structure/altar/holy_site/prayer_wheel,10,200,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,offering box,/obj/structure/faith_offering_box,5,100,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/soft/,torii gate,/obj/structure/religious/torii,30,300,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,decorative wood mask,/obj/structure/religious/tribalmask,2,50,1,1,religious & decoration,0,0,0,2,null
 RECIPE: /material/wood/,impaled skull,/obj/structure/religious/impaledskull,2,50,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,tiki statue,/obj/structure/religious/tiki_statue,10,150,1,1,religious & decoration,0,0,0,8,null

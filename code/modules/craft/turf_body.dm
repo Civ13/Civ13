@@ -167,6 +167,8 @@
 			continue
 		if (istype(M, /obj/structure/strait_boom) && !M.density) // a lowered or broken boom (naval/strait_boom.dm)
 			continue
+		if (sea_wildlife_in_water(M, D))
+			continue
 		if (M.density || isliving(M) || istype(M, /obj/structure))
 			return "[M.name] in the way at [D.x],[D.y]"
 	return null

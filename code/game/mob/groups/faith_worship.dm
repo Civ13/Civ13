@@ -18,12 +18,13 @@
 /mob/living/human/var/faith_uplifted_at = 0 // saved: world.realtime this character was last uplifted by worship
 
 /mob/living/human/proc/faith_uplifted()
-	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_LASTS
+	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < faith_uplift_length(FAITH_UPLIFT_LASTS) // faith_houses.dm: longer in a finer house
 
 // Called from collect_mood_rest_parts (mood_living.dm).
 /mob/living/human/proc/faith_uplift_mood(list/parts)
 	if (faith_uplifted())
 		parts["being uplifted by worship"] = FAITH_UPLIFT_MOOD
+	faith_pride_mood(parts) // faith_houses.dm
 
 /mob/living/human/proc/faith_uplift()
 	if (faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_EVERY)
@@ -57,18 +58,21 @@
 	if (A.session)
 		to_chat(src, SPAN_WARNING("A worship session is already being held here."))
 		return FALSE
+	if (!A.faith_site_ready(src)) // faith_holy_sites.dm
+		return FALSE
 	A.session = TRUE
 	A.visible_message("[src] starts holding a worshipping session of the [religion] religion...")
 	var/list/start = A.faith_worshippers()
-	var/held = do_after(src, FAITH_WORSHIP_TIME, A)
+	var/held = A.faith_site_hold(src, FAITH_WORSHIP_TIME, start)
 	A.session = FALSE
 	if (!held || QDELETED(A))
 		A.visible_message("[src] breaks off the worship.")
 		return FALSE
 	var/list/attendees = list()
 	for (var/mob/living/human/M in A.faith_worshippers())
-		if (M != src && (M in start))
+		if (M != src && (M in start) && A.faith_site_took_part(M))
 			attendees += M
+	attendees = A.faith_site_cap(attendees)
 	A.visible_message("[src] finishes the worshipping session of the [religion] religion.")
 	if (!attendees.len)
 		to_chat(src, SPAN_NOTICE("No one stayed to worship with you."))
@@ -77,7 +81,10 @@
 	attendees += src
 	for (var/mob/living/human/M in attendees)
 		M.faith_uplift()
+		M.faith_sanct_note_worship() // faith_sanctity.dm
+		M.faith_penance_worship(attendees.len)
 	log_game("[key_name(src)] held a worship session of [religion] at [A.x],[A.y],[A.z] with [attendees.len - 1] attendee\s (weight [weight]).")
+	faith_house_after_worship(A) // faith_houses.dm
 	faith_god_worship(A, attendees, weight) // faith_altars.dm
 	return TRUE
 

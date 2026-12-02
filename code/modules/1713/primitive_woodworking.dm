@@ -268,7 +268,13 @@
 /obj/item/stack/material/wood_piece/attackby(obj/item/T, mob/living/human/H)
 	if (!istype(H) || !woodwork_shaping_tool(T, get_material()))
 		return ..()
-	var/choice = WWinput(H, "Whittle which tool? Wedge: 1 piece. Wooden mallet: 5 pieces.", "Whittling", "Cancel", list("Wooden wedge", "Wooden mallet", "Cancel"))
+	var/list/options = list()
+	for (var/mode in list("wedge", "mallet"))
+		var/list/spec = woodwork_spec(mode)
+		options += list(picker_option(mode == "wedge" ? "Wooden wedge" : "Wooden mallet",
+			mode == "mallet" ? "A simple wooden mallet. With a wedge in your other hand it splits logs into crude planks without an axe." : null,
+			spec["output"], list("[spec["cost"]] wood piece\s"), amount < spec["cost"] ? "You have [amount] wood piece\s" : null))
+	var/choice = pick_option(H, "Whittle which tool?", "Whittling", options)
 	if (choice == "Wooden wedge")
 		woodwork_begin(src, H, T, "wedge")
 	else if (choice == "Wooden mallet")

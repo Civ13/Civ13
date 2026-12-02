@@ -105,6 +105,7 @@
 		nomads_spawn(birth_area)
 /mob/living/human/Destroy()
 	close_faction_symbol_editor()
+	faction_seat_departs() // faction_seat_hold.dm
 	var/mob/living/simple_animal/old_mount = riding_mob
 	riding = FALSE
 	riding_mob = null
@@ -641,7 +642,9 @@ var/list/coefflist = list()
 
 
 
-/mob/living/human/revive()
+/mob/living/human/revive(staff = FALSE)
+	if (stat == DEAD && !staff && body_unrevivable()) // death_burial.dm: only staff can
+		return FALSE
 	unregister_corpse_decay()
 	reset_corpse_decay_age()
 	start_to_rot = FALSE

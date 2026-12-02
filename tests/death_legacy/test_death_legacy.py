@@ -38,7 +38,7 @@ class DeathLegacyTests(unittest.TestCase):
         ranks = read('code/modules/provinces/province_ranks.dm')
         # Inside a Town 1.5 times, inside a City 1.25 times, else double.
         self.assertIn('return rank >= 4 ? 0.3219 : 0.585 // log2(1.25), log2(1.5)', ranks)
-        self.assertIn('death_legacy_loss(record["cause"], charged)', legacy)
+        self.assertIn('death_legacy_loss(record["cause"], charged, burial)', legacy)
         # The loss doubles with each charged return (2 ** returns).
         self.assertIn('var/times = 2 ** clamp(returns, 0, 6)', legacy)
 
@@ -65,6 +65,39 @@ class DeathLegacyTests(unittest.TestCase):
         module = read('code/modules/research_tree/death_legacy.dm')
         self.assertIn('!istype(target, /mob/living/human)', module)
         self.assertIn('Shaken by death', read('code/game/mob/living/carbon/human/human.dm'))
+
+    def test_burial_lightens_the_return(self):
+        dme = read('civ13.dme')
+        self.assertIn('#include "code\\modules\\research_tree\\death_burial.dm"', dme)
+        burial = read('code/modules/research_tree/death_burial.dm')
+        legacy = read('code/modules/research_tree/death_legacy.dm')
+        self.assertIn('return list(1, 0.5, 0.25, 0)[clamp(level, 0, 3) + 1]', burial)
+        self.assertIn('burial_level(record) ? hours * 3 : hours', burial)
+        self.assertIn('burial_note_death(H, account, record)', legacy)
+        self.assertIn('(burial >= 2 ? 0 : 1)', legacy)
+        self.assertIn('burial_rites_clean(one["rites"])', legacy)
+        self.assertIn('one.len > 24', read('code/modules/persistence/functions.dm'))
+        religious = read('code/game/objects/structures/religious.dm')
+        self.assertIn('burial_mark(user)', religious)
+        self.assertIn('if (burial_refuses())', religious)
+        self.assertIn('burial_feast(src)', read('code/modules/1713/stone_age_rites.dm'))
+
+    def test_burial_is_fair(self):
+        burial = read('code/modules/research_tree/death_burial.dm')
+        for needle in ('BURIAL_FACTION_DAYS 3', 'owner_key_account(mine) == owner_key_account(account)',
+                       'burial_hash(user.client.computer_id)', 'if (R["level"])\n\t\treturn "already buried"'):
+            self.assertIn(needle.replace('\\n', '\n').replace('\\t', '\t'), burial)
+
+    def test_desecration_blocks_every_revival_but_staff(self):
+        self.assertIn('if (body_unrevivable())', read('code/game/mob/living/carbon/human/resuscitation.dm'))
+        self.assertIn('if (stat == DEAD && !staff && body_unrevivable())', read('code/game/mob/living/carbon/human/human.dm'))
+        self.assertIn('body_unrevivable()) // death_burial.dm: not even a god', read('code/game/mob/observer/ghost/spirit_wait.dm'))
+        self.assertIn('M.body_unrevivable()', read('code/game/objects/items/stacks/medical.dm'))
+        self.assertIn('M.revive(TRUE)', read('code/modules/admin/verbs/random_verbs.dm'))
+        self.assertIn('L.revive(TRUE)', read('code/modules/admin/topic.dm'))
+        desecrate = read('code/modules/divine/desecrate_dead.dm')
+        self.assertIn('taboo_record_act(P, "desecrate_dead", src', desecrate)
+        self.assertIn('keep "desecrated the dead" out of changelog lines', desecrate)
 
 
 if __name__ == '__main__':

@@ -211,12 +211,17 @@ class Trees(unittest.TestCase):
         spec.loader.exec_module(adapter)
         code = adapter.compile_proc(proc(FARM, '/obj/structure/farming/plant/proc/water_proc()'), water=True)
         plant = adapter.entity('/obj/structure/farming/plant/tree')
-        for weather, initial, expected, death in (('', 80, 65, None), ('', 1, -14, 'dry'),
-                                                 ('rain', 75, 80, None), ('snow_storm', 80, 80, 'frozen'),
-                                                 ('sandstorm', 80, 80, 'destroyed')):
+        for weather, nearby, initial, expected, death in (
+                ('', False, 80, 65, None), ('', False, 1, -14, 'dry'),
+                ('', True, 1, 80, None), ('rain', True, 1, 80, None),
+                ('rain', False, 1, 16, None), ('rain', False, 75, 80, None),
+                ('snow_storm', True, 80, 80, 'frozen'),
+                ('sandstorm', True, 80, 80, 'destroyed')):
             state = dict(src=plant, loc=plant, area=State(icon_state=weather, climate='temperate'),
                          water=initial, max_water=80, winter_hardy=False, stage=6, death=None,
                          frost_plant_step=lambda: False, flood_plant_step=lambda: False,
+                         crop_blight_step=lambda: False, crop_gene_water_saved=lambda _: 0,
+                         get_turf=lambda p: p, farming_has_freshwater=lambda _: nearby,
                          weather_look_at=lambda _: weather, weather_heat_at=lambda _: False)
             result = adapter.execute(code, **state)
             self.assertEqual((result[1], result[3]), (expected, death))

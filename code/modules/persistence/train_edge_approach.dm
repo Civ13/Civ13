@@ -105,4 +105,37 @@
 		rail_approach_riders = L
 	return L[2]
 
+// The driver can send word down the line before setting out (edge_approach.dm):
+// the land the track runs on to, the way the train is set to run.
+/// Returns the land the line runs on to from this engine's train, label => id.
+/obj/structure/trains/locomotive/proc/rail_call_ahead_places()
+	. = list()
+	if (!shard_group || !shard_group.enabled)
+		return
+	var/list/L = cab_lead()
+	var/obj/structure/trains/lead = L[1]
+	var/heading = L[2]
+	if (!lead || !isturf(lead.loc))
+		return
+	var/list/line = rail_approach_line(lead.loc, heading, max(world.maxx, world.maxy))
+	var/list/route = line ? train_edge_route(line[1], heading) : null
+	if (!route || route[2] == shard_group.region)
+		return
+	.["[sea_edge_place(route[2])], [line[2]] tile\s down the line"] = route[2]
+
+/obj/structure/trains/locomotive/verb/send_word_down_the_line()
+	set category = null
+	set name = "Send Word Down the Line"
+	set desc = "Wake the land the line runs on to, so it is ready when the train arrives."
+	set src in view(1)
+	var/mob/living/human/H = usr
+	if (!istype(H) || H.incapacitated() || train_edge_driver() != H)
+		to_chat(usr, SPAN_WARNING("Only the driver in the cab can send word down the line."))
+		return
+	var/list/places = rail_call_ahead_places()
+	if (!places.len)
+		to_chat(H, SPAN_WARNING("The line does not run on over the border the way the train is set to run."))
+		return
+	edge_call_ahead(H, places, "Send word down the line")
+
 #undef RAIL_APPROACH_STEPS

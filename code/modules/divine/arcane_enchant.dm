@@ -214,12 +214,12 @@ var/global/list/arcane_enchanted = list()
 			count++
 	return count ? clamp(round(total / count), 1, 3) : 1
 
-/proc/arcane_imbue_charges(kind, list/materials)
+/proc/arcane_imbue_charges(kind, list/materials, god = null)
 	var/list/recipe = arcane_enchant_recipes[kind]
 	if (!recipe)
 		return 0
 	var/list/charges = recipe["charges"]
-	return max(1, round(magic_era_power(charges[arcane_imbue_strength(materials)]))) // magic_era.dm
+	return max(1, round(magic_era_power(charges[arcane_imbue_strength(materials)]) * (god ? magic_god_might(god) : 1))) // magic_era.dm, god_might.dm
 
 // Why the Imbue being asked for can't go ahead, or null. Called by divine_problem().
 /mob/living/human/proc/arcane_imbue_problem(kind)
@@ -382,7 +382,7 @@ var/global/list/arcane_enchanted = list()
 	var/obj/item/partner = kind == "paired" ? arcane_pair_partner(materials) : null
 	if (kind == "paired" && !partner)
 		return FALSE
-	var/charges = arcane_enchant_names[kind] ? arcane_imbue_charges(kind, materials) : 0
+	var/charges = arcane_enchant_names[kind] ? arcane_imbue_charges(kind, materials, divine_book_key(divine_patron)) : 0
 	var/obj/unbind_repo = arcane_unbind_repo
 	arcane_unbind_repo = null
 	var/unbind_amount = kind == "unbinding" ? arcane_unbind_amount(materials) : 0 // arcane_unbind.dm

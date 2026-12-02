@@ -116,6 +116,8 @@ var/global/list/magic_balance_cache = null
 /proc/magic_repo_form_ceiling(obj/O)
 	if (!istype(O))
 		return 0
+	if (faith_temple_form(O)) // faith_temples.dm: totems and statues beside a faith altar
+		return 5
 	var/tier = magic_balance_path_value("forms", O)
 	if (isnum(tier))
 		return clamp(tier, 1, 5)
@@ -649,11 +651,10 @@ var/global/list/magic_balance_cache = null
 		return FALSE
 	if (!O.magic_repo_rite || !O.magic_repo_is_keeper(src) || O.magic_repo_dormant() || !O.magic_repo_altar_near(altar) || !O.magic_repo_tasks_done())
 		return FALSE
-	var/obj/source = O.magic_repo_charge >= seed ? O : magic_repo_seed_source(O, seed)
-	if (!source)
+	var/obj/source = ward_spendable(O, "upkeep") >= seed ? O : magic_repo_seed_source(O, seed) // repository_theft.dm
+	if (!source || !ward_spend(source, seed, "upkeep"))
 		to_chat(src, SPAN_WARNING("There is not enough stored to close it."))
 		return FALSE
-	source.magic_repo_charge = max(0, source.magic_repo_charge - seed)
 	divine_drain(src, 0.2)
 	altar.arcane_altar_worship(src)
 	adaptStat("magic", 3, "repository_rite")

@@ -52,6 +52,7 @@ var/global/list/faith_registry_cache = null
 		if (istext(F["head_name"]))
 			clean["head_name"] = copytext(F["head_name"], 1, 65)
 	faith_clean_ranks(F, clean) // faith_ranks.dm
+	faith_clean_houses(F, clean) // faith_houses.dm
 	faith_clean_god(F, clean) // faith_gods.dm (hidden)
 	return clean
 

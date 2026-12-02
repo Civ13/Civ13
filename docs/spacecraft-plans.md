@@ -31,6 +31,26 @@ deck is a shaft that joins the two decks.
 - Notes: no quarters past the bridge, no greenhouse, a node with no node over
   or under it.
 
+- Note: how many times a tank takes her to full speed and back to rest (a
+  twelve-module ship twice, a bridge alone two dozen times).
+
+## Figures
+
+The designer's "In flight" lines and the plan's summary come from
+`/datum/spacecraft_plan/proc/figures()` (`spacecraft_figures.dm`): the tiles
+of hull her main engine pushes (docked modules share a wall), the seconds of
+full burn that bring her to full speed, her tank, what a 25 square passage
+costs in propellant and time, what reaching full speed and stopping costs,
+the minutes of full burn in a tank and how far the tank takes her on her
+thrusters. Every ship has the same engine and tank, so a bigger hull is
+slower to start and stop and burns more for the same passage.
+
+No figure is reckoned twice: the plan calls the procs the built ship uses
+(`spacecraft_footprint()`, `spacecraft_full_accel()`, `spacecraft_step_burn()`
+and the thruster procs in `spacecraft.dm`; `chart_passage_seconds()` and
+`chart_passage_burn_seconds()` in `craft/chart.dm`, which the helm's own
+estimate reads).
+
 ## Design code
 
 ```
@@ -55,4 +75,6 @@ C13CRAFT/1/<name>/<deck,col,row,piece>;...
 checks the examples and codes, every check, building the freighter example to
 plan from a crate of kits (its lower deck on a lent berth plane), refusing
 without kits, "already built", drawing the plan back from the helm, and a
-one-deck cutter.
+one-deck cutter. It also compares the plan's figures with the built ship: her
+tiles of hull, her engine's push, a measured burn to full speed and back to
+rest, the helm's passage estimate and a tile on her thrusters.

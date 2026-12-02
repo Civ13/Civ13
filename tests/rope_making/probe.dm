@@ -288,6 +288,7 @@
 		rope_assert(!R.load_yarn(U, other_yarn) && other_yarn.amount == 4, "mixed yarn cannot alter paid hemp batch")
 		var/obj/item/laid_rope_work/hemp/batch = locate() in R
 		rope_assert(batch && batch.stage == 0, "homogeneous paid batch stored")
+		rope_assert(R.icon == 'icons/obj/rope_tools.dmi' && R.icon_state == "ropewalk_loaded", "loaded ropewalk shows its yarns")
 		var/before = rope_amount(site, /obj/item/stack/material/rope)
 		U.wait_mode = "cancel"
 		rope_assert(!R.lay_rope(U) && batch.stage == 0, "cancelled twisting retains stage")
@@ -336,6 +337,7 @@
 		var/obj/item/laid_rope_work/hemp/restored_batch = locate() in restored
 		var/obj/item/hemp_rope_bundle/restored_hemp = locate() in restored_dress
 		rope_assert(restored_batch && restored_batch.stage == 1 && !restored.working, "nested twisted batch disk round trip")
+		rope_assert(restored.icon_state == "ropewalk_twisted", "restored ropewalk shows its twisted strands")
 		rope_assert(restored_hemp && restored_hemp.stage == 3 && !restored_hemp.working && restored_hemp.retting_epoch == 0 && !restored_dress.working, "nested dressed hemp disk round trip")
 		rope_assert(restored_tool && !restored_tool.spinning, "spindle disk round trip")
 		U.wait_mode = "overlap"

@@ -67,6 +67,7 @@
 	apply_mound_look()
 	user.visible_message(SPAN_NOTICE("[user] raises \a [src]."), SPAN_NOTICE("You raise \a [src]."))
 	record_deed(user, "burial_mound", who ? "Raised a burial mound over [who]" : "Raised a burial mound")
+	faith_temple_burial(user) // faith_temples.dm
 	return TRUE
 
 /// Levels a raised burial mound for user, turning it back into an ordinary grave. Returns FALSE if interrupted.
@@ -229,6 +230,8 @@
 	update_icon()
 	visible_message(SPAN_NOTICE("[length(people)] people share a feast around \the [src]."))
 	record_deed(host, "feast", "Held a feast for [length(people)] people")
+	faith_temple_feast(host, people) // faith_temples.dm
+	burial_feast(src) // death_burial.dm: a funeral feast
 	return length(people)
 
 #undef FEAST_GUESTS

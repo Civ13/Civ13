@@ -772,6 +772,14 @@
 /obj/structure/engine/internal/diesel/premade/chiha
 	enginesize = 25000
 
+// The submarine pen's diesel (naval/sub_draught.dm): as big as a tank's, but a
+// slow-running marine engine that sips its fuel, so a stern tank lasts a patrol.
+/obj/structure/engine/internal/diesel/premade/submarine
+	name = "submarine diesel engine"
+	desc = "A big, slow-running marine diesel. It burns far less than a tank engine of its size."
+	enginesize = 25000
+	fuelefficiency = 0.02
+
 /obj/structure/engine/internal/diesel/premade/hago
 	enginesize = 10000
 

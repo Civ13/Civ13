@@ -75,8 +75,15 @@ var/probe_bridge_delay = 0
 
 // A departure: the crew leave as one party, each carrying what the gate holds for them.
 var/list/probe_departed = list()
+// TRUE: the agent takes nobody, as when the far side refuses the whole party.
+var/probe_depart_refuse = FALSE
 /obj/structure/region_gate/sea_crossing/depart_party(list/members)
 	var/list/gone = list()
+	if (probe_depart_refuse)
+		var/list/kept = list()
+		for (var/mob/living/human/H in members)
+			kept[H] = "The far side turned the party back."
+		return list("departed" = list(), "stayed" = kept)
 	for (var/mob/living/human/H in members)
 		var/list/extra = pending ? pending[H] : null
 		probe_departed += list(list("who" = H.real_name, "to" = destination, "voyage" = extra ? extra["voyage"] : null, "ship" = extra && extra["ship"] ? TRUE : FALSE, "sea_edge" = extra ? extra["sea_edge"] : null))
@@ -294,10 +301,45 @@ var/list/probe_departed = list()
 	sleep(3)
 	probe_awake["far1"] = TRUE
 	probe_wait(other)
-	naval_check(findtext(other.result, "cannot make the crossing like this") && tiller.crossing_hold && !tiller.crossing_hold["busy"], "a crew problem after the wake keeps her bound ([other.result])")
-	naval_check(findtext(tiller.voyage_turn_back(C), "cannot turn back now"), "she still cannot turn back")
+	// A failed crossing must not lock her tiller until the wake runs out (Val, 2026-12-02).
+	naval_check(findtext(other.result, "cannot make the crossing like this") && isnull(tiller.crossing_hold) && !C.travel_held(), "a crew problem after the wake frees her helm at once ([other.result])")
+	naval_check(!QDELETED(tiller) && craft_at(get_turf(tiller)) == tiller.craft && tiller.crossing_hold_text() == "" && tiller.voyage == mine, "she stays where she was, her voyage still on and her tiller showing no hold")
 	C.handcuffed = null
 	naval_check(isnull(tiller.cross("far1", null, mine["id"])) && probe_wakes_to("far1") == 1, "the retry crosses on the first wake")
+
+	// ---- Sailing over the edge with no voyage: a failure leaves the helm free ----
+	tiller = probe_ship("Auk", 20)
+	var/mob/living/human/D = probe_sailor("Dee", 64, 20, "probedee")
+	probe_peers()
+	probe_doorman_reply = list("ok" = 1, "eta" = 0)
+	D.handcuffed = TRUE
+	other = new
+	other.go(tiller, "far1")
+	sleep(3)
+	naval_check(tiller.crossing_hold && tiller.crossing_hold["state"] == "committed" && D.travel_held(), "the wake is taken and her crew are held while the land wakes")
+	probe_awake["far1"] = TRUE
+	probe_wait(other)
+	naval_check(findtext(other.result, "She cannot leave") && isnull(tiller.crossing_hold_current()) && !tiller.voyage && !D.travel_held(), "the refused crossing leaves no hold: her tiller steers again ([other.result])")
+	naval_check(isnull(tiller.crossing_refusal(D)) && isnull(tiller.crossing_hold_refusal("far2")), "and she may try again, or choose another land")
+	tiller.craft.set_anchor(FALSE)
+	tiller.craft.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(tiller.craft.speed == VESSEL_SPEED_SLOW, "her crew can ring a speed at once")
+	tiller.craft.set_speed(VESSEL_SPEED_STOP)
+	tiller.craft.set_anchor(TRUE)
+	D.handcuffed = null
+
+	// ---- Nobody could be taken: she is built again, and the new tiller steers ----
+	var/turf/pivot = get_turf(tiller)
+	var/obj/structure/hull_tiller/old_tiller = tiller
+	probe_depart_refuse = TRUE
+	// An admin's send takes Dee's logged-out body, so the party reaches the agent.
+	tiller.admin_crossing = TRUE
+	var/turned = tiller.cross("far1")
+	probe_depart_refuse = FALSE
+	var/obj/structure/hull_tiller/rebuilt = locate(/obj/structure/hull_tiller) in pivot
+	naval_check(findtext(turned, "Nobody could make the crossing") && QDELETED(old_tiller), "a party the far side turns back leaves her here and the struck tiller is gone ([turned])")
+	naval_check(rebuilt && rebuilt != old_tiller && rebuilt.craft && craft_at(pivot) == rebuilt.craft && rebuilt.craft.name == "Auk", "she is built again where she lay, with a working tiller")
+	naval_check(rebuilt && isnull(rebuilt.crossing_hold) && isnull(rebuilt.crossing_refusal(D)) && !D.travel_held() && !QDELETED(D), "her new tiller holds nothing and her crew can act and leave again")
 
 	// ---- Courses on the world chart: plotting holds her too ----
 	tiller = probe_ship("Gull", 50)

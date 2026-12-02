@@ -33,6 +33,7 @@
   "/obj/item/stack/flax_tow",
   "/obj/item/stack/textile_lint",
   "/obj/structure/flax_comb",
+  "/obj/structure/ropewalk",
   "/obj/structure/reagent_dispensers/dew_collector",
   "/obj/structure/civ_generator/solar",
   "/obj/structure/civ_generator/nuclear",
@@ -169,5 +170,17 @@
   "/obj/structure/gene_lab",
   "/obj/item/gene_gun",
   "/obj/item/gene_cartridge",
-  "/obj/item/weapon/branding_iron"
+  "/obj/item/weapon/branding_iron",
+  "/obj/structure/altar/holy_site/menhir",
+  "/obj/structure/altar/holy_site/fire_altar",
+  "/obj/structure/altar/holy_site/shrine",
+  "/obj/structure/altar/holy_site/shrine/icon",
+  "/obj/structure/altar/holy_site/shrine/lamp",
+  "/obj/structure/altar/holy_site/stupa",
+  "/obj/structure/altar/holy_site/prayer_wheel",
+  "/obj/structure/altar/holy_site/marker",
+  "/obj/structure/altar/holy_site/marker/ribbons",
+  "/obj/structure/altar/holy_site/marker/handprints",
+  "/obj/structure/religious/torii",
+  "/obj/structure/faith_offering_box"
 ]

@@ -145,6 +145,30 @@ var/fl_runtime_error = FALSE
 	for (var/state in list("grease_horn", "grease_horn_open", "fat_lamp", "fat_lamp-on"))
 		fl_check(state in icon_states('icons/obj/fat_lights.dmi'), "sprite [state] exists")
 
+	// A fat lamp on a tool handle makes a torch and gives up the fat a torch needs.
+	basic_crafting_recipes += "/obj/item/flashlight/torch" // the torch recipe's research gate is not under test here
+	var/obj/item/weapon/material/handle/hnd = new(T)
+	lamp.fuel = 1799
+	var/obj/item/flashlight/torch/made = hnd.make_torch(U, 600)
+	fl_check(made && lamp.fuel == 1799 && !isnull(made.fuel), "make_torch itself does not touch a lamp")
+	if (made)
+		qdel(made)
+	hnd = new(T)
+	lamp.fuel = 1799
+	hnd.attackby(lamp, U)
+	fl_check(!QDELETED(hnd) && lamp.fuel == 1799, "a lamp holding less than a piece of fat leaves the handle alone")
+	lamp.fuel = 2500
+	hnd.attackby(lamp, U)
+	fl_check(QDELETED(hnd) && lamp.fuel == 700, "a lamp with enough fat turns the handle into a torch and spends a piece of fat")
+	var/made_count = 0
+	for (var/obj/item/flashlight/torch/t in T)
+		if (t == torch)
+			continue
+		made_count++
+		fl_check(t.fuel == 600, "the torch from a lamp burns ten minutes")
+		qdel(t)
+	fl_check(made_count == 1, "one torch was made from the lamp")
+
 	// A part-used piece says so.
 	fl_check(fl_lard(F) == 10, "a fresh piece of fat holds ten units of lard")
 

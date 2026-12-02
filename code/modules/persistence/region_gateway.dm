@@ -450,10 +450,21 @@
 					if(why && lobby?.client == C && C.mob == lobby)
 						to_chat(C, SPAN_WARNING(why))
 			else
-				region_gateway_wake_panel(lobby, name, "sending", "Taking you to [name]...")
+				// A land that is up is a hop with no wait: no panel opens, and any
+				// open one closes before link(). Opening and closing a browser
+				// window in the same tick as link() is the likeliest trigger of
+				// DreamSeeker closing on the hand-off (Val, 2026-12-02).
+				var/awake = peer && peer["state"] == "UP"
+				if(awake)
+					// Only a panel an earlier wake opened needs closing.
+					if(lobby.gateway_wake_land)
+						region_gateway_wake_close(lobby)
+				else
+					region_gateway_wake_panel(lobby, name, "sending", "Taking you to [name]...")
 				if(shard_group.send_player(C, home, !roster, roster ? slot : 0))
 					sent = TRUE
-					region_gateway_wake_close(lobby)
+					if(!awake)
+						region_gateway_wake_close(lobby)
 					break
 		else if(where["wait"] != told)
 			told = where["wait"]

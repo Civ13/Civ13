@@ -22,7 +22,11 @@ Code: `code/modules/naval/ship_draught.dm`. Limits: `code/__defines/naval.dm`.
   killick, iron anchor, hand bilge pump, plank wall, door, window, crate, bed,
   steam bilge pump, sump pump, steam engine, wooden cannon, cannon, torpedo
   tube, steel window, steel door, ladder, and the submarine fittings: ballast
-  tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`) or null. Every piece is something a built
+  tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`, and
+  the engine maker's engines: gasoline `EG`, two-stroke `ET`, ethanol `EA`,
+  high efficiency `EF`, diesel `ED`, biodiesel `EB`, Hesselman `EH`, hot bulb
+  `EO`, turbine `EU`, their fuel tanks `FY` `FM` `FT` `FX`, and the fitted
+  gear below) or null. Every piece is something a built
   hull takes aboard and works afloat; a row's `fires` flag marks a gun and
   `drive = "engine"` an engine;
 - upper deck: TRUE when the tile carries deck on the level above (the same
@@ -77,8 +81,53 @@ or 2 steel for a bulwark on steel floor; boats and ships only, see
 (the probe checks every piece), burden and ballast are hull_load.dm's, and
 pushes are `CRAFT_SAIL_THRUST` (a mast on a reach), `CRAFT_OAR_THRUST` (a
 manned bench) and an engine's `maxpower` with every fire lit (`engine_push()`,
-`engine_step()`). The estimate is for an empty ship; cargo, crew and bilge water
+`engine_step()`; `ship_draught_engine_power()` scales an internal engine by its
+row's `cc`).
+
+### Engines that burn liquid fuel
+
+The engine pieces other than the steam engine `E` carry `engine` (their row in
+`vehicle_draught_engines`), `cc` (the size the slipway builds: 2000, the
+two-stroke 1000) and `node` (`machined_tools`, the engine maker's research).
+Their cost is the engine maker's steel per 1000 cc at that size
+(`tests/ship_draught` checks it). The slipway refuses a sheet whose engines
+need research the builder lacks (`draught_research_refusal()`), builds them at
+their size (`draught_size_engine()`), and the `engine_era` check makes an
+engine newer than the map's era an error (`engine_age_allowed()`, #7789); the
+designer palette leaves such engines off. Each one needs a fuel barrel coupled
+to it afloat, which the checks note. Breaking a hull up sets an internal engine
+down whole. The estimate is for an empty ship; cargo, crew and bilge water
 make her slower.
+
+### Fuel tanks and fitted gear
+
+`code/modules/naval/ship_fittings.dm`. Everything a hull is fitted with by
+hand can be drawn, at its hand recipe's cost
+(`tests/ship_draught/test_draught_sources.py`):
+
+- Fuel tanks (`"tank"` rows): small 120u `FY`, medium 180u `FM`, large 250u
+  `FT`, huge 450u `FX`. A tank on one of the eight tiles round an engine is
+  that engine's: `tank_pairs()` takes her engines from the stern row forward
+  and gives each the biggest tank beside it that no earlier engine took. The
+  slipway couples each pair as she is launched (`couple_draught_tanks()`), as
+  a hand does who clicks the engine with the tank. A tank beside no engine is
+  built loose. The `fuel_tanks` check notes the coupled tanks and warns of an
+  engine left without one once any tank is drawn.
+- Deck gear: capstan `CP`, ship's strongbox `SX`, searchlight `SL`.
+- A warship's fittings: ship's gun turret `GT`, shell rack `SR` (in her hold
+  under a turret it is the turret's magazine), belt armour plate `AP`, depth
+  charge rack `DC`, hydrophone set `HY`, Oropesa sweep `SO`, magnetic sweep
+  reel `SM`, degaussing coil `DG`. The `war_fittings` check notes a turret
+  with no rack under it, a rack that points onto her own deck and a plate
+  away from her sides.
+- `"bolted"` rows (rack, hydrophone, sweeps, coil) are bolted to her deck as
+  the slipway builds them (`draught_fit_piece()`); hand-built ones want a
+  wrench first.
+- `"node"` is the research a piece's hand recipe is under
+  (`research_tree/research_node.dm`); `draught_research_refusal()` will not
+  lay a draught out for a hand who lacks it. Fuel tanks, the searchlight, the
+  warship fittings, the torpedo tube and the diving fittings carry one, as the
+  engines do.
 
 ## Codes and the sheet
 
@@ -252,6 +301,29 @@ Codes only describe a plan: building one still needs the materials, research,
 site and workers, so imports are not gated behind Discord verification. `S.draught()` still returns only a ship, so the slipway never sees a
 submarine; it refuses a submarine sheet by name.
 
+## Figures
+
+`code/modules/naval/ship_figures.dm`: `figures()` returns rows of label, value
+and hint. `summary_text()` prints them and `summary_data()` carries them as
+`figures` for the window's "Her figures" table. Nothing is reckoned twice:
+
+- Push: `sail_push()`, her benches by `CRAFT_OAR_THRUST` and `engine_push()`
+  against `mass()`, with the pushes half and full ahead need
+  (`CRAFT_THRUST_HALF`, `CRAFT_THRUST_FULL`, as `max_speed()` reads them).
+- Pace: tiles a minute at `best_step()`.
+- Engines burn, Fuel lasts, Range (only with engines that burn fuel from a
+  tank): each engine's full-load burn is `ship_draught_engine_burn()`, the
+  figure `draught_size_engine()` gives the built engine; under way it burns
+  its idle share (`engine_fuel_per_second()`) and the order's share of full
+  load (`engine_craft_fuel()`, which `craft_burn()` takes at every hop).
+  Fuel time and range are for the smallest tank drawn beside one of her
+  engines (`coupled_tank_units()`), or a 450-unit tank coupled to each engine
+  when none is drawn, at every order up to `engine_step()`; the thirstiest
+  engine runs dry first.
+- Steam: a steam engine burns its boiler fires, not a tank.
+- Aboard: rowers, beds, crates, cannon, gun turrets, torpedo tubes, depth
+  charge racks, belt armour plates and pumps drawn.
+
 ## Submarine sheets
 
 `code/modules/naval/sub_draught.dm` and the window in `sub_designer.dm`.
@@ -279,6 +351,28 @@ bulkhead right across her without a door. `costs()` is her sections
 (`SUB_DRAUGHT_SECTION_STEEL` each), `sub_draught_fixed_cost` (the controls and
 the stern fuel tank) and her fittings' hand recipes; `tests/ship_draught`
 holds all of them to the recipe file.
+
+Figures (`code/modules/naval/sub_figures.dm`): `figures()` returns rows of
+label, value and hint that the window's Figures panel lists (`subFigures`) and
+`summary_text()` prints (`summary_text(FALSE)` leaves them out for the
+window). Each calls the proc the boat uses, so a sheet and the boat assembled
+from it agree:
+
+- top speed: `submarine_speeds(submarine_sheet_hull(length))`
+  (`ships/submarine_assembly.dm`);
+- battery, submerged tiles with and without floodlights, charge time and
+  sonar pings: `submarine_battery_capacity()`, `submarine_battery_tiles()`,
+  `submarine_battery_charge_seconds()`, `submarine_battery_pings()`
+  (`ships/submarine_systems.dm`);
+- air for a watch of two and a crew of six: `submarine_air_endurance()`, which
+  breathes and vents a fresh hull through `sub_air_submerged()`, the loop a
+  dived boat's `air_step()` runs (`ships/submarine_air.dm`), until the air is
+  not breathable (six hours at most);
+- stern tank, and the time and tiles it runs the pen's diesel:
+  `engine_fuel_per_second()` at `ENGINE_IDLE_POWER_SHARE`. Her diesel must run
+  for her to make way dived or not, so the tank sets her range.
+
+The `endurance` check (order 45) notes the submerged tiles and air time.
 
 Codes: `C13SUB/1/<name>/<length>/<col,row,frame,fitting,wall>;...` with every
 section listed and `-` for none. `sub_draught_examples()` are the pen's Scout

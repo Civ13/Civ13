@@ -32,6 +32,8 @@
 #define AIRCRAFT_FLIGHT_BURN_CRUISE 1
 // The engine module's FUEL_CONSUMPTION_MODIFIER, which is file-local there.
 #define AIRCRAFT_FUEL_MODIFIER 2
+// Seconds of fuel left when the pilot is told to land.
+#define AIRCRAFT_LOW_FUEL_SECONDS 20
 
 var/global/list/airborne_aircraft = list()
 
@@ -66,9 +68,11 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/no_airspace_warned = FALSE
 	// The last step was refused by the edge of the world: no lift either.
 	var/tmp/edge_blocked = FALSE
+	// The low fuel warning was given this flight.
+	var/tmp/low_fuel_warned = FALSE
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
@@ -283,6 +287,7 @@ var/global/list/airborne_aircraft = list()
 	if (airborne())
 		if (!was_airborne)
 			start_altitude()
+			low_fuel_warned = FALSE
 		if (flight_state == AIRCRAFT_CRUISE)
 			altitude = max(altitude, AIRCRAFT_SURFACE_CEILING + 1)
 		else
@@ -328,6 +333,8 @@ var/global/list/airborne_aircraft = list()
 	runway_roll = 0
 	set_flight_state(AIRCRAFT_LOW)
 	visible_message(SPAN_NOTICE("\The [src] lifts off the ground and climbs into the air."))
+	if (engine && engine.on)
+		pilot_message(SPAN_NOTICE("The tank holds about [flight_endurance()] seconds of flight."))
 	if (tow_out)
 		lift_towed_glider()
 	return TRUE
@@ -513,6 +520,7 @@ var/global/list/airborne_aircraft = list()
 		addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 		return
 	burn_flight_fuel()
+	low_fuel_watch()
 	// A glider on a tow line keeps its tug's height (aircraft_glider.dm).
 	towed_flight_tick()
 	if (QDELETED(src) || !airborne())
@@ -545,14 +553,68 @@ var/global/list/airborne_aircraft = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	var/share = flight_state == AIRCRAFT_CRUISE ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW
-	// A heavier load burns more to stay up (aircraft_load.dm).
-	var/amount = E.fuelefficiency * AIRCRAFT_FUEL_MODIFIER * share * flight_fuel_node_scale(driver) * load_scale()
+	var/amount = flight_burn_per_second()
 	for (var/F in E.fuels)
 		if (E.fueltank.reagents.has_reagent(F, amount))
 			E.fueltank.reagents.remove_reagent(F, amount)
 			return amount
 	return 0
+
+// The extra fuel a second of flight burns now, on top of the engine's own running.
+/// Returns the extra fuel a second of flight burns at the current height and load.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_burn_per_second()
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E))
+		return 0
+	// A heavier load burns more to stay up (aircraft_load.dm).
+	return aircraft_flight_burn(flight_fuel_efficiency(E), flight_state == AIRCRAFT_CRUISE, flight_fuel_node_scale(driver), load_scale())
+
+// The sums of flight fuel on plain figures, so a plane that is only drawn
+// (craft/vehicle_figures.dm) is reckoned exactly as one in the air.
+// efficiency is the engine's full-load burn as flight reckons it.
+/// Returns the extra fuel a second of flight burns for an engine of that thrift, in low flight or at cruise.
+/proc/aircraft_flight_burn(efficiency, cruise = FALSE, node_scale = 1, load = 1)
+	return efficiency * AIRCRAFT_FUEL_MODIFIER * (cruise ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW) * node_scale * load
+
+/// Returns the fuel a second of the engine's own running burns at that share of its full power.
+/proc/aircraft_running_burn(efficiency, share = ENGINE_IDLE_POWER_SHARE)
+	return efficiency * clamp(share, ENGINE_IDLE_POWER_SHARE, 1) * AIRCRAFT_FUEL_MODIFIER
+
+/// Returns the whole seconds of flight that much fuel lasts at that burn a second.
+/proc/aircraft_endurance_seconds(fuel, per_second)
+	if (per_second <= 0)
+		return fuel > 0 ? AIRCRAFT_LOW_FUEL_SECONDS * 100 : 0
+	return round(fuel / per_second)
+
+// The engine's thrift as flight burn reckons it. Hand-built airframes
+// override it (aircraft_assembly.dm).
+/// Returns the fuel efficiency that flight burn is reckoned from for engine E.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_fuel_efficiency(obj/structure/engine/internal/E)
+	return istype(E) ? E.fuelefficiency : 0
+
+// Seconds the tank keeps her in the air at the current height, load and
+// throttle: flight burn plus the engine's own running (internal_combustion.dm).
+/// Returns about how many seconds of flight the fuel in the tank lasts, or 0 with none.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_endurance()
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E) || !E.fueltank || !E.fueltank.reagents)
+		return 0
+	var/best = 0
+	for (var/F in E.fuels)
+		best = max(best, E.fueltank.reagents.get_reagent_amount(F))
+	var/running = E.maxpower > 0 ? aircraft_running_burn(E.fuelefficiency, E.currentpower / E.maxpower) : 0
+	return aircraft_endurance_seconds(best, flight_burn_per_second() + running)
+
+// Once a flight, a warning while there is still time to land.
+/// Warns the pilot once a flight when the fuel left lasts under AIRCRAFT_LOW_FUEL_SECONDS.
+/obj/structure/vehicleparts/axis/aircraft/proc/low_fuel_watch()
+	if (low_fuel_warned || !engine || !engine.on)
+		return
+	var/left = flight_endurance()
+	if (left > AIRCRAFT_LOW_FUEL_SECONDS)
+		return
+	low_fuel_warned = TRUE
+	pilot_message(SPAN_DANGER("Fuel is running low: about [left] second\s of flight left. Land soon or the engine will stall."))
 
 /obj/structure/vehicleparts/axis/aircraft/do_vehicle_check()
 	if (!airborne())
@@ -687,6 +749,7 @@ var/global/list/airborne_aircraft = list()
 			return TRUE
 	return FALSE
 
+#undef AIRCRAFT_LOW_FUEL_SECONDS
 #undef AIRCRAFT_FUEL_MODIFIER
 #undef AIRCRAFT_FLIGHT_BURN_CRUISE
 #undef AIRCRAFT_FLIGHT_BURN_LOW

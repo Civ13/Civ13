@@ -39,6 +39,25 @@ is none. The name uses `_` for spaces and leaves out `/ ; , : _`.
 
 Design code: `C13TRAIN/1/<name>/<car>;<car>;...` (`DESIGN_CODE_TRAIN_MAX`).
 
+## Figures
+
+`code/modules/1713/train_figures.dm`: `figures()` returns rows of label, value
+and hint that the window lists under its counts (`trainFigures`) and
+`summary_text()` prints (`summary_text(FALSE)` leaves them out for the window).
+Each is the built train's own figure:
+
+- Weight: every car's empty weight, a platform section each and an engine's
+  own `train_weight` in place of one (`train_draught_car_weight()`).
+- Pull: the `haul` of every engine drawn.
+- Top speed: `train_top_speed()` of the leading engine's step, times pull over
+  weight when the train is the heavier, as `cruise_speed()` has it.
+- Fuel: the leading engine's `max_fuel` over `train_fuel_per_tile()` at full
+  throttle on the empty train, and again with the bunkers of the tenders next
+  to it (`train_tender_fuel_max()`). An electric says it burns none.
+- Water (steam): its tank and boiler over `train_water_per_tile()` of
+  `train_engine_work()`, and with its tenders' tanks.
+- Helpers: how many more engines work the train.
+
 ## Checks
 
 Kind `train_sheet` (`train_draught_checks.dm`, framework in

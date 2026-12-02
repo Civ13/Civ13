@@ -56,6 +56,45 @@
 	component_check(vest && vest.armor["gun"] == 65 && vest.slowdown == 0.4, "armor legacy vest stats")
 	W.retrieve(H)
 	qdel(vest)
+	// Exercise the actual insertion, timer and debit for both Dayfields.
+	map.complete_node(H.civilization, "trench_warfare")
+	var/list/dayfield_stock = list(
+		/obj/item/stack/material/steel = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/twentyfive = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/fine = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/nickel = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/maraging = "Dayfield body armor",
+		/obj/item/stack/material/steel/blister = "Dayfield body armor")
+	for (var/stock_type in dayfield_stock)
+		var/recipe = dayfield_stock[stock_type]
+		component_check(W.select_recipe(H, recipe), "select [recipe]")
+		var/is_heavy = (recipe == "Heavy Dayfield body armor")
+		var/steel_cost = is_heavy ? 14 : 6
+		var/board_cost = is_heavy ? 6 : 4
+		var/result_type = is_heavy ? /obj/item/clothing/accessory/armor/modern/british/heavy : /obj/item/clothing/accessory/armor/modern/british
+		var/obj/item/stack/material/resin_laminate/laminate = armor_stage(W, H, /obj/item/stack/material/resin_laminate, board_cost + 1)
+		var/obj/item/stack/material/steel/short_stock = new(H, steel_cost - 1, FALSE)
+		H.l_hand = short_stock
+		component_check(!W.insert(short_stock, H) && short_stock.loc == H, "[recipe] rejects a short steel stack")
+		qdel(short_stock)
+		var/obj/item/stack/material/iron/nonsteel = new(H, steel_cost, FALSE)
+		H.l_hand = nonsteel
+		component_check(!W.insert(nonsteel, H) && nonsteel.loc == H, "[recipe] rejects iron")
+		qdel(nonsteel)
+		var/obj/item/stack/material/steel/stock = armor_stage(W, H, stock_type, steel_cost + 2)
+		var/obj/item/armor = W.assemble(H)
+		component_check(armor && armor.type == result_type && armor.loc == W, "[recipe] assembles with [stock_type]")
+		component_check(laminate.amount == 1 && stock.amount == 2, "[recipe] pays exact laminate and steel cost")
+		// Graded steel strengthens Dayfield like anvil armour; ordinary grades leave it as is.
+		var/base_gun = is_heavy ? 65 : 40
+		if (armor && stock.armor_pierce_grade > 1)
+			component_check(armor:armor["gun"] > base_gun && findtext(armor.desc, "forged from"), "[recipe] ignores [stock_type] grade")
+		else if (armor)
+			component_check(armor:armor["gun"] == base_gun, "[recipe] changed by ungraded [stock_type]")
+		W.retrieve(H)
+		qdel(armor)
+		qdel(laminate)
+		qdel(stock)
 	for (var/scenario in list("cancel", "remove", "amount", "move", "bench_move", "epoch", "delete"))
 		W.selected_tool = "Armor carrier"
 		C = armor_stage(W, H, /obj/item/stack/material/cloth, 4)
@@ -98,6 +137,7 @@
 	H.civilization = "armor_ci"
 	W.retrieve(H)
 	qdel(K)
+	run_armor_refusal_checks(W, H)
 	W.selected_tool = "Armor carrier"
 	var/obj/item/stack/material/cloth/wrong = new(H, 4, FALSE)
 	H.l_hand = wrong
@@ -122,3 +162,40 @@
 		component_check(loaded.assemble(H), "armor restored inputs assemble")
 	qdel(loaded)
 	qdel(W)
+
+// A refused input says why (player report 2026-12-01: the bench refused steel
+// silently). Locked recipe, wrong recipe, short stack, wrong material, duplicate.
+/proc/run_armor_refusal_checks(obj/structure/component_workbench/armor/W, mob/living/human/component_ci/H)
+	W.retrieve(H)
+	map.ordinal_age = 4
+	W.selected_tool = "Heavy Dayfield body armor"
+	var/obj/item/stack/material/steel/S = new(H, 14, FALSE)
+	H.l_hand = S
+	var/refusal = W.input_refusal(S, H)
+	component_check(!W.insert(S, H) && findtext(refusal, "not unlocked"), "armor locked recipe gives no reason: [refusal]")
+	map.ordinal_age = 7
+	W.selected_tool = "Armor carrier"
+	refusal = W.input_refusal(S, H)
+	component_check(!W.insert(S, H) && findtext(refusal, "Select a recipe that takes it"), "armor wrong recipe gives no reason: [refusal]")
+	W.selected_tool = "Heavy Dayfield body armor"
+	component_check(findtext(W.recipe_status(), "missing"), "armor status hides missing inputs")
+	var/obj/item/stack/material/steel/fine/short = new(H, 13, FALSE)
+	H.l_hand = short
+	refusal = W.input_refusal(short, H)
+	component_check(!W.insert(short, H) && findtext(refusal, "at least 14"), "armor short stack gives no reason: [refusal]")
+	qdel(short)
+	var/obj/item/stack/material/iron/iron = new(H, 14, FALSE)
+	H.l_hand = iron
+	refusal = W.input_refusal(iron, H)
+	component_check(!W.insert(iron, H) && findtext(refusal, "does not use"), "armor wrong material gives no reason: [refusal]")
+	qdel(iron)
+	H.l_hand = S
+	component_check(W.insert(S, H), "armor refusal checks steel staging")
+	var/obj/item/stack/material/steel/nickel/again = new(H, 14, FALSE)
+	H.l_hand = again
+	refusal = W.input_refusal(again, H)
+	component_check(!W.insert(again, H) && findtext(refusal, "already holds"), "armor duplicate input gives no reason: [refusal]")
+	component_check(findtext(W.recipe_status(), "staged"), "armor status hides staged inputs")
+	qdel(again)
+	W.retrieve(H)
+	qdel(S)

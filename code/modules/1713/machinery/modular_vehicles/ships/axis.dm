@@ -144,6 +144,8 @@
 				moving = FALSE
 				stopmovementloop()
 			for(var/mob/living/L in TT)
+				if (L.loc == TT && sea_wildlife_in_water(L, TT))
+					continue
 				var/protec = FALSE
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE

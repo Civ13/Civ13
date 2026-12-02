@@ -61,6 +61,8 @@
 	. = 0
 	for (var/mob/living/human/M in attendees)
 		A.arcane_altar_worship(M)
+		M.faith_note_worship() // god_might.dm
+		M.faith_site_rule_note(A) // faith_site_rules.dm
 		if (divine_book_key(M.divine_patron) != god || !M.magic_allowed() || M.faith_god_dormant())
 			continue
 		var/obj/target = null
@@ -71,6 +73,8 @@
 			continue
 		var/amount = FAITH_WORSHIP_FEED * (M.faith_rank_now() == "novice" ? 2 : 1) * percent / 100
 		. += ward_refill(target, round(magic_era_power(amount), 1), "worship", M)
+	if (faith_sanctified()) // faith_sanctity.dm: only a sanctified leader's worship feeds the temple
+		. += faith_temple_worship(A, weight) // faith_temples.dm
 	if (.)
 		log_game("Worship of [A.religion] at [A.x],[A.y],[A.z] fed [.] charge to repositories of [god].")
 

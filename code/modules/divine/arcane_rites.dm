@@ -188,6 +188,7 @@ var/global/list/arcane_rites = null
 		names += "[A] ([A.type])"
 	arcane_rite_consume(R, met["used"])
 	O.arcane_altar_worship(src)
+	faith_temple_from(O, added / 2, "rite", target) // faith_temples.dm
 	log_game("[key_name(src)] led the rite [arcane_rite_label(R)] at an altar of [god] with [english_list(names)]: [added] charge to [target.magic_repo_id][task ? ", counted as work on its rite" : ""].")
 	to_chat(src, SPAN_NOTICE("<i>The rite is accepted.</i>"))
 	return TRUE

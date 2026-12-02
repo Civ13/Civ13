@@ -1,6 +1,7 @@
 """Offline cordage compatibility, catalog and Help contracts. No native launch."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -23,6 +24,18 @@ class RopeSourceTests(unittest.TestCase):
         rows = (ROOT / 'config/crafting/material_recipes_global.txt').read_text().splitlines()
         for row in fixture['legacy_recipes']:
             self.assertIn(row, rows)
+
+    def test_rope_tools_sprites(self):
+        """The flax comb and ropewalk use their own generated sheet and every state they set is in it."""
+        sys.path.insert(0, str(ROOT / 'tests/sprites'))
+        import create_rope_tools
+        self.assertTrue(create_rope_tools.check(), 'rerun tests/sprites/create_rope_tools.py')
+        names = {name for name, _, _ in create_rope_tools.states()}
+        for path in (PATH, 'code/modules/1713/flax_processing.dm'):
+            source = (ROOT / path).read_text()
+            self.assertEqual(source.count("icon = 'icons/obj/rope_tools.dmi'"), 1)
+            used = set(re.findall(r'"((?:flax_comb|ropewalk)\w*)"', source))
+            self.assertTrue(used and used <= names, used - names)
 
     def test_mutations_have_reviewed_targets(self):
         for control in (None, *runner.CONTROLS):

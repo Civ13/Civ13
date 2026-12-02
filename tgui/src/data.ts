@@ -41,6 +41,9 @@ export type PanelForm = { label?: string; action?: string; id?: string | number;
 export type PanelCell = string | number | { text?: string; tone?: string };
 export type PanelData = { notes?: string[]; sections?: PanelSection[] };
 export type PromptData = { message?: string; choices?: string[] };
+// Icon picker: id is the 1-based answer; why is the reason an option cannot be picked now.
+export type PickerOption = { id?: number; name?: string; desc?: string; details?: string[]; why?: string; image?: string; swatches?: string[]; layers?: { image?: string; tint?: string }[] };
+export type PickerData = { message?: string; options?: PickerOption[]; usual?: number; more_images?: number };
 // Admin Spawn picker: the server searches its cached type list; results are the best matches.
 export type SpawnMenuEntry = { path?: string; name?: string; kind?: string };
 export type RememberedPortrait = { size?: number; palette?: string[]; pixels?: string };

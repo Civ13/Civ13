@@ -795,17 +795,17 @@ var/list/vocal_emotes = list(
 							surrendered = FALSE
 
 			if ("pee")
-				handle_piss()
+				handle_piss(TRUE)
 
 			if ("poop")
-				handle_shit()
+				handle_shit(TRUE)
 
 			if ("help")
 				to_chat(src, {"blink, blink_r, blush, bow-(none)/mob, burp, choke, chuckle, clap, collapse, cough,)
 	cry, drool, eyebrow, frown, gasp, giggle, groan, grumble, handshake, hug-(none)/mob,
 	grin, laugh, look-(none)/mob, moan, mumble, nod, point-atom, raise, salute, shake, shiver, shrug,
 	sigh, signal-#1-10, smile, sneeze, sniff, snore, stare-(none)/mob, scream, surrender, tremble, twitch,
-	wink, yawn, charge, piss, poop"})
+	wink, yawn, charge, pee, poop"})
 
 			else
 				to_chat(src, "<span class = 'notice'>Unusable emote '[act]'. Say *help for a list.</span>")

@@ -160,16 +160,22 @@
 	if (mine && !mine["appealed"])
 		options += "Appeal to the head"
 	if (rank == "clergy" || rank == "head")
-		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step")
+		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step", "Survey the house")
 		if (faith_head_open(F))
 			options += "Vote for a new head"
+		options += "Dedicate a holy site here"
+	options += faith_sanctity_options(rank) // faith_sanctity.dm (hidden)
 	if (rank == "head")
 		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
 	options += "Cancel"
 	var/choice = WWinput(src, "What do you want to do?", "[religion]", "Cancel", options)
+	if (faith_sanctity_choice(choice))
+		return
 	switch (choice)
 		if ("Roster")
 			faith_show_roster()
+		if ("Dedicate a holy site here")
+			faith_dedicate_site() // faith_holy_sites.dm
 		if ("Appeal to the head")
 			faith_appeal_step(religion)
 		if ("Make a novice")
@@ -216,6 +222,8 @@
 			faith_interdict(0)
 		if ("Faith record")
 			faith_show_record()
+		if ("Survey the house")
+			faith_survey_house() // faith_houses.dm
 
 /mob/living/human/proc/faith_pick(list/people, question)
 	if (!people.len)
@@ -241,6 +249,8 @@
 	if (rank == "clergy" && M.getStatCoeff("philosophy") < 1.5)
 		to_chat(src, SPAN_WARNING("[M.real_name] needs philosophy 1.5 or more to join the clergy."))
 		return FALSE
+	if (rank == "clergy" && theirs == "novice" && !faith_points_ready_for_clergy(M)) // faith_houses.dm
+		return FALSE
 	M.faith_set_rank(rank)
 	faith_change(religion, /proc/faith_log_change, "[real_name] made [M.real_name] [rank == "member" ? "an ordinary member" : rank].")
 	to_chat(src, "[M.real_name] is now [rank == "member" ? "an ordinary member" : "\a [rank]"] of the [religion] faith.")
@@ -262,6 +272,8 @@
 	if (islist(F["guard"]) && F["guard"]["[ckey]|[M.ckey]|[step]"])
 		to_chat(src, SPAN_WARNING("You imposed that on [M.real_name] within the last 7 days."))
 		return FALSE
+	if ((step in list("admonition", "minor")) && faith_sanct_blocks()) // faith_sanctity.dm
+		return FALSE
 	reason = copytext("[reason]", 1, 121)
 	if (step == "major" && (rank != "head" || M.faith_rank_now() == "head"))
 		faith_change(religion, /proc/faith_propose, M.ckey, ckey, reason)
@@ -277,6 +289,7 @@
 	if (step != "admonition" && M.faith_rank_now() != "member")
 		M.faith_set_rank("member")
 	M.faith_sync()
+	faith_cast_out_rite(M, step) // faith_sanctity.dm
 	return TRUE
 
 /mob/living/human/proc/faith_lift_menu(any_step)
@@ -381,6 +394,11 @@
 			if (names.len)
 				lines += "[capitalize(rank)]: [jointext(names, ", ")]"
 	lines += "Living members in this land: [faith_members_here(religion)]"
+	if (isnum(F["grade"]) && F["grade"] >= 0)
+		lines += "House of worship: [lowertext(faith_house_grade_name(F["grade"]))]" // faith_houses.dm
+	lines += faith_givers_lines(F)
+	if (faith_points_now())
+		lines += "Your faith points: [faith_points_now()]"
 	var/list/cast_out = faith_anathema_names(religion)
 	if (cast_out.len)
 		lines += "Anathema: [html_encode(jointext(cast_out, ", "))]"
@@ -533,17 +551,7 @@ obj/structure/altar
 	spawn(10)
 		var/list/look = religion_look_data(religion)
 		if (look)
-			name = "[religion]'s altar"
-			desc = "This is a altar dedicated to the [religion] religion."
-			var/image/overc = image("icon" = icon, "icon_state" = "thin_banner_1")
-			overc.color = look["color2"]
-			overlays += overc
-			var/image/overc1 = image("icon" = icon, "icon_state" = "thin_banner_2")
-			overc1.color = look["color1"]
-			overlays += overc1
-			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look["symbol"]]")
-			overs.color = look["color1"]
-			overlays += overs
+			faith_altar_dress(look) // faith_holy_sites.dm
 		update_icon()
 		invisibility = 0
 
@@ -583,6 +591,8 @@ obj/structure/altar
 			health -= W.force * 0.20
 	playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
 	user.do_attack_animation(src)
+	if (health <= 0)
+		faith_altar_broken(user) // faith_temples.dm
 	try_destroy()
 	..()
 
@@ -603,6 +613,8 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 				H.faith_hold_worship(src) // faith_worship.dm
 
 			if ("Conversion")
+				if (H.faith_sanct_blocks()) // faith_sanctity.dm
+					return
 				var/list/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(2,loc))
 					if (M.religion != religion && !faith_barred(religion, M))

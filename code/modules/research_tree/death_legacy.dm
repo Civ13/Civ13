@@ -69,7 +69,7 @@ var/global/death_legacy_test_hours = 0
 // fraction of scholarship, fraction of crafting and dexterity gains, subjects).
 // Each earlier return in the same day doubles it.
 /// Returns the list of loss fractions for a death cause, adjusted for returns.
-/proc/death_legacy_loss(cause, returns = 0)
+/proc/death_legacy_loss(cause, returns = 0, burial = 0)
 	var/list/loss
 	switch (cause)
 		if ("starved", "thirst", "cold", "heat", "disease", "poison")
@@ -83,7 +83,8 @@ var/global/death_legacy_test_hours = 0
 		else
 			loss = list(0.1, 0, 0, 0)
 	var/times = 2 ** clamp(returns, 0, 6)
-	return list(min(1, loss[1] * times), min(1, loss[2] * times), min(1, loss[3] * times), loss[4] * times)
+	var/share = burial_loss_share(burial) // death_burial.dm: burial lightens the loss
+	return list(min(1, loss[1] * times * share), min(1, loss[2] * times * share), min(1, loss[3] * times * share), round(loss[4] * times * share))
 
 /// Returns a word for a fraction, such as all or a tenth.
 /proc/death_legacy_share_text(fraction)
@@ -127,8 +128,8 @@ var/global/death_legacy_test_hours = 0
 
 // One sentence naming what a return costs.
 /// Returns the text describing what is lost on a death from cause.
-/proc/death_legacy_loss_text(cause, returns = 0)
-	var/list/loss = death_legacy_loss(cause, returns)
+/proc/death_legacy_loss_text(cause, returns = 0, burial = 0)
+	var/list/loss = death_legacy_loss(cause, returns, burial)
 	var/list/parts = list()
 	if (loss[1] > 0)
 		parts += "[death_legacy_share_text(loss[1])] of what their body skills had gained"
@@ -138,13 +139,13 @@ var/global/death_legacy_test_hours = 0
 		parts += "the [loss[4]] subjects they learned last"
 	if (loss[2] > 0)
 		parts += "[death_legacy_share_text(loss[2])] of their scholarship"
-	return english_list(parts)
+	return english_list(parts, "nothing")
 
 // The account's record if it still holds knowledge, else null.
 /// Returns the unexpired death legacy record for account, or null.
 /proc/death_legacy_record(account)
 	var/list/record = account ? death_legacies[account] : null
-	if (!islist(record) || !record["kept"] || death_legacy_now() - record["at"] >= DEATH_LEGACY_HOURS)
+	if (!islist(record) || !record["kept"] || death_legacy_now() - record["at"] >= burial_record_hours(record, DEATH_LEGACY_HOURS))
 		return null
 	return record
 
@@ -189,6 +190,7 @@ var/global/death_legacy_test_hours = 0
 	record["skills"] = skills
 	var/obj/structure/bed/B = region_home_bed(account)
 	record["bed"] = B && B.legacy_established(account, now) && death_legacy_near(record, get_turf(B)) ? 1 : 0
+	burial_note_death(H, account, record) // death_burial.dm
 	to_chat(H, SPAN_NOTICE("What you knew is not lost yet. For one day, a new character who starts within [DEATH_LEGACY_RANGE] tiles of here, beside your faction's recruitment station[record["bed"] ? " or at your own bed" : " or at a bed you had held for a day"], keeps it, less [death_legacy_loss_text(cause[1], returns)]."))
 
 // TRUE when a character starting on T this way would get the record back.
@@ -219,9 +221,10 @@ var/global/death_legacy_test_hours = 0
 			keeps += "with [faction]"
 	var/obj/structure/bed/B = region_home_bed(account)
 	var/bed = region_home_enabled() && B && B.valid_character_bed(null) && death_legacy_reachable(account, get_turf(B), FALSE)
-	var/who = "[record["name"]] [death_legacy_cause_text(record["cause"])]"
-	var/cost = death_legacy_loss_text(record["cause"], record["returns"])
-	var/bed_cost = death_legacy_loss_text(record["cause"], record["returns"] + DEATH_LEGACY_BED_EXTRA)
+	var/burial = burial_level(record) // death_burial.dm
+	var/who = "[record["name"]] [death_legacy_cause_text(record["cause"])][burial ? " and was [burial_level_text(burial)]" : ""]"
+	var/cost = death_legacy_loss_text(record["cause"], record["returns"], burial)
+	var/bed_cost = death_legacy_loss_text(record["cause"], record["returns"] + DEATH_LEGACY_BED_EXTRA, burial)
 	var/others = english_list(keeps, "", " or ")
 	if (bed && keeps.len)
 		return "\n\n[who]. Starting [others] keeps what they knew, less [cost]. Starting at your bed (the choice '[wilds]') keeps it less [bed_cost]."
@@ -258,7 +261,8 @@ var/global/death_legacy_test_hours = 0
 	// less inside a Town or City of the account's own side (province_ranks.dm).
 	var/bed_extra = by_station ? 0 : DEATH_LEGACY_BED_EXTRA * province_rank_bed_extra(account, get_turf(H))
 	var/charged = record["returns"] + bed_extra
-	var/list/loss = death_legacy_loss(record["cause"], charged)
+	var/burial = burial_level(record) // death_burial.dm
+	var/list/loss = death_legacy_loss(record["cause"], charged, burial)
 	var/list/nodes = clean_recipe_node_ids(record["nodes"])
 	if (loss[4] > 0)
 		nodes.Cut(max(1, nodes.len - loss[4] + 1))
@@ -286,8 +290,10 @@ var/global/death_legacy_test_hours = 0
 	if (istext(record["people"]))
 		H.legacy_people = record["people"] // read once by choose_origin (origins.dm)
 	to_chat(H, "<big><font color='#3d9e3d'><b>You remember what [record["name"]] knew.</b></font></big>")
-	to_chat(H, SPAN_NOTICE("Lost with that death: [death_legacy_loss_text(record["cause"], charged)][by_station ? "" : ", [round(2 ** bed_extra, 0.01)] times for starting at a bed instead of your faction's station"]. Another return within a day costs double."))
-	death_legacies[account] = list("at" = record["at"], "weak" = 0, "kept" = 0, "returns" = record["returns"] + 1, "used" = death_legacy_now())
+	if (burial)
+		to_chat(H, SPAN_NOTICE("[record["name"]] was [burial_level_text(burial)], and less was lost."))
+	to_chat(H, SPAN_NOTICE("Lost with that death: [death_legacy_loss_text(record["cause"], charged, burial)][by_station ? "" : ", [round(2 ** bed_extra, 0.01)] times for starting at a bed instead of your faction's station"]. [burial >= 2 ? "This return does not count towards doubling." : "Another return within a day costs double."]"))
+	death_legacies[account] = list("at" = record["at"], "weak" = 0, "kept" = 0, "returns" = record["returns"] + (burial >= 2 ? 0 : 1), "used" = death_legacy_now())
 	return TRUE
 
 // ---------- Weakness after a death ----------
@@ -346,6 +352,9 @@ var/global/death_legacy_test_hours = 0
 			if (istext(stat) && length(stat) <= 20 && skills.len < 40 && islist(pair) && pair.len == 2 && isnum(pair[1]) && isnum(pair[2]))
 				skills[stat] = list(clamp(pair[1], 0, 1000), clamp(pair[2], 0, 1000))
 	record["skills"] = skills
+	var/list/rites = burial_rites_clean(one["rites"]) // death_burial.dm
+	if (rites)
+		record["rites"] = rites
 	return record
 
 // Drops what is spent: a record past its day keeps only a weakness still
@@ -359,11 +368,11 @@ var/global/death_legacy_test_hours = 0
 			death_legacies -= account
 			continue
 		var/age = now - record["at"]
-		if (age >= DEATH_LEGACY_HOURS && record["kept"])
+		if (age >= burial_record_hours(record, DEATH_LEGACY_HOURS) && record["kept"])
 			record["kept"] = 0
-			record -= list("x", "y", "z", "cause", "name", "bed", "nodes", "scholarship", "reading", "lessons", "mastery", "skills")
+			record -= list("x", "y", "z", "cause", "name", "bed", "nodes", "scholarship", "reading", "lessons", "mastery", "skills", "rites")
 		var/used_lately = isnum(record["used"]) && now - record["used"] < DEATH_LEGACY_HOURS
-		if (age >= DEATH_LEGACY_HOURS && !used_lately && !(record["weak"] && age < DEATH_LEGACY_WEAK_HOURS))
+		if (age >= burial_record_hours(record, DEATH_LEGACY_HOURS) && !used_lately && !(record["weak"] && age < DEATH_LEGACY_WEAK_HOURS))
 			death_legacies -= account
 	while (death_legacies.len > DEATH_LEGACY_LIMIT)
 		death_legacies.Cut(1, 2)

@@ -146,7 +146,7 @@
 
 /// One life tick of malnourishment, called from handle_diet while awake.
 /mob/living/human/proc/handle_malnourishment()
-	taboo_hunger_tick(calories <= 0 || water <= 0) // taboo_hooks.dm
+	god_conduct_tick() // god_might.dm
 	if (kidney_recent > 0)
 		kidney_recent = kidney_recent < 0.5 ? 0 : kidney_recent * 0.99 // fades over a few minutes
 	if (calories <= 0)

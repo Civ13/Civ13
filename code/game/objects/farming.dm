@@ -538,7 +538,7 @@
 
 /obj/structure/farming/plant/tree
 	name = "tree seedling"
-	desc = "A young tree. Keep its outdoor plot watered and clear until it matures."
+	desc = "A young tree. Keep its outdoor plot clear until it matures. Nearby fresh water can water it for you."
 	icon_state = "tree-grow1"
 	plant = "tree"
 	stack = "material/wood"
@@ -630,7 +630,7 @@
 		if (site_error)
 			. += site_error
 		else if (!growing_season())
-			. += "Growth is paused by the current climate or season. Keep the seedling watered."
+			. += "Growth is paused by the current climate or season."
 
 /obj/structure/farming/plant/bamboo
 	name = "bamboo"
@@ -1256,6 +1256,17 @@
     desc = "A " + type + " [plant] plant."
     name = type + " [plant] plant"
 
+/// Liquid fresh water, including filled irrigation, keeps crops watered within two tiles.
+/proc/farming_has_freshwater(turf/plot)
+	if (!plot)
+		return FALSE
+	for (var/turf/floor/source in range(2, plot))
+		if (source.salty || istype(source, /turf/floor/beach/water/coastwater))
+			continue
+		if (is_liquid_water(source) || (source.flooded && (source.irrigation || istype(source, /turf/floor/trench/flooded))))
+			return TRUE
+	return FALSE
+
 /obj/structure/farming/plant/proc/water_proc()
 	// Exit early if the plant is a mushroom
 	if (istype(src, /obj/structure/farming/plant/mushroom) || istype(src, /obj/structure/farming/plant/mushroompsy))
@@ -1273,16 +1284,11 @@
 	if (crop_blight_step())
 		return
 
-	// Check for rain or monsoon and increase water level
+	// Storms can still kill a plant even when its soil has enough water.
 	var/area/A = get_area(loc)
 	if (!A)
 		return
 	var/falling = weather_look_at(src)
-	if (findtext(falling, "rain") || falling == "monsoon")
-		water = min(water + 15, max_water)
-		return
-
-	// Check for snow storm or sandstorm and set plant to dead
 	if (falling == "snow_storm" && !winter_hardy)
 		set_dead("frozen")
 		return
@@ -1290,14 +1296,13 @@
 		set_dead("destroyed")
 		return
 
-	// Check for nearby sources of water
-	// Water within 2 tiles means no need to manually water the plants.
-	for (var/turf/floor/WT in range(2, src))
-		if (WT.salty)
-			continue
-		if (istype(WT, /turf/floor/beach/water) || (WT.flooded && (istype(WT, /turf/floor/trench/flooded) || WT.irrigation)))
-			water = max_water
-			return
+	if (farming_has_freshwater(get_turf(src)))
+		water = max_water
+		return
+
+	if (findtext(falling, "rain") || falling == "monsoon")
+		water = min(water + 15, max_water)
+		return
 
 	// Decrease water level based on climate and heat wave
 	var/water_before = water
@@ -1355,5 +1360,7 @@
 	..(user)
 	if (ishuman(user))
 		var/mob/living/human/H = user
+		if (!vstatic && !wild && max_water && stage <= readyStageMax && farming_has_freshwater(get_turf(src)))
+			to_chat(H, SPAN_NOTICE("Nearby fresh water keeps this plant watered."))
 		for (var/message in farming_diagnostics(H.getStatCoeff("farming")))
 			to_chat(user, message)

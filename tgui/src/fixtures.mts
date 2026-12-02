@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
+  'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -18,7 +18,7 @@ const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520],
   'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
-  'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
+  'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'wiremod_circuit.tmpl': [760, 700],
@@ -93,6 +93,19 @@ add('panel-readings', 'panel.tmpl', { sections: [
       { label: 'supply', tone: 'good', points: Array.from({ length: 60 }, () => 100) }, { label: 'demand', tone: 'progress', points: Array.from({ length: 60 }, (_, i) => 40 + (i * 7) % 30) }] } },
 ] }, 'Factory monitor', [680, 560]);
 add('prompt', 'prompt.tmpl', { message: 'The tide is coming in.', choices: ['Continue'] });
+add('picker', 'picker.tmpl', { message: 'What do you want to knap from the flint?', usual: 0, options: [
+  { id: 1, name: 'Sharp flake', desc: 'A small piece of sharpened flint rock.', details: ['About 4 s', '10% chance it breaks'] },
+  { id: 2, name: 'Three arrowheads', desc: 'A knapped flint point. Attach it to an arrow or bolt shaft.', details: ['About 6 s', '25% chance it breaks'] },
+  { id: 3, name: 'Flint knife', desc: 'A knapped flint blade with a wrapped grip. Sharp, but it chips with use.', details: ['About 8 s', '35% chance it breaks'] },
+  { id: 4, name: 'Spearhead', desc: 'A long knapped flint point. Use it on a branch to make a spear.', details: ['About 8 s', '30% chance it breaks'] },
+  { id: 5, name: 'Hand axe', desc: 'A teardrop of flint knapped sharp on both faces.', details: ['About 10 s'], why: 'Needs a larger flint' },
+] }, 'Knapping');
+add('picker-colours', 'picker.tmpl', { message: 'Choose a dye for the sleeves. Learning more tailoring brings more dyes.', options: [
+  { id: 1, name: 'undyed', swatches: ['#ffffff'], details: ['Current'] },
+  { id: 2, name: 'walnut brown', swatches: ['#6e4c30'] },
+  { id: 3, name: 'madder red', swatches: ['#a8342c'] },
+  { id: 4, name: 'woad blue', swatches: ['#3e5a86'] },
+] }, 'Dye', [470, 466]);
 add('vending', 'vending_machine2.tmpl', { company: 'Dawnward Trading', moneyin: 12, currency_name: 'silver', currency_short: 'sp', mode: 0, products: [{ key: 1, name: 'Bread loaf', price: 2, amount: 8 }, { key: 2, name: 'Iron hatchet', price: 14, amount: 1 }, { key: 3, name: 'Linen shirt', price: 6, amount: 0 }] });
 add('recruitment', 'recruitment_station.tmpl', {
   station: 1, bound: 1, supported: 1, faction: 'Dawnward Guild', motto: 'Build together, discover together', summary: 'Open to anyone who speaks Common and has Crafting 3.', expiry_days: 3, can_unbind: 1, can_review: 1,

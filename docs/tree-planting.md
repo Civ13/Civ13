@@ -17,8 +17,9 @@ a world tree. Fruit crops and decorative pots keep their existing behavior.
    use tree seeds on it. One portion is spent on a successful planting; rejected
    planting spends none.
 3. Tend the seedling using existing crop watering and fertilizer interactions.
-   Nearby fresh water or flooded irrigation within two tiles supplies water;
-   salt water does not. Rain also helps. Drought, snowstorms and sandstorms can
+   Liquid fresh water or fresh, filled irrigation within two tiles waters it
+   automatically. Saltwater, ice and dry channels do not count. Examine the
+   seedling to see whether a nearby source is watering it. Rain also helps. Drought, snowstorms and sandstorms can
    kill it. Uproot a living or dead seedling with a shovel or spade; unfold a folding
    shovel first. Knives, bayonets, scythes and hatchets cannot uproot seedlings.
 4. Allow six successful one-minute growth stages. Poor soil can delay stages.

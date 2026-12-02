@@ -10,6 +10,11 @@
 //Turbine
 
 #define FUEL_CONSUMPTION_MODIFIER 2
+// The share of its full-load burn an engine pays to drive a hull at full
+// ahead, on top of its idle share. It was 0.9: a 2000 cc ship engine emptied
+// a 450-unit tank in under eight minutes. At 0.15 the tank lasts half an hour
+// at full ahead and longer at the slower steps.
+#define ENGINE_CRAFT_LOAD_SHARE 0.15
 
 /obj/structure/engine/internal
 	name = "internal combustion engine"
@@ -119,25 +124,78 @@
 	if (!engine_has_air())
 		to_chat(user, SPAN_WARNING("There is no air here for \the [src] to burn."))
 		return
-	if (fueltank != null)
-		var/done = FALSE
-		for (var/F in fuels)
-			if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelefficiency*5) && done == FALSE)
-				if (user)
-					visible_message("[user] turns the [src] on.","You turn the [src] on.")
-					on = TRUE
-				playsound(loc, starting_snd, 35, FALSE, 3)
-				var/generation = ++run_generation
-				spawn(starting_snd_len)
-					if (!on || waterlogged || generation != run_generation)
-						return // switched off and on again before this start finished
-					running_sound(generation)
-					update_icon() //Having the update_icon here means that the icon for it being on doesn't start until after the spawn which is arguably a downside, maybe patchable
-					running()
-					for (var/obj/structure/cable/CB in connections)
-						CB.power_on(maxpower)
-					done = TRUE
+	// A start that fails on fuel says why instead of doing nothing.
+	var/refusal = fuel_start_refusal()
+	if (refusal)
+		// Without a tank the starter only clicks; on the wrong fuel, or too
+		// little, it turns over and dies with the engine's run-down sound.
+		playsound(loc, fueltank ? ending_snd : 'sound/machines/click.ogg', 35, FALSE, 3)
+		if (user)
+			to_chat(user, SPAN_WARNING(refusal))
+		return
+	if (user)
+		visible_message("[user] turns the [src] on.","You turn the [src] on.")
+		on = TRUE
+	playsound(loc, starting_snd, 35, FALSE, 3)
+	var/generation = ++run_generation
+	spawn(starting_snd_len)
+		if (!on || waterlogged || generation != run_generation)
+			return // switched off and on again before this start finished
+		running_sound(generation)
+		update_icon() //Having the update_icon here means that the icon for it being on doesn't start until after the spawn which is arguably a downside, maybe patchable
+		running()
+		for (var/obj/structure/cable/CB in connections)
+			CB.power_on(maxpower)
 	return
+
+// Fuel a start takes: a few seconds of full-load burn, all of one accepted
+// fuel. A bigger engine burns more, so it needs more in the tank to start.
+/// Returns the units of one accepted fuel the engine needs in its tank to start.
+/obj/structure/engine/internal/proc/start_fuel_needed()
+	return engine_start_fuel(fuelefficiency)
+
+// The same sums for an engine that is only drawn (craft/vehicle_figures.dm):
+// efficiency is its full-load burn, as fuelefficiency holds it once built.
+/// Returns the units of one fuel an engine of that full-load burn needs to start.
+/proc/engine_start_fuel(efficiency)
+	return efficiency * 5
+
+// Driving a hull, on top of its own running (naval/air_figures.dm reckons a
+// drawn airship's engines with it).
+/// Returns the fuel an engine of that full-load burn pays to drive a hull for seconds at share of full power.
+/proc/engine_craft_fuel(efficiency, share = 1, seconds = 1)
+	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * ENGINE_CRAFT_LOAD_SHARE
+
+/// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
+/proc/engine_fuel_per_second(efficiency, share = 1)
+	return efficiency * clamp(share, 0, 1) * FUEL_CONSUMPTION_MODIFIER
+
+/// Returns the accepted fuel in the tank with enough for a start, or null.
+/obj/structure/engine/internal/proc/start_fuel()
+	if (!fueltank || !fueltank.reagents)
+		return null
+	var/need = start_fuel_needed()
+	for (var/F in fuels)
+		if (fueltank.reagents.has_reagent(F, need))
+			return F
+	return null
+
+/// Returns why the engine cannot start on the fuel in its tank, or null when it can.
+/obj/structure/engine/internal/proc/fuel_start_refusal()
+	if (!fueltank || !fueltank.reagents)
+		return "\The [src] has no fuel tank connected."
+	if (start_fuel())
+		return null
+	var/list/names = list()
+	var/best = 0
+	for (var/F in fuels)
+		var/amount = fueltank.reagents.get_reagent_amount(F)
+		best = max(best, amount)
+		var/datum/reagent/R = islist(chemical_reagents_list) ? chemical_reagents_list[F] : null
+		names |= R ? lowertext(R.name) : F
+	if (best <= 0)
+		return "\The [src] has no fuel it can burn in its tank. It runs on [english_list(names, and_text = " or ")]."
+	return "\The [src] needs at least [round(start_fuel_needed(), 0.1)] units of one fuel in its tank to start, and the tank holds [round(best, 0.1)]. A bigger engine needs more fuel to start."
 
 
 /obj/structure/engine/internal/running()
@@ -146,7 +204,7 @@
 		return
 	if (on)
 		var/done = FALSE
-		var/fuelconsumption = fuelefficiency*(min(currentpower, maxpower)/maxpower)*FUEL_CONSUMPTION_MODIFIER //fuelconsumption is based on current load
+		var/fuelconsumption = engine_fuel_per_second(fuelefficiency, min(currentpower, maxpower)/maxpower) //fuelconsumption is based on current load
 		for (var/F in fuels)
 			if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelconsumption) && done == FALSE)
 				fueltank.reagents.remove_reagent(F, fuelconsumption)
@@ -195,7 +253,7 @@
 /obj/structure/engine/internal/craft_burn(share = 1, seconds = 1)
 	if (!on || broken || waterlogged)
 		return 0
-	var/need = fuelefficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * 0.9
+	var/need = engine_craft_fuel(fuelefficiency, share, seconds)
 	for (var/F in fuels)
 		if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, need))
 			fueltank.reagents.remove_reagent(F, need)

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('gaia_host', ROOT / 'scripts/gaia-host/gaia_host.py')
 gaia_host = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gaia_host)
+spawn_relay = gaia_host.spawn_relay
 
 TOKEN = 'a' * 32
 SESSION = 'b' * 32
@@ -819,6 +820,83 @@ class NoConsoleWindowTests(unittest.TestCase):
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x08000000, 0x08000000)
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x00000008, 0)
 
+    def test_detached_children_leave_the_starters_job_on_windows(self):
+        # Gaia, 2026-12-01: an app update ended its job and took the world it had started.
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            return mock.Mock(pid=7)
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+            gaia_host.popen_detached(['dd.exe'], stdin=None)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB])
+
+    def test_a_job_that_forbids_leaving_still_starts_the_child(self):
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            if kwargs['creationflags'] & gaia_host.CREATE_BREAKAWAY_FROM_JOB:
+                error = OSError('Access is denied')
+                error.winerror = 5
+                raise error
+            return mock.Mock(pid=7)
+        # No host service answers: the child starts inside the job, as before.
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', lambda argv, cwd=None, log=None: None):
+            self.assertEqual(7, gaia_host.popen_detached(['dd.exe']).pid)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB, gaia_host.DETACH_FLAGS])
+
+    def test_a_job_that_forbids_leaving_hands_the_start_to_the_host_service(self):
+        # Gaia, 2026-12-02 01:04 ET: the Claude app's job refuses breakaway, so a world a
+        # Claude session started went down with an app update. The service starts it instead.
+        from unittest import mock
+        seen, asked = [], []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            error = OSError('Access is denied')
+            error.winerror = 5
+            raise error
+
+        def request(argv, cwd=None, log=None):
+            asked.append((argv, cwd, log))
+            return 4321
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', request):
+            self.assertEqual(4321, gaia_host.popen_detached(['dd.exe', 'x.dmb'], cwd='D:/region', log='agent.log').pid)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB])
+        self.assertEqual(asked, [(['dd.exe', 'x.dmb'], 'D:/region', 'agent.log')])
+
+    def test_the_service_never_relays_its_own_starts(self):
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            if kwargs['creationflags'] & gaia_host.CREATE_BREAKAWAY_FROM_JOB:
+                error = OSError('Access is denied')
+                error.winerror = 5
+                raise error
+            return mock.Mock(pid=9)
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', side_effect=AssertionError('relayed')):
+            self.assertEqual(9, gaia_host.popen_detached(['dd.exe'], relay=False).pid)
+
+    def test_other_start_failures_are_not_retried(self):
+        from unittest import mock
+        calls = []
+
+        def popen(argv, **kwargs):
+            calls.append(argv)
+            raise FileNotFoundError(2, 'missing')
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+            with self.assertRaises(FileNotFoundError):
+                gaia_host.popen_detached(['dd.exe'])
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
@@ -1337,6 +1415,39 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(self.host.status()['watchdog']['restarts'], [],
                          'a restart outside the watchdog window is not reported as recent')
         self.assertEqual(json.loads(self.host.watchdog_file.read_text())['restarts'], [120], 'status changes nothing')
+
+    def test_a_crashed_world_that_left_lock_files_is_started_again(self):
+        # Gaia, 2026-12-02: the world crashed with 2.sav open and every restart refused
+        # "the save still has BYOND lock files" until a person ran Unlock.
+        self.host.watch_step(None)
+        (self.repo / 'map_saves' / '2.sav.lk').write_bytes(b'')
+        self.machine.up = False
+        self.host.watch_step(None)
+        self.machine.clock += 120
+        self.host.watch_step(None)
+        self.assertEqual(len(self.starts()), 1)
+        self.assertFalse((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertNotIn('last_refusal', json.loads(self.host.watchdog_file.read_text()))
+        self.assertIn({'stale_save_locks_removed': ['2.sav.lk']}, self.logged)
+
+    def test_a_start_keeps_lock_files_a_live_process_still_holds(self):
+        (self.repo / 'map_saves' / '2.sav.lk').write_bytes(b'')
+        self.machine.up = False
+        self.host.save_owner_ports = lambda: [self.config['port'], 4999]
+        self.machine.listening = lambda port: port == 4999
+        with self.assertRaisesRegex(gaia_host.Refused, 'lock files'):
+            self.host.request('start')
+        self.assertTrue((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertFalse(self.host.lock.exists())
+        del self.machine.listening
+
+        def in_use(locks):
+            raise PermissionError('in use by another process')
+        self.host.remove_save_locks = in_use
+        with self.assertRaisesRegex(gaia_host.Refused, 'lock files that are in use'):
+            self.host.request('start')
+        self.assertTrue((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertEqual(self.starts(), [])
 
     def test_history_keeps_actions_outcomes_and_service_decisions(self):
         host = gaia_host.Host(self.config, self.machine, script=Path('gaia_host.py'))  # the real log

@@ -122,7 +122,10 @@
 	var/mob/living/human/H = user
 	H.adaptStat("farming", 1)
 	qdel(src)
-	to_chat(user, SPAN_NOTICE("You plant the tree cutting. Keep it watered as it grows."))
+	if (farming_has_freshwater(T))
+		to_chat(user, SPAN_NOTICE("You plant the tree cutting. Nearby fresh water will keep it watered."))
+	else
+		to_chat(user, SPAN_NOTICE("You plant the tree cutting. Water it as it grows, or bring fresh water within two tiles."))
 	return TRUE
 
 /obj/item/weapon/branch

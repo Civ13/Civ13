@@ -25,12 +25,9 @@
 	if (stat == DEAD)
 		return
 	handle_death_weakness()
+	burial_faction_tick() // death_burial.dm
 	sickroom_care() // sickroom_care.dm: counts as treatment for immunity below
-	var/taboo_serious = disease && disease_progression >= 180 ? disease_type : null // taboo_hooks.dm
-	var/taboo_treated = disease_treatment > 0 || disease_course > 0
 	if (handle_immunity())
-		if (taboo_serious && !disease)
-			taboo_on_illness_beaten(taboo_serious, taboo_treated)
 		return
 	if (droid || (disease_type in disease_immunity))
 		clear_disease()

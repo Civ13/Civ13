@@ -212,6 +212,9 @@
 	var/datum/craft_body/built/edge_body = craft.body
 	if (istype(edge_body) && edge_body.at_map_edge() && !sea_edge_travel_on() && length(sea_crossing_destinations()))
 		options.Insert(2, "Leave these waters")
+	// Wake the land she is bound for before setting out (ship_edge_approach.dm).
+	if (sea_edge_travel_on())
+		options.Insert(2, "Send word ahead")
 	// The linked boundary may be the edge of the map or an island's breakers.
 	if (istype(edge_body) && edge_body.sea_edge_link())
 		options.Insert(2, "Sail over the horizon")
@@ -249,6 +252,9 @@
 			return
 	if (choice == "Sea chart")
 		to_chat(H, craft.sea_chart_text())
+		return
+	if (choice == "Send word ahead")
+		edge_call_ahead(H, sea_call_ahead_places(), "Send word ahead")
 		return
 	if (choice == "Open sea chart")
 		craft.open_sea_menu(H, src)

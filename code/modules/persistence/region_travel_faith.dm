@@ -75,6 +75,9 @@
 		.["title"] = F["title"]
 	if (isnum(F["uplifted"]) && F["uplifted"] > 0)
 		.["uplifted"] = region_travel_faith_time(F["uplifted"]) // faith_worship.dm
+	var/list/points = faith_points_clean(F["points"]) // faith_houses.dm
+	if (points)
+		.["points"] = points
 	// How the faith looks, so a land that has never heard of it can know it.
 	var/list/look = F["look"]
 	if (islist(look) && region_travel_faith_text(look["focus"], 32) && region_travel_faith_text(look["symbol"], 32) \
@@ -92,6 +95,8 @@
 	F["rank"] = faith_rank_now() // faith_ranks.dm
 	if (faith_uplifted_at)
 		F["uplifted"] = faith_uplifted_at
+	if (islist(faith_points))
+		F["points"] = faith_points
 	var/list/row = faith_get(religion) // faith_registry.dm
 	if (row)
 		F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
@@ -110,6 +115,7 @@
 	religious_title = F["title"] ? F["title"] : ""
 	faith_rank = F["rank"]
 	faith_uplifted_at = F["uplifted"] ? F["uplifted"] : 0
+	faith_points = F["points"]
 	// A faith this land has never heard of (a lone server, or a registry not
 	// shared with the land they came from) is known from the traveller.
 	var/list/look = F["look"]
@@ -143,6 +149,15 @@
 	// Apostates (arcane_apostate.dm).
 	if (D["renounced"] == 1)
 		.["renounced"] = 1
+	var/list/days = god_might_days_clean(D["faith_days"]) // god_might.dm
+	if (days)
+		.["faith_days"] = days
+	for (var/field in list("link_cid", "link_ip"))
+		if (region_travel_faith_text(D[field], 32))
+			.[field] = D[field]
+	var/list/sanctity = faith_sanct_travel_clean(D["sanctity"]) // faith_sanctity.dm
+	if (sanctity.len)
+		.["sanctity"] = sanctity
 	if (region_travel_faith_text(D["faith_dormant"]))
 		.["faith_dormant"] = D["faith_dormant"] // faith_gods.dm: gifts asleep since they left their god's faith
 	if (region_travel_faith_text(D["apostate_of"]))
@@ -281,6 +296,10 @@
 		D["renounced"] = 1
 	if (faith_dormant_of)
 		D["faith_dormant"] = faith_dormant_of
+	D["faith_days"] = faith_days // god_might.dm: play time, worship and conduct by day
+	D["link_cid"] = faith_link_cid
+	D["link_ip"] = faith_link_ip
+	D["sanctity"] = faith_sanct_travel() // faith_sanctity.dm: sanctity, penance and penitence
 	D = region_travel_divine_clean(D)
 	return D.len ? D : null
 
@@ -296,6 +315,10 @@
 	divine_spent_realtime = D["spent_at"] ? D["spent_at"] : 0
 	arcane_renounced = D["renounced"] == 1
 	faith_dormant_of = D["faith_dormant"]
+	faith_days = D["faith_days"]
+	faith_link_cid = D["link_cid"]
+	faith_link_ip = D["link_ip"]
+	faith_sanct_restore(D["sanctity"])
 	if (D["apostate_of"])
 		arcane_apostate_of = D["apostate_of"]
 		arcane_apostate_at = D["apostate_at"]

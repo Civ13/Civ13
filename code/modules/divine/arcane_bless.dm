@@ -31,6 +31,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 	var/arcane_bless_tier = 0        // saved: 1 to 3
 	var/arcane_bless_base = null     // saved: the unblessed force (number) or armor (list)
 	var/arcane_blesser = null        // saved: ckey of the magic user who last raised it
+	var/arcane_bless_might = 1       // saved: the blessing god's might when it was raised (god_might.dm)
 
 /mob/living/human
 	var/tmp/arcane_bless_pick = null // the stat of the Bless being asked for
@@ -61,14 +62,14 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 /proc/arcane_bless_speed(obj/item/tool)
 	if (!isitem(tool) || tool.arcane_bless_stat != "speed")
 		return 1
-	return 1 + magic_era_power(0.08) * clamp(tool.arcane_bless_tier, 0, ARCANE_BLESS_MAX) // magic_era.dm
+	return 1 + magic_era_power(0.08) * (isnum(tool.arcane_bless_might) ? tool.arcane_bless_might : 1) * clamp(tool.arcane_bless_tier, 0, ARCANE_BLESS_MAX) // magic_era.dm, god_might.dm
 
 /obj/item/proc/arcane_bless_raise(stat, tier)
 	switch (stat)
 		if ("force")
 			if (!isnum(arcane_bless_base))
 				arcane_bless_base = force
-			force = round(arcane_bless_base * (1 + magic_era_power(0.05) * tier), 0.1) // the land where it is blessed
+			force = round(arcane_bless_base * (1 + magic_era_power(0.05) * arcane_bless_might * tier), 0.1) // the land where it is blessed
 		if ("armor")
 			if (!islist(arcane_bless_base))
 				arcane_bless_base = armor.Copy()
@@ -76,7 +77,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 			var/list/raised = base.Copy()
 			for (var/key in base)
 				if (isnum(base[key]) && base[key] > 0)
-					raised[key] = max(base[key], min(ARCANE_ARMOR_CAP, base[key] + round(magic_era_power(3) * tier)))
+					raised[key] = max(base[key], min(ARCANE_ARMOR_CAP, base[key] + round(magic_era_power(3) * arcane_bless_might * tier)))
 			armor = raised
 		if ("durability")
 			var/step = (1 + 0.2 * tier) / (1 + 0.2 * (tier - 1))
@@ -103,6 +104,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 	arcane_bless_stat = null
 	arcane_bless_tier = 0
 	arcane_bless_base = null
+	arcane_bless_might = 1
 	arcane_blesser = null
 
 // One plain line for a magic user; called from arcane_examine().
@@ -224,6 +226,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 		names += "[S] ([S.type])"
 		qdel(S)
 	var/tier = I.arcane_bless_tier + 1
+	I.arcane_bless_might = magic_god_might(divine_book_key(divine_patron)) // god_might.dm
 	I.arcane_bless_raise(stat, tier)
 	I.arcane_blesser = ckey
 	altar.arcane_altar_worship(src)

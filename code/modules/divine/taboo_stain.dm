@@ -115,9 +115,8 @@
 		return 0
 	if (repo)
 		var/cost = taboo_absolve_cost(repo)
-		if (!repo.magic_repo_finished() || repo.magic_repo_dormant() || ward_charge(repo) < cost)
+		if (!repo.magic_repo_finished() || repo.magic_repo_dormant() || !ward_spend(repo, cost, "blessings", by_ckey)) // repository_theft.dm
 			return 0
-		ward_drain(repo, cost, by_ckey)
 	var/removed = H.taboo_stain - target
 	H.taboo_stain = target
 	if (H.taboo_return_state == "deep" && H.taboo_stain < 25)

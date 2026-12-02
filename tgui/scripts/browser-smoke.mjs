@@ -28,6 +28,22 @@ try {
   const update = async (template, data, status = 2) => {
     await page.evaluate(({ template, data, status }) => window.receiveUpdateData(JSON.stringify({ config: { template, title: 'Civ13 UI', status }, data })), { template, data, status });
   };
+  // Serve the first craft thumbnail URL as missing, as a cold Dream Seeker resource cache can.
+  const craftIcon = 'craft_' + 'a'.repeat(32) + '.png';
+  const craftPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
+  await page.route('**/' + craftIcon, route => route.fulfill({ status: 404, body: '' }));
+  const craft = { material: 'stone block', amount: 9,
+    purposes: ['Tools'], rows: [{ id: 'pickaxe', name: 'stone pickaxe', purpose: 'Tools', state: 'ready', image: craftIcon }] };
+  await update('crafting_window.tmpl', craft);
+  await page.getByText('stone pickaxe', { exact: true }).waitFor();
+  await page.waitForFunction(() => window.sent.some(item => item.type === 'act/image_retry'));
+  assert.deepEqual(await page.evaluate(() => window.sent.find(item => item.type === 'act/image_retry')),
+    { type: 'act/image_retry', payload: { value: craftIcon } });
+  await update('crafting_window.tmpl', { ...craft, image_recovery: { [craftIcon]: craftPng } });
+  await page.waitForFunction(() => document.querySelector('.craft img[src^="data:"]')?.naturalWidth === 1);
+  await update('crafting_window.tmpl', craft);
+  await page.waitForFunction(() => document.querySelector('.craft img[src^="data:"]')?.naturalWidth === 1);
+  assert.equal(await page.evaluate(() => window.sent.filter(item => item.type === 'act/image_retry').length), 1);
   await update('chem_disp.tmpl', { amount: 5, chemicals: [{ title: 'Water', id: 'water' }], isBeakerLoaded: 1, beakerContents: [] });
   await page.getByText('Water', { exact: true }).click();
   assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), { type: 'act/dispense', payload: { value: 'water' } });
