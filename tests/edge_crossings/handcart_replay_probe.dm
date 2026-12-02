@@ -40,25 +40,22 @@ var/handcart_replay_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/handcart_replay_probe
 		Master.start_timer_loop()
-		handcart_replay_checks()
+		handcart_replay_checks(TRUE)
+		handcart_replay_checks(FALSE)
 	catch(var/exception/e)
 		handcart_replay_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = handcart_replay_failures, "runtime_error" = handcart_replay_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
-/proc/handcart_replay_checks()
-	var/turf/start = locate(4, 4, 1)
-	var/turf/elsewhere = locate(10, 10, 1)
-	var/mob/living/human/H = new(start)
-	H.persistence_owner_ckey = "carter"
-	H.real_name = "Ada Carter"
-	H.age = 30
+/proc/handcart_replay_checks(body_present)
+	var/turf/start = locate(4, body_present ? 4 : 9, 1)
+	var/turf/elsewhere = locate(10, body_present ? 10 : 4, 1)
 	var/obj/structure/closet/crate/cart/original = new(elsewhere)
 	var/obj/item/weapon/material/kitchen/utensil/fork/load = new(original)
 	var/obj/item/weapon/material/kitchen/utensil/fork/spare = new(original)
 	var/checkpoint_id = original.region_cart_id
 	handcart_replay_check(region_edge_bike_id_valid(checkpoint_id) && ("region_cart_id" in original.get_saved_vars()), "the cart already has a saved ID before its first trip")
-	var/savefile/checkpoint = new("cart-checkpoint.sav")
+	var/savefile/checkpoint = new("cart-checkpoint-[body_present].sav")
 	checkpoint["/format_version"] << 2
 	map_storage.clear_bookkeeping()
 	map_storage.saving_z = 1
@@ -73,6 +70,10 @@ var/handcart_replay_runtime_error = FALSE
 	var/pristine = json_encode(region_travel_worn_entry(load))
 	load.health = max(1, load.health - 3)
 	handcart_replay_check(load.health < checkpoint_health && json_encode(region_travel_worn_entry(load)) != pristine, "the traveller packs the same tool after its condition changed")
+	var/mob/living/human/H = new(start)
+	H.persistence_owner_ckey = body_present ? "carter" : "latecarter"
+	H.real_name = "Ada Carter"
+	H.age = 30
 	var/obj/structure/region_gate/land_edge/gate = new(start)
 	gate.crossing = list("east", 0.5, "beta")
 	H.pulling = original
@@ -116,11 +117,23 @@ var/handcart_replay_runtime_error = FALSE
 	handcart_replay_check(!QDELETED(other) && !QDELETED(original), "two matches leave both carts alone")
 	other.region_cart_id = other_id
 	handcart_replay_check(P["cart_id"] == checkpoint_id, "the travel payload carries the checkpoint identity")
-	region_edge_replayed(H, P)
+	if (!body_present)
+		// This checkpoint predates the traveller. Someone else's pull must still win.
+		qdel(H)
+		var/mob/living/human/bystander = new(elsewhere)
+		bystander.persistence_owner_ckey = "neighbour"
+		original.pulledby = bystander
+		region_travel_replay_departure(list(json_encode(P)))
+		handcart_replay_check(!QDELETED(original) && !QDELETED(load) && !QDELETED(bystander), "another character pulling the saved cart keeps it")
+		original.pulledby = null
+	var/effect_id = "departure-[body_present]"
+	var/list/journal = list(list("effect_id" = effect_id, "kind" = "remove", "payloads" = list(json_encode(P))))
+	transfer_bridge.replay(journal)
+	handcart_replay_check((effect_id in transfer_bridge.applied) && QDELETED(H), "the dispatcher applies the departure (traveller present: [body_present])")
 	handcart_replay_check(!QDELETED(other) && other_load.loc == other && !QDELETED(other_load), "the neighbouring cart and its cargo survive")
 	handcart_replay_check(QDELETED(original) && QDELETED(load) && !QDELETED(spare), "the recorded cart leaves from its checkpoint position")
 	handcart_replay_check(!QDELETED(spare) && spare.loc == elsewhere, "one extra matching cargo item stays on its checkpoint tile")
-	region_edge_replayed(H, P)
+	transfer_bridge.replay(journal)
 	handcart_replay_check(!QDELETED(other) && !QDELETED(other_load), "repeating the departure never substitutes the bystander")
 	var/obj/structure/closet/crate/arrival = region_edge_cart_build(P["cart"], elsewhere, P["cart_id"], P["cart_cargo_ids"])
 	handcart_replay_check(arrival && arrival.region_cart_id == checkpoint_id, "a rebuilt cart keeps its ID for its return trip")

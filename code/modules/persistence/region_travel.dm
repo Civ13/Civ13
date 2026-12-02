@@ -611,9 +611,11 @@ var/global/list/region_travel_carry_types = list(
 			region_edge_replayed(H, P)
 			train_edge_replayed(H, P)
 			qdel(H)
-		// A checkpoint can hold the identified bicycle from before its rider joined.
+		// A checkpoint can hold the identified bicycle or handcart from before its traveller joined.
 		if(!replayed_body && islist(P["bike"]))
 			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
+		if(!replayed_body && islist(P["cart"]))
+			region_edge_cart_replayed(null, P["cart"], P["cart_id"], P["cart_cargo_ids"])
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)
