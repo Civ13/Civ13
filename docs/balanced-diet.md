@@ -66,7 +66,9 @@ here causes damage, disease or death.
   vitamins and 20% carbohydrate, `meat` 70% protein and 30% fat, `beans` half
   protein and half carbohydrate, `mushroom` half vitamins and half protein.
 - `diet_reagent_profiles`: reagents whose identity fixes the profile (`protein`,
-  `egg`, `cornoil`, `honey`, flours, `coconutmilk`, `apricotjuice`).
+  `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`). Raw
+  animal fat contains lard and fills the fat reserve as it is digested, but
+  it still carries the normal raw-food risks.
 - `diet_neutral_descriptors`: texture and seasoning words (`jaw tension`,
   `spices`, `salt`, `vinegar`, `sourness`) are not ingredients. They are left out
   of the profile and the remaining flavours are rescaled, so jerky counts as meat

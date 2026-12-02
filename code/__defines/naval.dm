@@ -73,6 +73,12 @@
 #define CRAFT_OAR_THRUST 4
 #define OAR_STAMINA_PER_STEP 20
 #define OAR_MIN_STAMINA 10
+// Push a tile of hull needs for half and for full ahead, and what one rigged
+// mast pushes on a reach (naval/hull_drives.dm; the ship and airship sheets
+// reckon a drawn hull with the same figures).
+#define CRAFT_THRUST_HALF 1
+#define CRAFT_THRUST_FULL 2
+#define CRAFT_SAIL_THRUST 31
 
 // Hull classes, seam wear, fouling and bilge depth (hull_ledger.dm)
 #define HULL_CLASS_SMALL 1

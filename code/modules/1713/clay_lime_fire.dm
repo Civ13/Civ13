@@ -113,6 +113,16 @@ var/global/list/brick_bench_batches = list(
 	..(user, distance)
 	station_water_examine(user)
 
+// The pickers show what the clay becomes once it is fired, not the grey unfired piece.
+/// Returns the fired form of unfired clay type ware, or ware itself when it has none.
+/proc/clay_fired_type(ware)
+	var/obj/item/weapon/clay/W = ware
+	var/atom/fired = ispath(ware, /obj/item/weapon/clay) ? initial(W.result) : null
+	// A fired piece that only picks its sprite once made has none to show here.
+	if (!ispath(fired, /atom) || !(initial(fired.icon_state) in icon_states(initial(fired.icon))))
+		return ware
+	return fired
+
 /proc/potters_wheel_choices(mob/living/human/H)
 	var/list/choices = list()
 	for (var/ware in potters_wheel_wares)
@@ -140,8 +150,15 @@ var/global/list/brick_bench_batches = list(
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("You do not know how to throw anything on \the [src] yet."))
 		return
-	var/picked = WWinput(H, "What do you want to throw?", "Potter's wheel", choices[1], choices + "Cancel")
-	if (!picked || picked == "Cancel" || !(picked in choices))
+	var/obj/item/stack/material/clay/clay = I
+	var/list/options = list()
+	for (var/label in choices)
+		var/list/cost = potters_wheel_wares[choices[label]]
+		options += list(picker_option(label, null, clay_fired_type(choices[label]),
+			list("[cost[1]] clay each", "About [max(1, round(driven_time(max(5, round(cost[2] / POTTERS_WHEEL_SPEED))) / 10))] s each", "Fire it to finish"),
+			clay.amount < cost[1] ? "You need [cost[1]] clay" : null))
+	var/picked = pick_option(H, "What do you want to throw? The wheel keeps turning out the same ware until the clay runs out.", "Potter's wheel", options)
+	if (!picked || !(picked in choices))
 		return
 	throw_wares(H, I, choices[picked], picked)
 
@@ -235,8 +252,17 @@ var/global/list/brick_bench_batches = list(
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("You do not know how to mould anything on \the [src] yet."))
 		return
-	var/picked = WWinput(H, "What do you want to mould?", "Brick mould bench", choices[1], choices + "Cancel")
-	if (!picked || picked == "Cancel" || !(picked in choices))
+	var/list/options = list()
+	for (var/label in choices)
+		var/list/cost = brick_bench_batches[choices[label]]
+		var/list/details = list("[cost[1]] clay a batch")
+		if (cost[2])
+			details += "[cost[2]] quicklime a batch"
+		details += "Makes [BRICK_BENCH_BATCH]"
+		details += "About [round(BRICK_BENCH_TIME / 10)] s a batch"
+		options += list(picker_option(label, "Moulds unfired [label], batch after batch while the clay lasts. Fire them to harden them.", clay_fired_type(choices[label]), details, batch_refusal(I, choices[label])))
+	var/picked = pick_option(H, "What do you want to mould?", "Brick mould bench", options, choices[1])
+	if (!picked || !(picked in choices))
 		return
 	mould_bricks(H, I, choices[picked], picked)
 

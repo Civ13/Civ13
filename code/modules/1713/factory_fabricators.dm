@@ -258,8 +258,6 @@ var/global/list/factory_active_fabricators = list()
 	if (fab_active && !powered)
 		to_chat(user, SPAN_WARNING("It is waiting for power."))
 
-#define FACTORY_GROUP_THRESHOLD 30
-
 // Menu group for a recipe: gun parts and receivers by family, the rest "General".
 /// Returns the menu group name that recipe R belongs to.
 /proc/factory_recipe_group(datum/factory_recipe/R)
@@ -275,6 +273,23 @@ var/global/list/factory_active_fabricators = list()
 		family = initial(gun_path.firearm_family)
 	return family ? "[firearm_family_labels[family]] parts" : "General"
 
+// What it makes, what one cycle takes and how long it runs on this machine.
+/// Returns the picker row for recipe R as user would set it on this fabricator.
+/obj/structure/factory_fabricator/proc/fab_recipe_row(mob/living/human/user, datum/factory_recipe/R)
+	var/list/needs = list()
+	for (var/input_type in R.inputs)
+		var/atom/A = input_type
+		needs += "[R.inputs[input_type]] [initial(A.name)]"
+	for (var/id in R.reagent_inputs)
+		needs += "[R.reagent_inputs[id]] units of [factory_reagent_name(id)]"
+	var/atom/O = R.output_type
+	var/list/details = list("Makes [R.output_amount]", "[cycle_time(R) / 10] s a cycle", factory_recipe_group(R))
+	if (R.name == recipe_name)
+		details += "Set now"
+	var/hint = crafting_node_manual_hint(user, R.node)
+	var/made = initial(O.desc)
+	return picker_option(R.name, "[made ? "[made] " : ""]Takes [needs.len ? english_list(needs) : "nothing"] each cycle.", R.output_type, details, hint ? hint : null)
+
 /obj/structure/factory_fabricator/attack_hand(mob/living/human/H)
 	if (!istype(H))
 		return
@@ -285,36 +300,13 @@ var/global/list/factory_active_fabricators = list()
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING(map && map.book_research_enabled() ? "You don't know any recipe this fabricator can make." : "Your faction has not researched any recipe this fabricator can make."))
 		return
-	// A long list (every gun family has its own parts) is chosen group first.
-	if (choices.len > FACTORY_GROUP_THRESHOLD)
-		var/list/groups = list()
-		for (var/recipe_choice in choices)
-			var/datum/factory_recipe/GR = factory_get_recipes()[recipe_choice]
-			var/group = factory_recipe_group(GR)
-			if (!groups[group])
-				groups[group] = list()
-			var/list/members = groups[group]
-			members += recipe_choice
-		if (groups.len > 1)
-			var/list/group_names = sortList(groups.Copy() - "General")
-			if (groups["General"])
-				group_names.Insert(1, "General")
-			var/current_group = recipe_name ? factory_recipe_group(factory_get_recipes()[recipe_name]) : null
-			var/group_choice = player_input(H, "Choose a group of recipes.", "Fabricator recipe", (current_group in group_names) ? current_group : group_names[1], "anything", group_names, TRUE)
-			if (!group_choice || !groups[group_choice] || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
-				return
-			choices = groups[group_choice]
-	choices += "(clear recipe)"
-	var/list/labels = list()
-	var/default_label = recipe_name
+	// One searchable list: a recipe's group is a detail, so typing it narrows the list.
+	var/list/rows = list()
 	for (var/recipe_choice in choices)
-		var/datum/factory_recipe/R = factory_get_recipes()[recipe_choice]
-		var/hint = R ? crafting_node_manual_hint(H, R.node) : ""
-		var/label = hint ? "[recipe_choice] - [hint]" : recipe_choice
-		labels[label] = recipe_choice
-		if (recipe_choice == recipe_name) default_label = label
-	var/selected_label = player_input(H, "Choose what \the [src] makes.", "Fabricator recipe", default_label, "anything", labels, TRUE)
-	var/choice = selected_label ? labels[selected_label] : null
+		rows += list(fab_recipe_row(H, factory_get_recipes()[recipe_choice]))
+	if (recipe_name)
+		rows += list(picker_option("Clear recipe", "Stop making [recipe_name]. Parts already loaded are put on the floor.", null, null, null, "(clear recipe)"))
+	var/choice = pick_option(H, "Choose what \the [src] makes. It draws [powerneeded] power from its cable while it works.", "Fabricator recipe", rows, recipe_name)
 	if (!choice || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
 		return
 	if (choice != "(clear recipe)")

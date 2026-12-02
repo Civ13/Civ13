@@ -89,7 +89,7 @@ class GlassStoneMachines(unittest.TestCase):
         self.assertIn('worker_ready(H, S)', guard)
         self.assertIn('isturf(H.loc) && Adjacent(H)', guard)
         self.assertIn('!persistence_admission_changed(admission)', guard)
-        self.assertLess(picker.index('admission = persistence_admission_identity'), picker.index('WWinput('))
+        self.assertLess(picker.index('admission = persistence_admission_identity'), picker.index('pick_option('))
         self.assertIn('blow_wares(H, I, choices[picked], picked, admission)', picker)
         self.assertLess(batch.index('!glass_worker_ready(H, S, admission)'), batch.index('busy = TRUE'))
         wait = batch.index('do_after(')

@@ -75,7 +75,8 @@ class BridgeTests(unittest.TestCase):
                 for required in ('Urine collection exists.', 'same tile', 'pee emote',
                                  'Holding the bucket is not enough', '5-10', 'free capacity',
                                  'not guaranteed pure urine', 'first reagent container',
-                                 'open toilets', 'Clothing does not block'):
+                                 'open toilets', 'Clothing does not block',
+                                 'without undressing', 'Accidents can still soil clothing'):
                     self.assertIn(required, prompt)
 
     def test_urine_followup_keeps_whole_evidence(self):

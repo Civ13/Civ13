@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '1aec7710166c6aab60db5b9c6c018664ce9a2906'
+WIKI_REVIEWED_REVISION = '046d7ccb04a3c47bc51e56c08a4db5ee682f908b'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -144,7 +144,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('43115daa359aada2d9a5e3cb6cc186da081a0d419b1ba0761c673048920906f5', 'ranching livestock animal breeding'),
+    'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
@@ -155,7 +155,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('1790184b829f91190803d99e57b0b150a4f486ef0ea37ab3d79b7c8a44c82e34', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('989f6900ffc1b3ea72fcc7022ed5bd08318c591aa68b65f0ac21464731d7a563', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('79ca4389269cd908e6cd8c8bb89bc7b746a0b3fac1b3c579a0597a75b8aaccbb', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('5711c47a34128f234cf989f8b01774fc13a8d2f4399719b72a78d73b4e620bff', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -177,12 +177,12 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('8675079578000473601413bc6afb28e753ac9bcddbbb3bb09654b9ab3c7155aa', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('3cdd6e92dbf699b1175f6004285e6ac5ab13fd8a0e48b25c20fd1e98a19139aa', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Boats.md': ('f7c1404587bb94fc60815565cef80b2f8fc4b582d79c87bf583bf395d9293c5d', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Aircraft.md': ('e85c4755c7227b84e8cf1b8aad8f5e395a54db331caa573e8fe6b4a30ef3177e', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
-    'guides/Guide_to_Books_and_Scholars.md': ('cf63ced0042456adabb10ea4c2d41a660ae7d866f406c5fbaa643b865a35dd9f', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
+    'guides/Guide_to_Books_and_Scholars.md': ('05887cb13cfa5d715ff391a16382b245691d4b86e5eb684a2cfc330096f68d98', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
     'guides/Guide_to_Your_First_Day.md': ('b933aca89f6f79e06e291af3d379b21ec581187acaf41b200d7860d0f611f54d', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('2fd1ea8cc4c7b121e7fd2c6cb288209b139c974e371b427dd5234706dbbbcc53', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
@@ -199,7 +199,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f404e0d57e69f6e36123c7a2892c5a35ca332702c678f9501084fab86b7e1eca', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
-    'guides/Guide_to_Factions.md': ('17607a3e294e65f3b023070d5b21b95e8069a7db08d3b7622c20575afdf7f722', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
+    'guides/Guide_to_Factions.md': ('5ecdaab103d1a7befcd458350bbab00a45d377b87a8d5f08607894aed6d79680', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
@@ -220,7 +220,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pottery_and_Lime.md': ('a2011da6650c69805f700235d90f1e9ca64e448fc85e2de2d6f1d16bdaba5df3', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('f58893457eddd89d4cdfedbebf97fe6a31f2f7a77e285609981cd42f7a3464d5', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('34bc6282373318134dfd4dff80c5d7ab1f3c361eb02b649eb7bf68d38c3485fc', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Space_Stations.md': ('f44dadcb5a28d118252a5c08200a4096a1f1aa543f8eae3336ec162c5bcae3c9', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
     'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
@@ -228,9 +228,9 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('f54bd7ed6f5d568ad3cc81888c1a973e2de226e08ced633f8b488dd60fcd1194', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('258b8b86b4b20b0e94a7b045aecd04a68a06f915064851f772914b26327b22a6', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('4f73022e633b3a57d808b6d63ba644fd55756308c757cc7b291d76094711d4b4', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
-    'Starter_Guide.md': ('eb8267d24e4b65121b646f526f64ec0ce94db419e28b4381e73015c2b534e12b', 'starter guide beginner basics first steps controls interface intents'),
+    'Starter_Guide.md': ('ba8284ad474f5ab351e9f776cc5117491b0628afe0a98c576bd66be2f3f03fbd', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
     'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
@@ -850,14 +850,14 @@ def urine_knowledge(root):
     """Reviewed collection instructions only, never a player's private bladder state."""
     identities = reviewed_sources(root, {
         'code/game/mob/living/carbon/human/shit_piss.dm': (
-            '/mob/living/human/proc/handle_piss()', 'if (bladder < 30 && stat != DEAD)',
+            '/mob/living/human/proc/handle_piss(intentional = FALSE)', 'if (bladder < 30 && stat != DEAD)',
             'var/obj/item/weapon/reagent_containers/RC = locate() in src.loc',
             'if((S) && gender != FEMALE)', 'else if(T && T.open)', 'else if (in_outhouse)',
             'else if(RC && (istype(RC, /obj/item/weapon/reagent_containers/food/drinks) || istype(RC, /obj/item/weapon/reagent_containers/glass)) && RC.is_open_container())',
             'var/amount = rand(5,10)\n\t\tRC.reagents.add_reagent("urine", amount)',
-            'reagents.trans_to(RC, amount)', 'else if(w_uniform)'),
+            'reagents.trans_to(RC, amount)', 'else if(w_uniform && (!intentional || !isturf(loc)))'),
         'code/game/mob/living/carbon/human/emotes/emote.dm': (
-            'if ("pee")\n\t\t\t\thandle_piss()',),
+            'if ("pee")\n\t\t\t\thandle_piss(TRUE)',),
         'code/modules/reagents/reagent_containers/glass.dm': (
             '/obj/item/weapon/reagent_containers/glass/bucket\n',
             '/obj/item/weapon/reagent_containers/glass/New()\n\t..()\n\tbase_name = name\n\tflags |= OPENCONTAINER'),
@@ -876,7 +876,8 @@ def urine_knowledge(root):
                       'toilets and being inside an outhouse take priority. Leave only the intended '
                       'container on the tile: the code selects the first reagent container, not the '
                       'first suitable open one. Clothing does not block successful container collection; '
-                      'without a valid destination you may soil your clothes or the floor.')}]
+                      'using the pee emote on a floor tile can also relieve you without undressing. '
+                      'Accidents can still soil clothing.')}]
 
 
 # Field care questions where this compact record must lead generic damage hits.

@@ -298,7 +298,7 @@ var/global/list/persistence_freeze_notified = list()
 // host (see stop_marker_path) so its watchdog leaves the world down instead of restarting it.
 // warn_seconds: how long players are warned first (shutdown_notice.dm); null is a minute,
 // or no warning for a handover from a host that predates the setting.
-/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null)
+/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null, skip_unplayed_save = FALSE)
 	if((shutdown || handover) && (!persistence_lifecycle_hex(operation) || !persistence_lifecycle_hex(session)))
 		report("Save/shutdown refused: invalid lifecycle binding")
 		return FALSE
@@ -358,7 +358,13 @@ var/global/list/persistence_freeze_notified = list()
 			if(vehicle_wait) call(vehicle_wait)()
 		if(!isnull(expected_persistence) && expected_persistence != !!persistence_round_active()) throw EXCEPTION("Persistence mode changed before save")
 		diagnostic_phase = "save"
-		if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
+		// Val (2026-12-02): nobody has played since this world started, so its last
+		// completed save already holds everything; the handover moves that save as it is.
+		// Read through vars: persistence fixtures compile without unplayed_since_load.dm.
+		var/unplayed = handover && skip_unplayed_save && ("persistence_played_since_load" in global.vars) && !global.vars["persistence_played_since_load"] && fexists("map_saves/save_complete.txt")
+		if(unplayed)
+			notify("Nobody has played since this world started; the handover moves its last save without saving again")
+		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
 		diagnostic_phase = "post_save_validation"
 		if(!isnull(expected_persistence) && expected_persistence != !!persistence_round_active()) throw EXCEPTION("Persistence mode changed during save")
 		if(!isnull(expected_persistence) && expected_persistence != saved_persistence_mode()) throw EXCEPTION("Saved persistence mode differs from the accepted mode")

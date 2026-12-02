@@ -659,6 +659,54 @@
 	well_cover_closed = !well_cover_closed
 	to_chat(H, SPAN_NOTICE("You [well_cover_closed ? "close" : "open"] the well cover."))
 
+// Mirrors the checks improve_well() makes on the pick, which still run there.
+/// Returns why H cannot build or remove the "rim", "cover" or "drain" now, or null.
+/obj/structure/sink/well/proc/well_improvement_refusal(mob/living/human/H, kind)
+	var/installed = kind == "rim" ? raised_well_rim : (kind == "cover" ? well_cover : well_drain_dir)
+	var/tool_needed = kind == "drain" ? TOOL_SHOVEL : TOOL_HAMMER
+	var/tool_name = kind == "drain" ? "shovel" : "hammer"
+	var/obj/item/tool = H.get_active_hand()
+	var/obj/item/stack/material/M = H.get_inactive_hand()
+	if (!is_tool(tool, tool_needed))
+		tool = H.get_inactive_hand()
+		M = H.get_active_hand()
+	if (!is_tool(tool, tool_needed))
+		return "Hold a [tool_name] in one hand."
+	if (installed)
+		return null
+	var/mat_type = kind == "cover" ? /obj/item/stack/material/woodplank : /obj/item/stack/material/stone
+	var/cost = kind == "rim" ? 3 : 2
+	if (!istype(M, mat_type) || !M.can_use(cost))
+		return "Hold [cost] [kind == "cover" ? "wood planks" : "stone"] in your other hand."
+	if (kind == "drain" && !well_runoff_outlet(get_dir(src, H)))
+		return "Stand on a clear, dry and lower tile directly north, south, east or west of the well."
+	return null
+
+/// Returns the Improve Well picker row called name for the "rim", "cover" or "drain".
+/obj/structure/sink/well/proc/well_improvement_row(mob/living/human/H, name, kind)
+	var/installed = kind == "rim" ? raised_well_rim : (kind == "cover" ? well_cover : well_drain_dir)
+	var/desc
+	var/picture
+	var/list/details
+	switch (kind)
+		if ("rim")
+			desc = "A raised stone rim keeps out floodwater below waist depth."
+			picture = /obj/item/stack/material/stone
+			details = installed ? list("Hammer", "No materials") : list("Hammer", "3 stone")
+		if ("cover")
+			desc = "A wooden cover keeps out ankle-deep runoff while it is closed. Open it to draw by hand or windlass; a hand pump works through it."
+			picture = /obj/item/stack/material/woodplank
+			details = installed ? list("Hammer", "No materials") : list("Hammer", "2 wood planks")
+		else
+			desc = "A drain carries ankle-deep runoff to lower, dry ground. It runs toward the tile you stand on, and stops protecting the well if its outlet is blocked or flooded."
+			picture = /obj/item/weapon/material/shovel
+			details = installed ? list("Shovel", "No materials") : list("Shovel", "2 stone")
+	if (installed)
+		details += kind == "drain" ? "Fitted, runs [dir2text(well_drain_dir)]" : "Fitted"
+	else
+		details += "Not fitted"
+	return picker_option(name, desc, picture, details, well_improvement_refusal(H, kind))
+
 /obj/structure/sink/well/verb/improve_well()
 	set name = "Improve Well"
 	set category = null
@@ -671,7 +719,8 @@
 	var/rim_option = raised_well_rim ? "Remove Raised Rim" : "Build Raised Rim"
 	var/cover_option = well_cover ? "Remove Cover" : "Build Cover"
 	var/drain_option = well_drain_dir ? "Fill Runoff Drain" : "Dig Runoff Drain"
-	var/choice = WWinput(H, "Raised rim: hammer + 3 stone. Cover: hammer + 2 planks. Runoff drain: shovel + 2 stone, while standing on a lower adjoining tile. Removal uses the same tool, but no materials.", "Improve Well", "Cancel", list(rim_option, cover_option, drain_option, "Cancel"))
+	var/list/rows = list(well_improvement_row(H, rim_option, "rim"), well_improvement_row(H, cover_option, "cover"), well_improvement_row(H, drain_option, "drain"))
+	var/choice = pick_option(H, "Hold the tool in one hand and, for building, the materials in the other. Removing uses the same tool and no materials. None of these cleans a well that is already fouled.", "Improve Well", rows)
 	if (!well_protection_context(H, site, admission) || !(choice in list(rim_option, cover_option, drain_option)) || well_bailed_for_cleanup)
 		return
 	var/is_rim = choice == rim_option

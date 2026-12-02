@@ -122,7 +122,7 @@
 	if (vessel_at(T) || craft_at(T))
 		return FALSE
 	for (var/atom/movable/M in T)
-		if (M.density && !istype(M, /atom/movable/lighting_overlay))
+		if (M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T))
 			return FALSE
 	return TRUE
 
@@ -656,9 +656,12 @@ var/global/list/sea_crossing_marked = list()
 					if (E.len != 3 || !sea_crossing_roof_ok(text2path(E[2])) || !isnum(E[3]) || E[3] < 0 || E[3] > 100000)
 						return null
 				if ("s")
-					if ((E.len != 5 && E.len != 7) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
+					// 5: before canvas and tears; 7: with them; 8: with her rigging's chafe (hull_rigging.dm).
+					if ((E.len != 5 && E.len != 7 && E.len != 8) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
 						return null
-					if (E.len == 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
+					if (E.len >= 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
+						return null
+					if (E.len == 8 && (!isnum(E[8]) || isnan(E[8]) || E[8] < 0 || E[8] > 1))
 						return null
 				if ("o")
 					if (E.len != 3 || !sea_crossing_bench_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
@@ -1310,7 +1313,15 @@ var/global/list/sea_crossing_marked = list()
 	// Everyone aboard is held still and she is guarded, from here until she
 	// leaves or stays (travel_hold.dm).
 	var/datum/travel_hold/held = crossing_travel_hold(peer["name"])
-	. = cross_on(id, notify, voyage, sea_edge)
+	// A runtime part way must never leave her crew frozen or her helm locked
+	// to a crossing that is no longer at work.
+	try
+		. = cross_on(id, notify, voyage, sea_edge)
+	catch(var/exception/e)
+		log_game("Sea crossing: [craft ? "the [craft.name]" : "a ship"]'s crossing to [id] stopped part way: [e.name] ([e.file]:[e.line]).")
+		if (!QDELETED(src))
+			crossing_hold = null
+		. = "The crossing could not be made. She stays here."
 	travel_hold_end(held)
 
 // Everyone aboard her held still, her decks and tiller guarded.
@@ -1343,11 +1354,14 @@ var/global/list/sea_crossing_marked = list()
 		hold["state"] = "departing"
 	. = cross_away(id, voyage, hold, sea_edge)
 	if (. && crossing_hold_is(hold))
-		// She stays: a land that took the wake stays hers until it runs out.
-		hold["busy"] = FALSE
-		hold["state"] = "committed"
-		if (!hold["woke"] || hold["until"] <= world.time)
-			crossing_hold_release(hold)
+		// She stays, and her helm is her crew's again at once. Holding her
+		// course until the wake ran out left the tiller locked for minutes
+		// after a failed crossing (Val, 2026-12-02). The land she woke is up,
+		// so a retry crosses without a second wake.
+		crossing_hold_release(hold)
+		// On a voyage she stands off and tries again (ship_voyage.dm).
+		if (!voyage)
+			craft.crew_message(SPAN_NOTICE("The [craft.name] did not leave for [peer["name"]]. She stays here and answers her tiller again."))
 
 // The rest of a crossing, once the land answers: she is packed and her crew
 // go. Null when she left, else why not.
@@ -1474,6 +1488,10 @@ var/global/list/sea_crossing_marked = list()
 			H.forceMove(pivot)
 		qdel(gate)
 		log_game("Sea crossing: nobody could take the [record["name"]] to [id]; she lies where she was.")
+		// The struck tiller is done with: the one built again steers her.
+		qdel(src)
+		if (again)
+			again.craft.crew_message(SPAN_NOTICE("The [again.craft.name] lies at anchor where she was. Her tiller answers again: weigh anchor to sail on."))
 		return "Nobody could make the crossing."
 	// She has gone, and her animals and dead with her.
 	for (var/mob/M in parked)

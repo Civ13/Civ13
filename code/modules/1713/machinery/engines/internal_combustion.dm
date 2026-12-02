@@ -10,6 +10,11 @@
 //Turbine
 
 #define FUEL_CONSUMPTION_MODIFIER 2
+// The share of its full-load burn an engine pays to drive a hull at full
+// ahead, on top of its idle share. It was 0.9: a 2000 cc ship engine emptied
+// a 450-unit tank in under eight minutes. At 0.15 the tank lasts half an hour
+// at full ahead and longer at the slower steps.
+#define ENGINE_CRAFT_LOAD_SHARE 0.15
 
 /obj/structure/engine/internal
 	name = "internal combustion engine"
@@ -147,7 +152,23 @@
 // fuel. A bigger engine burns more, so it needs more in the tank to start.
 /// Returns the units of one accepted fuel the engine needs in its tank to start.
 /obj/structure/engine/internal/proc/start_fuel_needed()
-	return fuelefficiency * 5
+	return engine_start_fuel(fuelefficiency)
+
+// The same sums for an engine that is only drawn (craft/vehicle_figures.dm):
+// efficiency is its full-load burn, as fuelefficiency holds it once built.
+/// Returns the units of one fuel an engine of that full-load burn needs to start.
+/proc/engine_start_fuel(efficiency)
+	return efficiency * 5
+
+// Driving a hull, on top of its own running (naval/air_figures.dm reckons a
+// drawn airship's engines with it).
+/// Returns the fuel an engine of that full-load burn pays to drive a hull for seconds at share of full power.
+/proc/engine_craft_fuel(efficiency, share = 1, seconds = 1)
+	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * ENGINE_CRAFT_LOAD_SHARE
+
+/// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
+/proc/engine_fuel_per_second(efficiency, share = 1)
+	return efficiency * clamp(share, 0, 1) * FUEL_CONSUMPTION_MODIFIER
 
 /// Returns the accepted fuel in the tank with enough for a start, or null.
 /obj/structure/engine/internal/proc/start_fuel()
@@ -183,7 +204,7 @@
 		return
 	if (on)
 		var/done = FALSE
-		var/fuelconsumption = fuelefficiency*(min(currentpower, maxpower)/maxpower)*FUEL_CONSUMPTION_MODIFIER //fuelconsumption is based on current load
+		var/fuelconsumption = engine_fuel_per_second(fuelefficiency, min(currentpower, maxpower)/maxpower) //fuelconsumption is based on current load
 		for (var/F in fuels)
 			if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelconsumption) && done == FALSE)
 				fueltank.reagents.remove_reagent(F, fuelconsumption)
@@ -232,7 +253,7 @@
 /obj/structure/engine/internal/craft_burn(share = 1, seconds = 1)
 	if (!on || broken || waterlogged)
 		return 0
-	var/need = fuelefficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * 0.9
+	var/need = engine_craft_fuel(fuelefficiency, share, seconds)
 	for (var/F in fuels)
 		if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, need))
 			fueltank.reagents.remove_reagent(F, need)

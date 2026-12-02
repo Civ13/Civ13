@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '../testing';
 import { CraftingWindow, matches, processMatches, seconds, startingAnswers } from './CraftingWindow';
 import type { Data, ScreenProps } from '../types';
@@ -277,6 +277,30 @@ describe('Crafting window', () => {
     cleanup();
     const idle = ui(); render(<CraftingWindow {...idle} />);
     expect(idle.act).not.toHaveBeenCalled();
+  });
+  it('recovers a first-open resource error once and shares the inline sprite across rows and detail', () => {
+    vi.useFakeTimers();
+    try {
+      const props = ui();
+      const view = render(<CraftingWindow {...props} />);
+      fireEvent.click(rowButton('campfire'));
+      const pictures = view.container.querySelectorAll(`img[src="${image}"]`);
+      expect(pictures.length).toBeGreaterThan(2);
+      pictures.forEach(picture => fireEvent.error(picture));
+      expect(view.container.querySelectorAll(`img[src="${image}"]`)).toHaveLength(0);
+      act(() => vi.advanceTimersByTime(120));
+      expect(others(props)).toEqual([['image_retry', { value: image }]]);
+      const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
+      view.rerender(<CraftingWindow {...props} data={{ ...props.data, image_recovery: { [image]: png } }} />);
+      expect(view.container.querySelectorAll(`img[src="data:image/png;base64,${png}"]`)).toHaveLength(pictures.length);
+      view.rerender(<CraftingWindow {...props} />);
+      expect(view.container.querySelectorAll(`img[src="data:image/png;base64,${png}"]`)).toHaveLength(pictures.length);
+      fireEvent.error(view.container.querySelector('img')!);
+      act(() => vi.advanceTimersByTime(3000));
+      expect(others(props)).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('sends nothing when the window is read-only', () => {
     const props = ui({}, false); render(<CraftingWindow {...props} />);

@@ -285,7 +285,7 @@
 		to_chat(H, SPAN_WARNING("A submarine is not built on a slipway: float her hull sections on the water and assemble her there."))
 		return
 	var/datum/ship_draught/D = S.draught()
-	var/refusal = draught_refusal(D)
+	var/refusal = draught_refusal(D) || draught_research_refusal(D, H)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		if (D)
@@ -297,7 +297,7 @@
 	if (WWinput(H, text, name, "No", list("Yes", "No")) != "Yes" || QDELETED(S) || S.loc != H || !Adjacent(H))
 		return
 	D = S.draught()
-	refusal = draught_refusal(D)
+	refusal = draught_refusal(D) || draught_research_refusal(D, H)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		if (D)
@@ -339,8 +339,42 @@
 	var/atom/movable/M = new path(T)
 	if (entry[2] != "floor")
 		M.set_dir(draught_dir(C[3]))
+		draught_fit_piece(M, ship_draught_pieces()[entry[2]])
 	refresh_draught_tile(P, T, entry[1])
 	return M
+
+// An engine piece is built at the size its row names, as the engine maker
+// would make it (engines.dm).
+/// Sets engine E to cc cubic centimetres, scaling its power, fuel use and weight.
+/proc/draught_size_engine(obj/structure/engine/internal/E, cc)
+	if (!istype(E) || cc <= 0)
+		return
+	E.enginesize = cc
+	E.weight = 20 * (cc / 1000)
+	E.maxpower = initial(E.maxpower) * (cc / 1000)
+	E.fuelefficiency = initial(E.fuelefficiency) * (cc / 1000)
+	E.name = "[cc]cc [initial(E.name)]"
+
+// The research a draught's pieces wait on that H does not know, or null.
+// Only pieces whose row names a "node" are checked: her engines and fuel
+// tanks, and the later fittings a hand could not make without it either.
+/// Returns why H cannot lay out draught D for want of research, or null.
+/proc/draught_research_refusal(datum/ship_draught/D, mob/living/human/H)
+	if (!D || !istype(H))
+		return null
+	var/list/seen = list()
+	for (var/key in D.cells)
+		var/list/C = D.cells[key]
+		if (!C[2] || (C[2] in seen))
+			continue
+		seen += C[2]
+		var/list/P = ship_draught_pieces()[C[2]]
+		if (!P || !P["node"])
+			continue
+		if (!map || !research_node_known(H, P["node"]))
+			var/datum/research_node/N = get_research_node(P["node"])
+			return "Her [P["name"]] needs [N ? N.name : P["node"]] research."
+	return null
 
 // The tile of level (-1 her hold, 0 the berth, 1 her deck above, 2 her
 // second deck above) over or under berth tile T, or null where the map has no
@@ -389,6 +423,7 @@
 			var/path = F["path"]
 			var/atom/movable/M = new path(L)
 			M.set_dir(draught_dir(C[2]))
+			draught_fit_piece(M, F)
 			return M
 		if ("ladder")
 			var/turf/foot = draught_level_turf(T, entry[3])
@@ -572,6 +607,8 @@
 				continue
 			if (slipway_dense_in(D) || (istype(D, /turf/floor/trench) && !istype(D, /turf/floor/trench/flooded)))
 				return "[capitalize(D.name)] at [D.x],[D.y] is in the way down the ways."
+	// Each engine takes the fuel tank drawn beside it (ship_fittings.dm).
+	couple_draught_tanks(P.draught)
 	// She slides as one hull, everyone aboard with her (craft/built_body.dm).
 	var/datum/craft_body/built/B = new
 	B.hull_name = hull_name

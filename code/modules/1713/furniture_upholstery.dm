@@ -99,6 +99,25 @@
 		layers += B
 	return layers
 
+// The same frame and cushion sprites and tints as furniture_design_layers(),
+// stacked by the picker window: no icon is built here.
+/// Returns the picker picture of a furniture design.
+/proc/furniture_design_picture(shape, finish, part_a, part_b)
+	var/list/stack = list()
+	for (var/image/I in furniture_design_layers(shape, finish, part_a, part_b))
+		stack += list(list(I.icon, I.icon_state, I.color))
+	return picker_layers(stack)
+
+/// Returns the picker rows for the upholstered parts of shape: what covers each now, greyed when bare if bare_reason is given.
+/proc/furniture_slot_rows(shape, finish, part_a, part_b, bare_reason = null)
+	var/list/rows = list()
+	var/list/slots = furniture_upholstery_slots(shape)
+	for (var/i in 1 to slots.len)
+		var/record = i == 1 ? part_a : part_b
+		var/colour = furniture_upholstery_color(record)
+		rows += list(picker_option(slots[i], "Now [furniture_upholstery_description(record)].", furniture_design_picture(shape, finish, i == 1 ? part_a : null, i == 2 ? part_b : null), null, (bare_reason && !record) ? bare_reason : null, null, colour ? list(colour) : null))
+	return rows
+
 /obj/structure/bed
 	var/modular_furniture_shape = null
 	var/furniture_upholstery_a = null

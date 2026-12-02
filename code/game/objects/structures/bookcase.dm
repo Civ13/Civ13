@@ -24,8 +24,19 @@
 
 /obj/structure/bookcase/attack_hand(var/mob/user as mob)
 	if (contents.len)
-		var/obj/item/weapon/book/choice = WWinput(user, "Which book would you like to remove from the shelf?", "Bookcase", WWinput_first_choice(contents), WWinput_list_or_null(contents))
-		if (choice)
+		// Each row is the book itself, so two books with one name stay two choices.
+		var/list/rows = list()
+		for (var/obj/item/I in contents)
+			var/list/details = list()
+			var/obj/item/weapon/book/B = I
+			if (istype(B))
+				if (B.author)
+					details += "By [B.author]"
+				if (B.title && B.title != B.name)
+					details += "Title: [B.title]"
+			rows += list(picker_option("[rows.len + 1]. [I.name]", null, I, details, null, I))
+		var/obj/item/choice = pick_option(user, "Which book would you like to remove from the shelf?", "Bookcase", rows)
+		if (istype(choice) && !QDELETED(choice) && choice.loc == src)
 			if (!usr.canmove || usr.stat || usr.restrained() || !in_range(loc, usr))
 				return
 			if (ishuman(user))

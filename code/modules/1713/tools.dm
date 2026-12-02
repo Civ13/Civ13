@@ -465,13 +465,48 @@
 	//Designs possible are "smooth", "cave", "brick", "cobbled", "tiled"
 	design = "smooth"
 
+// Why the Digging picker greys a choice on this tile. It mirrors the checks each
+// branch of attack_self() and its helpers make before any digging starts; those
+// checks still run when the choice is picked.
+/// Returns why user cannot dig choice on TB with this shovel, or null.
+/obj/item/weapon/material/shovel/proc/dig_refusal(mob/user, turf/floor/TB, choice)
+	var/hard_floor = !istype(TB) || istype(TB, /turf/floor/wood) || istype(TB, /turf/floor/wood_broken) || istype(TB, /turf/floor/ship) || istype(TB, /turf/floor/carpet) || istype(TB, /turf/floor/broken_floor) || istype(TB, /turf/floor/plating/cobblestone) || istype(TB, /turf/floor/plating/concrete) || istype(TB, /turf/floor/plating/stone_old)
+	switch (choice)
+		if ("Grave", "Pit Latrine", "Drain Ditch", "Cesspit")
+			if (hard_floor)
+				return "This floor can't be dug"
+			if (locate(/obj/structure/multiz) in TB)
+				return "There is a tunnel entrance here"
+			if (choice != "Grave" && choice != "Pit Latrine" && sewer_piece_at(TB))
+				return "There is already a drain or a cesspit here"
+		if ("Irrigation Channel")
+			if (!istype(TB))
+				return "This floor can't be dug"
+			if (TB.irrigation)
+				return "There is already a channel here"
+			if (map && ishuman(user) && !research_node_known(user, "irrigation"))
+				return "Needs Irrigation research"
+		if ("Well")
+			if (istype(TB) && !well_dug_at(TB))
+				var/problem = well_site_problem(TB)
+				if (problem)
+					return problem
+	return null
+
 /obj/item/weapon/material/shovel/attack_self(mob/user)
 	var/turf/floor/TB = get_turf(user)
 	if (istype(TB, /turf/floor/beach/water))
 		return
-	var/display = list("Tunnel", "Grave", "Irrigation Channel", "Pit Latrine", "Drain Ditch", "Cesspit", "Well", "Cancel")
-	var/input =  WWinput(user, "What do you want to dig?", "Digging", "Cancel", display)
-	if (input == "Cancel")
+	var/list/display = list(
+		picker_option("Tunnel", "A shaft to the level below. Underground with open ground above, it digs up instead.", /obj/structure/multiz/ladder/ww2/tunneltop/pit),
+		picker_option("Grave", "An open grave to bury the dead in.", /obj/structure/religious/grave, null, dig_refusal(user, TB, "Grave")),
+		picker_option("Irrigation Channel", "A channel that carries water past your crops once it connects to water.", list('icons/turf/trench.dmi', "irrigation0"), null, dig_refusal(user, TB, "Irrigation Channel")),
+		picker_option("Pit Latrine", null, /obj/structure/toilet/pit_latrine, null, dig_refusal(user, TB, "Pit Latrine")),
+		picker_option("Drain Ditch", null, /obj/structure/sewer_piece/drain/ditch, null, dig_refusal(user, TB, "Drain Ditch")),
+		picker_option("Cesspit", null, /obj/structure/sewer_piece/cesspit, null, dig_refusal(user, TB, "Cesspit")),
+		picker_option("Well", "A waterhole dug down toward groundwater. Dig again on it to go deeper until it strikes water.", /obj/structure/sink/well, null, dig_refusal(user, TB, "Well")))
+	var/input = pick_option(user, "What do you want to dig?", "Digging", display)
+	if (!input)
 		return
 	else if (input == "Tunnel")
 		if (dug_underground_tunnel(user))

@@ -184,7 +184,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 				var/list/P = sub_draught_fittings[C[2]]
 				entry += P["path"]
 			if (row == length && col == 2)
-				entry += /obj/structure/engine/internal/diesel/premade/chiha
+				entry += /obj/structure/engine/internal/diesel/premade/submarine
 				entry += /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank
 			.["[col],[row]"] = entry
 
@@ -223,8 +223,10 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 		parts += "[C[material]] [material]"
 	return english_list(parts)
 
-/// Returns a readable summary of the draught and what building it needs.
-/datum/sub_draught/proc/summary_text()
+// The designer window lists the figures itself (subFigures), so it asks for
+// the summary without them.
+/// Returns a readable summary of the draught and what building it needs, with or without her performance figures.
+/datum/sub_draught/proc/summary_text(with_figures = TRUE)
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a submarine [SUB_DRAUGHT_BEAM] sections across and [length] long, bow to the top of the sheet."
 	lines += "Building her takes [costs_text()], and a diesel engine for her stern."
@@ -237,6 +239,8 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	// The same reckoning as battery_capacity() and air_capacity(): half a bank
 	// in her hull and one more for each bank fitted.
 	lines += "Her battery holds [round(50 * (1 + batteries))]% of a Scout's and her air bank [round(50 * (1 + air))]%."
+	if (with_figures)
+		lines += figure_lines()
 	var/datum/design_report/R = check_design()
 	if (R.blocked())
 		lines += "<span class='warning'>Not ready to assemble:</span>"

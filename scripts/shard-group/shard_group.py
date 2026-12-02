@@ -850,7 +850,7 @@ def detach(argv, cwd, log):
         # A hidden console (its own children open no window), outside the starter's job.
         return gaia_host.popen_detached(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                                        start_new_session=os.name != 'nt', close_fds=True).pid
+                                        start_new_session=os.name != 'nt', close_fds=True, log=log).pid
     finally:
         if log:
             out.close()
@@ -2465,7 +2465,7 @@ class RegionHost(Host):
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not self.saved_since_last_client():
+                if not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
@@ -2525,7 +2525,7 @@ class RegionHost(Host):
                 before = self.world()
                 if (not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0
                         or before.get('session') != session or not guards_empty_handover(before)
-                        or not self.saved_since_last_client()):
+                        or not (self.saved_since_last_client() or gaia_host.world_unplayed(before))):
                     self.record(retryable=True)
                     raise RuntimeError('the world is no longer confirmed empty and ready; automatic update deferred')
             warning = self.shutdown_warning()
@@ -2536,6 +2536,11 @@ class RegionHost(Host):
             fields = gaia_host.warning_fields(before, warning)
             if automatic:
                 fields = {**(fields or {}), 'only_if_empty': '1'}
+            if gaia_host.world_unplayed(before):
+                # Nobody has played since this world started: its last save is moved as it is
+                # (Val, 2026-12-02). A player arriving first makes the world save after all.
+                fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
+                self.record(phase='moving the last save (nobody has played since the world started)')
             answer = (self.platform.query(port, token, 'handover_save', operation, session, extra=fields) if fields
                       else self.platform.query(port, token, 'handover_save', operation, session))
             if answer.get('operation') != operation:

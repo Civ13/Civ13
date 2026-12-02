@@ -830,6 +830,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_weight_checks()
 		aircraft_assembly_checks()
 		aircraft_engine_start_checks()
+		aircraft_flight_endurance_checks()
 		huey_checks()
 		aircraft_r4_checks()
 		aircraft_ils_checks()

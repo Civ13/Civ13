@@ -72,7 +72,7 @@
 // The load ratio as it acts on flight.
 /// Returns the aircraft's load clamped to the allowed range.
 /obj/structure/vehicleparts/axis/aircraft/proc/load_scale(force = FALSE)
-	return clamp(aircraft_load(force), AIRCRAFT_LOAD_MIN, AIRCRAFT_LOAD_MAX)
+	return aircraft_load_scale(aircraft_load(force))
 
 /// Returns TRUE when the load is above what the aircraft can fly with.
 /obj/structure/vehicleparts/axis/aircraft/proc/too_heavy_to_fly(force = FALSE)
@@ -104,9 +104,19 @@
 	var/interval = vehicle_m_delay + AIRCRAFT_STEP_OVERHEAD
 	if (!airborne())
 		return interval
-	if (flight_state != AIRCRAFT_CRUISE)
+	return aircraft_flight_interval(interval, flight_state == AIRCRAFT_CRUISE, load_scale())
+
+// The same pace on plain figures, for a plane that is only drawn
+// (craft/vehicle_figures.dm). interval is the ground interval of the gear.
+/// Returns the tenths of a second a tile takes in the air for a gear of that ground interval.
+/proc/aircraft_flight_interval(interval, cruise = FALSE, load = 1)
+	if (!cruise)
 		return max(AIRCRAFT_LOW_FLIGHT_MIN_INTERVAL, round(interval * AIRCRAFT_LOW_FLIGHT_PACE, AIRCRAFT_TICK))
-	return max(AIRCRAFT_TICK, round(interval * AIRCRAFT_CRUISE_PACE * max(1, load_scale()), AIRCRAFT_TICK))
+	return max(AIRCRAFT_TICK, round(interval * AIRCRAFT_CRUISE_PACE * max(1, load), AIRCRAFT_TICK))
+
+/// Returns the load ratio as it acts on flight, for a ratio that is only reckoned.
+/proc/aircraft_load_scale(load)
+	return clamp(load, AIRCRAFT_LOAD_MIN, AIRCRAFT_LOAD_MAX)
 
 /obj/structure/vehicleparts/axis/aircraft/glide_step_time()
 	return aircraft_step_delay()

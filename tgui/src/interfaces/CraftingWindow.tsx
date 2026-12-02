@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Data, ScreenProps } from '../types';
 import { list, str } from './common';
 
@@ -37,11 +37,57 @@ export function startingAnswers(fields: Data[]) {
   }
   return start;
 }
+// A resource pushed with browse_rsc may not be ready on the browser's first
+// request. Recover only failed images, not every sprite in a large recipe list.
+const spriteName = /^craft_[0-9a-f]{32}\.png$/;
+const spritePng = /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/;
+const SpriteRecovery = createContext({
+  failed: [] as string[], recovered: {} as Record<string, string>, report: (_name: string) => {},
+});
+function useSpriteRecovery(ui: ScreenProps) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const [recovered, setRecovered] = useState<Record<string, string>>({});
+  const [waiting, setWaiting] = useState<string[]>([]);
+  const sent = useRef(new Set<string>());
+  const reply = ui.data.image_recovery as Record<string, unknown> | undefined;
+  useEffect(() => {
+    if (!reply || typeof reply !== 'object') return;
+    const images: Record<string, string> = {};
+    for (const [name, png] of Object.entries(reply)) {
+      if (spriteName.test(name) && sent.current.has(name) && typeof png === 'string' && png.length <= 8192 && spritePng.test(png)) {
+        images[name] = 'data:image/png;base64,' + png;
+      }
+    }
+    setRecovered(previous => ({ ...previous, ...images }));
+    setWaiting(batch => batch.every(name => Object.prototype.hasOwnProperty.call(reply, name)) ? [] : batch);
+  }, [reply]);
+  useEffect(() => {
+    if (waiting.length) {
+      const timer = setTimeout(() => setWaiting([]), 2000);
+      return () => clearTimeout(timer);
+    }
+    if (!ui.interactive) return;
+    const batch = failed.filter(name => !sent.current.has(name)).slice(0, 8);
+    if (!batch.length) return;
+    const timer = setTimeout(() => {
+      batch.forEach(name => sent.current.add(name));
+      setWaiting(batch);
+      ui.act('image_retry', { value: batch.join(',') });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [failed, waiting, ui.interactive]);
+  return { failed, recovered, report: (name: string) => setFailed(previous => previous.includes(name) ? previous : [...previous, name]) };
+}
 function Sprite({ image, large = false }: { image: unknown; large?: boolean }) {
-  const src = typeof image === 'string' && /^craft_[0-9a-f]{32}\.png$/.test(image) ? image : '';
+  const { failed, recovered, report } = useContext(SpriteRecovery);
+  const resource = typeof image === 'string' && spriteName.test(image) ? image : '';
+  const src = recovered[resource] || (!failed.includes(resource) ? resource : '');
   const size = large ? 64 : 32;
   const name = 'craft-sprite' + (large ? ' craft-sprite-large' : '');
-  return src ? <img className={name} src={src} width={size} height={size} alt="" /> : <span className={name + ' craft-sprite-empty'} aria-hidden="true" />;
+  return src ? <img key={src} className={name} src={src} width={size} height={size} alt="" onError={event => {
+    if (src === resource) report(resource);
+    else event.currentTarget.style.visibility = 'hidden';
+  }} /> : <span className={name + ' craft-sprite-empty'} aria-hidden="true" />;
 }
 function Need({ met, children }: { met: boolean; children: React.ReactNode }) {
   return <li className={met ? 'craft-need craft-need-ok' : 'craft-need craft-need-no'}>
@@ -162,6 +208,7 @@ function Card({ ui, row, working }: { ui: ScreenProps; row: Row; working: Data |
 }
 
 export function CraftingWindow(ui: ScreenProps) {
+  const spriteRecovery = useSpriteRecovery(ui);
   const { data } = ui;
   const rows = list(data.rows) as Row[];
   const working: Data | null = data.working ?? null;
@@ -204,7 +251,7 @@ export function CraftingWindow(ui: ScreenProps) {
   const moreProcesses = Math.max(0, (Number(data.processing_total) || 0) - processing.length);
   const toggleReady = (next: boolean) => { setReadyOnly(next); ui.act('makeable_only', { value: next ? 1 : 0 }); };
   const quick = (row: Row) => { if (ui.interactive && row.state === 'ready' && !working) ui.act('make', { value: row.id, quantity: 1 }); };
-  return <div className="craft">
+  return <SpriteRecovery.Provider value={spriteRecovery}><div className="craft">
     <div className="craft-head">
       <Sprite image={data.image} />
       <h2>{str(data.material)}</h2>
@@ -279,5 +326,5 @@ export function CraftingWindow(ui: ScreenProps) {
             {working && <p role="status">Making {str(working.name)}...</p>}</section>}
       </div>
     </div>
-  </div>;
+  </div></SpriteRecovery.Provider>;
 }

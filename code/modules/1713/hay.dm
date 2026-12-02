@@ -26,9 +26,11 @@
 /obj/item/stack/hay/attack_self(mob/user)
 	if (!hay_worker_valid(user))
 		return
-	var/bale_choice = "Tie a hay bale ([HAY_BALE_SIZE] hay)"
-	var/thatch_choice = "Bundle thatch roofing ([HAY_THATCH_COST] hay)"
-	var/choice = WWinput(user, "What do you want to make from the hay?", "Hay", "Cancel", list(bale_choice, thatch_choice, "Cancel"))
+	var/bale_choice = "Hay bale"
+	var/thatch_choice = "Thatch roofing"
+	var/choice = pick_option(user, "What do you want to make from the hay?", "Hay", list(
+		picker_option(bale_choice, null, /obj/structure/hay_bale, list("[HAY_BALE_SIZE] hay"), amount < HAY_BALE_SIZE ? "You have [amount] hay" : null),
+		picker_option(thatch_choice, "A bundle of thatch. Use it to build a roof.", /obj/item/weapon/roofbuilder/leaves, list("[HAY_THATCH_COST] hay"), amount < HAY_THATCH_COST ? "You have [amount] hay" : null)))
 	if (!hay_worker_valid(user))
 		return
 	if (choice == bale_choice)

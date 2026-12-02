@@ -77,16 +77,28 @@
 // Tiles around a restored body searched for a safe return when its own is unsafe.
 #define PERSISTENCE_RETURN_SEARCH_RANGE 7
 
+// A deck laid over water holds a sleeper like dry ground: a floor cover over
+// it (a built hull's deck, a pier, a raft) or a modular ship's frame floor.
+/proc/persistence_deck_over_water(turf/T)
+	if(tile_floor_cover(T)) return TRUE
+	for(var/obj/structure/vehicleparts/frame/F in T)
+		return TRUE
+	return FALSE
+
 // The floor itself can hold a character: solid, dry and outside the old sleep zone.
 /proc/persistence_character_floor_usable(turf/T)
 	// An upper storey is open air under a floor cover (tile_occupancy.dm).
 	if(!tile_has_floor(T) || T.density || is_protected_sleep_location(T)) return FALSE
-	if(istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava)) return FALSE
+	if(istype(T, /turf/floor/lava)) return FALSE
+	// Water only under a deck: a bed aboard a boat or ship is slept in (floating_homes.dm).
+	if(istype(T, /turf/floor/beach/water) && !persistence_deck_over_water(T)) return FALSE
 	return TRUE
 
 /proc/persistence_character_turf_safe(turf/T, mob/living/human/H)
 	if(!persistence_character_floor_usable(T)) return FALSE
 	for(var/atom/movable/A in T)
+		// A modular ship's frame is the floor a character stands on, not an obstacle.
+		if(istype(A, /obj/structure/vehicleparts/frame)) continue
 		if(A != H && (A.density || istype(A, /mob/living))) return FALSE
 	return TRUE
 
@@ -160,7 +172,7 @@
 			if(B.assigned_to_other(client.owner_key())) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
-		return "This bed is not on solid, dry floor. Use a bed on solid ground."
+		return "This bed is not on solid, dry floor or a deck. Use a bed on solid ground or aboard."
 	if(buckled && buckled != bed) return "Get up from where you are sitting, then try Sleep again."
 	var/exiled = justice_exile_refusal(src, get_turf(bed))
 	if(exiled) return "You cannot claim a bed here: [exiled]."

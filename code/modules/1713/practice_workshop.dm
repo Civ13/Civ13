@@ -73,13 +73,24 @@
 		return istype(P) && P.practice && P.practice.owns_room(P) && P.practice.owns_yard_box(low_x, low_y, high_x, high_y, z)
 	return !practice_room_z || z != practice_room_z
 
+// The habitat lessons unfold one sealed module first: the station's workshop, the
+// underwater base's command module (the same kit) and the spacecraft's bridge.
+/// Returns the kit type a habitat exercise's first module unfolds from, or null for any other exercise.
+/proc/tutorial_habitat_lesson_kit(exercise)
+	switch (exercise)
+		if ("station", "seabase")
+			return /obj/item/habitat_kit/workshop
+		if ("craft")
+			return /obj/item/habitat_kit
+	return null
+
 // Limit workshop structures to the trainee's own yard on Tutorial's map levels.
 /// Returns TRUE when a station module may be placed around centre by H, allowing it inside the practice yard.
 /proc/tutorial_station_module_site(mob/H, turf/centre, radius)
 	if (!tutorial_region_here())
 		return !practice_room_z || centre.z != practice_room_z
 	var/mob/living/human/practice/P = H
-	if (!istype(P) || !P.practice || P.practice.props["workshop_kind"] != "station" || !P.practice.owns_room(P) || centre.z != P.practice.owner.room_z())
+	if (!istype(P) || !P.practice || !tutorial_habitat_lesson_kit(P.practice.props["workshop_kind"]) || !P.practice.owns_room(P) || centre.z != P.practice.owner.room_z())
 		return FALSE
 	var/list/paved = P.practice.props["paved"]
 	return P.practice.owns_rect(locate(centre.x - radius, centre.y - radius, centre.z), paved) && P.practice.owns_rect(locate(centre.x + radius, centre.y + radius, centre.z), paved)
@@ -93,27 +104,27 @@
 		return TRUE
 	return tutorial_workshop_access(H, source) && tutorial_workshop_access(H, target)
 
-// The first workshop is sealed. Check the supplied site, the airlock kit,
+// The first module is sealed. Check the supplied site, the airlock kit,
 // and its clear southward exit before and after the construction wait.
 /// Returns the reason a trainee cannot unfold a workshop habitat kit here, or null when allowed.
 /proc/tutorial_station_kit_refusal(mob/user, obj/item/habitat_kit/kit, turf/centre, spacing, radius)
-	if (!tutorial_region_here() || !istype(kit, /obj/item/habitat_kit/workshop))
+	if (!tutorial_region_here() || !istype(kit))
 		return null
 	var/mob/living/human/practice/P = user
-	if (!istype(P) || !P.practice || P.practice.props["workshop_kind"] != "station")
+	if (!istype(P) || !P.practice || kit.type != tutorial_habitat_lesson_kit(P.practice.props["workshop_kind"]))
 		return null
 	if (P.get_active_hand() != kit || !istype(P.get_inactive_hand(), /obj/item/habitat_kit/airlock))
-		return "Hold an airlock kit in your other hand before unfolding the workshop, so you can open a way out."
+		return "Hold an airlock kit in your other hand before unfolding this module, so you can open a way out."
 	var/list/paved = P.practice.props["paved"]
 	if (!P.practice.owner || !paved || !centre || centre != get_turf(P) || centre != locate(paved[1] + 10, paved[2] + 10, P.practice.owner.room_z()))
-		return "Stand three tiles east of the marker to unfold the practice workshop."
+		return "Stand three tiles east of the marker to unfold the practice module."
 	var/turf/airlock_site = locate(centre.x, centre.y - spacing, centre.z)
 	var/turf/exit = locate(centre.x, centre.y - spacing - radius - 1, centre.z)
 	if (!airlock_site || !exit || !P.practice.owns_rect(exit, paved) || exit.density || istype(exit, /turf/floor/habitat) || habitat_module_refusal(airlock_site, P))
-		return "Keep the ground south of the workshop clear for the airlock and its exit."
+		return "Keep the ground south of the module clear for the airlock and its exit."
 	for (var/atom/movable/A in exit)
 		if (A.density)
-			return "Keep the ground south of the workshop clear for the airlock and its exit."
+			return "Keep the ground south of the module clear for the airlock and its exit."
 	return null
 
 /// Returns TRUE when the map era reaches age, or when H is a trainee in their own workshop.
@@ -156,6 +167,8 @@
 		"Build an aqueduct" = "water",
 		"Rig a bell" = "mech",
 		"Unfold a station workshop" = "station",
+		"Build an underwater base" = "seabase",
+		"Assemble a spacecraft" = "craft",
 	)
 	var/client/connection = body.client
 	var/current = props["workshop_selected"]
@@ -291,6 +304,16 @@
 			new /obj/item/habitat_kit/airlock(supply[4])
 			new /obj/item/habitat_kit/airlock(supply[4])
 			. += " Draw a command module with a keel airlock at one end and a docking airlock at the other. Hold an airlock kit in one hand and the workshop kit in the other. Unfold the workshop three tiles east of the marker. Inside, step one tile south of its core, swap hands, and unfold the airlock. Open the connecting hatch and outer hatch to leave, then fetch the second airlock and unfold it four tiles north of the workshop. Open its outer hatch and step north to leave. This practice build does not allocate orbit, launch, or install a live docking port."
+		if ("seabase")
+			new /obj/effect/practice_marker(locate(px + 7, py + 10, z))
+			new /obj/item/habitat_kit/workshop(supply[3])
+			new /obj/item/habitat_kit/airlock(supply[4])
+			. += " Draw a command module with an airlock docked to it, and choose a hull rating: the designer shows the steel each depth costs. The workshop kit unfolds the command module. Hold the airlock kit in one hand and the workshop kit in the other, and unfold it three tiles east of the marker. Inside, step one tile south of its core, swap hands, and unfold the airlock. Open the connecting hatch and outer hatch to leave. This practice base stands on dry ground: it does not flood, hold pressure or test its hull rating."
+		if ("craft")
+			new /obj/effect/practice_marker(locate(px + 7, py + 10, z))
+			new /obj/item/habitat_kit(supply[3])
+			new /obj/item/habitat_kit/airlock(supply[4])
+			. += " Draw a bridge module with an airlock at its end. The module kit unfolds the bridge. Hold the airlock kit in one hand and the module kit in the other, and unfold it three tiles east of the marker. Inside, step one tile south of its core, swap hands, and unfold the airlock. Open the connecting hatch and outer hatch to leave. This practice build has no orbital helm: it does not build to plan, reach orbit or fly."
 
 
 /// Spawns count full stacks of path on turf T.
@@ -476,6 +499,74 @@
 		"Pencil" = /obj/item/weapon/pen/pencil,
 	)
 
+// What each stocked kind is for in the practice exercises, shown in the stores list.
+/// Returns the usage note for the stock item named label.
+/proc/practice_stores_note(label)
+	switch (label)
+		if ("Wood")
+			return "Logs for timber frames, piles and rough building. Saw them into planks."
+		if ("Wood planks")
+			return "The main material for hulls, decks, floors, walls and furniture."
+		if ("Stone")
+			return "Rough stone for foundations, well rims and simple walls."
+		if ("Stone bricks")
+			return "Dressed stone for strong walls, piers and aqueduct channels."
+		if ("Sandstone")
+			return "A soft building stone for walls and carving."
+		if ("Marble")
+			return "A fine stone for floors, columns and carving."
+		if ("Clay")
+			return "Soft clay for bricks, tiles and lining."
+		if ("Concrete")
+			return "Poured floors, walls and heavy foundations."
+		if ("Glass")
+			return "Panes for windows, canopies and instruments."
+		if ("Iron")
+			return "Plates, fittings and frames for early machines and vehicles."
+		if ("Steel")
+			return "Strong plate for vehicle bodies, hulls and rails."
+		if ("Copper")
+			return "Pipes, wiring and small fittings."
+		if ("Bronze")
+			return "Bells, bearings and cast fittings."
+		if ("Aluminium")
+			return "Light plate for aircraft and airship frames."
+		if ("Cloth")
+			return "Sails, envelopes and coverings."
+		if ("Leather")
+			return "Seats, straps and seals."
+		if ("Rope")
+			return "Rigging, lashings and bell pulls."
+		if ("Straw")
+			return "Thatch and bedding."
+		if ("Rail sleepers")
+			return "The ties laid under a railway track."
+		if ("Rail lengths")
+			return "The rails laid on top of sleepers."
+		if ("Shovel")
+			return "Digs earth, trenches and foundations."
+		if ("Pickaxe")
+			return "Breaks rock and digs hard ground."
+		if ("Hammer")
+			return "Builds and fastens most structures."
+		if ("Saw")
+			return "Cuts logs into planks."
+		if ("Chisel")
+			return "Carves and dresses stone."
+		if ("Wrench")
+			return "Fixes machines in place and takes them apart."
+		if ("Knife")
+			return "Cuts, trims and carves small work."
+		if ("Torch")
+			return "A simple light to work by."
+		if ("Lantern")
+			return "A steadier light that can be set down."
+		if ("Blank design sheet")
+			return "Use it in hand and choose a Draw option to plan a vehicle, ship or building."
+		if ("Pencil")
+			return "Writes on paper and design sheets."
+	return null
+
 /// Returns TRUE when H owns this practice room and stands next to the stores.
 /obj/structure/practice_stores/proc/usable_by(mob/living/human/practice/H)
 	return istype(H) && H.practice && H.practice.owns_room(H) && H.practice.owns_room(src) && Adjacent(H)
@@ -505,10 +596,11 @@
 		return
 	var/client/connection = H.client
 	var/list/stock = practice_stores_stock()
-	var/list/labels = list()
+	var/list/rows = list()
 	for (var/label in stock)
-		labels += label
-	var/choice = WWinput(H, "Take what from the stores? It is put at your feet, a full stack at a time, and there is always more.", name, "Cancel", labels + list("Cancel"))
+		var/obj/item/stack/stack_path = stock[label]
+		rows += list(picker_option(label, practice_stores_note(label), stock[label], ispath(stack_path, /obj/item/stack) ? list("Full stack of [initial(stack_path.max_amount)]") : list("One at a time")))
+	var/choice = pick_option(H, "Take what from the stores? It is put at your feet, a full stack at a time, and there is always more.", name, rows)
 	if (!stock[choice] || !connection || H.client != connection || connection.mob != H)
 		return
 	var/obj/item/made = hand_out(H, choice)

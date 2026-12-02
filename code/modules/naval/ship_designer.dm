@@ -54,6 +54,15 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_Q.png" = 'icons/ship_designer/piece_Q.png',
 	"shipd_piece_U.png" = 'icons/ship_designer/piece_U.png',
 	"shipd_piece_E.png" = 'icons/ship_designer/piece_E.png',
+	"shipd_piece_EG.png" = 'icons/ship_designer/piece_EG.png',
+	"shipd_piece_ET.png" = 'icons/ship_designer/piece_ET.png',
+	"shipd_piece_EA.png" = 'icons/ship_designer/piece_EA.png',
+	"shipd_piece_EF.png" = 'icons/ship_designer/piece_EF.png',
+	"shipd_piece_ED.png" = 'icons/ship_designer/piece_ED.png',
+	"shipd_piece_EB.png" = 'icons/ship_designer/piece_EB.png',
+	"shipd_piece_EH.png" = 'icons/ship_designer/piece_EH.png',
+	"shipd_piece_EO.png" = 'icons/ship_designer/piece_EO.png',
+	"shipd_piece_EU.png" = 'icons/ship_designer/piece_EU.png',
 	"shipd_piece_H_1.png" = 'icons/ship_designer/piece_H_1.png',
 	"shipd_piece_H_2.png" = 'icons/ship_designer/piece_H_2.png',
 	"shipd_piece_H_4.png" = 'icons/ship_designer/piece_H_4.png',
@@ -108,6 +117,30 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_CR_2.png" = 'icons/ship_designer/piece_CR_2.png',
 	"shipd_piece_CR_4.png" = 'icons/ship_designer/piece_CR_4.png',
 	"shipd_piece_CR_8.png" = 'icons/ship_designer/piece_CR_8.png',
+	"shipd_piece_FY.png" = 'icons/ship_designer/piece_FY.png',
+	"shipd_piece_FM.png" = 'icons/ship_designer/piece_FM.png',
+	"shipd_piece_FT.png" = 'icons/ship_designer/piece_FT.png',
+	"shipd_piece_FX.png" = 'icons/ship_designer/piece_FX.png',
+	"shipd_piece_CP.png" = 'icons/ship_designer/piece_CP.png',
+	"shipd_piece_SX.png" = 'icons/ship_designer/piece_SX.png',
+	"shipd_piece_SL_1.png" = 'icons/ship_designer/piece_SL_1.png',
+	"shipd_piece_SL_2.png" = 'icons/ship_designer/piece_SL_2.png',
+	"shipd_piece_SL_4.png" = 'icons/ship_designer/piece_SL_4.png',
+	"shipd_piece_SL_8.png" = 'icons/ship_designer/piece_SL_8.png',
+	"shipd_piece_GT_1.png" = 'icons/ship_designer/piece_GT_1.png',
+	"shipd_piece_GT_2.png" = 'icons/ship_designer/piece_GT_2.png',
+	"shipd_piece_GT_4.png" = 'icons/ship_designer/piece_GT_4.png',
+	"shipd_piece_GT_8.png" = 'icons/ship_designer/piece_GT_8.png',
+	"shipd_piece_SR.png" = 'icons/ship_designer/piece_SR.png',
+	"shipd_piece_AP.png" = 'icons/ship_designer/piece_AP.png',
+	"shipd_piece_DC_1.png" = 'icons/ship_designer/piece_DC_1.png',
+	"shipd_piece_DC_2.png" = 'icons/ship_designer/piece_DC_2.png',
+	"shipd_piece_DC_4.png" = 'icons/ship_designer/piece_DC_4.png',
+	"shipd_piece_DC_8.png" = 'icons/ship_designer/piece_DC_8.png',
+	"shipd_piece_HY.png" = 'icons/ship_designer/piece_HY.png',
+	"shipd_piece_SO.png" = 'icons/ship_designer/piece_SO.png',
+	"shipd_piece_SM.png" = 'icons/ship_designer/piece_SM.png',
+	"shipd_piece_DG.png" = 'icons/ship_designer/piece_DG.png',
 	"shipd_piece_X.png" = 'icons/ship_designer/piece_X.png',
 	"shipd_piece_S.png" = 'icons/ship_designer/piece_S.png',
 )
@@ -300,9 +333,12 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /// Returns the table grouping ship designer pieces for the palette.
 /proc/ship_designer_groups_table()
 	return list(
-	"Steering and drive" = list("O", "T", "M", "N", "J", "R", "E"),
-	"Gear" = list("K", "A", "P", "Q", "U", "C", "B", "CR"),
-	"Arms" = list("H", "Z", "L"),
+	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
+	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU"),
+	"Fuel tanks" = list("FY", "FM", "FT", "FX"),
+	"Gear" = list("K", "A", "CP", "P", "Q", "U", "C", "SX", "B", "SL", "CR"),
+	"Arms" = list("H", "Z", "GT", "SR", "L", "AP"),
+	"Mines and submarines" = list("DC", "HY", "SO", "SM", "DG"),
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
@@ -328,6 +364,9 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	var/list/pieces = list()
 	for (var/key in ship_draught_pieces())
 		var/list/P = ship_draught_pieces()[key]
+		// Engines too new for this era stay off the palette (#7789).
+		if (P["drive"] == "engine" && !engine_age_allowed(P["path"]))
+			continue
 		pieces += list(list(key, P["name"], P["turns"] ? 1 : 0, ship_designer_group(key), P["helm"] ? 1 : 0, P["decks"] ? 1 : 0, P["ladder"] ? 1 : 0))
 	var/list/floors = list()
 	for (var/key in ship_draught_floors())
@@ -407,7 +446,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sec .in{padding:8px 9px}
 #pal{display:flex;flex-wrap:wrap;gap:6px 12px}
 .grp{color:var(--dim);font-size:11px;margin:0 0 2px}
-.pal{display:flex;gap:3px}
+#pal>div{max-width:100%}
+.pal{display:flex;flex-wrap:wrap;gap:3px}
 button.tile{width:38px;height:38px;padding:1px;border:2px solid transparent;font-weight:normal;flex:0 0 auto}
 button.tile canvas{width:32px;height:32px;display:block;border-radius:2px;image-rendering:pixelated}
 button.tile.on,button.tile.on:hover{border-color:var(--hi);background:#5a4526;color:var(--text);font-weight:normal}
@@ -684,6 +724,8 @@ var d=[];for(i=0;i<F.drives.length;i++)d.push(esc(F.drives[i][0])+' <b>'+esc(F.d
 h+=row('Speed',d.length?d.join(' &middot; '):'<b>Slow ahead</b>, poled along: she has no masts or rowing benches');
 if(F.ballast)h+=row('Ballast','Wants about '+F.ballast+' more tiles of weight low in her, or she sails crank');
 h+=row('Sides',F.gunwales?F.gunwales+' gunwale'+(F.gunwales==1?'':'s')+' along her open edges, in her cost':(F.tiles>SMALL?'Closed all round':'Open: small craft need no gunwales'));}
+// What she will do (ship_figures.dm): rows of [label, value, hint], numbers lit.
+var P=F.figures||[],v;for(i=0;i<P.length;i++){v=esc(P[i][1]).replace(/(\d[\d.]*)/g,'<b>$1</b>');h+='<tr class=\'pf\' title=\''+esc(P[i][2]||'').replace(/'/g,'&#39;')+'\'><td>'+esc(P[i][0])+'</td><td>'+v+'</td></tr>';}
 h+='</table>';
 $('fig').innerHTML=h;checks(F);}
 // ---- The checks: what stops her being built, what to look at, and advice ----

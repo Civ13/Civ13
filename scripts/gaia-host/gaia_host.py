@@ -64,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle')
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
 import player_changelog  # noqa: E402
 import process_safety  # noqa: E402
+import spawn_relay  # noqa: E402
 from process_safety import Unverified  # noqa: E402,F401
 
 # Console programs (git, dm.exe, schtasks, netstat) run by the windowless host
@@ -82,11 +83,14 @@ CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 ERROR_ACCESS_DENIED = 5
 
 
-def popen_detached(argv, **options):
+def popen_detached(argv, relay=True, log=None, **options):
     """subprocess.Popen for a process that must outlive its starter (DETACH_FLAGS).
 
-    On Windows it is started outside the starter's job; a job that forbids that refuses
-    with access denied, and the process is then started inside it as before."""
+    On Windows it is started outside the starter's job. A job that forbids that (the
+    Claude desktop app's does, Gaia 2026-12-02) refuses with access denied: the host
+    service then starts it (spawn_relay.py), and only with no service answering is it
+    started inside the job as before. log names the file its output goes to when the
+    service starts it; the caller's stdout/stderr apply when it starts it itself."""
     flags = options.pop('creationflags', DETACH_FLAGS)
     if os.name == 'nt':
         try:
@@ -94,6 +98,12 @@ def popen_detached(argv, **options):
         except OSError as error:
             if getattr(error, 'winerror', None) != ERROR_ACCESS_DENIED:
                 raise
+        if relay:
+            pid = spawn_relay.request(argv, cwd=options.get('cwd'), log=log)
+            if pid is not None:
+                return spawn_relay.Relayed(pid)
+            print(json.dumps({'spawn_relay': 'no host service answered; starting inside this job',
+                              'argv0': str(argv[0])[:200]}), file=sys.stderr, flush=True)
     return subprocess.Popen(argv, creationflags=flags, **options)
 
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
@@ -751,6 +761,17 @@ def world_saves(world):
     save reports persistence_mode 0 (an older host saw only a JSON false), and null before the
     round is set up counts as saving, so such a world is still asked to save."""
     return world.get('persistence_mode') not in (False, 0)
+
+def world_unplayed(world):
+    """Whether a world reports that nobody has played it since it started, so its last save
+    already holds everything and an update may hand it over without saving again (Val,
+    2026-12-02; unplayed_since_load.dm). Only a world that advertises unplayed_handover
+    understands the request to skip the save. DM's json_encode writes TRUE as 1."""
+    world = world or {}
+    advertised = world.get('unplayed_handover')
+    played = world.get('played_since_load')
+    return (advertised is True or (type(advertised) is int and advertised == 1)) and \
+        (played is False or (type(played) is int and played == 0))
 
 class Host:
     def __init__(self, config, platform=None, script=None):
@@ -1535,8 +1556,9 @@ class Host:
         if not world or world.get('busy') or not world.get('ready') or world.get('clients'):
             return None, 30
         now = self.platform.now()
-        if self.update_when_empty() and world_saves(world) and self.saved_since_last_client():
-            # Empty and saved: an update waiting goes in now, not after the idle wait.
+        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
+            # Empty and saved (or unplayed since it started): an update waiting goes in now,
+            # not after the idle wait.
             wait = self.update_while_empty()
             if wait is not None:
                 return (now if idle_since is None else idle_since), wait

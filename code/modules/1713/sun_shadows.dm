@@ -132,16 +132,21 @@ var/global/list/sun_tint_cache = list()
 	return angles ? sun_elevation_tint(angles[2]) : null
 
 // ---- Tree shadows ----
-// Each tree wears one soft shadow sprite (icons/effects/sun_shadow.dmi, drawn
-// by tests/sprites/create_sun_tree_shadow.py) as an overlay on the floor plane:
-// above the ground and its slope shading, below every object, never clickable.
+// Each tree shows one soft shadow sprite (icons/effects/sun_shadow.dmi, drawn
+// by tests/sprites/create_sun_tree_shadow.py) on the floor plane: above the
+// ground and its slope shading, below every object, never clickable. The
+// shadow is a shared effect object in the tree's vis_contents, not an overlay:
+// the client hit-tests an overlay as part of its owner whatever the overlay's
+// own mouse_opacity, so a shadow overlay made the tree hoverable and clickable
+// across its whole shadow. A vis_contents object with mouse_opacity 0 is
+// skipped by the mouse and the cursor reaches whatever lies under it.
 // The sprite lies straight up from its bottom centre; a matrix stretches it by
 // the sun's height, turns it away from the sun and pins the bottom centre to
 // the trunk base. Under a high sun that shadow is short and hides behind the
 // tree, so the image also carries a soft pool of shade around the trunk's foot
 // (the "pool" state), stronger the higher the sun, which the stretch and turn
-// leave alone. Images are shared per (shape, size, trunk position, sun), so a
-// phase change is one overlay swap per tree.
+// leave alone. Shadows are shared per (shape, size, trunk position, sun), so a
+// phase change is one vis_contents swap per tree.
 #define SUN_TREE_SHADOW_LAYER 2.036
 // The shadow sprite's size in pixels.
 #define SUN_TREE_SHADOW_SPRITE 64
@@ -155,6 +160,7 @@ var/global/list/sun_tint_cache = list()
 
 // The sun the trees' shadows show now, list(azimuth, elevation) or null.
 var/global/list/sun_tree_angles = null
+// Shared shadow objects by key (see sun_tree_shadow_image).
 var/global/list/sun_tree_shadow_images = list()
 // Every object that can cast a sun shadow (registered in New, dropped in Destroy).
 var/global/list/sun_shadow_casters = list()
@@ -165,7 +171,19 @@ var/global/sun_shadows_busy = FALSE
 /obj/structure/wild/var/sun_shadow_shape = null
 // The tree's height in tiles.
 /obj/structure/wild/var/sun_shadow_size = 1.7
-/obj/structure/wild/var/tmp/image/sun_shadow_overlay = null
+/obj/structure/wild/var/tmp/obj/effect/sun_tree_shadow/sun_shadow_overlay = null
+
+// A tree's ground shadow, shown through the tree's vis_contents. One object is
+// shared by every tree with the same shadow; it never takes the mouse, is never
+// saved and keeps its own colour, alpha and transform.
+/obj/effect/sun_tree_shadow
+	icon = 'icons/effects/sun_shadow.dmi'
+	layer = SUN_TREE_SHADOW_LAYER
+	plane = FLOOR_PLANE
+	mouse_opacity = 0
+	anchored = TRUE
+	should_save = FALSE
+	appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 
 /obj/structure/wild/tree
 	sun_shadow_shape = "canopy"
@@ -202,10 +220,10 @@ var/global/sun_shadows_busy = FALSE
 			return "bare"
 	return sun_shadow_shape
 
-/// Returns the cached tree shadow image for the given shape, size, base offsets and sun angles.
+/// Returns the shared tree shadow object for the given shape, size, base offsets and sun angles.
 /proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles)
 	var/key = "[shape]|[size]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
-	var/image/I = sun_tree_shadow_images[key]
+	var/obj/effect/sun_tree_shadow/I = sun_tree_shadow_images[key]
 	if (!I)
 		var/el = angles[2]
 		var/scale = size * world.icon_size / SUN_TREE_SHADOW_SPRITE
@@ -215,10 +233,8 @@ var/global/sun_shadows_busy = FALSE
 		M.Scale(scale, scale * min(1 / tan(el), SUN_TREE_SHADOW_MAX))
 		M.Turn(angles[1] + 180)
 		M.Translate(base_x - SUN_TREE_SHADOW_SPRITE / 2, base_y + 1 - SUN_TREE_SHADOW_SPRITE / 2)
-		I = image('icons/effects/sun_shadow.dmi', icon_state = shape, layer = SUN_TREE_SHADOW_LAYER)
-		I.plane = FLOOR_PLANE
-		I.mouse_opacity = 0
-		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+		I = new /obj/effect/sun_tree_shadow(null)
+		I.icon_state = shape
 		I.transform = M
 		// A low sun's long shadow is fainter than the short one under a high sun.
 		I.alpha = round(185 + 70 * sin(el))
@@ -251,16 +267,16 @@ var/global/sun_shadows_busy = FALSE
 // Gives this tree the shadow for the current sun. Returns TRUE when it changed.
 /// Updates the sun shadow overlay of this plant. Returns TRUE when it changed.
 /obj/structure/wild/proc/sun_shadow_update()
-	var/image/want = null
+	var/obj/effect/sun_tree_shadow/want = null
 	if (sun_tree_angles && sun_shadow_shape && isturf(loc))
 		want = sun_tree_shadow_image(sun_shadow_state(), sun_shadow_size, trunk_center_x || 16, trunk_base_y, sun_tree_angles)
 	if (want == sun_shadow_overlay)
 		return FALSE
 	if (sun_shadow_overlay)
-		overlays -= sun_shadow_overlay
+		vis_contents -= sun_shadow_overlay
 	sun_shadow_overlay = want
 	if (want)
-		overlays += want
+		vis_contents += want
 	return TRUE
 
 /// Registers this plant as a sun shadow caster and draws its shadow.

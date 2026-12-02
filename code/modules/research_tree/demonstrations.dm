@@ -16,7 +16,9 @@
 // Bench study is still needed; the demonstration replaces only the prototype.
 // - Some demonstrations are trials with an end (docs/1903-to-1943-industrial-bridge.md):
 //   a plane must also land intact, a convoy must cover its distance. The
-//   recorder rides along, since they must stay within DEMO_RANGE.
+//   recorder rides along, since they must stay within DEMO_RANGE. A solo
+//   pilot or driver may record their own trial as a log, with the paper or
+//   book in their free hand and a pen anywhere on them.
 // ============================================================
 
 #define DEMO_TEXT 1
@@ -55,8 +57,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return list(
 	"steam_power" = list("Keep a steam engine running for a minute", 60, list(/obj/structure/engine/external/steam), list(/obj/structure/engine/external/steam)),
 	"electricity" = list("Keep an electric lamp lit from an engine or generator for a minute", 60, list(/obj/structure/lamp/lamp_small, /obj/structure/lamp/lamppost_small), list(/obj/structure/lamp/lamp_small, /obj/structure/engine/external/steam)),
-	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
-	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
+	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record, or keep a log as its pilot", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
+	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record, or keep a log as its driver", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
 	"nuclear_power" = list("Keep a reactor producing power, below overheating, for three minutes", 180, list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor), list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor)),
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
@@ -213,6 +215,29 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /// Returns TRUE when the demonstration for node_id has the observer ride along.
 /proc/demonstration_rides_along(node_id)
 	return node_id == "powered_flight" || node_id == "mechanized_war"
+
+// A solo pilot or driver records their own trial as a log (Val, 2026-12-02):
+// the paper or book in their free hand, the pen anywhere on them.
+/// Returns TRUE when H is at the controls of vehicle machine.
+/proc/demonstration_driven_by(atom/machine, mob/living/human/H)
+	var/obj/structure/vehicleparts/axis/V = machine
+	return istype(V) && !QDELETED(V) && istype(H) && V.driver == H
+
+/// Returns TRUE when H is at the controls of a vehicle within demonstration range.
+/proc/demonstration_log_keeper(mob/living/human/H)
+	for (var/obj/structure/vehicleparts/axis/V in demonstration_nearby_vehicles(H))
+		if (demonstration_driven_by(V, H))
+			return TRUE
+	return FALSE
+
+/// Returns a pen or pencil anywhere on this mob, held or carried, or null.
+/mob/living/human/proc/carried_writing_pen()
+	. = held_writing_pen()
+	if (.)
+		return
+	for (var/obj/item/weapon/pen/P in GetAllContents())
+		return P
+	return null
 
 /// Waits one demonstration step for H. Returns FALSE when interrupted or too dark to read.
 /proc/demonstration_ride_wait(mob/living/human/H)
@@ -585,7 +610,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	if (!(carrier in list(l_hand, r_hand)))
 		to_chat(src, SPAN_WARNING("Hold \the [carrier] in your hand first."))
 		return FALSE
-	if (!held_writing_pen())
+	// A pilot or driver at the controls keeps a log: the pen may be anywhere on them.
+	var/log_keeper = !held_writing_pen() && demonstration_log_keeper(src) && carried_writing_pen()
+	if (!held_writing_pen() && !log_keeper)
 		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to take notes."))
 		return FALSE
 	var/list/found = demonstrations_in_view(src)
@@ -615,6 +642,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		to_chat(src, SPAN_WARNING("\The [carrier] can't take a demonstration of [N.name]."))
 		return FALSE
 	var/atom/machine = found[node_id]
+	if (log_keeper && !demonstration_driven_by(machine, src))
+		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to take notes."))
+		return FALSE
 	var/list/D = capstone_demonstrations[node_id]
 	var/steps = max(1, round(D[DEMO_SECONDS] * 10 / DEMO_STEP))
 	visible_message(SPAN_NOTICE("[src] starts watching \the [machine] and taking notes."), SPAN_NOTICE("You start recording the demonstration of <b>[N.name]</b>. Stay within [DEMO_RANGE] tiles and keep it running for [D[DEMO_SECONDS]] seconds."))
