@@ -3963,6 +3963,26 @@ class HandoverTests(unittest.TestCase):
         self.recover_current_build(host)
         self.assertTrue(self.host(group, 'gaia').failed_staged_handover())
 
+    def test_manual_update_reports_the_standby_only_after_the_handover_starts(self):
+        _, host = self.staged()
+        accepted = host.request('update-handover')
+        self.assertNotIn('standby', host.status(), 'the build has not begun its handover')
+        status = []
+        start = self.machine.start_standby
+
+        def observe_standby(build, port):
+            pid = start(build, port)
+            status.extend((host.status(), host.status(observed_world=lambda: {'ready': True})))
+            return pid
+
+        with mock.patch.object(self.machine, 'start_standby', observe_standby):
+            host.work('update-handover', accepted['operation'])
+
+        self.assertEqual('done', host.read_state()['phase'], host.read_state())
+        self.assertEqual([{'port': self.STANDBY, 'listening': True}] * 2,
+                         [report.get('standby') for report in status])
+        self.assertNotIn('standby', host.status(), 'the handover completed')
+
     def test_manual_update_handover_failure_and_retry_survive_recovery(self):
         group, host = self.staged(load_error='invalid save')
         host.work('update-handover', host.request('update-handover')['operation'])
