@@ -381,58 +381,32 @@ var/global/list/faith_god_rules_cache = null
 // ---- Divine Patron pages ----------------------------------------------------------
 
 /client/proc/faith_god_menu(claim)
-	var/list/options = list("Faiths", "Set requirements", "Take up a faith", "Let a faith go", "Rank policy", "Consecrations and petitions")
+	var/list/options = list("Ledger", "Take up a faith", "Let a faith go", "Rank policy", "Consecrations and petitions")
 	var/pick = player_input(src, "Faiths that worship [divine_label_for(claim)].", "Faiths", null, "anything", options, TRUE)
 	if (!pick || divine_claim_of(src) != claim)
 		return
 	switch (pick)
-		if ("Faiths")
-			faith_god_page(claim)
-		if ("Set requirements")
-			faith_god_edit_rules(claim)
+		if ("Ledger")
+			god_ledger_open(claim) // god_ledger.dm: the faiths, the requirements editor and the rest
 		if ("Take up a faith")
 			faith_god_take_up_menu(claim)
 		if ("Let a faith go")
-			var/list/mine = faith_god_faiths(claim)
-			if (!mine.len)
-				to_chat(src, SPAN_WARNING("No faith worships you."))
-				return
-			var/name = player_input(src, "Let which faith go? It becomes an ordinary religion; its followers keep following you.", "Faiths", null, "anything", mine, TRUE)
-			if (name && divine_claim_of(src) == claim && faith_god_of(name) == claim)
-				faith_change(name, /proc/faith_god_set, null, "Its god let the faith go.")
-				to_chat(src, SPAN_NOTICE("You let [name] go."))
-				log_admin("[key_name(src)] as [claim] let the faith [name] go.")
+			faith_god_menu_let_go(claim)
 		if ("Rank policy")
 			faith_god_edit_rank_policy(claim)
 		if ("Consecrations and petitions")
 			faith_god_asks(claim) // faith_sanctity.dm
 
-/client/proc/faith_god_page(claim)
-	var/list/lines = list("<b>Faiths of [divine_label_for(claim)]</b>")
-	for (var/name in faith_god_faiths(claim))
-		faith_god_of(name) // the daily check, when due
-		var/list/F = faith_get(name)
-		if (!F || F["god"] != claim)
-			continue
-		var/line = "[html_encode(name)] ([F["style"]]): head [F["head_name"] ? html_encode(F["head_name"]) : "none"], [faith_members_here(name)] living members here"
-		if (islist(F["missing"]) && isnum(F["grace_from"]))
-			var/left = max(0, round((F["grace_from"] + FAITH_GOD_GRACE_DAYS * FAITH_GOD_DAY - world.realtime) / 36000))
-			line += " - <font color='red'>out of compliance ([html_encode(english_list(F["missing"]))]); [left] hours of grace left</font>"
-		var/list/temples = faith_temple_lines(name) // faith_temples.dm
-		if (temples.len)
-			line += "<br>&nbsp;&nbsp;Temples: [jointext(temples, "; ")]"
-		lines += line
-	lines += god_might_line(claim) // god_might.dm
-	for (var/text in god_compliance_lines(claim))
-		lines += "&nbsp;&nbsp;[html_encode(text)]"
-	var/list/R = faith_registry()
-	for (var/name in R)
-		var/list/F = R[name]
-		if (F["seeking"] == claim && F["god"] != claim)
-			lines += "<i>[html_encode(name)] seeks you.</i> Take it up from this menu."
-	if (lines.len == 2)
-		lines += "No faith worships you yet."
-	to_chat(src, "<div class='examine'>[jointext(lines, "<br>")]</div>")
+/client/proc/faith_god_menu_let_go(claim)
+	var/list/mine = faith_god_faiths(claim)
+	if (!mine.len)
+		to_chat(src, SPAN_WARNING("No faith worships you."))
+		return
+	var/name = player_input(src, "Let which faith go? It becomes an ordinary religion; its followers keep following you.", "Faiths", null, "anything", mine, TRUE)
+	if (name && divine_claim_of(src) == claim && faith_god_of(name) == claim)
+		faith_change(name, /proc/faith_god_set, null, "Its god let the faith go.")
+		to_chat(src, SPAN_NOTICE("You let [name] go."))
+		log_admin("[key_name(src)] as [claim] let the faith [name] go.")
 
 /client/proc/faith_god_take_up_menu(claim)
 	var/list/choices = list()
@@ -487,87 +461,6 @@ var/global/list/faith_god_rules_cache = null
 	faith_god_tell(god, "[real_name], head of [religion], seeks you at an altar. Divine Patron > Faiths > Take up a faith.")
 	to_chat(src, SPAN_NOTICE("You lay your faith before your god and wait for an answer."))
 	return TRUE
-
-// Divine Patron > Faiths > Set requirements: a draft until Publish.
-/client/proc/faith_god_edit_rules(claim)
-	var/list/L = faith_god_rules_load(TRUE)
-	var/list/row = islist(L[claim]) ? L[claim] : list("rules" = list(), "commandments" = list())
-	var/list/draft = row["rules"] ? row["rules"].Copy() : list()
-	var/list/commandments = row["commandments"] ? row["commandments"].Copy() : list()
-	var/list/catalogue = faith_god_catalogue()
-	while (TRUE)
-		var/weight = 0
-		for (var/id in draft)
-			weight += catalogue[id]["weight"]
-		var/list/menu = list()
-		for (var/id in catalogue)
-			var/list/rule = catalogue[id]
-			menu["[id in draft ? "\[x\]" : "\[ \]"] [rule["kind"]]: [faith_god_rule_text(id, draft[id])] (weight [rule["weight"]])"] = id
-		menu["Commandments (flavour, weight 0): [commandments.len]"] = "commandments"
-		menu["Preview: which faiths would fall short"] = "preview"
-		menu["Publish"] = "publish"
-		var/pick = player_input(src, "Requirements for [divine_label_for(claim)]: [draft.len] of [FAITH_GOD_RULES_MAX] rules, strictness weight [weight]. A draft until you publish.", "Set requirements", null, "anything", menu, TRUE)
-		var/id = menu[pick]
-		if (!id || divine_claim_of(src) != claim)
-			return
-		if (id == "publish")
-			break
-		if (id == "preview")
-			var/list/lines = list()
-			for (var/name in faith_god_faiths(claim))
-				var/list/missing = faith_god_missing(name, claim, draft)
-				if (missing.len)
-					lines += "[name]: [english_list(missing)]"
-			to_chat(src, SPAN_NOTICE(lines.len ? "These faiths would get [FAITH_GOD_GRACE_DAYS] days of grace: [jointext(lines, "; ")]" : "Every faith that worships you would still comply."))
-			continue
-		if (id == "commandments")
-			var/line = sanitize(player_input(src, "Add a commandment (shown in holy books, never checked). Leave empty to clear them all.", "Commandments", null, "text", null, TRUE), 200)
-			if (!line)
-				commandments = list()
-			else if (commandments.len < FAITH_GOD_COMMANDMENTS_MAX)
-				commandments += line
-			continue
-		var/list/rule = catalogue[id]
-		if (id in draft)
-			draft -= id
-			continue
-		if (draft.len >= FAITH_GOD_RULES_MAX)
-			to_chat(src, SPAN_WARNING("At most [FAITH_GOD_RULES_MAX] rules can be active."))
-			continue
-		var/list/values = list()
-		if (islist(rule["choices"]))
-			while (TRUE)
-				var/list/choices = list()
-				for (var/value in rule["choices"])
-					if (!(value in values))
-						choices += value
-				choices += "Done"
-				var/value = player_input(src, "[rule["text"]]: [values.len ? english_list(values) : "nothing yet"]. Pick one, then Done.", "Set requirements", null, "anything", choices, TRUE)
-				if (!value || value == "Done")
-					break
-				values += value
-				if (rule["one"])
-					break
-			if (!values.len)
-				continue
-		draft[id] = values
-	var/list/since = god_rules_since(row, draft) // god_might.dm
-	var/list/clean = faith_god_clean(list("rules" = draft, "commandments" = commandments, "published" = world.realtime, "since" = since))
-	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
-		return
-	L = faith_god_rules_load(TRUE)
-	if (clean["rules"].len || clean["commandments"].len)
-		L[claim] = clean
-	else
-		L -= claim
-	faith_god_rules_save()
-	log_admin("[key_name(src)] as [claim] published requirements: [json_encode(clean["rules"])].")
-	var/list/short = list()
-	for (var/name in faith_god_faiths(claim))
-		var/list/missing = faith_god_check(name)
-		if (missing.len)
-			short += name
-	to_chat(src, SPAN_NOTICE("Requirements published.[short.len ? " Out of compliance, with [FAITH_GOD_GRACE_DAYS] days of grace: [english_list(short)]." : ""]"))
 
 // Divine Patron > Faiths > Rank policy: per rank, which abilities start free
 // or ask, and which are taught when a follower reaches the rank.
