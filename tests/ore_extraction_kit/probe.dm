@@ -89,6 +89,16 @@ var/ore_kit_waits = 0
 		ore_kit_check(!QDELETED(O) && O.amount == 19 && K.reagents.get_reagent_amount(kinds[path]) > 0 && K.reagents.total_volume == 5, "[path]: 20 ore leave 19 and 5 units ([QDELETED(O) ? "gone" : O.amount], [K.reagents.total_volume])")
 		qdel(O)
 
+// Combining mined stacks must keep the rough diamond sprite at every pile threshold.
+/proc/ore_kit_check_diamond_piles(mob/living/human/H, turf/T)
+	usr = H
+	var/obj/item/stack/ore/diamond/diamonds = new(H, 12, FALSE)
+	H.r_hand = diamonds
+	for (var/size in list(13, 25, 37))
+		var/obj/item/stack/ore/diamond/find = new(T, size - diamonds.amount, FALSE)
+		find.attackby(diamonds, H)
+		ore_kit_check(diamonds.amount == size && diamonds.icon_state == "ore_diamond" && (diamonds.icon_state in icon_states(diamonds.icon)), "combined [size] diamonds show the rough diamond sprite ([diamonds.icon_state])")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -105,6 +115,7 @@ var/ore_kit_waits = 0
 		H.a_intent = I_HELP
 		ore_kit_check(!world.port, "fixture has no listening port")
 		ore_kit_checks(H, T)
+		ore_kit_check_diamond_piles(H, T)
 	catch(var/exception/e)
 		ore_kit_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = ore_kit_failures, "runtime_error" = ore_kit_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -237,6 +237,9 @@
 	name = "diamonds"
 	icon_state = "ore_diamond"
 	value = 10
+
+/obj/item/stack/ore/diamond/update_icon()
+	icon_state = initial(icon_state) // Rough diamonds use one sprite for every stack size.
 /obj/item/stack/ore/obsidian
 	name = "obsidian"
 	desc = "A sort of volcanic glass."
