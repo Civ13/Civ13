@@ -1,4 +1,4 @@
-import { type ComponentType, createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type ComponentType, createContext, type Dispatch, type ReactNode, type SetStateAction, useContext, useEffect, useRef, useState } from 'react';
 import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
@@ -126,11 +126,17 @@ type Program<T> = { ui: UI; say: Say; hold: Hold } & T;
 const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY', smarthome: 'SMART HOME' };
 // While a form or the chat line is on the screen the typed command line steps aside, so there is one place to type.
 function useHold(hold: Hold) { useEffect(() => { hold(true); return () => hold(false); }, [hold]); }
-// A draft is thrown away only when the server's answer to the send says it went; a refusal leaves it to be corrected.
-function useSent(ui: UI, went: RegExp, clear: () => void) {
-  const waiting = useRef(false);
-  useEffect(() => { if (!waiting.current) return; waiting.current = false; if (went.test(str(ui.data.status))) clear(); }, [ui.data]);
-  return () => { waiting.current = true; };
+// A successful send can close its own draft. Edits and replacement forms create a new draft.
+function useSent<Draft>(ui: UI, went: RegExp, draft: Draft | null, setDraft: Dispatch<SetStateAction<Draft | null>>) {
+  const pending = useRef<Draft | null>(null);
+  useEffect(() => {
+    const submitted = pending.current;
+    pending.current = null;
+    if (submitted !== null && went.test(str(ui.data.status))) {
+      setDraft(current => current === submitted ? null : current);
+    }
+  }, [ui.data]);
+  return () => { pending.current = draft; };
 }
 function send(ui: UI, say: Say, action: string, params: Params) {
   if (bytes(JSON.stringify(params)) > PAYLOAD_LIMIT) { say('This is too long to send. Shorten it and send again.'); return false; }
@@ -232,7 +238,7 @@ function MailForm({ ui, say, hold, mail, draft, set, sent, close }: Program<{ ma
 }
 function Mail({ ui, say, hold, mail }: Program<{ mail: ComputerMail }>) {
   const [draft, setDraft] = useState<MailDraft | null>(null);
-  const sent = useSent(ui, /^Mail sent/i, () => setDraft(null));
+  const sent = useSent(ui, /^Mail sent/i, draft, setDraft);
   const servers = list(mail.servers).map(str), inbox = list(mail.inbox), open = mail.open;
   const many = servers.length > 1;
   const write = (to = '', subject = '') => { say(''); setDraft({ to, subject, body: '' }); };
@@ -315,7 +321,7 @@ function PostForm({ ui, say, hold, board, draft, set, sent, close }: Program<{ b
 }
 function Board({ ui, say, hold, board }: Program<{ board: ComputerBoard }>) {
   const [draft, setDraft] = useState<PostDraft | null>(null);
-  const sent = useSent(ui, /^Posted/i, () => setDraft(null));
+  const sent = useSent(ui, /^Posted/i, draft, setDraft);
   const servers = list(board.servers).map(str), threads = list(board.threads), posts = board.posts ? list(board.posts) : null;
   const thread = str(board.thread), max = Number(board.max_threads) || 20, full = threads.length >= max;
   const form = draft && <PostForm ui={ui} say={say} hold={hold} board={board} draft={draft} set={setDraft} sent={sent} close={() => setDraft(null)} />;
@@ -448,7 +454,7 @@ function AdForm({ ui, say, hold, market, draft, set, sent, close }: Program<{ ma
 }
 function Market({ ui, say, hold, market }: Program<{ market: ComputerMarket }>) {
   const [draft, setDraft] = useState<AdDraft | null>(null);
-  const sent = useSent(ui, /^Listed/i, () => setDraft(null));
+  const sent = useSent(ui, /^Listed/i, draft, setDraft);
   const servers = list(market.servers).map(str), ads = list(market.ads), max = Number(market.max_ads) || 40, full = ads.length >= max, moderator = on(market.moderator);
   return <section aria-label="Market">
     <Head ui={ui} title="MARKET" />
@@ -495,7 +501,7 @@ function RegistryBooks({ ui, say, hold, registry }: Program<{ registry: Computer
   // The search box is a place to type, so the command line steps aside for the whole program.
   useHold(hold);
   const [draft, setDraft] = useState<EntryDraft | null>(null);
-  const sent = useSent(ui, /^Entry saved/i, () => setDraft(null));
+  const sent = useSent(ui, /^Entry saved/i, draft, setDraft);
   const servers = list(registry.servers).map(str), books = list(registry.books).map(str), entries = list(registry.entries);
   const book = str(registry.book), query = str(registry.query), clerk = on(registry.clerk), max = Number(registry.max_field) || 40;
   const [text, setText] = useState(query);

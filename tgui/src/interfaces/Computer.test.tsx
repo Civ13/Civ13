@@ -288,6 +288,19 @@ describe('Computer, network programs', () => {
     press('DISCARD');
     expect(screen.getByLabelText('Type a command')).toBeTruthy();
   });
+  it('preserves mail edits made while the previous message is being sent', () => {
+    const data = lan('mail', { mail: mail() });
+    const props = ui(data);
+    const view = render(<Computer {...props} />);
+    press('WRITE');
+    set('TO', 'MILL');
+    set('Mail text', 'Cart leaves at noon.');
+    press('SEND');
+    set('Mail text', 'Cart leaves at noon. Second trip at one.');
+    view.rerender(<Computer {...props} data={{ ...data, status: 'Mail sent to MILL@POST.' }} />);
+    expect(props.act).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('Mail text') as HTMLTextAreaElement).value).toBe('Cart leaves at noon. Second trip at one.');
+  });
   it('shows the chat lines, sends a typed line on Enter and switches server', () => {
     const chat = { servers: ['TOWNHALL', 'MILL'], server: 'TOWNHALL', lines: ['TOWNHALL: up.', 'MILL: Flour: twelve sacks'], max_line: 200 };
     const props = ui(lan('chat', { chat })); const view = render(<Computer {...props} />);
