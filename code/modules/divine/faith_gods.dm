@@ -48,6 +48,9 @@ var/global/list/faith_god_rules_cache = null
 	for (var/id in sanctity)
 		.[id] = sanctity[id]
 	var/list/sites = faith_site_catalogue() // faith_site_rules.dm: kinds of holy site
+	var/list/theft = repo_theft_catalogue() // repository_theft.dm: stolen power
+	for (var/id in theft)
+		.[id] = theft[id]
 	for (var/id in sites)
 		.[id] = sites[id]
 

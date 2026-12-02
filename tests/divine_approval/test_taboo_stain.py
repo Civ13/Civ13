@@ -46,7 +46,7 @@ class TabooStainSource(unittest.TestCase):
     def test_absolve_contract(self):
         self.assertIn('/proc/taboo_absolve(mob/living/human/H, amount, floor = null, source = "absolve", by_ckey = null, obj/repo = null)', TEXT)
         absolve = body(TEXT, '/proc/taboo_absolve(')
-        for part in ('max(low, H.taboo_stain - round(amount))', 'ward_charge(repo) < cost', 'taboo_grant_title("return")', 'H.taboo_journal('):
+        for part in ('max(low, H.taboo_stain - round(amount))', 'ward_spend(repo, cost, "blessings", by_ckey)', 'taboo_grant_title("return")', 'H.taboo_journal('):
             self.assertIn(part, absolve)
         self.assertIn('TABOO_ABSOLVE_SHARE', body(TEXT, '/proc/taboo_absolve_cost('))
         self.assertIn('#define TABOO_ABSOLVE_STAIN 25', TEXT)
