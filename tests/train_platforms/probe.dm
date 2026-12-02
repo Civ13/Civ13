@@ -3022,6 +3022,19 @@ var/global/platform_probe_runtime_error = FALSE
 	platform_check("goods/loading_stage_holds_so_much", stage.load_bulk(last) == 10 && last.amount == 30 && stage.bulk_amount == 3000 && !stage.load_bulk(last))
 	qdel(last)
 
+	// A wagon can start rolling while the operator is opening the chute.
+	store.bulk_amount = 0
+	store.update_bulk()
+	platform_check("goods/loading_stage_skips_a_rolling_wagon", wagon.start_rolling(0.8, NORTH) && !stage.takers().len)
+	wagon.stop_rolling()
+	var/wagon_y = wagon.y
+	spawn(32)
+		if (stage.busy && wagon.start_rolling(0.8, NORTH))
+			wagon.roll_step()
+	stage.attack_hand(hand)
+	platform_check("goods/loading_stage_keeps_its_heap_when_wagon_rolls", wagon.y == wagon_y + 1 && store.train_rolling() && store.bulk_amount == 0 && stage.bulk_amount == 3000 && stage.icon_state == "loading_stage_coal")
+	wagon.stop_rolling()
+
 	// The goods crane: a load swings onto a car's deck, and off it again.
 	var/obj/structure/trains/platform/flat = platform_car("flatbed", 330, 12, NORTH)
 	var/obj/structure/workshop_machine/shear_legs/crane/goods/crane = new(platform_turf(332, 11))

@@ -10410,7 +10410,7 @@
 "/obj/structure/rail_depot/loading_stage:fill_takers": ["", "Moves stored bulk goods from the stage into the bulk stores of nearby platforms, matching bulk type and free room."],
 "/obj/structure/rail_depot/loading_stage:load_bulk": ["obj/item/stack/ore/W", "Loads bulk ore from the stack W into the stage. Returns 0 when it is not bulk goods, a different bulk type is stored, or the stage is full."],
 "/obj/structure/rail_depot/loading_stage:take_off": ["want, turf/where", "Takes up to want units of bulk goods out of the stage and spills them onto the turf where. Returns the amount spilled, or 0."],
-"/obj/structure/rail_depot/loading_stage:takers": ["", "Returns the list of bulk stores of platforms within reach that can take bulk goods from this stage."],
+"/obj/structure/rail_depot/loading_stage:takers": ["", "Returns the bulk stores of stopped platforms within reach of this stage."],
 "/obj/structure/rail_depot/sand_bin:fill_takers": ["", "Fills the sandboxes of nearby locomotives from the bin. Returns the amount given."],
 "/obj/structure/rail_depot/sand_bin:load_sand": ["obj/item/stack/ore/glass/pile", "Loads sand from the pile into the bin. Returns how much was taken."],
 "/obj/structure/rail_depot/sand_bin:takers": ["", "Returns the locomotives within reach that the sand bin can fill."],
