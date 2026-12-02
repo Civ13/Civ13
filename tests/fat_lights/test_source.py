@@ -89,6 +89,14 @@ class FatLightsSource(unittest.TestCase):
         self.assertIn('/mob/living/simple_animal/hostile/mammoth))\n\t\treturn 8', body)
         self.assertIn('if (!has_fat)\n\t\treturn 0', body)
 
+    def test_fat_lamp_makes_a_torch_from_a_handle(self):
+        light = read('code/modules/1713/light_fuel.dm')
+        block = light.split('/obj/item/flashlight/lantern/fat_lamp))\n', 1)[1].split('\n\tif (istype(W, /obj/item/weapon/reagent_containers)', 1)[0]
+        self.assertIn('TORCH_NEW_FUEL * FAT_LAMP_BURN_RATIO', block)
+        self.assertIn('lamp.fuel -= lamp_fuel_needed', block)
+        self.assertIn('does not hold enough fat', block)
+        self.assertEqual('3', re.search(r'#define FAT_LAMP_BURN_RATIO (\d+)', light)[1])
+
     def test_recipes_are_researched(self):
         recipes = read('config/crafting/material_recipes_global.txt')
         research = read('code/modules/research_tree/research_node.dm')
