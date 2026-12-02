@@ -1305,7 +1305,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/proc/cruise_speed()
 	if (!on || throttle <= 0 || engine_disabled())
 		return 0
-	var/top = 10 / max(0.5, max_train_speed)
+	var/top = train_top_speed(max_train_speed)
 	return top * lead_factor * snow_factor * min(1, pull_ratio()) * steam_factor() * throttle / LOCO_NOTCHES
 
 /obj/structure/trains/locomotive/collision_impact()
@@ -1608,7 +1608,28 @@ var/global/train_solo_move = FALSE
 // train costs most. About a hundred tiles a firebox at full load.
 /// Returns the fuel burnt per tile at the throttle notch and the weight hauled.
 /obj/structure/trains/locomotive/proc/fuel_per_tile(notch, weight)
-	return 0.25 + 0.75 * (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+	return train_fuel_per_tile(notch, weight, haul)
+
+// The engine and a train sheet (train_figures.dm) both reckon with these.
+/// Returns the work an engine rated to haul does at the throttle notch on a train of weight: 0 idling, 1 at full throttle on its rated load, 1.5 at most.
+/proc/train_engine_work(notch, weight, haul)
+	return (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+
+/// Returns the fuel an engine rated to haul burns a tile at the throttle notch on a train of weight.
+/proc/train_fuel_per_tile(notch, weight, haul)
+	return 0.25 + 0.75 * train_engine_work(notch, weight, haul)
+
+/// Returns the water a steam engine boils off a tile at the given work.
+/proc/train_water_per_tile(work)
+	return 0.2 + 0.8 * work
+
+/// Returns the tiles a second an engine whose step takes step_time makes at full throttle on a load it can pull.
+/proc/train_top_speed(step_time)
+	return 10 / max(0.5, step_time)
+
+/// Returns the highest throttle notch.
+/proc/train_full_notch()
+	return LOCO_NOTCHES
 
 /// Burns fuel for one tile of travel and uses steam.
 /obj/structure/trains/locomotive/proc/burn_fuel()
@@ -1730,10 +1751,10 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/coal/steam_use(notch, weight, tiles = 1)
 	if (!on || plug_dropped || tiles <= 0)
 		return
-	var/work = (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+	var/work = train_engine_work(notch, weight, haul)
 	make_clinker(notch, weight, tiles)
 	pressure = clamp(pressure + (1.1 * fire_factor() - work) * tiles, 0, 100)
-	var/boiled = min(boiler_water, (0.2 + 0.8 * work) * tiles)
+	var/boiled = min(boiler_water, train_water_per_tile(work) * tiles)
 	make_scale(boiled)
 	boiler_water -= boiled
 	if (injector && water > 0 && boiler_water < max_boiler && pressure >= BOILER_INJECTOR_PRESSURE)
