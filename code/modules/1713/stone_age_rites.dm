@@ -231,6 +231,7 @@
 	visible_message(SPAN_NOTICE("[length(people)] people share a feast around \the [src]."))
 	record_deed(host, "feast", "Held a feast for [length(people)] people")
 	faith_temple_feast(host, people) // faith_temples.dm
+	burial_feast(src) // death_burial.dm: a funeral feast
 	return length(people)
 
 #undef FEAST_GUESTS

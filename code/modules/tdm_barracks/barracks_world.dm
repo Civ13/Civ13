@@ -367,7 +367,7 @@ var/global/barracks_course_best_key = null
 	var/turf/T = (islist(spots) && spots.len) ? pick(spots) : null
 	if (!T)
 		return
-	H.revive()
+	H.revive(TRUE)
 	H.forceMove(T)
 	H.status_flags |= GODMODE
 	to_chat(H, SPAN_NOTICE("You are patched up and back in the arrival hall."))

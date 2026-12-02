@@ -49,6 +49,7 @@ var/legacy_runtime_error = FALSE
 		legacy_cause_checks()
 		legacy_save_checks()
 		legacy_weakness_checks()
+		legacy_burial_checks()
 	catch(var/exception/e)
 		legacy_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = legacy_failures, "runtime_error" = legacy_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -65,6 +66,8 @@ var/legacy_runtime_error = FALSE
 /proc/legacy_tester(x, y, account)
 	var/mob/living/human/H = new /mob/living/human/legacy_tester(locate(x, y, 1))
 	H.persistence_owner_ckey = account
+	if (!H.species) // the tester skips species setup; the death cause reads damage
+		H.species = all_species["Human"] || new /datum/species/human
 	H.real_name = "Tester [account]"
 	H.nutrition = 300
 	H.water = 300
@@ -99,6 +102,7 @@ var/legacy_runtime_error = FALSE
 /proc/legacy_station_checks()
 	var/mob/living/human/dead = legacy_scholar(100, 100, "alpha")
 	dead.nutrition = 0
+	dead.calories = 0 // starvation reads calories (diet/calories.dm)
 	death_legacy_note(dead, FALSE)
 	var/list/record = death_legacies["alpha"]
 	legacy_check(record["kept"] && record["cause"] == "starved" && length(record["nodes"]) == 5, "a death records what the character knew and why it died")
@@ -122,6 +126,7 @@ var/legacy_runtime_error = FALSE
 	legacy_check(!death_legacy_record("alpha"), "a record is used once")
 	// A second death and return the same day costs double.
 	back.nutrition = 0
+	back.calories = 0 // starvation reads calories (diet/calories.dm)
 	back.forceMove(locate(100, 100, 1))
 	death_legacy_note(back, FALSE)
 	var/mob/living/human/again = legacy_tester(100, 101, "alpha")
@@ -132,6 +137,7 @@ var/legacy_runtime_error = FALSE
 	// A day later the record is gone.
 	var/mob/living/human/late_dead = legacy_scholar(100, 100, "beta")
 	late_dead.nutrition = 0
+	late_dead.calories = 0 // starvation reads calories (diet/calories.dm)
 	death_legacy_note(late_dead, FALSE)
 	death_legacy_test_hours += 24
 	var/mob/living/human/late = legacy_tester(100, 101, "beta")
@@ -208,6 +214,7 @@ var/legacy_runtime_error = FALSE
 /proc/legacy_save_checks()
 	var/mob/living/human/dead = legacy_scholar(120, 130, "iota")
 	dead.nutrition = 0
+	dead.calories = 0 // starvation reads calories (diet/calories.dm)
 	death_legacy_note(dead, FALSE)
 	var/datum/map_storage_probe = new /map_storage
 	var/map_storage/M = map_storage_probe
@@ -241,3 +248,82 @@ var/legacy_runtime_error = FALSE
 	weak.death_weakness_checked = world.time - 20
 	weak.handle_death_weakness()
 	legacy_check(weak.death_weakness_left == 600, "the timer waits while nobody is playing the character")
+
+// Burying the dead (death_burial.dm).
+/proc/legacy_buried_dead(x, y, account, faction)
+	var/mob/living/human/dead = legacy_scholar(x, y, account)
+	dead.civilization = faction
+	dead.burial_faction_seen = faction
+	dead.burial_faction_since = world.realtime - 4 * 864000
+	dead.lastattacker = null
+	death_legacy_note(dead, FALSE)
+	dead.stat = DEAD
+	return dead
+
+/proc/legacy_burial_checks()
+	death_legacy_test_hours = 0
+	death_legacies = list()
+	var/list/loss = death_legacy_loss("player", 0, 1)
+	legacy_check(loss[2] == 0.1, "a plain burial halves the loss ([loss[2]])")
+	loss = death_legacy_loss("player", 0, 2)
+	legacy_check(loss[2] == 0.05, "burial with rites leaves a quarter")
+	loss = death_legacy_loss("player", 2, 3)
+	legacy_check(!loss[1] && !loss[2] && !loss[3] && !loss[4], "a full funeral loses nothing")
+
+	var/mob/living/human/dead = legacy_buried_dead(60, 60, "mu", "Red")
+	var/list/record = death_legacies["mu"]
+	legacy_check(islist(record["rites"]) && record["rites"]["faction"] == "Red" && dead.burial_account == "mu", "a death notes what a burial needs")
+	var/mob/living/human/stranger = legacy_tester(61, 61, "nu")
+	stranger.ckey = "nu"
+	stranger.civilization = "Blue"
+	var/obj/structure/religious/grave/G = new(locate(60, 60, 1))
+	G.cover_grave()
+	legacy_check((dead in G.burial_bodies()) && !G.burial_mark(stranger), "someone of another faction cannot mark the burial")
+	var/mob/living/human/self = legacy_tester(61, 61, "mu")
+	self.ckey = "mu"
+	self.civilization = "Red"
+	legacy_check(!G.burial_mark(self), "the dead's own account cannot bury them")
+	var/mob/living/human/burier = legacy_tester(61, 60, "xi")
+	burier.ckey = "xi"
+	burier.civilization = "Red"
+	legacy_check(G.burial_mark(burier) == 1 && burial_level(record) == 1, "a fellow member buries the dead")
+	legacy_check(!G.burial_mark(burier), "a death is marked once")
+	death_legacy_test_hours += 30
+	legacy_check(death_legacy_record("mu"), "a buried record outlasts its day")
+	death_legacy_prune()
+	legacy_check(death_legacies["mu"], "and survives the prune")
+	death_legacy_test_hours = 0
+
+	var/mob/living/human/fresh = legacy_buried_dead(70, 70, "omicron", "Red")
+	fresh.burial_faction_since = world.realtime
+	record = death_legacies["omicron"]
+	record["rites"]["since"] = world.realtime
+	var/obj/structure/religious/grave/G2 = new(locate(70, 70, 1))
+	G2.cover_grave()
+	legacy_check(!G2.burial_mark(burier), "someone new to the faction gives no burial improvement")
+
+	record = death_legacies["mu"]
+	record["rites"]["level"] = 2
+	record["rites"]["mourners"] = 3
+	var/obj/structure/feast_mat/mat = new(locate(65, 60, 1))
+	legacy_check(!burial_feast(mat), "a feast over a grave with no mound or stone is no funeral")
+	G.mound_raised = TRUE
+	legacy_check(burial_feast(mat) == 1 && burial_level(record) == 3, "a feast beside a raised mound completes the funeral")
+	var/list/decoded = json_decode(json_encode(record))
+	var/list/clean = death_legacy_clean(decoded)
+	legacy_check(burial_level(clean) == 3 && clean["rites"]["grave"] == "60,60,1", "the burial is saved with the record")
+	var/returns = record["returns"]
+	var/mob/living/human/heir = legacy_tester(60, 61, "mu")
+	heir.started_with_faction = TRUE
+	legacy_check(death_legacy_apply(heir, "mu") && heir.scholarship["mathematics"] == 50 && length(heir.known_recipe_nodes) == 5, "after a full funeral nothing is lost")
+	legacy_check(death_legacies["mu"]["returns"] == returns, "and the return does not count towards doubling")
+
+	var/mob/living/human/defiled = legacy_buried_dead(80, 80, "pi", "Red")
+	var/mob/living/human/defiler = legacy_tester(81, 80, "rho")
+	defiled.desecrated_by(defiler)
+	legacy_check(defiled.body_unrevivable() && findtext(defiled.resuscitation_blocker(), "desecrated"), "a desecrated body cannot be resuscitated")
+	legacy_check(defiled.revive() == FALSE && defiled.stat == DEAD, "nor revived except by staff")
+	var/obj/structure/religious/grave/G3 = new(locate(80, 80, 1))
+	legacy_check(G3.burial_refuses(), "the earth will not take a desecrated body")
+	record = death_legacies["pi"]
+	legacy_check(record["kept"] && !burial_level(record), "the ordinary return remains, without any burial improvement")

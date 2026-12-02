@@ -610,7 +610,7 @@ default behaviour is:
 
 
 /// Fully revives this mob: heals it, unbuckles it and removes restraints it did not start with.
-/mob/living/proc/revive()
+/mob/living/proc/revive(staff = FALSE)
 	rejuvenate()
 	if (buckled)
 		buckled.unbuckle_mob()
