@@ -232,7 +232,7 @@
 		var/list/P = ship_draught_pieces()[kind]
 		var/list/row = vehicle_draught_engines[P["engine"]]
 		var/fuels = row ? english_list(row["fuels"], and_text = " or ") : "its fuel"
-		R.note("Each [P["name"]] runs on [fuels] from a fuel barrel coupled to it: once she is built, put a barrel beside it, connect it to the engine and fill it before you start it.", D.piece_cells(kind), kind)
+		R.note("Each [P["name"]] runs on [fuels] from a fuel barrel coupled to it: draw a fuel tank beside it, or once she is built put a barrel beside it and connect it to the engine. Fill it before you start it.", D.piece_cells(kind), kind)
 	if (benches && !masts && !engines)
 		R.note("Oars tire their rowers: on a long voyage she is paced by drives that can keep going for days, such as sails or an engine.", D.piece_cells("R"), "R")
 

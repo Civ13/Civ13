@@ -84,6 +84,25 @@ class DraughtSources(unittest.TestCase):
                 (name, number), = bought.items()
                 self.assertIn((number), [amount for material, amount in rows_for if material in MATERIALS[name]], rows_for)
 
+    def test_gated_pieces_wait_for_the_research_of_their_hand_recipe(self):
+        # A piece's "node" is the node its hand recipe is under
+        # (research_tree/research_node.dm); engines come from the engine
+        # maker, which has its own gate.
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8', errors='replace')
+        mapped = dict(re.findall(r'^\t\t"(/[\w/]+)" = "(\w+)",', research, re.M))
+        made = engine_maker_rows()
+        rows = re.findall(r'"(\w+)" = list\("name" = "[^"]+", "path" = (/[\w/]+), [^\n]*"node" = "(\w+)"', SOURCE)
+        self.assertGreaterEqual(len(rows), 27)
+        for key, path, node in rows:
+            if key in made:
+                continue
+            with self.subTest(piece=key, path=path):
+                self.assertEqual(mapped.get(path), node)
+        # Fuel tanks and a warship's fittings are all gated.
+        gated = {key for key, _path, _node in rows}
+        for key in ('FY', 'FM', 'FT', 'FX', 'SL', 'GT', 'SR', 'AP', 'DC', 'HY', 'SO', 'SM', 'DG', 'L'):
+            self.assertIn(key, gated)
+
     def test_designer_has_a_picture_of_every_floor_and_piece(self):
         # scripts/build_ship_designer_icons.py cuts them from the game's DMIs.
         designer = (ROOT / 'code/modules/naval/ship_designer.dm').read_text(encoding='utf-8')
