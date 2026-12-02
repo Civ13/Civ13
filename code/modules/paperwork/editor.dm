@@ -113,6 +113,7 @@
 	data["draft_ink"] = editor_session.writing_pen.colour
 	data["draft_tool"] = istype(editor_session.writing_pen, /obj/item/weapon/pen/crayon) ? "crayon" : "pen"
 	data["draft_signature"] = istext(draft_signature) ? copytext(draft_signature, 1, 257) : ""
+	data["draft_signature_bytes"] = istext(draft_signature) ? length(draft_signature) : 0
 	data["response_serial"] = response_serial
 	data["result"] = last_result
 	return data
