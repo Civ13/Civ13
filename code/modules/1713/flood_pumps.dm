@@ -122,7 +122,7 @@ var/global/list/windmill_pumps = list()
 	while (do_after(user, LEVER_STROKE_TIME, src))
 		var/effort = 1
 		var/mob/living/human/H = user
-		if (istype(H) && H.stamina_weight("Work") == "Push")
+		if (istype(H) && H.stamina_weight("Work") == "Push" && pumped_until + LEVER_STROKE_DRY < world.time + LEVER_MAX_DRY)
 			effort = max(1, H.exert_stamina("Work", 2))
 		stroke(effort)
 		strokes++

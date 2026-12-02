@@ -120,10 +120,14 @@ var/effort_runtime = FALSE
 	effort_check(H.stamina_reserve_left() > left, "a tick beginning at normal capacity replenishes reserve")
 	H.stats["stamina"][1] = 50
 	var/obj/structure/cellar_pump/lever/pump = new(get_turf(H))
-	pump.pumped_until = world.time + 2900
+	pump.pumped_until = world.time + 2700
 	H.set_stamina_weight("Work", "Push")
 	pump.attack_hand(H)
 	effort_check(!pump.busy && abs(50 - H.stats["stamina"][1] - 3) < 0.01, "one completed Push stroke charges three stamina")
+	pump.pumped_until = world.time + 2900
+	before = H.stats["stamina"][1]
+	pump.attack_hand(H)
+	effort_check(!pump.busy && H.stats["stamina"][1] == before, "a stroke that already reaches the dry limit spends no extra stamina")
 	pump.pumped_until = world.time
 	pump.stroke(1.2)
 	effort_check(pump.pumped_until == world.time + 360, "a Push pump stroke gives 360 deciseconds of drainage")
