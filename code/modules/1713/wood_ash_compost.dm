@@ -7,11 +7,18 @@
 	wood_remaining = max(0, seed)
 
 /// Burns amount of wood from the available supply at site, accumulating ash and dropping ash items.
-/datum/wood_fuel_residue/proc/burn(amount, available, turf/site)
+/datum/wood_fuel_residue/proc/burn(amount, available, turf/site, batch_ash = FALSE)
 	wood_remaining = clamp(wood_remaining, 0, max(0, available))
 	var/paid = min(max(0, amount), wood_remaining)
 	wood_remaining -= paid
 	ash_fraction += paid
+	if (batch_ash)
+		var/whole_ash = round(ash_fraction)
+		ash_fraction -= whole_ash
+		if (site && whole_ash > 0)
+			var/obj/item/wood_ash/pile = new(site)
+			pile.ash_units = whole_ash
+		return
 	while (ash_fraction >= 1)
 		ash_fraction--
 		if (site)
@@ -56,7 +63,8 @@
 	var/paid = min(max(0, requested), available)
 	var/datum/wood_fuel_residue/account = wood_residue_account()
 	vars["fuel"] = available - paid
-	account.burn(paid, available, get_turf(src))
+	// Blast-furnace firings can spend dozens of wood units at once. Drop one pile.
+	account.burn(paid, available, get_turf(src), istype(src, /obj/structure/furnace/blast_furnace))
 	return paid
 
 /obj/structure/oven/after_load()

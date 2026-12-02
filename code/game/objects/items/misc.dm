@@ -5,6 +5,7 @@
 	icon = 'icons/obj/objects.dmi'
 	icon_state = "ash"
 	anchored = TRUE
+	var/ash_units = 1
 	var/decay_timer = 16000
 	New()
 		..()
@@ -21,7 +22,9 @@
 		return TRUE
 	C.reagents.add_reagent("ash", 1)
 	to_chat(user, "You collect ash into \the [C.name]")
-	qdel(src)
+	src.ash_units--
+	if (src.ash_units <= 0)
+		qdel(src)
 	return
 
 /obj/item/wood_ash/attack_hand(mob/user as mob)
@@ -29,4 +32,6 @@
 	var/turf/floor/F = get_turf(src)
 	if (istype(F))
 		F.dirt += 4
-	qdel(src)
+	src.ash_units--
+	if (src.ash_units <= 0)
+		qdel(src)

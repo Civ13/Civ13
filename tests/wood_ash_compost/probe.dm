@@ -119,6 +119,17 @@
 		F.attackby(W,H)
 		F.attack_hand(H)
 		check_nitrary(F.fuel == 1 && F.wood_residue.wood_remaining == 1 && ash_count(get_turf(F)) == 2, "bloomery production ignition debits wood")
+		var/turf/blast_site = locate(6,4,1)
+		var/obj/structure/furnace/blast_furnace/B = new(blast_site)
+		B.iron = 20
+		W = new(H, 1, FALSE)
+		W.amount = 24
+		B.attackby(W,H)
+		B.start_smelt()
+		var/obj/item/wood_ash/blast_ash = locate() in blast_site
+		check_nitrary(B.fuel == 2 && ash_count(blast_site) == 1 && blast_ash.ash_units == 22, "blast furnace packs paid wood residue into one ash pile")
+		var/obj/item/wood_ash/restored_blast_ash = nitrary_load(blast_ash, locate(6,5,1), "blast_ash.sav")
+		check_nitrary(restored_blast_ash.ash_units == 22, "native ash pile retains all units after load")
 		var/obj/structure/machinery/factory/M = new(locate(7,3,1))
 		W = new(H, 1, FALSE)
 		W.amount = 3

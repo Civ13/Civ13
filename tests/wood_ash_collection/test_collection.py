@@ -20,8 +20,9 @@ class Container:
 
 
 class WoodAshCollection(unittest.TestCase):
-    def run_handler(self, container):
-        ash = SimpleNamespace(loc=object(), deleted=False)
+    def run_handler(self, container, ash=None):
+        if ash is None:
+            ash = SimpleNamespace(loc=object(), deleted=False, ash_units=1)
         effects = {'istype': lambda item: isinstance(item, Container),
                    'to_chat': lambda *args: None,
                    'qdel': lambda item: setattr(item, 'deleted', True)}
@@ -41,6 +42,15 @@ class WoodAshCollection(unittest.TestCase):
         ash = self.run_handler(container)
         self.assertEqual(container.additions, [('ash', 1)])
         self.assertTrue(ash.deleted)
+
+    def test_multi_unit_pile_yields_one_scoop_per_use(self):
+        container = Container()
+        ash = SimpleNamespace(loc=object(), deleted=False, ash_units=3)
+        for remaining in (2, 1, 0):
+            self.run_handler(container, ash)
+            self.assertEqual(ash.ash_units, remaining)
+            self.assertEqual(ash.deleted, remaining == 0)
+        self.assertEqual(container.additions, [('ash', 1)] * 3)
 
     def test_full_container_does_not_collect_or_delete_ash(self):
         container = Container(volume=10)

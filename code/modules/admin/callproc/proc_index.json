@@ -3636,7 +3636,7 @@
 "/datum/win_condition:area_check": ["var/area/A, areas", "Returns TRUE when area A matches one of areas and can be captured."],
 "/datum/win_condition:check": ["var/list/areas, var/list/attackers, var/list/defenders, threshold = 1.0, sethash = FALSE", "Checks whether attackers or defenders control the given areas by the threshold. Optionally records a hash of the setup."],
 "/datum/win_condition:set_hash": ["var/list/areas, var/list/attackers, var/list/defenders, threshold = 1.0", "Builds and stores a text hash of the areas, attackers, defenders and threshold, and returns it."],
-"/datum/wood_fuel_residue:burn": ["amount, available, turf/site", "Burns amount of wood from the available supply at site, accumulating ash and dropping ash items."],
+"/datum/wood_fuel_residue:burn": ["amount, available, turf/site, batch_ash = FALSE", "Burns amount of wood from the available supply at site, accumulating ash and dropping ash items."],
 "/datum/world_map_controller:initialize": ["var/datum/submarine/_player_sub", "Sets up the controller for the player submarine and records its start position."],
 "/datum/world_map_controller:process_tick": ["", "Runs one tick of the world map: noise, vessels and torpedoes."],
 "/datum/world_map_controller:remove_torpedo": ["var/datum/projectile/torpedo/T", "Stops tracking torpedo T and deletes it."],
