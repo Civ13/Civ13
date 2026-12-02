@@ -216,6 +216,18 @@
 	if (engine.fueltank)
 		engine.fueltank.icon_state = "fueltank_incar"
 
+// A hand-built airframe flies like a hangar-built one, whatever engine the
+// builder stood on it: flight burn is reckoned at no worse than the hangar's
+// aero engine (aircraft_parts.dm: 0.05 a litre on its 7000 cc). A car engine's
+// own figure left the experimental kit's 3000 cc plane about a minute in the
+// air on a full small tank at best (forty seconds on a plain gasoline engine),
+// with nothing to spare for Powered Flight's demonstration: a minute aloft,
+// then a landing. The engine's own running is unchanged.
+#define AIRCRAFT_AERO_THRIFT 0.35
+/obj/structure/vehicleparts/axis/aircraft/airframe/flight_fuel_efficiency(obj/structure/engine/internal/E)
+	return min(..(), AIRCRAFT_AERO_THRIFT)
+#undef AIRCRAFT_AERO_THRIFT
+
 #undef AIRCRAFT_ASSEMBLY_SPAN
 #undef AIRCRAFT_TWIN_SPAN
 #undef AIRCRAFT_TWIN_LENGTH

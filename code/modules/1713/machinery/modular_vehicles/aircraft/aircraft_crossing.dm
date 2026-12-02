@@ -76,7 +76,7 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	return E.fuelefficiency * 2 * flight_fuel_node_scale(pilot) * load_scale()
+	return flight_fuel_efficiency(E) * 2 * flight_fuel_node_scale(pilot) * load_scale()
 
 // The fuel a crossing of this many tiles of the layout burns.
 /// Returns the fuel needed to cross the given number of tiles for pilot.
