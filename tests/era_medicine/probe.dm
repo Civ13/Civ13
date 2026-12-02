@@ -328,6 +328,11 @@ var/medicine_runtime_error = FALSE
 	var/mob/living/human/medicine_probe/P = new(locate(10, 14, 1))
 	var/obj/structure/patient_monitor/M = new(locate(11, 14, 1))
 	medicine_check(M.icon_state == "monitor_off" && !M.patient(), "a monitor starts off and finds no patient standing up")
+	var/obj/structure/bed/chair/seat = new(get_turf(P))
+	medicine_check(seat.buckle_mob(P), "the bystander sits in the chair beside the monitor")
+	medicine_check(!M.patient(), "the monitor ignores a seated bystander")
+	seat.unbuckle_mob()
+	qdel(seat)
 	P.buckled = bed
 	medicine_check(M.patient() == P, "the monitor finds the patient lying in the bed beside it")
 	M.attack_hand(P)
