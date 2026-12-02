@@ -482,6 +482,16 @@ var/late_wait_result = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 1 && demonstration_trial_going("powered_flight", plane), "landing intact finishes the flight trial")
 	W.broken = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 2, "a crash with broken wheels fails it")
+	// A solo pilot keeps a log: at the controls, with a pen anywhere on them.
+	var/mob/living/human/late_fixture/flyer = new(locate(6,2,1))
+	late_check(!demonstration_driven_by(plane, flyer) && !flyer.carried_writing_pen(), "someone not flying it, with no pen, keeps no log")
+	var/obj/item/weapon/pen/pocket = new(flyer)
+	plane.driver = flyer
+	late_check(demonstration_driven_by(plane, flyer) && flyer.carried_writing_pen() == pocket && !flyer.held_writing_pen(), "the pilot at the controls with a pen in a pocket can keep the trial's log")
+	plane.driver = null
+	late_check(!demonstration_driven_by(plane, flyer), "off the controls, the pen must be in hand again")
+	qdel(pocket)
+	qdel(flyer)
 	// The experimental plane is one machine: parts hand their use left to the controls.
 	var/obj/structure/bed/chair/drivers/aircraft/loose/seat = new(locate(6,2,1))
 	seat.make_experimental("powered_flight")
