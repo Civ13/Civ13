@@ -17247,6 +17247,7 @@
 ":sea_swimmer": ["mob/living/M", "Returns TRUE when M is a living human swimming in open sea."],
 ":sea_tally_add": ["mob/living/human/H, points = 1", "Adds duty tally points for H on the craft they stand on, doubled when the craft is hot. Returns the points added."],
 ":sea_tide_race_at": ["x, y", "Returns TRUE when the tile at x, y belongs to a tide race."],
+":sea_wildlife_in_water": ["atom/movable/M, turf/T", "Returns TRUE when an ocean animal is in the water rather than on land."],
 ":seabase_designer_answer": ["datum/seabase_plan/D", "Returns the summary for plan D shown in the designer: costs, design report and quarters."],
 ":seabase_designer_data": ["datum/seabase_designer/A, datum/seabase_plan/D", "Returns the data object sent to the seabase designer page for session A and plan D, including the piece table."],
 ":seabase_designer_html": ["datum/seabase_designer/A, datum/seabase_plan/D", "Returns the designer page HTML with the data for session A and plan D filled in."],

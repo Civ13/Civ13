@@ -15,6 +15,14 @@
 /proc/is_open_water(turf/T)
 	return is_liquid_water(T) || istype(T, /turf/floor/trench/flooded)
 
+/// Returns TRUE when an ocean animal is in the water rather than on land.
+/proc/sea_wildlife_in_water(atom/movable/M, turf/T)
+	if (istype(M, /mob/living/simple_animal/sea_surface))
+		return is_open_sea(T)
+	if (istype(M, /mob/living/simple_animal/sea))
+		return sea_layer_cell(T)
+	return FALSE
+
 /// Returns TRUE when T is deep open sea water that is not underwater.
 /proc/is_open_sea(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater)
