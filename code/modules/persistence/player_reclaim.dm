@@ -206,7 +206,7 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 	persistence_player_claims[owner] = lobby
 	try
 		// Movement hooks may yield or change account admission; recheck before handoff.
-		if(!prepare_character_return(H) || !H || persistence_player_claims[owner] != lobby || lobby.client != C || C.mob != lobby || H.persistence_owner_ckey != owner || H.client || H.key || H.stat == DEAD || player_restoration_blocked() || (persistence_bed_return_enabled() && !return_player_eligible(H, owner)) || IsGuestKey(C.key) || C.quickBan_isbanned("Playing") || C.quickBan_isbanned("Server"))
+		if(!prepare_character_return(H) || !lobby || !C || !H || persistence_player_claims[owner] != lobby || lobby.client != C || C.mob != lobby || H.persistence_owner_ckey != owner || H.client || H.key || H.stat == DEAD || player_restoration_blocked() || (persistence_bed_return_enabled() && !return_player_eligible(H, owner)) || IsGuestKey(C.key) || C.quickBan_isbanned("Playing") || C.quickBan_isbanned("Server"))
 			if(persistence_player_claims[owner] == lobby) persistence_player_claims.Remove(owner)
 			return FALSE
 		// Defend unique local ownership after callbacks, including direct owner changes.
@@ -217,9 +217,9 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 				return FALSE
 		lobby.spawning = TRUE
 		lobby.close_spawn_windows()
-		if(lobby.client != C || C.mob != lobby || C.owner_key() != owner || !region_gateway_expected_slot_ok(C))
+		if(!lobby || !C || lobby.client != C || C.mob != lobby || C.owner_key() != owner || !region_gateway_expected_slot_ok(C))
 			if(persistence_player_claims[owner] == lobby) persistence_player_claims.Remove(owner)
-			if(lobby.client == C && C.mob == lobby) lobby.spawning = FALSE
+			if(lobby && C && lobby.client == C && C.mob == lobby) lobby.spawning = FALSE
 			return FALSE
 		H.key = C.key
 		if(C.mob != H)
@@ -229,7 +229,7 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 		persistence_restored_bodies.Remove(owner)
 	catch(var/exception/reclaim_error)
 		if(persistence_player_claims[owner] == lobby) persistence_player_claims.Remove(owner)
-		if(lobby && lobby.client == C && C.mob == lobby) lobby.spawning = FALSE
+		if(lobby && C && lobby.client == C && C.mob == lobby) lobby.spawning = FALSE
 		throw reclaim_error
 	if(persistence_player_claims[owner] == lobby) persistence_player_claims.Remove(owner)
 	qdel(lobby)

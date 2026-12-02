@@ -8,3 +8,5 @@ replaced. Each use must purify one ore into the 5-unit kit and leave the rest
 of the stack: a stack of 50 iron once gave 5 units and vanished. Covers a full
 kit, an interrupted wait, the last ore of a stack and every ore the kit takes.
 Not covered: the real wait timing and graphical interaction.
+
+The ordinary same-ore click cases use a human with iron in the active hand. They compare quantities, appearances, redraws and item health for a full ground stack, a full held stack and a partial transfer. The fixture also exercises Examine and menu enumeration.

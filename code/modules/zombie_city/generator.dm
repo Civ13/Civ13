@@ -967,6 +967,7 @@ var/global/zombie_city_generating = FALSE
 /// Builds the planned city in the world: turfs, objects, markers and lighting.
 /datum/zombie_city_generator/proc/commit()
 	var/phase_started = world.timeofday
+	var/phase_realtime = world.realtime
 	// Each new wall would otherwise refresh every lighting overlay within 21
 	// tiles; with thousands of walls that is minutes. Refresh once at the end.
 	wall_bulk_placement = TRUE
@@ -981,24 +982,27 @@ var/global/zombie_city_generating = FALSE
 		wall_bulk_placement = FALSE
 		throw placement_error
 	wall_bulk_placement = FALSE
-	layout.counts["turf_ds"] = world.timeofday - phase_started
+	layout.counts["turf_ds"] = wall_clock_elapsed(phase_started, phase_realtime, world.timeofday, world.realtime)
 	phase_started = world.timeofday
+	phase_realtime = world.realtime
 	commit_areas()
 	refresh_lighting(z)
 	if (layout.upper_z)
 		refresh_lighting(layout.upper_z)
-	layout.counts["lighting_ds"] = world.timeofday - phase_started
+	layout.counts["lighting_ds"] = wall_clock_elapsed(phase_started, phase_realtime, world.timeofday, world.realtime)
 	phase_started = world.timeofday
+	phase_realtime = world.realtime
 	commit_objects()
 	if (layout.upper_z)
 		use_level(TRUE)
 		commit_objects()
 		use_level(FALSE)
 	commit_levels()
-	layout.counts["object_ds"] = world.timeofday - phase_started
+	layout.counts["object_ds"] = wall_clock_elapsed(phase_started, phase_realtime, world.timeofday, world.realtime)
 	phase_started = world.timeofday
+	phase_realtime = world.realtime
 	place_markers()
-	layout.counts["marker_ds"] = world.timeofday - phase_started
+	layout.counts["marker_ds"] = wall_clock_elapsed(phase_started, phase_realtime, world.timeofday, world.realtime)
 
 /// Updates the lighting overlays of the whole level level_z.
 /datum/zombie_city_generator/proc/refresh_lighting(level_z)

@@ -354,10 +354,14 @@
 	..()
 
 	// recover stamina, except while a training session is spending it (Val, 2026-11-22)
+	var/stamina_before = stats["stamina"][1]
 	if (!training_in_progress())
 		diet_recover_stamina()
 		wanderer_recover_stamina()
 		home_recover_stamina()
+		settle_stamina_recovery(stamina_before, TRUE)
+	else if (stamina_conserve_ticks)
+		settle_stamina_recovery(stamina_before, FALSE)
 
 	// recover juice (mana) - ~0.5 per second at standard 2ds Life() ticks
 	if (juice < max_juice)
@@ -916,8 +920,11 @@
 			jitteriness = max(0, jitteriness - 3)
 			halloss = max(0, halloss - 1)
 
-		//Other
+		var/was_stunned = stunned
+		var/was_weakened = weakened
 		handle_statuses()
+		if ((was_stunned && !stunned) || (was_weakened && !weakened))
+			update_icons()
 
 		if (drowsyness)
 			drowsyness--
@@ -943,6 +950,11 @@
 				set_light(0)
 				to_chat(src, "<span class='notice'>The glowing phosphor dye has finally faded.</span>")
 	return TRUE
+
+/mob/living/human/handle_status_effects()
+	// Living humans already tick these timers in handle_regular_status_updates().
+	if (stat == DEAD)
+		return ..()
 
 /mob/living/human/handle_regular_hud_updates()
 	for (var/obj/screen/H in HUDprocess)

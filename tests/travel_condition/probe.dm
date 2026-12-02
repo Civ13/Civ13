@@ -41,6 +41,7 @@ var/travel_condition_runtime_error = FALSE
 		map = new /obj/map_metadata/travel_condition_probe
 		Master.start_timer_loop()
 		travel_condition_checks()
+		check_canceled_apprentice_travel()
 	catch(var/exception/e)
 		travel_condition_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = travel_condition_failures, "runtime_error" = travel_condition_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -128,3 +129,82 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(islist(cleaned) && !cleaned["condition"]["illness"] && cleaned["condition"]["addictions"]["opioid"] == 100 && !("glitter" in cleaned["condition"]["addictions"]) && !("hygiene" in cleaned["condition"]) && cleaned["condition"]["sea"]["legs"] == 100 && cleaned["condition"]["sea"]["scurvy"] == 0, "unknown entries are dropped and amounts clamped, never the character")
 	bad["condition"] = "sick"
 	travel_condition_check(isnull(region_travel_decode(json_encode(bad))), "a condition that is not a list refuses the payload")
+
+// A refused party returns both local lives regardless of manifest order.
+// The same payloads on an accepted arrival carry no source-region authority.
+/proc/check_canceled_apprentice_travel()
+	var/turf/T = locate(2,2,1)
+	var/mob/living/human/master = new(T)
+	var/mob/living/human/pupil = new(T)
+	master.real_name = "Mentor Vale"
+	master.age = 36
+	master.persistence_owner_ckey = "tripmentor"
+	pupil.real_name = "Pupil Vale"
+	pupil.age = 26
+	pupil.persistence_owner_ckey = "@2trippupil"
+	pupil.scholar_master = master.scholar_identity()
+	var/list/records = region_travel_scholar_returns(list(pupil, master))
+	var/list/passengers = list(pupil.region_travel_payload(list()), master.region_travel_payload(list()))
+	region_travel_replay_departure(passengers)
+	region_travel_arrive(passengers, FALSE, T, TRUE, records)
+	master = region_travel_waiting_body("tripmentor")
+	pupil = region_travel_waiting_body("@2trippupil")
+	travel_condition_check(master && pupil && pupil.is_apprentice_of(master), "a refused party restores the mentor even when the pupil is rebuilt first")
+	if(!master || !pupil) return
+	var/list/pupil_trip = list(passengers[1])
+	region_travel_replay_departure(pupil_trip)
+	master.take_new_name("Mentor Linden", "chose a new name")
+	var/mob/living/human/spare = new(T)
+	spare.real_name = "Mentor Vale"
+	spare.persistence_owner_ckey = master.persistence_owner_ckey
+	var/mob/living/human/legacy = new(T)
+	legacy.scholar_master = spare.scholar_identity()
+	travel_condition_check(!legacy.local_scholar_master(), "a reused legacy label with two known claimants cannot identify a mentor")
+	qdel(legacy)
+	region_travel_arrive(pupil_trip, FALSE, T, TRUE, records)
+	pupil = region_travel_waiting_body("@2trippupil")
+	travel_condition_check(pupil && pupil.scholar_master == master.scholar_identity() && pupil.is_apprentice_of(master) && !pupil.is_apprentice_of(spare), "return finds the renamed mentor and rejects the new holder of the old name and slot")
+	// The two return journals can also arrive on different crossings. The
+	// archived pupil record still has the mentor's original name.
+	var/list/mentor_trip = list(master.region_travel_payload(list()))
+	var/list/mentor_record = region_travel_scholar_returns(list(master))
+	spare.persistence_owner_ckey = "@3tripmentor"
+	region_travel_replay_departure(pupil_trip)
+	region_travel_replay_departure(mentor_trip)
+	region_travel_arrive(pupil_trip, FALSE, T, TRUE, records)
+	pupil = region_travel_waiting_body("@2trippupil")
+	if(!pupil)
+		travel_condition_check(FALSE, "the separately returning pupil exists")
+		return
+	var/departing_label = pupil.scholar_master
+	pupil.note_revival_window()
+	spare.take_new_name("Borrower Pine", "chose a new name")
+	travel_condition_check(pupil.scholar_master == departing_label && pupil.revival_scholar_master == departing_label && !pupil.is_apprentice_of(spare), "renaming the borrower cannot rewrite a certified live or revival label")
+	region_travel_arrive(mentor_trip, FALSE, T, TRUE, mentor_record)
+	master = region_travel_waiting_body("tripmentor")
+	travel_condition_check(master && pupil.is_apprentice_of(master) && pupil.scholar_master == master.scholar_identity() && pupil.revival_scholar_master == master.scholar_identity(), "the separately returning mentor supplies their current name to both local records")
+	// The record may have been written while the mentor had a live ckey.
+	pupil.scholar_master = "tripmentor:[master.real_name]"
+	pupil.note_revival_window()
+	master.take_new_name("Mentor Hawthorn", "chose a new name")
+	travel_condition_check(pupil.scholar_master == master.scholar_identity() && pupil.revival_scholar_master == master.scholar_identity(), "a verified life updates both labels across a change of account prefix")
+	region_travel_replay_departure(pupil_trip)
+	region_travel_arrive(pupil_trip, TRUE, T, TRUE, records)
+	pupil = region_travel_waiting_body("@2trippupil")
+	travel_condition_check(pupil && !pupil.scholar_master && !pupil.scholar_master_life_id && !pupil.is_apprentice_of(master), "accepted travel leaves the home apprenticeship behind")
+	// A legacy label cannot identify an absent mentor, even if the returning
+	// pupil has their own certified life.
+	var/mob/living/human/legacy_pupil = new(T)
+	legacy_pupil.persistence_owner_ckey = "legacytraveller"
+	legacy_pupil.scholar_master = "npc:Absent Mentor"
+	legacy_pupil.ensure_scholar_life_id()
+	var/list/legacy_record = region_travel_scholar_returns(list(legacy_pupil))
+	var/list/legacy_trip = list(legacy_pupil.region_travel_payload(list()))
+	region_travel_replay_departure(legacy_trip)
+	region_travel_arrive(legacy_trip, FALSE, T, TRUE, legacy_record)
+	legacy_pupil = region_travel_waiting_body("legacytraveller")
+	travel_condition_check(legacy_pupil && legacy_pupil.scholar_life_id && !legacy_pupil.scholar_master && !legacy_pupil.scholar_master_life_id, "an absent legacy mentor cannot be assigned from a name alone on return")
+	qdel(legacy_pupil)
+	qdel(master)
+	qdel(spare)
+	qdel(pupil)

@@ -10,23 +10,40 @@
 	explosion_resistance = TRUE
 	health = 10 // 50 is waaaaaay to fucking high.
 	var/destroyed = FALSE
+	var/intact_icon_state
+	var/restore_type_icon = FALSE
+	var/swapped_custom_icon
 	var/hitsound = 'sound/effects/grillehit.ogg'
 	flammable = TRUE
 	not_movable = TRUE
 	not_disassemblable = FALSE
+	var/opaque_before_break = FALSE
 /obj/structure/grille/ex_act(severity)
 	qdel(src)
 
 /obj/structure/grille/New()
 	..()
+	intact_icon_state = icon_state
 	for (var/obj/structure/wild/W in get_turf(src))
 		qdel(W)
 
 /obj/structure/grille/update_icon()
 	if (destroyed)
-		icon_state = "[initial(icon_state)]-b"
-	else
-		icon_state = initial(icon_state)
+		if (icon != 'icons/obj/structures.dmi')
+			// Type-default sheets can be restored without saving a second DMI per grille.
+			restore_type_icon = (icon == initial(icon))
+			if (!restore_type_icon)
+				swapped_custom_icon = icon
+			icon = 'icons/obj/structures.dmi'
+		icon_state = "grille-b"
+		return
+	if (restore_type_icon)
+		icon = initial(icon)
+		restore_type_icon = FALSE
+	else if (swapped_custom_icon)
+		icon = swapped_custom_icon
+		swapped_custom_icon = null
+	icon_state = intact_icon_state
 /*
 /obj/structure/grille/Bumped(atom/user)
 	if (ismob(user)) shock(user, 70)
@@ -178,6 +195,28 @@
 	spawn(1) healthcheck()
 	return TRUE
 
+// Older saves can contain a passable, broken fence that still blocks sight.
+/obj/structure/grille/after_load()
+	. = ..()
+	if (destroyed)
+		set_broken_opacity(TRUE)
+
+/// Preserve the actual intact opacity, including map overrides, across repairs.
+/obj/structure/grille/proc/set_broken_opacity(broken)
+	if (broken && opacity)
+		opaque_before_break = TRUE
+		set_opacity(FALSE)
+	else if (!broken && opaque_before_break)
+		opaque_before_break = FALSE
+		set_opacity(TRUE)
+	else
+		return
+	var/turf/T = loc
+	if (istype(T))
+		T.recalc_atom_opacity()
+		// Instant lights must observe the refreshed turf cache.
+		T.reconsider_lights()
+
 /obj/structure/grille/hitby(AM as mob|obj)
 	..()
 	visible_message("<span class='danger'>[src] was hit by [AM].</span>")
@@ -191,6 +230,7 @@
 	health = max(0, health - tforce)
 	if (health <= 0)
 		destroyed=1
+		set_broken_opacity(TRUE)
 		PoolOrNew(/obj/item/stack/rods, get_turf(src))
 		density=0
 		update_icon()
@@ -202,6 +242,7 @@
 	density = FALSE
 	New()
 		..()
+		intact_icon_state = "grille"
 		health = rand(-5, -1) //In the destroyed but not utterly threshold.
 		healthcheck() //Send this to healthcheck just in case we want to do something else with it.
 /*

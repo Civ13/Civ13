@@ -50,6 +50,7 @@ internal sealed class PlayerActivityDialog : Form {
             report.Text = answer.Ok ? answer.Text : "";
         } catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) {
             summary.Text = "The request failed: " + e.Message;
+            report.Text = "";
         } finally {
             refresh.Enabled = true;
         }

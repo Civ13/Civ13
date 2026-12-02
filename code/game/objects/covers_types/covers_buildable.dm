@@ -52,23 +52,21 @@
 	if (W.type == /obj/item/weapon/barrier)
 		if (stage == 3)
 			to_chat(user, "You start adding dirt to the wall...")
-			if (do_after(user, 20, src) && W)
+			if (do_after(user, 20, src) && stage == 3 && wall_pay_course(W, user))
 				to_chat(user, "You finish adding dirt to the wall, completing it.")
-				qdel(W)
-				new /obj/covers/dirt_wall/blocks(loc)
+				var/obj/covers/finished = new /obj/covers/dirt_wall/blocks(loc)
+				finished.wall_build_materials = wall_build_materials
 				qdel(src)
 				return
 		else if (stage <= 2)
 			to_chat(user, "You start adding dirt to the wall...")
-			if (do_after(user, 20, src))
-				if (stage <= 2)
-					to_chat(user, "You finish adding dirt to the wall.")
-					stage = (stage+1)
-					icon_state = "drysod_wall_inc[stage]"
-					base_icon_state = icon_state
-					health = (20*stage)
-					qdel(W)
-					return
+			if (do_after(user, 20, src) && stage <= 2 && wall_pay_course(W, user))
+				to_chat(user, "You finish adding dirt to the wall.")
+				stage++
+				icon_state = "drysod_wall_inc[stage]"
+				base_icon_state = icon_state
+				health = (20*stage)
+				return
 	..()
 
 /obj/covers/clay_wall
@@ -138,10 +136,10 @@
 	if (istype(W, /obj/item/weapon/clay/claybricks/fired))
 		if (stage >= 2)
 			to_chat(user, "You start adding clay blocks to the wall...")
-			if (do_after(user, 20, src) && W)
+			if (do_after(user, 20, src) && stage >= 2 && wall_pay_course(W, user))
 				to_chat(user, "You finish adding clay blocks to the wall, completing it.")
-				W.loose_pile_use(1)
 				var/obj/covers/clay_wall/S = new /obj/covers/clay_wall(loc)
+				S.wall_build_materials = wall_build_materials
 				qdel(src)
 				var/choice = WWinput(user, "What type of construction?","Clay Constructions","Normal",list("Wall", "Alternative Brick Style", "Doorway"))
 				if (choice == "Wall")
@@ -151,20 +149,19 @@
 					base_icon_state = icon_state
 					S.name = "clay block wall"
 				else if (choice == "Doorway")
-					new /obj/covers/clay_wall/claydoorway(S.loc)
+					var/obj/covers/doorway = new /obj/covers/clay_wall/claydoorway(S.loc)
+					doorway.wall_build_materials = S.wall_build_materials
 					qdel(S)
 				return
 		else if (stage <= 1)
 			to_chat(user, "You start adding clay blocks to the wall...")
-			if (do_after(user, 20, src))
-				if (stage <= 1)
-					to_chat(user, "You finish clay block to the wall.")
-					stage += 1
-					icon_state = "claybrickwall_inc[stage]"
-					base_icon_state = icon_state
-					health = (30*stage)
-					W.loose_pile_use(1)
-					return
+			if (do_after(user, 20, src) && stage <= 1 && wall_pay_course(W, user))
+				to_chat(user, "You finish clay block to the wall.")
+				stage++
+				icon_state = "claybrickwall_inc[stage]"
+				base_icon_state = icon_state
+				health = (30*stage)
+				return
 	..()
 
 /obj/covers/clay_wall/sumerian
@@ -229,10 +226,10 @@
 	if (istype(W, /obj/item/weapon/clay/claybricks/fired))
 		if (stage >= 2)
 			to_chat(user, "You start adding clay to the wall...")
-			if (do_after(user, 20, src) && W)
+			if (do_after(user, 20, src) && stage >= 2 && wall_pay_course(W, user))
 				to_chat(user, "You finish adding clay to the wall, completing it.")
-				W.loose_pile_use(1)
 				var/obj/covers/clay_wall/sumerian/S = new /obj/covers/clay_wall/sumerian(loc)
+				S.wall_build_materials = wall_build_materials
 				qdel(src)
 				var/choice = WWinput(user, "What type of wall?","Sumerian Clay Walls","Normal",list("Normal","Doorway","Window","Corner"))
 				if (choice == "Normal")
@@ -266,15 +263,13 @@
 				return
 		else if (stage <= 1)
 			to_chat(user, "You start adding clay blocks to the wall...")
-			if (do_after(user, 20, src))
-				if (stage <= 1)
-					to_chat(user, "You finish adding clay to the wall.")
-					stage += 1
-					icon_state = "sumerian-wall_inc[stage]"
-					base_icon_state = icon_state
-					health = (30*stage)
-					W.loose_pile_use(1)
-					return
+			if (do_after(user, 20, src) && stage <= 1 && wall_pay_course(W, user))
+				to_chat(user, "You finish adding clay to the wall.")
+				stage++
+				icon_state = "sumerian-wall_inc[stage]"
+				base_icon_state = icon_state
+				health = (30*stage)
+				return
 	..()
 
 /obj/covers/brick_wall
@@ -406,10 +401,10 @@
 /obj/covers/cement_wall/incomplete/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/clay/advclaybricks/fired/cement))
 		to_chat(user, "You start adding cement to the wall...")
-		if (do_after(user, 20, src) && W)
+		if (do_after(user, 20, src) && wall_pay_course(W, user))
 			to_chat(user, "You finish adding cement to the wall, completing it.")
-			W.loose_pile_use(1)
-			new /obj/covers/cement_wall(loc)
+			var/obj/covers/finished = new /obj/covers/cement_wall(loc)
+			finished.wall_build_materials = wall_build_materials
 			qdel(src)
 			return
 	..()
@@ -460,11 +455,10 @@
 /obj/covers/brick_wall/incomplete/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/clay/advclaybricks/fired) && stage < BRICK_WALL_BRICKS - 1)
 		to_chat(user, "You start adding bricks to the wall...")
-		if (do_after(user, 20, src) && !QDELETED(src) && !QDELETED(W) && W.loc == user && stage < BRICK_WALL_BRICKS - 1)
+		if (do_after(user, 20, src) && stage < BRICK_WALL_BRICKS - 1 && wall_pay_course(W, user))
 			stage++
 			health = 80 + 40 * (stage - 1)
 			to_chat(user, "You add a course of bricks to the wall ([stage] of [BRICK_WALL_BRICKS]).")
-			qdel(W)
 		return
 	if (istype(W, /obj/item/weapon/clay/advclaybricks/fired))
 		to_chat(user, "You start adding bricks to the wall...")
@@ -474,9 +468,9 @@
 			// A lagged repeat click must not finish this wall a second time.
 			if (QDELETED(src) || QDELETED(W) || W.loc != user)
 				return
-			if (choice == "Wall")
-				W.loose_pile_use(1)
-				new /obj/covers/brick_wall(loc)
+			if (choice == "Wall" && wall_pay_course(W, user))
+				var/obj/covers/finished = new /obj/covers/brick_wall(loc)
+				finished.wall_build_materials = wall_build_materials
 				qdel(src)
 				return
 			else if (choice == "Window")

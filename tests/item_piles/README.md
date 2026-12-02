@@ -23,6 +23,12 @@ bench and crates putting out piles (and non-pile items still coming out one by
 one), kiln firing a pile into a pile (clay blocks still yield two each), dropping
 onto a pile, the pile cap and taking several pieces at once. Exit status 0 means no failures and no runtime errors.
 
+The four-cutlet case captures the Examine verb's output and inspects the native
+menu override's name, target, sprite and mouse mask. It checks a pickup, the
+last singleton, a true stack and a mixed tile with offset, renamed, cooked,
+invisible and nested items. The companion hover fixture drives the pointer
+callbacks and checks the viewer's image list with hover text enabled and disabled.
+
 Not established: the right-click menu in a real client and a save/load roundtrip
 of a collapsed pile.
 

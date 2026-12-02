@@ -4117,7 +4117,8 @@ def execute(plan, output, shard=None, policy_receipt=None):
             deadline = suite_deadline(name)
             row.update(command=command, timeout_seconds=deadline, files=list(SUITES[name]['files']))
             started = time.monotonic()
-            with (output / (name + '.log')).open('wb') as log:
+            log_path = output / (name + '.log')
+            with log_path.open('wb') as log:
                 try:
                     result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                                             timeout=deadline, env=suite_environment(name, plan))
@@ -4129,6 +4130,12 @@ def execute(plan, output, shard=None, policy_receipt=None):
                             row['status'] = 'passed'
                 except subprocess.TimeoutExpired:
                     row.update(status='failed', reason=['Offline suite deadline exceeded'])
+            if row['status'] == 'failed':
+                # Surface the diagnostic in the job log while retaining the full artifact.
+                with log_path.open('rb') as log:
+                    size = log.seek(0, os.SEEK_END)
+                    log.seek(max(0, size - 4096))
+                    row['log_tail'] = log.read(4096).decode('utf-8', errors='replace')
             row['duration_seconds'] = round(time.monotonic() - started, 3)
         write_json(output / 'baseline.json', receipt)
     observed_head_after = revision('HEAD')

@@ -16,6 +16,8 @@
 /mob/living/human/var/tmp/list/revival_recipe_nodes = null
 /mob/living/human/var/tmp/list/revival_scholarship = null
 /mob/living/human/var/tmp/revival_scholar_master = null
+/mob/living/human/var/tmp/revival_scholar_life_id = null
+/mob/living/human/var/tmp/revival_scholar_master_life_id = null
 /mob/living/human/var/tmp/cpr_revival_busy = FALSE
 
 // A save taken during CPR must not keep the lock on the restored body.
@@ -30,6 +32,8 @@
 	revival_recipe_nodes = islist(known_recipe_nodes) ? known_recipe_nodes.Copy() : null
 	revival_scholarship = islist(scholarship) ? scholarship.Copy() : null
 	revival_scholar_master = scholar_master
+	revival_scholar_life_id = scholar_life_id
+	revival_scholar_master_life_id = scholar_master_life_id
 
 // Gives a revived body back the research and scholarship it had when it
 // died. Every way back from death uses this: CPR, a defibrillator and an
@@ -40,11 +44,16 @@
 		known_recipe_nodes = revival_recipe_nodes
 	if (islist(revival_scholarship))
 		scholarship = revival_scholarship
+	if (revival_scholar_life_id)
+		scholar_life_id = revival_scholar_life_id
 	if (revival_scholar_master)
 		scholar_master = revival_scholar_master
+		scholar_master_life_id = revival_scholar_master_life_id
 	revival_recipe_nodes = null
 	revival_scholarship = null
 	revival_scholar_master = null
+	revival_scholar_life_id = null
+	revival_scholar_master_life_id = null
 
 // Admin heal/revive, revival kits, shrines and spells bring the dead back
 // through rejuvenate(), not restart_from_death().

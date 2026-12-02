@@ -60,7 +60,12 @@
 	if (!T || !D || T == D)
 		return 0
 	var/axis = door_passage_axis()
+	if (inner_dir > 0)
+		axis = (inner_dir & (EAST|WEST)) ? EAST : NORTH
 	var/delta = (axis == EAST) ? (T.x - D.x) : (T.y - D.y)
+	// An approach along the edge of an explicitly faced door cannot reach its hinges.
+	if (!delta && inner_dir > 0)
+		return door_opposite_side(inner_dir)
 	if (!delta)
 		delta = (axis == EAST) ? (T.y - D.y) : (T.x - D.x)
 	return delta > 0 ? axis : turn(axis, 180)
@@ -109,24 +114,29 @@
 /obj/structure/simple_door/proc/door_choose_inside(mob/user)
 	if (!user || QDELETED(src))
 		return
-	var/axis = door_passage_axis()
-	var/back = turn(axis, 180)
-	var/ahead = (user.dir == back) ? back : axis
-	var/behind = turn(ahead, 180)
+	var/list/labels = list()
+	var/list/directions = list(NORTH, SOUTH, EAST, WEST)
+	var/facing = user.dir
+	var/list/relative = list()
+	if (facing in directions)
+		directions = list(facing, turn(facing, 180), turn(facing, 90), turn(facing, -90))
+		relative = list("in front of you", "behind you", "to your left", "to your right")
 	var/guess = door_inner_side()
-	var/ahead_label = "[capitalize(dir2text(ahead))] (in front of you)"
-	var/behind_label = "[capitalize(dir2text(behind))] (behind you)"
-	var/neither_label = "Neither (an inner door or a gate)"
-	var/default_label = (guess == behind) ? behind_label : ahead_label
-	var/choice = player_input(user, "Which side of \the [src] is the inside? Its hinges and fittings go on that side, and it can only be taken off its hinges from there.", "Door facing", default_label, "anything", list(ahead_label, behind_label, neither_label), FALSE)
-	if (QDELETED(src))
+	var/default_label
+	for (var/i = 1 to directions.len)
+		var/side = directions[i]
+		var/label = capitalize(dir2text(side))
+		if (relative.len)
+			label += " ([relative[i]])"
+		labels[label] = side
+		if (side == guess)
+			default_label = label
+	var/neither = "Neither (an inner door or a gate)"
+	labels[neither] = -1
+	var/choice = player_input(user, "Which side of \the [src] is the inside? Its hinges and fittings go on that side, and it can only be taken off its hinges from there.", "Door facing", default_label || labels[1], "anything", labels, FALSE)
+	if (QDELETED(src) || !(choice in labels))
 		return
-	if (choice == behind_label)
-		inner_dir = behind
-	else if (choice == neither_label)
-		inner_dir = -1
-	else
-		inner_dir = ahead
+	inner_dir = labels[choice]
 	to_chat(user, SPAN_NOTICE(door_facing_text(user)))
 	door_show_inside(user)
 

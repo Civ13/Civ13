@@ -90,9 +90,22 @@ def upper_reachability(rows: list[str], upper_rows: list[str]) -> dict:
     if len(upper_rows) != len(rows) or any(len(a) != len(b) for a, b in zip(rows, upper_rows)):
         raise ValueError("upper grid does not match the ground grid")
     marked = []
-    for row, upper in zip(rows, upper_rows):
-        marked.append("".join("S" if c == "S" else u for c, u in zip(row, upper)))
-    return reachability(marked, "S", UPPER_REQUIRED, together=True)
+    invalid = []
+    for y, (ground, upper) in enumerate(zip(rows, upper_rows)):
+        landings = list(upper)
+        for x, (below, above) in enumerate(zip(ground, upper)):
+            if below == "S" and above not in BLOCKED:
+                landings[x] = "S"
+            elif below == "S" or above == "S":
+                invalid.append(f"column {x + 1} row {len(rows) - y}")
+                if above == "S":
+                    # An upper-only marker is walkable but cannot start the search.
+                    landings[x] = "f"
+        marked.append("".join(landings))
+    result = reachability(marked, "S", UPPER_REQUIRED, together=True)
+    if invalid:
+        result["unreachable"]["invalid stair landings"] = invalid[:8]
+    return result
 
 
 def spacing(manifest: dict) -> list[str]:
@@ -181,13 +194,29 @@ def check(evidence: Path) -> dict:
         if not run.get("passed"):
             problems.append(f"seed {seed}: probe failed: {run.get('failure')}")
             continue
+        if run.get("daemon_exit"):
+            problems.append(f"seed {seed}: DreamDaemon exited with status {run['daemon_exit']}")
+            continue
         mode_errors = {k: v for k, v in run.get("runtime_errors", {}).items() if "zombie_city" in k}
         if mode_errors:
             problems.append(f"seed {seed}: runtime errors in zombie city code: {mode_errors}")
-        if run.get("generation_ds", 0) > MAX_GENERATION_DS:
-            problems.append(f"seed {seed}: generation took {run['generation_ds'] / 10:.1f} s, over {MAX_GENERATION_DS / 10:.0f} s")
         manifest = json.loads((run_dir / "layout.json").read_text())
+        generation_ds = run.get("generation_ds", manifest.get("generation_ds"))
+        generation_s = None
+        if type(generation_ds) not in (int, float) or not 0 <= generation_ds <= sys.float_info.max:
+            problems.append(f"seed {seed}: missing or invalid generation time")
+        else:
+            generation_s = generation_ds / 10
+            if generation_ds > MAX_GENERATION_DS:
+                problems.append(f"seed {seed}: generation took {generation_s:.1f} s, over {MAX_GENERATION_DS / 10:.0f} s")
         rows = parse_grid((run_dir / "grid.txt").read_text())
+        for field, marker in (("entries", "E"), ("exits", "V")):
+            expected = {(p["x"], p["y"]) for p in manifest[field]}
+            actual = {(x, y) for y, row in enumerate(reversed(rows), 1)
+                      for x, cell in enumerate(row, 1) if cell == marker}
+            if expected != actual:
+                problems.append(f"seed {seed}: {field} grid markers disagree with manifest "
+                                f"({len(expected - actual)} missing, {len(actual - expected)} unexpected)")
         reach = reachability(rows)
         if reach["unreachable"]:
             problems.append(f"seed {seed}: unreachable required cells {reach['unreachable']}")
@@ -209,7 +238,7 @@ def check(evidence: Path) -> dict:
             problems.append(f"seed {seed}: two runs produced different cities")
         per_seed.setdefault(seed, signature)
         rendered = render(rows, evidence / "previews" / f"seed{seed}.png")
-        details.append({"seed": seed, "attempt": manifest.get("attempt"), "generation_s": run.get("generation_ds", 0) / 10,
+        details.append({"seed": seed, "attempt": manifest.get("attempt"), "generation_s": generation_s,
                         "counts": manifest.get("counts"), "reachable_from_entries": reach["entries"], "required_cells": reach["required"],
                         "other_runtime_error_sites": len(run.get("runtime_errors", {})) - len(mode_errors), "preview": rendered})
     seeds = list(per_seed)

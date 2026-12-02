@@ -59,6 +59,7 @@ var/canoe_runtime_error = FALSE
 		canoe_outrigger_checks()
 		canoe_hauling_checks()
 		canoe_upkeep_checks()
+		canoe_last_seat_checks()
 	catch(var/exception/e)
 		canoe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = canoe_failures, "runtime_error" = canoe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -424,3 +425,34 @@ var/canoe_runtime_error = FALSE
 	C.drop_sail(locate(13, 9, 1))
 	canoe_check(!C.sail_torn, "striking the mast clears the tear")
 	map.windspeedvar = 1
+
+/proc/canoe_last_seat_checks()
+	var/obj/structure/vehicle/raft/dugout/C = new(locate(22, 4, 1))
+	var/mob/living/human/canoe_probe/pilot = new(C.loc)
+	pilot.driver = TRUE
+	pilot.driver_vehicle = C
+	C.driver = pilot
+	C.ontop += pilot
+	var/turf/first_shore = locate(22, 5, 1)
+	var/turf/second_shore = locate(22, 3, 1)
+	var/mob/living/human/canoe_probe/first = new(first_shore)
+	var/mob/living/human/canoe_probe/second = new(second_shore)
+	var/list/finished = list(FALSE, FALSE)
+	canoe_check(C.ontop.len == 1 && C.mobcapacity == 2, "dugout has one available passenger seat")
+	spawn(0)
+		C.MouseDrop_T(first, first)
+		finished[1] = TRUE
+	sleep(5)
+	var/first_waiting = !first.may_do_after && !(first in C.ontop)
+	spawn(0)
+		C.MouseDrop_T(second, second)
+		finished[2] = TRUE
+	sleep(5)
+	canoe_check(first_waiting && !second.may_do_after && !(second in C.ontop), "both normal boarding attempts began before the free seat was taken")
+	for (var/i in 1 to 100)
+		if (finished[1] && finished[2])
+			break
+		sleep(1)
+	canoe_check(finished[1] && finished[2], "both boarding actions finish")
+	canoe_check(first.loc == C.loc && (first in C.ontop), "first passenger boards the last seat normally")
+	canoe_check(C.ontop.len == C.mobcapacity && second.loc == second_shore && !(second in C.ontop), "the last seat cannot take a second passenger")

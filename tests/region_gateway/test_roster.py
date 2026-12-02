@@ -69,8 +69,15 @@ class GatewayRosterTests(unittest.TestCase):
         self.assertIn("C.mob != lobby", render)
         self.assertIn("html_encode(entry[1])", render)
         address = proc(GATE, "/proc/region_gateway_roster_address(")
-        self.assertIn('front["kind"] != "GATEWAY"', address)
+        self.assertIn('region_gateway_region_kind(shard_group.gate) != "GATEWAY"', address)
+        self.assertIn('region_gateway_region_kind(shard_group.start_region) != "SURFACE"', address)
         self.assertIn("region_gateway_battle_peer()", address)
+        # peers never lists the world itself, so Gaia (the start region) and
+        # the gateway read their own kind (Val, 2026-12-02).
+        kind = proc(GATE, "/proc/region_gateway_region_kind(")
+        self.assertIn("if(id == shard_group.region)", kind)
+        self.assertIn("return shard_group.kind", kind)
+        self.assertNotIn("shard_group.peers[shard_group.start_region]", address)
 
     def test_expected_slot_is_only_a_negative_gate(self):
         send = proc(RELAY, "/datum/shard_group/proc/send_player(")

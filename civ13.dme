@@ -401,6 +401,7 @@
 #include "code\game\mob\living\carbon\human\screaming.dm"
 #include "code\game\mob\living\carbon\human\shit_piss.dm"
 #include "code\game\mob\living\carbon\human\sprint.dm"
+#include "code\game\mob\living\carbon\human\weighted_stamina.dm"
 #include "code\game\mob\living\carbon\human\stripping.dm"
 #include "code\game\mob\living\carbon\human\survival_workload.dm"
 #include "code\game\mob\living\carbon\human\tester.dm"

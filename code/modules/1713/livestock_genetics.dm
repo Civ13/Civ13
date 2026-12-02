@@ -57,6 +57,25 @@
 		return "chicken"
 	return null
 
+/// Whether this herd animal is still in its juvenile growth stage.
+/mob/living/simple_animal/proc/livestock_juvenile()
+	return FALSE
+
+/mob/living/simple_animal/cattle/livestock_juvenile()
+	return calf
+
+/mob/living/simple_animal/pig_boar/livestock_juvenile()
+	return piglet
+
+/mob/living/simple_animal/pig_gilt/livestock_juvenile()
+	return piglet
+
+/mob/living/simple_animal/goat/livestock_juvenile()
+	return lamb
+
+/mob/living/simple_animal/sheep/livestock_juvenile()
+	return lamb
+
 /// Returns TRUE when animal A is a female livestock animal.
 /proc/livestock_female(mob/living/simple_animal/A)
 	return istype(A, /mob/living/simple_animal/cattle/cow) || istype(A, /mob/living/simple_animal/pig_gilt) || istype(A, /mob/living/simple_animal/goat/female) || istype(A, /mob/living/simple_animal/sheep/female) || istype(A, /mob/living/simple_animal/chicken)
@@ -261,7 +280,7 @@
 		return ..()
 	if (ishuman(user) && !crafting_node_allowed_or_warn(user, "artificial_insemination"))
 		return TRUE
-	if (A.stat != CONSCIOUS || A.wild || (("calf" in A.vars) && A.vars["calf"]))
+	if (A.stat != CONSCIOUS || A.wild || A.livestock_juvenile())
 		to_chat(user, SPAN_WARNING("Only a tame, grown and healthy animal will do."))
 		return TRUE
 	if (!kind)
@@ -289,6 +308,9 @@
 		to_chat(user, SPAN_WARNING("\The [A] is already with young."))
 		return TRUE
 	if (!do_after(user, 50, A))
+		return TRUE
+	if (A.vars["pregnant"])
+		to_chat(user, SPAN_WARNING("\The [A] is already with young."))
 		return TRUE
 	A.vars["pregnant"] = TRUE
 	A.vars["birthCountdown"] = 600
