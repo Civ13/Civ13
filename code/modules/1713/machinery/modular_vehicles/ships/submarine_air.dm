@@ -52,7 +52,15 @@
 // adds a bank.
 /// Returns the most air the submarine's air bank can hold, scaling with air fittings.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_capacity()
-	return SUB_AIR_BANK_MAX * (1 + fitting_count(/obj/structure/vehicleparts/sub_fitting/air)) / 2
+	return submarine_air_capacity(fitting_count(/obj/structure/vehicleparts/sub_fitting/air))
+
+/// Returns the compressed air a boat with the given number of air banks holds.
+/proc/submarine_air_capacity(banks)
+	return SUB_AIR_BANK_MAX * (1 + max(0, banks)) / 2
+
+/// Returns the seconds on the surface that fill an empty air bank of the given capacity.
+/proc/submarine_air_recharge_seconds(capacity)
+	return round(max(0, capacity) / SUB_AIR_BANK_RECHARGE_PER_SECOND)
 
 /// Returns the air volume of the hull, based on its frame count.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_volume()
@@ -88,10 +96,16 @@
 // Swaps up to fraction of the hull air for fresh bank air. Returns the bank air used.
 /// Vents the given fraction of hull air using the air bank. Returns the amount used.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/vent_hull(fraction)
-	var/datum/habitat_ledger/L = hull_ledger()
+	. = sub_air_vent(hull_ledger(), fraction, air_bank)
+	air_bank -= .
+
+// The blowers on any hull air and bank: the boat's own, or the one a sheet
+// reckons with (naval/sub_figures.dm).
+/// Swaps up to fraction of the air in L for fresh air from a bank holding bank. Returns the bank air used.
+/proc/sub_air_vent(datum/habitat_ledger/L, fraction, bank)
 	var/full = (SUB_AIR_OXYGEN_KPA + SUB_AIR_INERT_KPA) * L.volume
 	var/want = full * max(0, min(1, fraction))
-	var/used = min(want, air_bank)
+	var/used = min(want, bank)
 	if (used <= 0)
 		return 0
 	var/f = used / full
@@ -99,8 +113,33 @@
 	L.co2 *= (1 - f)
 	L.inert *= (1 - f)
 	L.add_gas(used * SUB_AIR_OXYGEN_SHARE, 0, used * (1 - SUB_AIR_OXYGEN_SHARE))
-	air_bank -= used
 	return used
+
+// Submerged seconds of the hull air: the crew breathe it and the blowers
+// freshen it from the bank whenever it grows stale.
+/// Advances submerged hull air L by seconds for breathers and leaks, venting from a bank holding bank. Returns the bank air left.
+/proc/sub_air_submerged(datum/habitat_ledger/L, seconds, breathers, leaks, bank)
+	while (seconds > 0)
+		var/dt = min(seconds, SUB_AIR_MAX_STEP_SECONDS)
+		seconds -= dt
+		L.advance(dt, breathers, leaks)
+		if (L.co2_kpa() > SUB_AIR_VENT_CO2_KPA || L.oxygen_kpa() < SUB_AIR_VENT_OXYGEN_KPA)
+			bank -= sub_air_vent(L, SUB_AIR_VENT_FRACTION_PER_SECOND * dt, bank)
+	return bank
+
+// How long a dive can last: a fresh hull of the given sections and a bank
+// holding bank, breathed by breathers until the air cannot be breathed.
+/// Returns the seconds a sound submerged hull stays breathable, or limit when it outlasts that.
+/proc/submarine_air_endurance(sections, bank, breathers, limit = 21600)
+	if (breathers <= 0)
+		return limit
+	var/datum/habitat_ledger/L = new(max(1, sections * SUB_AIR_TILES_PER_FRAME))
+	sub_air_freshen(L)
+	. = 0
+	while (. < limit && L.breathable())
+		bank = sub_air_submerged(L, SUB_AIR_MAX_STEP_SECONDS, breathers, 0, bank)
+		. += SUB_AIR_MAX_STEP_SECONDS
+	qdel(L)
 
 // Advances the hull air by seconds: breathing, the blowers, and on the
 // surface open hatches and the compressor.
@@ -115,13 +154,7 @@
 		air_bank = min(air_capacity(), air_bank + SUB_AIR_BANK_RECHARGE_PER_SECOND * seconds)
 		air_warned = FALSE
 		return
-	var/breathers = air_breathers()
-	while (seconds > 0)
-		var/dt = min(seconds, SUB_AIR_MAX_STEP_SECONDS)
-		seconds -= dt
-		L.advance(dt, breathers, hull_leaks)
-		if (L.co2_kpa() > SUB_AIR_VENT_CO2_KPA || L.oxygen_kpa() < SUB_AIR_VENT_OXYGEN_KPA)
-			vent_hull(SUB_AIR_VENT_FRACTION_PER_SECOND * dt)
+	air_bank = sub_air_submerged(L, seconds, air_breathers(), hull_leaks, air_bank)
 	if (air_bank <= 0 && !air_warned)
 		air_warned = TRUE
 		crew_message(SPAN_DANGER("The air bank is empty. The air will go stale: surface soon!"))

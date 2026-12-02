@@ -179,6 +179,37 @@
 	var/list/layout = A.hull_layout()
 	submarine_check(layout.len == 18 && A.hull_square() == 6, "her plan is the sheet's, six rows long")
 	submarine_check(A.battery_capacity() == 5400 * 3 / 2 && A.air_capacity() == 6000 && A.battery <= A.battery_capacity(), "two battery banks hold half again a Scout's charge; one air bank a Scout's air")
+	// Her sheet's figures are her own (naval/sub_figures.dm).
+	var/top = A.speedlist[A.speeds]
+	submarine_check(D.battery_units() == A.battery_capacity() && D.air_units() == A.air_capacity() && D.top_interval() == top, "her sheet gives her battery, her air bank and her top gear ([D.battery_units()], [D.air_units()], [D.top_interval()])")
+	var/obj/structure/engine/internal/diesel/her_diesel = A.engine
+	submarine_check(istype(her_diesel) && her_diesel.fueltank && D.fuel_capacity() == her_diesel.fueltank.volume && D.pen_diesel_cc() == her_diesel.enginesize && D.diesel_burn(her_diesel.enginesize) == engine_fuel_per_second(her_diesel.fuelefficiency, ENGINE_IDLE_POWER_SHARE), "and her stern tank and what her diesel burns running ([D.fuel_capacity()] units, [D.diesel_burn(25000)] a second)")
+	submarine_check(D.submerged_tiles(FALSE) == A.battery_capacity() / SUB_BATTERY_PER_TILE && D.submerged_tiles(TRUE) < D.submerged_tiles(FALSE) && D.submerged_tiles(TRUE) > 0, "a full battery drives her [D.submerged_tiles(FALSE)] tiles dark and [D.submerged_tiles(TRUE)] with floodlights")
+	// Her air: the sheet breathes a hull as the dived boat does.
+	A.air_bank = A.air_capacity()
+	A.hull_air = null
+	var/datum/habitat_ledger/own = A.hull_ledger()
+	var/datum/habitat_ledger/sheets = new(D.length * SUB_DRAUGHT_BEAM)
+	sub_air_freshen(sheets)
+	var/sheet_bank = sub_air_submerged(sheets, 3000, 2, 0, D.air_units())
+	submarine_check(own.volume == sheets.volume, "the sheet reckons on her hull's [own.volume] tiles of air")
+	A.air_bank = sub_air_submerged(own, 3000, 2, A.hull_leaks, A.air_bank)
+	submarine_check(A.air_bank == sheet_bank && sheet_bank < D.air_units() && own.co2 == sheets.co2 && own.oxygen == sheets.oxygen, "fifty minutes of two breathing leave her bank and the sheet's the same ([A.air_bank] of [D.air_units()])")
+	qdel(sheets)
+	A.air_bank = A.air_capacity()
+	A.hull_air = null
+	var/watch = D.air_seconds(2)
+	var/full_crew = D.air_seconds(6)
+	submarine_check(watch > full_crew && full_crew > 0 && D.air_seconds(0) == 21600, "her air lasts two longer than six ([watch] s against [full_crew] s) and nobody as long as the reckoning runs")
+	var/datum/sub_draught/airless = sub_draught_from_code(D.to_code())
+	airless.set_fitting(1, 5, null)
+	submarine_check(airless.air_seconds(6) < full_crew, "without her air bank it lasts six less long ([airless.air_seconds(6)] s)")
+	qdel(airless)
+	var/list/told = D.figure_lines()
+	submarine_check(findtext(jointext(told, " "), "Submerged: [D.submerged_tiles(FALSE)] tiles") && findtext(D.summary_text(), "Fuel tank: 450 units") && findtext(D.summary_text(), "Range: [round(D.run_seconds(25000) * 10 / top, 10)] tiles on a full tank") && !findtext(D.summary_text(FALSE), "Fuel tank"), "her summary lists the figures and the window's does not ([jointext(told, " ")])")
+	var/datum/design_report/figure_report = D.check_design()
+	submarine_check(findtext(jointext(figure_report.texts(DESIGN_NOTE), " "), "A full battery drives her about [D.submerged_tiles(FALSE)] tiles submerged"), "and her checks note her endurance")
+	qdel(figure_report)
 	submarine_check(isnull(A.change_depth(TRUE)) && A.submerged && isnull(A.change_depth(FALSE)) && !A.submerged, "she dives and surfaces")
 	submarine_check(A.do_matrix(A.dir, TURN_LEFT(A.dir), "left") && submarine_span(A, "x") == 6 && submarine_span(A, "y") == 3, "she turns in her square")
 	var/datum/sub_draught/drawn = sub_draught_survey(A)

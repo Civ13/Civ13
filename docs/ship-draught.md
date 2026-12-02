@@ -280,6 +280,28 @@ bulkhead right across her without a door. `costs()` is her sections
 the stern fuel tank) and her fittings' hand recipes; `tests/ship_draught`
 holds all of them to the recipe file.
 
+Figures (`code/modules/naval/sub_figures.dm`): `figures()` returns rows of
+label, value and hint that the window's Figures panel lists (`subFigures`) and
+`summary_text()` prints (`summary_text(FALSE)` leaves them out for the
+window). Each calls the proc the boat uses, so a sheet and the boat assembled
+from it agree:
+
+- top speed: `submarine_speeds(submarine_sheet_hull(length))`
+  (`ships/submarine_assembly.dm`);
+- battery, submerged tiles with and without floodlights, charge time and
+  sonar pings: `submarine_battery_capacity()`, `submarine_battery_tiles()`,
+  `submarine_battery_charge_seconds()`, `submarine_battery_pings()`
+  (`ships/submarine_systems.dm`);
+- air for a watch of two and a crew of six: `submarine_air_endurance()`, which
+  breathes and vents a fresh hull through `sub_air_submerged()`, the loop a
+  dived boat's `air_step()` runs (`ships/submarine_air.dm`), until the air is
+  not breathable (six hours at most);
+- stern tank, and the time and tiles it runs the pen's diesel:
+  `engine_fuel_per_second()` at `ENGINE_IDLE_POWER_SHARE`. Her diesel must run
+  for her to make way dived or not, so the tank sets her range.
+
+The `endurance` check (order 45) notes the submerged tiles and air time.
+
 Codes: `C13SUB/1/<name>/<length>/<col,row,frame,fitting,wall>;...` with every
 section listed and `-` for none. `sub_draught_examples()` are the pen's Scout
 and Explorer read from `submarine_layouts`. "Draw her lines" at a boat's
