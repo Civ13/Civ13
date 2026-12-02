@@ -83,7 +83,7 @@
 /obj/item/weapon/prosthesis/proc/finish_attachment(mob/living/human/patient, mob/living/human/user, obj/item/organ/external/limb, limb_description, medical_experience)
 	if (!limb)
 		return
-	if (QDELETED(patient) || (patient != user && (!patient.Adjacent(user) || tree_melee_blocked(user, patient))))
+	if (limb.prosthesis || QDELETED(patient) || (patient != user && (!patient.Adjacent(user) || tree_melee_blocked(user, patient))))
 		return
 	visible_message("[user] finishes attaching \the [src] to [patient]'s [limb_description] stump.","You finish attaching \the [src] to [patient]'s [limb_description] stump.")
 	limb.prosthesis = TRUE
