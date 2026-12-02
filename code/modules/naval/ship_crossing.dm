@@ -656,9 +656,12 @@ var/global/list/sea_crossing_marked = list()
 					if (E.len != 3 || !sea_crossing_roof_ok(text2path(E[2])) || !isnum(E[3]) || E[3] < 0 || E[3] > 100000)
 						return null
 				if ("s")
-					if ((E.len != 5 && E.len != 7) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
+					// 5: before canvas and tears; 7: with them; 8: with her rigging's chafe (hull_rigging.dm).
+					if ((E.len != 5 && E.len != 7 && E.len != 8) || !sea_crossing_sail_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !(E[4] in list(0, 1)) || !(E[5] in list(0, 1)))
 						return null
-					if (E.len == 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
+					if (E.len >= 7 && (!(E[6] in list(0, 1, 2)) || !(E[7] in list(0, 1))))
+						return null
+					if (E.len == 8 && (!isnum(E[8]) || isnan(E[8]) || E[8] < 0 || E[8] > 1))
 						return null
 				if ("o")
 					if (E.len != 3 || !sea_crossing_bench_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
