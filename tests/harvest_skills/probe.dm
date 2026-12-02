@@ -101,6 +101,7 @@ var/hs_runtime_error = FALSE
 
 /proc/hs_butcher(path, turf/T, bonus)
 	var/mob/living/simple_animal/S = new path(T)
+	S.stock_productivity = 50 // Neutral meat yield so the trials differ only by hunting skill.
 	S.harvest_bonus = bonus
 	S.harvest_products(T, FALSE)
 	S.harvest_bonus = 0
@@ -259,3 +260,10 @@ var/hs_runtime_error = FALSE
 	sleep(10)
 	basket.afterattack(T, H, TRUE, null)
 	hs_check(second.loc == basket, "the same basket can collect again after one second")
+
+	var/turf/drop_tile = locate(10, 11, 1)
+	basket.afterattack(drop_tile, H, TRUE, null)
+	hs_check(first.loc == basket && second.loc == basket, "instant unload stays on cooldown")
+	sleep(10)
+	basket.afterattack(drop_tile, H, TRUE, null)
+	hs_check(first.loc == drop_tile && second.loc == drop_tile, "basket unloads both parsnips after one second")

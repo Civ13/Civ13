@@ -6,7 +6,7 @@
   +1% per point above 100, capped at +100% (skill 200).
 - Hunting scales butchered meat (and pig legs, chicken carcasses, animal fat).
 - Farming scales seeds and crops (single produce and stacked produce).
-- A produce basket accepts the first pickup, rejects an immediate repeat and collects again after its one-second cooldown. The deadline uses elapsed round time so midnight cannot strand the basket.
+- A produce basket accepts the first pickup, rejects an immediate repeat and collects or unloads again after its one-second cooldown. The deadline uses elapsed round time so midnight cannot strand the basket.
 - A body restored from an older save without the `hunting` stat gets it at 100.
 
 Run on Linux with the pinned compiler (`bash scripts/cloud_byond_setup.sh`):
