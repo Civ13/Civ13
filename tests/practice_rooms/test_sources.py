@@ -257,6 +257,19 @@ class PracticeRoomSourceTests(unittest.TestCase):
         self.assertNotIn('tutorial_done', board)
         self.assertNotIn('tutorial_state', board)
 
+    def test_practice_choices_use_the_shared_modern_picker(self):
+        workshop = read('code/modules/1713/practice_workshop.dm')
+        for header, user, choices, guard in (
+            ('/datum/practice_session/proc/choose_workshop(', 'body', 'exercises', 'props["workshop_selected"] != current'),
+            ('/obj/structure/practice_lesson_board/attack_hand(', 'H', 'lessons', 'readable_by(H)'),
+        ):
+            with self.subTest(header=header):
+                menu = workshop.split(header, 1)[1].split('\n/', 1)[0]
+                pick = menu.index(f'pick_option({user},')
+                self.assertIn(f'for (var/label in {choices})', menu[:pick])
+                self.assertIn(guard, menu[pick:])
+                self.assertNotIn('WWinput(', menu)
+
     def test_tutorial_fixtures_stay_out_of_public_atlas(self):
         public = read('UI/crafting-atlas.json')
         admin_only = read('code/game/mob/crafting_atlas_admin.dm')
