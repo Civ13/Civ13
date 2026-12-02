@@ -4571,6 +4571,12 @@ class HandoverTests(unittest.TestCase):
             self.write_group()
         self.group['regions'][0]['standby_port'] = 1799
 
+    def test_a_standby_still_listening_keeps_the_saves_lock_files(self):
+        self.group['regions'][0]['standby_port'] = 1799
+        group = self.write_group()
+        host = shard_group.RegionHost(shard_group.region_config(group, group['regions'][0]), self.machine)
+        self.assertEqual(host.save_owner_ports(), [host.config['port'], 1799])
+
     def test_default_standby_port_skips_the_transfer_relay_and_doorman_ports(self):
         # The live earth group: transfer ports are port + 10, so the plain default standby
         # port was the region's own transfer agent and every handover was refused.

@@ -1338,6 +1338,39 @@ class WatchdogTests(unittest.TestCase):
                          'a restart outside the watchdog window is not reported as recent')
         self.assertEqual(json.loads(self.host.watchdog_file.read_text())['restarts'], [120], 'status changes nothing')
 
+    def test_a_crashed_world_that_left_lock_files_is_started_again(self):
+        # Gaia, 2026-12-02: the world crashed with 2.sav open and every restart refused
+        # "the save still has BYOND lock files" until a person ran Unlock.
+        self.host.watch_step(None)
+        (self.repo / 'map_saves' / '2.sav.lk').write_bytes(b'')
+        self.machine.up = False
+        self.host.watch_step(None)
+        self.machine.clock += 120
+        self.host.watch_step(None)
+        self.assertEqual(len(self.starts()), 1)
+        self.assertFalse((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertNotIn('last_refusal', json.loads(self.host.watchdog_file.read_text()))
+        self.assertIn({'stale_save_locks_removed': ['2.sav.lk']}, self.logged)
+
+    def test_a_start_keeps_lock_files_a_live_process_still_holds(self):
+        (self.repo / 'map_saves' / '2.sav.lk').write_bytes(b'')
+        self.machine.up = False
+        self.host.save_owner_ports = lambda: [self.config['port'], 4999]
+        self.machine.listening = lambda port: port == 4999
+        with self.assertRaisesRegex(gaia_host.Refused, 'lock files'):
+            self.host.request('start')
+        self.assertTrue((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertFalse(self.host.lock.exists())
+        del self.machine.listening
+
+        def in_use(locks):
+            raise PermissionError('in use by another process')
+        self.host.remove_save_locks = in_use
+        with self.assertRaisesRegex(gaia_host.Refused, 'lock files that are in use'):
+            self.host.request('start')
+        self.assertTrue((self.repo / 'map_saves' / '2.sav.lk').exists())
+        self.assertEqual(self.starts(), [])
+
     def test_history_keeps_actions_outcomes_and_service_decisions(self):
         host = gaia_host.Host(self.config, self.machine, script=Path('gaia_host.py'))  # the real log
         host.via = 'service'
