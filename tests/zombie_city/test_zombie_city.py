@@ -107,6 +107,22 @@ class SourceTest(unittest.TestCase):
             self.assertIn(marker, GENERATOR.read_text(encoding="utf-8"))
 
 
+class HordeProbeTest(unittest.TestCase):
+    def test_summary_requires_clean_exit_and_preserves_probe_failure(self):
+        import horde_probe
+        checks = [{"check": name, "passed": True} for name in horde_probe.REQUIRED_CHECKS]
+        receipt = {"passed": True, "checks": checks}
+        self.assertTrue(horde_probe.summarize(receipt, {}, 0, 1, ROOT)["passed"])
+        failed = horde_probe.summarize(receipt, {}, 23, 1, ROOT)
+        self.assertFalse(failed["passed"])
+        self.assertEqual(failed["daemon_exit"], 23)
+        self.assertEqual(failed["failure"], "DreamDaemon exited with status 23")
+        receipt.update(passed=False, failure="no bite", failed_phase="pursuit")
+        failed = horde_probe.summarize(receipt, {}, 23, 1, ROOT)
+        self.assertEqual(failed["failure"], "no bite")
+        self.assertEqual(failed["failed_phase"], "pursuit")
+
+
 class CheckerTest(unittest.TestCase):
     GRID = [
         "###########",
