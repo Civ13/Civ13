@@ -297,6 +297,16 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		stopmovementloop()
 		return FALSE
 
+// The stall says what is too heavy, so a builder knows to fit a bigger
+// engine (its examine text shows its pulling power) or lighten the load.
+/// Returns why an engine pulling power cannot move weight on this vehicle, or null.
+/obj/structure/vehicleparts/axis/proc/engine_load_refusal(weight, power)
+	if (weight > power)
+		return "\The [engine] struggles and stalls: the vehicle weighs [round(weight)], more than the [round(power)] its engine can pull. Fit a bigger engine or lighten the load."
+	if (weight > maxpower)
+		return "\The [engine] struggles and stalls: the vehicle weighs [round(weight)], more than the [round(maxpower)] its frame can carry. Lighten the load."
+	return null
+
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)
@@ -305,8 +315,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		engine.on = FALSE
 		return FALSE
 	var/weight = get_weight()
-	if (weight > engine.maxpower*2 || weight > maxpower)
-		visible_message(SPAN_WARNING("\The [engine] struggles and stalls!"))
+	var/overload = engine_load_refusal(weight, engine.maxpower*2)
+	if (overload)
+		visible_message(SPAN_WARNING(overload))
 		return FALSE
 	else
 		if (engine && engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.total_volume <= 0)

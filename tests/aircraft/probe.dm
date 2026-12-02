@@ -813,6 +813,7 @@ var/aircraft_runtime_error = FALSE
 #include "taxi.dm"
 #include "weight.dm"
 #include "assembly.dm"
+#include "engine_start.dm"
 #include "crossing.dm"
 #include "building_impact.dm"
 #include "huey_cases.dm"
@@ -828,6 +829,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_taxi_checks()
 		aircraft_weight_checks()
 		aircraft_assembly_checks()
+		aircraft_engine_start_checks()
 		huey_checks()
 		aircraft_r4_checks()
 		aircraft_ils_checks()
