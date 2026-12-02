@@ -200,9 +200,9 @@ var/global/list/taboo_stances = null
 	taboo_threshold_accepted(path, tier)
 	return TRUE
 
-// Hook for other systems (the clergy plan's sanctity); does nothing here.
+// Hook for other systems: accepting a threshold ends sanctity (faith_sanctity.dm).
 /mob/living/human/proc/taboo_threshold_accepted(path, tier)
-	return
+	faith_sanct_lose()
 
 // A line in the first sealed journal the walker carries, if any.
 /mob/living/human/proc/taboo_journal(title, note)

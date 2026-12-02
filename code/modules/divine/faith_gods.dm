@@ -44,6 +44,9 @@ var/global/list/faith_god_rules_cache = null
 	var/list/conduct = god_conduct_catalogue() // god_might.dm: followers' own conduct
 	for (var/id in conduct)
 		.[id] = conduct[id]
+	var/list/sanctity = faith_sanct_catalogue() // faith_sanctity.dm: sanctity and redemption
+	for (var/id in sanctity)
+		.[id] = sanctity[id]
 
 /proc/faith_god_rule_text(id, list/values)
 	var/list/rule = faith_god_catalogue()[id]
@@ -134,6 +137,7 @@ var/global/list/faith_god_rules_cache = null
 		if (missing.len)
 			clean["missing"] = missing
 	faith_clean_temples(F, clean) // faith_temples.dm
+	faith_clean_sanctity(F, clean) // faith_sanctity.dm
 
 // ---- Checking a faith ----------------------------------------------------------
 
@@ -173,6 +177,9 @@ var/global/list/faith_god_rules_cache = null
 						break
 			if ("tradition_titles")
 				if (islist(F["titles"]) && F["titles"].len)
+					. += faith_god_rule_text(id, values)
+			if ("sanctified_clergy")
+				if (!faith_clergy_all_sanctified(F))
 					. += faith_god_rule_text(id, values)
 
 // The head follows the god, as far as this world can tell: their character
@@ -368,7 +375,7 @@ var/global/list/faith_god_rules_cache = null
 // ---- Divine Patron pages ----------------------------------------------------------
 
 /client/proc/faith_god_menu(claim)
-	var/list/options = list("Faiths", "Set requirements", "Take up a faith", "Let a faith go", "Rank policy")
+	var/list/options = list("Faiths", "Set requirements", "Take up a faith", "Let a faith go", "Rank policy", "Consecrations and petitions")
 	var/pick = player_input(src, "Faiths that worship [divine_label_for(claim)].", "Faiths", null, "anything", options, TRUE)
 	if (!pick || divine_claim_of(src) != claim)
 		return
@@ -391,6 +398,8 @@ var/global/list/faith_god_rules_cache = null
 				log_admin("[key_name(src)] as [claim] let the faith [name] go.")
 		if ("Rank policy")
 			faith_god_edit_rank_policy(claim)
+		if ("Consecrations and petitions")
+			faith_god_asks(claim) // faith_sanctity.dm
 
 /client/proc/faith_god_page(claim)
 	var/list/lines = list("<b>Faiths of [divine_label_for(claim)]</b>")

@@ -77,6 +77,8 @@
 	attendees += src
 	for (var/mob/living/human/M in attendees)
 		M.faith_uplift()
+		M.faith_sanct_note_worship() // faith_sanctity.dm
+		M.faith_penance_worship(attendees.len)
 	log_game("[key_name(src)] held a worship session of [religion] at [A.x],[A.y],[A.z] with [attendees.len - 1] attendee\s (weight [weight]).")
 	faith_god_worship(A, attendees, weight) // faith_altars.dm
 	return TRUE

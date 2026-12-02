@@ -86,6 +86,7 @@
 	var/obj/R = faith_temple_here(name)
 	if (!R || R == except)
 		return 0
+	amount *= faith_stain_feed_mult(name) // faith_sanctity.dm
 	. = ward_refill(R, round(amount, 1), source)
 	if (.)
 		log_game("The temple of [name] ([R.magic_repo_id]) took [.] charge from [source].")

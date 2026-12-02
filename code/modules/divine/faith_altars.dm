@@ -72,7 +72,8 @@
 			continue
 		var/amount = FAITH_WORSHIP_FEED * (M.faith_rank_now() == "novice" ? 2 : 1) * percent / 100
 		. += ward_refill(target, round(magic_era_power(amount), 1), "worship", M)
-	. += faith_temple_worship(A, weight) // faith_temples.dm
+	if (faith_sanctified()) // faith_sanctity.dm: only a sanctified leader's worship feeds the temple
+		. += faith_temple_worship(A, weight) // faith_temples.dm
 	if (.)
 		log_game("Worship of [A.religion] at [A.x],[A.y],[A.z] fed [.] charge to repositories of [god].")
 
