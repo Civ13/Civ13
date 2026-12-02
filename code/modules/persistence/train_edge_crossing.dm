@@ -714,35 +714,108 @@ var/global/list/train_edge_railhead_rims_cache = null
 	else if (islist(P["train"]))
 		to_chat(H, SPAN_WARNING("There was no line to bring the train in on. What it carried is here."))
 
-// A departure replayed after a reload: the save still holds the train that left.
+// These IDs identify source objects within a checkpoint. A newly rebuilt
+// train receives its own IDs, so an older departure cannot claim its return.
+/obj/var/train_edge_source_id = null
+
+/proc/train_edge_source_id_valid(id)
+	return istext(id) && length(id) == 37 && copytext(id, 1, 6) == "edge-" && train_edge_trip_ok(copytext(id, 6))
+
+/obj/proc/ensure_train_edge_source_id()
+	if (!train_edge_source_id)
+		train_edge_source_id = "edge-[md5("[world.realtime]-[rand(1, 1000000000)]-\ref[src]")]"
+	return train_edge_source_id
+
+// The checkpoint can precede the first capture. Tag the actual save entry,
+// including an item exported before its car or on a wide car's side deck.
+/obj/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
+	if (!train_edge_source_id)
+		var/atom/where = loc
+		if (istype(where, /obj/structure/closet/crate) && istype(src, /obj/item))
+			where = where.loc
+		if (istype(src, /obj/structure/trains))
+			ensure_train_edge_source_id()
+		else if (isturf(where) && ((locate(/obj/structure/trains) in where) || (locate(/obj/structure/train_part/deck) in where)))
+			if (istype(src, /obj/item) || type == /obj/structure/closet/crate || train_transfer_fitting_path("[type]"))
+				ensure_train_edge_source_id()
+	return ..()
+
+// The checkpoint may place the original elsewhere or couple a different car.
+// Prove the identity and order of the whole consist before retiring any part.
+/proc/train_edge_checkpoint_cars(list/segments)
+	var/list/wanted = list()
+	for (var/list/S in segments)
+		if (!train_edge_source_id_valid(S["id"]))
+			return null
+		wanted[S["id"]] = TRUE
+	var/list/found = list()
+	for (var/obj/structure/trains/car in world)
+		var/id = car.train_edge_source_id
+		if (!id || !wanted[id] || QDELETED(car))
+			continue
+		if (found[id])
+			return null
+		found[id] = car
+	var/list/cars = list()
+	var/obj/structure/trains/previous = null
+	for (var/list/S in segments)
+		var/obj/structure/trains/car = found[S["id"]]
+		if (!car || !isturf(car.loc) || car.type != train_transfer_path(S["type"]))
+			return null
+		if (previous ? previous.connected != car : car.lead_car())
+			return null
+		cars += car
+		previous = car
+	return previous.connected ? null : cars
+
+// Match only the recorded roots. Ambiguous IDs and checkpoint-only cargo
+// stay on their tile. Crate contents are checked before the crate leaves.
+/proc/train_edge_checkpoint_loads(list/cars, list/entities)
+	if (!length(entities))
+		return list()
+	var/list/entries = list()
+	for (var/list/E in entities)
+		entries[E["id"]] = E
+	var/list/matches = list()
+	for (var/turf/T in train_consist_tiles(cars))
+		for (var/obj/O in T)
+			var/id = O.train_edge_source_id
+			if (id && entries[id] && train_platform_carries(O))
+				matches[id] = matches[id] ? TRUE : O
+	var/list/loads = list()
+	for (var/id in matches)
+		var/obj/O = matches[id]
+		if (!istype(O))
+			continue
+		var/list/E = entries[id]
+		if (E["kind"] == "crate")
+			train_edge_preserve_crate_extras(O, E["payload"]["items"])
+		loads += O
+	return loads
+
+/proc/train_edge_preserve_crate_extras(obj/structure/closet/crate/O, list/items)
+	var/list/expected = list()
+	for (var/list/item in items)
+		if (item["edge_source_id"])
+			expected[item["edge_source_id"]] = TRUE
+	var/list/counts = list()
+	for (var/obj/item/I in O)
+		if (I.train_edge_source_id)
+			counts[I.train_edge_source_id] = (counts[I.train_edge_source_id] || 0) + 1
+	for (var/atom/movable/A in O.contents.Copy())
+		var/obj/item/I = A
+		if (!istype(I) || !I.train_edge_source_id || !expected[I.train_edge_source_id] || counts[I.train_edge_source_id] != 1)
+			A.forceMove(O.loc)
+
 /proc/train_edge_replayed(mob/living/human/H, list/P)
 	if (!istype(H) || !islist(P) || !train_edge_record_ok(P["train"]))
 		return
-	var/list/R = P["train"]
-	var/list/M = R["manifest"]
-	var/list/first = R["from"][1]
-	var/turf/T = locate(first[1], first[2], first[3])
-	var/list/segment = M["segments"][1]
-	var/path = train_transfer_path(segment["type"])
-	var/obj/structure/trains/head = null
-	for (var/obj/structure/trains/car in T)
-		if (car.type == path)
-			head = car
-			break
-	if (!head)
+	var/list/M = P["train"]["manifest"]
+	var/list/cars = train_edge_checkpoint_cars(M["segments"])
+	if (!cars)
+		log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; the recorded consist could not be identified.")
 		return
-	var/list/cars = train_consist_list(head)
-	if (cars.len != length(M["segments"]))
-		return
-	for (var/turf/D in train_consist_tiles(cars))
-		for (var/atom/movable/A in D)
-			if (!ismob(A) && !(A in cars) && train_platform_carries(A))
-				for (var/atom/movable/inside in A)
-					if (!ismob(inside))
-						qdel(inside)
-				qdel(A)
-	for (var/obj/structure/trains/car in cars)
-		qdel(car)
+	train_edge_strip(list("cars" = cars, "loads" = train_edge_checkpoint_loads(cars, M["entities"])))
 	log_game("Train edge: replayed a train's departure (trip [P["rail_trip"]]); it leaves again.")
 
 #undef TRAIN_EDGE_ASK_COOLDOWN
