@@ -20,6 +20,8 @@ ADAPTERS = """/proc/get_turf(atom/A)
 /datum/fixture_tdm_battle/proc/before_reboot()
 	return
 var/datum/fixture_tdm_battle/tdm_battle = null
+/proc/travel_hold_input(mob/M)
+	return FALSE
 """
 
 
@@ -64,7 +66,7 @@ def prepare(root, output, control=None):
     # freezing (no clients are on any level here), staged-build handover (not a
     # handover restart) and TDM battle worlds (not one).
     (output / 'adapters.dm').write_text(ADAPTERS, encoding='utf-8', newline='\n')
-    (output / 'probe.dme').write_text(macro[0] + '\n#define SPAN_DANGER(text) text\n#include "probe.dm"\n#include "adapters.dm"\n#include "metadata.dm"\n#define fdel(path) restart_delete_adapter(path)\n#include "transaction.dm"\n#define sleep(delay) restart_sleep_adapter(delay)\n#include "reboot.dm"\n', encoding='utf-8')
+    (output / 'probe.dme').write_text(macro[0] + '\n#define SPAN_DANGER(text) text\n#define SPAN_NOTICE(text) text\n#include "probe.dm"\n#include "adapters.dm"\n#include "metadata.dm"\n#define fdel(path) restart_delete_adapter(path)\n#include "transaction.dm"\n#define sleep(delay) restart_sleep_adapter(delay)\n#include "reboot.dm"\n', encoding='utf-8')
     return {'negative_control': control, 'production_hashes': {
         name: hashlib.sha256((root / name).read_bytes()).hexdigest()
         for name in (relative, 'code/world.dm', 'code/_macros.dm', 'code/modules/persistence/loading.dm')},

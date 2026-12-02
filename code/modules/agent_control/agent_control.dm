@@ -235,6 +235,9 @@ var/global/list/agent_characters = list()
 	if (!A.has_scope(spec["scope"]))
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
+	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
+	if (!(spec["scope"] in list("observe", "vars_read")))
+		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
 	req["_request_id"] = request_id
