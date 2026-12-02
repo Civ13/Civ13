@@ -90,6 +90,7 @@ var/hd_runtime_error = FALSE
 	hd_check(H.get_active_hand() == sidearm && !Hip.holstered, "H is blocked while stunned")
 	H.stunned = 0
 	H.unEquip(B)
+	sidearm.slot_flags &= ~SLOT_SHOULDER
 	hd_check(!H.try_worn_holster() && !Hip.holstered && H.get_active_hand() == sidearm, "H ignores an unequipped belt")
 
 	H.drop_from_inventory(sidearm)
@@ -117,6 +118,7 @@ var/hd_runtime_error = FALSE
 	H.lying = TRUE
 	hd_check(!H.try_worn_holster() && H.shoulder == slung && slung.loc == H && !H.get_active_hand(), "a failed shoulder draw keeps the item slung")
 	H.lying = FALSE
+	sidearm.slot_flags |= SLOT_SHOULDER
 	H.put_in_active_hand(sidearm)
 	hd_check(!H.try_worn_holster() && H.shoulder == slung && H.get_active_hand() == sidearm, "H does not replace an occupied shoulder slot")
 	H.drop_from_inventory(sidearm)
