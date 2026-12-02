@@ -85,7 +85,9 @@ sewage, or industrial pollution:
 | Runoff drain | Shovel and 2 stone | Diverts ankle-deep runoff to lower, dry ground. Build while standing on a clear lower tile to the north, south, east, or west. A blocked or submerged outlet stops protecting the shaft. |
 
 The same tool removes an improvement through **Improve Well** without
-materials. Replacing a dug well's lining retains its improvements. No
+materials. The Improve Well window shows what each improvement does and
+whether it is fitted, and greys out a row with the reason when the tool,
+materials or standing tile are wrong. Replacing a dug well's lining retains its improvements. No
 combination of these upgrades stops a waist-deep flood.
 
 ## Fittings

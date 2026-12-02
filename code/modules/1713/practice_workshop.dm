@@ -476,6 +476,74 @@
 		"Pencil" = /obj/item/weapon/pen/pencil,
 	)
 
+// What each stocked kind is for in the practice exercises, shown in the stores list.
+/// Returns the usage note for the stock item named label.
+/proc/practice_stores_note(label)
+	switch (label)
+		if ("Wood")
+			return "Logs for timber frames, piles and rough building. Saw them into planks."
+		if ("Wood planks")
+			return "The main material for hulls, decks, floors, walls and furniture."
+		if ("Stone")
+			return "Rough stone for foundations, well rims and simple walls."
+		if ("Stone bricks")
+			return "Dressed stone for strong walls, piers and aqueduct channels."
+		if ("Sandstone")
+			return "A soft building stone for walls and carving."
+		if ("Marble")
+			return "A fine stone for floors, columns and carving."
+		if ("Clay")
+			return "Soft clay for bricks, tiles and lining."
+		if ("Concrete")
+			return "Poured floors, walls and heavy foundations."
+		if ("Glass")
+			return "Panes for windows, canopies and instruments."
+		if ("Iron")
+			return "Plates, fittings and frames for early machines and vehicles."
+		if ("Steel")
+			return "Strong plate for vehicle bodies, hulls and rails."
+		if ("Copper")
+			return "Pipes, wiring and small fittings."
+		if ("Bronze")
+			return "Bells, bearings and cast fittings."
+		if ("Aluminium")
+			return "Light plate for aircraft and airship frames."
+		if ("Cloth")
+			return "Sails, envelopes and coverings."
+		if ("Leather")
+			return "Seats, straps and seals."
+		if ("Rope")
+			return "Rigging, lashings and bell pulls."
+		if ("Straw")
+			return "Thatch and bedding."
+		if ("Rail sleepers")
+			return "The ties laid under a railway track."
+		if ("Rail lengths")
+			return "The rails laid on top of sleepers."
+		if ("Shovel")
+			return "Digs earth, trenches and foundations."
+		if ("Pickaxe")
+			return "Breaks rock and digs hard ground."
+		if ("Hammer")
+			return "Builds and fastens most structures."
+		if ("Saw")
+			return "Cuts logs into planks."
+		if ("Chisel")
+			return "Carves and dresses stone."
+		if ("Wrench")
+			return "Fixes machines in place and takes them apart."
+		if ("Knife")
+			return "Cuts, trims and carves small work."
+		if ("Torch")
+			return "A simple light to work by."
+		if ("Lantern")
+			return "A steadier light that can be set down."
+		if ("Blank design sheet")
+			return "Use it in hand and choose a Draw option to plan a vehicle, ship or building."
+		if ("Pencil")
+			return "Writes on paper and design sheets."
+	return null
+
 /// Returns TRUE when H owns this practice room and stands next to the stores.
 /obj/structure/practice_stores/proc/usable_by(mob/living/human/practice/H)
 	return istype(H) && H.practice && H.practice.owns_room(H) && H.practice.owns_room(src) && Adjacent(H)
@@ -505,10 +573,11 @@
 		return
 	var/client/connection = H.client
 	var/list/stock = practice_stores_stock()
-	var/list/labels = list()
+	var/list/rows = list()
 	for (var/label in stock)
-		labels += label
-	var/choice = WWinput(H, "Take what from the stores? It is put at your feet, a full stack at a time, and there is always more.", name, "Cancel", labels + list("Cancel"))
+		var/obj/item/stack/stack_path = stock[label]
+		rows += list(picker_option(label, practice_stores_note(label), stock[label], ispath(stack_path, /obj/item/stack) ? list("Full stack of [initial(stack_path.max_amount)]") : list("One at a time")))
+	var/choice = pick_option(H, "Take what from the stores? It is put at your feet, a full stack at a time, and there is always more.", name, rows)
 	if (!stock[choice] || !connection || H.client != connection || connection.mob != H)
 		return
 	var/obj/item/made = hand_out(H, choice)

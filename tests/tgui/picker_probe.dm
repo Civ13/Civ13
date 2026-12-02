@@ -162,6 +162,61 @@ var/picker_runtime_error = FALSE
 	picker_check(length(dye_rows[1]["swatches"]) == 1 && dye_rows[1]["swatches"][1] == "#a8342c", "the snapshot sends only valid swatches, lower case")
 	qdel(dyes)
 
+	// Gardens: every hedge shape and bloom is drawn from sprites that exist.
+	var/garden_drawn = TRUE
+	var/list/topiary_states = icon_states('icons/obj/topiary.dmi')
+	for (var/shape_key in topiary_shape_table())
+		if (!("topiary_[shape_key]" in topiary_states) || !length(topiary_shape_desc(shape_key)))
+			garden_drawn = FALSE
+			world.log << "hedge shape without a picture or description: [shape_key]"
+	for (var/state in list("flowerbed_soil", "flowerbed_leaves", "flowerbed_bloom"))
+		if (!(state in topiary_states))
+			garden_drawn = FALSE
+	for (var/species in flower_bed_species())
+		for (var/colour in flower_bed_species()[species][2])
+			if (!picker_swatch_valid(flower_bed_species()[species][2][colour]))
+				garden_drawn = FALSE
+				world.log << "bloom colour the picker cannot tint: [species] [colour]"
+	picker_check(garden_drawn, "every hedge shape and bloom colour can be drawn")
+	// Fabricator: one row per recipe, with the product's picture.
+	var/obj/structure/factory_fabricator/computerized/fab = new(locate(5, 5, 1))
+	var/fab_rows = 0
+	var/fab_drawn = 0
+	var/list/fab_names = list()
+	for (var/recipe_name in factory_get_recipes())
+		var/list/row = fab.fab_recipe_row(H, factory_get_recipes()[recipe_name])
+		fab_rows++
+		fab_names |= row["name"]
+		var/atom/prototype = row["icon"]
+		if (ispath(prototype, /atom) && (initial(prototype.icon_state) in icon_states(initial(prototype.icon))))
+			fab_drawn++
+		else
+			world.log << "fabricator row without a picture: [recipe_name]"
+	picker_check(fab_rows > 30 && fab_names.len == fab_rows && fab_drawn >= fab_rows * 0.9, "fabricator rows are unique and have pictures ([fab_drawn] of [fab_rows])")
+	var/list/fab_row = fab.fab_recipe_row(H, factory_get_recipes()[factory_get_recipes()[1]])
+	picker_check(length(fab_row["details"]) == 3 && findtext(fab_row["details"][2], " s a cycle") && findtext(fab_row["desc"], "Takes ") && isnull(fab_row["disabled"]), "a fabricator row gives yield, cycle time, group and inputs")
+	// Well improvements say what is fitted and why one cannot be worked on.
+	var/obj/structure/sink/well/well = new(locate(6, 6, 1))
+	H.loc = locate(6, 5, 1)
+	var/list/rim_row = well.well_improvement_row(H, "Build Raised Rim", "rim")
+	picker_check(rim_row["disabled"] == "Hold a hammer in one hand." && ("Not fitted" in rim_row["details"]) && ("3 stone" in rim_row["details"]), "an unfitted rim row shows its cost and the missing tool")
+	well.well_cover = TRUE
+	var/list/cover_row = well.well_improvement_row(H, "Remove Cover", "cover")
+	picker_check(("Fitted" in cover_row["details"]) && ("No materials" in cover_row["details"]), "a fitted cover row says so and costs nothing to remove")
+	for (var/picture in list(rim_row["icon"], cover_row["icon"], well.well_improvement_row(H, "Dig Runoff Drain", "drain")["icon"]))
+		var/atom/prototype = picture
+		picker_check(initial(prototype.icon_state) in icon_states(initial(prototype.icon)), "well row picture exists: [picture]")
+	// Tutorial stores: every stocked kind has a picture and a description.
+	var/stores_drawn = 0
+	var/list/stock = practice_stores_stock()
+	for (var/label in stock)
+		var/atom/prototype = stock[label]
+		if ((initial(prototype.icon_state) in icon_states(initial(prototype.icon))) && length(practice_stores_note(label)))
+			stores_drawn++
+		else
+			world.log << "stores row without a picture or usage note: [label]"
+	picker_check(stores_drawn == stock.len, "every tutorial stores row has a picture and a usage note ([stores_drawn] of [stock.len])")
+
 	// The window's answers.
 	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
 	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)
