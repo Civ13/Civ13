@@ -377,7 +377,7 @@ var/global/list/region_travel_carry_types = list(
 		if((field in P) && !name_history_valid(P[field])) return null
 	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
 	var/owner = P["owner"]
-	if(!persistence_owner_valid(owner) || length(owner) > 32) return null
+	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
 	if(!(P["gender"] in list(MALE, FEMALE, PLURAL, NEUTER))) return null
 	if(!isnum(P["age"]) || P["age"] < 1 || P["age"] > 200) return null
