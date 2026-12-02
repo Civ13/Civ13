@@ -93,13 +93,29 @@ killing with a heavier death cost, and a taboo act.
   record keeps `kept = 0`. Unlike a plain suicide, it also writes
   `"offered" = 1` so other systems can tell the two apart.
 - Revival is refused for an offered body (CPR, defibrillator, revival kits,
-  shrines and magic). The clergy plan's burial PR adds one shared check,
-  `/mob/living/human/proc/body_unrevivable()`, for desecrated bodies; this
-  plan adds `offered_to_god` to it rather than a second check in every revival
-  path. Staff can still revive.
-- The clergy plan's burial record is never written for an offered death, so a
-  burial restores nothing. Burying an offered body is still a rite that feeds
-  the temple, and an honoured funeral is how a faith marks a martyr.
+  shrines and magic). Staff can still revive.
+- **Revival and burial are separate checks** (Val, 2026-12-02). The burying
+  code (`death_burial.dm`) uses one check, `body_unrevivable()`, both for
+  every revival path and for `burial_refuses()` on graves. If the offering
+  added its flag to that check, an offered character could not even be put in
+  a coffin. So PR 1 splits it:
+  - `body_unrevivable()` (revival only): `body_desecrated || offered_to_god`.
+    Every revival path keeps calling it.
+  - `body_unburiable()` (burial only): `body_desecrated`. `burial_refuses()`
+    calls this instead. An offered body goes into a coffin and a grave like
+    any other.
+- **The memorial is its own record.** An offered death writes no death legacy
+  knowledge (`kept = 0`), so there is nothing for a burial to restore, and
+  the burial code never marks one. Instead the rite writes a memorial record on
+  the body (`offering_memorial`: name, faith, faction, time, account hash) and
+  in the shared `offering` record. When the body is buried, the usual burial
+  levels (plain burial, burial with rites, full funeral) mark the memorial
+  record, never the death legacy record. The level counts the funeral as a rite
+  of the faith (feeding the temple and the mourners' faith points as any
+  member's funeral does), puts the offered character's name and faith on the
+  grave's examine text, and is shown to the god as "a martyr was honoured".
+  It never restores knowledge, never shortens anything on the next character,
+  and never permits revival. Each memorial is marked once, like a burial.
 - The death weakness (`DEATH_WEAKNESS_SECONDS`) is skipped for the next
   character: a chosen reset should not also be punished (decision 6).
 - Per-character taboo titles, Stain and divine knowledge die with the
@@ -209,8 +225,9 @@ unchanged.
 
 ## Data, travel and globals
 
-- **Per character:** `offered_to_god` (tmp, set at the rite's end, read by
-  death and revival). `inheritors_insight_until` (saved, travels in the faith
+- **Per character:** `offered_to_god` (saved, like `body_desecrated`, so a
+  body kept through a save still refuses revival; set at the rite's end) and
+  `offering_memorial` (saved on the body, the memorial record above). `inheritors_insight_until` (saved, travels in the faith
   block, cleaned like the other faith fields).
 - **Per account:** shared player records kinds `offering` (rank, at, land) and
   `offering_heir` (named-at), ids from md5 of kind and ckey like accolades, so
@@ -231,10 +248,10 @@ unchanged.
 
 1. **Rite core.** Lead an offering, consent alerts, vigil, eligibility gates,
    `offered_to_god`, death legacy skip with `"offered"`, weakness skip, staff
-   log and kill switch, balance JSON. Revival refusal lands here too: if the
-   clergy plan's burial PR has not yet added `body_unrevivable()`, this PR
-   adds it (checking `offered_to_god`) in every revival path, and the clergy
-   PR adds its desecration flag to the same proc. Each offering is written to
+   log and kill switch, balance JSON. Revival refusal lands here too: the PR
+   splits `death_burial.dm`'s single check into `body_unrevivable()` (revival,
+   desecrated or offered) and `body_unburiable()` (burial, desecrated only),
+   so an offered body can still be buried. Each offering is written to
    the shared player records (`offering` kind) at the rite's end, so ranks are
    never lost. The rite ships with `enabled` off in the balance JSON and is
    switched on only once PR 2 is merged, so no one makes an irreversible
@@ -252,8 +269,9 @@ unchanged.
    taboo act through `taboo_record_act()`, faith stance, court sentence
    carried out as an offering. After the taboo plan's act PR and the law plan
    hooks.
-6. **Burial tie.** The clergy plan's burial record skips offered deaths (done
-   in whichever of this PR or clergy PR 13 lands second).
+6. **Memorial funerals.** Burial levels mark the offering's memorial record
+   instead of a death legacy record: rite feed and faith points, the grave's
+   examine line, "a martyr was honoured" for the god. No knowledge returns.
 
 Every PR: native probe for the rite's death path and travel, offline tests for
 the record cleaners and gates, compile, preflight.
