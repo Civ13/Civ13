@@ -845,11 +845,12 @@ def write_record(path, **values):
 
 def detach(argv, cwd, log):
     """Start a process that outlives this one, with its output in log (or discarded)."""
-    flags = gaia_host.DETACH_FLAGS  # a hidden console, so its own children open no window
     out = open(log, 'ab') if log else subprocess.DEVNULL
     try:
-        return subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                                creationflags=flags, start_new_session=os.name != 'nt', close_fds=True).pid
+        # A hidden console (its own children open no window), outside the starter's job.
+        return gaia_host.popen_detached(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
+                                        stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
+                                        start_new_session=os.name != 'nt', close_fds=True).pid
     finally:
         if log:
             out.close()

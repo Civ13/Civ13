@@ -73,6 +73,28 @@ NO_WINDOW = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
 # none (DETACHED_PROCESS): a console program they start, such as the cmd.exe behind DM's shell(),
 # then shares that hidden console instead of opening a window that takes focus.
 DETACH_FLAGS = NO_WINDOW | 0x00000200 if os.name == 'nt' else 0  # | CREATE_NEW_PROCESS_GROUP
+# Gaia, 2026-12-01 19:15 ET: the Claude desktop app updated itself and Windows ended every
+# process in its job. A handover run from a session inside that app had started Gaia's world,
+# and a Windows child stays in its starter's job even after the starter exits, so DreamDaemon
+# went down with the app (no crash report, no log line). Long-lived children leave the
+# starter's job where it allows that.
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+ERROR_ACCESS_DENIED = 5
+
+
+def popen_detached(argv, **options):
+    """subprocess.Popen for a process that must outlive its starter (DETACH_FLAGS).
+
+    On Windows it is started outside the starter's job; a job that forbids that refuses
+    with access denied, and the process is then started inside it as before."""
+    flags = options.pop('creationflags', DETACH_FLAGS)
+    if os.name == 'nt':
+        try:
+            return subprocess.Popen(argv, creationflags=flags | CREATE_BREAKAWAY_FROM_JOB, **options)
+        except OSError as error:
+            if getattr(error, 'winerror', None) != ERROR_ACCESS_DENIED:
+                raise
+    return subprocess.Popen(argv, creationflags=flags, **options)
 
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
            'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover')
@@ -373,9 +395,8 @@ class Platform:
                          creationflags=0x00000200 if os.name == 'nt' else 0)  # CREATE_NEW_PROCESS_GROUP
 
     def detach(self, argv):
-        flags = DETACH_FLAGS
-        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         creationflags=flags, start_new_session=os.name != 'nt', close_fds=True)
+        popen_detached(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       start_new_session=os.name != 'nt', close_fds=True)
 
     def sleep(self, seconds):
         time.sleep(seconds)
