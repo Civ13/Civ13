@@ -63,6 +63,12 @@ class SideEffectRegistrationTest(unittest.TestCase):
         self.assertNotIn(expected, old)
         self.assertNotIn(expected, mutated)
 
+    def test_cure_applies_before_symptom_strength_is_checked(self):
+        handler = self.source.split('/mob/living/human/proc/handle_medical_side_effects()', 1)[1]
+        treatment = handler.index('if (M.cure(src))\n\t\t\tside_effects -= M\n\t\t\tcontinue')
+        self.assertLess(handler.index('life_tick % 15'), treatment)
+        self.assertLess(treatment, handler.index('if (strength_percent >= 0.4)'))
+
     def test_unknown_name_does_not_register(self):
         self.assertFalse(registers(self.source, 'Nonexistent', self.names))
 
