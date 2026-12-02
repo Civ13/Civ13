@@ -3774,6 +3774,47 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'only_if_empty': '1'}])
 
+    def unplayed_live_world(self, played=0):
+        self.empty_live_world()
+        query = self.machine.query
+        def unplayed(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            if port == self.LIVE and action == 'status':
+                return dict(answer, played_since_load=played, unplayed_handover=1)
+            return answer
+        self.machine.query = unplayed
+
+    def test_unplayed_world_updates_without_saving_since_the_last_player(self):
+        # Val (2026-12-02): nobody has played since the world started, so its last save
+        # is moved as it is even though a player came after that save (before the restart).
+        group, host = self.staged()
+        self.unplayed_live_world()
+        host.write_json(host.activity_file, {'last_client': 10 ** 12})
+        self.assertFalse(host.saved_since_last_client())
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
+                         [{'only_if_empty': '1', 'skip_save_if_unplayed': '1'}])
+
+    def test_played_world_still_waits_for_its_save(self):
+        group, host = self.staged()
+        self.unplayed_live_world(played=1)
+        host.write_json(host.activity_file, {'last_client': 10 ** 12})
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        state = host.read_state()
+        self.assertEqual(state['phase'], 'failed', state)
+        self.assertNotIn('handover_save', [action for _, action, _ in self.actions])
+
+    def test_world_unplayed_needs_the_advertised_guard(self):
+        unplayed = shard_group.gaia_host.world_unplayed
+        self.assertTrue(unplayed({'played_since_load': 0, 'unplayed_handover': 1}))
+        self.assertTrue(unplayed({'played_since_load': False, 'unplayed_handover': True}))
+        self.assertFalse(unplayed({'played_since_load': 1, 'unplayed_handover': 1}))
+        self.assertFalse(unplayed({'played_since_load': 0}))  # an older world: never send the new key
+        self.assertFalse(unplayed({'unplayed_handover': 1}))
+        self.assertFalse(unplayed({'played_since_load': None, 'unplayed_handover': 1}))
+        self.assertFalse(unplayed(None))
+
     def test_automatic_handover_late_save_refusal_defers(self):
         self.check_automatic_occupancy_refusal('handover_save')
 

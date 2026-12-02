@@ -16504,6 +16504,7 @@
 ":persistence_live_contents": ["atom/movable/container", "Save admission owns this restriction, including preparation and cleanup. Imports must be free to reconstruct locations. Same-z save hooks (for example paid rack transfers) remain valid; never wait inside the serializer."],
 ":persistence_maintenance_reboot": ["", "Runs the scheduled maintenance reboot: counts down, saves the map and reboots the world."],
 ":persistence_movement_allowed": ["atom/movable/mover, atom/destination", "Returns TRUE when mover may move to destination given the state of persistent saves."],
+":persistence_note_played": ["reason", "Marks this world as played since it started, so the next update saves first."],
 ":persistence_round_active": ["", "Keep the round alive even if configuration allows restart votes or a saved round contains an old finished flag. Administrative save/restart is separate."],
 ":persistence_save_vote_block_reason": ["", "Returns why players cannot start (or complete) a save vote, or null if they can."],
 ":physical_contest_chance": ["base, ratio", "A base percent chance scaled by a contest ratio and kept in bounds."],

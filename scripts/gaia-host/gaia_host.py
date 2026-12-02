@@ -762,6 +762,17 @@ def world_saves(world):
     round is set up counts as saving, so such a world is still asked to save."""
     return world.get('persistence_mode') not in (False, 0)
 
+def world_unplayed(world):
+    """Whether a world reports that nobody has played it since it started, so its last save
+    already holds everything and an update may hand it over without saving again (Val,
+    2026-12-02; unplayed_since_load.dm). Only a world that advertises unplayed_handover
+    understands the request to skip the save. DM's json_encode writes TRUE as 1."""
+    world = world or {}
+    advertised = world.get('unplayed_handover')
+    played = world.get('played_since_load')
+    return (advertised is True or (type(advertised) is int and advertised == 1)) and \
+        (played is False or (type(played) is int and played == 0))
+
 class Host:
     def __init__(self, config, platform=None, script=None):
         self.config = config
@@ -1545,8 +1556,9 @@ class Host:
         if not world or world.get('busy') or not world.get('ready') or world.get('clients'):
             return None, 30
         now = self.platform.now()
-        if self.update_when_empty() and world_saves(world) and self.saved_since_last_client():
-            # Empty and saved: an update waiting goes in now, not after the idle wait.
+        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
+            # Empty and saved (or unplayed since it started): an update waiting goes in now,
+            # not after the idle wait.
             wait = self.update_while_empty()
             if wait is not None:
                 return (now if idle_since is None else idle_since), wait

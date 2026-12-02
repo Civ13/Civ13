@@ -2017,6 +2017,7 @@
 #include "code\modules\persistence\region_raid.dm"
 #include "code\modules\persistence\region_raid_reset.dm"
 #include "code\modules\persistence\region_relay.dm"
+#include "code\modules\persistence\unplayed_since_load.dm"
 #include "code\modules\tdm_barracks\tdm_link.dm"
 #include "code\modules\tdm_barracks\battle.dm"
 #include "code\modules\tdm_barracks\barracks.dm"

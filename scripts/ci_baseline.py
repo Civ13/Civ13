@@ -2035,6 +2035,11 @@ SUITES = {
     'barter': {'files': ('tests/barter/test_source.py',),
         'paths': ('tests/barter/',), 'shared_paths': (
             'code/modules/1713/barter.dm', 'icons/obj/barter.dmi')},
+    # Updating a world nobody has played since it started, without a new save (Val, 2026-12-02).
+    'unplayed_handover': {'files': ('tests/unplayed_handover/test_source.py',),
+        'paths': ('tests/unplayed_handover/', 'code/modules/persistence/unplayed_since_load.dm'), 'shared_paths': (
+            'civ13.dme', 'code/modules/client/client_procs.dm', 'code/modules/agent_control/agent_control.dm',
+            'code/modules/persistence/nomads_lifecycle.dm', 'code/modules/persistence/restart_transaction.dm')},
     # Aqueducts: source contracts (the native probe is tests/aqueducts/probe.dm).
     'aqueducts': {'files': ('tests/aqueducts/test_source.py',),
         'paths': ('tests/aqueducts/',), 'shared_paths': (
