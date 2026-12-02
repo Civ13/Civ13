@@ -10,9 +10,11 @@ run BYOND; the headless probe (native_probe.py) is the generation evidence.
 Run from the repository root:
     python3 -I -B -m unittest tests/zombie_city/test_zombie_city.py
 """
+import json
 from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -186,6 +188,26 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(check.upper_reachability(ground, upper)["unreachable"], {"all stairs": ["column 10 row 4"]})
         with self.assertRaises(ValueError):
             check.upper_reachability(ground, upper[:-1])
+
+    def test_upper_loot_across_open_sky_is_unreachable(self):
+        ground = ["S.."]
+        self.assertEqual(check.upper_reachability(ground, ["ffL"])["unreachable"], {})
+        self.assertEqual(check.upper_reachability(ground, ["f~L"])["unreachable"],
+                         {"all stairs": ["column 3 row 1"]})
+
+    def test_missing_upper_grid_is_reported_when_either_record_declares_it(self):
+        with TemporaryDirectory() as tmp:
+            evidence = Path(tmp)
+            (evidence / "grid.txt").write_text("ES")
+            for layout_z, run_z in ((2, 2), (2, 0), (0, 2), (0, 0)):
+                with self.subTest(layout_z=layout_z, run_z=run_z):
+                    manifest = {"upper_z": layout_z, "entries": [], "exits": [], "blocks": [], "buildings": []}
+                    run = {"seed": 1, "passed": True, "upper_z": run_z, "run_dir": tmp}
+                    (evidence / "layout.json").write_text(json.dumps(manifest))
+                    (evidence / "runs.json").write_text(json.dumps([run]))
+                    problems = check.check(evidence)["problems"]
+                    self.assertEqual("seed 1: missing grid2.txt for the upper level" in problems,
+                                     bool(layout_z or run_z))
 
     def test_ragged_grid_rejected(self):
         with self.assertRaises(ValueError):
