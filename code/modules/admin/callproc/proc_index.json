@@ -12310,7 +12310,7 @@
 "/obj/structure/vehicleparts/axis:ground_crossing_tell": ["text", "Sends text to the driver, if there is one."],
 "/obj/structure/vehicleparts/axis:ground_edge_cross": ["id, list/edge, mob/living/human/H", "Tries the crossing to region id over edge for H and tells the driver if it is refused."],
 "/obj/structure/vehicleparts/axis:ground_edge_drive_on": ["obj/structure/vehicleparts/frame/F, m_dir", "Checks whether the vehicle, moving in m_dir from frame F, is driving onto a linked region edge and starts the crossing. Returns FALSE if not."],
-"/obj/structure/vehicleparts/axis:hitch_tow": ["", "Hitches a tow line to the vehicle ahead. Returns the new tow line, or null."],
+"/obj/structure/vehicleparts/axis:hitch_tow": ["obj/structure/vehicleparts/axis/expected_tug = null", "Hitches a tow line to the vehicle ahead, requiring expected_tug if given. Returns the line or null."],
 "/obj/structure/vehicleparts/axis:hitched_cart_weight": ["", "Returns the weight of the hitched cart and its load, or 0 if none."],
 "/obj/structure/vehicleparts/axis:hitches_carts": ["", "Returns TRUE when the vehicle can hitch carts. FALSE by default."],
 "/obj/structure/vehicleparts/axis:in_cradle": ["", "Returns the deck davit cradle this vehicle currently sits in, or null."],

@@ -10,6 +10,7 @@ in the air cannot take a tow line.
 
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_tow/probe.dm 300
 
-It expects `"failures": 0`. No client connects, so the rope click, its timed
-action and the right-click verb are not exercised; the probe calls
-`hitch_tow()` and `part()` directly.
+It expects `"failures": 0`. The probe calls the rope's timed action directly
+and verifies that a replacement tug stays free and the rope remains in hand.
+It then starts a fresh action and hitches the replacement on purpose. No
+client connects. Casting off is exercised through `part()`.
