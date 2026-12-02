@@ -49,7 +49,10 @@
 
 /// Returns the current song as a sound, or null when the file is missing.
 /datum/lobby_music_player/proc/get_song()
-	var/F = file(songs[song_title])
+	var/song_path = songs[song_title]
+	if (!song_path)
+		return null
+	var/F = file(song_path)
 	if (F)
 		return sound(F)
 	else

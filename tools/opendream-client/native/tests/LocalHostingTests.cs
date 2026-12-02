@@ -31,6 +31,14 @@ static class LocalHostingTests {
         void Write(object value) => File.WriteAllText(Path.Combine(launcher, LocalHosting.FileName), JsonSerializer.Serialize(value));
 
         Require(LocalHosting.Load(launcher) is null, "hosting enabled without host.json");
+        var saveCards = HostBoard.Regions("""
+            {"ok":true,"regions":{"gaia":{"state":"awake","last_successful_save_utc":"2026-12-02 08:06","operation":{"action":"stop","phase":"failed","error":"save failed"}},"deep":{"state":"asleep","last_successful_save_utc":"2026-12-02 12:17"},"old":{"state":"stopped"},"invalid":{"state":"cold","last_successful_save_utc":"2026-13-02 08:06"}}}
+            """, null);
+        Require(saveCards.Select(card => card.LastSuccessfulSaveText).SequenceEqual(new[] {
+            "Last successful save: 2026-12-02 08:06 UTC", "Last successful save: 2026-12-02 12:17 UTC",
+            "Last successful save: Unavailable", "Last successful save: Unavailable"
+        }), "the region board shows each successful save in UTC and handles older or invalid reports");
+        Require(saveCards[0].Describe().Contains(saveCards[0].LastSuccessfulSaveText), "the save is included in the accessible region description");
         Require(LocalHosting.MobileAddress("https://192.168.1.8:8443") == "https://192.168.1.8:8443", "mobile LAN address changed");
         Require(LocalHosting.BattlePhase("rotating") == "building the next map" && LocalHosting.BattlePhase("pregame") == "forming"
             && LocalHosting.BattlePhase("odd<phase>") == "oddphase", "TDM battle phase words");
@@ -801,8 +809,8 @@ static class LocalHostingTests {
         Require(Row("sea") is { Run: RegionRun.Working, Activity: "handover: loading the standby", Players: 1, Build: RegionBuild.Built } seaRow
             && seaRow.Notes == "new build running beside it, not installed: the region started while its update was building", "handover row: " + Row("sea").Notes);
         Require(Row("lost") is { Name: "lost", Run: RegionRun.Unknown, Problem: "Status unavailable: config unreadable." }, "unknown row: " + Row("lost").Describe());
-        Require(Row("gaia").Describe() == "Gaia: running, 5 players, build update built, port 1714, epoch 1713, last start done, ready to hand over."
-            && Row("moon").Describe().StartsWith("Moon: stopped, build not checked. Update failed:"), "row sentence: " + Row("gaia").Describe());
+        Require(Row("gaia").Describe() == "Gaia: running, 5 players, build update built, Last successful save: Unavailable, port 1714, epoch 1713, last start done, ready to hand over."
+            && Row("moon").Describe().StartsWith("Moon: stopped, build not checked, Last successful save: Unavailable. Update failed:"), "row sentence: " + Row("gaia").Describe());
         Require(string.Join("; ", HostBoard.Summary(board).Select(count => count.Kind + "=" + count.Text))
             == "problem=3 problems; working=3 working; behind=5 out of date; running=1 running; asleep=2 asleep; stopped=1 stopped; unknown=1 unknown; players=6 players online",
             "board summary: " + string.Join("; ", HostBoard.Summary(board).Select(count => count.Text)));
