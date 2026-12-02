@@ -12530,6 +12530,7 @@
 "/obj/structure/voyage/shipwheel:steering_is_allowed": ["mob/living/human/H, obj/map_metadata/voyage/nmap", "Returns TRUE when H may steer the ship on map nmap, which must not be anchored or in a zone."],
 "/obj/structure/voyage/shipwheel:turn_wheel": ["mob/living/human/H", "Returns TRUE if H finishes the delay for turning the wheel."],
 "/obj/structure/voyage/voicepipe:broadcast": ["var/msg, var/mob/living/human/speaker, var/verbage = \"says\"", "Passes msg spoken by speaker to the connected voice pipe listeners, ignoring emotes."],
+"/obj/structure/wallframe:finish_doorway": ["obj/covers/wood_wall/doorway, doorway_icon, doorway_name, doorway_desc", "Finishes an open doorway and refreshes lighting after the wall's opacity changes."],
 "/obj/structure/wallframe:pay_for_build": ["obj/item/W, mob/living/human/H, cost", "Takes the payment of cost from item W held by H for building. Returns TRUE if paid."],
 "/obj/structure/warehouse_book:get_supplies": ["", "Returns a list of the supplies currently stored in the warehouse storage area."],
 "/obj/structure/water_clock:reading": ["", "Returns the text describing the time shown by the water level, or that it is dry."],
