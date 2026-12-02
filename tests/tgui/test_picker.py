@@ -1,6 +1,7 @@
 """Source contracts for the icon picker that replaces input() lists. Not DM or
 native execution; tests/tgui/picker_probe.dm runs the same code on the engine."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,6 +113,40 @@ class PickerContract(unittest.TestCase):
         rows = section(PICKER, '/proc/picker_layer_rows(', '/datum/nano_module/prompt/picker\n')
         self.assertIn('picker_image(C, list(layer[1], layer[2]), budget)', rows)
         self.assertIn('picker_swatch_valid(tint)', rows)
+
+    def test_garden_fabricator_well_and_stores_menus_use_the_picker(self):
+        garden = (ROOT / 'code/modules/1713/garden_design.dm').read_text(errors='replace')
+        self.assertIn('list(icon, "topiary_[key]")', garden)
+        # Blooms are tinted by the window from the bed's own plain sprites.
+        self.assertIn('list(icon, "flowerbed_bloom", colours[colour])', garden)
+        self.assertIn('picker_layers(bloom_picture)', garden)
+        self.assertNotIn('WWinput(', garden)
+        # One searchable list replaces the group prompt and the recipe prompt.
+        fab = (ROOT / 'code/modules/1713/factory_fabricators.dm').read_text(errors='replace')
+        self.assertNotIn('player_input(', fab)
+        self.assertNotIn('FACTORY_GROUP_THRESHOLD', fab)
+        self.assertIn('factory_recipe_group(R))', section(fab, '/proc/fab_recipe_row(', '/obj/structure/factory_fabricator/attack_hand('))
+        hand = section(fab, '/obj/structure/factory_fabricator/attack_hand(', '/obj/structure/factory_fabricator/attackby(')
+        self.assertEqual(hand.count('pick_option('), 1)
+        # The pick is still checked against tier, medium and knowledge.
+        self.assertIn('!crafting_node_allowed(H, R.node)', hand[hand.index('pick_option('):])
+        wells = (ROOT / 'code/modules/1713/dug_wells.dm').read_text(errors='replace')
+        improve = section(wells, '/obj/structure/sink/well/verb/improve_well()', '// ---- municipal well trials')
+        self.assertIn('pick_option(H, ', improve)
+        for kind in ('rim', 'cover', 'drain'):
+            self.assertIn(f'_option, "{kind}")', improve)
+        # The row's reason is advice: the tool, material and outlet checks still run on the pick.
+        after = improve[improve.index('pick_option(H, '):]
+        self.assertIn('Hold the required tool and, for building, enough of the specified materials.', after)
+        self.assertIn('!well_runoff_outlet(outlet_dir)', after)
+        stores = (ROOT / 'code/modules/1713/practice_workshop.dm').read_text(errors='replace')
+        self.assertIn('picker_option(label, practice_stores_note(label), stock[label], ', stores)
+        stock = section(stores, '/proc/practice_stores_stock()', '/proc/practice_stores_note(')
+        note = section(stores, '/proc/practice_stores_note(', '/obj/structure/practice_stores/proc/usable_by(')
+        labels = re.findall(r'^\t\t"([^"]+)" = /obj', stock, re.M)
+        self.assertGreater(len(labels), 25)
+        for label in labels:
+            self.assertIn(f'if ("{label}")', note)
 
 if __name__ == '__main__':
     unittest.main()
