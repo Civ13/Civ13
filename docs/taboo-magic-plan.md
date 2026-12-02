@@ -414,7 +414,12 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    Return lets the walker set aside one deed title at Look inward.
 9. **Law tie-ins.** Seal sentence and Breaking a sworn deed (Refuse the end
    already yields to a death mark, and False allegiance already skips goods
-   bans). After the law plan's
+   bans). Built in `code/modules/divine/taboo_law.dm`: Seal is a warded
+   sentence bane (never a nation's effect) that shuts taboo powers and
+   passives while the convict stands in the court's reach; a sworn deed is
+   broken when a court orders distraint on the walker's unpaid judgment, or
+   when they leave every land of a court whose custody sentence they are
+   serving, unrestrained. After the law plan's
    sentence, death-mark and border PRs merge.
 
 Later phase, unscheduled: magic users detecting another character's taboo

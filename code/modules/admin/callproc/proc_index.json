@@ -13535,6 +13535,7 @@
 ":beachable_ground": ["turf/T", "Returns TRUE when turf T is open dry floor a landing craft can beach on."],
 ":beacon_dark_out": ["", "Returns TRUE when the time of day is dark enough for beacons to show."],
 ":beacon_on_water": ["mob/living/human/H", "Returns TRUE when human H stands on water."],
+":bee_colony_strength_after_forage": ["strength, forage_fraction", "Returns the strength of a managed colony after one active forage tick."],
 ":bee_colony_strength_near": ["turf/T", "Returns the strength of the strongest occupied bee colony within pollination range of T."],
 ":bee_swarm_home_near": ["atom/A", "Returns an empty hive within one tile of A for a swarm to settle in, or null."],
 ":belt_power_near": ["atom/A, reach = 1", "Returns the belt power available from machines within reach of atom A."],

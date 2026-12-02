@@ -341,6 +341,7 @@
 					count++
 			if (!count)
 				return "found liable, but owes [creditor_name] no unpaid judgment to distrain for"
+			taboo_on_sworn_broken(justice_character_of(C["account"]), "default:[court]:[case_id]") // taboo_law.dm
 			justice_garnish_menu(court, C)
 			return "liable to distraint of goods held in their name toward [count] unpaid judgment\s to [creditor_name]"
 	return "found liable"
