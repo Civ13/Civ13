@@ -14782,6 +14782,7 @@
 ":farmers_almanac_season_name": ["season_name", "Returns the season name formatted for display."],
 ":farmers_almanac_seeds": ["", "Returns the cached list of seed entries shown in the almanac, building it on first use."],
 ":farmers_almanac_weather_phrase": ["icon", "Returns a short description of the weather for a weather icon state."],
+":farming_has_freshwater": ["turf/plot", "Liquid fresh water, including filled irrigation, keeps crops watered within two tiles."],
 ":farming_node_bonus": ["mob/user", "Returns the extra farming yield for user from their known research."],
 ":farsight_can_read": ["mob/user, atom/target", "Makes a farsighted user without corrective glasses squint at target for a short time before they can read it. Returns TRUE when they may read."],
 ":feedstock_ore_types": ["", "Returns the list of feedstock ore types."],
