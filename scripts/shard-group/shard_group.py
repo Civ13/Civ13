@@ -786,7 +786,7 @@ def region_config(group, region):
             'state_dir': str(path / 'data' / 'shard-host'), 'public': bool(public),
             'save_timeout_seconds': group['save_timeout_seconds'], 'start_timeout_seconds': group['start_timeout_seconds'],
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
-            'group_config': group['_path'], 'region': region['id'],
+            'group_config': group['_path'], 'region': region['id'], 'persistent': group['persistent'],
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'group': group['group'], 'python': group['python'], 'transfer_port': region.get('transfer_port'),
             'peers': [r['id'] for r in group['regions'] if r['id'] != region['id']],

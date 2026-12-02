@@ -540,6 +540,27 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(self.write_group(), self.machine)
         self.assertFalse((self.base / 'regions' / 'gaia' / 'config' / 'event-token.txt').exists())
 
+    def test_group_status_reports_each_regions_own_completed_save(self):
+        group = self.write_group()
+        stamps = {'gaia': '2026-12-02 09:15', 'deep': '2026-12-02 10:23'}
+        for index, (region, stamp) in enumerate(stamps.items()):
+            saves = self.base / 'regions' / region / 'map_saves'
+            saves.mkdir(parents=True)
+            generation = 'round-v2:' + str(index) * 32
+            (saves / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                          'saved_at': {'utc': stamp}}), encoding='utf-8')
+            (saves / 'save_complete.txt').write_text(generation, encoding='utf-8')
+
+        field = 'last_successful_save_utc'
+        live = shard_group.group_status(group, platform=self.machine)['regions']
+        cached = shard_group.group_status(group, platform=self.machine, observations={})['regions']
+        for report in (live, cached):
+            self.assertEqual(stamps, {key: report[key][field] for key in stamps})
+
+        self.group['persistent'] = False
+        unsupported = shard_group.group_status(self.write_group(), platform=self.machine)['regions']
+        self.assertTrue(all(unsupported[key][field] is None for key in stamps))
+
     def test_status_shows_characters_away_at_an_event(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
