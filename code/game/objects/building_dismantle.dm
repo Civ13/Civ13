@@ -6,8 +6,8 @@
 // world for a moment and counts the roofs, beside it and on every storey above,
 // that stand now and would not stand without it. A part that holds anything up
 // is refused with that count, so load-bearing walls and pillars stay put until
-// another support is put up. A wall gives back what any wall does when it comes
-// down (covers.dm drop_dismantle_refund), never more than it cost.
+// another support is put up. A wall taken down intact returns its construction
+// inputs. Older or mapped walls fall back to the existing capped recipe salvage.
 
 // How long a wall takes to come down, by material, before strength.
 #define WALL_DISMANTLE_WOOD 60
@@ -88,17 +88,72 @@
 	to_chat(user, SPAN_WARNING(building_load_refusal(src, held, "a pillar or another wall")))
 	return FALSE
 
+/obj/covers/proc/wall_record_material(path, units = 1)
+	if (!wall_build_materials)
+		wall_build_materials = list()
+	wall_build_materials["[path]"] += units
+
+/obj/covers/proc/wall_pay_course(obj/item/material, mob/user)
+	if (QDELETED(src) || QDELETED(material) || material.loc != user)
+		return FALSE
+	var/path = material.type
+	if (!material.loose_pile_use(1))
+		return FALSE
+	wall_record_material(path)
+	return TRUE
+
+/proc/wall_lay_foundation(obj/item/material, mob/user, wall_type)
+	if (QDELETED(material) || material.loc != user)
+		return
+	var/path = material.type
+	if (material.loose_pile_use(1))
+		var/obj/covers/foundation = new wall_type(user.loc)
+		foundation.wall_record_material(path)
+		return foundation
+
+/obj/covers/proc/wall_dismantle_materials()
+	if (wall_build_materials)
+		return wall_build_materials
+	var/units = min(amount, crafted_refund_units(type))
+	var/path = crafted_refund_stack(type)
+	if (units > 0 && ispath(path, /obj/item/stack))
+		return list("[path]" = units)
+	return null
+
+/proc/wall_drop_materials(turf/site, list/materials)
+	for (var/item_type in materials)
+		var/path = text2path(item_type)
+		var/units = materials[item_type]
+		if (!ispath(path, /obj/item) || units <= 0)
+			continue
+		if (ispath(path, /obj/item/stack))
+			var/obj/item/stack/definition = path
+			while (units > 0)
+				var/count = min(units, max(1, initial(definition.max_amount)))
+				new path(site, count)
+				units -= count
+			continue
+		loose_pile_spawn(path, site, units)
+
 /// Takes this wall down with tool W after a delay by user. Returns TRUE when it was dismantled.
 /obj/covers/proc/wall_dismantle(obj/item/W, mob/user)
-	if (!wall_dismantle_check(user))
+	var/turf/site = loc
+	if (!istype(site) || !wall_dismantle_tool(W, user) || !wall_dismantle_check(user))
 		return FALSE
 	playsound(loc, 'sound/items/Screwdriver.ogg', 75, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] starts taking \the [src] down."), SPAN_NOTICE("You start taking \the [src] down. Nothing rests on it."))
-	if (!do_after(user, wall_dismantle_time(user), src) || QDELETED(src) || QDELETED(W) || W.loc != user || !wall_dismantle_check(user))
+	if (!do_after(user, wall_dismantle_time(user), src) || QDELETED(src) || QDELETED(W) || W.loc != user || loc != site || !wall_dismantle_tool(W, user) || !wall_dismantle_check(user))
 		return FALSE
+	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+		to_chat(user, SPAN_WARNING("Wait for the world to finish saving or loading before taking the wall down."))
+		return FALSE
+	var/list/materials = wall_dismantle_materials()
 	user.visible_message(SPAN_NOTICE("[user] takes \the [src] down."), SPAN_NOTICE("You take \the [src] down."))
 	log_game("[user.name] ([user.ckey]) took down [name] at ([x],[y],[z])")
 	qdel(src)
+	if (!QDELETED(src))
+		return FALSE
+	wall_drop_materials(site, materials)
 	return TRUE
 
 // ---- buttresses and corbels ---------------------------------------------------
