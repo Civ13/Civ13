@@ -719,10 +719,10 @@
 		overpopulationCountdown--
 		return
 
-	if (!pregnant && boar_count.len < 45)
+	if (!piglet && !pregnant && boar_count.len < 45)
 		var/nearbyObjects = range(1,src) //3x3 area around pig
 		for(var/mob/living/simple_animal/boar_boar/M in nearbyObjects)
-			if (M.stat == CONSCIOUS)
+			if (M.stat == CONSCIOUS && !M.piglet)
 				pregnant = TRUE
 				birthCountdown = 600
 				livestock_conceive(M) // the sire's line (livestock_genetics.dm)

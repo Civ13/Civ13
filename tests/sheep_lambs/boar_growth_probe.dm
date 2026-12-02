@@ -61,6 +61,23 @@ var/sl_runtime_error = FALSE
 	sl_check(male.mob_size == MOB_SMALL && male.icon_living == "boar_piglet", "the male wild piglet has its juvenile size and appearance")
 	sl_check(female.mob_size == MOB_SMALL && female.icon_living == "boar_piglet", "the female wild piglet has its juvenile size and appearance")
 	sl_check(domestic.mob_size == MOB_SMALL && domestic.icon_living == "pig_piglet", "the domestic male piglet has its juvenile size and appearance")
+	// Offer each naturally born piglet an adult mate, away from its litter.
+	male.forceMove(locate(24, 4, 1))
+	female.forceMove(locate(14, 4, 1))
+	var/mob/living/simple_animal/boar_gilt/adult_dam = new(locate(23, 4, 1))
+	var/mob/living/simple_animal/boar_boar/adult_sire = new(locate(13, 4, 1))
+	adult_dam.Life()
+	female.Life()
+	sl_check(!adult_dam.pregnant, "a newborn male wild boar cannot sire")
+	sl_check(!female.pregnant, "a newborn female wild boar cannot conceive")
+	// A pregnancy already present in a saved herd still advances normally.
+	female.pregnant = TRUE
+	female.birthCountdown = 5
+	female.Life()
+	sl_check(female.pregnant && female.birthCountdown == 4, "an existing juvenile pregnancy advances")
+	// Reset both controls so adult eligibility is measured independently.
+	adult_dam.pregnant = FALSE
+	female.pregnant = FALSE
 	var/mob/living/simple_animal/boar_boar/restored = new(locate(25, 4, 1))
 	restored.piglet = TRUE
 	restored.after_load()
@@ -74,3 +91,7 @@ var/sl_runtime_error = FALSE
 	sl_check(!male.piglet && male.mob_size == MOB_MEDIUM && male.icon_living == initial(male.icon_living) && male.meat_amount == initial(male.meat_amount), "the male wild boar matures")
 	sl_check(!female.piglet && female.mob_size == MOB_MEDIUM, "the female wild boar matures")
 	sl_check(!domestic.piglet && domestic.mob_size == MOB_MEDIUM, "the domestic male pig matures")
+	adult_dam.Life()
+	female.Life()
+	sl_check(adult_dam.pregnant && !male.piglet && male.Adjacent(adult_dam), "the grown male wild boar can sire")
+	sl_check(female.pregnant && !female.piglet && adult_sire.Adjacent(female), "the grown female wild boar can conceive")
