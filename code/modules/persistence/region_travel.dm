@@ -700,7 +700,8 @@ var/global/list/region_travel_carry_types = list(
 			H.stats[stat] = pair.Copy()
 	var/list/effort = P["stamina_effort"]
 	if(effort)
-		H.stamina_weights = effort["weights"].Copy()
+		var/list/weights = effort["weights"]
+		H.stamina_weights = weights.Copy()
 		H.stamina_reserve_spent = effort["reserve_spent"]
 		H.stamina_conserve_ticks = effort["conserve_ticks"]
 	H.nutrition = P["nutrition"]
