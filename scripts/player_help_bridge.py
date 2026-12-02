@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8765cf0bf5b72c98be514777607e41009815c0d2'
+WIKI_REVIEWED_REVISION = '3bb2888ad0346d9bdb93d3899e73aa4aea4c04f5'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -144,7 +144,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('43115daa359aada2d9a5e3cb6cc186da081a0d419b1ba0761c673048920906f5', 'ranching livestock animal breeding'),
+    'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
@@ -230,7 +230,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('4f73022e633b3a57d808b6d63ba644fd55756308c757cc7b291d76094711d4b4', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
-    'Starter_Guide.md': ('eb8267d24e4b65121b646f526f64ec0ce94db419e28b4381e73015c2b534e12b', 'starter guide beginner basics first steps controls interface intents'),
+    'Starter_Guide.md': ('ba8284ad474f5ab351e9f776cc5117491b0628afe0a98c576bd66be2f3f03fbd', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
     'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
