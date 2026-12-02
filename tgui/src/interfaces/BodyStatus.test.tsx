@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '../testing';
 vi.mock('tgui-core/components', () => ({
   Section: ({ children, title }: any) => <section aria-label={title}><h2>{title}</h2>{children}</section>,
@@ -29,8 +29,7 @@ it('shows the calorie store as a figure, a marked bar, a state word and the hour
   expect(fill('Calorie store')).toBe('41.2%');
   expect(Array.from(bar.querySelectorAll('.body-mark')).map(mark => (mark as HTMLElement).style.left)).toEqual(['10%', '20%', '40%', '75%']);
   expect(Array.from(bar.querySelectorAll('.body-scale span')).map(mark => mark.textContent)).toEqual(['Low', 'Lean', 'Healthy', 'Well stocked']);
-  // Read-only: nothing in the window can be pressed.
-  expect(screen.queryAllByRole('button')).toHaveLength(0);
+  expect(within(calories).queryAllByRole('button')).toHaveLength(0);
   expect(ui.act).not.toHaveBeenCalled();
 });
 
@@ -98,14 +97,14 @@ it('shows malnourishment and scurvy only when the body has them', () => {
 it('colours the bladder and bowels by stage, names the stage and notes busy kidneys', () => {
   render(<BodyStatus {...props(fixture('body-status-hungry'))} />);
   const rows = within(screen.getByRole('list', { name: 'Bladder and bowels' })).getAllByRole('listitem').map(row => row.textContent);
-  expect(rows).toEqual(['BladderUrgent', 'BowelsReally need to go']);
+  expect(rows).toEqual(['BladderUrgentPee', 'BowelsReally need to goPoop']);
   expect(meter('Bladder').className).toContain('body-bad'); expect(meter('Bowels').className).toContain('body-low');
   expect(meter('Bladder').getAttribute('aria-valuemax')).toBe('550'); expect(meter('Bladder').getAttribute('aria-valuetext')).toBe('Urgent');
   expect((meter('Bowels').querySelector('.body-mark') as HTMLElement).style.left).toBe('81.82%');
   expect(section('Bladder and bowels').textContent).toContain('Your kidneys are clearing excess protein or salt');
   cleanup();
   render(<BodyStatus {...props(fixture('body-status'))} />);
-  expect(within(screen.getByRole('list', { name: 'Bladder and bowels' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['BladderNeed to go', 'BowelsNo urge']);
+  expect(within(screen.getByRole('list', { name: 'Bladder and bowels' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['BladderNeed to goPee', 'BowelsNo urgePoop']);
   expect(meter('Bladder').className).toContain('body-fair'); expect(meter('Bowels').className).toContain('body-plain');
   expect(section('Bladder and bowels').textContent).not.toContain('kidneys');
 });
@@ -133,7 +132,7 @@ it('copes with an empty or odd snapshot and keeps every bar inside its track', (
     bladder: { value: 9999, stage: 9, urgent: 400, certain: 550 }, bowels: { value: 'x', stage: -2 } })} />);
   expect(fill('Calorie store')).toBe('100%'); expect(fill('Stomach')).toBe('0%'); expect(fill('Fibre')).toBe('100%'); expect(fill('Bladder')).toBe('100%'); expect(fill('Bowels')).toBe('0%');
   expect(meter('Calorie store').className).toContain('body-plain');
-  expect(within(screen.getByRole('list', { name: 'Bladder and bowels' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['BladderUrgent', 'BowelsNo urge']);
+  expect(within(screen.getByRole('list', { name: 'Bladder and bowels' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['BladderUrgentPee', 'BowelsNo urgePoop']);
 });
 
 it('renders entity-encoded food names as inert text', () => {
@@ -141,4 +140,29 @@ it('renders entity-encoded food names as inert text', () => {
   expect(view.container.textContent).toContain('<img src=x onerror=alert(1)>');
   expect(view.container.textContent).toContain('<script>alert(1)</script>');
   expect(view.container.querySelector('img,script,b')).toBeNull();
+});
+
+it('sends each toilet action from its corresponding indicator', () => {
+  const ui = props(fixture('body-status'));
+  render(<BodyStatus {...ui} />);
+  for (const [indicator, label] of [['Bladder', 'Pee'], ['Bowels', 'Poop']]) {
+    const row = meter(indicator).closest('li')!;
+    fireEvent.click(within(row).getByRole('button', { name: label }));
+    expect(ui.act).toHaveBeenLastCalledWith(label.toLowerCase());
+  }
+  expect(ui.act).toHaveBeenCalledTimes(2);
+});
+
+it('keeps readings visible and explains disabled actions', () => {
+  const ui = { ...props(fixture('body-status')), interactive: false };
+  render(<BodyStatus {...ui} />);
+  for (const label of ['Pee', 'Poop']) {
+    const button = screen.getByRole('button', { name: label }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+  }
+  expect(meter('Bladder')).toBeTruthy();
+  expect(meter('Bowels')).toBeTruthy();
+  expect(section('Bladder and bowels').textContent).toContain('conscious and able to act');
+  expect(ui.act).not.toHaveBeenCalled();
 });

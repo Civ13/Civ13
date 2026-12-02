@@ -79,15 +79,19 @@ class BodyStatusWindow(unittest.TestCase):
         self.assertIn('set category = "IC"', verb)
         self.assertIn('show_body_status()', verb)
 
-    def test_window_is_read_only_and_refreshes_itself(self):
+    def test_window_keeps_refreshing_and_limits_actions_to_the_owners_emotes(self):
         show = proc(GLUE, '/mob/living/human/proc/show_body_status()')
         self.assertIn('new /datum/nanoui/tgui/body_status(user, src, ui_key, "body_status.tmpl", "Body Status", 520, 720', show)
         self.assertIn('ui.set_auto_update(TRUE)', show)
         self.assertIn('ui.use_on_close_logic(FALSE)', show)
-        # It declares no action and handles none.
-        self.assertNotIn('ui_actions', GLUE)
-        self.assertNotIn('ui_act(', GLUE)
-        self.assertNotIn('Topic(', GLUE)
+        self.assertIn('_state = body_status_state', show)
+        actions = proc(GLUE, '/datum/nanoui/tgui/body_status/allowed_actions()')
+        self.assertIn('return list("pee", "poop")', actions)
+        handler = proc(GLUE, '/datum/nanoui/tgui/body_status/act_typed(')
+        self.assertIn('src_object != H', handler)
+        self.assertIn('H.CanUseTopic(H, state) != STATUS_INTERACTIVE', handler)
+        self.assertNotIn('handle_piss', handler)
+        self.assertNotIn('handle_shit', handler)
         update = proc(GLUE, '/datum/nanoui/tgui/body_status/update(')
         self.assertIn('if (!istype(H) || src_object != user || !state)\n\t\tclose()', update)
         # body_status_data() snapshots the trend, so each refresh calls it once.

@@ -1,7 +1,7 @@
-// Body Status: one read-only window for the calorie store, the stomach, the
+// Body Status: one personal window for the calorie store, the stomach, the
 // nutrient reserves, malnourishment, and the bladder and bowels, plus the small
 // HUD tile that appears when the character needs the toilet. The numbers come
-// from body_status_data() (calories.dm); nothing here changes the body.
+// from body_status_data() (calories.dm). Its buttons use the existing emote verbs.
 
 // How often the window re-reads which way each nutrient reserve is moving.
 #define BODY_TREND_WINDOW (1 MINUTE)
@@ -26,8 +26,8 @@
 		ui.update(TRUE)
 		return
 	var/list/data = body_status_data()
-	// No button in it acts on the body, so it stays readable asleep or bound.
-	ui = new /datum/nanoui/tgui/body_status(user, src, ui_key, "body_status.tmpl", "Body Status", 520, 720, _state = interactive_state)
+	// Keep the status readable when the player cannot act.
+	ui = new /datum/nanoui/tgui/body_status(user, src, ui_key, "body_status.tmpl", "Body Status", 520, 720, _state = body_status_state)
 	ui.settle_trends(data)
 	// Closing this reader must not unset an unrelated machine interaction.
 	ui.use_on_close_logic(FALSE)
@@ -36,12 +36,43 @@
 	// Refreshes while it is open; an update that changes nothing is not sent.
 	ui.set_auto_update(TRUE)
 
+var/global/datum/topic_state/body_status/body_status_state = new
+
+/datum/topic_state/body_status/can_use_topic(src_object, mob/user)
+	if (src_object != user || !ishuman(user) || !nano_viewer_present(user))
+		return STATUS_CLOSE
+	return max(STATUS_UPDATE, user.shared_nano_interaction())
+
 /datum/nanoui/tgui/body_status
 	// Reserves at the start of the current trend window, by group name.
 	var/list/trend_base = null
 	// The trend last worked out for each group.
 	var/list/trend_shown = null
 	var/trend_time = 0
+
+/datum/nanoui/tgui/body_status/allowed_actions()
+	return list("pee", "poop")
+
+/datum/nanoui/tgui/body_status/act_typed(action, list/params)
+	var/mob/living/human/H = user
+	if (!istype(H) || src_object != H || !state || H.CanUseTopic(H, state) != STATUS_INTERACTIVE)
+		return TRUE
+	var/verb_path
+	switch (action)
+		if ("pee")
+			verb_path = /mob/living/human/verb/pee
+		if ("poop")
+			verb_path = /mob/living/human/verb/poop
+		else
+			return TRUE
+	if (!(verb_path in H.verbs))
+		to_chat(H, SPAN_WARNING("That action is unavailable."))
+	else if (world.time < H.next_emote["normal"])
+		to_chat(H, SPAN_NOTICE("Wait a moment before trying again."))
+	else
+		call(H, verb_path)()
+	update()
+	return TRUE
 
 // body_status_data() compares each reserve with its value at the previous call.
 // This window calls it every refresh, where that difference is always about
