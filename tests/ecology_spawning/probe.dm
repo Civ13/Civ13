@@ -270,6 +270,7 @@ var/eco_runtime_error = FALSE
 	deer_count = list()
 	var/mob/living/simple_animal/deer/elk/female/F = new(locate(20, 30, 1))
 	var/mob/living/simple_animal/deer/elk/male/M = new(locate(21, 30, 1))
+	eco_check_immature_pair(F, M)
 	F.Life()
 	eco_check(F.pregnant, "an elk doe conceives with an elk stag")
 	F.birthCountdown = 1
@@ -287,6 +288,26 @@ var/eco_runtime_error = FALSE
 	for (var/mob/living/simple_animal/deer/C in range(2, F))
 		qdel(C)
 	qdel(M)
+
+	var/mob/living/simple_animal/deer/dikdik/female/doe = new(locate(10, 30, 1))
+	var/mob/living/simple_animal/deer/dikdik/male/stag = new(locate(11, 30, 1))
+	eco_check_immature_pair(doe, stag)
+	doe.Life()
+	eco_check(doe.pregnant, "adult dik-diks can still conceive")
+	qdel(doe)
+	qdel(stag)
+
+/proc/eco_check_immature_pair(mob/living/simple_animal/deer/doe, mob/living/simple_animal/deer/stag)
+	doe.babydeer = TRUE
+	doe.Life()
+	eco_check(!doe.pregnant, "a young [doe.name] cannot conceive")
+	doe.pregnant = FALSE
+	doe.babydeer = FALSE
+	stag.babydeer = TRUE
+	doe.Life()
+	eco_check(!doe.pregnant, "a young [stag.name] cannot sire a fawn")
+	doe.pregnant = FALSE
+	stag.babydeer = FALSE
 
 // Shy spawning: a crowd of any species blocks wild spawns and matings there.
 /proc/eco_shy_checks()

@@ -285,7 +285,7 @@ var/global/list/los_active_contexts
 				if (blocks_target(nx, ny, nx, ny, FALSE))
 					neighbour = LOS_DENY
 				clear_footprints[neighbour_key] = neighbour
-			if (neighbour != LOS_DENY)
+			if (neighbour)
 				return TRUE
 	return FALSE
 

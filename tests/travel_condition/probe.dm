@@ -61,8 +61,8 @@ var/travel_condition_runtime_error = FALSE
 	H.disease_treatment = 3
 	H.disease_course = 90
 	H.disease_resist_checked = "typhus"
-	H.disease_immunity = list("flu")
-	H.disease_resistance = list("cholera" = 55)
+	H.disease_immunity = list("flu", "malaria")
+	H.disease_resistance = list("cholera" = 55, "malaria" = 35)
 	H.poison_exposure = list("arsenic" = 12)
 	H.addictions["opioid"] = 70
 	H.drug_tolerance = list("alcohol" = 30)
@@ -86,7 +86,7 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
 	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
 	travel_condition_check(A && A.disease && A.disease_type == "typhus" && A.disease_progression == 42 && A.disease_treatment == 3 && A.disease_course == 90 && A.disease_resist_checked == "typhus", "the illness arrives as it was")
-	travel_condition_check(A && ("flu" in A.disease_immunity) && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
+	travel_condition_check(A && ("flu" in A.disease_immunity) && ("malaria" in A.disease_immunity) && A.disease_resistance["malaria"] == 35 && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
 	travel_condition_check(A && A.addictions["opioid"] == 70 && A.drug_tolerance["alcohol"] == 30, "addiction and drug tolerance arrive")
 	travel_condition_check(A && A.mercury_burden == 18 && A.mercury_stage == 2 && A.mercury_cause == "cinnabar dust" && A.mercury_told, "mercury poisoning arrives")
 	travel_condition_check(A && A.hygiene == 77 && A.circumcised, "hygiene and the body arrive")
@@ -95,6 +95,14 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(A && round(A.sea_legs) == 64 && A.scurvy == 4000, "sea legs and scurvy arrive")
 	travel_condition_check(A && A.calories == 12345 && A.malnourishment == 31, "the calorie store and malnourishment arrive")
 	travel_condition_check(A && A.diet_reserves["carbohydrate"] == 90 && A.diet_reserves["protein"] == 0 && A.diet_reserves["fat"] == 55 && A.diet_reserves["vitamins"] == 120, "the four diet reserves arrive, an empty one too")
+	for (var/kind in list("malaria", "worms", "zombie"))
+		H.persistence_owner_ckey = "conditiontest"
+		H.disease_type = kind
+		H.disease_immunity = list()
+		H.disease_resist_checked = kind
+		var/list/traveller = region_travel_decode(H.region_travel_payload(list()))
+		var/mob/living/human/arrival = traveller ? region_travel_build(traveller, T) : null
+		travel_condition_check(arrival && arrival.disease && arrival.disease_type == kind && arrival.disease_progression == 42, "[kind] arrives with its progression")
 	var/list/bad = json_decode(payload)
 	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean", "sea" = list("legs" = 500, "scurvy" = -3),
 		"food" = list("calories" = 999999, "malnourishment" = -5, "reserves" = list("protein" = 900, "mana" = 50)))

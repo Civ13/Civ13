@@ -180,6 +180,9 @@
 				to_chat(user, SPAN_NOTICE("You remove \the [D]."))
 	return TRUE
 
+/obj/structure/printingpress/proc/copy_input_snapshots_current(obj/item/weapon/paper/original, obj/item/weapon/paper/stock, list/source_snapshot, list/stock_snapshot)
+	return islist(src.base) && islist(src.copy) && src.base.len == 1 && src.copy.len == 1 && src.base[1] == original && src.copy[1] == stock && paper_document_copy_current(source_snapshot) && paper_document_copy_current(stock_snapshot)
+
 /// Prints a copy of the loaded paper document for actor. Returns TRUE on success.
 /obj/structure/printingpress/proc/copy_paper_document(mob/actor)
 	var/client/expected_client = actor ? actor.client : null
@@ -199,7 +202,7 @@
 	var/completed = do_after(actor, 90, src)
 	if (!src || src.gc_destroyed)
 		return FALSE
-	if (!completed || !paper_document_copy_actor_valid(actor, expected_client, src) || !islist(src.base) || !islist(src.copy) || src.base.len != 1 || src.copy.len != 1 || src.base[1] != original || src.copy[1] != stock || !paper_document_copy_current(source_snapshot) || !paper_document_copy_current(stock_snapshot))
+	if (!completed || !paper_document_copy_actor_valid(actor, expected_client, src) || !src.copy_input_snapshots_current(original, stock, source_snapshot, stock_snapshot))
 		src.copying = FALSE
 		src.icon_state = "printingpress0"
 		return FALSE
@@ -214,7 +217,7 @@
 		return FALSE
 	// Construction is not an authorization grant. Recheck before publishing or
 	// consuming anything; output remains private at null until this boundary.
-	if (!paper_document_copy_actor_valid(actor, expected_client, src) || !islist(src.base) || !islist(src.copy) || src.base.len != 1 || src.copy.len != 1 || src.base[1] != original || src.copy[1] != stock || !paper_document_copy_current(source_snapshot) || !paper_document_copy_current(stock_snapshot))
+	if (!paper_document_copy_actor_valid(actor, expected_client, src) || !src.copy_input_snapshots_current(original, stock, source_snapshot, stock_snapshot))
 		qdel(result)
 		src.copying = FALSE
 		src.icon_state = "printingpress0"

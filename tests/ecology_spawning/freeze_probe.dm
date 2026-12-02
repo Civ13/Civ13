@@ -41,6 +41,7 @@ var/eco_runtime_error = FALSE
 			for (var/turf/T in block(locate(1, 1, 1), locate(40, 40, 1)))
 				T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 			eco_freeze_checks()
+			eco_chase_give_up_checks()
 		catch(var/exception/e)
 			eco_check(FALSE, "exception [e] [e.file]:[e.line]")
 		text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = eco_failures, "runtime_error" = eco_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -100,3 +101,28 @@ var/eco_runtime_error = FALSE
 	S.npc_subtile_species_walk("random", null, 4)
 	eco_check(eco_moves_within(S, 60), "the subtile walker moves again after a reconnect")
 	S.npc_subtile_stop_continuous_walk()
+
+/proc/eco_chase_give_up_checks()
+	var/mob/living/simple_animal/hostile/sabertooth/lion/hunter = new(locate(5, 30, 1))
+	var/mob/living/simple_animal/deer/eco_probe/prey = new(locate(11, 30, 1))
+	hunter.see_in_dark = 8
+	hunter.simplehunger = hunter.predator_hunting_hunger - 1
+	hunter.npc_set_combat_target(prey)
+	hunter.stance = HOSTILE_STANCE_ATTACK
+	hunter.AttackTarget()
+	eco_check(eco_moves_within(hunter, 40) && hunter.moving && hunter.target_obj == prey, "the hunter has taken a step on the live prey route")
+
+	prey.forceMove(locate(28, 30, 1))
+	hunter.AttackTarget()
+	eco_check(!hunter.target_mob && hunter.stance == HOSTILE_STANCE_IDLE && hunter.chase_cooling_down(prey), "the distant prey is under the give-up cooldown")
+	var/give_up_x = hunter.x
+	var/moved = eco_moves_within(hunter, 40)
+	eco_check(!moved, "the old route takes no step after give-up (x [give_up_x] to [hunter.x])")
+
+	// The combat target can outlive the route to it. Keep a replacement route.
+	var/turf/other_goal = locate(2, 30, 1)
+	hunter.npc_set_combat_target(prey)
+	hunter.stance = HOSTILE_STANCE_ATTACK
+	hunter.do_movement(other_goal)
+	hunter.AttackTarget()
+	eco_check(hunter.moving && hunter.target_obj == other_goal && eco_moves_within(hunter, 40), "giving up prey leaves an unrelated route running")

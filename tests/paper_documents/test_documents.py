@@ -270,4 +270,47 @@ class EnvelopeAppearance(unittest.TestCase):
                   else 'envelope_empty' if removal else initial)
         self.assertEqual(envelope.icon_state,expected)
 
+ def test_seal_application_and_load_preserve_colour_and_state(self):
+  from types import SimpleNamespace
+  adapter_spec=importlib.util.spec_from_file_location('wax_seal_source_adapter',ROOT/'tests/primitive_woodworking/source_adapter.py')
+  adapter=importlib.util.module_from_spec(adapter_spec);adapter_spec.loader.exec_module(adapter)
+  envelope_type='/obj/item/weapon/storage/envelope'
+  mail=(ROOT/'code/game/objects/structures/mail.dm').read_text(encoding='utf-8')
+  wax=(ROOT/'code/modules/1713/sealing_wax.dm').read_text(encoding='utf-8')
+  # Translate only these DM image arguments and text interpolations for the projection.
+  mail=mail.replace('"icon" = ', 'icon=').replace('"icon_state" = ', 'icon_state=')
+  mail=re.sub(r'"([^"\n]*\[wax\][^"\n]*)"',lambda literal:'f"'+literal[1].replace('[wax]','{wax}')+'"',mail)
+  colours,_=adapter.compile_body(wax,'/proc/sealing_wax_colours(','',dict(list=lambda *args:list(args)))
+  palette=('red','black','blue','green','pink','white')
+  self.assertEqual(tuple(colours()),palette)
+  def image(icon,icon_state):
+   return [(icon,icon_state)]
+  seal_image,_=adapter.compile_body(mail,envelope_type+'/proc/wax_seal_image(','self,wax',dict(image=image))
+  parent_calls=[]
+  env=dict(sealing_wax_colours=colours,wax_seal_image=lambda colour:seal_image(None,colour),
+           parent_new=lambda:parent_calls.append('after_load'))
+  fields=('overlays','desc','sealed','wax_colour')
+  apply_seal,_=adapter.compile_body(mail,envelope_type+'/proc/apply_wax_seal(','self,wax',env,fields)
+  after_load,_=adapter.compile_body(mail,envelope_type+'/after_load(','self',env,fields)
+  for colour in palette:
+   with self.subTest(operation='apply',colour=colour):
+    envelope=SimpleNamespace(overlays=['contents'],desc='Original',sealed=False,wax_colour=None)
+    apply_seal(envelope,colour)
+    self.assertTrue(envelope.sealed)
+    self.assertEqual(envelope.wax_colour,colour)
+    self.assertEqual(envelope.desc,f'Original<br>This envelope has been sealed with {colour} wax.')
+    self.assertEqual(envelope.overlays,['contents',('icons/obj/mail.dmi',f'wax_seal_{colour}')])
+  for colour in (*palette,None,'cancel','old-colour'):
+   for sealed in (False,True):
+    with self.subTest(operation='load',colour=colour,sealed=sealed):
+     envelope=SimpleNamespace(overlays=['contents'],desc='Saved description',sealed=sealed,wax_colour=colour)
+     parent_calls.clear()
+     after_load(envelope)
+     expected=['contents']
+     if sealed and colour in palette:
+      expected.append(('icons/obj/mail.dmi',f'wax_seal_{colour}'))
+     self.assertEqual(envelope.overlays,expected)
+     self.assertEqual((envelope.desc,envelope.sealed,envelope.wax_colour),('Saved description',sealed,colour))
+     self.assertEqual(parent_calls,['after_load'])
+
 if __name__=='__main__':unittest.main()

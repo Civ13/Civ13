@@ -120,5 +120,61 @@ class OrganSelectionsTests(unittest.TestCase):
         self.assertIn('var/tmp/list/in_progress', SURGERY)
 
 
+class ClosedDrinkTransferTests(unittest.TestCase):
+    def test_closed_drinks_block_transfer_and_notify_only_for_matching_targets(self):
+        sys.path.insert(0, str(ROOT / 'tests/save_movement'))
+        from source_adapter import extract, project
+
+        drinks = (ROOT / 'code/modules/reagents/reagent_containers/food/drinks.dm').read_text(encoding='utf-8-sig')
+        # Keep the notice's literal punctuation out of the DM operator translator.
+        drinks = drinks.replace('[src]!', r'[src]\x21')
+        drinks = drinks.split('\n/obj/item/weapon/reagent_containers/food/drinks/', 1)[0]
+        cases = (
+            ('standard_feed_mob', 'mob', ('mob',)),
+            ('standard_dispenser_refill', 'dispenser', ('dispenser',)),
+            ('standard_pour_into', 'atom', ('mob', 'dispenser', 'plain')),
+        )
+        for hook, target_type, notice_targets in cases:
+            for is_open in (False, True):
+                notices = []
+                parent_calls = []
+                env = {
+                    'is_open_container': lambda: is_open,
+                    'to_chat': lambda user, message: notices.append((user, message)),
+                }
+                if 'proc/blocks_transfer_while_closed(' in drinks:
+                    env['blocks_transfer_while_closed'] = project(
+                        drinks, 'proc/blocks_transfer_while_closed', 'user, show_notice', env
+                    )
+
+                def istype(target, kind=target_type):
+                    return target is not None and (kind == 'atom' or target == kind)
+
+                def parent(user, target):
+                    parent_calls.append((user, target))
+                    return 'parent result'
+
+                # Model implicit istype(target) from each hook's typed argument.
+                env.update(istype=istype, TABLE='table', parent=parent)
+                body = extract(drinks, hook)
+                body = body.replace('return ..()', 'return parent(user, target)')
+                body = body.replace('/obj/structure/table', 'TABLE')
+                transfer = project('/transfer()\n' + body + '\n', '/transfer', 'user, target', env)
+                for target in (None, 'mob', 'dispenser', 'plain', 'table'):
+                    with self.subTest(hook=hook, is_open=is_open, target=target):
+                        notices.clear()
+                        parent_calls.clear()
+                        result = transfer('player', target)
+                        if is_open:
+                            self.assertEqual(result, 'parent result')
+                            self.assertEqual(parent_calls, [('player', target)])
+                            self.assertEqual(notices, [])
+                        else:
+                            self.assertIs(result, True)
+                            self.assertEqual(parent_calls, [])
+                            expected = [('player', "<span class='notice'>You need to open [src]!</span>")]
+                            self.assertEqual(notices, expected if target in notice_targets else [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -114,10 +114,7 @@
 		to_chat(user, SPAN_WARNING("You need a stick of sealing wax in your other hand to seal the envelope."))
 		return TRUE
 	var/wax = SW.wax_colour
-	overlays += image("icon" = 'icons/obj/mail.dmi', "icon_state" = "wax_seal_[wax]")
-	desc += "<br>This envelope has been sealed with [wax] wax."
-	sealed = TRUE
-	wax_colour = wax
+	apply_wax_seal(wax)
 	SW.use_one(user)
 	to_chat(user, SPAN_NOTICE("You drip [wax] wax over the flap and press the seal into it."))
 	var/add_name = WWinput(user, "Would you like the seal to bear your name?", "Wax seal", "no", list("yes", "no"))

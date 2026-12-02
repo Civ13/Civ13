@@ -223,7 +223,7 @@
       "code/game/objects/structures/stool_bed_chair_nest/wheelchair.dm": 1,
       "code/game/objects/structures/table.dm": 1,
       "code/game/objects/structures/target_stake.dm": 1,
-      "code/game/objects/structures/transports.dm": 12,
+      "code/game/objects/structures/transports.dm": 11,
       "code/game/objects/structures/vending/npc_vendors.dm": 6,
       "code/game/objects/structures/vending/supplier.dm": 1,
       "code/game/objects/structures/vending/vending.dm": 3,

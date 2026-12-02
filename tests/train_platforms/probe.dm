@@ -4062,6 +4062,42 @@ var/global/platform_offset_watched = FALSE
 	platform_check("offset/bend_stops_square", !B.driving && platform_offset_square(list(B, BW)))
 	platform_offset_watched = FALSE
 
+/proc/platform_handcar_restart_run()
+	for (var/y in 2 to 14)
+		platform_track(466, y, NORTH)
+	var/turf/start = platform_turf(466, 4)
+	var/obj/structure/trains/transport/handcar/H = new(start)
+	var/mob/living/human/platform_rider/pumper = new(start)
+	var/mob/living/human/platform_rider/mate = new(start)
+	H.set_dir(NORTH)
+	pumper.set_dir(NORTH)
+	mate.set_dir(NORTH)
+	var/first_stroke = world.time
+	H.attack_hand(pumper)
+	platform_check("early/hand_car_restart_initial_roll", H.roll_speed > 0 && H.loc == start)
+	platform_handcar_tick_until(first_stroke + 9)
+	pumper.set_dir(SOUTH)
+	H.attack_hand(pumper)
+	platform_check("early/hand_car_restart_brake", !H.roll_speed && H.loc == start)
+	H.attack_hand(mate)
+	platform_check("early/hand_car_restart_new_roll", H.roll_speed > 0 && H.loc == start)
+	// The first stroke would move the car after 12.5 ds. The new stroke
+	// was made 9 ds later, so it is too soon for that step at 16 ds.
+	platform_handcar_tick_until(first_stroke + 16)
+	platform_check("early/hand_car_restart_ignores_old_step", H.loc == start && pumper.loc == start && mate.loc == start)
+	platform_handcar_tick_until(first_stroke + 25)
+	platform_check("early/hand_car_restart_moves_once", H.loc == get_step(start, NORTH) && pumper.loc == H.loc && mate.loc == H.loc)
+	H.stop_rolling()
+	qdel(H)
+	qdel(pumper)
+	qdel(mate)
+
+/proc/platform_handcar_tick_until(deadline)
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -4109,6 +4145,7 @@ var/global/platform_offset_watched = FALSE
 		platform_trackwear_run()
 		platform_goods_run()
 		platform_early_run()
+		platform_handcar_restart_run()
 		platform_electric_run()
 		platform_entomb_run()
 		platform_dismantle_run()
