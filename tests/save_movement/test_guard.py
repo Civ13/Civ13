@@ -285,10 +285,17 @@ class GuardTests(unittest.TestCase):
 
     def test_transport_cancellation_releases_controls_without_waiting(self):
         f = Fixture()
-        floor = NS(opacity=True, density=True)
-        f.env.update(range=lambda distance, source: [floor], typed_iter=lambda values, kind: values)
+        floor = NS(opacity=True, density=True, has_opaque_atom=True)
+        floor.recalc_atom_opacity = lambda: setattr(floor, 'has_opaque_atom', floor.opacity)
+        floor.reconsider_lights = lambda: None
+        f.env.update(range=lambda distance, source: [floor], typed_iter=lambda values, kind: values,
+                     orange=lambda distance, source: [], los_invalidate=lambda turf, possible_opacity: None)
         lever = NS(position='launched', icon_state='lever_pulled', none_state='lever_none', next_activation=400)
-        cancel = project(read('code/modules/1713/transporter/lever.dm'),
+        source = read('code/modules/1713/transporter/lever.dm')
+        set_ramps_blocked = project(source, '/obj/structure/transport_lever/proc/set_ramps_blocked',
+                                    'src, blocked', f.env)
+        lever.set_ramps_blocked = MethodType(set_ramps_blocked, lever)
+        cancel = project(source,
                          '/obj/structure/transport_lever/proc/cancel_save_transfer', 'src, previous_position', f.env, True)
         self.assertFalse(cancel(lever, 'docked'))
         self.assertEqual((lever.position, lever.icon_state, lever.next_activation), ('docked', 'lever_none', 42))

@@ -214,8 +214,8 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	var/list/hexes = design_code_palette_in(F[2])
 	if (!hexes)
 		return null
-	var/plain = painting_unpack(F[3], w * h)
-	if (!plain || painting_max_index(plain) >= hexes.len)
+	var/plain = painting_unpack_for_palette(F[3], w * h, hexes)
+	if (!plain)
 		return null
 	return list("w" = w, "h" = h, "palette" = jointext(hexes, ","), "plain" = plain)
 
@@ -307,8 +307,8 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	var/list/hexes = design_code_palette_in(F[1])
 	if (!hexes)
 		return null
-	var/plain = painting_unpack(lowertext(F[2]), FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)
-	if (!plain || painting_max_index(plain) >= hexes.len)
+	var/plain = painting_unpack_for_palette(lowertext(F[2]), FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE, hexes)
+	if (!plain)
 		return null
 	var/list/grid = new/list(FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)
 	for (var/i = 1, i <= grid.len, i++)
