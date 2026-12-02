@@ -781,7 +781,7 @@ Click the tiller to sail:
 A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submarine, a vehicle, a plane, an airship, a train, a railway, a house and more. With a ship drawn on it, it is her **ship sheet**: every tile of her hull, the floor it has, what stands on it and where she has deck above, drawn with her bow to the top of the sheet.
 
 - **Designing one:** craft a blank **design sheet** (1 wood, paper & printing, with Papermaking). Hold it with a pen, pencil or pigment in your other hand, use it and choose **Draw on the sheet**. A drawing window opens with the sheet as a parchment grid, bow to the top, with port and starboard marked on its edges:
-    - pick what to draw from the pictures on the right. Under **Hull**: **plank floor**, **steel floor**, **deck above** and **erase**. Under the other headings, the fittings: tiller or steering oar, ship mast, mast with a crow's nest, rowing bench, steam engine, killick, iron anchor, hand bilge pump, steam bilge pump, sump pump, wood crate, bed, wooden cannon, cannon, torpedo tube, plank wall, door, window, steel window, steel door, gangway, wooden gun port, steel gun port, lifeboat davits, cargo hatch, bowsprit and figurehead. A fitting needs a floor under it. Picking anything, or pointing at it in the palette, shows under the sheet what it is, what it is for and how to use it;
+    - pick what to draw from the pictures on the right. Under **Hull**: **plank floor**, **steel floor**, **deck above** and **erase**. Under the other headings, the fittings: tiller or steering oar, ship mast, mast with a crow's nest, rowing bench, killick, iron anchor, hand bilge pump, steam bilge pump, sump pump, wood crate, bed, wooden cannon, cannon, torpedo tube, plank wall, door, window, steel window, steel door, gangway, wooden gun port, steel gun port, lifeboat davits, cargo hatch, bowsprit and figurehead. Under **Engines**: the steam engine and the engines the [engine maker](Guide_to_Crafting.md#engines) makes (see [Engines on a design sheet](#engines-on-a-design-sheet)). A fitting needs a floor under it. Picking anything, or pointing at it in the palette, shows under the sheet what it is, what it is for and how to use it;
     - click or drag on the sheet to draw. The tile under the pointer shows what a click will lay, and the line under the sheet names what is already there. **Right-click** takes a fitting off a tile, or the deck above when that tool is picked;
     - **gunwales** are drawn for you: a boat or ship of more than 12 tiles gets one along every open edge, shown as a gold rim inside her outline and counted under **Sides** in her figures. A wall, door or window on an edge tile closes it instead. A **gangway** or **gun port** goes on an edge tile facing out over the side, and closes that side. **Lifeboat davits** also stand on an edge tile facing out. A **cargo hatch** goes on her main deck over a tile of her hold;
     - benches, doors, guns, gangways, gun ports, davits and figureheads take a **facing**: use the arrows, or press **R** to turn the piece. A gold arrow on the sheet shows which way each one faces;
@@ -791,7 +791,7 @@ A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submar
     - **Start from** loads a ready-made rowing galley, sloop or steel cutter to change as you like;
     - **Decks:** the **Deck** buttons above the sheet switch between her **hold**, her **main deck**, her **deck above** and her **second deck above**. A hold tile goes under a tile of her hull, a deck-above tile over one, and a second-deck tile over a tile of the deck above. The other decks show faintly so you can line them up. Walls, doors, windows, crates, beds, pumps, **deck pillars** and **ladders** can stand on any deck; masts, helms, benches, anchors, guns and engines stand only on her main deck. A **deck pillar** (2 wood) holds up the deck above it for 3 tiles around, and a plank wall holds up only the tiles beside it. A **ladder** climbs from the deck it stands on to a clear tile of the deck above;
     - **Checks** updates as you draw. Each line is marked **Fix**, **Warning** or **Note**. A **Fix** stops her being built: she needs exactly one tiller or steering oar, every tile must touch another, a gangway, gun port or pair of davits must face out over the side, a cargo hatch must stand over her hold, and she must stay within the most tiles a hull may have. A **Warning** still lets her be built but tells you what will not work well afloat: no masts, benches or engine, no bilge pump on a boat or ship, no anchor or anchors too small to hold every tile, too little ballast for her masts, a bowsprit with her deck ahead of it, a gun pointing across her own deck or with no open deck behind it, or a fitting walled in where the crew cannot reach it. On her other decks, a ladder that leads nowhere, a hold with no ladder up out of it and deck above with nothing holding it up are each a **Fix**. A **Note** is advice. Point at a line to light up the tiles it is about, or click it to keep them lit;
-    - **Her figures** shows her size against the most tiles a hull may have, her decks, her sides, what she costs, and her speed under sail, at the oars and under steam;
+    - **Her figures** shows her size against the most tiles a hull may have, her decks, her sides, what she costs, and her speed under sail, at the oars and under her engines;
     - **Save to the sheet** keeps the drawing, finished or not. **Unsaved changes** shows beside her name until you do.
 - **Copying a ship afloat:** hold a blank sheet of paper and click her tiller, then choose **Draw her lines**. Only her crew can draw her, and only while she is commissioned.
 - **Reading it:** examine the sheet, or use it in your hand. It tells you how many tiles she has and whether she is a small craft, a boat or a ship. It also lists the materials her floors and fittings cost to build by hand, and the speed she should make empty under sail on a reach and with every rowing bench manned. If her masts need more weight low in her, it tells you about how much ballast to carry.
@@ -802,6 +802,29 @@ A **design sheet** is a plan drawn on paper: one sheet can hold a ship, a submar
 - **Wiring:** cables, engines, generators and batteries aboard stay connected when she moves, so lamps and machines keep running under way. A cable that runs from her to the shore parts as soon as she moves. The same holds for slipway ships and the aircraft carrier.
 - Once commissioned she can sail onto deep salt water. If you strike her out there, the floors are plain planks again and will not last on the deep sea.
 - If the tiller is destroyed she is a raft of planks again. Set a new tiller and commission her.
+
+#### Engines on a design sheet
+
+The **Engines** group offers the steam engine and the engines the engine maker makes. The slipway builds each one at a set size and charges the same steel the engine maker would:
+
+| Engine | Size | Steel | Burns | Available |
+| --- | --- | --- | --- | --- |
+| Steam engine | - | 15 | Wood or coal in its fires | Always |
+| 2-stroke gasoline | 1000 cc | 40 | Gasoline | Machined Tools |
+| 4-stroke gasoline | 2000 cc | 100 | Gasoline | Machined Tools |
+| Ethanol-gasoline | 2000 cc | 120 | Ethanol or gasoline | Machined Tools |
+| Diesel | 2000 cc | 80 | Diesel | Machined Tools |
+| Biodiesel | 2000 cc | 90 | Diesel or biodiesel | Machined Tools |
+| Hot bulb | 2000 cc | 66 | Almost any oil or fuel | Machined Tools |
+| Hesselman | 2000 cc | 86 | Diesel, biodiesel or gasoline | Machined Tools, from 1943 |
+| Turbine | 2000 cc | 146 | Almost any oil or fuel | Machined Tools, from 1943 |
+| High efficiency gasoline | 2000 cc | 200 | Gasoline | Machined Tools, from 2013 |
+
+- Engines from a later era are not shown in the designer, and a sheet that has one cannot be built.
+- The slipway won't lay out a sheet with an engine-maker engine unless you know **Machined Tools**.
+- The turbine pushes hardest, then the high efficiency and 4-stroke gasoline engines. The diesel is weaker than gasoline but burns less fuel.
+- Every engine but the steam engine needs a fuel barrel. Once she is launched, put a barrel beside the engine, connect it to the engine and fill it with a fuel that engine burns. Then start the engine.
+- Breaking up a ship gives you her engine-maker engines back whole.
 
 #### Sharing plans as design codes
 
