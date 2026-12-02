@@ -290,6 +290,9 @@
 		return TRUE
 	if (!do_after(user, 50, A))
 		return TRUE
+	if (A.vars["pregnant"])
+		to_chat(user, SPAN_WARNING("\The [A] is already with young."))
+		return TRUE
 	A.vars["pregnant"] = TRUE
 	A.vars["birthCountdown"] = 600
 	A.stock_sire_productivity = sire_productivity
