@@ -174,7 +174,9 @@ class PreparationTests(unittest.TestCase):
         self.assertIn('/world/OpenPort(port)\n\treturn ..("none")', combined)
         self.assertIn('/client/New()\n\tdel(src)', combined)
         self.assertIn('#define SPAN_WARNING(X)', combined)
-        self.assertEqual(len(receipt['cases']), 12)
+        self.assertEqual(len(receipt['cases']), 14)
+        self.assertIn('interrupted-handoff', receipt['cases'])
+        self.assertIn('interrupted-logout', receipt['cases'])
 
     def test_receipt_hashes_bind_every_generated_dm_file(self):
         receipt = self.prepare()

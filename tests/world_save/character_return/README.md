@@ -41,8 +41,9 @@ slot comparisons remain intact. The synthetic client has no browser picker.
 
 ## Scope and cases
 
-Twelve scenarios are prepared: disk ownership/state round trip; first versus later
-return; failed handoff/retry; occupied and destroyed bed fallback; refused and
+Fourteen scenarios are prepared: disk ownership/state round trip; first versus later
+return; failed handoff/retry; disconnect during bed movement and reconnect
+with either a retained or a deleted lobby; occupied and destroyed bed fallback; refused and
 redirected movement; pre-existing reservation; recovery hold; dead-only admission;
 disabled-profile/TDM-policy preservation; and mismatched live/durable gateway
 slots refusing both reclaim and new admission, followed by successful handoff

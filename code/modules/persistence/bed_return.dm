@@ -300,7 +300,7 @@
 	if(!persistence_bed_return_enabled()) return TRUE
 	if(!lobby || !lobby.client || lobby.client.mob != lobby) return FALSE
 	if(reclaim_saved_player(lobby)) return FALSE
-	if(!lobby.client || lobby.client.mob != lobby) return FALSE
+	if(!lobby || !lobby.client || lobby.client.mob != lobby) return FALSE
 	if(character_return_pending(lobby.client.owner_key()))
 		to_chat(lobby, SPAN_WARNING("Your existing character or world recovery is not ready. No new character was created. Retry Join after recovery; ask an administrator if the hold persists."))
 		note_character_return_hold(lobby)

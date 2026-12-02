@@ -26,7 +26,7 @@
   },
   "procedure_sha256": {
     "code/modules/persistence/player_reclaim.dm": {
-      "/map_storage/proc/reclaim_saved_player": "6e815df3f17b7661be6b9aa654104769a653d3dfd7e103c001fa1c183f50b7e3",
+      "/map_storage/proc/reclaim_saved_player": "99df7ba423493ca3533e520a7f69c689424f18f84ecfcfbcc99bd7090e3c5c8d",
       "/map_storage/proc/find_restored_player": "aae3ded618b308c82ad1ab66197a1b00d1bb275dc9ca810595d5c5edddc85106"
     },
     "code/modules/persistence/bed_return.dm": {
@@ -36,7 +36,7 @@
       "/map_storage/proc/finish_character_return": "293e59097017478fe8afd0a23d42b19d1245a3ba9a923ac5a25759b4afc034f9",
       "/map_storage/proc/character_return_turf": "50cbb1adb8c73f73ffb2297f4c26a603b2e9a903842541d3a356a032ad4494f4",
       "/map_storage/proc/character_recovery_unready": "ad3acc9efa31ae0d786fa2a3f7992168cd6abf33a96f954e5a0ec51ef80b3d10",
-      "/map_storage/proc/allow_new_character": "099c2e4374587750db8e451a950ad2cee7540e91ab7efd71f34a5355ad4ee071"
+      "/map_storage/proc/allow_new_character": "c33c7b9ae10e8b803c212ae6054623083c25b012324d478c7af0a8429bbd1ba8"
     },
     "code/modules/persistence/region_gateway.dm": {
       "/proc/region_gateway_expected_slot_ok": "a45a37296fa1a79fa2bac588c0901de5804460ec338589b6d745f389dbf2b576"
