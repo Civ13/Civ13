@@ -14,6 +14,51 @@ async Task RejectAsync(Func<Task> action, string message) {
     try { await action(); } catch (Exception e) when (e is IOException or InvalidDataException or FormatException) { assertions++; return; }
     throw new Exception("Negative control accepted: " + message);
 }
+void TestUpdateReceipt() {
+    var updateRoot = Path.Combine(root, "blocked-update-receipt");
+    var receiptPath = Path.Combine(updateRoot, "native-update-result.json");
+    Directory.CreateDirectory(receiptPath);
+    // A built managed PE has the product version metadata needed for validation. The
+    // startup and restart callbacks are fixtures and never execute it.
+    var candidate = typeof(Updater).Assembly.Location;
+    var version = FileVersionInfo.GetVersionInfo(candidate).ProductVersion!.Split('+')[0];
+    var hash = Updater.Hash(candidate);
+    var target = Path.Combine(updateRoot, "Civ13.exe");
+    const string previous = "previous controlled launcher bytes";
+    File.WriteAllText(target, previous);
+    var restarted = false;
+    Exception? unexpectedFailure = null;
+    try {
+        Updater.ApplyVerifiedUpdate(candidate, target, hash, version, updateRoot,
+            path => Require(Updater.Hash(path) == hash, "startup check did not receive the replacement"),
+            _ => restarted = true);
+    } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+        unexpectedFailure = error;
+    }
+    Require(restarted && Updater.Hash(target) == hash, "receipt write failure undid a successful launcher update");
+    Require(unexpectedFailure is null, "a successful update threw after its restart callback returned");
+    Require(File.ReadAllText(target + ".previous") == previous, "receipt write failure lost the previous launcher backup");
+
+    File.WriteAllText(target, previous);
+    var startupFailure = new IOException("controlled update startup failure");
+    try {
+        Updater.ApplyVerifiedUpdate(candidate, target, hash, version, updateRoot,
+            _ => throw startupFailure, _ => throw new Exception("launcher restarted after its failed startup check"));
+        throw new Exception("failed startup was reported as successful");
+    } catch (IOException error) {
+        Require(ReferenceEquals(error, startupFailure), "receipt write failure hid the original startup failure");
+    }
+    Require(File.ReadAllText(target) == previous, "failed startup did not restore the previous launcher");
+    Require(!Directory.EnumerateFiles(updateRoot, "native-update-result.json.*.tmp").Any(),
+        "failed receipt writes left temporary files");
+
+    Directory.Delete(receiptPath);
+    Updater.ApplyVerifiedUpdate(candidate, target, hash, version, updateRoot, _ => { }, _ => { });
+    using var receipt = JsonDocument.Parse(File.ReadAllText(receiptPath));
+    Require(receipt.RootElement.GetProperty("success").GetBoolean()
+        && receipt.RootElement.GetProperty("version").GetString() == version
+        && receipt.RootElement.GetProperty("sha256").GetString() == hash, "successful update receipt was not recorded");
+}
 try {
     using (var helpText = new StringWriter()) {
         var oldOutput = Console.Out;
@@ -69,6 +114,11 @@ try {
         await ServerDiscoveryTests.Run(root);
         await HostStatusTests.Run(root);
         await TopicPacingTests.Run(root);
+        return 0;
+    }
+    TestUpdateReceipt();
+    if (args.SequenceEqual(new[] { "--update-receipt-only" })) {
+        Console.WriteLine($"PASS: {assertions} launcher update receipt assertions.");
         return 0;
     }
     assertions += await ByondDetectionTests.Run(root);

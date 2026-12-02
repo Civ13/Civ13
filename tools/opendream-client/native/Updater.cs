@@ -196,12 +196,19 @@ public static class Updater {
     }
     public static void AtomicText(string path, string text) {
         var stage = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        using (var output = new FileStream(stage, FileMode.CreateNew)) {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(text);
-            output.Write(bytes);
-            output.Flush(true);
+        var output = new FileStream(stage, FileMode.CreateNew);
+        try {
+            using (output) {
+                var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+                output.Write(bytes);
+                output.Flush(true);
+            }
+            File.Move(stage, path, true);
+        } catch {
+            try { File.Delete(stage); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            throw;
         }
-        File.Move(stage, path, true);
     }
     public static void ValidateExecutable(string path, string version) {
         using (var stream = File.OpenRead(path)) {
@@ -244,7 +251,6 @@ public static class Updater {
             }
             // The new launcher must be able to acquire the setup lock.
             restart(target);
-            AtomicText(Path.Combine(root, "native-update-result.json"), JsonSerializer.Serialize(new { success = true, version, sha256 = expected }));
         } catch (Exception failure) {
             var rolledBack = false;
             try {
@@ -256,9 +262,17 @@ public static class Updater {
                     }
                 }
             } finally {
-                AtomicText(Path.Combine(root, "native-update-result.json"), JsonSerializer.Serialize(new { success = false, rolledBack, error = failure.Message }));
+                WriteUpdateResult(root, new { success = false, rolledBack, error = failure.Message });
             }
             throw;
+        }
+        WriteUpdateResult(root, new { success = true, version, sha256 = expected });
+    }
+    private static void WriteUpdateResult<T>(string root, T result) {
+        try {
+            AtomicText(Path.Combine(root, "native-update-result.json"), JsonSerializer.Serialize(result));
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+            Console.Error.WriteLine("Could not save the launcher update result. " + DescribeFailure(error));
         }
     }
 }
