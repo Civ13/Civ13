@@ -184,7 +184,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 				var/list/P = sub_draught_fittings[C[2]]
 				entry += P["path"]
 			if (row == length && col == 2)
-				entry += /obj/structure/engine/internal/diesel/premade/chiha
+				entry += /obj/structure/engine/internal/diesel/premade/submarine
 				entry += /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank
 			.["[col],[row]"] = entry
 

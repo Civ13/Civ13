@@ -217,6 +217,65 @@ var/picker_runtime_error = FALSE
 			world.log << "stores row without a picture or usage note: [label]"
 	picker_check(stores_drawn == stock.len, "every tutorial stores row has a picture and a usage note ([stores_drawn] of [stock.len])")
 
+	// Engine maker: fuel, size range and what the steel in hand allows, before the size prompt.
+	var/list/hotbulb_row = enginemaker_row("Hot Bulb Engine (33 sheets per 1000 cc)", /obj/structure/engine/internal/hotbulb, 100)
+	picker_check(hotbulb_row["name"] == "Hot Bulb Engine" && hotbulb_row["value"] == "Hot Bulb Engine (33 sheets per 1000 cc)" && isnull(hotbulb_row["disabled"]) && ("Runs on: Any liquid fuel" in hotbulb_row["details"]) && ("200 to 45000 cc" in hotbulb_row["details"]) && ("Up to 3030 cc with your steel" in hotbulb_row["details"]), "an engine row gives fuel, size range and the largest size the steel allows")
+	var/list/short_row = enginemaker_row("Hot Bulb Engine (33 sheets per 1000 cc)", /obj/structure/engine/internal/hotbulb, 6)
+	picker_check(short_row["disabled"] == "The smallest needs 7 steel; you hold 6." && isnull(enginemaker_row("Hot Bulb Engine (33 sheets per 1000 cc)", /obj/structure/engine/internal/hotbulb, 7)["disabled"]), "too little steel for the smallest engine greys the row with the amount")
+	var/engines_drawn = TRUE
+	for (var/engine_path in list(/obj/structure/engine/internal/turbine, /obj/structure/engine/internal/hotbulb, /obj/structure/engine/internal/gasoline, /obj/structure/engine/internal/gasoline/efficient, /obj/structure/engine/internal/gasoline/ethanol, /obj/structure/engine/internal/gasoline/twostroke, /obj/structure/engine/internal/diesel, /obj/structure/engine/internal/diesel/biodiesel, /obj/structure/engine/internal/hesselman))
+		var/atom/prototype = engine_path
+		var/list/facts = enginemaker_facts(engine_path)
+		if (!(initial(prototype.icon_state) in icon_states(initial(prototype.icon))) || !length(initial(prototype.desc)) || facts[1] <= 0 || facts[2] <= facts[1] || !length(facts[3]))
+			engines_drawn = FALSE
+			world.log << "engine row incomplete: [engine_path]"
+	picker_check(engines_drawn, "every engine the maker offers has a picture, a description, a size range and fuels")
+	// Bookcase and keychain rows answer with the object itself.
+	var/obj/structure/bookcase/shelf = new(locate(7, 7, 1))
+	var/obj/item/weapon/book/first_book = new(shelf)
+	var/obj/item/weapon/book/second_book = new(shelf)
+	first_book.name = "ledger"
+	second_book.name = "ledger"
+	second_book.author = "Ada"
+	var/list/shelf_rows = list()
+	for (var/obj/item/I in shelf.contents)
+		shelf_rows += list(picker_option("[shelf_rows.len + 1]. [I.name]", null, I, null, null, I))
+	picker_check(shelf_rows.len == 2 && shelf_rows[1]["name"] != shelf_rows[2]["name"] && shelf_rows[2]["value"] == second_book, "two books with one name are two rows that each carry their own book")
+
+	// Furniture projects: every frame, finish and covering is drawn from sprites that exist.
+	var/furniture_drawn = TRUE
+	for (var/frame_shape in list("Chair", "Bed", "Stool"))
+		for (var/finish_name in list("Natural", "Honey", "Dark"))
+			var/list/picture = furniture_design_picture(frame_shape, finish_name, furniture_upholstery_record("cloth", "#a8342c"), furniture_upholstery_record("leather"))
+			var/list/stack = picture["layers"]
+			if (!picker_is_layered(picture) || stack.len != (frame_shape == "Stool" ? 2 : 3) || stack[1][3] != furniture_finish_color(finish_name))
+				furniture_drawn = FALSE
+				world.log << "furniture picture wrong: [frame_shape] [finish_name]"
+			for (var/list/layer in stack)
+				if (!(layer[2] in icon_states(layer[1])))
+					furniture_drawn = FALSE
+					world.log << "furniture layer without a sprite: [frame_shape] [layer[2]]"
+	picker_check(furniture_drawn, "every furniture frame, finish and covering is drawn from sprites that exist")
+	var/list/chair_slots = furniture_slot_rows("Chair", "Natural", furniture_upholstery_record("leather"), null, "Already bare")
+	picker_check(chair_slots.len == 2 && chair_slots[1]["name"] == "Seat" && isnull(chair_slots[1]["disabled"]) && chair_slots[1]["desc"] == "Now leather." && chair_slots[2]["disabled"] == "Already bare" && length(furniture_slot_rows("Stool", "Natural", null, null)) == 1, "upholstery rows say what covers each part and grey a bare part for removal")
+
+	// Arms and flags: every charge is drawn on the banner from sprites that exist.
+	var/heraldry_drawn = TRUE
+	for (var/charge_shape in faction_symbol_shapes)
+		var/list/banner = heraldry_picture(charge_shape, "#1F4E9A", "#D4AF37")
+		var/list/banner_stack = banner["layers"]
+		if (banner_stack.len != 4 || banner_stack[2][3] != "#D4AF37" || banner_stack[3][3] != "#1F4E9A" || banner_stack[4][3] != "#D4AF37")
+			heraldry_drawn = FALSE
+		for (var/list/layer in banner_stack)
+			if (!(layer[2] in icon_states(layer[1])))
+				heraldry_drawn = FALSE
+				world.log << "banner layer without a sprite: [charge_shape] [layer[2]]"
+	for (var/tincture in house_arms_tinctures())
+		if (!picker_swatch_valid(house_arms_tinctures()[tincture]))
+			heraldry_drawn = FALSE
+	picker_check(heraldry_drawn && faction_symbol_shapes.len >= 6, "every charge and tincture can be drawn on the banner preview")
+	picker_check(isnull(heraldry_edit(H, "House Arms", null)), "an arms editor nobody answers decides nothing")
+
 	// The window's answers.
 	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
 	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)
@@ -241,4 +300,5 @@ var/picker_runtime_error = FALSE
 	picker_check(isnull(pick_option(H, "Pick", "Probe", options)), "an agent with no usual choice cancels")
 	picker_check(pick_option(H, "Pick", "Probe", options, "One") == "One", "an agent takes the usual choice by name")
 	picker_check(pick_option(H, "Pick", "Probe", options, 33) == 33, "an agent's pick returns the option's value")
+	picker_check(pick_option(H, "Which book?", "Bookcase", shelf_rows, second_book) == second_book, "a pick among same-named books returns the book itself")
 	picker_check(isnull(pick_option(H, "Pick", "Probe", list(options[2]))), "only options that are off: nothing to pick")

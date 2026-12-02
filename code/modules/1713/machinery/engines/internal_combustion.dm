@@ -10,6 +10,11 @@
 //Turbine
 
 #define FUEL_CONSUMPTION_MODIFIER 2
+// The share of its full-load burn an engine pays to drive a hull at full
+// ahead, on top of its idle share. It was 0.9: a 2000 cc ship engine emptied
+// a 450-unit tank in under eight minutes. At 0.15 the tank lasts half an hour
+// at full ahead and longer at the slower steps.
+#define ENGINE_CRAFT_LOAD_SHARE 0.15
 
 /obj/structure/engine/internal
 	name = "internal combustion engine"
@@ -159,7 +164,7 @@
 // drawn airship's engines with it).
 /// Returns the fuel an engine of that full-load burn pays to drive a hull for seconds at share of full power.
 /proc/engine_craft_fuel(efficiency, share = 1, seconds = 1)
-	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * 0.9
+	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * ENGINE_CRAFT_LOAD_SHARE
 
 /// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
 /proc/engine_fuel_per_second(efficiency, share = 1)
