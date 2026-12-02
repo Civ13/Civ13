@@ -10,9 +10,9 @@
 	explosion_resistance = TRUE
 	health = 10 // 50 is waaaaaay to fucking high.
 	var/destroyed = FALSE
-	// Map-authored bars and fences can use a different sheet or state from their type.
-	var/intact_icon
 	var/intact_icon_state
+	var/restore_type_icon = FALSE
+	var/swapped_custom_icon
 	var/hitsound = 'sound/effects/grillehit.ogg'
 	flammable = TRUE
 	not_movable = TRUE
@@ -22,17 +22,26 @@
 
 /obj/structure/grille/New()
 	..()
-	intact_icon = icon
 	intact_icon_state = icon_state
 	for (var/obj/structure/wild/W in get_turf(src))
 		qdel(W)
 
 /obj/structure/grille/update_icon()
 	if (destroyed)
-		icon = 'icons/obj/structures.dmi'
+		if (icon != 'icons/obj/structures.dmi')
+			// Type-default sheets can be restored without saving a second DMI per grille.
+			restore_type_icon = (icon == initial(icon))
+			if (!restore_type_icon)
+				swapped_custom_icon = icon
+			icon = 'icons/obj/structures.dmi'
 		icon_state = "grille-b"
 		return
-	icon = intact_icon
+	if (restore_type_icon)
+		icon = initial(icon)
+		restore_type_icon = FALSE
+	else if (swapped_custom_icon)
+		icon = swapped_custom_icon
+		swapped_custom_icon = null
 	icon_state = intact_icon_state
 /*
 /obj/structure/grille/Bumped(atom/user)

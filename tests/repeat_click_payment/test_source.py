@@ -33,13 +33,16 @@ class RepeatClickPayment(unittest.TestCase):
 
         declaration = '/obj/structure/grille/update_icon'
         appearance = proc('code/game/objects/structures/grille.dm', declaration)
-        appearance = re.sub(r'\b(icon|icon_state|intact_icon|intact_icon_state|destroyed)\b', r'G.\1', appearance)
+        appearance = appearance.replace('initial(icon)', 'G.initial_sheet')
+        appearance = re.sub(r'\b(icon|icon_state|intact_icon_state|destroyed|restore_type_icon|swapped_custom_icon)\b',
+                            r'G.\1', appearance)
         update_icon = adapter.project(declaration + '()\n' + appearance, declaration, 'G', {})
 
         def run(branch_source, available, destroyed, initial_health=10, initial_icon='grille',
                 broken_type=False, details=False):
             grilles = [SimpleNamespace(destroyed=value, health=0, density=False, icon_state='broken',
-                                       initial_health=initial_health, intact_icon='intact.dmi',
+                                       initial_health=initial_health, initial_sheet='intact.dmi',
+                                       restore_type_icon=True, swapped_custom_icon=None,
                                        intact_icon_state='grille' if broken_type else initial_icon,
                                        broken_type=broken_type, initial_density=not broken_type)
                        for value in destroyed]
