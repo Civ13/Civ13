@@ -68,8 +68,10 @@ class ItemPileTargetingTest(unittest.TestCase):
         for field in ('I.pixel_x', 'I.pixel_y', 'I.step_x', 'I.step_y', 'I.invisibility'):
             self.assertIn(field, key)
         refresh = proc(PILES, '/proc/item_pile_refresh(')
-        self.assertIn('var/appearance = I.appearance', refresh)
-        self.assertIn('scratch.mouse_opacity = I.pile_opacity', refresh)
+        self.assertIn('item_pile_original_appearance(I, scratch)', refresh)
+        original = proc(PILES, '/proc/item_pile_original_appearance(')
+        self.assertIn('return I.appearance', original)
+        self.assertIn('scratch.mouse_opacity = I.pile_opacity', original)
         self.assertIn('appearances[key] != appearance', refresh)
         self.assertIn('if (mixed[key] || top[key] == I)', refresh)
         move = proc(PILES, '/proc/item_pile_moved(')
