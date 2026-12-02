@@ -566,9 +566,25 @@ var/global/list/airborne_aircraft = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	var/share = flight_state == AIRCRAFT_CRUISE ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW
 	// A heavier load burns more to stay up (aircraft_load.dm).
-	return flight_fuel_efficiency(E) * AIRCRAFT_FUEL_MODIFIER * share * flight_fuel_node_scale(driver) * load_scale()
+	return aircraft_flight_burn(flight_fuel_efficiency(E), flight_state == AIRCRAFT_CRUISE, flight_fuel_node_scale(driver), load_scale())
+
+// The sums of flight fuel on plain figures, so a plane that is only drawn
+// (craft/vehicle_figures.dm) is reckoned exactly as one in the air.
+// efficiency is the engine's full-load burn as flight reckons it.
+/// Returns the extra fuel a second of flight burns for an engine of that thrift, in low flight or at cruise.
+/proc/aircraft_flight_burn(efficiency, cruise = FALSE, node_scale = 1, load = 1)
+	return efficiency * AIRCRAFT_FUEL_MODIFIER * (cruise ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW) * node_scale * load
+
+/// Returns the fuel a second of the engine's own running burns at that share of its full power.
+/proc/aircraft_running_burn(efficiency, share = ENGINE_IDLE_POWER_SHARE)
+	return efficiency * clamp(share, ENGINE_IDLE_POWER_SHARE, 1) * AIRCRAFT_FUEL_MODIFIER
+
+/// Returns the whole seconds of flight that much fuel lasts at that burn a second.
+/proc/aircraft_endurance_seconds(fuel, per_second)
+	if (per_second <= 0)
+		return fuel > 0 ? AIRCRAFT_LOW_FUEL_SECONDS * 100 : 0
+	return round(fuel / per_second)
 
 // The engine's thrift as flight burn reckons it. Hand-built airframes
 // override it (aircraft_assembly.dm).
@@ -586,11 +602,8 @@ var/global/list/airborne_aircraft = list()
 	var/best = 0
 	for (var/F in E.fuels)
 		best = max(best, E.fueltank.reagents.get_reagent_amount(F))
-	var/running = E.maxpower > 0 ? E.fuelefficiency * (clamp(E.currentpower, E.maxpower * 0.1, E.maxpower) / E.maxpower) * AIRCRAFT_FUEL_MODIFIER : 0
-	var/per_second = flight_burn_per_second() + running
-	if (per_second <= 0)
-		return best > 0 ? AIRCRAFT_LOW_FUEL_SECONDS * 100 : 0
-	return round(best / per_second)
+	var/running = E.maxpower > 0 ? aircraft_running_burn(E.fuelefficiency, E.currentpower / E.maxpower) : 0
+	return aircraft_endurance_seconds(best, flight_burn_per_second() + running)
 
 // Once a flight, a warning while there is still time to land.
 /// Warns the pilot once a flight when the fuel left lasts under AIRCRAFT_LOW_FUEL_SECONDS.

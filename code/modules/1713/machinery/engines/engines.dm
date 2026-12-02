@@ -103,7 +103,7 @@
 */
 			else
 				C.powered = FALSE
-	return min(max(powerused,maxpower*0.1), maxpower) //minimum powerused is 10% of maxpower, maximum is the maxpower value
+	return min(max(powerused,maxpower*ENGINE_IDLE_POWER_SHARE), maxpower) //minimum powerused is 10% of maxpower, maximum is the maxpower value
 	//TODO: differentiating between "movement" connections and "static" connections, so speed and weight can be calculated.
 
 

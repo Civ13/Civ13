@@ -32,7 +32,8 @@ var/global/list/vehicle_draught_axes = vehicle_draught_axes_table()
 /proc/vehicle_draught_axes_table()
 	return list(
 	"car" = list("name" = "light axis", "path" = /obj/structure/vehicleparts/axis/car, "cost" = list("steel" = 10), "frames" = list("s", "w")),
-	"heavy" = list("name" = "heavy axis", "path" = /obj/structure/vehicleparts/axis/heavy, "cost" = list("steel" = 30), "frames" = list("s", "w")),
+	// "gears": the tenths of a second a tile takes in each gear, for an axis with no row of the speed ladder (vehicle_figures.dm).
+	"heavy" = list("name" = "heavy axis", "path" = /obj/structure/vehicleparts/axis/heavy, "cost" = list("steel" = 30), "frames" = list("s", "w"), "gears" = list(13, 9, 7)),
 	"plane" = list("name" = "airframe controls", "path" = /obj/structure/vehicleparts/axis/aircraft/airframe, "cost" = list("steel" = 12), "frames" = list("a")),
 )
 
@@ -388,13 +389,15 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /datum/vehicle_draught/proc/check_design()
 	return design_report("vehicle_sheet", src)
 
-/// Returns an HTML summary of the draught: kind, size, cost, weight, speed limit and check results.
-/datum/vehicle_draught/proc/summary_text()
+/// Returns an HTML summary of the draught: kind, size, cost, weight, speed limit, performance figures and check results.
+/datum/vehicle_draught/proc/summary_text(mob/pilot = null)
 	var/list/A = vehicle_draught_axes[axis]
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a [kind_word()] [width] tiles wide and [length] long on a [A["name"]], front to the top of the sheet."
 	lines += "Building it takes [costs_text()]. It is drawn for a [cc]cc [engine_name()]."
 	lines += "It weighs [round(weight())] empty and [round(crewed_weight())] with a crew of [crew()]; it can move [round(move_limit())] at most."
+	// What it will do on a full tank (vehicle_figures.dm).
+	lines += figure_lines(pilot)
 	var/datum/design_report/R = check_design()
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn it can be built by hand and assembled."
 	lines += R.chat_lines()
@@ -504,7 +507,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 /// Shows H a menu to draw on, export or import the sheet's vehicle design D.
 /obj/item/ship_draught/proc/vehicle_sheet_menu(mob/living/human/H, datum/vehicle_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = WWinput(H, D.summary_text(H), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")
 		open_vehicle_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)
