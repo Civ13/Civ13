@@ -47,6 +47,9 @@ var/global/list/faith_god_rules_cache = null
 	var/list/sanctity = faith_sanct_catalogue() // faith_sanctity.dm: sanctity and redemption
 	for (var/id in sanctity)
 		.[id] = sanctity[id]
+	var/list/sites = faith_site_catalogue() // faith_site_rules.dm: kinds of holy site
+	for (var/id in sites)
+		.[id] = sites[id]
 
 /proc/faith_god_rule_text(id, list/values)
 	var/list/rule = faith_god_catalogue()[id]

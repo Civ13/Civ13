@@ -2216,6 +2216,10 @@
 				P.symbol = PF["symbol"]
 				P.color1 = PF["color1"]
 				P.color2 = PF["color2"]
+		else if (istype(O, /obj/structure/religious/torii)) // faith_holy_sites.dm
+			var/obj/structure/religious/torii/G = O
+			G.religion = H.religion
+			G.torii_named()
 		else if (istype(O,/obj/covers/roads))
 			var/obj/covers/roads/DR = O
 			if (H.dir == NORTH || H.dir == SOUTH)

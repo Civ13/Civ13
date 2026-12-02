@@ -57,18 +57,21 @@
 	if (A.session)
 		to_chat(src, SPAN_WARNING("A worship session is already being held here."))
 		return FALSE
+	if (!A.faith_site_ready(src)) // faith_holy_sites.dm
+		return FALSE
 	A.session = TRUE
 	A.visible_message("[src] starts holding a worshipping session of the [religion] religion...")
 	var/list/start = A.faith_worshippers()
-	var/held = do_after(src, FAITH_WORSHIP_TIME, A)
+	var/held = A.faith_site_hold(src, FAITH_WORSHIP_TIME, start)
 	A.session = FALSE
 	if (!held || QDELETED(A))
 		A.visible_message("[src] breaks off the worship.")
 		return FALSE
 	var/list/attendees = list()
 	for (var/mob/living/human/M in A.faith_worshippers())
-		if (M != src && (M in start))
+		if (M != src && (M in start) && A.faith_site_took_part(M))
 			attendees += M
+	attendees = A.faith_site_cap(attendees)
 	A.visible_message("[src] finishes the worshipping session of the [religion] religion.")
 	if (!attendees.len)
 		to_chat(src, SPAN_NOTICE("No one stayed to worship with you."))
