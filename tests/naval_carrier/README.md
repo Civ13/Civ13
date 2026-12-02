@@ -606,7 +606,9 @@ The host doorman, peer polls, the transfer agent and the sea-crossing gate's dep
 - **Stale continuation:** a crossing whose hold was replaced comes back "called off", without moving her or clearing the newer hold.
 - **Lost reply:** no doorman reply holds her for Far One and Far Two is not asked; when the wake runs out she is free and still there.
 - **Late readiness:** after a wake ran out her voyage still holds Far One, and when it answers late she crosses with no second wake.
-- **Retry:** a crew problem after the wake keeps her bound (no Turn back); the retry crosses on the first wake.
+- **Retry:** a crew problem after the wake frees her helm at once (no hold, crew released, voyage still on); the retry crosses on the first wake.
+- **Failed edge crossing:** sailing on with no voyage, a crew problem after the wake leaves no hold, the crew can act and ring a speed at once, and another land may be chosen.
+- **Party turned back:** when the agent takes nobody she is built again where she lay with a new, working tiller; the struck tiller is deleted and nothing is held.
 - **Courses:** while a course is plotted another course or crossing waits; with no answer she sails on it unconfirmed and asks again under way with the same voyage id; Turn back before landfall and scouting are unchanged.
 
 ## Sea lighting behind a ship (`sea_lighting_probe.dm`)
