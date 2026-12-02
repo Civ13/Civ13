@@ -602,15 +602,15 @@ var/global/list/region_travel_carry_types = list(
 		if(master) apprentice.scholar_master = master.scholar_identity()
 
 // Collect only local return state. No mentor name or life token enters a peer manifest.
-/proc/region_travel_scholar_returns(list/packed)
+/proc/region_travel_scholar_returns(list/travellers)
 	var/list/records = list()
-	for(var/mob/living/human/H in packed)
+	for(var/mob/living/human/H in travellers)
 		if(!istext(H.scholar_master)) continue
 		var/mob/living/human/master = H.local_scholar_master()
 		var/life = master ? master.ensure_scholar_life_id() : H.scholar_master_life_id
 		if(life)
 			records[H.persistence_owner_ckey] = list("master_life" = life, "master_label" = H.scholar_master)
-	for(var/mob/living/human/H in packed)
+	for(var/mob/living/human/H in travellers)
 		if(!H.scholar_life_id) continue
 		var/list/record = records[H.persistence_owner_ckey]
 		if(!islist(record))
@@ -1168,6 +1168,8 @@ var/global/list/region_stopped_alerted = list()
 		return
 	var/list/payloads = list()
 	var/list/packed = list()
+	var/list/scholar_records = region_travel_scholar_returns(ready)
+	var/list/return_scholars
 	var/total = 0
 	for(var/mob/living/human/H in ready)
 		// The status checks above can yield. Never pack a body that moved away.
@@ -1194,10 +1196,16 @@ var/global/list/region_stopped_alerted = list()
 		// One request carries the whole party, each payload escaped as a JSON
 		// string: whoever would take it past the agent's limit stays.
 		var/size = length(json_encode(payload))
+		var/list/record = scholar_records?[H.persistence_owner_ckey]
+		if(record)
+			size += length(json_encode(H.persistence_owner_ckey)) + length(json_encode(record)) + 2
 		if(total + size > REGION_TRAVEL_PARTY_MAX)
 			stayed[H] = "Too much is already going with this party. Travel again in a moment."
 			continue
 		total += size
+		if(record)
+			if(!return_scholars) return_scholars = list()
+			return_scholars[H.persistence_owner_ckey] = record
 		payloads += payload
 		packed[H] = list(payload, items, H.client, leave_behind)
 	if(!payloads.len || (departure_whole_party() && payloads.len != members.len)) return
@@ -1216,7 +1224,7 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), region_travel_scholar_returns(packed))
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)
