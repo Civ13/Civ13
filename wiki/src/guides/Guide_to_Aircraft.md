@@ -153,7 +153,7 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Stalling:** a plane that flies slower than **second gear** for 3 seconds, or whose engine stops, stalls and crash-lands on the nearest clear ground below. You get one warning to throttle up first.
 - **Map edge:** where another land or an ocean lies beyond, the plane flies on over the edge (see [Flying to another continent](#flying-to-another-continent)). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
-- **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. Watch the tank, because an engine that runs dry in the air is a stall.
+- **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit, so a full small tank lasts about a minute and a half of low flight. As you lift off you are told how many seconds of flight the tank holds, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
 
 ## Flying to another continent
 
