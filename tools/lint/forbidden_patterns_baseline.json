@@ -57,7 +57,7 @@
       "code/game/mob/living/simple_animal/hostile/monsters.dm": 1,
       "code/game/mob/living/simple_animal/hostile/mosquitoes.dm": 1,
       "code/game/mob/living/simple_animal/hostile/snake.dm": 1,
-      "code/game/mob/living/simple_animal/hostile/tactical_ai.dm": 3,
+      "code/game/mob/living/simple_animal/hostile/tactical_ai.dm": 2,
       "code/game/mob/living/simple_animal/hostile/wolf.dm": 1,
       "code/game/mob/living/simple_animal/simple_ai.dm": 2,
       "code/game/mob/living/simple_animal/simple_animal.dm": 1,

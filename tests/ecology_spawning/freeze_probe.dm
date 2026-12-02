@@ -59,8 +59,41 @@ var/eco_runtime_error = FALSE
 			return TRUE
 	return FALSE
 
+/proc/eco_replacement_flee_checks()
+	var/mob/living/simple_animal/hostile/sabertooth/lion/lion = new(locate(18, 25, 1))
+	var/mob/living/simple_animal/deer/eco_probe/attacker = new(locate(8, 25, 1))
+	var/first_start = world.time
+	lion.animal_provoked(attacker)
+	eco_check(eco_moves_within(lion, 20), "the first ranged hit starts the lion fleeing")
+	sleep(max(0, first_start + 45 - world.time))
+
+	// Another ranged hit starts a fresh retreat just before the old timeout.
+	attacker.forceMove(locate(lion.x + 10, lion.y, 1))
+	var/second_start = world.time
+	lion.animal_provoked(attacker)
+	eco_check(eco_moves_within(lion, 8), "the second ranged hit starts a replacement retreat")
+	sleep(max(0, first_start + 52 - world.time))
+	attacker.forceMove(locate(lion.x + 10, lion.y, 1))
+	eco_check(eco_moves_within(lion, 12), "the replacement flee keeps moving after the first timeout")
+
+	sleep(max(0, second_start + 52 - world.time))
+	attacker.forceMove(locate(lion.x + 10, lion.y, 1))
+	eco_check(!eco_moves_within(lion, 12), "the replacement flee stops at its own timeout")
+
+	var/third_start = world.time
+	lion.animal_provoked(attacker)
+	sleep(max(0, third_start + 45 - world.time))
+	lion.npc_subtile_species_walk("direction", null, 3, NORTH)
+	eco_check(eco_moves_within(lion, 8), "a different native walk takes over the retreat")
+	sleep(max(0, third_start + 52 - world.time))
+	eco_check(eco_moves_within(lion, 12), "the old flee timeout leaves the replacement walk running")
+	walk(lion, 0)
+	qdel(attacker)
+	qdel(lion)
+
 /proc/eco_freeze_checks()
 	ecology_world_unwatched = FALSE
+	eco_replacement_flee_checks()
 	// Native walker started before the last player left.
 	var/mob/living/simple_animal/deer/eco_probe/N = new(locate(20, 20, 1))
 	N.npc_subtile_species_walk("random", null, 1)
