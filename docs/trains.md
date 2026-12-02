@@ -827,9 +827,11 @@ does until they are put back.
   `crash_jolt()`. Small one-tile engines only lose their fire, as in a crash.
 - **Rerailing.** A **rerailing jack** (`/obj/item/train_jack`, 6 iron,
   `rail_steam`) on a derailed section lifts it back (`rerail()`), a section
-  at a time; there has to be rail under it (`rerail_problem()`). A heavy
-  engine also needs `train_breakdown_crane()`: the crane of a braced crane
-  car with fuel within five tiles, which spends one haul.
+  at a time, with rail under the section being lifted. A heavy engine is
+  lifted as a whole, so it must have rail under every section
+  (`rerail_problem()`). It also needs
+  `train_breakdown_crane()`: the crane of a braced crane car with fuel
+  within five tiles, which spends one haul.
 
 Not built: damaged rails (rails have no wear) and trailing a switch set the
 wrong way (the track model has no trailing switches).

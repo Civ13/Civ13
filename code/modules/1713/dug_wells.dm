@@ -393,6 +393,11 @@
 /obj/structure/sink/well/on_runtime_spawn()
 	..()
 	well_adopt_site()
+	well_refresh_runoff()
+
+/obj/structure/sink/well/after_load()
+	..()
+	well_refresh_runoff()
 
 /// Takes over the depth and state of any dug well on this tile.
 /obj/structure/sink/well/proc/well_adopt_site()
@@ -476,7 +481,8 @@
 	var/tmp/well_bailed_for_cleanup = FALSE
 
 /obj/structure/sink/well/persistence_runtime_var(key)
-	return key == "well_bailed_for_cleanup" || ..()
+	// The apron underlay is rebuilt from the fitted direction and neighboring ditch.
+	return key == "well_bailed_for_cleanup" || key == "well_runoff_sprite" || key == "underlays" || ..()
 
 /obj/structure/sink/well/well_pauses_recharge()
 	return well_bailed_for_cleanup
@@ -586,18 +592,68 @@
 	var/well_cover_closed = FALSE
 	// A shallow apron drain leads downhill from the rim; never into the shaft.
 	var/well_drain_dir = 0
+	var/tmp/image/well_runoff_sprite
 	// Saved with the site, including when the lining is replaced.
 	var/civic_well_surveyed = FALSE
 	var/civic_well_stages = 0
 	var/civic_filter_remaining = 0
 
-/// Returns TRUE when the tile in the given direction can serve as the well's runoff outlet.
-/obj/structure/sink/well/proc/well_runoff_outlet(direction)
+/obj/structure/sink/well/proc/well_runoff_tile(direction)
 	var/turf/T = get_turf(src)
 	if (!T || !(direction in cardinal))
-		return FALSE
+		return null
 	var/turf/floor/outlet = get_step(T, direction)
-	return istype(outlet) && !outlet.density && outlet.is_diggable && !outlet.terrain_floor_covered() && !istype(outlet, /turf/floor/beach/water) && !istype(outlet, /turf/floor/lava) && !sewer_piece_at(outlet) && !flood_depth_at(outlet) && terrain_height_at(outlet) < terrain_height_at(T)
+	if (!istype(outlet) || outlet.density || !outlet.is_diggable || outlet.terrain_floor_covered() || istype(outlet, /turf/floor/beach/water) || istype(outlet, /turf/floor/lava) || terrain_height_at(outlet) >= terrain_height_at(T))
+		return null
+	return outlet
+
+// Used for the physical join. A temporary blockage does not remove the dug channel.
+/obj/structure/sink/well/proc/well_runoff_ditch()
+	var/obj/structure/sewer_piece/drain/ditch/D = sewer_piece_at(well_runoff_tile(well_drain_dir))
+	return istype(D) ? D : null
+
+// Apron drainage ends at the receiving tile. The well is outside the sewer graph.
+/obj/structure/sink/well/proc/well_runoff_target(direction)
+	var/turf/outlet = well_runoff_tile(direction)
+	if (!outlet || flood_depth_at(outlet))
+		return null
+	var/obj/structure/sewer_piece/P = sewer_piece_at(outlet)
+	if (!P)
+		return outlet
+	var/obj/structure/sewer_piece/drain/ditch/D = P
+	if (istype(D) && !D.clogged)
+		return D
+	return null
+
+/// Returns TRUE when the tile in the given direction can serve as the well's runoff outlet.
+/obj/structure/sink/well/proc/well_runoff_outlet(direction)
+	return !!well_runoff_target(direction)
+
+/obj/structure/sink/well/proc/well_runoff_description(direction)
+	var/atom/target = well_runoff_target(direction)
+	if (isturf(target))
+		return "runs [dir2text(direction)] to open ground"
+	if (target)
+		return "runs [dir2text(direction)] into a drain ditch"
+	return "runs [dir2text(direction)] to a blocked outlet"
+
+/obj/structure/sink/well/proc/well_update_runoff_sprite()
+	if (well_runoff_sprite)
+		underlays -= well_runoff_sprite
+		well_runoff_sprite = null
+	if (well_runoff_ditch())
+		well_runoff_sprite = image('icons/obj/sewers.dmi', icon_state = "ditch[well_drain_dir]")
+		well_runoff_sprite.mouse_opacity = 0
+		underlays += well_runoff_sprite
+
+/obj/structure/sink/well/proc/well_refresh_runoff(force = FALSE)
+	well_update_runoff_sprite()
+	if (well_drain_dir || force)
+		sewer_update_around(get_turf(src))
+
+/obj/structure/sink/well/proc/well_set_runoff_direction(direction)
+	well_drain_dir = direction
+	well_refresh_runoff(TRUE)
 
 /// Returns TRUE when floodwater at the well's tile can enter it.
 /obj/structure/sink/well/proc/well_flood_ingress()
@@ -638,7 +694,7 @@
 	if (well_cover)
 		to_chat(user, SPAN_NOTICE("The cover is [well_cover_closed ? "closed" : "open"]. A shut cover keeps out shallow runoff; a fitted hand pump can still draw water."))
 	if (well_drain_dir)
-		to_chat(user, SPAN_NOTICE("Its runoff drain runs [dir2text(well_drain_dir)][well_runoff_outlet(well_drain_dir) ? "." : ", but its outlet is not clear and downhill."]"))
+		to_chat(user, SPAN_NOTICE("Its runoff drain [well_runoff_description(well_drain_dir)]."))
 	to_chat(user, SPAN_NOTICE("Use Improve Well to fit or remove runoff protection."))
 	if (civic_well_available())
 		to_chat(user, SPAN_NOTICE("Use Survey Municipal Well to record a waterworks inspection. A hand-pumped well can also take a municipal filter."))
@@ -679,7 +735,7 @@
 	if (!istype(M, mat_type) || !M.can_use(cost))
 		return "Hold [cost] [kind == "cover" ? "wood planks" : "stone"] in your other hand."
 	if (kind == "drain" && !well_runoff_outlet(get_dir(src, H)))
-		return "Stand on a clear, dry and lower tile directly north, south, east or west of the well."
+		return "Stand on a dry lower tile with open ground or a clear drain ditch, directly north, south, east or west of the well."
 	return null
 
 /// Returns the Improve Well picker row called name for the "rim", "cover" or "drain".
@@ -698,11 +754,11 @@
 			picture = /obj/item/stack/material/woodplank
 			details = installed ? list("Hammer", "No materials") : list("Hammer", "2 wood planks")
 		else
-			desc = "A drain carries ankle-deep runoff to lower, dry ground. It runs toward the tile you stand on, and stops protecting the well if its outlet is blocked or flooded."
+			desc = "A drain carries ankle-deep runoff to lower, dry ground or into a clear drain ditch. It runs toward the tile you stand on. A blocked or flooded outlet stops protecting the well."
 			picture = /obj/item/weapon/material/shovel
 			details = installed ? list("Shovel", "No materials") : list("Shovel", "2 stone")
 	if (installed)
-		details += kind == "drain" ? "Fitted, runs [dir2text(well_drain_dir)]" : "Fitted"
+		details += kind == "drain" ? "Fitted, [well_runoff_description(well_drain_dir)]" : "Fitted"
 	else
 		details += "Not fitted"
 	return picker_option(name, desc, picture, details, well_improvement_refusal(H, kind))
@@ -742,7 +798,7 @@
 		return
 	var/outlet_dir = get_dir(src, H)
 	if (!installed && !is_rim && !is_cover && !well_runoff_outlet(outlet_dir))
-		to_chat(H, SPAN_WARNING("Stand on a clear, dry and lower tile directly north, south, east or west of the well."))
+		to_chat(H, SPAN_WARNING(well_improvement_refusal(H, "drain")))
 		return
 	to_chat(H, SPAN_NOTICE("You start work on the well."))
 	var/delay = (is_rim || is_cover) ? 100 : work_delay_per_speed(H, 100, WORK_DIG, tool)
@@ -760,7 +816,7 @@
 		well_cover = !installed
 		well_cover_closed = FALSE
 	else
-		well_drain_dir = installed ? 0 : outlet_dir
+		well_set_runoff_direction(installed ? 0 : outlet_dir)
 	to_chat(H, SPAN_NOTICE("You finish work on the well."))
 
 // ---- municipal well trials --------------------------------------------------------
@@ -971,6 +1027,7 @@
 	var/tmp/obj/structure/sink/well/well_reline_receiver
 
 /obj/structure/sink/well/Destroy()
+	var/turf/old_runoff_site = well_drain_dir ? get_turf(src) : null
 	var/obj/structure/well_fitting/retained
 	if (!QDELETED(well_reline_receiver) && well_reline_receiver != src && well_reline_receiver.dug_depth && well_reline_receiver.loc == loc && isturf(loc))
 		retained = well_fitting()
@@ -978,7 +1035,9 @@
 	for (var/obj/structure/well_fitting/F in loc)
 		if (F != retained)
 			qdel(F)
-	return ..()
+	. = ..()
+	if (old_runoff_site)
+		sewer_update_around(old_runoff_site)
 
 /obj/structure/well_fitting
 	icon = 'icons/obj/wells.dmi'

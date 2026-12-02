@@ -857,19 +857,72 @@ class AtlasPRComparisonTests(unittest.TestCase):
                 expected = refs.atlas_pr_comparison(base, head)
                 clone = f['directory'] / 'shallow'
                 git('clone', '-q', '--depth=1', '--branch', 'pr', f['root'].as_uri(), str(clone))
-                with patch.object(refs, 'git', wraps=refs.git) as commands:
+                original_git = refs.git
+                interrupted = []
+
+                def record_git(*args, **kwargs):
+                    try:
+                        return original_git(*args, **kwargs)
+                    except refs.ShallowBoundaryChanged:
+                        interrupted.append(args)
+                        raise
+
+                with patch.object(refs, 'git', side_effect=record_git) as commands:
                     proof = refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
                 fetches = [call for call in commands.call_args_list if 'fetch' in call.args]
-                self.assertEqual([call.args for call in fetches], [
+                expected_calls = [
                     ('--no-replace-objects', 'fetch', '--no-tags', f'--depth={depth}', 'origin', base, head)
                     for depth in expected_depths
-                ])
+                ]
+                self.assertLessEqual(len(interrupted), 1)
+                if interrupted:
+                    expected_calls.insert(expected_calls.index(interrupted[0]), interrupted[0])
+                self.assertEqual([call.args for call in fetches], expected_calls)
                 timeouts = [call.kwargs['timeout'] for call in fetches]
                 self.assertLessEqual(timeouts[0], 90)
                 for previous, remaining in zip(timeouts, timeouts[1:]):
                     self.assertGreater(previous, remaining)
                 self.assertEqual(proof, expected)
                 self.assertEqual(git('rev-parse', 'HEAD', cwd=clone), head)
+
+    def test_only_one_stale_boundary_during_deepening_is_retryable(self):
+        stale = 'fatal: shallow file has changed since we read it'
+        cases = (([stale], True, [1, 2, 2, 2049]),
+                 ([stale, stale], False, [1, 2, 2]),
+                 (['fatal: failed to fetch'], False, [1, 2]))
+        with atlas_graph() as f:
+            git = f['run']
+            git('checkout', '-q', 'base')
+            for i in range(4):
+                base = f['commit']('base.txt', str(i))
+            git('checkout', '-q', 'pr')
+            head = f['commit']('pr.txt', 'PR')
+            expected = refs.atlas_pr_comparison(base, head)
+            for index, (errors, passes, expected_depths) in enumerate(cases):
+                with self.subTest(errors=errors):
+                    clone = f['directory'] / str(index)
+                    git('clone', '-q', '--depth=1', '--branch', 'pr', f['root'].as_uri(), str(clone))
+                    depths = []
+                    pending = list(errors)
+                    original_run = subprocess.run
+
+                    def fetch_result(command, **kwargs):
+                        if 'fetch' in command:
+                            depth = int(next(arg.split('=')[1] for arg in command if arg.startswith('--depth=')))
+                            depths.append(depth)
+                            if depth == 2 and pending:
+                                return subprocess.CompletedProcess(command, 128, '', pending.pop(0))
+                        return original_run(command, **kwargs)
+
+                    with patch.object(refs, 'INITIAL_ATLAS_DEPTH', 1), patch.object(refs, 'INTERMEDIATE_ATLAS_DEPTH', 2), \
+                         patch.object(refs.subprocess, 'run', side_effect=fetch_result):
+                        if passes:
+                            self.assertEqual(refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone), expected)
+                        else:
+                            with self.assertRaisesRegex(RuntimeError, errors[-1]):
+                                refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
+                    self.assertEqual(depths, expected_depths)
+                    self.assertEqual(git('rev-parse', 'HEAD', cwd=clone), head)
 
     def test_incomplete_bounded_fetch_fails_without_exceeding_depth_limit(self):
         with atlas_graph() as f:

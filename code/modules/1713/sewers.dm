@@ -97,17 +97,23 @@ var/global/list/sewer_pumps = list()
 			return P
 	return null
 
-/// Refreshes the icons of the sewer pieces on and around T.
+/// Refreshes sewer icons on and around T and any well apron that joins a ditch on T.
 /proc/sewer_update_around(turf/T, obj/structure/sewer_piece/except)
 	if (!T)
 		return
 	var/obj/structure/sewer_piece/P = sewer_piece_at(T, except)
 	if (P)
 		P.sewer_update_icon()
+	var/refresh_wells = istype(P, /obj/structure/sewer_piece/drain/ditch) || istype(except, /obj/structure/sewer_piece/drain/ditch)
 	for (var/d in cardinal)
-		P = sewer_piece_at(get_step(T, d), except)
+		var/turf/N = get_step(T, d)
+		P = sewer_piece_at(N, except)
 		if (P)
 			P.sewer_update_icon()
+		if (refresh_wells)
+			for (var/obj/structure/sink/well/W in N)
+				if (!QDELETED(W) && W.well_drain_dir == turn(d, 180))
+					W.well_update_runoff_sprite()
 
 // ---- drains ------------------------------------------------------------
 
@@ -151,6 +157,16 @@ var/global/list/sewer_pumps = list()
 	inlet_rate = 1
 	clog_chance = 2
 
+/obj/structure/sewer_piece/drain/ditch/after_load()
+	..()
+	sewer_update_around(get_turf(src))
+
+/obj/structure/sewer_piece/drain/ditch/proc/joins_well_runoff(turf/T, direction)
+	for (var/obj/structure/sink/well/W in T)
+		if (!QDELETED(W) && W.well_drain_dir == direction && W.well_runoff_ditch() == src)
+			return TRUE
+	return FALSE
+
 /obj/structure/sewer_piece/drain/stone
 	name = "stone drain"
 	desc = "A drain channel covered with stone slabs. Covered drains keep waste away from wells; it needs to run to a river, a lake or a cesspit."
@@ -186,8 +202,10 @@ var/global/list/sewer_pumps = list()
 	if (!T)
 		return
 	var/junction = 0
+	var/obj/structure/sewer_piece/drain/ditch/D = src
 	for (var/d in cardinal)
-		if (sewer_piece_at(get_step(T, d)))
+		var/turf/N = get_step(T, d)
+		if (sewer_piece_at(N) || (istype(D) && D.joins_well_runoff(N, turn(d, 180))))
 			junction |= d
 	icon_state = "[junction_prefix][junction]"
 	overlays.Cut()

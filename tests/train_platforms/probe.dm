@@ -2614,6 +2614,22 @@ var/global/platform_probe_runtime_error = FALSE
 			off++
 	platform_check("derail/heavy_engine_needs_a_crane", too_heavy && unbraced && unfired && ready && lifted && !A.derailed && !off && !A.engine_disabled() && crane.fuel == 4 && findtext(A.rerail_problem(), "stands on the rails"))
 
+	// A jack under the hood must not use the crane to set the whole engine
+	// back on the rails while the track under another section is missing.
+	A.set_derailed(TRUE)
+	var/obj/structure/trains/platform/rear = body[body.len]
+	var/obj/structure/rails/rear_rail = rail_at(rear.loc)
+	var/turf/rear_tile = rear_rail?.loc
+	var/crane_fuel = crane?.fuel
+	if (rear_rail)
+		rear_rail.loc = null
+	var/refused = !hood.rerail()
+	platform_check("derail/heavy_engine_requires_track_under_every_section", rear_rail && rear != hood && refused && A.derailed && rear.derailed && crane.fuel == crane_fuel)
+	if (rear_rail)
+		rear_rail.loc = rear_tile
+	if (A.derailed)
+		hood.rerail()
+
 	// A car comes off by its leading half and is jacked back a section at a time.
 	var/obj/structure/trains/platform/flat = platform_car("flatbed", 274, 10, NORTH)
 	var/list/segs = platform_segments(flat)
