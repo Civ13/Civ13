@@ -172,6 +172,19 @@ class EdgeCrossingTests(unittest.TestCase):
         self.assertIn('var/id = incoming ? P["from"] : E[3]', edge)
 
 
+class HandcartReplayTests(unittest.TestCase):
+    def test_captured_id_survives_character_travel_and_is_used_for_replay(self):
+        edge = (ROOT / 'code/modules/persistence/region_edge.dm').read_text(encoding='utf-8')
+        travel = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
+        self.assertIn('.["cart_id"] = cart.ensure_region_cart_id()', edge)
+        extra = travel.split('for(var/key in extra)', 1)[1].split('P[key] = extra[key]', 1)[0]
+        self.assertIn('"cart_id"', extra)
+        self.assertIn('region_edge_cart_replayed(H, P["cart"], P["cart_id"])', edge)
+        replay = edge.split('/proc/region_edge_cart_replayed(', 1)[1].split('/proc/', 1)[0]
+        self.assertIn('C.region_cart_id != id', replay)
+        self.assertNotIn('range(', replay)
+
+
 class BicycleReplayTests(unittest.TestCase):
     def setUp(self):
         self.edge = (ROOT / 'code/modules/persistence/region_edge.dm').read_text(encoding='utf-8')
