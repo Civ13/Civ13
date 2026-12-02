@@ -246,6 +246,28 @@ class MineSlotTests(Fixture):
         self.assertFalse((self.slot / 'map_saves').exists())
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
 
+    def test_a_mine_stays_up_while_a_drift_dug_from_it_is_held_by_a_slot(self):
+        """Whoever is down a drift is not counted by the parent's world: the parent waits for its drifts."""
+        self.started()
+        drift = mines.issue(self.group, self.folder, None, 'drift', {'x': 3, 'y': 50, 'depth': 6}, 6, parent='mine-1')
+        self.group['regions'].append({'id': 'far2', 'name': 'Far Land 2', 'kind': 'EXPEDITION', 'port': 1722})
+        slots.write_slot(self.group, {'schema': slots.SLOT_SCHEMA, 'region': 'far2', 'state': 'MINE', 'mine': drift['id'],
+                                      'phase': 'started', 'history': []})
+        self.assertEqual(['far2'], slots.open_drifts(self.group, 'mine-1'))
+        self.assertEqual([], slots.open_drifts(self.group, drift['id']))
+        empty = {'clients': 0, 'mine_empty': True}
+        with mock.patch.object(self.host, 'world', return_value=empty), mock.patch.object(self.host, 'request') as request:
+            self.assertEqual({}, self.serve()[0], 'the parent says nobody is inside, but a drift is open')
+        request.assert_not_called()
+        self.assertFalse(slots.read_slot(self.group, 'far1').get('mine_empty'), 'so it still takes travellers')
+        # The drift collapsed: its slot is free, and the parent may go.
+        slots.write_slot(self.group, {'schema': slots.SLOT_SCHEMA, 'region': 'far2', 'state': 'FREE', 'history': []})
+        self.assertEqual([], slots.open_drifts(self.group, 'mine-1'))
+        with mock.patch.object(self.host, 'world', return_value=empty), \
+                mock.patch.object(self.host, 'request', return_value={'accepted': True}) as request:
+            self.assertIn('stopping', self.serve()[0]['far1'])
+        request.assert_called_once_with('stop')
+
     def test_loose_loot_goes_to_the_entrance_store_which_must_be_emptied_before_the_mine_forms_again(self):
         self.started()
         self.machine.up.discard(1721)
