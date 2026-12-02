@@ -123,6 +123,8 @@ An **orbital helm** (electronics) turns habitat modules into a ship. Set it on t
 
 Hold a pen or pencil and a blank design sheet, and choose **Draw a spacecraft on the sheet**. Each deck is a 5 by 5 grid of module slots, with deck 1 the lowest, and a ship can have up to four decks. Side by side modules dock, and a node placed over a node joins two decks. The plan needs one **bridge**, the module where her orbital helm stands. The window checks the plan as you draw and lists the module kits she needs.
 
+Under **In flight** the window says how she will handle. Every ship has the same main engine and the same 120-unit tank, so a bigger hull is slower to get going, slower to stop and thirstier on the same passage. The lines give her tiles of hull (docked modules share a wall), how long a full burn takes to reach full speed on the chart, the propellant and time for a 25 square passage, what reaching full speed and stopping again would cost, the minutes of full burn in a tank, and how far a tank takes her on her thrusters. A bridge alone reaches full speed in under a minute; a twelve-module ship needs about eight, and the checks warn her that full speed and a stop would take more than her tank, so she makes her passages slower. Hover a line to read what it means.
+
 To build her, unfold the bridge from a habitat module kit and set an orbital helm in it. Bring the other module kits aboard, in hand, on her floor or in a crate. Then use the plan on the helm while she lies off a station or the arrival beacon. Every module on the plan that is not built yet unfolds in its place. Using blank paper on the helm draws the plan of the ship she already is.
 
 ## Visiting other stations (from 2013)
