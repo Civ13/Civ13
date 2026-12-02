@@ -117,13 +117,16 @@
 /obj/structure/submersible/proc/lamps_lit()
 	return lamps && battery > 0
 
-/// Draws amount from the battery. Returns FALSE when it runs dry.
+/// Draws amount from the battery and extinguishes the lamps when the charge reaches zero. Returns TRUE if the draw was fully paid.
 /obj/structure/submersible/proc/battery_draw(amount)
-	if (battery < amount)
-		battery = 0
-		return FALSE
-	battery -= amount
-	return TRUE
+	if (amount <= 0)
+		return TRUE
+	var/paid = battery >= amount
+	battery = max(0, battery - amount)
+	if (!battery && lamps)
+		set_lamps(FALSE)
+		crew_message(SPAN_WARNING("The lamps die: the battery is flat."))
+	return paid
 
 // Takes up to amount of charge; returns what it took.
 /// Charges the battery by up to amount. Returns the amount accepted.
@@ -531,10 +534,8 @@
 	var/list/C = crew()
 	if (!C.len && !lamps && battery >= SUBMERSIBLE_BATTERY_MAX)
 		return
-	if (lamps && !battery_draw(SUBMERSIBLE_LAMP_COST * seconds))
-		lamps = FALSE
-		crew_message(SPAN_WARNING("The lamps die: the battery is flat."))
-		update_icon()
+	if (lamps)
+		battery_draw(SUBMERSIBLE_LAMP_COST * seconds)
 	if (C.len)
 		cabin_step(seconds)
 	if (battery < SUBMERSIBLE_BATTERY_MAX)
