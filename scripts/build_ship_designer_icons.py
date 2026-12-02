@@ -79,6 +79,12 @@ LOG = (130, 75, 40, 255)  # WOOD, the hooped barrel's tint
 LOG_LIGHT = (168, 108, 62, 255)
 LOG_DARK = (88, 48, 24, 255)
 
+# Colour multiplies that tell apart engines sharing one game sprite.
+TWOSTROKE = (255, 176, 140)  # copper
+ETHANOL = (150, 196, 255)  # spirit blue
+EFFICIENT = (255, 222, 110)  # brass
+BIODIESEL = (150, 220, 130)  # green
+
 
 def draw_mast():
     """A mast from above: the round spar, its yard across the ship and the
@@ -304,6 +310,29 @@ SPRITES = {
     'piece_U': {'layers': [('icons/obj/flood_defences.dmi', 'sump_pump', None)], 'outline': True},
     # /obj/structure/engine/external/steam
     'piece_E': {'layers': [('icons/obj/engines32.dmi', 'steam_static', None)], 'outline': True},
+    # The internal combustion engines (internal_combustion.dm). Four of them
+    # are the gasoline engine's sprite in the game and two are the diesel's,
+    # so each kind after the first is the same sprite under a colour multiply,
+    # to tell them apart in the palette.
+    # /obj/structure/engine/internal/gasoline
+    'piece_EG': {'layers': [('icons/obj/engines32.dmi', 'gasoline_static', None)], 'outline': True},
+    # /obj/structure/engine/internal/gasoline/twostroke
+    'piece_ET': {'layers': [('icons/obj/engines32.dmi', 'gasoline_static', TWOSTROKE)], 'outline': True},
+    # /obj/structure/engine/internal/gasoline/ethanol
+    'piece_EA': {'layers': [('icons/obj/engines32.dmi', 'gasoline_static', ETHANOL)], 'outline': True},
+    # /obj/structure/engine/internal/gasoline/efficient
+    'piece_EF': {'layers': [('icons/obj/engines32.dmi', 'gasoline_static', EFFICIENT)], 'outline': True},
+    # /obj/structure/engine/internal/diesel
+    'piece_ED': {'layers': [('icons/obj/engines32.dmi', 'diesel_static', None)], 'outline': True},
+    # /obj/structure/engine/internal/diesel/biodiesel
+    'piece_EB': {'layers': [('icons/obj/engines32.dmi', 'diesel_static', BIODIESEL)], 'outline': True},
+    # /obj/structure/engine/internal/hesselman (a diesel's sprite in the
+    # game: the sheet's own Hesselman state is used here to tell it apart)
+    'piece_EH': {'layers': [('icons/obj/engines32.dmi', 'hesselman_static', None)], 'outline': True},
+    # /obj/structure/engine/internal/hotbulb
+    'piece_EO': {'layers': [('icons/obj/engines32.dmi', 'hotbulb_static', None)], 'outline': True},
+    # /obj/structure/engine/internal/turbine
+    'piece_EU': {'layers': [('icons/obj/engines32.dmi', 'turbine_static', None)], 'outline': True},
     # /obj/structure/cannon/hooped (a log barrel bound with iron hoops)
     'piece_H': {'draw': draw_hooped_cannon, 'turns': True, 'outline': True},
     # /obj/structure/cannon (64x64 in the game: drawn here at one tile)

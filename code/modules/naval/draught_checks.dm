@@ -224,10 +224,28 @@
 	if (!masts && !benches && !engines)
 		R.warning("She has no masts, rowing benches or engine: she can only be poled along at slow ahead.", null, "M")
 		return
-	if (engines)
-		R.note("A steam engine pushes her only while its fires burn: carry wood or coal, and light more fires under it for more power.", D.flagged_cells("drive"), "E")
+	if (D.piece_count("E"))
+		R.note("A steam engine pushes her only while its fires burn: carry wood or coal, and light more fires under it for more power.", D.piece_cells("E"), "E")
+	for (var/kind in D.engine_kinds())
+		if (kind == "E")
+			continue
+		var/list/P = ship_draught_pieces()[kind]
+		var/list/row = vehicle_draught_engines[P["engine"]]
+		var/fuels = row ? english_list(row["fuels"], and_text = " or ") : "its fuel"
+		R.note("Each [P["name"]] runs on [fuels] from a fuel barrel coupled to it: once she is built, put a barrel beside it, connect it to the engine and fill it before you start it.", D.piece_cells(kind), kind)
 	if (benches && !masts && !engines)
 		R.note("Oars tire their rowers: on a long voyage she is paced by drives that can keep going for days, such as sails or an engine.", D.piece_cells("R"), "R")
+
+// Engines the engine maker cannot make yet in this era (#7789 engine era
+// gates) cannot be built into her either.
+/datum/design_check/ship/engine_era
+	order = 51
+
+/datum/design_check/ship/engine_era/ship_check(datum/ship_draught/D, datum/design_report/R)
+	for (var/kind in D.engine_kinds())
+		var/list/P = ship_draught_pieces()[kind]
+		if (!engine_age_allowed(P["path"]))
+			R.error("Nobody can build her [P["name"]] before [engine_age_text(P["path"])]. Draw another engine.", D.piece_cells(kind), kind)
 
 /datum/design_check/ship/ballast
 	order = 60

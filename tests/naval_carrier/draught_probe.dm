@@ -782,6 +782,26 @@ var/naval_runtime_error = FALSE
 	steamer.set_piece(1, 1, "E")
 	naval_check(steamer.engine_push() > 0 && steamer.engine_step() >= VESSEL_SPEED_HALF && findtext(steamer.summary_text(), "under steam"), "a steam engine drives her and the summary says how fast ([steamer.engine_step()])")
 	qdel(steamer)
+	// Engines that burn liquid fuel drive her too, at the size she is drawn with.
+	var/datum/ship_draught/motor = draught_box(4, 8, "Motor ship")
+	motor.set_piece(1, 1, "ED")
+	motor.set_piece(2, 1, "EU")
+	naval_check(motor.engine_push() == 160 + 272 && motor.engine_step() == VESSEL_SPEED_FULL && findtext(motor.summary_text(), "every engine at full power"), "a diesel and a turbine push her by their 2000cc power ([motor.engine_push()])")
+	var/list/motor_data = motor.summary_data()
+	var/list/motor_drive = motor_data["drives"][1]
+	naval_check(motor_drive[1] == "Engines", "the window calls them engines, not steam ([motor_drive[1]])")
+	R = motor.check_design()
+	var/datum/design_finding/too_new = draught_report_has(R, DESIGN_ERROR, "Nobody can build")
+	naval_check(draught_report_has(R, DESIGN_NOTE, "runs on diesel from a fuel barrel") && !draught_report_has(R, DESIGN_NOTE, "fires burn"), "the checks say what each engine burns")
+	naval_check(engine_age_allowed(/obj/structure/engine/internal/turbine) ? !too_new : (too_new && findtext(too_new.text, "turbine") && too_new.cells.len == 1 && !findtext(too_new.text, "diesel")), "a turbine waits for its era and the diesel does not (age [map ? map.ordinal_age : "none"])")
+	qdel(R)
+	naval_check(motor.costs()["steel"] >= 80 + 146, "her engines are paid in engine maker steel ([motor.costs()["steel"]])")
+	var/obj/structure/engine/internal/diesel/built_diesel = new(locate(3, 3, 2))
+	draught_size_engine(built_diesel, 2000)
+	naval_check(built_diesel.enginesize == 2000 && built_diesel.maxpower == 160 && built_diesel.name == "2000cc diesel engine", "the slipway builds the engine at the size drawn ([built_diesel.name], [built_diesel.maxpower])")
+	qdel(built_diesel)
+	naval_check(berth_breakup_part_cost(new /obj/structure/engine/internal/diesel(locate(3, 3, 2))) == null, "breaking her up sets an engine down whole")
+	qdel(motor)
 	qdel(D)
 
 	// Every part the designers offer is described.
