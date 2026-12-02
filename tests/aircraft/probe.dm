@@ -700,6 +700,30 @@ var/aircraft_runtime_error = FALSE
 		twin.engine.on = FALSE
 		twin.check_engine()
 		aircraft_check(other && !other.on, "stopping the pilot's engine stops the other")
+		if (other && other.fueltank)
+			var/mob/living/human/twin_pilot = aircraft_bailout_human(get_turf(twin.engine))
+			var/datum/reagents/wing_tank = other.fueltank.reagents
+			var/wing_fuel = other.fuels[1]
+			var/minimum_fuel = other.start_fuel_needed()
+			var/other_generation = other.run_generation
+			wing_tank.clear_reagents()
+			wing_tank.add_reagent("water", 50, safety = TRUE)
+			twin.engine.turn_on(twin_pilot)
+			twin.check_engine()
+			twin.check_engine()
+			aircraft_check(twin.engine.on && !other.on && other.run_generation == other_generation, "a wing engine does not repeatedly try to start on water")
+			wing_tank.clear_reagents()
+			wing_tank.add_reagent(wing_fuel, minimum_fuel / 2, safety = TRUE)
+			twin.check_engine()
+			aircraft_check(!other.on && other.run_generation == other_generation, "a stopped wing engine waits for enough start fuel")
+			wing_tank.add_reagent(wing_fuel, minimum_fuel, safety = TRUE)
+			aircraft_check(twin.check_engine() && other.on && other.run_generation > other_generation, "refueling the wing engine allows it to start")
+			wing_tank.remove_reagent(wing_fuel, wing_tank.get_reagent_amount(wing_fuel) - minimum_fuel / 2)
+			twin.check_engine()
+			aircraft_check(other.on, "a running wing engine keeps running below its starting fuel amount")
+			qdel(twin_pilot)
+			twin.engine.on = FALSE
+			twin.check_engine()
 		for (var/atom/movable/part in twin.components.Copy())
 			if (part != twin)
 				qdel(part)

@@ -111,7 +111,9 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/sync_wing_engines()
 	var/run = engine && engine.on
 	for (var/obj/structure/engine/internal/E in wing_engines())
-		var/fuelled = E.fueltank && E.fueltank.reagents && E.fueltank.reagents.total_volume > 0
+		// A stopped engine needs enough accepted fuel to start. Once it is
+		// running, its own fuel loop decides when it runs out.
+		var/fuelled = E.on ? (E.fueltank?.reagents?.total_volume > 0) : !!E.start_fuel()
 		var/want = run && fuelled && !E.broken
 		if (E.on == want)
 			continue
