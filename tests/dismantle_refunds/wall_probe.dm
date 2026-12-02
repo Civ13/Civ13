@@ -133,6 +133,8 @@ var/wall_probe_runtime_error = FALSE
 	wall_probe_straw(U, hammer)
 	wall_probe_cement(U, hammer)
 	wall_probe_quarried_stone(U, hammer)
+	wall_probe_shared_window_join(U, hammer)
+	wall_probe_unrelated_channel(U, hammer)
 
 /proc/wall_probe_straw(mob/living/human/U, obj/item/hammer)
 	var/turf/site = locate(7, 7, 1)
@@ -201,3 +203,27 @@ var/wall_probe_runtime_error = FALSE
 	wall_probe_hold(U, hammer)
 	wall.attackby(hammer, U)
 	wall_probe_check(QDELETED(wall) && wall_probe_count_material(site, /obj/item/stack/material/stone/quarried) == 8 && wall_probe_count_material(site, /obj/item/stack/material/stone) == 8, "the refund preserves quarried stone instead of creating fresh ore-bearing stone")
+
+/proc/wall_probe_unrelated_channel(mob/living/human/U, obj/item/hammer)
+	var/turf/site = locate(17, 6, 1)
+	var/turf/floor/channel = get_step(site, NORTH)
+	var/turf/floor/water_source = get_step(channel, NORTH)
+	channel.irrigate("empty")
+	water_source.irrigate("empty")
+	water_source.flooded = TRUE
+	var/obj/covers/wood_wall/adjustable/wall = new(site)
+	U.forceMove(get_step(site, SOUTH))
+	wall_probe_hold(U, hammer)
+	var/started_dry = !channel.flooded
+	wall.attackby(hammer, U)
+	wall_probe_check(started_dry && QDELETED(wall) && !channel.flooded, "a neighboring wall dismantle does not trigger irrigation propagation")
+
+/proc/wall_probe_shared_window_join(mob/living/human/U, obj/item/hammer)
+	var/turf/site = locate(17, 14, 1)
+	var/obj/covers/wood_wall/abashiri/wall = new(site)
+	var/obj/structure/window_frame/abashiri/window = new(get_step(site, NORTH))
+	var/starts_joined = window.icon_state == "abashiri[SOUTH]"
+	U.forceMove(get_step(site, SOUTH))
+	wall_probe_hold(U, hammer)
+	wall.attackby(hammer, U)
+	wall_probe_check(starts_joined && QDELETED(wall) && window.icon_state == "abashiri0", "a surviving matching window drops its join to the removed cover")

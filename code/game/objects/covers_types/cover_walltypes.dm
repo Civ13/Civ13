@@ -42,15 +42,14 @@
 	if (!wall)
 		check_relatives(0,1)
 	..()
-	// A surviving wall computes its own joins from the layout after removal.
+	// Cover joins live on nearby objects. Turfs maintain their own tile networks.
 	if (wall_site)
 		for (var/direction in cardinal)
 			var/turf/neighbor = get_step(wall_site, direction)
 			if (!neighbor)
 				continue
-			neighbor.check_relatives(1, 0)
 			for (var/atom/movable/part in neighbor)
-				if (!QDELETED(part))
+				if (!QDELETED(part) && part.can_join_with(src))
 					part.check_relatives(1, 0)
 
 /// Adds a random bullet hole mark to this wall, up to 13.
