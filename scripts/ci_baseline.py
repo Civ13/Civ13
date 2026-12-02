@@ -119,7 +119,8 @@ SUITES = {
     # Issue 5126: casings, specimens, organ spoiling, transplant guard, catgut.
     'intestine_casings': {'files': ('tests/organ_utilities/test_casings.py',
         'tests/organ_utilities/test_organ_uses.py'),
-        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm'),
+        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm',
+            'tests/sprites/create_anatomy_table.py', 'icons/obj/anatomy_table.dmi'),
         'shared_paths': ('code/modules/1713/animal_harvest.dm', 'scripts/atlas/catalog_metadata.py',
             'code/modules/organs/organ.dm', 'code/modules/surgery/organs_internal.dm',
             'code/modules/research_tree/naturalist_finds.dm')},
