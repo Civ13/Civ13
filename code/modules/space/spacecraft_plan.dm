@@ -224,6 +224,7 @@
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn she can be built at her helm."
 	lines += R.chat_lines()
 	qdel(R)
+	lines += figure_lines()
 	return jointext(lines, "<br>")
 
 // ---- Design codes ----

@@ -263,6 +263,19 @@ var/global/list/charts = list()
 	chart.wake()
 	return TRUE
 
+// A passage from rest to rest over d squares at push a, never past top: speed
+// up, coast at the limit, slow down. A short one turns to slow down before
+// it reaches the limit.
+/// Returns the seconds a passage of d squares takes from rest to rest at acceleration a and top speed top.
+/proc/chart_passage_seconds(d, a, top)
+	if (d < top * top / a)
+		return 2 * sqrt(d / a)
+	return d / top + top / a
+
+/// Returns the seconds of full burn in a passage of d squares from rest to rest: speeding up and slowing down.
+/proc/chart_passage_burn_seconds(d, a, top)
+	return 2 * min(top / a, sqrt(d / a))
+
 // Seconds to reach a place from rest and stop there, as an estimate: speed
 // up, coast at the limit, slow down. -1 when she cannot move at all.
 /// Returns the estimated seconds to reach x, y, 0 when already there, or -1 when it cannot accelerate.
@@ -273,9 +286,7 @@ var/global/list/charts = list()
 	var/d = chart_distance(src.x, src.y, x, y)
 	if (d <= CHART_ARRIVE_RANGE)
 		return 0
-	if (d < max_speed * max_speed / a)
-		return round(2 * sqrt(d / a))
-	return round(d / max_speed + max_speed / a)
+	return round(chart_passage_seconds(d, a, max_speed))
 
 // Changes her speed towards (wx, wy) by at most what the burn allows.
 /// Accelerates the token's velocity toward the wanted velocity wx, wy for the given seconds. Returns the thrust share used.
