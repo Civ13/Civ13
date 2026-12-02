@@ -291,6 +291,36 @@ class CheckerTest(unittest.TestCase):
 
 
 class MissingSeedReceiptTest(unittest.TestCase):
+    def test_deadline_fails_the_seed_and_preserves_raw_files(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            for index, receipt in enumerate((None, '{"seed": 2, "passed": true}', '{"seed":')):
+                with self.subTest(receipt=receipt):
+                    run = root / str(index)
+                    run.mkdir()
+                    raw = run / "result.json"
+                    if receipt is not None:
+                        raw.write_text(receipt)
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch, \
+                         patch.object(native_probe.time, "monotonic", side_effect=[0, 11, 11]):
+                        process = launch.return_value
+                        process.poll.return_value = None
+                        process.returncode = -9
+                        result = native_probe.run_seed(root, dmb, rsc, run, 2, 10)
+                    process.kill.assert_called_once()
+                    process.wait.assert_called_once()
+                    self.assertFalse(result["passed"])
+                    self.assertEqual(result["seed"], 2)
+                    self.assertEqual(result["daemon_exit"], -9)
+                    self.assertIn("10-second deadline", result["failure"])
+                    self.assertEqual(result["wall_seconds"], 11)
+                    self.assertEqual(raw.read_text() if raw.exists() else None, receipt)
+                    self.assertEqual(json.loads((run / "runtime-errors.json").read_text()), {})
+
     def test_missing_receipt_returns_a_failed_seed_for_the_batch(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
