@@ -81,10 +81,27 @@ var/travel_condition_runtime_error = FALSE
 	H.calories = 12345
 	H.malnourishment = 31
 	H.diet_reserves = list("carbohydrate" = 90, "protein" = 0, "fat" = 55, "vitamins" = 120)
+	// Nearby world.realtime values can collapse to one number in BYOND JSON.
+	H.name_change_lock = world.realtime + 6000000
+	if (region_travel_generic_exact_num(H.name_change_lock))
+		H.name_change_lock += 1024
+	H.study_field_lock = H.name_change_lock + 2048
+	H.trade_lock = H.name_change_lock + 4096
 	var/payload = H.region_travel_payload(list())
 	var/list/decoded = region_travel_decode(payload)
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
 	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
+	var/list/legacy = json_decode(payload)
+	travel_condition_check(A && A.name_change_lock == H.name_change_lock && A.name_change_lock != legacy["name_change_lock"], "the arrival keeps the exact rename deadline lost by numeric JSON")
+	travel_condition_check(A && A.trade_lock == H.trade_lock && A.study_field_lock == H.study_field_lock, "trade and study-field deadlines also survive the crossing exactly")
+	for (var/field in list("name_change_lock", "trade_lock", "study_field_lock"))
+		legacy -= "[field]_exact"
+	var/list/old = region_travel_decode(json_encode(legacy))
+	travel_condition_check(old && old["name_change_lock"] == legacy["name_change_lock"] && old["trade_lock"] == legacy["trade_lock"] && old["study_field_lock"] == legacy["study_field_lock"], "legacy transfers keep their numeric deadlines")
+	legacy["name_change_lock_exact"] = "123"
+	travel_condition_check(!region_travel_decode(json_encode(legacy)), "a conflicting precise rename deadline is refused")
+	legacy -= "name_change_lock"
+	travel_condition_check(!region_travel_decode(json_encode(legacy)), "a precise rename deadline requires its numeric counterpart")
 	travel_condition_check(A && A.disease && A.disease_type == "typhus" && A.disease_progression == 42 && A.disease_treatment == 3 && A.disease_course == 90 && A.disease_resist_checked == "typhus", "the illness arrives as it was")
 	travel_condition_check(A && ("flu" in A.disease_immunity) && ("malaria" in A.disease_immunity) && A.disease_resistance["malaria"] == 35 && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
 	travel_condition_check(A && A.addictions["opioid"] == 70 && A.drug_tolerance["alcohol"] == 30, "addiction and drug tolerance arrive")

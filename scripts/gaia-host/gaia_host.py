@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -649,6 +650,43 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def completed_save_state(saves):
+    """Read only the round metadata of a generation published with its completion marker."""
+    marker_path = saves / 'save_complete.txt'
+    state_path = saves / 'round.json'
+    try:
+        if any(path.is_symlink() for path in (saves, marker_path, state_path)):
+            return None
+        marker = marker_path.read_text(encoding='utf-8-sig').strip()
+        match = MARKER.fullmatch(marker)
+        if not match:
+            return None
+        state = json.loads(state_path.read_text(encoding='utf-8-sig'))
+        if (isinstance(state, dict) and state.get('generation') == marker
+                and str(state.get('version')) == match.group(1)
+                and marker_path.read_text(encoding='utf-8-sig').strip() == marker):
+            return state
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def last_successful_save_utc(repo):
+    """The completed generation's saved_at UTC stamp, with the prior backup during a failed or active save."""
+    state = completed_save_state(repo / 'map_saves')
+    if state is None:
+        state = completed_save_state(repo / 'map_backups')
+    stamp = state.get('saved_at') if state is not None else None
+    utc = stamp.get('utc') if isinstance(stamp, dict) else None
+    if not isinstance(utc, str) or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}', utc):
+        return None
+    try:
+        datetime.strptime(utc, '%Y-%m-%d %H:%M')
+    except ValueError:
+        return None
+    return utc
+
+
 def check_save(saves):
     """Return the saved generation, or raise Refused if the save cannot be loaded.
 
@@ -937,12 +975,13 @@ class Host:
     def status(self, observed_world=None):
         """Use an explicit non-probing reader for the host service snapshot."""
         cached = observed_world is not None
+        saved_at = last_successful_save_utc(self.repo) if self.config.get('persistent', True) else None
         frozen = self.frozen(reconcile=False) if cached else self.frozen()
         busy = self.lock.exists if cached else self.busy
         if frozen:  # a frozen world cannot answer, and probing it only queues a connection
             return {'port': self.config['port'], 'listening': True, 'state': 'asleep', 'frozen': frozen,
                     'operation': self.read_state() or None, 'busy': busy(),
-                    'lifecycle_token': self.token() is not None}
+                    'lifecycle_token': self.token() is not None, 'last_successful_save_utc': saved_at}
         listening = self.platform.listening(self.config['port'])
         world = (self.world() if observed_world is None else observed_world()) if listening else None
         cold = None if listening else (self.read_json(self.cold_file) if cached else self.cold())
@@ -952,7 +991,7 @@ class Host:
         report = {'port': self.config['port'], 'listening': listening,
                   'state': 'awake' if listening else ('cold' if cold else 'stopped'),
                   'operation': self.read_state() or None, 'busy': held,
-                  'lifecycle_token': self.token() is not None}
+                  'lifecycle_token': self.token() is not None, 'last_successful_save_utc': saved_at}
         if cold:
             report['cold'] = cold
         watchdog = self.read_json(self.watchdog_file)

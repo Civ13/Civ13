@@ -21,8 +21,10 @@ The checker verifies determinism (a repeated seed gives the same city, different
 seeds differ), reachability of every insertion point, evacuation point, door,
 staircase and loot spot from every insertion point (broken windows count as
 passable, glass does not) and of every upper door and loot spot from a
-staircase, marker and room counts, that every room is at least three cells each
-way inside its building and every building's loot spots lie in a room,
+staircase without crossing open sky. A run or layout that declares an upper
+level requires `grid2.txt`. The checker also verifies marker and room counts,
+that every room is at least three cells each way inside its building and every
+building's loot spots lie in a room,
 insertion and evacuation spacing, generation time under 30 s and the absence of
 runtime errors in the zombie city code. It writes `summary.json` and a PNG
 preview per seed and level under `previews/`. Neither the suite nor the probe is real-client acceptance.

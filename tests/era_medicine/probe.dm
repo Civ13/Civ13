@@ -20,6 +20,17 @@
 /mob/living/human/medicine_probe/New()
 	icon_update = FALSE
 	return
+// Count rewards for the timed fitting without other skill progression effects.
+/mob/living/human/medicine_probe/fitting_doctor
+	var/tmp/fitting_rewards = 0
+
+/mob/living/human/medicine_probe/fitting_doctor/adaptStat(statname, multiplier = 1, variety_key = null)
+	if (statname == "medical")
+		fitting_rewards++
+
+/mob/living/human/medicine_probe/fitting_patient/update_mutations(update_icons = 1)
+	return
+
 var/medicine_failures = 0
 var/medicine_runtime_error = FALSE
 /proc/medicine_check(condition, label)
@@ -32,6 +43,10 @@ var/medicine_runtime_error = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
 		new /obj/map_metadata/medicine_probe
 		initialize_chemical_reagents()
 		initialize_chemical_reactions()
@@ -51,6 +66,7 @@ var/medicine_runtime_error = FALSE
 		medicine_monitor_checks()
 		medicine_antidote_checks()
 		medicine_prosthesis_checks()
+		medicine_overlapping_hand_fittings()
 		medicine_record_checks()
 		medicine_open_fracture_checks()
 		medicine_sanitation_checks()
@@ -373,6 +389,36 @@ var/medicine_runtime_error = FALSE
 	qdel(B)
 	map.ordinal_age = old_age
 	qdel(P)
+
+/proc/medicine_overlapping_hand_fittings()
+	var/mob/living/human/medicine_probe/fitting_patient/patient = new(locate(14, 14, 1))
+	patient.species = new /datum/species/human
+	new /obj/item/organ/external/arm(patient)
+	patient.prosthesis_free_stump("l_hand")
+	var/mob/living/human/medicine_probe/fitting_doctor/first = new(locate(13, 14, 1))
+	var/mob/living/human/medicine_probe/fitting_doctor/second = new(locate(14, 13, 1))
+	first.stats["medical"] = list(160, 160)
+	second.stats["medical"] = list(160, 160)
+	first.a_intent = I_HELP
+	second.a_intent = I_HELP
+	var/obj/item/weapon/prosthesis/hook_wood/wood = new(first)
+	var/obj/item/weapon/prosthesis/hook/iron = new(second)
+	first.hand = FALSE
+	second.hand = FALSE
+	first.r_hand = wood
+	second.r_hand = iron
+	spawn(0)
+		wood.attack(patient, first)
+	sleep(2)
+	medicine_check(!first.may_do_after, "the first surgeon has started the fitting")
+	iron.attack(patient, second)
+	var/obj/item/organ/external/hand = patient.organs_by_name["l_hand"]
+	medicine_check(hand.prosthesis_type == "hook_wood" && first.fitting_rewards == 1, "the first surgeon fits one hook and receives credit")
+	medicine_check(iron && !isDeleted(iron) && second.r_hand == iron, "the later surgeon keeps the unused hook")
+	medicine_check(!second.fitting_rewards, "the later surgeon receives no credit for an occupied fitting")
+	qdel(patient)
+	qdel(first)
+	qdel(second)
 
 /proc/medicine_prosthesis_checks()
 	var/mob/living/human/medicine_probe/P = new(locate(14, 14, 1))
