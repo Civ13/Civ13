@@ -113,8 +113,17 @@
 
 /obj/item/weapon/storage/envelope/after_load()
 	..()
-	if (sealed && (wax_colour in list("red", "black", "blue", "green", "pink", "white")))
-		overlays += image("icon" = 'icons/obj/mail.dmi', "icon_state" = "wax_seal_[wax_colour]")
+	if (sealed && (wax_colour in sealing_wax_colours()))
+		overlays += wax_seal_image(wax_colour)
+
+/obj/item/weapon/storage/envelope/proc/wax_seal_image(wax)
+	return image("icon" = 'icons/obj/mail.dmi', "icon_state" = "wax_seal_[wax]")
+
+/obj/item/weapon/storage/envelope/proc/apply_wax_seal(wax)
+	overlays += wax_seal_image(wax)
+	desc += "<br>This envelope has been sealed with [wax] wax."
+	sealed = TRUE
+	wax_colour = wax
 
 /obj/item/weapon/storage/envelope/handle_item_insertion(obj/item/W as obj, prevent_warning = FALSE)
 	..()
@@ -229,15 +238,11 @@
 			if(sealed)
 				to_chat(usr, "<span class='warning'>There is a wax seal already!</span>")
 				return TRUE
-			var/wax = WWinput(user, "What color should the wax seal be?","Wax seal","Normal",list("cancel", "red", "black", "blue", "green", "pink", "white"))
+			var/wax = WWinput(user, "What color should the wax seal be?","Wax seal","Normal",list("cancel") + sealing_wax_colours())
 			if (wax == "cancel")
 				return TRUE
 			if (wax != "cancel")
-				var/image/wax_seal = image("icon" = 'icons/obj/mail.dmi', "icon_state" = "wax_seal_[wax]")
-				overlays += wax_seal
-				desc += "<br>This envelope has been sealed with [wax] wax."
-				sealed = TRUE
-				wax_colour = wax
+				apply_wax_seal(wax)
 			var/add_name = WWinput(user, "Would you like the seal to bear your name?","Wax seal","Normal",list("yes", "no"))
 			if (add_name == "no")
 				return TRUE
