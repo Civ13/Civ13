@@ -226,13 +226,14 @@
 
 // The keyboard action addresses the wearer, not an ambiguous item verb.
 // Only worn garments are scanned; a loose or stored carrier never qualifies.
-/// Verb bound to a key that uses a worn holster, sheath, or the shoulder slot.
+// The shoulder inventory slot is also a fallback after worn holsters and sheaths.
+/// Verb bound to a key that draws from or returns an item to a holster worn on the body.
 /mob/living/human/verb/toggle_worn_holster()
 	set name = "toggle-worn-holster"
 	set hidden = TRUE
 	try_worn_holster()
 
-/// Uses worn holsters and sheaths first, then falls back to the shoulder slot.
+/// Tries to holster or draw using a holster worn on belt, uniform, suit or shoes. Returns FALSE if the user cannot act.
 /mob/living/human/proc/try_worn_holster()
 	if (incapacitated() || using_look())
 		return FALSE
