@@ -181,6 +181,9 @@ def check(evidence: Path) -> dict:
         if not run.get("passed"):
             problems.append(f"seed {seed}: probe failed: {run.get('failure')}")
             continue
+        if run.get("daemon_exit"):
+            problems.append(f"seed {seed}: DreamDaemon exited with status {run['daemon_exit']}")
+            continue
         mode_errors = {k: v for k, v in run.get("runtime_errors", {}).items() if "zombie_city" in k}
         if mode_errors:
             problems.append(f"seed {seed}: runtime errors in zombie city code: {mode_errors}")

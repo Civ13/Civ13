@@ -8,7 +8,9 @@ names and contract names against the source tree, and tests the checker's grid
 functions on small fixtures. `native_probe.py` appends `native_probe.dm` to a
 temporary DME with the base map selected, compiles once, runs DreamDaemon once
 per seed and then runs `check.py` over the evidence; it is developer evidence,
-not CI.
+not CI. A seed passes only when its receipt passes and DreamDaemon exits
+with status zero. The original receipt stays in the seed directory and
+`runs.json` records the process outcome.
 
 ```text
 python3 -I -B tests/zombie_city/build_base.py --check
