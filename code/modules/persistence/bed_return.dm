@@ -5,6 +5,9 @@
 // Scalar ownership avoids a spatial reference from a character to another level.
 /obj/structure/bed/var/persistence_bed_owner_ckey
 
+// Saved with the body if another checkpoint happens between event release and Join.
+/mob/living/human/var/event_return_spot_pending = FALSE
+
 // One unread notice per owner per region; this is not part of the character
 // save or custody ledger. The marker survives ordinary world restarts.
 /proc/persistence_bed_notice_path(owner)
@@ -202,6 +205,8 @@
 	return TRUE
 
 /map_storage/proc/character_return_turf(mob/living/human/H)
+	var/turf/fallback = get_turf(H)
+	if(H.event_return_spot_pending && persistence_character_turf_safe(fallback, H)) return fallback
 	var/obj/structure/bed/bed
 	var/ambiguous = FALSE
 	for(var/obj/structure/bed/B in world)
@@ -209,7 +214,6 @@
 		if(bed) ambiguous = TRUE
 		bed = B
 	if(!ambiguous && bed && bed.valid_character_bed(H)) return get_turf(bed)
-	var/turf/fallback = get_turf(H)
 	if(persistence_character_turf_safe(fallback, H)) return fallback
 	// Old sleep-zone residents retain their existing, validated return position.
 	if(H.inducedSSD)
@@ -339,5 +343,7 @@
 // A player who chose to sleep stays asleep on reconnect until they use Wake Up.
 // The refresh loop did not survive the save, so restart it here.
 /map_storage/proc/finish_character_return(mob/living/human/H)
-	if(H && H.inducedSSD && H.stat != DEAD)
+	if(!H) return
+	H.event_return_spot_pending = FALSE
+	if(H.inducedSSD && H.stat != DEAD)
 		H.sleep_update()

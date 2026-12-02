@@ -172,6 +172,7 @@ var/global/list/event_stash_registry = list()
 		if(H.loc != destination)
 			// Movement is held (a level save): try again on the next call.
 			return FALSE
+		H.event_return_spot_pending = (mode == EVENT_RETURN_SPOT && !H.client)
 		H.dir = SOUTH
 		log_game("Event: [owner_ckey]'s character [H.real_name] came back from [event_region] at [destination.x],[destination.y],[destination.z] ([mode]).")
 	qdel(src)
