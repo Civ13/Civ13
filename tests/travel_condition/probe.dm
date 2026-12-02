@@ -164,6 +164,25 @@ var/travel_condition_runtime_error = FALSE
 	region_travel_arrive(pupil_trip, FALSE, T, TRUE, records)
 	pupil = region_travel_waiting_body("@2trippupil")
 	travel_condition_check(pupil && pupil.scholar_master == master.scholar_identity() && pupil.is_apprentice_of(master) && !pupil.is_apprentice_of(spare), "return finds the renamed mentor and rejects the new holder of the old name and slot")
+	// The two return journals can also arrive on different crossings. The
+	// archived pupil record still has the mentor's original name.
+	var/list/mentor_trip = list(master.region_travel_payload(list()))
+	var/list/mentor_record = region_travel_scholar_returns(list(master))
+	spare.persistence_owner_ckey = "@3tripmentor"
+	region_travel_replay_departure(pupil_trip)
+	region_travel_replay_departure(mentor_trip)
+	region_travel_arrive(pupil_trip, FALSE, T, TRUE, records)
+	pupil = region_travel_waiting_body("@2trippupil")
+	if(!pupil)
+		travel_condition_check(FALSE, "the separately returning pupil exists")
+		return
+	var/departing_label = pupil.scholar_master
+	pupil.note_revival_window()
+	spare.take_new_name("Borrower Pine", "chose a new name")
+	travel_condition_check(pupil.scholar_master == departing_label && pupil.revival_scholar_master == departing_label && !pupil.is_apprentice_of(spare), "renaming the borrower cannot rewrite a certified live or revival label")
+	region_travel_arrive(mentor_trip, FALSE, T, TRUE, mentor_record)
+	master = region_travel_waiting_body("tripmentor")
+	travel_condition_check(master && pupil.is_apprentice_of(master) && pupil.scholar_master == master.scholar_identity() && pupil.revival_scholar_master == master.scholar_identity(), "the separately returning mentor supplies their current name to both local records")
 	region_travel_replay_departure(pupil_trip)
 	region_travel_arrive(pupil_trip, TRUE, T, TRUE, records)
 	pupil = region_travel_waiting_body("@2trippupil")

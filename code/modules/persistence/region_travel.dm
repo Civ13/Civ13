@@ -555,6 +555,7 @@ var/global/list/region_travel_carry_types = list(
 	if(!isturf(T) || QDELETED(T)) T = region_travel_arrival_turf()
 	if(!isturf(T)) T = locate(1, 1, 1)
 	var/list/returned = list()
+	var/list/returned_mentors = list()
 	for(var/payload in payloads)
 		var/list/P = region_travel_decode(payload)
 		if(!P)
@@ -573,6 +574,7 @@ var/global/list/region_travel_carry_types = list(
 			var/list/record = return_scholars[P["owner"]]
 			if(islist(record))
 				H.scholar_life_id = record["life"]
+				if(H.scholar_life_id) returned_mentors[H.scholar_life_id] = H
 				H.scholar_master_life_id = record["master_life"]
 				H.scholar_master = record["master_label"]
 				if(H.scholar_master_life_id) returned += H
@@ -600,6 +602,13 @@ var/global/list/region_travel_carry_types = list(
 	for(var/mob/living/human/apprentice in returned)
 		var/mob/living/human/master = apprentice.local_scholar_master()
 		if(master) apprentice.scholar_master = master.scholar_identity()
+	// Their earlier apprentice may already be home from a different crossing.
+	if(length(returned_mentors))
+		for(var/mob/living/human/pupil in human_mob_list)
+			var/mob/living/human/master = pupil.scholar_master_life_id ? returned_mentors[pupil.scholar_master_life_id] : null
+			if(master) pupil.scholar_master = master.scholar_identity()
+			master = pupil.revival_scholar_master_life_id ? returned_mentors[pupil.revival_scholar_master_life_id] : null
+			if(master) pupil.revival_scholar_master = master.scholar_identity()
 
 // Collect only local return state. No mentor name or life token enters a peer manifest.
 /proc/region_travel_scholar_returns(list/travellers)

@@ -466,9 +466,9 @@
 	var/old_identity = scholar_identity(old_name)
 	var/new_identity = scholar_identity()
 	for (var/mob/living/human/apprentice in human_mob_list)
-		if (apprentice.scholar_master == old_identity)
+		if (apprentice.scholar_master == old_identity && (!apprentice.scholar_master_life_id || apprentice.scholar_master_life_id == scholar_life_id))
 			apprentice.scholar_master = new_identity
-		if (apprentice.revival_scholar_master == old_identity)
+		if (apprentice.revival_scholar_master == old_identity && (!apprentice.revival_scholar_master_life_id || apprentice.revival_scholar_master_life_id == scholar_life_id))
 			apprentice.revival_scholar_master = new_identity
 
 /// Returns TRUE when this human is the apprentice of master.
