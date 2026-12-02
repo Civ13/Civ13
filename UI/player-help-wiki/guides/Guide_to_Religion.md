@@ -1,116 +1,199 @@
 # Guide to Religion
-## Creating a Religion
 
-Religions in Civilization 13 are custom-made, and as a founder you can
-choose its symbol, colors, focus, clergy organization and so on. First,
-you will need to maximize the philosophy skill. You can do it by either
-reading books by other people or writing them. Only with **2.5
-philosophy** will you be able to create a new religion! Then, click on
-**Create Religion** under the **Faction** tab.
+Religions in Civilization 13 are made by players. A faith has a name, a
+symbol, two colors and a clergy tradition. Its members hold worship,
+build houses of worship and holy sites, and bury their dead with rites.
+Faiths can be founded and joined on Nomads, Tribes and Nations maps,
+including persistent worlds such as Gaia. On persistent worlds a faith founded in
+one land is known in every connected land, and a character's rank and
+faith points travel with them.
 
-## Customization
+## Founding a Religion
 
-### Symbol
+You need **2.5 philosophy** to found a religion. Read or write books to
+raise it. Then use **Create Religion** under the **Faction** tab, and
+choose:
 
-The symbol you choose will be the one featured in the holy books, as
-well as the totems and structures. The color will be the primary color
-you choose, while the secondary color will be the background one.
+- **Name.** Every faith's name must be unique.
+- **Tradition.** It names the ranks and gives the clergy one perk (see
+  below). Shamans and Priests can be chosen in any era, Cultists from the
+  Classical Age, and Monks and Clerics from the Medieval Age.
+- **Symbol.** Star, Sun, Moon, Skull, Hammer, Scales, Cross or Tree. It
+  appears on the faith's holy books, totems and structures.
+- **Colors.** The main color is the symbol's and the secondary one is the
+  background.
 
-### Religion Focus
+The founder becomes the faith's **head**.
 
-#### Knowledge
+## Ranks
 
-Knowledge-focused religions give a 25% modifier when writing/reading
-books. They give a 15% modifier when researching.
+Every faith has the same four ranks: **head**, **clergy**, **novice**
+and **member**. The tradition gives them their titles, and the head can
+rename any rank's title with **Manage Faith > Rename a rank** (leave it
+empty to restore the tradition's own).
 
-#### Combat
+| Tradition | Head | Clergy | Clergy perk |
+|---|---|---|---|
+| Priests | High Priest / High Priestess | Priest / Priestess | |
+| Shamans | Elder Shaman / Elder Shamaness | Shaman / Shamaness | Learn medicine twice as fast from surgery and fitting prostheses. |
+| Cultists | Cult Leader | Cultist | Members recognize each other and the ordained when examining them. |
+| Monks | Abbot / Abbess | Brother / Sister | Research and study 30% faster, and copy books by hand onto blank books. |
+| Clerics | Prophet | Cleric | |
 
-Combat-focused religions give a 10% buff to combat skills.
+- **Clergy and the head** make novices from members.
+- **The head** appoints clergy. A new clergy member needs **1.5
+  philosophy**, and a novice also needs **25 faith points** unless the
+  head waives it.
+- **Return to member** takes a rank back.
+- **Name a successor** chooses who takes over if the head leaves. If
+  there is no successor, or the head has been dead for 7 days, the faith
+  votes for a new head with **Vote for a new head**. A candidate wins with
+  3 votes, or with a clear lead once the place has stood open for a day.
 
-#### Production
+Anyone can leave a faith at any time with **Abandon Religion**, the head
+and clergy included.
 
-Production-focused religions give a discount when building things. The
-discount is of **1** when building anything with a cost between 4 and 9,
-and **2** for 10 and above.
+## Manage Faith
 
-### Clergy Organization
+**Manage Faith** under the **Faction** tab holds everything a faith does.
+Every member can see the **Roster**. Clergy and the head also get:
 
-When choosing the Clergy Organization type, you will be able to choose
-the way your religious leaders act and what advantages and disadvantages
-they have.
+- **Make a novice**, **Survey the house** and **Dedicate a holy site
+  here** (see below).
+- **Admonish**, **Minor excommunication** and **Major excommunication**.
+  The person is told the reason and may **Appeal to the head** once.
 
-#### Shamans
+| Step | Lasts | Effect |
+|---|---|---|
+| Admonition | 14 days | A warning on the record. |
+| Minor excommunication | 7 days | No worship or rites. |
+| Major excommunication | 30 days | Cannot join or be converted into the faith. Needs a second clergy member to agree. |
+| Anathema (head only) | Until lifted | As major, with a notice on the faith's altars and houses. |
 
-**Requirement to join the Clergy:** NONE
+The head can also **Lay an interdict here** for 1 to 7 days, during
+which no worship or rite is held at that place, **Lift any step**, and
+read the **Faith record**.
 
-**Religious power acquisition:** Totems
+These steps are religious and social only. They never touch a
+character's body, freedom or property.
 
-Shamanistic religions have the advantage of anyone being able to become
-a Shaman. Shamans have a buff on medical skill (they will learn it twice
-as fast), so they make good healers. Totems built around the map
-increase the religion's power.
+## Worship
 
-#### Cultists
+Clergy and the head hold a **Worshipping Session** at one of the faith's
+altars or holy sites. The session lasts one minute. Members within 3
+tiles at the start who are still there at the end take part, and
+novices count double towards its size. Everyone who took part, the
+leader too, is **Uplifted** for 2 hours, which raises where their mood
+settles. You can be uplifted at most once every 6 hours, and a session
+nobody else stayed for uplifts no one.
 
-**Requirement to join the Clergy:** NONE
+## Houses of Worship
 
-**Religious power acquisition:** Sacrifice of Infidel Iconography
+A faith's house is measured from one of its altars. Inside a building,
+the floor under one roof up to the walls and doors counts (up to 400
+tiles). An altar in the open counts the tiles within 3 tiles as its
+precinct. Clergy measure it with **Manage Faith > Survey the house**, and
+worship there measures it again once a day.
 
-Cult-oriented religions, like Shamanistic religions, have the advantage
-of not having a minimum philosophy requirement to become a member of the
-Clergy. Cultists are also hidden from other religions (they don't get
-the honorific title attached to their names), and can recognize each
-other. Destruction of non-cultist iconography (holy books, talismans) at
-an altar will increase their religious power.
+The score is the square root of the size, times the quality of the walls
+and floors, times how well repaired the house is, times its furnishings
+(benches, banners, holy books, altars, offering boxes and the like, up
+to a cap). The faith's grade is the best of its houses:
 
-#### Priests
+| Grade | Score |
+|---|---|
+| Shrine | below 10 |
+| Chapel | 10 |
+| Church | 25 |
+| Great church | 50 |
+| Cathedral | 80 |
 
-**Requirement to join the Clergy:** 1.75 Philosophy
+A higher grade makes worship's Uplifted mood last half an hour longer per
+grade above Shrine, and gives every member a standing **Pride** mood. A
+house nobody of the faith has worshipped in, built, repaired or cleaned
+for 14 days counts one grade lower.
 
-**Religious power acquisition:** Worshiping Sessions
+### Faith Points
 
-Religions with Priesthood have the advantage of priests being able to
-recruit without a Holy Book (needing only an altar). Priest-oriented
-religions can also increase power by holding public worshiping sessions
-near an altar.
+Faith points are personal. You earn them for the faith's measured houses:
 
-#### Monks
+- Building walls, floors, doors and windows: 1 point times the material's
+  tier, once per tile every 30 days. Taking the piece down takes the
+  points back.
+- Furnishing: 2 points.
+- Repairing: 1 point per quarter of a wall restored.
+- Cleaning: half a point per mess.
+- Offerings: money, gold, silver or diamonds put into the faith's
+  **offering box** (a tenth of their value, at least 1 point).
 
-**Requirement to join the Clergy:** 1.5 Philosophy
+You can earn at most 20 points a day. Points travel with your character,
+are kept frozen if you leave the faith, and start again from 0 in another
+faith. They give roster titles: **Benefactor** at 50, **Patron** at 200
+and **Pillar of the faith** at 500.
 
-**Religious power acquisition:** Filled Bookcases
+The **offering box** is built from 5 soft wood. Clergy set it out for
+their faith by using any item on it, and only the head can take
+offerings out.
 
-Religions with Monks have a big focus on knowledge - Monks will have
-learning buffs, will be able to produce research books faster, and can
-copy Holy Books without the need of a printing press.
+## Holy Sites
 
-#### Clerics
+Worship is not tied to altars. A holy site works like one of the faith's
+altars for worship sessions and conversion.
 
-**Requirement to join the Clergy:** 2.2 Philosophy
+| Site | Built from | Research | Notes |
+|---|---|---|---|
+| Menhir | 20 stone | Ritual & Worship | |
+| Fire altar | 15 stone | Stone Masonry | Counts only while lit. Feed it wood to keep it burning. |
+| Household shrine (plain, icon or lamp) | 6-7 soft wood | Workshops | Small private worship: at most 4 people take part. |
+| Stupa | 40 stone | Monuments & Statuary | Worshippers walk around it during the session instead of standing still. |
+| Prayer wheel | 10 soft wood | Fine Arts & Leisure | Turned in private prayer, not used for sessions. |
+| Torii gate | 30 soft wood | Fine Arts & Leisure | Marks the way into the faith's site just behind it. |
 
-**Religious power acquisition:** Conversions
+Older kinds of site stay allowed in later eras, and no kind is stronger
+than another.
 
-Religions with Clerics, despite having very high requirements for
-Clergy, enable all ordained members to write Holy Books - effectively
-enabling the religion to spread under persecution where all the original
-works are destroyed. Contrary to other religions, members cannot leave
-clerical religions. Conversions will increase religious power greatly.
+Clergy can also dedicate natural and existing places: trees, springs and
+wells, caves, standing stones, totems, statues and crosses. Stand by one
+and use **Manage Faith > Dedicate a holy site here**. This places a small
+marker of the faith: ribbons on a tree, hand prints in a cave, or an
+offering niche elsewhere. Removing what the marker stands on, or breaking
+the marker, undedicates the site. Each person can keep up to 3 dedicated
+sites in a land, and a faith's markers must stand at least 3 tiles apart,
+so a grove or a ring of stones counts as one site.
+
+## Burying the Dead
+
+On persistent worlds, when your character dies, your next character can
+get back much of what the last one knew if they start close to where the
+last one died. Burial lets them keep more:
+
+- **Plain burial:** a fellow faction member fills a grave over the body.
+  The record lasts 3 days instead of 1, and the return loses half as
+  much.
+- **Burial with rites:** clergy of the dead's faith (or of the burier's,
+  if the dead had none) perform the burial rite at the filled grave. The
+  return loses only a quarter as much and does not count towards repeated
+  returns.
+- **Full funeral:** the rite before at least 3 faction members, a mound or
+  a gravestone on the grave, and a feast held nearby within a day. Nothing
+  is lost.
+
+The dead must have belonged to the faction for 3 days, the burier must be
+a different player, and each death can be marked only once. Deaths by the
+character's own hand cannot be marked.
 
 ## Religious Items and Structures
 
 ### Holy Book
 
-The religion's holy book is the main means of converting outsiders. Holy
-Books can only be written by the founder (except in the case of Clerical
-religions). These books can be copied using printing presses (or, in the
-case of Monk religions, by hand), but be aware that if all the books are
-lost, you might not be able to expand the religion further!
+The holy book is the main way to convert outsiders. Only the head, with
+at least 2.4 philosophy, can write one. Holy books can be copied with a
+printing press, or by hand by Monks. If every copy is lost, the faith can
+no longer spread by book.
 
 ### Totems, Monuments and Altars
 
-Posters and Altars can be built. Some styles of religion might rely more
-on these, like the Shamanistic religions with totems and Priesthood
-religions with altars.
+Altars, totems, posters and monuments can all be built for a faith.
 
 #### Altars
 
@@ -222,19 +305,17 @@ A list of all statues of both stones, its good to know them if you want to make 
 </tbody>
 </table>
 
-### Amulets and Talismans
-
-Amulets and Talismans enable the wearer to get the religion focus
-advantages.
-
 ## Conversion
 
-Converting people is important to expand your religion, and it's so simple it seems easy, but have in mind it's also so slow people will prefer to keep doing ~~nothing~~ their job.
-### How to Convert?
-Converting people is simple, but, as said before, it's really slow and tedious, even more if you have a lot of people.
+### Holy Book
 
-#### Holy Book 
-The slowest way of converting. To convert someone to your religion you have to give them your book, supposing a risk for the religion since they may be cultists looking to burn your ideology. If they are clear and really want to join your religion, they will have to read it. For that, they have to stand still for 1 minute and 30 seconds, so first take them to a quiet place with few or no people.
+Give someone the faith's holy book. To join, they read it, standing still
+for a minute and a half, so take them somewhere quiet. Be careful who you
+hand it to: a rival could destroy it.
 
-#### Altar
-This is the most optimal way and the only reason why most religions are cleric. To convert someone you need a cleric religion, an altar, made of multiple materials. First, make them stand still on top of the altar, then a cleric has to use the altar, while the converted person is on top of it and they will be converted instantly.
+### Altar
+
+Clergy or the head can use one of the faith's altars or holy sites and
+choose **Conversion** to offer the faith to anyone within 2 tiles. They
+join at once if they accept. People under major excommunication or
+anathema cannot be converted.
