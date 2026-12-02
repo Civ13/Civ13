@@ -218,7 +218,9 @@ class Editor(unittest.TestCase):
     self.assertEqual(record['legacy']['info'],self.paper.info)
  def test_signature_preview_comes_from_the_actual_pen_and_is_bounded(self):
   self.assertEqual(self.ui.editor_data()['draft_signature'],'Forged fixture')
-  self.pen.signature='x'*300;self.assertEqual(self.ui.editor_data()['draft_signature'],'x'*256)
+  self.pen.signature='x'*300;preview=self.ui.editor_data()
+  self.assertEqual(preview['draft_signature'],'x'*256)
+  self.assertEqual(preview['draft_signature_bytes'],300)
   self.pen.signature=None;self.assertEqual(self.ui.editor_data()['draft_signature'],'')
   # The getter runs before the snapshot, so authority lost inside it closes the data.
   def retiring(actor):self.session.retire();return 'late'
