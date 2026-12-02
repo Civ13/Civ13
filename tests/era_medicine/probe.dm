@@ -45,6 +45,11 @@ var/medicine_runtime_error = FALSE
 	try
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
+		GLOB.global_listen_count = list()
+		GLOB.stat_set_event = new
+		movementMachine = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		new /obj/map_metadata/medicine_probe
@@ -325,11 +330,6 @@ var/medicine_runtime_error = FALSE
 
 /proc/medicine_monitor_checks()
 	var/obj/structure/bed/bed = new(locate(10, 14, 1))
-	GLOB.event_sources_count = list()
-	GLOB.event_listen_count = list()
-	GLOB.global_listen_count = list()
-	GLOB.stat_set_event = new
-	movementMachine = new
 	if (!all_species.len)
 		makeDatumRefLists()
 	var/mob/living/human/P = new(locate(10, 14, 1))
