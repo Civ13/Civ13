@@ -16990,6 +16990,7 @@
 ":region_event_release_panel": ["mob/requester, list/away", "Lets requester bring characters left behind for an event back into play, for everyone or one owner."],
 ":region_event_send_home_panel": ["mob/requester", "Lets requester pick connected players and send them home from an event region."],
 ":region_event_send_panel": ["mob/requester", "Walks requester through choosing an event region and which players to send there."],
+":region_gateway_region_kind": ["id", "Returns the kind of region id in this group, this world's own included, or null."],
 ":register_asset": ["var/asset_name, var/asset", "Adds asset to the asset cache under asset_name."],
 ":register_daughter_language": ["name, list/record", "Creates and registers a daughter language called name from record. Returns it, or null on failure."],
 ":register_macro_use": ["var/ckey, var/macro", "Records that ckey used the disabled macro."],
