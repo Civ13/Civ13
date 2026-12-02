@@ -86,6 +86,23 @@ python3 -B -m unittest discover -s tests/gaia_host -p 'test_wait_group.py'
    A browser preview or a headless pass cannot establish it. See the
    [game verification guide](docs/game-verification.md).
 
+### Dream Seeker troubleshooting
+
+The repository downloader's Civ13 release-mirror option provides the pinned
+Linux kit only. In the December 2, 2026 Cloud client check, the approved
+Windows vendor download returned HTTP 403. Wine and Xvfb from signed Debian
+packages ran a 64-bit control, but the 32-bit control failed. A Dream Seeker
+session remains unverified for that check.
+
+Before attempting Dream Seeker under Wine, confirm that a 32-bit control runs
+and that an approved Windows installer matching the repository pin is available.
+The [historical guest smoke](tests/dreamseeker_smoke/README.md) documents its
+specific renderer fixture and execution limits. Walking between regions
+[rejects guest keys](code/modules/persistence/region_travel.dm#L935), so use an
+authorized BYOND test account for cross-region client checks in isolated worlds.
+
+## PR checks and CI
+
 For pre-push checks use the
 [PR preflight skill](.agents/skills/civ13-pr-preflight/SKILL.md). If hosted CI
 skips a job, check [CI selection](docs/ci-selection.md) for the PR diff. For a
