@@ -17390,7 +17390,7 @@
 ":sewer_entry_pieces": ["turf/T", "Returns the sewer pieces on T and on the tiles beside it."],
 ":sewer_fouls_near": ["atom/A", "Returns TRUE when a recently fouling sewer piece is close enough to foul A."],
 ":sewer_piece_at": ["turf/T, obj/structure/sewer_piece/except", "Returns a sewer piece on T other than except, or null."],
-":sewer_update_around": ["turf/T, obj/structure/sewer_piece/except", "Refreshes the icons of the sewer pieces on and around T."],
+":sewer_update_around": ["turf/T, obj/structure/sewer_piece/except", "Refreshes sewer icons on and around T and any well apron that joins a ditch on T."],
 ":sewer_walk": ["list/queue, datum/callback/visit", "Walks the connected sewer pieces from queue, calling visit on each until it returns TRUE or a limit is reached."],
 ":sewers_apply": ["", "Returns TRUE when sewers apply on the current map."],
 ":sewing_machine_near": ["mob/living/human/H", "Returns a free sewing machine within reach of H that is ready for them, or null."],
