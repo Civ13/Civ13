@@ -125,6 +125,7 @@ export type ComputerFiles = {
   disk?: (ComputerStore & { list?: ComputerFile[] }) | null; printer?: { paper?: number } | null; max_chars?: number; max_name?: number;
 };
 export type ComputerData = {
+  draft_reply?: { id: string; status: string };
   name?: string; shell?: string; os_name?: string; os_version?: string; boot_lines?: string[]; powered?: Flag; case_open?: Flag; status?: string;
   // battery: a phone's charge, a whole percent from 0 to 100; absent on every other machine.
   battery?: number;

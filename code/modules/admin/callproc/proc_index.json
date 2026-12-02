@@ -10102,7 +10102,7 @@
 "/obj/structure/modular_computer:smarthome_data": ["mob/user", "Builds the interface data for the smart home program for user."],
 "/obj/structure/modular_computer:spend_power": ["", "Spends power for an action. Always succeeds by default."],
 "/obj/structure/modular_computer:toggle_service": ["service, key", "Switches the given hosted service on or off, returning an error message on failure."],
-"/obj/structure/modular_computer:ui_data": ["mob/user", "Builds the interface data for user."],
+"/obj/structure/modular_computer:ui_data": ["mob/user, datum/nanoui/ui = null", "Builds the interface data for user."],
 "/obj/structure/modular_computer:ui_state": ["", "Returns the state of the interface, or null by default."],
 "/obj/structure/modular_computer:uplink_mail_send": ["to_text, list/params, mob/living/human/H, key", "Sends mail from H to another land through an uplink, returning an error message on failure."],
 "/obj/structure/modular_computer:user_reaches": ["mob/living/human/H", "Returns TRUE when H is close enough to use the computer."],

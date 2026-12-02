@@ -18,6 +18,11 @@ const files = (extra: NonNullable<ComputerData['files']> = {}): ComputerData => 
   drive: { name: 'tape drive', used_kb: 1.2, capacity_kb: 16 }, list: [{ index: 1, name: 'NOTES', size_kb: 0.4 }], open: null,
   disk: { name: 'data diskette', used_kb: 0.4, capacity_kb: 4, list: [{ index: 2, name: 'MAP', size_kb: 0.4 }] }, printer: { paper: 12 }, max_chars: 4000, max_name: 24, ...extra } });
 const ui = (data: ComputerData = base, interactive = true): ScreenProps<ComputerData> => ({ template: 'computer.tmpl', interactive, act: vi.fn(), data });
+function draftReply(props: ScreenProps<ComputerData>, status: string) {
+  const id = vi.mocked(props.act).mock.lastCall?.[1]?.draft_id;
+  if (typeof id !== 'string') throw new Error('The form did not send a draft ID');
+  return { status, draft_reply: { id, status } };
+}
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (line: string) => { const box = screen.getByLabelText('Type a command'); fireEvent.change(box, { target: { value: line } }); fireEvent.keyDown(box, { key: 'Enter' }); };
 
@@ -269,13 +274,13 @@ describe('Computer, network programs', () => {
     expect(props.act).not.toHaveBeenCalled();
     press('SEND');
     expect(props.act).toHaveBeenCalledTimes(1);
-    expect(props.act).toHaveBeenCalledWith('mail_send', { value: 1, to: 'MILL@POST', subject: 'Cart', body: 'Noon at the dock.' });
+    expect(props.act).toHaveBeenCalledWith('mail_send', { draft_id: expect.any(String), value: 1, to: 'MILL@POST', subject: 'Cart', body: 'Noon at the dock.' });
     // Refused: the draft stays to be corrected.
-    view.rerender(<Computer {...props} data={{ ...data, status: 'No mail server by that name.' }} />);
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'No mail server by that name.') }} />);
     expect((screen.getByLabelText('Mail text') as HTMLTextAreaElement).value).toBe('Noon at the dock.');
     expect(screen.getByRole('status').textContent).toBe('* No mail server by that name.');
     press('SEND');
-    view.rerender(<Computer {...props} data={{ ...data, status: 'Mail sent to MILL@POST.' }} />);
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'Mail sent to MILL@POST.') }} />);
     expect(screen.queryByLabelText('Mail text')).toBeNull();
     expect(screen.getByRole('table', { name: 'Inbox' })).toBeTruthy();
     press('WRITE');
@@ -287,6 +292,45 @@ describe('Computer, network programs', () => {
     expect(screen.getByRole('status').textContent).toContain('too long to send');
     press('DISCARD');
     expect(screen.getByLabelText('Type a command')).toBeTruthy();
+  });
+  it('preserves mail edits made while the previous message is being sent', () => {
+    const data = lan('mail', { mail: mail() });
+    const props = ui(data);
+    const view = render(<Computer {...props} />);
+    press('WRITE');
+    set('TO', 'MILL');
+    set('Mail text', 'Cart leaves at noon.');
+    press('SEND');
+    set('Mail text', 'Cart leaves at noon. Second trip at one.');
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'Mail sent to MILL@POST.') }} />);
+    expect(props.act).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('Mail text') as HTMLTextAreaElement).value).toBe('Cart leaves at noon. Second trip at one.');
+  });
+  it('matches replies to overlapping mail submissions even across unrelated snapshots', () => {
+    const data = lan('mail', { mail: mail() });
+    const props = ui(data);
+    const view = render(<Computer {...props} />);
+    press('WRITE');
+    set('TO', 'MILL');
+    set('Mail text', 'First message');
+    press('SEND');
+    const first = draftReply(props, 'Mail sent to MILL@POST.');
+    set('TO', 'UNKNOWN');
+    set('Mail text', 'Second message');
+    press('SEND');
+    const refused = draftReply(props, 'No mail server by that name.');
+    expect(first.draft_reply.id).not.toBe(refused.draft_reply.id);
+    for (const snapshot of [{ status: first.status }, first, refused]) {
+      view.rerender(<Computer {...props} data={{ ...data, ...snapshot }} />);
+      expect((screen.getByLabelText('Mail text') as HTMLTextAreaElement).value).toBe('Second message');
+    }
+    set('TO', 'MILL');
+    press('SEND');
+    const retry = draftReply(props, first.status);
+    view.rerender(<Computer {...props} data={{ ...data, ...first }} />);
+    expect(screen.getByLabelText('Mail text')).toBeTruthy();
+    view.rerender(<Computer {...props} data={{ ...data, ...retry }} />);
+    expect(screen.queryByLabelText('Mail text')).toBeNull();
   });
   it('shows the chat lines, sends a typed line on Enter and switches server', () => {
     const chat = { servers: ['TOWNHALL', 'MILL'], server: 'TOWNHALL', lines: ['TOWNHALL: up.', 'MILL: Flour: twelve sacks'], max_line: 200 };
@@ -328,8 +372,8 @@ describe('Computer, network programs', () => {
     expect(screen.getByRole('status').textContent).toContain('A post needs a thread title and some text.');
     set('TITLE', 'Lost key');
     press('POST');
-    expect(props.act).toHaveBeenLastCalledWith('board_post', { value: 1, title: 'Lost key', body: 'Found on the quay.' });
-    view.rerender(<Computer {...props} data={{ ...data, status: 'Posted.', board: board({ thread: 'Lost key', posts: [{ index: 9, author: 'HARBOUR-1', body: 'Found on the quay.' }] }) }} />);
+    expect(props.act).toHaveBeenLastCalledWith('board_post', { draft_id: expect.any(String), value: 1, title: 'Lost key', body: 'Found on the quay.' });
+    view.rerender(<Computer {...props} data={{ ...data, ...draftReply(props, 'Posted.'), board: board({ thread: 'Lost key', posts: [{ index: 9, author: 'HARBOUR-1', body: 'Found on the quay.' }] }) }} />);
     expect(screen.queryByLabelText('Post text')).toBeNull();
     expect(screen.getByRole('list', { name: 'Posts in Lost key' }).textContent).toContain('1. HARBOUR-1 wrote:Found on the quay.');
     view.rerender(<Computer {...props} data={lan('board', { board: board({ max_threads: 1 }) })} />);
@@ -345,7 +389,7 @@ describe('Computer, network programs', () => {
     expect(screen.queryByLabelText('TITLE')).toBeNull();
     set('Post text', 'Me too.');
     press('POST');
-    expect(props.act).toHaveBeenCalledWith('board_post', { value: 1, title: 'Harbour rota', body: 'Me too.' });
+    expect(props.act).toHaveBeenCalledWith('board_post', { draft_id: expect.any(String), value: 1, title: 'Harbour rota', body: 'Me too.' });
     press('DISCARD');
     press('BACK');
     expect(props.act).toHaveBeenLastCalledWith('board_back', { value: 1 });
@@ -550,11 +594,11 @@ describe('Computer, 2013 network programs', () => {
     expect(screen.getByRole('status').textContent).toContain('too long to send');
     fireEvent.change(screen.getByLabelText('Listing text'), { target: { value: 'One barrel.' } });
     press('List it');
-    expect(props.act).toHaveBeenCalledWith('market_post', { value: 1, title: 'Salt cod', price: '9 silver', body: 'One barrel.' });
-    view.rerender(<Computer {...props} data={{ ...market(), status: 'The market is full.' }} />);
+    expect(props.act).toHaveBeenCalledWith('market_post', { draft_id: expect.any(String), value: 1, title: 'Salt cod', price: '9 silver', body: 'One barrel.' });
+    view.rerender(<Computer {...props} data={{ ...market(), ...draftReply(props, 'The market is full.') }} />);
     expect((screen.getByLabelText('Item') as HTMLInputElement).value).toBe(' Salt cod ');
     press('List it');
-    view.rerender(<Computer {...props} data={{ ...market(), status: 'Listed.' }} />);
+    view.rerender(<Computer {...props} data={{ ...market(), ...draftReply(props, 'Listed.') }} />);
     expect(screen.queryByLabelText('Item')).toBeNull();
     expect(screen.getByRole('table', { name: 'Listings' })).toBeTruthy();
   });
@@ -596,11 +640,11 @@ describe('Computer, 2013 network programs', () => {
     expect((screen.getByLabelText('Book') as HTMLInputElement).value).toBe('PERMITS');
     fireEvent.change(screen.getByLabelText('Holder'), { target: { value: 'Mira Vale-Dunn' } });
     press('Save entry');
-    expect(props.act).toHaveBeenLastCalledWith('registry_save', { value: 7, book: 'PERMITS', id: 'P-014', holder: 'Mira Vale-Dunn', notes: 'Fishing.' });
-    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), status: 'That entry is gone.' }} />);
+    expect(props.act).toHaveBeenLastCalledWith('registry_save', { draft_id: expect.any(String), value: 7, book: 'PERMITS', id: 'P-014', holder: 'Mira Vale-Dunn', notes: 'Fishing.' });
+    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), ...draftReply(props, 'That entry is gone.') }} />);
     expect((screen.getByLabelText('Holder') as HTMLInputElement).value).toBe('Mira Vale-Dunn');
     press('Save entry');
-    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), status: 'Entry saved in PERMITS.' }} />);
+    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), ...draftReply(props, 'Entry saved in PERMITS.') }} />);
     expect(screen.queryByLabelText('Holder')).toBeNull();
     press('New entry');
     expect((screen.getByLabelText('Book') as HTMLInputElement).value).toBe('PERMITS');
@@ -609,7 +653,7 @@ describe('Computer, 2013 network programs', () => {
     fireEvent.change(screen.getByLabelText('Book'), { target: { value: 'plates' } });
     fireEvent.change(screen.getByLabelText('Number or name'), { target: { value: 'QY-77' } });
     press('Save entry');
-    expect(props.act).toHaveBeenLastCalledWith('registry_save', { value: 0, book: 'PLATES', id: 'QY-77', holder: '', notes: '' });
+    expect(props.act).toHaveBeenLastCalledWith('registry_save', { draft_id: expect.any(String), value: 0, book: 'PLATES', id: 'QY-77', holder: '', notes: '' });
   });
 });
 
