@@ -10,6 +10,12 @@ removed, then runs `probe.dm` on a 40 x 40 outdoor level with a river (one
 shallow column, four deep ones) using the pinned BYOND build. It needs every
 assertion to pass and no runtime errors.
 
+The loaded motorboat case uses the rudder to start, downshift, and stop after
+the diesel engine stalls. It also leaves the stalled boat in gear and checks
+that the hull, pilot, and crate stay at the last powered tile.
+
+## Route, boarding, and agent controls
+
 Covered: deep and shallow water classes; `character_route` needing a boat with
 the launch, landing and walk/boat/walk legs, the raft recipe, and walking a
 bridge instead when one exists; a goal off the map clamped to its edge; an

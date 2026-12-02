@@ -745,19 +745,17 @@ var/global/list/vehicle_axes = list()
 */
 
 /obj/item/vehicleparts/wheel/secondary_attack_self(mob/living/human/user)
-	if (user && user.driver_vehicle && user.driver_vehicle.axis && user.driver_vehicle.axis.currentspeed <= 0 || !user.driver_vehicle.engine.on || user.driver_vehicle.fueltank.reagents.total_volume <= 0)
+	var/obj/structure/vehicle/V = user?.driver_vehicle
+	if (!V || V.driver != user || V.dwheel != src || loc != user || !V.axis || V.axis.currentspeed <= 0)
 		return
-	else
-		user.driver_vehicle.axis.currentspeed--
-		var/spd = user.driver_vehicle.axis.get_speed()
-		if (spd <= 0 || user.driver_vehicle.axis.currentspeed == 0)
-			user.driver_vehicle.moving = FALSE
-			to_chat(user, "You stop \the [user.driver_vehicle].")
-			return
-		else
-			user.driver_vehicle.vehicle_m_delay = spd
-			to_chat(user, "You reduce the speed.")
-			return
+	V.axis.currentspeed--
+	var/delay = V.axis.get_speed()
+	if (delay <= 0)
+		V.stopmovementloop()
+		to_chat(user, "You stop \the [V].")
+		return
+	V.vehicle_m_delay = delay
+	to_chat(user, "You reduce the speed.")
 ///////////////////FRAME///////////////////////////////
 /obj/item/vehicleparts/frame
 	name = "vehicle frame"
