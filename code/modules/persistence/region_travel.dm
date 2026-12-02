@@ -196,6 +196,9 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
+	if(length(stamina_weights) || stamina_reserve_spent || stamina_conserve_ticks)
+		P["stamina_effort"] = list("weights" = stamina_weights ? stamina_weights.Copy() : list(),
+			"reserve_spent" = stamina_reserve_spent, "conserve_ticks" = stamina_conserve_ticks)
 	// Cosmetic only: older peers ignore the optional field and display the stock cut.
 	if(hair_design && grooming_can_style(hair_design))
 		P["hair_design"] = hair_design.Copy()
@@ -367,6 +370,7 @@ var/global/list/region_travel_carry_types = list(
 		if(!region_travel_scholarship_valid(P["scholarship"])) return null
 	else if("scholarship" in P)
 		return null
+	if(("stamina_effort" in P) && !region_travel_stamina_valid(P["stamina_effort"])) return null
 	if(("skill_mastery" in P) && !region_travel_mastery_valid(P["skill_mastery"])) return null
 	if(("rested_research_points" in P) && !rested_research_points_valid(P["rested_research_points"])) return null
 	if(("science_investigations" in P) && (P["v"] != 3 || !science_investigations_valid(P["science_investigations"]))) return null
@@ -734,6 +738,12 @@ var/global/list/region_travel_carry_types = list(
 		var/list/pair = P["skills"][stat]
 		if(stat in H.stats)
 			H.stats[stat] = pair.Copy()
+	var/list/effort = P["stamina_effort"]
+	if(effort)
+		var/list/weights = effort["weights"]
+		H.stamina_weights = weights.Copy()
+		H.stamina_reserve_spent = effort["reserve_spent"]
+		H.stamina_conserve_ticks = effort["conserve_ticks"]
 	H.nutrition = P["nutrition"]
 	H.water = P["water"]
 	if(islist(P["limbs"]))

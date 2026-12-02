@@ -21,10 +21,12 @@ A paid Conserve action reduces positive recovery to 75% for the next three human
 
 ## Prototype coverage
 
-Persistence region travel carries ordinary stamina in the character’s stats. The transfer payload omits the four effort choices, shared reserve debt and remaining Conserve recovery ticks. Arrival builds a new body, so a crossing resets all four choices to Balanced, refills the reserve and clears the recovery interval. Carrying this state between regions remains a design gap.
+Region travel carries ordinary stamina, all four effort choices, shared reserve debt and remaining Conserve recovery ticks. Travellers with nondefault effort state can leave once the destination confirms it can restore the record. Older characters arriving without an effort record start with Balanced choices, a full reserve and zero recovery ticks.
 
 Swimming, walking, firearms, most crafting stations, nonhuman actions and mounted travel use their existing mechanics. The shared needs HUD carries the reserve notch. Other HUD styles can read the reserve in the Stamina menu.
 
 The screenshot uses the production TGUI bundle and a snapshot from the native Stamina verb. It was captured in Chromium. Interactive Dream Seeker playtesting and balance tuning remain for review.
 
 The isolated native check runs with `python3 tests/ecology_spawning/run_linux.py . tests/weighted_stamina/probe.dm 150` using the repository's pinned BYOND.
+
+The region gate regression runs with `python3 tests/ecology_spawning/run_linux.py . tests/weighted_stamina/travel_probe.dm 220`. It sends a character through gate departure and destination import, including a refused escrow followed by a retry. The fixture supplies the peer and transfer agent replies.
