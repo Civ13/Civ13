@@ -255,6 +255,10 @@ var/global/list/region_travel_carry_types = list(
 		P["name_history"] = name_history.Copy()
 	if(name_change_lock > world.realtime)
 		P["name_change_lock"] = name_change_lock
+		// Keep the numeric deadline for older peers. BYOND JSON rounds large
+		// numbers to six significant digits, which can move the deadline by minutes.
+		if(!region_travel_generic_exact_num(name_change_lock))
+			P["name_change_lock_exact"] = num2text(name_change_lock, 20)
 	// People and languages travel whole (region_travel_tongues.dm).
 	var/list/tongues = region_travel_tongues()
 	if(tongues)
@@ -376,6 +380,13 @@ var/global/list/region_travel_carry_types = list(
 	for(var/field in list("former_names", "name_history"))
 		if((field in P) && !name_history_valid(P[field])) return null
 	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
+	if("name_change_lock_exact" in P)
+		var/encoded_lock = P["name_change_lock_exact"]
+		if(!isnum(P["name_change_lock"]) || !istext(encoded_lock) || length(encoded_lock) > 40) return null
+		var/exact_lock = text2num(encoded_lock)
+		if(!isnum(exact_lock) || exact_lock <= 0 || num2text(exact_lock, 20) != encoded_lock) return null
+		if(json_encode(exact_lock) != json_encode(P["name_change_lock"])) return null
+		P["name_change_lock"] = exact_lock
 	var/owner = P["owner"]
 	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
