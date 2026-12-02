@@ -198,6 +198,30 @@ class ThermalGogglesRenderingTest(unittest.TestCase):
                 self.assertEqual(view["icon_state"], state)
                 self.assertIn(state, dmi_states(view["icon"]))
 
+    def test_using_a_spare_keeps_the_active_worn_pair_overlay(self):
+        declaration = "/obj/item/clothing/glasses/attack_self"
+        body = adapter.extract(adapter.read("code/game/objects/items/clothing/glasses/glasses.dm"), declaration)
+        fields = "toggleable|active|icon_state|off_state|on_state|flash_protection|tint|overtype|restricts_view|blocks_scope"
+        body = re.sub(rf"(?<![.\w])\b({fields})\b", r"src.\1", body)
+        toggle = adapter.project(f"{declaration}()\n{body}", declaration, "src, user", {
+            "to_chat": lambda *_: None, "usr": None, "FLASH_PROTECTION_NONE": 0, "TINT_NONE": 0,
+        })
+        for mode in ("nvg", "thermal"):
+            with self.subTest(mode=mode):
+                worn = active_goggles(mode)
+                wearer = wearer_with_goggles(worn)
+                wearer.update_action_buttons = lambda: None
+                prepare_eye_removal(wearer)
+                spare = active_goggles(mode)
+                spare.active = False
+                wearer.l_hand = spare
+                toggle(spare, wearer)
+                self.assertEqual(screen_overlay(wearer, mode), [mode])
+                self.assertTrue(worn.active)
+                self.assertFalse(spare.active)
+                toggle(worn, wearer)
+                self.assertEqual(screen_overlay(wearer, mode), [])
+
     def test_dragging_active_goggles_to_empty_hand_turns_off_optics(self):
         for mode in ("nvg", "thermal"):
             with self.subTest(mode=mode):
