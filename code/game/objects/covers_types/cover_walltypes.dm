@@ -308,33 +308,24 @@
 /obj/covers/stone_wall/plain/attackby(obj/item/W as obj, mob/user as mob)
 	var/mob/living/human/H = user
 	if(is_tool(W, TOOL_CHISEL))
-		var design = "smooth"
+		var/design = null
 		if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
 			to_chat(user, SPAN_WARNING("You need to have a hammer in one of your hands to use a chisel."))
 			return
 		else
-			var/display = list("Smooth", "Cave", "Underground Cave", "Carved Brick", "Cobbled", "Tiled", "Cancel")
-			var/input =  WWinput(user, "What design do you want to carve?", "Carving", "Cancel", display)
-			if (input == "Cancel")
+			var/carving_state = icon_state
+			var/list/designs = list(
+				list(picker_option("Smooth", "A clean, flat stone face.", list(icon, "b_stone_wall"), list("About 6 s"), null, "smooth")),
+				list(picker_option("Cave", "A rough cave-rock face.", list(icon, "rocky"), list("About 6 s"), null, "cave")),
+				list(picker_option("Underground Cave", "A natural underground rock face.", list(icon, "rock"), list("About 6 s"), null, "undercave")),
+				list(picker_option("Carved Brick", "A cut-stone brick pattern.", list(icon, "b_brick_stone_wall"), list("About 6 s"), null, "carvedbrick")),
+				list(picker_option("Cobbled", "A pattern of piled stones.", list(icon, "b_cobbled_stone_wall"), list("About 6 s"), null, "cobbled")),
+				list(picker_option("Tiled", "An even, tiled stone pattern.", list(icon, "b_tiled_stone_wall"), list("About 6 s"), null, "tiled")))
+			design = pick_option(H, "What design do you want to carve?", "Carving", designs)
+			if (isnull(design) || QDELETED(src) || QDELETED(W) || !H.Adjacent(src) || W.loc != H || (W != H.l_hand && W != H.r_hand) || icon_state != carving_state)
 				return
-			else if  (input == "Smooth")
-				to_chat(user, SPAN_NOTICE("You will not carve the smooth design!"))
-				design = "smooth"
-			else if  (input == "Cave")
-				to_chat(user, SPAN_NOTICE("You will not carve the cave design!"))
-				design = "cave"
-			else if  (input == "Underground Cave")
-				to_chat(user, SPAN_NOTICE("You will not carve the cave design!"))
-				design = "undercave"
-			else if  (input == "Carved Brick")
-				to_chat(user, SPAN_NOTICE("You will not carve the brick design!"))
-				design = "carvedbrick"
-			else if  (input == "Cobbled")
-				to_chat(user, SPAN_NOTICE("You will not carve the cobbled design!"))
-				design = "cobbled"
-			else if  (input == "Tiled")
-				to_chat(user, SPAN_NOTICE("You will not carve the tiled design!"))
-				design = "tiled"
+			if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
+				return
 			visible_message(SPAN_DANGER("[user] starts to chisel a design!"))
 			user.visible_message(SPAN_DANGER("You start chiseling a design."))
 			playsound(src,'sound/effects/pickaxe.ogg',60,1)
@@ -409,27 +400,22 @@
 /obj/covers/marble_wall/plain/attackby(obj/item/W as obj, mob/user as mob)
 	var/mob/living/human/H = user
 	if(is_tool(W, TOOL_CHISEL))
-		var design = "smooth"
+		var/design = null
 		if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
 			to_chat(user, "<span class = 'warning'>You need to have a hammer in one of your hands to use a chisel.</span>")
 			return
 		else
-			var/display = list("Smooth", "Carved Brick", "Cobbled", "Tiled", "Cancel")
-			var/input =  WWinput(user, "What design do you want to carve?", "Carving", "Cancel", display)
-			if (input == "Cancel")
+			var/carving_state = icon_state
+			var/list/designs = list(
+				list(picker_option("Smooth", "A clean, flat stone face.", list(icon, "b_marble_wall"), list("About 6 s"), null, "smooth")),
+				list(picker_option("Carved Brick", "A cut-stone brick pattern.", list(icon, "b_brick_marble_wall"), list("About 6 s"), null, "carvedbrick")),
+				list(picker_option("Cobbled", "A pattern of piled stones.", list(icon, "b_cobbled_marble_wall"), list("About 6 s"), null, "cobbled")),
+				list(picker_option("Tiled", "An even, tiled stone pattern.", list(icon, "b_tiled_marble_wall"), list("About 6 s"), null, "tiled")))
+			design = pick_option(H, "What design do you want to carve?", "Carving", designs)
+			if (isnull(design) || QDELETED(src) || QDELETED(W) || !H.Adjacent(src) || W.loc != H || (W != H.l_hand && W != H.r_hand) || icon_state != carving_state)
 				return
-			else if  (input == "Smooth")
-				to_chat(user, "<span class='notice'>You will now carve the smooth design!</span>")
-				design = "smooth"
-			else if  (input == "Carved Brick")
-				to_chat(user, "<span class='notice'>You will now carve the brick design!</span>")
-				design = "carvedbrick"
-			else if  (input == "Cobbled")
-				to_chat(user, "<span class='notice'>You will now carve the cobbled design!</span>")
-				design = "cobbled"
-			else if  (input == "Tiled")
-				to_chat(user, "<span class='notice'>You will now carve the tiled design!</span>")
-				design = "tiled"
+			if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
+				return
 			visible_message("<span class='danger'>[user] starts to chisel a design!</span>", "<span class='danger'>You start chiseling a design.</span>")
 			playsound(src,'sound/effects/pickaxe.ogg',60,1)
 			if (do_after(user, 60, src))
@@ -519,24 +505,21 @@
 /obj/covers/sandstone_smooth_wall/plain/attackby(obj/item/W as obj, mob/user as mob)
 	var/mob/living/human/H = user
 	if(is_tool(W, TOOL_CHISEL))
-		var design = "smooth"
+		var/design = null
 		if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
 			to_chat(user, "<span class = 'warning'>You need to have a hammer in one of your hands to use a chisel.</span>")
 			return
 		else
-			var/display = list("Smooth", "Cobbled", "Tiled", "Cancel")
-			var/input =  WWinput(user, "What design do you want to carve?", "Carving", "Cancel", display)
-			if (input == "Cancel")
+			var/carving_state = icon_state
+			var/list/designs = list(
+				list(picker_option("Smooth", "A clean, flat stone face.", list(icon, "sandstone_smooth"), list("About 6 s"), null, "smooth")),
+				list(picker_option("Cobbled", "A pattern of piled stones.", list(icon, "sandstone_brick"), list("About 6 s"), null, "cobbled")),
+				list(picker_option("Tiled", "An even, tiled stone pattern.", list(icon, "sandstone_cobble"), list("About 6 s"), null, "tiled")))
+			design = pick_option(H, "What design do you want to carve?", "Carving", designs)
+			if (isnull(design) || QDELETED(src) || QDELETED(W) || !H.Adjacent(src) || W.loc != H || (W != H.l_hand && W != H.r_hand) || icon_state != carving_state)
 				return
-			else if  (input == "Smooth")
-				to_chat(user, "<span class='notice'>You will now carve the smooth design!</span>")
-				design = "smooth"
-			else if  (input == "Cobbled")
-				to_chat(user, "<span class='notice'>You will now carve the cobbled design!</span>")
-				design = "cobbled"
-			else if  (input == "Tiled")
-				to_chat(user, "<span class='notice'>You will now carve the tiled design!</span>")
-				design = "tiled"
+			if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
+				return
 			visible_message("<span class='danger'>[user] starts to chisel a design!</span>", "<span class='danger'>You start chiseling a design.</span>")
 			playsound(src,'sound/effects/pickaxe.ogg',60,1)
 			if (do_after(user, 60, src))
