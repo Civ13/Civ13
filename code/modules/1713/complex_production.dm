@@ -587,7 +587,14 @@
 	force = 0
 	throw_range = 1
 	w_class = 0.0
+	max_amount = 50
 	flammable = TRUE
+
+/obj/item/stack/sausagecasing/merge(obj/item/stack/S)
+	// An older stack may already exceed the limit. Do not transfer in reverse.
+	if (S && S.amount > S.max_amount)
+		return 0
+	return ..()
 
 /obj/item/weapon/reagent_containers/food/snacks/cow/stomach/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (!rotten && is_tool(W, TOOL_KNIFE))
