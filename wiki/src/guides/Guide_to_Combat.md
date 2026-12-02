@@ -108,6 +108,21 @@ When you take a defensive position, go prone. When you need to cross open ground
 
 **Sprinting into things.** Sprint into someone standing and you may knock them over, but you can go down too, or bounce off if they hold their ground. A stronger sprinter hits harder, and a nimble one keeps their feet more often. Sprint into a locked door, a closed gate or a barricade and you ram it with your shoulder, damaging it a little each time; a door you can open just opens. Sprint into a loose crate or locker and you shove it along. Sprint straight into a wall or tree and you stop hard and may fall. Any collision ends your sprint and costs some stamina.
 
+### Choosing your effort
+
+Use **Stamina** in the IC tab to choose how hard you work at four activities. Each has three settings, and you can set them separately. Changing a setting costs nothing.
+
+| Activity | What it changes |
+| --- | --- |
+| **Work** | Running while carrying someone over your shoulder, and each stroke of a hand pump. |
+| **Movement** | Your running and sprinting pace. |
+| **Power** | The damage of a deliberate melee swing. The swing costs stamina even if it misses. |
+| **Footwork** | How quickly you get back up after being knocked down, and your chance to dodge while in dodge stance. |
+
+- **Conserve** spends less stamina for a slower or weaker action. Your stamina recovers a little more slowly for a few seconds afterwards.
+- **Balanced** is the usual pace and cost.
+- **Push** spends more stamina for a faster or stronger action. When your stamina runs short, Push borrows from a small **reserve** shared by all four activities. While you have borrowed from it, a notch appears below your stamina bar. The reserve refills only once your normal stamina is full.
+
 ## Firing a gun
 
 - **Fire:** Hold the gun in your active hand on Harm intent and click a target.
