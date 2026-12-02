@@ -68,25 +68,27 @@
 			name = "[base_name] ([label_text])"
 
 	standard_feed_mob(var/mob/user, var/mob/target)
-		if (!is_open_container())
-			if (istype(target))
-				to_chat(user, "<span class='notice'>You need to open [src]!</span>")
+		if (blocks_transfer_while_closed(user, istype(target)))
 			return TRUE
 		return ..()
 
 	standard_dispenser_refill(var/mob/user, var/obj/structure/reagent_dispensers/target)
-		if (!is_open_container())
-			if (istype(target))
-				to_chat(user, "<span class='notice'>You need to open [src]!</span>")
+		if (blocks_transfer_while_closed(user, istype(target)))
 			return TRUE
 		return ..()
 
 	standard_pour_into(var/mob/user, var/atom/target)
-		if (!is_open_container())
-			if (istype(target) && !istype(target, /obj/structure/table)) // setting on a table
-				to_chat(user, "<span class='notice'>You need to open [src]!</span>")
+		var/show_notice = istype(target) && !istype(target, /obj/structure/table) // setting on a table
+		if (blocks_transfer_while_closed(user, show_notice))
 			return TRUE
 		return ..()
+
+	proc/blocks_transfer_while_closed(mob/user, show_notice)
+		if (is_open_container())
+			return FALSE
+		if (show_notice)
+			to_chat(user, "<span class='notice'>You need to open [src]!</span>")
+		return TRUE
 
 	self_feed_message(var/mob/user)
 		to_chat(user, "<span class='notice'>You swallow a gulp from \the [src].</span>")
