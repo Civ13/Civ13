@@ -112,6 +112,7 @@ public static class BotCommand {
     private static async Task<bool> Start(HostBot bot, TextWriter output, Hooks hooks) {
         var status = Status(bot, hooks);
         if (!status.Ok) { output.WriteLine("Status failed: " + status.Error); return false; }
+        if (StopBlocksStart(status, output)) return false;
         if (status.Running) { output.WriteLine("Civilizationbot is already running."); return true; }
         int exit;
         string text;
@@ -131,6 +132,7 @@ public static class BotCommand {
         for (var waited = TimeSpan.Zero; waited < StartWait; waited += Poll) {
             await hooks.Delay(Poll);
             status = Status(bot, hooks);
+            if (StopBlocksStart(status, output)) return false;
             if (status.Ok && status.Running) {
                 output.WriteLine("Civilizationbot started." + (status.StdoutLog is { } log ? " Log: " + log : ""));
                 return true;
@@ -139,6 +141,14 @@ public static class BotCommand {
         output.WriteLine($"Civilizationbot did not report running within {StartWait.TotalSeconds:0} s." +
             (status.StderrLog is { } errors ? " Check " + errors : ""));
         return false;
+    }
+
+    private static bool StopBlocksStart(BotStatus status, TextWriter output) {
+        if (!status.Ok || !status.StopPending) return false;
+        output.WriteLine(status.Running
+            ? "Civilizationbot is stopping. Wait for it to exit, then retry."
+            : "An old stop request blocks starting Civilizationbot. Use Clear old stop request in the launcher before retrying.");
+        return true;
     }
 
     private static BotStatus Status(HostBot bot, Hooks hooks) {
