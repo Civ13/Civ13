@@ -20,7 +20,8 @@
 	selected_tool = "Armor carrier"
 	assembly_time = 100
 
-// Requirements are exact types, except that finished wool sheets can pay cloth.
+// Requirements are exact types, except that finished wool sheets can pay cloth
+// and steel stack variants can pay steel.
 // Material checks still reject relabelled stack subtypes.
 /obj/structure/component_workbench/armor/proc/armor_recipes()
 	return list(
@@ -49,6 +50,8 @@
 	if (!islist(cost) || QDELETED(I)) return FALSE
 	if (input_type == /obj/item/stack/material/cloth)
 		if (!is_cloth_sheet(I)) return FALSE
+	else if (input_type == /obj/item/stack/material/steel)
+		if (!istype(I, /obj/item/stack/material/steel)) return FALSE
 	else if (I.type != input_type) return FALSE
 	if (istype(I, /obj/item/stack/material))
 		var/obj/item/stack/material/S = I
@@ -88,7 +91,7 @@
 
 /obj/structure/component_workbench/armor/attackby(obj/item/I, mob/living/human/H)
 	if (insert(I, H)) to_chat(H, "You stage [I] on [src].")
-	else to_chat(H, "Hold a complete listed input for an unlocked recipe.")
+	else to_chat(H, "Select an unlocked recipe, then insert one full stack of each listed material. Check Status for the recipe and amounts.")
 
 /obj/structure/component_workbench/armor/proc/commit_armor(mob/living/human/H, choice, list/staged, list/amounts, turf/site, datum/epoch)
 	if (!busy || cancelled || assembler != H || !can_use(H) || loc != site || selected_tool != choice || epoch != persistence_admission_identity || !recipe_available(H, choice)) return

@@ -56,6 +56,38 @@
 	component_check(vest && vest.armor["gun"] == 65 && vest.slowdown == 0.4, "armor legacy vest stats")
 	W.retrieve(H)
 	qdel(vest)
+	// Exercise the actual insertion, timer and debit for both Dayfields.
+	map.complete_node(H.civilization, "trench_warfare")
+	var/list/dayfield_stock = list(
+		/obj/item/stack/material/steel = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/twentyfive = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/fine = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/nickel = "Heavy Dayfield body armor",
+		/obj/item/stack/material/steel/blister = "Dayfield body armor")
+	for (var/stock_type in dayfield_stock)
+		var/recipe = dayfield_stock[stock_type]
+		component_check(W.select_recipe(H, recipe), "select [recipe]")
+		var/is_heavy = (recipe == "Heavy Dayfield body armor")
+		var/steel_cost = is_heavy ? 14 : 6
+		var/board_cost = is_heavy ? 6 : 4
+		var/result_type = is_heavy ? /obj/item/clothing/accessory/armor/modern/british/heavy : /obj/item/clothing/accessory/armor/modern/british
+		var/obj/item/stack/material/resin_laminate/laminate = armor_stage(W, H, /obj/item/stack/material/resin_laminate, board_cost + 1)
+		var/obj/item/stack/material/steel/short_stock = new(H, steel_cost - 1, FALSE)
+		H.l_hand = short_stock
+		component_check(!W.insert(short_stock, H) && short_stock.loc == H, "[recipe] rejects a short steel stack")
+		qdel(short_stock)
+		var/obj/item/stack/material/iron/nonsteel = new(H, steel_cost, FALSE)
+		H.l_hand = nonsteel
+		component_check(!W.insert(nonsteel, H) && nonsteel.loc == H, "[recipe] rejects iron")
+		qdel(nonsteel)
+		var/obj/item/stack/material/steel/stock = armor_stage(W, H, stock_type, steel_cost + 2)
+		var/obj/item/armor = W.assemble(H)
+		component_check(armor && armor.type == result_type && armor.loc == W, "[recipe] assembles with [stock_type]")
+		component_check(laminate.amount == 1 && stock.amount == 2, "[recipe] pays exact laminate and steel cost")
+		W.retrieve(H)
+		qdel(armor)
+		qdel(laminate)
+		qdel(stock)
 	for (var/scenario in list("cancel", "remove", "amount", "move", "bench_move", "epoch", "delete"))
 		W.selected_tool = "Armor carrier"
 		C = armor_stage(W, H, /obj/item/stack/material/cloth, 4)
