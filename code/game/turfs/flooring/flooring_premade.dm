@@ -457,33 +457,24 @@
 /turf/floor/dirt/underground/attackby(obj/item/W as obj, mob/user as mob)
 	var/mob/living/human/H = user
 	if(is_tool(W, TOOL_CHISEL))
-		var design = "smooth"
+		var/design = null
 		if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
 			to_chat(user, "<span class = 'warning'>You need to have a hammer in one of your hands to use a chisel.</span>")
 			return
 		else
-			var/display = list("Smooth", "Cave", "Underground Cave", "Brick", "Cobbled", "Tiled", "Cancel")
-			var/input =  WWinput(user, "What design do you want to carve?", "Carving", "Cancel", display)
-			if (input == "Cancel")
+			var/carving_state = icon_state
+			var/list/designs = list(
+				list(picker_option("Smooth", "A clean, flat stone face.", list(icon, "b_stone_wall"), list("About 6 s"), null, "smooth")),
+				list(picker_option("Cave", "A rough cave-rock face.", list(icon, "rocky"), list("About 6 s"), null, "cave")),
+				list(picker_option("Underground Cave", "A natural underground rock face.", list(icon, "rock"), list("About 6 s"), null, "undercave")),
+				list(picker_option("Brick", "A cut-stone brick pattern.", list(icon, "b_brick_stone_wall"), list("About 6 s"), null, "brick")),
+				list(picker_option("Cobbled", "A pattern of piled stones.", list(icon, "b_cobbled_stone_wall"), list("About 6 s"), null, "cobbled")),
+				list(picker_option("Tiled", "An even, tiled stone pattern.", list(icon, "b_tiled_stone_wall"), list("About 6 s"), null, "tiled")))
+			design = pick_option(H, "What design do you want to carve?", "Carving", designs)
+			if (isnull(design) || QDELETED(src) || QDELETED(W) || !H.Adjacent(src) || W.loc != H || (W != H.l_hand && W != H.r_hand) || icon_state != carving_state)
 				return
-			else if  (input == "Smooth")
-				to_chat(user, "<span class='notice'>You will now carve the smooth design!</span>")
-				design = "smooth"
-			else if  (input == "Cave")
-				to_chat(user, "<span class='notice'>You will now carve the cave design!</span>")
-				design = "cave"
-			else if  (input == "Underground Cave")
-				to_chat(user, "<span class='notice'>You will now carve the cave design!</span>")
-				design = "undercave"
-			else if  (input == "Brick")
-				to_chat(user, "<span class='notice'>You will now carve the brick design!</span>")
-				design = "brick"
-			else if  (input == "Cobbled")
-				to_chat(user, "<span class='notice'>You will now carve the cobbled design!</span>")
-				design = "cobbled"
-			else if  (input == "Tiled")
-				to_chat(user, "<span class='notice'>You will now carve the tiled design!</span>")
-				design = "tiled"
+			if (!is_tool(H.l_hand, TOOL_HAMMER) && !is_tool(H.r_hand, TOOL_HAMMER))
+				return
 			visible_message("<span class='danger'>[user] starts to chisel a design!</span>", "<span class='danger'>You start chiseling a design.</span>")
 			playsound(src,'sound/effects/pickaxe.ogg',60,1)
 			if (do_after(user, 60, src))
