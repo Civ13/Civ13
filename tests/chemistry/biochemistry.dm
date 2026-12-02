@@ -8,6 +8,7 @@
 		return fixture_power
 
 /proc/processing_extra_checks()
+	GLOB.nanomanager = new /datum/nanomanager
 	GLOB.all_observable_events = list()
 	GLOB.moved_event = new /decl/observ/moved
 	GLOB.dir_set_event = new /decl/observ/dir_set
