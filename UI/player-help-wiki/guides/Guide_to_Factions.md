@@ -47,7 +47,7 @@ Nobody can be thrown out of a faction by a button. A faction that wants someone 
 
 A faction has three layers of authority.
 
-**The leader** can do everything: recruit, set the member limit (**Set Member Limit**), set taxes and wages, create offices, designate fixtures, write laws, and choose the [defence window](#war-and-sieges). The seat belongs to the leader's house: any of its characters in the faction can use it. **Transfer Faction Leadership** hands the seat to another house's member standing nearby. If the seat is empty, any living member can take it with **Become Faction Leader**. Members can also call a leadership election if the leader has not played for more than 3 days or has served past the faction's term.
+**The leader** can do everything: recruit, set the member limit (**Set Member Limit**), set taxes and wages, create offices, designate fixtures, write laws, and choose the [defence window](#war-and-sieges). The seat belongs to the leader's house: any of its characters in the faction can use it. **Transfer Faction Leadership** hands the seat to another house's member standing nearby. If the seat is empty, any living member can take it with **Become Faction Leader**. A leader who travels to another land keeps the seat: another character of the same house in the faction takes it over, or else it is held for the leader for 3 days, and no one else can take it or call a leadership election meanwhile. The leader takes the seat back on returning, even after the 3 days if no one has claimed it. Members can also call a leadership election if the leader has not played for more than 3 days or has served past the faction's term.
 
 **Permissions** are small grants the leader gives with **Faction Perms** (right-click a member). A permission goes to the member's whole house. Titles stay with each character.
 
@@ -263,7 +263,7 @@ On a continent, a station only works in a province your side holds and with 3 of
 You can't by button. Members leave with **Abandon Faction**. Use your laws, courts and doors to deal with troublemakers.
 
 **Our leader is gone. What now?**
-If the seat is empty, any member can use **Become Faction Leader**. If the leader has been away more than 3 days, any member can call a leadership election in **Faction Offices**.
+If the seat is empty, any member can use **Become Faction Leader**, unless it is held for a leader who travelled to another land in the last 3 days. If the leader has been away more than 3 days, any member can call a leadership election in **Faction Offices**.
 
 **Can enemies reach our island?**
 Only if your border lets them. Set **Members only** in **Faction Island** to close it completely.
