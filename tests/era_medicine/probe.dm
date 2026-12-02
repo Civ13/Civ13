@@ -45,6 +45,11 @@ var/medicine_runtime_error = FALSE
 	try
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
+		GLOB.global_listen_count = list()
+		GLOB.stat_set_event = new
+		movementMachine = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		new /obj/map_metadata/medicine_probe
@@ -326,10 +331,17 @@ var/medicine_runtime_error = FALSE
 
 /proc/medicine_monitor_checks()
 	var/obj/structure/bed/bed = new(locate(10, 14, 1))
-	var/mob/living/human/medicine_probe/P = new(locate(10, 14, 1))
+	if (!all_species.len)
+		makeDatumRefLists()
+	var/mob/living/human/P = new(locate(10, 14, 1))
 	var/obj/structure/patient_monitor/M = new(locate(11, 14, 1))
 	medicine_check(M.icon_state == "monitor_off" && !M.patient(), "a monitor starts off and finds no patient standing up")
-	P.buckled = bed
+	var/obj/structure/bed/chair/seat = new(get_turf(P))
+	medicine_check(seat.buckle_mob(P), "the bystander sits in the chair beside the monitor")
+	medicine_check(!M.patient(), "the monitor ignores a seated bystander")
+	seat.unbuckle_mob()
+	qdel(seat)
+	medicine_check(bed.buckle_mob(P), "the patient lies down in the bed")
 	medicine_check(M.patient() == P, "the monitor finds the patient lying in the bed beside it")
 	M.attack_hand(P)
 	medicine_check(M.on && (M in processing_objects), "switching it on starts it watching")
@@ -339,7 +351,7 @@ var/medicine_runtime_error = FALSE
 	M.attack_hand(P)
 	medicine_check(!M.on && !(M in processing_objects) && M.icon_state == "monitor_off", "switching it off stops it")
 	P.stat = CONSCIOUS
-	P.buckled = null
+	bed.unbuckle_mob()
 	qdel(M)
 	qdel(P)
 	qdel(bed)
