@@ -44,6 +44,14 @@
 // Null until the first one; a reload rebuilds from the journal, not from this.
 var/global/list/train_edge_trips = null
 
+// Live rolling stock, including cars constructed by the checkpoint loader.
+var/global/list/train_edge_rolling_stock = null
+
+/obj/structure/trains/New()
+	. = ..()
+	if (!QDELETED(src))
+		LAZYADD(train_edge_rolling_stock, src)
+
 // ---------------------------------------------------------------- the gate
 
 // The way a train's party leaves: a hidden gate at the edge, only while it goes.
@@ -729,7 +737,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 // The checkpoint can precede the first capture. Tag the actual save entry,
 // including an item exported before its car or on a wide car's side deck.
 /obj/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
-	if (!train_edge_source_id)
+	if (train_edge_rolling_stock && !train_edge_source_id)
 		var/atom/where = loc
 		if (istype(where, /obj/structure/closet/crate) && istype(src, /obj/item))
 			where = where.loc
@@ -749,7 +757,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 			return null
 		wanted[S["id"]] = TRUE
 	var/list/found = list()
-	for (var/obj/structure/trains/car in world)
+	for (var/obj/structure/trains/car in train_edge_rolling_stock)
 		var/id = car.train_edge_source_id
 		if (!id || !wanted[id] || QDELETED(car))
 			continue
