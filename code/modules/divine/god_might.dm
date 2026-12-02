@@ -73,6 +73,8 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 		return 0
 	if (id == "worship_weekly" && islist(values) && values.len && values[1] != "once")
 		return 2
+	if (id == "stolen_power")
+		return repo_theft_weight(values) // repository_theft.dm
 	return rule["weight"]
 
 // When each rule of a new draft starts counting: an unchanged or loosened rule
@@ -138,6 +140,8 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 		if (!isnum(day) || day <= today - GOD_MIGHT_DAYS_KEPT || day > today + 1 || !islist(D) || length(.) >= GOD_MIGHT_DAYS_KEPT + 1)
 			continue
 		var/list/row = list("min" = isnum(D["min"]) ? clamp(round(D["min"]), 0, 1440) : 0, "worship" = isnum(D["worship"]) ? clamp(round(D["worship"]), 0, 100) : 0)
+		if (isnum(D["draws"]) && D["draws"] > 0)
+			row["draws"] = clamp(round(D["draws"]), 0, 100) // repository_theft.dm
 		if (islist(D["broke"]))
 			var/list/broke = list()
 			for (var/id in D["broke"])
@@ -240,6 +244,8 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 			return faith_days_sum("worship") >= god_worship_needed(values)
 		if ("no_taboo")
 			return !taboo_last_act_at || world.realtime - taboo_last_act_at >= 7 * GOD_MIGHT_DAY
+		if ("stolen_power")
+			return repo_theft_kept(values) // repository_theft.dm
 	return !faith_broke_within(id)
 
 // ---- Counting in this region --------------------------------------------------------
@@ -270,7 +276,7 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 			if (catalogue[id] && H.god_kept(id, rules[id], catalogue[id]))
 				kept += id
 		var/faith = (istext(H.religion) && faith_god_of(H.religion) == god) ? H.religion : null
-		var/list/row = list("c" = H.faith_link_cid, "i" = H.faith_link_ip, "faith" = faith, "worship" = H.faith_days_sum("worship"), "kept" = kept)
+		var/list/row = list("c" = H.faith_link_cid, "i" = H.faith_link_ip, "faith" = faith, "worship" = H.faith_days_sum("worship"), "kept" = kept, "draws" = H.faith_days_sum("draws"))
 		if (faith && faith_step_on(faith_get(faith), H.ckey))
 			row["out"] = 1 // faith_sanctity.dm: the excommunicated stop counting towards strictness
 		G["followers"][H.magic_key()] = row
@@ -314,6 +320,8 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 		G["regions"][region] = here[god]
 	god_might_prune(L)
 	god_might_data = L
+	god_might_cache = list()
+	god_ledger_snapshot_all(L) // god_ledger.dm: today's history, once a day
 	account_whole_file_save(god_might_path(), json_encode(L))
 	god_might_cache = list()
 
@@ -334,7 +342,9 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 				var/at = G["martyrs"][account]
 				if (!isnum(at) || world.realtime - at >= GOD_MIGHT_MARTYR_DAYS * GOD_MIGHT_DAY)
 					G["martyrs"] -= account
-		if (!length(G["regions"]) && !length(G["martyrs"]))
+		var/seized = god_seized_prune(G) // repository_theft.dm
+		god_ledger_history_prune(G) // god_ledger.dm
+		if (!length(G["regions"]) && !length(G["martyrs"]) && !seized)
 			L -= god
 
 // The ritual offering plan: a willing martyr adds to their god's might for 30
@@ -403,6 +413,9 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	var/strictness = god_strictness(god, followers)
 	var/strict_mult = followers.len ? min(GOD_MIGHT_STRICT_CAP, 1 + 0.04 * strictness) : 1
 	. = list("might" = round(might * strict_mult, 0.01), "base" = round(might, 0.01), "followers" = followers.len, "faiths" = faiths, "martyrs" = martyrs, "score" = score, "strictness" = round(strictness, 0.1), "strict_mult" = round(strict_mult, 0.01))
+	.["rows"] = followers // god_ledger.dm: counted rows, never names
+	.["members"] = members
+	god_might_seized_apply(god, .) // repository_theft.dm
 	god_might_cache[god] = .
 
 // The sum of rule weights, each counted by the share of active followers who
@@ -456,7 +469,8 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 // The line on Divine Patron > Faiths.
 /proc/god_might_line(god)
 	var/list/M = god_might_of(god)
-	return "Might [M["might"]]x: [M["followers"]] active follower\s, [M["faiths"]] active faith\s[M["martyrs"] ? ", [M["martyrs"]] martyr\s" : ""]; strictness [M["strictness"]] ([M["strict_mult"]]x)."
+	var/seized = god_seized_line(god) // repository_theft.dm
+	return "Might [M["might"]]x: [M["followers"]] active follower\s, [M["faiths"]] active faith\s[M["martyrs"] ? ", [M["martyrs"]] martyr\s" : ""]; strictness [M["strictness"]] ([M["strict_mult"]]x)[seized ? "; [seized]" : ""]."
 
 // Rule texts with the share of active followers who kept each, no names.
 /proc/god_compliance_lines(god)

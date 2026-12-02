@@ -35,10 +35,9 @@
 				continue
 			if (pass == 1 ? O.magic_repo_tier != 5 : (O.magic_repo_tier == 5 || !O.magic_repo_nation_share))
 				continue
-			var/take = min(amount - drawn, O.magic_repo_charge)
-			if (take <= 0)
+			var/take = min(amount - drawn, ward_spendable(O, "invocations")) // repository_theft.dm
+			if (take <= 0 || !ward_spend(O, take, "invocations"))
 				continue
-			ward_drain(O, take)
 			drawn += take
 			if (drawn >= amount)
 				return drawn

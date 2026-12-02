@@ -1767,6 +1767,8 @@
 #include "code\modules\divine\faith_site_rules.dm"
 #include "code\modules\divine\faith_temples.dm"
 #include "code\modules\divine\god_might.dm"
+#include "code\modules\divine\god_ledger.dm"
+#include "code\modules\divine\god_ledger_page.dm"
 #include "code\modules\divine\faith_sanctity.dm"
 #include "code\modules\divine\divine_sight_panel.dm"
 #include "code\modules\divine\heteromorph.dm"
@@ -2657,6 +2659,7 @@
 #include "code\modules\divine\repository_nations.dm"
 #include "code\modules\divine\repository_ties.dm"
 #include "code\modules\divine\repository_tiers.dm"
+#include "code\modules\divine\repository_theft.dm"
 #include "code\modules\divine\repository_upkeep.dm"
 #include "code\modules\divine\repository_wards.dm"
 // Must stay last: global_init needs every other global initialized first.

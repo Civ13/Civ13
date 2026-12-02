@@ -218,6 +218,7 @@ var/global/datum/travel_roundtrip_probe/travel_roundtrip_probe = new
 	repo.magic_repo_target_lands = list("t:5,5,1" = "gaia")
 	repo.magic_tie_id = "probe-tie-1"
 	repo.magic_repo_full_since = 12345
+	repo.magic_repo_stolen = list("the frost" = 10)
 	magic_repo_index[repo.magic_repo_id] = repo
 	var/obj/item/A = magic_round_trip(repo, "magic repository", there)
 	if (A && magic_repo_find(repo.magic_repo_id) != A)
