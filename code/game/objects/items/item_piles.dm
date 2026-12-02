@@ -9,6 +9,11 @@
 /obj/item/var/pile_hidden = FALSE
 /obj/item/var/pile_opacity = 1
 
+// Only clickable representatives appear here. Values are the other direct items
+// that the existing native hit-test pass hid behind that representative.
+/turf/var/tmp/list/item_pile_labels
+/turf/var/tmp/list/item_pile_label_viewers
+
 var/global/list/item_pile_dirty_turfs = list()
 var/global/item_pile_flush_pending = FALSE
 
@@ -18,6 +23,9 @@ var/global/item_pile_flush_pending = FALSE
 /proc/item_pile_mark(turf/T)
 	if (!isturf(T))
 		return
+	// A label attached to a departing item must not follow it into a hand.
+	for (var/client/C in T.item_pile_label_viewers)
+		C.clear_item_pile_images()
 	item_pile_dirty_turfs[T] = TRUE
 	if (item_pile_flush_pending)
 		return
@@ -46,6 +54,14 @@ var/global/item_pile_flush_pending = FALSE
 // direction, transforms, overlays, layer, plane and original mouse mask.
 // Split obvious spatial differences by key first. If any remaining aspect
 // differs, conservatively leave every item in that bucket clickable.
+/// Returns the item's appearance with its original mouse mask for exact pile comparison.
+/proc/item_pile_original_appearance(obj/item/I, mutable_appearance/scratch)
+	if (!I.pile_hidden)
+		return I.appearance
+	scratch.appearance = I.appearance
+	scratch.mouse_opacity = I.pile_opacity
+	return scratch.appearance
+
 /// Rebuilds how the items on turf T are grouped and displayed as piles.
 /proc/item_pile_refresh(turf/T)
 	if (!isturf(T))
@@ -54,6 +70,7 @@ var/global/item_pile_flush_pending = FALSE
 	var/list/appearances = list()
 	var/list/mixed = list()
 	var/mutable_appearance/scratch
+	T.item_pile_labels = null
 	for (var/obj/item/I in T)
 		if (QDELETED(I))
 			continue
@@ -63,13 +80,9 @@ var/global/item_pile_flush_pending = FALSE
 		var/key = item_pile_key(I)
 		if (mixed[key])
 			continue
-		var/appearance = I.appearance
-		if (I.pile_hidden)
-			if (!scratch)
-				scratch = new
-			scratch.appearance = appearance
-			scratch.mouse_opacity = I.pile_opacity
-			appearance = scratch.appearance
+		if (I.pile_hidden && !scratch)
+			scratch = new
+		var/appearance = item_pile_original_appearance(I, scratch)
 		if (!top[key])
 			appearances[key] = appearance
 		else if (appearances[key] != appearance)
@@ -81,8 +94,20 @@ var/global/item_pile_flush_pending = FALSE
 		var/key = item_pile_key(I)
 		if (mixed[key] || top[key] == I)
 			I.pile_reveal()
+			if (istype(I, /obj/item/stack) || I.heap_count > 1)
+				LAZYINITLIST(T.item_pile_labels)
+				T.item_pile_labels |= I
 		else
 			I.pile_hide()
+			var/obj/item/representative = top[key]
+			LAZYINITLIST(T.item_pile_labels)
+			var/list/members = T.item_pile_labels[representative]
+			if (!members)
+				members = list()
+				T.item_pile_labels[representative] = members
+			members += I
+	for (var/client/C in T.item_pile_label_viewers)
+		C.refresh_item_pile_images()
 
 /// Hides the item from mouse clicks while it sits inside a pile.
 /obj/item/proc/pile_hide()
@@ -161,6 +186,121 @@ var/global/item_pile_flush_pending = FALSE
 	if (!(I && !QDELETED(I) && I.loc == site && I.name && I.alpha && I.invisibility <= H.see_invisible && (I.mouse_opacity || (I.pile_hidden && I.pile_opacity)) && !is_type_in_list(I, H.shouldnt_see) && I.Adjacent(H)))
 		return FALSE
 	return context ? context.decision_snapshot(I, snapshot, "click") != LOS_DENY : los_read_allowed(H, I, "click")
+
+// Count only the same objects that share this native menu entry. Read live
+// values because an item can move or change its appearance between pile flushes.
+/// Returns the units represented by a stack, loose pile, heap or single item.
+/proc/item_pile_quantity(obj/item/I)
+	return (I.loose_pile_max || istype(I, /obj/item/stack)) ? I.amount : I.heap_count
+
+/// Returns the count H can see and reach in I's native entry, or null for an uncounted name.
+/proc/item_pile_count_text(mob/living/human/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot, group_only = FALSE)
+	if (!ishuman(H) || !isturf(H.loc) || !isturf(site) || !site.item_pile_labels || !(I in site.item_pile_labels) || H.z != site.z || !site.Adjacent(H) || (H.client && H.client.eye != H))
+		return
+	if (!context && CIV13_GEOMETRIC_LOS_CORE && H.client?.los_context?.eligible())
+		context = H.client.los_context
+		snapshot = context.capture(FALSE, site)
+	if (context && (!snapshot || context.body != H || context.owner != H.client))
+		return
+	if (I.screen_loc || I.pile_hidden || !item_pile_selectable(H, site, I, context, snapshot))
+		return
+	var/objects = 1
+	var/units = item_pile_quantity(I)
+	var/list/members = site.item_pile_labels[I]
+	if (length(members))
+		var/key = item_pile_key(I)
+		var/appearance = I.appearance
+		var/mutable_appearance/scratch = new
+		for (var/obj/item/member in members)
+			if (member.screen_loc || !member.pile_hidden || !item_pile_selectable(H, site, member, context, snapshot))
+				continue
+			if (item_pile_key(member) != key || item_pile_original_appearance(member, scratch) != appearance)
+				continue
+			objects++
+			units += item_pile_quantity(member)
+	if (objects > 1)
+		return units == objects ? "[objects] items" : "[units] units in [objects] piles"
+	if (!group_only && units > 1 && !I.loose_pile_max)
+		return istype(I, /obj/item/stack) ? "[units] units" : "[units] items"
+
+/image/item_pile_label
+	var/source_appearance
+
+// Dream Seeker uses an override image's name for its native menu. Keep the
+// actual atom, mouse mask, appearance and gameplay name intact.
+/// Creates a viewer-local copy with a counted native menu name and the original hit mask.
+/proc/item_pile_named_image(obj/item/I, label)
+	var/image/item_pile_label/shown = new(I.appearance, I)
+	shown.source_appearance = I.appearance
+	shown.name = "[I.name] ([label])"
+	shown.pixel_x = 0
+	shown.pixel_y = 0
+	shown.pixel_w = 0
+	shown.pixel_z = 0
+	shown.appearance_flags |= RESET_ALPHA | RESET_COLOR | RESET_TRANSFORM
+	shown.override = TRUE
+	return shown
+
+/client/var/tmp/datum/weakref/item_pile_pointer_origin
+/client/var/tmp/turf/item_pile_pointer_site
+/client/var/tmp/list/item_pile_images
+
+/// Removes this viewer's counted item appearances.
+/client/proc/clear_item_pile_images()
+	for (var/obj/item/I in item_pile_images)
+		images -= item_pile_images[I]
+	item_pile_images = null
+
+/// Tracks the direct map tile under this viewer's pointer for native item menu names.
+/client/proc/set_item_pile_pointer(atom/target)
+	var/turf/site = isturf(target) ? target : (isturf(target?.loc) ? target.loc : null)
+	item_pile_pointer_origin = site ? WEAKREF(target) : null
+	if (item_pile_pointer_site == site)
+		return
+	clear_item_pile_images()
+	if (item_pile_pointer_site?.item_pile_label_viewers)
+		item_pile_pointer_site.item_pile_label_viewers -= src
+		if (!length(item_pile_pointer_site.item_pile_label_viewers))
+			item_pile_pointer_site.item_pile_label_viewers = null
+	item_pile_pointer_site = site
+	if (site)
+		LAZYINITLIST(site.item_pile_label_viewers)
+		site.item_pile_label_viewers |= src
+		refresh_item_pile_images()
+
+/// Refreshes counted appearances on the pointed tile using this viewer's visibility and reach.
+/client/proc/refresh_item_pile_images()
+	var/turf/site = item_pile_pointer_site
+	var/mob/living/human/H = mob
+	if (!site || !length(site.item_pile_labels) || !ishuman(H) || eye != H || !isturf(H.loc) || H.z != site.z || !site.Adjacent(H))
+		clear_item_pile_images()
+		return
+	var/datum/los_context/context = null
+	var/datum/los_snapshot/snapshot = null
+	if (CIV13_GEOMETRIC_LOS_CORE && los_context?.eligible())
+		context = los_context
+		snapshot = context.capture(FALSE, site)
+	var/list/next = list()
+	// Do not replace an existing viewer-specific disguise or visibility mask.
+	var/list/overridden = list()
+	for (var/image/other in images)
+		if (other.override && other.loc?.loc == site && !istype(other, /image/item_pile_label))
+			overridden[other.loc] = TRUE
+	for (var/obj/item/I in site.item_pile_labels)
+		if (overridden[I])
+			continue
+		var/count_text = item_pile_count_text(H, site, I, context, snapshot)
+		if (!count_text)
+			continue
+		var/image/item_pile_label/shown = item_pile_images?[I]
+		if (!shown || shown.source_appearance != I.appearance || shown.name != "[I.name] ([count_text])")
+			shown = item_pile_named_image(I, count_text)
+			images += shown
+		next[I] = shown
+	for (var/obj/item/I in item_pile_images)
+		if (item_pile_images[I] != next[I])
+			images -= item_pile_images[I]
+	item_pile_images = length(next) ? next : null
 
 /// Returns the list of items H can choose from on turf site, keyed by display label.
 /proc/item_pile_options(mob/living/human/H, turf/site)

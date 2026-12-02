@@ -355,6 +355,11 @@ class InventoryHoverName(unittest.TestCase):
             defaults.update(values);return Node(**defaults)
         body=atom('/mob/living/human',see_invisible=25,HUDneed={},HUDinventory=[],slots={},s_active=None)
         C=Node(mob=body,prefs=None,screen=[],view=7,eye=body,mouse_screen_x=1,mouse_screen_y=1,mouse_screen_pixel_x=0,mouse_screen_pixel_y=0)
+        # Pile presentation is exercised by the native pointer fixture.
+        C.item_pile_images = {}
+        C.item_pile_pointer_origin = None
+        C.set_item_pile_pointer = lambda target: None
+        C.refresh_item_pile_images = lambda: None
         body.client=C;body.get_equipped_item=lambda slot:body.slots.get(slot)
         W=atom('/obj/screen/hover_name',parentmob=body,hover_target=None,hover_origin=None,
                hover_inventory=False,hover_screen_loc=None,hover_storage=None,maptext='',
@@ -423,7 +428,7 @@ class InventoryHoverName(unittest.TestCase):
             f=method(source,sig,args,fields);setattr(W,name,lambda *a,_f=f:_f(W,*a))
         f=method(source,'/obj/screen/hover_name/Destroy','',fields);W.destroy=lambda _f=f:_f(W)
         for name,args in [('hover_name_widget',''),('update_hover_name','target'),('clear_hover_name','')]:
-            f=method(source,'/client/proc/'+name,args,['mob','hover_name_widget','prefs'])
+            f=method(source,'/client/proc/'+name,args,['mob','hover_name_widget','prefs','set_item_pile_pointer'])
             setattr(C,name,lambda *a,_f=f:_f(C,*a))
         env.update(optional_set=lambda w,t:w.set_target(t) if w else None,optional_clear=lambda w:w.clear_target() if w else None)
         callbacks=(root/'code/modules/client/client_procs.dm').read_text()
@@ -453,7 +458,7 @@ class InventoryHoverName(unittest.TestCase):
         f=method(callbacks,'/client/proc/UpdateMouseScreenLoc','params',
                  ['mouse_screen_x','mouse_screen_y','mouse_screen_pixel_x','mouse_screen_pixel_y'])
         C.UpdateMouseScreenLoc=lambda params,_f=f:_f(C,params)
-        f=method(source,'/client/MouseExited','object, location=None, control="map", params=""',['hover_name_widget'])
+        f=method(source,'/client/MouseExited','object, location=None, control="map", params=""',['hover_name_widget','item_pile_pointer_origin','set_item_pile_pointer'])
         C.MouseExited=lambda *a:f(C,*a)
         def slot(item=None,slot_id=1):
             S=atom('/obj/screen/inventory',parentmob=body,slot_id=slot_id,screen_loc=f'{slot_id},1')
@@ -1503,7 +1508,7 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),root_tree_presenter=None)
+    body=atom(10,10);owner=N(images=List(),item_pile_images=List(),root_tree_presenter=None)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,
@@ -1559,6 +1564,16 @@ def model(source=None):
 
 
 class FallbackTreeSource(unittest.TestCase):
+    def test_concealing_a_counted_item_withdraws_its_menu_appearance(self):
+        m = model()
+        item = atom(11, 10)
+        label = Identity()
+        m.C.item_pile_images[item] = label
+        m.C.images += label
+        m.P.hidden_image(item)
+        self.assertNotIn(label, m.C.images)
+        self.assertNotIn(item, m.C.item_pile_images)
+
     def test_refresh_classifies_only_opaque_movables_as_tree_candidates(self):
         m = model()
         transparent_tree = atom(12, 10, tree=True)

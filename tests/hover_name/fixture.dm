@@ -77,7 +77,24 @@
 	var/hud_scale = 1
 	var/hover_text_scale = 1
 	var/hover_text_enabled = TRUE
+#define CIV13_GEOMETRIC_LOS_CORE 0
+#define LAZYINITLIST(L) if (!L) L = list()
+/datum/los_context/proc/eligible()
+	return FALSE
+/datum/los_context/proc/capture(force, turf/site)
+	return null
+/datum/los_snapshot
+/turf/var/tmp/list/item_pile_labels
+/turf/var/tmp/list/item_pile_label_viewers
+/turf/proc/Adjacent(mob/H)
+	return get_dist(src, H) <= 1
+// The full game probe tests which objects count. Here the tile supplies that
+// result to the production pointer callbacks, image list and tooltip.
+/proc/item_pile_count_text(mob/H, turf/site, obj/item/I, datum/los_context/context, datum/los_snapshot/snapshot)
+	return site.item_pile_labels[I]
 /datum/hover_client
+	var/list/images = list()
+	var/datum/los_context/los_context
 	var/mob/mob
 	var/datum/preferences/prefs
 	var/list/screen = list()
@@ -322,4 +339,36 @@
 	check(!fresh.maptext && !fresh.hover_target, "rebuild starts empty")
 	C.MouseEntered(null, null, "map", "")
 	check(!C.mouse_x && !C.mouse_y, "null enter safe")
+	var/turf/pile_site = viewer.loc
+	var/obj/item/cutlet = new(pile_site)
+	cutlet.name = "raw cutlet"
+	cutlet.icon = 'icons/effects/effects.dmi'
+	cutlet.icon_state = "white"
+	pile_site.item_pile_labels = list()
+	pile_site.item_pile_labels[cutlet] = "4 items"
+	viewer.HUDneed["hover name"] = fresh
+	C.screen |= fresh
+	C.MouseEntered(cutlet, null, "map", "")
+	var/image/pile_image = C.item_pile_images?[cutlet]
+	check(pile_image && (pile_image in C.images) && pile_image.loc == cutlet && pile_image.override && pile_image.name == "raw cutlet (4 items)", "right-click uses a named native override on the same atom")
+	check(findtext(fresh.maptext, "raw cutlet (4 items)"), "hover label reads the same count")
+	pile_site.item_pile_labels[cutlet] = "3 items"
+	fresh.process()
+	check(!(pile_image in C.images) && findtext(fresh.maptext, "raw cutlet (3 items)"), "a stationary pointer refreshes after a pickup")
+	var/image/mask = image(null, cutlet)
+	mask.override = TRUE
+	C.images += mask
+	fresh.process()
+	check(!C.item_pile_images?[cutlet] && (mask in C.images), "existing viewer-specific masks take precedence over pile labels")
+	C.images -= mask
+	pile_site.item_pile_labels.Cut()
+	fresh.process()
+	check(!length(C.images) && findtext(fresh.maptext, "raw cutlet") && !findtext(fresh.maptext, "items"), "a singleton restores the original hover and native name")
+	pile_site.item_pile_labels[cutlet] = "4 items"
+	C.prefs.hover_text_enabled = FALSE
+	C.clear_hover_name()
+	C.MouseEntered(cutlet, null, "map", "")
+	check(C.item_pile_images?[cutlet] && !fresh.maptext, "native menu count works with HUD hover text disabled")
+	C.MouseExited(cutlet, null, "map", "")
+	check(!length(C.images), "leaving the tile removes the viewer-specific override")
 	world.log << "PASS hover name"

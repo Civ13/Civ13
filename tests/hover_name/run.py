@@ -61,7 +61,9 @@ elif args.negative_control == 'hud-tile':
 
 # The unavailable network-client and LOS-read boundaries are adapted. Event,
 # widget and storage-admission decisions, native locations and weakrefs are DM.
-production = widget + storage_helper + events + viewsize + identity + weakref + runtime
+pile_source = (repo / 'code/game/objects/items/item_piles.dm').read_text()
+pile_menu = pile_source[pile_source.index('/image/item_pile_label\n'):pile_source.index('/// Returns the list of items H can choose')]
+production = widget + pile_menu + storage_helper + events + viewsize + identity + weakref + runtime
 production = production.replace('/client/', '/datum/hover_client/')
 production = production.replace('var/client/C', 'var/datum/hover_client/C')
 production = production.replace('parentmob.client', 'parentmob.hover_client')
