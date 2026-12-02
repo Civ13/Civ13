@@ -850,14 +850,14 @@ def urine_knowledge(root):
     """Reviewed collection instructions only, never a player's private bladder state."""
     identities = reviewed_sources(root, {
         'code/game/mob/living/carbon/human/shit_piss.dm': (
-            '/mob/living/human/proc/handle_piss()', 'if (bladder < 30 && stat != DEAD)',
+            '/mob/living/human/proc/handle_piss(intentional = FALSE)', 'if (bladder < 30 && stat != DEAD)',
             'var/obj/item/weapon/reagent_containers/RC = locate() in src.loc',
             'if((S) && gender != FEMALE)', 'else if(T && T.open)', 'else if (in_outhouse)',
             'else if(RC && (istype(RC, /obj/item/weapon/reagent_containers/food/drinks) || istype(RC, /obj/item/weapon/reagent_containers/glass)) && RC.is_open_container())',
             'var/amount = rand(5,10)\n\t\tRC.reagents.add_reagent("urine", amount)',
-            'reagents.trans_to(RC, amount)', 'else if(w_uniform)'),
+            'reagents.trans_to(RC, amount)', 'else if(w_uniform && (!intentional || !isturf(loc)))'),
         'code/game/mob/living/carbon/human/emotes/emote.dm': (
-            'if ("pee")\n\t\t\t\thandle_piss()',),
+            'if ("pee")\n\t\t\t\thandle_piss(TRUE)',),
         'code/modules/reagents/reagent_containers/glass.dm': (
             '/obj/item/weapon/reagent_containers/glass/bucket\n',
             '/obj/item/weapon/reagent_containers/glass/New()\n\t..()\n\tbase_name = name\n\tflags |= OPENCONTAINER'),
@@ -876,7 +876,8 @@ def urine_knowledge(root):
                       'toilets and being inside an outhouse take priority. Leave only the intended '
                       'container on the tile: the code selects the first reagent container, not the '
                       'first suitable open one. Clothing does not block successful container collection; '
-                      'without a valid destination you may soil your clothes or the floor.')}]
+                      'using the pee emote on a floor tile can also relieve you without undressing. '
+                      'Accidents can still soil clothing.')}]
 
 
 # Field care questions where this compact record must lead generic damage hits.
