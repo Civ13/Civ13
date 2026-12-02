@@ -102,6 +102,26 @@ var/picker_runtime_error = FALSE
 			menus_drawn = FALSE
 			world.log << "no picture: [path]"
 	picker_check(menus_drawn && ("irrigation0" in icon_states('icons/turf/trench.dmi')), "the digging, hay, whittling and brick rows have pictures that exist")
+	// The benches show the finished ware: the fired form of every clay piece, and every glass ware.
+	var/benches_drawn = TRUE
+	for (var/ware in potters_wheel_wares + brick_bench_batches + glass_bench_wares)
+		var/atom/prototype = clay_fired_type(ware)
+		if (!ispath(prototype, /atom) || !(initial(prototype.icon_state) in icon_states(initial(prototype.icon))))
+			benches_drawn = FALSE
+			world.log << "no picture: [ware] shown as [prototype]"
+	picker_check(benches_drawn, "every potter's wheel, brick bench and glass bench row has a picture that exists")
+	picker_check(clay_fired_type(/obj/item/weapon/clay/claybricks) == /obj/item/weapon/clay/claybricks/fired && clay_fired_type(/obj/item/weapon/flint) == /obj/item/weapon/flint, "clay rows show the fired piece; other types show themselves")
+	// Why a choice cannot be dug on a tile.
+	var/obj/item/weapon/material/shovel/spade = new(locate(1, 1, 1))
+	var/turf/floor/wood/boards = new /turf/floor/wood(locate(2, 2, 1))
+	var/turf/floor/dirt/soil = new /turf/floor/dirt(locate(3, 3, 1))
+	picker_check(spade.dig_refusal(H, boards, "Grave") == "This floor can't be dug" && spade.dig_refusal(H, boards, "Cesspit") == "This floor can't be dug", "a wooden floor refuses a grave and a cesspit with the reason")
+	picker_check(isnull(spade.dig_refusal(H, soil, "Grave")) && isnull(spade.dig_refusal(H, soil, "Drain Ditch")) && isnull(spade.dig_refusal(H, soil, "Tunnel")), "open soil refuses nothing")
+	soil.irrigation = TRUE
+	picker_check(spade.dig_refusal(H, soil, "Irrigation Channel") == "There is already a channel here", "a tile with a channel refuses a second one")
+	soil.irrigation = FALSE
+	new /obj/structure/sewer_piece/drain/ditch(soil)
+	picker_check(spade.dig_refusal(H, soil, "Cesspit") == "There is already a drain or a cesspit here" && isnull(spade.dig_refusal(H, soil, "Grave")), "a tile with a drain refuses another drain piece, not a grave")
 	var/anvil_drawn = 0
 	var/anvil_rows = 0
 	for (var/i in anvil_recipes)

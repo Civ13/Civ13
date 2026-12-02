@@ -77,12 +77,18 @@ class PickerContract(unittest.TestCase):
                 ('code/modules/1713/hay.dm', '/obj/item/stack/hay/attack_self(', '"What do you want to make from the hay?", "Hay"'),
                 ('code/modules/1713/primitive_woodworking.dm', '/obj/item/stack/material/wood_piece/attackby(', '"Whittle which tool?", "Whittling"'),
                 ('code/modules/1713/clay_lime_fire.dm', '/obj/structure/workshop_machine/brick_bench/attackby(', '"What do you want to mould?", "Brick mould bench"'),
+                ('code/modules/1713/clay_lime_fire.dm', '/obj/structure/workshop_machine/potters_wheel/attackby(', '"Potter\'s wheel", options'),
+                ('code/modules/1713/glass_stone_machines.dm', '/obj/structure/workshop_machine/glass_bench/attackby(', '"Glassblowing bench", options'),
                 ('code/game/objects/structures/blacksmithing/blacksmithing.dm', '/obj/structure/anvil/proc/forge_mold_recipe(', '"Anvil", newlist')):
             text = (ROOT / path).read_text(errors='replace')
             body = text[text.index(start):].split('\n/', 1)[0]
             call = body[body.index('pick_option('):].split('\n', 1)[0]
             self.assertIn(question, call, path)
             self.assertNotIn('WWinput(', body[:body.index('pick_option(')].split('picker_option(')[-1], path)
+        # The digging rows carry the tile's own refusal.
+        tools = (ROOT / 'code/modules/1713/tools.dm').read_text(errors='replace')
+        for row in ('Grave', 'Irrigation Channel', 'Pit Latrine', 'Drain Ditch', 'Cesspit', 'Well'):
+            self.assertIn(f'dig_refusal(user, TB, "{row}"))', tools)
         # A row the player cannot afford or has not learned is shown with its reason.
         bench = (ROOT / 'code/modules/1713/clay_lime_fire.dm').read_text()
         self.assertIn('batch_refusal(I, choices[label])))', bench)
