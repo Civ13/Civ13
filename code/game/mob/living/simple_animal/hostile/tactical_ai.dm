@@ -1008,8 +1008,7 @@
 				npc_subtile_stop_flee_ticket(flee_ticket)
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
 		walk_away_od(src, attacker, flee_distance, 2)
-		spawn(50)
-			walk(src, 0)
+		schedule_native_flee_stop()
 	return TRUE
 
 /mob/living/simple_animal/proc/chase_forgive()

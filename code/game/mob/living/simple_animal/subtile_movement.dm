@@ -506,6 +506,10 @@
 			if ("direction")
 				walk(src, 0)
 				walk(src, direction, lag)
+			else
+				return
+		// This native walk has replaced any previously timed flee.
+		npc_subtile_flee_ticket = null
 		return
 	// Pass the supplied lag in deciseconds at the adapter boundary.
 	return npc_subtile_start_wild_walk(mode, target, npc_subtile_native_interval(lag), direction, distance_limit)
@@ -979,8 +983,7 @@
 /// Stops the current sub-tile flee, optionally cancelling a pending one.
 /mob/living/simple_animal/proc/npc_subtile_stop_flee(cancel_pending = TRUE)
 	if (cancel_pending)
-		if (npc_subtile_pending_intent && npc_subtile_pending_intent.kind == "flee" && npc_subtile_flee_ticket == npc_subtile_pending_intent.flee_ticket)
-			npc_subtile_flee_ticket = null
+		npc_subtile_flee_ticket = null
 		npc_subtile_cancel_pending("flee")
 	var/datum/npc_subtile_flee/F = npc_subtile_flee
 	if (!F)
