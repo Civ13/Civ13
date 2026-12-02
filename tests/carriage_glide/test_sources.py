@@ -183,6 +183,14 @@ class Sources(unittest.TestCase):
         self.assertEqual(s.count(sea_exception), 1)
         s = s.replace(live_driver_shape, live_driver_shape.replace('if (', 'if (driver && ', 1))
         s = s.replace(sea_exception, '')
+        # Project out only the recheck at the end of the boarding delay.
+        board = proc(s, '/obj/structure/vehicle/MouseDrop_T')
+        boarding_recheck = (
+            '\t\t\t\tif (QDELETED(src) || QDELETED(M) || M.anchored || M.driver || '
+            '(M in ontop) || ontop.len >= mobcapacity)\n\t\t\t\t\treturn\n'
+        )
+        self.assertEqual(board.count(boarding_recheck), 1)
+        s = s.replace(board, board.replace(boarding_recheck, ''), 1)
         stale='\trelease_stale_ride_glides()\n'
         self.assertEqual(s.count(stale),1)
         s=s.replace(stale,'')

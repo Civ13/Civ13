@@ -295,7 +295,7 @@
 			best = T
 	return best
 
-// Everything within reach that takes water: steam engines, tenders and tank cars.
+// Stopped steam engines, tenders and tank cars within reach.
 /// Returns the list of locomotives, tenders and tanks in reach that take water.
 /obj/structure/rail_water/proc/takers()
 	var/list/found = list()
@@ -314,7 +314,7 @@
 					var/obj/structure/trains/platform/P = TR
 					if (P.tank_takes("water"))
 						taker = P.tank_store()
-		if (taker && !(taker in found))
+		if (taker && !(taker in found) && !taker.train_rolling())
 			found += taker
 	return found
 
@@ -373,11 +373,11 @@
 		playsound(loc, 'sound/effects/watersplash.ogg', 80, TRUE)
 		user.visible_message("[user] fills up from \the [src].", "You run [round(gave)] units of water in. The tower holds [round(T.water)] more.")
 	else
-		to_chat(user, "Everything here is full.")
+		to_chat(user, "No stopped steam locomotive, tender or tank car within reach can take water.")
 
 /// Tells user that no locomotive, tender or tank car that takes water is within reach.
 /obj/structure/rail_water/proc/nothing_to_fill(mob/living/user)
-	to_chat(user, "No steam locomotive, tender or tank car that takes water stands within reach of \the [src].")
+	to_chat(user, "No steam locomotive, tender or tank car that takes water is stopped within reach of \the [src].")
 
 /obj/structure/rail_water/attackby(obj/item/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))

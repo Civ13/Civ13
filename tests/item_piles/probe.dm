@@ -34,6 +34,7 @@ var/pile_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		pile_collapse_checks()
 		pile_distinct_hitbox_checks()
+		pile_count_checks()
 		roofing_pile_checks()
 		brick_pile_checks()
 	catch(var/exception/e)
@@ -233,3 +234,77 @@ var/pile_runtime_error = FALSE
 	R.loose_pile_update()
 	var/used = R.loose_pile_use(2)
 	pile_check(used == 2 && R.amount == 8, "a repair takes only the bricks it needs")
+
+/mob/living/human/pile_reader/New()
+	return
+
+/proc/pile_count_checks()
+	var/turf/site = locate(9, 5, 1)
+	var/mob/living/human/pile_reader/H = new(site)
+	H.name = "Reader"
+	H.real_name = H.name
+	var/datum/agent_character/reader = new
+	reader.body = H
+	agent_characters[H] = reader
+	var/path = /obj/item/weapon/reagent_containers/food/snacks/rawcutlet
+	var/obj/item/rep
+	var/list/four = list()
+	for (var/n = 1 to 4)
+		rep = new path(site)
+		rep.pixel_x = 0
+		rep.pixel_y = 0
+		four += rep
+	item_pile_refresh(site)
+	pile_check(!istype(rep, /obj/item/stack) && !rep.loose_pile_max && rep.heap_count == 1 && length(four) == 4, "four raw cutlets are four ordinary food objects")
+	pile_check(pile_clickable(site, path) == 1 && rep.mouse_opacity, "four matching cutlets still have one native menu target")
+	reader.messages = list()
+	H.examinate(rep)
+	var/seen = FALSE
+	for (var/list/entry in reader.messages)
+		world.log << "Examine: [entry["text"]]"
+		if (findtext(entry["text"], "4 items"))
+			seen = TRUE
+	pile_check(seen, "Examine reports all four members of the native group")
+	var/count_text = item_pile_count_text(H, site, rep)
+	pile_check(count_text == "4 items", "right-click label counts four members")
+	var/image/shown = item_pile_named_image(rep, count_text)
+	pile_check(shown.loc == rep && shown.override && shown.name == "raw cutlet (4 items)" && shown.mouse_opacity == rep.mouse_opacity && shown.icon == rep.icon && shown.icon_state == rep.icon_state && rep.name == "raw cutlet", "Dream Seeker override has a counted name, the original target and its unchanged hit mask and icon")
+	var/list/disguised = list()
+	disguised[four[1]] = TRUE
+	pile_check(item_pile_count_text(H, site, rep, overridden = disguised) == "3 items", "an individually overridden member is excluded from the visible group")
+	disguised[rep] = TRUE
+	pile_check(!item_pile_count_text(H, site, rep, overridden = disguised), "a masked representative supplies no count")
+	var/obj/item/one = four[1]
+	one.forceMove(H)
+	pile_check(item_pile_count_text(H, site, rep) == "3 items", "a pickup is excluded immediately before the regroup")
+	item_pile_refresh(site)
+	pile_check(item_pile_count_text(H, site, rep) == "3 items" && !item_pile_count_text(H, site, one), "the remaining pile shows three; the held item shows no group")
+	var/obj/item/offset = new path(site)
+	offset.pixel_x = 8
+	offset.pixel_y = 0
+	var/obj/item/hidden = new path(site)
+	hidden.pixel_x = 0
+	hidden.pixel_y = 0
+	hidden.mouse_opacity = 0
+	var/obj/item/invisible = new path(site)
+	invisible.invisibility = H.see_invisible + 1
+	var/obj/item/renamed = new path(site)
+	renamed.name = "salted sample"
+	var/obj/item/bagged = new path(renamed)
+	var/obj/item/weapon/reagent_containers/food/snacks/cutlet/cooked = new(site)
+	cooked.name = rep.name
+	item_pile_refresh(site)
+	pile_check(item_pile_count_text(H, site, rep) == "3 items" && !item_pile_count_text(H, site, offset) && !item_pile_count_text(H, site, cooked) && !item_pile_count_text(H, site, renamed), "mixed tile keeps offset, cooked and renamed food distinct")
+	pile_check(!item_pile_count_text(H, site, hidden) && !item_pile_count_text(H, site, bagged) && !item_pile_count_text(H, site, invisible), "naturally hidden, nested and invisible items supply no count")
+	var/list/options = item_pile_options(H, site)
+	pile_check(options.len == 6 && options.Find("1. raw cutlet") && offset.mouse_opacity && cooked.mouse_opacity, "individual selection still offers six visible objects on the mixed tile")
+	var/mob/living/human/pile_reader/distant = new(locate(2, 2, 1))
+	pile_check(!item_pile_count_text(distant, site, rep), "out-of-reach groups supply no count")
+	for (var/i = 2 to 3)
+		var/obj/item/other = four[i]
+		other.forceMove(H)
+	item_pile_refresh(site)
+	pile_check(!item_pile_count_text(H, site, rep) && rep.mouse_opacity, "the final singleton keeps the ordinary name and hitbox")
+	var/obj/item/stack/rods/R = new(site, 4, FALSE)
+	item_pile_refresh(site)
+	pile_check(item_pile_count_text(H, site, R) == "4 units", "a real four-unit stack reports its stored amount")

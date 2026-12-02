@@ -1507,6 +1507,8 @@
 
 /mob/living/human/before_save()
 	. = ..()
+	if(persistence_owner_ckey && stat != DEAD)
+		ensure_scholar_life_id()
 	if (human_subtile_save_hook_frame)
 		var/datum/save_export_frame/frame = human_subtile_save_hook_frame
 		var/datum/human_subtile_save_request/request = frame.human_spatial_request

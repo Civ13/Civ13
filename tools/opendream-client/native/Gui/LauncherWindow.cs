@@ -72,6 +72,7 @@ internal sealed partial class LauncherWindow : Form {
     private static readonly TimeSpan WmiCheckEvery = TimeSpan.FromMinutes(10);
     private bool? plainRunning;
     private DateTime hostCheckedAt;
+    private DateTimeOffset? lastGroupStatusAt;
     private bool hostRefreshing, hostRefreshAgain, hostRefreshLive;
     private IReadOnlyDictionary<string, int>? regionsBehind;
     private string? mainlandRegion;
@@ -903,10 +904,13 @@ internal sealed partial class LauncherWindow : Form {
             if (control.Group != null) {
                 ControlAnswer group;
                 try {
-                    var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live));
+                    var previous = lastGroupStatusAt;
+                    var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live, notBefore: previous));
                     groupSample = sampledAt;
                     group = LocalHosting.ParseGroup("status", exit, output);
                     groupStatusOutput = group.Ok ? output : "";
+                    // A failed check cannot displace the last successful observation.
+                    if (group.Ok) lastGroupStatusAt = sampledAt ?? DateTimeOffset.UtcNow;
                 } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
                     group = new ControlAnswer(false, "Group status unavailable: " + e.Message, false);
                     groupStatusOutput = "";

@@ -13,9 +13,13 @@
 /obj/item/animal_tack/saddle
 	name = "leather saddle"
 	desc = "A leather horse saddle. Halves the time to mount and voluntarily dismount. Fit it by using it on an unoccupied horse."
-	icon = 'icons/obj/clothing/belts.dmi'
-	icon_state = "belt_satchel"
-	item_state = "belt_holster"
+	icon = 'icons/obj/saddle.dmi'
+	icon_state = "saddle"
+	item_state = "saddle"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_saddle.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_saddle.dmi',
+		)
 
 /obj/item/animal_tack/saddle/fits_animal(mob/living/simple_animal/animal)
 	return istype(animal, /mob/living/simple_animal/horse)

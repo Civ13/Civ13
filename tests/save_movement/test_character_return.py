@@ -66,6 +66,7 @@ class Body:
         self.fixture, self.loc = fixture, turf
         self.persistence_owner_ckey = owner
         self.persistence_restored = True
+        self.event_return_spot_pending = False
         self.stat, self.client, self._key = 1, None, None
         self.inducedSSD, self.sleeping = True, 66
         self.buckled = None
@@ -370,6 +371,29 @@ class CharacterReturnTests(unittest.TestCase):
         self.assertTrue(f.body.inducedSSD)
         self.assertFalse(f.claims)
         self.assertFalse(f.registered)
+
+    def test_failed_event_return_keeps_spot_until_successful_retry(self):
+        f = ReturnFixture()
+        f.body.event_return_spot_pending = True
+        f.body.refuse_key = True
+        with self.assertRaisesRegex(RuntimeError, 'did not receive'):
+            f.store.reclaim_saved_player(f.lobby)
+        self.assertIs(f.body.loc, f.home)
+        self.assertTrue(f.body.event_return_spot_pending)
+        self.assertIs(f.registered['account'][1], f.body)
+        f.body.refuse_key = False
+        self.assertTrue(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.client.mob, f.body)
+        self.assertIs(f.body.loc, f.home)
+        self.assertFalse(f.body.event_return_spot_pending)
+
+    def test_event_spot_that_became_unsafe_keeps_the_valid_bed_fallback(self):
+        f = ReturnFixture()
+        f.body.event_return_spot_pending = True
+        f.home.density = True
+        self.assertTrue(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.body.loc, f.bed_turf)
+        self.assertFalse(f.body.event_return_spot_pending)
 
     def test_missing_or_ambiguous_bed_falls_back_to_saved_location(self):
         for case in ('missing', 'duplicate', 'occupied', 'carried', 'rolling', 'chair', 'destroyed', 'wrong_owner'):

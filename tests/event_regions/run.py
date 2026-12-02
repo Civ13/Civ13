@@ -32,11 +32,36 @@ def isolate(stage):
     if text.count(marker) != 1:
         raise RuntimeError('Startup isolation anchor drift: globals.dm')
     globals_dm.write_text(text.replace(marker, marker + '\treturn\n', 1), encoding='utf-8')
+    # Exercise the same link code with a headless client and a controlled relay result.
+    event = stage / 'code/modules/persistence/region_event.dm'
+    source = event.read_text(encoding='utf-8')
+    declaration = '/proc/region_event_link(client/C, id)'
+    transport = 'shard_group.send_player(C, id, TRUE)'
+    start = source.index(declaration + '\n')
+    end = source.index('\n//', start)
+    link = source[start:end]
+    if link.count(transport) != 1:
+        raise RuntimeError('Event link transport boundary changed')
+    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id)')
+    link = link.replace(transport, 'C.send_player(id, TRUE)')
+    event.write_text(source[:end] + '\n' + link + source[end:], encoding='utf-8')
     dme = stage / 'civ13.dme'
     lines = [line for line in dme.read_text(encoding='utf-8').splitlines()
              if not re.match(r'#include "maps[\\/].*\.dmm"', line)]
     lines.append('#include "tests\\event_regions\\probe.dm"')
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    # Drive both admin send loops with headless clients and in-process peer delivery.
+    event = stage / 'code/modules/persistence/region_event.dm'
+    source = event.read_text(encoding='utf-8')
+    for name in ('region_event_send', 'region_event_send_home'):
+        start = source.index(f'/proc/{name}(')
+        end = source.index('\n\n', start)
+        sender = source[start:end].replace(f'/proc/{name}(', f'/proc/probe_{name}(')
+        sender = sender.replace('var/client/C in ', 'var/datum/event_trip_client/C in ')
+        sender = sender.replace('region_event.tell(', 'probe_event_deliver(')
+        sender = sender.replace('region_event_link(C, ', 'C.link_to(')
+        source = source[:end] + '\n\n' + sender + source[end:]
+    event.write_text(source, encoding='utf-8')
 
 
 def main():

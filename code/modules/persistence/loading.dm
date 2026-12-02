@@ -366,6 +366,12 @@
 			restored_human.persistence_restored = TRUE
 			savefile.cd = entry_dir
 			restored_human.human_subtile_prepare_import(savefile)
+			// A legacy world has no life token. Reopening the same completed
+			// generation must identify the same native body before its next save.
+			if(!("scholar_life_id" in savefile.dir))
+				var/generation = level_file["/generation"]
+				if(istext(generation) && length(generation))
+					restored_human.scholar_life_id = md5("scholar|[generation]|[loading_z]|[ind]")
 		if (istype(object, /mob/living/simple_animal))
 			var/mob/living/simple_animal/restored_npc = object
 			savefile.cd = entry_dir

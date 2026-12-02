@@ -18,8 +18,9 @@ RED_EARTH_DOORWAY = CLAY_WALL + '/redearth_doorway'
 class StuccoDoorways(unittest.TestCase):
     def test_constructed_doorway_dispatches_to_its_own_stucco_handler(self):
         construction = extract(BUILDABLE, CLAY_WALL + '/incomplete/attackby')
-        doorway = re.search(r'else if \(choice == "Doorway"\)\s+new (\S+?)\(', construction)
+        doorway = re.search(r'else if \(choice == "Doorway"\)\s+var/obj/covers/doorway = new (\S+?)\(', construction)
         self.assertIsNotNone(doorway)
+        self.assertIn('doorway.wall_build_materials = S.wall_build_materials', construction)
         handler = extract(RENDERED, doorway[1] + '/attackby')
         self.assertRegex(
             handler,
@@ -34,6 +35,7 @@ class StuccoDoorways(unittest.TestCase):
             rf'\t\tqdel\(W\)\n'
             rf'\t\tvar{RED_EARTH_DOORWAY}/S = new {RED_EARTH_DOORWAY}\(loc\)\n'
             rf'\t\tS\.dir = dir\n'
+            rf'\t\tS\.wall_build_materials = wall_build_materials\n'
             rf'\t\tqdel\(src\)$',
         )
 
