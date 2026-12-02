@@ -276,6 +276,9 @@ var/global/list/faction_power_labels = list(
 // leader's term has run out, or the leader has been away too long.
 /// Returns TRUE when the leader seat can be contested, because it is empty, abandoned or past its term.
 /obj/map_metadata/proc/office_leader_open(faction)
+	// A leader away in another land keeps the seat for a while (faction_seat_hold.dm).
+	if (faction_seat_blocks_claim(faction, null))
+		return FALSE
 	if (!office_leader_mob(faction))
 		return TRUE
 	if (office_leader_away(faction))
@@ -303,6 +306,14 @@ var/global/list/faction_power_labels = list(
 	if (!seen)
 		seen = office_leader_since(faction)
 	return recruitment_now() - seen > OFFICE_LEADER_AWAY_DAYS * OFFICE_DAY
+
+/// Returns how many days a leader may be away before the seat opens to the faction.
+/proc/office_leader_away_days()
+	return OFFICE_LEADER_AWAY_DAYS
+
+/// Returns how long, in deciseconds, a leader may be away before the seat opens to the faction.
+/proc/office_leader_away_limit()
+	return OFFICE_LEADER_AWAY_DAYS * OFFICE_DAY
 
 // --- Elections -------------------------------------------------------------------------
 
@@ -409,6 +420,9 @@ var/global/list/faction_power_labels = list(
 			office_announce(faction, "[winner_name] won the election for [what] of [faction], but is no longer a living member. Nothing changes.")
 			return null
 		var/mob/living/human/previous = office_leader_mob(faction)
+		if (!previous && faction_seat_blocks_claim(faction, W))
+			office_announce(faction, "[winner_name] won the election for [what] of [faction], but the seat is held for a leader away in another land. Nothing changes.")
+			return null
 		if (!previous)
 			var/list/civ = faction_leader_record(faction)
 			if (civ && civ[4])
