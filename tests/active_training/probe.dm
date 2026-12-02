@@ -279,7 +279,7 @@ var/training_probe_overlap = null
 	training_probe_assert(H.stats["strength"][1] == 150, "barbell_cap")
 	map.ordinal_age = 0
 	H.drop_from_inventory(bar)
-	training_probe_assert(great.persistence_runtime_var("reps") && great.persistence_runtime_var("lifting") && great.persistence_runtime_var("carry_tiles") && great.persistence_runtime_var("winded") && !great.persistence_runtime_var("name"), "weight_runtime_fields_unsaved")
+	training_probe_assert(great.persistence_runtime_var("reps") && great.persistence_runtime_var("lifting") && great.persistence_runtime_var("carry_tiles") && great.persistence_runtime_var("last_hauler") && great.persistence_runtime_var("winded") && !great.persistence_runtime_var("name"), "weight_runtime_fields_unsaved")
 	training_probe_assert(H.persistence_runtime_var("exercise_equipment") && H.persistence_runtime_var("exercise_token") && !H.persistence_runtime_var("exercise_fatigue"), "human_runtime_fields_unsaved")
 
 	// --- the tread wheel -------------------------------------------------
