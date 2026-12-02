@@ -41,12 +41,55 @@ var/vr_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/building_defences_probe
 		Master.start_timer_loop()
+		vr_fence_sight_checks()
 		vr_checks()
 		vr_grille_checks()
 	catch(var/exception/e)
 		vr_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = vr_failures, "runtime_error" = vr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+// Exercise the native sight footprint and light cache on an otherwise empty row.
+/proc/vr_fence_sight_checks()
+	var/turf/T = locate(4, 19, 1)
+	var/turf/viewer = get_step(T, WEST)
+	var/turf/beyond = get_step(T, EAST)
+	var/mob/living/human/user = new(T)
+	usr = user
+	for (var/path in list(/obj/structure/grille, /obj/structure/grille/logfence, /obj/structure/grille/metalsheetfence, /obj/structure/grille/metalsheetfence/corner))
+		var/obj/structure/grille/G = new path(T)
+		var/intact_opacity = G.opacity
+		var/obj/item/stack/rods/R = new(user, 3, FALSE)
+		for (var/cycle = 1 to 2)
+			G.health = 1
+			G.hitby(R)
+			vr_check(G.destroyed && !G.opacity && !los_turf_blocks_sight(T) && !T.has_opaque_atom && (beyond in view(3, viewer)), "[path] break [cycle] reveals the tile beyond")
+			R.attack_self(user)
+			vr_check(!G.destroyed && G.opacity == intact_opacity && R.amount == 3 - cycle, "[path] repair [cycle] restores original opacity for one rod")
+			vr_check(los_turf_blocks_sight(T) == intact_opacity && T.has_opaque_atom == intact_opacity && (beyond in view(3, viewer)) == !intact_opacity, "[path] repair [cycle] restores sight and lighting obstruction")
+		G.forceMove(null)
+		qdel(G)
+		qdel(R)
+	// A legacy broken fence may retain opacity, including an override on a transparent type.
+	var/obj/structure/grille/legacy = new(T)
+	legacy.set_opacity(TRUE)
+	legacy.destroyed = TRUE
+	legacy.density = FALSE
+	var/obj/structure/grille/logfence/neighbor = new(T)
+	legacy.after_load()
+	legacy.after_load()
+	vr_check(!legacy.opacity && T.has_opaque_atom && los_turf_blocks_sight(T) && !(beyond in view(3, viewer)), "the neighboring intact fence still blocks sight and light")
+	neighbor.forceMove(null)
+	qdel(neighbor)
+	vr_check(!T.has_opaque_atom && !los_turf_blocks_sight(T) && (beyond in view(3, viewer)), "the loaded fence alone no longer blocks sight or light")
+	var/obj/item/stack/rods/repair = new(user, 2, FALSE)
+	repair.attack_self(user)
+	vr_check(legacy.opacity && T.has_opaque_atom && !(beyond in view(3, viewer)), "repair restores the legacy fence's overridden opacity")
+	legacy.forceMove(null)
+	qdel(legacy)
+	qdel(repair)
+	user.forceMove(null)
+	qdel(user)
 
 // A 2 by 3 car facing north with its south-west corner at x,y.
 /proc/vr_car(x, y)

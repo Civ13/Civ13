@@ -17,6 +17,7 @@
 	flammable = TRUE
 	not_movable = TRUE
 	not_disassemblable = FALSE
+	var/opaque_before_break = FALSE
 /obj/structure/grille/ex_act(severity)
 	qdel(src)
 
@@ -194,6 +195,28 @@
 	spawn(1) healthcheck()
 	return TRUE
 
+// Older saves can contain a passable, broken fence that still blocks sight.
+/obj/structure/grille/after_load()
+	. = ..()
+	if (destroyed)
+		set_broken_opacity(TRUE)
+
+/// Preserve the actual intact opacity, including map overrides, across repairs.
+/obj/structure/grille/proc/set_broken_opacity(broken)
+	if (broken && opacity)
+		opaque_before_break = TRUE
+		set_opacity(FALSE)
+	else if (!broken && opaque_before_break)
+		opaque_before_break = FALSE
+		set_opacity(TRUE)
+	else
+		return
+	var/turf/T = loc
+	if (istype(T))
+		T.recalc_atom_opacity()
+		// Instant lights must observe the refreshed turf cache.
+		T.reconsider_lights()
+
 /obj/structure/grille/hitby(AM as mob|obj)
 	..()
 	visible_message("<span class='danger'>[src] was hit by [AM].</span>")
@@ -207,6 +230,7 @@
 	health = max(0, health - tforce)
 	if (health <= 0)
 		destroyed=1
+		set_broken_opacity(TRUE)
 		PoolOrNew(/obj/item/stack/rods, get_turf(src))
 		density=0
 		update_icon()
