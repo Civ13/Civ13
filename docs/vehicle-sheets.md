@@ -21,11 +21,14 @@ instead of a ship or a submarine: kind `CAR` in `draught_kinds`
   (`s` steel, `w` wood, `a` airframe section), a mover under it (`W` wheel, `K`
   track) and one part on it (`E` engine, `Y M T X` fuel tanks, `D` driver's or
   pilot's seat, `G L C` crew seats, `U` turret with tank cannon and gunner's
-  seat, `H` cargo hold).
+  seat, `H` cargo hold; on a plane also `R` aircraft rocket pod and `P` crop
+  duster hopper, "hung" stores drawn on a wing section, and `F` flare
+  dispenser and `J` ejection seat, "fitted" inside the airframe).
 - Weight is reckoned the way `frame/total_weight()` weighs an assembled
   vehicle: 5, plus the axis, plus 10 and each object's `w_class * 2` on each
   frame, plus 40 for each seated crewman. Fitted wheels lie inside their
-  frames and weigh nothing.
+  frames and weigh nothing, and so do a plane's stores and fittings, which ride
+  inside its sections.
 
 Design code: `C13CAR/1/<name>/<axis>/<engine>/<cc>/<width>/<length>/<col,row,frame,mover,part>;...`
 with `-` for none (`DESIGN_CODE_CAR_MAX`).
@@ -63,7 +66,10 @@ vehicle and compare.
 Kind `vehicle_sheet` (`vehicle_draught_checks.dm`, framework in
 [design-checks.md](design-checks.md)): errors for an unfilled rectangle, no
 engine, no fuel tank, no driver's seat, a bare corner, a weight the axis or
-engine cannot move, a turret on a plane; warnings for extra engines, tanks or
+engine cannot move, a turret on a plane, a store or fitting on a land
+vehicle, a hung store off the wings (`wing_cell()`, which asks
+`aircraft_section_type()`); warnings for a second flare dispenser or ejection
+seat; warnings for extra engines, tanks or
 seats, wheels off the corners, a pilot out of the wing row, tracks on a plane,
 a crew that would stall it, a turret on wood, a plane with under 90 seconds of
 low flight on a full tank, an engine whose start needs over half the tank
@@ -93,7 +99,9 @@ shipyard office, submarine pen, rover bay and private workshop take none.
 - The press refuses a sheet whose `vehicle_sheet` checks report an error, one
   of another axis (naming the right press), one it lacks research for
   (Mechanized Warfare for a turret or tracks, Aviation & Rocketry for a
-  twin's wings), a piece-by-piece project in the bay, a bay that is not
+  twin's wings, and the hand recipe's research for each store or fitting:
+  Missiles for a rocket pod or flare dispenser, Crop Breeding for a hopper,
+  Aviation & Rocketry for an ejection seat), a piece-by-piece project in the bay, a bay that is not
   clear, or stock it lacks (`sheet_refusal()`).
 - Cost (`sheet_costs()`): the sheet's `costs()`, with the corner wheels taken
   from the wheel stock in place of their steel, no cost for movers off the
@@ -105,6 +113,13 @@ shipyard office, submarine pen, rover bay and private workshop take none.
   square's north-west tile, then assembles it as a hand builder would
   (`assemble()`), with empty tanks and a key. It draws 20 power for the
   usual assembly time.
+- Once a plane stands, `fit_sheet_stores()` puts each store and fitting where
+  a hand would by using it on the section: a rocket pod (empty) or hopper
+  under the wing it is drawn on, the flare dispenser inside its section and
+  the ejection seat inside the pilot's. Assembling by hand from a clipped
+  sheet leaves them to be fitted by hand, and the survey does not ask for
+  them. "Draw its lines" draws a hung store and a flare dispenser back; an
+  ejection seat shares the pilot's section, which draws as his seat.
 
 The aircraft hangar also builds the UH-1 helicopter (`"Helicopter"`, Rotorcraft,
 a 7x7 square) from `aircraft_huey_layout`.

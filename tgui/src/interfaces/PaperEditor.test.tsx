@@ -40,6 +40,7 @@ it('requires a complete finite model and rejects unsupported metadata', () => {
     (d: Data) => d.languages.push(d.languages[0]),
     (d: Data) => d.revision = 0.5,
     (d: Data) => d.draft_ink = 'transparent',
+    (d: Data) => d.draft_signature_bytes = -1,
     (d: Data) => d.draft_signature = 7,
     (d: Data) => d.draft_signature = 'x'.repeat(257),
     (d: Data) => d.view.sections = [{ id: 'x', kind:'body', language_id:EN, text:'x',ink:'white',tool:'pen',original:'SECRET' }],
@@ -92,6 +93,25 @@ it('never replays an unconfirmed append and uses read-only refresh to recover', 
   rerender(<PaperEditor {...ui} data={committed(ui.data,'Possibly saved','refreshed')} />);
   expect((screen.getByLabelText('Writing text') as HTMLTextAreaElement).value).toBe('');
 });
+it('uses the pen signature byte length when checking the remaining space', () => {
+  const ui = props({ ...data(), draft_signature: 'Zoë', free_space: 3 });
+  const { rerender } = render(<PaperEditor {...ui} />);
+  fireEvent.change(screen.getByLabelText('Writing section'), { target: { value: 'signature' } });
+  const sign = screen.getByRole('button', { name: 'Sign' }) as HTMLButtonElement;
+  expect(sign.disabled).toBe(true);
+  expect(screen.getByText('1 byte over the remaining space.')).toBeTruthy();
+  fireEvent.click(sign);
+  expect(ui.act).not.toHaveBeenCalled();
+  rerender(<PaperEditor {...ui} data={{ ...ui.data, draft_signature: 'x'.repeat(256),
+    draft_signature_bytes: 300, free_space: 280 }} />);
+  expect(sign.disabled).toBe(true);
+  expect(screen.getByText('20 bytes over the remaining space.')).toBeTruthy();
+  rerender(<PaperEditor {...ui} data={{ ...ui.data, free_space: 4 }} />);
+  expect(screen.getByText('0 of 4 bytes remaining after this writing.')).toBeTruthy();
+  fireEvent.click(sign);
+  expect(sent(ui)).toMatchObject({ kind: 'signature', value: '' });
+});
+
 it('signs with no client-supplied signature text and keeps cancel finite', () => {
   const ui=props();render(<PaperEditor {...ui} />);
   fireEvent.change(screen.getByLabelText('Writing section'),{target:{value:'signature'}});

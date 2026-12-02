@@ -127,8 +127,13 @@
 	L.paired_checked_at = -100
 	R = A.ils_reading()
 	aircraft_check(R && R["signal"] && !R["gs"], "without its glide slope antenna the approach gives the course only")
+	A.ils_couple(pilot)
+	A.ils_watch_tick()
+	aircraft_check(A.ils_coupled && A.ils_captured, "the localizer-only approach captures before the station is removed")
 	qdel(L)
-	aircraft_check(isnull(A.ils_reading()) && isnull(A.ils_tuned_ref) && !(L in (ils_stations || list())), "a pulled-down localizer leaves nothing tuned")
+	aircraft_check(isnull(A.ils_reading()) && isnull(A.ils_tuned_ref) && !(L in (ils_stations || list())), "the cockpit read clears the tuning after its localizer is removed")
+	A.ils_watch_tick()
+	aircraft_check(!A.ils_coupled && !A.ils_captured, "the flight watch disconnects even when the cockpit already cleared the tuning")
 
 	A.set_flight_state(AIRCRAFT_GROUND)
 	for (var/atom/movable/part in A.components.Copy())

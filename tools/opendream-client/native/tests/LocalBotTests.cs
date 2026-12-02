@@ -39,6 +39,17 @@ static class LocalBotTests {
         Require(check.Announce(group: true) == "Civilizationbot: " + check.Describe(), "bot line: " + check.Announce(true));
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"abcdef0123\", \"available\": \"abcdef0123\", \"behind\": 0, \"can_update\": false, \"reason\": \"up to date\"}");
         Require(check is { Ok: true, HasUpdate: false } && check.Describe() == "Up to date (abcdef0).", "server up to date: " + check.Describe());
+        const string unknownBuild = """
+            {"ok":true,"component":"server","current":null,"available":"abcdef0123","behind":0,"can_update":false,"reason":"the installed build is unknown","regions":{"gaia":{"behind":0,"can_update":false,"reason":"the installed build is unknown"},"moon":{"behind":0,"can_update":false,"reason":"up to date"}}}
+            """;
+        check = UpdateCheck.Parse("server", 0, unknownBuild);
+        Require(check is { Ok: true, HasUpdate: false, CanUpdate: false } && check.Describe() == "Check incomplete: The installed build is unknown.",
+            "an unknown installed build was reported as current: " + check.Describe());
+        const string groupStatus = """{"ok":true,"regions":{"gaia":{"state":"awake"},"moon":{"state":"awake"}}}""";
+        var cards = HostBoard.Regions(groupStatus, HostBoard.RegionsBehind(unknownBuild));
+        Require(cards[0] is { Id: "gaia", Build: RegionBuild.Unknown, BuildText: "Not checked" }
+            && cards[1] is { Id: "moon", Build: RegionBuild.Current, BuildText: "Up to date" },
+            "an unverified zero hid the unknown build on the host board");
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"abcdef0123\", \"available\": \"9876543210\", \"behind\": 1, \"can_update\": false, \"reason\": \"stop the server before updating\"}");
         Require(check is { HasUpdate: true, CanUpdate: false } && check.Describe() == "Update available: 1 new commit (abcdef0 -> 9876543). Stop the server before updating.", "running server: " + check.Describe());
         // A group's save, update and restart stops the worlds itself, so only this reason may be passed over.

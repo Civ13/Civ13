@@ -85,15 +85,18 @@ var/global/list/controlled_reactions_by_id = null
 			return R
 	return null
 
-/// Runs the reaction with the given id on the collector's contents. Returns TRUE when the product was made.
-/obj/structure/reaction_bench/proc/synthesize(id)
-	if(!collector || collector.loc != src || !(collector.flags & NOREACT))
-		return FALSE
-	var/datum/reagents/holder = collector.reagents
-	var/datum/chemical_reaction/R = find_reaction(id)
-	// Never consume input for a missing output or an unavailable recipe.
-	if(!R || !R.result || !chemical_reagents_list[R.result] || !R.can_happen(holder))
-		return FALSE
+// Pure check shared by the picker snapshot and the actual transaction.
+/obj/structure/reaction_bench/proc/reaction_refusal(datum/chemical_reaction/R, datum/reagents/holder)
+	if(!holder || !R || !R.result || !chemical_reagents_list[R.result] || !R.required_reagents.len)
+		return "Product unavailable"
+	if(!holder.has_all_reagents(R.required_reagents))
+		return "Missing inputs"
+	if(!holder.has_all_reagents(R.catalysts))
+		return "Missing catalysts"
+	if(holder.has_any_reagent(R.inhibitors))
+		return "Inhibitor present"
+	if(!R.can_happen(holder))
+		return "Check bench heat or era requirements"
 	var/list/limits = list()
 	var/input_per_batch = 0
 	for(var/reagent_id in R.required_reagents)
@@ -101,9 +104,40 @@ var/global/list/controlled_reactions_by_id = null
 		input_per_batch += R.required_reagents[reagent_id]
 	var/limit = min(limits)
 	var/progress = min(limit, R.calc_reaction_progress(holder, limit))
-	if(progress <= 0 || holder.total_volume + progress * (R.result_amount - input_per_batch) > holder.maximum_volume)
+	if(progress <= 0)
+		return "Mixture cannot react further"
+	if(holder.total_volume + progress * (R.result_amount - input_per_batch) > holder.maximum_volume)
+		return "Not enough room in the beaker"
+	return null
+
+/// Runs the reaction with the given id on the collector's contents. Returns TRUE when the product was made.
+/obj/structure/reaction_bench/proc/synthesize(id)
+	if(!collector || collector.loc != src || !(collector.flags & NOREACT))
+		return FALSE
+	var/datum/reagents/holder = collector.reagents
+	var/datum/chemical_reaction/R = find_reaction(id)
+	if(reaction_refusal(R, holder))
 		return FALSE
 	return R.process(holder) > 0
+
+/obj/structure/reaction_bench/proc/reaction_material_summary(list/reagents)
+	var/list/names = list()
+	for(var/id in reagents)
+		var/datum/reagent/R = chemical_reagents_list[id]
+		var/label = R ? R.name : id
+		names += "[reagents[id]] u [label]"
+	return jointext(names, ", ")
+
+/obj/structure/reaction_bench/proc/reaction_picker_option(datum/chemical_reaction/R, datum/reagents/holder)
+	var/list/details = list("Inputs: [reaction_material_summary(R.required_reagents)]")
+	if(length(R.catalysts))
+		details += "Catalysts: [reaction_material_summary(R.catalysts)]"
+	if(length(R.inhibitors))
+		details += "Inhibitors: [reaction_material_summary(R.inhibitors)]"
+	var/datum/reagent/product = chemical_reagents_list[R.result]
+	var/product_name = product ? product.name : R.result
+	var/description = "Produces [R.result_amount] u [product_name] per game batch."
+	return picker_option(R.name, description, /obj/item/weapon/reagent_containers/glass/beaker, details, reaction_refusal(R, holder), R.id)
 
 /obj/structure/reaction_bench/attackby(obj/item/W, mob/user)
 	if(istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
@@ -131,45 +165,56 @@ var/global/list/controlled_reactions_by_id = null
 	if(!collector)
 		to_chat(user, SPAN_NOTICE("Insert a beaker, then pour individual feedstocks into it."))
 		return
+	var/obj/item/weapon/reagent_containers/glass/opened_beaker = collector
+	var/datum/admission = persistence_admission_identity
+	var/datum/reagents/holder = opened_beaker.reagents
 	var/list/options = list()
+	var/list/rows = list()
 	for(var/path in reaction_paths)
 		var/datum/chemical_reaction/R = new path()
 		if(R.known_by(user))
 			options[R.name] = R.id
-	options["Make cloth from rayon fibre"] = "cloth_rayon"
-	options["Make cloth from lyocell fibre"] = "cloth_lyocell"
-	options["Make stoppered plastic bottle"] = "polymer_bottle"
-	options["Make plastic storage bag"] = "polymer_bag"
-	options["Make polyethylene sheet"] = "polyethylene_sheet"
-	options["Make polypropylene sheet"] = "polypropylene_sheet"
-	if (ishuman(user) && map && map.ordinal_age >= 6 && crafting_node_allowed(user, "industrial_plastics"))
-		options["Granulate polyethylene into thermoplastic pellets"] = "polyethylene_pellets"
-		options["Granulate polypropylene into thermoplastic pellets"] = "polypropylene_pellets"
-	options["Make polypropylene cloth"] = "polypropylene_cloth"
-	options["Make plastic comb"] = "polypropylene_comb"
-	options["Make plastic play ball"] = "polyethylene_ball"
-	options["Make butyl adhesive tape"] = "butyl_tape"
-	options["Make butyl stopper"] = "butyl_stopper"
-	options["Make butyl gasket"] = "butyl_gasket"
-	var/obj/item/weapon/reagent_containers/glass/opened_beaker = collector
-	var/datum/admission = persistence_admission_identity
-	var/choice = player_input(user, "Choose a game reaction. All required inputs and catalysts must be present; the output must fit.", name, null, "anything", options, TRUE)
+			if(user.client)
+				rows += list(reaction_picker_option(R, holder))
+	var/list/recipes = laboratory_product_recipes()
+	for(var/id in recipes)
+		if((id == "polyethylene_pellets" || id == "polypropylene_pellets") && !can_granulate(user))
+			continue
+		var/list/recipe = recipes[id]
+		var/label = recipe[1]
+		var/path = recipe[2]
+		var/list/inputs = recipe[3]
+		options[label] = id
+		if(user.client)
+			var/refusal = holder && holder.has_all_reagents(inputs) ? null : "Missing inputs"
+			rows += list(picker_option(label, null, path, list("Inputs: [reaction_material_summary(inputs)]"), refusal, id))
+	var/message = "Choose a game reaction. All required inputs and catalysts must be present; the output must fit."
+	var/selected
+	if(user.client)
+		selected = pick_option(user, message, name, rows)
+	else
+		// Preserve case-insensitive agent answers and the existing prompt options.
+		var/choice = player_input(user, message, name, null, "anything", options, TRUE)
+		selected = options[choice]
 	var/turf/user_turf = get_turf(user)
 	var/turf/bench_turf = get_turf(src)
-	if(!choice || !user || user.stat || user.restrained() || !user_turf || !bench_turf || user_turf.z != bench_turf.z || get_dist(user_turf, bench_turf) > 1)
+	if(!selected || !user || user.stat || user.restrained() || !user_turf || !bench_turf || user_turf.z != bench_turf.z || get_dist(user_turf, bench_turf) > 1)
 		return
-	var/selected = options[choice]
+	// The picker is nonmodal: recheck the original beaker and world after yielding.
+	if(QDELETED(src) || !opened_beaker || QDELETED(opened_beaker) || collector != opened_beaker || collector.loc != src || persistence_admission_changed(admission))
+		return
 	var/succeeded
 	if(selected == "cloth_rayon")
 		succeeded = finish_wood_fiber("rayon_fiber")
 	else if(selected == "cloth_lyocell")
 		succeeded = finish_wood_fiber("lyocell_fiber")
 	else if(selected == "polyethylene_pellets" || selected == "polypropylene_pellets")
-		succeeded = !QDELETED(src) && collector == opened_beaker && !persistence_admission_changed(admission) && ishuman(user) && map && map.ordinal_age >= 6 && crafting_node_allowed(user, "industrial_plastics") && finish_polymer_product(selected)
-	else if(selected in list("polymer_bottle", "polymer_bag", "polyethylene_sheet", "polypropylene_sheet", "polypropylene_cloth", "polypropylene_comb", "polyethylene_ball", "butyl_tape", "butyl_stopper", "butyl_gasket"))
+		succeeded = can_granulate(user) && finish_polymer_product(selected)
+	else if(selected in recipes)
 		succeeded = finish_polymer_product(selected)
 	else
-		succeeded = synthesize(selected)
+		var/datum/chemical_reaction/R = find_reaction(selected)
+		succeeded = R && R.known_by(user) && synthesize(selected)
 	if(succeeded)
 		note_field_work(user, "reactions")
 		to_chat(user, SPAN_NOTICE("The selected game reaction completes."))
@@ -189,80 +234,67 @@ var/global/list/controlled_reactions_by_id = null
 /obj/structure/reaction_bench/proc/is_heated()
 	return collector && collector.loc == src && heated_until > world.time
 
+// Display labels, output types and exact paid inputs are shared with the picker.
+/obj/structure/reaction_bench/proc/laboratory_product_recipes()
+	var/static/list/recipes = list(
+		"cloth_rayon" = list("Make cloth from rayon fibre", /obj/item/stack/material/cloth, list("rayon_fiber" = 4)),
+		"cloth_lyocell" = list("Make cloth from lyocell fibre", /obj/item/stack/material/cloth, list("lyocell_fiber" = 4)),
+		"polymer_bottle" = list("Make stoppered plastic bottle", /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/stoppered, list("polyethylene" = 4, "butylrubber" = 1)),
+		"polymer_bag" = list("Make plastic storage bag", /obj/item/weapon/evidencebag, list("polypropylene" = 4)),
+		"polyethylene_sheet" = list("Make polyethylene sheet", /obj/item/stack/material/plastic, list("polyethylene" = 4)),
+		"polypropylene_sheet" = list("Make polypropylene sheet", /obj/item/stack/material/plastic, list("polypropylene" = 4)),
+		"polyethylene_pellets" = list("Granulate polyethylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polyethylene" = 4)),
+		"polypropylene_pellets" = list("Granulate polypropylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polypropylene" = 4)),
+		"polypropylene_cloth" = list("Make polypropylene cloth", /obj/item/stack/material/cloth, list("polypropylene" = 4)),
+		"polypropylene_comb" = list("Make plastic comb", /obj/item/weapon/haircomb, list("polypropylene" = 4)),
+		"polyethylene_ball" = list("Make plastic play ball", /obj/item/weapon/basketball/plastic, list("polyethylene" = 4)),
+		"butyl_tape" = list("Make butyl adhesive tape", /obj/item/taperoll/butyl, list("butylrubber" = 2, "polypropylene" = 2)),
+		"butyl_stopper" = list("Make butyl stopper", /obj/item/butyl_stopper, list("butylrubber" = 1)),
+		"butyl_gasket" = list("Make butyl gasket", /obj/item/butyl_stopper/gasket, list("butylrubber" = 1))
+	)
+	return recipes
+
+/obj/structure/reaction_bench/proc/can_granulate(mob/user)
+	return ishuman(user) && map && map.ordinal_age >= 6 && crafting_node_allowed(user, "industrial_plastics")
+
 // Four units of either fibre produce one ordinary cloth sheet.
 /// Turns the collector's fibre solution id into cloth. Returns TRUE on success.
 /obj/structure/reaction_bench/proc/finish_wood_fiber(id)
-	if(gcDestroyed || gc_destroyed || !(id in list("rayon_fiber", "lyocell_fiber")) || !collector || collector.gcDestroyed || collector.gc_destroyed || collector.loc != src || !(collector.flags & NOREACT) || !collector.reagents || !isturf(loc) || !collector.reagents.has_reagent(id, 4))
-		return FALSE
-	collector.reagents.remove_reagent(id, 4)
-	new /obj/item/stack/material/cloth(loc, 1)
-	return TRUE
+	if(id == "rayon_fiber")
+		return finish_laboratory_product("cloth_rayon")
+	if(id == "lyocell_fiber")
+		return finish_laboratory_product("cloth_lyocell")
+	return FALSE
 
 // Paid polymer batches become existing functional containers.
 /// Turns the collector's contents into the polymer product. Returns TRUE on success.
 /obj/structure/reaction_bench/proc/finish_polymer_product(product)
+	if(product == "cloth_rayon" || product == "cloth_lyocell")
+		return FALSE
+	return finish_laboratory_product(product)
+
+/obj/structure/reaction_bench/proc/finish_laboratory_product(product)
 	if(gcDestroyed || gc_destroyed || !collector || collector.gcDestroyed || collector.gc_destroyed || collector.loc != src || !(collector.flags & NOREACT) || !collector.reagents || !isturf(loc))
 		return FALSE
-	if(product == "polyethylene_pellets" || product == "polypropylene_pellets")
-		var/pellet_feed = product == "polyethylene_pellets" ? "polyethylene" : "polypropylene"
-		if(!collector.reagents.has_reagent(pellet_feed, 4))
+	var/list/recipes = laboratory_product_recipes()
+	var/list/recipe = recipes[product]
+	if(!recipe)
+		return FALSE
+	var/list/inputs = recipe[3]
+	var/datum/reagents/holder = collector.reagents
+	if(!holder.has_all_reagents(inputs))
+		return FALSE
+	var/is_pellets = product == "polyethylene_pellets" || product == "polypropylene_pellets"
+	for(var/id in inputs)
+		var/removed = holder.remove_reagent(id, inputs[id], is_pellets)
+		if(is_pellets && !removed)
 			return FALSE
-		if(!collector.reagents.remove_reagent(pellet_feed, 4, TRUE))
-			return FALSE
-		new /obj/item/stack/polymer_pellets(loc, 1)
-		return TRUE
-	if(product == "polymer_bottle")
-		if(!collector.reagents.has_reagent("polyethylene", 4) || !collector.reagents.has_reagent("butylrubber", 1))
-			return FALSE
-		collector.reagents.remove_reagent("polyethylene", 4)
-		collector.reagents.remove_reagent("butylrubber", 1)
-		new /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/stoppered(loc)
-		return TRUE
-	if(product == "polyethylene_sheet" || product == "polypropylene_sheet")
-		var/plastic = product == "polyethylene_sheet" ? "polyethylene" : "polypropylene"
-		if(!collector.reagents.has_reagent(plastic, 4))
-			return FALSE
-		collector.reagents.remove_reagent(plastic, 4)
-		new /obj/item/stack/material/plastic(loc, 1)
-		return TRUE
-	if(product == "polymer_bag")
-		if(!collector.reagents.has_reagent("polypropylene", 4))
-			return FALSE
-		collector.reagents.remove_reagent("polypropylene", 4)
-		new /obj/item/weapon/evidencebag(loc)
-		return TRUE
-	if(product == "polypropylene_cloth" || product == "polypropylene_comb")
-		if(!collector.reagents.has_reagent("polypropylene", 4))
-			return FALSE
-		collector.reagents.remove_reagent("polypropylene", 4)
-		if(product == "polypropylene_cloth")
-			new /obj/item/stack/material/cloth(loc, 1)
-		else
-			new /obj/item/weapon/haircomb(loc)
-		return TRUE
-	if(product == "polyethylene_ball")
-		if(!collector.reagents.has_reagent("polyethylene", 4))
-			return FALSE
-		collector.reagents.remove_reagent("polyethylene", 4)
-		new /obj/item/weapon/basketball/plastic(loc)
-		return TRUE
-	if(product == "butyl_stopper" || product == "butyl_gasket")
-		if(!collector.reagents.has_reagent("butylrubber", 1))
-			return FALSE
-		collector.reagents.remove_reagent("butylrubber", 1)
-		if(product == "butyl_gasket")
-			new /obj/item/butyl_stopper/gasket(loc)
-		else
-			new /obj/item/butyl_stopper(loc)
-		return TRUE
-	if(product == "butyl_tape")
-		if(!collector.reagents.has_reagent("butylrubber", 2) || !collector.reagents.has_reagent("polypropylene", 2))
-			return FALSE
-		collector.reagents.remove_reagent("butylrubber", 2)
-		collector.reagents.remove_reagent("polypropylene", 2)
-		new /obj/item/taperoll/butyl(loc)
-		return TRUE
-	return FALSE
+	var/path = recipe[2]
+	if(ispath(path, /obj/item/stack))
+		new path(loc, 1)
+	else
+		new path(loc)
+	return TRUE
 
 /obj/item/weapon/basketball/plastic
 	name = "plastic play ball"

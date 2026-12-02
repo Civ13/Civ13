@@ -79,7 +79,7 @@ def environment(source=None,paper_source=None):
   do_after=wait,WWinput=prompt,parent_destroy=parent_destroy,world=state['world'])
  names={'paper_document_copy_metadata_valid','paper_document_copy_metadata','paper_document_copy_snapshot','paper_document_copy_current','paper_document_create_copy','paper_document_copy_actor_valid','new_copy_paper','qdel','get_turf','remove_input','append_input','unique_input','paper_inputs','press_documents','notice','do_after','WWinput','parent_destroy','tutorial_note_paper_copy'}
  vm.ALLOWED |= names
- vm.METHODS |= {'document_copy_legacy_valid','copy_drawings_from','updateinfolinks','update_icon','visible_message','transfer_held_item_to','eject_press_documents','refund_printing_sheets'}
+ vm.METHODS |= {'document_copy_legacy_valid','copy_drawings_from','updateinfolinks','update_icon','visible_message','transfer_held_item_to','eject_press_documents','refund_printing_sheets','copy_input_snapshots_current'}
  Paper.document_copy_legacy_valid=vm.project(paper_source,'/obj/item/weapon/paper/proc/document_copy_legacy_valid','self,legacy',env)
  adapted=source
  marker='var/obj/item/weapon/paper/result = new /obj/item/weapon/paper(null, TRUE)'
@@ -103,6 +103,7 @@ def environment(source=None,paper_source=None):
  for name,args in [('copy_metadata_valid','data'),('copy_metadata','P'),('copy_snapshot','P'),('copy_current','snapshot'),('create_copy','snapshot'),('copy_actor_valid','actor,expected_client,machine')]:
   env['paper_document_'+name]=vm.project(adapted,'/proc/paper_document_'+name,args,env)
  insert=vm.project(adapted,'/obj/structure/printingpress/proc/insert_copy_paper','src,P,actor',env)
+ Machine.copy_input_snapshots_current=vm.project(adapted,'/obj/structure/printingpress/proc/copy_input_snapshots_current','src,original,stock,source_snapshot,stock_snapshot',env)
  press=vm.project(adapted,'/obj/structure/printingpress/proc/copy_paper_document','src,actor',env)
  Machine.eject_press_documents=vm.project(adapted,'/obj/structure/printingpress/proc/eject_press_documents','src,place,user=None',env)
  Machine.refund_printing_sheets=lambda machine,place:machine.events.append('refund')
@@ -208,6 +209,34 @@ class Copies(unittest.TestCase):
     self.state['wait']=wait;self.assertFalse(self.press(self.machine,self.actor))
     self.assertFalse(self.paper.gc_destroyed);self.assertFalse(self.stock.gc_destroyed);self.assertFalse(self.state['created']);self.assertFalse(self.state["practice_copies"])
     if change!='delete':self.assertFalse(self.machine.copying);self.assertEqual(self.machine.icon_state,'printingpress0')
+ def test_press_rechecks_loaded_slots_after_wait_and_construction(self):
+  for stage in ('wait','create_hook'):
+   for slot in ('base','copy'):
+    for change in ('malformed','empty','extra','replacement'):
+     with self.subTest(stage=stage,slot=slot,change=change):
+      self.setUp()
+      self.loaded_press()
+      other=self.Paper(self.machine)
+      loaded=getattr(self.machine,slot)[0]
+      def change_slot(*_):
+       value={'malformed':None,'empty':[],'extra':[loaded,other],'replacement':[other]}[change]
+       setattr(self.machine,slot,value)
+       return True
+      self.state[stage]=change_slot
+      self.assertFalse(self.press(self.machine,self.actor))
+      self.assertIs(self.paper.loc,self.machine)
+      self.assertIs(self.stock.loc,self.machine)
+      self.assertIs(other.loc,self.machine)
+      self.assertFalse(self.stock.gc_destroyed)
+      self.assertFalse(self.machine.copying)
+      self.assertEqual(self.machine.icon_state,'printingpress0')
+      self.assertFalse(self.state['practice_copies'])
+      if stage=='wait':
+       self.assertEqual(self.state['created'],[])
+      else:
+       self.assertEqual(len(self.state['created']),1)
+       self.assertTrue(self.state['created'][0].gc_destroyed)
+       self.assertIsNone(self.state['created'][0].loc)
  def test_press_reset_during_wait_ejects_inputs_and_cannot_publish(self):
   self.classified();self.loaded_press()
   def reset():

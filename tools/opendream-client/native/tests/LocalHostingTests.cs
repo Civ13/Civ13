@@ -31,6 +31,14 @@ static class LocalHostingTests {
         void Write(object value) => File.WriteAllText(Path.Combine(launcher, LocalHosting.FileName), JsonSerializer.Serialize(value));
 
         Require(LocalHosting.Load(launcher) is null, "hosting enabled without host.json");
+        var saveCards = HostBoard.Regions("""
+            {"ok":true,"regions":{"gaia":{"state":"awake","last_successful_save_utc":"2026-12-02 08:06","operation":{"action":"stop","phase":"failed","error":"save failed"}},"deep":{"state":"asleep","last_successful_save_utc":"2026-12-02 12:17"},"old":{"state":"stopped"},"invalid":{"state":"cold","last_successful_save_utc":"2026-13-02 08:06"}}}
+            """, null);
+        Require(saveCards.Select(card => card.LastSuccessfulSaveText).SequenceEqual(new[] {
+            "Last successful save: 2026-12-02 08:06 UTC", "Last successful save: 2026-12-02 12:17 UTC",
+            "Last successful save: Unavailable", "Last successful save: Unavailable"
+        }), "the region board shows each successful save in UTC and handles older or invalid reports");
+        Require(saveCards[0].Describe().Contains(saveCards[0].LastSuccessfulSaveText), "the save is included in the accessible region description");
         Require(LocalHosting.MobileAddress("https://192.168.1.8:8443") == "https://192.168.1.8:8443", "mobile LAN address changed");
         Require(LocalHosting.BattlePhase("rotating") == "building the next map" && LocalHosting.BattlePhase("pregame") == "forming"
             && LocalHosting.BattlePhase("odd<phase>") == "oddphase", "TDM battle phase words");
@@ -294,6 +302,25 @@ static class LocalHostingTests {
         Require(RegionPlayers.DescribeFollow(sent, during, ["old"], 900, RegionPlayers.FollowState.TimedOut).Contains("Stopped following after 15 minutes."), "follow timed out");
         Require(RegionPlayers.Describe(RegionPlayers.ParseSend(0, "{\"ok\": true, \"send\": \"refused:another transfer is running\", \"rows\": []}")).Contains("Not sent: another transfer is running."), "refused send");
         // Front door and ports dialog (GroupPorts, shard_group.py ports / set-gate / set-port).
+        var pickerConfig = Path.Combine(dir, "port-picker.json");
+        File.WriteAllText(pickerConfig, """
+            {"regions":[
+              {"id":"main","name":"Main","kind":"SURFACE","port":2100},
+              {"id":"fair","name":"Fair","kind":"EVENT","port":2101},
+              {"id":"raid","name":"Raid","kind":"RAID","port":2102},
+              {"id":"tutorial","name":"Tutorial","kind":"TUTORIAL","port":2103},
+              {"id":"expedition","name":"Expedition","kind":"EXPEDITION","port":2104},
+              {"id":"ocean","name":"Ocean","kind":"OCEANIC","port":2105}
+            ]}
+            """);
+        var pickerGroup = host.Control!.Group! with { Config = pickerConfig };
+        var (gateChoices, portChoices) = GroupPorts.PickerChoices(pickerGroup);
+        Require(gateChoices.Select(choice => choice.Id).SequenceEqual(["main", "ocean"]), "ineligible front door choices");
+        Require(portChoices.Select(choice => choice.Id).SequenceEqual(["main", "fair", "raid", "tutorial", "expedition", "ocean"]),
+            "the game-port picker omitted configured regions that cannot be the front door");
+        var fairChoice = portChoices.Single(choice => choice.Id == "fair");
+        Require(fairChoice.Port == 2101 && GroupPorts.Step(host.Control!, "set-port", fairChoice.Id, 2301).ArgumentList
+            .TakeLast(4).SequenceEqual(["--region", "fair", "--port", "2301"]), "the game-port picker targeted the wrong region");
         Require(GroupPorts.Step(host.Control!, "ports").ArgumentList.SequenceEqual(new[] { "-I", "-B", shard, "--config", groupConfig, "ports" }), "ports argv");
         Require(LocalHosting.LimitOf(GroupPorts.Step(host.Control!, "ports")) == LocalHosting.RequestLimit
             && LocalHosting.LimitOf(GroupPorts.Step(host.Control!, "set-port", "moon", 1721, true)) == LocalHosting.RequestLimit
@@ -329,6 +356,36 @@ static class LocalHostingTests {
         Require(doors.Ok && doors.Gate == "north" && doors.PublicPorts.SequenceEqual([1713, 1714, 1717]) && doors.Ports.Count == 3 && doors.HostService == "reloads"
             && doors.Ports[0] is { Port: 1714, Gate: true, Public: true, Listening: true, Name: "North America" } && doors.Ports[1].Listening == null && doors.Ports[2].Region == null, "ports report parse");
         Require(GroupPorts.Summary(doors) == "Front door: North America on port 1714. Players and the Discord Play button join here. Ports to forward on the router: 1713, 1714, 1717.", "front door summary: " + GroupPorts.Summary(doors));
+
+        var frontDoorId = $"land{LocalHosting.MaxRegions - 1}";
+        var regionPorts = Enumerable.Range(0, LocalHosting.MaxRegions).SelectMany(index => {
+            var id = $"land{index}";
+            var name = $"Land {index}";
+            var gate = id == frontDoorId;
+            return new GroupPorts.PortRow[] {
+                new(2000 + index, "game", id, name, gate, gate, false),
+                new(3000 + index, "transfer agent", id, name, false, false, false),
+                new(4000 + index, "standby (handover)", id, name, false, false, null),
+            };
+        }).ToArray();
+        var doorman = new GroupPorts.PortRow(5002, "doorman", null, null, true, false, false);
+        var portJson = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+        GroupPorts.Report ReadPorts(IEnumerable<GroupPorts.PortRow> rows, string? gate) {
+            var sorted = rows.OrderBy(row => row.Port).ToArray();
+            var output = JsonSerializer.Serialize(new { ok = true, gate, ports = sorted,
+                public_ports = sorted.Where(row => row.Public).Select(row => row.Port) }, portJson);
+            return GroupPorts.RunReport(host.Control!, _ => (0, output));
+        }
+        var routed = ReadPorts([.. regionPorts, new(5000, "relay", null, null, true, false, false),
+            new(5001, "relay control", null, null, false, false, false), doorman], frontDoorId);
+        Require(routed.Ports.Count == regionPorts.Length + 3 && routed.Ports[^1].Port == doorman.Port
+            && GroupPorts.Summary(routed).StartsWith($"Front door: Land {LocalHosting.MaxRegions - 1} on port {2000 + LocalHosting.MaxRegions - 1}."),
+            $"full routed group lost port rows or its front door ({routed.Ports.Count} rows)");
+        var direct = ReadPorts(regionPorts.Select(row => row with { Public = row.Use == "game", Gate = false }).Append(doorman), null);
+        Require(direct.PublicPorts.SequenceEqual(Enumerable.Range(2000, LocalHosting.MaxRegions).Append(doorman.Port))
+            && direct.Ports.Count == regionPorts.Length + 1 && GroupPorts.Summary(direct).Contains($"{LocalHosting.MaxRegions + 1} ports to forward"),
+            $"full direct group lost forwarding ports ({direct.PublicPorts.Count} ports)");
+
         Require(GroupPorts.Finished(doors.Change) && GroupPorts.Describe(doors.Change!).StartsWith("Failed. north did not stop: the save failed; nothing was changed") && GroupPorts.Describe(doors.Change!).Contains("Nothing was changed.")
             && GroupPorts.Describe(doors.Change!).Contains("  - gaia: stopped"), "failed change text: " + GroupPorts.Describe(doors.Change!));
         Require(!GroupPorts.ParseReport(1, "{\"ok\": false, \"error\": \"config: no such file\"}").Ok && !GroupPorts.ParseReport(1, "").Ok, "ports refusal");
@@ -381,6 +438,21 @@ static class LocalHostingTests {
             && agents.Watchers[0].Runs[0] is { Pid: 156612, Stalled: true, IdleSeconds: 900, Needs: "thirst 98" }
             && agents.Text == "Watcher for agent ada" + Environment.NewLine + "  STALLED"
             && AgentRuns.Label(agents.Watchers[0], agents.Watchers[0].Runs[0]) == "ada [0x3000135] (pid 156612) - stalled", "agents parse");
+        var selectedWatcher = agents.Watchers.Single();
+        var selectedRun = selectedWatcher.Runs.Single();
+        var otherWatcher = new AgentRuns.Watcher(201, "other", "1714", true,
+            [new AgentRuns.Run(202, "Other character", false, 4, "")]);
+        var selectedChoice = AgentRuns.Choices([otherWatcher, selectedWatcher])[1];
+        var recoveredChoices = AgentRuns.Choices([otherWatcher,
+            selectedWatcher with { Runs = [selectedRun with { Stalled = false, IdleSeconds = 2 }] }]);
+        var recoveredIndex = AgentRuns.SelectionIndex(recoveredChoices, selectedChoice);
+        Require(recoveredIndex == 1 && recoveredChoices[recoveredIndex].Run?.Pid == selectedRun.Pid,
+            $"refresh selected a different run after the stalled label changed (index {recoveredIndex})");
+        Require(AgentRuns.Step(host.Control!, stopRun: recoveredChoices[recoveredIndex].Run!.Pid).ArgumentList
+            .TakeLast(2).SequenceEqual(["--stop-run", "156612"]), "the refreshed Stop run action targeted a different run");
+        Require(AgentRuns.SelectionIndex(AgentRuns.Choices([otherWatcher]), selectedChoice) == -1,
+            "refresh silently selected another run after the chosen run exited");
+        Require(AgentRuns.SelectionIndex(recoveredChoices, null) == -1, "refresh replaced a cleared selection");
         var agentsRefused = AgentRuns.Parse(1, "{\"ok\": false, \"refused\": \"pid 5 is not an AI character run on this host\"}");
         Require(!agentsRefused.Ok && agentsRefused.Error == "Refused: pid 5 is not an AI character run on this host" && !AgentRuns.Parse(1, "").Ok, "agents refusal");
         var groupStep = LocalHosting.GroupStep(host.Control!, "stop");
@@ -737,8 +809,8 @@ static class LocalHostingTests {
         Require(Row("sea") is { Run: RegionRun.Working, Activity: "handover: loading the standby", Players: 1, Build: RegionBuild.Built } seaRow
             && seaRow.Notes == "new build running beside it, not installed: the region started while its update was building", "handover row: " + Row("sea").Notes);
         Require(Row("lost") is { Name: "lost", Run: RegionRun.Unknown, Problem: "Status unavailable: config unreadable." }, "unknown row: " + Row("lost").Describe());
-        Require(Row("gaia").Describe() == "Gaia: running, 5 players, build update built, port 1714, epoch 1713, last start done, ready to hand over."
-            && Row("moon").Describe().StartsWith("Moon: stopped, build not checked. Update failed:"), "row sentence: " + Row("gaia").Describe());
+        Require(Row("gaia").Describe() == "Gaia: running, 5 players, build update built, Last successful save: Unavailable, port 1714, epoch 1713, last start done, ready to hand over."
+            && Row("moon").Describe().StartsWith("Moon: stopped, build not checked, Last successful save: Unavailable. Update failed:"), "row sentence: " + Row("gaia").Describe());
         Require(string.Join("; ", HostBoard.Summary(board).Select(count => count.Kind + "=" + count.Text))
             == "problem=3 problems; working=3 working; behind=5 out of date; running=1 running; asleep=2 asleep; stopped=1 stopped; unknown=1 unknown; players=6 players online",
             "board summary: " + string.Join("; ", HostBoard.Summary(board).Select(count => count.Text)));

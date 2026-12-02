@@ -152,6 +152,20 @@ class AttachmentTests(unittest.TestCase):
             self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
             self.assertFalse(patient.organs['l_' + kind].prosthesis)
 
+    def test_other_fitting_finishes_during_wait(self):
+        for kind, organ in (('leg', 'l_leg'), ('foot', 'l_foot')):
+            with self.subTest(kind=kind):
+                stump = Limb(True)
+                patient, user = Patient(**{organ: stump}), User()
+                def finish_first_fitting():
+                    stump.prosthesis = True
+                    stump.prosthesis_type = 'first fitting'
+                fixture = Fixture(self.source, kind, on_wait=finish_first_fitting)
+                fixture.select(patient, user)
+                self.assertEqual(len(fixture.waits), 1)
+                self.assertEqual(stump.prosthesis_type, 'first fitting')
+                self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
+
     def test_lost_reach_at_completion_preserves_stump_and_item(self):
         cases = (('leg', 'l_leg', 'reachable', False),
                  ('foot', 'l_foot', 'reachable', False),

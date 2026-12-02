@@ -339,9 +339,7 @@
 	var/atom/movable/M = new path(T)
 	if (entry[2] != "floor")
 		M.set_dir(draught_dir(C[3]))
-		var/list/F = ship_draught_pieces()[entry[2]]
-		if (F["cc"] && istype(M, /obj/structure/engine/internal))
-			draught_size_engine(M, F["cc"])
+		draught_fit_piece(M, ship_draught_pieces()[entry[2]])
 	refresh_draught_tile(P, T, entry[1])
 	return M
 
@@ -358,7 +356,8 @@
 	E.name = "[cc]cc [initial(E.name)]"
 
 // The research a draught's pieces wait on that H does not know, or null.
-// Only pieces whose row names a "node" (her engines) are checked.
+// Only pieces whose row names a "node" are checked: her engines and fuel
+// tanks, and the later fittings a hand could not make without it either.
 /// Returns why H cannot lay out draught D for want of research, or null.
 /proc/draught_research_refusal(datum/ship_draught/D, mob/living/human/H)
 	if (!D || !istype(H))
@@ -424,6 +423,7 @@
 			var/path = F["path"]
 			var/atom/movable/M = new path(L)
 			M.set_dir(draught_dir(C[2]))
+			draught_fit_piece(M, F)
 			return M
 		if ("ladder")
 			var/turf/foot = draught_level_turf(T, entry[3])
@@ -607,6 +607,8 @@
 				continue
 			if (slipway_dense_in(D) || (istype(D, /turf/floor/trench) && !istype(D, /turf/floor/trench/flooded)))
 				return "[capitalize(D.name)] at [D.x],[D.y] is in the way down the ways."
+	// Each engine takes the fuel tank drawn beside it (ship_fittings.dm).
+	couple_draught_tanks(P.draught)
 	// She slides as one hull, everyone aboard with her (craft/built_body.dm).
 	var/datum/craft_body/built/B = new
 	B.hull_name = hull_name

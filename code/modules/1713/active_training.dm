@@ -81,12 +81,18 @@
 /mob/living/human/proc/hold_exercise(datum/E, window = EXERCISE_SET_WINDOW)
 	exercise_equipment = E
 	exercise_token++
-	addtimer(CALLBACK(src, PROC_REF(lapse_exercise), exercise_token), window)
+	addtimer(CALLBACK(src, PROC_REF(lapse_exercise), exercise_token, window), window)
 
 /// Cancels the set and tells the player they rested too long when token is still current.
-/mob/living/human/proc/lapse_exercise(token)
+/mob/living/human/proc/lapse_exercise(token, window = 0)
 	if (token != exercise_token || !exercise_equipment)
 		return
+	if (window && istype(exercise_equipment, /obj/structure/treadwheel))
+		var/obj/structure/treadwheel/wheel = exercise_equipment
+		var/remaining = wheel.last_stride + window - exercise_time()
+		if (remaining > 0)
+			addtimer(CALLBACK(src, PROC_REF(lapse_exercise), token, window), remaining)
+			return
 	cancel_exercise()
 	to_chat(src, "<span class='notice'>You have rested too long; your set starts over.</span>")
 

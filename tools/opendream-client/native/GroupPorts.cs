@@ -21,6 +21,12 @@ public static class GroupPorts {
         IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings, IReadOnlyList<int> PublicPorts, bool BotRestart);
     public sealed record Choice(string Id, string Name, int Port);
 
+    // group_ports.py lists game, transfer and standby ports, plus two relay ports and the doorman.
+    private const int MaxPortRows = LocalHosting.MaxRegions * 3 + 3;
+    // Without a relay, every game's port and the doorman can be public.
+    private const int MaxPublicPorts = LocalHosting.MaxRegions + 1;
+    private const int InlinePublicPorts = 64;
+
     // shard_group.py ids, never starting with "-" so one cannot read as an option.
     private static readonly Regex RegionId = new("^[a-z0-9][a-z0-9_-]{0,31}$");
     // Kinds nobody lives in, so none can be the front door (group_ports.py GATE_REFUSED_KINDS).
@@ -52,19 +58,21 @@ public static class GroupPorts {
         return action is "add-gateway" or "add-regions" ? step : step.WithLimit(LocalHosting.RequestLimit);
     }
 
-    // The regions that can be the front door, in the group's order, with their game ports.
-    public static IReadOnlyList<Choice> GateChoices(HostGroup group) {
+    // Read both pickers from one config snapshot. Only the front door has kind restrictions.
+    internal static (IReadOnlyList<Choice> Gate, IReadOnlyList<Choice> Port) PickerChoices(HostGroup group) {
         using var document = JsonDocument.Parse(File.ReadAllText(group.Config));
         var json = document.RootElement;
         if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("regions", out var list) || list.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("The group config lists no regions.");
-        var choices = new List<Choice>();
+        var gates = new List<Choice>();
+        var ports = new List<Choice>();
         foreach (var region in list.EnumerateArray().Take(LocalHosting.MaxRegions)) {
             if (region.ValueKind != JsonValueKind.Object || Str(region, "id") is not { } id || !RegionId.IsMatch(id)) continue;
-            if (NoGateKinds.Contains(Str(region, "kind") ?? "")) continue;
-            choices.Add(new Choice(id, Clean(Str(region, "name") ?? id, 64), Int(region, "port") ?? 0));
+            var choice = new Choice(id, Clean(Str(region, "name") ?? id, 64), Int(region, "port") ?? 0);
+            ports.Add(choice);
+            if (!NoGateKinds.Contains(Str(region, "kind") ?? "")) gates.Add(choice);
         }
-        return choices;
+        return (gates, ports);
     }
 
     public static Report ParseReport(int exit, string output) {
@@ -75,14 +83,14 @@ public static class GroupPorts {
         if (!True(json, "ok")) return Fail("Refused: " + Clean(Str(json, "refused") ?? Str(json, "error") ?? "no reason given"));
         var rows = new List<PortRow>();
         if (json.TryGetProperty("ports", out var ports) && ports.ValueKind == JsonValueKind.Array)
-            foreach (var row in ports.EnumerateArray().Take(128)) {
+            foreach (var row in ports.EnumerateArray().Take(MaxPortRows)) {
                 if (row.ValueKind != JsonValueKind.Object || Int(row, "port") is not { } port) continue;
                 bool? listening = row.TryGetProperty("listening", out var up) && up.ValueKind is JsonValueKind.True or JsonValueKind.False ? up.GetBoolean() : null;
                 rows.Add(new PortRow(port, Clean(Str(row, "use") ?? "", 40), Str(row, "region") is { } id && RegionId.IsMatch(id) ? id : null,
                     Str(row, "name") is { } name ? Clean(name, 64) : null, True(row, "public"), True(row, "gate"), listening));
             }
         return new Report(true, null, Str(json, "gate") is { } gate && RegionId.IsMatch(gate) ? gate : null,
-            Str(json, "public_host") is { } host ? Clean(host, 64) : null, Ints(json, "public_ports"), rows, Texts(json, "problems"),
+            Str(json, "public_host") is { } host ? Clean(host, 64) : null, ReadPublicPorts(json), rows, Texts(json, "problems"),
             Clean(Str(json, "host_service") ?? "none", 16), json.TryGetProperty("change", out var change) && change.ValueKind == JsonValueKind.Object ? ParseChange(change) : null);
     }
 
@@ -100,7 +108,7 @@ public static class GroupPorts {
         if (!True(json, "ok")) return Fail(Clean(Str(json, "refused") ?? Str(json, "error") ?? "no reason given", 900));
         if (!json.TryGetProperty("plan", out var plan) || plan.ValueKind != JsonValueKind.Object) return Fail("The group script sent no plan (an older Civ13 checkout?).");
         return new Plan(true, null, True(json, "accepted"), True(plan, "already"), Texts(plan, "steps"), Texts(plan, "problems"), Texts(plan, "warnings"),
-            Ints(plan, "public_ports"), plan.TryGetProperty("bot", out var bot) && bot.ValueKind == JsonValueKind.Object && True(bot, "restart"));
+            ReadPublicPorts(plan), plan.TryGetProperty("bot", out var bot) && bot.ValueKind == JsonValueKind.Object && True(bot, "restart"));
     }
 
     public static Report RunReport(HostControl control, Func<ProcessStartInfo, (int Exit, string Output)>? run = null) {
@@ -140,7 +148,9 @@ public static class GroupPorts {
         var text = gate == null
             ? "This group has no routing relay: every region is joined on its own port."
             : $"Front door: {gate.Name ?? gate.Region} on port {gate.Port}. Players and the Discord Play button join here.";
-        if (report.PublicPorts.Count > 0)
+        if (report.PublicPorts.Count > InlinePublicPorts)
+            text += $" {report.PublicPorts.Count} ports to forward on the router. See the rows marked Yes under Forward on router.";
+        else if (report.PublicPorts.Count > 0)
             text += " Ports to forward on the router: " + string.Join(", ", report.PublicPorts) + ".";
         return text;
     }
@@ -199,10 +209,10 @@ public static class GroupPorts {
         json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => Clean(item.GetString()!, 600)).Take(64).ToList() : [];
 
-    private static List<int> Ints(JsonElement json, string name) =>
-        json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+    private static List<int> ReadPublicPorts(JsonElement json) =>
+        json.TryGetProperty("public_ports", out var list) && list.ValueKind == JsonValueKind.Array
             ? list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out var port) && port is > 0 and < 65536)
-                .Select(item => item.GetInt32()).Take(64).ToList() : [];
+                .Select(item => item.GetInt32()).Take(MaxPublicPorts).ToList() : [];
 
     private static int? Int(JsonElement json, string name) =>
         json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var port) && port is > 0 and < 65536 ? port : null;

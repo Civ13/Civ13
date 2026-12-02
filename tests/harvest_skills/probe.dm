@@ -52,6 +52,7 @@ var/hs_runtime_error = FALSE
 		hs_farming_checks()
 		hs_stacked_crop_checks()
 		hs_crop_radiation_checks()
+		hs_basket_cooldown_checks()
 	catch(var/exception/e)
 		hs_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = hs_failures, "runtime_error" = hs_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -100,6 +101,7 @@ var/hs_runtime_error = FALSE
 
 /proc/hs_butcher(path, turf/T, bonus)
 	var/mob/living/simple_animal/S = new path(T)
+	S.stock_productivity = 50 // Neutral meat yield so the trials differ only by hunting skill.
 	S.harvest_bonus = bonus
 	S.harvest_products(T, FALSE)
 	S.harvest_bonus = 0
@@ -242,3 +244,27 @@ var/hs_runtime_error = FALSE
 		if (S.amount <= 0 || (S.max_amount && S.amount > S.max_amount))
 			return FALSE
 	return TRUE
+
+/proc/hs_basket_cooldown_checks()
+	var/turf/T = locate(11, 11, 1)
+	var/mob/living/human/hs_probe/H = new(T)
+	H.a_intent = I_HELP
+	var/obj/item/weapon/storage/produce_basket/basket = new(H)
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/parsnip/first = new(T)
+	basket.afterattack(T, H, TRUE, null)
+	hs_check(basket.persistence_runtime_var("next_usage"), "the pickup deadline is excluded from saves")
+	hs_check(first.loc == basket, "basket collects the first parsnip")
+	hs_check(basket.next_usage == world.time + 10, "basket cooldown uses elapsed round time across midnight")
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/parsnip/second = new(T)
+	basket.afterattack(T, H, TRUE, null)
+	hs_check(second.loc == T, "repeat pickup during the cooldown leaves produce on the ground")
+	sleep(10)
+	basket.afterattack(T, H, TRUE, null)
+	hs_check(second.loc == basket, "the same basket can collect again after one second")
+
+	var/turf/drop_tile = locate(10, 11, 1)
+	basket.afterattack(drop_tile, H, TRUE, null)
+	hs_check(first.loc == basket && second.loc == basket, "instant unload stays on cooldown")
+	sleep(10)
+	basket.afterattack(drop_tile, H, TRUE, null)
+	hs_check(first.loc == drop_tile && second.loc == drop_tile, "basket unloads both parsnips after one second")

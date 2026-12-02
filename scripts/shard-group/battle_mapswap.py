@@ -31,7 +31,6 @@ builds only the update, keeping the current map, for a round that ended without 
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -73,13 +72,6 @@ def live_slot(region_path):
         record = {}
     name = record.get('file') if isinstance(record, dict) else None
     return name if name in DMB_SLOTS else DMB_SLOTS[0]
-
-
-def install(source, target):
-    """Copy beside the target, then rename over it: a running world keeps its open file."""
-    temporary = target.with_name(target.name + '.new')
-    shutil.copyfile(source, temporary)
-    os.replace(temporary, target)
 
 
 def compiled(code, out, dmb, before):
@@ -134,8 +126,8 @@ def rotate(region_path, map_id, runner=run, host=None):
     revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
     if not re.match(r'^[0-9a-f]{40}$', revision):
         raise RuntimeError('could not read the region commit')
+    sg = shard_group_module()
     if host:
-        sg = shard_group_module()
         group = sg.load_group(host.config['group_config'])
         if group.get('compile_source_region'):
             host.require_mainland_update_ready(group, revision)
@@ -155,9 +147,7 @@ def rotate(region_path, map_id, runner=run, host=None):
     code, out = runner([compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS)
     if not compiled(code, out, build / 'region.dmb', before):
         raise RuntimeError('compile failed: ' + out.strip()[-300:])
-    slot = live_slot(region_path)
-    install(build / 'region.rsc', region_path / slot.replace('.dmb', '.rsc'))
-    install(build / 'region.dmb', region_path / slot)
+    sg.publish_compile_outputs(build, region_path, live_slot(region_path))
     return include
 
 
@@ -288,8 +278,7 @@ def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
             host.require_mainland_update_ready(group, revision)
         sg.prepare_tree(group, region, region_path, revision, host.platform, git, live=True)
         slot = live_slot(region_path)
-        install(build / 'region.rsc', region_path / slot.replace('.dmb', '.rsc'))
-        install(build / 'region.dmb', region_path / slot)
+        sg.publish_compile_outputs(build, region_path, slot)
         host.record_build(revision, slot)
         host.write_server_build(revision)
     except Exception as error:

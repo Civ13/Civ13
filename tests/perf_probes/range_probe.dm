@@ -66,6 +66,7 @@ var/global/datum/range_probe/range_probe = new
 		world.Profile(PROFILE_CLEAR)
 		world.Profile(PROFILE_START)
 		var/wall_start = world.timeofday
+		var/start_realtime = world.realtime
 		var/time_start = world.time
 		sampling = TRUE
 		sample_ticks()
@@ -74,7 +75,7 @@ var/global/datum/range_probe/range_probe = new
 		result["profile"] = world.Profile(PROFILE_REFRESH, null, "json")
 		world.Profile(PROFILE_STOP)
 		result["window_game_seconds"] = (world.time - time_start) / 10
-		result["window_wall_seconds"] = (world.timeofday - wall_start) / 10
+		result["window_wall_seconds"] = wall_clock_elapsed(wall_start, start_realtime, world.timeofday, world.realtime) / 10
 		result["cpu"] = world.cpu
 		var/total = 0
 		var/peak = 0

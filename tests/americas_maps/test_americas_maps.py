@@ -376,7 +376,7 @@ class AmericasMapsTest(unittest.TestCase):
         # A pulled hand cart or travois is recorded as its puller leaves and held in
         # the gate from then on, so its load cannot change; it comes back if they stay.
         extra = edge[edge.index('/obj/structure/region_gate/land_edge/travel_extra'):edge.index('/obj/structure/region_gate/land_edge/attack_hand')]
-        self.assertLess(extra.index('region_edge_cart_record(H)'), extra.index('cart.forceMove(src)'))
+        self.assertLess(extra.index('region_edge_cart_record(H, cargo_ids)'), extra.index('cart.forceMove(src)'))
         self.assertIn('/obj/structure/region_gate/land_edge/Destroy()\n\trelease_cart()', edge)
         self.assertIn('return ispath(path, /obj/structure/closet/crate/cart) || ispath(path, /obj/structure/closet/crate/travois)', edge)
         self.assertIn('!region_travel_worn_valid(E[1], E[2])', edge)

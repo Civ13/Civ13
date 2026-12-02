@@ -106,6 +106,11 @@
 
 /// Removes food that has reached its decay limit.
 /obj/item/weapon/reagent_containers/food/proc/expire_food()
+	var/obj/item/weapon/can/can = loc
+	if (istype(can) && can.stored?.Remove(src))
+		if (!can.stored.len)
+			can.name = "empty [can.brand]can"
+		can.update_icon()
 	qdel(src)
 
 /obj/item/weapon/reagent_containers/food/afterattack(atom/A, mob/user, proximity, params)

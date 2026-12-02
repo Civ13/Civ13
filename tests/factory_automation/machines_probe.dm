@@ -74,6 +74,8 @@ var/machine_runtime_error = FALSE
 		machine_furnace_checks()
 		machine_blast_furnace_checks()
 		machine_mill_checks()
+		machine_hopper_bag_checks()
+		machine_bakelizer_collection_checks()
 	catch(var/exception/e)
 		machine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = machine_failures, "runtime_error" = machine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -88,6 +90,35 @@ var/machine_runtime_error = FALSE
 	C.connections = list(O, E)
 	O.powersource = C
 	return list(C, E)
+
+/proc/machine_bakelizer_collection_checks()
+	machine_collect_plastic(locate(12, 3, 1), 7, 10, "an existing partial pile")
+	machine_collect_plastic(locate(12, 6, 1), 7, 49, "a nearly full pile")
+	machine_collect_plastic(locate(12, 9, 1), 105, 0, "several stacks of stock")
+	machine_collect_plastic(locate(12, 12, 1), 7, 0, "a small batch on a clear tile")
+
+/proc/machine_collect_plastic(turf/site, stored, existing, label)
+	var/mob/living/human/machine_probe/operator = new(get_step(site, SOUTH))
+	operator.stat = CONSCIOUS
+	var/obj/structure/bakelizer/machine = new(site)
+	machine.plastic = stored
+	if (existing)
+		new /obj/item/stack/material/plastic(site, existing, FALSE)
+
+	usr = operator
+	machine.empty()
+	usr = null
+	var/total = belt_count(site, /obj/item/stack/material/plastic)
+	machine_check(!machine.plastic && total == existing + stored, "Remove Plastic collects all [stored] sheets with [label] (found [total] on the floor)")
+	var/within_capacity = TRUE
+	for (var/obj/item/stack/material/plastic/pile in site)
+		within_capacity = within_capacity && pile.amount > 0 && pile.amount <= pile.max_amount
+	machine_check(total && within_capacity, "Remove Plastic leaves usable stack sizes with [label]")
+
+	usr = operator
+	machine.empty()
+	usr = null
+	machine_check(belt_count(site, /obj/item/stack/material/plastic) == total, "Remove Plastic cannot collect stock twice with [label]")
 
 /proc/machine_furnace_checks()
 	var/obj/structure/furnace/F = new(locate(2, 2, 1))
@@ -180,3 +211,29 @@ var/machine_runtime_error = FALSE
 	machine_check(returned && returned.amount == 20 && !(M in factory_active_mills), "removing a mill returns its hopper logs")
 	for (var/obj/O in power)
 		qdel(O)
+
+/proc/machine_hopper_bag_checks()
+	var/turf/site = locate(10, 4, 1)
+	var/mob/living/human/machine_probe/H = new(locate(9, 4, 1))
+	var/obj/structure/workshop_machine/hopper/power_loom/M = new(site)
+	new /obj/structure/workshop_machine/mover/machine_probe_drive(locate(10, 5, 1))
+	var/obj/item/stack/material/cotton/prefill = new(locate(10, 3, 1), M.capacity - 2, FALSE)
+	machine_check(M.factory_insert(prefill) == M.capacity - 2, "the power loom has room for two more units")
+	var/obj/item/weapon/storage/backpack/bag = new(H.loc)
+	var/obj/item/stack/material/cotton/cotton = new(bag, 5, FALSE)
+	var/obj/item/stack/material/stone/stone = new(bag, 1, FALSE)
+	machine_check(H.put_in_active_hand(bag), "the operator holds their backpack")
+	M.attackby(bag, H)
+	machine_check(M.hopper_count() == M.capacity, "the hopper takes the two cotton units that fit")
+	machine_check(cotton.loc == bag && cotton.amount == 3 && !M.contents.len, "the remaining cotton stays in the backpack")
+	machine_check(stone.loc == bag && stone.amount == 1, "the hopper leaves unfamiliar items in the backpack")
+	M.work_step()
+	M.attackby(bag, H)
+	machine_check(QDELETED(cotton) && M.hopper_count() == M.capacity - 1 && !M.contents.len, "the operator can load the rest once the loom makes room")
+	machine_check(stone.loc == bag && !QDELETED(stone), "loading the rest still leaves unrelated items alone")
+
+	// Simulate the loose stack left behind by a load on an older version.
+	new /obj/item/stack/material/cotton(M, 2, FALSE)
+	var/expected_return = M.hopper_count() + 2
+	M.dismantled()
+	machine_check(!M.hopper_count() && !M.contents.len && belt_count(site, /obj/item/stack/material/cotton) == expected_return, "dismantling returns both counted feed and an old stranded stack")

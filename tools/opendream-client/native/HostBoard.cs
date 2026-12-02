@@ -21,6 +21,10 @@ public sealed record RegionCard(string Id, string Name, bool Mainland, RegionRun
     // The responding world's commit, independently of the update/staged-build badge.
     public RunningRevision? Revision { get; init; }
 
+    public DateTimeOffset? LastSuccessfulSave { get; init; }
+    public string LastSuccessfulSaveText => "Last successful save: " + (LastSuccessfulSave is { } saved
+        ? saved.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) : "Unavailable");
+
     // Each problem of Problem on its own, with what to do about it (BoardAdvice). Problem joins their texts.
     public IReadOnlyList<RegionProblem> Problems { get; init; } = [];
 
@@ -32,6 +36,7 @@ public sealed record RegionCard(string Id, string Name, bool Mainland, RegionRun
         if (Clock != null) text += ", " + Clock.Describe();
         text += ", build " + BuildText.ToLowerInvariant();
         if (Revision != null) text += ", " + Revision.Describe(DateTimeOffset.UtcNow, full: true);
+        text += ", " + LastSuccessfulSaveText;
         if (Notes.Length > 0) text += ", " + Notes;
         return Problem == null ? text + "." : text + ". " + Problem;
     }
@@ -239,7 +244,7 @@ public static class BoardAdvice {
 
 public static class HostBoard {
     // check-update's "regions": how many commits each region's build is behind the group revision.
-    // Empty when the line is missing or refused, so the board says "Not checked" instead of guessing.
+    // Omit incomplete results so a zero from an unknown build cannot mark it current.
     public static IReadOnlyDictionary<string, int> RegionsBehind(string checkOutput) {
         var behind = new Dictionary<string, int>();
         if (LastObject(checkOutput) is not { } document) return behind;
@@ -248,7 +253,8 @@ public static class HostBoard {
             if (!Bool(json, "ok") || !json.TryGetProperty("regions", out var regions) || regions.ValueKind != JsonValueKind.Object) return behind;
             foreach (var region in regions.EnumerateObject().Take(LocalHosting.MaxRegions))
                 if (region.Value.ValueKind == JsonValueKind.Object && region.Value.TryGetProperty("behind", out var count)
-                        && count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var commits) && commits >= 0)
+                        && count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out var commits) && commits >= 0
+                        && !UpdateCheck.IsIncompleteResult(commits, Bool(region.Value, "can_update"), Str(region.Value, "reason")))
                     behind[region.Name] = commits;
         }
         return behind;
@@ -333,6 +339,8 @@ public static class HostBoard {
         var listening = Bool(entry, "listening") || state == "awake";
         var problems = new List<RegionProblem>();
         var notes = new List<string>();
+        DateTimeOffset? lastSave = DateTimeOffset.TryParseExact(Str(entry, "last_successful_save_utc"), "yyyy-MM-dd HH:mm",
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var saved) ? saved : null;
         int? players = null;
         var loading = false;
         RunningRevision? revision = null;
@@ -413,7 +421,9 @@ public static class HostBoard {
         if (run == RegionRun.Unknown && problems.Count == 0) problems.Add(BoardAdvice.Unknown("State unknown"));
         if (id == "server") problems = problems.Select(BoardAdvice.ForServer).ToList();
         return new RegionCard(id, name, mainland, run, runText, players, build, buildText, working, string.Join(", ", notes),
-            problems.Count == 0 ? null : string.Join(". ", problems.Select(problem => problem.Text)) + ".") { Clock = clock, Problems = problems, Revision = revision };
+            problems.Count == 0 ? null : string.Join(". ", problems.Select(problem => problem.Text)) + ".") {
+            Clock = clock, Problems = problems, Revision = revision, LastSuccessfulSave = lastSave
+        };
     }
 
     // The staged build wins over the commit count: it is what the operator acts on next.

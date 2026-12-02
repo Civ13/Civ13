@@ -102,10 +102,10 @@
 		else if (istype(src, /mob/living/simple_animal/deer/reindeer))
 			male_path = /mob/living/simple_animal/deer/reindeer/male
 			female_path = /mob/living/simple_animal/deer/reindeer/female
-		if (!pregnant && deer_count.len < 96)
+		if (!pregnant && !babydeer && deer_count.len < 96)
 			var/nearbyObjects = range(1,src) //3x3 area around the deer
 			for(var/mob/living/simple_animal/deer/M in nearbyObjects)
-				if (istype(M, male_path) && M.stat == CONSCIOUS)
+				if (istype(M, male_path) && M.stat == CONSCIOUS && !M.babydeer)
 					pregnant = TRUE
 					birthCountdown = 600
 					break
@@ -254,10 +254,10 @@
 			overpopulationCountdown--
 			return
 
-		if (!pregnant && deer_count.len < 96)
+		if (!pregnant && !babydeer && deer_count.len < 96)
 			var/nearbyObjects = range(1,src) //3x3 area around the deer
 			for(var/mob/living/simple_animal/deer/dikdik/male/M in nearbyObjects)
-				if (M.stat == CONSCIOUS)
+				if (M.stat == CONSCIOUS && !M.babydeer)
 					pregnant = TRUE
 					birthCountdown = 600
 					break

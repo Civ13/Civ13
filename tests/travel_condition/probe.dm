@@ -61,8 +61,8 @@ var/travel_condition_runtime_error = FALSE
 	H.disease_treatment = 3
 	H.disease_course = 90
 	H.disease_resist_checked = "typhus"
-	H.disease_immunity = list("flu")
-	H.disease_resistance = list("cholera" = 55)
+	H.disease_immunity = list("flu", "malaria")
+	H.disease_resistance = list("cholera" = 55, "malaria" = 35)
 	H.poison_exposure = list("arsenic" = 12)
 	H.addictions["opioid"] = 70
 	H.drug_tolerance = list("alcohol" = 30)
@@ -81,12 +81,29 @@ var/travel_condition_runtime_error = FALSE
 	H.calories = 12345
 	H.malnourishment = 31
 	H.diet_reserves = list("carbohydrate" = 90, "protein" = 0, "fat" = 55, "vitamins" = 120)
+	// Nearby world.realtime values can collapse to one number in BYOND JSON.
+	H.name_change_lock = world.realtime + 6000000
+	if (region_travel_generic_exact_num(H.name_change_lock))
+		H.name_change_lock += 1024
+	H.study_field_lock = H.name_change_lock + 2048
+	H.trade_lock = H.name_change_lock + 4096
 	var/payload = H.region_travel_payload(list())
 	var/list/decoded = region_travel_decode(payload)
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
 	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
+	var/list/legacy = json_decode(payload)
+	travel_condition_check(A && A.name_change_lock == H.name_change_lock && A.name_change_lock != legacy["name_change_lock"], "the arrival keeps the exact rename deadline lost by numeric JSON")
+	travel_condition_check(A && A.trade_lock == H.trade_lock && A.study_field_lock == H.study_field_lock, "trade and study-field deadlines also survive the crossing exactly")
+	for (var/field in list("name_change_lock", "trade_lock", "study_field_lock"))
+		legacy -= "[field]_exact"
+	var/list/old = region_travel_decode(json_encode(legacy))
+	travel_condition_check(old && old["name_change_lock"] == legacy["name_change_lock"] && old["trade_lock"] == legacy["trade_lock"] && old["study_field_lock"] == legacy["study_field_lock"], "legacy transfers keep their numeric deadlines")
+	legacy["name_change_lock_exact"] = "123"
+	travel_condition_check(!region_travel_decode(json_encode(legacy)), "a conflicting precise rename deadline is refused")
+	legacy -= "name_change_lock"
+	travel_condition_check(!region_travel_decode(json_encode(legacy)), "a precise rename deadline requires its numeric counterpart")
 	travel_condition_check(A && A.disease && A.disease_type == "typhus" && A.disease_progression == 42 && A.disease_treatment == 3 && A.disease_course == 90 && A.disease_resist_checked == "typhus", "the illness arrives as it was")
-	travel_condition_check(A && ("flu" in A.disease_immunity) && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
+	travel_condition_check(A && ("flu" in A.disease_immunity) && ("malaria" in A.disease_immunity) && A.disease_resistance["malaria"] == 35 && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
 	travel_condition_check(A && A.addictions["opioid"] == 70 && A.drug_tolerance["alcohol"] == 30, "addiction and drug tolerance arrive")
 	travel_condition_check(A && A.mercury_burden == 18 && A.mercury_stage == 2 && A.mercury_cause == "cinnabar dust" && A.mercury_told, "mercury poisoning arrives")
 	travel_condition_check(A && A.hygiene == 77 && A.circumcised, "hygiene and the body arrive")
@@ -95,6 +112,14 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(A && round(A.sea_legs) == 64 && A.scurvy == 4000, "sea legs and scurvy arrive")
 	travel_condition_check(A && A.calories == 12345 && A.malnourishment == 31, "the calorie store and malnourishment arrive")
 	travel_condition_check(A && A.diet_reserves["carbohydrate"] == 90 && A.diet_reserves["protein"] == 0 && A.diet_reserves["fat"] == 55 && A.diet_reserves["vitamins"] == 120, "the four diet reserves arrive, an empty one too")
+	for (var/kind in list("malaria", "worms", "zombie"))
+		H.persistence_owner_ckey = "conditiontest"
+		H.disease_type = kind
+		H.disease_immunity = list()
+		H.disease_resist_checked = kind
+		var/list/traveller = region_travel_decode(H.region_travel_payload(list()))
+		var/mob/living/human/arrival = traveller ? region_travel_build(traveller, T) : null
+		travel_condition_check(arrival && arrival.disease && arrival.disease_type == kind && arrival.disease_progression == 42, "[kind] arrives with its progression")
 	var/list/bad = json_decode(payload)
 	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean", "sea" = list("legs" = 500, "scurvy" = -3),
 		"food" = list("calories" = 999999, "malnourishment" = -5, "reserves" = list("protein" = 900, "mana" = 50)))

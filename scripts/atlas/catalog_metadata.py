@@ -202,10 +202,20 @@ def add_plastics(files, add, records):
     lab = 'code/modules/reagents/laboratory.dm'
     pellets = '/obj/item/stack/polymer_pellets'
     bulk = 'volume -= 5'
-    bench = 'collector.reagents.remove_reagent(pellet_feed, 4, TRUE)'
+    lab_source = files[lab]
+    table = lab_source.partition('/obj/structure/reaction_bench/proc/laboratory_product_recipes()')[2].partition('\n/')[0]
+    finish = lab_source.partition('/obj/structure/reaction_bench/proc/finish_laboratory_product(product)')[2].partition('\n/')[0]
+    pellet_payment = (
+        'var/is_pellets = product == "polyethylene_pellets" || product == "polypropylene_pellets"\n'
+        '\tfor(var/id in inputs)\n'
+        '\t\tvar/removed = holder.remove_reagent(id, inputs[id], is_pellets)\n'
+        '\t\tif(is_pellets && !removed)\n\t\t\treturn FALSE'
+    )
     start = files[bakelizer].index('/obj/structure/bakelizer/proc/bakelizer_refine_batch()')
     batch = files[bakelizer][start:].split('/obj/structure/bakelizer/proc/queue_refine(', 1)[0]
-    if bulk not in batch or 'polymer_pellets += 1' not in files[settings] or bench not in files[lab]:
+    if (bulk not in batch or 'polymer_pellets += 1' not in files[settings]
+            or pellet_payment not in finish or 'var/list/inputs = recipe[3]' not in finish
+            or 'var/path = recipe[2]\n\tif(ispath(path, /obj/item/stack))\n\t\tnew path(loc, 1)' not in finish):
         raise ValueError('Industrial plastics source contract changed; review pellet costs and yields')
     add('Bakelizer: polymerize petroleum into thermoplastic pellets', 'Processor',
         [('petroleum', 5)], [(pellets, 1)], bakelizer,
@@ -214,9 +224,13 @@ def add_plastics(files, add, records):
     records[-1].update(processor='industrial_plastics', processor_name='Bakelizer',
                       station='/obj/structure/bakelizer')
     for reagent in ('polyethylene', 'polypropylene'):
+        row = re.search(rf'^\t+"{reagent}_pellets" = list\("[^"\n]+", {pellets}, list\("{reagent}" = 4\)\),?$',
+                        table, re.M)
+        if not row:
+            raise ValueError(f'Industrial plastics source contract changed; review {reagent} pellet recipe')
         add(f'Reaction bench: granulate {reagent}', 'Processor',
             [(reagent, 4)], [(pellets, 1)], lab,
-            files[lab].split(bench, 1)[0].count('\n') + 1,
+            lab_source[:lab_source.index(row[0])].count('\n') + 1,
             'In a secured bench beaker; learn Industrial Plastics (WW2). Only the selected purified polymer is spent.')
         records[-1].update(processor='industrial_plastics', processor_name='Laboratory reaction bench',
                           station='/obj/structure/reaction_bench')

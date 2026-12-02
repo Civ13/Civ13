@@ -41,6 +41,8 @@ static class BotCommandTests {
 
         const string Running = "{\"ok\":true,\"running\":true,\"stop_pending\":false,\"stdout_log\":\"D:/s/stdout.log\"}";
         const string Stopped = "{\"ok\":true,\"running\":false,\"stop_pending\":false}";
+        const string Stopping = "{\"ok\":true,\"running\":true,\"stop_pending\":true}";
+        const string StaleStop = "{\"ok\":true,\"running\":false,\"stop_pending\":true}";
         Require(LocalHosting.LimitOf(detach) == BotCommand.DetachLimit, "a WMI create gets a short limit");
         async Task<(int Exit, List<string> Calls, string Output)> Script(string action, params (int, string)[] answers) =>
             await ScriptWith(action, null, answers);
@@ -62,6 +64,12 @@ static class BotCommandTests {
         Require(r.Exit == 0 && r.Calls.SequenceEqual(["status", "detach", "status", "status"]) && r.Output.Contains("started"), "start: " + r.Output);
         r = await Script("start", (0, Running));
         Require(r.Exit == 0 && r.Calls.SequenceEqual(["status"]) && r.Output.Contains("already running"), "start while running: " + r.Output);
+        r = await Script("start", (0, Stopping));
+        Require(r.Exit == 1 && r.Calls.SequenceEqual(["status"]) && r.Output.Contains("is stopping"), "start while stopping: " + r.Output);
+        r = await Script("start", (0, StaleStop));
+        Require(r.Exit == 1 && r.Calls.SequenceEqual(["status"]) && r.Output.Contains("Clear old stop request"), "start with an old stop request: " + r.Output);
+        r = await Script("start", (0, Stopped), (0, "CREATED 42"), (0, Stopping));
+        Require(r.Exit == 1 && r.Calls.SequenceEqual(["status", "detach", "status"]) && r.Output.Contains("is stopping"), "stop requested during start: " + r.Output);
         r = await Script("start", (0, Stopped), (1, "Portable control failed: Win32_Process.Create returned 9"));
         Require(r.Exit == 1 && r.Output.Contains("returned 9"), "failed create: " + r.Output);
         // WMI hung or broken (2026-11-19): the supervisor is started directly instead of not at all.

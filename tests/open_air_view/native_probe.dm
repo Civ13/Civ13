@@ -300,6 +300,16 @@ var/list/open_air_probe_work_log = list()
 	open_air_probe_check(!A.start_looking_up() && !A.looking_up_at, "no_client_no_look")
 	A.stop_looking_up(TRUE)
 	open_air_probe_check(!A.looking_up_at && !A.look_up_label, "stop_is_safe")
+	// A body relocated by either movement entry point drops stale preview state
+	// before the call returns, even when its client has already disconnected.
+	A.looking_up_at = locate(2, 2, 2)
+	A.look_up_label = new
+	A.persistence_set_loc(locate(8, 8, 2))
+	open_air_probe_check(A.z == 2 && !A.looking_up_at && !A.look_up_label, "raw_floor_change_ends_look_up")
+	A.looking_up_at = locate(8, 8, 3)
+	A.look_up_label = new
+	A.forceMove(locate(2, 2, 1))
+	open_air_probe_check(A.z == 1 && !A.looking_up_at && !A.look_up_label, "force_move_ends_look_up")
 
 /proc/open_air_probe_check(ok, label)
 	open_air_probe_log += label

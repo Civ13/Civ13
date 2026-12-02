@@ -35,6 +35,29 @@
 	L.idle_vision_range = 7
 	L.aggro_vision_range = 7
 
+	// A hunter loses sight for one AI tick and the prey returns before the next.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.aggro_vision_range = 3
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	L.AttackTarget()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.chase_cooling_down(H), "Losing sight should end the attack without imposing a chase cooldown")
+	H.forceMove(locate(5, 4, 1))
+	L.turns_since_move = 0
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_ATTACK && L.target_mob == H, "Hunter stayed idle when its quarry returned to view")
+	// The same returning person is no longer eligible once the lion is fed
+	// and they stay beyond its encroachment range.
+	H.forceMove(locate(1, 4, 1))
+	L.AttackTarget()
+	L.simplehunger = 1000
+	H.forceMove(locate(2, 4, 1))
+	L.turns_since_move = 0
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.target_mob, "Hunter reacquired a person it would no longer hunt")
+	L.aggro_vision_range = 7
+
 	// Fed and not crowded: the person is ignored.
 	predator_reset(L, H, 6, 1)
 	combat_assert(!L.predator_will_hunt(H) && !L.FindTarget(), "Fed predator hunted a distant person")

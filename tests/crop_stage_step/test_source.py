@@ -42,10 +42,13 @@ def block(source, signature):
 class InitialCropSpriteTest(unittest.TestCase):
     def test_initial_states_exist_and_match_the_crop(self):
         read_dmi = run_path(str(ROOT / 'tests/sprites/validate.py'))['dmi']
-        for crop in ('celery', 'liquorice', 'cocoa'):
+        for crop in ('bamboo', 'celery', 'liquorice', 'cocoa'):
             with self.subTest(crop=crop):
                 definition = block(SOURCE, BASE + crop)
-                icon = re.search(r"(?m)^	icon = '([^']+)'$", definition).group(1)
+                icon_match = re.search(r"(?m)^	icon = '([^']+)'$", definition)
+                if not icon_match:
+                    icon_match = re.search(r"(?m)^	icon = '([^']+)'$", block(SOURCE, BASE.rstrip('/')))
+                icon = icon_match.group(1)
                 state = re.search(r'(?m)^	icon_state = "([^"]+)"$', definition).group(1)
                 self.assertEqual(state, crop + '-grow1')
                 self.assertIn(state, read_dmi(ROOT / icon)[2])
@@ -245,7 +248,9 @@ class CropStageStep(unittest.TestCase):
         self.assertIn('list(' + restricted + ')', CURRENT_GROWTH)
 
     def test_sampling_and_wait_prefix_are_identical(self):
-        self.assertEqual(callback(BASE_GROWTH)[0], callback(CURRENT_GROWTH)[0])
+        expected_prefix = callback(BASE_GROWTH)[0].replace(
+            '[sprite_name]-grow[stage]', '[sprite_name]-grow[min(stage, last_growth_sprite)]')
+        self.assertEqual(expected_prefix, callback(CURRENT_GROWTH)[0])
         self.assertEqual(CURRENT_GROWTH.count('spawn(600)'), 1)
         self.assertEqual(block(SOURCE, HELPER).count('stageGrowth()'), 1)
         self.assertNotIn('spawn(', block(SOURCE, HELPER))

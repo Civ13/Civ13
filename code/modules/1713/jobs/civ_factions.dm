@@ -189,7 +189,7 @@
 	/obj/item/clothing/head/powdered_wig = slot_head,
 	/obj/item/weapon/storage/firstaid/surgery = slot_l_hand,
 	/obj/item/weapon/doctor_handbook = slot_l_store,
-	/obj/item/stack/money/real = slot_l_store)
+	/obj/item/stack/money/real = slot_r_store)
 /datum/job/british/civilian/medic/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 	give_random_name(H)
@@ -905,7 +905,7 @@
 	/obj/item/clothing/head/powdered_wig = slot_head,
 	/obj/item/weapon/storage/firstaid/surgery = slot_l_hand,
 	/obj/item/weapon/doctor_handbook = slot_l_store,
-	/obj/item/stack/money/real = slot_l_store)
+	/obj/item/stack/money/real = slot_r_store)
 /datum/job/spanish/civilian/medic/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 	give_random_name(H)
@@ -1620,7 +1620,7 @@
 	/obj/item/clothing/head/powdered_wig = slot_head,
 	/obj/item/weapon/storage/firstaid/surgery = slot_l_hand,
 	/obj/item/weapon/doctor_handbook = slot_l_store,
-	/obj/item/stack/money/real = slot_l_store)
+	/obj/item/stack/money/real = slot_r_store)
 /datum/job/portuguese/civilian/medic/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 	give_random_name(H)
@@ -2337,7 +2337,7 @@
 	/obj/item/clothing/head/powdered_wig = slot_head,
 	/obj/item/weapon/storage/firstaid/surgery = slot_l_hand,
 	/obj/item/weapon/doctor_handbook = slot_l_store,
-	/obj/item/stack/money/real = slot_l_store)
+	/obj/item/stack/money/real = slot_r_store)
 /datum/job/french/civilian/medic/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 	give_random_name(H)

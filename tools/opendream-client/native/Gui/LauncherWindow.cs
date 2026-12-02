@@ -944,7 +944,7 @@ internal sealed partial class LauncherWindow : Form {
         if (host == null || hostBoard == null || hostCheckedAt == default) return;
         var cards = new List<RegionCard>();
         bool? coordinator = null;
-        int? serverBehind = serverCheck is { Ok: true } check ? check.Behind : null;
+        int? serverBehind = serverCheck is { Ok: true, IsIncomplete: false } check ? check.Behind : null;
         if (host.Control is { Group: not null }) {
             if (!controlInGroup && HostBoard.Server(host.World, serverStatusOutput, null) is { } own) cards.Add(own);
             cards.AddRange(HostBoard.Regions(groupStatusOutput, regionsBehind, mainlandRegion));
