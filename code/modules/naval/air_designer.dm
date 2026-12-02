@@ -39,8 +39,9 @@
 //             ... each as "aird_<name>.png" (air_designer_sprites())
 //   HELP      the part book: key -> list(what, use, how)
 // The window sends ?src=REF;air=preview|save|export|import;code=<C13AIR code>;name=<name>
-// and the server answers with airStats(summary html), airChecks(json of
-// the report's data()) and airStatus(text).
+// and the server answers with airStats(summary html), airFigures(json of the
+// sheet's figures(): rows of label, value and hint, air_figures.dm),
+// airChecks(json of the report's data()) and airStatus(text).
 // ============================================================
 
 #define AIR_DESIGNER_WINDOW "air_designer"
@@ -118,7 +119,7 @@
 	var/list/sprites = air_designer_sprites()
 	for (var/key in sprites)
 		H << browse_rsc(sprites[key], "aird_[key].png")
-	show_browse(H, air_designer_html(A, D), "window=[AIR_DESIGNER_WINDOW];size=1080x690")
+	show_browse(H, air_designer_html(A, D), "window=[AIR_DESIGNER_WINDOW];size=1080x760")
 	onclose(H, AIR_DESIGNER_WINDOW, A)
 	air_designer_stats(H, D)
 	qdel(D)
@@ -192,6 +193,7 @@
 /// Sends the summary and design check results for draught D to the airship designer window of user.
 /proc/air_designer_stats(mob/user, datum/air_draught/D)
 	user << output(list2params(list(D.summary_text())), "[AIR_DESIGNER_WINDOW].browser:airStats")
+	user << output(list2params(list(json_encode(D.figures()))), "[AIR_DESIGNER_WINDOW].browser:airFigures")
 	var/datum/design_report/R = D.check_design()
 	user << output(list2params(list(json_encode(R.data()))), "[AIR_DESIGNER_WINDOW].browser:airChecks")
 	qdel(R)
@@ -293,6 +295,12 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 .bar i.warn{background:#c9a52e}
 .bar i.bad{background:#c77a39}
 .bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#e9dfc8}
+#perf{margin-top:7px;border-top:1px solid #54432f;padding-top:4px}
+.pf{display:flex;align-items:baseline;line-height:1.4;cursor:help}
+.pf i{flex:0 0 88px;font-style:normal;color:#bfae96;font-size:11px}
+.pf b{flex:1 1 auto;min-width:0;font-weight:normal;color:#e9dfc8}
+.pf b em{font-style:normal;font-weight:bold;color:#ffd985}
+.pf:hover i{color:#ffd985}
 #st{flex:1 1 auto;min-width:0;color:#ffd985;margin-left:9px;font-size:11px;line-height:1.25}
 
 /* Palette */
@@ -355,6 +363,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
 <div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
 <div class='hint' style='margin-top:7px'>Click or drag over tiles to draw with the picked tool. Right-click takes a tile's part off, then its gas cell, then its deck. The small box in a tile's corner is the gas cell hung over it.</div>
+<div id='perf'></div>
 </div>
 
 <div id='info'>
@@ -487,6 +496,13 @@ o+='<div><span class="hint">Cost</span> &nbsp;<b>'+(k[1]||'nothing')+'</b></div>
 p=Math.round(engine()[5]*CC/1000)*n.engines;
 o+='<div><span class="hint">Engines</span> &nbsp;'+(n.engines?n.engines+' x '+k[2]+', '+several(n.tanks,'tank')+' &middot; push '+p+' <span class="hint">(half ahead '+n.deck+', full '+(n.deck*2)+')</span>':'none: slow ahead only')+'</div>';
 $('stats').innerHTML=o;$('figk').innerHTML=d?several(+d[1],'tile')+' of deck, '+DECK_MAX+' at most':'';}
+
+// What she will do on full tanks: rows of [label, value, hint], numbers lit.
+function airFigures(s){var A=null,h='',i,v;try{A=JSON.parse(s);}catch(e){A=null;}
+if(!A){s=(s+'').replace(/\+/g,' ');try{s=decodeURIComponent(s);}catch(e2){}try{A=JSON.parse(s);}catch(e3){A=null;}}
+if(!A||!A.length){$('perf').innerHTML='';return;}
+for(i=0;i<A.length;i++){v=esc(A[i][1]);h+='<div class="pf" title="'+esc(A[i][2]||'')+'"><i>'+esc(A[i][0])+'</i><b>'+v.replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
+$('perf').innerHTML=h;fit();}
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}
