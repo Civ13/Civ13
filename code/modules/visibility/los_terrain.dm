@@ -309,8 +309,9 @@ var/global/los_eye_offsets_paused = FALSE
 		var/low_j = max(0, hj - 1)
 		var/high_j = min(side - 1, hj + 1)
 		for (var/di in max(0, hi - 1) to min(side - 1, hi + 1))
-			for (var/dj in low_j to high_j)
-				if (hidden_flag[di * side + dj + 1])
+			var/row_start = di * side + 1
+			for (var/slot in row_start + low_j to row_start + high_j)
+				if (hidden_flag[slot])
 					count++
 		// The count includes the cell itself.
 		if (count - 1 <= LOS_SPECKLE_NEIGHBOURS)
