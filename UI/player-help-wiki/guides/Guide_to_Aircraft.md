@@ -102,7 +102,7 @@ A **radar station** is a lattice mast with a turning array and an operator's cab
 
 ## Designing your own plane
 
-Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw a plane on the sheet**. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The **Checks** list says what would keep it on the ground. The [crafting guide](Guide_to_Crafting.md#drawing-a-vehicle-sheet) covers the window itself.
+Hold a blank **design sheet** and a pen or pencil, use the sheet and choose **Draw a plane on the sheet**. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The **Checks** list says what would keep it on the ground. The **Figures** panel shows, for a full tank, how much fuel the plane burns a minute, how long it stays up in low flight and at cruise, its takeoff roll on a runway and on open ground, its flying speeds and its range, and they change as you swap the engine or the tank. The flight time is the same figure you are told at liftoff. The [crafting guide](Guide_to_Crafting.md#drawing-a-vehicle-sheet) covers the window itself.
 
 A single-engine airframe is **3 wide** and **3 to 6 long**. A twin-engine airframe is **5 wide** and **4 to 6 long**: every row past the fourth is one more cabin row behind the wings, so a 5 by 6 design has the airliner's body. Under **Start from**, the **twin transport** is a ready-made 5 by 5 twin with a pilot and four seats.
 
@@ -153,7 +153,7 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Stalling:** a plane that flies slower than **second gear** for 3 seconds, or whose engine stops, stalls and crash-lands on the nearest clear ground below. You get one warning to throttle up first.
 - **Map edge:** where another land or an ocean lies beyond, the plane flies on over the edge (see [Flying to another continent](#flying-to-another-continent)). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
-- **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit, so a full small tank lasts about a minute and a half of low flight. As you lift off you are told how many seconds of flight the tank holds, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
+- **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit, so a full small tank lasts about a minute and a half of low flight. The vehicle designer shows the flight time of a plane you draw before you build it. As you lift off you are told how many seconds of flight the tank holds, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
 
 ## Flying to another continent
 
@@ -162,6 +162,8 @@ Every land can be reached by air: Gaia, North and South America, Europe, Africa,
 1. Head for the land you want and keep flying, in the air, off the edge of the map.
 2. The plane flies on by itself to whatever lies that way. A land that shares the edge is a short hop. Oceans are crossed straight over on the same heading, to the land on the far side, or to Gaia or Greenland if your line passes over the island.
 3. The whole flight's fuel is taken from the tank as you set off: about 20 seconds of cruise fuel for a hop, and more for each stretch of ocean, so fill the tank before a long flight. With too little fuel, or with nothing to land on that way (north over the Arctic, or round the Southern Ocean), the plane stops at the edge and stalls unless you turn back.
+
+**Sending word ahead.** A land that nobody is playing in sleeps, and it wakes when a plane comes within 30 tiles of its edge. To have it ready sooner, use **Tune ILS** on the control column and choose **Send word ahead**, on the ground or in the air, then pick the land over one of the edges. You are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
 
 Everyone aboard flies with you, with what they carry and what is stowed in the hold. Animals cannot make the flight, and a plane too big for a hangar, or with something loose aboard, is refused. You arrive in the air near the edge of the other land, flying inward from it in the same gear, with the controls in your hands. Your character lives in the land you fly to from then on; fly back to return.
 
