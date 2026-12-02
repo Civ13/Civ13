@@ -1,5 +1,12 @@
 # Production food progression probe
 
+Use `python3 tests/ecology_spawning/run_linux.py . tests/food_progression/oven_brine.dm 180`
+to check ordinary pot loading and stove boiling on the pinned BYOND engine.
+The isolated probe checks salt conservation below, at, and above a pile's
+capacity, including an overflow small enough for normal reagent pruning. Thin
+brine and concentrated brine produce usable salt piles. Plain water and dry
+salt retain their existing behavior.
+
 `run.py --probe barrels` covers the portable barrel's specialized ingredient
 handler: actual paid ore units and exact capacity, subtype/final-hand cleanup,
 actor/lid/stock/save guards, whole/depleted/trace manure, partial/zero-transfer
