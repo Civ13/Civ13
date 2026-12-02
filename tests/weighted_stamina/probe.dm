@@ -171,16 +171,21 @@ var/effort_runtime = FALSE
 	before = carrier.stamina_reserve_left()
 	effort_check(abs(carrier.movement_check_intent_mult() - 1 / 1.2) < 0.001 && carrier.stamina_reserve_left() == before, "Check Movement previews paid running without drawing on reserve")
 	G.stop_fireman_carry()
-	H.m_intent = "run"
-	H.set_stamina_weight("Movement", "Push")
-	H.stats["stamina"][1] = 0
-	H.stamina_reserve_spent = 8
+	// A fresh runner on an empty strip has no lingering knockdown, grab or combat target.
+	var/mob/living/human/runner = new(locate(5, 5, 1))
 	var/datum/agent_identity/identity = new
-	var/start_turf = get_turf(H)
-	var/list/step_result = agent_control.agent_walk_step(identity, C, NORTH, TRUE)
-	effort_check(step_result["moved"] && get_turf(H) != start_turf && H.stamina_reserve_spent == 9.5 && H.m_intent == "run", "a normal agent running step spends shared reserve and can continue")
-	agent_control.agent_walk_step(identity, C, NORTH, TRUE)
-	effort_check(H.stamina_reserve_spent == 11 && H.m_intent == "walk", "the runner slows once the shared reserve cannot fund another step")
+	var/datum/agent_character/running_character = new
+	running_character.body = runner
+	agent_characters[runner] = running_character
+	runner.m_intent = "run"
+	runner.set_stamina_weight("Movement", "Push")
+	runner.stats["stamina"][1] = 0
+	runner.stamina_reserve_spent = 8
+	var/list/step_result = agent_control.agent_walk_step(identity, running_character, NORTH, TRUE)
+	effort_check(step_result["moved"] && runner.y == 6 && runner.stamina_reserve_spent == 9.5 && runner.m_intent == "run", "a normal agent running step spends shared reserve and can continue (y=[runner.y], debt=[runner.stamina_reserve_spent], [runner.m_intent])")
+	step_result = agent_control.agent_walk_step(identity, running_character, NORTH, TRUE)
+	effort_check(step_result["moved"] && runner.y == 7 && runner.stamina_reserve_spent == 11 && runner.m_intent == "walk", "the runner slows once the shared reserve cannot fund another step (y=[runner.y], debt=[runner.stamina_reserve_spent], [runner.m_intent])")
+	agent_characters -= runner
 	var/obj/screen/needs/hud = new
 	hud.parentmob = H
 	H.stamina_reserve_spent = 0
