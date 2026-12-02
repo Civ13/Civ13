@@ -73,6 +73,29 @@ class NativeProbeExitTest(unittest.TestCase):
                     self.assertEqual(result["failure"], expected_failure)
                     self.assertEqual(json.loads((run / "result.json").read_text()), receipt)
 
+    def test_invalid_receipt_preserves_raw_evidence_and_daemon_status(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            for raw, status in ((b"{", 0), (bytes([0xff]), 23)):
+                with self.subTest(raw=raw, status=status):
+                    run = root / f"exit-{status}"
+                    run.mkdir()
+                    receipt = run / "result.json"
+                    receipt.write_bytes(raw)
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch:
+                        launch.return_value.poll.return_value = status
+                        launch.return_value.returncode = status
+                        result = native_probe.run_seed(root, dmb, rsc, run, 2, 10)
+                    self.assertFalse(result["passed"])
+                    self.assertEqual(result["seed"], 2)
+                    self.assertEqual(result["daemon_exit"], status)
+                    self.assertIn("Invalid JSON in result.json for seed 2", result["failure"])
+                    self.assertEqual(receipt.read_bytes(), raw)
+
     def test_checker_rejects_archived_pass_after_failed_exit(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
