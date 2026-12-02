@@ -464,6 +464,7 @@ class BicycleWiring(unittest.TestCase):
             self.assertIn(guard, before)
             self.assertIn(guard, after)
         self.assertIn('if (!buckle_mob(user))', after)
+        self.assertIn('if (!user.put_in_active_hand(dwheel) && !user.put_in_inactive_hand(dwheel))', after)
 
     def test_recipe_and_research_and_include(self):
         self.assertIn('code\\game\\objects\\structures\\bicycle.dm', (ROOT / 'civ13.dme').read_text())

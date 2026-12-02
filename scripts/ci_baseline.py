@@ -471,6 +471,9 @@ SUITES = {
         'paths': ('tests/septim_appearance/', 'code/game/objects/items/stacks/money.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
     # Offline fixture composition only; this suite does not launch BYOND.
+    'perf_probe_deadline': {'files': ('tests/perf_probes/test_daemon_deadline.py',),
+        'paths': ('tests/perf_probes/test_daemon_deadline.py',),
+        'shared_paths': ('tests/perf_probes/native_probe.py',)},
     'fixture_source_projection': {'files': ('tests/fixture_source_projection/test_projection.py',),
         'paths': ('tests/fixture_source_projection/', 'scripts/fixture_source_projection.py',
                   'tests/processing_list_removal/', 'scripts/processing_list_projection.py') +
@@ -530,9 +533,10 @@ SUITES = {
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
             'vending_load'))},
-    'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',),
+    'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
+                                          'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
-        'shared_paths': ('scripts/fixture_global_initialization.py',) + tuple(f'tests/{name}/run.py' for name in (
+        'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
             'vending_load'))},
@@ -2908,6 +2912,8 @@ SUITES = {
         'tests/ping_scheduler/', 'code/processes/ping_track.dm', 'code/processes/_process.dm')},
     'year': {'files': ('tests/persistence_year/test_floor.py',), 'paths': (
         'tests/persistence_year/', 'tests/world_save/', 'code/modules/persistence/', 'code/setup.dm')},
+    'perf_probe_exit': {'files': ('tests/perf_probes/test_daemon_exit.py',), 'paths': (
+        'tests/perf_probes/test_daemon_exit.py', 'tests/perf_probes/native_probe.py')},
     'evidence': {'files': ('tests/test_game_evidence.py',), 'paths': (
         'tests/test_game_evidence.py', 'scripts/check-game-evidence.py')},
     'perf_probe_receipt': {'files': ('tests/perf_probes/test_truncated_receipt.py',),

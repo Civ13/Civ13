@@ -19,3 +19,9 @@ Offline source checks, run by the `character_slots` suite in `scripts/ci_baselin
 
 The owner key helpers, buying, the hour wait and kin names run on the pinned engine in the accolades probe
 (`tests/accolades/README.md`).
+
+The isolated travel probe checks all four slots at the account length boundaries through the production character decoder. Run it with the pinned BYOND on PATH.
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/character_slots/travel_probe.dm 300
+```

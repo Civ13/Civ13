@@ -38,6 +38,28 @@ def contracts(s,h,p):
 
 OLD_BOAT_WIND = '\t\tswitch(map.windspeedvar)\n\t\t\tif (0)\n\t\t\t\ttimer = 40\n\t\t\tif (1)\n\t\t\t\ttimer = 15\n\t\t\tif (2)\n\t\t\t\ttimer = 11\n\t\t\tif (3)\n\t\t\t\ttimer = 7\n\t\t\tif (4)\n\t\t\t\ttimer = 4\n\t\tswitch(map.winddirection)\n\t\t\tif ("North")\n\t\t\t\tif (dir == SOUTH)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == WEST || dir == EAST)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == NORTH)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("South")\n\t\t\t\tif (dir == NORTH)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == WEST || dir == EAST)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == SOUTH)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("East")\n\t\t\t\tif (dir == WEST)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == NORTH || dir == SOUTH)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == EAST)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("West")\n\t\t\t\tif (dir == EAST)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == NORTH || dir == SOUTH)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == WEST)\n\t\t\t\t\ttimer /= 0.1\n'
 
+OLD_BOAT_SAIL_LOOP = (
+    '/obj/structure/vehicle/boat/check_sails()\n'
+    '\tvar/timer = 15\n'
+    '\tif (!sails || !sails_on)\n'
+    '\t\treturn\n'
+    '\tif (!istype(get_turf(get_step(src,dir)), /turf/floor/beach/water) && !istype(get_turf(get_step(src,dir)), /turf/floor/trench/flooded))\n'
+    '\t\tvisible_message("<span class=\'notice\'>\\The [src] crashes into \\the [get_turf(get_step(src,dir))]!</span>")\n'
+    '\t\tsails_on = FALSE\n'
+    '\t\treturn\n'
+    '\tif (sails && sails_on)\n'
+    + OLD_BOAT_WIND
+    + '\tspawn(timer)\n'
+    '\t\tfor (var/mob/living/ML in ontop)\n'
+    '\t\t\tML.forceMove(get_step(src, dir))\n'
+    '\t\tfor (var/obj/O in ontop_o)\n'
+    '\t\t\tO.forceMove(get_step(src, dir))\n'
+    '\t\tforceMove(get_step(src, dir))\n'
+    '\t\tupdatepassdir()\n'
+    '\t\tupdate_icon()\n'
+    '\t\tcheck_sails()\n'
+)
+
 
 class Sources(unittest.TestCase):
     @classmethod
@@ -128,10 +150,10 @@ class Sources(unittest.TestCase):
         s=s.replace('\t\tvar/interval = null\n','').replace('\t\t\tinterval = vehicle_m_delay + 1\n','')
         s=s.replace('do_move(driver.dir, interval)','do_move(driver.dir)')
         s=s.replace('spawn(vehicle_m_delay + 1)','spawn(vehicle_m_delay+1)')
-        # Sailing boats take their step from points_of_sail.dm (vehicle review item 11).
-        sail='\t\t// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).\n\t\ttimer = sail_step_time(src, dir)\n'
-        self.assertEqual(s.count(sail),1)
-        s=s.replace(sail,OLD_BOAT_WIND)
+        # Project the reviewed sail timer and wind changes back to the frozen loop.
+        sail_start = s.index('/obj/structure/vehicle/boat/check_sails()')
+        sail_end = s.index('/obj/structure/vehicle/boat/updatepassdir()', sail_start)
+        s = s[:sail_start] + OLD_BOAT_SAIL_LOOP + s[sail_end:]
         s=re.sub(r'(?m)^\t+M\.settle_on_tile\(\)\n','',s)
         own='\t\t// A rider\'s body can reach into the tile ahead; never hit our own.\n\t\tif (L == driver || (L in ontop))\n\t\t\tcontinue\n'
         self.assertEqual(s.count(own),1)

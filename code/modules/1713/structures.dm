@@ -1462,6 +1462,24 @@
 	qdel(W)
 	return TRUE
 
+/// Finishes an open doorway and refreshes lighting after the wall's opacity changes.
+/obj/structure/wallframe/proc/finish_doorway(obj/covers/wood_wall/doorway, doorway_icon, doorway_name, doorway_desc)
+	doorway.icon_state = doorway_icon
+	doorway.name = doorway_name
+	doorway.desc = doorway_desc
+	doorway.density = FALSE
+	doorway.opacity = FALSE
+	var/turf/site = doorway.loc
+	if (istype(site))
+		site.recalc_atom_opacity()
+		site.reconsider_lights()
+		if (!site.has_opaque_atom)
+			// Sources excluded by an opaque tile may still reach its neighbors.
+			for (var/turf/adjacent in orange(1, site))
+				adjacent.reconsider_lights()
+	los_invalidate(doorway, TRUE)
+	qdel(src)
+
 /obj/structure/wallframe/attackby(obj/item/W as obj, var/mob/living/human/H)
 	if(istype(W, /obj/item/stack/material/clay))
 		var/input
@@ -1523,13 +1541,8 @@
 		else if(input == "Bamboo Doorway - 2")
 			if(W.amount >= 2)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 2))
-					var/obj/covers/wood_wall/bamboo/S = new /obj/covers/wood_wall/bamboo(loc)
-					S.icon_state = "bamboo-door"
-					S.name = "bamboo doorway"
-					S.desc = "A doorway made from bamboo."
-					S.density = FALSE
-					S.opacity = FALSE
-					qdel(src)
+					var/obj/covers/wood_wall/bamboo/doorway = new /obj/covers/wood_wall/bamboo(loc)
+					finish_doorway(doorway, "bamboo-door", "bamboo doorway", "A doorway made from bamboo.")
 		else if(input == "Bamboo Window - 2")
 			if(W.amount >= 2)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 2))
@@ -1580,13 +1593,8 @@
 		else if(input == "Oriental Doorway - 6")
 			if(W.amount >= 6)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 6))
-					var/obj/covers/wood_wall/oriental/S = new /obj/covers/wood_wall/oriental(loc)
-					S.icon_state = "oriental-door"
-					S.name = "oriental doorway"
-					S.desc = "A east-oriental style doorway."
-					S.density = FALSE
-					S.opacity = FALSE
-					qdel(src)
+					var/obj/covers/wood_wall/oriental/doorway = new /obj/covers/wood_wall/oriental(loc)
+					finish_doorway(doorway, "oriental-door", "oriental doorway", "A east-oriental style doorway.")
 		else if(input == "Oriental Two Panelled Wall (|) - 6")
 			if(W.amount >= 6)
 				if (do_after(H, 42, src) && pay_for_build(W, H, 6))
@@ -1650,13 +1658,8 @@
 		else if(input == "Bamboo Doorway - 2")
 			if(W.amount >= 2)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 2))
-					var/obj/covers/wood_wall/bamboo/S = new /obj/covers/wood_wall/bamboo(loc)
-					S.icon_state = "bamboo-door"
-					S.name = "bamboo doorway"
-					S.desc = "A doorway made from bamboo."
-					S.density = FALSE
-					S.opacity = FALSE
-					qdel(src)
+					var/obj/covers/wood_wall/bamboo/doorway = new /obj/covers/wood_wall/bamboo(loc)
+					finish_doorway(doorway, "bamboo-door", "bamboo doorway", "A doorway made from bamboo.")
 		else if(input == "Bamboo Window - 2")
 			if(W.amount >= 2)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 2))

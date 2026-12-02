@@ -667,6 +667,9 @@
 		if (barrel[1].reagents.total_volume >= barrel[1].reagents.maximum_volume)
 			visible_message("The refinery stops working. The [barrel[1]] is full.")
 			active = FALSE
+			powered = FALSE
+			if (powersource)
+				powersource.update_power(-powerneeded, 1, src)
 			update_icon()
 			return
 		update_icon()

@@ -29,6 +29,7 @@ var/global/datum/map_fixture/map = new
     var/readyStageMin = 7
     var/readyStageMax = 10
     var/vstatic = FALSE
+    var/last_growth_sprite = 6
     var/sprite_plant
     var/plant = "tomato"
     var/list/biomes = list("temperate")

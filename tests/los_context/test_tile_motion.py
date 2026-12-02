@@ -45,6 +45,7 @@ class TileMotion(unittest.TestCase):
         context=N(body=actor,owner=owner,retired=False,movement_turf=tile,movement_bucket='0,0',viewport_radii=lambda:P.DMList([7,7]))
         actor.client=owner;owner.los_context=context
         actor.reconcile_laddervision=lambda:None
+        actor.looking_up_at=None
         geometry=P.projected_geometry()
         blocked=P.project(CORE,'/proc/los_target_blocked(',geometry)
         clients=[owner];contexts=Contexts([context])
@@ -68,6 +69,51 @@ class TileMotion(unittest.TestCase):
             env['los_invalidate']=A.project(source,'/proc/los_invalidate',
                 'changed, possible_opacity=False, viewer_refresh=False',env)
         return N(actor=actor,owner=owner,context=context,clients=clients,before=before,after=after,events=events,invalidate=env['los_invalidate'])
+
+    def test_look_up_hands_camera_to_destination_before_los(self):
+        source = (ROOT / 'code/modules/multiz/look_up.dm').read_text()
+        def bind(name, args, env):
+            body = A.extract(source, '/mob/living/human/proc/' + name)
+            body = re.sub(r'(?<![\w.])(client|looking_up_at|laddervision|look_up_label|look_up_target|look_up_can_see|stop_looking_up)\b',
+                          r'src.\1', body)
+            return A.project('/action()\n' + body + '\n', '/action', args, env)
+
+        class Screen(list):
+            def __isub__(self, item):
+                self.remove(item)
+                return self
+
+        env = dict(MOB_PERSPECTIVE='mob', EYE_PERSPECTIVE='eye', qdel=lambda label: None,
+                   to_chat=lambda *args: None, SPAN_NOTICE=str)
+        stop = bind('stop_looking_up', 'src,quiet=False', env)
+        vision = bind('look_up_vision', 'src', env)
+        for crossing, replaced in [(False, False), (True, False), (True, True), (False, True)]:
+            with self.subTest(crossing=crossing, replaced=replaced):
+                s = self.scene()
+                h, c = s.actor, s.owner
+                above, replacement, label = Tile(3, z=2), object(), object()
+                h.looking_up_at, h.look_up_label, h.laddervision = above, label, None
+                c.eye, c.perspective, c.screen = above, 'eye', Screen([label])
+                h.look_up_can_see = lambda: True
+                h.look_up_target = lambda: above if h.z == 1 else None
+                h.stop_looking_up = lambda quiet=False: stop(h, quiet)
+                h.look_up_vision = lambda: vision(h)
+                if replaced:
+                    c.eye = replacement
+                if crossing:
+                    h.loc = Tile(3, z=2)
+                    h.z = 2
+                seen = []
+                c.reconcile_geometric_los = lambda: seen.append(c.eye) or True
+                s.after(h, True)
+                expected = replacement if replaced else h if crossing else above
+                self.assertEqual(len(seen), 1)
+                self.assertIs(seen[0], expected)
+                vision(h)
+                self.assertIs(c.eye, expected)
+                self.assertEqual(c.perspective, 'mob' if crossing and not replaced else 'eye')
+                self.assertIs(h.looking_up_at, None if crossing or replaced else above)
+                self.assertEqual(c.screen, [] if crossing or replaced else [label])
 
     def test_off_level_viewport_skip_preserves_invalidation_trace(self):
         guard = '\t\tif(changed != V.body && T.z != V.body.z)\n\t\t\tcontinue\n'
@@ -207,7 +253,7 @@ class TileMotion(unittest.TestCase):
             s=self.scene(source,real_invalidation=True)
             other=s.clients[1];body=other.los_context.body
             vars(body).update(human=True,mob=True,opacity=False,loc=Tile(1),
-                step_x=0,step_y=0,client=other,reconcile_laddervision=lambda:None)
+                step_x=0,step_y=0,client=other,reconcile_laddervision=lambda:None,looking_up_at=None)
             vars(other.los_context).update(retired=False,movement_turf=body.loc,movement_bucket='0,0')
             s.owner.los_dirty=True
             # 1px pulses stay inside one half-tile eye step.

@@ -260,7 +260,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
             self.assertLess(body.index('settle_train_order()'), body.index('parted_rolls(other, motion, way, other_way)'))
         # Rolling state never reaches a save, and the loop runs on a timer.
         self.assertIn('\tvar/tmp/roll_speed = 0', rolling)
-        self.assertIn('addtimer(CALLBACK(src, PROC_REF(roll_loop)), delay)', rolling)
+        self.assertIn('addtimer(CALLBACK(src, PROC_REF(roll_loop)), delay, TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)', rolling)
         self.assertNotIn('spawn(', rolling)
         # A crash counts a rolling train as running, and stops it.
         crashes = (ROOT / 'code/modules/1713/train_crashes.dm').read_text(encoding='utf-8')

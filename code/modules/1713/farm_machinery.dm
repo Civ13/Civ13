@@ -188,7 +188,7 @@
 			continue
 		var/obj/item/stack/farming/seeds/S = seed_for(T)
 		if (!S)
-			break
+			continue
 		S.spawn_plant(T)
 		S.use(1)
 		sown++

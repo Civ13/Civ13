@@ -1205,12 +1205,18 @@ class RegionHost(Host):
                 self.mark_stage_urgent()
             raise Refused('a build is already being staged')
         operation = secrets.token_hex(16)
-        with os.fdopen(descriptor, 'w') as handle:
-            handle.write(operation)
+        try:
+            with os.fdopen(descriptor, 'w') as handle:
+                handle.write(operation)
+            self.write_json(self.stage_file, {'operation': operation, 'phase': 'accepted', 'error': None,
+                                              'updated': int(self.platform.now())})
+        except OSError:
+            # The caller still owns the lock because the worker has yet to be requested.
+            gaia_host.remove_file(self.urgent_marker(), quiet=True)
+            gaia_host.remove_file(self.stage_lock, quiet=True)
+            raise
         if urgent:
             self.mark_stage_urgent()
-        self.write_json(self.stage_file, {'operation': operation, 'phase': 'accepted', 'error': None,
-                                          'updated': int(self.platform.now())})
         self.platform.detach([sys.executable, '-I', '-B', str(self.script), '--config', self.config['_path'],
                               '--worker', 'stage', operation])
         return {'accepted': True, 'action': 'stage', 'operation': operation}
