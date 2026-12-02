@@ -3,8 +3,10 @@
 	if (istype(W,/obj/item/weapon/material/shard) || istype(W,/obj/item/weapon/reagent_containers/food/snacks))
 		var/obj/item/weapon/reagent_containers/food/snacks/csandwich/S = new(get_turf(src))
 		S.attackby(W,user)
+		transfer_reagents_to_spread(S.reagents, S.reagents.total_volume)
 		qdel(src)
-	..()
+		return
+	return ..()
 
 /obj/item/weapon/reagent_containers/food/snacks/csandwich
 	name = "sandwich"
