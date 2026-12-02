@@ -8,7 +8,7 @@
 	maxy = 15
 	maxz = 1
 	turf = /turf/floor/grass
-	area = /area/caribbean/void/caves
+	area = /area/caribbean/forest
 	visibility = 0
 /world/OpenPort(port)
 	if (port == "none")
@@ -81,6 +81,16 @@ var/farm_runtime_error = FALSE
 	farm_check(D.drill(EAST) == 0, "sown tiles are not sown again")
 	D.forceMove(locate(4, 3, 1))
 	farm_check(D.drill(EAST) == 2 && QDELETED(seed), "the drill stops when its box runs out of seed")
+	// A roof covers the center only; turnips can still grow on both sides.
+	farm_field(5, 5, 5, 7)
+	var/turf/covered = locate(5, 6, 1)
+	new /obj/roof(covered)
+	D.forceMove(covered)
+	var/obj/item/stack/farming/seeds/turnip/turnips = new(D, 3)
+	farm_check(turnips.planting_error(covered) && !turnips.planting_error(locate(5, 5, 1)) && !turnips.planting_error(locate(5, 7, 1)), "only the covered center rejects turnips")
+	farm_check(D.drill(EAST) == 2, "one unsuitable plot does not skip the rest of the swath")
+	farm_check(!(locate(/obj/structure/farming/plant) in covered) && farm_count_plants(5, 5, 5, 7) == 2 && turnips.amount == 1, "only the two suitable plots take a seed")
+
 	D.opened = TRUE
 
 	// Reaping machine: reaps ripe crops into its box, never unripe or trees.
