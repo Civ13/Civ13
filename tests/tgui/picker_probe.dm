@@ -1,0 +1,119 @@
+// Native probe for the icon picker (code/modules/nano/modules/picker.dm) and the
+// knapping rows it shows (processing_recipe_options in processing_recipes.dm).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/tgui/picker_probe.dm
+// No client is attached, so the window itself is not opened here.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 10
+	maxy = 10
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/mob/living/human/picker_probe/New()
+	return
+/mob/living/human/picker_probe/update_icons()
+	return
+var/picker_failures = 0
+var/picker_runtime_error = FALSE
+/proc/picker_check(condition, label)
+	if (!condition)
+		picker_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	picker_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		picker_checks()
+	catch(var/exception/e)
+		picker_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = picker_failures, "runtime_error" = picker_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+// The rows a station shows, with each picture's icon file and state, for previews.
+/proc/picker_probe_rows(station, mob/living/human/H, list/choices, plain_display)
+	. = list()
+	for (var/list/O in processing_recipe_options(station, H, choices, plain_display))
+		var/atom/prototype = O["icon"]
+		. += list(list("name" = O["name"], "desc" = picker_option_desc(O), "details" = O["details"],
+			"icon" = ispath(prototype) ? "[initial(prototype.icon)]" : "", "state" = ispath(prototype) ? "[initial(prototype.icon_state)]" : ""))
+
+/proc/picker_checks()
+	var/mob/living/human/picker_probe/H = new(locate(5, 5, 1))
+	H.species = new /datum/species/human
+	H.stat = CONSCIOUS
+
+	// Option rows.
+	var/list/option = picker_option("Hide scraper", null, /obj/item/weapon/material/hide_scraper, list("About 5 s"))
+	picker_check(option["name"] == "Hide scraper" && length(picker_option_desc(option)), "an option described by a type shows that type's description")
+	picker_check(picker_option_desc(picker_option("A", "Own text", /obj/item/weapon/flint)) == "Own text", "an option's own description wins")
+	picker_check(picker_image(null, /obj/item/weapon/flint, list(5, FALSE)) == "", "no picture is sent without a client")
+
+	// The knapping rows.
+	var/list/flint = processing_recipe_options("flint knapping", H, processing_recipe_choices("flint knapping", H), /obj/item/weapon/flint/sharpened)
+	picker_check(length(flint) >= 5, "flint knapping offers its ungated rows ([length(flint)])")
+	var/all_drawn = TRUE
+	var/all_described = TRUE
+	var/all_detailed = TRUE
+	for (var/list/O in flint)
+		var/atom/prototype = O["icon"]
+		if (!ispath(prototype, /atom) || !initial(prototype.icon) || !length(initial(prototype.icon_state)) || !(initial(prototype.icon_state) in icon_states(initial(prototype.icon))))
+			all_drawn = FALSE
+			world.log << "no picture: [O["name"]]"
+		if (!length(picker_option_desc(O)))
+			all_described = FALSE
+		if (length(O["details"]) != 2)
+			all_detailed = FALSE
+	picker_check(all_drawn, "every flint row has a picture that exists in its icon file")
+	picker_check(all_described, "every flint row has a description")
+	picker_check(all_detailed, "every flint row shows its time and its chance to break")
+	var/list/first = flint[1]
+	picker_check(first["name"] == "Sharp flake" && first["icon"] == /obj/item/weapon/flint/sharpened, "the sharp flake row shows the sharpened flint")
+	var/list/every_flint = list()
+	for (var/datum/processing_recipe/R in processing_recipes_for("flint knapping"))
+		every_flint += R.choice
+	var/list/every_obsidian = list()
+	for (var/datum/processing_recipe/R in processing_recipes_for("obsidian knapping"))
+		every_obsidian += R.choice
+	var/list/obsidian = processing_recipe_options("obsidian knapping", H, every_obsidian)
+	var/obsidian_drawn = length(obsidian) == length(every_obsidian)
+	for (var/list/O in obsidian)
+		var/atom/prototype = O["icon"]
+		if (!ispath(prototype, /atom) || !(initial(prototype.icon_state) in icon_states(initial(prototype.icon))))
+			obsidian_drawn = FALSE
+			world.log << "no picture: [O["name"]]"
+	picker_check(obsidian_drawn, "every obsidian row has a picture that exists in its icon file")
+	text2file(json_encode(list("flint" = picker_probe_rows("flint knapping", H, every_flint, /obj/item/weapon/flint/sharpened), "obsidian" = picker_probe_rows("obsidian knapping", H, every_obsidian))), "picker_rows.json")
+
+	// The window's answers.
+	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
+	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)
+	var/list/data = P.prompt_data()
+	var/list/rows = data["options"]
+	picker_check(length(rows) == 3 && rows[2]["why"] == "Not now" && rows[3]["id"] == 3 && data["usual"] == 3, "the snapshot lists every option with its id, the reason one is off and the usual choice")
+	picker_check(data["message"] == "Pick &lt;b&gt;one&lt;/b&gt;", "text is sent escaped")
+	picker_check(!P.choose(2) && !P.finished, "an option that is off cannot be picked")
+	picker_check(!P.choose(4) && !P.choose(-1) && !P.choose(1.5) && !P.choose("1") && !P.finished, "an answer out of range is dropped")
+	picker_check(P.choose(3) && P.finished && P.answer == 3, "a valid answer finishes the picker with its index")
+	picker_check(!P.choose(1) && P.answer == 3, "a finished picker takes no second answer")
+	qdel(P)
+	P = new(H, "Pick", "Probe", options)
+	picker_check(P.choose(0) && P.finished && isnull(P.answer), "answer 0 cancels")
+	qdel(P)
+	picker_check(isnull(pick_option(H, "Pick", "Probe", list())), "nothing to choose returns null")
+
+	// An agent-controlled character has no window: it answers through WWinput.
+	var/datum/agent_character/C = new
+	C.body = H
+	agent_characters[H] = C
+	picker_check(isnull(pick_option(H, "Pick", "Probe", options)), "an agent with no usual choice cancels")
+	picker_check(pick_option(H, "Pick", "Probe", options, "One") == "One", "an agent takes the usual choice by name")
+	picker_check(pick_option(H, "Pick", "Probe", options, 33) == 33, "an agent's pick returns the option's value")
+	picker_check(isnull(pick_option(H, "Pick", "Probe", list(options[2]))), "only options that are off: nothing to pick")
