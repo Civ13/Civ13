@@ -264,7 +264,7 @@
 	if (other && other != craft)
 		return "another ship over her at [D.x],[D.y]"
 	for (var/atom/movable/M in D)
-		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
+		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
 			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
 	return null
 

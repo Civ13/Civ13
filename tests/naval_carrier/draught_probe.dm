@@ -799,6 +799,32 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/engine/internal/diesel/built_diesel = new(locate(3, 3, 2))
 	draught_size_engine(built_diesel, 2000)
 	naval_check(built_diesel.enginesize == 2000 && built_diesel.maxpower == 160 && built_diesel.name == "2000cc diesel engine", "the slipway builds the engine at the size drawn ([built_diesel.name], [built_diesel.maxpower])")
+	// Her sheet's figures are the built engine's (naval/ship_figures.dm).
+	var/list/diesel_row = ship_draught_pieces()["ED"]
+	var/list/turbine_row = ship_draught_pieces()["EU"]
+	naval_check(ship_draught_engine_burn(diesel_row) == built_diesel.fuelefficiency && motor.start_fuel() >= built_diesel.start_fuel_needed() && motor.start_fuel() == engine_start_fuel(ship_draught_engine_burn(turbine_row)), "the sheet has the built diesel's burn and the thirstier turbine's starting fuel ([ship_draught_engine_burn(diesel_row)], [motor.start_fuel()])")
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/figure_tank = new(locate(3, 3, 2))
+	figure_tank.reagents.add_reagent("diesel", 100, safety = TRUE)
+	built_diesel.fueltank = figure_tank
+	built_diesel.on = TRUE
+	built_diesel.craft_burn(1, VESSEL_HOP_INTERVAL / 10)
+	var/hop_fuel = 100 - figure_tank.reagents.get_reagent_amount("diesel")
+	built_diesel.on = FALSE
+	var/sheet_hop = (ship_draught_engine_step_burn(diesel_row, VESSEL_SPEED_FULL) - engine_fuel_per_second(built_diesel.fuelefficiency, ENGINE_IDLE_POWER_SHARE)) * VESSEL_HOP_INTERVAL / 10
+	naval_check(hop_fuel > 0 && abs(hop_fuel - sheet_hop) < 0.01, "a hop at full ahead burns the built diesel what the sheet says ([hop_fuel] against [sheet_hop])")
+	built_diesel.fueltank = null
+	qdel(figure_tank)
+	var/worst = ship_draught_engine_step_burn(turbine_row, VESSEL_SPEED_FULL)
+	naval_check(worst > ship_draught_engine_step_burn(diesel_row, VESSEL_SPEED_FULL) && motor.tank_seconds(120, VESSEL_SPEED_FULL) == round(120 / worst) && motor.tank_range(120, VESSEL_SPEED_FULL) == round(motor.tank_seconds(120, VESSEL_SPEED_FULL) * 12 / 60), "a tank an engine lasts as long as her thirstiest engine lets it ([motor.tank_seconds(120, VESSEL_SPEED_FULL)] s, [motor.tank_range(120, VESSEL_SPEED_FULL)] tiles)")
+	naval_check(abs(motor.step_burn(VESSEL_SPEED_HALF) - (ship_draught_engine_step_burn(diesel_row, VESSEL_SPEED_HALF) + ship_draught_engine_step_burn(turbine_row, VESSEL_SPEED_HALF))) < 0.0001 && motor.step_burn(VESSEL_SPEED_SLOW) < motor.step_burn(VESSEL_SPEED_FULL), "her engines burn together, more the faster she is rung")
+	var/motor_told = jointext(motor.figure_lines(), " ")
+	naval_check(findtext(motor_told, "Push: engines 432 against [motor.mass()]") && findtext(motor_told, "Pace: 12 tiles a minute at full ahead") && findtext(motor_told, "Engines burn:") && findtext(motor_told, "Fuel lasts: [vehicle_figure_time(motor.tank_seconds(450, VESSEL_SPEED_SLOW))] slow") && findtext(motor_told, "Range: [motor.tank_range(450, VESSEL_SPEED_SLOW)] slow, [motor.tank_range(450, VESSEL_SPEED_HALF)] half, [motor.tank_range(450, VESSEL_SPEED_FULL)] full tiles") && findtext(motor.summary_text(), "Fuel lasts:") && length(motor_data["figures"]) == length(motor.figures()), "her summary and the window list her push, pace, burn, fuel and range ([motor_told])")
+	var/datum/ship_draught/figure_steamer = draught_box(4, 8, "Steamer")
+	figure_steamer.set_piece(1, 1, "E")
+	figure_steamer.set_piece(2, 2, "R", EAST)
+	var/steam_told = jointext(figure_steamer.figure_lines(), " ")
+	naval_check(findtext(steam_told, "Steam: 1 steam engine") && !findtext(steam_told, "Engines burn") && findtext(steam_told, "oars [CRAFT_OAR_THRUST]") && findtext(steam_told, "1 rower") && !figure_steamer.fuel_engines().len, "a steamer's figures name her boiler fires and her rower, and no fuel tank ([steam_told])")
+	qdel(figure_steamer)
 	qdel(built_diesel)
 	naval_check(berth_breakup_part_cost(new /obj/structure/engine/internal/diesel(locate(3, 3, 2))) == null, "breaking her up sets an engine down whole")
 	qdel(motor)

@@ -122,7 +122,7 @@
 	if (vessel_at(T) || craft_at(T))
 		return FALSE
 	for (var/atom/movable/M in T)
-		if (M.density && !istype(M, /atom/movable/lighting_overlay))
+		if (M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T))
 			return FALSE
 	return TRUE
 
