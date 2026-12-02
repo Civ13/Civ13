@@ -72,6 +72,8 @@
 		throw EXCEPTION("Cannot save an incomplete building level; finish allocation or restart recovery")
 	// Heteromorph forms put their human bodies back so only humans are saved.
 	heteromorph_return_all("The world holds still, and your human shape returns.") // heteromorph_form.dm
+	// A seat whose character is gone would refuse the whole save (durable_faction_seats.dm).
+	if(map.uses_durable_metadata()) map.release_unsaved_faction_seats()
 	prepare_player_ownership()
 	var/generation_nonce = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]")
 	var/generation = "round-v2:[generation_nonce]"

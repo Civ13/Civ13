@@ -1951,6 +1951,7 @@
 #include "code\modules\persistence\blackout_diagnostics.dm"
 #include "code\modules\persistence\durable_graph.dm"
 #include "code\modules\persistence\durable_contract.dm"
+#include "code\modules\persistence\durable_faction_seats.dm"
 #include "code\modules\persistence\durable_timers.dm"
 #include "code\modules\persistence\durable_environment.dm"
 #include "code\modules\persistence\durable_nomads.dm"
