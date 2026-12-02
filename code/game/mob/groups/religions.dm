@@ -160,7 +160,7 @@
 	if (mine && !mine["appealed"])
 		options += "Appeal to the head"
 	if (rank == "clergy" || rank == "head")
-		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step")
+		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step", "Survey the house")
 		if (faith_head_open(F))
 			options += "Vote for a new head"
 		options += "Dedicate a holy site here"
@@ -222,6 +222,8 @@
 			faith_interdict(0)
 		if ("Faith record")
 			faith_show_record()
+		if ("Survey the house")
+			faith_survey_house() // faith_houses.dm
 
 /mob/living/human/proc/faith_pick(list/people, question)
 	if (!people.len)
@@ -246,6 +248,8 @@
 		return FALSE
 	if (rank == "clergy" && M.getStatCoeff("philosophy") < 1.5)
 		to_chat(src, SPAN_WARNING("[M.real_name] needs philosophy 1.5 or more to join the clergy."))
+		return FALSE
+	if (rank == "clergy" && theirs == "novice" && !faith_points_ready_for_clergy(M)) // faith_houses.dm
 		return FALSE
 	M.faith_set_rank(rank)
 	faith_change(religion, /proc/faith_log_change, "[real_name] made [M.real_name] [rank == "member" ? "an ordinary member" : rank].")
@@ -390,6 +394,11 @@
 			if (names.len)
 				lines += "[capitalize(rank)]: [jointext(names, ", ")]"
 	lines += "Living members in this land: [faith_members_here(religion)]"
+	if (isnum(F["grade"]) && F["grade"] >= 0)
+		lines += "House of worship: [lowertext(faith_house_grade_name(F["grade"]))]" // faith_houses.dm
+	lines += faith_givers_lines(F)
+	if (faith_points_now())
+		lines += "Your faith points: [faith_points_now()]"
 	var/list/cast_out = faith_anathema_names(religion)
 	if (cast_out.len)
 		lines += "Anathema: [html_encode(jointext(cast_out, ", "))]"

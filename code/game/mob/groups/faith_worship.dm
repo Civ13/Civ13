@@ -18,12 +18,13 @@
 /mob/living/human/var/faith_uplifted_at = 0 // saved: world.realtime this character was last uplifted by worship
 
 /mob/living/human/proc/faith_uplifted()
-	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_LASTS
+	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < faith_uplift_length(FAITH_UPLIFT_LASTS) // faith_houses.dm: longer in a finer house
 
 // Called from collect_mood_rest_parts (mood_living.dm).
 /mob/living/human/proc/faith_uplift_mood(list/parts)
 	if (faith_uplifted())
 		parts["being uplifted by worship"] = FAITH_UPLIFT_MOOD
+	faith_pride_mood(parts) // faith_houses.dm
 
 /mob/living/human/proc/faith_uplift()
 	if (faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_EVERY)
@@ -83,6 +84,7 @@
 		M.faith_sanct_note_worship() // faith_sanctity.dm
 		M.faith_penance_worship(attendees.len)
 	log_game("[key_name(src)] held a worship session of [religion] at [A.x],[A.y],[A.z] with [attendees.len - 1] attendee\s (weight [weight]).")
+	faith_house_after_worship(A) // faith_houses.dm
 	faith_god_worship(A, attendees, weight) // faith_altars.dm
 	return TRUE
 

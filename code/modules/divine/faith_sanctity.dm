@@ -190,8 +190,9 @@
 
 /mob/living/human/proc/faith_sanct_missing()
 	. = list()
-	if (length(faith_sanct_days) < FAITH_SANCT_WORSHIPS)
-		. += "lead or attend worship on [FAITH_SANCT_WORSHIPS] different days ([length(faith_sanct_days)] so far)"
+	var/worships = length(faith_sanct_days) + min(FAITH_SANCT_WORSHIPS - 1, round(faith_points_now() / 25)) // faith_houses.dm: every 25 points counts as one
+	if (worships < FAITH_SANCT_WORSHIPS)
+		. += "lead or attend worship on [FAITH_SANCT_WORSHIPS] different days ([worships] so far)"
 	if (!faith_sanct_vigil_at)
 		. += "keep a vigil at one of the faith's altars"
 	if (taboo_stain >= FAITH_SANCT_STAIN)
@@ -214,7 +215,8 @@
 	faith_vigil_keeping = TRUE
 	visible_message("[src] kneels in vigil at \the [A].", SPAN_NOTICE("You begin a vigil. Stay, and keep your mind on it."))
 	var/kept = TRUE
-	for (var/i in 1 to FAITH_VIGIL_STEPS)
+	var/steps = round(FAITH_VIGIL_STEPS * (1 - 0.1 * max(0, faith_my_grade()))) // faith_houses.dm: faster in a finer house
+	for (var/i in 1 to steps)
 		if (!do_after(src, 100, A) || QDELETED(A) || !client || client.inactivity > 3000 || !faith_may_worship())
 			kept = FALSE
 			break
@@ -272,7 +274,7 @@
 	return list(3, 5, 7, 14)[clamp(band, 1, 4)]
 
 /proc/faith_penance_act_names()
-	return list("worship" = "attend a worship session", "vigil" = "keep a vigil", "pilgrimage" = "make a pilgrimage to an altar of the faith in another land", "restitution" = "make restitution to the one you wronged", "public_rite" = "take part in a public rite of three or more")
+	return list("worship" = "attend a worship session", "vigil" = "keep a vigil", "work" = "earn 10 faith points of work on a house of worship", "pilgrimage" = "make a pilgrimage to an altar of the faith in another land", "restitution" = "make restitution to the one you wronged", "public_rite" = "take part in a public rite of three or more")
 
 /mob/living/human/proc/faith_penance_open()
 	if (!islist(faith_penance))
@@ -328,7 +330,7 @@
 	if (band >= 4)
 		return list("vigil", "pilgrimage", "restitution", "public_rite")
 	var/list/names = faith_penance_act_names()
-	var/list/pool = list("worship", "vigil", "public_rite")
+	var/list/pool = list("worship", "vigil", "public_rite", "work")
 	if (magic_region_here())
 		pool += "pilgrimage"
 	if (islist(M.taboo_stain_by) && account_file_account_valid(M.taboo_stain_by["ckey"]) && M.taboo_stain_by["ckey"] != M.ckey)
@@ -403,6 +405,15 @@
 /proc/faith_penance_first(band)
 	var/list/acts = list("worship", "vigil", "public_rite")
 	return acts.Copy(1, clamp(band, 1, 3) + 1)
+
+// faith_houses.dm faith_points_add(): points of work count towards a "work" act.
+/mob/living/human/proc/faith_penance_work(amount)
+	var/list/P = faith_penance_open()
+	if (!P || !("work" in P["acts"]) || P["acts"]["work"])
+		return
+	P["work_done"] = (isnum(P["work_done"]) ? P["work_done"] : 0) + amount
+	if (P["work_done"] >= 10)
+		faith_penance_act("work")
 
 // ---- Petition ----------------------------------------------------------------------------
 
@@ -524,7 +535,7 @@
 			if (act in faith_penance_act_names())
 				acts[act] = P["acts"][act] ? 1 : 0
 		if (acts.len)
-			var/list/kept = list("faith" = P["faith"], "acts" = acts, "until" = clamp(P["until"], 0, 1e12), "floor" = isnum(P["floor"]) ? clamp(P["floor"], 0, 100) : 50, "by_name" = faith_text_ok(P["by_name"], 64) ? P["by_name"] : "", "land" = faith_text_ok(P["land"], 64) ? P["land"] : "here")
+			var/list/kept = list("work_done" = isnum(P["work_done"]) ? clamp(P["work_done"], 0, 100) : 0, "faith" = P["faith"], "acts" = acts, "until" = clamp(P["until"], 0, 1e12), "floor" = isnum(P["floor"]) ? clamp(P["floor"], 0, 100) : 50, "by_name" = faith_text_ok(P["by_name"], 64) ? P["by_name"] : "", "land" = faith_text_ok(P["land"], 64) ? P["land"] : "here")
 			if (account_file_account_valid(P["by"]))
 				kept["by"] = P["by"]
 			if (account_file_account_valid(P["victim"]))

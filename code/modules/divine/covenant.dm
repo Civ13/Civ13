@@ -532,7 +532,7 @@ var/global/list/divine_invocation_names = list(
 	if (arcane_storm_focus(caster.divine_focus())) // storm wood brings the slot back after 45 minutes
 		caster.divine_spent_realtime -= DIVINE_REST_FALLBACK / 4
 	var/god = divine_book_key(caster.divine_patron)
-	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() * magic_god_might(god) // arcane_altars.dm, magic_era.dm, god_might.dm
+	var/bonus = arcane_component_bonus(component, spell) * magic_era_mult() * magic_god_might(god) * caster.faith_points_gift_mult() // arcane_altars.dm, magic_era.dm, god_might.dm, faith_houses.dm
 	if (spell == "mercy" || spell == "vigil")
 		bonus *= target.taboo_mercy_mult() // taboo_stain.dm: half for the stained
 	if (component)

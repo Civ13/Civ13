@@ -2943,6 +2943,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/altar/holy_site/stupa" = "monuments",
 		"/obj/structure/altar/holy_site/prayer_wheel" = "fine_arts",
 		"/obj/structure/religious/torii" = "fine_arts",
+		"/obj/structure/faith_offering_box" = "ritual_worship",
 		"/obj/structure/feast_mat" = "ritual_worship",
 		"/obj/item/stack/barter_beads/stone" = "regalia",
 		"/obj/item/stack/barter_beads/bone" = "regalia",

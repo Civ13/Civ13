@@ -180,5 +180,6 @@
   "/obj/structure/altar/holy_site/marker",
   "/obj/structure/altar/holy_site/marker/ribbons",
   "/obj/structure/altar/holy_site/marker/handprints",
-  "/obj/structure/religious/torii"
+  "/obj/structure/religious/torii",
+  "/obj/structure/faith_offering_box"
 ]

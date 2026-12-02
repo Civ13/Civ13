@@ -42,6 +42,7 @@
 	if (do_after(user,40,src))
 		// A ruin is rebuilt from nothing, not from below it.
 		health = max(health, 0)
+		var/before = health
 		if (istype(I, /obj/item/stack))
 			var/obj/item/stack/S = I
 			if (S.amount >= amt)
@@ -66,6 +67,7 @@
 			moldy = max(0,moldy-=1)
 			cracked = max(0, cracked-=1)
 		seasonal_construction_stage()
+		faith_house_repaired(user, src, before) // faith_houses.dm
 		return
 	return
 /obj/covers/examine(mob/user)
