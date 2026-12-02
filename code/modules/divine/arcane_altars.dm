@@ -61,7 +61,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 // ---- The altar -------------------------------------------------------------
 
 /proc/arcane_altar_surface(obj/O)
-	return istype(O, /obj/structure/table) && !QDELETED(O) && isturf(O.loc)
+	return (istype(O, /obj/structure/table) || istype(O, /obj/structure/altar)) && !QDELETED(O) && isturf(O.loc) // faith altars: faith_altars.dm
 
 /obj/proc/arcane_spot_key()
 	return isturf(loc) ? "[x],[y],[z]" : null
@@ -140,8 +140,8 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		var/list/xyz = splittext(spot, ",")
 		var/turf/T = xyz.len == 3 ? locate(text2num(xyz[1]), text2num(xyz[2]), text2num(xyz[3])) : null
 		var/obj/found = null
-		for (var/obj/structure/table/O in T)
-			if (O.arcane_altar_by == ckey && O.arcane_altar_live())
+		for (var/obj/O in T)
+			if (arcane_altar_surface(O) && O.arcane_altar_by == ckey && O.arcane_altar_live())
 				found = O
 				break
 		if (found)
@@ -151,7 +151,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 
 /mob/living/human/proc/arcane_altar_beside()
 	. = list()
-	for (var/obj/structure/table/O in orange(1, src))
+	for (var/obj/structure/O in orange(1, src))
 		if (arcane_altar_surface(O))
 			. += O
 
@@ -191,10 +191,13 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		options += "Perform a rite" // arcane_rites.dm
 		if (magic_has_grant())
 			options += "Work on a repository" // repository_tiers.dm
-		if (O.arcane_altar_by == ckey)
+		if (O.arcane_altar_by == ckey && !O.arcane_altar_fixed())
 			options += "Let this altar go"
-	else
+	else if (!O.arcane_altar_fixed()) // faith_altars.dm: a faith altar follows its faith's god
 		options += "Dedicate it to [divine_label_for(divine_patron)]"
+	if (!options.len)
+		to_chat(src, SPAN_WARNING("[O] belongs to another faith."))
+		return
 	var/pick = player_input(src, "What do you do?", "Altar", null, "anything", options, TRUE)
 	if (!pick || QDELETED(O) || !O.Adjacent(src) || !arcane_magic_user())
 		return
@@ -229,7 +232,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 	if (!do_after(src, ARCANE_ALTAR_DEDICATE_TIME, O))
 		return FALSE
 	var/god = divine_book_key(divine_patron)
-	if (QDELETED(O) || !arcane_altar_surface(O) || !O.Adjacent(src) || !arcane_magic_user() || O.arcane_altar_live() == god || arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH)
+	if (QDELETED(O) || !arcane_altar_surface(O) || O.arcane_altar_fixed() || !O.Adjacent(src) || !arcane_magic_user() || O.arcane_altar_live() == god || arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH)
 		return FALSE
 	if (O.arcane_altar_deity)
 		log_game("[key_name(src)] re-dedicated an altar of [O.arcane_altar_deity] at [O.arcane_altar_spot].")

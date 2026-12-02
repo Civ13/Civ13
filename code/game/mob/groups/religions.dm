@@ -555,7 +555,7 @@ obj/structure/altar
 
 /obj/structure/altar/attackby(obj/item/W as obj, mob/living/human/user as mob)
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
-	if (user.a_intent == I_HELP && user.religion == religion && user.religious_clergy == "Cultists")
+	if (user.a_intent == I_HELP && user.religion == religion && (user.faith_rank_now() in list("clergy", "head")))
 		if (istype(W, /obj/item/clothing/accessory/armband/talisman))
 			var/obj/item/clothing/accessory/armband/talisman/T = W
 			if (T.religion != religion)
@@ -600,27 +600,7 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 			if ("Seek our god")
 				H.faith_god_seek_here()
 			if ("Worshipping Session")
-				if (faith_interdicted(religion, get_turf(src)))
-					to_chat(H, SPAN_WARNING("An interdict forbids worship of the [religion] faith here."))
-					return
-				if (!session)
-					session = TRUE
-					visible_message("[H] starts holding a worshipping session of the [religion] religion...")
-					var/list/currlist = list()
-					for (var/mob/living/human/A in range(3, loc))
-						if (A.stat == 0 && A != H && A.religion == religion && A.faith_may_worship())
-							currlist += A
-					if (do_after(H, 600, src))
-						var/list/currlist2 = list()
-						for (var/mob/living/human/AA in range(3, loc))
-							if (AA.stat == 0 && (AA in currlist))
-								currlist2 += AA
-						visible_message("[H] finishes the worshipping session of the [religion] religion.")
-						session = FALSE
-						return
-					else
-						session = FALSE
-						return
+				H.faith_hold_worship(src) // faith_worship.dm
 
 			if ("Conversion")
 				var/list/closemobs = list("Cancel")
