@@ -18202,6 +18202,7 @@
 ":tutorial_active_steps": ["", "Returns the tutorial step ids that apply on this map, in order."],
 ":tutorial_event_for": ["mob/M, id", "Tells the tutorial of M's client that event id happened."],
 ":tutorial_event_step": ["id", "Returns TRUE when step id is finished by a game event rather than by watching the player."],
+":tutorial_habitat_lesson_kit": ["exercise", "Returns the kit type a habitat exercise's first module unfolds from, or null for any other exercise."],
 ":tutorial_note_paper_copy": ["mob/actor, obj/structure/printingpress/press, obj/item/weapon/paper/original, obj/item/weapon/paper/result", "Marks the printing practice lesson complete when a trainee prints a written document on their practice press."],
 ":tutorial_paper_has_writing": ["obj/item/weapon/paper/P", "Returns TRUE when paper P has any body text written on it."],
 ":tutorial_reading_step": ["id", "Returns TRUE when step id is a reading step that finishes after a short delay."],
