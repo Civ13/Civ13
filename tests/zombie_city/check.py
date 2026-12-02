@@ -187,9 +187,15 @@ def check(evidence: Path) -> dict:
         mode_errors = {k: v for k, v in run.get("runtime_errors", {}).items() if "zombie_city" in k}
         if mode_errors:
             problems.append(f"seed {seed}: runtime errors in zombie city code: {mode_errors}")
-        if run.get("generation_ds", 0) > MAX_GENERATION_DS:
-            problems.append(f"seed {seed}: generation took {run['generation_ds'] / 10:.1f} s, over {MAX_GENERATION_DS / 10:.0f} s")
         manifest = json.loads((run_dir / "layout.json").read_text())
+        generation_ds = run.get("generation_ds", manifest.get("generation_ds"))
+        generation_s = None
+        if type(generation_ds) not in (int, float) or not 0 <= generation_ds <= sys.float_info.max:
+            problems.append(f"seed {seed}: missing or invalid generation time")
+        else:
+            generation_s = generation_ds / 10
+            if generation_ds > MAX_GENERATION_DS:
+                problems.append(f"seed {seed}: generation took {generation_s:.1f} s, over {MAX_GENERATION_DS / 10:.0f} s")
         rows = parse_grid((run_dir / "grid.txt").read_text())
         for field, marker in (("entries", "E"), ("exits", "V")):
             expected = {(p["x"], p["y"]) for p in manifest[field]}
@@ -219,7 +225,7 @@ def check(evidence: Path) -> dict:
             problems.append(f"seed {seed}: two runs produced different cities")
         per_seed.setdefault(seed, signature)
         rendered = render(rows, evidence / "previews" / f"seed{seed}.png")
-        details.append({"seed": seed, "attempt": manifest.get("attempt"), "generation_s": run.get("generation_ds", 0) / 10,
+        details.append({"seed": seed, "attempt": manifest.get("attempt"), "generation_s": generation_s,
                         "counts": manifest.get("counts"), "reachable_from_entries": reach["entries"], "required_cells": reach["required"],
                         "other_runtime_error_sites": len(run.get("runtime_errors", {})) - len(mode_errors), "preview": rendered})
     seeds = list(per_seed)

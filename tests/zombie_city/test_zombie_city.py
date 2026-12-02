@@ -239,6 +239,29 @@ class CheckerTest(unittest.TestCase):
                         prefix = f"seed 1: {field} grid markers disagree"
                         self.assertEqual(any(p.startswith(prefix) for p in errors), field in fields)
 
+    def test_archived_generation_time_uses_the_layout_when_missing_from_batch(self):
+        with TemporaryDirectory() as tmp:
+            evidence = Path(tmp)
+            (evidence / "grid.txt").write_text("E")
+            manifest = {"entries": [], "exits": [], "blocks": [], "buildings": []}
+            run = {"seed": 1, "passed": True, "run_dir": tmp}
+            for batch, layout, seconds, error in (
+                ({"generation_ds": 120}, {}, 12, None),
+                ({}, {"generation_ds": 300}, 30, None),
+                ({}, {"generation_ds": 1221.31}, 122.131, "generation took 122.1 s, over 30 s"),
+                ({}, {}, None, "missing or invalid generation time"),
+                ({"generation_ds": -1}, {}, None, "missing or invalid generation time"),
+                ({"generation_ds": True}, {}, None, "missing or invalid generation time"),
+                ({"generation_ds": None}, {}, None, "missing or invalid generation time"),
+            ):
+                with self.subTest(batch=batch, layout=layout):
+                    (evidence / "runs.json").write_text(json.dumps([run | batch]))
+                    (evidence / "layout.json").write_text(json.dumps(manifest | layout))
+                    summary = check.check(evidence)
+                    self.assertEqual(summary["runs"][0]["generation_s"], seconds)
+                    timing_errors = [p for p in summary["problems"] if "generation" in p]
+                    self.assertEqual(timing_errors, [f"seed 1: {error}"] if error else [])
+
     def test_spacing_and_counts(self):
         manifest = {"entries": [{"x": 3, "y": 198}, {"x": 50, "y": 198}], "exits": [{"x": 3, "y": 3, "checkpoint": True}],
                     "blocks": [], "buildings": [], "pois": {}}
