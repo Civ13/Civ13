@@ -11,12 +11,19 @@ import time
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
 
+class ShallowBoundaryChanged(RuntimeError):
+    """Git refused to lock a shallow boundary that changed after it was read."""
+
+
 def git(*args, check=True, cwd=None, timeout=90):
     env = os.environ.copy()
     env['GIT_TERMINAL_PROMPT'] = '0'
     result = subprocess.run(['git', *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env, cwd=cwd)
     if check and result.returncode:
-        raise RuntimeError('Git preparation failed: ' + (result.stderr or result.stdout)[-2000:])
+        message = 'Git preparation failed: ' + (result.stderr or result.stdout)[-2000:]
+        if result.returncode == 128 and result.stderr.strip() == 'fatal: shallow file has changed since we read it':
+            raise ShallowBoundaryChanged(message)
+        raise RuntimeError(message)
     return result
 
 
@@ -252,11 +259,25 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
     maximum_depth = MAX_ATLAS_COMMITS + 1
     depths = [depth for depth in (INITIAL_ATLAS_DEPTH, INTERMEDIATE_ATLAS_DEPTH) if depth < maximum_depth]
     depths.append(maximum_depth)
-    for depth in depths:
+
+    def fetch_depth(depth):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise MissingHistory('Atlas ancestry fetch budget exhausted before proof')
         run('fetch', '--no-tags', '--depth='+str(depth), 'origin', base, head, timeout=remaining)
+
+    retried_boundary = False
+    for depth in depths:
+        try:
+            fetch_depth(depth)
+        except ShallowBoundaryChanged:
+            # Git refused to update a stale shallow boundary. A fresh fetch
+            # reads and locks it again before derive() verifies the ancestry.
+            if depth == depths[0] or retried_boundary:
+                raise
+            retried_boundary = True
+            check_head()
+            fetch_depth(depth)
         try:
             return derive()
         except MissingHistory:

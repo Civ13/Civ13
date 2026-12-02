@@ -5079,6 +5079,27 @@ class AgentRunsTests(unittest.TestCase):
         self.assertIn('STALLED', result['text'])
         self.assertEqual(self.agent_runs.status([], now=0)['text'].strip(), 'No AI character watcher is running on this host.')
 
+    def test_status_keeps_other_runs_when_a_log_is_renamed_during_refresh(self):
+        rotating = self.logs / 'Ada-0x3000135.log'
+        healthy = self.logs / 'Ada-0x3000136.log'
+        healthy.write_text('step 11: still playing\n')
+        second = dict(self.run, pid=201, cmd=self.run['cmd'].replace('0x3000135', '0x3000136'))
+        tail = self.agent_runs.tail
+
+        def rotate_then_read(path):
+            if path == rotating:
+                path.rename(path.with_suffix('.old'))
+            return tail(path)
+
+        with mock.patch.object(self.agent_runs, 'tail', side_effect=rotate_then_read):
+            result = self.agent_runs.status([self.watcher, self.run, second])
+
+        first, other = result['watchers'][0]['runs']
+        self.assertEqual((200, '', None, False, []),
+                         (first['pid'], first['log'], first['idle_s'], first['stalled'], first['tail']))
+        self.assertEqual((201, str(healthy), ['step 11: still playing']),
+                         (other['pid'], other['log'], other['tail']))
+
     def test_stop_run_kills_only_autopilot_runs(self):
         killed = []
         processes = [self.watcher, self.run, self.other]

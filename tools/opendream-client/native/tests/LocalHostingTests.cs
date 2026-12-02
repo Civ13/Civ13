@@ -227,7 +227,7 @@ static class LocalHostingTests {
         (int Exit, string Output) LiveStatus(ProcessStartInfo step) {
             cliCalls++;
             Require(step.ArgumentList.Last() == "status", "snapshot fallback must only run status");
-            return (0, "{\"ok\":true,\"regions\":{}}");
+            return (0, "{\"ok\":true,\"regions\":{\"gaia\":{\"state\":\"awake\",\"busy\":true}}}");
         }
         void Snapshot(int timestamp) => File.WriteAllText(snapshotPath, JsonSerializer.Serialize(new {
             schema = 1, sampled_at = timestamp, config_sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(groupConfig))),
@@ -251,6 +251,14 @@ static class LocalHostingTests {
         File.WriteAllText(snapshotPath, "invalid JSON");
         LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
         Require(cliCalls == 6, "stale, future, configuration-mismatched and malformed snapshots should fall back");
+        Snapshot(99);
+        var automatic = LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime.AddSeconds(5), notBefore: sampleTime);
+        Require(cliCalls == 7 && automatic.SampledAt == null && HostBoard.BusyRegions(automatic.Output).Contains("gaia"),
+            "an older snapshot must not overwrite a fresh busy observation");
+        Snapshot(101);
+        automatic = LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime.AddSeconds(5), notBefore: sampleTime);
+        Require(cliCalls == 7 && automatic.SampledAt == sampleTime.AddSeconds(1) && !HostBoard.BusyRegions(automatic.Output).Contains("gaia"),
+            "a more recent host snapshot must still report a settled operation without probing live");
         Require(LocalHosting.GroupStep(host.Control!, "fresh-world", "gaia", null, "gaia").ArgumentList.SequenceEqual(
             new[] { "-I", "-B", shard, "--config", groupConfig, "fresh-world", "--region", "gaia", "--confirm-region", "gaia" }), "fresh world explicit region confirmation argv");
         foreach (var (selected, confirmation) in new (string?, string?)[] { (null, null), ("gaia", null), ("gaia", "deep"), ("gaia", "GAIA") })

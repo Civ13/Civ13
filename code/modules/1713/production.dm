@@ -1496,7 +1496,7 @@
 	for (var/obj/item/stack/farming/seeds/G in target_loc)
 		collected = FALSE
 		for (var/obj/item/stack/farming/seeds/S in contents)
-			if (S.type==G.type)
+			if (S.type == G.type && S.stack_compatible(G) && G.stack_compatible(S))
 				if (S.amount+G.amount<=S.max_amount)
 					S.amount += G.amount
 					S.update_icon()

@@ -27,6 +27,10 @@ var/list/failed = list()
 	var/max_amount = 50
 	var/stacktype
 	var/can_stack = FALSE
+	var/fixture_provenance
+// Model the compatibility contract; gameplay-specific implementations are not loaded here.
+/obj/item/stack/proc/stack_compatible(obj/item/stack/S)
+	return fixture_provenance == S.fixture_provenance
 /obj/item/stack/proc/update_strings()
 	return
 /obj/item/stack/ingot
@@ -89,8 +93,10 @@ var/list/failed = list()
 		qdel(S)
 
 	new /obj/item/stack/ingot/tin(T, 5, FALSE)
+	var/obj/item/stack/ingot/copper/marked = new(T, 2, FALSE)
+	marked.fixture_provenance = "marked"
 	kept = spawn_stack(/obj/item/stack/ingot/copper, T, 4)
-	check("other metal not merged", total(T, /obj/item/stack/ingot/tin) == 5 && total(T, /obj/item/stack/ingot/copper) == 4)
+	check("other metal and incompatible same-type stock stay separate", total(T, /obj/item/stack/ingot/tin) == 5 && kept && kept != marked && kept.amount == 4 && marked.amount == 2 && piles(T, /obj/item/stack/ingot/copper) == 2)
 	for (var/obj/item/stack/S in T)
 		qdel(S)
 

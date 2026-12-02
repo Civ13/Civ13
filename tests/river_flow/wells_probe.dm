@@ -33,6 +33,7 @@ var/sewer_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/dug_wells_probe
 		sewer_checks()
+		well_ditch_runoff_check()
 		well_relining_fittings_check()
 		civic_well_trial_check()
 	catch(var/exception/e)
@@ -51,6 +52,72 @@ var/sewer_runtime_error = FALSE
 	lines += list("hollows 1", "h 1 3 1 4 4 6 30 6,0,0,0", "hollow_rows 2")
 	lines += list("3 00000101010000000000", "4 00000101010000000000")
 	return jointext(lines, "\n")
+
+/proc/well_ditch_runoff_check()
+	var/turf/site = locate(6, 5, 1)
+	var/turf/east = get_step(site, EAST)
+	var/turf/north = get_step(site, NORTH)
+	var/obj/structure/sink/well/timber/W = new(site)
+	W.dug_depth = 4
+	W.volume = 100
+	W.update_icon()
+
+	W.well_set_runoff_direction(EAST)
+	sewer_check(W.well_runoff_target(EAST) == east && !length(W.underlays) && findtext(W.well_runoff_description(EAST), "open ground"), "a fitted outlet still works on lower open ground")
+	var/obj/structure/sewer_piece/drain/ditch/E = new(east)
+	var/obj/structure/sewer_piece/drain/ditch/N = new(north)
+	var/image/apron = length(W.underlays) ? W.underlays[1] : null
+	sewer_check(W.well_runoff_target(EAST) == E && !W.well_flood_can_enter(FLOOD_BAND_ANKLE) && W.well_flood_can_enter(FLOOD_BAND_KNEE) && findtext(W.well_runoff_description(EAST), "into a drain ditch"), "a clear downhill ditch receives only shallow runoff")
+	sewer_check(length(W.underlays) == 1 && apron.icon_state == "ditch4" && apron.mouse_opacity == 0 && E.icon_state == "ditch8" && N.icon_state == "ditch0", "only the fitted pair displays a joined, mouse-transparent underlay")
+	sewer_check(!sewer_piece_at(site) && !findtext(W.well_runoff_description(NORTHEAST), "into a drain ditch"), "the join adds no sewer route through the well or along a diagonal")
+	var/obj/item/weapon/mop/M = new(site)
+	var/mob/living/drawer = new(east)
+	W.attackby(M, drawer)
+	sewer_check(M.loc == site && M.reagents.get_reagent_amount("water") == 5, "using a mop on the connected well still draws water")
+	qdel(M)
+	qdel(drawer)
+
+	E.set_clogged(TRUE)
+	sewer_check(W.well_flood_can_enter(FLOOD_BAND_ANKLE) && findtext(W.well_runoff_description(EAST), "blocked") && length(W.underlays) == 1, "a silted ditch loses flood protection and keeps the physical joint")
+	E.set_clogged(FALSE)
+	W.well_set_runoff_direction(NORTH)
+	apron = length(W.underlays) ? W.underlays[1] : null
+	sewer_check(length(W.underlays) == 1 && apron.icon_state == "ditch1" && apron.mouse_opacity == 0 && E.icon_state == "ditch0" && N.icon_state == "ditch2", "changing the fitted direction updates both ends without accumulating underlays")
+	W.well_set_runoff_direction(0)
+	sewer_check(!length(W.underlays) && N.icon_state == "ditch0", "filling the apron removes the join from both sprites")
+	W.well_drain_dir = EAST
+	E.after_load()
+	sewer_check(length(W.underlays) == 1 && E.icon_state == "ditch8", "restoring the ditch can reconstruct the joint before the well load hook")
+	W.after_load()
+	sewer_check(length(W.underlays) == 1 && E.icon_state == "ditch8", "the saved direction rebuilds the join after the well load hook")
+	var/list/persisted = W.get_saved_vars()
+	sewer_check(("well_drain_dir" in persisted) && !("underlays" in persisted) && !("well_runoff_sprite" in persisted), "the save keeps the fitted direction and leaves the generated sprite to the loader")
+	var/obj/structure/sink/well/timber/relined = new(site)
+	sewer_check(QDELETED(W) && relined.well_drain_dir == EAST && length(relined.underlays) == 1 && E.icon_state == "ditch8", "relining keeps the fitted direction and reconstructs the joint")
+	qdel(E)
+	sewer_check(!length(relined.underlays) && relined.well_runoff_target(EAST) == east, "clearing away the ditch removes the sprite and restores the open-ground outlet")
+	var/obj/structure/sewer_piece/drain/brick/B = new(east)
+	sewer_check(!relined.well_runoff_outlet(EAST) && !length(relined.underlays) && B.icon_state == "brick_drain0", "a covered sewer neither receives well runoff nor joins its sprite")
+	qdel(B)
+	var/obj/structure/sewer_piece/drain/ditch/E2 = new(east)
+	qdel(relined)
+	sewer_check(E2.icon_state == "ditch0", "removing the well removes its join from the neighboring ditch")
+	qdel(E2)
+	qdel(N)
+
+	var/turf/rim = locate(3, 5, 1)
+	var/turf/hollow = get_step(rim, SOUTH)
+	var/obj/structure/sink/well/timber/FW = new(rim)
+	var/obj/structure/sewer_piece/drain/ditch/D = new(hollow)
+	FW.well_set_runoff_direction(SOUTH)
+	sewer_check(FW.well_runoff_target(SOUTH) == D, "the dry downhill hollow can receive runoff")
+	var/datum/river_flood/F = map.river_flood_cache
+	F.restore_hollows(list(1, 6))
+	sewer_check(flood_depth_at(hollow) > 0 && FW.well_flood_can_enter(FLOOD_BAND_ANKLE) && length(FW.underlays) == 1, "a submerged ditch blocks runoff even though the physical connection remains")
+	F.restore_hollows(list(1, 0))
+	sewer_check(!FW.well_flood_can_enter(FLOOD_BAND_ANKLE), "runoff protection returns as floodwater recedes")
+	qdel(FW)
+	qdel(D)
 
 /proc/s2_poo(turf/T)
 	return new /obj/item/weapon/reagent_containers/food/snacks/poo(T)
@@ -261,8 +328,8 @@ var/sewer_runtime_error = FALSE
 	sewer_check(PW.well_runoff_outlet(WEST) && !PW.well_runoff_outlet(EAST) && !PW.well_runoff_outlet(NORTHWEST), "an outlet must be cardinal and downhill")
 	PW.well_drain_dir = WEST
 	sewer_check(!PW.well_flood_can_enter(FLOOD_BAND_ANKLE) && PW.well_flood_can_enter(FLOOD_BAND_KNEE), "a downhill apron drain diverts only shallow runoff")
-	var/obj/structure/sewer_piece/drain/ditch/blocked = new(bank)
-	sewer_check(PW.well_flood_can_enter(FLOOD_BAND_ANKLE), "a well drain does not empty into a sewage ditch")
+	var/obj/structure/sewer_piece/drain/stone/blocked = new(bank)
+	sewer_check(PW.well_flood_can_enter(FLOOD_BAND_ANKLE), "a well drain does not empty into a covered sewer")
 	qdel(blocked)
 	PW.raised_well_rim = TRUE
 	PW.well_cover_closed = TRUE
@@ -315,9 +382,10 @@ var/sewer_runtime_error = FALSE
 
 	// Places a well cannot go.
 	var/turf/ditch = locate(8, 5, 1)
-	new /obj/structure/sewer_piece/drain/ditch(ditch)
+	var/obj/structure/sewer_piece/drain/ditch/D = new(ditch)
 	sewer_check(findtext(well_site_problem(ditch), "drain"), "no well in a drain")
 	sewer_check(well_site_problem(locate(10, 3, 1)) && findtext(well_site_problem(spring), "water here already"), "none in the river, and none dug where a spring is")
+	qdel(D)
 
 /proc/well_relining_fittings_check()
 	var/turf/site = locate(2, 6, 1)

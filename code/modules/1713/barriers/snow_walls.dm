@@ -70,10 +70,8 @@
 	if (!wall_foundation_tile_free(user, /obj/covers/snow_wall/blocks/incomplete))
 		return
 	to_chat(user, "You start building the snow blocks wall...")
-	if (do_after(user, 25, src) && wall_foundation_tile_free(user, /obj/covers/snow_wall/blocks/incomplete))
+	if (do_after(user, 25, src) && wall_foundation_tile_free(user, /obj/covers/snow_wall/blocks/incomplete) && wall_lay_foundation(src, user, /obj/covers/snow_wall/blocks/incomplete))
 		to_chat(user, "You finish the placement of the snow blocks wall foundation.")
-		new /obj/covers/snow_wall/blocks/incomplete(user.loc)
-		qdel(src)
 		return
 
 /obj/item/weapon/snowwall/attack_hand(mob/user)
@@ -127,20 +125,18 @@
 	if (istype(W, /obj/item/weapon/snowwall))
 		if (stage == 3)
 			to_chat(user, "You start adding snow to the wall...")
-			if (do_after(user, 20, src) && W)
+			if (do_after(user, 20, src) && stage == 3 && wall_pay_course(W, user))
 				to_chat(user, "You finish adding snow to the wall, completing it.")
-				qdel(W)
-				new /obj/covers/snow_wall/blocks(loc)
+				var/obj/covers/finished = new /obj/covers/snow_wall/blocks(loc)
+				finished.wall_build_materials = wall_build_materials
 				qdel(src)
 				return
 		else if (stage <= 2)
 			to_chat(user, "You start adding snow to the wall...")
-			if (do_after(user, 20, src))
-				if (stage <= 2)
-					to_chat(user, "You finish adding snow to the wall.")
-					stage = (stage+1)
-					icon_state = "igloo_wall_inc[stage]"
-					health = (20*stage)
-					qdel(W)
-					return
+			if (do_after(user, 20, src) && stage <= 2 && wall_pay_course(W, user))
+				to_chat(user, "You finish adding snow to the wall.")
+				stage++
+				icon_state = "igloo_wall_inc[stage]"
+				health = (20*stage)
+				return
 	..()
