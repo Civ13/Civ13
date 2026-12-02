@@ -109,6 +109,24 @@
 	aircraft_check(A.flight_burn_per_second() < car_figure, "the hand-built airframe burns less in the air than the car engine's own figure ([A.flight_burn_per_second()] < [car_figure])")
 	var/endurance = A.flight_endurance()
 	aircraft_check(endurance >= 90, "a full small tank keeps it in low flight for the demonstration's minute and a landing ([endurance] s)")
+	// The same plane drawn on a vehicle sheet promises what the pilot is told
+	// (craft/vehicle_figures.dm): the designer and the liftoff message agree.
+	var/datum/vehicle_draught/kit = vehicle_draught_from_rows("kit plane", "plane", "efficient", 3000, list("aW. a.E aW.", "a.. a.D a..", "a.. a.Y a..", "aW. a.. aW."))
+	aircraft_check(kit.fuel_capacity() == K.volume && kit.engine_burn() == E.fuelefficiency && kit.start_fuel() == E.start_fuel_needed(), "the kit plane's sheet has her tank, her engine's burn and her starting fuel ([kit.fuel_capacity()], [kit.engine_burn()], [kit.start_fuel()])")
+	aircraft_check(kit.flight_seconds(FALSE) == endurance, "her sheet gives the low flight time the pilot is told at liftoff ([kit.flight_seconds(FALSE)] s against [endurance] s)")
+	A.flight_state = AIRCRAFT_CRUISE
+	aircraft_check(kit.flight_seconds(TRUE) == A.flight_endurance() && kit.flight_seconds(TRUE) > endurance, "and the longer time at cruise ([kit.flight_seconds(TRUE)] s against [A.flight_endurance()] s)")
+	A.flight_state = AIRCRAFT_LOW
+	var/list/rolls = kit.takeoff_rolls()
+	aircraft_check(rolls[1] == A.takeoff_distance(TRUE) && rolls[2] == A.takeoff_distance(FALSE), "her sheet gives her takeoff roll on a runway and on open ground ([rolls[1]] and [rolls[2]] against [A.takeoff_distance(TRUE)] and [A.takeoff_distance(FALSE)])")
+	var/list/told = kit.figure_lines()
+	aircraft_check(findtext(jointext(told, " "), "Flight time: [endurance] s low"), "and says so in her summary ([jointext(told, " ")])")
+	var/datum/design_report/kit_report = kit.check_design()
+	aircraft_check(findtext(jointext(kit_report.texts(DESIGN_NOTE), " "), "about 102 s in low flight"), "and her checks note the flight time")
+	qdel(kit_report)
+	kit.set_engine("gasoline", 6000)
+	aircraft_check(sheet_flight_warning(kit), "a thirsty 6000 cc engine on the small tank is warned as too short a flight ([kit.flight_seconds(FALSE)] s)")
+	qdel(kit)
 	// The warning comes once, with time left to land.
 	A.low_fuel_warned = FALSE
 	A.low_fuel_watch()
@@ -132,3 +150,8 @@
 			qdel(part)
 	qdel(A)
 	aircraft_clear_patch(11, 7, 20, 16)
+
+/proc/sheet_flight_warning(datum/vehicle_draught/D)
+	var/datum/design_report/R = D.check_design()
+	. = findtext(jointext(R.texts(DESIGN_WARNING), " "), "barely time to circle and land") ? TRUE : FALSE
+	qdel(R)

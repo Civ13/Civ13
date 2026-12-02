@@ -1005,7 +1005,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	..()
 	var/datum/vehicle_draught/car = vehicle_draught()
 	if (car)
-		to_chat(user, car.summary_text())
+		to_chat(user, car.summary_text(user))
 		qdel(car)
 		return
 	var/datum/air_draught/air = air_draught()

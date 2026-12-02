@@ -162,7 +162,7 @@
 		return
 	// A bigger airframe needs a longer roll: one more runway tile for every two
 	// sections past the light plane's twelve.
-	var/extra = max(0, round((frames().len - 12) / 2))
+	var/extra = aircraft_airframe_extra_roll(frames().len)
 	takeoff_roll = initial(takeoff_roll) + extra
 	rough_takeoff_roll = initial(rough_takeoff_roll) + extra * 2
 	// Two engines lift a twin's weight, as the hangar's twin-engine plane; a
@@ -174,6 +174,10 @@
 	absorb_experimental_parts()
 	for (var/obj/O in components)
 		O.update_icon()
+
+/// Returns the runway tiles a hand-built airframe of that many sections adds to the light plane's takeoff roll.
+/proc/aircraft_airframe_extra_roll(sections)
+	return max(0, round((sections - 12) / 2))
 
 // A twin's wing engines and their tanks come loose with the rest.
 /obj/structure/vehicleparts/axis/aircraft/take_apart()
@@ -225,7 +229,11 @@
 // then a landing. The engine's own running is unchanged.
 #define AIRCRAFT_AERO_THRIFT 0.35
 /obj/structure/vehicleparts/axis/aircraft/airframe/flight_fuel_efficiency(obj/structure/engine/internal/E)
-	return min(..(), AIRCRAFT_AERO_THRIFT)
+	return aircraft_airframe_thrift(..())
+
+/// Returns the full-load burn a hand-built airframe's flight is reckoned from, for an engine of that burn.
+/proc/aircraft_airframe_thrift(efficiency)
+	return min(efficiency, AIRCRAFT_AERO_THRIFT)
 #undef AIRCRAFT_AERO_THRIFT
 
 #undef AIRCRAFT_ASSEMBLY_SPAN

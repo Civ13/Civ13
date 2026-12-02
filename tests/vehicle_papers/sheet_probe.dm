@@ -162,6 +162,41 @@ var/naval_runtime_error = FALSE
 		var/list/got = splittext(drawn.to_code(), "/")
 		naval_check(want[want.len] == got[got.len], "tile for tile as the sheet ([got[got.len]])")
 
+	// ---- What the sheet says it will do (vehicle_figures.dm) ----
+	// The built field car against its sheet: tank, burn, pace and range.
+	// As the engine maker and the workshop make a 2000 cc engine.
+	E.fuelefficiency = initial(E.fuelefficiency) * E.enginesize / 1000
+	E.maxpower = initial(E.maxpower) * E.enginesize / 1000
+	E.currentpower = E.process_power_output()
+	var/burning = engine_fuel_per_second(E.fuelefficiency, E.currentpower / E.maxpower)
+	naval_check(A.engine == E && E.fueltank == T && car.fuel_capacity() == T.volume, "the sheet has the built car's tank ([car.fuel_capacity()] against [T.volume])")
+	naval_check(car.engine_burn() == E.fuelefficiency && car.start_fuel() == E.start_fuel_needed() && car.running_burn() == burning, "its engine's burn, starting fuel and what it burns running ([car.running_burn()] against [burning])")
+	naval_check(car.run_seconds() == round(T.volume / burning), "and how long a full tank runs it ([car.run_seconds()] s)")
+	naval_check(car.top_interval() == A.gear_interval(A.speeds), "the sheet has the light axis's top gear ([car.top_interval()] against [A.gear_interval(A.speeds)])")
+	var/datum/vehicle_draught/tank = examples[3]
+	naval_check(tank.top_interval() == H.gear_interval(H.speeds), "and the heavy axis's ([tank.top_interval()] against [H.gear_interval(H.speeds)])")
+	var/told = jointext(car.figure_lines(), " ")
+	naval_check(findtext(told, "Fuel tank: 250 units") && findtext(told, "Full tank lasts:") && findtext(told, "Top speed:") && findtext(told, "Range:"), "the summary tells them ([told])")
+	naval_check(findtext(car.summary_text(), "Full tank lasts:"), "inside the sheet's summary")
+	naval_check(sheet_report_has(car, DESIGN_NOTE, "runs its engine for about"), "and the checks note the running time")
+	var/datum/vehicle_draught/truck = examples[2]
+	naval_check(findtext(jointext(truck.figure_lines(), " "), "Cargo: 80 items"), "a truck's summary counts its holds")
+	// A drawing with a gap says what is missing instead of a figure.
+	var/datum/vehicle_draught/bare = vehicle_draught_from_code(good)
+	bare.set_part(2, 1, null)
+	naval_check(findtext(jointext(bare.figure_lines(), " "), "Fuel tank: none") && !bare.run_seconds(), "a sheet with no tank says so and promises no running time")
+	bare.set_part(2, 1, "Y")
+	bare.set_engine("hotbulb", 45000)
+	naval_check(sheet_report_has(bare, DESIGN_WARNING, "will not start on less than 112.5 units"), "a great engine on a small tank is warned about its starting fuel")
+	qdel(bare)
+	// Planes: the hangar's figures for flight.
+	naval_check(plane.flight_seconds(FALSE) > 0 && plane.flight_seconds(TRUE) > plane.flight_seconds(FALSE) && plane.flight_interval(TRUE) < plane.flight_interval(FALSE) && plane.flight_interval(FALSE) < plane.top_interval(), "a plane stays up longer and flies faster at cruise than in low flight ([plane.flight_seconds(FALSE)] s, [plane.flight_seconds(TRUE)] s)")
+	var/list/long_rolls = twin.takeoff_rolls()
+	var/list/short_rolls = plane.takeoff_rolls()
+	naval_check(short_rolls[1] == 8 && short_rolls[2] == 16 && long_rolls[1] > short_rolls[1] && long_rolls[2] > short_rolls[2], "a 12 section plane rolls 8 tiles on a runway and 16 off it, a 25 section twin longer ([long_rolls[1]], [long_rolls[2]])")
+	told = jointext(plane.figure_lines(), " ")
+	naval_check(findtext(told, "Flight time:") && findtext(told, "Takeoff roll: 8 runway, 16 open ground") && findtext(told, "Burns in flight:"), "a plane's summary tells its flight time, burn and takeoff roll ([told])")
+
 /proc/vehicle_draught_kinds_ok()
 	var/list/K = draught_kinds["CAR"]
 	return K && K["read"] == /proc/vehicle_draught_from_code

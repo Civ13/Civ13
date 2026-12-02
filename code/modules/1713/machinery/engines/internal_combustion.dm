@@ -147,7 +147,17 @@
 // fuel. A bigger engine burns more, so it needs more in the tank to start.
 /// Returns the units of one accepted fuel the engine needs in its tank to start.
 /obj/structure/engine/internal/proc/start_fuel_needed()
-	return fuelefficiency * 5
+	return engine_start_fuel(fuelefficiency)
+
+// The same sums for an engine that is only drawn (craft/vehicle_figures.dm):
+// efficiency is its full-load burn, as fuelefficiency holds it once built.
+/// Returns the units of one fuel an engine of that full-load burn needs to start.
+/proc/engine_start_fuel(efficiency)
+	return efficiency * 5
+
+/// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
+/proc/engine_fuel_per_second(efficiency, share = 1)
+	return efficiency * clamp(share, 0, 1) * FUEL_CONSUMPTION_MODIFIER
 
 /// Returns the accepted fuel in the tank with enough for a start, or null.
 /obj/structure/engine/internal/proc/start_fuel()
@@ -183,7 +193,7 @@
 		return
 	if (on)
 		var/done = FALSE
-		var/fuelconsumption = fuelefficiency*(min(currentpower, maxpower)/maxpower)*FUEL_CONSUMPTION_MODIFIER //fuelconsumption is based on current load
+		var/fuelconsumption = engine_fuel_per_second(fuelefficiency, min(currentpower, maxpower)/maxpower) //fuelconsumption is based on current load
 		for (var/F in fuels)
 			if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelconsumption) && done == FALSE)
 				fueltank.reagents.remove_reagent(F, fuelconsumption)

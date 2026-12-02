@@ -30,6 +30,34 @@ instead of a ship or a submarine: kind `CAR` in `draught_kinds`
 Design code: `C13CAR/1/<name>/<axis>/<engine>/<cc>/<width>/<length>/<col,row,frame,mover,part>;...`
 with `-` for none (`DESIGN_CODE_CAR_MAX`).
 
+## Figures
+
+`code/modules/craft/vehicle_figures.dm`: `figures(pilot)` returns rows of
+label, value and hint that the window's Figures panel lists and
+`summary_text()` prints, for a full tank, a seated crew and no cargo beyond
+the allowance.
+
+- Fuel tank: the units the engine's tank holds (`fuel_capacity()`). An engine
+  draws from one tank, so several are reckoned on the smallest.
+- Starting: `engine_start_fuel()`, the units the tank must hold for a start.
+- Land vehicles: what the running engine burns a minute
+  (`engine_fuel_per_second()` at `ENGINE_IDLE_POWER_SHARE`: nothing is wired to
+  a vehicle's engine, so it burns the same in every gear), how long a full
+  tank lasts, top speed from the axis's top gear (the speed ladder, or
+  `"gears"` in `vehicle_draught_axes` for the heavy axis) and the range that
+  gives.
+- Planes: burn a minute in low flight and at cruise (`aircraft_flight_burn()`
+  on `aircraft_airframe_thrift()` plus `aircraft_running_burn()`), flight
+  time on a full tank (`aircraft_endurance_seconds()`, the same proc behind
+  the pilot's "The tank holds about N seconds of flight" at liftoff), takeoff
+  roll on a runway and on open ground (`aircraft_airframe_extra_roll()`),
+  speed (`aircraft_flight_interval()`) and range at cruise. A pilot with
+  Aviation & Rocketry sees the lower burn their training gives.
+- Cargo: 20 items for each hold.
+
+Every figure calls the proc the built vehicle uses; the probes build the
+vehicle and compare.
+
 ## Checks
 
 Kind `vehicle_sheet` (`vehicle_draught_checks.dm`, framework in
@@ -37,8 +65,11 @@ Kind `vehicle_sheet` (`vehicle_draught_checks.dm`, framework in
 engine, no fuel tank, no driver's seat, a bare corner, a weight the axis or
 engine cannot move, a turret on a plane; warnings for extra engines, tanks or
 seats, wheels off the corners, a pilot out of the wing row, tracks on a plane,
-a crew that would stall it, a turret on wood; notes for fuel, mixed wheels and
-tracks, a turret with no loader and cargo capacity. The part book covers every
+a crew that would stall it, a turret on wood, a plane with under 90 seconds of
+low flight on a full tank, an engine whose start needs over half the tank
+(an error when it needs more than the tank holds); notes for fuel, how long a
+full tank lasts, mixed wheels and tracks, a turret with no loader and cargo
+capacity. The part book covers every
 axis, frame, mover, part and engine key plus the eraser.
 
 ## Building and drawing
@@ -117,6 +148,6 @@ controls with that kind's ready-made sheet), or "Draw on the sheet" on a
 vehicle sheet. The page is
 `vehicle_designer_page()` with its data at `@@DATA@@` (contract in the file
 header); every change is sent as a code and answered with `carStats`,
-`carChecks` and `carStatus`.
+`carFigures`, `carChecks` and `carStatus`.
 
-Tests: `tests/vehicle_papers/sheet_probe.dm`, `tests/vehicle_papers/sheet_works_probe.dm`, `tests/ship_draught/test_design_checks.py`.
+Tests: `tests/vehicle_papers/sheet_probe.dm`, `tests/aircraft/engine_start.dm` (the kit plane's sheet against the pilot's liftoff figure), `tests/vehicle_papers/sheet_works_probe.dm`, `tests/ship_draught/test_design_checks.py`.

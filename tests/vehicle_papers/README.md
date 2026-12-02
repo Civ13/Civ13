@@ -49,7 +49,10 @@ key has a part description, a field car laid out by hand around an axis with
 the sheet clipped to it is compared tile by tile (a missing seat and tank
 named, everything laid out front to the north), a heavy axis refuses the
 light axis's sheet, and the assembled car is drawn back onto a sheet tile for
-tile.
+tile. Last it compares the sheet's figures (`vehicle_figures.dm`) with the
+built car: tank, burn, starting fuel, running time and top gear, the heavy
+axis's top gear, a truck's cargo, a sheet with no tank, a great engine on a
+small tank, and a plane's flight time, pace and takeoff roll.
 
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/sheet_probe.dm 300
 

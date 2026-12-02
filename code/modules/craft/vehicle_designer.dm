@@ -39,8 +39,9 @@
 //             ... each as "vehd_<name>.png" (vehicle_designer_sprites)
 //   HELP      the part book: key -> list(what, use, how)
 // The window sends ?src=REF;car=preview|save|export|import;code=<C13CAR code>;name=<name>
-// and the server answers with carStats(summary html), carChecks(json of
-// the report's data()) and carStatus(text).
+// and the server answers with carStats(summary html), carFigures(json of the
+// sheet's figures(): rows of label, value and hint, vehicle_figures.dm),
+// carChecks(json of the report's data()) and carStatus(text).
 // ============================================================
 
 #define VEHICLE_DESIGNER_WINDOW "vehicle_designer"
@@ -116,7 +117,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		D.name = D.plane() ? "plane" : (D.axis == "heavy" ? "tank" : "vehicle")
 	for (var/key in vehicle_designer_sprites)
 		H << browse_rsc(vehicle_designer_sprites[key], "vehd_[key].png")
-	show_browse(H, vehicle_designer_html(V, D), "window=[VEHICLE_DESIGNER_WINDOW];size=1000x640")
+	show_browse(H, vehicle_designer_html(V, D), "window=[VEHICLE_DESIGNER_WINDOW];size=1000x730")
 	onclose(H, VEHICLE_DESIGNER_WINDOW, V)
 	vehicle_designer_stats(H, D)
 	qdel(D)
@@ -181,7 +182,8 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	user << output(list2params(list(text)), "[VEHICLE_DESIGNER_WINDOW].browser:carStatus")
 
 /proc/vehicle_designer_stats(mob/user, datum/vehicle_draught/D)
-	user << output(list2params(list(D.summary_text())), "[VEHICLE_DESIGNER_WINDOW].browser:carStats")
+	user << output(list2params(list(D.summary_text(user))), "[VEHICLE_DESIGNER_WINDOW].browser:carStats")
+	user << output(list2params(list(json_encode(D.figures(user)))), "[VEHICLE_DESIGNER_WINDOW].browser:carFigures")
 	var/datum/design_report/R = D.check_design()
 	user << output(list2params(list(json_encode(R.data()))), "[VEHICLE_DESIGNER_WINDOW].browser:carChecks")
 	qdel(R)
@@ -232,7 +234,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 html,body{height:100%}
 body{background:#211c16;color:#e9dfc8;font-family:Verdana,sans-serif;font-size:12px;margin:0;overflow:hidden}
 #wrap{display:flex;align-items:flex-start;padding:6px 8px 0 8px}
-#plan{flex:0 0 334px;width:334px;margin-right:10px}
+#plan{flex:0 0 334px;width:334px;margin-right:10px;max-height:calc(100vh - 8px);overflow-x:hidden;overflow-y:auto}
 #side{flex:0 0 292px;width:292px;margin-right:10px}
 #info{flex:1 1 0;min-width:0}
 .sec{border:1px solid #66513b;background:#30271e;margin-bottom:8px}
@@ -281,7 +283,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 .t .ring{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}
 
 /* Figures */
-#stats{min-height:96px;line-height:1.4}
+#stats{min-height:84px;line-height:1.4}
 .fg{display:flex;margin:6px 0 5px 0}
 .fg div{flex:1 1 0;background:#262019;border:1px solid #54432f;padding:3px 0;text-align:center;margin-right:4px}
 .fg div:last-child{margin-right:0}
@@ -292,6 +294,13 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 .bar i.warn{background:#c9a52e}
 .bar i.bad{background:#c77a39}
 .bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#e9dfc8}
+#perf{margin-top:6px;border-top:1px solid #54432f;padding-top:4px}
+.pf{display:flex;align-items:baseline;line-height:1.5;cursor:help}
+.pf i{flex:0 0 96px;font-style:normal;color:#bfae96;font-size:11px}
+.pf b{flex:1 1 auto;min-width:0;font-weight:normal;color:#e9dfc8}
+.pf b em{font-style:normal;font-weight:bold;color:#ffd985}
+.pf.no b{color:#f3c79a}
+.pf:hover i{color:#ffd985}
 #st{flex:1 1 auto;min-width:0;color:#ffd985;margin-left:9px;font-size:11px;line-height:1.25}
 
 /* Palette */
@@ -341,7 +350,7 @@ img.pic{image-rendering:pixelated;-ms-interpolation-mode:nearest-neighbor;vertic
 <div id='board'><div id='gw'><div id='g'></div></div></div>
 <div class='lbl'>back</div>
 </div></div>
-<div class='sec'><h2>Figures<span id='figk'></span></h2><div class='in'><div id='stats'><span class='hint'>Reckoning...</span></div></div></div>
+<div class='sec'><h2>Figures<span id='figk'></span></h2><div class='in'><div id='stats'><span class='hint'>Reckoning...</span></div><div id='perf'></div></div></div>
 </div>
 
 <div id='side'>
@@ -503,6 +512,15 @@ o='<div class="fg"><div><b>'+m[1]+'</b><span>weight empty</span></div><div><b>'+
 o+='<div class="bar" title="Its weight with a full crew against the most it can move"><i class="'+cls+'" style="width:'+Math.min(100,Math.round(+m[2]*100/top))+'%"></i><u style="left:'+Math.round(+m[4]*100/top)+'%"></u></div>';
 o+='<div><span class="hint">Cost</span> &nbsp;<b>'+k[1]+'</b></div><div><span class="hint">Engine</span> &nbsp;'+k[2]+'</div>';
 $('stats').innerHTML=o;$('figk').innerHTML=h?h[1].replace(/ tiles wide and /,' x ').replace(/ long on /,' on '):'';}
+
+// What it will do on a full tank: rows of [label, value, hint]. The numbers
+// in a value are lit; a row with none (no tank, no engine) is a gap to fill.
+function jsonArg(s){var A=null;try{A=JSON.parse(s);}catch(e){A=null;}
+if(!A){s=(s+'').replace(/\+/g,' ');try{s=decodeURIComponent(s);}catch(e2){}try{A=JSON.parse(s);}catch(e3){A=null;}}
+return A;}
+function carFigures(s){var A=jsonArg(s),h='',i,v;if(!A||!A.length){$('perf').innerHTML='';return;}
+for(i=0;i<A.length;i++){v=esc(A[i][1]);h+='<div class="pf'+(/\d/.test(v)?'':' no')+'" title="'+esc(A[i][2]||'')+'"><i>'+esc(A[i][0])+'</i><b>'+v.replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
+$('perf').innerHTML=h;fit();}
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}
