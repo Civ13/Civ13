@@ -17682,7 +17682,7 @@
 ":sun_same_angles": ["list/a, list/b", "Returns TRUE when two sun angle lists match, or both are empty."],
 ":sun_shadows_phase": ["tod = time_of_day", "Updates sun shadows for the time of day tod, running asynchronously."],
 ":sun_tree_pool_image": ["shape, size, base_x, base_y, list/angles", "Returns the image of the pool of shade under a tree for the given shape, size and sun angles."],
-":sun_tree_shadow_image": ["shape, size, base_x, base_y, list/angles", "Returns the cached tree shadow image for the given shape, size, base offsets and sun angles."],
+":sun_tree_shadow_image": ["shape, size, base_x, base_y, list/angles", "Returns the shared tree shadow object for the given shape, size, base offsets and sun angles."],
 ":sun_tree_shadows_apply": ["", "Applies the current sun's tree shadows to every shadow caster. Returns the count handled."],
 ":sunken_hull_pressure_breath": ["turf/T, consume = FALSE", "Returns TRUE when a sunken hull has breathable air at T. When consume is TRUE, uses up one breath."],
 ":sunken_hull_pressure_same_shelter": ["turf/from, turf/destination", "Returns TRUE when from and destination are underwater in the same air-holding room of a sunken hull."],
