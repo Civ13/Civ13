@@ -107,7 +107,7 @@ class PlumbedToiletContract(unittest.TestCase):
     def test_outhouse_is_detected_by_location(self):
         # crap_inside is set only for mobs with a client and can go stale, and
         # a null tile mob used to runtime here, so emotes must not depend on it.
-        for proc in ("/mob/living/human/proc/handle_shit()", "/mob/living/human/proc/handle_piss("):
+        for proc in ("/mob/living/human/proc/handle_shit(", "/mob/living/human/proc/handle_piss("):
             code = body(WASTE, proc)
             self.assertIn("var/in_outhouse = istype(loc, /obj/structure/toilet/outhouse)", code)
             self.assertNotIn("crap_inside", code)
@@ -122,6 +122,18 @@ class PlumbedToiletContract(unittest.TestCase):
         self.assertIn("new/obj/effect/decal/cleanable/urine(src.loc)", pee)
         accidents = body(WASTE, "/mob/living/human/proc/excrement_stage_tick(")
         self.assertEqual(accidents.count("handle_piss()"), 2)
+
+    def test_pooping_emote_does_not_treat_worn_clothing_as_an_accident(self):
+        emotes = (ROOT / "code/game/mob/living/carbon/human/emotes/emote.dm").read_text(encoding="utf-8")
+        self.assertIn('if ("poop")\n\t\t\t\thandle_shit(TRUE)', emotes)
+        poo = body(WASTE, "/mob/living/human/proc/handle_shit(")
+        self.assertIn("/proc/handle_shit(intentional = FALSE)", WASTE)
+        self.assertIn("else if(w_uniform && (!intentional || !isturf(loc)))", poo)
+        self.assertIn("w_uniform.shit_overlay", poo)
+        hygiene = (ROOT / "code/modules/1713/hygiene_work.dm").read_text(encoding="utf-8")
+        self.assertIn("/mob/living/human/handle_shit(intentional = FALSE)", hygiene)
+        accidents = body(WASTE, "/mob/living/human/proc/excrement_stage_tick(")
+        self.assertEqual(accidents.count("handle_shit()"), 2)
 
     def test_fill_debits_delivered_amount_not_remaining_container_capacity(self):
         fill = body(TEXT, '/obj/structure/sink/attackby(obj/item/O as obj, mob/living/user as mob)')

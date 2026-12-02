@@ -63,7 +63,7 @@
 		H.soil(1)
 	return ..()
 
-/mob/living/human/handle_shit()
+/mob/living/human/handle_shit(intentional = FALSE)
 	var/before = bowels
 	. = ..()
 	if (bowels < before)
