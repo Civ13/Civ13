@@ -439,25 +439,36 @@
 		update_overlay()
 		update_icon()
 /obj/structure/vehicle/boat/check_sails()
-	var/timer = 15
+	if (!sails || !sails_on || !sail_step_destination())
+		return
+	// A fresh hoist replaces the old wake even if the wind changed the delay.
+	addtimer(CALLBACK(src, PROC_REF(sail_step)), sail_step_time(src, dir), TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
+
+/// Returns the water ahead, or furls the sails when the heading is blocked by land or the map edge.
+/obj/structure/vehicle/boat/proc/sail_step_destination()
+	var/turf/destination = get_step(src, dir)
+	if (istype(destination, /turf/floor/beach/water) || istype(destination, /turf/floor/trench/flooded))
+		return destination
+	visible_message("<span class='notice'>\The [src] cannot sail any farther in this direction.</span>")
+	sails_on = FALSE
+	update_overlay()
+	return null
+
+/// Moves the boat, crew and cargo one tile if the sails and current heading still allow it.
+/obj/structure/vehicle/boat/proc/sail_step()
 	if (!sails || !sails_on)
 		return
-	if (!istype(get_turf(get_step(src,dir)), /turf/floor/beach/water) && !istype(get_turf(get_step(src,dir)), /turf/floor/trench/flooded))
-		visible_message("<span class='notice'>\The [src] crashes into \the [get_turf(get_step(src,dir))]!</span>")
-		sails_on = FALSE
+	var/turf/destination = sail_step_destination()
+	if (!destination)
 		return
-	if (sails && sails_on)
-		// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).
-		timer = sail_step_time(src, dir)
-	spawn(timer)
-		for (var/mob/living/ML in ontop)
-			ML.forceMove(get_step(src, dir))
-		for (var/obj/O in ontop_o)
-			O.forceMove(get_step(src, dir))
-		forceMove(get_step(src, dir))
-		updatepassdir()
-		update_icon()
-		check_sails()
+	for (var/mob/living/ML in ontop)
+		ML.forceMove(destination)
+	for (var/obj/O in ontop_o)
+		O.forceMove(destination)
+	forceMove(destination)
+	updatepassdir()
+	update_icon()
+	check_sails()
 /obj/structure/vehicle/boat/updatepassdir()
 	if (driver)
 		driver.pixel_x = pixel_x

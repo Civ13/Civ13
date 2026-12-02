@@ -43,6 +43,7 @@ var/boat_runtime_error = FALSE
 		boat_route_checks()
 		boat_raft_checks()
 		boat_motor_checks()
+		boat_sail_checks()
 		agent_player_action_checks()
 		boat_unconscious_checks()
 	catch(var/exception/e)
@@ -292,6 +293,63 @@ var/boat_runtime_error = FALSE
 	V.driver = H
 	V.ontop += H
 	V.buckle_mob(H)
+
+/proc/boat_sail_wait(delay)
+	var/deadline = world.time + delay
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
+
+/proc/boat_sail_checks()
+	var/old_wind = map.winddirection
+	var/old_speed = map.windspeedvar
+	map.winddirection = "East"
+	map.windspeedvar = 0 // North is a slow reach, longer than the hoist cooldown.
+	var/turf/start = locate(22, 34, 1)
+	var/obj/structure/vehicle/boat/sailboat/B = new(start)
+	var/datum/agent_character/C = boat_character(22, 34, "Sailor")
+	var/mob/living/human/H = C.body
+	boat_take_helm(H, B)
+	H.set_dir(NORTH)
+	B.set_dir(NORTH)
+	var/obj/item/vehicleparts/wheel/rudder_sails/rudder = B.dwheel
+	var/delay = sail_step_time(B, NORTH)
+	rudder.attack_self(H)
+	boat_check(B.sails_on && delay > 25, "the rudder hoists the sails for a slow reach")
+	rudder.attack_self(H)
+	boat_sail_wait(delay + 3)
+	boat_check(!B.sails_on && B.loc == start && H.loc == start, "retracting the sails cancels the pending step for hull and pilot")
+
+	// Rehoist after the rudder cooldown while the old step would still be pending.
+	start = B.loc
+	rudder.attack_self(H)
+	boat_sail_wait(22)
+	rudder.attack_self(H)
+	rudder.attack_self(H)
+	boat_sail_wait(delay - 22 + 3)
+	boat_check(B.sails_on && B.loc == start, "rehoisting does not revive the previous sail step")
+	boat_sail_wait(22)
+	boat_check(B.loc == get_step(start, NORTH) && H.loc == B.loc, "the new sail step moves the boat and pilot once")
+	rudder.attack_self(H)
+	boat_sail_wait(delay + 3)
+
+	// Steering after hoisting can put dry ground ahead before the step fires.
+	start = B.loc
+	var/obj/structure/closet/crate/cargo = new(start)
+	B.MouseDrop_T(cargo, H)
+	boat_check(cargo in B.ontop_o, "the sailing outrigger has cargo aboard")
+	rudder.attack_self(H)
+	H.set_dir(EAST)
+	B.set_dir(EAST)
+	boat_sail_wait(delay + 3)
+	boat_check(!B.sails_on && B.loc == start && H.loc == start && cargo.loc == start, "turning toward shore does not beach the loaded outrigger")
+	map.winddirection = old_wind
+	map.windspeedvar = old_speed
+	agent_characters -= H
+	qdel(H)
+	qdel(B)
+	qdel(cargo)
 
 /proc/boat_knock_out(mob/living/human/H)
 	H.Paralyse(5)

@@ -19,5 +19,9 @@ the way back; nearby boats in `character_observe`; boarding twice refused; a
 motor boat's stall reasons (no fuel, engine off) and its fuel and cargo row;
 dragging a crate onto a boat's deck, and refusing a drag out of reach.
 
-Not covered: sail and engine-in-gear movement loops, wind, and boats crossing
+The sailing outrigger cases use the pilot's rudder to retract the sails while a
+step is pending, hoist again after the cooldown, and turn a loaded boat toward
+shore before its next step. They check the hull, pilot and crate positions.
+
+Not covered: engine-in-gear movement loops, variable wind, and boats crossing
 map areas that block rafts (the Caribbean sea).
