@@ -727,6 +727,27 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual('1731', argv[argv.index('--control-port') + 1])
         self.assertEqual('1713', argv[argv.index('--doorman-port') + 1])
 
+    def test_supervise_retries_daily_maintenance_after_a_worker_fails_to_start(self):
+        self.group['maintenance'] = {'enabled': True, 'time': '03:00'}
+        group = self.write_group()
+        maintenance = shard_group.daily_maintenance
+        now = time.mktime((2026, 11, 23, 3, 1, 0, 0, 0, -1))
+        state_path = maintenance.folder(group) / 'state.json'
+        previous = {'day': '2026-11-22', 'scheduled': True, 'phase': 'done'}
+        maintenance.write_json(state_path, previous)
+        start = mock.Mock(side_effect=[FileNotFoundError('Python is unavailable'), 5151])
+
+        with mock.patch.object(maintenance.time, 'time', return_value=now):
+            self.assertEqual({'maintenance_error': 'Python is unavailable'}, shard_group.supervise(group, start))
+            self.assertEqual(previous, maintenance.status(shard_group, group)['last'])
+            self.assertEqual('2026-11-23 03:00', maintenance.next_run(group))
+            self.assertEqual({'maintenance': '2026-11-23'}, shard_group.supervise(group, start))
+            self.assertEqual({}, shard_group.supervise(group, start), 'a successful launch consumes the slot')
+            self.assertEqual('2026-11-24 03:00', maintenance.next_run(group))
+
+        self.assertEqual(2, start.call_count)
+        self.assertIn('--scheduled', start.call_args.args[0])
+
     def test_setup_of_one_region_tells_the_running_relay_its_port(self):
         self.group['relay_port'] = 1730
         group = self.write_group()
