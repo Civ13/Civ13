@@ -34,13 +34,16 @@ var/global/list/faith_god_rules_cache = null
 // id -> list(kind, text, weight, scope, blank choices or null). Later PRs add
 // the rules their systems can check (holy sites, houses, sanctity, conduct).
 /proc/faith_god_catalogue()
-	return list(
+	. = list(
 		"traditions" = list("kind" = "Faith shape", "text" = "The faith's tradition is one of", "weight" = 1, "scope" = "faith", "choices" = faith_styles(), "many" = TRUE),
 		"symbols" = list("kind" = "Faith shape", "text" = "The faith's symbol is one of", "weight" = 1, "scope" = "faith", "choices" = faith_symbols(), "many" = TRUE),
 		"head_follower" = list("kind" = "Faith shape", "text" = "The faith's head follows me", "weight" = 1, "scope" = "faith"),
 		"no_other_god" = list("kind" = "Faith shape", "text" = "No member follows another god", "weight" = 1, "scope" = "faith"),
 		"tradition_titles" = list("kind" = "Faith shape", "text" = "The faith keeps its tradition's own rank titles", "weight" = 1, "scope" = "faith"),
 	)
+	var/list/conduct = god_conduct_catalogue() // god_might.dm: followers' own conduct
+	for (var/id in conduct)
+		.[id] = conduct[id]
 
 /proc/faith_god_rule_text(id, list/values)
 	var/list/rule = faith_god_catalogue()[id]
@@ -98,7 +101,12 @@ var/global/list/faith_god_rules_cache = null
 		for (var/line in row["commandments"])
 			if (istext(line) && length(line) && length(line) <= 200 && commandments.len < FAITH_GOD_COMMANDMENTS_MAX)
 				commandments += line
-	return list("rules" = rules, "commandments" = commandments, "published" = isnum(row["published"]) ? row["published"] : 0)
+	var/list/since = list() // god_might.dm: when each rule began to count towards strictness
+	if (islist(row["since"]))
+		for (var/id in rules)
+			if (isnum(row["since"][id]))
+				since[id] = row["since"][id]
+	return list("rules" = rules, "commandments" = commandments, "published" = isnum(row["published"]) ? row["published"] : 0, "since" = since)
 
 /proc/faith_god_rules_save()
 	if (!islist(faith_god_rules_cache))
@@ -399,12 +407,15 @@ var/global/list/faith_god_rules_cache = null
 		if (temples.len)
 			line += "<br>&nbsp;&nbsp;Temples: [jointext(temples, "; ")]"
 		lines += line
+	lines += god_might_line(claim) // god_might.dm
+	for (var/text in god_compliance_lines(claim))
+		lines += "&nbsp;&nbsp;[html_encode(text)]"
 	var/list/R = faith_registry()
 	for (var/name in R)
 		var/list/F = R[name]
 		if (F["seeking"] == claim && F["god"] != claim)
 			lines += "<i>[html_encode(name)] seeks you.</i> Take it up from this menu."
-	if (lines.len == 1)
+	if (lines.len == 2)
 		lines += "No faith worships you yet."
 	to_chat(src, "<div class='examine'>[jointext(lines, "<br>")]</div>")
 
@@ -520,10 +531,13 @@ var/global/list/faith_god_rules_cache = null
 				if (!value || value == "Done")
 					break
 				values += value
+				if (rule["one"])
+					break
 			if (!values.len)
 				continue
 		draft[id] = values
-	var/list/clean = faith_god_clean(list("rules" = draft, "commandments" = commandments, "published" = world.realtime))
+	var/list/since = god_rules_since(row, draft) // god_might.dm
+	var/list/clean = faith_god_clean(list("rules" = draft, "commandments" = commandments, "published" = world.realtime, "since" = since))
 	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
 		return
 	L = faith_god_rules_load(TRUE)

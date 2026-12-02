@@ -61,6 +61,7 @@
 	. = 0
 	for (var/mob/living/human/M in attendees)
 		A.arcane_altar_worship(M)
+		M.faith_note_worship() // god_might.dm
 		if (divine_book_key(M.divine_patron) != god || !M.magic_allowed() || M.faith_god_dormant())
 			continue
 		var/obj/target = null

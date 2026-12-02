@@ -149,7 +149,7 @@ var/global/list/arcane_warded = list()
 	return owners
 
 /mob/living/human/proc/arcane_ward_apply(obj/O, list/materials, list/owners)
-	var/charges = arcane_imbue_charges("warding", materials)
+	var/charges = arcane_imbue_charges("warding", materials, divine_book_key(divine_patron))
 	O.arcane_ward_end()
 	O.arcane_ward_charges = charges
 	O.arcane_ward_owners = owners.Copy()
