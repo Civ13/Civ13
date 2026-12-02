@@ -20,7 +20,8 @@
 	selected_tool = "Armor carrier"
 	assembly_time = 100
 
-// Requirements are exact types, except that finished wool sheets can pay cloth.
+// Requirements are exact types, except that finished wool sheets can pay cloth
+// and steel stack variants can pay steel.
 // Material checks still reject relabelled stack subtypes.
 /obj/structure/component_workbench/armor/proc/armor_recipes()
 	return list(
@@ -45,16 +46,73 @@
 	var/list/R = armor_recipes()[choice]
 	return R && map && map.ordinal_age >= R["era"] && crafting_node_allowed(H, R["node"])
 
-/obj/structure/component_workbench/armor/proc/input_valid(obj/item/I, input_type, list/cost)
+// Type and material identity only; input_valid adds the amount checks.
+/obj/structure/component_workbench/armor/proc/input_kind_matches(obj/item/I, input_type, list/cost)
 	if (!islist(cost) || QDELETED(I)) return FALSE
 	if (input_type == /obj/item/stack/material/cloth)
 		if (!is_cloth_sheet(I)) return FALSE
+	else if (input_type == /obj/item/stack/material/steel)
+		if (!istype(I, /obj/item/stack/material/steel)) return FALSE
 	else if (I.type != input_type) return FALSE
 	if (istype(I, /obj/item/stack/material))
 		var/obj/item/stack/material/S = I
 		var/material/M = S.get_material()
-		return M && (M.name == cost[2] || (input_type == /obj/item/stack/material/cloth && is_cloth_sheet(S))) && S.amount == round(S.amount) && S.amount <= S.max_amount && S.can_use(cost[1])
+		return M && (M.name == cost[2] || (input_type == /obj/item/stack/material/cloth && is_cloth_sheet(S)))
 	return TRUE
+
+/obj/structure/component_workbench/armor/proc/input_valid(obj/item/I, input_type, list/cost)
+	if (!input_kind_matches(I, input_type, cost)) return FALSE
+	if (istype(I, /obj/item/stack/material))
+		var/obj/item/stack/material/S = I
+		return S.amount == round(S.amount) && S.amount <= S.max_amount && S.can_use(cost[1])
+	return TRUE
+
+/// Returns the player-facing name of one recipe input.
+/obj/structure/component_workbench/armor/proc/input_label(input_type)
+	if (input_type == /obj/item/stack/material/steel) return "steel (any grade)"
+	if (input_type == /obj/item/stack/material/resin_laminate) return "resin laminate sheets"
+	return "[initial(input_type:name)]"
+
+/// Returns the inputs of recipe choice as text, such as "6 resin laminate sheets, 14 steel".
+/obj/structure/component_workbench/armor/proc/requirement_text(choice)
+	var/list/R = armor_recipes()[choice]
+	if (!R) return ""
+	var/list/parts = list()
+	for (var/input_type in R["inputs"])
+		var/list/cost = R["inputs"][input_type]
+		parts += "[cost[1]] [input_label(input_type)]"
+	return jointext(parts, ", ")
+
+/// Returns why held item I cannot be staged for the selected recipe, or null when nothing specific applies.
+/obj/structure/component_workbench/armor/proc/input_refusal(obj/item/I, mob/living/human/H)
+	if (QDELETED(I)) return null
+	if (busy) return "[src] is busy. Wait for the work to finish, or retrieve to cancel it."
+	var/list/R = armor_recipes()[selected_tool]
+	if (!R) return null
+	if (!recipe_available(H, selected_tool))
+		var/datum/research_node/N = get_research_node(R["node"])
+		return "[selected_tool] is not unlocked for you: it needs [N ? N.name : R["node"]] research in era [R["era"]] or later."
+	var/list/requirements = R["inputs"]
+	for (var/input_type in requirements)
+		var/list/cost = requirements[input_type]
+		if (!input_kind_matches(I, input_type, cost)) continue
+		for (var/obj/item/stored in contents)
+			if (input_requirement(stored, requirements) == input_type)
+				return "[src] already holds the [input_label(input_type)] for [selected_tool]. Retrieve to swap it."
+		if (istype(I, /obj/item/stack))
+			var/obj/item/stack/S = I
+			if (!S.can_use(cost[1]))
+				return "[selected_tool] needs one stack of at least [cost[1]] [input_label(input_type)]; that stack holds only [S.amount]. Merge your stacks first."
+		return null
+	if (contents.len >= requirements.len)
+		return "[src] already holds every input for [selected_tool]. Assemble it, or retrieve to clear the bench."
+	for (var/other in armor_recipes())
+		if (other == selected_tool) continue
+		var/list/other_inputs = armor_recipes()[other]["inputs"]
+		for (var/input_type in other_inputs)
+			if (input_kind_matches(I, input_type, other_inputs[input_type]))
+				return "[selected_tool] does not use [I]; it needs [requirement_text(selected_tool)]. Select a recipe that takes it, such as [other], first."
+	return "[selected_tool] does not use [I]; it needs [requirement_text(selected_tool)]."
 
 // Canonical requirement key, not the supplied item's identity. No new saved state.
 /obj/structure/component_workbench/armor/proc/input_requirement(obj/item/I, list/requirements)
@@ -87,8 +145,11 @@
 	return H.transfer_held_item_to(I, src) && I.loc == src
 
 /obj/structure/component_workbench/armor/attackby(obj/item/I, mob/living/human/H)
-	if (insert(I, H)) to_chat(H, "You stage [I] on [src].")
-	else to_chat(H, "Hold a complete listed input for an unlocked recipe.")
+	if (insert(I, H))
+		to_chat(H, "You stage [I] on [src].")
+		return
+	var/refusal = input_refusal(I, H)
+	to_chat(H, refusal ? refusal : "Select an unlocked recipe, then insert one full stack of each listed material. Check Status for the recipe and amounts.")
 
 /obj/structure/component_workbench/armor/proc/commit_armor(mob/living/human/H, choice, list/staged, list/amounts, turf/site, datum/epoch)
 	if (!busy || cancelled || assembler != H || !can_use(H) || loc != site || selected_tool != choice || epoch != persistence_admission_identity || !recipe_available(H, choice)) return
@@ -135,7 +196,10 @@
 	var/message = "[selected_tool] requires: "
 	for (var/input_type in requirements)
 		var/list/cost = requirements[input_type]
-		message += "[cost[1]] [initial(input_type:name)]; "
+		var/staged = FALSE
+		for (var/obj/item/stored in contents)
+			if (input_requirement(stored, requirements) == input_type) staged = TRUE
+		message += "[cost[1]] [input_label(input_type)][ispath(input_type, /obj/item/stack) ? " in one stack" : ""] ([staged ? "staged" : "missing"]); "
 	return "[message]Research: [R["node"]], era [R["era"]]-8. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 
 /obj/structure/component_workbench/armor/attack_hand(mob/living/human/H)
