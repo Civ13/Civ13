@@ -102,8 +102,10 @@ var/effort_runtime = FALSE
 	var/rest_gain = H.stats["stamina"][1] - 50
 	effort_check(rest_gain > 0 && H.stamina_reserve_left() == left, "ordinary rest restores the normal pool before the reserve")
 	H.stats["stamina"][1] = 50
+	ordinary_cost = H.combat_weapon_swing_stamina(tool)
 	tool.attack(T, H)
-	effort_check(T.received_force == tool.force * 0.8 && abs(50 - H.stats["stamina"][1] - ordinary_cost * 0.65) < 0.01, "a conserved swing is cheaper and weaker")
+	effort_check(abs(T.received_force - tool.force * 0.8) < 0.01, "a conserved swing has lower force ([T.received_force])")
+	effort_check(abs(50 - H.stats["stamina"][1] - ordinary_cost * 0.65) < 0.01, "a conserved swing spends less ([50 - H.stats["stamina"][1]] vs usual [ordinary_cost])")
 	H.set_stamina_weight("Power", "Balanced")
 	var/before = H.stats["stamina"][1]
 	H.Life()
@@ -116,6 +118,41 @@ var/effort_runtime = FALSE
 	H.stats["stamina"][1] = H.diet_stamina_cap()
 	H.Life()
 	effort_check(H.stamina_reserve_left() > left, "a tick beginning at normal capacity replenishes reserve")
+	H.stats["stamina"][1] = 50
+	var/obj/structure/cellar_pump/lever/pump = new(get_turf(H))
+	pump.pumped_until = world.time + 2900
+	H.set_stamina_weight("Work", "Push")
+	pump.attack_hand(H)
+	effort_check(!pump.busy && abs(50 - H.stats["stamina"][1] - 3) < 0.01, "one completed Push stroke charges three stamina")
+	pump.pumped_until = world.time
+	pump.stroke(1.2)
+	effort_check(pump.pumped_until == world.time + 360, "a Push pump stroke gives 360 deciseconds of drainage")
+	H.set_stamina_weight("Footwork", "Push")
+	H.defense_intent = I_DODGE
+	H.lying = FALSE
+	before = H.stats["stamina"][1]
+	H.attempt_dodge()
+	effort_check(H.stats["stamina"][1] == before - 6, "a Push dodge attempt is charged whether it lands or misses")
+	H.defense_intent = I_PARRY
+	before = H.stats["stamina"][1]
+	H.attempt_dodge()
+	effort_check(H.stats["stamina"][1] == before, "no dodge effort is spent outside dodge stance")
+	H.SetWeakened(8)
+	H.next_get_up = 0
+	before = H.stats["stamina"][1]
+	var/usual_wait = H.get_up_delay()
+	var/started = world.time
+	var/stood = H.try_get_up()
+	effort_check(stood && !H.weakened && world.time - started < usual_wait, "Push gets the character back up sooner")
+	effort_check(H.stats["stamina"][1] == before - 22.5, "Push rise pays its Footwork cost once")
+	var/obj/screen/needs/hud = new
+	hud.parentmob = H
+	H.stamina_reserve_spent = 0
+	hud.update_icon()
+	effort_check(hud.overlays.len == 3, "the full reserve leaves the ordinary HUD unchanged")
+	H.stamina_reserve_spent = 4
+	hud.update_icon()
+	effort_check(hud.overlays.len == 4, "a shared-reserve notch appears below the normal bar after borrowing")
 	H.set_stamina_weight("Footwork", "Conserve")
 	H.set_stamina_weight("Movement", "Push")
 	H.stamina_conserve_ticks = 2

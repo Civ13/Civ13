@@ -14,7 +14,7 @@
 
 /// Returns the selected effort for this activity, including the legacy default.
 /mob/living/human/proc/stamina_weight(activity)
-	var/value = stamina_weights?[activity]
+	var/value = islist(stamina_weights) && activity ? stamina_weights[activity] : null
 	return value == "Conserve" || value == "Push" ? value : "Balanced"
 
 /// Changes one row without touching either pool or its recovery.
@@ -33,6 +33,10 @@
 /// Returns the remaining shared reserve in stamina points.
 /mob/living/human/proc/stamina_reserve_left()
 	return clamp(EFFORT_RESERVE - stamina_reserve_spent, 0, EFFORT_RESERVE)
+
+/// Positions the HUD notch under the ordinary stamina bar while reserve is in use.
+/mob/living/human/proc/stamina_reserve_marker(width)
+	return stamina_reserve_spent > 0 ? round((width - 1) * stamina_reserve_left() / EFFORT_RESERVE) : -1
 
 /// Quotes an action's cost without spending stamina or changing recovery.
 /mob/living/human/proc/weighted_stamina_cost(activity, base)
@@ -102,7 +106,7 @@
 
 /// Builds the existing TGUI panel's rows for this body.
 /mob/living/human/proc/stamina_sections()
-	var/list/activities = list("Work" = "Carry a person at a run or work a hand pump.", "Movement" = "Running pace, including sprints.", "Power" = "Strength of deliberate melee weapon swings.", "Footwork" = "Getting back up and deliberate dodge stance.")
+	var/list/activities = list("Work" = "Carry someone at a run. Push also pumps more water per stroke.", "Movement" = "Running pace, including sprints.", "Power" = "Damage from deliberate melee weapon swings.", "Footwork" = "Get up more slowly or quickly. Push can buy a better dodge attempt.")
 	var/list/rows = list()
 	for (var/activity in activities)
 		var/list/buttons = list()
