@@ -105,6 +105,12 @@ def summarize_range(result):
     }
 
 
+def write_summary(output, summary):
+    report = json.dumps(summary, indent=2)
+    (output / "summary.json").write_text(report, encoding="utf-8")
+    print(report)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("probe", choices=sorted(PROBES))
@@ -136,28 +142,32 @@ def main():
         params = f"skip_persistence=1&window_ds={args.window_ds}"
         command = [str(args.byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-ip", "127.0.0.1",
                    "-params", params, "-log", "startup.log"]
+        run_failure = None
         started = time.monotonic()
         with (output / "stdout.log").open("w") as out, (output / "stderr.log").open("w") as err:
             process = subprocess.Popen(command, cwd=output, stdout=out, stderr=err)
             try:
-                while process.poll() is None:
-                    if time.monotonic() - started > args.deadline:
-                        raise SystemExit(f"Whole-daemon {args.deadline}-second deadline")
-                    time.sleep(2)
+                remaining = max(0, args.deadline - (time.monotonic() - started))
+                process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                run_failure = f"Whole-daemon {args.deadline}-second deadline"
             finally:
                 if process.poll() is None:
                     process.kill()
                     process.wait(timeout=10)
         result_path = output / "result.json"
-        if not result_path.exists():
-            raise SystemExit(f"No result.json (daemon exit {process.returncode}); see {output}")
+        if not run_failure and not result_path.exists():
+            run_failure = f"No result.json (daemon exit {process.returncode}); see {output}"
+        if run_failure:
+            write_summary(output, {"probe": args.probe, "passed": False, "failure": run_failure,
+                                   "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode})
+            raise SystemExit(run_failure)
         result = json.loads(result_path.read_text())
         summary = {"probe": args.probe, "passed": bool(result.get("passed")), "failure": result.get("failure"),
                    "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode}
         if summary["passed"]:
             summary.update(summarize_projectile(result) if args.probe == "projectile" else summarize_range(result))
-        (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        print(json.dumps(summary, indent=2))
+        write_summary(output, summary)
         if not summary["passed"]:
             raise SystemExit(1)
     finally:
