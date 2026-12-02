@@ -842,24 +842,34 @@ class AtlasPRComparisonTests(unittest.TestCase):
             self.assertEqual(proof,expected);self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
 
     def test_shallow_older_pr_deepens_and_returns_the_same_proof(self):
-        with atlas_graph() as f:
-            g=f['run'];g('checkout','-q','base')
-            for i in range(refs.INITIAL_ATLAS_DEPTH+2):
-                base=f['commit']('base.txt',str(i))
-            g('checkout','-q','pr');head=f['commit']('pr.txt','PR\n')
-            expected=refs.atlas_pr_comparison(base,head)
-            clone=f['directory']/'shallow';g('clone','-q','--depth=1','--branch','pr',f['root'].as_uri(),str(clone))
-            with patch.object(refs,'git',wraps=refs.git) as commands:
-                proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
-            fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
-            self.assertEqual([c.args for c in fetches],[
-                ('--no-replace-objects','fetch','--no-tags','--depth=32','origin',base,head),
-                ('--no-replace-objects','fetch','--no-tags','--depth=2049','origin',base,head),
-            ])
-            self.assertGreater(fetches[0].kwargs['timeout'],fetches[1].kwargs['timeout'])
-            self.assertLessEqual(fetches[0].kwargs['timeout'],90)
-            self.assertEqual(proof,expected)
-            self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
+        cases = (
+            (refs.INITIAL_ATLAS_DEPTH + 2, [32, 64]),
+            (refs.INTERMEDIATE_ATLAS_DEPTH + 2, [32, 64, 2049]),
+        )
+        for base_commits, expected_depths in cases:
+            with self.subTest(base_commits=base_commits), atlas_graph() as f:
+                git = f['run']
+                git('checkout', '-q', 'base')
+                for i in range(base_commits):
+                    base = f['commit']('base.txt', str(i))
+                git('checkout', '-q', 'pr')
+                head = f['commit']('pr.txt', 'PR\n')
+                expected = refs.atlas_pr_comparison(base, head)
+                clone = f['directory'] / 'shallow'
+                git('clone', '-q', '--depth=1', '--branch', 'pr', f['root'].as_uri(), str(clone))
+                with patch.object(refs, 'git', wraps=refs.git) as commands:
+                    proof = refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
+                fetches = [call for call in commands.call_args_list if 'fetch' in call.args]
+                self.assertEqual([call.args for call in fetches], [
+                    ('--no-replace-objects', 'fetch', '--no-tags', f'--depth={depth}', 'origin', base, head)
+                    for depth in expected_depths
+                ])
+                timeouts = [call.kwargs['timeout'] for call in fetches]
+                self.assertLessEqual(timeouts[0], 90)
+                for previous, remaining in zip(timeouts, timeouts[1:]):
+                    self.assertGreater(previous, remaining)
+                self.assertEqual(proof, expected)
+                self.assertEqual(git('rev-parse', 'HEAD', cwd=clone), head)
 
     def test_incomplete_bounded_fetch_fails_without_exceeding_depth_limit(self):
         with atlas_graph() as f:
