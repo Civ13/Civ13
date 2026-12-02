@@ -885,11 +885,17 @@ class AtlasPRComparisonTests(unittest.TestCase):
                 self.assertEqual(proof, expected)
                 self.assertEqual(git('rev-parse', 'HEAD', cwd=clone), head)
 
-    def test_only_one_stale_boundary_during_deepening_is_retryable(self):
+    def test_only_one_shallow_boundary_failure_is_retryable(self):
         stale = 'fatal: shallow file has changed since we read it'
-        cases = (([stale], True, [1, 2, 2, 2049]),
-                 ([stale, stale], False, [1, 2, 2]),
-                 (['fatal: failed to fetch'], False, [1, 2]))
+        lock_busy = "fatal: Unable to create '/tmp/fixture/shallow/.git/shallow.lock': File exists."
+        other_lock = lock_busy.replace('shallow.lock', 'index.lock')
+        cases = ((2, [stale], True, [1, 2, 2, 2049]),
+                 (2, [lock_busy], True, [1, 2, 2, 2049]),
+                 (1, [lock_busy], True, [1, 1, 2, 2049]),
+                 (2, [stale, stale], False, [1, 2, 2]),
+                 (2, [lock_busy, lock_busy], False, [1, 2, 2]),
+                 (2, [other_lock], False, [1, 2]),
+                 (2, ['fatal: failed to fetch'], False, [1, 2]))
         with atlas_graph() as f:
             git = f['run']
             git('checkout', '-q', 'base')
@@ -898,7 +904,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
             git('checkout', '-q', 'pr')
             head = f['commit']('pr.txt', 'PR')
             expected = refs.atlas_pr_comparison(base, head)
-            for index, (errors, passes, expected_depths) in enumerate(cases):
+            for index, (fault_depth, errors, passes, expected_depths) in enumerate(cases):
                 with self.subTest(errors=errors):
                     clone = f['directory'] / str(index)
                     git('clone', '-q', '--depth=1', '--branch', 'pr', f['root'].as_uri(), str(clone))
@@ -910,7 +916,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
                         if 'fetch' in command:
                             depth = int(next(arg.split('=')[1] for arg in command if arg.startswith('--depth=')))
                             depths.append(depth)
-                            if depth == 2 and pending:
+                            if depth == fault_depth and pending:
                                 return subprocess.CompletedProcess(command, 128, '', pending.pop(0))
                         return original_run(command, **kwargs)
 
@@ -919,7 +925,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
                         if passes:
                             self.assertEqual(refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone), expected)
                         else:
-                            with self.assertRaisesRegex(RuntimeError, errors[-1]):
+                            with self.assertRaisesRegex(RuntimeError, re.escape(errors[-1])):
                                 refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
                     self.assertEqual(depths, expected_depths)
                     self.assertEqual(git('rev-parse', 'HEAD', cwd=clone), head)
