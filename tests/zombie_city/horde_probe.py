@@ -47,6 +47,20 @@ def runtime_errors(output):
     return rows
 
 
+def summarize(result, errors, daemon_exit, wall_seconds, output):
+    passed = [row["check"] for row in result.get("checks", []) if row.get("passed")]
+    missing = [name for name in REQUIRED_CHECKS if name not in passed]
+    mode_errors = {key: count for key, count in errors.items() if any(part in key for part in ("zombie_city", "region_raid", "region_travel"))}
+    failure = result.get("failure")
+    if daemon_exit and not failure:
+        failure = f"DreamDaemon exited with status {daemon_exit}"
+    return {"passed": bool(result.get("passed")) and daemon_exit == 0 and not missing and not mode_errors,
+            "failure": failure, "failed_phase": result.get("failed_phase"),
+            "missing_checks": missing, "mode_runtime_errors": mode_errors,
+            "other_runtime_error_sites": len(errors) - len(mode_errors),
+            "wall_seconds": wall_seconds, "daemon_exit": daemon_exit, "output": str(output)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--byond-bin", type=Path, required=True)
@@ -92,14 +106,7 @@ def main():
         if not (output / "result.json").exists():
             raise RuntimeError(f"No result.json (daemon exit {process.returncode}); see {output}")
         result = json.loads((output / "result.json").read_text())
-        passed = [row["check"] for row in result.get("checks", []) if row.get("passed")]
-        missing = [name for name in REQUIRED_CHECKS if name not in passed]
-        mode_errors = {key: count for key, count in errors.items() if any(part in key for part in ("zombie_city", "region_raid", "region_travel"))}
-        summary = {"passed": bool(result.get("passed")) and not missing and not mode_errors,
-                   "failure": result.get("failure"), "failed_phase": result.get("failed_phase"),
-                   "missing_checks": missing, "mode_runtime_errors": mode_errors,
-                   "other_runtime_error_sites": len(errors) - len(mode_errors),
-                   "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode, "output": str(output)}
+        summary = summarize(result, errors, process.returncode, round(time.monotonic() - started), output)
         (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
         print(json.dumps(summary, indent=2))
         if not summary["passed"]:
