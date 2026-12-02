@@ -87,6 +87,32 @@ describe('window title bar', () => {
     }
   });
 
+  it.each(['drag', 'resize'])('resumes a %s from the destination geometry when display scale changes', async kind => {
+    const urls = capture();
+    const view = render(<><TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} /><ResizeHandles windowId="w1" /></>);
+    const handle = kind === 'drag' ? screen.getByRole('heading').parentElement! : view.container.querySelector('.civ13-resize--se')!;
+    const property = kind === 'drag' ? 'pos' : 'size';
+    const pointer = (x: number, y: number) => ({ button: 0, pointerId: 1, isPrimary: true, screenX: x, screenY: y });
+    try {
+      vi.stubGlobal('devicePixelRatio', 1);
+      fireEvent.pointerDown(handle, pointer(700, 150));
+      const original = urls.at(-1)!;
+      vi.stubGlobal('devicePixelRatio', 2);
+      fireEvent.pointerMove(handle, pointer(400, 100));
+      const destination = urls.at(-1)!;
+      expect(destination).not.toBe(original);
+      fireEvent.pointerUp(handle, pointer(422, 111));
+      const callbacks = window as unknown as Record<string, (props: unknown) => void>;
+      callbacks[destination.searchParams.get('callback')!]({ [property]: { x: 800, y: 600 } });
+      callbacks[original.searchParams.get('callback')!]({ [property]: { x: 300, y: 200 } });
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      expect(urls.filter(url => url.host === 'winset').map(url => url.searchParams.get(property)))
+        .toEqual([kind === 'drag' ? '844,622' : '844x622']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('completes a released drag while a resize is waiting for its own reply', async () => {
     const urls = capture();
     const view = render(<><TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} /><ResizeHandles windowId="w1" /></>);

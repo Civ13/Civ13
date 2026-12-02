@@ -68,23 +68,41 @@ function startGesture(windowId: string, event: ReactPointerEvent<HTMLElement>, e
   const gesture = ++newestGesture[property];
   const pointerId = event.pointerId;
   let cancelled = false;
-  const ratio = window.devicePixelRatio || 1;
-  const start = { x: event.screenX * ratio, y: event.screenY * ratio };
+  let ratio = window.devicePixelRatio || 1;
+  let start = { x: event.screenX, y: event.screenY };
   let base: Point | null = null;
   let latest: Point | null = null;
   let frame = 0;
   const apply = () => {
     frame = 0;
     if (!base || !latest || cancelled || gesture !== newestGesture[property] || !handle.isConnected) return;
-    const dx = latest.x - start.x, dy = latest.y - start.y;
+    const dx = (latest.x - start.x) * ratio, dy = (latest.y - start.y) * ratio;
     if (!edge) winset(windowId, { pos: `${Math.round(base.x + dx)},${Math.round(base.y + dy)}` });
     else winset(windowId, { size: `${Math.max(MIN_WIDTH, Math.round(base.x + dx * edge.x))}x${Math.max(MIN_HEIGHT, Math.round(base.y + dy * edge.y))}` });
   };
   const schedule = () => { if (base && latest && !frame) frame = window.requestAnimationFrame(apply); };
-  winget(windowId, property).then(value => { base = value; schedule(); });
+  const readBase = (origin: Point) => {
+    winget(windowId, property).then(value => {
+      if (start !== origin) return;
+      base = value;
+      schedule();
+    });
+  };
+  readBase(start);
   const move = (moved: PointerEvent) => {
     if (moved.pointerId !== pointerId) return;
-    const point = { x: moved.screenX * ratio, y: moved.screenY * ratio };
+    const point = { x: moved.screenX, y: moved.screenY };
+    const currentRatio = window.devicePixelRatio || 1;
+    if (currentRatio !== ratio) {
+      // Screen coordinates can change origin when a window changes displays.
+      // Resume from the native geometry on the new display.
+      ratio = currentRatio;
+      start = point;
+      base = null;
+      latest = null;
+      readBase(start);
+      return;
+    }
     const previous = latest ?? start;
     if (point.x === previous.x && point.y === previous.y) return;
     latest = point;
