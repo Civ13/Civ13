@@ -11892,6 +11892,8 @@
 "/obj/structure/vehicle/bicycle:rider_ready": ["", "Returns TRUE when the rider is able to keep pedalling."],
 "/obj/structure/vehicle/bicycle:secondary_control": ["mob/living/human/H", "Brakes the bicycle for rider H, stopping its movement."],
 "/obj/structure/vehicle/bicycle:slope_delay": ["turf/start, turf/target, interval", "Returns the movement delay for the slope from start to target at the given interval."],
+"/obj/structure/vehicle/boat:sail_step": ["", "Moves the boat, crew and cargo one tile if the sails and current heading still allow it."],
+"/obj/structure/vehicle/boat:sail_step_destination": ["", "Returns the water ahead, or furls the sails when the heading is blocked by land or the map edge."],
 "/obj/structure/vehicle/carriage:apply_shape": ["", "Applies the carriage's facing to its direction and bounding box."],
 "/obj/structure/vehicle/carriage:beside_turf": ["atom/movable/A", "Returns a free turf beside the carriage where A can be placed, or null."],
 "/obj/structure/vehicle/carriage:can_fit_lane": ["mob/living/simple_animal/incoming", "Returns TRUE when the carriage has room in its lane for the incoming animal."],
