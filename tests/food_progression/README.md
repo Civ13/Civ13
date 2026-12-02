@@ -7,6 +7,11 @@ capacity, including an overflow small enough for normal reagent pruning. Thin
 brine and concentrated brine produce usable salt piles. Plain water and dry
 salt retain their existing behavior.
 
+Run `python3 tests/ecology_spawning/run_linux.py . tests/food_progression/can_expiry.dm 180`
+to check expired contents in open cans. The probe loads food through the
+normal packing action, calls the production expiration callback, and checks
+that another serving can use the freed slot.
+
 `run.py --probe barrels` covers the portable barrel's specialized ingredient
 handler: actual paid ore units and exact capacity, subtype/final-hand cleanup,
 actor/lid/stock/save guards, whole/depleted/trace manure, partial/zero-transfer
