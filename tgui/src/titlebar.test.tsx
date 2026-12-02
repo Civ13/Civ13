@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Window } from './layouts';
-import { TitleBar, TitleBarSlot, useNativeTitleBar, winget } from './titlebar';
+import { ResizeHandles, TitleBar, TitleBarSlot, useNativeTitleBar, winget } from './titlebar';
 
 afterEach(() => { cleanup(); delete (window as { cef_to_byond?: unknown }).cef_to_byond; });
 
@@ -41,7 +41,7 @@ describe('window title bar', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.push(callback); return frames.length; });
     render(<TitleBar title="Moving" status={2} windowId="w1" onSlot={() => {}} onClose={() => {}} />);
     const bar = screen.getByRole('heading', { name: 'Moving' }).parentElement!;
-    fireEvent.pointerDown(bar, { button: 0, pointerId: 1, screenX: 100, screenY: 50 });
+    fireEvent.pointerDown(bar, { button: 0, pointerId: 1, isPrimary: true, screenX: 100, screenY: 50 });
     const ask = urls.at(-1)!;
     expect([ask.host, ask.searchParams.get('property')]).toEqual(['winget', 'pos']);
     (window as unknown as Record<string, (props: unknown) => void>)[ask.searchParams.get('callback')!]({ pos: { x: 300, y: 200 } });
@@ -49,17 +49,82 @@ describe('window title bar', () => {
     fireEvent.pointerMove(bar, { pointerId: 1, screenX: 130, screenY: 40 });
     frames.splice(0).forEach(frame => frame(0));
     expect(urls.at(-1)!.searchParams.get('pos')).toBe('330,190');
-    fireEvent.pointerUp(bar, { pointerId: 1 });
+    fireEvent.pointerUp(bar, { pointerId: 1, screenX: 130, screenY: 40 });
     fireEvent.pointerMove(bar, { pointerId: 1, screenX: 500, screenY: 500 });
     frames.splice(0).forEach(frame => frame(0));
     expect(urls.at(-1)!.searchParams.get('pos')).toBe('330,190');
     vi.restoreAllMocks();
   });
 
+  it.each(['drag', 'resize'])('keeps the final %s coordinates when winget replies out of order', async kind => {
+    const urls = capture();
+    const frames: FrameRequestCallback[] = [];
+    const animation = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    try {
+      const view = render(<><TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} /><ResizeHandles windowId="w1" /></>);
+      const handle = kind === 'drag' ? screen.getByRole('heading').parentElement! : view.container.querySelector('.civ13-resize--se')!;
+      const property = kind === 'drag' ? 'pos' : 'size';
+      const pointer = (x: number) => ({ button: 0, pointerId: 1, isPrimary: true, screenX: x, screenY: 50 });
+      const gesture = (start: number) => {
+        fireEvent.pointerDown(handle, pointer(start));
+        const ask = urls.at(-1)!;
+        fireEvent.pointerMove(handle, pointer(start + 5));
+        fireEvent.pointerUp(handle, pointer(start + 10));
+        return async (x: number) => {
+          (window as unknown as Record<string, (props: unknown) => void>)[ask.searchParams.get('callback')!]({ [property]: { x, y: 200 } });
+          await Promise.resolve();
+          frames.splice(0).forEach(frame => frame(0));
+        };
+      };
+      const first = gesture(20);
+      const second = gesture(80);
+      await second(400);
+      await first(300);
+      expect(urls.filter(url => url.host === 'winset').map(url => url.searchParams.get(property)))
+        .toEqual([kind === 'drag' ? '410,200' : '410x200']);
+    } finally {
+      animation.mockRestore();
+    }
+  });
+
+  it('completes a released drag while a resize is waiting for its own reply', async () => {
+    const urls = capture();
+    const view = render(<><TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} /><ResizeHandles windowId="w1" /></>);
+    const drag = screen.getByRole('heading').parentElement!;
+    const resize = view.container.querySelector('.civ13-resize--se')!;
+    const start = { button: 0, pointerId: 1, isPrimary: true, screenX: 30, screenY: 20 };
+    for (const handle of [drag, resize]) {
+      fireEvent.pointerDown(handle, start);
+      fireEvent.pointerUp(handle, { ...start, screenX: 48, screenY: 16 });
+    }
+    for (const ask of [...urls].reverse()) {
+      const property = ask.searchParams.get('property')!;
+      (window as unknown as Record<string, (props: unknown) => void>)[ask.searchParams.get('callback')!]({ [property]: { x: 300, y: 200 } });
+    }
+    await Promise.resolve();
+    await new Promise(resolve => window.requestAnimationFrame(resolve));
+    expect(urls.filter(url => url.host === 'winset').map(url => url.searchParams.get('size') ?? url.searchParams.get('pos')))
+      .toEqual(['318x196', '318,196']);
+  });
+
+  it.each(['pointercancel', 'lostpointercapture'])('ignores a late position reply after %s', async type => {
+    const urls = capture();
+    render(<TitleBar title="Panel" windowId="w1" onSlot={() => {}} onClose={() => {}} />);
+    const bar = screen.getByRole('heading').parentElement!;
+    const pointer = { button: 0, isPrimary: true, pointerId: 1, screenX: 50, screenY: 50 };
+    fireEvent.pointerDown(bar, pointer);
+    const ask = urls.at(-1)!;
+    fireEvent.pointerMove(bar, { ...pointer, screenX: 80 });
+    fireEvent(bar, new PointerEvent(type, { ...pointer, bubbles: true }));
+    (window as unknown as Record<string, (props: unknown) => void>)[ask.searchParams.get('callback')!]({ pos: { x: 300, y: 200 } });
+    await new Promise(resolve => window.requestAnimationFrame(resolve));
+    expect(urls.map(url => url.host)).toEqual(['winget']);
+  });
+
   it('does not start a drag from a button in the bar', () => {
     const urls = capture();
     render(<TitleBar title="Buttons" status={2} windowId="w1" onSlot={() => {}} onClose={() => {}} />);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Close' }), { button: 0, pointerId: 1 });
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Close' }), { button: 0, pointerId: 1, isPrimary: true });
     expect(urls).toHaveLength(0);
   });
 
