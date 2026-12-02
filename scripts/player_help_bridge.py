@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8765cf0bf5b72c98be514777607e41009815c0d2'
+WIKI_REVIEWED_REVISION = 'c7cba0610e5e7d1a9c3bbe63ee86e319a32f9557'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -144,7 +144,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
-    'guides/Guide_to_Ranching.md': ('43115daa359aada2d9a5e3cb6cc186da081a0d419b1ba0761c673048920906f5', 'ranching livestock animal breeding'),
+    'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
