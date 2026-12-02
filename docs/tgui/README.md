@@ -89,12 +89,16 @@ if (!picked || !still_in_reach(user))
 	return
 ```
 
-- `picker_option(name, desc, icon_source, details, disabled, value)`:
+- `picker_option(name, desc, icon_source, details, disabled, value, swatches)`:
   `icon_source` is a type path, an atom or `list(icon file, icon state)`; a
   null `desc` uses the type's or atom's own description. `details` are short
   texts such as cost, time or risk. `disabled` is the reason a row cannot be
   picked now; the row is shown greyed with that reason. `value` is returned
-  instead of the name.
+  instead of the name. `swatches` is a list of `"#rrggbb"` colours shown as
+  small squares.
+- A dyed or layered picture is `picker_layers(list(list(icon file, icon state,
+  "#rrggbb" or null), ...))`, bottom layer first. The window stacks and tints
+  the plain sprites, so never build an icon at run time for a picker row.
 - Names must be unique within one call. Recheck range and state after the
   call returns, as after any `input()`.
 - A browser that cannot run the modern screen, and an agent-controlled
