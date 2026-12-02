@@ -1,0 +1,137 @@
+// Native prototype contract. No networked clients, saves or servers are used.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 20
+	maxy = 20
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/effort_probe/New()
+	return
+/obj/item/effort_probe
+	force = 10
+	cooldownw = 10
+	no_attack_log = TRUE
+/mob/living/human/effort_target
+	var/received_force = 0
+/mob/living/human/effort_target/resolve_item_attack(obj/item/I, mob/living/user, target_zone)
+	return "chest"
+/mob/living/human/effort_target/hit_with_weapon(obj/item/I, mob/living/user, effective_force, hit_zone)
+	received_force = effective_force
+
+var/effort_failures = 0
+var/effort_runtime = FALSE
+/proc/effort_check(value, label)
+	if (!value)
+		effort_failures++
+	world.log << "[value ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	effort_runtime = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
+		GLOB.global_listen_count = list()
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.nanomanager = new
+		movementMachine = new
+		map = new /obj/map_metadata/effort_probe
+		if (!all_species.len)
+			makeDatumRefLists()
+		effort_checks()
+	catch(var/exception/e)
+		effort_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = effort_failures, "runtime_error" = effort_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/effort_checks()
+	var/turf/site = locate(9, 9, 1)
+	var/mob/living/human/H = new(site)
+	var/datum/agent_character/C = new
+	C.body = H
+	C.owner_agent = "effort_probe"
+	agent_characters[H] = C
+	usr = H
+	H.stats["stamina"] = list(100, 100)
+	H.stamina_menu()
+	var/list/screens = agent_screen_rows(H)
+	effort_check(length(screens) == 1 && screens[1]["status"] == "interactive", "IC Stamina opens an interactive window")
+	if (!length(screens))
+		return
+	var/list/activities = list("Work", "Movement", "Power", "Footwork")
+	for (var/activity in activities)
+		effort_check(H.stamina_weight(activity) == "Balanced", "[activity] defaults to Balanced")
+		agent_control.agent_screen(C, list("screen" = "Stamina", "act" = "effort_[lowertext(activity)]", "value" = "Push"), TRUE)
+		effort_check(H.stamina_weight(activity) == "Push", "the [activity] button selects Push")
+	for (var/activity in activities)
+		effort_check(H.stamina_weight(activity) == "Push", "[activity] stays at Push with all four rows selected")
+	effort_check(H.stats["stamina"][1] == 100 && H.stamina_reserve_left() == 12 && !H.stamina_conserve_ticks, "buttons spend nothing")
+	var/mob/living/human/effort_target/T = new(locate(10, 9, 1))
+	var/obj/item/effort_probe/tool = new(H)
+	H.a_intent = I_HARM
+	H.set_stamina_weight("Power", "Balanced")
+	var/ordinary_cost = H.combat_weapon_swing_stamina(tool)
+	tool.attack(T, H)
+	effort_check(H.stats["stamina"][1] == 100 - ordinary_cost && T.received_force == tool.force, "Balanced swing preserves its cost and force")
+	H.set_stamina_weight("Power", "Push")
+	H.stats["stamina"][1] = 2
+	tool.attack(T, H)
+	effort_check(T.received_force == tool.force * 1.2 && !H.stats["stamina"][1], "Push swing buys bounded force and spends normal stamina first")
+	var/left = H.stamina_reserve_left()
+	effort_check(abs(left - (12 - (ordinary_cost * 1.5 - 2))) < 0.01, "swing borrows only its shortfall")
+	effort_check(H.pay_running_effort(1) == 1.2 && abs(H.stamina_reserve_left() - (left - 1.5)) < 0.01, "running draws from that same reserve")
+	left = H.stamina_reserve_left()
+	effort_check(!H.exert_stamina("Footwork", 15) && H.stamina_reserve_left() == left, "over-budget effort is refused without a partial debit")
+	H.set_stamina_weight("Power", "Conserve")
+	H.set_stamina_weight("Movement", "Balanced")
+	effort_check(H.stamina_reserve_left() == left && !H.stamina_conserve_ticks, "switching categories leaves the reserve and recovery untouched")
+	H.stats["stamina"][1] = 50
+	H.Life()
+	var/rest_gain = H.stats["stamina"][1] - 50
+	effort_check(rest_gain > 0 && H.stamina_reserve_left() == left, "ordinary rest restores the normal pool before the reserve")
+	H.stats["stamina"][1] = 50
+	tool.attack(T, H)
+	effort_check(T.received_force == tool.force * 0.8 && abs(50 - H.stats["stamina"][1] - ordinary_cost * 0.65) < 0.01, "a conserved swing is cheaper and weaker")
+	H.set_stamina_weight("Power", "Balanced")
+	var/before = H.stats["stamina"][1]
+	H.Life()
+	effort_check(abs(H.stats["stamina"][1] - before - rest_gain * 0.75) < 0.01, "only recent conserved work slows recovery, even after changing the setting")
+	H.Life()
+	H.Life()
+	before = H.stats["stamina"][1]
+	H.Life()
+	effort_check(abs(H.stats["stamina"][1] - before - rest_gain) < 0.01, "ordinary recovery resumes after three Life ticks")
+	H.stats["stamina"][1] = H.diet_stamina_cap()
+	H.Life()
+	effort_check(H.stamina_reserve_left() > left, "a tick beginning at normal capacity replenishes reserve")
+	H.set_stamina_weight("Footwork", "Conserve")
+	H.set_stamina_weight("Movement", "Push")
+	H.stamina_conserve_ticks = 2
+	text2file(json_encode(list("sections" = H.stamina_sections())), "stamina-menu.json")
+	GLOB.nanomanager.close_user_uis(H, H)
+	agent_characters -= H
+	H.persistence_owner_ckey = "effortfixture"
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/savefile/F = new("effort.sav")
+	F["/format_version"] << 2
+	var/entry = map_storage.BuildVarDirectory(F, H, 1)
+	F.Flush()
+	F = null
+	F = new("effort.sav")
+	map_storage.clear_bookkeeping()
+	var/mob/living/human/restored = map_storage.Load_Entry(F, entry, starting_loc = site)
+	effort_check(restored && restored != H && restored.stamina_weights ~= H.stamina_weights, "a new body restores independent choices")
+	effort_check(restored && restored.stamina_reserve_spent == H.stamina_reserve_spent && restored.stamina_conserve_ticks == 2, "save and load preserve reserve debt and recent exertion")

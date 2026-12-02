@@ -89,6 +89,10 @@
 		if (G.carrying && G.fireman_carrier_ready())
 			if (m_intent == "run" && ishuman(src))
 				var/mob/living/human/H = src
+				if (H.stamina_weight("Work") != "Balanced")
+					var/effort = H.exert_stamina("Work", FIREMAN_CARRY_RUN_STAMINA)
+					if (effort)
+						return effort > 1 ? 0 : DEFAULT_GRAB_MOVE_DELAY
 				if (H.stats["stamina"][1] > 0)
 					H.stats["stamina"][1] -= FIREMAN_CARRY_RUN_STAMINA
 			return FIREMAN_CARRY_GRAB_DELAY
