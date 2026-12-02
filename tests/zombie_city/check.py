@@ -90,9 +90,22 @@ def upper_reachability(rows: list[str], upper_rows: list[str]) -> dict:
     if len(upper_rows) != len(rows) or any(len(a) != len(b) for a, b in zip(rows, upper_rows)):
         raise ValueError("upper grid does not match the ground grid")
     marked = []
-    for row, upper in zip(rows, upper_rows):
-        marked.append("".join("S" if c == "S" else u for c, u in zip(row, upper)))
-    return reachability(marked, "S", UPPER_REQUIRED, together=True)
+    invalid = []
+    for y, (ground, upper) in enumerate(zip(rows, upper_rows)):
+        landings = list(upper)
+        for x, (below, above) in enumerate(zip(ground, upper)):
+            if below == "S" and above not in BLOCKED:
+                landings[x] = "S"
+            elif below == "S" or above == "S":
+                invalid.append(f"column {x + 1} row {len(rows) - y}")
+                if above == "S":
+                    # An upper-only marker is walkable but cannot start the search.
+                    landings[x] = "f"
+        marked.append("".join(landings))
+    result = reachability(marked, "S", UPPER_REQUIRED, together=True)
+    if invalid:
+        result["unreachable"]["invalid stair landings"] = invalid[:8]
+    return result
 
 
 def spacing(manifest: dict) -> list[str]:
