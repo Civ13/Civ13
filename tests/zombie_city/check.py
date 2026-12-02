@@ -1,7 +1,7 @@
 """Check zombie city probe evidence and render previews.
 
-Reads the runs.json that native_probe.py wrote plus each run's layout.json and
-grid.txt, then verifies, independently of the in-game check:
+Reads runs.json, each run's layout.json and grid.txt, and grid2.txt for a
+two-level city. Independently of the in-game check, it verifies:
 
 - determinism: runs of the same seed produced identical grids and manifests,
   runs of different seeds did not;
@@ -30,7 +30,7 @@ import json
 from pathlib import Path
 import sys
 
-BLOCKED = set("#WwX")
+BLOCKED = set("#WwX~")
 REQUIRED = set("EVDLS")
 UPPER_REQUIRED = set("DL")
 ENTRY_SPACING = 60
@@ -181,6 +181,9 @@ def check(evidence: Path) -> dict:
         if not run.get("passed"):
             problems.append(f"seed {seed}: probe failed: {run.get('failure')}")
             continue
+        if run.get("daemon_exit"):
+            problems.append(f"seed {seed}: DreamDaemon exited with status {run['daemon_exit']}")
+            continue
         mode_errors = {k: v for k, v in run.get("runtime_errors", {}).items() if "zombie_city" in k}
         if mode_errors:
             problems.append(f"seed {seed}: runtime errors in zombie city code: {mode_errors}")
@@ -200,6 +203,8 @@ def check(evidence: Path) -> dict:
             if not upper["entries"]:
                 problems.append(f"seed {seed}: an upper level without stairs")
             render(upper_rows, evidence / "previews" / f"seed{seed}-upper.png")
+        elif manifest.get("upper_z") or run.get("upper_z"):
+            problems.append(f"seed {seed}: missing grid2.txt for the upper level")
         for problem in spacing(manifest) + counts(manifest) + rooms(manifest):
             problems.append(f"seed {seed}: {problem}")
         signature = (stable_manifest(manifest), "\n".join(rows) + "\n".join(upper_rows))

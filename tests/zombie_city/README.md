@@ -8,7 +8,10 @@ names and contract names against the source tree, and tests the checker's grid
 functions on small fixtures. `native_probe.py` appends `native_probe.dm` to a
 temporary DME with the base map selected, compiles once, runs DreamDaemon once
 per seed and then runs `check.py` over the evidence; it is developer evidence,
-not CI.
+not CI. A seed passes only when its receipt passes and DreamDaemon exits
+with status zero. The runner preserves each original receipt in its seed
+directory. If a receipt is missing, `runs.json` records the failed seed and
+its exit status alongside the other seed results.
 
 ```text
 python3 -I -B tests/zombie_city/build_base.py --check
@@ -21,8 +24,10 @@ The checker verifies determinism (a repeated seed gives the same city, different
 seeds differ), reachability of every insertion point, evacuation point, door,
 staircase and loot spot from every insertion point (broken windows count as
 passable, glass does not) and of every upper door and loot spot from a
-staircase, marker and room counts, that every room is at least three cells each
-way inside its building and every building's loot spots lie in a room,
+staircase without crossing open sky. A run or layout that declares an upper
+level requires `grid2.txt`. The checker also verifies marker and room counts,
+that every room is at least three cells each way inside its building and every
+building's loot spots lie in a room,
 insertion and evacuation spacing, generation time under 30 s and the absence of
 runtime errors in the zombie city code. It writes `summary.json` and a PNG
 preview per seed and level under `previews/`. Neither the suite nor the probe is real-client acceptance.

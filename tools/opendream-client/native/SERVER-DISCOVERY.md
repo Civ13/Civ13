@@ -184,8 +184,11 @@ status are not projected into the menu.
 Selecting a displayed service validates fresh DNS for the same catalog candidate.
 A recent in-process response proof can avoid a duplicate status query; otherwise
 one eligible direct status request is required. Previously observed nonempty map,
-mode and round ID must match that proof or new response and cannot disappear. Player counts, elapsed time
-and epoch may change naturally. If identity changes, refresh and select again.
+mode and round ID cannot disappear. The recent proof must match all three fields.
+A fresh reply can report a new mode label if it still has the same established map
+and the same Civ13 round ID (`XXX-XXXX`, with letters or digits). Player counts,
+elapsed time and epoch may change naturally. If identity changes, refresh once
+the next status request is eligible and select again.
 When optional identity was absent, it cannot authenticate a round; BYOND status
 is a consistency/availability check, not cryptographic server authentication.
 If a prejoin check or client start fails, the menu invalidates that selection and
@@ -252,7 +255,7 @@ changed or corrupt state refuses reuse. The new DNS endpoint retains its 15-seco
 lifetime; NativeStart also rechecks the ORIGINAL UTC and monotonic status age.
 A status at age 59 seconds cannot gain another 15 seconds through fresh DNS.
 The selected nonempty map/mode/round identity must match the response proof.
-An actual new status query still rejects changed or missing selected identity.
+A new status query applies the same-round mode exception described above.
 Bounded reuse cannot observe a round change during the 60-second window.
 
 Older, missing-proof or restarted metadata-only caches retain ordinary pacing.

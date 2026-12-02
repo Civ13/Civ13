@@ -540,6 +540,27 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(self.write_group(), self.machine)
         self.assertFalse((self.base / 'regions' / 'gaia' / 'config' / 'event-token.txt').exists())
 
+    def test_group_status_reports_each_regions_own_completed_save(self):
+        group = self.write_group()
+        stamps = {'gaia': '2026-12-02 09:15', 'deep': '2026-12-02 10:23'}
+        for index, (region, stamp) in enumerate(stamps.items()):
+            saves = self.base / 'regions' / region / 'map_saves'
+            saves.mkdir(parents=True)
+            generation = 'round-v2:' + str(index) * 32
+            (saves / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                          'saved_at': {'utc': stamp}}), encoding='utf-8')
+            (saves / 'save_complete.txt').write_text(generation, encoding='utf-8')
+
+        field = 'last_successful_save_utc'
+        live = shard_group.group_status(group, platform=self.machine)['regions']
+        cached = shard_group.group_status(group, platform=self.machine, observations={})['regions']
+        for report in (live, cached):
+            self.assertEqual(stamps, {key: report[key][field] for key in stamps})
+
+        self.group['persistent'] = False
+        unsupported = shard_group.group_status(self.write_group(), platform=self.machine)['regions']
+        self.assertTrue(all(unsupported[key][field] is None for key in stamps))
+
     def test_status_shows_characters_away_at_an_event(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
@@ -5057,6 +5078,27 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(run['needs'], 'safety 100, thirst 98')
         self.assertIn('STALLED', result['text'])
         self.assertEqual(self.agent_runs.status([], now=0)['text'].strip(), 'No AI character watcher is running on this host.')
+
+    def test_status_keeps_other_runs_when_a_log_is_renamed_during_refresh(self):
+        rotating = self.logs / 'Ada-0x3000135.log'
+        healthy = self.logs / 'Ada-0x3000136.log'
+        healthy.write_text('step 11: still playing\n')
+        second = dict(self.run, pid=201, cmd=self.run['cmd'].replace('0x3000135', '0x3000136'))
+        tail = self.agent_runs.tail
+
+        def rotate_then_read(path):
+            if path == rotating:
+                path.rename(path.with_suffix('.old'))
+            return tail(path)
+
+        with mock.patch.object(self.agent_runs, 'tail', side_effect=rotate_then_read):
+            result = self.agent_runs.status([self.watcher, self.run, second])
+
+        first, other = result['watchers'][0]['runs']
+        self.assertEqual((200, '', None, False, []),
+                         (first['pid'], first['log'], first['idle_s'], first['stalled'], first['tail']))
+        self.assertEqual((201, str(healthy), ['step 11: still playing']),
+                         (other['pid'], other['log'], other['tail']))
 
     def test_stop_run_kills_only_autopilot_runs(self):
         killed = []

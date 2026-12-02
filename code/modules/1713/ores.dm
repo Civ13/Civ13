@@ -15,8 +15,9 @@
 	pixel_x = rand(0,16)-8
 	pixel_y = rand(0,8)-8
 	process_radioactivity()
-	update_icon()
 	..()
+	if (!QDELETED(src))
+		update_icon()
 
 // The extraction kit's wait. Each use purifies one ore from the stack.
 /// Waits delay for H to finish using a kit on the ore. Returns TRUE if not interrupted.
@@ -353,6 +354,8 @@
 	New()
 		..()
 		amount = rand(1,25)
+		if (!QDELETED(src))
+			update_icon()
 /obj/item/stack/ore/saltpeter
 	name = "saltpeter rock"
 	desc = "A yellowish cristal, consisting of potassium nitrate. A common precursor to many explosives, including gunpowder."

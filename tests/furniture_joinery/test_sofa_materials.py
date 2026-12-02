@@ -401,8 +401,11 @@ class ChairPaddingAppearance(unittest.TestCase):
     def test_occupied_armrest_uses_the_current_dye_and_separate_cache_entries(self):
         chairs = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/chairs.dm').read_text()
         fabric = (ROOT / 'code/modules/1713/furniture_fabric_dye.dm').read_text()
-        shade, _ = compile_body(fabric, '/obj/structure/bed/proc/padding_shade()', 'self', {},
-                                ('padding_color', 'padding_material'))
+        shade, _ = compile_body(fabric, '/proc/furniture_padding_shade(',
+                                'padding_material,padding_color', {})
+        bed_shade, _ = compile_body(fabric, '/obj/structure/bed/proc/padding_shade()', 'self',
+                                    dict(furniture_padding_shade=shade),
+                                    ('padding_color', 'padding_material'))
         update = block(chairs, '/obj/structure/bed/chair/update_icon()')
         # Project the occupied branch, adapting DM image construction, list
         # union, and interpolated strings to their fixture equivalents.
@@ -418,7 +421,7 @@ class ChairPaddingAppearance(unittest.TestCase):
         apply, _ = compile_body('/armrest' + armrest, '/armrest', 'self',
                                 dict(stool_cache={}, MOB_LAYER=4,
                                      image=lambda icon, state: NS(icon=icon, state=state),
-                                     padding_shade=lambda: shade(chair)),
+                                     padding_shade=lambda: bed_shade(chair)),
                                 ('buckled_mob', 'padding_material', 'icon', 'overlays'))
         for dye in (None, '#a8342c', '#3e5a86', '#a8342c', None):
             chair.overlays = []
@@ -431,6 +434,46 @@ class ChairPaddingAppearance(unittest.TestCase):
         chair.buckled_mob = None
         apply(chair)
         self.assertEqual(chair.overlays, [])
+
+
+class PaddingAppearance(unittest.TestCase):
+    def test_bed_and_stool_keep_padding_colours_and_labels(self):
+        source = (ROOT / 'code/modules/1713/furniture_fabric_dye.dm').read_text()
+        # Translate the one interpolated DM string for the source adapter.
+        source = source.replace('"[dye] [base]"', 'f"{dye} {base}"')
+        dye_label, _ = compile_body(
+            source, '/proc/fabric_dye_label(', 'color',
+            dict(FABRIC_UNDYED='#ffffff', lowertext=str.lower,
+                 tailoring_dye_name={'#a8342c': 'madder red'}.get))
+        shade, _ = compile_body(source, '/proc/furniture_padding_shade(',
+                                'padding_material,padding_color', {})
+        label, _ = compile_body(source, '/proc/furniture_padding_label(',
+                                'padding_material,padding_color,use_name',
+                                dict(fabric_dye_label=dye_label))
+        cloth = NS(name='cloth', display_name='cloth', use_name='fabric', icon_colour='#dedcce')
+        leather = NS(name='leather', display_name='leather', use_name='hide', icon_colour='#80604a')
+        cases = (
+            (cloth, None, '#dedcce', 'cloth', 'fabric'),
+            (cloth, '#FFFFFF', '#FFFFFF', 'cloth', 'fabric'),
+            (cloth, '#a8342c', '#a8342c', 'madder red cloth', 'madder red fabric'),
+            (cloth, '#123456', '#123456', 'dyed cloth', 'dyed fabric'),
+            (leather, '#a8342c', '#80604a', 'leather', 'hide'),
+        )
+        fields = ('padding_material', 'padding_color')
+        for furniture_type in ('/obj/structure/bed', '/obj/item/weapon/stool'):
+            get_shade, _ = compile_body(
+                source, furniture_type + '/proc/padding_shade()', 'self',
+                dict(furniture_padding_shade=shade), fields)
+            get_label, _ = compile_body(
+                source, furniture_type + '/proc/padding_label(', 'self,use_name=False',
+                dict(furniture_padding_label=label), fields)
+            self.assertIsNone(get_shade(NS(padding_material=None, padding_color='#a8342c')))
+            for material, colour, expected_shade, display_name, use_name in cases:
+                with self.subTest(furniture=furniture_type, material=material.name, colour=colour):
+                    item = NS(padding_material=material, padding_color=colour)
+                    self.assertEqual(get_shade(item), expected_shade)
+                    self.assertEqual(get_label(item), display_name)
+                    self.assertEqual(get_label(item, True), use_name)
 
 
 class FabricDyeAdmission(unittest.TestCase):
