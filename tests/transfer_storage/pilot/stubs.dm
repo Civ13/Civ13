@@ -168,5 +168,5 @@ var/global/datum/shard_group/shard_group = new
 /proc/region_travel_arrival_turf()
 	return null
 
-/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE)
+/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)
 	CRASH("Unexpected character arrival in goods pilot")

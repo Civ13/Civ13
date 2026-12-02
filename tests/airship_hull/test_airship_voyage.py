@@ -39,7 +39,7 @@ class VoyageSettlement(unittest.TestCase):
 
     def test_mutable_deck_cargo_waits_for_a_durable_source_save(self):
         party = REGION.split('/obj/structure/region_gate/proc/depart_party(', 1)[1]
-        self.assertIn('begin_escrow(destination, payloads, departure_fast_escrow())', party)
+        self.assertIn('begin_escrow(destination, payloads, departure_fast_escrow(), region_travel_scholar_returns(packed))', party)
         self.assertIn('/airship_voyage/departure_fast_escrow()\n\treturn FALSE', VOYAGE)
         self.assertNotIn('airship_voyage_replay_departure', REGION)
         self.assertIn('request_save_soon()', party)

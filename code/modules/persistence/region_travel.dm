@@ -550,10 +550,11 @@ var/global/list/region_travel_carry_types = list(
 // Builds recorded characters at T: arrivals at the destination, or travellers
 // a peer refused back at the source. Callers have already recorded the effect,
 // so this never refuses; an unreadable payload is reported and dropped.
-/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE)
+/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)
 	if(!islist(payloads)) return
 	if(!isturf(T) || QDELETED(T)) T = region_travel_arrival_turf()
 	if(!isturf(T)) T = locate(1, 1, 1)
+	var/list/returned = list()
 	for(var/payload in payloads)
 		var/list/P = region_travel_decode(payload)
 		if(!P)
@@ -568,6 +569,13 @@ var/global/list/region_travel_carry_types = list(
 		// Someone coming up from a mine comes out at its head (mine_heads.dm).
 		var/turf/at = mine_trip_arrival_turf(P, incoming) || space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || ground_crossing_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
 		var/mob/living/human/H = region_travel_build(P, at)
+		if(!incoming && islist(return_scholars))
+			var/list/record = return_scholars[P["owner"]]
+			if(islist(record))
+				H.scholar_life_id = record["life"]
+				H.scholar_master_life_id = record["master_life"]
+				H.scholar_master = record["master_label"]
+				if(H.scholar_master_life_id) returned += H
 		space_flight_arrived(H, P, incoming)
 		sea_crossing_arrived(H, P, incoming)
 		air_crossing_arrived(H, P, incoming)
@@ -587,6 +595,29 @@ var/global/list/region_travel_carry_types = list(
 			player_activity.arrive(P, incoming)
 			accolade_note_land(accolade_account_ckey(P["owner"]))
 		region_travel_offer(H)
+	// Resolve labels after every member exists, including a returning mentor
+	// listed after their apprentice. Only the recorded life grants the bonus.
+	for(var/mob/living/human/apprentice in returned)
+		var/mob/living/human/master = apprentice.local_scholar_master()
+		if(master) apprentice.scholar_master = master.scholar_identity()
+
+// Collect only local return state. No mentor name or life token enters a peer manifest.
+/proc/region_travel_scholar_returns(list/packed)
+	var/list/records = list()
+	for(var/mob/living/human/H in packed)
+		if(!istext(H.scholar_master)) continue
+		var/mob/living/human/master = H.local_scholar_master()
+		var/life = master ? master.ensure_scholar_life_id() : H.scholar_master_life_id
+		if(life)
+			records[H.persistence_owner_ckey] = list("master_life" = life, "master_label" = H.scholar_master)
+	for(var/mob/living/human/H in packed)
+		if(!H.scholar_life_id) continue
+		var/list/record = records[H.persistence_owner_ckey]
+		if(!islist(record))
+			record = list()
+			records[H.persistence_owner_ckey] = record
+		record["life"] = H.scholar_life_id
+	return length(records) ? records : null
 
 // Replays a departure the loaded save does not hold yet: the account's body
 // here is the one that left (one durable body per account), so it goes again,
@@ -1185,7 +1216,7 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow())
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), region_travel_scholar_returns(packed))
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)

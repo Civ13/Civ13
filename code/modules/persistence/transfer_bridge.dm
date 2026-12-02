@@ -132,7 +132,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Each returns the agent's result list, or null when the effect must not be
 // applied. Callers change the world only after a non-null result, and must
 // not sleep between the call and the world change.
-/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE)
+/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)
 	// A land whose own agent is on hold refuses everything sent to it, so what
 	// leaves here would wait in this land's escrow with nobody to tell. Every
 	// way of leaving (trail, ship, aircraft, train, admin send, trade) passes
@@ -169,7 +169,9 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	else if(needs_birth_chart)
 		if(!shard_group.peer_accepts_birth_chart_records(peer) || shard_group.peer_transfers_held(peer))
 			return null
-	return begin_effect("/escrow", list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0))
+	var/list/body = list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0)
+	if(return_scholars) body["return_scholars"] = return_scholars
+	return begin_effect("/escrow", body)
 
 /datum/transfer_bridge/proc/begin_import(transfer_id, fast = FALSE)
 	return begin_effect("/import", list("transfer_id" = transfer_id, "fast" = fast ? 1 : 0))
@@ -303,7 +305,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			else if(kind == "remove")
 				region_travel_replay_departure(entry["payloads"])
 			else
-				region_travel_arrive(entry["payloads"], kind == "credit", region_travel_arrival_turf(), TRUE)
+				region_travel_arrive(entry["payloads"], kind == "credit", region_travel_arrival_turf(), TRUE, entry["return_scholars"])
 		catch(var/exception/E)
 			message_admins("Transfer agent: replaying [effect_id] failed: [E]. Check the arrival point.")
 			log_game("Transfer agent: replaying [effect_id] failed: [E]")
@@ -357,7 +359,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!result) return
 	// The effect is recorded; build the character now, without sleeping. If the
 	// arrival point went away during the request, the build picks another.
-	region_travel_arrive(result["payloads"], incoming, T)
+	region_travel_arrive(result["payloads"], incoming, T, FALSE, result["return_scholars"])
 
 // An uncrewed freighter's cargo (space/orbit_freight.dm) lands at the party's
 // station or launch complex, or comes back where it left.

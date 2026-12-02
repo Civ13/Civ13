@@ -229,6 +229,25 @@ def character_owners(manifest):
     return owners
 
 
+def _scholar_return_records(records, manifest):
+    """Check source-world metadata separately from the peer's original payloads."""
+    if records is None:
+        return None
+    if not isinstance(records, dict) or not records or not records.keys() <= character_owners(manifest):
+        raise TransferError('scholar return record has no matching traveller')
+    for record in records.values():
+        if not isinstance(record, dict) or not record or record.keys() - {'life', 'master_life', 'master_label'}:
+            raise TransferError('invalid scholar return record')
+        for field in ('life', 'master_life'):
+            if field in record and not (isinstance(record[field], str) and re.fullmatch('[0-9a-f]{32}', record[field])):
+                raise TransferError('invalid scholar life identifier')
+        if ('master_life' in record) != ('master_label' in record) or (
+                'master_label' in record and not (isinstance(record['master_label'], str) and
+                                                  0 < len(record['master_label']) <= 200)):
+            raise TransferError('invalid scholar master label')
+    return json.dumps(records)
+
+
 def _require_characters(payloads):
     """Only character, freight or validated train payloads can be journaled, one kind per
     transfer: the world can find and remove those again, but not an arbitrary
@@ -311,6 +330,11 @@ class RegionStore(TrainLeaseQueue):
         db.execute('''CREATE TABLE IF NOT EXISTS journal(
             seq INTEGER PRIMARY KEY AUTOINCREMENT, effect_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
             payloads TEXT NOT NULL)''')
+        db.execute('''CREATE TABLE IF NOT EXISTS scholar_escrow(
+            transfer_id TEXT PRIMARY KEY REFERENCES active(transfer_id) ON DELETE CASCADE,
+            records TEXT NOT NULL)''')
+        if 'return_scholars' not in {row[1] for row in db.execute('PRAGMA table_info(journal)')}:
+            db.execute('ALTER TABLE journal ADD COLUMN return_scholars TEXT')
         db.execute('''CREATE TABLE IF NOT EXISTS outbox(
             direction TEXT NOT NULL, peer TEXT NOT NULL, step TEXT NOT NULL, body TEXT NOT NULL,
             PRIMARY KEY(direction, peer))''')
@@ -463,7 +487,7 @@ class RegionStore(TrainLeaseQueue):
 
     # -- world effects (called by DM before it changes the world) --------
 
-    def begin_escrow(self, peer, payloads, fast=False, train_lease=None):
+    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None):
         """Source: record the tentative removal of items, before DM removes them.
 
         Returns (transfer_id, effect_id). DM removes the items only after this
@@ -504,6 +528,9 @@ class RegionStore(TrainLeaseQueue):
                 self.db.execute("UPDATE train_lease SET state='sealed',transfer_id=? WHERE journey=?", (tid, train['journey']))
             manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
             self.db.execute('INSERT INTO active VALUES (?, ?, ?, ?, ?, ?)', (OUT, peer, seq, tid, manifest, REQUESTED))
+            scholars = _scholar_return_records(return_scholars, manifest)
+            if scholars:
+                self.db.execute('INSERT INTO scholar_escrow VALUES (?, ?)', (tid, scholars))
             for idx, payload in enumerate(payloads):
                 self.db.execute('INSERT INTO escrow VALUES (?, ?, ?)', (tid, idx, payload))
             effect_id = tid + ':' + REMOVE
@@ -535,7 +562,11 @@ class RegionStore(TrainLeaseQueue):
             return effect_id, payloads
 
     def begin_return(self, tid, fast=False):
-        """Source, after a destination tombstone: record the tentative return."""
+        result = self.return_effect(tid, fast)
+        return result['effect_id'], result['payloads']
+
+    def return_effect(self, tid, fast=False):
+        """Return the original payloads and any home-region-only state in one transaction."""
         with self._tx():
             self._require_open()
             row = self._active_by_id(tid)
@@ -549,9 +580,15 @@ class RegionStore(TrainLeaseQueue):
             if fast:
                 _require_characters(payloads)
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, RETURN, TENTATIVE))
+            result = {'effect_id': effect_id, 'payloads': payloads}
+            row = self.db.execute('SELECT records FROM scholar_escrow WHERE transfer_id = ?', (tid,)).fetchone()
+            if row:
+                result['return_scholars'] = json.loads(row[0])
             if fast:
                 self._journal(effect_id, tid, RETURN, payloads)
-            return effect_id, payloads
+                if row:
+                    self.db.execute('UPDATE journal SET return_scholars=? WHERE effect_id=?', (row[0], effect_id))
+            return result
 
     def abort(self, tid):
         """Source: give up before the commit decision."""
@@ -645,8 +682,14 @@ class RegionStore(TrainLeaseQueue):
         After a load, the world applies these again (they happened after the
         save it loaded) and lists them in its next save.
         """
-        return [{'effect_id': e, 'kind': k, 'payloads': json.loads(p)} for (e, k, p) in self.db.execute(
-            'SELECT effect_id, kind, payloads FROM journal ORDER BY seq')]
+        entries = []
+        for effect, kind, payloads, scholars in self.db.execute(
+                'SELECT effect_id, kind, payloads, return_scholars FROM journal ORDER BY seq'):
+            entry = {'effect_id': effect, 'kind': kind, 'payloads': json.loads(payloads)}
+            if scholars:
+                entry['return_scholars'] = json.loads(scholars)
+            entries.append(entry)
+        return entries
 
     def _journal(self, effect_id, tid, kind, payloads):
         self.db.execute('INSERT INTO journal(effect_id, kind, payloads) VALUES (?, ?, ?)',
