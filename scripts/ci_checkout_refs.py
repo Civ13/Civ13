@@ -12,7 +12,7 @@ SHA = re.compile(r'^[0-9a-f]{40}$')
 
 
 class ShallowBoundaryChanged(RuntimeError):
-    """Git refused to lock a shallow boundary that changed after it was read."""
+    """Git could not acquire a stable shallow boundary."""
 
 
 def git(*args, check=True, cwd=None, timeout=90):
@@ -21,7 +21,10 @@ def git(*args, check=True, cwd=None, timeout=90):
     result = subprocess.run(['git', *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env, cwd=cwd)
     if check and result.returncode:
         message = 'Git preparation failed: ' + (result.stderr or result.stdout)[-2000:]
-        if result.returncode == 128 and result.stderr.strip() == 'fatal: shallow file has changed since we read it':
+        stderr = result.stderr.strip()
+        shallow_lock_busy = any(re.fullmatch(r"fatal: Unable to create '[^'\r\n]*[\\/]shallow\.lock': File exists\.", line)
+                                for line in stderr.splitlines())
+        if result.returncode == 128 and (stderr == 'fatal: shallow file has changed since we read it' or shallow_lock_busy):
             raise ShallowBoundaryChanged(message)
         raise RuntimeError(message)
     return result
@@ -271,11 +274,12 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
         try:
             fetch_depth(depth)
         except ShallowBoundaryChanged:
-            # Git refused to update a stale shallow boundary. A fresh fetch
+            # Git refused to update the shallow boundary. A fresh fetch
             # reads and locks it again before derive() verifies the ancestry.
-            if depth == depths[0] or retried_boundary:
+            if retried_boundary:
                 raise
             retried_boundary = True
+            time.sleep(0.1)
             check_head()
             fetch_depth(depth)
         try:
