@@ -471,6 +471,9 @@ SUITES = {
         'paths': ('tests/septim_appearance/', 'code/game/objects/items/stacks/money.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
     # Offline fixture composition only; this suite does not launch BYOND.
+    'perf_probe_deadline': {'files': ('tests/perf_probes/test_daemon_deadline.py',),
+        'paths': ('tests/perf_probes/test_daemon_deadline.py',),
+        'shared_paths': ('tests/perf_probes/native_probe.py',)},
     'fixture_source_projection': {'files': ('tests/fixture_source_projection/test_projection.py',),
         'paths': ('tests/fixture_source_projection/', 'scripts/fixture_source_projection.py',
                   'tests/processing_list_removal/', 'scripts/processing_list_projection.py') +
