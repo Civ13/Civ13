@@ -11230,7 +11230,7 @@
 "/obj/structure/strait_winch:segments": ["", "Returns the boom segments in line with the winch."],
 "/obj/structure/strait_winch:span": ["", "Returns the span of water in front of the winch, or a text reason when it cannot be spanned."],
 "/obj/structure/sub_physical/stern_plane:update_sub_efficiency": ["", "Recalculates the submarine's steering efficiency from the health of its stern planes."],
-"/obj/structure/submersible:battery_draw": ["amount", "Draws amount from the battery. Returns FALSE when it runs dry."],
+"/obj/structure/submersible:battery_draw": ["amount", "Draws amount from the battery and extinguishes the lamps when the charge reaches zero. Returns TRUE if the draw was fully paid."],
 "/obj/structure/submersible:bay_near": ["", "Returns a nearby bay the submersible could dock in, or null."],
 "/obj/structure/submersible:board": ["mob/living/M", "Has M climb into the submersible. Returns TRUE on success."],
 "/obj/structure/submersible:board_refusal": ["mob/living/M", "Returns why M cannot board the submersible now, or null when they can."],
