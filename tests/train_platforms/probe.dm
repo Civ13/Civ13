@@ -2890,6 +2890,17 @@ var/global/platform_probe_runtime_error = FALSE
 	qdel(big)
 	platform_check("turntable/taken_up", findtext(busy_table, "off the table") && taken && !(locate(/obj/structure/rails/turntable) in platform_turf(316, 24)) && !(locate(/obj/structure/rails/turntable) in platform_turf(316, 19)))
 
+	var/obj/structure/train_turntable/first = new(platform_turf(314, 18))
+	var/obj/structure/train_turntable/second = new(platform_turf(314, 21))
+	var/first_laid = first.lay()
+	var/refused = !second.lay()
+	if (second.laid)
+		second.take_up()
+	platform_check("turntable/overlapping_pits_do_not_share_bridge_rails", first_laid && refused && first.bridge_whole() && first.bridge_rails().len == 5)
+	platform_check("turntable/taken_up_pit_allows_a_new_bridge", first.take_up() && second.lay() && second.bridge_whole())
+	qdel(first)
+	qdel(second)
+
 // Step 15: track wear. Traffic wears the rails, worn track brings the line
 // speed down, and a platelayer packs it or puts in new sleepers.
 /proc/platform_trackwear_run()

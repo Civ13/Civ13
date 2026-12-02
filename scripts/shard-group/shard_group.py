@@ -1077,9 +1077,16 @@ class RegionHost(Host):
         report['build'] = self.live_dmb_name()
         if not cached and self.keep_down():
             report['keep_down'] = True  # travellers never start it (group config keep_down)
-        if self.lock.exists() and (self.read_state() or {}).get('action') in ('handover', 'auto-handover'):
-            port = self.config['standby_port'] if cached else self.standby_port()
-            report['standby'] = {'port': port, 'listening': self.platform.listening(port)}
+        operation = report['operation'] or {}
+        action = operation.get('action')
+        if self.lock.exists() and action in ('handover', 'auto-handover', 'update-handover'):
+            if action == 'update-handover':
+                # This action can spend hours building first. The handover records its port when it begins.
+                port = operation.get('standby_port')
+            else:
+                port = self.config['standby_port'] if cached else self.standby_port()
+            if type(port) is int:
+                report['standby'] = {'port': port, 'listening': self.platform.listening(port)}
         return report
 
     def work(self, action, operation):
