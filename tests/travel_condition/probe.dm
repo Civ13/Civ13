@@ -183,6 +183,11 @@ var/travel_condition_runtime_error = FALSE
 	region_travel_arrive(mentor_trip, FALSE, T, TRUE, mentor_record)
 	master = region_travel_waiting_body("tripmentor")
 	travel_condition_check(master && pupil.is_apprentice_of(master) && pupil.scholar_master == master.scholar_identity() && pupil.revival_scholar_master == master.scholar_identity(), "the separately returning mentor supplies their current name to both local records")
+	// The record may have been written while the mentor had a live ckey.
+	pupil.scholar_master = "tripmentor:[master.real_name]"
+	pupil.note_revival_window()
+	master.take_new_name("Mentor Hawthorn", "chose a new name")
+	travel_condition_check(pupil.scholar_master == master.scholar_identity() && pupil.revival_scholar_master == master.scholar_identity(), "a verified life updates both labels across a change of account prefix")
 	region_travel_replay_departure(pupil_trip)
 	region_travel_arrive(pupil_trip, TRUE, T, TRUE, records)
 	pupil = region_travel_waiting_body("@2trippupil")
