@@ -43,6 +43,46 @@ def defined_types():
     return found
 
 
+class NativeProbeExitTest(unittest.TestCase):
+    def test_daemon_status_and_receipt_must_both_pass(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            cases = (
+                (0, None, None),
+                (23, None, "DreamDaemon exited with status 23"),
+                (0, "generation failed", "generation failed"),
+                (23, "generation failed", "generation failed"),
+            )
+            for status, failure, expected_failure in cases:
+                with self.subTest(status=status, failure=failure):
+                    run = root / "seed"
+                    run.mkdir(exist_ok=True)
+                    receipt = {"seed": 1, "passed": failure is None, "failure": failure}
+                    (run / "result.json").write_text(json.dumps(receipt))
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch:
+                        process = launch.return_value
+                        process.poll.return_value = status
+                        process.returncode = status
+                        result = native_probe.run_seed(root, dmb, rsc, run, 1, 10)
+                    self.assertEqual(result["passed"], expected_failure is None)
+                    self.assertEqual(result["daemon_exit"], status)
+                    self.assertEqual(result["failure"], expected_failure)
+                    self.assertEqual(json.loads((run / "result.json").read_text()), receipt)
+
+    def test_checker_rejects_archived_pass_after_failed_exit(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            run = {"seed": 1, "passed": True, "daemon_exit": 23, "run_dir": temp}
+            (root / "runs.json").write_text(json.dumps([run, run]))
+            result = check.check(root)
+            self.assertFalse(result["passed"])
+            self.assertIn("seed 1: DreamDaemon exited with status 23", result["problems"])
+
+
 class BaseMapTest(unittest.TestCase):
     def test_checked_in_base_map_matches_builder(self):
         self.assertEqual(build_base.MAP_PATH.read_text(encoding="utf-8"), build_base.build())

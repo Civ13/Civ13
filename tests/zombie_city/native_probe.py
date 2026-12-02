@@ -80,6 +80,10 @@ def run_seed(byond_bin: Path, dmb: Path, rsc: Path, run_dir: Path, seed: int, de
     else:
         result = {"seed": seed, "passed": False,
                   "failure": f"No result.json for seed {seed} (daemon exit {process.returncode})"}
+    if process.returncode:
+        result["passed"] = False
+        if not result.get("failure"):
+            result["failure"] = f"DreamDaemon exited with status {process.returncode}"
     result["runtime_errors"] = errors
     result["wall_seconds"] = round(time.monotonic() - started)
     result["daemon_exit"] = process.returncode
