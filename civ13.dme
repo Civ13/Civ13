@@ -2041,6 +2041,7 @@
 #include "code\modules\naval\air_draught.dm"
 #include "code\modules\naval\air_designer.dm"
 #include "code\modules\naval\air_draught_checks.dm"
+#include "code\modules\naval\air_figures.dm"
 #include "code\modules\naval\air_hull.dm"
 #include "code\modules\naval\airship_voyage.dm"
 #include "code\modules\naval\airship_edge_approach.dm"

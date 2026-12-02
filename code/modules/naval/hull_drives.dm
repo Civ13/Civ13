@@ -23,9 +23,8 @@
 // by the telegraph step (an external engine's boiler fire is its fuel).
 // ============================================================
 
-#define CRAFT_THRUST_HALF 1
-#define CRAFT_THRUST_FULL 2
-#define CRAFT_SAIL_THRUST 31
+// CRAFT_THRUST_HALF, CRAFT_THRUST_FULL and CRAFT_SAIL_THRUST live in
+// code/__defines/naval.dm: the ship and airship sheets reckon with them too.
 
 /datum/craft_drive
 	// The fastest telegraph step this kind of drive can make.
