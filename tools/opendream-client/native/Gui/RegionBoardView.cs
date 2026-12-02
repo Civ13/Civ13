@@ -799,9 +799,9 @@ internal sealed class RegionBoardView : ScrollableControl {
                     notesLeft += span + Px(10);
                 }
                 // Dismissed problems leave a quiet count first, where the ellipsis cannot take it.
-                var details = card.Revision is { } revision
-                    ? revision.Describe(now) + (card.Notes.Length > 0 ? ", " + card.Notes : "")
-                    : card.Notes;
+                var details = card.LastSuccessfulSaveText;
+                if (card.Revision is { } revision) details += ", " + revision.Describe(now);
+                if (card.Notes.Length > 0) details += ", " + card.Notes;
                 var notes = row.Hidden == 0 ? details : row.Hidden + " dismissed" + (details.Length > 0 ? ", " + details : "");
                 if (width - notesLeft - Px(8) > Px(20))
                     TextRenderer.DrawText(g, notes, Font, new Rectangle(notesLeft, y, width - notesLeft - Px(8), first), StatusPaint.Muted, OneLine);

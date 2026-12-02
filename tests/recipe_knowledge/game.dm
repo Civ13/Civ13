@@ -518,6 +518,16 @@ var/knowledge_failures = 0
 	knowledge_check(apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == SCHOLAR_APPRENTICE_GAIN_MULT, "an apprentice researching beside their master learns faster")
 	var/before = apprentice.scholar_level("engineering")
 	knowledge_check(bench.apprentice_research_gain(master, "basic_tools") == 1 && apprentice.scholar_level("engineering") > before, "an apprentice learns by watching their master research")
+	var/old_name = master.real_name
+	apprentice.note_revival_window()
+	var/mob/living/human/knowledge_fixture/unrelated = new(locate(4,3,1))
+	unrelated.scholar_master = "anotheraccount:[old_name]"
+	knowledge_check(master.take_new_name("Renamed Scholar", "chose a new name") && apprentice.is_apprentice_of(master), "renaming a master keeps the same local apprentice")
+	apprentice.restore_revival_knowledge()
+	knowledge_check(apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == SCHOLAR_APPRENTICE_GAIN_MULT, "a restored apprentice keeps the bonus beside a renamed master")
+	unrelated.real_name = old_name
+	knowledge_check(!apprentice.is_apprentice_of(unrelated) && unrelated.scholar_master == "anotheraccount:[old_name]", "reusing the old name cannot take that apprentice and another account's link is unchanged")
+	qdel(unrelated)
 	master.loc = locate(8,8,1)
 	knowledge_check(!apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == 1, "no bonus with the master away")
 	apprentice.forget_recipe_knowledge()

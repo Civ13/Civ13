@@ -423,8 +423,20 @@
 /mob/living/human/var/scholar_master = null
 
 /// Returns the identity text used to recognise this scholar across saves.
-/mob/living/human/proc/scholar_identity()
-	return "[ckey ? ckey : "npc"]:[real_name]"
+/mob/living/human/proc/scholar_identity(character_name = real_name)
+	return "[ckey ? ckey : "npc"]:[character_name]"
+
+// Apprentices store their master's account and name. Update the existing
+// record while we still know which character held that name, before it can
+// be taken by someone else. A fresh body's revival snapshot carries it too.
+/mob/living/human/proc/rename_scholar_links(old_name)
+	var/old_identity = scholar_identity(old_name)
+	var/new_identity = scholar_identity()
+	for (var/mob/living/human/apprentice in human_mob_list)
+		if (apprentice.scholar_master == old_identity)
+			apprentice.scholar_master = new_identity
+		if (apprentice.revival_scholar_master == old_identity)
+			apprentice.revival_scholar_master = new_identity
 
 /// Returns TRUE when this human is the apprentice of master.
 /mob/living/human/proc/is_apprentice_of(mob/living/human/master)

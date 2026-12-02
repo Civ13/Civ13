@@ -132,6 +132,10 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		var/turf/center = open_turf_with_room()
 		require(center, "no open probe area")
 		anchor = new(center)
+		// A headless actor must also keep the mob scheduler awake for pursuit.
+		var/datum/agent_character/observer = new
+		observer.body = anchor
+		agent_characters[anchor] = observer
 		anchor.zombie_horde_anchor = TRUE
 		anchor.status_flags |= GODMODE
 		zombie_horde_add_block("probe", locate(center.x - 22, center.y - 22, 1), locate(center.x + 22, center.y + 22, 1), "infested")
@@ -201,6 +205,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 
 		mark("fold")
 		var/total = live_total()
+		agent_characters -= anchor
 		anchor.zombie_horde_anchor = FALSE
 		wait_for(src, "none_live", 1200, "zombies did not fold back without players")
 		require(live_total() == total, "folding changed the total ([total] -> [live_total()])")

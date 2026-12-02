@@ -20,12 +20,14 @@ NEW = '9be03aa' + '1' * 33
 REGIONS = [
     ('gaia', 'Gaia', 1714, 1814, {
         'state': 'awake', 'listening': True, 'busy': False, 'world': {'ready': 1, 'clients': 7, 'revision': '123456789abcdef0123456789abcdef012345678', 'committed': 1795831200},
+        'last_successful_save_utc': '2026-12-02 08:06',
         'operation': {'action': 'start', 'phase': 'done', 'error': None},
         'stage': {'phase': 'ready', 'pending': True}, 'transfer_agent': True,
         'region_view': {'epoch': {'ordinal': 3}, 'calendar': {
             'clock': '06:40 AM', 'phase': 'Early Morning', 'season': 'WINTER', 'zone': -2, 'season_left': 37}}}, 3),
     ('railyard', 'Rail Yard', 1715, 1815, {
         'state': 'asleep', 'listening': True, 'busy': False,
+        'last_successful_save_utc': '2026-12-02 12:17',
         'operation': {'action': 'update', 'phase': 'compiled', 'error': None},
         'stage': {'phase': 'current'}, 'transfer_agent': True}, 0),
     ('barren', 'Mars', 1716, 1816, {

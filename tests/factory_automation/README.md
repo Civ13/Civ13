@@ -51,6 +51,7 @@ Removing the belt power check makes five drive checks fail.
 - Bloomery: takes up to fifty iron ore and enough charcoal or wood to fire a full load from automation, refuses raw coal and other items and has no port while unanchored; ore alone waits, fuel for the whole firing starts the smelt and pays for it; the finished sponge iron is offered from the bloomery's tile and can be taken; fuel alone waits and more ore restarts a fuelled bloomery. Clay kilns stay manual.
 - Blast furnace: loads ore and charcoal but waits without a driven bellows; beside a turning prime mover it starts once a firing's fuel is loaded, and offers only pig iron.
 - Powered saw mill: a twenty-log hopper; nothing is cut without power or while unanchored; each powered step cuts one log into twelve planks that merge on the tile and are offered; load clamps and resumes the hopper, which is saved; removing the mill returns its logs.
+- Bakelizer: the Remove Plastic verb collects finished stock onto clear tiles and matching piles without losing sheets, exceeding stack limits, or collecting the same stock twice.
 
 `fabricators_probe.dm` (phase 3a) checks:
 
