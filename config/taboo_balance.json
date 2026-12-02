@@ -22,7 +22,6 @@
   "deed_titles": [10, 25],
   "act_stain": {"desecrate_dead": 20},
   "stance_exempt": ["desecrate_dead"],
-  "starve_minutes": 30,
   "hoard_max": 50,
   "titles": {}
 }
