@@ -348,7 +348,7 @@ There are two boats:
 
 Or build one [by hand](#building-one-by-hand) from hull sections, without a pen.
 
-The boat is launched into the square with an **empty diesel tank** and a vehicle key. The hull is roofed, so from outside you see only its steel shell.
+The boat is launched into the square with an **empty diesel tank** and a vehicle key. Her marine diesel is thrifty: a full tank of 450 units runs it for about 75 minutes. The hull is roofed, so from outside you see only its steel shell.
 
 ### Building one by hand
 
