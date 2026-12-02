@@ -329,6 +329,36 @@ static class LocalHostingTests {
         Require(doors.Ok && doors.Gate == "north" && doors.PublicPorts.SequenceEqual([1713, 1714, 1717]) && doors.Ports.Count == 3 && doors.HostService == "reloads"
             && doors.Ports[0] is { Port: 1714, Gate: true, Public: true, Listening: true, Name: "North America" } && doors.Ports[1].Listening == null && doors.Ports[2].Region == null, "ports report parse");
         Require(GroupPorts.Summary(doors) == "Front door: North America on port 1714. Players and the Discord Play button join here. Ports to forward on the router: 1713, 1714, 1717.", "front door summary: " + GroupPorts.Summary(doors));
+
+        var frontDoorId = $"land{LocalHosting.MaxRegions - 1}";
+        var regionPorts = Enumerable.Range(0, LocalHosting.MaxRegions).SelectMany(index => {
+            var id = $"land{index}";
+            var name = $"Land {index}";
+            var gate = id == frontDoorId;
+            return new GroupPorts.PortRow[] {
+                new(2000 + index, "game", id, name, gate, gate, false),
+                new(3000 + index, "transfer agent", id, name, false, false, false),
+                new(4000 + index, "standby (handover)", id, name, false, false, null),
+            };
+        }).ToArray();
+        var doorman = new GroupPorts.PortRow(5002, "doorman", null, null, true, false, false);
+        var portJson = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+        GroupPorts.Report ReadPorts(IEnumerable<GroupPorts.PortRow> rows, string? gate) {
+            var sorted = rows.OrderBy(row => row.Port).ToArray();
+            var output = JsonSerializer.Serialize(new { ok = true, gate, ports = sorted,
+                public_ports = sorted.Where(row => row.Public).Select(row => row.Port) }, portJson);
+            return GroupPorts.RunReport(host.Control!, _ => (0, output));
+        }
+        var routed = ReadPorts([.. regionPorts, new(5000, "relay", null, null, true, false, false),
+            new(5001, "relay control", null, null, false, false, false), doorman], frontDoorId);
+        Require(routed.Ports.Count == regionPorts.Length + 3 && routed.Ports[^1].Port == doorman.Port
+            && GroupPorts.Summary(routed).StartsWith($"Front door: Land {LocalHosting.MaxRegions - 1} on port {2000 + LocalHosting.MaxRegions - 1}."),
+            $"full routed group lost port rows or its front door ({routed.Ports.Count} rows)");
+        var direct = ReadPorts(regionPorts.Select(row => row with { Public = row.Use == "game", Gate = false }).Append(doorman), null);
+        Require(direct.PublicPorts.SequenceEqual(Enumerable.Range(2000, LocalHosting.MaxRegions).Append(doorman.Port))
+            && direct.Ports.Count == regionPorts.Length + 1 && GroupPorts.Summary(direct).Contains($"{LocalHosting.MaxRegions + 1} ports to forward"),
+            $"full direct group lost forwarding ports ({direct.PublicPorts.Count} ports)");
+
         Require(GroupPorts.Finished(doors.Change) && GroupPorts.Describe(doors.Change!).StartsWith("Failed. north did not stop: the save failed; nothing was changed") && GroupPorts.Describe(doors.Change!).Contains("Nothing was changed.")
             && GroupPorts.Describe(doors.Change!).Contains("  - gaia: stopped"), "failed change text: " + GroupPorts.Describe(doors.Change!));
         Require(!GroupPorts.ParseReport(1, "{\"ok\": false, \"error\": \"config: no such file\"}").Ok && !GroupPorts.ParseReport(1, "").Ok, "ports refusal");
