@@ -24,7 +24,12 @@
 
 /obj/structure/grille/update_icon()
 	if (destroyed)
-		icon_state = "[initial(icon_state)]-b"
+		icon = 'icons/obj/structures.dmi'
+		icon_state = "grille-b"
+		return
+	icon = initial(icon)
+	if (istype(src, /obj/structure/grille/broken))
+		icon_state = "grille"
 	else
 		icon_state = initial(icon_state)
 /*

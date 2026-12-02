@@ -244,9 +244,13 @@
 
 ///////CHAIN-LINK FENCE PROC AND DEFINES/////////////
 
+/obj/structure/grille/chainlinkfence/update_icon()
+	..()
+	update_cut_status()
+
 /// Updates the fence's icon and density for the size of the hole cut in it.
 /obj/structure/grille/chainlinkfence/proc/update_cut_status()
-	if(!cuttable)
+	if(destroyed || !cuttable)
 		return
 	density = TRUE
 	switch(hole_size)
@@ -318,8 +322,14 @@
 	update_door_status()
 	playsound(src, 'sound/machines/click.ogg', 100, 1)
 
+/obj/structure/grille/chainlinkfence/door/update_icon()
+	..()
+	update_door_status()
+
 /// Updates the gate's density and icon for whether it is open.
 /obj/structure/grille/chainlinkfence/door/proc/update_door_status()
+	if (destroyed)
+		return
 	switch(open)
 		if(FALSE)
 			density = TRUE
