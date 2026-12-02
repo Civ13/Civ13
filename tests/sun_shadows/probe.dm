@@ -139,6 +139,7 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	// The shadow carries the pool of shade at the trunk's foot, which keeps its
 	// own shape (no stretch or turn) and darkens as the sun climbs.
 	var/obj/effect/sun_tree_shadow/morning = T1.sun_shadow_overlay
+	sun_shadows_probe_assert(!(morning.vis_flags & VIS_INHERIT_ID) && (morning.vis_flags & VIS_INHERIT_PLANE) && T1.mouse_opacity, "shadow_uses_own_mouse_mask_and_tree_keeps_its_hitbox")
 	sun_shadows_probe_assert(morning.overlays.len == 1, "shadow_has_pool")
 	var/image/morning_pool = sun_tree_pool_image("canopy", 1.5, 16, 0, sun_tree_angles)
 	sun_shadows_probe_assert(morning_pool.icon_state == "pool" && (morning_pool.appearance_flags & RESET_TRANSFORM) && morning_pool.transform.b == 0 && morning_pool.transform.a == morning_pool.transform.e, "pool_keeps_shape")
