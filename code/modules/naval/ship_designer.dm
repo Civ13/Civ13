@@ -697,6 +697,8 @@ var d=[];for(i=0;i<F.drives.length;i++)d.push(esc(F.drives[i][0])+' <b>'+esc(F.d
 h+=row('Speed',d.length?d.join(' &middot; '):'<b>Slow ahead</b>, poled along: she has no masts or rowing benches');
 if(F.ballast)h+=row('Ballast','Wants about '+F.ballast+' more tiles of weight low in her, or she sails crank');
 h+=row('Sides',F.gunwales?F.gunwales+' gunwale'+(F.gunwales==1?'':'s')+' along her open edges, in her cost':(F.tiles>SMALL?'Closed all round':'Open: small craft need no gunwales'));}
+// What she will do (ship_figures.dm): rows of [label, value, hint], numbers lit.
+var P=F.figures||[],v;for(i=0;i<P.length;i++){v=esc(P[i][1]).replace(/(\d[\d.]*)/g,'<b>$1</b>');h+='<tr class=\'pf\' title=\''+esc(P[i][2]||'').replace(/'/g,'&#39;')+'\'><td>'+esc(P[i][0])+'</td><td>'+v+'</td></tr>';}
 h+='</table>';
 $('fig').innerHTML=h;checks(F);}
 // ---- The checks: what stops her being built, what to look at, and advice ----
