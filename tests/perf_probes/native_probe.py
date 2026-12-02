@@ -163,8 +163,11 @@ def main():
                                    "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode})
             raise SystemExit(run_failure)
         result = json.loads(result_path.read_text())
-        summary = {"probe": args.probe, "passed": bool(result.get("passed")), "failure": result.get("failure"),
-                   "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode}
+        summary = {"probe": args.probe, "passed": bool(result.get("passed")) and process.returncode == 0,
+                   "failure": result.get("failure"), "wall_seconds": round(time.monotonic() - started),
+                   "daemon_exit": process.returncode}
+        if process.returncode and not summary["failure"]:
+            summary["failure"] = f"DreamDaemon exited with status {process.returncode}"
         if summary["passed"]:
             summary.update(summarize_projectile(result) if args.probe == "projectile" else summarize_range(result))
         write_summary(output, summary)

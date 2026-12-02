@@ -2912,6 +2912,8 @@ SUITES = {
         'tests/ping_scheduler/', 'code/processes/ping_track.dm', 'code/processes/_process.dm')},
     'year': {'files': ('tests/persistence_year/test_floor.py',), 'paths': (
         'tests/persistence_year/', 'tests/world_save/', 'code/modules/persistence/', 'code/setup.dm')},
+    'perf_probe_exit': {'files': ('tests/perf_probes/test_daemon_exit.py',), 'paths': (
+        'tests/perf_probes/test_daemon_exit.py', 'tests/perf_probes/native_probe.py')},
     'evidence': {'files': ('tests/test_game_evidence.py',), 'paths': (
         'tests/test_game_evidence.py', 'scripts/check-game-evidence.py')},
     'ecology_heatmap': {'files': ('tests/ecology_heatmap/test_source_contract.py',), 'paths': (
