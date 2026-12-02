@@ -37,6 +37,14 @@ def book(kind, source=None):
 
 
 class PartDescriptions(unittest.TestCase):
+    def test_spacecraft_picker_uses_a_plain_text_summary(self):
+        source = (SPACE / 'spacecraft_plan.dm').read_text(encoding='utf-8')
+        menu = source.split('/obj/item/ship_draught/proc/spacecraft_sheet_menu(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('strip_html_properly(replacetext(D.summary_text(), "<br>", " | "))', menu)
+        self.assertIn('pick_option(H, summary, name, rows)', menu)
+        for action in ('open_spacecraft_designer(H)', 'draught_export(H, D.name)', 'draught_import(H)'):
+            self.assertIn(action, menu)
+
     def test_every_ship_part_is_described(self):
         rows = book('ship')
         wanted = table_keys(SHIP, 'ship_draught_floors') + table_keys(SHIP, 'ship_draught_pieces') + ['u', 'x']

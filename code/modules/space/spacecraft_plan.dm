@@ -334,7 +334,11 @@
 
 /// Shows H the sheet menu for plan D: draw, export or import.
 /obj/item/ship_draught/proc/spacecraft_sheet_menu(mob/living/human/H, datum/spacecraft_plan/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/summary = html_decode(strip_html_properly(replacetext(D.summary_text(), "<br>", " | ")))
+	var/list/rows = list()
+	for (var/label in list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
+		rows += list(picker_option(label, "", src))
+	var/choice = pick_option(H, summary, name, rows)
 	if (choice == "Draw on the sheet")
 		open_spacecraft_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)
