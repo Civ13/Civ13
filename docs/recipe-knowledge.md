@@ -234,9 +234,12 @@ link is validated on load and cleared on death or with **Leave apprenticeship**.
 At a research bench, a researcher whose master stands within 2 tiles gains twice the usual skill, and the
 researcher's own apprentices within 2 tiles gain half the usual research skill
 by watching (`apprentice_research_gain`). A completed crossing ends the local
-apprenticeship. If a crossing is canceled after departure, the source region
-restores the link to the same mentor, including after a rename. Older transfers
-created without a mentor record retain their original return behavior.
+apprenticeship. On a canceled crossing, the source region restores the link
+when it recorded the mentor's life ID at departure, including after a rename.
+For an older name-only link, the source can record the ID if it can identify
+the mentor locally. If the mentor is absent or the name is ambiguous, the
+pupil returns without the link. Transfers recorded before this feature keep
+their original return behavior.
 
 ### Titles (profession 7)
 

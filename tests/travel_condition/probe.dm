@@ -192,6 +192,19 @@ var/travel_condition_runtime_error = FALSE
 	region_travel_arrive(pupil_trip, TRUE, T, TRUE, records)
 	pupil = region_travel_waiting_body("@2trippupil")
 	travel_condition_check(pupil && !pupil.scholar_master && !pupil.scholar_master_life_id && !pupil.is_apprentice_of(master), "accepted travel leaves the home apprenticeship behind")
+	// A legacy label cannot identify an absent mentor, even if the returning
+	// pupil has their own certified life.
+	var/mob/living/human/legacy_pupil = new(T)
+	legacy_pupil.persistence_owner_ckey = "legacytraveller"
+	legacy_pupil.scholar_master = "npc:Absent Mentor"
+	legacy_pupil.ensure_scholar_life_id()
+	var/list/legacy_record = region_travel_scholar_returns(list(legacy_pupil))
+	var/list/legacy_trip = list(legacy_pupil.region_travel_payload(list()))
+	region_travel_replay_departure(legacy_trip)
+	region_travel_arrive(legacy_trip, FALSE, T, TRUE, legacy_record)
+	legacy_pupil = region_travel_waiting_body("legacytraveller")
+	travel_condition_check(legacy_pupil && legacy_pupil.scholar_life_id && !legacy_pupil.scholar_master && !legacy_pupil.scholar_master_life_id, "an absent legacy mentor cannot be assigned from a name alone on return")
+	qdel(legacy_pupil)
 	qdel(master)
 	qdel(spare)
 	qdel(pupil)
