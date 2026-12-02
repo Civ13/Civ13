@@ -21,6 +21,8 @@ A paid Conserve action reduces positive recovery to 75% for the next three human
 
 ## Prototype coverage
 
+Persistence region travel carries ordinary stamina in the character’s stats. The transfer payload omits the four effort choices, shared reserve debt and remaining Conserve recovery ticks. Arrival builds a new body, so a crossing resets all four choices to Balanced, refills the reserve and clears the recovery interval. Carrying this state between regions remains a design gap.
+
 Swimming, walking, firearms, most crafting stations, nonhuman actions and mounted travel use their existing mechanics. The shared needs HUD carries the reserve notch. Other HUD styles can read the reserve in the Stamina menu.
 
 The screenshot uses the production TGUI bundle and a snapshot from the native Stamina verb. It was captured in Chromium. Interactive Dream Seeker playtesting and balance tuning remain for review.
