@@ -112,6 +112,17 @@ A longer plane carries more and pays for it on the ground. The wings of a twin b
 
 A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet) can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane's longest side (6x6 for a 6-long plane). A twin's sheet needs **Aviation & Rocketry**. See the crafting guide for what it costs.
 
+**Stores and fittings on a sheet.** The designer's parts list also offers what a plane is [fitted with](#rockets-missiles-and-flares) once she is built, and the hangar fits them as it builds her:
+
+| Part | Steel | Research | Where to draw it |
+| --- | --- | --- | --- |
+| Aircraft rocket pod | 8 | Missiles | On a wing section: the second row from the front, either side of the fuselage. The hangar hangs it under that wing, empty. |
+| Crop duster hopper | 10 | Crop Breeding | On a wing section, like a rocket pod. |
+| Flare dispenser | 4 | Missiles | On any spare section. One is enough for a plane. |
+| Ejection seat | 12 | Aviation & Rocketry | On any spare section. The hangar fits it under the pilot's seat. |
+
+The hangar won't build a sheet with one of these unless you know its research. A store drawn off the wings, or any of them drawn on a car or a tank, fails the sheet's checks. They add nothing to her weight. If you assemble the plane by hand from a clipped sheet, fit them yourself afterwards.
+
 ## Building a plane by hand
 
 Without a hangar, a plane can be put together from loose parts like a [hand-built vehicle](Guide_to_Crafting.md#modular-tanks). Craft the airframe sections, airframe controls and pilot's seat in the **vehicle parts** category.
