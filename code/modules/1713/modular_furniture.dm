@@ -79,7 +79,7 @@
 /// Asks H which part of the project to cover with sheet W of the given kind, and fits it.
 /obj/item/furniture_project/proc/choose_project_upholstery(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch, kind)
 	var/list/slots = furniture_upholstery_slots(design_shape)
-	var/choice = WWinput(H, "Which part should this sheet cover?", "Upholstery", null, slots)
+	var/choice = pick_option(H, "Which part should this sheet cover? It replaces what is there, and the old covering is handed back.", "Upholstery", furniture_slot_rows(design_shape, design_finish, design_part_a, design_part_b))
 	var/index = slots.Find(choice)
 	if (!index || !upholstery_ready(H, W, site, save_epoch)) return
 	var/previous = index == 1 ? design_part_a : design_part_b
@@ -164,7 +164,12 @@
 		var/cover = "[slots[1]]: [furniture_upholstery_description(design_part_a)]"
 		if (slots.len > 1)
 			cover += "; [slots[2]]: [furniture_upholstery_description(design_part_b)]"
-		var/answer = WWinput(H, "[design_shape], [design_finish] finish. [cover]. [cut ? "Parts cut." : "Design not yet cut."]", "Furniture project", "Close", options)
+		var/list/rows = list()
+		for (var/option in options)
+			if (option == "Close")
+				continue
+			rows += list(design_menu_row(option))
+		var/answer = pick_option(H, "[design_shape], [design_finish] finish. [cover]. [cut ? "Parts cut." : "Design not yet cut."]", "Furniture project", rows)
 		if (viewer)
 			viewer.screen -= preview
 		for (var/obj/screen/T in preview)
@@ -173,17 +178,25 @@
 			return
 		switch (answer)
 			if ("Frame")
-				var/shape = WWinput(H, "Which frame do you want to make?", "Frame", design_shape, list("Chair", "Bed", "Stool"))
+				var/list/frames = list()
+				for (var/frame_shape in list("Chair", "Bed", "Stool"))
+					var/atom/built = furniture_project_body(frame_shape)
+					var/list/frame_slots = furniture_upholstery_slots(frame_shape)
+					frames += list(picker_option(frame_shape, initial(built.desc), furniture_design_picture(frame_shape, design_finish, design_part_a, design_part_b), list("Takes upholstery on: [lowertext(english_list(frame_slots))]") + ((frame_shape == "Stool" && design_part_b) ? list("Hands back the [lowertext(slots[2])] covering") : list())))
+				var/shape = pick_option(H, "Which frame do you want to make?", "Frame", frames, design_shape)
 				if (ready(H, origin, save_epoch) && furniture_project_body(shape))
 					if (shape == "Stool" && design_part_b)
 						remove_project_upholstery(2, origin)
 					design_shape = shape
 			if ("Wood finish")
-				var/finish = WWinput(H, "Choose a finish for the frame.", "Wood finish", design_finish, list("Natural", "Honey", "Dark"))
+				var/list/finishes = list()
+				for (var/finish_name in list("Natural", "Honey", "Dark"))
+					finishes += list(picker_option(finish_name, null, furniture_design_picture(design_shape, finish_name, design_part_a, design_part_b), null, null, null, list(furniture_finish_color(finish_name))))
+				var/finish = pick_option(H, "Choose a finish for the frame.", "Wood finish", finishes, design_finish)
 				if (ready(H, origin, save_epoch) && furniture_finish_color(finish))
 					design_finish = finish
 			if ("Remove upholstery")
-				var/part = WWinput(H, "Which part should be left bare?", "Remove upholstery", null, slots)
+				var/part = pick_option(H, "Which part should be left bare? Its covering is handed back.", "Remove upholstery", furniture_slot_rows(design_shape, design_finish, design_part_a, design_part_b, "Already bare"))
 				var/index = slots.Find(part)
 				if (index && !cut && ready(H, origin, save_epoch))
 					remove_project_upholstery(index, origin)
@@ -196,6 +209,22 @@
 					return
 				assemble(H, origin, save_epoch)
 				return
+
+/// Returns the design menu's picker row for one of its options.
+/obj/item/furniture_project/proc/design_menu_row(option)
+	var/picture = furniture_design_picture(design_shape, design_finish, design_part_a, design_part_b)
+	switch (option)
+		if ("Frame")
+			return picker_option(option, "Choose a chair, bed or stool. Now a [lowertext(design_shape)].", picture)
+		if ("Wood finish")
+			return picker_option(option, "Choose the colour of the wood. Now [lowertext(design_finish)].", null, null, null, null, list(furniture_finish_color(design_finish)))
+		if ("Remove upholstery")
+			return picker_option(option, "Leave a part bare and get its covering back.")
+		if ("Cut parts")
+			return picker_option(option, "Cut the wood to this design. You are asked once more first, because cutting locks the design.", picture)
+		if ("Assemble")
+			return picker_option(option, "Put the cut parts together where you stand.", picture)
+	return picker_option(option)
 
 /// Waits delay for H to work on the furniture. Returns TRUE if they finished.
 /obj/item/furniture_project/proc/wait_for_furniture(mob/living/human/H, delay)

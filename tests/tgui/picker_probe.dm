@@ -242,6 +242,40 @@ var/picker_runtime_error = FALSE
 		shelf_rows += list(picker_option("[shelf_rows.len + 1]. [I.name]", null, I, null, null, I))
 	picker_check(shelf_rows.len == 2 && shelf_rows[1]["name"] != shelf_rows[2]["name"] && shelf_rows[2]["value"] == second_book, "two books with one name are two rows that each carry their own book")
 
+	// Furniture projects: every frame, finish and covering is drawn from sprites that exist.
+	var/furniture_drawn = TRUE
+	for (var/frame_shape in list("Chair", "Bed", "Stool"))
+		for (var/finish_name in list("Natural", "Honey", "Dark"))
+			var/list/picture = furniture_design_picture(frame_shape, finish_name, furniture_upholstery_record("cloth", "#a8342c"), furniture_upholstery_record("leather"))
+			var/list/stack = picture["layers"]
+			if (!picker_is_layered(picture) || stack.len != (frame_shape == "Stool" ? 2 : 3) || stack[1][3] != furniture_finish_color(finish_name))
+				furniture_drawn = FALSE
+				world.log << "furniture picture wrong: [frame_shape] [finish_name]"
+			for (var/list/layer in stack)
+				if (!(layer[2] in icon_states(layer[1])))
+					furniture_drawn = FALSE
+					world.log << "furniture layer without a sprite: [frame_shape] [layer[2]]"
+	picker_check(furniture_drawn, "every furniture frame, finish and covering is drawn from sprites that exist")
+	var/list/chair_slots = furniture_slot_rows("Chair", "Natural", furniture_upholstery_record("leather"), null, "Already bare")
+	picker_check(chair_slots.len == 2 && chair_slots[1]["name"] == "Seat" && isnull(chair_slots[1]["disabled"]) && chair_slots[1]["desc"] == "Now leather." && chair_slots[2]["disabled"] == "Already bare" && length(furniture_slot_rows("Stool", "Natural", null, null)) == 1, "upholstery rows say what covers each part and grey a bare part for removal")
+
+	// Arms and flags: every charge is drawn on the banner from sprites that exist.
+	var/heraldry_drawn = TRUE
+	for (var/charge_shape in faction_symbol_shapes)
+		var/list/banner = heraldry_picture(charge_shape, "#1F4E9A", "#D4AF37")
+		var/list/banner_stack = banner["layers"]
+		if (banner_stack.len != 4 || banner_stack[2][3] != "#D4AF37" || banner_stack[3][3] != "#1F4E9A" || banner_stack[4][3] != "#D4AF37")
+			heraldry_drawn = FALSE
+		for (var/list/layer in banner_stack)
+			if (!(layer[2] in icon_states(layer[1])))
+				heraldry_drawn = FALSE
+				world.log << "banner layer without a sprite: [charge_shape] [layer[2]]"
+	for (var/tincture in house_arms_tinctures())
+		if (!picker_swatch_valid(house_arms_tinctures()[tincture]))
+			heraldry_drawn = FALSE
+	picker_check(heraldry_drawn && faction_symbol_shapes.len >= 6, "every charge and tincture can be drawn on the banner preview")
+	picker_check(isnull(heraldry_edit(H, "House Arms", null)), "an arms editor nobody answers decides nothing")
+
 	// The window's answers.
 	var/list/options = list(picker_option("One", "First"), picker_option("Two", "Second", null, null, "Not now"), picker_option("Three", "Third", null, null, null, 33))
 	var/datum/nano_module/prompt/picker/P = new(H, "Pick <b>one</b>", "Probe", options, 33)
