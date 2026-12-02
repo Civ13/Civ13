@@ -48,6 +48,12 @@
 			merge(S)
 	. = ..()
 
+// A successful pickup or relocation cancels the old landing, even if the stack comes back before the timer.
+/obj/item/stack/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	if (.)
+		landing_sequence++
+
 /obj/item/stack/finished_throwing()
 	var/was_in_flight = (src in thrown_list)
 	. = ..()
