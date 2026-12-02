@@ -16,13 +16,8 @@
 			flash_protection = FLASH_PROTECTION_NONE
 			tint = TINT_NONE
 			to_chat(usr, "You deactivate the optics on the [src].")
-			if (overtype == "nvg")
-				user.nvg = FALSE
-				restricts_view = 0
-				blocks_scope = FALSE
-				user.handle_vision()
-			else if (overtype == "thermal")
-				user.thermal = FALSE
+			if (overtype == "nvg" || overtype == "thermal")
+				user.clear_unworn_goggle_overlay(overtype)
 				restricts_view = 0
 				blocks_scope = FALSE
 				user.handle_vision()
@@ -49,13 +44,8 @@
 			user.update_inv_eyes()
 			flash_protection = FLASH_PROTECTION_NONE
 			tint = TINT_NONE
-			if (overtype == "nvg")
-				user.nvg = FALSE
-				restricts_view = 0
-				blocks_scope = FALSE
-				user.handle_vision()
-			else if (overtype == "thermal")
-				user.thermal = FALSE
+			if (overtype == "nvg" || overtype == "thermal")
+				user.clear_unworn_goggle_overlay(overtype)
 				restricts_view = 0
 				blocks_scope = FALSE
 				user.handle_vision()
