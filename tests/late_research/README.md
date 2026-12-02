@@ -33,3 +33,5 @@ Industrial bridge trials (`docs/1903-to-1943-industrial-bridge.md`): a fueled pl
 demonstrates Powered Flight and finishes only on an intact landing; a fueled motor vehicle with a
 loaded crate counts its tiles toward the convoy trial and stops when it runs dry; experimental plane
 parts make the assembled plane experimental; half a Powered Flight chapter allows the plane kit only.
+
+Trials on the move: a solo pilot or driver at the controls may record their own flight or convoy trial as a log, with the pen anywhere on them (`demonstration_driven_by()`, `carried_writing_pen()`); anyone else needs the pen in hand.
