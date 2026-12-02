@@ -2496,6 +2496,24 @@ class StagedBuildTests(unittest.TestCase):
     def compiles(self, cwd):
         return sum(1 for argv, where in self.machine.calls if argv[-1] == 'region.dme' and where == str(cwd))
 
+    def test_stage_request_can_retry_when_its_status_write_failed(self):
+        group, host = self.built()
+        region = next(region for region in group['regions'] if region['id'] == 'gaia')
+        command = ['--config', str(self.path), 'stage', '--region', 'gaia']
+        with mock.patch.object(shard_group, 'hosts', return_value=[(region, host)]):
+            with mock.patch.object(host, 'write_json', side_effect=PermissionError('stage status file is busy')), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                self.assertEqual(1, shard_group.main(command))
+            self.assertIn('stage status file is busy', json.loads(out.getvalue())['refused']['gaia'])
+            left_markers = (host.stage_lock.exists(), host.urgent_marker().exists())
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                code = shard_group.main(command)
+            answer = json.loads(out.getvalue())
+            self.assertEqual(0, code, answer)
+        self.assertEqual((False, False), left_markers)
+        host.work('stage', answer['accepted']['gaia']['operation'])
+        self.assertEqual('ready', host.read_json(host.stage_file)['phase'])
+
     def test_a_stage_whose_worker_ended_does_not_block_the_next_build(self):
         # A stage worker killed mid-compile (or by a restart of the machine) kept "a build is
         # already being staged" for three hours, and Save, update and restart waited on it.
