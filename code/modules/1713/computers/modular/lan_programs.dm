@@ -23,7 +23,7 @@
 		if ("net_rename")
 			return list("name")
 		if ("mail_send")
-			return list("to", "subject", "body")
+			return list("to", "subject", "body", "draft_id")
 		if ("mail_open", "mail_delete")
 			return list("server")
 		if ("chat_send")
@@ -31,7 +31,7 @@
 		if ("board_thread")
 			return list("title")
 		if ("board_post")
-			return list("title", "body")
+			return list("title", "body", "draft_id")
 	return computer_site_action_fields(action)
 
 // Services in the order the Network program offers them.

@@ -130,3 +130,13 @@
 	qdel(R)
 	qdel(legacy)
 	world.log << "PASS weak reference save migration and restored own hover"
+
+
+// No map pile is present in this disk-migration fixture.
+/image/item_pile_label
+/datum/hover_client/var/list/item_pile_images
+/datum/hover_client/var/datum/weakref/item_pile_pointer_origin
+/datum/hover_client/proc/set_item_pile_pointer(atom/target)
+	return
+/datum/hover_client/proc/refresh_item_pile_images()
+	return

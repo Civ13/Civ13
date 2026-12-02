@@ -12,7 +12,7 @@ export type PaperPiece = { text?: string; br?: true; ink: string; face: Face; bo
 export type PaperEditorModel = {
   lease: string; document_id: string | null; revision: number; free_space: number;
   languages: { id: string; name: string }[]; default_language_id: string | null;
-  name: string; legacy: PaperPiece[]; runs: Run[]; draft_ink: string; draft_tool: Tool; draft_signature: string; response_serial: number; result: string;
+  name: string; legacy: PaperPiece[]; runs: Run[]; draft_ink: string; draft_tool: Tool; draft_signature: string; draft_signature_bytes: number; response_serial: number; result: string;
 };
 const names: Record<string, string> = {
   black: '#000000', blue: '#0000ff', red: '#ff0000', white: '#ffffff', yellow: '#ffff00',
@@ -127,12 +127,16 @@ export function sectionPieces(run: Run): PaperPiece[] {
   return pieces;
 }
 export function paperEditorModel(data: Data): PaperEditorModel {
-  keys(data, ['lease','document_id','revision','free_space','languages','default_language_id','view','draft_ink','draft_tool','draft_signature','response_serial','result']);
+  const fields = ['lease','document_id','revision','free_space','languages','default_language_id','view','draft_ink','draft_tool','draft_signature','response_serial','result'];
+  if (Object.hasOwn(data, 'draft_signature_bytes')) fields.push('draft_signature_bytes');
+  keys(data, fields);
   if (!token(data.lease) || (data.document_id !== null && !token(data.document_id))) throw new Error('Invalid paper identity');
   integer(data.revision, 1048575); integer(data.free_space, 3072); integer(data.response_serial, 1048575);
   if ((data.document_id === null) !== (data.revision === 0)) throw new Error('Invalid paper revision');
   if (!['ready','saved','rejected','refreshed'].includes(data.result) || !['pen','crayon'].includes(data.draft_tool)) throw new Error('Unsupported paper editor');
   if (typeof data.draft_signature !== 'string' || data.draft_signature.length > 256) throw new Error('Invalid paper signature');
+  const signatureBytes = Object.hasOwn(data, 'draft_signature_bytes') ? data.draft_signature_bytes : utf8Length(data.draft_signature);
+  integer(signatureBytes, Number.MAX_SAFE_INTEGER);
   if (!Array.isArray(data.languages) || !data.languages.length || data.languages.length > 64) throw new Error('Invalid paper languages');
   const seen = new Set<string>();
   const languages = data.languages.map(choice => {
@@ -163,7 +167,7 @@ export function paperEditorModel(data: Data): PaperEditorModel {
   });
   return { lease: data.lease, document_id: data.document_id, revision: data.revision, free_space: data.free_space,
     languages, default_language_id: data.default_language_id, name: text(view.legacy_name), legacy: legacyPieces(view.legacy_body_html), runs,
-    draft_ink: ink(data.draft_ink), draft_tool: data.draft_tool as Tool, draft_signature: cleanText(data.draft_signature), response_serial: data.response_serial, result: data.result };
+    draft_ink: ink(data.draft_ink), draft_tool: data.draft_tool as Tool, draft_signature: cleanText(data.draft_signature), draft_signature_bytes: signatureBytes, response_serial: data.response_serial, result: data.result };
 }
 const encode = (value: string) => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const BLANK = '__________';
@@ -268,9 +272,9 @@ export function PaperEditorForm({ model, act, interactive, template }: { model: 
   };
   const editable = interactive && !pending && !uncertain;
   const signing = kind === 'signature', full = model.free_space <= 0;
-  const draftBytes = utf8Length(draft);
-  const remaining = model.free_space - (signing ? 0 : draftBytes), labelTooLong = kind === 'field_label' && draftBytes > LABEL_LIMIT;
-  const tooLong = !signing && remaining < 0, noBlank = kind === 'field_answer' && !fieldTarget;
+  const draftBytes = signing ? model.draft_signature_bytes : utf8Length(draft);
+  const remaining = model.free_space - draftBytes, labelTooLong = kind === 'field_label' && draftBytes > LABEL_LIMIT;
+  const tooLong = remaining < 0, noBlank = kind === 'field_answer' && !fieldTarget;
   let previewRuns: ReturnType<typeof bookRuns> = [];
   let invalidDraft = false;
   try {
@@ -280,7 +284,7 @@ export function PaperEditorForm({ model, act, interactive, template }: { model: 
       ? [{ text: label.text, kind: 'field_label', ink: '#000000', id: label.id }, { ...draftRun, target: label.id }]
       : [draftRun]));
   } catch { invalidDraft = true; }
-  const canWrite = editable && !invalidDraft && !full && !labelTooLong && !noBlank && (signing || (!!draft.length && !tooLong));
+  const canWrite = editable && !invalidDraft && !full && !labelTooLong && !noBlank && !tooLong && (signing || !!draft.length);
   const blank = !model.runs.length && !model.legacy.length;
   return <Section><div className="paper-editor"><h2>{model.name}</h2>
     <section aria-label="Document">

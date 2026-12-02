@@ -60,13 +60,15 @@ def run_seed(byond_bin: Path, dmb: Path, rsc: Path, run_dir: Path, seed: int, de
         shutil.copy2(ROOT / path, dest)
     command = [str(byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-ip", "127.0.0.1",
                "-params", f"skip_persistence=1&seed={seed}", "-log", "startup.log"]
+    timed_out = False
     started = time.monotonic()
     with (run_dir / "stdout.log").open("w") as out, (run_dir / "stderr.log").open("w") as err:
         process = subprocess.Popen(command, cwd=run_dir, stdout=out, stderr=err)
         try:
             while process.poll() is None:
                 if time.monotonic() - started > deadline:
-                    raise RuntimeError(f"Whole-daemon {deadline}-second deadline for seed {seed}")
+                    timed_out = True
+                    break
                 time.sleep(2)
         finally:
             if process.poll() is None:
@@ -75,9 +77,19 @@ def run_seed(byond_bin: Path, dmb: Path, rsc: Path, run_dir: Path, seed: int, de
     errors = runtime_errors(run_dir)
     (run_dir / "runtime-errors.json").write_text(json.dumps(errors, indent=2), encoding="utf-8")
     result_path = run_dir / "result.json"
-    if not result_path.exists():
-        raise RuntimeError(f"No result.json for seed {seed} (daemon exit {process.returncode}); see {run_dir}")
-    result = json.loads(result_path.read_text())
+    if timed_out:
+        # A killed daemon can leave a passing or partially written receipt.
+        result = {"seed": seed, "passed": False,
+                  "failure": f"Whole-daemon {deadline}-second deadline for seed {seed}"}
+    elif result_path.exists():
+        result = json.loads(result_path.read_text())
+    else:
+        result = {"seed": seed, "passed": False,
+                  "failure": f"No result.json for seed {seed} (daemon exit {process.returncode})"}
+    if process.returncode:
+        result["passed"] = False
+        if not result.get("failure"):
+            result["failure"] = f"DreamDaemon exited with status {process.returncode}"
     result["runtime_errors"] = errors
     result["wall_seconds"] = round(time.monotonic() - started)
     result["daemon_exit"] = process.returncode

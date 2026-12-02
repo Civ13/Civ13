@@ -67,6 +67,7 @@ var/medicine_runtime_error = FALSE
 		medicine_antidote_checks()
 		medicine_prosthesis_checks()
 		medicine_overlapping_hand_fittings()
+		medicine_lost_wrist_support()
 		medicine_record_checks()
 		medicine_open_fracture_checks()
 		medicine_sanitation_checks()
@@ -419,6 +420,32 @@ var/medicine_runtime_error = FALSE
 	qdel(patient)
 	qdel(first)
 	qdel(second)
+
+// Losing the supporting arm during a wrist fitting must leave the hook unused.
+/proc/medicine_lost_wrist_support()
+	var/mob/living/human/medicine_probe/fitting_patient/patient = new(locate(14, 14, 1))
+	patient.species = new /datum/species/human
+	patient.vessel = new /datum/reagents(1000, patient)
+	new /obj/item/organ/external/chest(patient)
+	var/obj/item/organ/external/arm/arm = new(patient)
+	patient.prosthesis_free_stump("l_hand")
+	var/mob/living/human/medicine_probe/fitting_doctor/doctor = new(locate(13, 14, 1))
+	doctor.stats["medical"] = list(160, 160)
+	doctor.a_intent = I_HELP
+	doctor.hand = FALSE
+	var/obj/item/weapon/prosthesis/hook/hook = new(doctor)
+	doctor.r_hand = hook
+	spawn(2)
+		medicine_check(!doctor.may_do_after, "the wrist fitting starts before the arm is lost")
+		arm.removed()
+		medicine_check(!patient.get_organ("l_arm") && !patient.get_organ("l_hand"), "removing the arm also removes its wrist stump")
+	hook.attack(patient, doctor)
+	medicine_check(!patient.get_organ("l_hand"), "the fitting leaves the missing wrist empty")
+	medicine_check(!doctor.fitting_rewards, "the interrupted wrist fitting awards no credit")
+	medicine_check(!QDELETED(hook) && doctor.r_hand == hook, "the doctor keeps the unused hook after the arm is lost")
+	qdel(arm)
+	qdel(patient)
+	qdel(doctor)
 
 /proc/medicine_prosthesis_checks()
 	var/mob/living/human/medicine_probe/P = new(locate(14, 14, 1))

@@ -114,7 +114,22 @@ var/mc_failures = 0
 	mc_act(D, "open_program", "registry")
 	mc_check(findtext(mc_act(D, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")), "own console"), "only the registry console writes")
 	mc_act(Bs, "open_program", "registry")
-	mc_check(mc_act(Bs, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")) == "Entry saved in PERMITS.", "the clerk enters a permit")
+	var/mob/living/human/mc_fixture/clerk = new(get_turf(Bs))
+	var/datum/nanoui/clerk_ui = new(clerk, Bs, "main", "computer.tmpl")
+	var/datum/nanoui/other_ui = new(clerk, Bs, "other", "computer.tmpl")
+	var/list/fields = list("value" = 0, "book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill", "draft_id" = "first")
+	Bs.ui_act("registry_save", fields, clerk, clerk_ui)
+	var/list/receipt = Bs.ui_data(clerk, clerk_ui)["draft_reply"]
+	mc_check(Bs.status_line == "Entry saved in PERMITS.", "the clerk enters a permit")
+	mc_check(receipt && receipt["id"] == "first" && receipt["status"] == Bs.status_line, "a successful form action returns its own receipt")
+	fields["draft_id"] = "second"
+	fields["id"] = ""
+	Bs.ui_act("registry_save", fields, clerk, clerk_ui)
+	receipt = Bs.ui_data(clerk, clerk_ui)["draft_reply"]
+	mc_check(receipt && receipt["id"] == "second" && receipt["status"] == "An entry needs a book and a number or name.", "a refused submission returns its own receipt")
+	mc_check(!Bs.ui_data(clerk, other_ui)["draft_reply"], "another window on the same machine does not receive the clerk's receipt")
+	for (var/action in list("mail_send", "board_post", "market_post", "registry_save"))
+		mc_check("draft_id" in Bs.ui_action_fields("main", action), "the [action] form admits its submission ID")
 	mc_act(D, "registry_book", null, list("book" = "PERMITS"))
 	var/list/reg = D.ui_data(null)["registry"]
 	mc_check(length(reg["books"]) == 1 && length(reg["entries"]) == 1 && reg["entries"][1]["holder"] == "Ada", "anyone reached reads the book")

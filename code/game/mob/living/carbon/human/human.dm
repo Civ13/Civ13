@@ -1457,12 +1457,10 @@ var/list/coefflist = list()
 
 	if (phosphor_dye_timer > 0)
 		var/turf/T = get_turf(src)
-		if (istype(T, /turf/floor))
-			var/turf/floor/F = T
-			if (F.watertile)
-				phosphor_dye_timer = 0
-				set_light(0)
-				visible_message("<span class='notice'>The water washes the glowing phosphor dye off of [src]!</span>")
+		if (is_liquid_water(T) && !T.iscovered())
+			phosphor_dye_timer = 0
+			set_light(0)
+			visible_message("<span class='notice'>The water washes the glowing phosphor dye off of [src]!</span>")
 
 	if (m_intent != "stealth")
 		var/range_val = 6

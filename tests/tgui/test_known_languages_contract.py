@@ -1,5 +1,6 @@
 """Source-boundary contracts for the new reader; no DM/native execution."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +50,15 @@ class KnownLanguagesContract(unittest.TestCase):
         # The reader sends nothing: its owner keeps the empty default action list.
         self.assertIn('/datum/proc/ui_actions(ui_key)\n\treturn list()', (ROOT / 'code/modules/nano/tgui.dm').read_text())
         for path in (ROOT / 'code/game/mob').rglob('*.dm'):
-            self.assertNotRegex(path.read_text(errors='replace'), r'(?m)^/mob(/living)?(/human)?/ui_actions\(', path.name)
+            for proc in re.split(r'(?m)^/', path.read_text(errors='replace')):
+                if re.match(r'mob(?:/living)?(?:/human)?/ui_actions\(', proc):
+                    # Every other key, including known_languages, must inherit
+                    # the empty action list. Check the complete dispatch body.
+                    lines = [line.strip() for line in proc.splitlines()[1:]
+                             if line.strip() and not line.lstrip().startswith('//')]
+                    self.assertEqual(lines, ['if (ui_key == "stamina")',
+                                             'return list("effort_work", "effort_movement", "effort_power", "effort_footwork")',
+                                             'return ..()'], path.name)
 
     def test_refresh_routes_back_to_reader_without_persistent_or_movement_state(self):
         self.assertIn('/datum/nanoui/tgui/known_languages/update', READER)

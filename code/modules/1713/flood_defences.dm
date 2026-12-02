@@ -47,7 +47,9 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
-	layer = 2.02
+	// A foundation: floors built over it (covers at 1.98-2.1) draw on top, and
+	// cables (1.95) and data lines (1.96) laid on it still show.
+	layer = 1.94
 	not_movable = TRUE
 	not_disassemblable = FALSE
 	var/raise = PLINTH_RAISE

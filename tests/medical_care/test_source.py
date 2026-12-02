@@ -2,6 +2,8 @@
 import importlib.util
 from pathlib import Path
 import re
+import subprocess
+import sys
 from textwrap import dedent, indent
 from types import SimpleNamespace
 import unittest
@@ -436,6 +438,14 @@ class MedicalCare(unittest.TestCase):
         self.assertEqual(fields[0], "/material/wood/")
         self.assertEqual(fields[10], "0")  # no research needed, unlike iron splints
         self.assertIn("/obj/item/stack/medical/splint/wooden\n", MEDICAL)
+
+    def test_wooden_splint_sheets_match_their_script(self):
+        done = subprocess.run([sys.executable, str(ROOT / "tests/sprites/create_wooden_splint.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + "rerun tests/sprites/create_wooden_splint.py")
+        wooden = block(MEDICAL, "/obj/item/stack/medical/splint/wooden\n")
+        for needle in ("icon = 'icons/obj/wooden_splint.dmi'", 'icon_state = "wooden_splint"', 'item_state = "wooden_splint"',
+                       "slot_l_hand_str = 'icons/mob/items/lefthand_wooden_splint.dmi'", "slot_r_hand_str = 'icons/mob/items/righthand_wooden_splint.dmi'"):
+            self.assertIn(needle, wooden)
 
     def test_silver_is_an_antiseptic(self):
         elements = (ROOT / "code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Elements.dm").read_text(encoding="utf-8")

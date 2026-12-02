@@ -7,6 +7,9 @@
 	deadicon_state = "rock5"
 	opacity = FALSE
 	density = FALSE
+	// Rocks lie on the ground: draw them under dropped items and other objects
+	// (OBJ_LAYER 3) instead of the wild-plant layer above them.
+	layer = 2.9
 	flammable = FALSE
 	amount = 0
 	health = 20

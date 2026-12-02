@@ -13,6 +13,7 @@ internal static class CachedJoinTests {
         internal long Tick;
         internal int Writes, Dns, Attempts;
         internal Action? OnDns, OnUtc;
+        internal string? Payload;
         internal IPAddress[] Answers = [Game, Other];
         internal TopicPacer Pacer;
         internal Scene(string root) {
@@ -27,7 +28,7 @@ internal static class CachedJoinTests {
                 Attempts++;
                 if (ip.Equals(Other)) throw new SocketException((int)SocketError.ConnectionRefused);
                 beforeWrite(); Writes++;
-                return Task.FromResult<ReadOnlyMemory<byte>>(ByondStatusTests.Packet());
+                return Task.FromResult<ReadOnlyMemory<byte>>(ByondStatusTests.Packet(Payload));
             }, () => Now, expected: expected, pacer: Pacer);
         internal ServerDiscovery Discovery() => new(candidate => candidate == Target ? Query() : throw new IOException("inactive candidate"));
         internal void Mutate(Action<JsonObject> mutate) {
@@ -47,10 +48,10 @@ internal static class CachedJoinTests {
             catch (IOException error) when (!waiting && error is not TopicWaitException) { assertions++; return; }
             throw new Exception("Cached join negative accepted: " + why);
         }
-        async Task<int> Menu(Scene scene, TextReader input) {
+        async Task<int> Menu(Scene scene, TextReader input, TextWriter? output = null) {
             var launches = 0; var discovery = scene.Discovery();
             var menu = new DiscoveryFixture(discovery.Fetch, selected => scene.Query(selected));
-            await ServerBrowser.Run("ValZarGaming", menu, input, TextWriter.Null, verified => {
+            await ServerBrowser.Run("ValZarGaming", menu, input, output ?? TextWriter.Null, verified => {
                 Require(scene.Start(verified) == "byond://72.218.249.221:1714", "Cached join changed actual respondent or configured port");
                 const string ticket = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_ab";
                 Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, ticket)
@@ -185,6 +186,60 @@ internal static class CachedJoinTests {
         Require(stale.Dns == 1 && stale.Writes == 1, "Stale proof performed early DNS or Topic");
         stale.Advance(76); var rechecked = await stale.Query(staleStatus.Status);
         Require(stale.Writes == 2 && stale.Start(rechecked) == "byond://72.218.249.221:1714", "Eligible stale recheck failed to return directly to launch");
+
+        const string gaiaBefore = "{\"players\":0,\"map_name\":\"Gaia\",\"map_gamemode\":\"Normal (Auto-Research)\",\"game_id\":\"Ab3-Cde4\"}";
+        var gaiaAfter = gaiaBefore.Replace("Normal (Auto-Research)", "Persistent (Book Research)", StringComparison.Ordinal);
+        var changedMode = new Scene(root) { Payload = gaiaBefore };
+        var choices = 0;
+        var changeMode = new SteppedInput(() => {
+            if (++choices != 1) return "B";
+            changedMode.Advance(TopicPacer.ReservationSeconds);
+            changedMode.Payload = gaiaAfter;
+            return "1";
+        });
+        Require(await Menu(changedMode, changeMode) == 1 && changedMode.Writes == 2 && choices == 1,
+            "A fresh Join refused Gaia after a mode change in the same round");
+
+        foreach (var (before, after) in new[] {
+            (gaiaBefore, gaiaAfter.Replace("Gaia", "Rail Yard", StringComparison.Ordinal)),
+            (gaiaBefore, gaiaAfter.Replace("Ab3-Cde4", "Ab3-Fgh5", StringComparison.Ordinal)),
+            (gaiaBefore, gaiaAfter.Replace("Persistent (Book Research)", "", StringComparison.Ordinal)),
+            (gaiaBefore, gaiaAfter.Replace("Ab3-Cde4", "", StringComparison.Ordinal)),
+            (gaiaBefore.Replace("Ab3-Cde4", "", StringComparison.Ordinal), gaiaAfter.Replace("Ab3-Cde4", "", StringComparison.Ordinal)),
+            (gaiaBefore.Replace("Ab3-Cde4", "SS13", StringComparison.Ordinal), gaiaAfter.Replace("Ab3-Cde4", "SS13", StringComparison.Ordinal)),
+            (gaiaBefore.Replace("Gaia", "Loading...", StringComparison.Ordinal), gaiaAfter.Replace("Gaia", "Loading...", StringComparison.Ordinal))
+        }) {
+            var scene = new Scene(root) { Payload = before };
+            var offered = (await scene.Query()).Status;
+            scene.Advance(TopicPacer.ReservationSeconds);
+            scene.Payload = after;
+            try {
+                await scene.Query(offered);
+                throw new Exception("A fresh Join accepted changed or insufficient identity");
+            } catch (IOException error) {
+                Require(error.Message == "Game identity changed. Refresh and choose again.", "Fresh Join failed before checking identity");
+            }
+            Require(scene.Writes == 2, "A refused recheck retried without an explicit request");
+        }
+
+        var changedRound = new Scene(root) { Payload = gaiaBefore };
+        var steps = 0;
+        var refresh = new SteppedInput(() => {
+            switch (++steps) {
+                case 1:
+                    changedRound.Advance(TopicPacer.ReservationSeconds);
+                    changedRound.Payload = gaiaAfter.Replace("Ab3-Cde4", "Ab3-Fgh5", StringComparison.Ordinal);
+                    return "1";
+                case 2: return "R";
+                case 3: changedRound.Advance(TopicPacer.ReservationSeconds); return "R";
+                case 4: return "1";
+                default: return "B";
+            }
+        });
+        using var joinOutput = new StringWriter();
+        Require(await Menu(changedRound, refresh, joinOutput) == 1 && changedRound.Writes == 3 && steps == 4 &&
+            joinOutput.ToString().Contains("The selected server could not be verified or started. Refresh and choose again.", StringComparison.Ordinal),
+            "A different round must require an eligible Refresh and a new explicit choice");
 
         var restarted = new Scene(root); await restarted.Query(); restarted.Advance(15); restarted.Pacer = restarted.NewPacer();
         var inputCount = 0;
