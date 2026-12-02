@@ -196,6 +196,10 @@ class ReturnFixture:
         self.env['death_legacy_now'] = lambda: 235000  # real hours (death_legacy.dm)
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
+        # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.
+        self.env['tile_floor_cover'] = lambda T: next((A for A in T if getattr(A, 'kind', '').startswith('/obj/covers')
+                                                       and not getattr(A, 'wall', False)), None)
+        self.env['persistence_deck_over_water'] = self.proc('/proc/persistence_deck_over_water', 'T')
         self.env['persistence_character_floor_usable'] = self.proc('/proc/persistence_character_floor_usable', 'T')
         self.env['persistence_character_turf_safe'] = self.proc('/proc/persistence_character_turf_safe', 'T, H')
         self.wire_bed(self.bed)
@@ -869,6 +873,26 @@ class CharacterReturnTests(unittest.TestCase):
                 self.assertIn(words, refusal)
                 self.assertFalse(f.body.enter_saved_bed_sleep())
                 self.assertFalse(f.body.inducedSSD)
+
+    def test_bed_aboard_a_deck_over_water_is_slept_in(self):
+        # Atlantic 2026-12-02: Sleep in a bed aboard a ship was refused as "not on
+        # solid, dry floor", because the water under the deck counted, not the deck.
+        for deck in (NS(kind='/obj/covers/repairedfloor/ship', density=False, wall=False),
+                     NS(kind='/obj/structure/vehicleparts/frame/ship', density=True)):
+            f = self.own_bed_sleeper()
+            f.bed.persistence_bed_owner_ckey = None
+            f.bed_turf.kind = '/turf/floor/beach/water/deep/saltwater'
+            f.bed_turf.append(deck)
+            with self.subTest(deck=deck.kind):
+                self.assertIsNone(f.body.saved_bed_sleep_refusal())
+                self.assertTrue(f.body.enter_saved_bed_sleep())
+                self.assertEqual(f.bed.persistence_bed_owner_ckey, 'account')
+                self.assertTrue(f.env['persistence_character_turf_safe'](f.bed_turf, f.body))
+        # Open water with no deck still holds nobody, and a wall cover is no deck.
+        f = self.own_bed_sleeper()
+        f.bed_turf.kind = '/turf/floor/beach/water'
+        f.bed_turf.append(NS(kind='/obj/covers/wood_wall', density=False, wall=True))
+        self.assertIn('solid, dry floor', f.body.saved_bed_sleep_refusal())
 
     def test_sleep_verb_reports_cause_and_clears_a_stopped_sleep_flag(self):
         sleep = adapter.extract(adapter.read(HELPERS), '/mob/living/human/verb/mob_sleep')
