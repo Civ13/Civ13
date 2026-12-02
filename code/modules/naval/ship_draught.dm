@@ -1223,7 +1223,11 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			options.Insert(15, "Draw a spacecraft on the sheet")
 	var/client/harbor_connection = H.client
 	var/datum/harbor_admission = persistence_admission_identity
-	var/choice = WWinput(H, D ? D.summary_text() : "The sheet is blank. Hold a pen or pencil to draw a ship on it.", name, "Cancel", options)
+	var/list/rows = list()
+	for (var/label in options)
+		if (label != "Cancel")
+			rows += list(picker_option(label, "", src))
+	var/choice = pick_option(H, D ? D.summary_text() : "The sheet is blank. Hold a pen or pencil to start a design.", name, rows)
 	if (choice == "Draw on the sheet")
 		open_designer(H)
 	else if (choice == "Draw waterworks on the sheet" && !draught_code)

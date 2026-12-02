@@ -175,7 +175,10 @@
 	var/prompt = "Choose an exercise. This workshop is yours alone, and you can come back to the desk to switch to another."
 	if (current)
 		prompt = "\"[current]\" is set up. Choosing an exercise now clears both yards on every level, with everything built, dug or left in them, and lays out the new one."
-	var/choice = WWinput(body, "[prompt] The writing lesson uses a press; the other exercises provide small physical builds with the live game's designers.", desk.name, "Cancel", exercises + list("Cancel"))
+	var/list/rows = list()
+	for (var/label in exercises)
+		rows += list(picker_option(label, "", desk))
+	var/choice = pick_option(body, "[prompt] The writing lesson uses a press; the other exercises provide small physical builds with the live game's designers.", desk.name, rows)
 	if (!exercises[choice] || !connection || body?.client != connection || connection.mob != body || !tutorial_workshop_access(body, desk) || !desk.Adjacent(body) || props["workshop_selected"] != current)
 		return
 	if (current)
@@ -401,7 +404,10 @@
 		"Quarry stone and process it" = "quarry", "Find help" = "help",
 	)
 	var/client/connection = H.client
-	var/choice = WWinput(H, "Choose a topic to read. Camp has a tree, grass and flint for hands-on practice. Book research is explained here; book progression is not enabled in the tutorial region.", name, "Cancel", lessons + list("Cancel"))
+	var/list/rows = list()
+	for (var/label in lessons)
+		rows += list(picker_option(label, "", src))
+	var/choice = pick_option(H, "Choose a topic to read. Camp has a tree, grass and flint for hands-on practice. Book research is explained here; book progression is not enabled in the tutorial region.", name, rows)
 	if (lessons[choice] && connection && H.client == connection && connection.mob == H && readable_by(H))
 		if (lessons[choice] == "quarry")
 			to_chat(H, SPAN_NOTICE("Go through the camp's north door. Pick up the steel pickaxe and use it on the practice rock cluster. Examine the cluster to see how much is left. Use the iron-bearing rubble on the nearby stone crusher to recover iron ore. Mine again for stone and use its crafting menu to make stone bricks. The sample is already fractured; no charge is needed here. In the live world, examine hard quarry rock before blasting: deeper bands need a reinforced quarry charge."))
