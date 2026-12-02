@@ -130,6 +130,7 @@
 	H.civilization = "armor_ci"
 	W.retrieve(H)
 	qdel(K)
+	run_armor_refusal_checks(W, H)
 	W.selected_tool = "Armor carrier"
 	var/obj/item/stack/material/cloth/wrong = new(H, 4, FALSE)
 	H.l_hand = wrong
@@ -154,3 +155,40 @@
 		component_check(loaded.assemble(H), "armor restored inputs assemble")
 	qdel(loaded)
 	qdel(W)
+
+// A refused input says why (player report 2026-12-01: the bench refused steel
+// silently). Locked recipe, wrong recipe, short stack, wrong material, duplicate.
+/proc/run_armor_refusal_checks(obj/structure/component_workbench/armor/W, mob/living/human/component_ci/H)
+	W.retrieve(H)
+	map.ordinal_age = 4
+	W.selected_tool = "Heavy Dayfield body armor"
+	var/obj/item/stack/material/steel/S = new(H, 14, FALSE)
+	H.l_hand = S
+	var/refusal = W.input_refusal(S, H)
+	component_check(!W.insert(S, H) && findtext(refusal, "not unlocked"), "armor locked recipe gives no reason: [refusal]")
+	map.ordinal_age = 7
+	W.selected_tool = "Armor carrier"
+	refusal = W.input_refusal(S, H)
+	component_check(!W.insert(S, H) && findtext(refusal, "Select a recipe that takes it"), "armor wrong recipe gives no reason: [refusal]")
+	W.selected_tool = "Heavy Dayfield body armor"
+	component_check(findtext(W.recipe_status(), "missing"), "armor status hides missing inputs")
+	var/obj/item/stack/material/steel/fine/short = new(H, 13, FALSE)
+	H.l_hand = short
+	refusal = W.input_refusal(short, H)
+	component_check(!W.insert(short, H) && findtext(refusal, "at least 14"), "armor short stack gives no reason: [refusal]")
+	qdel(short)
+	var/obj/item/stack/material/iron/iron = new(H, 14, FALSE)
+	H.l_hand = iron
+	refusal = W.input_refusal(iron, H)
+	component_check(!W.insert(iron, H) && findtext(refusal, "does not use"), "armor wrong material gives no reason: [refusal]")
+	qdel(iron)
+	H.l_hand = S
+	component_check(W.insert(S, H), "armor refusal checks steel staging")
+	var/obj/item/stack/material/steel/nickel/again = new(H, 14, FALSE)
+	H.l_hand = again
+	refusal = W.input_refusal(again, H)
+	component_check(!W.insert(again, H) && findtext(refusal, "already holds"), "armor duplicate input gives no reason: [refusal]")
+	component_check(findtext(W.recipe_status(), "staged"), "armor status hides staged inputs")
+	qdel(again)
+	W.retrieve(H)
+	qdel(S)
