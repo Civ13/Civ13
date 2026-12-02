@@ -221,6 +221,24 @@ class CheckerTest(unittest.TestCase):
         result = check.reachability(rows)
         self.assertEqual(sum(result["unreachable"].values()), 1)
 
+    def test_ground_grid_markers_must_match_world_coordinates(self):
+        with TemporaryDirectory() as tmp:
+            evidence = Path(tmp)
+            manifest = {"entries": [{"x": 1, "y": 2}], "exits": [{"x": 3, "y": 1}],
+                        "blocks": [], "buildings": []}
+            (evidence / "layout.json").write_text(json.dumps(manifest))
+            (evidence / "runs.json").write_text(json.dumps([{"seed": 1, "passed": True, "run_dir": tmp}]))
+            for grid, fields in (("E..\n..V", []),
+                                 ("...\n..V", ["entries"]),
+                                 ("...\nE.V", ["entries"]),
+                                 ("E.V\n..V", ["exits"])):
+                with self.subTest(grid=grid):
+                    (evidence / "grid.txt").write_text(grid)
+                    errors = check.check(evidence)["problems"]
+                    for field in ("entries", "exits"):
+                        prefix = f"seed 1: {field} grid markers disagree"
+                        self.assertEqual(any(p.startswith(prefix) for p in errors), field in fields)
+
     def test_spacing_and_counts(self):
         manifest = {"entries": [{"x": 3, "y": 198}, {"x": 50, "y": 198}], "exits": [{"x": 3, "y": 3, "checkpoint": True}],
                     "blocks": [], "buildings": [], "pois": {}}
