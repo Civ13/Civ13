@@ -335,10 +335,10 @@
 		overpopulationCountdown--
 		return
 
-	if (!pregnant && cow_count.len < 39)
+	if (!pregnant && !calf && cow_count.len < 39)
 		var/nearbyObjects = range(1,src) //3x3 area around cow
 		for(var/mob/living/simple_animal/cattle/bull/M in nearbyObjects)
-			if (M.stat == CONSCIOUS)
+			if (M.stat == CONSCIOUS && !M.calf)
 				pregnant = TRUE
 				birthCountdown = 600
 				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
@@ -538,10 +538,10 @@
 		overpopulationCountdown--
 		return
 
-	if (!pregnant && pig_count.len < 32)
+	if (!pregnant && !piglet && pig_count.len < 32)
 		var/nearbyObjects = range(1,src) //3x3 area around pig
 		for(var/mob/living/simple_animal/pig_boar/M in nearbyObjects)
-			if (M.stat == CONSCIOUS)
+			if (M.stat == CONSCIOUS && !M.piglet)
 				pregnant = TRUE
 				birthCountdown = 600
 				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
@@ -844,10 +844,10 @@
 		overpopulationCountdown--
 		return
 
-	if (!pregnant && goat_count.len < 45)
+	if (!pregnant && !lamb && goat_count.len < 45)
 		var/nearbyObjects = range(1,src) //3x3 area around animal
 		for(var/mob/living/simple_animal/goat/M in nearbyObjects)
-			if (M.stat == CONSCIOUS && !istype(M, /mob/living/simple_animal/goat/female))
+			if (M.stat == CONSCIOUS && !M.lamb && !istype(M, /mob/living/simple_animal/goat/female))
 				pregnant = TRUE
 				birthCountdown = 600 // life ticks once per 2 seconds, 300 == 10 minutes
 				livestock_conceive(M) // the sire's line (livestock_genetics.dm)
