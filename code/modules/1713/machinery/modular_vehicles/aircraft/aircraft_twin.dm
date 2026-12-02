@@ -131,8 +131,9 @@
 		return ..()
 	power += engine.maxpower * 2
 	var/weight = get_weight()
-	if (weight > power || weight > maxpower)
-		visible_message(SPAN_WARNING("\The [engine] struggles and stalls!"))
+	var/overload = engine_load_refusal(weight, power)
+	if (overload)
+		visible_message(SPAN_WARNING(overload))
 		return FALSE
 	if (engine.fueltank.reagents && engine.fueltank.reagents.total_volume <= 0)
 		engine.fueltank.reagents.total_volume = 0

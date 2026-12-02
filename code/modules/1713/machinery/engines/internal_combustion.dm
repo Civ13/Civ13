@@ -119,25 +119,59 @@
 	if (!engine_has_air())
 		to_chat(user, SPAN_WARNING("There is no air here for \the [src] to burn."))
 		return
-	if (fueltank != null)
-		var/done = FALSE
-		for (var/F in fuels)
-			if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelefficiency*5) && done == FALSE)
-				if (user)
-					visible_message("[user] turns the [src] on.","You turn the [src] on.")
-					on = TRUE
-				playsound(loc, starting_snd, 35, FALSE, 3)
-				var/generation = ++run_generation
-				spawn(starting_snd_len)
-					if (!on || waterlogged || generation != run_generation)
-						return // switched off and on again before this start finished
-					running_sound(generation)
-					update_icon() //Having the update_icon here means that the icon for it being on doesn't start until after the spawn which is arguably a downside, maybe patchable
-					running()
-					for (var/obj/structure/cable/CB in connections)
-						CB.power_on(maxpower)
-					done = TRUE
+	// A start that fails on fuel says why instead of doing nothing.
+	var/refusal = fuel_start_refusal()
+	if (refusal)
+		if (user)
+			to_chat(user, SPAN_WARNING(refusal))
+		return
+	if (user)
+		visible_message("[user] turns the [src] on.","You turn the [src] on.")
+		on = TRUE
+	playsound(loc, starting_snd, 35, FALSE, 3)
+	var/generation = ++run_generation
+	spawn(starting_snd_len)
+		if (!on || waterlogged || generation != run_generation)
+			return // switched off and on again before this start finished
+		running_sound(generation)
+		update_icon() //Having the update_icon here means that the icon for it being on doesn't start until after the spawn which is arguably a downside, maybe patchable
+		running()
+		for (var/obj/structure/cable/CB in connections)
+			CB.power_on(maxpower)
 	return
+
+// Fuel a start takes: a few seconds of full-load burn, all of one accepted
+// fuel. A bigger engine burns more, so it needs more in the tank to start.
+/// Returns the units of one accepted fuel the engine needs in its tank to start.
+/obj/structure/engine/internal/proc/start_fuel_needed()
+	return fuelefficiency * 5
+
+/// Returns the accepted fuel in the tank with enough for a start, or null.
+/obj/structure/engine/internal/proc/start_fuel()
+	if (!fueltank || !fueltank.reagents)
+		return null
+	var/need = start_fuel_needed()
+	for (var/F in fuels)
+		if (fueltank.reagents.has_reagent(F, need))
+			return F
+	return null
+
+/// Returns why the engine cannot start on the fuel in its tank, or null when it can.
+/obj/structure/engine/internal/proc/fuel_start_refusal()
+	if (!fueltank || !fueltank.reagents)
+		return "\The [src] has no fuel tank connected."
+	if (start_fuel())
+		return null
+	var/list/names = list()
+	var/best = 0
+	for (var/F in fuels)
+		var/amount = fueltank.reagents.get_reagent_amount(F)
+		best = max(best, amount)
+		var/datum/reagent/R = islist(chemical_reagents_list) ? chemical_reagents_list[F] : null
+		names |= R ? lowertext(R.name) : F
+	if (best <= 0)
+		return "\The [src] has no fuel it can burn in its tank. It runs on [english_list(names, and_text = " or ")]."
+	return "\The [src] needs at least [round(start_fuel_needed(), 0.1)] units of one fuel in its tank to start, and the tank holds [round(best, 0.1)]. A bigger engine needs more fuel to start."
 
 
 /obj/structure/engine/internal/running()

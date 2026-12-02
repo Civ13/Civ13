@@ -94,12 +94,14 @@
 		src.forceMove(drivingchair)
 		return
 	if (!control.axis.engine)
+		to_chat(H, SPAN_WARNING("This vehicle has no engine."))
 		return
 	// A steam engine has no tank: its lit furnace feeds it (traction_engine.dm).
 	if (control.axis.runs_on_steam())
 		if (!control.axis.steam_ready(H))
 			return
 	else if (!control.axis.engine.fueltank)
+		to_chat(H, SPAN_WARNING("\The [control.axis.engine] has no fuel tank connected."))
 		return
 	else if (!control.axis.engine.fueltank.reagents)
 		to_chat(H, "There is not enough fuel!")
@@ -107,6 +109,9 @@
 	else if (!control.axis.engine.on && control.axis.engine.fueltank.reagents.total_volume > 0)
 		control.axis.currentspeed = 0
 		control.axis.engine.turn_on(H)
+		// turn_on() said why it did not start; no starter sound for a dead start.
+		if (!control.axis.engine || !control.axis.engine.on)
+			return
 		if (isemptylist(control.axis.corners))
 			control.axis.check_corners()
 		if (isemptylist(control.axis.matrix))
