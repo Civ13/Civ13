@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'dc961b81d201fb60afc85175142764e7232a7215'
+WIKI_REVIEWED_REVISION = '8de5d952352b2b0fc2929f4e4fc6ff51bb5e2dec'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -155,7 +155,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('1790184b829f91190803d99e57b0b150a4f486ef0ea37ab3d79b7c8a44c82e34', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('989f6900ffc1b3ea72fcc7022ed5bd08318c591aa68b65f0ac21464731d7a563', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('79ca4389269cd908e6cd8c8bb89bc7b746a0b3fac1b3c579a0597a75b8aaccbb', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('a85f65e24fe693ee4d9e35451bce7e5ed454428016f03855d04821c2591f2130', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -177,8 +177,8 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('8675079578000473601413bc6afb28e753ac9bcddbbb3bb09654b9ab3c7155aa', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('1b7109358166c465bbf3691490d04eda35257b9b0a7a671acf50df9570bcca59', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Boats.md': ('ca49332ea5f6821472da59dbd5adb2604654f51896e079290248289796559262', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Aircraft.md': ('bf63677267c29ef7ada195cadc2a9db211a807b473f0e8398937e99e0e4536bc', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
@@ -228,7 +228,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('f54bd7ed6f5d568ad3cc81888c1a973e2de226e08ced633f8b488dd60fcd1194', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('258b8b86b4b20b0e94a7b045aecd04a68a06f915064851f772914b26327b22a6', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('4f73022e633b3a57d808b6d63ba644fd55756308c757cc7b291d76094711d4b4', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('eb8267d24e4b65121b646f526f64ec0ce94db419e28b4381e73015c2b534e12b', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
