@@ -122,6 +122,9 @@
 	// A start that fails on fuel says why instead of doing nothing.
 	var/refusal = fuel_start_refusal()
 	if (refusal)
+		// Without a tank the starter only clicks; on the wrong fuel, or too
+		// little, it turns over and dies with the engine's run-down sound.
+		playsound(loc, fueltank ? ending_snd : 'sound/machines/click.ogg', 35, FALSE, 3)
 		if (user)
 			to_chat(user, SPAN_WARNING(refusal))
 		return

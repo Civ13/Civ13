@@ -36,7 +36,7 @@
 		return extraction_vehicle_axis_path(path) || ispath(path, /obj/structure/vehicleparts/frame/car) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left")
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
@@ -63,7 +63,7 @@
 	proc/scalar_valid(key, value)
 		if (key == "keyed_vehicle_id") return isnull(value) || (istext(value) && length(value) == 32 && ckey(value) == value)
 		if (key == "key_generation") return isnum(value) && round(value) == value && value >= 0 && value <= 1000000
-		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "base_icon_state", "movement_icon_state", "position", "side")
+		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node")
 		if (isnull(value)) return TRUE
 		if (key in text_fields) return istext(value) && length(value) <= 2048
 		return isnum(value) && abs(value) <= 1000000
