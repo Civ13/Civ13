@@ -169,5 +169,34 @@ class PickerContract(unittest.TestCase):
         self.assertIn('rows += list(enginemaker_row(label, offered[label], steelamt))', maker)
         self.assertNotIn('WWinput(', maker)
 
+    def test_furniture_project_menus_use_the_picker_and_cutting_stays_a_plain_confirmation(self):
+        furniture = (ROOT / 'code/modules/1713/modular_furniture.dm').read_text(errors='replace')
+        for call in ('"Upholstery", furniture_slot_rows(', '"Furniture project", rows)', '"Frame", frames, design_shape)', '"Wood finish", finishes, design_finish)', '"Remove upholstery", furniture_slot_rows('):
+            self.assertIn(call, furniture)
+        self.assertIn('WWinput(H, "Cutting locks this design. Cut the parts?", "Cut parts", "Keep designing", list("Keep designing", "Cut parts")) == "Cut parts"', furniture)
+        self.assertEqual(furniture.count('WWinput('), 1)
+        # The preview is the finished item's own layers, stacked by the window.
+        parts = (ROOT / 'code/modules/1713/furniture_upholstery.dm').read_text(errors='replace')
+        picture = section(parts, '/proc/furniture_design_picture(', '/proc/furniture_slot_rows(')
+        self.assertIn('furniture_design_layers(shape, finish, part_a, part_b)', picture)
+        self.assertIn('return picker_layers(stack)', picture)
+        self.assertNotIn('icon(', picture)
+
+    def test_house_arms_and_national_flags_share_one_editor(self):
+        arms = (ROOT / 'code/game/mob/groups/house_arms.dm').read_text(errors='replace')
+        flag = (ROOT / 'code/game/mob/groups/nation_flag.dm').read_text(errors='replace')
+        self.assertIn('var/list/new_arms = heraldry_edit(src, "House Arms", arms)', arms)
+        self.assertIn('var/list/chosen = heraldry_edit(src, "National Flag", nation_flag_of(nid))', flag)
+        editor = section(arms, '/proc/heraldry_edit(', '/mob/living/human/proc/house_arms_menu(')
+        # Nothing is decided by closing the window, and the result is validated.
+        self.assertIn('if ("Use this design")\n\t\t\t\treturn house_arms_valid(design) ? design : null', editor)
+        self.assertIn('\t\t\telse\n\t\t\t\treturn null', editor)
+        # The two tinctures can never be made equal.
+        self.assertIn('tinctures[picked] != (for_field ? charge : field)', editor)
+        # The preview and the banner draw the same charge sprite, "big cross" included.
+        picture = section(arms, '/proc/heraldry_picture(', '/proc/heraldry_edit(')
+        self.assertIn('"b_[replacetext(shape, " ", "_")]"', picture)
+        self.assertIn('"b_[replacetext(symbol, " ", "_")]"', (ROOT / 'code/game/mob/groups/factions.dm').read_text(errors='replace'))
+
 if __name__ == '__main__':
     unittest.main()
