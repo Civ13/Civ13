@@ -535,10 +535,14 @@ obj/structure/religious/monument
 		playsound(src,'sound/effects/shovelling.ogg',100,1)
 		if (do_after(user, 100, src))
 			if (open)
+				if (burial_refuses()) // death_burial.dm: a desecrated body
+					to_chat(user, SPAN_WARNING("The earth will not take a desecrated body."))
+					return
 				if (!cover_grave())
 					to_chat(user, SPAN_WARNING("Free anyone buckled or pinned over the grave before covering it."))
 					return
 				taboo_buried_by = user.ckey // taboo_hooks.dm
+				burial_mark(user) // death_burial.dm
 				to_chat(user, "You fill up \the [src].")
 				log_game("[key_name(user)] filled in [src] at ([x],[y],[z]).")
 		else
@@ -888,6 +892,10 @@ obj/structure/religious/monument
 				return
 			else
 				if (power >= 150)
+					var/mob/living/human/dead = choice2
+					if (istype(dead) && dead.stat == DEAD && dead.body_unrevivable()) // death_burial.dm
+						to_chat(user, "The gods turn away from that body.")
+						return
 					var/mob/living/healed = choice2
 					healed.revive()
 					power = (power - 150)

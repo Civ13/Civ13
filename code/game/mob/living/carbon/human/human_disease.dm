@@ -25,6 +25,7 @@
 	if (stat == DEAD)
 		return
 	handle_death_weakness()
+	burial_faction_tick() // death_burial.dm
 	sickroom_care() // sickroom_care.dm: counts as treatment for immunity below
 	if (handle_immunity())
 		return

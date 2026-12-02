@@ -496,7 +496,7 @@
 			return
 
 		if (config.allow_admin_rev)
-			L.revive()
+			L.revive(TRUE)
 			message_admins(SPAN_RED("[key_name_admin(usr)] healed / revived [key_name_admin(L)]!"), key_name_admin(usr))
 			log_admin("[key_name(usr)] healed / revived [key_name(L)]")
 		else

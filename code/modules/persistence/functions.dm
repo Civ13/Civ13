@@ -1592,7 +1592,7 @@ var/global/world_save_notice_started = null
 	for(var/account in accounts)
 		if(!istext(account) || !length(account) || length(account) > 64) return FALSE
 		var/list/one = accounts[account]
-		if(!islist(one) || one.len > 20 || !isnum(one["at"]) || one["at"] <= 0) return FALSE
+		if(!islist(one) || one.len > 24 || !isnum(one["at"]) || one["at"] <= 0) return FALSE
 	return TRUE
 
 // TRUE for a wild animal the save leaves out because no player has been near

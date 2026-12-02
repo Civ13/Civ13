@@ -5,7 +5,7 @@
 	to_chat(src, "<span class = 'good'>Please wait <b>5</b> seconds.</span>")
 	if (do_after(src, 50, get_turf(src)))
 		to_chat(src, "<span class = 'good'>You've been fully healed.</span>")
-		revive()
+		revive(TRUE)
 
 /// Tester verb that revives and heals this mob after a delay.
 /mob/living/human/proc/selfrevive()
@@ -15,4 +15,4 @@
 	spawn (300)
 		if (src)
 			to_chat(src, "<span class = 'good'>You've been fully healed/revived.</span>")
-			revive()
+			revive(TRUE)

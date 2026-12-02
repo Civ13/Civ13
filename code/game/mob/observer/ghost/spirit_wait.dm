@@ -278,7 +278,7 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 	var/list/entry = divine_identity_of(usr.ckey)
 	var/god = entry ? divine_identity_label(entry) : "the gods"
 	if (!H.spirit_divine_revive())
-		to_chat(usr, SPAN_WARNING("[H.real_name]'s body can't be brought back: it has no head."))
+		to_chat(usr, SPAN_WARNING("[H.real_name]'s body can't be brought back: it has no head or has been desecrated."))
 		qdel(src)
 		return
 	spirit_release(spirit_ckey)
@@ -292,7 +292,7 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 // Mends the body just enough to live and puts the spirit back. Time and rot
 // do not stop a god; a missing head does.
 /mob/living/human/proc/spirit_divine_revive()
-	if (stat != DEAD || QDELETED(src))
+	if (stat != DEAD || QDELETED(src) || body_unrevivable()) // death_burial.dm: not even a god
 		return FALSE
 	var/obj/item/organ/external/head = organs_by_name["head"]
 	if (!head || (head.status & ORGAN_DESTROYED))

@@ -641,7 +641,9 @@ var/list/coefflist = list()
 
 
 
-/mob/living/human/revive()
+/mob/living/human/revive(staff = FALSE)
+	if (stat == DEAD && !staff && body_unrevivable()) // death_burial.dm: only staff can
+		return FALSE
 	unregister_corpse_decay()
 	reset_corpse_decay_age()
 	start_to_rot = FALSE
