@@ -148,5 +148,26 @@ class PickerContract(unittest.TestCase):
         for label in labels:
             self.assertIn(f'if ("{label}")', note)
 
+    def test_bookcase_keychain_and_engine_menus_use_the_picker(self):
+        # A row answers with the object itself, so same-named books and keys cannot be confused.
+        shelf = (ROOT / 'code/game/objects/structures/bookcase.dm').read_text(errors='replace')
+        self.assertIn('picker_option("[rows.len + 1]. [I.name]", null, I, details, null, I)', shelf)
+        self.assertIn('if (istype(choice) && !QDELETED(choice) && choice.loc == src)', shelf)
+        chain = (ROOT / 'code/game/objects/structures/key_doors/keychain.dm').read_text(errors='replace')
+        self.assertIn('picker_option("[rows.len + 1]. [key.key_unlabelled_name()]", null, key, details, null, key)', chain)
+        self.assertIn('if (!istype(which) || QDELETED(which) || !(which in choices) || which.loc != src)', chain)
+        # The engine row's limits are the ones the size prompt clamps to.
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(errors='replace')
+        facts = section(engines, '/proc/enginemaker_facts(', '/proc/enginemaker_row(')
+        maker = section(engines, '/obj/item/weapon/enginemaker/attack_self(', '/obj/structure/engine/proc/disconnect_cables()')
+        pairs = re.findall(r'if \((/obj/structure/engine/internal[a-z/]*)\)\n\t\t\treturn list\((\d+), (\d+), "', facts)
+        self.assertEqual(len(pairs), 9)
+        for path, low, high in pairs:
+            self.assertIn(f'" = {path}', maker)
+            built = maker.index(f'new{path}(get_turf(H))')
+            self.assertIn(f'enginesize = Clamp(enginesize, {low}, {high})', maker[:built].rsplit('else if (choice ==', 1)[1], path)
+        self.assertIn('rows += list(enginemaker_row(label, offered[label], steelamt))', maker)
+        self.assertNotIn('WWinput(', maker)
+
 if __name__ == '__main__':
     unittest.main()
