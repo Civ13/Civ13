@@ -1108,6 +1108,25 @@ var/naval_runtime_error = FALSE
 	qdel(shark)
 	qdel(bather)
 	qdel(hand)
+	// A solid obstacle still halts the same translation a dense dolphin permits.
+	var/datum/craft_body/built/B = C.body
+	var/turf/O = B.origin()
+	var/turf/path_tile = locate(43, 13, 2)
+	var/obj/structure/probe_rock/rock = new(path_tile)
+	naval_check(!B.can_move_to(O.x, O.y + 1, NORTH), "a solid object still blocks a built hull")
+	naval_check(!sea_crossing_water(path_tile), "a solid object still blocks a sea arrival")
+	qdel(rock)
+	var/mob/living/human/naval_probe/in_water = new(path_tile)
+	in_water.density = TRUE
+	naval_check(!B.can_move_to(O.x, O.y + 1, NORTH), "a dense swimmer is not treated as ocean wildlife")
+	qdel(in_water)
+	var/mob/living/simple_animal/sea_surface/dolphin/dolphin = new(path_tile)
+	dolphin.density = TRUE
+	naval_check(sea_crossing_water(path_tile), "a dense dolphin does not obstruct a sea arrival")
+	naval_check(B.move_to(O.x, O.y + 1, NORTH), "a built ship sails over a dense dolphin ([B.last_refusal])")
+	naval_check(B.move_to(O.x, O.y + 2, NORTH) && dolphin.loc == path_tile, "the dolphin is not taken aboard with the moving deck")
+	naval_check(B.move_to(O.x, O.y, NORTH), "the ship can return to its original position")
+	qdel(dolphin)
 	C.set_speed(VESSEL_SPEED_STOP)
 	C.set_anchor(TRUE)
 	map.windspeedvar = wind_was

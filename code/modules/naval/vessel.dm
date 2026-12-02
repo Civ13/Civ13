@@ -304,7 +304,7 @@ var/global/list/naval_vessels = list()
 						last_refusal = "[D.name] ahead at [D.x],[D.y]"
 						return FALSE
 					for (var/atom/movable/M in D)
-						if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
+						if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
 							last_refusal = "[M.name] in the way at [D.x],[D.y]"
 							return FALSE
 				dest_turfs[D] = spec
@@ -839,7 +839,7 @@ var/global/list/naval_vessels = list()
 			if (!allowed)
 				return "[T.name], [tiles] tile\s ahead"
 			for (var/atom/movable/M in T)
-				if (M.loc == T && M.density && !istype(M, /atom/movable/lighting_overlay))
+				if (M.loc == T && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, T))
 					return "[M.name], [tiles] tile\s ahead"
 	return null
 
