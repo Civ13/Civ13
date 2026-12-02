@@ -2910,6 +2910,9 @@ SUITES = {
         'tests/persistence_year/', 'tests/world_save/', 'code/modules/persistence/', 'code/setup.dm')},
     'evidence': {'files': ('tests/test_game_evidence.py',), 'paths': (
         'tests/test_game_evidence.py', 'scripts/check-game-evidence.py')},
+    'perf_probe_receipt': {'files': ('tests/perf_probes/test_truncated_receipt.py',),
+        'paths': ('tests/perf_probes/test_truncated_receipt.py',),
+        'shared_paths': ('tests/perf_probes/native_probe.py',)},
     'ecology_heatmap': {'files': ('tests/ecology_heatmap/test_source_contract.py',), 'paths': (
         'tests/ecology_heatmap/', 'code/modules/ecology/activity_heatmap.dm',
         'docs/ecology-activity-heatmap-prototype.md',

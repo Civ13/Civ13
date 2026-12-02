@@ -105,6 +105,12 @@ def summarize_range(result):
     }
 
 
+def write_summary(output, summary):
+    report = json.dumps(summary, indent=2)
+    (output / "summary.json").write_text(report, encoding="utf-8")
+    print(report)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("probe", choices=sorted(PROBES))
@@ -133,6 +139,15 @@ def main():
             dest = output / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / path, dest)
+        run_daemon(args, output)
+    finally:
+        for path in created:
+            if path.exists():
+                path.unlink()
+
+
+def run_daemon(args, output):
+    try:
         params = f"skip_persistence=1&window_ds={args.window_ds}"
         command = [str(args.byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-ip", "127.0.0.1",
                    "-params", params, "-log", "startup.log"]
@@ -156,14 +171,14 @@ def main():
                    "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode}
         if summary["passed"]:
             summary.update(summarize_projectile(result) if args.probe == "projectile" else summarize_range(result))
-        (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        print(json.dumps(summary, indent=2))
+        write_summary(output, summary)
         if not summary["passed"]:
             raise SystemExit(1)
-    finally:
-        for path in created:
-            if path.exists():
-                path.unlink()
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        reason = f"Invalid JSON in result.json: {error}"
+        write_summary(output, {"probe": args.probe, "passed": False, "failure": reason,
+                               "wall_seconds": round(time.monotonic() - started), "daemon_exit": process.returncode})
+        raise SystemExit(reason)
 
 
 if __name__ == "__main__":
