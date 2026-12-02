@@ -22,7 +22,10 @@ Code: `code/modules/naval/ship_draught.dm`. Limits: `code/__defines/naval.dm`.
   killick, iron anchor, hand bilge pump, plank wall, door, window, crate, bed,
   steam bilge pump, sump pump, steam engine, wooden cannon, cannon, torpedo
   tube, steel window, steel door, ladder, and the submarine fittings: ballast
-  tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`) or null. Every piece is something a built
+  tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`, and
+  the engine maker's engines: gasoline `EG`, two-stroke `ET`, ethanol `EA`,
+  high efficiency `EF`, diesel `ED`, biodiesel `EB`, Hesselman `EH`, hot bulb
+  `EO`, turbine `EU`) or null. Every piece is something a built
   hull takes aboard and works afloat; a row's `fires` flag marks a gun and
   `drive = "engine"` an engine;
 - upper deck: TRUE when the tile carries deck on the level above (the same
@@ -77,7 +80,22 @@ or 2 steel for a bulwark on steel floor; boats and ships only, see
 (the probe checks every piece), burden and ballast are hull_load.dm's, and
 pushes are `CRAFT_SAIL_THRUST` (a mast on a reach), `CRAFT_OAR_THRUST` (a
 manned bench) and an engine's `maxpower` with every fire lit (`engine_push()`,
-`engine_step()`). The estimate is for an empty ship; cargo, crew and bilge water
+`engine_step()`; `ship_draught_engine_power()` scales an internal engine by its
+row's `cc`).
+
+### Engines that burn liquid fuel
+
+The engine pieces other than the steam engine `E` carry `engine` (their row in
+`vehicle_draught_engines`), `cc` (the size the slipway builds: 2000, the
+two-stroke 1000) and `node` (`machined_tools`, the engine maker's research).
+Their cost is the engine maker's steel per 1000 cc at that size
+(`tests/ship_draught` checks it). The slipway refuses a sheet whose engines
+need research the builder lacks (`draught_research_refusal()`), builds them at
+their size (`draught_size_engine()`), and the `engine_era` check makes an
+engine newer than the map's era an error (`engine_age_allowed()`, #7789); the
+designer palette leaves such engines off. Each one needs a fuel barrel coupled
+to it afloat, which the checks note. Breaking a hull up sets an internal engine
+down whole. The estimate is for an empty ship; cargo, crew and bilge water
 make her slower.
 
 ## Codes and the sheet

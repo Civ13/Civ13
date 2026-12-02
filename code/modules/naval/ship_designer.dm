@@ -54,6 +54,15 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_Q.png" = 'icons/ship_designer/piece_Q.png',
 	"shipd_piece_U.png" = 'icons/ship_designer/piece_U.png',
 	"shipd_piece_E.png" = 'icons/ship_designer/piece_E.png',
+	"shipd_piece_EG.png" = 'icons/ship_designer/piece_EG.png',
+	"shipd_piece_ET.png" = 'icons/ship_designer/piece_ET.png',
+	"shipd_piece_EA.png" = 'icons/ship_designer/piece_EA.png',
+	"shipd_piece_EF.png" = 'icons/ship_designer/piece_EF.png',
+	"shipd_piece_ED.png" = 'icons/ship_designer/piece_ED.png',
+	"shipd_piece_EB.png" = 'icons/ship_designer/piece_EB.png',
+	"shipd_piece_EH.png" = 'icons/ship_designer/piece_EH.png',
+	"shipd_piece_EO.png" = 'icons/ship_designer/piece_EO.png',
+	"shipd_piece_EU.png" = 'icons/ship_designer/piece_EU.png',
 	"shipd_piece_H_1.png" = 'icons/ship_designer/piece_H_1.png',
 	"shipd_piece_H_2.png" = 'icons/ship_designer/piece_H_2.png',
 	"shipd_piece_H_4.png" = 'icons/ship_designer/piece_H_4.png',
@@ -300,7 +309,8 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /// Returns the table grouping ship designer pieces for the palette.
 /proc/ship_designer_groups_table()
 	return list(
-	"Steering and drive" = list("O", "T", "M", "N", "J", "R", "E"),
+	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
+	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU"),
 	"Gear" = list("K", "A", "P", "Q", "U", "C", "B", "CR"),
 	"Arms" = list("H", "Z", "L"),
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
@@ -328,6 +338,9 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	var/list/pieces = list()
 	for (var/key in ship_draught_pieces())
 		var/list/P = ship_draught_pieces()[key]
+		// Engines too new for this era stay off the palette (#7789).
+		if (P["drive"] == "engine" && !engine_age_allowed(P["path"]))
+			continue
 		pieces += list(list(key, P["name"], P["turns"] ? 1 : 0, ship_designer_group(key), P["helm"] ? 1 : 0, P["decks"] ? 1 : 0, P["ladder"] ? 1 : 0))
 	var/list/floors = list()
 	for (var/key in ship_draught_floors())

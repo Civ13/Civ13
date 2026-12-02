@@ -95,6 +95,16 @@ var/global/list/specimen_organ_names = list(
 /obj/structure/table/wood/anatomy
 	name = "anatomy table"
 	desc = "A scrubbed wooden table for studying anatomy. Hold a whole raw organ and a preserve jar holding at least 10 units of spirits or vinegar, and use the organ on the table to preserve it as a specimen. Specimens kept on this table can be recorded as finds of Medicine."
+	icon = 'icons/obj/anatomy_table.dmi' // tests/sprites/create_anatomy_table.py
+	icon_state = "anatomy_table"
+	flipped_icon = "anatomy_table-flipped"
+
+// A table saved while it still wore the plain wooden table's art comes back with its own.
+/obj/structure/table/wood/anatomy/after_load()
+	..()
+	icon = initial(icon)
+	flipped_icon = initial(flipped_icon)
+	update_icon()
 
 /obj/structure/table/wood/anatomy/attackby(obj/item/I, mob/user, params)
 	if (!specimen_organ_kind(I) || !ishuman(user) || user.a_intent == I_HARM)

@@ -114,6 +114,20 @@
 	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE),
 	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1),
 	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE),
+	// Engines that burn liquid fuel from a barrel coupled to them
+	// (internal_combustion.dm), as the engine maker makes them: "engine" is
+	// their row in vehicle_draught_engines (steel per 1000 cc) and "cc" the
+	// size the slipway builds. "node" is the research the engine maker needs;
+	// later engines also wait for their era (engine_age_allowed()).
+	"EG" = list("name" = "gasoline engine", "path" = /obj/structure/engine/internal/gasoline, "cost" = list("steel" = 100), "load" = 1, "drive" = "engine", "engine" = "gasoline", "cc" = 2000, "node" = "machined_tools"),
+	"ET" = list("name" = "two-stroke gasoline engine", "path" = /obj/structure/engine/internal/gasoline/twostroke, "cost" = list("steel" = 40), "load" = 1, "drive" = "engine", "engine" = "twostroke", "cc" = 1000, "node" = "machined_tools"),
+	"EA" = list("name" = "ethanol-gasoline engine", "path" = /obj/structure/engine/internal/gasoline/ethanol, "cost" = list("steel" = 120), "load" = 1, "drive" = "engine", "engine" = "ethanol", "cc" = 2000, "node" = "machined_tools"),
+	"EF" = list("name" = "high efficiency gasoline engine", "path" = /obj/structure/engine/internal/gasoline/efficient, "cost" = list("steel" = 200), "load" = 1, "drive" = "engine", "engine" = "efficient", "cc" = 2000, "node" = "machined_tools"),
+	"ED" = list("name" = "diesel engine", "path" = /obj/structure/engine/internal/diesel, "cost" = list("steel" = 80), "load" = 1, "drive" = "engine", "engine" = "diesel", "cc" = 2000, "node" = "machined_tools"),
+	"EB" = list("name" = "biodiesel engine", "path" = /obj/structure/engine/internal/diesel/biodiesel, "cost" = list("steel" = 90), "load" = 1, "drive" = "engine", "engine" = "biodiesel", "cc" = 2000, "node" = "machined_tools"),
+	"EH" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "cost" = list("steel" = 86), "load" = 1, "drive" = "engine", "engine" = "hesselman", "cc" = 2000, "node" = "machined_tools"),
+	"EO" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "cost" = list("steel" = 66), "load" = 1, "drive" = "engine", "engine" = "hotbulb", "cc" = 2000, "node" = "machined_tools"),
+	"EU" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 146), "load" = 1, "drive" = "engine", "engine" = "turbine", "cc" = 2000, "node" = "machined_tools"),
 )
 	return table
 
@@ -593,8 +607,36 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		var/list/P = ship_draught_pieces()[C[2]]
 		if (P["drive"] != "engine")
 			continue
-		var/obj/structure/engine/E = P["path"]
-		. += max(0, initial(E.maxpower))
+		. += ship_draught_engine_power(P)
+
+// What an engine piece puts out at full power: a steam engine with every
+// fire lit, an internal engine at the size the slipway builds it.
+/// Returns the full power of engine piece P (a row of ship_draught_pieces()).
+/proc/ship_draught_engine_power(list/P)
+	if (!P || P["drive"] != "engine")
+		return 0
+	var/obj/structure/engine/E = P["path"]
+	. = max(0, initial(E.maxpower))
+	if (P["cc"])
+		. = round(. * P["cc"] / 1000, 0.1)
+
+// The engine pieces on her main deck, as piece keys (each key once).
+/// Returns the distinct engine piece keys drawn on the draught.
+/datum/ship_draught/proc/engine_kinds()
+	. = list()
+	for (var/key in cells)
+		var/list/C = cells[key]
+		if (!C[2] || (C[2] in .))
+			continue
+		var/list/P = ship_draught_pieces()[C[2]]
+		if (P && P["drive"] == "engine")
+			. += C[2]
+
+// "steam" when every engine drawn is a steam engine, else "engines".
+/// Returns the word the summary uses for her engines.
+/datum/ship_draught/proc/engine_word()
+	var/list/kinds = engine_kinds()
+	return (kinds.len == 1 && kinds[1] == "E") ? "Steam" : "Engines"
 
 /// Returns the speed step the draught reaches under engines.
 /datum/ship_draught/proc/engine_step()
@@ -645,7 +687,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (benches)
 		drives += "with every bench manned: [ship_draught_step_name(oar_step())]"
 	if (engines)
-		drives += "under steam with every fire lit: [ship_draught_step_name(engine_step())]"
+		drives += "[engine_word() == "Steam" ? "under steam with every fire lit" : "with every engine at full power"]: [ship_draught_step_name(engine_step())]"
 	if ((masts ? 1 : 0) + (benches ? 1 : 0) + (engines ? 1 : 0) > 1)
 		drives += "with all of them: [ship_draught_step_name(best_step())]"
 	if (drives.len)
@@ -692,7 +734,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			drives += list(list("Oars", ship_draught_step_name(oar_step())))
 		var/engines = engine_push()
 		if (engines)
-			drives += list(list("Steam", ship_draught_step_name(engine_step())))
+			drives += list(list(engine_word(), ship_draught_step_name(engine_step())))
 		if ((masts ? 1 : 0) + (benches ? 1 : 0) + (engines ? 1 : 0) > 1)
 			drives += list(list("All", ship_draught_step_name(best_step())))
 	var/datum/design_report/R = check_design()

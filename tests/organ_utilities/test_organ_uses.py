@@ -124,6 +124,26 @@ class OrganUses(unittest.TestCase):
         self.assertIn('"/obj/item/weapon/storage/organ_box" = "field_surgery"', nodes)
         self.assertIn('#include "code\\modules\\organs\\organ_uses.dm"', read('civ13.dme'))
 
+    def test_anatomy_table_has_its_own_sheet(self):
+        """Every state a joining table can pick exists, with the dirs update_icon() sets."""
+        import subprocess
+        import sys
+        from PIL import Image
+        body = self.uses[self.uses.index('/obj/structure/table/wood/anatomy\n'):]
+        body = body[:body.index('\n\n')]
+        self.assertIn("icon = 'icons/obj/anatomy_table.dmi'", body)
+        self.assertIn('icon_state = "anatomy_table"', body)
+        self.assertIn('flipped_icon = "anatomy_table-flipped"', body)
+        text = Image.open(ROOT / 'icons/obj/anatomy_table.dmi').info['Description']
+        found = dict(re.findall(r'state = "([^"]+)"\n\tdirs = (\d+)', text))
+        self.assertEqual(found, {'anatomy_table': '1', 'anatomy_table_dir': '8',
+            'anatomy_table_1tilethick': '8', 'anatomy_table_1tileendtable': '4',
+            'anatomy_table_middle': '1', 'anatomy_table_dir2': '4', 'anatomy_table_dir3': '8',
+            'anatomy_table-flipped': '4'})
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_anatomy_table.py'), '--check'],
+            capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

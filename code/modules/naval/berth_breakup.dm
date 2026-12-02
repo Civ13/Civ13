@@ -54,6 +54,10 @@
 		var/obj/structure/vehicleparts/movement/sail/S = M
 		if (S.crows_nest)
 			return pieces["N"]["cost"]
+	// An internal engine is any size the engine maker made it: it is set
+	// down whole, not broken for the steel of the size a draught draws.
+	if (istype(M, /obj/structure/engine/internal))
+		return null
 	for (var/key in pieces)
 		if (M.type == pieces[key]["path"])
 			return pieces[key]["cost"]
