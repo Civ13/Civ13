@@ -16,11 +16,13 @@ import re
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_base  # noqa: E402
 import check  # noqa: E402
+import native_probe  # noqa: E402
 
 MODULE = ROOT / "code/modules/zombie_city"
 GENERATOR = MODULE / "generator.dm"
@@ -39,6 +41,46 @@ def defined_types():
             if line.startswith(DEFINITION_PREFIXES):
                 found.add(line.split("//")[0].split("(")[0].split("/New")[0].split("/proc")[0].strip())
     return found
+
+
+class NativeProbeExitTest(unittest.TestCase):
+    def test_daemon_status_and_receipt_must_both_pass(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            cases = (
+                (0, None, None),
+                (23, None, "DreamDaemon exited with status 23"),
+                (0, "generation failed", "generation failed"),
+                (23, "generation failed", "generation failed"),
+            )
+            for status, failure, expected_failure in cases:
+                with self.subTest(status=status, failure=failure):
+                    run = root / "seed"
+                    run.mkdir(exist_ok=True)
+                    receipt = {"seed": 1, "passed": failure is None, "failure": failure}
+                    (run / "result.json").write_text(json.dumps(receipt))
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch:
+                        process = launch.return_value
+                        process.poll.return_value = status
+                        process.returncode = status
+                        result = native_probe.run_seed(root, dmb, rsc, run, 1, 10)
+                    self.assertEqual(result["passed"], expected_failure is None)
+                    self.assertEqual(result["daemon_exit"], status)
+                    self.assertEqual(result["failure"], expected_failure)
+                    self.assertEqual(json.loads((run / "result.json").read_text()), receipt)
+
+    def test_checker_rejects_archived_pass_after_failed_exit(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            run = {"seed": 1, "passed": True, "daemon_exit": 23, "run_dir": temp}
+            (root / "runs.json").write_text(json.dumps([run, run]))
+            result = check.check(root)
+            self.assertFalse(result["passed"])
+            self.assertIn("seed 1: DreamDaemon exited with status 23", result["problems"])
 
 
 class BaseMapTest(unittest.TestCase):
@@ -228,6 +270,29 @@ class CheckerTest(unittest.TestCase):
     def test_ragged_grid_rejected(self):
         with self.assertRaises(ValueError):
             check.parse_grid("###\n##\n")
+
+
+class MissingSeedReceiptTest(unittest.TestCase):
+    def test_missing_receipt_returns_a_failed_seed_for_the_batch(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            dmb, rsc = root / "city.dmb", root / "city.rsc"
+            dmb.touch()
+            rsc.touch()
+            for status in (0, 23):
+                with self.subTest(status=status):
+                    run = root / f"exit-{status}"
+                    with patch.object(native_probe.subprocess, "check_output", return_value=""), \
+                         patch.object(native_probe.subprocess, "Popen") as launch:
+                        launch.return_value.poll.return_value = status
+                        launch.return_value.returncode = status
+                        result = native_probe.run_seed(root, dmb, rsc, run, 2, 10)
+                    self.assertFalse(result["passed"])
+                    self.assertEqual(result["seed"], 2)
+                    self.assertEqual(result["daemon_exit"], status)
+                    self.assertIn("No result.json", result["failure"])
+                    self.assertEqual(result["run_dir"], str(run))
+                    self.assertFalse((run / "result.json").exists())
 
 
 if __name__ == "__main__":
