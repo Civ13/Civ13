@@ -15,6 +15,12 @@
 	return FALSE
 /obj/map_metadata/lg_probe/New()
 	return
+/obj/map_metadata/lg_probe/is_node_done(faction, node_id)
+	return node_id == "artificial_insemination"
+/obj/map_metadata/lg_probe/recipe_knowledge_enabled()
+	return FALSE
+/obj/map_metadata/lg_probe/book_research_enabled()
+	return FALSE
 /mob/living/simple_animal/cattle/cow/lg_probe/New()
 	return
 /mob/living/simple_animal/cattle/bull/lg_probe/New()
@@ -42,6 +48,12 @@ var/lg_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/lg_probe
 		lg_checks()
+		GLOB.stat_set_event = new
+		if (!all_species.len)
+			makeDatumRefLists()
+		if (!research_nodes.len)
+			build_research_tree()
+		lg_straw_age_checks()
 	catch(var/exception/e)
 		lg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = lg_failures, "runtime_error" = lg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -109,3 +121,39 @@ var/lg_runtime_error = FALSE
 	lg_check(S.fresh(), "a straw in a cold flask keeps for days")
 	var/saved = issaved(cow.stock_productivity) && issaved(cow.stock_constitution) && issaved(cow.stock_generation) && issaved(cow.stock_sire_productivity) && issaved(E.stock_productivity) && issaved(S.drawn_at)
 	lg_check(saved, "lines are saved fields")
+
+
+/proc/lg_straw_age_checks()
+	var/mob/living/human/farmer = new(locate(8, 5, 1))
+	lg_check(crafting_node_allowed(farmer, "artificial_insemination"), "the farmer knows how to use the straw")
+	for (var/list/herd in list(
+		list("cattle", /mob/living/simple_animal/cattle/bull, /mob/living/simple_animal/cattle/cow, "calf"),
+		list("pig", /mob/living/simple_animal/pig_boar, /mob/living/simple_animal/pig_gilt, "piglet"),
+		list("goat", /mob/living/simple_animal/goat, /mob/living/simple_animal/goat/female, "lamb"),
+		list("sheep", /mob/living/simple_animal/sheep, /mob/living/simple_animal/sheep/female, "lamb")))
+		lg_straw_pair(farmer, herd, TRUE)
+		lg_straw_pair(farmer, herd, FALSE)
+
+/proc/lg_straw_pair(mob/living/human/farmer, list/herd, young)
+	var/sire_type = herd[2]
+	var/dam_type = herd[3]
+	var/mob/living/simple_animal/sire = new sire_type(locate(9, 5, 1))
+	var/mob/living/simple_animal/dam = new dam_type(locate(8, 6, 1))
+	sire.wild = FALSE
+	dam.wild = FALSE
+	sire.vars[herd[4]] = young
+	dam.vars[herd[4]] = young
+	var/obj/item/semen_straw/straw = new(get_turf(farmer))
+	farmer.put_in_active_hand(straw)
+	straw.attack(sire, farmer)
+	lg_check(young ? !straw.kind : straw.kind == herd[1], "[herd[1]]: [young ? "young" : "grown"] sire and empty straw")
+	// A previously filled straw lets us test the dam independently of the sire.
+	straw.kind = herd[1]
+	straw.drawn_at = world.realtime
+	straw.attack(dam, farmer)
+	lg_check(!!dam.vars["pregnant"] == !young && !!QDELETED(straw) == !young, "[herd[1]]: [young ? "young" : "grown"] dam and filled straw")
+	if (!QDELETED(straw))
+		farmer.drop_from_inventory(straw)
+		qdel(straw)
+	qdel(sire)
+	qdel(dam)

@@ -75,6 +75,7 @@ var/machine_runtime_error = FALSE
 		machine_blast_furnace_checks()
 		machine_mill_checks()
 		machine_hopper_bag_checks()
+		machine_bakelizer_collection_checks()
 	catch(var/exception/e)
 		machine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = machine_failures, "runtime_error" = machine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -89,6 +90,35 @@ var/machine_runtime_error = FALSE
 	C.connections = list(O, E)
 	O.powersource = C
 	return list(C, E)
+
+/proc/machine_bakelizer_collection_checks()
+	machine_collect_plastic(locate(12, 3, 1), 7, 10, "an existing partial pile")
+	machine_collect_plastic(locate(12, 6, 1), 7, 49, "a nearly full pile")
+	machine_collect_plastic(locate(12, 9, 1), 105, 0, "several stacks of stock")
+	machine_collect_plastic(locate(12, 12, 1), 7, 0, "a small batch on a clear tile")
+
+/proc/machine_collect_plastic(turf/site, stored, existing, label)
+	var/mob/living/human/machine_probe/operator = new(get_step(site, SOUTH))
+	operator.stat = CONSCIOUS
+	var/obj/structure/bakelizer/machine = new(site)
+	machine.plastic = stored
+	if (existing)
+		new /obj/item/stack/material/plastic(site, existing, FALSE)
+
+	usr = operator
+	machine.empty()
+	usr = null
+	var/total = belt_count(site, /obj/item/stack/material/plastic)
+	machine_check(!machine.plastic && total == existing + stored, "Remove Plastic collects all [stored] sheets with [label] (found [total] on the floor)")
+	var/within_capacity = TRUE
+	for (var/obj/item/stack/material/plastic/pile in site)
+		within_capacity = within_capacity && pile.amount > 0 && pile.amount <= pile.max_amount
+	machine_check(total && within_capacity, "Remove Plastic leaves usable stack sizes with [label]")
+
+	usr = operator
+	machine.empty()
+	usr = null
+	machine_check(belt_count(site, /obj/item/stack/material/plastic) == total, "Remove Plastic cannot collect stock twice with [label]")
 
 /proc/machine_furnace_checks()
 	var/obj/structure/furnace/F = new(locate(2, 2, 1))

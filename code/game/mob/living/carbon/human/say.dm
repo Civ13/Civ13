@@ -146,6 +146,7 @@
 	return verb
 
 /mob/living/human/handle_speech_problems(var/message, var/verb)
+	speech_problem_flag = FALSE
 	if (silent || (sdisabilities & MUTE) || find_trait("Mute"))
 		message = ""
 		speech_problem_flag = TRUE

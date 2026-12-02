@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import re
 import struct
+import subprocess
+import sys
 from types import SimpleNamespace as N
 import unittest
 import zlib
@@ -326,7 +328,7 @@ class TackTests(unittest.TestCase):
             self.assertEqual(actual,previous|{'animal_tack'})
 
     def test_reused_icon_states_exist(self):
-        for filename,state in [('icons/obj/clothing/belts.dmi','belt_satchel'),('icons/obj/items.dmi','leash')]:
+        for filename,state in [('icons/obj/saddle.dmi','saddle'),('icons/mob/items/lefthand_saddle.dmi','saddle'),('icons/mob/items/righthand_saddle.dmi','saddle'),('icons/obj/items.dmi','leash')]:
             data=(ROOT/filename).read_bytes();at=8;text=[]
             while at<len(data):
                 size=struct.unpack('>I',data[at:at+4])[0];kind=data[at+4:at+8];payload=data[at+8:at+8+size];at+=12+size
@@ -334,5 +336,11 @@ class TackTests(unittest.TestCase):
                 elif kind==b'tEXt':text.append(payload.decode())
             self.assertIn('state = "'+state+'"','\n'.join(text))
 
+    def test_saddle_sheets_match_their_script(self):
+        done=subprocess.run([sys.executable,str(ROOT/'tests/sprites/create_saddle.py'),'--check'],capture_output=True,text=True)
+        self.assertEqual(done.returncode,0,done.stdout+done.stderr+'rerun tests/sprites/create_saddle.py')
+        source=(ROOT/'code/game/objects/items/weapons/animal_tack.dm').read_text()
+        for needle in ("icon = 'icons/obj/saddle.dmi'",'icon_state = "saddle"',"slot_l_hand_str = 'icons/mob/items/lefthand_saddle.dmi'","slot_r_hand_str = 'icons/mob/items/righthand_saddle.dmi'"):
+            self.assertIn(needle,source)
 
 if __name__=='__main__':unittest.main()

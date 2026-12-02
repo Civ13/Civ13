@@ -196,6 +196,9 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
+	if(length(stamina_weights) || stamina_reserve_spent || stamina_conserve_ticks)
+		P["stamina_effort"] = list("weights" = stamina_weights ? stamina_weights.Copy() : list(),
+			"reserve_spent" = stamina_reserve_spent, "conserve_ticks" = stamina_conserve_ticks)
 	// Cosmetic only: older peers ignore the optional field and display the stock cut.
 	if(hair_design && grooming_can_style(hair_design))
 		P["hair_design"] = hair_design.Copy()
@@ -242,10 +245,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/carried_traits = region_travel_traits(traits)
 	if(carried_traits.len)
 		P["traits"] = carried_traits
-	if(study_field_lock > world.realtime)
-		P["study_field_lock"] = study_field_lock
-	if(trade_lock > world.realtime)
-		P["trade_lock"] = trade_lock
+	region_travel_pack_deadline(P, "study_field_lock", study_field_lock)
+	region_travel_pack_deadline(P, "trade_lock", trade_lock)
 	if(study_interest in scholar_disciplines)
 		P["study_interest"] = study_interest
 	// Former names and the wait for the next change travel too (name_change.dm).
@@ -253,8 +254,7 @@ var/global/list/region_travel_carry_types = list(
 		P["former_names"] = former_names.Copy()
 	if(name_history_valid(name_history) && name_history.len)
 		P["name_history"] = name_history.Copy()
-	if(name_change_lock > world.realtime)
-		P["name_change_lock"] = name_change_lock
+	region_travel_pack_deadline(P, "name_change_lock", name_change_lock)
 	// People and languages travel whole (region_travel_tongues.dm).
 	var/list/tongues = region_travel_tongues()
 	if(tongues)
@@ -329,6 +329,26 @@ var/global/list/region_travel_carry_types = list(
 			P[key] = extra[key]
 	return json_encode(P)
 
+// Older peers read the numeric deadline. Include its full decimal representation
+// when BYOND's six significant JSON digits would move it by minutes.
+/proc/region_travel_pack_deadline(list/P, field, deadline)
+	if(deadline > world.realtime)
+		P[field] = deadline
+		if(!region_travel_generic_exact_num(deadline))
+			P["[field]_exact"] = num2text(deadline, 20)
+
+/proc/region_travel_unpack_deadline(list/P, field)
+	if((field in P) && !isnum(P[field])) return FALSE
+	var/exact_field = "[field]_exact"
+	if(!(exact_field in P)) return TRUE
+	var/encoded = P[exact_field]
+	if(!isnum(P[field]) || !istext(encoded) || length(encoded) > 40) return FALSE
+	var/deadline = text2num(encoded)
+	if(!isnum(deadline) || deadline <= 0 || num2text(deadline, 20) != encoded) return FALSE
+	if(json_encode(deadline) != json_encode(P[field])) return FALSE
+	P[field] = deadline
+	return TRUE
+
 // Returns the decoded payload, or null when any field is out of bounds.
 /proc/region_travel_decode(payload)
 	if(!istext(payload) || length(payload) > REGION_TRAVEL_SHIP_PAYLOAD_MAX) return null
@@ -350,6 +370,7 @@ var/global/list/region_travel_carry_types = list(
 		if(!region_travel_scholarship_valid(P["scholarship"])) return null
 	else if("scholarship" in P)
 		return null
+	if(("stamina_effort" in P) && !region_travel_stamina_valid(P["stamina_effort"])) return null
 	if(("skill_mastery" in P) && !region_travel_mastery_valid(P["skill_mastery"])) return null
 	if(("rested_research_points" in P) && !rested_research_points_valid(P["rested_research_points"])) return null
 	if(("science_investigations" in P) && (P["v"] != 3 || !science_investigations_valid(P["science_investigations"]))) return null
@@ -370,12 +391,11 @@ var/global/list/region_travel_carry_types = list(
 		P["faith"] = region_travel_faith_clean(P["faith"])
 	if("divine" in P)
 		P["divine"] = region_travel_divine_clean(P["divine"])
-	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
-	if(("trade_lock" in P) && !isnum(P["trade_lock"])) return null
+	for(var/field in list("study_field_lock", "trade_lock", "name_change_lock"))
+		if(!region_travel_unpack_deadline(P, field)) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
 	for(var/field in list("former_names", "name_history"))
 		if((field in P) && !name_history_valid(P[field])) return null
-	if(("name_change_lock" in P) && !isnum(P["name_change_lock"])) return null
 	var/owner = P["owner"]
 	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
@@ -534,10 +554,12 @@ var/global/list/region_travel_carry_types = list(
 // Builds recorded characters at T: arrivals at the destination, or travellers
 // a peer refused back at the source. Callers have already recorded the effect,
 // so this never refuses; an unreadable payload is reported and dropped.
-/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE)
+/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)
 	if(!islist(payloads)) return
 	if(!isturf(T) || QDELETED(T)) T = region_travel_arrival_turf()
 	if(!isturf(T)) T = locate(1, 1, 1)
+	var/list/returned = list()
+	var/list/returned_mentors = list()
 	for(var/payload in payloads)
 		var/list/P = region_travel_decode(payload)
 		if(!P)
@@ -552,6 +574,14 @@ var/global/list/region_travel_carry_types = list(
 		// Someone coming up from a mine comes out at its head (mine_heads.dm).
 		var/turf/at = mine_trip_arrival_turf(P, incoming) || space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || ground_crossing_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
 		var/mob/living/human/H = region_travel_build(P, at)
+		if(!incoming && islist(return_scholars))
+			var/list/record = return_scholars[P["owner"]]
+			if(islist(record))
+				H.scholar_life_id = record["life"]
+				if(H.scholar_life_id) returned_mentors[H.scholar_life_id] = H
+				H.scholar_master_life_id = record["master_life"]
+				H.scholar_master = record["master_label"]
+				if(H.scholar_master_life_id) returned += H
 		space_flight_arrived(H, P, incoming)
 		sea_crossing_arrived(H, P, incoming)
 		air_crossing_arrived(H, P, incoming)
@@ -571,6 +601,36 @@ var/global/list/region_travel_carry_types = list(
 			player_activity.arrive(P, incoming)
 			accolade_note_land(accolade_account_ckey(P["owner"]))
 		region_travel_offer(H)
+	// Resolve labels after every member exists, including a returning mentor
+	// listed after their apprentice. Only the recorded life grants the bonus.
+	for(var/mob/living/human/apprentice in returned)
+		var/mob/living/human/master = apprentice.local_scholar_master()
+		if(master) apprentice.scholar_master = master.scholar_identity()
+	// Their earlier apprentice may already be home from a different crossing.
+	if(length(returned_mentors))
+		for(var/mob/living/human/pupil in human_mob_list)
+			var/mob/living/human/master = pupil.scholar_master_life_id ? returned_mentors[pupil.scholar_master_life_id] : null
+			if(master) pupil.scholar_master = master.scholar_identity()
+			master = pupil.revival_scholar_master_life_id ? returned_mentors[pupil.revival_scholar_master_life_id] : null
+			if(master) pupil.revival_scholar_master = master.scholar_identity()
+
+// Collect only local return state. No mentor name or life token enters a peer manifest.
+/proc/region_travel_scholar_returns(list/travellers)
+	var/list/records = list()
+	for(var/mob/living/human/H in travellers)
+		if(!istext(H.scholar_master)) continue
+		var/mob/living/human/master = H.local_scholar_master()
+		var/life = master ? master.ensure_scholar_life_id() : H.scholar_master_life_id
+		if(life)
+			records[H.persistence_owner_ckey] = list("master_life" = life, "master_label" = H.scholar_master)
+	for(var/mob/living/human/H in travellers)
+		if(!H.scholar_life_id) continue
+		var/list/record = records[H.persistence_owner_ckey]
+		if(!islist(record))
+			record = list()
+			records[H.persistence_owner_ckey] = record
+		record["life"] = H.scholar_life_id
+	return length(records) ? records : null
 
 // Replays a departure the loaded save does not hold yet: the account's body
 // here is the one that left (one durable body per account), so it goes again,
@@ -678,6 +738,12 @@ var/global/list/region_travel_carry_types = list(
 		var/list/pair = P["skills"][stat]
 		if(stat in H.stats)
 			H.stats[stat] = pair.Copy()
+	var/list/effort = P["stamina_effort"]
+	if(effort)
+		var/list/weights = effort["weights"]
+		H.stamina_weights = weights.Copy()
+		H.stamina_reserve_spent = effort["reserve_spent"]
+		H.stamina_conserve_ticks = effort["conserve_ticks"]
 	H.nutrition = P["nutrition"]
 	H.water = P["water"]
 	if(islist(P["limbs"]))
@@ -1121,6 +1187,8 @@ var/global/list/region_stopped_alerted = list()
 		return
 	var/list/payloads = list()
 	var/list/packed = list()
+	var/list/scholar_records = region_travel_scholar_returns(ready)
+	var/list/return_scholars
 	var/total = 0
 	for(var/mob/living/human/H in ready)
 		// The status checks above can yield. Never pack a body that moved away.
@@ -1147,10 +1215,16 @@ var/global/list/region_stopped_alerted = list()
 		// One request carries the whole party, each payload escaped as a JSON
 		// string: whoever would take it past the agent's limit stays.
 		var/size = length(json_encode(payload))
+		var/list/record = scholar_records?[H.persistence_owner_ckey]
+		if(record)
+			size += length(json_encode(H.persistence_owner_ckey)) + length(json_encode(record)) + 2
 		if(total + size > REGION_TRAVEL_PARTY_MAX)
 			stayed[H] = "Too much is already going with this party. Travel again in a moment."
 			continue
 		total += size
+		if(record)
+			if(!return_scholars) return_scholars = list()
+			return_scholars[H.persistence_owner_ckey] = record
 		payloads += payload
 		packed[H] = list(payload, items, H.client, leave_behind)
 	if(!payloads.len || (departure_whole_party() && payloads.len != members.len)) return
@@ -1169,7 +1243,7 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow())
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)

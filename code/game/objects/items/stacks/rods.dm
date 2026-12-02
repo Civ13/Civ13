@@ -18,18 +18,16 @@
 
 	if (!istype(user.loc,/turf)) return FALSE
 
-	if (locate(/obj/structure/grille, usr.loc))
-		for (var/obj/structure/grille/G in usr.loc)
+	if (locate(/obj/structure/grille, user.loc))
+		for (var/obj/structure/grille/G in user.loc)
 			if (G.destroyed)
 				if (!use(1))
 					return TRUE
+				G.set_broken_opacity(FALSE)
 				G.health = initial(G.health)
-				G.density = TRUE
+				G.density = initial(G.density) || istype(G, /obj/structure/grille/broken)
 				G.destroyed = FALSE
-				if (istype(G, /obj/structure/grille/broken))
-					G.icon_state = "grille"
-				else
-					G.icon_state = initial(G.icon_state)
+				G.update_icon()
 			else
 				return TRUE
 

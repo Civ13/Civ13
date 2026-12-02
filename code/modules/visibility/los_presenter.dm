@@ -101,6 +101,10 @@
 	return isturf(A) || isturf(A.loc)
 
 /datum/los_presenter/proc/hidden_image(atom/A)
+	// A newly concealed item immediately loses its viewer-local menu label.
+	if (owner && owner.item_pile_images && owner.item_pile_images[A])
+		owner.images -= owner.item_pile_images[A]
+		owner.item_pile_images -= A
 	withdraw_tree_image(A)
 	var/image/I = images[A]
 	if(I)

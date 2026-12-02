@@ -25,7 +25,7 @@
 /// Returns the human lying in a bed next to the monitor, or null.
 /obj/structure/patient_monitor/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
-		if (istype(H.buckled, /obj/structure/bed) || istype(H.buckled, /obj/structure/medicalbed) || istype(H.buckled, /obj/structure/optable))
+		if (H.buckled && H.resting_in_bed())
 			return H
 	return null
 

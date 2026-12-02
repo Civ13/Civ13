@@ -76,6 +76,7 @@ internal sealed partial class LauncherWindow {
                 : status.Stopped ? status.Running ? (Tone.Busy, Glyph.Arc, "Stopping") : (Tone.Idle, Glyph.Ring, "Stopped")
                 : status.Service is { Starting: true, Running: true } ? (Tone.Busy, Glyph.Arc, "Starting")
                 : status.Service is { Stale: true } ? (Tone.Bad, Glyph.Alert, "Not answering")
+                : status.Service is { Running: true, Answering: 0 } ? (Tone.Busy, Glyph.Arc, "No regions answering")
                 : status.Running ? (Tone.Good, Glyph.Dot, "Running")
                 : (Tone.Bad, Glyph.Alert, "Not running");
             helpState.Set(tone, glyph, pill, status.Describe());

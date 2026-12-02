@@ -11,6 +11,7 @@ static class StartMenuShortcutTests {
         var temp = Path.Combine(root, "shortcut-temp");
         var exe = Path.Combine(root, "Civ13-Launcher-Windows", "Civ13.exe");
         Require(StartMenuShortcut.Decide(exe, null, temp) == StartMenuShortcut.Plan.Create, "missing entry is created");
+        Require(StartMenuShortcut.Decide(exe, "", temp) == StartMenuShortcut.Plan.Update, "entry with no file target is repaired");
         Require(StartMenuShortcut.Decide(exe, exe, temp) == StartMenuShortcut.Plan.Current, "matching entry left alone");
         Require(StartMenuShortcut.Decide(exe, exe.ToUpperInvariant(), temp) == StartMenuShortcut.Plan.Current, "path case ignored");
         Require(StartMenuShortcut.Decide(exe, Path.Combine(root, "old", "Civ13.exe"), temp) == StartMenuShortcut.Plan.Update, "moved launcher repoints the entry");

@@ -99,6 +99,65 @@ var/ore_kit_waits = 0
 		find.attackby(diamonds, H)
 		ore_kit_check(diamonds.amount == size && diamonds.icon_state == "ore_diamond" && (diamonds.icon_state in icon_states(diamonds.icon)), "combined [size] diamonds show the rough diamond sprite ([diamonds.icon_state])")
 
+// Count redraws while retaining the production ore sprite selection.
+/obj/item/stack/ore/iron/var/tmp/probe_draws = 0
+/obj/item/stack/ore/iron/update_icon()
+	probe_draws++
+	return ..()
+
+// Use the ordinary click entry point, with a real ore in the human's active hand.
+/proc/ore_stack_click_case(mob/living/human/H, turf/site, ground_count, hand_count, expected_ground, expected_hand)
+	usr = H
+	var/obj/item/stack/ore/iron/ground = new(site, ground_count, FALSE)
+	var/obj/item/stack/ore/iron/held = new(H, hand_count, FALSE)
+	H.hand = FALSE
+	H.r_hand = held
+	ore_kit_check(H.get_active_hand() == held && ground.loc == site, "click uses a held iron stack on ground iron")
+	ore_kit_check(ground.icon_state == "ore_iron[pile_suffix(ground_count, list(13, 25, 37))]" && held.icon_state == "ore_iron[pile_suffix(hand_count, list(13, 25, 37))]", "new iron displays the supplied ground and held quantities")
+	var/ground_icon = ground.icon_state
+	var/hand_icon = held.icon_state
+	// Snapshot the entire native appearance, including the position and overlays.
+	var/ground_appearance = ground.appearance
+	var/hand_appearance = held.appearance
+	var/ground_draws = ground.probe_draws
+	var/hand_draws = held.probe_draws
+	if (ground_count == ground.max_amount)
+		ground.maxhealth = 10
+		ground.health = 7
+		held.maxhealth = 9
+		held.health = 4
+	var/ground_health = ground.health
+	var/hand_health = held.health
+	var/ground_maxhealth = ground.maxhealth
+	var/hand_maxhealth = held.maxhealth
+	H.next_click = world.time - 1
+	H.next_move = world.time
+	H.ClickOn(ground, "left=1;icon-x=16;icon-y=16")
+	var/ground_unchanged = ground.appearance == ground_appearance
+	var/hand_unchanged = held.appearance == hand_appearance
+	world.log << "Iron click ground [ground_count]/[ground_icon] -> [ground.amount]/[ground.icon_state], hand [hand_count]/[hand_icon] -> [held.amount]/[held.icon_state], appearances unchanged [ground_unchanged]/[hand_unchanged], health [json_encode(list(ground_health, hand_health))] -> [json_encode(list(ground.health, held.health))]"
+	ore_kit_check(ground.amount == expected_ground && held.amount == expected_hand, "transfer leaves [expected_ground] on ground and [expected_hand] in hand")
+	ore_kit_check(ground.health == ground_health && held.health == hand_health && ground.maxhealth == ground_maxhealth && held.maxhealth == hand_maxhealth, "click preserves both items' condition")
+	var/ground_suffix = pile_suffix(ground.amount, list(13, 25, 37))
+	var/hand_suffix = pile_suffix(held.amount, list(13, 25, 37))
+	ore_kit_check(ground.icon_state == "ore_iron[ground_suffix]" && held.icon_state == "ore_iron[hand_suffix]", "both stacks display their current size")
+	if (expected_ground == ground_count)
+		ore_kit_check(ground.probe_draws == ground_draws && held.probe_draws == hand_draws, "a refused transfer redraws neither stack")
+		ore_kit_check(ground_unchanged && hand_unchanged, "refused transfer leaves both appearances alone")
+	else
+		ore_kit_check(ground.probe_draws == ground_draws + 1 && held.probe_draws == hand_draws + 1, "a partial transfer redraws each stack once")
+		ore_kit_check(ground.icon_state != ground_icon && held.icon_state != hand_icon, "a partial transfer crossing both thresholds changes both icons")
+	ground_appearance = ground.appearance
+	hand_appearance = held.appearance
+	H.examinate(ground)
+	item_pile_flush()
+	var/list/options = item_pile_options(H, site)
+	ore_kit_check(options.len && ground.mouse_opacity, "ground iron is available for menu selection")
+	ore_kit_check(ground.appearance == ground_appearance && held.appearance == hand_appearance && ground.amount == expected_ground && held.amount == expected_hand && ground.health == ground_health && held.health == hand_health, "Examine and menu enumeration preserve appearance, quantity and condition")
+	H.r_hand = null
+	qdel(held)
+	qdel(ground)
+
 /world/New()
 	OpenPort("none")
 	try
@@ -114,6 +173,12 @@ var/ore_kit_waits = 0
 		var/mob/living/human/ore_kit_probe/H = new(locate(5, 6, 1))
 		H.a_intent = I_HELP
 		ore_kit_check(!world.port, "fixture has no listening port")
+		config = new
+		ore_stack_click_case(H, T, 39, 50, 39, 50)
+		ore_stack_click_case(H, T, 50, 32, 50, 32)
+		ore_stack_click_case(H, T, 39, 32, 21, 50)
+		var/obj/item/stack/ore/uranium/random/find = new(locate(10, 10, 1), 50, FALSE)
+		ore_kit_check(find.amount >= 1 && find.amount <= 25 && find.icon_state == "[initial(find.icon_state)][pile_suffix(find.amount, list(13, 25, 37))]", "random uranium draws its final rolled amount")
 		ore_kit_checks(H, T)
 		ore_kit_check_diamond_piles(H, T)
 	catch(var/exception/e)

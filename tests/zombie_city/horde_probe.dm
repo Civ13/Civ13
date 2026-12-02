@@ -13,6 +13,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 	var/list/checks = list()
 	var/phase = "startup"
 	var/started_tod = 0
+	var/started_realtime = 0
 	var/mob/living/human/zombie_city_probe_actor/anchor
 
 /datum/zombie_city_probe/New()
@@ -26,6 +27,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		config.webhook_can_fire = FALSE
 		config.ToRban = FALSE
 	started_tod = world.timeofday
+	started_realtime = world.realtime
 	spawn(10)
 		drive()
 
@@ -132,6 +134,10 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		var/turf/center = open_turf_with_room()
 		require(center, "no open probe area")
 		anchor = new(center)
+		// A headless actor must also keep the mob scheduler awake for pursuit.
+		var/datum/agent_character/observer = new
+		observer.body = anchor
+		agent_characters[anchor] = observer
 		anchor.zombie_horde_anchor = TRUE
 		anchor.status_flags |= GODMODE
 		zombie_horde_add_block("probe", locate(center.x - 22, center.y - 22, 1), locate(center.x + 22, center.y + 22, 1), "infested")
@@ -201,6 +207,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 
 		mark("fold")
 		var/total = live_total()
+		agent_characters -= anchor
 		anchor.zombie_horde_anchor = FALSE
 		wait_for(src, "none_live", 1200, "zombies did not fold back without players")
 		require(live_total() == total, "folding changed the total ([total] -> [live_total()])")
@@ -263,7 +270,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		failure = "[e.name] ([e.file]:[e.line])"
 		failed_phase = phase
 	mark("finished")
-	var/list/result = list("passed" = isnull(failure), "failure" = failure, "failed_phase" = failed_phase, "checks" = checks, "status" = zombie_horde ? zombie_horde.status() : null, "wall_ds" = world.timeofday - started_tod)
+	var/list/result = list("passed" = isnull(failure), "failure" = failure, "failed_phase" = failed_phase, "checks" = checks, "status" = zombie_horde ? zombie_horde.status() : null, "wall_ds" = wall_clock_elapsed(started_tod, started_realtime, world.timeofday, world.realtime))
 	text2file(json_encode(result), "result.json")
 	world.log << (failure ? "FAIL: zombie city probe: [failure]" : "PASS: zombie city probe")
 	sleep(5)

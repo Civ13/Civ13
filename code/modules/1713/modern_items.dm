@@ -860,9 +860,14 @@
 		bakelizer_desc()
 		return
 	else if (plastic > 0)
-		var/obj/item/stack/material/plastic/P = new/obj/item/stack/material/plastic(get_turf(src))
-		P.amount = plastic
-		plastic = 0
+		var/turf/site = get_turf(src)
+		var/obj/item/stack/material/plastic/plastic_type = /obj/item/stack/material/plastic
+		var/stack_limit = initial(plastic_type.max_amount)
+		while (plastic > 0)
+			var/amount = min(plastic, stack_limit)
+			if (!spawn_stack(plastic_type, site, amount))
+				break
+			plastic -= amount
 		bakelizer_desc()
 		return
 /obj/structure/bakelizer/update_icon()

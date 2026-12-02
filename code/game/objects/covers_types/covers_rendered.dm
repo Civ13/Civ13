@@ -35,6 +35,7 @@
 			to_chat(user, "You finish adding stucco to the wall, rendering it.")
 			qdel(W)
 			var/obj/covers/clay_wall/redearth/S = new /obj/covers/clay_wall/redearth(loc)
+			S.wall_build_materials = wall_build_materials
 			qdel(src)
 			var/choice = WWinput(user, "What type of wall?","Red Earth Walls Walls","Normal",list("Red Earth Bordered Wall","Red Earth Smooth Wall","Red Earth Wall","Red Earth Pillared Wall"))
 			if (choice == "Red Earth Bordered Wall")
@@ -68,6 +69,7 @@
 		qdel(W)
 		var/obj/covers/clay_wall/redearth_doorway/S = new /obj/covers/clay_wall/redearth_doorway(loc)
 		S.dir = dir
+		S.wall_build_materials = wall_build_materials
 		qdel(src)
 
 /obj/covers/clay_wall/redearth_doorway/attackby(obj/item/W as obj, mob/user as mob)
@@ -130,6 +132,7 @@
 			to_chat(user, "You finish adding roman stucco to the wall, rendering it.")
 			qdel(W)
 			var/obj/covers/stone_wall/classic/villa/S = new /obj/covers/stone_wall/classic/villa(loc)
+			S.wall_build_materials = wall_build_materials
 			qdel(src)
 			var/choice = WWinput(user, "What type of wall?","Roman Villa Walls","Normal",list("Villa Wall","Villa Pillared Wall","Villa Wall With Clear Relief", "Villa Wall With Gladiator Relief", "Villa Wall With Aquila Relief", "Villa Wall With Hoplite Relief"))
 			if (choice == "Villa Wall")
@@ -168,6 +171,7 @@
 		if (do_after(user, 20, src))
 			to_chat(user, "You finish adding roman stucco to the archway, rendering over it.")
 			qdel(W)
-			new /obj/covers/stone_wall/classic/villa_doorway(loc)
+			var/obj/covers/doorway = new /obj/covers/stone_wall/classic/villa_doorway(loc)
+			doorway.wall_build_materials = wall_build_materials
 			qdel(src)
 			return

@@ -117,11 +117,11 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	if (user.pacifist)
 		to_chat(src, "<font color='yellow'><big><b>I don't want to fight!</b></big></font>")
 		return FALSE
+	var/effort = 1
 	if (ishuman(user))
 		var/mob/living/human/H = user
-		if (H.stats["stamina"][1] >= (cooldownw*0.45)/H.getStatCoeff("strength"))
-			H.stats["stamina"][1] = max(0,H.stats["stamina"][1] - (cooldownw*0.45)/H.getStatCoeff("strength"))
-		else
+		effort = H.exert_stamina(H.in_combat_reaction ? null : "Power", H.combat_weapon_swing_stamina(src))
+		if (!effort)
 			to_chat(H, "<span class='warning'>You need to catch your breath!</span>")
 			return
 	user.lastattacked = M
@@ -136,14 +136,14 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	user.do_attack_animation(M)
 	var/hit_zone = M.resolve_item_attack(src, user, target_zone)
 	if (hit_zone)
-		apply_hit_effect(M, user, hit_zone)
+		apply_hit_effect(M, user, hit_zone, effort)
 	return TRUE
 
 /// Applies the result of a successful melee hit on target by user, including sound and damage.
-/obj/item/proc/apply_hit_effect(mob/living/target, mob/living/user, var/hit_zone) //Called when a weapon is used to make a successful melee attack on a mob. Returns the blocked result
+/obj/item/proc/apply_hit_effect(mob/living/target, mob/living/user, var/hit_zone, effort = 1) //Called when a weapon is used to make a successful melee attack on a mob. Returns the blocked result
 	if (hitsound)
 		playsound(loc, hitsound, 50, TRUE, -1)
-	var/power = force
+	var/power = force * effort
 	// A weapon school's practice and damage (martial_weapons.dm).
 	power *= martial_weapon_hit(user, src, target)
 	return target.hit_with_weapon(src, user, power, hit_zone)

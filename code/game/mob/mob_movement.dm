@@ -840,20 +840,15 @@
 				mob.velocity_lastdir = direct
 				// A sprint is a faster run that burns stamina hard (sprint.dm).
 				var/sprint_step = mob_is_human && H.is_sprinting()
-				if (sprint_step)
-					move_delay += mob.get_run_delay() / SPRINT_SPEED_MULT + standing_on_snow
-				else
-					move_delay += mob.get_run_delay() + standing_on_snow
+				var/run_pace = 1
+				if (mob_is_human)
+					var/run_cost = distance_fraction * (sprint_step ? SPRINT_STAMINA_MULT : 1) * (H.find_trait("Flat Footed") ? 2 : 1)
+					run_pace = H.pay_running_effort(run_cost)
+				move_delay += mob.get_run_delay() / (sprint_step ? SPRINT_SPEED_MULT : 1) / run_pace + standing_on_snow
 				if (mob_is_human)
 					var/upkeep = sprint_step ? SPRINT_UPKEEP_MULT : 1
-					var/effort = sprint_step ? SPRINT_STAMINA_MULT : 1
 					H.burn_food(0.005 * distance_fraction * upkeep)
 					H.water -= 0.005 * distance_fraction * upkeep
-					if (H.stats["stamina"][1] > 0)
-						if (H.find_trait("Flat Footed"))
-							H.stats["stamina"][1] -= 2 * distance_fraction * effort
-						else
-							H.stats["stamina"][1] -= distance_fraction * effort
 					if (sprint_step)
 						H.sprint_stamina_check()
 					if (H.bodytemperature < H.species.body_temperature)
@@ -922,7 +917,7 @@
 				to_chat(H, SPAN_WARNING("You're starting to tire from running so much."))
 				H.next_stamina_message = world.time + 20
 
-			if (H.getStat("stamina") <= 0 && H.m_intent == "run")
+			if (H.getStat("stamina") <= 0 && H.m_intent == "run" && !H.can_run_on_reserve())
 				to_chat(H, SPAN_WARNING("You're too tired to keep running."))
 				if (H.m_intent != "walk")
 					H.m_intent = "walk" // Incase we don't set the intent to walk somehow, force-set it here...

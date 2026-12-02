@@ -56,7 +56,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
             if problem:
                 raise TransferError(problem)
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
-            body['peer'], body['payloads'], fast, body.get('train_lease'))))
+            body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'))))
 
     orbital = OrbitalActions(store)
     routes = {
@@ -102,7 +102,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/travel/build': lambda body: {'problem': travel_problem(body['peer'])},
         '/escrow': escrow,
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
-        '/return': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_return(body['transfer_id'], _fast(body)))),
+        '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
         '/save': lambda body: {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])},
         '/load': lambda body: _load(store, body),

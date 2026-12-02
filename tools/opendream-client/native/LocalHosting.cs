@@ -372,12 +372,13 @@ public static class LocalHosting {
     public static bool ServerIsRegion(HostProfile profile, IReadOnlyList<GroupRegion> regions) =>
         profile.Control?.Group != null && regions.Any(region => region.Port > 0 && region.Port == profile.Port);
 
-    // Automatic refresh uses the host's private snapshot. A missing, stale, malformed
-    // or differently configured host is indistinguishable from an older host: run live
-    // status. This file is presentation only, and never authorizes an operation.
+    // Automatic refresh uses the host's private snapshot when it is fresh and at least
+    // as recent as the last accepted status. Otherwise run live status. This file is
+    // presentation only, and never authorizes an operation.
     public static (int Exit, string Output, DateTimeOffset? SampledAt) GroupStatus(HostControl control, bool live,
-        Func<ProcessStartInfo, (int Exit, string Output)>? run = null, DateTimeOffset? now = null) {
-        if (!live && control.Group is { } group && ReadGroupStatusSnapshot(group, now ?? DateTimeOffset.UtcNow) is { } cached)
+        Func<ProcessStartInfo, (int Exit, string Output)>? run = null, DateTimeOffset? now = null, DateTimeOffset? notBefore = null) {
+        if (!live && control.Group is { } group && ReadGroupStatusSnapshot(group, now ?? DateTimeOffset.UtcNow) is { } cached &&
+                (notBefore is null || cached.SampledAt >= notBefore.Value))
             return (0, cached.Output, cached.SampledAt);
         var (exit, output) = (run ?? RunCaptured)(GroupStep(control, "status"));
         return (exit, output, null);

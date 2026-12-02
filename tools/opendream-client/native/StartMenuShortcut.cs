@@ -21,6 +21,7 @@ public static class StartMenuShortcut {
         var temp = Path.GetFullPath(tempDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (full.StartsWith(temp, StringComparison.OrdinalIgnoreCase)) return Plan.Skip;
         if (currentTarget == null) return Plan.Create;
+        if (currentTarget.Length == 0) return Plan.Update;
         return string.Equals(Path.GetFullPath(currentTarget), full, StringComparison.OrdinalIgnoreCase) ? Plan.Current : Plan.Update;
     }
 

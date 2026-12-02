@@ -28,6 +28,7 @@
 	check_relatives(1,1)
 
 /obj/covers/Destroy()
+	var/turf/wall_site = wall && isturf(loc) ? loc : null
 	if (power_point_barrier(src))
 		power_point_barrier_changed(get_turf(src))
 	unregister_seasonal_construction()
@@ -38,8 +39,18 @@
 	if (wall || !building_open_turf(get_turf(src)))
 		building_recheck_storeys_above(src)
 	building_remove_roof()
-	check_relatives(0,1)
+	if (!wall)
+		check_relatives(0,1)
 	..()
+	// Cover joins live on nearby objects. Turfs maintain their own tile networks.
+	if (wall_site)
+		for (var/direction in cardinal)
+			var/turf/neighbor = get_step(wall_site, direction)
+			if (!neighbor)
+				continue
+			for (var/atom/movable/part in neighbor)
+				if (!QDELETED(part) && part.can_join_with(src))
+					part.check_relatives(1, 0)
 
 /// Adds a random bullet hole mark to this wall, up to 13.
 /obj/covers/proc/new_bullethole()

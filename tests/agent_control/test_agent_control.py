@@ -2716,7 +2716,8 @@ class MovementParityTests(unittest.TestCase):
         'if (mob.lying && istype(n, /turf))',
         'if (H.crouching)',
         'if (mob.pinned.len)',
-        'move_delay += mob.get_run_delay() + standing_on_snow',
+        'run_pace = H.pay_running_effort(run_cost)',
+        'move_delay += mob.get_run_delay() / (sprint_step ? SPRINT_SPEED_MULT : 1) / run_pace + standing_on_snow',
         'move_delay += mob.get_walk_delay() + standing_on_snow',
         'move_delay += mob.get_stealth_delay() + standing_on_snow',
         'H.burn_food(0.005 * distance_fraction',
@@ -2746,7 +2747,7 @@ class MovementParityTests(unittest.TestCase):
         self.assertIn("return agent_walk_step(A, C, d, from_queue, ", characters)
         movement = dm_source("agent_movement.dm")
         for anchor in ("check_caribbean_block(M, ref)", "agent_queue_only(", "terrain_slope_delay(old, n, delay)",
-                       "terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)", "M.get_run_delay()", "M.get_walk_delay()", "M.get_stealth_delay()",
+                       "terrain_completed_step(H, old, n, start_x, start_y, d, 1, delay)", "M.get_run_delay() / pace + ground", "H.pay_running_effort(", "M.get_walk_delay()", "M.get_stealth_delay()",
                        "H.burn_food(0.005)", "H.burn_food(0.002)", "H.burn_food(0.004)", "H.burn_food(0.0015)",
                        "delay += pulled_structure.drag_delay(M)", "delay = H.riding_mob.ride_delay() + H.riding_mob.hitch_drag()"):
             self.assertIn(anchor, movement)

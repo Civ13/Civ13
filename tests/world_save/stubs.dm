@@ -323,6 +323,7 @@ var/list/mutate_on_tick = null
 /map_storage/proc/return_player_eligible(mob/living/human/H, account)
 	return FALSE
 /mob/living/human
+	var/scholar_life_id = null
 	var/tmp/rejuvenate_calls = 0
 /mob/living/human/proc/human_subtile_prepare_import(savefile/F)
 	// This minimal fixture has no physical sub-tile movement implementation.

@@ -228,13 +228,18 @@ Tests: `check_read_aloud` in `tests/recipe_knowledge/game.dm`.
 
 The IC verb **Take an apprentice** offers an apprenticeship to a player next
 to the master; the apprentice must accept, and a master has at most three.
-The link is `scholar_master` on the apprentice's body (the master's
-`ckey:real_name`), saved with the body, validated on load and cleared on death
-or with **Leave apprenticeship**. At a research bench, a researcher whose
-master stands within 2 tiles gains twice the usual skill, and the
+The apprentice's body saves the master's account and character name in
+`scholar_master`. New apprenticeships also record the mentor's life ID. The
+link is validated on load and cleared on death or with **Leave apprenticeship**.
+At a research bench, a researcher whose master stands within 2 tiles gains twice the usual skill, and the
 researcher's own apprentices within 2 tiles gain half the usual research skill
-by watching (`apprentice_research_gain`). The link does not travel between
-regions.
+by watching (`apprentice_research_gain`). A completed crossing ends the local
+apprenticeship. On a canceled crossing, the source region restores the link
+when it recorded the mentor's life ID at departure, including after a rename.
+For an older name-only link, the source can record the ID if it can identify
+the mentor locally. If the mentor is absent or the name is ambiguous, the
+pupil returns without the link. Transfers recorded before this feature keep
+their original return behavior.
 
 ### Titles (profession 7)
 

@@ -1171,6 +1171,7 @@ class BaselinePolicyTests(unittest.TestCase):
                         with test_file.open('a', encoding='utf-8') as output:
                             output.write('\nclass GrinderCiFailureControl(unittest.TestCase):\n'
                                          '    def test_selected_grinder_failure(self):\n'
+                                         '        print("setup " + "x" * 5000, flush=True)\n'
                                          '        self.fail("intentional grinder CI failure")\n')
                         git('add', '.')
                         git('commit', '-qm', 'intentional isolated grinder test failure')
@@ -1180,9 +1181,10 @@ class BaselinePolicyTests(unittest.TestCase):
                     compiler['selection_sha256'] = ci.digest(plan)
                     evidence = root / ('negative' if failing else 'positive')
                     with patch.object(ci, 'ROOT', root), patch.object(ci.subprocess, 'run', side_effect=child), \
-                            patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1'}), patch('builtins.print'):
+                            patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '1'}), patch('builtins.print') as printed:
                         exit_code = ci.execute(plan, evidence)
                     baseline = json.loads((evidence / 'baseline.json').read_text())
+                    self.assertEqual(json.loads(printed.call_args.args[0]), baseline)
                     grinder = baseline['suites']['grinder']
                     expected_status = 'failed' if failing else 'passed'
                     self.assertEqual(exit_code, int(failing))
@@ -1201,11 +1203,17 @@ class BaselinePolicyTests(unittest.TestCase):
                     self.assertIn('--suite', grinder['command'])
                     errors = ci.aggregate(plan, baseline, compiler, jobs, False)
                     if failing:
-                        self.assertIn('intentional grinder CI failure', (evidence / 'grinder.log').read_text())
+                        raw = (evidence / 'grinder.log').read_bytes()
+                        self.assertGreater(len(raw), 4096)
+                        self.assertIn(b'intentional grinder CI failure', raw)
+                        self.assertEqual(grinder['log_tail'], raw[-4096:].decode('utf-8', errors='replace'))
+                        self.assertIn('FAIL: test_selected_grinder_failure', grinder['log_tail'])
+                        self.assertIn('AssertionError: intentional grinder CI failure', grinder['log_tail'])
                         self.assertIn('Baseline did not pass', errors)
                         self.assertIn('Missing, failed or unexpectedly skipped suite: grinder', errors)
                         self.assertIn('Incomplete test execution: grinder', errors)
                     else:
+                        self.assertNotIn('log_tail', grinder)
                         self.assertEqual(errors, [])
 
     def test_character_return_preparation_selects_actual_source_and_helper_inputs(self):

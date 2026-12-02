@@ -54,6 +54,18 @@ export async function paperEditorSmoke(browser, js, css) {
     assert.equal(await run.evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
     await page.setViewportSize({width:380,height:700});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const signature = await load();
+    const signing = { ...current, draft_signature: 'Zoë', free_space: 3 };
+    await update(signature, signing);
+    await signature.getByLabel('Writing section').selectOption('signature');
+    const sign = signature.getByRole('button', { name: 'Sign', exact: true });
+    assert.equal(await sign.isDisabled(), true);
+    assert.equal(await signature.locator('.paper-space').textContent(), '1 byte over the remaining space.');
+    await update(signature, { ...signing, free_space: 4, draft_signature_bytes: 4 });
+    await sign.click();
+    const signed = JSON.parse((await signature.evaluate(() => window.sent[0])).payload.value);
+    assert.equal(signed.kind, 'signature');
+    assert.equal(signed.value, '');
     const blanks = await load();
     await blanks.setViewportSize({width:380,height:700});
     const caption = 'Enter the names of officers eligible to sign this requisition - ';

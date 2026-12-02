@@ -154,6 +154,8 @@
 		if (M.anchored == FALSE && M.driver == FALSE && !(M in ontop) && ontop.len < mobcapacity)
 			user.visible_message(SPAN_NOTICE("[M] starts getting on \the [src]..."), SPAN_NOTICE("You start getting on \the [src]..."))
 			if (do_after(M, 40, src))
+				if (QDELETED(src) || QDELETED(M) || M.anchored || M.driver || (M in ontop) || ontop.len >= mobcapacity)
+					return
 				user.visible_message(SPAN_NOTICE("[M] sucessfully climbs onto \the [src]."), SPAN_NOTICE("You sucessfully climb onto \the [src]."))
 				M.plane = GAME_PLANE
 				M.forceMove(get_turf(src))

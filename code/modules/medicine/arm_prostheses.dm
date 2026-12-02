@@ -131,8 +131,12 @@
 			return
 		arm.prosthesis = TRUE
 		arm.prosthesis_type = icon_state
-	else if (icon_state == "arm_jointed")
-		hand_type = "hand_jointed"
+	else
+		var/obj/item/organ/external/support = patient.get_organ("[side]_arm")
+		if (!support || (support.is_stump() && !support.prosthesis))
+			return
+		if (icon_state == "arm_jointed")
+			hand_type = "hand_jointed"
 	var/obj/item/organ/external/hand = patient.prosthesis_free_stump("[side]_hand")
 	if (hand)
 		hand.prosthesis = TRUE

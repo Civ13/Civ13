@@ -95,8 +95,15 @@ describe('Storage window', () => {
     render(<StorageWindow {...ui()} />);
     fireEvent.change(screen.getByLabelText('Find'), { target: { value: 'grain' } });
     expect(screen.getByTitle('wheat grain').querySelector('mark')?.textContent).toBe('grain');
-    expect(screen.queryByText('clay bowl')).toBeNull();
     expect(screen.getByText('of 11 things shown', { exact: false })).toBeTruthy();
+    expect(screen.queryByText('clay bowl')).toBeNull();
+    expect(screen.queryByTitle('flint knife')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find'), { target: { value: 'knife' } });
+    expect(screen.getByTitle('flint knife').querySelector('mark')?.textContent).toBe('knife');
+    expect(screen.queryByTitle('wheat grain')).toBeNull();
+    fireEvent.click(screen.getByText('Clear'));
+    expect(screen.getByTitle('wheat grain')).toBeTruthy();
+    expect(screen.getByTitle('flint knife')).toBeTruthy();
   });
   it('shows what is not seen yet as size boxes and searches on request', () => {
     const props = ui(); render(<StorageWindow {...props} />);
