@@ -978,6 +978,12 @@
 	chase_tiles = 0
 	custom_emote(1, "gives up the chase.")
 	LoseTarget()
+	// The step-based route can still be asleep after the combat target is cleared.
+	if (chase_given_up_on && target_obj == chase_given_up_on)
+		move_gen++
+		moving = FALSE
+		target_obj = null
+		found_path = list()
 
 // TRUE while this animal is leaving a target it recently gave up on alone.
 /mob/living/simple_animal/proc/chase_cooling_down(atom/A)
