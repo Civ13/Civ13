@@ -212,8 +212,10 @@
 			var/which = WWinput(src, "Which rank?", "[religion]", "Cancel", list("Cancel", "head", "clergy", "novice", "member"))
 			if (which == "Cancel")
 				return
-			var/title = sanitize(player_input(src, "The new title (leave empty for the tradition's own):", "Rename a rank", null, "text", null, TRUE), 32)
-			faith_rename_title(which, title)
+			var/title = player_input(src, "The new title (leave empty for the tradition's own):", "Rename a rank", null, "text", null, TRUE)
+			if (isnull(title))
+				return
+			faith_rename_title(which, sanitize(title, 32))
 		if ("Lay an interdict here")
 			var/days = player_input(src, "For how many days (1 to 7) will no worship or rite be held here?", "Interdict", 7, "num", null, TRUE)
 			if (days)
