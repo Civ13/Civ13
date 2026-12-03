@@ -238,10 +238,12 @@
 		return ..()
 	if (href_list["window_id"] != window_id || href_list["generation"] != "[render_generation]")
 		return
+	var/message_type = href_list["type"]
+	if (copytext(message_type, 1, 5) == "act/")
+		user.client.agent_human_input()
 	update_status(FALSE)
 	if (!state || status == STATUS_CLOSE)
 		return
-	var/message_type = href_list["type"]
 	// The close button on the window's own title bar.
 	if (message_type == "close")
 		close()

@@ -3,7 +3,7 @@
 // Two kinds: characters an agent spawns for the host (no ckey, owned by that
 // agent) and a player's own character after the player opts in with the
 // "Toggle AI Control" verb (any agent with the characters scope may drive it
-// until the player turns it off). Agents act through the same mob procs a
+// until the player takes control). Agents act through the same mob procs a
 // player's input reaches: movement, say, emote, clicks and hand actions, so
 // ordinary range, cooldown and mechanic rules apply.
 
@@ -163,6 +163,18 @@
 		return TRUE
 	return owner_agent == A.name
 
+/// Whether this record is still the body's current controller.
+/datum/agent_character/proc/still_registered()
+	return agent_characters[body] == src
+
+/// Whether this controller can accept or start this specific queue step.
+/datum/agent_character/proc/permits_queue_step(list/step)
+	return TRUE
+
+/// A delayed effect may finish only under its original player grant.
+/datum/agent_character/proc/handover_current(generation)
+	return !handover_ckey || (still_registered() && generation == queue_generation)
+
 /// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
 	if (!agent_characters.len || !M)
@@ -176,10 +188,12 @@
 			agent_characters -= M
 
 /// Returns the character record named in req, if agent A controls it. Fails otherwise.
-/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req)
+/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req, allow_disconnect = FALSE)
 	prune_characters()
 	var/mob/living/M = agent_resolve_target(req["character"])
 	var/datum/agent_character/C = agent_characters[M]
+	if (!C && allow_disconnect && ishuman(M))
+		C = disconnect_character(M)
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
@@ -349,8 +363,18 @@
 		out += list(row)
 	last_watch[A.name] = world.time
 	audit_read(A, "character_list")
+	// Restricted leases are separate so normal autoplay does not acquire these characters.
+	var/list/protected = list()
+	if (A == disconnect_controller())
+		for (var/account in disconnect_protection_leases)
+			var/datum/agent_character/disconnect/C = disconnect_protection_leases[account]
+			if (C.can_drive(A))
+				protected += list(list("ref" = agent_ref(C.body), "expires_in" = C.expires_at - world.time))
 	// Characters that left through a region gate, and where to follow them.
-	return list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	var/list/result = list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	if (protected.len)
+		result["disconnect_protection"] = protected
+	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
 /datum/agent_control/proc/character_state(datum/agent_character/C)
@@ -516,7 +540,7 @@
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE)
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
@@ -776,6 +800,7 @@
 	var/mob/living/M = C.body
 	// Topic calls have no usr; click, pull and emote paths read it as the actor.
 	usr = M
+	var/generation = C.queue_generation
 	var/action = lowertext("[req["do"]]")
 	var/detail = ""
 	if (!(action in agent_character_actions()))
@@ -828,7 +853,7 @@
 			if (persistence_sleep_transfer_blocked())
 				agent_fail("busy", "wait for the world save or load to finish")
 			spawn(300)
-				if (sleeper && !QDELETED(sleeper))
+				if (C.handover_current(generation) && sleeper && !QDELETED(sleeper))
 					sleeper.finish_wake_up()
 			detail = "waking in 30 seconds"
 		if ("ooc")
@@ -871,6 +896,8 @@
 				M.ClickOn(target, params)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
 					M.ClickOn(target, params)
 		if ("use")
@@ -888,6 +915,8 @@
 					I.attack_self(M)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
 					if (secondary)
 						I.secondary_attack_self(M)
@@ -914,6 +943,8 @@
 				S.Topic("", href)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
 					S.Topic("", href)
 		if ("equip")
@@ -928,7 +959,7 @@
 				C.next_action = world.time + 2
 				detail = "[I] to [req["slot"]]"
 				return list("done" = action, "self" = character_state(C))
-			H.quick_equip()
+			H.equip_active_item()
 			C.next_action = world.time + 2
 			if (I.loc == M && (I == M.l_hand || I == M.r_hand))
 				agent_fail("no_slot", "there is nowhere free to put [I]")
@@ -970,7 +1001,7 @@
 			M.a_intent = intent
 			detail = intent
 		if ("resist")
-			M.resist()
+			M.attempt_resist()
 		if ("board")
 			detail = agent_board(C, req, from_queue)
 		if ("disembark")
@@ -1055,7 +1086,9 @@
 
 /// Agent action that queues, clears or cancels a character's list of actions.
 /datum/agent_control/proc/act_character_queue(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE)
+	if (istype(C, /datum/agent_character/disconnect) && isnull(req["guard"]))
+		agent_fail("bad_args", "disconnect protection actions require an observation guard")
 	var/list/steps = req["actions"]
 	var/clear = req["clear"] == TRUE || req["clear"] == 1
 	var/cancel_id = req["cancel_request_id"]
@@ -1086,7 +1119,10 @@
 		if ((!clear ? C.queue.len : 0) + steps.len > AGENT_CHARACTER_QUEUE_MAX)
 			agent_fail("queue_full", "the queue holds at most [AGENT_CHARACTER_QUEUE_MAX] steps; [C.queue.len] are pending")
 		for (var/list/step in steps)
-			checked += list(check_step(step))
+			var/list/clean = check_step(step)
+			if (!C.permits_queue_step(clean))
+				agent_fail("forbidden", "this action is not allowed in disconnect protection")
+			checked += list(clean)
 		if (checked.len != steps.len)
 			agent_fail("bad_args", "each action must be an object")
 	// No mutations, including clear, take place until the whole replacement validates.
@@ -1259,7 +1295,7 @@
 	C.queue_running = TRUE
 	while (C.queue.len)
 		var/mob/living/M = C.body
-		if (QDELETED(M) || agent_characters[M] != C)
+		if (QDELETED(M) || !C.still_registered())
 			C.cancel_queue("cancelled: character released or gone")
 			break
 		var/list/step = C.queue[1]
@@ -1271,6 +1307,9 @@
 		if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
 			C.cancel_queue("forbidden: the agent no longer controls this character")
 			break
+		if (!C.permits_queue_step(step))
+			C.cancel_queue("cancelled: the step no longer fits the permitted lease")
+			break
 		if (action == "wait")
 			C.queue.Cut(1, 2)
 			sleep(step["ticks"])
@@ -1278,7 +1317,7 @@
 			A = agents[step["agent"]]
 			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			if (generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: wait interrupted")
 			else
 				C.record(step, TRUE, "waited [step["ticks"]] ticks")
@@ -1292,7 +1331,7 @@
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
 			var/list/result = perform_step(A, C, step, TRUE)
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			if (generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
 			var/count = (step["count"] || 0) + 1
@@ -1360,27 +1399,28 @@
 	set category = "OOC"
 	set name = "Toggle AI Control"
 	set desc = "Let a server AI agent play your character, or take control back."
-	if (!agent_control.enabled() || !agent_control.allow_handover)
-		to_chat(src, "<span class='warning'>AI control is not enabled on this server.</span>")
-		return
 	var/mob/living/M = mob
+	var/datum/agent_character/C = agent_character_for(M)
+	if (C?.handover_ckey == ckey && ckey)
+		agent_human_input()
+		return
+	agent_control.reload()
+	if (!agent_control.enabled() || !agent_control.allow_handover || !ckey || IsGuestKey(key))
+		to_chat(src, "<span class='warning'>AI control is not enabled for this player.</span>")
+		return
 	if (!istype(M) || M.stat == DEAD)
 		to_chat(src, "<span class='warning'>You need a living character to hand over.</span>")
 		return
-	var/datum/agent_character/C = agent_characters[M]
 	if (C)
-		if (C.owner_agent)
-			to_chat(src, "<span class='warning'>This character belongs to a server agent.</span>")
-			return
-		agent_characters -= M
-		C.cancel_queue("cancelled: player took back control")
-		to_chat(src, "<span class='notice'>You have taken back control of your character.</span>")
-		log_admin("AGENT handover: [key_name(src)] took back control of [M].")
+		to_chat(src, "<span class='warning'>This character is already under server AI control.</span>")
 		return
-	if (alert(src, "Let a server AI agent control [M.real_name]? It can move, talk and act as you until you use this verb again. Your own input still works.", "AI Control", "Hand over", "Cancel") != "Hand over")
+	var/input_serial = agent_input_serial
+	if (alert(src, "Let a server AI agent control [M.real_name]? Your next gameplay input or Toggle AI Control will take control back.", "AI Control", "Hand over", "Cancel") != "Hand over")
 		return
-	if (mob != M || agent_characters[M])
+	agent_control.reload()
+	if (!agent_control.enabled() || !agent_control.allow_handover || mob != M || M.stat == DEAD || agent_characters[M] || input_serial != agent_input_serial)
 		return
+	disconnect_protection_owner = null
 	C = new
 	C.body = M
 	C.handover_ckey = ckey
@@ -1391,10 +1431,15 @@
 
 /// Gives or removes the AI control toggle verb for client C depending on server settings.
 /datum/agent_control/proc/update_handover_verbs(client/C)
-	if (allow_handover && agents.len)
+	var/datum/agent_character/current = agent_character_for(C.mob)
+	if ((allow_handover && agents.len) || (current?.handover_ckey && current.handover_ckey == C.ckey))
 		C.verbs |= /client/proc/toggle_agent_control
 	else
 		C.verbs -= /client/proc/toggle_agent_control
+	if (disconnect_controller() || C.disconnect_protection_owner)
+		C.verbs |= /client/proc/toggle_disconnect_protection
+	else
+		C.verbs -= /client/proc/toggle_disconnect_protection
 
 /// Startup hook that loads the agent settings and adds the spawn AI character verb to the admin fun verbs.
 /hook/startup/proc/agent_control_startup()

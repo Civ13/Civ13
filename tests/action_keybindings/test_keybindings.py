@@ -238,9 +238,12 @@ class Keybindings(unittest.TestCase):
     def test_resist_hotkey_calls_the_resist_verb(self):
         entries = catalog(read(SOURCE))
         self.assertEqual(entries['resist'][1:], ('Resist', ['CTRL+B'], ['CTRL+B']))
-        living = read('code/game/mob/living/living.dm').split('/mob/living/verb/resist()')[1].split('\n/')[0]
-        self.assertIn('set name = "Resist"', living)
-        self.assertIn('if (!stat && canClick())', living)
+        source = read('code/game/mob/living/living.dm')
+        verb = source.split('/mob/living/verb/resist()')[1].split('\n/')[0]
+        action = source.split('/mob/living/proc/attempt_resist()')[1].split('\n/')[0]
+        self.assertIn('set name = "Resist"', verb)
+        self.assertLess(verb.index('client.agent_human_input()'), verb.index('return attempt_resist()'))
+        self.assertIn('if (!stat && canClick())', action)
 
     def test_ui_cancellation_and_final_validation_follow_yielding_prompts(self):
         ui = read(SOURCE).split('/client/verb/configure_action_keybindings()')[1]

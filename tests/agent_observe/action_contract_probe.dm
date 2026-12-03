@@ -68,3 +68,103 @@
 	A.scopes = list("characters")
 	agent_characters -= C.body
 	qdel(C.body)
+
+/proc/observe_disconnect_protection_checks()
+	var/datum/agent_character/original = observe_character(22, 19, "Disconnected worker")
+	var/mob/living/human/H = original.body
+	var/datum/agent_identity/A = observe_identity()
+	var/account = "fixtureowner"
+	var/owner = owner_key_for(account, 2)
+	H.persistence_owner_ckey = owner
+	agent_characters -= H
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection is off by default")
+	agent_control.disconnect_protection_agent = A.name
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner_key_for(account, 3)), "disconnect protection cannot change character slots")
+	H.inducedSSD = TRUE
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips sleepers")
+	H.inducedSSD = FALSE
+	H.stat = DEAD
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips dead bodies")
+	H.stat = CONSCIOUS
+	H.region_arrival_pending = TRUE
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips arrival in transit")
+	H.region_arrival_pending = FALSE
+	var/turf/land = get_turf(H)
+	var/turf/water = locate(23, 19, 1)
+	water = water.ChangeTurf(/turf/floor/beach/water/deep, FALSE, FALSE)
+	H.forceMove(water)
+	var/baseline = H.swim_player_away()
+	observe_check(baseline && !agent_control.record_disconnect_protection(H, account, owner) && H.swim_player_away(), "deep water gets the same absent-player treatment with protection on or off")
+	observe_check(H.swim_grace_step() && H.swim_grace_until >= world.time + 2 MINUTES, "ordinary disconnected swimming still starts its two-minute grace")
+	observe_check(H.swim_wash_ashore() && get_turf(H) != water, "ordinary disconnected swimming can still wash the player ashore")
+	H.forceMove(land)
+	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner)
+	observe_check(C && H.swim_player_away() && !agent_character_for(H), "an eligible disconnect records a restricted lease outside generic control")
+	if (C)
+		var/early = observe_call("observe", C, list())
+		observe_check(istext(early) && findtext(early, "forbidden"), "an observation during disconnect grace is refused")
+		sleep(51)
+		var/list/seen = observe_call("observe", C, list())
+		observe_check(islist(seen) && seen["queue"]["guard"], "after grace the selected agent can observe through the ordinary action")
+		var/datum/agent_identity/other = new
+		other.name = "other"
+		other.scopes = list("characters")
+		observe_check(!C.can_drive(other), "another characters-scope agent cannot observe or drive the lease")
+		var/guard = islist(seen) ? seen["queue"]["guard"] : null
+		var/denied = observe_call("act", C, list("do" = "face", "dir" = "south"))
+		observe_check(istext(denied) && findtext(denied, "forbidden"), "the direct character-action route does not accept disconnect authority")
+		denied = observe_call("queue", C, list("actions" = list(list("do" = "wait", "ticks" = 1))))
+		observe_check(istext(denied) && findtext(denied, "guard"), "unobserved queue admission is refused")
+		var/list/wait_step = list("do" = "wait", "ticks" = 12)
+		denied = observe_call("queue", C, list("guard" = guard, "_request_id" = "mixed-lease", "actions" = list(wait_step, list("do" = "face", "dir" = "south"))))
+		observe_check(istext(denied) && findtext(denied, "forbidden") && !C.queue_serial, "a mixed batch cannot start even its valid first step")
+		var/list/completed = observe_call("queue", C, list("guard" = guard, "_request_id" = "safe-lease-wait", "actions" = list(list("do" = "wait", "ticks" = 2))))
+		sleep(5)
+		var/list/done = C.queue_state()["results"]
+		observe_check(islist(completed) && done.len == 1 && done[1]["ok"], "a bounded guarded wait completes through the ordinary queue")
+		seen = observe_call("observe", C, list())
+		guard = islist(seen) ? seen["queue"]["guard"] : null
+		var/list/accepted = observe_call("queue", C, list("guard" = guard, "_request_id" = "cancel-lease", "actions" = list(wait_step, wait_step)))
+		sleep(3)
+		var/started = islist(accepted) && C.queue_running && C.queue_active && C.queue.len == 1
+		agent_control.player_reconnected(account)
+		observe_check(started && !agent_control.disconnect_character(H) && !C.queue.len && !C.queue_guard, "reconnect cancels the active lease and its queued suffix synchronously")
+		sleep(15)
+		var/list/receipts = C.queue_state(1)["results"]
+		observe_check(receipts.len == 2 && !receipts[1]["ok"] && !receipts[2]["ok"], "settling wait and queued suffix both terminate without successful receipts")
+		observe_check(!agent_control.disconnect_character(H), "reconnect leaves protection off")
+		var/datum/agent_character/disconnect/later = agent_control.record_disconnect_protection(H, account, owner)
+		agent_control.revoke_disconnect_protection(account, C)
+		observe_check(later && later.still_registered(), "an older expiry callback cannot revoke a newly armed lease")
+		if (later)
+			later.starts_at = world.time
+			later.expires_at = world.time
+			observe_check(!later.can_drive(A), "an expired lease fails closed even before its cleanup callback")
+			agent_control.revoke_disconnect_protection(account, later)
+	agent_control.disconnect_protection_agent = null
+	original.handover_ckey = account
+	agent_characters[H] = original
+	H.set_dir(NORTH)
+	observe_call("queue", original, list("actions" = list(list("do" = "wait", "ticks" = 12), list("do" = "face", "dir" = "south"))))
+	sleep(3)
+	var/started = original.queue_running && original.queue.len == 1
+	var/took_control = agent_control.player_took_control(H, account)
+	observe_check(started && took_control && !agent_character_for(H) && !original.queue.len, "human input invalidates an active player handover and queued suffix")
+	sleep(15)
+	var/list/results = original.queue_state()["results"]
+	observe_check(H.dir == NORTH && results.len == 2 && !results[1]["ok"] && !results[2]["ok"], "old queued movement intent cannot run after the player takes over")
+
+	var/datum/agent_character/new_handover = new
+	new_handover.body = H
+	new_handover.handover_ckey = account
+	agent_characters[H] = new_handover
+	var/list/timed_state = list()
+	spawn(0)
+		timed_state["success"] = do_after(H, 12, needhand = FALSE, progress = FALSE)
+		timed_state["returned"] = TRUE
+	sleep(2)
+	var/settling = !H.may_do_after
+	agent_control.player_took_control(H, account)
+	sleep(15)
+	observe_check(settling && timed_state["returned"] && !timed_state["success"] && H.may_do_after, "takeover aborts shared timed work and releases its lock")
+	qdel(H)

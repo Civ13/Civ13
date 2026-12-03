@@ -240,8 +240,9 @@ cooldown, combat and crafting rules apply.
   default goal. An arriving agent traveller keeps the existing follow path.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). After they confirm, any agent with the
-  `characters` scope can drive that character until the player uses the verb
-  again or an agent releases it. The player's own input keeps working.
+  `characters` scope can drive that character until the player acts, reconnects,
+  uses the toggle again, or an agent releases it. A player action takes back
+  control before it is processed. Resume AI control by explicitly enabling it.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
@@ -1132,10 +1133,26 @@ host acceptance require separate authorization and verification.
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
-to safety after an unexpected disconnect. The host and owner both enable
-this mode explicitly. It is off by default and its short, nonrenewing grant
-is separate from general offline delegation. The same host, account and
-character slot must remain eligible throughout the grant.
+to safety after an unexpected disconnect. The initial server preview provides
+the authority and cancellation path. It permits observation and guarded
+waits of up to five seconds per step. An eligible disconnect gets a five-second
+grace followed by a nonrenewing 30-second lease. The configured
+`characters`-scope agent can discover this lease under
+`character_list.disconnect_protection`.
+
+Hosts enable the preview with `allow_disconnect_protection <agent>`.
+The player can arm or disarm it with **Toggle Disconnect Protection** (OOC).
+Arming is off by default and applies to the current slot and connection.
+Gameplay input, a reconnect, or the game's explicit Disconnect action clears
+the grant or arming. The player must arm it again afterward. Hovering, automatic
+UI refreshes and movement from physics or the AI do not count as player input.
+General AI control is a separate mode. Enabling general AI control clears
+disconnect arming. The same host, account and character slot must remain
+eligible throughout the lease.
+
+The next milestones are reaching an assigned bed using normal movement and
+settling through the existing sleep checks. The routing, sleep and defense
+rules below describe those future milestones.
 
 Use authoritative client teardown and normal body ownership, followed by
 a short grace period and a second server-side eligibility check. A mob's

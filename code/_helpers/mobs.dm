@@ -146,6 +146,8 @@ Proc for attack log creation, because really why not
 	if (!user || !target || !user.may_do_mob)
 		return FALSE
 
+	var/datum/agent_character/handover = agent_handover_in_progress(user)
+	var/generation = handover?.queue_generation
 	user.may_do_mob = FALSE
 	var/workload = user.survival_action_started(target)
 
@@ -162,7 +164,7 @@ Proc for attack log creation, because really why not
 		if (progress)
 			progbar.update(world.time - starttime)
 
-		if (!user || !target)
+		if (!user || !target || (handover && !handover.handover_current(generation)))
 			. = FALSE
 			break
 
@@ -207,6 +209,8 @@ Proc for attack log creation, because really why not
 #endif
 	if (!isnull(mining_context) && (!istype(mining_context, /datum/pickaxe_mining_action) || !mining_context.claim(user, target)))
 		return FALSE
+	var/datum/agent_character/handover = agent_handover_in_progress(user)
+	var/generation = handover?.queue_generation
 	var/workload = user.survival_action_started(target, mining_context)
 	if (mining_context)
 		mining_context.wait_workload = workload
@@ -243,6 +247,9 @@ Proc for attack log creation, because really why not
 			. = FALSE
 			break
 #endif
+		if (handover && !handover.handover_current(generation))
+			. = FALSE
+			break
 		if (mining_context && !mining_context.valid(user, target))
 			. = FALSE
 			break
@@ -276,7 +283,7 @@ Proc for attack log creation, because really why not
 			if (user.get_active_hand() != holding)
 				. = FALSE
 				break
-	if (mining_context && !mining_context.valid(user, target))
+	if ((handover && !handover.handover_current(generation)) || (mining_context && !mining_context.valid(user, target)))
 		. = FALSE
 	if (user)
 		if (check_for_repeats)

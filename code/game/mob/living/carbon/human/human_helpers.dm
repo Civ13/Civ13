@@ -131,6 +131,7 @@
 
 	if (usr != src || !client || client.mob != src)
 		return
+	client.agent_human_input()
 	var/client/sleeping_client = client
 	if (persistence_sleep_transfer_blocked())
 		to_chat(src, SPAN_RED("Wait for the world save or load to finish before sleeping."))
