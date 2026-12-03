@@ -15211,6 +15211,39 @@
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Light a candle or pipe with a fire pouch",
+      "file": "code/modules/1713/worn_tools.dm",
+      "line": 201,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "outputs": [
+        "/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch"
+      ],
+      "steps": [
+        "Keep flint or a fire drill inside the pouch for a spark.",
+        "Use a held unlit candle, pipe or cigarette on the pouch. If it is attached to clothing, use the held item on that garment.",
+        "Wait for the spark. Try again if the flint fails to catch."
+      ],
+      "step_reference": {
+        "label": "flint",
+        "id": "/obj/item/weapon/flint"
+      }
+    },
+    {
+      "name": "Use a fire drill in hand",
+      "file": "code/modules/1713/worn_tools.dm",
+      "line": 257,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "outputs": [
+        "/obj/item/weapon/flame/fire_drill"
+      ],
+      "steps": [
+        "Use the drill in hand and wait four seconds for an ember.",
+        "Use the lit drill on an unlit candle or pipe within five seconds."
+      ]
+    },
+    {
       "name": "Campfire charcoal",
       "file": "code/game/objects/structures/kitchen/oven.dm",
       "line": 147,
@@ -15225,9 +15258,13 @@
         "/obj/structure/oven/fireplace"
       ],
       "steps": [
-        "Light a consumable campfire and let its fuel run out. Collect the charcoal left when it burns away."
+        "Light an ordinary campfire and let it burn until its fuel runs out. Collect the charcoal from its tile."
       ],
-      "conditions": "A campfire that burns itself out leaves charcoal. Ovens do not.",
+      "step_reference": {
+        "label": "campfire",
+        "id": "/obj/structure/oven/fireplace"
+      },
+      "conditions": "The campfire must burn out and disappear. A ringed fire pit stays in place when it runs out of fuel.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -18078,10 +18115,14 @@
         "/obj/structure/charcoal_clamp"
       ],
       "steps": [
-        "Build a charcoal clamp from 4 wood and stack up to 20 wood logs on it.",
-        "Light it by hand or with a flame; it is covered with earth and smoulders for five minutes. Every two logs come out as one lump of charcoal."
+        "Build a charcoal clamp from four wood logs and load it with 2 to 20 more logs.",
+        "Click it with an empty hand or apply a lit flame. Finish covering it, then wait five minutes and collect the charcoal from its tile."
       ],
-      "conditions": "At least 2 logs are needed to light it. It cannot be loaded or dug out while it smoulders; a shovel digs out an unlit clamp and returns its logs.",
+      "step_reference": {
+        "label": "charcoal clamp",
+        "id": "/obj/structure/charcoal_clamp"
+      },
+      "conditions": "Two logs produce one lump. Wait until the burn ends before reloading or using a shovel to dismantle the clamp.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "The charcoal clamp needs the Primitive Construction research.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"

@@ -418,6 +418,14 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			return inline_reference(description, "wet hides", "/material/wethide")
 		if ("tannin")
 			return inline_reference(description, "dry hide", "/material/dryhide")
+		if ("/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch")
+			return inline_reference(description, "fire drill", "/obj/item/weapon/flame/fire_drill")
+		if ("/obj/item/weapon/flame/fire_drill")
+			return inline_reference(description, "fire pouch", "/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch")
+		if ("/obj/structure/charcoal_clamp")
+			return inline_reference(description, "charcoal", "/obj/item/stack/ore/charcoal")
+		if ("/obj/item/stack/ore/charcoal")
+			return inline_reference(description, "charcoal clamp", "/obj/structure/charcoal_clamp")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
