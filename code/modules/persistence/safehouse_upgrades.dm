@@ -495,36 +495,42 @@ var/global/list/safehouse_recipe_types = null
 		if (R.room == room)
 			.++
 
-/obj/structure/safehouse_depot/proc/rooms_menu(mob/living/human/H, party)
+/obj/structure/safehouse_depot/proc/rooms_menu(datum/party_freight_menu/menu)
+	if (!menu || menu.post != src || !menu.current() || busy || party_freight_busy())
+		return
+	var/mob/living/human/H = menu.user
+	var/party = menu.party
 	var/list/record = safehouse_record(party)
+	var/shown_record = json_encode(record)
 	var/list/rooms = record["rooms"]
 	var/list/options = list()
 	for (var/id in safehouse_rooms_list())
 		var/datum/safehouse_room/R = safehouse_room(id)
 		var/level = rooms[id] || 0
 		if (level < SAFEHOUSE_MAX_LEVEL && R.offered())
-			options["Build the [R.name] to level [level + 1] ([safehouse_needs_text(R.costs[level + 1])])"] = "room:[id]"
+			options += list(picker_option("Build the [R.name] to level [level + 1] ([safehouse_needs_text(R.costs[level + 1])])", "", src, value = "room:[id]"))
 	for (var/id in safehouse_recipes_list())
 		var/datum/safehouse_recipe/W = safehouse_recipe(id)
 		if (W.available(party, H) && safehouse_room_busy(record, W.room) < SAFEHOUSE_JOBS_PER_ROOM)
-			options["[capitalize(W.name)]: [safehouse_needs_text(W.inputs)] into [W.output_text()] ([W.minutes] min)"] = "work:[id]"
+			options += list(picker_option("[capitalize(W.name)]: [safehouse_needs_text(W.inputs)] into [W.output_text()] ([W.minutes] min)", "", W.output, value = "work:[id]"))
 	var/ready = 0
 	for (var/list/job in record["jobs"])
 		if (safehouse_job_done(job) <= safehouse_now())
 			ready++
 	if (ready)
-		options["Collect finished work ([ready])"] = "collect"
+		options += list(picker_option("Collect finished work ([ready])", "", /obj/structure/closet/crate, value = "collect"))
 	var/list/levels = list()
 	for (var/id in safehouse_rooms_list())
 		var/datum/safehouse_room/R = safehouse_room(id)
 		var/level = rooms[id] || 0
 		if (level || R.offered())
 			levels += level ? "[R.name] [level] ([R.level_text(level)])" : "no [R.name]"
-	var/choice = WWinput(H, "[party_train_party_name(party)]'s safe house: [english_list(levels)]. Work under way: [safehouse_jobs_text(record)]. Supplies come from your hand and closed crates next to the depot.", "Safe house rooms", "Cancel", options + list("Cancel"))
-	if (!(choice in options))
+	var/summary = "[party_train_party_name(party)]'s safe house: [english_list(levels)]. Work under way: [safehouse_jobs_text(record)]. Supplies come from your hand and closed crates next to the depot."
+	if (!length(options))
+		to_chat(H, SPAN_NOTICE(summary))
 		return
-	var/action = options[choice]
-	if (busy || QDELETED(src) || !Adjacent(H) || H.stat != CONSCIOUS || party_train_party_of(H) != party || party_freight_busy())
+	var/action = pick_option(H, summary, "Safe house rooms", options)
+	if (!action || busy || !menu.current() || party_freight_busy() || json_encode(safehouse_record(party)) != shown_record)
 		return
 	busy = TRUE
 	if (action == "collect")
