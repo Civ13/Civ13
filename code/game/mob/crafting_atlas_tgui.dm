@@ -152,6 +152,9 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	facts["entity"] = resource["entity"] ? TRUE : FALSE
 	facts["kind"] = html_encode("[resource["kind"]]")
 	facts["desc"] = html_encode("[resource["desc"]]")
+	var/list/description_reference = reference.description_reference(resource_id, resource["desc"])
+	if (description_reference)
+		facts["desc_reference"] = description_reference
 	var/list/rows = list()
 	if (islist(resource["stats"]))
 		for (var/list/stat in resource["stats"])
@@ -330,13 +333,21 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		inputs += list(resource_view(reference, viewer, ingredient))
 	for (var/list/product in recipe["outputs"])
 		outputs += list(resource_view(reference, viewer, product))
+	var/list/output_row = outputs.len == 1 ? outputs[1] : null
+	var/product_id = output_row?["id"]
+	var/list/product_facts = product_id ? reference.resources[product_id] : null
+	var/list/description_reference = reference.description_reference(product_id, product_facts?["desc"])
 	var/list/variants = list()
 	if (islist(group["variants"]))
 		for (var/list/variant in matches)
 			variants += list(list("id" = variant["id"], "kind" = html_encode("[variant["kind"]]"), "line" = variant["line"]))
 	var/station_id = station_of(reference, group)
 	var/station = station_id ? display_name(reference, station_id, recipe["processor_name"]) : ""
-	return list("id" = recipe["id"], "name" = html_encode("[recipe["name"]]"), "kind" = html_encode("[recipe["kind"]]"), "inputs" = inputs, "outputs" = outputs, "manual_hint" = html_encode(manual_hint(viewer, recipe)), "conditions" = html_encode("[recipe["conditions"]]"), "era_label" = html_encode("[recipe["era_label"]]"), "era_basis" = html_encode("[recipe["era_basis"]]"), "file" = recipe["file"], "line" = recipe["line"], "variants" = variants, "research" = research_data(viewer, recipe, known), "retired" = retired(recipe), "maximum_era" = recipe_upper_age_waived() ? null : recipe["maximum_era"], "station" = html_encode(station), "station_id" = station_id, "site" = html_encode("[group["site"]]"), "elsewhere" = !has_local(matches, catalog), "skill" = skill_data(viewer, recipe))
+	var/list/detail = list("id" = recipe["id"], "name" = html_encode("[recipe["name"]]"), "kind" = html_encode("[recipe["kind"]]"), "inputs" = inputs, "outputs" = outputs, "manual_hint" = html_encode(manual_hint(viewer, recipe)), "conditions" = html_encode("[recipe["conditions"]]"), "era_label" = html_encode("[recipe["era_label"]]"), "era_basis" = html_encode("[recipe["era_basis"]]"), "file" = recipe["file"], "line" = recipe["line"], "variants" = variants, "research" = research_data(viewer, recipe, known), "retired" = retired(recipe), "maximum_era" = recipe_upper_age_waived() ? null : recipe["maximum_era"], "station" = html_encode(station), "station_id" = station_id, "site" = html_encode("[group["site"]]"), "elsewhere" = !has_local(matches, catalog), "skill" = skill_data(viewer, recipe))
+	if (description_reference)
+		detail["desc"] = html_encode(product_facts["desc"])
+		detail["desc_reference"] = description_reference
+	return detail
 
 /// The skill a material recipe needs beside the viewer's own level
 /// (recipe_skill_needs.dm), or null when it needs none.
@@ -372,9 +383,13 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 				if (value)
 					details += list(list("label" = key, "value" = html_encode("[value]")))
 			var/list/steps = list()
+			var/list/step_reference = route["step_reference"]
+			var/list/step_references = islist(step_reference) ? list() : null
 			if (islist(route["steps"]))
 				for (var/step in route["steps"])
 					steps += html_encode("[step]")
+					if (islist(step_references))
+						step_references += list(reference.inline_reference(step, step_reference["label"], step_reference["id"]))
 			var/list/related = list()
 			for (var/field in list("inputs", "outputs"))
 				var/list/identities = route[field]
@@ -383,7 +398,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 				for (var/id in identities)
 					var/list/view = resource_view(reference, viewer, list("id" = id, "name" = id, "quantity" = ""))
 					related += list(list("id" = id, "name" = view["name"], "image" = view["image"], "heading" = field == "inputs" ? "Needs" : "Can provide (conditional)"))
-			entries += list(list("name" = html_encode("[route["name"]]"), "details" = details, "steps" = steps, "related" = related, "file" = route["file"], "line" = route["line"], "revision" = route["audit_commit"]))
+			entries += list(list("name" = html_encode("[route["name"]]"), "details" = details, "steps" = steps, "step_references" = step_references, "related" = related, "file" = route["file"], "line" = route["line"], "revision" = route["audit_commit"]))
 	// Things that already hold this liquid; the ones in the catalog can be opened.
 	var/list/found_in = list()
 	var/list/resource = reference.resources[resource_id]

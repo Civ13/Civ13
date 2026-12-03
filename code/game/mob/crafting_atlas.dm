@@ -372,6 +372,27 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		return FALSE
 	return islist(resources[resource_id])
 
+// Only a single exact mention of a reviewed label in this field becomes a link.
+// Send encoded text fragments and a public catalog ID, never markup or a URL.
+/datum/crafting_atlas_reference/proc/inline_reference(text, label, resource_id)
+	if (!istext(text) || !istext(label) || !length(label) || !istext(resource_id))
+		return null
+	var/start = findtext(text, label)
+	if (!start || findtext(text, label, start + 1))
+		return null
+	var/finish = start + length(label)
+	var/static/regex/word = regex(@"[A-Za-z0-9_]")
+	if ((start > 1 && word.Find(copytext(text, start - 1, start))) || word.Find(copytext(text, finish, finish + 1)))
+		return null
+	if (!resource_exists(resource_id))
+		return null
+	return list("before" = html_encode(copytext(text, 1, start)), "label" = html_encode(copytext(text, start, finish)), "after" = html_encode(copytext(text, finish)), "id" = resource_id)
+
+/datum/crafting_atlas_reference/proc/description_reference(resource_id, description)
+	if (resource_id == "/obj/item/weapon/storage_pit_lining")
+		return inline_reference(description, "storage pit", "/obj/structure/storage_container/storage_pit")
+	return null
+
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
 	if (!usr || !usr.client)
 		return

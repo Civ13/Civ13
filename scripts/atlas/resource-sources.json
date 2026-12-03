@@ -11690,6 +11690,28 @@
   ],
   "mechanisms": [
     {
+      "name": "Dig a storage pit",
+      "file": "code/modules/1713/stone_age_storage.dm",
+      "line": 453,
+      "source_commit": "c7753a0fda851adad815d41dfd8e8fce9ae2f64e",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/storage_pit_lining"
+      ],
+      "outputs": [
+        "/obj/structure/storage_container/storage_pit"
+      ],
+      "steps": [
+        "Hold pit lining in one hand and a shovel or digging stick in the other.",
+        "Use the lining on adjacent bare grass, dirt, sand or snow that has no storage pit.",
+        "Finish digging to place the fixed pit and use up the lining."
+      ],
+      "step_reference": {
+        "label": "pit lining",
+        "id": "/obj/item/weapon/storage_pit_lining"
+      }
+    },
+    {
       "name": "Bloomery",
       "file": "code/game/objects/structures/blacksmithing/refining.dm",
       "line": 145,
