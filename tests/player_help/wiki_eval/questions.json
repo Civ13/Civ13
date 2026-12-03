@@ -99,7 +99,7 @@
   "expected": "A falling barometer is the first sign that a low, which brings storms, is coming.",
   "evidence": [["A falling barometer is the first sign that one is coming", "A falling needle means weather is coming"]], "answer": ["barometer", "fall"]},
  {"id": "switch-character", "question": "How do I switch to my other character?", "page": "guides/Guide_to_Accolades_and_Characters.md", "section": "Switching characters",
-  "expected": "Press Play on the other character in the Characters window. Your current character must be asleep in their own bed, and the one you leave cannot be played again for an hour.",
+  "expected": "Press Play on the other character in the Characters window. Your current character must be asleep in their own bed, and the one you leave cannot be played again for 90 seconds.",
   "evidence": ["Press **Play** on another character in the Characters window to switch to them"], "answer": ["characters", "play", "bed|asleep|sleep"]},
  {"id": "make-soap", "question": "How do I make soap?", "page": "guides/Guide_to_Hygiene.md", "section": "Soap",
   "expected": "Mix 20 units of corn oil with 2 units of lye in a container.",

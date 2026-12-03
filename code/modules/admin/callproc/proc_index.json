@@ -14076,6 +14076,7 @@
 ":character_slot_open": ["list/state, slot", "Returns TRUE when character slot is unlocked in state. The first slot is always open."],
 ":character_slot_record_id": ["kind, ckey, key", "Returns the record id used to store a character slot record of kind for ckey and key."],
 ":character_slot_return_wait": ["list/state, slot", "Returns the time left before character slot may be returned to, or 0."],
+":character_slot_return_wait_message": ["wait", "Returns the player-facing message for the remaining character return wait in seconds."],
 ":character_slot_state": ["ckey, fresh = FALSE", "Returns the character slot state for ckey (unlocked, locked, names, spent points and active slot), cached briefly unless fresh is set."],
 ":character_slot_switch": ["client/C, slot", "Switches client C to character slot if allowed and records it. Returns a message on refusal."],
 ":character_slot_switch_refusal": ["client/C, slot", "Returns the reason client C cannot switch to character slot, or null when allowed."],

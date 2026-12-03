@@ -9,7 +9,7 @@
 // One character is in play at a time: a client plays one slot. A switch puts
 // the current character to rest where it is (asleep in its own bed, or left
 // idle in the lobby for half an hour) and loads the chosen one. A slot left is
-// not played again for an hour, and nobody switches out of trouble.
+// not played again for 90 seconds, and nobody switches out of trouble.
 //
 // The account's characters are kin, and anyone who examines one sees the
 // others' names. Splitting one group into several factions, or using kin, to
@@ -19,7 +19,7 @@
 //   character_slot  - list(slot, points): the slot was bought; id md5(kind|ckey|slot)
 //   character_switch - list(slot, from): the account now plays slot
 //   character_named - list(slot, name): a character's name, for kin lines
-#define CHARACTER_SLOT_RETURN_WAIT 3600 // seconds before a slot left can be played again
+#define CHARACTER_SLOT_RETURN_WAIT 90 // seconds before a slot left can be played again
 #define CHARACTER_SLOT_HURT_WAIT 6000 // deciseconds after being hurt before switching
 #define CHARACTER_SLOT_IDLE_MINUTES 30 // a body left in the lobby this long may be switched from
 
@@ -234,10 +234,14 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/now = shared_records.now_unix()
 	if(!shared_records.unix_after(until, now))
 		return 0
-	// Under an hour apart, so the last seven digits tell the difference.
+	// Use the low digits to avoid rounding the full Unix timestamps.
 	var/a = text2num(copytext("0000000[until]", -7))
 	var/b = text2num(copytext("0000000[now]", -7))
 	return a >= b ? a - b : a + 10000000 - b
+
+/// Returns the player-facing message for the remaining character return wait in seconds.
+/proc/character_slot_return_wait_message(wait)
+	return "Wait [wait] more second\s before playing this character again."
 
 // Why the client cannot play slot now, or null.
 /// Returns the reason client C cannot switch to character slot, or null when allowed.
@@ -260,7 +264,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		return "Only a Discord-verified account can play extra characters."
 	var/wait = character_slot_return_wait(state, slot)
 	if(wait > 0)
-		return "You left that character less than an hour ago. Wait [round(wait / 60, 1) || 1] more minute\s."
+		return character_slot_return_wait_message(wait)
 	if(persistence_save_active())
 		return "Wait for the world save to finish."
 	return character_slot_leave_refusal(C)
@@ -589,7 +593,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		slot_notes = list("You cannot switch right now. [shared_why]")
 	var/list/rules = list(
 		"You play one character at a time. You can switch only when your current character is asleep in their own bed, or after they have been left in the lobby for 30 minutes.",
-		"A character you leave cannot be played again for an hour. You cannot switch while your character is restrained, jailed, wanted or recently hurt.",
+		"A character you leave cannot be played again for [CHARACTER_SLOT_RETURN_WAIT] seconds. You cannot switch while your character is restrained, jailed, wanted or recently hurt.",
 		"Your characters are kin, and this is public: anyone who examines one of them sees the names of the others.",
 		"Splitting one group into several factions, or using kin, to get around claim limits is structuring. It is not allowed, and admins will step in to break it up.")
 	return list(
