@@ -414,6 +414,10 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			return inline_reference(description, "wood handle", "/obj/item/weapon/material/handle")
 		if ("/obj/item/weapon/material/shovel")
 			return inline_reference(description, "dirt pile", "/obj/item/weapon/barrier")
+		if ("/obj/structure/converter/tanning")
+			return inline_reference(description, "wet hides", "/material/wethide")
+		if ("tannin")
+			return inline_reference(description, "dry hide", "/material/dryhide")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)

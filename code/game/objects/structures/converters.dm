@@ -73,7 +73,7 @@
 
 /obj/structure/converter/tanning
 	name = "tanning rack"
-	desc = "Dries a stack of washed hides in 30 seconds. Remove it by hand to cancel; apply bark tannin to the dried hides afterward."
+	desc = "Use a held stack of wet hides on the empty rack. Remove them by hand after 30 seconds, then treat the dry hides with tannin. Early removal cancels drying."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "drying_rack_empty"
 	idlesprite = "drying_rack_empty"
