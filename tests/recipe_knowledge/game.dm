@@ -807,7 +807,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!("page_busy" in diary.get_saved_vars()), "a book's busy lock is never saved")
 
 // The monk's older copy action consumes its input; it must not destroy a
-// founder's book or silently produce an ordinary book without its chapters.
+// legacy master book or silently produce an ordinary book without its chapters.
 /proc/check_monk_book_copy()
 	var/turf/site = locate(6,6,1)
 	var/mob/living/human/knowledge_fixture/monk = new(site)
@@ -818,9 +818,9 @@ var/knowledge_practice_waits = 0
 	ordinary.add_written_page("First page")
 	ordinary.add_written_page("Second page")
 	knowledge_check(blank.monk_copy_blank() && ordinary.monk_copy_source_allowed(), "a blank book and ordinary journal admit monk copying")
-	knowledge_check(!master.monk_copy_blank() && !master.monk_copy_source_allowed(), "the authorless founder book is neither blank nor an ordinary copy source")
+	knowledge_check(!master.monk_copy_blank() && !master.monk_copy_source_allowed(), "the authorless legacy master book is neither blank nor an ordinary copy source")
 	ordinary.attackby(master, monk)
-	knowledge_check(!QDELETED(master) && master.has_research_chapter("basic_tools"), "monk copying refuses to consume the founder's book")
+	knowledge_check(!QDELETED(master) && master.has_research_chapter("basic_tools"), "monk copying refuses to consume the legacy master book")
 	master.attackby(blank, monk)
 	knowledge_check(!QDELETED(blank) && !blank.research_chapter_list().len && master.has_research_chapter("basic_tools"), "monk copying refuses a chapterless copy and keeps both books")
 	var/obj/item/weapon/book/unfinished = new(site)
@@ -869,9 +869,20 @@ var/knowledge_practice_waits = 0
 			stone_ok = FALSE
 	knowledge_check(stone_ok, "the Stone Age set holds only era-0 nodes")
 	var/mob/living/human/knowledge_fixture/founder = new(locate(5,5,1))
-	var/obj/item/weapon/book/master = founder.receive_founding_books()
-	knowledge_check(master && master.loc == founder && master.research_chapter_list().len == stone.len && (locate(/obj/item/weapon/writing_slate) in founder.contents) && !(locate(/obj/item/weapon/pen/pencil) in founder.contents), "a founder gets the Stone Age master book and a writing slate, not a pencil")
-	knowledge_check(!founder.knows_recipe_node("basic_tools") && founder.can_learn_recipe_node("basic_tools"), "the master book's chapters still have to be studied")
+	var/obj/item/weapon/book/blank = founder.receive_founding_books()
+	var/obj/item/weapon/writing_slate/slate = locate(/obj/item/weapon/writing_slate) in founder.contents
+	knowledge_check(blank && blank.loc == founder && !blank.research_chapter_list().len && !blank.research_progress_map().len && slate, "a founder receives a blank book and a writing slate")
+	knowledge_check(!founder.knows_recipe_node("basic_tools") && !crafting_node_allowed(founder, "basic_tools"), "founding alone does not grant Stone Age research")
+	var/obj/structure/research_bench/starter = new(get_turf(founder))
+	starter.book_place(blank, founder)
+	starter.book_try_assign_node(founder, "basic_tools")
+	knowledge_check(starter.assigned_node == "basic_tools" && starter.placed_book() == blank && founder.can_research_node_at(starter, "basic_tools", TRUE), "a new founder can start a root subject with the blank book and slate")
+	// Emulate time spent at the bench without waiting out 60 research points.
+	var/datum/research_node/root = get_research_node("basic_tools")
+	knowledge_check(blank.add_research_work(root.id, root.cost_ticks, FALSE, founder) && blank.has_research_chapter(root.id), "bench work writes Basic Toolmaking into the starter book")
+	knowledge_check(!founder.knows_recipe_node(root.id) && founder.can_learn_recipe_node(root.id), "the written chapter still must be studied")
+	knowledge_check(founder.learn_recipe_node(root.id) && crafting_node_allowed(founder, root.id), "studying the researched chapter unlocks its crafting node")
+	qdel(starter)
 	map.age = old_age
 	map.ordinal_age = old_ordinal
 	map.autoresearch = old_auto
