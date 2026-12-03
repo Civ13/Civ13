@@ -17,7 +17,8 @@ internal sealed partial class LauncherWindow {
             Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using var window = new LauncherWindow(root, version, output, new PlayRefreshFixture()) {
+            var fixture = new PlayRefreshFixture();
+            using var window = new LauncherWindow(root, version, output, fixture, () => fixture.GatewayTick) {
                 StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false,
             };
             Application.ThreadException += (_, e) => { Console.Error.WriteLine("Render failed: " + e.Exception.Message); window.Close(); };
@@ -78,6 +79,9 @@ internal sealed partial class LauncherWindow {
         private bool initial = true;
         internal bool ShowDormant { get; set; }
         internal GameTarget? LastWake { get; private set; }
+        internal long GatewayTick { get; set; }
+        internal int GatewayChecks { get; private set; }
+        internal Func<Task<string?>> GatewayReply { get; set; } = () => Task.FromResult<string?>("awake");
 
         public Task<ServerSnapshot> Fetch(string provider) {
             var targets = ServerCatalog.Candidates(provider);
@@ -93,6 +97,11 @@ internal sealed partial class LauncherWindow {
 
         public Task<VerifiedGameServer> Recheck(GameServer selected) =>
             Task.FromException<VerifiedGameServer>(new TopicWaitException(TimeSpan.FromMinutes(2)));
+
+        public Task<string?> CheckGateway(string provider) {
+            GatewayChecks++;
+            return GatewayReply();
+        }
 
         public Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
             CancellationToken token = default, Func<Task>? prepareJoin = null) {
@@ -111,7 +120,7 @@ internal sealed partial class LauncherWindow {
             throw new InvalidOperationException("Play Refresh did not remove the withheld world and keep the gate's last-seen row.");
     }
 
-    private void VerifyPlayPendingReselection() {
+    private async Task VerifyPlayPendingReselection() {
         var fixture = (PlayRefreshFixture)discovery;
         fixture.ShowDormant = true;
         refreshButton.PerformClick();
@@ -124,6 +133,7 @@ internal sealed partial class LauncherWindow {
         joinButton.PerformClick();
         if (pending != gate || !cancelButton.Visible || joinButton.Enabled)
             throw new InvalidOperationException("The gate recheck did not enter its wait state.");
+        await VerifyGatewayCheck(fixture, gate);
         cancelButton.PerformClick();
         if (pending != null || waitTimer.Enabled || !joinButton.Enabled || Selected() != gate)
             throw new InvalidOperationException("Cancel did not clear the wait and keep the gate selected.");
@@ -138,6 +148,43 @@ internal sealed partial class LauncherWindow {
         joinButton.PerformClick();
         if (fixture.LastWake != chosen.Target)
             throw new InvalidOperationException("Wake and join did not act on the selected sleeping world.");
+        officialRadio.Checked = true;
+        if (gatewayCheckButton.Visible)
+            throw new InvalidOperationException("The Gateway check appeared for a provider without a gateway.");
+    }
+
+    private async Task VerifyGatewayCheck(PlayRefreshFixture fixture, GameServer gate) {
+        var directReady = pendingReadyUtc;
+        var response = new TaskCompletionSource<string?>();
+        fixture.GatewayReply = () => response.Task;
+        gatewayCheckButton.PerformClick();
+        gatewayCheckButton.PerformClick();
+        try {
+            if (fixture.GatewayChecks != 1 || gatewayCheckButton.Enabled || refreshButton.Enabled || pending != gate)
+                throw new InvalidOperationException("The Gateway check overlapped another request or disturbed the pending join.");
+        } finally { response.SetResult("awake"); }
+        await Task.Yield();
+        if (!gatewayCheckButton.Enabled || gatewayCheckStatus.Text != "Host reports Gateway awake." ||
+                pending != gate || pendingReadyUtc != directReady || joinButton.Enabled || fixture.LastWake != null)
+            throw new InvalidOperationException("The Gateway result altered direct eligibility or woke a world.");
+
+        fixture.GatewayReply = () => Task.FromException<string?>(new IOException("Controlled host failure"));
+        fixture.GatewayTick += 1_999;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 1) throw new InvalidOperationException("Gateway debounce allowed an early retry.");
+        fixture.GatewayTick++;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 2 || gatewayCheckStatus.Text != "Gateway status unavailable.")
+            throw new InvalidOperationException("Gateway did not retry after two seconds or report an unavailable host.");
+
+        fixture.GatewayReply = () => Task.FromResult<string?>("stopped");
+        fixture.GatewayTick += 4_999;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 2) throw new InvalidOperationException("Gateway failure backoff allowed an early retry.");
+        fixture.GatewayTick++;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 3 || gatewayCheckStatus.Text != "Host reports Gateway stopped." || pending != gate)
+            throw new InvalidOperationException("Gateway did not retry after five seconds or changed the selected join.");
     }
 
     private async Task RenderTabsTo(string output) {
@@ -201,10 +248,11 @@ internal sealed partial class LauncherWindow {
                 written.Add(name);
             }
             VerifyPlayRefresh();
-            VerifyPlayPendingReselection();
+            await VerifyPlayPendingReselection();
             Console.SetOut(console);
             Console.WriteLine("Play Refresh routing verified.");
             Console.WriteLine("Play pending Join reselection verified.");
+            Console.WriteLine("Play Gateway check, 2s debounce and 5s failure backoff verified.");
             if (LauncherSkin.Dark) Console.WriteLine("Dark skin rendering verified.");
             Console.WriteLine("Rendered " + string.Join(", ", written) + " to " + output);
             renderExit = 0;

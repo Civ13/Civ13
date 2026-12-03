@@ -19,6 +19,9 @@ internal sealed partial class LauncherWindow : Form {
     private readonly ReleaseTransport transport;
     private readonly WindowsByondDesktop desktop = new();
     private readonly IServerDiscovery discovery;
+    private readonly Func<long> gatewayClock;
+    private long gatewayCheckAfter = long.MinValue;
+    private const long GatewayRecheckMs = 2_000, GatewayFailureBackoffMs = 5_000;
     private string? byond;
     private HostProfile? host;
     // Servers found this session, per provider. Unresponsive direct targets keep their last-seen
@@ -40,6 +43,8 @@ internal sealed partial class LauncherWindow : Form {
     private readonly RadioButton officialRadio = new() { Text = "Civ13.com", AutoSize = true, Enabled = false };
     private readonly RadioButton valRadio = new() { Text = "ValZarGaming.com", AutoSize = true, Enabled = false };
     private readonly Button refreshButton = new() { Text = "Refresh", AutoSize = true, Enabled = false };
+    private readonly Button gatewayCheckButton = new() { Text = "Check Gateway", AutoSize = true, Visible = false };
+    private readonly Label gatewayCheckStatus = new() { AutoSize = true, Visible = false, Margin = new Padding(4, 6, 0, 0) };
     private readonly ListView serverList = new() {
         Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false
     };
@@ -122,10 +127,12 @@ internal sealed partial class LauncherWindow : Form {
         return 0;
     }
 
-    private LauncherWindow(string root, Version version, string? renderTo = null, IServerDiscovery? discovery = null) {
+    private LauncherWindow(string root, Version version, string? renderTo = null, IServerDiscovery? discovery = null,
+        Func<long>? gatewayClock = null) {
         this.root = root;
         this.version = version;
         this.discovery = discovery ?? new ServerDiscovery();
+        this.gatewayClock = gatewayClock ?? (() => Environment.TickCount64);
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
         Text = "Civ13 Launcher " + version.ToString(3);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -214,10 +221,13 @@ internal sealed partial class LauncherWindow : Form {
         providers.Controls.Add(officialRadio);
         providers.Controls.Add(valRadio);
         providers.Controls.Add(refreshButton);
+        providers.Controls.Add(gatewayCheckButton);
+        providers.Controls.Add(gatewayCheckStatus);
         officialRadio.Margin = valRadio.Margin = new Padding(0, 4, 12, 0);
         officialRadio.CheckedChanged += async (_, _) => { if (officialRadio.Checked) await Fetch(); };
         valRadio.CheckedChanged += async (_, _) => { if (valRadio.Checked) await Fetch(); };
         refreshButton.Click += async (_, _) => await Fetch();
+        gatewayCheckButton.Click += async (_, _) => await CheckGateway();
 
         foreach (var (name, width) in new[] { ("Server", 170), ("Players", 64), ("Map", 130), ("Mode", 110), ("Epoch", 90),
             ("Round", 80), ("Elapsed", 72), ("Status", 160) })
@@ -614,11 +624,42 @@ internal sealed partial class LauncherWindow : Form {
         setupButton.Visible = startupDone && !ready;
         officialRadio.Enabled = valRadio.Enabled = startupDone && !busy;
         refreshButton.Enabled = startupDone && !busy && Provider != null;
+        UpdateGatewayCheckButton();
         if (hostStart != null) hostStart.Enabled = ready;
         UpdateJoinButton();
     }
 
     private string? Provider => officialRadio.Checked ? "Civ13.com" : valRadio.Checked ? "ValZarGaming" : null;
+
+    private void UpdateGatewayCheckButton() {
+        var available = Provider is { } provider && ServerCatalog.GatePort(provider).HasValue;
+        gatewayCheckButton.Visible = gatewayCheckStatus.Visible = available;
+        gatewayCheckButton.Enabled = available && startupDone && !busy;
+        if (!available) gatewayCheckStatus.Text = "";
+    }
+
+    private async Task CheckGateway() {
+        if (busy || !startupDone || Provider is not { } provider || !ServerCatalog.GatePort(provider).HasValue ||
+                gatewayClock() < gatewayCheckAfter) return;
+        SetBusy(true);
+        gatewayCheckStatus.Text = "Checking Gateway...";
+        string? state = null;
+        try {
+            state = await discovery.CheckGateway(provider);
+        } catch (IOException) {
+            // Keep this read-only check separate from the selected game's join verification.
+        } finally {
+            gatewayCheckAfter = gatewayClock() + (state == null ? GatewayFailureBackoffMs : GatewayRecheckMs);
+            gatewayCheckStatus.Text = state switch {
+                "awake" => "Host reports Gateway awake.",
+                "asleep" => "Host reports Gateway asleep.",
+                "waking" => "Host reports Gateway waking.",
+                "stopped" => "Host reports Gateway stopped.",
+                _ => "Gateway status unavailable.",
+            };
+            SetBusy(false);
+        }
+    }
 
     private async Task Fetch() {
         if (Provider is not { } provider) return;
@@ -830,6 +871,7 @@ internal sealed partial class LauncherWindow : Form {
         busy = value;
         officialRadio.Enabled = valRadio.Enabled = !busy && startupDone;
         refreshButton.Enabled = !busy && startupDone && Provider != null;
+        UpdateGatewayCheckButton();
         UseWaitCursor = busy;
         UpdateJoinButton();
     }
