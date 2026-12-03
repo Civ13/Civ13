@@ -26,6 +26,31 @@
 
 var/global/list/orbit_freighters = list()
 
+// Keeps a pending freight choice tied to the player and equipment that opened it.
+/datum/orbit_freight_menu
+	var/obj/structure/equipment
+	var/turf/site
+	var/obj/map_metadata/region
+	var/datum/admission
+	var/mob/living/human/user
+	var/client/connection
+
+/datum/orbit_freight_menu/New(obj/structure/S, mob/living/human/H)
+	if (!istype(S) || !istype(H) || !H.client)
+		return
+	equipment = S
+	site = S.loc
+	region = map
+	admission = persistence_admission_identity
+	user = H
+	connection = H.client
+
+/// Checks the original equipment, player and connection after a picker wait.
+/datum/orbit_freight_menu/proc/current()
+	if (QDELETED(equipment) || QDELETED(user) || equipment.loc != site || map != region || admission != persistence_admission_identity)
+		return FALSE
+	return connection && user.client == connection && connection.mob == user && in_range(equipment, user) && !user.incapacitated()
+
 /obj/structure/crewed_lander/freighter
 	name = "cargo freighter"
 	desc = "An uncrewed rocket with a cargo hold and no seats. Load the hold, fill it with rocket propellant or methalox beside a launch pad that is set for its destination and launch it: the cargo lands at your party's station in orbit, or by your launch complex office on another world."
@@ -62,18 +87,21 @@ var/global/list/orbit_freighters = list()
 	if (launching)
 		to_chat(H, SPAN_WARNING("\The [src] is counting down to launch."))
 		return
-	var/list/options = list("Launch")
-	if (length(hold()))
-		options += "Unload hold"
-	options += "Cancel"
-	var/choice = WWinput(H, "[fuel_kind == "methalox" ? "Methalox" : "Propellant"] [propellant]/[propellant_needed], cargo [length(hold())]/[cargo_max]. Use an item on it to stow it in the hold.", capitalize(name), "Cancel", options)
-	if (QDELETED(src) || launching || !H.client || !in_range(src, H) || H.incapacitated())
+	var/datum/orbit_freight_menu/menu = new(src, H)
+	var/list/cargo = hold()
+	var/list/options = list(picker_option("Launch", "", src, value = "launch"))
+	if (length(cargo))
+		options += list(picker_option("Unload hold", "", /obj/structure/closet/crate, value = "unload"))
+	var/action = pick_option(H, "[fuel_kind == "methalox" ? "Methalox" : "Propellant"] [propellant]/[propellant_needed], cargo [cargo.len]/[cargo_max]. Use an item on it to stow it in the hold.", capitalize(name), options)
+	if (!action || !menu.current() || launching)
 		return
-	switch (choice)
-		if ("Launch")
+	switch (action)
+		if ("launch")
 			freight_prompt(H)
-		if ("Unload hold")
-			unload(H)
+		if ("unload")
+			var/list/current_cargo = hold()
+			if (listequal(cargo, current_cargo))
+				unload(H)
 
 /obj/structure/crewed_lander/freighter/vehicle_refusal(destination)
 	if (!map || map.ordinal_age < ORBIT_FREIGHT_AGE)

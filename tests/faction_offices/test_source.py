@@ -44,8 +44,25 @@ class FactionOfficesSource(unittest.TestCase):
 
     def test_leader_powers_rechecked_after_prompts(self):
         verb = self.text.split('/mob/living/human/proc/faction_offices()', 1)[1].split('\n/', 1)[0]
-        after = verb.split('var/choice = WWinput(', 1)[1]
+        after = verb.split('var/choice = pick_option(', 1)[1]
+        self.assertIn('if (!(choice in choices) || !menu.current())', after)
         self.assertGreaterEqual(after.count('map.is_faction_leader(src, faction)'), 8)
+
+    def test_ballot_picker_uses_house_and_checks_the_original_election(self):
+        verb = self.text.split('/mob/living/human/proc/faction_offices()', 1)[1].split('\n/', 1)[0]
+        vote = verb.split('if ("Vote")', 1)[1].split('if ("Call an election")', 1)[0]
+        self.assertIn('"[options.len + 1]. [nominees[candidate]]"', vote)
+        self.assertIn('value = candidate', vote)
+        after_selection = vote.split('var/pick = pick_option(', 1)[1]
+        self.assertLess(after_selection.index('!menu.election_current()'), after_selection.index('map.office_vote(faction, account, pick)'))
+        self.assertLess(after_selection.index('candidates[pick] != nominees[pick]'), after_selection.index('map.office_vote(faction, account, pick)'))
+
+    def test_election_seat_choice_does_not_share_the_classic_cancel_label(self):
+        verb = self.text.split('/mob/living/human/proc/faction_offices()', 1)[1].split('\n/', 1)[0]
+        seats = verb.split('if ("Call an election")', 1)[1].split('if ("Create an office")', 1)[0]
+        self.assertIn('picker_option("[office] (office)"', seats)
+        self.assertIn('value = office', seats)
+        self.assertIn('if (office == ELECTION_LEADER)\n\t\t\t\t\t\tcontinue', seats)
 
 
     def test_absent_leader_opens_the_leadership(self):

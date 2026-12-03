@@ -810,7 +810,7 @@
 /mob/living/simple_animal/proc/is_food_distracted()
 	if (!distracted_by)
 		return FALSE
-	if (QDELETED(distracted_by) || !isturf(distracted_by.loc) || world.time > distracted_until || stat != CONSCIOUS)
+	if (QDELETED(distracted_by) || !isturf(distracted_by.loc) || distracted_by.z != z || world.time > distracted_until || stat != CONSCIOUS)
 		end_food_distraction()
 		return FALSE
 	return TRUE
@@ -864,7 +864,7 @@
 
 // A natural predator that brings its prey down stays with the kill and eats.
 /mob/living/simple_animal/proc/start_feeding(mob/living/C)
-	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc))
+	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc) || C.z != z)
 		return FALSE
 	if (feeding_on == C)
 		return TRUE
@@ -895,7 +895,7 @@
 	if (!feeding_on)
 		return FALSE
 	var/mob/living/C = feeding_on
-	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
+	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || C.z != z || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
 		stop_feeding()
 		return FALSE
 	var/distance = get_dist(src, C)

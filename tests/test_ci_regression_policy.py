@@ -562,6 +562,7 @@ class SourcePreparationAdmissionTests(unittest.TestCase):
         self.assertEqual(self.introduced(self.FILES), [])
         d3dx_files = (
             'tests/tree_refresh_native/d3dx_data.py',
+            'tests/tree_refresh_native/client_prerequisites.py',
             'tests/tree_refresh_native/d3dx-signature.ps1',
             'tests/tree_refresh_native/test_d3dx_data.py',
         )
