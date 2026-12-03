@@ -314,7 +314,7 @@ var/global/los_eye_offsets_paused = FALSE
 				if (hidden_flag[slot])
 					count++
 		// The count includes the cell itself.
-		if (count - 1 <= LOS_SPECKLE_NEIGHBOURS)
+		if (count <= (LOS_SPECKLE_NEIGHBOURS + 1))
 			required[h] = ground[h] * LOS_TERRAIN_RELIEF
 	return TRUE
 
