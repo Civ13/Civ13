@@ -1,35 +1,45 @@
 # Shared season duration
 
-The shared season scheduler now defaults to **60 minutes** per season, previously
-30. Set `SEASON_DURATION_MINUTES` in `config/config.txt` to a canonical number from
-1 to 1440; fractional minutes such as `1.5` are accepted. Invalid file values leave
-the previous valid/default setting unchanged. The DM API is
-`config.season_duration_minutes`; an optional `map.season_duration_minutes` overrides
-it, with null meaning inherit. An invalid runtime value falls back to 60 minutes.
-The scheduler converts minutes to deciseconds once when it arms its next timer.
+Standard Persistence seasons default to **90 real minutes**, or **six real
+hours** for the four-season cycle. Leave `SEASON_DURATION_MINUTES` commented
+out or absent in `config/config.txt` to inherit the standard calendar. An
+explicit host setting from 1 to 1440 minutes remains in effect. The local timer
+accepts fractional minutes, and the shared UTC calendar uses whole minutes.
+Invalid file values leave the current setting in place.
 
-Both durable callbacks and the fallback sleeping loop use the same selected
-delay and existing singleton ownership. Already pending timers, including saved
-durable timer remainders, finish at their original deadlines. Configuration changes
-apply the next time a shared season timer is armed; they do not restart a timer.
-Map overrides are author policy and are not imported from historical save payloads.
+For maps on the shared UTC calendar, the host setting determines the season
+boundaries. Outside that calendar, a map may set `map.season_duration_minutes`
+to override the host setting for its shared timer. Mountain and Ice Age still
+inherit their explicit 30-minute initial timers followed by their independent
+cycles. Colonia, Pepelsibirsk and other independent calendars and literal
+startup timers retain their own timing.
 
-Nomads and Continents retain their existing startup call to the shared scheduler,
-which now arms the 60-minute default. Explicit startup `spawn(18000)` calls on
-other maps retain their existing first-transition timing; subsequent base-loop
-transitions use this setting. Mountain keeps its independent wet/dry 30-minute
-loop and a 30-minute inherited initial timer. Ice Age keeps its 15-minute summer,
-45-minute winter and 30-minute inherited initial timer. Colonia and Pepelsibirsk
-retain their independent calendar-driven behavior. Other literal timers are
-unchanged. This patch does not configure independent map calendars.
+A timer already armed keeps its deadline, including a saved callback restored
+with a pending remainder. The next arm uses the effective local delay or the
+next UTC boundary. The normal calendar tick can advance the season when the
+UTC phase changes. A restored callback that fires after the world reaches the
+same phase schedules the next wake without recording another transition.
 
-No season order, weather probability, terrain phase delay, admin force/keep-age
-choice, queue coalescing, game-year increment or counted decay transition changes.
-Those are separate policies. There is no live configuration write or server update.
+## Coordinating a switch from 60 to 90 minutes
 
-Offline checks project the production delay helper and verify unchanged queue,
-season, admin, decay and persistence bodies against the recorded base commit.
-They do not establish native timer execution. Native testing remains held due to
-the uncertain movement launch and denied process inventory; no native runner is
-launched by this suite. BYOND compilation and actual timer/reload acceptance are
-separate evidence, subject to the existing 2026-10-24 14:48:30 UTC test deadline.
+Check each region's effective config before rollout. Region copies with an
+active `SEASON_DURATION_MINUTES 60` continue using 60 until the setting is
+removed or commented out. Use the same effective setting across the group.
+Regions using 60 and 90 minutes at the same UTC time can disagree on the season.
+
+The UTC epoch stays in place. At 01:15 UTC, for example, the 60-minute calendar
+is in northern summer and the 90-minute calendar is in northern spring.
+When a save and the calendar disagree, the usual catch-up advances through
+the intervening seasons and counts those transitions for seasonal decay.
+
+The 60- and 90-minute schedules both start northern spring and southern fall
+at **00:00 and 12:00 UTC**. Coordinate the switch near one of these common
+boundaries. Regions should agree on the saved phase before resuming together.
+A save already at the matching phase needs no catch-up. A save from the
+immediately preceding common phase advances once when it catches up.
+
+Saved lineage years use their existing four-hour UTC cadence when inheriting
+the default. An explicit duration retains the historical conversion of four
+seasons per lineage year. For a region adopting the standard rollout, remove
+the old 60-minute override instead of writing an explicit 90 so the saved
+lineage dates stay on their existing scale.

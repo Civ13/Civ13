@@ -18802,7 +18802,7 @@
 ":world_calendar_restore": ["", "Restores the time of day and clock from the world calendar."],
 ":world_calendar_season": ["hemisphere = null", "Returns the current season name, minutes elapsed and minutes left, for the hemisphere."],
 ":world_calendar_season_due": ["", "Returns TRUE when the calendar says the season should change now."],
-":world_calendar_season_minutes": ["", "Returns the season length in minutes from config, defaulting to 60."],
+":world_calendar_season_minutes": ["", "Returns the season length in minutes from config, defaulting to 90."],
 ":world_calendar_seasons_on": ["", "Returns TRUE when the world calendar drives the seasons on this map."],
 ":world_calendar_set_clock": ["", "Sets the game clock from the current calendar day phase."],
 ":world_calendar_status": ["", "Returns a list of the calendar's clock, phase, season and zone, or null when not synced."],
