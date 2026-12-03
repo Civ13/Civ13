@@ -391,27 +391,8 @@
 //role selector
 /// Shows the late join job list for the campaign map to this new player, for the chosen faction job group.
 /mob/new_player/proc/LateChoicesCampaignNew(factjob)
-	var/list/available_jobs_per_side = list(
-		CAFR = FALSE,
-		TSFSR = FALSE,
-	)
 	var/obj/map_metadata/campaign_new/MC = map
-	if (!lobby_join_validation)
-		show_browse(src, null, "window=latechoices")
-
-	var/list/dat = list("<center>")
 	var/list/join_jobs = list()
-	dat += "<big><b>Welcome, [key].</b></big>"
-	dat += "<br>"
-	dat += "Round Duration: [roundduration2text_days()]"
-	dat += "<br>"
-	dat += "<b>Current Autobalance Status</b>: [get_autobalance_status_html()]"
-	dat += "<br>"
-	switch (factjob)
-		if ("blue")
-			dat +="<b><h1><big>Central Asian Federal Republic</big></h1></b>"
-		if ("red")
-			dat +="<b><h1><big>Turkestan SFSR</big></h1></b>"
 	for (var/datum/job/job in job_master.faction_organized_occupations)
 		switch (factjob)
 			if ("red")
@@ -460,15 +441,9 @@
 					continue
 				if(findtext(job.title, "CAFR Squad [job.squad] Machinegunner") && MC.squad_jobs_red["Squad [job.squad]"]["Machinegunner"]<= 0)
 					continue
-		if (job)
-			var/active = processes.job_data.get_active_positions(job)
-			dat += "<a style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] (Active: [active])</a><br>"
-			join_jobs |= job.title
-			++available_jobs_per_side[job.base_type_flag()]
+		join_jobs[job.title] = job
 
-	dat += "</center>"
-
-	show_latechoices_window(dat, join_jobs)
+	return show_latechoices_window(join_jobs)
 
 /obj/map_metadata/campaign_new/update_win_condition()
 	// Win when timer reaches zero

@@ -85,7 +85,7 @@ FIELDS = ('client', 'HUDprocess', 'HUDneed', 'HUDinventory', 'HUDtech', 'HUDfrip
           'update_hud', 'update_action_buttons', 'handle_ui_visibility')
 
 
-def project(source, signature, env, arguments='self'):
+def project(source, signature, env, arguments='self', fields=FIELDS):
     """Translate the small inspected HUD procedures; unsupported syntax fails.
 
     Effects (qdel/new HUD, diagnostics, input and body appearance calls) are
@@ -101,15 +101,14 @@ def project(source, signature, env, arguments='self'):
         if not line or line.startswith('set '):
             continue
         depth = len(raw) - len(raw.lstrip('\t'))
+        line = re.sub(r'^var/(?:\w+/)*(\w+)$', r'\1 = None', line)
         line = re.sub(r'^var/(?:\w+/)*(\w+)\s*=', r'\1 =', line)
+        if line == 'labels = list()':
+            line = 'labels = mapping()'
         line = line.replace('..()', 'parent(self)').replace('new /datum/hud(src)', 'new_hud(self)')
-        if line.startswith('UI_style_new = input('):
-            if not line.endswith('as null|anything in all_ui_styles'):
-                raise AssertionError('Unexpected UI input syntax')
-            line = 'UI_style_new = choose_style()'
         line = line.replace('global.HUDdatums', 'HUDdatums')
         line = re.sub(r'\bsrc\b', 'self', line).replace('usr:', 'usr.')
-        for name in FIELDS:
+        for name in fields:
             line = re.sub(r'(?<![\w.])' + name + r'\b', 'self.' + name, line)
         line = re.sub(r'\bTRUE\b', 'True', line)
         line = re.sub(r'\bFALSE\b', 'False', line)
@@ -127,7 +126,7 @@ def project(source, signature, env, arguments='self'):
         elif line.startswith('++'):
             line = line[2:] + ' += 1'
         elif not (line == 'return' or line.startswith('return ') or
-                  re.match(r'[\w.\[\]"\x27]+\s*(?:=|\|=|\+=|-=)', line) or
+                  re.match(r'[\w.]+(?:\[.+\])?\s*(?:=|\|=|\+=|-=)', line) or
                   re.match(r'[\w.]+\(', line)):
             raise AssertionError('Unsupported HUD statement: ' + line)
         code.append('    ' * depth + line)
@@ -458,14 +457,29 @@ class AppearanceAndCallers(unittest.TestCase):
 
 
 class StyleChoice(unittest.TestCase):
-    def choose(self, choice, text=None):
+    def choose(self, choice, setter_source=None, before_answer=None):
         m = N(prefs=N(UI_style='old', UI_file='old-icon'), saved=0, refreshed=0)
         m.prefs.save_preferences = lambda: setattr(m, 'saved', m.saved + 1)
-        usr = N(regenerate_icons=lambda: setattr(m, 'refreshed', m.refreshed + 1))
-        env = dict(ishuman=lambda user: True, usr=usr, choose_style=lambda: choice,
+        m.mob = N(client=m, regenerate_icons=lambda: setattr(m, 'refreshed', m.refreshed + 1))
+
+        def choose_style(user, message, title, rows, default):
+            self.assertIs(user, m.mob)
+            self.assertEqual(rows, [('Old HUD', 'old'), ('New HUD', 'new'), ('third', 'third')])
+            self.assertEqual(default, 'old')
+            if before_answer:
+                before_answer(m)
+            return choice
+
+        fields = FIELDS + ('mob', 'set_ui_style')
+        env = dict(ishuman=lambda user: True, usr=m.mob, pick_option=choose_style,
+                   list=lambda *values: Items(values), mapping=Mapping,
+                   picker_option=lambda label, value: (label, value),
+                   first_choice_hud=Mapping({'Old HUD': 'old', 'New HUD': 'new'}),
                    all_ui_styles=Items(['old', 'new', 'third']), HUDdatums=Mapping(new=N(icon='new-icon')))
-        fn = project(text or source('code/modules/client/ui_style.dm'), '/client/verb/change_ui(', env)
-        fn(m)
+        setter = project(setter_source or source('code/modules/client/first_choices.dm'),
+                         '/client/proc/set_ui_style(', env, 'self, style', fields)
+        m.set_ui_style = lambda style: setter(m, style)
+        project(source('code/modules/client/ui_style.dm'), '/client/verb/change_ui(', env, fields=fields)(m)
         return m
 
     def test_cancel_and_same_style_have_no_refresh_or_preferences_write(self):
@@ -478,10 +492,53 @@ class StyleChoice(unittest.TestCase):
         self.assertEqual((m.saved, m.refreshed, m.prefs.UI_style, m.prefs.UI_file), (1, 1, 'new', 'new-icon'))
 
     def test_same_style_guard_omission_is_detected(self):
-        text = source('code/modules/client/ui_style.dm').replace(' || UI_style_new == prefs.UI_style', '')
+        text = source('code/modules/client/first_choices.dm').replace(' || style == prefs.UI_style', '')
         m = self.choose('old', text)
         with self.assertRaises(AssertionError):
             self.assertEqual(m.refreshed, 0)
+
+    def test_stale_style_answer_does_not_overwrite_settings(self):
+        m = self.choose('new', before_answer=lambda client: setattr(client.prefs, 'UI_style', 'third'))
+        self.assertEqual((m.saved, m.refreshed, m.prefs.UI_style), (0, 0, 'third'))
+
+    def test_style_answer_after_control_transfer_does_not_save(self):
+        m = self.choose('new', before_answer=lambda client: setattr(client.mob, 'client', None))
+        self.assertEqual((m.saved, m.refreshed, m.prefs.UI_style), (0, 0, 'old'))
+
+
+class CursorChoice(unittest.TestCase):
+    def choose(self, choice, before_answer=None):
+        green = 'icons/effects/green_cursors.dmi'
+        m = N(prefs=N(cursor=green), mouse_pointer_icon=green, saved=0)
+        m.mob = N(client=m)
+        m.prefs.setup_cursors = lambda: Mapping({'Default': None, 'Green Crosshair': green})
+        m.prefs.save_preferences = lambda: setattr(m, 'saved', m.saved + 1)
+
+        def choose_cursor(user, message, title, rows, default):
+            self.assertEqual(rows, ['Default', 'Green Crosshair', 'Alternative White Crosshair'])
+            self.assertEqual(default, 'Green Crosshair')
+            if before_answer:
+                before_answer(m)
+            return choice
+
+        env = dict(usr=m.mob, pick_option=choose_cursor, list=lambda *values: Items(values),
+                   picker_option=lambda label: label, initial=lambda value: 'initial-pointer')
+        env['first_choice_current'] = project(source('code/modules/client/first_choices.dm'),
+                                              '/proc/first_choice_current(', env, 'choices, current')
+        fields = FIELDS + ('mob', 'mouse_pointer_icon')
+        project(source('code/modules/client/ui_style.dm'), '/client/verb/change_cursor(', env, fields=fields)(m)
+        return m
+
+    def test_default_and_alternative_update_live_and_saved_cursor(self):
+        for choice, icon in (('Default', 'initial-pointer'), ('Alternative White Crosshair', 'icons/misc/pointer.dmi')):
+            m = self.choose(choice)
+            self.assertEqual((m.saved, m.mouse_pointer_icon, m.prefs.cursor), (1, icon, icon))
+
+    def test_cancel_and_stale_answer_do_not_save(self):
+        m = self.choose(None)
+        self.assertEqual((m.saved, m.mouse_pointer_icon), (0, m.prefs.cursor))
+        m = self.choose('Default', before_answer=lambda client: setattr(client.prefs, 'cursor', 'newer choice'))
+        self.assertEqual((m.saved, m.prefs.cursor), (0, 'newer choice'))
 
 
 if __name__ == '__main__':

@@ -31,6 +31,12 @@ class FlyingDroneDestructionTest(unittest.TestCase):
         ex_act = block("/obj/structure/drone/ex_act(severity)")
         self.assertIn("if (crash && !QDELETED(src))", ex_act)
 
+    def test_wreck_disconnects_even_an_inactive_controller(self):
+        destroy = block("/obj/structure/drone/Destroy()")
+        self.assertIn("connected_controller.cut_connection()", destroy)
+        disconnect = block("/obj/item/drone_controller/proc/cut_connection()")
+        self.assertRegex(disconnect, r"(?m)^\tconnected_drone = null$")
+
 
 if __name__ == "__main__":
     unittest.main()
