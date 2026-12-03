@@ -408,6 +408,12 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			return inline_reference(description, "ordinary campfire", "/obj/structure/oven/fireplace")
 		if ("/obj/item/weapon/clay/claybowl", "/obj/item/weapon/paper/clay_tablet", "/obj/structure/furnace/kiln")
 			return inline_reference(description, "wood stove", "/obj/structure/oven/woodstove")
+		if ("/obj/item/weapon/plough/digging_stick")
+			return inline_reference(description, "storage pit", "/obj/structure/storage_container/storage_pit")
+		if ("/obj/item/weapon/material/part/shovel")
+			return inline_reference(description, "wood handle", "/obj/item/weapon/material/handle")
+		if ("/obj/item/weapon/material/shovel")
+			return inline_reference(description, "dirt pile", "/obj/item/weapon/barrier")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
