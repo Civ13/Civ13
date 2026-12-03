@@ -14307,8 +14307,8 @@
     {
       "name": "Cut grass fibres",
       "file": "code/game/turfs/floor_attackby.dm",
-      "line": 13,
-      "source_commit": "d3b3ab657d6bd34e50ca61d1084b44ca077300e1",
+      "line": 15,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
       "inputs": [
         "/turf/floor/grass"
       ],
@@ -14316,13 +14316,18 @@
         "/obj/item/stack/grass_cuttings"
       ],
       "tools": [
-        "/obj/item/weapon/flint",
+        "sharpened flint",
         "/obj/item/weapon/material/kitchen/utensil/knife"
       ],
       "steps": [
-        "Sharpen flint against a rock, or take any sharp knife, then use it on grass. Remain adjacent with the tool while cutting. Collect two portions of grass cuttings."
+        "Use sharpened flint or a sharp kitchen knife on grass within reach.",
+        "Keep the tool with you and stay within reach until two grass cuttings drop at your feet."
       ],
-      "conditions": "Hold sharpened flint or a sharp knife and cut the grass you stand on. The grass is used up.",
+      "step_reference": {
+        "label": "sharpened flint",
+        "id": "/obj/item/weapon/flint/sharpened"
+      },
+      "conditions": "The grass must be free of snow cover and is used up when cutting finishes.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -14431,7 +14436,7 @@
       "name": "Gather and sharpen flint",
       "file": "code/game/objects/structures/rocks.dm",
       "line": 24,
-      "source_commit": "d3b3ab657d6bd34e50ca61d1084b44ca077300e1",
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
       "inputs": [
         "/obj/structure/wild/rock"
       ],
@@ -14440,13 +14445,61 @@
       ],
       "tools": [],
       "steps": [
-        "Use Grab intent on a rock and complete the search to collect flint.",
-        "Use the flint against a rock until sharpening succeeds."
+        "With an empty active hand and Grab intent, click a rock and finish searching to collect flint.",
+        "For a cutting edge, follow one of the routes to sharpened flint."
       ],
-      "conditions": "Rock must have flint stock; gathering depletes stock, which regenerates. Sharpening has a random success chance.",
+      "step_reference": {
+        "label": "sharpened flint",
+        "id": "/obj/item/weapon/flint/sharpened"
+      },
+      "conditions": "The rock must still have flint stock. Stock replenishes over time.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
+    },
+    {
+      "name": "Knap a sharp flake",
+      "file": "code/modules/1713/flint_mining.dm",
+      "line": 105,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/flint"
+      ],
+      "outputs": [
+        "/obj/item/weapon/flint/sharpened"
+      ],
+      "steps": [
+        "Use a held stone or a second unsharpened piece on flint in your other hand or on the ground next to you.",
+        "Choose Sharp flake and keep the striker in your active hand until knapping finishes."
+      ],
+      "step_reference": {
+        "label": "flint",
+        "id": "/obj/item/weapon/flint"
+      },
+      "conditions": "The target must be unsharpened. Failure breaks it into a shard."
+    },
+    {
+      "name": "Chip flint against a rock",
+      "file": "code/game/objects/structures/rocks.dm",
+      "line": 36,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/flint",
+        "/obj/structure/wild/rock"
+      ],
+      "outputs": [
+        "/obj/item/weapon/flint/sharpened"
+      ],
+      "steps": [
+        "Once you know Stone Arms, use a piece of flint on a rock. Repeat until a strike exposes a sharp edge."
+      ],
+      "step_reference": {
+        "label": "flint",
+        "id": "/obj/item/weapon/flint"
+      },
+      "conditions": "Each strike has a 20% chance to sharpen the same piece."
     },
     {
       "name": "Forage crop seeds",
