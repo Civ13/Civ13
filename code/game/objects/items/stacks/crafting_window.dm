@@ -261,7 +261,7 @@ var/global/list/crafting_purpose_cache = list()
 	return TRUE
 
 /datum/crafting_window/ui_actions(ui_key)
-	return list("make", "makeable_only", "images", "image_retry", "atlas", "pin", "source", "detail", "process_atlas", "tech_tree")
+	return list("make", "makeable_only", "images", "image_retry", "atlas", "atlas_reference", "pin", "source", "detail", "process_atlas", "tech_tree")
 
 /datum/crafting_window/ui_action_fields(ui_key, action)
 	if (action == "make")
@@ -587,6 +587,7 @@ var/global/list/crafting_purpose_cache = list()
 		else
 			tools = "Sharpened flint or a sharp knife harder than the plank equipped or at your feet."
 	var/atom/prototype = R.result_type
+	var/description = ispath(R.result_type, /atom) ? "[initial(prototype.desc)]" : ""
 	var/built = ispath(R.result_type, /obj/structure) || ispath(R.result_type, /obj/covers) || ispath(R.result_type, /turf)
 	return list(
 		"id" = crafting_window_row_id(R, sublist, index),
@@ -599,7 +600,8 @@ var/global/list/crafting_purpose_cache = list()
 		"state" = row_state,
 		"why" = html_encode(why),
 		"tools" = html_encode(tools),
-		"desc" = html_encode(ispath(R.result_type, /atom) ? "[initial(prototype.desc)]" : ""),
+		"desc" = html_encode(description),
+		"desc_reference" = crafting_atlas_reference?.description_reference(result, description),
 		"built" = built ? 1 : 0,
 		"one_per_turf" = R.one_per_turf ? 1 : 0,
 		"on_floor" = R.on_floor ? 1 : 0,
@@ -684,6 +686,15 @@ var/global/list/crafting_purpose_cache = list()
 		var/datum/stack_recipe/shown = find_recipe(href_list["atlas"])
 		if (shown && crafting_atlas_reference && crafting_atlas_reference.resource_exists("[shown.result_type]"))
 			crafting_atlas_reference.show(H, "[shown.result_type]", 1, "[shown.result_type]")
+		return FALSE
+	if (href_list["atlas_reference"])
+		var/datum/stack_recipe/shown = find_recipe(href_list["atlas_reference"])
+		if (shown && crafting_atlas_reference && ispath(shown.result_type, /atom))
+			var/atom/prototype = shown.result_type
+			var/list/link = crafting_atlas_reference.description_reference("[shown.result_type]", initial(prototype.desc))
+			var/target = link?["id"]
+			if (target)
+				crafting_atlas_reference.show(H, target, 1, target)
 		return FALSE
 	if (href_list["tech_tree"])
 		// Only the node a recipe of this material still needs: never a client-chosen node.

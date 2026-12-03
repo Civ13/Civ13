@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NoticeBox } from 'tgui-core/components';
 import type { Data, ScreenProps } from '../types';
+import { AtlasReferenceText } from './AtlasReferenceText';
 import { list, str } from './common';
 import { Pill } from './kit';
 
 type Navigation = { route: 'open' | 'page' | 'resource' | 'reset'; query?: string; era?: string; processor?: string; recipe?: string; page?: number; resource?: string; scope?: string };
+type Visit = { destination: string; from: Navigation };
 // The server accepts one atlas request per second per reader and drops the rest.
 // Send at once when possible; otherwise deliver only the latest click when the window reopens.
 const REQUEST_GAP = 1100;
@@ -98,7 +100,9 @@ function RecipeRow({ ui, row, selected, onPick }: { ui: ScreenProps; row: Data; 
     </button>
   </li>;
 }
-function Recipe({ ui, recipe, choose, lead }: { ui: ScreenProps; recipe: Data; choose: (id: string) => void; lead?: string }) {
+function Recipe({ ui, recipe, choose, follow, lead, described }: {
+  ui: ScreenProps; recipe: Data; choose: (id: string) => void; follow: (id: string) => void; lead?: string; described?: string;
+}) {
   const variants = list(recipe.variants);
   const familyVariants = list(recipe.family_variants);
   const research = list(recipe.research);
@@ -115,6 +119,8 @@ function Recipe({ ui, recipe, choose, lead }: { ui: ScreenProps; recipe: Data; c
   return <article className="atlas-card" aria-label="Recipe">
     {!!lead && <p className="atlas-eyebrow">{lead}</p>}
     <h2 style={recipe.manual_hint ? { color: '#aaa' } : undefined}>{str(recipe.name)}</h2>
+    {!!recipe.desc && product?.id !== described && <p className="atlas-desc"><AtlasReferenceText
+      text={recipe.desc} reference={recipe.desc_reference} interactive={ui.interactive} follow={follow} /></p>}
     <p className="atlas-chips">
       <Pill className="atlas-chip">{eraName(recipe.era_label) || 'Era varies'}</Pill>
       {recipe.station_id ? <button type="button" className="kit-pill atlas-chip atlas-chip-link" disabled={!ui.interactive} onClick={() => navigate(ui, { route: 'resource', resource: String(recipe.station_id) })}>{optional ? 'Also at: ' : 'Made at: '}{str(recipe.station)}</button>
@@ -177,7 +183,7 @@ function AdminGuidance({ guidance }: { guidance: Data }) {
     <details className="atlas-technical"><summary>Catalog details</summary><p>{str(guidance.id)}</p></details>
   </article>;
 }
-function Guidance({ ui, guidance }: { ui: ScreenProps; guidance: Data }) {
+function Guidance({ ui, guidance, follow }: { ui: ScreenProps; guidance: Data; follow: (id: string) => void }) {
   if (guidance.admin_only) return <AdminGuidance guidance={guidance} />;
   const routes = list(guidance.routes), stats = list(guidance.stats), made = Number(guidance.made_by_count) || 0, inside = list(guidance.found_in);
   const world = worldNotes[str(guidance.kind)];
@@ -188,7 +194,8 @@ function Guidance({ ui, guidance }: { ui: ScreenProps; guidance: Data }) {
       {!!guidance.entity && <Pill className="atlas-chip">Reference</Pill>}
       {Number(guidance.used_in_count) > 0 && <Pill className="atlas-chip">Used in {str(guidance.used_in_count)} {Number(guidance.used_in_count) === 1 ? 'recipe' : 'recipes'}</Pill>}
       {Number(guidance.made_here_count) > 0 && <Pill className="atlas-chip">Workstation</Pill>}</p>}
-    {!!guidance.desc && <p className="atlas-desc">{str(guidance.desc)}</p>}
+    {!!guidance.desc && <p className="atlas-desc"><AtlasReferenceText text={guidance.desc} reference={guidance.desc_reference}
+      interactive={ui.interactive} follow={follow} /></p>}
     {stats.length > 0 && <dl className="atlas-stats">{stats.map((stat, i) => <div key={i}><dt>{str(stat.label)}</dt><dd>{str(stat.value)}</dd></div>)}</dl>}
     <h3 className="atlas-section">{str(guidance.heading)} {str(guidance.name)}</h3>
     {!routes.length && <p>{made > 0 ? 'Crafted. ' + (made === 1 ? 'Its recipe is shown below.' : 'The first of its ' + made + ' recipes is shown below, and the rest are listed under Made by.')
@@ -199,13 +206,15 @@ function Guidance({ ui, guidance }: { ui: ScreenProps; guidance: Data }) {
       : <Pill key={i} className="atlas-chip">{str(entry.name)}</Pill>)}</div>}
     {routes.map((route, i) => {
       const steps = list(route.steps), said = steps.map(step => str(step)).join(' ');
+      const references = list(route.step_references);
       // Some routes repeat their steps as the condition; say it once.
       const details = list(route.details).filter(detail => !(steps.length && (detail.label === 'steps' || str(detail.value) === said)));
       const plain = details.filter(detail => ['steps', 'tools', 'conditions'].includes(String(detail.label)));
       const fine = details.filter(detail => !plain.includes(detail));
       return <section key={i} className="atlas-route">
         <h3>{str(route.name)}</h3>
-        {steps.length > 0 && <ol>{steps.map((step, j) => <li key={j}>{str(step)}</li>)}</ol>}
+        {steps.length > 0 && <ol>{steps.map((step, j) => <li key={j}><AtlasReferenceText text={step}
+          reference={references[j]} interactive={ui.interactive} follow={follow} /></li>)}</ol>}
         {plain.map((detail, j) => <p key={j}><strong>{routeLabels[String(detail.label)] ?? str(detail.label)}:</strong> {str(detail.value)}</p>)}
         {['Needs', 'Can provide (conditional)'].map(heading => {
           const related = list(route.related).filter(entry => entry.heading === heading);
@@ -230,6 +239,8 @@ export function CraftingAtlas(ui: ScreenProps) {
   const [era, setEra] = useState(String(data.era ?? ''));
   const [processor, setProcessor] = useState(String(data.processor ?? ''));
   const [allResources, setAllResources] = useState(false);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const backButton = useRef<HTMLButtonElement>(null);
   const resetDraft = () => { setQuery(str(data.query)); setEra(String(data.era ?? '')); setProcessor(String(data.processor ?? '')); setAllResources(false); };
   useEffect(resetDraft, [data]);
   useEffect(() => () => resetAtlasRequests(), []);
@@ -237,9 +248,36 @@ export function CraftingAtlas(ui: ScreenProps) {
   const families = Number(data.family_count ?? data.recipe_count), hidden = Number(data.hidden_count ?? 0);
   const open = (next: Partial<Navigation> = {}) => navigate(ui, { route: 'open', query, era, processor, ...next });
   const selectedId = data.detail ? String(data.detail.id) : '';
-  const chooseVariant = (id: string) => navigate(ui, !graph ? { route: 'page', query: str(data.query), page: Number(data.page), recipe: id }
+  const currentRoute = (id: string): Navigation => !graph ? { route: 'page', query: str(data.query), page: Number(data.page), recipe: id }
     : guidance ? { route: 'resource', resource: String(guidance.id), recipe: id }
-      : { route: 'open', query: str(data.query), era: String(data.era ?? ''), processor: String(data.processor ?? ''), recipe: id });
+      : { route: 'open', query: str(data.query), era: String(data.era ?? ''), processor: String(data.processor ?? ''), recipe: id };
+  const chooseVariant = (id: string) => navigate(ui, currentRoute(id));
+  const route = currentRoute(selectedId);
+  const shownRoute = route.route === 'page' ? route : { ...route, scope };
+  const shownRouteKey = JSON.stringify(shownRoute);
+  const shownResource = guidance?.id;
+  const previous = visits[visits.length - 1];
+  const canGoBack = !!previous && guidance?.id === previous.destination;
+  useEffect(() => {
+    if (canGoBack) backButton.current?.focus();
+  }, [canGoBack]);
+  useEffect(() => {
+    setVisits(trail => {
+      const visit = trail[trail.length - 1];
+      if (!visit || visit.destination === shownResource || JSON.stringify(visit.from) === shownRouteKey) return trail;
+      return [];
+    });
+  }, [shownResource, shownRouteKey]);
+  const follow = (destination: string) => {
+    if (guidance?.id === destination) return;
+    setVisits(trail => [...(canGoBack ? trail.slice(-7) : []), { destination, from: shownRoute }]);
+    navigate(ui, { route: 'resource', resource: destination });
+  };
+  const goBack = () => {
+    if (!previous || !canGoBack) return;
+    setVisits(trail => trail.slice(0, -1));
+    navigate(ui, previous.from);
+  };
   const counts = !graph ? str(data.recipe_count) + ' matching recipes. Page ' + str(data.page) + '.'
     : guidance ? str(guidance.made_by_count ?? 0) + (Number(guidance.made_by_count) === 1 ? ' recipe makes this, ' : ' recipes make this, ') + str(guidance.used_in_count ?? 0) + (Number(guidance.used_in_count) === 1 ? ' uses it' : ' use it') + (Number(guidance.made_here_count) > 0 ? ', ' + str(guidance.made_here_count) + ' made here.' : '.')
       : str(families) + (families === 1 ? ' recipe' : ' recipes') + (Number(data.recipe_count) > families ? ' (' + str(data.recipe_count) + ' with variants)' : '') + ', ' + str(data.resource_count) + (Number(data.resource_count) === 1 ? ' resource.' : ' resources.');
@@ -268,6 +306,7 @@ export function CraftingAtlas(ui: ScreenProps) {
         onChange={event => guidance ? navigate(ui, { route: 'resource', resource: String(guidance.id), scope: event.target.checked ? 'all' : '' }) : open({ scope: event.target.checked ? 'all' : '' })} />
         Include other maps{hidden > 0 ? ' (' + hidden + ' hidden)' : ''}</label>}
       <span className="atlas-links">
+        {canGoBack && <button ref={backButton} type="button" className="atlas-link" disabled={!ui.interactive} onClick={goBack}>Back</button>}
         <button type="button" className="atlas-link" disabled={!ui.interactive} onClick={() => navigate(ui, { route: 'page', page: 1 })}>{graph ? 'Paginated list' : 'All recipes'}</button>
         {!graph && !!data.previous && <button type="button" className="atlas-link" disabled={!ui.interactive} onClick={() => navigate(ui, { route: 'page', page: Number(data.page) - 1, query: str(data.query) })}>Previous</button>}
         {!graph && !!data.next && <button type="button" className="atlas-link" disabled={!ui.interactive} onClick={() => navigate(ui, { route: 'page', page: Number(data.page) + 1, query: str(data.query) })}>Next</button>}
@@ -301,11 +340,13 @@ export function CraftingAtlas(ui: ScreenProps) {
         </>}
       </nav>
       <div className="atlas-detail">
-        {guidance && <Guidance ui={ui} guidance={guidance} />}
-        {data.detail && <Recipe ui={ui} recipe={data.detail} choose={chooseVariant} lead={guidance ? 'Recipe' : undefined} />}
+        {guidance && <Guidance ui={ui} guidance={guidance} follow={follow} />}
+        {data.detail && <Recipe ui={ui} recipe={data.detail} choose={chooseVariant} follow={follow}
+          lead={guidance ? 'Recipe' : undefined} described={guidance?.id} />}
         {!data.detail && !guidance && <NoticeBox>{Number(data.resource_count) > 0 ? 'No matching recipes. Select a Resource result to view acquisition routes and related recipes.' : hidden > 0 ? 'No matching recipes on this map. Tick "Include other maps" to see ' + hidden + ' from other maps.' : 'No matching recipes or resources. Clear filters or search for an ingredient.'}</NoticeBox>}
         <p className="atlas-footnote">The atlas is a reference. Skills, tools, your map and faction still decide what you can craft.</p>
       </div>
-    </div> : <div className="atlas-detail">{guidance && <Guidance ui={ui} guidance={guidance} />}{list(data.entries).map((recipe, i) => <Recipe key={i} ui={ui} recipe={recipe} choose={chooseVariant} />)}</div>}
+    </div> : <div className="atlas-detail">{guidance && <Guidance ui={ui} guidance={guidance} follow={follow} />}{list(data.entries).map((recipe, i) =>
+      <Recipe key={i} ui={ui} recipe={recipe} choose={chooseVariant} follow={follow} described={guidance?.id} />)}</div>}
   </div>;
 }

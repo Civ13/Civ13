@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Data, ScreenProps } from '../types';
+import { AtlasReferenceText } from './AtlasReferenceText';
 import { list, str } from './common';
 
 // The Crafting window for a held material. The server decides what a row's
@@ -158,7 +159,8 @@ function Card({ ui, row, working }: { ui: ScreenProps; row: Row; working: Data |
       <div className="craft-pic"><Sprite image={row.image} large /></div>
       <div>
         <h2>{str(row.name)}</h2>
-        {row.desc ? <p className="craft-desc">{str(row.desc)}</p> : null}
+        {row.desc ? <p className="craft-desc"><AtlasReferenceText text={row.desc} reference={row.desc_reference}
+          interactive={ui.interactive} follow={() => ui.act('atlas_reference', { value: row.id })} /></p> : null}
         <p className="craft-meta">{row.built ? 'Structure' : 'Item'} · takes {seconds(row.time)} · makes {str(row.makes)}</p>
       </div>
     </div>
