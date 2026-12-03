@@ -33,7 +33,7 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 ## Stone Age (5000 B.C.)
 
-- **What changes:** This is the starting age. Flint tools, campfires and basic shelters get you through the first days. Founding a faction gives its founder the Stone Age master book, holding every Stone Age chapter, and a writing slate; members still have to study the chapters to learn them.
+- **What changes:** This is the starting age. Flint tools, campfires and basic shelters get you through the first days. Founding a faction gives its founder a blank book and a writing slate. Research your first chapters at a bench, then study them to learn them.
 - **Focus:** Get food, water and shelter sorted, then study **Basic Toolmaking** and set up a research bench. Start with [Your First Day](Guide_to_Your_First_Day.md).
 - **Prepare for 313 B.C.:** Research **Bronze Working** and keep clay for the unfired axehead mold that completes it. Locate copper and tin so you can cast bronze once the age opens. **Stone Masonry**, **Cooperage & Containers** and **Resource Processing** are worth starting now too.
 
