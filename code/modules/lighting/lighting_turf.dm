@@ -88,6 +88,7 @@
 // Causes any affecting light sources to be queued for a visibility update, for example a door got opened.
 /// Tells every light affecting this turf to recompute.
 /turf/proc/reconsider_lights()
+	sun_wall_geometry_changed(src)
 	for (var/A in affecting_lights)
 		if (!A)
 			continue
@@ -215,6 +216,8 @@
 	if (Obj && Obj.opacity)
 		has_opaque_atom = TRUE // Make sure to do this before reconsider_lights(), in case we're on instant updates. Guaranteed to be on in this case.
 		reconsider_lights()
+	else if (istype(Obj, /obj/roof))
+		sun_wall_geometry_changed(src)
 
 /turf/Exited(var/atom/movable/Obj, var/atom/newloc)
 	. = ..()
@@ -222,6 +225,8 @@
 	if (Obj && Obj.opacity)
 		recalc_atom_opacity() // Make sure to do this before reconsider_lights(), in case we're on instant updates.
 		reconsider_lights()
+	else if (istype(Obj, /obj/roof))
+		sun_wall_geometry_changed(src)
 
 /turf/change_area(var/area/old_area, var/area/new_area)
 	// Earlier area notifications may have superseded an unapplied transition.
@@ -235,6 +240,7 @@
 		lighting_clear_overlay()
 
 	sync_fullbright_coverage()
+	sun_wall_geometry_changed(src)
 
 /// Returns this turf's lighting corners, or null if an opaque atom blocks light.
 /turf/proc/get_corners(var/dir)
