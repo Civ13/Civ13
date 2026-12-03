@@ -22,5 +22,5 @@
 #define KIDNEY_PROTEIN_LOAD 0.2 // water and bladder for each point of protein not needed (a roast steak on a full store: about 60)
 #define KIDNEY_SALT_LOAD 2 // water and bladder for each unit of salt
 
-#define STOMACH_DIGEST_RATE (600 / 7200) // stomach points emptied per second awake: a full stomach in about 2 hours
-#define STOMACH_ASLEEP_SHARE 0.25 // a sleeping stomach empties four times more slowly
+#define STOMACH_DIGEST_RATE (600 / 1200) // stomach points emptied per second awake: a full stomach in about 20 minutes
+#define STOMACH_ASLEEP_SHARE (1 / 24) // preserve the old sleep rate: 600 points per 8 hours
