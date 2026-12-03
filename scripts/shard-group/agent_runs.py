@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -83,15 +84,17 @@ def classify(processes):
 
 
 def tail(path, lines=TAIL_LINES):
+    """Read the tail and its timestamp from the same open file."""
     try:
         with open(path, 'rb') as handle:
             handle.seek(0, os.SEEK_END)
             size = handle.tell()
             handle.seek(max(0, size - 64 * 1024))
             text = handle.read().decode('utf-8', errors='replace')
+            modified = os.fstat(handle.fileno()).st_mtime
     except OSError:
-        return []
-    return text.splitlines()[-lines:]
+        return [], None
+    return text.splitlines()[-lines:], modified
 
 
 def run_log(log_dir, character):
@@ -99,11 +102,18 @@ def run_log(log_dir, character):
     if not log_dir or not character:
         return None
     key = re.sub(r'[^A-Za-z0-9]+', '', character)
+    newest, modified = None, None
     try:
-        found = [p for p in Path(log_dir).glob('*-%s.log' % key) if p.is_file()]
+        for path in Path(log_dir).glob('*-%s.log' % key):
+            try:
+                metadata = path.stat()
+            except OSError:
+                continue
+            if stat.S_ISREG(metadata.st_mode) and (modified is None or metadata.st_mtime > modified):
+                newest, modified = path, metadata.st_mtime
     except OSError:
         return None
-    return max(found, key=lambda p: p.stat().st_mtime) if found else None
+    return newest
 
 
 def latest_needs(lines):
@@ -139,10 +149,10 @@ def status(processes=None, now=None):
             if run['ppid'] != watcher['pid']:
                 continue
             path = run_log(watcher['log_dir'], run['character'])
-            lines = tail(path) if path else []
-            age = int(now - path.stat().st_mtime) if path else None
+            lines, modified = tail(path) if path else ([], None)
+            age = int(now - modified) if modified is not None else None
             entry['runs'].append({'pid': run['pid'], 'character': run['character'], 'started': run['started'],
-                                  'log': str(path) if path else '', 'idle_s': age,
+                                  'log': str(path) if modified is not None else '', 'idle_s': age,
                                   'stalled': age is not None and age >= STALL_SECONDS,
                                   'needs': latest_needs(lines), 'tail': lines})
         out.append(entry)

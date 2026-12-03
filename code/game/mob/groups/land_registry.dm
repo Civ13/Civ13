@@ -442,26 +442,35 @@ var/global/list/land_deeds = list()
 
 /// Takes user's held coins as payment of land tax on a plot of the strongbox's faction.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_land_tax(mob/living/human/user)
+	var/datum/faction_treasury_menu/menu = new(src, user)
+	if (!menu.current() || user.civilization != faction)
+		return
 	var/obj/item/stack/money/M = user.get_active_hand()
 	if (!istype(M) || !M.is_metal_coin() || M.amount < 1)
 		to_chat(user, SPAN_NOTICE("Hold the coins you want to pay in your hand."))
 		return
+	var/coin_amount = M.amount
+	var/coin_value = M.value
 	var/list/options = list()
+	var/list/choices = list()
 	var/list/rows = map.land_plots(faction)
 	for (var/id in rows)
 		var/list/row = map.land_plot(faction, id)
 		if (row && row[8] > 0)
-			options["[row[1]] ([weighed_silver_text(land_tax_owed(row, recruitment_now()))] owed)"] = id
-	if (!options.len)
+			var/where = "[row[2]], [row[3]] to [row[4]], [row[5]]"
+			var/owed = weighed_silver_text(land_tax_owed(row, recruitment_now()))
+			choices += list(picker_option("[choices.len + 1]. [row[1]] ([owed] owed)", "", /obj/item/land_deed, list(where), null, id))
+			options[id] = row
+	if (!choices.len)
 		to_chat(user, SPAN_NOTICE("[faction] taxes no land."))
 		return
-	var/pick = WWinput(user, "Pay land tax on which plot?", "Land tax", "Cancel", options + "Cancel")
-	if (!pick || pick == "Cancel" || !(pick in options) || user.get_active_hand() != M || !user.Adjacent(src))
+	var/pick = pick_option(user, "Pay land tax on which plot?", "Land tax", choices)
+	if (!(pick in options) || !menu.current() || user.civilization != faction || QDELETED(M) || user.get_active_hand() != M || !M.is_metal_coin() || M.amount != coin_amount || M.value != coin_value)
 		return
-	var/list/row = map.land_plot(faction, options[pick])
-	if (!row || row[8] <= 0)
+	var/list/row = map.land_plot(faction, pick)
+	if (!row || row != options[pick] || row[8] <= 0)
 		return
-	var/worth = round(M.amount * M.value, 0.1)
+	var/worth = round(coin_amount * coin_value, 0.1)
 	user.drop_from_inventory(M)
 	M.forceMove(opened ? loc : src)
 	land_tax_pay(row, worth)

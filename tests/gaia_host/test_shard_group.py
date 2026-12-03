@@ -1,4 +1,5 @@
 """Offline tests for scripts/shard-group/shard_group.py with a fake machine."""
+from functools import partial
 import importlib.util
 import io
 import json
@@ -54,6 +55,40 @@ class SelectedMapTests(unittest.TestCase):
                                             cwd=cwd, capture_output=True, text=True, timeout=30)
                     self.assertEqual(expected, result.returncode, result.stderr)
                     self.assertIn('usage:', result.stdout.lower())
+
+    def test_battle_rotation_preserves_build_pair_when_dmb_replace_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            region = root / 'battle'
+            (region / 'maps').mkdir(parents=True)
+            (region / 'maps' / 'tiny.dmm').write_text('fixture')
+            (region / 'config').mkdir()
+            settings = {'root': str(root), 'region': 'battle', 'git': 'git', 'compiler': 'DreamMaker'}
+            (region / 'config' / 'shard_build.json').write_text(json.dumps(settings))
+            (region / 'region.dme').write_text(DME, newline='')
+            dmb, rsc = region / 'region.dmb', region / 'region.rsc'
+            dmb.write_bytes(b'old dmb')
+            rsc.write_bytes(b'old rsc')
+            build = root / '.rotation' / 'battle'
+            build.mkdir(parents=True)
+            (build / '.git').touch()
+            replace = os.replace
+
+            def fail_dmb_replace(source, target):
+                if target == dmb:
+                    raise OSError('fixture DMB replace failure')
+                return replace(source, target)
+
+            rotate = partial(battle_mapswap.rotate, runner=FakeMachine().run)
+            with mock.patch.object(battle_mapswap.Path, 'cwd', return_value=region), \
+                    mock.patch.object(battle_mapswap, 'rotate', rotate), \
+                    mock.patch.object(battle_mapswap, 'shard_group_module', return_value=shard_group), \
+                    mock.patch.object(os, 'replace', side_effect=fail_dmb_replace):
+                self.assertEqual(1, battle_mapswap.main(['battle_mapswap.py', 'tiny']))
+            state = battle_mapswap.read_json(region / 'data' / 'shard-host' / 'rotation.json')
+            self.assertEqual(('failed', 'fixture DMB replace failure'), (state['state'], state['error']))
+            self.assertEqual(b'old dmb', dmb.read_bytes())
+            self.assertEqual(b'old rsc', rsc.read_bytes())
 
 
 
@@ -505,6 +540,27 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(self.write_group(), self.machine)
         self.assertFalse((self.base / 'regions' / 'gaia' / 'config' / 'event-token.txt').exists())
 
+    def test_group_status_reports_each_regions_own_completed_save(self):
+        group = self.write_group()
+        stamps = {'gaia': '2026-12-02 09:15', 'deep': '2026-12-02 10:23'}
+        for index, (region, stamp) in enumerate(stamps.items()):
+            saves = self.base / 'regions' / region / 'map_saves'
+            saves.mkdir(parents=True)
+            generation = 'round-v2:' + str(index) * 32
+            (saves / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                          'saved_at': {'utc': stamp}}), encoding='utf-8')
+            (saves / 'save_complete.txt').write_text(generation, encoding='utf-8')
+
+        field = 'last_successful_save_utc'
+        live = shard_group.group_status(group, platform=self.machine)['regions']
+        cached = shard_group.group_status(group, platform=self.machine, observations={})['regions']
+        for report in (live, cached):
+            self.assertEqual(stamps, {key: report[key][field] for key in stamps})
+
+        self.group['persistent'] = False
+        unsupported = shard_group.group_status(self.write_group(), platform=self.machine)['regions']
+        self.assertTrue(all(unsupported[key][field] is None for key in stamps))
+
     def test_status_shows_characters_away_at_an_event(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
@@ -691,6 +747,27 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual(['--region-port', '1720', '--region-port', '1721', '--capture'], argv[-5:])
         self.assertEqual('1731', argv[argv.index('--control-port') + 1])
         self.assertEqual('1713', argv[argv.index('--doorman-port') + 1])
+
+    def test_supervise_retries_daily_maintenance_after_a_worker_fails_to_start(self):
+        self.group['maintenance'] = {'enabled': True, 'time': '03:00'}
+        group = self.write_group()
+        maintenance = shard_group.daily_maintenance
+        now = time.mktime((2026, 11, 23, 3, 1, 0, 0, 0, -1))
+        state_path = maintenance.folder(group) / 'state.json'
+        previous = {'day': '2026-11-22', 'scheduled': True, 'phase': 'done'}
+        maintenance.write_json(state_path, previous)
+        start = mock.Mock(side_effect=[FileNotFoundError('Python is unavailable'), 5151])
+
+        with mock.patch.object(maintenance.time, 'time', return_value=now):
+            self.assertEqual({'maintenance_error': 'Python is unavailable'}, shard_group.supervise(group, start))
+            self.assertEqual(previous, maintenance.status(shard_group, group)['last'])
+            self.assertEqual('2026-11-23 03:00', maintenance.next_run(group))
+            self.assertEqual({'maintenance': '2026-11-23'}, shard_group.supervise(group, start))
+            self.assertEqual({}, shard_group.supervise(group, start), 'a successful launch consumes the slot')
+            self.assertEqual('2026-11-24 03:00', maintenance.next_run(group))
+
+        self.assertEqual(2, start.call_count)
+        self.assertIn('--scheduled', start.call_args.args[0])
 
     def test_setup_of_one_region_tells_the_running_relay_its_port(self):
         self.group['relay_port'] = 1730
@@ -2496,6 +2573,24 @@ class StagedBuildTests(unittest.TestCase):
     def compiles(self, cwd):
         return sum(1 for argv, where in self.machine.calls if argv[-1] == 'region.dme' and where == str(cwd))
 
+    def test_stage_request_can_retry_when_its_status_write_failed(self):
+        group, host = self.built()
+        region = next(region for region in group['regions'] if region['id'] == 'gaia')
+        command = ['--config', str(self.path), 'stage', '--region', 'gaia']
+        with mock.patch.object(shard_group, 'hosts', return_value=[(region, host)]):
+            with mock.patch.object(host, 'write_json', side_effect=PermissionError('stage status file is busy')), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                self.assertEqual(1, shard_group.main(command))
+            self.assertIn('stage status file is busy', json.loads(out.getvalue())['refused']['gaia'])
+            left_markers = (host.stage_lock.exists(), host.urgent_marker().exists())
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                code = shard_group.main(command)
+            answer = json.loads(out.getvalue())
+            self.assertEqual(0, code, answer)
+        self.assertEqual((False, False), left_markers)
+        host.work('stage', answer['accepted']['gaia']['operation'])
+        self.assertEqual('ready', host.read_json(host.stage_file)['phase'])
+
     def test_a_stage_whose_worker_ended_does_not_block_the_next_build(self):
         # A stage worker killed mid-compile (or by a restart of the machine) kept "a build is
         # already being staged" for three hours, and Save, update and restart waited on it.
@@ -3774,6 +3869,47 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'only_if_empty': '1'}])
 
+    def unplayed_live_world(self, played=0):
+        self.empty_live_world()
+        query = self.machine.query
+        def unplayed(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            if port == self.LIVE and action == 'status':
+                return dict(answer, played_since_load=played, unplayed_handover=1)
+            return answer
+        self.machine.query = unplayed
+
+    def test_unplayed_world_updates_without_saving_since_the_last_player(self):
+        # Val (2026-12-02): nobody has played since the world started, so its last save
+        # is moved as it is even though a player came after that save (before the restart).
+        group, host = self.staged()
+        self.unplayed_live_world()
+        host.write_json(host.activity_file, {'last_client': 10 ** 12})
+        self.assertFalse(host.saved_since_last_client())
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
+                         [{'only_if_empty': '1', 'skip_save_if_unplayed': '1'}])
+
+    def test_played_world_still_waits_for_its_save(self):
+        group, host = self.staged()
+        self.unplayed_live_world(played=1)
+        host.write_json(host.activity_file, {'last_client': 10 ** 12})
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        state = host.read_state()
+        self.assertEqual(state['phase'], 'failed', state)
+        self.assertNotIn('handover_save', [action for _, action, _ in self.actions])
+
+    def test_world_unplayed_needs_the_advertised_guard(self):
+        unplayed = shard_group.gaia_host.world_unplayed
+        self.assertTrue(unplayed({'played_since_load': 0, 'unplayed_handover': 1}))
+        self.assertTrue(unplayed({'played_since_load': False, 'unplayed_handover': True}))
+        self.assertFalse(unplayed({'played_since_load': 1, 'unplayed_handover': 1}))
+        self.assertFalse(unplayed({'played_since_load': 0}))  # an older world: never send the new key
+        self.assertFalse(unplayed({'unplayed_handover': 1}))
+        self.assertFalse(unplayed({'played_since_load': None, 'unplayed_handover': 1}))
+        self.assertFalse(unplayed(None))
+
     def test_automatic_handover_late_save_refusal_defers(self):
         self.check_automatic_occupancy_refusal('handover_save')
 
@@ -3847,6 +3983,26 @@ class HandoverTests(unittest.TestCase):
         self.assertIn('World save failed', host.read_state()['error'])
         self.recover_current_build(host)
         self.assertTrue(self.host(group, 'gaia').failed_staged_handover())
+
+    def test_manual_update_reports_the_standby_only_after_the_handover_starts(self):
+        _, host = self.staged()
+        accepted = host.request('update-handover')
+        self.assertNotIn('standby', host.status(), 'the build has not begun its handover')
+        status = []
+        start = self.machine.start_standby
+
+        def observe_standby(build, port):
+            pid = start(build, port)
+            status.extend((host.status(), host.status(observed_world=lambda: {'ready': True})))
+            return pid
+
+        with mock.patch.object(self.machine, 'start_standby', observe_standby):
+            host.work('update-handover', accepted['operation'])
+
+        self.assertEqual('done', host.read_state()['phase'], host.read_state())
+        self.assertEqual([{'port': self.STANDBY, 'listening': True}] * 2,
+                         [report.get('standby') for report in status])
+        self.assertNotIn('standby', host.status(), 'the handover completed')
 
     def test_manual_update_handover_failure_and_retry_survive_recovery(self):
         group, host = self.staged(load_error='invalid save')
@@ -4922,6 +5078,27 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(run['needs'], 'safety 100, thirst 98')
         self.assertIn('STALLED', result['text'])
         self.assertEqual(self.agent_runs.status([], now=0)['text'].strip(), 'No AI character watcher is running on this host.')
+
+    def test_status_keeps_other_runs_when_a_log_is_renamed_during_refresh(self):
+        rotating = self.logs / 'Ada-0x3000135.log'
+        healthy = self.logs / 'Ada-0x3000136.log'
+        healthy.write_text('step 11: still playing\n')
+        second = dict(self.run, pid=201, cmd=self.run['cmd'].replace('0x3000135', '0x3000136'))
+        tail = self.agent_runs.tail
+
+        def rotate_then_read(path):
+            if path == rotating:
+                path.rename(path.with_suffix('.old'))
+            return tail(path)
+
+        with mock.patch.object(self.agent_runs, 'tail', side_effect=rotate_then_read):
+            result = self.agent_runs.status([self.watcher, self.run, second])
+
+        first, other = result['watchers'][0]['runs']
+        self.assertEqual((200, '', None, False, []),
+                         (first['pid'], first['log'], first['idle_s'], first['stalled'], first['tail']))
+        self.assertEqual((201, str(healthy), ['step 11: still playing']),
+                         (other['pid'], other['log'], other['tail']))
 
     def test_stop_run_kills_only_autopilot_runs(self):
         killed = []

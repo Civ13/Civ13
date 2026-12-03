@@ -28,6 +28,13 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
 - **Check Diet** (IC tab) lists each group as depleted, low, adequate or plenty,
   whether it is rising or falling since the last check, capacity versus available
   stamina, active effects, and which foods would help each low group.
+- **Fitness training.** Workouts, including floor exercises, lifting stones and
+  training equipment, benefit from digested nutrients. Protein between
+  *adequate* and *plenty* adds up to **20%** to existing Strength, Dexterity or
+  Stamina gains. Keeping all four groups at least *adequate* adds another **10%**.
+  Check Diet shows the current bonus. Eating alone does not raise stats, a
+  poor diet still allows ordinary training, and existing training rolls and
+  stat caps are unchanged.
 - **Examining food** shows its nutrient make-up (for example "mostly vitamins,
   some carbohydrate") and any tastes this character has already learned about
   its main flavours.
@@ -66,7 +73,9 @@ here causes damage, disease or death.
   vitamins and 20% carbohydrate, `meat` 70% protein and 30% fat, `beans` half
   protein and half carbohydrate, `mushroom` half vitamins and half protein.
 - `diet_reagent_profiles`: reagents whose identity fixes the profile (`protein`,
-  `egg`, `cornoil`, `honey`, flours, `coconutmilk`, `apricotjuice`).
+  `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`). Raw
+  animal fat contains lard and fills the fat reserve as it is digested, but
+  it still carries the normal raw-food risks.
 - `diet_neutral_descriptors`: texture and seasoning words (`jaw tension`,
   `spices`, `salt`, `vinegar`, `sourness`) are not ingredients. They are left out
   of the profile and the remaining flavours are rescaled, so jerky counts as meat

@@ -23,10 +23,21 @@ class ImportHoldTests(unittest.TestCase):
 
     def test_every_lobby_join_waits_for_the_load(self):
         lobby = read('code/game/mob/new_player/new_player.dm')
-        self.assertEqual(lobby.count('if (!ticker.players_can_join || persistence_join_held())'), 6)
+        admission = lobby.split('/mob/new_player/proc/process_lobby_join(', 1)[1].split('\n/mob/', 1)[0]
+        modes = ('tribes', 'civilizations', 'nomads', 'join_campaign', 'late_join', 'SelectedJob')
+        for mode, next_mode in zip(modes, modes[1:]):
+            start = f'\n\tif (href_list["{mode}"])'
+            end = f'\n\tif (href_list["{next_mode}"])'
+            branch = admission.split(start, 1)[1].split(end, 1)[0]
+            with self.subTest(mode=mode):
+                self.assertIn('if (!ticker.players_can_join || persistence_join_held())', branch)
         self.assertNotIn('if (!ticker.players_can_join || persistence_restart.startup_hold || persistence_restart.busy)', lobby)
         fresh = lobby.split('/mob/new_player/proc/lobby_join_admission_current()', 1)[1].split('\n/mob/', 1)[0]
         self.assertIn('!persistence_import_held()', fresh)
+        picker = read('code/game/mob/new_player/late_choices_helpers.dm').split('/mob/new_player/proc/show_latechoices_window(', 1)[1]
+        before, after = picker.split('var/selected_job = pick_option(', 1)
+        self.assertIn('!lobby_join_admission_current()', before)
+        self.assertIn('!lobby_join_admission_current()', after)
 
 
 if __name__ == '__main__':

@@ -216,3 +216,28 @@
 
 	qdel(A)
 	feeding_clear()
+
+/proc/combat_pet_prey_interruption_checks()
+	feeding_clear()
+	var/mob/living/simple_animal/pet/cat/C = new(locate(4, 4, 1))
+	var/mob/living/simple_animal/mouse/first = new(locate(6, 4, 1))
+	C.turns_since_scan = 5
+	C.Life()
+	combat_assert(C.movement_target == first && C.stop_automated_movement, "Cat did not begin hunting the visible live mouse")
+	var/mob/living/simple_animal/mouse/second = new(locate(4, 6, 1))
+	C.turns_since_scan = 5
+	C.Life()
+	combat_assert(C.movement_target == first, "Cat did not keep pursuing the first mouse while it was alive")
+
+	first.splat()
+	combat_assert(first.stat == DEAD && first.loc == locate(6, 4, 1), "First mouse did not leave a visible corpse")
+	C.turns_since_scan = 5
+	C.Life()
+	combat_assert(C.movement_target == second && C.stop_automated_movement, "Cat kept pursuing the dead mouse instead of switching to live prey")
+
+	second.splat()
+	C.turns_since_scan = 5
+	C.Life()
+	combat_assert(!C.movement_target && !C.stop_automated_movement, "Cat did not resume ordinary movement after its last prey died")
+	walk(C, 0)
+	feeding_clear()

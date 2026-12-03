@@ -17,6 +17,10 @@
 	return
 /obj/structure/farming/plant/potato/cg_probe/New()
 	return
+/mob/living/human/cg_probe/New()
+	return
+/mob/living/human/cg_probe/update_icons()
+	return
 
 var/cg_failures = 0
 var/cg_runtime_error = FALSE
@@ -36,6 +40,7 @@ var/cg_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/cg_probe
 		cg_stack_checks()
+		cg_seed_collector_checks()
 		cg_harvest_checks()
 		cg_selection_checks()
 		cg_trait_checks()
@@ -122,6 +127,35 @@ var/cg_runtime_error = FALSE
 	var/obj/structure/farming/plant/grown = sown.spawn_plant(T)
 	cg_check(istype(grown) && grown.strain_name == "Sown" && grown.gene_hardiness == 1, "spawn_plant gives the crop the seed's strain")
 	cg_clear(T)
+
+/proc/cg_seed_collector_checks()
+	var/turf/site = locate(14, 7, 1)
+	var/mob/living/human/cg_probe/operator = new(site)
+	var/obj/item/weapon/storage/seed_collector/collector = new(site)
+	cg_check(operator.put_in_active_hand(collector), "the farmer holds the seed collector")
+	var/obj/item/stack/farming/seeds/potato/plain = new(collector, 10, FALSE)
+	var/obj/item/stack/farming/seeds/potato/named = new(site, 3, FALSE)
+	named.strain_name = "Selected potato"
+	named.gene_yield = 2
+	named.update_strain_name()
+	var/obj/item/stack/farming/seeds/potato/matching = new(site, 4, FALSE)
+
+	usr = operator
+	collector.attack_self(operator)
+	usr = null
+	cg_check(!QDELETED(named) && named.loc == collector && named.amount == 3 && named.gene_yield == 2, "the seed collector keeps a distinct strain in its own stack")
+	cg_check(plain.amount == 14 && QDELETED(matching), "the seed collector still combines compatible seeds")
+
+	collector.storage_slots = collector.contents.len
+	var/obj/item/stack/farming/seeds/potato/other = new(site, 2, FALSE)
+	other.strain_name = "Late potato"
+	other.gene_hardiness = 2
+	other.update_strain_name()
+	usr = operator
+	collector.attack_self(operator)
+	usr = null
+	cg_check(!QDELETED(other) && other.loc == site && other.amount == 2 && other.gene_hardiness == 2, "a full seed collector leaves an incompatible strain on the floor")
+	cg_clear(site)
 
 /proc/cg_selection_checks()
 	var/turf/T = locate(6, 2, 1)

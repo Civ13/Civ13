@@ -55,3 +55,11 @@
 
 /mob/agent_proxy/craft_cargo()
 	return FALSE
+
+
+// Wild marine animals stay with the water when a deck moves over them.
+/mob/living/simple_animal/sea_surface/craft_cargo()
+	return FALSE
+
+/mob/living/simple_animal/sea/craft_cargo()
+	return FALSE

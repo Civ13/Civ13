@@ -145,6 +145,46 @@
 	if (!D.count_parts("L"))
 		R.note("It has a turret but no loader's seat; tanks usually seat a loader beside the gunner.", at, "L")
 
+// What a plane carries under its wings and inside its airframe.
+/datum/design_check/vehicle_sheet/stores
+	order = 75
+
+/datum/design_check/vehicle_sheet/stores/sheet_check(datum/vehicle_draught/D, datum/design_report/R)
+	var/list/at = D.store_cells()
+	if (!at.len)
+		return
+	if (!D.plane())
+		var/list/first = D.cells[at[1]]
+		R.error("Only a plane carries [at.len == 1 ? "\a [D.part_name(first[3])]" : "aircraft stores and fittings"]: take [at.len == 1 ? "it" : "them"] off, or draw it on airframe controls.", at, first[3])
+		return
+	var/list/off_wing = list()
+	var/list/hung = list()
+	for (var/key in at)
+		var/list/C = D.cells[key]
+		var/list/P = vehicle_draught_parts[C[3]]
+		if (!P["hung"])
+			continue
+		hung += key
+		var/list/xy = splittext(key, ",")
+		if (!D.wing_cell(text2num(xy[1]), text2num(xy[2])))
+			off_wing += key
+	if (off_wing.len)
+		var/list/first = D.cells[off_wing[1]]
+		R.error("[off_wing.len == 1 ? "\A [D.part_name(first[3])] is" : "[off_wing.len] stores are"] not under a wing: a store hangs only under a wing section, in the second row from the front beside the fuselage.", off_wing, first[3])
+	else if (hung.len)
+		var/list/first = D.cells[hung[1]]
+		R.note("The works hangs [hung.len == 1 ? "its store" : "its [hung.len] stores"] under the wings as the plane is built. A rocket pod leaves empty: fill it with nitroglycerin. A hopper wants pesticide or fertilizer. The pilot uses both from the control column in low flight.", hung, first[3])
+	var/list/flares = D.part_cells("F")
+	if (flares.len > 1)
+		R.warning("It has [flares.len] flare dispensers; a plane uses only one.", flares, "F")
+	var/list/seats = D.part_cells("J")
+	if (seats.len && !D.count_parts("D"))
+		R.warning("It has an ejection seat and no pilot's seat for it to go under.", seats, "J")
+	else if (seats.len > 1)
+		R.warning("It has [seats.len] ejection seats; only the pilot's section takes one.", seats, "J")
+	else if (seats.len)
+		R.note("The ejection seat is fitted under the pilot's seat, wherever it is drawn.", seats, "J")
+
 /datum/design_check/vehicle_sheet/cargo
 	order = 80
 
@@ -183,6 +223,10 @@
 		"L" = list("what" = "A loader's seat.", "use" = "Seats the crewman who loads a tank's cannon, so the gunner can keep firing.", "how" = "Craft it from 6 steel and stand it near the turret."),
 		"C" = list("what" = "A commander's seat.", "use" = "Seats the commander, who keeps the vehicle's papers, or a passenger.", "how" = "Craft it from 10 steel and stand it on its frame."),
 		"U" = list("what" = "A tank turret carrying a tank cannon, with its gunner's seat.", "use" = "Turns and fires the cannon all round. The gunner sits in it.", "how" = "Craft the turret (30 steel), a tank cannon (40) and a gunner's seat (6) and stand all three on the same frame before assembling."),
+		"R" = list("what" = "An aircraft rocket pod: a pod of unguided rockets.", "use" = "In low flight the pilot fires the rockets in pairs at the ground ahead, from the control column.", "how" = "Draw it on a wing section of a plane; the works hangs it there. It leaves empty: fill it with nitroglycerin. By hand, craft it from 8 steel and use it on the wing. Needs Missiles research."),
+		"P" = list("what" = "A crop duster hopper: a steel spray hopper.", "use" = "In low flight the pilot sprays the crops behind the plane with what it holds.", "how" = "Draw it on a wing section of a plane; the works hangs it there. Fill it with pesticide or fertilizer. By hand, craft it from 10 steel and use it on the wing. Needs Crop Breeding research."),
+		"F" = list("what" = "A flare dispenser.", "use" = "Loaded with flares, it throws them out to draw a guided missile off the plane.", "how" = "Draw it on any spare section of a plane, one a plane; the works fits it inside that section. Load it with flares. By hand, craft it from 4 steel and use it on a section. Needs Missiles research."),
+		"J" = list("what" = "An ejection seat.", "use" = "Throws the pilot clear of a stricken plane.", "how" = "Draw it on any spare section of a plane; the works fits it under the pilot's seat. By hand, craft it from 12 steel and use it on the pilot's section. Needs Aviation & Rocketry research."),
 		"H" = list("what" = "A cargo hold: a steel box bolted to the bed.", "use" = "Carries twenty items, bulky ones too, and feeder arms can load it.", "how" = "Craft it from 8 steel, stand it on a frame and bolt it down with a wrench."),
 		// Engines
 		"gasoline" = list("what" = "A 4-stroke gasoline engine: 100 power per 1000 cc.", "use" = "The usual car and truck engine. Burns gasoline.", "how" = "The engine maker makes it for 50 steel per 1000 cc, from 80 to 30000 cc."),

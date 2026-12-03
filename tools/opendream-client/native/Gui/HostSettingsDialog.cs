@@ -136,6 +136,10 @@ internal sealed class HostSettingsDialog : Form {
 
     private HostSettings.Location? Current => place.SelectedIndex >= 0 ? locations[place.SelectedIndex] : null;
     private string? CurrentFile => file.SelectedItem as string;
+    // Selection-changed events run after the picker moves, while the editor still shows the previous file.
+    private (HostSettings.Location Location, string Name)? ShownTarget =>
+        shown.Place >= 0 && shown.File >= 0 && shown.File < file.Items.Count && file.Items[shown.File] is string name
+            ? (locations[shown.Place], name) : null;
     private bool Dirty => EditedText() != loaded;
     // The editor's text with the hidden token put back.
     private string EditedText() => HostSettings.RestoreSecrets(editor.Text.Replace("\r\n", "\n"), actual);
@@ -143,7 +147,7 @@ internal sealed class HostSettingsDialog : Form {
     // False when the person wants to stay on unsaved changes.
     private bool KeepChanges() {
         if (!Dirty) return true;
-        var answer = MessageBox.Show(this, "Save the changes to " + CurrentFile + " first?", "Host settings",
+        var answer = MessageBox.Show(this, "Save the changes to " + (ShownTarget?.Name ?? CurrentFile) + " first?", "Host settings",
             MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         return answer == DialogResult.No || (answer == DialogResult.Yes && Save());
     }
@@ -182,7 +186,8 @@ internal sealed class HostSettingsDialog : Form {
     }
 
     private bool Save() {
-        if (Current is not { } location || CurrentFile is not { } name) return false;
+        if (ShownTarget is not { } target) return false;
+        var (location, name) = target;
         var text = EditedText();
         try {
             HostSettings.Save(location, name, text);

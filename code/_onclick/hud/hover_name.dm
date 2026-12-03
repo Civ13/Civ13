@@ -370,12 +370,18 @@
 	process()
 
 /obj/screen/hover_name/process()
+	if (parentmob && parentmob.client)
+		parentmob.client.refresh_item_pile_images()
 	var/atom/target = hover_target?.resolve()
 	var/atom/origin = hover_origin?.resolve()
 	if (!origin || pointer_target(origin) != target || (hover_inventory && !inventory_target_current(target)) || !target_visible(target))
 		clear_target()
 		return
 	var/label = target.name
+	if (parentmob.client.item_pile_images)
+		var/image/item_pile_label/pile = parentmob.client.item_pile_images[target]
+		if (pile)
+			label = pile.name
 	if (ishuman(target))
 		var/mob/living/human/H = target
 		label = H.get_visible_name()
@@ -393,6 +399,7 @@
 
 /// Shows the name of target in the hover label unless hover text is turned off.
 /client/proc/update_hover_name(atom/target)
+	set_item_pile_pointer(target)
 	var/obj/screen/hover_name/label = hover_name_widget()
 	// OOC > Toggle Hover Text turns the panel off (the verb clears it); while
 	// off nothing is drawn or checked.
@@ -402,10 +409,13 @@
 
 /// Clears the hover name label.
 /client/proc/clear_hover_name()
+	set_item_pile_pointer(null)
 	var/obj/screen/hover_name/label = hover_name_widget()
 	label?.clear_target()
 
 /client/MouseExited(atom/object, location, control, params)
+	if (item_pile_pointer_origin && item_pile_pointer_origin.resolve() == object)
+		set_item_pile_pointer(null)
 	var/obj/screen/hover_name/label = hover_name_widget()
 	// A late exit from the previous object must not erase a newer enter.
 	if (label && label.hover_origin?.resolve() == object)

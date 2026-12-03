@@ -6,6 +6,7 @@ import { Research } from './Research';
 import { ResearchBook } from './ResearchBook';
 import { KnownLanguages } from './KnownLanguages';
 import { ShipStocks } from './ShipStocks';
+import { FarmersAlmanac } from './FarmersAlmanac';
 import { ReligionList } from './ReligionList';
 import { CrewLog } from './CrewLog';
 import { FactionList } from './FactionList';
@@ -15,6 +16,7 @@ import { CharacterNotes } from './CharacterNotes';
 import { PhotoViewer } from './PhotoViewer';
 import { BookReader } from './BookReader';
 import { PaperEditor } from './PaperEditor';
+import { Picker } from './Picker';
 import { Prompt } from './Prompt';
 import { RecruitmentStation } from './RecruitmentStation';
 import { CraftingWindow } from './CraftingWindow';
@@ -29,7 +31,7 @@ import { PeopleRemembered } from './PeopleRemembered';
 import { BodyStatus } from './BodyStatus';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
-export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl']);
+export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'farmers_almanac.tmpl']);
 export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'appearance_changer.tmpl': Appearance,
   'chem_disp.tmpl': Chemistry,
@@ -45,6 +47,7 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'warehouse_book.tmpl': Warehouse,
   'known_languages.tmpl': KnownLanguages,
   'ship_stocks.tmpl': ShipStocks,
+  'farmers_almanac.tmpl': FarmersAlmanac,
   'religion_list.tmpl': ReligionList,
   'crew_log.tmpl': CrewLog,
   'faction_list.tmpl': FactionList,
@@ -54,6 +57,7 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'photo_viewer.tmpl': PhotoViewer,
   'book_reader.tmpl': BookReader,
   'paper_editor.tmpl': PaperEditor,
+  'picker.tmpl': Picker,
   'prompt.tmpl': Prompt,
   'recruitment_station.tmpl': RecruitmentStation,
   'crafting_window.tmpl': CraftingWindow,

@@ -84,11 +84,27 @@ class CharacterSlotSourceTest(unittest.TestCase):
                      "H.character_slot_body_refusal()"):
             self.assertIn(gate, leaving)
 
+    def test_topic_render_and_actions_share_window_admission(self):
+        access = body("/datum/character_slot_window/proc/can_use_window(mob/user)")
+        self.assertIn("if(!owner || !user || user.client != owner)\n\t\treturn FALSE", access)
+        self.assertIn("return !sleep_picker_body || "
+                      "(sleep_picker_body == user && character_lobby_sleep_body(owner) == user)", access)
+
+        topic = body("/datum/topic_state/character_slots/can_use_topic(")
+        self.assertIn("if(!istype(W) || !W.can_use_window(user))\n\t\treturn STATUS_CLOSE", topic)
+        self.assertLess(topic.index("!W.can_use_window(user)"), topic.index("return STATUS_INTERACTIVE"))
+
+        for entry_point, denied, operation in (
+                ("ui_interact", "return", "var/list/sections ="),
+                ("ui_act", "return TRUE", "if(sleep_picker_body)")):
+            with self.subTest(entry_point=entry_point):
+                route = body(f"/datum/character_slot_window/{entry_point}(")
+                self.assertIn(f"if(!can_use_window(user))\n\t\t{denied}\n", route)
+                self.assertLess(route.index("!can_use_window(user)"), route.index(operation))
+
     def test_picker_does_not_turn_browser_values_into_another_body_or_slot(self):
         action = body("/datum/character_slot_window/ui_act(")
         picker = action[action.index("if(sleep_picker_body)"):action.index('if("unlock")')]
-        self.assertIn("user.client != owner", action)
-        self.assertIn("character_lobby_sleep_body(C) != user", picker)
         self.assertLess(picker.index("character_lobby_departure_refusal(C)"), picker.index("region_gateway_open_roster(C)"))
         for unsafe in ("character_slot_switch(", "params[", ".key =", "new /mob/"):
             self.assertNotIn(unsafe, picker)

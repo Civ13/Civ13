@@ -113,13 +113,19 @@
 	H.visible_message(SPAN_NOTICE("[H] starts heaving a log onto \the [src]."), SPAN_NOTICE("You start heaving a log onto \the [src]."))
 	var/done = do_after(H, log_wall_step_time(H), src)
 	log_wall_busy = FALSE
+	var/log_type = L?.type
 	if (!done || !log_worker_valid(H, L) || stage >= LOG_WALL_LOGS || !L.use(1))
 		return FALSE
+	// Old staged walls always used one log per existing course.
+	if (!wall_build_materials)
+		wall_record_material(/obj/item/stack/material/wood, stage)
+	wall_record_material(log_type)
 	stage++
 	playsound(get_turf(src), 'sound/effects/woodfile.ogg', 60, TRUE)
 	if (stage >= LOG_WALL_LOGS)
 		var/obj/covers/wood_wall/log/W = new finished_type(loc)
 		W.dir = dir
+		W.wall_build_materials = wall_build_materials
 		W.notched = FALSE
 		W.chinked = FALSE
 		W.health = LOG_WALL_UNFITTED_HEALTH
@@ -143,9 +149,10 @@
 	if (!done || !log_worker_valid(H, W))
 		return FALSE
 	var/turf/T = get_turf(src)
-	new /obj/item/stack/material/wood(T, stage)
-	to_chat(H, SPAN_NOTICE("You take \the [src] apart and get back [stage] log\s."))
+	var/list/materials = wall_build_materials || list("[/obj/item/stack/material/wood]" = stage)
+	to_chat(H, SPAN_NOTICE("You take \the [src] apart and recover its logs."))
 	qdel(src)
+	wall_drop_materials(T, materials)
 	return TRUE
 
 // ---- the finished wall: notching, chinking and carving ----------------------
@@ -235,8 +242,10 @@
 	H.visible_message(SPAN_NOTICE("[H] starts packing the gaps of \the [src]."), SPAN_NOTICE("You start packing the gaps between the logs."))
 	var/done = do_after(H, log_wall_step_time(H), src)
 	log_wall_busy = FALSE
+	var/chinking_type = S?.type
 	if (!done || !log_worker_valid(H, S) || chinked || !S.use(cost))
 		return FALSE
+	wall_record_material(chinking_type, cost)
 	chinked = TRUE
 	log_wall_appearance()
 	to_chat(H, SPAN_NOTICE("You chink the gaps. The wall will keep the warmth in now."))
@@ -267,6 +276,7 @@
 	var/obj/covers/C = new path(loc)
 	C.health = min(initial(C.health), health)
 	C.insulation_lining = insulation_lining
+	C.wall_build_materials = wall_build_materials
 	insulation_lining = null
 	to_chat(H, SPAN_NOTICE("You finish carving the wall."))
 	qdel(src)

@@ -478,11 +478,14 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	owner = null
 	return ..()
 
+/datum/character_slot_window/proc/can_use_window(mob/user)
+	if(!owner || !user || user.client != owner)
+		return FALSE
+	return !sleep_picker_body || (sleep_picker_body == user && character_lobby_sleep_body(owner) == user)
+
 /datum/topic_state/character_slots/can_use_topic(var/src_object, var/mob/user)
 	var/datum/character_slot_window/W = src_object
-	if(!istype(W) || !W.owner || !user || user.client != W.owner)
-		return STATUS_CLOSE
-	if(W.sleep_picker_body && (W.sleep_picker_body != user || character_lobby_sleep_body(W.owner) != user))
+	if(!istype(W) || !W.can_use_window(user))
 		return STATUS_CLOSE
 	return STATUS_INTERACTIVE
 
@@ -492,9 +495,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return list("unlock", "switch")
 
 /datum/character_slot_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	if(!owner || !user || user.client != owner)
-		return
-	if(sleep_picker_body && (sleep_picker_body != user || character_lobby_sleep_body(owner) != user))
+	if(!can_use_window(user))
 		return
 	var/list/sections = sleep_picker_body ? sleep_picker_sections() : window_sections()
 	open_panel(user, sleep_picker_body ? "Sleeping Characters" : "Characters", sleep_picker_body ? 560 : 640, 700, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = /datum/topic_state/character_slots)
@@ -652,12 +653,10 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	return sections
 
 /datum/character_slot_window/ui_act(action, list/params, mob/user, datum/nanoui/ui)
-	if(!owner || !user || user.client != owner)
+	if(!can_use_window(user))
 		return TRUE
 	var/client/C = owner
 	if(sleep_picker_body)
-		if(sleep_picker_body != user || character_lobby_sleep_body(C) != user)
-			return TRUE
 		switch(action)
 			if("wake_local")
 				sleep_picker_body.request_character_picker_wake(C)

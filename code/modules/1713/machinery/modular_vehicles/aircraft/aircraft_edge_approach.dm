@@ -87,3 +87,21 @@
 /// Returns the current edge approach reading, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/edge_approach_reading()
 	return air_approach
+
+// The lands a pilot can call ahead to from the ILS menu (edge_approach.dm):
+// over each edge, from where she stands along it. label => region id.
+/// Returns the lands beyond this land's edges that the aircraft could fly on to, label => id.
+/obj/structure/vehicleparts/axis/aircraft/proc/air_call_ahead_places()
+	. = list()
+	if (!air_edge_travel_on())
+		return
+	var/list/B = air_approach_bounds()
+	if (!B)
+		return
+	var/cx = (B[1] + B[3]) / 2
+	var/cy = (B[2] + B[4]) / 2
+	for (var/side in list("north", "east", "south", "west"))
+		var/list/route = air_edge_route(shard_group.region, side, sea_edge_along(side, cx, cy))
+		if (!islist(route) || route[1] == shard_group.region)
+			continue
+		.["[sea_edge_place(route[1])], over the [side] edge"] = route[1]

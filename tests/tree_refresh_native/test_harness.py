@@ -14,6 +14,7 @@ import supervisor as S
 import runner as R
 import acquire as A
 import dependency_audit as D
+import client_prerequisites as C
 from budget import EvidenceBudget
 
 def modeled_trace(row,case,before,after,phases):
@@ -480,5 +481,55 @@ class DependencyAudit(unittest.TestCase):
         import ast
         tree=ast.parse((HERE/'dependency_audit.py').read_text());calls=[n.func.attr for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute)]
         for forbidden in ('Popen','LoadLibrary','WinDLL','startfile','system'):self.assertNotIn(forbidden,calls)
+
+class ClientPrerequisiteContracts(unittest.TestCase):
+    def test_installer_inventory_requires_matching_client_members(self):
+        manifest = {'version': '516.1689', 'installer_bytes': 100, 'installer_sha256': 'a'*64,
+                    'files': {'dreamseeker.exe': {'bytes': 12, 'sha256': 'b'*64}}}
+        contract = deepcopy(manifest)
+        C.validate_inventory(manifest, contract)
+        manifest['files']['dreamseeker.exe']['sha256'] = 'c'*64
+        with self.assertRaisesRegex(ValueError, 'client member'):
+            C.validate_inventory(manifest, contract)
+        manifest['version'] = '516.1688'
+        with self.assertRaisesRegex(ValueError, 'installer identity'):
+            C.validate_inventory(manifest, contract)
+
+    def test_only_fixed_candidate_urls_can_be_selected(self):
+        url, redirects = C.archive_source('community')
+        self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1689_byond.zip')
+        self.assertIsNone(redirects.redirect_request(None, None, 302, '', {}, 'https://elsewhere/'))
+        with self.assertRaises(ValueError):
+            C.archive_source('https://elsewhere/')
+
+    def test_reject_bad_outer_bytes_before_zip_processing(self):
+        with patch.object(C.zipfile, 'ZipFile', side_effect=AssertionError('opened')):
+            with self.assertRaisesRegex(ValueError, 'official observation'):
+                C.archive_digest(b'wrong build')
+
+    def test_check_member_against_independent_contract(self):
+        buffer = C.io.BytesIO()
+        with C.zipfile.ZipFile(buffer, 'w') as archive:
+            archive.writestr('byond/bin/test.exe', b'control')
+        data = buffer.getvalue()
+        member = {'bytes': 7, 'sha256': C.hashlib.sha256(b'control').hexdigest()}
+        with patch.object(C, 'ARCHIVE_BYTES', len(data)), patch.object(
+                C, 'ARCHIVE_SHA256', C.hashlib.sha256(data).hexdigest()):
+            self.assertEqual(C.archive_digest(data), C.ARCHIVE_SHA256)
+            C.check_members(data, {'test.exe': member})
+            member['sha256'] = '0' * 64
+            with self.assertRaisesRegex(ValueError, 'SHA-256 for test.exe'):
+                C.check_members(data, {'test.exe': member})
+
+    def test_provider_rejects_wrong_architecture_and_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'provider.dll'
+            self.assertEqual(C.provider(file), 'absent')
+            file.write_bytes(b'sample')
+            with patch.object(C, 'pe_machine', return_value=0x8664):
+                self.assertEqual(C.provider(file), 'wrong architecture')
+            with patch.object(C, 'pe_machine', return_value=0x14c):
+                self.assertTrue(C.provider(file, '0' * 64).startswith('unreviewed hash '))
+
 
 if __name__=='__main__':unittest.main()

@@ -33,6 +33,7 @@
 	var/tmp/reps = 0
 	var/tmp/lifting = FALSE
 	var/tmp/carry_tiles = 0
+	var/tmp/datum/weakref/last_hauler
 	// Set when a session has told the lifter they are worn out.
 	var/tmp/winded = FALSE
 
@@ -98,7 +99,7 @@
 	carry_trains = TRUE
 
 /obj/item/weapon/lifting_weight/persistence_runtime_var(key)
-	return (key in list("reps", "lifting", "carry_tiles", "winded")) || ..()
+	return (key in list("reps", "lifting", "carry_tiles", "last_hauler", "winded")) || ..()
 
 // How the weight sits against the holder's strength: -1 too heavy, 0 right, 1 too light.
 /// Returns -1 when H is too weak for this weight, 1 when they have outgrown it, or 0 when it suits them.
@@ -290,6 +291,10 @@
 /obj/item/weapon/lifting_weight/proc/carried_step(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.buckled || !isturf(H.loc))
 		return
+	var/datum/weakref/hauler = WEAKREF(H)
+	if (last_hauler != hauler)
+		carry_tiles = 0
+		last_hauler = hauler
 	if (++carry_tiles < CARRY_SET_TILES)
 		return
 	carry_tiles = 0

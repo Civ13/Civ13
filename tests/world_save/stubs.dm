@@ -323,6 +323,7 @@ var/list/mutate_on_tick = null
 /map_storage/proc/return_player_eligible(mob/living/human/H, account)
 	return FALSE
 /mob/living/human
+	var/scholar_life_id = null
 	var/tmp/rejuvenate_calls = 0
 /mob/living/human/proc/human_subtile_prepare_import(savefile/F)
 	// This minimal fixture has no physical sub-tile movement implementation.
@@ -443,6 +444,9 @@ var/list/mutate_on_tick = null
 
 /obj/map_metadata/proc/uses_durable_metadata()
 	return FALSE
+// Faction seats (code/modules/persistence/durable_faction_seats.dm) are outside these fixtures.
+/obj/map_metadata/proc/release_unsaved_faction_seats()
+	return 0
 // Book research and the auto-research clock live outside these fixtures.
 /obj/map_metadata/proc/book_research_enabled()
 	return FALSE

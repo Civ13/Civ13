@@ -8,7 +8,7 @@ namespace Civ13.Launcher.Gui;
 // Civ13.exe --render-tabs <launcher data folder> <output folder>: draws the hosting tabs to PNG files so a
 // change to how the launcher looks can be reviewed without a host. It builds the same window from that
 // folder's host.json, asks its scripts for status and update checks only (tests/render/host_fixture.py
-// makes a pretend setup that answers in every state), and skips the launcher update, BYOND and the server list.
+// makes a pretend setup that answers in every state), and skips launcher updates, BYOND and public networking.
 internal sealed partial class LauncherWindow {
     public static int RenderTabs(string root, string output, Version version) {
         var exit = 1;
@@ -17,7 +17,8 @@ internal sealed partial class LauncherWindow {
             Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using var window = new LauncherWindow(root, version, output) {
+            var fixture = new PlayRefreshFixture();
+            using var window = new LauncherWindow(root, version, output, fixture, () => fixture.GatewayTick) {
                 StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false,
             };
             Application.ThreadException += (_, e) => { Console.Error.WriteLine("Render failed: " + e.Exception.Message); window.Close(); };
@@ -73,6 +74,118 @@ internal sealed partial class LauncherWindow {
     }
 
     private int renderExit = 1;
+
+    private sealed class PlayRefreshFixture : IServerDiscovery {
+        private bool initial = true;
+        internal bool ShowDormant { get; set; }
+        internal GameTarget? LastWake { get; private set; }
+        internal long GatewayTick { get; set; }
+        internal int GatewayChecks { get; private set; }
+        internal Func<Task<string?>> GatewayReply { get; set; } = () => Task.FromResult<string?>("awake");
+
+        public Task<ServerSnapshot> Fetch(string provider) {
+            var targets = ServerCatalog.Candidates(provider);
+            if (initial) {
+                initial = false;
+                return Task.FromResult(new ServerSnapshot(targets.Select(target => new GameServer(target, 0, "Gaia", "Nomads",
+                    "", "", null, new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero))).ToArray(), 0));
+            }
+            if (ShowDormant)
+                return Task.FromResult(new ServerSnapshot([], 1, Dormant: [new(targets[1], "asleep", 0, "Gaia", "Nomads", null, 15)]));
+            return Task.FromResult(new ServerSnapshot([], 1) { RoutedTargets = [targets[1]] });
+        }
+
+        public Task<VerifiedGameServer> Recheck(GameServer selected) =>
+            Task.FromException<VerifiedGameServer>(new TopicWaitException(TimeSpan.FromMinutes(2)));
+
+        public Task<string?> CheckGateway(string provider) {
+            GatewayChecks++;
+            return GatewayReply();
+        }
+
+        public Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
+            CancellationToken token = default, Func<Task>? prepareJoin = null) {
+            LastWake = server.Target;
+            return Task.FromException<VerifiedGameServer>(new TopicWaitException(TimeSpan.FromMinutes(2)));
+        }
+    }
+
+    private void VerifyPlayRefresh() {
+        tabs.SelectedIndex = 0;
+        valRadio.Checked = true;
+        if (serverList.Items.Count != 2) throw new InvalidOperationException("Play did not list both directly answering worlds.");
+        refreshButton.PerformClick();
+        if (serverList.Items.Count != 1 || serverList.Items[0].Tag is not GameServer gate || gate.Port != ServerCatalog.GatePort(gate.Provider) ||
+            !serverList.Items[0].SubItems[^1].Text.StartsWith("Not responding; last seen ", StringComparison.Ordinal))
+            throw new InvalidOperationException("Play Refresh did not remove the withheld world and keep the gate's last-seen row.");
+    }
+
+    private async Task VerifyPlayPendingReselection() {
+        var fixture = (PlayRefreshFixture)discovery;
+        fixture.ShowDormant = true;
+        refreshButton.PerformClick();
+        var sleeping = serverList.Items.Cast<ListViewItem>().SingleOrDefault(item => item.Tag is DormantServer);
+        if (Selected() is not { } gate || sleeping == null)
+            throw new InvalidOperationException("Play did not keep its selected gate beside the sleeping world.");
+
+        byond = "fixture"; // The fake discovery never returns a successful verification or launches BYOND.
+        UpdateJoinButton();
+        joinButton.PerformClick();
+        if (pending != gate || !cancelButton.Visible || joinButton.Enabled)
+            throw new InvalidOperationException("The gate recheck did not enter its wait state.");
+        await VerifyGatewayCheck(fixture, gate);
+        cancelButton.PerformClick();
+        if (pending != null || waitTimer.Enabled || !joinButton.Enabled || Selected() != gate)
+            throw new InvalidOperationException("Cancel did not clear the wait and keep the gate selected.");
+
+        joinButton.PerformClick();
+        if (pending != gate) throw new InvalidOperationException("The fixture did not start a second gate recheck.");
+        serverList.SelectedItems[0].Selected = false;
+        sleeping.Selected = true;
+        if (SelectedDormant() is not { } chosen || pending != null || cancelButton.Visible || waitTimer.Enabled ||
+            joinButton.Text != "Wake and join" || !joinButton.Enabled)
+            throw new InvalidOperationException("Selecting a sleeping world left the previous gate recheck pending.");
+        joinButton.PerformClick();
+        if (fixture.LastWake != chosen.Target)
+            throw new InvalidOperationException("Wake and join did not act on the selected sleeping world.");
+        officialRadio.Checked = true;
+        if (gatewayCheckButton.Visible)
+            throw new InvalidOperationException("The Gateway check appeared for a provider without a gateway.");
+    }
+
+    private async Task VerifyGatewayCheck(PlayRefreshFixture fixture, GameServer gate) {
+        var directReady = pendingReadyUtc;
+        var response = new TaskCompletionSource<string?>();
+        fixture.GatewayReply = () => response.Task;
+        gatewayCheckButton.PerformClick();
+        gatewayCheckButton.PerformClick();
+        try {
+            if (fixture.GatewayChecks != 1 || gatewayCheckButton.Enabled || refreshButton.Enabled || pending != gate)
+                throw new InvalidOperationException("The Gateway check overlapped another request or disturbed the pending join.");
+        } finally { response.SetResult("awake"); }
+        await Task.Yield();
+        if (!gatewayCheckButton.Enabled || gatewayCheckStatus.Text != "Host reports Gateway awake." ||
+                pending != gate || pendingReadyUtc != directReady || joinButton.Enabled || fixture.LastWake != null)
+            throw new InvalidOperationException("The Gateway result altered direct eligibility or woke a world.");
+
+        fixture.GatewayReply = () => Task.FromException<string?>(new IOException("Controlled host failure"));
+        fixture.GatewayTick += 1_999;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 1) throw new InvalidOperationException("Gateway debounce allowed an early retry.");
+        fixture.GatewayTick++;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 2 || gatewayCheckStatus.Text != "Gateway status unavailable.")
+            throw new InvalidOperationException("Gateway did not retry after two seconds or report an unavailable host.");
+
+        fixture.GatewayReply = () => Task.FromResult<string?>("stopped");
+        fixture.GatewayTick += 4_999;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 2) throw new InvalidOperationException("Gateway failure backoff allowed an early retry.");
+        fixture.GatewayTick++;
+        gatewayCheckButton.PerformClick();
+        if (fixture.GatewayChecks != 3 || gatewayCheckStatus.Text != "Host reports Gateway stopped." || pending != gate)
+            throw new InvalidOperationException("Gateway did not retry after five seconds or changed the selected join.");
+    }
 
     private async Task RenderTabsTo(string output) {
         var console = Console.Out;
@@ -134,7 +247,12 @@ internal sealed partial class LauncherWindow {
                 image.Save(Path.Combine(output, name), ImageFormat.Png);
                 written.Add(name);
             }
+            VerifyPlayRefresh();
+            await VerifyPlayPendingReselection();
             Console.SetOut(console);
+            Console.WriteLine("Play Refresh routing verified.");
+            Console.WriteLine("Play pending Join reselection verified.");
+            Console.WriteLine("Play Gateway check, 2s debounce and 5s failure backoff verified.");
             if (LauncherSkin.Dark) Console.WriteLine("Dark skin rendering verified.");
             Console.WriteLine("Rendered " + string.Join(", ", written) + " to " + output);
             renderExit = 0;

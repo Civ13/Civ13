@@ -110,7 +110,7 @@
 
 /// Returns TRUE when this window opens with its own title bar.
 /datum/nanoui/tgui/proc/opens_with_own_title_bar()
-	return own_title_bar() && user.client.modern_ui_acknowledged && !user.client.modern_ui_failed
+	return own_title_bar() && user.client.modern_ui_ack_serial && !user.client.modern_ui_failed
 
 // Gives the window BYOND's title bar back, so a page that cannot draw its own
 // can still be moved and closed.
@@ -255,10 +255,10 @@
 		push_data(status == STATUS_DISABLED ? null : latest_data, TRUE)
 		return
 	if (message_type == "ack")
-		if (frontend_ready)
+		if (frontend_ready && !frontend_acknowledged)
 			frontend_acknowledged = TRUE
-			// This browser runs the modern frontend, so WWinput may use modern prompts.
-			user.client.modern_ui_acknowledged = TRUE
+			user.client.modern_ui_ack_serial++
+			user.client.modern_ui_failed = FALSE
 		return
 	if (status != STATUS_INTERACTIVE || !frontend_ready || !frontend_acknowledged || copytext(message_type, 1, 5) != "act/")
 		return

@@ -47,15 +47,14 @@ The ship must be at all stop, not grappled, with the world not saving. Then:
    places (spawners, traders, money printers, stairs and other level links,
    docks, helms). A barrel holds at most 10000
    units. At most 400 loose things and 40 animals, bodies and structures;
-   chests hold at most 30. The animals and dead wait in the crossing gate
-   while the crew depart and are removed only once the ship has gone; if
-   nobody can take her they are put back aboard the rebuilt ship. A
+   chests hold at most 30. The animals and dead stay aboard until the transfer
+   is recorded. A
    structure's contents are removed with it, so a case or workbench that
    drops what it holds when deleted leaves no copy behind.
 2. **The crew** are everyone standing on her: each must be conscious, not
    restrained, with an account, and carry only what a traveller may carry.
-3. She is taken off the water at once (the crew wait aboard, out of reach),
-   so nothing aboard can be picked up twice.
+3. While the transfer is pending, the ship and cargo are guarded and her
+   crew wait on their own tiles.
 4. The crew leave together as one party: every crew member's payload goes
    in one transfer (`depart_party()` in `region_travel.dm`). The first carries
    the ship's record and the voyage id; the others carry the voyage id only.
@@ -63,8 +62,8 @@ The ship must be at all stop, not grappled, with the world not saving. Then:
    could be left behind. A crossing over a linked map edge
    ([ocean-regions.md](ocean-regions.md)) also carries where along the edge
    she left.
-5. If nobody could leave, she is built again where she lay and the crew stand
-   on her. If she left but someone could not follow, they are put ashore.
+5. Once the transfer is recorded, the ship, crew and cargo leave the source
+   together. A refusal leaves the original hull, tiller and crew in place.
 
 ## Holds and cargo
 
@@ -131,3 +130,6 @@ decks, cars, carts, boats with outboards and machines; run like the other naval 
 packing and refusals, bad records, payload sizes, stripping her, the anchorage
 search, building her again with mast, chest and cargo, and crew arrivals by
 voyage. Not covered: two live worlds with the transfer agent between them.
+
+`tests/naval_carrier/voyage_hold_probe.dm` exercises the party gate with
+simulated peer and transfer replies, including refusal at escrow and retry.

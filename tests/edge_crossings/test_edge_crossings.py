@@ -172,6 +172,19 @@ class EdgeCrossingTests(unittest.TestCase):
         self.assertIn('var/id = incoming ? P["from"] : E[3]', edge)
 
 
+class HandcartReplayTests(unittest.TestCase):
+    def test_captured_id_survives_character_travel_and_is_used_for_replay(self):
+        edge = (ROOT / 'code/modules/persistence/region_edge.dm').read_text(encoding='utf-8')
+        travel = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
+        self.assertIn('.["cart_id"] = cart.ensure_region_cart_id()', edge)
+        extra = travel.split('for(var/key in extra)', 1)[1].split('P[key] = extra[key]', 1)[0]
+        self.assertIn('"cart_id"', extra)
+        self.assertIn('region_edge_cart_replayed(H, P["cart"], P["cart_id"], P["cart_cargo_ids"])', edge)
+        replay = edge.split('/proc/region_edge_cart_replayed(', 1)[1].split('/proc/', 1)[0]
+        self.assertIn('C.region_cart_id != id', replay)
+        self.assertNotIn('range(', replay)
+
+
 class BicycleReplayTests(unittest.TestCase):
     def setUp(self):
         self.edge = (ROOT / 'code/modules/persistence/region_edge.dm').read_text(encoding='utf-8')
@@ -197,6 +210,13 @@ class BicycleReplayTests(unittest.TestCase):
         self.assertIn('region_edge_bike_build(list/R, turf/T, id = null)', self.edge)
         self.assertIn('isnull(P["wagon"]) && isnull(P["bike_id"])', self.edge)
         self.assertIn('if (!isnull(P["bike_id"]) && (isnull(P["bike"]) || !region_edge_bike_id_valid(P["bike_id"])))', self.edge)
+
+    def test_checkpoint_before_rider_can_replay_only_the_identified_bike(self):
+        departure = self.travel.split('/proc/region_travel_replay_departure(')[1].split('\n/proc/')[0]
+        self.assertIn('if(H.persistence_owner_ckey != P["owner"] || QDELETED(H)) continue\n\t\t\treplayed_body = TRUE', departure)
+        self.assertIn('\n\t\tif(!replayed_body && islist(P["bike"]))\n\t\t\tregion_edge_bike_replayed(null, P["bike"], P["bike_id"])', departure)
+        replay = self.edge.split('/proc/region_edge_bike_replayed(')[1].split('#undef')[0]
+        self.assertLess(replay.index('if (!H && (match.buckled_mob || length(match.ontop)))\n\t\treturn'), replay.index('qdel(match)'))
 
     def test_replay_never_deletes_a_subtype_only_or_first_id_match(self):
         self.assertIn('region_edge_bike_replayed(H, P["bike"], P["bike_id"])', self.edge)
@@ -253,10 +273,24 @@ class SeaEdgeTests(unittest.TestCase):
         ok = crossing.split('/proc/sea_crossing_record_ok(')[1].split('\n/proc/')[0]
         self.assertNotIn('v > 1000', ok)
         self.assertIn('v > 4096', ok)
-        # The packing half of a crossing (after any wake) is cross_away().
+        prepare = crossing.split('/sea_crossing/departure_prepare_party(')[1].split('\n/')[0]
+        self.assertLess(prepare.index('if (!sea_crossing_record_ok(record))'), prepare.index('lead["ship"] = record'))
+
+    def test_ship_and_crew_stay_in_place_until_the_whole_party_is_escrowed(self):
+        crossing = (ROOT / 'code/modules/naval/ship_crossing.dm').read_text(encoding='utf-8')
+        travel = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
         cross = crossing.split('/obj/structure/hull_tiller/proc/cross_away(')[1].split('\n/')[0]
-        self.assertLess(cross.index('if (!sea_crossing_record_ok(record))'), cross.index('sea_crossing_strip(src, TRUE, gate)'))
-        self.assertIn('stays behind from the', cross)
+        self.assertIn('gate.depart_party(crew)', cross)
+        for mutation in ('sea_crossing_strip(', 'sea_crossing_build(', 'forceMove(', 'unbuckle_mob('):
+            self.assertNotIn(mutation, cross)
+        for hook in ('departure_whole_party', 'departure_in_place'):
+            self.assertIn(f'/sea_crossing/{hook}()\n\treturn TRUE', crossing)
+        finish = crossing.split('/sea_crossing/departure_party_finished()')[1].split('\n/')[0]
+        self.assertIn('sea_crossing_strip(helm, TRUE)', finish)
+        self.assertIn('qdel(helm)', finish)
+        party = travel.split('/proc/depart_party(')[1].split('\n/')[0]
+        self.assertLess(party.index('if(!result)'), party.index('departure_party_finished()'))
+        self.assertIn('departure_whole_party() && payloads.len != members.len', party)
 
     def test_spare_oar_points_to_the_helm(self):
         hull = (ROOT / 'code/modules/naval/built_hull.dm').read_text(encoding='utf-8')

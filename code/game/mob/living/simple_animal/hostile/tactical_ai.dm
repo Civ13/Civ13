@@ -810,7 +810,7 @@
 /mob/living/simple_animal/proc/is_food_distracted()
 	if (!distracted_by)
 		return FALSE
-	if (QDELETED(distracted_by) || !isturf(distracted_by.loc) || world.time > distracted_until || stat != CONSCIOUS)
+	if (QDELETED(distracted_by) || !isturf(distracted_by.loc) || distracted_by.z != z || world.time > distracted_until || stat != CONSCIOUS)
 		end_food_distraction()
 		return FALSE
 	return TRUE
@@ -864,7 +864,7 @@
 
 // A natural predator that brings its prey down stays with the kill and eats.
 /mob/living/simple_animal/proc/start_feeding(mob/living/C)
-	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc))
+	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc) || C.z != z)
 		return FALSE
 	if (feeding_on == C)
 		return TRUE
@@ -895,7 +895,7 @@
 	if (!feeding_on)
 		return FALSE
 	var/mob/living/C = feeding_on
-	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
+	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || C.z != z || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
 		stop_feeding()
 		return FALSE
 	var/distance = get_dist(src, C)
@@ -978,6 +978,12 @@
 	chase_tiles = 0
 	custom_emote(1, "gives up the chase.")
 	LoseTarget()
+	// The step-based route can still be asleep after the combat target is cleared.
+	if (chase_given_up_on && target_obj == chase_given_up_on)
+		move_gen++
+		moving = FALSE
+		target_obj = null
+		found_path = list()
 
 // TRUE while this animal is leaving a target it recently gave up on alone.
 /mob/living/simple_animal/proc/chase_cooling_down(atom/A)
@@ -1002,8 +1008,7 @@
 				npc_subtile_stop_flee_ticket(flee_ticket)
 	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
 		walk_away_od(src, attacker, flee_distance, 2)
-		spawn(50)
-			walk(src, 0)
+		schedule_native_flee_stop()
 	return TRUE
 
 /mob/living/simple_animal/proc/chase_forgive()
@@ -1022,6 +1027,9 @@
 /mob/living/simple_animal/proc/LostTarget()
 	if (npc_subtile_pursuit_enabled)
 		npc_subtile_stop_pursuit()
+	// Hunters scan for eligible prey from idle. A stale target can suppress that scan.
+	if (behaviour == "hunt")
+		npc_set_combat_target(null)
 	stance = HOSTILE_STANCE_IDLE
 	walk(src, FALSE)
 

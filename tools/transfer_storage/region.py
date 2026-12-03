@@ -229,6 +229,25 @@ def character_owners(manifest):
     return owners
 
 
+def _scholar_return_records(records, manifest):
+    """Check source-world metadata separately from the peer's original payloads."""
+    if records is None:
+        return None
+    if not isinstance(records, dict) or not records or not records.keys() <= character_owners(manifest):
+        raise TransferError('scholar return record has no matching traveller')
+    for record in records.values():
+        if not isinstance(record, dict) or not record or record.keys() - {'life', 'master_life', 'master_label'}:
+            raise TransferError('invalid scholar return record')
+        for field in ('life', 'master_life'):
+            if field in record and not (isinstance(record[field], str) and re.fullmatch('[0-9a-f]{32}', record[field])):
+                raise TransferError('invalid scholar life identifier')
+        if ('master_life' in record) != ('master_label' in record) or (
+                'master_label' in record and not (isinstance(record['master_label'], str) and
+                                                  0 < len(record['master_label']) <= 200)):
+            raise TransferError('invalid scholar master label')
+    return json.dumps(records)
+
+
 def _require_characters(payloads):
     """Only character, freight or validated train payloads can be journaled, one kind per
     transfer: the world can find and remove those again, but not an arbitrary
@@ -311,6 +330,11 @@ class RegionStore(TrainLeaseQueue):
         db.execute('''CREATE TABLE IF NOT EXISTS journal(
             seq INTEGER PRIMARY KEY AUTOINCREMENT, effect_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
             payloads TEXT NOT NULL)''')
+        db.execute('''CREATE TABLE IF NOT EXISTS scholar_escrow(
+            transfer_id TEXT PRIMARY KEY REFERENCES active(transfer_id) ON DELETE CASCADE,
+            records TEXT NOT NULL)''')
+        if 'return_scholars' not in {row[1] for row in db.execute('PRAGMA table_info(journal)')}:
+            db.execute('ALTER TABLE journal ADD COLUMN return_scholars TEXT')
         db.execute('''CREATE TABLE IF NOT EXISTS outbox(
             direction TEXT NOT NULL, peer TEXT NOT NULL, step TEXT NOT NULL, body TEXT NOT NULL,
             PRIMARY KEY(direction, peer))''')
@@ -463,7 +487,7 @@ class RegionStore(TrainLeaseQueue):
 
     # -- world effects (called by DM before it changes the world) --------
 
-    def begin_escrow(self, peer, payloads, fast=False, train_lease=None):
+    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None):
         """Source: record the tentative removal of items, before DM removes them.
 
         Returns (transfer_id, effect_id). DM removes the items only after this
@@ -504,6 +528,9 @@ class RegionStore(TrainLeaseQueue):
                 self.db.execute("UPDATE train_lease SET state='sealed',transfer_id=? WHERE journey=?", (tid, train['journey']))
             manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
             self.db.execute('INSERT INTO active VALUES (?, ?, ?, ?, ?, ?)', (OUT, peer, seq, tid, manifest, REQUESTED))
+            scholars = _scholar_return_records(return_scholars, manifest)
+            if scholars:
+                self.db.execute('INSERT INTO scholar_escrow VALUES (?, ?)', (tid, scholars))
             for idx, payload in enumerate(payloads):
                 self.db.execute('INSERT INTO escrow VALUES (?, ?, ?)', (tid, idx, payload))
             effect_id = tid + ':' + REMOVE
@@ -535,7 +562,11 @@ class RegionStore(TrainLeaseQueue):
             return effect_id, payloads
 
     def begin_return(self, tid, fast=False):
-        """Source, after a destination tombstone: record the tentative return."""
+        result = self.return_effect(tid, fast)
+        return result['effect_id'], result['payloads']
+
+    def return_effect(self, tid, fast=False):
+        """Return the original payloads and any home-region-only state in one transaction."""
         with self._tx():
             self._require_open()
             row = self._active_by_id(tid)
@@ -549,9 +580,15 @@ class RegionStore(TrainLeaseQueue):
             if fast:
                 _require_characters(payloads)
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, RETURN, TENTATIVE))
+            result = {'effect_id': effect_id, 'payloads': payloads}
+            row = self.db.execute('SELECT records FROM scholar_escrow WHERE transfer_id = ?', (tid,)).fetchone()
+            if row:
+                result['return_scholars'] = json.loads(row[0])
             if fast:
                 self._journal(effect_id, tid, RETURN, payloads)
-            return effect_id, payloads
+                if row:
+                    self.db.execute('UPDATE journal SET return_scholars=? WHERE effect_id=?', (row[0], effect_id))
+            return result
 
     def abort(self, tid):
         """Source: give up before the commit decision."""
@@ -645,8 +682,14 @@ class RegionStore(TrainLeaseQueue):
         After a load, the world applies these again (they happened after the
         save it loaded) and lists them in its next save.
         """
-        return [{'effect_id': e, 'kind': k, 'payloads': json.loads(p)} for (e, k, p) in self.db.execute(
-            'SELECT effect_id, kind, payloads FROM journal ORDER BY seq')]
+        entries = []
+        for effect, kind, payloads, scholars in self.db.execute(
+                'SELECT effect_id, kind, payloads, return_scholars FROM journal ORDER BY seq'):
+            entry = {'effect_id': effect, 'kind': kind, 'payloads': json.loads(payloads)}
+            if scholars:
+                entry['return_scholars'] = json.loads(scholars)
+            entries.append(entry)
+        return entries
 
     def _journal(self, effect_id, tid, kind, payloads):
         self.db.execute('INSERT INTO journal(effect_id, kind, payloads) VALUES (?, ?, ?)',
@@ -894,8 +937,9 @@ class RegionStore(TrainLeaseQueue):
     def account(self, ckey, op, region=None, body=False, faction=None):
         """One account question or request from DM.
 
-        claim: may this account play here? HOME, ELSEWHERE (with its home) or
-        PENDING while the coordinator decides. arrive: a character arrived here
+        claim: may this account play here? HOME, ELSEWHERE (with its home),
+        TRAVELLING during a handoff, or PENDING while the coordinator decides.
+        arrive: a character arrived here
         through a recorded trip. depart: it left for region. release: its only
         character here died (its home goes back to the start region). Requests wait
         for the coordinator's next pass. A claim with body (a living character of
@@ -928,13 +972,19 @@ class RegionStore(TrainLeaseQueue):
                 # source land's escrow, or received and not yet built by the
                 # world): starting a new one now would replace it. A living
                 # character already here (body) is played as usual.
-                if body is not True and self.travelling_here(ckey):
-                    return {'verdict': 'TRAVELLING', 'home': home, 'from': self.travelling_here(ckey)}
+                source = self.travelling_here(ckey) if body is not True else None
+                if source:
+                    return {'verdict': 'TRAVELLING', 'home': home, 'from': source}
+                if not queued and home is not None and home != self.region:
+                    return {'verdict': 'ELSEWHERE', 'home': home}
+                # The source may still be marked home when the departure notice
+                # has not arrived or the trip is being returned to this world.
+                if body is not True and any(ckey in character_owners(manifest) for (manifest,) in
+                                            self.db.execute('SELECT manifest FROM active WHERE direction = ?', (OUT,))):
+                    return {'verdict': 'TRAVELLING', 'home': home, 'source_escrow': True}
                 if not queued and home == self.region:
                     grant = self.db.execute('SELECT faction FROM colony_grant WHERE ckey = ?', (ckey,)).fetchone()
                     return {'verdict': 'HOME', 'home': home, 'colony_grant': grant[0] if grant else None}
-                if not queued and home is not None:
-                    return {'verdict': 'ELSEWHERE', 'home': home}
                 start = self.start_region()
                 if body is True and home is None:
                     op = 'custody'
@@ -1436,3 +1486,58 @@ class RegionStore(TrainLeaseQueue):
             if self._meta('hold_reason') != reason:
                 raise TransferError('hold reason changed; re-read status first')
             self._set_meta('hold_reason', '')
+
+    # Rows that mean something is still moving, or a save has not settled yet.
+    _IN_FLIGHT = (('active', 'SELECT COUNT(*) FROM active'),
+                  ('escrow', 'SELECT COUNT(*) FROM escrow'),
+                  ('journal', 'SELECT COUNT(*) FROM journal'),
+                  ('outbox', 'SELECT COUNT(*) FROM outbox'),
+                  ('unconfirmed effects', "SELECT COUNT(*) FROM effect WHERE state != 'confirmed'"),
+                  ('scholar escrow', 'SELECT COUNT(*) FROM scholar_escrow'),
+                  ('train leases', 'SELECT COUNT(*) FROM train_lease'),
+                  ('train admissions', 'SELECT COUNT(*) FROM train_admission'),
+                  ('train custody', 'SELECT COUNT(*) FROM train_custody_witness'),
+                  ('train home waits', 'SELECT COUNT(*) FROM train_home_wait'))
+
+    def rollback_hold(self):
+        """What clear_rollback_hold would do, without doing it.
+
+        Returns {'reason', 'loaded_ledger', 'store_ledger', 'in_flight': {what: count}}, or
+        None when the store holds no rollback it can clear."""
+        reason = self._meta('hold_reason')
+        found = re.fullmatch(r'rollback: loaded save ledger (\d+), store ledger (\d+)', reason or '')
+        if not found:
+            return None
+        in_flight = {}
+        for name, sql in self._IN_FLIGHT:
+            count = self.db.execute(sql).fetchone()[0]
+            if count:
+                in_flight[name] = count
+        return {'reason': reason, 'loaded_ledger': int(found.group(1)), 'store_ledger': int(found.group(2)),
+                'in_flight': in_flight}
+
+    def clear_rollback_hold(self, reason):
+        """Lift a rollback hold when nothing is in flight, and let the world's save reconcile.
+
+        The world that loaded the older save keeps repeating that save's transfer
+        state until it reconciles, so clearing hold_reason alone would only hold
+        again at its next load. The store's ledger is set back to the one that
+        save lists and confirmed_generation is emptied, so the next load is
+        confirmed instead. Refused while any transfer, escrow, journal entry,
+        unconfirmed effect or train hold remains: those need the reviewed
+        recovery of TRANSFER-STORAGE-SQLITE.md. Never touches fences.
+
+        The running world keeps its own hold until it restarts."""
+        with self._tx():
+            plan = self.rollback_hold()
+            if plan is None:
+                raise TransferError('the store is not on a rollback hold')
+            if plan['reason'] != reason:
+                raise TransferError('hold reason changed; re-read status first')
+            if plan['in_flight']:
+                raise TransferError('travel is still in flight (%s); follow the recovery steps instead'
+                                    % ', '.join('%s %d' % item for item in sorted(plan['in_flight'].items())))
+            self._set_meta('ledger_seq', plan['loaded_ledger'])
+            self._set_meta('confirmed_generation', '')
+            self._set_meta('hold_reason', '')
+            return {'cleared': reason, 'ledger_seq': plan['loaded_ledger']}

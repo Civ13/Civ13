@@ -128,8 +128,8 @@ var/global/los_eye_offsets_paused = FALSE
 	eye_quadrant_x = qx
 	eye_quadrant_y = qy
 	if (los_eye_offsets_allowed())
-		eye_qx = los_eye_quantized(body.step_x)
-		eye_qy = los_eye_quantized(body.step_y)
+		eye_qx = los_eye_quantized(eye_step_x)
+		eye_qy = los_eye_quantized(eye_step_y)
 	else if (where != eye_loc)
 		// Busy: a new tile starts at its centre; a step inside the same tile
 		// keeps the current eye until the server has room again.
@@ -209,7 +209,6 @@ var/global/los_eye_offsets_paused = FALSE
 	var/maxx = H.maxx
 	var/maxy = H.maxy
 	ground = new /list(side * side)
-	required = new /list(side * side)
 	var/list/floor_h = new /list(side * side)
 	var/base = 0
 	if (x >= 1 && x <= maxx && y >= 1 && y <= maxy)
@@ -233,6 +232,7 @@ var/global/los_eye_offsets_paused = FALSE
 		ground = null
 		required = null
 		return FALSE
+	required = new /list(side * side)
 	eye = base + eye_level
 	// The sweep works in sight units: ground scaled by LOS_TERRAIN_RELIEF.
 	var/sight_eye = base * LOS_TERRAIN_RELIEF + eye_level
@@ -253,7 +253,7 @@ var/global/los_eye_offsets_paused = FALSE
 				i = c - k
 				j = -k
 			else if (c <= left_col)
-				i = c - top_row - 1 - k
+				i = k - (left_col - c)
 				j = k
 			else if (c <= right_col)
 				i = -k
@@ -271,7 +271,7 @@ var/global/los_eye_offsets_paused = FALSE
 			var/lo
 			var/a
 			var/b
-			if (abs(i) >= abs(j))
+			if (abs(i) == k)
 				var/s = i > 0 ? 1 : -1
 				d = i - fx
 				dp = d - s
@@ -309,11 +309,12 @@ var/global/los_eye_offsets_paused = FALSE
 		var/low_j = max(0, hj - 1)
 		var/high_j = min(side - 1, hj + 1)
 		for (var/di in max(0, hi - 1) to min(side - 1, hi + 1))
-			for (var/dj in low_j to high_j)
-				if (hidden_flag[di * side + dj + 1])
+			var/row_start = di * side + 1
+			for (var/slot in row_start + low_j to row_start + high_j)
+				if (hidden_flag[slot])
 					count++
 		// The count includes the cell itself.
-		if (count - 1 <= LOS_SPECKLE_NEIGHBOURS)
+		if (count <= (LOS_SPECKLE_NEIGHBOURS + 1))
 			required[h] = ground[h] * LOS_TERRAIN_RELIEF
 	return TRUE
 
@@ -482,8 +483,7 @@ var/global/los_eye_offsets_paused = FALSE
 	var/turf/T = get_turf(target)
 	if (!T || los_turf_roofed(T))
 		return null
-	var/top = los_blocker_top(S, T, los_target_top(target))
-	return top
+	return los_blocker_top(S, T, los_target_top(target))
 
 // TRUE when the sight line from the eye to the query target passes over the
 // blocker B, measured at the blocker's centre.

@@ -145,6 +145,14 @@
 /obj/structure/component_workbench/bowyer/tool_recipes()
 	return bowyer_recipes()
 
+/obj/structure/component_workbench/bowyer/recipe_picker_details(choice, product, list/recipe)
+	var/list/details = list("[recipe["stave"]] stave", "1 bowstring")
+	if (recipe["bone"])
+		details += "[recipe["bone"]] bone"
+	if (recipe["sinew"])
+		details += "[recipe["sinew"]] backing sinew"
+	return details
+
 /obj/structure/component_workbench/bowyer/after_load()
 	..()
 	if (!(selected_tool in bowyer_recipes())) selected_tool = "Shortbow"
@@ -298,8 +306,8 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += "Select recipe"
 	if (!busy && ready(selected_tool)) options += "Make bow"
-	var/action = player_input(H, recipe_status(), name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, recipe_status(), options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Status") to_chat(H, recipe_status())

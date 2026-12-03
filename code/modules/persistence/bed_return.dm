@@ -5,6 +5,9 @@
 // Scalar ownership avoids a spatial reference from a character to another level.
 /obj/structure/bed/var/persistence_bed_owner_ckey
 
+// Saved with the body if another checkpoint happens between event release and Join.
+/mob/living/human/var/event_return_spot_pending = FALSE
+
 // One unread notice per owner per region; this is not part of the character
 // save or custody ledger. The marker survives ordinary world restarts.
 /proc/persistence_bed_notice_path(owner)
@@ -77,16 +80,28 @@
 // Tiles around a restored body searched for a safe return when its own is unsafe.
 #define PERSISTENCE_RETURN_SEARCH_RANGE 7
 
+// A deck laid over water holds a sleeper like dry ground: a floor cover over
+// it (a built hull's deck, a pier, a raft) or a modular ship's frame floor.
+/proc/persistence_deck_over_water(turf/T)
+	if(tile_floor_cover(T)) return TRUE
+	for(var/obj/structure/vehicleparts/frame/F in T)
+		return TRUE
+	return FALSE
+
 // The floor itself can hold a character: solid, dry and outside the old sleep zone.
 /proc/persistence_character_floor_usable(turf/T)
 	// An upper storey is open air under a floor cover (tile_occupancy.dm).
 	if(!tile_has_floor(T) || T.density || is_protected_sleep_location(T)) return FALSE
-	if(istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava)) return FALSE
+	if(istype(T, /turf/floor/lava)) return FALSE
+	// Water only under a deck: a bed aboard a boat or ship is slept in (floating_homes.dm).
+	if(istype(T, /turf/floor/beach/water) && !persistence_deck_over_water(T)) return FALSE
 	return TRUE
 
 /proc/persistence_character_turf_safe(turf/T, mob/living/human/H)
 	if(!persistence_character_floor_usable(T)) return FALSE
 	for(var/atom/movable/A in T)
+		// A modular ship's frame is the floor a character stands on, not an obstacle.
+		if(istype(A, /obj/structure/vehicleparts/frame)) continue
 		if(A != H && (A.density || istype(A, /mob/living))) return FALSE
 	return TRUE
 
@@ -160,7 +175,7 @@
 			if(B.assigned_to_other(client.owner_key())) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
-		return "This bed is not on solid, dry floor. Use a bed on solid ground."
+		return "This bed is not on solid, dry floor or a deck. Use a bed on solid ground or aboard."
 	if(buckled && buckled != bed) return "Get up from where you are sitting, then try Sleep again."
 	var/exiled = justice_exile_refusal(src, get_turf(bed))
 	if(exiled) return "You cannot claim a bed here: [exiled]."
@@ -190,6 +205,8 @@
 	return TRUE
 
 /map_storage/proc/character_return_turf(mob/living/human/H)
+	var/turf/fallback = get_turf(H)
+	if(H.event_return_spot_pending && persistence_character_turf_safe(fallback, H)) return fallback
 	var/obj/structure/bed/bed
 	var/ambiguous = FALSE
 	for(var/obj/structure/bed/B in world)
@@ -197,7 +214,6 @@
 		if(bed) ambiguous = TRUE
 		bed = B
 	if(!ambiguous && bed && bed.valid_character_bed(H)) return get_turf(bed)
-	var/turf/fallback = get_turf(H)
 	if(persistence_character_turf_safe(fallback, H)) return fallback
 	// Old sleep-zone residents retain their existing, validated return position.
 	if(H.inducedSSD)
@@ -230,7 +246,13 @@
 	if(!pending_return && !is_protected_sleep_location(H)) return TRUE
 	// Do not extract a saved passenger/driver from an external spatial owner.
 	// Those relationships require their ordinary dismount/unload reconciliation.
-	if(!isturf(H.loc) || H.riding || H.driver || H.driver_vehicle || H.riding_mob) return FALSE
+	if(!isturf(H.loc) || H.riding || H.riding_mob) return FALSE
+	if(H.driver || H.driver_vehicle)
+		// A fully restored ground bicycle seat can be reclaimed without moving anyone.
+		var/obj/structure/vehicle/bicycle/bike = H.driver_vehicle
+		if(!istype(bike, /obj/structure/vehicle/bicycle) || istype(bike, /obj/structure/vehicle/bicycle/airship) || bike.gc_destroyed || bike.gcDestroyed || bike.health <= 0) return FALSE
+		if(!H.driver || bike.loc != H.loc || bike.driver != H || bike.buckled_mob != H || H.buckled != bike || !(H in bike.ontop)) return FALSE
+		return persistence_character_floor_usable(H.loc)
 	var/turf/destination = character_return_turf(H)
 	if(!destination) return FALSE
 	if(H.loc != destination)
@@ -288,7 +310,7 @@
 	if(!persistence_bed_return_enabled()) return TRUE
 	if(!lobby || !lobby.client || lobby.client.mob != lobby) return FALSE
 	if(reclaim_saved_player(lobby)) return FALSE
-	if(!lobby.client || lobby.client.mob != lobby) return FALSE
+	if(!lobby || !lobby.client || lobby.client.mob != lobby) return FALSE
 	if(character_return_pending(lobby.client.owner_key()))
 		to_chat(lobby, SPAN_WARNING("Your existing character or world recovery is not ready. No new character was created. Retry Join after recovery; ask an administrator if the hold persists."))
 		note_character_return_hold(lobby)
@@ -327,5 +349,7 @@
 // A player who chose to sleep stays asleep on reconnect until they use Wake Up.
 // The refresh loop did not survive the save, so restart it here.
 /map_storage/proc/finish_character_return(mob/living/human/H)
-	if(H && H.inducedSSD && H.stat != DEAD)
+	if(!H) return
+	H.event_return_spot_pending = FALSE
+	if(H.inducedSSD && H.stat != DEAD)
 		H.sleep_update()

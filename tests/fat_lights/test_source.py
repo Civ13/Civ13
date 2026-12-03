@@ -52,6 +52,22 @@ class FatLightsSource(unittest.TestCase):
                                 f'Missing bronze lamp states {sorted({held_lit, held_unlit} - states)} in {path}')
         self.assertTrue(update.endswith('\n\tupdate_held_icon()'))
 
+    def test_held_torch_resolves_lit_and_unlit_sprites_in_both_hands(self):
+        source = read('code/modules/1713/lantern.dm')
+        torch = source.split('/obj/item/flashlight/torch\n', 1)[1].split('\n\n', 1)[0]
+        update = source.split('/obj/item/flashlight/torch/update_icon()\n', 1)[1].split('\n\n', 1)[0]
+        lit = re.search(r'\tif \(on\)\n\t\titem_state = "([^"]+)"', update)[1]
+        unlit = re.search(r'\telse\n\t\titem_state = "([^"]+)"', update)[1]
+
+        self.assertNotEqual(lit, unlit)
+        for slot, hand in (('l', 'left'), ('r', 'right')):
+            with self.subTest(hand=hand):
+                mapping = re.search(rf"^\t\tslot_{slot}_hand_str = '([^']+)'", torch, re.M)
+                path = mapping[1] if mapping else f'icons/mob/items/{hand}hand.dmi'
+                states = dmi_states(path)
+                self.assertEqual(set(), {lit, unlit} - states, path)
+        self.assertTrue(update.endswith('\n\tupdate_held_icon()'))
+
     def test_rendered_oil_is_worth_the_fat_it_came_from(self):
         # A piece of fat is 10 lard and renders to 5 fat oil, so oil burns twice as long a unit.
         self.assertIn('reagents.add_reagent("lard", 10)', read('code/modules/reagents/reagent_containers/food/snacks/meat.dm'))
@@ -88,6 +104,14 @@ class FatLightsSource(unittest.TestCase):
         body = harvest.split('/mob/living/simple_animal/proc/harvest_fat_pieces(size)\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('/mob/living/simple_animal/hostile/mammoth))\n\t\treturn 8', body)
         self.assertIn('if (!has_fat)\n\t\treturn 0', body)
+
+    def test_fat_lamp_makes_a_torch_from_a_handle(self):
+        light = read('code/modules/1713/light_fuel.dm')
+        block = light.split('/obj/item/flashlight/lantern/fat_lamp))\n', 1)[1].split('\n\tif (istype(W, /obj/item/weapon/reagent_containers)', 1)[0]
+        self.assertIn('TORCH_NEW_FUEL * FAT_LAMP_BURN_RATIO', block)
+        self.assertIn('lamp.fuel -= lamp_fuel_needed', block)
+        self.assertIn('does not hold enough fat', block)
+        self.assertEqual('3', re.search(r'#define FAT_LAMP_BURN_RATIO (\d+)', light)[1])
 
     def test_recipes_are_researched(self):
         recipes = read('config/crafting/material_recipes_global.txt')

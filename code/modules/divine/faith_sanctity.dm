@@ -9,7 +9,7 @@
 // and worship that feeds the temple. To be sanctified a clergy member leads or
 // attends 3 worship sessions on 3 real days, keeps a 10-minute vigil at a
 // faith altar, has Stain under 25, and is consecrated: by the faith's head, or
-// by the god's Grant when the god chose that (Set requirements >
+// by the god's Grant when the god chose that (Ledger > Requirements >
 // Consecration). The head counts as sanctified while their Stain is under 25.
 // Sanctity is kept by account in the faith registry (F["sanctified"]), so it
 // travels and a head or god can grant it while the clergy member is away. It

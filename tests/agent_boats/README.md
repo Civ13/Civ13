@@ -10,6 +10,12 @@ removed, then runs `probe.dm` on a 40 x 40 outdoor level with a river (one
 shallow column, four deep ones) using the pinned BYOND build. It needs every
 assertion to pass and no runtime errors.
 
+The loaded motorboat case uses the rudder to start, downshift, and stop after
+the diesel engine stalls. It also leaves the stalled boat in gear and checks
+that the hull, pilot, and crate stay at the last powered tile.
+
+## Route, boarding, and agent controls
+
 Covered: deep and shallow water classes; `character_route` needing a boat with
 the launch, landing and walk/boat/walk legs, the raft recipe, and walking a
 bridge instead when one exists; a goal off the map clamped to its edge; an
@@ -19,5 +25,9 @@ the way back; nearby boats in `character_observe`; boarding twice refused; a
 motor boat's stall reasons (no fuel, engine off) and its fuel and cargo row;
 dragging a crate onto a boat's deck, and refusing a drag out of reach.
 
-Not covered: sail and engine-in-gear movement loops, wind, and boats crossing
+The sailing outrigger cases use the pilot's rudder to retract the sails while a
+step is pending, hoist again after the cooldown, and turn a loaded boat toward
+shore before its next step. They check the hull, pilot and crate positions.
+
+Not covered: engine-in-gear movement loops, variable wind, and boats crossing
 map areas that block rafts (the Caribbean sea).

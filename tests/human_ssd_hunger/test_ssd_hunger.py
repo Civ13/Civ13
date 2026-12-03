@@ -44,12 +44,12 @@ class SleepHungerChecks(unittest.TestCase):
         self.assertEqual(old(False, 'bed', 1, 1), 2)
 
     def test_sleep_burns_no_calories(self):
-        # Asleep, thirst keeps the slow rate, the stomach empties a quarter as fast
+        # Asleep, thirst keeps the slow rate, the stomach empties more slowly
         # and no calories are burned (code/modules/diet/calories.dm).
         fragment = production()
         asleep = fragment[fragment.index(ASLEEP):]
         self.assertEqual(asleep.count('((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)'), 1)
-        self.assertIn('nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m', asleep)
+        self.assertIn('nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m)', asleep)
         self.assertNotIn('burn_food', fragment)
 
 

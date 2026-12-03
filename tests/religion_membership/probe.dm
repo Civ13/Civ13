@@ -28,6 +28,42 @@
 /mob/living/human/religion_probe/fully_replace_character_name(oldname, newname)
 	name = newname
 
+// Script only the three dialog responses while exercising the real Manage Faith menu.
+/datum/agent_character/rank_title_probe
+	var/title_response
+	var/title_prompts = 0
+
+/datum/agent_character/rank_title_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "Rename a rank" && kind == "text" && can_cancel)
+		title_prompts++
+		return title_response
+	return ..()
+
+/mob/living/human/religion_probe/faith_sanctity_choice(choice)
+	var/datum/agent_character/rank_title_probe/A = agent_character_for(src)
+	if (istype(A) && choice == "Rename a rank")
+		A.pending_choice = "novice"
+	return ..()
+
+/proc/religion_probe_rank_title(mob/living/human/H, mob/living/human/member)
+	var/datum/agent_character/rank_title_probe/A = new
+	agent_characters[H] = A
+	var/default_title = faith_title(H.religion, "novice", member.gender)
+	for (var/answer in list("Pathfinder", null, ""))
+		A.pending_choice = "Rename a rank"
+		A.pending_choice_until = world.time + 30
+		A.title_response = answer
+		H.clergy()
+		member.faith_sync()
+		if (isnull(answer))
+			religion_probe_check(member.religious_title == "Pathfinder", "Cancel preserves the current rank title")
+		else if (answer == "")
+			religion_probe_check(member.religious_title == default_title, "confirming an empty title restores the tradition's default")
+		else
+			religion_probe_check(member.religious_title == answer, "confirming a replacement title updates the novice")
+	religion_probe_check(A.title_prompts == 3, "all three actions reached the rank title dialog")
+	agent_characters -= H
+
 var/religion_probe_failures = 0
 var/religion_probe_runtime_error = FALSE
 
@@ -82,6 +118,7 @@ var/religion_probe_runtime_error = FALSE
 	religion_probe_check(J.faith_appoint(K, "novice") && K.faith_rank_now() == "novice" && K.religious_title == "Initiate", "clergy make novices")
 	var/list/F = faith_get("New Creed")
 	religion_probe_check(F["ranks"]["probeclergy"]["rank"] == "clergy" && F["ranks"]["probemember"]["rank"] == "novice", "the roster keeps clergy and novices")
+	religion_probe_rank_title(H, K)
 	religion_probe_check(H.faith_rename_title("novice", "Seeker") && K.faith_sync() && K.religious_title == "Seeker", "the head renames a rank")
 	// Excommunication.
 	religion_probe_check(J.faith_step(K, "admonition", "late to worship") && K.religion == "New Creed" && K.faith_may_worship(), "an admonition is only a warning")

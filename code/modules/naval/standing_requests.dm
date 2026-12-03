@@ -255,7 +255,7 @@
 	var/list/lines = list()
 	for (var/obj/standing_request/R in standing_requests())
 		lines += R.describe()
-	return lines.len ? jointext(lines, "<br>") : "No standing requests are posted here."
+	return lines.len ? jointext(lines, "\n") : "No standing requests are posted here."
 
 // Why H may not post a request here now, or null.
 /// Returns why H cannot post a standing request here, or null.
@@ -302,95 +302,143 @@
 	log_game("[key_name(H)] posted a standing request for [amount] [key] at the freight depot at [x],[y],[z] (pay [R.pay_total]).")
 	return R
 
-/// Opens the standing requests menu for H.
-/obj/structure/berth/quay/depot/proc/standing_requests_menu(mob/living/human/H)
-	var/party = party_train_party_of(H)
-	var/list/options = list("Post a request")
-	if (standing_requests().len)
-		options += "Fill a request"
-	if (party && standing_requests(party).len)
-		options += list("Collect deliveries", "Withdraw a request")
-	var/choice = WWinput(H, standing_requests_text(), "Standing requests", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+/// Returns the game sprite for a standing request good.
+/proc/standing_request_picker_icon(key)
+	if (standing_request_is_fuel(key))
+		return /obj/item/weapon/reagent_containers/glass/barrel/jerrycan
+	var/list/good = standing_request_goods()[key]
+	return good ? good[2] : null
+
+/// Captures a request's identity and displayed terms for an outstanding choice.
+/obj/standing_request/proc/menu_terms()
+	return json_encode(list(request_id, good, poster_party, describe()))
+
+/// Selects the requested good before the existing native quantity prompt.
+/obj/structure/berth/quay/depot/proc/post_standing_request_menu(datum/freight_board_menu/menu)
+	var/mob/living/human/H = menu.user
+	var/why = standing_request_refusal(H)
+	if (why)
+		to_chat(H, SPAN_WARNING("You can't post a request: [why]."))
 		return
-	switch (choice)
-		if ("Post a request")
-			var/why = standing_request_refusal(H)
-			if (why)
-				to_chat(H, SPAN_WARNING("You can't post a request: [why]."))
-				return
-			var/list/names = list()
-			for (var/key in standing_request_goods())
-				names[capitalize(standing_request_good_name(key))] = key
-			var/pick = WWinput(H, "What do you want? Hold the pay (one stack, such as coins) in your hand to offer it; for fuel, hold the empty container it goes into.", "Standing requests", "Cancel", names + list("Cancel"))
-			var/key = names[pick]
-			if (!key || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			var/obj/item/held = H.get_active_hand()
-			var/obj/item/weapon/reagent_containers/container = null
-			var/obj/item/stack/pay = null
-			if (standing_request_is_fuel(key))
-				container = held
-				if (!istype(container) || !container.reagents || container.reagents.total_volume > 0)
-					to_chat(H, SPAN_WARNING("Hold the empty container the fuel goes into."))
-					return
-				pay = H.get_inactive_hand()
-			else
-				pay = held
-			if (pay && !istype(pay, /obj/item/stack))
-				pay = null
-			var/amount = player_input(H, "How many [standing_request_good_name(key)]? (1 to [STANDING_REQUEST_MAX_AMOUNT])", "Standing requests", 100, "num", null, TRUE)
-			if (isnull(amount) || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			if (pay && !(pay in list(H.l_hand, H.r_hand)))
-				pay = null
-			if (container && !(container in list(H.l_hand, H.r_hand)))
-				return
-			var/obj/standing_request/R = post_standing_request(H, key, amount, pay, container)
-			if (!R)
-				to_chat(H, SPAN_WARNING("The request could not be posted."))
-				return
-			to_chat(H, SPAN_NOTICE("You post a standing request: [R.describe()]"))
-		if ("Fill a request")
-			var/obj/item/held = H.get_active_hand()
-			var/list/fits = list()
-			for (var/obj/standing_request/R in standing_requests())
-				if (R.wanted > 0 && standing_request_offer_amount(held, R.good) > 0)
-					fits[R.describe()] = R
-			if (!fits.len)
-				to_chat(H, SPAN_WARNING("Hold what a request wants: a stack of it, or a container of the fuel."))
-				return
-			var/pick = WWinput(H, "Fill which request?", "Standing requests", "Cancel", fits + list("Cancel"))
-			var/obj/standing_request/R = fits[pick]
-			if (!R || QDELETED(R) || R.loc != src || get_dist(H, src) > 1 || H.get_active_hand() != held)
-				return
-			var/took = R.fill(H, held)
-			if (!took)
-				to_chat(H, SPAN_WARNING("The request took nothing."))
-				return
-			log_game("[key_name(H)] filled [took] [R.good] of a standing request at [x],[y],[z].")
-			to_chat(H, SPAN_NOTICE("You hand in [took] [standing_request_good_name(R.good)]."))
-		if ("Collect deliveries")
-			var/n = 0
-			for (var/obj/standing_request/R in standing_requests(party))
-				n += R.collect(H)
-				if (R.wanted <= 0 && R.received() <= 0 && !R.fuel_container() && !R.pay_stack())
-					qdel(R)
-				else if (R.wanted <= 0 && standing_request_is_fuel(R.good))
-					R.withdraw(H)
-					n++
-			to_chat(H, n ? SPAN_NOTICE("You collect what was handed in.") : SPAN_WARNING("Nothing has been handed in yet."))
-		if ("Withdraw a request")
-			var/list/mine = list()
-			for (var/obj/standing_request/R in standing_requests(party))
-				mine[R.describe()] = R
-			var/pick = WWinput(H, "Withdraw which request? What was handed in and the pay left come back to you.", "Standing requests", "Cancel", mine + list("Cancel"))
-			var/obj/standing_request/R = mine[pick]
-			if (!R || QDELETED(R) || R.loc != src || get_dist(H, src) > 1 || party_train_party_of(H) != R.poster_party)
-				return
+	var/list/rows = list()
+	for (var/key in standing_request_goods())
+		rows += list(picker_option(capitalize(standing_request_good_name(key)), "", standing_request_picker_icon(key), value = key))
+	var/key = pick_option(H, "What do you want? Hold the pay (one stack, such as coins) in your hand to offer it. For fuel, hold an empty container in your active hand and the pay in your other hand.", "Standing requests", rows)
+	if (!key || !menu.current())
+		return
+	var/obj/item/held = H.get_active_hand()
+	var/obj/item/weapon/reagent_containers/container
+	var/obj/item/stack/pay
+	if (standing_request_is_fuel(key))
+		container = held
+		if (!istype(container) || !container.reagents || container.reagents.total_volume > 0)
+			to_chat(H, SPAN_WARNING("Hold the empty container the fuel goes into."))
+			return
+		pay = H.get_inactive_hand()
+	else
+		pay = held
+	if (!istype(pay))
+		pay = null
+	var/pay_amount = pay?.amount
+	var/amount = player_input(H, "How many [standing_request_good_name(key)]? (1 to [STANDING_REQUEST_MAX_AMOUNT])", "Standing requests", 100, "num", null, TRUE)
+	if (!isnum(amount) || !menu.current())
+		return
+	var/list/hands = list(H.l_hand, H.r_hand)
+	if (!isnull(pay_amount) && (QDELETED(pay) || pay.loc != H || !(pay in hands) || pay.amount != pay_amount))
+		return
+	if (container && (QDELETED(container) || container.loc != H || !(container in hands)))
+		return
+	var/obj/standing_request/R = post_standing_request(H, key, amount, pay, container)
+	if (!R)
+		to_chat(H, SPAN_WARNING("The request could not be posted."))
+		return
+	to_chat(H, SPAN_NOTICE("You post a standing request: [R.describe()]"))
+
+/// Picks an exact request to fill or withdraw and checks the terms again after waiting.
+/obj/structure/berth/quay/depot/proc/choose_standing_request(datum/freight_board_menu/menu, withdrawing = FALSE)
+	var/mob/living/human/H = menu.user
+	var/obj/item/held = withdrawing ? null : H.get_active_hand()
+	var/list/rows = list()
+	var/list/terms = list()
+	var/list/available_goods = list()
+	for (var/obj/standing_request/R in standing_requests(withdrawing ? menu.party : null))
+		if (!withdrawing)
+			var/amount = standing_request_offer_amount(held, R.good)
+			if (R.wanted <= 0 || amount <= 0)
+				continue
+			available_goods[R] = amount
+		terms[R] = R.menu_terms()
+		rows += list(picker_option("[length(rows) + 1]. [R.describe()]", "", standing_request_picker_icon(R.good), value = R))
+	if (!withdrawing && !length(rows))
+		to_chat(H, SPAN_WARNING("Put a stack of the requested goods or a container of the requested fuel in your active hand."))
+		return
+	var/message = withdrawing ? "Withdraw which request? What was handed in and the pay left come back to you." : "Fill which request?"
+	var/obj/standing_request/R = pick_option(H, message, "Standing requests", rows)
+	if (QDELETED(R) || !menu.current() || R.loc != src || terms[R] != R.menu_terms())
+		return
+	if (withdrawing)
+		if (R.poster_party != menu.party)
+			return
+		R.withdraw(H)
+		log_game("[key_name(H)] withdrew a standing request at [x],[y],[z].")
+		to_chat(H, SPAN_NOTICE("You take the request down."))
+		return
+	if (QDELETED(held) || held.loc != H || H.get_active_hand() != held || standing_request_offer_amount(held, R.good) != available_goods[R])
+		return
+	var/took = R.fill(H, held)
+	if (!took)
+		to_chat(H, SPAN_WARNING("The request took nothing."))
+		return
+	log_game("[key_name(H)] filled [took] [R.good] of a standing request at [x],[y],[z].")
+	to_chat(H, SPAN_NOTICE("You hand in [took] [standing_request_good_name(R.good)]."))
+
+/// Collects only the posting party's requests shown when the board opened.
+/obj/structure/berth/quay/depot/proc/collect_standing_requests(datum/freight_board_menu/menu, list/terms)
+	var/list/current_requests = standing_requests(menu.party)
+	if (length(current_requests) != length(terms))
+		to_chat(menu.user, SPAN_NOTICE("The requests on this board have changed. Open it again."))
+		return
+	for (var/obj/standing_request/R in current_requests)
+		if (terms[R] != R.menu_terms())
+			to_chat(menu.user, SPAN_NOTICE("The requests on this board have changed. Open it again."))
+			return
+	var/mob/living/human/H = menu.user
+	var/n = 0
+	for (var/obj/standing_request/R in current_requests)
+		n += R.collect(H)
+		if (R.wanted <= 0 && R.received() <= 0 && !R.fuel_container() && !R.pay_stack())
+			qdel(R)
+		else if (R.wanted <= 0 && standing_request_is_fuel(R.good))
 			R.withdraw(H)
-			log_game("[key_name(H)] withdrew a standing request at [x],[y],[z].")
-			to_chat(H, SPAN_NOTICE("You take the request down."))
+			n++
+	to_chat(H, n ? SPAN_NOTICE("You collect what was handed in.") : SPAN_WARNING("Nothing has been handed in yet."))
+
+/// Opens the standing requests picker from the same depot and party.
+/obj/structure/berth/quay/depot/proc/standing_requests_menu(datum/freight_board_menu/menu)
+	if (!menu || menu.board != src || !menu.current())
+		return
+	var/list/rows = list(picker_option("Post a request", "", src, value = "post"))
+	var/list/requests = standing_requests()
+	if (length(requests))
+		rows += list(picker_option("Fill a request", "", /obj/structure/closet/crate, value = "fill"))
+	var/list/terms = list()
+	if (menu.party)
+		for (var/obj/standing_request/R in requests)
+			if (R.poster_party == menu.party)
+				terms[R] = R.menu_terms()
+	if (length(terms))
+		rows += list(picker_option("Collect deliveries", "", /obj/structure/closet/crate, value = "collect"))
+		rows += list(picker_option("Withdraw a request", "", src, value = "withdraw"))
+	var/action = pick_option(menu.user, standing_requests_text(), "Standing requests", rows)
+	if (!action || !menu.current())
+		return
+	switch (action)
+		if ("post")
+			post_standing_request_menu(menu)
+		if ("fill", "withdraw")
+			choose_standing_request(menu, action == "withdraw")
+		if ("collect")
+			collect_standing_requests(menu, terms)
 
 #undef STANDING_REQUESTS_MAX
 #undef STANDING_REQUESTS_PER_PARTY

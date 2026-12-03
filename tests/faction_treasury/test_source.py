@@ -49,7 +49,8 @@ class FactionTreasurySource(unittest.TestCase):
 
     def test_powers_rechecked_after_the_prompt(self):
         menu = self.text.split('/proc/treasury_menu(', 1)[1].split('\n/', 1)[0]
-        after = menu.split('var/choice = WWinput(', 1)[1]
+        after = menu.split('var/choice = pick_option(', 1)[1]
+        self.assertIn('!menu.current()', after)
         self.assertIn('!holds_key(user)', after)
         self.assertIn('!map.is_faction_leader(user, faction)', after)
 

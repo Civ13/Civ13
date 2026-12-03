@@ -15,3 +15,9 @@ Production sources run in the shared resource-extraction constructor fixture wit
 - **Works vehicles:** the ten works models (`code/modules/craft/vehicle_works.dm`) are never one-go models and the hangar has none; a tank plan costs its listed price with Tracks and Turret stages, a truck plan has wheels and windows; a tank needs Mechanized Warfare and a truck does not; a rubber wheel is not a track. The main battle tank needs Modern Armor. Each of the ten is built through the player paths and rolls out keyed and named, filling its square on four wheels or tracks with an empty tank, no free guns, ammunition, shells or supplies, its turret only on tanks (the craftable turret, fitted with the craftable cannon and a gunner's and loader's seat, with a picture that exists), counts as hand built (it is taken apart into loose parts and the same parts assemble again), turns a full circle in place, and a step glides its frames for the whole step (cargo off its tile centre is slid by animation) and gives each glide back at rest.
 
 The slipway uses the same plans; its probe is `tests/naval_carrier/slipway_probe.dm`.
+
+`abandon_probe.dm` exercises the workshop's abandon action on an incomplete half-track. It checks that declining preserves the project, while confirming returns the fitted steel, wheels and track exactly once. The fixture supplies confirmation answers headlessly and skips the piece-fitting wait.
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/vehicle_projects/abandon_probe.dm
+```

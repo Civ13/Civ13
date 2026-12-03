@@ -24,6 +24,37 @@
 			broken++
 	return broken
 
+/proc/combat_predator_food_floor_checks()
+	world.maxz = 2
+	var/turf/upper_floor = locate(7, 4, 2)
+	var/mob/living/human/H = new(locate(1, 4, 1))
+	var/mob/living/simple_animal/hostile/sabertooth/lion/L = new(locate(6, 4, 1))
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/bait = new(locate(8, 4, 1))
+	combat_assert(L.distract_with_food(bait, H) && L.moving && L.target_obj == bait, "Fixture predator did not start walking to bait")
+	var/hunger_before = L.simplehunger
+	bait.persistence_set_loc(upper_floor)
+	var/bait_busy = L.food_distraction_tick()
+	var/bait_preserved = !QDELETED(bait) && bait.loc == upper_floor && L.simplehunger == hunger_before
+	var/bait_route_cleared = !L.distracted_by && !L.moving && !L.target_obj && !L.found_path.len
+	qdel(bait)
+
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = 300
+	var/mob/living/simple_animal/deer/carcass = new(locate(7, 4, 1))
+	carcass.adjustBruteLoss(carcass.maxHealth * 2)
+	combat_assert(L.start_feeding(carcass), "Fixture predator did not start eating a carcass on its floor")
+	carcass.persistence_set_loc(locate(8, 4, 1))
+	combat_assert(L.predator_feeding_tick() && L.moving && L.target_obj == carcass, "Fixture predator did not follow a carcass moved on its floor")
+	carcass.persistence_set_loc(upper_floor)
+	var/carcass_busy = L.predator_feeding_tick()
+	var/carcass_preserved = !QDELETED(carcass) && carcass.loc == upper_floor && !carcass.carcass_eaten && L.simplehunger == 300
+	var/carcass_route_cleared = !L.feeding_on && !L.moving && !L.target_obj && !L.found_path.len
+	combat_assert(!bait_busy && bait_preserved && bait_route_cleared && !carcass_busy && carcass_preserved && carcass_route_cleared, "Predator fed across floors (bait busy/preserved/route cleared: [bait_busy]/[bait_preserved]/[bait_route_cleared]; carcass: [carcass_busy]/[carcass_preserved]/[carcass_route_cleared])")
+	combat_assert(!L.start_feeding(carcass) && !L.feeding_on, "Predator started another meal on the other floor")
+
 /proc/combat_predator_checks()
 	// Earlier fixtures leave animals and testers on this small map.
 	for (var/mob/living/M in world)
@@ -33,6 +64,29 @@
 	var/mob/living/simple_animal/hostile/sabertooth/lion/L = new(locate(6, 4, 1))
 	L.see_in_dark = 8
 	L.idle_vision_range = 7
+	L.aggro_vision_range = 7
+
+	// A hunter loses sight for one AI tick and the prey returns before the next.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.aggro_vision_range = 3
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	L.AttackTarget()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.chase_cooling_down(H), "Losing sight should end the attack without imposing a chase cooldown")
+	H.forceMove(locate(5, 4, 1))
+	L.turns_since_move = 0
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_ATTACK && L.target_mob == H, "Hunter stayed idle when its quarry returned to view")
+	// The same returning person is no longer eligible once the lion is fed
+	// and they stay beyond its encroachment range.
+	H.forceMove(locate(1, 4, 1))
+	L.AttackTarget()
+	L.simplehunger = 1000
+	H.forceMove(locate(2, 4, 1))
+	L.turns_since_move = 0
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.target_mob, "Hunter reacquired a person it would no longer hunt")
 	L.aggro_vision_range = 7
 
 	// Fed and not crowded: the person is ignored.

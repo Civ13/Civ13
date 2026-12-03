@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('gaia_host', ROOT / 'scripts/gaia-host/gaia_host.py')
 gaia_host = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gaia_host)
+spawn_relay = gaia_host.spawn_relay
 
 TOKEN = 'a' * 32
 SESSION = 'b' * 32
@@ -217,6 +218,37 @@ class GaiaHostTests(unittest.TestCase):
             self.assertNotIn('committed', world)
         self.machine.hung = True
         self.assertNotIn('world', self.host.status())
+
+    def test_status_keeps_the_completed_save_stamp_through_failure_and_restart(self):
+        current = self.repo / 'map_saves'
+        backup = self.repo / 'map_backups'
+        backup.mkdir()
+        previous, candidate = 'round-v2:' + 'a' * 32, 'round-v2:' + 'b' * 32
+        earlier, later = '2026-12-02 08:06', '2026-12-02 12:17'
+        marker = 'save_complete.txt'
+        field = 'last_successful_save_utc'
+
+        def metadata(directory, generation, stamp):
+            (directory / 'round.json').write_text(json.dumps({'version': 2, 'generation': generation,
+                                                              'saved_at': {'utc': stamp}}), encoding='utf-8')
+
+        self.assertIsNone(self.host.status()[field])
+        for directory in (current, backup):
+            metadata(directory, previous, earlier)
+            (directory / marker).write_text(previous, encoding='utf-8')
+        self.assertEqual(earlier, self.host.status()[field])
+
+        metadata(current, candidate, later)
+        self.assertEqual(earlier, self.host.status()[field], 'a mismatched marker cannot publish a candidate')
+        (current / marker).unlink()
+        restarted = gaia_host.Host(self.config, self.machine)
+        self.assertEqual(earlier, restarted.status()[field])
+        self.assertEqual(earlier, restarted.status(observed_world=lambda: None)[field])
+
+        (current / marker).write_text(candidate, encoding='utf-8')
+        self.assertEqual(later, restarted.status()[field])
+        metadata(current, candidate, None)
+        self.assertIsNone(restarted.status()[field], 'do not substitute an older timestamp for an unstamped save')
 
     def test_start_fresh_world_writes_revision_and_runs_the_task(self):
         operation = self.accept('start')
@@ -881,9 +913,47 @@ class NoConsoleWindowTests(unittest.TestCase):
                 error.winerror = 5
                 raise error
             return mock.Mock(pid=7)
-        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen):
+        # No host service answers: the child starts inside the job, as before.
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', lambda argv, cwd=None, log=None: None):
             self.assertEqual(7, gaia_host.popen_detached(['dd.exe']).pid)
         self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB, gaia_host.DETACH_FLAGS])
+
+    def test_a_job_that_forbids_leaving_hands_the_start_to_the_host_service(self):
+        # Gaia, 2026-12-02 01:04 ET: the Claude app's job refuses breakaway, so a world a
+        # Claude session started went down with an app update. The service starts it instead.
+        from unittest import mock
+        seen, asked = [], []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            error = OSError('Access is denied')
+            error.winerror = 5
+            raise error
+
+        def request(argv, cwd=None, log=None):
+            asked.append((argv, cwd, log))
+            return 4321
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', request):
+            self.assertEqual(4321, gaia_host.popen_detached(['dd.exe', 'x.dmb'], cwd='D:/region', log='agent.log').pid)
+        self.assertEqual(seen, [gaia_host.DETACH_FLAGS | gaia_host.CREATE_BREAKAWAY_FROM_JOB])
+        self.assertEqual(asked, [(['dd.exe', 'x.dmb'], 'D:/region', 'agent.log')])
+
+    def test_the_service_never_relays_its_own_starts(self):
+        from unittest import mock
+        seen = []
+
+        def popen(argv, **kwargs):
+            seen.append(kwargs['creationflags'])
+            if kwargs['creationflags'] & gaia_host.CREATE_BREAKAWAY_FROM_JOB:
+                error = OSError('Access is denied')
+                error.winerror = 5
+                raise error
+            return mock.Mock(pid=9)
+        with mock.patch.object(gaia_host.os, 'name', 'nt'), mock.patch.object(gaia_host.subprocess, 'Popen', popen), \
+                mock.patch.object(spawn_relay, 'request', side_effect=AssertionError('relayed')):
+            self.assertEqual(9, gaia_host.popen_detached(['dd.exe'], relay=False).pid)
 
     def test_other_start_failures_are_not_retried(self):
         from unittest import mock

@@ -48,6 +48,12 @@
 	if (state == CONTRACT_TAKEN)
 		. += " Taken by the [taker_craft] ([taker_name])[done ? ", done and waiting to be reported" : ""]."
 
+/// Captures the displayed terms and exact site for a pending depot selection.
+/obj/craft_contract/land/proc/menu_terms()
+	var/obj/craft_contract/land/cargo/C = src
+	var/obj/structure/closet/crate/K = istype(C) && state == CONTRACT_TAKEN ? C.crate() : null
+	return json_encode(list(contract_id, spot_x, spot_y, spot_z, state, taker_party, K ? REF(K) : null, describe(null)))
+
 // The compass point from one tile towards another, by the angle between
 // them, so a spot a long way east and a little north reads as east.
 /// Returns the compass bearing word from one turf to the target, or here when they are the same.
@@ -275,10 +281,10 @@ var/global/list/depot_cargo = list()
 	var/list/all = jobs()
 	if (!all.len)
 		return "The depot has no work of its own just now."
-	var/list/lines = list("<b>The depot pays for:</b>")
+	var/list/lines = list("The depot pays for:")
 	for (var/obj/craft_contract/land/J in all)
 		lines += J.describe(get_turf(src))
-	return jointext(lines, "<br>")
+	return jointext(lines, "\n")
 
 // A crew takes a job: the stake or the note is handed over, and a lost
 // crate is where the note says. FALSE with job_refusal set when it cannot.
@@ -343,6 +349,10 @@ var/global/list/depot_cargo = list()
 		qdel(J)
 		.++
 
+/// Checks whether a lost cargo crate stands within reach of this depot.
+/obj/structure/berth/quay/depot/proc/job_crate_at_depot(obj/structure/closet/crate/K)
+	return K && isturf(K.loc) && K.z == z && get_dist(K, src) <= DEPOT_JOB_REACH
+
 // Takes in the crate of each lost cargo job of this character's party.
 /// Accepts H's party's lost cargo crates near the depot and pays out. Returns the number handed in.
 /obj/structure/berth/quay/depot/proc/hand_in_cargo(mob/living/human/H)
@@ -353,7 +363,7 @@ var/global/list/depot_cargo = list()
 		return
 	for (var/obj/craft_contract/land/cargo/J in jobs(CONTRACT_TAKEN, party))
 		var/obj/structure/closet/crate/K = J.crate()
-		if (!K || !isturf(K.loc) || K.z != z || get_dist(K, src) > DEPOT_JOB_REACH)
+		if (!job_crate_at_depot(K))
 			job_refusal = K ? "the crate must stand within [DEPOT_JOB_REACH] tiles of the depot" : "that crate is gone: give the job up"
 			continue
 		// What somebody put in it is theirs: it stays where the crate stood.
@@ -373,53 +383,84 @@ var/global/list/depot_cargo = list()
 	qdel(J)
 	return TRUE
 
-/// Returns an assoc list of numbered job descriptions to jobs for a menu.
-/obj/structure/berth/quay/depot/proc/job_choices(list/from)
-	. = list()
-	var/n = 0
-	for (var/obj/craft_contract/land/J in from)
-		n++
-		.["[n]. [J.describe(get_turf(src))]"] = J
+/// Lists the completed surveys or on-site cargo the current payment action would accept.
+/obj/structure/berth/quay/depot/proc/job_payout_snapshot(party, survey)
+	var/list/ready = list()
+	if (party)
+		for (var/obj/craft_contract/land/J in jobs(CONTRACT_TAKEN, party))
+			if (survey)
+				if (istype(J, /obj/craft_contract/land/survey) && J.done)
+					ready += list(list(REF(J), J.menu_terms()))
+			else if (istype(J, /obj/craft_contract/land/cargo))
+				var/obj/craft_contract/land/cargo/C = J
+				var/obj/structure/closet/crate/K = C.crate()
+				if (job_crate_at_depot(K))
+					ready += list(list(REF(C), C.menu_terms()))
+	return json_encode(ready)
 
-/// Opens the depot work menu for H.
-/obj/structure/berth/quay/depot/proc/jobs_menu(mob/living/human/H)
-	fill_jobs()
-	var/party = job_party(H)
-	var/list/options = list()
-	if (jobs(CONTRACT_OPEN).len)
-		options += "Take a job"
-	if (party && jobs(CONTRACT_TAKEN, party).len)
-		options += list("Report a survey", "Hand in lost cargo", "Give up a job")
-	var/choice = WWinput(H, jobs_text(), "Depot work", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+/// Selects the exact offered or taken job, with a check of its current board and terms.
+/obj/structure/berth/quay/depot/proc/pick_depot_job(datum/freight_board_menu/menu, message, with_state, party = null)
+	var/list/rows = list()
+	var/list/terms = list()
+	for (var/obj/craft_contract/land/J in jobs(with_state, party))
+		terms[J] = J.menu_terms()
+		var/sprite = istype(J, /obj/craft_contract/land/survey) ? /obj/item/depot_guide/stake : /obj/structure/closet/crate
+		rows += list(picker_option("[length(rows) + 1]. [J.describe(get_turf(src))]", "", sprite, value = J))
+	var/obj/craft_contract/land/J = pick_option(menu.user, message, "Depot work", rows)
+	if (QDELETED(J) || !menu.current() || J.loc != src || terms[J] != J.menu_terms())
+		return null
+	return J
+
+/// Opens the depot work picker with the same actor and depot as the main menu.
+/obj/structure/berth/quay/depot/proc/jobs_menu(datum/freight_board_menu/menu)
+	if (!menu || menu.board != src || !menu.current())
 		return
-	switch (choice)
-		if ("Take a job")
-			var/list/found = job_choices(jobs(CONTRACT_OPEN))
-			var/pick = WWinput(H, "Take which job? It goes to your vehicle's party, and you are handed what you need to find the spot.", "Depot work", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/land/J = found[pick]
-			if (!istype(J) || QDELETED(J) || QDELETED(src) || get_dist(H, src) > 1)
+	fill_jobs()
+	var/mob/living/human/H = menu.user
+	var/party = job_party(H)
+	var/list/rows = list()
+	if (length(jobs(CONTRACT_OPEN)))
+		rows += list(picker_option("Take a job", "", /obj/item/depot_guide, value = "take"))
+	var/survey_payout
+	var/cargo_payout
+	if (party && length(jobs(CONTRACT_TAKEN, party)))
+		rows += list(picker_option("Report a survey", "", /obj/item/depot_guide/stake, value = "survey"))
+		rows += list(picker_option("Hand in lost cargo", "", /obj/structure/closet/crate, value = "cargo"))
+		rows += list(picker_option("Give up a job", "", /obj/item/depot_guide, value = "give_up"))
+		survey_payout = job_payout_snapshot(party, TRUE)
+		cargo_payout = job_payout_snapshot(party, FALSE)
+	var/board_text = jobs_text()
+	if (!length(rows))
+		to_chat(H, SPAN_NOTICE(replacetext(html_encode(board_text), "\n", "<br>")))
+		return
+	var/action = pick_option(H, board_text, "Depot work", rows)
+	if (!action || !menu.current() || job_party(H) != party)
+		return
+	switch (action)
+		if ("take")
+			var/datum/craft/crew_craft = freight_crew_craft(H)
+			var/crew_party = crew_craft?.register?.party
+			var/obj/craft_contract/land/J = pick_depot_job(menu, "Take which job? It goes to your vehicle's party, and you are handed what you need to find the spot.", CONTRACT_OPEN)
+			if (!J || freight_crew_craft(H) != crew_craft || crew_craft?.register?.party != crew_party)
 				return
 			if (!take_job(H, J))
 				to_chat(H, SPAN_WARNING("You cannot take it: [job_refusal]."))
 				return
 			log_game("[key_name(H)] took a depot [J.kind] job at [J.spot_x],[J.spot_y],[J.spot_z] for the [J.taker_craft].")
 			visible_message(SPAN_NOTICE("[H] takes a [J.kind] job for the [J.taker_craft]."))
-		if ("Report a survey")
-			var/paid = report_jobs(H)
+		if ("survey", "cargo")
+			var/survey = action == "survey"
+			var/payout = survey ? survey_payout : cargo_payout
+			if (job_payout_snapshot(party, survey) != payout)
+				to_chat(H, SPAN_NOTICE("The work ready to hand in has changed. Open Depot work again."))
+				return
+			var/paid = survey ? report_jobs(H) : hand_in_cargo(H)
 			if (paid)
-				visible_message(SPAN_NOTICE("[H] reports [paid] survey\s and is paid by the depot."))
+				var/work = survey ? "reports [paid] survey\s" : "hands in [paid] crate\s of lost cargo"
+				visible_message(SPAN_NOTICE("[H] [work] and is paid by the depot."))
 			else
 				to_chat(H, SPAN_WARNING("Nothing is paid: [job_refusal]."))
-		if ("Hand in lost cargo")
-			var/paid = hand_in_cargo(H)
-			if (paid)
-				visible_message(SPAN_NOTICE("[H] hands in [paid] crate\s of lost cargo and is paid by the depot."))
-			else
-				to_chat(H, SPAN_WARNING("Nothing is paid: [job_refusal]."))
-		if ("Give up a job")
-			var/list/found = job_choices(jobs(CONTRACT_TAKEN, party))
-			var/pick = WWinput(H, "Give up which job? It is struck off the board.", "Depot work", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/land/J = found[pick]
-			if (istype(J) && !QDELETED(src) && get_dist(H, src) <= 1 && give_up_job(H, J))
+		if ("give_up")
+			var/obj/craft_contract/land/J = pick_depot_job(menu, "Give up which job? It is struck off the board along with its survey stake or lost cargo crate.", CONTRACT_TAKEN, party)
+			if (J && job_party(H) == party && give_up_job(H, J))
 				to_chat(H, SPAN_NOTICE("You give the job up."))

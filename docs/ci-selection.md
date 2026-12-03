@@ -89,8 +89,11 @@ exclusion. Other selectors keep their original event base/head comparisons.
 
 When local history cannot prove the merge base, the shallow selection checkout
 fetches both exact event SHAs to depth 32. Only if the history is still incomplete
-does it retry at depth 2049. Both attempts share a 90-second fetch budget;
-invalid evidence or a failed fetch stops selection. Preparation matches
+does it deepen to 64 and, if still needed, to 2049. If Git reports that its shallow
+file changed during deepening, preparation retries the same depth and SHAs once.
+All fetches share the original 90-second budget and must produce a verified
+merge base. Invalid evidence, a repeated boundary error or any other fetch
+failure stops selection. Preparation matches
 actual selector eligibility: legacy callers with `build_prefix=false` retain
 all PR bases/actions, while build-prefix callers retain only supported ordinary
 PR scopes. Push/manual events do not take this Atlas-only preparation path. It verifies one merge base and at most 2048 commits above its proven

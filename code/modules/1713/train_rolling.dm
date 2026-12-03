@@ -103,7 +103,8 @@
 /// Schedules the next roll loop after delay.
 /obj/structure/trains/proc/roll_wait(delay)
 	if (SStimer)
-		addtimer(CALLBACK(src, PROC_REF(roll_loop)), delay)
+		// A fresh roll replaces any step that was still queued when it stopped.
+		addtimer(CALLBACK(src, PROC_REF(roll_loop)), delay, TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
 
 /// Makes one rolling step and schedules the next when the train is still rolling.
 /obj/structure/trains/proc/roll_loop()

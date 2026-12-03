@@ -435,8 +435,9 @@ class CellarTest(unittest.TestCase):
         for name, declaration in (('cellar_pumping', '/cellar_pumping'),
                                   ('refresh_after_dry_window', '/proc/refresh_after_dry_window'),
                                   ('stroke', '/proc/stroke')):
+            arguments = 'src, effort=1' if name == 'stroke' else 'src'
             setattr(pump, name, partial(
-                adapter.project(pumps, lever + declaration, 'src', env, method=True), pump))
+                adapter.project(pumps, lever + declaration, arguments, env, method=True), pump))
 
         pump.stroke()
         self.assertEqual((pump.pumped_until, pump.draw_revision), (400, 1))
@@ -481,7 +482,7 @@ class DugWellsTest(unittest.TestCase):
         self.assertNotIn('in world', wells)
         self.assertNotIn('/process()', wells)
         tools = (ROOT / 'code/modules/1713/tools.dm').read_text(encoding='utf-8')
-        self.assertIn('"Cesspit", "Well", "Cancel")', tools)
+        self.assertIn('picker_option("Well", ', tools)
         self.assertIn('shovel_dig_well(user, TB)', tools)
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
         self.assertIn('if (!well_build_site(get_turf(H)))', stack)

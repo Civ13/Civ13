@@ -102,9 +102,11 @@ class RegionWakeTests(unittest.TestCase):
         # A bare HTML fragment sent with browse() showed as raw text in the
         # 516 client (2026-11-08); /datum/browser wraps it in a document.
         verb = proc(GROUP, '/client/verb/view_regions')
-        self.assertIn('new(mob, "shard_regions"', verb)
-        self.assertIn('popup.open(FALSE)', verb)
-        self.assertNotIn('src << browse(html', verb)
+        self.assertIn('show_regions()', verb)
+        window = proc(GROUP, '/client/proc/show_regions')
+        self.assertIn('new(mob, "shard_regions"', window)
+        self.assertIn('popup.open(FALSE)', window)
+        self.assertNotIn('src << browse(html', window)
         panel = proc(GROUP, '/datum/shard_group/proc/panel_html')
         self.assertIn("<tr class='here'>", panel)
         self.assertIn('shard_kind_text(peer["kind"], id)', panel)
@@ -126,6 +128,22 @@ class RegionWakeTests(unittest.TestCase):
         self.assertLess(topic.index('next_region_refresh = world.time'), topic.index('shard_group.refresh_now()'))
         self.assertLess(topic.index('shard_group.refresh_now()'), topic.index('view_regions()'))
 
+    def test_regions_admin_wake_uses_the_wake_only_route_after_rechecking_grants(self):
+        window = proc(GROUP, '/client/proc/show_regions')
+        policy = proc(GROUP, '/client/proc/regions_wake_token')
+        action = proc(GROUP, '/client/proc/wake_region_from_panel')
+        self.assertIn('panel_html(regions_wake_token()', window)
+        self.assertIn('check_rights(R_SERVER, FALSE, src)', policy)
+        self.assertIn('"config/regions-admin-wake.txt"', policy)
+        self.assertIn('file2text(policy_file)', policy)
+        self.assertIn('lines[1] != "enabled"', policy)
+        self.assertIn('grantee == account', policy)
+        query = action.index('G.ask_doorman("wake=1&port=[port]")')
+        self.assertNotIn('&start=1', action)
+        check = action.index('token != regions_wake_token()', action.index('G.doorman_states()'))
+        self.assertLess(check, query)
+        self.assertLess(action.index('entry["state"] != "asleep"', check), query)
+
     def test_players_going_to_the_gate_join_its_public_port(self):
         # 2026-11-16: with Gaia as the gate, North America to Gaia through the
         # relay left players waiting for a manual reconnect.
@@ -133,7 +151,7 @@ class RegionWakeTests(unittest.TestCase):
         send = relay[relay.index('/datum/shard_group/proc/send_player('):relay.index('/datum/shard_group/proc/send_player_soon')]
         self.assertIn('if(id == gate)', send)
         self.assertLess(send.index('if(id == gate)'), send.index('ask_relay(route)'))
-        self.assertLess(send.index('if(id == gate)'), send.index('if(!public)'))
+        self.assertLess(send.index('if(id == gate)'), send.index('if(!public && !host_direct)'))
 
     def test_the_doorman_address_is_validated(self):
         body = proc(GROUP, '/datum/shard_group/proc/configure')
@@ -267,7 +285,7 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn('!C.local_connection() && gate_address())', send)
         self.assertLess(send.index('if(id == gate)'), front)
         self.assertLess(front, send.index('ask_relay(route)'))
-        self.assertLess(front, send.index('if(!public)'))
+        self.assertLess(front, send.index('if(!public && !host_direct)'))
         # Preserve the normal front-door redirect; an explicit roster
         # handoff must re-open its chooser rather than auto-forwarding.
         self.assertIn('var/roster = slot_check ? "?character_lobby=1" : ""', send)

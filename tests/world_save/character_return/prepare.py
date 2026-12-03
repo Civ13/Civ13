@@ -8,7 +8,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 COMMIT = 'f065e129e2b3c422236869218353db29c2bf62de'
-CASES = ('disk', 'repeat-return', 'failed-handoff', 'occupied-bed', 'destroyed-bed',
+CASES = ('disk', 'repeat-return', 'failed-handoff', 'interrupted-handoff', 'interrupted-logout', 'occupied-bed', 'destroyed-bed',
          'refused-move', 'redirected-move', 'reserved', 'recovery-hold', 'dead', 'tdm', 'expected-slot')
 CONTROLS = {
     'omit-claim-consume': ('repeat-return', 'FAIL: repeated return moved back to bed'),

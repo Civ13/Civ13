@@ -10,6 +10,8 @@
 // whose browser cannot run the modern window, and for agent characters.
 
 #define CRAFTING_WINDOW_ICONS_PER_PUSH 60
+#define CRAFTING_WINDOW_IMAGE_RETRY_LIMIT 8
+#define CRAFTING_WINDOW_INLINE_IMAGE_LIMIT 8192
 #define CRAFTING_WINDOW_PIN_LIMIT 60
 #define CRAFTING_WINDOW_RECENT_LIMIT 30
 #define CRAFTING_WINDOW_REACH_LIMIT 12
@@ -92,6 +94,10 @@ var/global/list/crafting_purpose_cache = list()
 	var/list/working
 	// The last full snapshot, reused while a craft is in progress.
 	var/list/cached
+	var/list/image_types // preview names actually offered by this window
+	var/list/image_retries // each name may be recovered once per window
+	var/list/image_recovery // last reply, echoed briefly if another snapshot overtakes it
+	var/image_recovery_until = 0
 	// Opened with the craft key: the material may be in either hand or loose
 	// on a tile next to the player, and the window offers the others in reach.
 	var/reach = FALSE
@@ -121,6 +127,9 @@ var/global/list/crafting_purpose_cache = list()
 	viewer = null
 	source = null
 	cached = null
+	image_types = null
+	image_retries = null
+	image_recovery = null
 
 // The same admission the classic list's Topic applies before any craft.
 /// Returns TRUE when H is still the viewer and the source stack is still usable for this window.
@@ -252,7 +261,7 @@ var/global/list/crafting_purpose_cache = list()
 	return TRUE
 
 /datum/crafting_window/ui_actions(ui_key)
-	return list("make", "makeable_only", "images", "atlas", "pin", "source", "detail", "process_atlas", "tech_tree")
+	return list("make", "makeable_only", "images", "image_retry", "atlas", "pin", "source", "detail", "process_atlas", "tech_tree")
 
 /datum/crafting_window/ui_action_fields(ui_key, action)
 	if (action == "make")
@@ -267,6 +276,14 @@ var/global/list/crafting_purpose_cache = list()
 	cached = data
 	data["working"] = working
 	data["detail"] = detail
+	// Opening and filtering can push data immediately after a recovery reply.
+	// Echo the reply briefly without growing the ordinary cached snapshot.
+	if (image_recovery)
+		if (world.time < image_recovery_until)
+			data = data.Copy()
+			data["image_recovery"] = image_recovery
+		else
+			image_recovery = null
 	ui = GLOB.nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
 	if (!ui)
 		var/datum/topic_state/crafting_window/window_state = new()
@@ -484,7 +501,11 @@ var/global/list/crafting_purpose_cache = list()
 	var/key = "[typepath]"
 	var/known = C.craft_icon_cache[key]
 	if (known)
-		return known == "-" ? "" : known
+		if (known == "-")
+			return ""
+		LAZYINITLIST(image_types)
+		image_types[known] = typepath
+		return known
 	if (budget[1] <= 0)
 		budget[2] = TRUE
 		return ""
@@ -498,7 +519,32 @@ var/global/list/crafting_purpose_cache = list()
 	var/filename = "craft_[md5(key)].png"
 	C << browse_rsc(icon(icon_file, state, SOUTH, 1), filename)
 	C.craft_icon_cache[key] = filename
+	LAZYINITLIST(image_types)
+	image_types[filename] = typepath
 	return filename
+
+/// Builds a bounded inline recovery batch for preview names already offered to this window.
+/datum/crafting_window/proc/recover_images(names)
+	if (!cached || !islist(image_types) || !istext(names) || length(names) > CRAFTING_WINDOW_IMAGE_RETRY_LIMIT * 43)
+		return
+	var/list/requested = splittext(names, ",")
+	if (requested.len > CRAFTING_WINDOW_IMAGE_RETRY_LIMIT)
+		return
+	var/list/recovered = list()
+	LAZYINITLIST(image_retries)
+	for (var/filename in requested)
+		var/atom/prototype = image_types[filename]
+		if (!prototype || image_retries[filename])
+			continue
+		image_retries[filename] = TRUE
+		var/icon/I = icon(initial(prototype.icon), initial(prototype.icon_state), SOUTH, 1)
+		var/encoded = agent_icon_base64(I)
+		recovered[filename] = istext(encoded) && length(encoded) <= CRAFTING_WINDOW_INLINE_IMAGE_LIMIT ? encoded : ""
+	if (!recovered.len)
+		return
+	image_recovery = recovered
+	image_recovery_until = world.time + 20
+	push_cached()
 
 /// Builds the data for one recipe row of the crafting window.
 /datum/crafting_window/proc/row_data(datum/stack_recipe/R, sublist, index, category, list/budget, list/pinned, list/recent)
@@ -631,6 +677,9 @@ var/global/list/crafting_purpose_cache = list()
 		if (!working && cached && cached["more_images"])
 			refresh()
 		return FALSE
+	if (href_list["image_retry"])
+		recover_images(href_list["image_retry"])
+		return FALSE
 	if (href_list["atlas"])
 		var/datum/stack_recipe/shown = find_recipe(href_list["atlas"])
 		if (shown && crafting_atlas_reference && crafting_atlas_reference.resource_exists("[shown.result_type]"))
@@ -725,6 +774,8 @@ var/global/list/crafting_purpose_cache = list()
 	return FALSE
 
 #undef CRAFTING_WINDOW_ICONS_PER_PUSH
+#undef CRAFTING_WINDOW_IMAGE_RETRY_LIMIT
+#undef CRAFTING_WINDOW_INLINE_IMAGE_LIMIT
 #undef CRAFTING_WINDOW_PIN_LIMIT
 #undef CRAFTING_WINDOW_RECENT_LIMIT
 #undef CRAFTING_WINDOW_REACH_LIMIT

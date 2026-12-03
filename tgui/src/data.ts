@@ -24,6 +24,17 @@ export type VendingData = {
 };
 export type CrewLogData = { crew?: { name?: string; job?: string }[] };
 export type ShipStocksData = { stocks?: { label?: string; amount?: number; unit?: string }[] };
+export type AlmanacCrop = {
+  id?: string; name?: string; seasons?: string[]; outdoors?: 'suitable' | 'unsuitable' | 'unrestricted' | 'unknown';
+  year_round?: Flag; hardy?: Flag; tree?: Flag; indoors?: Flag;
+  harvest?: { kind?: 'food' | 'ingredient' | 'material' | 'no_nutrition' | 'unknown'; product?: string;
+    serving?: string; points?: number; groups?: string[]; uses?: string[] };
+};
+export type FarmersAlmanacData = {
+  region?: string | null; climate?: string | null; season_id?: string | null; seasons?: { id?: string; label?: string }[];
+  temperature?: number; sky?: string; outlook?: string | null; crops?: AlmanacCrop[];
+  weather?: { label?: string; temperature?: number; wet?: string; storm?: string }[];
+};
 export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number }[] };
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.
@@ -41,6 +52,9 @@ export type PanelForm = { label?: string; action?: string; id?: string | number;
 export type PanelCell = string | number | { text?: string; tone?: string };
 export type PanelData = { notes?: string[]; sections?: PanelSection[] };
 export type PromptData = { message?: string; choices?: string[] };
+// Icon picker: id is the 1-based answer; why is the reason an option cannot be picked now.
+export type PickerOption = { id?: number; name?: string; desc?: string; details?: string[]; why?: string; image?: string; swatches?: string[]; layers?: { image?: string; tint?: string }[] };
+export type PickerData = { message?: string; options?: PickerOption[]; usual?: number; more_images?: number };
 // Admin Spawn picker: the server searches its cached type list; results are the best matches.
 export type SpawnMenuEntry = { path?: string; name?: string; kind?: string };
 export type RememberedPortrait = { size?: number; palette?: string[]; pixels?: string };
@@ -122,6 +136,7 @@ export type ComputerFiles = {
   disk?: (ComputerStore & { list?: ComputerFile[] }) | null; printer?: { paper?: number } | null; max_chars?: number; max_name?: number;
 };
 export type ComputerData = {
+  draft_reply?: { id: string; status: string };
   name?: string; shell?: string; os_name?: string; os_version?: string; boot_lines?: string[]; powered?: Flag; case_open?: Flag; status?: string;
   // battery: a phone's charge, a whole percent from 0 to 100; absent on every other machine.
   battery?: number;

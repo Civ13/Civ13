@@ -53,36 +53,58 @@ var/global/list/first_choice_hud = list(
 		H.regenerate_icons()
 	return TRUE
 
+/// Picks a preference label and marks the player's current value, or the specified default.
+/proc/pick_preference_choice(mob/user, message, title, list/choices, current, default_label)
+	var/list/rows = list()
+	for (var/label in choices)
+		rows += list(picker_option(label))
+	var/marked = first_choice_current(choices, current)
+	if (default_label && choices[marked] != current)
+		marked = default_label
+	return pick_option(user, message, title, rows, marked)
+
+/// Checks whether a waiting preference choice still belongs to this character and account.
+/client/proc/preference_choice_current(mob/user, datum/preferences/owner)
+	return user && mob == user && user.client == src && prefs == owner
+
 // Asks the three questions when they are due, then starts the tutorial.
 /// Asks a new player the first-time choices on login, once.
 /client/proc/first_choices_login(mob/living/human/H)
 	set waitfor = FALSE
+	if (first_choices_open)
+		return
 	if (first_choices_due(H))
+		var/datum/preferences/owner = prefs
 		first_choices_open = TRUE
-		ask_first_choices()
+		var/completed = ask_first_choices(H, owner)
 		first_choices_open = FALSE
-		if (prefs)
-			prefs.first_choices_done = TRUE
-			prefs.save_preferences()
+		if (completed && prefs == owner && mob == H && H?.client == src)
+			owner.first_choices_done = TRUE
+			owner.save_preferences()
 			to_chat(src, SPAN_NOTICE("You can change these at any time in Settings, under Controls and HUD."))
 	if (ishuman(mob))
 		tutorial_login(mob)
 
-/// Asks the three first-time questions (movement, UI style and so on) and saves the answers.
-/client/proc/ask_first_choices()
-	var/intro = "Three quick choices before you start (1 of 3). You can change them later in Settings.\n\n"
-	var/pick = player_input(src, "[intro]How should movement feel?", "Movement", first_choice_current(first_choice_movement, prefs.tap_step ? TRUE : FALSE), "anything", first_choice_movement, TRUE)
-	if (!prefs)
-		return
-	if (pick && (pick in first_choice_movement) && first_choice_movement[pick] != (prefs.tap_step ? TRUE : FALSE))
+/// Asks the three first-time questions and applies answers to the same character session.
+/client/proc/ask_first_choices(mob/living/human/H, datum/preferences/owner)
+	var/movement = owner.tap_step ? TRUE : FALSE
+	var/pick = pick_preference_choice(H, "(1 of 3) How should movement feel?", "Movement", first_choice_movement, movement)
+	if (mob != H || H?.client != src || prefs != owner)
+		return FALSE
+	if ((pick in first_choice_movement) && movement == (owner.tap_step ? TRUE : FALSE) && first_choice_movement[pick] != movement)
 		set_tap_step(first_choice_movement[pick])
-	pick = player_input(src, "(2 of 3) Where should the name of the thing under your mouse be shown?", "Hover text", first_choice_current(first_choice_hover, hover_text_mode()), "anything", first_choice_hover, TRUE)
-	if (!prefs)
-		return
-	if (pick && (pick in first_choice_hover) && first_choice_hover[pick] != hover_text_mode())
+
+	var/hover = hover_text_mode()
+	pick = pick_preference_choice(H, "(2 of 3) Where should the name of the thing under your mouse be shown?", "Hover text", first_choice_hover, hover)
+	if (mob != H || H?.client != src || prefs != owner)
+		return FALSE
+	if ((pick in first_choice_hover) && hover == hover_text_mode() && first_choice_hover[pick] != hover)
 		set_hover_text_mode(first_choice_hover[pick])
-	pick = player_input(src, "(3 of 3) Which HUD style do you want?", "HUD style", first_choice_current(first_choice_hud, prefs.UI_style), "anything", first_choice_hud, TRUE)
-	if (!prefs)
-		return
-	if (pick && (pick in first_choice_hud))
+
+	var/style = owner.UI_style
+	pick = pick_preference_choice(H, "(3 of 3) Which HUD style do you want?", "HUD style", first_choice_hud, style)
+	if (mob != H || H?.client != src || prefs != owner)
+		return FALSE
+	if ((pick in first_choice_hud) && style == owner.UI_style)
 		set_ui_style(first_choice_hud[pick])
+	return TRUE

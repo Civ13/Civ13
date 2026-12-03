@@ -28,7 +28,10 @@ var/global/datum/map_fixture/map = new
     var/stage = 1
     var/readyStageMin = 7
     var/readyStageMax = 10
+    var/ripe_age = 0
+    var/ripe_age_steps = 6
     var/vstatic = FALSE
+    var/last_growth_sprite = 6
     var/sprite_plant
     var/plant = "tomato"
     var/list/biomes = list("temperate")
@@ -90,6 +93,7 @@ var/global/datum/map_fixture/map = new
     del(P)
     P = new(locate(5,1,1))
     P.stage = 10
+    P.ripe_age = P.ripe_age_steps - 1 // last ripe step
     P.growth()
     sleep(3)
     check(P.stage == 11, "overripe transition changed")

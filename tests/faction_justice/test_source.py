@@ -220,7 +220,7 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('if (!magic_allowed())', ward.split('/mob/living/human/proc/justice_magic_menu(', 1)[1].split('\n/', 1)[0])
         self.assertIn('if (!magic_allowed() ||', ward.split('/mob/living/human/proc/justice_magic_sentence_offer(', 1)[1].split('\n/', 1)[0])
         check = ward.split('/proc/justice_magic_check(', 1)[1].split('\n/', 1)[0]
-        for part in ('JUSTICE_WARD_STRIKE_BACK', 'justice_can_judge(court, offender, "criminal")', 'ward_charge(repo) < cost', 'ward_drain(repo, cost, offender)', 'justice_law_in_force(law)'):
+        for part in ('JUSTICE_WARD_STRIKE_BACK', 'justice_can_judge(court, offender, "criminal")', 'ward_spend(repo, cost, "laws", offender)', 'justice_law_in_force(law)'):
             self.assertIn(part, check)
         self.assertIn('justice_magic_check(user, "harm", src)', read('code/game/mob/living/carbon/human/human_defense.dm'))
         self.assertIn('justice_magic_check(P.firer, "harm", src, FALSE)', read('code/game/mob/living/carbon/human/human_defense.dm'))

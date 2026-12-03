@@ -38,6 +38,28 @@ def contracts(s,h,p):
 
 OLD_BOAT_WIND = '\t\tswitch(map.windspeedvar)\n\t\t\tif (0)\n\t\t\t\ttimer = 40\n\t\t\tif (1)\n\t\t\t\ttimer = 15\n\t\t\tif (2)\n\t\t\t\ttimer = 11\n\t\t\tif (3)\n\t\t\t\ttimer = 7\n\t\t\tif (4)\n\t\t\t\ttimer = 4\n\t\tswitch(map.winddirection)\n\t\t\tif ("North")\n\t\t\t\tif (dir == SOUTH)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == WEST || dir == EAST)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == NORTH)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("South")\n\t\t\t\tif (dir == NORTH)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == WEST || dir == EAST)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == SOUTH)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("East")\n\t\t\t\tif (dir == WEST)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == NORTH || dir == SOUTH)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == EAST)\n\t\t\t\t\ttimer /= 0.1\n\t\t\tif ("West")\n\t\t\t\tif (dir == EAST)\n\t\t\t\t\ttimer /= 1\n\t\t\t\tif  (dir == NORTH || dir == SOUTH)\n\t\t\t\t\ttimer /= 0.4\n\t\t\t\tif (dir == WEST)\n\t\t\t\t\ttimer /= 0.1\n'
 
+OLD_BOAT_SAIL_LOOP = (
+    '/obj/structure/vehicle/boat/check_sails()\n'
+    '\tvar/timer = 15\n'
+    '\tif (!sails || !sails_on)\n'
+    '\t\treturn\n'
+    '\tif (!istype(get_turf(get_step(src,dir)), /turf/floor/beach/water) && !istype(get_turf(get_step(src,dir)), /turf/floor/trench/flooded))\n'
+    '\t\tvisible_message("<span class=\'notice\'>\\The [src] crashes into \\the [get_turf(get_step(src,dir))]!</span>")\n'
+    '\t\tsails_on = FALSE\n'
+    '\t\treturn\n'
+    '\tif (sails && sails_on)\n'
+    + OLD_BOAT_WIND
+    + '\tspawn(timer)\n'
+    '\t\tfor (var/mob/living/ML in ontop)\n'
+    '\t\t\tML.forceMove(get_step(src, dir))\n'
+    '\t\tfor (var/obj/O in ontop_o)\n'
+    '\t\t\tO.forceMove(get_step(src, dir))\n'
+    '\t\tforceMove(get_step(src, dir))\n'
+    '\t\tupdatepassdir()\n'
+    '\t\tupdate_icon()\n'
+    '\t\tcheck_sails()\n'
+)
+
 
 class Sources(unittest.TestCase):
     @classmethod
@@ -128,10 +150,10 @@ class Sources(unittest.TestCase):
         s=s.replace('\t\tvar/interval = null\n','').replace('\t\t\tinterval = vehicle_m_delay + 1\n','')
         s=s.replace('do_move(driver.dir, interval)','do_move(driver.dir)')
         s=s.replace('spawn(vehicle_m_delay + 1)','spawn(vehicle_m_delay+1)')
-        # Sailing boats take their step from points_of_sail.dm (vehicle review item 11).
-        sail='\t\t// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).\n\t\ttimer = sail_step_time(src, dir)\n'
-        self.assertEqual(s.count(sail),1)
-        s=s.replace(sail,OLD_BOAT_WIND)
+        # Project the reviewed sail timer and wind changes back to the frozen loop.
+        sail_start = s.index('/obj/structure/vehicle/boat/check_sails()')
+        sail_end = s.index('/obj/structure/vehicle/boat/updatepassdir()', sail_start)
+        s = s[:sail_start] + OLD_BOAT_SAIL_LOOP + s[sail_end:]
         s=re.sub(r'(?m)^\t+M\.settle_on_tile\(\)\n','',s)
         own='\t\t// A rider\'s body can reach into the tile ahead; never hit our own.\n\t\tif (L == driver || (L in ontop))\n\t\t\tcontinue\n'
         self.assertEqual(s.count(own),1)
@@ -161,6 +183,14 @@ class Sources(unittest.TestCase):
         self.assertEqual(s.count(sea_exception), 1)
         s = s.replace(live_driver_shape, live_driver_shape.replace('if (', 'if (driver && ', 1))
         s = s.replace(sea_exception, '')
+        # Project out only the recheck at the end of the boarding delay.
+        board = proc(s, '/obj/structure/vehicle/MouseDrop_T')
+        boarding_recheck = (
+            '\t\t\t\tif (QDELETED(src) || QDELETED(M) || M.anchored || M.driver || '
+            '(M in ontop) || ontop.len >= mobcapacity)\n\t\t\t\t\treturn\n'
+        )
+        self.assertEqual(board.count(boarding_recheck), 1)
+        s = s.replace(board, board.replace(boarding_recheck, ''), 1)
         stale='\trelease_stale_ride_glides()\n'
         self.assertEqual(s.count(stale),1)
         s=s.replace(stale,'')
@@ -191,6 +221,16 @@ class Sources(unittest.TestCase):
         projected_motorcycle = projected_motorcycle.replace(
             rider_unbuckled + refresh_icon, rider_unbuckled + refresh_cover + refresh_icon)
         s = s.replace(motorcycle, projected_motorcycle, 1)
+        # Project out only the live cargo recheck in each loading handler.
+        cargo_recheck = (
+            '\t\t\tif (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && '
+            '!(O in ontop_o) && ontop_o.len < storagecapacity)\n'
+        )
+        legacy_load = '\t\t\tif (do_after(user, 40, src) && ontop_o.len < storagecapacity)\n'
+        for path in ('/obj/structure/vehicle/MouseDrop_T', '/obj/structure/vehicle/boat/MouseDrop_T'):
+            loading = proc(s, path)
+            self.assertEqual(loading.count(cargo_recheck), 1)
+            s = s.replace(loading, loading.replace(cargo_recheck, legacy_load), 1)
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
     def test_ci_is_explicit_source_only_and_preserves_mixed_file_fallback(self):
         s=(ROOT/'scripts/ci_baseline.py').read_text()

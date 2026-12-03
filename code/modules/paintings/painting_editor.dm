@@ -226,8 +226,8 @@ tool('pen');size(1);mark();draw();
 	var/list/pal = painting_palette_list(palette_text)
 	if (!pal || pal[1] != base_colour)
 		return "The painting could not be read."
-	var/plain = painting_unpack(packed, canvas_w * canvas_h)
-	if (!plain || painting_max_index(plain) >= pal.len)
+	var/plain = painting_unpack_for_palette(packed, canvas_w * canvas_h, pal)
+	if (!plain)
 		return "The painting could not be read."
 	var/list/allowed = painting_allowed_colours(user, src)
 	var/list/kept = painting_palette_list(palette) || list()

@@ -17,7 +17,9 @@
 /obj/screen/plane_master/game_world/backdrop(mob/mymob)
 	filters = list()
 	if(istype(mymob) && mymob.client && mymob.client.ambient_occlusion_enabled())
-		filters += filter(type="drop_shadow", x=sun_ambient_shadow_x(), y=-2, size=4, color="#04080FAA")
+		// Filters can spill past the visible silhouette. Shade without tint so
+		// that spill stays black on the black line-of-sight background.
+		filters += filter(type="drop_shadow", x=sun_ambient_shadow_x(), y=-2, size=4, color="#000000AA")
 
 // Default on; preferences that are not loaded yet keep the usual look.
 /// Returns TRUE when this client has ambient occlusion enabled.

@@ -36,9 +36,17 @@ public sealed class GameServer {
         if (now < CheckedAt || now - CheckedAt > TimeSpan.FromSeconds(FreshSeconds))
             throw new IOException("Game status expired. Refresh and choose again.");
     }
-    internal bool Matches(GameServer current) => Target == current.Target &&
-        (Map.Length == 0 || Map == current.Map) && (Mode.Length == 0 || Mode == current.Mode) &&
-        (RoundId.Length == 0 || RoundId == current.RoundId);
+    internal bool Matches(GameServer current, bool allowSameRoundModeChange = false) {
+        if (Target != current.Target || (Map.Length > 0 && Map != current.Map) ||
+                (RoundId.Length > 0 && RoundId != current.RoundId)) return false;
+        if (Mode.Length == 0 || Mode == current.Mode) return true;
+
+        // Persistence settings can change the mode label within a running round.
+        // Require an established map and Civ13 round ID before accepting the new label.
+        return allowSameRoundModeChange && current.Mode.Length > 0 && Map.Length > 0 && Map != "Loading..." &&
+            RoundId.Length == 8 && RoundId[3] == '-' &&
+            RoundId.Where((_, index) => index != 3).All(char.IsAsciiLetterOrDigit);
+    }
 }
 
 // Bind the status, literal and configured port to one successful probe.
@@ -68,11 +76,16 @@ public sealed record DeferredTarget(GameTarget Target, int Seconds, CachedStatus
 // Dormant: instances the host's doorman reports asleep or waking. They were not
 // queried directly, so browsing does not wake them.
 public sealed record ServerSnapshot(IReadOnlyList<GameServer> Servers, int Unverified, IReadOnlyList<DeferredTarget>? Deferred = null,
-    bool PacingPaused = false, IReadOnlyList<DormantServer>? Dormant = null);
+    bool PacingPaused = false, IReadOnlyList<DormantServer>? Dormant = null) {
+    // An omitted direct answer can be transient. These targets are withheld from the Play list.
+    internal IReadOnlyCollection<GameTarget> RoutedTargets { get; init; } = [];
+}
 
 public interface IServerDiscovery {
     Task<ServerSnapshot> Fetch(string provider);
     Task<VerifiedGameServer> Recheck(GameServer selected);
+    // Read-only host status. It cannot verify a game endpoint or wake an instance.
+    Task<string?> CheckGateway(string provider) => Task.FromResult<string?>(null);
     // Thaw a dormant instance through its host, wait until it reports awake, then
     // verify the game port directly exactly as a normal refresh would.
     Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
@@ -125,7 +138,12 @@ public sealed class ServerDiscovery : IServerDiscovery {
         return new ServerSnapshot(Array.AsReadOnly(results.Select(item => item.Server).OfType<GameServer>().ToArray()),
             results.Count(item => item.Server == null && item.Wait == null && !item.Paused),
             Array.AsReadOnly(results.Select(item => item.Wait).OfType<DeferredTarget>().ToArray()), results.Any(item => item.Paused),
-            Array.AsReadOnly(dormant));
+            Array.AsReadOnly(dormant)) { RoutedTargets = routed };
+    }
+    public async Task<string?> CheckGateway(string provider) {
+        if (ServerCatalog.GatePort(provider) is not int port || doorman == null) return null;
+        var hosted = await doorman(provider);
+        return hosted.TryGetValue(new GameTarget(provider, port), out var gateway) && !gateway.Routed ? gateway.State : null;
     }
     public Task<VerifiedGameServer> Recheck(GameServer selected) => ServerCatalog.NativeEndpoint(selected);
     public async Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,

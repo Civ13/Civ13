@@ -99,6 +99,11 @@
 	if (state == CONTRACT_TAKEN)
 		. += " Taken by the [taker_craft] ([taker_name])[done ? ", done and waiting to be reported" : ""]."
 
+/// Captures the displayed terms and exact sea site for a pending contract choice.
+/obj/craft_contract/sea/proc/menu_terms()
+	var/datum/chart_site/sea/S = site()
+	return json_encode(list(contract_id, site_id, S ? REF(S) : null, S?.x, S?.y, state, taker_party, describe(null)))
+
 /obj/craft_contract/sea/take_refusal(mob/living/human/H, datum/craft/C)
 	. = ..()
 	if (!. && !site())
@@ -210,14 +215,14 @@
 	return null
 
 /// Returns the board text listing the office's contracts.
-/obj/structure/sea_office/proc/board_text()
+/obj/structure/sea_office/proc/board_text(plain = FALSE)
 	var/list/all = contracts()
 	if (!all.len)
 		return "The harbour office has no work on the board just now."
-	var/list/lines = list("<b>The harbour office pays for:</b>")
+	var/list/lines = list(plain ? "The harbour office pays for:" : "<b>The harbour office pays for:</b>")
 	for (var/obj/craft_contract/sea/C in all)
 		lines += C.describe(get_turf(src))
-	return jointext(lines, "<br>")
+	return jointext(lines, plain ? "\n" : "<br>")
 
 // A ship has anchored off a site: her party's survey of it is done.
 /// Marks a survey contract done when craft C arrives at site S. Returns TRUE when one was completed.
@@ -252,6 +257,13 @@
 		qdel(V)
 		.++
 
+/// Finds the first salvage crate due here from the named site.
+/obj/structure/sea_office/proc/nearby_salvage(site_id, list/claimed)
+	for (var/obj/structure/closet/crate/K in range(SEA_OFFICE_REACH, src))
+		if (K.salvage_of == site_id && isturf(K.loc) && (!claimed || !(K in claimed)))
+			return K
+	return null
+
 // Takes in one crate for each salvage contract of this character's party.
 /// Accepts H's party's salvage crates near the office and pays out. Returns the number handed in.
 /obj/structure/sea_office/proc/hand_in(mob/living/human/H)
@@ -261,11 +273,7 @@
 	if (!party)
 		return
 	for (var/obj/craft_contract/sea/salvage/V in contracts(CONTRACT_TAKEN, party))
-		var/obj/structure/closet/crate/found = null
-		for (var/obj/structure/closet/crate/K in range(SEA_OFFICE_REACH, src))
-			if (K.salvage_of == V.site_id && isturf(K.loc))
-				found = K
-				break
+		var/obj/structure/closet/crate/found = nearby_salvage(V.site_id)
 		if (!found)
 			last_refusal = "no crate out of [V.site_name] stands within [SEA_OFFICE_REACH] tiles of the board"
 			continue
@@ -291,13 +299,34 @@
 	V.done = 0
 	return TRUE
 
-/// Returns an assoc list of numbered contract descriptions to contracts for a menu.
-/obj/structure/sea_office/proc/choices(list/from)
-	. = list()
-	var/n = 0
-	for (var/obj/craft_contract/sea/C in from)
-		n++
-		.["[n]. [C.describe(get_turf(src))]"] = C
+/// Records the completed surveys or exact salvage crates the office would pay for.
+/obj/structure/sea_office/proc/payout_snapshot(party, survey)
+	var/list/ready = list()
+	var/list/claimed = list()
+	if (party)
+		for (var/obj/craft_contract/sea/C in contracts(CONTRACT_TAKEN, party))
+			if (survey)
+				if (istype(C, /obj/craft_contract/sea/survey) && C.done)
+					ready += list(list(REF(C), C.menu_terms()))
+			else if (istype(C, /obj/craft_contract/sea/salvage))
+				var/obj/structure/closet/crate/K = nearby_salvage(C.site_id, claimed)
+				if (K)
+					claimed += K
+					ready += list(list(REF(C), REF(K), C.menu_terms()))
+	return json_encode(ready)
+
+/// Selects an exact contract whose office, party and displayed terms still match.
+/obj/structure/sea_office/proc/pick_contract(datum/freight_board_menu/menu, message, with_state, party = null)
+	var/list/rows = list()
+	var/list/terms = list()
+	for (var/obj/craft_contract/sea/C in contracts(with_state, party))
+		terms[C] = C.menu_terms()
+		var/sprite = istype(C, /obj/craft_contract/sea/survey) ? /obj/item/weapon/cartography_map : /obj/structure/closet/crate
+		rows += list(picker_option("[length(rows) + 1]. [C.describe(null)]", "", sprite, value = C))
+	var/obj/craft_contract/sea/C = pick_option(menu.user, message, "Harbour office", rows)
+	if (QDELETED(C) || !menu.current() || C.loc != src || terms[C] != C.menu_terms())
+		return null
+	return C
 
 /obj/structure/sea_office/examine(mob/user)
 	. = ..()
@@ -305,47 +334,55 @@
 	to_chat(user, SPAN_NOTICE(board_text()))
 
 /obj/structure/sea_office/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H))
+		return
+	var/datum/freight_board_menu/menu = new(src, H)
+	if (!menu.current())
 		return
 	fill()
-	var/party = party_train_party_of(H)
-	var/list/options = list()
-	if (contracts(CONTRACT_OPEN).len)
-		options += "Take a contract"
-	if (party && contracts(CONTRACT_TAKEN, party).len)
-		options += "Report a survey"
-		options += "Hand in salvage"
-		options += "Give up a contract"
-	var/choice = WWinput(H, board_text(), "Harbour office", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+	var/party = menu.party
+	var/list/rows = list()
+	if (length(contracts(CONTRACT_OPEN)))
+		rows += list(picker_option("Take a contract", "", src, value = "take"))
+	var/survey_payout
+	var/salvage_payout
+	if (party && length(contracts(CONTRACT_TAKEN, party)))
+		rows += list(picker_option("Report a survey", "", /obj/item/weapon/cartography_map, value = "survey"))
+		rows += list(picker_option("Hand in salvage", "", /obj/structure/closet/crate, value = "salvage"))
+		rows += list(picker_option("Give up a contract", "", src, value = "give_up"))
+		survey_payout = payout_snapshot(party, TRUE)
+		salvage_payout = payout_snapshot(party, FALSE)
+	if (!length(rows))
+		to_chat(H, SPAN_NOTICE(replacetext(html_encode(board_text(TRUE)), "\n", "<br>")))
 		return
-	switch (choice)
-		if ("Take a contract")
-			var/list/found = choices(contracts(CONTRACT_OPEN))
-			var/pick = WWinput(H, "Take which contract? It goes to your ship's party.", "Harbour office", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/sea/C = found[pick]
-			if (!istype(C) || QDELETED(C) || QDELETED(src) || get_dist(H, src) > 1)
+	var/action = pick_option(H, board_text(TRUE), "Harbour office", rows)
+	if (!action || !menu.current())
+		return
+	switch (action)
+		if ("take")
+			var/datum/craft/crew_craft = sea_office_crew_craft(H)
+			var/crew_party = crew_craft?.register?.party
+			var/obj/craft_contract/sea/C = pick_contract(menu, "Take which contract? It goes to your ship's party.", CONTRACT_OPEN)
+			if (!C || sea_office_crew_craft(H) != crew_craft || crew_craft?.register?.party != crew_party)
 				return
-			if (!C.take(H, sea_office_crew_craft(H)))
+			if (!C.take(H, crew_craft))
 				to_chat(H, SPAN_WARNING("You cannot take it: [C.last_refusal]."))
 				return
 			log_game("[key_name(H)] took the [C.kind] contract for [C.site_name] for the [C.taker_craft].")
 			visible_message(SPAN_NOTICE("[H] takes the [C.kind] contract for [C.site_name] for the [C.taker_craft]."))
-		if ("Report a survey")
-			var/paid = report(H)
+		if ("survey", "salvage")
+			var/survey = action == "survey"
+			var/payout = survey ? survey_payout : salvage_payout
+			if (payout_snapshot(party, survey) != payout)
+				to_chat(H, SPAN_NOTICE("The work ready to hand in has changed. Open the harbour office again."))
+				return
+			var/paid = survey ? report(H) : hand_in(H)
 			if (paid)
-				visible_message(SPAN_NOTICE("[H] reports [paid] survey\s and is paid by the harbour office."))
+				var/work = survey ? "reports [paid] survey\s" : "hands in [paid] crate\s of salvage"
+				visible_message(SPAN_NOTICE("[H] [work] and is paid by the harbour office."))
 			else
 				to_chat(H, SPAN_WARNING("Nothing is paid: [last_refusal]."))
-		if ("Hand in salvage")
-			var/paid = hand_in(H)
-			if (paid)
-				visible_message(SPAN_NOTICE("[H] hands in [paid] crate\s of salvage and is paid by the harbour office."))
-			else
-				to_chat(H, SPAN_WARNING("Nothing is paid: [last_refusal]."))
-		if ("Give up a contract")
-			var/list/found = choices(contracts(CONTRACT_TAKEN, party))
-			var/pick = WWinput(H, "Give up which contract? It goes back on the board for any crew.", "Harbour office", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/sea/C = found[pick]
-			if (istype(C) && !QDELETED(C) && !QDELETED(src) && get_dist(H, src) <= 1 && give_up(H, C))
+		if ("give_up")
+			var/obj/craft_contract/sea/C = pick_contract(menu, "Give up which contract? It goes back on the board for any crew.", CONTRACT_TAKEN, party)
+			if (C && give_up(H, C))
 				to_chat(H, SPAN_NOTICE("The contract goes back on the board."))

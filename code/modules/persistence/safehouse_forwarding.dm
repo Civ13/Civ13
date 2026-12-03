@@ -119,8 +119,13 @@
 	return TRUE
 
 // "Forward a shipment to another land" on a safe house depot.
-/obj/structure/safehouse_depot/proc/forward_menu(mob/living/human/H, party)
-	if (!transfer_bridge || !transfer_bridge.enabled())
+/obj/structure/safehouse_depot/proc/forward_menu(datum/party_freight_menu/menu)
+	if (!menu || menu.post != src || !menu.current())
+		return
+	var/mob/living/human/H = menu.user
+	var/party = menu.party
+	var/datum/transfer_bridge/bridge = transfer_bridge
+	if (!bridge || !bridge.enabled())
 		to_chat(H, SPAN_WARNING("The other lands cannot be reached from here."))
 		return
 	var/owner = safehouse_forward_owner(H)
@@ -128,34 +133,29 @@
 	if (!destinations.len)
 		to_chat(H, SPAN_WARNING("Your party has no footing in another land to send freight to. A faction can send to its home land and to lands where it has a colony; a player alone can send anywhere in the wider world."))
 		return
-	var/list/texts = list()
-	for (var/text in safehouse_shipments(party))
-		texts += text
-	if (!texts.len)
-		to_chat(H, SPAN_WARNING("Nothing of yours is stored here."))
+	var/list/held = safehouse_shipments(party)
+	var/text = party_freight_pick(src, held, H, "Which shipment should be forwarded?", TRUE)
+	var/obj/structure/safehouse_depot/D = text ? held[text] : null
+	if (QDELETED(D) || !menu.current() || busy || party_freight_busy() || !(text in D.freight) || safehouse_forward_owner(H) != owner)
 		return
-	var/list/picks = list()
-	for (var/n in 1 to texts.len)
-		var/list/shipment = party_freight_shipment(texts[n])
-		picks["[n]. [shipment["name"]]"] = texts[n]
-	var/pick = WWinput(H, "Which shipment should be forwarded?", name, "Cancel", picks + list("Cancel"))
-	var/text = picks[pick]
-	if (!text)
-		return
-	var/list/lands = list()
+	destinations = safehouse_forward_destinations(owner)
+	var/list/rows = list()
 	for (var/land in destinations)
-		lands[safehouse_forward_land_name(land)] = land
-	var/where = WWinput(H, "To which land's safe house?", name, "Cancel", lands + list("Cancel"))
-	var/land = lands[where]
+		rows += list(picker_option("[safehouse_forward_land_name(land)] ([land])", "", /obj/structure/safehouse_depot, value = land))
+	var/land = pick_option(H, "To which land's safe house?", name, rows)
 	if (!land)
+		return
+	var/destination_party = destinations[land]
+	if (!destination_party)
 		return
 	if (length(text) > SAFEHOUSE_FORWARD_TEXT)
 		to_chat(H, SPAN_WARNING("That shipment is too large to forward. Recall it and ship it in smaller lots."))
 		return
 	// The dialogs slept: everything must still hold.
-	var/obj/structure/safehouse_depot/D = safehouse_depot_holding(text)
 	destinations = safehouse_forward_destinations(owner)
-	if (busy || !D || QDELETED(src) || !Adjacent(H) || H.stat != CONSCIOUS || party_freight_busy() || party_train_party_of(H) != party || safehouse_forward_owner(H) != owner || !destinations[land])
+	if (!menu.current() || busy || party_freight_busy() || QDELETED(D) || !(text in D.freight) || safehouse_forward_owner(H) != owner || destinations[land] != destination_party)
+		return
+	if (!bridge || transfer_bridge != bridge || !bridge.enabled())
 		return
 	var/list/shipment = party_freight_shipment(text)
 	if (!shipment || shipment["party"] != party)
@@ -169,7 +169,7 @@
 	// Recorded: the shipment leaves this land now, without sleeping.
 	D.freight -= text
 	log_game("Party freight: [key_name(H)] forwarded [shipment["name"]] ([shipment["id"]]) for [party] to [land] as [destinations[land]].")
-	to_chat(H, SPAN_NOTICE("[shipment["name"]] is on its way to your safe house in [where]."))
+	to_chat(H, SPAN_NOTICE("[shipment["name"]] is on its way to your safe house in [safehouse_forward_land_name(land)]."))
 
 #undef SAFEHOUSE_FORWARD_TEXT
 #undef SAFEHOUSE_FORWARD_PAYLOAD

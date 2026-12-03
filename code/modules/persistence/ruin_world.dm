@@ -83,9 +83,7 @@
 
 /obj/structure/torch_stand/ruin_sconce/update_icon()
 	icon_state = "torch_stand1_on"
-	light_color = "#FCDA7C"
-	light_range = 4
-	set_light(1)
+	set_light(4, l_color = "#FCDA7C")
 
 /obj/structure/torch_stand/ruin_sconce/attack_hand(mob/user)
 	to_chat(user, SPAN_NOTICE("The sconce is rusted fast to the wall."))

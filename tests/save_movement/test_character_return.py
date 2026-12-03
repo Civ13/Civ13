@@ -66,6 +66,7 @@ class Body:
         self.fixture, self.loc = fixture, turf
         self.persistence_owner_ckey = owner
         self.persistence_restored = True
+        self.event_return_spot_pending = False
         self.stat, self.client, self._key = 1, None, None
         self.inducedSSD, self.sleeping = True, 66
         self.buckled = None
@@ -196,6 +197,10 @@ class ReturnFixture:
         self.env['death_legacy_now'] = lambda: 235000  # real hours (death_legacy.dm)
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
+        # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.
+        self.env['tile_floor_cover'] = lambda T: next((A for A in T if getattr(A, 'kind', '').startswith('/obj/covers')
+                                                       and not getattr(A, 'wall', False)), None)
+        self.env['persistence_deck_over_water'] = self.proc('/proc/persistence_deck_over_water', 'T')
         self.env['persistence_character_floor_usable'] = self.proc('/proc/persistence_character_floor_usable', 'T')
         self.env['persistence_character_turf_safe'] = self.proc('/proc/persistence_character_turf_safe', 'T, H')
         self.wire_bed(self.bed)
@@ -366,6 +371,29 @@ class CharacterReturnTests(unittest.TestCase):
         self.assertTrue(f.body.inducedSSD)
         self.assertFalse(f.claims)
         self.assertFalse(f.registered)
+
+    def test_failed_event_return_keeps_spot_until_successful_retry(self):
+        f = ReturnFixture()
+        f.body.event_return_spot_pending = True
+        f.body.refuse_key = True
+        with self.assertRaisesRegex(RuntimeError, 'did not receive'):
+            f.store.reclaim_saved_player(f.lobby)
+        self.assertIs(f.body.loc, f.home)
+        self.assertTrue(f.body.event_return_spot_pending)
+        self.assertIs(f.registered['account'][1], f.body)
+        f.body.refuse_key = False
+        self.assertTrue(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.client.mob, f.body)
+        self.assertIs(f.body.loc, f.home)
+        self.assertFalse(f.body.event_return_spot_pending)
+
+    def test_event_spot_that_became_unsafe_keeps_the_valid_bed_fallback(self):
+        f = ReturnFixture()
+        f.body.event_return_spot_pending = True
+        f.home.density = True
+        self.assertTrue(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.body.loc, f.bed_turf)
+        self.assertFalse(f.body.event_return_spot_pending)
 
     def test_missing_or_ambiguous_bed_falls_back_to_saved_location(self):
         for case in ('missing', 'duplicate', 'occupied', 'carried', 'rolling', 'chair', 'destroyed', 'wrong_owner'):
@@ -765,6 +793,39 @@ class CharacterReturnTests(unittest.TestCase):
                 self.assertIs(f.body.loc, origin)
                 self.assertIs(f.body.inventory, items)
 
+    def test_registered_bicycle_rider_reclaims_only_a_valid_seat(self):
+        for case in ('valid', 'moved', 'occupant', 'unbuckled', 'unsafe_floor', 'airship'):
+            with self.subTest(case=case):
+                f = ReturnFixture()
+                bike = NS(kind='/obj/structure/vehicle/bicycle', loc=f.home,
+                          driver=f.body, buckled_mob=f.body, ontop=[f.body],
+                          gc_destroyed=False, gcDestroyed=False, health=100, density=True)
+                f.home.append(bike)
+                f.body.inducedSSD = False
+                f.body.driver = True
+                f.body.driver_vehicle = f.body.buckled = bike
+                if case == 'moved':
+                    bike.loc = f.bed_turf
+                elif case == 'occupant':
+                    bike.buckled_mob = object()
+                elif case == 'unbuckled':
+                    f.body.buckled = None
+                elif case == 'unsafe_floor':
+                    f.home.kind = '/turf/floor/lava'
+                elif case == 'airship':
+                    bike.kind += '/airship'
+
+                self.assertEqual(f.store.reclaim_saved_player(f.lobby), case == 'valid')
+                self.assertIs(f.client.mob, f.body if case == 'valid' else f.lobby)
+                self.assertIs(f.body.loc, f.home)
+                self.assertIs(bike.driver, f.body)
+                self.assertFalse(f.claims)
+                if case == 'valid':
+                    self.assertIs(f.body.buckled, bike)
+                    self.assertNotIn('account', f.registered)
+                else:
+                    self.assertIs(f.registered['account'][1], f.body)
+
     def test_bed_sleep_keeps_items_location_and_unique_scalar_assignment(self):
         f = ReturnFixture()
         f.body.loc = f.bed_turf
@@ -869,6 +930,26 @@ class CharacterReturnTests(unittest.TestCase):
                 self.assertIn(words, refusal)
                 self.assertFalse(f.body.enter_saved_bed_sleep())
                 self.assertFalse(f.body.inducedSSD)
+
+    def test_bed_aboard_a_deck_over_water_is_slept_in(self):
+        # Atlantic 2026-12-02: Sleep in a bed aboard a ship was refused as "not on
+        # solid, dry floor", because the water under the deck counted, not the deck.
+        for deck in (NS(kind='/obj/covers/repairedfloor/ship', density=False, wall=False),
+                     NS(kind='/obj/structure/vehicleparts/frame/ship', density=True)):
+            f = self.own_bed_sleeper()
+            f.bed.persistence_bed_owner_ckey = None
+            f.bed_turf.kind = '/turf/floor/beach/water/deep/saltwater'
+            f.bed_turf.append(deck)
+            with self.subTest(deck=deck.kind):
+                self.assertIsNone(f.body.saved_bed_sleep_refusal())
+                self.assertTrue(f.body.enter_saved_bed_sleep())
+                self.assertEqual(f.bed.persistence_bed_owner_ckey, 'account')
+                self.assertTrue(f.env['persistence_character_turf_safe'](f.bed_turf, f.body))
+        # Open water with no deck still holds nobody, and a wall cover is no deck.
+        f = self.own_bed_sleeper()
+        f.bed_turf.kind = '/turf/floor/beach/water'
+        f.bed_turf.append(NS(kind='/obj/covers/wood_wall', density=False, wall=True))
+        self.assertIn('solid, dry floor', f.body.saved_bed_sleep_refusal())
 
     def test_sleep_verb_reports_cause_and_clears_a_stopped_sleep_flag(self):
         sleep = adapter.extract(adapter.read(HELPERS), '/mob/living/human/verb/mob_sleep')

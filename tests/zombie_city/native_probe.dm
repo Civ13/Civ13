@@ -7,6 +7,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 
 /datum/zombie_city_probe
 	var/started_tod = 0
+	var/started_realtime = 0
 
 /datum/zombie_city_probe/New()
 	if (!all_species || !all_species.len)
@@ -19,6 +20,7 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 		config.webhook_can_fire = FALSE
 		config.ToRban = FALSE
 	started_tod = world.timeofday
+	started_realtime = world.realtime
 	spawn(10)
 		drive()
 
@@ -26,6 +28,9 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 	return ticker && processScheduler && processes && ticker.current_state >= GAME_STATE_PREGAME
 
 /datum/zombie_city_probe/proc/drive()
+	var/seed = text2num(world.params["seed"])
+	if (isnull(seed))
+		seed = 1
 	var/failure = null
 	var/list/result = list()
 	try
@@ -39,13 +44,11 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 			throw EXCEPTION("map is [map ? map.type : "null"], not zombie_city")
 		if (!M.zombie_city)
 			throw EXCEPTION("map.zombie_city is not set")
-		var/seed = text2num(world.params["seed"])
-		if (isnull(seed))
-			seed = 1
 		var/before = world.timeofday
+		var/before_realtime = world.realtime
 		var/upper = world.maxz >= 2 ? 2 : 0
 		var/datum/zombie_city_layout/L = zombie_city_generate(seed, 1, upper)
-		var/elapsed = world.timeofday - before
+		var/elapsed = wall_clock_elapsed(before, before_realtime, world.timeofday, world.realtime)
 		if (!L)
 			throw EXCEPTION("zombie_city_generate returned null for seed [seed]")
 		if (zombie_city_generate(seed + 1, 1, upper) != L)
@@ -83,12 +86,13 @@ var/global/datum/zombie_city_probe/zombie_city_probe = new
 			blocks = zombie_horde.blocks.len
 		if (zombie_city_insertions.len != L.entries.len || zombie_city_evacuations.len != L.exits.len)
 			throw EXCEPTION("city host has [zombie_city_insertions.len] insertions and [zombie_city_evacuations.len] evacuations for [L.entries.len] entries and [L.exits.len] exits")
-		result = list("seed" = seed, "attempt" = L.attempt, "generation_ds" = L.generation_ds, "probe_elapsed_ds" = elapsed, "markers_in_world" = markers, "paired_stairs" = stairs, "roofs_in_world" = roofs, "upper_z" = upper, "horde_blocks" = blocks, "host_insertions" = zombie_city_insertions.len, "host_evacuations" = zombie_city_evacuations.len, "counts" = L.counts)
+		result = list("attempt" = L.attempt, "generation_ds" = L.generation_ds, "probe_elapsed_ds" = elapsed, "markers_in_world" = markers, "paired_stairs" = stairs, "roofs_in_world" = roofs, "upper_z" = upper, "horde_blocks" = blocks, "host_insertions" = zombie_city_insertions.len, "host_evacuations" = zombie_city_evacuations.len, "counts" = L.counts)
 	catch (var/exception/e)
 		failure = "[e.name] ([e.file]:[e.line])"
+	result["seed"] = seed
 	result["passed"] = isnull(failure)
 	result["failure"] = failure
-	result["wall_ds"] = world.timeofday - started_tod
+	result["wall_ds"] = wall_clock_elapsed(started_tod, started_realtime, world.timeofday, world.realtime)
 	fdel("result.json")
 	text2file(json_encode(result), "result.json")
 	world.log << (failure ? "FAIL: zombie city probe: [failure]" : "PASS: zombie city probe")

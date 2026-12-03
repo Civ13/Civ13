@@ -18,16 +18,15 @@ internal sealed partial class LauncherWindow : Form {
     private readonly Version version;
     private readonly ReleaseTransport transport;
     private readonly WindowsByondDesktop desktop = new();
-    private readonly ServerDiscovery discovery = new();
+    private readonly IServerDiscovery discovery;
+    private readonly Func<long> gatewayClock;
+    private long gatewayCheckAfter = long.MinValue;
+    private const long GatewayRecheckMs = 2_000, GatewayFailureBackoffMs = 5_000;
     private string? byond;
     private HostProfile? host;
-    // Servers found this session, per provider. Refresh updates their status but never removes
-    // them; a server that stops answering stays listed with when it was last seen.
+    // Servers found this session, per provider. Unresponsive direct targets keep their last-seen
+    // row. Targets withheld by routing rules leave the list.
     private readonly Dictionary<string, Dictionary<GameTarget, KnownServer>> known = new();
-    private sealed class KnownServer(GameServer server, string status) {
-        public GameServer Server { get; set; } = server;
-        public string Status { get; set; } = status;
-    }
     // Instances the host reports asleep or waking, per provider. Display data and a
     // wake target only; joining one wakes it and then verifies the game port directly.
     private readonly Dictionary<string, Dictionary<GameTarget, DormantServer>> dormant = new();
@@ -44,6 +43,8 @@ internal sealed partial class LauncherWindow : Form {
     private readonly RadioButton officialRadio = new() { Text = "Civ13.com", AutoSize = true, Enabled = false };
     private readonly RadioButton valRadio = new() { Text = "ValZarGaming.com", AutoSize = true, Enabled = false };
     private readonly Button refreshButton = new() { Text = "Refresh", AutoSize = true, Enabled = false };
+    private readonly Button gatewayCheckButton = new() { Text = "Check Gateway", AutoSize = true, Visible = false };
+    private readonly Label gatewayCheckStatus = new() { AutoSize = true, Visible = false, Margin = new Padding(4, 6, 0, 0) };
     private readonly ListView serverList = new() {
         Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false
     };
@@ -72,6 +73,7 @@ internal sealed partial class LauncherWindow : Form {
     private static readonly TimeSpan WmiCheckEvery = TimeSpan.FromMinutes(10);
     private bool? plainRunning;
     private DateTime hostCheckedAt;
+    private DateTimeOffset? lastGroupStatusAt;
     private bool hostRefreshing, hostRefreshAgain, hostRefreshLive;
     private IReadOnlyDictionary<string, int>? regionsBehind;
     private string? mainlandRegion;
@@ -125,9 +127,12 @@ internal sealed partial class LauncherWindow : Form {
         return 0;
     }
 
-    private LauncherWindow(string root, Version version, string? renderTo = null) {
+    private LauncherWindow(string root, Version version, string? renderTo = null, IServerDiscovery? discovery = null,
+        Func<long>? gatewayClock = null) {
         this.root = root;
         this.version = version;
+        this.discovery = discovery ?? new ServerDiscovery();
+        this.gatewayClock = gatewayClock ?? (() => Environment.TickCount64);
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
         Text = "Civ13 Launcher " + version.ToString(3);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -216,16 +221,20 @@ internal sealed partial class LauncherWindow : Form {
         providers.Controls.Add(officialRadio);
         providers.Controls.Add(valRadio);
         providers.Controls.Add(refreshButton);
+        providers.Controls.Add(gatewayCheckButton);
+        providers.Controls.Add(gatewayCheckStatus);
         officialRadio.Margin = valRadio.Margin = new Padding(0, 4, 12, 0);
         officialRadio.CheckedChanged += async (_, _) => { if (officialRadio.Checked) await Fetch(); };
         valRadio.CheckedChanged += async (_, _) => { if (valRadio.Checked) await Fetch(); };
         refreshButton.Click += async (_, _) => await Fetch();
+        gatewayCheckButton.Click += async (_, _) => await CheckGateway();
 
         foreach (var (name, width) in new[] { ("Server", 170), ("Players", 64), ("Map", 130), ("Mode", 110), ("Epoch", 90),
             ("Round", 80), ("Elapsed", 72), ("Status", 160) })
             serverList.Columns.Add(name, LogicalToDeviceUnits(width));
         serverList.SelectedIndexChanged += (_, _) => {
-            if (pending != null && Selected() is { } chosen && chosen != pending) CancelPending();
+            if (pending != null && (Selected()?.Target ?? SelectedDormant()?.Target) is { } target && target != pending.Target)
+                CancelPending();
             UpdateJoinButton();
         };
         serverList.ItemActivate += async (_, _) => await Join();
@@ -615,11 +624,42 @@ internal sealed partial class LauncherWindow : Form {
         setupButton.Visible = startupDone && !ready;
         officialRadio.Enabled = valRadio.Enabled = startupDone && !busy;
         refreshButton.Enabled = startupDone && !busy && Provider != null;
+        UpdateGatewayCheckButton();
         if (hostStart != null) hostStart.Enabled = ready;
         UpdateJoinButton();
     }
 
     private string? Provider => officialRadio.Checked ? "Civ13.com" : valRadio.Checked ? "ValZarGaming" : null;
+
+    private void UpdateGatewayCheckButton() {
+        var available = Provider is { } provider && ServerCatalog.GatePort(provider).HasValue;
+        gatewayCheckButton.Visible = gatewayCheckStatus.Visible = available;
+        gatewayCheckButton.Enabled = available && startupDone && !busy;
+        if (!available) gatewayCheckStatus.Text = "";
+    }
+
+    private async Task CheckGateway() {
+        if (busy || !startupDone || Provider is not { } provider || !ServerCatalog.GatePort(provider).HasValue ||
+                gatewayClock() < gatewayCheckAfter) return;
+        SetBusy(true);
+        gatewayCheckStatus.Text = "Checking Gateway...";
+        string? state = null;
+        try {
+            state = await discovery.CheckGateway(provider);
+        } catch (IOException) {
+            // Keep this read-only check separate from the selected game's join verification.
+        } finally {
+            gatewayCheckAfter = gatewayClock() + (state == null ? GatewayFailureBackoffMs : GatewayRecheckMs);
+            gatewayCheckStatus.Text = state switch {
+                "awake" => "Host reports Gateway awake.",
+                "asleep" => "Host reports Gateway asleep.",
+                "waking" => "Host reports Gateway waking.",
+                "stopped" => "Host reports Gateway stopped.",
+                _ => "Gateway status unavailable.",
+            };
+            SetBusy(false);
+        }
+    }
 
     private async Task Fetch() {
         if (Provider is not { } provider) return;
@@ -633,27 +673,13 @@ internal sealed partial class LauncherWindow : Form {
             var sleeping = DormantFor(provider);
             sleeping.Clear();
             foreach (var server in snapshot.Dormant ?? []) sleeping[server.Target] = server;
-            var answered = new HashSet<GameTarget>();
-            foreach (var server in snapshot.Servers) {
-                var cached = ServerBrowser.CachedFor(snapshot, server);
-                var status = cached == null ? $"Checked {server.CheckedAt:HH:mm:ss} UTC"
-                    : $"Cached, {cached.AgeSeconds}s old" + (cached.Recent != null ? "" : "; recheck needed");
-                servers[server.Target] = new KnownServer(server, status);
-                answered.Add(server.Target);
-            }
-            foreach (var (target, entry) in servers) {
-                if (answered.Contains(target) || sleeping.ContainsKey(target)) continue;
-                var deferred = snapshot.Deferred?.FirstOrDefault(item => item.Target == target);
-                entry.Status = deferred != null ? $"Next check in {deferred.Seconds}s; {LastSeen(entry)}"
-                    : snapshot.PacingPaused ? "Checks paused; " + LastSeen(entry)
-                    : "Not responding; " + LastSeen(entry);
-            }
+            ServerBrowser.UpdateKnownServers(servers, snapshot);
             using var notes = new StringWriter();
             notes.WriteLine($"{provider} - recent BYOND status. The game address is verified again before joining.");
             ServerBrowser.WriteNotes(notes, snapshot);
             notesLabel.Text = notes.ToString().TrimEnd();
         } catch (IOException) {
-            foreach (var entry in servers.Values) entry.Status = "Check failed; " + LastSeen(entry);
+            foreach (var entry in servers.Values) entry.Status = "Check failed; " + entry.LastSeen;
             notesLabel.Text = $"{provider} status checks failed. No servers can be verified. Try Refresh shortly.";
         } finally {
             Populate();
@@ -676,8 +702,6 @@ internal sealed partial class LauncherWindow : Form {
         var age = server.CachedAgeSeconds is { } seconds ? ", last seen " + ServerBrowser.Age(seconds) + " ago" : "";
         return $"{state}; wakes on join (~{ServerBrowser.Age(server.WakeEstimateSeconds)}){age}";
     }
-
-    private static string LastSeen(KnownServer entry) => $"last seen {entry.Server.CheckedAt:HH:mm} UTC";
 
     private void Populate() {
         var keep = Selected()?.Target ?? SelectedDormant()?.Target;
@@ -721,7 +745,7 @@ internal sealed partial class LauncherWindow : Form {
         : status.StartsWith("Checked") ? StatusPaint.Fore(Tone.Good) : StatusPaint.Muted;
 
     private void MarkUnverified(GameServer server, string status) {
-        if (KnownFor(server.Provider).TryGetValue(server.Target, out var entry)) entry.Status = status + "; " + LastSeen(entry);
+        if (KnownFor(server.Provider).TryGetValue(server.Target, out var entry)) entry.Status = status + "; " + entry.LastSeen;
         Populate();
     }
 
@@ -847,6 +871,7 @@ internal sealed partial class LauncherWindow : Form {
         busy = value;
         officialRadio.Enabled = valRadio.Enabled = !busy && startupDone;
         refreshButton.Enabled = !busy && startupDone && Provider != null;
+        UpdateGatewayCheckButton();
         UseWaitCursor = busy;
         UpdateJoinButton();
     }
@@ -903,10 +928,13 @@ internal sealed partial class LauncherWindow : Form {
             if (control.Group != null) {
                 ControlAnswer group;
                 try {
-                    var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live));
+                    var previous = lastGroupStatusAt;
+                    var (exit, output, sampledAt) = await Task.Run(() => LocalHosting.GroupStatus(control, live, notBefore: previous));
                     groupSample = sampledAt;
                     group = LocalHosting.ParseGroup("status", exit, output);
                     groupStatusOutput = group.Ok ? output : "";
+                    // A failed check cannot displace the last successful observation.
+                    if (group.Ok) lastGroupStatusAt = sampledAt ?? DateTimeOffset.UtcNow;
                 } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
                     group = new ControlAnswer(false, "Group status unavailable: " + e.Message, false);
                     groupStatusOutput = "";
@@ -944,7 +972,7 @@ internal sealed partial class LauncherWindow : Form {
         if (host == null || hostBoard == null || hostCheckedAt == default) return;
         var cards = new List<RegionCard>();
         bool? coordinator = null;
-        int? serverBehind = serverCheck is { Ok: true } check ? check.Behind : null;
+        int? serverBehind = serverCheck is { Ok: true, IsIncomplete: false } check ? check.Behind : null;
         if (host.Control is { Group: not null }) {
             if (!controlInGroup && HostBoard.Server(host.World, serverStatusOutput, null) is { } own) cards.Add(own);
             cards.AddRange(HostBoard.Regions(groupStatusOutput, regionsBehind, mainlandRegion));

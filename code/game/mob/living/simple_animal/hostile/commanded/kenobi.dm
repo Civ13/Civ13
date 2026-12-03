@@ -127,6 +127,9 @@
 			to_chat(user, "You tie \the [src] with the leash.")
 			L.onedefined = TRUE
 			return
+		else if (L.S1 == src)
+			to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
+			return
 		else if (L.onedefined == TRUE && (src in range(3,L.S1)))
 			L.S2 = src
 			L.S2.npc_set_following(L.S1)

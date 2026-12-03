@@ -78,11 +78,19 @@
 /proc/region_gateway_roster_address()
 	if(!shard_group || !shard_group.enabled || !shard_group.gate || !shard_group.start_region)
 		return null
-	var/list/front = shard_group.peers[shard_group.gate]
-	var/list/start = shard_group.peers[shard_group.start_region]
-	if(!islist(front) || front["kind"] != "GATEWAY" || !islist(start) || start["kind"] != "SURFACE" || region_gateway_battle_peer())
+	// peers never lists this world itself: the start region (Gaia) and the
+	// gateway read their own kind, or the lobby was never open from them
+	// (Val, 2026-12-02, "The gateway lobby is not available right now").
+	if(region_gateway_region_kind(shard_group.gate) != "GATEWAY" || region_gateway_region_kind(shard_group.start_region) != "SURFACE" || region_gateway_battle_peer())
 		return null
 	return shard_group.gate_address()
+
+/// Returns the kind of region id in this group, this world's own included, or null.
+/proc/region_gateway_region_kind(id)
+	if(id == shard_group.region)
+		return shard_group.kind
+	var/list/peer = shard_group.peers[id]
+	return islist(peer) ? peer["kind"] : null
 
 // A region lobby returns straight to the public front door. Reuse the room
 // hint so the Gateway stops here rather than immediately routing them back.
@@ -450,10 +458,21 @@
 					if(why && lobby?.client == C && C.mob == lobby)
 						to_chat(C, SPAN_WARNING(why))
 			else
-				region_gateway_wake_panel(lobby, name, "sending", "Taking you to [name]...")
+				// A land that is up is a hop with no wait: no panel opens, and any
+				// open one closes before link(). Opening and closing a browser
+				// window in the same tick as link() is the likeliest trigger of
+				// DreamSeeker closing on the hand-off (Val, 2026-12-02).
+				var/awake = peer && peer["state"] == "UP"
+				if(awake)
+					// Only a panel an earlier wake opened needs closing.
+					if(lobby.gateway_wake_land)
+						region_gateway_wake_close(lobby)
+				else
+					region_gateway_wake_panel(lobby, name, "sending", "Taking you to [name]...")
 				if(shard_group.send_player(C, home, !roster, roster ? slot : 0))
 					sent = TRUE
-					region_gateway_wake_close(lobby)
+					if(!awake)
+						region_gateway_wake_close(lobby)
 					break
 		else if(where["wait"] != told)
 			told = where["wait"]

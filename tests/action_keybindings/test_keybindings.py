@@ -245,8 +245,9 @@ class Keybindings(unittest.TestCase):
     def test_ui_cancellation_and_final_validation_follow_yielding_prompts(self):
         ui = read(SOURCE).split('/client/verb/configure_action_keybindings()')[1]
         self.assertIn('set category = "OOC"', ui)
-        self.assertIn('as null|anything in available', ui)
-        self.assertLess(ui.rindex('if (!src || prefs != owner)'), ui.index('owner.set_action_keybinding('))
+        self.assertIn('action_keybinding_editor_open = TRUE', ui)
+        self.assertEqual(ui.count('pick_option(user,'), 4)
+        self.assertLess(ui.rindex('if (!action_keybinding_editor_current(user, owner, records))'), ui.index('owner.set_action_keybinding('))
         self.assertLess(ui.index('owner.set_action_keybinding('), ui.rindex('owner.save_preferences()'))
         self.assertIn('available -= bindings["[mode]/[other]"]', ui)
         self.assertIn('if (!key)\n\t\t\t\tcontinue', ui)

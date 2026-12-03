@@ -1563,6 +1563,12 @@
 
 /obj/screen/fov/process()
 	update_icon()
+	if (config.disable_fov || !ishuman(parentmob))
+		return
+	var/mob/living/human/H = parentmob
+	var/show_cone = !(H.resting || H.lying || H.prone)
+	if (H.client && (alpha > 0) != show_cone)
+		H.update_vision_cone()
 
 /obj/screen/fov/update_icon()
 	underlays.Cut()

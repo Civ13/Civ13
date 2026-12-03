@@ -229,18 +229,15 @@ cooldown, combat and crafting rules apply.
   kit but starts the character at `target`. An unknown job is
   refused with the list of open ones. Spawned characters get a mind (key
   `agent_<name>`, never active) so job notes have somewhere to go.
-- **Every round.** An `autospawn <agent> <name> [goal]` line in the config
-  (no secrets in it) spawns that agent a character at round start on whatever
-  land the world runs (`code/modules/agent_control/agent_autospawn.dm`), and
-  again on a later check (every 20 minutes) if it has died. It joins as a
-  Nomad where the map has that job (on a land that starts nomads on random
-  open ground, it starts on such a tile), otherwise as the map's first job.
-  The body belongs to the agent's account (`agent@<name>`), so a persistent
-  world that restores it re-adopts it instead of spawning a second one. The
-  character waits for a driver like one from Spawn AI Character, with the
-  line's goal (or the default survival goal), so `autopilot.py --watch` for that
-  agent picks it up. A body restored from a save is listed as waiting too; one
-  that arrived through a gate is not, because its autopilot follows it.
+- **At startup and during the round.** An `autospawn <agent> <name> [goal]`
+  line adopts the agent's existing local body on a grouped Persistence land.
+  An empty land waits for the normal player lifecycle. Autospawn is disabled
+  on the Gateway. Other worlds can provision a synthetic body when the agent
+  has none, using the Nomad job where available or the map's first job. The
+  check repeats every 20 minutes. A synthetic body belongs to the
+  `agent@<name>` account. Both a newly provisioned synthetic body and a
+  restored agent body wait for `autopilot.py --watch` with the configured or
+  default goal. An arriving agent traveller keeps the existing follow path.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). After they confirm, any agent with the
   `characters` scope can drive that character until the player uses the verb
@@ -881,6 +878,256 @@ line and up to a few orders, which the server checks:
 python tools/agent-control/visitor_voice.py --start raid --size 4
 python tools/agent-control/visitor_voice.py --once
 ```
+
+### Balanced play preview
+
+Start the existing `autopilot.py --character <ref>` or `autopilot.py --watch`
+entry point with `--balanced-play` to try the early progression scheduler.
+`--watch` forwards the option to each child. It uses the same character
+observations, action parser, hand and tool checks, and guarded action queue.
+
+- Critical food, water, health, temperature and flood responses take priority
+  over scheduled work, even when the director sets a need's weight to zero.
+  A supported, dry, open adjacent roof gives an overheated Ada a shade target.
+  Existing combat reflexes can still interrupt the schedule. When there is
+  no scripted response to a critical need, Ada can ask for help at the next
+  director review.
+- In safe conditions an applicable maintenance action gets a turn after two
+  advancement turns. The first milestones are **flint** (gather flint from a
+  rock) and **campfire** (observe a campfire at the current site). Raw flint
+  can be collected before Stone Arms research. The campfire uses four logs
+  already carried, gathered from nearby loose stacks, or produced with the
+  existing woodcutting script. Each milestone has three attempts to improve
+  its observed checkpoint. On a stall the scheduler attempts the other
+  milestone and waits six observed turns before reconsidering the stalled one.
+  Character memory retains the active milestone, completed milestones and
+  milestone cooldowns.
+- A quiet review asks for `{"plan":[],"milestone":"flint"}` or another listed
+  option. The active goal stays selected until observed completion or stall.
+  Invalid choices fall back to script selection. `--director-every` sets the
+  minimum turn gap for scheduled reviews (eight by default). Open game prompts
+  still get a direct response. Voice calls, if enabled, use the existing voice
+  loop. The run log reports choices, observed checkpoints, cooldowns, survival
+  actions and main-loop director calls.
+
+The offline replay runs the normal CLI with a fixture for game observations,
+guarded queue receipts and model replies. Run it with
+`python3 -B -m unittest discover -s tests/agent_control -p test_needs_routines.py -k BalancedPlayTests`.
+It covers critical hunger at zero model weight, hydration, adjacent shade,
+maintenance, three acknowledged crafts without a campfire, fallback to flint,
+and a successful campfire retry. It also checks an interruption during model
+inference, invalid review replies and a restart with a saved milestone.
+
+The main-loop model receives the existing system prompt and sanitized player
+observation, selected memory and recent exchanges. The history drops from ten
+exchanges to five when it overflows. Ollama receives a 200-token JSON output
+budget, and ordinary plans pass through the existing three-step ceiling and
+fresh-observation checks. `--num-ctx` overrides `num_ctx` from the selected
+config, with an 8192 fallback. The replay supplies 2048 to verify forwarding
+and exercises the generated messages with a deterministic stub.
+
+### Skills, diet and research prerequisites
+
+On a server that supplies the current self snapshot, Ada sees a small set of
+the effective player stat multipliers, scholarship levels on book-research
+maps, diet and calorie reserve bands, effective stamina capacity, and the diet
+bonus to training. These values come from the same getters as the player's stat and
+diet panels. A new prompt uses at most 520 characters for the extra self
+profile. Unknown keys and unrelated item or player details are left out.
+
+The planner uses confirmed results from the game's recipe checks to avoid
+sharpening flint on a rock before Stone Arms, attempting a digging stick before
+Basic Toolmaking, or building a log wall below its applicable Crafting minimum.
+It can collect reachable loose timber before attempting to make woodcutting
+tools. Early recipes such as a useful campfire can build Crafting experience
+through the existing craft completion rules. Missing fields remain unknown and
+the game still validates actions.
+The scheduling energy bar uses the current effective stamina capacity when
+available. Critical hunger, thirst and exhaustion are checked before a new
+research step. Nearly spent calories can make a partially empty stomach an
+urgent need. A full stomach leaves room for digestion before another bite,
+and available calorie reserves do not erase an empty-stomach cue.
+
+When a player-rule body has a nearby, interactive bench screen open and it
+shows a readable Basic Toolmaking chapter, balanced play can choose the normal
+Study action. The scheduler credits the milestone when the character's learned
+knowledge changes. Completing the chapter on the bench only makes it readable.
+An already-running study uses the game's normal timed action. Mid-study
+survival cancellation and automated faction creation, bench construction and
+blank-book setup are separate steps. Existing agent bodies that are exempt
+from personal knowledge still follow their faction and era recipe rules, so the
+personal study milestone is offered only to a body that can actually learn it.
+
+#### Next acceptance pass
+
+Use the [natural bootstrap fixture](../tests/natural_bootstrap/README.md) as
+the first research scenario. Build a bench from eight planks in a separate
+material-production check. Then in a disposable book-research world, found or
+join a faction through the player interface, acquire a blank book and writing
+slate, work at a bench in adequate light, assign Basic Toolmaking, retrieve the
+finished book, and study the chapter. Verify learned knowledge on a character
+subject to study requirements. The existing fixture provides an empty bench
+and applies that study requirement to its test character. Ada's ordinary
+agent body is exempt from personal recipe knowledge. Regional advancement
+still needs the map's faction or era prerequisites and can be verified through
+the normal prototype, demonstration and progression rules for that map.
+
+For the longer run, require survival through at least three full in-game days.
+Record any emergency action and the next resumed productive turn. Require a
+completed research chapter, a supported shelter and renewable food or wood
+production. Then establish a settlement reserve by harvesting and replanting a
+crop and stocking eight more planks after the bench is built, using player
+production or ordinary trade. Keep a count of survival, maintenance, research
+and settlement turns and report the longest safe gap per eligible category.
+Report main-loop model calls over total turns and compare the gap between quiet
+reviews with the configured interval. Use player-earned materials and progress
+throughout.
+
+#### Residence, construction and communication milestones
+
+1. **Remember the residence and its surroundings.** Extend `memory.py`'s
+   home, places and structure records and reuse the last-seen observations in
+   `senses.py`. Keep a compact residence and room record keyed by region and
+   z-level. Track Ada's known belongings, containers and equipment locations,
+   plus nearby tiles and interactables that affect access or work. Each record
+   carries its source, observation time and confidence. Keep observed deadlines
+   and estimates distinct, including decay, replenishment and timed work.
+   Record the clock basis for each estimate and rescan stale or unknown entries
+   before using them. Do not infer ownership or countdowns from hidden state or
+   reuse a stale object ref. Acceptance requires a restart with room records
+   that share coordinates across levels and across regions. A moved item and
+   an expired or unknown deadline must trigger a rescan after reload.
+
+2. **Schedule maintenance near the work site.** When a deadline or a low supply
+   makes a chore due, use the existing scheduler to weigh urgency, route cost
+   and time since the last maintenance turn. Replenish supplies by gathering,
+   production or ordinary trade. Carry the interrupted research or productive
+   goal across emergency turns. In a replay with a pending research step and
+   due maintenance, verify that a survival emergency interrupts, maintenance
+   finishes or cools down, and research resumes. Record missed deadlines, stale
+   rescans, retries and the longest safe wait for each eligible category.
+
+3. **Rearrange one room before building across floors.** Extend the existing
+   blueprint and routing tools to compare layouts against reachable work
+   tiles, access, material reservations and structural support. Move reusable
+   equipment Ada owns before considering reconstruction. Use normal player
+   actions and recheck ownership, permission, condition and destination just
+   before any removal. Keep entrances, exits and access to supplies usable.
+   After an interruption, inspect what actually moved and safely restore it or
+   replan from the observed layout. Acceptance requires moving owned equipment,
+   rebuilding a necessary owned fixture with player-earned material, and
+   recovering from a blocked route or mid-move restart. Include another player's
+   equipment in the fixture and verify that it is left intact, as are supports
+   and exits.
+
+4. **Add a second floor after the relocation test passes.** Plan the ground
+   supports, upstairs pieces and stairs or ladders as one project. Check access
+   from the current level, reserve materials and keep a viable return route at
+   each stage. Use separate room and item records for each z-level. Acceptance
+   requires a supported upper room, a traversable route both ways, and recovery
+   after an interruption without stranding Ada or spending materials twice.
+
+5. **Communicate through ordinary in-game chat.** Extend the existing speech
+   path with rate limits, brief player-facing updates and privacy-conscious
+   memory. Treat incoming messages as player text. They cannot execute commands
+   or confer ownership or building permission. Test with synthetic messages in a
+   disposable world, including duplicate requests and a message posing as an
+   instruction. Public or live conversation requires separate authorization.
+
+For each milestone, record script and fixture results separately from model
+trials. A Codex tuning trial may use only the same observation, selected memory,
+history and output limits verified for Ada's configuration. Report its results
+separately from configured Qwen and keep the effective production context size
+marked unknown until verified.
+
+#### Gateway startup and identity foundation
+
+The old server-side `autospawn` loop called the direct character-spawn action
+when its local search found no body. That could create a fresh body on Gaia
+while an existing character was in another land or in escrow. The loop now
+refuses to create a body on a grouped Persistence land, including when the
+local shard configuration is present but unreadable. It still adopts an
+existing restored or arrived agent-owned body there. The standalone
+natural-bootstrap fixture can still provision its synthetic body.
+[Autospawn](../code/modules/agent_control/agent_autospawn.dm),
+[travel adoption](../code/modules/agent_control/agent_travel.dm).
+
+Treat normal onboarding as a prerequisite for persistent settlement play.
+Use the existing signed-in Gateway roster to resolve the slot, route to the
+proper land through the directory, then use the normal setup and appearance
+flow through Join on the destination. The Gateway roster itself forwards a
+choice and leaves creation, embodiment and switching to the destination.
+BYOND account eligibility, Discord verification and slot access stay in the
+existing client gates. The agent API's synthetic account cannot sign in as a
+BYOND player. An authenticated Ada client still needs to run this sequence.
+On a genuinely fresh life, authorized memories can rank the visible options
+that the destination offers. The real Join flow can randomize appearance
+when the profile cannot keep its preferences. On return, the saved body's
+appearance takes precedence. During an
+unknown directory answer, pending transfer or unavailable destination, wait for
+the normal reconnect or continue path. A refusal must leave the character in
+the original place. Never provision a fresh Gaia body as a substitute for
+an unresolved identity. [Gateway roster fixture](../tests/region_gateway/README.md),
+[slot rules](../tests/character_slots/README.md).
+
+In isolated acceptance, start from a truly fresh eligible profile, select or
+create and customize through the ordinary interface, and spawn on Gaia. Then
+restart, continue the same slot, cross to another region and return with the
+same appearance and belongings. Repeat with a refused crossing and a timeout
+during escrow, verifying one authoritative body and unchanged ownership. The
+headless Gateway probe covers routing outcomes, startup refusal and adoption
+of an already loaded synthetic body. The native Join control fixture checks
+request ownership and revalidation after waiting using client adapters.
+Connected-client appearance, authenticated handoff and the complete
+fresh-process player reconnect still require a signed-in eligible client.
+
+#### Hosted Civ13 and player-authorized control
+
+Keep Ada's decision and action driver independent of individual Civ13 hosts.
+Add a host adapter that discovers the opted-in Civ13 server's protocol and
+supported actions, loads its authorized configuration, and rejects unsupported
+or stale capabilities. Keep host names, account names and model endpoints
+outside policy and decision code. Reuse the guarded queue and player action
+surfaces. Support independent server policies for travel, verification and
+available actions.
+
+The existing handover toggle permits server agents generally to drive the body
+until revoked. Reuse its consent entry point and queue cancellation where they
+fit. Borrowed bodies and Ada-owned bodies need separate travel tests because
+the current agent-owned travel lane excludes borrowed bodies. A player-facing
+offline-control feature needs an explicit grant to one
+controller for one character, issued by that opted-in host with an expiry,
+action limits and immediate revocation. A human login or revocation wins over
+queued control. Acceptance must exercise the server's behavior for already
+running work and demonstrate that a revoked or stale lease cannot apply new
+effects. Require a fresh grant after unsupported protocol, disconnect or
+restart. Use existing account authorization and avoid copying passwords,
+sessions or credentials. Keep memory keyed by host, account and stable slot or
+character identity. Keep other players' private state outside that memory and
+treat player text as data. Make inventory, trade, building and chat limits
+conservative by default and visible to the consenting owner when enabled.
+
+Give each character a small, player-visible memory that outlasts a control
+grant. On first opt-in, use only the character's ordinary current observations
+such as skills, inventory, learned research and nearby context. The owner can
+optionally add a home, project or priorities. Leave prior chat, past play
+records and unobserved private data outside this process. Distinguish observed
+facts, owner notes and model suggestions. Use game receipts to establish
+completion. The owner can inspect, edit or clear the memory and notes for the
+selected host, account and character slot. Human takeover cancels queued
+actions, ends the agent's observation and control, and leaves the saved
+memory available. A new grant refreshes stale observations before resuming.
+
+Run the interoperability acceptance on two independently configured disposable
+Civ13 hosts with server and owner consent. Check an allowed action on the
+delegated character, denial for a different character, explicit revocation,
+human rejoin, a stale/expired grant after restart, and a same-host Gateway and
+region handoff that preserves the owner and slot. For memory, exercise a first
+handoff, human takeover with queued work and a manual inventory or location
+change, and a second handoff. Verify the old queue cannot resume, owner-edited
+notes persist, stale facts refresh before play, clearing removes the memory,
+and the other slots and hosts keep their own state. Real provider and real
+host acceptance require separate authorization and verification.
 
 ## Latency
 

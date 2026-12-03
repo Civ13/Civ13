@@ -91,6 +91,7 @@ var/global/pilot_save_active = FALSE
 /obj/item/stack/material
 /obj/item/stack/material/wood
 /obj/item/stack/material/stone
+/obj/item/stack/material/stone/quarried
 /obj/item/stack/material/clay
 /obj/item/stack/material/rope
 /obj/item/stack/material/cloth
@@ -112,3 +113,60 @@ var/global/pilot_save_active = FALSE
 
 /proc/train_arrival_saved()
 	return
+
+// Worlds in this pilot are ordinary persistent regions. The driver owns their
+// save/load cycle and configures the two transfer agents directly.
+var/global/datum/persistence_active_operation
+var/global/datum/shard_group/shard_group = new
+
+/datum/shard_group
+	var/enabled = FALSE
+	var/name
+	var/kind
+	var/list/peers = list()
+
+/datum/shard_group/proc/peer_transfers_held(id)
+	var/list/peer = peers[id]
+	return islist(peer) && peer["transfers_held"] ? TRUE : FALSE
+
+// The pilot advertises no character-record capabilities.
+/datum/shard_group/proc/poll_peer(id)
+	return FALSE
+
+/datum/shard_group/proc/peer_accepts_birth_chart_records(id)
+	return FALSE
+
+/datum/shard_group/proc/peer_accepts_immunization_records(id, needs_birth_chart = FALSE)
+	return FALSE
+
+/proc/region_raid_resets()
+	return FALSE
+
+/proc/expedition_land()
+	return null
+
+/proc/log_game(text)
+	world.log << text
+
+// Trade-post actions are driven directly. The pilot has no player UI.
+/proc/player_input(target, message, title, default, kind = "text", list/choices = null, can_cancel = FALSE)
+	return null
+
+// No character or orbital freight is admitted by the goods pilot.
+/proc/orbit_freight_payloads(list/payloads)
+	return FALSE
+
+/proc/orbit_freight_replay_departure(list/payloads)
+	CRASH("Unexpected orbital freight departure in goods pilot")
+
+/proc/orbit_freight_arrive(list/payloads, incoming)
+	CRASH("Unexpected orbital freight arrival in goods pilot")
+
+/proc/region_travel_replay_departure(list/payloads)
+	CRASH("Unexpected character departure in goods pilot")
+
+/proc/region_travel_arrival_turf()
+	return null
+
+/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)
+	CRASH("Unexpected character arrival in goods pilot")

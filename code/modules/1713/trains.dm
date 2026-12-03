@@ -979,11 +979,13 @@ var/global/train_solo_move = FALSE
 	var/tmp/consist_power = 0
 	var/tmp/consist_engines = 0
 	var/tmp/obj/structure/trains/drive_head = null // front car of the train while this engine drives it
+	var/tmp/obj/structure/trains/pushed_car_with_running_light
 	var/tmp/lead_factor = 1 // share of top speed allowed by what leads the train
 
 /obj/structure/trains/locomotive/var/tmp/mob/living/human/edge_throttle_operator
 
 /obj/structure/trains/locomotive/Destroy()
+	clear_pushed_running_light()
 	clear_body()
 	cab_watchers = null
 	on = FALSE
@@ -1032,7 +1034,7 @@ var/global/train_solo_move = FALSE
 // Works one control for user, who stands at a station that has it.
 /// Carries out the control choice chosen by user at their cab station.
 /obj/structure/trains/locomotive/proc/work_control(choice, mob/user)
-	if (!(choice in station_controls(cab_station(user))))
+	if (train_transfer_busy || !(choice in station_controls(cab_station(user))))
 		return
 	boiler_tick()
 	if (choice == start_text)
@@ -1305,7 +1307,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/proc/cruise_speed()
 	if (!on || throttle <= 0 || engine_disabled())
 		return 0
-	var/top = 10 / max(0.5, max_train_speed)
+	var/top = train_top_speed(max_train_speed)
 	return top * lead_factor * snow_factor * min(1, pull_ratio()) * steam_factor() * throttle / LOCO_NOTCHES
 
 /obj/structure/trains/locomotive/collision_impact()
@@ -1375,7 +1377,7 @@ var/global/train_solo_move = FALSE
 
 /// Starts the driving loop of the locomotive, setting up the consist and the lineside watch.
 /obj/structure/trains/locomotive/proc/drive()
-	if (driving)
+	if (driving || train_transfer_busy)
 		return
 	driving = TRUE
 	automovement = TRUE
@@ -1512,21 +1514,30 @@ var/global/train_solo_move = FALSE
 		train_glide_rest(src)
 		train_offset_rest()
 		automovement = FALSE
+		clear_pushed_running_light()
 		set_light(0)
 		drive_ended()
 		cab_hud_poke(TRUE)
 		if (at_edge)
 			train_edge_reached(at_edge, 1)
 
+/obj/structure/trains/locomotive/proc/clear_pushed_running_light()
+	if (pushed_car_with_running_light && !QDELETED(pushed_car_with_running_light))
+		pushed_car_with_running_light.set_light(0)
+	pushed_car_with_running_light = null
+
 // Forward: the front car of the train leads. When that is not this engine,
 // the engine pushes it, burning its own fuel.
 /// Moves the whole train forward one step along route, burning fuel or stalling the engine. Returns whether it moved.
 /obj/structure/trains/locomotive/proc/process_rail_forward(list/route = null)
-	var/obj/structure/trains/head = drive_head
-	if (!head || head == src || QDELETED(head) || !isturf(head.loc))
-		return process_rail_movement(route = route)
 	if (!automovement)
 		return FALSE
+	var/obj/structure/trains/head = drive_head
+	if (!head || head == src || QDELETED(head) || !isturf(head.loc))
+		clear_pushed_running_light()
+		return process_rail_movement(route = route)
+	if (head != pushed_car_with_running_light)
+		clear_pushed_running_light()
 	if (fuel <= 0 && on)
 		stall()
 	else if (on)
@@ -1534,7 +1545,9 @@ var/global/train_solo_move = FALSE
 	head.automovement = TRUE
 	. = head.process_rail_movement(collision_impact(), TRUE, route)
 	head.automovement = FALSE
-	if (!.)
+	if (.)
+		pushed_car_with_running_light = head
+	else
 		automovement = FALSE
 
 /// Returns the list of cars of the train this locomotive drives, in order.
@@ -1547,6 +1560,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/proc/process_rail_reverse(list/route = null, list/cars = null)
 	if (!automovement)
 		return FALSE
+	clear_pushed_running_light()
 	if (!cars)
 		cars = reverse_consist()
 	var/obj/structure/trains/tail = cars[cars.len]
@@ -1608,7 +1622,28 @@ var/global/train_solo_move = FALSE
 // train costs most. About a hundred tiles a firebox at full load.
 /// Returns the fuel burnt per tile at the throttle notch and the weight hauled.
 /obj/structure/trains/locomotive/proc/fuel_per_tile(notch, weight)
-	return 0.25 + 0.75 * (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+	return train_fuel_per_tile(notch, weight, haul)
+
+// The engine and a train sheet (train_figures.dm) both reckon with these.
+/// Returns the work an engine rated to haul does at the throttle notch on a train of weight: 0 idling, 1 at full throttle on its rated load, 1.5 at most.
+/proc/train_engine_work(notch, weight, haul)
+	return (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+
+/// Returns the fuel an engine rated to haul burns a tile at the throttle notch on a train of weight.
+/proc/train_fuel_per_tile(notch, weight, haul)
+	return 0.25 + 0.75 * train_engine_work(notch, weight, haul)
+
+/// Returns the water a steam engine boils off a tile at the given work.
+/proc/train_water_per_tile(work)
+	return 0.2 + 0.8 * work
+
+/// Returns the tiles a second an engine whose step takes step_time makes at full throttle on a load it can pull.
+/proc/train_top_speed(step_time)
+	return 10 / max(0.5, step_time)
+
+/// Returns the highest throttle notch.
+/proc/train_full_notch()
+	return LOCO_NOTCHES
 
 /// Burns fuel for one tile of travel and uses steam.
 /obj/structure/trains/locomotive/proc/burn_fuel()
@@ -1730,10 +1765,10 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/coal/steam_use(notch, weight, tiles = 1)
 	if (!on || plug_dropped || tiles <= 0)
 		return
-	var/work = (notch / LOCO_NOTCHES) * min(1.5, weight / max(1, haul))
+	var/work = train_engine_work(notch, weight, haul)
 	make_clinker(notch, weight, tiles)
 	pressure = clamp(pressure + (1.1 * fire_factor() - work) * tiles, 0, 100)
-	var/boiled = min(boiler_water, (0.2 + 0.8 * work) * tiles)
+	var/boiled = min(boiler_water, train_water_per_tile(work) * tiles)
 	make_scale(boiled)
 	boiler_water -= boiled
 	if (injector && water > 0 && boiler_water < max_boiler && pressure >= BOILER_INJECTOR_PRESSURE)

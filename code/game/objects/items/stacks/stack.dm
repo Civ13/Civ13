@@ -23,6 +23,7 @@
 	var/customcolor1 = "#000000"
 	var/customcolor2 = "#FFFFFF"
 	var/customname = ""
+	var/tmp/landing_sequence = 0
 
 /obj/item/stack/New(var/loc, var/_amount=0, var/merge = can_stack)
 	..()
@@ -46,6 +47,46 @@
 		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing)
 			merge(S)
 	. = ..()
+
+// A successful pickup or relocation cancels the old landing, even if the stack comes back before the timer.
+/obj/item/stack/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	if (.)
+		landing_sequence++
+
+/obj/item/stack/finished_throwing()
+	var/was_in_flight = (src in thrown_list)
+	. = ..()
+	if (!was_in_flight || QDELETED(src) || throwing || throw_flight_token || !isturf(loc))
+		return
+	// Impact queues the drop sound for the following decisecond.
+	landing_sequence++
+	addtimer(CALLBACK(src, PROC_REF(merge_landed_stack), loc, landing_sequence), 2)
+
+/// Top up loose compatible piles at the stack's actual landing point.
+/obj/item/stack/proc/merge_landed_stack(turf/landing, sequence)
+	if (sequence != landing_sequence || loc != landing || throwing || throw_flight_token)
+		return
+	if (!factory_movable_item(src) || amount <= 0)
+		return
+	var/obj/item/stack/material/sheets = src
+	if (istype(sheets) && !sheets.material)
+		return
+	for (var/obj/item/stack/pile in landing)
+		if (pile == src || pile.loc != landing || pile.throwing || pile.throw_flight_token || !factory_movable_item(pile))
+			continue
+		if (pile.amount <= 0 || pile.amount >= pile.max_amount || pile.stacktype != stacktype || pile.color != color)
+			continue
+		// Quantity presets share their base stack identity; untyped stacks only match their own type.
+		if ((!stacktype && pile.type != type) || !stack_compatible(pile) || !pile.stack_compatible(src))
+			continue
+		// Each subtype's transfer handles its own material, provenance and state.
+		if (!transfer_to(pile))
+			continue
+		pile.update_icon()
+		if (QDELETED(src) || amount <= 0)
+			return
+		update_icon()
 
 //Merging two stacks, logic to avoid going over the max_amount cap.
 //If we get stack with amount 0, we delete it.
@@ -159,11 +200,7 @@
 /obj/item/stack/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, type))
 		var/obj/item/stack/S = W
-		merge(S)
-		S.update_icon()
-		S.update_strings()
-		src.update_icon()
-		src.update_strings()
+		merge(S) // A successful transfer updates both stacks.
 		spawn(0) //give the stacks a chance to delete themselves if necessary
 			if (S && usr.using_object == S)
 				S.interact(usr)
@@ -1747,6 +1784,10 @@
 		if (press_construction && !press_construction.valid())
 			secondary_refund(H)
 			return
+		if (!can_use(required))
+			to_chat(user, SPAN_WARNING("There is no longer enough [src] to build [recipe.title]."))
+			secondary_refund(H)
+			return
 		if (!ship_craft)
 			secondary_forget(H)
 		if (H && !joinery && !carving && !cloth_payment)
@@ -1852,9 +1893,13 @@
 	// Structural floors on open air need a supported ceiling below. Recheck
 	// after the action wait and before material consumption.
 	var/building_floor_recipe = FALSE
+	var/wall_build_material
 	if (ispath(recipe.result_type, /obj/covers))
-		var/obj/covers/floor_type = recipe.result_type
-		building_floor_recipe = !initial(floor_type.wall) && initial(floor_type.layer) < 2.1
+		var/obj/covers/cover_type = recipe.result_type
+		if (initial(cover_type.wall))
+			wall_build_material = type
+		else
+			building_floor_recipe = initial(cover_type.layer) < 2.1
 	// Anything else is built where the builder stands now.
 	if (!stairs_down && !ship_craft)
 		build_loc = user.loc
@@ -1914,6 +1959,8 @@
 		to_chat(user, SPAN_WARNING("You no longer have permission to build for that company."))
 		secondary_refund(H)
 		return
+	var/kiln_stone_type = recipe.result_type == /obj/structure/furnace/kiln/stone && istype(src, /obj/item/stack/material/stone) ? type : null
+	var/kiln_stone_before = kiln_stone_type ? amount : 0
 	if (joinery && !joinery.valid())
 		to_chat(user, SPAN_WARNING("Keep the joinery materials and tools in place until construction completes."))
 		if (ship_craft)
@@ -1947,7 +1994,8 @@
 			// No wait between revalidation and commit. Clear the actual equipment slot.
 			H.remove_from_mob(crafting_handle)
 			qdel(crafting_handle)
-		craft_needs_pay(H, recipe, quantity, src)
+		var/list/wall_materials = wall_build_material ? list("[wall_build_material]" = required) : null
+		craft_needs_pay(H, recipe, quantity, src, wall_materials)
 		// Trial and error: an early attempt at an unknown subject can fail (subject_prototypes.dm).
 		if (trial_craft_ruined(user, "[recipe.result_type]"))
 			return
@@ -1974,6 +2022,15 @@
 				floor.afloat = subfloor.afloat
 			if (!subfloor || !floor.replace_subfloor(subfloor))
 				floor.building_finish_floor()
+
+		if (wall_materials)
+			var/obj/covers/W = O
+			W.wall_build_materials = wall_materials
+
+		if (kiln_stone_type)
+			var/obj/structure/furnace/kiln/stone/K = O
+			K.stone_build_type = kiln_stone_type
+			K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)
 
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)

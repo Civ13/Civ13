@@ -136,6 +136,7 @@
 /mob/living/human/proc/record_name_change(old_name, new_name, how)
 	if (!istext(old_name) || !length(old_name) || old_name == new_name)
 		return
+	rename_scholar_links(old_name)
 	if (!islist(former_names))
 		former_names = list()
 	former_names -= old_name

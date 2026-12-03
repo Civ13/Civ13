@@ -81,12 +81,18 @@
 /mob/living/human/proc/hold_exercise(datum/E, window = EXERCISE_SET_WINDOW)
 	exercise_equipment = E
 	exercise_token++
-	addtimer(CALLBACK(src, PROC_REF(lapse_exercise), exercise_token), window)
+	addtimer(CALLBACK(src, PROC_REF(lapse_exercise), exercise_token, window), window)
 
 /// Cancels the set and tells the player they rested too long when token is still current.
-/mob/living/human/proc/lapse_exercise(token)
+/mob/living/human/proc/lapse_exercise(token, window = 0)
 	if (token != exercise_token || !exercise_equipment)
 		return
+	if (window && istype(exercise_equipment, /obj/structure/treadwheel))
+		var/obj/structure/treadwheel/wheel = exercise_equipment
+		var/remaining = wheel.last_stride + window - exercise_time()
+		if (remaining > 0)
+			addtimer(CALLBACK(src, PROC_REF(lapse_exercise), token, window), remaining)
+			return
 	cancel_exercise()
 	to_chat(src, "<span class='notice'>You have rested too long; your set starts over.</span>")
 
@@ -178,7 +184,7 @@
 /mob/living/human/proc/exercise_pay_steps(skill, steps, cap)
 	if (!islist(exercise_carry))
 		exercise_carry = list()
-	var/carried = (isnum(exercise_carry[skill]) ? exercise_carry[skill] : 0) + steps
+	var/carried = (isnum(exercise_carry[skill]) ? exercise_carry[skill] : 0) + steps * (1 + diet_fitness_bonus())
 	var/whole = round(carried + 0.00001)
 	exercise_carry[skill] = max(0, carried - whole)
 	if (whole > 0)

@@ -63,6 +63,7 @@ var/chem_runtime_error = FALSE
 		chem_oilwell_checks()
 		chem_refinery_checks()
 		chem_biofuel_checks()
+		chem_biofuel_full_output_checks()
 		chem_engine_checks()
 		chem_station_checks()
 		chem_gate_checks()
@@ -150,6 +151,31 @@ var/chem_runtime_error = FALSE
 	var/obj/item/weapon/reagent_containers/glass/barrel/water = chem_barrel(5, 6, "water", 10)
 	chem_check(!R.factory_accepts(water), "a biofuel refinery refuses barrels without precursors")
 	for (var/obj/O in list(R, oil, ethanol, water))
+		qdel(O)
+
+/proc/chem_biofuel_full_output_checks()
+	var/obj/structure/refinery/biofuel/R = new(locate(6, 7, 1))
+	var/list/power = chem_power(R, 6, 8)
+	var/obj/structure/cable/C = power[1]
+	var/obj/item/weapon/reagent_containers/glass/barrel/output = chem_barrel(5, 7)
+	output.reagents.add_reagent("biodiesel", output.reagents.get_free_space() - 5)
+	var/obj/item/weapon/reagent_containers/glass/barrel/oil = chem_barrel(5, 8, "olive_oil", 40)
+	chem_check(R.factory_insert(output) && R.factory_insert(oil) && R.active && R.powered && C.power_consumers[R] == R.powerneeded, "biofuel processing starts and reserves power with five units of output room")
+	chem_check(R.factory_offer() == oil && R.factory_take(oil, locate(7, 8, 1)), "the spent feed barrel can be collected while the refinery runs")
+
+	// Invoke the scheduled steps without waiting a minute between them.
+	R.refine_scheduled = FALSE
+	R.refine()
+	var/remaining = R.volume_di
+	chem_check(output.reagents.get_free_space() < MINIMUM_CHEMICAL_VOLUME && abs(remaining - (40 - 5 / 0.7)) < 0.01, "the last partial batch fills the barrel and preserves unused feed")
+	R.refine_scheduled = FALSE
+	R.refine()
+	chem_check(!R.active && !R.powered && !(R in C.power_consumers) && !R.refine_scheduled, "the full output barrel stops biofuel processing and releases its cable reservation")
+	chem_check(R.volume_di == remaining && R.factory_offer() == output, "the full barrel is available to collect without consuming more feed")
+
+	var/obj/item/weapon/reagent_containers/glass/barrel/replacement = chem_barrel(5, 9)
+	chem_check(R.factory_take(output, locate(7, 7, 1)) && R.factory_insert(replacement) && R.active && R.powered && C.power_consumers[R] == R.powerneeded, "an empty replacement barrel restarts processing with the remaining feed")
+	for (var/obj/O in list(R, output, oil, replacement) + power)
 		qdel(O)
 
 /proc/chem_engine_checks()

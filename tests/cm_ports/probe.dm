@@ -176,6 +176,21 @@ var/floor_probe_waits = 0
 	G.attack_self(S)
 	probe_check(G.on && G.icon_state == "glowstick_blue_on" && (G in processing_objects), "bending a glowstick lights it")
 	probe_check(!G.attack_self(S), "a lit glowstick cannot be switched off")
+	var/mob/living/human/target = probe_human(3, 25, "Throw target")
+	// Positive fire stacks model a splash of fuel before the collision.
+	target.fire_stacks = 2
+	var/obj/item/flashlight/flare/F = new(locate(3, 25, 1))
+	F.throw_impact(target)
+	probe_check(!target.on_fire, "an unlit flare leaves fuel unlit on impact")
+	G.throw_impact(target)
+	probe_check(!target.on_fire && target.fire_stacks > 0, "a lit glowstick leaves fuel unlit on impact")
+	target.ExtinguishMob()
+	target.fire_stacks = 2
+	F.attack_self(S)
+	probe_check(F.on, "activating an ordinary flare lights it")
+	F.throw_impact(target)
+	probe_check(target.on_fire, "a burning flare still ignites fuel on impact")
+	target.ExtinguishMob()
 	G.fuel = 1
 	G.process_interval(2)
 	probe_check(G.burnt_out && !G.on && findtext(G.name, "spent"), "a glowstick burns out when its fuel runs out")
@@ -417,6 +432,11 @@ var/floor_probe_waits = 0
 	var/obj/item/weapon/gun_sling/SL = new(scout.loc)
 	probe_check(G.fit_sling(null, SL) && G.has_sling, "a sling fits a long gun")
 	scout.put_in_hands(G)
+	G.update_weapon_light()
+	probe_check(G.weapon_light_shining() && G.light && G.light_range == WL.beam_range, "the held rifle emits light before field stripping")
+	new /obj/structure/repair/gun(get_step(scout, SOUTH))
+	probe_check(G.remove_configuration(WL, scout) && !G.weapon_light() && WL.loc == scout.loc, "field stripping detaches the switched-on weapon light at a bench")
+	probe_check(G.loc == scout && !G.light && !G.light_range, "field stripping extinguishes the rifle while it is still held")
 	probe_check(!G.sling_catches(scout), "a standing soldier drops a slung gun normally")
 	scout.weakened = 5
 	probe_check(G.sling_catches(scout), "a knocked-down soldier keeps a slung gun")

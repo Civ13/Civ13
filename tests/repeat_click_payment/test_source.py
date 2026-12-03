@@ -28,15 +28,26 @@ def proc(path, declaration):
 class RepeatClickPayment(unittest.TestCase):
     def test_grille_repair_requires_payment_and_restores_subtype_defaults(self):
         body = proc('code/game/objects/items/stacks/rods.dm', '/obj/item/stack/rods/attack_self')
-        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in usr.loc)'):
+        branch = body[body.index('\t\tfor (var/obj/structure/grille/G in user.loc)'):
                       body.index('\n\telse if (!in_use)')]
+
+        declaration = '/obj/structure/grille/update_icon'
+        appearance = proc('code/game/objects/structures/grille.dm', declaration)
+        appearance = appearance.replace('initial(icon)', 'G.initial_sheet')
+        appearance = re.sub(r'\b(icon|icon_state|intact_icon_state|destroyed|restore_type_icon|swapped_custom_icon)\b',
+                            r'G.\1', appearance)
+        update_icon = adapter.project(declaration + '()\n' + appearance, declaration, 'G', {})
 
         def run(branch_source, available, destroyed, initial_health=10, initial_icon='grille',
                 broken_type=False, details=False):
             grilles = [SimpleNamespace(destroyed=value, health=0, density=False, icon_state='broken',
-                                       initial_health=initial_health, initial_icon=initial_icon,
-                                       broken_type=broken_type)
+                                       initial_health=initial_health, initial_sheet='intact.dmi',
+                                       restore_type_icon=True, swapped_custom_icon=None,
+                                       intact_icon_state='grille' if broken_type else initial_icon,
+                                       broken_type=broken_type, initial_density=not broken_type)
                        for value in destroyed]
+            for grille in grilles:
+                grille.set_broken_opacity = lambda broken: None  # Native fence probe covers sight.
             stock = [available]
 
             def use(amount):
@@ -45,13 +56,14 @@ class RepeatClickPayment(unittest.TestCase):
                 stock[0] -= amount
                 return True
 
-            env = {'usr': SimpleNamespace(loc=grilles), 'use': use,
+            env = {'user': SimpleNamespace(loc=grilles), 'use': use, 'update_icon': update_icon,
                    'typed_iter': lambda values, _type: values}
             normalized = '\n'.join(line[1:] if line.startswith('\t') else line
                                    for line in branch_source.splitlines())
             # Model BYOND's type/default-value lookups at the engine boundary.
             normalized = normalized.replace('initial(G.health)', 'G.initial_health')
-            normalized = normalized.replace('initial(G.icon_state)', 'G.initial_icon')
+            normalized = normalized.replace('initial(G.density)', 'G.initial_density')
+            normalized = normalized.replace('G.update_icon()', 'update_icon(G)')
             normalized = normalized.replace('istype(G, /obj/structure/grille/broken)', 'G.broken_type')
             projection = '/proc/grille_repair_projection()\n' + normalized + '\n'
             adapter.project(projection, '/proc/grille_repair_projection', '', env)()
@@ -387,6 +399,20 @@ class RepeatClickPayment(unittest.TestCase):
                 self.assertEqual((shelf.sum_i, shelf.sum_m, shelf.sum_h),
                                  tuple(7 if index == slot else 0 for index in (1, 2, 3)))
                 self.assertEqual(shelf.current_research, 7 if slot else 0)
+
+    def test_research_book_subject_picker_rechecks_book_and_era_after_prompt(self):
+        path = 'code/modules/1713/research.dm'
+        write = proc(path, '/obj/item/weapon/book/research/attack_self')
+        choice = write.index('var/choice = pick_option(')
+        rows = re.findall(r'picker_option\("([^"]+)"', write[:choice])
+        self.assertEqual(rows, ['Industry', 'Anatomy', 'Fencing', 'Archery',
+                                'Gunpowder', 'Medicine', 'Philosophy'])
+        self.assertIn('if (map.ordinal_age >= 3)\n\t\t\tsubjects += list(picker_option("Gunpowder"', write[:choice])
+        gate = write[choice:write.index('var/modif', choice)]
+        for check in ('!choice', 'QDELETED(src)', 'user.get_active_hand() != src',
+                      'completed.len', 'choice == "Gunpowder" && map.ordinal_age < 3'):
+            self.assertIn(check, gate)
+        self.assertNotIn('WWinput(', write[:choice])
 
     def test_individual_research_book_credits_custom_and_named_pools(self):
         source = read('code/modules/1713/research.dm')

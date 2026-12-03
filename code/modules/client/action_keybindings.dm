@@ -252,49 +252,84 @@
 	set name = "Keybindings"
 	set category = "OOC"
 	set desc = "Change and save action keys for typing and hotkey modes."
+	var/mob/user = mob
 	var/datum/preferences/owner = prefs
-	if (!owner)
+	if (!user || user.client != src || !owner || action_keybinding_editor_open)
 		return
-	while (src && prefs == owner)
+	action_keybinding_editor_open = TRUE
+	edit_action_keybindings(user, owner)
+	action_keybinding_editor_open = FALSE
+
+/client/var/tmp/action_keybinding_editor_open = FALSE
+
+/// Checks that the character session and the displayed bindings are still current.
+/client/proc/action_keybinding_editor_current(mob/user, datum/preferences/owner, list/records)
+	return user && mob == user && user.client == src && prefs == owner && owner.action_keybindings == records
+
+/// Opens the keybinding lists for this client and saves confirmed changes immediately.
+/client/proc/edit_action_keybindings(mob/user, datum/preferences/owner)
+	var/list/modes = list("hotkeymode" = "Hotkey mode", "macro" = "Typing mode")
+	var/list/mode_rows = list()
+	for (var/mode_id in modes)
+		mode_rows += list(picker_option(modes[mode_id], value = mode_id))
+	mode_rows += list(picker_option("Restore all defaults", value = "restore_all"))
+	var/list/operations = list(
+		picker_option("Change key", value = "change"),
+		picker_option("Unbind", value = "unbind"),
+		picker_option("Restore defaults", value = "restore"))
+	while (user && mob == user && user.client == src && prefs == owner)
 		owner.sanitize_action_keybindings()
-		var/mode_choice = input(src, "Choose the mode to edit. Changes save immediately. Movement, chat, menu and held activation keys are reserved.", "Keybindings") as null|anything in list("Hotkey mode", "Typing mode", "Restore all defaults")
-		if (!src || prefs != owner || !mode_choice)
+		var/list/records = owner.action_keybindings
+		var/mode = pick_option(user, "Choose the mode to edit. Changes save immediately. Movement, chat, menu and held activation keys are reserved.", "Keybindings", mode_rows)
+		if (!mode || !action_keybinding_editor_current(user, owner, records))
 			return
-		if (mode_choice == "Restore all defaults")
-			if (alert(src, "Restore all action keys in both modes?", "Keybindings", "Restore", "Cancel") == "Restore" && src && prefs == owner)
+		if (mode == "restore_all")
+			var/answer = alert(src, "Restore all action keys in both modes?", "Keybindings", "Restore", "Cancel")
+			if (!action_keybinding_editor_current(user, owner, records))
+				return
+			if (answer == "Restore")
 				owner.action_keybindings = list()
 				apply_action_keybindings()
 				owner.save_preferences()
 			continue
-		var/mode = mode_choice == "Hotkey mode" ? "hotkeymode" : "macro"
-		var/list/bindings = owner.action_keybinding_map(owner.action_keybindings)
-		var/list/choices = list()
+		var/list/bindings = owner.action_keybinding_map(records)
+		var/list/action_rows = list()
+		var/list/action_labels = list()
 		for (var/action in action_keybinding_actions())
 			var/list/entry = action_keybinding_entry(action)
 			var/list/keys = bindings["[mode]/[action]"]
-			choices["[entry[1]] ([keys.len ? jointext(keys, ", ") : "Unbound"])"] = action
-		var/choice = input(src, "Choose an action. Current keys are shown in parentheses.", "Keybindings: [mode_choice]") as null|anything in choices
-		if (!src || prefs != owner || !choice)
+			var/label = "[entry[1]] ([keys.len ? jointext(keys, ", ") : "Unbound"])"
+			action_labels[action] = label
+			action_rows += list(picker_option(label, value = action))
+		var/action = pick_option(user, "Choose an action. Current keys are shown in parentheses.", "Keybindings: [modes[mode]]", action_rows)
+		if (!action_keybinding_editor_current(user, owner, records))
+			return
+		if (!action)
 			continue
-		var/action = choices[choice]
-		var/operation = input(src, "Changing a key replaces this action's aliases in this mode. Unbind another action first to free its key.", "[choice]") as null|anything in list("Change key", "Unbind", "Restore defaults")
-		if (!src || prefs != owner || !operation)
+		var/label = action_labels[action]
+		var/operation = pick_option(user, "Changing a key replaces this action's aliases in this mode. Unbind another action first to free its key.", label, operations)
+		if (!action_keybinding_editor_current(user, owner, records))
+			return
+		if (!operation)
 			continue
 		var/key = null
-		if (operation == "Change key")
+		if (operation == "change")
 			var/list/available = action_keybinding_held(action) ? held_keybinding_candidates() : action_keybinding_candidates(mode)
 			available -= action_keybinding_reserved(mode)
 			for (var/other in action_keybinding_actions())
 				if (other != action)
 					available -= bindings["[mode]/[other]"]
-			key = input(src, "Choose a key. Reserved keys and keys assigned to another action are omitted.", "[choice]") as null|anything in available
+			var/list/key_rows = list()
+			for (var/available_key in available)
+				key_rows += list(picker_option(available_key))
+			key = pick_option(user, "Choose a key. Reserved keys and keys assigned to another action are omitted.", label, key_rows)
+			if (!action_keybinding_editor_current(user, owner, records))
+				return
 			if (!key)
 				continue
-		else if (operation == "Unbind")
+		else if (operation == "unbind")
 			key = "NONE"
-		if (!src || prefs != owner)
-			return
-		// Revalidate after all yielding prompts, including concurrent edits.
+		// The preference setter revalidates the selected key against the other actions.
 		if (!owner.set_action_keybinding(mode, action, key))
 			to_chat(src, SPAN_WARNING("That key conflicts with another action. Unbind it first, or restore all defaults."))
 			continue

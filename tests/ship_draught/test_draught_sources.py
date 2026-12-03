@@ -43,12 +43,39 @@ def table(name, source=None):
     return rows
 
 
+VEHICLE = (ROOT / 'code/modules/craft/vehicle_draught.dm').read_text(encoding='utf-8')
+ENGINE_MAKER = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
+
+
+def engine_maker_rows():
+    """Engine pieces: key -> (engine row, cc, steel), from ship_draught_pieces()."""
+    return {key: (engine, int(cc), int(steel)) for key, steel, engine, cc in re.findall(
+        r'"(\w+)" = list\("name" = "[^"]+", "path" = /[\w/]+, "cost" = list\("steel" = (\d+)\), [^\n]*"engine" = "(\w+)", "cc" = (\d+)', SOURCE)}
+
+
 class DraughtSources(unittest.TestCase):
+    def test_engines_cost_what_the_engine_maker_charges(self):
+        made = engine_maker_rows()
+        self.assertGreaterEqual(len(made), 9)
+        for key, (engine, cc, steel) in made.items():
+            with self.subTest(piece=key, engine=engine):
+                row = re.search(r'"%s" = list\("name" = "[^"]+", "path" = (/[\w/]+), "steel" = (\d+), "min" = (\d+), "max" = (\d+)' % engine, VEHICLE)
+                self.assertTrue(row, 'no vehicle_draught_engines row %s' % engine)
+                path, per_litre, low, high = row.group(1), int(row.group(2)), int(row.group(3)), int(row.group(4))
+                self.assertTrue(low <= cc <= high)
+                self.assertEqual(steel, per_litre * cc // 1000)
+                self.assertIn(path, SOURCE.split('"%s" = list(' % key, 1)[1].split('\n', 1)[0])
+                # The engine maker offers it at that price (engines.dm).
+                self.assertIn('(%d sheets per 1000 cc)" = %s' % (per_litre, path), ENGINE_MAKER)
+
     def test_costs_match_hand_recipes(self):
         recipes = recipe_costs()
         rows = {**table('ship_draught_floors'), **table('ship_draught_pieces')}
         self.assertGreaterEqual(len(rows), 14)
+        made = engine_maker_rows()
         for key, (path, cost) in rows.items():
+            if key in made:
+                continue
             with self.subTest(piece=key, path=path):
                 rows_for = recipes.get(RECIPE_PATH.get(path, path))
                 self.assertTrue(rows_for, 'no hand recipe for %s' % path)
@@ -56,6 +83,25 @@ class DraughtSources(unittest.TestCase):
                 self.assertEqual(len(bought), 1)
                 (name, number), = bought.items()
                 self.assertIn((number), [amount for material, amount in rows_for if material in MATERIALS[name]], rows_for)
+
+    def test_gated_pieces_wait_for_the_research_of_their_hand_recipe(self):
+        # A piece's "node" is the node its hand recipe is under
+        # (research_tree/research_node.dm); engines come from the engine
+        # maker, which has its own gate.
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8', errors='replace')
+        mapped = dict(re.findall(r'^\t\t"(/[\w/]+)" = "(\w+)",', research, re.M))
+        made = engine_maker_rows()
+        rows = re.findall(r'"(\w+)" = list\("name" = "[^"]+", "path" = (/[\w/]+), [^\n]*"node" = "(\w+)"', SOURCE)
+        self.assertGreaterEqual(len(rows), 27)
+        for key, path, node in rows:
+            if key in made:
+                continue
+            with self.subTest(piece=key, path=path):
+                self.assertEqual(mapped.get(path), node)
+        # Fuel tanks and a warship's fittings are all gated.
+        gated = {key for key, _path, _node in rows}
+        for key in ('FY', 'FM', 'FT', 'FX', 'SL', 'GT', 'SR', 'AP', 'DC', 'HY', 'SO', 'SM', 'DG', 'L'):
+            self.assertIn(key, gated)
 
     def test_designer_has_a_picture_of_every_floor_and_piece(self):
         # scripts/build_ship_designer_icons.py cuts them from the game's DMIs.

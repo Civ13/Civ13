@@ -5,7 +5,7 @@
 // only player actions (agent_control.perform_step: the clicks, hand actions,
 // verbs, prompts and screens a player has). The world is then saved; a second
 // daemon restores it and the same character harvests, eats and replants.
-// Nothing is spawned, granted or moved by the probe.
+// An empty research bench is provided; the probe grants no knowledge or tools.
 var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 
 // An agent character normally skips the personal chapter rules. The walkthrough
@@ -352,7 +352,10 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 						near += T
 				if(near.len >= BOOTSTRAP_PLOTS)
 					near.Cut(BOOTSTRAP_PLOTS + 1)
-					return list("water" = W, "stand" = stand, "plots" = near)
+					// Keep the dense test bench off both the working tile and the three plots.
+					for(var/turf/pad in range(1, stand))
+						if(pad != stand && !(pad in near) && ploughable(pad))
+							return list("water" = W, "stand" = stand, "plots" = near, "bench" = pad)
 		if(r % 8 == 0)
 			sleep(world.tick_lag)
 	return null
@@ -428,7 +431,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	pass("walked_to_fresh_water", list("from" = "[start["x"]],[start["y"]]", "to" = "[stand.x],[stand.y]", "water" = "[water.type]", "climate" = stand_area.climate, "tiles" = tiles_walked, "stalled_legs" = walk_stalls, "game_seconds" = (world.time - started) / 10))
 
 	mark("faction_and_chapter")
-	found_and_study()
+	found_and_study(site["bench"])
 
 	mark("flint_knife")
 	var/obj/item/knife = make_knife()
@@ -441,6 +444,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	hold(stick)
 	intent(I_HELP)
 	for(var/turf/plot in plots)
+		go_to(plot, 1) // walk_to may stop one tile short of the shared standing tile
 		var/guard = 0
 		while(!istype(plot, /turf/floor/dirt/ploughed))
 			require(++guard <= 4, "Plot [plot.x],[plot.y] would not plough: [plot.type]")
@@ -529,8 +533,8 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	text2file(json_encode(manifest), "manifest.json")
 	pass("world_saved", list("save_ds" = world.timeofday - save_start, "world_time" = world.time))
 
-// Found a faction for its Stone Age master book, then study Basic Toolmaking.
-/datum/natural_bootstrap_probe/proc/found_and_study()
+// Found a faction, research Basic Toolmaking from scratch, then study it.
+/datum/natural_bootstrap_probe/proc/found_and_study(turf/bench_site)
 	free_hand()
 	var/made = act(list("do" = "verb", "name" = "Create Faction"))
 	require(islist(made), "Create Faction verb refused: [made]")
@@ -539,28 +543,54 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	var/founded = act(list("do" = "screen", "screen" = 1, "act" = "found"))
 	require(islist(founded) && H.civilization == BOOTSTRAP_FACTION, "The faction was not founded: [founded]")
 	var/obj/item/weapon/book/book = carried(/obj/item/weapon/book)
-	require(book, "The founder received no master book")
-	require("basic_tools" in book.research_chapter_list(), "The master book has no Basic Toolmaking chapter")
-	// Reading needs daylight. A player would wait for morning; the probe turns
-	// the production day clock forward instead and says so.
-	var/turns = 0
-	while(H.reading_light_problem())
-		require(++turns <= 8, "It never became light enough to read")
-		progress_time_of_day(null, TRUE)
-		sleep(50)
-	if(turns)
-		adapters += "time of day advanced [turns] step(s) to [time_of_day] so the chapter could be read"
+	var/obj/item/weapon/writing_slate/slate = carried(/obj/item/weapon/writing_slate)
+	require(book && slate, "The founder did not receive a book and writing slate")
+	require(!book.research_chapter_list().len && !book.research_progress_map().len && !H.knows_recipe_node("basic_tools"), "Founding granted knowledge or research progress")
+	// The crop route tests research and farming, not gathering bench materials.
+	var/obj/structure/research_bench/bench = new(bench_site)
+	adapters += "an empty research bench was provided; the founder supplied the book and researched the chapter"
+	ensure_research_daylight(bench)
+	intent(I_HELP)
+	hold(book)
+	click(bench, "place the blank book")
+	require(bench.placed_book() == book, "The blank book could not be placed on the bench")
+	hold(slate)
+	click(bench, "rest the writing slate")
+	require(bench.resting_tool() == slate, "The slate could not be placed on the bench")
+	click(bench, "open the research bench")
+	var/assigned = act(list("do" = "screen", "screen" = "research bench", "act" = "assign", "value" = "basic_tools"))
+	require(islist(assigned) && bench.assigned_node == "basic_tools", "Basic Toolmaking could not be selected: [assigned]")
+	var/research_start = world.time
+	while(!book.has_research_chapter("basic_tools"))
+		require(world.time - research_start < 30 MINUTES && H.stat == CONSCIOUS, "Basic Toolmaking research did not finish")
+		if(!bench.research_lit())
+			ensure_research_daylight(bench)
+		sleep(10 SECONDS)
+	require(!H.knows_recipe_node("basic_tools"), "Bench work unexpectedly taught Basic Toolmaking without study")
+	ensure_research_daylight(bench)
+	var/taken = act(list("do" = "screen", "screen" = "research bench", "act" = "take_book", "value" = 1))
+	require(islist(taken) && book.loc == H, "The finished book could not be retrieved: [taken]")
 	hold(book)
 	var/study_start = world.time
 	act(list("do" = "use", "label" = "study Basic Toolmaking", "choose" = "Study: Basic Toolmaking"))
 	require(H.knows_recipe_node("basic_tools"), "Basic Toolmaking was not learned")
 	require(crafting_recipe_allowed(H, "/obj/item/weapon/plough/digging_stick"), "The digging stick is still not allowed")
-	pass("founded_and_studied", list("faction" = H.civilization, "book" = "[book.type]", "chapters" = book.research_chapter_list(), "study_seconds" = (world.time - study_start) / 10, "time_of_day" = time_of_day))
-	// The book and slate stay at the camp beside the plots.
+	pass("founded_and_studied", list("faction" = H.civilization, "book" = "[book.type]", "chapters" = book.research_chapter_list(), "research_seconds" = (study_start - research_start) / 10, "study_seconds" = (world.time - study_start) / 10, "time_of_day" = time_of_day))
+	// Leave the book at the camp; the slate is already on the bench.
 	for(var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()))
 		hold(I)
 		act(list("do" = "drop", "label" = "[I]"))
-	require(!H.get_active_hand() && !H.get_inactive_hand(), "The book and slate could not be put down")
+	require(!H.get_active_hand() && !H.get_inactive_hand(), "The founder could not free their hands")
+
+// Like waiting for daylight in the live game, but without waiting a game night.
+/datum/natural_bootstrap_probe/proc/ensure_research_daylight(obj/structure/research_bench/bench)
+	var/turns = 0
+	while(H.reading_light_problem() || !bench.research_lit())
+		require(++turns <= 8, "It never became light enough to research and read")
+		progress_time_of_day(null, TRUE)
+		sleep(50)
+	if(turns)
+		adapters += "time of day advanced [turns] step(s) to [time_of_day] for research or study"
 
 // Two flints from a rock, one knapped with the other into a flint knife.
 /datum/natural_bootstrap_probe/proc/make_knife()

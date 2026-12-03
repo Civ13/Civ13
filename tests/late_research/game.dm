@@ -305,6 +305,51 @@ var/late_wait_result = TRUE
 	var/obj/structure/engine/external/steam/crude = new(locate(4,6,1))
 	late_check(mark_experimental_build(watcher, crude, "/obj/structure/engine/external/steam") && crude.experimental_node == "steam_power" && findtext(crude.name, "experimental") == 1, "the build is marked experimental")
 	late_check(!mark_experimental_build(watcher, engine, "/obj/structure/lamp/lamp_small") && !engine.experimental_node, "an ordinary build stays ordinary")
+	// An experimental machine wears only while it runs, not with the clock.
+	late_check(crude.experimental_use_left == 12000 && !crude.experimental_expires && crude.experimental_use_watching, "an experimental engine wears by use, counted while it stands")
+	crude.on = FALSE
+	late_check(!crude.experimental_count_use(500) && crude.experimental_use_left == 12000, "a cold experimental engine uses none of its time")
+	crude.on = TRUE
+	late_check(!crude.experimental_count_use(500) && crude.experimental_use_left == 11500, "a running experimental engine uses its time")
+	var/obj/structure/engine/external/steam/worn = new(locate(4,7,1))
+	worn.make_experimental("steam_power")
+	worn.experimental_use_left = 50
+	worn.on = TRUE
+	late_check(worn.experimental_count_use(100) && QDELETED(worn), "a used-up experimental engine falls apart")
+	var/obj/structure/engine/external/steam/legacy = new(locate(4,8,1))
+	legacy.experimental_node = "steam_power"
+	legacy.experimental_expires = 1
+	legacy.schedule_experimental_decay()
+	late_check(legacy.experimental_use_left == 12000 && !legacy.experimental_expires && legacy.experimental_use_watching, "an engine built when builds wore with time gets a full lifetime of use")
+	qdel(legacy)
+	var/obj/structure/lamp/lamp_small/crude_lamp = new(locate(5,7,1))
+	crude_lamp.make_experimental("electricity")
+	crude_lamp.on = FALSE
+	late_check(!crude_lamp.experimental_count_use(100) && crude_lamp.experimental_use_left == 12000, "an unlit experimental lamp uses none of its time")
+	crude_lamp.on = TRUE
+	late_check(!crude_lamp.experimental_count_use(100) && crude_lamp.experimental_use_left == 11900, "a lit experimental lamp uses its time")
+	qdel(crude_lamp)
+	var/obj/structure/civ_generator/nuclear/crude_reactor = new(locate(5,8,1))
+	crude_reactor.make_experimental("nuclear_power")
+	crude_reactor.enabled = FALSE
+	late_check(!crude_reactor.experimental_count_use(100) && crude_reactor.experimental_use_left == 12000, "a shut-down experimental reactor uses none of its time")
+	crude_reactor.enabled = TRUE
+	late_check(!crude_reactor.experimental_count_use(100) && crude_reactor.experimental_use_left == 11900, "a running experimental reactor uses its time")
+	crude_reactor.enabled = FALSE
+	qdel(crude_reactor)
+	var/obj/structure/reactor_fuel_processor/crude_processor = new(locate(6,7,1))
+	crude_processor.make_experimental("nuclear_power")
+	late_check(!crude_processor.experimental_count_use(100) && crude_processor.experimental_use_left == 12000, "an idle experimental fuel processor uses none of its time")
+	crude_processor.fuel_processing = TRUE
+	late_check(!crude_processor.experimental_count_use(100) && crude_processor.experimental_use_left == 11900, "a working experimental fuel processor uses its time")
+	qdel(crude_processor)
+	var/obj/structure/factory_fabricator/computerized/crude_fab = new(locate(6,8,1))
+	crude_fab.make_experimental("digital_computing")
+	crude_fab.fab_status = "idle"
+	late_check(!crude_fab.experimental_count_use(100) && crude_fab.experimental_use_left == 12000, "an idle experimental fabricator uses none of its time")
+	crude_fab.fab_status = "running"
+	late_check(!crude_fab.experimental_count_use(100) && crude_fab.experimental_use_left == 11900, "a running experimental fabricator uses its time")
+	qdel(crude_fab)
 	// Experimental machines fail now and then during a demonstration.
 	crude.on = TRUE
 	var/failed = FALSE
@@ -437,17 +482,51 @@ var/late_wait_result = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 1 && demonstration_trial_going("powered_flight", plane), "landing intact finishes the flight trial")
 	W.broken = TRUE
 	late_check(demonstration_trial_result("powered_flight", plane, trial) == 2, "a crash with broken wheels fails it")
-	// The experimental plane is one machine: parts hand their time to the controls.
+	// A solo pilot keeps a log: at the controls, with a pen anywhere on them.
+	var/mob/living/human/late_fixture/flyer = new(locate(6,2,1))
+	late_check(!demonstration_driven_by(plane, flyer) && !flyer.carried_writing_pen(), "someone not flying it, with no pen, keeps no log")
+	var/obj/item/weapon/pen/pocket = new(flyer)
+	plane.driver = flyer
+	late_check(demonstration_driven_by(plane, flyer) && flyer.carried_writing_pen() == pocket && !flyer.held_writing_pen(), "the pilot at the controls with a pen in a pocket can keep the trial's log")
+	plane.driver = null
+	late_check(!demonstration_driven_by(plane, flyer), "off the controls, the pen must be in hand again")
+	qdel(pocket)
+	qdel(flyer)
+	// The experimental plane is one machine: parts hand their use left to the controls.
 	var/obj/structure/bed/chair/drivers/aircraft/loose/seat = new(locate(6,2,1))
 	seat.make_experimental("powered_flight")
-	var/seat_expires = world.realtime + 600
-	seat.experimental_expires = seat_expires
+	late_check(seat.experimental_use_left == 12000 && !seat.experimental_expires && !seat.experimental_use_watching, "a plane's loose experimental part waits, unused, for its plane")
+	seat.experimental_use_left = 600
 	var/obj/structure/vehicleparts/frame/car/aircraft/section/F = new(locate(6,2,1))
 	plane.components += F
-	late_check(plane.absorb_experimental_parts() && plane.experimental_node == "powered_flight" && plane.experimental_expires == seat_expires && !seat.experimental_node && seat.name == initial(seat.name), "an experimental seat makes the whole plane experimental")
+	late_check(plane.absorb_experimental_parts() && plane.experimental_node == "powered_flight" && plane.experimental_use_left == 600 && !plane.experimental_expires && !seat.experimental_node && seat.name == initial(seat.name), "an experimental seat makes the whole plane experimental with the seat's use left")
 	plane.components -= F
 	qdel(F)
 	qdel(seat)
+	// Only use counts: an idle plane on the ground keeps its time.
+	plane.flight_state = AIRCRAFT_GROUND
+	var/obj/structure/engine/internal/plane_motor = plane.engine
+	var/was_on = plane_motor ? plane_motor.on : FALSE
+	if (plane_motor)
+		plane_motor.on = FALSE
+	late_check(!plane.experimental_count_use(500) && plane.experimental_use_left == 600, "a parked plane with its engine off uses none of its time")
+	plane.flight_state = AIRCRAFT_LOW
+	late_check(!plane.experimental_count_use(500) && plane.experimental_use_left == 100, "flying uses its time")
+	plane.flight_state = AIRCRAFT_GROUND
+	if (plane_motor)
+		plane_motor.on = TRUE
+		late_check(!plane.experimental_count_use(50) && plane.experimental_use_left == 50, "running its engine on the ground uses its time too")
+		plane_motor.on = was_on
+	plane.experimental_use_left = 50
+	plane.flight_state = AIRCRAFT_LOW
+	var/obj/structure/vehicleparts/axis/aircraft/scrap = new(locate(6,2,1))
+	scrap.make_experimental("powered_flight")
+	scrap.experimental_use_left = 50
+	scrap.flight_state = AIRCRAFT_GROUND
+	late_check(scrap.experimental_use_left == 50 && !scrap.experimental_count_use(100), "a parked experimental plane does not fall apart")
+	scrap.flight_state = AIRCRAFT_LOW
+	late_check(scrap.experimental_count_use(100) && QDELETED(scrap), "used up, the experimental plane falls apart")
+	plane.flight_state = AIRCRAFT_GROUND
 	// Convoy: a fueled motor vehicle with a loaded crate, counted in tiles.
 	var/obj/structure/vehicleparts/axis/car/truck = new(locate(7,2,1))
 	var/obj/structure/engine/internal/gasoline/truck_motor = new(locate(7,3,1))

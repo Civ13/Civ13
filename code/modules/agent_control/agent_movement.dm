@@ -106,7 +106,8 @@
 		if ("run")
 			M.velocity = min(M.velocity + 1, 15)
 			M.velocity_lastdir = d
-			delay += M.get_run_delay() + ground
+			var/pace = H ? H.running_effort_quote(H.find_trait("Flat Footed") ? 2 : 1) : 1
+			delay += M.get_run_delay() / pace + ground
 		if ("walk")
 			delay += M.get_walk_delay() + ground
 		if ("stealth")
@@ -166,8 +167,7 @@
 		if ("run")
 			H.burn_food(0.005)
 			H.water -= 0.005
-			if (H.stats["stamina"][1] > 0)
-				H.stats["stamina"][1] -= H.find_trait("Flat Footed") ? 2 : 1
+			H.pay_running_effort(H.find_trait("Flat Footed") ? 2 : 1)
 			if (H.bodytemperature < H.species.body_temperature)
 				H.bodytemperature += 0.66
 			if (H.getStat("stamina") <= 0)

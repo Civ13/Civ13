@@ -116,6 +116,18 @@ class CartographersRoom(unittest.TestCase):
         login = proc(ROOM, "/proc/region_gateway_room_wanted(")
         self.assertLess(login.index("C.gateway_stop_in_room"), login.index("region_gateway_room_stop("))
 
+    def test_join_reopens_the_gateway_room_without_admission(self):
+        panel = proc(NEW_PLAYER, "/mob/new_player/proc/new_player_panel_proc()")
+        self.assertRegex(panel, r"region_gateway_room_here\(\)[^\n]*\n[^\n]*late_join=1[^\n]*Open Cartographer")
+        native = proc(NEW_PLAYER, "/mob/new_player/proc/native_join_round()")
+        self.assertIn('region_gateway_room_here() ? "late_join" : lobby_join_mode()', native)
+        self.assertIn("handle_lobby_join(join_request, TRUE)", native)
+        handler = proc(NEW_PLAYER, "/mob/new_player/proc/handle_lobby_join(")
+        room = handler.index("return region_gateway_room_show(src)")
+        self.assertLess(handler.index("client.mob != src"), room)
+        self.assertLess(room, handler.index("map_storage.allow_new_character(src)"))
+        self.assertLess(room, handler.index("process_lobby_join(href_list)"))
+
     def test_only_bed_sleepers_and_new_players_stop_in_the_room(self):
         self.assertIn("IsGuestKey(C.key)", proc(ROOM, "/proc/region_gateway_room_wanted("))
         wanted = proc(ROOM, "/proc/region_gateway_room_stop(")
@@ -182,6 +194,10 @@ class CartographersRoom(unittest.TestCase):
         self.assertIn('wake_panel(notify, id, "ready"', proc(SHARD, "/datum/shard_group/proc/ready_notice("))
         self.assertIn("istype(notify, /mob/new_player)", proc(SHARD, "/datum/shard_group/proc/wake_panel("))
         self.assertIn('"sending"', GATE)
+        # An awake land opens no panel around link() (Val, 2026-12-02).
+        awake = GATE.index('var/awake = peer && peer["state"] == "UP"')
+        self.assertLess(awake, GATE.index('region_gateway_wake_panel(lobby, name, "sending"'))
+        self.assertLess(awake, GATE.index('if(shard_group.send_player(C, home'))
         self.assertIn("region_gateway_wake_close(", GATE)
         panel = proc(WAKE, "/proc/region_gateway_wake_panel(")
         self.assertIn('phase == "failed" ? "byond://?gateway_retry=1" : null', panel)

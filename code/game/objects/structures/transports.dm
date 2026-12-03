@@ -154,6 +154,8 @@
 		if (M.anchored == FALSE && M.driver == FALSE && !(M in ontop) && ontop.len < mobcapacity)
 			user.visible_message(SPAN_NOTICE("[M] starts getting on \the [src]..."), SPAN_NOTICE("You start getting on \the [src]..."))
 			if (do_after(M, 40, src))
+				if (QDELETED(src) || QDELETED(M) || M.anchored || M.driver || (M in ontop) || ontop.len >= mobcapacity)
+					return
 				user.visible_message(SPAN_NOTICE("[M] sucessfully climbs onto \the [src]."), SPAN_NOTICE("You sucessfully climb onto \the [src]."))
 				M.plane = GAME_PLANE
 				M.forceMove(get_turf(src))
@@ -180,7 +182,7 @@
 		var/obj/structure/O = A
 		if (O != src && ontop_o.len < storagecapacity && !(O.anchored) && !(O in ontop_o))
 			user.visible_message(SPAN_NOTICE("[user] starts putting \the [O] on \the [src]..."), SPAN_NOTICE("You start putting \the [O] on \the [src]..."))
-			if (do_after(user, 40, src) && ontop_o.len < storagecapacity)
+			if (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && !(O in ontop_o) && ontop_o.len < storagecapacity)
 				if (!O.persistence_set_loc(get_turf(src))) return FALSE
 				user.visible_message(SPAN_NOTICE("[user] sucessfully puts \the [O] on \the [src]."), SPAN_NOTICE("You sucessfully put \the [O] on \the [src]."))
 				O.pixel_x = pixel_x + 16
@@ -439,25 +441,36 @@
 		update_overlay()
 		update_icon()
 /obj/structure/vehicle/boat/check_sails()
-	var/timer = 15
+	if (!sails || !sails_on || !sail_step_destination())
+		return
+	// A fresh hoist replaces the old wake even if the wind changed the delay.
+	addtimer(CALLBACK(src, PROC_REF(sail_step)), sail_step_time(src, dir), TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
+
+/// Returns the water ahead, or furls the sails when the heading is blocked by land or the map edge.
+/obj/structure/vehicle/boat/proc/sail_step_destination()
+	var/turf/destination = get_step(src, dir)
+	if (istype(destination, /turf/floor/beach/water) || istype(destination, /turf/floor/trench/flooded))
+		return destination
+	visible_message("<span class='notice'>\The [src] cannot sail any farther in this direction.</span>")
+	sails_on = FALSE
+	update_overlay()
+	return null
+
+/// Moves the boat, crew and cargo one tile if the sails and current heading still allow it.
+/obj/structure/vehicle/boat/proc/sail_step()
 	if (!sails || !sails_on)
 		return
-	if (!istype(get_turf(get_step(src,dir)), /turf/floor/beach/water) && !istype(get_turf(get_step(src,dir)), /turf/floor/trench/flooded))
-		visible_message("<span class='notice'>\The [src] crashes into \the [get_turf(get_step(src,dir))]!</span>")
-		sails_on = FALSE
+	var/turf/destination = sail_step_destination()
+	if (!destination)
 		return
-	if (sails && sails_on)
-		// How the wind stands to her bow sets the pace (naval/points_of_sail.dm).
-		timer = sail_step_time(src, dir)
-	spawn(timer)
-		for (var/mob/living/ML in ontop)
-			ML.forceMove(get_step(src, dir))
-		for (var/obj/O in ontop_o)
-			O.forceMove(get_step(src, dir))
-		forceMove(get_step(src, dir))
-		updatepassdir()
-		update_icon()
-		check_sails()
+	for (var/mob/living/ML in ontop)
+		ML.forceMove(destination)
+	for (var/obj/O in ontop_o)
+		O.forceMove(destination)
+	forceMove(destination)
+	updatepassdir()
+	update_icon()
+	check_sails()
 /obj/structure/vehicle/boat/updatepassdir()
 	if (driver)
 		driver.pixel_x = pixel_x
@@ -593,7 +606,7 @@
 		var/obj/structure/O = A
 		if (O.anchored == FALSE && !(O in ontop_o) && ontop_o.len < storagecapacity)
 			user.visible_message(SPAN_NOTICE("[user] starts putting \the [O] on \the [src]..."), SPAN_NOTICE("You start putting \the [O] on \the [src]..."))
-			if (do_after(user, 40, src) && ontop_o.len < storagecapacity)
+			if (do_after(user, 40, src) && !QDELETED(O) && !O.anchored && !(O in ontop_o) && ontop_o.len < storagecapacity)
 				if (!O.persistence_set_loc(get_turf(src))) return FALSE
 				user.visible_message(SPAN_NOTICE("[user] sucessfully puts \the [O] on \the [src]."), SPAN_NOTICE("You sucessfully put \the [O] on \the [src]."))
 				O.pixel_x = pixel_x + 16

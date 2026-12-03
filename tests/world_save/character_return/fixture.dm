@@ -27,6 +27,13 @@ var/turf/return_origin
 /obj/structure/bed/character_return
 	anchored = TRUE
 	can_buckle = TRUE
+// Declare the seat fields the full-source return policy reads. The compact
+// world uses no vehicle movement or steering controls.
+/obj/structure/vehicle/bicycle
+	var/health = 100
+	var/mob/living/human/driver
+	var/list/ontop = list()
+/obj/structure/vehicle/bicycle/airship
 /obj/item/character_return_item
 	var/serial = 0
 /mob/living/human/character_return
@@ -36,6 +43,13 @@ var/turf/return_origin
 /mob/living/human/character_return/forceMove(atom/destination, var/special_event)
 	if(fixture_move_mode == "refused") return FALSE
 	if(fixture_move_mode == "redirected") return ..(locate(2,2,2), special_event)
+	if(fixture_move_mode == "disconnect-at-bed")
+		. = ..()
+		var/mob/new_player/L = persistence_player_claims[persistence_owner_ckey]
+		if(L && loc == destination)
+			del(L.claim_client)
+			if(cross_case == "interrupted-logout") del(L)
+		return .
 	return ..()
 
 // Same external-effect seam as the existing player-admission probe. It is not
@@ -170,6 +184,19 @@ var/turf/return_origin
 		cross_check(map_storage.reclaim_saved_player(L), "later lobby reclaim failed")
 		cross_check(C.mob == return_body && return_body.loc == return_origin, "repeated return moved back to bed")
 		cross_check(C.transfers == 2 && !persistence_restored_bodies[C.ckey] && return_body.persistence_restored, "repeat return changed claim or customization lifecycle")
+		return
+	if(cross_case == "interrupted-handoff" || cross_case == "interrupted-logout")
+		return_body.fixture_move_mode = "disconnect-at-bed"
+		cross_check(!map_storage.allow_new_character(L), "disconnected return allowed a new character")
+		cross_check(!C && return_body.loc == get_turf(return_bed), "client did not disconnect at the bed")
+		cross_check(cross_case == "interrupted-logout" ? !L : (L && !L.claim_client), "unexpected lobby lifetime")
+		var/owner = return_body.persistence_owner_ckey
+		cross_check(!persistence_player_claims[owner] && map_storage.find_restored_player(owner) == return_body, "disconnect lost the saved body or retained the reservation")
+		return_body.fixture_move_mode = null
+		C = new
+		L = character_return_lobby(C)
+		character_return_success(C, L, get_turf(return_bed))
+		cross_check(C.transfers == 1 && !persistence_restored_bodies[owner], "retry did not consume the saved claim exactly once")
 		return
 	if(cross_case == "failed-handoff")
 		character_return_refuse_handoff = TRUE

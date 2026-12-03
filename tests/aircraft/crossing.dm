@@ -33,6 +33,9 @@
 	var/per_second = A.cruise_fuel_per_second(null)
 	aircraft_check(per_second > 0 && A.fuel_holding(per_second * 20 * 6) && !A.fuel_holding(1000), "a flight's fuel is reckoned from cruise burn ([per_second] a second)")
 	var/old_turf = get_turf(A)
+	// An experimental plane keeps its use left across the crossing (demonstrations.dm).
+	A.make_experimental("powered_flight")
+	A.experimental_use_left = 3000
 	var/list/packed = A.air_crossing_pack()
 	aircraft_check(islist(packed) && islist(packed["record"]), "a flying, empty, stopped plane packs into a record ([istext(packed) ? packed : "ok"])")
 	var/list/record = islist(packed) ? packed["record"] : null
@@ -64,6 +67,7 @@
 	var/obj/structure/vehicleparts/axis/aircraft/B = air_crossing_build(plane, pivot, "gaia-1-2")
 	aircraft_check(istype(B) && B.airborne() && B.flight_state == AIRCRAFT_CRUISE && aircraft_frames_z(B, 2), "she is built flying on the open-air level")
 	aircraft_check(B && air_crossing_find("gaia-1-2") == B && B.air_crossing_hold > world.time, "and holds steady for her crew")
+	aircraft_check(B && B.experimental_node == "powered_flight" && B.experimental_use_left == 3000 && B.experimental_use_watching, "an experimental plane arrives still experimental, with its use left, still counting")
 	var/obj/structure/engine/internal/BE = B ? B.engine : null
 	aircraft_check(BE && BE.fueltank && BE.fueltank.reagents.total_volume >= 99, "her fuel came with her ([BE && BE.fueltank ? BE.fueltank.reagents.total_volume : 0])")
 	aircraft_check(B && !air_crossing_clear(record, pivot), "the sky she fills is no longer clear")
@@ -135,6 +139,23 @@
 	WA.set_flight_state(AIRCRAFT_GROUND)
 	WA.air_approach_tick()
 	aircraft_check(isnull(WA.edge_approach_reading()), "on the ground nothing is reckoned ahead")
+	// Calling ahead before setting out (edge_approach.dm): from the ground, the
+	// lands over each edge; only a verified player may call, and only another land.
+	var/list/CP = WA.air_call_ahead_places()
+	var/asia_label = null
+	for (var/label in CP)
+		if (CP[label] == "asia")
+			asia_label = label
+	aircraft_check(asia_label && findtext(asia_label, "Asia") && findtext(asia_label, "east edge"), "on the ground the ILS offers to send word ahead to Asia over the east edge ([asia_label || json_encode(CP)])")
+	var/mob/living/human/word_sender = aircraft_bailout_human(locate(8, 30, 1))
+	aircraft_check(findtext(edge_call_ahead_refusal(word_sender), "Discord-verified"), "an unverified player cannot send word ahead")
+	edge_approach_lands = null
+	aircraft_check(edge_call_ahead_send(word_sender, "asia") == "asia" && islist(edge_approach_lands) && islist(edge_approach_lands["asia"]), "word sent ahead asks Asia through the same once-a-minute ask")
+	aircraft_check(isnull(edge_call_ahead_send(word_sender, "europe")), "no word is sent to the land you are in")
+	aircraft_check(findtext(edge_call_ahead_text(list("place" = "Asia", "state" = "WAKING", "eta" = 30, "why" = null)), "about 30 seconds") && findtext(edge_call_ahead_text(list("place" = "Asia", "state" = "READY", "eta" = 0, "why" = null)), "ready for you"), "the word_sender hears how long the land needs, or that it is ready")
+	qdel(word_sender)
+	var/list/far = sea_approach_ahead("europe", list(20, 30, 22, 32), EAST, max(world.maxx, world.maxy))
+	aircraft_check(islist(far) && islist(far[1]) && far[1][1] == "asia", "the helm's call ahead reckons Asia across the whole sea to the east")
 	shard_group.edge_travel_oceans = FALSE
 	WA.set_flight_state(AIRCRAFT_CRUISE)
 	WA.air_approach_tick()

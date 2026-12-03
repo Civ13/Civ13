@@ -392,8 +392,9 @@
 	var/text = D.summary_text()
 	if (pegged)
 		text += "<br>[rail_pegs_text()]"
-	var/choice = WWinput(H, text, name, "Cancel", options)
-	if (QDELETED(src) || !in_reach(H))
+	var/site = peg_set
+	var/choice = draught_pick_action(H, text, options)
+	if (!choice || peg_set != site)
 		return
 	if (share && choice == share)
 		peg_share_toggle(H, peg_set)

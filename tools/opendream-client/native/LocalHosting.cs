@@ -164,18 +164,31 @@ public static class LocalHosting {
         var limit = LimitOf(step);
         using var process = Process.Start(step) ?? throw new IOException("Could not start " + Path.GetFileName(step.FileName) + ".");
         if (step.RedirectStandardInput) process.StandardInput.Close();
-        var output = step.RedirectStandardOutput ? process.StandardOutput.ReadToEndAsync() : Task.FromResult("");
-        var error = step.RedirectStandardError ? process.StandardError.ReadToEndAsync() : Task.FromResult("");
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        var readOutput = step.RedirectStandardOutput ? Capture(process.StandardOutput, output) : Task.CompletedTask;
+        var readError = step.RedirectStandardError ? Capture(process.StandardError, error) : Task.CompletedTask;
         if (!process.WaitForExit(limit)) {
             // Everything the step started is ended, except work it already handed to a detached worker.
             ProcessSafety.EndScript(process);
             process.WaitForExit(5000);
             throw new StepTimedOut($"{Path.GetFileName(step.FileName)} did not answer within {Describe(limit)} and was ended.");
         }
-        // The process has exited; a grandchild that inherited its pipes must not hold the answer back.
-        Task.WaitAll([output, error], TimeSpan.FromSeconds(10));
-        string Text(Task<string> read) => read.IsCompletedSuccessfully ? read.Result : "";
+        // Keep the output already read even when an inherited pipe never reaches EOF.
+        Task.WaitAll([readOutput, readError], TimeSpan.FromSeconds(10));
         return (process.ExitCode, Text(output) + Text(error));
+
+        static async Task Capture(StreamReader stream, StringBuilder text) {
+            var buffer = new char[4096];
+            int count;
+            while ((count = await stream.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) != 0) {
+                lock (text) text.Append(buffer, 0, count);
+            }
+        }
+
+        static string Text(StringBuilder text) {
+            lock (text) return text.ToString();
+        }
     }
 
     private static string Describe(TimeSpan limit) => limit.TotalHours >= 1 && limit.TotalMinutes % 60 == 0 ? $"{limit.TotalHours:0} h"
@@ -293,7 +306,7 @@ public static class LocalHosting {
     // config and enrol it for travel (refused while it runs). stage and handover: staged builds (#3936).
     public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "help-restart", "unlock", "force-unlock", "config-apply", "stage", "handover",
         "freeze", "thaw", "setup", "epoch", "fresh-world", "group-fresh-world", "update-offline", "update-unsaved",
-        "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland"];
+        "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland", "clear-travel-hold"];
 
     // code/modules/persistence/functions.dm epoch_names, as shard_group.py EPOCH_NAMES; index = ordinal_age.
     public static readonly string[] EpochNames = ["5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026"];
@@ -308,6 +321,8 @@ public static class LocalHosting {
         var group = control.Group ?? throw new InvalidOperationException("No region group configured.");
         if (!GroupActions.Contains(action)) throw new ArgumentException("Unsupported group action.", nameof(action));
         if (region != null && !RegionId.IsMatch(region)) throw new ArgumentException("Not a region id.", nameof(region));
+        if (action == "clear-travel-hold" && region == null)
+            throw new ArgumentException("Clearing a travel hold acts on one region.", nameof(region));
         if (action == "match-mainland" && region != null)
             throw new ArgumentException("Matching the mainland acts on the whole group.", nameof(region));
         if ((action == "epoch") != (epoch != null) || (action == "epoch" && region != null) || epoch is < 0 || epoch >= EpochNames.Length)
@@ -323,6 +338,8 @@ public static class LocalHosting {
         if (confirmRegion != null) { step.ArgumentList.Add("--confirm-region"); step.ArgumentList.Add(confirmRegion); }
         if (confirmGroup != null) { step.ArgumentList.Add("--confirm-group"); step.ArgumentList.Add(confirmGroup); }
         if (epoch is { } ordinal) { step.ArgumentList.Add("--epoch"); step.ArgumentList.Add(ordinal.ToString(CultureInfo.InvariantCulture)); }
+        // The hold card's button is the operator's go-ahead; shard_group.py still refuses while travel is in flight.
+        if (action == "clear-travel-hold") step.ArgumentList.Add("--apply");
         return step.WithLimit(ActionLimit(action));
     }
 
@@ -359,12 +376,13 @@ public static class LocalHosting {
     public static bool ServerIsRegion(HostProfile profile, IReadOnlyList<GroupRegion> regions) =>
         profile.Control?.Group != null && regions.Any(region => region.Port > 0 && region.Port == profile.Port);
 
-    // Automatic refresh uses the host's private snapshot. A missing, stale, malformed
-    // or differently configured host is indistinguishable from an older host: run live
-    // status. This file is presentation only, and never authorizes an operation.
+    // Automatic refresh uses the host's private snapshot when it is fresh and at least
+    // as recent as the last accepted status. Otherwise run live status. This file is
+    // presentation only, and never authorizes an operation.
     public static (int Exit, string Output, DateTimeOffset? SampledAt) GroupStatus(HostControl control, bool live,
-        Func<ProcessStartInfo, (int Exit, string Output)>? run = null, DateTimeOffset? now = null) {
-        if (!live && control.Group is { } group && ReadGroupStatusSnapshot(group, now ?? DateTimeOffset.UtcNow) is { } cached)
+        Func<ProcessStartInfo, (int Exit, string Output)>? run = null, DateTimeOffset? now = null, DateTimeOffset? notBefore = null) {
+        if (!live && control.Group is { } group && ReadGroupStatusSnapshot(group, now ?? DateTimeOffset.UtcNow) is { } cached &&
+                (notBefore is null || cached.SampledAt >= notBefore.Value))
             return (0, cached.Output, cached.SampledAt);
         var (exit, output) = (run ?? RunCaptured)(GroupStep(control, "status"));
         return (exit, output, null);
@@ -586,6 +604,13 @@ public static class LocalHosting {
                     : "Building the latest update, one region at a time, for " + string.Join(", ", lines) + ".";
                 if (left.Count > 0) text += " Left alone: " + string.Join(", ", left) + ".";
                 return new ControlAnswer(true, text, lines.Count > 0);
+            }
+            if (action == "clear-travel-hold") {
+                // {"region", "hold", "cleared": true, "backup", "ledger": {...}}
+                var which = Str(json, "region") is { } held ? Clean(held) : "the region";
+                return Bool(json, "cleared")
+                    ? new ControlAnswer(true, "Cleared the travel hold of " + which + " (the travel store was backed up first). Next: Restart " + which + " so its world picks it up.", false)
+                    : new ControlAnswer(false, "The group script did not clear the travel hold of " + which + ".", false);
             }
             if (action == "setup") {
                 // {"revision", "created": [ids], "regions": [ids], "region", "running": [ids], "enrolled": [...]}

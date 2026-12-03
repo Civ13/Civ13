@@ -14,6 +14,7 @@
 #define MAP_WIZARD_BOY "wizard"
 #define MAP_ROTSTADT "rotstadt"
 #define R_ADMIN 1
+#define SPAN_NOTICE(message) (message)
 
 var/datum/mock_ticker/ticker = new
 var/datum/mock_restart/persistence_restart = new
@@ -57,6 +58,17 @@ var/list/verb_metadata = list()
 	var/nomads = FALSE
 	var/tribes = FALSE
 	var/campaign = FALSE
+var/gateway_fixture = FALSE
+var/gateway_room_opens = 0
+var/import_held = FALSE
+/proc/persistence_import_held()
+	return import_held
+/proc/region_gateway_room_here()
+	return gateway_fixture
+/proc/region_gateway_room_show(mob/new_player/player)
+	gateway_room_opens++
+	return TRUE
+
 // The practice-room region refuses joins; this fixture is an ordinary region.
 /proc/tutorial_region_refuse_join(mob/new_player/lobby)
 	return FALSE
@@ -118,11 +130,11 @@ var/list/verb_metadata = list()
 /mob/new_player/proc/factionBanned(faction)
 	return test_client.faction_banned
 /mob/new_player/proc/LateChoices()
-	return show_latechoices_window(list(), available_jobs.Copy())
+	return show_latechoices_window(available_jobs.Copy())
 /mob/new_player/proc/LateChoicesRotstadt()
 	return LateChoices()
 /mob/new_player/proc/LateChoicesCampaign(factjob)
-	return show_latechoices_window(list(), factjob == "blue" ? available_jobs.Copy() : list())
+	return show_latechoices_window(factjob == "blue" ? available_jobs.Copy() : list())
 /mob/new_player/proc/LateChoicesCampaignNew(factjob)
 	return LateChoicesCampaign(factjob)
 
@@ -136,6 +148,21 @@ var/list/verb_metadata = list()
 		dispatches++
 		return TRUE
 	return LateChoices()
+
+/mob/new_player/proc/get_autobalance_status()
+	return "Fixture"
+/mob/new_player/proc/late_join_rows(list/join_jobs)
+	return join_jobs
+/proc/roundduration2text_days()
+	return "1 day"
+/proc/english_list(list/names)
+	return jointext(names, ", ")
+/proc/capitalize(text)
+	return uppertext(copytext(text, 1, 2)) + copytext(text, 2)
+/proc/picker_option(name, value)
+	return list("name" = name, "value" = value)
+/proc/pick_option(mob/new_player/player, message, title, list/rows, default_value)
+	return WWinput(player, message, title, default_value, rows)
 
 /proc/WWinput(mob/new_player/player, message, title, default_value, list/choices)
 	player.prompts++
@@ -151,6 +178,7 @@ var/list/verb_metadata = list()
 		if("map") map = new
 		if("round") game_id = "round-two"
 		if("hold") persistence_restart.startup_hold = TRUE
+		if("import") import_held = TRUE
 		if("busy") persistence_restart.busy = TRUE
 		if("not_playing") ticker.current_state = GAME_STATE_PREGAME
 		if("closed") ticker.players_can_join = FALSE
@@ -159,6 +187,7 @@ var/list/verb_metadata = list()
 		if("job") player.test_client.job_banned = TRUE
 		if("faction") player.test_client.faction_banned = TRUE
 		if("quota") player.available_jobs = list()
+		if("mode") map.nomads = TRUE
 		if("deadmin") player.test_client.admin = FALSE
 		if("whitelist") disable_campaign_whitelist = FALSE
 		if("campaign_membership") faction_list_blue = list()
@@ -175,6 +204,7 @@ var/list/verb_metadata = list()
 	ticker.players_can_join = TRUE
 	persistence_restart.startup_hold = FALSE
 	persistence_restart.busy = FALSE
+	import_held = FALSE
 	GLOB.enter_allowed = TRUE
 	game_id = "round-one"
 	disable_campaign_whitelist = FALSE
@@ -214,6 +244,15 @@ var/list/verb_metadata = list()
 	player.test_client.invoke_native_join()
 	expect("client_entry_forwards_own_lobby", player.test_client.lobby_native_join_attempts == 1 && player.test_client.lobby_native_join_reason == "forwarded" && player.dispatches == 1 && player.lobby_join_attempts == 1)
 	player = fresh_player()
+	gateway_fixture = TRUE
+	ticker.current_state = GAME_STATE_PREGAME
+	player.test_client.invoke_native_join()
+	expect("gateway_native_join_reopens_room_without_roles", gateway_room_opens == 1 && player.dispatches == 0 && player.prompts == 0)
+	expect("gateway_button_reopens_room_without_roles", player.handle_lobby_join(list("late_join" = 1)) && gateway_room_opens == 2 && player.dispatches == 0 && player.prompts == 0)
+	test_actor = null
+	expect("gateway_refuses_non_owner", !player.handle_lobby_join(list("late_join" = 1)) && gateway_room_opens == 2)
+	gateway_fixture = FALSE
+	player = fresh_player()
 	player.test_client.mob = new /mob
 	player.test_client.invoke_native_join()
 	expect("client_entry_rejects_other_mob", player.test_client.lobby_native_join_reason == "not_current_lobby" && player.dispatches == 0 && player.lobby_join_attempts == 0)
@@ -238,10 +277,18 @@ var/list/verb_metadata = list()
 	expect("native_select_once", player.handle_lobby_join(list("late_join" = 1), TRUE) && player.dispatches == 1 && player.prompts == 1)
 	expect("trace_result_survives_cleanup", player.lobby_join_result == TRUE && player.lobby_join_phase == "handler_entered")
 	expect("normal_cleanup", !player.lobby_join_active && !player.lobby_join_client && !player.lobby_join_map && !player.lobby_join_jobs)
-	for(var/action in list("cancel", "transfer", "disconnect", "reconnect", "map", "round", "hold", "busy", "not_playing", "closed", "banned", "traits", "job", "faction", "quota"))
+	player = fresh_player()
+	expect("button_select_once", player.handle_lobby_join(list("late_join" = 1)) && player.dispatches == 1 && player.prompts == 1)
+	expect("stale_link_rejected", !player.handle_lobby_join(list("SelectedJob" = "Scout")) && player.dispatches == 1)
+	expect("mixed_stale_link_rejected", !player.handle_lobby_join(list("late_join" = 1, "SelectedJob" = "Scout")) && player.dispatches == 1)
+	player = fresh_player()
+	player.response = "Unoffered"
+	player.handle_lobby_join(list("late_join" = 1))
+	expect("unoffered_payload_rejected", player.prompts == 1 && player.dispatches == 0)
+	for(var/action in list("cancel", "transfer", "disconnect", "reconnect", "map", "round", "hold", "import", "busy", "not_playing", "closed", "banned", "traits", "job", "faction", "quota", "mode"))
 		player = fresh_player()
 		player.wait_action = action
-		player.handle_lobby_join(list("late_join" = 1), TRUE)
+		player.handle_lobby_join(list("late_join" = 1))
 		expect("reject_after_wait_[action]", player.dispatches == 0 && !player.lobby_join_active && !player.lobby_join_client && !player.lobby_join_selected)
 	player = fresh_player()
 	player.wait_action = "duplicate"
@@ -316,6 +363,8 @@ var/list/verb_metadata = list()
 	expect("negative_control_stale_role_detected", player.lobby_join_confirmation("Role?", "Scout") == "Yes")
 
 /world
+	visibility = 0
+	hub = ""
 	maxx = 1
 	maxy = 1
 	maxz = 1
@@ -324,11 +373,9 @@ var/list/verb_metadata = list()
 	return FALSE
 /world/New()
 	world.OpenPort("none")
-	spawn(1)
-		try
-			run_checks()
-		catch(var/exception/error)
-			failures += "unexpected_exception:[error]"
-		text2file(json_encode(list("pass" = !failures.len, "checks" = checks, "failures" = failures, "verb_metadata" = verb_metadata, "port" = world.port)), "result.json")
-		del(world)
-		return
+	try
+		run_checks()
+	catch(var/exception/error)
+		failures += "unexpected_exception:[error]"
+	text2file(json_encode(list("pass" = !failures.len, "checks" = checks, "failures" = failures, "verb_metadata" = verb_metadata, "port" = world.port)), "result.json")
+	del(world)

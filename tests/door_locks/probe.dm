@@ -73,6 +73,51 @@ var/door_locks_runtime = null
 	if (other)
 		H.put_in_l_hand(other)
 
+// Feed the choices through the same typed prompt as the construction dialog.
+/proc/door_locks_compass_probe()
+	var/turf/T = locate(8, 9, 1)
+	var/obj/structure/simple_door/key_door/anyone/roman/D = new(T)
+	var/mob/living/human/builder = door_locks_actor(8, 8, "Builder")
+	builder.set_dir(EAST)
+	D.set_dir(EAST)
+	var/datum/agent_character/A = new
+	agent_characters[builder] = A
+	var/list/answers = list("East (in front of you)" = EAST, "West (behind you)" = WEST, "North (to your left)" = NORTH, "South (to your right)" = SOUTH, "Neither (an inner door or a gate)" = -1)
+	for (var/answer in answers)
+		A.pending_choice = answer
+		A.pending_choice_until = world.time + 30
+		D.door_choose_inside(builder)
+		var/side = answers[answer]
+		door_locks_assert(!A.pending_choice && D.inner_dir == side && D.dir == EAST, "prompt accepts [answer] on an east-facing Roman door")
+		if (side > 0)
+			door_locks_assert(D.door_side_of(get_step(T, side)) == side && D.door_side_of(get_step(T, turn(side, 180))) != side, "hinges can be reached from the chosen [answer] face")
+			door_locks_assert(D.door_side_of(get_step(T, turn(side, 90))) != side && D.door_side_of(get_step(T, turn(side, -90))) != side, "neither edge grants access to the [answer] hinges")
+		else
+			door_locks_assert(!D.door_inner_side(), "Neither leaves both sides available")
+		var/map_storage/storage = new("door_compass_probe")
+		storage.saving_z = D.z
+		var/savefile/F = new()
+		F["/format_version"] << 2
+		var/ref = storage.BuildVarDirectory(F, D, 1)
+		storage.clear_bookkeeping()
+		var/obj/structure/simple_door/restored = storage.Load_Entry(F, ref, starting_loc = null)
+		door_locks_assert(istype(restored, D.type) && restored.inner_dir == side && restored.dir == EAST, "save and load preserve [answer] and physical orientation")
+		storage.clear_bookkeeping()
+		qdel(restored)
+	// Use the actual removal action from both faces of the same unlocked door.
+	A.pending_choice = "North (to your left)"
+	A.pending_choice_until = world.time + 30
+	D.door_choose_inside(builder)
+	agent_characters -= builder
+	var/obj/item/weapon/hammer/hammer = new
+	door_locks_hands(builder, hammer, null)
+	D.attackby(hammer, builder)
+	door_locks_assert(!QDELETED(D), "south approach cannot take down north-facing hinges")
+	builder.forceMove(get_step(T, NORTH))
+	D.attackby(hammer, builder)
+	door_locks_assert(QDELETED(D), "north approach takes down north-facing hinges")
+	qdel(builder)
+
 /proc/door_locks_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -88,6 +133,7 @@ var/door_locks_runtime = null
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/door_locks_probe
+	door_locks_compass_probe()
 
 	var/obj/structure/simple_door/D = door_locks_door(5, 5)
 	var/mob/living/human/west = door_locks_actor(4, 5, "West")

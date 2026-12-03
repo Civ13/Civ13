@@ -83,6 +83,21 @@ watcher thaws it, then logs in normally. Things to know before running `watch`:
 
 ## The doorman (`serve`)
 
+### In-game Regions wake grants
+
+The OOC **Regions** menu has an optional **Wake** action for sleeping regions on the same host. It is off by default. To enable it from a particular game instance, create `config/regions-admin-wake.txt` in that instance's runtime directory. Keep the file under host-operator control, with read access for the game process. The first line must be `enabled`. Add one `allow` line for each approved admin's canonical BYOND ckey, for example:
+
+```text
+enabled
+allow exampleadmin
+```
+
+The account must also have the existing Server admin right. A malformed file disables the action. The game reads the file on each menu open and again before sending a wake. Remove an `allow` line to revoke that account, or remove the file to disable the action for that instance. Replace the file atomically when editing it. No game restart is needed. If the host provisions the file from a region overlay, update the overlay and the runtime copy together when changing or revoking grants. Only grant access on instances from which those admins should be able to wake local sleeping regions. Use **Refresh** in the menu to see when a waking region is online.
+
+The action uses the host's existing wake-only request. It wakes a frozen region or resumes a region put to sleep on disk. It leaves stopped servers and the launcher, automatic and travel wake paths on their existing controls.
+
+### Status and wake requests
+
 `serve` adds a small always-on status service so the Civ13 launcher can list a
 frozen server without waking it. It listens on TCP `doorman_port` (1713) on
 `doorman_bind` (`0.0.0.0`); forward that port on the router like the game

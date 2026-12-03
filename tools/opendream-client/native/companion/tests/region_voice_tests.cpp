@@ -122,6 +122,76 @@ static void mix_tests() {
   check(!mix(loner, 0, 0, people).team_audible, "no team, team call silent");
 }
 
+// Same methods invoked on the real Discord Call by the companion. Transport
+// membership and actual audio are deliberately outside this fake.
+struct FakeCall {
+  std::vector<uint64_t> people;
+  std::vector<std::string> events;
+  std::vector<uint64_t> GetParticipants() const { return people; }
+  void SetPTTActive(bool on) { events.push_back(on ? "ptt on" : "ptt off"); }
+  void SetSelfDeaf(bool on) { events.push_back(on ? "deaf" : "undeaf"); }
+  void SetLocalMute(uint64_t who, bool on) {
+    events.push_back((on ? "mute " : "unmute ") + std::to_string(who));
+  }
+  void SetParticipantVolume(uint64_t who, float volume) {
+    events.push_back("volume " + std::to_string(who) + " " + std::to_string(static_cast<int>(volume)));
+  }
+};
+
+static void call_mix_tests() {
+  GameState game;
+  game.ready = 1;
+  game.team = "red";
+  game.team_talk = game.talk = true;
+  game.hear[42] = 50;
+
+  FakeCall red, blue;
+  CallMixState red_mix(LobbyKind::team, "red");
+  red_mix.initialize(red);
+  check(red.events == std::vector<std::string>{"ptt off", "deaf"}, "new team is initially silent");
+  red.events.clear();
+  red_mix.apply(red, game, 1000, 1000);
+  check(red.events == std::vector<std::string>{"undeaf", "ptt on"}, "fresh matching team opens normally");
+  game.team = "blue"; // The next game poll arrives before the next SDK reconcile.
+  red.events.clear();
+  red_mix.apply(red, game, 1100, 1100);
+  check(red.events == std::vector<std::string>{"ptt off", "deaf"}, "new team state immediately silences the still-open old call");
+  red.events.clear();
+  red_mix.apply(red, game, 1100, 1200);
+  check(red.events.empty(), "holding push-to-talk does not reopen the old call before reconciliation");
+
+  CallMixState blue_mix(LobbyKind::team, "blue");
+  blue_mix.initialize(blue);
+  blue.events.clear();
+  blue_mix.apply(blue, game, 1100, 1200);
+  check(blue.events == std::vector<std::string>{"undeaf", "ptt on"}, "replacement call receives its own fresh settings");
+  blue.events.clear();
+  blue_mix.apply(blue, game, 1100, 1100 + stale_ms + 1);
+  check(blue.events == std::vector<std::string>{"ptt off", "deaf"}, "a stale SDK call is silent");
+  blue.events.clear();
+  blue_mix.apply(blue, game, 1300, 1300);
+  blue.events.clear();
+  blue_mix.apply(blue, std::nullopt, 1300, 1400);
+  check(blue.events == std::vector<std::string>{"ptt off", "deaf"}, "loss of SDK readiness silences the call");
+
+  FakeCall first, replacement;
+  first.people = replacement.people = {42, 43};
+  CallMixState first_mix(LobbyKind::region), replacement_mix(LobbyKind::region);
+  const std::vector<std::string> region_settings{"ptt on", "volume 42 50", "unmute 42", "mute 43"};
+  first_mix.apply(first, game, 1000, 1000);
+  check(first.events == region_settings, "region volume applied before unmuting; out-of-sight peer muted");
+  replacement_mix.apply(replacement, game, 1000, 1000);
+  check(replacement.events == region_settings, "reconnected region call cannot inherit cached audio settings");
+  replacement.events.clear();
+  replacement_mix.apply(replacement, game, 1000, 1001);
+  check(replacement.events.empty(), "unchanged state does not repeat SDK operations");
+  replacement.people = {42};
+  replacement_mix.apply(replacement, game, 1000, 1002);
+  replacement.people = {42, 43};
+  replacement_mix.apply(replacement, game, 1000, 1003);
+  check(replacement.events == std::vector<std::string>{"mute 43"}, "a returning peer gets the current mute again");
+}
+
 #ifdef _WIN32
 static void crypto_tests() {
   using namespace civ13::voice::crypto;
@@ -155,6 +225,7 @@ int main() {
   url_tests();
   lobby_tests();
   mix_tests();
+  call_mix_tests();
 #ifdef _WIN32
   crypto_tests();
 #endif

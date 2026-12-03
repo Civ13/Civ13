@@ -446,6 +446,48 @@ var/global/list/deck_berths = list()
 	name = "davit's cradle"
 	desc = "The deck a boat davit hoists a boat onto."
 
+// The cradle, operator and carrier must survive each picker and capstan wait unchanged.
+/datum/vehicle_bay_use/deck_davit
+	var/datum/craft/carrier
+	var/had_carrier
+	var/obj/structure/vehicleparts/axis/held_boat
+	var/had_boat
+	var/facing
+	var/cradle_length
+	var/cradle_beam
+	var/obj/map_metadata/region
+	var/datum/admission
+
+/datum/vehicle_bay_use/deck_davit/New(obj/structure/berth/deck/D, mob/living/human/H)
+	..(D, H)
+	if (!istype(D) || !istype(H))
+		return
+	carrier = D.ship()
+	had_carrier = !!carrier
+	held_boat = D.held()
+	had_boat = !!held_boat
+	facing = D.ahead()
+	cradle_length = D.berth_length
+	cradle_beam = D.berth_beam
+	region = map
+	admission = persistence_admission_identity
+
+/datum/vehicle_bay_use/deck_davit/current()
+	if (!..() || region != map || admission != persistence_admission_identity)
+		return FALSE
+	var/obj/structure/berth/deck/D = site
+	if (D.hoisting || D.hand_refusal(operator) || D.ship() != carrier || (had_carrier && QDELETED(carrier)))
+		return FALSE
+	return D.ahead() == facing && D.berth_length == cradle_length && D.berth_beam == cradle_beam && D.held() == held_boat && (!had_boat || !QDELETED(held_boat))
+
+/// Captures a boat's precise footprint and heading for a pending davit lift.
+/proc/deck_berth_boat_snapshot(obj/structure/vehicleparts/axis/A)
+	var/turf/origin = get_turf(A)
+	var/list/positions = list(A.dir, origin?.x, origin?.y, origin?.z)
+	for (var/obj/structure/vehicleparts/frame/F in deck_berth_frames(A))
+		positions += list(list(REF(F), F.x, F.y, F.z, F.dir))
+	return json_encode(positions)
+
 /obj/structure/berth/deck/attack_hand(mob/living/human/H)
 	if (!istype(H))
 		return ..()
@@ -456,71 +498,112 @@ var/global/list/deck_berths = list()
 	if (not_crew)
 		to_chat(H, SPAN_WARNING("[status_text()] You cannot work it: [not_crew]."))
 		return
-	var/obj/structure/vehicleparts/axis/in_cradle = held()
-	var/list/options = list()
-	var/list/sides = list()
-	if (in_cradle)
-		for (var/way in cardinal)
-			if (islist(launch_plan(in_cradle, way)))
-				sides["Lower it to the [dir2text(way)]"] = way
-		options += sides
-	else
-		if (!cradle_refusal() && boats_in_reach().len)
-			options += "Hoist a boat aboard"
-		options += list("Turn the cradle", "Set the cradle's size")
-	options += "Show the cradle"
-	var/choice = WWinput(H, status_text(), name, "Cancel", options + list("Cancel"))
-	if (!choice || choice == "Cancel" || QDELETED(src) || get_dist(H, src) > 1 || hoisting || hand_refusal(H))
+	var/datum/vehicle_bay_use/deck_davit/menu = new(src, H)
+	if (!menu.current())
 		return
-	switch (choice)
-		if ("Show the cradle")
+	var/list/rows = list()
+	var/list/sides = list()
+	var/held_footprint
+	var/list/boats
+	var/list/boat_footprints = list()
+	if (menu.held_boat)
+		held_footprint = deck_berth_boat_snapshot(menu.held_boat)
+		for (var/way in cardinal)
+			var/list/plan = launch_plan(menu.held_boat, way)
+			if (islist(plan))
+				sides["[way]"] = json_encode(plan)
+				rows += list(picker_option("Lower it to the [dir2text(way)]", "", src, value = way))
+	else
+		if (!cradle_refusal())
+			boats = boats_in_reach()
+		if (length(boats))
+			for (var/label in boats)
+				var/obj/structure/vehicleparts/axis/A = boats[label]
+				boat_footprints[A] = deck_berth_boat_snapshot(A)
+			rows += list(picker_option("Hoist a boat aboard", "", src, value = "hoist"))
+		rows += list(picker_option("Turn the cradle", "", src, value = "turn"))
+		rows += list(picker_option("Set the cradle's size", "", src, value = "size"))
+	rows += list(picker_option("Show the cradle", "", src, value = "show"))
+	var/action = pick_option(H, status_text(), name, rows)
+	if (!action || !menu.current())
+		return
+	switch (action)
+		if ("show")
 			mark_cradle()
-		if ("Turn the cradle")
-			if (held())
-				return
+		if ("turn")
 			set_dir(turn(ahead(), -90))
 			mark_cradle()
 			to_chat(H, SPAN_NOTICE(status_text()))
-		if ("Set the cradle's size")
+		if ("size")
 			var/long = player_input(H, "How many tiles should the cradle reach ahead of the davit? ([DECK_BERTH_MIN] to [DECK_BERTH_MAX])", name, berth_length, "num", null, TRUE)
-			if (isnull(long) || QDELETED(src) || get_dist(H, src) > 1)
+			if (!isnum(long) || !menu.current())
 				return
 			var/broad = player_input(H, "How many tiles wide should it be? ([DECK_BERTH_MIN] to [DECK_BERTH_MAX])", name, berth_beam, "num", null, TRUE)
-			if (isnull(broad) || QDELETED(src) || get_dist(H, src) > 1 || held() || hand_refusal(H))
+			if (!isnum(broad) || !menu.current())
 				return
 			berth_length = clamp(round(long), DECK_BERTH_MIN, DECK_BERTH_MAX)
 			berth_beam = clamp(round(broad), DECK_BERTH_MIN, DECK_BERTH_MAX)
 			mark_cradle()
 			to_chat(H, SPAN_NOTICE(status_text()))
-		if ("Hoist a boat aboard")
-			var/list/boats = boats_in_reach()
-			if (!boats.len)
-				return
-			var/pick = boats.len == 1 ? boats[1] : WWinput(H, "Which boat?", name, "Cancel", boats + list("Cancel"))
-			var/obj/structure/vehicleparts/axis/A = boats[pick]
-			if (!A || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			var/plan = hoist_plan(A)
-			if (!islist(plan))
-				to_chat(H, SPAN_WARNING("The boat cannot be hoisted: [plan]."))
-				return
-			work(H, A, null)
+		if ("hoist")
+			var/obj/structure/vehicleparts/axis/A = pick_davit_boat(H, boats)
+			if (A)
+				work(menu, A, null, boat_footprints[A])
 		else
-			if (sides[choice])
-				work(H, held(), sides[choice])
+			if (sides["[action]"])
+				work(menu, menu.held_boat, action, held_footprint, sides["[action]"])
 
-// The lift itself: the wait, the check again and the move.
-/// Has H work the capstan to hoist boat A aboard, or to lower it toward way. Returns TRUE on success.
-/obj/structure/berth/deck/proc/work(mob/living/human/H, obj/structure/vehicleparts/axis/A, way)
-	if (!A || hoisting)
+/// Picks an exact boat, or returns the only boat without asking a second question.
+/obj/structure/berth/deck/proc/pick_davit_boat(mob/living/human/H, list/boats)
+	if (length(boats) == 1)
+		return boats[boats[1]]
+	var/list/rows = list()
+	for (var/label in boats)
+		var/obj/structure/vehicleparts/axis/A = boats[label]
+		rows += list(picker_option("[length(rows) + 1]. [trim(label)]", "", boathouse_boat_preview(A), value = A))
+	return pick_option(H, "Which boat?", name, rows)
+
+/// Checks that the lift still concerns the pictured boat at its original footprint.
+/obj/structure/berth/deck/proc/boat_still_at(obj/structure/vehicleparts/axis/A, way, boat_footprint)
+	if (QDELETED(A) || deck_berth_boat_snapshot(A) != boat_footprint)
+		return FALSE
+	return way ? held() == A : (A in ship_axes) && !craft_at(get_turf(A))
+
+/// Works the capstan only while the chosen boat and movement plan remain current.
+/obj/structure/berth/deck/proc/work(datum/vehicle_bay_use/deck_davit/menu, obj/structure/vehicleparts/axis/A, way, boat_footprint, shown_plan)
+	if (!menu || menu.site != src || !menu.current() || QDELETED(A))
+		return FALSE
+	var/mob/living/human/H = menu.operator
+	if (!boat_still_at(A, way, boat_footprint))
+		to_chat(H, SPAN_NOTICE("The boat has shifted. Open the davit again."))
+		return FALSE
+	var/list/plan = way ? launch_plan(A, way) : hoist_plan(A)
+	if (!islist(plan))
+		to_chat(H, SPAN_WARNING("The davit cannot [way ? "lower" : "hoist"] it: [plan]."))
+		return FALSE
+	var/expected_plan = json_encode(plan)
+	if (way && shown_plan != expected_plan)
+		to_chat(H, SPAN_NOTICE("The lowering position has changed. Open the davit again."))
 		return FALSE
 	hoisting = TRUE
 	mark_cradle()
 	visible_message(SPAN_NOTICE("[H] heaves at the davit's capstan[way ? " to lower \the [A]" : " to hoist \the [A] aboard"]."))
 	playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)
 	var/done = do_after(H, DECK_HOIST_TIME, src)
+	if (QDELETED(src))
+		return FALSE
 	hoisting = FALSE
-	if (!done || QDELETED(src) || QDELETED(A) || hand_refusal(H))
+	if (!done || !menu.current() || QDELETED(A))
+		return FALSE
+	if (!boat_still_at(A, way, boat_footprint))
+		to_chat(H, SPAN_NOTICE("The boat has shifted. Open the davit again."))
+		return FALSE
+	var/list/current_plan = way ? launch_plan(A, way) : hoist_plan(A)
+	if (!islist(current_plan))
+		to_chat(H, SPAN_WARNING("The davit cannot [way ? "lower" : "hoist"] it: [current_plan]."))
+		return FALSE
+	if (json_encode(current_plan) != expected_plan)
+		to_chat(H, SPAN_NOTICE("The destination has changed. Open the davit again."))
 		return FALSE
 	var/why = way ? launch(way) : hoist(A)
 	if (why)

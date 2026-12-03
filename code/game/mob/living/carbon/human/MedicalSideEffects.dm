@@ -73,11 +73,14 @@
 	// One full cycle(in terms of strength) every 10 minutes
 	for (var/datum/medical_effect/M in side_effects)
 		if (!M) continue
+		if (M.cure(src))
+			side_effects -= M
+			continue
 		var/strength_percent = sin((life_tick - M.start) / 2)
 
-		// Only do anything if the effect is currently strong enough
+		// Symptoms and their progression follow the strength cycle.
 		if (strength_percent >= 0.4)
-			if (M.cure(src) || M.strength > 50)
+			if (M.strength > 50)
 				side_effects -= M
 				M = null
 			else

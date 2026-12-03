@@ -82,10 +82,12 @@ sewage, or industrial pollution:
 | --- | --- | --- |
 | Raised rim | Hammer and 3 stone | Keeps out floodwater below waist depth |
 | Wooden cover | Hammer and 2 planks | A closed cover keeps out ankle-deep runoff; open it for manual access or windlass use. A hand pump still works while shut. |
-| Runoff drain | Shovel and 2 stone | Diverts ankle-deep runoff to lower, dry ground. Build while standing on a clear lower tile to the north, south, east, or west. A blocked or submerged outlet stops protecting the shaft. |
+| Runoff drain | Shovel and 2 stone | Diverts ankle-deep runoff to lower, dry ground or into an adjoining drain ditch. Build while standing on the lower tile directly north, south, east, or west of the well. A silted, blocked, or submerged outlet stops protecting the shaft. |
 
 The same tool removes an improvement through **Improve Well** without
-materials. Replacing a dug well's lining retains its improvements. No
+materials. The Improve Well window shows what each improvement does and
+whether it is fitted, and greys out a row with the reason when the tool,
+materials or standing tile are wrong. Replacing a dug well's lining retains its improvements. No
 combination of these upgrades stops a waist-deep flood.
 
 ## Fittings

@@ -26,6 +26,9 @@ class Patient:
         self.organs = {'groin': Limb(), 'l_leg': Limb(), 'r_leg': Limb(),
                        'l_foot': Limb(), 'r_foot': Limb()}
         self.organs.update(organs)
+        for name, limb in self.organs.items():
+            if limb is not None:
+                limb.limb_name = name
         self.mutations = []
         self.reachable = True
         self.above_user = False
@@ -152,6 +155,20 @@ class AttachmentTests(unittest.TestCase):
             self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
             self.assertFalse(patient.organs['l_' + kind].prosthesis)
 
+    def test_other_fitting_finishes_during_wait(self):
+        for kind, organ in (('leg', 'l_leg'), ('foot', 'l_foot')):
+            with self.subTest(kind=kind):
+                stump = Limb(True)
+                patient, user = Patient(**{organ: stump}), User()
+                def finish_first_fitting():
+                    stump.prosthesis = True
+                    stump.prosthesis_type = 'first fitting'
+                fixture = Fixture(self.source, kind, on_wait=finish_first_fitting)
+                fixture.select(patient, user)
+                self.assertEqual(len(fixture.waits), 1)
+                self.assertEqual(stump.prosthesis_type, 'first fitting')
+                self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
+
     def test_lost_reach_at_completion_preserves_stump_and_item(self):
         cases = (('leg', 'l_leg', 'reachable', False),
                  ('foot', 'l_foot', 'reachable', False),
@@ -170,9 +187,25 @@ class AttachmentTests(unittest.TestCase):
                 self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
                 self.assertEqual(len(fixture.messages), 1)
 
+    def test_fitting_finishes_only_on_the_original_stump(self):
+        for kind, name in (('leg', 'l_leg'), ('foot', 'l_foot')):
+            for replacement in (None, Limb(True)):
+                with self.subTest(kind=kind, replacement=replacement):
+                    stump = Limb(True)
+                    patient, user = Patient(**{name: stump}), User()
+                    def replace_stump():
+                        patient.organs[name] = replacement
+                    fixture = Fixture(self.source, kind, on_wait=replace_stump)
+                    fixture.select(patient, user)
+                    self.assertEqual(len(fixture.waits), 1)
+                    self.assertFalse(stump.prosthesis)
+                    self.assertFalse(replacement and replacement.prosthesis)
+                    self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
+
     def test_self_attachment_does_not_require_adjacency_to_self(self):
         user, stump, fixture = User(), Limb(True), Fixture(self.source)
         user.update_mutations = lambda value: None
+        user.get_organ = Patient(l_leg=stump).get_organ
         fixture.finish(user, user, stump, 'left leg', 4)
         self.assertTrue(stump.prosthesis)
         self.assertEqual(user.experience, [('medical', 4)])

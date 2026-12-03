@@ -8,6 +8,7 @@
 		return fixture_power
 
 /proc/processing_extra_checks()
+	GLOB.nanomanager = new /datum/nanomanager
 	GLOB.all_observable_events = list()
 	GLOB.moved_event = new /decl/observ/moved
 	GLOB.dir_set_event = new /decl/observ/dir_set
@@ -484,7 +485,29 @@
 	qdel(B)
 	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/bark = new(site)
 	chemistry_assert(bark.reagents.get_reagent_amount("salicin") == 10, "Willow bark lacks salicin")
-	qdel(bark)
+	var/mob/living/human/chemistry_builder/H = new(site)
+	var/obj/item/stack/willow_bark/bundle = spawn_stack(/obj/item/stack/willow_bark, site, 2)
+	chemistry_assert(spawn_stack(/obj/item/stack/willow_bark, site, 1) == bundle && bundle.amount == 3, "Fresh willow bark did not stack")
+	H.put_in_active_hand(bundle)
+	var/obj/item/weapon/reagent_containers/glass/beaker/tea = new(site)
+	tea.reagents.add_reagent("water", 10)
+	bundle.resolve_attackby(tea, H, 0, 0)
+	chemistry_assert(bundle.amount == 2 && tea.reagents.get_reagent_amount("salicin") == 10 && tea.reagents.get_reagent_amount("water") == 10, "Steeping did not consume exactly one strip")
+	bark.attackby(bundle, H)
+	chemistry_assert(bundle.amount == 3 && QDELETED(bark), "A whole legacy strip did not join the bundle")
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/bitten = new(site)
+	bitten.reagents.remove_reagent("salicin", 2)
+	bitten.bitecount = 1
+	bitten.attackby(bundle, H)
+	chemistry_assert(bundle.amount == 3 && !QDELETED(bitten) && bitten.reagents.get_reagent_amount("salicin") == 8, "Bundling altered a partially used strip")
+	bundle.attack_self(H)
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/individual = H.get_inactive_hand()
+	chemistry_assert(bundle.amount == 2 && istype(individual) && individual.reagents.get_reagent_amount("salicin") == 10, "A bundle did not release one chewable strip")
+	qdel(bitten)
+	qdel(tea)
+	qdel(individual)
+	qdel(bundle)
+	qdel(H)
 	var/obj/structure/wild/tree/live_tree/willow/W = new(site)
 	chemistry_assert(findtext(W.icon_state, "willow_") == 1 && W.icon == 'icons/obj/flora/willow.dmi', "Willow sprite state")
 	chemistry_assert(W.bark_strips == 4 && ("bark_strips" in W.get_saved_vars()), "Willow bark stock is not saved")

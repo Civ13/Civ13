@@ -272,10 +272,11 @@ train's weight is recounted (`tender_top_up()`).
 
 `/obj/structure/rail_water/tower` holds 6000 water. It is filled from
 vessels, or by its hand pump when fresh water lies within two tiles. Used
-with an empty hand it fills every steam engine and tender whose rail tile is
-within three tiles (`takers()`, `fill_takers()`). `/obj/structure/rail_water`
-is the water crane: the same, two tiles, drawing from the fullest tower
-within twelve. Region travel does not carry a tender's fuel and water.
+with an empty hand it fills stopped steam engines, tenders and water-compatible
+tank cars within three tiles (`takers()`, `fill_takers()`). The water crane
+(`/obj/structure/rail_water`) reaches two tiles and draws from the fullest
+tower within twelve. A train that is moving when the fill finishes receives
+no water. Region travel does not carry a tender's fuel and water.
 
 ## Heavy locomotives
 
@@ -826,9 +827,11 @@ does until they are put back.
   `crash_jolt()`. Small one-tile engines only lose their fire, as in a crash.
 - **Rerailing.** A **rerailing jack** (`/obj/item/train_jack`, 6 iron,
   `rail_steam`) on a derailed section lifts it back (`rerail()`), a section
-  at a time; there has to be rail under it (`rerail_problem()`). A heavy
-  engine also needs `train_breakdown_crane()`: the crane of a braced crane
-  car with fuel within five tiles, which spends one haul.
+  at a time, with rail under the section being lifted. A heavy engine is
+  lifted as a whole, so it must have rail under every section
+  (`rerail_problem()`). It also needs
+  `train_breakdown_crane()`: the crane of a braced crane car with fuel
+  within five tiles, which spends one haul.
 
 Not built: damaged rails (rails have no wear) and trailing a switch set the
 wrong way (the track model has no trailing switches).
@@ -882,8 +885,9 @@ square, enough for a heavy locomotive or a four-tile car. The large one has
 - **Setting out.** A wrench on the unlaid pivot sets which way the bridge
   will lie; an empty hand lays it (`lay()`, 10 seconds). `lay_problem()`
   wants the whole pit on firm, dry, open floor with no track, sleepers,
-  trains or solid objects in it. Lines are then brought up to the edge of
-  the pit in line with the pivot, on any of its four sides.
+  trains or solid objects in it. The pit cannot overlap another laid turntable.
+  Lines are then brought up to the edge of the pit in line with the pivot,
+  on any of its four sides.
 - **The bridge** is `/obj/structure/rails/turntable`: rails to a train
   (`rail_canmove()` and `rail_target()` treat it as straight track), but not
   plain track, so it is never bent, joined to or prised up. A car kit is not

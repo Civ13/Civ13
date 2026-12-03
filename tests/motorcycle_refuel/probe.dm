@@ -1,5 +1,5 @@
-// Native probe: motorcycles take every fuel their engine burns (#6733).
-// Run: python3 tests/ecology_spawning/run_linux.py . tests/motorcycle_refuel/probe.dm
+// Native probe: motorcycle refuelling (#6733) and ignition lighting.
+// In a private network namespace: python3 tests/ecology_spawning/run_linux.py . tests/motorcycle_refuel/probe.dm
 /world
 	hub = ""
 	hub_password = ""
@@ -38,6 +38,7 @@ var/mr_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/mr_probe
 		mr_refuel_checks()
+		mr_ignition_checks()
 	catch(var/exception/e)
 		mr_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mr_failures, "runtime_error" = mr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -82,3 +83,24 @@ var/mr_runtime_error = FALSE
 	B = mr_can(list("diesel" = 10))
 	M.attackby(B, user)
 	mr_check(M.fueltank.reagents.total_volume == 0 && B.reagents.get_reagent_amount("diesel") == 10, "unsupported fuel is not poured")
+
+/proc/mr_ignition_checks()
+	var/mob/living/human/user = new(locate(5, 5, 1))
+	var/obj/structure/vehicle/motorcycle/M = mr_bike(/obj/structure/engine/internal/gasoline)
+	M.engine.fueltank = M.fueltank
+	user.driver_vehicle = M
+	M.dwheel.forceMove(user)
+
+	var/obj/item/weapon/reagent_containers/glass/beaker/large/B = mr_can(list("gasoline" = M.engine.fuelefficiency * 2))
+	M.attackby(B, user)
+	mr_check(M.fueltank.reagents.total_volume > 0 && !M.fueltank.reagents.has_reagent("gasoline", M.engine.fuelefficiency * 5), "tank holds compatible fuel below the ignition threshold")
+	M.dwheel.attack_self(user)
+	mr_check(!M.engine.on, "too little fuel leaves the engine off")
+	mr_check(!M.light_range && !M.light, "a refused start leaves the headlamp off")
+
+	M.set_light(0)
+	B = mr_can(list("gasoline" = M.engine.fuelefficiency * 10))
+	M.attackby(B, user)
+	M.dwheel.attack_self(user)
+	mr_check(M.engine.on, "enough fuel starts the engine")
+	mr_check(M.light_range == 3 && M.light, "a successful start enables the three-tile headlamp")

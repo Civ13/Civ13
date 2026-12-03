@@ -31,7 +31,8 @@ MAP = 'maps/nomads/nomads_americas_north.dmm'
 MAP_LINE = '#include "maps\\nomads\\nomads_americas_north.dmm"'
 PROBE = 'tests/natural_bootstrap/full_game_probe.dm'
 SOURCES = (PROBE, MAP, 'code/game/objects/farming.dm', 'code/game/turfs/floor_attackby.dm', 'code/game/objects/structures/wild.dm',
-           'code/modules/1713/flint_mining.dm', 'code/modules/research_tree/book_research.dm', 'code/modules/agent_control/agent_characters.dm')
+           'code/modules/1713/flint_mining.dm', 'code/modules/research_tree/book_launch.dm',
+           'code/modules/research_tree/book_research.dm', 'code/modules/agent_control/agent_characters.dm')
 WRITE_CHECKS = ('fresh_character', 'walked_to_fresh_water', 'founded_and_studied', 'flint_knife', 'digging_stick', 'ploughed_plots',
                 'foraged_seed_planted', 'crop_growing_before_save', 'world_saved')
 READ_CHECKS = ('character_restored', 'crop_and_soil_restored', 'growth_continued_after_restore', 'harvested', 'replanted_from_own_seed')

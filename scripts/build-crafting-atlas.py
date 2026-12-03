@@ -403,7 +403,7 @@ for match in re.finditer(r'^\s*"([^"]+)" = list\("node" = "([^"]+)", "era" = (\d
     name,node,era,result,inputs=match.groups()
     ingredients=[(p,int(cost)) for p,cost in re.findall(r'(/\w[\w/]+) = list\((\d+)',inputs)]
     add(name,'Armor assembly',ingredients,[(result,1)],armor_path,armor[:match.start()].count('\n')+1,
-        f'Armor assembly workbench; {node} research; era {era} and later; 100 ticks per stage. Stage complete held inputs; exact costs, no bulk discount. Cancellation retains inputs; excess stock returned on retrieval.',match[0])
+        f'Armor assembly workbench; {node} research; era {era} and later; 100 ticks per stage. Stage complete held inputs; exact costs, no bulk discount. Cancellation retains inputs; excess stock returned on retrieval.'+(' Any steel grade pays the steel; nickel and maraging steel make the armour stronger against bullets and arrows.' if any(p=='/obj/item/stack/material/steel' for p,_ in ingredients) else ''),match[0])
 
 tanning_routes=add_tanning(files, add, records, sprite_variants)
 rope_routes=add_rope_making(files, add, records)
@@ -434,6 +434,8 @@ if light:
     new_fuel=re.search(r'#define TORCH_NEW_FUEL (\d+)',light)
     if 'make_torch(user, round(lard * accepted["lard"]), W)' in light and oils and new_fuel and 'torch.handle_material = material.name' in light:
         add('Torch from handle and animal fat','Light making',[('/obj/item/weapon/material/handle',1),('/obj/item/weapon/reagent_containers/food/snacks/animalfat',1)],[('/obj/item/flashlight/torch',1)],light_path,handle_line,'Use animal fat on a usable tool handle; the piece is consumed and the torch keeps the handle material. A whole piece burns ten minutes. A burnt-out torch leaves its handle.','handle attackby animalfat make_torch')
+        if 'istype(W, /obj/item/flashlight/lantern/fat_lamp)' in light and 'FAT_LAMP_BURN_RATIO' in light:
+            add('Torch from handle and stone fat lamp','Light making',[('/obj/item/weapon/material/handle',1),('/obj/item/flashlight/lantern/fat_lamp',1)],[('/obj/item/flashlight/torch',1)],light_path,handle_line,'Use a stone fat lamp holding at least a whole piece of fat (about ten minutes of torch for half an hour of lamp light, 10 units of lard) on a usable tool handle; that fat is taken from the lamp, which is kept. A burnt-out torch leaves its handle.','handle attackby fat lamp make_torch')
         for reagent,rate in re.findall(r'"(\w+)" = (\d+)',oils[1]):
             units=int(new_fuel[1])//int(rate)
             add('Torch from handle and '+reagent.replace('_',' '),'Light making',[('/obj/item/weapon/material/handle',1),('reagent:'+reagent,units)],[('/obj/item/flashlight/torch',1)],light_path,handle_line,f'Use a container holding at least {units} units on a usable tool handle; {units} units are consumed. A burnt-out torch leaves its handle.','handle attackby reagent make_torch')

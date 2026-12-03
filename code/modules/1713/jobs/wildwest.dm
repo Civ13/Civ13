@@ -405,7 +405,7 @@
 	/obj/item/weapon/plough = slot_l_hand,
 	/obj/item/weapon/material/kitchen/utensil/knife = slot_r_store,
 	/obj/item/stack/money/real/five = slot_l_store,
-	/obj/item/weapon/gun/projectile/revolver/peacemaker = slot_l_hand)
+	/obj/item/weapon/gun/projectile/revolver/peacemaker = slot_r_hand)
 /datum/job/civilian/townrancher/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
 //shoes

@@ -67,7 +67,10 @@
 /obj/structure/berth/quay/depot/attack_hand(mob/living/human/H)
 	if (!istype(H))
 		return
-	var/party = party_train_party_of(H)
+	var/datum/freight_board_menu/menu = new(src, H)
+	if (!menu.current())
+		return
+	var/party = menu.party
 	var/list/options = list("Freight", "Standing requests")
 	// The depot's own paid jobs show only while they are switched on, or
 	// while one is still open from before.
@@ -78,19 +81,24 @@
 			options += "Claim the depot"
 	else if (party == owner_party)
 		options += list("Name the depot", welcome == BERTH_WELCOME_EVERYONE ? "Take freight from our party only" : "Take freight from every party", "Give up the depot")
-	var/choice = WWinput(H, status_text(), name, "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+	var/list/rows = list()
+	for (var/label in options)
+		rows += list(picker_option(label, "", label == "Freight" ? /obj/structure/closet/crate : src))
+	var/choice = pick_option(H, status_text(), name, rows)
+	if (!choice || !menu.current())
 		return
 	if (choice == "Freight")
-		freight_menu(H)
+		freight_menu(menu)
 		return
 	if (choice == "Depot work")
-		jobs_menu(H)
+		if (npc_jobs_enabled || length(jobs()))
+			jobs_menu(menu)
 		return
 	if (choice == "Standing requests")
-		standing_requests_menu(H)
+		standing_requests_menu(menu)
 		return
-	party = party_train_party_of(H)
+	if (!menu.settings_current())
+		return
 	if (choice == "Claim the depot")
 		if (owner_party || !party)
 			return
@@ -103,7 +111,7 @@
 	switch (choice)
 		if ("Name the depot")
 			var/new_name = player_input(H, "Name the depot. Freight bound for it carries the name.", name, harbour, "text", null, TRUE)
-			if (isnull(new_name) || QDELETED(src) || get_dist(H, src) > 1 || party_train_party_of(H) != owner_party)
+			if (isnull(new_name) || !menu.settings_current())
 				return
 			harbour = sanitize(copytext(new_name, 1, 40))
 		if ("Take freight from our party only")

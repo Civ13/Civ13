@@ -19,6 +19,8 @@
 	level = 2
 	var/amount = FALSE
 	var/wall = FALSE
+	// Paid construction inputs, keyed by item type. Null denotes an older or mapped wall.
+	var/list/wall_build_materials
 	var/wood = TRUE
 	var/onfire = FALSE
 	flammable = TRUE
@@ -103,7 +105,7 @@
 				call(wake)(T)
 	return TRUE
 
-/// A cover taken down or destroyed gives back its material on its tile, never
+/// A floor cover taken down or destroyed gives back its material on its tile, never
 /// more than its cheapest recipe cost (dismantle_refund.dm). Mapped covers with
 /// no recipe give nothing, and nothing is made while the world is being saved,
 /// loaded or recovered. Paths that already salvage it set amount to 0 first.
@@ -133,7 +135,8 @@
 		if (T)
 			T.water_level = origin_water_level
 			T.move_delay = initial(T.move_delay)
-	drop_dismantle_refund()
+	if (!wall)
+		drop_dismantle_refund()
 	if (wall == TRUE)
 		for(var/obj/roof/R in range(2,src))
 			R.collapse_check()
@@ -319,12 +322,11 @@
 	else
 		return
 
-/// Breaks the cover when its health is gone, leaving any refund.
+/// Breaks the cover when its health is gone, leaving floor salvage where applicable.
 /obj/covers/proc/try_destroy()
 	if (health <= 0)
 		visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
-		// A wall with a refund gives it on deletion instead (Destroy above).
-		if (material == "Wood" && amount <= 0)
+		if (!wall && material == "Wood" && amount <= 0)
 			// Splinters: one unit of the wood it was built from, never more
 			// than it cost. Carpets and other non-wood floors give none.
 			var/refund = crafted_refund_stack(type, /obj/item/stack/material/wood)

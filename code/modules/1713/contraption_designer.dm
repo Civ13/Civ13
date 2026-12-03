@@ -244,7 +244,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 /obj/item/ship_draught/proc/contraption_sheet_menu(mob/living/human/H, datum/contraption_plan/D)
 	var/paper_code = draught_code
 	var/datum/admission = persistence_admission_identity
-	var/choice = WWinput(H, "Review or redraw this contraption, or share its design code.", name, "Cancel", list("Open Contraptions Planner", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, "Review or redraw this contraption, or share its design code.", list("Open Contraptions Planner", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (QDELETED(src) || !ship_designer_can_draw(H, src) || !in_hand(H) || draught_code != paper_code || persistence_admission_changed(admission))
 		return
 	switch (choice)

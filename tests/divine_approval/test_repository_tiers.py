@@ -96,7 +96,7 @@ class RepositoryTiers(unittest.TestCase):
         self.assertIn('"closing_seconds", 90) * 10', close)
         self.assertIn('magic_repo_seed_source(O, seed)', close)
         self.assertNotIn('nutrition', close)
-        self.assertLess(close.index('do_after('), close.index('source.magic_repo_charge = '))
+        self.assertLess(close.index('do_after('), close.index('ward_spend(source, seed, "upkeep")'))
         self.assertIn('magic_repo_close_rite(altar, O)', body(TIERS, '/mob/living/human/proc/magic_repo_altar_work('))
         self.assertIn('magic_repo_rite_clear()', body(TIERS, '/obj/proc/magic_repo_check_seat()'))
         finish = body(TIERS, '/mob/living/human/proc/magic_repo_rite_finish(')

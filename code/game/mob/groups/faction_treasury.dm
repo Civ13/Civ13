@@ -237,6 +237,33 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 // --- The strongbox ---------------------------------------------------------------
 
+// A picker or amount prompt belongs to the strongbox, faction and player who opened it.
+/datum/faction_treasury_menu
+	var/obj/structure/closet/crate/faction_strongbox/box
+	var/obj/map_metadata/region
+	var/turf/origin
+	var/faction
+	var/mob/living/human/user
+	var/client/connection
+	var/had_connection
+
+/datum/faction_treasury_menu/New(obj/structure/closet/crate/faction_strongbox/B, mob/living/human/H)
+	if (!istype(B) || !istype(H) || !map || !length(B.faction))
+		return
+	box = B
+	region = map
+	origin = B.loc
+	faction = B.faction
+	user = H
+	connection = H.client
+	had_connection = !!connection
+
+/// Checks that a pending treasury action still belongs to its original box and player.
+/datum/faction_treasury_menu/proc/current()
+	if (!region || map != region || !isturf(origin) || QDELETED(box) || box.loc != origin || box.faction != faction || QDELETED(user) || user.stat != CONSCIOUS || !user.Adjacent(box))
+		return FALSE
+	return user.client == connection && (!had_connection || (connection && connection.mob == user))
+
 /obj/structure/closet/crate/faction_strongbox
 	name = "strongbox"
 	desc = "A heavy banded chest. A faction leader can make it the faction's treasury."
@@ -326,6 +353,9 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 /// Shows user the strongbox menu and carries out the chosen action.
 /obj/structure/closet/crate/faction_strongbox/proc/treasury_menu(mob/living/human/user)
+	var/datum/faction_treasury_menu/menu = new(src, user)
+	if (!menu.current())
+		return
 	var/key = holds_key(user)
 	var/leader = map.is_faction_leader(user, faction)
 	var/list/choices = list()
@@ -336,9 +366,19 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	choices += list("Collect my wages", "Pay dues from my hand", "Pay land tax from my hand", "Pay a fine from my hand", "Collect what the court holds for me", "Read the ledger")
 	if (leader)
 		choices += list("Set wages", "Set dues", "Set taxes", "Release the box")
-	choices += "Cancel"
-	var/choice = WWinput(user, "Treasury of [faction]. It holds coin worth [weighed_silver_text(coin_worth())].", "Strongbox", "Cancel", choices)
-	if (!choice || choice == "Cancel" || !(choice in choices) || QDELETED(src) || !user.Adjacent(src) || user.stat != CONSCIOUS)
+	var/list/rows = list()
+	for (var/label in choices)
+		var/preview = null
+		switch (label)
+			if ("Close and lock it", "Unlock and open it", "Release the box")
+				preview = src
+			if ("Read the ledger", "Draw bills or notes")
+				preview = /obj/item/weapon/paper
+			if ("Collect my wages", "Collect taxes into the box", "Set wages")
+				preview = /obj/item/stack/money/silvercoin
+		rows += list(picker_option(label, "", preview))
+	var/choice = pick_option(user, "Treasury of [faction]. It holds coin worth [weighed_silver_text(coin_worth())].", "Strongbox", rows)
+	if (!(choice in choices) || !menu.current())
 		return
 	// Powers are checked again: the prompt may have waited.
 	if ((choice in list("Close and lock it", "Unlock and open it", "Collect taxes into the box", "Draw bills or notes")) && !holds_key(user))
@@ -349,10 +389,14 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		return
 	switch (choice)
 		if ("Unlock and open it")
+			if (opened)
+				return
 			locked = FALSE
 			open()
 			locked = TRUE
 		if ("Close and lock it")
+			if (!opened)
+				return
 			close()
 			locked = TRUE
 		if ("Collect taxes into the box")
@@ -372,17 +416,18 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		if ("Read the ledger")
 			to_chat(user, ledger_text())
 		if ("Set wages")
-			set_wages(user)
+			set_wages(user, menu)
 		if ("Set dues")
 			var/list/R = map.treasury_record(faction)
-			var/value = player_input(user, "Dues each member should pay a week, in silver (0 to [TREASURY_DUES_MAX]). The box does not force anyone to pay; the ledger shows who has.", "Dues", R["dues"], "num", null, TRUE)
-			if (!isnum(value) || !map.is_faction_leader(user, faction))
+			var/previous = R["dues"]
+			var/value = player_input(user, "Dues each member should pay a week, in silver (0 to [TREASURY_DUES_MAX]). The box does not force anyone to pay; the ledger shows who has.", "Dues", previous, "num", null, TRUE)
+			if (!isnum(value) || !menu.current() || !map.is_faction_leader(user, faction) || map.treasury_record(faction) != R || R["dues"] != previous)
 				return
 			R["dues"] = clamp(round(value), 0, TREASURY_DUES_MAX)
 			map.treasury_log(faction, "[user.real_name] set dues at [R["dues"]] silver a week.")
 			to_chat(user, SPAN_NOTICE("Dues are now [R["dues"]] silver a week."))
 		if ("Set taxes")
-			set_taxes(user)
+			set_taxes(user, menu)
 		if ("Release the box")
 			if (!opened)
 				to_chat(user, SPAN_WARNING("Open the box first, so nothing is locked inside a plain chest by mistake."))
@@ -425,18 +470,20 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	to_chat(user, SPAN_NOTICE("You collect the faction's taxes into \the [src]: [text]."))
 
 /// Lets user set the faction's sales or business tax rate.
-/obj/structure/closet/crate/faction_strongbox/proc/set_taxes(mob/living/human/user)
+/obj/structure/closet/crate/faction_strongbox/proc/set_taxes(mob/living/human/user, datum/faction_treasury_menu/menu)
 	if (!(faction in map.custom_civs))
 		return
 	var/list/civ = map.custom_civs[faction]
-	var/which = WWinput(user, "Sales tax is taken from players' vending sales; business tax from company profits. Both gather for collection into the box.", "Taxes", "Cancel", list("Sales tax ([civ[9]]%)", "Business tax ([civ[10]]%)", "Cancel"))
-	if (!which || which == "Cancel")
+	var/list/rows = list(
+		picker_option("Sales tax ([civ[9]]%)", "Taken from players' vending sales.", /obj/item/stack/money/silvercoin, null, null, 9),
+		picker_option("Business tax ([civ[10]]%)", "Taken from company profits.", /obj/item/stack/money/silvercoin, null, null, 10))
+	var/index = pick_option(user, "Choose a tax to set. Both taxes are collected into the strongbox.", "Taxes", rows)
+	if (!(index in list(9, 10)) || !menu.current() || !map.is_faction_leader(user, faction) || map.custom_civs[faction] != civ)
 		return
-	var/index = findtext(which, "Sales") ? 9 : 10
-	var/value = player_input(user, "New rate, 0 to [TREASURY_TAX_MAX]%:", "Taxes", civ[index], "num", null, TRUE)
-	if (!isnum(value) || !map.is_faction_leader(user, faction) || !(faction in map.custom_civs))
+	var/previous = civ[index]
+	var/value = player_input(user, "New rate, 0 to [TREASURY_TAX_MAX]%:", "Taxes", previous, "num", null, TRUE)
+	if (!isnum(value) || !menu.current() || !map.is_faction_leader(user, faction) || map.custom_civs[faction] != civ || civ[index] != previous)
 		return
-	civ = map.custom_civs[faction]
 	civ[index] = clamp(round(value), 0, TREASURY_TAX_MAX)
 	var/label = index == 9 ? "Sales tax" : "Business tax"
 	map.treasury_log(faction, "[user.real_name] set [lowertext(label)] at [civ[index]]%.")
@@ -461,7 +508,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	return options
 
 /// Lets user set the wage of a member of the faction.
-/obj/structure/closet/crate/faction_strongbox/proc/set_wages(mob/living/human/user)
+/obj/structure/closet/crate/faction_strongbox/proc/set_wages(mob/living/human/user, datum/faction_treasury_menu/menu)
 	var/selected_faction = faction
 	var/list/online_names = list()
 	var/list/online_members = list()
@@ -473,32 +520,48 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 				online_members[account] = M
 	var/list/R = map.treasury_record(selected_faction)
 	var/list/wages = R["wages"]
+	var/list/saved_wages = wages.Copy()
 	var/list/choices = treasury_wage_choices(online_names, wages)
 	if (!choices.len)
 		to_chat(user, SPAN_NOTICE("No members are available to pay."))
 		return
-	var/pick = WWinput(user, "Whose wage? Members collect wages from the coin in the box; unpaid wages stop growing after [TREASURY_WAGE_CAP_DAYS] days.", "Wages", "Cancel", choices + "Cancel")
-	if (!pick || pick == "Cancel" || !(pick in choices) || faction != selected_faction || !map.is_faction_leader(user, faction))
+	var/list/rows = list()
+	for (var/label in choices)
+		rows += list(picker_option(label, "", /obj/item/stack/money/silvercoin))
+	var/pick = pick_option(user, "Whose wage? Members collect wages from the coin in the box. Unpaid wages stop growing after [TREASURY_WAGE_CAP_DAYS] days.", "Wages", rows)
+	if (!(pick in choices) || !menu.current() || !map.is_faction_leader(user, faction) || map.treasury_record(faction) != R || R["wages"] != wages)
 		return
 	var/list/selection = choices[pick]
 	var/account = selection[1]
 	var/name = selection[2]
 	var/list/row = wages[account]
-	var/value = player_input(user, "[name]'s wage in silver a day (0 to [TREASURY_WAGE_MAX]; 0 stops it):", "Wages", islist(row) ? row[1] : 0, "num", null, TRUE)
-	if (!isnum(value) || faction != selected_faction || !map.is_faction_leader(user, faction))
+	var/mob/living/human/online = online_members[account]
+	if (account in online_members)
+		if (!treasury_wage_member_current(online, account))
+			return
+		name = online.real_name
+	else if (!islist(row) || row != saved_wages[account])
+		return
+	else
+		name = row[4]
+	var/previous = islist(row) ? row[1] : 0
+	var/value = player_input(user, "[name]'s wage in silver a day (0 to [TREASURY_WAGE_MAX]; 0 stops it):", "Wages", previous, "num", null, TRUE)
+	if (!isnum(value) || !menu.current() || !map.is_faction_leader(user, faction) || map.treasury_record(faction) != R || R["wages"] != wages || wages[account] != row || (islist(row) && row[1] != previous))
 		return
 	// The prompts can sleep. Prefer the current name if the character was renamed while either was open.
-	R = map.treasury_record(selected_faction)
-	wages = R["wages"]
-	row = wages[account]
-	var/mob/living/human/online = online_members[account]
-	if (!QDELETED(online) && faction_roster_account(online) == account)
+	if (account in online_members)
+		if (!treasury_wage_member_current(online, account))
+			return
 		name = online.real_name
 	else if (islist(row) && row.len >= 4 && istext(row[4]))
 		name = row[4]
 	var/rate = map.treasury_set_wage(faction, account, name, value)
 	map.treasury_log(faction, "[user.real_name] set [name]'s wage at [rate] silver a day.")
 	to_chat(user, SPAN_NOTICE("[name]'s wage is now [rate] silver a day."))
+
+/// Checks the exact wage recipient still belongs to the same faction and account.
+/obj/structure/closet/crate/faction_strongbox/proc/treasury_wage_member_current(mob/living/human/member, account)
+	return !QDELETED(member) && member.stat != DEAD && member.civilization == faction && faction_roster_account(member) == account
 
 /// Pays user the wages the faction owes them from the strongbox.
 /obj/structure/closet/crate/faction_strongbox/proc/collect_wages(mob/living/human/user)

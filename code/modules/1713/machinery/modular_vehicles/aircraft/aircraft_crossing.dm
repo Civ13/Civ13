@@ -76,7 +76,7 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	return E.fuelefficiency * 2 * flight_fuel_node_scale(pilot) * load_scale()
+	return flight_fuel_efficiency(E) * 2 * flight_fuel_node_scale(pilot) * load_scale()
 
 // The fuel a crossing of this many tiles of the layout burns.
 /// Returns the fuel needed to cross the given number of tiles for pilot.
@@ -410,6 +410,9 @@ var/global/list/air_crossing_planes = list()
 	A.air_crossing = flight
 	A.air_crossing_hold = world.time + AIR_CROSSING_HOLD
 	A.set_flight_state(plane["state"])
+	// An experimental plane keeps counting its use here (demonstrations.dm).
+	if (A.experimental_node)
+		A.experimental_use_watch()
 	if (flight)
 		air_crossing_planes |= A
 	return A

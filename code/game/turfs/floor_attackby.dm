@@ -693,7 +693,7 @@
 			src.mining_in_progress = TRUE
 			user.visible_message(SPAN_NOTICE("[user] starts to break the rocky floor with \the [C.name]."), SPAN_NOTICE("You start to break the rocky floor with \the [C.name]."))
 			playsound(src,'sound/effects/pickaxe.ogg',100,1)
-			var/timera = work_delay(H, 320, WORK_MINE, C)
+			var/timera = resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)
 			if (do_after(user, timera))
 				mining_proc(H)
 				src.mining_in_progress = FALSE // Reset the variable to FALSE after finishing the breaking process.
@@ -832,6 +832,7 @@
 			actor.visible_message("<span class = 'notice'>[actor] starts to break the rock with \the [tool.name].</span>", "<span class = 'notice'>You start to break the rock with \the [tool.name].</span>")
 			playsound(wall, 'sound/effects/pickaxe.ogg', 100, 1)
 			var/duration = actor.hair_dusty_work_delay(work_delay(actor, 120, WORK_MINE, tool))
+			duration = resource_power_delay(actor, duration, 6)
 			work_animation = actor.prepare_resource_work_animation(tool, wall, duration)
 			var/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)
 			if (work_animation)

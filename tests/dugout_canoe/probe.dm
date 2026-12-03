@@ -42,6 +42,7 @@ var/canoe_runtime_error = FALSE
 		GLOB.event_listen_count = list()
 		movementMachine = new
 		new /obj/map_metadata/canoe_probe
+		canoe_check(!world.port, "fixture has no listening port")
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		for (var/turf/T in block(locate(10, 1, 1), locate(12, 30, 1)))
@@ -58,7 +59,10 @@ var/canoe_runtime_error = FALSE
 		canoe_ocean_checks()
 		canoe_outrigger_checks()
 		canoe_hauling_checks()
+		canoe_cargo_load_overlap(/obj/structure/vehicle/raft/dugout, /obj/structure/vehicle/boat)
+		canoe_cargo_load_overlap(/obj/structure/vehicle/boat, /obj/structure/vehicle/raft/dugout)
 		canoe_upkeep_checks()
+		canoe_last_seat_checks()
 	catch(var/exception/e)
 		canoe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = canoe_failures, "runtime_error" = canoe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -350,6 +354,34 @@ var/canoe_runtime_error = FALSE
 	canoe_check(ice_haul.Move(locate(11, 14, 1), EAST) && !ice_haul.on_rollers && (locate(/obj/item/boat_rollers) in ice), "she sheds the rollers only on reaching liquid water")
 	canoe_check(findtext(D.haul_text(), "light enough") && findtext(R.small_craft_text(), "light enough"), "a look says how she drags")
 
+// Two crews may begin lifting the same crate before either finishes.
+/proc/canoe_cargo_load_overlap(first_type, second_type)
+	var/obj/structure/vehicle/first = new first_type(locate(10, 29, 1))
+	var/obj/structure/vehicle/second = new second_type(locate(12, 29, 1))
+	var/mob/living/human/canoe_probe/first_loader = new(locate(10, 28, 1))
+	var/mob/living/human/canoe_probe/second_loader = new(locate(12, 28, 1))
+	var/obj/structure/closet/crate/cargo = new(locate(11, 29, 1))
+	var/list/finished = list(FALSE, FALSE)
+	spawn(0)
+		first.MouseDrop_T(cargo, first_loader)
+		finished[1] = TRUE
+	sleep(5)
+	spawn(0)
+		second.MouseDrop_T(cargo, second_loader)
+		finished[2] = TRUE
+	sleep(5)
+	var/both_working = !first_loader.may_do_after && !second_loader.may_do_after
+	for (var/i in 1 to 50)
+		if (finished[1] && finished[2])
+			break
+		sleep(1)
+	canoe_check(both_working && finished[1] && finished[2] && cargo.anchored && cargo.loc == first.loc && (cargo in first.ontop_o) && !(cargo in second.ontop_o), "overlapping loads keep the crate with the [first.name] that finished first")
+	qdel(first_loader)
+	qdel(second_loader)
+	qdel(cargo)
+	qdel(first)
+	qdel(second)
+
 // Upkeep from use (code/modules/naval/small_boat_upkeep.dm).
 /proc/canoe_upkeep_checks()
 	map.windspeedvar = 1
@@ -424,3 +456,34 @@ var/canoe_runtime_error = FALSE
 	C.drop_sail(locate(13, 9, 1))
 	canoe_check(!C.sail_torn, "striking the mast clears the tear")
 	map.windspeedvar = 1
+
+/proc/canoe_last_seat_checks()
+	var/obj/structure/vehicle/raft/dugout/C = new(locate(22, 4, 1))
+	var/mob/living/human/canoe_probe/pilot = new(C.loc)
+	pilot.driver = TRUE
+	pilot.driver_vehicle = C
+	C.driver = pilot
+	C.ontop += pilot
+	var/turf/first_shore = locate(22, 5, 1)
+	var/turf/second_shore = locate(22, 3, 1)
+	var/mob/living/human/canoe_probe/first = new(first_shore)
+	var/mob/living/human/canoe_probe/second = new(second_shore)
+	var/list/finished = list(FALSE, FALSE)
+	canoe_check(C.ontop.len == 1 && C.mobcapacity == 2, "dugout has one available passenger seat")
+	spawn(0)
+		C.MouseDrop_T(first, first)
+		finished[1] = TRUE
+	sleep(5)
+	var/first_waiting = !first.may_do_after && !(first in C.ontop)
+	spawn(0)
+		C.MouseDrop_T(second, second)
+		finished[2] = TRUE
+	sleep(5)
+	canoe_check(first_waiting && !second.may_do_after && !(second in C.ontop), "both normal boarding attempts began before the free seat was taken")
+	for (var/i in 1 to 100)
+		if (finished[1] && finished[2])
+			break
+		sleep(1)
+	canoe_check(finished[1] && finished[2], "both boarding actions finish")
+	canoe_check(first.loc == C.loc && (first in C.ontop), "first passenger boards the last seat normally")
+	canoe_check(C.ontop.len == C.mobcapacity && second.loc == second_shore && !(second in C.ontop), "the last seat cannot take a second passenger")

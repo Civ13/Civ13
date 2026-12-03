@@ -83,6 +83,20 @@ class KilnSourceTests(unittest.TestCase):
         self.oven = OVEN.read_text(encoding='utf-8')
         self.heat = HEAT.read_text(encoding='utf-8')
 
+    def test_kiln_refund_records_the_paid_quantity_and_stack_type(self):
+        stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
+        built = stack.split('/obj/item/stack/proc/produce_recipe', 1)[1]
+        self.assertLess(built.index('var/kiln_stone_before'), built.index('if (use(required,'))
+        self.assertIn('K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)', built)
+        self.assertIn('K.stone_build_type = kiln_stone_type', built)
+        upgrade = adapter.extract(self.source, '/obj/structure/oven/fireplace/proc/upgrade_to_stone_kiln')
+        self.assertLess(upgrade.index('S.use(10)'), upgrade.index('K.stone_build_units = 10'))
+        self.assertIn('K.stone_build_type = stone_type', upgrade)
+        refund = adapter.extract(REFINING.read_text(encoding='utf-8'),
+                                 '/obj/structure/furnace/kiln/stone/refund_furnace_dismantle')
+        self.assertLess(refund.index('stone_build_units = 0'), refund.index('spawn_stack(path, site, units)'))
+        self.assertIn('var/path = stone_build_type', refund)
+
     def test_hammer_preserves_pots_installed_before_or_during_dismantling(self):
         refining = REFINING.read_text(encoding='utf-8')
         empty = adapter.extract(refining, '/obj/structure/furnace/verb/empty')
@@ -108,6 +122,7 @@ class KilnSourceTests(unittest.TestCase):
                 waits = []
                 deleted = []
                 emptied = []
+                refunds = []
 
                 def do_after(*_):
                     waits.append(True)
@@ -138,6 +153,7 @@ class KilnSourceTests(unittest.TestCase):
                     'QDELETED': lambda src: src in deleted,
                     'can_dismantle_with_hammer': guard,
                     'empty': lambda: emptied.append(True),
+                    'refund_furnace_dismantle': lambda: refunds.append(True),
                     'qdel': qdel,
                 })
                 kiln = object()
@@ -145,6 +161,7 @@ class KilnSourceTests(unittest.TestCase):
                 self.assertEqual(contents, [pot] if installed or during_wait else [])
                 self.assertEqual(deleted, [kiln] if should_delete else [])
                 self.assertEqual(bool(emptied), should_delete)
+                self.assertEqual(refunds, [True] if should_delete else [])
                 self.assertEqual(len(waits), wait_count)
 
     def test_upgrade_ownership_and_causal_guard_controls(self):

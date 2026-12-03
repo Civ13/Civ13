@@ -4,6 +4,8 @@ These rules apply to every task. Step-by-step procedures live in the skills
 listed below; subsystem notes live in the scoped guides at the end. Read a
 skill or guide when its trigger matches, not for every task.
 
+For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.md).
+
 ## Every task
 
 - Start with one sentence naming the task's scope, deliverable and stopping
@@ -68,6 +70,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 
 | Skill | Use when |
 | --- | --- |
+| [`civ13-windows-client-setup`](.agents/skills/civ13-windows-client-setup/SKILL.md) | Installing Windows client prerequisites on disposable GitHub-hosted runners |
 | `civ13-pr-preflight` | Before the first push of any source or config change, and whenever CI goes red |
 | `civ13-pr-completion` | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
 | `civ13-merge-and-changelog` | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |

@@ -83,6 +83,14 @@
 		return 2
 	return 0
 
+// Empty only the excess at four times the usual pace. If this tick crosses
+// the full mark, spend whatever fraction remains at the ordinary rate.
+/mob/living/human/proc/stomach_digest_drop(current, full, rate)
+	if (current <= full)
+		return rate
+	var/excess_drop = min(current - full, rate * STOMACH_STUFFED_DIGEST_MULT)
+	return rate + excess_drop * (1 - 1 / STOMACH_STUFFED_DIGEST_MULT)
+
 /mob/living/human/proc/survival_work_food_m(workload)
 	if (workload >= 3)
 		return 1.75 // heavy: mining, digging, felling, sawing, smithing
@@ -290,20 +298,17 @@
 			nutrition -= 0
 			water -= 0
 
-		// Asleep or unconscious, in a bed or not: a full stomach lasts about 35 hours.
-		// This used to be the full awake rate unless buckled to a bed, ten times the
-		// idle awake rate, so a sleeping body went hungry faster than a resting one.
-		// Calories are not burned asleep; the stomach empties four times more slowly.
+		// Asleep or unconscious, use the slower stomach rate without burning calories.
 		else if (stat == UNCONSCIOUS)
-			nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m
+			nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m)
 			water -= ((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)
 
 		// Workload and climate set the calorie burn (survival_work_food_m), idle is a tenth.
-		// The stomach empties at a steady pace whatever the work (code/modules/diet/calories.dm).
+		// The stomach empties independently of workload (code/modules/diet/calories.dm).
 		else if (stat == CONSCIOUS)
 			var/workload = survival_current_workload()
 			burn_food((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(workload) * survival_climate_food_m())
-			nutrition -= STOMACH_DIGEST_RATE * food_m
+			nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * food_m)
 			water -= ((0.27) * HUNGER_THIRST_MULTIPLIER * water_m * activity_m * survival_work_water_m(workload) * survival_climate_water_m())
 		handle_playstyle_traits()
 	#undef HUNGER_THIRST_MULTIPLIER
@@ -354,10 +359,14 @@
 	..()
 
 	// recover stamina, except while a training session is spending it (Val, 2026-11-22)
+	var/stamina_before = stats["stamina"][1]
 	if (!training_in_progress())
 		diet_recover_stamina()
 		wanderer_recover_stamina()
 		home_recover_stamina()
+		settle_stamina_recovery(stamina_before, TRUE)
+	else if (stamina_conserve_ticks)
+		settle_stamina_recovery(stamina_before, FALSE)
 
 	// recover juice (mana) - ~0.5 per second at standard 2ds Life() ticks
 	if (juice < max_juice)
@@ -916,8 +925,11 @@
 			jitteriness = max(0, jitteriness - 3)
 			halloss = max(0, halloss - 1)
 
-		//Other
+		var/was_stunned = stunned
+		var/was_weakened = weakened
 		handle_statuses()
+		if ((was_stunned && !stunned) || (was_weakened && !weakened))
+			update_icons()
 
 		if (drowsyness)
 			drowsyness--
@@ -943,6 +955,11 @@
 				set_light(0)
 				to_chat(src, "<span class='notice'>The glowing phosphor dye has finally faded.</span>")
 	return TRUE
+
+/mob/living/human/handle_status_effects()
+	// Living humans already tick these timers in handle_regular_status_updates().
+	if (stat == DEAD)
+		return ..()
 
 /mob/living/human/handle_regular_hud_updates()
 	for (var/obj/screen/H in HUDprocess)

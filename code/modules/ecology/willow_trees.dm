@@ -127,7 +127,7 @@
 		to_chat(user, SPAN_WARNING("You cannot strip bark during persistence operations."))
 		return TRUE
 	bark_strips--
-	new /obj/item/weapon/reagent_containers/food/snacks/willow_bark(get_turf(user))
+	spawn_stack(/obj/item/stack/willow_bark, get_turf(user), 1)
 	to_chat(user, SPAN_NOTICE("You peel off a strip of willow bark."))
 	schedule_bark_regrowth()
 	return TRUE
@@ -180,6 +180,99 @@
 	reagents.trans_to_obj(vessel, reagents.total_volume)
 	to_chat(user, SPAN_NOTICE("You steep the willow bark in \the [vessel]. The water turns into a bitter, pale brown tea."))
 	qdel(src)
+	return TRUE
+
+// A bundle counts full strips, not reagent volume. Keep the old snack type
+// for individual doses so chewing and partially eaten saves work as before.
+/obj/item/stack/willow_bark
+	name = "willow bark"
+	singular_name = "willow bark strip"
+	desc = "Inner willow bark. Use the bundle in hand to take out a strip to chew, or use it on an open container of water to steep one strip."
+	icon = 'icons/obj/bark.dmi'
+	icon_state = "bark"
+	color = "#C8B48A"
+	w_class = ITEM_SIZE_TINY
+	flammable = TRUE
+	value = 2
+	max_amount = 10
+	can_stack = TRUE
+
+/obj/item/stack/willow_bark/attack_self(mob/user)
+	if (!user || loc != user || user.get_active_hand() != src || !can_use(1) || !persistence_movement_allowed(src, user))
+		return
+	if (amount > 1 && user.get_inactive_hand())
+		to_chat(user, SPAN_WARNING("Free a hand to take a strip of willow bark."))
+		return
+	if (amount == 1 && (nodrop || nodrop_special_check() || !user.canUnEquip(src)))
+		return
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/strip = new(get_turf(user))
+	strip.radiation = radiation
+	strip.germ_level = germ_level
+	if (amount == 1)
+		use(1)
+		user.put_in_hands(strip)
+	else if (user.put_in_inactive_hand(strip))
+		use(1)
+		update_icon()
+	else
+		qdel(strip)
+
+/obj/item/stack/willow_bark/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
+	if (!isobj(A) || !A.reagents || istype(A, /obj/item/weapon/reagent_containers/food/snacks))
+		return ..()
+	var/obj/vessel = A
+	if (!vessel.is_open_container() || !vessel.reagents.has_reagent("water"))
+		return ..()
+	if (!user || loc != user || user.get_active_hand() != src || !can_use(1) || !persistence_movement_allowed(src, vessel))
+		return TRUE
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/strip = new(null)
+	if (strip.steep(vessel, user))
+		use(1)
+		if (!QDELETED(src))
+			update_icon()
+	else
+		qdel(strip)
+	return TRUE
+
+// Saved single strips are not rewritten. A player can combine clean, whole
+// legacy strips with each other or a bundle; altered doses stay individual.
+/obj/item/weapon/reagent_containers/food/snacks/willow_bark/proc/willow_can_bundle()
+	return type == /obj/item/weapon/reagent_containers/food/snacks/willow_bark && !QDELETED(src) && !bitecount && !radiation && germ_level <= GERM_LEVEL_AMBIENT && !arcane_aspect && !length(blood_DNA) && reagents?.total_volume == 10 && reagents.get_reagent_amount("salicin") == 10
+
+/obj/item/weapon/reagent_containers/food/snacks/willow_bark/attackby(obj/item/W, mob/user)
+	var/obj/item/stack/willow_bark/bundle = W
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/strip = W
+	if ((!istype(bundle) && !istype(strip)) || !isturf(loc) || !user || user.get_active_hand() != W)
+		return ..()
+	if (user.a_intent == I_HARM || !user.Adjacent(src) || !willow_can_bundle() || !persistence_movement_allowed(src, user))
+		return ..()
+	if (istype(bundle))
+		if (bundle.amount < bundle.max_amount && persistence_movement_allowed(bundle, user))
+			bundle.amount++
+			bundle.update_icon()
+			qdel(src)
+		else
+			to_chat(user, SPAN_WARNING("You can't add another strip to this bundle."))
+		return TRUE
+	if (!strip.willow_can_bundle() || strip.nodrop || strip.nodrop_special_check() || !user.canUnEquip(strip) || !persistence_movement_allowed(strip, loc))
+		return TRUE
+	spawn_stack(/obj/item/stack/willow_bark, loc, 2)
+	qdel(strip)
+	qdel(src)
+	return TRUE
+
+/obj/item/stack/willow_bark/attackby(obj/item/W, mob/user)
+	var/obj/item/weapon/reagent_containers/food/snacks/willow_bark/strip = W
+	if (!istype(strip) || !isturf(loc) || !user || user.get_active_hand() != strip || user.a_intent == I_HARM || !user.Adjacent(src))
+		return ..()
+	if (!strip.willow_can_bundle() || strip.nodrop || strip.nodrop_special_check() || !user.canUnEquip(strip) || !persistence_movement_allowed(strip, loc) || !persistence_movement_allowed(src, loc))
+		return TRUE
+	if (amount >= max_amount)
+		to_chat(user, SPAN_WARNING("This willow bark bundle is full."))
+		return TRUE
+	amount++
+	update_icon()
+	qdel(strip)
 	return TRUE
 
 /////////////////////////////// Salicin ///////////////////////////////

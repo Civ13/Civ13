@@ -139,8 +139,9 @@ At startup in `PERSISTENCE` mode with book research on,
 `start_book_research_world()` sets the world to 5000 B.C. with no ages done
 and auto-research off. A restored save then replaces this with its own era,
 so only a fresh world starts in the Stone Age. A faction founder receives the
-Stone Age master book (every era-0 chapter, `stone_age_node_ids()`) and a
-pencil; the chapters still have to be studied.
+blank book and a writing slate. Place the book on a research bench, choose
+a root subject such as Basic Toolmaking, and work with the slate. Study the
+finished chapter to learn it. Existing books keep their chapters.
 
 The launch wipe is an operator step, not code: turn on `recipe_books` and
 `book_research` for the Persistence maps, then use **Fresh world** for each
@@ -228,13 +229,18 @@ Tests: `check_read_aloud` in `tests/recipe_knowledge/game.dm`.
 
 The IC verb **Take an apprentice** offers an apprenticeship to a player next
 to the master; the apprentice must accept, and a master has at most three.
-The link is `scholar_master` on the apprentice's body (the master's
-`ckey:real_name`), saved with the body, validated on load and cleared on death
-or with **Leave apprenticeship**. At a research bench, a researcher whose
-master stands within 2 tiles gains twice the usual skill, and the
+The apprentice's body saves the master's account and character name in
+`scholar_master`. New apprenticeships also record the mentor's life ID. The
+link is validated on load and cleared on death or with **Leave apprenticeship**.
+At a research bench, a researcher whose master stands within 2 tiles gains twice the usual skill, and the
 researcher's own apprentices within 2 tiles gain half the usual research skill
-by watching (`apprentice_research_gain`). The link does not travel between
-regions.
+by watching (`apprentice_research_gain`). A completed crossing ends the local
+apprenticeship. On a canceled crossing, the source region restores the link
+when it recorded the mentor's life ID at departure, including after a rename.
+For an older name-only link, the source can record the ID if it can identify
+the mentor locally. If the mentor is absent or the name is ambiguous, the
+pupil returns without the link. Transfers recorded before this feature keep
+their original return behavior.
 
 ### Titles (profession 7)
 

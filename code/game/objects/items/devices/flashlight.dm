@@ -141,7 +141,14 @@
 // A restored flare keeps its saved fuel.
 /obj/item/flashlight/flare/on_runtime_spawn()
 	..()
-	fuel = rand(290, 450) // Sorry for changing this so much but I keep under-estimating how long X number of ticks last in seconds.
+	fuel = rand(290, 450) // seconds of light
+
+/obj/item/flashlight/flare/after_load()
+	..()
+	if (on)
+		processing_objects |= src
+	else
+		processing_objects -= src
 
 /obj/item/flashlight/flare/update_icon()
 	overlays?.Cut()
@@ -173,9 +180,12 @@
 	return process_interval(2)
 
 /obj/item/flashlight/flare/process_interval(configured_seconds = 2)
-	fuel = max(fuel - configured_seconds / 2, FALSE)
+	var/previous_fuel = fuel
+	fuel = max(fuel - configured_seconds, 0)
 	if(fuel <= 0 || !on)
 		burn_out()
+	else if (previous_fuel > 50 && fuel <= 50)
+		visible_message("<span class='warning'>\The [src] is about to run out!</span>")
 
 /obj/item/flashlight/flare/pickup()
 	pixel_x = 0
@@ -201,7 +211,7 @@
 	on = TRUE
 	force = 7
 	damtype = "fire"
-	processing_objects += src
+	processing_objects |= src
 	update_icon()
 	return TRUE
 
@@ -234,10 +244,9 @@
 			H.throw_mode_on()
 
 /obj/item/flashlight/flare/throw_impact(atom/hit_atom)
-	if (on)
-		if (ishuman(hit_atom))
-			var/mob/living/human/H = hit_atom
-			H.IgniteMob()
+	if (is_open_flame() && ishuman(hit_atom))
+		var/mob/living/human/H = hit_atom
+		H.IgniteMob()
 	..()
 
 /obj/item/flashlight/flare/on/New()

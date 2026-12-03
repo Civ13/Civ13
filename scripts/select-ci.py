@@ -22,6 +22,7 @@ SOURCE_PREPARATION_ONLY_TESTS = frozenset({
     'tests/world_save/character_return/prepare.py',
     'tests/world_save/character_return/test_prepare.py',
     'tests/tree_refresh_native/d3dx_data.py',
+    'tests/tree_refresh_native/client_prerequisites.py',
     'tests/tree_refresh_native/d3dx-signature.ps1',
     'tests/tree_refresh_native/test_d3dx_data.py',
 })
@@ -105,6 +106,8 @@ AMERICAS_MAPS_OFFLINE_TESTS = frozenset({'tests/americas_maps/test_americas_maps
                                          'tests/americas_maps/build.py',
                                          'tests/americas_maps/continents.py'})
 EDGE_CROSSINGS_OFFLINE_TESTS = frozenset({'tests/edge_crossings/test_edge_crossings.py'})
+# Isolated DreamDaemon fixture run manually via tests/ecology_spawning/run_linux.py.
+EDGE_CROSSINGS_MANUAL_NATIVE = frozenset({'tests/edge_crossings/handcart_replay_probe.dm'})
 OCEAN_MAPS_OFFLINE_TESTS = frozenset({'tests/ocean_maps/test_ocean_maps.py'})
 EARTH_MAPS_OFFLINE_TESTS = frozenset({'tests/earth_maps/test_earth_maps.py', 'tests/earth_maps/generate.py',
                                       'tests/earth_maps/world_overview.py', 'tests/earth_maps/lands.py',
@@ -138,7 +141,7 @@ FIREMAN_CARRY_OFFLINE_TESTS = frozenset({'tests/fireman_carry/test_source.py', '
 
 # Offline source contract plus the opt-in native probe (run by hand, not CI).
 # These DM files only define optional procedures; no hosted native runner is admitted.
-DIVINE_APPROVAL_OFFLINE_TESTS = frozenset({'tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/probe.dm', 'tests/divine_approval/journal_probe.dm', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/ritual_probe.dm', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/faith_houses_probe.dm', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/holy_sites_probe.dm', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/faith_sanctity_probe.dm', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/god_might_probe.dm', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/faith_temples_probe.dm', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/faith_altars_probe.dm', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/faith_gods_probe.dm', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'})
+DIVINE_APPROVAL_OFFLINE_TESTS = frozenset({'tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/probe.dm', 'tests/divine_approval/journal_probe.dm', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/ritual_probe.dm', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/god_ledger_probe.dm', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/repo_theft_probe.dm', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/faith_houses_probe.dm', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/holy_sites_probe.dm', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/faith_sanctity_probe.dm', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/god_might_probe.dm', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/faith_temples_probe.dm', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/faith_altars_probe.dm', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/faith_gods_probe.dm', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'})
 
 # Exact stdlib-only mood projections, registered in the bounded offline baseline.
 MOOD_SLEEP_OFFLINE_TESTS = frozenset({'tests/mood_sleep/test_mood_sleep.py'})
@@ -472,7 +475,7 @@ def introduced_tests(base, head, event):
             continue
         if path.startswith('tests/americas_maps/') and PurePosixPath(path).suffix.lower() in {'.py', '.ps1', '.dm', '.sh'}:
             raise RuntimeError('Unregistered americas-maps executable test requires explicit CI review')
-        if path in EDGE_CROSSINGS_OFFLINE_TESTS:
+        if path in EDGE_CROSSINGS_OFFLINE_TESTS or path in EDGE_CROSSINGS_MANUAL_NATIVE:
             continue
         if path.startswith('tests/edge_crossings/') and PurePosixPath(path).suffix.lower() in {'.py', '.ps1', '.dm', '.sh'}:
             raise RuntimeError('Unregistered edge-crossings executable test requires explicit CI review')

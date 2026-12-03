@@ -195,11 +195,22 @@
 			update_icon()
 		return
 	var/loaded = 0
-	if (istype(I, /obj/item/weapon/storage))
-		for (var/obj/item/C in I)
-			if (feed_kind(C) && hopper_count() < capacity)
-				var/obj/item/weapon/storage/bag = I
-				bag.remove_from_storage(C, src)
+	var/obj/item/weapon/storage/bag = I
+	if (istype(bag))
+		for (var/obj/item/C in bag)
+			var/room = capacity - hopper_count()
+			if (room <= 0)
+				break
+			if (!feed_kind(C))
+				continue
+			var/obj/item/stack/S = C
+			if (istype(S) && S.amount > room)
+				// Debit the part that fits while the rest is still in the bag.
+				if (S.extraction_surface_source || !persistence_movement_allowed(S, src))
+					continue
+				loaded += load_item(S, H)
+				S.update_slot_count()
+			else if (bag.remove_from_storage(C, src) && C.loc == src)
 				loaded += load_item(C, H)
 	else if (feed_kind(I))
 		loaded = load_item(I, H)
@@ -231,6 +242,10 @@
 	for (var/kind in hopper)
 		return_feed(kind, hopper[kind], T)
 	hopper.Cut()
+	// Older hoppers may contain loose stacks left behind by partial bag loads.
+	for (var/obj/item/stack/S in contents)
+		if (feed_kind(S))
+			S.forceMove(T)
 
 // TRUE while the machine still has work: then it stays on the object loop.
 /// Performs one work step of the hopper. Returns TRUE while there is more work to do.
@@ -361,11 +376,14 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/sash_saw/make_product(kind, turf/T)
 	var/obj/item/stack/material/woodplank/P = new(T, 2, FALSE)
-	for (var/obj/item/stack/material/woodplank/existing in T)
-		if (existing != P && existing.type == P.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
-			P.merge(existing)
-			break
-	new /obj/item/stack/bark(T, 1)
+	// The conveyor handoff only moves objects created in this step.
+	var/pile_products = !outgoing_belt()
+	if (pile_products)
+		for (var/obj/item/stack/material/woodplank/existing in T)
+			if (existing != P && existing.type == P.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
+				P.merge(existing)
+				break
+	new /obj/item/stack/bark(T, 1, pile_products)
 	playsound(T, 'sound/effects/woodfile.ogg', 60, TRUE)
 
 /obj/structure/workshop_machine/hopper/sash_saw/return_feed(kind, count, turf/T)
@@ -399,10 +417,11 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/fulling_stocks/make_product(kind, turf/T)
 	var/obj/item/stack/material/woolcloth/C = new(T, 1, FALSE)
-	for (var/obj/item/stack/material/woolcloth/existing in T)
-		if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
-			C.merge(existing)
-			break
+	if (!outgoing_belt())
+		for (var/obj/item/stack/material/woolcloth/existing in T)
+			if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color && !existing.customname)
+				C.merge(existing)
+				break
 	playsound(T, 'sound/effects/woodfile.ogg', 40, TRUE)
 
 /obj/structure/workshop_machine/hopper/fulling_stocks/return_feed(kind, count, turf/T)
@@ -443,10 +462,11 @@ var/global/list/millstone_grains = millstone_grains_table()
 
 /obj/structure/workshop_machine/hopper/bark_stamps/make_product(kind, turf/T)
 	var/obj/item/stack/bark/crushed/C = new(T, 2, FALSE)
-	for (var/obj/item/stack/bark/crushed/existing in T)
-		if (existing != C && existing.amount < existing.max_amount)
-			C.merge(existing)
-			break
+	if (!outgoing_belt())
+		for (var/obj/item/stack/bark/crushed/existing in T)
+			if (existing != C && existing.amount < existing.max_amount)
+				C.merge(existing)
+				break
 	playsound(T, 'sound/effects/woodfile.ogg', 40, TRUE)
 
 /obj/structure/workshop_machine/hopper/bark_stamps/return_feed(kind, count, turf/T)
@@ -503,6 +523,8 @@ var/global/list/millstone_grains = millstone_grains_table()
 		return
 	var/path = pair[2]
 	var/obj/item/stack/C = new path(T, pair.len >= 3 ? pair[3] : 1, FALSE)
+	if (outgoing_belt())
+		return
 	for (var/obj/item/stack/existing in T)
 		if (existing != C && existing.type == C.type && existing.amount < existing.max_amount && !existing.color)
 			C.merge(existing)

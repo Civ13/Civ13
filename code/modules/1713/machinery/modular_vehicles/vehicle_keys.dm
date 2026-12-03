@@ -124,25 +124,26 @@ var/global/datum/vehicle_key_service/vehicle_key_service = new
 		return TRUE
 	proc/wait_for_key_service(mob/living/human/H, duration)
 		return do_after(H, trade_time(H, duration, "mechanic"), src)
-	proc/service_vehicle_key(mob/living/human/H, obj/structure/vehicleparts/axis/A, rekey = FALSE)
+	proc/service_vehicle_key(mob/living/human/H, obj/structure/vehicleparts/axis/A, rekey = FALSE, datum/vehicle_bay_use/use)
 		if (busy || !key_service_vehicle(A)) return null
 		var/list/payment = key_service_inputs(H, rekey)
 		if (!payment || (!rekey && !A.key_access(H)) || (rekey && A.key_generation >= 1000000)) return null
 		var/duration = rekey ? key_rekey_time : key_copy_time
 		if (!isnum(duration) || round(duration) != duration || duration < 1 || duration > 36000) return null
+		var/generation = A.key_generation
+		var/keyed_id = A.keyed_vehicle_id
+		var/turf/start = get_turf(A)
 		var/answer = WWinput(H, "Pay [payment["steel_cost"]] steel and [payment["copper_cost"]] copper for [duration / 10] seconds of powered service? Rekeying invalidates every old copy.", "Vehicle locksmith", "Cancel", list("Confirm", "Cancel"))
-		if (answer != "Confirm" || busy || !key_service_vehicle(A) || !same_key_service_inputs(H, rekey, payment) || (!rekey && !A.key_access(H))) return null
+		if (answer != "Confirm" || (use && !use.current()) || busy || !key_service_vehicle(A) || get_turf(A) != start || A.keyed_vehicle_id != keyed_id || A.key_generation != generation || !same_key_service_inputs(H, rekey, payment) || (!rekey && !A.key_access(H))) return null
 		busy = TRUE
 		powerneeded = 20
 		A.key_service_busy = TRUE
-		var/generation = A.key_generation
-		var/turf/start = get_turf(A)
 		visible_message("[H] begins [rekey ? "rekeying" : "copying a key for"] the secured vehicle. Rekeying will invalidate previous keys.")
 		var/completed = draw_cable_power() && wait_for_key_service(H, duration)
 		// Release the reservation for the bounded state preflight; no yield follows.
 		if (A) A.key_service_busy = FALSE
 		var/obj/item/vehicle_key/result
-		if (completed && A && !QDELETED(src) && get_turf(A) == start && A.key_generation == generation && key_service_vehicle(A) && draw_cable_power() && same_key_service_inputs(H, rekey, payment) && (rekey || A.key_access(H)))
+		if (completed && A && !QDELETED(src) && (!use || use.current()) && get_turf(A) == start && A.keyed_vehicle_id == keyed_id && A.key_generation == generation && key_service_vehicle(A) && draw_cable_power() && same_key_service_inputs(H, rekey, payment) && (rekey || A.key_access(H)))
 			var/list/P = vehicle_key_service.store.load_profile(A.keyed_vehicle_id)
 			if (!islist(P) || !islist(P["key_history"]) || P["key_history"].len >= 128)
 				finish_work()

@@ -13,9 +13,13 @@
 /obj/item/animal_tack/saddle
 	name = "leather saddle"
 	desc = "A leather horse saddle. Halves the time to mount and voluntarily dismount. Fit it by using it on an unoccupied horse."
-	icon = 'icons/obj/clothing/belts.dmi'
-	icon_state = "belt_satchel"
-	item_state = "belt_holster"
+	icon = 'icons/obj/saddle.dmi'
+	icon_state = "saddle"
+	item_state = "saddle"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_saddle.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_saddle.dmi',
+		)
 
 /obj/item/animal_tack/saddle/fits_animal(mob/living/simple_animal/animal)
 	return istype(animal, /mob/living/simple_animal/horse)
@@ -102,18 +106,19 @@
 	if (!src.can_handle_animal_tack(user))
 		return
 	var/list/choices = list()
+	var/list/rows = list()
 	for (var/obj/item/animal_tack/T in src.contents)
 		if (!QDELETED(T) && T.loc == src)
 			choices += T
-	if (!choices.len)
+			rows += list(picker_option("[rows.len + 1]. [T.name]", null, T, value = T))
+	if (!rows.len)
 		to_chat(user, "There is no tack to remove.")
 		return
-	choices += "Cancel"
 	var/client/controller = user.client
 	if (!controller || controller.mob != user)
 		return
 	var/tack_epoch = persistence_admission_identity
-	var/obj/item/animal_tack/chosen = WWinput(user, "Which tack do you want to remove?", "Animal tack", "Cancel", choices)
+	var/obj/item/animal_tack/chosen = pick_option(user, "Which tack do you want to remove?", "Animal tack", rows)
 	if (!controller || QDELETED(user) || user.client != controller || controller.mob != user || tack_epoch != persistence_admission_identity || !(chosen in choices))
 		return
 	src.remove_animal_tack(chosen, user)

@@ -190,16 +190,18 @@ class ShipEdgeCrossingTests(unittest.TestCase):
     def test_crew_leave_as_one_party(self):
         ship = read('code/modules/naval/ship_crossing.dm')
         away = dm_body(ship, '/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)')
-        self.assertIn('gate.depart_party(aboard)', away)
+        self.assertIn('gate.depart_party(crew)', away)
         self.assertNotIn('gate.depart(H)', away)
         # Her record rides with the first of them; the edge with her record.
-        self.assertIn('extra["ship"] = record', away)
+        self.assertIn('var/list/lead = pending[ready[1]]', ship)
+        self.assertIn('lead["ship"] = record', ship)
+        self.assertIn('if (H == crew[1] && islist(sea_edge))', away)
         self.assertIn('extra["sea_edge"] = sea_edge', away)
         travel = read('code/modules/persistence/region_travel.dm')
         party = dm_body(travel, '/obj/structure/region_gate/proc/depart_party(list/members)')
         # One escrow for everyone, never one per traveller.
         self.assertEqual(party.count('transfer_bridge.begin_escrow('), 1)
-        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow())', party)
+        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)', party)
         self.assertIn('/obj/structure/region_gate/proc/departure_fast_escrow()\n\treturn TRUE', travel)
         self.assertNotIn('/obj/structure/region_gate/sea_crossing/departure_fast_escrow()', ship)
         self.assertIn('REGION_TRAVEL_PARTY_MAX', party)

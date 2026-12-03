@@ -26,7 +26,7 @@ class FirstChoices(unittest.TestCase):
         self.assertIn('client.first_choices_login(src)', login)
         self.assertNotIn('client.tutorial_login(src)', login)
         body = CHOICES[CHOICES.index('/client/proc/first_choices_login'):CHOICES.index('/client/proc/ask_first_choices')]
-        self.assertLess(body.index('ask_first_choices()'), body.index('tutorial_login(mob)'))
+        self.assertLess(body.index('ask_first_choices(H, owner)'), body.index('tutorial_login(mob)'))
         self.assertIn('set waitfor = FALSE', body)
 
     def test_asked_once_per_account_and_never_in_practice(self):
@@ -34,12 +34,30 @@ class FirstChoices(unittest.TestCase):
         self.assertIn('"hover_text_bottom"', SAVING)
         self.assertIn('!prefs.first_choices_done', CHOICES)
         self.assertIn('/mob/living/human/practice', CHOICES)
-        self.assertIn('prefs.first_choices_done = TRUE', CHOICES)
+        self.assertIn('owner.first_choices_done = TRUE', CHOICES)
 
-    def test_every_question_can_be_cancelled(self):
+    def test_every_question_uses_the_shared_cancellable_picker(self):
+        picker = CHOICES[CHOICES.index('/proc/pick_preference_choice('):CHOICES.index('// Asks the three questions')]
+        self.assertIn('var/marked = first_choice_current(choices, current)', picker)
+        self.assertIn('return pick_option(user, message, title, rows, marked)', picker)
         ask = CHOICES[CHOICES.index('/client/proc/ask_first_choices'):]
-        self.assertEqual(ask.count('player_input('), 3)
-        self.assertEqual(ask.count(', TRUE)\n'), 3)
+        self.assertEqual(ask.count('pick_preference_choice('), 3)
+        for option in ('movement', 'hover', 'hud'):
+            self.assertIn(f'if ((pick in first_choice_{option})', ask)
+        self.assertNotIn('player_input(', ask)
+
+    def test_each_answer_rechecks_session_and_current_setting(self):
+        ask = CHOICES[CHOICES.index('/client/proc/ask_first_choices'):]
+        for prompt, setter, setting in (
+            ('"Movement"', 'set_tap_step(', 'movement == (owner.tap_step ? TRUE : FALSE)'),
+            ('"Hover text"', 'set_hover_text_mode(', 'hover == hover_text_mode()'),
+            ('"HUD style"', 'set_ui_style(', 'style == owner.UI_style'),
+        ):
+            after = ask[ask.index(prompt):ask.index(setter)]
+            self.assertIn('mob != H || H?.client != src || prefs != owner', after)
+            self.assertIn(setting, after)
+        login = CHOICES[CHOICES.index('/client/proc/first_choices_login'):CHOICES.index('/client/proc/ask_first_choices')]
+        self.assertIn('if (completed && prefs == owner && mob == H && H?.client == src)', login)
 
     def test_bottom_hover_text_is_a_saved_option(self):
         self.assertEqual(read('civ13.dme').count('hud\\hover_name_bottom.dm"'), 1)

@@ -187,7 +187,7 @@
 	if(istype(A, /obj/structure/closet))
 		var/obj/structure/closet/C = A
 		if(C.breakout) return null
-	var/list/ignored = list("train_transfer_id", "train_transfer_journey", "train_transfer_digest", "loc", "locs", "pixloc", "contents", "x", "y", "z")
+	var/list/ignored = list("train_transfer_id", "train_transfer_journey", "train_transfer_digest", "train_edge_source_id", "loc", "locs", "pixloc", "contents", "x", "y", "z")
 	for(var/key in A.get_saved_vars())
 		if(!(key in fields) && !(key in ignored) && !train_transfer_structure_baseline(A, key)) return null
 	var/list/state = list()
@@ -260,6 +260,7 @@
 	for(var/i = 1, i <= cars.len, i++)
 		car = cars[i]
 		var/list/S = list("id" = "[id]:s[i]", "type" = "[car.type]", "dir" = car.dir, "health" = max(1, round(car.health, 1)), "on" = !!car.on, "fuel" = 0, "car_kind" = "", "car_id" = "", "seg_index" = 0, "open_doors" = 0, "state" = train_transfer_car_state(car))
+		if(islist(riders)) S["id"] = car.ensure_train_edge_source_id()
 		if(!S["state"]) return list("error" = "[car.name] is in a state that cannot travel yet.")
 		var/list/tiles = list(null, car.loc, null)
 		if(istype(car, /obj/structure/trains/locomotive))
@@ -313,6 +314,9 @@
 						if(!istype(inside, /obj/item) || entries.len >= TRAIN_TRANSFER_CRATE_ITEMS) return list("error" = "A crate contains an unsupported load.")
 						var/list/entry = party_freight_encode_item(inside)
 						if(!entry) return list("error" = "A crate item cannot be preserved.")
+						if(islist(riders))
+							var/obj/item/I = inside
+							entry["edge_source_id"] = I.ensure_train_edge_source_id()
 						entries += list(entry)
 					E["kind"] = "crate"
 					var/list/state = train_transfer_structure_state(C)
@@ -325,6 +329,9 @@
 					E["payload"] = list("type" = "[A.type]", "state" = state)
 				else
 					return list("error" = "[A.name] cannot travel in a physical train yet.")
+				if(islist(riders))
+					var/obj/O = A
+					E["id"] = O.ensure_train_edge_source_id()
 				claimed[A] = TRUE
 				loads += A
 				entities += list(E)
@@ -405,8 +412,13 @@
 			if("crate")
 				var/list/P = E["payload"]
 				if(!islist(P) || !istext(P["type"]) || P["type"] != "/obj/structure/closet/crate" || !islist(P["items"]) || length(P["items"]) > TRAIN_TRANSFER_CRATE_ITEMS || !train_transfer_structure_state_valid(/obj/structure/closet/crate, P["state"])) return null
+				var/list/item_ids = list()
 				for(var/list/entry in P["items"])
 					if(!party_freight_entry_valid(entry)) return null
+					var/source_id = entry["edge_source_id"]
+					if(!isnull(source_id))
+						if(!train_edge_source_id_valid(source_id) || item_ids[source_id]) return null
+						item_ids[source_id] = TRUE
 			if("fitting")
 				var/list/P = E["payload"]
 				if(!islist(P) || !train_transfer_fitting_path(P["type"]) || !train_transfer_structure_state_valid(train_transfer_fitting_path(P["type"]), P["state"])) return null

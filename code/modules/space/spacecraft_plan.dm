@@ -224,6 +224,7 @@
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn she can be built at her helm."
 	lines += R.chat_lines()
 	qdel(R)
+	lines += figure_lines()
 	return jointext(lines, "<br>")
 
 // ---- Design codes ----
@@ -333,7 +334,7 @@
 
 /// Shows H the sheet menu for plan D: draw, export or import.
 /obj/item/ship_draught/proc/spacecraft_sheet_menu(mob/living/human/H, datum/spacecraft_plan/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_spacecraft_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)

@@ -16,6 +16,66 @@
 /proc/recipe_held(mob/living/human/H, obj/item/I)
 	return I && !I.gcDestroyed && I.loc == H && (H.get_active_hand() == I || H.get_inactive_hand() == I)
 
+// The fallback, like the modern picker, must name each choice uniquely. Some
+// otherwise distinct nodes share a display name (e.g. the two Archery nodes).
+/// Returns human-readable display names keyed by the actual recipe node IDs.
+/proc/recipe_book_picker_labels(list/node_ids)
+	var/list/counts = list()
+	var/list/labels = list()
+	for (var/id in node_ids)
+		var/datum/research_node/N = get_research_node(id)
+		if (N)
+			counts[N.name] = (counts[N.name] || 0) + 1
+	for (var/id in node_ids)
+		var/datum/research_node/N = get_research_node(id)
+		if (N)
+			labels[id] = counts[N.name] > 1 ? "[N.name] ([id])" : N.name
+	return labels
+
+/// Returns picker rows for copying or teaching these known recipe nodes.
+/proc/recipe_book_picker_options(list/node_ids, detail)
+	var/list/by_name = list()
+	var/list/labels = recipe_book_picker_labels(node_ids)
+	for (var/id in labels)
+		by_name[labels[id]] = id
+	var/list/options = list()
+	by_name = sortAssoc(by_name)
+	for (var/label in by_name)
+		var/id = by_name[label]
+		var/datum/research_node/N = get_research_node(id)
+		options += list(picker_option(label, N.desc, /obj/item/weapon/book/node_book, list(N.category, detail), null, id))
+	return options
+
+/// Returns a compendium's chapter rows in studyable, locked, then known order.
+/proc/recipe_compendium_picker_options(mob/living/human/H, list/node_ids)
+	var/list/labels = recipe_book_picker_labels(clean_recipe_node_ids(node_ids))
+	var/list/studyable = list()
+	var/list/locked = list()
+	var/list/known = list()
+	for (var/id in labels)
+		var/label = labels[id]
+		if (H.knows_recipe_node(id))
+			known[label] = id
+		else if (H.can_learn_recipe_node(id))
+			studyable[label] = id
+		else
+			locked[label] = id
+	var/list/options = list()
+	var/list/groups = list(sortAssoc(studyable), sortAssoc(locked), sortAssoc(known))
+	var/list/status_labels = list("Study", "Not yet researched", "Known")
+	for (var/i in 1 to groups.len)
+		var/list/group = groups[i]
+		for (var/label in group)
+			var/id = group[label]
+			var/datum/research_node/N = get_research_node(id)
+			var/status = status_labels[i]
+			var/list/details = list(N.category)
+			if (i == 1 && H.study_fraction(id) > 0)
+				status = "Continue"
+				details += "[H.study_percent(id)]% read"
+			options += list(picker_option("[status]: [label]", N.desc, /obj/item/weapon/book/node_compendium, details, null, id))
+	return options
+
 /// Verb that writes a manual of a recipe group the player knows.
 /mob/living/human/verb/write_recipe_manual()
 	set name = "Write recipe manual"
@@ -23,7 +83,7 @@
 	if(!recipe_book_actor_valid(src)) return
 	var/list/choices = clean_recipe_node_ids(known_recipe_nodes)
 	if(!choices.len) return
-	var/id = player_input(src, "Which known recipe group will you copy?", "Write manual", null, "anything", choices, TRUE)
+	var/id = pick_option(src, "Which known recipe group will you copy? Hold a pen and blank paper or parchment.", "Write manual", recipe_book_picker_options(choices, "[RECIPE_COPY_TIME / 600] min to copy"))
 	if(!id) return
 	var/obj/item/weapon/pen/P = locate() in list(l_hand, r_hand)
 	var/obj/item/weapon/paper/paper = locate() in list(l_hand, r_hand)
@@ -73,7 +133,7 @@
 	set category = "IC"
 	if(!recipe_book_actor_valid(src) || !recipe_book_actor_valid(student)) return
 	var/list/choices = clean_recipe_node_ids(known_recipe_nodes)
-	var/id = player_input(src, "Which recipe group?", "Teach", null, "anything", choices, TRUE)
+	var/id = pick_option(src, "Which recipe group will you teach [student.name]?", "Teach", recipe_book_picker_options(choices, "[RECIPE_TEACH_TIME / 600] min lesson"))
 	if(!id || !recipe_teaching_valid(src, student, id)) return
 	if(player_alert(student, "[src] offers a two-minute lesson in [get_research_node(id).name]. Stay together?", "Recipe lesson", list("Learn", "Decline")) != "Learn") return
 	teach_recipe_node(student, id)
@@ -115,14 +175,12 @@
 	if(offer_notes_reading(user, "Study a chapter")) return
 	var/mob/living/human/H = user
 	if(!recipe_book_actor_valid(H) || !H.Adjacent(src)) return
-	var/list/choices = chapter_reading_choices(H, node_ids, "Not yet researched")
-	var/pick = player_input(H, "Study which chapter?", "Compendium", null, "anything", choices, TRUE)
-	if(!pick || !(pick in choices)) return
-	var/id = choices[pick]
+	var/id = pick_option(H, "Study which chapter?", "Compendium", recipe_compendium_picker_options(H, node_ids))
+	if(!id || !src || gcDestroyed || !recipe_book_actor_valid(H) || !H.Adjacent(src) || !(id in node_ids)) return
 	if(H.knows_recipe_node(id))
 		to_chat(H, SPAN_NOTICE("You already know that chapter."))
 		return
-	if(!(id in node_ids) || !H.can_learn_recipe_node(id) || H.knows_recipe_node(id)) return
+	if(!H.can_learn_recipe_node(id)) return
 	if(do_reading(H, 600, src) && src && !gcDestroyed && H.Adjacent(src) && recipe_book_actor_valid(H) && (id in node_ids))
 		H.learn_recipe_node(id)
 

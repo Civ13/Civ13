@@ -1,6 +1,8 @@
 // Modular computer fixture (code/modules/1713/computers/modular/): research
 // gates, module slots and capabilities, the Files program, diskettes, the
 // printer, part removal and a native save round trip.
+#include "smartphone_flashlight.dm"
+
 var/mc_failures = 0
 /world
 	hub = ""
@@ -114,7 +116,22 @@ var/mc_failures = 0
 	mc_act(D, "open_program", "registry")
 	mc_check(findtext(mc_act(D, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")), "own console"), "only the registry console writes")
 	mc_act(Bs, "open_program", "registry")
-	mc_check(mc_act(Bs, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")) == "Entry saved in PERMITS.", "the clerk enters a permit")
+	var/mob/living/human/mc_fixture/clerk = new(get_turf(Bs))
+	var/datum/nanoui/clerk_ui = new(clerk, Bs, "main", "computer.tmpl")
+	var/datum/nanoui/other_ui = new(clerk, Bs, "other", "computer.tmpl")
+	var/list/fields = list("value" = 0, "book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill", "draft_id" = "first")
+	Bs.ui_act("registry_save", fields, clerk, clerk_ui)
+	var/list/receipt = Bs.ui_data(clerk, clerk_ui)["draft_reply"]
+	mc_check(Bs.status_line == "Entry saved in PERMITS.", "the clerk enters a permit")
+	mc_check(receipt && receipt["id"] == "first" && receipt["status"] == Bs.status_line, "a successful form action returns its own receipt")
+	fields["draft_id"] = "second"
+	fields["id"] = ""
+	Bs.ui_act("registry_save", fields, clerk, clerk_ui)
+	receipt = Bs.ui_data(clerk, clerk_ui)["draft_reply"]
+	mc_check(receipt && receipt["id"] == "second" && receipt["status"] == "An entry needs a book and a number or name.", "a refused submission returns its own receipt")
+	mc_check(!Bs.ui_data(clerk, other_ui)["draft_reply"], "another window on the same machine does not receive the clerk's receipt")
+	for (var/action in list("mail_send", "board_post", "market_post", "registry_save"))
+		mc_check("draft_id" in Bs.ui_action_fields("main", action), "the [action] form admits its submission ID")
 	mc_act(D, "registry_book", null, list("book" = "PERMITS"))
 	var/list/reg = D.ui_data(null)["registry"]
 	mc_check(length(reg["books"]) == 1 && length(reg["entries"]) == 1 && reg["entries"][1]["holder"] == "Ada", "anyone reached reads the book")
@@ -219,6 +236,7 @@ var/mc_failures = 0
 	mc_check(PC.fault() == "It is not in a phone.", "the apps run only inside the phone")
 	PC.forceMove(P)
 	PC.drive().write_file("contacts", "Ada 4321")
+	mc_prepare_smartphone_flashlight(P)
 	// Smart Home over the network.
 	if (!smart_hubs)
 		smart_hubs = list()
@@ -615,6 +633,7 @@ var/mc_failures = 0
 		var/obj/item/weapon/telephone/mobile/smartphone/RPhone = locate(/obj/item/weapon/telephone/mobile/smartphone) in locate(25, 3, 1)
 		var/obj/structure/modular_computer/phone/RPC = RPhone ? locate(/obj/structure/modular_computer/phone) in RPhone : null
 		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
+		mc_check_restored_smartphone_flashlight(RPhone)
 		var/obj/structure/data_modem/RM = locate(/obj/structure/data_modem) in locate(3, 3, 2)
 		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
 		var/obj/structure/data_dish/RDish = locate(/obj/structure/data_dish) in locate(2, 11, 2)

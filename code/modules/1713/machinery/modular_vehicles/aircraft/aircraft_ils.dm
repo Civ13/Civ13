@@ -345,6 +345,9 @@ var/global/list/ils_stations
 		options += (ils_coupled ? "Disconnect approach mode" : "Approach mode")
 	if (tuned)
 		options += "Switch the ILS off"
+	// Wake the land she is bound for before setting out (edge_approach.dm).
+	if (air_edge_travel_on())
+		options += "Send word ahead"
 	if (!options.len)
 		to_chat(user, SPAN_WARNING("The ILS receiver hears no localizer in range."))
 		return
@@ -356,6 +359,8 @@ var/global/list/ils_stations
 			ils_couple(user)
 		if ("Disconnect approach mode")
 			ils_disconnect("You disconnect approach mode.")
+		if ("Send word ahead")
+			edge_call_ahead(user, air_call_ahead_places(), "Send word ahead")
 		if ("Switch the ILS off")
 			ils_disconnect()
 			ils_tuned_ref = null
@@ -413,7 +418,8 @@ var/global/list/ils_stations
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_watch_tick()
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
 	air_approach_tick()
-	if (!ils_tuned_ref || !ils_coupled)
+	// The cockpit reading can clear a removed station before this watch runs.
+	if (!ils_coupled)
 		return
 	var/list/R = ils_reading()
 	if (!R || !R["signal"])

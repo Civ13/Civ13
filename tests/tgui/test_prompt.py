@@ -32,16 +32,23 @@ class PromptContract(unittest.TestCase):
 
     def test_routing_requires_an_acknowledged_modern_browser(self):
         notice = section(PROMPT, '/proc/wwinput_prompt_notice(')
-        self.assertIn('!C.modern_ui_acknowledged || C.modern_ui_failed', notice)
+        self.assertIn('!C.modern_ui_ack_serial || C.modern_ui_failed', notice)
         self.assertLess(notice.index('return FALSE'), notice.index('new(C.mob'))
         self.assertIn('var/shown = !prompt.fell_back', notice)
         self.assertIn('qdel(prompt)', notice)
         ack = section(TGUI, 'message_type == "ack"', 'if (status != STATUS_INTERACTIVE')
-        self.assertLess(ack.index('if (frontend_ready)'), ack.index('user.client.modern_ui_acknowledged = TRUE'))
+        self.assertLess(ack.index('if (frontend_ready && !frontend_acknowledged)'),
+                        ack.index('user.client.modern_ui_ack_serial++'))
+        self.assertLess(ack.index('user.client.modern_ui_ack_serial++'),
+                        ack.index('user.client.modern_ui_failed = FALSE'))
 
-    def test_fallback_ends_the_prompt_and_is_sticky_for_the_client(self):
+    def test_fallback_ends_the_prompt_and_respects_newer_capability_evidence(self):
+        opening = section(PROMPT, '/datum/nanoui/tgui/prompt/open()', '/datum/nanoui/tgui/prompt/allowed_actions')
+        self.assertLess(opening.index('startup_ack_serial = startup_client?.modern_ui_ack_serial'),
+                        opening.index('return ..()'))
         fallback = section(PROMPT, '/datum/nanoui/tgui/prompt/show_plain_page()', '/datum/nanoui/tgui/prompt/')
-        self.assertIn('user.client.modern_ui_failed = TRUE', fallback)
+        self.assertLess(fallback.index('user?.client == startup_client && startup_client.modern_ui_ack_serial == startup_ack_serial'),
+                        fallback.index('startup_client.modern_ui_failed = TRUE'))
         self.assertIn('old_prompt.fell_back = TRUE', fallback)
         self.assertLess(fallback.index('old_prompt.fell_back = TRUE'), fallback.index('old_prompt.finish(null)'))
         # No classic template exists, so the parent renderer is never reopened.

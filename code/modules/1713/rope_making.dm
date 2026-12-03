@@ -116,14 +116,35 @@
 /obj/structure/hemp_dressing_bench
 	name = "hemp dressing bench"
 	desc = "A hand-worked brake, scutching board and comb. Load a retted hemp bundle; use by hand to dry, break woody stems, scutch away shives, then comb the fibres. Drag onto yourself to recover the batch."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "drying_rack_empty"
+	icon = 'icons/obj/hemp_bench.dmi'
+	icon_state = "hemp_bench"
 	anchored = TRUE
 	density = TRUE
 	var/tmp/working = FALSE
 
 /obj/structure/hemp_dressing_bench/persistence_runtime_var(key)
 	return key == "working" || ..()
+
+// Shows the loaded bundle by its finished stages (hemp_bench_1 to hemp_bench_4) and the stage being worked.
+/obj/structure/hemp_dressing_bench/update_icon()
+	icon = initial(icon)
+	var/obj/item/hemp_rope_bundle/B = locate() in contents
+	if (!B || QDELETED(B))
+		icon_state = "hemp_bench"
+	else
+		icon_state = "hemp_bench_[max(1, min(4, round(B.stage)))][working ? "_work" : ""]"
+
+/obj/structure/hemp_dressing_bench/after_load()
+	..()
+	update_icon()
+
+/obj/structure/hemp_dressing_bench/Entered(atom/movable/AM, atom/old_loc, special_event)
+	..()
+	update_icon()
+
+/obj/structure/hemp_dressing_bench/Exited(atom/movable/AM, atom/new_loc)
+	..()
+	update_icon()
 
 /obj/structure/hemp_dressing_bench/attackby(obj/item/W, mob/user)
 	if (!istype(W, /obj/item/hemp_rope_bundle))
@@ -146,9 +167,11 @@
 	var/old_stage = B.stage
 	var/turf/site = loc
 	var/datum/admission = persistence_admission_identity
+	update_icon()
 	var/completed = user.rope_making_wait(100, src)
 	if (!completed || !crafting_node_allowed(user, "basic_tools") || !rope_worker_ready(user, src) || admission != persistence_admission_identity || loc != site || !anchored || !B || QDELETED(B) || B.loc != src || B.stage != old_stage)
 		working = FALSE
+		update_icon()
 		return FALSE
 	B.stage++
 	if (B.stage == 5)
@@ -158,6 +181,7 @@
 		var/list/steps = list("retted", "dried", "broken", "scutched")
 		to_chat(user, SPAN_NOTICE("The hemp has been [steps[B.stage]]. Use the bench again for the next stage."))
 	working = FALSE
+	update_icon()
 	return TRUE
 
 /obj/structure/hemp_dressing_bench/MouseDrop(atom/over_object)
@@ -265,14 +289,36 @@
 /obj/structure/ropewalk
 	name = "hand ropewalk"
 	desc = "A hand-powered rope-making frame with a tensioned movable end. Combine four matching hemp or flax yarn bundles into one held stack, then use that stack on the empty frame. Use once to twist the four strands under tension, then again to lay them together in the opposite direction. Drag onto yourself to recover unfinished work."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "drying_rack_empty"
+	icon = 'icons/obj/rope_tools.dmi'
+	icon_state = "ropewalk"
 	anchored = TRUE
 	density = TRUE
 	var/tmp/working = FALSE
 
 /obj/structure/ropewalk/persistence_runtime_var(key)
 	return key == "working" || ..()
+
+/obj/structure/ropewalk/update_icon()
+	icon = initial(icon)
+	var/obj/item/laid_rope_work/B = locate() in contents
+	if (!B || QDELETED(B))
+		icon_state = "ropewalk"
+	else if (B.stage == 1)
+		icon_state = working ? "ropewalk_lay" : "ropewalk_twisted"
+	else
+		icon_state = working ? "ropewalk_twist" : "ropewalk_loaded"
+
+/obj/structure/ropewalk/after_load()
+	..()
+	update_icon()
+
+/obj/structure/ropewalk/Entered(atom/movable/AM, atom/old_loc, special_event)
+	..()
+	update_icon()
+
+/obj/structure/ropewalk/Exited(atom/movable/AM, atom/new_loc)
+	..()
+	update_icon()
 
 /obj/structure/ropewalk/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/stack/rope_yarn) || istype(W, /obj/item/laid_rope_work))
@@ -297,6 +343,7 @@
 	if (Y.amount < 4 || !Y.use(4))
 		return FALSE
 	new batch_type(src)
+	update_icon()
 	return TRUE
 
 /obj/structure/ropewalk/attack_hand(mob/user)
@@ -311,9 +358,11 @@
 	var/old_stage = B.stage
 	var/turf/site = loc
 	var/datum/admission = persistence_admission_identity
+	update_icon()
 	var/completed = user.rope_making_wait(100, src)
 	if (!completed || !rope_worker_ready(user, src) || admission != persistence_admission_identity || loc != site || !anchored || !B || QDELETED(B) || B.loc != src || B.stage != old_stage)
 		working = FALSE
+		update_icon()
 		return FALSE
 	if (B.stage == 0)
 		B.stage = 1
@@ -324,6 +373,7 @@
 		new /obj/item/stack/material/rope(site, 4, FALSE)
 		to_chat(user, SPAN_NOTICE("You counter-lay the strands into four usable coils of rope."))
 	working = FALSE
+	update_icon()
 	return TRUE
 
 /obj/structure/ropewalk/MouseDrop(atom/over_object)

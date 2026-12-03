@@ -346,6 +346,15 @@ var/list/global/phone_numbers = list()
 		processing_objects |= src
 	to_chat(user, "<span class='notice'>You turn \the [src]'s flashlight [torch_on ? "on" : "off"].</span>")
 
+/obj/item/weapon/telephone/mobile/smartphone/after_load()
+	..()
+	// A save retains the emitter's range while the switch and processing are temporary.
+	torch_on = light_range > 0 && torch_charge > 0
+	if (torch_on)
+		processing_objects |= src
+	else if (light_range)
+		set_light(0)
+
 /obj/item/weapon/telephone/mobile/smartphone/Destroy()
 	torch_on = FALSE
 	set_light(0)

@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace civ13::voice::region {
@@ -474,14 +475,19 @@ struct Mix {
   std::map<uint64_t, std::optional<float>> region; // nullopt = muted
 };
 
+inline bool fresh_state(const std::optional<GameState> &state, int64_t last_ok_ms,
+                        int64_t now_ms) {
+  return state && state->ready == 1 && now_ms >= last_ok_ms &&
+         now_ms - last_ok_ms <= stale_ms;
+}
+
 // What to set on the two calls right now. last_ok_ms is when the last good
 // answer arrived; now_ms is the same clock. Anyone not in sight is muted;
 // the player's own ID is skipped.
 inline Mix mix(const std::optional<GameState> &state, int64_t last_ok_ms,
                int64_t now_ms, const std::vector<uint64_t> &region_participants) {
   Mix out;
-  const bool fresh = state && state->ready == 1 && now_ms >= last_ok_ms &&
-                     now_ms - last_ok_ms <= stale_ms;
+  const bool fresh = fresh_state(state, last_ok_ms, now_ms);
   for (uint64_t who : region_participants) {
     if (state && who == state->me) continue;
     std::optional<float> volume;
@@ -499,5 +505,66 @@ inline Mix mix(const std::optional<GameState> &state, int64_t last_ok_ms,
   }
   return out;
 }
+
+// Applied settings are scoped to this call instance, not to an entire lobby
+// kind. A new call starts with its own SDK defaults, even after a reconnect
+// to the same lobby ID. A team call also captures the team it was opened for.
+struct CallMixState {
+  explicit CallMixState(LobbyKind kind, std::string team = {})
+      : kind(kind), team(std::move(team)) {}
+
+  const LobbyKind kind;
+  const std::string team;
+  bool ptt = false;
+  bool audible = false;
+  std::map<uint64_t, std::optional<float>> applied;
+
+  template <class Call>
+  void initialize(Call &call) {
+    call.SetPTTActive(false);
+    if (kind == LobbyKind::team) call.SetSelfDeaf(true);
+  }
+
+  template <class Call>
+  void close(Call &call) {
+    call.SetPTTActive(false);
+    if (kind == LobbyKind::team) call.SetSelfDeaf(true);
+    ptt = audible = false;
+  }
+
+  template <class Call>
+  void apply(Call &call, const std::optional<GameState> &state, int64_t at, int64_t now) {
+    if (kind == LobbyKind::team) {
+      // Polling the SDK's lobby list and applying the game state run at
+      // different rates. Never apply the new team's key to the old call.
+      const bool allowed = fresh_state(state, at, now) && !team.empty() && state->team == team;
+      const bool transmit = allowed && state->team_talk;
+      if (ptt && !transmit) call.SetPTTActive(false);
+      if (allowed != audible) call.SetSelfDeaf(!allowed);
+      if (!ptt && transmit) call.SetPTTActive(true);
+      audible = allowed;
+      ptt = transmit;
+      return;
+    }
+    if (kind != LobbyKind::region) return;
+    const Mix m = mix(state, at, now, call.GetParticipants());
+    if (m.region_ptt != ptt) call.SetPTTActive(m.region_ptt);
+    ptt = m.region_ptt;
+    // Returning participants can have a fresh SDK audio state. Forget departed
+    // IDs so any mute and volume are explicitly re-applied when they rejoin.
+    std::erase_if(applied, [&](const auto &entry) { return !m.region.count(entry.first); });
+    for (const auto &[who, volume] : m.region) {
+      auto prior = applied.find(who);
+      if (prior != applied.end() && prior->second == volume) continue;
+      if (volume) {
+        call.SetParticipantVolume(who, *volume);
+        call.SetLocalMute(who, false);
+      } else {
+        call.SetLocalMute(who, true);
+      }
+      applied[who] = volume;
+    }
+  }
+};
 
 } // namespace civ13::voice::region

@@ -486,12 +486,18 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		var/party = C.party()
 		if (!P || P.z != z || get_dist(P, src) > QUAY_DOCK_RANGE || !party || party == owner_party || (party in guests))
 			continue
-		.["[party_train_party_name(party)] (the [C.name])"] = party
+		var/label = "[party_train_party_name(party)] (the [C.name])"
+		if (.[label])
+			label = "[label] ([length(.) + 1])"
+		.[label] = party
 
 /obj/structure/berth/quay/attack_hand(mob/living/human/H)
 	if (!istype(H))
 		return ..()
-	var/party = party_train_party_of(H)
+	var/datum/freight_board_menu/menu = new(src, H)
+	if (!menu.current())
+		return
+	var/party = menu.party
 	var/list/options = list()
 	if (!owner_party)
 		options += "Claim the berth"
@@ -504,13 +510,17 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		options += "Give up the berth"
 	// The freight board (naval/freight.dm) is open to everyone.
 	options += "Freight"
-	var/choice = WWinput(H, status_text(), name, "Cancel", options + list("Cancel"))
-	if (!choice || choice == "Cancel" || QDELETED(src) || get_dist(H, src) > 1)
+	var/list/rows = list()
+	for (var/label in options)
+		rows += list(picker_option(label, "", label == "Freight" ? /obj/structure/closet/crate : src))
+	var/choice = pick_option(H, status_text(), name, rows)
+	if (!choice || !menu.current())
 		return
 	if (choice == "Freight")
-		freight_menu(H)
+		freight_menu(menu)
 		return
-	party = party_train_party_of(H)
+	if (!menu.settings_current())
+		return
 	if (choice == "Claim the berth")
 		if (owner_party || !party)
 			return
@@ -523,7 +533,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	switch (choice)
 		if ("Name the harbour")
 			var/new_name = player_input(H, "Name the harbour. Ships read it on their charts.", name, harbour, "text", null, TRUE)
-			if (isnull(new_name) || QDELETED(src) || get_dist(H, src) > 1 || party_train_party_of(H) != owner_party)
+			if (isnull(new_name) || !menu.settings_current())
 				return
 			harbour = sanitize(copytext(new_name, 1, 40))
 			to_chat(H, SPAN_NOTICE(status_text()))
@@ -538,19 +548,24 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 			to_chat(H, SPAN_NOTICE(status_text()))
 		if ("Add a guest")
 			var/list/found = guest_candidates()
-			var/pick = WWinput(H, "Whose ships are your guests? Their ship must lie within [QUAY_DOCK_RANGE] tiles of the post.", name, "Cancel", found + list("Cancel"))
-			var/guest = found[pick]
-			if (!guest || QDELETED(src) || get_dist(H, src) > 1 || party_train_party_of(H) != owner_party)
+			var/list/guests_to_add = list()
+			for (var/label in found)
+				guests_to_add += list(picker_option(label, "", src, value = label))
+			var/label = pick_option(H, "Whose ships are your guests? Their ship must lie within [QUAY_DOCK_RANGE] tiles of the post.", name, guests_to_add)
+			if (!label || !menu.settings_current())
+				return
+			var/guest = found[label]
+			var/list/current_candidates = guest_candidates()
+			if (!guest || current_candidates[label] != guest)
 				return
 			guests |= guest
 			to_chat(H, SPAN_NOTICE(status_text()))
 		if ("Strike a guest")
 			var/list/named = list()
 			for (var/guest in guests)
-				named[party_train_party_name(guest)] = guest
-			var/pick = WWinput(H, "Strike which guest?", name, "Cancel", named + list("Cancel"))
-			var/guest = named[pick]
-			if (!guest || QDELETED(src) || get_dist(H, src) > 1 || party_train_party_of(H) != owner_party)
+				named += list(picker_option("[length(named) + 1]. [party_train_party_name(guest)]", "", src, value = guest))
+			var/guest = pick_option(H, "Strike which guest?", name, named)
+			if (!guest || !menu.settings_current() || !(guest in guests))
 				return
 			guests -= guest
 			to_chat(H, SPAN_NOTICE(status_text()))

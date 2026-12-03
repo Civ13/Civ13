@@ -521,7 +521,8 @@
 	if ((movement_target) && !(isturf(movement_target.loc) || ishuman(movement_target.loc)))
 		npc_set_movement_target(null)
 		stop_automated_movement = FALSE
-	if (!movement_target || !(movement_target.loc in oview(src, 4)))
+	var/inactive_prey = istype(movement_target, /mob/living/simple_animal/mouse) && movement_target.stat
+	if (!movement_target || inactive_prey || !(movement_target.loc in oview(src, 4)))
 		npc_set_movement_target(null)
 		stop_automated_movement = FALSE
 		for (var/mob/living/simple_animal/mouse/snack in oview(src))
@@ -622,6 +623,9 @@
 			L.S1 = src
 			to_chat(user, "You tie \the [src] with the leash.")
 			L.onedefined = TRUE
+			return
+		else if (L.S1 == src)
+			to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
 			return
 		else if (L.onedefined == TRUE && (src in range(3,L.S1)))
 			L.S2 = src

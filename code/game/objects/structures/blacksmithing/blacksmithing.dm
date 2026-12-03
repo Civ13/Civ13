@@ -28,6 +28,10 @@
 		return blackpowder_forge_duration(H, base_delay)
 	return reference_build_time(H, "[row[9]]", trade_time(user, forge_time(base_delay, row[2], !preview, assist_cache), "smith"), !preview)
 
+// The picker and the work wait can both outlive the original hand contents.
+/obj/structure/anvil/proc/stack_forge_stock_held(obj/item/stack/P, mob/living/human/H)
+	return !QDELETED(src) && loc && !QDELETED(H) && !QDELETED(P) && P.loc == H && H.item_is_in_hands(P)
+
 /// Forges the chosen stack recipe from stack P for H, offering the valid recipes of the material.
 /obj/structure/anvil/proc/forge_stack_recipe(obj/item/P, mob/user, mob/living/human/H, choice, material_index, material_name, picked = null)
 	var/list/newlist = list("Cancel")
@@ -44,7 +48,7 @@
 	var/choice2 = picked
 	if (!choice2)
 		choice2 = WWinput(H, "What do you want to craft?", "Anvil", "Cancel", newlist)
-	if (choice2 == "Cancel")
+	if (choice2 == "Cancel" || !stack_forge_stock_held(P, H))
 		return
 	var/list/parsed_choice2 = splittext(choice2," - ")
 	if (anvil_recipes[parsed_choice2[1]] && crafting_recipe_allowed(H, "[anvil_recipes[parsed_choice2[1]][9]]"))
@@ -56,7 +60,7 @@
 			var/delay = stack_forge_duration(user, H, row, row[material_index])
 			show_stack_forge_progress(H, delay)
 			if (do_after(user, delay, src, can_move=FALSE))
-				if (P.amount >= anvil_recipes[parsed_choice2[1]][material_index] && crafting_recipe_allowed(H, "[anvil_recipes[parsed_choice2[1]][9]]"))
+				if (stack_forge_stock_held(P, H) && P.amount >= anvil_recipes[parsed_choice2[1]][material_index] && crafting_recipe_allowed(H, "[anvil_recipes[parsed_choice2[1]][9]]"))
 					P.amount -= anvil_recipes[parsed_choice2[1]][material_index]
 					if (P.amount <= 0)
 						qdel(P)
@@ -81,17 +85,20 @@
 /// Forges a mold recipe in category using the mold ML for H.
 /obj/structure/anvil/proc/forge_mold_recipe(obj/item/weapon/clay/mold/ML, mob/user, mob/living/human/H, category, list/materials = null)
 	var/material = ML.current_material
-	var/list/newlist = list("Cancel")
+	// One picker row per piece: its picture, its metal cost and whether the mold holds enough.
+	var/list/newlist = list()
 	if (!materials || (material in materials))
 		for(var/i in anvil_recipes)
 			var/mat = anvil_mold_cost(anvil_recipes[i], material)
 			if (anvil_recipe_offered(anvil_recipes[i], category, mat, material, TRUE))
-				newlist += "[anvil_recipes[i][1]] - [mat] [material]" + crafting_recipe_manual_suffix(H, "[anvil_recipes[i][9]]")
-	if (newlist.len <= 1)
+				var/hint = crafting_recipe_manual_hint(H, "[anvil_recipes[i][9]]")
+				newlist += list(picker_option("[anvil_recipes[i][1]]", null, anvil_recipes[i][9], list("[mat] [material]"),
+					hint ? hint : (ML.capacity < mat ? "The mold holds [ML.capacity] [material]" : null)))
+	if (!newlist.len)
 		to_chat(user, "There is nothing that you can craft of this type.")
 		return
-	var/choice2 = WWinput(H, "What do you want to craft?", "Anvil", "Cancel", newlist)
-	if (choice2 == "Cancel")
+	var/choice2 = pick_option(H, "What do you want to craft from the [material] in \the [ML]?", "Anvil", newlist)
+	if (!choice2)
 		return
 	var/list/parsed_choice2 = splittext(choice2," - ")
 	var/list/row = anvil_recipes[parsed_choice2[1]]

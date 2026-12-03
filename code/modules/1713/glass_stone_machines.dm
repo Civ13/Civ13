@@ -93,8 +93,15 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	if (!choices.len)
 		to_chat(H, SPAN_WARNING("You do not know how to blow anything on \the [src] yet."))
 		return
-	var/picked = WWinput(H, "What do you want to blow?", "Glassblowing bench", choices[1], choices + "Cancel")
-	if (!picked || picked == "Cancel" || !(picked in choices))
+	var/obj/item/stack/material/glass/sheets = I
+	var/list/options = list()
+	for (var/label in choices)
+		var/list/cost = glass_bench_wares[choices[label]]
+		options += list(picker_option(label, null, choices[label],
+			list("[cost[1]] glass a gather", "Makes [GLASS_BENCH_YIELD]", "About [max(1, round(cost[2] / 10))] s a gather"),
+			sheets.amount < cost[1] ? "You need [cost[1]] glass" : null))
+	var/picked = pick_option(H, "What do you want to blow? Each gather also burns a little of the furnace's fuel.", "Glassblowing bench", options)
+	if (!picked || !(picked in choices))
 		return
 	blow_wares(H, I, choices[picked], picked, admission)
 
@@ -180,11 +187,12 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 		var/brick_type = cut[2]
 		S.use(cut[1])
 		if (QDELETED(pile) || pile.loc != get_turf(src) || pile.amount + cut[3] > pile.max_amount)
-			pile = new brick_type(get_turf(src))
-			pile.amount = cut[3]
+			// Construction can merge the output into a pile already on this tile.
+			pile = new brick_type(get_turf(src), cut[3])
 		else
 			pile.amount += cut[3]
-		pile.update_icon()
+		if (!QDELETED(pile))
+			pile.update_icon()
 		made += cut[3]
 		if (last)
 			break

@@ -12,7 +12,7 @@
 #define REGION_TRAVEL_POISONS_MAX 40
 
 /proc/region_travel_illnesses()
-	return list("flu", "cholera", "plague", "typhus")
+	return list("flu", "cholera", "plague", "typhus", "malaria", "worms", "zombie")
 
 /proc/region_travel_condition_text(value, max_length)
 	return istext(value) && length(value) && length(value) <= max_length

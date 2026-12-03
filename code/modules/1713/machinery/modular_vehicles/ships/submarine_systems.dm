@@ -55,7 +55,25 @@
 // drawn with more banks dives longer (sub_draught.dm).
 /// Returns the battery capacity, scaling with battery fittings.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/battery_capacity()
-	return SUB_BATTERY_MAX * (1 + fitting_count(/obj/structure/vehicleparts/sub_fitting/battery)) / 2
+	return submarine_battery_capacity(fitting_count(/obj/structure/vehicleparts/sub_fitting/battery))
+
+// The boat and her sheet (naval/sub_figures.dm) both reckon with these.
+/// Returns the battery units a boat with the given number of battery banks holds.
+/proc/submarine_battery_capacity(banks)
+	return SUB_BATTERY_MAX * (1 + max(0, banks)) / 2
+
+/// Returns the tiles a charge of battery units drives a submerged boat that takes interval tenths of a second a tile, with or without her floodlights lit.
+/proc/submarine_battery_tiles(charge, interval, floodlights = FALSE)
+	var/per_tile = SUB_BATTERY_PER_TILE + (floodlights ? SUB_BATTERY_FLOODLIGHTS_PER_SECOND * interval / 10 : 0)
+	return round(max(0, charge) / per_tile)
+
+/// Returns the seconds on the surface that charge a flat battery of the given capacity.
+/proc/submarine_battery_charge_seconds(capacity)
+	return round(max(0, capacity) / SUB_BATTERY_CHARGE_PER_SECOND)
+
+/// Returns the sonar pings a charge of battery units pays for.
+/proc/submarine_battery_pings(charge)
+	return round(max(0, charge) / SUB_BATTERY_PING)
 
 // Draws from the battery; TRUE when it held enough.
 /// Draws amount from the battery. Returns TRUE if there was enough charge.

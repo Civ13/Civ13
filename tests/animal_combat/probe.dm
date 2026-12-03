@@ -56,6 +56,7 @@
 	OpenPort("none")
 	sleep(1)
 	try
+		movementMachine = new
 		new /obj/map_metadata/combat_fixture
 		var/mismatches = 0
 		for (var/path in typesof(/mob/living/simple_animal))
@@ -132,7 +133,9 @@
 		combat_feeding_checks()
 		combat_forage_scan_checks()
 		combat_arctic_fox_checks()
-		text2file("PASS: production health/Life, sharp/blunt clicks, damage, material wear, healing, death, defensive retaliation and predator temperament/pacing/fractures, piranha bites, wild feeding and death tally; [mismatches] audited default mismatches", "result.txt")
+		combat_predator_food_floor_checks()
+		combat_pet_prey_interruption_checks()
+		text2file("PASS: production health/Life, sharp/blunt clicks, damage, material wear, healing, death, defensive retaliation and predator temperament/pacing/fractures, piranha bites, wild feeding, pet pursuit interruption and death tally; [mismatches] audited default mismatches", "result.txt")
 	catch (var/exception/E)
 		text2file("FAIL: [E]", "result.txt")
 	del(world)

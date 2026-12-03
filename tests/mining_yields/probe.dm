@@ -49,6 +49,10 @@ var/yield_high = FALSE
 	return 0
 /turf/mining_lode(mob/living/human/H)
 	return 0
+// Feedstock ores (borax, rutile, wolframite, spodumene, fluorite) roll with real
+// prob() in feedstock_ores.dm; tests/chemical_feedstocks covers them.
+/turf/mining_feedstock_ores(mob/living/human/H, list/rubble = null)
+	return FALSE
 /proc/yield_prob(chance)
 	yield_observed += chance
 	yield_chance_index++
@@ -68,10 +72,16 @@ var/yield_high = FALSE
 	if (index)
 		mask[index] = TRUE
 	return mask
+// The type a find counts as. Hand quarrying drops quarried stone
+// (blast_quarry.dm), a stone subtype, since #8227.
+/proc/yield_counted_type(obj/item/stack/S)
+	if (S.type == /obj/item/stack/material/stone/quarried)
+		return /obj/item/stack/material/stone
+	return S.type
 /proc/yield_units(turf/T, expected)
 	var/amount = 0
 	for (var/obj/item/stack/S in T)
-		if (S.type == expected)
+		if (yield_counted_type(S) == expected)
 			amount += S.amount
 	return amount
 /proc/yield_case(era, title, list/chances, list/expected, terrain = /turf/floor/dirt/underground, climate = "temperate", map_id = MAP_NOMADS_PANGEA, special = FALSE)
@@ -101,7 +111,7 @@ var/yield_high = FALSE
 	var/label = "era[era] [title] [yield_high ? "max" : "min"] [special ? "special" : "normal"]"
 	var/list/actual = list()
 	for (var/obj/item/stack/S in T)
-		actual[S.type] += S.amount
+		actual[yield_counted_type(S)] += S.amount
 	yield_check(actual.len == expected.len, "[label] exact output types")
 	for (var/type in expected)
 		yield_check(yield_units(T, type) == expected[type], "[label] [type] quantity [expected[type]]")

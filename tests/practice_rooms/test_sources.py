@@ -127,7 +127,7 @@ class PracticeRoomSourceTests(unittest.TestCase):
         kinds = set(re.findall(r'^\s+"([A-Z]+)" = list\("name"', registry, re.M))
         offered = dict(re.findall(r'^\s+"((?:Build|Make|Assemble|Rig|Unfold) [^"]+)" = "([a-z]+)"', workshop, re.M))
         self.assertEqual(kinds, {('CAR' if key == 'plane' else key.upper()) for key in offered.values()})
-        self.assertEqual(13, len(offered))
+        self.assertEqual(15, len(offered))
         self.assertEqual(set(offered.values()), set(re.findall(r'^\s+if \("([a-z]+)"\)', workshop.split('switch (exercise)', 1)[1].split('/proc/practice_workshop_stack', 1)[0], re.M)))
         self.assertNotIn('This is a paper exercise', workshop)
         self.assertIn('!owns_room(body) || !exercise || props["workshop_kind"]', workshop)
@@ -196,6 +196,15 @@ class PracticeRoomSourceTests(unittest.TestCase):
         self.assertIn('!P.practice.owns_rect(exit, paved) || exit.density', guard)
         self.assertIn('istype(exit, /turf/floor/habitat)', guard)
         self.assertIn('P.get_inactive_hand(), /obj/item/habitat_kit/airlock', guard)
+        # Every habitat lesson's sealed first module is covered, not only the station's.
+        self.assertIn('kit.type != tutorial_habitat_lesson_kit(P.practice.props["workshop_kind"])', guard)
+        lesson_kits = workshop.split('/proc/tutorial_habitat_lesson_kit(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if ("station", "seabase")\n\t\t\treturn /obj/item/habitat_kit/workshop', lesson_kits)
+        self.assertIn('if ("craft")\n\t\t\treturn /obj/item/habitat_kit\n', lesson_kits)
+        for exercise, first_kit in (('seabase', '/obj/item/habitat_kit/workshop'), ('craft', '/obj/item/habitat_kit')):
+            lesson = workshop.split(f'\t\tif ("{exercise}")\n\t\t\tnew', 1)[1].split('\n\t\tif (', 1)[0]
+            self.assertIn(f'{first_kit}(supply[3])', lesson)
+            self.assertIn('new /obj/item/habitat_kit/airlock(supply[4])', lesson)
         self.assertIn('swap hands, and unfold the airlock', workshop)
         self.assertIn('step one tile south of its core', workshop)
         self.assertIn('four tiles north of the workshop', workshop)
@@ -247,6 +256,19 @@ class PracticeRoomSourceTests(unittest.TestCase):
         self.assertIn('tutorial_step_text(lessons[choice], connection)', board)
         self.assertNotIn('tutorial_done', board)
         self.assertNotIn('tutorial_state', board)
+
+    def test_practice_choices_use_the_shared_modern_picker(self):
+        workshop = read('code/modules/1713/practice_workshop.dm')
+        for header, user, choices, guard in (
+            ('/datum/practice_session/proc/choose_workshop(', 'body', 'exercises', 'props["workshop_selected"] != current'),
+            ('/obj/structure/practice_lesson_board/attack_hand(', 'H', 'lessons', 'readable_by(H)'),
+        ):
+            with self.subTest(header=header):
+                menu = workshop.split(header, 1)[1].split('\n/', 1)[0]
+                pick = menu.index(f'pick_option({user},')
+                self.assertIn(f'for (var/label in {choices})', menu[:pick])
+                self.assertIn(guard, menu[pick:])
+                self.assertNotIn('WWinput(', menu)
 
     def test_tutorial_fixtures_stay_out_of_public_atlas(self):
         public = read('UI/crafting-atlas.json')

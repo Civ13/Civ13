@@ -106,6 +106,20 @@ internal static class HostStatusTests {
                 ByondStatusTests.Packet("{\"players\":1,\"map_name\":\"Gaia\"}")), () => now);
         }
         var hostStates = new Dictionary<GameTarget, DormantServer> { [gaia] = sleeping };
+        var availabilityCalls = 0;
+        var availability = new ServerDiscovery(_ => throw new Exception("Gateway availability queried a game port"), _ => {
+            availabilityCalls++;
+            return Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(hostStates);
+        }, _ => throw new Exception("Gateway availability attempted to wake a world"));
+        hostStates[gaia] = sleeping with { State = "awake" };
+        Require(await availability.CheckGateway("ValZarGaming") == "awake" && availabilityCalls == 1,
+            "Gateway check did not use the host's state for the configured gate");
+        Require(await availability.CheckGateway("Civ13.com") == null && availabilityCalls == 1,
+            "Gateway check contacted a provider without a configured gate");
+        hostStates[gaia] = sleeping with { Routed = true };
+        Require(await availability.CheckGateway("ValZarGaming") == null && availabilityCalls == 2,
+            "Gateway availability accepted a routed instance");
+        hostStates[gaia] = sleeping;
         var snapshot = await new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(hostStates)).Fetch("ValZarGaming");
         Require(queried.SequenceEqual(new[] { targets[1] }) && snapshot.Servers.Count == 1 && snapshot.Dormant?.Single() == sleeping,
             "Browsing queried a sleeping server or dropped it");
@@ -121,6 +135,27 @@ internal static class HostStatusTests {
         snapshot = await new ServerDiscovery(Direct, _ => throw new IOException("no doorman")).Fetch("ValZarGaming");
         Require(queried.SequenceEqual(new[] { gaia }) && snapshot.Servers.Count == 1 && snapshot.Dormant?.Count == 0,
             "A missing doorman blocked the gate or listed a routed world directly");
+
+        // Play > Refresh retains last-seen rows across checks. An interrupted doorman
+        // response must hide the direct row while preserving the gate's last-seen status.
+        var known = new Dictionary<GameTarget, KnownServer>();
+        var emptyHost = new Dictionary<GameTarget, DormantServer>();
+        var direct = new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(emptyHost));
+        var peer = targets[1];
+        ServerBrowser.UpdateKnownServers(known, await direct.Fetch("ValZarGaming"));
+        Require(known.Count == 2 && known.ContainsKey(peer), "Initial refresh did not list the direct world");
+        var interrupted = new ServerDiscovery(_ => throw new IOException("game status unavailable"), _ => throw new IOException("no doorman"));
+        ServerBrowser.UpdateKnownServers(known, await interrupted.Fetch("ValZarGaming"));
+        Require(!known.ContainsKey(peer), "Interrupted doorman left a stale direct-join row in Play");
+        Require(known[gaia].Status == "Not responding; last seen 12:00 UTC", "A missing gate answer lost its last-seen row");
+        ServerBrowser.UpdateKnownServers(known, await direct.Fetch("ValZarGaming"));
+        Require(known.ContainsKey(peer), "A fresh direct answer could not restore the world after the doorman returned");
+        var restored = new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(
+            new Dictionary<GameTarget, DormantServer> { [peer] = sleeping with { Target = peer, Routed = true } }));
+        ServerBrowser.UpdateKnownServers(known, await restored.Fetch("ValZarGaming"));
+        Require(!known.ContainsKey(peer) && known[gaia].Status == "Checked 12:00:00 UTC",
+            "A newly routed world remained directly selectable after a successful refresh");
+
         queried.Clear();
         snapshot = await new ServerDiscovery(Direct, _ => throw new IOException("no doorman")).Fetch("Civ13.com");
         Require(queried.Count == 2 && snapshot.Servers.Count == 2, "A missing doorman blocked direct discovery on a host without a gate");

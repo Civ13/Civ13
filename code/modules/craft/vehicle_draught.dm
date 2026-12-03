@@ -32,7 +32,8 @@ var/global/list/vehicle_draught_axes = vehicle_draught_axes_table()
 /proc/vehicle_draught_axes_table()
 	return list(
 	"car" = list("name" = "light axis", "path" = /obj/structure/vehicleparts/axis/car, "cost" = list("steel" = 10), "frames" = list("s", "w")),
-	"heavy" = list("name" = "heavy axis", "path" = /obj/structure/vehicleparts/axis/heavy, "cost" = list("steel" = 30), "frames" = list("s", "w")),
+	// "gears": the tenths of a second a tile takes in each gear, for an axis with no row of the speed ladder (vehicle_figures.dm).
+	"heavy" = list("name" = "heavy axis", "path" = /obj/structure/vehicleparts/axis/heavy, "cost" = list("steel" = 30), "frames" = list("s", "w"), "gears" = list(13, 9, 7)),
 	"plane" = list("name" = "airframe controls", "path" = /obj/structure/vehicleparts/axis/aircraft/airframe, "cost" = list("steel" = 12), "frames" = list("a")),
 )
 
@@ -71,6 +72,17 @@ var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
 	"C" = list("name" = "commander's seat", "path" = /obj/structure/bed/chair/commander, "cost" = list("steel" = 10), "crew" = 1),
 	"U" = list("name" = "turret with cannon", "path" = /obj/structure/turret/built, "cost" = list("steel" = 76), "crew" = 1, "with" = list(/obj/structure/cannon/modern/tank, /obj/structure/bed/chair/gunner)),
 	"H" = list("name" = "cargo hold", "path" = /obj/structure/cargo_hold, "cost" = list("steel" = 8)),
+	// What a plane is fitted with once it is assembled (aircraft_arming.dm,
+	// air_defence.dm, green_revolution.dm). A "hung" store hangs under the
+	// wing section it is drawn on; a "fitted" one goes inside the airframe:
+	// the flare dispenser in its own section, the ejection seat under the
+	// pilot. Both ride inside a section, so they weigh nothing on it
+	// (total_weight() counts what stands on a frame's tile). "node" is the
+	// research of the hand recipe.
+	"R" = list("name" = "aircraft rocket pod", "path" = /obj/item/aircraft_rocket_pod/empty, "cost" = list("steel" = 8), "hung" = TRUE, "node" = "missiles"),
+	"P" = list("name" = "crop duster hopper", "path" = /obj/item/crop_duster_hopper, "cost" = list("steel" = 10), "hung" = TRUE, "node" = "crop_breeding"),
+	"F" = list("name" = "flare dispenser", "path" = /obj/item/flare_dispenser, "cost" = list("steel" = 4), "fitted" = TRUE, "node" = "missiles"),
+	"J" = list("name" = "ejection seat", "path" = /obj/item/ejection_seat, "cost" = list("steel" = 12), "fitted" = TRUE, "node" = "aviation_rocketry"),
 )
 
 // The engines the engine maker makes (engines.dm): steel per 1000 cc, the
@@ -226,6 +238,24 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (P && P["tank"])
 			. += key
 
+/// Returns the keys of the cells whose part is a store or fitting put inside the airframe after assembly.
+/datum/vehicle_draught/proc/store_cells()
+	. = list()
+	for (var/key in cells)
+		var/list/C = cells[key]
+		var/list/P = C[3] ? vehicle_draught_parts[C[3]] : null
+		if (P && (P["hung"] || P["fitted"]))
+			. += key
+
+// TRUE when the section at col, row becomes a wing once the plane is
+// assembled (aircraft_section_type()): a hardpoint a store hangs under.
+/// Returns TRUE when the plane sheet's section at col, row is a wing.
+/datum/vehicle_draught/proc/wing_cell(col, row)
+	if (!plane())
+		return FALSE
+	var/list/C = cell(col, row)
+	return ispath(aircraft_section_type(row, length, col, width, C && C[3] == "D"), /obj/structure/vehicleparts/frame/car/aircraft/wing)
+
 /// Returns how many cells have a frame.
 /datum/vehicle_draught/proc/frame_count()
 	. = 0
@@ -270,8 +300,10 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 /// Returns the weight of the given part, including any parts that come with it.
 /datum/vehicle_draught/proc/part_weight(part)
-	. = vehicle_draught_path_weight(part_path(part))
 	var/list/P = vehicle_draught_parts[part]
+	if (P && (P["hung"] || P["fitted"]))
+		return 0
+	. = vehicle_draught_path_weight(part_path(part))
 	if (P && P["with"])
 		for (var/path in P["with"])
 			. += vehicle_draught_path_weight(path)
@@ -388,13 +420,15 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /datum/vehicle_draught/proc/check_design()
 	return design_report("vehicle_sheet", src)
 
-/// Returns an HTML summary of the draught: kind, size, cost, weight, speed limit and check results.
-/datum/vehicle_draught/proc/summary_text()
+/// Returns an HTML summary of the draught: kind, size, cost, weight, speed limit, performance figures and check results.
+/datum/vehicle_draught/proc/summary_text(mob/pilot = null)
 	var/list/A = vehicle_draught_axes[axis]
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a [kind_word()] [width] tiles wide and [length] long on a [A["name"]], front to the top of the sheet."
 	lines += "Building it takes [costs_text()]. It is drawn for a [cc]cc [engine_name()]."
 	lines += "It weighs [round(weight())] empty and [round(crewed_weight())] with a crew of [crew()]; it can move [round(move_limit())] at most."
+	// What it will do on a full tank (vehicle_figures.dm).
+	lines += figure_lines(pilot)
 	var/datum/design_report/R = check_design()
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn it can be built by hand and assembled."
 	lines += R.chat_lines()
@@ -504,7 +538,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 /// Shows H a menu to draw on, export or import the sheet's vehicle design D.
 /obj/item/ship_draught/proc/vehicle_sheet_menu(mob/living/human/H, datum/vehicle_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(H), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_vehicle_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)
@@ -596,7 +630,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 				found = TRUE
 		if (!found)
 			. += "\a [M["name"]]"
-	if (C[3])
+	// Stores and fittings go inside the airframe once it is assembled.
+	var/list/store = C[3] ? vehicle_draught_parts[C[3]] : null
+	if (C[3] && !(store && (store["hung"] || store["fitted"])))
 		var/path = D.part_path(C[3])
 		var/atom/movable/P = path ? locate(path) in T : null
 		if (!P)
@@ -762,6 +798,15 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		return "M"
 	if (locate(/obj/structure/cargo_hold) in T)
 		return "H"
+	// What hangs under or rides inside the airframe section here. An
+	// ejection seat shares the pilot's section, which draws as his seat.
+	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in T)
+		if (locate(/obj/item/aircraft_rocket_pod) in F)
+			return "R"
+		if (locate(/obj/item/crop_duster_hopper) in F)
+			return "P"
+		if (locate(/obj/item/flare_dispenser) in F)
+			return "F"
 	return null
 
 // "Draw its lines" at the axis: a blank sheet in hand becomes its sheet.

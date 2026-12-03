@@ -164,9 +164,10 @@
 	possible_transfer_amounts = list(1,10)
 	amount_per_transfer_from_this = 10
 	volume = 10
-	New()
+	New(loc, initial_salt = 10)
 		..()
-		reagents.add_reagent("sodiumchloride", 10)
+		if (initial_salt > 0)
+			reagents.add_reagent("sodiumchloride", initial_salt)
 
 /obj/item/weapon/reagent_containers/food/condiment/saltpile/empty		//Separate from above since it's a small shaker rather then
 	name = "salt pile"
@@ -176,6 +177,8 @@
 	possible_transfer_amounts = list(1,10)
 	amount_per_transfer_from_this = 10
 	volume = 10
+	New(loc)
+		..(loc, 0)
 
 /obj/item/weapon/reagent_containers/food/condiment/saltshaker		//Separate from above since it's a small shaker rather then
 	name = "Salt Shaker"											//	a large one.

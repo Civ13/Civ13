@@ -95,7 +95,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-underground', 'records', 'accounts', 'add-regions')
+                 'migrate-underground', 'records', 'accounts', 'add-regions', 'clear-travel-hold')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -786,7 +786,7 @@ def region_config(group, region):
             'state_dir': str(path / 'data' / 'shard-host'), 'public': bool(public),
             'save_timeout_seconds': group['save_timeout_seconds'], 'start_timeout_seconds': group['start_timeout_seconds'],
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
-            'group_config': group['_path'], 'region': region['id'],
+            'group_config': group['_path'], 'region': region['id'], 'persistent': group['persistent'],
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'group': group['group'], 'python': group['python'], 'transfer_port': region.get('transfer_port'),
             'peers': [r['id'] for r in group['regions'] if r['id'] != region['id']],
@@ -850,7 +850,7 @@ def detach(argv, cwd, log):
         # A hidden console (its own children open no window), outside the starter's job.
         return gaia_host.popen_detached(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                                        start_new_session=os.name != 'nt', close_fds=True).pid
+                                        start_new_session=os.name != 'nt', close_fds=True, log=log).pid
     finally:
         if log:
             out.close()
@@ -1077,9 +1077,16 @@ class RegionHost(Host):
         report['build'] = self.live_dmb_name()
         if not cached and self.keep_down():
             report['keep_down'] = True  # travellers never start it (group config keep_down)
-        if self.lock.exists() and (self.read_state() or {}).get('action') in ('handover', 'auto-handover'):
-            port = self.config['standby_port'] if cached else self.standby_port()
-            report['standby'] = {'port': port, 'listening': self.platform.listening(port)}
+        operation = report['operation'] or {}
+        action = operation.get('action')
+        if self.lock.exists() and action in ('handover', 'auto-handover', 'update-handover'):
+            if action == 'update-handover':
+                # This action can spend hours building first. The handover records its port when it begins.
+                port = operation.get('standby_port')
+            else:
+                port = self.config['standby_port'] if cached else self.standby_port()
+            if type(port) is int:
+                report['standby'] = {'port': port, 'listening': self.platform.listening(port)}
         return report
 
     def work(self, action, operation):
@@ -1205,12 +1212,18 @@ class RegionHost(Host):
                 self.mark_stage_urgent()
             raise Refused('a build is already being staged')
         operation = secrets.token_hex(16)
-        with os.fdopen(descriptor, 'w') as handle:
-            handle.write(operation)
+        try:
+            with os.fdopen(descriptor, 'w') as handle:
+                handle.write(operation)
+            self.write_json(self.stage_file, {'operation': operation, 'phase': 'accepted', 'error': None,
+                                              'updated': int(self.platform.now())})
+        except OSError:
+            # The caller still owns the lock because the worker has yet to be requested.
+            gaia_host.remove_file(self.urgent_marker(), quiet=True)
+            gaia_host.remove_file(self.stage_lock, quiet=True)
+            raise
         if urgent:
             self.mark_stage_urgent()
-        self.write_json(self.stage_file, {'operation': operation, 'phase': 'accepted', 'error': None,
-                                          'updated': int(self.platform.now())})
         self.platform.detach([sys.executable, '-I', '-B', str(self.script), '--config', self.config['_path'],
                               '--worker', 'stage', operation])
         return {'accepted': True, 'action': 'stage', 'operation': operation}
@@ -2465,7 +2478,7 @@ class RegionHost(Host):
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not self.saved_since_last_client():
+                if not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
@@ -2525,7 +2538,7 @@ class RegionHost(Host):
                 before = self.world()
                 if (not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0
                         or before.get('session') != session or not guards_empty_handover(before)
-                        or not self.saved_since_last_client()):
+                        or not (self.saved_since_last_client() or gaia_host.world_unplayed(before))):
                     self.record(retryable=True)
                     raise RuntimeError('the world is no longer confirmed empty and ready; automatic update deferred')
             warning = self.shutdown_warning()
@@ -2536,6 +2549,11 @@ class RegionHost(Host):
             fields = gaia_host.warning_fields(before, warning)
             if automatic:
                 fields = {**(fields or {}), 'only_if_empty': '1'}
+            if gaia_host.world_unplayed(before):
+                # Nobody has played since this world started: its last save is moved as it is
+                # (Val, 2026-12-02). A player arriving first makes the world save after all.
+                fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
+                self.record(phase='moving the last save (nobody has played since the world started)')
             answer = (self.platform.query(port, token, 'handover_save', operation, session, extra=fields) if fields
                       else self.platform.query(port, token, 'handover_save', operation, session))
             if answer.get('operation') != operation:
@@ -3691,6 +3709,60 @@ def enrol(group, region_id):
     if not (region_dir(group, region_id) / 'config' / 'transfer-token.txt').exists():
         raise Refused('region %s is not set up; run setup first' % region_id)
     return {'region': region_id, 'enrolled': enrol_region(group, region_id)}
+
+
+def clear_travel_hold(group, region_id, apply=False):
+    """Lift a region's rollback travel hold when nothing is in flight.
+
+    A world that loaded a save older than its travel store (or one with no
+    travel record) puts the store on hold, and every save it makes after that
+    repeats the older ledger, so the hold returns at each start. With nothing in
+    flight there is nothing to lose or duplicate: the store is backed up, its
+    ledger is set back to the loaded save's, and the hold is cleared
+    (RegionStore.clear_rollback_hold). The world keeps its own hold in memory,
+    so it must be restarted afterwards. Without apply, only the plan.
+    """
+    region = next((r for r in group['regions'] if r['id'] == region_id), None)
+    if region is None:
+        raise Refused('no region %s in the group' % region_id)
+    if not group['transfers']:
+        raise Refused('this group has no transfers')
+    store_path = Path(region_config(group, region)['state_dir']) / 'transfers.sqlite'
+    if not store_path.exists():
+        raise Refused('region %s has no travel store yet' % region_id)
+    if str(TRANSFER_TOOLS.parents[1]) not in sys.path:
+        sys.path.insert(0, str(TRANSFER_TOOLS.parents[1]))
+    from tools.transfer_storage.region import RegionStore, TransferError
+    store = RegionStore(str(store_path), region['id'], group['group'])
+    try:
+        plan = store.rollback_hold()
+        if plan is None:
+            reason = store.status()['hold_reason']
+            raise Refused('region %s is not on a rollback hold%s' % (region_id, ' (%s)' % reason if reason else ''))
+        result = {'region': region_id, 'hold': plan['reason'], 'in_flight': plan['in_flight'],
+                  'ledger': {'store': plan['store_ledger'], 'loaded_save': plan['loaded_ledger']}}
+        if plan['in_flight']:
+            raise Refused('travel is still in flight in %s (%s); follow the travel storage recovery steps instead'
+                          % (region_id, ', '.join('%s %d' % item for item in sorted(plan['in_flight'].items()))))
+        if not apply:
+            result['next'] = 'run again with --apply, then restart the region'
+            return result
+        backups = store_path.parent / 'travel-hold-backups'
+        backups.mkdir(exist_ok=True)
+        backup = backups / ('transfers-%s.sqlite' % time.strftime('%Y%m%d-%H%M%S'))
+        copy = sqlite3.connect(str(backup))
+        try:
+            store.db.backup(copy)
+        finally:
+            copy.close()
+        try:
+            store.clear_rollback_hold(plan['reason'])
+        except TransferError as error:
+            raise Refused(str(error))
+        result.update(cleared=True, backup=str(backup), next='restart the region so its world reconciles')
+        return result
+    finally:
+        store.close()
 
 
 def enrol_region(group, region_id):
@@ -5334,7 +5406,7 @@ def main(argv=None):
     parser.add_argument('--port', type=int, help='set-port: the game port')
     parser.add_argument('--transfer-port', type=int, help='set-port: the transfer agent port')
     parser.add_argument('--standby-port', type=int, help='set-port: the handover standby port')
-    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions: carry the plan out (without it, only the plan)')
+    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, clear-travel-hold: carry the plan out (without it, only the plan)')
     parser.add_argument('--bot-profile', help='set-gate: the bot profile.json to repoint (default: the group\'s bot_profile)')
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
@@ -5387,6 +5459,10 @@ def main(argv=None):
             if not args.region:
                 parser.error('enrol needs --region')
             result = enrol(group, args.region)
+        elif args.action == 'clear-travel-hold':
+            if not args.region:
+                parser.error('clear-travel-hold needs --region')
+            result = clear_travel_hold(group, args.region, args.apply)
         elif args.action == 'status':
             result = group_status(group, args.region)
         elif args.action == 'check-update':

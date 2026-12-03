@@ -18,11 +18,7 @@
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
 		return WWinput(user, "Choose a colour for [what].", "Dye", current || FABRIC_UNDYED, "color")
-	var/list/menu = list()
-	for (var/dye in dyes)
-		menu["[dye][dyes[dye] == lowertext(current) ? " (current)" : ""]"] = dyes[dye]
-	var/picked = WWinput(user, "Choose a dye for [what]. Learning more tailoring brings more dyes.", "Dye", null, menu)
-	return (picked in menu) ? menu[picked] : null
+	return tailoring_pick_dye(user, "Choose a dye for [what]. Learning more tailoring brings more dyes.", dyes, current)
 
 /// Returns the dye name for a fabric colour, dyed for unknown dyes, or null when undyed.
 /proc/fabric_dye_label(color)
@@ -45,29 +41,33 @@
 		return FALSE
 	return TRUE
 
-/// Returns the colour of the bed's padding, the dye for cloth or the material colour.
-/obj/structure/bed/proc/padding_shade()
+/// Returns the cloth dye when set, otherwise the padding material colour.
+/proc/furniture_padding_shade(material/padding_material, padding_color)
 	if (padding_color && padding_material && padding_material.name == "cloth")
 		return padding_color
 	return padding_material ? padding_material.icon_colour : null
+
+/// Returns the colour of the bed's padding, the dye for cloth or the material colour.
+/obj/structure/bed/proc/padding_shade()
+	return furniture_padding_shade(padding_material, padding_color)
 
 /// Returns the colour of the stool's padding, the dye for cloth or the material colour.
 /obj/item/weapon/stool/proc/padding_shade()
-	if (padding_color && padding_material && padding_material.name == "cloth")
-		return padding_color
-	return padding_material ? padding_material.icon_colour : null
+	return furniture_padding_shade(padding_material, padding_color)
+
+/// Returns the padding material label, with the dye name for coloured cloth.
+/proc/furniture_padding_label(material/padding_material, padding_color, use_name = FALSE)
+	var/base = use_name ? padding_material.use_name : padding_material.display_name
+	var/dye = padding_material.name == "cloth" ? fabric_dye_label(padding_color) : null
+	return dye ? "[dye] [base]" : base
 
 /// Returns the padding name for the bed, with its dye name for cloth. Uses use_name when set.
 /obj/structure/bed/proc/padding_label(use_name = FALSE)
-	var/base = use_name ? padding_material.use_name : padding_material.display_name
-	var/dye = padding_material.name == "cloth" ? fabric_dye_label(padding_color) : null
-	return dye ? "[dye] [base]" : base
+	return furniture_padding_label(padding_material, padding_color, use_name)
 
 /// Returns the padding name for the stool, with its dye name for cloth. Uses use_name when set.
 /obj/item/weapon/stool/proc/padding_label(use_name = FALSE)
-	var/base = use_name ? padding_material.use_name : padding_material.display_name
-	var/dye = padding_material.name == "cloth" ? fabric_dye_label(padding_color) : null
-	return dye ? "[dye] [base]" : base
+	return furniture_padding_label(padding_material, padding_color, use_name)
 
 // Returns TRUE when the click was a dye step.
 /// Dyes the bed's cloth padding with cloth W for user. Returns TRUE when W was handled.

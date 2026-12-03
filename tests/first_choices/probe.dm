@@ -1,4 +1,4 @@
-// Native probe of code/modules/research_tree/first_choices.dm and the bottom hover line,
+// Native probe of code/modules/client/first_choices.dm and the bottom hover line,
 // included by tests/ecology_spawning/run_linux.py, never by the game DME.
 /world
 	hub = ""
@@ -42,6 +42,15 @@ var/choice_runtime_error = FALSE
 			if (!(first_choice_hud[label] in all_ui_styles))
 				all_styles = FALSE
 		choice_check(all_styles, "every HUD style is offered")
+		var/mob/living/human/choice_tester/H = new(locate(2, 2, 1))
+		var/datum/agent_character/player = new
+		player.body = H
+		agent_characters[H] = player
+		var/hover = pick_preference_choice(H, "Where should hover text go?", "Hover text", first_choice_hover, 0)
+		choice_check(hover == "Hidden" && first_choice_hover[hover] == 0, "the picker keeps the current zero-valued option")
+		player.pending_choice = "Cancel"
+		player.pending_choice_until = world.time + 10
+		choice_check(isnull(pick_preference_choice(H, "Where should hover text go?", "Hover text", first_choice_hover, 2)), "cancel returns no setting")
 		var/datum/preferences/P = new
 		choice_check(!P.first_choices_done && !P.hover_text_bottom && P.hover_text_enabled && P.tap_step, "a new account has not chosen and starts with the defaults")
 	catch(var/exception/e)

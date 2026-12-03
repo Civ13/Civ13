@@ -23,6 +23,12 @@ def translate(source):
         'for (current in current_list)': 'for current in ctx.dogs:',
         'if (!isDeleted(current))': 'if not current["deleted"]:',
         'var/mob/living/simple_animal/complex_animal/dog/dog = current': 'dog = current',
+        'var/atom/follow_target = dog.following': 'follow_target = dog["following"]',
+        'if (follow_target && (QDELETED(follow_target) || !get_turf(follow_target)) && !ecology_animal_frozen(dog))':
+            'if follow_target and (dog["follow_deleted"] or not dog["follow_on_map"]) and not dog["frozen"]:',
+        'if (dog.walking_to == follow_target)': 'if dog["following_target"]:',
+        'dog.walking_to = null': 'dog["walking_to"] = False',
+        'dog.following = null': 'dog["following"] = False',
         'if (dog.stat == CONSCIOUS && dog.walking_to && !ecology_animal_frozen(dog))':
             'if dog["conscious"] and dog["walking_to"] and not dog["frozen"]:',
         'if (ismob(dog.walking_to))': 'if dog["target_is_mob"]:',
@@ -77,7 +83,8 @@ def translate(source):
 def dog(name='dog', **changes):
     result = dict(name=name, deleted=False, conscious=True, walking_to=True,
                   frozen=False, target_is_mob=True, movement_age=0, dx=2, dy=0,
-                  following_target=True, turf_dense=False, objects=[], direction='EAST')
+                  following=True, following_target=True, follow_deleted=False,
+                  follow_on_map=True, turf_dense=False, objects=[], direction='EAST')
     result.update(changes)
     return result
 
@@ -149,6 +156,25 @@ class DogProcessTests(unittest.TestCase):
         for name in ('recent', 'nonmob', 'different_following'):
             expected.extend([(name, 'step'), (name, 'list_check'), (name, 'tick_check')])
         self.assert_parity(dogs, expected)
+
+    def test_unavailable_follow_releases_only_its_own_movement(self):
+        absent = dog('absent', follow_on_map=False, movement_age=30)
+        removed = dog('removed', follow_deleted=True, walking_to=False)
+        pursuit = dog('pursuit', follow_deleted=True, following_target=False)
+        sleeper = dog('sleeper', movement_age=30)
+        frozen = dog('frozen', follow_on_map=False, frozen=True)
+
+        result = trace_details(self.new, [absent, removed, pursuit, sleeper, frozen])
+
+        self.assertFalse(absent['following'])
+        self.assertFalse(absent['walking_to'])
+        self.assertFalse(removed['following'])
+        self.assertFalse(pursuit['following'])
+        self.assertTrue(pursuit['walking_to'])
+        self.assertEqual(result.stepped, [('pursuit', 'EAST')])
+        self.assertTrue(sleeper['following'])
+        self.assertTrue(frozen['following'])
+        self.assertIn(('absent', 'tick_check'), result.events)
 
     def test_dense_object_suppression_negative_control(self):
         marker = '\t\t\t\t\t\tstep(dog, direction)'

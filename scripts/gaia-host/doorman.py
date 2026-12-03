@@ -28,6 +28,7 @@ address for bans and logs.
 from __future__ import annotations
 
 import ipaddress
+import os
 import json
 import socket
 import struct
@@ -695,6 +696,10 @@ class Doorman:
         threading.Thread(target=self.accept_forever, args=(server,), daemon=True).start()
         for watch in self.groups:
             threading.Thread(target=self.publish_launcher_status, args=(watch,), daemon=True).start()
+        if os.name == 'nt':
+            # Starts asked for by callers that cannot leave their job (spawn_relay.py).
+            import spawn_relay
+            threading.Thread(target=spawn_relay.serve_forever, daemon=True).start()
         print(json.dumps({'doorman': '%s:%d' % (self.bind, self.port), 'instances': sorted(self.instances)}), flush=True)
         while True:
             self.platform.sleep(self.step())

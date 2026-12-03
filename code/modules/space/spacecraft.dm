@@ -37,9 +37,10 @@
 #define SPACECRAFT_TANK 120
 #define SPACECRAFT_THRUST 50
 // Propellant a chart step at full burn costs.
-#define SPACECRAFT_BURN_PER_STEP 0.25
+#define SPACECRAFT_BURN_PER_STEP 0.1
 #define SPACECRAFT_STEP_DELAY 5
 #define SPACECRAFT_MAX_THRUST_TILES 8
+#define SPACECRAFT_BURN_PER_TILE 1
 // Clear tiles kept round a hull that arrives somewhere.
 #define SPACECRAFT_BERTH_CLEAR 2
 #define SPACECRAFT_LANES "transit"
@@ -74,6 +75,60 @@ var/global/list/spacecraft_helms = list()
 
 /datum/craft_body/turfs/spacecraft/placed()
 	return helm && !QDELETED(helm) && isturf(helm.loc) && helm.z == z && ..()
+
+// ---- What she is and does, for her hull and for her plan alike ----
+// A spacecraft plan (spacecraft_figures.dm) says what the ship built from it
+// will do. These are the sums the ship herself uses, so the two cannot differ.
+
+// Docked modules share the wall between them, so a tile counts once.
+/// Returns the hull offsets, list(x, y) or list(x, y, deck), of modules centred on each list(x, y, deck) of centres.
+/proc/spacecraft_footprint(list/centres)
+	. = list()
+	var/list/seen = list()
+	var/r = HABITAT_MODULE_RADIUS
+	for (var/list/C in centres)
+		for (var/dx = -r, dx <= r, dx++)
+			for (var/dy = -r, dy <= r, dy++)
+				var/key = "[C[1] + dx],[C[2] + dy],[C[3]]"
+				if (seen[key])
+					continue
+				seen[key] = TRUE
+				. += list(C[3] ? list(C[1] + dx, C[2] + dy, C[3]) : list(C[1] + dx, C[2] + dy))
+
+/// Returns the tiles of hull of modules standing in each list(col, row, deck) of slots, one module pitch apart.
+/proc/spacecraft_slot_tiles(list/slots)
+	var/list/centres = list()
+	for (var/list/S in slots)
+		centres += list(list(S[1] * HABITAT_MODULE_SPACING, -S[2] * HABITAT_MODULE_SPACING, S[3]))
+	return length(spacecraft_footprint(centres))
+
+/// Returns the units of rocket propellant a spacecraft's tank holds.
+/proc/spacecraft_tank_units()
+	return SPACECRAFT_TANK
+
+/// Returns the chart squares a second a second her main engine gives a hull of that many tiles.
+/proc/spacecraft_full_accel(tiles)
+	return SPACECRAFT_THRUST / max(1, tiles) * CHART_ACCEL_PER_THRUST
+
+/// Returns the propellant her main engine burns in one chart step at that share of full power.
+/proc/spacecraft_step_burn(share = 1)
+	return clamp(share, 0, 1) * SPACECRAFT_BURN_PER_STEP
+
+/// Returns the propellant that many seconds of full burn take.
+/proc/spacecraft_burn_units(seconds)
+	return seconds / CHART_STEP_SECONDS * spacecraft_step_burn(1)
+
+/// Returns the propellant one tile on her thrusters takes.
+/proc/spacecraft_thruster_tile_burn()
+	return SPACECRAFT_BURN_PER_TILE
+
+/// Returns the tiles a second she makes on her thrusters.
+/proc/spacecraft_thruster_pace()
+	return 10 / SPACECRAFT_STEP_DELAY
+
+/// Returns the most tiles one firing of her thrusters moves her.
+/proc/spacecraft_thruster_reach()
+	return SPACECRAFT_MAX_THRUST_TILES
 
 // Reads the hull again from the module the helm stands in: that module,
 // every module docked to it and every deck joined to them through node
@@ -116,25 +171,17 @@ var/global/list/spacecraft_helms = list()
 	z = start.z
 	px = start.x
 	py = start.y
-	var/list/seen = list()
-	var/list/of = list()
+	var/list/centres = list()
 	var/list/per_deck = list()
 	var/low = 0
 	var/high = 0
-	var/r = HABITAT_MODULE_RADIUS
 	for (var/obj/structure/habitat_core/C in found)
 		var/deck = deck_of[C]
 		low = min(low, deck)
 		high = max(high, deck)
 		per_deck["[deck]"] = (per_deck["[deck]"] || 0) + 1
-		for (var/dx = -r, dx <= r, dx++)
-			for (var/dy = -r, dy <= r, dy++)
-				var/key = "[C.x + dx - px],[C.y + dy - py],[deck]"
-				if (seen[key])
-					continue
-				seen[key] = TRUE
-				of += list(deck ? list(C.x + dx - px, C.y + dy - py, deck) : list(C.x + dx - px, C.y + dy - py))
-	set_offsets(of)
+		centres += list(list(C.x - px, C.y - py, deck))
+	set_offsets(spacecraft_footprint(centres))
 	for (var/deck in per_deck)
 		if (per_deck[deck] > SPACECRAFT_MAX_MODULES)
 			fault = "she is [per_deck[deck]] modules on one deck, and more than [SPACECRAFT_MAX_MODULES] is a station, not a ship"
@@ -253,7 +300,7 @@ var/global/list/spacecraft_helms = list()
 /datum/craft_drive/spacecraft/burn(share = 1)
 	if (!ready())
 		return 0
-	var/need = clamp(share, 0, 1) * SPACECRAFT_BURN_PER_STEP
+	var/need = spacecraft_step_burn(share)
 	if (need <= 0)
 		return 1
 	if (helm.propellant >= need)
@@ -658,7 +705,7 @@ var/global/list/spacecraft_helms = list()
 		return
 	if (thrust_left > 0)
 		return "her thrusters are already firing"
-	if (propellant < 1)
+	if (propellant < SPACECRAFT_BURN_PER_TILE)
 		return "her tank is dry"
 	return null
 
@@ -681,7 +728,7 @@ var/global/list/spacecraft_helms = list()
 	var/datum/craft/S = helm_craft()
 	var/datum/craft_body/turfs/spacecraft/B = S ? S.body : null
 	var/turf/O = B ? B.origin() : null
-	if (!O || propellant < 1)
+	if (!O || propellant < SPACECRAFT_BURN_PER_TILE)
 		thrust_left = 0
 		return FALSE
 	var/dx = (thrust_dir == EAST) - (thrust_dir == WEST)
@@ -695,9 +742,9 @@ var/global/list/spacecraft_helms = list()
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters cut out: [B.last_refusal]."))
 		return FALSE
-	propellant = max(0, propellant - 1)
+	propellant = max(0, propellant - SPACECRAFT_BURN_PER_TILE)
 	thrust_left = max(0, thrust_left - 1)
-	if (propellant < 1 && thrust_left > 0)
+	if (propellant < SPACECRAFT_BURN_PER_TILE && thrust_left > 0)
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters sputter out: the tank is dry."))
 	if (thrust_left <= 0)

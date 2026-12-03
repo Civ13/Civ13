@@ -149,12 +149,14 @@
 		var/roster = slot_check ? "?character_lobby=1" : ""
 		C << link("byond://[gate_address()][roster]")
 		return TRUE
-	if(!public)
-		// Region ports are closed to the internet behind a relay; only a true
-		// local connection (the host) can use one directly.
-		if(C.local_connection())
-			C << link("byond://[peer["address"]][slot_check]")
-			return TRUE
+	// Region ports are closed to the internet behind a relay; only a true
+	// local connection (the host) can use one directly. The host is never
+	// sent out to the relay: their loopback route never matches the public
+	// address their hairpin link arrives from, and DreamSeeker closed on that
+	// hop from 127.0.0.1:1714 (Val, 2026-12-02). They are linked straight to
+	// the region's port once it is up.
+	var/host_direct = C.local_connection()
+	if(!public && !host_direct)
 		to_chat(C, SPAN_WARNING("The way to [html_encode(peer["name"])] cannot be found from here. Reconnect through [html_encode(gate_address())] and try again."))
 		return FALSE
 	if(wake && peer["state"] != "UP")
@@ -171,6 +173,11 @@
 	if(!C)
 		return FALSE
 	var/port = shard_address_port(peer["address"])
+	// Peer addresses name the public host, whose region ports the router does
+	// not forward; the host reaches them on loopback, as the relay does.
+	if(host_direct)
+		C << link("byond://127.0.0.1:[port][slot_check]")
+		return TRUE
 	// A player on the host's own network reached this world from a LAN address,
 	// but their link to the relay goes out through the router and comes back
 	// from its public address (Val, Join to Gaia, 2026-11-15): route that one.
@@ -297,6 +304,10 @@
 		var/practice = tutorial_region_peer()
 		if(practice)
 			tutorial_region_send(src, practice)
+		return
+	if("region_wake" in href_list)
+		if(usr && usr == mob)
+			wake_region_from_panel(href_list["region_wake"], href_list["region_directory"], href_list["region_wake_token"])
 		return
 	// The Regions panel's Refresh: ask the regions again and redraw it in place.
 	if(href_list["region_refresh"])

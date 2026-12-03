@@ -109,10 +109,10 @@ describe('Character Notes', () => {
     expect(card('Discoveries').textContent).toBe('Discoveries1Named without a colonLoose lineLabel only');
     expect(container.querySelectorAll('.notes-lines')).toHaveLength(2); expect(container.querySelectorAll('.notes-notice')).toHaveLength(0);
   });
-  it('states read-only quietly: a footnote and a calm title-bar status, only for Notes', () => {
+  it('states read-only quietly with a footnote and a calm title-bar status', () => {
     render(<CharacterNotes {...ui()} />);
     expect(screen.getByText(/These notes are for reading only\. Use the 'Notes' verb in the 'IC' tab to re-open this window\./)).toBeTruthy();
-    expect([...readers]).toEqual(['character_notes.tmpl']);
+    expect(readers.has('character_notes.tmpl')).toBe(true);
     cleanup();
     render(<TitleBar title="Notes" status={1} reader onSlot={() => {}} onClose={() => {}} />);
     expect(screen.getByRole('img', { name: 'Read-only' }).className).toContain('--calm');

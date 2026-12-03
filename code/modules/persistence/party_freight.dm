@@ -222,12 +222,58 @@
 		var/list/shipment = party_freight_shipment(stored[i])
 		. += shipment["name"]
 
-// Asks what to ship and packs it for party. Returns the shipment text, or
-// null when nothing went. held is how many shipments party already keeps there.
-/proc/party_freight_ship(obj/structure/S, party, held, capacity, place, mob/living/human/H, from_crate)
-	if(held >= capacity)
-		to_chat(H, SPAN_WARNING("[place] is full: it keeps [capacity] shipments."))
+// Keeps a pending freight choice at its original post, party and connection.
+/datum/party_freight_menu
+	var/obj/structure/post
+	var/obj/structure/region_gate/railway_station/train
+	var/turf/site
+	var/obj/map_metadata/region
+	var/land
+	var/datum/admission
+	var/mob/living/human/user
+	var/client/connection
+	var/connected
+	var/party
+
+/datum/party_freight_menu/New(obj/structure/S, mob/living/human/H, owner)
+	if(!istype(S) || !istype(H))
+		return
+	post = S
+	if(istype(S, /obj/structure/region_gate/railway_station))
+		train = S
+	site = S.loc
+	region = map
+	land = shard_group.region
+	admission = persistence_admission_identity
+	user = H
+	connection = H.client
+	connected = !!connection
+	party = owner
+
+/// Checks the original freight post, actor and party after a wait.
+/datum/party_freight_menu/proc/current()
+	if(!party || QDELETED(post) || QDELETED(user) || !site || post.loc != site || map != region || shard_group.region != land || admission != persistence_admission_identity)
+		return FALSE
+	if(user.stat != CONSCIOUS || !post.Adjacent(user) || user.client != connection || (connected && (!connection || connection.mob != user)))
+		return FALSE
+	return party_train_party_of(user) == party && (!train || (train.completed && train.party == party))
+
+/// Checks live capacity, including shipments added while a crate picker was open.
+/datum/party_freight_menu/proc/has_space()
+	var/capacity = train ? PARTY_FREIGHT_TRAIN : safehouse_capacity(party)
+	var/held = train ? length(party_freight_indexes(train.freight, party)) : length(safehouse_shipments(party))
+	if(held < capacity)
+		return TRUE
+	to_chat(user, SPAN_WARNING("[train ? "The train" : "Your safe house"] is full: it keeps [capacity] shipments."))
+	return FALSE
+
+// Asks what to ship and packs it for the party. Returns its saved shipment text.
+/proc/party_freight_ship(datum/party_freight_menu/menu, from_crate)
+	if(!menu.has_space())
 		return null
+	var/obj/structure/S = menu.post
+	var/mob/living/human/H = menu.user
+	var/party = menu.party
 	var/atom/movable/goods
 	if(from_crate)
 		var/list/crates = party_freight_crates(S)
@@ -236,13 +282,13 @@
 			return null
 		goods = crates[1]
 		if(crates.len > 1)
-			var/list/picks = list()
+			var/list/rows = list()
+			var/list/sites = list()
 			for(var/obj/structure/closet/crate/C in crates)
-				picks["[C.name] ([dir2text(get_dir(S, C))])"] = C
-			var/pick = WWinput(H, "Which crate goes?", S.name, "Cancel", picks + list("Cancel"))
-			goods = picks[pick]
-			// The prompt slept: check the crate and the post again.
-			if(!goods || QDELETED(goods) || QDELETED(S) || !S.Adjacent(H) || party_freight_busy() || !(goods in party_freight_crates(S)))
+				sites[C] = C.loc
+				rows += list(picker_option("[rows.len + 1]. [C.name] ([dir2text(get_dir(S, C))])", "", C, value = C))
+			goods = pick_option(H, "Which crate goes?", S.name, rows)
+			if(QDELETED(goods) || !(goods in sites) || goods.loc != sites[goods] || !menu.current() || party_freight_busy() || !(goods in party_freight_crates(S)) || !menu.has_space())
 				return null
 	else
 		goods = H.get_active_hand()
@@ -255,20 +301,24 @@
 		return null
 	var/list/shipment = json_decode(text)
 	log_game("Party freight: [key_name(H)] shipped [shipment["name"]] for [party] to [S] at [S.x],[S.y],[S.z].")
-	to_chat(H, SPAN_NOTICE("[shipment["name"]] is packed off to [lowertext(place)]."))
+	to_chat(H, SPAN_NOTICE("[shipment["name"]] is packed off to [menu.train ? "the train" : "your safe house"]."))
 	return text
 
-// Asks which of the shipment texts to bring back. Returns the chosen text.
-/proc/party_freight_pick(obj/structure/S, list/texts, mob/living/human/H)
-	if(!texts.len)
+/// Picks an exact saved shipment. Only its label and presentation reach the browser.
+/proc/party_freight_pick(obj/structure/S, list/texts, mob/living/human/H, question = "Which shipment should come back?", pick_single = FALSE)
+	if(!length(texts))
 		to_chat(H, SPAN_WARNING("Nothing of yours is stored here."))
 		return null
-	var/list/picks = list()
-	for(var/n in 1 to texts.len)
-		var/list/shipment = party_freight_shipment(texts[n])
-		picks["[n]. [shipment["name"]]"] = texts[n]
-	var/pick = picks.len == 1 ? picks[1] : WWinput(H, "Which shipment should come back?", S.name, "Cancel", picks + list("Cancel"))
-	return picks[pick]
+	if(length(texts) == 1 && !pick_single)
+		return texts[1]
+	var/list/rows = list()
+	for(var/text in texts)
+		var/list/shipment = party_freight_shipment(text)
+		if(!shipment)
+			continue
+		var/preview = shipment["crate"] ? text2path(shipment["crate"]) : /obj/item/weapon/paper
+		rows += list(picker_option("[rows.len + 1]. [shipment["name"]]", "", preview, value = text))
+	return pick_option(H, question, S.name, rows)
 
 // Takes one copy of text out of stored and rebuilds it at H's feet.
 /proc/party_freight_recall(obj/structure/S, list/stored, text, party, mob/living/human/H)
@@ -341,13 +391,6 @@ var/global/list/safehouse_depots = list()
 /obj/structure/safehouse_depot/ex_act(severity)
 	return
 
-// The depot holding shipment text of this land's safe houses, if any.
-/proc/safehouse_depot_holding(text)
-	for(var/obj/structure/safehouse_depot/D in safehouse_depots)
-		if(!QDELETED(D) && (text in D.freight))
-			return D
-	return null
-
 // Every safe house shipment of party in this land, as text = depot.
 /proc/safehouse_shipments(party)
 	. = list()
@@ -376,42 +419,43 @@ var/global/list/safehouse_depots = list()
 	if(party_freight_busy())
 		to_chat(H, SPAN_WARNING("The depot is busy. Try again in a moment."))
 		return
+	var/datum/party_freight_menu/menu = new(src, H, party)
 	var/list/held = safehouse_shipments(party)
-	var/list/options = list("Ship what you hold" = "hand", "Ship a crate next to the depot" = "crate")
+	var/list/options = list(
+		picker_option("Ship what you hold", "", /obj/item/weapon/paper, value = "hand"),
+		picker_option("Ship a crate next to the depot", "", /obj/structure/closet/crate, value = "crate"))
 	if(held.len)
-		options["Recall a shipment"] = "recall"
-	options["Safe house rooms and work"] = "rooms"
+		options += list(picker_option("Recall a shipment", "", /obj/structure/closet/crate, value = "recall"))
+	options += list(picker_option("Safe house rooms and work", "", /obj/structure/safehouse_depot, value = "rooms"))
 	if(held.len && shard_group.enabled)
-		options["Forward a shipment to another land"] = "forward" // safehouse_forwarding.dm
-	var/choice = WWinput(H, "[party_train_party_name(party)]'s safe house holds [held.len]/[safehouse_capacity(party)] shipments.", name, "Cancel", options + list("Cancel"))
-	if(!(choice in options))
+		options += list(picker_option("Forward a shipment to another land", "", /obj/item/weapon/paper, value = "forward"))
+	var/action = pick_option(H, "[party_train_party_name(party)]'s safe house holds [held.len]/[safehouse_capacity(party)] shipments.", name, options)
+	if(!action || !menu.current() || busy || party_freight_busy())
 		return
-	if(options[choice] == "rooms")
-		rooms_menu(H, party)
+	if(action == "rooms")
+		rooms_menu(menu)
 		return
-	if(options[choice] == "forward")
-		forward_menu(H, party)
+	if(action == "forward")
+		forward_menu(menu)
 		return
-	use_depot(H, party, options[choice])
+	use_depot(menu, action)
 
-/obj/structure/safehouse_depot/proc/use_depot(mob/living/human/H, party, action)
-	if(busy || QDELETED(src) || !Adjacent(H) || party_train_party_of(H) != party)
+/obj/structure/safehouse_depot/proc/use_depot(datum/party_freight_menu/menu, action)
+	if(busy || !menu || menu.post != src || !menu.current())
 		return
+	var/mob/living/human/H = menu.user
+	var/party = menu.party
 	busy = TRUE
-	if(do_after(H, PARTY_FREIGHT_TIME, src) && !QDELETED(src) && Adjacent(H) && !party_freight_busy() && party_train_party_of(H) == party)
-		var/list/held = safehouse_shipments(party)
+	if(do_after(H, PARTY_FREIGHT_TIME, src) && menu.current() && !party_freight_busy())
 		if(action == "recall")
 			// The party's shipments may lie in any depot of this land.
-			var/list/texts = list()
-			for(var/text in held)
-				texts += text
-			var/text = party_freight_pick(src, texts, H)
-			var/obj/structure/safehouse_depot/D = text ? safehouse_depot_holding(text) : null
-			// The prompt slept: the shipment may have gone already.
-			if(D && Adjacent(H) && !party_freight_busy() && party_train_party_of(H) == party)
+			var/list/held = safehouse_shipments(party)
+			var/text = party_freight_pick(src, held, H)
+			var/obj/structure/safehouse_depot/D = text ? held[text] : null
+			if(!QDELETED(D) && menu.current() && !party_freight_busy())
 				party_freight_recall(src, D.freight, text, party, H)
 		else
-			var/text = party_freight_ship(src, party, held.len, safehouse_capacity(party), "Your safe house", H, action == "crate")
+			var/text = party_freight_ship(menu, action == "crate")
 			if(text)
 				freight += text
 	busy = FALSE
@@ -423,30 +467,34 @@ var/global/list/safehouse_depots = list()
 
 // Boarding stays the default answer, so an agent-driven character still boards.
 /obj/structure/region_gate/railway_station/proc/freight_menu(mob/living/human/H)
+	var/datum/party_freight_menu/menu = new(src, H, party)
 	var/list/names = party_freight_names(freight, party)
-	var/list/options = list("Board the train" = "board", "Load what you hold" = "hand", "Load a crate next to the office" = "crate")
+	var/list/options = list(
+		picker_option("Board the train", "", src, value = "board"),
+		picker_option("Load what you hold", "", /obj/item/weapon/paper, value = "hand"),
+		picker_option("Load a crate next to the office", "", /obj/structure/closet/crate, value = "crate"))
 	if(names.len)
-		options["Unload a shipment"] = "recall"
-	var/choice = WWinput(H, "The train carries [names.len]/[PARTY_FREIGHT_TRAIN] shipments[names.len ? ": [english_list(names)]" : ""].", name, "Board the train", options + list("Cancel"))
-	if(!(choice in options))
+		options += list(picker_option("Unload a shipment", "", /obj/structure/closet/crate, value = "recall"))
+	var/action = pick_option(H, "The train carries [names.len]/[PARTY_FREIGHT_TRAIN] shipments[names.len ? ": [english_list(names)]" : ""].", name, options, "Board the train")
+	if(!action || !menu.current())
 		return
-	var/action = options[choice]
 	if(action == "board")
 		travel(H)
 		return
-	if(freight_busy || QDELETED(src) || !Adjacent(H) || !party_train_may_board(H, party))
+	if(freight_busy)
 		return
 	if(party_freight_busy())
 		to_chat(H, SPAN_WARNING("The office is busy. Try again in a moment."))
 		return
 	freight_busy = TRUE
-	if(do_after(H, PARTY_FREIGHT_TIME, src) && !QDELETED(src) && Adjacent(H) && !party_freight_busy() && party_train_may_board(H, party))
+	if(do_after(H, PARTY_FREIGHT_TIME, src) && menu.current() && !party_freight_busy())
 		if(action == "recall")
+			var/list/stored = freight
 			var/text = party_freight_pick(src, party_freight_texts(freight, party), H)
-			if(text && Adjacent(H) && !party_freight_busy() && party_train_may_board(H, party))
+			if(text && menu.current() && !party_freight_busy() && freight == stored)
 				party_freight_recall(src, freight, text, party, H)
 		else
-			var/text = party_freight_ship(src, party, party_freight_indexes(freight, party).len, PARTY_FREIGHT_TRAIN, "The train", H, action == "crate")
+			var/text = party_freight_ship(menu, action == "crate")
 			if(text)
 				freight += text
 	freight_busy = FALSE

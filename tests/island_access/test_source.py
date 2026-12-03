@@ -115,7 +115,7 @@ class IslandAccess(unittest.TestCase):
         self.assertLess(crossing.index(checked, at_refresh + len(refresh)),
                         crossing.index("island_access_departure_refusal(id, H)"))
         self.assertLess(crossing.index(refresh), crossing.index("island_access_departure_refusal(id, H)"))
-        self.assertLess(crossing.index("island_access_departure_refusal(id, H)"), crossing.index("sea_crossing_strip("))
+        self.assertLess(crossing.index("island_access_departure_refusal(id, H)"), crossing.index("gate.depart_party(crew)"))
 
     def test_pass_messages_and_audit_wait_for_the_matching_directory_result(self):
         queue = proc(self.mod, "/proc/island_access_ask(")
@@ -166,7 +166,13 @@ class IslandAccess(unittest.TestCase):
         party = proc(travel, "/obj/structure/region_gate/proc/depart_party(")
         self.assertIn("else\n\t\tfor(var/mob/living/human/H in packed)\n\t\t\tH.forceMove(src)", party)
         refused = party.split("if(!result)", 1)[1].split("// Recorded:", 1)[0]
-        self.assertIn("if(!in_place)\n\t\t\t\tH.forceMove(start)", refused)
+        self.assertIn(
+            "if(!in_place)\n"
+            "\t\t\t\tvar/list/entry = packed[H]\n"
+            '\t\t\t\tvar/turf/origin = entry["departure_turf"]\n'
+            "\t\t\t\tH.forceMove(origin && !QDELETED(origin) ? origin : start)",
+            refused,
+        )
         self.assertIn("travel_hold_end(hold)", refused)
         self.assertNotIn("depart_finish", refused)
         self.assertIn("hold = travel_hold_begin(packed, destination_name(), guarded, preserve_pull = TRUE)", party)
@@ -192,7 +198,7 @@ class IslandAccess(unittest.TestCase):
     def test_success_settles_only_the_planned_items_before_body_removal(self):
         travel = read("code/modules/persistence/region_travel.dm")
         party = proc(travel, "/obj/structure/region_gate/proc/depart_party(")
-        self.assertIn("packed[H] = list(payload, items, H.client, leave_behind)", party)
+        self.assertIn('packed[H] = list(payload, items, H.client, leave_behind, "departure_turf" = get_turf(H))', party)
         committed = party.split("// Recorded:", 1)[1]
         self.assertLess(committed.index("departure_before_finish(H, P[4], start)"), committed.index("depart_finish(H, P[1], P[2], P[3])"))
         self.assertLess(committed.index("depart_finish(H, P[1], P[2], P[3])"), committed.index("travel_hold_end(hold)"))

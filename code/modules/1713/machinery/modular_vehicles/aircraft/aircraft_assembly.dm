@@ -133,7 +133,7 @@
 		// An experimental section's piece is experimental too (demonstrations.dm).
 		if (F.experimental_node)
 			N.make_experimental(F.experimental_node)
-			N.experimental_expires = F.experimental_expires
+			N.experimental_use_left = F.experimental_use_left
 		F.broken = TRUE
 		qdel(F)
 
@@ -162,7 +162,7 @@
 		return
 	// A bigger airframe needs a longer roll: one more runway tile for every two
 	// sections past the light plane's twelve.
-	var/extra = max(0, round((frames().len - 12) / 2))
+	var/extra = aircraft_airframe_extra_roll(frames().len)
 	takeoff_roll = initial(takeoff_roll) + extra
 	rough_takeoff_roll = initial(rough_takeoff_roll) + extra * 2
 	// Two engines lift a twin's weight, as the hangar's twin-engine plane; a
@@ -174,6 +174,10 @@
 	absorb_experimental_parts()
 	for (var/obj/O in components)
 		O.update_icon()
+
+/// Returns the runway tiles a hand-built airframe of that many sections adds to the light plane's takeoff roll.
+/proc/aircraft_airframe_extra_roll(sections)
+	return max(0, round((sections - 12) / 2))
 
 // A twin's wing engines and their tanks come loose with the rest.
 /obj/structure/vehicleparts/axis/aircraft/take_apart()
@@ -215,6 +219,22 @@
 			E.update_icon()
 	if (engine.fueltank)
 		engine.fueltank.icon_state = "fueltank_incar"
+
+// A hand-built airframe flies like a hangar-built one, whatever engine the
+// builder stood on it: flight burn is reckoned at no worse than the hangar's
+// aero engine (aircraft_parts.dm: 0.05 a litre on its 7000 cc). A car engine's
+// own figure left the experimental kit's 3000 cc plane about a minute in the
+// air on a full small tank at best (forty seconds on a plain gasoline engine),
+// with nothing to spare for Powered Flight's demonstration: a minute aloft,
+// then a landing. The engine's own running is unchanged.
+#define AIRCRAFT_AERO_THRIFT 0.35
+/obj/structure/vehicleparts/axis/aircraft/airframe/flight_fuel_efficiency(obj/structure/engine/internal/E)
+	return aircraft_airframe_thrift(..())
+
+/// Returns the full-load burn a hand-built airframe's flight is reckoned from, for an engine of that burn.
+/proc/aircraft_airframe_thrift(efficiency)
+	return min(efficiency, AIRCRAFT_AERO_THRIFT)
+#undef AIRCRAFT_AERO_THRIFT
 
 #undef AIRCRAFT_ASSEMBLY_SPAN
 #undef AIRCRAFT_TWIN_SPAN

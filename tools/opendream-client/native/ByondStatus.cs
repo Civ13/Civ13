@@ -59,7 +59,7 @@ public static class ByondStatus {
                             if (timeout == null) { deadline.CancelAfter(ReplyTimeout); attempt.CancelAfter(ReplyTimeout); }
                         }, attempt.Token);
                     var status = ParsePacket(packet, target, clock());
-                    if (expected != null && !expected.Matches(status))
+                    if (expected != null && !expected.Matches(status, allowSameRoundModeChange: true))
                         throw new IOException("Game identity changed. Refresh and choose again.");
                     attempt.Token.ThrowIfCancellationRequested();
                     deadline.Token.ThrowIfCancellationRequested();

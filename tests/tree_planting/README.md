@@ -63,3 +63,10 @@ assertion inventory. Use a newly reviewed exact-head Linux adapter and a causal
 control restoring the old cutting-tool gate (`--negative-control uprooting`
 is prepared in the existing runner). The Windows Session and its
 startup-listener rule are unchanged.
+
+## Passive watering
+
+On Linux with the current pinned BYOND, run
+`python3 tests/ecology_spawning/run_linux.py . tests/tree_planting/freshwater_probe.dm`.
+The probe checks normal crop and seedling hydration plus range, z-level, salt,
+ice and changes to irrigation water on a small isolated world.

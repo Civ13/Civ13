@@ -406,11 +406,12 @@ var/global/list/origins_by_id = null
 // account can keep the name and looks from character setup in this prompt.
 /// Lets this human choose their people, from nearby communities or the land's peoples, for the climate. Returns FALSE if they already have one.
 /mob/living/human/proc/choose_origin(climate)
-	if (!map || origin_id)
+	if (QDELETED(map) || origin_id || persistence_restored)
 		return FALSE
-	var/datum/origin/O = land_origin_for(map.ID, climate)
+	var/obj/map_metadata/birth_map = map
+	var/datum/origin/O = land_origin_for(birth_map.ID, climate)
 	var/list/community = community_peoples(get_turf(src), src)
-	var/list/peoples = community.len ? community_people_choices(community) : land_peoples(map.ID)
+	var/list/peoples = community.len ? community_people_choices(community) : land_peoples(birth_map.ID)
 	if (community.len && peoples.len)
 		O = peoples[peoples[1]]
 		// A nation here grew a people of its peoples (peoples_blend.dm): newcomers are born into it.
@@ -435,40 +436,42 @@ var/global/list/origins_by_id = null
 		origin_wish = null
 	var/keep_setup = FALSE
 	var/take_regional_name = FALSE
-	var/player_choosing = !!client
+	var/client/chooser = client
+	var/player_choosing = !!chooser
 	if (player_choosing)
 		if (peoples.len > 1)
 			var/by_birth = community.len ? "The people here[O ? " ([O.name])" : ""]" : "By birthplace[O ? " ([O.name])" : ""]"
-			var/list/options = list(by_birth)
+			var/list/rows = list(picker_option(by_birth, O ? "Mother tongue: [O.language]" : null, value = "birthplace"))
 			for (var/people in peoples)
-				options += people
+				var/datum/origin/option = peoples[people]
+				rows += list(picker_option(people, "Mother tongue: [option.language]", value = option))
 			var/question = community.len ? "You were born among these peoples. Which do you belong to? Your people gives you your mother tongue." : "Which people do you belong to? Your people gives you your mother tongue."
-			var/picked = WWinput(src, question, "Your People", by_birth, options)
-			if (QDELETED(src) || origin_id)
+			var/picked = pick_option(src, question, "Your People", rows, "birthplace")
+			if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)
 				return FALSE
-			if (picked && peoples[picked])
-				O = peoples[picked]
-		var/client/chooser = client
-		if (O && chooser && can_keep_spawn_appearance(chooser))
-			var/take = "A name of the [O.name] and looks of my birthplace"
-			var/keep = "Keep my character setup"
+			if (chooser && client == chooser && chooser.mob == src && istype(picked, /datum/origin))
+				O = picked
+		if (O && chooser && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
+			var/datum/preferences/setup = chooser.prefs
+			var/list/take = picker_option("A name of the [O.name] and looks of my birthplace", value = "take")
+			var/list/keep = picker_option("Keep my character setup", value = "keep")
 			var/persistent = persistence_round_active()
-			var/setup_random = chooser.prefs && (chooser.prefs.be_random_name || chooser.prefs.be_random_body)
+			var/setup_random = setup && (setup.be_random_name || setup.be_random_body)
 			var/list/choices = persistent ? list(keep, take) : list(take, keep)
-			var/answer = WWinput(src, "Take a name of the [O.name] and looks of your birthplace, or keep the ones from your character setup?", "Your People", (!persistent && setup_random) ? take : keep, choices)
-			if (QDELETED(src) || origin_id)
+			var/answer = pick_option(src, "Take a name of the [O.name] and looks of your birthplace, or keep the ones from your character setup?", "Your People", choices, (!persistent && setup_random) ? "take" : "keep")
+			if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)
 				return FALSE
 			// A waiting dialog can outlive a disconnect, control transfer, or revocation.
-			var/choice_valid = (client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
-			keep_setup = (choice_valid && answer == keep)
-			take_regional_name = (choice_valid && answer == take)
+			var/choice_valid = chooser && client == chooser && chooser.mob == src && chooser.prefs == setup && can_keep_spawn_appearance(chooser)
+			keep_setup = (choice_valid && answer == "keep")
+			take_regional_name = (choice_valid && answer == "take")
 	if (!O)
 		return FALSE
 	var/refresh_body = player_choosing && !keep_setup && persistence_round_active()
 	if (refresh_body)
 		randomize_birthplace_styles()
 	// The appearance gate does not take away an unverified player's valid name.
-	. = apply_origin(O, land_display_name(map), keep_setup, climate, refresh_body && !take_regional_name)
+	. = apply_origin(O, land_display_name(birth_map), keep_setup, climate, refresh_body && !take_regional_name)
 	if (. && refresh_body && dna)
 		dna.ResetUIFrom(src)
 		sync_organ_dna()

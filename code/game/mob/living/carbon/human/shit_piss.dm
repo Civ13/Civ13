@@ -63,7 +63,7 @@
 
 /obj/effect/decal/cleanable/urine
 	name = "urine stain"
-	desc = "Someone couldn't hold it..."
+	desc = "A wet urine stain."
 	density = FALSE
 	anchored = TRUE
 	layer = 2
@@ -463,7 +463,7 @@
 #undef HOLD_IT_IN_STRAIN
 
 //Shitting
-/mob/living/human/proc/handle_shit()
+/mob/living/human/proc/handle_shit(intentional = FALSE)
 	var/message = null
 	if (src.bowels < 30 && stat != DEAD)
 		to_chat(src, "You don't have to shit.")
@@ -487,7 +487,7 @@
 			var/obj/structure/toilet/pit = in_outhouse ? loc : T
 			pit.take_night_soil(V) // Kept in the pit until it is dug out (latrine_waste.dm).
 
-	else if(w_uniform)
+	else if(w_uniform && (!intentional || !isturf(loc))) // Accidents still soil clothing.
 		message = "<B>[src]</B> shits \his pants."
 		reagents.add_reagent("poo", 10)
 		adjust_hygiene(-25)
@@ -523,7 +523,7 @@
 	return null
 
 //Peeing
-/mob/living/human/proc/handle_piss()
+/mob/living/human/proc/handle_piss(intentional = FALSE)
 	var/message = null
 	if (bladder < 30 && stat != DEAD)
 		to_chat(src, "You don't have to piss.")
@@ -558,7 +558,7 @@
 		if(reagents)
 			reagents.trans_to(RC, amount)
 
-	else if(w_uniform)//In your pants.
+	else if(w_uniform && (!intentional || !isturf(loc))) // Accidents still wet clothing.
 		message = "<B>[src]</B> pisses \his pants."
 		adjust_hygiene(-25)
 		adjust_mood(-(15), "soiling yourself")

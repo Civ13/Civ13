@@ -60,18 +60,47 @@ class WaitGroupTests(unittest.TestCase):
 
     def test_handed_over_counts_a_region_already_on_the_latest_build(self):
         # Its handover is refused ("no staged build"), so the last action is still its start.
-        current = dict(region('awake', 'done', 'start', True, ready=1), stage={'phase': 'current'})
+        revision = 'b' * 40
+        current = dict(region('awake', 'done', 'start', True, ready=1), stage={'phase': 'current', 'revision': revision})
+        current['world']['revision'] = revision
         self.assertTrue(wait_group.reached(current, 'handed-over'))
-        refused = dict(region('awake', 'done', 'start', True, ready=1), stage={'phase': 'ready'})
+        stage = {'phase': 'ready', 'revision': revision}
+        refused = dict(region('awake', 'done', 'start', True, ready=1), stage=stage)
         self.assertFalse(wait_group.reached(refused, 'handed-over'))
         self.assertIn('refused', wait_group.failed(refused, 'handed-over'))
-        handing = dict(region('awake', 'saving', 'handover', True, busy=True), stage={'phase': 'ready'})
+        handing = dict(region('awake', 'saving', 'handover', True, busy=True), stage=stage)
         self.assertFalse(wait_group.reached(handing, 'handed-over'))
         self.assertIsNone(wait_group.failed(handing, 'handed-over'))
-        done = dict(region('awake', 'done', 'handover', True, ready=1), stage={'phase': 'ready'})
+        done = dict(region('awake', 'done', 'handover', True, ready=1), stage=stage)
+        done['world']['revision'] = revision
         self.assertTrue(wait_group.reached(done, 'handed-over'))
         with mock.patch.object(wait_group, 'status', return_value={'gaia': done, 'railyard': current}):
             self.assertEqual(wait_group.main(['--config', 'g.json', '--until', 'handed-over']), 0)
+
+    def test_deploy_wait_rejects_a_completed_handover_to_an_older_revision(self):
+        peer = dict(region('awake', 'done', 'handover', True, ready=1),
+                    stage={'phase': 'ready', 'revision': 'b' * 40})
+        peer['world']['revision'] = 'a' * 40
+        args = ['--config', 'g.json', '--until', 'handed-over', '--region', 'railyard', '--timeout', '0']
+        with mock.patch.object(wait_group, 'status', return_value={'railyard': peer}):
+            self.assertEqual(wait_group.main(args), 1)
+
+    def test_deploy_wait_confirms_build_after_status_recovers(self):
+        unknown = {'state': 'unknown', 'busy': False, 'error': 'its status could not be read'}
+        peer = dict(region('awake', 'done', 'auto-handover', True, ready=1),
+                    stage={'phase': 'ready', 'revision': 'b' * 40})
+        unconfirmed = dict(peer, world=None)
+        peer['world']['revision'] = 'b' * 40
+        with mock.patch.object(wait_group, 'status', side_effect=[{'railyard': entry} for entry in (unknown, unconfirmed, peer)]) as status, \
+                mock.patch.object(wait_group.time, 'sleep'):
+            self.assertEqual(wait_group.main(['--config', 'g.json', '--until', 'handed-over']), 0)
+        self.assertEqual(status.call_count, 3)
+
+    def test_deploy_wait_allows_idle_regions_that_will_update_when_started(self):
+        for state in ('stopped', 'cold', 'asleep'):
+            with self.subTest(state=state):
+                self.assertTrue(wait_group.reached(region(state, 'done'), 'handed-over'))
+                self.assertFalse(wait_group.reached(region(state, 'saving', busy=True), 'handed-over'))
 
     def test_a_running_region_with_no_save_under_way_never_stops(self):
         # Its stop was refused (busy or not ready world): no lock, still listening.

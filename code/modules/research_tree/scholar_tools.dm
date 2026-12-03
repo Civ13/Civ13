@@ -421,14 +421,61 @@
 // The master's identity, saved on the apprentice's body. It names a character,
 // not an account, and ends when either of them dies.
 /mob/living/human/var/scholar_master = null
+// A life in this region, shared only with the local transfer agent on escrow.
+// The existing account:name record remains the label and supports older saves.
+/mob/living/human/var/scholar_life_id = null
+/mob/living/human/var/scholar_master_life_id = null
+
+/mob/living/human/proc/ensure_scholar_life_id()
+	if(!scholar_life_id)
+		scholar_life_id = md5("scholar|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return scholar_life_id
+
+// Resolve legacy links only while their current name has a unique claimant.
+// Once bound to a life, a name or an owner slot can never reassign the link.
+/mob/living/human/proc/local_scholar_master()
+	if(!istext(scholar_master)) return null
+	var/split = findtext(scholar_master, ":")
+	if(!split) return null
+	var/account = copytext(scholar_master, 1, split)
+	var/character_name = copytext(scholar_master, split + 1)
+	var/mob/living/human/found
+	for(var/mob/living/human/M in human_mob_list)
+		if(M == src || QDELETED(M)) continue
+		if(scholar_master_life_id)
+			if(M.scholar_life_id != scholar_master_life_id) continue
+		else
+			// A sleeping player's live ckey may be empty. Their saved slot
+			// retains the account used when the original link was made.
+			if(account != (M.ckey || "npc") && account != owner_key_account(M.persistence_owner_ckey)) continue
+			if(M.real_name != character_name)
+				if(M.answers_to_name(character_name)) return null
+				continue
+		if(found || M.stat == DEAD) return null
+		found = M
+	return found
 
 /// Returns the identity text used to recognise this scholar across saves.
-/mob/living/human/proc/scholar_identity()
-	return "[ckey ? ckey : "npc"]:[real_name]"
+/mob/living/human/proc/scholar_identity(character_name = real_name)
+	return "[ckey ? ckey : "npc"]:[character_name]"
+
+// Apprentices store their master's account and name. Update the existing
+// record while we still know which character held that name, before it can
+// be taken by someone else. A fresh body's revival snapshot carries it too.
+/mob/living/human/proc/rename_scholar_links(old_name)
+	var/old_identity = scholar_identity(old_name)
+	var/new_identity = scholar_identity()
+	for (var/mob/living/human/apprentice in human_mob_list)
+		if (apprentice.scholar_master_life_id ? apprentice.scholar_master_life_id == scholar_life_id : apprentice.scholar_master == old_identity)
+			apprentice.scholar_master = new_identity
+		if (apprentice.revival_scholar_master_life_id ? apprentice.revival_scholar_master_life_id == scholar_life_id : apprentice.revival_scholar_master == old_identity)
+			apprentice.revival_scholar_master = new_identity
 
 /// Returns TRUE when this human is the apprentice of master.
 /mob/living/human/proc/is_apprentice_of(mob/living/human/master)
-	return istype(master) && master != src && istext(scholar_master) && scholar_master == master.scholar_identity()
+	if(!istype(master) || master == src || !istext(scholar_master)) return FALSE
+	if(scholar_master_life_id) return scholar_master_life_id == master.scholar_life_id
+	return scholar_master == master.scholar_identity()
 
 /// Returns how many living apprentices this human has.
 /mob/living/human/proc/scholar_apprentice_count()
@@ -451,9 +498,11 @@
 // Binds apprentice to master once both agree. Returns a problem or null.
 /// Returns text explaining why apprentice cannot be taken on, or null when they can.
 /mob/living/human/proc/scholar_apprentice_problem(mob/living/human/apprentice)
-	if (!istype(apprentice) || apprentice == src || apprentice.stat != CONSCIOUS || stat != CONSCIOUS)
+	if (!istype(apprentice) || QDELETED(apprentice) || QDELETED(src) || apprentice == src || apprentice.stat != CONSCIOUS || stat != CONSCIOUS)
 		return "They can't become your apprentice now."
-	if (get_dist(src, apprentice) > 1)
+	var/turf/teacher_turf = get_turf(src)
+	var/turf/apprentice_turf = get_turf(apprentice)
+	if (!teacher_turf || !apprentice_turf || teacher_turf.z != apprentice_turf.z || !in_range(teacher_turf, apprentice_turf))
 		return "Stand next to them first."
 	if (apprentice.is_apprentice_of(src))
 		return "[apprentice] is already your apprentice."
@@ -463,6 +512,14 @@
 		return "You already have [SCHOLAR_MAX_APPRENTICES] apprentices."
 	return null
 
+/// Checks the world and occupants recorded when an apprenticeship offer started.
+/mob/living/human/proc/scholar_offer_current(mob/living/human/apprentice, obj/map_metadata/offer_map, client/teacher_client, had_teacher_client, client/apprentice_client)
+	if (!offer_map || map != offer_map || !map.book_research_enabled() || QDELETED(src) || QDELETED(apprentice))
+		return FALSE
+	if (client != teacher_client || (had_teacher_client && (!teacher_client || teacher_client.mob != src)))
+		return FALSE
+	return apprentice_client && apprentice.client == apprentice_client && apprentice_client.mob == apprentice
+
 /// Verb: take a nearby player as an apprentice in scholarship.
 /mob/living/human/verb/take_apprentice()
 	set name = "Take an apprentice"
@@ -470,26 +527,58 @@
 	if (!map || !map.book_research_enabled())
 		to_chat(src, SPAN_WARNING("Scholars don't take apprentices here."))
 		return
-	var/list/choices = list()
+	var/obj/map_metadata/offer_map = map
+	var/client/teacher_client = client
+	var/had_teacher_client = !!teacher_client
+	var/list/controllers = list()
+	var/list/options = list()
+	var/list/agent_choices = list()
 	for (var/mob/living/human/H in range(1, src))
-		if (H != src && H.stat == CONSCIOUS && H.client)
-			choices["[H]"] = H
-	if (!choices.len)
+		if (H == src || H.stat != CONSCIOUS || !H.client)
+			continue
+		controllers[H] = H.client
+		if (teacher_client)
+			// Numbered labels keep same-named characters distinct in the classic picker too.
+			var/direction = get_dir(src, H)
+			var/position = direction ? "[dir2text(direction)] of you" : "on your tile"
+			options += list(picker_option("[options.len + 1]. [H] ([position])", null, null, null, null, H))
+		else
+			agent_choices["[H]"] = H
+	if (!controllers.len)
 		to_chat(src, SPAN_WARNING("Stand next to the person you want to teach."))
 		return
-	var/pick = player_input(src, "Who will you take as your apprentice?", "Take an apprentice", null, "anything", choices, TRUE)
-	var/mob/living/human/apprentice = choices[pick]
+	var/message = "Who will you take as your apprentice?"
+	var/mob/living/human/apprentice
+	if (teacher_client)
+		apprentice = pick_option(src, message, "Take an apprentice", options)
+	else
+		var/choice = player_input(src, message, "Take an apprentice", null, "anything", agent_choices, TRUE)
+		if (!(choice in agent_choices))
+			return
+		apprentice = agent_choices[choice]
+	if (!apprentice)
+		return
+	var/client/apprentice_client = controllers[apprentice]
+	if (!scholar_offer_current(apprentice, offer_map, teacher_client, had_teacher_client, apprentice_client))
+		return
 	var/problem = scholar_apprentice_problem(apprentice)
 	if (problem)
 		to_chat(src, SPAN_WARNING(problem))
 		return
+	var/previous_master = apprentice.scholar_master
+	var/previous_master_life = apprentice.scholar_master_life_id
 	var/answer = player_input(apprentice, "[src] offers to take you as their apprentice. You will learn faster while researching beside them. Accept?", "Apprenticeship", "No", "anything", list("Yes", "No"), TRUE)
-	// Both prompts sleep; recheck everything.
+	if (!scholar_offer_current(apprentice, offer_map, teacher_client, had_teacher_client, apprentice_client))
+		return
 	problem = scholar_apprentice_problem(apprentice)
 	if (answer != "Yes" || problem)
 		to_chat(src, SPAN_WARNING(problem ? problem : "[apprentice] declines."))
 		return
+	if (apprentice.scholar_master != previous_master || apprentice.scholar_master_life_id != previous_master_life)
+		to_chat(src, SPAN_WARNING("[apprentice]'s apprenticeship changed while you were waiting."))
+		return
 	apprentice.scholar_master = scholar_identity()
+	apprentice.scholar_master_life_id = ensure_scholar_life_id()
 	to_chat(src, SPAN_NOTICE("[apprentice] is now your apprentice."))
 	to_chat(apprentice, SPAN_NOTICE("You are now [src]'s apprentice. Research beside them to learn faster."))
 
@@ -501,6 +590,7 @@
 		to_chat(src, SPAN_WARNING("You aren't anyone's apprentice."))
 		return
 	scholar_master = null
+	scholar_master_life_id = null
 	to_chat(src, SPAN_NOTICE("You are no longer an apprentice."))
 
 // Research at a bench: the researcher's apprentices nearby learn by watching,

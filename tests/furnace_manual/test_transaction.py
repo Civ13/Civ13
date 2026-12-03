@@ -133,6 +133,7 @@ def tool_action(handler, kind, completed, anchored=True, source=SOURCE):
     furnace.can_dismantle_with_hammer = lambda user: p.run(
         '/obj/structure/proc/can_dismantle_with_hammer', furnace, user=user)
     furnace.empty = lambda: events.append('empty:' + handler)
+    furnace.refund_furnace_dismantle = lambda: None  # only stone kilns override it
     # Mirror of /obj/proc/timed_toggle_anchor (code/_helpers/tools.dm): wait, then toggle on success.
     furnace.timed_toggle_anchor = lambda actor: bool(furnace.wait()) and (setattr(furnace, 'anchored', not furnace.anchored) or True)
     furnace.parent = lambda: events.append('parent')
@@ -176,13 +177,13 @@ class FurnaceToolActions(unittest.TestCase):
         self.assertFalse(furnace.gcDestroyed)
 
     def test_negative_controls_detect_interrupted_return_and_missing_empty(self):
-        broken = SOURCE.replace('\n\treturn FALSE\n\n/obj/structure/furnace/attackby',
-                                '\n\treturn TRUE\n\n/obj/structure/furnace/attackby', 1)
+        broken = SOURCE.replace('\n\treturn FALSE\n\n// Furnaces with recoverable construction materials',
+                                '\n\treturn TRUE\n\n// Furnaces with recoverable construction materials', 1)
         self.assertNotEqual(broken, SOURCE)
         _, events = tool_action(self.handlers[0], self.wrench, False, source=broken)
         self.assertNotEqual(events, ['wait', 'parent'])
-        broken = SOURCE.replace('\n\t\t\t\tempty()\n\t\t\t\tqdel(src)',
-                                '\n\t\t\t\tqdel(src)', 1)
+        broken = SOURCE.replace('\n\t\t\t\tempty()\n\t\t\t\trefund_furnace_dismantle()\n\t\t\t\tqdel(src)',
+                                '\n\t\t\t\trefund_furnace_dismantle()\n\t\t\t\tqdel(src)', 1)
         self.assertNotEqual(broken, SOURCE)
         _, events = tool_action(self.handlers[1], self.hammer, True, source=broken)
         self.assertNotIn('empty:' + self.handlers[1], events)

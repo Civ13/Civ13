@@ -53,7 +53,7 @@
 
 // ---- where dirt comes from --------------------------------------------------
 
-/mob/living/human/adaptStat(statname, multiplier = 1, variety_key = null)
+/mob/living/human/adaptStat(statname, multiplier = 1, variety_key = null, fitness_bonus = 0)
 	. = ..()
 	if (statname == "farming")
 		soil(1)
@@ -63,7 +63,7 @@
 		H.soil(1)
 	return ..()
 
-/mob/living/human/handle_shit()
+/mob/living/human/handle_shit(intentional = FALSE)
 	var/before = bowels
 	. = ..()
 	if (bowels < before)

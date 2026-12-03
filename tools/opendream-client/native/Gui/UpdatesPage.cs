@@ -183,9 +183,9 @@ internal sealed partial class LauncherWindow {
     private void ShowCheck(UpdateCheck check, StatusLine state, Button? button, bool deploys = false) {
         // A deploy stops the worlds itself, so "stop the server first" is no reason to hold it back.
         var deployable = deploys && check.OnlyNeedsStop;
-        // The pill says which of the three it is; the sentence keeps the commits and the reason.
+        // The pill gives the state; the sentence keeps the commits and the reason.
         var text = deployable ? check.Describe(withReason: false) : check.Describe();
-        foreach (var lead in new[] { "Update available: ", "Check failed: " })
+        foreach (var lead in new[] { "Update available: ", "Check failed: ", "Check incomplete: " })
             if (text.StartsWith(lead) && text.Length > lead.Length) text = char.ToUpperInvariant(text[lead.Length]) + text[(lead.Length + 1)..];
         if (text.StartsWith("Up to date (")) text = "Build " + text["Up to date (".Length..].TrimEnd('.', ')') + ".";
         if (deploys && check.Ok && regionsBehind is { Count: > 0 } regions) {
@@ -194,6 +194,7 @@ internal sealed partial class LauncherWindow {
             if (behind.Count > 0 && behind.Count < regions.Count) text += " Out of date: " + string.Join(", ", behind) + ".";
         }
         var (tone, glyph, pill) = !check.Ok ? (Tone.Bad, Glyph.Alert, "Check failed")
+            : check.IsIncomplete ? (Tone.Info, Glyph.Alert, "Check incomplete")
             : check.HasUpdate ? (Tone.Busy, Glyph.Down, "Update available") : (Tone.Good, Glyph.Check, "Up to date");
         state.Set(tone, glyph, pill, text + $" Checked {DateTime.Now:t}.");
         // can_update already says why not: the server must be stopped first; the bot needs a clean main checkout.

@@ -16,7 +16,9 @@
 // Bench study is still needed; the demonstration replaces only the prototype.
 // - Some demonstrations are trials with an end (docs/1903-to-1943-industrial-bridge.md):
 //   a plane must also land intact, a convoy must cover its distance. The
-//   recorder rides along, since they must stay within DEMO_RANGE.
+//   recorder rides along, since they must stay within DEMO_RANGE. A solo
+//   pilot or driver may record their own trial as a log, with the paper or
+//   book in their free hand and a pen anywhere on them.
 // ============================================================
 
 #define DEMO_TEXT 1
@@ -29,8 +31,11 @@
 #define DEMO_STEP 50
 // Share of the chapter a carried book needs before experimental builds.
 #define DEMO_KIT_SHARE 0.5
-// Experimental machines fall apart after this long (deciseconds, real time).
+// Experimental machines fall apart after this long (deciseconds): real time,
+// or for a build that wears by use (a plane) time in use.
 #define EXPERIMENTAL_LIFETIME 12000
+// How often a build that wears by use counts its use (deciseconds).
+#define EXPERIMENTAL_USE_TICK 100
 // Chance per check that an experimental machine fails during a demonstration.
 #define EXPERIMENTAL_MISHAP_CHANCE 4
 // A trial with an end (landing, distance) gets this many more checks to reach it.
@@ -52,8 +57,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return list(
 	"steam_power" = list("Keep a steam engine running for a minute", 60, list(/obj/structure/engine/external/steam), list(/obj/structure/engine/external/steam)),
 	"electricity" = list("Keep an electric lamp lit from an engine or generator for a minute", 60, list(/obj/structure/lamp/lamp_small, /obj/structure/lamp/lamppost_small), list(/obj/structure/lamp/lamp_small, /obj/structure/engine/external/steam)),
-	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
-	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
+	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record, or keep a log as its pilot", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
+	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record, or keep a log as its driver", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
 	"nuclear_power" = list("Keep a reactor producing power, below overheating, for three minutes", 180, list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor), list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor)),
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
@@ -123,6 +128,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /obj/structure
 	var/experimental_node = null // capstone this crude experimental build was made for
 	var/experimental_expires = 0 // world.realtime it falls apart at
+	var/experimental_use_left = 0 // deciseconds of use left, for a build that wears by use
 
 /obj/item/weapon/paper
 	var/demonstration_node = null // capstone these notes record a demonstration of
@@ -209,6 +215,29 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /// Returns TRUE when the demonstration for node_id has the observer ride along.
 /proc/demonstration_rides_along(node_id)
 	return node_id == "powered_flight" || node_id == "mechanized_war"
+
+// A solo pilot or driver records their own trial as a log (Val, 2026-12-02):
+// the paper or book in their free hand, the pen anywhere on them.
+/// Returns TRUE when H is at the controls of vehicle machine.
+/proc/demonstration_driven_by(atom/machine, mob/living/human/H)
+	var/obj/structure/vehicleparts/axis/V = machine
+	return istype(V) && !QDELETED(V) && istype(H) && V.driver == H
+
+/// Returns TRUE when H is at the controls of a vehicle within demonstration range.
+/proc/demonstration_log_keeper(mob/living/human/H)
+	for (var/obj/structure/vehicleparts/axis/V in demonstration_nearby_vehicles(H))
+		if (demonstration_driven_by(V, H))
+			return TRUE
+	return FALSE
+
+/// Returns a pen or pencil anywhere on this mob, held or carried, or null.
+/mob/living/human/proc/carried_writing_pen()
+	. = held_writing_pen()
+	if (.)
+		return
+	for (var/obj/item/weapon/pen/P in GetAllContents())
+		return P
+	return null
 
 /// Waits one demonstration step for H. Returns FALSE when interrupted or too dark to read.
 /proc/demonstration_ride_wait(mob/living/human/H)
@@ -348,10 +377,11 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	O.make_experimental(kit_node)
 	return TRUE
 
-/// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time.
+/// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time of use.
 /obj/structure/proc/make_experimental(node_id)
 	experimental_node = node_id
-	experimental_expires = world.realtime + EXPERIMENTAL_LIFETIME
+	experimental_expires = 0
+	experimental_use_left = EXPERIMENTAL_LIFETIME
 	name = "experimental [initial(name)]"
 	desc = "[initial(desc)] It is a crude experimental build, held together for a demonstration. It won't last."
 	// Generators wait for their age; an experimental one runs now.
@@ -360,18 +390,77 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		G.min_age = 0
 	schedule_experimental_decay()
 
-/// Schedules the check that makes an experimental structure decay when its lifetime ends.
+// An experimental build lasts for EXPERIMENTAL_LIFETIME of use, not of real
+// time (Val, 2026-12-02): it waits while it is built, fuelled and wired, and
+// wears only while it runs.
+/// Schedules the use count that makes an experimental structure fall apart once its use runs out.
 /obj/structure/proc/schedule_experimental_decay()
-	addtimer(CALLBACK(src, PROC_REF(experimental_decay_check)), max(10, experimental_expires - world.realtime))
+	experimental_use_watch()
 
-/// Timer callback that makes an expired experimental structure fall apart, or reschedules itself.
-/obj/structure/proc/experimental_decay_check()
+/obj/structure
+	var/tmp/experimental_use_watching = FALSE
+
+/// Returns TRUE while this experimental build is in use. Overridden by each kind of experimental machine.
+/obj/structure/proc/experimental_in_use()
+	return FALSE
+
+/obj/structure/engine/experimental_in_use()
+	return on
+
+/obj/structure/lamp/experimental_in_use()
+	return on
+
+/obj/structure/civ_generator/experimental_in_use()
+	return enabled
+
+/obj/structure/reactor_fuel_processor/experimental_in_use()
+	return fuel_processing
+
+/obj/structure/factory_fabricator/experimental_in_use()
+	return fab_status == "running"
+
+/// Returns TRUE while the plane is in use: its engine running or it is off the ground.
+/obj/structure/vehicleparts/axis/aircraft/experimental_in_use()
+	return (engine && engine.on) || airborne()
+
+/// Starts counting use for an experimental build, every EXPERIMENTAL_USE_TICK.
+/obj/structure/proc/experimental_use_watch()
+	if (experimental_use_watching || !experimental_node)
+		return
+	// Built while experimental builds wore with time: give it a full lifetime of use.
+	if (experimental_use_left <= 0)
+		experimental_use_left = EXPERIMENTAL_LIFETIME
+		experimental_expires = 0
+	experimental_use_watching = TRUE
+	addtimer(CALLBACK(src, PROC_REF(experimental_use_tick)), EXPERIMENTAL_USE_TICK)
+
+// A plane's experimental airframe parts are never used on their own: they wait
+// loose, and the assembled plane counts their use (absorb_experimental_parts()).
+/obj/structure/vehicleparts/frame/car/aircraft/experimental_use_watch()
+	return
+
+/obj/structure/bed/chair/drivers/aircraft/experimental_use_watch()
+	return
+
+/// Timer callback: counts a tick of use and makes the build fall apart once its use runs out.
+/obj/structure/proc/experimental_use_tick()
+	experimental_use_watching = FALSE
 	if (QDELETED(src) || !experimental_node)
 		return
-	if (world.realtime < experimental_expires - 10)
-		schedule_experimental_decay()
+	if (experimental_count_use(EXPERIMENTAL_USE_TICK))
 		return
+	experimental_use_watch()
+
+// Counts amount of use while the build is in use. TRUE when it fell apart.
+/// Spends amount deciseconds of use if the build is in use; makes it fall apart when none is left. Returns TRUE when it fell apart.
+/obj/structure/proc/experimental_count_use(amount)
+	if (!experimental_node || !experimental_in_use())
+		return FALSE
+	experimental_use_left = max(0, experimental_use_left - amount)
+	if (experimental_use_left > 0)
+		return FALSE
 	experimental_fall_apart("falls apart")
+	return TRUE
 
 /// Shows a message about how the experimental structure fails, then deletes it.
 /obj/structure/proc/experimental_fall_apart(how)
@@ -394,16 +483,18 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /// Takes over the earliest-expiring experimental marking from parts attached to this aircraft frame.
 /obj/structure/vehicleparts/axis/aircraft/proc/absorb_experimental_parts()
 	var/node = experimental_node
-	var/expires = experimental_expires
+	var/use_left = experimental_node ? experimental_use_left : EXPERIMENTAL_LIFETIME
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		for (var/obj/structure/O in get_turf(F))
 			if (O == src || !O.experimental_node)
 				continue
-			if (!node || O.experimental_expires < expires)
-				node = O.experimental_node
-				expires = O.experimental_expires
+			node = node || O.experimental_node
+			// A part from an older build (real-time decay) brings a full lifetime.
+			if (O.experimental_use_left > 0)
+				use_left = min(use_left, O.experimental_use_left)
 			O.experimental_node = null
 			O.experimental_expires = 0
+			O.experimental_use_left = 0
 			if (!istype(O, /obj/structure/vehicleparts/frame))
 				O.name = initial(O.name)
 			O.desc = initial(O.desc)
@@ -411,9 +502,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return FALSE
 	if (!experimental_node)
 		make_experimental(node)
-	if (expires < experimental_expires)
-		experimental_expires = expires
-		schedule_experimental_decay()
+	experimental_use_left = use_left
+	experimental_use_watch()
 	return TRUE
 
 /obj/structure/vehicleparts/axis/aircraft/experimental_fall_apart(how)
@@ -520,7 +610,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	if (!(carrier in list(l_hand, r_hand)))
 		to_chat(src, SPAN_WARNING("Hold \the [carrier] in your hand first."))
 		return FALSE
-	if (!held_writing_pen())
+	// A pilot or driver at the controls keeps a log: the pen may be anywhere on them.
+	var/log_keeper = !held_writing_pen() && demonstration_log_keeper(src) && carried_writing_pen()
+	if (!held_writing_pen() && !log_keeper)
 		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to take notes."))
 		return FALSE
 	var/list/found = demonstrations_in_view(src)
@@ -550,6 +642,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		to_chat(src, SPAN_WARNING("\The [carrier] can't take a demonstration of [N.name]."))
 		return FALSE
 	var/atom/machine = found[node_id]
+	if (log_keeper && !demonstration_driven_by(machine, src))
+		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to take notes."))
+		return FALSE
 	var/list/D = capstone_demonstrations[node_id]
 	var/steps = max(1, round(D[DEMO_SECONDS] * 10 / DEMO_STEP))
 	visible_message(SPAN_NOTICE("[src] starts watching \the [machine] and taking notes."), SPAN_NOTICE("You start recording the demonstration of <b>[N.name]</b>. Stay within [DEMO_RANGE] tiles and keep it running for [D[DEMO_SECONDS]] seconds."))
@@ -651,6 +746,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 #undef DEMO_KIT_SHARE
 #undef DEMO_NEEDS
 #undef EXPERIMENTAL_LIFETIME
+#undef EXPERIMENTAL_USE_TICK
 #undef EXPERIMENTAL_MISHAP_CHANCE
 #undef DEMO_TRIAL_EXTRA_STEPS
 #undef DEMO_CONVOY_TILES

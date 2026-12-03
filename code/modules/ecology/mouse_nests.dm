@@ -385,7 +385,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return FALSE
 	stage = max(1, readyStageMin - 1)
 	var/sprite_name = sprite_plant ? sprite_plant : plant
-	icon_state = "[sprite_name]-grow[stage]"
+	icon_state = "[sprite_name]-grow[min(stage, last_growth_sprite)]"
 	desc = "A young [plant] plant. Something has eaten its crop."
 	name = "young [plant] plant"
 	return TRUE

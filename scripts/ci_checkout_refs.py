@@ -11,12 +11,22 @@ import time
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
 
+class ShallowBoundaryChanged(RuntimeError):
+    """Git could not acquire a stable shallow boundary."""
+
+
 def git(*args, check=True, cwd=None, timeout=90):
     env = os.environ.copy()
     env['GIT_TERMINAL_PROMPT'] = '0'
     result = subprocess.run(['git', *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env, cwd=cwd)
     if check and result.returncode:
-        raise RuntimeError('Git preparation failed: ' + (result.stderr or result.stdout)[-2000:])
+        message = 'Git preparation failed: ' + (result.stderr or result.stdout)[-2000:]
+        stderr = result.stderr.strip()
+        shallow_lock_busy = any(re.fullmatch(r"fatal: Unable to create '[^'\r\n]*[\\/]shallow\.lock': File exists\.", line)
+                                for line in stderr.splitlines())
+        if result.returncode == 128 and (stderr == 'fatal: shallow file has changed since we read it' or shallow_lock_busy):
+            raise ShallowBoundaryChanged(message)
+        raise RuntimeError(message)
     return result
 
 
@@ -171,6 +181,7 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
 
 MAX_ATLAS_COMMITS = 2048
 INITIAL_ATLAS_DEPTH = 32
+INTERMEDIATE_ATLAS_DEPTH = 64
 ATLAS_FETCH_BUDGET_SECONDS = 90
 
 
@@ -245,16 +256,32 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
         if not fetch:
             raise
     # Most PRs can prove their ancestry close to the tips. Only an incomplete
-    # proof warrants the old full-depth attempt; invalid evidence still fails
-    # immediately. Both fetches use the same exact tips and time budget.
+    # proof warrants fetching more history. Try a modest deepening before the
+    # maximum depth. All fetches use the same exact tips and time budget.
     deadline = time.monotonic() + ATLAS_FETCH_BUDGET_SECONDS
     maximum_depth = MAX_ATLAS_COMMITS + 1
-    depths = (INITIAL_ATLAS_DEPTH, maximum_depth) if INITIAL_ATLAS_DEPTH < maximum_depth else (maximum_depth,)
-    for depth in depths:
+    depths = [depth for depth in (INITIAL_ATLAS_DEPTH, INTERMEDIATE_ATLAS_DEPTH) if depth < maximum_depth]
+    depths.append(maximum_depth)
+
+    def fetch_depth(depth):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise MissingHistory('Atlas ancestry fetch budget exhausted before proof')
         run('fetch', '--no-tags', '--depth='+str(depth), 'origin', base, head, timeout=remaining)
+
+    retried_boundary = False
+    for depth in depths:
+        try:
+            fetch_depth(depth)
+        except ShallowBoundaryChanged:
+            # Git refused to update the shallow boundary. A fresh fetch
+            # reads and locks it again before derive() verifies the ancestry.
+            if retried_boundary:
+                raise
+            retried_boundary = True
+            time.sleep(0.1)
+            check_head()
+            fetch_depth(depth)
         try:
             return derive()
         except MissingHistory:

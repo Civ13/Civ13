@@ -79,6 +79,9 @@ var/list/seed_list_jungle
 /obj/structure/wild/after_load()
 	..()
 	fit_trunk_bounds()
+	// The saved sprite may cast a different shadow from the one New picked.
+	if (sun_tree_angles && sun_shadow_shape)
+		sun_shadow_update()
 
 /obj/structure/wild/persistence_runtime_var(key)
 	if (key == "cutting_grass")
@@ -231,13 +234,16 @@ var/list/seed_list_jungle
 /obj/structure/wild/attackby(obj/item/W as obj, mob/user as mob)
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	if (is_tool(W, TOOL_HATCHET) || istype(W,/obj/item/weapon/material/boarding_axe) || istype(W,/obj/item/weapon/material/machete) || istype(W,/obj/item/weapon/material/machete1) || istype(W,/obj/item/weapon/material/twohanded/fireaxe) || istype(W,/obj/item/weapon/material/sword/kukri) || istype(W,/obj/item/weapon/material/sword/bolo) || istype(W,/obj/item/weapon/material/thrown/tomahawk) || istype(W,/obj/item/weapon/material/thrown/throwing_axe) || istype(W, /obj/item/weapon/material/shovel/trench/foldable/etool))
+		if (!user.may_do_after)
+			return
 		var/obj/item/weapon/material/HT = W
+		var/duration = resource_power_delay(user, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT), 4)
 		user.visible_message(SPAN_DANGER("[user] begins to chop down \the [src]!"), SPAN_DANGER("You begin to chop down \the [src]!"))
 		playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
-		var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(HT, src, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT))
+		var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(HT, src, duration)
 		var/completed
 		try
-			completed = do_after(user, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT), src)
+			completed = do_after(user, duration, src)
 		catch (var/exception/chopping_error)
 			if (work_animation)
 				work_animation.stop()
@@ -1533,6 +1539,8 @@ var/list/seed_list_jungle
 	name = "bamboo"
 	icon = 'icons/obj/flora/bamboo.dmi'
 	icon_state = "bamboowall1"
+	// The clump stands on the middle of its 64px sprite (tests/sprites/create_bamboo.py).
+	pixel_x = -16
 	deadicon = "none"
 	deadicon_state = "none"
 	opacity = FALSE

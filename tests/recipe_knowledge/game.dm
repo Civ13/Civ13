@@ -53,6 +53,12 @@ var/knowledge_failures = 0
 	build_research_tree()
 	try
 		knowledge_check(!world.port, "offline fixture")
+		var/list/fixture_params = islist(world.params) ? world.params : params2list(world.params)
+		if (fixture_params["era_only"])
+			map.book_research = TRUE
+			check_era_loss()
+			finish_knowledge_fixture()
+			return
 		var/node_id
 		var/future_id
 		for (var/id in research_nodes)
@@ -154,6 +160,9 @@ var/knowledge_failures = 0
 	catch (var/exception/e)
 		knowledge_failures++
 		world.log << "FAIL: exception [e] [e.file]:[e.line]"
+	finish_knowledge_fixture()
+
+/proc/finish_knowledge_fixture()
 	var/list/params = islist(world.params) ? world.params : params2list(world.params)
 	text2file(json_encode(list("failures" = knowledge_failures, "commit" = params["tested_commit"], "byond_build" = world.byond_build)), "result.json")
 	shutdown()
@@ -518,6 +527,16 @@ var/knowledge_failures = 0
 	knowledge_check(apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == SCHOLAR_APPRENTICE_GAIN_MULT, "an apprentice researching beside their master learns faster")
 	var/before = apprentice.scholar_level("engineering")
 	knowledge_check(bench.apprentice_research_gain(master, "basic_tools") == 1 && apprentice.scholar_level("engineering") > before, "an apprentice learns by watching their master research")
+	var/old_name = master.real_name
+	apprentice.note_revival_window()
+	var/mob/living/human/knowledge_fixture/unrelated = new(locate(4,3,1))
+	unrelated.scholar_master = "anotheraccount:[old_name]"
+	knowledge_check(master.take_new_name("Renamed Scholar", "chose a new name") && apprentice.is_apprentice_of(master), "renaming a master keeps the same local apprentice")
+	apprentice.restore_revival_knowledge()
+	knowledge_check(apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == SCHOLAR_APPRENTICE_GAIN_MULT, "a restored apprentice keeps the bonus beside a renamed master")
+	unrelated.real_name = old_name
+	knowledge_check(!apprentice.is_apprentice_of(unrelated) && unrelated.scholar_master == "anotheraccount:[old_name]", "reusing the old name cannot take that apprentice and another account's link is unchanged")
+	qdel(unrelated)
 	master.loc = locate(8,8,1)
 	knowledge_check(!apprentice.master_nearby() && bench.apprentice_research_gain(apprentice, "basic_tools") == 1, "no bonus with the master away")
 	apprentice.forget_recipe_knowledge()
@@ -788,7 +807,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!("page_busy" in diary.get_saved_vars()), "a book's busy lock is never saved")
 
 // The monk's older copy action consumes its input; it must not destroy a
-// founder's book or silently produce an ordinary book without its chapters.
+// legacy master book or silently produce an ordinary book without its chapters.
 /proc/check_monk_book_copy()
 	var/turf/site = locate(6,6,1)
 	var/mob/living/human/knowledge_fixture/monk = new(site)
@@ -799,9 +818,9 @@ var/knowledge_practice_waits = 0
 	ordinary.add_written_page("First page")
 	ordinary.add_written_page("Second page")
 	knowledge_check(blank.monk_copy_blank() && ordinary.monk_copy_source_allowed(), "a blank book and ordinary journal admit monk copying")
-	knowledge_check(!master.monk_copy_blank() && !master.monk_copy_source_allowed(), "the authorless founder book is neither blank nor an ordinary copy source")
+	knowledge_check(!master.monk_copy_blank() && !master.monk_copy_source_allowed(), "the authorless legacy master book is neither blank nor an ordinary copy source")
 	ordinary.attackby(master, monk)
-	knowledge_check(!QDELETED(master) && master.has_research_chapter("basic_tools"), "monk copying refuses to consume the founder's book")
+	knowledge_check(!QDELETED(master) && master.has_research_chapter("basic_tools"), "monk copying refuses to consume the legacy master book")
 	master.attackby(blank, monk)
 	knowledge_check(!QDELETED(blank) && !blank.research_chapter_list().len && master.has_research_chapter("basic_tools"), "monk copying refuses a chapterless copy and keeps both books")
 	var/obj/item/weapon/book/unfinished = new(site)
@@ -819,7 +838,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!blank.monk_copy_blank() && !blank.monk_copy_source_allowed(), "a book under a timed page action is not copied or consumed")
 
 // No clock (Val, 2026-11-10): book research starts at 5000 B.C. with no WW2
-// floor and no auto-research; only a finished capstone moves the era.
+// floor and no auto-research; a capstone needs a book and a local scholar.
 /proc/check_book_clock(obj/item/weapon/book/journal)
 	var/old_age = map.age
 	var/old_ordinal = map.ordinal_age
@@ -836,7 +855,7 @@ var/knowledge_practice_waits = 0
 	journal.add_research_work("bronze_working", cap.cost_ticks)
 	knowledge_check(map.ordinal_age == 0 && !journal.has_research_chapter("bronze_working"), "a capstone needs its prototype before it is finished")
 	journal.add_research_work("bronze_working", 0, TRUE)
-	knowledge_check(journal.has_research_chapter("bronze_working") && map.ordinal_age == 1 && map.age == "313 B.C.", "finishing a capstone moves the era")
+	knowledge_check(journal.has_research_chapter("bronze_working") && map.ordinal_age == 0, "finishing a capstone does not advance the era before anyone here has learned it")
 	map.age = "1969"
 	map.ordinal_age = 7
 	map.age1_done = TRUE
@@ -850,9 +869,20 @@ var/knowledge_practice_waits = 0
 			stone_ok = FALSE
 	knowledge_check(stone_ok, "the Stone Age set holds only era-0 nodes")
 	var/mob/living/human/knowledge_fixture/founder = new(locate(5,5,1))
-	var/obj/item/weapon/book/master = founder.receive_founding_books()
-	knowledge_check(master && master.loc == founder && master.research_chapter_list().len == stone.len && (locate(/obj/item/weapon/writing_slate) in founder.contents) && !(locate(/obj/item/weapon/pen/pencil) in founder.contents), "a founder gets the Stone Age master book and a writing slate, not a pencil")
-	knowledge_check(!founder.knows_recipe_node("basic_tools") && founder.can_learn_recipe_node("basic_tools"), "the master book's chapters still have to be studied")
+	var/obj/item/weapon/book/blank = founder.receive_founding_books()
+	var/obj/item/weapon/writing_slate/slate = locate(/obj/item/weapon/writing_slate) in founder.contents
+	knowledge_check(blank && blank.loc == founder && !blank.research_chapter_list().len && !blank.research_progress_map().len && slate, "a founder receives a blank book and a writing slate")
+	knowledge_check(!founder.knows_recipe_node("basic_tools") && !crafting_node_allowed(founder, "basic_tools"), "founding alone does not grant Stone Age research")
+	var/obj/structure/research_bench/starter = new(get_turf(founder))
+	starter.book_place(blank, founder)
+	starter.book_try_assign_node(founder, "basic_tools")
+	knowledge_check(starter.assigned_node == "basic_tools" && starter.placed_book() == blank && founder.can_research_node_at(starter, "basic_tools", TRUE), "a new founder can start a root subject with the blank book and slate")
+	// Emulate time spent at the bench without waiting out 60 research points.
+	var/datum/research_node/root = get_research_node("basic_tools")
+	knowledge_check(blank.add_research_work(root.id, root.cost_ticks, FALSE, founder) && blank.has_research_chapter(root.id), "bench work writes Basic Toolmaking into the starter book")
+	knowledge_check(!founder.knows_recipe_node(root.id) && founder.can_learn_recipe_node(root.id), "the written chapter still must be studied")
+	knowledge_check(founder.learn_recipe_node(root.id) && crafting_node_allowed(founder, root.id), "studying the researched chapter unlocks its crafting node")
+	qdel(starter)
 	map.age = old_age
 	map.ordinal_age = old_ordinal
 	map.autoresearch = old_auto
@@ -876,7 +906,22 @@ var/knowledge_practice_waits = 0
 	knowledge_check(record in era_record_items, "new books join the era record list")
 	record.research_chapters = "watermills"
 	var/list/kept = list(record)
-	knowledge_check(surviving_era_record_tier(kept) == 2 && !map.check_era_records(kept, t) && !map.check_era_records(kept, t + 10 HOURS) && map.ordinal_age == 2, "a book holding the era's capstone keeps the era")
+	var/mob/living/human/knowledge_fixture/keeper = new(locate(3, 6, 1))
+	keeper.persistence_owner_ckey = "fixturekeeper"
+	keeper.known_recipe_nodes = list("bronze_working", "watermills")
+	keeper.sleeping = 1
+	knowledge_check(surviving_era_record_tier(kept) == 2 && !map.check_era_records(kept, t) && !map.check_era_records(kept, t + 10 HOURS) && map.ordinal_age == 2 && isnull(map.era_record_clock("missing_since")), "a matching book and an offline sleeping scholar keep the era")
+	keeper.known_recipe_nodes = list("bronze_working")
+	knowledge_check(!map.check_era_records(kept, t) && map.era_record_clock("missing_since") == t, "an intact book and a scholar who knows a different capstone start the grace clock")
+	keeper.known_recipe_nodes |= "watermills"
+	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW - 600) && isnull(map.era_record_clock("missing_since")), "restoring the scholar before the deadline resets the clock")
+	keeper.loc = null
+	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 2, "an off-map scholar does not maintain the pair; the second loss starts a fresh window")
+	knowledge_check(map.check_era_records(kept, t + 2 * ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 1, "the book alone does not prevent decline after the grace window")
+	keeper.loc = locate(3, 6, 1)
+	map.ordinal_age = 2
+	map.age = "1013"
+	map.era_records_state = list()
 	var/obj/item/weapon/paper/research_page/torn = new(locate(4,6,1))
 	torn.node_id = "watermills"
 	var/obj/item/weapon/book/node_book/manual = create_node_book(locate(4,6,1), "watermills")
@@ -890,7 +935,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW - 300) && !map.check_era_records(only_older, t + ERA_RECORD_RETURN_WINDOW + 600) && map.ordinal_age == 2, "a copy brought back in time restarts the window")
 	var/back = t + ERA_RECORD_RETURN_WINDOW + 600
 	knowledge_check(map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 1 && map.age == "313 B.C." && !map.age2_done, "after the return window the land falls one era")
-	knowledge_check(!map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW + 10 HOURS) && map.ordinal_age == 1, "an era whose capstone survives holds")
+	knowledge_check(!map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW + 10 HOURS) && map.ordinal_age == 1, "an era whose written capstone and local scholar survive holds")
 	var/list/nothing = list()
 	map.ordinal_age = 2
 	map.era_records_state = list()
@@ -904,16 +949,35 @@ var/knowledge_practice_waits = 0
 	map.era_records_state = list()
 	var/obj/item/weapon/book/later = new(locate(4,6,1))
 	later.research_chapters = "gunpowder"
-	var/list/arrived = list(later)
+	var/list/arrived = list(later, older)
 	map.ordinal_age = 1
 	knowledge_check(surviving_era_record_tier(arrived) == 3 && !map.check_era_records(arrived, t) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME - 600) && map.ordinal_age == 1, "a later capstone carried in does nothing before it settles")
-	knowledge_check(!map.check_era_records(nothing, t + ERA_RECORD_SETTLE_TIME - 300) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME + 600) && map.ordinal_age == 1, "a book taken away before it settles starts again")
+	knowledge_check(!map.check_era_records(only_older, t + ERA_RECORD_SETTLE_TIME - 300) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME + 600) && map.ordinal_age == 1, "a book taken away before it settles starts again")
 	var/came = t + ERA_RECORD_SETTLE_TIME + 600
-	knowledge_check(map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME) && map.ordinal_age == 2 && map.age == "1013", "a settled capstone raises the land one era")
+	var/eligible = came + ERA_RECORD_SETTLE_TIME
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "even a settled capstone book cannot raise the land on its own")
+	var/mob/living/human/knowledge_fixture/local_scholar = new(locate(3, 6, 1))
+	local_scholar.persistence_owner_ckey = "fixturecapstone"
+	local_scholar.known_recipe_nodes = list("watermills")
+	knowledge_check(era_record_tier_for(list(record, later), era_local_capstone_subjects()) == 2, "an unmatched newer chapter does not hide the lower matched capstone")
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "knowing a different capstone does not satisfy the written Gunpowder chapter")
+	local_scholar.known_recipe_nodes = list("gunpowder")
+	knowledge_check(!map.check_era_records(only_older, eligible) && map.ordinal_age == 1, "a scholar cannot advance the region without their capstone written here")
+	local_scholar.loc = null
+	map.set_era_record_clock("above_since", came)
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "an off-map scholar cannot count")
+	local_scholar.loc = locate(3, 6, 1)
+	local_scholar.stat = DEAD
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "a corpse cannot count even with the correct chapter")
+	local_scholar.stat = CONSCIOUS
+	knowledge_check(map.check_era_records(arrived, eligible) && map.ordinal_age == 2 && map.age == "1013", "a settled capstone and a local scholar who knows it raise the land one era")
 	knowledge_check(!map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME + ERA_RECORD_STEP - 600) && map.ordinal_age == 2, "the next era waits a step")
-	knowledge_check(map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME + ERA_RECORD_STEP) && map.ordinal_age == 3, "and the land reaches the book's era")
+	local_scholar.loc = null
+	knowledge_check(!map.check_era_records(arrived, eligible + ERA_RECORD_STEP) && map.ordinal_age == 2, "the scholar must be present for each step")
+	local_scholar.loc = locate(3, 6, 1)
+	knowledge_check(map.check_era_records(arrived, eligible + ERA_RECORD_STEP) && map.ordinal_age == 3, "the land reaches the written capstone's era once the scholar is back")
 	knowledge_check(!map.check_era_records(arrived, came + 50 HOURS) && map.ordinal_age == 3, "never past the book's era")
-	knowledge_check(surviving_era_record_tier(list(later, record)) == 3 && !map.check_era_records(list(later), came + 60 HOURS) && map.ordinal_age == 3, "a later era's capstone keeps the era")
+	knowledge_check(surviving_era_record_tier(list(later, record)) == 3 && !map.check_era_records(list(later), came + 60 HOURS) && map.ordinal_age == 3, "the matched capstone continues to maintain the era")
 	map.ordinal_age = 2
 	map.era_records_state = list()
 	map.persistence = FALSE
@@ -943,10 +1007,19 @@ var/knowledge_practice_waits = 0
 	shard_group.region = old_region
 	shard_group.mainland = old_mainland
 	shard_group.peers = old_peers
+	qdel(keeper)
 	map.ordinal_age = 1
 	map.era_records_state = list("missing_since" = "[t]")
 	var/obj/item/weapon/book/rewrite = new(locate(4,6,1))
-	knowledge_check(rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "writing a lost capstone down again brings its era back and stops the clock")
+	knowledge_check(rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "copying a chapter with no matching scholar cannot bypass the periodic gate")
+	local_scholar.known_recipe_nodes = list("watermills")
+	var/obj/item/weapon/book/off_map_rewrite = new
+	knowledge_check(off_map_rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "an off-map book cannot trigger immediate advancement")
+	qdel(off_map_rewrite)
+	var/obj/item/weapon/book/local_rewrite = new(locate(4,6,1))
+	knowledge_check(local_rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "a local book and its scholar restore an era immediately when the chapter is rewritten")
+	qdel(local_rewrite)
+	qdel(local_scholar)
 	map.ordinal_age = 2
 	qdel(rewrite)
 	knowledge_check(!(rewrite in era_record_items), "destroyed books leave the era record list")

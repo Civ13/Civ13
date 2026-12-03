@@ -34,11 +34,11 @@
 
 /// Drops the link to the connected drone and tells the controller.
 /obj/item/drone_controller/proc/cut_connection()
+	var/obj/structure/drone/disconnected_drone = connected_drone
+	connected_drone = null
 	if(controller)
-		to_chat(controller, SPAN_NOTICE("The connection to \the [connected_drone] has been lost."))
-		connected_drone = null
+		to_chat(controller, SPAN_NOTICE("The connection to \the [disconnected_drone] has been lost."))
 		controller.unset_using_drone(src)
-		return
 
 /obj/item/drone_controller/dropped()
 	if (controller)

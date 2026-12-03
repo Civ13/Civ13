@@ -171,7 +171,7 @@
 	var/mob/living/human/H = usr
 	if (!istype(H) || !still_valid(H) || H.stat || H.restrained())
 		return FALSE
-	if (!isnull(href_list["makeable_only"]) || href_list["images"])
+	if (!isnull(href_list["makeable_only"]) || href_list["images"] || href_list["image_retry"])
 		return ..()
 	if (href_list["atlas"])
 		var/shown = offered_name(href_list["atlas"])

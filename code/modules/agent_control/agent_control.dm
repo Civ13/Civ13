@@ -112,7 +112,7 @@ var/global/list/agent_characters = list()
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)
-			// autospawn <agent> <name> [goal...]: that agent gets a character every round (agent_autospawn.dm).
+			// autospawn <agent> <name> [goal...]: see agent_autospawn.dm for adoption and standalone spawning.
 			if ("autospawn")
 				if (words.len < 3 || !agent_control_valid_name(words[2]))
 					world.log << "agent-control: ignored invalid autospawn line [line_number]"
@@ -235,6 +235,9 @@ var/global/list/agent_characters = list()
 	if (!A.has_scope(spec["scope"]))
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
+	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
+	if (!(spec["scope"] in list("observe", "vars_read")))
+		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
 	req["_request_id"] = request_id

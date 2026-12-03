@@ -37,20 +37,20 @@ power loss and save/load contracts.
 On a persistent book research world a new character knows no chapters, so the
 old wooden-plough route through a faction study bench no longer applies. The
 route below is the one the full-game walkthrough takes on the North America
-map, from empty hands, with player actions only
+map, from empty hands, with player actions and a supplied empty bench
 ([tests/natural_bootstrap](../tests/natural_bootstrap/README.md)).
 
 | Step | Production route |
 | --- | --- |
 | Reach water | Walk to fresh water with ploughable ground within two tiles. Plain grass and dirt plough; jungle grass, jungle dirt, dust, sand and seasonally flooded dirt do not. |
-| First book | Found a faction (Faction > Create Faction). The founder receives the Stone Age master book and a writing slate. |
-| Basic Toolmaking | Use the book in hand and study the chapter. It takes about a minute and needs daylight or another light. |
+| First book | Found a faction (Faction > Create Faction). The founder receives a blank book and a writing slate. |
+| Basic Toolmaking | Build a research bench from eight planks (the walkthrough supplies one). Put the blank book on it, select Basic Toolmaking, and keep the slate in hand or on the bench. In good light, wait for the chapter to finish, then take the book and study it. |
 | Flint knife | Search a rock on Grab intent for flint (twice, one per hand), then strike one flint with the other and choose Flint knife. A failed strike shatters the flint; search again. |
 | Wood | Cut a tree down with the knife (about ten cuts) and pick up the logs. |
 | Digging stick | Craft it from two wood with Basic Toolmaking known. |
 | Plough | Use the digging stick on grass (it becomes dirt) and again on the dirt (it becomes a ploughed plot). |
 | Seed | Use the knife on a wild small bush on Help intent. Each bush gives one seed for the area's biome, then rests ten minutes. |
-| Plant and grow | Use the seed on the ploughed plot. Within two tiles of fresh water the crop needs no watering. A stage takes a minute; most crops are ready at the seventh. |
+| Plant and grow | Use the seed on the ploughed plot. Within two tiles of liquid fresh water (including fresh, filled irrigation), the crop needs no manual watering. Saltwater and ice do not count. Examine the crop to check for a nearby source. A stage takes a minute; most crops are ready at the seventh. |
 | Harvest and replant | Use the knife on the ready crop. It leaves produce and at least two seeds; the plot stays ploughed, so a seed goes straight back in. |
 
 The walkthrough saves the world while the crop is growing, restarts the server,

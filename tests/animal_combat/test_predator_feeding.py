@@ -20,9 +20,9 @@ def run_prefix(source, *, distance=0, invalid=None, moving=False, same_target=Fa
         raise AssertionError('Feeding prefix boundary changed')
     prefix = DECLARATION + '()\n' + body.split(marker)[0] + '\treturn "eat"\n'
     events = []
-    carcass = SimpleNamespace(stat=1, loc='turf', deleted=False)
+    carcass = SimpleNamespace(stat=1, loc='turf', z=1, deleted=False)
     animal = object()
-    context = dict(feeding_on=carcass, stat=0, client=None, simplehunger=0,
+    context = dict(feeding_on=carcass, z=1, stat=0, client=None, simplehunger=0,
                    predator_sated_hunger=10, moving=moving,
                    target_obj=carcass if same_target else None, src=animal)
     if invalid == 'missing':
@@ -33,6 +33,8 @@ def run_prefix(source, *, distance=0, invalid=None, moving=False, same_target=Fa
         carcass.stat = 0
     elif invalid == 'location':
         carcass.loc = 'container'
+    elif invalid == 'floor':
+        carcass.z = 2
     elif invalid == 'unconscious':
         context['stat'] = 1
     elif invalid == 'client':
@@ -57,7 +59,7 @@ class PredatorFeeding(unittest.TestCase):
         cls.source = SOURCE.read_text(encoding='utf-8-sig')
 
     def test_invalid_feeding_stops_before_distance_query(self):
-        for invalid in ('missing', 'deleted', 'alive', 'location', 'unconscious', 'client', 'sated'):
+        for invalid in ('missing', 'deleted', 'alive', 'location', 'floor', 'unconscious', 'client', 'sated'):
             with self.subTest(invalid=invalid):
                 result, events = run_prefix(self.source, invalid=invalid)
                 self.assertFalse(result)

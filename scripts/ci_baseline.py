@@ -119,7 +119,8 @@ SUITES = {
     # Issue 5126: casings, specimens, organ spoiling, transplant guard, catgut.
     'intestine_casings': {'files': ('tests/organ_utilities/test_casings.py',
         'tests/organ_utilities/test_organ_uses.py'),
-        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm'),
+        'paths': ('tests/organ_utilities/', 'code/modules/organs/organ_uses.dm',
+            'tests/sprites/create_anatomy_table.py', 'icons/obj/anatomy_table.dmi'),
         'shared_paths': ('code/modules/1713/animal_harvest.dm', 'scripts/atlas/catalog_metadata.py',
             'code/modules/organs/organ.dm', 'code/modules/surgery/organs_internal.dm',
             'code/modules/research_tree/naturalist_finds.dm')},
@@ -470,6 +471,9 @@ SUITES = {
         'paths': ('tests/septim_appearance/', 'code/game/objects/items/stacks/money.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
     # Offline fixture composition only; this suite does not launch BYOND.
+    'perf_probe_deadline': {'files': ('tests/perf_probes/test_daemon_deadline.py',),
+        'paths': ('tests/perf_probes/test_daemon_deadline.py',),
+        'shared_paths': ('tests/perf_probes/native_probe.py',)},
     'fixture_source_projection': {'files': ('tests/fixture_source_projection/test_projection.py',),
         'paths': ('tests/fixture_source_projection/', 'scripts/fixture_source_projection.py',
                   'tests/processing_list_removal/', 'scripts/processing_list_projection.py') +
@@ -529,9 +533,10 @@ SUITES = {
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
             'vending_load'))},
-    'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',),
+    'fixture_compiler_output': {'files': ('tests/fixture_compiler_output/test_compiler_output.py',
+                                          'tests/fixture_compiler_output/test_linux_probe.py'),
         'paths': ('tests/fixture_compiler_output/', 'scripts/fixture_compiler_output.py'),
-        'shared_paths': ('scripts/fixture_global_initialization.py',) + tuple(f'tests/{name}/run.py' for name in (
+        'shared_paths': ('scripts/fixture_global_initialization.py', 'tests/ecology_spawning/run_linux.py') + tuple(f'tests/{name}/run.py' for name in (
             'ammo_casing_load', 'berry_load', 'construction_weathering_load', 'custom_clothing_load',
             'animal_dead_states', 'gun_icon_states', 'load_construction', 'roof_support_load', 'trench_save',
             'vending_load'))},
@@ -2034,6 +2039,11 @@ SUITES = {
     'barter': {'files': ('tests/barter/test_source.py',),
         'paths': ('tests/barter/',), 'shared_paths': (
             'code/modules/1713/barter.dm', 'icons/obj/barter.dmi')},
+    # Updating a world nobody has played since it started, without a new save (Val, 2026-12-02).
+    'unplayed_handover': {'files': ('tests/unplayed_handover/test_source.py',),
+        'paths': ('tests/unplayed_handover/', 'code/modules/persistence/unplayed_since_load.dm'), 'shared_paths': (
+            'civ13.dme', 'code/modules/client/client_procs.dm', 'code/modules/agent_control/agent_control.dm',
+            'code/modules/persistence/nomads_lifecycle.dm', 'code/modules/persistence/restart_transaction.dm')},
     # Aqueducts: source contracts (the native probe is tests/aqueducts/probe.dm).
     'aqueducts': {'files': ('tests/aqueducts/test_source.py',),
         'paths': ('tests/aqueducts/',), 'shared_paths': (
@@ -2902,8 +2912,13 @@ SUITES = {
         'tests/ping_scheduler/', 'code/processes/ping_track.dm', 'code/processes/_process.dm')},
     'year': {'files': ('tests/persistence_year/test_floor.py',), 'paths': (
         'tests/persistence_year/', 'tests/world_save/', 'code/modules/persistence/', 'code/setup.dm')},
+    'perf_probe_exit': {'files': ('tests/perf_probes/test_daemon_exit.py',), 'paths': (
+        'tests/perf_probes/test_daemon_exit.py', 'tests/perf_probes/native_probe.py')},
     'evidence': {'files': ('tests/test_game_evidence.py',), 'paths': (
         'tests/test_game_evidence.py', 'scripts/check-game-evidence.py')},
+    'perf_probe_receipt': {'files': ('tests/perf_probes/test_truncated_receipt.py',),
+        'paths': ('tests/perf_probes/test_truncated_receipt.py',),
+        'shared_paths': ('tests/perf_probes/native_probe.py',)},
     'ecology_heatmap': {'files': ('tests/ecology_heatmap/test_source_contract.py',), 'paths': (
         'tests/ecology_heatmap/', 'code/modules/ecology/activity_heatmap.dm',
         'docs/ecology-activity-heatmap-prototype.md',
@@ -2985,6 +3000,17 @@ SUITES = {
     # through tests/ecology_spawning/run_linux.py.
     'fishing_grounds': {'files': ('tests/fishing_grounds/test_source.py',), 'paths': (
         'tests/fishing_grounds/', 'code/modules/1713/fishing_grounds.dm')},
+    # The fish pen and house door sheets match their generators and hold every state the game sets.
+    'pen_and_door_sheets': {'files': ('tests/sprites/test_pen_and_door_sheets.py',), 'paths': (
+        'tests/sprites/test_pen_and_door_sheets.py', 'tests/sprites/create_fish_pen.py', 'icons/obj/fish_pen.dmi',
+        'tests/sprites/create_house_doors.py', 'icons/obj/doors/house_doors.dmi'),
+        'shared_paths': ('code/modules/1713/fish_pen.dm',
+            'code/game/objects/structures/key_doors/types/groups_unaligned.dm',
+            'code/game/objects/structures/key_doors/types/custom_keydoor.dm')},
+    # The wild bamboo sheet matches its generator and the clumps stay centred on their tile.
+    'bamboo_sheet': {'files': ('tests/sprites/test_bamboo_sheet.py',), 'paths': (
+        'tests/sprites/test_bamboo_sheet.py', 'tests/sprites/create_bamboo.py', 'icons/obj/flora/bamboo.dmi'),
+        'shared_paths': ('code/game/objects/structures/wild.dm',)},
     # Read-only Examine navigation source contracts; no DM runtime is launched.
     'atlas_examine': {'files': ('tests/test_atlas_examine.py',), 'paths': (
         'tests/test_atlas_examine.py', 'code/game/mob/crafting_atlas_examine.dm'),
@@ -3168,7 +3194,7 @@ SUITES = {
         'code/modules/persistence/save_validator.dm', 'code/modules/persistence/stream/',
         'code/modules/persistence/train_body_graph.dm', 'code/modules/persistence/derived_assets.dm')},
     # Offline source contracts for the disabled per-use divine approval foundation.
-    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'), 'paths': (
+    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py'), 'paths': (
         'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
     # Offline source contracts for the fireman carry (grab on a downed human).
     'fireman_carry': {'files': ('tests/fireman_carry/test_source.py',), 'paths': (
@@ -3706,6 +3732,11 @@ SUITES = {
                          'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm',
                          'code/game/mob/living/carbon/human/intestinal_worms.dm', 'code/modules/1713/active_training.dm',
                          'code/game/objects/structures/fitness.dm', 'civ13.dme')},
+    'turret_rendering': {'files': ('tests/turret_rendering/test_sources.py',),
+        'paths': ('tests/turret_rendering/',),
+        'shared_paths': ('code/game/mob/login.dm', 'code/game/mob/living/carbon/human/human_life.dm',
+                         'code/game/mob/living/carbon/human/human_helpers.dm',
+                         'code/modules/1713/siege/turret.dm', 'code/_helpers/view.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
@@ -4102,7 +4133,8 @@ def execute(plan, output, shard=None, policy_receipt=None):
             deadline = suite_deadline(name)
             row.update(command=command, timeout_seconds=deadline, files=list(SUITES[name]['files']))
             started = time.monotonic()
-            with (output / (name + '.log')).open('wb') as log:
+            log_path = output / (name + '.log')
+            with log_path.open('wb') as log:
                 try:
                     result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                                             timeout=deadline, env=suite_environment(name, plan))
@@ -4114,6 +4146,12 @@ def execute(plan, output, shard=None, policy_receipt=None):
                             row['status'] = 'passed'
                 except subprocess.TimeoutExpired:
                     row.update(status='failed', reason=['Offline suite deadline exceeded'])
+            if row['status'] == 'failed':
+                # Surface the diagnostic in the job log while retaining the full artifact.
+                with log_path.open('rb') as log:
+                    size = log.seek(0, os.SEEK_END)
+                    log.seek(max(0, size - 4096))
+                    row['log_tail'] = log.read(4096).decode('utf-8', errors='replace')
             row['duration_seconds'] = round(time.monotonic() - started, 3)
         write_json(output / 'baseline.json', receipt)
     observed_head_after = revision('HEAD')

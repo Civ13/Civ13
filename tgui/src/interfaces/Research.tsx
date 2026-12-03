@@ -113,6 +113,19 @@ export function Research(ui: ScreenProps) {
   const knowledge = !!data.tech_tree;
   const [focused, setFocused] = useState<string | null>(null);
   const tree = trees.find(item => Number(item.idx) === active) ?? trees[0];
+  const bookStates = useMemo(() => {
+    const books = list(data.books);
+    const chapters = books.map(volume => new Set(list(volume.chapters).map(chapter => String(chapter.id))));
+    const drafts = new Set(books.flatMap(volume => list(volume.unfinished).map(chapter => String(chapter.id))));
+    return { chapters, drafts };
+  }, [data.books]);
+  const writtenTag = (node: Data) => {
+    if (!book || knowledge || !bookStates.chapters.length) return null;
+    const id = String(node.id);
+    const targetHas = bookStates.chapters[0].has(id);
+    const secondHas = bookStates.chapters[1]?.has(id);
+    return <span className="tag">{targetHas ? (secondHas ? 'Written in both books' : 'Written') : secondHas ? 'Written in second book' : bookStates.drafts.has(id) ? 'Not finished' : 'Not written'}</span>;
+  };
   const nodes = useMemo(() => trees.flatMap(t => list(t.layers).flatMap(layer => list(layer.nodes).map(node => ({ ...node, layer_name: layer.layer_name, tree_name: t.tree_name, tree_idx: t.idx })))), [data.trees]);
   const detail = nodes.find(node => String(node.id) === selected);
   const trail = selected ?? focused;
@@ -218,7 +231,7 @@ export function Research(ui: ScreenProps) {
             const state = nodeState(node);
             const percent = Number(node.progress_percent) || 0;
             return <button key={node.id} type="button" data-node={node.id} data-prereqs={node.prereq_ids} className={`research-node rs-${state} ${state === 'known' ? 'done' : state === 'locked' ? 'locked' : ''} ${ancestors.has(String(node.id)) ? 'ancestor' : ''} ${selected === String(node.id) || focused === String(node.id) ? 'selected' : ''} ${focused === String(node.id) ? 'focused' : ''} ${shown({ ...node, layer_name: layer.layer_name }) ? '' : 'muted'}`} style={{ gridColumn: Math.max(1, Number(node.grid_col) || 1) }} onClick={() => setSelected(String(node.id))}>
-              <strong>{str(node.name)}{!!node.is_era_changing && <span title="Advances the era"> ★</span>}</strong><small>{costLine(node, book || knowledge)}</small>
+              <strong>{str(node.name)}{!!node.is_era_changing && <span title="Advances the era"> ★</span>}</strong><small>{costLine(node, book || knowledge)}{writtenTag(node)}</small>
               {Number(node.queue_pos) > 0 && <small className="rs-queued">Queued #{node.queue_pos}</small>}
               {String(node.id) === assignedId && <small className="rs-queued">Being researched</small>}
               {percent > 0 && percent < 100 && <Bar value={percent} />}
@@ -230,7 +243,7 @@ export function Research(ui: ScreenProps) {
         {[...hits].sort((a, b) => stateRank(a) - stateRank(b) || Number(a.era_tier) - Number(b.era_tier) || str(a.name).localeCompare(str(b.name))).map(node => <div key={node.id} className="rs-row">
           <button type="button" className="rs-row-main" onClick={() => open(String(node.id))}>
             <strong>{str(node.name)}{!!node.is_era_changing && ' ★'}</strong>
-            <small>{str(node.tree_name)} - {str(node.layer_name)}{node.era_name ? ` - ${str(node.era_name)}` : ''}{node.discipline ? ` - ${str(node.discipline)}` : ''}</small>
+            <small>{str(node.tree_name)} - {str(node.layer_name)}{node.era_name ? ` - ${str(node.era_name)}` : ''}{node.discipline ? ` - ${str(node.discipline)}` : ''}{writtenTag(node)}</small>
           </button>
           <StateBadge node={node} long />
           <span className="rs-row-action">{quick(node)}</span>
@@ -246,7 +259,7 @@ export function Research(ui: ScreenProps) {
         {list(detail.groundwork).length ? <ul className="rs-checks">{list(detail.groundwork).map(item => <li key={item.id} className={item.known ? 'rs-ok' : 'rs-missing'}>
           <span aria-hidden="true">{item.known ? '✓' : '✗'}</span> <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <span className="rs-dim">{item.known ? 'known' : 'not known yet'}</span></li>)}</ul> : <p className="rs-dim">None.</p>}
       </> : book ? <>
-        <p><StateBadge node={detail} long /></p>
+        <p><StateBadge node={detail} long />{writtenTag(detail)}</p>
         <div className="rs-actions">
           {!!detail.can_study && <Action ui={ui} action="study" value={detail.id}>{Number(detail.read_percent) > 0 ? `Continue this chapter (${detail.read_percent}% read, about ${minutes(detail.study_minutes)} left)` : `Study this chapter (about ${minutes(detail.study_minutes)})`}</Action>}
           {!!detail.assignable && String(detail.id) !== assignedId && <Action ui={ui} action="assign" value={detail.id}>Research this here</Action>}

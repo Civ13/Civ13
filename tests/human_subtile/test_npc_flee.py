@@ -73,12 +73,16 @@ class FleeContracts(unittest.TestCase):
                          '\t\tif ("wander")')
         self.assertIn('npc_subtile_start_flee(H, 7, npc_subtile_native_interval(2), flee_receipt)', scared)
         self.assertIn('walk_away_od(src, H, 7, 2)', scared)
-        self.assertEqual(scared.count('spawn(50)'), 1)
+        self.assertIn('schedule_native_flee_stop()', scared)
         self.assertIn('flee_remaining = max(0, flee_ticket["expires_at"] - world.time)', scared)
         self.assertIn('spawn(flee_remaining)', scared)
         self.assertIn('npc_subtile_stop_flee_ticket(flee_ticket)', scared)
         self.assertNotIn('npc_subtile_stop_continuous_walk()', scared)
-        self.assertEqual(scared.count('walk(src, 0)'), 1)
+        native_stop = section(AI.read_text(encoding='utf-8'), '/mob/living/simple_animal/proc/schedule_native_flee_stop()',
+                              '/mob/living/simple_animal/proc/handle_ai()')
+        self.assertIn('npc_subtile_flee_ticket = ticket', native_stop)
+        self.assertIn('spawn(50)\n\t\tif (npc_subtile_stop_flee_ticket(ticket))\n\t\t\twalk(src, 0)', native_stop)
+        self.assertIn('schedule_native_flee_stop()', TACTICAL.read_text(encoding='utf-8'))
 
     def test_expired_request_cannot_cancel_a_replacement_or_its_pending_intent(self):
         timeout = section(self.source, '/mob/living/simple_animal/proc/npc_subtile_stop_flee_ticket(',

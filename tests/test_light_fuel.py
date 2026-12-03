@@ -39,6 +39,18 @@ def proc_body(text, path):
 
 
 class LightFuelTests(unittest.TestCase):
+    def test_handheld_flares_join_only_their_own_fuel_scheduler(self):
+        constructor = proc_body(source(LANTERN), '/obj/item/flashlight/New')
+        self.assertIn('if (!unlimited && !istype(src, /obj/item/flashlight/flare))\n\t\tdo_torch()', constructor)
+        text = source(FLASHLIGHT)
+        flare = '/obj/item/flashlight/flare'
+        self.assertIn('turn_on()', proc_body(text, flare + '/attack_self'))
+        self.assertIn('processing_objects |= src', proc_body(text, flare + '/proc/turn_on'))
+        restore = proc_body(text, flare + '/after_load')
+        self.assertIn('if (on)\n\t\tprocessing_objects |= src\n\telse\n\t\tprocessing_objects -= src', restore)
+        self.assertNotIn('turn_on()', restore)
+        self.assertIn('fuel - configured_seconds,', proc_body(text, flare + '/process_interval'))
+
     def test_anchored_lantern_toggle_refreshes_light_and_preserves_pickup_dispatch(self):
         spec = importlib.util.spec_from_file_location('light_adapter', ROOT / 'tests/save_movement/source_adapter.py')
         adapter = importlib.util.module_from_spec(spec)

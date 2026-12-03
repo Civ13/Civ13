@@ -31,7 +31,8 @@ def identifier(value):
 
 
 def account_key(value):
-    return isinstance(value, str) and re.fullmatch(r'[a-z0-9@]{1,32}', value) is not None
+    # A character slot adds its prefix to the underlying BYOND account.
+    return isinstance(value, str) and re.fullmatch(r'[a-z0-9@]{1,32}|@[234][a-z0-9]{1,32}', value) is not None
 
 
 BASE_STATE = {'name', 'desc', 'dir', 'color', 'icon_state', 'anchored', 'density', 'opacity',

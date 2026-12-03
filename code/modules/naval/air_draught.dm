@@ -320,6 +320,8 @@
 	lines += "<b>[name]</b>: an airship of [deck.len] tile\s of deck in a [width] by [length] rectangle, bow to the top of the sheet."
 	lines += "Building her takes [costs_text()]. Her engines are drawn as [cc]cc [engine_name()]s."
 	lines += "Her deck weighs [weight()] and [weight() + crew] with a crew of [crew]; her gas cells hold up [lift()] full of hydrogen."
+	// What she will do on full tanks (air_figures.dm).
+	lines += figure_lines()
 	var/datum/design_report/R = check_design()
 	lines += R.blocked() ? "<span class='warning'>Not ready to build:</span>" : "As drawn she can be built at an airship yard."
 	lines += R.chat_lines()
@@ -404,19 +406,22 @@
 			D.set_part(col, row, copytext(t, 3, 4) == "." ? null : copytext(t, 3, 4))
 	return D
 
-// Each one can be built as drawn (the probe checks).
+// Each one can be built as drawn (the probe checks). Their engines are sized
+// for full ahead with push to spare and no more: an engine burns in
+// proportion to its size, so a bigger one only shortens her range
+// (air_figures.dm).
 /// Returns the list of example airship draughts.
 /proc/air_draught_examples()
 	. = list()
 	// A wooden scout gondola with a small engine aft.
-	. += air_draught_from_rows("scout airship", "gasoline", 1000, 3, list(
+	. += air_draught_from_rows("scout airship", "gasoline", 300, 3, list(
 		".. pcW ..",
 		"pc. pc. pc.",
 		"pc. pcE pcY",
 		".. pc. ..",
 	))
 	// An aluminium cargo ship with two engines and her tanks.
-	. += air_draught_from_rows("cargo airship", "diesel", 3000, 6, list(
+	. += air_draught_from_rows("cargo airship", "diesel", 600, 6, list(
 		"ac. arW ac.",
 		"ac. ar. ac.",
 		"ac. ar. ac.",
@@ -424,13 +429,13 @@
 		"acT ac. acT",
 	))
 	// A steel-framed bomber with skin cells and bomb hatches.
-	. += air_draught_from_rows("airship bomber", "gasoline", 4000, 6, list(
+	. += air_draught_from_rows("airship bomber", "gasoline", 500, 6, list(
 		"sk. skW sk.",
 		"skB sk. skB",
 		"sk. skB sk.",
 		"sk. sk. sk.",
-		"skE skX skE",
-		"sk. sk. sk.",
+		"skE sk. skE",
+		"skT sk. skT",
 	))
 
 // ---- The sheet ----
@@ -450,7 +455,7 @@
 
 /// Shows H a menu to draw on, export or import the sheet's airship design D.
 /obj/item/ship_draught/proc/air_sheet_menu(mob/living/human/H, datum/air_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_air_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)

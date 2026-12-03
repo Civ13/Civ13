@@ -400,8 +400,11 @@
 	var/harvest_verb = "harvest"
 	var/readyStageMin = 7
 	var/readyStageMax = 10
+	var/ripe_age = 0 // Growth steps taken since the last ripe stage.
+	var/ripe_age_steps = 6 // Growth steps per ripe stage: six times the old harvest window, three times the old lifespan.
 	var/plant = "name" // icon and name control, also harvested product type: /obj/item/weapon/reagent_containers/food/snacks/grown/plant
 	var/sprite_plant = null // Optional existing sprite family for new crops.
+	var/last_growth_sprite = 6 // Keep the last drawn stage visible until the crop ripens.
 	var/condiment = "product_name" // change it if product is condiment type: /obj/item/weapon/reagent_containers/food/condiment/product_name
 	var/stack = "product_name" // change it if product is stack type: /obj/item/stack/product_name
 	var/stack_amount = 1 // if product is stack type, then this is amount of harvested material, change it if it not 1
@@ -538,7 +541,7 @@
 
 /obj/structure/farming/plant/tree
 	name = "tree seedling"
-	desc = "A young tree. Keep its outdoor plot watered and clear until it matures."
+	desc = "A young tree. Keep its outdoor plot clear until it matures. Nearby fresh water can water it for you."
 	icon_state = "tree-grow1"
 	plant = "tree"
 	stack = "material/wood"
@@ -630,12 +633,12 @@
 		if (site_error)
 			. += site_error
 		else if (!growing_season())
-			. += "Growth is paused by the current climate or season. Keep the seedling watered."
+			. += "Growth is paused by the current climate or season."
 
 /obj/structure/farming/plant/bamboo
 	name = "bamboo"
 	desc = "A bamboo tree, grown for its shoots."
-	icon_state = "bambooo-grow1"
+	icon_state = "bamboo-grow1"
 	plant = "bamboo"
 	stack = "material/bamboo"
 	stack_amount = 3
@@ -995,6 +998,7 @@
 	desc = "A liquorice plant."
 	icon = 'icons/farming/plants.dmi'
 	icon_state = "liquorice-grow1"
+	last_growth_sprite = 5
 	plant = "liquorice"
 	biomes = list("temperate", "semiarid", "sea", "desert")
 	max_water = 38
@@ -1130,14 +1134,25 @@
 //stages: 1-6 growth, 7 harvest, 8 dead
 /obj/structure/farming/plant/New()
 	..()
+	// Nullspace crop samples expose type defaults without starting growth.
+	if (!loc)
+		return
 	growth()
 	var/turf/T = get_turf(src)
-	if (T.radiation >= 5)
+	if (T && T.radiation >= 5)
 		radiation = 5
 
 /obj/structure/farming/plant/proc/readyHarvest()
 	if (stage >= readyStageMin && stage <= readyStageMax)
 		return TRUE
+
+/// Returns whether ordinary crop growth checks the map's climate and season.
+/proc/field_crops_check_climate(map_id)
+	return map_id in list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA)
+
+/// Returns whether this climate removes the season restriction for ordinary crops.
+/proc/field_crop_climate_waives_season(climate)
+	return climate in list("jungle", "desert", "savanna")
 
 /obj/structure/farming/plant/proc/growth()
 	// Dead and display-only plants do not consume soil or own another growth wait.
@@ -1155,7 +1170,7 @@
 		if (stage > readyStageMax)
 			return
 		if (stage < readyStageMin)
-			icon_state = "[sprite_name]-grow[stage]"
+			icon_state = "[sprite_name]-grow[min(stage, last_growth_sprite)]"
 			desc = "A young [plant] plant."
 			name = "young [plant] plant"
 		else if (readyHarvest())
@@ -1181,15 +1196,7 @@
 				allow_stage = TRUE
 			else if (a)
 				var/currcl = a.climate
-				var/count = 0
-				for (var/i in biomes)
-					if (i == currcl)
-						if (list("jungle", "desert", "savanna").Find(currcl))
-							count++
-						for (var/k in seasons)
-							if (season == k)
-								count++
-				if (count > 0 || ! list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA).Find(map.ID))
+				if (((currcl in biomes) && (field_crop_climate_waives_season(currcl) || (season in seasons))) || !field_crops_check_climate(map.ID))
 					allow_stage = TRUE
 			advance_stage_if_allowed(allow_stage)
 			growth()
@@ -1203,14 +1210,25 @@
 		set_dead()
 
 /obj/structure/farming/plant/proc/stageGrowth()  // Uses plant_nutrition as Use the plant's nutrition as a chance to grow
+	var/grows = FALSE
 	if(plant_nutrition > 80) // Good soil, keep growing
-		stage += 1
+		grows = TRUE
 	else if (plant_nutrition >= 40 && prob(plant_nutrition))
-		stage += 1
+		grows = TRUE
 	else if (plant_nutrition > 0 && plant_nutrition < 40 && prob(40))
-		stage += 1
+		grows = TRUE
 	else if(prob(20))
-		stage += 1
+		grows = TRUE
+	if (!grows)
+		return
+	// A ripe crop ages one stage per ripe_age_steps growth steps, so it stays
+	// harvestable much longer before dying of old age. Growth is unchanged.
+	if (stage >= readyStageMin)
+		ripe_age += 1
+		if (ripe_age < ripe_age_steps)
+			return
+		ripe_age = 0
+	stage += 1
 
 /obj/structure/farming/plant/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (crop_genetics_tool(W, user)) // pollinating brush, breeder's notebook (crop_genetics.dm)
@@ -1256,6 +1274,17 @@
     desc = "A " + type + " [plant] plant."
     name = type + " [plant] plant"
 
+/// Liquid fresh water, including filled irrigation, keeps crops watered within two tiles.
+/proc/farming_has_freshwater(turf/plot)
+	if (!plot)
+		return FALSE
+	for (var/turf/floor/source in range(2, plot))
+		if (source.salty || istype(source, /turf/floor/beach/water/coastwater))
+			continue
+		if (is_liquid_water(source) || (source.flooded && (source.irrigation || istype(source, /turf/floor/trench/flooded))))
+			return TRUE
+	return FALSE
+
 /obj/structure/farming/plant/proc/water_proc()
 	// Exit early if the plant is a mushroom
 	if (istype(src, /obj/structure/farming/plant/mushroom) || istype(src, /obj/structure/farming/plant/mushroompsy))
@@ -1273,16 +1302,11 @@
 	if (crop_blight_step())
 		return
 
-	// Check for rain or monsoon and increase water level
+	// Storms can still kill a plant even when its soil has enough water.
 	var/area/A = get_area(loc)
 	if (!A)
 		return
 	var/falling = weather_look_at(src)
-	if (findtext(falling, "rain") || falling == "monsoon")
-		water = min(water + 15, max_water)
-		return
-
-	// Check for snow storm or sandstorm and set plant to dead
 	if (falling == "snow_storm" && !winter_hardy)
 		set_dead("frozen")
 		return
@@ -1290,14 +1314,13 @@
 		set_dead("destroyed")
 		return
 
-	// Check for nearby sources of water
-	// Water within 2 tiles means no need to manually water the plants.
-	for (var/turf/floor/WT in range(2, src))
-		if (WT.salty)
-			continue
-		if (istype(WT, /turf/floor/beach/water) || (WT.flooded && (istype(WT, /turf/floor/trench/flooded) || WT.irrigation)))
-			water = max_water
-			return
+	if (farming_has_freshwater(get_turf(src)))
+		water = max_water
+		return
+
+	if (findtext(falling, "rain") || falling == "monsoon")
+		water = min(water + 15, max_water)
+		return
 
 	// Decrease water level based on climate and heat wave
 	var/water_before = water
@@ -1355,5 +1378,7 @@
 	..(user)
 	if (ishuman(user))
 		var/mob/living/human/H = user
+		if (!vstatic && !wild && max_water && stage <= readyStageMax && farming_has_freshwater(get_turf(src)))
+			to_chat(H, SPAN_NOTICE("Nearby fresh water keeps this plant watered."))
 		for (var/message in farming_diagnostics(H.getStatCoeff("farming")))
 			to_chat(user, message)
