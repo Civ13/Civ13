@@ -356,6 +356,14 @@ var/global/list/slipway_designs = null
 /obj/structure/slipway/attack_hand(mob/living/human/H)
 	if (busy || !istype(H) || !Adjacent(H))
 		return
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (!use.current())
+		return
+	var/facing = dir
+	var/project = design
+	var/sheet = draught_code
+	// Rebuilding the markers replaces this list, including for a new keel of the same design.
+	var/list/project_frames = frames
 	var/datum/slipway_design/D = get_design()
 	var/list/options = list()
 	if (!D)
@@ -367,24 +375,45 @@ var/global/list/slipway_designs = null
 			options["Launch the [D.name]"] = "launch"
 		options["Abandon the [D.name]"] = "abandon"
 	// Pieces fitted from a yard office's stock (yard_office.dm).
-	yard_options(options)
+	var/obj/structure/yard_office/stock_yard = yard_options(options)
 	// A hull hauled out on the berth, or one lying off it (slipway_haul.dm).
-	if (haul_options(options))
+	var/list/haul_targets = list()
+	if (haul_options(options, haul_targets))
 		for (var/label in options.Copy())
 			if (!(options[label] in list("relaunch", "survey")) && !istype(options[label], /datum/craft))
 				options -= label
 	var/text = status_text()
+	var/classic_message
 	if (!D)
-		var/list/lines = list(text, "The berth runs [dir2text(dir)] from the post; turn it with a wrench before a keel is laid. Use a ship sheet on the post to build a ship of your own design.")
+		text = "[text] The berth runs [dir2text(dir)] from the post; turn it with a wrench before laying a keel. Use a ship sheet on the post to build your own design."
+		var/list/lines = list(text)
 		for (var/name in slipway_design_list())
 			var/datum/slipway_design/S = slipway_design_list()[name]
 			lines += "A [S.name] is [S.blurb]. She takes [S.total_pieces()] pieces: [piece_cost_text(S.total_cost())] in all."
-		text = jointext(lines, " ")
-	var/choice = WWinput(H, text, name, "Cancel", options + list("Cancel"))
-	if (!(choice in options) || busy || !Adjacent(H))
+		classic_message = jointext(lines, " ")
+	var/list/rows = list()
+	var/list/hull_tiles = list()
+	for (var/label in options)
+		var/value = options[label]
+		if (istype(value, /datum/slipway_design))
+			var/datum/slipway_design/S = value
+			var/list/details = list("[S.total_pieces()] pieces", piece_cost_text(S.total_cost()))
+			rows += list(picker_option(label, "[capitalize(S.blurb)].", src, details, value = S))
+			continue
+		var/datum/craft/C = istype(value, /datum/craft) ? value : haul_targets[value]
+		var/obj/structure/hull_tiller/T = C ? berth_breakup_tiller(C) : null
+		if (C)
+			hull_tiles[C] = get_turf(T)
+		rows += list(picker_option(label, "", T ? T : src, value = value))
+	var/action = pick_option(H, text, name, rows, classic_message = classic_message)
+	if (!action || !use.current() || busy || dir != facing || design != project || draught_code != sheet || frames != project_frames)
 		return
-	var/action = options[choice]
-	if (haul_action(H, action) || yard_action(H, action))
+	var/datum/craft/C = istype(action, /datum/craft) ? action : haul_targets[action]
+	if (C && (QDELETED(C) || get_turf(berth_breakup_tiller(C)) != hull_tiles[C]))
+		return
+	if (action == "yard" && yard_office_near(src) != stock_yard)
+		return
+	if (haul_action(H, action, use, facing, C, C ? hull_tiles[C] : null) || yard_action(H, action))
 		return
 	if (istype(action, /datum/slipway_design))
 		var/datum/slipway_design/S = action
@@ -393,7 +422,7 @@ var/global/list/slipway_designs = null
 			to_chat(H, SPAN_WARNING(refusal))
 			return
 		// A misclick in the menu must not commit the berth to the wrong ship.
-		if (WWinput(H, "Lay the keel of a [S.name] on the berth? Her bow runs [dir2text(dir)] from the post. She takes [S.total_pieces()] pieces: [piece_cost_text(S.total_cost())] in all.", name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H))
+		if (WWinput(H, "Lay the keel of a [S.name] on the berth? Her bow runs [dir2text(dir)] from the post. She takes [S.total_pieces()] pieces: [piece_cost_text(S.total_cost())] in all.", name, "No", list("Yes", "No")) != "Yes" || !use.current() || busy || dir != facing || design != project || draught_code != sheet || frames != project_frames)
 			return
 		refusal = keel_refusal(S, H)
 		if (refusal)
@@ -411,7 +440,7 @@ var/global/list/slipway_designs = null
 		else
 			to_chat(H, SPAN_WARNING(result))
 	else if (action == "abandon")
-		if (WWinput(H, draught_code ? "Give up building the [D.name]? Her sheet comes off the post; what is built stays where it stands, and what was paid towards the next piece is put back by the post." : "Break up the [D.name]? Everything fitted so far is taken apart and its materials stacked by the post.", name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H))
+		if (WWinput(H, draught_code ? "Give up building the [D.name]? Her sheet comes off the post; what is built stays where it stands, and what was paid towards the next piece is put back by the post." : "Break up the [D.name]? Everything fitted so far is taken apart and its materials stacked by the post.", name, "No", list("Yes", "No")) != "Yes" || !use.current() || busy || dir != facing || design != project || draught_code != sheet || frames != project_frames)
 			return
 		log_game("[key_name(H)] abandoned a [D.name] ([pieces_done] pieces) at [x],[y],[z].")
 		var/list/back = abandon()
