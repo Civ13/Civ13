@@ -5,6 +5,9 @@ Inventory started on 2026-12-03 from `master` at
 
 ## Coverage matrix
 
+The [rail pass update](#rail-pass-update) supersedes the initial rail recovery
+notes in the matrix.
+
 Each row identifies the input to exercise in a fixture or isolated game.
 Variants that share a crossing still need a check when they change the
 controls, propulsion, cargo, placement or ownership.
@@ -51,3 +54,15 @@ controls, propulsion, cargo, placement or ownership.
 - [ ] Keep simulated transfer and headless native evidence separate from
   Dream Seeker input and two-region evidence. Run only isolated fixtures
   or authorized loopback gameplay.
+
+## Rail pass update
+
+| Entry | Verified | Next checks |
+| --- | --- | --- |
+| Forward throttle from the original locomotive cab at a compatible edge | The headless probe exercises the real reverser and throttle, followed by the crossing continuation. Timeout and escrow refusal preserve the flatbed, secured freight, original cab and passenger buckle. The consist can back away, return and complete a source handoff on retry. | Connected-client admission, multiple locomotives and rear cabs, blocked destination anchorage and checkpoint replay. |
+| Legacy storage wagons | The codec rejects the built-in storage object before travel even when the wagon is empty. Crates loaded on eligible flatbeds use a separate deck-cargo route. | Review and test internal storage separately, including how loaded wagons retain their contents. |
+| Other rail routes | Unmanned, reverse and uncoupled-car approaches cannot start a powered rail crossing. Electric locomotives and trams are outside the codec whitelist. Party-train stations keep their separate entry. | Exercise the other supported steam and diesel consists and compare with the station passenger route. |
+
+See [rail edge travel](train-edge-crossing.md) and
+[`recovery_probe.dm`](../tests/train_edge/recovery_probe.dm) for the source
+departure checks. Dream Seeker and two-region play remain open.
