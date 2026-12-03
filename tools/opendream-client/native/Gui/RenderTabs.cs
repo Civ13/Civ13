@@ -76,6 +76,8 @@ internal sealed partial class LauncherWindow {
 
     private sealed class PlayRefreshFixture : IServerDiscovery {
         private bool initial = true;
+        internal bool ShowDormant { get; set; }
+        internal GameTarget? LastWake { get; private set; }
 
         public Task<ServerSnapshot> Fetch(string provider) {
             var targets = ServerCatalog.Candidates(provider);
@@ -84,10 +86,19 @@ internal sealed partial class LauncherWindow {
                 return Task.FromResult(new ServerSnapshot(targets.Select(target => new GameServer(target, 0, "Gaia", "Nomads",
                     "", "", null, new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero))).ToArray(), 0));
             }
+            if (ShowDormant)
+                return Task.FromResult(new ServerSnapshot([], 1, Dormant: [new(targets[1], "asleep", 0, "Gaia", "Nomads", null, 15)]));
             return Task.FromResult(new ServerSnapshot([], 1) { RoutedTargets = [targets[1]] });
         }
 
-        public Task<VerifiedGameServer> Recheck(GameServer selected) => throw new InvalidOperationException("The Play refresh fixture never joins.");
+        public Task<VerifiedGameServer> Recheck(GameServer selected) =>
+            Task.FromException<VerifiedGameServer>(new TopicWaitException(TimeSpan.FromMinutes(2)));
+
+        public Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
+            CancellationToken token = default, Func<Task>? prepareJoin = null) {
+            LastWake = server.Target;
+            return Task.FromException<VerifiedGameServer>(new TopicWaitException(TimeSpan.FromMinutes(2)));
+        }
     }
 
     private void VerifyPlayRefresh() {
@@ -98,6 +109,35 @@ internal sealed partial class LauncherWindow {
         if (serverList.Items.Count != 1 || serverList.Items[0].Tag is not GameServer gate || gate.Port != ServerCatalog.GatePort(gate.Provider) ||
             !serverList.Items[0].SubItems[^1].Text.StartsWith("Not responding; last seen ", StringComparison.Ordinal))
             throw new InvalidOperationException("Play Refresh did not remove the withheld world and keep the gate's last-seen row.");
+    }
+
+    private void VerifyPlayPendingReselection() {
+        var fixture = (PlayRefreshFixture)discovery;
+        fixture.ShowDormant = true;
+        refreshButton.PerformClick();
+        var sleeping = serverList.Items.Cast<ListViewItem>().SingleOrDefault(item => item.Tag is DormantServer);
+        if (Selected() is not { } gate || sleeping == null)
+            throw new InvalidOperationException("Play did not keep its selected gate beside the sleeping world.");
+
+        byond = "fixture"; // The fake discovery never returns a successful verification or launches BYOND.
+        UpdateJoinButton();
+        joinButton.PerformClick();
+        if (pending != gate || !cancelButton.Visible || joinButton.Enabled)
+            throw new InvalidOperationException("The gate recheck did not enter its wait state.");
+        cancelButton.PerformClick();
+        if (pending != null || waitTimer.Enabled || !joinButton.Enabled || Selected() != gate)
+            throw new InvalidOperationException("Cancel did not clear the wait and keep the gate selected.");
+
+        joinButton.PerformClick();
+        if (pending != gate) throw new InvalidOperationException("The fixture did not start a second gate recheck.");
+        serverList.SelectedItems[0].Selected = false;
+        sleeping.Selected = true;
+        if (SelectedDormant() is not { } chosen || pending != null || cancelButton.Visible || waitTimer.Enabled ||
+            joinButton.Text != "Wake and join" || !joinButton.Enabled)
+            throw new InvalidOperationException("Selecting a sleeping world left the previous gate recheck pending.");
+        joinButton.PerformClick();
+        if (fixture.LastWake != chosen.Target)
+            throw new InvalidOperationException("Wake and join did not act on the selected sleeping world.");
     }
 
     private async Task RenderTabsTo(string output) {
@@ -161,8 +201,10 @@ internal sealed partial class LauncherWindow {
                 written.Add(name);
             }
             VerifyPlayRefresh();
+            VerifyPlayPendingReselection();
             Console.SetOut(console);
             Console.WriteLine("Play Refresh routing verified.");
+            Console.WriteLine("Play pending Join reselection verified.");
             if (LauncherSkin.Dark) Console.WriteLine("Dark skin rendering verified.");
             Console.WriteLine("Rendered " + string.Join(", ", written) + " to " + output);
             renderExit = 0;

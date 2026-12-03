@@ -223,7 +223,8 @@ internal sealed partial class LauncherWindow : Form {
             ("Round", 80), ("Elapsed", 72), ("Status", 160) })
             serverList.Columns.Add(name, LogicalToDeviceUnits(width));
         serverList.SelectedIndexChanged += (_, _) => {
-            if (pending != null && Selected() is { } chosen && chosen != pending) CancelPending();
+            if (pending != null && (Selected()?.Target ?? SelectedDormant()?.Target) is { } target && target != pending.Target)
+                CancelPending();
             UpdateJoinButton();
         };
         serverList.ItemActivate += async (_, _) => await Join();
