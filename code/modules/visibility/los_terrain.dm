@@ -278,7 +278,7 @@ var/global/los_eye_offsets_paused = FALSE
 				cross = fy + (j - fy) * dp / d
 				lo = round(cross)
 				var/col = (i - s + radius) * side + radius + 1
-				a = floor_h[col + clamp(lo, -km, km)]
+				a = floor_h[col + max(lo, -km)]
 				b = floor_h[col + clamp(lo + 1, -km, km)]
 			else
 				var/s = j > 0 ? 1 : -1
