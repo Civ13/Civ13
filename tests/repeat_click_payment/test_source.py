@@ -400,6 +400,20 @@ class RepeatClickPayment(unittest.TestCase):
                                  tuple(7 if index == slot else 0 for index in (1, 2, 3)))
                 self.assertEqual(shelf.current_research, 7 if slot else 0)
 
+    def test_research_book_subject_picker_rechecks_book_and_era_after_prompt(self):
+        path = 'code/modules/1713/research.dm'
+        write = proc(path, '/obj/item/weapon/book/research/attack_self')
+        choice = write.index('var/choice = pick_option(')
+        rows = re.findall(r'picker_option\("([^"]+)"', write[:choice])
+        self.assertEqual(rows, ['Industry', 'Anatomy', 'Fencing', 'Archery',
+                                'Gunpowder', 'Medicine', 'Philosophy'])
+        self.assertIn('if (map.ordinal_age >= 3)\n\t\t\tsubjects += list(picker_option("Gunpowder"', write[:choice])
+        gate = write[choice:write.index('var/modif', choice)]
+        for check in ('!choice', 'QDELETED(src)', 'user.get_active_hand() != src',
+                      'completed.len', 'choice == "Gunpowder" && map.ordinal_age < 3'):
+            self.assertIn(check, gate)
+        self.assertNotIn('WWinput(', write[:choice])
+
     def test_individual_research_book_credits_custom_and_named_pools(self):
         source = read('code/modules/1713/research.dm')
         attack = adapter.extract(source, '/obj/item/weapon/book/research/attackby')
