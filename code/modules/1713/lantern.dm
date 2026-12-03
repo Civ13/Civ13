@@ -144,6 +144,10 @@
 	on_state = "torch-on"
 	off_state = "torch"
 	item_state = "torch"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_weapons.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_weapons.dmi',
+	)
 	value = 6
 	fuel = 600 // 10 mins: one piece of animal fat
 	max_fuel = 1200
@@ -160,6 +164,7 @@
 		item_state = "torch-on"
 	else
 		item_state = "torch"
+	update_held_icon()
 
 /obj/item/flashlight/torch/on
 	icon_state = "torch-on"
