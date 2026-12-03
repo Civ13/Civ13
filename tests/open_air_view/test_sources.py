@@ -132,7 +132,7 @@ class OpenAirView(unittest.TestCase):
         wake_at = refresh.index('if (wake && !lighting_overlay && depth <= OPEN_AIR_VIEW_DEPTH')
         self.assertLess(wake_at, refresh.index('open_air_view_floored())'))
         self.assertLess(wake_at, refresh.index('if (!open_air_view)'))
-        for line in ('if (icon)\n\t\t\ticon = null', 'if (!(open_air_view in vis_contents))'):
+        for line in ('if (icon)\n\t\ticon = null', 'if (!(open_air_view in vis_contents))'):
             self.assertIn(line, refresh)
         wake = (ROOT / 'code/modules/multiz/building_lighting.dm').read_text(encoding='utf-8-sig')
         self.assertIn('else if (lighting_overlay || !created_lighting_corners_and_overlays)\n\t\treturn', wake)
