@@ -16,10 +16,11 @@ from the Stone Age to the end of the game.
 
 ## Snares and deadfalls
 
-Use the kit on the ground next to you (4 s) to set it. A set trap does not wait for a real
-animal. Each time someone looks at it or uses it, it rolls once for every 10 minutes since the
-last roll (at most 72 rolls, 12 hours). The chance per roll is 10% plus 4% for each living animal
-within 7 tiles, at most 35%, halved in winter. The first success springs the trap with:
+Use the kit on the ground next to you (4 s) to set it. A set trap rolls for catches at
+10-minute intervals. A snare schedules its next roll when armed and changes to the sprung
+icon as soon as it catches something. A deadfall settles its elapsed rolls when examined or
+used. Catch-up is capped at 72 rolls (12 hours) at a time. The chance per roll is 10% plus 4% for
+each living animal within 7 tiles, at most 35%, halved in winter. The first success springs the trap with:
 
 - Snare: rabbit 75%, fox 25%.
 - Deadfall: rabbit 50%, fox 35%, wild boar 15%.
@@ -28,8 +29,8 @@ Use the trap with an empty hand to take the catch (a dead animal to butcher; cou
 field work). A catch left more than a day is gone to scavengers. A sprung trap is reset with an
 empty hand (2 s); a set trap is taken back up the same way (3 s).
 
-Times are real minutes since 2000 stored as text, so traps keep working across saves and cost
-nothing while nobody is near them.
+Times are real minutes since 2000 stored as text. A loaded snare rebuilds its icon from its
+saved state and resumes any pending rolls.
 
 ## Fish weir
 
