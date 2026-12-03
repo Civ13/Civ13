@@ -40,3 +40,12 @@ boundaries. Formatting uses Python .9g under the documented DM contract; actual
 native formatting/chat, full attackby gameplay and client UI are unverified.
 No engine/world, live file, configuration, reload, restart or deployment is used.
 Source/tests stop at Main review before requested regular-PR publication.
+
+## Native sheet-metal forge regression
+
+Run `python3 tests/ecology_spawning/run_linux.py . tests/anvil_feedback/forge_probe.dm 300`
+with the pinned BYOND toolchain on `PATH`. The probe runs the shared anvil
+production entry point after recipe selection with an isolated map and smith.
+It checks that moving the selected stack before or during the wait leaves the
+stock intact, and that a subsequent uninterrupted forge uses the expected
+amount. The forge wait is real and the probe uses no player client.
