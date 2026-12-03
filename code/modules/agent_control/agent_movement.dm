@@ -170,7 +170,7 @@
 			H.pay_running_effort(H.find_trait("Flat Footed") ? 2 : 1)
 			if (H.bodytemperature < H.species.body_temperature)
 				H.bodytemperature += 0.66
-			if (H.getStat("stamina") <= 0 && !H.can_run_on_reserve())
+			if (H.getStat("stamina") <= 0)
 				to_chat(H, SPAN_WARNING("You're too tired to keep running."))
 				H.m_intent = "walk"
 		if ("walk")

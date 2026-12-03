@@ -677,8 +677,7 @@
 	var/water = hud_need_bar_px(H.water, H.max_water)
 	var/list/S = stamina_pair()
 	var/stamina = S ? hud_need_bar_px(S[1], S[2]) : 0
-	var/reserve_mark = H.stamina_reserve_marker(NEEDS_BAR_PX)
-	var/now = "[food]-[water]-[stamina]-[reserve_mark]"
+	var/now = "[food]-[water]-[stamina]"
 	if (now == shown)
 		return
 	shown = now
@@ -686,11 +685,6 @@
 	overlays += image(icon, "food[food]")
 	overlays += image(icon, "water[water]")
 	overlays += image(icon, "stamina[stamina]")
-	if (reserve_mark >= 0)
-		var/image/mark = image(icon, "stamina1")
-		mark.pixel_x = reserve_mark
-		mark.pixel_y = -3
-		overlays += mark
 
 /obj/screen/needs/Click()
 	var/mob/living/human/H = parentmob
@@ -706,8 +700,6 @@
 	var/list/S = stamina_pair()
 	if (S && S[2] > 0)
 		to_chat(H, "<span class = 'warning'>You have about [round(clamp(S[1] / S[2], 0, 1) * 100)]% of your stamina.</span>")
-	if (H.stamina_reserve_spent)
-		to_chat(H, SPAN_NOTICE("The notch below stamina shows your remaining reserve: [round(H.stamina_reserve_left(), 0.1)]. Open Stamina in the IC tab to adjust effort."))
 	if (usr == H)
 		H.show_body_status() // diet/body_status_window.dm
 

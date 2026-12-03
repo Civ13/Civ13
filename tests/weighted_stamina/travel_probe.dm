@@ -71,7 +71,7 @@ var/stamina_travel_runtime_error = FALSE
 	return null
 
 /proc/stamina_travel_matches(mob/living/human/H)
-	return H && H.stamina_weight("Work") == "Push" && H.stamina_weight("Power") == "Conserve" && H.stamina_weight("Footwork") == "Push" && H.stamina_weight("Movement") == "Balanced" && H.stats["stamina"][1] == 17 && H.stamina_reserve_left() == 2.5 && H.stamina_conserve_ticks == 2
+	return H && H.stamina_weight("Work") == "Push" && H.stamina_weight("Power") == "Conserve" && H.stamina_weight("Footwork") == "Push" && H.stamina_weight("Movement") == "Balanced" && H.stats["stamina"][1] == 17 && H.stamina_conserve_ticks == 2
 
 /proc/stamina_travel_checks()
 	map.persistence = FALSE
@@ -105,7 +105,6 @@ var/stamina_travel_runtime_error = FALSE
 	H.set_stamina_weight("Work", "Push")
 	H.set_stamina_weight("Power", "Conserve")
 	H.set_stamina_weight("Footwork", "Push")
-	H.stamina_reserve_spent = 9.5
 	H.stamina_conserve_ticks = 2
 	agent.refuse_escrow = TRUE
 	var/reply = gate.depart(H)
@@ -113,7 +112,7 @@ var/stamina_travel_runtime_error = FALSE
 	var/attempts_before_retry = agent.escrows
 	source_group.peer_reply = receiver.describe()
 	reply = gate.depart(H)
-	stamina_travel_check(reply != "departed" && agent.escrows == attempts_before_retry + 1 && !agent.cargo && H.loc == source && stamina_travel_matches(H), "failed escrow restores the traveller without refilling reserve")
+	stamina_travel_check(reply != "departed" && agent.escrows == attempts_before_retry + 1 && !agent.cargo && H.loc == source && stamina_travel_matches(H), "failed escrow restores the traveller with its stamina unchanged")
 	agent.refuse_escrow = FALSE
 	reply = gate.depart(H)
 	stamina_travel_check(reply == "departed" && agent.escrows == attempts_before_retry + 2 && length(agent.cargo) == 1 && QDELETED(H), "retry escrows one character and removes the sender")
@@ -122,25 +121,29 @@ var/stamina_travel_runtime_error = FALSE
 	gate.destination = "gaia"
 	agent.poll_character("trip", TRUE)
 	var/mob/living/human/arrived = region_travel_waiting_body("staminatravel")
-	stamina_travel_check(arrived && arrived.loc == destination && stamina_travel_matches(arrived), "destination gate restores mixed choices, ordinary stamina, fractional debt and recovery")
+	stamina_travel_check(arrived && arrived.loc == destination && stamina_travel_matches(arrived), "destination gate restores mixed choices, ordinary stamina and recovery")
 	agent.poll_character("trip", TRUE)
-	stamina_travel_check(arrived && region_travel_waiting_body("staminatravel") == arrived && stamina_travel_matches(arrived), "repeat import leaves the same waiting body and debt")
+	stamina_travel_check(arrived && region_travel_waiting_body("staminatravel") == arrived && stamina_travel_matches(arrived), "repeat import leaves the same waiting body and stamina")
 
 	legacy["owner"] = "oldstaminabody"
 	var/list/P = region_travel_decode(json_encode(legacy))
 	var/mob/living/human/old = P ? region_travel_build(P, destination) : null
-	stamina_travel_check(old && !length(old.stamina_weights) && old.stamina_reserve_left() == 12 && !old.stamina_conserve_ticks && old.stats["stamina"][1] == 17, "legacy character arrives with ordinary stamina, default choices and full reserve")
+	stamina_travel_check(old && !length(old.stamina_weights) && !old.stamina_conserve_ticks && old.stats["stamina"][1] == 17, "legacy character arrives with ordinary stamina, default choices and no recovery timer")
 	if (!old)
 		return
-	old.stamina_reserve_spent = 12
 	old.stamina_conserve_ticks = 3
 	P = region_travel_decode(old.region_travel_payload(list()))
-	stamina_travel_check(P && islist(P["stamina_effort"]) && P["stamina_effort"]["reserve_spent"] == 12 && P["stamina_effort"]["conserve_ticks"] == 3 && !length(P["stamina_effort"]["weights"]), "switching every row to Balanced still carries outstanding debt and recovery")
+	stamina_travel_check(P && islist(P["stamina_effort"]) && P["stamina_effort"]["reserve_spent"] == 0 && P["stamina_effort"]["conserve_ticks"] == 3 && !length(P["stamina_effort"]["weights"]), "switching every row to Balanced still carries recovery with zero in the retired wire field")
 	for (var/activity in list("Work", "Movement", "Power", "Footwork"))
 		old.set_stamina_weight(activity, "Push")
 	P = region_travel_decode(old.region_travel_payload(list()))
+	// Simulate an older source that still sends a nonzero reserve balance.
+	if (P)
+		P["stamina_effort"]["reserve_spent"] = 4
+		P = region_travel_decode(json_encode(P))
 	var/mob/living/human/pushed = P ? region_travel_build(P, destination) : null
-	stamina_travel_check(pushed && length(pushed.stamina_weights) == 4 && !pushed.stamina_reserve_left() && pushed.stamina_conserve_ticks == 3, "all four Push choices share one exhausted reserve on arrival")
+	stamina_travel_check(pushed && length(pushed.stamina_weights) == 4 && pushed.stats["stamina"][1] == 17 && pushed.stamina_conserve_ticks == 3, "older records preserve all choices, stamina and recovery")
+	stamina_travel_check(pushed && !pushed.exert_stamina("Work", 10) && pushed.stats["stamina"][1] == 17, "an older sender's retired reserve cannot fund an otherwise unaffordable Push")
 	if (!P)
 		return
 	for (var/list/bad in list(list("weights" = list(), "conserve_ticks" = 0), list("weights" = list("Work" = "Sprint"), "reserve_spent" = 0, "conserve_ticks" = 1), list("weights" = list("Other" = "Push"), "reserve_spent" = 0, "conserve_ticks" = 1), list("weights" = list(), "reserve_spent" = -1, "conserve_ticks" = 0), list("weights" = list(), "reserve_spent" = 13, "conserve_ticks" = 0), list("weights" = list(), "reserve_spent" = 1, "conserve_ticks" = 1.5)))

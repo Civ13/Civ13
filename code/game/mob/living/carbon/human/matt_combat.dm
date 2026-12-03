@@ -10,7 +10,7 @@
 				prob1 *= 1.2
 			// The ordinary dodge is free. Extra footwork buys one bounded attempt.
 			if (H_user.stamina_weight("Footwork") == "Push" && H_user.exert_stamina("Footwork", 4))
-				prob1 = min(95, prob1 + 10)
+				prob1 = min(95, prob1 + 20)
 			if(prob(prob1))
 				do_dodge()
 				return TRUE
