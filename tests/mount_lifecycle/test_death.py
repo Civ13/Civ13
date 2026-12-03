@@ -120,9 +120,11 @@ def character_return(human, *, pending=True, protected=False, ready=True):
         character_recovery_unready=lambda: not ready,
         persistence_restored_bodies={'fixture': [human] if pending else []},
         is_protected_sleep_location=lambda _: protected, isturf=lambda value: isinstance(value, Turf),
+        istype=lambda value, kind: getattr(value, 'kind', '').startswith(kind),
         character_return_turf=lambda actor: actor.loc,
         persistence_character_turf_safe=lambda *_: True)
-    return project(RETURN.read_text(), declaration, 'H', env)(human)
+    source = re.sub(r'(istype\([^,\n]+, )(/[\w/]+)', r'\1"\2"', RETURN.read_text())
+    return project(source, declaration, 'H', env)(human)
 
 
 class DeathTests(unittest.TestCase):

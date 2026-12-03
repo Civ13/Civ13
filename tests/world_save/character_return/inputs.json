@@ -30,7 +30,7 @@
       "/map_storage/proc/find_restored_player": "aae3ded618b308c82ad1ab66197a1b00d1bb275dc9ca810595d5c5edddc85106"
     },
     "code/modules/persistence/bed_return.dm": {
-      "/map_storage/proc/prepare_character_return": "e46f80998f36b8eaf01ff66ca6cccc4a77133fed7405f9544243c1c1b7d574ea",
+      "/map_storage/proc/prepare_character_return": "4f00aaf50671a9ca6526ccf1eccc0b7aaa014e40bbf6dcccbd65e6c30ac443c2",
       "/map_storage/proc/character_return_pending": "16dda9021c738bfb89b1981d1bec668ffd1b2735f1762781b9868e42b9ad6f27",
       "/map_storage/proc/return_player_eligible": "3fd7f5cb76cc978c64043463c50a2bd5e66005c8d11863a52c554f884832c63f",
       "/map_storage/proc/finish_character_return": "b086cf7f2c928a0f10c5eb66d498f8345d14eb34e51163477b109287d8ae455c",

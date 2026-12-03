@@ -27,6 +27,13 @@ var/turf/return_origin
 /obj/structure/bed/character_return
 	anchored = TRUE
 	can_buckle = TRUE
+// Declare the seat fields the full-source return policy reads. The compact
+// world uses no vehicle movement or steering controls.
+/obj/structure/vehicle/bicycle
+	var/health = 100
+	var/mob/living/human/driver
+	var/list/ontop = list()
+/obj/structure/vehicle/bicycle/airship
 /obj/item/character_return_item
 	var/serial = 0
 /mob/living/human/character_return

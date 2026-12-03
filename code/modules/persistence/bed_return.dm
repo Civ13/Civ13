@@ -246,7 +246,13 @@
 	if(!pending_return && !is_protected_sleep_location(H)) return TRUE
 	// Do not extract a saved passenger/driver from an external spatial owner.
 	// Those relationships require their ordinary dismount/unload reconciliation.
-	if(!isturf(H.loc) || H.riding || H.driver || H.driver_vehicle || H.riding_mob) return FALSE
+	if(!isturf(H.loc) || H.riding || H.riding_mob) return FALSE
+	if(H.driver || H.driver_vehicle)
+		// A fully restored ground bicycle seat can be reclaimed without moving anyone.
+		var/obj/structure/vehicle/bicycle/bike = H.driver_vehicle
+		if(!istype(bike, /obj/structure/vehicle/bicycle) || istype(bike, /obj/structure/vehicle/bicycle/airship) || bike.gc_destroyed || bike.gcDestroyed || bike.health <= 0) return FALSE
+		if(!H.driver || bike.loc != H.loc || bike.driver != H || bike.buckled_mob != H || H.buckled != bike || !(H in bike.ontop)) return FALSE
+		return persistence_character_floor_usable(H.loc)
 	var/turf/destination = character_return_turf(H)
 	if(!destination) return FALSE
 	if(H.loc != destination)
