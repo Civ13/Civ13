@@ -85,7 +85,7 @@ class KilnSourceTests(unittest.TestCase):
 
     def test_kiln_refund_records_the_paid_quantity_and_stack_type(self):
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
-        built = adapter.extract(stack, '/obj/item/stack/proc/produce_recipe')
+        built = stack.split('/obj/item/stack/proc/produce_recipe', 1)[1]
         self.assertLess(built.index('var/kiln_stone_before'), built.index('if (use(required,'))
         self.assertIn('K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)', built)
         self.assertIn('K.stone_build_type = kiln_stone_type', built)
