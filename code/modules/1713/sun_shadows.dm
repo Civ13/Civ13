@@ -132,10 +132,9 @@ var/global/list/sun_tint_cache = list()
 	return angles ? sun_elevation_tint(angles[2]) : null
 
 // ---- Tree, bush and rock shadows ----
-// Bushes, ferns, bamboo, stumps and rocks cast the same kind of shadow as a
-// tree, from a "bush" or "rock" sprite sized to the thing (see the casters
-// below). Ground cover that lies flat (grass, flowers, twigs, pebbles) casts
-// none.
+// Bushes, ferns, bamboo, stumps and rocks cast their own outline instead (the
+// "silhouette" shape, see Silhouette shadows below). Ground cover that lies
+// flat (grass, flowers, twigs, pebbles) casts none.
 // Each tree shows one soft shadow sprite (icons/effects/sun_shadow.dmi, drawn
 // by tests/sprites/create_sun_tree_shadow.py) on the floor plane: above the
 // ground and its slope shading, below every object, never clickable. The
@@ -175,14 +174,6 @@ var/global/sun_shadows_busy = FALSE
 /obj/structure/wild/var/sun_shadow_shape = null
 // The tree's height in tiles.
 /obj/structure/wild/var/sun_shadow_size = 1.7
-// Widens (above 1) or narrows the shadow across its length, for casters whose
-// outline is squatter or thinner than the shadow sprite.
-/obj/structure/wild/var/sun_shadow_width = 1
-// The x in the sprite the shadow starts from; 0 uses the trunk or the tile's middle.
-/obj/structure/wild/var/sun_shadow_x = 0
-// TRUE for types whose New picks a sprite after registering: one placed by
-// day fits its shadow again a moment later.
-/obj/structure/wild/var/sun_shadow_refit = FALSE
 /obj/structure/wild/var/tmp/obj/effect/sun_tree_shadow/sun_shadow_overlay = null
 
 // A tree's ground shadow, shown through the tree's vis_contents. One object is
@@ -223,81 +214,26 @@ var/global/sun_shadows_busy = FALSE
 	sun_shadow_shape = "canopy"
 	sun_shadow_size = 2.4
 
-// Bushes: a leafy mound about as wide as the bush is drawn.
+// Bushes, stumps and rocks cast their own outline.
 /obj/structure/wild/bush
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 0.55
-	sun_shadow_width = 1.6
-/obj/structure/wild/bush/big
-	sun_shadow_size = 0.8
-	sun_shadow_width = 1
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/smallbush
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 0.65
-	sun_shadow_width = 1.1
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/berrybush
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 0.65
-	sun_shadow_width = 1.1
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/junglebush/cinchona
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 0.55
-	sun_shadow_width = 0.9
+	sun_shadow_shape = "silhouette"
 // The large ferns; the rock fields this type also draws lie flat (sun_shadow_state).
 /obj/structure/wild/largejungle
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 1.3
-	sun_shadow_width = 1.2
-	sun_shadow_x = 31
-	sun_shadow_refit = TRUE
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/bamboo
-	sun_shadow_shape = "bush"
-	sun_shadow_size = 1.3
-	sun_shadow_width = 1.5
-	sun_shadow_x = 32
-// Stumps and charred trunks: a short solid lump.
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/tree_stump
-	sun_shadow_shape = "rock"
-	sun_shadow_size = 0.4
-	sun_shadow_width = 1.9
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/burnedtree
-	sun_shadow_shape = "rock"
-	sun_shadow_size = 0.5
-	sun_shadow_width = 1.1
-// Rocks are sized from the sprite they picked (sun_shadow_fit).
+	sun_shadow_shape = "silhouette"
 /obj/structure/wild/rock
-	sun_shadow_shape = "rock"
-	sun_shadow_size = 0.4
-	sun_shadow_width = 1.9
-	sun_shadow_refit = TRUE
-
-// Sizes the shadow to what the caster looks like now, for types that pick one
-// of several differently sized sprites. Called before every shadow update.
-/// Fits the sun shadow's size, width and start to this plant's current sprite.
-/obj/structure/wild/proc/sun_shadow_fit()
-	return
-
-/obj/structure/wild/rock/sun_shadow_fit()
-	switch (icon_state)
-		// Thin standing stones.
-		if ("rock1")
-			sun_shadow_size = 0.5
-			sun_shadow_width = 0.6
-			sun_shadow_x = 13
-		if ("rock3")
-			sun_shadow_size = 0.35
-			sun_shadow_width = 0.6
-			sun_shadow_x = 13
-		// A low boulder.
-		if ("rock2")
-			sun_shadow_size = 0.4
-			sun_shadow_width = 1.9
-			sun_shadow_x = 14
-		// The big basalt boulders.
-		if ("basalt1", "basalt2", "basalt3", "basalt4", "basalt5")
-			sun_shadow_size = 0.65
-			sun_shadow_width = 1.6
-			sun_shadow_x = 15
+	sun_shadow_shape = "silhouette"
 
 // The pool of a leafless tree is this share of a leafy one's.
 #define SUN_TREE_POOL_BARE 0.45
@@ -310,7 +246,7 @@ var/global/sun_shadows_busy = FALSE
 		if (findtext(sheet, "dead") || findtext(sheet, "winter"))
 			return "bare"
 	// Burned twigs lie flat.
-	else if (sun_shadow_shape == "bush" && findtext(icon_state, "burnedbush"))
+	else if (sun_shadow_shape == "silhouette" && findtext(icon_state, "burnedbush"))
 		return null
 	return sun_shadow_shape
 
@@ -327,8 +263,8 @@ var/global/sun_shadows_busy = FALSE
 	return ..()
 
 /// Returns the shared tree shadow object for the given shape, size, base offsets and sun angles.
-/proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles, width = 1)
-	var/key = "[shape]|[size]|[width]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
+/proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles)
+	var/key = "[shape]|[size]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
 	var/obj/effect/sun_tree_shadow/I = sun_tree_shadow_images[key]
 	if (!I)
 		var/el = angles[2]
@@ -336,7 +272,7 @@ var/global/sun_shadows_busy = FALSE
 		var/matrix/M = matrix()
 		// Transforms turn about the sprite's centre: bring the trunk base there first.
 		M.Translate(0, SUN_TREE_SHADOW_SPRITE / 2)
-		M.Scale(scale * width, scale * min(1 / tan(el), SUN_TREE_SHADOW_MAX))
+		M.Scale(scale, scale * min(1 / tan(el), SUN_TREE_SHADOW_MAX))
 		M.Turn(angles[1] + 180)
 		M.Translate(base_x - SUN_TREE_SHADOW_SPRITE / 2, base_y + 1 - SUN_TREE_SHADOW_SPRITE / 2)
 		I = new /obj/effect/sun_tree_shadow(null)
@@ -344,7 +280,7 @@ var/global/sun_shadows_busy = FALSE
 		I.transform = M
 		// A low sun's long shadow is fainter than the short one under a high sun.
 		I.alpha = round(185 + 70 * sin(el))
-		I.overlays += sun_tree_pool_image(shape, size, base_x, base_y, angles, width)
+		I.overlays += sun_tree_pool_image(shape, size, base_x, base_y, angles)
 		sun_tree_shadow_images[key] = I
 	return I
 
@@ -352,8 +288,8 @@ var/global/sun_shadows_busy = FALSE
 // about the sprite's centre) sized to the crown, centred on the trunk base and
 // nudged away from the sun. It rides on the shadow image as an overlay.
 /// Returns the image of the pool of shade under a tree for the given shape, size and sun angles.
-/proc/sun_tree_pool_image(shape, size, base_x, base_y, list/angles, caster_width = 1)
-	var/width = min(size * caster_width * SUN_TREE_POOL_WIDTH, SUN_TREE_POOL_MAX)
+/proc/sun_tree_pool_image(shape, size, base_x, base_y, list/angles)
+	var/width = min(size * SUN_TREE_POOL_WIDTH, SUN_TREE_POOL_MAX)
 	var/strength = 0.3 + 0.7 * sin(angles[2])
 	if (shape == "bare")
 		width *= 0.7
@@ -370,15 +306,101 @@ var/global/sun_shadows_busy = FALSE
 	P.alpha = round(255 * strength)
 	return P
 
+// ---- Silhouette shadows ----
+// A bush or rock casts its own sprite: the shadow object wears the caster's
+// icon and state, coloured black, laid over away from the sun about the foot
+// of the sprite and stretched by the sun's height, so the shadow's outline is
+// the sprite's. Shadows are shared per (icon, state, sun). The foot and width
+// of each sprite are read from its pixels once (sun_silhouette_fit).
+// The darkest a silhouette shadow gets, under a high sun, and how much of
+// that a low sun's long shadow keeps.
+#define SUN_SILHOUETTE_ALPHA 150
+#define SUN_SILHOUETTE_LOW 0.7
+// "[icon]|[state]" -> list(foot x, foot y, width, height) in sprite pixels.
+var/global/list/sun_silhouette_fits = null
+
+/// Returns list(foot x, foot y, width, height) of a sprite's drawn pixels, or null for an empty sprite.
+/proc/sun_silhouette_fit(icon_file, state)
+	if (!sun_silhouette_fits)
+		sun_silhouette_fits = list()
+	var/key = "[icon_file]|[state]"
+	if (key in sun_silhouette_fits)
+		return sun_silhouette_fits[key]
+	// A sheet name that is not an icon (some dead sheets are "none") draws nothing.
+	if (!isfile(icon_file))
+		sun_silhouette_fits[key] = null
+		return null
+	var/icon/I = icon(icon_file, state, SOUTH, 1)
+	var/wide = I.Width()
+	var/high = I.Height()
+	var/left = 0
+	var/right = 0
+	var/bottom = 0
+	var/top = 0
+	// The foot is the middle of the lowest three drawn rows.
+	var/foot_left = 0
+	var/foot_right = 0
+	for (var/y in 1 to high)
+		for (var/x in 1 to wide)
+			if (!I.GetPixel(x, y))
+				continue
+			if (!bottom)
+				bottom = y
+			top = y
+			if (!left || x < left)
+				left = x
+			if (x > right)
+				right = x
+			if (y < bottom + 3)
+				if (!foot_left || x < foot_left)
+					foot_left = x
+				if (x > foot_right)
+					foot_right = x
+	var/list/fit = null
+	if (bottom)
+		fit = list((foot_left + foot_right - 1) / 2, bottom - 1, right - left + 1, top - bottom + 1)
+	sun_silhouette_fits[key] = fit
+	return fit
+
+/// Returns the shared silhouette shadow object for a sprite under the given sun, or null for an empty sprite.
+/proc/sun_silhouette_shadow_image(icon_file, state, list/angles)
+	var/key = "silhouette|[icon_file]|[state]|[angles[1]]|[angles[2]]"
+	if (key in sun_tree_shadow_images)
+		return sun_tree_shadow_images[key]
+	var/obj/effect/sun_tree_shadow/I = null
+	var/list/fit = sun_silhouette_fit(icon_file, state)
+	if (fit)
+		var/el = angles[2]
+		var/icon/sheet = icon(icon_file, state, SOUTH, 1)
+		var/half_x = sheet.Width() / 2
+		var/half_y = sheet.Height() / 2
+		var/matrix/M = matrix()
+		// Transforms turn about the sprite's centre: bring its foot there first.
+		M.Translate(half_x - fit[1], half_y - fit[2])
+		M.Scale(1, min(1 / tan(el), SUN_TREE_SHADOW_MAX))
+		M.Turn(angles[1] + 180)
+		M.Translate(fit[1] - half_x, fit[2] - half_y)
+		I = new /obj/effect/sun_tree_shadow(null)
+		I.icon = icon_file
+		I.icon_state = state
+		// Shade only: black never tints the black beyond line of sight.
+		I.color = "#000000"
+		I.transform = M
+		I.alpha = round(SUN_SILHOUETTE_ALPHA * (SUN_SILHOUETTE_LOW + (1 - SUN_SILHOUETTE_LOW) * sin(el)))
+		I.overlays += sun_tree_pool_image("silhouette", fit[3] / world.icon_size, fit[1], fit[2], angles)
+	sun_tree_shadow_images[key] = I
+	return I
+
 // Gives this tree the shadow for the current sun. Returns TRUE when it changed.
 /// Updates the sun shadow overlay of this plant. Returns TRUE when it changed.
 /obj/structure/wild/proc/sun_shadow_update()
 	var/obj/effect/sun_tree_shadow/want = null
 	if (sun_tree_angles && sun_shadow_shape && isturf(loc))
 		var/shape = sun_shadow_state()
-		if (shape)
-			sun_shadow_fit()
-			want = sun_tree_shadow_image(shape, sun_shadow_size, sun_shadow_x || trunk_center_x || 16, trunk_base_y, sun_tree_angles, sun_shadow_width)
+		if (shape == "silhouette")
+			want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
+		else if (shape)
+			want = sun_tree_shadow_image(shape, sun_shadow_size, trunk_center_x || 16, trunk_base_y, sun_tree_angles)
 	if (want == sun_shadow_overlay)
 		return FALSE
 	if (sun_shadow_overlay)
@@ -394,7 +416,8 @@ var/global/sun_shadows_busy = FALSE
 		sun_shadow_casters += src
 		if (sun_tree_angles)
 			sun_shadow_update()
-			if (sun_shadow_refit)
+			// These pick their sprite after registering: fit the outline again.
+			if (sun_shadow_shape == "silhouette")
 				addtimer(CALLBACK(src, PROC_REF(sun_shadow_update)), 1)
 
 // Swaps every caster's shadow to the current sun. Returns casters changed.
@@ -457,6 +480,8 @@ var/global/sun_shadows_busy = FALSE
 #undef SUN_TREE_POOL_MAX
 #undef SUN_TREE_POOL_SHIFT
 #undef SUN_TREE_POOL_BARE
+#undef SUN_SILHOUETTE_ALPHA
+#undef SUN_SILHOUETTE_LOW
 #undef SUN_TINT_NEUTRAL_ELEVATION
 #undef SUN_TINT_LOW_RED
 #undef SUN_TINT_LOW_GREEN
