@@ -73,6 +73,10 @@ The forage scan probe also covers the six-tile grazing and browsing boundary,
 priority of ready pasture over hay, grazing depletion, and fresh targets
 after a miss.
 
+The pet pursuit regression drives a cat's production Life scan. The cat keeps
+its original live target, switches to another mouse when the first dies in
+view, and releases the pursuit when no live mice remain.
+
 The Arctic fox fixture checks that an idle, hungry fox hunts a wild hare, eats
 its kill, resumes a chase after resting, and roams when only a person and a
 tame rabbit are nearby. Its food scan ignores a hare it just gave up chasing,
