@@ -47,6 +47,7 @@
 		stone_upgrade_busy = FALSE
 		return FALSE
 	var/stone_before = S.amount
+	var/stone_type = S.type
 	S.use(10) // Verify the actual debit, including the exhausted-stack case.
 	if ((!QDELETED(S) && S.amount != stone_before - 10) || (QDELETED(S) && stone_before != 10))
 		qdel(K)
@@ -56,7 +57,7 @@
 		if (!QDELETED(S))
 			S.amount += 10
 		else
-			new /obj/item/stack/material/stone(site, 10)
+			new stone_type(site, 10)
 		if (!QDELETED(K))
 			qdel(K)
 		if (!QDELETED(src))
@@ -64,6 +65,8 @@
 		return FALSE
 	// No yielding between paid consumption, ownership transfer and retirement.
 	var/datum/wood_fuel_residue/account = wood_residue_account()
+	K.stone_build_units = 10
+	K.stone_build_type = stone_type
 	K.fuel = fuel
 	fuel = 0
 	K.wood_residue = account
