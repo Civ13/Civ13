@@ -88,6 +88,16 @@ class TrainEdgeContracts(unittest.TestCase):
         drive = body(TRAINS, '/proc/drive()', '// Forward: the front car')
         self.assertIn('if (driving || train_transfer_busy)', drive)
 
+    def test_native_recovery_probe_is_admitted_by_the_hosted_launcher(self):
+        runner = (ROOT / 'tests/resource_extraction/run.ps1').read_text(encoding='utf-8')
+        workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
+        registered = body(runner, '[ValidateSet(', ')]')
+        probe = 'tests/train_edge/recovery_probe.dm'
+        self.assertIn(f"'{probe}'", registered)
+        step = body(workflow, 'name: Run isolated rail-edge refusal regression', 'name: Run isolated resource extraction regressions')
+        self.assertIn("'tests/train_edge'", step)
+        self.assertIn(f'-Probe {probe}', step)
+
     def test_riders_travel_as_characters_not_inside_the_record(self):
         capture = body(CODEC, '/proc/train_transfer_capture(', '/proc/train_transfer_decode(')
         self.assertLess(capture.index('if(islist(riders) && istype(A, /mob/living/human))'), capture.index('if(istype(A, /mob/living/human))'))
