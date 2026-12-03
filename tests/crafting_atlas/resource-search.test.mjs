@@ -107,6 +107,13 @@ for(const [resourceId,phrases] of [
   ground.run(`resource(${JSON.stringify(resourceId)})`);
   for(const phrase of phrases) assert(text(ground.get('obtain')).includes(phrase),resourceId+' shows '+phrase);
 }
+const hide=boot(catalog);
+hide.run('resource("/material/dryhide")');
+assert(text(hide.get('obtain')).includes('empty nearby tanning rack'));
+assert(text(hide.get('obtain')).includes('Basic Toolmaking'));
+hide.run('resource("tannin")');
+assert(text(hide.get('obtain')).includes('tree bark'));
+assert(text(hide.get('obtain')).includes('10 water'));
 const ironSmelting=boot(catalog);
 for(const [query,resourceId,phrases] of [
   ['iron sponge','/obj/item/stack/ore/iron_sponge',['2 fuel plus 1 per iron ore','charcoal gives 2.5','12 logs or 5 charcoal','0.5 per iron sand']],

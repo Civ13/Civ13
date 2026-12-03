@@ -46,6 +46,9 @@
 	check_atlas(findtext(turkey, "1 matching recipes") && findtext(turkey, "raw hide") && findtext(turkey, "chicks give no hide"), "full catalog adult turkey skin route")
 	var/tannin = crafting_atlas_reference.acquisition_html("tannin")
 	check_atlas(findtext(tannin, "Extract bark tannin") && findtext(tannin, "10 water") && findtext(tannin, "10 tannin"), "full catalog tannin acquisition quantities")
+	var/list/tannin_facts = crafting_atlas_reference.resources["tannin"]
+	var/list/tannin_reference = crafting_atlas_reference.description_reference("tannin", tannin_facts["desc"])
+	check_atlas(tannin_reference?["id"] == "/material/dryhide" && findtext(tannin, "Basic Toolmaking"), "tannin links to dry hide and explains the knowledge requirement")
 	var/leather = crafting_atlas_reference.acquisition_html("/material/leather")
 	check_atlas(findtext(leather, "Tan a dry hide into leather") && !findtext(leather, "Butcher large mammals") && !findtext(leather, "Butcher mammals for raw hides"), "full catalog no direct animal leather route")
 	if (!atlas_failed)
