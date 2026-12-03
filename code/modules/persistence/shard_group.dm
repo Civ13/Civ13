@@ -14,6 +14,9 @@
 // hours (2026-11-22) and turned players bound for North America away.
 #define SHARD_POLL_TIMEOUT 100
 #define SHARD_MAX_REGIONS 512 // expedition slots grow without a cap; shard_group.py keeps other regions to 32
+// A wake may have reached the doorman even if its reply was lost. Give it the
+// same 30 seconds as the host's wake spacing before offering the action again.
+#define SHARD_ADMIN_WAKE_RECHECK 300
 
 var/global/datum/shard_group/shard_group = new
 
@@ -865,8 +868,10 @@ var/global/datum/shard_group/shard_group = new
 		answer["peers"] = seen
 	return answer
 
-/datum/shard_group/proc/panel_html()
+/datum/shard_group/proc/panel_html(wake_token, wake_feedback)
 	var/list/lines = list("<p>Region group <b>[html_encode(group)]</b>. You are in <b>[html_encode(name)]</b>.</p>")
+	if(wake_feedback)
+		lines += "<p role='status'>[html_encode(wake_feedback)]</p>"
 	lines += "<table class='regions'><tr><th>Region</th><th>Kind</th><th>Settled</th><th>State</th><th>Players</th><th></th></tr>"
 	lines += "<tr class='here'><td>[html_encode(name)]</td><td>[shard_kind_text(kind, region)]</td><td>[land_stage_column(region, kind)]</td><td>up, you are here</td><td>[length(clients)]</td><td></td></tr>"
 	for(var/id in order)
@@ -877,7 +882,13 @@ var/global/datum/shard_group/shard_group = new
 		// Event regions are reached only when an admin sends players there (region_event.dm).
 		// Lands across the sea only by ship (expedition_land.dm).
 		var/join = (state == "UP" || state == "ASLEEP") && peer["kind"] != "EVENT" && peer["kind"] != "EXPEDITION" && peer["kind"] != "GATEWAY" ? "<a href='[player_href(id)]'>Join</a>" : ""
-		lines += "<tr class='[lowertext(state)]'><td>[html_encode(peer["name"])]</td><td>[shard_kind_text(peer["kind"], id)]</td><td>[land_stage_column(id, peer["kind"])]</td><td>[shard_state_text(state, peer)]</td><td>[players]</td><td>[join]</td></tr>"
+		var/actions = join
+		if(wake_token && admin_wake_available(peer))
+			if(peer["admin_wake_pending_until"] > world.time)
+				actions += " Checking wake status"
+			else
+				actions = "<span class='region-links'>[join][join ? " " : ""]<a aria-label=\"Wake [html_encode(peer["name"])]\" href='byond://?region_wake=[id];region_directory=[directory_generation];region_wake_token=[wake_token]'>Wake</a></span>"
+		lines += "<tr class='[lowertext(state)]'><td>[html_encode(peer["name"])]</td><td>[shard_kind_text(peer["kind"], id)]</td><td>[land_stage_column(id, peer["kind"])]</td><td>[shard_state_text(state, peer)]</td><td>[players]</td><td>[actions]</td></tr>"
 	lines += "</table>"
 	if(!order.len)
 		lines += "<p>This is the only region in the group.</p>"
@@ -886,6 +897,28 @@ var/global/datum/shard_group/shard_group = new
 	var/checked = last_poll ? "Checked [round((world.time - last_poll) / 10)] seconds ago." : "Not checked yet."
 	lines += "<p><a href='byond://?region_refresh=1'>Refresh</a> [checked]</p>"
 	return jointext(lines, "")
+
+// Admins use the wake-only doorman route, which can thaw or resume a saved
+// sleeper. Unlike travel, this action cannot start a stopped server.
+/datum/shard_group/proc/admin_wake_available(list/peer)
+	return enabled && peer && (peer["state"] == "ASLEEP" || peer["state"] == "COLD") && doorman && doorman_answering && copytext(doorman, 1, 11) == "127.0.0.1:" && copytext(peer_address(peer), 1, 11) == "127.0.0.1:"
+
+/datum/shard_group/proc/admin_wake_selection_current(id, generation, list/peer, target)
+	return shard_group == src && enabled && generation == "[directory_generation]" && peers[id] == peer && peer["address"] == target
+
+// An awake port is not a verified peer. Only promote it with the same
+// identity-checked report the normal poll uses.
+/datum/shard_group/proc/record_admin_wake_state(id, list/entry)
+	if(entry["state"] != "awake")
+		record_sleeping(id, entry, world.time)
+		return
+	if(islist(entry["region"]) && isnum(entry["cached_age"]) && entry["cached_age"] <= SHARD_DOORMAN_FRESH_SECONDS)
+		record(id, entry["region"], world.time)
+		return
+	var/list/peer = peers[id]
+	if(peer["state"] != "UP" && peer["state"] != "MISMATCH")
+		peer["state"] = "UNKNOWN"
+		peer["players"] = null
 
 // What the panel shows of the host, for admins: why every peer may read as down.
 /datum/shard_group/proc/panel_admin_html()
@@ -932,20 +965,137 @@ var/global/datum/shard_group/shard_group = new
 /client/verb/view_regions()
 	set name = "Regions"
 	set category = "OOC"
+	show_regions()
+
+/client/var/tmp/region_wake_nonce
+/client/var/tmp/region_wake_policy_digest
+
+// Read the host-owned grant on each use. A changed file invalidates previously
+// issued links, including a selection waiting for the doorman's status reply.
+/client/proc/regions_wake_token()
+	if(!holder || holder.owner != src || !check_rights(R_SERVER, FALSE, src))
+		region_wake_nonce = null
+		return null
+	var/account = ckey(key)
+	var/policy_file = "config/regions-admin-wake.txt"
+	var/policy = fexists(policy_file) ? file2text(policy_file) : null
+	var/digest = policy ? md5(policy) : null
+	if(digest != region_wake_policy_digest)
+		region_wake_policy_digest = digest
+		region_wake_nonce = null
+	if(!account || !policy)
+		return null
+	var/list/lines = splittext(replacetext(policy, "[ascii2text(13)]\n", "\n"), "\n")
+	if(lines[1] != "enabled")
+		return null
+	var/granted = FALSE
+	for(var/i = 2, i <= lines.len, i++)
+		var/line = lines[i]
+		if(!length(line) || copytext(line, 1, 2) == "#")
+			continue
+		var/grantee = copytext(line, 7)
+		if(copytext(line, 1, 7) != "allow " || !grantee || ckey(grantee) != grantee)
+			return null
+		if(grantee == account)
+			granted = TRUE
+	if(!granted)
+		return null
+	if(!region_wake_nonce)
+		region_wake_nonce = md5("[world.realtime]-[REF(src)]-[rand(1, 1000000000)]")
+	return region_wake_nonce
+
+/client/proc/show_regions(wake_feedback)
 	if(!shard_group.enabled)
 		to_chat(src, SPAN_NOTICE("This server is not part of a region group."))
 		return
-	var/html = shard_group.panel_html()
+	var/html = shard_group.panel_html(regions_wake_token(), wake_feedback)
 	if(holder)
 		html += shard_group.panel_admin_html()
 	// A bare fragment is shown as plain text by the 516 client: browse it as a whole page.
 	var/datum/browser/popup = new(mob, "shard_regions", shard_group.name, 560, 440)
-	popup.add_head_content("<style>table.regions{border-collapse:collapse;width:100%}table.regions th,table.regions td{padding:3px 6px;text-align:left;border-bottom:1px solid #444}tr.here td{font-weight:bold}tr.down td,tr.stopped td{opacity:0.6}p.note{color:#c96}</style>")
+	popup.add_head_content("<style>table.regions{border-collapse:collapse;width:100%}table.regions th,table.regions td{padding:3px 6px;text-align:left;border-bottom:1px solid #444}.region-links{white-space:nowrap}tr.here td{font-weight:bold}tr.down td,tr.stopped td{opacity:0.6}p.note{color:#c96}</style>")
 	popup.set_content(html)
 	popup.open(FALSE)
+
+/client/proc/wake_region_from_panel(id, generation, token)
+	if(!istext(token) || token != regions_wake_token())
+		return
+	var/datum/shard_group/G = shard_group
+	var/list/peer = shard_id_valid(id) ? G.peers[id] : null
+	if(generation != "[G.directory_generation]" || !G.admin_wake_available(peer))
+		show_regions("That region can no longer be woken from this selection.")
+		return
+	if(peer["admin_wake_pending_until"] > world.time)
+		show_regions("A wake request for [peer["name"]] is already being checked.")
+		return
+	var/mob/requester = mob
+	var/datum/admins/authorizer = holder
+	var/target = peer["address"]
+	var/port = shard_address_port(target)
+	peer["admin_wake_pending_until"] = world.time + SHARD_ADMIN_WAKE_RECHECK
+	show_regions("Checking whether [peer["name"]] can be woken.")
+	var/list/hosted = G.doorman_states()
+	var/list/entry = hosted ? hosted["[port]"] : null
+	// The status call yields. Rights and the selected directory entry must
+	// still belong to this client and this region before the wake is sent.
+	if(!requester || mob != requester || requester.client != src || holder != authorizer || token != regions_wake_token() || !G.admin_wake_selection_current(id, generation, peer, target))
+		peer["admin_wake_pending_until"] = null
+		if(requester && mob == requester && holder == authorizer)
+			show_regions("The region selection changed. Select it again from the refreshed list.")
+		return
+	if(!entry)
+		peer["admin_wake_pending_until"] = null
+		show_regions("The host could not confirm that [peer["name"]] is asleep.")
+		return
+	var/list/identity = entry["region"]
+	if(islist(identity) && (identity["group"] != G.group || identity["region"] != id))
+		peer["admin_wake_pending_until"] = null
+		G.record(id, identity, world.time)
+		show_regions("The host reports a different region at the selected address.")
+		return
+	G.record_admin_wake_state(id, entry)
+	if(entry["state"] != "asleep" || !G.admin_wake_available(peer))
+		peer["admin_wake_pending_until"] = null
+		show_regions("[peer["name"]] [entry["state"] == "waking" ? "is already waking up" : entry["state"] == "awake" ? "is already awake" : "is no longer available to wake"].")
+		return
+	log_admin("[key_name(requester)] requested a wake for region [id] from the Regions panel.")
+	var/list/reply = G.ask_doorman("wake=1&port=[port]")
+	var/status = "The host did not confirm the wake request for [peer["name"]]. Refresh to check its state."
+	if(!reply || isnull(reply["ok"]) || (reply["ok"] && reply["port"] != port))
+		peer["admin_wake_pending_until"] = world.time + SHARD_ADMIN_WAKE_RECHECK
+	else
+		if(!reply["ok"])
+			peer["admin_wake_pending_until"] = null
+			switch(reply["error"])
+				if("low memory") status = "The host refused to wake [peer["name"]] because it is low on free memory."
+				if("byond signed out") status = "The host refused to wake [peer["name"]] because BYOND on the host is signed out."
+				else status = "The host refused to wake [peer["name"]]."
+		else if(G.admin_wake_selection_current(id, generation, peer, target))
+			// A terminal wake reply names a port and state. Read the full host
+			// status for identity, player count, and stopped-world travel flags.
+			if(reply["state"] == "awake" || reply["state"] == "stopped")
+				hosted = G.doorman_states()
+				entry = hosted ? hosted["[port]"] : null
+				if(entry && G.admin_wake_selection_current(id, generation, peer, target))
+					G.record_admin_wake_state(id, entry)
+			else if(reply["state"] == "waking")
+				reply["cold"] = entry["cold"]
+				G.record_sleeping(id, reply, world.time)
+			switch(reply["state"])
+				if("waking") status = "[peer["name"]] is waking up. Refresh to check when it is ready."
+				if("awake") status = "The host reports that [peer["name"]] is awake."
+				if("asleep") status = "The host reports that [peer["name"]] is still asleep."
+				if("stopped") status = "[peer["name"]] is stopped. No wake was performed."
+			// The host may report an asleep peer again while a wake is settling.
+			peer["admin_wake_pending_until"] = world.time + SHARD_ADMIN_WAKE_RECHECK
+		else
+			peer["admin_wake_pending_until"] = null
+	if(requester && mob == requester && holder == authorizer && token == regions_wake_token())
+		show_regions(status)
 
 #undef SHARD_POLL_INTERVAL
 #undef SHARD_REFRESH_FLOOR
 #undef SHARD_DOORMAN_FRESH_SECONDS
 #undef SHARD_POLL_TIMEOUT
 #undef SHARD_MAX_REGIONS
+#undef SHARD_ADMIN_WAKE_RECHECK
