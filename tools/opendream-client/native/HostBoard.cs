@@ -213,8 +213,10 @@ public static class BoardAdvice {
             [new("Apply host settings", "config-apply"), new("Restart", "restart")]);
 
     public static RegionProblem TravelHeld(string text) =>
-        new("hold", text, "Nobody can arrive here until the hold lifts. It lifts by itself once every running region's travel agent answers, so restart the host service if one is down. "
-            + "If it stays, follow the travel storage recovery steps in the host notes; never delete travel records to clear it.", [HostService, Log]);
+        new("hold", text, "Nobody can arrive here: this world loaded a save older than its travel store, and restarting does not lift it. "
+            + "Clear travel hold backs up the store and lifts the hold when no trip is in flight; then Restart this region. "
+            + "If it refuses, follow the travel storage recovery steps in the host notes; never delete travel records to clear it.",
+            [new("Clear travel hold", "clear-travel-hold"), new("Restart", "restart"), Log]);
 
     public static RegionProblem Unknown(string text) =>
         new("unknown", text, "The host tool did not say what state this region is in. Check status again; if it stays unknown, see the launcher log.", [Check]);
@@ -236,7 +238,7 @@ public static class BoardAdvice {
     public static RegionProblem ForServer(RegionProblem problem) => problem with {
         Fixes = problem.Fixes.Select(fix => fix.Action switch {
             "deploy" => new RegionFix("Update", "update"),
-            RegionFix.RestartHost or "config-apply" or "stage" or "freeze" or "thaw" or "setup" => null,
+            RegionFix.RestartHost or "config-apply" or "stage" or "freeze" or "thaw" or "setup" or "clear-travel-hold" => null,
             _ => fix,
         }).OfType<RegionFix>().Distinct().ToList(),
     };

@@ -165,6 +165,39 @@ class Basics(unittest.TestCase):
         fence = [f for f in self.a.store.status()['fences'] if f['direction'] == OUT][0]
         self.assertEqual(1, fence['settled_seq'])  # the fence is never rewound
 
+    def test_a_rollback_hold_with_nothing_in_flight_clears_and_the_old_save_reconciles(self):
+        store = self.a.store
+        seq = store.reconcile_load('g1', [], store.ledger_seq())
+        seq = store.report_save('g2', [], seq)
+        # A world loads a save with no travel record: the store holds it, and the
+        # world's saves keep repeating ledger 0 until it reconciles.
+        self.assertIsNone(store.reconcile_load('unsaved', [], 0))
+        reason = store.status()['hold_reason']
+        plan = store.rollback_hold()
+        self.assertEqual({'reason': reason, 'loaded_ledger': 0, 'store_ledger': seq, 'in_flight': {}}, plan)
+        with self.assertRaises(TransferError):
+            store.clear_rollback_hold('rollback: something else')
+        fences = store.status()['fences']
+        self.assertEqual({'cleared': reason, 'ledger_seq': 0}, store.clear_rollback_hold(reason))
+        self.assertEqual('', store.status()['hold_reason'])
+        self.assertEqual(fences, store.status()['fences'])  # fences are never touched
+        self.assertIsNone(store.rollback_hold())
+        # The restarted world loads the same save and is confirmed, not held again.
+        self.assertEqual(1, store.reconcile_load('unsaved', [], 0))
+        self.assertEqual('', store.status()['hold_reason'])
+
+    def test_a_rollback_hold_with_travel_in_flight_is_not_cleared(self):
+        old = dict(self.a.saved)
+        self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        self.a.restore_backup(old)
+        store = self.a.store
+        plan = store.rollback_hold()
+        self.assertTrue(plan['in_flight'])
+        with self.assertRaises(TransferError):
+            store.clear_rollback_hold(plan['reason'])
+        self.assertEqual(plan['reason'], store.status()['hold_reason'])
+
     def test_a_slot_adopts_the_next_land_and_still_holds_a_rollback_of_the_same_one(self):
         store = self.a.store
         base = store.ledger_seq()
