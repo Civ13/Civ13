@@ -26,16 +26,21 @@
 
 /obj/structure/wild/rock/attack_hand(var/mob/living/human/H)
 	if (H.a_intent == I_GRAB)
-		if (!H.may_do_after)
-			return
-		to_chat(H, "You start looking for some flint among the rocks...")
-		if (do_after(H, 50, H.loc) && rock_flint_stock().take())
-			to_chat(H, "You find some flint.")
-			var/obj/item/weapon/flint/newflint = new/obj/item/weapon/flint(src.loc)
-			H.put_in_hands(newflint)
+		search_rock_flint(H)
 		return
-	else
-		..()
+	..()
+
+/// Searches this rock using the ordinary wait and flint stock. A delegated job rechecks its grant before collecting.
+/obj/structure/wild/rock/proc/search_rock_flint(mob/living/human/H, datum/callback/job_current)
+	if (!H.may_do_after)
+		return FALSE
+	to_chat(H, "You start looking for some flint among the rocks...")
+	if (!do_after(H, 50, H.loc, check_for_repeats = !job_current) || QDELETED(src) || (job_current && !job_current.Invoke()) || !rock_flint_stock().take())
+		return FALSE
+	to_chat(H, "You find some flint.")
+	var/obj/item/weapon/flint/newflint = new/obj/item/weapon/flint(src.loc)
+	H.put_in_hands(newflint)
+	return newflint.loc == H
 
 /obj/structure/wild/rock/attackby(var/obj/item/weapon/W, var/mob/living/human/H)
 	if (istype(W, /obj/item/weapon/flint))

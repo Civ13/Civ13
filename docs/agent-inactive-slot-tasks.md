@@ -2,7 +2,15 @@
 
 A player can assign the server's AI one bounded task for one of their own inactive characters while they play another slot. Start with gathering a specified amount of an ordinary resource or making progress toward one feasible research milestone. The player chooses the character and task, sees progress, and can revoke the assignment from Characters. This is a separate feature from disconnect protection and active-character AI handover.
 
-## First implementation
+## Flint-gathering preview
+
+An opted-in standalone persistent world can offer **Gather one flint** in **Characters** for an owned, awake, inactive body after its ordinary return cooldown. The job searches a reachable rock without moving or picking up other items. The slot card reports waiting, active, completed or stopped work and offers **Reclaim AI control**. Normal Play and Continue still follow their usual rules. The job expires after two minutes or three unsuccessful searches. Configured shards wait for a future home-authority integration, even when their transfer service is down.
+
+The host sets `allow_inactive_slot_jobs <agent>` for an existing `characters`-scope agent and runs `python3 tools/agent-control/inactive_jobs.py` with the ordinary agent connection configuration. The worker uses scripted choices by default. `--choose-with-model` uses the already configured model and context limit to choose among at most four direction labels. It receives no account identity, chat, history or object references. When a decision is pending, other assignments keep using scripted choices. Reclaim and stale observations invalidate late work.
+
+The owner needs a current Discord link recorded by **Verify Discord**. A launcher ticket alone does not grant durable permission. An unavailable verifier and a valid revision removing the link stop work for distinct reasons. Neither is needed for **Reclaim AI control**. The [online handover and disconnect follow-up](https://github.com/Civ13/Civ13/issues/8677) tracks extending the shared gate to those modes, including queued and delayed completions after unlink.
+
+## Follow-up scope
 
 - Extend the ordinary Characters and Gateway roster controls where profile eligibility and slot ownership are already enforced. The host enables the feature. The owner explicitly picks an eligible inactive slot and confirms the activity, quantity or milestone, and time limit. Start with one assigned inactive slot per account. Give the owner a small status with the task, verified progress, stop reason and revoke control.
 - Resolve the exact account and slot on the authoritative home server using the existing character directory and body custody. Attach only to the existing eligible body through the ordinary lifecycle. Hold the assignment while authority or body identity is uncertain, during escrow or travel, or when sleep, death, recovery or other gameplay rules make the body unavailable. A request must never create a second body or recreate an escrowed character. A host or server restart leaves action authority off until authorized again. Task receipts and the owner's approved memory can survive separately.

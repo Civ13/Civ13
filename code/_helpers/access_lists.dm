@@ -1,6 +1,9 @@
 // Verified ckey -> Discord ID (text), from the approved list. Accounts use it
 // (code/modules/accounts/discord_accounts.dm); empty until approved.txt loads.
 var/global/list/approved_discord_ids = list()
+// Delegated player control requires current link data. Standalone gameplay's
+// existing last-good access list stays intact when a reload fails.
+var/global/approved_links_current = FALSE
 
 /// Stage the entire independent file before publishing membership. IDs stay text.
 /proc/parse_verified_access_text(access_text)
@@ -113,6 +116,8 @@ var/global/list/approved_discord_ids = list()
 		return FALSE
 	if (gateway_access_enabled())
 		return reload_gateway_verified_access(TRUE)
+	if (access_kind == "approved")
+		approved_links_current = FALSE
 	var/access_filename = null
 	if (access_kind == "approved")
 		access_filename = "SQL/approved.txt"
@@ -135,6 +140,7 @@ var/global/list/approved_discord_ids = list()
 		approved_list = staged_keys
 		approved_list_ready = TRUE
 		approved_discord_ids = verified_access_discord_ids(access_text, staged_keys)
+		approved_links_current = TRUE
 	else
 		whitelist_list = staged_keys
 		whitelist_list_ready = TRUE
@@ -206,7 +212,11 @@ var/global/list/approved_discord_ids = list()
 		sleep(2 MINUTES)
 		for (var/access_kind in list("approved", "whitelist"))
 			var/access_text = verified_access_file_text(access_kind)
-			if (!istext(access_text) || access_text == loaded_text[access_kind])
+			if (!istext(access_text))
+				if (access_kind == "approved")
+					approved_links_current = FALSE
+				continue
+			if (access_text == loaded_text[access_kind] && (access_kind != "approved" || approved_links_current))
 				continue
 			if (reload_verified_access_list(access_kind))
 				loaded_text[access_kind] = access_text

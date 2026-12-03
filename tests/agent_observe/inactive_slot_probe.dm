@@ -1,0 +1,109 @@
+/obj/map_metadata/observe_probe/var/inactive_slot_fixture = FALSE
+
+/obj/map_metadata/observe_probe/uses_durable_metadata()
+	return inactive_slot_fixture || ..()
+
+/proc/observe_job_body(account, x)
+	shared_records.add(account, "character_slot", list("slot" = 2, "points" = 100), account)
+	character_slot_forget(account)
+	var/datum/agent_character/C = observe_character(x, 25, "Fixture worker")
+	var/mob/living/human/H = C.body
+	agent_characters -= H
+	H.take_persistence_ownership(owner_key_for(account, 2))
+	new /obj/structure/wild/rock(locate(x, 24, 1))
+	new /obj/structure/wild/rock(locate(x, 26, 1))
+	return H
+
+/proc/observe_job_queue(datum/agent_character/inactive_slot/J, list/seen, action = "gather_flint")
+	var/list/rocks = seen["rocks"]
+	var/list/rock = rocks?[1]
+	return observe_call("queue", J, list("job" = seen["job"], "guard" = seen["guard"], "_request_id" = "job-[J.queue_serial]", "actions" = list(list("do" = action, "target" = rock?["target"], "ticks" = 1))))
+
+/proc/observe_native_job_worker(datum/agent_character/inactive_slot/first, datum/agent_character/inactive_slot/second)
+	var/datum/agent_identity/A = observe_identity()
+	A.token = "fixture-only-token-8671-probe-0001"
+	text2file("ready", "inactive-worker-ready")
+	var/limit = world.time + 4 SECONDS
+	while (world.time < limit && (first.status != "working" || second.status != "working"))
+		if (fexists("inactive-worker-request"))
+			var/query = file2text("inactive-worker-request")
+			fdel("inactive-worker-request")
+			text2file(agent_control.handle(params2list(query), "127.0.0.1"), "inactive-worker-response")
+		sleep(1)
+	return first.status == "working" && second.status == "working"
+
+/proc/observe_inactive_slot_jobs()
+	var/obj/map_metadata/observe_probe/M = map
+	M.inactive_slot_fixture = TRUE
+	agent_control.inactive_slot_agent = observe_identity().name
+	var/mob/living/human/first = observe_job_body("workerone", 5)
+	var/mob/living/human/second = observe_job_body("workertwo", 10)
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "unavailable"), "missing approval authority refuses a new job")
+	var/one = "workerone=100000000000000001"
+	var/two = "workertwo=100000000000000002"
+	text2file("[one]\n[two]", "SQL/approved.txt")
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerthree", 2, 1), "Link your Discord"), "an unlinked owner cannot delegate slot one")
+	observe_check(!agent_player_discord_link("d:100000000000000003"), "a Discord ID without a durable verified game-account binding grants no authority")
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 1), "eligible"), "a linked owner cannot delegate their selected slot")
+	shard_group.enabled = TRUE
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "standalone"), "a shard cannot fall back to standalone admission")
+	shard_group.enabled = FALSE
+	persistence_player_claims[first.persistence_owner_ckey] = first
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "eligible"), "a pending human claim blocks the inactive grant")
+	persistence_player_claims -= first.persistence_owner_ckey
+	first.inducedSSD = TRUE
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "eligible"), "an inactive job cannot wake a sleeping character")
+	first.inducedSSD = FALSE
+	var/started_one = !agent_control.start_inactive_slot_job("workerone", 1, 2)
+	var/started_two = !agent_control.start_inactive_slot_job("workertwo", 1, 2)
+	observe_check(started_one && started_two, "two linked accounts can grant one job each")
+	if (!started_one || !started_two)
+		M.inactive_slot_fixture = FALSE
+		return
+	var/datum/agent_character/inactive_slot/J1 = agent_control.inactive_slot_jobs["workerone"]
+	var/datum/agent_character/inactive_slot/J2 = agent_control.inactive_slot_jobs["workertwo"]
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "other assigned"), "one account cannot stack a second grant")
+	var/list/catalog = agent_control.act_character_list(observe_identity(), list())
+	observe_check(length(catalog["inactive_jobs"]) == 2, "the configured controller discovers two independent jobs")
+	var/list/O1 = observe_call("observe", J1, list())
+	var/list/O2 = observe_call("observe", J2, list())
+	observe_check(length(O1["rocks"]) == 2 && length(O2["rocks"]) == 2 && !("self" in O1) && !("messages" in O1), "inactive observations expose only eligible targets, no ordinary private observation")
+	var/forbidden = observe_job_queue(J1, O1, "wait")
+	observe_check(istext(forbidden) && findtext(forbidden, "forbidden") && !J1.queue_serial, "the inactive grant cannot queue ordinary actions")
+	observe_check(observe_native_job_worker(J1, J2), "the deterministic model worker starts both accounts through the authenticated queue in the same interval")
+	// Publish a valid successor list which unlinks only the first owner.
+	fdel("SQL/approved.txt")
+	text2file(two, "SQL/approved.txt")
+	observe_check(reload_verified_access_list("approved"), "the revised valid verifier list is published")
+	observe_check(!J1.can_drive(observe_identity()) && J2.can_drive(observe_identity()), "unlink rejects only the changed account's active grant")
+	agent_control.reclaim_inactive_slot(first.persistence_owner_ckey)
+	sleep(55)
+	observe_check(!first.get_active_hand() && J1.status == "stopped", "unlinked gathering applies no late flint and reclaim requires no link")
+	observe_check(istype(second.get_active_hand(), /obj/item/weapon/flint) && J2.status == "completed", "the other owner completes an ordinary flint search after unlink and reclaim")
+
+	fdel("SQL/approved.txt")
+	text2file("[one]\n[two]", "SQL/approved.txt")
+	second.drop_from_inventory(second.get_active_hand())
+	observe_check(!agent_control.start_inactive_slot_job("workerone", 1, 2) && !agent_control.start_inactive_slot_job("workertwo", 1, 2), "fresh grants are scoped independently after the first jobs end")
+	J1 = agent_control.inactive_slot_jobs["workerone"]
+	J2 = agent_control.inactive_slot_jobs["workertwo"]
+	var/old_plan = observe_job_queue(J1, O1)
+	observe_check(istext(old_plan) && findtext(old_plan, "forbidden"), "a delayed choice from an older grant cannot act on the same body's new job")
+	O1 = observe_call("observe", J1, list())
+	O2 = observe_call("observe", J2, list())
+	observe_job_queue(J1, O1)
+	observe_job_queue(J2, O2)
+	sleep(5)
+	agent_control.reclaim_inactive_slot(first.persistence_owner_ckey)
+	observe_check(J1.status == "cancelled" && !J1.queue_guard && J2.status == "working", "manual reclaim cancels only the exact selected slot while another account works")
+	sleep(55)
+	observe_check(!first.get_active_hand() && istype(second.get_active_hand(), /obj/item/weapon/flint) && J2.status == "completed", "reclaim prevents a yielded success from mutating the reclaimed body or the other job")
+	var/list/bodies = map_storage.local_character_bodies(first.persistence_owner_ckey)
+	observe_check(bodies.len == 1 && bodies[1] == first, "the entire flow retains the original body without duplicates")
+
+	fdel("SQL/approved.txt")
+	text2file("unreadable revision", "SQL/approved.txt")
+	observe_check(!reload_verified_access_list("approved") && verified_discord_id("workertwo") && !agent_player_discord_link("workertwo"), "last-good standalone data does not grant AI control during an invalid revision")
+	observe_check(findtext(agent_control.start_inactive_slot_job("workertwo", 1, 2), "unavailable"), "an unavailable revision refuses fresh consent without calling it an unlink")
+	M.inactive_slot_fixture = FALSE
+	agent_control.inactive_slot_agent = null

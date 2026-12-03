@@ -11,12 +11,72 @@ import re
 import shutil
 import sys
 import tempfile
+from threading import Event, Thread
+import time
+from urllib.parse import parse_qs
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import fixture_toolchain as current  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tools/agent-control'))
+from civ13_agent import AgentClient, AgentError  # noqa: E402
+from inactive_jobs import Worker  # noqa: E402
+
+
+def drive_inactive_fixture(target, failures, done):
+    """Run the real worker through the native agent handlers in a socket-closed fixture."""
+    ready = target / 'inactive-worker-ready'
+    gate = Event()
+    choices = []
+    queued = []
+
+    def model(messages):
+        choices.append(messages)
+        gate.wait(timeout=2)
+        return '{"rock": 2}'
+
+    def transport(host, port, encoded, timeout):
+        staged = target / 'inactive-worker-staged'
+        staged.write_text(encoded)
+        staged.replace(target / 'inactive-worker-request')
+        response = target / 'inactive-worker-response'
+        deadline = time.monotonic() + timeout
+        while True:
+            if done.is_set() or time.monotonic() >= deadline:
+                raise TimeoutError('Native fixture did not answer the worker')
+            try:
+                reply = response.read_text()
+                result = json.loads(reply)
+            except (OSError, ValueError):
+                time.sleep(0.02)
+                continue
+            break
+        response.unlink()
+        args = parse_qs(encoded)
+        if args['action'] == ['character_queue'] and result.get('ok'):
+            queued.append(json.loads(args['args'][0])['job'])
+            gate.set()
+        return reply
+
+    while not ready.exists():
+        if done.wait(0.04):
+            return
+    client = AgentClient('probe', 'fixture-only-token-8671-probe-0001', timeout=1.5, transport=transport, correlated=True)
+    worker = Worker(client, ask=model)
+    try:
+        deadline = time.monotonic() + 4
+        while len(set(queued)) < 2 and time.monotonic() < deadline and not done.is_set():
+            worker.cycle()
+            time.sleep(0.03)
+        if len(set(queued)) != 2 or not choices or any('ref' in message['content'] for prompt in choices for message in prompt):
+            raise RuntimeError('The deterministic model worker did not advance two independent native jobs')
+    except (AgentError, RuntimeError, OSError) as exc:
+        failures.append(str(exc))
+    finally:
+        gate.set()
+        worker.close()
 
 
 def build_source(root, prefix):
@@ -66,21 +126,31 @@ def main():
             shutil.copy2(ROOT / (prefix + '.rsc'), target / 'probe.rsc')
             shutil.copytree(ROOT / 'config/names', target / 'config/names')
             (target / 'data').mkdir()
+            (target / 'SQL').mkdir()
             platform = ['-invisible', '-close'] if os.name == 'nt' else []
             checks = 0
             for phase in ("before restart", "after restart"):
                 (target / 'result.json').unlink(missing_ok=True)
                 log_path = target / f'{phase}.log'
-                ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
-                                          '-trusted', '-log', log_path.name], cwd=target,
-                                         capture_output=True, text=True, timeout=120)
+                done, failures = Event(), []
+                worker = Thread(target=drive_inactive_fixture, args=(target, failures, done)) if phase == 'before restart' else None
+                if worker:
+                    worker.start()
+                try:
+                    ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
+                                              '-trusted', '-log', log_path.name], cwd=target,
+                                             capture_output=True, text=True, timeout=120)
+                finally:
+                    done.set()
+                    if worker:
+                        worker.join()
                 log = log_path.read_text(errors='replace') if log_path.exists() else ''
                 print(log[-12000:])
                 result_path = target / 'result.json'
                 result = json.loads(result_path.read_text()) if result_path.exists() else None
                 if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
-                        or result.get('runtime_error') or current.DIAGNOSTIC.search(log)):
-                    raise RuntimeError(f'Agent observe fixture failed {phase}: {result}')
+                        or result.get('runtime_error') or current.DIAGNOSTIC.search(log) or failures):
+                    raise RuntimeError(f'Agent observe fixture failed {phase}: {result} {failures}')
                 if phase == "after restart" and "keeps slot 2's opaque memory identity" not in log:
                     raise RuntimeError("Agent observe fixture missed the persisted-body restart checks")
                 checks += result['checks']

@@ -1,4 +1,5 @@
 #include "action_contract_probe.dm"
+#include "inactive_slot_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
@@ -49,6 +50,8 @@ var/observe_runtime_error = FALSE
 		observe_queue_checks()
 		observe_action_contract_checks()
 		observe_view_checks()
+		if (!fexists("memory-slots.sav"))
+			observe_inactive_slot_jobs()
 		observe_memory_slots()
 	catch(var/exception/e)
 		observe_check(FALSE, "exception [e] [e.file]:[e.line]")

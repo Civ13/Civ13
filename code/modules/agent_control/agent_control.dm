@@ -46,6 +46,8 @@ var/global/list/agent_characters = list()
 	var/list/agents = list()
 	var/list/allowed_addresses = list("127.0.0.1")
 	var/allow_handover = FALSE
+	var/inactive_slot_agent
+	var/list/inactive_slot_jobs
 	var/max_characters = 4
 	var/list/autospawns = list() // agent name -> list("name", "goal"): a character spawned for it every round
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
@@ -72,6 +74,7 @@ var/global/list/agent_characters = list()
 	agents = list()
 	allowed_addresses = list("127.0.0.1")
 	allow_handover = FALSE
+	inactive_slot_agent = null
 	max_characters = 4
 	autospawns = list()
 	var/line_number = 0
@@ -109,6 +112,9 @@ var/global/list/agent_characters = list()
 					allowed_addresses |= words[2]
 			if ("allow_handover")
 				allow_handover = TRUE
+			if ("allow_inactive_slot_jobs")
+				if (words.len == 2 && agent_control_valid_name(words[2]))
+					inactive_slot_agent = words[2]
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)

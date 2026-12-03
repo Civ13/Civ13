@@ -278,6 +278,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		return "The switch could not be recorded. Try again in a minute."
 	character_slot_forget(ckey)
 	log_game("Character slots: [ckey] switched from slot [from] to slot [slot].")
+	agent_control.reclaim_inactive_slot(owner_key_for(ckey, slot))
 	C.character_slot = slot
 	var/mob/new_player/lobby = C.mob
 	if(!istype(lobby))
@@ -492,13 +493,15 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 /datum/character_slot_window/ui_actions(ui_key)
 	if(sleep_picker_body)
 		return list("wake_local", "gateway_roster")
-	return list("unlock", "switch")
+	return list("unlock", "switch", "start_flint_job", "reclaim_job")
 
 /datum/character_slot_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if(!can_use_window(user))
 		return
 	var/list/sections = sleep_picker_body ? sleep_picker_sections() : window_sections()
-	open_panel(user, sleep_picker_body ? "Sleeping Characters" : "Characters", sleep_picker_body ? 560 : 640, 700, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = /datum/topic_state/character_slots)
+	ui = open_panel(user, sleep_picker_body ? "Sleeping Characters" : "Characters", sleep_picker_body ? 560 : 640, 700, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = /datum/topic_state/character_slots)
+	var/datum/agent_character/inactive_slot/job = agent_control.inactive_slot_jobs?[owner.ckey]
+	ui?.set_auto_update(!sleep_picker_body && job?.queue_registered())
 
 // The panel (designed by Fable): the balance and who is played now, then one
 // line per slot with its state, its button and why a disabled button is
@@ -513,6 +516,11 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/balance = character_slot_balance(ckey)
 	var/next_slot = character_slot_next(state)
 	var/current = owner.character_slot
+	agent_control.reload()
+	var/datum/agent_character/inactive_slot/assigned = agent_control.inactive_slot_jobs?[ckey]
+	var/assignment_live = assigned?.current()
+	var/show_jobs = agent_control.inactive_slot_controller() && inactive_slot_local_world()
+	var/linked = show_jobs && agent_player_discord_link(owner.owner_key())
 	// The name of the character in play: the body itself knows it best.
 	var/current_name = islist(names["[current]"]) ? names["[current]"][1] : null
 	var/mob/living/human/body = owner.mob
@@ -572,10 +580,21 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 				detail = "Not unlocked. No slot can be unlocked while one is locked by staff."
 			else
 				detail = "Not unlocked. Costs [cost] lifetime point\s. Unlock character [slot - 1] first."
+		if (assigned?.slot == slot)
+			detail += " AI flint job: [assigned.detail]"
+			if (assignment_live)
+				buttons += list(panel_button("Reclaim AI control", "reclaim_job", slot))
+		if (show_jobs && linked && !assignment_live && agent_control.inactive_slot_candidate(ckey, current, slot, state))
+			buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
 		items += list(panel_item("Character [slot][name ? " - [name]" : ""]", detail, buttons))
 	var/list/summary_notes = list()
 	if(!verified)
 		summary_notes += "Only Discord-verified accounts can unlock or play extra characters. Use the Verify Discord verb to link yours."
+	if(show_jobs)
+		if(!linked)
+			summary_notes += "AI jobs require a linked Discord account. Use Verify Discord if your account is not linked."
+		else
+			summary_notes += "An eligible awake inactive character can look for one flint at a rock within reach. The job stops within two minutes."
 	summary_notes += "Extra characters are unlocked with lifetime points, which you earn and claim in the Accolades window."
 	var/list/rows = list()
 	if(!verified)
@@ -668,6 +687,18 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 					to_chat(C, SPAN_WARNING("The gateway lobby is not available right now. Your character is still asleep here."))
 		return TRUE
 	switch(action)
+		if("start_flint_job", "reclaim_job")
+			var/account = accolade_client_ckey(C)
+			var/slot = text2num(params["value"])
+			if(!account || directory[account] != C || !isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max)
+				return TRUE
+			if(action == "reclaim_job")
+				agent_control.reclaim_inactive_slot(owner_key_for(account, slot))
+			else
+				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot)
+				if(why)
+					to_chat(C, SPAN_WARNING(why))
+			return TRUE
 		if("unlock")
 			var/result = character_slot_unlock(C)
 			if(istext(result))

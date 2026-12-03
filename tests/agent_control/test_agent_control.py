@@ -555,7 +555,7 @@ class SecurityContractTests(unittest.TestCase):
         self.assertRegex(listing, r'if \(C\.awaiting_driver\)\s+row\["waiting"\] = TRUE')
         self.assertIn("last_watch[A.name] = world.time", listing)
         observe = re.search(r"/datum/agent_control/proc/act_character_observe\(.*?(?=\n/)", source, re.S).group(0)
-        self.assertLess(observe.index("character_arg(A, req)"), observe.index("C.awaiting_driver = FALSE"))
+        self.assertLess(observe.index("character_arg(A, req, allow_inactive = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
 
 
 class AutopilotTests(unittest.TestCase):

@@ -25,5 +25,9 @@
 # verb. Off unless this line is present.
 # allow_handover
 
+# Allow verified owners to assign one inactive-slot flint job per account in a
+# standalone durable world. Name an existing characters-scope worker.
+# allow_inactive_slot_jobs ada
+
 # Characters each agent may spawn and own at once (0-32, default 4).
 # max_characters 4

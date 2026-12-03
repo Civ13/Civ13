@@ -176,14 +176,24 @@
 			agent_characters -= M
 
 /// Returns the character record named in req, if agent A controls it. Fails otherwise.
-/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req)
+/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req, allow_inactive = FALSE)
 	prune_characters()
 	var/mob/living/M = agent_resolve_target(req["character"])
 	var/datum/agent_character/C = agent_characters[M]
+	if (!C && allow_inactive)
+		C = inactive_slot_job_for(M)
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
 	return C
+
+/datum/agent_character/proc/queue_registered()
+	return agent_characters[body] == src
+
+/datum/agent_character/proc/issue_queue_guard(datum/agent_identity/A)
+	queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(src)]-[seen_rev]")
+	queue_guard_at = world.time
+	queue_guard_agent = A.name
 
 /// Returns the direction named by text. Fails if it is not a direction.
 /proc/agent_dir(text)
@@ -350,7 +360,15 @@
 	last_watch[A.name] = world.time
 	audit_read(A, "character_list")
 	// Characters that left through a region gate, and where to follow them.
-	return list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	var/list/result = list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	if (A == inactive_slot_controller())
+		var/list/available = list()
+		for (var/account in inactive_slot_jobs)
+			var/datum/agent_character/inactive_slot/J = inactive_slot_jobs[account]
+			if (J.can_drive(A))
+				available += list(list("ref" = agent_ref(J.body), "job" = J.grant_id))
+		result["inactive_jobs"] = available
+	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
 /datum/agent_control/proc/character_state(datum/agent_character/C)
@@ -516,7 +534,10 @@
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_inactive = TRUE)
+	if (istype(C, /datum/agent_character/inactive_slot))
+		var/datum/agent_character/inactive_slot/J = C
+		return J.observe_job(A)
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
@@ -696,9 +717,7 @@
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
-	C.queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(C)]-[C.seen_rev]")
-	C.queue_guard_at = world.time
-	C.queue_guard_agent = A.name
+	C.issue_queue_guard(A)
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
 		var/mob/living/human/owned = M
@@ -1065,8 +1084,11 @@
 
 /// Agent action that queues, clears or cancels a character's list of actions.
 /datum/agent_control/proc/act_character_queue(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_inactive = TRUE)
 	var/list/steps = req["actions"]
+	var/datum/agent_character/inactive_slot/J = istype(C, /datum/agent_character/inactive_slot) ? C : null
+	if (J && (req["job"] != J.grant_id || isnull(req["guard"]) || !islist(steps) || steps.len != 1 || req["clear"]))
+		agent_fail("forbidden", "An inactive job requires its exact grant and one guarded gathering action.")
 	var/clear = req["clear"] == TRUE || req["clear"] == 1
 	var/cancel_id = req["cancel_request_id"]
 	if (!isnull(cancel_id) && (!clear || !istext(cancel_id) || !length(cancel_id) || length(cancel_id) > 64))
@@ -1096,7 +1118,12 @@
 		if ((!clear ? C.queue.len : 0) + steps.len > AGENT_CHARACTER_QUEUE_MAX)
 			agent_fail("queue_full", "the queue holds at most [AGENT_CHARACTER_QUEUE_MAX] steps; [C.queue.len] are pending")
 		for (var/list/step in steps)
-			checked += list(check_step(step))
+			var/list/clean = check_step(step)
+			if (J && (clean["do"] != "gather_flint" || !J.eligible_rock(agent_resolve_target(clean["target"]))))
+				agent_fail("forbidden", "This job can only search an eligible nearby rock for flint.")
+			if (!J && clean["do"] == "gather_flint")
+				agent_fail("forbidden", "This action is reserved for inactive-slot jobs.")
+			checked += list(clean)
 		if (checked.len != steps.len)
 			agent_fail("bad_args", "each action must be an object")
 	// No mutations, including clear, take place until the whole replacement validates.
@@ -1132,6 +1159,10 @@
 		agent_fail("bad_args", "each action must be an object")
 	var/action = lowertext("[step["do"]]")
 	var/list/out = list("do" = action)
+	if (action == "gather_flint")
+		agent_resolve_target(step["target"])
+		out["target"] = step["target"]
+		return out
 	if (action == "wait")
 		var/ticks = text2num("[step["ticks"]]")
 		if (!isnum(ticks) || ticks < 1 || ticks > 600)
@@ -1269,7 +1300,7 @@
 	C.queue_running = TRUE
 	while (C.queue.len)
 		var/mob/living/M = C.body
-		if (QDELETED(M) || agent_characters[M] != C)
+		if (QDELETED(M) || !C.queue_registered())
 			C.cancel_queue("cancelled: character released or gone")
 			break
 		var/list/step = C.queue[1]
@@ -1288,7 +1319,7 @@
 			A = agents[step["agent"]]
 			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			if (generation != C.queue_generation || !C.queue_registered())
 				C.record(step, FALSE, "cancelled: wait interrupted")
 			else
 				C.record(step, TRUE, "waited [step["ticks"]] ticks")
@@ -1299,10 +1330,14 @@
 			continue
 		C.queue.Cut(1, 2)
 		try
+			if (action == "gather_flint" && istype(C, /datum/agent_character/inactive_slot))
+				var/datum/agent_character/inactive_slot/J = C
+				J.gather_flint(step)
+				break
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
 			var/list/result = perform_step(A, C, step, TRUE)
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			if (generation != C.queue_generation || !C.queue_registered())
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
 			var/count = (step["count"] || 0) + 1
