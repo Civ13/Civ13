@@ -3007,6 +3007,10 @@ SUITES = {
         'shared_paths': ('code/modules/1713/fish_pen.dm',
             'code/game/objects/structures/key_doors/types/groups_unaligned.dm',
             'code/game/objects/structures/key_doors/types/custom_keydoor.dm')},
+    # The wild bamboo sheet matches its generator and the clumps stay centred on their tile.
+    'bamboo_sheet': {'files': ('tests/sprites/test_bamboo_sheet.py',), 'paths': (
+        'tests/sprites/test_bamboo_sheet.py', 'tests/sprites/create_bamboo.py', 'icons/obj/flora/bamboo.dmi'),
+        'shared_paths': ('code/game/objects/structures/wild.dm',)},
     # Read-only Examine navigation source contracts; no DM runtime is launched.
     'atlas_examine': {'files': ('tests/test_atlas_examine.py',), 'paths': (
         'tests/test_atlas_examine.py', 'code/game/mob/crafting_atlas_examine.dm'),

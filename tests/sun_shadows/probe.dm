@@ -206,6 +206,18 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	J1.icon_state = "bush1"
 	J1.sun_shadow_update()
 	sun_shadows_probe_assert(sun_shadows_probe_shadows(J1) == 1 && J1.sun_shadow_overlay.icon_state == "bush1", "fern_shadow")
+	// Bamboo is a tall clump on the middle of a 64px sprite that the plant
+	// shifts 16px west: every sprite it picks casts its outline from a foot on
+	// the tile's centre line, and the shadow rides with the shifted plant.
+	var/obj/structure/wild/bamboo/M1 = new(locate(3, 2, 1))
+	sun_shadows_probe_assert((M1 in sun_shadow_casters) && M1.pixel_x == -16, "bamboo_registered")
+	for (var/bamboo_state in list("bamboowall1", "bamboowall2", "bamboowall3", "bamboowall_single1", "bamboowall_single2", "bamboowall_single3"))
+		M1.icon_state = bamboo_state
+		M1.sun_shadow_update()
+		var/list/bamboo_fit = sun_silhouette_fit(M1.icon, bamboo_state)
+		sun_shadows_probe_assert(sun_shadows_probe_shadows(M1) == 1 && M1.sun_shadow_overlay.icon == M1.icon && M1.sun_shadow_overlay.icon_state == bamboo_state && M1.sun_shadow_overlay.color == "#000000", "bamboo_outline_[bamboo_state]")
+		sun_shadows_probe_assert(bamboo_fit && abs(bamboo_fit[1] + M1.pixel_x - 16) <= 1 && bamboo_fit[2] == 0 && bamboo_fit[4] > 70 && bamboo_fit[4] > bamboo_fit[3], "bamboo_foot_on_tile_centre_[bamboo_state]")
+	sun_shadows_probe_assert((M1.sun_shadow_overlay in M1.vis_contents) && !(M1.sun_shadow_overlay.vis_flags & VIS_INHERIT_ID), "bamboo_shadow_rides_plant")
 	// Flat ground cover never registers.
 	var/obj/structure/wild/tallgrass/G1 = new(locate(7, 6, 1))
 	var/obj/structure/wild/burnedbush/G2 = new(locate(7, 4, 1))
