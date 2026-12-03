@@ -35,6 +35,9 @@
 /obj/structure/component_workbench/armor/tool_recipes()
 	return armor_recipes()
 
+/obj/structure/component_workbench/armor/recipe_picker_details(choice, product, list/recipe)
+	return list(requirement_text(choice), "From [ordinal_age_name(recipe["era"])]")
+
 /obj/structure/component_workbench/armor/after_load()
 	..()
 	if (!(selected_tool in armor_recipes())) selected_tool = "Armor carrier"
@@ -212,8 +215,8 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += "Select recipe"
 	if (!busy && recipe_available(H, selected_tool) && staged_inputs(selected_tool)) options += "Assemble"
-	var/action = player_input(H, recipe_status(), name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, recipe_status(), options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Status") to_chat(H, recipe_status())

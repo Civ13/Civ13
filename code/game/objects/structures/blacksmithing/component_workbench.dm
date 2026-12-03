@@ -83,26 +83,51 @@
 	cancelled = FALSE
 	return TRUE
 
-// Only this bench assembles these work-tool heads. Derived benches keep their
-// own recipe requirements and their existing prompt until converted separately.
-/obj/structure/component_workbench/proc/work_tool_recipe_options(mob/living/human/H)
+// Subtypes may store their output alongside material requirements.
+/obj/structure/component_workbench/proc/recipe_picker_details(choice, product, list/recipe)
+	var/obj/item/weapon/material/part/head_part = work_tool_head_parts()[product]
+	var/head_name = head_part ? initial(head_part.name) : "matching head"
+	return list("1 [head_name]", "1 usable handle")
+
+/obj/structure/component_workbench/proc/recipe_picker_options(mob/living/human/H)
 	var/list/recipes = tool_recipes()
-	var/list/parts = work_tool_head_parts()
 	. = list()
 	for (var/recipe_name in recipes)
-		var/obj/item/product = recipes[recipe_name]
-		var/obj/item/weapon/material/part/head_part = parts[product]
+		var/entry = recipes[recipe_name]
+		var/list/recipe = islist(entry) ? entry : null
+		var/obj/item/product = recipe ? recipe["result"] : entry
+		if (!ispath(product, /obj/item))
+			continue
+		var/list/details = recipe_picker_details(recipe_name, product, recipe)
 		var/hint = recipe_manual_hint(H, recipe_name)
-		var/description = initial(product.desc)
 		if (hint)
-			description = description ? "[description] [hint]." : hint
-		var/head_name = head_part ? initial(head_part.name) : "matching tool head"
-		. += list(picker_option(recipe_name, description, product, list("1 [head_name]", "1 usable handle")))
+			details += hint
+		. += list(picker_option(recipe_name, null, product, details))
+
+// Keep the scripted/headless action contract and the old client fallback.
+/obj/structure/component_workbench/proc/bench_action(mob/living/human/H, message, list/options)
+	if (!H.client || H.client.modern_ui_failed)
+		return player_input(H, message, name, null, "anything", options, TRUE)
+	var/list/rows = list()
+	for (var/option in options)
+		var/description
+		switch (option)
+			if ("Retrieve / cancel")
+				description = "Return stored items and cancel any work in progress."
+			if ("Select recipe")
+				description = "Choose what to make. Changing recipes returns stored items."
+			if ("Status")
+				description = "Read what is loaded and what this bench needs."
+		rows += list(picker_option(option, description))
+	return pick_option(H, message, name, rows)
 
 /obj/structure/component_workbench/proc/recipe_prompt(mob/living/human/H)
-	if (type == /obj/structure/component_workbench && H.client && !H.client.modern_ui_failed)
-		var/work_tool = pick_option(H, "Choose a tool to assemble. Changing recipes returns stored items to the floor.", name, work_tool_recipe_options(H), selected_tool)
-		if (work_tool && select_recipe(H, work_tool)) to_chat(H, "[src] is now set to [selected_tool].")
+	if (QDELETED(src) || QDELETED(H) || busy || !can_use(H))
+		return
+	if (H.client && !H.client.modern_ui_failed)
+		var/picked = pick_option(H, "Choose a recipe. Changing recipes returns stored items to the floor.", name, recipe_picker_options(H), selected_tool)
+		if (picked && !QDELETED(src) && !QDELETED(H) && select_recipe(H, picked))
+			to_chat(H, "[src] is now set to [selected_tool].")
 		return
 	var/list/choices = list()
 	var/default_label = selected_tool
@@ -113,7 +138,7 @@
 		if (recipe_name == selected_tool) default_label = label
 	var/selected_label = player_input(H, "Recipe (changing returns stored items)", name, default_label, "anything", choices, TRUE)
 	var/choice = selected_label ? choices[selected_label] : null
-	if (choice && select_recipe(H, choice)) to_chat(H, "[src] is now set to [selected_tool].")
+	if (choice && !QDELETED(src) && !QDELETED(H) && select_recipe(H, choice)) to_chat(H, "[src] is now set to [selected_tool].")
 
 // No sleeping operations in this commit. Exact references must still be staged.
 /obj/structure/component_workbench/proc/finish_assembly(mob/living/human/H, obj/item/weapon/material/part/P, obj/item/weapon/material/handle/B, choice)
@@ -158,8 +183,8 @@
 	if (!busy) options += "Select recipe"
 	if (!busy && find_head() && find_handle()) options += "Assemble"
 	if (!busy && find_rehaft_tool()) options += "Take apart to rehaft"
-	var/action = player_input(H, "[selected_tool]: one matching usable head and one usable handle. [busy ? "Assembly in progress" : "Idle"].", name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, "[selected_tool]: one matching usable head and one usable handle. [busy ? "Assembly in progress" : "Idle"].", options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Assemble") assemble(H)

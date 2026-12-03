@@ -192,8 +192,8 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += list("Select recipe", "Load shafts from floor")
 	if (!busy && ready_count()) options += "Fletch"
-	var/action = player_input(H, recipe_status(), name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, recipe_status(), options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Status") to_chat(H, recipe_status())
@@ -369,8 +369,8 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += "Select recipe"
 	if (!busy && recipe_available(selected_tool) && ready_count(selected_tool)) options += "Make tools"
-	var/action = player_input(H, recipe_status(), name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, recipe_status(), options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Status") to_chat(H, recipe_status())
@@ -474,3 +474,13 @@
 	var/hint = ..()
 	var/foundry_hint = crafting_node_manual_hint(H, "machined_tools")
 	return hint && foundry_hint ? "[hint]; [foundry_hint]" : "[hint][foundry_hint]"
+
+// Recipe cards for the dedicated benches, backed by the same assembly tables.
+/obj/structure/component_workbench/fletching/recipe_picker_details(choice, product, list/recipe)
+	return list(choice == "Arrows" ? "1 bare arrow shaft" : "1 bare bolt shaft", "1 matching head or sharpened flint")
+
+/obj/structure/component_workbench/toolsmith/recipe_picker_details(choice, product, list/recipe)
+	return list("[recipe["metal"]] metal", "1 soft wood plank", "Anchored anvil nearby")
+
+/obj/structure/component_workbench/toolsmith/foundry/recipe_picker_details(choice, product, list/recipe)
+	return list("[recipe["metal"]] molten metal", "1 soft wood plank")
