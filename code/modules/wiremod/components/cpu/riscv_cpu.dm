@@ -149,7 +149,7 @@
 			break
 		budget--
 		state = CIRCUIT_CPU_STATE_FETCH
-		address_output.set_output(wiremod_word_to_binary(pc % CIRCUIT_MEMORY_LOCAL_BYTES, 19))
+		address_output.set_output(wiremod_word_to_binary(pc, 19))
 		command_output.set_output(0)
 		pulse()
 		if(state == CIRCUIT_CPU_STATE_FETCH)
@@ -157,7 +157,7 @@
 	pumping = FALSE
 
 /obj/item/circuit_component/riscv_cpu/proc/advance()
-	pc = wiremod_u32_num(pc + 4)
+	pc = wiremod_u32_add(pc, 4)
 	state = CIRCUIT_CPU_STATE_IDLE
 	if(!pumping)
 		pump()
@@ -211,13 +211,13 @@
 		if(CIRCUIT_CPU_STATE_LOAD)
 			state = CIRCUIT_CPU_STATE_IDLE
 			finish_load(word)
-			pc = wiremod_u32_num(pc + 4)
+			pc = wiremod_u32_add(pc, 4)
 			if(!pumping)
 				pump()
 		if(CIRCUIT_CPU_STATE_RMW_READ)
 			state = CIRCUIT_CPU_STATE_IDLE
 			finish_rmw(word)
-			pc = wiremod_u32_num(pc + 4)
+			pc = wiremod_u32_add(pc, 4)
 			if(!pumping)
 				pump()
 
@@ -237,17 +237,16 @@
 			advance()
 		if(0x6F) // JAL
 			var/offset = riscv_jump_offset(word)
-			set_reg(rd, pc + 4)
-			pc = wiremod_u32_num(pc + offset)
+			set_reg(rd, wiremod_u32_add(pc, 4))
+			pc = wiremod_u32_add(pc, offset)
 			state = CIRCUIT_CPU_STATE_IDLE
 			pump()
 		if(0x67) // JALR
 			var/offset = wiremod_sign_extend(wiremod_bits(word, 20, 12), 12)
-			var/target = wiremod_u32_num(get_reg_num(rs1) + offset)
-			if(target % 2)
-				target -= 1
-			set_reg(rd, pc + 4)
-			pc = wiremod_u32_num(target)
+			var/list/target = wiremod_u32_add(get_reg(rs1), offset)
+			target[2] &= 65534
+			set_reg(rd, wiremod_u32_add(pc, 4))
+			pc = target
 			state = CIRCUIT_CPU_STATE_IDLE
 			pump()
 		if(0x63) // branches
@@ -271,12 +270,13 @@
 				else
 					fault("Unknown branch instruction.")
 					return
-			pc = wiremod_u32_num(pc + (taken ? offset : 4))
+			pc = wiremod_u32_add(pc, taken ? offset : 4)
 			state = CIRCUIT_CPU_STATE_IDLE
 			pump()
 		if(0x03) // loads
 			var/offset = wiremod_sign_extend(wiremod_bits(word, 20, 12), 12)
-			var/address = wiremod_u32_num(get_reg_num(rs1) + offset)
+			var/list/effective = wiremod_u32_add(get_reg(rs1), offset)
+			var/address = (effective[1] % 8) * 65536 + effective[2]
 			if(funct3 == 1 || funct3 == 5)
 				if(address % 2)
 					fault("A halfword load was not aligned.")
@@ -298,9 +298,10 @@
 			pulse()
 		if(0x23) // stores
 			var/offset = wiremod_sign_extend((wiremod_bits(word, 25, 7) * 32) + wiremod_bits(word, 7, 5), 12)
-			var/address = wiremod_u32_num(get_reg_num(rs1) + offset)
+			var/list/effective = wiremod_u32_add(get_reg(rs1), offset)
+			var/address = (effective[1] % 8) * 65536 + effective[2]
 			var/value = get_reg(rs2)
-			if(address == CIRCUIT_CHIP_SELECT_ADDRESS)
+			if(wiremod_u32_eq(effective, CIRCUIT_CHIP_SELECT_ADDRESS))
 				chip_select_latch = wiremod_u32_halves(value)[2] % 256
 				chip_select_output.set_output(chip_select_latch)
 				advance()
@@ -334,7 +335,7 @@
 				if(0)
 					result = wiremod_u32_add(source, imm_word)
 				if(2)
-					result = wiremod_s32(source) < immediate ? 1 : 0
+					result = wiremod_u32_slt(source, imm_word) ? 1 : 0
 				if(3)
 					result = wiremod_u32_sltu(source, imm_word) ? 1 : 0
 				if(4)

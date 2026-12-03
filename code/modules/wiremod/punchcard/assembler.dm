@@ -191,13 +191,13 @@
 				return 2
 			var/signed = wiremod_s32(vw)
 			return (signed >= -2048 && signed <= 2047) ? 1 : 2
-		if("lb","lbu","lh","lhu","lw","sb","sh")
+		if("lb","lbu","lh","lhu","lw","sb","sh","sw")
 			if(length(operands) < 2)
 				return 1
 			var/list/memory = punch_memory_operand(operands[2])
 			if(!memory)
 				return 1
-			var/imm = wiremod_u32_num(memory[1])
+			var/imm = wiremod_s32(memory[1])
 			if(imm >= -2048 && imm <= 2047)
 				return 1
 			return (memory[2] != 0) ? 4 : 3
@@ -294,8 +294,8 @@
 			return result
 		if(mnemonic == "j")
 			return list(punch_j_type(offset, 0, 0x6F))
-		var/hi = floor(wiremod_u32(offset + 0x800) / 4096) % 1048576
-		var/lo = wiremod_sign_extend(wiremod_u32_num(offset - hi * 4096) % 4096, 12)
+		var/hi = floor((offset + 2048) / 4096)
+		var/lo = offset - hi * 4096
 		return list(punch_u_type(hi, 1, 0x17), punch_i_type(lo, 1, 0, 1, 0x67))
 	if(mnemonic == "jr")
 		if(length(ops) != 1)
@@ -414,7 +414,7 @@
 		if(rd < 0 || rs1 < 0 || isnull(immw2))
 			errors += "Line [line]: [mnemonic] needs two registers and an immediate."
 			return result
-		var/immediate = wiremod_u32_num(immw2)
+		var/immediate = immw2[2] % 4096
 		if(rd < 0 || rs1 < 0)
 			errors += "Line [line]: [mnemonic] needs two registers and a value."
 			return result
@@ -432,10 +432,10 @@
 		if(rd < 0 || !memory)
 			errors += "Line [line]: [mnemonic] needs a register and offset(base)."
 			return result
-		var/imm = wiremod_u32_num(memory[1])
+		var/imm = wiremod_s32(memory[1])
 		if(imm >= -2048 && imm <= 2047)
 			return list(punch_i_type(imm, memory[2], funct3, rd, opcode))
-		punch_emit_mem_large(rd, memory[2], funct3, opcode, imm, FALSE, result)
+		punch_emit_mem_large(rd, memory[2], funct3, opcode, memory[1], FALSE, result)
 		return result
 	if(opcode == 0x23)
 		if(length(ops) != 2)
@@ -446,10 +446,10 @@
 		if(rs2 < 0 || !memory)
 			errors += "Line [line]: [mnemonic] needs a register and offset(base)."
 			return result
-		var/imm = wiremod_u32_num(memory[1])
+		var/imm = wiremod_s32(memory[1])
 		if(imm >= -2048 && imm <= 2047)
 			return list(punch_s_type(imm, rs2, memory[2], funct3, opcode))
-		punch_emit_mem_large(rs2, memory[2], funct3, opcode, imm, TRUE, result)
+		punch_emit_mem_large(rs2, memory[2], funct3, opcode, memory[1], TRUE, result)
 		return result
 	if(opcode == 0x63)
 		if(length(ops) == 2 && (mnemonic == "beqz" || mnemonic == "bnez"))
@@ -509,7 +509,7 @@
 		if(rd < 0 || rs1 < 0 || isnull(immediate))
 			errors += "Line [line]: jalr needs registers and a value."
 			return result
-		return list(punch_i_type(immediate, rs1, 0, rd, opcode))
+		return list(punch_i_type(wiremod_bits(immediate, 0, 12), rs1, 0, rd, opcode))
 	if(opcode == 0x37 || opcode == 0x17)
 		if(length(ops) != 2)
 			errors += "Line [line]: [mnemonic] needs a destination and an upper value."
@@ -552,7 +552,7 @@
 	if(key in labels)
 		return labels[key] - address
 	var/list/nw = punch_number(text)
-	return islist(nw) ? wiremod_u32_num(nw) : null
+	return islist(nw) ? wiremod_s32(nw) : null
 
 /proc/punch_register(text)
 	var/name = lowertext(trim(text))
@@ -632,7 +632,7 @@
 	var/register = punch_register(copytext(text, open + 1, close))
 	if(isnull(immw) || register < 0)
 		return null
-	return list(wiremod_u32_num(immw), register)
+	return list(immw, register)
 
 /proc/punch_field(value, width)
 	var/modulus = 2 ** width

@@ -2014,13 +2014,15 @@ var/obj/probe_scrambled_sender
 
 /proc/test_binary_and_assembler(mob/living/user)
 	// The one bit order: most significant bit first, exactly 32 characters.
-	// DBG removed after numeric checks.
 	var/word_12345678 = wiremod_binary_to_word("00010010001101000101011001111000")
 	check(wiremod_word_to_binary(word_12345678, 32) == "00010010001101000101011001111000", "a word is written most significant bit first")
 	check(wiremod_word_to_binary(word_12345678, 32) == "00010010001101000101011001111000", "a word is read most significant bit first")
 	check(wiremod_u32_eq(wiremod_u32(-1), wiremod_binary_to_word("11111111111111111111111111111111")) && wiremod_s32(wiremod_binary_to_word("11111111111111111111111111111111")) == -1, "words wrap as unsigned 32-bit values")
 	check(wiremod_sign_extend(0x800, 12) == -2048 && wiremod_bits(wiremod_binary_to_word("11110000000000000000000000000000"), 28, 4) == 0xF, "fields sign-extend and read from their bit offset")
 	check(isnull(wiremod_binary_to_word("102")) && isnull(wiremod_binary_to_word("")), "a word is only a text of 0s and 1s")
+
+	check(wiremod_u32_slt(list(0x7FFF, 1), list(0x7FFF, 2)), "signed comparisons preserve low bits of high words")
+	check(wiremod_u32_eq(wiremod_u32_shl(list(0xFFFF, 3), 15), list(0x8001, 0x8000)), "a left shift retains the carry from the low half")
 
 	// Instructions assemble to the encodings RV32I defines.
 	var/list/parsed = punch_assembler_parse("addi x1, x0, 5\nsw x1, 0(x0)")
@@ -2038,6 +2040,11 @@ var/obj/probe_scrambled_sender
 	check(!length(parsed["errors"]) && length(parsed["words"]) == 6, "labels, la and comments make the expected words ([length(parsed["words"])])")
 	check(wiremod_u32_eq(parsed["words"][2], wiremod_binary_to_word("11111110000100001000111011100011")), "a branch back to its own label is four bytes back")
 	check(wiremod_u32_eq(parsed["words"][3], wiremod_binary_to_word("00000000000000000000001010110111")) && wiremod_u32_eq(parsed["words"][4], wiremod_binary_to_word("00000001010000101000001010010011")), "la is always the same two words and names the byte address")
+
+	parsed = punch_assembler_parse("call next\naddi x1, x1, -3\nnext:\nlw x2, -4(x1)\njalr x0, x1, -8")
+	check(!length(parsed["errors"]) && length(parsed["words"]) == 5, "call, signed load and three-operand jalr assemble together")
+	if(length(parsed["words"]) == 5)
+		check(wiremod_bits(parsed["words"][2], 20, 12) == 12 && wiremod_bits(parsed["words"][3], 20, 12) == 4093 && wiremod_bits(parsed["words"][5], 20, 12) == 4088, "the call target and negative offsets retain their low bits")
 
 	parsed = punch_assembler_parse(".word 1, 2, 3\nnop")
 	check(length(parsed["words"]) == 4 && wiremod_u32_eq(parsed["words"][4], wiremod_binary_to_word("00000000000000000000000000010011")), ".word emits one word per value")
@@ -2276,7 +2283,7 @@ jalr x0, 0(x0)"})
 	check(wiremod_u32_eq(cpu.get_reg(1), wiremod_binary_to_word("01000001010000100100001101000100")) && cpu.get_reg_num(2) == 0, "the CPU runs a linear program from the reader")
 	check(output_value(cpu, 4) == 7 && cpu.chip_select_latch == 7, "the loader latches Chip select without a bus cycle")
 	check(reader.position == length(parsed["words"]) && reader.finished, "the reader finishes on the fetch after the last word")
-	check(!cpu.halted && cpu.pc == 0, "the loader returns the program counter to zero")
+	check(!cpu.halted && wiremod_u32_eq(cpu.pc, 0), "the loader returns the program counter to zero")
 
 	// The player switches Data in from the reader to memory once Finished rises.
 	var/obj/item/circuit_component/probe_bus/bus2 = new(circuit)
@@ -2301,14 +2308,24 @@ jalr x0, 0(x0)"})
 	qdel(circuit)
 
 /proc/test_shared_cpu_budget(mob/living/user)
+	var/obj/item/integrated_circuit/a = new(user)
+	var/obj/item/integrated_circuit/b = new(user)
+	var/obj/item/circuit_component/riscv_cpu/first = print(a, user, /obj/item/circuit_component/riscv_cpu)
+	var/obj/item/circuit_component/riscv_cpu/second = print(b, user, /obj/item/circuit_component/riscv_cpu)
+	first.stop_clock()
+	second.stop_clock()
 	sleep(world.tick_lag)
-	var/accepted = 0
 	for(var/i in 1 to CIRCUIT_CPU_WORLD_BUDGET)
-		if(wiremod_cpu_take_fetch())
-			accepted++
-	check(accepted == CIRCUIT_CPU_WORLD_BUDGET && !wiremod_cpu_take_fetch(), "the shared fetch budget is finite within one tick")
+		first.do_reset(null)
+	second.do_reset(null)
+	check(first.signal_serial == CIRCUIT_CPU_WORLD_BUDGET && !second.signal_serial, "resets on one CPU cannot exceed the shared world budget ([first.signal_serial], [second.signal_serial])")
+	first.stop_clock()
+	second.stop_clock()
 	sleep(world.tick_lag)
-	check(wiremod_cpu_take_fetch(), "another tick replenishes the shared budget")
+	second.tick()
+	check(second.signal_serial == 1, "a different CPU can fetch when the next tick replenishes the budget ([second.signal_serial])")
+	qdel(a)
+	qdel(b)
 
 /world/New()
 	world.OpenPort("none")

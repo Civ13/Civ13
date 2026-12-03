@@ -4,9 +4,8 @@
 // a word uses these procs, so the assembler, the punch reader, memory and the
 // CPU cannot disagree about which end is which.
 //
-// BYOND 516 bitwise ops are 24-bit; DM numbers are doubles and round near 2^32.
-// A word is therefore kept as two 16-bit halves and only combined into a float
-// for display or arithmetic that stays well below 2^53.
+// BYOND numbers preserve only 24 significant bits. Keep the two halves
+// separate whenever all 32 bits must survive a calculation.
 
 /proc/wiremod_u16(value)
 	if(!isnum(value) || isnan(value) || isinf(value))
@@ -25,24 +24,8 @@
 	if(!isnum(value) || isnan(value) || isinf(value))
 		return list(0, 0)
 	value = round(value)
-	var/two32 = 65536 * 65536
-	// BYOND represents 0xFFFFFFFF (4294967295) as 4294967296.0.
-	if(value == two32)
-		return list(65535, 65535)
-	value -= floor(value / two32) * two32
-	if(value < 0)
-		value += two32
-	if(value == two32)
-		return list(65535, 65535)
-	var/hi = floor(value / 65536)
-	var/lo = round(value - hi * 65536)
-	if(lo >= 65536)
-		lo -= 65536
-		hi += 1
-	if(hi >= 65536)
-		hi = 65536 - 1
-		lo = 65536 - 1
-	return list(hi, lo)
+	var/high = floor(value / 65536)
+	return list(wiremod_u16(high), value - high * 65536)
 
 /proc/wiremod_u32(value)
 	return wiremod_u32_halves(value)
@@ -166,7 +149,11 @@
 	return list(ha[1] & hb[1], ha[2] & hb[2])
 
 /proc/wiremod_u32_slt(a, b)
-	return wiremod_s32(a) < wiremod_s32(b)
+	var/list/ha = wiremod_u32_halves(a)
+	var/list/hb = wiremod_u32_halves(b)
+	if(ha[1] != hb[1])
+		return (ha[1] ^ 32768) < (hb[1] ^ 32768)
+	return ha[2] < hb[2]
 
 /proc/wiremod_u32_sltu(a, b)
 	var/list/ha = wiremod_u32_halves(a)
@@ -185,7 +172,7 @@
 		return list(0, 0)
 	if(shamt >= 16)
 		return list(lo * (2 ** (shamt - 16)) % 65536, 0)
-	var/new_hi = (hi * (2 ** shamt) + floor(lo / (2 ** (16 - shamt)))) % 65536
+	var/new_hi = (hi * (2 ** shamt)) % 65536 + floor(lo / (2 ** (16 - shamt)))
 	var/new_lo = (lo * (2 ** shamt)) % 65536
 	return list(new_hi, new_lo)
 
