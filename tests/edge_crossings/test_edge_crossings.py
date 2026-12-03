@@ -273,10 +273,24 @@ class SeaEdgeTests(unittest.TestCase):
         ok = crossing.split('/proc/sea_crossing_record_ok(')[1].split('\n/proc/')[0]
         self.assertNotIn('v > 1000', ok)
         self.assertIn('v > 4096', ok)
-        # The packing half of a crossing (after any wake) is cross_away().
+        prepare = crossing.split('/sea_crossing/departure_prepare_party(')[1].split('\n/')[0]
+        self.assertLess(prepare.index('if (!sea_crossing_record_ok(record))'), prepare.index('lead["ship"] = record'))
+
+    def test_ship_and_crew_stay_in_place_until_the_whole_party_is_escrowed(self):
+        crossing = (ROOT / 'code/modules/naval/ship_crossing.dm').read_text(encoding='utf-8')
+        travel = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
         cross = crossing.split('/obj/structure/hull_tiller/proc/cross_away(')[1].split('\n/')[0]
-        self.assertLess(cross.index('if (!sea_crossing_record_ok(record))'), cross.index('sea_crossing_strip(src, TRUE, gate)'))
-        self.assertIn('stays behind from the', cross)
+        self.assertIn('gate.depart_party(crew)', cross)
+        for mutation in ('sea_crossing_strip(', 'sea_crossing_build(', 'forceMove(', 'unbuckle_mob('):
+            self.assertNotIn(mutation, cross)
+        for hook in ('departure_whole_party', 'departure_in_place'):
+            self.assertIn(f'/sea_crossing/{hook}()\n\treturn TRUE', crossing)
+        finish = crossing.split('/sea_crossing/departure_party_finished()')[1].split('\n/')[0]
+        self.assertIn('sea_crossing_strip(helm, TRUE)', finish)
+        self.assertIn('qdel(helm)', finish)
+        party = travel.split('/proc/depart_party(')[1].split('\n/')[0]
+        self.assertLess(party.index('if(!result)'), party.index('departure_party_finished()'))
+        self.assertIn('departure_whole_party() && payloads.len != members.len', party)
 
     def test_spare_oar_points_to_the_helm(self):
         hull = (ROOT / 'code/modules/naval/built_hull.dm').read_text(encoding='utf-8')

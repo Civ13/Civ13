@@ -2,8 +2,8 @@
 // ship_crossing.dm crossing_wake(), ship_voyage.dm, shard_group.dm ask_wake()):
 // two crews choosing different lands, a slow wake, a refusal, a lost reply, a
 // wake that runs out, a retry, a departure, a stale continuation and courses on
-// the world chart. The doorman, peer polls, the transfer agent and departures
-// are all stubbed here: nothing is woken or sent anywhere.
+// the world chart. The doorman, peer polls and transfer agent are simulated:
+// the voyage and its party gate run without waking or contacting another world.
 /world
 	hub = ""
 	hub_password = ""
@@ -22,8 +22,6 @@ var/naval_research_done = FALSE
 	return
 /obj/map_metadata/naval_probe/is_node_done(faction, node_id)
 	return naval_research_done
-/mob/living/human/naval_probe/New()
-	return
 var/naval_failures = 0
 var/naval_runtime_error = FALSE
 /proc/naval_check(condition, label)
@@ -65,32 +63,24 @@ var/list/probe_polls = list()
 var/list/probe_requests = list()
 var/probe_bridge_reply = null
 var/probe_bridge_delay = 0
+var/list/probe_departed = list()
+var/probe_escrows = 0
+var/probe_depart_refuse = FALSE
 /datum/transfer_bridge/ready()
 	return TRUE
 /datum/transfer_bridge/request(path, list/body)
+	if (path == "/escrow")
+		probe_escrows++
+		if (probe_depart_refuse)
+			return list("ok" = FALSE)
+		for (var/payload in body["payloads"])
+			var/list/P = region_travel_decode(payload)
+			probe_departed += list(list("who" = P["name"], "to" = body["peer"], "voyage" = P["voyage"], "ship" = !!P["ship"], "sea_edge" = P["sea_edge"]))
+		return list("ok" = TRUE, "result" = list("effect_id" = "probe-[probe_escrows]"))
 	probe_requests += list(body.Copy())
 	if (probe_bridge_delay)
 		sleep(probe_bridge_delay)
 	return probe_bridge_reply
-
-// A departure: the crew leave as one party, each carrying what the gate holds for them.
-var/list/probe_departed = list()
-// TRUE: the agent takes nobody, as when the far side refuses the whole party.
-var/probe_depart_refuse = FALSE
-/obj/structure/region_gate/sea_crossing/depart_party(list/members)
-	var/list/gone = list()
-	if (probe_depart_refuse)
-		var/list/kept = list()
-		for (var/mob/living/human/H in members)
-			kept[H] = "The far side turned the party back."
-		return list("departed" = list(), "stayed" = kept)
-	for (var/mob/living/human/H in members)
-		var/list/extra = pending ? pending[H] : null
-		probe_departed += list(list("who" = H.real_name, "to" = destination, "voyage" = extra ? extra["voyage"] : null, "ship" = extra && extra["ship"] ? TRUE : FALSE, "sea_edge" = extra ? extra["sea_edge"] : null))
-		gone += H
-	for (var/mob/living/human/H in gone)
-		qdel(H)
-	return list("departed" = gone, "stayed" = list())
 
 // ---------------------------------------------------------------- fixture
 
@@ -121,9 +111,11 @@ var/probe_depart_refuse = FALSE
 	return tiller
 
 /proc/probe_sailor(name, x, y, owner)
-	var/mob/living/human/naval_probe/H = new(locate(x, y, 2))
+	var/mob/living/human/H = new(locate(x, y, 2))
 	H.real_name = name
 	H.name = name
+	H.gender = MALE
+	H.age = 30
 	H.persistence_owner_ckey = owner
 	H.ckey = owner // set_out records who sent her
 	return H
@@ -132,6 +124,7 @@ var/probe_depart_refuse = FALSE
 	shard_group.peers = list(
 		"far1" = list("name" = "Far One", "kind" = "EXPEDITION", "state" = state, "address" = "127.0.0.1:1811"),
 		"far2" = list("name" = "Far Two", "kind" = "EXPEDITION", "state" = state, "address" = "127.0.0.1:1812"))
+	transfer_bridge.peers = list("far1", "far2", "gaia")
 	probe_awake = list()
 	probe_polls = list()
 	probe_wakes = list()
@@ -294,7 +287,7 @@ var/probe_depart_refuse = FALSE
 	tiller = probe_ship("Skua", 40)
 	var/mob/living/human/C = probe_sailor("Cat", 64, 40, "probecat")
 	probe_peers()
-	C.handcuffed = TRUE
+	C.handcuffed = new /obj/item/weapon/handcuffs(C)
 	mine = probe_voyage(tiller, "far1", list("probecat"))
 	other = new
 	other.go(tiller, "far1", mine["id"])
@@ -304,6 +297,7 @@ var/probe_depart_refuse = FALSE
 	// A failed crossing must not lock her tiller until the wake runs out (Val, 2026-12-02).
 	naval_check(findtext(other.result, "cannot make the crossing like this") && isnull(tiller.crossing_hold) && !C.travel_held(), "a crew problem after the wake frees her helm at once ([other.result])")
 	naval_check(!QDELETED(tiller) && craft_at(get_turf(tiller)) == tiller.craft && tiller.crossing_hold_text() == "" && tiller.voyage == mine, "she stays where she was, her voyage still on and her tiller showing no hold")
+	qdel(C.handcuffed)
 	C.handcuffed = null
 	naval_check(isnull(tiller.cross("far1", null, mine["id"])) && probe_wakes_to("far1") == 1, "the retry crosses on the first wake")
 
@@ -312,7 +306,7 @@ var/probe_depart_refuse = FALSE
 	var/mob/living/human/D = probe_sailor("Dee", 64, 20, "probedee")
 	probe_peers()
 	probe_doorman_reply = list("ok" = 1, "eta" = 0)
-	D.handcuffed = TRUE
+	D.handcuffed = new /obj/item/weapon/handcuffs(D)
 	other = new
 	other.go(tiller, "far1")
 	sleep(3)
@@ -326,20 +320,37 @@ var/probe_depart_refuse = FALSE
 	naval_check(tiller.craft.speed == VESSEL_SPEED_SLOW, "her crew can ring a speed at once")
 	tiller.craft.set_speed(VESSEL_SPEED_STOP)
 	tiller.craft.set_anchor(TRUE)
+	qdel(D.handcuffed)
 	D.handcuffed = null
 
-	// ---- Nobody could be taken: she is built again, and the new tiller steers ----
+	// ---- Escrow refusal leaves the original vessel and crew in place ----
 	var/turf/pivot = get_turf(tiller)
-	var/obj/structure/hull_tiller/old_tiller = tiller
+	var/turf/crew_tile = get_turf(D)
+	var/datum/craft/original_craft = tiller.craft
+	var/datum/craft_body/built/original_body = tiller.body()
+	var/obj/item/weapon/cartography_map/chart = new(tiller)
+	var/obj/item/stack/material/wood/cargo = new(crew_tile, 20)
+	tiller.sea_route_key = "charted"
+	tiller.sea_route_heading = EAST
+	tiller.craft.set_anchor(FALSE)
+	mine = probe_voyage(tiller, "far1", list("probedee"))
+	var/escrows_before = probe_escrows
 	probe_depart_refuse = TRUE
-	// An admin's send takes Dee's logged-out body, so the party reaches the agent.
-	tiller.admin_crossing = TRUE
-	var/turned = tiller.cross("far1")
+	var/turned = tiller.cross("far1", null, mine["id"])
 	probe_depart_refuse = FALSE
-	var/obj/structure/hull_tiller/rebuilt = locate(/obj/structure/hull_tiller) in pivot
-	naval_check(findtext(turned, "Nobody could make the crossing") && QDELETED(old_tiller), "a party the far side turns back leaves her here and the struck tiller is gone ([turned])")
-	naval_check(rebuilt && rebuilt != old_tiller && rebuilt.craft && craft_at(pivot) == rebuilt.craft && rebuilt.craft.name == "Auk", "she is built again where she lay, with a working tiller")
-	naval_check(rebuilt && isnull(rebuilt.crossing_hold) && isnull(rebuilt.crossing_refusal(D)) && !D.travel_held() && !QDELETED(D), "her new tiller holds nothing and her crew can act and leave again")
+	naval_check(turned && probe_escrows == escrows_before + 1, "one real party reached escrow and was refused ([turned])")
+	naval_check(!QDELETED(tiller) && tiller.loc == pivot && tiller.craft == original_craft && tiller.body() == original_body && craft_at(pivot) == original_craft, "the same tiller, craft and hull remain commissioned")
+	naval_check(!QDELETED(D) && D.loc == crew_tile && !D.travel_held() && !QDELETED(cargo) && cargo.loc == crew_tile && cargo.amount == 20, "the crew and loose cargo keep their original tiles and identities")
+	if (!QDELETED(tiller) && tiller.craft == original_craft)
+		naval_check(!original_craft.anchored && tiller.sea_chart() == chart && tiller.sea_route_key == "charted" && tiller.sea_route_heading == EAST, "the original anchor setting, chart and plotted route survive")
+		naval_check(tiller.voyage == mine && !tiller.crossing_hold && !travel_hold_guarding(null, tiller), "the voyage remains available for retry or turning back, and the helm guard is released")
+		naval_check(isnull(tiller.voyage_turn_back(D)), "the crew can turn back from a refused voyage")
+		var/turf/corner = original_body.origin()
+		var/moved = original_body.move_to(corner.x + 1, corner.y, EAST)
+		naval_check(moved && tiller.x == pivot.x + 1, "the same hull and tiller can move after the refusal ([original_body.last_refusal])")
+		mine = probe_voyage(tiller, "far1", list("probedee"))
+		var/retry = tiller.cross("far1", null, mine["id"])
+		naval_check(isnull(retry) && QDELETED(tiller) && QDELETED(D) && probe_escrows == escrows_before + 2, "the original tiller can retry and the ship leaves only after escrow accepts ([retry])")
 
 	// ---- Courses on the world chart: plotting holds her too ----
 	tiller = probe_ship("Gull", 50)
@@ -434,11 +445,16 @@ var/probe_depart_refuse = FALSE
 
 /world/New()
 	OpenPort("none")
+	diary = world.log
+	config.log_game = TRUE
 	try
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/naval_probe
 		naval_check(!world.port, "fixture has no listening port")

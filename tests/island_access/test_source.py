@@ -115,7 +115,7 @@ class IslandAccess(unittest.TestCase):
         self.assertLess(crossing.index(checked, at_refresh + len(refresh)),
                         crossing.index("island_access_departure_refusal(id, H)"))
         self.assertLess(crossing.index(refresh), crossing.index("island_access_departure_refusal(id, H)"))
-        self.assertLess(crossing.index("island_access_departure_refusal(id, H)"), crossing.index("sea_crossing_strip("))
+        self.assertLess(crossing.index("island_access_departure_refusal(id, H)"), crossing.index("gate.depart_party(crew)"))
 
     def test_pass_messages_and_audit_wait_for_the_matching_directory_result(self):
         queue = proc(self.mod, "/proc/island_access_ask(")
