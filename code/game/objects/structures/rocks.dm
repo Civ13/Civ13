@@ -67,7 +67,7 @@
 
 /obj/item/weapon/flint
 	name = "flint"
-	desc = "A small piece of flint rock."
+	desc = "A small piece of flint. Work it into sharpened flint for cutting grass or shaping wood."
 	icon_state = "flint"
 	item_state = ""
 	icon = 'icons/obj/old_weapons.dmi'

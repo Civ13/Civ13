@@ -89,7 +89,7 @@ for(const [query,resourceId] of [['campfire',campfire],['stone kiln',rebuiltKiln
   assert(resourceRow,query+' finds the resource for the upgrade route');
   resourceRow.onclick();
   const routeText=text(kiln.get('obtain'));
-  for(const phrase of [upgrade,'10 stone blocks','Pottery & Cookware','15 seconds','fuel and ash'])
+  for(const phrase of [upgrade,'10 stone blocks','Pottery & Cookware','Help intent','15 seconds','remaining fuel and wood-ash credit','Bronze Working'])
     assert(routeText.includes(phrase),query+' shows '+phrase);
 }
 kiln.filter('search','stone kiln');

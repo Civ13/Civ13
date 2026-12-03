@@ -15,6 +15,8 @@
 	return FALSE
 /obj/map_metadata/wc_probe/New()
 	return
+/obj/map_metadata/wc_probe/uses_durable_metadata()
+	return TRUE
 var/wc_failures = 0
 var/wc_runtime_error = FALSE
 /proc/wc_check(condition, label)
@@ -85,7 +87,9 @@ var/wc_runtime_error = FALSE
 			neighbours_ok = FALSE
 	wc_check(neighbours_ok, "neighbouring land regions are under eight hours apart")
 
-	// Seasons: 60 minutes each by default, southern regions opposite.
+	wc_default_seasons()
+
+	// Hosts explicitly keeping 60 minutes retain the old UTC schedule.
 	config.season_duration_minutes = 60
 	wc_at(9000, 0)
 	var/list/c = world_calendar_season(1)
@@ -172,4 +176,81 @@ var/wc_runtime_error = FALSE
 		if (!isnum(initial(M.world_longitude)) || !isnum(initial(M.sun_latitude)) || !istext(initial(M.world_region)) || !weather_region_frames[initial(M.world_region)])
 			missing += "[T]"
 	wc_check(!length(missing), "every region has a longitude, latitude and region id ([jointext(missing, ", ")])")
+	wc_season_restart()
 	map.world_longitude = null
+
+/proc/wc_default_seasons()
+	wc_check(config.season_duration_minutes == 90 && world_calendar_season_minutes() == 90, "standard config inherits 90-minute seasons")
+	var/list/north = list(SEASON_SPRING, SEASON_SUMMER, SEASON_FALL, SEASON_WINTER)
+	var/list/south = list(SEASON_FALL, SEASON_WINTER, SEASON_SPRING, SEASON_SUMMER)
+	for (var/i = 1 to 4)
+		wc_at(9000, (i - 1) * 90)
+		map.world_longitude = -30
+		map.sun_latitude = 45
+		var/list/N = world_calendar_season()
+		map.world_longitude = 135
+		map.sun_latitude = -25
+		var/list/S = world_calendar_season()
+		wc_check(N[1] == north[i] && S[1] == south[i] && N[2] == 0 && S[2] == 0 && N[3] == 90 && S[3] == 90, "northern and southern boundary [i] shares a UTC deadline")
+	map.world_longitude = 0
+	map.sun_latitude = 45
+	world_calendar_test_now = list(9000, 90 * 600 - 1)
+	wc_check(world_calendar_season()[1] == SEASON_SPRING && world_calendar_season()[3] > 0, "spring holds until the exact new boundary")
+	wc_at(9000, 360)
+	var/list/window = map.season_change_window()
+	wc_check(world_calendar_season()[1] == SEASON_SPRING && window[2] - window[1] == 54000 && map.season_loop_delay() == 54050, "six-hour cycle wraps and schedules the next 90-minute boundary")
+	wc_at(9000, 75)
+	wc_check(world_calendar_season()[1] == SEASON_SPRING, "a mid-cycle cutover can move the UTC phase backward")
+	wc_at(9000, 720)
+	wc_check(world_calendar_season()[1] == SEASON_SPRING && world_calendar_year() == 54003, "noon is a shared spring boundary and lineage keeps its historical year")
+	wc_at(9000, 240)
+	wc_check(world_calendar_year() == 54001, "the standard lineage clock still advances after four hours")
+	text2file("SEASON_DURATION_MINUTES 9000\n", "wc-invalid-config.txt")
+	config.load("wc-invalid-config.txt")
+	wc_check(!config.season_duration_configured && config.season_duration_minutes == 90, "invalid file settings keep inherited defaults")
+	text2file("SEASON_DURATION_MINUTES 60\n", "wc-sixty-config.txt")
+	config.load("wc-sixty-config.txt")
+	wc_check(config.season_duration_configured && world_calendar_season_minutes() == 60 && world_calendar_year() == 54001, "an explicit 60-minute host keeps its season and lineage cadence")
+	wc_at(9000, 75)
+	wc_check(world_calendar_season()[1] == SEASON_SUMMER, "the existing 60-minute calendar is already in summer at minute 75")
+	wc_at(9000, 720)
+	wc_check(world_calendar_season()[1] == SEASON_SPRING, "the existing 60-minute calendar also starts spring at noon")
+	text2file("SEASON_DURATION_MINUTES 90\n", "wc-ninety-config.txt")
+	config.load("wc-ninety-config.txt")
+	wc_at(9000, 240)
+	wc_check(config.season_duration_configured && world_calendar_year() == 36000, "an existing explicit 90-minute host keeps its historical lineage year")
+	var/obj/map_metadata/nomads/mountain/mountain = /obj/map_metadata/nomads/mountain
+	var/obj/map_metadata/nomads/ice_age/ice_age = /obj/map_metadata/nomads/ice_age
+	wc_check(initial(mountain.season_duration_minutes) == 30 && initial(ice_age.season_duration_minutes) == 30, "Mountain and Ice Age keep their initial 30-minute duration")
+	map.season_cycle = list(SEASON_SPRING, SEASON_SUMMER)
+	map.season_duration_minutes = 30
+	wc_check(!world_calendar_seasons_on() && map.season_loop_delay() == 18000, "an authored cycle and explicit map override stay local")
+	map.season_cycle = null
+	map.season_duration_minutes = null
+
+/proc/wc_season_restart()
+	// At a common boundary the old world has just left Winter. Save a pending
+	// 60-minute callback's short remainder, then restore it under the new default.
+	wc_at(9000, 720)
+	season = SEASON_WINTER
+	abandonment_season_changes = 17
+	var/datum/durable_timer_queue/Q = map.durable_timer_queue()
+	Q.schedule("season_loop", 10)
+	var/list/timers = json_decode(json_encode(Q.snapshot()))
+	var/list/old_callback = Q.pending["season_loop"]
+	config = new /datum/configuration
+	map.season_loop_scheduled = "season_loop" in timers
+	Q.restore(timers)
+	var/list/restored_callback = Q.pending["season_loop"]
+	var/list/restored_timers = Q.snapshot()
+	wc_check(restored_callback != old_callback && restored_timers["season_loop"] == timers["season_loop"], "load preserves the old remainder and replaces the prior callback")
+	world_calendar_restore()
+	wc_check(season == SEASON_WINTER && abandonment_season_changes == 17, "calendar restoration leaves saved season and decay counters intact")
+	world_calendar_season_requested = world.time - 300
+	world_calendar_tick()
+	wc_check(season == SEASON_SPRING && abandonment_season_changes == 18, "cutover at the common UTC boundary applies one counted transition")
+	sleep(14)
+	var/list/rearmed = Q.snapshot()
+	wc_check(Q.pending["season_loop"] != restored_callback && rearmed["season_loop"] > 54000 && rearmed["season_loop"] <= 54050, "the restored callback then rearms for the next 90-minute boundary")
+	world_calendar_tick()
+	wc_check(season == SEASON_SPRING && abandonment_season_changes == 18 && !world_calendar_season_due(), "the restored callback and repeated calendar tick do not age items twice")

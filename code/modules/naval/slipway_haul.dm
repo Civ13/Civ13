@@ -230,19 +230,22 @@
 // The post's menu for a hauled hull or one off the ways. TRUE when the
 // action was one of these.
 /// Carries out the chosen haul menu action for H.
-/obj/structure/slipway/proc/haul_action(mob/living/human/H, action)
+/obj/structure/slipway/proc/haul_action(mob/living/human/H, action, datum/vehicle_bay_use/use, facing, datum/craft/target, turf/target_tile)
 	// Breaking her up for parts (berth_breakup.dm).
 	if (istype(action, /datum/craft))
-		breakup_action(H, action)
+		if (target == hauled_hull())
+			breakup_action(H, action, use, facing)
 		return TRUE
 	switch (action)
 		if ("survey")
 			var/datum/craft/C = hauled_hull()
-			if (C)
+			if (C && C == target)
 				to_chat(H, SPAN_NOTICE(C.ledger.berth_condition_text()))
 			return TRUE
 		if ("relaunch")
 			var/datum/craft/C = hauled_hull()
+			if (!C || C != target)
+				return TRUE
 			var/why = relaunch(C)
 			if (why)
 				to_chat(H, SPAN_WARNING(why))
@@ -251,6 +254,8 @@
 			return TRUE
 		if ("haul")
 			var/datum/craft/C = hull_off_ways()
+			if (!C || C != target)
+				return TRUE
 			var/why = haul_refusal(C)
 			if (why)
 				to_chat(H, SPAN_WARNING(why))
@@ -259,7 +264,7 @@
 			H.visible_message(SPAN_NOTICE("[H] sets the hands at the post to haul the [C.name] up the ways."), SPAN_NOTICE("You set the hands to haul the [C.name] up the ways."))
 			var/ok = do_after(H, yard_time(src, SLIPWAY_HAUL_TIME * haul_distance(C)), src)
 			busy = FALSE
-			if (!ok || QDELETED(src) || QDELETED(C) || !Adjacent(H))
+			if (!ok || !use.current() || QDELETED(C) || dir != facing || get_turf(berth_breakup_tiller(C)) != target_tile)
 				return TRUE
 			why = haul_out(C)
 			if (why)
@@ -272,17 +277,22 @@
 // Adds the haul-out choices to the post's menu. Returns TRUE when a hull is
 // hauled out, so nothing else is offered.
 /// Adds the haul-related menu options to the options list. Returns TRUE when a hull is hauled out.
-/obj/structure/slipway/proc/haul_options(list/options)
+/obj/structure/slipway/proc/haul_options(list/options, list/targets)
 	var/datum/craft/C = hauled_hull()
 	if (C)
 		options["Launch the [C.name] again"] = "relaunch"
 		options["Survey her condition"] = "survey"
+		if (targets)
+			targets["relaunch"] = C
+			targets["survey"] = C
 		breakup_options(options, breakup_hulls())
 		return TRUE
 	if (!design)
 		C = hull_off_ways()
 		if (C)
 			options["Haul the [C.name] out"] = "haul"
+			if (targets)
+				targets["haul"] = C
 	return FALSE
 
 #undef SLIPWAY_HAUL_TILES
