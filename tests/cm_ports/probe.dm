@@ -432,6 +432,11 @@ var/floor_probe_waits = 0
 	var/obj/item/weapon/gun_sling/SL = new(scout.loc)
 	probe_check(G.fit_sling(null, SL) && G.has_sling, "a sling fits a long gun")
 	scout.put_in_hands(G)
+	G.update_weapon_light()
+	probe_check(G.weapon_light_shining() && G.light && G.light_range == WL.beam_range, "the held rifle emits light before field stripping")
+	new /obj/structure/repair/gun(get_step(scout, SOUTH))
+	probe_check(G.remove_configuration(WL, scout) && !G.weapon_light() && WL.loc == scout.loc, "field stripping detaches the switched-on weapon light at a bench")
+	probe_check(G.loc == scout && !G.light && !G.light_range, "field stripping extinguishes the rifle while it is still held")
 	probe_check(!G.sling_catches(scout), "a standing soldier drops a slung gun normally")
 	scout.weakened = 5
 	probe_check(G.sling_catches(scout), "a knocked-down soldier keeps a slung gun")

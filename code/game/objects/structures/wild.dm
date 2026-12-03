@@ -1539,6 +1539,8 @@ var/list/seed_list_jungle
 	name = "bamboo"
 	icon = 'icons/obj/flora/bamboo.dmi'
 	icon_state = "bamboowall1"
+	// The clump stands on the middle of its 64px sprite (tests/sprites/create_bamboo.py).
+	pixel_x = -16
 	deadicon = "none"
 	deadicon_state = "none"
 	opacity = FALSE
