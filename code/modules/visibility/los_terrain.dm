@@ -128,8 +128,8 @@ var/global/los_eye_offsets_paused = FALSE
 	eye_quadrant_x = qx
 	eye_quadrant_y = qy
 	if (los_eye_offsets_allowed())
-		eye_qx = los_eye_quantized(body.step_x)
-		eye_qy = los_eye_quantized(body.step_y)
+		eye_qx = los_eye_quantized(eye_step_x)
+		eye_qy = los_eye_quantized(eye_step_y)
 	else if (where != eye_loc)
 		// Busy: a new tile starts at its centre; a step inside the same tile
 		// keeps the current eye until the server has room again.
