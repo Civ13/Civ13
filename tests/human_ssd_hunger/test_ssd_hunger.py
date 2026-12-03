@@ -44,7 +44,7 @@ class SleepHungerChecks(unittest.TestCase):
         self.assertEqual(old(False, 'bed', 1, 1), 2)
 
     def test_sleep_burns_no_calories(self):
-        # Asleep, thirst keeps the slow rate, the stomach empties a quarter as fast
+        # Asleep, thirst keeps the slow rate, the stomach empties more slowly
         # and no calories are burned (code/modules/diet/calories.dm).
         fragment = production()
         asleep = fragment[fragment.index(ASLEEP):]
