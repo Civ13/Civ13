@@ -793,6 +793,39 @@ class CharacterReturnTests(unittest.TestCase):
                 self.assertIs(f.body.loc, origin)
                 self.assertIs(f.body.inventory, items)
 
+    def test_registered_bicycle_rider_reclaims_only_a_valid_seat(self):
+        for case in ('valid', 'moved', 'occupant', 'unbuckled', 'unsafe_floor', 'airship'):
+            with self.subTest(case=case):
+                f = ReturnFixture()
+                bike = NS(kind='/obj/structure/vehicle/bicycle', loc=f.home,
+                          driver=f.body, buckled_mob=f.body, ontop=[f.body],
+                          gc_destroyed=False, gcDestroyed=False, health=100, density=True)
+                f.home.append(bike)
+                f.body.inducedSSD = False
+                f.body.driver = True
+                f.body.driver_vehicle = f.body.buckled = bike
+                if case == 'moved':
+                    bike.loc = f.bed_turf
+                elif case == 'occupant':
+                    bike.buckled_mob = object()
+                elif case == 'unbuckled':
+                    f.body.buckled = None
+                elif case == 'unsafe_floor':
+                    f.home.kind = '/turf/floor/lava'
+                elif case == 'airship':
+                    bike.kind += '/airship'
+
+                self.assertEqual(f.store.reclaim_saved_player(f.lobby), case == 'valid')
+                self.assertIs(f.client.mob, f.body if case == 'valid' else f.lobby)
+                self.assertIs(f.body.loc, f.home)
+                self.assertIs(bike.driver, f.body)
+                self.assertFalse(f.claims)
+                if case == 'valid':
+                    self.assertIs(f.body.buckled, bike)
+                    self.assertNotIn('account', f.registered)
+                else:
+                    self.assertIs(f.registered['account'][1], f.body)
+
     def test_bed_sleep_keeps_items_location_and_unique_scalar_assignment(self):
         f = ReturnFixture()
         f.body.loc = f.bed_turf
