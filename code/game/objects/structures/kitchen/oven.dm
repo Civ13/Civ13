@@ -382,10 +382,15 @@
 
 /obj/structure/oven/fireplace/examine(mob/user)
 	..()
+	var/minutes = burn_minutes_estimate()
 	if (fuel > 0 && fuel_per_cycle > 0)
-		to_chat(user, "It has fuel to burn for about <b>[round(fuel / fuel_per_cycle)] minutes</b>.")
+		to_chat(user, "It has fuel to burn for about <b>[minutes] minutes</b>.")
 	else
 		to_chat(user, "It has no fuel left.")
+
+/// Returns the rounded fuel estimate shown when a player examines the fire.
+/obj/structure/oven/fireplace/proc/burn_minutes_estimate()
+	return fuel_per_cycle > 0 ? round(max(0, fuel) / fuel_per_cycle) : 0
 
 /obj/structure/oven/fireplace/pit
 	name = "fire pit"

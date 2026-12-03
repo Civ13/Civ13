@@ -216,6 +216,15 @@
 		B.icon_state = state["icon_state"]
 	return TRUE
 
+// An empty constructor-owned bin is rebuilt when its wagon is constructed
+// at the destination. The bin is never a freight manifest entity.
+/// Returns the canonical internal container of a legacy storage wagon.
+/proc/train_transfer_wagon_storage(obj/structure/trains/storage/W)
+	if(!istype(W) || length(W.contents) != 1)
+		return null
+	var/obj/item/weapon/storage/internal/bin = W.storage
+	return bin?.type == /obj/item/weapon/storage/internal && bin.loc == W ? bin : null
+
 // API result: error, or manifest plus live cars/loads for a caller-owned freeze.
 // riders: a list to collect the people aboard into, as list(mob, segment,
 // slot), instead of encoding them; a train driven over a map edge
@@ -231,7 +240,11 @@
 	var/obj/structure/trains/car = head
 	while(car)
 		if((car in cars) || cars.len >= TRAIN_TRANSFER_SEGMENTS) return list("error" = "The consist is cyclic or too long.")
-		if(!train_transfer_path("[car.type]") || !isturf(car.loc) || length(car.contents)) return list("error" = "This car or its contained load cannot travel yet.")
+		if(!train_transfer_path("[car.type]") || !isturf(car.loc)) return list("error" = "This car or its contained load cannot travel yet.")
+		if(length(car.contents) || istype(car, /obj/structure/trains/storage))
+			var/obj/item/weapon/storage/internal/bin = train_transfer_wagon_storage(car)
+			if(!bin || length(bin.contents))
+				return list("error" = "This car or its contained load cannot travel yet.")
 		if(car.health <= 0) return list("error" = "Repair the train before travelling.")
 		if(car.reversed) return list("error" = "Every car must face the front of the train to travel between regions.")
 		if(car.derailed) return list("error" = "Put the whole train back on the rails first.")

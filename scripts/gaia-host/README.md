@@ -83,6 +83,23 @@ watcher thaws it, then logs in normally. Things to know before running `watch`:
 
 ## The doorman (`serve`)
 
+### In-game Regions wake grants
+
+The OOC **Regions** menu offers **Wake** for sleeping regions on the same host. The host's BYOND account is identified by the instance's existing `config/host.txt` file. Keep that file under host-operator control and put the host's BYOND key on one line. The game reads it when the menu is opened and again before sending a wake. The declared host has access independently of the delegation settings.
+
+Delegation is off by default. To delegate from a particular game instance, create `config/regions-admin-wake.txt` in that instance's runtime directory. Keep the file under host-operator control, with read access for the game process. Start with `enabled` on its own line, followed by one `allow` line for each approved admin's canonical BYOND ckey.
+
+```text
+enabled
+allow exampleadmin
+```
+
+A delegated account must also have the existing Server admin right. A malformed delegation file disables delegated access. The game reads the file on each menu open and again before sending a wake. Remove an `allow` line to revoke that account, or remove the file to disable delegation for that instance. Replace either file atomically when editing it. No game restart is needed. If the host provisions a file from a region overlay, update the overlay and the runtime copy together. Only grant access on instances from which those admins should be able to wake local sleeping regions. Use **Refresh** in the menu to see when a waking region is online.
+
+The action uses the host's existing wake-only request. It wakes a frozen region or resumes a region put to sleep on disk. It leaves stopped servers and the launcher, automatic and travel wake paths on their existing controls.
+
+### Status and wake requests
+
 `serve` adds a small always-on status service so the Civ13 launcher can list a
 frozen server without waking it. It listens on TCP `doorman_port` (1713) on
 `doorman_bind` (`0.0.0.0`); forward that port on the router like the game

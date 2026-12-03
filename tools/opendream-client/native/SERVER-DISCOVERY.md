@@ -82,6 +82,12 @@ traffic, so the player's own address still reaches the world for bans and logs.
 
 ## Shared request spacing and responsive waiting
 
+On the Windows Play tab, **Check Gateway** asks the same read-only host status service
+for the configured Gateway's reported state. It is available during a pending direct
+Join recheck and leaves that wait intact. One request can run at a time. The launcher
+accepts another click after two seconds, or five seconds after an unavailable reply.
+There is no automatic retry. This status does not verify the game endpoint or wake it.
+
 Real network probes use `TopicPacer.Shared` at the fixed per-account directory
 `%LOCALAPPDATA%/Civ13/status-requests`, independent of installation root or
 `--root`. It is a cooperative limiter for this launcher's Windows account, not

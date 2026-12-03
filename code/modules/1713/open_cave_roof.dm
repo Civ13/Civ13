@@ -13,6 +13,14 @@
 
 /turf/var/tmp/open_cave_roof_busy = FALSE
 
+/turf/proc/open_cave_roof_mined_floor()
+	return istype(src, /turf/floor) && !density && !istype(src, /turf/floor/dirt/underground) && !istype(src, /turf/floor/mining)
+
+// On the surface, cave membership is the remaining cover after mining.
+// Underground ceilings and shafts are determined by the actual upper level.
+/turf/proc/open_cave_roof_surface_cover()
+	return open_cave_roof_mined_floor() && istype(get_area(src), /area/caribbean/void/caves) && !underground_depth_of(z)
+
 // The outdoor area an orthogonal neighbour offers, or null.
 /// Returns a neighbouring outdoor area that could light this cave floor if opened, or null.
 /turf/proc/open_cave_roof_sky_area()
@@ -30,7 +38,7 @@
 // air (or nothing) above it qualifies.
 /// Returns the reason the rock overhead cannot be broken away at this turf, or null when it can.
 /turf/proc/open_cave_roof_refusal(mob/user)
-	if (!istype(src, /turf/floor) || density || istype(src, /turf/floor/dirt/underground) || istype(src, /turf/floor/mining))
+	if (!open_cave_roof_mined_floor())
 		return "Mine the rock out first."
 	if (!istype(get_area(src), /area/caribbean/void/caves))
 		return "There is no rock overhead here."
@@ -58,7 +66,7 @@
 /turf/proc/open_cave_roof_attempt(mob/living/human/user, obj/item/weapon/material/pickaxe/P)
 	if (!istype(user) || !istype(P) || !istype(get_area(src), /area/caribbean/void/caves))
 		return FALSE
-	if (!istype(src, /turf/floor) || density || istype(src, /turf/floor/dirt/underground) || istype(src, /turf/floor/mining))
+	if (!open_cave_roof_mined_floor())
 		return FALSE
 	var/refusal = open_cave_roof_refusal(user)
 	if (refusal)
@@ -91,6 +99,17 @@
 	if (!istype(sky))
 		return FALSE
 	ChangeArea(src, sky)
-	return get_area(src) == sky
+	if (get_area(src) != sky)
+		return FALSE
+	var/up = multiz_level_above(z)
+	var/turf/sky/building/above = up ? locate(x, y, up) : null
+	// Refresh a published view before returning. Unseen cells derive their
+	// appearance when the usual open-air scan first reaches them.
+	if (istype(above) && above.open_air_view)
+		try
+			above.open_air_view_refresh(wake = FALSE)
+		catch (var/exception/cell_error)
+			open_air_view_error(cell_error, above)
+	return TRUE
 
 #undef OPEN_CAVE_ROOF_TIME

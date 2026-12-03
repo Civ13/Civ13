@@ -39,8 +39,8 @@
 /obj/structure/fish_pen
 	name = "fish pen"
 	desc = "A ring of wooden stakes for keeping fish. Push it into fresh water, stock it with raw fish you have caught and feed it grain, seeds or meat scraps; the fish breed. Catch them back out with a fishing pole or net."
-	icon = 'icons/mob/fish.dmi'
-	icon_state = "crabcage0"
+	icon = 'icons/obj/fish_pen.dmi'
+	icon_state = "fish_pen"
 	anchored = FALSE
 	density = FALSE
 	not_movable = FALSE
@@ -112,12 +112,15 @@
 	return TRUE
 
 /obj/structure/fish_pen/update_icon()
-	if (stock >= 4)
-		icon_state = "fish2"
+	icon = initial(icon)
+	if (!in_water())
+		icon_state = "fish_pen"
+	else if (stock >= 4)
+		icon_state = "fish_pen_many"
 	else if (stock > 0)
-		icon_state = "fish1"
+		icon_state = "fish_pen_few"
 	else
-		icon_state = in_water() ? "crabcage1" : "crabcage0"
+		icon_state = "fish_pen_water"
 
 /obj/structure/fish_pen/examine(mob/user)
 	..()

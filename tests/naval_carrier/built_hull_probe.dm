@@ -336,12 +336,16 @@ var/naval_runtime_error = FALSE
 	C.set_speed(VESSEL_SPEED_FULL)
 	y_was = tiller.y
 	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == 50 && hull_leg(C) && tiller.y == y_was + 6 && engine.y == y_was + 6 && bunker.y == y_was + 6, "full ahead is six tiles in the half minute, engine and tank and all ([tiller.y])")
-	naval_check(bunker.reagents.get_reagent_amount("diesel") == 3, "those six tiles burn 27 units from her tank at full ahead ([bunker.reagents.get_reagent_amount("diesel")])")
+	// The ship endurance rebalance charges 4.5 units per full-ahead leg
+	// for this 1000 cc hot bulb, and one third as much at slow ahead.
+	naval_check(bunker.reagents.get_reagent_amount("diesel") == 25.5, "those six tiles burn 4.5 units from her tank at full ahead ([bunker.reagents.get_reagent_amount("diesel")])")
 	C.set_speed(VESSEL_SPEED_SLOW)
-	bunker.reagents.add_reagent("diesel", 9)
 	C.burn_drives()
-	naval_check(bunker.reagents.get_reagent_amount("diesel") == 3, "slow ahead burns a third of that ([bunker.reagents.get_reagent_amount("diesel")])")
+	naval_check(bunker.reagents.get_reagent_amount("diesel") == 24, "slow ahead burns 1.5 units, one third of the full-ahead charge ([bunker.reagents.get_reagent_amount("diesel")])")
+	// Keep some fuel aboard, but less than the next full-ahead charge.
+	bunker.reagents.remove_reagent("diesel", 21)
 	C.set_speed(VESSEL_SPEED_FULL)
+	naval_check(engine.on && C.speed == VESSEL_SPEED_FULL && bunker.reagents.get_reagent_amount("diesel") == 3, "the engine is running with three units left before the full-ahead charge")
 	C.burn_drives()
 	naval_check(!engine.on && bunker.reagents.get_reagent_amount("diesel") == 3, "a tank that cannot pay for a hop stalls the engine")
 	naval_check(hull_leg(C) && C.speed == VESSEL_SPEED_SLOW && tiller.y == y_was + 8, "and she loses way to slow ahead ([tiller.y])")
@@ -611,7 +615,8 @@ var/naval_runtime_error = FALSE
 	tiller.decommission()
 	naval_check(!corner.afloat, "struck, her planks are plain planks")
 	naval_check(!tiller.craft && !crafts.len && hull_planks(get_turf(tiller)) == 1, "struck, she is planks again and the planks stay")
-	naval_check(isnull(tiller.commission("Wren", NORTH)) && crafts.len == 1, "and can be commissioned again")
+	var/recommission_problem = tiller.commission("Wren", NORTH)
+	naval_check(isnull(recommission_problem) && crafts.len == 1, "and can be commissioned again at [tiller.x],[tiller.y] ([recommission_problem])")
 	qdel(tiller)
 	naval_check(!crafts.len, "a hull whose tiller is gone is no craft")
 

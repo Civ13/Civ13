@@ -24,6 +24,17 @@ export type VendingData = {
 };
 export type CrewLogData = { crew?: { name?: string; job?: string }[] };
 export type ShipStocksData = { stocks?: { label?: string; amount?: number; unit?: string }[] };
+export type AlmanacCrop = {
+  id?: string; name?: string; seasons?: string[]; outdoors?: 'suitable' | 'unsuitable' | 'unrestricted' | 'unknown';
+  year_round?: Flag; hardy?: Flag; tree?: Flag; indoors?: Flag;
+  harvest?: { kind?: 'food' | 'ingredient' | 'material' | 'no_nutrition' | 'unknown'; product?: string;
+    serving?: string; points?: number; groups?: string[]; uses?: string[] };
+};
+export type FarmersAlmanacData = {
+  region?: string | null; climate?: string | null; season_id?: string | null; seasons?: { id?: string; label?: string }[];
+  temperature?: number; sky?: string; outlook?: string | null; crops?: AlmanacCrop[];
+  weather?: { label?: string; temperature?: number; wet?: string; storm?: string }[];
+};
 export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number }[] };
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.

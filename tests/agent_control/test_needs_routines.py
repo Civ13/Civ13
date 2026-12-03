@@ -10,7 +10,7 @@ import tempfile
 import threading
 import types
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -492,6 +492,8 @@ class MilestoneReplay(FakeGame):
     agent = "fixture"
     token = "fixture"
     timeout = 1
+    host = "loopback-fixture"
+    port = 1714
 
     def __init__(self):
         rock = {"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/rock", "dx": 1, "dy": 0}
@@ -499,6 +501,7 @@ class MilestoneReplay(FakeGame):
                           left_hand={"ref": "[0xbread]", "name": "bread"}),
                        nearby=[rock], terrain=[dict(RIVER, dx=1)])
         camp["surroundings"] = {"north": {"blocked": False}}
+        camp["memory_identity"] = {"character": "a" * 32, "region": "gaia"}
         super().__init__(camp)
         self.receipts = []
         self.guard = 0
@@ -581,6 +584,10 @@ class MilestoneReplay(FakeGame):
             body[hand] = {"ref": "[0xflint]", "name": "flint"}
             self.flint_ready = True
             self.turned.append("find flint")
+        elif action == "click" and target == "[0xtree]":
+            assert "axe" in body[hand]["name"] and body["intent"] == "harm"
+            self.pack["wood logs"] = {"name": "wood logs", "amount": 1}
+            self.turned.append("stock wood")
         elif action == "move":
             assert step["dir"] == "north"
             body["y"] += 1
@@ -591,16 +598,16 @@ class MilestoneReplay(FakeGame):
 
 
 class BalancedPlayTests(unittest.TestCase):
-    def replay(self, world, model, memory, steps=16, director_every=4):
+    def replay(self, world, model, memory, steps=16, director_every=4, expected=0):
         output = io.StringIO()
         with mock.patch.object(autopilot.AgentClient, "from_env", return_value=world), \
                 mock.patch.object(autopilot, "load_player_help_config", return_value={}), \
                 mock.patch.object(autopilot, "load_tips", return_value=[]), \
-                mock.patch.object(autopilot, "ask_ollama", side_effect=model) as inference, redirect_stdout(output):
+                mock.patch.object(autopilot, "ask_ollama", side_effect=model) as inference, redirect_stdout(output), redirect_stderr(output):
             code = autopilot.main(["--character", "[0xme]", "--balanced-play", "--model", "fixture", "--num-ctx", "2048",
                                    "--no-voice", "--no-follow", "--catalog", "none", "--memory", memory, "--interval", "0",
                                    "--stall-limit", "0", "--steps", str(steps), "--director-every", str(director_every)])
-        self.assertEqual(code, 0, output.getvalue())
+        self.assertEqual(code, expected, output.getvalue())
         return output.getvalue(), inference.call_args_list
 
     def test_emergency_maintenance_and_stalled_goal_recovery_through_cli(self):
@@ -609,7 +616,7 @@ class BalancedPlayTests(unittest.TestCase):
         answer = '{"plan":[],"milestone":"campfire","priorities":{"hunger":0}}'
         with tempfile.TemporaryDirectory() as memory:
             output, calls = self.replay(world, lambda *_, **__: answer, memory)
-            saved = json.loads((Path(memory) / "Ada.json").read_text())["progression"]
+            saved = json.loads(next(Path(memory).glob("character-*.json")).read_text())["progression"]
         self.assertEqual(world.turned, ["craft campfire", "eat", "drink", "craft campfire", "relieve", "craft campfire",
                                         "find flint", "craft campfire"], output)
         self.assertIn("milestone campfire stalled after 3 attempts", output)
@@ -630,13 +637,126 @@ class BalancedPlayTests(unittest.TestCase):
             self.assertIn("milestone review needs an empty plan", output)
             self.assertEqual(len(calls), 1)
             self.assertEqual(world.turned, ["find flint"])
-            saved = json.loads((Path(memory) / "Ada.json").read_text())["progression"]
+            saved = json.loads(next(Path(memory).glob("character-*.json")).read_text())["progression"]
             self.assertEqual(saved["goal"], "flint")
             output, calls = self.replay(world, lambda *_, **__: '{"plan":[],"milestone":[]}', memory, steps=2)
             self.assertIn("rejected milestone outside the available choices", output)
             self.assertIn("milestone flint reached", output)
             self.assertIn("MILESTONE: none | options: campfire", calls[0].args[2][-1]["content"])
         self.assertNotIn("say", [a["do"] for actions in world.queued for a in actions])
+
+    def test_home_observations_reload_and_stay_with_the_character_and_land(self):
+        world = MilestoneReplay()
+        world.flint_ready = True
+        world.ate.set()
+        world.observation["here"] = {"turf": "grass"}
+        world.observation["messages"] = [{"text": 'Someone says, "before control"'}]
+        with tempfile.TemporaryDirectory() as memory:
+            self.replay(world, lambda *_, **__: '{"plan":[],"milestone":"campfire"}', memory, steps=1)
+            path, = Path(memory).glob("character-*.json")
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved["home"]["why"], "campfire")
+            self.assertNotIn("before control", path.read_text())
+            fire = world.observation["nearby"][-1]
+            fire.update(lit=1, burn_minutes_estimate=2)
+            world.observation["self"]["right_hand"] = {"ref": "[0xaxe]", "name": "flint axe"}
+            _, calls = self.replay(world, lambda *_, **__: '{"plan":[]}', memory, steps=1)
+            self.assertIn("Estimated burn time", calls[0].args[2][-1]["content"])
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved["belongings"]["right_hand"], "flint axe")
+            self.assertTrue(any(row.get("estimate_until") for row in saved["sites"].values()))
+            self.assertNotIn("[0xfire]", path.read_text())
+            world.observation["self"].update(left_hand={"name": "flint"}, right_hand={"name": "flint axe"})
+            world.observation["nearby"].append({"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree",
+                                                "branches": 3, "dx": 0, "dy": 1})
+            _, calls = self.replay(world, lambda *_, **__: '{"plan":[]}', memory, steps=2)
+            self.assertIn("Home marker", calls[0].args[2][-1]["content"])
+            self.assertEqual(world.turned.count("stock wood"), 1)
+
+            world.observation["nearby"].remove(fire)
+            world.observation["self"]["right_hand"] = {"name": "flint knife"}
+            _, calls = self.replay(world, lambda *_, **__: '{"plan":[]}', memory, steps=1)
+            self.assertIn("Last-seen campfire is stale", calls[0].args[2][-1]["content"])
+            self.assertEqual(json.loads(path.read_text())["belongings"]["right_hand"], "flint knife")
+            world.observation["self"]["z"] = 2
+            _, calls = self.replay(world, lambda *_, **__: '{"plan":[]}', memory, steps=1)
+            self.assertNotIn("Last-seen campfire", calls[0].args[2][-1]["content"])
+            self.assertEqual({row["position"][2] for row in json.loads(path.read_text())["sites"].values()}, {1, 2})
+            world.observation["self"]["z"] = 1
+
+            for host, character, region in (("other-fixture", "a", "gaia"), (world.host, "b", "gaia"),
+                                            (world.host, "a", "steppe")):
+                other = MilestoneReplay()
+                other.host = host
+                other.observation["memory_identity"] = {"character": character * 32, "region": region}
+                _, calls = self.replay(other, lambda *_, **__: '{"plan":[]}', memory, steps=1)
+                self.assertNotIn("Home marker", calls[0].args[2][-1]["content"])
+                self.assertNotIn("Last-seen campfire", calls[0].args[2][-1]["content"])
+            self.assertEqual(len(list(Path(memory).glob("character-*.json"))), 4)
+
+    def test_unverified_account_memory_is_left_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            endpoint = ("fixture", 1714, None)
+            old = autopilot.CharacterMemory.load_scoped("Ada", directory, (*endpoint, "a" * 32, "gaia"))
+            old.remember("old account-scoped note")
+            old.save()
+            old_contents = old.path.read_bytes()
+
+            current = autopilot.CharacterMemory.load_scoped("Ada", directory, (*endpoint, "b" * 32, "gaia"))
+            self.assertNotEqual(current.path, old.path)
+            self.assertEqual(current.data["facts"], [])
+            current.remember("this life's note")
+            current.save()
+            self.assertEqual(old.path.read_bytes(), old_contents)
+
+    def test_memory_scope_change_during_wait_aborts_before_using_the_new_body(self):
+        for interrupted_by in ("wake", "model"):
+            with self.subTest(wait=interrupted_by), tempfile.TemporaryDirectory() as memory:
+                world = MilestoneReplay()
+
+                def change_identity(*_args, **_kwargs):
+                    world.observation["memory_identity"] = {"character": "b" * 32, "region": "gaia"}
+                    world.observation["self"].update(stat=0, right_hand={"name": "different body's axe"})
+                    return '{"plan":[], "milestone":"campfire"}'
+
+                if interrupted_by == "wake":
+                    world.observation["self"]["stat"] = 1
+                    with mock.patch.object(autopilot.time, "sleep", side_effect=change_identity):
+                        output, calls = self.replay(world, change_identity, memory, steps=1,
+                                                    expected=autopilot.CONTRACT_EXIT)
+                    self.assertFalse(calls)
+                else:
+                    output, calls = self.replay(world, change_identity, memory, steps=1,
+                                                expected=autopilot.CONTRACT_EXIT)
+                    self.assertEqual(len(calls), 1)
+                self.assertIn("character memory identity changed", output)
+                self.assertFalse(world.queued)
+                saved, = Path(memory).glob("character-*.json")
+                self.assertNotIn("different body's axe", saved.read_text())
+
+    def test_firewood_uses_current_estimate_after_survival_and_yields_to_progress(self):
+        tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 3, "dx": 0, "dy": 1}
+        rock = {"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/rock", "dx": -1, "dy": 0}
+        fire = dict(FIRE, dx=0, lit=1, burn_minutes_estimate=2)
+        body = me(z=1, right_hand={"name": "flint axe"}, left_hand={"name": "bread"}, nutrition=25)
+        box = {"region": "gaia", "home": {"x": body["x"], "y": body["y"], "z": 1}}
+        scheduler = routines.Routines(balanced=True)
+        scheduler.progress_streak = 2
+        sit, _ = situation(observe(body, nearby=[tree, rock, fire]), box=box)
+        scheduler.observe_turn(sit)
+        self.assertEqual(scheduler.schedule(sit, reviewed=True)[0].name, "eat")
+        fed = body | {"nutrition": 390}
+        sit, _ = situation(observe(fed, nearby=[tree, rock, fire]), box=box)
+        scheduler.observe_turn(sit)
+        choice = scheduler.schedule(sit, reviewed=True)[0]
+        self.assertEqual(choice.name, "stock home firewood")
+        scheduler.record_balanced(choice, "click ok")
+        scheduler.observe_turn(sit)
+        self.assertIn("milestone flint", scheduler.schedule(sit, reviewed=True)[0].name)
+        for absent in ([tree, rock], [tree, rock, dict(fire, lit=0)], [tree, rock, dict(fire, burn_minutes_estimate=None)],
+                       [tree, rock, dict(fire, burn_minutes_estimate=12)]):
+            sit, _ = situation(observe(fed, nearby=absent), box=box)
+            self.assertIsNone(routines.plan_home_firewood(sit))
 
     def test_critical_hunger_interrupts_an_inflight_review(self):
         world = MilestoneReplay()
@@ -695,7 +815,10 @@ class PrerequisiteTests(unittest.TestCase):
                 self.assertFalse(error)
                 self.assertEqual(actions[-1]["do"], "craft")
         build = [{"do": "build", "recipe": "log wall", "dir": "north"}]
-        self.assertIn("Crafting 110", autopilot.expand_plan(build, me(log_wall_skill={"ok": 0, "have": 98, "need": 110}))[1])
+        for minimum in (110, 125):
+            actions, error = autopilot.expand_plan(build, me(log_wall_skill={"ok": 0, "have": 98, "need": minimum}))
+            self.assertEqual(actions, [])
+            self.assertIn(f"Crafting {minimum}", error)
         self.assertFalse(autopilot.expand_plan(build, me(log_wall_skill={"ok": 1}))[1])
 
     def test_stone_arms_gate_leaves_raw_flint_and_loose_timber_feasible(self):

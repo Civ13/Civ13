@@ -43,6 +43,14 @@ var/global/list/ground_crossing_vehicles = null
 	if (driver)
 		to_chat(driver, text)
 
+/// Returns the linked land beyond this border tile in the given direction.
+/obj/structure/vehicleparts/axis/proc/ground_edge_destination(turf/T, m_dir)
+	var/side = air_edge_side(m_dir)
+	if (!T || !side || get_step(T, m_dir) || !map || T.z != map.edge_crossing_z || !region_edge_links())
+		return null
+	var/id = region_edge_destination(side, region_edge_along(side, T))
+	return id && shard_group && id != shard_group.region ? id : null
+
 // Called by do_vehicle_check() (axis.dm) when frame F meets the map edge
 // driving m_dir. TRUE when the vehicle sets off over it.
 /// Checks whether the vehicle, moving in m_dir from frame F, is driving onto a linked region edge and starts the crossing. Returns FALSE if not.
@@ -50,12 +58,10 @@ var/global/list/ground_crossing_vehicles = null
 	if (!ground_crossing_kind() || reverse || !driver || ground_edge_asking || world.time < ground_edge_refused_at + GROUND_CROSSING_RETRY)
 		return FALSE
 	var/turf/T = get_turf(F)
+	var/id = ground_edge_destination(T, m_dir)
+	if (!id)
+		return FALSE
 	var/side = air_edge_side(m_dir)
-	if (!T || !side || get_step(T, m_dir) || !map || T.z != map.edge_crossing_z || !region_edge_links())
-		return FALSE
-	var/id = region_edge_destination(side, region_edge_along(side, T))
-	if (!id || !shard_group || id == shard_group.region)
-		return FALSE
 	var/reason = ground_crossing_refusal(driver)
 	if (reason)
 		ground_edge_refused_at = world.time
@@ -88,159 +94,85 @@ var/global/list/ground_crossing_vehicles = null
 		ground_edge_refused_at = world.time
 		ground_crossing_tell(SPAN_WARNING("You cannot drive on: [result]"))
 
-// Takes the vehicle over edge into region id. Null when it left, else why not. Sleeps.
-/// Prepares a crossing to region id over edge for H. Returns a refusal text on failure.
+/// Holds the vehicle and crew in place while their departure is recorded.
 /obj/structure/vehicleparts/axis/proc/ground_cross(id, list/edge, mob/living/human/H)
+	var/reason = ground_crossing_refusal(H)
+	if (reason)
+		return reason
 	var/list/peer = shard_group.peers[id]
 	if (!peer)
 		return "that land is not known here."
 	if (shard_group.peer_transfers_held(id))
 		return "that land is closed to arrivals for now. Ask an admin."
+	add_transporting(FALSE)
 	var/list/aboard = list(H)
-	var/list/decks = list()
-	for (var/mob/living/human/M in transporting)
+	for (var/mob/living/M in transporting)
+		if (!ishuman(M))
+			return "it cannot go on with [M] aboard."
 		aboard |= M
+	for (var/mob/living/human/M in aboard)
+		if (M.travel_held())
+			return "[M.real_name] is already setting out."
+	var/list/decks = list()
 	for (var/obj/O in components)
 		var/turf/T = get_turf(O)
-		if (T && !(T in decks))
-			decks += T
-	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks)
-	. = ground_cross_on(id, edge, H)
+		if (T)
+			decks |= T
+	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks, preserve_pull = TRUE)
+	try
+		. = ground_cross_on(id, edge, H, aboard)
+	catch(var/exception/e)
+		log_game("Ground crossing: [name]'s trip to [id] stopped: [e.name] ([e.file]:[e.line]).")
+		. = "the crossing could not be completed."
 	travel_hold_end(held)
 
-/// Carries out the crossing to region id for H, waking the other region if needed. Returns a refusal text on failure.
-/obj/structure/vehicleparts/axis/proc/ground_cross_on(id, list/edge, mob/living/human/H)
+/// Wakes the destination and sends the driver and everyone aboard in one escrow.
+/obj/structure/vehicleparts/axis/proc/ground_cross_on(id, list/edge, mob/living/human/H, list/crew)
 	var/list/peer = shard_group.peers[id]
 	if (peer["state"] != "UP")
 		var/woke = shard_group.wake_peer(id, H)
 		if (woke)
 			return woke
-		if (QDELETED(src))
-			return "the crossing was called off."
-	var/reason = transfer_bridge.travel_build_problem(id) || ground_crossing_refusal(H)
+	if (QDELETED(src))
+		return "the crossing was called off."
+	var/reason = ground_crossing_refusal(H)
 	if (reason)
 		return reason
-	var/list/crew = list()
-	for (var/mob/living/M in transporting)
-		if (!ishuman(M))
-			return "it cannot go on with [M] aboard."
-		crew |= M
-	crew |= H
 	for (var/mob/living/human/M in crew)
-		var/problem = null
+		if (QDELETED(M) || !isturf(M.loc) || !M.travel_held())
+			return "the crew changed before departure."
 		if (M.client ? IsGuestKey(M.client.key) : !agent_travel_account(M))
-			problem = "only players with a BYOND account can go on"
-		else if (M.stat != CONSCIOUS || M.restrained())
-			problem = "[M.real_name] cannot travel like this"
-		else
-			var/list/items = M.region_travel_items()
-			if (istext(items))
-				problem = "[M.real_name]: [items]"
-		if (problem)
-			return "[problem]."
-	// The driver carries it and so arrives first.
-	crew -= H
-	crew.Insert(1, H)
-	var/trip = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
-	var/turf/pivot = get_turf(src)
-	var/gear = currentspeed
-	var/obj/structure/region_gate/ground_crossing/gate = new(pivot)
+			return "only players with a BYOND account can go on."
+		if (M.stat != CONSCIOUS || M.restrained())
+			return "[M.real_name] cannot travel like this."
+	// Keep the helper off the map and the driver first in the manifest.
+	var/obj/structure/region_gate/ground_crossing/gate = new(null)
 	gate.destination = id
-	moving = FALSE
-	currentspeed = 0
-	stopmovementloop()
+	gate.vehicle_axis = src
+	gate.driver = H
+	gate.crossing_edge = edge
+	gate.trip = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
+	gate.crew_tiles = list()
 	for (var/mob/living/human/M in crew)
-		M.stop_pulling()
-		if (M.buckled)
-			M.buckled.unbuckle_mob()
 		if (M.client)
 			M.record_persistence_owner()
 		else
 			M.persistence_owner_ckey = agent_travel_account(M)
-		M.forceMove(gate)
-	if (wheel && wheel.loc == H)
-		H.remove_from_mob(wheel)
-		if (wheel.drivingchair)
-			wheel.forceMove(wheel.drivingchair)
-	driver = null
-	if (engine)
-		engine.on = FALSE
-	transporting -= crew
-	var/list/packed = ground_crossing_pack()
-	if (istext(packed))
-		for (var/mob/living/human/M in crew)
-			M.forceMove(pivot)
-		ground_crossing_seat(src, H, crew)
+		gate.crew_tiles[M] = M.loc
+	var/list/party
+	try
+		party = gate.depart_party(crew)
+	catch(var/exception/e)
 		qdel(gate)
-		return packed
-	var/list/record = packed["record"]
-	var/datum/extraction_vehicle_transfer/transfer = packed["transfer"]
-	var/list/vehicle = list("v" = 1, "record" = record, "name" = copytext(name, 1, 81), "dir" = dir, "gear" = gear, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = edge)
-	log_game("Ground crossing: [key_name(H)] drives [name] ([crew.len] aboard) from [pivot.x],[pivot.y],[pivot.z] to [id] (trip [trip]).")
-	// It leaves the map before anyone goes, so nothing aboard can be taken twice.
-	for (var/obj/item/I in transfer.cargo)
-		qdel(I)
-	for (var/obj/O in transfer.parts - transfer.cargo)
-		for (var/obj/child in O.contents.Copy())
-			if (!istype(child, /atom/movable/lighting_overlay))
-				qdel(child)
-		if (O != src)
-			qdel(O)
-	var/carried = FALSE
-	var/list/stayed = list()
-	for (var/mob/living/human/M in crew)
-		if (QDELETED(M) || M.loc != gate)
-			continue
-		gate.pending = list("ground_trip" = trip)
-		if (M == H)
-			gate.pending["ground_driver"] = 1
-		if (!carried)
-			gate.pending["vehicle"] = vehicle
-		var/result = gate.depart(M)
-		if (result == "departed")
-			carried = TRUE
-		else
-			stayed += M
-			to_chat(M, SPAN_WARNING("You stay behind: [result]"))
-	gate.pending = null
-	if (!carried)
-		var/obj/structure/vehicleparts/axis/again = ground_crossing_build(vehicle, pivot, null)
-		for (var/mob/living/human/M in stayed)
-			M.forceMove(again ? get_turf(again) : pivot)
-		if (again)
-			ground_crossing_seat(again, (H in stayed) ? H : null, stayed)
-		qdel(gate)
-		qdel(src)
-		return "nobody could go on."
-	var/turf/ashore = region_travel_arrival_turf() || pivot
-	for (var/mob/living/human/M in stayed)
-		M.forceMove(ashore)
-		to_chat(M, SPAN_WARNING("[vehicle["name"]] went on without you."))
+		throw e
 	qdel(gate)
-	qdel(src)
-	return null
-
-// The stopped vehicle as a record: list("record", "transfer"), or text why not.
-/// Packs the vehicle and its contents into a transfer record for a region crossing.
-/obj/structure/vehicleparts/axis/proc/ground_crossing_pack()
-	var/queued = movement_processes
-	movement_processes = 0
-	var/list/flags = list()
-	for (var/obj/O in vehicle_storage_objects(components | transporting))
-		flags[O] = O.should_save
-	var/datum/extraction_vehicle_codec/codec = new
-	codec.ignore_ground = TRUE
-	var/list/record = codec.encode(src)
-	var/datum/extraction_vehicle_transfer/transfer = new
-	transfer.ignore_ground = TRUE
-	movement_processes = queued
-	if (!record || !transfer.capture(src, TRUE))
-		for (var/obj/O in flags)
-			if (!QDELETED(O))
-				O.should_save = flags[O]
-		var/why = codec.last_error ? codec.last_error : transfer.last_error
-		return "it cannot be taken that far[why ? ": [why]" : ""]. Only a vehicle that fits a garage, with nothing loose aboard, can."
-	return list("record" = record, "transfer" = transfer)
+	if (length(party["departed"]) == crew.len)
+		return null
+	var/list/stayed = party["stayed"]
+	for (var/mob/living/human/M in crew)
+		if (M != H && stayed[M])
+			to_chat(M, SPAN_WARNING("You stay aboard: [stayed[M]]"))
+	return stayed[H] || "not everyone aboard could go on."
 
 // ---------------------------------------------------------------- the gate
 
@@ -250,13 +182,86 @@ var/global/list/ground_crossing_vehicles = null
 	invisibility = 101
 	icon = null
 	should_save = FALSE
-	var/list/pending = null
+	var/tmp/obj/structure/vehicleparts/axis/vehicle_axis
+	var/tmp/mob/living/human/driver
+	var/tmp/list/crossing_edge
+	var/tmp/trip
+	var/tmp/list/crew_tiles
+	var/tmp/list/vehicle_record
+	var/tmp/datum/extraction_vehicle_transfer/capture
 
 /obj/structure/region_gate/ground_crossing/accepts_arrivals()
 	return FALSE
 
 /obj/structure/region_gate/ground_crossing/travel_extra(mob/living/human/H)
-	return pending
+	return H == driver ? list("ground_trip" = trip, "ground_driver" = 1, "vehicle" = vehicle_record) : list("ground_trip" = trip)
+
+/obj/structure/region_gate/ground_crossing/departure_fast_escrow()
+	return FALSE
+
+/obj/structure/region_gate/ground_crossing/departure_whole_party()
+	return TRUE
+
+/obj/structure/region_gate/ground_crossing/departure_in_place()
+	return TRUE
+
+/obj/structure/region_gate/ground_crossing/departure_member_near(mob/living/human/H)
+	return !QDELETED(vehicle_axis) && !QDELETED(H) && H.travel_held() && isturf(H.loc) && H.loc == crew_tiles[H]
+
+/obj/structure/region_gate/ground_crossing/departure_refused(mob/living/human/H)
+	if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
+		return "Only players with a BYOND account can go on."
+	if (H.stat != CONSCIOUS || H.restrained())
+		return "You cannot travel like this."
+	return null
+
+/obj/structure/region_gate/ground_crossing/departure_leave_behind(mob/living/human/H)
+	if (H == driver && vehicle_axis.wheel?.loc == H)
+		return list(vehicle_axis.wheel)
+	return null
+
+/obj/structure/region_gate/ground_crossing/departure_prepare_party(list/ready)
+	if (QDELETED(vehicle_axis))
+		return "The vehicle is gone."
+	var/reason = vehicle_axis.ground_crossing_refusal(driver)
+	if (reason)
+		return reason
+	capture = new
+	capture.ignore_ground = TRUE
+	capture.ground_crew = ready
+	if (!capture.capture(vehicle_axis, TRUE, TRUE))
+		return "The vehicle cannot go on: [capture.last_error || "the vehicle or crew changed"]."
+	var/datum/extraction_vehicle_codec/codec = new
+	var/list/record = codec.encode(vehicle_axis, capture)
+	if (!record)
+		return "The vehicle cannot go on: [codec.last_error]."
+	var/turf/pivot = capture.origin
+	vehicle_record = list("v" = 1, "record" = record, "name" = copytext(vehicle_axis.name, 1, 81),
+		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge)
+	return null
+
+/obj/structure/region_gate/ground_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
+	var/obj/item/vehicleparts/wheel/modular/wheel = vehicle_axis.wheel
+	if (H == driver && wheel?.loc == H)
+		H.remove_from_mob(wheel)
+		wheel.forceMove(wheel.drivingchair)
+	H.stop_pulling()
+	if (H.buckled)
+		H.buckled.unbuckle_mob()
+
+/obj/structure/region_gate/ground_crossing/departure_party_finished()
+	log_game("Ground crossing: [vehicle_axis.name] left for [destination] with [crew_tiles.len] aboard (trip [trip]).")
+	for (var/obj/item/I in capture.cargo)
+		qdel(I)
+	for (var/obj/O in capture.parts - capture.cargo)
+		for (var/obj/child in O.contents.Copy())
+			if (!istype(child, /atom/movable/lighting_overlay))
+				qdel(child)
+		if (istype(O, /obj/structure/vehicleparts/frame))
+			O:broken = TRUE
+		if (O != vehicle_axis)
+			qdel(O)
+	qdel(vehicle_axis)
 
 /obj/structure/region_gate/ground_crossing/attack_hand(mob/living/human/user)
 	return

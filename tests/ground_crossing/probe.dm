@@ -28,6 +28,7 @@ var/ground_runtime_error = FALSE
 	if (!condition)
 		ground_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+	return condition
 /world/Error(exception/e)
 	ground_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
@@ -54,11 +55,13 @@ var/ground_runtime_error = FALSE
 	var/id = car.keyed_vehicle_id
 	ground_check(car.ground_crossing_kind(), "a car crosses by road")
 	var/turf/car_at = get_turf(car)
-	var/list/packed = car.ground_crossing_pack()
-	ground_check(islist(packed) && islist(packed["record"]), "the stopped car packs ([istext(packed) ? packed : "ok"])")
-	if (!islist(packed))
+	var/datum/extraction_vehicle_codec/codec = new
+	codec.ignore_ground = TRUE
+	var/list/record = codec.encode(car)
+	ground_check(islist(record), "the stopped car packs ([codec.last_error || "ok"])")
+	if (!record)
 		return
-	var/list/V = list("v" = 1, "record" = packed["record"], "name" = car.name, "dir" = car.dir, "gear" = 0, "from" = list(car_at.x, car_at.y, car_at.z), "edge" = list("east", 0.5, "beyond"))
+	var/list/V = list("v" = 1, "record" = record, "name" = car.name, "dir" = car.dir, "gear" = 0, "from" = list(car_at.x, car_at.y, car_at.z), "edge" = list("east", 0.5, "beyond"))
 	var/list/wire = json_decode(json_encode(V))
 	ground_check(ground_crossing_vehicle_ok(wire), "the record survives the wire")
 	var/list/bad = json_decode(json_encode(V))
@@ -68,7 +71,10 @@ var/ground_runtime_error = FALSE
 	ground_check(ground_crossing_payload_ok(list("ground_trip" = "t-1", "ground_driver" = 1, "vehicle" = wire)), "the driver's payload is good")
 	ground_check(ground_crossing_payload_ok(list("ground_trip" = "t-1")), "a crew member's payload is good")
 	// The car leaves the map, as at the edge.
-	var/datum/extraction_vehicle_transfer/transfer = packed["transfer"]
+	var/datum/extraction_vehicle_transfer/transfer = new
+	transfer.ignore_ground = TRUE
+	if (!ground_check(transfer.capture(car, TRUE), "the parked codec capture has the original parts"))
+		return
 	for (var/obj/item/I in transfer.cargo)
 		qdel(I)
 	for (var/obj/O in transfer.parts - transfer.cargo)
@@ -111,7 +117,7 @@ var/ground_runtime_error = FALSE
 	ground_check(!A.ground_edge_drive_on(locate(/obj/structure/vehicleparts/frame) in get_turf(A), WEST) && A.ground_edge_refused_at == -1000, "a frame away from the edge does not cross")
 	map.edge_crossings = null
 	ground_check(!A.ground_edge_drive_on(edge_part, WEST) && A.ground_edge_refused_at == -1000, "an edge leading nowhere is just the edge")
-	ground_check(!ground_runtime_error, "no runtime errors")
+	ground_check(!ground_runtime_error, "the fixture completed cleanly")
 
 /proc/ground_run()
 	try

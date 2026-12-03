@@ -84,6 +84,8 @@ public sealed record ServerSnapshot(IReadOnlyList<GameServer> Servers, int Unver
 public interface IServerDiscovery {
     Task<ServerSnapshot> Fetch(string provider);
     Task<VerifiedGameServer> Recheck(GameServer selected);
+    // Read-only host status. It cannot verify a game endpoint or wake an instance.
+    Task<string?> CheckGateway(string provider) => Task.FromResult<string?>(null);
     // Thaw a dormant instance through its host, wait until it reports awake, then
     // verify the game port directly exactly as a normal refresh would.
     Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
@@ -137,6 +139,11 @@ public sealed class ServerDiscovery : IServerDiscovery {
             results.Count(item => item.Server == null && item.Wait == null && !item.Paused),
             Array.AsReadOnly(results.Select(item => item.Wait).OfType<DeferredTarget>().ToArray()), results.Any(item => item.Paused),
             Array.AsReadOnly(dormant)) { RoutedTargets = routed };
+    }
+    public async Task<string?> CheckGateway(string provider) {
+        if (ServerCatalog.GatePort(provider) is not int port || doorman == null) return null;
+        var hosted = await doorman(provider);
+        return hosted.TryGetValue(new GameTarget(provider, port), out var gateway) && !gateway.Routed ? gateway.State : null;
     }
     public Task<VerifiedGameServer> Recheck(GameServer selected) => ServerCatalog.NativeEndpoint(selected);
     public async Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,

@@ -17,6 +17,7 @@ import blueprints
 import needs
 import prerequisites
 import scripts
+from memory import campfire, fire_seconds
 
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
 MIN_NEED = 0.08  # needs pulling less than this are left alone even when idle
@@ -286,12 +287,36 @@ def need_evidence(sit, name, need):
         return -flood_band(sit.observation.get("here")), ()
     if name == "seek shade":
         return level, (sit.me.get("x"), sit.me.get("y"))
+    if name == "stock home firewood":
+        return scripts.amount(sit.me, "wood log"), ()
     if name in ("warm up", "eat", "cook", "hunt", "drink", "tend traps"):
         items = sorted(json.dumps(item, sort_keys=True) for item in sit.me.get("items") or [])
         local = {row["ref"]: (row.get("lit"), row.get("trap"), row.get("fish")) for row in sit.rows()
                  if row.get("ref") and (row.get("mine") or _is_fire(sit, row))}
         return level, (items, local)
     return level, ()
+
+
+def plan_home_firewood(sit):
+    """Stock one log for a low, currently observed home fire, using nearby renewable wood."""
+    home = sit.box.get("home")
+    x, y, z = (sit.me.get(axis) for axis in ("x", "y", "z"))
+    if not sit.box.get("region") or not home or home.get("z") != z or type(x) is not int or type(y) is not int:
+        return None
+    if max(abs(home["x"] - x), abs(home["y"] - y)) > 3 or scripts.amount(sit.me, "wood log"):
+        return None
+    if not sit.carrying(lambda name: "hatchet" in name or ("axe" in name and "pickaxe" not in name)):
+        return None
+    for row in sit.rows():
+        if campfire(row) and (row.get("dx"), row.get("dy")) == (home["x"] - x, home["y"] - y):
+            remaining = fire_seconds(row)
+            if remaining is not None and remaining <= 120:
+                tree = sit.nearest(lambda target: _distance(target) <= 1 and
+                                   str(target.get("type", "")).startswith("/obj/structure/wild/tree") and
+                                   sit.kit.skill_targets["chop"][0](target))
+                if tree:
+                    return [{"do": "chop", "target": tree["ref"]}]
+    return None
 
 
 NEED_ROUTINES = (
@@ -672,9 +697,9 @@ class Routines:
                 candidates.append(Choice(name, plan, pull * share / 100, need))
         emergencies = [choice for choice in candidates if choice.need in critical]
         maintenance = [choice for choice in candidates if choice.need not in critical]
-        traps = scripts.tend_traps(sit)
-        if traps and self.cooldown.get("tend traps", 0) <= self.turn and (plan := numbered(traps, sit.refs)):
-            maintenance.append(Choice("tend traps", plan, MIN_NEED, "maintenance"))
+        for name, routine in (("stock home firewood", plan_home_firewood), ("tend traps", scripts.tend_traps)):
+            if self.cooldown.get(name, 0) <= self.turn and (steps := routine(sit)) and (plan := numbered(steps, sit.refs)):
+                maintenance.append(Choice(name, plan, MIN_NEED, "maintenance"))
         return critical, max(emergencies, key=lambda c: c.score, default=None), max(maintenance, key=lambda c: c.score, default=None)
 
     def schedule(self, sit, talk="", alarm="", prompted=False, reviewed=False):

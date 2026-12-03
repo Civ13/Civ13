@@ -60,6 +60,9 @@
 // (1.99), over anything hidden under a floor. The open-air cell's own sky
 // sprite is taken off while it shows the level below.
 #define OPEN_AIR_VIEW_LAYER 1.95
+// An actual overhead belongs to this level. Draw it above the Look Up
+// lower-floor mask (1.98) and beneath built flooring (1.99).
+#define OPEN_AIR_ROCK_LAYER 1.985
 
 // What is drawn through vis_contents takes the plane of what shows it and
 // counts as it for the mouse. Only matters for atoms shown in vis_contents.
@@ -209,7 +212,15 @@ var/global/list/open_air_proxies = list()
 	P.glide_size = A.glide_size
 	// A raw loc change: no Enter/Entered, so nothing falls through open air.
 	if (P.loc != cell)
+		var/turf/sky/building/previous = P.loc
 		P.loc = cell
+		// Proxies can enter a concealed projection before the next view refresh.
+		// Only the clients masking either cell need to reconsider this proxy.
+		for (var/client/viewer in previous?.look_up_occluded_viewers)
+			if (!(viewer in cell.look_up_occluded_viewers))
+				viewer.set_look_up_mask(P, FALSE)
+		for (var/client/viewer in cell.look_up_occluded_viewers)
+			viewer.set_look_up_mask(P, TRUE)
 	if (P.step_x != A.step_x)
 		P.step_x = A.step_x
 	if (P.step_y != A.step_y)
@@ -234,6 +245,9 @@ var/global/list/open_air_proxies = list()
 
 // Examine reads what is shown (right-click > Examine on it).
 /obj/effect/open_air_proxy/examine(mob/user, var/distance = -1, var/infix = "", var/suffix = "")
+	var/list/look_up_masks = user?.client?.look_up_masks
+	if (look_up_masks && (src in look_up_masks))
+		return FALSE
 	if (shows && !QDELETED(shows))
 		return shows.examine(user, distance, infix, suffix)
 	return ..()
@@ -332,6 +346,12 @@ var/global/list/open_air_proxies = list()
 			return TRUE
 	return FALSE
 
+/turf/sky/building/proc/open_air_view_has_rock(turf/below)
+	if (!below.open_cave_roof_surface_cover() || (locate(/obj/roof) in src) || trapdoor_shut_at(src))
+		return FALSE
+	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/pit = locate() in src
+	return !pit || !pit.dug_open_to_below(below)
+
 // Shows the level below through this cell, or stops if a solid floor now covers it.
 // The turf below is shown whole; open air there shows the level under it.
 /// Refreshes what this open air cell shows from the level below.
@@ -351,24 +371,30 @@ var/global/list/open_air_proxies = list()
 	if (!open_air_view)
 		var/obj/effect/open_air_view/V = new
 		V.loc = null
-		// Southern cells draw over northern ones, so a tall sprite below (a
-		// tree) overhangs the open air north of it instead of being cut off.
-		V.layer = OPEN_AIR_VIEW_LAYER + 0.009 * (world.maxy - y) / max(1, world.maxy)
 		open_air_view = V
 		V.cell = src
-		vis_contents += V
-		// The sky sprite would hide the view (icon is not a saved turf field).
+	// Removing the sky sprite also repairs a view after a reset or a load.
+	if (icon)
 		icon = null
-		V.open_air_show(below)
-	else
-		// Self-repair: a restored or reset look puts the sky sprite back over the
-		// view, and a cleared vis_contents drops it; both showed the sky.
-		if (icon)
-			icon = null
-		if (!(open_air_view in vis_contents))
-			vis_contents += open_air_view
-		if (open_air_view.shows != below)
-			open_air_view.open_air_show(below)
+	if (!(open_air_view in vis_contents))
+		vis_contents += open_air_view
+	if (open_air_view_has_rock(below))
+		if (!open_air_view.icon)
+			open_air_view.open_air_unshow()
+			for (var/obj/effect/open_air_proxy/P in src)
+				qdel(P)
+			open_air_view.icon = 'icons/turf/walls.dmi'
+			open_air_view.icon_state = "rock"
+			open_air_view.layer = OPEN_AIR_ROCK_LAYER
+			open_air_view.color = null
+		return
+	if (open_air_view.shows != below)
+		open_air_view.icon = null
+		open_air_view.icon_state = null
+		open_air_view.color = OPEN_AIR_VIEW_SHADE
+		// Southern cells draw over northern ones, including overhanging trees.
+		open_air_view.layer = OPEN_AIR_VIEW_LAYER + 0.009 * (world.maxy - y) / max(1, world.maxy)
+		open_air_view.open_air_show(below)
 	var/turf/sky/building/next = below
 	if (istype(next))
 		next.open_air_view_refresh(depth + 1, FALSE)
@@ -478,3 +504,4 @@ var/global/list/open_air_views_fixed = list()
 #undef OPEN_AIR_VIEW_RESCAN
 #undef OPEN_AIR_VIEW_LEAD
 #undef OPEN_AIR_VIEW_LAYER
+#undef OPEN_AIR_ROCK_LAYER

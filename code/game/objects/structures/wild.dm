@@ -79,6 +79,9 @@ var/list/seed_list_jungle
 /obj/structure/wild/after_load()
 	..()
 	fit_trunk_bounds()
+	// The saved sprite may cast a different shadow from the one New picked.
+	if (sun_tree_angles && sun_shadow_shape)
+		sun_shadow_update()
 
 /obj/structure/wild/persistence_runtime_var(key)
 	if (key == "cutting_grass")
@@ -1536,6 +1539,8 @@ var/list/seed_list_jungle
 	name = "bamboo"
 	icon = 'icons/obj/flora/bamboo.dmi'
 	icon_state = "bamboowall1"
+	// The clump stands on the middle of its 64px sprite (tests/sprites/create_bamboo.py).
+	pixel_x = -16
 	deadicon = "none"
 	deadicon_state = "none"
 	opacity = FALSE

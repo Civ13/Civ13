@@ -100,6 +100,36 @@ class FakeGitHub:
         return path
 
 
+class FakeDraft(FakeGitHub):
+    def __init__(self, plan):
+        super().__init__(plan)
+        self.draft = dict(event()['release'], draft=True, target_commitish=HEAD)
+        self.existing_tag = None
+
+    def api(self, endpoint, body=None, method=None):
+        if endpoint == 'releases/123' and body is None and method is None:
+            return dict(self.draft)
+        if endpoint == 'releases/123/assets?per_page=100' and body is None and method is None:
+            return super().api(endpoint)
+        if endpoint == 'git/ref/tags/launcher-v1.0.0' and body is None and method is None:
+            if self.existing_tag is None:
+                raise release.ApiError('missing', 404)
+            return {'object': {'sha': self.existing_tag}}
+        if endpoint == 'commits/launcher-v1.0.0' and body is None and method is None:
+            return {'sha': self.existing_tag}
+        raise AssertionError('Draft stage must not access publication APIs: ' + endpoint)
+
+    def upload_draft_asset(self, release_id, path):
+        if release_id != self.draft['id'] or not self.draft['draft'] or path.name in self.assets:
+            raise AssertionError('Unexpected draft upload')
+        super().upload(self.draft['tag_name'], [path])
+        self.assets[path.name]['metadata']['id'] = len(self.assets)
+
+    def download_asset(self, asset_id, destination):
+        asset = next(asset for asset in self.assets.values() if asset['metadata']['id'] == asset_id)
+        destination.write_bytes(b'corrupt' if self.corrupt_download else asset['data'])
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='civ13-release-tests-')
@@ -115,6 +145,58 @@ class ReleaseTests(unittest.TestCase):
     def publish(self):
         return release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
                                BYOND, inspect=lambda _: copy.deepcopy(BYOND))
+
+    def stage(self, api):
+        return release.stage_draft(api, 123, {'schema': 1, 'version': '1.0.0'}, HEAD, self.exe,
+                                   self.root / 'output', self.client, BYOND, inspect=lambda _: copy.deepcopy(BYOND))
+
+    def test_stage_draft_reads_back_release_assets_and_is_idempotent(self):
+        api = FakeDraft(self.plan)
+        result = self.stage(api)
+        self.assertEqual((result['draft'], result['version'], result['head']), (True, '1.0.0', HEAD))
+        self.assertEqual(result['sha256'], release.digest(self.exe))
+        self.assertEqual(api.assets['Civ13.exe']['data'], self.exe.read_bytes())
+        staged = json.loads(api.assets['native-launcher-release.json']['data'])
+        self.publish()
+        published = json.loads(self.api.assets['native-launcher-release.json']['data'])
+        self.assertEqual(staged, published)
+        self.assertEqual(self.stage(api), result)
+        self.assertEqual((api.uploads, api.activations), (3, 0))
+
+    def test_stage_refuses_changed_or_published_draft_before_upload(self):
+        for field, value in [('id', 456), ('draft', False), ('prerelease', True),
+                             ('target_commitish', 'master'), ('target_commitish', 'b' * 40),
+                             ('tag_name', 'launcher-v2.0.0')]:
+            api = FakeDraft(self.plan)
+            api.draft[field] = value
+            with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, 'unpublished'):
+                self.stage(api)
+            self.assertEqual(api.uploads, 0)
+
+    def test_stage_refuses_existing_tag_at_another_commit(self):
+        api = FakeDraft(self.plan)
+        api.existing_tag = 'b' * 40
+        with self.assertRaisesRegex(ValueError, 'different commit'):
+            self.stage(api)
+        self.assertEqual(api.uploads, 0)
+
+    def test_stage_refuses_empty_executable(self):
+        api = FakeDraft(self.plan)
+        self.exe.write_bytes(b'')
+        with self.assertRaisesRegex(ValueError, 'nonempty'):
+            self.stage(api)
+        self.assertEqual(api.uploads, 0)
+
+    def test_stage_refuses_readback_corruption_and_never_replaces_assets(self):
+        api = FakeDraft(self.plan)
+        self.stage(api)
+        api.corrupt_download = True
+        with self.assertRaisesRegex(ValueError, 'readback hash'):
+            self.stage(api)
+        self.exe.write_bytes(b'MZ different bytes')
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            self.stage(api)
+        self.assertEqual((api.uploads, api.activations), (3, 0))
 
     def test_embedded_contract_drift_blocks_before_upload(self):
         for field, value in [('version', '516.1681'), ('version', '516.1688'),

@@ -132,7 +132,7 @@ class OpenAirView(unittest.TestCase):
         wake_at = refresh.index('if (wake && !lighting_overlay && depth <= OPEN_AIR_VIEW_DEPTH')
         self.assertLess(wake_at, refresh.index('open_air_view_floored())'))
         self.assertLess(wake_at, refresh.index('if (!open_air_view)'))
-        for line in ('if (icon)\n\t\t\ticon = null', 'if (!(open_air_view in vis_contents))'):
+        for line in ('if (icon)\n\t\ticon = null', 'if (!(open_air_view in vis_contents))'):
             self.assertIn(line, refresh)
         wake = (ROOT / 'code/modules/multiz/building_lighting.dm').read_text(encoding='utf-8-sig')
         self.assertIn('else if (lighting_overlay || !created_lighting_corners_and_overlays)\n\t\treturn', wake)
@@ -165,8 +165,9 @@ class LookUp(unittest.TestCase):
 
     def test_stops_on_move_and_each_vision_update(self):
         movement = (ROOT / 'code/game/mob/mob_movement.dm').read_text()
+        human_life = (ROOT / 'code/game/mob/living/carbon/human/human_life.dm').read_text()
         self.assertIn('H.update_laddervision(null)\n\t\tH.stop_looking_up()', movement)
-        self.assertIn('/mob/living/human/handle_vision()\n\t. = ..()\n\tlook_up_vision()', self.source)
+        self.assertIn('look_up_vision()', proc('/mob/living/human/handle_vision()', human_life))
         vision = self.source.split('/mob/living/human/proc/look_up_vision()\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('look_up_target() != looking_up_at', vision)
         self.assertIn('return key == "looking_up_at" || key == "look_up_label" || ..()', self.source)

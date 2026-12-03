@@ -305,6 +305,14 @@ readback before advancing the separate native feed; prereleases do not activate 
 Preserve the existing client channel and distinguish package integrity/BYOND setup
 from identity/gameplay acceptance. Never silently accept installer licenses.
 
+To prepare an unpublished release, use a successful Native Windows launcher run
+whose exact source commit is already on master. Make a draft for
+`launcher-v<version>` targeting that full commit SHA, then dispatch **Stage
+verified Windows launcher draft** on master with the source SHA, build run ID,
+and draft ID. It verifies the packaged Windows version and source revision and
+reads back all three draft assets. The published-release workflow still checks
+the exact tag and existing asset bytes before activating the stable feed.
+
 <!-- 2026-11-16: Front door and ports dialog -->
 Val asked (2026-11-16) that moving the gate and managing ports need no technical knowledge. All regions > More >
 **Front door and ports…** (Gui/FrontDoorDialog.cs, GroupPorts.cs) runs `shard_group.py ports`, `set-gate --region ID`
