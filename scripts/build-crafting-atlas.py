@@ -475,14 +475,17 @@ if source_path.exists():
             x[field]=[canon(value) for value in x.get(field,[]) if isinstance(value,str)]
         outputs=[(o,'conditional yield') for o in x.get('outputs',[]) if isinstance(o,str)]
         inputs=[(i,'conditional') for i in x.get('inputs',[]) if isinstance(i,str)]
-        if outputs:
+        if outputs and not x.get('guidance_only'):
             add(x['name'],'Acquisition / processing', inputs or [('source:'+x['name'],'see source inputs')],outputs,x['file'],x.get('line',1),x.get('conditions',x.get('gate','')))
             if 'research_node' in x:
                 records[-1]['acquisition_research_node']=x['research_node']
 # Curated player acquisition routes, separate from raw production occurrences.
 acquisition={}
 for route in data['sources'].get('mechanisms',[]) if isinstance(data['sources'],dict) else []:
-    entry={k:v for k,v in route.items() if k in ('name','file','line','conditions','status','tools','steps','map_notes','era','inputs','outputs')}
+    entry={k:v for k,v in route.items() if k in ('name','file','line','conditions','status','tools','steps','step_reference','map_notes','era','inputs','outputs')}
+    if route.get('guidance_only'):
+        entry.pop('outputs', None)
+        entry['guidance_only'] = True
     entry['audit_commit']=route.get('source_commit',data['sources'].get('audit_commit',''))
     if isinstance(entry.get('tools'),list):entry['tools']=[label(tool) if isinstance(tool,str) and tool.startswith('/') else tool for tool in entry['tools']]
     related=route.get('related_resources',[])

@@ -330,6 +330,11 @@ button.rs-row-main { cursor: pointer; }
 .craft-empty { margin: 12px 4px; color: var(--civ-dim); }
 .craft-right { min-height: 0; display: flex; }
 .craft-card { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 12px 14px; background: var(--civ-panel); border: 1px solid var(--civ-line); overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .craft { height: auto; }
+  .craft-columns { grid-template-columns: minmax(0, 1fr); }
+  .craft-left { max-height: 45vh; }
+}
 .craft-card-empty { color: var(--civ-dim); }
 .craft-card-top { display: flex; gap: 12px; align-items: center; }
 .craft-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; background: var(--civ-bg); border: 1px solid var(--civ-line); }
