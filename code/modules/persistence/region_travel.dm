@@ -1227,7 +1227,7 @@ var/global/list/region_stopped_alerted = list()
 			if(!return_scholars) return_scholars = list()
 			return_scholars[H.persistence_owner_ckey] = record
 		payloads += payload
-		packed[H] = list(payload, items, H.client, leave_behind)
+		packed[H] = list(payload, items, H.client, leave_behind, "departure_turf" = get_turf(H))
 	if(!payloads.len || (departure_whole_party() && payloads.len != members.len)) return
 	// Hold the bodies and their items while the agent records the escrow, so
 	// nothing can change. An involuntary departure must not move or let go of
@@ -1249,7 +1249,9 @@ var/global/list/region_stopped_alerted = list()
 	if(!result)
 		for(var/mob/living/human/H in packed)
 			if(!in_place)
-				H.forceMove(start)
+				var/list/entry = packed[H]
+				var/turf/origin = entry["departure_turf"]
+				H.forceMove(origin && !QDELETED(origin) ? origin : start)
 			stayed[H] = "The trail is busy. Try again in a moment."
 		if(hold) travel_hold_end(hold)
 		return
