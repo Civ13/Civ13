@@ -110,13 +110,37 @@
 		return 0
 	var/node_id = subjects[1]
 	if (subjects.len > 1)
-		var/list/names = list()
-		for (var/id in subjects)
-			names[get_research_node(id).name] = id
-		var/choice = player_input(H, "Which subject do you compare notes on?", "Compare Notes", null, "anything", names, TRUE)
-		if (!choice || !(choice in names) || !in_range(src, H) || H.incapacitated())
+		var/list/books = placed_books()
+		var/obj/item/weapon/book/first = books[1]
+		var/obj/item/weapon/book/second = books[2]
+		var/obj/map_metadata/offer_map = map
+		var/client/reader_client = H.client
+		var/had_reader_client = !!reader_client
+		var/message = "Which subject do you compare notes on?"
+		if (reader_client)
+			var/list/labels = recipe_book_picker_labels(subjects)
+			var/list/options = list()
+			for (var/id in subjects)
+				var/datum/research_node/N = get_research_node(id)
+				options += list(picker_option(labels[id], N.desc, /obj/item/weapon/book/node_book, list(N.category), null, id))
+			node_id = pick_option(H, message, "Compare Notes", options)
+		else
+			var/list/names = list()
+			for (var/id in subjects)
+				names[get_research_node(id).name] = id
+			var/choice = player_input(H, message, "Compare Notes", null, "anything", names, TRUE)
+			if (!(choice in names))
+				return 0
+			node_id = names[choice]
+		if (!(node_id in subjects) || QDELETED(src) || QDELETED(H) || H.incapacitated())
 			return 0
-		node_id = names[choice]
+		if (H.client != reader_client || (had_reader_client && (!reader_client || reader_client.mob != H)))
+			return 0
+		if (map != offer_map || !book_mode() || !z || H.z != z || !in_range(src, H))
+			return 0
+		books = placed_books()
+		if (books.len < 2 || QDELETED(first) || QDELETED(second) || books[1] != first || books[2] != second)
+			return 0
 	var/problem = compare_notes_problem(H, node_id)
 	if (problem)
 		to_chat(H, SPAN_WARNING(problem))
