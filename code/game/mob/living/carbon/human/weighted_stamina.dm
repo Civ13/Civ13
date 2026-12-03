@@ -1,15 +1,14 @@
 // Prototype tuning. All supported actions use the body's existing stamina stat.
-#define EFFORT_RESERVE 12
-#define EFFORT_PUSH_COST 1.5
+#define EFFORT_LEGACY_RESERVE_MAX 12
+#define EFFORT_PUSH_COST 2
 #define EFFORT_CONSERVE_COST 0.65
-#define EFFORT_PUSH_OUTPUT 1.2
+#define EFFORT_PUSH_OUTPUT 1.4
 #define EFFORT_CONSERVE_OUTPUT 0.8
 #define EFFORT_RECOVERY_TICKS 3
 
 /mob/living/human
 	// Absent settings on an older character mean Balanced. Only overrides are stored.
 	var/list/stamina_weights
-	var/stamina_reserve_spent = 0
 	var/stamina_conserve_ticks = 0
 
 /// Returns the selected effort for this activity, including the legacy default.
@@ -17,7 +16,7 @@
 	var/value = islist(stamina_weights) && activity ? stamina_weights[activity] : null
 	return value == "Conserve" || value == "Push" ? value : "Balanced"
 
-/// Changes one row without touching either pool or its recovery.
+/// Changes one row without spending stamina or changing recent exertion.
 /mob/living/human/proc/set_stamina_weight(activity, weight)
 	if (!(activity in list("Work", "Movement", "Power", "Footwork")) || !(weight in list("Conserve", "Balanced", "Push")))
 		return FALSE
@@ -35,11 +34,11 @@
 	if (!islist(effort) || effort.len != 3)
 		return FALSE
 	var/list/weights = effort["weights"]
-	var/spent = effort["reserve_spent"]
+	var/legacy_spent = effort["reserve_spent"] // required wire field for mixed-version travel; never applied
 	var/ticks = effort["conserve_ticks"]
 	if (!islist(weights) || weights.len > 4)
 		return FALSE
-	if (!isnum(spent) || spent < 0 || spent > EFFORT_RESERVE)
+	if (!isnum(legacy_spent) || legacy_spent < 0 || legacy_spent > EFFORT_LEGACY_RESERVE_MAX)
 		return FALSE
 	if (!isnum(ticks) || ticks != round(ticks) || ticks < 0 || ticks > EFFORT_RECOVERY_TICKS)
 		return FALSE
@@ -47,14 +46,6 @@
 		if (!(activity in list("Work", "Movement", "Power", "Footwork")) || !(weights[activity] in list("Conserve", "Push")))
 			return FALSE
 	return TRUE
-
-/// Returns the remaining shared reserve in stamina points.
-/mob/living/human/proc/stamina_reserve_left()
-	return clamp(EFFORT_RESERVE - stamina_reserve_spent, 0, EFFORT_RESERVE)
-
-/// Positions the HUD notch under the ordinary stamina bar while reserve is in use.
-/mob/living/human/proc/stamina_reserve_marker(width)
-	return stamina_reserve_spent > 0 ? round((width - 1) * stamina_reserve_left() / EFFORT_RESERVE) : -1
 
 /// Quotes an action's cost without spending stamina or changing recovery.
 /mob/living/human/proc/weighted_stamina_cost(activity, base)
@@ -65,12 +56,9 @@
 			return base * EFFORT_CONSERVE_COST
 	return base
 
-/// Checks affordability without changing the character, including any available Push reserve.
+/// Checks affordability against ordinary stamina without changing the character.
 /mob/living/human/proc/can_exert(activity, base)
-	var/available = max(0, stats["stamina"][1])
-	if (stamina_weight(activity) == "Push")
-		available += stamina_reserve_left()
-	return available >= weighted_stamina_cost(activity, base)
+	return max(0, stats["stamina"][1]) >= weighted_stamina_cost(activity, base)
 
 /// Returns the output available for this action without reserving or spending anything.
 /mob/living/human/proc/quoted_stamina_effort(activity, base)
@@ -92,11 +80,7 @@
 	var/output = quoted_stamina_effort(activity, base)
 	if (!output)
 		return 0
-	var/cost = weighted_stamina_cost(activity, base)
-	var/normal = min(max(0, stats["stamina"][1]), cost)
-	stats["stamina"][1] = max(0, stats["stamina"][1] - normal)
-	if (cost > normal)
-		stamina_reserve_spent = min(EFFORT_RESERVE, stamina_reserve_spent + (cost - normal))
+	stats["stamina"][1] = max(0, stats["stamina"][1] - weighted_stamina_cost(activity, base))
 	if (output < 1)
 		stamina_conserve_ticks = EFFORT_RECOVERY_TICKS
 	return output
@@ -115,11 +99,7 @@
 	to_chat(H, SPAN_NOTICE("You're winded, so you take the work slowly."))
 	return delay / EFFORT_CONSERVE_OUTPUT
 
-/// Checks whether a runner at zero normal stamina can fund another ordinary step.
-/mob/living/human/proc/can_run_on_reserve()
-	return stamina_weight("Movement") == "Push" && can_exert("Movement", find_trait("Flat Footed") ? 2 : 1)
-
-/// Quotes the running pace without consuming either pool.
+/// Quotes the running pace without consuming stamina.
 /mob/living/human/proc/running_effort_quote(base)
 	if (stamina_weight("Movement") == "Balanced")
 		return 1
@@ -133,23 +113,17 @@
 		if (pace)
 			return pace
 	if (stats["stamina"][1] > 0)
-		stats["stamina"][1] -= base
+		stats["stamina"][1] = max(0, stats["stamina"][1] - base)
 	return 1
 
-/// Settles a normal Life recovery tick. The reserve starts refilling on a tick that began full.
+/// Advances the temporary recovery penalty after conserved effort.
 /mob/living/human/proc/settle_stamina_recovery(before, recovering)
-	if (!stamina_conserve_ticks && !stamina_reserve_spent)
+	if (!stamina_conserve_ticks)
 		return
-	var/factor = stamina_conserve_ticks > 0 ? 0.75 : 1
 	stamina_conserve_ticks = max(0, stamina_conserve_ticks - 1)
-	if (!recovering)
-		return
 	var/gain = stats["stamina"][1] - before
-	if (gain > 0 && factor < 1)
-		stats["stamina"][1] = before + gain * factor
-	else if (stamina_reserve_spent && before >= diet_stamina_cap() && stats["stamina"][1] >= diet_stamina_cap())
-		var/refill = round(stats["stamina"][2] * 0.02 * diet_recovery_factor())
-		stamina_reserve_spent = max(0, stamina_reserve_spent - refill * factor)
+	if (recovering && gain > 0)
+		stats["stamina"][1] = before + gain * 0.75
 
 /// Player verb that opens the independent stamina effort controls.
 /mob/living/human/verb/stamina_menu()
@@ -160,15 +134,20 @@
 
 /// Builds the existing TGUI panel's rows for this body.
 /mob/living/human/proc/stamina_sections()
-	var/list/activities = list("Work" = "Carry someone at a run. Push also pumps more water per stroke.", "Movement" = "Running pace, including sprints.", "Power" = "Chopping and mining speed, and the force of deliberate melee swings. Push takes about 17% less time for 50% more stamina; Conserve takes 25% longer for 35% less.", "Footwork" = "Get up more slowly or quickly. Push can buy a better dodge attempt.")
+	var/list/activities = list(
+		"Work" = "Push removes the extra delay of carrying someone at a run and pumps 40% more water per stroke.",
+		"Movement" = "Push cuts the running part of each step's delay by about 29%. Terrain can still slow you.",
+		"Power" = "Push chops and mines about 29% sooner. Paid melee swings hit 40% harder and recover 20% sooner. Conserve takes 25% longer for 35% less stamina.",
+		"Footwork" = "Push gets you up about 29% sooner, cuts the retry cooldown to 10 seconds, and can add 20 points to dodge chance.",
+	)
 	var/list/rows = list()
 	for (var/activity in activities)
 		var/list/buttons = list()
 		for (var/weight in list("Conserve", "Balanced", "Push"))
 			buttons += list(panel_button(weight, "effort_[lowertext(activity)]", weight, FALSE, weight == stamina_weight(activity)))
 		rows += list(panel_item(activity, activities[activity], buttons))
-	var/list/pools = list(panel_row("Stamina", "[round(stats["stamina"][1], 0.1)] / [diet_stamina_cap()]"), panel_row("Shared reserve", "[round(stamina_reserve_left(), 0.1)] / [EFFORT_RESERVE]"))
-	return list(panel_section("Available effort", rows = pools, notes = list("The reserve refills after normal stamina. Push uses it only when ordinary stamina runs short.")), panel_section("Effort by activity", items = rows, notes = list("Conserve: trade speed or force for lower stamina cost. Recovery briefly slows after conserved effort. Balanced: work at a steady pace. Push: spend more stamina to finish sooner or hit harder.")))
+	var/list/pools = list(panel_row("Stamina", "[round(stats["stamina"][1], 0.1)] / [diet_stamina_cap()]"))
+	return list(panel_section("Available effort", rows = pools, notes = list("All four activities spend from this same stamina bar.")), panel_section("Effort by activity", items = rows, notes = list("Conserve: trade speed or force for lower stamina cost. Recovery briefly slows after conserved effort. Balanced: work at a steady pace. Push: pay double stamina for a stronger burst. Unfunded Push falls back to ordinary effort when possible.")))
 
 /mob/living/human/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE, datum/nanoui/master_ui = null, datum/topic_state/state = default_state)
 	if (ui_key != "stamina")
@@ -189,7 +168,7 @@
 		return FALSE
 	return set_stamina_weight(capitalize(copytext(action, 8)), params["value"])
 
-#undef EFFORT_RESERVE
+#undef EFFORT_LEGACY_RESERVE_MAX
 #undef EFFORT_PUSH_COST
 #undef EFFORT_CONSERVE_COST
 #undef EFFORT_PUSH_OUTPUT

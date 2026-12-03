@@ -197,9 +197,10 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
-	if(length(stamina_weights) || stamina_reserve_spent || stamina_conserve_ticks)
+	// Leave the retired reserve field at zero so older destinations can still decode the record.
+	if(length(stamina_weights) || stamina_conserve_ticks)
 		P["stamina_effort"] = list("weights" = stamina_weights ? stamina_weights.Copy() : list(),
-			"reserve_spent" = stamina_reserve_spent, "conserve_ticks" = stamina_conserve_ticks)
+			"reserve_spent" = 0, "conserve_ticks" = stamina_conserve_ticks)
 	// Cosmetic only: older peers ignore the optional field and display the stock cut.
 	if(hair_design && grooming_can_style(hair_design))
 		P["hair_design"] = hair_design.Copy()
@@ -743,7 +744,6 @@ var/global/list/region_travel_carry_types = list(
 	if(effort)
 		var/list/weights = effort["weights"]
 		H.stamina_weights = weights.Copy()
-		H.stamina_reserve_spent = effort["reserve_spent"]
 		H.stamina_conserve_ticks = effort["conserve_ticks"]
 	H.nutrition = P["nutrition"]
 	H.water = P["water"]

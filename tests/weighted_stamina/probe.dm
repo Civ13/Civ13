@@ -78,7 +78,7 @@ var/effort_runtime = FALSE
 		effort_check(H.stamina_weight(activity) == "Push", "the [activity] button selects Push")
 	for (var/activity in activities)
 		effort_check(H.stamina_weight(activity) == "Push", "[activity] stays at Push with all four rows selected")
-	effort_check(H.stats["stamina"][1] == 100 && H.stamina_reserve_left() == 12 && !H.stamina_conserve_ticks, "buttons spend nothing")
+	effort_check(H.stats["stamina"][1] == 100 && !H.stamina_conserve_ticks, "buttons spend nothing")
 	resource_power_checks(H)
 	var/mob/living/human/effort_target/T = new(locate(10, 9, 1))
 	var/obj/item/effort_probe/tool = new(H)
@@ -88,21 +88,26 @@ var/effort_runtime = FALSE
 	tool.attack(T, H)
 	effort_check(H.stats["stamina"][1] == 100 - ordinary_cost && T.received_force == tool.force, "Balanced swing preserves its cost and force")
 	H.set_stamina_weight("Power", "Push")
-	H.stats["stamina"][1] = 2
+	H.stats["stamina"][1] = 30
+	H.next_move = 0
+	var/started_swing = world.time
 	tool.attack(T, H)
-	effort_check(T.received_force == tool.force * 1.2 && !H.stats["stamina"][1], "Push swing buys bounded force and spends normal stamina first")
-	var/left = H.stamina_reserve_left()
-	effort_check(abs(left - (12 - (ordinary_cost * 1.5 - 2))) < 0.01, "swing borrows only its shortfall")
-	effort_check(H.pay_running_effort(1) == 1.2 && abs(H.stamina_reserve_left() - (left - 1.5)) < 0.01, "running draws from that same reserve")
-	left = H.stamina_reserve_left()
-	effort_check(!H.exert_stamina("Footwork", 15) && H.stamina_reserve_left() == left, "over-budget effort is refused without a partial debit")
+	effort_check(abs(T.received_force - tool.force * 1.4) < 0.01 && abs(H.stats["stamina"][1] - (30 - ordinary_cost * 2)) < 0.01, "Push swing buys 40% more force for twice the cost")
+	effort_check(H.next_move == started_swing + 8, "a paid Push reduces the melee cooldown")
+	H.stats["stamina"][1] = ordinary_cost + 0.1
+	H.next_move = 0
+	started_swing = world.time
+	tool.attack(T, H)
+	effort_check(T.received_force == tool.force && abs(H.stats["stamina"][1] - 0.1) < 0.01 && H.next_move == started_swing + 10, "unfunded Push swings at ordinary force, cost and cooldown")
+	var/budget = H.stats["stamina"][1]
+	effort_check(!H.exert_stamina("Footwork", 15) && H.stats["stamina"][1] == budget, "over-budget effort is refused without a partial debit")
 	H.set_stamina_weight("Power", "Conserve")
 	H.set_stamina_weight("Movement", "Balanced")
-	effort_check(H.stamina_reserve_left() == left && !H.stamina_conserve_ticks, "switching categories leaves the reserve and recovery untouched")
+	effort_check(H.stats["stamina"][1] == budget && !H.stamina_conserve_ticks, "switching categories does not spend stamina or change recovery")
 	H.stats["stamina"][1] = 50
 	H.Life()
 	var/rest_gain = H.stats["stamina"][1] - 50
-	effort_check(rest_gain > 0 && H.stamina_reserve_left() == left, "ordinary rest restores the normal pool before the reserve")
+	effort_check(rest_gain > 0, "ordinary rest restores stamina")
 	H.stats["stamina"][1] = 50
 	ordinary_cost = H.combat_weapon_swing_stamina(tool)
 	tool.attack(T, H)
@@ -117,28 +122,25 @@ var/effort_runtime = FALSE
 	before = H.stats["stamina"][1]
 	H.Life()
 	effort_check(abs(H.stats["stamina"][1] - before - rest_gain) < 0.01, "ordinary recovery resumes after three Life ticks")
-	H.stats["stamina"][1] = H.diet_stamina_cap()
-	H.Life()
-	effort_check(H.stamina_reserve_left() > left, "a tick beginning at normal capacity replenishes reserve")
 	H.stats["stamina"][1] = 50
 	var/obj/structure/cellar_pump/lever/pump = new(get_turf(H))
 	pump.pumped_until = world.time + 2700
 	H.set_stamina_weight("Work", "Push")
 	pump.attack_hand(H)
-	effort_check(!pump.busy && abs(50 - H.stats["stamina"][1] - 3) < 0.01, "one completed Push stroke charges three stamina")
+	effort_check(!pump.busy && abs(50 - H.stats["stamina"][1] - 4) < 0.01, "one completed Push stroke charges four stamina")
 	pump.pumped_until = world.time + 2900
 	before = H.stats["stamina"][1]
 	pump.attack_hand(H)
 	effort_check(!pump.busy && H.stats["stamina"][1] == before, "a stroke that already reaches the dry limit spends no extra stamina")
 	pump.pumped_until = world.time
-	pump.stroke(1.2)
-	effort_check(pump.pumped_until == world.time + 360, "a Push pump stroke gives 360 deciseconds of drainage")
+	pump.stroke(1.4)
+	effort_check(pump.pumped_until == world.time + 420, "a Push pump stroke gives 420 deciseconds of drainage")
 	H.set_stamina_weight("Footwork", "Push")
 	H.defense_intent = I_DODGE
 	H.lying = FALSE
 	before = H.stats["stamina"][1]
 	H.attempt_dodge()
-	effort_check(H.stats["stamina"][1] == before - 6, "a Push dodge attempt is charged whether it lands or misses")
+	effort_check(H.stats["stamina"][1] == before - 8, "a Push dodge attempt is charged whether it lands or misses")
 	H.defense_intent = I_PARRY
 	before = H.stats["stamina"][1]
 	H.attempt_dodge()
@@ -150,7 +152,13 @@ var/effort_runtime = FALSE
 	var/started = world.time
 	var/stood = H.try_get_up()
 	effort_check(stood && !H.weakened && world.time - started < usual_wait, "Push gets the character back up sooner")
-	effort_check(H.stats["stamina"][1] == before - 22.5, "Push rise pays its Footwork cost once")
+	effort_check(H.stats["stamina"][1] == before - 30, "Push rise pays its Footwork cost once")
+	effort_check(H.next_get_up == started + 100, "a paid Push cuts the get-up retry cooldown to ten seconds")
+	H.SetWeakened(8)
+	H.next_get_up = 0
+	H.stats["stamina"][1] = 20
+	started = world.time
+	effort_check(H.try_get_up() && H.stats["stamina"][1] == 5 && H.next_get_up == started + 150, "unfunded Push uses the ordinary rise and retry cooldown")
 	var/mob/living/human/carrier = new(locate(13, 13, 1))
 	var/mob/living/human/passenger = new(locate(14, 13, 1))
 	passenger.Weaken(100)
@@ -167,11 +175,11 @@ var/effort_runtime = FALSE
 	effort_check(carrier.grab_move_cost() == 1 && carrier.stats["stamina"][1] == before, "Check Movement quotes the slower carry without spending")
 	effort_check(carrier.grab_move_delay() == 1 && abs(before - carrier.stats["stamina"][1] - 0.65) < 0.01, "conserved carrying saves stamina")
 	carrier.set_stamina_weight("Work", "Push")
-	carrier.stats["stamina"][1] = 0
-	effort_check(carrier.grab_move_delay() == 0 && carrier.stamina_reserve_spent == 1.5, "a pushed carry removes its extra delay and borrows from reserve")
+	carrier.stats["stamina"][1] = 4
+	effort_check(carrier.grab_move_delay() == 0 && carrier.stats["stamina"][1] == 2, "a pushed carry removes its extra delay and pays from the shared bar")
 	carrier.set_stamina_weight("Movement", "Push")
-	before = carrier.stamina_reserve_left()
-	effort_check(abs(carrier.movement_check_intent_mult() - 1 / 1.2) < 0.001 && carrier.stamina_reserve_left() == before, "Check Movement previews paid running without drawing on reserve")
+	before = carrier.stats["stamina"][1]
+	effort_check(abs(carrier.movement_check_intent_mult() - 1 / 1.4) < 0.001 && carrier.stats["stamina"][1] == before, "Check Movement previews paid running without spending")
 	G.stop_fireman_carry()
 	// A fresh runner on an empty strip has no lingering knockdown, grab or combat target.
 	var/mob/living/human/runner = new(locate(5, 5, 1))
@@ -181,21 +189,16 @@ var/effort_runtime = FALSE
 	agent_characters[runner] = running_character
 	runner.m_intent = "run"
 	runner.set_stamina_weight("Movement", "Push")
-	runner.stats["stamina"][1] = 0
-	runner.stamina_reserve_spent = 8
+	runner.stats["stamina"][1] = 3
 	var/list/step_result = agent_control.agent_walk_step(identity, running_character, NORTH, TRUE)
-	effort_check(step_result["moved"] && runner.y == 6 && runner.stamina_reserve_spent == 9.5 && runner.m_intent == "run", "a normal agent running step spends shared reserve and can continue (y=[runner.y], debt=[runner.stamina_reserve_spent], [runner.m_intent])")
+	effort_check(step_result["moved"] && runner.y == 6 && runner.stats["stamina"][1] == 1 && runner.m_intent == "run", "a normal agent running step pays twice the ordinary cost")
 	step_result = agent_control.agent_walk_step(identity, running_character, NORTH, TRUE)
-	effort_check(step_result["moved"] && runner.y == 7 && runner.stamina_reserve_spent == 11 && runner.m_intent == "walk", "the runner slows once the shared reserve cannot fund another step (y=[runner.y], debt=[runner.stamina_reserve_spent], [runner.m_intent])")
+	effort_check(step_result["moved"] && runner.y == 7 && !runner.stats["stamina"][1] && runner.m_intent == "walk", "the last affordable ordinary step spends the last point, then the runner walks")
 	agent_characters -= runner
 	var/obj/screen/needs/hud = new
 	hud.parentmob = H
-	H.stamina_reserve_spent = 0
 	hud.update_icon()
-	effort_check(hud.overlays.len == 3, "the full reserve leaves the ordinary HUD unchanged")
-	H.stamina_reserve_spent = 4
-	hud.update_icon()
-	effort_check(hud.overlays.len == 4, "a shared-reserve notch appears below the normal bar after borrowing")
+	effort_check(hud.overlays.len == 3, "the needs HUD shows one stamina bar and no reserve indicator")
 	H.set_stamina_weight("Footwork", "Conserve")
 	H.set_stamina_weight("Movement", "Push")
 	H.stamina_conserve_ticks = 2
@@ -218,12 +221,12 @@ var/effort_runtime = FALSE
 	map_storage.clear_bookkeeping()
 	var/mob/living/human/restored = map_storage.Load_Entry(F, entry, starting_loc = site)
 	effort_check(restored && restored != H && restored.stamina_weights ~= H.stamina_weights, "a new body restores independent choices")
-	effort_check(restored && restored.stamina_reserve_spent == H.stamina_reserve_spent && restored.stamina_conserve_ticks == 2, "save and load preserve reserve debt and recent exertion")
+	effort_check(restored && restored.stats["stamina"][1] == H.stats["stamina"][1] && restored.stamina_conserve_ticks == 2, "save and load preserve stamina and recent exertion")
 	var/savefile/legacy = new("legacy.sav")
 	legacy["/entries/1/type"] << /mob/living/human
 	map_storage.clear_bookkeeping()
 	var/mob/living/human/old = map_storage.Load_Entry(legacy, 1, starting_loc = locate(18, 18, 1))
-	effort_check(old && !old.stamina_weights && old.stamina_weight("Work") == "Balanced" && old.stamina_reserve_left() == 12 && !old.stamina_conserve_ticks, "a legacy body with no effort fields loads Balanced and fully rested")
+	effort_check(old && !old.stamina_weights && old.stamina_weight("Work") == "Balanced" && !old.stamina_conserve_ticks, "a legacy body with no effort fields loads Balanced with no exertion timer")
 
 /proc/resource_power_checks(mob/living/human/H)
 	H.set_stamina_weight("Power", "Balanced")
@@ -231,14 +234,13 @@ var/effort_runtime = FALSE
 	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 96, "Balanced chopping keeps its time")
 	H.set_stamina_weight("Power", "Push")
 	H.stats["stamina"][1] = 100
-	effort_check(abs(resource_power_delay(H, 120, 6) - 100) < 0.01 && H.stats["stamina"][1] == 91, "Push mining shortens the actual wait and spends more")
+	effort_check(abs(resource_power_delay(H, 120, 6) - 120 / 1.4) < 0.01 && H.stats["stamina"][1] == 88, "Push mining shortens the actual wait and spends more")
 	H.set_stamina_weight("Power", "Conserve")
 	H.stats["stamina"][1] = 100
 	effort_check(resource_power_delay(H, 120, 6) == 150 && abs(H.stats["stamina"][1] - 96.1) < 0.01, "Conserve mining lengthens the wait and spends less")
 	H.set_stamina_weight("Power", "Push")
-	H.stats["stamina"][1] = 3
-	effort_check(abs(resource_power_delay(H, 60, 4) - 50) < 0.01 && H.stats["stamina"][1] == 0 && H.stamina_reserve_spent == 3, "Push chopping can draw exactly the shortfall")
-	H.stamina_reserve_spent = 12
+	H.stats["stamina"][1] = 8
+	effort_check(abs(resource_power_delay(H, 60, 4) - 60 / 1.4) < 0.01 && !H.stats["stamina"][1], "Push chopping pays only from available stamina")
 	H.stats["stamina"][1] = 5
 	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 1, "unfunded Push drops to the normal timed action")
 	effort_check(resource_power_delay(H, 60, 4) == 75 && H.stats["stamina"][1] == 1, "exhausted players can still work slowly")
@@ -246,5 +248,4 @@ var/effort_runtime = FALSE
 	H.may_do_after = FALSE
 	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 100, "a repeated action rejected by do_after spends nothing")
 	H.may_do_after = TRUE
-	H.stamina_reserve_spent = 0
 	H.stamina_conserve_ticks = 0

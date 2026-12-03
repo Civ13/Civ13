@@ -120,7 +120,11 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	var/effort = 1
 	if (ishuman(user))
 		var/mob/living/human/H = user
-		effort = H.exert_stamina(H.in_combat_reaction ? null : "Power", H.combat_weapon_swing_stamina(src))
+		var/activity = H.in_combat_reaction ? null : "Power"
+		var/cost = H.combat_weapon_swing_stamina(src)
+		effort = H.exert_stamina(activity, cost)
+		if (!effort && activity && H.stamina_weight(activity) == "Push")
+			effort = H.exert_stamina(null, cost)
 		if (!effort)
 			to_chat(H, "<span class='warning'>You need to catch your breath!</span>")
 			return
@@ -132,7 +136,8 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		user.append_attack_log("\[[time_stamp()]\]<font color='red'> Attacked [M.name] ([M.ckey])([M.stat]) with [name] (INTENT: [uppertext(user.a_intent)]) (DAMTYE: [uppertext(damtype)])</font>")
 		M.append_attack_log("\[[time_stamp()]\]<font color='orange'> Attacked by [user.name] ([user.ckey]) with [name] (INTENT: [uppertext(user.a_intent)]) (DAMTYE: [uppertext(damtype)])</font>")
 		msg_admin_attack("[key_name(user)] attacked [key_name(M)] with [name] (INTENT: [uppertext(user.a_intent)]) (DAMTYE: [uppertext(damtype)])", key_name(user), key_name(M))
-	user.setClickCooldown(cooldownw)
+	// Only a funded Push shortens this swing's cooldown, never an automatic reaction.
+	user.setClickCooldown(effort > 1 && cooldownw > 0 ? max(1, round(cooldownw * 0.8)) : cooldownw)
 	user.do_attack_animation(M)
 	var/hit_zone = M.resolve_item_attack(src, user, target_zone)
 	if (hit_zone)
