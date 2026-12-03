@@ -23,10 +23,10 @@ This applies to persistent worlds such as [North and South America](../maps/The_
 
 Each land starts in 5000 B.C. and has no clock: it moves into a new age only when someone there finishes a **capstone** chapter, or a copy of one is brought in and kept there (the prototype nodes, such as Bronze Working), and every player is told when that happens.
 
-1. **Found a faction.** The founder receives the **Stone Age master book**, which holds every Stone Age chapter, and a **writing slate**. Nobody knows those chapters yet.
-2. **Study the chapters you need.** Hold the book, use it and press **Study** beside a chapter. Each chapter needs its prerequisites first, but only those: you can skip every chapter that the ones you want do not build on. See [what needs what](Guide_to_Research.md#what-needs-what).
-3. **Craft what you've learned.** Crafting checks your own knowledge only. Your faction's research and the world's age don't unlock anything for you.
-4. **Research new chapters** at a research bench, then study them like any other chapter.
+1. **Found a faction.** The founder receives a **blank book** and a **writing slate**. You can also make writing supplies and start researching without founding a faction.
+2. **Research your first chapter.** Put the blank book on a research bench, choose a subject such as **Basic Toolmaking**, and keep the slate in hand or on the bench while you stay nearby in good light.
+3. **Study the finished chapter.** Hold the book, use it and press **Study** beside the chapter. Each chapter needs its prerequisites first, but only those: you can skip every chapter that the ones you want do not build on. See [what needs what](Guide_to_Research.md#what-needs-what).
+4. **Craft what you've learned.** Crafting checks your own knowledge only. Your faction's research and the world's age don't unlock anything for you.
 
 **Pencils, paper and blank books** can be crafted by anyone from the start, with no knowledge needed. They are made from wooden planks, which anyone can cut from logs with an axe or by hand. For a new character's first steps, see [Your First Day](Guide_to_Your_First_Day.md). **Parchment** is cut from a dry hide with a sharp tool (four sheets per hide) and works like paper. In the Stone Age a sheet of paper is called **papyrus**; it is the same sheet. Sheets clipped together in a paper bundle can be used straight from the bundle. See [Parchment](../Miscellaneous_Crafting.md#parchment) for the whole hide route.
 

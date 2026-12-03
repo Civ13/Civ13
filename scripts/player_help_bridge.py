@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'a9284ff6f0ec4683225fce3141e473b6e4502982'
+WIKI_REVIEWED_REVISION = '259168bf998c6961463cd694d280897c5eb15b1c'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -150,7 +150,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
     'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
     'guides/Guide_to_Religion.md': ('034bbd3e5a82db77157fb5b4b4c465aea41650e41ecedfb3eca4db0979bc4527', 'religion worship clergy shrine'),
-    'guides/Guide_to_Epochs.md': ('eb681e8c24ea919003bdbcf365a07e90813e77b4ff0a6d32d06cd4416b1372ae', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
+    'guides/Guide_to_Epochs.md': ('dcd9125ce34922e628ace0419420783c5a23155196c615439fcb6a6681be6a4e', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('2b34686204de42aaa991444f05427639349d3d01b073e4f370487d85e394c2df', 'research unlock study technology research bench'),
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('1790184b829f91190803d99e57b0b150a4f486ef0ea37ab3d79b7c8a44c82e34', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
@@ -163,7 +163,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Weapons.md': ('a9c2aa841cffb944f567c539113994dc25071e2519776dec0ff43ea3f23748b9', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
     'Hotkeys.md': ('d7184103137b1ff83ffe7cd7ebc94878df8ed5a5c0a4b6a66447c9e25d4292fb', 'hotkeys hotkey keys keyboard controls key press'),
-    'FAQ.md': ('6716a987dfb0788afb3c145a1eee028e6eaae9922848f4cccd8f822dd7c459c0', 'faq frequently asked questions common question quick answers'),
+    'FAQ.md': ('10f20db0c178ee2f7be627838f900ead91b68d08ca73641f3d1bb00876971493', 'faq frequently asked questions common question quick answers'),
     'role_guides.md': ('4117070c23ff3cfd2581b612cd08ae70ee170637381972cffebdf9c0161d78d5', 'role roles job jobs responsibilities'),
     'Governor.md': ('131ef4f1f37d1bd38c1cd0c71bf6805cd677f308bef000c39ddb3cf0e7cd584d', 'governor role laws treasury colony'),
     'Merchant.md': ('9d9317e9e196b3e14f4b9237a68d6a41d3e2906d35e1b6cae529d389765eeebb', 'merchant role supplies export trade colony'),
@@ -182,8 +182,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
-    'guides/Guide_to_Books_and_Scholars.md': ('05887cb13cfa5d715ff391a16382b245691d4b86e5eb684a2cfc330096f68d98', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
-    'guides/Guide_to_Your_First_Day.md': ('b933aca89f6f79e06e291af3d379b21ec581187acaf41b200d7860d0f611f54d', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
+    'guides/Guide_to_Books_and_Scholars.md': ('b11804380c82751dfdb9cfdade71a32c639d8b6939241e6d3cb21884bdfcc405', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
+    'guides/Guide_to_Your_First_Day.md': ('24000e91fa7e7a876cb1d78c1aad56df24d6fb5313ed7d36c86fd4aa495f2de8', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('2fd1ea8cc4c7b121e7fd2c6cb288209b139c974e371b427dd5234706dbbbcc53', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
