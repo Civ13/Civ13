@@ -1,6 +1,6 @@
 --- a/code/_helpers/mobs.dm
 +++ b/code/_helpers/mobs.dm
-@@ -184,9 +184,27 @@
+@@ -188,9 +188,27 @@
  		qdel(progbar)
  
  /mob/var/may_do_after = TRUE
@@ -27,8 +27,8 @@
 +#endif
  	if (!isnull(mining_context) && (!istype(mining_context, /datum/pickaxe_mining_action) || !mining_context.claim(user, target)))
  		return FALSE
- 	var/workload = user.survival_action_started(target, mining_context)
-@@ -220,6 +238,11 @@
+ 	var/datum/agent_character/handover = agent_handover_in_progress(user)
+@@ -226,6 +244,11 @@
  	. = TRUE
  	while (world.time < endtime)
  		sleep(0.1)
@@ -37,10 +37,10 @@
 +			. = FALSE
 +			break
 +#endif
- 		if (mining_context && !mining_context.valid(user, target))
+ 		if (handover && !handover.handover_current(generation))
  			. = FALSE
  			break
-@@ -266,6 +289,10 @@
+@@ -277,6 +300,10 @@
  
  	if (progbar)
  		qdel(progbar)

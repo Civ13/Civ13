@@ -16,7 +16,7 @@ MARKER = "CIV13_GAMEPLAY_WAIT_GUARDS"
 PATHS = ("code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm",
          "code/modules/gameplay_bridge/bridge.dm", "code/modules/gameplay_bridge/mechanics.dm")
 DISABLED_SHA256 = {
- PATHS[0]: "a34ba95c48c2b2eacca7a64f0640f1339bdaab6a5509802ef6becebd41bf08a6",
+ PATHS[0]: "6f3657848ed0ee1e11e0df339ea6310e6b1f93a6ae8b13265d4dcef2e972d531",
  PATHS[1]: "14f112aad553f4b4423ac9b122061b6d99083d30bd920bd221f73748e9902206",
  PATHS[2]: "03d24a6cfbdbce40b25d1d085f5eea5871970b64365579dc40d8dddad85ba37d",
  PATHS[3]: "95c1f401ed1728e2257b0220c0b4ae9895cfcca817bfb347d07cb945d2a87b02",

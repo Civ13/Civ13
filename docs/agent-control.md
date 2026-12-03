@@ -239,9 +239,11 @@ cooldown, combat and crafting rules apply.
   restored agent body wait for `autopilot.py --watch` with the configured or
   default goal. An arriving agent traveller keeps the existing follow path.
 - **Player handover.** With `allow_handover` in the config, players get a
-  **Toggle AI Control** verb (OOC). After they confirm, any agent with the
-  `characters` scope can drive that character until the player uses the verb
-  again or an agent releases it. The player's own input keeps working.
+  **Toggle AI Control** verb (OOC). A player needs a current link recorded by
+  **Verify Discord** and must confirm handover for that character. An agent
+  with the `characters` scope can then drive it. AI control stops when the
+  link changes or verification becomes unavailable. The player can take back
+  control with the same verb at any time, including during a verifier outage.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
