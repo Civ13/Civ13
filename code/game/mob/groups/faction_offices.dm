@@ -446,6 +446,50 @@ var/global/list/faction_power_labels = list(
 
 // --- Faction Offices verb ------------------------------------------------------------------
 
+// The action menu and any election picker it opens belong to this player and faction.
+/datum/faction_offices_menu
+	var/obj/map_metadata/region
+	var/mob/living/human/player
+	var/client/connection
+	var/connected
+	var/faction
+	var/account
+	var/list/record
+	var/list/election
+	var/election_seat
+	var/election_closes
+	var/list/election_office
+
+/datum/faction_offices_menu/New(mob/living/human/H, faction_name, house)
+	if (!istype(H) || !map)
+		return
+	region = map
+	player = H
+	connection = H.client
+	connected = !!connection
+	faction = faction_name
+	account = house
+	record = region.office_record(faction)
+	election = region.office_election(faction)
+	if (election)
+		election_seat = election[1]
+		election_closes = election[2]
+		election_office = record["offices"][election_seat]
+
+/// Returns whether the same player still represents the same house and faction here.
+/datum/faction_offices_menu/proc/current()
+	if (!region || map != region || QDELETED(player) || player.stat == DEAD || player.civilization != faction)
+		return FALSE
+	if (player.client != connection || (connected && (!connection || connection.mob != player)))
+		return FALSE
+	return faction_house_key(player) == account && region.office_state()[faction] == record
+
+/// Returns whether the election and the seat shown to this player are still current.
+/datum/faction_offices_menu/proc/election_current()
+	if (!election || !current() || region.office_election(faction) != election || election[1] != election_seat || election[2] != election_closes)
+		return FALSE
+	return election_seat == ELECTION_LEADER || record["offices"][election_seat] == election_office
+
 /// Returns the lines of text listing the offices of faction and their holders.
 /proc/office_list_text(faction)
 	var/list/R = map.office_record(faction)
@@ -479,7 +523,8 @@ var/global/list/faction_power_labels = list(
 		return
 	var/leader = map.is_faction_leader(src, faction)
 	var/account = faction_house_key(src) // one candidacy and one vote per house
-	var/list/E = map.office_election(faction)
+	var/datum/faction_offices_menu/menu = new(src, faction, account)
+	var/list/E = menu.election
 	var/list/choices = list("List the offices")
 	if (E && account)
 		if (!(account in E[3]))
@@ -490,9 +535,14 @@ var/global/list/faction_power_labels = list(
 		choices += "Call an election"
 	if (leader)
 		choices += list("Create an office", "Change an office's powers", "Abolish an office", "Appoint to an office", "Dismiss from an office", "Set the term")
-	choices += "Cancel"
-	var/choice = WWinput(src, "Offices of [faction]", "Faction offices", "List the offices", choices)
-	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat == DEAD)
+	var/list/rows = list()
+	for (var/label in choices)
+		var/list/details
+		if (E && (label == "Stand as a candidate" || label == "Vote"))
+			details = list("Election for [E[1]]", "Closes [faction_seal_date(E[2])]")
+		rows += list(picker_option(label, "", /obj/item/weapon/paper, details))
+	var/choice = pick_option(src, "Offices of [faction]", "Faction offices", rows, "List the offices")
+	if (!(choice in choices) || !menu.current())
 		return
 	if (choice in list("Create an office", "Change an office's powers", "Abolish an office", "Appoint to an office", "Dismiss from an office", "Set the term"))
 		if (!map.is_faction_leader(src, faction))
@@ -501,32 +551,41 @@ var/global/list/faction_power_labels = list(
 		if ("List the offices")
 			to_chat(src, office_list_text(faction))
 		if ("Stand as a candidate")
-			if (map.office_stand(faction, account, real_name))
+			if (menu.election_current() && map.office_stand(faction, account, real_name))
 				map.office_announce(faction, "[real_name] stands in the election.")
 		if ("Vote")
-			E = map.office_election(faction)
-			if (!E)
+			if (!menu.election_current() || (account in E[4]))
 				return
+			var/list/candidates = E[3]
+			var/list/nominees = candidates.Copy()
 			var/list/options = list()
-			for (var/candidate in E[3])
-				options[E[3][candidate]] = candidate
-			var/pick = WWinput(src, "Vote for whom? Your house has one vote.", "Vote", "Cancel", options + "Cancel")
-			if (!pick || pick == "Cancel" || !(pick in options) || civilization != faction)
+			for (var/candidate in nominees)
+				options += list(picker_option("[options.len + 1]. [nominees[candidate]]", "", /obj/item/weapon/paper, value = candidate))
+			var/pick = pick_option(src, "Vote for whom? Your house has one vote.", "Vote", options)
+			if (!(pick in nominees) || !menu.election_current() || E[3] != candidates || candidates[pick] != nominees[pick])
 				return
-			if (map.office_vote(faction, account, options[pick]))
-				to_chat(src, SPAN_NOTICE("You vote for [pick]."))
+			if (map.office_vote(faction, account, pick))
+				to_chat(src, SPAN_NOTICE("You vote for [nominees[pick]]."))
 		if ("Call an election")
+			if (map.office_election(faction))
+				return
 			var/list/options = list()
+			var/list/offices = menu.record["offices"]
+			var/list/offered_offices = offices.Copy()
 			if (map.is_faction_leader(src, faction) || map.office_leader_open(faction))
-				options += ELECTION_LEADER
+				options += list(picker_option(ELECTION_LEADER, "Elect the faction leader.", /obj/item/weapon/paper))
 			if (map.is_faction_leader(src, faction))
-				var/list/R = map.office_record(faction)
-				for (var/office in R["offices"])
-					options += office
-			var/pick = WWinput(src, "Elect whom?", "Election", "Cancel", options + "Cancel")
-			if (!pick || pick == "Cancel" || !(pick in options))
+				for (var/office in offered_offices)
+					if (office == ELECTION_LEADER)
+						continue
+					// Keep the classic Cancel label separate from player-named offices.
+					options += list(picker_option("[office] (office)", "Elect a holder for this office.", /obj/item/weapon/paper, value = office))
+			var/pick = pick_option(src, "Which seat should have an election?", "Election", options)
+			if (!pick || !menu.current() || map.office_election(faction))
 				return
 			if (!(map.is_faction_leader(src, faction) || (pick == ELECTION_LEADER && map.office_leader_open(faction))))
+				return
+			if (pick != ELECTION_LEADER && (!(pick in offered_offices) || menu.record["offices"] != offices || offices[pick] != offered_offices[pick]))
 				return
 			if (map.office_election_open(faction, pick))
 				log_game("[key_name(src)] called an election for [pick] in [faction].")
