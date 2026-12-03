@@ -1,6 +1,8 @@
 // Modular computer fixture (code/modules/1713/computers/modular/): research
 // gates, module slots and capabilities, the Files program, diskettes, the
 // printer, part removal and a native save round trip.
+#include "smartphone_flashlight.dm"
+
 var/mc_failures = 0
 /world
 	hub = ""
@@ -234,6 +236,7 @@ var/mc_failures = 0
 	mc_check(PC.fault() == "It is not in a phone.", "the apps run only inside the phone")
 	PC.forceMove(P)
 	PC.drive().write_file("contacts", "Ada 4321")
+	mc_prepare_smartphone_flashlight(P)
 	// Smart Home over the network.
 	if (!smart_hubs)
 		smart_hubs = list()
@@ -630,6 +633,7 @@ var/mc_failures = 0
 		var/obj/item/weapon/telephone/mobile/smartphone/RPhone = locate(/obj/item/weapon/telephone/mobile/smartphone) in locate(25, 3, 1)
 		var/obj/structure/modular_computer/phone/RPC = RPhone ? locate(/obj/structure/modular_computer/phone) in RPhone : null
 		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
+		mc_check_restored_smartphone_flashlight(RPhone)
 		var/obj/structure/data_modem/RM = locate(/obj/structure/data_modem) in locate(3, 3, 2)
 		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
 		var/obj/structure/data_dish/RDish = locate(/obj/structure/data_dish) in locate(2, 11, 2)
