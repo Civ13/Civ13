@@ -8,6 +8,8 @@ Production sources run in the shared resource-extraction constructor fixture wit
 
 The probe covers phases 1 and 2 of modular aircraft (`code/modules/1713/machinery/modular_vehicles/aircraft/`):
 
+- **Crossing recovery (`crossing_recovery.dm`):** the fixed-wing edge controller uses the real party gate and codec with simulated peer and escrow replies. A wake timeout and escrow refusal leave the trainer's original column, seats and crew in place. Its pilot turns and retries. The cargo plane keeps its stowed load and fuel on refusal, and an accepted payload carries the load with the cruise charge deducted.
+
 - **Build:** the admin-spawned light plane builds twelve frames in a 4x4 turning square with four wheels, an engine, a fuel tank and a pilot's seat whose control column steers it.
 - **Airstrip spawner:** lays a 3x16 runway with the light plane parked at its north end, which can take off from it and land back on it.
 - **Taxiing (`taxi.dm`):** on a clean patch of ground the light plane taxis like a car: first gear rolls it forward, steering left and right turns it on the ground, reverse backs it up without turning, and it taxis into the 4x4 hangar bay (where the hangar sees it as parked) and backs out again; reversing at full throttle builds no takeoff roll. A landing rolls on at first gear's taxi pace.

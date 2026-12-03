@@ -625,7 +625,7 @@ var/global/list/airborne_aircraft = list()
 			stopmovementloop()
 			return FALSE
 		return ..()
-	if (!check_engine() || currentspeed < stall_gear)
+	if (air_crossing_asking || !check_engine() || currentspeed < stall_gear)
 		return FALSE
 	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	for (var/obj/structure/vehicleparts/frame/F in frames())

@@ -205,6 +205,7 @@
 	air_crossing_asking = FALSE
 	if (result)
 		edge_blocked = TRUE
+		log_game("Air crossing: [name] stayed at the edge for [route[1]]: [result]")
 		pilot_message(SPAN_WARNING("[result] Turn back or you will stall."))
 
 #undef AIR_EDGE_LEG_TILES

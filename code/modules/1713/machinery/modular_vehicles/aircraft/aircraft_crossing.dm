@@ -2,7 +2,7 @@
 // Flying a plane to another land (docs/aircraft-crossing.md)
 // ------------------------------------------------------------
 // A plane flown off a linked map edge (aircraft_edge.dm) crosses here: the
-// flight burns fuel for the distance, the plane is packed with the bounded
+// flight charges fuel for the distance on acceptance. The bounded
 // vehicle codec (extraction/vehicle_codec.dm, as hangars store it) and
 // travels in the pilot's payload, and the crew follow as ordinary region
 // travellers (region_travel.dm). The other world builds her in its open sky,
@@ -10,8 +10,8 @@
 // takes the controls again.
 //
 // A plane the codec cannot pack (too big, something aboard it cannot carry)
-// keeps flying where she is and the pilot is told why. A plane nobody could
-// take is built again where she was.
+// stays with her original controls and crew. The whole party and plane
+// leave only after their escrow is recorded.
 // ============================================================
 
 // Tiles in from the map edge a plane may set off from, and comes in at.
@@ -41,13 +41,97 @@ var/global/list/air_crossing_planes = list()
 	desc = "Open sky beyond the edge of the land."
 	invisibility = 101
 	icon = null
-	var/list/pending = null
+	should_save = FALSE
+	var/tmp/obj/structure/vehicleparts/axis/aircraft/airframe
+	var/tmp/mob/living/human/pilot
+	var/tmp/legs
+	var/tmp/flight_id
+	var/tmp/list/crew_tiles
+	var/tmp/list/plane_record
+	var/tmp/datum/extraction_vehicle_transfer/capture
 
 /obj/structure/region_gate/air_crossing/accepts_arrivals()
 	return FALSE
 
 /obj/structure/region_gate/air_crossing/travel_extra(mob/living/human/H)
-	return pending
+	return H == pilot ? list("flight" = flight_id, "pilot" = 1, "plane" = plane_record) : list("flight" = flight_id)
+
+/obj/structure/region_gate/air_crossing/departure_fast_escrow()
+	return FALSE
+
+/obj/structure/region_gate/air_crossing/departure_whole_party()
+	return TRUE
+
+/obj/structure/region_gate/air_crossing/departure_in_place()
+	return TRUE
+
+/obj/structure/region_gate/air_crossing/departure_member_near(mob/living/human/H)
+	return !QDELETED(airframe) && !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
+
+/obj/structure/region_gate/air_crossing/departure_leave_behind(mob/living/human/H)
+	if (H == pilot && airframe.wheel?.loc == H)
+		return list(airframe.wheel)
+	return null
+
+/obj/structure/region_gate/air_crossing/departure_prepare_party(list/ready)
+	var/reason = airframe.air_crossing_refusal(pilot)
+	if (reason)
+		return reason
+	var/need = airframe.air_crossing_fuel_need(legs, pilot)
+	var/fuel = airframe.fuel_holding(need)
+	if (!fuel)
+		return "She has too little fuel to reach that land."
+	capture = new
+	capture.ignore_ground = TRUE
+	capture.flight_crew = ready
+	if (!capture.capture(airframe, TRUE, TRUE))
+		return "She cannot make the flight: [capture.last_error || "the aircraft changed"]."
+	var/datum/extraction_vehicle_codec/codec = new
+	var/list/record = codec.encode(airframe, capture)
+	if (!record)
+		return "She cannot make the flight: [codec.last_error]."
+	air_crossing_charge_fuel(record, fuel, need)
+	plane_record = list("v" = 1, "record" = record, "name" = airframe.name, "dir" = airframe.dir, "gear" = airframe.currentspeed,
+		"state" = airframe.flight_state, "from" = list(capture.origin.x, capture.origin.y, capture.origin.z))
+	if (isnum(airframe.air_edge_along))
+		plane_record["along"] = airframe.air_edge_along
+	return null
+
+/obj/structure/region_gate/air_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
+	if (H == pilot && airframe.wheel?.loc == H)
+		H.remove_from_mob(airframe.wheel)
+		airframe.wheel.forceMove(airframe.wheel.drivingchair)
+	H.stop_pulling()
+	if (H.buckled)
+		H.buckled.unbuckle_mob()
+
+/obj/structure/region_gate/air_crossing/departure_party_finished()
+	log_game("Air crossing: [airframe.name] left for [destination] with [crew_tiles.len] aboard (flight [flight_id]).")
+	for (var/obj/item/I in capture.cargo)
+		qdel(I)
+	for (var/obj/O in capture.parts - capture.cargo)
+		for (var/obj/child in O.contents.Copy())
+			if (!istype(child, /atom/movable/lighting_overlay))
+				qdel(child)
+		if (istype(O, /obj/structure/vehicleparts/frame))
+			O:broken = TRUE
+		if (O != airframe)
+			qdel(O)
+	qdel(airframe)
+
+// The source tank stays untouched during escrow. Only the destination's
+// encoded tank pays for the cruise leg.
+/proc/air_crossing_charge_fuel(list/record, fuel, amount)
+	var/list/nodes = record["nodes"]
+	var/list/engine = nodes[nodes[1]["refs"]["engine"]]
+	var/list/tank = nodes[engine["refs"]["fueltank"]]
+	for (var/list/entry in tank["fuel"])
+		if (entry["id"] != fuel)
+			continue
+		entry["volume"] -= amount
+		if (entry["volume"] <= 0)
+			tank["fuel"] -= list(entry)
+		break
 
 /obj/structure/region_gate/air_crossing/attack_hand(mob/living/human/user)
 	return
@@ -111,34 +195,6 @@ var/global/list/air_crossing_planes = list()
 		return "Wait a moment: the world is being saved."
 	return null
 
-// Takes the stopped plane apart into a record. Returns list("record", "transfer"),
-// or text when the codec refuses her. Deletes nothing.
-/// Packs the aircraft for a crossing and returns its encoded data.
-/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_pack()
-	// Between steps her next step is already queued; the codec wants her still.
-	var/queued = movement_processes
-	movement_processes = 0
-	. = air_crossing_encode()
-	movement_processes = queued
-
-/// Encodes the aircraft and its stored contents for a crossing.
-/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_encode()
-	var/list/flags = list()
-	for (var/obj/O in vehicle_storage_objects(components | transporting))
-		flags[O] = O.should_save
-	var/datum/extraction_vehicle_codec/codec = new
-	codec.ignore_ground = TRUE
-	var/list/record = codec.encode(src)
-	var/datum/extraction_vehicle_transfer/transfer = new
-	transfer.ignore_ground = TRUE
-	if (!record || !transfer.capture(src, TRUE))
-		for (var/obj/O in flags)
-			if (!QDELETED(O))
-				O.should_save = flags[O]
-		var/why = codec.last_error ? codec.last_error : transfer.last_error
-		return "She cannot make the flight[why ? ": [why]" : ""]. Only a plane that fits a hangar, with nothing loose aboard but what is stowed in her hold, can fly that far."
-	return list("record" = record, "transfer" = transfer)
-
 // Gear, engine and course back as they were, with pilot at the controls.
 /// Resumes the aircraft after a crossing with the given gear, putting pilot back at the controls.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_resume(gear, mob/living/human/pilot)
@@ -182,13 +238,17 @@ var/global/list/air_crossing_planes = list()
 		var/turf/T = get_turf(O)
 		if (T && !(T in decks))
 			decks += T
-	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks)
-	. = air_cross_on(id, tiles, pilot, need, fuel)
+	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks, preserve_pull = TRUE)
+	try
+		. = air_cross_on(id, tiles, pilot)
+	catch(var/exception/e)
+		log_game("Air crossing: [name]'s flight to [id] stopped: [e.name] ([e.file]:[e.line]).")
+		. = "The flight could not be completed."
 	travel_hold_end(held)
 
 // The rest of air_cross(), with everyone aboard held still.
 /// Continues a crossing to the peer land id once fuel and the peer are checked.
-/obj/structure/vehicleparts/axis/aircraft/proc/air_cross_on(id, tiles, mob/living/human/pilot, need, fuel)
+/obj/structure/vehicleparts/axis/aircraft/proc/air_cross_on(id, tiles, mob/living/human/pilot)
 	var/list/peer = shard_group.peers[id]
 	var/reason
 	if (peer["state"] != "UP")
@@ -206,134 +266,47 @@ var/global/list/air_crossing_planes = list()
 	reason = air_crossing_refusal(pilot)
 	if (reason)
 		return reason
-	// The control column goes back in its seat: it is part of her, not the pilot's kit.
-	stow_column(pilot)
-	. = air_cross_crew(id, tiles, pilot, need, fuel)
-	if (. && !QDELETED(src) && !QDELETED(pilot) && wheel && wheel.loc == wheel.drivingchair && pilot.buckled == wheel.drivingchair)
-		pilot.put_in_active_hand(wheel)
+	return air_cross_crew(id, tiles, pilot)
 
-/// Stows the control column back into its chair from the pilot.
-/obj/structure/vehicleparts/axis/aircraft/proc/stow_column(mob/living/human/pilot)
-	if (wheel && wheel.drivingchair && wheel.loc == pilot)
-		pilot.remove_from_mob(wheel)
-		wheel.forceMove(wheel.drivingchair)
-
-// The rest of air_cross(), once the column is stowed.
-/// Checks and gathers the crew for a crossing. Returns a refusal message when someone cannot make it.
-/obj/structure/vehicleparts/axis/aircraft/proc/air_cross_crew(id, tiles, mob/living/human/pilot, need, fuel)
-	var/list/crew = list()
+/// Sends the pilot and everyone aboard in one escrow, with the pilot carrying the plane.
+/obj/structure/vehicleparts/axis/aircraft/proc/air_cross_crew(id, tiles, mob/living/human/pilot)
+	var/list/crew = list(pilot)
 	for (var/mob/living/M in transporting)
 		if (!ishuman(M))
 			return "She cannot fly that far with [M] aboard."
-		var/mob/living/human/H = M
-		var/problem = null
-		if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
-			problem = "only players with a BYOND account can make the flight"
-		else if (H.stat != CONSCIOUS || H.restrained())
-			problem = "[H.real_name] cannot make the flight like this"
-		else
-			var/list/items = H.region_travel_items()
-			if (istext(items))
-				problem = "[H.real_name]: [items]"
-		if (problem)
-			return "She cannot fly on: [problem]."
-		crew += H
-	// The pilot carries her and so lands first.
-	crew -= pilot
-	crew.Insert(1, pilot)
-	var/flight = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
-	var/gear = currentspeed
-	var/state = flight_state
-	var/turf/pivot = get_turf(src)
-	var/obj/structure/region_gate/air_crossing/gate = new(pivot)
-	gate.destination = id
-	// Everyone waits in the gate while she is packed, so nothing aboard counts twice.
-	moving = FALSE
-	currentspeed = 0
-	air_crossing_hold = world.time + AIR_CROSSING_HOLD
+		crew |= M
 	for (var/mob/living/human/H in crew)
-		H.stop_pulling()
-		if (H.buckled)
-			H.buckled.unbuckle_mob()
+		if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
+			return "She cannot fly on: only players with a BYOND account can make the flight."
+		if (H.stat != CONSCIOUS || H.restrained())
+			return "She cannot fly on: [H.real_name] cannot make the flight like this."
+	var/obj/structure/region_gate/air_crossing/gate = new(null)
+	gate.destination = id
+	gate.airframe = src
+	gate.pilot = pilot
+	gate.legs = tiles
+	gate.flight_id = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
+	gate.crew_tiles = list()
+	for (var/mob/living/human/H in crew)
 		if (H.client)
 			H.record_persistence_owner()
 		else
 			H.persistence_owner_ckey = agent_travel_account(H)
-		H.forceMove(gate)
-	driver = null
-	if (engine)
-		engine.on = FALSE
-	transporting -= crew
-	var/list/packed = air_crossing_pack()
-	if (istext(packed))
-		air_crossing_hold = 0
-		air_crossing_resume(gear, pilot)
-		for (var/mob/living/human/H in crew - pilot)
-			H.forceMove(pivot)
+		gate.crew_tiles[H] = H.loc
+	var/list/party
+	try
+		party = gate.depart_party(crew)
+	catch(var/exception/e)
 		qdel(gate)
-		return packed
-	var/list/record = packed["record"]
-	var/datum/extraction_vehicle_transfer/transfer = packed["transfer"]
-	var/list/plane = list("v" = 1, "record" = record, "name" = name, "dir" = dir, "gear" = gear, "state" = state, "from" = list(pivot.x, pivot.y, pivot.z))
-	// Flown off an edge (aircraft_edge.dm): she comes in where her line reaches.
-	if (isnum(air_edge_along))
-		plane["along"] = air_edge_along
-	burn_crossing_fuel(fuel, need)
-	log_game("Air crossing: [key_name(pilot)] flies [name] ([crew.len] aboard) from [pivot.x],[pivot.y],[pivot.z] to [id] (flight [flight], [need] fuel).")
-	// She leaves the sky before anyone goes, so nothing aboard can be taken twice.
-	for (var/obj/item/I in transfer.cargo)
-		qdel(I)
-	for (var/obj/O in transfer.parts - transfer.cargo)
-		for (var/obj/child in O.contents.Copy())
-			if (!istype(child, /atom/movable/lighting_overlay))
-				qdel(child)
-		if (istype(O, /obj/structure/vehicleparts/frame))
-			O:broken = TRUE
-		if (O != src)
-			qdel(O)
-	var/carried = FALSE
-	var/list/stayed = list()
-	for (var/mob/living/human/H in crew)
-		if (QDELETED(H) || H.loc != gate)
-			continue
-		gate.pending = list("flight" = flight)
-		if (H == pilot)
-			gate.pending["pilot"] = 1
-		if (!carried)
-			gate.pending["plane"] = plane
-		var/result = gate.depart(H)
-		if (result == "departed")
-			carried = TRUE
-		else
-			stayed += H
-			to_chat(H, SPAN_WARNING("You stay behind: [result]"))
-	gate.pending = null
-	if (!carried)
-		var/obj/structure/vehicleparts/axis/aircraft/again = air_crossing_build(plane, pivot, null)
-		for (var/mob/living/human/H in stayed)
-			H.forceMove(pivot)
-		if (again)
-			again.air_crossing_hold = 0
-			again.air_crossing_resume(gear, (pilot in stayed) ? pilot : null)
-		qdel(gate)
-		qdel(src)
-		return "Nobody could make the flight."
-	// She has gone; whoever could not follow comes down at the nearest arrival point.
-	var/turf/ashore = region_travel_arrival_turf() || pivot
-	for (var/mob/living/human/H in stayed)
-		H.forceMove(ashore)
-		to_chat(H, SPAN_WARNING("[plane["name"]] flew on without you. You are set down here."))
+		throw e
 	qdel(gate)
-	qdel(src)
-	return null
-
-/// Removes amount of the given fuel from the engine tank.
-/obj/structure/vehicleparts/axis/aircraft/proc/burn_crossing_fuel(fuel, amount)
-	var/obj/structure/engine/internal/E = engine
-	if (istype(E) && E.fueltank && E.fueltank.reagents)
-		E.fueltank.reagents.remove_reagent(fuel, amount)
-
-// ---------------------------------------------------------------- arriving
+	if (length(party["departed"]) == crew.len)
+		return null
+	var/list/stayed = party["stayed"]
+	for (var/mob/living/human/H in crew)
+		if (stayed[H])
+			to_chat(H, SPAN_WARNING("You stay aboard: [stayed[H]]"))
+	return stayed[pilot] || "Nobody could make the flight."
 
 // The open-air level planes fly on here: the lowest level of open sky with
 // ground under it, or null.
