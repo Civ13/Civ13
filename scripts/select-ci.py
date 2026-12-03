@@ -76,6 +76,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_navigation_replay.py',
     'tests/agent_control/test_needs_routines.py',
     'tests/agent_control/test_voice.py',
+    'tests/agent_control/test_inactive_jobs.py',
 })
 # Explicitly opt-in source-bound fixture; do not admit its native runner to CI.
 AGENT_CONTROL_MANUAL_NATIVE = frozenset({
@@ -96,7 +97,8 @@ AGENT_PARITY_MANUAL_NATIVE = frozenset({
     'tests/agent_control/travel_probe.dm',
 })
 # Included only by the existing opt-in observe fixture; never auto-run on addition.
-AGENT_OBSERVE_MANUAL_NATIVE = frozenset({'tests/agent_observe/action_contract_probe.dm'})
+AGENT_OBSERVE_MANUAL_NATIVE = frozenset({'tests/agent_observe/action_contract_probe.dm',
+                                        'tests/agent_observe/inactive_slot_probe.dm'})
 AGENT_CI_DIGEST_OFFLINE_TESTS = frozenset({'tests/agent_ci_digest/test_ci_digest.py'})
 LOCAL_CI_OFFLINE_TESTS = frozenset({'tests/local_ci/test_local_ci.py'})
 FARMERS_ALMANAC_OFFLINE_TESTS = frozenset({'tests/farmers_almanac/test_farmers_almanac.py'})
