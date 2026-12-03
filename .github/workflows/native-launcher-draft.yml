@@ -1,0 +1,101 @@
+name: Stage verified Windows launcher draft
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact successfully tested launcher commit already on master
+        required: true
+        type: string
+      build_run_id:
+        description: Successful Native Windows launcher run for that commit
+        required: true
+        type: string
+      draft_release_id:
+        description: Numeric ID of the unpublished launcher release
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.repository == 'Civ13/Civ13' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      DRAFT_RELEASE_ID: ${{ inputs.draft_release_id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify trusted source and successful Windows build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:SOURCE_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or
+              $env:BUILD_RUN_ID -cnotmatch '^[1-9][0-9]{0,18}$' -or
+              $env:DRAFT_RELEASE_ID -cnotmatch '^[1-9][0-9]{0,18}$') {
+            throw 'Expected a full source SHA and numeric run and draft IDs.'
+          }
+          git merge-base --is-ancestor $env:SOURCE_COMMIT HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'The build source must already be on master.' }
+          git checkout --detach $env:SOURCE_COMMIT
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -cne $env:SOURCE_COMMIT) {
+            throw 'Draft source checkout failed.'
+          }
+          $raw = gh api "repos/Civ13/Civ13/actions/runs/$env:BUILD_RUN_ID"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the Windows build run.' }
+          $run = $raw | ConvertFrom-Json
+          if ($run.head_sha -cne $env:SOURCE_COMMIT -or $run.conclusion -cne 'success' -or
+              $run.status -cne 'completed' -or $run.path -cne '.github/workflows/native-launcher.yml' -or
+              $run.head_repository.full_name -ine 'Civ13/Civ13') {
+            throw 'Expected the successful native Windows validation workflow on the exact source SHA.'
+          }
+          $raw = gh api "repos/Civ13/Civ13/actions/runs/$env:BUILD_RUN_ID/artifacts?name=Civ13-Windows-launcher-$env:SOURCE_COMMIT"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read Windows build artifact metadata.' }
+          $inventory = $raw | ConvertFrom-Json
+          if ($inventory.total_count -ne 1 -or $inventory.artifacts[0].expired -ne $false -or
+              $inventory.artifacts[0].size_in_bytes -le 0 -or
+              $inventory.artifacts[0].digest -cnotmatch '^sha256:[0-9a-f]{64}$') {
+            throw 'Expected one nonempty, unexpired exact-head Windows artifact with a digest.'
+          }
+          Write-Output "Windows run $($run.id), attempt $($run.run_attempt), head $($run.head_sha), artifact $($inventory.artifacts[0].id), archive $($inventory.artifacts[0].digest)"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          name: Civ13-Windows-launcher-${{ inputs.source_commit }}
+          path: ${{ runner.temp }}/launcher-draft-artifact
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify embedded identity and stage only to the existing draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content tools/opendream-client/native/version.json -Raw | ConvertFrom-Json).version
+          $exe = Get-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'launcher-draft-artifact/Civ13.exe')
+          $product = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe.FullName).ProductVersion
+          if ($exe.Length -le 0 -or $product -cne "$version+$env:SOURCE_COMMIT") {
+            throw 'Windows file identity differs from the exact source version and SHA.'
+          }
+          $result = & $exe.FullName --version
+          if ($LASTEXITCODE -ne 0 -or ($result | ConvertFrom-Json).version -cne $version) {
+            throw 'Packaged launcher version or startup check failed.'
+          }
+          & $exe.FullName --self-check
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged launcher self-check failed.' }
+          $sha = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $output = Join-Path $env:RUNNER_TEMP 'launcher-draft-metadata'
+          Write-Output "Verified $product, $($exe.Length) bytes, SHA-256 $sha"
+          $receipt = & python tools/opendream-client/native/release.py stage-draft --draft-release-id $env:DRAFT_RELEASE_ID --output $output --executable $exe.FullName
+          if ($LASTEXITCODE -ne 0 -or ($receipt | ConvertFrom-Json).sha256 -cne $sha) {
+            throw 'Draft staging or readback verification failed.'
+          }
+          Write-Output $receipt
