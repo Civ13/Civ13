@@ -66,6 +66,18 @@ class Schools(unittest.TestCase):
         # The school framework names no weapon; martial_weapons.dm does.
         self.assertNotIn('/obj/item/weapon', SOURCE)
 
+    def test_school_picker_keeps_confirmation_and_revalidates_both_replies(self):
+        verb = SOURCE.split('/mob/living/human/verb/choose_martial_school()', 1)[1].split('// --- Forms', 1)[0]
+        pick = verb.index('picked = pick_option(')
+        confirm = verb.index('player_alert(', pick)
+        apply = verb.index('set_martial_school(picked)', confirm)
+        self.assertIn('martial_school_choice_live(chooser, had_client, current_school, current_lock)', verb[pick:confirm])
+        self.assertIn('martial_school_choice_live(chooser, had_client, current_school, current_lock)', verb[confirm:apply])
+        self.assertIn('!martial_school_known(picked)', verb[confirm:apply])
+        live = SOURCE.split('/mob/living/human/proc/martial_school_choice_live(', 1)[1].split('\n\n', 1)[0]
+        for check in ('stat != DEAD', 'client == chooser', 'martial_school == current_school', 'martial_school_lock == current_lock'):
+            self.assertIn(check, live)
+
 
 class Training(unittest.TestCase):
     def test_gear_recipes_and_research(self):

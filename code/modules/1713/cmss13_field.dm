@@ -206,11 +206,19 @@
 	if (floor_exercise_busy)
 		do_floor_exercise()
 		return
-	var/choice = WWinput(src, "Push-ups train strength and sit-ups train stamina, up to [FLOOR_EXERCISE_CAP]. You keep going, three repetitions to a set, until you move, tire or use Stop Exercise.", "Floor Exercise", "Cancel", list("Push-ups", "Sit-ups", "Cancel"))
-	if (choice == "Push-ups")
-		do_floor_exercise("push-ups")
-	else if (choice == "Sit-ups")
-		do_floor_exercise("sit-ups")
+	var/client/chooser = client
+	var/had_client = !!chooser
+	var/token = exercise_token
+	var/list/rows = list(
+		picker_option("Push-ups", "Train strength.", value = "push-ups"),
+		picker_option("Sit-ups", "Train stamina.", value = "sit-ups"))
+	var/choice = pick_option(src, "Train up to [FLOOR_EXERCISE_CAP]. Each set takes [FLOOR_EXERCISE_REPS] repetitions. You keep going until you move, tire or use Stop Exercise.", "Floor Exercise", rows)
+	if (!choice || QDELETED(src) || client != chooser || (had_client && (!chooser || chooser.mob != src)))
+		return
+	// An old choice must not stop a session started from another prompt.
+	if (floor_exercise_busy || exercise_token != token)
+		return
+	do_floor_exercise(choice)
 
 #undef FLOOR_EXERCISE_CAP
 #undef FLOOR_EXERCISE_RATE
