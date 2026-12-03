@@ -49,6 +49,11 @@
 	var/list/tannin_facts = crafting_atlas_reference.resources["tannin"]
 	var/list/tannin_reference = crafting_atlas_reference.description_reference("tannin", tannin_facts["desc"])
 	check_atlas(tannin_reference?["id"] == "/material/dryhide" && findtext(tannin, "Basic Toolmaking"), "tannin links to dry hide and explains the knowledge requirement")
+	var/list/drill = crafting_atlas_reference.resources["/obj/item/weapon/flame/fire_drill"]
+	var/list/pouch_reference = crafting_atlas_reference.description_reference("/obj/item/weapon/flame/fire_drill", drill["desc"])
+	check_atlas(pouch_reference?["id"] == "/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch", "fire drill links to the exact fire pouch")
+	var/charcoal_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/ore/charcoal")
+	check_atlas(findtext(charcoal_guidance, "2 to 20") && findtext(charcoal_guidance, "five minutes"), "charcoal guidance shows the clamp's load range and cycle")
 	var/leather = crafting_atlas_reference.acquisition_html("/material/leather")
 	check_atlas(findtext(leather, "Tan a dry hide into leather") && !findtext(leather, "Butcher large mammals") && !findtext(leather, "Butcher mammals for raw hides"), "full catalog no direct animal leather route")
 	if (!atlas_failed)
