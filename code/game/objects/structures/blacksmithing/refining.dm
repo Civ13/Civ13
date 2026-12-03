@@ -66,10 +66,15 @@
 					return TRUE
 				visible_message("<span class='warning'>[H] deconstructs \the [src].</span>")
 				empty()
+				refund_furnace_dismantle()
 				qdel(src)
 				return TRUE
 
 	return FALSE
+
+// Furnaces with recoverable construction materials override this hook.
+/obj/structure/furnace/proc/refund_furnace_dismantle()
+	return
 
 /obj/structure/furnace/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!I || !I.loc)
@@ -221,6 +226,29 @@
 	desc = "A stone kiln, used for metallurgy."
 	icon_state = "stone_kiln"
 	base_state = "stone_kiln"
+	// Record the actual debit and the exact stack path so it can rejoin the original supply.
+	var/stone_build_units
+	var/stone_build_type
+
+/obj/structure/furnace/kiln/stone/can_dismantle_with_hammer(mob/user)
+	if (not_disassemblable || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+		return FALSE
+	return ..()
+
+/obj/structure/furnace/kiln/stone/refund_furnace_dismantle()
+	var/turf/site = get_turf(src)
+	if (!site || (!isnull(stone_build_units) && stone_build_units <= 0))
+		return
+	var/path = stone_build_type
+	var/units = stone_build_units
+	if (isnull(units))
+		// Old upgrades always paid ten. Older standalone builds could have a discount.
+		units = istype(src, /obj/structure/furnace/kiln/stone/campfire) ? 10 : 9
+		path = /obj/item/stack/material/stone
+	if (units <= 0 || !ispath(path, /obj/item/stack/material/stone))
+		return
+	stone_build_units = 0
+	spawn_stack(path, site, units)
 
 /obj/structure/furnace/kiln/sandstone
 	name = "sandstone kiln"
