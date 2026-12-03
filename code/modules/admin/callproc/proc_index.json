@@ -6595,6 +6595,7 @@
 "/obj/item/ship_draught:draught_import": ["mob/living/human/H, datum/callback/recheck = null", "Asks H for a pasted design code and imports it into this sheet. Returns the kind row or null."],
 "/obj/item/ship_draught:draught_import_in_window": ["mob/living/human/H, from_window, datum/callback/recheck = null", "Imports a design code for H and reopens the window named from_window for the new kind."],
 "/obj/item/ship_draught:draught_kind_row": ["", "Returns the kind table row for the drawn design code, or null when nothing is drawn."],
+"/obj/item/ship_draught:draught_pick_action": ["mob/living/human/H, summary, list/options", "Ask for a design-sheet action and discard an answer if the sheet or user changed."],
 "/obj/item/ship_draught:draughts_name": ["", "Returns the name of the drawn draught, or null when blank."],
 "/obj/item/ship_draught:framed_plan_diagram": ["", "Builds the framed plan diagram of the draught's design for hanging in a frame. Returns null if the design cannot be read."],
 "/obj/item/ship_draught:harbor_plan": ["", "Returns the harbor plan decoded from this sheet's design code."],

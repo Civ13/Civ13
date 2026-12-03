@@ -80,12 +80,14 @@ var/global/list/draught_kinds = draught_kinds_list()
 	var/typed = design_code_ask(H, name, "Paste a ship, submarine, vehicle, airship, train, railway, space station, spacecraft, underwater base, rocket, harbor, contraption, house or waterworks design code (C13SHIP/..., C13SUB/..., C13CAR/..., C13AIR/..., C13TRAIN/..., C13STATION/..., C13CRAFT/..., C13SEABASE/..., C13ROCKET/..., C13RAIL/..., C13HARBOR/..., C13MECH/..., C13HOUSE/... or C13WATER/...). It replaces what is drawn on this sheet.", draught_code_max())
 	if (!typed || QDELETED(src) || QDELETED(H) || !(sketch_for(H) || (src in H.get_contents())) || (recheck && !recheck.Invoke()))
 		return null
-	var/kind = design_code_kind(typed)
 	// The prompt can outlive the holder, connection or another edit of the sheet.
-	if (kind == "HARBOR" || design_code_kind(expected_code) == "HARBOR" || design_code_kind(draught_code) == "HARBOR")
-		if (!harbor_can_draw(H, src) || H.client != connection || draught_code != expected_code || persistence_admission_changed(admission))
+	if (H.incapacitated() || H.client != connection || (connection && connection.mob != H) || draught_code != expected_code || persistence_admission_changed(admission))
+		return null
+	var/kind = design_code_kind(typed)
+	if (kind == "HARBOR" || design_code_kind(expected_code) == "HARBOR")
+		if (!harbor_can_draw(H, src))
 			return null
-	if (kind == "MECH" && (!connection || H.client != connection || connection.mob != H || !ship_designer_can_draw(H, src) || !in_hand(H) || draught_code != expected_code || persistence_admission_changed(admission)))
+	if (kind == "MECH" && (!connection || !ship_designer_can_draw(H, src) || !in_hand(H)))
 		return null
 	var/list/K = draught_kinds[kind]
 	if (K && length(typed) > K["max"])

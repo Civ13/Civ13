@@ -538,7 +538,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 
 /// Shows H a menu to draw on, export or import the sheet's vehicle design D.
 /obj/item/ship_draught/proc/vehicle_sheet_menu(mob/living/human/H, datum/vehicle_draught/D)
-	var/choice = WWinput(H, D.summary_text(H), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(H), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_vehicle_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)

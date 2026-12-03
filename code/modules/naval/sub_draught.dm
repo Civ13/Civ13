@@ -456,7 +456,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 // The sheet in hand when it carries a submarine.
 /// Opens the submarine sheet menu for H, showing the summary of draught D.
 /obj/item/ship_draught/proc/sub_sheet_menu(mob/living/human/H, datum/sub_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_sub_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)
