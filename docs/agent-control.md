@@ -882,6 +882,76 @@ python tools/agent-control/visitor_voice.py --start raid --size 4
 python tools/agent-control/visitor_voice.py --once
 ```
 
+### Balanced play preview
+
+Start the existing `autopilot.py --character <ref>` or `autopilot.py --watch`
+entry point with `--balanced-play` to try the early progression scheduler.
+`--watch` forwards the option to each child. It uses the same character
+observations, action parser, hand and tool checks, and guarded action queue.
+
+- Critical food, water, health, temperature and flood responses take priority
+  over scheduled work, even when the director sets a need's weight to zero.
+  A supported, dry, open adjacent roof gives an overheated Ada a shade target.
+  Existing combat reflexes can still interrupt the schedule. When there is
+  no scripted response to a critical need, Ada can ask for help at the next
+  director review.
+- In safe conditions an applicable maintenance action gets a turn after two
+  advancement turns. The first milestones are **flint** (gather flint from a
+  rock) and **campfire** (observe a campfire at the current site). Raw flint
+  can be collected before Stone Arms research. The campfire uses four logs
+  already carried, gathered from nearby loose stacks, or produced with the
+  existing woodcutting script. Each milestone has three attempts to improve
+  its observed checkpoint. On a stall the scheduler attempts the other
+  milestone and waits six observed turns before reconsidering the stalled one. Character memory
+  retains the active milestone, completed milestones and milestone cooldowns.
+- A quiet review asks for `{"plan":[],"milestone":"flint"}` or another listed
+  option. The active goal stays selected until observed completion or stall.
+  Invalid choices fall back to script selection. `--director-every` sets the
+  minimum turn gap for scheduled reviews (eight by default). Open game prompts
+  still get a direct response. Voice calls, if enabled, use the existing voice
+  loop. The run log reports choices, observed checkpoints, cooldowns, survival
+  actions and main-loop director calls.
+
+The offline replay runs the normal CLI with a fixture for game observations,
+guarded queue receipts and model replies. Run it with
+`python3 -B -m unittest discover -s tests/agent_control -p test_needs_routines.py -k BalancedPlayTests`.
+It covers critical hunger at zero model weight, hydration, adjacent shade,
+maintenance, three acknowledged crafts without a campfire, fallback to flint,
+and a successful campfire retry. It also checks an interruption during model
+inference, invalid review replies and a restart with a saved milestone.
+
+The main-loop model receives the existing system prompt and sanitized player
+observation, selected memory and recent exchanges. The history drops from ten
+exchanges to five when it overflows. Ollama receives a 200-token JSON output
+budget, and ordinary plans pass through the existing three-step ceiling and
+fresh-observation checks. `--num-ctx` overrides `num_ctx` from the selected
+config, with an 8192 fallback. The replay supplies 2048 to verify forwarding
+and exercises the generated messages with a deterministic stub.
+
+#### Next acceptance pass
+
+Use the [natural bootstrap fixture](../tests/natural_bootstrap/README.md) as
+the first research scenario. Build a bench from eight planks in a separate
+material-production check. Then in a disposable book-research world, found or
+join a faction through the player interface, acquire a blank book and writing
+slate, work at a bench in adequate light, assign Basic Toolmaking, retrieve the
+finished book, and study the chapter. Verify learned knowledge on a character
+subject to study requirements. The existing fixture provides an empty bench
+and applies that study requirement to its test character. Ada's ordinary
+agent body is exempt from personal recipe knowledge. Regional advancement
+still needs the map's faction or era prerequisites and can be verified through
+the normal prototype, demonstration and progression rules for that map.
+
+For the longer run, require survival through at least three full in-game days.
+Record any emergency action and the next resumed productive turn. Require a
+completed research chapter, a supported shelter and renewable food or wood
+production. Then establish a settlement reserve by harvesting and replanting a
+crop and stocking eight more planks after the bench is built, using player
+production or ordinary trade. Keep a count of survival, maintenance, research
+and settlement turns and report the longest safe gap per eligible category. Report main-loop
+model calls over total turns and compare the gap between quiet reviews with the
+configured interval. Use player-earned materials and progress throughout.
+
 ## Latency
 
 Every model turn prints where its time went, from Ollama's own counters:

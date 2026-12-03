@@ -2,10 +2,15 @@
 routines.py) and for the autopilot loop that runs them between the model's decisions. No BYOND runtime."""
 
 import concurrent.futures
+import copy
+import io
 import json
 import sys
+import tempfile
+import threading
 import types
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -466,6 +471,203 @@ class FakeModel:
         future = concurrent.futures.Future()
         future.set_result(self.answer)
         return future
+
+
+class MilestoneReplay(FakeGame):
+    """Offline game fixture with correlated receipts and scripted player-action effects."""
+
+    agent = "fixture"
+    token = "fixture"
+    timeout = 1
+
+    def __init__(self):
+        rock = {"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/rock", "dx": 1, "dy": 0}
+        camp = observe(me(z=1, right_hand={"ref": "[0xlogs]", "name": "wood logs", "amount": 4},
+                          left_hand={"ref": "[0xbread]", "name": "bread"}),
+                       nearby=[rock], terrain=[dict(RIVER, dx=1)])
+        camp["surroundings"] = {"north": {"blocked": False}}
+        super().__init__(camp)
+        self.receipts = []
+        self.guard = 0
+        self.turned = []
+        self.crafts = 0
+        self.flint_ready = False
+        self.ate = threading.Event()
+        self.pack = {}
+
+    def request(self, action, params=None):
+        if action == "character_observe":
+            self.guard += 1
+            state = copy.deepcopy(self.observation)
+            held = [state["self"][key] for key in ("left_hand", "right_hand")]
+            state["self"]["items"] = [{k: v for k, v in item.items() if k != "ref"}
+                                      for item in [*held, *self.pack.values()] if isinstance(item, dict)]
+            state["queue"] = {"guard": f"{self.guard:032x}", "pending": [], "running": False,
+                              "results": [r for r in self.receipts if r["id"] > params.get("queue_since", 0)]}
+            return {"ok": True, "result": state}
+        if action != "character_queue" or params["guard"] != f"{self.guard:032x}":
+            raise AssertionError(f"unexpected fixture action {action} {params}")
+        request_id = f"q{len(self.queued) + 1}"
+        actions = params["actions"]
+        self.queued.append(actions)
+        ids = []
+        for action in actions:
+            self.apply(action)
+            ids.append(len(self.receipts) + 1)
+            self.receipts.append({"id": ids[-1], "request_id": request_id, "state": "completed", "do": action["do"],
+                                  "ok": True, "detail": "fixture acknowledged"})
+        return {"ok": True, "request_id": request_id,
+                "result": {"state": "accepted", "request_id": request_id, "queued": ids}}
+
+    def apply(self, step):
+        body = self.observation["self"]
+        hand = body["active_hand"] + "_hand"
+        action, target = step["do"], step.get("target")
+        if action == "swap_hand":
+            body["active_hand"] = "left" if body["active_hand"] == "right" else "right"
+        elif action == "intent":
+            body["intent"] = step["intent"]
+        elif action == "equip":
+            item = body[hand]
+            if item != "empty":
+                self.pack[item["name"]] = item
+                body["carried"].append(f"{item['name']} (in bag)")
+                body[hand] = "empty"
+        elif action == "drop":
+            body[hand] = "empty"
+        elif action == "take":
+            item = step["item"]
+            body[hand] = self.pack.pop(item)
+            body["carried"].remove(f"{item} (in bag)")
+        elif action == "craft" and step["recipe"] == "campfire":
+            assert body[hand]["name"] == "wood logs" and body[hand]["amount"] == 4
+            self.crafts += 1
+            self.turned.append("craft campfire")
+            if self.crafts == 1 and not self.ate.is_set():
+                body["nutrition"] = 40
+            if self.flint_ready:
+                body[hand] = "empty"
+                self.observation["nearby"].append(dict(FIRE, dx=0, dy=0))
+        elif action == "click" and target == "[0xme]":
+            assert body[hand]["name"] == "bread" and body["intent"] == "help"
+            body[hand] = "empty"
+            body["nutrition"] = 390
+            self.ate.set()
+            self.turned.append("eat")
+            body["water"] = 40
+        elif action == "click" and target == "[0xriver]":
+            assert body[hand] == "empty" and body["intent"] == "grab"
+            body["water"] = 340
+            body["bladder"] = 420
+            self.turned.append("drink")
+        elif action == "verb" and step["name"] == "pee":
+            body["bladder"] = 0
+            self.turned.append("relieve")
+        elif action == "click" and target == "[0xrock]":
+            assert body[hand] == "empty" and body["intent"] == "grab"
+            body[hand] = {"ref": "[0xflint]", "name": "flint"}
+            self.flint_ready = True
+            self.turned.append("find flint")
+        elif action == "move":
+            assert step["dir"] == "north"
+            body["y"] += 1
+            body["bodytemperature"] = 310
+            self.turned.append("seek shade")
+        elif action not in ("face", "wait"):
+            raise AssertionError(f"unexpected player action {step}")
+
+
+class BalancedPlayTests(unittest.TestCase):
+    def replay(self, world, model, memory, steps=16, director_every=4):
+        output = io.StringIO()
+        with mock.patch.object(autopilot.AgentClient, "from_env", return_value=world), \
+                mock.patch.object(autopilot, "load_player_help_config", return_value={}), \
+                mock.patch.object(autopilot, "load_tips", return_value=[]), \
+                mock.patch.object(autopilot, "ask_ollama", side_effect=model) as inference, redirect_stdout(output):
+            code = autopilot.main(["--character", "[0xme]", "--balanced-play", "--model", "fixture", "--num-ctx", "2048",
+                                   "--no-voice", "--no-follow", "--catalog", "none", "--memory", memory, "--interval", "0",
+                                   "--stall-limit", "0", "--steps", str(steps), "--director-every", str(director_every)])
+        self.assertEqual(code, 0, output.getvalue())
+        return output.getvalue(), inference.call_args_list
+
+    def test_emergency_maintenance_and_stalled_goal_recovery_through_cli(self):
+        world = MilestoneReplay()
+        # The director keeps requesting the same milestone and setting hunger to zero.
+        answer = '{"plan":[],"milestone":"campfire","priorities":{"hunger":0}}'
+        with tempfile.TemporaryDirectory() as memory:
+            output, calls = self.replay(world, lambda *_, **__: answer, memory)
+            saved = json.loads((Path(memory) / "Ada.json").read_text())["progression"]
+        self.assertEqual(world.turned, ["craft campfire", "eat", "drink", "craft campfire", "relieve", "craft campfire",
+                                        "find flint", "craft campfire"], output)
+        self.assertIn("milestone campfire stalled after 3 attempts", output)
+        self.assertIn("rejected milestone outside the available choices", output)
+        self.assertIn("2 survival actions, 2 milestones reached, 1 milestone stalls", output)
+        self.assertEqual(saved["done"], ["flint", "campfire"])
+        self.assertNotIn("goal", saved)
+        self.assertEqual(len(calls), 4)
+        self.assertTrue(all(call.kwargs["num_ctx"] == 2048 for call in calls))
+        self.assertIn("options: flint, campfire", calls[0].args[2][-1]["content"])
+        self.assertIn("OBSERVATION", calls[0].args[2][-1]["content"])
+        self.assertNotIn("[0xrock]", calls[0].args[2][-1]["content"])
+
+    def test_invalid_review_cannot_run_low_level_actions_and_goal_survives_restart(self):
+        world = MilestoneReplay()
+        with tempfile.TemporaryDirectory() as memory:
+            output, calls = self.replay(world, lambda *_, **__: '{"plan":[{"do":"say","text":"fixture"}],"milestone":"campfire"}', memory, steps=1)
+            self.assertIn("milestone review needs an empty plan", output)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(world.turned, ["find flint"])
+            saved = json.loads((Path(memory) / "Ada.json").read_text())["progression"]
+            self.assertEqual(saved["goal"], "flint")
+            output, calls = self.replay(world, lambda *_, **__: '{"plan":[],"milestone":[]}', memory, steps=2)
+            self.assertIn("rejected milestone outside the available choices", output)
+            self.assertIn("milestone flint reached", output)
+            self.assertIn("MILESTONE: none | options: campfire", calls[0].args[2][-1]["content"])
+        self.assertNotIn("say", [a["do"] for actions in world.queued for a in actions])
+
+    def test_critical_hunger_interrupts_an_inflight_review(self):
+        world = MilestoneReplay()
+
+        def slow_review(*_, **__):
+            world.observation["self"]["nutrition"] = 40
+            if not world.ate.wait(3):
+                raise AssertionError("Ada waited for the model instead of eating")
+            return '{"plan":[],"milestone":"campfire"}'
+
+        output, calls = self.replay(world, slow_review, "none", steps=3)
+        self.assertIn("survival routine became urgent", output)
+        self.assertEqual(world.turned, ["eat", "drink"], output)
+        self.assertEqual(len(calls), 1)
+
+    def test_critical_heat_uses_a_supported_adjacent_roof_before_inference(self):
+        world = MilestoneReplay()
+        world.observation["self"]["bodytemperature"] = 329
+        world.observation["nearby"].append({"ref": "[0xroof]", "name": "roof", "type": "/obj/roof/thatch",
+                                            "supported": True, "dx": 0, "dy": 1})
+        _, calls = self.replay(world, lambda *_, **__: "{}", "none", steps=1)
+        self.assertEqual(world.turned, ["seek shade"])
+        self.assertFalse(calls)
+
+    def test_campfire_plans_to_collect_available_logs_before_making_tools(self):
+        loose_logs = {"ref": "[0xlogs]", "name": "wood logs", "item": True, "dx": 1, "dy": 0}
+        sit, _ = situation(observe(me(), nearby=[loose_logs]))
+        self.assertEqual(routines.milestone_step(sit, "campfire"), (0, [{"do": "pick_up", "target": "[0xlogs]"}]))
+
+    def test_campfire_does_not_count_unrelated_logs_as_a_completed_fire(self):
+        sit, _ = situation(observe(me(items=[{"name": "ship logbook", "amount": 4}])))
+        scheduler = routines.Routines(balanced=True)
+        with mock.patch("builtins.print"):
+            scheduler.observe_turn(sit)
+            scheduler.set_milestone('{"plan":[],"milestone":"campfire"}')
+            for _ in range(routines.STALL_LIMIT):
+                scheduler.schedule(sit, reviewed=True)
+                scheduler.observe_turn(sit)
+        self.assertNotIn("campfire", scheduler.state.get("done", []))
+        self.assertEqual(scheduler.milestone_options(), ["flint"])
+
+    def test_watch_passes_the_opt_in_to_the_character_process(self):
+        command = autopilot.watch_command(run_args(balanced_play=True), {"ref": "[0xme]"})
+        self.assertIn("--balanced-play", command)
 
 
 def run_args(**over):
