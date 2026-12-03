@@ -209,7 +209,15 @@ var/global/list/open_air_proxies = list()
 	P.glide_size = A.glide_size
 	// A raw loc change: no Enter/Entered, so nothing falls through open air.
 	if (P.loc != cell)
+		var/turf/sky/building/previous = P.loc
 		P.loc = cell
+		// Proxies can enter a concealed projection before the next view refresh.
+		// Only the clients masking either cell need to reconsider this proxy.
+		for (var/client/viewer in previous?.look_up_occluded_viewers)
+			if (!(viewer in cell.look_up_occluded_viewers))
+				viewer.set_look_up_mask(P, FALSE)
+		for (var/client/viewer in cell.look_up_occluded_viewers)
+			viewer.set_look_up_mask(P, TRUE)
 	if (P.step_x != A.step_x)
 		P.step_x = A.step_x
 	if (P.step_y != A.step_y)
@@ -234,6 +242,9 @@ var/global/list/open_air_proxies = list()
 
 // Examine reads what is shown (right-click > Examine on it).
 /obj/effect/open_air_proxy/examine(mob/user, var/distance = -1, var/infix = "", var/suffix = "")
+	var/list/look_up_masks = user?.client?.look_up_masks
+	if (look_up_masks && (src in look_up_masks))
+		return FALSE
 	if (shows && !QDELETED(shows))
 		return shows.examine(user, distance, infix, suffix)
 	return ..()
