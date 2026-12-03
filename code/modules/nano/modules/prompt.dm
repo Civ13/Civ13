@@ -9,9 +9,9 @@
 // How long a prompt window may take to start before the classic dialog is used.
 #define PROMPT_STARTUP_LIMIT 200
 
-// Per-session browser capability: set by any modern UI's acknowledgement, and by
-// a prompt whose window had to fall back. Clients are never saved.
-/client/var/modern_ui_acknowledged = FALSE
+// Acknowledgements from current modern windows are evidence this browser works.
+// A startup fallback can mark the session failed until a new acknowledgement.
+/client/var/modern_ui_ack_serial = 0
 /client/var/modern_ui_failed = FALSE
 
 /var/global/datum/topic_state/prompt/prompt_state = new()
@@ -112,6 +112,13 @@
 	on_close_logic = FALSE
 	window_options = "focus=0;can_close=1;can_minimize=0;can_maximize=0;can_resize=1;titlebar=1;"
 	var/datum/nano_module/prompt/prompt
+	var/client/startup_client
+	var/startup_ack_serial
+
+/datum/nanoui/tgui/prompt/open()
+	startup_client = user?.client
+	startup_ack_serial = startup_client?.modern_ui_ack_serial
+	return ..()
 
 /datum/nanoui/tgui/prompt/allowed_actions()
 	return list("answer")
@@ -126,8 +133,9 @@
 	if (plain_page)
 		return
 	plain_page = TRUE
-	if (user && user.client)
-		user.client.modern_ui_failed = TRUE
+	// This window still falls back, but a newer success belongs to the session.
+	if (startup_client && user?.client == startup_client && startup_client.modern_ui_ack_serial == startup_ack_serial)
+		startup_client.modern_ui_failed = TRUE
 	var/datum/nano_module/prompt/old_prompt = prompt
 	if (old_prompt && !old_prompt.finished)
 		old_prompt.fell_back = TRUE
@@ -142,6 +150,7 @@
 /datum/nanoui/tgui/prompt/close()
 	var/datum/nano_module/prompt/old_prompt = prompt
 	prompt = null
+	startup_client = null
 	. = ..()
 	if (old_prompt && !old_prompt.finished)
 		old_prompt.finish(null)
@@ -158,7 +167,7 @@
 // has already run the modern frontend. FALSE means the caller shows alert().
 /// Shows C a notice window with message. Returns TRUE when it was shown.
 /proc/wwinput_prompt_notice(client/C, message, title)
-	if (!C || !C.mob || !C.modern_ui_acknowledged || C.modern_ui_failed)
+	if (!C || !C.mob || !C.modern_ui_ack_serial || C.modern_ui_failed)
 		return FALSE
 	var/datum/nano_module/prompt/prompt = new(C.mob, message, title, list("Continue"))
 	prompt.open()
