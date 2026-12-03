@@ -1152,19 +1152,29 @@ after revocation. Completed effects remain part of game state.
 [Client lifecycle](../code/modules/client/client_procs.dm),
 [guarded queue](../code/modules/agent_control/agent_characters.dm).
 
-Choose a known, reachable bed the character is allowed to use. Verify access,
-occupancy and danger from ordinary observations and validate eligibility at
-the bed through the same player rules. Use normal movement and attempt normal
-sleep. Reuse the sleep admission checks, including bed assignment, injury,
-hygiene and save or transfer holds where applicable. The existing Sleep verb
-requires its connected client. Extract shared admission before authorizing any
-server-driven sleep action. A missing, blocked or unsafe bed leads to a short
-retreat to visible shelter when reachable, then idle. The controller stops
-on verified safe rest, expiry, or loss of eligibility. No privileges, region
-transfer, teleport, forced sleep, auto-loot or general play are part of this
-mode. Keep inventory changes to the minimum needed for survival.
+Choose a known, reachable bed already assigned to the same durable owner
+and character slot. Check access, occupancy and danger from ordinary
+observations, and validate eligibility at the bed. Normal Sleep requires
+its connected client throughout the settling wait, and the normal assignment
+path reads `client.owner_key()`. Share the ordinary admission checks with a
+narrow offline path that uses the existing durable owner key and only that
+already assigned bed. Recheck ownership, eligibility and the cancellation
+generation after settling and before sleep. Preserve normal conditions,
+sleep behavior and vulnerability, including on Gaia. An already-asleep body
+needs no action. There is no synthetic client or bed reassignment. A missing,
+blocked or unsafe bed leads to a short retreat to visible shelter when
+reachable, then idle. The controller stops on verified safe rest, expiry or
+loss of eligibility. No privileges, region transfer, teleport, forced sleep,
+auto-loot or general play are part of this mode. Keep inventory changes to
+the minimum needed for survival.
 [Sleep and bed rules](../code/game/mob/living/carbon/human/human_helpers.dm),
 [saved-bed checks](../code/modules/persistence/bed_return.dm).
+
+Preserve the existing two-minute disconnected-swimmer grace and wash-ashore
+fallback. The swimmer-away check excludes bodies in the generic agent
+registry. This mode must keep the native water recovery path available,
+including when a land route is blocked or would enter deep water.
+[Swimming and disconnect grace](../code/modules/1713/swimming.dm).
 
 Retreat comes first. Defense is limited to a currently attacking hostile NPC
 animal confirmed by local game evidence, never by a player message or the
@@ -1179,9 +1189,11 @@ a safe bed, grace and successful bed arrival and sleep, blocked or missing
 beds, an attacking hostile NPC animal, and a bystander or player who must
 remain untouched. Include a safe sleeper, death, escrow, intentional handback,
 and expiration of the short grant. Reconnect or revoke during a route step,
-a defense action and a timed bed interaction. Confirm no queued or delayed
-action can resume after control returns. Label checks that use a client
-adapter or a deterministic model stub. Authenticated client lifecycle
+a defense action and the settling delay at the assigned bed. Confirm no queued
+or delayed action can resume after control returns and an already-asleep body
+is left alone. Compare blocked and deep-water cases against a no-AI baseline,
+including the original grace and wash-ashore behavior. Label checks that use
+a client adapter or a deterministic model stub. Authenticated client lifecycle
 acceptance needs an eligible isolated profile.
 
 ## Latency
