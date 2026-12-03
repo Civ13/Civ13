@@ -29,9 +29,9 @@
 
 /obj/structure/gas_lamp/after_load()
 	..()
+	// The saved flame already paid for its current interval.
 	if (lit)
-		lit = FALSE
-		light_up()
+		start_burning()
 
 /obj/structure/gas_lamp/Destroy()
 	if (burn_timer)
@@ -87,11 +87,15 @@
 		return TRUE
 	if (!draw_gas())
 		return FALSE
+	start_burning()
+	return TRUE
+
+/obj/structure/gas_lamp/proc/start_burning()
 	lit = TRUE
 	set_light(5, 1, "#FFD890")
 	update_icon()
-	burn_timer = addtimer(CALLBACK(src, PROC_REF(burn_tick)), GAS_LAMP_INTERVAL, TIMER_STOPPABLE)
-	return TRUE
+	if (!burn_timer)
+		burn_timer = addtimer(CALLBACK(src, PROC_REF(burn_tick)), GAS_LAMP_INTERVAL, TIMER_STOPPABLE)
 
 /// Puts out the lamp and cancels its burn timer.
 /obj/structure/gas_lamp/proc/put_out()
