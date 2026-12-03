@@ -115,24 +115,8 @@ var/no_loop_rot = FALSE
 
 /// Shows the late join job list for this map to the new player.
 /mob/new_player/proc/LateChoicesRotstadt()
-	var/list/available_jobs_per_side = list(
-		BLUEFACTION = FALSE,
-		REDFACTION = FALSE,
-	)
 	var/obj/map_metadata/rotstadt/MR = map
-	if (!lobby_join_validation)
-		show_browse(src, null, "window=latechoices")
-
-	var/list/dat = list("<center>")
 	var/list/join_jobs = list()
-	dat += "<big><b>Welcome, [key].</b></big>"
-	dat += "<br>"
-	dat += "Round Duration: [roundduration2text_days()]"
-	dat += "<br>"
-	dat += "<b>Current Autobalance Status</b>: [get_autobalance_status_html()]"
-
-	dat += "<br>"
-
 	for (var/datum/job/job in job_master.faction_organized_occupations)
 		if (istype(job, /datum/job/bluefaction))
 			if(!findtext(job.title, "BAF"))
@@ -165,25 +149,7 @@ var/no_loop_rot = FALSE
 			if(findtext(job.title, "RPR Doctor") && MR.squad_jobs_red["none"]["Doctor"]<= 0)
 				continue
 
-		if (job)
-			var/active = processes.job_data.get_active_positions(job)
-			var/extra_span = "<b>"
-			var/end_extra_span = "</b>"
-			if (job.is_squad_leader)
-				extra_span = "<br><b><font size=2>"
-				end_extra_span = "</font></b>"
-			else if (job.is_commander)
-				extra_span = "<br><font size=3>"
-				end_extra_span = "</font>"
-			else if ((job.is_medic && !findtext(job.title, "Corpsman")) || !findtext(job.title, "Squad"))
-				extra_span = "<br>"
-				end_extra_span = ""
+		join_jobs[job.title] = job
 
-			dat += "[extra_span]<a style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] (Active: [active])</a>[end_extra_span]"
-			join_jobs |= job.title
-			++available_jobs_per_side[job.base_type_flag()]
-
-	dat += "</center>"
-
-	show_latechoices_window(dat, join_jobs)
+	return show_latechoices_window(join_jobs)
 

@@ -56,7 +56,9 @@ def main():
                 'native_join_verb_visible', 'negative_control_invisible_verb_detected',
                 'engine_explicit_zero_metadata', 'engine_nonzero_metadata',
                 'negative_control_inherited_verb_detected',
-                'normal_cleanup', 'duplicate_locked', 'exception_cleanup'}
+                'normal_cleanup', 'duplicate_locked', 'exception_cleanup',
+                'button_select_once', 'stale_link_rejected', 'mixed_stale_link_rejected',
+                'unoffered_payload_rejected', 'reject_after_wait_mode'}
     if not result.get('pass') or result.get('failures') or result.get('port') or not required <= set(result['checks']):
         raise RuntimeError(f'Join control assertions failed: {result}')
     print(json.dumps(result))

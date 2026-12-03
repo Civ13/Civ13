@@ -1,6 +1,6 @@
 """Stage a tiny offline control fixture. This module never launches processes.
 
-Actor/client access and native input are injected because no networked client is
+Actor/client access and picker answers are injected because no networked client is
 created. Admission branches and real job/map construction are covered separately
 by source preservation and the complete game compilation, not by these stubs.
 """
@@ -30,7 +30,6 @@ def stage(output):
     helpers = (ROOT / "code/game/mob/new_player/late_choices_helpers.dm").read_text()
     parts = [procedure(source, "/mob/new_player/proc/" + name + "(") for name in NAMES]
     renderer = procedure(helpers, "/mob/new_player/proc/show_latechoices_window(")
-    renderer = renderer[:renderer.index('\n\tvar/data = ""')] + "\n\treturn FALSE"
     parts.append(renderer)
     adapted = "\n\n".join(parts)
     # Explicit boundary adapters: deterministic actor/client and prompt transport.
@@ -66,7 +65,7 @@ def stage(output):
     manifest = {
         "schema": 1,
         "purpose": "isolated production Join ownership and prompt-control fixture",
-        "adapters": ["client/actor references", "native input transport", "map/job admission collaborators"],
+        "adapters": ["client/actor references", "picker and native input transport", "map/job admission collaborators"],
         "limits": ["does not execute full SelectedJob body", "does not construct game jobs or a connected client", "does not establish delayed callback behavior"],
         "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in output.iterdir()},
         "production_sha256": {

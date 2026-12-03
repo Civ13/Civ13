@@ -139,28 +139,9 @@
 //role selector
 /// Shows the late join job list for the campaign map to this new player, for the chosen faction job group.
 /mob/new_player/proc/LateChoicesCampaign(factjob)
-	var/list/available_jobs_per_side = list(
-		BLUEFACTION = FALSE,
-		REDFACTION = FALSE,
-	)
 	var/obj/map_metadata/campaign/MC = map
-	if (!lobby_join_validation)
-		show_browse(src, null, "window=latechoices")
-
-	var/list/dat = list("<center>")
 	var/list/join_jobs = list()
-	dat += "<big><b>Welcome, [key].</b></big>"
-	dat += "<br>"
-	dat += "Round Duration: [roundduration2text_days()]"
-	dat += "<br>"
-	dat += "<b>Current Autobalance Status</b>: [get_autobalance_status_html()]"
-	dat += "<br>"
 	if (istype(map, /obj/map_metadata/nationsrp/coldwar_cmp))
-		switch (factjob)
-			if ("blue")
-				dat +="<b><h1><big>Blugoslavian People</big></h1></b>"
-			if ("red")
-				dat +="<b><h1><big>Redmenian People</big></h1></b>"
 		for (var/datum/job/job in job_master.faction_organized_occupations)
 			switch (factjob)
 				if ("blue")
@@ -169,32 +150,8 @@
 				if ("red")
 					if(!findtext(job.title, "Redmenian Civilian"))
 						continue
-			if (job)
-				var/active = processes.job_data.get_active_positions(job)
-				var/extra_span = ""
-				var/end_extra_span = "<br>"
-				if (job.is_squad_leader)
-					extra_span = "<b>"
-					end_extra_span = "</b><br>"
-				else if (job.is_commander)
-					extra_span = "<font size=3><b>"
-					end_extra_span = "</b></font><br>"
-				else if (job.is_officer)
-					extra_span = "<font size=3>"
-					end_extra_span = "</font><br>"
-				else if ((job.is_medic && !findtext(job.title, "Corpsman")))
-					extra_span = "<b>"
-					end_extra_span = "</b><br>"
-
-				dat += "[extra_span]<a style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] (Active: [active])</a>[end_extra_span]"
-				join_jobs |= job.title
-				++available_jobs_per_side[job.base_type_flag()]
+			join_jobs[job.title] = job
 	else
-		switch (factjob)
-			if ("blue")
-				dat +="<b><h1><big>Blugoslavian Armed Forces</big></h1></b>"
-			if ("red")
-				dat +="<b><h1><big>Redmenia Defense Force</big></h1></b>"
 		for (var/datum/job/job in job_master.faction_organized_occupations)
 			switch (factjob)
 				if ("blue")
@@ -243,27 +200,9 @@
 						continue
 					if(findtext(job.title, "RDF Squad [job.squad] Machinegunner") && MC.squad_jobs_red["Squad [job.squad]"]["Machinegunner"]<= 0)
 						continue
-			if (job)
-				var/active = processes.job_data.get_active_positions(job)
-				var/extra_span = "<b>"
-				var/end_extra_span = "</b>"
-				if (job.is_squad_leader)
-					extra_span = "<br><b><font size=2>"
-					end_extra_span = "</font></b>"
-				else if (job.is_commander)
-					extra_span = "<br><font size=3>"
-					end_extra_span = "</font>"
-				else if ((job.is_medic && !findtext(job.title, "Corpsman")) || !findtext(job.title, "Squad"))
-					extra_span = "<br>"
-					end_extra_span = ""
+			join_jobs[job.title] = job
 
-				dat += "[extra_span]<a style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] (Active: [active])</a>[end_extra_span]"
-				join_jobs |= job.title
-				++available_jobs_per_side[job.base_type_flag()]
-
-	dat += "</center>"
-
-	show_latechoices_window(dat, join_jobs)
+	return show_latechoices_window(join_jobs)
 
 /obj/item/weapon/key/redfaction
 	code = 668643
