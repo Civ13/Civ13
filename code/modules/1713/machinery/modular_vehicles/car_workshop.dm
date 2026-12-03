@@ -232,37 +232,55 @@ var/global/list/car_workshop_prototypes = list()
 			qdel(W)
 
 /obj/structure/car_workshop/attack_hand(mob/living/human/H)
-	if (busy || !Adjacent(H))
+	if (busy || !istype(H) || !Adjacent(H))
 		return
 	if (!allowed(H))
 		to_chat(H, SPAN_WARNING(requirement_text(H)))
 		return
-	var/list/options = models()
+	var/datum/vehicle_bay_use/use = new(src, H)
+	var/list/options = models().Copy()
 	for (var/model in options.Copy())
 		if (!one_go(model) || length(model_missing_research(H, model)))
 			options -= model
 	var/list/extras = extra_options()
 	options += extras
 	var/list/projects = project_options(H)
+	var/list/active_project = project_paid
 	options += projects
 	// Breaking a vehicle in the bay down for parts (craft/vehicle_breakdown.dm).
 	var/list/breakdowns = breakdown_options()
 	options += breakdowns
 	options["Unload inputs"] = "unload"
 	options["Service vehicle keys"] = "keys"
+	var/list/rows = list()
+	for (var/label in options)
+		var/title = label
+		var/preview = null
+		if (label in breakdowns)
+			preview = breakdowns[label]
+			var/turf/T = get_turf(preview)
+			if (T)
+				title = "[label] (bay tile [T.x], [T.y])"
+		else if (label == "Service vehicle keys")
+			preview = /obj/item/vehicle_key
+		rows += list(picker_option(title, "", preview, null, null, label))
 	var/text = menu_text()
 	if (piece_projects)
 		text += " [project_status()]"
 		if (!project)
 			text += " Or build one piece by piece in the bay: the materials are brought a piece at a time, by anyone, to the press or to the vehicle."
-	var/choice = WWinput(H, text, name, "Cancel", options + list("Cancel"))
-	if (busy || !Adjacent(H) || !allowed(H))
+	var/choice = pick_option(H, text, name, rows)
+	if (!(choice in options) || !use.current() || busy)
 		return
 	if (choice in extras)
-		extra_action(H, extras[choice])
+		var/list/current_extras = extra_options()
+		if (current_extras[choice] == extras[choice])
+			extra_action(H, extras[choice], use)
 		return
 	if (choice in projects)
-		project_action(H, projects[choice])
+		var/list/current_projects = project_options(H)
+		if (active_project == project_paid && current_projects[choice] == projects[choice])
+			project_action(H, projects[choice])
 		return
 	if (choice in breakdowns)
 		breakdown_action(H, breakdowns[choice])
@@ -271,14 +289,35 @@ var/global/list/car_workshop_prototypes = list()
 		unload()
 		return
 	if (choice == "Service vehicle keys")
-		var/list/cars = list()
-		for (var/obj/structure/vehicleparts/axis/A in range(5, src))
-			if (key_service_vehicle(A)) cars["[A.reg_number] ([A.keyed_vehicle_id])"] = A
-		var/car = WWinput(H, "Select a stopped unoccupied vehicle in the northeast service bay.", name, "Cancel", cars + list("Cancel"))
-		var/action = WWinput(H, "Copy needs a matching key. Rekey needs the car here and makes old keys useless.", name, "Cancel", list("Copy", "Rekey", "Cancel"))
-		if (cars[car] && (action in list("Copy", "Rekey"))) service_vehicle_key(H, cars[car], action == "Rekey")
+		choose_vehicle_key_service(H, use)
 		return
 	assemble_for(H, choice)
+
+/// Selects an exact vehicle and its key service before asking for payment.
+/obj/structure/car_workshop/proc/choose_vehicle_key_service(mob/living/human/H, datum/vehicle_bay_use/use)
+	var/list/rows = list()
+	for (var/obj/structure/vehicleparts/axis/A in range(5, src))
+		if (key_service_vehicle(A))
+			var/turf/T = get_turf(A)
+			var/list/selection = list(A, T, A.keyed_vehicle_id, A.key_generation)
+			rows += list(picker_option("[rows.len + 1]. [A.reg_number] ([A.keyed_vehicle_id])", "", /obj/item/vehicle_key, list("Bay tile [T.x], [T.y]"), null, selection))
+	if (!rows.len)
+		to_chat(H, SPAN_WARNING("Park a stopped, unoccupied vehicle in the northeast service bay first."))
+		return
+	var/list/selection = pick_option(H, "Select a stopped unoccupied vehicle in the northeast service bay.", "[name]: Vehicle keys", rows)
+	if (!selection || !key_menu_current(use, selection))
+		return
+	rows = list(
+		picker_option("Copy", "Needs a matching key.", /obj/item/vehicle_key),
+		picker_option("Rekey", "Makes old keys useless.", /obj/item/vehicle_key))
+	var/action = pick_option(H, "Which key service do you want?", "[name]: Vehicle keys", rows)
+	if ((action in list("Copy", "Rekey")) && key_menu_current(use, selection))
+		service_vehicle_key(H, selection[1], action == "Rekey", use)
+
+/// Keeps a key selection tied to the same stopped vehicle, tile and key generation.
+/obj/structure/car_workshop/proc/key_menu_current(datum/vehicle_bay_use/use, list/selection)
+	var/obj/structure/vehicleparts/axis/A = selection[1]
+	return use.current() && !busy && !QDELETED(A) && get_turf(A) == selection[2] && A.keyed_vehicle_id == selection[3] && A.key_generation == selection[4] && key_service_vehicle(A)
 
 // Subtypes add menu entries (label = action) handled by extra_action().
 /// Returns extra menu options for subtypes. Empty by default.
@@ -286,7 +325,7 @@ var/global/list/car_workshop_prototypes = list()
 	return list()
 
 /// Hook for handling an extra menu action chosen by H. Does nothing by default.
-/obj/structure/car_workshop/proc/extra_action(mob/living/human/H, action)
+/obj/structure/car_workshop/proc/extra_action(mob/living/human/H, action, datum/vehicle_bay_use/use)
 	return
 
 /// Runs the assembly delay for H with the workshop shown as running. Returns TRUE if H finished.
