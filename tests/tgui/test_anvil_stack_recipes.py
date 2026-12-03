@@ -25,6 +25,7 @@ class AnvilStackRecipe(unittest.TestCase):
         self.timing_events = []
         self.duration = lambda cost: cost * 10
         self.allowed, self.wait_result = True, True
+        self.stock_held = True
         self.on_wait = lambda: None
         self.selection = 'Helmet - 2 iron'
         self.rows = {
@@ -33,9 +34,9 @@ class AnvilStackRecipe(unittest.TestCase):
         }
         source = source_path.read_text(encoding='utf-8').split('/obj/structure/anvil/attackby(', 1)[0]
         if remove_stock_recheck:
-            guarded = '\t\t\t\tif (P.amount >= anvil_recipes[parsed_choice2[1]][material_index] && crafting_recipe_allowed(H, "[anvil_recipes[parsed_choice2[1]][9]]"))'
+            guarded = '\t\t\t\tif (stack_forge_stock_held(P, H) && P.amount >= anvil_recipes[parsed_choice2[1]][material_index] && '
             self.assertEqual(source.count(guarded), 1)
-            source = source.replace(guarded, '\t\t\t\tif (crafting_recipe_allowed(H, "[anvil_recipes[parsed_choice2[1]][9]]"))')
+            source = source.replace(guarded, '\t\t\t\tif (stack_forge_stock_held(P, H) && ')
         changes = {
             'newlist += "[anvil_recipes[i][1]] - [anvil_recipes[i][material_index]] [material_name]" + crafting_recipe_manual_suffix(H, "[anvil_recipes[i][9]]")':
                 'newlist.append(menu_label(anvil_recipes[i], material_index, material_name))',
@@ -66,6 +67,8 @@ class AnvilStackRecipe(unittest.TestCase):
                        row and row[2] == category and 2 >= row[3] and row[4] >= 2 and cost > 0),
                    menu_label=label, WWinput=menu, splittext=lambda value, sep: {1: value.split(sep)[0]},
                    crafting_recipe_allowed=lambda human, recipe: self.allowed,
+                   # Physical location and hand slots are covered by the native forge probe.
+                   stack_forge_stock_held=lambda stock, human: self.stock_held and not stock.deleted,
                    do_after=wait, qdel=discard,
                    # Modifier inputs are exercised by the mechanical power contract.
                    stack_forge_duration=lambda user, human, row, cost: self.duration(cost),
@@ -108,13 +111,14 @@ class AnvilStackRecipe(unittest.TestCase):
         self.assertEqual(self.timing_events, [])
 
     def test_interruption_and_post_wait_resource_or_permission_change_do_not_pay(self):
-        for condition in ('interrupted', 'stock', 'permission'):
+        for condition in ('interrupted', 'stock', 'permission', 'dropped'):
             with self.subTest(condition=condition):
                 self.setUp()
                 stack = Stack(2)
                 if condition == 'interrupted': self.wait_result = False
                 if condition == 'stock': self.on_wait = lambda: setattr(stack, 'amount', 1)
                 if condition == 'permission': self.on_wait = lambda: setattr(self, 'allowed', False)
+                if condition == 'dropped': self.on_wait = lambda: setattr(self, 'stock_held', False)
                 self.action(stack, 'user', 'human', 'helmets', 6, 'iron', 'anvil', 'tile')
                 self.assertEqual(stack.amount, 1 if condition == 'stock' else 2)
                 self.assertFalse(stack.deleted)
@@ -127,6 +131,10 @@ class AnvilStackRecipe(unittest.TestCase):
         self.setUp()
         stack = self.run_action(amount=1)
         self.assertEqual((stack.amount, self.waits, self.outputs), (1, [], []))
+        self.setUp()
+        self.stock_held = False
+        stack = self.run_action(amount=2)
+        self.assertEqual((stack.amount, self.waits, self.outputs), (2, [], []))
 
     def test_exhausted_stack_is_deleted_once_and_empty_category_has_no_menu(self):
         stack = self.run_action(amount=2)
