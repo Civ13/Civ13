@@ -157,22 +157,32 @@
 /obj/structure/simple_door/key_door/anyone/singledoor/privacy/New(var/newloc,var/material_name)
 	..(newloc, "wood")
 	name = "wooden privacy door"
-	icon = 'icons/obj/doors/material_doors_fwoosh.dmi'
+	icon = 'icons/obj/doors/house_doors.dmi'
 	basic_icon = "private"
 	icon_state = "private"
+	color = null // the sheet is drawn in its own colours, not tinted by the wood
 	desc = "A wood paneled privacy door."
 	override_material = FALSE
 
 /obj/structure/simple_door/key_door/anyone/singledoor/housedoor/New(var/newloc,var/material_name)
 	..(newloc, "wood")
 	name = "wooden house door"
-	icon = 'icons/obj/doors/material_doors_fwoosh.dmi'
+	icon = 'icons/obj/doors/house_doors.dmi'
 	basic_icon = "housedoor"
 	icon_state = "housedoor"
+	color = null // the sheet is drawn in its own colours, not tinted by the wood
 	desc = "A wood paneled house door with seethrough windows."
 	override_material = FALSE
 	override_opacity = TRUE
 	opacity = FALSE
+
+// A door saved before it had its own sheet comes back with the old icon and the wood tint; restore the drawn one.
+/obj/structure/simple_door/key_door/anyone/singledoor/after_load()
+	..()
+	if (basic_icon == "private" || basic_icon == "housedoor")
+		icon = 'icons/obj/doors/house_doors.dmi'
+		color = null
+		update_icon()
 
 /obj/structure/simple_door/key_door/anyone/ship
 	material = "log"

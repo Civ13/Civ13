@@ -77,9 +77,10 @@
 /obj/structure/simple_door/key_door/custom/singledoor/New(var/newloc,var/material_name)
 	..(newloc, "wood")
 	name = "improper single door"
-	icon = 'icons/obj/doors/material_doors_fwoosh.dmi'
+	icon = 'icons/obj/doors/house_doors.dmi'
 	basic_icon = "private"
 	icon_state = "private"
+	color = null // the sheet is drawn in its own colours, not tinted by the wood
 	desc = "If you can see this door please report it to a developer"
 	override_material = TRUE
 
@@ -91,3 +92,10 @@
 	override_material = FALSE
 	override_opacity = TRUE
 	opacity = FALSE
+
+// A door saved before it had its own sheet comes back with the old icon and the wood tint; restore the drawn one.
+/obj/structure/simple_door/key_door/custom/singledoor/after_load()
+	..()
+	icon = 'icons/obj/doors/house_doors.dmi'
+	color = null
+	update_icon()
