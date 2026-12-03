@@ -82,6 +82,10 @@
 		if ("prefs")		return prefs.process_link(usr,href_list)
 		if ("vars")		return view_var_Topic(href,href_list,hsrc)
 
+	// The legacy crafting browser submits work directly to the held stack.
+	// Recipe browsing and programmatic stack Topic calls never enter this branch.
+	if (istype(hsrc, /obj/item/stack) && href_list["make"])
+		agent_human_input()
 	..()	//redirect to hTopic()
 
 /client/proc/handle_spam_prevention(var/message, var/mute_type)

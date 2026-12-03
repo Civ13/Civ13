@@ -1144,8 +1144,10 @@ Hosts enable the preview with `allow_disconnect_protection <agent>`.
 The player can arm or disarm it with **Toggle Disconnect Protection** (OOC).
 Arming is off by default and applies to the current slot and connection.
 Gameplay input, a reconnect, or the game's explicit Disconnect action clears
-the grant or arming. The player must arm it again afterward. Hovering, automatic
-UI refreshes and movement from physics or the AI do not count as player input.
+the grant or arming. The player must arm it again afterward. Submitting a craft
+from the legacy held-stack browser also takes control back. Browsing recipes,
+hovering, automatic UI refreshes and movement from physics or the AI do not
+count as player input.
 General AI control is a separate mode. Enabling general AI control clears
 disconnect arming. The same host, account and character slot must remain
 eligible throughout the lease.

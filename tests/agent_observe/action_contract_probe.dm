@@ -167,4 +167,21 @@
 	agent_control.player_took_control(H, account)
 	sleep(15)
 	observe_check(settling && timed_state["returned"] && !timed_state["success"] && H.may_do_after, "takeover aborts shared timed work and releases its lock")
+
+	var/datum/agent_character/interaction_handover = new
+	interaction_handover.body = H
+	interaction_handover.handover_ckey = account
+	agent_characters[H] = interaction_handover
+	var/mob/living/human/target = new(locate(21, 19, 1))
+	var/list/interaction = list()
+	spawn(0)
+		interaction["success"] = do_mob(H, target, 12, uninterruptible = TRUE, progress = FALSE)
+		interaction["returned"] = TRUE
+	sleep(2)
+	var/interacting = !H.may_do_mob
+	agent_control.player_reconnected(account)
+	sleep(15)
+	observe_check(interacting && interaction["returned"] && !interaction["success"] && H.may_do_mob, "reconnect cancels a yielded interaction even with ordinary interruptions disabled")
+	observe_check(do_mob(H, target, 2, uninterruptible = TRUE, progress = FALSE), "ordinary work completes after reconnect cancels the handover")
+	qdel(target)
 	qdel(H)

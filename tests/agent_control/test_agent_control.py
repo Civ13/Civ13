@@ -582,6 +582,18 @@ class HumanControlInputTests(unittest.TestCase):
                     body = source.split(proc, 1)[1].split("\n/", 1)[0]
                     self.assertLess(body.index("agent_human_input()"), body.index(first_check))
 
+    def test_legacy_recipe_action_reclaims_control_at_authenticated_client_ingress(self):
+        client = (ROOT / "code/modules/client/client_procs.dm").read_text()
+        topic = client.split("/client/Topic(", 1)[1].split("/client/proc/handle_spam_prevention", 1)[0]
+        takeover = 'if (istype(hsrc, /obj/item/stack) && href_list["make"])\n\t\tagent_human_input()'
+        self.assertLess(topic.index("if (!usr || usr != mob)"), topic.index(takeover))
+        self.assertLess(topic.index(takeover), topic.index("..()"))
+        self.assertEqual(topic.count("agent_human_input()"), 1)
+        stack = (ROOT / "code/game/objects/items/stacks/stack.dm").read_text()
+        recipe_topic = stack.split("/obj/item/stack/Topic(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('if (href_list["sublist"] && !href_list["make"])', recipe_topic)
+        self.assertNotIn("agent_human_input()", recipe_topic)
+
     def test_automatic_events_leave_player_arming_alone(self):
         for path, text in {
             "code/movementMachine.dm": "M.held_fine_step(), human_input = FALSE",
