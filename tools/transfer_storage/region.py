@@ -1486,3 +1486,58 @@ class RegionStore(TrainLeaseQueue):
             if self._meta('hold_reason') != reason:
                 raise TransferError('hold reason changed; re-read status first')
             self._set_meta('hold_reason', '')
+
+    # Rows that mean something is still moving, or a save has not settled yet.
+    _IN_FLIGHT = (('active', 'SELECT COUNT(*) FROM active'),
+                  ('escrow', 'SELECT COUNT(*) FROM escrow'),
+                  ('journal', 'SELECT COUNT(*) FROM journal'),
+                  ('outbox', 'SELECT COUNT(*) FROM outbox'),
+                  ('unconfirmed effects', "SELECT COUNT(*) FROM effect WHERE state != 'confirmed'"),
+                  ('scholar escrow', 'SELECT COUNT(*) FROM scholar_escrow'),
+                  ('train leases', 'SELECT COUNT(*) FROM train_lease'),
+                  ('train admissions', 'SELECT COUNT(*) FROM train_admission'),
+                  ('train custody', 'SELECT COUNT(*) FROM train_custody_witness'),
+                  ('train home waits', 'SELECT COUNT(*) FROM train_home_wait'))
+
+    def rollback_hold(self):
+        """What clear_rollback_hold would do, without doing it.
+
+        Returns {'reason', 'loaded_ledger', 'store_ledger', 'in_flight': {what: count}}, or
+        None when the store holds no rollback it can clear."""
+        reason = self._meta('hold_reason')
+        found = re.fullmatch(r'rollback: loaded save ledger (\d+), store ledger (\d+)', reason or '')
+        if not found:
+            return None
+        in_flight = {}
+        for name, sql in self._IN_FLIGHT:
+            count = self.db.execute(sql).fetchone()[0]
+            if count:
+                in_flight[name] = count
+        return {'reason': reason, 'loaded_ledger': int(found.group(1)), 'store_ledger': int(found.group(2)),
+                'in_flight': in_flight}
+
+    def clear_rollback_hold(self, reason):
+        """Lift a rollback hold when nothing is in flight, and let the world's save reconcile.
+
+        The world that loaded the older save keeps repeating that save's transfer
+        state until it reconciles, so clearing hold_reason alone would only hold
+        again at its next load. The store's ledger is set back to the one that
+        save lists and confirmed_generation is emptied, so the next load is
+        confirmed instead. Refused while any transfer, escrow, journal entry,
+        unconfirmed effect or train hold remains: those need the reviewed
+        recovery of TRANSFER-STORAGE-SQLITE.md. Never touches fences.
+
+        The running world keeps its own hold until it restarts."""
+        with self._tx():
+            plan = self.rollback_hold()
+            if plan is None:
+                raise TransferError('the store is not on a rollback hold')
+            if plan['reason'] != reason:
+                raise TransferError('hold reason changed; re-read status first')
+            if plan['in_flight']:
+                raise TransferError('travel is still in flight (%s); follow the recovery steps instead'
+                                    % ', '.join('%s %d' % item for item in sorted(plan['in_flight'].items())))
+            self._set_meta('ledger_seq', plan['loaded_ledger'])
+            self._set_meta('confirmed_generation', '')
+            self._set_meta('hold_reason', '')
+            return {'cleared': reason, 'ledger_seq': plan['loaded_ledger']}

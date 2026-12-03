@@ -306,7 +306,7 @@ public static class LocalHosting {
     // config and enrol it for travel (refused while it runs). stage and handover: staged builds (#3936).
     public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "help-restart", "unlock", "force-unlock", "config-apply", "stage", "handover",
         "freeze", "thaw", "setup", "epoch", "fresh-world", "group-fresh-world", "update-offline", "update-unsaved",
-        "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland"];
+        "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland", "clear-travel-hold"];
 
     // code/modules/persistence/functions.dm epoch_names, as shard_group.py EPOCH_NAMES; index = ordinal_age.
     public static readonly string[] EpochNames = ["5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026"];
@@ -321,6 +321,8 @@ public static class LocalHosting {
         var group = control.Group ?? throw new InvalidOperationException("No region group configured.");
         if (!GroupActions.Contains(action)) throw new ArgumentException("Unsupported group action.", nameof(action));
         if (region != null && !RegionId.IsMatch(region)) throw new ArgumentException("Not a region id.", nameof(region));
+        if (action == "clear-travel-hold" && region == null)
+            throw new ArgumentException("Clearing a travel hold acts on one region.", nameof(region));
         if (action == "match-mainland" && region != null)
             throw new ArgumentException("Matching the mainland acts on the whole group.", nameof(region));
         if ((action == "epoch") != (epoch != null) || (action == "epoch" && region != null) || epoch is < 0 || epoch >= EpochNames.Length)
@@ -336,6 +338,8 @@ public static class LocalHosting {
         if (confirmRegion != null) { step.ArgumentList.Add("--confirm-region"); step.ArgumentList.Add(confirmRegion); }
         if (confirmGroup != null) { step.ArgumentList.Add("--confirm-group"); step.ArgumentList.Add(confirmGroup); }
         if (epoch is { } ordinal) { step.ArgumentList.Add("--epoch"); step.ArgumentList.Add(ordinal.ToString(CultureInfo.InvariantCulture)); }
+        // The hold card's button is the operator's go-ahead; shard_group.py still refuses while travel is in flight.
+        if (action == "clear-travel-hold") step.ArgumentList.Add("--apply");
         return step.WithLimit(ActionLimit(action));
     }
 
@@ -600,6 +604,13 @@ public static class LocalHosting {
                     : "Building the latest update, one region at a time, for " + string.Join(", ", lines) + ".";
                 if (left.Count > 0) text += " Left alone: " + string.Join(", ", left) + ".";
                 return new ControlAnswer(true, text, lines.Count > 0);
+            }
+            if (action == "clear-travel-hold") {
+                // {"region", "hold", "cleared": true, "backup", "ledger": {...}}
+                var which = Str(json, "region") is { } held ? Clean(held) : "the region";
+                return Bool(json, "cleared")
+                    ? new ControlAnswer(true, "Cleared the travel hold of " + which + " (the travel store was backed up first). Next: Restart " + which + " so its world picks it up.", false)
+                    : new ControlAnswer(false, "The group script did not clear the travel hold of " + which + ".", false);
             }
             if (action == "setup") {
                 // {"revision", "created": [ids], "regions": [ids], "region", "running": [ids], "enrolled": [...]}

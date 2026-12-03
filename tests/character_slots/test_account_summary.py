@@ -56,7 +56,7 @@ class AccountSummary(unittest.TestCase):
 
     def test_shard_group_has_the_accounts_action(self):
         source = (ROOT / 'scripts/shard-group/shard_group.py').read_text()
-        self.assertIn("'records', 'accounts', 'add-regions')", source)
+        self.assertIn("'records', 'accounts', 'add-regions'", source)
         self.assertIn("result = group_account(group, args.ckey)", source)
         self.assertIn("mode=ro", source[source.index('def group_account'):source.index('def group_records')])
 
