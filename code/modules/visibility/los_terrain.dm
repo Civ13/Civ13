@@ -271,7 +271,7 @@ var/global/los_eye_offsets_paused = FALSE
 			var/lo
 			var/a
 			var/b
-			if (abs(i) >= abs(j))
+			if (abs(i) == k)
 				var/s = i > 0 ? 1 : -1
 				d = i - fx
 				dp = d - s
