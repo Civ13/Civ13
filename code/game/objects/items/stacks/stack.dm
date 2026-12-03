@@ -1968,6 +1968,8 @@
 		if (ship_craft)
 			secondary_refund(H)
 		return
+	var/kiln_stone_type = recipe.result_type == /obj/structure/furnace/kiln/stone && istype(src, /obj/item/stack/material/stone) ? type : null
+	var/kiln_stone_before = kiln_stone_type ? amount : 0
 	if (use(required, (joinery || carving) ? null : H))
 		if (ship_craft)
 			secondary_forget(H)
@@ -1998,6 +2000,10 @@
 			O = new recipe.result_type(build_loc, recipe.use_material)
 		else
 			O = new recipe.result_type(build_loc)
+		if (kiln_stone_type)
+			var/obj/structure/furnace/kiln/stone/K = O
+			K.stone_build_type = kiln_stone_type
+			K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)
 		if (offer_stone_hatchet)
 			offer_crafted_axe_to_active_hand(user, O)
 
