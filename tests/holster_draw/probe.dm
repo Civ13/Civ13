@@ -77,7 +77,7 @@ var/hd_runtime_error = FALSE
 	B.accessories += Hip
 	Hip.on_attached(B, H)
 	var/obj/item/weapon/pen/sidearm = new(get_turf(H))
-	sidearm.slot_flags |= SLOT_HOLSTER
+	sidearm.slot_flags |= SLOT_HOLSTER | SLOT_SHOULDER
 	H.put_in_active_hand(sidearm)
 	hd_check(H.try_worn_holster() && Hip.holstered == sidearm && sidearm.loc == Hip, "H stows the active item in a worn belt holster")
 	hd_check(H.try_worn_holster() && H.get_active_hand() == sidearm && !Hip.holstered, "H draws from the worn belt into the empty active hand")
@@ -90,6 +90,7 @@ var/hd_runtime_error = FALSE
 	hd_check(H.get_active_hand() == sidearm && !Hip.holstered, "H is blocked while stunned")
 	H.stunned = 0
 	H.unEquip(B)
+	sidearm.slot_flags &= ~SLOT_SHOULDER
 	hd_check(!H.try_worn_holster() && !Hip.holstered && H.get_active_hand() == sidearm, "H ignores an unequipped belt")
 
 	H.drop_from_inventory(sidearm)
@@ -107,3 +108,18 @@ var/hd_runtime_error = FALSE
 	H.lying = FALSE
 	hd_check(H.try_worn_holster() && H.get_active_hand() == blade, "H draws the blade from the worn sheath")
 	usr = null
+
+	// The same action can sling and draw an item using the actual shoulder slot.
+	H.drop_from_inventory(blade)
+	var/obj/item/weapon/pen/slung = new(get_turf(H))
+	slung.slot_flags |= SLOT_SHOULDER
+	H.put_in_active_hand(slung)
+	hd_check(H.try_worn_holster() && H.shoulder == slung && !H.get_active_hand() && slung.loc == H, "H slings a compatible item in the empty shoulder slot")
+	H.lying = TRUE
+	hd_check(!H.try_worn_holster() && H.shoulder == slung && slung.loc == H && !H.get_active_hand(), "a failed shoulder draw keeps the item slung")
+	H.lying = FALSE
+	sidearm.slot_flags |= SLOT_SHOULDER
+	H.put_in_active_hand(sidearm)
+	hd_check(!H.try_worn_holster() && H.shoulder == slung && H.get_active_hand() == sidearm, "H does not replace an occupied shoulder slot")
+	H.drop_from_inventory(sidearm)
+	hd_check(H.try_worn_holster() && !H.shoulder && H.get_active_hand() == slung && slung.loc == H, "H draws the slung item into the empty active hand")
