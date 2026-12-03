@@ -829,7 +829,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!blank.monk_copy_blank() && !blank.monk_copy_source_allowed(), "a book under a timed page action is not copied or consumed")
 
 // No clock (Val, 2026-11-10): book research starts at 5000 B.C. with no WW2
-// floor and no auto-research; only a finished capstone moves the era.
+// floor and no auto-research; a capstone needs a book and a local scholar.
 /proc/check_book_clock(obj/item/weapon/book/journal)
 	var/old_age = map.age
 	var/old_ordinal = map.ordinal_age
@@ -846,7 +846,7 @@ var/knowledge_practice_waits = 0
 	journal.add_research_work("bronze_working", cap.cost_ticks)
 	knowledge_check(map.ordinal_age == 0 && !journal.has_research_chapter("bronze_working"), "a capstone needs its prototype before it is finished")
 	journal.add_research_work("bronze_working", 0, TRUE)
-	knowledge_check(journal.has_research_chapter("bronze_working") && map.ordinal_age == 1 && map.age == "313 B.C.", "finishing a capstone moves the era")
+	knowledge_check(journal.has_research_chapter("bronze_working") && map.ordinal_age == 0, "finishing a capstone does not advance the era before anyone here has learned it")
 	map.age = "1969"
 	map.ordinal_age = 7
 	map.age1_done = TRUE
@@ -919,9 +919,28 @@ var/knowledge_practice_waits = 0
 	knowledge_check(surviving_era_record_tier(arrived) == 3 && !map.check_era_records(arrived, t) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME - 600) && map.ordinal_age == 1, "a later capstone carried in does nothing before it settles")
 	knowledge_check(!map.check_era_records(nothing, t + ERA_RECORD_SETTLE_TIME - 300) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME + 600) && map.ordinal_age == 1, "a book taken away before it settles starts again")
 	var/came = t + ERA_RECORD_SETTLE_TIME + 600
-	knowledge_check(map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME) && map.ordinal_age == 2 && map.age == "1013", "a settled capstone raises the land one era")
+	var/eligible = came + ERA_RECORD_SETTLE_TIME
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "even a settled capstone book cannot raise the land on its own")
+	var/mob/living/human/knowledge_fixture/local_scholar = new(locate(3, 6, 1))
+	local_scholar.persistence_owner_ckey = "fixturecapstone"
+	local_scholar.known_recipe_nodes = list("watermills")
+	knowledge_check(era_record_tier_for(list(record, later), era_local_capstone_subjects()) == 2, "an unmatched newer chapter does not hide the lower matched capstone")
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "knowing a different capstone does not satisfy the written Gunpowder chapter")
+	local_scholar.known_recipe_nodes = list("gunpowder")
+	knowledge_check(!map.check_era_records(only_older, eligible) && map.ordinal_age == 1, "a scholar cannot advance the region without their capstone written here")
+	local_scholar.loc = null
+	map.set_era_record_clock("above_since", came)
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "an off-map scholar cannot count")
+	local_scholar.loc = locate(3, 6, 1)
+	local_scholar.stat = DEAD
+	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "a corpse cannot count even with the correct chapter")
+	local_scholar.stat = CONSCIOUS
+	knowledge_check(map.check_era_records(arrived, eligible) && map.ordinal_age == 2 && map.age == "1013", "a settled capstone and a local scholar who knows it raise the land one era")
 	knowledge_check(!map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME + ERA_RECORD_STEP - 600) && map.ordinal_age == 2, "the next era waits a step")
-	knowledge_check(map.check_era_records(arrived, came + ERA_RECORD_SETTLE_TIME + ERA_RECORD_STEP) && map.ordinal_age == 3, "and the land reaches the book's era")
+	local_scholar.loc = null
+	knowledge_check(!map.check_era_records(arrived, eligible + ERA_RECORD_STEP) && map.ordinal_age == 2, "the scholar must be present for each step")
+	local_scholar.loc = locate(3, 6, 1)
+	knowledge_check(map.check_era_records(arrived, eligible + ERA_RECORD_STEP) && map.ordinal_age == 3, "the land reaches the written capstone's era once the scholar is back")
 	knowledge_check(!map.check_era_records(arrived, came + 50 HOURS) && map.ordinal_age == 3, "never past the book's era")
 	knowledge_check(surviving_era_record_tier(list(later, record)) == 3 && !map.check_era_records(list(later), came + 60 HOURS) && map.ordinal_age == 3, "a later era's capstone keeps the era")
 	map.ordinal_age = 2
@@ -956,7 +975,15 @@ var/knowledge_practice_waits = 0
 	map.ordinal_age = 1
 	map.era_records_state = list("missing_since" = "[t]")
 	var/obj/item/weapon/book/rewrite = new(locate(4,6,1))
-	knowledge_check(rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "writing a lost capstone down again brings its era back and stops the clock")
+	knowledge_check(rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "copying a chapter with no matching scholar cannot bypass the periodic gate")
+	local_scholar.known_recipe_nodes = list("watermills")
+	var/obj/item/weapon/book/off_map_rewrite = new
+	knowledge_check(off_map_rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "an off-map book cannot trigger immediate advancement")
+	qdel(off_map_rewrite)
+	var/obj/item/weapon/book/local_rewrite = new(locate(4,6,1))
+	knowledge_check(local_rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "a local book and its scholar restore an era immediately when the chapter is rewritten")
+	qdel(local_rewrite)
+	qdel(local_scholar)
 	map.ordinal_age = 2
 	qdel(rewrite)
 	knowledge_check(!(rewrite in era_record_items), "destroyed books leave the era record list")
