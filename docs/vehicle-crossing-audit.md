@@ -60,7 +60,7 @@ controls, propulsion, cargo, placement or ownership.
 | Entry | Verified | Next checks |
 | --- | --- | --- |
 | Forward throttle from the original locomotive cab at a compatible edge | The headless probe exercises the real reverser and throttle, followed by the crossing continuation. Timeout and escrow refusal preserve the flatbed, secured freight, original cab and passenger buckle. The consist can back away, return and complete a source handoff on retry. | Connected-client admission, multiple locomotives and rear cabs, blocked destination anchorage and checkpoint replay. |
-| Legacy storage wagons | The codec rejects the built-in storage object before travel even when the wagon is empty. Crates loaded on eligible flatbeds use a separate deck-cargo route. | Review and test internal storage separately, including how loaded wagons retain their contents. |
+| Legacy storage wagons | The native codec fixture covers empty-bin capture and rebuild for the base wagon, mining cart, tender and covered wagon. Internal loads still refuse before departure. Earlier checkpoint cargo stays on the source tile during replay. | Exercise empty wagons in connected-client rail crossings. Cover loaded internal storage only when there is a bounded cargo manifest for it. |
 | Other rail routes | Unmanned, reverse and uncoupled-car approaches cannot start a powered rail crossing. Electric locomotives and trams are outside the codec whitelist. Party-train stations keep their separate entry. | Exercise the other supported steam and diesel consists and compare with the station passenger route. |
 
 See [rail edge travel](train-edge-crossing.md) and

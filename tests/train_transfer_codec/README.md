@@ -41,6 +41,9 @@ DreamDaemon with `-trusted`; obtain the applicable maintainer authorization
 before that execution. The first production-code assertions cover crate locking,
 damage and names, exact state schemas, rejection of unsupported durable fields,
 material references and bed ownership. Preparation is not a passing native run.
+The wagon cases cover empty built-in bins on all four legacy storage wagon
+types, refusal with contained cargo, and cargo preservation when departure
+replays against an earlier checkpoint.
 
 Structure payloads now include an explicit state projection. Encoders refuse
 changed saved fields outside that projection rather than discarding them. This
