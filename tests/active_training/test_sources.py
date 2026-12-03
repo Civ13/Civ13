@@ -112,6 +112,17 @@ class TrainingGearSources(unittest.TestCase):
         self.assertIn('if (istype(mob.buckled, /obj/structure/treadwheel))\n\t\tmove_delay = world.time + mob.movement_delay()\n\t\treturn mob.buckled.relaymove(mob, direct)', movement)
         self.assertIn('/obj/structure/treadwheel/relaymove(mob/user, direction)', COURSE)
 
+    def test_floor_picker_dispatches_only_on_current_session(self):
+        source = read('code/modules/1713/cmss13_field.dm')
+        verb = source.split('/mob/living/human/verb/floor_exercise()', 1)[1].split('#undef', 1)[0]
+        start_menu = verb.index('var/choice = pick_option(')
+        self.assertIn('if (floor_exercise_busy)\n\t\tdo_floor_exercise()', verb[:start_menu])
+        before_start = verb[start_menu:verb.index('do_floor_exercise(choice)', start_menu)]
+        self.assertIn('client != chooser', before_start)
+        self.assertIn('floor_exercise_busy || exercise_token != token', before_start)
+        self.assertIn('value = "push-ups"', verb)
+        self.assertIn('value = "sit-ups"', verb)
+
     def test_runtime_fields_stay_out_of_saves(self):
         body = re.search(r'^/mob/living/human/persistence_runtime_var\(key\)\n\t(.*)\n', CORE, re.M)[1]
         for key in ('exercise_rest_epoch', 'exercise_equipment', 'survival_rest_since', 'survival_actions',

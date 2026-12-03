@@ -4676,6 +4676,7 @@
 "/mob/living/human:martial_reflex_for": ["trigger, zone, obj/item/attacking_weapon", "The school reflex for this trigger and zone, or null."],
 "/mob/living/human:martial_reflex_hands_ok": ["", "Hands ready for the school's reflex: free for an unarmed school, holding the school's weapon for a weapon school."],
 "/mob/living/human:martial_reflex_try": ["mob/living/attacker, trigger, zone, obj/item/attacking_weapon", "Tries a martial arts reflex against attacker for the given trigger and zone. Returns TRUE when one fired."],
+"/mob/living/human:martial_school_choice_live": ["client/chooser, had_client, current_school, current_lock", "Checks that a school choice still belongs to the same living character and school record."],
 "/mob/living/human:martial_school_choices": ["", "Returns the list of martial schools this human knows."],
 "/mob/living/human:martial_school_known": ["school_id", "Returns TRUE when this human has researched the martial school."],
 "/mob/living/human:martial_school_wait_text": ["", "Returns text saying how long until the school can be changed, or null if it can."],

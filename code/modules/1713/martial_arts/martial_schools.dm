@@ -204,6 +204,10 @@ var/global/list/martial_schools = martial_schools_table()
 	var/next = rank == MARTIAL_RANK_NOVICE ? MARTIAL_STUDENT_POINTS : rank == MARTIAL_RANK_STUDENT ? MARTIAL_ADEPT_POINTS : rank == MARTIAL_RANK_ADEPT ? MARTIAL_MASTER_POINTS : 0
 	return "You are [rank == MARTIAL_RANK_ADEPT ? "an" : "a"] [martial_rank_name(rank)] of [martial_school_name(martial_school)][next ? " ([round(points)] of [next] points toward the next rank)" : ""]."
 
+/// Checks that a school choice still belongs to the same living character and school record.
+/mob/living/human/proc/martial_school_choice_live(client/chooser, had_client, current_school, current_lock)
+	return !QDELETED(src) && stat != DEAD && client == chooser && (!had_client || (chooser && chooser.mob == src)) && martial_school == current_school && martial_school_lock == current_lock
+
 /// Verb that picks a school of fighting to follow and train up its ranks.
 /mob/living/human/verb/choose_martial_school()
 	set name = "Choose martial school"
@@ -211,34 +215,54 @@ var/global/list/martial_schools = martial_schools_table()
 	set desc = "Follow one school of fighting, unarmed or with a weapon, and train up its ranks."
 	if (stat == DEAD)
 		return
+	var/client/chooser = client
+	var/had_client = !!chooser
+	var/current_school = martial_school
+	var/current_lock = martial_school_lock
 	var/wait = martial_school_wait_text()
-	var/list/options = list()
-	if (martial_school)
-		options["Leave [martial_school_name(martial_school)]"] = "none"
+	var/list/rows = list()
+	if (current_school)
+		rows += list(picker_option("Leave [martial_school_name(current_school)]", "Keep your progress if you return.", value = "none"))
 	if (!wait)
 		for (var/school_id in martial_school_choices())
-			if (school_id != martial_school)
-				options["[martial_school_name(school_id)] ([martial_rank_name(martial_rank_for_points(martial_points(school_id)))] when you start)"] = school_id
-	if (!options.len)
+			if (school_id == current_school)
+				continue
+			var/list/school = martial_schools[school_id]
+			var/rank = martial_rank_name(martial_rank_for_points(martial_points(school_id)))
+			rows += list(picker_option("[school[1]] ([rank] when you start)", school[4], value = school_id))
+	if (!rows.len)
 		to_chat(src, SPAN_WARNING(wait ? "You changed schools recently. You can take up another in [wait]." : "You know no martial school yet. Each school opens with its own research under Martial Disciplines."))
 		return
-	options["Cancel"] = null
-	var/intro = "[martial_status_text()] Train a school's forms with Practise martial forms, and by landing punches and toughening your hands. A school you leave keeps your progress, but after any change you must wait 7 real days before taking up another."
+	var/intro = martial_status_text()
 	if (wait)
 		intro += " You can leave your school now and pick again in [wait]."
-	var/choice = player_input(src, intro, "Martial school", null, "anything", options, TRUE)
-	if (!choice || !options[choice] || stat == DEAD)
+	else
+		intro += " Train with Practise martial forms, punches or hand conditioning. After joining or leaving, wait 7 real days before taking up a school."
+	var/picked
+	if (chooser)
+		picked = pick_option(src, intro, "Martial school", rows)
+	else
+		// Keep the typed prompt adapter's case-insensitive answers for clientless agents.
+		var/list/options = list()
+		for (var/list/row in rows)
+			options[row["name"]] = row["value"]
+		options["Cancel"] = null
+		var/choice = player_input(src, intro, "Martial school", null, "anything", options, TRUE)
+		if (choice)
+			picked = options[choice]
+	if (!picked || !martial_school_choice_live(chooser, had_client, current_school, current_lock))
 		return
-	var/picked = options[choice]
 	if (picked == "none")
-		var/old = martial_school_name(martial_school)
+		var/old = martial_school_name(current_school)
 		set_martial_school(null)
 		to_chat(src, SPAN_NOTICE("You leave [old]. Your progress waits for you if you return. You can take up a school again in 7 real days."))
 		return
-	if (martial_school_wait_text() || !(picked in martial_school_choices()))
-		return
 	var/list/S = martial_schools[picked]
-	if (player_alert(src, S[4], "Follow [S[1]]?", list("Yes", "No")) != "Yes" || martial_school_wait_text())
+	if (!S || martial_school_wait_text() || !martial_school_known(picked))
+		return
+	if (player_alert(src, S[4], "Follow [S[1]]?", list("Yes", "No")) != "Yes")
+		return
+	if (!martial_school_choice_live(chooser, had_client, current_school, current_lock) || martial_school_wait_text() || !martial_school_known(picked))
 		return
 	set_martial_school(picked)
 	to_chat(src, SPAN_NOTICE("You now follow <b>[S[1]]</b>. [martial_status_text()]"))
