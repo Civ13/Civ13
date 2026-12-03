@@ -15,7 +15,17 @@ LIFE = ROOT / 'code/game/mob/living/carbon/human/human_life.dm'
 # Heat waves are local weather systems now: weather_heat_at(src) answers for the mob's tile.
 HEAT = [False]
 BASE = 0.27 * 0.32
-DIGEST = 600 / 7200  # STOMACH_DIGEST_RATE: the stomach empties at a steady pace
+CALORIES = (ROOT / 'code/__defines/calories.dm').read_text(encoding='utf-8')
+
+
+def ratio_define(name):
+    numerator, denominator = re.search(
+        rf'^#define {name}\s+\((\d+) / (\d+)\)', CALORIES, re.M).groups()
+    return int(numerator) / int(denominator)
+
+
+DIGEST = ratio_define('STOMACH_DIGEST_RATE')
+ASLEEP_SHARE = ratio_define('STOMACH_ASLEEP_SHARE')
 FOOD = {0: 0.6, 1: 0.8, 2: 1, 3: 1.75}
 WATER = {0: 0.6, 1: 0.8, 2: 1, 3: 2}
 
@@ -52,7 +62,7 @@ def projected(workload, climate_food, climate_water):
         value, spent[0] = spent[0], 0
         return value
     env = {'CONSCIOUS': 0, 'UNCONSCIOUS': 1, 'HUNGER_THIRST_MULTIPLIER': 0.32,
-           'STOMACH_DIGEST_RATE': DIGEST, 'STOMACH_ASLEEP_SHARE': 0.25, 'burn_food': burn_food, 'burned': burned,
+           'STOMACH_DIGEST_RATE': DIGEST, 'STOMACH_ASLEEP_SHARE': ASLEEP_SHARE, 'burn_food': burn_food, 'burned': burned,
            'survival_current_workload': lambda: workload, 'survival_work_food_m': food, 'survival_work_water_m': water,
            'survival_climate_food_m': lambda: climate_food, 'survival_climate_water_m': lambda: climate_water}
     return ADAPTER.project(wrapped, '/check', 'inducedSSD, stat, nutrition, water, food_m, water_m, activity_m', env)
@@ -69,13 +79,21 @@ class ConsciousHungerTests(unittest.TestCase):
                 if ssd or stat == 2:
                     expected = (500, 500, 0)
                 elif stat == 1:
-                    expected = (500 - DIGEST * 0.25 * food, 500 - 0.01 * 0.32 * water, 0)
+                    expected = (500 - DIGEST * ASLEEP_SHARE * food, 500 - 0.01 * 0.32 * water, 0)
                 else:
                     expected = (500 - DIGEST * food,
                                 500 - BASE * water * activity * WATER[workload] * climate[1],
                                 BASE * food * activity * FOOD[workload] * climate[0])
                 for got, want in zip(actual, expected):
                     self.assertAlmostEqual(got, want, msg=(workload, climate, ssd, stat, activity, food, water))
+
+    def test_stomach_empties_at_the_intended_rate(self):
+        run = projected(2, 1, 1)
+        awake_drop = 600 - run(False, 0, 600, 500, 1, 1, 1)[0]
+        asleep_drop = 600 - run(False, 1, 600, 500, 1, 1, 1)[0]
+        self.assertAlmostEqual(600 / awake_drop / 60, 20)
+        self.assertAlmostEqual(300 / awake_drop / 60, 10)
+        self.assertAlmostEqual(600 / asleep_drop / 3600, 8)
 
     def test_workload_ladder(self):
         food, water, _, _ = helpers()

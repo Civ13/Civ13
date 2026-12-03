@@ -34,8 +34,10 @@ except that a group already at plenty stores nothing more.
 
 ## Stomach and overeating
 
-- `nutrition` empties at 600 per 2 hours awake and a quarter of that asleep.
-  When it is nearly empty the player is told they are hungry every 5 minutes.
+- A normally full stomach (600 points) empties in about 20 minutes awake or
+  about 8 hours asleep, before individual modifiers. Without more food, a
+  maximally stuffed stomach takes about 10 minutes to get back to full awake.
+  When the stomach is nearly empty, hunger reminders occur every 5 minutes.
 - Players may eat to 150% (stuffed); a stuffed player walks a little slower.
   The refusal and vomiting limit is `stomach_capacity() + 180`.
 

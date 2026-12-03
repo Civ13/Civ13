@@ -290,10 +290,7 @@
 			nutrition -= 0
 			water -= 0
 
-		// Asleep or unconscious, in a bed or not: a full stomach lasts about 35 hours.
-		// This used to be the full awake rate unless buckled to a bed, ten times the
-		// idle awake rate, so a sleeping body went hungry faster than a resting one.
-		// Calories are not burned asleep; the stomach empties four times more slowly.
+		// Asleep or unconscious, use the slower stomach rate without burning calories.
 		else if (stat == UNCONSCIOUS)
 			nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m
 			water -= ((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)
