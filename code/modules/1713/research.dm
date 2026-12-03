@@ -86,12 +86,23 @@
 
 /obj/item/weapon/book/research/attack_self(var/mob/living/human/user as mob)
 	if (!completed.len)
-		var/list/display = list("Cancel")
-		if (map.ordinal_age < 3)
-			display = list("Cancel", "Industry", "Anatomy", "Fencing", "Archery", "Medicine", "Philosophy")
-		else
-			display = list("Cancel", "Industry", "Anatomy", "Fencing", "Archery", "Gunpowder", "Medicine", "Philosophy")
-		var/choice = WWinput(user, "Which subject do you wish to write about?", "Scientific [name] production", "Cancel", display)
+		if (!ishuman(user) || !map)
+			return
+		var/list/subjects = list(
+			picker_option("Industry", "Write about woodcutting, mining, furniture, or construction.", src, list("Crafting")),
+			picker_option("Anatomy", "Write about the human body, athletics, or building muscle.", src, list("Strength", "Dexterity")),
+			picker_option("Fencing", "Write about swordfighting and other bladed weapons.", src, list("Swords")),
+			picker_option("Archery", "Write about bows, accuracy, and the physics of archery.", src, list("Bows")))
+		if (map.ordinal_age >= 3)
+			subjects += list(picker_option("Gunpowder", "Write about firearms and gunpowder weapons.", src, list("Pistols", "Rifles")))
+		subjects += list(
+			picker_option("Medicine", "Write about diseases, remedies, or surgery.", src, list("Medical")),
+			picker_option("Philosophy", "Write about rhetoric, ethics, religion, or politics.", src, list("Philosophy")))
+		var/choice = pick_option(user, "Which subject do you wish to write about?", "Scientific [name] production", subjects)
+		if (!choice || QDELETED(src) || QDELETED(user) || user.incapacitated() || user.restrained() || loc != user || user.get_active_hand() != src || completed.len || !map)
+			return
+		if (choice == "Gunpowder" && map.ordinal_age < 3)
+			return
 		var/modif = 1
 		if (user.religious_clergy == "Monks")
 			modif += 0.3
