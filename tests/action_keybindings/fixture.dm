@@ -11,6 +11,14 @@
 	hub = ""
 	hub_password = ""
 var/list/keybinding_failures = list()
+var/datum/shard_group/shard_group
+/datum/shard_group
+	var/enabled = FALSE
+	var/region
+	var/mainland
+	var/kind
+	var/list/order
+	var/list/peers
 /world/OpenPort(port)
 	if (port == "none")
 		return ..()
@@ -51,6 +59,36 @@ var/list/keybinding_failures = list()
 	var/datum/preferences/prefs
 	var/list/controls = list()
 	var/list/held_until = list()
+	var/datum/keybinding_player/mob
+	var/restore_answer = "Cancel"
+/datum/keybinding_player
+	var/datum/keybinding_client/client
+	var/list/answers
+	var/transfer_at_key = FALSE
+	var/edit_at_key = FALSE
+/proc/picker_option(name, value)
+	return list("name" = name, "value" = isnull(value) ? name : value)
+/proc/pick_option(datum/keybinding_player/user, message, title, list/rows)
+	if (findtext(message, "Choose a key.") == 1)
+		for (var/list/row in rows)
+			check(!(row["value"] in list("J", "CTRL+C")), "other actions and reserved keys omitted")
+		if (user.edit_at_key)
+			user.client.prefs.set_action_keybinding("macro", "aim", "CTRL+0")
+		if (user.transfer_at_key)
+			user.client = null
+	if (!user.answers.len)
+		return null
+	var/answer = user.answers[1]
+	user.answers.Cut(1, 2)
+	if (isnull(answer))
+		return null
+	for (var/list/row in rows)
+		if (row["value"] == answer)
+			return answer
+	check(FALSE, "expected editor answer [answer] in [title]")
+	return null
+/proc/confirm_restore(datum/keybinding_client/C, message, title, accept_label, cancel_label)
+	return C.restore_answer
 /datum/keybinding_client/proc/apply_client_fps_preference()
 	return
 /proc/record_winset(datum/keybinding_client/C, id, list/params)
@@ -63,6 +101,36 @@ var/list/keybinding_failures = list()
 /proc/check(value, message)
 	if (!value)
 		keybinding_failures += message
+/proc/check_editor(datum/keybinding_client/C)
+	var/datum/preferences/P = C.prefs
+	var/datum/keybinding_player/user = new
+	user.client = C
+	C.mob = user
+	user.answers = list("hotkeymode", "prone", "change", null)
+	C.configure_action_keybindings()
+	check(!P.action_keybindings.len && !C.action_keybinding_editor_open, "cancel key leaves defaults and closes editor")
+	user.answers = list("hotkeymode", "prone", "change", "0")
+	C.configure_action_keybindings()
+	check("hotkeymode/prone/0" in P.action_keybindings, "chosen key applied using stable action ID")
+	user.answers = list("hotkeymode", "prone", "unbind")
+	C.configure_action_keybindings()
+	check("hotkeymode/prone/NONE" in P.action_keybindings, "editor unbinds action")
+	user.answers = list("restore_all")
+	C.configure_action_keybindings()
+	check("hotkeymode/prone/NONE" in P.action_keybindings, "cancelling restore leaves overrides")
+	C.restore_answer = "Restore"
+	user.answers = list("restore_all")
+	C.configure_action_keybindings()
+	check(!P.action_keybindings.len, "confirmed restore clears overrides")
+	user.answers = list("hotkeymode", "prone", "change", "0")
+	user.edit_at_key = TRUE
+	C.configure_action_keybindings()
+	check(P.action_keybindings.len == 1 && ("macro/aim/CTRL+0" in P.action_keybindings), "stale key answer does not replace a newer edit")
+	user.edit_at_key = FALSE
+	user.transfer_at_key = TRUE
+	user.answers = list("hotkeymode", "prone", "change", "0")
+	C.configure_action_keybindings()
+	check(P.action_keybindings.len == 1 && !C.action_keybinding_editor_open, "discard key answer after losing the player")
 /world/New()
 	OpenPort("none")
 	check(port == 0 && byond_version == 516 && byond_build == 1689, "pin and closed port")
@@ -141,10 +209,11 @@ var/list/keybinding_failures = list()
 	check(D.controls["hotkeymode.action_aim_1"]["name"] == "J" && D.controls["hotkeymode.action_aim_2"]["name"] == "CTRL+J", "restore alias skin names")
 	check(D.controls["hotkeymode.action_prone_1"]["name"] == ",", "restore original prone skin")
 	check(D.controls["macro.action_aim_1"]["is-disabled"] == "true", "restore empty mode")
+	check_editor(D)
 	if (keybinding_failures.len)
 		world.log << "FAIL action keybindings: [jointext(keybinding_failures, "; ")]"
 		del(world)
 		return
-	world.log << "PASS action keybindings: defaults, conflicts, rebinding, unbinding, aliases, mode isolation, skin updates, production text save/load, malformed saves"
+	world.log << "PASS action keybindings: defaults, conflicts, rebinding, unbinding, aliases, mode isolation, skin updates, production text save/load, malformed saves, editor selection, cancellation and stale replies"
 	del(world)
 	return

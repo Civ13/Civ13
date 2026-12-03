@@ -15,22 +15,28 @@
 	if (!ishuman(usr))
 		to_chat(usr, SPAN_WARNING("You must be human to use this verb."))
 		return
-	var/UI_style_new = prefs.UI_style
+	var/mob/living/human/H = usr
+	var/datum/preferences/owner = prefs
+	if (!owner || mob != H || H.client != src)
+		return
+	var/original_style = owner.UI_style
+	var/UI_style_new
 	if (all_ui_styles.len > 2)
-		UI_style_new = input(usr, "Select a style:") as null|anything in all_ui_styles
+		var/list/labels = list()
+		for (var/label in first_choice_hud)
+			labels[first_choice_hud[label]] = label
+		var/list/rows = list()
+		for (var/style in all_ui_styles)
+			rows += list(picker_option(labels[style] || style, value = style))
+		UI_style_new = pick_option(H, "Select a style.", "Change HUD", rows, original_style)
 	else
-		if (all_ui_styles[1] == UI_style_new)
+		if (all_ui_styles[1] == original_style)
 			UI_style_new = all_ui_styles[2]
 		else
 			UI_style_new = all_ui_styles[1]
-	if (!UI_style_new || UI_style_new == prefs.UI_style)
+	if (!H || mob != H || H.client != src || prefs != owner || owner.UI_style != original_style)
 		return
-	prefs.UI_style = UI_style_new
-	var/datum/hud/currhud = global.HUDdatums[UI_style_new]
-	if (currhud)
-		prefs.UI_file = currhud.icon
-	prefs.save_preferences()
-	usr:regenerate_icons()
+	set_ui_style(UI_style_new)
 
 
 /// Player verb: choose the mouse cursor.
@@ -38,20 +44,21 @@
 	set name = "Change Cursor"
 	set category = "OOC"
 	set desc = "Configure your mouse cursor."
-//	set hidden = TRUE
 
-	var/choice = WWinput(usr, "Which style?", "Mouse Cursor", "Default", list("Default", "Red Crosshair", "Green Crosshair", "White Crosshair", "Alternative White Crosshair"))
-	switch (choice)
-		if ("Default")
-			mouse_pointer_icon = initial(mouse_pointer_icon)
-		if ("Red Crosshair")
-			mouse_pointer_icon = 'icons/effects/red_cursors.dmi'
-		if ("White Crosshair")
-			mouse_pointer_icon = 'icons/effects/white_cursors.dmi'
-		if ("Green Crosshair")
-			mouse_pointer_icon = 'icons/effects/green_cursors.dmi'
-		if ("Alternative White Crosshair")
-			mouse_pointer_icon = 'icons/misc/pointer.dmi'
-	prefs.cursor = mouse_pointer_icon
-	prefs.save_preferences()
-	return
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!user || user.client != src || usr != user || !owner)
+		return
+	var/original_cursor = owner.cursor
+	var/list/cursors = owner.setup_cursors()
+	cursors["Alternative White Crosshair"] = 'icons/misc/pointer.dmi'
+	var/list/rows = list()
+	var/current = first_choice_current(cursors, original_cursor)
+	for (var/name in cursors)
+		rows += list(picker_option(name))
+	var/choice = pick_option(user, "Which style?", "Mouse Cursor", rows, current)
+	if (!user || mob != user || user.client != src || prefs != owner || owner.cursor != original_cursor || !(choice in cursors))
+		return
+	mouse_pointer_icon = cursors[choice] || initial(mouse_pointer_icon)
+	owner.cursor = mouse_pointer_icon
+	owner.save_preferences()

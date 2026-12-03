@@ -16,6 +16,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = 'code/modules/client/action_keybindings.dm'
 SAVE = 'code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm'
+ACCOUNT_FILES = 'code/modules/persistence/account_files.dm'
+SHARD = 'code/modules/persistence/shard_group.dm'
 
 
 def prepare(output, control=False):
@@ -24,20 +26,27 @@ def prepare(output, control=False):
     stage.mkdir()
     (stage / 'SQL').mkdir()
     source = (ROOT / SOURCE).read_text(encoding='utf-8')
-    source = source.split('/client/verb/configure_action_keybindings()')[0]
+    source = source.replace('/client/verb/configure_action_keybindings()', '/client/proc/configure_action_keybindings()')
+    source = re.sub(r'^\tset (?:name|category|desc) = .*\n', '', source, flags=re.M)
     if control:
         old = 'if (key in used)'
         assert source.count(old) == 1
         source = source.replace(old, 'if (FALSE)')
     source = source.replace('/client/proc/', '/datum/keybinding_client/proc/')
+    source = source.replace('/client/var/tmp/action_keybinding_editor_open', '/datum/keybinding_client/var/action_keybinding_editor_open')
+    source = source.replace('var/mob/user', 'var/datum/keybinding_player/user').replace('(mob/user,', '(datum/keybinding_player/user,')
     source = source.replace('winset(src,', 'record_winset(src,')
+    source = source.replace('alert(src,', 'confirm_restore(src,')
     save = (ROOT / SAVE).read_text(encoding='utf-8')
-    (stage / 'production.dm').write_text(source + '\n' + save, encoding='utf-8')
+    accounts = (ROOT / ACCOUNT_FILES).read_text(encoding='utf-8').split('/proc/account_files_arrived(')[0]
+    shard = (ROOT / SHARD).read_text(encoding='utf-8')
+    id_check = '/proc/shard_id_valid(' + shard.split('/proc/shard_id_valid(', 1)[1].split('/proc/shard_address_valid(', 1)[0]
+    (stage / 'production.dm').write_text('\n'.join((source, id_check, accounts, save)), encoding='utf-8')
     (stage / 'fixture.dm').write_bytes(Path(__file__).with_name('fixture.dm').read_bytes())
     (stage / 'probe.dme').write_text('#include "fixture.dm"\n#include "production.dm"\n')
     manifest = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-                'control': control, 'map': '1x1x1 synthetic', 'scope': 'production policy/save IO, injected client winset',
-                'source_hashes': {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in (SOURCE, SAVE)},
+                'control': control, 'map': '1x1x1 synthetic', 'scope': 'production editor/policy/save IO, injected picker, alert and winset',
+                'source_hashes': {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in (SOURCE, SAVE, ACCOUNT_FILES, SHARD)},
                 'input_hashes': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in stage.iterdir() if p.is_file()}}
     (output / 'prepared.json').write_text(json.dumps(manifest, indent=2) + '\n')
     return stage, manifest
