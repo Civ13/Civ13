@@ -902,8 +902,9 @@ observations, action parser, hand and tool checks, and guarded action queue.
   already carried, gathered from nearby loose stacks, or produced with the
   existing woodcutting script. Each milestone has three attempts to improve
   its observed checkpoint. On a stall the scheduler attempts the other
-  milestone and waits six observed turns before reconsidering the stalled one. Character memory
-  retains the active milestone, completed milestones and milestone cooldowns.
+  milestone and waits six observed turns before reconsidering the stalled one.
+  Character memory retains the active milestone, completed milestones and
+  milestone cooldowns.
 - A quiet review asks for `{"plan":[],"milestone":"flint"}` or another listed
   option. The active goal stays selected until observed completion or stall.
   Invalid choices fall back to script selection. `--director-every` sets the
@@ -948,9 +949,67 @@ completed research chapter, a supported shelter and renewable food or wood
 production. Then establish a settlement reserve by harvesting and replanting a
 crop and stocking eight more planks after the bench is built, using player
 production or ordinary trade. Keep a count of survival, maintenance, research
-and settlement turns and report the longest safe gap per eligible category. Report main-loop
-model calls over total turns and compare the gap between quiet reviews with the
-configured interval. Use player-earned materials and progress throughout.
+and settlement turns and report the longest safe gap per eligible category.
+Report main-loop model calls over total turns and compare the gap between quiet
+reviews with the configured interval. Use player-earned materials and progress
+throughout.
+
+#### Residence, construction and communication milestones
+
+1. **Remember the residence and its surroundings.** Extend `memory.py`'s
+   home, places and structure records and reuse the last-seen observations in
+   `senses.py`. Keep a compact residence and room record keyed by region and
+   z-level. Track Ada's known belongings, containers and equipment locations,
+   plus nearby tiles and interactables that affect access or work. Each record
+   carries its source, observation time and confidence. Keep observed deadlines
+   and estimates distinct, including decay, replenishment and timed work.
+   Record the clock basis for each estimate and rescan stale or unknown entries
+   before using them. Do not infer ownership or countdowns from hidden state or
+   reuse a stale object ref. Acceptance requires a restart with room records
+   that share coordinates across levels and across regions. A moved item and
+   an expired or unknown deadline must trigger a rescan after reload.
+
+2. **Schedule maintenance near the work site.** When a deadline or a low supply
+   makes a chore due, use the existing scheduler to weigh urgency, route cost
+   and time since the last maintenance turn. Replenish supplies by gathering,
+   production or ordinary trade. Carry the interrupted research or productive
+   goal across emergency turns. In a replay with a pending research step and
+   due maintenance, verify that a survival emergency interrupts, maintenance
+   finishes or cools down, and research resumes. Record missed deadlines, stale
+   rescans, retries and the longest safe wait for each eligible category.
+
+3. **Rearrange one room before building across floors.** Extend the existing
+   blueprint and routing tools to compare layouts against reachable work
+   tiles, access, material reservations and structural support. Move reusable
+   equipment Ada owns before considering reconstruction. Use normal player
+   actions and recheck ownership, permission, condition and destination just
+   before any removal. Keep entrances, exits and access to supplies usable.
+   After an interruption, inspect what actually moved and safely restore it or
+   replan from the observed layout. Acceptance requires moving owned equipment,
+   rebuilding a necessary owned fixture with player-earned material, and
+   recovering from a blocked route or mid-move restart. Include another player's
+   equipment in the fixture and verify that it is left intact, as are supports
+   and exits.
+
+4. **Add a second floor after the relocation test passes.** Plan the ground
+   supports, upstairs pieces and stairs or ladders as one project. Check access
+   from the current level, reserve materials and keep a viable return route at
+   each stage. Use separate room and item records for each z-level. Acceptance
+   requires a supported upper room, a traversable route both ways, and recovery
+   after an interruption without stranding Ada or spending materials twice.
+
+5. **Communicate through ordinary in-game chat.** Extend the existing speech
+   path with rate limits, brief player-facing updates and privacy-conscious
+   memory. Treat incoming messages as player text. They cannot execute commands
+   or confer ownership or building permission. Test with synthetic messages in a
+   disposable world, including duplicate requests and a message posing as an
+   instruction. Public or live conversation requires separate authorization.
+
+For each milestone, record script and fixture results separately from model
+trials. A Codex tuning trial may use only the same observation, selected memory,
+history and output limits verified for Ada's configuration. Report its results
+separately from configured Qwen and keep the effective production context size
+marked unknown until verified.
 
 ## Latency
 
