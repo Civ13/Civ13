@@ -83,6 +83,7 @@
 /obj/item/flashlight/lantern/on
 	icon_state = "lantern-on"
 	on = TRUE
+	fuel = 3600 // Pre-lit lanterns start with a full reservoir.
 
 /obj/item/flashlight/New()
 	..()

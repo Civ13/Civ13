@@ -27,6 +27,22 @@ const others = (props: ScreenProps) => (props.act as ReturnType<typeof vi.fn>).m
 const rowButton = (name: string) => screen.getByText(name).closest('button') as HTMLButtonElement;
 
 describe('Crafting window', () => {
+  it('opens only the selected recipe’s reviewed reference and keeps Crafting selected', () => {
+    const lining = row('0:1:aaaaaaaa', 'pit lining', 'ready', {
+      desc: 'Use this to line a storage pit.',
+      desc_reference: { before: 'Use this to line a ', label: 'storage pit', after: '.', id: '/obj/structure/storage_container/storage_pit' },
+    });
+    const props = ui({ rows: [lining] });
+    const view = render(<CraftingWindow {...props} />);
+    fireEvent.click(rowButton('pit lining'));
+    const card = within(screen.getByLabelText('Selected recipe'));
+    fireEvent.click(card.getByRole('button', { name: 'storage pit' }));
+    expect(others(props)).toEqual([['atlas_reference', { value: lining.id }]]);
+    expect(card.getByRole('heading', { name: 'pit lining' })).toBeTruthy();
+    view.rerender(<CraftingWindow {...props} data={{ ...props.data, rows: [{ ...lining, desc_reference: null }] }} />);
+    expect(card.queryByRole('button', { name: 'storage pit' })).toBeNull();
+    expect(card.getByText('Use this to line a storage pit.')).toBeTruthy();
+  });
   it('selects on a click and spends nothing until Craft is pressed', () => {
     const props = ui(); render(<CraftingWindow {...props} />);
     expect(screen.getByText(/Pick a recipe/)).toBeTruthy();

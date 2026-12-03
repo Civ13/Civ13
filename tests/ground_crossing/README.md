@@ -1,0 +1,18 @@
+# Ground region crossings
+
+Run the two native fixtures on the pinned DreamDaemon.
+
+```sh
+python3 -B tests/ecology_spawning/run_linux.py . tests/ground_crossing/recovery_probe.dm
+python3 -B tests/ecology_spawning/run_linux.py . tests/ground_crossing/probe.dm
+```
+
+The recovery fixture drives a keyed wheeled car and a road chassis with
+attached tracks. It tests normal approach, the stop at an unlinked edge,
+wake timeout, destination preflight refusal, escrow refusal and accepted
+source departure. The original crew and cargo stay intact until acceptance.
+Destination replies are in-process fixture responses. The fixture does not
+start a destination world or drive a Dream Seeker client.
+
+The placement fixture tests the bounded parked codec, wire validation,
+anchorage and vehicle assembly on the receiving side in one native world.

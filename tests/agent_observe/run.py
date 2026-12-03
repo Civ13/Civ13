@@ -67,19 +67,26 @@ def main():
             shutil.copytree(ROOT / 'config/names', target / 'config/names')
             (target / 'data').mkdir()
             platform = ['-invisible', '-close'] if os.name == 'nt' else []
-            ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
-                                      '-trusted', '-log', 'runtime.log'], cwd=target,
-                                     capture_output=True, text=True, timeout=120)
-            log = (target / 'runtime.log').read_text(errors='replace') if (target / 'runtime.log').exists() else ''
-            print(log[-12000:])
-            result_path = target / 'result.json'
-            result = json.loads(result_path.read_text()) if result_path.exists() else None
-            if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
-                    or result.get('runtime_error') or current.DIAGNOSTIC.search(log)):
-                raise RuntimeError(f'Agent observe fixture failed: {result}')
+            checks = 0
+            for phase in ("before restart", "after restart"):
+                (target / 'result.json').unlink(missing_ok=True)
+                log_path = target / f'{phase}.log'
+                ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
+                                          '-trusted', '-log', log_path.name], cwd=target,
+                                         capture_output=True, text=True, timeout=120)
+                log = log_path.read_text(errors='replace') if log_path.exists() else ''
+                print(log[-12000:])
+                result_path = target / 'result.json'
+                result = json.loads(result_path.read_text()) if result_path.exists() else None
+                if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
+                        or result.get('runtime_error') or current.DIAGNOSTIC.search(log)):
+                    raise RuntimeError(f'Agent observe fixture failed {phase}: {result}')
+                if phase == "after restart" and "keeps slot 2's opaque memory identity" not in log:
+                    raise RuntimeError("Agent observe fixture missed the persisted-body restart checks")
+                checks += result['checks']
             if args.view_out and (target / 'view.json').exists():
                 shutil.copy2(target / 'view.json', args.view_out)
-            print(f"PASS: {result['checks']} agent observe checks")
+            print(f"PASS: {checks} agent observe checks across two daemon processes")
     finally:
         for path in generated:
             path.unlink(missing_ok=True)

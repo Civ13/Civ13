@@ -52,7 +52,7 @@ class TileMotion(unittest.TestCase):
         for x,z in [(1,1),(100,1),(1,2)]:
             c=N(los_dirty=False,captures=0,masked=False,root_tree_presenter=None,los_presenter=None,noted=[])
             c.los_note_mover=lambda m,c=c:c.noted.append(m)
-            contexts.append(N(body=N(x=x,y=1,z=z),owner=c,viewport_radii=lambda:P.DMList([7,7])))
+            contexts.append(N(body=N(x=x,y=1,z=z,looking_up_at=None),owner=c,viewport_radii=lambda:P.DMList([7,7])))
             c.los_context=contexts[-1]
             clients.append(c)
         def publish(c,body):
@@ -74,7 +74,7 @@ class TileMotion(unittest.TestCase):
         source = (ROOT / 'code/modules/multiz/look_up.dm').read_text()
         def bind(name, args, env):
             body = A.extract(source, '/mob/living/human/proc/' + name)
-            body = re.sub(r'(?<![\w.])(client|looking_up_at|laddervision|look_up_label|look_up_target|look_up_can_see|stop_looking_up)\b',
+            body = re.sub(r'(?<![\w.])(client|looking_up_at|laddervision|look_up_label|look_up_target|look_up_can_see|stop_looking_up|refresh_look_up_masks)\b',
                           r'src.\1', body)
             return A.project('/action()\n' + body + '\n', '/action', args, env)
 
@@ -94,6 +94,11 @@ class TileMotion(unittest.TestCase):
                 above, replacement, label = Tile(3, z=2), object(), object()
                 h.looking_up_at, h.look_up_label, h.laddervision = above, label, None
                 c.eye, c.perspective, c.screen = above, 'eye', Screen([label])
+                mask = object()
+                c.look_up_masks = [mask]
+                c.clear_look_up_masks = c.look_up_masks.clear
+                refreshes = []
+                h.refresh_look_up_masks = lambda: refreshes.append(c.eye)
                 h.look_up_can_see = lambda: True
                 h.look_up_target = lambda: above if h.z == 1 else None
                 h.stop_looking_up = lambda quiet=False: stop(h, quiet)
@@ -114,6 +119,8 @@ class TileMotion(unittest.TestCase):
                 self.assertEqual(c.perspective, 'mob' if crossing and not replaced else 'eye')
                 self.assertIs(h.looking_up_at, None if crossing or replaced else above)
                 self.assertEqual(c.screen, [] if crossing or replaced else [label])
+                self.assertEqual(c.look_up_masks, [] if crossing or replaced else [mask])
+                self.assertEqual(refreshes, [] if crossing or replaced else [above, above])
 
     def test_off_level_viewport_skip_preserves_invalidation_trace(self):
         guard = '\t\tif(changed != V.body && T.z != V.body.z)\n\t\t\tcontinue\n'
@@ -979,6 +986,7 @@ class DistanceCamera(unittest.TestCase):
         key=motion.render_key(body,owner,True,mutant);owner.pixel_x=96
         self.assertEqual(motion.render_key(body,owner,True,mutant),key)
         m=self.camera(96);events=[]
+        m.V.body.looking_up_at=None
         m.C.root_tree_presenter=None;m.C.los_presenter=N(invalidate=lambda changed,possible,viewer_refresh=False:events.append((changed,possible)))
         env=dict(CIV13_GEOMETRIC_LOS_CORE=True,los_active_contexts=[m.V],get_turf=lambda a:a,
                  typed_iter=lambda xs,t:xs,abs=abs,los_presentation_exempt=lambda a:False,

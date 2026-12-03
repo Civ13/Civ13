@@ -1134,14 +1134,25 @@
 //stages: 1-6 growth, 7 harvest, 8 dead
 /obj/structure/farming/plant/New()
 	..()
+	// Nullspace crop samples expose type defaults without starting growth.
+	if (!loc)
+		return
 	growth()
 	var/turf/T = get_turf(src)
-	if (T.radiation >= 5)
+	if (T && T.radiation >= 5)
 		radiation = 5
 
 /obj/structure/farming/plant/proc/readyHarvest()
 	if (stage >= readyStageMin && stage <= readyStageMax)
 		return TRUE
+
+/// Returns whether ordinary crop growth checks the map's climate and season.
+/proc/field_crops_check_climate(map_id)
+	return map_id in list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA)
+
+/// Returns whether this climate removes the season restriction for ordinary crops.
+/proc/field_crop_climate_waives_season(climate)
+	return climate in list("jungle", "desert", "savanna")
 
 /obj/structure/farming/plant/proc/growth()
 	// Dead and display-only plants do not consume soil or own another growth wait.
@@ -1185,15 +1196,7 @@
 				allow_stage = TRUE
 			else if (a)
 				var/currcl = a.climate
-				var/count = 0
-				for (var/i in biomes)
-					if (i == currcl)
-						if (list("jungle", "desert", "savanna").Find(currcl))
-							count++
-						for (var/k in seasons)
-							if (season == k)
-								count++
-				if (count > 0 || ! list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA).Find(map.ID))
+				if (((currcl in biomes) && (field_crop_climate_waives_season(currcl) || (season in seasons))) || !field_crops_check_climate(map.ID))
 					allow_stage = TRUE
 			advance_stage_if_allowed(allow_stage)
 			growth()

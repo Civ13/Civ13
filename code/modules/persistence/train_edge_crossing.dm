@@ -834,7 +834,24 @@ var/global/list/train_edge_railhead_rims_cache = null
 	if (!cars)
 		log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; the recorded consist could not be identified.")
 		return
-	train_edge_strip(list("cars" = cars, "loads" = train_edge_checkpoint_loads(cars, M["entities"])))
+	var/list/bins = list()
+	for (var/obj/structure/trains/storage/W in cars)
+		var/obj/item/weapon/storage/internal/bin = train_transfer_wagon_storage(W)
+		if (!bin)
+			log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; a storage wagon's interior changed.")
+			return
+		bins[bin] = W.loc
+	var/list/loads = train_edge_checkpoint_loads(cars, M["entities"])
+	// A checkpoint may still hold cargo unloaded before departure. The
+	// crossing never captured the contents of an internal storage bin.
+	for (var/obj/item/weapon/storage/internal/bin in bins)
+		var/turf/T = bins[bin]
+		for (var/atom/movable/A in bin.contents.Copy())
+			A.forceMove(T)
+		if (length(bin.contents))
+			log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; some wagon cargo could not be set down.")
+			return
+	train_edge_strip(list("cars" = cars, "loads" = loads))
 	log_game("Train edge: replayed a train's departure (trip [P["rail_trip"]]); it leaves again.")
 
 #undef TRAIN_EDGE_ASK_COOLDOWN

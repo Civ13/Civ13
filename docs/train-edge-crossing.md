@@ -42,9 +42,12 @@ working state, plain crates and their items, freight-codec items and the
 whitelisted fittings (benches, booths, tables, brake wheels, hopper levers,
 tank valves). Riders are not encoded in the manifest (`riders` capture mode):
 they travel as characters, so the manifest's `accounts` must be empty.
-The legacy storage wagons are listed but are refused because their internal
-storage objects are outside that codec. Crates on a supported flatbed use
-the ordinary cargo path.
+Legacy storage wagons can cross with their original internal bins empty.
+The wagon constructor creates the empty bin at the destination. A loaded
+internal bin or any extra contained object refuses the whole crossing.
+If departure is replayed from an earlier checkpoint, uncaptured bin cargo
+stays on the source tile. Crates on a supported flatbed use the ordinary
+cargo path.
 
 Refused, with the reason told to the driver: a moving train, reversed or
 derailed cars, track that is not straight under the whole train, animals,

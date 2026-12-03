@@ -30,6 +30,32 @@ const sent = (props: ScreenProps) => {
   return JSON.parse(String(call?.[1]?.value));
 };
 describe('Crafting Atlas navigation', () => {
+  it('uses the exact resource route and restores the selected recipe and filters on Back', () => {
+    const pit = '/obj/structure/storage_container/storage_pit';
+    const lining = '/obj/item/weapon/storage_pit_lining';
+    const desc = 'Use this to line a storage pit.';
+    const detail = { ...recipe, id: 'r7682', name: 'pit lining', desc, outputs: [{ id: lining }],
+      desc_reference: { before: 'Use this to line a ', label: 'storage pit', after: '.', id: pit } };
+    const props = ui({ detail, scope: 'all' });
+    const view = render(<CraftingAtlas {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'storage pit' }));
+    expect(sent(props)).toEqual({ route: 'resource', resource: pit });
+    const steps = ['Hold pit lining in one hand.', 'Dig in bare ground.'];
+    const guidance = { id: pit, heading: 'How to obtain', name: 'storage pit',
+      routes: [{ name: 'Dig a storage pit', steps,
+        step_references: [{ before: 'Hold ', label: 'pit lining', after: ' in one hand.', id: lining }, null] }] };
+    view.rerender(<CraftingAtlas {...props} data={{ ...props.data, detail: null, guidance }} />);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(document.activeElement).toBe(back);
+    expect(screen.getByRole('heading', { name: 'How to obtain storage pit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'pit lining' })).toBeTruthy();
+    settle();
+    fireEvent.click(back);
+    expect(sent(props)).toEqual({ route: 'open', query: 'wood', era: 'multiple', processor: 'sawmill', recipe: 'r7682', scope: 'all' });
+    view.rerender(<CraftingAtlas {...props} />);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'storage pit' })).toBeTruthy();
+  });
   it('keeps typed search local until submit and applies era and station choices at once', () => {
     const props = ui(); render(<CraftingAtlas {...props} />);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'new query' } });

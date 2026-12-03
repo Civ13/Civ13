@@ -6,6 +6,7 @@ import { Research } from './Research';
 import { ResearchBook } from './ResearchBook';
 import { KnownLanguages } from './KnownLanguages';
 import { ShipStocks } from './ShipStocks';
+import { FarmersAlmanac } from './FarmersAlmanac';
 import { ReligionList } from './ReligionList';
 import { CrewLog } from './CrewLog';
 import { FactionList } from './FactionList';
@@ -30,7 +31,7 @@ import { PeopleRemembered } from './PeopleRemembered';
 import { BodyStatus } from './BodyStatus';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
-export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl']);
+export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'farmers_almanac.tmpl']);
 export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'appearance_changer.tmpl': Appearance,
   'chem_disp.tmpl': Chemistry,
@@ -46,6 +47,7 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'warehouse_book.tmpl': Warehouse,
   'known_languages.tmpl': KnownLanguages,
   'ship_stocks.tmpl': ShipStocks,
+  'farmers_almanac.tmpl': FarmersAlmanac,
   'religion_list.tmpl': ReligionList,
   'crew_log.tmpl': CrewLog,
   'faction_list.tmpl': FactionList,

@@ -238,6 +238,7 @@
 		gun_work_busy = FALSE
 		configuration_part_busy(P, FALSE)
 		return FALSE
+	var/removed_lit_weapon_light = P == under && weapon_light_shining()
 	// Restore the bit once, before dropping the part. Recompute derives all effects.
 	attachment_slots |= configuration_slot(P)
 	attachments -= P
@@ -253,6 +254,8 @@
 	configuration_part_busy(P, FALSE)
 	gun_work_busy = FALSE
 	recompute_configuration(H)
+	if (removed_lit_weapon_light)
+		update_weapon_light()
 	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name]."))
 	return TRUE
 

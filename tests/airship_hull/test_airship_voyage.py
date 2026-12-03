@@ -9,6 +9,14 @@ VOYAGE = (ROOT / 'code/modules/naval/airship_voyage.dm').read_text()
 
 
 class VoyageSettlement(unittest.TestCase):
+    def test_heading_routes_convert_named_sides_for_departure_and_preview(self):
+        menu = VOYAGE.split('/obj/structure/airship_helm/proc/airship_voyage_menu(', 1)[1]
+        menu = menu.split('/obj/structure/airship_helm/proc/airship_voyage_depart(', 1)[0]
+        approach = (ROOT / 'code/modules/naval/airship_edge_approach.dm').read_text()
+        self.assertIn('arrival_side = region_edge_dir(route[2])', menu)
+        self.assertIn('region_edge_dir(current[2]) != arrival_side', menu)
+        self.assertIn('airship_voyage_pack(crew, region_edge_dir(route[2]), route[3])', approach)
+
     def test_hosted_probe_is_selected_and_admitted_by_the_native_runner(self):
         probe = 'tests/airship_hull/voyage_probe.dm'
         workflow = (ROOT / '.github/workflows/test.yml').read_text()
