@@ -1077,9 +1077,9 @@ same appearance and belongings. Repeat with a refused crossing and a timeout
 during escrow, verifying one authoritative body and unchanged ownership. The
 headless Gateway probe covers routing outcomes, startup refusal and adoption
 of an already loaded synthetic body. The native Join control fixture checks
-request and slot handoff boundaries using client adapters. Connected-client
-appearance, authenticated handoff and the complete fresh-process player
-reconnect still require a signed-in eligible client.
+request ownership and revalidation after waiting using client adapters.
+Connected-client appearance, authenticated handoff and the complete
+fresh-process player reconnect still require a signed-in eligible client.
 
 #### Hosted Civ13 and player-authorized control
 
@@ -1107,13 +1107,27 @@ character identity. Keep other players' private state outside that memory and
 treat player text as data. Make inventory, trade, building and chat limits
 conservative by default and visible to the consenting owner when enabled.
 
+Give each character a small, player-visible memory that outlasts a control
+grant. On first opt-in, use only the character's ordinary current observations
+such as skills, inventory, learned research and nearby context. The owner can
+optionally add a home, project or priorities. Leave prior chat, past play
+records and unobserved private data outside this process. Distinguish observed
+facts, owner notes and model suggestions. Use game receipts to establish
+completion. The owner can inspect, edit or clear the memory and notes for the
+selected host, account and character slot. Human takeover cancels queued
+actions, ends the agent's observation and control, and leaves the saved
+memory available. A new grant refreshes stale observations before resuming.
+
 Run the interoperability acceptance on two independently configured disposable
 Civ13 hosts with server and owner consent. Check an allowed action on the
 delegated character, denial for a different character, explicit revocation,
 human rejoin, a stale/expired grant after restart, and a same-host Gateway and
-region handoff that preserves the owner and slot. This stage is planned for
-Civ13 fixtures. Real provider and real host acceptance require separate
-authorization and verification.
+region handoff that preserves the owner and slot. For memory, exercise a first
+handoff, human takeover with queued work and a manual inventory or location
+change, and a second handoff. Verify the old queue cannot resume, owner-edited
+notes persist, stale facts refresh before play, clearing removes the memory,
+and the other slots and hosts keep their own state. Real provider and real
+host acceptance require separate authorization and verification.
 
 ## Latency
 
