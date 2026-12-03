@@ -8,6 +8,7 @@
 	if(istype(src, /mob/living/human))
 		var/mob/living/human/H = src
 		H.record_persistence_owner()
+		H.note_played_now()
 	//If they're SSD, remove it so they can wake back up.
 //	update_antag_icons(mind)
 	return .

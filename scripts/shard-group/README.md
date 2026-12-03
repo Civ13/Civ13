@@ -592,6 +592,20 @@ thaw takes seconds, so a shorter wait would put a land in cold storage while a
 player who just logged out of the land next door may still return. Regions
 outside the table (TDM, nomads groups) are left alone.
 
+**Lands kept for their sleepers** (Val, 2026-12-03; `sleeper_suspend_days`,
+group key, default 7, 0 = off): a region with players asleep in it (Sleep used,
+then logged off) whose most recently online one was in the game within that many
+days stays suspended in memory instead of shutting down to disk. The world
+reports `sleeper_seen_seconds` in its lifecycle status (the body's last login or
+logout, `code/modules/persistence/sleeper_suspend.dm`; a body saved before that
+stamp existed uses the account's newest recorded connection), and the host
+keeps it in the freeze record as `sleepers_seen_at`. Such a region is not put in
+cold storage for having nobody next door, nor slept on disk by `freeze_cold`;
+one that went to disk anyway (an update installed while it slept, a power-down)
+is started ahead again like a land next to players, and freezes once idle.
+Low-memory eviction still stops it, after every other frozen region except those
+next to players, and a region stopped for memory is not started ahead again.
+
 **Daily maintenance** (`maintenance`, group key; `daily_maintenance.py`): once a
 day every region moves onto one build together. `{"enabled": true, "time":
 "03:00", "warning_minutes": 10, "late_minutes": 90}`; `time` is the host's local
