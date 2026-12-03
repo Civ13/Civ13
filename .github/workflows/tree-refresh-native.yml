@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [prepare, execute, dependency-audit, d3dx-data]
+        options: [prepare, execute, dependency-audit, d3dx-data, client-prerequisites]
         default: prepare
         required: true
         description: d3dx-data acquires pinned files and queries OS trust metadata only; no DLL loading or installation
@@ -105,6 +105,22 @@ jobs:
             ${{ runner.temp }}/tree-native-stage/stage/code/world.dm
             ${{ runner.temp }}/tree-native-stage/stage/code/controllers/mc/globals.dm
             ${{ runner.temp }}/tree-native-evidence
+
+  client-prerequisites:
+    if: github.repository == 'Civ13/Civ13' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && inputs.mode == 'client-prerequisites' && inputs.source_sha == github.sha && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Inspect official Windows ZIP and installed x86 providers as data
+        shell: pwsh
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: py -3 -B tests/tree_refresh_native/client_prerequisites.py
 
   dependency-audit:
     if: github.repository == 'Civ13/Civ13' && github.event_name == 'workflow_dispatch' && inputs.mode == 'dependency-audit'
