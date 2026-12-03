@@ -133,6 +133,7 @@
 		combat_feeding_checks()
 		combat_forage_scan_checks()
 		combat_arctic_fox_checks()
+		combat_predator_food_floor_checks()
 		text2file("PASS: production health/Life, sharp/blunt clicks, damage, material wear, healing, death, defensive retaliation and predator temperament/pacing/fractures, piranha bites, wild feeding and death tally; [mismatches] audited default mismatches", "result.txt")
 	catch (var/exception/E)
 		text2file("FAIL: [E]", "result.txt")
