@@ -294,8 +294,10 @@
 			H.roofs_hidden[roof_overlay] = TRUE
 		else
 			H.client.images += roof_overlay
+	sun_wall_geometry_changed(T)
 
 /obj/roof/Destroy()
+	var/turf/site = loc
 	unregister_seasonal_construction()
 	building_remove_floor()
 	new current_area_type(get_turf(src))
@@ -314,6 +316,8 @@
 		if (H.client && H.client == H.roofs_client)
 			H.client.images -= roof_overlay
 	..()
+	if (isturf(site))
+		sun_wall_geometry_changed(site)
 
 // The roof images of one building: every roof joined to the one over start
 // (or, with none there, over a neighbouring tile) through roofed cardinal

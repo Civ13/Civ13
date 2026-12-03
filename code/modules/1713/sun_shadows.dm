@@ -442,6 +442,8 @@ var/global/list/sun_silhouette_fits = null
 	if (sun_same_angles(angles, sun_tree_angles))
 		return
 	sun_tree_angles = angles
+	if (wall_sun)
+		wall_sun.set_phase(angles)
 	sun_shadows_busy = TRUE
 	sun_tree_shadows_apply()
 	sun_ambient_shadow_refresh()
