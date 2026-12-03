@@ -1,11 +1,10 @@
 // Trap lines: snares, deadfalls, covered pit traps and fish weirs.
 // See docs/stone-age-traps.md.
 //
-// Snares, deadfalls and weirs never wait for a wild animal to walk in. Each
-// one rolls a catch for every interval that passed since it was last looked
-// at, so a trap costs nothing while nobody is near it and nothing has to run
-// on a timer. Times are whole real minutes since 2000, kept as text because a
-// JSON number that large loses its last digits in the save.
+// Snares, deadfalls and weirs never wait for a wild animal to walk in. They
+// roll for elapsed intervals when checked. A set snare also schedules its
+// next roll so a catch is visible before anyone checks it. Times are whole
+// real minutes since 2000, kept as text to preserve precision in saves.
 // Covered pits are the exception: they catch whatever walks onto them.
 
 #define STONE_AGE_TRAP_ICON 'icons/obj/stone_age_traps.dmi'
@@ -277,6 +276,53 @@
 	icon_state = "snare_set"
 	base_state = "snare"
 	kit_type = /obj/item/weapon/trap_kit/snare
+	var/tmp/snare_catch_timer
+
+/obj/structure/stone_age_trap/snare/persistence_runtime_var(key)
+	return key == "snare_catch_timer" || ..()
+
+/obj/structure/stone_age_trap/snare/after_load()
+	..()
+	update_icon()
+	schedule_snare_roll()
+
+/obj/structure/stone_age_trap/snare/Destroy()
+	deltimer(snare_catch_timer)
+	snare_catch_timer = null
+	return ..()
+
+/obj/structure/stone_age_trap/snare/arm()
+	. = ..()
+	schedule_snare_roll()
+
+/obj/structure/stone_age_trap/snare/settle(now = trap_now_minutes())
+	var/previous_roll = last_roll
+	. = ..(now)
+	if (last_roll != previous_roll)
+		schedule_snare_roll()
+
+/// Schedules the next catch roll from the last settled interval.
+/obj/structure/stone_age_trap/snare/proc/schedule_snare_roll()
+	deltimer(snare_catch_timer)
+	snare_catch_timer = null
+	if (!armed || catch_type || !isturf(loc))
+		return
+	var/now = trap_now_minutes()
+	var/last = trap_minutes(last_roll)
+	var/delay = world.tick_lag
+	if (last && last <= now)
+		delay = max(delay, (last + roll_interval - now) MINUTES)
+	snare_catch_timer = addtimer(CALLBACK(src, PROC_REF(snare_roll_due)), delay, TIMER_STOPPABLE)
+
+/// Runs the normal catch roll when its scheduled interval is due.
+/obj/structure/stone_age_trap/snare/proc/snare_roll_due()
+	snare_catch_timer = null
+	if (!isturf(loc))
+		return
+	settle()
+	// If the clock shifted and nothing advanced, schedule the same due roll again.
+	if (!snare_catch_timer && armed && !catch_type)
+		schedule_snare_roll()
 
 /obj/structure/stone_age_trap/snare/pick_catch()
 	return prob(75) ? /mob/living/simple_animal/rabbit : /mob/living/simple_animal/hostile/fox
