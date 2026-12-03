@@ -130,10 +130,12 @@ class RegionWakeTests(unittest.TestCase):
 
     def test_regions_admin_wake_uses_the_wake_only_route_after_rechecking_grants(self):
         window = proc(GROUP, '/client/proc/show_regions')
-        policy = proc(GROUP, '/client/proc/regions_wake_token')
+        token = proc(GROUP, '/client/proc/regions_wake_token')
+        policy = proc(GROUP, '/proc/regions_wake_grant_digest')
         action = proc(GROUP, '/client/proc/wake_region_from_panel')
         self.assertIn('panel_html(regions_wake_token()', window)
-        self.assertIn('check_rights(R_SERVER, FALSE, src)', policy)
+        self.assertIn('check_rights(R_SERVER, FALSE, src)', token)
+        self.assertIn('holder.owner == src', token)
         self.assertIn('"config/regions-admin-wake.txt"', policy)
         self.assertIn('file2text(policy_file)', policy)
         self.assertIn('lines[1] != "enabled"', policy)
@@ -143,6 +145,18 @@ class RegionWakeTests(unittest.TestCase):
         check = action.index('token != regions_wake_token()', action.index('G.doorman_states()'))
         self.assertLess(check, query)
         self.assertLess(action.index('entry["state"] != "asleep"', check), query)
+
+    def test_regions_wake_uses_the_configured_host_independently_of_delegation(self):
+        host = proc(GROUP, '/proc/regions_wake_host_ckey')
+        token = proc(GROUP, '/client/proc/regions_wake_token')
+        self.assertIn('"config/host.txt"', host)
+        self.assertNotIn('world.host', host + token)
+        self.assertNotIn('R_HOST', host + token)
+        self.assertIn('var/account = ckey(key)', token)
+        self.assertLess(token.index('account == regions_wake_host_ckey()'), token.index('check_rights(R_SERVER'))
+        self.assertIn('"host:[account]"', token)
+        self.assertIn('"delegate:[account]:[digest]"', token)
+        self.assertLess(token.index('authority != region_wake_authority'), token.index('region_wake_nonce = null'))
 
     def test_players_going_to_the_gate_join_its_public_port(self):
         # 2026-11-16: with Gaia as the gate, North America to Gaia through the

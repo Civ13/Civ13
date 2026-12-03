@@ -1398,6 +1398,7 @@
 	update_equipment_vision()
 	species.handle_vision(src)
 	update_sight_fog()
+	look_up_vision()
 
 /mob/living/human/update_sight()
 	..()

@@ -84,6 +84,10 @@ var/voyage_probe_runtime = FALSE
 	if (!islist(packed))
 		return
 	var/list/R = packed["record"]
+	var/obj/structure/region_gate/airship_voyage/helper = new(T)
+	var/list/after_gate = helm.airship_voyage_pack(ready, WEST, 0.5)
+	voyage_probe_check(islist(after_gate) && json_encode(after_gate["record"]) == json_encode(R) && !(helper in after_gate["objects"]), "the temporary departure gate leaves the hull and cargo manifest unchanged")
+	qdel(helper)
 	voyage_probe_check(get_turf(G) == W && get_turf(helm) == T && rope.loc == chest && engine.fueltank == tank && tank.reagents.total_volume == 18, "packing does not move, refuel, heal or delete the source")
 	voyage_probe_check(helm.airship_voyage_near(WEST) && !helm.airship_voyage_near(EAST), "the selected edge must be the edge ahead")
 	var/datum/craft/air/flyer = helm.craft

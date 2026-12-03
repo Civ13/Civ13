@@ -11,6 +11,8 @@
 
 /mob/living/human/var/tmp/turf/looking_up_at = null
 /mob/living/human/var/tmp/obj/screen/look_up_label/look_up_label = null
+/client/var/tmp/list/look_up_masks
+/turf/sky/building/var/tmp/list/look_up_occluded_viewers
 
 /mob/living/human/persistence_runtime_var(key)
 	return key == "looking_up_at" || key == "look_up_label" || ..()
@@ -67,7 +69,9 @@
 		look_into_distance(src, FALSE)
 	if (laddervision)
 		update_laddervision(null)
+	los_height_sight_revoke(src)
 	looking_up_at = above
+	refresh_look_up_masks()
 	client.perspective = EYE_PERSPECTIVE
 	client.eye = above
 	if (!look_up_label)
@@ -88,6 +92,7 @@
 		if (owned_eye && !laddervision)
 			client.perspective = MOB_PERSPECTIVE
 			client.eye = src
+		client.clear_look_up_masks()
 	if (look_up_label)
 		qdel(look_up_label)
 		look_up_label = null
@@ -111,10 +116,85 @@
 		return
 	if (!look_up_can_see() || look_up_target() != looking_up_at)
 		stop_looking_up()
+		return
+	refresh_look_up_masks()
 
-/mob/living/human/handle_vision()
-	. = ..()
-	look_up_vision()
+// The eye above still decides what is visible on that level. Only the lower
+// projection needs a second sight check, using the body as the native origin.
+/mob/living/human/proc/look_up_occluded_projections(turf/above, rx, ry)
+	var/list/occluded = list()
+	// A turf origin also avoids borrowing sight flags granted to another view.
+	var/list/ground_view = view(max(rx, ry), loc)
+	var/turf/low = locate(max(1, above.x - rx), max(1, above.y - ry), above.z)
+	var/turf/high = locate(min(world.maxx, above.x + rx), min(world.maxy, above.y + ry), above.z)
+	for (var/turf/sky/building/air in block(low, high))
+		var/turf/ground = locate(air.x, air.y, z)
+		if (!(ground in ground_view))
+			occluded += air
+		for (var/obj/effect/open_air_proxy/P in air)
+			if (!(ground in ground_view) || !(P.shows in ground_view))
+				occluded += P
+	return occluded
+
+/mob/living/human/proc/refresh_look_up_masks()
+	var/client/viewer = client
+	if (!viewer || !looking_up_at)
+		return
+	var/list/size = getviewsize(viewer.view)
+	// Include the nearby roots of sprites that can extend into the viewport.
+	var/rx = round(size[1] / 2) + ceil(abs(viewer.pixel_x) / world.icon_size) + 2
+	var/ry = round(size[2] / 2) + ceil(abs(viewer.pixel_y) / world.icon_size) + 2
+	var/list/occluded = look_up_occluded_projections(looking_up_at, rx, ry)
+	for (var/atom/A in occluded)
+		viewer.set_look_up_mask(A, TRUE)
+	for (var/atom/A in viewer.look_up_masks?.Copy())
+		if (!(A in occluded))
+			viewer.set_look_up_mask(A, FALSE)
+
+// Some world hooks invalidate before writing opacity or moving the blocker.
+// Coalesce those notifications and read the completed geometry once.
+/mob/living/human/proc/queue_look_up_mask_refresh()
+	addtimer(CALLBACK(src, PROC_REF(refresh_active_look_up_masks)), world.tick_lag, TIMER_UNIQUE)
+
+/mob/living/human/proc/refresh_active_look_up_masks()
+	if (client && looking_up_at && client.eye == looking_up_at)
+		refresh_look_up_masks()
+
+/proc/look_up_projection_mask(atom/A)
+	var/image/mask = image(null, A)
+	mask.mouse_opacity = 0
+	if (isturf(A))
+		// Over the projected ground and proxies, under any upper floor (1.99).
+		mask.icon = 'icons/turf/areas.dmi'
+		mask.icon_state = "black"
+		mask.plane = FLOOR_PLANE
+		mask.layer = 1.98
+	else
+		// Blank the proxy itself so an overhanging sprite is also concealed.
+		mask.override = TRUE
+		mask.alpha = 0
+		mask.appearance_flags = KEEP_TOGETHER
+	return mask
+
+/client/proc/clear_look_up_masks()
+	for (var/atom/A in look_up_masks?.Copy())
+		set_look_up_mask(A, FALSE)
+	look_up_masks = null
+
+/client/proc/set_look_up_mask(atom/A, conceal)
+	var/image/mask = look_up_masks?[A]
+	var/turf/sky/building/cell = A
+	if (conceal && !mask)
+		mask = look_up_projection_mask(A)
+		LAZYSET(look_up_masks, A, mask)
+		images += mask
+		if (istype(cell))
+			LAZYADD(cell.look_up_occluded_viewers, src)
+	else if (!conceal && mask)
+		images -= mask
+		look_up_masks -= A
+		if (istype(cell))
+			LAZYREMOVE(cell.look_up_occluded_viewers, src)
 
 /// Toggles looking up at the level above, if nothing overhead blocks the view.
 /mob/living/human/verb/look_up_verb()
