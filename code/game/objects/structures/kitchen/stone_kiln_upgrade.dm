@@ -79,7 +79,7 @@
 // This is the existing stone kiln's processing and sprite, with a vessel slot
 // and the broader heat-source fuel contract for campfire-built kilns.
 /obj/structure/furnace/kiln/stone/campfire
-	desc = "A stone kiln built around a campfire. It can smelt molds and boil water in a suitable small pot."
+	desc = "A stone kiln built around an ordinary campfire. It boils water in a suitable small pot and heats metal in previously fired blacksmith ware."
 	var/tmp/stone_refuel_busy = FALSE
 	var/tmp/datum/stone_kiln_cycle
 	var/tmp/stone_boil_busy = FALSE
