@@ -9,7 +9,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from dependency_audit import OfficialRedirect, admit_source, pe_machine
+from acquire import acquire
+from dependency_audit import OfficialRedirect, admit_source, https_url, pe_machine
 
 ROOT = Path(__file__).resolve().parents[2]
 # Official ZIP observation recorded independently in docs/byond-5161689.md.
@@ -68,12 +69,41 @@ def provider(path, expected=None):
     return 'x86 ' + digest
 
 
+def prepare_installer(root, pin, contract):
+    # Use the same official data-only extraction as the Windows dependency audit.
+    https_url(pin['url'])
+    urllib.request.install_opener(urllib.request.build_opener(OfficialRedirect()))
+    manifest = acquire(root, pin)
+    validate_inventory(manifest, contract)
+    return manifest
+
+
+def validate_inventory(manifest, contract):
+    if (manifest['version'] != contract['version'] or
+            manifest['installer_sha256'] != contract['installer_sha256'] or
+            manifest['installer_bytes'] != contract['installer_bytes']):
+        raise ValueError('Unexpected installer identity')
+    for name, expected in contract['files'].items():
+        if manifest['files'].get(name) != expected:
+            raise ValueError('Unexpected extracted client member: ' + name)
+
+
 def main():
     admit_source(os.environ['SOURCE_SHA'], os.environ, os.name)
     pin = json.loads((ROOT / 'tools/byond/version.json').read_text())
     contract = json.loads((ROOT / 'tools/byond/d3dx-package.json').read_text())['byond']
     if VERSION != pin['version'] or VERSION != contract['version']:
         raise ValueError('Recheck the archive and executable pins for the selected version')
+    if sys.argv[1:] == ['--prepare-installer']:
+        if os.environ.get('GITHUB_JOB') != 'client-setup':
+            raise ValueError('Use the Windows client setup job')
+        manifest = prepare_installer(Path(os.environ['RUNNER_TEMP']) / 'civ13-client', pin, contract)
+        print(f"::notice title=BYOND client setup::Verified {VERSION} installer and "
+              f"{len(contract['files'])} engine files. Dream Seeker SHA-256 "
+              f"{manifest['binary_hashes']['dreamseeker.exe']}.")
+        return True
+    if sys.argv[1:]:
+        raise ValueError('Unknown preparation arguments')
     facts = {}
     windows = Path(os.environ['SystemRoot']) / 'SysWOW64'
     for name in (*DIRECTX, *MSVC):

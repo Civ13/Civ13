@@ -70,6 +70,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 
 | Skill | Use when |
 | --- | --- |
+| [`civ13-windows-client-setup`](.agents/skills/civ13-windows-client-setup/SKILL.md) | Installing Windows client prerequisites on disposable GitHub-hosted runners |
 | `civ13-pr-preflight` | Before the first push of any source or config change, and whenever CI goes red |
 | `civ13-pr-completion` | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
 | `civ13-merge-and-changelog` | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |

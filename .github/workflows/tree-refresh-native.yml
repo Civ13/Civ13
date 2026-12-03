@@ -4,10 +4,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [prepare, execute, dependency-audit, d3dx-data, client-prerequisites]
+        options: [prepare, execute, dependency-audit, d3dx-data, client-prerequisites, client-setup]
         default: prepare
         required: true
-        description: d3dx-data acquires pinned files and queries OS trust metadata only; no DLL loading or installation
+        description: client-setup installs the approved x86 DirectX components. d3dx-data inspects package and trust metadata only.
       source_sha:
         type: string
         required: true
@@ -110,6 +110,44 @@ jobs:
             ${{ runner.temp }}/tree-native-stage/stage/code/world.dm
             ${{ runner.temp }}/tree-native-stage/stage/code/controllers/mc/globals.dm
             ${{ runner.temp }}/tree-native-evidence
+
+  client-setup:
+    if: >-
+      github.repository == 'Civ13/Civ13' && github.event.repository.private == false &&
+      github.event_name == 'workflow_dispatch' && inputs.mode == 'client-setup' &&
+      inputs.source_sha == github.sha && github.run_attempt == 1 &&
+      (github.ref == 'refs/heads/master' ||
+        (github.ref == 'refs/heads/ci/windows-cloud-directx-setup' && github.actor == 'valzargaming'))
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install or verify the reviewed x86 DirectX runtime
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $first = & ./scripts/cloud_windows_client_setup.ps1
+          if ($first -notin @('installed', 'already-installed')) { throw 'Missing DirectX setup result.' }
+          $second = & ./scripts/cloud_windows_client_setup.ps1
+          if ($second -ne 'already-installed') { throw 'Second setup did not reuse the installed runtime.' }
+      - name: Prepare and verify the pinned Windows BYOND engine as data
+        shell: pwsh
+        timeout-minutes: 4
+        run: py -3 -B tests/tree_refresh_native/client_prerequisites.py --prepare-installer
+      - name: Inspect game networking before any native launch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = (Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/civ13-client/bin-path.txt").Trim()
+          $targets = @('dd.exe', 'dreamseeker.exe') | ForEach-Object { Join-Path $bin $_ }
+          $filters = @(Get-NetFirewallApplicationFilter -PolicyStore ActiveStore | Where-Object { $_.Program -in $targets })
+          $routes = @(Get-NetRoute -PolicyStore ActiveStore | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0', '::/0') })
+          Write-Host "::notice title=Native game admission::Default routes: $($routes.Count). Program-specific firewall filters for these binaries: $($filters.Count). No loopback-only boundary certified. Guest handshake and input untested."
 
   client-prerequisites:
     if: github.repository == 'Civ13/Civ13' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && inputs.mode == 'client-prerequisites' && inputs.source_sha == github.sha && github.run_attempt == 1
