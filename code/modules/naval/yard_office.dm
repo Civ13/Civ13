@@ -175,15 +175,9 @@ var/global/list/yard_offices
 		return
 	var/list/rows = list(picker_option("Survey the yard", "", src, value = "survey"))
 	var/list/shelf = draughts()
-	var/list/names = list()
-	for (var/obj/item/ship_draught/D in shelf)
-		names[D.name] = (names[D.name] || 0) + 1
 	for (var/i = 1; i <= shelf.len; i++)
 		var/obj/item/ship_draught/D = shelf[i]
-		var/label = "Take down the [D.name]"
-		if (names[D.name] > 1)
-			label += " (shelf [i])"
-		rows += list(picker_option(label, "", D, value = D))
+		rows += list(picker_option("[i]. Take down the [D.name]", "", D, value = D))
 	var/list/S = stock()
 	for (var/key in S)
 		rows += list(picker_option("Take out the [key] ([S[key]])", "", piece_material_stack(key), value = key))
