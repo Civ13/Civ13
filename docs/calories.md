@@ -11,7 +11,7 @@ Hydration is unchanged. Code: `code/modules/diet/calories.dm`; shared numbers:
 | State | Var | Range | What it does |
 |---|---|---|---|
 | Calories | `calories` | 0 to 20,000 kcal (new characters 10,000) | Energy. Work burns it, sleep does not. Only an empty store starves. |
-| Stomach | `nutrition` | 0 to 150% of `max_nutrition` (600) | Hunger only. Fills as food digests, empties at a steady pace. Never damages. |
+| Stomach | `nutrition` | 0 to 150% of `max_nutrition` (600) | Hunger only. Fills as food digests, empties faster while overfull. Never damages. |
 | Malnourishment | `malnourishment` | 0 to 100 | Builds while the store is lean or the diet narrow; slows recovery. |
 
 The four diet groups and scurvy are unchanged ([balanced-diet.md](balanced-diet.md)),
@@ -36,7 +36,9 @@ except that a group already at plenty stores nothing more.
 
 - A normally full stomach (600 points) empties in about 20 minutes awake or
   about 8 hours asleep, before individual modifiers. Without more food, a
-  maximally stuffed stomach takes about 10 minutes to get back to full awake.
+  maximally stuffed stomach takes about 2½ minutes to get back to full awake.
+  Only the portion above 100% empties at four times the usual rate; the
+  regular rate resumes at 100%. Calorie absorption is unchanged.
   When the stomach is nearly empty, hunger reminders occur every 5 minutes.
 - Players may eat to 150% (stuffed); a stuffed player walks a little slower.
   The refusal and vomiting limit is `stomach_capacity() + 180`.

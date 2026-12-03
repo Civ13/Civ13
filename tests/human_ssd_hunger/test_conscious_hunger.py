@@ -26,6 +26,7 @@ def ratio_define(name):
 
 DIGEST = ratio_define('STOMACH_DIGEST_RATE')
 ASLEEP_SHARE = ratio_define('STOMACH_ASLEEP_SHARE')
+STUFFED_MULT = int(re.search(r'^#define STOMACH_STUFFED_DIGEST_MULT (\d+)', CALORIES, re.M)[1])
 FOOD = {0: 0.6, 1: 0.8, 2: 1, 3: 1.75}
 WATER = {0: 0.6, 1: 0.8, 2: 1, 3: 2}
 
@@ -64,8 +65,10 @@ def projected(workload, climate_food, climate_water):
     env = {'CONSCIOUS': 0, 'UNCONSCIOUS': 1, 'HUNGER_THIRST_MULTIPLIER': 0.32,
            'STOMACH_DIGEST_RATE': DIGEST, 'STOMACH_ASLEEP_SHARE': ASLEEP_SHARE, 'burn_food': burn_food, 'burned': burned,
            'survival_current_workload': lambda: workload, 'survival_work_food_m': food, 'survival_work_water_m': water,
-           'survival_climate_food_m': lambda: climate_food, 'survival_climate_water_m': lambda: climate_water}
-    return ADAPTER.project(wrapped, '/check', 'inducedSSD, stat, nutrition, water, food_m, water_m, activity_m', env)
+           'survival_climate_food_m': lambda: climate_food, 'survival_climate_water_m': lambda: climate_water,
+           'stomach_digest_drop': helper('stomach_digest_drop', 'current, full, rate',
+                                         {'min': min, 'STOMACH_STUFFED_DIGEST_MULT': STUFFED_MULT})}
+    return ADAPTER.project(wrapped, '/check', 'inducedSSD, stat, nutrition, water, food_m, water_m, activity_m, max_nutrition=600', env)
 
 
 class ConsciousHungerTests(unittest.TestCase):
@@ -92,8 +95,22 @@ class ConsciousHungerTests(unittest.TestCase):
         awake_drop = 600 - run(False, 0, 600, 500, 1, 1, 1)[0]
         asleep_drop = 600 - run(False, 1, 600, 500, 1, 1, 1)[0]
         self.assertAlmostEqual(600 / awake_drop / 60, 20)
-        self.assertAlmostEqual(300 / awake_drop / 60, 10)
         self.assertAlmostEqual(600 / asleep_drop / 3600, 8)
+
+    def test_overfull_empties_four_times_faster_without_extra_calorie_burn(self):
+        run = projected(2, 1, 1)
+        ordinary = run(False, 0, 600, 500, 1, 1, 1)
+        stuffed = run(False, 0, 900, 500, 1, 1, 1)
+        self.assertEqual(900 - stuffed[0], 4 * (600 - ordinary[0]))
+        self.assertEqual(stuffed[1:], ordinary[1:])
+        stomach = 900
+        for _ in range(150):
+            stomach = run(False, 0, stomach, 500, 1, 1, 1)[0]
+        self.assertAlmostEqual(stomach, 600)
+        self.assertAlmostEqual(run(False, 0, 600.25, 500, 1, 1, 1)[0], 599.5625)
+        self.assertAlmostEqual(run(False, 0, 400.25, 500, 1, 1, 1, 400)[0], 399.5625)
+        self.assertAlmostEqual(900 - run(False, 1, 900, 500, 1, 1, 1)[0], 4 * DIGEST * ASLEEP_SHARE)
+        self.assertEqual(run(True, 1, 900, 500, 1, 1, 1), (900, 500, 0))
 
     def test_workload_ladder(self):
         food, water, _, _ = helpers()

@@ -24,3 +24,4 @@
 
 #define STOMACH_DIGEST_RATE (600 / 1200) // stomach points emptied per second awake: a full stomach in about 20 minutes
 #define STOMACH_ASLEEP_SHARE (1 / 24) // preserve the old sleep rate: 600 points per 8 hours
+#define STOMACH_STUFFED_DIGEST_MULT 4 // only fullness above max_nutrition empties faster

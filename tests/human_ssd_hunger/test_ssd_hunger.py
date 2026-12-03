@@ -49,7 +49,7 @@ class SleepHungerChecks(unittest.TestCase):
         fragment = production()
         asleep = fragment[fragment.index(ASLEEP):]
         self.assertEqual(asleep.count('((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)'), 1)
-        self.assertIn('nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m', asleep)
+        self.assertIn('nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m)', asleep)
         self.assertNotIn('burn_food', fragment)
 
 

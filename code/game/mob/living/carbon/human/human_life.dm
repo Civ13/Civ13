@@ -83,6 +83,14 @@
 		return 2
 	return 0
 
+// Empty only the excess at four times the usual pace. If this tick crosses
+// the full mark, spend whatever fraction remains at the ordinary rate.
+/mob/living/human/proc/stomach_digest_drop(current, full, rate)
+	if (current <= full)
+		return rate
+	var/excess_drop = min(current - full, rate * STOMACH_STUFFED_DIGEST_MULT)
+	return rate + excess_drop * (1 - 1 / STOMACH_STUFFED_DIGEST_MULT)
+
 /mob/living/human/proc/survival_work_food_m(workload)
 	if (workload >= 3)
 		return 1.75 // heavy: mining, digging, felling, sawing, smithing
@@ -292,15 +300,15 @@
 
 		// Asleep or unconscious, use the slower stomach rate without burning calories.
 		else if (stat == UNCONSCIOUS)
-			nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m
+			nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m)
 			water -= ((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)
 
 		// Workload and climate set the calorie burn (survival_work_food_m), idle is a tenth.
-		// The stomach empties at a steady pace whatever the work (code/modules/diet/calories.dm).
+		// The stomach empties independently of workload (code/modules/diet/calories.dm).
 		else if (stat == CONSCIOUS)
 			var/workload = survival_current_workload()
 			burn_food((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(workload) * survival_climate_food_m())
-			nutrition -= STOMACH_DIGEST_RATE * food_m
+			nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * food_m)
 			water -= ((0.27) * HUNGER_THIRST_MULTIPLIER * water_m * activity_m * survival_work_water_m(workload) * survival_climate_water_m())
 		handle_playstyle_traits()
 	#undef HUNGER_THIRST_MULTIPLIER
