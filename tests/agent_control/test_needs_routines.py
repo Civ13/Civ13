@@ -10,7 +10,7 @@ import tempfile
 import threading
 import types
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -598,16 +598,16 @@ class MilestoneReplay(FakeGame):
 
 
 class BalancedPlayTests(unittest.TestCase):
-    def replay(self, world, model, memory, steps=16, director_every=4):
+    def replay(self, world, model, memory, steps=16, director_every=4, expected=0):
         output = io.StringIO()
         with mock.patch.object(autopilot.AgentClient, "from_env", return_value=world), \
                 mock.patch.object(autopilot, "load_player_help_config", return_value={}), \
                 mock.patch.object(autopilot, "load_tips", return_value=[]), \
-                mock.patch.object(autopilot, "ask_ollama", side_effect=model) as inference, redirect_stdout(output):
+                mock.patch.object(autopilot, "ask_ollama", side_effect=model) as inference, redirect_stdout(output), redirect_stderr(output):
             code = autopilot.main(["--character", "[0xme]", "--balanced-play", "--model", "fixture", "--num-ctx", "2048",
                                    "--no-voice", "--no-follow", "--catalog", "none", "--memory", memory, "--interval", "0",
                                    "--stall-limit", "0", "--steps", str(steps), "--director-every", str(director_every)])
-        self.assertEqual(code, 0, output.getvalue())
+        self.assertEqual(code, expected, output.getvalue())
         return output.getvalue(), inference.call_args_list
 
     def test_emergency_maintenance_and_stalled_goal_recovery_through_cli(self):
@@ -693,6 +693,31 @@ class BalancedPlayTests(unittest.TestCase):
                 self.assertNotIn("Home marker", calls[0].args[2][-1]["content"])
                 self.assertNotIn("Last-seen campfire", calls[0].args[2][-1]["content"])
             self.assertEqual(len(list(Path(memory).glob("character-*.json"))), 4)
+
+    def test_memory_scope_change_during_wait_aborts_before_using_the_new_body(self):
+        for interrupted_by in ("wake", "model"):
+            with self.subTest(wait=interrupted_by), tempfile.TemporaryDirectory() as memory:
+                world = MilestoneReplay()
+
+                def change_identity(*_args, **_kwargs):
+                    world.observation["memory_identity"] = {"character": "b" * 32, "region": "gaia"}
+                    world.observation["self"].update(stat=0, right_hand={"name": "different body's axe"})
+                    return '{"plan":[], "milestone":"campfire"}'
+
+                if interrupted_by == "wake":
+                    world.observation["self"]["stat"] = 1
+                    with mock.patch.object(autopilot.time, "sleep", side_effect=change_identity):
+                        output, calls = self.replay(world, change_identity, memory, steps=1,
+                                                    expected=autopilot.CONTRACT_EXIT)
+                    self.assertFalse(calls)
+                else:
+                    output, calls = self.replay(world, change_identity, memory, steps=1,
+                                                expected=autopilot.CONTRACT_EXIT)
+                    self.assertEqual(len(calls), 1)
+                self.assertIn("character memory identity changed", output)
+                self.assertFalse(world.queued)
+                saved, = Path(memory).glob("character-*.json")
+                self.assertNotIn("different body's axe", saved.read_text())
 
     def test_firewood_uses_current_estimate_after_survival_and_yields_to_progress(self):
         tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 3, "dx": 0, "dy": 1}

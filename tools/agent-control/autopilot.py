@@ -2742,6 +2742,13 @@ def _play(client, args, character, token, model_pool, voice=None):
         )
     kit = routine_kit()
     last_social = time.monotonic()  # when she last spoke with or heard someone
+
+    def require_memory_scope(observation):
+        if memory is not None and observation_scope(client, observation) != memory_scope:
+            memory.save()
+            decisions.cancel()
+            raise ContractError("character memory identity changed; stopping this run")
+
     for step in range(1, args.steps + 1):
         arm_watchdog(args)
         step_started = time.monotonic()
@@ -2775,19 +2782,16 @@ def _play(client, args, character, token, model_pool, voice=None):
         since = observation.get("last_message", since)
         self_state = observation.get("self", {})
         if getattr(args, "memory", "") != "none":
-            scope = observation_scope(client, observation)
             if memory is None:
                 name = self_state.get("name", "")
-                memory = CharacterMemory.load_scoped(name, args.memory, scope)
-                memory_scope = scope
+                memory_scope = observation_scope(client, observation)
+                memory = CharacterMemory.load_scoped(name, args.memory, memory_scope)
                 memory.forget_non_people(name)
                 # The first receipt may contain text captured before this driver attached.
                 observation["messages"] = []
                 print(f"  memory: {memory.path or 'session only'} ({len(memory.data['people'])} people, {len(memory.data['events'])} events)")
-            elif scope != memory_scope:
-                memory.save()
-                print("character memory identity changed; stopping this run", file=sys.stderr)
-                return 1
+            else:
+                require_memory_scope(observation)
         if pinned_leather:
             box_for_goal(memory, local_project)["leather"] = pinned_leather
             pinned_leather = ""
@@ -2816,6 +2820,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                     print(f"observe failed: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
                     return 1
                 observation = reply["result"]
+                require_memory_scope(observation)
                 since = observation.get("last_message", since)
                 self_state = observation.get("self", {})
             if self_state.get("stat") == 1:
@@ -2956,6 +2961,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 if not look.get("ok"):
                     return "character observation failed; control is unconfirmed"
                 seen = look.get("result", {})
+                require_memory_scope(seen)
                 stat = seen.get("self", {}).get("stat") if seen else None
                 if stat == 2:
                     return "the character is dead"
@@ -3002,6 +3008,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 decisions.cancel()
                 raise ContractError("cannot revalidate the model decision")
             current = checked["result"]
+            require_memory_scope(current)
             candidate = [] if director_why == "review milestones" else parse_plan(answer, refs)
             if not decisions.complete(decision_id, current) or not targets_current(candidate, observation, current):
                 feedback = "\nThe situation changed while you were deciding. Nothing from that answer was executed. Plan again."
