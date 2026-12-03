@@ -152,15 +152,23 @@
 	set name = "Remove Accessory"
 	set category = null
 	set src in usr
-	if (!istype(usr, /mob/living)) return
-	if (usr.stat) return
-	if (!accessories.len) return
-	var/obj/item/clothing/accessory/A
+	var/mob/living/user = usr
+	if (!istype(user) || user.stat || loc != user || !accessories.len)
+		return
+	var/obj/item/clothing/accessory/A = accessories[1]
 	if (accessories.len > 1)
-		A = WWinput(usr, "Select an accessory to remove from [src].", "Remove Accessory", accessories[1], accessories)
-	else
-		A = accessories[1]
-	remove_accessory(usr,A)
+		var/client/connection = user.client
+		var/datum/admission = persistence_admission_identity
+		var/list/rows = list()
+		for (var/obj/item/clothing/accessory/attached in accessories)
+			if (!QDELETED(attached) && attached.loc == src)
+				rows += list(picker_option("[rows.len + 1]. [attached.name]", null, attached, value = attached))
+		A = pick_option(user, "Select an accessory to remove from [src].", "Remove Accessory", rows, A)
+		if (QDELETED(src) || QDELETED(user) || user.stat || loc != user || user.client != connection || (connection && connection.mob != user) || persistence_admission_changed(admission))
+			return
+	if (QDELETED(A) || A.loc != src || !(A in accessories))
+		return
+	remove_accessory(user, A)
 	if (!accessories.len)
 		verbs -= /obj/item/clothing/proc/removetie_verb
 

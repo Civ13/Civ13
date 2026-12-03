@@ -150,18 +150,19 @@
 		to_chat(src, SPAN_WARNING("You don't know of a hidden compartment in anything you are holding."))
 		return
 	var/obj/item/other = get_active_hand() == S ? get_inactive_hand() : get_active_hand()
-	var/list/choices = list()
+	var/client/connection = client
+	var/datum/admission = persistence_admission_identity
+	var/list/rows = list()
 	if (other)
-		choices["Hide [other.name]"] = other
+		rows += list(picker_option("Hide [other.name]", null, other, value = other))
 	for (var/obj/item/I in F.contents)
-		choices["Take out [I.name]"] = I
-	choices["Take out the false bottom"] = F
-	var/picked = player_input(src, "The false bottom of [S].", "Hidden Compartment", null, "anything", choices, TRUE)
-	if (!picked || !(picked in choices))
+		rows += list(picker_option("Take out [rows.len + 1]. [I.name]", null, I, value = I))
+	rows += list(picker_option("Take out the false bottom", "", /obj/item/stack/material/wood, disabled = F.contents.len ? "Empty the false bottom first." : null, value = F))
+	var/atom/movable/A = pick_option(src, "The false bottom of [S].", "Hidden Compartment", rows)
+	if (QDELETED(src) || QDELETED(A) || QDELETED(S) || QDELETED(F) || F.loc != S || S != false_bottom_held_container())
 		return
-	if (QDELETED(S) || QDELETED(F) || F.loc != S || S != false_bottom_held_container() || !false_bottom_can_act())
+	if (client != connection || (connection && connection.mob != src) || persistence_admission_changed(admission) || !false_bottom_knows(F, src) || !false_bottom_can_act())
 		return
-	var/atom/movable/A = choices[picked]
 	if (A == F)
 		if (F.contents.len)
 			to_chat(src, SPAN_WARNING("Empty the false bottom first."))
@@ -172,12 +173,14 @@
 		to_chat(src, SPAN_NOTICE("You pull the false bottom out of [S]."))
 		return
 	var/obj/item/I = A
-	if (I.loc == F)
+	if (I != other)
+		if (I.loc != F)
+			return
 		if (!put_in_hands(I))
 			I.forceMove(get_turf(src))
 		to_chat(src, SPAN_NOTICE("You take [I] out of the false bottom."))
 		return
-	if (I != other || I.loc != src)
+	if (I.loc != src || !item_is_in_hands(I))
 		return
 	if (I.w_class > FALSE_BOTTOM_MAX_W_CLASS || istype(I, /obj/item/weapon/storage))
 		to_chat(src, SPAN_WARNING("[I] is too big to hide under the false bottom."))

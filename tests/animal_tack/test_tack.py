@@ -28,12 +28,19 @@ class DMList(list):
     @property
     def len(self): return len(self)
     def __iadd__(self, item):
-        self.append(item);return self
+        if isinstance(item, DMList):
+            self.extend(item)
+        else:
+            self.append(item)
+        return self
+
+    def __init__(self, row=None):
+        super().__init__([] if row is None else [row])
 
 
 class Item:
     def __init__(self, world, kind, loc=None):
-        self.world=world;self.kind=kind;self.loc=None;self.deleted=False;self.nodrop=False;self.move_hook=None
+        self.world=world;self.kind=kind;self.name=kind;self.loc=None;self.deleted=False;self.nodrop=False;self.move_hook=None
         self.forceMove(loc)
     def forceMove(self, target):
         if hasattr(self.loc, 'contents') and self in self.loc.contents:self.loc.contents.remove(self)
@@ -94,18 +101,18 @@ class World:
         # The actual fresh Adjacent guard still executes below.
         body=body.replace('\tset src in oview(1)', '\t// native verb exposure metadata')
         for path,name in TYPES.items():body=body.replace(path,name)
-        code=decl+'()\n'+body+'\n'
-        def menu(*args):
-            choices=args[4]
-            self.presented_choices.append(list(choices))
-            if self.menu_hook:self.menu_hook()
-            # WWinput only maps the literal Cancel to null when it is last
-            # in its supplied choices. The test checks actual construction.
-            if self.choice=='Cancel' and choices[-1]=='Cancel':return None
-            return self.choice
+        # The menu boundary returns a production row's value or null on cancel.
+        body = body.replace('"[rows.len + 1]. [T.name]"', 'str(rows.len + 1) + ". " + T.name')
+        code = decl + '()\n' + body + '\n'
+        def menu(user, message, title, rows):
+            self.presented_choices.append(list(rows))
+            if self.menu_hook:
+                self.menu_hook()
+            return next((row.value for row in rows if row.value is self.choice), None)
         env=dict(self.state,src=self.animal,usr=self.actor,QDELETED=lambda x:x is None or getattr(x,'deleted',False),
             istype=self.istype,ishuman=lambda x:isinstance(x,User),get_turf=lambda x:None if x.deleted else x.loc,
-            to_chat=lambda *x:self.messages.append(x),WWinput=menu,list=DMList,DEAD=2,
+            to_chat=lambda *x:self.messages.append(x), list=DMList, DEAD=2,
+            picker_option=lambda name, desc, icon, value: N(name=name, icon=icon, value=value),
             typed_iter=lambda xs,t:[x for x in list(xs) if isinstance(x,Item)],
             SADDLE='saddle',HARNESS='harness',HORSE='horse',CATTLE='cattle')
         proc=adapter.project(code,decl,args,env)
@@ -114,7 +121,7 @@ class World:
         original=menu
         def resumed(*args):
             result=original(*args);env.update(self.state);return result
-        env['WWinput']=resumed
+        env['pick_option']=resumed
         self.frames.append(env)
         try:return proc(*values)
         finally:self.frames.remove(env)
@@ -241,21 +248,24 @@ class TackTests(unittest.TestCase):
         w=World();s=Item(w,'saddle',w.animal);w.animal.stat=2
         self.assertTrue(w.animal.remove_animal_tack(s,w.actor))
 
-    def test_actual_removal_choices_end_with_cancel_and_missing_append_is_caught(self):
-        wrapper=(ROOT/'code/_helpers/WWinput.dm').read_text()
-        self.assertIn('if (. == "Cancel")',wrapper)
-        self.assertIn('toc1[toc1:len] == .',wrapper)
-        def check(source):
-            w=World(source);s=Item(w,'saddle',w.animal);h=Item(w,'harness',w.animal)
-            w.choice='Cancel';w.menu()
-            self.assertEqual(w.presented_choices,[[s,h,'Cancel']])
-            self.assertIs(s.loc,w.animal);self.assertIs(h.loc,w.animal)
-        check(SOURCE)
-        append='\tchoices += "Cancel"\n'
-        self.assertEqual(SOURCE.count(append),1)
-        with self.assertRaises(AssertionError):check(SOURCE.replace(append,''))
-        empty=World();empty.choice='Cancel';empty.menu()
-        self.assertEqual(empty.presented_choices,[])
+    def test_removal_rows_are_distinct_and_cancel_leaves_tack_in_place(self):
+        w = World()
+        s = Item(w, 'saddle', w.animal)
+        h = Item(w, 'saddle', w.animal)
+        w.menu()
+        rows, = w.presented_choices
+        self.assertEqual([row.name for row in rows], ['1. saddle', '2. saddle'])
+        self.assertEqual([row.icon for row in rows], [s, h])
+        self.assertEqual([row.value for row in rows], [s, h])
+        self.assertIs(s.loc, w.animal)
+        self.assertIs(h.loc, w.animal)
+        w.choice = h
+        w.menu()
+        self.assertIs(h.loc, w.site)
+        self.assertIs(s.loc, w.animal)
+        empty = World()
+        empty.menu()
+        self.assertEqual(empty.presented_choices, [])
 
     def test_causal_missing_callback_guard_allows_invalid_fit(self):
         guard='!src.can_handle_animal_tack(user) || src.stat == DEAD || QDELETED(T) || T.loc != site || get_turf(src) != site || !T.fits_animal(src) || src.get_animal_tack(tack_type) || tack_epoch != persistence_admission_identity'
