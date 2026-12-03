@@ -796,10 +796,12 @@ ask `{"do": "recipe", "item": "..."}` at any time, which takes no game time.
 Memory (`memory.py`): the CLI writes a small JSON file in
 `data/agent-control/memory/` when the server confirms a stable owned character.
 The key includes the connected host and port, server group when available,
-opaque account identity and region. Names and runtime object refs do not
-select files. Older name-based files are left for manual review since their
-origin cannot be verified. Unregistered, temporary and borrowed characters
-keep session memory only. The file holds:
+region, and an opaque identifier for the owned slot and saved life. Restore
+reuses the same identity. A replacement body in the same slot starts a
+separate file. Names and runtime object refs do not select files. Older
+account- and name-based files stay available for manual review because their
+contents cannot be tied to a particular life. Unregistered, temporary and
+borrowed characters keep session memory only. The file holds:
 
 - home, set by the first campfire or bed the character makes;
 - places worth finding again: clean and unclean water, ore, clay, rock and fires;

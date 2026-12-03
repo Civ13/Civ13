@@ -694,6 +694,21 @@ class BalancedPlayTests(unittest.TestCase):
                 self.assertNotIn("Last-seen campfire", calls[0].args[2][-1]["content"])
             self.assertEqual(len(list(Path(memory).glob("character-*.json"))), 4)
 
+    def test_unverified_account_memory_is_left_for_manual_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            endpoint = ("fixture", 1714, None)
+            old = autopilot.CharacterMemory.load_scoped("Ada", directory, (*endpoint, "a" * 32, "gaia"))
+            old.remember("old account-scoped note")
+            old.save()
+            old_contents = old.path.read_bytes()
+
+            current = autopilot.CharacterMemory.load_scoped("Ada", directory, (*endpoint, "b" * 32, "gaia"))
+            self.assertNotEqual(current.path, old.path)
+            self.assertEqual(current.data["facts"], [])
+            current.remember("this life's note")
+            current.save()
+            self.assertEqual(old.path.read_bytes(), old_contents)
+
     def test_memory_scope_change_during_wait_aborts_before_using_the_new_body(self):
         for interrupted_by in ("wake", "model"):
             with self.subTest(wait=interrupted_by), tempfile.TemporaryDirectory() as memory:

@@ -49,6 +49,7 @@ var/observe_runtime_error = FALSE
 		observe_queue_checks()
 		observe_action_contract_checks()
 		observe_view_checks()
+		observe_memory_slots()
 	catch(var/exception/e)
 		observe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("checks" = observe_checks, "failures" = observe_failures, "runtime_error" = observe_runtime_error)), "result.json")
@@ -119,6 +120,77 @@ var/observe_runtime_error = FALSE
 	map.ID = prior_map_id
 	qdel(F)
 	qdel(H)
+
+/// Reads the public observation key for a body already controlled by the fixture agent.
+/proc/observe_memory_identity(datum/agent_character/C)
+	var/list/result = observe_call("observe", C, list())
+	return islist(result) ? result["memory_identity"] : null
+
+/// Exercises slot and incarnation boundaries with production observation and save codecs.
+/proc/observe_memory_slots()
+	var/account = agent_account_for(observe_identity().name)
+	var/save_path = "memory-slots.sav"
+	var/prior_map_id = map.ID
+	map.ID = "home_probe"
+	map_storage.clear_bookkeeping()
+	if (fexists(save_path))
+		// This path runs in a new DreamDaemon. Only the saved bodies and
+		// opaque expected receipts survive the first process.
+		var/savefile/F = new(save_path)
+		for (var/slot in 1 to 2)
+			var/entry
+			var/expected
+			F["/slot[slot]"] >> entry
+			F["/identity[slot]"] >> expected
+			var/mob/living/human/H = map_storage.Load_Entry(F, entry, starting_loc = locate(8 + slot, 8, 1))
+			H.after_load()
+			var/datum/agent_character/C = new
+			C.body = H
+			C.owner_agent = observe_identity().name
+			agent_characters[H] = C
+			var/list/identity = observe_memory_identity(C)
+			observe_check(H.persistence_owner_ckey == owner_key_for(account, slot) && expected && identity?["character"] == expected, "a daemon restart keeps slot [slot]'s opaque memory identity")
+		map.ID = prior_map_id
+		return
+
+	var/datum/agent_character/first = observe_character(9, 8, "Same Name")
+	var/datum/agent_character/second = observe_character(10, 8, "Same Name")
+	var/mob/living/human/H1 = first.body
+	var/mob/living/human/H2 = second.body
+	H1.real_name = "Same Name"
+	H2.real_name = "Same Name"
+	H1.take_persistence_ownership(owner_key_for(account, 1))
+	H2.take_persistence_ownership(owner_key_for(account, 2))
+	var/list/one = observe_memory_identity(first)
+	var/list/two = observe_memory_identity(second)
+	observe_check(one?["character"] && two?["character"] && one["character"] != two["character"], "two durable slots under one agent have distinct memory identities")
+	var/second_incarnation = H2.agent_memory_incarnation
+	H2.agent_memory_incarnation = H1.agent_memory_incarnation
+	var/list/with_shared_incarnation = observe_memory_identity(second)
+	observe_check(with_shared_incarnation?["character"] && with_shared_incarnation["character"] != one?["character"], "the owner slot separates identical incarnation values")
+	H2.agent_memory_incarnation = second_incarnation
+	observe_check(one?["character"] != H1.agent_memory_incarnation && two?["character"] != H2.agent_memory_incarnation && !findtext(json_encode(two), H2.persistence_owner_ckey), "observations emit neither the owner slot nor the internal incarnation")
+
+	var/savefile/F = new(save_path)
+	F["/format_version"] << 2
+	map_storage.saving_z = 1
+	var/entry1 = map_storage.BuildVarDirectory(F, H1, 1)
+	var/entry2 = map_storage.BuildVarDirectory(F, H2, 1)
+	F["/slot1"] << entry1
+	F["/slot2"] << entry2
+	F["/identity1"] << one?["character"]
+	F["/identity2"] << two?["character"]
+	F.Flush()
+
+	var/datum/agent_character/replacement = observe_character(11, 8, "Same Name")
+	var/mob/living/human/reborn = replacement.body
+	reborn.take_persistence_ownership(owner_key_for(account, 1))
+	var/list/replacement_identity = observe_memory_identity(replacement)
+	observe_check(replacement_identity?["character"] && replacement_identity["character"] != one?["character"], "a new life in slot one has separate memory")
+	observe_check(!observe_memory_identity(first), "the old body loses its memory identity when ownership moves")
+	var/list/travel = region_travel_decode(H2.region_travel_payload(list()))
+	observe_check(travel?["agent_memory_incarnation"] && travel["agent_memory_incarnation"] == H2.agent_memory_incarnation, "the region codec carries the opaque incarnation for the same owned body")
+	map.ID = prior_map_id
 
 /proc/observe_change_checks()
 	var/datum/agent_character/C = observe_character(10, 10, "Watcher")

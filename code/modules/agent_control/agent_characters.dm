@@ -702,12 +702,11 @@
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
 		var/mob/living/human/owned = M
-		var/account = agent_account_for(C.owner_agent)
-		if (account && owned.persistence_owner_ckey == account)
-			var/region = shard_group?.enabled ? shard_group.region : map.ID
+		var/region = shard_group?.enabled ? shard_group.region : map.ID
+		var/identity = region ? owned.agent_memory_character(C.owner_agent) : null
+		if (identity)
 			var/realm = shard_group?.enabled ? shard_group.group : null
-			if (region)
-				out["memory_identity"] = list("character" = md5("agent-memory:[account]"), "region" = "[region]", "realm" = realm)
+			out["memory_identity"] = list("character" = identity, "region" = "[region]", "realm" = realm)
 	// since_rev: only nearby rows that appeared or changed since that observe, and the refs that left.
 	var/since_rev = text2num("[req["since_rev"]]")
 	if (isnum(since_rev) && since_rev > 0 && since_rev == C.seen_rev && islist(C.seen))
