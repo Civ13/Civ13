@@ -37,7 +37,7 @@ import needs  # noqa: E402
 import routines  # noqa: E402
 import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
-from memory import CharacterMemory  # noqa: E402
+from memory import CharacterMemory, observation_scope  # noqa: E402
 from voice import Voice  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -2723,7 +2723,8 @@ def _play(client, args, character, token, model_pool, voice=None):
     offered = {}  # hurt person -> monotonic time help was last offered to them
     made_recent = []  # (step, recipe) for recent successful crafts and builds
     asked_recently = {}  # recipe-book item -> step it was last looked up
-    memory = None  # loaded once the character's name is known
+    memory = None  # loaded only after the first authenticated observation
+    memory_scope = None
     local_project = {"project": None}  # where the blueprint lives when memory is off
     pinned_leather = leatherwork.product_name(args.leather) if getattr(args, "leather", "") else ""
     tree = load_tree(args.catalog) if getattr(args, "catalog", "") != "none" else None
@@ -2762,6 +2763,10 @@ def _play(client, args, character, token, model_pool, voice=None):
                 if memory is not None:
                     memory.event("travelled to another land")
                     memory.save()
+                memory = None
+                previous_self = None
+                note = feedback = ""
+                del history[1:]
                 reply = client.request("character_observe", {"character": character, "since": since})
         if not reply.get("ok"):
             print(f"observe failed: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
@@ -2769,10 +2774,20 @@ def _play(client, args, character, token, model_pool, voice=None):
         observation = reply["result"]
         since = observation.get("last_message", since)
         self_state = observation.get("self", {})
-        if memory is None and getattr(args, "memory", "") != "none" and self_state.get("name"):
-            memory = CharacterMemory.load(self_state["name"], args.memory or None)
-            memory.forget_non_people(self_state["name"])
-            print(f"  memory: {memory.path} ({len(memory.data['people'])} people, {len(memory.data['events'])} events)")
+        if getattr(args, "memory", "") != "none":
+            scope = observation_scope(client, observation)
+            if memory is None:
+                name = self_state.get("name", "")
+                memory = CharacterMemory.load_scoped(name, args.memory, scope)
+                memory_scope = scope
+                memory.forget_non_people(name)
+                # The first receipt may contain text captured before this driver attached.
+                observation["messages"] = []
+                print(f"  memory: {memory.path or 'session only'} ({len(memory.data['people'])} people, {len(memory.data['events'])} events)")
+            elif scope != memory_scope:
+                memory.save()
+                print("character memory identity changed; stopping this run", file=sys.stderr)
+                return 1
         if pinned_leather:
             box_for_goal(memory, local_project)["leather"] = pinned_leather
             pinned_leather = ""

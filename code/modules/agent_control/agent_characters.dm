@@ -573,6 +573,9 @@
 				var/obj/structure/oven/O = AM
 				row["lit"] = O.on ? TRUE : FALSE
 				row["fuel"] = round(O.fuel, 0.1)
+				if (istype(O, /obj/structure/oven/fireplace))
+					var/obj/structure/oven/fireplace/F = O
+					row["burn_minutes_estimate"] = F.burn_minutes_estimate()
 			if (istype(AM, /obj/structure/stone_age_trap) && !istype(AM, /obj/structure/stone_age_trap/pit))
 				// What examining the trap tells a player (stone_age_traps.dm): caught, set or sprung, or a weir's fish.
 				// An empty hand on a set trap takes it up, so the agent must know which it is before using one.
@@ -697,6 +700,14 @@
 	C.queue_guard_at = world.time
 	C.queue_guard_agent = A.name
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
+	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
+		var/mob/living/human/owned = M
+		var/account = agent_account_for(C.owner_agent)
+		if (account && owned.persistence_owner_ckey == account)
+			var/region = shard_group?.enabled ? shard_group.region : map.ID
+			var/realm = shard_group?.enabled ? shard_group.group : null
+			if (region)
+				out["memory_identity"] = list("character" = md5("agent-memory:[account]"), "region" = "[region]", "realm" = realm)
 	// since_rev: only nearby rows that appeared or changed since that observe, and the refs that left.
 	var/since_rev = text2num("[req["since_rev"]]")
 	if (isnum(since_rev) && since_rev > 0 && since_rev == C.seen_rev && islist(C.seen))

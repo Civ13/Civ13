@@ -43,6 +43,7 @@ var/observe_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		observe_change_checks()
+		observe_maintenance_checks()
 		observe_prompt_checks()
 		observe_sound_checks()
 		observe_queue_checks()
@@ -92,6 +93,32 @@ var/observe_runtime_error = FALSE
 	for (var/list/row in rows)
 		out += row["ref"]
 	return out
+
+/proc/observe_maintenance_checks()
+	var/datum/agent_character/C = observe_character(9, 9, "Home Probe")
+	var/mob/living/human/H = C.body
+	var/prior_map_id = map.ID
+	map.ID = "home_probe"
+	var/obj/structure/oven/fireplace/F = new(locate(10, 9, 1))
+	F.fuel = 0.25
+	var/list/result = observe_call("observe", C, list())
+	observe_check(islist(result) && !result["memory_identity"], "an unregistered body has no durable memory identity")
+	H.persistence_owner_ckey = agent_account_for(C.owner_agent)
+	result = observe_call("observe", C, list())
+	var/list/identity = result["memory_identity"]
+	observe_check(identity?["region"] == "home_probe" && length(identity?["character"]) == 32 && identity["character"] != H.persistence_owner_ckey, "controlled own body has a scoped opaque identity")
+	for (var/list/row in result["nearby"])
+		if (row["ref"] == agent_ref(F))
+			observe_check(row["burn_minutes_estimate"] == 2 && row["burn_minutes_estimate"] == F.burn_minutes_estimate(), "visible fuel estimate matches ordinary examine")
+			break
+	var/visible_fire = (agent_ref(F) in observe_refs(result["nearby"]))
+	observe_check(visible_fire, "campfire is in normal view")
+	H.persistence_owner_ckey = "@2other"
+	result = observe_call("observe", C, list())
+	observe_check(islist(result) && !result["memory_identity"], "a different account cannot supply this agent's durable identity")
+	map.ID = prior_map_id
+	qdel(F)
+	qdel(H)
 
 /proc/observe_change_checks()
 	var/datum/agent_character/C = observe_character(10, 10, "Watcher")

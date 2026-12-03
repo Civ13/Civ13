@@ -10289,6 +10289,7 @@
 "/obj/structure/orbital_battery:targets": ["", "Returns a map of region names to ids for the worlds the battery can target."],
 "/obj/structure/oven/big:keep_fire_on": ["", "Keeps the oven light and icon updated while it is lit."],
 "/obj/structure/oven/big:keep_sound_on": ["", "Keeps the oven sound looping while it is lit."],
+"/obj/structure/oven/fireplace:burn_minutes_estimate": ["", "Returns the rounded fuel estimate shown when a player examines the fire."],
 "/obj/structure/oven/fireplace:immigration_close": ["", "Closes the immigration offer and clears the fire's host and faction."],
 "/obj/structure/oven/fireplace:immigration_ground": ["", "Finds a ground turf for arriving immigrants near the fire, or null on a non-nomad map."],
 "/obj/structure/oven/fireplace:immigration_host_near": ["", "Returns TRUE when a conscious player is near enough to host the fire."],
