@@ -726,10 +726,11 @@ var/global/platform_probe_runtime_error = FALSE
 	P.throttle = 1
 	P.locomotive()
 	sleep(15)
-	platform_check("position/pusher_moves_train", P.driving && W1.y > 10 && W2.y == W1.y - 1 && P.y == W1.y - 2 && P.fuel < 100 && W1.connected == W2 && W2.connected == P)
+	var/pusher_moving = P.driving && W1.y > 10 && W2.y == W1.y - 1 && P.y == W1.y - 2
+	platform_check("position/pusher_moves_train", pusher_moving && P.fuel < 100 && W1.connected == W2 && W2.connected == P && W1.light_range > 0)
 	P.throttle = 0
 	P.braking = TRUE
-	platform_check("position/pusher_stops", drive_wait(P) && !W1.automovement)
+	platform_check("position/pusher_stops", drive_wait(P) && !W1.automovement && W1.light_range == 0)
 	// Pushed cars hit what is ahead with the engine's weight and stop the train.
 	var/obj/structure/trains/buffer = position_wagon(90, W1.y + 1)
 	var/buffer_health = buffer.health
