@@ -66,5 +66,6 @@ __pycache__/
 # Generated showcase/demo build (scripts/build_showcase_dme.py)
 showcase.dme
 config/agent-control.txt
+config/regions-admin-wake.txt
 tools/savestream/bin/
 scripts/windows/host/settings.bat
