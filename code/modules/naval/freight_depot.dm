@@ -95,7 +95,7 @@
 			jobs_menu(H)
 		return
 	if (choice == "Standing requests")
-		standing_requests_menu(H)
+		standing_requests_menu(menu)
 		return
 	if (!menu.settings_current())
 		return
