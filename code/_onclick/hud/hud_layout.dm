@@ -854,17 +854,18 @@ var/global/list/hud_icon_px_cache = list()
 	set category = "OOC"
 	set desc = "Make your whole HUD larger or smaller."
 
-	var/current = "100%"
-	for (var/label in hud_scale_choices)
-		if (hud_scale_choices[label] == prefs.hud_scale)
-			current = label
-	var/choice = player_input(src, "Choose a HUD scale. Your current scale is [current].", "HUD Scale", current, "anything", hud_scale_choices, TRUE)
-	if (!choice)
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!owner || !preference_choice_current(user, owner))
 		return
-	prefs.hud_scale = hud_scale_choices[choice]
-	prefs.save_preferences()
-	if (ishuman(mob))
-		var/mob/living/human/H = mob
+	var/current = owner.hud_scale
+	var/choice = pick_preference_choice(user, "Choose a HUD scale.", "HUD Scale", hud_scale_choices, current, "100%")
+	if (!(choice in hud_scale_choices) || !preference_choice_current(user, owner) || owner.hud_scale != current)
+		return
+	owner.hud_scale = hud_scale_choices[choice]
+	owner.save_preferences()
+	if (ishuman(user))
+		var/mob/living/human/H = user
 		H.apply_hud_layout()
 	to_chat(src, SPAN_NOTICE("HUD scale set to [choice]."))
 
@@ -874,15 +875,16 @@ var/global/list/hud_icon_px_cache = list()
 	set category = "OOC"
 	set desc = "Make the name under your mouse larger or smaller."
 
-	var/current = "100%"
-	for (var/label in hud_scale_choices)
-		if (hud_scale_choices[label] == prefs.hover_text_scale)
-			current = label
-	var/choice = player_input(src, "Choose a size for the name shown under your mouse. Your current size is [current].", "Hover Text Size", current, "anything", hud_scale_choices, TRUE)
-	if (!choice)
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!owner || !preference_choice_current(user, owner))
 		return
-	prefs.hover_text_scale = hud_scale_choices[choice]
-	prefs.save_preferences()
+	var/current = owner.hover_text_scale
+	var/choice = pick_preference_choice(user, "Choose the size of hover names.", "Hover Text Size", hud_scale_choices, current, "100%")
+	if (!(choice in hud_scale_choices) || !preference_choice_current(user, owner) || owner.hover_text_scale != current)
+		return
+	owner.hover_text_scale = hud_scale_choices[choice]
+	owner.save_preferences()
 	to_chat(src, SPAN_NOTICE("Hover text size set to [choice]."))
 
 /// Verb that shows or hides the name under the mouse.
@@ -920,13 +922,14 @@ var/global/list/hud_icon_px_cache = list()
 	set category = "OOC"
 	set desc = "Show names under your mouse or in a line at the bottom of the screen."
 
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!owner || !preference_choice_current(user, owner))
+		return
 	var/list/choices = list("Under the mouse" = 1, "At the bottom of the screen" = 2, "Hidden" = 0)
-	var/current = "Under the mouse"
-	for (var/label in choices)
-		if (choices[label] == hover_text_mode())
-			current = label
-	var/choice = player_input(src, "Where should the name of the thing under your mouse be shown?", "Hover Text Position", current, "anything", choices, TRUE)
-	if (!choice || !(choice in choices))
+	var/current = hover_text_mode()
+	var/choice = pick_preference_choice(user, "Where should the name of the thing under your mouse be shown?", "Hover Text Position", choices, current)
+	if (!(choice in choices) || !preference_choice_current(user, owner) || hover_text_mode() != current)
 		return
 	set_hover_text_mode(choices[choice])
 	to_chat(src, SPAN_NOTICE("Hover text: [lowertext(choice)]."))
@@ -937,23 +940,35 @@ var/global/list/hud_icon_px_cache = list()
 	set category = "OOC"
 	set desc = "Put HUD tiles back in their default places."
 
-	var/style = ishuman(mob) ? mob:defaultHUD : prefs.UI_style
-	var/choice = player_input(src, "Reset which tiles of the [style] HUD?", "Reset HUD Layout", null, "anything", list("Unlocked tiles", "All tiles and the HUD scale"), TRUE)
-	if (!choice)
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!owner || !preference_choice_current(user, owner))
+		return
+	var/mob/living/human/H = ishuman(user) ? user : null
+	var/preferred_style = owner.UI_style
+	var/style = H ? H.defaultHUD : preferred_style
+	var/current_scale = owner.hud_scale
+	var/layout_snapshot = json_encode(owner.hud_layout)
+	var/list/rows = list(
+		picker_option("Unlocked tiles", "Keep locked tiles and the current HUD scale.", value = "unlocked"),
+		picker_option("All tiles and the HUD scale", "Include locked tiles and return the scale to 100%.", value = "all"))
+	var/choice = pick_option(user, "Reset which tiles of the [style] HUD?", "Reset HUD Layout", rows)
+	if (!choice || !preference_choice_current(user, owner) || owner.UI_style != preferred_style || (H && H.defaultHUD != style))
+		return
+	if (json_encode(owner.hud_layout) != layout_snapshot || (choice == "all" && owner.hud_scale != current_scale))
 		return
 	var/prefix = "[style]~"
-	for (var/entry in prefs.hud_layout.Copy())
+	for (var/entry in owner.hud_layout.Copy())
 		if (!istext(entry) || findtext(entry, prefix) != 1)
 			continue
 		var/list/F = splittext(entry, "~")
-		if (choice == "Unlocked tiles" && F.len == 8 && F[8] == "1")
+		if (choice == "unlocked" && F.len == 8 && F[8] == "1")
 			continue
-		prefs.hud_layout -= entry
-	if (choice != "Unlocked tiles")
-		prefs.hud_scale = 1
-	prefs.save_preferences()
-	if (ishuman(mob))
-		var/mob/living/human/H = mob
+		owner.hud_layout -= entry
+	if (choice == "all")
+		owner.hud_scale = 1
+	owner.save_preferences()
+	if (H)
 		H.apply_hud_layout()
 	to_chat(src, SPAN_NOTICE("HUD layout reset."))
 

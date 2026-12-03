@@ -106,8 +106,8 @@ class HudLayoutWiring(unittest.TestCase):
         verb = proc_body(read(LAYOUT), '/client/verb/set_hover_text_size()')
         self.assertIn('set name = "Hover Text Size"', verb)
         self.assertIn('set category = "OOC"', verb)
-        self.assertIn('prefs.hover_text_scale = hud_scale_choices[choice]', verb)
-        self.assertIn('prefs.save_preferences()', verb)
+        self.assertIn('owner.hover_text_scale = hud_scale_choices[choice]', verb)
+        self.assertIn('owner.save_preferences()', verb)
         show = proc_body(hover, '/obj/screen/hover_name/proc/show_label(text)')
         self.assertIn('px == hover_font_px', show)
         self.assertIn('hover_name_span(text, px)', show)
@@ -119,6 +119,25 @@ class HudLayoutWiring(unittest.TestCase):
         self.assertIn('hover_name_rect(maptext_width + 2, maptext_height + 2, -1, -1,', backdrop)
         # No width argument: given one, the client answers with the box width.
         self.assertIn('C.MeasureText(hover_name_span(text, px))\n', hover)
+
+    def test_display_pickers_check_session_and_setting_before_applying(self):
+        layout = read(LAYOUT)
+        interface = read('code/modules/client/interface.dm')
+        cases = (
+            (layout, 'set_hud_scale', 'owner.hud_scale != current', 'owner.hud_scale ='),
+            (layout, 'set_hover_text_size', 'owner.hover_text_scale != current', 'owner.hover_text_scale ='),
+            (layout, 'set_hover_text_position', 'hover_text_mode() != current', 'set_hover_text_mode('),
+            (layout, 'reset_hud_layout', 'json_encode(owner.hud_layout) != layout_snapshot', 'owner.hud_layout -='),
+            (interface, 'icons_dmf', 'if (now == current && preference_choice_current(user, owner))', 'set_map_icon_size('),
+            (interface, 'icons_scale', 'if (now == current && preference_choice_current(user, owner))', 'winset('),
+        )
+        for text, verb, stale_check, mutation in cases:
+            with self.subTest(verb=verb):
+                body = proc_body(text, f'/client/verb/{verb}()')
+                prompt = body.index('var/choice = pick_')
+                check = body.index(stale_check, prompt)
+                apply = body.index(mutation, check)
+                self.assertIn('preference_choice_current(user, owner)', body[prompt:apply])
 
     def test_large_scales_reflow_only_default_tiles(self):
         body = proc_body(read(LAYOUT), '/mob/living/human/proc/apply_hud_layout()')
