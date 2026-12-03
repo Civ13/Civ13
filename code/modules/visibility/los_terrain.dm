@@ -483,8 +483,7 @@ var/global/los_eye_offsets_paused = FALSE
 	var/turf/T = get_turf(target)
 	if (!T || los_turf_roofed(T))
 		return null
-	var/top = los_blocker_top(S, T, los_target_top(target))
-	return top
+	return los_blocker_top(S, T, los_target_top(target))
 
 // TRUE when the sight line from the eye to the query target passes over the
 // blocker B, measured at the blocker's centre.
