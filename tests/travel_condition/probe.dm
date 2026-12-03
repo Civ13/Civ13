@@ -42,6 +42,7 @@ var/travel_condition_runtime_error = FALSE
 		Master.start_timer_loop()
 		travel_condition_checks()
 		check_canceled_apprentice_travel()
+		travel_condition_refused_trail()
 	catch(var/exception/e)
 		travel_condition_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = travel_condition_failures, "runtime_error" = travel_condition_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -208,3 +209,59 @@ var/travel_condition_runtime_error = FALSE
 	qdel(master)
 	qdel(spare)
 	qdel(pupil)
+
+// An awake synthetic peer answers preflight, then declines the escrow. Only
+// the transport is replaced, so positioning and refusal use the real gate.
+/datum/transfer_bridge/refused_trail_fixture
+	ledger_base = 0
+	var/escrow_attempts = 0
+	var/passenger_count = 0
+
+/datum/transfer_bridge/refused_trail_fixture/enabled()
+	return TRUE
+
+/datum/transfer_bridge/refused_trail_fixture/request(path, list/body, list/http_meta)
+	if (path == "/travel/build")
+		return list("ok" = TRUE, "result" = list())
+	if (path == "/escrow")
+		escrow_attempts++
+		passenger_count = length(body["payloads"])
+		return list("ok" = FALSE)
+	throw EXCEPTION("Unexpected fixture request: [path]")
+
+/proc/travel_condition_refused_trail()
+	var/datum/transfer_bridge/original_bridge = transfer_bridge
+	var/datum/shard_group/original_group = shard_group
+	var/datum/transfer_bridge/refused_trail_fixture/bridge = new
+	bridge.peers = list("trailpeer")
+	transfer_bridge = bridge
+	shard_group = new
+	shard_group.enabled = TRUE
+	shard_group.region = "trailsource"
+	shard_group.peers = list("trailpeer" = list("name" = "Test Trail", "state" = "UP"))
+	var/obj/structure/region_gate/trail = new(locate(9, 9, 1))
+	trail.destination = "trailpeer"
+	var/turf/first_tile = locate(8, 9, 1)
+	var/turf/second_tile = locate(9, 10, 1)
+	var/mob/living/human/first = new(first_tile)
+	var/mob/living/human/second = new(second_tile)
+	first.persistence_owner_ckey = "@2trailtraveller"
+	second.persistence_owner_ckey = "@3trailcompanion"
+	first.real_name = "First Walker"
+	second.real_name = "Second Walker"
+	first.age = 24
+	second.age = 32
+	var/list/result = trail.depart_party(list(first, second))
+	var/list/stayed = result["stayed"]
+	travel_condition_check(bridge.escrow_attempts == 1 && bridge.passenger_count == 2, "both trail walkers reached the declined escrow")
+	travel_condition_check(!length(result["departed"]) && length(stayed) == 2 && !trail.busy, "refusal releases the gate without departing either walker")
+	travel_condition_check(first.persistence_owner_ckey == "@2trailtraveller" && second.persistence_owner_ckey == "@3trailcompanion" && !QDELETED(first) && !QDELETED(second), "both living source characters keep their original slots")
+	travel_condition_check(first.loc == first_tile && second.loc == second_tile, "refused trail walkers return to their own starting tiles")
+	var/datum/shard_group/fixture_group = shard_group
+	shard_group = original_group
+	transfer_bridge = original_bridge
+	qdel(first)
+	qdel(second)
+	qdel(trail)
+	qdel(bridge)
+	qdel(fixture_group)
