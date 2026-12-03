@@ -24,7 +24,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 // The same player, party and board must still be present after a menu wait.
 /datum/freight_board_menu
-	var/obj/structure/berth/quay/board
+	var/obj/structure/board
 	var/turf/site
 	var/mob/living/human/user
 	var/client/connection
@@ -36,20 +36,22 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	var/welcome
 	var/harbour
 
-/datum/freight_board_menu/New(obj/structure/berth/quay/Q, mob/living/human/H)
-	if (!istype(Q) || !istype(H))
+/datum/freight_board_menu/New(obj/structure/S, mob/living/human/H)
+	if (!istype(S) || !istype(H))
 		return
-	board = Q
-	site = Q.loc
+	board = S
+	site = S.loc
 	user = H
 	connection = H.client
 	had_connection = !!connection
 	region = map
 	admission = persistence_admission_identity
 	party = party_train_party_of(H)
-	owner_party = Q.owner_party
-	welcome = Q.welcome
-	harbour = Q.harbour
+	var/obj/structure/berth/quay/Q = S
+	if (istype(Q))
+		owner_party = Q.owner_party
+		welcome = Q.welcome
+		harbour = Q.harbour
 
 /// Checks that the original board and player can still transact.
 /datum/freight_board_menu/proc/current()
@@ -61,7 +63,8 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 /// Checks that the post's administration still matches the displayed settings.
 /datum/freight_board_menu/proc/settings_current()
-	return current() && owner_party == board.owner_party && welcome == board.welcome && harbour == board.harbour
+	var/obj/structure/berth/quay/Q = board
+	return istype(Q) && current() && owner_party == Q.owner_party && welcome == Q.welcome && harbour == Q.harbour
 
 /obj/craft_contract/freight
 	name = "freight contract"
