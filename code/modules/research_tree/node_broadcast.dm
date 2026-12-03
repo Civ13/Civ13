@@ -28,6 +28,8 @@ var/global/list/active_node_lesson_stations = list()
 	node_lesson_cooldown_until = 0
 
 /obj/structure/telecom/station/Del()
+	if (civ_radio_music)
+		civ_radio_music.stop_station(src)
 	stop_node_lesson(FALSE)
 	return ..()
 
@@ -46,6 +48,8 @@ var/global/list/active_node_lesson_stations = list()
 /// Stops H presenting at this station and ends any lesson. Returns TRUE when H was the presenter.
 /obj/structure/telecom/station/proc/stop_presenting(mob/living/human/H)
 	if (H != presenter) return FALSE
+	if (civ_radio_music)
+		civ_radio_music.stop_station(src)
 	stop_node_lesson()
 	presenter = null
 	return TRUE
@@ -54,6 +58,8 @@ var/global/list/active_node_lesson_stations = list()
 // before the next one-second sample. Physical eligibility is sampled below.
 /// Ends recipe lessons that this receiver was carrying, telling its listeners they were interrupted.
 /obj/structure/telecom/proc/interrupt_node_reception()
+	if (civ_radio_music)
+		civ_radio_music.equipment_interrupted(src)
 	for (var/obj/structure/telecom/station/S in active_node_lesson_stations.Copy())
 		if (S == src)
 			S.stop_node_lesson()
