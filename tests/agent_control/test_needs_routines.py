@@ -740,6 +740,14 @@ class PrerequisiteTests(unittest.TestCase):
         sit = situation(obs | {"self": hungry}, box=sit.box)[0]
         scheduler.observe_turn(sit)
         self.assertEqual(scheduler.schedule(sit, reviewed=True)[0].name, "eat")
+        self.assertNotIn("basic_toolmaking", scheduler.state.get("done", []))
+
+        fed = situation(obs, box=sit.box)[0]
+        scheduler.observe_turn(fed)
+        self.assertEqual(scheduler.schedule(fed, reviewed=True)[0].plan, expected)
+        learned = situation(obs | {"self": me(research=dict(research, basic_tools_known=1))}, box=sit.box)[0]
+        scheduler.observe_turn(learned)
+        self.assertEqual(scheduler.state["done"], ["basic_toolmaking"])
 
 
 def run_args(**over):
