@@ -37,6 +37,8 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 	var/harbour
 
 /datum/freight_board_menu/New(obj/structure/berth/quay/Q, mob/living/human/H)
+	if (!istype(Q) || !istype(H))
+		return
 	board = Q
 	site = Q.loc
 	user = H
