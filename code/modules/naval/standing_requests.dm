@@ -370,7 +370,7 @@
 		terms[R] = R.menu_terms()
 		rows += list(picker_option("[length(rows) + 1]. [R.describe()]", "", standing_request_picker_icon(R.good), value = R))
 	if (!withdrawing && !length(rows))
-		to_chat(H, SPAN_WARNING("Hold what a request wants: a stack of it, or a container of the fuel."))
+		to_chat(H, SPAN_WARNING("Put a stack of the requested goods or a container of the requested fuel in your active hand."))
 		return
 	var/message = withdrawing ? "Withdraw which request? What was handed in and the pay left come back to you." : "Fill which request?"
 	var/obj/standing_request/R = pick_option(H, message, "Standing requests", rows)
