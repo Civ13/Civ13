@@ -12,81 +12,21 @@
 
 	if (map && (map.is_fantrace))
 		faith_register_presets() // faith_registry.dm
-		var/choices = WWinput(src, "Welcome to the Forgotten Time! As your new life starts you can choose if you want to customize your character. Do you want to?","Character Customization","Randomize",list(/*"Biome Appropriate",*/"Randomize","Customize"))
+		var/obj/map_metadata/birth_map = map
+		var/client/chooser = client
+		var/was_connected = !!chooser
+		var/choices = pick_nomad_spawn_option("Welcome to the Forgotten Time! Do you want to customize your new character?", list("Randomize", "Customize"))
+		if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+			return
 		if (choices == "Customize")
-			var/choice_race = WWinput(src, "Which race do you want to be?","Character Customization","Randomize",list("Randomize","Human","Ant","Lizard","Crustacean","Orc","Gorilla","Wolf"))
+			var/list/races = list("Human", "Ant", "Lizard", "Crustacean", "Orc", "Gorilla", "Wolf")
+			var/choice_race = pick_nomad_spawn_option("Which race do you want to be?", list("Randomize") + races)
+			if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+				return
 			if (choice_race == "Randomize")
-				choice_race = pick("Human","Ant","Lizard","Crustacean","Orc","Gorilla","Wolf")
-			switch(choice_race)
+				choice_race = pick(races)
 
-				if ("Gorilla")
-					gorillaman = 1
-					religion = "Order of the Great Tree"
-					add_language("Ape Speech",TRUE)
-					for (var/datum/language/ape/A in languages)
-						default_language = A
-					name = species.get_random_gorilla_name(gender)
-					real_name = name
-					give_clothes()
-
-				if ("Orc")
-					orc = 1
-					religion = "Followers of Morgoth"
-					add_language("Black Speech",TRUE)
-					for (var/datum/language/blackspeech/A in languages)
-						default_language = A
-					name = species.get_random_orc_name(gender)
-					real_name = name
-					give_clothes()
-
-				if ("Ant")
-					ant = 1
-					religion = "Followers of the Hive Mother"
-					add_language("Antspeak",TRUE)
-					for (var/datum/language/ant/A in languages)
-						default_language = A
-					name = species.get_random_ant_name(gender)
-					real_name = name
-					give_clothes()
-
-				if ("Lizard")
-					lizard = 1
-					religion = "The Great Serpent"
-					add_language("Lizard Hissing",TRUE)
-					for (var/datum/language/lizard/A in languages)
-						default_language = A
-					name = species.get_random_lizard_name(gender)
-					real_name = name
-					give_clothes()
-
-				if ("Wolf")
-					wolfman = 1
-					religion = "Moon Worshippers"
-					add_language("Wolf Howling",TRUE)
-					for (var/datum/language/wolf/A in languages)
-						default_language = A
-					name = species.get_random_wolf_name(gender)
-					real_name = name
-					give_clothes()
-
-				if ("Crustacean")
-					crab = 1
-					religion = "Cthulhu"
-					add_language("Clack Tongue",TRUE)
-					for (var/datum/language/crab/A in languages)
-						default_language = A
-					name = species.get_random_crab_name(gender)
-					real_name = name
-					give_clothes()
-
-			var/choice1 = "English"
-			if (choice_race == "Human")
-				religion = "Father in the Sky"
-				name = species.get_random_english_name(gender)
-				real_name = name
-				give_clothes()
-				choice1 = "English"
-				//choice1 = WWinput(src, "Which ethnicity do you want to be?","Character Customization","Randomize",list("Randomize","Russian","Zulu","Arabic",/*"Japanese","Chinese","Portuguese","Arabic",*/"Latin"))
+			var/choice1 = "English" // The former ethnicity picker is disabled.
 			if (choice1 == "Randomize")
 				choice1 = pick("Russian","Zulu","Arabic",/*"Japanese","Chinese","Portuguese","Arabic",*/"Latin")
 			else
@@ -216,33 +156,37 @@
 						possible_e_list = list("Brown","Black")
 						possible_s_range = list(-50,-70)
 
-				possible_h_list += "Randomize"
-				possible_e_list += "Randomize"
-				var/custom_new_hair = WWinput(src, "Choose the hair color:","Character Customization","Randomize",possible_h_list)
-				if (custom_new_hair == "Randomize")
-					possible_h_list -= "Randomize"
-				else
+				var/custom_new_hair = pick_nomad_spawn_option("Choose your hair color.", possible_h_list + list("Randomize"), hair_colors)
+				if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+					return
+				if (custom_new_hair in possible_h_list)
 					possible_h_list = list(custom_new_hair)
-				var/custom_new_eyes = WWinput(src, "Choose the eye color:","Character Customization","Randomize",possible_e_list)
-				if (custom_new_eyes == "Randomize")
-					possible_e_list -= "Randomize"
-				else
+				var/custom_new_eyes = pick_nomad_spawn_option("Choose your eye color.", possible_e_list + list("Randomize"), eye_colors)
+				if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+					return
+				if (custom_new_eyes in possible_e_list)
 					possible_e_list = list(custom_new_eyes)
 				var/custom_s_tone = player_input(src, "Choose the skin tone ([abs(possible_s_range[1])] to [abs(possible_s_range[2])]):", "Character Customization", null, "num", null, FALSE)
+				if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+					return
 				if (custom_s_tone > abs(possible_s_range[2]))
 					custom_s_tone = abs(possible_s_range[2])
 				else if (custom_s_tone < abs(possible_s_range[1]))
 					custom_s_tone = abs(possible_s_range[1])
-				s_tone = -(custom_s_tone)
-				possible_s_range = list(s_tone,s_tone)
+				possible_s_range = list(-custom_s_tone, -custom_s_tone)
 				var/list/sec_lang_list = list("Randomize","Russian","Zulu","Arabic","Latin")
 				sec_lang_list -= choice1
-				var/sec_lang = WWinput(src, "Choose your secondary language:","Character Customization","Randomize",sec_lang_list)
+				var/sec_lang = pick_nomad_spawn_option("Choose your secondary language.", sec_lang_list)
+				if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))
+					return
 				if (sec_lang == "Randomize")
 					sec_lang_list -= "Randomize"
 					sec_lang = pick(sec_lang_list)
-				add_language(sec_lang,TRUE)
-				add_note("Known Languages", sec_lang)
+				// Apply the race before adding the secondary language, after every prompt has finished.
+				apply_nomad_spawn_race(choice_race)
+				if (sec_lang in sec_lang_list)
+					add_language(sec_lang,TRUE)
+					add_note("Known Languages", sec_lang)
 		else if (choices == "Biome Appropriate")
 			switch (mob_area.climate)
 				if ("tundra","taiga")
@@ -985,6 +929,90 @@
 
 	force_update_limbs()
 	update_body()
+
+/// Checks that a pending fantasy customization still belongs to this newly spawned body.
+/mob/living/human/proc/nomad_spawn_selection_live(client/chooser, was_connected, obj/map_metadata/birth_map)
+	return !QDELETED(src) && !persistence_restored && !QDELETED(birth_map) && map == birth_map && birth_map.is_fantrace && client == chooser && (!was_connected || (chooser && chooser.mob == src))
+
+/// Opens a fantasy spawn picker using the original option names and Randomize default.
+/mob/living/human/proc/pick_nomad_spawn_option(message, list/choices, list/colors)
+	if (!client)
+		return WWinput(src, message, "Character Customization", "Randomize", choices)
+	var/list/rows = list()
+	for (var/choice in choices)
+		var/color = colors?[choice]
+		rows += list(picker_option(choice, swatches = color ? list(color) : null))
+	return pick_option(src, message, "Character Customization", rows, "Randomize")
+
+/// Applies the selected human or fantasy race when customization is complete.
+/mob/living/human/proc/apply_nomad_spawn_race(choice_race)
+	switch (choice_race)
+
+		if ("Human")
+			religion = "Father in the Sky"
+			name = species.get_random_english_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Gorilla")
+			gorillaman = 1
+			religion = "Order of the Great Tree"
+			add_language("Ape Speech",TRUE)
+			for (var/datum/language/ape/A in languages)
+				default_language = A
+			name = species.get_random_gorilla_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Orc")
+			orc = 1
+			religion = "Followers of Morgoth"
+			add_language("Black Speech",TRUE)
+			for (var/datum/language/blackspeech/A in languages)
+				default_language = A
+			name = species.get_random_orc_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Ant")
+			ant = 1
+			religion = "Followers of the Hive Mother"
+			add_language("Antspeak",TRUE)
+			for (var/datum/language/ant/A in languages)
+				default_language = A
+			name = species.get_random_ant_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Lizard")
+			lizard = 1
+			religion = "The Great Serpent"
+			add_language("Lizard Hissing",TRUE)
+			for (var/datum/language/lizard/A in languages)
+				default_language = A
+			name = species.get_random_lizard_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Wolf")
+			wolfman = 1
+			religion = "Moon Worshippers"
+			add_language("Wolf Howling",TRUE)
+			for (var/datum/language/wolf/A in languages)
+				default_language = A
+			name = species.get_random_wolf_name(gender)
+			real_name = name
+			give_clothes()
+
+		if ("Crustacean")
+			crab = 1
+			religion = "Cthulhu"
+			add_language("Clack Tongue",TRUE)
+			for (var/datum/language/crab/A in languages)
+				default_language = A
+			name = species.get_random_crab_name(gender)
+			real_name = name
+			give_clothes()
 
 /// Randomly picks hair, eye colour and skin tone from the given lists and ranges and applies them to this human.
 /mob/living/human/proc/update_character_appearance(var/list/possible_e_list, var/list/possible_h_list, var/list/possible_s_range)
