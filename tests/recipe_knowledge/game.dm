@@ -53,6 +53,12 @@ var/knowledge_failures = 0
 	build_research_tree()
 	try
 		knowledge_check(!world.port, "offline fixture")
+		var/list/fixture_params = islist(world.params) ? world.params : params2list(world.params)
+		if (fixture_params["era_only"])
+			map.book_research = TRUE
+			check_era_loss()
+			finish_knowledge_fixture()
+			return
 		var/node_id
 		var/future_id
 		for (var/id in research_nodes)
@@ -154,6 +160,9 @@ var/knowledge_failures = 0
 	catch (var/exception/e)
 		knowledge_failures++
 		world.log << "FAIL: exception [e] [e.file]:[e.line]"
+	finish_knowledge_fixture()
+
+/proc/finish_knowledge_fixture()
 	var/list/params = islist(world.params) ? world.params : params2list(world.params)
 	text2file(json_encode(list("failures" = knowledge_failures, "commit" = params["tested_commit"], "byond_build" = world.byond_build)), "result.json")
 	shutdown()
@@ -886,7 +895,22 @@ var/knowledge_practice_waits = 0
 	knowledge_check(record in era_record_items, "new books join the era record list")
 	record.research_chapters = "watermills"
 	var/list/kept = list(record)
-	knowledge_check(surviving_era_record_tier(kept) == 2 && !map.check_era_records(kept, t) && !map.check_era_records(kept, t + 10 HOURS) && map.ordinal_age == 2, "a book holding the era's capstone keeps the era")
+	var/mob/living/human/knowledge_fixture/keeper = new(locate(3, 6, 1))
+	keeper.persistence_owner_ckey = "fixturekeeper"
+	keeper.known_recipe_nodes = list("bronze_working", "watermills")
+	keeper.sleeping = 1
+	knowledge_check(surviving_era_record_tier(kept) == 2 && !map.check_era_records(kept, t) && !map.check_era_records(kept, t + 10 HOURS) && map.ordinal_age == 2 && isnull(map.era_record_clock("missing_since")), "a matching book and an offline sleeping scholar keep the era")
+	keeper.known_recipe_nodes = list("bronze_working")
+	knowledge_check(!map.check_era_records(kept, t) && map.era_record_clock("missing_since") == t, "an intact book and a scholar who knows a different capstone start the grace clock")
+	keeper.known_recipe_nodes |= "watermills"
+	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW - 600) && isnull(map.era_record_clock("missing_since")), "restoring the scholar before the deadline resets the clock")
+	keeper.loc = null
+	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 2, "an off-map scholar does not maintain the pair; the second loss starts a fresh window")
+	knowledge_check(map.check_era_records(kept, t + 2 * ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 1, "the book alone does not prevent decline after the grace window")
+	keeper.loc = locate(3, 6, 1)
+	map.ordinal_age = 2
+	map.age = "1013"
+	map.era_records_state = list()
 	var/obj/item/weapon/paper/research_page/torn = new(locate(4,6,1))
 	torn.node_id = "watermills"
 	var/obj/item/weapon/book/node_book/manual = create_node_book(locate(4,6,1), "watermills")
@@ -900,7 +924,7 @@ var/knowledge_practice_waits = 0
 	knowledge_check(!map.check_era_records(kept, t + ERA_RECORD_RETURN_WINDOW - 300) && !map.check_era_records(only_older, t + ERA_RECORD_RETURN_WINDOW + 600) && map.ordinal_age == 2, "a copy brought back in time restarts the window")
 	var/back = t + ERA_RECORD_RETURN_WINDOW + 600
 	knowledge_check(map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW) && map.ordinal_age == 1 && map.age == "313 B.C." && !map.age2_done, "after the return window the land falls one era")
-	knowledge_check(!map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW + 10 HOURS) && map.ordinal_age == 1, "an era whose capstone survives holds")
+	knowledge_check(!map.check_era_records(only_older, back + ERA_RECORD_RETURN_WINDOW + 10 HOURS) && map.ordinal_age == 1, "an era whose written capstone and local scholar survive holds")
 	var/list/nothing = list()
 	map.ordinal_age = 2
 	map.era_records_state = list()
@@ -914,10 +938,10 @@ var/knowledge_practice_waits = 0
 	map.era_records_state = list()
 	var/obj/item/weapon/book/later = new(locate(4,6,1))
 	later.research_chapters = "gunpowder"
-	var/list/arrived = list(later)
+	var/list/arrived = list(later, older)
 	map.ordinal_age = 1
 	knowledge_check(surviving_era_record_tier(arrived) == 3 && !map.check_era_records(arrived, t) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME - 600) && map.ordinal_age == 1, "a later capstone carried in does nothing before it settles")
-	knowledge_check(!map.check_era_records(nothing, t + ERA_RECORD_SETTLE_TIME - 300) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME + 600) && map.ordinal_age == 1, "a book taken away before it settles starts again")
+	knowledge_check(!map.check_era_records(only_older, t + ERA_RECORD_SETTLE_TIME - 300) && !map.check_era_records(arrived, t + ERA_RECORD_SETTLE_TIME + 600) && map.ordinal_age == 1, "a book taken away before it settles starts again")
 	var/came = t + ERA_RECORD_SETTLE_TIME + 600
 	var/eligible = came + ERA_RECORD_SETTLE_TIME
 	knowledge_check(!map.check_era_records(arrived, eligible) && map.ordinal_age == 1, "even a settled capstone book cannot raise the land on its own")
@@ -942,7 +966,7 @@ var/knowledge_practice_waits = 0
 	local_scholar.loc = locate(3, 6, 1)
 	knowledge_check(map.check_era_records(arrived, eligible + ERA_RECORD_STEP) && map.ordinal_age == 3, "the land reaches the written capstone's era once the scholar is back")
 	knowledge_check(!map.check_era_records(arrived, came + 50 HOURS) && map.ordinal_age == 3, "never past the book's era")
-	knowledge_check(surviving_era_record_tier(list(later, record)) == 3 && !map.check_era_records(list(later), came + 60 HOURS) && map.ordinal_age == 3, "a later era's capstone keeps the era")
+	knowledge_check(surviving_era_record_tier(list(later, record)) == 3 && !map.check_era_records(list(later), came + 60 HOURS) && map.ordinal_age == 3, "the matched capstone continues to maintain the era")
 	map.ordinal_age = 2
 	map.era_records_state = list()
 	map.persistence = FALSE
@@ -972,6 +996,7 @@ var/knowledge_practice_waits = 0
 	shard_group.region = old_region
 	shard_group.mainland = old_mainland
 	shard_group.peers = old_peers
+	qdel(keeper)
 	map.ordinal_age = 1
 	map.era_records_state = list("missing_since" = "[t]")
 	var/obj/item/weapon/book/rewrite = new(locate(4,6,1))
