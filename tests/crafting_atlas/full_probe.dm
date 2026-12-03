@@ -26,6 +26,11 @@
 	check_atlas(findtext(kiln_guidance, "Help intent") && findtext(kiln_guidance, "15 seconds") && findtext(kiln_guidance, "Bronze Working"), "kiln guidance separates upgrade and metallurgy gates")
 	var/bowl_guidance = crafting_atlas_reference.acquisition_html("/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl")
 	check_atlas(findtext(bowl_guidance, "Fire a clay bowl in a wood stove") && findtext(bowl_guidance, "collect the fired bowl"), "fired bowl has a real firing route")
+	var/list/digging_stick = crafting_atlas_reference.resources["/obj/item/weapon/plough/digging_stick"]
+	var/list/pit_reference = crafting_atlas_reference.description_reference("/obj/item/weapon/plough/digging_stick", digging_stick["desc"])
+	check_atlas(pit_reference?["id"] == "/obj/structure/storage_container/storage_pit", "digging stick links to the storage pit")
+	var/shovel_guidance = crafting_atlas_reference.acquisition_html("/obj/item/weapon/material/shovel")
+	check_atlas(findtext(shovel_guidance, "Fit a wood handle to a shovel head") && findtext(shovel_guidance, "Basic Toolmaking"), "shovel assembly points to its components and research")
 	var/iron_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/ore/iron")
 	check_atlas(findtext(iron_guidance, "Powered soil sifter") && findtext(iron_guidance, "150"), "full catalog source restriction rendering")
 	check_atlas(constructed_items == 0, "full catalog no item constructors")

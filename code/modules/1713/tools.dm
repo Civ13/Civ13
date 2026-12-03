@@ -123,7 +123,7 @@
 	var/shifting_mult = 1 // speed at moving loose earth against breaking ground (work_speed.dm)
 	tool_flags = TOOL_SHOVEL
 	name = "shovel"
-	desc = "A long tool for digging and moving dirt."
+	desc = "A long tool for digging and moving dirt. Use it on exposed soil with Help intent to dig a dirt pile."
 	icon = 'icons/obj/items.dmi'
 	icon_state = "shovel"
 	flags = CONDUCT

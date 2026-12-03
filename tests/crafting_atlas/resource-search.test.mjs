@@ -99,6 +99,14 @@ const upgradeRecipe=catalog.recipes.find(r=>r.name===upgrade&&r.outputs.some(o=>
 assert.deepEqual(upgradeRecipe.research_nodes,['pottery_storage']);
 assert.equal(upgradeRecipe.research_status,'gated');
 assert.equal(upgradeRecipe.research_gate,'node_known');
+const ground=boot(catalog);
+for(const [resourceId,phrases] of [
+  ['/obj/item/weapon/plough/digging_stick',['Till a ploughed field with a digging stick','once to expose the dirt','again to plough']],
+  ['/obj/item/weapon/material/part/shovel',['Fit a wood handle to a shovel head','your other hand','Basic Toolmaking']],
+]){
+  ground.run(`resource(${JSON.stringify(resourceId)})`);
+  for(const phrase of phrases) assert(text(ground.get('obtain')).includes(phrase),resourceId+' shows '+phrase);
+}
 const ironSmelting=boot(catalog);
 for(const [query,resourceId,phrases] of [
   ['iron sponge','/obj/item/stack/ore/iron_sponge',['2 fuel plus 1 per iron ore','charcoal gives 2.5','12 logs or 5 charcoal','0.5 per iron sand']],

@@ -15903,6 +15903,58 @@
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Till a ploughed field with a digging stick",
+      "file": "code/game/turfs/floor_attackby.dm",
+      "line": 548,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/plough/digging_stick",
+        "/turf/floor/dirt"
+      ],
+      "outputs": [
+        "/turf/floor/dirt/ploughed"
+      ],
+      "related_resources": [
+        "/obj/item/weapon/plough/digging_stick"
+      ],
+      "steps": [
+        "With Help intent, use a digging stick on bare farmable dirt and finish tilling.",
+        "If starting on grass, work it once to expose the dirt, then work it again to plough the field."
+      ],
+      "step_reference": {
+        "label": "digging stick",
+        "id": "/obj/item/weapon/plough/digging_stick"
+      },
+      "conditions": "Clear snow cover first. Jungle, burned dirt, dusty soil and underground terrain are unsuitable for this route."
+    },
+    {
+      "name": "Fit a wood handle to a shovel head",
+      "file": "code/game/objects/structures/blacksmithing/parts.dm",
+      "line": 91,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/material/part/shovel",
+        "/obj/item/weapon/material/handle"
+      ],
+      "outputs": [
+        "/obj/item/weapon/material/shovel"
+      ],
+      "related_resources": [
+        "/obj/item/weapon/material/part/shovel"
+      ],
+      "steps": [
+        "Hold a wood handle and use it on the shovel head in your other hand or on the ground next to you.",
+        "Pick up the assembled shovel at your feet."
+      ],
+      "step_reference": {
+        "label": "wood handle",
+        "id": "/obj/item/weapon/material/handle"
+      },
+      "conditions": "Learn Basic Toolmaking first. The head and handle must both be usable."
+    },
+    {
       "name": "Dig a dirt pile",
       "file": "code/game/turfs/floor_attackby.dm",
       "line": 241,
