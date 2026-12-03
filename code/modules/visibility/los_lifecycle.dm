@@ -230,6 +230,10 @@
 		var/list/radii = V.viewport_radii()
 		if(T && changed != V.body && (!radii || abs(T.x-V.body.x) > radii[1]+6 || abs(T.y-V.body.y) > radii[2]+6))
 			continue
+		if(possible_opacity || changed.opacity)
+			var/mob/living/human/H = V.body
+			if(H.looking_up_at && C.eye == H.looking_up_at)
+				H.queue_look_up_mask_refresh()
 		affected |= V
 		// A transparent movable is no blocker: for other viewers only its own
 		// mask can change, so it is queued and re-decided alone.
