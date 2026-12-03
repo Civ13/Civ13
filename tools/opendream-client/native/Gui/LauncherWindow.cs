@@ -18,16 +18,12 @@ internal sealed partial class LauncherWindow : Form {
     private readonly Version version;
     private readonly ReleaseTransport transport;
     private readonly WindowsByondDesktop desktop = new();
-    private readonly ServerDiscovery discovery = new();
+    private readonly IServerDiscovery discovery;
     private string? byond;
     private HostProfile? host;
-    // Servers found this session, per provider. Refresh updates their status but never removes
-    // them; a server that stops answering stays listed with when it was last seen.
+    // Servers found this session, per provider. Unresponsive direct targets keep their last-seen
+    // row. Targets withheld by routing rules leave the list.
     private readonly Dictionary<string, Dictionary<GameTarget, KnownServer>> known = new();
-    private sealed class KnownServer(GameServer server, string status) {
-        public GameServer Server { get; set; } = server;
-        public string Status { get; set; } = status;
-    }
     // Instances the host reports asleep or waking, per provider. Display data and a
     // wake target only; joining one wakes it and then verifies the game port directly.
     private readonly Dictionary<string, Dictionary<GameTarget, DormantServer>> dormant = new();
@@ -126,9 +122,10 @@ internal sealed partial class LauncherWindow : Form {
         return 0;
     }
 
-    private LauncherWindow(string root, Version version, string? renderTo = null) {
+    private LauncherWindow(string root, Version version, string? renderTo = null, IServerDiscovery? discovery = null) {
         this.root = root;
         this.version = version;
+        this.discovery = discovery ?? new ServerDiscovery();
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
         Text = "Civ13 Launcher " + version.ToString(3);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -634,27 +631,13 @@ internal sealed partial class LauncherWindow : Form {
             var sleeping = DormantFor(provider);
             sleeping.Clear();
             foreach (var server in snapshot.Dormant ?? []) sleeping[server.Target] = server;
-            var answered = new HashSet<GameTarget>();
-            foreach (var server in snapshot.Servers) {
-                var cached = ServerBrowser.CachedFor(snapshot, server);
-                var status = cached == null ? $"Checked {server.CheckedAt:HH:mm:ss} UTC"
-                    : $"Cached, {cached.AgeSeconds}s old" + (cached.Recent != null ? "" : "; recheck needed");
-                servers[server.Target] = new KnownServer(server, status);
-                answered.Add(server.Target);
-            }
-            foreach (var (target, entry) in servers) {
-                if (answered.Contains(target) || sleeping.ContainsKey(target)) continue;
-                var deferred = snapshot.Deferred?.FirstOrDefault(item => item.Target == target);
-                entry.Status = deferred != null ? $"Next check in {deferred.Seconds}s; {LastSeen(entry)}"
-                    : snapshot.PacingPaused ? "Checks paused; " + LastSeen(entry)
-                    : "Not responding; " + LastSeen(entry);
-            }
+            ServerBrowser.UpdateKnownServers(servers, snapshot);
             using var notes = new StringWriter();
             notes.WriteLine($"{provider} - recent BYOND status. The game address is verified again before joining.");
             ServerBrowser.WriteNotes(notes, snapshot);
             notesLabel.Text = notes.ToString().TrimEnd();
         } catch (IOException) {
-            foreach (var entry in servers.Values) entry.Status = "Check failed; " + LastSeen(entry);
+            foreach (var entry in servers.Values) entry.Status = "Check failed; " + entry.LastSeen;
             notesLabel.Text = $"{provider} status checks failed. No servers can be verified. Try Refresh shortly.";
         } finally {
             Populate();
@@ -677,8 +660,6 @@ internal sealed partial class LauncherWindow : Form {
         var age = server.CachedAgeSeconds is { } seconds ? ", last seen " + ServerBrowser.Age(seconds) + " ago" : "";
         return $"{state}; wakes on join (~{ServerBrowser.Age(server.WakeEstimateSeconds)}){age}";
     }
-
-    private static string LastSeen(KnownServer entry) => $"last seen {entry.Server.CheckedAt:HH:mm} UTC";
 
     private void Populate() {
         var keep = Selected()?.Target ?? SelectedDormant()?.Target;
@@ -722,7 +703,7 @@ internal sealed partial class LauncherWindow : Form {
         : status.StartsWith("Checked") ? StatusPaint.Fore(Tone.Good) : StatusPaint.Muted;
 
     private void MarkUnverified(GameServer server, string status) {
-        if (KnownFor(server.Provider).TryGetValue(server.Target, out var entry)) entry.Status = status + "; " + LastSeen(entry);
+        if (KnownFor(server.Provider).TryGetValue(server.Target, out var entry)) entry.Status = status + "; " + entry.LastSeen;
         Populate();
     }
 

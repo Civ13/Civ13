@@ -8,7 +8,7 @@ namespace Civ13.Launcher.Gui;
 // Civ13.exe --render-tabs <launcher data folder> <output folder>: draws the hosting tabs to PNG files so a
 // change to how the launcher looks can be reviewed without a host. It builds the same window from that
 // folder's host.json, asks its scripts for status and update checks only (tests/render/host_fixture.py
-// makes a pretend setup that answers in every state), and skips the launcher update, BYOND and the server list.
+// makes a pretend setup that answers in every state), and skips launcher updates, BYOND and public networking.
 internal sealed partial class LauncherWindow {
     public static int RenderTabs(string root, string output, Version version) {
         var exit = 1;
@@ -17,7 +17,7 @@ internal sealed partial class LauncherWindow {
             Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using var window = new LauncherWindow(root, version, output) {
+            using var window = new LauncherWindow(root, version, output, new PlayRefreshFixture()) {
                 StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false,
             };
             Application.ThreadException += (_, e) => { Console.Error.WriteLine("Render failed: " + e.Exception.Message); window.Close(); };
@@ -73,6 +73,32 @@ internal sealed partial class LauncherWindow {
     }
 
     private int renderExit = 1;
+
+    private sealed class PlayRefreshFixture : IServerDiscovery {
+        private bool initial = true;
+
+        public Task<ServerSnapshot> Fetch(string provider) {
+            var targets = ServerCatalog.Candidates(provider);
+            if (initial) {
+                initial = false;
+                return Task.FromResult(new ServerSnapshot(targets.Select(target => new GameServer(target, 0, "Gaia", "Nomads",
+                    "", "", null, new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero))).ToArray(), 0));
+            }
+            return Task.FromResult(new ServerSnapshot([], 1) { RoutedTargets = [targets[1]] });
+        }
+
+        public Task<VerifiedGameServer> Recheck(GameServer selected) => throw new InvalidOperationException("The Play refresh fixture never joins.");
+    }
+
+    private void VerifyPlayRefresh() {
+        tabs.SelectedIndex = 0;
+        valRadio.Checked = true;
+        if (serverList.Items.Count != 2) throw new InvalidOperationException("Play did not list both directly answering worlds.");
+        refreshButton.PerformClick();
+        if (serverList.Items.Count != 1 || serverList.Items[0].Tag is not GameServer gate || gate.Port != ServerCatalog.GatePort(gate.Provider) ||
+            !serverList.Items[0].SubItems[^1].Text.StartsWith("Not responding; last seen ", StringComparison.Ordinal))
+            throw new InvalidOperationException("Play Refresh did not remove the withheld world and keep the gate's last-seen row.");
+    }
 
     private async Task RenderTabsTo(string output) {
         var console = Console.Out;
@@ -134,7 +160,9 @@ internal sealed partial class LauncherWindow {
                 image.Save(Path.Combine(output, name), ImageFormat.Png);
                 written.Add(name);
             }
+            VerifyPlayRefresh();
             Console.SetOut(console);
+            Console.WriteLine("Play Refresh routing verified.");
             if (LauncherSkin.Dark) Console.WriteLine("Dark skin rendering verified.");
             Console.WriteLine("Rendered " + string.Join(", ", written) + " to " + output);
             renderExit = 0;

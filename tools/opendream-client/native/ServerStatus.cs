@@ -76,7 +76,10 @@ public sealed record DeferredTarget(GameTarget Target, int Seconds, CachedStatus
 // Dormant: instances the host's doorman reports asleep or waking. They were not
 // queried directly, so browsing does not wake them.
 public sealed record ServerSnapshot(IReadOnlyList<GameServer> Servers, int Unverified, IReadOnlyList<DeferredTarget>? Deferred = null,
-    bool PacingPaused = false, IReadOnlyList<DormantServer>? Dormant = null);
+    bool PacingPaused = false, IReadOnlyList<DormantServer>? Dormant = null) {
+    // An omitted direct answer can be transient. These targets are withheld from the Play list.
+    internal IReadOnlyCollection<GameTarget> RoutedTargets { get; init; } = [];
+}
 
 public interface IServerDiscovery {
     Task<ServerSnapshot> Fetch(string provider);
@@ -133,7 +136,7 @@ public sealed class ServerDiscovery : IServerDiscovery {
         return new ServerSnapshot(Array.AsReadOnly(results.Select(item => item.Server).OfType<GameServer>().ToArray()),
             results.Count(item => item.Server == null && item.Wait == null && !item.Paused),
             Array.AsReadOnly(results.Select(item => item.Wait).OfType<DeferredTarget>().ToArray()), results.Any(item => item.Paused),
-            Array.AsReadOnly(dormant));
+            Array.AsReadOnly(dormant)) { RoutedTargets = routed };
     }
     public Task<VerifiedGameServer> Recheck(GameServer selected) => ServerCatalog.NativeEndpoint(selected);
     public async Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,

@@ -121,6 +121,27 @@ internal static class HostStatusTests {
         snapshot = await new ServerDiscovery(Direct, _ => throw new IOException("no doorman")).Fetch("ValZarGaming");
         Require(queried.SequenceEqual(new[] { gaia }) && snapshot.Servers.Count == 1 && snapshot.Dormant?.Count == 0,
             "A missing doorman blocked the gate or listed a routed world directly");
+
+        // Play > Refresh retains last-seen rows across checks. An interrupted doorman
+        // response must hide the direct row while preserving the gate's last-seen status.
+        var known = new Dictionary<GameTarget, KnownServer>();
+        var emptyHost = new Dictionary<GameTarget, DormantServer>();
+        var direct = new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(emptyHost));
+        var peer = targets[1];
+        ServerBrowser.UpdateKnownServers(known, await direct.Fetch("ValZarGaming"));
+        Require(known.Count == 2 && known.ContainsKey(peer), "Initial refresh did not list the direct world");
+        var interrupted = new ServerDiscovery(_ => throw new IOException("game status unavailable"), _ => throw new IOException("no doorman"));
+        ServerBrowser.UpdateKnownServers(known, await interrupted.Fetch("ValZarGaming"));
+        Require(!known.ContainsKey(peer), "Interrupted doorman left a stale direct-join row in Play");
+        Require(known[gaia].Status == "Not responding; last seen 12:00 UTC", "A missing gate answer lost its last-seen row");
+        ServerBrowser.UpdateKnownServers(known, await direct.Fetch("ValZarGaming"));
+        Require(known.ContainsKey(peer), "A fresh direct answer could not restore the world after the doorman returned");
+        var restored = new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(
+            new Dictionary<GameTarget, DormantServer> { [peer] = sleeping with { Target = peer, Routed = true } }));
+        ServerBrowser.UpdateKnownServers(known, await restored.Fetch("ValZarGaming"));
+        Require(!known.ContainsKey(peer) && known[gaia].Status == "Checked 12:00:00 UTC",
+            "A newly routed world remained directly selectable after a successful refresh");
+
         queried.Clear();
         snapshot = await new ServerDiscovery(Direct, _ => throw new IOException("no doorman")).Fetch("Civ13.com");
         Require(queried.Count == 2 && snapshot.Servers.Count == 2, "A missing doorman blocked direct discovery on a host without a gate");
