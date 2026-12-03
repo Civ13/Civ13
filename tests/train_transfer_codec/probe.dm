@@ -486,6 +486,80 @@ var/global/train_codec_runtime_error = FALSE
 	train_edge_replayed(H, P)
 	train_codec_check("a repeated departure preserves the rebuilt train and the bystander", returning && !QDELETED(returning) && !QDELETED(other))
 
+/proc/train_codec_storage_wagon_probe()
+	var/list/types = list(/obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed)
+	var/turf/engine_tile = locate(10, 22, 1)
+	var/turf/wagon_tile = get_step(engine_tile, WEST)
+	for (var/path in types)
+		var/obj/structure/trains/locomotive/engine = new(engine_tile)
+		var/obj/structure/trains/storage/wagon = new path(wagon_tile)
+		engine.dir = EAST
+		wagon.dir = EAST
+		wagon.handbrake = TRUE
+		engine.connected = wagon
+		var/list/capture = train_transfer_capture(engine, "ckey:storagefixture", "alpha", "beta", "edge", null, list())
+		var/list/manifest = capture["manifest"]
+		var/list/wire = manifest ? train_transfer_decode(json_encode(manifest)) : null
+		var/list/segments = wire?["segments"]
+		var/list/wagon_segment = length(segments) == 2 ? segments[2] : null
+		train_codec_check("[path] empty wagon and coupled locomotive fit the existing manifest without freight",
+			wagon_segment?["type"] == "[path]" && !length(wire?["entities"]))
+		var/obj/structure/trains/rebuilt = wire ? train_transfer_build(wire, list(locate(10, 23, 1), locate(9, 23, 1)), EAST, TRUE) : null
+		var/obj/structure/trains/storage/rebuilt_wagon = rebuilt?.connected
+		var/obj/item/weapon/storage/internal/original_bin = wagon.storage
+		var/obj/item/weapon/storage/internal/rebuilt_bin = train_transfer_wagon_storage(rebuilt_wagon)
+		train_codec_check("[path] rebuilds its own empty bin and retains its handbrake",
+			rebuilt_wagon?.type == path && rebuilt_wagon.handbrake && rebuilt_bin && rebuilt_bin != original_bin && !length(rebuilt_bin.contents) && rebuilt_bin.storage_slots == original_bin.storage_slots && rebuilt_bin.can_hold.len == original_bin.can_hold.len)
+		var/obj/item/stack/ore/coal/coal = new(original_bin, 2)
+		var/list/loaded = train_transfer_capture(engine, "ckey:storagefixture", "alpha", "beta", "edge", null, list())
+		train_codec_check("[path] rejects loaded internal storage with the consist and coal intact",
+			istext(loaded["error"]) && engine.connected == wagon && wagon.loc == wagon_tile && coal.loc == original_bin && coal.amount == 2)
+		qdel(coal)
+		var/obj/item/stack/ore/coal/extra = new(wagon, 1)
+		var/list/unsupported = train_transfer_capture(engine, "ckey:storagefixture", "alpha", "beta", "edge", null, list())
+		train_codec_check("[path] rejects a second direct child without moving it",
+			istext(unsupported["error"]) && extra.loc == wagon && length(wagon.contents) == 2)
+		qdel(extra)
+		qdel(wagon)
+		qdel(engine)
+		qdel(rebuilt_wagon)
+		qdel(rebuilt)
+
+/proc/train_codec_storage_replay_probe()
+	var/turf/earlier = locate(3, 22, 1)
+	var/turf/departure = locate(20, 22, 1)
+	var/obj/structure/trains/storage/closed/wagon = new(earlier)
+	wagon.dir = EAST
+	var/obj/item/stack/ore/coal/coal = new(wagon.storage, 2)
+	var/savefile/F = new("wagon-checkpoint.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(F, wagon, 1)
+	map_storage.clear_bookkeeping()
+	coal.forceMove(locate(5, 23, 1))
+	wagon.forceMove(departure)
+	var/list/capture = train_transfer_capture(wagon, "ckey:storagefixture", "alpha", "beta", "edge", null, list())
+	var/list/M = capture["manifest"]
+	var/list/record = list("manifest" = M, "from" = list(list(departure.x, departure.y, departure.z)), "heading" = EAST, "edge" = list("east", 0.5, "beta"))
+	var/list/payload = list("train" = record, "rail_trip" = M?["journey"], "rail_seat" = list(1, 2))
+	train_codec_check("the emptied closed wagon enters the replay journal", M && train_edge_payload_ok(payload))
+	if (!M)
+		return
+	train_edge_strip(capture)
+	qdel(coal)
+	wagon = map_storage.Load_Entry(F, ref, null, earlier)
+	if (wagon)
+		wagon.after_load()
+		wagon.persistence_restore_finished()
+	coal = locate() in wagon?.storage
+	train_codec_check("the earlier checkpoint still contains its original coal", wagon?.loc == earlier && coal && coal.amount == 2)
+	if (!wagon || !coal)
+		return
+	var/mob/living/human/train_codec_rider/H = new(departure)
+	train_edge_replayed(H, payload)
+	train_codec_check("replayed departure removes only the wagon and sets down its uncaptured coal", QDELETED(wagon) && !QDELETED(coal) && coal.loc == earlier && coal.amount == 2)
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -501,6 +575,8 @@ var/global/train_codec_runtime_error = FALSE
 		train_codec_journey_probe()
 		train_codec_edge_probe()
 		train_codec_departure_probe()
+		train_codec_storage_wagon_probe()
+		train_codec_storage_replay_probe()
 	catch(var/exception/E)
 		train_codec_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"

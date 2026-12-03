@@ -18238,6 +18238,7 @@
 ":train_token_out": ["section", "Returns the train token currently out for the given section, or null."],
 ":train_top_speed": ["step_time", "Returns the tiles a second an engine whose step takes step_time makes at full throttle on a load it can pull."],
 ":train_track_fixture": ["atom/movable/AM", "Returns TRUE when AM is a fixture of the track, such as a pit, crossing, lineside post, buffer stop or lever."],
+":train_transfer_wagon_storage": ["obj/structure/trains/storage/W", "Returns the canonical internal container of a legacy storage wagon."],
 ":train_turning": ["turf/oldloc, old_dir, turf/newloc, new_dir", "Returns the turn between a train's old and new facing as it moves between turfs."],
 ":train_unit_come_off": ["list/unit", "Takes the engine of a unit off the rails. Returns the engine's result, or null if none."],
 ":train_unit_last": ["obj/structure/trains/front", "Returns the last car of the unit that starts at front."],
