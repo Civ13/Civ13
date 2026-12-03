@@ -73,8 +73,11 @@ class FakeMachine:
             raise RuntimeError('a frozen world never answers')
         if self.hung:
             raise OSError('timed out')
-        return {'ok': True, 'ready': self.world_ready, 'busy': self.busy, 'session': SESSION, 'clients': self.clients, 'map': 'NOMADS_GAIA',
-                'generation': MARKER, 'revision': REVISION, 'error': self.save_error, 'persistence_mode': self.persistence_mode}
+        reply = {'ok': True, 'ready': self.world_ready, 'busy': self.busy, 'session': SESSION, 'clients': self.clients, 'map': 'NOMADS_GAIA',
+                 'generation': MARKER, 'revision': REVISION, 'error': self.save_error, 'persistence_mode': self.persistence_mode}
+        if getattr(self, 'sleeper_seen', None) is not None:
+            reply['sleeper_seen_seconds'] = self.sleeper_seen
+        return reply
 
     def start_task(self, name):
         self.calls.append(['schtasks', name])
@@ -670,6 +673,42 @@ class GaiaHostTests(unittest.TestCase):
         self.host.watch_step(idle)
         self.assertEqual(self.host.status()['state'], 'cold')
         self.assertFalse(self.host.frozen())
+
+    def test_a_world_with_players_asleep_who_played_this_week_stays_suspended(self):
+        # Val (2026-12-03): sleepers who were on within sleeper_suspend_days keep the world in memory.
+        self.config['freeze_cold'] = True
+        self.running()
+        saves = self.host.repo / 'map_saves'
+        saves.mkdir(parents=True, exist_ok=True)
+        (saves / 'save_complete.txt').write_text('1')
+        self.machine.clock = 10 * 86400
+        self.machine.sleeper_seen = 2 * 86400  # the newest sleeper logged off two days ago
+        idle, _ = self.host.watch_step(None)
+        self.machine.clock += 15 * 60
+        self.host.watch_step(idle)
+        self.assertEqual(self.host.status()['state'], 'asleep', 'suspended, not on disk')
+        self.assertEqual(self.host.frozen()['sleepers_seen_at'], 8 * 86400 + 15 * 60)
+        self.assertTrue(self.host.keeps_sleepers())
+        # Five days later the sleeper has been away a week: it may go to disk like any other world.
+        self.machine.clock = 15 * 86400 + 15 * 60
+        self.assertFalse(self.host.keeps_sleepers())
+        self.machine.clock = 14 * 86400
+        self.assertTrue(self.host.keeps_sleepers())
+        self.config['sleeper_suspend_days'] = 0
+        self.assertFalse(self.host.keeps_sleepers())
+        self.config['sleeper_suspend_days'] = 7
+        # Stopped anyway (an update): the cold record keeps the time, unless it was stopped for memory.
+        self.host.evict('installing the update')
+        self.assertEqual(self.host.cold()['sleepers_seen_at'], 8 * 86400 + 15 * 60)
+        self.assertTrue(self.host.keeps_sleepers())
+        self.host.write_json(self.host.cold_file, dict(self.host.cold(), memory=True))
+        self.assertFalse(self.host.keeps_sleepers())
+
+    def test_a_world_without_sleepers_is_not_kept(self):
+        self.running()
+        self.host.freeze()
+        self.assertNotIn('sleepers_seen_at', self.host.frozen())
+        self.assertFalse(self.host.keeps_sleepers())
 
     def test_watch_resets_idle_time_when_someone_plays(self):
         self.running()

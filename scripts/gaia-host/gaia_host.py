@@ -129,6 +129,12 @@ FREEZE_DEFAULTS = {'freeze_idle_minutes': 15, 'freeze_trim_memory': False, 'wake
                    # visited (expedition lands, shard_group.py), which then cost no memory.
                    'freeze_cold': False,
                    'cold_start_min_free_mb': 2560,
+                   # Val (2026-12-03): a world with players asleep in it who were in the game within
+                   # this many days stays suspended in memory instead of shutting down to disk (sleep on
+                   # disk, cold storage for lands with nobody next door), and one that went to disk
+                   # for an update or a power-down is started ahead again. Low memory may still stop
+                   # it, after every other frozen world. 0 = off.
+                   'sleeper_suspend_days': 7,
                    # serve: while less physical memory than this is free, stop the longest-frozen
                    # world (it has saved, so it starts from that save on its next wake). 0 = never.
                    'evict_below_free_mb': 1024,
@@ -1093,8 +1099,8 @@ class Host:
         if not reconcile:
             return None
         if isinstance(state, dict) and not self.platform.listening(self.config['port']):
-            self.write_json(self.cold_file, {'frozen_at': state.get('frozen_at'), 'pid': state.get('pid'),
-                                             'detected_at': int(self.platform.now())})
+            self.write_json(self.cold_file, dict(self.sleeper_record(state), frozen_at=state.get('frozen_at'),
+                                                 pid=state.get('pid'), detected_at=int(self.platform.now())))
             self.log({'cold': 'the frozen server is gone; it will start from its last save when woken'})
         remove_file(self.freeze_file)
         return None
@@ -1266,9 +1272,30 @@ class Host:
         saved = self.last_save()
         return seen is None or (saved is not None and saved >= seen)
 
-    def evict(self, reason='low memory'):
+    @staticmethod
+    def sleeper_record(state):
+        """The sleeper time a freeze record carries over to the cold record."""
+        seen = state.get('sleepers_seen_at') if isinstance(state, dict) else None
+        return {'sleepers_seen_at': seen} if type(seen) is int else {}
+
+    def keeps_sleepers(self):
+        """True while players asleep in this world were in the game within sleeper_suspend_days
+        (Val, 2026-12-03): it stays suspended in memory instead of shutting down to disk, and,
+        on disk after an update or a power-down, is started ahead again (doorman.keep_ready).
+        A world stopped for memory is not: starting it again would only be stopped again."""
+        days = self.config.get('sleeper_suspend_days', 0)
+        if not days:
+            return False
+        state = self.frozen() or self.cold()
+        if not isinstance(state, dict) or state.get('memory'):
+            return False
+        seen = state.get('sleepers_seen_at')
+        return type(seen) is int and self.platform.now() - seen < days * 86400
+
+    def evict(self, reason='low memory', memory=False):
         """Stop a frozen server to free its memory. It saved before it froze, so the
-        next wake starts it from that save, like after a power-down."""
+        next wake starts it from that save, like after a power-down. memory: stopped to
+        free memory, so a world kept for its sleepers is not started ahead again."""
         state = self.frozen()
         if not state:
             raise Refused('the server is not frozen')
@@ -1280,8 +1307,11 @@ class Host:
             self.platform.terminate(state['pid'], expect=self.world_expect(born_before=state.get('frozen_at')))
         except Unverified as error:
             raise Refused('the frozen world was not stopped: %s' % error)
-        self.write_json(self.cold_file, {'frozen_at': state.get('frozen_at'), 'pid': state['pid'],
-                                         'detected_at': int(self.platform.now()), 'evicted': reason})
+        cold = dict(self.sleeper_record(state), frozen_at=state.get('frozen_at'), pid=state['pid'],
+                    detected_at=int(self.platform.now()), evicted=reason)
+        if memory:
+            cold['memory'] = True
+        self.write_json(self.cold_file, cold)
         remove_file(self.freeze_file)
         return {'evicted': True, 'pid': state['pid'], 'reason': reason}
 
@@ -1481,6 +1511,10 @@ class Host:
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.platform.suspend(pid, self.config['freeze_trim_memory'])
         state = {'pid': pid, 'frozen_at': int(self.platform.now())}
+        # How long ago the most recently online player asleep here was in the game (keeps_sleepers).
+        ago = world.get('sleeper_seen_seconds')
+        if type(ago) in (int, float) and ago >= 0:
+            state['sleepers_seen_at'] = int(self.platform.now() - ago)
         self.write_json(self.freeze_file, state)
         remove_file(self.cold_file)
         return dict(state, frozen=True)
@@ -1569,7 +1603,8 @@ class Host:
         try:
             self.log(self.freeze())
             # Only a world with a save can start again from it; one never played stays frozen.
-            if self.config['freeze_cold'] and self.config['freeze_requires_save'] and self.last_save() is not None:
+            if (self.config['freeze_cold'] and self.config['freeze_requires_save'] and self.last_save() is not None
+                    and not self.keeps_sleepers()):
                 self.log(self.evict('idle: this world sleeps on disk'))
         except Refused as refusal:
             self.log({'freeze_refused': str(refusal)})

@@ -195,7 +195,7 @@ class DoormanTests(base.GaiaHostTests):
             def byond_signed_in(self):
                 return True
 
-            def evict(self, reason):
+            def evict(self, reason, memory=False):
                 self.cold_state, self.state = {'evicted': reason}, None
                 self.machine.free_mb += 1000
                 return {'evicted': True}
@@ -224,8 +224,11 @@ class DoormanTests(base.GaiaHostTests):
                 self.region, self.neighbours, self.exempt = region, neighbours, exempt
                 self.awake, self.players, self.frozen_state, self.cold_state = False, 0, None, None
                 self.lock = test.root / ('no-lock-%d' % port)
-                self.started, self.kept_down = [], False
+                self.started, self.kept_down, self.sleepers = [], False, False
                 self.log = lambda values: None
+
+            def keeps_sleepers(self):
+                return self.sleepers
 
             def readiness(self):
                 return {'group': 'earth', 'region': self.region, 'neighbours': self.neighbours,
@@ -243,7 +246,7 @@ class DoormanTests(base.GaiaHostTests):
             def byond_signed_in(self):
                 return True
 
-            def evict(self, reason):
+            def evict(self, reason, memory=False):
                 self.cold_state, self.frozen_state = {'evicted': reason}, None
                 return {'evicted': True}
 
@@ -312,6 +315,43 @@ class DoormanTests(base.GaiaHostTests):
         self.assertEqual(door.keep_ready(start + 41 * 60), {})
         self.assertEqual(door.keep_ready(start + 55 * 60), {})
         self.assertEqual(door.keep_ready(start + 56 * 60), {1803: 'cold storage'})
+
+    def test_a_land_with_recent_sleepers_stays_suspended_and_is_started_ahead(self):
+        # Val (2026-12-03): players asleep in a land who played this week keep it out of cold storage.
+        door, machine, gaia, atlantic, europe, asia = self.lands()
+        europe.frozen_state = asia.frozen_state = {'pid': 1, 'frozen_at': 1}
+        europe.sleepers = True
+        start = self.clock[0]
+        door.keep_ready(start)
+        self.assertEqual(door.keep_ready(start + 60 * 60), {1804: 'cold storage'})
+        self.assertIsNotNone(europe.frozen_state)
+        # On disk after an update: started ahead again, to be suspended once it is idle.
+        europe.frozen_state, europe.cold_state = None, {'evicted': 'installing the update'}
+        self.assertEqual(door.keep_ready(start + 61 * 60), {1803: 'started ahead'})
+        self.assertEqual(europe.started, ['ready: players asleep here played in the last 7 days'])
+
+    def test_low_memory_stops_a_world_kept_for_its_sleepers_last(self):
+        class Sleeper:
+            def __init__(self, port, frozen_at, sleepers):
+                self.config = dict(gaia_host.FREEZE_DEFAULTS, port=port)
+                self.state, self.sleepers, self.evicted = {'pid': port, 'frozen_at': frozen_at}, sleepers, None
+                self.log = lambda values: None
+
+            def frozen(self):
+                return self.state
+
+            def keeps_sleepers(self):
+                return self.sleepers
+
+            def evict(self, reason, memory=False):
+                self.evicted, self.state = memory, None
+                return {'evicted': True}
+
+        kept, plain = Sleeper(1801, 1, True), Sleeper(1802, 50, False)
+        door = doorman.Doorman([kept, plain], Machine(), clock=lambda: self.clock[0], wall=lambda: self.clock[0])
+        self.assertIs(door.evict_one('low memory').host, plain)
+        self.assertIs(door.evict_one('low memory').host, kept)
+        self.assertEqual((plain.evicted, kept.evicted), (True, True))
 
     def test_lands_outside_the_world_links_are_left_alone(self):
         self.running()

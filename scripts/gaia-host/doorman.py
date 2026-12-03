@@ -53,6 +53,15 @@ READY_SECONDS = 30           # how often lands next to players are checked (keep
 READY_RETRY_SECONDS = 600    # after a refused or failed start ahead, wait this long before trying that land again
 
 
+def keeps_sleepers(host):
+    """gaia_host.Host.keeps_sleepers, False for a host without it; a broken record never blocks."""
+    check = getattr(host, 'keeps_sleepers', None)
+    try:
+        return bool(check and check())
+    except Exception:  # one region's unreadable record must not stop the others
+        return False
+
+
 def frame(text):
     """A BYOND Topic reply carrying text."""
     body = b'\x06' + text.encode('utf-8') + b'\x00'
@@ -355,11 +364,12 @@ class Doorman:
                     continue
                 state = instance.host.frozen()
                 if state:
-                    # A land kept ready for players next door goes last (keep_ready).
-                    frozen.append((instance.wanted_by is not None, state.get('frozen_at') or 0, instance.port, instance))
-            for *_, instance in sorted(frozen, key=lambda item: item[:3]):
+                    # A land kept ready (keep_ready) or kept for its sleepers goes last.
+                    frozen.append((instance.wanted_by is not None, keeps_sleepers(instance.host),
+                                   state.get('frozen_at') or 0, instance.port, instance))
+            for *_, instance in sorted(frozen, key=lambda item: item[:4]):
                 try:
-                    instance.host.log(instance.host.evict(reason))
+                    instance.host.log(instance.host.evict(reason, memory=True))
                 except Exception as refusal:  # Refused, or the process could not be stopped
                     instance.host.log({'evict_refused': str(refusal)[:300]})
                     continue
@@ -564,7 +574,9 @@ class Doorman:
                 continue
             here = occupied.get(policy['group'], set())
             near = sorted(set(policy['neighbours']) & here)
-            if policy['exempt'] or policy['region'] in here or near:
+            # Players asleep here who played lately keep the land suspended, never cold (Val, 2026-12-03).
+            sleepers = keeps_sleepers(instance.host)
+            if policy['exempt'] or policy['region'] in here or near or sleepers:
                 instance.unwanted_since = None
                 instance.wanted_by = near[0] if near else policy['region']
                 host = instance.host
@@ -575,7 +587,10 @@ class Doorman:
                 if not host.byond_signed_in() or self.low_memory(instance) is not None:
                     instance.next_ready_start = now + READY_SECONDS * 4
                     continue
-                reason = 'ready: next to players in %s' % instance.wanted_by if near else 'ready: always kept ready'
+                reason = ('ready: next to players in %s' % instance.wanted_by if near
+                          else 'ready: always kept ready' if policy['exempt'] or policy['region'] in here
+                          else 'ready: players asleep here played in the last %d days'
+                          % instance.host.config.get('sleeper_suspend_days', 0))
                 if self.wake(instance, reason):
                     starting = True
                     done[instance.port] = 'started ahead'
