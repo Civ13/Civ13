@@ -248,12 +248,18 @@
 		if (berth_breakup_tiller(C))
 			options["Break up the [C.name] for parts"] = C
 
+/// Checks that a boathouse breakup still belongs to its original slip.
+/obj/structure/proc/boathouse_breakup_current(datum/vehicle_bay_use/use, datum/craft/C, facing)
+	var/obj/structure/boathouse/B = src
+	return use.site == src && use.current() && istype(B) && B.slip_dir == facing && (C in B.breakup_hulls())
+
 // The berth's "Break up" choice for craft C, after asking H to confirm.
 /// Has H start breaking up hull C, after checking it is allowed.
-/obj/structure/proc/breakup_action(mob/living/human/H, datum/craft/C)
+/obj/structure/proc/breakup_action(mob/living/human/H, datum/craft/C, datum/vehicle_bay_use/use, facing)
 	var/obj/structure/hull_tiller/T = berth_breakup_tiller(C)
 	if (!T)
 		return
+	var/turf/hull_tile = get_turf(T)
 	var/why = T.breakup_refusal(H)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
@@ -274,29 +280,35 @@
 	if (WWinput(H, jointext(lines, " "), name, "No", list("Yes", "No")) != "Yes")
 		return
 	// Things may have changed while the question was open.
-	if (QDELETED(src) || QDELETED(T) || !T.craft || !Adjacent(H))
+	if (QDELETED(src) || QDELETED(T) || T.craft != C || !Adjacent(H))
+		return
+	if (use && (get_turf(T) != hull_tile || !boathouse_breakup_current(use, C, facing)))
 		return
 	why = T.breakup_refusal(H)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 		return
-	work_breakup(H, T)
+	work_breakup(H, T, use, facing)
 
 // H works at breaking T's hull up until she is gone, they stop, or something
 // stops them.
 /// Has H work on breaking up the hull at tiller T, step by step, until done or interrupted.
-/obj/structure/proc/work_breakup(mob/living/human/H, obj/structure/hull_tiller/T)
+/obj/structure/proc/work_breakup(mob/living/human/H, obj/structure/hull_tiller/T, datum/vehicle_bay_use/use, facing)
 	if (!T.breakup_hands)
 		T.breakup_hands = list()
 	if (H in T.breakup_hands)
 		to_chat(H, SPAN_WARNING("You are already at work on her."))
 		return
-	var/hull_name = T.craft.name
+	var/datum/craft/C = T.craft
+	var/hull_name = C.name
+	var/turf/hull_tile = get_turf(T)
 	T.breakup_hands += H
 	H.visible_message(SPAN_NOTICE("[H] starts breaking up the [hull_name] for parts."), SPAN_NOTICE("You start breaking up the [hull_name]. Stay by \the [src] and keep still to keep working."))
 	log_game("[key_name(H)] started breaking up the [hull_name] at [T.x],[T.y],[T.z] (berth [src] at [x],[y],[z]).")
 	while (TRUE)
-		if (!do_after(H, yard_time(src, BREAKUP_STEP), src) || QDELETED(src) || QDELETED(T) || !Adjacent(H))
+		if (!do_after(H, yard_time(src, BREAKUP_STEP), src) || QDELETED(src) || QDELETED(T) || T.craft != C || !Adjacent(H))
+			break
+		if (use && (get_turf(T) != hull_tile || !boathouse_breakup_current(use, C, facing)))
 			break
 		var/why = T.breakup_refusal(H)
 		var/list/I = why ? null : T.breakup_inventory()
@@ -318,6 +330,8 @@
 		return
 	if (!QDELETED(T) && T.breakup_hands)
 		T.breakup_hands -= H
+		if (T.craft != C)
+			return
 		var/list/state = T.breakup_inventory()
 		if (!state["refusal"] && state["time"] > 0)
 			to_chat(H, SPAN_NOTICE("You stop. The [hull_name] is [min(99, round(100 * T.breakup_done / state["time"]))]% broken up; the work done on her is kept, and she stays whole until it is finished."))
