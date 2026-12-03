@@ -37,6 +37,18 @@ class RopeSourceTests(unittest.TestCase):
             used = set(re.findall(r'"((?:flax_comb|ropewalk)\w*)"', source))
             self.assertTrue(used and used <= names, used - names)
 
+    def test_hemp_bench_sprites(self):
+        """The hemp dressing bench uses its own generated sheet and every state it can set is in it."""
+        sys.path.insert(0, str(ROOT / 'tests/sprites'))
+        import create_hemp_bench
+        self.assertTrue(create_hemp_bench.check(), 'rerun tests/sprites/create_hemp_bench.py')
+        names = {name for name, _, _ in create_hemp_bench.states()}
+        source = (ROOT / PATH).read_text()
+        self.assertEqual(source.count("icon = 'icons/obj/hemp_bench.dmi'"), 1)
+        self.assertIn('icon_state = "hemp_bench_[max(1, min(4, round(B.stage)))][working ? "_work" : ""]"', source)
+        wanted = {'hemp_bench'} | {'hemp_bench_%d%s' % (s, w) for s in range(1, 5) for w in ('', '_work')}
+        self.assertEqual(names, wanted)
+
     def test_mutations_have_reviewed_targets(self):
         for control in (None, *runner.CONTROLS):
             self.assertTrue(runner.source_for(control))

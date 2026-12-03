@@ -79,6 +79,9 @@ var/list/seed_list_jungle
 /obj/structure/wild/after_load()
 	..()
 	fit_trunk_bounds()
+	// The saved sprite may cast a different shadow from the one New picked.
+	if (sun_tree_angles && sun_shadow_shape)
+		sun_shadow_update()
 
 /obj/structure/wild/persistence_runtime_var(key)
 	if (key == "cutting_grass")
