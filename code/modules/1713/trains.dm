@@ -979,11 +979,13 @@ var/global/train_solo_move = FALSE
 	var/tmp/consist_power = 0
 	var/tmp/consist_engines = 0
 	var/tmp/obj/structure/trains/drive_head = null // front car of the train while this engine drives it
+	var/tmp/obj/structure/trains/pushed_car_with_running_light
 	var/tmp/lead_factor = 1 // share of top speed allowed by what leads the train
 
 /obj/structure/trains/locomotive/var/tmp/mob/living/human/edge_throttle_operator
 
 /obj/structure/trains/locomotive/Destroy()
+	clear_pushed_running_light()
 	clear_body()
 	cab_watchers = null
 	on = FALSE
@@ -1512,21 +1514,30 @@ var/global/train_solo_move = FALSE
 		train_glide_rest(src)
 		train_offset_rest()
 		automovement = FALSE
+		clear_pushed_running_light()
 		set_light(0)
 		drive_ended()
 		cab_hud_poke(TRUE)
 		if (at_edge)
 			train_edge_reached(at_edge, 1)
 
+/obj/structure/trains/locomotive/proc/clear_pushed_running_light()
+	if (pushed_car_with_running_light && !QDELETED(pushed_car_with_running_light))
+		pushed_car_with_running_light.set_light(0)
+	pushed_car_with_running_light = null
+
 // Forward: the front car of the train leads. When that is not this engine,
 // the engine pushes it, burning its own fuel.
 /// Moves the whole train forward one step along route, burning fuel or stalling the engine. Returns whether it moved.
 /obj/structure/trains/locomotive/proc/process_rail_forward(list/route = null)
-	var/obj/structure/trains/head = drive_head
-	if (!head || head == src || QDELETED(head) || !isturf(head.loc))
-		return process_rail_movement(route = route)
 	if (!automovement)
 		return FALSE
+	var/obj/structure/trains/head = drive_head
+	if (!head || head == src || QDELETED(head) || !isturf(head.loc))
+		clear_pushed_running_light()
+		return process_rail_movement(route = route)
+	if (head != pushed_car_with_running_light)
+		clear_pushed_running_light()
 	if (fuel <= 0 && on)
 		stall()
 	else if (on)
@@ -1534,7 +1545,9 @@ var/global/train_solo_move = FALSE
 	head.automovement = TRUE
 	. = head.process_rail_movement(collision_impact(), TRUE, route)
 	head.automovement = FALSE
-	if (!.)
+	if (.)
+		pushed_car_with_running_light = head
+	else
 		automovement = FALSE
 
 /// Returns the list of cars of the train this locomotive drives, in order.
@@ -1547,6 +1560,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/proc/process_rail_reverse(list/route = null, list/cars = null)
 	if (!automovement)
 		return FALSE
+	clear_pushed_running_light()
 	if (!cars)
 		cars = reverse_consist()
 	var/obj/structure/trains/tail = cars[cars.len]
