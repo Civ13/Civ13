@@ -14913,6 +14913,8 @@
 ":fertilize_plot": ["turf/centre, value", "Raises soil nutrition on dirt turfs within one tile of centre by value. Returns the number of turfs fed."],
 ":field_activities_table": ["", "Returns the table of field work activities and their descriptions."],
 ":field_activity_cap": ["activity", "Returns the cap on the given field activity from all experiments."],
+":field_crop_climate_waives_season": ["climate", "Returns whether this climate removes the season restriction for ordinary crops."],
+":field_crops_check_climate": ["map_id", "Returns whether ordinary crop growth checks the map's climate and season."],
 ":field_experiments_table": ["", "Returns the table of field experiments with their node, activity, target and description."],
 ":field_mark_audience": ["datum/field_mark/M", "Returns the people who should be shown field mark M."],
 ":field_mark_visible_to": ["datum/field_mark/M, mob/living/human/H", "Returns TRUE when H can see field mark M."],

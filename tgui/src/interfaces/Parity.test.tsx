@@ -117,6 +117,7 @@ describe('standard screen parity', () => {
       'faction_creation.tmpl',
       'faction_list.tmpl',
       'faction_symbol.tmpl',
+      'farmers_almanac.tmpl',
       'haircut.tmpl',
       'known_languages.tmpl',
       'panel.tmpl',
