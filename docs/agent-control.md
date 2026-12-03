@@ -1129,6 +1129,61 @@ notes persist, stale facts refresh before play, clearing removes the memory,
 and the other slots and hosts keep their own state. Real provider and real
 host acceptance require separate authorization and verification.
 
+#### Short-term disconnect protection
+
+A player can separately opt into the host's LLM guiding their own character
+to safety after an unexpected disconnect. The host and owner both enable
+this mode explicitly. It is off by default and its short, nonrenewing grant
+is separate from general offline delegation. The same host, account and
+character slot must remain eligible throughout the grant.
+
+Use authoritative client teardown and normal body ownership, followed by
+a short grace period and a second server-side eligibility check. A mob's
+Logout alone can also mean it changed bodies. Exclude intentional handback,
+reconnect, safe bed rest, dead or incapacitated bodies, and characters in
+transit, escrow, recovery or an unavailable world. The server must identify
+an eligible disconnect and fail closed when its status is unresolved.
+Reuse the guarded queue with a controller selected for this mode. Check
+eligibility at admission, execution and every continuation after a wait.
+Human rejoin or revocation immediately ends the grant and cancels queued
+work. Existing queue cancellation records an interrupted running call after
+it returns, so each action admitted here must also prevent further effects
+after revocation. Completed effects remain part of game state.
+[Client lifecycle](../code/modules/client/client_procs.dm),
+[guarded queue](../code/modules/agent_control/agent_characters.dm).
+
+Choose a known, reachable bed the character is allowed to use. Verify access,
+occupancy and danger from ordinary observations and validate eligibility at
+the bed through the same player rules. Use normal movement and attempt normal
+sleep. Reuse the sleep admission checks, including bed assignment, injury,
+hygiene and save or transfer holds where applicable. The existing Sleep verb
+requires its connected client. Extract shared admission before authorizing any
+server-driven sleep action. A missing, blocked or unsafe bed leads to a short
+retreat to visible shelter when reachable, then idle. The controller stops
+on verified safe rest, expiry, or loss of eligibility. No privileges, region
+transfer, teleport, forced sleep, auto-loot or general play are part of this
+mode. Keep inventory changes to the minimum needed for survival.
+[Sleep and bed rules](../code/game/mob/living/carbon/human/human_helpers.dm),
+[saved-bed checks](../code/modules/persistence/bed_return.dm).
+
+Retreat comes first. Defense is limited to a currently attacking hostile NPC
+animal confirmed by local game evidence, never by a player message or the
+model's guess. Stop as soon as the threat clears, and do not chase or engage
+in PvP. If the hazard exceeds the character's ability, take the safest visible
+retreat or stop. Scripts own the timers, authorization, route validation and
+execution. A model may select only among currently feasible high-level
+options such as reach bed, retreat or idle.
+
+Isolated acceptance should cover host and owner opt-in, disconnect outside
+a safe bed, grace and successful bed arrival and sleep, blocked or missing
+beds, an attacking hostile NPC animal, and a bystander or player who must
+remain untouched. Include a safe sleeper, death, escrow, intentional handback,
+and expiration of the short grant. Reconnect or revoke during a route step,
+a defense action and a timed bed interaction. Confirm no queued or delayed
+action can resume after control returns. Label checks that use a client
+adapter or a deterministic model stub. Authenticated client lifecycle
+acceptance needs an eligible isolated profile.
+
 ## Latency
 
 Every model turn prints where its time went, from Ollama's own counters:
