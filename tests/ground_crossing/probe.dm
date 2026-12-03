@@ -117,7 +117,7 @@ var/ground_runtime_error = FALSE
 	ground_check(!A.ground_edge_drive_on(locate(/obj/structure/vehicleparts/frame) in get_turf(A), WEST) && A.ground_edge_refused_at == -1000, "a frame away from the edge does not cross")
 	map.edge_crossings = null
 	ground_check(!A.ground_edge_drive_on(edge_part, WEST) && A.ground_edge_refused_at == -1000, "an edge leading nowhere is just the edge")
-	ground_check(!ground_runtime_error, "no runtime errors")
+	ground_check(!ground_runtime_error, "the fixture completed cleanly")
 
 /proc/ground_run()
 	try
