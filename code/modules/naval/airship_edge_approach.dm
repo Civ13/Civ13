@@ -94,7 +94,7 @@
 		return "too many people are aboard to fly to another land together"
 	var/list/L = craft.sea_approach_load
 	if (!islist(L) || L[1] != id)
-		var/load = crew.len ? airship_voyage_pack(crew, text2dir_side(route[2]), route[3]) : null
+		var/load = crew.len ? airship_voyage_pack(crew, region_edge_dir(route[2]), route[3]) : null
 		L = list(id, istext(load) ? edge_approach_clause(load) : null)
 		craft.sea_approach_load = L
 	return L[2]
