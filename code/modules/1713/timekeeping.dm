@@ -460,6 +460,11 @@
 	if (lit)
 		light_up()
 
+/obj/structure/lighthouse_beacon/after_load()
+	..()
+	if (lit)
+		light_up()
+
 /obj/structure/lighthouse_beacon/Destroy()
 	processing_objects -= src
 	return ..()
