@@ -1,4 +1,4 @@
-# Each land's era follows its books
+# Each land's era follows its books and scholars
 
 Val, 2026-11-23: "the epoch of the world should be tied to the books that exist
 on their lands". Code: `code/modules/research_tree/era_loss.dm`; timings in
@@ -19,11 +19,13 @@ there. With book research regions no longer follow the mainland's epoch
 | Last copy of the current era's capstone leaves the land or is destroyed | the land keeps its era for **2 hours**; a copy back in that time costs nothing |
 | Still missing after 2 hours | the land falls back one era, then one more **each hour** while records are missing (never below the Stone Age) |
 | A later capstone is carried into the land | nothing for **2 hours**; if it leaves first the wait starts again |
-| It stays 2 hours | the land rises one era, then one more **each hour** until it reaches the book's era |
-| Someone writes the capstone (or a lost one again from memory) | the land moves into that era at once, as before |
+| It stays 2 hours and a living character in the land knows that capstone | the land rises one era, then up to one more **each hour** while a written capstone supports the advance and a local character knows it |
+| A new capstone is written while someone in the land already knows it | the land moves into that era at once. Simply completing or copying a chapter does not teach it. |
 
-So a book carried away for good moves its era with it over a few hours, and one
-brought home within two hours moves nothing. Destruction now gets the same
+A book alone can keep an era, but it cannot advance one. A living character
+physically in the region can count even if sleeping there. The book timer can
+elapse before someone learns it, but the advance requires both at the time of
+the check. Destruction gets the same
 2-hour window (it was 10 minutes), since a land cannot tell a book that left
 from one that burned.
 

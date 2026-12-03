@@ -51,8 +51,8 @@
 	return node_id in research_chapter_list()
 
 // A capstone chapter that comes into being by any route (research, writing it
-// from memory, copying, printing) can move the era: research announces a
-// discovery, any other route brings a lost era back (era_loss.dm).
+// from memory, copying, printing) can move the era if that land also has
+// someone who knows the chapter (era_loss.dm).
 /// Writes a finished chapter for node_id into this book, recording its writer and language. Returns FALSE when it is invalid or already present.
 /obj/item/weapon/book/proc/add_research_chapter(node_id, discovered = FALSE, mob/living/human/writer = null, language = null)
 	if (!valid_recipe_node_id(node_id))
@@ -67,7 +67,11 @@
 	record_chapter_author(node_id, writer) // accolades.dm: Teacher
 	clear_research_progress(node_id)
 	clear_research_bill(node_id)
-	map?.book_research_node_finished(get_research_node(node_id), !discovered)
+	var/datum/research_node/N = get_research_node(node_id)
+	if (!map?.persistence || get_turf(src))
+		map?.book_research_node_finished(N, !discovered)
+	if (discovered && map?.persistence && map.book_research_enabled() && N?.mode == RESEARCH_MODE_PROTOTYPE && N.era_tier > map.ordinal_age && writer)
+		to_chat(writer, SPAN_NOTICE("The chapter is complete. For the land to enter the new era, someone here must study it and a written copy must stay here."))
 	return TRUE
 
 // node_id => list(ticks, prototype_installed)
@@ -142,13 +146,15 @@
 	add_research_chapter(node_id, TRUE, writer)
 	return TRUE
 
-// The world era still moves on a capstone, the first time anyone finishes one.
-// No one learns the node here: it has to be studied from the book. A capstone
-// written down again after its era was lost (rewritten) brings the era back.
+// Writing a capstone does not teach it. A persistent region can advance
+// immediately only when a scholar in that land already knows this chapter.
 /// Raises the map's era when a prototype research node N finishes in book mode, and announces it to the world.
 /obj/map_metadata/proc/book_research_node_finished(datum/research_node/N, rewritten = FALSE)
 	if (!N || !book_research_enabled() || N.mode != RESEARCH_MODE_PROTOTYPE || N.era_tier <= ordinal_age)
 		return
+	if (persistence)
+		if (!(N.id in era_local_capstone_subjects()) || era_record_tier_for(era_record_items, list(N.id)) <= ordinal_age)
+			return
 	ordinal_age = N.era_tier
 	var/new_year = ordinal_age_year(N.era_tier)
 	if (new_year)

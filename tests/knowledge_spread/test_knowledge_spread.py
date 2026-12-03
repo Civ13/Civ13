@@ -48,7 +48,9 @@ class KnowledgeSpreadTests(unittest.TestCase):
         self.assertLess(finished.index('ordinal_age = N.era_tier'), finished.index('knowledge_era_advanced()'))
 
     def test_losing_an_era_takes_nothing_back(self):
-        self.assertNotIn('knowledge', read('code/modules/research_tree/era_loss.dm'))
+        lose = read('code/modules/research_tree/era_loss.dm').split('/obj/map_metadata/proc/lose_era()', 1)[1]
+        self.assertNotIn('known_recipe_nodes', lose)
+        self.assertNotIn('forget_recipe_knowledge', lose)
 
     def test_spreading_subjects_are_quicker_to_learn(self):
         self.assertRegex(read('code/modules/research_tree/_research_tree_defines.dm'), r'#define KNOWLEDGE_SPREADING_STUDY 0\.5\b')

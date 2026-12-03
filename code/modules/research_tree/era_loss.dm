@@ -14,14 +14,11 @@
 //   land keeps its era for ERA_RECORD_RETURN_WINDOW. A copy brought back (or
 //   written again) in that time costs nothing. After it the land falls back
 //   one era, and one more every ERA_RECORD_STEP while the records are missing.
-// - When a land holds a later capstone than its era, carried in from another
-//   land, the land rises one era once that copy has stayed ERA_RECORD_SETTLE_TIME,
-//   and one more every ERA_RECORD_STEP until it reaches the book's era
-//   (gain_era in book_research.dm). So a
-//   book that leaves its land for good slowly moves its era with it, and one
-//   brought home in time moves nothing.
-// - Writing a capstone (or writing a lost one again from memory) moves the
-//   land straight into its era, as before.
+// - A later capstone can raise the land one era after ERA_RECORD_SETTLE_TIME,
+//   then one more every ERA_RECORD_STEP. Each step needs a living character
+//   in this land who knows that very capstone, not just a written record.
+// - Writing a capstone can advance the land immediately only if a local
+//   character already knows it. Retaining an era still only needs writing.
 // - Characters keep what they studied. The Stone Age is never lost.
 // - The clocks are real time and saved with the world (era_records_state), so
 //   a restart or a sleeping land does not reset them.
@@ -94,15 +91,35 @@ var/global/era_loss_next_check = 0
 // land (0 when none is). Deleted items and items outside the map don't count.
 /// Returns the highest era tier of the era records that still survive in items.
 /proc/surviving_era_record_tier(list/items = era_record_items)
+	return era_record_tier_for(items)
+
+// With known_ids supplied, only exact book/character matches can count.
+/proc/era_record_tier_for(list/items, list/known_ids = null)
 	var/list/tiers = era_capstone_tiers()
 	. = 0
 	for (var/obj/item/I in items)
 		if (QDELETED(I) || !get_turf(I))
 			continue
 		for (var/node_id in I.era_record_node_ids())
+			if (!isnull(known_ids) && !(node_id in known_ids))
+				continue
 			var/tier = tiers[node_id]
 			if (tier > .)
 				. = tier
+
+// Match exact personally learned chapters. Recipe exemptions grant crafting,
+// not the scholarship that makes a capstone take root. A sleeping body can
+// count if it has not left the land.
+/proc/era_local_capstone_subjects()
+	var/list/known = list()
+	var/list/tiers = era_capstone_tiers()
+	for (var/mob/living/human/H in human_mob_list)
+		if (QDELETED(H) || H.stat == DEAD || !(H.ckey || H.persistence_owner_ckey) || !get_turf(H) || H.region_arrival_pending || H.travel_held() || H.recipe_knowledge_exempt() || !islist(H.known_recipe_nodes))
+			continue
+		for (var/node_id in tiers)
+			if (node_id in H.known_recipe_nodes)
+				known |= node_id
+	return known
 
 // A saved clock, or null when unset or unreadable.
 /// Returns the stored timestamp for the era record clock key, or null when unset.
@@ -175,7 +192,7 @@ var/global/era_loss_next_check = 0
 		return FALSE
 	if (era_record_elapsed("above_since", now) < ERA_RECORD_SETTLE_TIME || !era_record_step_ready(now))
 		return FALSE
-	if (!gain_era())
+	if (era_record_tier_for(items, era_local_capstone_subjects()) <= ordinal_age || !gain_era())
 		return FALSE
 	set_era_record_clock("last_step", now)
 	if (held <= ordinal_age)
