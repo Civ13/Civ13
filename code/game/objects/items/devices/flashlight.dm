@@ -244,10 +244,9 @@
 			H.throw_mode_on()
 
 /obj/item/flashlight/flare/throw_impact(atom/hit_atom)
-	if (on)
-		if (ishuman(hit_atom))
-			var/mob/living/human/H = hit_atom
-			H.IgniteMob()
+	if (is_open_flame() && ishuman(hit_atom))
+		var/mob/living/human/H = hit_atom
+		H.IgniteMob()
 	..()
 
 /obj/item/flashlight/flare/on/New()

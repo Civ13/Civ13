@@ -12,6 +12,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 LIGHTERS = 'code/game/objects/items/weapons/cigs_lighters.dm'
+FLASHLIGHT = 'code/game/objects/items/devices/flashlight.dm'
 CANDLE = 'code/game/objects/items/weapons/candle.dm'
 LANTERN = 'code/modules/1713/lantern.dm'
 OVEN = 'code/game/objects/structures/kitchen/oven.dm'
@@ -50,6 +51,15 @@ class FlameSourceTests(unittest.TestCase):
         oven = source(OVEN)
         for path in ('/obj/structure/oven/stove', '/obj/structure/oven/griddle', '/obj/structure/oven/fryer'):
             self.assertIn('open_flame = FALSE', block(oven, path))
+
+    def test_flare_impact_ignition_reuses_the_open_flame_check(self):
+        flare = source(FLASHLIGHT)
+        flare_type = '/obj/item/flashlight/flare'
+        self.assertIn('open_flame = TRUE', block(flare, flare_type))
+        impact = block(flare, flare_type + '/throw_impact(')
+        self.assertIn('if (is_open_flame() && ishuman(hit_atom))', impact)
+        self.assertRegex(impact, r'(?m)^\t\tH\.IgniteMob\(\)$')
+        self.assertRegex(impact, r'(?m)^\t\.\.\(\)$')
 
     def test_candle_lights_from_any_flame_both_ways(self):
         text = source(CANDLE)
