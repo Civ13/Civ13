@@ -3,6 +3,7 @@ import collections
 import http.server
 import json
 import re
+import ssl
 import subprocess
 import tempfile
 import threading
@@ -15,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 DURATION = 180
+ORIGIN = "https://radio.example.com"
 
 
 class MediaFixture(http.server.BaseHTTPRequestHandler):
@@ -63,20 +65,27 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
 @contextmanager
 def media_server(directory):
     clips = {}
-    for track, hz in (("one", 440), ("two", 550)):
+    for track, hz in (("one", 440), ("two", 550), ("three", 660)):
         output = directory / f"{track}.mp3"
         # Synthetic sine waves generated for this fixture and dedicated to CC0.
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
                         "-i", f"sine=frequency={hz}:duration={DURATION}", "-b:a", "64k", str(output)],
                        check=True, timeout=30)
         clips[f"/civ13-radio/{track}.mp3"] = output.read_bytes()
+    cert, key = directory / "localhost.pem", directory / "localhost.key"
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-subj", "/CN=radio.example.com", "-days", "1", "-keyout", str(key),
+                    "-out", str(cert)], check=True, capture_output=True, timeout=30)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture) as server:
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
         server.clips = clips
         server.transfers = []
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            yield server, "http://127.0.0.1:" + str(server.server_port)
+            yield server
         finally:
             server.shutdown()
             worker.join()
@@ -95,8 +104,8 @@ def server_time():
     return int(time.monotonic() * 10)
 
 
-def send(page, session, revision, track):
-    packet = {"session": session, "revision": revision, "now": server_time(), "track": track}
+def send(page, session, revision, track, gain=100):
+    packet = {"session": session, "revision": revision, "now": server_time(), "track": track, "gain": gain}
     page.evaluate("packet => window.receiveRadioMusic(JSON.stringify(packet))", packet)
 
 
@@ -118,29 +127,34 @@ def unloaded(page):
 
 def main():
     with tempfile.TemporaryDirectory(prefix="civ13-radio-browser-") as folder:
-        with media_server(Path(folder)) as (server, origin), sync_playwright() as playwright:
+        with media_server(Path(folder)) as server, sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=[
                 "--no-proxy-server", "--disable-background-networking",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+                f"--host-resolver-rules=MAP radio.example.com 127.0.0.1:{server.server_port}, MAP * ~NOTFOUND",
             ])
             # Serve the two copies of the in-game page without a public listener.
             # The calls into receiveRadioMusic model the BYOND browser output.
-            def client(session):
-                context = browser.new_context()
+            def client(session, context=None, media_origin=ORIGIN, ready=True):
+                context = context or browser.new_context(ignore_https_errors=True)
                 page = context.new_page()
                 page.add_init_script("window.radioTopics = [];")
-                page.route(origin + "/receiver", lambda route: route.fulfill(
-                    status=200, content_type="text/html", body=player_html(origin, session)))
-                page.goto(origin + "/receiver")
-                assert page.evaluate("window.radioTopics.length") == 1
+                page.route(ORIGIN + "/receiver", lambda route: route.fulfill(
+                    status=200, content_type="text/html", body=player_html(media_origin, session)))
+                page.goto(ORIGIN + "/receiver")
+                assert page.evaluate("window.radioTopics.length") == int(ready)
                 return page
 
             first = client("first")
             second = client("second")
-            track = {"id": "one", "title": "Fixture One", "start": server_time() + 20,
+            track = {"id": "one", "title": "<b>Fixture One</b>", "start": server_time() + 20,
                      "duration": DURATION * 10, "sequence": 11}
+            invalid_origin = client("invalid", context=first.context, media_origin="http://radio.example.com", ready=False)
+            assert invalid_origin.get_by_role("button", name="Enable playback").is_disabled()
+            invalid_origin.close()
             send(first, "first", 1, track)
             send(second, "second", 1, track)
+            assert "<b>Fixture One</b>" in first.get_by_role("status").inner_text()
+            assert first.get_by_role("status").locator("b").count() == 0
             assert unloaded(first) and unloaded(second) and not server.transfers
             first.get_by_role("button", name="Enable playback").click()
             initial = hear(first, track)
@@ -159,21 +173,57 @@ def main():
                       "duration": DURATION * 10, "sequence": 12}
             send(second, "second", 4, None)
             assert unloaded(second)
-            send(second, "second", 5, follow)
+            second_context = second.context
+            second.close()
+            second = client("second-retuned", context=second_context)
+            send(second, "second-retuned", 1, follow)
+            assert unloaded(second) and not any(row["track"].endswith("/two.mp3") for row in server.transfers)
+            second.get_by_role("button", name="Enable playback").click()
             retune = hear(second, follow)
-            send(second, "second", 4, None)
+            send(second, "second", 99, None)
             assert not unloaded(second)
             assert first.locator("audio").evaluate("audio => audio.src.endsWith('/one.mp3')")
+            send(second, "second-retuned", 2, None)
+            assert unloaded(second)
+            second.close()
+
+            # A local descriptor uses the same media window, with a new opt-in
+            # at the jukebox and distance gain arriving on the existing packet.
+            second = client("second-jukebox", context=second_context)
+            local = dict(follow, id="three", sequence=13)
+            send(second, "second-jukebox", 1, local, gain=88)
+            assert unloaded(second) and not any(row["track"].endswith("/three.mp3") for row in server.transfers)
+            second.get_by_role("button", name="Enable playback").click()
+            jukebox = hear(second, local)
+            near_volume = second.locator("audio").evaluate("audio => audio.volume")
+            send(second, "second-jukebox", 2, local, gain=16)
+            far_volume = second.locator("audio").evaluate("audio => audio.volume")
+            assert abs(near_volume - .35 * .88) < .001
+            assert abs(far_volume - .35 * .16) < .001 and not unloaded(second)
 
             second.locator("#radio-volume").evaluate("""input => {
                 input.value = 0; input.dispatchEvent(new Event('change'));
             }""")
             assert unloaded(second)
+            send(second, "second-jukebox", 3, local, gain=100)
+            assert unloaded(second)
+            second.locator("#radio-volume").evaluate("""input => {
+                input.value = 35; input.dispatchEvent(new Event('change'));
+            }""")
+            hear(second, local)
+            # Server revokes the local lease outside hearing range. A later,
+            # unapproved/far panel never receives a playable source.
+            send(second, "second-jukebox", 4, None)
+            assert unloaded(second)
+            far = client("out-of-range", context=second.context)
+            far.get_by_role("button", name="Enable playback").click()
+            assert unloaded(far)
+            far.close()
             send(first, "first", 2, None)
             assert unloaded(first)
             second.get_by_role("button", name="Stop listening").click()
             assert second.evaluate("window.radioTopics[1].endsWith('&close=1')")
-            send(second, "second", 6, track)
+            send(second, "second-jukebox", 5, track)
             assert unloaded(second)
             browser.close()
 
@@ -182,6 +232,9 @@ def main():
                 counts[transfer["status"]] += 1
             assert counts[206] > 0
             print(json.dumps({"initial": initial, "late_join": late, "retune": retune,
+                              "jukebox_late_join": jukebox,
+                              "jukebox_volume_near": round(near_volume, 3),
+                              "jukebox_volume_at_seven_tiles": round(far_volume, 3),
                               "clip_bytes": len(next(iter(server.clips.values()))),
                               "http_response_counts": dict(counts),
                               "media_body_bytes_written": sum(row["bytes_written"] for row in server.transfers),

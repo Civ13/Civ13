@@ -1,10 +1,11 @@
 // Local opt-in music leases. The game sends metadata; the browser fetches
 // immutable files from a host-configured HTTPS origin.
 #define RADIO_MUSIC_MAX_TRACKS 16
-#define RADIO_MUSIC_MAX_STATIONS 4
+#define RADIO_MUSIC_MAX_SOURCES 4
 #define RADIO_MUSIC_MAX_LISTENERS 32
 #define RADIO_MUSIC_START_LEAD (2 SECONDS)
 #define RADIO_MUSIC_RESYNC (15 SECONDS)
+#define RADIO_BOX_HEARING_RANGE 7
 
 var/global/datum/civ_radio_music/civ_radio_music
 /client/var/tmp/datum/civ_radio_music_listener/radio_music_listener
@@ -20,7 +21,10 @@ var/global/datum/civ_radio_music/civ_radio_music
 	var/origin
 	var/list/tracks = list()
 	var/list/playing = list()
+	var/list/local_playing = list()
 	var/list/listeners = list()
+	var/has_radio_tracks = FALSE
+	var/has_jukebox_tracks = FALSE
 	var/sequence = 0
 	var/next_start = 0
 
@@ -47,7 +51,10 @@ var/global/datum/civ_radio_music/civ_radio_music
 	if (private_suffix.Find(host))
 		return FALSE
 	var/regex/id_pattern = regex(@"^[a-z0-9][a-z0-9_-]{0,31}$")
+	var/regex/owner_pattern = regex(@"^[a-z0-9]{1,32}$")
 	var/list/validated = list()
+	var/radio_enabled = FALSE
+	var/jukebox_enabled = FALSE
 	for (var/id in entries)
 		if (!istext(id) || !id_pattern.Find(id) || id_pattern.match != id)
 			return FALSE
@@ -61,36 +68,96 @@ var/global/datum/civ_radio_music/civ_radio_music
 			return FALSE
 		if (!isnum(duration) || duration != round(duration) || duration < 3 || duration > 900)
 			return FALSE
-		validated[id] = list("id" = id, "title" = title, "duration" = duration * 10)
+		var/owner = track["jukebox_owner"]
+		var/approval = track["approval"]
+		if (!isnull(owner) || !isnull(approval))
+			if (!istext(owner) || !owner_pattern.Find(owner) || owner_pattern.match != owner || !istext(approval) || !length(trim(approval)) || length(approval) > 120)
+				return FALSE
+			jukebox_enabled = TRUE
+		else
+			radio_enabled = TRUE
+		validated[id] = list("id" = id, "title" = title, "duration" = duration * 10, "owner" = owner)
 	origin = host
 	tracks = validated
+	has_radio_tracks = radio_enabled
+	has_jukebox_tracks = jukebox_enabled
 	return TRUE
 
 /datum/civ_radio_music/proc/prompt_track(obj/structure/telecom/station/S, mob/living/human/H)
-	if (!tracks.len || H != S.presenter)
+	if (H != S.presenter)
 		to_chat(H, "Present live at this desk to play music.")
 		return
 	var/list/options = list()
 	for (var/id in tracks)
-		options += id
+		if (!tracks[id]["owner"])
+			options += id
+	if (!options.len)
+		to_chat(H, "There are no approved radio tracks.")
+		return
 	var/choice = player_input(H, "Choose an approved music track by ID", S.name, null, "anything", options, TRUE)
 	if (choice && !start_track(S, H, choice))
 		to_chat(H, "Music could not start. Check the station, its power and antenna, or try again in a moment.")
 
 /datum/civ_radio_music/proc/start_track(obj/structure/telecom/station/S, mob/living/human/H, id)
-	if (!istext(id) || !tracks[id] || QDELETED(S) || S.television || !H || H != S.presenter || !S.can_present(H) || !H.can_use_hands())
+	if (!istext(id) || !tracks[id] || tracks[id]["owner"] || QDELETED(S) || S.television || !H || H != S.presenter || !S.can_present(H) || !H.can_use_hands())
 		return FALSE
-	var/now = world.time
-	if (now < next_start || (!playing[S] && playing.len >= RADIO_MUSIC_MAX_STATIONS) || !S.operational() || !S.has_antenna())
+	if (!can_start(playing[S]) || !S.operational() || !S.has_antenna())
 		return FALSE
-	next_start = now + RADIO_MUSIC_START_LEAD
-	var/list/play = tracks[id].Copy()
+	var/list/play = begin_play(id)
 	play["presenter"] = H
-	play["sequence"] = ++sequence
-	play["start"] = now + RADIO_MUSIC_START_LEAD
 	playing[S] = play
 	civ_relay_log_line("RADIO MUSIC", "[key_name(H)] started [id] at [S.frequency] (sequence [sequence])")
 	return TRUE
+
+/datum/civ_radio_music/proc/can_start(replacing)
+	return world.time >= next_start && (replacing || playing.len + local_playing.len < RADIO_MUSIC_MAX_SOURCES)
+
+/datum/civ_radio_music/proc/begin_play(id)
+	next_start = world.time + RADIO_MUSIC_START_LEAD
+	var/list/play = tracks[id].Copy()
+	play["sequence"] = ++sequence
+	play["start"] = next_start
+	return play
+
+/datum/civ_radio_music/proc/jukebox_account(mob/living/human/H)
+	return H.client?.ckey
+
+/datum/civ_radio_music/proc/jukebox_tracks(mob/living/human/H)
+	var/list/owned = list()
+	var/account = jukebox_account(H)
+	if (account)
+		for (var/id in tracks)
+			if (tracks[id]["owner"] == account)
+				owned += id
+	return owned
+
+/datum/civ_radio_music/proc/start_jukebox(obj/structure/postwar_appliance/music_player/jukebox/J, mob/living/human/H, id)
+	if (!istext(id) || !tracks[id] || QDELETED(J) || !J.can_use_approved_music(H) || J.running || local_playing[J] || !can_start(FALSE))
+		return FALSE
+	var/account = jukebox_account(H)
+	if (!account || tracks[id]["owner"] != account || !J.appliance_power())
+		return FALSE
+	var/list/play = begin_play(id)
+	play["location"] = J.loc
+	local_playing[J] = play
+	J.update_icon()
+	civ_relay_log_line("JUKEBOX MUSIC", "[key_name(H)] started [id] (sequence [sequence])")
+	return TRUE
+
+/datum/civ_radio_music/proc/stop_jukebox(obj/structure/postwar_appliance/music_player/jukebox/J)
+	if (!local_playing[J])
+		return
+	local_playing -= J
+	J.release_power()
+	J.update_icon()
+	for (var/datum/civ_radio_music_listener/L in listeners.Copy())
+		if (L.receiver == J)
+			L.close()
+
+/datum/civ_radio_music/proc/open_jukebox(obj/structure/postwar_appliance/music_player/jukebox/J, mob/living/human/H)
+	if (!J.can_use_approved_music(H) || !local_playing[J] || !H.station_can_hear() || !client_permits(H) || !J.appliance_power() || !(H in J.approved_music_audience()))
+		return FALSE
+	return attach_receiver(J, H, null)
 
 /datum/civ_radio_music/proc/stop_station(obj/structure/telecom/station/S)
 	var/list/play = playing[S]
@@ -112,14 +179,59 @@ var/global/datum/civ_radio_music/civ_radio_music
 		if (L.receiver == R)
 			L.publish(null, null, world.time)
 
-/datum/civ_radio_music/proc/open_receiver(obj/structure/telecom/R, mob/living/human/H)
-	var/client/C = H.client
-	if (!C || !C.prefs || !tracks.len || R.type != /obj/structure/telecom || !H.station_can_hear() || (C.prefs.muted & MUTE_IC) || !R.operational() || !(H in view(3, R)))
-		to_chat(H, "Use a powered receiver while you are close enough to hear it.")
+/// Returns the numeric channel advertised by an ordinary stationary radio box.
+/obj/structure/radio/proc/music_channel()
+	if (receiver && receiver_on && !multifreq && isnum(freq) && freq >= 150 && freq <= 300 && isturf(loc))
+		return freq
+
+/datum/civ_radio_music/proc/box_changed(obj/R)
+	var/obj/structure/radio/box = R
+	if (!istype(box) || !listeners.len)
 		return
+	var/channel = box.music_channel()
+	for (var/datum/civ_radio_music_listener/L in listeners.Copy())
+		if (L.receiver == box && L.channel != channel)
+			L.close()
+
+// Cheap eligibility checks and the ordinary cable draw are shared across all
+// open leases for the same receiver. No radio registry is scanned.
+/datum/civ_radio_music/proc/receiver_channel(obj/R)
+	if (QDELETED(R) || !isturf(R.loc))
+		return
+	if (R.type == /obj/structure/telecom)
+		var/obj/structure/telecom/telecom = R
+		if (telecom.operational())
+			return telecom.frequency
+	var/obj/structure/radio/box = R
+	if (istype(box))
+		var/channel = box.music_channel()
+		if (channel && (!box.powerneeded || box.check_power()) && !radio_jammed(box))
+			return channel
+
+/datum/civ_radio_music/proc/within_receiver_view(obj/R, mob/living/human/H)
+	if (!H.z || H.z != R.z)
+		return FALSE
+	if (istype(R, /obj/structure/radio))
+		return get_dist(H, R) <= RADIO_BOX_HEARING_RANGE && (R in view(RADIO_BOX_HEARING_RANGE, H))
+	return H in view(3, R)
+
+/datum/civ_radio_music/proc/client_permits(mob/living/human/H)
+	return H.client?.prefs && !(H.client.prefs.muted & MUTE_IC)
+
+/datum/civ_radio_music/proc/open_receiver(obj/R, mob/living/human/H)
+	if (!has_radio_tracks || !H.station_can_hear() || !client_permits(H))
+		return FALSE
+	var/channel = receiver_channel(R)
+	if (!channel || !within_receiver_view(R, H))
+		to_chat(H, "Turn on a working receiver while you are close enough to hear it.")
+		return FALSE
+	return attach_receiver(R, H, channel)
+
+/datum/civ_radio_music/proc/attach_receiver(obj/R, mob/living/human/H, channel)
+	var/client/C = H.client
 	if (!C.radio_music_listener && listeners.len >= RADIO_MUSIC_MAX_LISTENERS)
 		to_chat(H, "The music listener limit is full.")
-		return
+		return FALSE
 	if (C.radio_music_listener)
 		C.radio_music_listener.close()
 	var/datum/civ_radio_music_listener/L = new
@@ -127,52 +239,82 @@ var/global/datum/civ_radio_music/civ_radio_music
 	L.owner = C
 	L.listener = H
 	L.receiver = R
+	L.channel = channel
 	listeners += L
 	C.radio_music_listener = L
 	L.open()
+	return TRUE
 
 // One pass from the existing one-second telecom process. Only open panels
 // take work. Each receiver is sampled once, even if several people share it.
 /datum/civ_radio_music/proc/tick()
-	if (!playing.len && !listeners.len)
+	if (!playing.len && !local_playing.len && !listeners.len)
 		return
 	var/now = world.time
 	for (var/obj/structure/telecom/station/S in playing.Copy())
 		var/list/play = playing[S]
 		if (QDELETED(S) || now >= play["start"] + play["duration"] || S.presenter != play["presenter"] || !S.can_present(S.presenter) || !S.operational() || !S.has_antenna())
 			stop_station(S)
+	for (var/obj/structure/postwar_appliance/music_player/jukebox/J in local_playing.Copy())
+		var/list/play = local_playing[J]
+		if (QDELETED(J) || now >= play["start"] + play["duration"] || J.loc != play["location"] || !J.appliance_power())
+			stop_jukebox(J)
 	if (!listeners.len)
 		return
-	var/list/audiences = list()
+	var/list/channels = list()
 	var/list/stations = list()
+	var/list/local_audiences = list()
 	for (var/datum/civ_radio_music_listener/L in listeners.Copy())
-		var/obj/structure/telecom/R = L.receiver
-		if (!L.valid_owner() || QDELETED(R) || !isturf(R.loc) || !L.listener.station_can_hear() || !L.owner.prefs || (L.owner.prefs.muted & MUTE_IC))
+		var/obj/R = L.receiver
+		var/mob/living/human/H = L.listener
+		if (!L.valid_owner() || QDELETED(R) || !H.station_can_hear() || !client_permits(H))
 			L.close()
 			continue
-		if (!audiences[R])
-			audiences[R] = view(3, R)
+		var/obj/structure/postwar_appliance/music_player/jukebox/J = R
+		if (istype(J))
+			update_jukebox_listener(L, J, local_audiences, now)
+			continue
+		var/is_box = istype(R, /obj/structure/radio)
+		if (!(R in channels))
+			var/channel = receiver_channel(R)
+			channels[R] = channel
 			// First active station in reception order wins a shared frequency.
-			for (var/obj/structure/telecom/station/S in playing)
-				if (S.node_receiver_available(R))
-					stations[R] = S
-					break
-		var/list/audience = audiences[R]
-		if (!(L.listener in audience))
+			if (channel)
+				for (var/obj/structure/telecom/station/S in playing)
+					if (S.frequency == channel && S.broadcast_receiver_in_range(R) && (!is_box || !radio_jammed(S)))
+						stations[R] = S
+						break
+		if (!channels[R] || (is_box && channels[R] != L.channel) || !within_receiver_view(R, H))
 			L.close()
 			continue
 		var/obj/structure/telecom/station/S = stations[R]
 		if (L.ready)
 			L.publish(S, S ? playing[S] : null, now)
 
+/datum/civ_radio_music/proc/update_jukebox_listener(datum/civ_radio_music_listener/L, obj/structure/postwar_appliance/music_player/jukebox/J, list/audiences, now)
+	var/list/play = local_playing[J]
+	if (!play || J.z != L.listener.z)
+		L.close()
+		return
+	if (!audiences[J])
+		audiences[J] = J.approved_music_audience()
+	var/list/audience = audiences[J]
+	if (!(L.listener in audience))
+		L.close()
+		return
+	if (L.ready)
+		L.publish(null, play, now, 100 - 12 * get_dist(J, L.listener))
+
 /datum/civ_radio_music_listener
 	var/datum/civ_radio_music/service
 	var/client/owner
 	var/mob/living/human/listener
-	var/obj/structure/telecom/receiver
+	var/obj/receiver
+	var/channel
 	var/obj/structure/telecom/station/station
 	var/ready = FALSE
 	var/sent_sequence = 0
+	var/sent_gain = 100
 	var/revision = 0
 	var/next_resync = 0
 
@@ -216,26 +358,31 @@ var/global/datum/civ_radio_music/civ_radio_music
 	else if (!ready && href_list["radio_music_ready"] == "1")
 		ready = TRUE
 
-/datum/civ_radio_music_listener/proc/publish(obj/structure/telecom/station/S, list/play, now)
+/datum/civ_radio_music_listener/proc/publish(obj/structure/telecom/station/S, list/play, now, gain = 100)
 	var/current_sequence = play ? play["sequence"] : 0
-	if (!ready || (sent_sequence == current_sequence && (!current_sequence || now < next_resync)))
+	if (!ready || (sent_sequence == current_sequence && sent_gain == gain && (!current_sequence || now < next_resync)))
 		return
-	var/list/packet = list("session" = "\ref[src]", "revision" = ++revision, "now" = now)
+	var/list/packet = list("session" = "\ref[src]", "revision" = ++revision, "now" = now, "gain" = gain)
 	if (play)
 		packet["track"] = list("id" = play["id"], "title" = play["title"], "sequence" = current_sequence, "start" = play["start"], "duration" = play["duration"])
 	else
 		packet["track"] = null
 	station = S
 	sent_sequence = current_sequence
+	sent_gain = gain
 	next_resync = now + RADIO_MUSIC_RESYNC
+	send_packet(packet)
+
+/datum/civ_radio_music_listener/proc/send_packet(list/packet)
 	owner << output(list2params(list(json_encode(packet))), "civ_radio_music.browser:receiveRadioMusic")
 
 /datum/civ_radio_music_listener/proc/close(close_window = TRUE)
 	service.listeners -= src
+	if (close_window && valid_owner())
+		publish(null, null, world.time)
 	if (owner && owner.radio_music_listener == src)
 		owner.radio_music_listener = null
 		if (close_window)
-			publish(null, null, world.time)
 			show_browse(owner, null, "window=civ_radio_music")
 	owner = null
 	listener = null
@@ -243,7 +390,8 @@ var/global/datum/civ_radio_music/civ_radio_music
 	station = null
 
 #undef RADIO_MUSIC_MAX_TRACKS
-#undef RADIO_MUSIC_MAX_STATIONS
+#undef RADIO_MUSIC_MAX_SOURCES
 #undef RADIO_MUSIC_MAX_LISTENERS
 #undef RADIO_MUSIC_START_LEAD
 #undef RADIO_MUSIC_RESYNC
+#undef RADIO_BOX_HEARING_RANGE

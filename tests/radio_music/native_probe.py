@@ -43,7 +43,8 @@ def main():
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8-sig")
         dme = dme.replace(r"code\world.dm", "isolated_world.dm").replace(
             r"code\controllers\mc\globals.dm", "isolated_globals.dm")
-        dme = re.sub(r'(?m)^#include ".*\.dmm"\s*$', "", dme)
+        # This fixture never opens a client. Compile without the skin and maps.
+        dme = re.sub(r'(?m)^#include ".*\.(?:dmm|dmf)"\s*$', "", dme)
         (build / "probe.dme").write_text(dme + '\n#include "tests/radio_music/game.dm"\n')
         result = subprocess.run([str(binaries / "DreamMaker"), "-max_errors", "0", "probe.dme"],
                                 cwd=build, capture_output=True, text=True, timeout=300)

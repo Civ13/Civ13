@@ -3,7 +3,8 @@
     "use strict";
     var body = document.body;
     var session = body.getAttribute("data-session");
-    var origin = body.getAttribute("data-origin");
+    var origin = /^https:\/\/([a-z0-9.-]{1,152})$/.exec(body.getAttribute("data-origin") || "");
+    var host = origin && origin[1];
     var audio = document.getElementById("radio-audio");
     var status = document.getElementById("radio-status");
     var playButton = document.getElementById("radio-play");
@@ -11,6 +12,7 @@
     var stopButton = document.getElementById("radio-stop");
     var packet;
     var receiptTime;
+    var gain = 1;
     var lastRevision = 0;
     var track;
     var source = "";
@@ -117,7 +119,7 @@
             return;
         }
         if (!source) {
-            source = origin + "/civ13-radio/" + track.id + ".mp3";
+            source = "https://" + host + "/civ13-radio/" + encodeURIComponent(track.id) + ".mp3";
             pendingSeek = true;
             audio.preload = "metadata";
             audio.src = source;
@@ -136,7 +138,9 @@
         }
         if (!message || message.session !== session ||
             typeof message.revision !== "number" || !isFinite(message.revision) || message.revision <= lastRevision ||
-            typeof message.now !== "number" || !isFinite(message.now)) return;
+            typeof message.now !== "number" || !isFinite(message.now) ||
+            typeof message.gain !== "number" || !isFinite(message.gain) ||
+            message.gain < 0 || message.gain > 100) return;
         var next = message.track;
         if (next !== null &&
             (!next || typeof next.id !== "string" || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(next.id) ||
@@ -161,6 +165,8 @@
             lastCorrection = receiptTime;
         }
         track = next;
+        gain = message.gain / 100;
+        audio.volume = Number(volume.value) / 100 * gain;
         // Expire locally even if the game stops sending updates. A healthy
         // player receives a small clock update every 15 seconds.
         leaseTimer = setTimeout(function () {
@@ -192,7 +198,7 @@
     };
 
     function setVolume() {
-        audio.volume = Number(volume.value) / 100;
+        audio.volume = Number(volume.value) / 100 * gain;
         if (!audio.volume) {
             unload();
             status.textContent = "Radio muted.";
@@ -232,6 +238,11 @@
         closed = true;
         stop("Radio off.");
     });
+    if (!host) {
+        status.textContent = "This receiver has no approved HTTPS media origin.";
+        playButton.disabled = true;
+        return;
+    }
     if (!audio.canPlayType || !audio.canPlayType("audio/mpeg")) {
         status.textContent = "This browser does not support MP3 playback.";
         playButton.disabled = true;

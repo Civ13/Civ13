@@ -35,7 +35,11 @@ var/global/list/active_node_lesson_stations = list()
 
 /// Returns TRUE when receiver R can currently hear this station's recipe lesson broadcast.
 /obj/structure/telecom/station/proc/node_receiver_available(obj/structure/telecom/R)
-	return R && !QDELETED(R) && (R.type in list(/obj/structure/telecom, /obj/structure/telecom/tv)) && R.television == television && R.frequency == frequency && R.z == z && get_dist(R, src) <= 60 && R.operational()
+	return R && !QDELETED(R) && (R.type in list(/obj/structure/telecom, /obj/structure/telecom/tv)) && R.television == television && R.frequency == frequency && broadcast_receiver_in_range(R) && R.operational()
+
+/// Returns TRUE when a receiver is in the station's same-level broadcast range.
+/obj/structure/telecom/station/proc/broadcast_receiver_in_range(obj/R)
+	return R.z == z && get_dist(R, src) <= 60
 
 /// Returns TRUE when H can learn node_id from a lesson heard through receiver R.
 /obj/structure/telecom/station/proc/node_listener_eligible(mob/living/human/H, obj/structure/telecom/R, node_id)

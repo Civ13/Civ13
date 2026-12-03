@@ -137,7 +137,7 @@ var/global/civ_telecom_cursor = 1
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
 		return
 	var/list/controls = list("Power", "Frequency", "Program", "Announcement")
-	if (type == /obj/structure/telecom && civ_radio_music_service().tracks.len)
+	if (type == /obj/structure/telecom && civ_radio_music_service().has_radio_tracks)
 		controls += "Listen to music"
 	controls += "Cancel"
 	var/choice = player_input(H, "Tune or switch. Drag an adjacent laid cable onto the equipment to power it.", name, null, "anything", controls, FALSE)
@@ -210,7 +210,7 @@ var/global/civ_telecom_cursor = 1
 		return
 	var/list/controls = list("Equipment", "Present live", "Stop presenting", "Station name", "Faction tag", "Teach recipe node", "Cancel recipe lesson", "Cancel")
 	if (television) controls += list("Video feed", "Stop video")
-	else if (civ_radio_music_service().tracks.len)
+	else if (civ_radio_music_service().has_radio_tracks)
 		controls += list("Play approved music", "Stop music")
 	var/choice = player_input(H, "Station controls", name, null, "anything", controls, FALSE)
 	if (!can_present(H) || !H.can_use_hands())
