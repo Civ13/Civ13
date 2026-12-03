@@ -92,7 +92,7 @@
 		return
 	if (choice == "Depot work")
 		if (npc_jobs_enabled || length(jobs()))
-			jobs_menu(H)
+			jobs_menu(menu)
 		return
 	if (choice == "Standing requests")
 		standing_requests_menu(menu)
