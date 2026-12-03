@@ -128,7 +128,9 @@
 
 // variety_key names the exact thing done (a recipe, a surgery step, a crop):
 // on book-research worlds new things teach more than repeats (learning_by_doing.dm).
-/mob/living/human/proc/adaptStat(statname, multiplier = 1, variety_key = null)
+// Legacy gym awards scale the normal rounded gain, not the learning multiplier:
+// rounding the boosted multiplier would erase small nutrition bonuses.
+/mob/living/human/proc/adaptStat(statname, multiplier = 1, variety_key = null, fitness_bonus = 0)
 	statname = lowertext(statname)
 	ensure_late_stats()
 	if (!stats.Find(statname))
@@ -147,8 +149,11 @@
 	var/before_max = stats[statname][2]
 
 	if (list("dexterity").Find(statname))
-		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple))
+		var/gain = round(multiplier/100, increase_multiple)
+		if (gain > 0 && fitness_bonus > 0)
+			gain *= 1 + fitness_bonus
+		stats[statname][1] *= 1 + gain
+		stats[statname][2] *= 1 + gain
 
 	else if (list("rifle", "pistol", "bows", "machinegun" ).Find(statname))
 		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple))
@@ -175,8 +180,11 @@
 		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple))
 
 	else if (list("strength", "stamina").Find(statname))
-		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/150, increase_multiple))
+		var/gain = round(multiplier/150, increase_multiple)
+		if (gain > 0 && fitness_bonus > 0)
+			gain *= 1 + fitness_bonus
+		stats[statname][1] *= 1 + gain
+		stats[statname][2] *= 1 + gain
 
 	else if (list("throwing", "hunting", "swimming", "unarmed").Find(statname))
 		stats[statname][1] *= (1 + round(multiplier/200, increase_multiple))

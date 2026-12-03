@@ -88,6 +88,38 @@
 		diet_assert(narrow.diet_adequate_groups() == 1 && balanced.diet_adequate_groups() == 4, "balanced spread covers every group")
 		diet_assert(balanced.diet_capacity_bonus() > narrow.diet_capacity_bonus(), "balanced diet raises capacity over equal narrow intake")
 
+		// Swallowed food is not a training bonus until it actually digests.
+		var/mob/living/human/trainee = diet_subject(site, DIET_ADEQUATE)
+		trainee.stats["strength"] = list(60, 60)
+		trainee.ingested.add_reagent("protein", 5)
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.10), "undigested protein does not raise the fitness bonus")
+		diet_metabolize(trainee)
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.30) && trainee.stats["strength"][2] == 60, "digested protein improves training without passively raising strength")
+		diet_assert(findtext(trainee.diet_status_text(), "Fitness training: +30%"), "Check Diet reports the applied training bonus")
+		trainee.diet_reserves["vitamins"] = 0
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.20), "protein alone cannot earn the balanced diet bonus")
+		trainee.diet_reserves["protein"] = 0
+		diet_assert(trainee.diet_fitness_bonus() == 0, "missing nutrients leave the base training rate intact")
+
+		// A +10% diet must improve even the first legacy Strength award.
+		// The previous path rounded both the baseline and +10% to 0.7%.
+		var/mob/living/human/legacy_baseline = diet_subject(site, 0)
+		var/mob/living/human/legacy_adequate = diet_subject(site, DIET_ADEQUATE)
+		for (var/skill in list("strength", "dexterity"))
+			legacy_baseline.stats[skill] = list(60, 60)
+			legacy_adequate.stats[skill] = list(60, 60)
+			legacy_baseline.adapt_fitness_stat(skill)
+			legacy_adequate.adapt_fitness_stat(skill)
+			var/base_gain = legacy_baseline.stats[skill][2] - 60
+			var/boosted_gain = legacy_adequate.stats[skill][2] - 60
+			trainee.stats[skill] = list(60, 60)
+			trainee.adaptStat(skill, 1)
+			diet_assert(diet_close(base_gain, trainee.stats[skill][2] - 60), "legacy [skill] training keeps its ordinary baseline")
+			diet_assert(base_gain > 0 && diet_close(boosted_gain, base_gain * 1.10), "small diet bonus survives legacy [skill] gain rounding")
+		legacy_adequate.stats["strength"] = list(249.5, 249.5)
+		legacy_adequate.adapt_fitness_stat("strength")
+		diet_assert(legacy_adequate.stats["strength"][2] == 250, "legacy Strength gains retain the normal stat cap")
+
 		// The larger capacity is usable stamina: it refills above base and can be spent.
 		narrow.stats["stamina"][1] = 0
 		balanced.stats["stamina"][1] = 0
