@@ -128,6 +128,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 /// Returns TRUE when the vehicle may move: it has a working engine and enough unbroken wheels.
 /obj/structure/vehicleparts/axis/proc/do_vehicle_check()
+	if (ground_edge_asking)
+		return FALSE
 	if (check_engine())
 		if (wheels.len < 4)
 			moving = FALSE
@@ -190,7 +192,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/turf/TT = get_turf(get_step(T, dir))
 			if (reverse)
 				TT = get_turf(get_step(T,OPPOSITE_DIR(dir)))
-			if (!TT)
+			// A linked edge can receive this step. Only the lookahead is
+			// outside the map; the next movement check handles departure.
+			if (!TT && (reverse || !driver || !ground_crossing_kind() || !ground_edge_destination(T, dir)))
 				moving = FALSE
 				stopmovementloop()
 			for (var/obj/item/weapon/grenade/G in TT)
