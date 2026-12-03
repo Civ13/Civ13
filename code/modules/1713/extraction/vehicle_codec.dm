@@ -82,15 +82,23 @@
 			if (!(key in D.vars) || !plain(D.vars[key]) || islist(D.vars[key])) return null
 			result[key] = D.vars[key]
 		return result
-	proc/encode(obj/structure/vehicleparts/axis/A)
+	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null)
 		last_error = null
-		var/datum/extraction_vehicle_transfer/T = new
-		T.ignore_ground = ignore_ground
-		// Explicit legacy initial issuance. This is not a read-only census or an
-		// atomic issuance permit; refusal-side conservation remains a separate gate.
-		if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle is not a stopped, unoccupied bounded car: [T.last_error]")
+		var/obj/item/vehicleparts/wheel/modular/held_wheel
+		if (T)
+			if (!T.ground_crew || T.axis != A) return fail("Invalid ground crossing capture")
+			if (A.wheel?.loc == A.driver)
+				held_wheel = A.wheel
+				if (!(held_wheel.drivingchair in T.parts)) return fail("The steering wheel has no seat aboard")
+		else
+			T = new
+			T.ignore_ground = ignore_ground
+			// Explicit legacy initial issuance for parked vehicles.
+			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle is not a stopped, unoccupied bounded car: [T.last_error]")
 		objects = list(A)
 		objects |= T.parts - T.cargo
+		if (held_wheel)
+			objects |= held_wheel
 		for (var/obj/O in T.parts)
 			if (O in T.cargo) continue
 			for (var/obj/child in O.contents)
@@ -101,12 +109,16 @@
 		var/list/nodes = list()
 		for (var/obj/O in objects)
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
-			O.should_save = FALSE
+			if (!T.ground_crew)
+				O.should_save = FALSE
 			if (istype(O, /obj/structure/engine/internal))
 				var/obj/structure/engine/internal/engine = O
 				if (engine.connections.len) return fail("Engine has external power connections")
-			if (!O.extraction_vehicle_part_id) O.extraction_vehicle_part_id = new_extraction_item_id()
-			var/list/node = list("type" = "[O.type]", "id" = O.extraction_vehicle_part_id, "parent" = index[O.loc] ? index[O.loc] : 0)
+			var/id = O.extraction_vehicle_part_id || new_extraction_item_id()
+			if (!T.ground_crew)
+				O.extraction_vehicle_part_id = id
+			var/atom/parent = O == held_wheel ? held_wheel.drivingchair : O.loc
+			var/list/node = list("type" = "[O.type]", "id" = id, "parent" = index[parent] ? index[parent] : 0)
 			if (!node["parent"])
 				if (O.loc != get_turf(O)) return fail("Vehicle parent is outside the graph")
 				node["dx"] = O.x - T.origin.x
@@ -153,7 +165,7 @@
 				node["fuel"] = fuel
 				node["tank_capacity"] = O.reagents.maximum_volume
 			nodes += list(node)
-		var/list/record = list("schema" = 1, "id" = A.extraction_vehicle_part_id, "nodes" = nodes, "cargo" = T.cargo_record)
+		var/list/record = list("schema" = 1, "id" = nodes[1]["id"], "nodes" = nodes, "cargo" = T.cargo_record)
 		objects = null
 		index = null
 		return validate(record) ? record : fail(last_error ? last_error : "Encoded vehicle failed schema validation")
