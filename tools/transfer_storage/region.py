@@ -937,8 +937,9 @@ class RegionStore(TrainLeaseQueue):
     def account(self, ckey, op, region=None, body=False, faction=None):
         """One account question or request from DM.
 
-        claim: may this account play here? HOME, ELSEWHERE (with its home) or
-        PENDING while the coordinator decides. arrive: a character arrived here
+        claim: may this account play here? HOME, ELSEWHERE (with its home),
+        TRAVELLING during a handoff, or PENDING while the coordinator decides.
+        arrive: a character arrived here
         through a recorded trip. depart: it left for region. release: its only
         character here died (its home goes back to the start region). Requests wait
         for the coordinator's next pass. A claim with body (a living character of
@@ -971,13 +972,19 @@ class RegionStore(TrainLeaseQueue):
                 # source land's escrow, or received and not yet built by the
                 # world): starting a new one now would replace it. A living
                 # character already here (body) is played as usual.
-                if body is not True and self.travelling_here(ckey):
-                    return {'verdict': 'TRAVELLING', 'home': home, 'from': self.travelling_here(ckey)}
+                source = self.travelling_here(ckey) if body is not True else None
+                if source:
+                    return {'verdict': 'TRAVELLING', 'home': home, 'from': source}
+                if not queued and home is not None and home != self.region:
+                    return {'verdict': 'ELSEWHERE', 'home': home}
+                # The source may still be marked home when the departure notice
+                # has not arrived or the trip is being returned to this world.
+                if body is not True and any(ckey in character_owners(manifest) for (manifest,) in
+                                            self.db.execute('SELECT manifest FROM active WHERE direction = ?', (OUT,))):
+                    return {'verdict': 'TRAVELLING', 'home': home, 'source_escrow': True}
                 if not queued and home == self.region:
                     grant = self.db.execute('SELECT faction FROM colony_grant WHERE ckey = ?', (ckey,)).fetchone()
                     return {'verdict': 'HOME', 'home': home, 'colony_grant': grant[0] if grant else None}
-                if not queued and home is not None:
-                    return {'verdict': 'ELSEWHERE', 'home': home}
                 start = self.start_region()
                 if body is True and home is None:
                     op = 'custody'

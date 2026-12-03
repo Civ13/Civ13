@@ -1,4 +1,5 @@
 """Home worlds: one region per account, decided by the coordinator over HTTP."""
+import json
 import os
 import sys
 import tempfile
@@ -82,7 +83,6 @@ class HomeTests(unittest.TestCase):
         self.assertEqual({'val': 'beta'}, self.coordinator.homes())
 
     def test_no_new_character_while_one_is_travelling_here(self):
-        import json
         self.ask('alpha', 'val')
         self.coordinator.homes_once()
         body = json.dumps({'v': 1, 'kind': 'character', 'owner': 'val', 'name': 'Pepijn'})
@@ -94,6 +94,7 @@ class HomeTests(unittest.TestCase):
         self.coordinator.homes_once()
         # Home moved at departure, but beta's lobby must not offer a new character.
         self.assertEqual({'val': 'beta'}, self.coordinator.homes())
+        self.assertEqual('ELSEWHERE', self.ask('alpha', 'val'), 'the source points to the new home once it is known')
         answer = call(self.urls['beta'], TOKENS['beta'], '/account', {'ckey': 'val', 'op': 'claim'})['result']
         self.assertEqual(('TRAVELLING', 'alpha'), (answer['verdict'], answer['from']))
         self.assertEqual('HOME', self.ask('beta', 'val', body_here=True), 'a living character already there is still played')
@@ -106,6 +107,47 @@ class HomeTests(unittest.TestCase):
         self.ask('beta', 'val', 'arrive')
         self.coordinator.homes_once()
         self.assertEqual('HOME', self.ask('beta', 'val'))
+
+    def test_reconnect_waits_for_the_source_to_return_a_character(self):
+        self.ask('alpha', 'val')
+        self.ask('alpha', 'other')
+        self.coordinator.homes_once()
+        self.stores['alpha'].enroll('beta', 'out')
+        self.stores['beta'].enroll('alpha', 'in')
+        body = json.dumps({'v': 1, 'kind': 'character', 'owner': 'val', 'name': 'Pepijn'})
+        source = self.urls['alpha'], TOKENS['alpha']
+        escrow = call(*source, '/escrow', {'peer': 'beta', 'payloads': [body], 'fast': True})['result']
+        # The player was disconnected after escrow and the source has not told
+        # the coordinator about the departure. The source is still their home.
+        claim = call(*source, '/account', {'ckey': 'val', 'op': 'claim'})['result']
+        self.assertEqual(('TRAVELLING', 'alpha', True), (claim['verdict'], claim['home'], claim.get('source_escrow')))
+        self.assertEqual('HOME', self.ask('alpha', 'other'))
+
+        self.assertTrue(call(*source, '/abort', {'transfer_id': escrow['transfer_id']})['ok'])
+        self.assertEqual('TRAVELLING', self.ask('alpha', 'val'), 'wait for the peer to acknowledge the cancel')
+        for _ in range(3):
+            self.coordinator.relay_once()
+        self.assertEqual('TRAVELLING', self.ask('alpha', 'val'), 'wait for the source to rebuild the body')
+        returned = call(*source, '/return', {'transfer_id': escrow['transfer_id'], 'fast': True})['result']
+        self.assertEqual([body], returned['payloads'])
+        self.ask('alpha', 'val', 'arrive')
+        self.coordinator.homes_once()
+        self.assertEqual('HOME', self.ask('alpha', 'val', body_here=True))
+
+    def test_loading_a_checkpoint_clears_the_unconfirmed_departure_hold(self):
+        self.ask('alpha', 'val')
+        self.coordinator.homes_once()
+        self.stores['alpha'].enroll('beta', 'out')
+        body = json.dumps({'v': 1, 'kind': 'character', 'owner': 'val'})
+        source = self.urls['alpha'], TOKENS['alpha']
+        self.assertTrue(call(*source, '/escrow', {'peer': 'beta', 'payloads': [body]})['ok'])
+        self.assertEqual('TRAVELLING', self.ask('alpha', 'val'))
+        self.assertEqual('HOME', self.ask('alpha', 'val', body_here=True), 'a surviving local body can be reclaimed')
+
+        # The loaded world predates the departure and still owns the body.
+        result = call(*source, '/load', {'generation': 'checkpoint', 'effects': [], 'ledger_seq': 0})['result']
+        self.assertEqual([], result['replay'])
+        self.assertEqual('HOME', self.ask('alpha', 'val'))
 
     def test_a_refused_trip_comes_home(self):
         self.ask('alpha', 'val')
