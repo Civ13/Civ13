@@ -1955,6 +1955,8 @@
 		to_chat(user, SPAN_WARNING("You no longer have permission to build for that company."))
 		secondary_refund(H)
 		return
+	var/kiln_stone_type = recipe.result_type == /obj/structure/furnace/kiln/stone && istype(src, /obj/item/stack/material/stone) ? type : null
+	var/kiln_stone_before = kiln_stone_type ? amount : 0
 	if (joinery && !joinery.valid())
 		to_chat(user, SPAN_WARNING("Keep the joinery materials and tools in place until construction completes."))
 		if (ship_craft)
@@ -2020,6 +2022,11 @@
 		if (wall_materials)
 			var/obj/covers/W = O
 			W.wall_build_materials = wall_materials
+
+		if (kiln_stone_type)
+			var/obj/structure/furnace/kiln/stone/K = O
+			K.stone_build_type = kiln_stone_type
+			K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)
 
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)
