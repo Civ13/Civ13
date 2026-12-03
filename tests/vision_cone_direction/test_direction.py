@@ -89,6 +89,51 @@ class DirectionTests(unittest.TestCase):
         self.assertGreater(distance_mutant_differences, 0, 'the wrong-distance control must be detected')
         self.assertGreater(mutant_differences, 0, 'the wrong-facing control must be detected')
 
+class ConePostureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        hud_source = (ROOT / 'code/_onclick/hud/base_screen_objects.dm').read_text(encoding='utf-8')
+        cls.process = staticmethod(ADAPTER.project(
+            hud_source, '/obj/screen/fov/process', 'parentmob, alpha, config, ishuman, update_icon', {}))
+
+    def test_stationary_posture_changes_refresh_the_cone_once(self):
+        for posture in ('resting', 'lying', 'prone'):
+            with self.subTest(posture=posture):
+                hud = SimpleNamespace(alpha=255)
+                human = SimpleNamespace(client=object(), resting=False, lying=False, prone=False)
+                calls = []
+
+                def refresh():
+                    calls.append('refresh')
+                    hud.alpha = 0 if getattr(human, posture) else 255
+
+                human.update_vision_cone = refresh
+                config = SimpleNamespace(disable_fov=False)
+
+                def tick():
+                    self.process(human, hud.alpha, config, lambda mob: mob is human, lambda: None)
+
+                tick()
+                self.assertEqual(calls, [])
+                setattr(human, posture, True)
+                tick()
+                tick()
+                self.assertEqual(hud.alpha, 0)
+                self.assertEqual(calls, ['refresh'])
+                setattr(human, posture, False)
+                tick()
+                tick()
+                self.assertEqual(hud.alpha, 255)
+                self.assertEqual(calls, ['refresh', 'refresh'])
+
+    def test_inactive_viewers_do_not_refresh(self):
+        for disabled, is_human, connected in ((True, True, True), (False, False, True), (False, True, False)):
+            with self.subTest(disabled=disabled, is_human=is_human, connected=connected):
+                human = SimpleNamespace(client=object() if connected else None, resting=True, lying=False,
+                                        prone=False, update_vision_cone=lambda: self.fail('unexpected refresh'))
+                self.process(human, 255, SimpleNamespace(disable_fov=disabled), lambda _: is_human, lambda: None)
+
+
 class ConeImageTests(unittest.TestCase):
     def test_old_cone_images_leave_client_images_at_once(self):
         text = (ROOT / 'code/game/mob/vision_cone.dm').read_text(encoding='utf-8')
