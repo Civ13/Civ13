@@ -95,16 +95,34 @@ class FarmersAlmanacTests(unittest.TestCase):
             self.assertGreater(swing, 0, climate)
 
     def test_climate_map_list_matches_crop_growth(self):
-        growth = FARMING[FARMING.index('var/currcl = a.climate'):]
-        growth_maps = re.search(r'list\((MAP_[^)]*)\)\.Find\(map\.ID\)', growth).group(1)
-        almanac_maps = re.search(r'map\.ID in list\((MAP_[^)]*)\)', ALMANAC).group(1)
-        self.assertEqual(sorted(growth_maps.replace(' ', '').split(',')),
-                         sorted(almanac_maps.replace(' ', '').split(',')))
-        # Asia has several climates on one land, so its crops follow them too.
-        self.assertIn('MAP_NOMADS_ASIA', almanac_maps.replace(' ', '').split(','))
-        # The tropical season exemption is the same set crop growth uses.
-        self.assertIn('if (list("jungle", "desert", "savanna").Find(currcl))', growth)
-        self.assertIn('(climate in list("jungle", "desert", "savanna"))', ALMANAC)
+        growth = body(FARMING, '/obj/structure/farming/plant/proc/growth()')
+        maps = body(FARMING, '/proc/field_crops_check_climate(map_id)')
+        waive = body(FARMING, '/proc/field_crop_climate_waives_season(climate)')
+        self.assertIn('MAP_NOMADS_ASIA', maps)
+        self.assertIn('climate in list("jungle", "desert", "savanna")', waive)
+        self.assertIn('field_crops_check_climate(map.ID)', growth)
+        self.assertIn('field_crop_climate_waives_season(currcl)', growth)
+        self.assertIn('field_crops_check_climate(map.ID)', ALMANAC)
+        self.assertIn('field_crop_climate_waives_season(climate)', ALMANAC)
+
+    def test_crop_catalogue_uses_inert_plant_samples_instead_of_seed_distribution(self):
+        catalogue = body(ALMANAC, '/proc/farmers_almanac_seeds()')
+        self.assertIn('initial(seed_type:plant)', catalogue)
+        self.assertIn('new plant_path(null)', catalogue)
+        self.assertIn('sample.biomes?.Copy()', catalogue)
+        self.assertIn('sample.seasons?.Copy()', catalogue)
+        self.assertIn('qdel(sample)', catalogue)
+        constructor = FARMING[FARMING.index('//stages: 1-6 growth'):]
+        self.assertLess(constructor.index('if (!loc)'), constructor.index('growth()'))
+        self.assertNotIn('new seed_type', catalogue)
+
+    def test_in_hand_opens_a_bound_snapshot_with_classic_fallback(self):
+        entry = body(ALMANAC, '/obj/item/weapon/farmers_almanac/attack_self(mob/user)')
+        self.assertLess(entry.index('if (!A)'), entry.index('open_reader_ui(user, src'))
+        self.assertIn('ui.legacy_snapshot = almanac_text(A, local_temp, T)', entry)
+        self.assertIn('user.client.modern_ui_failed', entry)
+        self.assertIn('almanac_data(A, local_temp, T)', entry)
+        self.assertIn('fixed_classic_page = TRUE', ALMANAC)
 
     def test_crafting_is_gated_by_farming_skill_and_registered(self):
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')

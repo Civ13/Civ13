@@ -394,6 +394,16 @@ button.rs-row-main { cursor: pointer; }
 .kit-table .kit-right { text-align: right; }
 .kit-table p, .kit-table em { margin: 2px 0; font-weight: normal; }
 .kit-table img { display: block; image-rendering: pixelated; }
+.farmers-almanac .kit-table { table-layout: fixed; }
+.farmers-almanac .kit-table th, .farmers-almanac .kit-table td { overflow-wrap: anywhere; }
+.farmers-almanac .kit-table[aria-label='Crops'] thead th:first-child { width: 22%; }
+.farmers-almanac .kit-table[aria-label='Crops'] thead th:nth-child(2) { width: 16%; }
+.farmers-almanac .kit-table[aria-label='Crops'] thead th:nth-child(3) { width: 22%; }
+.farmers-almanac .kit-table .kit-pill { white-space: normal; }
+@media (max-width: 440px) {
+  .farmers-almanac .kit-table th, .farmers-almanac .kit-table td { padding-inline: 4px; }
+  .farmers-almanac .kit-table thead th { font-size: 10px; letter-spacing: 0; }
+}
 .kit-pill { display: inline-block; padding: 1px 9px; font-size: 12px; font-weight: normal; white-space: nowrap; vertical-align: middle; color: var(--civ-text); background: var(--civ-chip); border: 1px solid var(--civ-line); border-radius: 10px; }
 .kit-pill-good { color: var(--civ-good); background: var(--civ-good-bg); border-color: var(--civ-good-line); }
 .kit-pill-warn { color: var(--civ-warn); background: #4a3319; border-color: var(--civ-warn-line); }
