@@ -147,6 +147,12 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	var/image/bare_pool = sun_tree_pool_image("bare", 1.5, 16, 0, list(180, 68))
 	sun_shadows_probe_assert(high_pool.alpha > morning_pool.alpha && bare_pool.alpha < high_pool.alpha, "pool_follows_sun")
 	sun_shadows_probe_assert(("pool" in icon_states('icons/effects/sun_shadow.dmi')), "pool_sprite_present")
+	// Ground shadows can extend off a visible tree's tile. Their colour must
+	// not reveal a silhouette on the pure-black LOS mask.
+	for (var/state in list("canopy", "pine", "bare", "pool"))
+		var/icon/shade = icon('icons/effects/sun_shadow.dmi', state)
+		var/pixel = shade.GetPixel(state == "pool" ? 43 : 33, state == "pool" ? 32 : 1)
+		sun_shadows_probe_assert(pixel && lowertext(copytext(pixel, 1, 8)) == "#000000", "shade_leaves_black_los_black_[state]")
 	sun_shadows_probe_phase("Evening")
 	sun_shadows_probe_assert(sun_shadows_probe_shadows(T1) == 1 && T1.sun_shadow_overlay != morning, "evening_swaps")
 	// A tree placed mid-day takes the current shadow at once.
