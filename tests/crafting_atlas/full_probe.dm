@@ -13,6 +13,12 @@
 	check_atlas(findtext(assembly_page, "flint-loaded mechanism") && findtext(assembly_page, "pistol stock with barrel"), "stateful prerequisites render")
 	var/twine_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/crude_twine")
 	check_atlas(findtext(twine_guidance, "Twist crude twine") && findtext(twine_guidance, "grass_cuttings"), "full catalog acquisition processing chain")
+	var/list/bench = crafting_atlas_reference.resources["/obj/structure/research_bench"]
+	var/list/bench_reference = crafting_atlas_reference.description_reference("/obj/structure/research_bench", bench["desc"])
+	check_atlas(bench_reference?["id"] == "/material/wood/soft" && bench_reference?["label"] == "finished planks", "research bench links to the canonical finished-plank page")
+	check_atlas(!crafting_atlas_reference.description_reference("/obj/structure/research_bench", "finished planks or finished planks"), "ambiguous bench prose falls back to plain text")
+	var/flint_guidance = crafting_atlas_reference.render_html(viewer, resource_id = "/obj/item/weapon/flint/sharpened", legacy = TRUE)
+	check_atlas(findtext(flint_guidance, "Choose Sharp flake") && findtext(flint_guidance, "Stone Arms") && findtext(flint_guidance, "atlas_resource="), "legacy guidance includes both sharpening routes and the ingredient link")
 	var/iron_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/ore/iron")
 	check_atlas(findtext(iron_guidance, "Powered soil sifter") && findtext(iron_guidance, "150"), "full catalog source restriction rendering")
 	check_atlas(constructed_items == 0, "full catalog no item constructors")

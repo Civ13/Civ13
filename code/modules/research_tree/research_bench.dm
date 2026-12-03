@@ -21,7 +21,7 @@ var/global/list/research_benches = list()
 
 /obj/structure/research_bench
 	name = "research bench"
-	desc = "A workbench for studying and developing new inventions. Assign it a subject and it will slowly make progress."
+	desc = "Build this workbench from finished planks. Assign it a subject to make steady research progress."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "researchdesk"
 	density = TRUE

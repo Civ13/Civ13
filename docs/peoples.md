@@ -21,8 +21,9 @@ the daughter languages:
 `origin_by_id()` builds a runtime `/datum/origin` from a record, so the mother
 tongue, notes, travel and admin tools treat roots and formed peoples alike. A
 formed people keeps its root's name style and dress (`origin_root()`). `year`
-is the world calendar year (`world_calendar_year()`: four seasons, 4 real
-hours by default, the same on every land). Each `/datum/origin` also carries
+is the UTC lineage year (`world_calendar_year()`: 4 real hours on the inherited
+calendar). An explicit host season duration keeps its four-season lineage year.
+Each `/datum/origin` also carries
 `world_name` and `body_plan` (Earth, human) for peoples of other worlds later.
 
 ## Gaia's own peoples

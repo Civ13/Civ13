@@ -28,6 +28,7 @@ var/global/datum/atlas_fixture_activity/player_activity = new
 	var/datum/crafting_atlas_reference/cold_reference = new
 	check_atlas(cold_reference.resource_exists("fixture"), "cold resource navigation loads catalog")
 	check_atlas(!cold_reference.resource_exists("absent"), "unknown resource rejected")
+	check_atlas(!cold_reference.description_reference("/obj/structure/research_bench", "Build it from finished planks."), "bench description falls back when the target is missing")
 	cold_reference.resources = null
 	check_atlas(!cold_reference.resource_exists("fixture"), "invalid catalog resource lookup fails closed")
 	var/mob/viewer = new

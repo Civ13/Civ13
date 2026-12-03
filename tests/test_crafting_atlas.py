@@ -38,7 +38,8 @@ class AtlasTests(unittest.TestCase):
             self.assertEqual({x['id'] for x in bench['inputs']},{'/obj/item/weapon/material/part/pickaxe','/obj/item/weapon/material/handle'})
             self.assertEqual(bench['outputs'][0]['id'],'/obj/item/weapon/material/pickaxe')
             armor={r['name']:r for r in before['recipes'] if r['kind']=='Armor assembly'}
-            self.assertEqual(set(armor),{'Armor carrier','Aramid panels','Standard aramid vest'})
+            self.assertEqual(set(armor),{'Armor carrier','Aramid panels','Standard aramid vest',
+                                         'Dayfield body armor','Heavy Dayfield body armor','Resin body shield'})
             self.assertEqual([(x['id'],x['quantity']) for x in armor['Armor carrier']['inputs']],
                              [('/material/cloth','4'),('/material/leather','2')])
             self.assertEqual(armor['Aramid panels']['inputs'],[dict(id='/material/kevlar',name='kevlar',quantity='14')])
@@ -66,7 +67,16 @@ class AtlasTests(unittest.TestCase):
                 self.assertTrue(all(route.get('name') and route.get('file') and route.get('audit_commit') for route in routes))
             self.assertFalse(any(key.startswith('material:') for key in before['acquisition']))
             cut=next(route for route in before['acquisition']['/obj/item/stack/grass_cuttings'] if route['name']=='Cut grass fibres')
-            self.assertIn('flint',cut['tools'])
+            sharp_flint='/obj/item/weapon/flint/sharpened'
+            self.assertIn('sharpened flint',cut['tools'])
+            self.assertEqual(cut['step_reference']['id'],sharp_flint)
+            self.assertEqual({r['name'] for r in before['acquisition'][sharp_flint]},
+                             {'Knap a sharp flake','Chip flint against a rock'})
+            for routes in before['acquisition'].values():
+                for route in routes:
+                    if ref := route.get('step_reference'):
+                        self.assertIn(ref['id'],before['resources'])
+                        self.assertTrue(any(step.lower().count(ref['label'].lower()) == 1 for step in route['steps']),route['name'])
             twine=next(route for route in before['acquisition']['/obj/item/stack/crude_twine'] if route['name']=='Twist crude twine')
             self.assertIn('/obj/item/stack/grass_cuttings',twine['inputs'])
             self.assertTrue(twine['steps'])
