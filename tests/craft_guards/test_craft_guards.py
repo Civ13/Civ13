@@ -70,6 +70,13 @@ class CraftGuardTest(unittest.TestCase):
         menu = (ROOT / 'code/game/objects/items/stacks/stack_makeable.dm').read_text()
         self.assertIn('craft_guard_refusal(H, R, CRAFT_GUARD_MENU)', menu)
 
+    def test_timed_craft_refunds_secondary_stock_when_primary_stock_runs_short(self):
+        stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text()
+        completion = stack.split('if (!do_after(user, buildtime, ship_craft = ship_craft)', 1)[1]
+        before_commit = completion.split('\n\t\tif (!ship_craft)\n\t\t\tsecondary_forget(H)', 1)[0]
+        self.assertRegex(before_commit, r'(?m)^\t\tif \(!can_use\(required\)\)\n'
+                                      r'\t\t\tto_chat\([^\n]+\n\t\t\tsecondary_refund\(H\)\n\t\t\treturn$')
+
     def test_deep_water_accepts_real_decks_and_preserves_map_exceptions(self):
         text = (ROOT / 'code/game/objects/items/stacks/craft_guards.dm').read_text()
         start = text.index('/datum/craft_guard/deep_water/refusal(')

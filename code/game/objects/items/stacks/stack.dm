@@ -1784,6 +1784,10 @@
 		if (press_construction && !press_construction.valid())
 			secondary_refund(H)
 			return
+		if (!can_use(required))
+			to_chat(user, SPAN_WARNING("There is no longer enough [src] to build [recipe.title]."))
+			secondary_refund(H)
+			return
 		if (!ship_craft)
 			secondary_forget(H)
 		if (H && !joinery && !carving && !cloth_payment)

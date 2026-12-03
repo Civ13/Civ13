@@ -354,8 +354,8 @@ def verify_stack_contract(source):
     once(produce, 'var/required = quantity*recipe.req_amount')
     if required_flow(produce) != CONTRACTS['required_flow']:
         raise AssertionError('required value/reference ownership changed')
-    admission = section(produce, '\tif (!can_use(required))\n',
-                        '\n\tif (!ship_craft && recipe.one_per_turf')
+    admission = section(produce, '\n\tif (!can_use(required))\n',
+                        '\n\tif (!ship_craft && recipe.one_per_turf').lstrip('\n')
     if admission != CONTRACTS['stack_admission']:
         raise AssertionError('insufficient-material admission/refusal changed')
     once(produce, CONTRACTS['stack_debit_entry'])
@@ -364,7 +364,7 @@ def verify_stack_contract(source):
     debit = 'if (use(required, (joinery || carving) ? null : H))'
     if len(re.findall(r'(?<![.A-Za-z0-9_])(?:src\.)?use\(', '\n'.join(line.split('//', 1)[0] for line in produce.splitlines()))) != 1:
         raise AssertionError('primary debit count changed')
-    ordered(produce, 'if (!can_use(required))', CONTRACTS['stack_wait'],
+    ordered(produce, '\n\tif (!can_use(required))', CONTRACTS['stack_wait'],
             debit, 'O = new recipe.result_type(build_loc, recipe.use_material)',
             'O = new recipe.result_type(build_loc)', CONTRACTS['stack_refund'])
     topic = section(source, '/obj/item/stack/Topic', '// The normal menu')
@@ -614,7 +614,7 @@ class CraftingMovementContracts(unittest.TestCase):
     def test_crafting_cost_envelope_rejects_required_reset_and_missing_refusal_return(self):
         source = read(STACK)
         debit = '\tif (use(required, (joinery || carving) ? null : H))'
-        admission = section(source, '\tif (!can_use(required))\n',
+        admission = section(source, '\n\tif (!can_use(required))\n',
                             '\n\tif (!ship_craft && recipe.one_per_turf')
         self.assertEqual(admission.count('\n\t\treturn'), 1)
         mutants = (
