@@ -483,6 +483,18 @@ class DependencyAudit(unittest.TestCase):
         for forbidden in ('Popen','LoadLibrary','WinDLL','startfile','system'):self.assertNotIn(forbidden,calls)
 
 class ClientPrerequisiteContracts(unittest.TestCase):
+    def test_installer_inventory_requires_matching_client_members(self):
+        manifest = {'version': '516.1689', 'installer_bytes': 100, 'installer_sha256': 'a'*64,
+                    'files': {'dreamseeker.exe': {'bytes': 12, 'sha256': 'b'*64}}}
+        contract = deepcopy(manifest)
+        C.validate_inventory(manifest, contract)
+        manifest['files']['dreamseeker.exe']['sha256'] = 'c'*64
+        with self.assertRaisesRegex(ValueError, 'client member'):
+            C.validate_inventory(manifest, contract)
+        manifest['version'] = '516.1688'
+        with self.assertRaisesRegex(ValueError, 'installer identity'):
+            C.validate_inventory(manifest, contract)
+
     def test_only_fixed_candidate_urls_can_be_selected(self):
         url, redirects = C.archive_source('community')
         self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1689_byond.zip')
