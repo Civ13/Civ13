@@ -35,6 +35,7 @@ import water  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import routines  # noqa: E402
+import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory  # noqa: E402
 from voice import Voice  # noqa: E402
@@ -123,6 +124,7 @@ VOICE_TIMEOUT = 60.0  # seconds to wait for the voice thread's one line
 TIP_WORDS = ("drink", "water", "wood", "plank", "log", "flint", "knife", "stick", "craft", "food", "cook", "meat", "skill", "rope", "bandage")
 
 SYSTEM = """You control one character in Civ13, a multiplayer survival and civilization game. Play it like a real player.
+An unreported skill, recipe requirement or task condition is unknown. Use current observations to check it.
 Reply with one JSON object and nothing else:
 {"plan": [1 to 3 steps, usually 1], "note": "your short plan to remember, under 100 chars", "why": "a few words",
  "remember": "optional: a lasting fact to keep for days, like a promise you made or where you hid something",
@@ -349,6 +351,8 @@ def summarize(observation, note="", ignored=(), muted=()):
         "Wearing: " + (", ".join(map(str, self_state.get("worn") or [])) or "nothing"),
         "Carrying: " + (", ".join(map(str, self_state.get("carried") or [])) or "nothing else"),
     ]
+    if profile := prerequisites.describe(self_state):
+        lines.append(profile)
     injuries = [w for w in self_state.get("wounds") or [] if isinstance(w, dict)]
     if injuries:
         lines.append("Injuries: " + ", ".join(f"{w.get('name')} {w.get('damage')} damage" + (" BLEEDING" if w.get("bleeding") and not w.get("bandaged") else "") + (" (bandaged)" if w.get("bandaged") else "") + (" broken" if w.get("broken") else "") for w in injuries[:8]))
@@ -462,6 +466,11 @@ def screen_lines(observation):
         actions = [str(action) for action in screen.get("actions") or []][:16]
         if actions:
             lines.append("  actions: " + ", ".join(actions))
+        basic = prerequisites.fields(screen, "basic_toolmaking")
+        if basic.get("chapter") == "study":
+            lines.append("  Basic Toolmaking chapter available" + (" in reading light" if prerequisites.flag(basic.get("lit")) else ""))
+        elif prerequisites.number(basic.get("percent")):
+            lines.append(f"  Basic Toolmaking chapter {basic['percent']:g}% written")
     return lines
 
 
@@ -1625,6 +1634,8 @@ def adjacent(row):
 def expand_skill(step, self_state, rows=None):
     """Turn a skill into steps that walk there and set the hand and intent first. Returns (steps, error)."""
     need, intent, clicks = SKILLS[step["skill"]]
+    if step["skill"] == "sharpen_flint" and prerequisites.gate(self_state, "sharpen_flint") is False:
+        return [], "sharpening flint on a rock requires Stone Arms here"
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     row = (rows or {}).get(step["target"])
@@ -1810,6 +1821,8 @@ def _expand_twist(active, other, self_state):
 
 def expand_plan(plan, self_state, rows=None):
     """Steps for a parsed plan, expanding skills. "go" steps run in the autopilot, the rest queue. Returns (steps, error)."""
+    if problem := prerequisites.plan_problem(plan, self_state):
+        return [], problem
     steps = []
     for step in plan:
         if "skill" in step:
@@ -1857,7 +1870,7 @@ def _axe_on_rock(step, earlier, self_state, rows):
     return "rock" in str(row.get("type", "")).lower() or "rock" in str(row.get("name", "")).lower()
 
 
-def wait_for_queue(client, character, queue_since, limit=30.0):
+def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5):
     """Poll until the queue drains and timed work ends (or limit seconds pass); return its new results."""
     deadline = time.monotonic() + limit
     while True:
@@ -1872,7 +1885,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0):
             return queue.get("results", [])
         if time.monotonic() > deadline:
             raise ContractError("queued action timed out; outcome is uncertain")
-        time.sleep(0.5)
+        time.sleep(poll)
 
 
 def _turf_offset(ref, self_state):
@@ -2090,7 +2103,11 @@ def execute(client, character, steps, queue_since):
             parts.append(f"refused ({queued.get('error')} {queued.get('detail', '')})")
             failed = True
             return queue_since
-        results = wait_for_queue(client, character, queue_since)
+        if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
+            # The ordinary first chapter takes about a minute before reading modifiers.
+            results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        else:
+            results = wait_for_queue(client, character, queue_since)
         if results:
             queue_since = max(r.get("id", 0) for r in results)
         parts.extend(f"{r.get('do')} {'ok' if r.get('ok') else 'failed'} ({r.get('detail')})" for r in results)

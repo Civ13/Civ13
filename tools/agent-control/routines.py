@@ -15,6 +15,7 @@ import json
 
 import blueprints
 import needs
+import prerequisites
 import scripts
 
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
@@ -28,8 +29,8 @@ WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
 READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
-MILESTONES = ("flint", "campfire")
-SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth")
+MILESTONES = ("flint", "campfire", "basic_toolmaking")
+SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
@@ -244,11 +245,17 @@ def plan_seek_shade(sit):
 
 def milestone_step(sit, goal):
     """Return the observed checkpoint and the next ordinary player step."""
+    if goal == "basic_toolmaking":
+        research = prerequisites.fields(sit.me, "research")
+        if prerequisites.flag(research.get("basic_tools_known")):
+            return 100, scripts.DONE
+        progress = research.get("basic_tools_studied")
+        return progress if prerequisites.number(progress) else 0, prerequisites.basic_toolmaking(sit)
     sharpened = sit.carrying(lambda name: "sharpened flint" in name)
     raw = sit.carrying(lambda name: name in ("flint", "flint stone"))
     if goal == "flint":
         # Searching for raw flint is available before the Stone Arms research gate.
-        return (1, scripts.DONE) if raw or sharpened else (0, scripts.flint(sit))
+        return (1, scripts.DONE) if raw or sharpened else (0, scripts.raw_flint(sit))
     if any(str(row.get("type", "")).startswith("/obj/structure/oven/fireplace")
            for row in sit.observation.get("nearby") or []):
         return 17, scripts.DONE
@@ -397,6 +404,7 @@ class Routines:
         self.last_review = 0
         self.cooldown = {}
         self.progress_streak = 0
+        self.can_study_basic_tools = False
         self.state = {}
         self.need_attempt = None
         self.interrupts = self.stalls = self.completed = 0
@@ -597,6 +605,7 @@ class Routines:
         self.turn += 1
         self.state = sit.box.setdefault("progression", {})
         self.state["turn"] = self.state.get("turn", 0) + 1
+        self.can_study_basic_tools = bool(prerequisites.basic_toolmaking(sit))
         if self.need_attempt:
             name, need, (before_level, before_prep), failed = self.need_attempt
             level, prep = need_evidence(sit, name, need)
@@ -628,7 +637,8 @@ class Routines:
 
     def milestone_options(self):
         retry = self.state.get("retry", {})
-        return [goal for goal in MILESTONES if goal not in self.state.get("done", []) and retry.get(goal, 0) <= self.state["turn"]]
+        return [goal for goal in MILESTONES if goal not in self.state.get("done", []) and retry.get(goal, 0) <= self.state["turn"]
+                and (goal != "basic_toolmaking" or self.can_study_basic_tools)]
 
     def set_milestone(self, answer):
         try:

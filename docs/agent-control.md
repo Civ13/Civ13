@@ -929,6 +929,36 @@ fresh-observation checks. `--num-ctx` overrides `num_ctx` from the selected
 config, with an 8192 fallback. The replay supplies 2048 to verify forwarding
 and exercises the generated messages with a deterministic stub.
 
+### Skills, diet and research prerequisites
+
+On a server that supplies the current self snapshot, Ada sees a small set of
+the effective player stat multipliers, scholarship levels on book-research
+maps, diet and calorie reserve bands, effective stamina capacity, and the diet
+bonus to training. These values come from the same getters as the player's stat and
+diet panels. A new prompt uses at most 520 characters for the extra self
+profile. Unknown keys and unrelated item or player details are left out.
+
+The planner uses confirmed results from the game's recipe checks to avoid
+sharpening flint on a rock before Stone Arms, attempting a digging stick before
+Basic Toolmaking, or building a log wall below its applicable Crafting minimum.
+It can collect reachable loose timber before attempting to make woodcutting
+tools. Early recipes such as a useful campfire can build Crafting experience
+through the existing craft completion rules. Missing fields remain unknown and
+the game still validates actions.
+The scheduling energy bar uses the current effective stamina capacity when
+available. Critical hunger, thirst and exhaustion are checked before a new
+research step.
+
+When a player-rule body has a nearby, interactive bench screen open and it
+shows a readable Basic Toolmaking chapter, balanced play can choose the normal
+Study action. The scheduler credits the milestone when the character's learned
+knowledge changes. Completing the chapter on the bench only makes it readable.
+An already-running study uses the game's normal timed action. Mid-study
+survival cancellation and automated faction creation, bench construction and
+blank-book setup are separate steps. Existing agent bodies that are exempt
+from personal knowledge still follow their faction and era recipe rules, so the
+personal study milestone is offered only to a body that can actually learn it.
+
 #### Next acceptance pass
 
 Use the [natural bootstrap fixture](../tests/natural_bootstrap/README.md) as
@@ -1010,6 +1040,73 @@ trials. A Codex tuning trial may use only the same observation, selected memory,
 history and output limits verified for Ada's configuration. Report its results
 separately from configured Qwen and keep the effective production context size
 marked unknown until verified.
+
+#### Gateway startup and identity foundation
+
+The current server-side `autospawn` loop has two distinct paths. It starts
+once on startup or round start and first adopts its existing restored or
+arrived agent-owned body. If the local search finds none, it can call the
+direct character-spawn action on that land. A local absence does not establish
+that the account has no character on another region or in transfer escrow.
+That is a source-level explanation for the fresh-Gaia report. The
+natural-bootstrap fixture explicitly configures a synthetic direct spawn as
+test setup. A persistent restore is a different case because it starts with an
+existing character. [Autospawn](../code/modules/agent_control/agent_autospawn.dm),
+[travel adoption](../code/modules/agent_control/agent_travel.dm).
+
+Treat normal onboarding as a prerequisite for persistent settlement play.
+Use the existing signed-in Gateway roster to resolve the slot, route to the
+proper land through the directory, then use the normal setup and appearance
+flow there. The Gateway roster itself forwards a choice and leaves creation,
+embodiment and switching to the destination. Preserve BYOND account eligibility,
+Discord verification and slot access. Ada may use her own authorized memories
+to rank visible customization options for an eligible profile. Memory cannot
+grant eligibility or act as a source of hidden appearance options. During an
+unknown directory answer, pending transfer or unavailable destination, wait for
+the normal reconnect or continue path. A refusal must leave the character in
+the original place. Never provision a fresh Gaia body as a substitute for
+an unresolved identity. [Gateway roster fixture](../tests/region_gateway/README.md),
+[slot rules](../tests/character_slots/README.md).
+
+In isolated acceptance, start from a truly fresh eligible profile, select or
+create and customize through the ordinary interface, and spawn on Gaia. Then
+restart, continue the same slot, cross to another region and return with the
+same appearance and belongings. Repeat with a refused crossing and a timeout
+during escrow, verifying one authoritative body and unchanged ownership. The
+existing headless Gateway probe covers routing outcomes and the slots fixture
+covers decoding. The full appearance flow and reconnect through the actual
+client require separate evidence.
+
+#### Hosted Civ13 and player-authorized control
+
+Keep Ada's decision and action driver independent of individual Civ13 hosts.
+Add a host adapter that discovers the opted-in Civ13 server's protocol and
+supported actions, loads its authorized configuration, and rejects unsupported
+or stale capabilities. Keep host names, account names and model endpoints
+outside policy and decision code. Reuse the guarded queue and player action
+surfaces. Support independent server policies for travel, verification and
+available actions.
+
+The existing handover toggle permits server agents to drive a handed-over
+body. A player-facing offline-control feature needs an explicit grant to one
+controller for one character, issued by that opted-in host with an expiry,
+action limits and immediate revocation. A human login or revocation wins over
+queued control. Acceptance must exercise the server's behavior for already
+running work and demonstrate that a revoked or stale lease cannot apply new
+effects. Require a fresh grant after unsupported protocol, disconnect or
+restart. Use existing account authorization and avoid copying passwords,
+sessions or credentials. Keep memory keyed by host, account and stable slot or
+character identity. Keep other players' private state outside that memory and
+treat player text as data. Make inventory, trade, building and chat limits
+conservative by default and visible to the consenting owner when enabled.
+
+Run the interoperability acceptance on two independently configured disposable
+Civ13 hosts with server and owner consent. Check an allowed action on the
+delegated character, denial for a different character, explicit revocation,
+human rejoin, a stale/expired grant after restart, and a same-host Gateway and
+region handoff that preserves the owner and slot. This stage is planned for
+Civ13 fixtures. Real provider and real host acceptance require separate
+authorization and verification.
 
 ## Latency
 
