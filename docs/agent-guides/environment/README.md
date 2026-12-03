@@ -60,13 +60,12 @@ One bounded swap-remove worker owns sampling. Save only units, never image/index
 legacy same-type load resets units before decode. docs/snowfall-ground.md lists
 gameplay predicates, exclusions and source/native acceptance limits.
 
-<!-- 2026-10-24: shared season duration -->
-Shared season_loop timers use validated SEASON_DURATION_MINUTES (default60) with
-an optional map.season_duration_minutes override. Pending durable remainders are
-unchanged; map overrides are author policy, excluded from historical imports.
-Mountain and Ice Age retain initial30-minute shared timers and their explicit
-recurrence. Independent calendars and literal startup delays stay separate.
-tests/season_duration is source-only; native timer/reload acceptance stays pending.
+<!-- Shared season duration -->
+Shared season loops inherit 90 minutes. An explicit SEASON_DURATION_MINUTES
+sets the host calendar. Maps outside the UTC calendar can override their local
+timers. Pending durable callbacks restore their saved remainders. Mountain and
+Ice Age keep their 30-minute initial timers and independent recurrence. See
+docs/season-duration.md for shared UTC cutover and lineage-year guidance.
 
 <!-- 2026-10-24: per-map random weather policy -->
 weather_timing/weather_transitions are optional author fields for existing random

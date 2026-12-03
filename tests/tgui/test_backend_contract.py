@@ -323,9 +323,14 @@ class BackendContract(unittest.TestCase):
         frontend = (ROOT / 'tgui/src/interfaces/CraftingWindow.tsx').read_text()
         topic = source.split('/datum/crafting_window/Topic', 1)[1]
         allowed = declared('code/game/objects/items/stacks/crafting_window.dm', 'datum/crafting_window')
-        self.assertEqual(allowed, {'make', 'makeable_only', 'images', 'image_retry', 'atlas', 'pin', 'source', 'detail', 'process_atlas', 'tech_tree'})
+        self.assertEqual(allowed, {'make', 'makeable_only', 'images', 'image_retry', 'atlas', 'atlas_reference', 'pin', 'source', 'detail', 'process_atlas', 'tech_tree'})
         self.assertEqual(set(re.findall(r'href_list\["([^"\n]+)"\]', topic)), allowed | {'quantity', 'options'})
         self.assertEqual(set(re.findall(r"ui\.act\('([^'\n]+)'", frontend)), allowed)
+        reference = topic.split('if (href_list["atlas_reference"])', 1)[1].split('if (href_list["tech_tree"])', 1)[0]
+        self.assertIn('find_recipe(href_list["atlas_reference"])', reference)
+        self.assertIn('description_reference("[shown.result_type]", initial(prototype.desc))', reference)
+        self.assertIn('crafting_atlas_reference.show(H, target, 1, target)', reference)
+        self.assertNotIn('produce_recipe(', reference)
         transport = DM.split('/datum/nanoui/tgui/Topic', 1)[1]
         self.assertEqual(declared_fields('code/game/objects/items/stacks/crafting_window.dm', 'datum/crafting_window'), {'make': ['quantity', 'options']})
         self.assertIn('var/list/fields = allowed_fields(action)\n\tif (islist(fields))\n\t\tkeys += fields', transport)

@@ -4,6 +4,8 @@
 #define SUMMER_COLOR "#FDBD88"
 #define FALL_COLOR "#C37D69"
 
+#define DEFAULT_SEASON_DURATION_MINUTES 90
+
 // Season names. Temperate maps cycle SPRING, SUMMER, FALL and WINTER; tropical
 // and arid maps cycle the wet and dry seasons. The global `season` holds one of
 // these, and saved worlds store the same strings. See code/_helpers/seasons.dm.

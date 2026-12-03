@@ -53,6 +53,17 @@ class GatewayRosterTests(unittest.TestCase):
         self.assertNotIn("region_home_summon", roster)
         self.assertIn('return list("wait" = "The character directory cannot confirm', roster)
 
+    def test_cards_and_both_gateway_route_checks_use_the_saved_return_wait(self):
+        roster = proc(GATE, "/proc/region_gateway_show_roster(")
+        self.assertIn("slot == active ? 0 : character_slot_return_wait(state, slot)", roster)
+        page = proc(GATE, "/proc/region_gateway_roster_page(")
+        self.assertIn("character_slot_return_wait_message(row[5])", page)
+        self.assertIn("gateway_tab=characters", page)
+        choice = proc(GATE, "/proc/region_gateway_choose_character(")
+        self.assertLess(choice.index("character_slot_return_wait(state, slot)"), choice.index("lobby.gateway_character_choice = slot"))
+        forward = proc(GATE, "/proc/region_gateway_forward(")
+        self.assertLess(forward.index("character_slot_return_wait(state, choice)"), forward.index("shard_group.send_player("))
+
     def test_stale_gateway_hint_cannot_release_event_stash_or_switch_slot(self):
         event = (ROOT / "modules/persistence/region_event.dm").read_text()
         reclaim = proc(event, "/map_storage/reclaim_saved_player(")

@@ -170,17 +170,20 @@ var/global/list/yard_offices
 /obj/structure/yard_office/attack_hand(mob/living/human/H)
 	if (!istype(H) || busy || !Adjacent(H))
 		return
-	var/list/options = list("Survey the yard" = "survey")
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (!use.current())
+		return
+	var/list/rows = list(picker_option("Survey the yard", "", src, value = "survey"))
 	var/list/shelf = draughts()
-	for (var/obj/item/ship_draught/D in shelf)
-		options["Take down the [D.name]"] = D
+	for (var/i = 1; i <= shelf.len; i++)
+		var/obj/item/ship_draught/D = shelf[i]
+		rows += list(picker_option("[i]. Take down the [D.name]", "", D, value = D))
 	var/list/S = stock()
 	for (var/key in S)
-		options["Take out the [key] ([S[key]])"] = key
-	var/choice = WWinput(H, "[stock_text()] [shelf.len] design sheet\s on the shelf. Berths within [YARD_OFFICE_REACH] tiles work faster and can draw on the stock.", name, "Cancel", options + list("Cancel"))
-	if (!(choice in options) || busy || !Adjacent(H))
+		rows += list(picker_option("Take out the [key] ([S[key]])", "", piece_material_stack(key), value = key))
+	var/action = pick_option(H, "[stock_text()] [shelf.len] design sheet\s on the shelf. Berths within [YARD_OFFICE_REACH] tiles work faster and can draw on the stock.", name, rows)
+	if (!action || !use.current() || busy)
 		return
-	var/action = options[choice]
 	if (action == "survey")
 		var/list/lines = survey_lines()
 		if (!lines.len)
@@ -190,9 +193,12 @@ var/global/list/yard_offices
 		return
 	if (istype(action, /obj/item/ship_draught))
 		var/obj/item/ship_draught/D = action
-		if (D.loc == src)
+		if (!QDELETED(D) && D.loc == src)
 			D.forceMove(get_turf(src))
 			H.put_in_hands(D)
+		return
+	var/list/current_stock = stock()
+	if (!S[action] || current_stock[action] != S[action])
 		return
 	for (var/obj/item/stack/T in contents)
 		if (piece_material(T) == action)
@@ -202,13 +208,14 @@ var/global/list/yard_offices
 // ---- The slipway draws on the stock ----
 
 // Adds "Fit from the yard stock" to the post's menu while a ship is building.
-/// Adds the option to fit from the yard stock to options when a nearby yard office has needed material.
+/// Offers fitting from stock and returns the yard that supplies it.
 /obj/structure/slipway/proc/yard_options(list/options)
 	if (!design || finished())
 		return
 	var/obj/structure/yard_office/O = yard_office_near(src)
 	if (O && O.stock_for(still_needed()))
 		options["Fit from the yard stock"] = "yard"
+		return O
 
 // TRUE when the action was the yard's.
 /// Handles the yard menu action for H. Returns TRUE when it fitted pieces from the yard stock.

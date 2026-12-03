@@ -192,8 +192,9 @@
 // Blocks like input(). options are picker_option() rows; default names the usual
 // choice. The result is the option's value (its name when it has none), or null
 // when the player cancels, closes the window, leaves, or does not answer.
+// classic_message can supply details that the browser shows in the rows.
 /// Asks user to pick one of options in an icon picker window. Returns the picked value, or null.
-/proc/pick_option(mob/user, message, title, list/options, default)
+/proc/pick_option(mob/user, message, title, list/options, default, classic_message)
 	if (!ismob(user) || !length(options))
 		return null
 	if (!title)
@@ -232,7 +233,7 @@
 	if (!length(names))
 		return null
 	names += "Cancel"
-	var/choice = WWinput(user, message, title, default_name, names)
+	var/choice = WWinput(user, isnull(classic_message) ? message : classic_message, title, default_name, names)
 	var/list/chosen = istext(choice) ? by_name[choice] : null
 	if (!chosen)
 		return null

@@ -57,6 +57,7 @@ class DoorLightingTests(unittest.TestCase):
         env = {
             'isturf': lambda value: isinstance(value, Turf),
             'los_invalidate': lambda *_: None,
+            'sun_wall_geometry_changed': lambda _turf: None,
             'typed_iter': lambda objects, _kind: objects,
         }
         fields = source_adapter.FIELDS

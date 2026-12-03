@@ -36,7 +36,8 @@ class SumerianDoorwayLighting(unittest.TestCase):
         finally:
             source_adapter.FIELDS = fields
         cls.reconsider = staticmethod(source_adapter.project(
-            turf, '/turf/proc/reconsider_lights', 'src, affecting_lights', {}
+            turf, '/turf/proc/reconsider_lights', 'src, affecting_lights',
+            {'sun_wall_geometry_changed': lambda _turf: None}
         ))
         cls.transition_source = '/fixture/transition()\n' + body + '\n'
 

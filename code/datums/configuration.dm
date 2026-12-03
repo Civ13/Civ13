@@ -143,7 +143,8 @@
 	/// rewrite of every lighting overlay (2026-11-07); needs visual sign-off.
 	var/daynight_client_tint = FALSE
 	var/seasons_on = TRUE
-	var/season_duration_minutes = 60 // Shared season loop only; explicit map calendars retain their timing.
+	var/season_duration_minutes = DEFAULT_SEASON_DURATION_MINUTES
+	var/season_duration_configured = FALSE // Distinguishes an explicit calendar from the shared default for lineage dates.
 	var/faction_member_limit = 50 // Most accounts any faction's roster may hold (faction_roster.dm, faction_hall.dm).
 	var/faction_roster_idle_days = 14 // Days without playing a member before an account leaves the roster.
 	var/knowledge_spreading_eras = 2 // Eras behind the world at which a subject is quicker to learn (knowledge_spread.dm).
@@ -222,6 +223,7 @@
 					var/minutes = text2num(value)
 					if (isnum(minutes) && minutes >= 1 && minutes <= 1440 && "[minutes]" == trim(value))
 						season_duration_minutes = minutes
+						season_duration_configured = TRUE
 
 				if ("faction_member_limit", "faction_roster_idle_days")
 					var/number = text2num(value)

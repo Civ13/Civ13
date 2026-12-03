@@ -342,26 +342,40 @@ var/global/list/dock_basin_turfs = list()
 	if (busy)
 		to_chat(H, SPAN_WARNING("The dock is already being worked."))
 		return
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (!use.current())
+		return
 	refresh_basin()
-	var/list/options = list()
+	var/was_shut = shut
+	var/was_drained = drained
+	var/list/rows = list()
 	if (!drained)
-		options[shut ? "Open the gate" : "Shut the gate"] = "gate"
+		rows += list(picker_option(shut ? "Open the gate" : "Shut the gate", "", src, value = "gate"))
 	if (shut && !drained)
-		options["Pump out the dock"] = "pump"
+		rows += list(picker_option("Pump out the dock", "", src, value = "pump"))
 	if (drained)
-		options["Open the sluices"] = "flood"
+		rows += list(picker_option("Open the sluices", "", src, value = "flood"))
 	if (basin())
-		options["Survey her condition"] = "survey"
-		breakup_options(options, breakup_hulls())
+		rows += list(picker_option("Survey her condition", "", src, value = "survey"))
+	var/list/hull_tiles = list()
+	var/hull_number = 0
+	for (var/datum/craft/C in breakup_hulls())
+		var/obj/structure/hull_tiller/T = berth_breakup_tiller(C)
+		if (T)
+			hull_number++
+			hull_tiles[C] = get_turf(T)
+			rows += list(picker_option("[hull_number]. Break up the [C.name] for parts", "", T, list("Basin tile [T.x], [T.y]"), value = C))
 	var/B = survey_basin()
 	var/text = islist(B) ? "The gate is [shut ? "shut" : "open"] and the basin is [drained ? "dry" : "flooded"]." : B
-	var/choice = WWinput(H, text, name, "Cancel", options + list("Cancel"))
-	if (!(choice in options) || busy || !Adjacent(H))
+	var/action = pick_option(H, text, name, rows)
+	if (!action || !use.current() || busy || shut != was_shut || drained != was_drained)
 		return
-	if (istype(options[choice], /datum/craft))
-		breakup_action(H, options[choice])
+	if (istype(action, /datum/craft))
+		var/obj/structure/hull_tiller/T = berth_breakup_tiller(action)
+		if (T && get_turf(T) == hull_tiles[action] && (action in breakup_hulls()))
+			breakup_action(H, action, use)
 		return
-	switch (options[choice])
+	switch (action)
 		if ("gate")
 			var/blocker = null
 			for (var/obj/structure/canal_lock/dock_gate/G in all_gates())

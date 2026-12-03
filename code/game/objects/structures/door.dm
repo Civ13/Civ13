@@ -102,6 +102,8 @@
 		opacity = TRUE
 	if (istype(src,/obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door))
 		opacity = FALSE
+	if (isturf(loc))
+		sun_wall_geometry_changed(loc)
 
 /obj/structure/simple_door/Destroy()
 	processing_objects -= src

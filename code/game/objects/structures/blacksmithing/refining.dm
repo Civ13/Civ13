@@ -216,7 +216,7 @@
 ////////ADVANCED METALLURGY STUFF/////////
 /obj/structure/furnace/kiln
 	name = "clay kiln"
-	desc = "A clay brick kiln, used for metallurgy."
+	desc = "A clay brick kiln for metallurgy. Fire the clay blacksmith ware in a wood stove first, then use the fired ware to heat metal here."
 	icon = 'icons/obj/metallurgy.dmi'
 	icon_state = "clay_kiln"
 	base_state = "clay_kiln"

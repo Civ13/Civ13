@@ -175,7 +175,7 @@
 /obj/item/weapon/hammer/tribalhammer
 	name = "simple wooden mallet"
 	tool_material = "wood"
-	desc = "Hit stuff apart with this."
+	desc = "A simple mallet whittled from small wood pieces. Hold a splitting wedge in your other hand and use the mallet on logs to split them."
 	icon = 'icons/misc/tribal.dmi'
 	icon_state = "tribalhammer"
 	item_state = "tribalhammer"
