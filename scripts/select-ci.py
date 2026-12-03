@@ -22,6 +22,7 @@ SOURCE_PREPARATION_ONLY_TESTS = frozenset({
     'tests/world_save/character_return/prepare.py',
     'tests/world_save/character_return/test_prepare.py',
     'tests/tree_refresh_native/d3dx_data.py',
+    'tests/tree_refresh_native/client_prerequisites.py',
     'tests/tree_refresh_native/d3dx-signature.ps1',
     'tests/tree_refresh_native/test_d3dx_data.py',
 })
