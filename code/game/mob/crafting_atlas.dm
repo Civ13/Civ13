@@ -389,8 +389,19 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 	return list("before" = html_encode(copytext(text, 1, start)), "label" = html_encode(copytext(text, start, finish)), "after" = html_encode(copytext(text, finish)), "id" = resource_id)
 
 /datum/crafting_atlas_reference/proc/description_reference(resource_id, description)
-	if (resource_id == "/obj/item/weapon/storage_pit_lining")
-		return inline_reference(description, "storage pit", "/obj/structure/storage_container/storage_pit")
+	switch (resource_id)
+		if ("/obj/item/weapon/storage_pit_lining")
+			return inline_reference(description, "storage pit", "/obj/structure/storage_container/storage_pit")
+		if ("/obj/item/weapon/flint", "/material/wood/piece", "/obj/item/stack/material/wood_piece")
+			return inline_reference(description, "sharpened flint", "/obj/item/weapon/flint/sharpened")
+		if ("/obj/item/stack/grass_cuttings")
+			return inline_reference(description, "crude twine", "/obj/item/stack/crude_twine")
+		if ("/obj/item/weapon/hammer/tribalhammer")
+			return inline_reference(description, "small wood pieces", "/material/wood/piece")
+		if ("/obj/item/weapon/material/wooden_wedge", "/obj/structure/research_bench")
+			return inline_reference(description, "finished planks", "/material/wood/soft")
+		if ("/material/wood/crude_plank", "/obj/item/stack/material/crude_plank")
+			return inline_reference(description, "finished plank", "/material/wood/soft")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
