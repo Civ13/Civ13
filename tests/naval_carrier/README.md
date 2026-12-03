@@ -597,7 +597,8 @@ The fixture is sand ashore (x 1-10) and deep sea beyond, with the boathouse at 1
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/voyage_hold_probe.dm
 ```
 
-The host doorman, peer polls, the transfer agent and the sea-crossing gate's departures are stubbed in the probe and counted; nothing is woken or sent.
+The probe runs the sea-crossing gate and party escrow path with simulated
+replies from the host doorman, peer polls and transfer agent.
 
 - **Two crews, two lands:** while the doorman is asked for Far One the other crew member's crossing to Far Two, a stale Leave these waters prompt, a stale voyage prompt and Turn back are refused; once the slow wake is accepted the tiller shows "Bound for Far One", a second crossing to the same land waits on the first, failed polls keep her waiting, and when Far One answers both crew (logged out, but aboard when she set out) leave on the same voyage. Far Two gets zero wake requests.
 - **Refusal:** a definite doorman refusal holds nothing, Turn back works again and the crew may choose another land.
@@ -608,7 +609,7 @@ The host doorman, peer polls, the transfer agent and the sea-crossing gate's dep
 - **Late readiness:** after a wake ran out her voyage still holds Far One, and when it answers late she crosses with no second wake.
 - **Retry:** a crew problem after the wake frees her helm at once (no hold, crew released, voyage still on); the retry crosses on the first wake.
 - **Failed edge crossing:** sailing on with no voyage, a crew problem after the wake leaves no hold, the crew can act and ring a speed at once, and another land may be chosen.
-- **Party turned back:** when the agent takes nobody she is built again where she lay with a new, working tiller; the struck tiller is deleted and nothing is held.
+- **Escrow refused:** the same tiller, craft, cargo and crew stay in place with the chart, course and anchor setting. The hold ends, and the same ship can turn back, move and retry.
 - **Courses:** while a course is plotted another course or crossing waits; with no answer she sails on it unconfirmed and asks again under way with the same voyage id; Turn back before landfall and scouting are unchanged.
 
 ## Sea lighting behind a ship (`sea_lighting_probe.dm`)

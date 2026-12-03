@@ -13,10 +13,9 @@
 // Animals, the dead and structures on deck (barrels, tables, troughs) go too
 // (ship_crossing_cargo.dm). Packing is all or nothing: anything aboard that
 // cannot be rebuilt exactly (an engine, a ridden animal, a player's animal)
-// keeps her in port, and the crew are told what to put ashore. Once packed,
-// the ship is taken off the water before anyone leaves, so nothing aboard can
-// be picked up twice. A ship whose crew could not leave is built again where
-// she lay.
+// keeps her in port, and the crew are told what to put ashore. The ship and
+// crew are held in place while escrow is recorded. Only the accepted party
+// removes the ship from the water.
 // ============================================================
 
 #define SEA_CROSSING_EDGE 4
@@ -33,14 +32,19 @@
 
 // ---------------------------------------------------------------- the gate
 
-// The way a crossing crew leave: a hidden gate standing where the tiller was.
+// The way a crossing crew leave: a hidden gate standing at the tiller.
 /obj/structure/region_gate/sea_crossing
 	name = "open sea"
 	desc = "Open water beyond the edge of the chart."
 	invisibility = 101
 	icon = null
+	should_save = FALSE
+	var/tmp/obj/structure/hull_tiller/helm
+	var/tmp/list/course_hold
+	var/tmp/chart_voyage
+	var/tmp/list/crew_tiles
 	// The voyage fields each crew member carries (travel_extra()), by mob.
-	var/list/pending = null
+	var/tmp/list/pending
 
 /obj/structure/region_gate/sea_crossing/accepts_arrivals()
 	return FALSE
@@ -48,8 +52,52 @@
 /obj/structure/region_gate/sea_crossing/ship_crossing()
 	return TRUE
 
+/obj/structure/region_gate/sea_crossing/craft_cargo()
+	return FALSE
+
 /obj/structure/region_gate/sea_crossing/travel_extra(mob/living/human/H)
 	return pending ? pending[H] : null
+
+/obj/structure/region_gate/sea_crossing/departure_whole_party()
+	return TRUE
+
+/obj/structure/region_gate/sea_crossing/departure_in_place()
+	return TRUE
+
+/obj/structure/region_gate/sea_crossing/departure_member_near(mob/living/human/H)
+	return !QDELETED(helm) && !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
+
+/obj/structure/region_gate/sea_crossing/departure_prepare_party(list/ready)
+	if (QDELETED(helm) || !helm.crossing_continues(course_hold, chart_voyage))
+		return "The crossing was called off."
+	var/list/lead = pending[ready[1]]
+	var/reason = helm.crossing_refusal(null, islist(lead["sea_edge"]) ? destination : null)
+	if (reason)
+		return reason
+	// The gate's remote checks can sleep. Pack the current hull and refuse if
+	// anyone joined, left or was moved while the crew waited.
+	var/list/packed = sea_crossing_pack(helm)
+	if (istext(packed))
+		return packed
+	var/list/crew = packed["crew"]
+	if (crew.len != ready.len || length(crew - ready))
+		return "The crew changed. Set out again when everyone is ready."
+	var/list/record = packed["record"]
+	if (!sea_crossing_record_ok(record))
+		log_game("Sea crossing: the [record["name"]] made a record that does not pass its own check at [x],[y],[z]; she stays.")
+		return "She cannot be made ready for the crossing here. Ask an admin."
+	lead["ship"] = record
+	return null
+
+/obj/structure/region_gate/sea_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
+	H.stop_pulling()
+	if (H.buckled)
+		H.buckled.unbuckle_mob()
+
+/obj/structure/region_gate/sea_crossing/departure_party_finished()
+	log_game("Sea crossing: the [helm.craft.name] left [x],[y],[z] for [destination] with [pending.len] aboard.")
+	sea_crossing_strip(helm, TRUE)
+	qdel(helm)
 
 /obj/structure/region_gate/sea_crossing/attack_hand(mob/living/human/user)
 	return
@@ -1331,11 +1379,14 @@ var/global/list/sea_crossing_marked = list()
 	var/list/decks = list()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (istype(B))
-		for (var/turf/T in B.cells())
-			decks += T
+		var/list/main = B.cells()
+		var/list/upper = B.upper_cells(main)
+		decks = main + B.lower_cells(main) + upper + B.top_cells(upper)
+		for (var/turf/T in decks)
 			for (var/mob/living/human/H in T)
-				aboard += H
-	return travel_hold_begin(aboard, where, list(src), decks)
+				if (H.loc == T)
+					aboard += H
+	return travel_hold_begin(aboard, where, list(src), decks, preserve_pull = TRUE)
 
 // The rest of cross(), with everyone aboard held still.
 /// Continues a crossing to land id once it is awake. Returns an error string when it fails.
@@ -1415,97 +1466,47 @@ var/global/list/sea_crossing_marked = list()
 			problem = island_access_departure_refusal(id, H)
 		if (problem)
 			return "She cannot leave: [problem]"
-	var/list/record = packed["record"]
-	// Never strip her for a record the far side (or a rebuild here) would refuse.
-	if (!sea_crossing_record_ok(record))
-		log_game("Sea crossing: the [record["name"]] made a record that does not pass its own check at [x],[y],[z]; she stays.")
-		return "She cannot be made ready for the crossing here. Ask an admin."
+	var/chart_voyage = voyage
 	if (!voyage)
 		voyage = "[shard_group.region || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
-	var/turf/pivot = get_turf(src)
-	var/obj/structure/region_gate/sea_crossing/gate = new(pivot)
+	var/obj/structure/region_gate/sea_crossing/gate = new(get_turf(src))
 	gate.destination = id
 	gate.admin_sent = admin_crossing
-	// Everyone waits inside the gate while she is taken off the water, so
-	// nobody stands in the sea and nothing aboard can be picked up twice.
+	gate.helm = src
+	gate.course_hold = hold
+	gate.chart_voyage = chart_voyage
+	gate.crew_tiles = list()
+	gate.pending = list()
 	for (var/mob/living/human/H in crew)
-		H.stop_pulling()
-		if (H.buckled)
-			H.buckled.unbuckle_mob()
 		if (H.client)
 			H.record_persistence_owner()
 		else if (agent_travel_account(H))
 			H.persistence_owner_ckey = agent_travel_account(H)
 		// A logged-out player's body keeps its owner (checked above).
-		H.forceMove(gate)
-	log_game("Sea crossing: the [record["name"]] ([length(record["tiles"])] tiles, [crew.len] crew) leaves [pivot.x],[pivot.y],[pivot.z] for [id] (voyage [voyage]).")
-	// The animals and dead wait in the gate too: they go only once she has.
-	var/list/parked = sea_crossing_strip(src, TRUE, gate)
-	// The struck tiller leaves the water too; it is deleted once she is away.
-	loc = null
-	// The whole crew go as one party in one transfer (region_travel.dm), the
-	// first of them carrying her record: crew sent one by one waited on each
-	// other's transfer and could be left behind (HMS Gnome 2, 2026-11-15).
-	var/list/aboard = list()
-	gate.pending = list()
-	for (var/mob/living/human/H in crew)
-		if (QDELETED(H) || H.loc != gate)
-			continue
+		gate.crew_tiles[H] = H.loc
 		var/list/extra = list("voyage" = voyage)
 		if (admin_crossing_by)
 			extra["admin_send"] = region_admin_send_crew_landing(H, id, admin_crossing_by)
-		if (!aboard.len)
-			extra["ship"] = record
-			if (islist(sea_edge))
-				extra["sea_edge"] = sea_edge
+		if (H == crew[1] && islist(sea_edge))
+			extra["sea_edge"] = sea_edge
 		gate.pending[H] = extra
-		aboard += H
-	var/list/party = gate.depart_party(aboard)
-	gate.pending = null
-	var/list/gone = party["departed"]
-	var/list/refused = party["stayed"]
-	var/departed = gone.len
-	// Her record went with the first of them, or with nobody.
-	var/carried = aboard.len && (aboard[1] in gone)
-	var/list/stayed = list()
-	for (var/mob/living/human/H in crew)
-		if (H in gone)
-			continue
-		stayed += H
-		var/result = refused[H] || "the crossing could not take you"
-		log_game("Sea crossing: [key_name(H)] stays behind from the [record["name"]]: [result]")
-		to_chat(H, SPAN_WARNING("You stay behind: [result]"))
-	if (!carried)
-		// Nobody could take her: she is built again where she lay, and the
-		// animals and dead who waited are put back aboard as they were.
-		var/obj/structure/hull_tiller/again = sea_crossing_build(record, pivot, null, TRUE)
-		if (!again)
-			sea_crossing_wreck(record, pivot, TRUE)
-		for (var/mob/M in parked)
-			if (!QDELETED(M))
-				M.forceMove(again ? parked[M] : pivot)
-		for (var/mob/living/human/H in stayed)
-			H.forceMove(pivot)
+	var/list/party
+	try
+		party = gate.depart_party(crew)
+	catch(var/exception/e)
 		qdel(gate)
-		log_game("Sea crossing: nobody could take the [record["name"]] to [id]; she lies where she was.")
-		// The struck tiller is done with: the one built again steers her.
-		qdel(src)
-		if (again)
-			again.craft.crew_message(SPAN_NOTICE("The [again.craft.name] lies at anchor where she was. Her tiller answers again: weigh anchor to sail on."))
-		return "Nobody could make the crossing."
-	// She has gone, and her animals and dead with her.
-	for (var/mob/M in parked)
-		sea_crossing_cargo_gone(M)
-	// Whoever could not follow is put ashore.
-	var/turf/ashore = region_travel_arrival_turf() || pivot
-	for (var/mob/living/human/H in stayed)
-		H.forceMove(ashore)
-		to_chat(H, SPAN_WARNING("The [record["name"]] sailed without you. You are put ashore."))
-	log_game("Sea crossing: the [record["name"]] left for [id] with [departed] of [crew.len] crew.")
+		throw e
 	qdel(gate)
-	if (!QDELETED(src))
-		qdel(src)
-	return null
+	var/list/gone = party["departed"]
+	if (gone.len == crew.len)
+		return null
+	var/list/refused = party["stayed"]
+	for (var/mob/living/human/H in crew)
+		var/result = refused[H]
+		if (result)
+			log_game("Sea crossing: [key_name(H)] stays aboard after refusal for [id]: [result]")
+			to_chat(H, SPAN_WARNING("You stay aboard: [result]"))
+	return "Nobody could make the crossing."
 
 // ---------------------------------------------------------------- arriving
 

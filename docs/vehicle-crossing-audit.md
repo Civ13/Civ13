@@ -1,0 +1,53 @@
+# Inter-region vehicle audit
+
+Inventory started on 2026-12-03 from `master` at
+`9459d78cffa9e2e07fc14c442eb8ae02b5035dd4` (BYOND 516.1689).
+
+## Coverage matrix
+
+Each row identifies the input to exercise in a fixture or isolated game.
+Variants that share a crossing still need a check when they change the
+controls, propulsion, cargo, placement or ownership.
+
+| Pass | Vehicle family | Crossing entry and restrictions | Coverage and next cases |
+| --- | --- | --- | --- |
+| 1 | Commissioned ships and steering-oar hulls, including sail, rowing, engines, submersible built hulls and multi-deck builds | Tiller **Sail over the horizon** at a linked edge or inset, **Leave these waters** where that menu is available, and tiller or chart-station voyages at landfall all use `hull_tiller.cross()`. Same-ocean wrap uses `sea_edge_wrap()`. Linked edges require an awake sailor and an eligible drive. Submersible built hulls must surface and refloat. | `tests/naval_carrier/voyage_hold_probe.dm` covers wake, timeout, stale hold, build and escrow refusal, in-place recovery, retry and accepted source departure with simulated peers. Run the connected tiller/oar controls, both linked and non-linked menus, chart **Turn back**, boundary wrapping, cargo and crew on every level, exact and fallback anchorage, and returned trips. |
+| 2 | Rafts, dugouts, outriggers, motorboats and other eligible small boat variants | Steering or paddling into a configured narrows via `strait_edge_reached()` and `strait_boat_cross()`. The interval and boat codec must accept the crossing. No self-propelled ocean-edge path. Some can travel as cargo aboard a commissioned ship. | Inventory only. Use `tests/edge_crossings/strait_boats_probe.dm` and add refusal/retry with paddle, tiller and motor controls. Check unloaded versus refused cargo and blocked landing. |
+| 2 | Modular frame boats, heavy ships, ramp landing craft and submarine axes | `modular_vehicles/ships/axis.dm` and `submarine.dm` provide local ship movement. Ground edge excludes ship/boat axes, and the narrows whitelist uses `/obj/structure/vehicle/raft` and `/obj/structure/vehicle/boat`. Dock storage, beaching and depth changes are local. | Static exclusions traced. Confirm surface and submerged blocked edges preserve original controls. Enumerate accepted carrier cargo types separately. |
+| 2 | Modular aircraft, including workshop airframes, trainer, light/cabin/cargo, airliner, twin/jet, rotorcraft and gliders | Pilot flies into the configured edge via `air_edge_fly_on()` and `air_cross()`. Airborne helicopters delegate to the same check. Gliders have no fuel supply, and the crossing refuses an attached tow. Geography, altitude and the travel codec further constrain supported flight. | Source removes aircraft parts before escrow and rebuilds after refusal. Start with one fixed-wing failure before checking rotorcraft and glider refusal, multi-engine fuel, cabin and cargo. Inspect column stow, throttle, pilot, retry and blocked runway recovery. |
+| 2 | Commissioned airships and pedal airships | Commissioned helm **Set out on a voyage** via `airship_voyage_menu()` and the whole-party airship gate. Pedal airship is a separate local vehicle with no voyage gate. | Existing hull and sheet tests are construction evidence. Exercise original helm, throttle and pilot after refusal. Exercise clear and blocked sky on arrival, and recovery pack placement. Compare the pedal airship at a supported edge. |
+| 3 | Powered rail, attached consists, and station journeys | Forward throttle from an occupied cab into a compatible rail end through `train_edge_reached()` and `train_edge_cross()`. Station boards supply a journey. Check steam, diesel, electric and earlier locomotives, rear-cab orientation, multi-engine, powered/unpowered cars, freight, tankers and passenger coaches. A loose car or a train without a qualified cab operator cannot start this crossing. | Source strips the consist before escrow and rebuilds after refusal. Reproduce from the cab before changing it. Use `tests/train_edge`, `train_transfer_codec` and `train_escrow` for rail alignment, blocked tracks, capture, and route/custody evidence. |
+| 3 | Party train and scenario rail | Passenger **Start** at a party railway station uses `party_train.dm`. Scenario trains and shuttles have map-specific rules. The proposed Rail Yard hub vehicle departure is unimplemented. | Compare passenger transfer/return against a drivable consist. Verify scenario boundaries in their actual map metadata. |
+| 4 | Modular ground vehicles, including road cars, trucks, rovers and armored/tracked vehicles | Drive forward into a matching land edge via axis movement, `ground_edge_drive_on()` and `ground_edge_cross()`. Driver, permitted axis and exact vehicle codec required. Reverse and hitched rover trailers are excluded. | Source removes vehicle parts before escrow and rebuilds after refusal. Use `tests/ground_crossing` for codec and placement. Check original seat/console, tracked and wheeled steering, fueled engines, tow restrictions and cargo. |
+| 4 | Draft carriages/wagons, chariots, bicycles, pulled handcarts and mounts | Carriage driver hits the edge via `region_edge_reached()` and `region_edge_drive()`. A supported bicycle at the edge calls `region_edge_step()`, which dismounts the rider and packs the bicycle. The walking edge also carries a compatible pulled cart or a supported ridden or led animal. | Inventory only. Extend edge fixtures for cart attachment, cargo, wheel/driver identity, draft team and clean return. |
+| 4 | Legacy motorcycles and forklifts | These use `/obj/structure/vehicle/motorcycle` movement in `transports.dm`, outside the modular axis path and the bicycle/cart whitelists. | Static comparison. Confirm original controls still work after hitting a linked edge, and check local cargo handling on the forklift. |
+| 5 | Crewed landers, modular crew rockets, landed return craft and capsule hatches | Launch from ship/lander controls at a configured pad via `launch_prompt()` and `launch_on()`. Orbit launch and return use launch/landing selections or the capsule hatch as applicable. | Start with rejected readiness, save and escrow for original launch controls and fuel. Then test successful launch, blocked touchdown, return and shared cargo/custody. |
+| 5 | Uncrewed rockets and orbital freighters | Modular cargo rocket uses its launch action, `launch_cargo()`. Freighter uses its launch action or the standing freight dispatcher, `launch_freight()` and `route_launch()`. Survey-probe launch updates survey state. | Test held receivers, invalid loads, retry, scheduled dispatch and exactly-once cargo arrival. Compare with a survey-probe launch. |
+| 5 | Built orbital spacecraft and satellite launchers | Orbital chart helm `depart()`/navigation/`arrive()` shifts a ship between lane and berth slots in the same world. Satellite launches update local survey/station state without sending a vehicle to another world. | Local comparison. Check failed berth/slot allocation leaves helm, crew and cargo usable and follow-up local navigation works. |
+| 6 | Other local movers and carried equipment | Tethered balloons, hand-held drones, map transport machinery and magic rides have local movement/control paths. Ship cargo, a shore dock or storage abstraction can move objects through its own entry without vehicle self-travel. | Compare with an ordinary blocked edge and a local movement control. Check scenario or subtype exceptions before closing this row. |
+
+## Acceptance checklist
+
+- [ ] Start with the real player-facing entry. Record source revision, map
+  link, vehicle subtype, operator, cargo and exact fault phase.
+- [ ] For wake refusal, timeout, player cancellation, late preflight or
+  escrow refusal, prove the original control can be used, release the
+  hold, move away from the edge and retry. Check a stale operation cannot
+  release the hold on a newer operation.
+- [ ] Verify the original object identities before departure and compare
+  route/chart, charter or papers, engine/gear/brake/anchor state, passengers,
+  cargo and couplings. Include a remote refusal during the request.
+- [ ] For arrival failure after escrow, test occupied footprint,
+  reconstruction failure and the family's return or recovery behavior.
+  Check there is one vehicle or intact recovery record and one copy of
+  each passenger and cargo item.
+- [ ] For success, test the first and subsequent passengers, departure
+  cleanup, linked-edge placement, controls and onward movement. Test
+  unattended travel where the entry supports it and verify deliberate
+  non-crossers as comparisons.
+- [ ] Check save/reload at the last source checkpoint and after reassembly,
+  plus reconnect and retry for controls and movement. Saved seat occupancy
+  is tracked by the separate audit.
+- [ ] Keep simulated transfer and headless native evidence separate from
+  Dream Seeker input and two-region evidence. Run only isolated fixtures
+  or authorized loopback gameplay.
