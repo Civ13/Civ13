@@ -19,6 +19,13 @@
 	check_atlas(!crafting_atlas_reference.description_reference("/obj/structure/research_bench", "finished planks or finished planks"), "ambiguous bench prose falls back to plain text")
 	var/flint_guidance = crafting_atlas_reference.render_html(viewer, resource_id = "/obj/item/weapon/flint/sharpened", legacy = TRUE)
 	check_atlas(findtext(flint_guidance, "Choose Sharp flake") && findtext(flint_guidance, "Stone Arms") && findtext(flint_guidance, "atlas_resource="), "legacy guidance includes both sharpening routes and the ingredient link")
+	var/list/campfire = crafting_atlas_reference.resources["/obj/structure/oven/fireplace"]
+	var/list/kiln_reference = crafting_atlas_reference.description_reference("/obj/structure/oven/fireplace", campfire["desc"])
+	check_atlas(kiln_reference?["id"] == "/obj/structure/furnace/kiln/stone/campfire", "campfire links to the exact upgrade resource")
+	var/kiln_guidance = crafting_atlas_reference.acquisition_html("/obj/structure/furnace/kiln/stone/campfire")
+	check_atlas(findtext(kiln_guidance, "Help intent") && findtext(kiln_guidance, "15 seconds") && findtext(kiln_guidance, "Bronze Working"), "kiln guidance separates upgrade and metallurgy gates")
+	var/bowl_guidance = crafting_atlas_reference.acquisition_html("/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl")
+	check_atlas(findtext(bowl_guidance, "Fire a clay bowl in a wood stove") && findtext(bowl_guidance, "collect the fired bowl"), "fired bowl has a real firing route")
 	var/iron_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/ore/iron")
 	check_atlas(findtext(iron_guidance, "Powered soil sifter") && findtext(iron_guidance, "150"), "full catalog source restriction rendering")
 	check_atlas(constructed_items == 0, "full catalog no item constructors")

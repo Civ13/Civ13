@@ -402,6 +402,12 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			return inline_reference(description, "finished planks", "/material/wood/soft")
 		if ("/material/wood/crude_plank", "/obj/item/stack/material/crude_plank")
 			return inline_reference(description, "finished plank", "/material/wood/soft")
+		if ("/obj/structure/oven/fireplace")
+			return inline_reference(description, "campfire-built stone kiln", "/obj/structure/furnace/kiln/stone/campfire")
+		if ("/obj/structure/furnace/kiln/stone/campfire")
+			return inline_reference(description, "ordinary campfire", "/obj/structure/oven/fireplace")
+		if ("/obj/item/weapon/clay/claybowl", "/obj/item/weapon/paper/clay_tablet", "/obj/structure/furnace/kiln")
+			return inline_reference(description, "wood stove", "/obj/structure/oven/woodstove")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)
