@@ -159,11 +159,13 @@ var/global/list/region_home_summoned = list()
 				region_home_tell(lobby, result["home"])
 				return FALSE
 			if("TRAVELLING")
-				// Their character is in another land's escrow or about to be built
-				// here; a new character now would take its place.
+				// The escrow still holds the character or an arrival is pending.
 				if(wait)
-					var/list/from = istext(result["from"]) ? shard_group.peers[result["from"]] : null
-					to_chat(lobby, SPAN_NOTICE("Your character is still on its way here[from ? " from [html_encode(from["name"])]" : ""]. It is safe, and you take it over as soon as it arrives: press Join again in a moment.[transfer_bridge.held() ? " Travel into this land is paused right now, so ask an admin to reopen the way." : ""]"))
+					if(result["source_escrow"])
+						to_chat(lobby, SPAN_NOTICE("Your character is still travelling. Wait for the crossing to finish or be turned back, then press Join again."))
+					else
+						var/list/from = istext(result["from"]) ? shard_group.peers[result["from"]] : null
+						to_chat(lobby, SPAN_NOTICE("Your character is still on its way here[from ? " from [html_encode(from["name"])]" : ""]. It is safe, and you take it over as soon as it arrives: press Join again in a moment.[transfer_bridge.held() ? " Travel into this land is paused right now, so ask an admin to reopen the way." : ""]"))
 				return FALSE
 		if(!wait) return FALSE
 		if(world.time >= deadline)

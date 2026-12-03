@@ -403,6 +403,35 @@
 		options["Put away [i]. \the [front] (track [front.x], [front.y])"] = unit
 	return options
 
+/// Records which sections, tiles and couplings are in the bay when a choice is offered.
+/obj/structure/rail_warehouse/proc/stock_snapshot()
+	. = list()
+	for (var/turf/T in bay())
+		for (var/obj/structure/trains/TR in T)
+			if (TR.loc == T && !QDELETED(TR))
+				.[TR] = list(T, TR.train_heading(), TR.connected, TR.automovement)
+
+/// Checks that a pending order still refers to the same track and rolling stock.
+/obj/structure/rail_warehouse/proc/stock_unchanged(list/snapshot)
+	var/list/current = stock_snapshot()
+	if (current.len != snapshot.len)
+		return FALSE
+	for (var/obj/structure/trains/TR in current)
+		var/list/previous = snapshot[TR]
+		var/list/now = current[TR]
+		if (!previous || previous[1] != now[1] || previous[2] != now[2] || previous[3] != now[3] || previous[4] != now[4])
+			return FALSE
+	return TRUE
+
+/// Shows a stored car's front section without restoring it to the track.
+/obj/structure/rail_warehouse/proc/stored_unit_preview(obj/structure/rail_stored_unit/U)
+	for (var/obj/structure/rail_stored_tile/T in U)
+		if (T.seg == 1 && !T.side)
+			var/obj/structure/trains/front = locate() in T
+			if (front)
+				return front
+	return src
+
 /obj/structure/rail_warehouse/attack_hand(mob/living/human/H)
 	if (busy || !istype(H) || !Adjacent(H))
 		return
@@ -417,17 +446,29 @@
 	if (!options.len)
 		to_chat(H, SPAN_WARNING("Stop a train in the bay (the track in front of \the [src]) to put its cars away."))
 		return
-	var/choice = WWinput(H, "Stored: [units.len]/[capacity]. Cars come off the back of the train in the bay, and stored cars are coupled on behind it.", name, "Cancel", options + list("Cancel"))
-	if (!(choice in options) || busy || !Adjacent(H))
+	var/datum/vehicle_bay_use/use = new(src, H)
+	var/facing = dir
+	var/list/snapshot = stock_snapshot()
+	var/list/rows = list()
+	for (var/label in options)
+		var/action = options[label]
+		var/preview = src
+		if (islist(action))
+			preview = action[1]
+		else if (istype(action, /obj/structure/rail_stored_unit))
+			preview = stored_unit_preview(action)
+		rows += list(picker_option(label, "", preview, null, null, label))
+	var/choice = pick_option(H, "Stored: [units.len]/[capacity]. Cars come off the back of the train in the bay, and stored cars are coupled on behind it.", name, rows)
+	if (!(choice in options) || !use.current() || facing != dir || busy || !stock_unchanged(snapshot))
 		return
 	busy = TRUE
-	if (!do_after(H, RAIL_WAREHOUSE_TIME, src) || QDELETED(src) || !Adjacent(H))
+	if (!do_after(H, RAIL_WAREHOUSE_TIME, src) || !use.current() || facing != dir || !stock_unchanged(snapshot))
 		busy = FALSE
 		return
 	var/action = options[choice]
 	if (istype(action, /obj/structure/rail_stored_unit))
 		var/obj/structure/rail_stored_unit/U = action
-		if (U.loc == src)
+		if (!QDELETED(U) && U.loc == src)
 			var/problem = retrieve_problem(U, retrieve_place(U))
 			if (problem)
 				to_chat(H, SPAN_WARNING(problem))
