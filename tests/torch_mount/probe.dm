@@ -110,6 +110,13 @@ var/eco_runtime_error = FALSE
 	Z.storage = null
 	Z.after_load()
 	eco_check(Z.storage && Z.storage.loc == Z && Z.storage.master_item == Z, "a mount without a holder rebuilds one")
+	// Prefilled map lanterns must stay lit after their first fuel tick.
+	var/obj/structure/torch_stand/lantern/prefilled = new(locate(10, 6, 1))
+	var/obj/item/flashlight/lantern/on/mapped_lantern = locate(/obj/item/flashlight/lantern/on) in prefilled.storage
+	var/starting_fuel = mapped_lantern?.fuel
+	eco_check(prefilled.icon_state == "torch_stand_lantern_on" && prefilled.light_range > 0, "a mapped lantern stand starts lit")
+	sleep(12)
+	eco_check(mapped_lantern?.on && mapped_lantern.fuel > 0 && mapped_lantern.fuel < starting_fuel && prefilled.icon_state == "torch_stand_lantern_on" && prefilled.light_range > 0, "a mapped lantern stand stays lit as its finite fuel starts burning")
 	// Other structures with a built-in holder share the same path.
 	var/obj/structure/katana_stand/K = new(locate(9, 6, 1))
 	var/obj/item/weapon/material/sword/katana/blade = new(locate(5, 5, 1))
