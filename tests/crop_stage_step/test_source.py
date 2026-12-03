@@ -59,7 +59,8 @@ def callback(growth):
     return head, body
 
 
-FIELDS = ('vstatic', 'stage', 'readyStageMin', 'readyStageMax', 'biomes', 'seasons', 'plant_nutrition')
+FIELDS = ('vstatic', 'stage', 'readyStageMin', 'readyStageMax', 'biomes', 'seasons', 'plant_nutrition',
+          'ripe_age_steps', 'ripe_age')
 METHODS = ('stageGrowth', 'advance_stage_if_allowed', 'set_dead', 'growth', 'prob', 'base_stage')
 
 
@@ -175,10 +176,11 @@ class Program:
 
     def run(self, kind='tomato', stage=6, nutrition=100, climate='temperate', season='SUMMER',
             map_id='continental', location=1, rolls=(0, 99, 49), retired=False, vstatic=False,
-            turf=True, area=True, blocked=False):
+            turf=True, area=True, blocked=False, ripe_age=0):
         biomes, seasons = crop_lists(kind)
         p = Plant(kind=kind, stage=stage, plant_nutrition=nutrition, biomes=biomes,
                   seasons=seasons, readyStageMin=7, readyStageMax=10, retired=retired,
+                  ripe_age=ripe_age, ripe_age_steps=RIPE_AGE_STEPS,
                   vstatic=vstatic, events=[])
         a = State(location=location, climate=climate) if area else None
         t = State(area=a, blocked=blocked, plant=p) if turf else None
@@ -220,6 +222,7 @@ class Program:
 
 
 CURRENT_GROWTH = block(SOURCE, GROWTH)
+RIPE_AGE_STEPS = int(re.search(r'(?m)^\tvar/ripe_age_steps = (\d+)', block(SOURCE, BASE.rstrip('/')))[1])
 BEFORE = Program(SOURCE, BASE_GROWTH)
 AFTER = Program(SOURCE, CURRENT_GROWTH)
 
@@ -286,10 +289,25 @@ class CropStageStep(unittest.TestCase):
         self.assertNotIn('base_stage', calls)
 
     def test_overripe_terminal_order_and_zero_nutrition_probability(self):
-        stage, events = self.parity(stage=10, nutrition=100)
+        stage, events = self.parity(stage=10, nutrition=100, ripe_age=RIPE_AGE_STEPS - 1)
         self.assertEqual(stage, 11)
         self.assertLess(events.index('set_dead'), events.index('growth_reentry'))
         self.assertIn(('prob', 20, 0), self.parity(nutrition=0, rolls=(0,))[1])
+
+    def test_ripe_crops_age_six_times_slower_and_growth_is_unchanged(self):
+        # Val 2026-12-03: crops lived too briefly. Growth to ripeness keeps one
+        # stage per successful step; each ripe stage needs RIPE_AGE_STEPS steps.
+        self.assertEqual(RIPE_AGE_STEPS, 6)
+        self.assertEqual(AFTER.run(stage=6, nutrition=100)[0], 7)
+        for ripe_age in range(RIPE_AGE_STEPS - 1):
+            self.assertEqual(AFTER.run(stage=7, nutrition=100, ripe_age=ripe_age)[0], 7)
+        self.assertEqual(AFTER.run(stage=7, nutrition=100, ripe_age=RIPE_AGE_STEPS - 1)[0], 8)
+        # A failed growth roll does not count toward ageing.
+        self.assertEqual(AFTER.run(stage=7, nutrition=0, rolls=(99,), ripe_age=RIPE_AGE_STEPS - 1)[0], 7)
+        # Lifespan in good soil: 6 growth steps, then 4 ripe stages before death.
+        old_life = 6 + 4
+        new_life = 6 + 4 * RIPE_AGE_STEPS
+        self.assertGreaterEqual(new_life, 3 * old_life)
 
     def test_helper_false_still_runs_terminal_check(self):
         for stage, expected in ((6, []), (11, ['dead'])):
@@ -328,7 +346,7 @@ class CropStageStep(unittest.TestCase):
             ('virtual dispatch', helper.replace('stageGrowth()', 'stage += 1'),
              dict(kind='turnip', blocked=True, stage=6)),
             ('terminal appearance', helper.replace('set_dead()', 'return'),
-             dict(stage=10, nutrition=100)),
+             dict(stage=10, nutrition=100, ripe_age=RIPE_AGE_STEPS - 1)),
             ('double advancement', helper.replace('\t\tstageGrowth()', '\t\tstageGrowth()\n\t\tstageGrowth()'),
              dict(stage=6, nutrition=100)),
         ]

@@ -400,6 +400,8 @@
 	var/harvest_verb = "harvest"
 	var/readyStageMin = 7
 	var/readyStageMax = 10
+	var/ripe_age = 0 // Growth steps taken since the last ripe stage.
+	var/ripe_age_steps = 6 // Growth steps per ripe stage: six times the old harvest window, three times the old lifespan.
 	var/plant = "name" // icon and name control, also harvested product type: /obj/item/weapon/reagent_containers/food/snacks/grown/plant
 	var/sprite_plant = null // Optional existing sprite family for new crops.
 	var/last_growth_sprite = 6 // Keep the last drawn stage visible until the crop ripens.
@@ -1205,14 +1207,25 @@
 		set_dead()
 
 /obj/structure/farming/plant/proc/stageGrowth()  // Uses plant_nutrition as Use the plant's nutrition as a chance to grow
+	var/grows = FALSE
 	if(plant_nutrition > 80) // Good soil, keep growing
-		stage += 1
+		grows = TRUE
 	else if (plant_nutrition >= 40 && prob(plant_nutrition))
-		stage += 1
+		grows = TRUE
 	else if (plant_nutrition > 0 && plant_nutrition < 40 && prob(40))
-		stage += 1
+		grows = TRUE
 	else if(prob(20))
-		stage += 1
+		grows = TRUE
+	if (!grows)
+		return
+	// A ripe crop ages one stage per ripe_age_steps growth steps, so it stays
+	// harvestable much longer before dying of old age. Growth is unchanged.
+	if (stage >= readyStageMin)
+		ripe_age += 1
+		if (ripe_age < ripe_age_steps)
+			return
+		ripe_age = 0
+	stage += 1
 
 /obj/structure/farming/plant/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (crop_genetics_tool(W, user)) // pollinating brush, breeder's notebook (crop_genetics.dm)

@@ -152,6 +152,7 @@ var/gh_runtime_error = FALSE
 	gh_check(gh_trials(P) == 0, "powered equipment cannot bypass ground pollution")
 	plot.pollution = 0
 	P.stage = P.readyStageMax
+	P.ripe_age = P.ripe_age_steps - 1 // last ripe step
 	P.plant_nutrition = 100
 	lamp_cable.powered = FALSE
 	P.advance_stage_if_allowed(FALSE)
