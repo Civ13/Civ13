@@ -185,7 +185,7 @@ class BackendContract(unittest.TestCase):
         ack = topic.index('message_type == "ack"')
         for guard in ('usr != user', 'href_list["window_id"] != window_id', 'href_list["generation"] != "[render_generation]"', 'status == STATUS_CLOSE'):
             self.assertLess(topic.index(guard), ack)
-        self.assertIn('if (frontend_ready)\n\t\t\tfrontend_acknowledged = TRUE', topic)
+        self.assertIn('if (frontend_ready && !frontend_acknowledged)\n\t\t\tfrontend_acknowledged = TRUE', topic)
 
     def test_transfer_invalidates_before_client_link_and_reopens_after_key_assignment(self):
         manager = (ROOT / 'code/modules/nano/nanomanager.dm').read_text()
