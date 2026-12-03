@@ -1034,7 +1034,7 @@ var/global/train_solo_move = FALSE
 // Works one control for user, who stands at a station that has it.
 /// Carries out the control choice chosen by user at their cab station.
 /obj/structure/trains/locomotive/proc/work_control(choice, mob/user)
-	if (!(choice in station_controls(cab_station(user))))
+	if (train_transfer_busy || !(choice in station_controls(cab_station(user))))
 		return
 	boiler_tick()
 	if (choice == start_text)
@@ -1377,7 +1377,7 @@ var/global/train_solo_move = FALSE
 
 /// Starts the driving loop of the locomotive, setting up the consist and the lineside watch.
 /obj/structure/trains/locomotive/proc/drive()
-	if (driving)
+	if (driving || train_transfer_busy)
 		return
 	driving = TRUE
 	automovement = TRUE
