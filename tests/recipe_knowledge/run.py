@@ -33,6 +33,7 @@ def main(argv=None):
     parser.add_argument('--byond-bin', required=True, help='directory with DreamMaker and DreamDaemon (pinned build)')
     parser.add_argument('--timeout', type=int, default=120)
     parser.add_argument('--compile-only', action='store_true', help='Compile fixture without launching DreamDaemon')
+    parser.add_argument('--era-only', action='store_true', help='Only run regional epoch checks')
     parser.add_argument('--trusted', action='store_true', help='Only with maintainer authorization for isolated fixture file IO')
     args = parser.parse_args(argv)
     bin_dir = Path(args.byond_bin)
@@ -77,7 +78,7 @@ def main(argv=None):
             shutil.copy(ROOT / (prefix + extension), temporary / ('probe' + extension))
         shutil.copytree(ROOT / 'config', temporary / 'config')
         argv_daemon = [str(daemon), 'probe.dmb', '0', '-invisible', '-close', '-params',
-                       'tested_commit=' + commit, '-log', 'runtime.log']
+                       'tested_commit=' + commit + ('&era_only=1' if args.era_only else ''), '-log', 'runtime.log']
         if args.trusted:
             argv_daemon.append('-trusted')
         try:
