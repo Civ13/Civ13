@@ -962,28 +962,20 @@ var/global/datum/shard_group/shard_group = new
 		if("MISMATCH") return "wrong server"
 	return "not answering"
 
-/client/verb/view_regions()
-	set name = "Regions"
-	set category = "OOC"
-	show_regions()
-
-/client/var/tmp/region_wake_nonce
-/client/var/tmp/region_wake_policy_digest
-
-// Read the host-owned grant on each use. A changed file invalidates previously
-// issued links, including a selection waiting for the doorman's status reply.
-/client/proc/regions_wake_token()
-	if(!holder || holder.owner != src || !check_rights(R_SERVER, FALSE, src))
-		region_wake_nonce = null
+// Use the instance's existing host account declaration.
+/proc/regions_wake_host_ckey()
+	var/host_file = "config/host.txt"
+	if(!fexists(host_file) || length(file(host_file)) > 128)
 		return null
-	var/account = ckey(key)
+	var/host_key = trim(file2text(host_file))
+	if(!host_key || findtext(host_key, "\n") || findtext(host_key, ascii2text(13)) || IsGuestKey(host_key))
+		return null
+	return ckey(host_key)
+
+/proc/regions_wake_grant_digest(account)
 	var/policy_file = "config/regions-admin-wake.txt"
 	var/policy = fexists(policy_file) ? file2text(policy_file) : null
-	var/digest = policy ? md5(policy) : null
-	if(digest != region_wake_policy_digest)
-		region_wake_policy_digest = digest
-		region_wake_nonce = null
-	if(!account || !policy)
+	if(!policy)
 		return null
 	var/list/lines = splittext(replacetext(policy, "[ascii2text(13)]\n", "\n"), "\n")
 	if(lines[1] != "enabled")
@@ -998,7 +990,31 @@ var/global/datum/shard_group/shard_group = new
 			return null
 		if(grantee == account)
 			granted = TRUE
-	if(!granted)
+	return granted ? md5(policy) : null
+
+/client/verb/view_regions()
+	set name = "Regions"
+	set category = "OOC"
+	show_regions()
+
+/client/var/tmp/region_wake_nonce
+/client/var/tmp/region_wake_authority
+
+// Recheck the current authority on each use, including after a status reply.
+// Links issued as host cannot be reused under a delegated grant.
+/client/proc/regions_wake_token()
+	var/account = ckey(key)
+	var/authority
+	if(account && !IsGuestKey(key) && account == regions_wake_host_ckey())
+		authority = "host:[account]"
+	else if(account && holder && holder.owner == src && check_rights(R_SERVER, FALSE, src))
+		var/digest = regions_wake_grant_digest(account)
+		if(digest)
+			authority = "delegate:[account]:[digest]"
+	if(authority != region_wake_authority)
+		region_wake_authority = authority
+		region_wake_nonce = null
+	if(!authority)
 		return null
 	if(!region_wake_nonce)
 		region_wake_nonce = md5("[world.realtime]-[REF(src)]-[rand(1, 1000000000)]")
