@@ -226,8 +226,8 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy && can_fit(C)) options += "Fit to wearer"
 	if (!busy && can_rebuild(C)) options += "Rebuild"
-	var/action = player_input(H, bench_status(), name, null, "anything", options, TRUE)
-	if (!can_use(H)) return
+	var/action = bench_action(H, bench_status(), options)
+	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Status") to_chat(H, bench_status())
@@ -237,9 +237,9 @@
 			for (var/mob/living/human/M in fit_candidates())
 				people[M == H ? "Yourself ([M.real_name])" : M.real_name] = M
 			if (!people.len) return
-			var/pick = player_input(H, "Fit [C] to whom? They must stay beside the bench.", name, null, "anything", people, TRUE)
+			var/pick = bench_action(H, "Fit [C] to whom? They must stay beside the bench.", people)
 			var/mob/living/human/wearer = pick ? people[pick] : null
-			if (wearer && can_use(H)) fit(H, wearer)
+			if (!QDELETED(src) && !QDELETED(H) && !QDELETED(wearer) && can_use(H)) fit(H, wearer)
 
 #undef ARMOURER_FIT_RELIEF
 #undef ARMOURER_FIT_LEATHER
