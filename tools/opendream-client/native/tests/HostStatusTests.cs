@@ -106,6 +106,20 @@ internal static class HostStatusTests {
                 ByondStatusTests.Packet("{\"players\":1,\"map_name\":\"Gaia\"}")), () => now);
         }
         var hostStates = new Dictionary<GameTarget, DormantServer> { [gaia] = sleeping };
+        var availabilityCalls = 0;
+        var availability = new ServerDiscovery(_ => throw new Exception("Gateway availability queried a game port"), _ => {
+            availabilityCalls++;
+            return Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(hostStates);
+        }, _ => throw new Exception("Gateway availability attempted to wake a world"));
+        hostStates[gaia] = sleeping with { State = "awake" };
+        Require(await availability.CheckGateway("ValZarGaming") == "awake" && availabilityCalls == 1,
+            "Gateway check did not use the host's state for the configured gate");
+        Require(await availability.CheckGateway("Civ13.com") == null && availabilityCalls == 1,
+            "Gateway check contacted a provider without a configured gate");
+        hostStates[gaia] = sleeping with { Routed = true };
+        Require(await availability.CheckGateway("ValZarGaming") == null && availabilityCalls == 2,
+            "Gateway availability accepted a routed instance");
+        hostStates[gaia] = sleeping;
         var snapshot = await new ServerDiscovery(Direct, _ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(hostStates)).Fetch("ValZarGaming");
         Require(queried.SequenceEqual(new[] { targets[1] }) && snapshot.Servers.Count == 1 && snapshot.Dormant?.Single() == sleeping,
             "Browsing queried a sleeping server or dropped it");

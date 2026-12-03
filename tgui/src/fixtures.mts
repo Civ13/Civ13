@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -17,7 +17,7 @@ export const screens: Fixture[] = [];
 const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520],
-  'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
+  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
@@ -58,6 +58,16 @@ add('warehouse', 'warehouse_book.tmpl', { items: [{ name: 'Oak planks', amount: 
 // The rest of the windows, so a UI change can be compared before and after.
 const craftRow = (id: string, name: string, state: string, extra: Data = {}) => ({ id, name, state, category: 'General', purpose: 'Building', pinned: 0, recent: 0, cost: '4 logs', why: '', tools: '', desc: '', built: 0, one_per_turf: 0, on_floor: 0, time: 140, makes: 1, batches: state === 'ready' ? 1 : 0, atlas: 0, image: '', ...extra });
 add('religion-list', 'religion_list.tmpl', { religions: [{ name: 'Sun Wardens', tradition: 'Priests', members: 14 }, { name: 'River Mothers', tradition: 'Shamans', members: 6 }, { name: 'Order of the Ash', tradition: 'Monks', members: 0 }] });
+add('farmers-almanac', 'farmers_almanac.tmpl', {
+  region: 'Gaia', climate: 'Temperate', season_id: 'WINTER', temperature: 4, sky: 'Snow',
+  seasons: [{ id: 'WINTER', label: 'Winter' }, { id: 'SUMMER', label: 'Summer' }],
+  crops: [
+    { id: 'turnip', name: 'turnip seeds', seasons: ['WINTER', 'SUMMER'], outdoors: 'suitable', hardy: 1,
+      harvest: { kind: 'food', product: 'turnip', serving: 'turnip', points: 60 } },
+    { id: 'wheat', name: 'wheat seeds', seasons: ['SUMMER'], outdoors: 'suitable',
+      harvest: { kind: 'food', product: 'wheat', serving: 'wheat', points: 30, uses: ['Can be milled'] } },
+  ],
+}, "Farmer's Almanac", undefined, 1);
 add('ship-stocks', 'ship_stocks.tmpl', { stocks: ([['Treasury', 1240, 'reales'], ['Wood', 86, 'logs'], ['Cloth', 40, 'sheets'], ['Rope', 22, 'coils'], ['Food', 310, 'doses']] as [string, number, string][]).map(([label, amount, unit]) => ({ label, amount, unit })) });
 add('crew-log', 'crew_log.tmpl', { crew: [['Anne Hale', 'Captain'], ['Tom Reed', 'Boatswain'], ['Will Marsh', 'Sailor'], ['Edda Stone', 'Surgeon']].map(([name, job]) => ({ name, job })) });
 add('faction-list', 'faction_list.tmpl', { factions: [{ name: 'Dawnward Guild', motto: 'Build together', flavour: 'A fictional fellowship.', members: 4, symbol: '', renamed: '', nation: 'Lantern League' }, { name: 'Ash Company', members: 1, symbol: '', nation: '' }] });

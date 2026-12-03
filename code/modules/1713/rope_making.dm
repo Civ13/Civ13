@@ -116,14 +116,35 @@
 /obj/structure/hemp_dressing_bench
 	name = "hemp dressing bench"
 	desc = "A hand-worked brake, scutching board and comb. Load a retted hemp bundle; use by hand to dry, break woody stems, scutch away shives, then comb the fibres. Drag onto yourself to recover the batch."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "drying_rack_empty"
+	icon = 'icons/obj/hemp_bench.dmi'
+	icon_state = "hemp_bench"
 	anchored = TRUE
 	density = TRUE
 	var/tmp/working = FALSE
 
 /obj/structure/hemp_dressing_bench/persistence_runtime_var(key)
 	return key == "working" || ..()
+
+// Shows the loaded bundle by its finished stages (hemp_bench_1 to hemp_bench_4) and the stage being worked.
+/obj/structure/hemp_dressing_bench/update_icon()
+	icon = initial(icon)
+	var/obj/item/hemp_rope_bundle/B = locate() in contents
+	if (!B || QDELETED(B))
+		icon_state = "hemp_bench"
+	else
+		icon_state = "hemp_bench_[max(1, min(4, round(B.stage)))][working ? "_work" : ""]"
+
+/obj/structure/hemp_dressing_bench/after_load()
+	..()
+	update_icon()
+
+/obj/structure/hemp_dressing_bench/Entered(atom/movable/AM, atom/old_loc, special_event)
+	..()
+	update_icon()
+
+/obj/structure/hemp_dressing_bench/Exited(atom/movable/AM, atom/new_loc)
+	..()
+	update_icon()
 
 /obj/structure/hemp_dressing_bench/attackby(obj/item/W, mob/user)
 	if (!istype(W, /obj/item/hemp_rope_bundle))
@@ -146,9 +167,11 @@
 	var/old_stage = B.stage
 	var/turf/site = loc
 	var/datum/admission = persistence_admission_identity
+	update_icon()
 	var/completed = user.rope_making_wait(100, src)
 	if (!completed || !crafting_node_allowed(user, "basic_tools") || !rope_worker_ready(user, src) || admission != persistence_admission_identity || loc != site || !anchored || !B || QDELETED(B) || B.loc != src || B.stage != old_stage)
 		working = FALSE
+		update_icon()
 		return FALSE
 	B.stage++
 	if (B.stage == 5)
@@ -158,6 +181,7 @@
 		var/list/steps = list("retted", "dried", "broken", "scutched")
 		to_chat(user, SPAN_NOTICE("The hemp has been [steps[B.stage]]. Use the bench again for the next stage."))
 	working = FALSE
+	update_icon()
 	return TRUE
 
 /obj/structure/hemp_dressing_bench/MouseDrop(atom/over_object)

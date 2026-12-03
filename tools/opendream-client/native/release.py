@@ -1,4 +1,4 @@
-"""Exact-tag native launcher publication. No release creation or asset overwrite."""
+"""Stage exact native launcher drafts and publish exact tags without overwriting assets."""
 import argparse
 import base64
 import hashlib
@@ -74,6 +74,11 @@ def make_plan(event, configured, head, tagged_head, byond):
         raise ValueError('Release identity, publication state or exact tag commit is invalid.')
     if tag.lower().startswith('byond-toolchain-cache-'):
         raise ValueError('BYOND toolchain cache releases are not launcher releases.')
+    return release_plan(release, configured, head, byond)
+
+
+def release_plan(release, configured, head, byond):
+    tag = release['tag_name']
     configured_version = configured.get('version')
     if configured.get('schema') != 1:
         raise ValueError('Invalid launcher version configuration.')
@@ -116,6 +121,21 @@ class GitHub:
                         '--pattern', name, '--dir', str(destination)], check=True)
         return destination / name
 
+    def upload_draft_asset(self, release_id, path):
+        url = f'https://uploads.github.com/repos/{REPO}/releases/{release_id}/assets?name={quote(path.name)}'
+        result = subprocess.run(['gh', 'api', url, '--method', 'POST', '--input', str(path),
+                                 '--header', 'Content-Type: application/octet-stream'], capture_output=True)
+        if result.returncode:
+            raise ApiError(f'GitHub did not confirm upload of {path.name} to draft {release_id}.')
+
+    def download_asset(self, asset_id, destination):
+        with destination.open('wb') as stream:
+            result = subprocess.run(['gh', 'api', f'repos/{REPO}/releases/assets/{asset_id}',
+                                     '--header', 'Accept: application/octet-stream'],
+                                    stdout=stream, stderr=subprocess.PIPE)
+        if result.returncode:
+            raise ApiError(f'GitHub did not return the contents of draft asset {asset_id}.')
+
 
 def check_release(api, plan):
     release = api.api(f"releases/{plan['release_id']}")
@@ -152,15 +172,32 @@ def asset_url(asset, plan):
 
 def verify_asset(api, plan, asset, local):
     asset_url(asset, plan)
+    expected = verify_asset_metadata(asset, local)
+    with tempfile.TemporaryDirectory(prefix='civ13-release-readback-') as temporary:
+        received = api.download(plan['tag'], local.name, Path(temporary))
+        if digest(received) != expected:
+            raise ValueError('Release asset readback hash differs; feed unchanged.')
+
+
+def verify_asset_metadata(asset, local):
     expected = digest(local)
     if asset.get('state') != 'uploaded' or asset.get('size') != local.stat().st_size:
         raise ValueError('Existing or uploaded release asset is incomplete or differs in size.')
     if asset.get('digest') and asset['digest'] != 'sha256:' + expected:
         raise ValueError('Release asset digest differs; immutable assets will not be overwritten.')
-    with tempfile.TemporaryDirectory(prefix='civ13-release-readback-') as temporary:
-        received = api.download(plan['tag'], local.name, Path(temporary))
+    return expected
+
+
+def verify_draft_asset(api, asset, local):
+    expected = verify_asset_metadata(asset, local)
+    asset_id = asset.get('id')
+    if type(asset_id) is not int or asset_id <= 0:
+        raise ValueError('Draft asset ID is invalid.')
+    with tempfile.TemporaryDirectory(prefix='civ13-draft-readback-') as temporary:
+        received = Path(temporary) / local.name
+        api.download_asset(asset_id, received)
         if digest(received) != expected:
-            raise ValueError('Release asset readback hash differs; feed unchanged.')
+            raise ValueError('Draft asset readback hash differs.')
 
 
 def feed_policy(current, desired):
@@ -211,11 +248,7 @@ def activate_feed(api, desired):
     return 'activated'
 
 
-def publish(api, plan, executable, output, client_channel, byond, inspect=inspect_byond):
-    # Refuse stale/wrong embedded requirements before touching release assets/feed.
-    if verify_byond(executable, byond, inspect) != plan['byond']:
-        raise ValueError('BYOND compiler contract changed after release planning.')
-    check_release(api, plan)
+def release_assets(plan, executable, output, client_channel):
     sha256 = digest(executable)
     output.mkdir(parents=True, exist_ok=True)
     checksum = output / 'Civ13.exe.sha256'
@@ -223,7 +256,64 @@ def publish(api, plan, executable, output, client_channel, byond, inspect=inspec
     metadata = output / 'native-launcher-release.json'
     metadata.write_bytes(encoded({**plan, 'exe': {'name': 'Civ13.exe', 'sha256': sha256,
                         'size': executable.stat().st_size}, 'client_channel_sha256': digest(client_channel)}))
-    paths = [executable, checksum, metadata]
+    return executable, checksum, metadata
+
+
+def check_draft(api, release_id, head, configured_version):
+    if type(release_id) is not int or release_id <= 0 or not SHA.fullmatch(head):
+        raise ValueError('Expected a numeric draft release ID and full build SHA.')
+    draft = api.api(f'releases/{release_id}')
+    if (draft.get('id') != release_id or draft.get('draft') is not True
+            or draft.get('prerelease') is not False or draft.get('target_commitish') != head
+            or draft.get('tag_name') != 'launcher-v' + configured_version):
+        raise ValueError('Expected the unpublished stable launcher draft for this exact build SHA.')
+    tag = quote(draft['tag_name'], safe='')
+    try:
+        api.api('git/ref/tags/' + tag)
+    except ApiError as error:
+        if error.status != 404:
+            raise
+    else:
+        if api.api('commits/' + tag)['sha'] != head:
+            raise ValueError('An existing draft tag resolves to a different commit.')
+    return draft
+
+
+def stage_draft(api, release_id, configured, head, executable, output, client_channel, byond,
+                inspect=inspect_byond):
+    configured_version = configured.get('version')
+    version(configured_version)
+    draft = check_draft(api, release_id, head, configured_version)
+    if executable.name != 'Civ13.exe' or executable.stat().st_size == 0:
+        raise ValueError('A nonempty tested Civ13.exe is required.')
+    plan = release_plan(draft, configured, head, byond)
+    verify_byond(executable, byond, inspect)
+    paths = release_assets(plan, executable, output, client_channel)
+    assets = asset_map(api, plan)
+    for path in paths:
+        if path.name in assets:
+            verify_draft_asset(api, assets[path.name], path)
+    for path in paths:
+        if path.name not in assets:
+            check_draft(api, release_id, head, configured_version)
+            api.upload_draft_asset(release_id, path)
+    assets = asset_map(api, plan)
+    for path in paths:
+        if path.name not in assets:
+            raise ValueError('Draft upload incomplete.')
+        verify_draft_asset(api, assets[path.name], path)
+    check_draft(api, release_id, head, configured_version)
+    return {'draft': True, 'release_id': release_id, 'tag': plan['tag'], 'head': head, 'version': plan['version'],
+            'assets': [{key: assets[path.name].get(key) for key in ('id', 'name', 'size', 'digest')}
+                       for path in paths], 'sha256': digest(executable)}
+
+
+def publish(api, plan, executable, output, client_channel, byond, inspect=inspect_byond):
+    # Refuse stale/wrong embedded requirements before touching release assets/feed.
+    if verify_byond(executable, byond, inspect) != plan['byond']:
+        raise ValueError('BYOND compiler contract changed after release planning.')
+    check_release(api, plan)
+    paths = release_assets(plan, executable, output, client_channel)
     assets = asset_map(api, plan)
     # Validate every pre-existing asset before adding missing ones; never --clobber.
     for path in paths:
@@ -239,6 +329,7 @@ def publish(api, plan, executable, output, client_channel, byond, inspect=inspec
             raise ValueError('Release upload incomplete; feed unchanged.')
         verify_asset(api, plan, assets[path.name], path)
     check_release(api, plan)
+    sha256 = digest(executable)
     desired = {'schema': 1, 'version': plan['version'], 'url': asset_url(assets['Civ13.exe'], plan), 'sha256': sha256}
     # Stable releases only. Prereleases generate assets without changing the stable feed.
     result = 'prerelease-not-activated' if plan['prerelease'] else activate_feed(api, desired)
@@ -251,10 +342,11 @@ def git(*args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['plan', 'publish', 'verify-byond'])
+    parser.add_argument('mode', choices=['plan', 'publish', 'verify-byond', 'stage-draft'])
     parser.add_argument('--event', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--draft-release-id', type=int)
     options = parser.parse_args()
     native = Path(__file__).resolve().parent
     byond = json.loads((native.parents[1] / 'byond/version.json').read_text(encoding='utf-8'))
@@ -263,11 +355,18 @@ def main():
             parser.error('--executable is required')
         print(json.dumps(verify_byond(options.executable, byond)))
         return
+    configured = json.loads((native / 'version.json').read_text())
+    if options.mode == 'stage-draft':
+        if not options.draft_release_id or not options.output or not options.executable:
+            parser.error('--draft-release-id, --output and --executable are required for draft staging')
+        print(json.dumps(stage_draft(GitHub(), options.draft_release_id, configured, git('rev-parse', 'HEAD'),
+                                     options.executable, options.output, native.parent / 'channel.json', byond)))
+        return
     if not options.event or not options.output:
         parser.error('--event and --output are required for release planning/publication')
     event = json.loads(options.event.read_text(encoding='utf-8-sig'))
     tag = event.get('release', {}).get('tag_name', '')
-    plan = make_plan(event, json.loads((native / 'version.json').read_text()), git('rev-parse', 'HEAD'),
+    plan = make_plan(event, configured, git('rev-parse', 'HEAD'),
                      git('rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}'), byond)
     options.output.mkdir(parents=True, exist_ok=True)
     if options.mode == 'plan':
