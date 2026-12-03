@@ -70,31 +70,37 @@ var/global/list/orbit_freight_dispatchers = list()
 	if (party && party != mine)
 		to_chat(user, SPAN_WARNING("\The [src] runs a route for [party_train_party_name(party)]."))
 		return
-	var/list/options = list(party ? "Set the load" : "Set up a route")
+	var/datum/orbit_freight_menu/menu = new(src, user)
+	var/list/route = list(party, by, load, paused)
+	var/list/options = list(picker_option(party ? "Set the load" : "Set up a route", "", src, value = "set"))
 	if (party)
-		options += list(paused ? "Resume" : "Pause", "Clear the route")
-	options += "Cancel"
-	var/choice = WWinput(user, party ? "Route of [party_train_party_name(party)]: launch at [load] item\s[paused ? ", paused" : ""]." : "Run this pad as a freight route for [party_train_party_name(mine)]?", capitalize(name), "Cancel", options)
-	if (choice == "Cancel" || QDELETED(src) || !in_range(src, user) || user.incapacitated() || (party && party != mine))
+		options += list(picker_option(paused ? "Resume" : "Pause", "", src, value = paused ? "resume" : "pause"))
+		options += list(picker_option("Clear the route", "", src, value = "clear"))
+	var/action = pick_option(user, party ? "Route of [party_train_party_name(party)]: launch at [load] item\s[paused ? ", paused" : ""]." : "Run this pad as a freight route for [party_train_party_name(mine)]?", capitalize(name), options)
+	if (!action || !route_menu_current(menu, mine, route))
 		return
-	switch (choice)
-		if ("Set up a route", "Set the load")
+	switch (action)
+		if ("set")
 			var/list/loads = list()
 			for (var/n in 1 to LANDER_CARGO_MAX)
 				loads += "[n]"
 			var/pick = player_input(user, "Launch each freighter once its hold carries how many items?", capitalize(name), "[load]", "anything", loads, TRUE)
-			if (!pick || QDELETED(src) || !in_range(src, user) || (party && party != mine))
+			if (!(pick in loads) || !route_menu_current(menu, mine, route))
 				return
 			set_route(user, text2num(pick))
 			to_chat(user, SPAN_NOTICE("\The [src] will launch each freighter at the pad once it holds [load] item\s."))
-		if ("Pause", "Resume")
-			paused = !paused
+		if ("pause", "resume")
+			paused = action == "pause"
 			to_chat(user, SPAN_NOTICE(paused ? "You pause the route." : "You resume the route."))
-		if ("Clear the route")
+		if ("clear")
 			party = null
 			by = null
 			paused = FALSE
 			to_chat(user, SPAN_NOTICE("You clear the route."))
+
+/// Checks that the player's party and the displayed route still match their selection.
+/obj/structure/freight_dispatcher/proc/route_menu_current(datum/orbit_freight_menu/menu, mine, list/route)
+	return menu && menu.equipment == src && length(route) == 4 && menu.current() && party_train_party_of(menu.user) == mine && party == route[1] && by == route[2] && load == route[3] && paused == route[4]
 
 /// Sets the dispatcher's route for user's party and the number of items per load, between 1 and the cargo maximum.
 /obj/structure/freight_dispatcher/proc/set_route(mob/living/human/user, n)

@@ -433,7 +433,7 @@ var/global/list/safehouse_depots = list()
 	if(!action || !menu.current() || busy || party_freight_busy())
 		return
 	if(action == "rooms")
-		rooms_menu(H, party)
+		rooms_menu(menu)
 		return
 	if(action == "forward")
 		forward_menu(menu)
