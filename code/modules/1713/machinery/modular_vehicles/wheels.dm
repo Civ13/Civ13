@@ -222,14 +222,16 @@
 		for(var/obj/item/vehicleparts/wheel/modular/MW in M)
 			M.remove_from_mob(MW)
 			MW.forceMove(src)
-			if (wheel && wheel.control && wheel.control.axis && wheel.control.axis.engine && wheel.control.axis.engine.on)
-				wheel.control.axis.engine.on = FALSE
-				wheel.control.axis.moving = FALSE
-				wheel.control.axis.currentspeed = 0
-				wheel.control.axis.engine.update_icon()
-				to_chat(user, "You stop \the [wheel.control.axis].")
-				for (var/obj/structure/vehicleparts/movement/W in wheel.control.axis.wheels)
-					W.update_icon()
+		// Using the wheel on the seat returns it before unbuckling.
+		var/obj/structure/vehicleparts/axis/vehicle = wheel?.control?.axis
+		if (vehicle?.engine?.on)
+			vehicle.engine.on = FALSE
+			vehicle.moving = FALSE
+			vehicle.currentspeed = 0
+			vehicle.engine.update_icon()
+			to_chat(user, "You stop \the [vehicle].")
+			for (var/obj/structure/vehicleparts/movement/W in vehicle.wheels)
+				W.update_icon()
 	return M
 
 /obj/structure/bed/chair/drivers/update_icon()

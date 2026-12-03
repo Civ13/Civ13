@@ -229,6 +229,25 @@ var/naval_runtime_error = FALSE
 	turret.tank_hud_redraw()
 	naval_check(!turret.tank_hud_pending, "and redraws when its timer fires")
 
+	// Using the held wheel on the seat returns it before asking to unbuckle.
+	crew_stand(cat)
+	cat.species = new /datum/species/human
+	cat.body_build = new /datum/body_build
+	var/obj/item/vehicleparts/wheel/modular/steering = D.wheel
+	naval_check(D.buckle_mob(cat) && steering.loc == cat && tank.driver == cat, "the driver buckles in and takes the wheel")
+	E.on = TRUE
+	tank.moving = TRUE
+	tank.currentspeed = 2
+	D.attackby(steering, cat)
+	naval_check(!cat.buckled && !D.buckled_mob && !tank.driver && steering.loc == D, "using the wheel on the seat dismounts the driver and returns the wheel")
+	naval_check(!E.on && !tank.moving && tank.currentspeed == 0, "dismounting with the steering wheel stops the engine and vehicle")
+	naval_check(D.buckle_mob(cat) && steering.loc == cat && tank.driver == cat, "the driver can buckle back in and take control again")
+	E.on = TRUE
+	tank.moving = TRUE
+	tank.currentspeed = 2
+	D.user_unbuckle_mob(cat)
+	naval_check(!E.on && !tank.moving && tank.currentspeed == 0 && steering.loc == D, "direct unbuckling still returns the wheel and stops the vehicle")
+
 	// Aircraft keep their own row.
 	var/obj/structure/bed/chair/drivers/plane_seat = new(locate(30, 30, 1))
 	plane_seat.axis = new /obj/structure/vehicleparts/axis/aircraft(locate(30, 31, 1))
