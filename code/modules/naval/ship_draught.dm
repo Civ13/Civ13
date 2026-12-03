@@ -1131,6 +1131,33 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (D)
 		qdel(D)
 
+/// Ask for a design-sheet action and discard an answer if the sheet or user changed.
+/obj/item/ship_draught/proc/draught_pick_action(mob/living/human/H, summary, list/options)
+	if (QDELETED(H) || QDELETED(src) || H.incapacitated() || !in_reach(H) || persistence_admission_blocked())
+		return null
+	var/client/connection = H.client
+	var/expected_code = draught_code
+	var/datum/admission = persistence_admission_identity
+	var/list/rows = list()
+	for (var/label in options)
+		if (label != "Cancel")
+			rows += list(picker_option(label, "", rows.len ? null : src))
+	// A full report can scroll every choice out of the initial view.
+	var/report_start = findtext(summary, "<br>")
+	if (report_start)
+		rows += list(picker_option("Read plan summary", ""))
+	var/heading = report_start ? copytext(summary, 1, report_start) : summary
+	var/plain_summary = html_decode(strip_html_properly(heading))
+	var/choice = pick_option(H, plain_summary, name, rows)
+	if (!choice || QDELETED(H) || QDELETED(src) || H.incapacitated() || !in_reach(H))
+		return null
+	if (H.client != connection || (connection && connection.mob != H) || draught_code != expected_code || persistence_admission_changed(admission))
+		return null
+	if (choice == "Read plan summary")
+		to_chat(H, summary)
+		return null
+	return choice
+
 /obj/item/ship_draught/attack_self(mob/living/human/H)
 	if (!istype(H))
 		return
@@ -1221,14 +1248,8 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 			options.Insert(13, "Draw a rocket on the sheet")
 			options.Insert(14, "Draw an underwater base on the sheet")
 			options.Insert(15, "Draw a spacecraft on the sheet")
-	var/client/harbor_connection = H.client
-	var/datum/harbor_admission = persistence_admission_identity
-	var/list/rows = list()
-	for (var/label in options)
-		if (label != "Cancel")
-			rows += list(picker_option(label, "", src))
-	var/summary = D ? html_decode(strip_html_properly(replacetext(D.summary_text(), "<br>", " | "))) : "The sheet is blank. Hold a pen or pencil to start a design."
-	var/choice = pick_option(H, summary, name, rows)
+	var/summary = D ? D.summary_text() : "The sheet is blank. Hold a pen or pencil to start a design."
+	var/choice = draught_pick_action(H, summary, options)
 	if (choice == "Draw on the sheet")
 		open_designer(H)
 	else if (choice == "Draw waterworks on the sheet" && !draught_code)
@@ -1253,7 +1274,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		open_train_designer(H)
 	else if (choice == "Draw a railway on the sheet" && !draught_code)
 		open_rail_designer(H)
-	else if (choice == "Draw a harbor on the sheet" && !draught_code && H.client == harbor_connection && !persistence_admission_changed(harbor_admission))
+	else if (choice == "Draw a harbor on the sheet" && !draught_code)
 		open_harbor_designer(H)
 	else if (choice == "Draw a space station on the sheet" && !draught_code)
 		open_station_designer(H)

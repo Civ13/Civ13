@@ -360,7 +360,7 @@
 	var/client/connection = H.client
 	var/expected_code = draught_code
 	var/datum/admission = persistence_admission_identity
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Open Harbor Planner", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Open Harbor Planner", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (!harbor_can_draw(H, src) || H.client != connection || draught_code != expected_code || persistence_admission_changed(admission))
 		return
 	switch (choice)

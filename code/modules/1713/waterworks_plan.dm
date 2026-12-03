@@ -270,8 +270,9 @@
 		options.Insert(3, pull)
 		if (share)
 			options.Insert(4, share)
-	var/choice = WWinput(H, "[D.name]: [D.route.len] drawn tiles. For a site preview, stand at the south-west corner and open the planner.", name, "Cancel", options)
-	if (!waterworks_context(H, actor, identity, current))
+	var/site = waterworks_peg_set
+	var/choice = draught_pick_action(H, "[D.name]: [D.route.len] drawn tiles. For a site preview, stand at the south-west corner and open the planner.", options)
+	if (!choice || waterworks_peg_set != site || !waterworks_context(H, actor, identity, current))
 		return
 	if (share && choice == share)
 		peg_share_toggle(H, waterworks_peg_set)

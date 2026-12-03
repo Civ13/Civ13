@@ -455,7 +455,7 @@
 
 /// Shows H a menu to draw on, export or import the sheet's airship design D.
 /obj/item/ship_draught/proc/air_sheet_menu(mob/living/human/H, datum/air_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_air_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)

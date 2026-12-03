@@ -563,7 +563,7 @@
 
 /// Shows H the train sheet menu for drawing, exporting and importing designs.
 /obj/item/ship_draught/proc/train_sheet_menu(mob/living/human/H, datum/train_draught/D)
-	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
+	var/choice = draught_pick_action(H, D.summary_text(), list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL))
 	if (choice == "Draw on the sheet")
 		open_train_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)

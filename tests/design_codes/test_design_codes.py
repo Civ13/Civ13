@@ -154,6 +154,7 @@ class PlanCodesTest(unittest.TestCase):
         for path in self.MENUS:
             with self.subTest(path=path):
                 text = read(path)
+                self.assertIn('var/choice = draught_pick_action(H, ', text)
                 self.assertIn('DRAUGHT_EXPORT_LABEL', text)
                 self.assertIn('DRAUGHT_IMPORT_LABEL', text)
                 self.assertIn('draught_export(H, D.name)', text)

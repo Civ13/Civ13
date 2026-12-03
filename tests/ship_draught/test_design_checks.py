@@ -37,12 +37,26 @@ def book(kind, source=None):
 
 
 class PartDescriptions(unittest.TestCase):
-    def test_spacecraft_picker_uses_a_plain_text_summary(self):
+    def test_design_sheet_actions_use_guarded_picker(self):
+        source = SHIP
+        pick = source.split('/obj/item/ship_draught/proc/draught_pick_action(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('findtext(summary, "<br>")', pick)
+        self.assertIn('copytext(summary, 1, report_start)', pick)
+        self.assertIn('strip_html_properly(heading)', pick)
+        self.assertIn('picker_option("Read plan summary", "")', pick)
+        self.assertIn('picker_option(label, "", rows.len ? null : src)', pick)
+        before, after = pick.split('pick_option(H, plain_summary, name, rows)', 1)
+        self.assertIn('var/expected_code = draught_code', before)
+        self.assertIn('var/datum/admission = persistence_admission_identity', before)
+        for guard in ('QDELETED(src)', '!in_reach(H)', 'H.client != connection',
+                      'connection.mob != H', 'draught_code != expected_code',
+                      'persistence_admission_changed(admission)'):
+            self.assertIn(guard, after)
+        self.assertLess(after.index('persistence_admission_changed(admission)'), after.index('to_chat(H, summary)'))
         source = (SPACE / 'spacecraft_plan.dm').read_text(encoding='utf-8')
         menu = source.split('/obj/item/ship_draught/proc/spacecraft_sheet_menu(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('strip_html_properly(replacetext(D.summary_text(), "<br>", " | "))', menu)
-        self.assertIn('pick_option(H, summary, name, rows)', menu)
-        for action in ('open_spacecraft_designer(H)', 'draught_export(H, D.name)', 'draught_import(H)'):
+        for action in ('draught_pick_action(H, D.summary_text()', 'open_spacecraft_designer(H)',
+                       'draught_export(H, D.name)', 'draught_import(H)'):
             self.assertIn(action, menu)
 
     def test_every_ship_part_is_described(self):
