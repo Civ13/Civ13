@@ -139,8 +139,9 @@ At startup in `PERSISTENCE` mode with book research on,
 `start_book_research_world()` sets the world to 5000 B.C. with no ages done
 and auto-research off. A restored save then replaces this with its own era,
 so only a fresh world starts in the Stone Age. A faction founder receives the
-Stone Age master book (every era-0 chapter, `stone_age_node_ids()`) and a
-pencil; the chapters still have to be studied.
+blank book and a writing slate. Place the book on a research bench, choose
+a root subject such as Basic Toolmaking, and work with the slate. Study the
+finished chapter to learn it. Existing books keep their chapters.
 
 The launch wipe is an operator step, not code: turn on `recipe_books` and
 `book_research` for the Persistence maps, then use **Fresh world** for each

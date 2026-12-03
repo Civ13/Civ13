@@ -3,8 +3,8 @@
 // ------------------------------------------------------------
 // A fresh Persistence world with book research starts in the Stone Age
 // (a restored save keeps its own era). Each new faction's founder gets
-// the Stone Age master book, holding every era-0 chapter, and a writing
-// slate (a pencil can still be cut from a plank by anyone, for writing in books).
+// a blank book and a writing slate. The first chapters must be researched
+// on a bench, not handed out with the founding gift.
 // ============================================================
 
 /// Starts the world in the book research setup, resetting the age and its progress. Returns FALSE if not enabled.
@@ -34,6 +34,7 @@
 			ids += node_id
 	return ids
 
+// Retained for admin tooling and fixtures that model existing master books.
 /// Creates a Stone Age master book at site holding every Stone Age chapter.
 /proc/create_stone_age_master_book(turf/site)
 	var/obj/item/weapon/book/B = new(site)
@@ -44,15 +45,15 @@
 		B.add_research_chapter(node_id, FALSE, null, "")
 	return B
 
-// The founding gift. Returns the book, or null when book research is off.
+// The founding gift. Returns the blank book, or null when book research is off.
 /// Gives this mob its founding books at their location when book research is enabled.
 /mob/living/human/proc/receive_founding_books()
 	if (!map || !map.book_research_enabled())
 		return null
 	var/turf/T = get_turf(src)
-	var/obj/item/weapon/book/B = create_stone_age_master_book(T)
+	var/obj/item/weapon/book/B = new(T)
 	var/obj/item/weapon/writing_slate/S = new(T)
 	put_in_hands(B)
 	put_in_hands(S)
-	to_chat(src, SPAN_NOTICE("Your faction starts with the <b>Stone Age master book</b> and a writing slate. Study its chapters to learn them."))
+	to_chat(src, SPAN_NOTICE("Your faction starts with a blank book and a writing slate. Place the book on a research bench, choose a subject, and keep the slate in hand or on the bench. Study the chapter once your research is finished."))
 	return B

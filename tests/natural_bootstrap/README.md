@@ -17,8 +17,9 @@ world with one agent autospawn line, and runs DreamDaemon twice:
    production start picker draws. Through player actions only
    (`agent_control.perform_step`: clicks, hand actions, verbs, prompts, screens
    and the click-to-move route) the character walks to the nearest fresh water
-   with farm ground, founds a faction for its Stone Age master book, studies
-   Basic Toolmaking, searches a rock for two flints and knaps a flint knife,
+   with farm ground, founds a faction for a blank book and slate, researches
+   Basic Toolmaking on a supplied bench and studies the chapter, then
+   searches a rock for two flints and knaps a flint knife,
    cuts down a tree with it, crafts a digging stick from the wood, ploughs
    three plots, forages seed from wild small bushes, plants it and waits for a
    crop to reach its third stage. `ticker.savemap()` then saves the world.
@@ -30,12 +31,13 @@ world with one agent autospawn line, and runs DreamDaemon twice:
    character has room for it (the result names which happened), and the
    harvested seed is replanted and grows a stage.
 
-The probe spawns, grants and moves nothing. Its adapters are listed in
+The probe provides an empty research bench at the camp; it grants no research
+or tools and does not move the character. Its adapters are listed in
 `run-manifest.json` and in each `result-<stage>.json`: the map include, the
 persistent-world config, the round start, the weather process and season timer
 held, a fixed random seed for the start tile, and `recipe_knowledge_exempt`
 returning FALSE so the agent body learns chapters the way a player does. When it
-is too dark to read, the probe turns the production day clock forward and
+is too dark to research or read, the probe turns the production day clock forward and
 records that too.
 
 Evidence in the output directory: `result-write.json` and `result-read.json`
