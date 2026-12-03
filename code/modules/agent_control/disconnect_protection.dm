@@ -20,15 +20,106 @@
 /datum/agent_character/disconnect/can_drive(datum/agent_identity/A)
 	if (A != controller || world.time < starts_at || !still_registered())
 		return FALSE
+	if (world.time >= expires_at)
+		agent_control.expire_disconnect_protection(account, src)
+		return FALSE
 	var/mob/living/human/H = body
-	if (world.time >= expires_at || agent_control.disconnect_controller() != controller || H?.client || directory[account] || !agent_disconnect_eligible(H, owner))
+	if (agent_control.disconnect_controller() != controller || H?.client || directory[account] || !agent_disconnect_eligible(H, owner))
 		agent_control.revoke_disconnect_protection(account, src)
 		return FALSE
 	return TRUE
 
 /datum/agent_character/disconnect/permits_queue_step(list/step)
-	// This foundation admits only a bounded, side-effect-free wait.
+	if (agent_control.disconnect_bed_settling?[account])
+		return FALSE
+	if (step["do"] == "settle_bed")
+		return !!assigned_bed_here()
 	return step["do"] == "wait" && step["ticks"] <= AGENT_DISCONNECT_GRACE && world.time + step["ticks"] < expires_at
+
+/// Returns the slot's eligible bed on this tile, failing closed on multiple assignments here.
+/datum/agent_character/disconnect/proc/assigned_bed_here()
+	var/mob/living/human/H = body
+	if (QDELETED(H) || H.client || H.persistence_owner_ckey != owner || !isturf(H.loc))
+		return null
+	var/obj/structure/bed/assigned
+	for (var/obj/structure/bed/B in H.loc)
+		if (B.persistence_bed_owner_ckey == owner && !QDELETED(B))
+			if (assigned)
+				return null
+			assigned = B
+	return assigned && H.disconnect_bed_eligible(assigned) ? assigned : null
+
+/// Checks the ordinary saved-bed and comfort rules for a bed already assigned at this spot.
+/mob/living/human/proc/disconnect_bed_eligible(obj/structure/bed/B)
+	return persistence_bed_return_enabled() && map.ID != MAP_VOYAGE && !persistence_sleep_transfer_blocked() && !map_storage.character_recovery_unready() && !pulledby && B.valid_character_bed(src) && !saved_bed_placement_refusal(B) && !bed_sleep_discomfort()
+
+// Settling has one possible effect on this bed. It never owns the action queue
+// and can outlast the lease that admitted it. Human takeover cancels both.
+/datum/agent_bed_settling
+	should_save = FALSE
+	var/datum/agent_character/disconnect/lease
+	var/obj/structure/bed/bed
+	var/turf/spot
+	var/step_x
+	var/step_y
+	var/assigned_at
+	var/obj/map_metadata/land
+	var/land_id
+	var/datum/admission
+	var/delay
+	var/deadline
+
+/datum/agent_character/disconnect/proc/start_bed_settling()
+	if (!can_drive(controller) || agent_control.disconnect_bed_settling?[account])
+		return FALSE
+	var/obj/structure/bed/B = assigned_bed_here()
+	if (!B)
+		return FALSE
+	var/mob/living/human/H = body
+	var/datum/agent_bed_settling/S = new
+	S.lease = src
+	S.bed = B
+	S.spot = H.loc
+	S.step_x = H.step_x
+	S.step_y = H.step_y
+	S.assigned_at = B.persistence_bed_assigned_at
+	S.land = map
+	S.land_id = map.ID
+	S.admission = persistence_admission_identity
+	S.delay = H.saved_bed_sleep_delay()
+	S.deadline = world.time + S.delay
+	LAZYINITLIST(agent_control.disconnect_bed_settling)
+	agent_control.disconnect_bed_settling[account] = S
+	S.settle()
+	return agent_control.disconnect_bed_settling?[account] == S
+
+/datum/agent_bed_settling/proc/still_at_bed(mob/living/human/H)
+	if (agent_control.disconnect_bed_settling?[lease.account] != src || QDELETED(H) || QDELETED(bed))
+		return FALSE
+	if (H.client || directory[lease.account] || H.persistence_owner_ckey != lease.owner || H.loc != spot || H.step_x != step_x || H.step_y != step_y)
+		return FALSE
+	if (bed.loc != spot || !bed.anchored || bed.persistence_bed_owner_ckey != lease.owner || bed.persistence_bed_assigned_at != assigned_at || map != land || map.ID != land_id)
+		return FALSE
+	return !persistence_admission_changed(admission) && !H.incapacitated((INCAPACITATION_DEFAULT & ~INCAPACITATION_DISABLED) | INCAPACITATION_DISABLED_NO_REST)
+
+/datum/agent_bed_settling/proc/settle()
+	set waitfor = FALSE
+	var/mob/living/human/H = lease.body
+	var/check_policy_at = world.time
+	while (still_at_bed(H))
+		var/done = world.time >= deadline
+		if (done || world.time >= check_policy_at)
+			agent_control.reload()
+			if (!still_at_bed(H) || agent_control.disconnect_controller() != lease.controller || !agent_disconnect_eligible(H, lease.owner) || lease.assigned_bed_here() != bed || H.saved_bed_sleep_delay() != delay)
+				break
+			if (done)
+				agent_control.revoke_disconnect_protection(lease.account, lease)
+				H.apply_saved_bed_sleep()
+				H.offline_sleep_release_holds()
+				return
+			check_policy_at = world.time + 1 SECOND
+		sleep(world.tick_lag)
+	agent_control.revoke_disconnect_protection(lease.account, lease)
 
 /// Returns the host's designated character controller, if it is currently allowed.
 /datum/agent_control/proc/disconnect_controller()
@@ -54,7 +145,7 @@
 	var/datum/agent_identity/A = disconnect_controller()
 	if (!A || !account || account != owner_key_account(owner) || is_agent_account(account) || !agent_disconnect_eligible(H, owner))
 		return null
-	if (disconnect_protection_leases?[account])
+	if (disconnect_protection_leases?[account] || disconnect_bed_settling?[account])
 		return null
 	var/datum/agent_character/disconnect/C = new
 	C.body = H
@@ -66,7 +157,7 @@
 	LAZYINITLIST(disconnect_protection_leases)
 	disconnect_protection_leases[account] = C
 	addtimer(CALLBACK(src, PROC_REF(check_disconnect_grace), C), AGENT_DISCONNECT_GRACE)
-	addtimer(CALLBACK(src, PROC_REF(revoke_disconnect_protection), account, C), AGENT_DISCONNECT_GRACE + AGENT_DISCONNECT_LEASE)
+	addtimer(CALLBACK(src, PROC_REF(expire_disconnect_protection), account, C), AGENT_DISCONNECT_GRACE + AGENT_DISCONNECT_LEASE)
 	return C
 
 /// Rechecks eligibility after the actual client teardown has had time to finish.
@@ -74,8 +165,8 @@
 	reload()
 	C.can_drive(C.controller)
 
-/// Clears pending or active authority and its queue, even when the owner joins in a lobby.
-/datum/agent_control/proc/revoke_disconnect_protection(account, datum/agent_character/disconnect/expected)
+/// Ends the short action lease without changing an already admitted ordinary sleep timer.
+/datum/agent_control/proc/expire_disconnect_protection(account, datum/agent_character/disconnect/expected)
 	if (!account)
 		return
 	var/datum/agent_character/disconnect/C = disconnect_protection_leases?[account]
@@ -83,6 +174,15 @@
 		return
 	disconnect_protection_leases -= account
 	C.cancel_queue("cancelled: disconnect protection ended")
+
+/// Clears granted actions and any bedside settling, even when the owner joins in a lobby.
+/datum/agent_control/proc/revoke_disconnect_protection(account, datum/agent_character/disconnect/expected)
+	if (!account)
+		return
+	var/datum/agent_bed_settling/S = disconnect_bed_settling?[account]
+	if (S && (!expected || S.lease == expected))
+		disconnect_bed_settling -= account
+	expire_disconnect_protection(account, expected)
 
 /// Finds the lease for this exact body and durable slot without enrolling it in generic AI control.
 /datum/agent_control/proc/disconnect_character(mob/living/human/H)
@@ -155,7 +255,7 @@
 		to_chat(src, SPAN_WARNING("Disconnect protection cannot be armed for this character right now."))
 		return
 	disconnect_protection_owner = owner
-	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. Only a short wait is available in this preview."))
+	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. The preview can wait briefly or settle into this slot's assigned bed if already there."))
 
 #undef AGENT_DISCONNECT_GRACE
 #undef AGENT_DISCONNECT_LEASE

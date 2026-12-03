@@ -48,6 +48,7 @@ var/global/list/agent_characters = list()
 	var/allow_handover = FALSE
 	var/disconnect_protection_agent
 	var/list/disconnect_protection_leases
+	var/list/disconnect_bed_settling
 	var/max_characters = 4
 	var/list/autospawns = list() // agent name -> list("name", "goal"): a character spawned for it every round
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
@@ -134,6 +135,9 @@ var/global/list/agent_characters = list()
 		update_handover_verbs(C)
 	if (disconnect_protection_leases)
 		for (var/account in disconnect_protection_leases.Copy())
+			revoke_disconnect_protection(account)
+	if (disconnect_bed_settling)
+		for (var/account in disconnect_bed_settling.Copy())
 			revoke_disconnect_protection(account)
 
 /// Returns the list of scope names an agent can be given.

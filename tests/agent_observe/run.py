@@ -73,7 +73,7 @@ def main():
                 log_path = target / f'{phase}.log'
                 ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
                                           '-trusted', '-log', log_path.name], cwd=target,
-                                         capture_output=True, text=True, timeout=120)
+                                         capture_output=True, text=True, timeout=210)
                 log = log_path.read_text(errors='replace') if log_path.exists() else ''
                 print(log[-12000:])
                 result_path = target / 'result.json'

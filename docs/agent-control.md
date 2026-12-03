@@ -1161,10 +1161,11 @@ host acceptance require separate authorization and verification.
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
-to safety after an unexpected disconnect. The initial server preview provides
-the authority and cancellation path. It permits observation and guarded
-waits of up to five seconds per step. An eligible disconnect gets a five-second
-grace followed by a nonrenewing 30-second lease. The configured
+to safety after an unexpected disconnect. The server preview permits
+observation, guarded waits of up to five seconds per step, and settling into
+the character's already assigned bed when the character is on its tile. An
+eligible disconnect gets a five-second grace followed by a nonrenewing
+30-second lease. The configured
 `characters`-scope agent can discover this lease under
 `character_list.disconnect_protection`.
 
@@ -1180,9 +1181,16 @@ General AI control is a separate mode. Enabling general AI control clears
 disconnect arming. The same host, account and character slot must remain
 eligible throughout the lease.
 
-The next milestones are reaching an assigned bed using normal movement and
-settling through the existing sleep checks. The routing, sleep and defense
-rules below describe those future milestones.
+The observation reports `disconnect_protection.can_settle_bed` when this
+slot's assigned bed is eligible. Submit `{"do":"settle_bed"}` as the only step
+in a guarded queue request. The receipt `settling started` reports that the
+sleep countdown began. The ordinary countdown takes 10 seconds on Gaia and
+two minutes in a qualifying held province. The action lease still expires
+on schedule and admits no further actions while settling. The server ends
+the countdown on reconnect, human takeover, or changed placement,
+assignment, eligibility or host policy. Sleep effects apply only after the
+countdown and a final check. This works from the bed tile. Routing to a bed
+and defense remain future milestones.
 
 Use authoritative client teardown and normal body ownership, followed by
 a short grace period and a second server-side eligibility check. A mob's
@@ -1199,21 +1207,15 @@ after revocation. Completed effects remain part of game state.
 [Client lifecycle](../code/modules/client/client_procs.dm),
 [guarded queue](../code/modules/agent_control/agent_characters.dm).
 
-Choose a known, reachable bed already assigned to the same durable owner
-and character slot. Check access, occupancy and danger from ordinary
-observations, and validate eligibility at the bed. Normal Sleep requires
-its connected client throughout the settling wait, and the normal assignment
-path reads `client.owner_key()`. Share the ordinary admission checks with a
-narrow offline path that uses the existing durable owner key and only that
-already assigned bed. Recheck ownership, eligibility and the cancellation
-generation after settling and before sleep. Preserve normal conditions,
-sleep behavior and vulnerability, including on Gaia. An already-asleep body
-needs no action. There is no synthetic client or bed reassignment. A missing,
-blocked or unsafe bed leads to a short retreat to visible shelter when
-reachable, then idle. The controller stops on verified safe rest, expiry or
-loss of eligibility. No privileges, region transfer, teleport, forced sleep,
-auto-loot or general play are part of this mode. Keep inventory changes to
-the minimum needed for survival.
+The bedside action shares the ordinary placement, comfort and sleep effects.
+It uses the existing durable owner key and leaves the bed assignment and
+character ownership intact. An already-asleep body is ineligible. Gaia
+sleepers remain vulnerable. When movement is added, select a known reachable
+bed already assigned to this slot, check access, occupancy and danger using
+ordinary observations, and stop on safe rest, expiry or loss of eligibility.
+A missing, blocked or unsafe bed should lead to a short retreat to visible
+shelter when reachable, then idle. Keep inventory changes to the minimum
+needed for survival.
 [Sleep and bed rules](../code/game/mob/living/carbon/human/human_helpers.dm),
 [saved-bed checks](../code/modules/persistence/bed_return.dm).
 

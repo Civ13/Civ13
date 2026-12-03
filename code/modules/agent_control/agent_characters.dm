@@ -724,6 +724,10 @@
 	C.queue_guard_at = world.time
 	C.queue_guard_agent = A.name
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
+	if (istype(C, /datum/agent_character/disconnect))
+		var/datum/agent_character/disconnect/D = C
+		var/settling = !!disconnect_bed_settling?[D.account]
+		out["disconnect_protection"] = list("can_settle_bed" = !settling && !!D.assigned_bed_here(), "settling" = settling)
 	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
 		var/mob/living/human/owned = M
 		var/region = shard_group?.enabled ? shard_group.region : map.ID
@@ -1130,6 +1134,8 @@
 			agent_fail("queue_full", "the queue holds at most [AGENT_CHARACTER_QUEUE_MAX] steps; [C.queue.len] are pending")
 		for (var/list/step in steps)
 			var/list/clean = check_step(step)
+			if (clean["do"] == "settle_bed" && (!istype(C, /datum/agent_character/disconnect) || steps.len != 1))
+				agent_fail("forbidden", "settle_bed must be the only action in a disconnect protection plan")
 			if (!C.permits_queue_step(clean))
 				agent_fail("forbidden", "this action is not allowed in disconnect protection")
 			checked += list(clean)
@@ -1168,6 +1174,8 @@
 		agent_fail("bad_args", "each action must be an object")
 	var/action = lowertext("[step["do"]]")
 	var/list/out = list("do" = action)
+	if (action == "settle_bed")
+		return out // No client-supplied bed, location, delay or repeat is used.
 	if (action == "wait")
 		var/ticks = text2num("[step["ticks"]]")
 		if (!isnum(ticks) || ticks < 1 || ticks > 600)
@@ -1319,6 +1327,12 @@
 			break
 		if (!C.permits_queue_step(step))
 			C.cancel_queue("cancelled: the step no longer fits the permitted lease")
+			break
+		if (action == "settle_bed")
+			C.queue.Cut(1, 2)
+			var/datum/agent_character/disconnect/D = C
+			var/started = D.start_bed_settling()
+			C.record(step, started, started ? "settling started" : "assigned bed became unavailable")
 			break
 		if (action == "wait")
 			C.queue.Cut(1, 2)
