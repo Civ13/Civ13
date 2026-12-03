@@ -28,6 +28,13 @@
     {
       "ancestors": [
         "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
+        "if (recipe.time)"
+      ],
+      "statement": "if (!can_use(required))"
+    },
+    {
+      "ancestors": [
+        "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
         "if (recipe.result_type == /obj/structure/cannon/modern/tank)"
       ],
       "statement": "required = 40*(inpt/75)"
