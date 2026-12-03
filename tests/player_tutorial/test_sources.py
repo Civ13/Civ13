@@ -43,6 +43,15 @@ class PlayerTutorialSourceTests(unittest.TestCase):
         self.assertIn('user.client.reset_tutorial()', settings)
         self.assertIn('"Reset tutorial progress"', read(TUTORIAL))
 
+    def test_tutorial_picker_rechecks_session_and_saved_progress(self):
+        menu = read(TUTORIAL).split('/client/proc/tutorial_menu()')[1].split('/client/verb/tutorial_verb()')[0]
+        prompt = menu.index('var/pick = pick_option')
+        guard = menu.index('!preference_choice_current(user, owner)', prompt)
+        self.assertLess(guard, menu.index('switch (pick)'))
+        self.assertIn('owner.tutorial_state != state || tutorial != session', menu[guard:])
+        reset = menu.split('if ("reset")', 1)[1]
+        self.assertLess(reset.index('json_encode(owner.tutorial_done) == progress'), reset.index('reset_tutorial()'))
+
     def test_event_hooks(self):
         self.assertIn('client.tutorial_event("atlas")', read('code/game/mob/crafting_atlas.dm'))
         self.assertIn('tutorial_event("help")', read('code/game/mob/player_help.dm'))

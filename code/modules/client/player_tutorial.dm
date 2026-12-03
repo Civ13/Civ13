@@ -510,42 +510,48 @@
 
 /// Shows the tutorial menu to start, stop, resume or reset the tutorial.
 /client/proc/tutorial_menu()
-	if (!prefs)
+	var/mob/user = mob
+	var/datum/preferences/owner = prefs
+	if (!owner || !preference_choice_current(user, owner))
 		return
-	var/list/choices = list()
-	if (prefs.tutorial_state == TUTORIAL_ACTIVE && tutorial && !tutorial.ended && tutorial.step_id)
-		choices += "Show the current step"
-		choices += "Stop the tutorial"
-	if (prefs.tutorial_state != TUTORIAL_ACTIVE)
-		choices += "Start the tutorial"
-	choices += "Reset tutorial progress"
-	var/pick = player_input(src, "The tutorial is [tutorial_status_text()].", "Tutorial", null, "anything", choices, TRUE)
-	if (!pick || !(pick in choices))
+	var/state = owner.tutorial_state
+	var/datum/player_tutorial/session = tutorial
+	var/progress = json_encode(owner.tutorial_done)
+	var/list/rows = list()
+	if (state == TUTORIAL_ACTIVE && session && !session.ended && session.step_id)
+		rows += list(picker_option("Show the current step", value = "show"))
+		rows += list(picker_option("Stop the tutorial", "Keep your saved progress.", value = "stop"))
+	if (state != TUTORIAL_ACTIVE)
+		rows += list(picker_option("Start the tutorial", value = "start"))
+	rows += list(picker_option("Reset tutorial progress", "Clear your saved steps and start again.", value = "reset"))
+	var/pick = pick_option(user, "The tutorial is [tutorial_status_text()].", "Tutorial", rows)
+	if (!pick || !preference_choice_current(user, owner) || owner.tutorial_state != state || tutorial != session)
+		return
+	if ((pick == "show" || pick == "stop") && (!session || session.ended || !session.step_id))
 		return
 	switch (pick)
-		if ("Show the current step")
-			if (tutorial)
-				tutorial.show_step()
-		if ("Stop the tutorial")
-			prefs.tutorial_state = TUTORIAL_FINISHED
-			prefs.save_preferences()
-			if (tutorial)
-				tutorial.end()
+		if ("show")
+			session.show_step()
+		if ("stop")
+			owner.tutorial_state = TUTORIAL_FINISHED
+			owner.save_preferences()
+			session.end()
 			to_chat(src, SPAN_NOTICE("Tutorial stopped. Your progress is kept."))
-		if ("Start the tutorial")
-			var/list/done = prefs.tutorial_done
+		if ("start")
+			var/list/done = owner.tutorial_done
 			if (islist(done) && done.len >= tutorial_active_steps().len)
 				reset_tutorial()
 				return
-			prefs.tutorial_state = TUTORIAL_ACTIVE
-			prefs.save_preferences()
-			var/mob/living/human/H = mob
+			owner.tutorial_state = TUTORIAL_ACTIVE
+			owner.save_preferences()
+			var/mob/living/human/H = user
 			if (istype(H) && !istype(H, /mob/living/human/practice))
 				tutorial_login(H)
 			else
 				to_chat(src, SPAN_NOTICE("The tutorial starts when you next join as a character."))
-		if ("Reset tutorial progress")
-			reset_tutorial()
+		if ("reset")
+			if (json_encode(owner.tutorial_done) == progress)
+				reset_tutorial()
 
 /// Player verb: show, start, stop or reset the new-player tutorial.
 /client/verb/tutorial_verb()

@@ -37,10 +37,11 @@ class FirstChoices(unittest.TestCase):
         self.assertIn('owner.first_choices_done = TRUE', CHOICES)
 
     def test_every_question_uses_the_shared_cancellable_picker(self):
-        picker = CHOICES[CHOICES.index('/proc/pick_first_choice('):CHOICES.index('// Asks the three questions')]
-        self.assertIn('return pick_option(H, message, title, rows, first_choice_current(choices, current))', picker)
+        picker = CHOICES[CHOICES.index('/proc/pick_preference_choice('):CHOICES.index('// Asks the three questions')]
+        self.assertIn('var/marked = first_choice_current(choices, current)', picker)
+        self.assertIn('return pick_option(user, message, title, rows, marked)', picker)
         ask = CHOICES[CHOICES.index('/client/proc/ask_first_choices'):]
-        self.assertEqual(ask.count('pick_first_choice('), 3)
+        self.assertEqual(ask.count('pick_preference_choice('), 3)
         for option in ('movement', 'hover', 'hud'):
             self.assertIn(f'if ((pick in first_choice_{option})', ask)
         self.assertNotIn('player_input(', ask)

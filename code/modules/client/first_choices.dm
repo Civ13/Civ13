@@ -53,12 +53,19 @@ var/global/list/first_choice_hud = list(
 		H.regenerate_icons()
 	return TRUE
 
-/// Shows one first-join question with the player's current setting marked.
-/proc/pick_first_choice(mob/living/human/H, message, title, list/choices, current)
+/// Picks a preference label and marks the player's current value, or the specified default.
+/proc/pick_preference_choice(mob/user, message, title, list/choices, current, default_label)
 	var/list/rows = list()
 	for (var/label in choices)
 		rows += list(picker_option(label))
-	return pick_option(H, message, title, rows, first_choice_current(choices, current))
+	var/marked = first_choice_current(choices, current)
+	if (default_label && choices[marked] != current)
+		marked = default_label
+	return pick_option(user, message, title, rows, marked)
+
+/// Checks whether a waiting preference choice still belongs to this character and account.
+/client/proc/preference_choice_current(mob/user, datum/preferences/owner)
+	return user && mob == user && user.client == src && prefs == owner
 
 // Asks the three questions when they are due, then starts the tutorial.
 /// Asks a new player the first-time choices on login, once.
@@ -81,21 +88,21 @@ var/global/list/first_choice_hud = list(
 /// Asks the three first-time questions and applies answers to the same character session.
 /client/proc/ask_first_choices(mob/living/human/H, datum/preferences/owner)
 	var/movement = owner.tap_step ? TRUE : FALSE
-	var/pick = pick_first_choice(H, "(1 of 3) How should movement feel?", "Movement", first_choice_movement, movement)
+	var/pick = pick_preference_choice(H, "(1 of 3) How should movement feel?", "Movement", first_choice_movement, movement)
 	if (mob != H || H?.client != src || prefs != owner)
 		return FALSE
 	if ((pick in first_choice_movement) && movement == (owner.tap_step ? TRUE : FALSE) && first_choice_movement[pick] != movement)
 		set_tap_step(first_choice_movement[pick])
 
 	var/hover = hover_text_mode()
-	pick = pick_first_choice(H, "(2 of 3) Where should the name of the thing under your mouse be shown?", "Hover text", first_choice_hover, hover)
+	pick = pick_preference_choice(H, "(2 of 3) Where should the name of the thing under your mouse be shown?", "Hover text", first_choice_hover, hover)
 	if (mob != H || H?.client != src || prefs != owner)
 		return FALSE
 	if ((pick in first_choice_hover) && hover == hover_text_mode() && first_choice_hover[pick] != hover)
 		set_hover_text_mode(first_choice_hover[pick])
 
 	var/style = owner.UI_style
-	pick = pick_first_choice(H, "(3 of 3) Which HUD style do you want?", "HUD style", first_choice_hud, style)
+	pick = pick_preference_choice(H, "(3 of 3) Which HUD style do you want?", "HUD style", first_choice_hud, style)
 	if (mob != H || H?.client != src || prefs != owner)
 		return FALSE
 	if ((pick in first_choice_hud) && style == owner.UI_style)
