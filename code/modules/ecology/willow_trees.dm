@@ -237,7 +237,7 @@
 // Saved single strips are not rewritten. A player can combine clean, whole
 // legacy strips with each other or a bundle; altered doses stay individual.
 /obj/item/weapon/reagent_containers/food/snacks/willow_bark/proc/willow_can_bundle()
-	return type == /obj/item/weapon/reagent_containers/food/snacks/willow_bark && !QDELETED(src) && !bitecount && !radiation && germ_level <= GERM_LEVEL_AMBIENT && !onfire && !arcane_aspect && !length(blood_DNA) && reagents?.total_volume == 10 && reagents.get_reagent_amount("salicin") == 10
+	return type == /obj/item/weapon/reagent_containers/food/snacks/willow_bark && !QDELETED(src) && !bitecount && !radiation && germ_level <= GERM_LEVEL_AMBIENT && !arcane_aspect && !length(blood_DNA) && reagents?.total_volume == 10 && reagents.get_reagent_amount("salicin") == 10
 
 /obj/item/weapon/reagent_containers/food/snacks/willow_bark/attackby(obj/item/W, mob/user)
 	var/obj/item/stack/willow_bark/bundle = W
