@@ -483,6 +483,13 @@ class DependencyAudit(unittest.TestCase):
         for forbidden in ('Popen','LoadLibrary','WinDLL','startfile','system'):self.assertNotIn(forbidden,calls)
 
 class ClientPrerequisiteContracts(unittest.TestCase):
+    def test_only_fixed_candidate_urls_can_be_selected(self):
+        url, redirects = C.archive_source('community')
+        self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1689_byond.zip')
+        self.assertIsNone(redirects.redirect_request(None, None, 302, '', {}, 'https://elsewhere/'))
+        with self.assertRaises(ValueError):
+            C.archive_source('https://elsewhere/')
+
     def test_reject_bad_outer_bytes_before_zip_processing(self):
         with patch.object(C.zipfile, 'ZipFile', side_effect=AssertionError('opened')):
             with self.assertRaisesRegex(ValueError, 'official observation'):

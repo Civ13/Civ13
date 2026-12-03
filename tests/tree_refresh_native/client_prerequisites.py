@@ -24,6 +24,19 @@ DIRECTX = {
 MSVC = ('mfc140u.dll', 'msvcp140.dll', 'vcruntime140.dll')
 
 
+class RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def archive_source(channel):
+    if channel == 'official':
+        return f'https://www.byond.com/download/build/516/{VERSION}_byond.zip', OfficialRedirect()
+    if channel == 'community':
+        return f'https://byond-builds.dm-lang.org/516/{VERSION}_byond.zip', RefuseRedirect()
+    raise ValueError('Unknown archive source')
+
+
 def archive_digest(data):
     digest = hashlib.sha256(data).hexdigest()
     if len(data) != ARCHIVE_BYTES or digest != ARCHIVE_SHA256:
@@ -65,10 +78,11 @@ def main():
     windows = Path(os.environ['SystemRoot']) / 'SysWOW64'
     for name in (*DIRECTX, *MSVC):
         facts[name] = provider(windows / name, DIRECTX.get(name))
-    stage = 'official ZIP'
-    url = f'https://www.byond.com/download/build/516/{VERSION}_byond.zip'
+    channel = os.environ['ARCHIVE_SOURCE']
+    stage = channel + ' ZIP'
+    url, redirects = archive_source(channel)
     try:
-        with urllib.request.build_opener(OfficialRedirect()).open(url, timeout=25) as reply:
+        with urllib.request.build_opener(redirects).open(url, timeout=25) as reply:
             data = reply.read(ARCHIVE_BYTES + 1)
         facts[stage] = archive_digest(data)
         stage = 'pinned archive members'
