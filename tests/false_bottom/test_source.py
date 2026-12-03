@@ -41,7 +41,11 @@ class FalseBottomSource(unittest.TestCase):
     def test_only_knowers_use_it_and_search_needs_the_container_in_hand(self):
         use = body(TEXT, '/mob/living/human/verb/use_hidden_compartment()')
         self.assertIn('false_bottom_knows(F, src)', use)
-        self.assertLess(use.index('false_bottom_knows(F, src)'), use.index('player_input('))
+        before, after = use.split('pick_option(', 1)
+        self.assertIn('false_bottom_knows(F, src)', before)
+        for guard in ('false_bottom_knows(F, src)', 'F.loc != S', 'I.loc != F',
+                      '!item_is_in_hands(I)', 'persistence_admission_changed(admission)'):
+            self.assertIn(guard, after)
         search = body(TEXT, '/mob/living/human/verb/search_thoroughly()')
         self.assertIn('false_bottom_held_container()', search)
         self.assertIn('do_after(src, FALSE_BOTTOM_SEARCH_TIME, S)', search)

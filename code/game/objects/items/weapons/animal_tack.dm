@@ -106,18 +106,19 @@
 	if (!src.can_handle_animal_tack(user))
 		return
 	var/list/choices = list()
+	var/list/rows = list()
 	for (var/obj/item/animal_tack/T in src.contents)
 		if (!QDELETED(T) && T.loc == src)
 			choices += T
-	if (!choices.len)
+			rows += list(picker_option("[rows.len + 1]. [T.name]", null, T, value = T))
+	if (!rows.len)
 		to_chat(user, "There is no tack to remove.")
 		return
-	choices += "Cancel"
 	var/client/controller = user.client
 	if (!controller || controller.mob != user)
 		return
 	var/tack_epoch = persistence_admission_identity
-	var/obj/item/animal_tack/chosen = WWinput(user, "Which tack do you want to remove?", "Animal tack", "Cancel", choices)
+	var/obj/item/animal_tack/chosen = pick_option(user, "Which tack do you want to remove?", "Animal tack", rows)
 	if (!controller || QDELETED(user) || user.client != controller || controller.mob != user || tack_epoch != persistence_admission_identity || !(chosen in choices))
 		return
 	src.remove_animal_tack(chosen, user)
