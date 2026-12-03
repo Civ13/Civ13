@@ -64,13 +64,16 @@
 // The calendar year
 // ------------------------------------------------------------
 
-// Whole world-calendar years since the calendar's start: a year is four
-// seasons of config.season_duration_minutes (4 real hours by default). Every
-// region reads the same real clock, so every land agrees on the year.
+// Lineage records store these UTC year numbers. Keep the legacy four-hour
+// year when inheriting the shared season default, so saved years stay current.
+// An explicit host calendar keeps its own historical year conversion.
 /// Returns the current year of the world calendar.
 /proc/world_calendar_year()
 	var/list/now = world_calendar_now()
-	var/year_minutes = world_calendar_season_minutes() * 4
+	var/minutes = config?.season_duration_minutes
+	if (!isnum(minutes) || minutes < 1 || minutes > 1440 || (!config.season_duration_configured && minutes == DEFAULT_SEASON_DURATION_MINUTES))
+		minutes = 60
+	var/year_minutes = round(minutes) * 4
 	return round(now[1] * (1440 / year_minutes) + (now[2] / 600) / year_minutes)
 
 // ------------------------------------------------------------
