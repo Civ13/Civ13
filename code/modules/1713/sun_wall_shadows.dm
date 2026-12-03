@@ -18,15 +18,17 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/stamp_key
 	var/users = 0
 
+/proc/sun_wall_casting_structure(atom/movable/A)
+	if (!A.opacity || !A.density || !A.anchored || QDELETED(A))
+		return FALSE
+	if (istype(A, /obj/covers))
+		var/obj/covers/W = A
+		return W.wall
+	return istype(A, /obj/structure/simple_door)
+
 /proc/sun_wall_caster(turf/T)
 	for (var/obj/O in T)
-		if (O.loc != T || !O.opacity || !O.density || !O.anchored || QDELETED(O))
-			continue
-		if (istype(O, /obj/covers))
-			var/obj/covers/W = O
-			if (W.wall)
-				return TRUE
-		else if (istype(O, /obj/structure/simple_door))
+		if (O.loc == T && sun_wall_casting_structure(O))
 			return TRUE
 	return FALSE
 
@@ -43,7 +45,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 		wall_sun.set_phase(sun_tree_angles)
 	wall_sun.changed(T, casts)
 
-/proc/sun_wall_outdoor_ground(turf/T)
+/proc/sun_wall_outdoor_ground(turf/T, through_joined_wall = FALSE)
 	if (!istype(T, /turf/floor) || T.density || T.opacity || building_open_turf(T))
 		return FALSE
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
@@ -52,7 +54,11 @@ var/global/datum/sun_wall_shadows/wall_sun
 	if (!A || A.location != AREA_OUTSIDE || istype(A, /area/caribbean/dark))
 		return FALSE
 	for (var/atom/movable/O in T)
-		if (!QDELETED(O) && (O.opacity || (O.loc == T && istype(O, /obj/roof))))
+		if (QDELETED(O))
+			continue
+		if (O.loc == T && istype(O, /obj/roof))
+			return FALSE
+		if (O.opacity && !(through_joined_wall && O.loc == T && sun_wall_casting_structure(O)))
 			return FALSE
 	return TRUE
 
@@ -158,7 +164,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 				joins |= direction
 		var/list/rows = O.joined_mask(joins)
 		if (rows)
-			rows = O.clip_blockers(caster, rows)
+			rows = clip_blockers(O, caster, rows, joins)
 		if (!rows)
 			continue
 		if (!mask)
@@ -213,15 +219,18 @@ var/global/datum/sun_wall_shadows/wall_sun
 /datum/sun_wall_blocker_path
 	var/x
 	var/y
+	var/direction
 	var/list/rows
 
-// Each path carries just the recipient pixels that cross its tile. A cast
-// passing beside a continuous wall or through an open part of a corner can
-// keep those pixels while the opaque part of the corner still clips its own.
-/datum/sun_wall_offset/proc/clip_blockers(turf/caster, list/rows)
+// A connected straight run occupies one thin silhouette. Its adjacent
+// wall tiles cannot clip one another's rays with an entire tile of opacity.
+// Roofs, other blockers, and walls beyond a break still clip normally.
+/datum/sun_wall_shadows/proc/clip_blockers(datum/sun_wall_offset/O, turf/caster, list/rows, joins)
 	var/list/clipped = rows
-	for (var/datum/sun_wall_blocker_path/B in blocker_paths)
-		if (sun_wall_outdoor_ground(locate(caster.x + B.x, caster.y + B.y, caster.z)))
+	for (var/datum/sun_wall_blocker_path/B in O.blocker_paths)
+		var/turf/blocker = locate(caster.x + B.x, caster.y + B.y, caster.z)
+		var/through_joined_wall = (B.direction & joins) && sources[blocker] && same_wall_run(caster, blocker, B.direction)
+		if (sun_wall_outdoor_ground(blocker, through_joined_wall))
 			continue
 		if (clipped == rows)
 			clipped = rows.Copy()
@@ -233,6 +242,16 @@ var/global/datum/sun_wall_shadows/wall_sun
 		if (row)
 			return clipped
 	return null
+
+// The first step is already known to be joined. Only inspect intermediate
+// tiles for longer collinear paths (bounded by the projection reach).
+/datum/sun_wall_shadows/proc/same_wall_run(turf/caster, turf/blocker, direction)
+	var/turf/peer = get_step(caster, direction)
+	while (peer != blocker)
+		peer = get_step(peer, direction)
+		if (!peer || !sources[peer] || !sun_wall_caster(peer))
+			return FALSE
+	return TRUE
 
 /datum/sun_wall_offset/proc/joined_mask(joins)
 	var/key = "[joins]"
@@ -289,6 +308,10 @@ var/global/datum/sun_wall_shadows/wall_sun
 					var/datum/sun_wall_blocker_path/B = new
 					B.x = bx
 					B.y = by
+					if (!bx)
+						B.direction = by > 0 ? NORTH : SOUTH
+					else if (!by)
+						B.direction = bx > 0 ? EAST : WEST
 					B.rows = rows
 					O.blocker_paths += B
 

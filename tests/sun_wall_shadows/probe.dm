@@ -60,7 +60,7 @@ var/list/wall_sun_runtime_errors = list()
 /proc/wall_sun_export(icon/I, path)
 	wall_sun_assert(I && I.Width() == 32 && I.Height() == 32 && fcopy(I, path), "export [path]")
 
-/proc/wall_sun_export_scene()
+/proc/wall_sun_export_art(prefix)
 	var/list/art = list()
 	for (var/x in 3 to 15)
 		for (var/y in 3 to 12)
@@ -77,30 +77,120 @@ var/list/wall_sun_runtime_errors = list()
 					height_order = 2
 				else
 					continue
-				var/file = "sprite-[art.len + 1].png"
+				var/file = "[prefix]-sprite-[art.len + 1].png"
 				wall_sun_export(I, file)
 				art += list(list(x, y, file, height_order))
+	return art
+
+/proc/wall_sun_export_ground(prefix)
+	var/list/ground = list()
+	var/list/files = list()
+	for (var/turf/target in wall_sun.shown)
+		var/obj/effect/sun_wall_shadow/I = wall_sun.shown[target]
+		var/file = files[I]
+		if (!file)
+			file = "[prefix]-[files.len + 1].png"
+			wall_sun_export(icon(I.icon), file)
+			files[I] = file
+		ground += list(list(target.x, target.y, file))
+	return list("ground" = ground, "unique_masks" = files.len)
+
+/proc/wall_sun_export_scene()
+	var/list/art = wall_sun_export_art("room")
 	var/turf/T = locate(3, 3, 1)
 	wall_sun_export(icon(T.icon, T.icon_state, T.dir), "grass.png")
 
 	var/list/phases = list()
 	for (var/tod in list("Morning", "Midday", "Evening"))
 		var/refreshed = wall_sun_phase(tod)
-		var/list/ground = list()
-		var/list/files = list()
-		for (var/turf/target in wall_sun.shown)
-			var/obj/effect/sun_wall_shadow/I = wall_sun.shown[target]
-			var/file = files[I]
-			if (!file)
-				file = "[tod]-[files.len + 1].png"
-				wall_sun_export(icon(I.icon), file)
-				files[I] = file
-			ground += list(list(target.x, target.y, file))
+		var/list/export = wall_sun_export_ground(tod)
+		var/list/ground = export["ground"]
 		var/list/angles = sun_angles(tod)
 		wall_sun_assert(angles && ground.len && refreshed, "preview phase [tod]")
-		wall_sun_counts[tod] = list("tiles_checked" = refreshed, "shaded_tiles" = ground.len, "unique_masks" = files.len)
+		wall_sun_counts[tod] = list("tiles_checked" = refreshed, "shaded_tiles" = ground.len, "unique_masks" = export["unique_masks"])
 		phases[tod] = list("sun" = angles, "ground" = ground)
 	text2file(json_encode(list("art" = art, "phases" = phases)), "scene.json")
+
+/proc/wall_sun_export_wall_run(label)
+	var/list/masks = wall_sun_export_ground(label)
+	text2file(json_encode(list("art" = wall_sun_export_art(label), "ground" = masks["ground"], "sun" = sun_angles("Evening"))), "[label].json")
+
+/proc/wall_sun_sample(x, y, px = 16, py = 16)
+	var/obj/effect/sun_wall_shadow/S = wall_sun.shown[locate(x, y, 1)]
+	if (!S)
+		return null
+	var/icon/I = icon(S.icon)
+	return I.GetPixel(px, py)
+
+/proc/wall_sun_check_continuity()
+	wall_sun_phase("Night")
+	for (var/obj/roof/R in world)
+		qdel(R)
+	for (var/obj/covers/C in world)
+		qdel(C)
+	for (var/obj/structure/simple_door/D in world)
+		qdel(D)
+
+	// A ten-tile straight run, with a door in the lower half and a roofed
+	// return in the upper half. At dusk columns 8 and 9 are wholly inside
+	// the straight wall's swept footprint away from its ends.
+	for (var/y in 3 to 12)
+		if (y != 6)
+			new /obj/covers/wood_wall/adjustable(locate(7, y, 1))
+	var/obj/structure/simple_door/door = new(locate(7, 6, 1), "wood")
+	for (var/y in 9 to 12)
+		new /obj/covers/wood_wall/adjustable(locate(4, y, 1))
+	for (var/x in 5 to 6)
+		new /obj/covers/wood_wall/adjustable(locate(x, 9, 1))
+		new /obj/covers/wood_wall/adjustable(locate(x, 12, 1))
+		for (var/y in 10 to 11)
+			new /obj/roof/wood/wall_sun_probe(locate(x, y, 1))
+	for (var/obj/covers/C in world)
+		C.update_icon()
+	var/phase_work = wall_sun_phase("Evening")
+	wall_sun_export_wall_run("wall-closed")
+	var/holes = 0
+	var/tested = 0
+	for (var/x in 8 to 9)
+		for (var/y in 4 to 11)
+			var/obj/effect/sun_wall_shadow/S = wall_sun.shown[locate(x, y, 1)]
+			var/icon/I = S ? icon(S.icon) : null
+			for (var/py = 2, py <= 30, py += 4)
+				for (var/px = 2, px <= 30, px += 4)
+					tested++
+					if (!I || !I.GetPixel(px, py))
+						holes++
+	wall_sun_counts["straight_wall"] = list("interior_samples" = tested, "unshaded_samples" = holes, "tiles_checked" = phase_work, "shaded_tiles" = wall_sun.shown.len, "unique_masks" = wall_sun.stamps.len)
+
+	door.density = FALSE
+	door.opacity = FALSE
+	door.state = TRUE
+	door.refresh_door_lighting(TRUE)
+	door.update_icon()
+	wall_sun_counts["door_refresh"] = wall_sun.flush()
+	wall_sun_export_wall_run("wall-open")
+	wall_sun_assert(!holes && tested == 1024, "joined run has no interior gaps at shallow diagonal sun")
+	wall_sun_assert(!wall_sun_has(5, 10) && !wall_sun_has(6, 11) && wall_sun_has(8, 12), "roofed return clips interior and keeps exterior shade")
+	wall_sun_assert(!wall_sun_sample(8, 6) && wall_sun_sample(8, 5) && wall_sun_sample(8, 7, 16, 28), "open doorway stays distinct from neighboring casts")
+
+	door.density = TRUE
+	door.opacity = TRUE
+	door.state = FALSE
+	door.refresh_door_lighting(FALSE)
+	wall_sun.flush()
+	wall_sun_assert(wall_sun_sample(8, 6, 2, 2), "reclosing the door reconciles joined casts again")
+	var/obj/roof/wood/wall_sun_probe/roof = new(door.loc)
+	wall_sun.flush()
+	wall_sun_assert(!wall_sun_sample(8, 6, 2, 2) && wall_sun_sample(8, 5), "roof over a joined wall still hard-clips rays through the tile")
+	qdel(roof)
+	wall_sun.flush()
+	wall_sun_assert(wall_sun_sample(8, 6, 2, 2), "removing a joined tile's roof restores continuity")
+	var/obj/wall_sun_probe_blocker/blocker = new(door.loc)
+	wall_sun.flush()
+	wall_sun_assert(!wall_sun_sample(8, 6, 2, 2) && wall_sun_sample(8, 5), "an independent solid blocker on a joined tile still clips")
+	qdel(blocker)
+	wall_sun.flush()
+	wall_sun_assert(wall_sun_sample(8, 6, 2, 2), "removing the independent blocker restores continuity")
 
 /proc/wall_sun_run()
 	practice_room_z = 2
@@ -248,6 +338,7 @@ var/list/wall_sun_runtime_errors = list()
 	for (var/obj/covers/C in world)
 		C.update_icon()
 	wall_sun_export_scene()
+	wall_sun_check_continuity()
 
 /world/New()
 	var/error
