@@ -190,7 +190,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/turf/TT = get_turf(get_step(T, dir))
 			if (reverse)
 				TT = get_turf(get_step(T,OPPOSITE_DIR(dir)))
-			if (!TT)
+			// A linked edge can receive this step. Only the lookahead is
+			// outside the map; the next movement check handles departure.
+			if (!TT && (reverse || !driver || !ground_crossing_kind() || !ground_edge_destination(T, dir)))
 				moving = FALSE
 				stopmovementloop()
 			for (var/obj/item/weapon/grenade/G in TT)

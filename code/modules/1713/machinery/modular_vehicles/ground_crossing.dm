@@ -43,6 +43,14 @@ var/global/list/ground_crossing_vehicles = null
 	if (driver)
 		to_chat(driver, text)
 
+/// Returns the linked land beyond this border tile in the given direction.
+/obj/structure/vehicleparts/axis/proc/ground_edge_destination(turf/T, m_dir)
+	var/side = air_edge_side(m_dir)
+	if (!T || !side || get_step(T, m_dir) || !map || T.z != map.edge_crossing_z || !region_edge_links())
+		return null
+	var/id = region_edge_destination(side, region_edge_along(side, T))
+	return id && shard_group && id != shard_group.region ? id : null
+
 // Called by do_vehicle_check() (axis.dm) when frame F meets the map edge
 // driving m_dir. TRUE when the vehicle sets off over it.
 /// Checks whether the vehicle, moving in m_dir from frame F, is driving onto a linked region edge and starts the crossing. Returns FALSE if not.
@@ -50,12 +58,10 @@ var/global/list/ground_crossing_vehicles = null
 	if (!ground_crossing_kind() || reverse || !driver || ground_edge_asking || world.time < ground_edge_refused_at + GROUND_CROSSING_RETRY)
 		return FALSE
 	var/turf/T = get_turf(F)
+	var/id = ground_edge_destination(T, m_dir)
+	if (!id)
+		return FALSE
 	var/side = air_edge_side(m_dir)
-	if (!T || !side || get_step(T, m_dir) || !map || T.z != map.edge_crossing_z || !region_edge_links())
-		return FALSE
-	var/id = region_edge_destination(side, region_edge_along(side, T))
-	if (!id || !shard_group || id == shard_group.region)
-		return FALSE
 	var/reason = ground_crossing_refusal(driver)
 	if (reason)
 		ground_edge_refused_at = world.time
