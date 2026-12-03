@@ -410,11 +410,21 @@
 		if (lay())
 			to_chat(user, SPAN_NOTICE("The bridge is laid. Bring the lines up to the edge of the pit, in line with the pivot."))
 		return
+	var/turf/pivot = get_turf(src)
+	var/obj/structure/rails/turntable/centre_rail = locate() in pivot
+	var/facing = dir
+	var/client/operator = user.client
 	var/list/options = list("A quarter turn to the left" = 90, "A quarter turn to the right" = -90, "Right round, to face the other way" = 180)
-	var/choice = WWinput(user, "The bridge lies [upright() ? "north and south" : "east and west"]. How far do you push it?", name, "Cancel", options + "Cancel")
-	if (!(choice in options) || QDELETED(src))
+	var/list/rows = list()
+	for (var/label in options)
+		var/angle = options[label]
+		var/alignment = upright(turn(facing, angle)) ? "North and south" : "East and west"
+		rows += list(picker_option(label, "", src, list(alignment), value = angle))
+	var/turn_angle = pick_option(user, "The bridge lies [upright(facing) ? "north and south" : "east and west"]. How far do you push it?", name, rows)
+	if (!turn_angle || QDELETED(src) || QDELETED(user) || get_turf(src) != pivot || user.z != z || !laid || dir != facing || QDELETED(centre_rail) || centre_rail.loc != pivot)
 		return
-	work(user, options[choice])
+	if (user.client == operator && (!operator || operator.mob == user))
+		work(user, turn_angle)
 
 /obj/structure/train_turntable/attackby(obj/item/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
