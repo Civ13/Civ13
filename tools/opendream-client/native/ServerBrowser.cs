@@ -2,7 +2,33 @@ using System.Globalization;
 
 namespace Civ13.Launcher;
 
+internal sealed class KnownServer(GameServer server, string status) {
+    public GameServer Server { get; set; } = server;
+    public string Status { get; set; } = status;
+    public string LastSeen => $"last seen {Server.CheckedAt:HH:mm} UTC";
+}
+
 public static class ServerBrowser {
+    internal static void UpdateKnownServers(Dictionary<GameTarget, KnownServer> known, ServerSnapshot snapshot) {
+        foreach (var target in snapshot.RoutedTargets) known.Remove(target);
+        var dormant = (snapshot.Dormant ?? []).Select(server => server.Target).ToHashSet();
+        var answered = new HashSet<GameTarget>();
+        foreach (var server in snapshot.Servers) {
+            var cached = CachedFor(snapshot, server);
+            var status = cached == null ? $"Checked {server.CheckedAt:HH:mm:ss} UTC"
+                : $"Cached, {cached.AgeSeconds}s old" + (cached.Recent != null ? "" : "; recheck needed");
+            known[server.Target] = new KnownServer(server, status);
+            answered.Add(server.Target);
+        }
+        foreach (var (target, entry) in known) {
+            if (answered.Contains(target) || dormant.Contains(target)) continue;
+            var deferred = snapshot.Deferred?.FirstOrDefault(item => item.Target == target);
+            entry.Status = deferred != null ? $"Next check in {deferred.Seconds}s; {entry.LastSeen}"
+                : snapshot.PacingPaused ? "Checks paused; " + entry.LastSeen
+                : "Not responding; " + entry.LastSeen;
+        }
+    }
+
     public static void WriteServers(TextWriter output, string provider, ServerSnapshot snapshot) {
         output.WriteLine($"{provider} - recent BYOND status. Game address verified before joining.");
         WriteNotes(output, snapshot);

@@ -109,6 +109,10 @@ try {
         Console.WriteLine("Discord sign-in assertions: " + await DiscordSignInTests.Run(root));
         return 0;
     }
+    if (args.SequenceEqual(new[] { "--host-status-only" })) {
+        await HostStatusTests.Run(root);
+        return 0;
+    }
     if (args.SequenceEqual(new[] { "--discovery-only" })) {
         await CachedJoinTests.Run(root);
         await ServerDiscoveryTests.Run(root);
