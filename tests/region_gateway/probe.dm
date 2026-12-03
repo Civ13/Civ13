@@ -239,8 +239,10 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("overview/ambiguous_old_name_defaults", !region_gateway_overview_continent(list("land" = "Gaia &lt;public&gt;")))
 	other_land["name"] = "North America"
 
-	// Seen from a land: no Join link, no trail, nobody sent there.
+	// Seen from a land: no Join link, no edge crossing, nobody sent there.
 	gateway_probe_check("config/land_view", shard_group.configure(gateway_probe_group("gaia")) && !region_gateway_here())
+	// Model a configured front door without starting a relay or loading a token.
+	shard_group.gate = "gateway"
 	var/list/peer = shard_group.peers["gateway"]
 	peer["state"] = "UP"
 	gateway_probe_check("room/return_link_from_land", region_gateway_lobby_room_url() == "byond://play.example:1714?gateway_room=1")
@@ -250,8 +252,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	shard_group.peers["northamerica"]["state"] = "UP"
 	var/panel = shard_group.panel_html()
 	gateway_probe_check("panel/no_join", !findtext(panel, "play.example:1714") && findtext(panel, "play.example:1744"))
-	var/list/trails = region_trail_peer_choices()
-	gateway_probe_check("trails/none", !("gateway" in trails.Copy()) && !trails.Find("Gateway (gateway)") && trails.Find("North America (northamerica)"))
+	var/list/southern_edge = world_links["northamerica"]["south"]
+	gateway_probe_check("edges/no_gateway", southern_edge["southamerica"] && !southern_edge["gateway"] && !world_links["gateway"])
 	gateway_probe_check("admin_send/refused", findtext(region_admin_send_kind_refusal(peer), "never keeps a character"))
 	shard_group.enabled = FALSE
 
