@@ -40,6 +40,31 @@ describe('research helpers', () => {
   });
 });
 describe('research bench in book mode', () => {
+  it('marks finished chapters on the nodes independently of personal knowledge', () => {
+    const main = { idx: 1, name: 'Journal', is_target: 1, chapters: [
+      { id: 'masonry', name: 'Stone Masonry', state: 'study' },
+    ], unfinished: [{ id: 'bronze', name: 'Bronze Working', percent: 40 }] };
+    const second = { idx: 2, name: 'Copybook', chapters: [{ id: 'pottery', name: 'Pottery', state: 'study' }] };
+    const ui = bench({ books: [main, second] });
+    const view = render(<Research {...ui} />);
+    const card = (id: string) => within(document.querySelector<HTMLElement>(`[data-node="${id}"]`)!);
+    expect(card('masonry').getByText('Written')).toBeTruthy();
+    expect(card('tools').getByText('Not written')).toBeTruthy();
+    expect(card('pottery').getByText('Written in second book')).toBeTruthy();
+    expect(card('bronze').getByText('Not finished')).toBeTruthy();
+    view.rerender(<Research {...bench({ books: [{ ...second, idx: 1, is_target: 1 }, { ...main, idx: 2, is_target: 0 }] })} />);
+    expect(card('pottery').getByText('Written')).toBeTruthy();
+    expect(card('masonry').getByText('Written in second book')).toBeTruthy();
+    fireEvent.click(screen.getByText('List'));
+    expect(screen.getByText('Written in second book')).toBeTruthy();
+    const rows = within(document.querySelector<HTMLElement>('.rs-list')!);
+    expect(rows.getByRole('button', { name: /Basic Toolmaking/ }).textContent).toContain('Not written');
+    fireEvent.click(rows.getByText('Stone Masonry'));
+    expect(within(screen.getByRole('dialog')).getByText('Written in second book')).toBeTruthy();
+    view.rerender(<Research {...bench()} />);
+    expect(screen.queryByText('Written in second book')).toBeNull();
+    expect(screen.queryByText('Not written')).toBeNull();
+  });
   it('counts states on the filter chips and narrows them with the search', () => {
     render(<Research {...bench()} />);
     const chips = screen.getByRole('group', { name: 'Show' });
