@@ -268,7 +268,7 @@
 	return FALSE
 
 /// Returns text counting living players for each faction on the current map.
-/mob/new_player/proc/get_autobalance_status_html()
+/mob/new_player/proc/get_autobalance_status()
 	var/list/parts = list()
 	for (var/faction in map.faction_organization)
 		var/list/alive_list = get_alive_list_for_faction(faction)
@@ -277,50 +277,50 @@
 			parts += "[alive_list.len] [display_name]"
 	return parts.Join(" ")
 
-/// Shows the late join job window for dat and join_jobs, or records the jobs while the join is being validated. Returns TRUE or FALSE when handled natively.
-/mob/new_player/proc/show_latechoices_window(list/dat, list/join_jobs)
+/// Builds picker rows for the role titles admitted by the current map.
+/mob/new_player/proc/late_join_rows(list/join_jobs)
+	var/list/rows = list()
+	for (var/title in join_jobs)
+		var/datum/job/job = join_jobs[title]
+		if (!job)
+			rows += list(picker_option(title, "Assigned to a random company."))
+			continue
+		var/list/details = list(get_faction_custom_name(job.base_type_flag()), "[processes.job_data.get_active_positions(job)] active")
+		if (job.total_positions > 0)
+			details += "[job.current_positions]/[job.total_positions] slots filled"
+		rows += list(picker_option(title, job.en_meaning, details = details, swatches = list(job.selection_color)))
+	return rows
+
+/// Shows the lobby role picker, or records the allowed roles during revalidation.
+/mob/new_player/proc/show_latechoices_window(list/join_jobs, list/unavailable_sides)
 	if (lobby_join_validation)
 		lobby_join_jobs = join_jobs
 		return TRUE
-	if (lobby_join_native)
-		if (!lobby_join_active || !lobby_join_current() || !join_jobs || !join_jobs.len)
+	if (!lobby_join_active || !lobby_join_admission_current())
+		return FALSE
+	if (lobby_join_selected)
+		var/selected_job = lobby_join_selected
+		lobby_join_selected = null
+		if (!(selected_job in join_jobs))
 			return FALSE
-		if (lobby_join_selected)
-			var/selected_job = lobby_join_selected
-			lobby_join_selected = null
-			if (!(selected_job in join_jobs))
-				return FALSE
-			return process_lobby_join(list("SelectedJob" = selected_job))
-		var/selected_job = WWinput(src, "Choose an available role.", "Join", null, join_jobs)
-		if (!selected_job || !lobby_join_current() || !(selected_job in join_jobs))
-			return FALSE
-		var/join_mode = lobby_join_mode()
-		if (!join_mode)
-			return FALSE
-		// Rerun admission and rebuild the filtered titles after the yielding prompt.
-		lobby_join_selected = selected_job
-		var/list/join_request = list()
-		join_request[join_mode] = 1
-		return process_lobby_join(join_request)
-	var/data = ""
-	for (var/line in dat)
-		if (line != null)
-			if (line != "<br>")
-				data += "[line]"
-			data += "<br>"
-
-	data = {"
-		<br>
-		<html>
-		<head>
-		[common_browser_style]
-		</head>
-		<body>
-		[data]
-		</body>
-		</html>
-		<br>
-	"}
-
-	spawn (1)
-		show_browse(src, data, "window=latechoices;size=600x640;can_close=1")
+		return process_lobby_join(list("SelectedJob" = selected_job))
+	if (!length(join_jobs))
+		to_chat(src, SPAN_NOTICE("There are no roles available."))
+		return FALSE
+	var/join_mode = lobby_join_mode()
+	if (!join_mode)
+		return FALSE
+	var/message = "Choose an available role. Round duration: [roundduration2text_days()]."
+	var/autobalance = get_autobalance_status()
+	if (autobalance)
+		message += " Autobalance: [autobalance]."
+	if (length(unavailable_sides))
+		message += " No roles available for [english_list(unavailable_sides)]."
+	var/selected_job = pick_option(src, message, "Join round", late_join_rows(join_jobs))
+	if (!selected_job || !(selected_job in join_jobs) || !lobby_join_admission_current() || join_mode != lobby_join_mode())
+		return FALSE
+	// Rerun admission and rebuild the filtered titles after the yielding prompt.
+	lobby_join_selected = selected_job
+	var/list/join_request = list()
+	join_request[join_mode] = 1
+	return process_lobby_join(join_request)

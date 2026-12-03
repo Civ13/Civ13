@@ -18,13 +18,10 @@ through the verb metadata getter; an omitted setting reads numeric `0`.
 The fixture calibrates explicit zero, explicit one and omission separately,
 then compares production Join with explicit zero. Copies of the production verb
 with the override omitted or changed to 101 must remain distinguishable.
-Direct-spawn modes use their usual join
-handler; modes with role lists use a native BYOND role prompt. Cancel the prompt
-to remain in the lobby. This source change requires a rebuilt server before use.
+Direct-spawn modes use their usual join handler. Both the lobby button and Join command use the same modern role picker for modes with role lists. If the modern picker cannot start, its native list remains available. Cancelling either picker keeps the player in the lobby.
 
 Both the lobby button and typed command share the existing join/admission and
-SelectedJob bodies. Native selection rebuilds the same filtered role list after
-its wait. A request retains its own client, map identity and game ID, rejects
+SelectedJob bodies. The picker rebuilds the same filtered role list after its wait. Role IDs come from the server-owned picker and old role links cannot submit a selection. A request retains its own client, map identity and game ID, rejects
 concurrent requests, and clears transient state after completion or exceptions.
 Role confirmations refresh eligibility before campaign quota changes. Existing
 admin respawn bypasses still require an explicit confirmation and current admin
@@ -61,17 +58,12 @@ Run with a verified Python interpreter:
 <python> -m unittest discover -s tests/lobby_join -p 'test_*.py'
 ```
 
-Source checks verify the native File menu command and preserve the admission
-body and the four role-menu filter bodies
-against immutable baseline `41e2d02fe1f9130e0987aee0efd2eba0ca7b3bf1`, normalizing
-only the documented factoring, native title collection and prompt wrappers.
-They also check title/link branch alignment, shared routing, owner cleanup and
-native selection re-entry. They do not compile or run BYOND and do not establish
-connected-client interaction, campaign accounting, delayed spawning or readiness.
+Source checks verify the File menu command, preserve the admission body and the four role filters at master `70f058c37f`, and check stale-role-link refusal, shared routing, request cleanup, and admission re-entry.
+
 
 ## Bounded native control fixture
 
-`run.py --byond-bin <516.1681-bin>` prepares and runs the control fixture in
+`run.py --byond-bin <pinned-bin>` prepares and runs the control fixture in
 temporary storage, preserving logs on failure, with a 45-second timeout per
 compiler/runtime process. The focused CI guard selects this suite when first
 introduced on this PR or when extensive regressions are explicitly requested.
@@ -80,25 +72,23 @@ for additional process, memory and socket observations.
 
 `prepare.py --output <new-evidence-directory>` stages sources and a SHA-256
 manifest only. It launches no processes. Compile its generated `control.dme`
-with pinned BYOND 516.1681, then run `control.dmb` from that isolated directory
+with the BYOND version in `tools/byond/version.json`, then run `control.dmb` from that isolated directory
 with a relative log path and finite process/resource limits. Require compiler
 zero errors/warnings, runtime exit zero, no native diagnostics, `result.json`
 with `pass: true`, all named assertions and a closed native port. Preserve
 failure output and do not retry automatically under a larger memory limit.
 
 The fixture extracts production request ownership, identity checks, mode routing,
-prompt wrappers, fresh-menu validation and native selector control. It injects
-actor/client references, native prompt responses and small map/job collaborators.
+prompt wrappers, fresh-menu validation and picker dispatch. It injects actor/client references, prompt responses and small map/job collaborators.
 It exercises cancellation, duplicate re-entry, exceptions, actor/map/round
-changes, holds, ban/trait changes, role removal, rights revocation and campaign
-policy/membership changes. Generated unsafe identity and role-confirmation
+changes, holds, ban and trait changes, role removal, stale and unoffered role IDs, rights revocation and campaign policy or membership changes. Generated unsafe identity and role-confirmation
 controls must demonstrate acceptance of stale responses. It does not execute
 the full production admission/SelectedJob bodies or real delayed-spawn callbacks.
 Those limits cannot be replaced by the fixture passing.
 
 ## Required remaining verification
 
-Compile the complete changed checkout with BYOND 516.1681 and zero warnings.
+Compile the complete changed checkout with the pinned BYOND compiler and zero warnings.
 Use isolated temporary state and a reviewed bounded fixture for mode routing,
 ordinary and native selection, cancellation, duplicate requests, exception
 cleanup, disconnect/client transfer, map/game-ID changes during prompts, restart

@@ -68,7 +68,6 @@
       "code/game/mob/mob_helpers.dm": 1,
       "code/game/mob/mob_movement.dm": 5,
       "code/game/mob/mob_transformation_simple.dm": 1,
-      "code/game/mob/new_player/late_choices_helpers.dm": 1,
       "code/game/mob/new_player/lobby_image.dm": 2,
       "code/game/mob/new_player/login.dm": 3,
       "code/game/mob/new_player/new_player.dm": 9,

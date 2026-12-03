@@ -298,37 +298,9 @@ var/global/redirect_all_players = null
 
 			return TRUE
 
-		if (client && client.quickBan_isbanned("Playing"))
-			WWalert(src,"You're banned from playing.","Error")
-			return TRUE
-
-		if (!ticker.players_can_join || persistence_join_held())
-			WWalert(src,"You can't join the game yet.","Error")
-			return TRUE
-
-		if (!ticker || ticker.current_state != GAME_STATE_PLAYING)
-			WWalert(src,"The round is either not ready, or has already finished.","Error")
-			return TRUE
-
-		if (get_trait_selection_error(client.prefs.traits))
-			WWalert(src,"Please correct your character traits: [get_trait_selection_error(client.prefs.traits)]","Error")
-			return FALSE
-
-		if (client && client.next_normal_respawn > world.realtime && !config.no_respawn_delays)
-			var/wait = ceil((client.next_normal_respawn-world.realtime)/10)
-			if (check_rights(R_ADMIN, FALSE, src))
-				if ((WWinput(src, "If you were a normal player, you would have to wait [wait] more seconds to respawn. Do you want to bypass this?", "Admin Respawn", "No", list("Yes", "No"))) == "Yes")
-					var/msg = "[key_name(src)] bypassed a [wait] second wait to respawn."
-					log_admin(msg)
-					message_admins(msg, client.ckey)
-					LateChoices()
-					return TRUE
-			WWalert(src, "Because you died in combat, you must wait [wait] more seconds to respawn.", "Error")
-			return FALSE
-		LateChoices()
 		return TRUE
 
-	if (href_list["tribes"] || href_list["civilizations"] || href_list["nomads"] || href_list["join_campaign"] || href_list["late_join"] || href_list["SelectedJob"])
+	if (href_list["tribes"] || href_list["civilizations"] || href_list["nomads"] || href_list["join_campaign"] || href_list["late_join"])
 		return handle_lobby_join(href_list)
 
 	if (!ready && href_list["preference"])
@@ -358,12 +330,12 @@ var/global/redirect_all_players = null
 	var/lobby_native_join_tick
 	var/lobby_native_join_reason = "not_entered"
 
-/// Verb that lets a lobby player join the round using native role selection prompts.
+/// Verb that lets a lobby player join the round and choose an available role.
 /client/verb/Join()
 	set name = "Join"
 	set category = "Lobby"
 	set invisibility = 0
-	set desc = "Join the round using native role selection prompts."
+	set desc = "Join the round and choose an available role."
 	lobby_native_join_attempts = min(lobby_native_join_attempts + 1, 65535)
 	lobby_native_join_tick = world.time
 	lobby_native_join_reason = "not_current_lobby"
@@ -373,7 +345,7 @@ var/global/redirect_all_players = null
 	lobby_native_join_reason = "forwarded"
 	N.native_join_round()
 
-/// Starts joining the round through native prompts. Returns FALSE when it cannot start.
+/// Starts joining the round through the client Join command. Returns FALSE when it cannot start.
 /mob/new_player/proc/native_join_round()
 	// The client verb forwards only its own current lobby mob. Keep usr intact.
 	if (src != usr || !client || client.mob != src)
@@ -403,7 +375,7 @@ var/global/redirect_all_players = null
 
 /// Starts a lobby join using the request in href_list. Returns FALSE when another join is active or it is refused.
 /mob/new_player/proc/handle_lobby_join(list/href_list, native_choices = FALSE)
-	if (lobby_join_active || src != usr || !client || client.mob != src || spawning)
+	if (lobby_join_active || src != usr || !client || client.mob != src || spawning || href_list["SelectedJob"])
 		lobby_join_trace("handler_denied", "owner_or_busy")
 		return FALSE
 	// Reopen the Gateway room without touching character custody or the role picker.
@@ -458,7 +430,14 @@ var/global/redirect_all_players = null
 	if (!lobby_join_admission_current())
 		return null
 	var/whitelist_policy = disable_campaign_whitelist
-	var/result = WWinput(src, message, title, default_value, choices)
+	var/result
+	if (title == "Faction Choice")
+		var/list/rows = list()
+		for (var/faction in choices)
+			rows += list(picker_option(capitalize(faction), value = faction))
+		result = pick_option(src, message, title, rows, default_value)
+	else
+		result = WWinput(src, message, title, default_value, choices)
 	if (!lobby_join_admission_current())
 		return null
 	if (title == "Admin Respawn" && !check_rights(R_ADMIN, FALSE, src))
@@ -1535,24 +1514,12 @@ var/global/redirect_all_players = null
 
 /// Builds and shows the late join job selection window.
 /mob/new_player/proc/LateChoices()
-
-	if (!lobby_join_validation)
-		show_browse(src, null, "window=latechoices")
-
-	var/list/dat = list("<center>")
-	var/list/join_jobs = list()
-	dat += "<font size=5><b>Welcome, [key].</b></font>"
-	dat += "<br>"
-	dat += "<font size=4>Round Duration: [roundduration2text_days()]</font>"
-	dat += "<br>"
-	dat += "<font size=4><b>Current Autobalance Status</b>: [get_autobalance_status_html()]</font>"
-	dat += "<br>"
-
 	var/list/available_jobs_per_side = list()
 	for (var/faction in map.faction_organization)
 		available_jobs_per_side[faction] = 0
 
-	var/prev_side = FALSE
+	var/list/join_jobs = list()
+	var/list/considered_sides = list()
 	for (var/datum/job/job in job_master.faction_organized_occupations)
 
 		if (job.faction != "Human")
@@ -1581,64 +1548,26 @@ var/global/redirect_all_players = null
 		if (!job.enabled)
 			job_is_available = FALSE
 
-		if (job)
-			var/active = processes.job_data.get_active_positions(job)
-			if (job.base_type_flag() != prev_side)
-				prev_side = job.base_type_flag()
-				var/temp_name = get_faction_custom_name(job.base_type_flag())
-				var/side_name = "<b><big>[temp_name]</big></b>&&[job.base_type_flag()]&&"
-				if (side_name)
-					dat += "<br>[side_name]<br><hr>"
-
-			var/job_class = "job-normal"
-			if (job.is_commander)
-				job_class = "job-commander"
-			else if (job.is_officer)
-				job_class = "job-officer"
-			else if (job.is_squad_leader)
-				job_class = "job-squad-leader"
-
-			if (!job.en_meaning)
-				if (job_is_available)
-					dat += "&[job.base_type_flag()]&<a class=\"[job_class]\" style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] ([job.current_positions]/[job.total_positions]) (Active: [active])</a>"
-					join_jobs |= job.title
-					++available_jobs_per_side[job.base_type_flag()]
-			else
-				if (job_is_available)
-					dat += "&[job.base_type_flag()]&<a class=\"[job_class]\" style=\"background-color:[job.selection_color];\" href='byond://?src=\ref[src];SelectedJob=[job.title]'>[job.title] ([job.en_meaning]) ([job.current_positions]/[job.total_positions]) (Active: [active])</a>"
-					join_jobs |= job.title
-					++available_jobs_per_side[job.base_type_flag()]
+		considered_sides |= job.base_type_flag()
+		if (job_is_available)
+			join_jobs[job.title] = job
+			++available_jobs_per_side[job.base_type_flag()]
 
 	if (map && map.ID == MAP_THE_ART_OF_THE_DEAL)
-		dat += "&[CIVILIAN]&<b><a style=\"background-color:#010203;\" href='byond://?src=\ref[src];SelectedJob=Company Member'>Company Member (Random) </b><br>"
 		join_jobs |= "Company Member"
 		if (CIVILIAN in available_jobs_per_side)
 			++available_jobs_per_side[CIVILIAN]
-	dat += "</center>"
-
-	var/any_available_jobs = FALSE
-	for (var/key in available_jobs_per_side)
-		var/val = available_jobs_per_side[key]
-		if (val == 0)
-			var/replaced_faction_title = FALSE
-			for (var/v in 1 to dat.len)
-				if (findtext(dat[v], "&[key]&") && !findtext(dat[v], "&&[key]&&"))
-					dat[v] = null
-				else if (!replaced_faction_title && findtext(dat[v], "&&[key]&&"))
-					dat[v] = "[replacetext(dat[v], "&&[key]&&", "")] (<span style = 'color:red'>FACTION DISABLED BY AUTOBALANCE</span>)"
-					replaced_faction_title = TRUE
-		else
-			any_available_jobs = TRUE
-			var/replaced_faction_title = FALSE
-			for (var/v in 1 to dat.len)
-				if (findtext(dat[v], "&[key]&") && !findtext(dat[v], "&&[key]&&"))
-					dat[v] = replacetext(dat[v], "&[key]&", "")
-				else if (!replaced_faction_title && findtext(dat[v], "&&[key]&&"))
-					dat[v] = replacetext(dat[v], "&&[key]&&", "")
-					replaced_faction_title = TRUE
 
 	if (lobby_join_validation)
-		return show_latechoices_window(dat, join_jobs)
+		return show_latechoices_window(join_jobs)
+
+	var/any_available_jobs = FALSE
+	var/list/unavailable_sides = list()
+	for (var/faction in available_jobs_per_side)
+		if (available_jobs_per_side[faction])
+			any_available_jobs = TRUE
+		else if (faction in considered_sides)
+			unavailable_sides += get_faction_custom_name(faction)
 
 	if (!any_available_jobs && !ticker)
 		WWalert(usr,"The game is loading.","Error")
@@ -1648,7 +1577,7 @@ var/global/redirect_all_players = null
 		WWalert(usr,"All roles are disabled by autobalance!","Error")
 		return
 
-	show_latechoices_window(dat, join_jobs)
+	return show_latechoices_window(join_jobs, unavailable_sides)
 
 // Fresh body creation runs after AssignRole. Keep the same client and mind
 // in the lobby, without carrying the cancelled admission's job reservation.
@@ -1792,9 +1721,8 @@ var/global/redirect_all_players = null
 /mob/new_player/Move()
 	return FALSE
 
-/// Closes the late join and player setup windows.
+/// Closes player setup and unloads the pregame screen when the client provides one.
 /mob/new_player/proc/close_spawn_windows()
-	show_browse(src, null, "window=latechoices") //closes late choices window)
 	show_browse(src, null, "window=playersetup") //closes the player setup window)
 	#ifdef OPENDREAM
 	client?.unload_pregame()
