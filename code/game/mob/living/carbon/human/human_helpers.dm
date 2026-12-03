@@ -454,6 +454,8 @@
 /mob/living/human/persistence_runtime_var(key)
 	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "character_picker_waking" || ..()
 
+/client/var/tmp/list/turret_images_shown
+
 /// Updates which turret roofs are hidden from this human's client.
 /mob/living/human/proc/process_turret_roofs()
 	if (!client)
@@ -479,33 +481,40 @@
 
 	var/view_loc = locate(x + view_x_offset, y + view_y_offset, z)
 
-	for (var/image/tmpimg in client.images)
-		if (tmpimg.icon == 'icons/obj/vehicles/vehicles256x256.dmi')
-			if(get_dist(tmpimg, view_loc) < view_dist)
-				client.images.Remove(tmpimg)
-
-	for (var/obj/structure/turret/T in range(view_dist, view_loc))
-		client.images += T.turret_image
-		client.images += T.turret_roof_image
-
-	if (buckled && looking)
-		return
-
-	for (var/obj/structure/turret/T in range(1, view_loc))
-
-		var/obj/structure/vehicleparts/frame/turret_vehicle = null
+	var/list/hidden_roofs = list()
+	if (!(buckled && looking))
 		var/obj/structure/vehicleparts/frame/client_vehicle = null
-
-		for(var/obj/structure/vehicleparts/frame/FR in T.loc)
-			turret_vehicle = FR
-		for(var/obj/structure/vehicleparts/frame/FR in loc)
+		for (var/obj/structure/vehicleparts/frame/FR in loc)
 			client_vehicle = FR
+		for (var/obj/structure/turret/T in range(1, view_loc))
+			var/obj/structure/vehicleparts/frame/turret_vehicle = null
+			for (var/obj/structure/vehicleparts/frame/FR in T.loc)
+				turret_vehicle = FR
+			if (turret_vehicle && client_vehicle)
+				if (turret_vehicle.axis == client_vehicle.axis)
+					hidden_roofs[T] = TRUE
+			else if (!turret_vehicle && !client_vehicle)
+				hidden_roofs[T] = TRUE
 
-		if(turret_vehicle && client_vehicle)
-			if(turret_vehicle.axis == client_vehicle.axis)
-				client.images -= T.turret_roof_image
-		else if(!turret_vehicle && !client_vehicle)
-			client.images -= T.turret_roof_image
+	var/list/want = list()
+	for (var/obj/structure/turret/T in range(view_dist, view_loc))
+		if (T.turret_image)
+			want[T.turret_image] = TRUE
+		if (T.turret_roof_image && !hidden_roofs[T])
+			want[T.turret_roof_image] = TRUE
+
+	// Retire replaced and out-of-range images by identity, including images
+	// on the edge of the preload window. Leave unrelated client images alone.
+	var/list/previous = client.turret_images_shown
+	var/list/added = want
+	if (previous)
+		var/list/removed = previous - want
+		if (removed.len)
+			client.images -= removed
+		added = want - previous
+	if (added.len)
+		client.images |= added
+	client.turret_images_shown = want.len ? want : null
 
 /// Updates which vehicle roofs are hidden from this human's client.
 /mob/living/human/proc/process_vehicle_roofs()

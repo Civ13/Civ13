@@ -3721,6 +3721,11 @@ SUITES = {
                          'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm',
                          'code/game/mob/living/carbon/human/intestinal_worms.dm', 'code/modules/1713/active_training.dm',
                          'code/game/objects/structures/fitness.dm', 'civ13.dme')},
+    'turret_rendering': {'files': ('tests/turret_rendering/test_sources.py',),
+        'paths': ('tests/turret_rendering/',),
+        'shared_paths': ('code/game/mob/login.dm', 'code/game/mob/living/carbon/human/human_life.dm',
+                         'code/game/mob/living/carbon/human/human_helpers.dm',
+                         'code/modules/1713/siege/turret.dm', 'code/_helpers/view.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
