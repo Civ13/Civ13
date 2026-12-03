@@ -197,6 +197,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
+	if(is_agent_account(owner_key_account(persistence_owner_ckey)) && agent_memory_incarnation_valid(agent_memory_incarnation))
+		P["agent_memory_incarnation"] = agent_memory_incarnation
 	// Leave the retired reserve field at zero so older destinations can still decode the record.
 	if(length(stamina_weights) || stamina_conserve_ticks)
 		P["stamina_effort"] = list("weights" = stamina_weights ? stamina_weights.Copy() : list(),
@@ -400,6 +402,8 @@ var/global/list/region_travel_carry_types = list(
 		if((field in P) && !name_history_valid(P[field])) return null
 	var/owner = P["owner"]
 	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
+	if(("agent_memory_incarnation" in P) && (!is_agent_account(owner_key_account(owner)) || !agent_memory_incarnation_valid(P["agent_memory_incarnation"])))
+		return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
 	if(!(P["gender"] in list(MALE, FEMALE, PLURAL, NEUTER))) return null
 	if(!isnum(P["age"]) || P["age"] < 1 || P["age"] > 200) return null
@@ -786,6 +790,8 @@ var/global/list/region_travel_carry_types = list(
 			other.persistence_owner_ckey = null
 			log_game("Region travel: [P["owner"]]'s earlier body [other.real_name] gave up its claim to the arrival.")
 	H.persistence_owner_ckey = P["owner"]
+	if(is_agent_account(owner_key_account(H.persistence_owner_ckey)) && agent_memory_incarnation_valid(P["agent_memory_incarnation"]))
+		H.agent_memory_incarnation = P["agent_memory_incarnation"]
 	if(istext(P["party"]))
 		H.party_train_party = P["party"]
 		party_train_restore_faction(H, P["party"])

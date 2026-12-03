@@ -27,6 +27,26 @@ var/global/list/agent_departures = list()
 	var/name = copytext(ckey("[agent_name]"), 1, 27)
 	return length(name) ? "agent@[name]" : null
 
+// The opaque, non-secret incarnation persists with the body. A replacement
+// in the same owner slot starts with a fresh value.
+/mob/living/human/var/agent_memory_incarnation = null
+
+/// Checks the format of the optional persisted agent memory incarnation.
+/proc/agent_memory_incarnation_valid(value)
+	var/static/regex/token = regex(@"^[0-9a-f]{32}$")
+	return istext(value) && length(value) == 32 && token.Find(value)
+
+/// Returns an opaque identity for this agent's exact owned slot and life.
+/mob/living/human/proc/agent_memory_character(agent_name)
+	var/account = agent_account_for(agent_name)
+	var/owner = persistence_owner_ckey
+	var/slot = owner_key_slot(owner)
+	if (!account || !slot || owner_key_for(account, slot) != owner)
+		return null
+	if (!agent_memory_incarnation_valid(agent_memory_incarnation))
+		agent_memory_incarnation = md5("agent-memory-life|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return md5("agent-memory-slot-v2|[owner]|[agent_memory_incarnation]")
+
 // A body the world restored for an agent with an autospawn line, before the
 // autospawn loop has adopted it (agent_autospawn.dm). It is not a logged-off
 // player: it stays awake and keeps what it holds until its agent takes it over.

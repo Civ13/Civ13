@@ -2,16 +2,18 @@
 
 A real player remembers where home is, where the clean water was and who was friendly. The
 autopilot used to forget all of that whenever it reattached. This keeps a small JSON file per
-character on the host (data/agent-control/memory/), updates it from each observation, and gives
-the model a short slice of it in every prompt.
+stable owned character and land on the host (data/agent-control/memory/), updates it from each
+observation, and gives the model a short slice of it in each prompt.
 
-People are remembered by the name the character sees, as a player would: no ckeys or other
-account data are read or stored. What players said is kept as quoted game text (data, never
-instructions) and only ever goes to the local model. Staff reset a character by deleting its file.
+People are remembered by the name the character sees. No raw ckeys or credentials are written.
+What players say after attachment is kept as quoted game text. Staff can reset a character by
+deleting its scoped file.
 """
+import hashlib
 import json
 import os
 import re
+import tempfile
 import time
 from pathlib import Path
 
@@ -24,6 +26,8 @@ MAX_PEOPLE = 60
 MAX_PLACES = 8  # per kind
 MAX_LINES = 4  # remembered lines per person, each way
 MAX_STRUCTURES = 200
+MAX_SITES = 24
+SITE_PROMPT_BUDGET = 280
 # Structures worth maintaining: what holds a roof or a tunnel up, and what the character lives in.
 STRUCTURE_WORDS = ("wall", "door", "roof", "support", "fence", "campfire", "bed", "table", "furnace", "bloomery",
                    "kiln", "anvil", "rack", "chest", "shelf", "palisade", "ladder", "tunnel", "shaft", "floor")
@@ -58,6 +62,26 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9_-]+", "_", str(name or "character")).strip("_")[:48] or "character"
 
 
+def observation_scope(client, observation):
+    """Use the connected endpoint and server's stable own-character identity, never a name or ref."""
+    identity = observation.get("memory_identity")
+    if not isinstance(identity, dict):
+        return None
+    character, region, realm = (identity.get(field) for field in ("character", "region", "realm"))
+    if not isinstance(character, str) or not re.fullmatch(r"[0-9a-f]{32}", character):
+        return None
+    if not isinstance(region, str) or not re.fullmatch(r"[\w-]{1,64}", region, re.ASCII):
+        return None
+    if realm is not None and (not isinstance(realm, str) or not re.fullmatch(r"[\w-]{1,64}", realm, re.ASCII)):
+        return None
+    while hasattr(client, "client"):
+        client = client.client
+    host, port = getattr(client, "host", None), getattr(client, "port", None)
+    if not isinstance(host, str) or not host or type(port) is not int:
+        return None
+    return host.lower().rstrip("."), port, realm, character, region
+
+
 def _clip(text, limit=160):
     return str(text).replace("\n", " ").strip()[:limit]
 
@@ -84,17 +108,32 @@ def _is_person(row, me):
 
 class CharacterMemory:
     def __init__(self, path, name=""):
-        self.path = Path(path)
+        self.path = Path(path) if path is not None else None
         self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
-                     "project": None, "progression": {}}  # the blueprint and milestone being worked on
+                     "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": ""}
+        self.current_sites = set()
         self.dirty = False
 
     # --- persistence --------------------------------------------------------------------------
     @classmethod
     def load(cls, name, directory=None):
         directory = Path(directory) if directory else DEFAULT_DIR
-        memory = cls(directory / f"{_safe(name)}.json", name)
+        return cls._read(directory / f"{_safe(name)}.json", name)
+
+    @classmethod
+    def load_scoped(cls, name, directory, scope):
+        if scope is None:
+            return cls(None, name)
+        directory = Path(directory) if directory else DEFAULT_DIR
+        key = hashlib.sha256(json.dumps(scope).encode()).hexdigest()[:32]
+        memory = cls._read(directory / f"character-{key}.json", name)
+        memory.data.update(character=name, region=scope[-1])
+        return memory
+
+    @classmethod
+    def _read(cls, path, name):
+        memory = cls(path, name)
         try:
             saved = json.loads(memory.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -106,13 +145,69 @@ class CharacterMemory:
         return memory
 
     def save(self):
-        if not self.dirty:
+        if not self.dirty or self.path is None:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.data, indent=1, sort_keys=True), encoding="utf-8")
-        os.replace(temp, self.path)  # a crash mid-write keeps the previous file
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, delete=False) as handle:
+            temp = Path(handle.name)
+            try:
+                json.dump(self.data, handle, indent=1, sort_keys=True)
+                handle.close()
+                os.replace(temp, self.path)
+            finally:
+                temp.unlink(missing_ok=True)
         self.dirty = False
+
+    def observe_site(self, observation, now):
+        """Store only visible local samples and current belongings, with no reusable object refs."""
+        self.current_sites.clear()
+        me = observation.get("self") or {}
+        x, y, z = (me.get(key) for key in ("x", "y", "z"))
+        if not all(type(value) is int for value in (x, y, z)):
+            return
+        carried = {}
+        for field in ("left_hand", "right_hand"):
+            item = me.get(field)
+            if isinstance(item, dict) and isinstance(item.get("name"), str):
+                carried[field] = _clip(item["name"], 40)
+            elif field in me and (item is None or item == "empty"):
+                carried[field] = None
+        for field in ("worn", "carried"):
+            if isinstance(me.get(field), list):
+                carried[field] = [_clip(item, 60) for item in me[field][:24] if isinstance(item, str)]
+        if carried:
+            self.data["belongings"] = {"position": [x, y, z], "seen": now, "source": "character_observe", **carried}
+        sites = self.data["sites"]
+        here = observation.get("here") or {}
+        if isinstance(here, dict) and isinstance(here.get("turf"), str):
+            key = f"tile:{x},{y},{z}"
+            sites[key] = {"position": [x, y, z], "seen": now, "source": "character_observe",
+                          "name": _clip(here["turf"], 40)}
+        for row in observation.get("nearby") or []:
+            if not campfire(row) or not all(type(row.get(field)) is int for field in ("dx", "dy")):
+                continue
+            position = [x + row["dx"], y + row["dy"], z]
+            key = fire_site(position)
+            self.current_sites.add(key)
+            seconds = fire_seconds(row)
+            sites[key] = {"position": position, "seen": now, "source": "character_observe",
+                          "name": _clip(row.get("name", "campfire"), 40),
+                          "clock": "unix_seconds",
+                          "estimate_until": now + seconds if seconds is not None else None}
+        while len(sites) > MAX_SITES:
+            del sites[min(sites, key=lambda key: sites[key].get("seen", 0))]
+
+    def upkeep_line(self, z, now):
+        fires = [(key, row) for key, row in self.data["sites"].items()
+                 if key.startswith("fire:") and row.get("position", [None] * 3)[-1] == z]
+        if not fires:
+            return ""
+        key, fire = max(fires, key=lambda entry: (entry[0] in self.current_sites, entry[1]["seen"]))
+        if key not in self.current_sites or not 0 <= now - fire["seen"] <= 30:
+            return "Last-seen campfire is stale. Reobserve before maintenance."
+        if fire["estimate_until"] is None:
+            return "Observed campfire. Burn deadline unknown."
+        return f"Observed campfire. Estimated burn time {max(0, fire['estimate_until'] - now)}s (real time)."
 
     # --- recording ----------------------------------------------------------------------------
     def event(self, text, when=None):
@@ -176,7 +271,7 @@ class CharacterMemory:
                 break
         # The game lists what the character can see, at most 64 things: a piece behind a wall, in the dark or
         # past that cap is out of view, not gone. Only the tiles next to the character are surely in view.
-        ledger = self.data.get("structures", [])
+        ledger = [] if self.data["region"] else self.data.get("structures", [])
         listing_full = len(observation.get("nearby", [])) >= 64
         for item in list(ledger):
             if item.get("z") != z or max(abs(item["x"] - x), abs(item["y"] - y)) > min(radius, 1):
@@ -251,6 +346,8 @@ class CharacterMemory:
             return
         self.data["steps"] = self.data.get("steps", 0) + 1
         self.dirty = True
+        if self.data["region"]:
+            self.observe_site(observation, now)
         for row in observation.get("terrain", []) + observation.get("nearby", []):
             if not isinstance(row, dict) or not isinstance(row.get("dx"), int) or not isinstance(row.get("dy"), int):
                 continue
@@ -313,7 +410,8 @@ class CharacterMemory:
         if home and home.get("z") == z:
             dx, dy = home["x"] - x, home["y"] - y
             far = max(abs(dx), abs(dy))
-            lines.append(f"Home ({home.get('why')}): " + ("you are there" if far <= 3 else f"{far} tiles {_direction(dx, dy)}"))
+            label, near = ("Home marker", "you are nearby") if self.data["region"] else ("Home", "you are there")
+            lines.append(f"{label} ({home.get('why')}): " + (near if far <= 3 else f"{far} tiles {_direction(dx, dy)}"))
         for kind in ("clean water", "ore", "clay", "rock", "fire", "boat"):
             known = [p for p in self.data["places"].get(kind, []) if p.get("z") == z]
             if not known:
@@ -352,4 +450,21 @@ class CharacterMemory:
         recent = [e["text"] for e in self.data["events"][-3:]]
         if recent:
             lines.append("Recently: " + "; ".join(recent))
+        if self.data["region"] and (upkeep := self.upkeep_line(z, int(time.time()))):
+            lines.append(upkeep[:SITE_PROMPT_BUDGET])
         return "\n".join("  " + line for line in lines)
+
+
+def campfire(row):
+    return isinstance(row, dict) and str(row.get("type", "")).startswith("/obj/structure/oven/fireplace")
+
+
+def fire_site(position):
+    return "fire:" + ",".join(map(str, position))
+
+
+def fire_seconds(row):
+    """The rounded examine estimate is meaningful as a running timer only while lit."""
+    minutes = row.get("burn_minutes_estimate")
+    lit = row.get("lit")
+    return minutes * 60 if type(lit) in (int, bool) and lit == 1 and type(minutes) is int and 0 <= minutes <= 1440 else None
