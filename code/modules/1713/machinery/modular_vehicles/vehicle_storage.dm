@@ -19,6 +19,8 @@
 	var/had_connection
 
 /datum/vehicle_bay_use/New(obj/structure/S, mob/living/human/H)
+	if (!istype(S) || !istype(H))
+		return
 	site = S
 	operator = H
 	origin = S.loc
