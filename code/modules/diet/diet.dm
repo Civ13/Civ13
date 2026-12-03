@@ -333,7 +333,7 @@ var/global/list/diet_validated_category_cache
 
 /// Credits an existing fitness gain after an exercise action succeeds.
 /mob/living/human/proc/adapt_fitness_stat(statname)
-	adaptStat(statname, 1 + diet_fitness_bonus())
+	adaptStat(statname, fitness_bonus = diet_fitness_bonus())
 
 /// Returns the stamina capacity bonus from adequate diet groups and food enjoyment.
 /mob/living/human/proc/diet_capacity_bonus()

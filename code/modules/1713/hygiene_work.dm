@@ -53,7 +53,7 @@
 
 // ---- where dirt comes from --------------------------------------------------
 
-/mob/living/human/adaptStat(statname, multiplier = 1, variety_key = null)
+/mob/living/human/adaptStat(statname, multiplier = 1, variety_key = null, fitness_bonus = 0)
 	. = ..()
 	if (statname == "farming")
 		soil(1)
