@@ -165,3 +165,7 @@
 	return FALSE
 /datum/ship_construction/proc/stationary(mob/user)
 	return FALSE
+
+// Stamina outcomes are covered by the full-world weighted stamina probe.
+/proc/resource_power_delay(mob/user, delay, base_cost)
+	return delay

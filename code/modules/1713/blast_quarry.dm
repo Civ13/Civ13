@@ -160,7 +160,8 @@
 	working = TRUE
 	to_chat(H, SPAN_NOTICE("You start working loose a load from the cluster."))
 	playsound(src, 'sound/effects/pickaxe.ogg', 60, TRUE)
-	if (do_after(H, work_delay(H, 45, WORK_MINE, W), src) && quarry_ready(H, W, site, identity))
+	var/duration = resource_power_delay(H, work_delay(H, 45, WORK_MINE, W), 4)
+	if (do_after(H, duration, src) && quarry_ready(H, W, site, identity))
 		if (!quarry_take_load())
 			to_chat(H, SPAN_WARNING("Clear the loose rock beside the cluster before mining more."))
 	working = FALSE
