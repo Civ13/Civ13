@@ -184,7 +184,7 @@
 /mob/living/human/proc/exercise_pay_steps(skill, steps, cap)
 	if (!islist(exercise_carry))
 		exercise_carry = list()
-	var/carried = (isnum(exercise_carry[skill]) ? exercise_carry[skill] : 0) + steps
+	var/carried = (isnum(exercise_carry[skill]) ? exercise_carry[skill] : 0) + steps * (1 + diet_fitness_bonus())
 	var/whole = round(carried + 0.00001)
 	exercise_carry[skill] = max(0, carried - whole)
 	if (whole > 0)

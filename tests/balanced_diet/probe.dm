@@ -88,6 +88,19 @@
 		diet_assert(narrow.diet_adequate_groups() == 1 && balanced.diet_adequate_groups() == 4, "balanced spread covers every group")
 		diet_assert(balanced.diet_capacity_bonus() > narrow.diet_capacity_bonus(), "balanced diet raises capacity over equal narrow intake")
 
+		// Swallowed food is not a training bonus until it actually digests.
+		var/mob/living/human/trainee = diet_subject(site, DIET_ADEQUATE)
+		trainee.stats["strength"] = list(60, 60)
+		trainee.ingested.add_reagent("protein", 5)
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.10), "undigested protein does not raise the fitness bonus")
+		diet_metabolize(trainee)
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.30) && trainee.stats["strength"][2] == 60, "digested protein improves training without passively raising strength")
+		diet_assert(findtext(trainee.diet_status_text(), "Fitness training: +30%"), "Check Diet reports the applied training bonus")
+		trainee.diet_reserves["vitamins"] = 0
+		diet_assert(diet_close(trainee.diet_fitness_bonus(), 0.20), "protein alone cannot earn the balanced diet bonus")
+		trainee.diet_reserves["protein"] = 0
+		diet_assert(trainee.diet_fitness_bonus() == 0, "missing nutrients leave the base training rate intact")
+
 		// The larger capacity is usable stamina: it refills above base and can be spent.
 		narrow.stats["stamina"][1] = 0
 		balanced.stats["stamina"][1] = 0

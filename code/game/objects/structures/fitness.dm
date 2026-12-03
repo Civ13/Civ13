@@ -27,9 +27,9 @@
 			H.water -= (5 * 0.05)
 			if (prob(80))
 				if (prob(50))
-					H.adaptStat("strength", 1)
+					H.adapt_fitness_stat("strength")
 				else
-					H.adaptStat("dexterity", 1)
+					H.adapt_fitness_stat("dexterity")
 			to_chat(H, "<span class='warning'>You [pick(hit_message)] \the [src].</span>")
 
 /obj/structure/fitness/weightlifter
@@ -74,7 +74,7 @@
 			H.water -= (weight * 0.05)
 			to_chat(H, "<span class='notice'>You lift the weights [qualifiers[weight]].</span>")
 			if (prob(60))
-				H.adaptStat("strength", 1)
+				H.adapt_fitness_stat("strength")
 			being_used = 0
 		else
 			to_chat(H, "<span class='notice'>Against your previous judgement, perhaps working out is not for you.</span>")

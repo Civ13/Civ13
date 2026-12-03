@@ -135,6 +135,7 @@ var/training_probe_overlap = null
 
 	// --- lifting: six lifts make a set, and the set pays strength ---------
 	var/mob/living/human/training_probe/H = training_probe_actor(3, 3)
+	H.diet_reserves = list("protein" = 0, "carbohydrate" = 0, "fat" = 0, "vitamins" = 0)
 	var/obj/item/weapon/lifting_weight/small = new(H.loc)
 	H.put_in_active_hand(small)
 	training_probe_assert(small.in_hand_of(H) && small.heft_for(H) == 0, "small_stone_right_weight")
@@ -149,6 +150,22 @@ var/training_probe_overlap = null
 	training_probe_assert(small.reps == 0 && !H.exercise_equipment && H.stats["strength"][1] > before && H.exercise_fatigue == 1, "three_lifts_pay_a_small_set")
 	training_probe_assert(H.calories < CALORIE_START && H.water < 300, "set_costs_food_and_water")
 	var/full_gain = H.stats["strength"][1] - before
+
+	// Compare the same real lifting set with and without nutrition. Starting
+	// below the equipment cap and finishing the same reps costs the same.
+	var/mob/living/human/training_probe/fed = training_probe_actor(19, 19)
+	fed.diet_reserves = list("protein" = DIET_PLENTY, "carbohydrate" = DIET_ADEQUATE, "fat" = DIET_ADEQUATE, "vitamins" = DIET_ADEQUATE)
+	var/obj/item/weapon/lifting_weight/fed_weight = new(fed.loc)
+	fed.put_in_active_hand(fed_weight)
+	var/unfed_calories = H.calories
+	var/unfed_water = H.water
+	var/unfed_stamina = H.stats["stamina"][1] / H.stats["stamina"][2]
+	training_probe_set(fed, fed_weight)
+	training_probe_assert(fed.stats["strength"][1] - before > full_gain, "balanced_diet_improves_real_lifting_gain")
+	training_probe_assert(abs(fed.calories - unfed_calories) < 0.001 && fed.water == unfed_water && fed.exercise_fatigue == H.exercise_fatigue && abs(fed.stats["stamina"][1] / fed.stats["stamina"][2] - unfed_stamina) < 0.001, "diet_does_not_change_lifting_costs")
+	fed.stats["strength"] = list(99.99, 99.99)
+	fed.exercise_carry = null
+	training_probe_assert(fed.exercise_reward("strength", 0.1, 100) && fed.stats["strength"][1] == 100 && fed.stats["strength"][2] == 100, "diet_cannot_raise_training_cap")
 
 	// One use keeps lifting, set after set, with no further clicks.
 	H.exercise_fatigue = 0

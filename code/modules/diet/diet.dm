@@ -325,6 +325,16 @@ var/global/list/diet_validated_category_cache
 		if (diet_reserve(group) < DIET_ADEQUATE / 3)
 			.++
 
+/// Returns the bonus to lasting fitness gains from digested nutrition, from 0 to 0.30.
+/mob/living/human/proc/diet_fitness_bonus()
+	var/protein = diet_reserve("protein")
+	var/protein_bonus = 0.20 * clamp((protein - DIET_ADEQUATE) / (DIET_PLENTY - DIET_ADEQUATE), 0, 1)
+	return protein_bonus + (diet_adequate_groups() == diet_groups.len ? 0.10 : 0)
+
+/// Credits an existing fitness gain after an exercise action succeeds.
+/mob/living/human/proc/adapt_fitness_stat(statname)
+	adaptStat(statname, 1 + diet_fitness_bonus())
+
 /// Returns the stamina capacity bonus from adequate diet groups and food enjoyment.
 /mob/living/human/proc/diet_capacity_bonus()
 	var/enjoyment = isnum(diet_enjoyment) ? clamp(diet_enjoyment, 0, DIET_ENJOY_CAP) : 0
@@ -490,6 +500,7 @@ var/global/list/diet_validated_category_cache
 	var/base = stats["stamina"][2]
 	var/bonus = diet_capacity_bonus()
 	lines += "Energy capacity: [diet_stamina_cap()] (base [base], diet +[round(bonus * 100)]%). Available: [round(stats["stamina"][1])]."
+	lines += "Fitness training: +[round(diet_fitness_bonus() * 100)]% gain from diet. Protein and balanced meals improve gains from completed workouts."
 	if (diet_enjoyment >= DIET_ENJOY_CAP / 3)
 		lines += "You have been enjoying your food, which adds to your energy."
 	if (diet_imbalance_ticks >= DIET_FATIGUE_TICKS && diet_penalties_active() && calories > 0)
