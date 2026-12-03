@@ -11,6 +11,12 @@
 - `python3 tests/train_transfer_codec/run.py --byond-bin <pinned bin> --evidence-dir <fresh dir>`:
   the `edge_*` checks (landing strips, fresh track, rider collection, record
   and payload validation).
+- `python3 -B tests/ecology_spawning/run_linux.py . tests/train_edge/recovery_probe.dm 220`:
+  isolated source departure with simulated wake and escrow replies. Exercises
+  a locomotive, coupled flatbed, loaded crate and buckled passenger. Checks
+  refusal, original controls and cargo, reversing away, and successful source
+  handoff on retry. The headless driver starts the crossing at the continuation
+  after reaching the edge because the normal admission needs a connected client.
 
 Not covered: a live trip between two running worlds, real clients, save/load
 of an arrived train.

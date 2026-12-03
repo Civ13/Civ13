@@ -221,7 +221,20 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 /// Abandons the current project and returns the refunded materials.
 /obj/structure/car_workshop/proc/abandon_project()
 	var/datum/piece_plan/P = get_project_plan()
-	. = P ? piece_refund(P.spent(project_done, project_paid), get_turf(src)) : list()
+	var/turf/refund_tile = get_turf(src)
+	. = list()
+	if (P && refund_tile)
+		var/list/spent = P.spent(project_done, project_paid)
+		. = piece_refund(spent, refund_tile)
+		// Wheels and tracks are loose structures, so the stack refund skips them.
+		var/list/running_gear = list("wheels" = /obj/structure/vehicleparts/movement, "tracks" = /obj/structure/vehicleparts/movement/tracks)
+		for (var/key in running_gear)
+			var/amount = spent[key]
+			if (amount > 0)
+				var/path = running_gear[key]
+				for (var/i in 1 to amount)
+					new path(refund_tile)
+				.[key] = amount
 	project = null
 	project_hull = null
 	project_done = 0

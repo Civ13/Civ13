@@ -407,6 +407,7 @@
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]
+		agent_character_prerequisites(H, out)
 		out["resting"] = H.resting ? TRUE : FALSE
 		out["asleep"] = H.inducedSSD ? TRUE : FALSE // deep sleep: only Wake Up (do "wake") ends it
 		out["nude"] = H.is_nude() ? TRUE : FALSE
@@ -452,6 +453,40 @@
 		out["item_verbs"] = agent_item_verbs(H)
 		out["blood"] = round(H.vessel ? H.vessel.get_reagent_amount("blood") : 0)
 	return out
+
+// Small projections of the stat panel, Check Diet, Check scholarship and the
+// two early recipe gates the autopilot knows how to use. Only the controlled
+// human is read. Reading does not advance diet tracking or study progress.
+/proc/agent_character_prerequisites(mob/living/human/H, list/out)
+	var/list/skills = list()
+	for (var/skill in list("crafting", "farming", "medical", "strength", "dexterity", "swimming"))
+		if (islist(H.stats[skill]))
+			skills[skill] = round(H.getStatCoeff(skill), 0.01)
+	out["skills"] = skills
+	var/list/diet = list()
+	for (var/group in diet_groups)
+		diet[group] = diet_level_word(H.diet_reserve(group))
+	out["diet"] = diet
+	out["calorie_reserve"] = H.calorie_word()
+	out["stamina_capacity"] = H.diet_stamina_cap()
+	out["diet_training_bonus"] = round(H.diet_fitness_bonus() * 100)
+	var/list/wall_skill = recipe_skill_need_named("log wall", /obj/covers/wood_wall/log_build)
+	if (wall_skill)
+		var/level = H.getStatCoeff(wall_skill[1])
+		out["log_wall_skill"] = list("have" = round(level * 100), "need" = round(wall_skill[2] * 100), "ok" = level >= wall_skill[2] ? TRUE : FALSE)
+	if (!map || !research_nodes.len)
+		return
+	out["recipe_gates"] = list("digging_stick" = crafting_recipe_allowed(H, "/obj/item/weapon/plough/digging_stick") ? TRUE : FALSE, "sharpen_flint" = crafting_recipe_allowed(H, "/obj/item/weapon/flint/sharpened") ? TRUE : FALSE)
+	if (!map.recipe_knowledge_enabled())
+		return
+	var/list/known = clean_recipe_node_ids(H.known_recipe_nodes)
+	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(1, min(13, known.len + 1)), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
+	out["research"] = learning
+	if (learning["book_mode"])
+		var/list/scholarship = list()
+		for (var/discipline in scholar_disciplines)
+			scholarship[discipline] = round(H.scholar_level(discipline))
+		out["scholarship"] = scholarship
 
 // Injured limbs of a human, as an agent sees them (zone is the zone selector's name,
 // limb_name; organ_tag is "limb" for every external organ): on itself from the health doll, on
@@ -1127,10 +1162,20 @@
 		agent_fail("bad_args", "stance takes move, defense, tactic, secondary, face_lock or aim")
 	if (action == "drive" && !(lowertext("[step["control"]]") in list("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")))
 		agent_fail("bad_args", "drive control must be forward, reverse, turn_left, turn_right, gear_up, gear_down, climb or descend")
-	if (action == "screen" && isnull(step["screen"]))
-		agent_fail("bad_args", "screen needs screen (a number or title from character_observe screens)")
-	if (action == "screen" && step["close"] != TRUE && step["close"] != 1)
-		agent_text_arg(step, "act", 32)
+	if (action == "screen")
+		var/which = step["screen"]
+		if (!isnum(which) && (!istext(which) || !length(which) || length(which) > 64))
+			agent_fail("bad_args", "screen needs screen (a number or title from character_observe screens)")
+		out["screen"] = which
+		if (step["close"] == TRUE || step["close"] == 1)
+			out["close"] = TRUE
+		else
+			out["act"] = agent_text_arg(step, "act", 32)
+			var/value = step["value"]
+			if (!isnull(value))
+				if (!isnum(value) && (!istext(value) || length(value) > 64))
+					agent_fail("bad_args", "screen value must be a number or at most 64 characters")
+				out["value"] = value
 	if (action == "topic" && isnull(step["link"]) && isnull(step["label"]))
 		agent_fail("bad_args", "topic needs link (a number) or label")
 	if (action == "intent" && !(step["intent"] in list(I_HELP, I_DISARM, I_GRAB, I_HARM)))

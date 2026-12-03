@@ -124,12 +124,29 @@
 			row["actions"] = actions
 		var/list/data = ui.agent_screen_data()
 		if (islist(data))
+			if (row["template"] == "research_bench.tmpl" && data["book_mode"] && ui.status == STATUS_INTERACTIVE)
+				row["basic_toolmaking"] = agent_basic_toolmaking_screen(data)
 			var/text = json_encode(data)
 			if (length(text) > AGENT_SCREEN_DATA)
 				row["data_truncated"] = TRUE
 				text = copytext(text, 1, AGENT_SCREEN_DATA + 1)
 			row["data"] = text
 		. += list(row)
+
+// This chapter can sit beyond the generic JSON clipping point. Read it from
+// the screen the player has open, with the reader state the screen already shows.
+/proc/agent_basic_toolmaking_screen(list/data)
+	var/list/out = list("lit" = data["lit"])
+	var/list/assigned = data["assigned"]
+	if (assigned && assigned["id"] == "basic_tools")
+		out["percent"] = assigned["percent"]
+		out["working"] = assigned["working"]
+	for (var/list/book in data["books"])
+		for (var/list/chapter in book["chapters"])
+			if (chapter["id"] == "basic_tools")
+				out["chapter"] = chapter["state"]
+				return out
+	return out
 
 /// Finds one of M's open screens by number, title or template name. Returns null when none matches.
 /proc/agent_find_screen(mob/M, which)

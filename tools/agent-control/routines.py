@@ -15,6 +15,7 @@ import json
 
 import blueprints
 import needs
+import prerequisites
 import scripts
 
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
@@ -28,11 +29,16 @@ WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
 READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
+MILESTONES = ("flint", "campfire", "basic_toolmaking")
+SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
+STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
+RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
 
 class Choice:
     def __init__(self, name, plan, score, need="", note=""):
         self.name, self.plan, self.score, self.need, self.note = name, plan, score, need, note
+        self.emergency = False
 
     def answer(self, note=""):
         """The routine as a model-style reply, so it runs through the ordinary plan pipeline."""
@@ -220,6 +226,74 @@ def plan_rest(sit):
     return [{"do": "wait", "ticks": 50}]  # stamina comes back while standing still
 
 
+def plan_seek_shade(sit):
+    body = sit.me.get("bodytemperature")
+    if not isinstance(body, (int, float)) or body <= needs.COMFORT_HIGH:
+        return None
+    roofs = [row for row in sit.rows() if str(row.get("type", "")).startswith("/obj/roof") and row.get("supported")]
+    offsets = {(row.get("dx"), row.get("dy")) for row in roofs}
+    if (0, 0) in offsets:
+        return None
+    surroundings = sit.observation.get("surroundings") or {}
+    for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        direction = scripts.STEP_DIRS[dx, dy]
+        side = surroundings.get(direction)
+        if (dx, dy) in offsets and isinstance(side, dict) and not side.get("blocked") and not flood_band(side):
+            return [{"do": "move", "dir": direction}]
+    return None
+
+
+def milestone_step(sit, goal):
+    """Return the observed checkpoint and the next ordinary player step."""
+    if goal == "basic_toolmaking":
+        research = prerequisites.fields(sit.me, "research")
+        if prerequisites.flag(research.get("basic_tools_known")):
+            return 100, scripts.DONE
+        progress = research.get("basic_tools_studied")
+        return progress if prerequisites.number(progress) else 0, prerequisites.basic_toolmaking(sit)
+    sharpened = sit.carrying(lambda name: "sharpened flint" in name)
+    raw = sit.carrying(lambda name: name in ("flint", "flint stone"))
+    if goal == "flint":
+        # Searching for raw flint is available before the Stone Arms research gate.
+        return (1, scripts.DONE) if raw or sharpened else (0, scripts.raw_flint(sit))
+    if any(str(row.get("type", "")).startswith("/obj/structure/oven/fireplace")
+           for row in sit.observation.get("nearby") or []):
+        return 17, scripts.DONE
+    logs = min(4, scripts.amount(sit.me, "wood log"))
+    axe = sit.carrying(lambda name: ("axe" in name and "pickaxe" not in name) or "hatchet" in name)
+    spear = sit.carrying(lambda name: "sharpened stick" in name or "spear" in name)
+    binding = sit.carrying(lambda name: any(word in name for word in sit.kit.binding_words))
+    toolkit = 2 * int(sharpened) + int(raw)
+    if spear:
+        toolkit += 4 + (3 if binding else min(2, scripts.amount(sit.me, "grass cutting")))
+    if axe:
+        toolkit = 12
+    checkpoint = toolkit + logs
+    if logs >= 4:
+        return checkpoint, [{"do": "craft", "recipe": "campfire", "material": "wood log"}]
+    loose = sit.nearest(lambda row: row.get("item") and "wood log" in str(row.get("name", "")).lower()
+                       and _distance(row) <= 4)
+    if loose:
+        return checkpoint, [{"do": "pick_up", "target": loose["ref"]}]
+    plan = scripts.wood(sit, 4)
+    return checkpoint, None if plan == scripts.DONE else plan
+
+
+def need_evidence(sit, name, need):
+    """Evidence of a need improving or of prerequisites advancing while its bar still falls."""
+    level = sit.levels.get(need, 100)
+    if name == "leave flood":
+        return -flood_band(sit.observation.get("here")), ()
+    if name == "seek shade":
+        return level, (sit.me.get("x"), sit.me.get("y"))
+    if name in ("warm up", "eat", "cook", "hunt", "drink", "tend traps"):
+        items = sorted(json.dumps(item, sort_keys=True) for item in sit.me.get("items") or [])
+        local = {row["ref"]: (row.get("lit"), row.get("trap"), row.get("fish")) for row in sit.rows()
+                 if row.get("ref") and (row.get("mine") or _is_fire(sit, row))}
+        return level, (items, local)
+    return level, ()
+
+
 NEED_ROUTINES = (
     ("leave flood", "safety", 95, plan_leave_flood),
     ("cure", "health", 90, plan_cure),
@@ -312,7 +386,7 @@ def describe_order(order):
 class Routines:
     """The scheduler: needs, the director's priorities and standing order, and a log of what ran without the model."""
 
-    def __init__(self, enabled=True, director_every=8):
+    def __init__(self, enabled=True, director_every=8, balanced=False):
         self.enabled = enabled
         self.director_every = max(1, int(director_every or 1))
         self.priorities = {}
@@ -325,6 +399,15 @@ class Routines:
         self.routine_steps = 0
         self.director_calls = 0
         self.implicit = True  # with no order, follow the active project or the early survival ladder
+        self.balanced = enabled and balanced
+        self.turn = 0
+        self.last_review = 0
+        self.cooldown = {}
+        self.progress_streak = 0
+        self.can_study_basic_tools = False
+        self.state = {}
+        self.need_attempt = None
+        self.interrupts = self.stalls = self.completed = 0
 
     # The director -------------------------------------------------------------------------------------
 
@@ -342,13 +425,7 @@ class Routines:
         if not isinstance(data, dict):
             return ""
         notes = []
-        raw = data.get("priorities")
-        if isinstance(raw, dict):
-            for name, value in raw.items():
-                name = str(name).strip().lower()
-                value = needs.clamp_priority(value)
-                if name in needs.NEEDS and value is not None:
-                    self.priorities[name] = value
+        if self.set_priorities(data.get("priorities")):
             notes.append("priorities " + ", ".join(f"{k} x{v:g}" for k, v in sorted(self.priorities.items())))
         if "routine" in data:
             order = parse_order(data.get("routine"))
@@ -362,6 +439,16 @@ class Routines:
                 self.failures.pop("work", None)
                 notes.append("routine " + describe_order(order))
         return "; ".join(notes)
+
+    def set_priorities(self, raw):
+        if not isinstance(raw, dict):
+            return False
+        for name, value in raw.items():
+            name = str(name).strip().lower()
+            value = needs.clamp_priority(value)
+            if name in needs.NEEDS and value is not None:
+                self.priorities[name] = value
+        return True
 
     def adopt_text_plan(self, answer):
         """A plan written as plain sentences ("Chop tree for wood logs") becomes the standing order for the first
@@ -513,6 +600,135 @@ class Routines:
             return None
         return best
 
+    def observe_turn(self, sit):
+        """Advance the balanced schedule from a new observation, including after a refused action."""
+        self.turn += 1
+        self.state = sit.box.setdefault("progression", {})
+        self.state["turn"] = self.state.get("turn", 0) + 1
+        self.can_study_basic_tools = bool(prerequisites.basic_toolmaking(sit))
+        if self.need_attempt:
+            name, need, (before_level, before_prep), failed = self.need_attempt
+            level, prep = need_evidence(sit, name, need)
+            progressed = not failed and (level > before_level or prep != before_prep)
+            count = 0 if progressed else self.failures.get(name, 0) + 1
+            self.failures[name] = count
+            if count >= STALL_LIMIT:
+                self.cooldown[name] = self.turn + RETRY_COOLDOWN
+                self.failures[name] = 0
+                print(f"  schedule: {name} made no progress in {count} attempts; cooling down")
+            self.need_attempt = None
+        goal = self.state.get("goal")
+        if goal not in MILESTONES:
+            return
+        checkpoint, plan = milestone_step(sit, goal)
+        if plan == scripts.DONE:
+            self.state["done"] = [name for name in MILESTONES if name == goal or name in self.state.get("done", [])]
+            self.state.pop("goal", None)
+            self.completed += 1
+            print(f"  schedule: milestone {goal} reached (observed checkpoint {checkpoint})")
+        elif checkpoint > self.state.get("checkpoint", -1):
+            self.state.update(checkpoint=checkpoint, attempts=0)
+            print(f"  schedule: milestone {goal} checkpoint {checkpoint}")
+        elif self.state.get("attempts", 0) >= STALL_LIMIT:
+            self.state.pop("goal", None)
+            self.state.setdefault("retry", {})[goal] = self.state["turn"] + RETRY_COOLDOWN
+            self.stalls += 1
+            print(f"  schedule: milestone {goal} stalled after {STALL_LIMIT} attempts; cooling down for {RETRY_COOLDOWN} turns")
+
+    def milestone_options(self):
+        retry = self.state.get("retry", {})
+        return [goal for goal in MILESTONES if goal not in self.state.get("done", []) and retry.get(goal, 0) <= self.state["turn"]
+                and (goal != "basic_toolmaking" or self.can_study_basic_tools)]
+
+    def set_milestone(self, answer):
+        try:
+            data = json.loads(answer)
+        except (TypeError, ValueError):
+            return
+        if not isinstance(data, dict) or data.get("plan") != []:
+            print("  director: milestone review needs an empty plan")
+            return
+        self.set_priorities(data.get("priorities"))
+        if "milestone" not in data:
+            return
+        goal = data["milestone"]
+        if not isinstance(goal, str) or goal not in self.milestone_options() or self.state.get("goal") not in (None, goal):
+            print("  director: rejected milestone outside the available choices")
+        elif not self.state.get("goal"):
+            self.state.update(goal=goal, attempts=0, checkpoint=-1)
+            print(f"  director: milestone {goal} selected")
+
+    def balanced_needs(self, sit):
+        """Score available survival and maintenance work. Critical needs ignore optional model weights."""
+        sit.last = self.last
+        critical = {name for name in SURVIVAL_NEEDS if sit.levels.get(name, 100) < needs.CRITICAL[name]}
+        candidates = []
+        for name, need, share, plan_for in NEED_ROUTINES + (("seek shade", "warmth", 95, plan_seek_shade),):
+            pull = needs.urgency(need, sit.levels.get(need), None if need in critical else self.priorities)
+            if pull < MIN_NEED or self.cooldown.get(name, 0) > self.turn:
+                continue
+            plan = plan_for(sit)
+            if plan and (plan := numbered(plan, sit.refs)):
+                candidates.append(Choice(name, plan, pull * share / 100, need))
+        emergencies = [choice for choice in candidates if choice.need in critical]
+        maintenance = [choice for choice in candidates if choice.need not in critical]
+        traps = scripts.tend_traps(sit)
+        if traps and self.cooldown.get("tend traps", 0) <= self.turn and (plan := numbered(traps, sit.refs)):
+            maintenance.append(Choice("tend traps", plan, MIN_NEED, "maintenance"))
+        return critical, max(emergencies, key=lambda c: c.score, default=None), max(maintenance, key=lambda c: c.score, default=None)
+
+    def schedule(self, sit, talk="", alarm="", prompted=False, reviewed=False):
+        """One balanced turn. Reviews are bounded; a feasible emergency is checked before every review."""
+        critical, emergency, maintenance = self.balanced_needs(sit)
+        wait = Choice("wait for a safe task", [{"do": "wait", "ticks": 10}], 0, "idle")
+        if emergency:
+            emergency.evidence = need_evidence(sit, emergency.name, emergency.need)
+            emergency.emergency = True
+            return emergency, ""
+        if maintenance:
+            maintenance.evidence = need_evidence(sit, maintenance.name, maintenance.need)
+        due = not self.last_review or self.turn - self.last_review >= self.director_every
+        if not reviewed:
+            if prompted:
+                return None, "a question is open"
+            if due:
+                if critical:
+                    return None, "critical needs without a scripted response"
+                if alarm or talk:
+                    return None, "danger" if alarm else "someone is talking"
+                return None, "review milestones"
+        if critical:
+            return wait, ""
+        if maintenance and self.progress_streak >= 2:
+            return maintenance, ""
+        goal = self.state.get("goal")
+        if not goal and (options := self.milestone_options()):
+            goal = options[0]
+            self.state.update(goal=goal, attempts=0, checkpoint=-1)
+            print(f"  schedule: milestone {goal} selected")
+        if goal:
+            checkpoint, plan = milestone_step(sit, goal)
+            if self.state.get("checkpoint", -1) < 0:
+                self.state.update(checkpoint=checkpoint)
+            if plan != scripts.DONE:
+                if plan and (plan := numbered(plan, sit.refs)):
+                    return Choice(f"milestone {goal} ({checkpoint})", plan, WORK_DRIVE, "progression"), ""
+                self.state["attempts"] = self.state.get("attempts", 0) + 1
+                print(f"  schedule: milestone {goal} has no applicable step this turn")
+        return maintenance or wait, ""
+
+    def record_balanced(self, choice, summary):
+        if choice.need == "progression":
+            self.state["attempts"] = self.state.get("attempts", 0) + 1
+            self.progress_streak += 1
+        elif choice.need != "idle":
+            if choice.emergency:
+                self.interrupts += 1
+            else:
+                self.progress_streak = 0
+            failed = "failed" in summary or "not possible" in summary or "refused" in summary
+            self.need_attempt = (choice.name, choice.need, choice.evidence, failed)
+
     def hint(self, sit):
         pulls = needs.urgencies(sit.levels, self.priorities)
         for need, text in HINTS.items():
@@ -525,8 +741,13 @@ class Routines:
     def record(self, choice, summary):
         """Bookkeeping after a routine ran: repeats left, failures and the log the director reads next."""
         self.routine_steps += 1
-        self.since_director += 1
         self.last = choice.name
+        self.log.append(f"{choice.name}: {summary[:160]}")
+        del self.log[:-LOG_KEEP]
+        if self.balanced:
+            self.record_balanced(choice, summary)
+            return
+        self.since_director += 1
         failed = "failed" in summary or "not possible" in summary or "refused" in summary
         key = "work" if choice.need == "work" else choice.name
         self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
@@ -539,14 +760,19 @@ class Routines:
             if self.order["times"] <= 0:
                 self.problem = f"your routine ({describe_order({k: v for k, v in self.order.items() if k != 'times'})}) is done"
                 self.order = None
-        self.log.append(f"{choice.name}: {summary[:160]}")
-        del self.log[:-LOG_KEEP]
 
     def report(self, sit):
         """Lines for the director's prompt: needs, standing order, and what routines did since it last decided."""
-        lines = [needs.describe(sit.levels, self.priorities), "ROUTINE: " + describe_order(self.order)]
+        lines = [needs.describe(sit.levels, self.priorities)]
+        if self.balanced:
+            active = self.state.get("goal")
+            options = [active] if active else self.milestone_options()
+            lines.append(f"MILESTONE: {active or 'none'} | options: {', '.join(options) or 'none'}")
+        else:
+            lines.append("ROUTINE: " + describe_order(self.order))
         if self.log:
-            lines.append("ON ROUTINES SINCE YOU LAST DECIDED: " + " | ".join(self.log))
+            label = "RECENT ROUTINES: " if self.balanced else "ON ROUTINES SINCE YOU LAST DECIDED: "
+            lines.append(label + " | ".join(self.log))
         hint = self.hint(sit)
         if hint:
             lines.append("NEED HINT: " + hint)

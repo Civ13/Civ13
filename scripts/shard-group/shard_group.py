@@ -95,7 +95,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-underground', 'records', 'accounts', 'add-regions')
+                 'migrate-underground', 'records', 'accounts', 'add-regions', 'clear-travel-hold')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -3711,6 +3711,60 @@ def enrol(group, region_id):
     return {'region': region_id, 'enrolled': enrol_region(group, region_id)}
 
 
+def clear_travel_hold(group, region_id, apply=False):
+    """Lift a region's rollback travel hold when nothing is in flight.
+
+    A world that loaded a save older than its travel store (or one with no
+    travel record) puts the store on hold, and every save it makes after that
+    repeats the older ledger, so the hold returns at each start. With nothing in
+    flight there is nothing to lose or duplicate: the store is backed up, its
+    ledger is set back to the loaded save's, and the hold is cleared
+    (RegionStore.clear_rollback_hold). The world keeps its own hold in memory,
+    so it must be restarted afterwards. Without apply, only the plan.
+    """
+    region = next((r for r in group['regions'] if r['id'] == region_id), None)
+    if region is None:
+        raise Refused('no region %s in the group' % region_id)
+    if not group['transfers']:
+        raise Refused('this group has no transfers')
+    store_path = Path(region_config(group, region)['state_dir']) / 'transfers.sqlite'
+    if not store_path.exists():
+        raise Refused('region %s has no travel store yet' % region_id)
+    if str(TRANSFER_TOOLS.parents[1]) not in sys.path:
+        sys.path.insert(0, str(TRANSFER_TOOLS.parents[1]))
+    from tools.transfer_storage.region import RegionStore, TransferError
+    store = RegionStore(str(store_path), region['id'], group['group'])
+    try:
+        plan = store.rollback_hold()
+        if plan is None:
+            reason = store.status()['hold_reason']
+            raise Refused('region %s is not on a rollback hold%s' % (region_id, ' (%s)' % reason if reason else ''))
+        result = {'region': region_id, 'hold': plan['reason'], 'in_flight': plan['in_flight'],
+                  'ledger': {'store': plan['store_ledger'], 'loaded_save': plan['loaded_ledger']}}
+        if plan['in_flight']:
+            raise Refused('travel is still in flight in %s (%s); follow the travel storage recovery steps instead'
+                          % (region_id, ', '.join('%s %d' % item for item in sorted(plan['in_flight'].items()))))
+        if not apply:
+            result['next'] = 'run again with --apply, then restart the region'
+            return result
+        backups = store_path.parent / 'travel-hold-backups'
+        backups.mkdir(exist_ok=True)
+        backup = backups / ('transfers-%s.sqlite' % time.strftime('%Y%m%d-%H%M%S'))
+        copy = sqlite3.connect(str(backup))
+        try:
+            store.db.backup(copy)
+        finally:
+            copy.close()
+        try:
+            store.clear_rollback_hold(plan['reason'])
+        except TransferError as error:
+            raise Refused(str(error))
+        result.update(cleared=True, backup=str(backup), next='restart the region so its world reconciles')
+        return result
+    finally:
+        store.close()
+
+
 def enrol_region(group, region_id):
     """Enrol region_id in the stores of agents and the coordinator that already exist.
 
@@ -5352,7 +5406,7 @@ def main(argv=None):
     parser.add_argument('--port', type=int, help='set-port: the game port')
     parser.add_argument('--transfer-port', type=int, help='set-port: the transfer agent port')
     parser.add_argument('--standby-port', type=int, help='set-port: the handover standby port')
-    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions: carry the plan out (without it, only the plan)')
+    parser.add_argument('--apply', action='store_true', help='set-gate, set-port, add-gateway, add-regions, clear-travel-hold: carry the plan out (without it, only the plan)')
     parser.add_argument('--bot-profile', help='set-gate: the bot profile.json to repoint (default: the group\'s bot_profile)')
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
@@ -5405,6 +5459,10 @@ def main(argv=None):
             if not args.region:
                 parser.error('enrol needs --region')
             result = enrol(group, args.region)
+        elif args.action == 'clear-travel-hold':
+            if not args.region:
+                parser.error('clear-travel-hold needs --region')
+            result = clear_travel_hold(group, args.region, args.apply)
         elif args.action == 'status':
             result = group_status(group, args.region)
         elif args.action == 'check-update':

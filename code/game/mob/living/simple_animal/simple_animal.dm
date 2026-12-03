@@ -521,7 +521,8 @@
 	if ((movement_target) && !(isturf(movement_target.loc) || ishuman(movement_target.loc)))
 		npc_set_movement_target(null)
 		stop_automated_movement = FALSE
-	if (!movement_target || !(movement_target.loc in oview(src, 4)))
+	var/inactive_prey = istype(movement_target, /mob/living/simple_animal/mouse) && movement_target.stat
+	if (!movement_target || inactive_prey || !(movement_target.loc in oview(src, 4)))
 		npc_set_movement_target(null)
 		stop_automated_movement = FALSE
 		for (var/mob/living/simple_animal/mouse/snack in oview(src))

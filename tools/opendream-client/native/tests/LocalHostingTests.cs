@@ -73,7 +73,13 @@ static class LocalHostingTests {
         using (var awayCard = JsonDocument.Parse("{\"state\":\"awake\",\"region_view\":{\"event_away\":1}}"))
             Require(HostBoard.Card("gaia", "Gaia", true, awayCard.RootElement, 0).Notes.Contains("1 player away at an event"), "event away count on the board card");
         using (var heldCard = JsonDocument.Parse("{\"state\":\"awake\",\"region_view\":{\"transfers_held\":true}}"))
-            Require(HostBoard.Card("gaia", "Gaia", true, heldCard.RootElement, 0).Problem?.Contains("Travel in is on hold") == true, "a held transfer agent is a problem on the board card");
+        {
+            var held = HostBoard.Card("gaia", "Gaia", true, heldCard.RootElement, 0);
+            Require(held.Problem?.Contains("Travel in is on hold") == true, "a held transfer agent is a problem on the board card");
+            Require(held.Problems[0].Fixes.Select(fix => fix.Action).SequenceEqual(["clear-travel-hold", "restart", RegionFix.OpenLog])
+                && !held.Problems[0].NextStep.Contains("lifts by itself"), "a travel hold offers Clear travel hold, then Restart");
+            Require(BoardAdvice.ForServer(held.Problems[0]).Fixes.All(fix => fix.Action != "clear-travel-hold"), "the single server has no travel store to clear");
+        }
         using (var clockCard = JsonDocument.Parse("{\"state\":\"awake\",\"region_view\":{\"calendar\":{\"clock\":\"06:40 AM\",\"phase\":\"Early Morning\",\"season\":\"WINTER\",\"zone\":-2,\"season_left\":37}}}")) {
             var card = HostBoard.Card("gaia", "Gaia", true, clockCard.RootElement, 0);
             Require(card.Clock is { Time: "06:40 AM", Phase: "Early Morning", SeasonText: "Winter", Zone: -2, SeasonLeft: 37, Daylight: true }, "the world calendar on the board card");
@@ -269,6 +275,12 @@ static class LocalHostingTests {
         foreach (var (selected, confirmation) in new (string?, string?)[] { (null, null), ("gaia", "earth"), (null, "-x"), (null, "EARTH") })
             try { LocalHosting.GroupStep(host.Control!, "group-fresh-world", selected, null, null, confirmation); throw new Exception("unsafe group fresh world accepted"); } catch (ArgumentException) { assertions++; }
         try { LocalHosting.GroupStep(host.Control!, "stop", null, null, null, "earth"); throw new Exception("group confirmation on ordinary stop accepted"); } catch (ArgumentException) { assertions++; }
+        Require(LocalHosting.GroupStep(host.Control!, "clear-travel-hold", "africa").ArgumentList.SequenceEqual(
+            new[] { "-I", "-B", shard, "--config", groupConfig, "clear-travel-hold", "--region", "africa", "--apply" }), "clear travel hold argv");
+        try { LocalHosting.GroupStep(host.Control!, "clear-travel-hold"); throw new Exception("clear travel hold without a region accepted"); } catch (ArgumentException) { assertions++; }
+        Require(LocalHosting.ParseGroup("clear-travel-hold", 0, "{\"region\": \"africa\", \"cleared\": true, \"ok\": true}").Message.EndsWith("Next: Restart africa so its world picks it up."), "clear travel hold answer");
+        Require(LocalHosting.ParseGroup("clear-travel-hold", 1, "{\"ok\": false, \"refused\": \"travel is still in flight in africa (active 1)\"}") is { Ok: false } refusedHold
+            && refusedHold.Message.Contains("in flight"), "clear travel hold refusal");
         // Players dialog: Send Player to Region (RegionPlayers, shard_group.py players / send-players).
         Require(RegionPlayers.PlayersStep(host.Control!, "gaia").ArgumentList.SequenceEqual(
             new[] { "-I", "-B", shard, "--config", groupConfig, "players", "--region", "gaia" }), "players argv");

@@ -112,7 +112,7 @@ var/global/list/agent_characters = list()
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)
-			// autospawn <agent> <name> [goal...]: that agent gets a character every round (agent_autospawn.dm).
+			// autospawn <agent> <name> [goal...]: see agent_autospawn.dm for adoption and standalone spawning.
 			if ("autospawn")
 				if (words.len < 3 || !agent_control_valid_name(words[2]))
 					world.log << "agent-control: ignored invalid autospawn line [line_number]"

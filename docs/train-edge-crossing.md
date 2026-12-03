@@ -21,26 +21,30 @@ Where one land carries on into the next over a map edge (the walk links of
 3. Everyone aboard is held still, the far land is woken if it
    sleeps, and the whole train goes as one party: every rider as an ordinary
    region traveller in one transfer (`depart_party()`), the driver carrying the
-   train record. The train is taken off the rails before the request, so
-   nothing aboard can change.
+   train record. The crew, train and loads stay in place while escrow is
+   pending. The source train is removed after acceptance and arrival waits
+   for the source checkpoint.
 4. On the far side the train is built on the line nearest the matching place,
    tail one tile in from the border, with each section following the track and
    the train standing still, and
    each rider stands on the deck they rode (`rail_seat`).
 
-The train goes whole or not at all (`departure_whole_party()`). When the
-departure is refused, it is built again where it stood with everyone aboard.
-A crossing refused by the far side comes back the same way (incoming FALSE:
-the record's `from` tiles).
+The train goes whole or stays on the source rails. If departure is refused,
+the original cab, coupled stock, cargo and riders stay where they were,
+including anyone already buckled. If an accepted crossing later turns back,
+it uses the recorded `from` tiles on the source map.
 
 ## What can go
 
-Everything the bounded train codec (`train_transfer_codec.dm`, manifest
-version 2) already carries: every train type in `train_transfer_path()`, car
+The bounded train codec (`train_transfer_codec.dm`, manifest version 2)
+admits supported train types in `train_transfer_path()`, car
 working state, plain crates and their items, freight-codec items and the
 whitelisted fittings (benches, booths, tables, brake wheels, hopper levers,
 tank valves). Riders are not encoded in the manifest (`riders` capture mode):
 they travel as characters, so the manifest's `accounts` must be empty.
+The legacy storage wagons are listed but are refused because their internal
+storage objects are outside that codec. Crates on a supported flatbed use
+the ordinary cargo path.
 
 Refused, with the reason told to the driver: a moving train, reversed or
 derailed cars, track that is not straight under the whole train, animals,
@@ -84,5 +88,5 @@ train the older save still holds at the record's `from` tiles.
 ## Not verified
 
 A live trip between two running worlds, real clients, and save/load of an
-arrived train. The native probe exercises capture, payload, arrival and the
-turned-back rebuild in one world without a transfer agent.
+arrived train. Separate headless probes cover source refusal and retry, and
+capture, payload, arrival and turned-back rebuild in one world.

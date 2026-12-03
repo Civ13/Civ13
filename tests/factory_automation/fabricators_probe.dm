@@ -88,7 +88,10 @@ var/machine_runtime_error = FALSE
 
 /proc/machine_recipe_checks()
 	var/list/recipes = factory_load_recipes()
-	machine_check(recipes.len == 715 && !factory_recipe_errors.len, "the curated factory recipe list loads seven hundred and fifteen recipes without errors ([english_list(factory_recipe_errors)])")
+	machine_check(recipes.len == 717 && !factory_recipe_errors.len, "the curated factory list loads all 717 recipes without errors ([english_list(factory_recipe_errors)])")
+	var/datum/factory_recipe/flak = recipes["40mm flak clip"]
+	var/datum/factory_recipe/missile = recipes["anti-aircraft missile"]
+	machine_check(flak && flak.output_type == /obj/item/ammo_magazine/a40mm_flak && missile && missile.output_type == /obj/item/guided_missile, "both later recipe additions load with their configured products")
 	var/datum/factory_recipe/R = recipes["electronic circuits"]
 	machine_check(R && R.output_type == /obj/item/stack/material/electronics && R.output_amount == 3 && R.inputs[/obj/item/stack/material/copper] == 2 && R.inputs[/obj/item/stack/material/plastic] == 1 && R.tier == 2 && R.node == "automation", "recipe rows parse output, inputs, tier and node")
 	for (var/name in recipes)
@@ -98,7 +101,7 @@ var/machine_runtime_error = FALSE
 	var/list/bad = factory_load_recipes("bad_recipes.txt")
 	machine_check(bad.len == 1 && factory_recipe_errors.len == 4, "invalid and duplicate rows are reported and skipped")
 	factory_load_recipes()
-	machine_check(factory_get_recipes().len == 715, "the real list reloads")
+	machine_check(factory_get_recipes().len == 717 && !factory_recipe_errors.len, "all 717 configured recipes reload without errors")
 	var/datum/factory_recipe/SL = factory_get_recipes()["synthetic leather"]
 	machine_check(SL && SL.output_type == /obj/item/stack/material/leather/synthetic && SL.output_amount == 2 && SL.inputs[/obj/item/stack/material/cloth] == 1 && SL.inputs[/obj/item/stack/material/plastic] == 1 && SL.tier == 1 && SL.node == "synthetics", "synthetic leather is two sheets from one cloth and one plastic, with Synthetic Fabrics")
 	var/obj/item/stack/material/leather/synthetic/fake = new(locate(16, 16, 1), 2, FALSE)
@@ -353,27 +356,31 @@ var/machine_runtime_error = FALSE
 	well.load_barrel()
 	well.pump_batch()
 	well.unload_barrel()
-	machine_check(!well.work_barrel && barrel.loc == well_site && barrel.reagents.get_reagent_amount("petroleum") == 10 && spring.counter == 1, "an actual oil-well batch fills and releases one petroleum barrel")
-	machine_check(K.bakelizer_load_petroleum(barrel) == 10 && K.volume == 10 && !barrel.reagents.total_volume, "the same oil-well barrel transfers exactly ten crude units to the Bakelizer")
+	machine_check(!well.work_barrel && barrel.loc == well_site && barrel.reagents.get_reagent_amount("petroleum") == 20 && spring.counter == 1, "one land oil-well batch fills and releases a barrel containing twenty petroleum")
+	machine_check(K.bakelizer_load_petroleum(barrel) == 20 && K.volume == 20 && !barrel.reagents.total_volume, "the same oil-well barrel transfers exactly twenty crude units to the Bakelizer")
 	K.active = TRUE
 	K.refine(K.refine_epoch - 1)
-	machine_check(K.volume == 10 && !K.polymer_pellets, "a stale timed run cannot take petroleum")
+	machine_check(K.volume == 20 && !K.polymer_pellets, "a stale timed run cannot take petroleum")
 	K.refine(K.refine_epoch)
-	machine_check(!K.active && !K.powered && K.volume == 10 && !K.polymer_pellets, "uncabled timed run stops without consumption")
+	machine_check(!K.active && !K.powered && K.volume == 20 && !K.polymer_pellets, "uncabled timed run stops without consumption")
 	machine_power(K, 4, 16)
 	K.active = TRUE
 	K.refine(K.refine_epoch)
 	K.refine(K.refine_epoch)
-	machine_check(!K.active && !K.volume && K.polymer_pellets == 2 && !K.plastic && !K.stock, "ten oil-well crude units become exactly two solid pellet measures in two powered callbacks")
+	machine_check(K.active && K.volume == 10 && K.polymer_pellets == 2 && !K.plastic && !K.stock, "two powered batches spend exactly ten crude on two pellet measures and leave ten crude in the Bakelizer")
 	well.load_barrel()
 	well.pump_batch()
 	well.unload_barrel()
-	K.bakelizer_load_petroleum(barrel)
+	machine_check(K.bakelizer_load_petroleum(barrel) == 20 && K.volume == 30 && !barrel.reagents.total_volume, "the second full pump batch adds exactly twenty crude")
 	K.active = TRUE
 	K.after_load()
-	machine_check(!K.active && K.polymer_pellets == 2 && K.volume == 10 && K.persistence_runtime_var("refine_epoch") && !K.persistence_runtime_var("polymer_pellets"), "load stops the Bakelizer but preserves feed and paid pellets")
+	machine_check(!K.active && !K.powered && K.polymer_pellets == 2 && K.volume == 30 && K.persistence_runtime_var("refine_epoch") && !K.persistence_runtime_var("polymer_pellets"), "load stops the Bakelizer and preserves thirty crude and two paid pellets")
 	K.setting = "plastic"
-	machine_check(K.bakelizer_refine_batch() && K.plastic == 1 && K.volume == 5 && K.polymer_pellets == 2, "old sheet output is still independent and keeps its yield")
+	machine_check(K.bakelizer_refine_batch() && K.plastic == 1 && K.volume == 25 && K.polymer_pellets == 2, "old sheet output still yields one sheet for five crude and leaves the pellets untouched")
+	K.active = TRUE
+	for (var/i in 1 to 5)
+		K.refine(K.refine_epoch)
+	machine_check(!K.active && !K.powered && !K.volume && K.plastic == 6 && K.polymer_pellets == 2, "five more powered sheet batches exhaust the crude, stop the Bakelizer and preserve the paid pellets")
 	machine_check(K.bakelizer_eject_pellets(null) && !K.bakelizer_eject_pellets(null), "paid pellet stock is ejected once")
 	var/obj/item/stack/polymer_pellets/feed = locate() in pellet_site
 	machine_check(feed && feed.amount == 2 && M.set_recipe(recipe) && M.factory_insert(feed) == 2 && M.buffered(pellets) == 2, "the same two paid pellets enter the injection machine")
