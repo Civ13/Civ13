@@ -90,8 +90,11 @@ class OriginTable(unittest.TestCase):
         self.assertNotIn('O.skin', ORIGINS)
         choose = ORIGINS[ORIGINS.index('/mob/living/human/proc/choose_origin'):ORIGINS.index('/mob/living/human/proc/apply_origin')]
         # Nobody without a keyboard is asked anything, and a second call is a no-op.
-        self.assertIn('if (!map || origin_id)\n\t\treturn FALSE', choose)
-        self.assertLess(choose.index('if (player_choosing)'), choose.index('WWinput'))
+        self.assertIn('if (QDELETED(map) || origin_id || persistence_restored)\n\t\treturn FALSE', choose)
+        self.assertLess(choose.index('if (player_choosing)'), choose.index('pick_option'))
+        self.assertEqual(choose.count('if (QDELETED(src) || origin_id || persistence_restored || QDELETED(birth_map) || map != birth_map)'), 2)
+        self.assertIn('picker_option(people, "Mother tongue: [option.language]", value = option)', choose)
+        self.assertIn('if (chooser && client == chooser && chooser.mob == src && istype(picked, /datum/origin))', choose)
 
     def test_new_persistent_bodies_cannot_use_unverified_saved_appearance(self):
         lobby = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text()
@@ -109,17 +112,32 @@ class OriginTable(unittest.TestCase):
 
     def test_keep_setup_requires_live_verification_before_and_after_prompt(self):
         choose = ORIGINS.split('/mob/living/human/proc/choose_origin(', 1)[1].split('/proc/can_keep_spawn_appearance(', 1)[0]
-        gate = choose.index('if (O && chooser && can_keep_spawn_appearance(chooser))')
-        picker = choose.index('var/answer = WWinput', gate)
-        recheck = choose.index('var/choice_valid = (client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))', picker)
-        keep = choose.index('keep_setup = (choice_valid && answer == keep)', recheck)
-        self.assertLess(choose.index('var/picked = WWinput'), gate)  # Choosing a people is not gated.
+        gate = choose.index('if (O && chooser && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))')
+        picker = choose.index('var/answer = pick_option', gate)
+        recheck = choose.index('var/choice_valid = chooser && client == chooser && chooser.mob == src && chooser.prefs == setup && can_keep_spawn_appearance(chooser)', picker)
+        keep = choose.index('keep_setup = (choice_valid && answer == "keep")', recheck)
+        self.assertLess(choose.index('var/picked = pick_option'), gate)  # Choosing a people is not gated.
         self.assertIn('persistent ? list(keep, take) : list(take, keep)', choose[gate:picker])
-        self.assertIn('(!persistent && setup_random) ? take : keep', choose[picker:keep])
-        apply = 'apply_origin(O, land_display_name(map), keep_setup, climate, refresh_body && !take_regional_name)'
+        self.assertIn('(!persistent && setup_random) ? "take" : "keep"', choose[picker:keep])
+        apply = 'apply_origin(O, land_display_name(birth_map), keep_setup, climate, refresh_body && !take_regional_name)'
         self.assertLess(keep, choose.index(apply))
-        self.assertIn('take_regional_name = (choice_valid && answer == take)', choose[keep:])
+        self.assertIn('take_regional_name = (choice_valid && answer == "take")', choose[keep:])
         self.assertIn('if (!keep_name && species && hascall(species, name_proc))', ORIGINS)
+
+    def test_nomads_choices_validate_before_applying_race_and_language(self):
+        branch = SPAWN.split('if (map && (map.is_fantrace))', 1)[1].split('else if (choices == "Biome Appropriate")', 1)[0]
+        # Both the five lists and the typed skin tone yield to the client.
+        prompts = list(re.finditer(r'(?:pick_nomad_spawn_option|player_input)\(', branch))
+        guard = 'if (!nomad_spawn_selection_live(chooser, was_connected, birth_map))'
+        self.assertEqual(len(prompts), 6)
+        for match, next_match in zip(prompts, prompts[1:] + [None]):
+            between = branch[match.end():next_match.start() if next_match else branch.index('apply_nomad_spawn_race(choice_race)')]
+            self.assertIn(guard, between)
+        self.assertIn('"num", null, FALSE)', branch)
+        self.assertLess(branch.index('apply_nomad_spawn_race(choice_race)'), branch.index('add_language(sec_lang,TRUE)'))
+        picker = SPAWN.split('/mob/living/human/proc/pick_nomad_spawn_option(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (!client)\n\t\treturn WWinput(src, message, "Character Customization", "Randomize", choices)', picker)
+        self.assertIn('return pick_option(src, message, "Character Customization", rows, "Randomize")', picker)
 
     def test_inuktitut_survives_the_hearing_capitalisation(self):
         earth = (ROOT / 'code/game/mob/language/earth.dm').read_text()
@@ -223,7 +241,7 @@ class AdminAndAgentTools(unittest.TestCase):
         choose = ORIGINS[ORIGINS.index('/mob/living/human/proc/choose_origin'):ORIGINS.index('/mob/living/human/proc/apply_origin')]
         # Only a people of this land, and the wish is used once.
         self.assertIn('if (wished && (wished.name in peoples))', choose)
-        self.assertIn('var/list/peoples = community.len ? community_people_choices(community) : land_peoples(map.ID)', choose)
+        self.assertIn('var/list/peoples = community.len ? community_people_choices(community) : land_peoples(birth_map.ID)', choose)
         self.assertIn('/mob/living/human/var/tmp/origin_wish', ORIGINS)
         catalog = (ROOT / 'tools/agent-control/catalog.py').read_text()
         self.assertIn('"origin": {"type": "string"', catalog)
