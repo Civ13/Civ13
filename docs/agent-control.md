@@ -947,7 +947,9 @@ through the existing craft completion rules. Missing fields remain unknown and
 the game still validates actions.
 The scheduling energy bar uses the current effective stamina capacity when
 available. Critical hunger, thirst and exhaustion are checked before a new
-research step.
+research step. Nearly spent calories can make a partially empty stomach an
+urgent need. A full stomach leaves room for digestion before another bite,
+and available calorie reserves do not erase an empty-stomach cue.
 
 When a player-rule body has a nearby, interactive bench screen open and it
 shows a readable Basic Toolmaking chapter, balanced play can choose the normal
@@ -1057,8 +1059,9 @@ existing character. [Autospawn](../code/modules/agent_control/agent_autospawn.dm
 Treat normal onboarding as a prerequisite for persistent settlement play.
 Use the existing signed-in Gateway roster to resolve the slot, route to the
 proper land through the directory, then use the normal setup and appearance
-flow there. The Gateway roster itself forwards a choice and leaves creation,
-embodiment and switching to the destination. Preserve BYOND account eligibility,
+flow through Join on the destination. The Gateway roster itself forwards a
+choice and leaves creation, embodiment and switching to the destination.
+Preserve BYOND account eligibility,
 Discord verification and slot access. Ada may use her own authorized memories
 to rank visible customization options for an eligible profile. Memory cannot
 grant eligibility or act as a source of hidden appearance options. During an
@@ -1087,8 +1090,11 @@ outside policy and decision code. Reuse the guarded queue and player action
 surfaces. Support independent server policies for travel, verification and
 available actions.
 
-The existing handover toggle permits server agents to drive a handed-over
-body. A player-facing offline-control feature needs an explicit grant to one
+The existing handover toggle permits server agents generally to drive the body
+until revoked. Reuse its consent entry point and queue cancellation where they
+fit. Borrowed bodies and Ada-owned bodies need separate travel tests because
+the current agent-owned travel lane excludes borrowed bodies. A player-facing
+offline-control feature needs an explicit grant to one
 controller for one character, issued by that opted-in host with an expiry,
 action limits and immediate revocation. A human login or revocation wins over
 queued control. Acceptance must exercise the server's behavior for already

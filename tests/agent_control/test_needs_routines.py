@@ -62,7 +62,10 @@ class NeedsTests(unittest.TestCase):
     def test_depleted_calories_make_room_for_food_a_critical_need(self):
         self.assertLess(needs.read(me(nutrition=240, calorie_reserve="starving"))["hunger"], needs.CRITICAL["hunger"])
         self.assertEqual(needs.read(me(nutrition=400, calorie_reserve="starving"))["hunger"], 100.0)
+        self.assertEqual(needs.read(me(nutrition=440, calorie_reserve="nearly spent"))["hunger"], 100.0)
+        self.assertEqual(needs.read(me(nutrition=0, calorie_reserve="well stocked"))["hunger"], 0.0)
         self.assertEqual(needs.read(me(nutrition=240))["hunger"], 60.0)
+        self.assertNotIn("hunger", needs.read(me(nutrition=None, calorie_reserve="starving")))
 
     def test_levels_follow_the_players_bars(self):
         levels = needs.read(me(water=175, nutrition=100, bladder=250, hygiene=125, stamina=40))
