@@ -128,6 +128,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 /// Returns TRUE when the vehicle may move: it has a working engine and enough unbroken wheels.
 /obj/structure/vehicleparts/axis/proc/do_vehicle_check()
+	if (ground_edge_asking)
+		return FALSE
 	if (check_engine())
 		if (wheels.len < 4)
 			moving = FALSE
