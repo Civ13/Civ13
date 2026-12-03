@@ -352,7 +352,10 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 						near += T
 				if(near.len >= BOOTSTRAP_PLOTS)
 					near.Cut(BOOTSTRAP_PLOTS + 1)
-					return list("water" = W, "stand" = stand, "plots" = near)
+					// Keep the dense test bench off both the working tile and the three plots.
+					for(var/turf/pad in range(1, stand))
+						if(pad != stand && !(pad in near) && ploughable(pad))
+							return list("water" = W, "stand" = stand, "plots" = near, "bench" = pad)
 		if(r % 8 == 0)
 			sleep(world.tick_lag)
 	return null
@@ -428,7 +431,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	pass("walked_to_fresh_water", list("from" = "[start["x"]],[start["y"]]", "to" = "[stand.x],[stand.y]", "water" = "[water.type]", "climate" = stand_area.climate, "tiles" = tiles_walked, "stalled_legs" = walk_stalls, "game_seconds" = (world.time - started) / 10))
 
 	mark("faction_and_chapter")
-	found_and_study(stand)
+	found_and_study(site["bench"])
 
 	mark("flint_knife")
 	var/obj/item/knife = make_knife()
@@ -441,6 +444,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	hold(stick)
 	intent(I_HELP)
 	for(var/turf/plot in plots)
+		go_to(plot, 1) // walk_to may stop one tile short of the shared standing tile
 		var/guard = 0
 		while(!istype(plot, /turf/floor/dirt/ploughed))
 			require(++guard <= 4, "Plot [plot.x],[plot.y] would not plough: [plot.type]")
@@ -530,7 +534,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	pass("world_saved", list("save_ds" = world.timeofday - save_start, "world_time" = world.time))
 
 // Found a faction, research Basic Toolmaking from scratch, then study it.
-/datum/natural_bootstrap_probe/proc/found_and_study(turf/stand)
+/datum/natural_bootstrap_probe/proc/found_and_study(turf/bench_site)
 	free_hand()
 	var/made = act(list("do" = "verb", "name" = "Create Faction"))
 	require(islist(made), "Create Faction verb refused: [made]")
@@ -543,7 +547,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	require(book && slate, "The founder did not receive a book and writing slate")
 	require(!book.research_chapter_list().len && !book.research_progress_map().len && !H.knows_recipe_node("basic_tools"), "Founding granted knowledge or research progress")
 	// The crop route tests research and farming, not gathering bench materials.
-	var/obj/structure/research_bench/bench = new(stand)
+	var/obj/structure/research_bench/bench = new(bench_site)
 	adapters += "an empty research bench was provided; the founder supplied the book and researched the chapter"
 	ensure_research_daylight(bench)
 	intent(I_HELP)
