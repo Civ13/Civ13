@@ -22,6 +22,45 @@
 
 var/global/list/freight_crates = list()    // contract id = sealed crate
 
+// The same player, party and board must still be present after a menu wait.
+/datum/freight_board_menu
+	var/obj/structure/berth/quay/board
+	var/turf/site
+	var/mob/living/human/user
+	var/client/connection
+	var/had_connection
+	var/obj/map_metadata/region
+	var/datum/admission
+	var/party
+	var/owner_party
+	var/welcome
+	var/harbour
+
+/datum/freight_board_menu/New(obj/structure/berth/quay/Q, mob/living/human/H)
+	board = Q
+	site = Q.loc
+	user = H
+	connection = H.client
+	had_connection = !!connection
+	region = map
+	admission = persistence_admission_identity
+	party = party_train_party_of(H)
+	owner_party = Q.owner_party
+	welcome = Q.welcome
+	harbour = Q.harbour
+
+/// Checks that the original board and player can still transact.
+/datum/freight_board_menu/proc/current()
+	if (!site || QDELETED(board) || board.loc != site || region != map || admission != persistence_admission_identity || QDELETED(user))
+		return FALSE
+	if (user.client != connection || (had_connection && (!connection || connection.mob != user)))
+		return FALSE
+	return user.z == site.z && get_dist(user, board) <= 1 && !user.incapacitated() && party_train_party_of(user) == party
+
+/// Checks that the post's administration still matches the displayed settings.
+/datum/freight_board_menu/proc/settings_current()
+	return current() && owner_party == board.owner_party && welcome == board.welcome && harbour == board.harbour
+
 /obj/craft_contract/freight
 	name = "freight contract"
 	kind = "freight"
@@ -299,12 +338,9 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 /obj/structure/berth/quay/proc/hand_in(mob/living/human/H)
 	. = 0
 	freight_refusal = "no sealed crate bound for this [place_word] stands within [FREIGHT_REACH] tiles of the post"
-	for (var/obj/structure/closet/crate/C in range(FREIGHT_REACH, src))
-		if (!length(C.freight_id) || !isturf(C.loc))
-			continue
-		var/obj/craft_contract/freight/F = craft_contract_by_id(C.freight_id)
-		if (!istype(F) || F.state != CONTRACT_TAKEN || F.destination() != src)
-			continue
+	var/list/due = freight_due()
+	for (var/obj/structure/closet/crate/C in due)
+		var/obj/craft_contract/freight/F = due[C]
 		if (C.opened)
 			freight_refusal = "close the crate first"
 			continue
@@ -313,15 +349,33 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		else
 			freight_refusal = F.last_refusal
 
+/// Finds the nearby crates and taken contracts due at this post.
+/obj/structure/berth/quay/proc/freight_due()
+	. = list()
+	for (var/obj/structure/closet/crate/C in range(FREIGHT_REACH, src))
+		if (!length(C.freight_id) || !isturf(C.loc))
+			continue
+		var/obj/craft_contract/freight/F = craft_contract_by_id(C.freight_id)
+		if (istype(F) && F.state == CONTRACT_TAKEN && F.destination() == src)
+			.[C] = F
+
+/// Captures the identities and seals the bulk hand-in would process.
+/obj/structure/berth/quay/proc/freight_due_snapshot()
+	var/list/due = freight_due()
+	. = list()
+	for (var/obj/structure/closet/crate/C in due)
+		var/obj/craft_contract/freight/F = due[C]
+		. += "[REF(C)]:[REF(F)]:[C.opened]:[F.seal_broken]"
+
 /// Returns the board text listing freight at this quay, with distances from the given turf.
 /obj/structure/berth/quay/proc/freight_text(turf/from)
 	var/list/all = contracts()
 	if (!all.len)
 		return "No freight is on the board."
-	var/list/lines = list("<b>Freight at [berth_name()]:</b>")
+	var/list/lines = list("Freight at [berth_name()]:")
 	for (var/obj/craft_contract/C in all)
 		lines += C.describe(from)
-	return jointext(lines, "<br>")
+	return jointext(lines, "\n")
 
 /obj/structure/berth/quay/Destroy()
 	var/turf/T = get_turf(src)
@@ -353,81 +407,128 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		n++
 		.["[n]. [capitalize(Q.berth_name())][where] ([Q.x], [Q.y], level [Q.z])"] = Q
 
-/// Opens the freight menu for H.
-/obj/structure/berth/quay/proc/freight_menu(mob/living/human/H)
-	var/party = party_train_party_of(H)
-	var/list/options = list()
-	if (may_post(party))
-		options += "Offer a contract"
-	if (contracts(CONTRACT_OPEN).len)
-		options += "Take a contract"
-	options += "Hand in freight"
-	if (party && contract_choices(CONTRACT_OPEN, party).len)
-		options += "Withdraw a contract"
-	if (party && contract_choices(CONTRACT_TAKEN, party, TRUE).len)
-		options += "Write off lost freight"
-	if (party && contract_choices(CONTRACT_RETURNED, party).len)
-		options += "Collect a returned reward"
-	var/choice = WWinput(H, freight_text(get_turf(src)), "Freight", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+/// Selects a contract that still belongs to this board in the displayed state.
+/obj/structure/berth/quay/proc/pick_freight_contract(datum/freight_board_menu/menu, message, with_state, party = null, lost_only = FALSE)
+	var/list/choices = contract_choices(with_state, party, lost_only)
+	var/list/rows = list()
+	var/list/ids = list()
+	var/list/destinations = list()
+	for (var/label in choices)
+		var/obj/craft_contract/freight/F = choices[label]
+		ids[F] = F.contract_id
+		destinations[F] = F.destination()
+		rows += list(picker_option(label, "", /obj/structure/closet/crate, value = F))
+	var/obj/craft_contract/freight/F = pick_option(menu.user, message, "Freight", rows)
+	if (QDELETED(F) || !menu.current() || F.loc != src || F.contract_id != ids[F] || F.state != with_state)
+		return null
+	if ((party && F.poster_party != party) || (lost_only && !F.write_off_reason()))
+		return null
+	if (with_state == CONTRACT_OPEN && !party && F.destination() != destinations[F])
+		return null
+	return F
+
+/// Checks that the same crate and destination are still available to offer.
+/obj/structure/berth/quay/proc/freight_offer_current(datum/freight_board_menu/menu, obj/structure/closet/crate/box, turf/crate_site, obj/structure/berth/quay/dest, turf/dest_site)
+	if (!menu.current() || !may_post(menu.party) || QDELETED(box) || !crate_site || box.loc != crate_site || box.opened || length(box.freight_id) || box.z != z || get_dist(box, src) > FREIGHT_REACH)
+		return FALSE
+	if (QDELETED(dest) || !dest_site || dest.loc != dest_site || !(dest in sea_harbours))
+		return FALSE
+	// The saved contract routes to the board at these coordinates.
+	return (locate(/obj/structure/berth/quay) in dest_site) == dest
+
+/// Chooses the destination and preserves the direct offer confirmation.
+/obj/structure/berth/quay/proc/freight_offer_menu(datum/freight_board_menu/menu)
+	if (!may_post(menu.party))
 		return
-	switch (choice)
-		if ("Offer a contract")
-			var/obj/structure/closet/crate/box = crate_to_send(H)
-			if (!box)
-				to_chat(H, SPAN_WARNING("Stand a closed crate within [FREIGHT_REACH] tiles of the post first. Whatever is in it is the freight."))
+	var/mob/living/human/H = menu.user
+	var/obj/structure/closet/crate/box = crate_to_send(H)
+	if (!box)
+		to_chat(H, SPAN_WARNING("Stand a closed crate within [FREIGHT_REACH] tiles of the post first. Whatever is in it is the freight."))
+		return
+	var/turf/crate_site = box.loc
+	var/list/ports = freight_destination_choices()
+	if (!ports.len)
+		to_chat(H, SPAN_WARNING("There is no other harbour or depot to send it to."))
+		return
+	var/list/rows = list()
+	var/list/sites = list()
+	for (var/label in ports)
+		var/obj/structure/berth/quay/Q = ports[label]
+		sites[Q] = Q.loc
+		rows += list(picker_option(label, "", Q, value = Q))
+	var/obj/structure/berth/quay/dest = pick_option(H, "Send [box] where?", "Freight", rows)
+	if (!dest || !freight_offer_current(menu, box, crate_site, dest, sites[dest]))
+		return
+	var/destination_name = dest.berth_name()
+	var/obj/item/reward = H.get_active_hand()
+	var/obj/item/stack/stack_reward = reward
+	var/reward_amount = istype(stack_reward) ? stack_reward.amount : null
+	var/terms = reward ? "The reward is [reward] in your hand: the [place_word] holds it and whoever hands the sealed crate in at [destination_name] is paid there." : "Your hand is empty, so there is no reward. Hold the reward in your active hand to offer one."
+	if (WWinput(H, "[terms] The post takes the crate in until a crew takes the contract. Offer it?", "Freight", "No", list("Yes", "No")) != "Yes")
+		return
+	if (!freight_offer_current(menu, box, crate_site, dest, sites[dest]) || dest.berth_name() != destination_name || H.get_active_hand() != reward)
+		return
+	if (istype(stack_reward) && stack_reward.amount != reward_amount)
+		return
+	var/obj/craft_contract/freight/F = offer_freight(H, box, dest, reward)
+	if (!F)
+		to_chat(H, SPAN_WARNING("The contract is not posted: [freight_refusal]."))
+		return
+	visible_message(SPAN_NOTICE("[H] posts a freight contract for [F.dest_name] at the [post_word]."))
+
+/// Opens the freight board for the same player who opened the quay or depot.
+/obj/structure/berth/quay/proc/freight_menu(datum/freight_board_menu/menu)
+	if (menu.board != src || !menu.current())
+		return
+	var/mob/living/human/H = menu.user
+	var/party = menu.party
+	var/list/due = freight_due_snapshot()
+	var/list/rows = list()
+	if (may_post(party))
+		rows += list(picker_option("Offer a contract", "", src, value = "offer"))
+	if (contracts(CONTRACT_OPEN).len)
+		rows += list(picker_option("Take a contract", "", /obj/structure/closet/crate, value = "take"))
+	rows += list(picker_option("Hand in freight", "", /obj/structure/closet/crate, value = "deliver"))
+	if (party && contract_choices(CONTRACT_OPEN, party).len)
+		rows += list(picker_option("Withdraw a contract", "", src, value = "withdraw"))
+	if (party && contract_choices(CONTRACT_TAKEN, party, TRUE).len)
+		rows += list(picker_option("Write off lost freight", "", src, value = "write_off"))
+	if (party && contract_choices(CONTRACT_RETURNED, party).len)
+		rows += list(picker_option("Collect a returned reward", "", src, value = "collect"))
+	var/action = pick_option(H, freight_text(get_turf(src)), "Freight", rows)
+	if (!action || !menu.current())
+		return
+	switch (action)
+		if ("offer")
+			freight_offer_menu(menu)
+		if ("take")
+			var/datum/craft/carrier = freight_crew_craft(H)
+			var/obj/craft_contract/freight/F = pick_freight_contract(menu, "Take which contract? The sealed crate is set down beside you. Hand it in unopened where it is bound to be paid.", CONTRACT_OPEN)
+			if (!F || freight_crew_craft(H) != carrier)
 				return
-			var/list/ports = freight_destination_choices()
-			if (!ports.len)
-				to_chat(H, SPAN_WARNING("There is no other harbour or depot to send it to."))
-				return
-			var/port = WWinput(H, "Send [box] where?", "Freight", "Cancel", ports + list("Cancel"))
-			var/obj/structure/berth/quay/dest = ports[port]
-			if (!dest || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			var/obj/item/reward = H.get_active_hand()
-			var/terms = reward ? "The reward is [reward] in your hand: the [place_word] holds it and whoever hands the sealed crate in at [dest.berth_name()] is paid there." : "Your hand is empty, so there is no reward. Hold the reward in your active hand to offer one."
-			if (WWinput(H, "[terms] The post takes the crate in until a crew takes the contract. Offer it?", "Freight", "No", list("Yes", "No")) != "Yes" || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			if (reward && H.get_active_hand() != reward)
-				return
-			var/obj/craft_contract/freight/F = offer_freight(H, box, dest, reward)
-			if (!F)
-				to_chat(H, SPAN_WARNING("The contract is not posted: [freight_refusal]."))
-				return
-			visible_message(SPAN_NOTICE("[H] posts a freight contract for [F.dest_name] at the [post_word]."))
-		if ("Take a contract")
-			var/list/found = contract_choices(CONTRACT_OPEN)
-			var/pick = WWinput(H, "Take which contract? The sealed crate is set down beside you. Hand it in unopened where it is bound to be paid.", "Freight", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/freight/F = found[pick]
-			if (!istype(F) || QDELETED(F) || QDELETED(src) || get_dist(H, src) > 1)
-				return
-			if (!F.take(H, freight_crew_craft(H)))
+			if (!F.take(H, carrier))
 				to_chat(H, SPAN_WARNING("You cannot take it: [F.last_refusal]."))
 				return
 			log_game("[key_name(H)] took freight [F.contract_id] at [x],[y],[z] for the [F.taker_craft].")
 			visible_message(SPAN_NOTICE("[H] takes the freight for [F.dest_name] aboard the [F.taker_craft]."))
-		if ("Hand in freight")
+		if ("deliver")
+			if (!listequal(due, freight_due_snapshot()))
+				to_chat(H, SPAN_NOTICE("The freight at the post has changed. Open the board again."))
+				return
 			var/paid = hand_in(H)
 			if (paid)
 				visible_message(SPAN_NOTICE("[H] hands in [paid] crate\s of freight and is paid by the [place_word]."))
 			else
 				to_chat(H, SPAN_WARNING("Nothing is paid: [freight_refusal]."))
-		if ("Withdraw a contract")
-			var/list/found = contract_choices(CONTRACT_OPEN, party)
-			var/pick = WWinput(H, "Withdraw which contract? The crate and the reward come back to you.", "Freight", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/freight/F = found[pick]
-			if (istype(F) && !QDELETED(F) && !QDELETED(src) && get_dist(H, src) <= 1 && F.withdraw(H))
+		if ("withdraw")
+			var/obj/craft_contract/freight/F = pick_freight_contract(menu, "Withdraw which contract? The crate and the reward come back to you.", CONTRACT_OPEN, party)
+			if (F && F.withdraw(H))
 				to_chat(H, SPAN_NOTICE("You take the contract down."))
-		if ("Write off lost freight")
-			var/list/found = contract_choices(CONTRACT_TAKEN, party, TRUE)
-			var/pick = WWinput(H, "Write off which contract? Its crate or destination is gone. The reward comes back to the board for you.", "Freight", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/freight/F = found[pick]
-			if (istype(F) && !QDELETED(F) && !QDELETED(src) && get_dist(H, src) <= 1 && F.write_off(H))
+		if ("write_off")
+			var/obj/craft_contract/freight/F = pick_freight_contract(menu, "Write off which contract? Its crate or destination is gone. The reward comes back to the board for you.", CONTRACT_TAKEN, party, TRUE)
+			if (F && F.write_off(H))
 				to_chat(H, SPAN_NOTICE("The freight is written off. Collect the reward from the board."))
-		if ("Collect a returned reward")
-			var/list/found = contract_choices(CONTRACT_RETURNED, party)
-			var/pick = WWinput(H, "Collect which reward?", "Freight", "Cancel", found + list("Cancel"))
-			var/obj/craft_contract/freight/F = found[pick]
-			if (istype(F) && !QDELETED(F) && !QDELETED(src) && get_dist(H, src) <= 1 && F.collect(H))
+		if ("collect")
+			var/obj/craft_contract/freight/F = pick_freight_contract(menu, "Collect which reward?", CONTRACT_RETURNED, party)
+			if (F && F.collect(H))
 				to_chat(H, SPAN_NOTICE("The [place_word] hands the reward back."))
