@@ -78,7 +78,7 @@ Craft a **handle** from wood, then click it with a piece of animal fat, or with 
 
 Crafting checks what **you** know, so most recipes need you to learn their subject first, such as **Basic Toolmaking**.
 
-- **Where research is written into books:** the founder of a faction receives the **Stone Age master book**. Hold it, use it and press **Study** beside a chapter. Pencils, paper and blank books need no knowledge. See [Books and Scholars](guides/Guide_to_Books_and_Scholars.md#getting-started).
+- **Where research is written into books:** the founder of a faction receives a **blank book** and a **writing slate**. Put the book on a research bench, research a chapter such as **Basic Toolmaking**, then use **Study** on the finished chapter. Pencils, paper and blank books need no knowledge. See [Books and Scholars](guides/Guide_to_Books_and_Scholars.md#getting-started).
 - **Where research gives recipe manuals:** when your faction finishes researching a subject, a manual for it, such as the **Basic Toolmaking manual**, appears at your faction's research bench. Use it in hand to study its recipes; it can be used again by others. Someone who knows the recipes can copy a manual with **Write recipe manual** in the IC tab, holding a pen and a blank sheet of paper or parchment for two minutes.
 
 ## Research and scholarship
