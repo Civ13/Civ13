@@ -229,18 +229,15 @@ cooldown, combat and crafting rules apply.
   kit but starts the character at `target`. An unknown job is
   refused with the list of open ones. Spawned characters get a mind (key
   `agent_<name>`, never active) so job notes have somewhere to go.
-- **Every round.** An `autospawn <agent> <name> [goal]` line in the config
-  (no secrets in it) spawns that agent a character at round start on whatever
-  land the world runs (`code/modules/agent_control/agent_autospawn.dm`), and
-  again on a later check (every 20 minutes) if it has died. It joins as a
-  Nomad where the map has that job (on a land that starts nomads on random
-  open ground, it starts on such a tile), otherwise as the map's first job.
-  The body belongs to the agent's account (`agent@<name>`), so a persistent
-  world that restores it re-adopts it instead of spawning a second one. The
-  character waits for a driver like one from Spawn AI Character, with the
-  line's goal (or the default survival goal), so `autopilot.py --watch` for that
-  agent picks it up. A body restored from a save is listed as waiting too; one
-  that arrived through a gate is not, because its autopilot follows it.
+- **At startup and during the round.** An `autospawn <agent> <name> [goal]`
+  line adopts the agent's existing local body on a grouped Persistence land.
+  An empty land waits for the normal player lifecycle. Autospawn is disabled
+  on the Gateway. Other worlds can provision a synthetic body when the agent
+  has none, using the Nomad job where available or the map's first job. The
+  check repeats every 20 minutes. A synthetic body belongs to the
+  `agent@<name>` account. Both a newly provisioned synthetic body and a
+  restored agent body wait for `autopilot.py --watch` with the configured or
+  default goal. An arriving agent traveller keeps the existing follow path.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). After they confirm, any agent with the
   `characters` scope can drive that character until the player uses the verb
@@ -1045,15 +1042,14 @@ marked unknown until verified.
 
 #### Gateway startup and identity foundation
 
-The current server-side `autospawn` loop has two distinct paths. It starts
-once on startup or round start and first adopts its existing restored or
-arrived agent-owned body. If the local search finds none, it can call the
-direct character-spawn action on that land. A local absence does not establish
-that the account has no character on another region or in transfer escrow.
-That is a source-level explanation for the fresh-Gaia report. The
-natural-bootstrap fixture explicitly configures a synthetic direct spawn as
-test setup. A persistent restore is a different case because it starts with an
-existing character. [Autospawn](../code/modules/agent_control/agent_autospawn.dm),
+The old server-side `autospawn` loop called the direct character-spawn action
+when its local search found no body. That could create a fresh body on Gaia
+while an existing character was in another land or in escrow. The loop now
+refuses to create a body on a grouped Persistence land, including when the
+local shard configuration is present but unreadable. It still adopts an
+existing restored or arrived agent-owned body there. The standalone
+natural-bootstrap fixture can still provision its synthetic body.
+[Autospawn](../code/modules/agent_control/agent_autospawn.dm),
 [travel adoption](../code/modules/agent_control/agent_travel.dm).
 
 Treat normal onboarding as a prerequisite for persistent settlement play.
@@ -1061,10 +1057,13 @@ Use the existing signed-in Gateway roster to resolve the slot, route to the
 proper land through the directory, then use the normal setup and appearance
 flow through Join on the destination. The Gateway roster itself forwards a
 choice and leaves creation, embodiment and switching to the destination.
-Preserve BYOND account eligibility,
-Discord verification and slot access. Ada may use her own authorized memories
-to rank visible customization options for an eligible profile. Memory cannot
-grant eligibility or act as a source of hidden appearance options. During an
+BYOND account eligibility, Discord verification and slot access stay in the
+existing client gates. The agent API's synthetic account cannot sign in as a
+BYOND player. An authenticated Ada client still needs to run this sequence.
+On a genuinely fresh life, authorized memories can rank the visible options
+that the destination offers. The real Join flow can randomize appearance
+when the profile cannot keep its preferences. On return, the saved body's
+appearance takes precedence. During an
 unknown directory answer, pending transfer or unavailable destination, wait for
 the normal reconnect or continue path. A refusal must leave the character in
 the original place. Never provision a fresh Gaia body as a substitute for
@@ -1076,9 +1075,11 @@ create and customize through the ordinary interface, and spawn on Gaia. Then
 restart, continue the same slot, cross to another region and return with the
 same appearance and belongings. Repeat with a refused crossing and a timeout
 during escrow, verifying one authoritative body and unchanged ownership. The
-existing headless Gateway probe covers routing outcomes and the slots fixture
-covers decoding. The full appearance flow and reconnect through the actual
-client require separate evidence.
+headless Gateway probe covers routing outcomes, startup refusal and adoption
+of an already loaded synthetic body. The native Join control fixture checks
+request and slot handoff boundaries using client adapters. Connected-client
+appearance, authenticated handoff and the complete fresh-process player
+reconnect still require a signed-in eligible client.
 
 #### Hosted Civ13 and player-authorized control
 

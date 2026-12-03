@@ -55,6 +55,61 @@ var/global/gateway_probe_runtime_error = FALSE
 /proc/gateway_probe_answer(verdict, home)
 	return list("ok" = TRUE, "result" = list("verdict" = verdict, "home" = home))
 
+/obj/map_metadata/gateway_probe/New()
+	return
+
+/obj/map_metadata/gateway/gateway_probe/New()
+	return
+
+// Use the real config parser, startup check and character registry. The map
+// supplies a late-join turf even when the guard should refuse to use it.
+/proc/gateway_probe_autospawn(datum/transfer_bridge/gateway_probe/bridge)
+	var/agent_name = "lifecycle_fixture"
+	var/owner = agent_account_for(agent_name)
+	var/turf/start = locate(7, 7, 1)
+	latejoin_turfs = list("JoinLate" = list(start))
+	text2file("agent [agent_name] fixture_only_unused_value_00000000 characters\nautospawn [agent_name] Rowan\n", "config/agent-control.txt")
+	map = new /obj/map_metadata/gateway/gateway_probe
+	shard_group.configure(gateway_probe_group("gateway"))
+	agent_control.autospawn_all()
+	gateway_probe_check("autospawn/empty_gateway", length(agent_control.autospawns) == 1 && !agent_characters.len && !region_home_living_body(owner))
+	shard_group.enabled = FALSE
+	agent_control.autospawn_all()
+	gateway_probe_check("autospawn/gateway_map_without_directory", !agent_characters.len && !region_home_living_body(owner))
+	map = new /obj/map_metadata/gateway_probe
+	map.persistence = TRUE
+	shard_group.configure(gateway_probe_group("gaia"))
+	var/requests = bridge.asked.len
+	agent_control.autospawn_all()
+	gateway_probe_check("autospawn/fresh_gaia_stays_empty", !agent_characters.len && !region_home_living_body(owner))
+	bridge.next_answer = gateway_probe_answer("TRAVELLING", "northamerica")
+	agent_control.autospawn_all()
+	gateway_probe_check("autospawn/no_spawn_or_claim_during_escrow", !agent_characters.len && bridge.asked.len == requests)
+	text2file("{", "config/shard_region.json")
+	shard_group.configure(file2text("config/shard_region.json"))
+	agent_control.autospawn_all()
+	gateway_probe_check("autospawn/unreadable_group_stays_empty", !agent_characters.len && !region_home_living_body(owner))
+	fdel("config/shard_region.json")
+	agent_control.autospawn_all()
+	var/mob/living/human/H = region_home_living_body(owner)
+	gateway_probe_check("autospawn/standalone_control_spawns", H && agent_characters[H] && get_turf(H) == start)
+	if (!H)
+		return
+
+	// Represent a body already loaded by persistence with an empty agent
+	// process registry. This does not perform a world save or client login.
+	agent_characters -= H
+	H.persistence_restored = TRUE
+	H.fully_replace_character_name(H.real_name, "Previously Joined")
+	var/obj/item/keepsake = new /obj/item/stack/material/cloth(H)
+	shard_group.configure(gateway_probe_group("gaia"))
+	agent_control.autospawn_all()
+	agent_control.autospawn_all()
+	var/datum/agent_character/C = agent_characters[H]
+	gateway_probe_check("autospawn/reuses_restored_body", C?.owner_agent == agent_name && C.awaiting_driver && agent_characters.len == 1 && region_home_living_body(owner) == H)
+	gateway_probe_check("autospawn/preserves_owner_name_and_belongings", H.persistence_owner_ckey == owner && H.real_name == "Previously Joined" && keepsake.loc == H)
+	gateway_probe_check("autospawn/restore_makes_no_directory_change", bridge.asked.len == requests)
+
 /proc/gateway_probe_run()
 	makeDatumRefLists()
 	var/datum/transfer_bridge/gateway_probe/bridge = new
@@ -265,6 +320,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	gateway_probe_run()
+	var/datum/transfer_bridge/gateway_probe/bridge = transfer_bridge
+	gateway_probe_autospawn(bridge)
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), "result.json")
 	world.log << "COMPLETE gateway region fixture"
 	del(world)
