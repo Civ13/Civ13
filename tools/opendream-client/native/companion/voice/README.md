@@ -20,7 +20,9 @@ never on its command line.
 - It joins the two lobby calls the bot made for this world (`civ13_kind`
   region) and team (`civ13_kind` team, `civ13_team`), both in push-to-talk.
   Region participants not in sight are muted locally; the rest play at the
-  game's volume. Losing the team leaves its call.
+  game's volume. Losing or switching teams immediately silences the old radio,
+  even before the next lobby-list refresh leaves its call. New calls receive
+  fresh settings rather than reusing a previous call's mute or volume cache.
 - With no fresh game answer for three seconds both microphones close and the
   region call goes quiet. It exits when Dream Seeker exits or the game stops
   knowing its key.

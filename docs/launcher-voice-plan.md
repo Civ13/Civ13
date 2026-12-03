@@ -1,7 +1,7 @@
 # Optional launcher voice: implementation and acceptance
 
 Tracking issue: [#5122](https://github.com/Civ13/Civ13/issues/5122).
-Implementation status and next acceptance step reviewed 2026-11-25.
+Implementation status and next acceptance step reviewed 2026-12-03.
 
 ## Mandatory architecture: DiscordPHP
 
@@ -151,8 +151,11 @@ faction in the region hears you.
 - Status: game side source implemented and native-probe tested
   (`tests/voice_chat/`, `tests/action_keybindings/`). Bot side in
   Civilizationbot `VoiceLobbies.php`, offline tested. Voice app rules and CNG
-  crypto offline tested (`companion/tests/region_voice_tests.cpp`). Not yet
-  runtime verified with real players.
+  crypto offline tested (`companion/tests/region_voice_tests.cpp`). Game-side
+  20-second roster refresh and empty-roster retries landed in [#7818](https://github.com/Civ13/Civ13/pull/7818).
+  The world-silence membership lease is still a separate bot change,
+  [Civilizationbot #129](https://github.com/Valgorithms/Civilizationbot/pull/129).
+  The integrated launcher path is not yet verified with real players.
 
 ### 4. Proximity and scale
 

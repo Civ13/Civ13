@@ -250,10 +250,11 @@ struct Voice {
   bool connecting = false;
   std::string server;
   uint64_t me = 0;
-  std::map<uint64_t, discordpp::Call> calls; // lobby -> call
-  std::map<uint64_t, LobbyKind> kinds;       // lobby -> what it is for us
-  std::map<uint64_t, std::optional<float>> applied; // region volumes already set
-  bool region_ptt = false, team_ptt = false, team_audible = true;
+  struct ActiveCall {
+    discordpp::Call call;
+    CallMixState mix;
+  };
+  std::map<uint64_t, ActiveCall> calls; // one mixer per SDK call
 
   void connect(const Token &token) {
     server = token.server;
@@ -270,27 +271,24 @@ struct Voice {
                         });
   }
 
-  void start_call(uint64_t lobby, LobbyKind kind) {
+  void start_call(uint64_t lobby, LobbyKind kind, const std::string &team) {
     auto call = client->StartCall(lobby);
     if (!call) call = client->GetCall(lobby);
     if (!call) return;
     call.SetAudioMode(discordpp::AudioModeType::MODE_PTT);
     call.SetPTTReleaseDelay(20);
-    call.SetPTTActive(false);
-    calls.emplace(lobby, std::move(call));
-    kinds[lobby] = kind;
-    applied.clear();
+    CallMixState mix{kind, kind == LobbyKind::team ? team : std::string{}};
+    mix.initialize(call);
+    calls.emplace(lobby, ActiveCall{std::move(call), std::move(mix)});
     std::cout << (kind == LobbyKind::region ? "Joined region voice.\n" : "Joined team radio.\n");
   }
 
   void end_call(uint64_t lobby) {
     auto found = calls.find(lobby);
     if (found == calls.end()) return;
-    found->second.SetPTTActive(false);
+    found->second.mix.close(found->second.call);
     client->EndCall(lobby, [] {});
     calls.erase(found);
-    kinds.erase(lobby);
-    applied.clear();
   }
 
   // Joins the bot's lobbies for this world and team; leaves any that no
@@ -306,49 +304,27 @@ struct Voice {
       const LobbyKind kind = lobby_kind(fields, server, team);
       if (kind != LobbyKind::none) wanted[lobby] = kind;
     }
-    for (auto it = kinds.begin(); it != kinds.end();) {
-      const uint64_t lobby = it->first;
-      ++it;
+    for (auto it = calls.begin(); it != calls.end();) {
+      const auto &[lobby, active] = *it++;
       auto keep = wanted.find(lobby);
-      if (keep == wanted.end() || keep->second != kinds[lobby]) end_call(lobby);
+      if (keep == wanted.end() || keep->second != active.mix.kind ||
+          (active.mix.kind == LobbyKind::team && active.mix.team != team))
+        end_call(lobby);
     }
     for (const auto &[lobby, kind] : wanted)
-      if (!calls.count(lobby)) start_call(lobby, kind);
+      if (!calls.count(lobby)) start_call(lobby, kind, team);
   }
 
   void apply(const std::optional<GameState> &state, int64_t at, int64_t now) {
-    for (auto &[lobby, call] : calls) {
-      const LobbyKind kind = kinds[lobby];
-      if (kind == LobbyKind::region) {
-        const Mix m = mix(state, at, now, call.GetParticipants());
-        if (m.region_ptt != region_ptt) call.SetPTTActive(m.region_ptt);
-        region_ptt = m.region_ptt;
-        for (const auto &[who, volume] : m.region) {
-          auto before = applied.find(who);
-          if (before != applied.end() && before->second == volume) continue;
-          if (volume) {
-            call.SetLocalMute(who, false);
-            // The game's 0-100 is a share of normal playback; Discord's 100 is normal.
-            call.SetParticipantVolume(who, *volume);
-          } else {
-            call.SetLocalMute(who, true);
-          }
-          applied[who] = volume;
-        }
-      } else if (kind == LobbyKind::team) {
-        const Mix m = mix(state, at, now, {});
-        if (m.team_ptt != team_ptt) call.SetPTTActive(m.team_ptt);
-        team_ptt = m.team_ptt;
-        if (m.team_audible != team_audible) call.SetSelfDeaf(!m.team_audible);
-        team_audible = m.team_audible;
-      }
-    }
+    const std::optional<GameState> unavailable;
+    for (auto &[lobby, active] : calls)
+      active.mix.apply(active.call, ready ? state : unavailable, at, now);
   }
 
   void close_microphones() {
-    for (auto &[lobby, call] : calls) call.SetPTTActive(false);
-    region_ptt = team_ptt = false;
+    for (auto &[lobby, active] : calls) active.mix.close(active.call);
   }
+
 };
 
 std::optional<std::string> read_key() {
@@ -396,9 +372,8 @@ int main(int argc, char **argv) {
           std::cout << "Voice connected.\n";
         } else if (status == discordpp::Client::Status::Disconnected) {
           voice.connecting = false;
+          voice.close_microphones();
           voice.calls.clear();
-          voice.kinds.clear();
-          voice.applied.clear();
           if (error != discordpp::Client::Error::None)
             std::cout << "Voice disconnected: " << discordpp::Client::ErrorToString(error) << "\n";
         }
@@ -457,7 +432,7 @@ int main(int argc, char **argv) {
     }
     if (now >= next_reconcile) {
       next_reconcile = now + 500;
-      voice.reconcile(state && now - at <= stale_ms ? state->team : std::string{});
+      voice.reconcile(fresh_state(state, at, now) ? state->team : std::string{});
     }
     voice.apply(state, at, now);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
