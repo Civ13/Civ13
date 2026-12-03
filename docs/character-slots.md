@@ -15,7 +15,8 @@ helpers are in `code/modules/persistence/player_reclaim.dm`.
 - One character in play at a time: a client plays one slot.
 - Switch (OOC > Characters) only while the current character sleeps in their
   own bed (Sleep), or from the lobby once the body has had no player for 30
-  minutes. A slot left cannot be played again for an hour.
+  minutes. A slot left cannot be played again for 90 seconds. That wait uses
+  the departure time already saved with the last switch.
 - No switching while the character is restrained, wanted or outlawed (any
   warrant in `faction_justice.dm`), near a cell door with time left, or was
   hurt by someone in the last ten minutes (`round_fact_hit_time`).
@@ -43,6 +44,7 @@ an unavailable or travelling home does not send this choice to a substitute
 region. Opening the lobby from a bed does not bypass injury, restraint,
 warrant, jail, or save/recovery checks.
 
+While a slot is resting, use **Refresh** in the gateway to recheck its wait.
 Choosing a different slot takes you to your current character's land. Complete
 the switch with its existing **OOC > Characters** action so that land can check
 whether it is safe to leave the body behind. This version does not change the
