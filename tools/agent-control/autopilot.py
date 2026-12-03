@@ -35,6 +35,7 @@ import water  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import routines  # noqa: E402
+import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory  # noqa: E402
 from voice import Voice  # noqa: E402
@@ -123,6 +124,7 @@ VOICE_TIMEOUT = 60.0  # seconds to wait for the voice thread's one line
 TIP_WORDS = ("drink", "water", "wood", "plank", "log", "flint", "knife", "stick", "craft", "food", "cook", "meat", "skill", "rope", "bandage")
 
 SYSTEM = """You control one character in Civ13, a multiplayer survival and civilization game. Play it like a real player.
+An unreported skill, recipe requirement or task condition is unknown. Use current observations to check it.
 Reply with one JSON object and nothing else:
 {"plan": [1 to 3 steps, usually 1], "note": "your short plan to remember, under 100 chars", "why": "a few words",
  "remember": "optional: a lasting fact to keep for days, like a promise you made or where you hid something",
@@ -349,6 +351,8 @@ def summarize(observation, note="", ignored=(), muted=()):
         "Wearing: " + (", ".join(map(str, self_state.get("worn") or [])) or "nothing"),
         "Carrying: " + (", ".join(map(str, self_state.get("carried") or [])) or "nothing else"),
     ]
+    if profile := prerequisites.describe(self_state):
+        lines.append(profile)
     injuries = [w for w in self_state.get("wounds") or [] if isinstance(w, dict)]
     if injuries:
         lines.append("Injuries: " + ", ".join(f"{w.get('name')} {w.get('damage')} damage" + (" BLEEDING" if w.get("bleeding") and not w.get("bandaged") else "") + (" (bandaged)" if w.get("bandaged") else "") + (" broken" if w.get("broken") else "") for w in injuries[:8]))
@@ -462,6 +466,11 @@ def screen_lines(observation):
         actions = [str(action) for action in screen.get("actions") or []][:16]
         if actions:
             lines.append("  actions: " + ", ".join(actions))
+        basic = prerequisites.fields(screen, "basic_toolmaking")
+        if basic.get("chapter") == "study":
+            lines.append("  Basic Toolmaking chapter available" + (" in reading light" if prerequisites.flag(basic.get("lit")) else ""))
+        elif prerequisites.number(basic.get("percent")):
+            lines.append(f"  Basic Toolmaking chapter {basic['percent']:g}% written")
     return lines
 
 
@@ -1625,6 +1634,8 @@ def adjacent(row):
 def expand_skill(step, self_state, rows=None):
     """Turn a skill into steps that walk there and set the hand and intent first. Returns (steps, error)."""
     need, intent, clicks = SKILLS[step["skill"]]
+    if step["skill"] == "sharpen_flint" and prerequisites.gate(self_state, "sharpen_flint") is False:
+        return [], "sharpening flint on a rock requires Stone Arms here"
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     row = (rows or {}).get(step["target"])
@@ -1810,6 +1821,8 @@ def _expand_twist(active, other, self_state):
 
 def expand_plan(plan, self_state, rows=None):
     """Steps for a parsed plan, expanding skills. "go" steps run in the autopilot, the rest queue. Returns (steps, error)."""
+    if problem := prerequisites.plan_problem(plan, self_state):
+        return [], problem
     steps = []
     for step in plan:
         if "skill" in step:
@@ -1857,7 +1870,7 @@ def _axe_on_rock(step, earlier, self_state, rows):
     return "rock" in str(row.get("type", "")).lower() or "rock" in str(row.get("name", "")).lower()
 
 
-def wait_for_queue(client, character, queue_since, limit=30.0):
+def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5):
     """Poll until the queue drains and timed work ends (or limit seconds pass); return its new results."""
     deadline = time.monotonic() + limit
     while True:
@@ -1872,7 +1885,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0):
             return queue.get("results", [])
         if time.monotonic() > deadline:
             raise ContractError("queued action timed out; outcome is uncertain")
-        time.sleep(0.5)
+        time.sleep(poll)
 
 
 def _turf_offset(ref, self_state):
@@ -2090,7 +2103,11 @@ def execute(client, character, steps, queue_since):
             parts.append(f"refused ({queued.get('error')} {queued.get('detail', '')})")
             failed = True
             return queue_since
-        results = wait_for_queue(client, character, queue_since)
+        if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
+            # The ordinary first chapter takes about a minute before reading modifiers.
+            results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        else:
+            results = wait_for_queue(client, character, queue_since)
         if results:
             queue_since = max(r.get("id", 0) for r in results)
         parts.extend(f"{r.get('do')} {'ok' if r.get('ok') else 'failed'} ({r.get('detail')})" for r in results)
@@ -2233,6 +2250,7 @@ def main(argv=None):
     parser.add_argument("--stay", action="store_true", help="with --job: start at the --spawn target rather than the job's spawn point")
     parser.add_argument("--pause-file", default="", help="stop safely when this operator-controlled file exists; remove it and restart to resume")
     parser.add_argument("--no-routines", dest="routines", action="store_false", help="ask the model every turn instead of running need-driven routines between its decisions")
+    parser.add_argument("--balanced-play", action="store_true", help="schedule survival, maintenance and persistent early production milestones")
     parser.add_argument("--no-voice", dest="voice", action="store_false", help="answer players only on the main loop's turns, not also from the voice thread while a turn is busy")
     parser.add_argument("--stall-limit", type=float, default=STALL_LIMIT, help="seconds one turn may take before the run dumps every stack to stderr and exits; 0 turns this off (default %(default)s)")
     parser.add_argument("--director-every", type=int, default=DIRECTOR_EVERY, help="routine turns in a row before the model reviews them (default %(default)s)")
@@ -2379,6 +2397,8 @@ def watch_command(args, row):
         command.append("--release")
     if not getattr(args, "routines", True):
         command.append("--no-routines")
+    if getattr(args, "balanced_play", False):
+        command.append("--balanced-play")
     return command
 
 
@@ -2470,6 +2490,7 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
 
 
 MODEL_GRACE = 30  # seconds past the model's own timeout before a hung call is given up
+SURVIVAL_INTERRUPT = "survival routine became urgent"
 
 
 def wait_for_model(future, args, deadline, tick, clock=time.monotonic, poll=REFLEX_POLL):
@@ -2708,8 +2729,16 @@ def _play(client, args, character, token, model_pool, voice=None):
     tree = load_tree(args.catalog) if getattr(args, "catalog", "") != "none" else None
     deadline = time.monotonic() + args.minutes * 60 if args.minutes else None
     decisions = DecisionSlot()
+    interrupted_review = None
     # Need-driven routines run most turns; the model directs (goals, priorities, standing orders) and handles the rest.
-    scheduler = routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY))
+    scheduler = routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
+                                  balanced=getattr(args, "balanced_play", False))
+    if scheduler.balanced:
+        history[0]["content"] += (
+            '\nWhen asked to review milestones, reply {"plan":[],"milestone":"<one listed option>"}. '
+            'Keep the active milestone. If no option is listed, reply {"plan":[]}. '
+            'The scheduler runs it; do not give low-level steps or standing orders at a milestone review.'
+        )
     kit = routine_kit()
     last_social = time.monotonic()  # when she last spoke with or heard someone
     for step in range(1, args.steps + 1):
@@ -2847,15 +2876,23 @@ def _play(client, args, character, token, model_pool, voice=None):
         building = project_line(box, observation, ledger)
         if box.get("leather"):
             building = (building + "\n" if building else "") + leatherwork.describe(observation, box["leather"])
-        text = (f"CURRENT GOAL: {goal} ({after}).\n" + (f"HOW (from the recipe book): {how}\n" if how else "")
+        goal_text = f"CURRENT GOAL: {goal} ({after}).\n"
+        if scheduler.balanced and not goal.startswith(SURVIVAL_GOALS):
+            goal_text, how = "", ""  # the milestone report supplies the productive goal in balanced play
+        text = (goal_text + (f"HOW (from the recipe book): {how}\n" if how else "")
                 + (f"PROJECT: {building}\n" if building else "") + (aid + "\n" if aid else "")
                 + text + (f"\nMEMORY:\n{recalled}" if recalled else ""))
         if talk:
             last_social = time.monotonic()
         situation = routines.Situation(observation, refs, kit, ignored, explore_dir, box, time.monotonic() - last_social, bool(alarm))
         adopted = ""
-        director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
-        choice = None if director_why else scheduler.choose(situation)
+        if scheduler.balanced:
+            scheduler.observe_turn(situation)
+            choice, director_why = scheduler.schedule(situation, talk, alarm, bool(unanswered),
+                                                      reviewed=interrupted_review is not None and not interrupted_review.done())
+        else:
+            director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
+            choice = None if director_why else scheduler.choose(situation)
         if choice is None and not director_why:
             director_why = scheduler.problem or "nothing to do by routine"
         if choice is not None:
@@ -2876,6 +2913,9 @@ def _play(client, args, character, token, model_pool, voice=None):
             if scheduler.enabled:
                 print(f"step {step}: director ({director_why})")
         if choice is None:
+            if scheduler.balanced:
+                scheduler.last_review = scheduler.turn
+                scheduler.director_calls += 1
             prompt = ((alarm + "\n\n" if alarm else "") + (talk + "\n\n" if talk and not alarm else "")
                       + ("LAST RESULT" + feedback + "\n\n" if feedback else "")
                       + (routine_report + f"\nYOU ARE ASKED BECAUSE: {director_why}\n\n" if routine_report else "")
@@ -2905,19 +2945,30 @@ def _play(client, args, character, token, model_pool, voice=None):
                 if stat == 2:
                     return "the character is dead"
                 pending["steps"], pending["what"] = reflex(seen, self_state) if seen and stat in (None, 0) else (None, "")
+                if scheduler.balanced and seen and stat in (None, 0) and not pending["steps"]:
+                    _, seen_refs = summarize(seen, note, ignored, muted)
+                    seen_situation = routines.Situation(seen, seen_refs, kit, ignored, explore_dir, box)
+                    if scheduler.balanced_needs(seen_situation)[1]:
+                        return SURVIVAL_INTERRUPT
                 return ""
 
             if pending["steps"]:
                 tick()  # a threat already in view is met before the first poll
             answer, stop = wait_for_model(future, args, deadline, tick)
+            if stop == SURVIVAL_INTERRUPT:
+                decisions.cancel()
+                interrupted_review = future
+                history.pop()  # an interrupted request has no assistant exchange
+                print(f"step {step}: {stop}; returning to scripted play")
+                continue
             if stop:
                 decisions.cancel()
                 print(f"step {step}: {stop}; stopping", file=sys.stderr)
                 return 1 if "model" in stop else 0
             print(f"  {timing_line(stats, time.monotonic() - asked_at)}")
             history.append({"role": "assistant", "content": answer})
-            directed = scheduler.directed(answer) if scheduler.enabled else ""
-            if scheduler.enabled and not parse_plan(answer, refs):
+            directed = scheduler.directed(answer) if scheduler.enabled and not scheduler.balanced else ""
+            if scheduler.enabled and not scheduler.balanced and not parse_plan(answer, refs):
                 adopted = scheduler.adopt_text_plan(answer)
                 if adopted:
                     directed = (directed + "; " if directed else "") + f"plain-sentence plan read as routine {adopted}"
@@ -2936,7 +2987,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 decisions.cancel()
                 raise ContractError("cannot revalidate the model decision")
             current = checked["result"]
-            candidate = parse_plan(answer, refs)
+            candidate = [] if director_why == "review milestones" else parse_plan(answer, refs)
             if not decisions.complete(decision_id, current) or not targets_current(candidate, observation, current):
                 feedback = "\nThe situation changed while you were deciding. Nothing from that answer was executed. Plan again."
                 previous_self = self_state
@@ -2947,6 +2998,17 @@ def _play(client, args, character, token, model_pool, voice=None):
                 feedback = f"\nWhile you were deciding, {fresh_reason} required a reflex: {summary}. Plan again."
                 previous_self = self_state
                 continue
+            if scheduler.balanced:
+                _, current_refs = summarize(current, note, ignored, muted)
+                fresh_situation = routines.Situation(current, current_refs, kit, ignored, explore_dir, box,
+                                                     threatened=bool(danger(current, self_state)))
+                critical, emergency, _ = scheduler.balanced_needs(fresh_situation)
+                if director_why == "review milestones" and not critical:
+                    scheduler.set_milestone(answer)
+                if director_why == "review milestones" or emergency:
+                    choice, _ = scheduler.schedule(fresh_situation, reviewed=True)
+                    answer, refs = choice.answer(note), current_refs
+                    print(f"step {step}: routine {choice.name} after director review")
         # Expansion and deterministic safety choices use the revalidated state,
         # never the pre-inference inventory, terrain or hazard metadata.
         observation = current
@@ -2995,12 +3057,13 @@ def _play(client, args, character, token, model_pool, voice=None):
                 if memory is not None:
                     memory.save()  # a plan just started or dropped must outlive a crash before the next turn
                 continue
-        care, _ = treat_plan(self_state) if not reflex(observation, previous_self)[0] else ([], "")
+        scripted = scheduler.balanced and choice is not None
+        care, _ = treat_plan(self_state) if not scripted and not reflex(observation, previous_self)[0] else ([], "")
         wound = worst_wound(self_state)
         if care and wound and wound.get("bleeding") and not any(item.get("skill") == "treat" for item in plan):
             print(f"  bleeding from the {wound.get('name')}: treating it instead")
             plan = [{"skill": "treat", "target": refs[0]}]
-        patient = None if (wound and wound.get("bleeding")) or alarm else first_aid(observation, self_state, avoid, plan)
+        patient = None if scripted or (wound and wound.get("bleeding")) or alarm else first_aid(observation, self_state, avoid, plan)
         if patient:
             row, offer = patient
             plan = [{"skill": "treat", "target": row["ref"]}]
@@ -3008,15 +3071,15 @@ def _play(client, args, character, token, model_pool, voice=None):
                 plan.insert(0, {"do": "say", "text": offer})
                 offered[row.get("name")] = time.monotonic()
             print(f"  {row.get('name')} is hurt: giving first aid instead")
-        cold = cold_plan(observation, ignored) if not patient else None
-        thirsty = thirst_plan(observation, explore_dir, ignored)
+        cold = cold_plan(observation, ignored) if not patient and not scripted else None
+        thirsty = thirst_plan(observation, explore_dir, ignored) if not scripted else None
         thirst_note = ""
         if thirsty and thirsty.get("do") == "boil_water":
             thirsty_plan, thirst_note = water_plan([thirsty], observation)
             thirsty = thirsty_plan[0] if thirsty_plan else None
             if thirst_note:
                 print(f"  thirsty: {thirst_note}")
-        cure, cure_note = illness_plan(self_state) if not (wound and wound.get("bleeding")) else ([], "")
+        cure, cure_note = illness_plan(self_state) if not scripted and not (wound and wound.get("bleeding")) else ([], "")
         if cure and not any(item.get("do") == "use" for item in plan):
             print(f"  seriously ill ({illness(self_state).get('type')}): chewing healing herbs instead")
             plan = cure
@@ -3058,7 +3121,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             signatures.extend(f"{self_state.get('x')},{self_state.get('y')}:{json.dumps(item, sort_keys=True)}" for item in plan)
             plan = trim_greetings(plan, speakers, greeted, time.monotonic())
             steps, error = expand_plan(plan, self_state, target_rows(observation))
-            error = error or habit_problem(plan, made_recent, step, goal)
+            if not scripted:  # balanced routines confirm outcomes against the next observation
+                error = error or habit_problem(plan, made_recent, step, goal)
             facing = open_direction(observation)
             craft_at = next((index for index, item in enumerate(steps) if item.get("do") == "craft"), None)
             if facing and craft_at is not None and not (craft_at and steps[craft_at - 1].get("do") == "face"):
@@ -3121,6 +3185,8 @@ def _play(client, args, character, token, model_pool, voice=None):
         memory.save()
     if scheduler.enabled:
         print(f"routines ran {scheduler.routine_steps} turns; the model decided {scheduler.director_calls} times")
+    if scheduler.balanced:
+        print(f"schedule: {scheduler.interrupts} survival actions, {scheduler.completed} milestones reached, {scheduler.stalls} milestone stalls")
     return 0
 
 

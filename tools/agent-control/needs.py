@@ -87,12 +87,15 @@ def read(me, social_age=None, threatened=False):
     levels = {"safety": 0.0 if threatened else 100.0, "health": health_level(me)}
     levels["thirst"] = _ratio(me.get("water"), me.get("max_water"), 350.0)
     levels["hunger"] = _ratio(me.get("nutrition"), me.get("max_nutrition"), 400.0)
+    if levels["hunger"] is not None and levels["hunger"] < 100 and me.get("calorie_reserve") in ("starving", "nearly spent"):
+        levels["hunger"] = min(levels["hunger"], CRITICAL["hunger"] - 1)
     levels["warmth"] = warmth_level(me.get("bodytemperature"))
     bladder, bowels = _number(me.get("bladder")), _number(me.get("bowels"))
     if bladder is not None or bowels is not None:
         levels["relief"] = min(_clamp(100.0 - 100.0 * (bladder or 0) / BLADDER_FULL),
                                _clamp(100.0 - 100.0 * (bowels or 0) / BOWELS_FULL))
-    levels["energy"] = _ratio(me.get("stamina"), me.get("max_stamina"), 100.0)
+    capacity = _number(me.get("stamina_capacity"))
+    levels["energy"] = _ratio(me.get("stamina"), capacity if capacity and capacity > 0 else me.get("max_stamina"), 100.0)
     levels["hygiene"] = _ratio(me.get("hygiene"), CLEAN, CLEAN)
     if _number(social_age) is not None:
         levels["social"] = _clamp(100.0 - 100.0 * social_age / (SOCIAL_HOURS * 3600.0))

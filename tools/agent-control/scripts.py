@@ -9,6 +9,7 @@ step ({"do": skill, "target": ref or 0}), so it runs through the same expansion 
 import re
 
 import water as water_steps
+import prerequisites
 
 DONE = "done"
 
@@ -53,10 +54,17 @@ def _has_blade(sit):
     return sit.carrying(lambda n: "sharpened flint" in n or "knife" in n or ("axe" in n and "pickaxe" not in n) or "hatchet" in n)
 
 
+def raw_flint(sit):
+    rock = _rock(sit)
+    return [{"do": "find_flint", "target": rock["ref"]}] if rock else explore(sit)
+
+
 def flint(sit):
     """Sharpened flint: search a rock for flint, then sharpen it on the rock."""
     if sit.carrying(lambda n: "sharpened flint" in n):
         return DONE
+    if prerequisites.gate(sit.me, "sharpen_flint") is False:
+        return None
     rock = _rock(sit)
     if not rock:
         return explore(sit)
@@ -141,12 +149,12 @@ def wood(sit, logs=4):
     """At least `logs` wood logs: an axe, then chop the nearest tree (logs are picked up after chopping)."""
     if amount(sit.me, "log") >= logs:
         return DONE
-    need = axe(sit)
-    if need != DONE:
-        return need
     loose = sit.nearest(lambda row: row.get("item") and "log" in _lower(row.get("name")) and _distance(row) <= 4)
     if loose:
         return [{"do": "pick_up", "target": loose["ref"]}]
+    need = axe(sit)
+    if need != DONE:
+        return need
     tree = sit.nearest(sit.kit.skill_targets["chop"][0])
     if tree:
         return [{"do": "chop", "target": tree["ref"]}]

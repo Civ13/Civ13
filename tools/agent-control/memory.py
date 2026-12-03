@@ -87,7 +87,7 @@ class CharacterMemory:
         self.path = Path(path)
         self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
-                     "project": None}  # the blueprint being built (see blueprints.py)
+                     "project": None, "progression": {}}  # the blueprint and milestone being worked on
         self.dirty = False
 
     # --- persistence --------------------------------------------------------------------------

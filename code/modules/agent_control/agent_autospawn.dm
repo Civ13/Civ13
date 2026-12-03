@@ -1,9 +1,8 @@
 // A character for an agent every round. An "autospawn <agent> <name> [goal]"
 // line in config/agent-control.txt (docs/agent-control.md) makes the world
-// spawn that agent a character at round start on whatever land it runs, and
-// again later in the round if that character has died. The character waits for
-// a driver exactly like one from the Spawn AI Character verb, so an autopilot
-// started with --watch for the agent takes it over.
+// spawn that agent a character at round start on a standalone world, and
+// again later in the round if that character has died. Grouped Persistence
+// lands only re-adopt existing bodies; the Gateway never runs characters.
 //
 // A persistent world restores the body it saved: the spawned body belongs to
 // the agent's account (agent@<name>), so a restored one is re-adopted instead
@@ -47,7 +46,7 @@ var/global/agent_autospawn_started = FALSE
 			agent_control.autospawn_all()
 			sleep(AGENT_AUTOSPAWN_RECHECK)
 
-/// Reloads the agent settings and spawns a character for each agent set to autospawn.
+/// Reloads the settings and checks each agent set to autospawn.
 /datum/agent_control/proc/autospawn_all()
 	reload()
 	for (var/agent_name in autospawns)
@@ -67,13 +66,20 @@ var/global/agent_autospawn_started = FALSE
 			return C
 	return null
 
-/// Spawns a character for the named agent if it has none. Returns the new character, or null.
+/// Adopts an existing body or spawns a character on an eligible world. Returns the new character, or null.
 /datum/agent_control/proc/autospawn_one(agent_name)
 	var/datum/agent_identity/A = agents[agent_name]
 	var/list/entry = autospawns[agent_name]
 	if (!A || !entry || !A.has_scope("characters"))
 		return null
+	if (region_gateway_here() || istype(map, /obj/map_metadata/gateway))
+		return null
 	if (autospawn_living(A))
+		return null
+	// Local absence says nothing about a character in another land or in
+	// escrow. An unreadable group configuration must not turn this into a
+	// standalone start. A fresh player belongs in the ordinary Join flow.
+	if (map?.persistence && (shard_group?.enabled || fexists("config/shard_region.json")))
 		return null
 	var/list/req = list("name" = entry["name"])
 	var/list/jobs = agent_map_jobs()
