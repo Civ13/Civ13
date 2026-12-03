@@ -176,6 +176,21 @@ var/floor_probe_waits = 0
 	G.attack_self(S)
 	probe_check(G.on && G.icon_state == "glowstick_blue_on" && (G in processing_objects), "bending a glowstick lights it")
 	probe_check(!G.attack_self(S), "a lit glowstick cannot be switched off")
+	var/mob/living/human/target = probe_human(3, 25, "Throw target")
+	// Positive fire stacks model a splash of fuel before the collision.
+	target.fire_stacks = 2
+	var/obj/item/flashlight/flare/F = new(locate(3, 25, 1))
+	F.throw_impact(target)
+	probe_check(!target.on_fire, "an unlit flare leaves fuel unlit on impact")
+	G.throw_impact(target)
+	probe_check(!target.on_fire && target.fire_stacks > 0, "a lit glowstick leaves fuel unlit on impact")
+	target.ExtinguishMob()
+	target.fire_stacks = 2
+	F.attack_self(S)
+	probe_check(F.on, "activating an ordinary flare lights it")
+	F.throw_impact(target)
+	probe_check(target.on_fire, "a burning flare still ignites fuel on impact")
+	target.ExtinguishMob()
 	G.fuel = 1
 	G.process_interval(2)
 	probe_check(G.burnt_out && !G.on && findtext(G.name, "spent"), "a glowstick burns out when its fuel runs out")

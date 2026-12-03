@@ -81,9 +81,6 @@
 	turn_on()
 	return TRUE
 
-/obj/item/flashlight/flare/glowstick/throw_impact(atom/hit_atom)
-	return ..(hit_atom) // no fire: skip the flare's ignition
-
 /obj/item/flashlight/flare/glowstick/blue
 	name = "blue glowstick"
 	icon_state = "glowstick_blue"
