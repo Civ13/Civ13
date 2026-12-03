@@ -218,6 +218,10 @@ class GameSourceTests(unittest.TestCase):
         cls.mine_world = (CODE / 'mine_world.dm').read_text()
         cls.heads = (CODE / 'mine_heads.dm').read_text()
 
+    def test_old_sconces_register_their_full_warm_light(self):
+        update = proc(self.world, '/obj/structure/torch_stand/ruin_sconce/update_icon()')
+        self.assertIn('set_light(4, l_color = "#FCDA7C")', update)
+
     def test_everything_waits_for_the_ruins_switch(self):
         self.assertIn('return mines_enabled() && shard_group.ruins', self.maps)
         self.assertIn('!ruins_enabled()', proc(self.maps, '/proc/ruin_map_issue('))
