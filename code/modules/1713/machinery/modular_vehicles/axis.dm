@@ -751,6 +751,18 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		return FALSE
 	// Rotation collects membership without triggering movement-only mine effects.
 	add_transporting(FALSE)
+	var/list/turn_barrels = null
+	if (ship)
+		var/list/deck = list()
+		for (var/obj/structure/vehicleparts/frame/F in components)
+			if (F.axis == src)
+				deck += get_turf(F)
+		turn_barrels = craft_turn_barrels(deck)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in transporting.Copy())
+			if (!turn_barrels[B])
+				transporting -= B
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
+			transporting |= B
 	matrix_current_locs = list()
 
 	var/turf/axis_turf = get_turf(loc)
@@ -775,6 +787,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/turf/currloc = locate(axis_turf.x + i, axis_turf.y+j, axis_turf.z)
 			var/list/tmplist = list()
 			for (var/atom/movable/MV in currloc)
+				if (ship && istype(MV, /obj/item/weapon/reagent_containers/glass/barrel))
+					if (turn_barrels[MV] == currloc)
+						tmplist += MV
+					continue
 				// Multi-tile bounds appear in each covered turf's contents. Move the anchor once.
 				if (MV.loc != currloc)
 					continue
@@ -827,6 +843,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/list/todestroy = list()
 			for (var/obj/O in T)
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
+					if (ship && istype(O, /obj/item/weapon/reagent_containers/glass/barrel))
+						if (craft_barrel_footing(O) == T)
+							if (user)
+								to_chat(user, SPAN_WARNING("You can't turn in that direction, the way is blocked by [O]!"))
+							return FALSE
+						continue
 					if (istype(O, /obj/item/weapon/grenade))
 						turn_exterior_grenades[O] = T
 						continue
@@ -883,6 +905,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	for (var/turf/T in turn_turfs)
 		T.vehicle_transforming = src
 	try
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
+			if (B.loc != turn_barrels[B])
+				vehicle_offset_refile(B)
 		for (var/obj/item/weapon/grenade/G in turn_exterior_grenades)
 			G.mark_vehicle_exterior(src, turn_exterior_grenades[G])
 		for (var/obj/OM in turn_destroy)
