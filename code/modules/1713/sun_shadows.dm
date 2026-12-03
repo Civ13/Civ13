@@ -6,8 +6,8 @@
 // Summer suns climb higher and stay up longer; near the poles a winter sun may
 // not rise at all. Night has no sun.
 //
-// The sun colours daylight and gives trees a ground shadow pointing away from
-// it, long when it is low and short when it is high. Maps opt in with
+// The sun colours daylight and gives trees, bushes and rocks a ground shadow
+// pointing away from it, long when it is low and short when it is high. Maps opt in with
 // sun_latitude (the continent maps set it; see map_metadata).
 
 // Daylight phase -> share of the day from sunrise (0) to sunset (1) at which
@@ -131,7 +131,11 @@ var/global/list/sun_tint_cache = list()
 	var/list/angles = sun_angles(tod)
 	return angles ? sun_elevation_tint(angles[2]) : null
 
-// ---- Tree shadows ----
+// ---- Tree, bush and rock shadows ----
+// Bushes, ferns, bamboo, stumps and rocks cast the same kind of shadow as a
+// tree, from a "bush" or "rock" sprite sized to the thing (see the casters
+// below). Ground cover that lies flat (grass, flowers, twigs, pebbles) casts
+// none.
 // Each tree shows one soft shadow sprite (icons/effects/sun_shadow.dmi, drawn
 // by tests/sprites/create_sun_tree_shadow.py) on the floor plane: above the
 // ground and its slope shading, below every object, never clickable. The
@@ -171,6 +175,14 @@ var/global/sun_shadows_busy = FALSE
 /obj/structure/wild/var/sun_shadow_shape = null
 // The tree's height in tiles.
 /obj/structure/wild/var/sun_shadow_size = 1.7
+// Widens (above 1) or narrows the shadow across its length, for casters whose
+// outline is squatter or thinner than the shadow sprite.
+/obj/structure/wild/var/sun_shadow_width = 1
+// The x in the sprite the shadow starts from; 0 uses the trunk or the tile's middle.
+/obj/structure/wild/var/sun_shadow_x = 0
+// TRUE for types whose New picks a sprite after registering: one placed by
+// day fits its shadow again a moment later.
+/obj/structure/wild/var/sun_shadow_refit = FALSE
 /obj/structure/wild/var/tmp/obj/effect/sun_tree_shadow/sun_shadow_overlay = null
 
 // A tree's ground shadow, shown through the tree's vis_contents. One object is
@@ -211,6 +223,82 @@ var/global/sun_shadows_busy = FALSE
 	sun_shadow_shape = "canopy"
 	sun_shadow_size = 2.4
 
+// Bushes: a leafy mound about as wide as the bush is drawn.
+/obj/structure/wild/bush
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 0.55
+	sun_shadow_width = 1.6
+/obj/structure/wild/bush/big
+	sun_shadow_size = 0.8
+	sun_shadow_width = 1
+/obj/structure/wild/smallbush
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 0.65
+	sun_shadow_width = 1.1
+/obj/structure/wild/berrybush
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 0.65
+	sun_shadow_width = 1.1
+/obj/structure/wild/junglebush/cinchona
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 0.55
+	sun_shadow_width = 0.9
+// The large ferns; the rock fields this type also draws lie flat (sun_shadow_state).
+/obj/structure/wild/largejungle
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 1.3
+	sun_shadow_width = 1.2
+	sun_shadow_x = 31
+	sun_shadow_refit = TRUE
+/obj/structure/wild/bamboo
+	sun_shadow_shape = "bush"
+	sun_shadow_size = 1.3
+	sun_shadow_width = 1.5
+	sun_shadow_x = 32
+// Stumps and charred trunks: a short solid lump.
+/obj/structure/wild/tree_stump
+	sun_shadow_shape = "rock"
+	sun_shadow_size = 0.4
+	sun_shadow_width = 1.9
+/obj/structure/wild/burnedtree
+	sun_shadow_shape = "rock"
+	sun_shadow_size = 0.5
+	sun_shadow_width = 1.1
+// Rocks are sized from the sprite they picked (sun_shadow_fit).
+/obj/structure/wild/rock
+	sun_shadow_shape = "rock"
+	sun_shadow_size = 0.4
+	sun_shadow_width = 1.9
+	sun_shadow_refit = TRUE
+
+// Sizes the shadow to what the caster looks like now, for types that pick one
+// of several differently sized sprites. Called before every shadow update.
+/// Fits the sun shadow's size, width and start to this plant's current sprite.
+/obj/structure/wild/proc/sun_shadow_fit()
+	return
+
+/obj/structure/wild/rock/sun_shadow_fit()
+	switch (icon_state)
+		// Thin standing stones.
+		if ("rock1")
+			sun_shadow_size = 0.5
+			sun_shadow_width = 0.6
+			sun_shadow_x = 13
+		if ("rock3")
+			sun_shadow_size = 0.35
+			sun_shadow_width = 0.6
+			sun_shadow_x = 13
+		// A low boulder.
+		if ("rock2")
+			sun_shadow_size = 0.4
+			sun_shadow_width = 1.9
+			sun_shadow_x = 14
+		// The big basalt boulders.
+		if ("basalt1", "basalt2", "basalt3", "basalt4", "basalt5")
+			sun_shadow_size = 0.65
+			sun_shadow_width = 1.6
+			sun_shadow_x = 15
+
 // The pool of a leafless tree is this share of a leafy one's.
 #define SUN_TREE_POOL_BARE 0.45
 
@@ -221,11 +309,26 @@ var/global/sun_shadows_busy = FALSE
 		var/sheet = "[icon]"
 		if (findtext(sheet, "dead") || findtext(sheet, "winter"))
 			return "bare"
+	// Burned twigs lie flat.
+	else if (sun_shadow_shape == "bush" && findtext(icon_state, "burnedbush"))
+		return null
 	return sun_shadow_shape
 
+// Scattered pebbles lie flat.
+/obj/structure/wild/rock/sun_shadow_state()
+	if (icon_state == "rock4" || icon_state == "rock5")
+		return null
+	return ..()
+
+// So do this type's rock fields; only its ferns stand up.
+/obj/structure/wild/largejungle/sun_shadow_state()
+	if (!findtext(icon_state, "bush"))
+		return null
+	return ..()
+
 /// Returns the shared tree shadow object for the given shape, size, base offsets and sun angles.
-/proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles)
-	var/key = "[shape]|[size]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
+/proc/sun_tree_shadow_image(shape, size, base_x, base_y, list/angles, width = 1)
+	var/key = "[shape]|[size]|[width]|[base_x]|[base_y]|[angles[1]]|[angles[2]]"
 	var/obj/effect/sun_tree_shadow/I = sun_tree_shadow_images[key]
 	if (!I)
 		var/el = angles[2]
@@ -233,7 +336,7 @@ var/global/sun_shadows_busy = FALSE
 		var/matrix/M = matrix()
 		// Transforms turn about the sprite's centre: bring the trunk base there first.
 		M.Translate(0, SUN_TREE_SHADOW_SPRITE / 2)
-		M.Scale(scale, scale * min(1 / tan(el), SUN_TREE_SHADOW_MAX))
+		M.Scale(scale * width, scale * min(1 / tan(el), SUN_TREE_SHADOW_MAX))
 		M.Turn(angles[1] + 180)
 		M.Translate(base_x - SUN_TREE_SHADOW_SPRITE / 2, base_y + 1 - SUN_TREE_SHADOW_SPRITE / 2)
 		I = new /obj/effect/sun_tree_shadow(null)
@@ -241,7 +344,7 @@ var/global/sun_shadows_busy = FALSE
 		I.transform = M
 		// A low sun's long shadow is fainter than the short one under a high sun.
 		I.alpha = round(185 + 70 * sin(el))
-		I.overlays += sun_tree_pool_image(shape, size, base_x, base_y, angles)
+		I.overlays += sun_tree_pool_image(shape, size, base_x, base_y, angles, width)
 		sun_tree_shadow_images[key] = I
 	return I
 
@@ -249,8 +352,8 @@ var/global/sun_shadows_busy = FALSE
 // about the sprite's centre) sized to the crown, centred on the trunk base and
 // nudged away from the sun. It rides on the shadow image as an overlay.
 /// Returns the image of the pool of shade under a tree for the given shape, size and sun angles.
-/proc/sun_tree_pool_image(shape, size, base_x, base_y, list/angles)
-	var/width = min(size * SUN_TREE_POOL_WIDTH, SUN_TREE_POOL_MAX)
+/proc/sun_tree_pool_image(shape, size, base_x, base_y, list/angles, caster_width = 1)
+	var/width = min(size * caster_width * SUN_TREE_POOL_WIDTH, SUN_TREE_POOL_MAX)
 	var/strength = 0.3 + 0.7 * sin(angles[2])
 	if (shape == "bare")
 		width *= 0.7
@@ -272,7 +375,10 @@ var/global/sun_shadows_busy = FALSE
 /obj/structure/wild/proc/sun_shadow_update()
 	var/obj/effect/sun_tree_shadow/want = null
 	if (sun_tree_angles && sun_shadow_shape && isturf(loc))
-		want = sun_tree_shadow_image(sun_shadow_state(), sun_shadow_size, trunk_center_x || 16, trunk_base_y, sun_tree_angles)
+		var/shape = sun_shadow_state()
+		if (shape)
+			sun_shadow_fit()
+			want = sun_tree_shadow_image(shape, sun_shadow_size, sun_shadow_x || trunk_center_x || 16, trunk_base_y, sun_tree_angles, sun_shadow_width)
 	if (want == sun_shadow_overlay)
 		return FALSE
 	if (sun_shadow_overlay)
@@ -288,6 +394,8 @@ var/global/sun_shadows_busy = FALSE
 		sun_shadow_casters += src
 		if (sun_tree_angles)
 			sun_shadow_update()
+			if (sun_shadow_refit)
+				addtimer(CALLBACK(src, PROC_REF(sun_shadow_update)), 1)
 
 // Swaps every caster's shadow to the current sun. Returns casters changed.
 /// Applies the current sun's tree shadows to every shadow caster. Returns the count handled.

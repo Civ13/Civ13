@@ -149,7 +149,7 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	sun_shadows_probe_assert(("pool" in icon_states('icons/effects/sun_shadow.dmi')), "pool_sprite_present")
 	// Ground shadows can extend off a visible tree's tile. Their colour must
 	// not reveal a silhouette on the pure-black LOS mask.
-	for (var/state in list("canopy", "pine", "bare", "pool"))
+	for (var/state in list("canopy", "pine", "bare", "pool", "bush", "rock"))
 		var/icon/shade = icon('icons/effects/sun_shadow.dmi', state)
 		var/pixel = shade.GetPixel(state == "pool" ? 43 : 33, state == "pool" ? 32 : 1)
 		sun_shadows_probe_assert(pixel && lowertext(copytext(pixel, 1, 8)) == "#000000", "shade_leaves_black_los_black_[state]")
@@ -158,7 +158,55 @@ var/list/sun_shadows_probe_latitudes = list(35, -20, 45, 50, 25, 2, 40)
 	// A tree placed mid-day takes the current shadow at once.
 	var/obj/structure/wild/sun_shadows_probe_tree/T3 = new(locate(7, 7, 1))
 	sun_shadows_probe_assert(T3.sun_shadow_overlay == T1.sun_shadow_overlay, "new_tree_current_shadow")
+	// Bushes and rocks cast shadows too: bushes of one kind share one, and a
+	// bush is not a tree's shadow.
+	var/obj/structure/wild/bush/B1 = new(locate(1, 4, 1))
+	var/obj/structure/wild/bush/B2 = new(locate(3, 4, 1))
+	var/obj/structure/wild/bush/big/B3 = new(locate(5, 4, 1))
+	sun_shadows_probe_assert((B1 in sun_shadow_casters) && sun_shadows_probe_shadows(B1) == 1 && B1.sun_shadow_overlay == B2.sun_shadow_overlay, "bushes_share_shadow")
+	sun_shadows_probe_assert(B1.sun_shadow_overlay.icon_state == "bush" && B1.sun_shadow_overlay != T1.sun_shadow_overlay && B3.sun_shadow_overlay != B1.sun_shadow_overlay, "bush_shadow_shape")
+	// A low bush's shadow is shorter than a tree's and wider than it is tall.
+	sun_shadows_probe_assert(B1.sun_shadow_size < T1.sun_shadow_size && B1.sun_shadow_width > 1, "bush_shadow_low_and_wide")
+	// Burned twigs lie flat: no shadow, and the bush stays a caster for later.
+	B2.icon_state = "burnedbush1"
+	B2.sun_shadow_update()
+	sun_shadows_probe_assert(!sun_shadows_probe_shadows(B2) && !B2.sun_shadow_overlay && (B2 in sun_shadow_casters), "burned_bush_no_shadow")
+	// Rocks are sized from the sprite they picked: pebbles cast nothing, a
+	// standing stone a narrow shadow, a basalt boulder a wide one.
+	var/obj/structure/wild/rock/R1 = new(locate(1, 6, 1))
+	sun_shadows_probe_assert((R1 in sun_shadow_casters), "rock_registered")
+	R1.icon_state = "rock4"
+	R1.sun_shadow_update()
+	sun_shadows_probe_assert(!sun_shadows_probe_shadows(R1), "pebbles_no_shadow")
+	R1.icon_state = "rock3"
+	R1.sun_shadow_update()
+	var/obj/effect/sun_tree_shadow/stone = R1.sun_shadow_overlay
+	sun_shadows_probe_assert(sun_shadows_probe_shadows(R1) == 1 && stone.icon_state == "rock" && R1.sun_shadow_width < 1, "standing_stone_narrow")
+	var/obj/structure/wild/rock/basalt/R2 = new(locate(3, 6, 1))
+	// A rock placed by day picks its sprite after registering and refits.
+	sleep(3)
+	sun_shadows_probe_assert(findtext(R2.icon_state, "basalt") && sun_shadows_probe_shadows(R2) == 1 && R2.sun_shadow_overlay != stone && R2.sun_shadow_width > 1 && R2.sun_shadow_size > R1.sun_shadow_size, "basalt_wide")
+	// The same shape and size but a different width is a different shadow.
+	sun_shadows_probe_assert(sun_tree_shadow_image("rock", 0.5, 16, 2, sun_tree_angles, 0.6) != sun_tree_shadow_image("rock", 0.5, 16, 2, sun_tree_angles, 1.6), "width_keys_shadow")
+	var/image/narrow_pool = sun_tree_pool_image("rock", 0.5, 16, 2, sun_tree_angles, 0.6)
+	var/image/wide_pool = sun_tree_pool_image("rock", 0.5, 16, 2, sun_tree_angles, 1.6)
+	sun_shadows_probe_assert(wide_pool.transform.a > narrow_pool.transform.a, "pool_follows_width")
+	// The large jungle type draws ferns or flat rock fields; only ferns cast.
+	var/obj/structure/wild/largejungle/J1 = new(locate(5, 6, 1))
+	J1.icon_state = "rocks1"
+	J1.sun_shadow_update()
+	sun_shadows_probe_assert(!sun_shadows_probe_shadows(J1), "rock_field_no_shadow")
+	J1.icon_state = "bush1"
+	J1.sun_shadow_update()
+	sun_shadows_probe_assert(sun_shadows_probe_shadows(J1) == 1 && J1.sun_shadow_overlay.icon_state == "bush", "fern_shadow")
+	// Flat ground cover never registers.
+	var/obj/structure/wild/tallgrass/G1 = new(locate(7, 6, 1))
+	var/obj/structure/wild/burnedbush/G2 = new(locate(7, 4, 1))
+	sun_shadows_probe_assert(!(G1 in sun_shadow_casters) && !(G2 in sun_shadow_casters) && !sun_shadows_probe_shadows(G1), "ground_cover_no_shadow")
 	sun_shadows_probe_phase("Night")
+	sun_shadows_probe_assert(!sun_shadows_probe_shadows(B1) && !sun_shadows_probe_shadows(R2) && !sun_shadows_probe_shadows(J1), "night_clears_bushes_and_rocks")
+	qdel(R2)
+	sun_shadows_probe_assert(!(R2 in sun_shadow_casters), "rock_destroy_unregisters")
 	sun_shadows_probe_assert(!sun_shadows_probe_shadows(T1) && !T1.sun_shadow_overlay && !sun_tree_angles, "night_clears")
 	// The season turning moves the sun on the next phase.
 	sun_shadows_probe_phase("Midday")

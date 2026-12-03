@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Draw the tree shadow blobs in icons/effects/sun_shadow.dmi (PROTOTYPE).
+"""Draw the sun shadow blobs in icons/effects/sun_shadow.dmi.
 
-Four single-direction 64x64 states. Three are the ground shadow of a tree lying
-straight up the sprite from its trunk base at the bottom centre (x 32, y 0):
+Six single-direction 64x64 states. Five are the ground shadow of a tree, bush
+or rock lying straight up the sprite from its base at the bottom centre
+(x 32, y 0):
 
   canopy  a short trunk and a lumpy round crown (broadleaf trees, palms)
   pine    a short trunk and a stepped cone
   bare    a trunk with a few limbs (dead, winter and destroyed trees, cacti)
+  bush    a leafy mound with no trunk, widest near the ground (bushes, ferns,
+          bamboo)
+  rock    a solid angular lump (boulders, standing stones, stumps)
 
-The fourth is the shade pooled around a trunk's foot under a high sun, when
+The sixth is the shade pooled around a trunk's foot under a high sun, when
 the cast shadow is short and hidden behind the tree:
 
   pool    a soft flat ellipse about the sprite's centre (x 32, y 32)
@@ -56,6 +60,22 @@ LIMBS = (
     (35.0, 42.0, 54.0, 2.2), (27.0, 12.0, 44.0, 1.6), (30.0, 52.0, 47.0, 1.6),
     (40.0, 30.0, 58.5, 1.8),
 )
+# Bush lumps: (x, height above the base, radius). No trunk: the leaves start
+# at the ground, so the mound is widest low down.
+BUSH = (
+    (32.0, 17.0, 18.0), (17.0, 14.0, 12.5), (47.0, 14.5, 12.5), (22.5, 30.0, 12.5),
+    (41.5, 31.0, 12.0), (32.0, 41.0, 12.5), (26.0, 49.0, 7.5), (38.0, 50.0, 7.0),
+    (32.0, 55.0, 5.5), (10.0, 8.5, 7.5), (54.0, 8.5, 7.5), (13.5, 25.0, 6.0),
+    (50.5, 26.0, 6.0),
+)
+# Rock outline: (x, height above the base), one solid lump with a broken top.
+ROCK = (
+    (6.0, 0.5), (4.5, 9.0), (9.0, 24.0), (15.5, 38.0), (22.0, 43.0), (27.0, 54.5),
+    (34.0, 58.0), (40.5, 50.0), (47.5, 46.0), (54.0, 30.0), (59.0, 12.0), (58.0, 0.5),
+)
+# Low casters are drawn small, so their edge is blurred more than a tree's
+# (near the base, at the tip) to stay soft after the game shrinks the sprite.
+BLUR = {'bush': (2.0, 3.6), 'rock': (1.8, 3.4)}
 
 
 def mask(shape):
@@ -78,6 +98,11 @@ def mask(shape):
         for foot, tip, half in PINE:
             d.polygon([pt(BASE_X - half, foot), pt(BASE_X + half, foot), pt(BASE_X + 1.0, tip), pt(BASE_X - 1.0, tip)], fill=255)
             d.ellipse([pt(BASE_X - half, foot + 2.5), pt(BASE_X + half, foot - 2.5)], fill=255)
+    elif shape == 'bush':
+        for x, h, r in BUSH:
+            d.ellipse([pt(x - r, h + r), pt(x + r, max(h - r, -1.0))], fill=255)
+    elif shape == 'rock':
+        d.polygon([pt(x, h) for x, h in ROCK], fill=255)
     else:
         trunk(44.0, 3.0, 1.4)
         for start, ex, eh, w in LIMBS:
@@ -115,8 +140,9 @@ def draw(shape):
     if shape == 'pool':
         return draw_pool()
     m = mask(shape)
-    near = m.filter(ImageFilter.GaussianBlur(1.1 * SS)).resize((SIZE, SIZE), Image.LANCZOS)
-    far = m.filter(ImageFilter.GaussianBlur(2.6 * SS)).resize((SIZE, SIZE), Image.LANCZOS)
+    near_blur, far_blur = BLUR.get(shape, (1.1, 2.6))
+    near = m.filter(ImageFilter.GaussianBlur(near_blur * SS)).resize((SIZE, SIZE), Image.LANCZOS)
+    far = m.filter(ImageFilter.GaussianBlur(far_blur * SS)).resize((SIZE, SIZE), Image.LANCZOS)
     out = Image.new('RGBA', (SIZE, SIZE))
     px = out.load()
     n = near.load()
@@ -131,7 +157,8 @@ def draw(shape):
     return out
 
 
-STATES = ('canopy', 'pine', 'bare', 'pool')
+# New states go at the end so the existing ones keep their place in the sheet.
+STATES = ('canopy', 'pine', 'bare', 'pool', 'bush', 'rock')
 
 
 def sheet_bytes():
