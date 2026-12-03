@@ -88,6 +88,10 @@ def restore_crafting_projection(path, source):
     elif path == FLOOR:
         # Dug pits: invert only the two exact tunnel construction changes.
         for current, previous in (
+            # Power effort adjusts only the existing timed pickaxe actions.
+            ('resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)',
+             'work_delay(H, 320, WORK_MINE, C)'),
+            ('\n\t\t\tduration = resource_power_delay(actor, duration, 6)', ''),
             # Hands cannot bypass the hard quarry wall's tool gate.
             ('if (H.ant && H.a_intent == I_GRAB && !quarry_hardness())',
              'if (H.ant && H.a_intent == I_GRAB)'),

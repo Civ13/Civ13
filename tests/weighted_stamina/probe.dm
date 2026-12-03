@@ -79,6 +79,7 @@ var/effort_runtime = FALSE
 	for (var/activity in activities)
 		effort_check(H.stamina_weight(activity) == "Push", "[activity] stays at Push with all four rows selected")
 	effort_check(H.stats["stamina"][1] == 100 && H.stamina_reserve_left() == 12 && !H.stamina_conserve_ticks, "buttons spend nothing")
+	resource_power_checks(H)
 	var/mob/living/human/effort_target/T = new(locate(10, 9, 1))
 	var/obj/item/effort_probe/tool = new(H)
 	H.a_intent = I_HARM
@@ -223,3 +224,27 @@ var/effort_runtime = FALSE
 	map_storage.clear_bookkeeping()
 	var/mob/living/human/old = map_storage.Load_Entry(legacy, 1, starting_loc = locate(18, 18, 1))
 	effort_check(old && !old.stamina_weights && old.stamina_weight("Work") == "Balanced" && old.stamina_reserve_left() == 12 && !old.stamina_conserve_ticks, "a legacy body with no effort fields loads Balanced and fully rested")
+
+/proc/resource_power_checks(mob/living/human/H)
+	H.set_stamina_weight("Power", "Balanced")
+	H.stats["stamina"][1] = 100
+	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 96, "Balanced chopping keeps its time")
+	H.set_stamina_weight("Power", "Push")
+	H.stats["stamina"][1] = 100
+	effort_check(abs(resource_power_delay(H, 120, 6) - 100) < 0.01 && H.stats["stamina"][1] == 91, "Push mining shortens the actual wait and spends more")
+	H.set_stamina_weight("Power", "Conserve")
+	H.stats["stamina"][1] = 100
+	effort_check(resource_power_delay(H, 120, 6) == 150 && abs(H.stats["stamina"][1] - 96.1) < 0.01, "Conserve mining lengthens the wait and spends less")
+	H.set_stamina_weight("Power", "Push")
+	H.stats["stamina"][1] = 3
+	effort_check(abs(resource_power_delay(H, 60, 4) - 50) < 0.01 && H.stats["stamina"][1] == 0 && H.stamina_reserve_spent == 3, "Push chopping can draw exactly the shortfall")
+	H.stamina_reserve_spent = 12
+	H.stats["stamina"][1] = 5
+	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 1, "unfunded Push drops to the normal timed action")
+	effort_check(resource_power_delay(H, 60, 4) == 75 && H.stats["stamina"][1] == 1, "exhausted players can still work slowly")
+	H.stats["stamina"][1] = 100
+	H.may_do_after = FALSE
+	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 100, "a repeated action rejected by do_after spends nothing")
+	H.may_do_after = TRUE
+	H.stamina_reserve_spent = 0
+	H.stamina_conserve_ticks = 0

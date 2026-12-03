@@ -101,6 +101,20 @@
 		stamina_conserve_ticks = EFFORT_RECOVERY_TICKS
 	return output
 
+// Pay once at action start; exhaustion slows work rather than blocking it.
+/proc/resource_power_delay(mob/user, delay, base_cost)
+	var/mob/living/human/H = user
+	if (!istype(H) || !H.may_do_after || H.incapacitated())
+		return delay
+	var/effort = H.exert_stamina("Power", base_cost)
+	if (effort)
+		return delay / effort
+	if (H.stamina_weight("Power") == "Push" && H.exert_stamina(null, base_cost))
+		to_chat(H, SPAN_NOTICE("You're too winded to push, so you work at your usual pace."))
+		return delay
+	to_chat(H, SPAN_NOTICE("You're winded, so you take the work slowly."))
+	return delay / EFFORT_CONSERVE_OUTPUT
+
 /// Checks whether a runner at zero normal stamina can fund another ordinary step.
 /mob/living/human/proc/can_run_on_reserve()
 	return stamina_weight("Movement") == "Push" && can_exert("Movement", find_trait("Flat Footed") ? 2 : 1)
@@ -146,7 +160,7 @@
 
 /// Builds the existing TGUI panel's rows for this body.
 /mob/living/human/proc/stamina_sections()
-	var/list/activities = list("Work" = "Carry someone at a run. Push also pumps more water per stroke.", "Movement" = "Running pace, including sprints.", "Power" = "Damage from deliberate melee weapon swings.", "Footwork" = "Get up more slowly or quickly. Push can buy a better dodge attempt.")
+	var/list/activities = list("Work" = "Carry someone at a run. Push also pumps more water per stroke.", "Movement" = "Running pace, including sprints.", "Power" = "Chopping and mining speed, and the force of deliberate melee swings. Push takes about 17% less time for 50% more stamina; Conserve takes 25% longer for 35% less.", "Footwork" = "Get up more slowly or quickly. Push can buy a better dodge attempt.")
 	var/list/rows = list()
 	for (var/activity in activities)
 		var/list/buttons = list()
@@ -154,7 +168,7 @@
 			buttons += list(panel_button(weight, "effort_[lowertext(activity)]", weight, FALSE, weight == stamina_weight(activity)))
 		rows += list(panel_item(activity, activities[activity], buttons))
 	var/list/pools = list(panel_row("Stamina", "[round(stats["stamina"][1], 0.1)] / [diet_stamina_cap()]"), panel_row("Shared reserve", "[round(stamina_reserve_left(), 0.1)] / [EFFORT_RESERVE]"))
-	return list(panel_section("Available effort", rows = pools, notes = list("Push can borrow from the reserve. It refills after normal stamina.")), panel_section("Effort by activity", items = rows, notes = list("Conserve spends less for a gentler action. Recovery briefly slows after conserved effort. Balanced uses your usual pace and costs. Push spends more for a stronger or faster action.")))
+	return list(panel_section("Available effort", rows = pools, notes = list("The reserve refills after normal stamina. Push uses it only when ordinary stamina runs short.")), panel_section("Effort by activity", items = rows, notes = list("Conserve: trade speed or force for lower stamina cost. Recovery briefly slows after conserved effort. Balanced: work at a steady pace. Push: spend more stamina to finish sooner or hit harder.")))
 
 /mob/living/human/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE, datum/nanoui/master_ui = null, datum/topic_state/state = default_state)
 	if (ui_key != "stamina")
