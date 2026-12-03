@@ -86,7 +86,7 @@
 		to_chat(pilot, SPAN_WARNING("She cannot set out: [route]."))
 		return
 	var/id = route[1]
-	var/arrival_side = text2dir_side(route[2])
+	var/arrival_side = region_edge_dir(route[2])
 	var/along = route[3]
 	var/datum/craft_body/built/air/B = body()
 	var/heading = B.dir
@@ -101,7 +101,7 @@
 	if (!why)
 		var/datum/craft_body/built/air/now = body()
 		var/list/current = airship_voyage_route()
-		if (!islist(current) || !now || current[1] != id || text2dir_side(current[2]) != arrival_side || current[3] != along || now.dir != heading)
+		if (!islist(current) || !now || current[1] != id || region_edge_dir(current[2]) != arrival_side || current[3] != along || now.dir != heading)
 			why = "The course changed. Give the helm order again."
 	if (why)
 		to_chat(pilot, SPAN_WARNING(why))
@@ -188,6 +188,9 @@
 	var/flight_id
 
 /obj/structure/region_gate/airship_voyage/accepts_arrivals()
+	return FALSE
+
+/obj/structure/region_gate/airship_voyage/craft_cargo()
 	return FALSE
 
 /obj/structure/region_gate/airship_voyage/attack_hand(mob/living/human/H)
