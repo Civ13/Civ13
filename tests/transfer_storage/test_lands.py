@@ -283,7 +283,7 @@ class LandStageSourceTests(unittest.TestCase):
         loop = self.group[self.group.index('/datum/shard_group/proc/start_polling()'):]
         loop = loop[:loop.index('/datum/shard_group/proc/start_saving()')]
         self.assertIn('land_stages_refresh_due()', loop)
-        panel = self.group[self.group.index('/datum/shard_group/proc/panel_html()'):]
+        panel = self.group[self.group.index('/datum/shard_group/proc/panel_html('):]
         panel = panel[:panel.index('/datum/shard_group/proc/panel_admin_html()')]
         self.assertEqual(2, panel.count('land_stage_column('))
         self.assertIn('<th>Settled</th>', panel)

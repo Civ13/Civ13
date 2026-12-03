@@ -305,6 +305,10 @@
 		if(practice)
 			tutorial_region_send(src, practice)
 		return
+	if("region_wake" in href_list)
+		if(usr && usr == mob)
+			wake_region_from_panel(href_list["region_wake"], href_list["region_directory"], href_list["region_wake_token"])
+		return
 	// The Regions panel's Refresh: ask the regions again and redraw it in place.
 	if(href_list["region_refresh"])
 		if(usr != mob || !shard_group.enabled)
