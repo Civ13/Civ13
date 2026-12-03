@@ -1644,6 +1644,8 @@
 "/datum/extraction_session:upgrade": ["list/salvage_ids", "Upgrades the home level using the given salvage. Returns TRUE on success."],
 "/datum/extraction_session:valid_entries": ["list/entries, max_roots", "Returns TRUE when entries is a valid set of saved items within max_roots."],
 "/datum/faction:base_type": ["", "Returns the base type path of this faction as text."],
+"/datum/faction_offices_menu:current": ["", "Returns whether the same player still represents the same house and faction here."],
+"/datum/faction_offices_menu:election_current": ["", "Returns whether the election and the seat shown to this player are still current."],
 "/datum/faction_treasury_menu:current": ["", "Checks that a pending treasury action still belongs to its original box and player."],
 "/datum/factory_rate:add": ["amount", "Adds amount to the current rate window."],
 "/datum/factory_rate:advance": ["", "Rolls the rate window forward once the bucket time has elapsed."],
