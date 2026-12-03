@@ -48,6 +48,7 @@ var/global/list/region_travel_look_vars = list("r_hair", "g_hair", "b_hair", "h_
 
 // Medical stacks travel by kind and amount, like materials. Exact types only.
 var/global/list/region_travel_stack_goods = list(
+	"willow_bark" = /obj/item/stack/willow_bark,
 	"bruise_pack" = /obj/item/stack/medical/bruise_pack,
 	"gauze" = /obj/item/stack/medical/bruise_pack/gauze,
 	"advanced_bruise_pack" = /obj/item/stack/medical/advanced/bruise_pack,
