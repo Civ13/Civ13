@@ -208,10 +208,10 @@ class HatchetWearTest(unittest.TestCase):
 
     def test_interrupted_or_stale_chop_cannot_spend_wear(self):
         wild = (ROOT / 'code/game/objects/structures/wild.dm').read_text()
-        body = adapter.extract(wild, '/obj/structure/wild/attackby')
+        body = adapter.extract(wild, '/obj/structure/wild/proc/chop_with_tool')
         self.assertIn('resource_power_delay(user, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT), 4)', body)
-        self.assertIn('completed = do_after(user, duration, src)', body)
-        for guard in ('!QDELETED(src)', '!QDELETED(HT)', 'health > 0', 'Adjacent(user)', 'HT.loc == user'):
+        self.assertIn('completed = do_after(user, duration, src, check_for_repeats = !delegated_felling)', body)
+        for guard in ('QDELETED(src)', 'QDELETED(HT)', 'health <= 0', '!Adjacent(user)', 'HT.loc != user', '!delegated_felling.Invoke()'):
             self.assertIn(guard, body[:body.index('HT.apply_wear')])
 
 

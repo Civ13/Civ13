@@ -3,7 +3,7 @@
 /datum/transfer_bridge/observe_custody/var/unlink_on_reclaim = FALSE
 
 /datum/transfer_bridge/observe_custody/request(path, list/body, list/http_meta)
-	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status")))
+	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status", "/save", "/load")))
 		observe_check(FALSE, "inactive custody used an unexpected transfer route")
 		return null
 	var/id = body["id"]
@@ -49,6 +49,18 @@
 	transfer_bridge.token = "fixture-only"
 	transfer_bridge.ledger_base = 0
 	agent_control.inactive_slot_agent = observe_identity().name
+	if (fexists("remote-faction-order"))
+		observe_remote_faction_order()
+		return
+	if (fexists("remote-workshop"))
+		observe_remote_workshop(region)
+		return
+	if (fexists("workshop-restart"))
+		observe_workshop_restart()
+		return
+	if (fexists("workshop-resume-source"))
+		observe_workshop_resume_source()
+		return
 	if (fexists("remote-study"))
 		observe_remote_study(region)
 		return
@@ -74,6 +86,9 @@
 	observe_custody_stage("missing")
 	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "custody"), "a stale enrolled peer makes a home proof unavailable")
 	observe_custody_stage("stale")
+	var/datum/agent_character/inactive_slot/prior = agent_control.inactive_slot_jobs?["workerone"]
+	var/faction_refusal = agent_control.start_inactive_slot_job("workerone", 1, 2, "complete_work_orders")
+	observe_check(findtext(faction_refusal, "through the shard's Characters panel") && agent_control.inactive_slot_jobs?["workerone"] == prior, "funded board work requires typed Characters dispatch on a shard")
 	var/started_one = !agent_control.start_inactive_slot_job("workerone", 1, 2)
 	var/started_two = !agent_control.start_inactive_slot_job("workertwo", 1, 2)
 	observe_check(started_one && started_two, "the authoritative home admits both eligible inactive slots")

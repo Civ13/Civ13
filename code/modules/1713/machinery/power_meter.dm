@@ -80,7 +80,7 @@ var/global/list/power_meters = list()
 	if (!anchored || !isturf(loc))
 		return FALSE
 	if (!powersource)
-		var/obj/structure/cable/C = locate(/obj/structure/cable) in loc
+		var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 		if (!C)
 			return FALSE
 		powersource = C

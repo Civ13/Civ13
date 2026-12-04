@@ -263,7 +263,7 @@
 /// Timed actions retain the handover present at admission, without adopting a replacement grant.
 /proc/agent_handover_in_progress(mob/user)
 	var/datum/agent_character/C = agent_character_for(user)
-	return C?.handover_dispatches ? C : null
+	return C?.handover_dispatches ? C : faction_work_handover(user)
 
 /// Marks game calls made by a player handover while leaving idle consent independent of manual work.
 /datum/agent_character/proc/dispatch_handover(datum/callback/action)

@@ -121,11 +121,11 @@ def main():
                     raise RuntimeError('Rack runtime exclusion control marker changed')
                 production = production.replace(exclusion, '\treturn ..() // omission control restores runtime export/import')
             if args.rack_control == 'storage':
-                reinit = '\t\tensure_runtime_storage()\n\t\trefill()'
+                reinit = '\t\tensure_runtime_storage()\n\t\trefill(collect_loose_food)'
                 after_load = '\tcurrent_process_id = "" //Invalidate callbacks from before restoration.\n\tensure_runtime_storage()'
                 if production.count(reinit) != 1 or production.count(after_load) != 1:
                     raise RuntimeError('Rack storage rebuild control markers changed')
-                production = production.replace(reinit, '\t\trefill()')
+                production = production.replace(reinit, '\t\trefill(collect_loose_food)')
                 production = production.replace(after_load, '\tcurrent_process_id = "" // omission control leaves detached constructor storage')
             production_control = 'nutrition' if args.rack_control == 'conversion' else args.preservation_control
             if production_control:

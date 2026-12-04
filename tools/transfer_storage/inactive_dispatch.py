@@ -7,11 +7,17 @@ from tools.transfer_storage.region import TransferError
 
 COMMAND_SECONDS = 15
 POLL_SECONDS = 5
-JOBS = ('gather_flint', 'study_toolmaking')
-COMMANDS = JOBS + ('reclaim', 'status')
+WORKSHOP_STARTS = ('wood_orders', 'resume_workshop')
+JOBS = ('gather_flint', 'study_toolmaking', 'complete_work_orders', *WORKSHOP_STARTS)
+QUANTITIES = {'wood_orders': 40, 'queue_planks': 40, 'queue_work': 40}
+WORK_BATCHES = {'planks': 1, 'stone_bricks': 2}
+ORDER_COMMANDS = ('queue_planks', 'queue_work')
+COMMANDS = JOBS + ORDER_COMMANDS + ('reclaim', 'status')
 RESULTS = ('ASSIGNED', 'RECLAIMED', 'WAITING_WORKER', 'WORKING', 'NO_JOB',
-           'INELIGIBLE', 'ACTIVE_SLOT', 'UNLINKED', 'VERIFIER_UNAVAILABLE', 'DISABLED', 'BUSY', 'UNAVAILABLE')
+           'INELIGIBLE', 'ACTIVE_SLOT', 'UNLINKED', 'VERIFIER_UNAVAILABLE', 'DISABLED', 'BUSY', 'UNAVAILABLE',
+           'WORKSHOP', 'PLANKS_QUEUED', 'ORDER_QUEUED', 'ORDER_REFUSED')
 ROUTE_RESULTS = RESULTS + ('OFFLINE', 'NO_HOME', 'PENDING', 'TRAVELLING')
+DETAILED_RESULTS = ('WORKSHOP', 'ORDER_REFUSED')
 
 
 def account_for(owner):
@@ -20,10 +26,39 @@ def account_for(owner):
 
 def valid_command(command):
     owner, active = command.get('owner'), command.get('active')
+    action = command.get('action')
+    quantity = command.get('quantity')
+    recipe = command.get('recipe')
+    batch = WORK_BATCHES.get(recipe) if isinstance(recipe, str) else None
     return (all(isinstance(key, str) and OWNER_KEY.fullmatch(key) for key in (owner, active))
             and owner != active and account_for(owner) == account_for(active)
-            and command.get('action') in COMMANDS
+            and action in COMMANDS
+            and (type(quantity) is int and 1 <= quantity <= QUANTITIES[action]
+                 if action in QUANTITIES else 'quantity' not in command)
+            and (batch is not None and quantity % batch == 0 if action == 'queue_work' else 'recipe' not in command)
             and valid_id(command.get('id')) and valid_id(command.get('selection')))
+
+
+def command_fields(command):
+    keys = ('id', 'owner', 'active', 'action', 'selection')
+    if command['action'] in QUANTITIES:
+        keys += ('quantity',)
+    if command['action'] == 'queue_work':
+        keys += ('recipe',)
+    return {key: command[key] for key in keys}
+
+
+def command_result(body, states):
+    state, detail = body.get('state'), body.get('detail')
+    if state not in states:
+        return None
+    if state in DETAILED_RESULTS:
+        return {'state': state, 'detail': detail} if isinstance(detail, str) and 0 < len(detail) <= 512 else None
+    return {'state': state} if 'detail' not in body else None
+
+
+def result_for(entry):
+    return entry.get('result', {'state': 'WAITING'})
 
 
 def valid_id(value):
@@ -51,31 +86,33 @@ class DispatchMailbox:
         if not valid_command(body):
             raise TransferError('invalid inactive command')
         account = account_for(body['owner'])
-        command = {key: body[key] for key in ('id', 'owner', 'active', 'action', 'selection')}
+        command = command_fields(body)
         entry = self.outbox.get(account)
         if entry is None or ('result' in entry and entry['id'] != command['id']) or self.reclaim_supersedes(entry, command):
             if len(self.outbox) >= MAX_PENDING and entry is None:
                 return {'state': 'BUSY'}
             self.outbox[account] = dict(command, expires=self.clock() + COMMAND_SECONDS)
+            if entry and command['action'] == 'reclaim' and entry['action'] in WORKSHOP_STARTS and 'home' in entry:
+                # The routed start may already be acquiring its grant at home.
+                self.outbox[account].update(cancel_home=entry['home'], cancel_grant=entry['grant'])
             return {'state': 'QUEUED'}
-        if any(entry[key] != value for key, value in command.items()):
+        if command_fields(entry) != command:
             return {'state': 'BUSY'}
-        return {'state': entry.get('result', 'WAITING')}
+        return result_for(entry)
 
     @staticmethod
     def reclaim_supersedes(entry, command):
-        """The owner's reclaim replaces that slot's unresolved job start instead of waiting
-        behind it. An undelivered start never runs; one already at the home is reclaimed."""
+        """The owner's reclaim takes priority over another command for that exact slot."""
         return (command['action'] == 'reclaim' and 'result' not in entry and entry['id'] != command['id']
-                and entry['action'] in JOBS and entry['owner'] == command['owner'])
+                and entry['action'] != 'reclaim' and entry['owner'] == command['owner'])
 
     def status(self, body):
         self.prune()
         if not valid_command(body):
             raise TransferError('invalid inactive lookup')
         entry = self.outbox.get(account_for(body['owner']))
-        if entry and all(entry[key] == body[key] for key in ('id', 'owner', 'active', 'action', 'selection')):
-            return {'state': entry.get('result', 'WAITING')}
+        if entry and command_fields(entry) == command_fields(body):
+            return result_for(entry)
         return {'state': 'UNAVAILABLE'}
 
     def pending(self):
@@ -91,10 +128,11 @@ class DispatchMailbox:
         if not valid_command(body):
             return {'accepted': False}
         entry = self.outbox.get(account_for(body['owner']))
-        if entry is None or any(entry[k] != body[k] for k in ('id', 'owner', 'active', 'action', 'selection')):
+        if entry is None or command_fields(entry) != command_fields(body):
             return {'accepted': False}
-        if body.get('state') in ROUTE_RESULTS:
-            entry.setdefault('result', body['state'])
+        result = command_result(body, ROUTE_RESULTS)
+        if result is not None:
+            entry.setdefault('result', result)
         elif isinstance(body.get('home'), str) and valid_id(body.get('grant')):
             if 'home' in entry and (entry['home'], entry['grant']) != (body['home'], body['grant']):
                 return {'accepted': False}
@@ -112,14 +150,15 @@ class DispatchMailbox:
             return {'state': 'UNAVAILABLE'}
         entry = self.inbox.get(body['id'])
         if entry:
-            if any(entry[key] != body[key] for key in ('id', 'owner', 'active', 'action', 'selection', 'grant', 'expires')):
+            if (command_fields(entry) != command_fields(body)
+                    or any(entry[key] != body[key] for key in ('grant', 'expires'))):
                 return {'state': 'UNAVAILABLE'}
-            return {'state': entry.get('result', 'WAITING')}
+            return result_for(entry)
         if now - self.last_poll > POLL_SECONDS:
             return {'state': 'OFFLINE'}
         if len(self.inbox) >= MAX_PENDING:
             return {'state': 'BUSY'}
-        self.inbox[body['id']] = {key: body[key] for key in ('id', 'owner', 'active', 'action', 'selection', 'grant', 'expires')}
+        self.inbox[body['id']] = dict(command_fields(body), grant=body['grant'], expires=body['expires'])
         return {'state': 'WAITING'}
 
     def take(self):
@@ -136,8 +175,7 @@ class DispatchMailbox:
         self.prune()
         command = body.get('id')
         entry = self.inbox.get(command) if valid_id(command) else None
-        if (not entry or not entry.get('taken') or entry['grant'] != body.get('grant')
-                or body.get('state') not in RESULTS):
+        result = command_result(body, RESULTS)
+        if not entry or not entry.get('taken') or entry['grant'] != body.get('grant') or result is None:
             return {'accepted': False}
-        entry.setdefault('result', body['state'])
-        return {'accepted': entry['result'] == body['state']}
+        return {'accepted': entry.setdefault('result', result) == result}

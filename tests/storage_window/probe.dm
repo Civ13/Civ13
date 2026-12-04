@@ -57,6 +57,7 @@ var/storwin_runtime_error = FALSE
 		storwin_rack_checks()
 		storwin_strip_checks()
 		storwin_merge_checks()
+		storwin_stack_pile_checks()
 	catch(var/exception/e)
 		storwin_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = storwin_failures, "runtime_error" = storwin_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -546,6 +547,27 @@ var/storwin_runtime_error = FALSE
 	storwin_check(!theirs.stack_merge_room(mine, H), "bones never join a stack you haven't seen")
 	storage_mark_seen(hidden, H)
 	storwin_check(theirs.stack_merge_room(mine, H) == 9, "once seen, they can")
+	usr = null
+
+/proc/storwin_stack_pile_checks()
+	makeDatumRefLists()
+	var/turf/here = locate(10, 4, 1)
+	var/mob/living/human/storwin_probe/user = new(here)
+	var/obj/item/weapon/storage/backpack/bag = new(here)
+	bag.storage_slots = 1
+	bag.max_storage_space = 100
+	var/obj/item/stack/material/iron/inside = new(here, 37, FALSE)
+	var/obj/item/stack/material/iron/held = new(here, 19, FALSE)
+	inside.update_icon()
+	held.update_icon()
+	usr = user
+	storwin_check(bag.handle_item_insertion(inside, TRUE) && inside.loc == bag, "the iron stack occupies the bag's only slot")
+	storwin_check(user.put_in_r_hand(held), "the player holds the incoming pile")
+	storwin_check(inside.icon_state == "sheet-iron_3" && held.icon_state == "sheet-iron_2", "the two piles initially show their starting sizes")
+	bag.attackby(held, user)
+	storwin_check(inside.amount == 50 && held.amount == 6 && user.r_hand == held, "clicking the bag fills its pile and keeps the six remaining ingots in hand")
+	storwin_check(inside.icon_state == "sheet-iron_4", "the filled pile immediately draws the largest pile sprite")
+	storwin_check(held.icon_state == "sheet-iron", "the held remainder immediately draws the smaller pile sprite")
 	usr = null
 
 // One click opens the strip, the next click closes it, a double-click opens the window.

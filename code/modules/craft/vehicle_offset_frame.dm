@@ -199,6 +199,8 @@
 	offset_quiet_stop = FALSE
 	O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)
 	O.speed_y = (d & NORTH) ? speed : ((d & SOUTH) ? -speed : 0)
+	if (speed > 0)
+		shore_inlet?.unplug_shore()
 	O.pulse()
 	if (O.blocked_dir)
 		O.blocked_dir = 0
