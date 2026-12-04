@@ -10305,7 +10305,7 @@
 "/obj/structure/oven/fireplace:immigration_offer": ["mob/living/human/user", "Offers user the chance to open immigration at this fire, if the fire and map allow it."],
 "/obj/structure/oven/fireplace:immigration_open": ["", "Returns TRUE while the immigration offer is still open, closing it when expired or the fire no longer qualifies."],
 "/obj/structure/oven/fireplace:immigration_standing": ["", "Returns TRUE when this fire is lit, outdoors under open sky and on the new player start level."],
-"/obj/structure/oven/fireplace:keep_fire_on": ["epoch", "Keeps the fireplace burning while it is lit, unless a newer lighting epoch exists or it floods."],
+"/obj/structure/oven/fireplace:keep_fire_on": ["epoch, resume_paid_cycle = FALSE", "Keeps the fireplace burning while it is lit, unless a newer lighting epoch exists or it floods."],
 "/obj/structure/oven/fireplace:keep_sound_on": ["epoch", "Keeps the fireplace sound looping while it is lit, unless a newer lighting epoch exists."],
 "/obj/structure/oven/fireplace:send_smoke_signal": ["obj/item/stack/S, mob/living/human/user", "Sends a smoke signal by burning stack S in the fireplace for user. Returns TRUE when handled."],
 "/obj/structure/oven/fireplace:show_signal_plume": ["", "Shows the smoke plume of a signal fire above the fireplace."],

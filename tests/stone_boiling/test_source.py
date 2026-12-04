@@ -79,7 +79,7 @@ def campfire_timer_contract(oven):
     assert loop.index('var/epoch = fire_epoch') < loop.index('spawn (cooking_time)') < loop.index('if (!on || epoch != fire_epoch)') < loop.index('process()')
     assert 'key == "fire_epoch" || ..()' in oven
     for proc, recur in (('keep_fire_on', 'spawn(600)'), ('keep_sound_on', 'spawn(50)')):
-        body = oven.split('/obj/structure/oven/fireplace/proc/' + proc + '(epoch)', 1)[1].split('\n/obj/', 1)[0]
+        body = oven.split('/obj/structure/oven/fireplace/proc/' + proc + '(', 1)[1].split('\n/obj/', 1)[0]
         assert 'epoch != fire_epoch' in body, proc
         assert body.index('epoch != fire_epoch') < body.index(recur), proc
         assert proc + '(epoch)' in body.split(recur, 1)[1], proc
