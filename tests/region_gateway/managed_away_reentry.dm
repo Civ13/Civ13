@@ -150,7 +150,62 @@
 	var/list/observed = gateway_probe_session_request("character_observe", "managed", list("character" = bedless_grant))
 	var/list/action = gateway_probe_session_request("character_act", "managed", list("character" = bedless_grant, "do" = "face", "dir" = "east"))
 	gateway_probe_check("managed_away/bedless_grant_cannot_act_or_provide_memory", observed?["error"] == "forbidden" && !observed?["result"] && action?["error"] == "forbidden")
+	gateway_probe_check("managed_away/real_save_keeps_exact_source_corpse", record && map_storage.Save_World() && fexists("map_saves/save_complete.txt"))
+	text2file(json_encode(record), "bedless-source.json")
 	if (gateway_away_wait_for("check-missing-remains"))
 		qdel(replacement)
 		if (!length(map_storage.local_character_bodies(owner)))
 			text2file("ready", "away-remains-lost")
+
+// Each phase runs in a new DreamDaemon with the same completed generation
+// or the next one. The transfer agent and coordinator remain authoritative.
+/proc/gateway_probe_bedless_return_phase(phase)
+	gateway_probe_first_join_engine()
+	movementMachine = new
+	var/datum/transfer_bridge/gateway_probe/managed_travel/bridge = new
+	transfer_bridge = bridge
+	var/datum/shard_group/gateway_managed_travel/directory = new
+	shard_group = directory
+	gateway_probe_first_join_land(bridge)
+	var/is_source = phase == "source" || phase == "source-retired"
+	shard_group.configure(directory.fixture_group(is_source ? "southamerica" : "northamerica"))
+	var/list/record = json_decode(file2text("bedless-source.json"))
+	var/owner = record["owner"]
+	var/restored = gateway_probe_first_join_reload(bridge)
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
+	if (is_source)
+		var/same_corpse = restored && H?.stat == DEAD && H.agent_memory_incarnation == record["life"] && H.managed_source_death?["death"] == record["death"]
+		gateway_probe_check("bedless/[phase]_restores_exact_source", same_corpse)
+		if (phase == "source-retired")
+			gateway_probe_check("bedless/accepted_return_refuses_old_life_revival", same_corpse && H.revive() == FALSE && H.stat == DEAD && !agent_character_for(H))
+		return
+
+	var/list/setup = list("setup" = list("name" = "Ada Returned Home"), "reenter" = record["death"])
+	var/list/expected = fexists("successor.json") ? json_decode(file2text("successor.json")) : null
+	if (phase == "replay")
+		var/list/active = gateway_managed_fixture_call("character_session", list("resume" = TRUE))
+		gateway_probe_check("bedless/complete_save_reconciles_and_resumes_the_same_successor", restored && H && H.stat != DEAD && H.agent_memory_incarnation == expected?["life"] && active?["state"] == "active" && !H.managed_destination_receipt)
+		var/list/repeat = gateway_managed_fixture_call("character_join", setup)
+		gateway_probe_check("bedless/consumed_receipt_cannot_create_a_duplicate", repeat?["state"] == "waiting" && map_storage.local_character_bodies(owner).len == 1 && region_home_living_body(owner) == H)
+		return
+
+	gateway_probe_check("bedless/[phase]_interrupted_save_starts_with_empty_exact_slot", restored && !bodies.len)
+	var/list/joined
+	for (var/attempt in 1 to 140)
+		joined = gateway_managed_fixture_call("character_join", setup)
+		if (joined?["state"] == "created")
+			break
+		sleep(2)
+	H = region_home_living_body(owner)
+	gateway_probe_check("bedless/[phase]_ordinary_join_creates_exactly_one_nomad", joined?["state"] == "created" && H?.original_job_title == "Nomad" && H.real_name == "Ada Returned Home" && H.agent_memory_incarnation != record["life"] && agent_memory_incarnation_valid(H.managed_destination_receipt) && map_storage.local_character_bodies(owner).len == 1)
+	if (!H)
+		return
+	var/list/repeat = gateway_managed_fixture_call("character_join", setup)
+	var/list/waiting = gateway_managed_fixture_call("character_session", list("resume" = TRUE))
+	gateway_probe_check("bedless/[phase]_holds_the_successor_and_refuses_a_second_join", waiting?["reason"] == "managed_return_save_pending" && !agent_character_for(H) && repeat?["state"] == "waiting" && map_storage.local_character_bodies(owner).len == 1)
+	if (phase == "before-save")
+		text2file(json_encode(list("life" = H.agent_memory_incarnation, "claim" = H.managed_destination_receipt)), "successor.json")
+	else
+		gateway_probe_check("bedless/ordinary_join_after_a_pre_save_crash_reuses_the_claimed_life", expected && H.agent_memory_incarnation == expected["life"] && H.managed_destination_receipt == expected["claim"])
+		gateway_probe_check("bedless/destination_save_writes_the_body_receipt", map_storage.Save_World() && fexists("map_saves/save_complete.txt"))

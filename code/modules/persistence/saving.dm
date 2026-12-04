@@ -557,6 +557,7 @@
 		// recovery still count every value through encode_saved_value.
 		var/datum/persistence_world_operation/field_operation = persistence_active_operation
 		var/plain_scalars = !moving_save_chunk && !(field_operation && field_operation.debug_recovery)
+		var/list/join_fields = ishuman(A) && ("managed_destination_receipt" in A.vars) && A.vars["managed_destination_receipt"] ? list() : null
 		for(var/v in changing_vars)
 			save_work_check()
 			require_export_frame(frame)
@@ -593,6 +594,8 @@
 				record_save_capture_path(savefile, v)
 				if(saving_stream_native_paths) value = note_stream_native_value(savefile, v, value)
 				savefile[v] << value
+				if(join_fields && (v == "managed_destination_receipt" || v == "persistence_owner_ckey" || v == "agent_memory_incarnation"))
+					join_fields[v] = raw
 		// Saved-variable recursion can declare a sibling after direct traversal.
 		drain_save_transfers(frame)
 		if(frame.accepts_children)
@@ -603,6 +606,13 @@
 			savefile.cd = entry_dir
 			record_save_capture_path(savefile, "content")
 			savefile["content"] << content_value
+		if(field_operation && join_fields?.len == 3)
+			var/claim = join_fields["managed_destination_receipt"]
+			var/owner = join_fields["persistence_owner_ckey"]
+			var/life = join_fields["agent_memory_incarnation"]
+			if(istext(claim) && length(claim) == 32 && istext(owner) && istext(life))
+				LAZYINITLIST(field_operation.managed_join_effects)
+				field_operation.managed_join_effects |= "managed-join:[claim]:[md5("[owner]|[life]|[claim]")]"
 		savefile.cd = ".."
 	catch(var/exception/e)
 		release_export_frame(frame)

@@ -15,6 +15,7 @@
 var/global/datum/transfer_bridge/transfer_bridge = new
 
 /datum/transfer_bridge
+	var/list/managed_join_attempts
 	var/port = 0
 	var/token = null
 	// Ledger sequence the agent last acknowledged; null until the loaded
@@ -233,7 +234,12 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(isnull(ledger_base))
 		// Unreconciled: this save repeats the loaded save's transfer state.
 		return loaded_capture ? loaded_capture.Copy() : null
-	return list("generation" = generation, "effects" = applied.Copy(), "ledger_seq" = ledger_base)
+	var/list/effects = applied.Copy()
+	if(persistence_active_operation?.managed_join_effects)
+		effects |= persistence_active_operation.managed_join_effects
+	if(effects.len > TRANSFER_CAPTURE_MAX)
+		throw EXCEPTION("Transfer receipt capture exceeded its save limit")
+	return list("generation" = generation, "effects" = effects, "ledger_seq" = ledger_base)
 
 /datum/transfer_bridge/proc/saved(list/capture)
 	set waitfor = FALSE
@@ -257,6 +263,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
 	deferred_agent_departures = null
+	managed_join_attempts = null
 	loaded_source_death_candidates = null
 	if(!enabled())
 		var/list/kept = islist(round_state) ? round_state["transfer"] : null

@@ -144,7 +144,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('chart_done'), body.get('colony_grants'),
                                                  body.get('nations'), body.get('nation_results'), body.get('start_region'),
                                                  body.get('travelling'), body.get('chart_pass_results'),
-                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep')),
+                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep'),
+                                                 body.get('managed_returns')),
         # Land stages (docs/land-stages.md): DM reads /lands, admins queue /land/set.
         '/lands': lambda body: store.lands(),
         '/land/sample': lambda body: store.land_sample(body.get('players'), body.get('living'), body.get('colonies')),

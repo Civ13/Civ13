@@ -149,9 +149,10 @@ character lives, with a join link.
   start land. Before reviving that managed life, the world records a durable
   decision through the host's `managed_revival` operation on `/account`. The source
   store can reserve an exact committed observation in the same transaction
-  lane and resume the same reservation receipt after a restart. Fixtures
-  exercise reservations. Bedless Join still requires a coordinator decision
-  and a destination save receipt.
+  lane and resume the same reservation receipt after a restart. The
+  coordinator binds that receipt to the exact managed release, destination
+  store, and home revision. The destination consumes it only on a committed
+  save or load that contains the exact owner's successor body receipt.
 - The coordinator also keeps each land's settlement stage (`land` table) and
   sends the full list with every `/homes` pass; admins queue changes through
   their agent's `/land/set`. See [land stages](../../docs/land-stages.md).

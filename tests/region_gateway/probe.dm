@@ -819,6 +819,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/away_region = world.params["managed_away_reentry"]
 	if (world.params["managed_away_cold"])
 		gateway_probe_away_cold()
+	else if (world.params["managed_bedless_cold"])
+		gateway_probe_bedless_return_phase(world.params["managed_bedless_cold"])
 	else if (sea_region)
 		gateway_probe_managed_sea(sea_region)
 	else if (away_region)

@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 from tools.transfer_storage.agent import make_server  # noqa: E402
+from tools.transfer_storage.managed_returns import managed_join_effect  # noqa: E402
 from tools.transfer_storage.coordinator import Coordinator, call, start_read_lane  # noqa: E402
 from tools.transfer_storage.region import OUT, RegionStore, TransferError  # noqa: E402
 
@@ -147,20 +148,25 @@ class HomeTests(unittest.TestCase):
         self.assertEqual('beta', self.coordinator.home(owner))
         self.assertEqual('beta', self.stores['alpha'].lobby_account_status(owner)['home'])
 
-    def managed_death_load(self):
+    def managed_death_load(self, typed_release=False):
         owner = '@2managed@ada'
+        record = {'v': 1, 'owner': owner, 'life': 'a' * 32, 'death': 'd' * 32,
+                  'group': 'g', 'region': 'beta', 'deadline': [9501, 80]}
         self.coordinator.start_region = 'alpha'
         self.ask('alpha', owner)
         self.coordinator.homes_once()
         self.ask('alpha', owner, 'depart', 'beta')
         self.coordinator.homes_once()
-        self.ask('beta', owner, 'release')
+        if typed_release:
+            result = call(self.urls['beta'], TOKENS['beta'], '/account',
+                          {'ckey': owner, 'op': 'release', 'record': record})
+            self.assertTrue(result['ok'], result)
+        else:
+            self.ask('beta', owner, 'release')
         self.coordinator.homes_once()
         self.assertEqual('alpha', self.coordinator.home(owner))
         self.assertIsNone(self.managed_death_feed())
         status = self.stores['beta'].lobby_account_status(owner)
-        record = {'v': 1, 'owner': owner, 'life': 'a' * 32, 'death': 'd' * 32,
-                  'group': 'g', 'region': 'beta', 'deadline': [9501, 80]}
         witness = {'epoch': status['epoch'], 'rev': status['rev'], 'records': [record]}
         return {'generation': 'round-v2:' + '1' * 32, 'ledger_seq': 0, 'effects': [], 'managed_source_deaths': witness}
 
@@ -170,6 +176,107 @@ class HomeTests(unittest.TestCase):
 
     def managed_revival(self, source, record, owner=None):
         return call(*source, '/account', {'op': 'managed_revival', 'ckey': owner or record['owner'], 'record': record})
+
+    def test_managed_return_recovers_the_same_reservation_and_consumes_only_a_committed_save(self):
+        load = self.managed_death_load(typed_release=True)
+        record, = load['managed_source_deaths']['records']
+        owner = record['owner']
+        source, dest = (self.urls['beta'], TOKENS['beta']), (self.urls['alpha'], TOKENS['alpha'])
+        old = {'generation': 'round-v2:' + '8' * 32, 'ledger_seq': 0, 'effects': []}
+        self.assertTrue(call(*dest, '/load', old)['ok'])
+        self.assertTrue(call(*source, '/load', load)['ok'])
+        self.coordinator.homes_once()
+        offer = self.stores['alpha'].lobby_account_status(owner)['managed_return']
+        self.assertIsNone(offer['claim_id'])
+        join = {'ckey': owner, 'op': 'managed_return', 'record': record['death']}
+        self.assertEqual({}, call(*dest, '/account', dict(join, ckey='@3managed@ada'))['result'])
+        self.assertEqual({}, call(*dest, '/account', dict(join, record='c' * 32))['result'])
+        self.assertEqual('PENDING', call(*dest, '/account', join)['result']['verdict'])
+        self.coordinator.homes_once()  # durable intent and acknowledgement to the destination
+        reserved = []
+
+        def lose_reservation_reply(url, token, path, body=None, **kwargs):
+            result = call(url, token, path, body, **kwargs)
+            if path == '/account' and body.get('op') == 'managed_reserve':
+                reserved.append(result['result'])
+                raise TimeoutError('fixture drops the source reply after reservation')
+            return result
+
+        with patch('tools.transfer_storage.coordinator.call', side_effect=lose_reservation_reply):
+            self.coordinator.homes_once()
+        receipt, = reserved
+        self.assertEqual({'allowed': False}, self.managed_revival(source, record)['result'])
+        self.coordinator.close()
+        self.coordinator = self.new_coordinator()
+        self.coordinator.start_region = 'alpha'
+        self.coordinator.homes_once()
+        grant = self.stores['alpha'].lobby_account_status(owner)['managed_return']
+        self.assertEqual(receipt['claim_id'], grant['claim_id'])
+        self.assertEqual(receipt['new_life'], grant['new_life'])
+        begin = {'ckey': owner, 'op': 'managed_begin', 'record': grant['claim_id']}
+        expected = {'claim_id': grant['claim_id'], 'new_life': grant['new_life']}
+        self.assertEqual({}, call(*dest, '/account', dict(begin, ckey='@3managed@ada'))['result'])
+        self.assertEqual(expected, call(*dest, '/account', begin)['result'])
+        self.assertNotIn('managed_return_saved', self.stores['alpha'].lobby_account_status(owner))
+
+        # Crash before the save: the old generation can retry the same life.
+        self.stop('alpha')
+        self.start('alpha')
+        self.coordinator.enroll('alpha', self.urls['alpha'], TOKENS['alpha'])
+        dest = self.urls['alpha'], TOKENS['alpha']
+        self.assertTrue(call(*dest, '/load', old)['ok'])
+        self.coordinator.homes_once()
+        self.assertEqual(expected, call(*dest, '/account', begin)['result'])
+
+        wrong_owner = {'generation': 'round-v2:' + '7' * 32, 'ledger_seq': 1,
+                       'effects': [managed_join_effect('@3managed@ada', grant['new_life'], grant['claim_id'])]}
+        self.assertTrue(call(*dest, '/load', wrong_owner)['ok'])
+        self.assertNotIn('managed_return_saved', self.stores['alpha'].lobby_account_status(owner))
+        self.assertEqual({}, call(*dest, '/account', begin)['result'])
+
+        # The disk save is complete before the agent sees the save receipt.
+        completed = {'generation': 'round-v2:' + '9' * 32, 'ledger_seq': 2,
+                     'effects': [managed_join_effect(owner, grant['new_life'], grant['claim_id'])]}
+        self.stop('alpha')
+        self.start('alpha')
+        self.coordinator.enroll('alpha', self.urls['alpha'], TOKENS['alpha'])
+        dest = self.urls['alpha'], TOKENS['alpha']
+        self.assertTrue(call(*dest, '/load', completed)['ok'])
+        self.assertTrue(call(*dest, '/load', completed)['ok'])
+        self.coordinator.homes_once()
+        status = self.stores['alpha'].lobby_account_status(owner)
+        self.assertEqual(expected, status['managed_return_saved'])
+        self.assertNotIn('managed_return', status)
+        self.assertEqual({}, call(*dest, '/account', begin)['result'])
+        self.assertEqual({}, call(*dest, '/account', join)['result'])
+        self.assertEqual({'allowed': False}, self.managed_revival(source, record)['result'])
+        self.assertEqual(1, self.coordinator.db.execute(
+            'SELECT consumed FROM managed_return WHERE owner=?', (owner,)).fetchone()[0])
+
+    def test_untyped_managed_release_routes_home_without_return_authority(self):
+        load = self.managed_death_load()
+        self.assertTrue(call(self.urls['beta'], TOKENS['beta'], '/load', load)['ok'])
+        self.coordinator.homes_once()
+        self.assertNotIn('managed_return', self.stores['alpha'].lobby_account_status('@2managed@ada'))
+
+    def test_revival_that_wins_against_a_queued_join_keeps_the_source_life(self):
+        load = self.managed_death_load(typed_release=True)
+        record, = load['managed_source_deaths']['records']
+        owner = record['owner']
+        source, dest = (self.urls['beta'], TOKENS['beta']), (self.urls['alpha'], TOKENS['alpha'])
+        self.assertTrue(call(*source, '/load', load)['ok'])
+        self.coordinator.homes_once()
+        self.assertEqual('PENDING', call(*dest, '/account',
+                            {'op': 'managed_return', 'ckey': owner, 'record': record['death']})['result']['verdict'])
+        self.coordinator.homes_once()
+        self.assertTrue(self.coordinator.managed_return_locked(owner))
+        self.assertEqual({'allowed': True}, self.managed_revival(source, record)['result'])
+        self.ask('beta', owner, 'arrive')
+        self.coordinator.homes_once()
+        self.assertFalse(self.coordinator.managed_return_locked(owner))
+        self.coordinator.homes_once()
+        self.assertEqual('beta', self.coordinator.home(owner))
+        self.assertNotIn('managed_return', self.stores['alpha'].lobby_account_status(owner))
 
     def test_managed_source_revival_before_load_vetoes_claim_after_restart(self):
         load = self.managed_death_load()

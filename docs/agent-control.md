@@ -354,8 +354,9 @@ source agent reports it on its host-only `/accounts` feed while that exact
 generation and directory view remain current and the slot has clear custody
 in the start land. Before sending or retrying `/load`, the game rechecks that
 the same saved corpse still owns the slot and life after the directory lookup.
-Only the load publishes this evidence. An ordinary `release` still routes
-home, including human stranded-save recovery.
+Only a load publishes this evidence. A typed managed release records the
+exact dead life with the coordinator when the ordinary home move is decided.
+Untyped releases route characters home through the same directory.
 
 Before reviving that managed source life, the world records its decision with
 the same host's transfer agent. The source store serializes revival against
@@ -365,15 +366,20 @@ reservation requires the exact saved generation, ledger sequence, directory
 epoch and revision, owner slot, life, death ID and elapsed cooldown. Repeating
 the same reservation returns the same destination and successor life, even
 after the source agent restarts. The game uses the host-only revival operation.
-The reservation method is exercised by isolated fixtures.
 
-Bedless Join stays closed pending two additional proofs. The coordinator
-needs to bind the source reservation to the current authoritative release and
-destination custody, including recovery if the acknowledgement is lost.
-The ordinary Nomad Join must then bind that same successor life to its
-committed destination save or replayable effect. A crash between authorization,
-spawn and save needs to restore the same outcome or wait for reconciliation.
-Assigned-bed re-entry continues through the local path.
+The worker can request ordinary Nomad Join with the currently offered death
+receipt. The coordinator persists its intent before asking the source to
+reserve and reuses that intent if the reply is lost. It publishes the
+successor only to the authoritative start region's enrolled store. The
+destination pins that life before construction. A world restart on the same
+save can retry it. If a newer save is missing the body receipt, the slot
+waits for reconciliation.
+
+The ordinary serializer records the receipt only when it writes the claim,
+owner and successor life on the same body. The committed save or its later
+load acknowledges that receipt. The managed session can resume the body once
+the destination confirms it. An already consumed receipt cannot start another
+life. Assigned-bed re-entry uses the local path.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

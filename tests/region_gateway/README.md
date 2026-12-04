@@ -96,12 +96,19 @@ without an assigned bed exercises the ordinary route back to the start land.
 The fixture confirms that Join still refuses a worker death assertion, a
 spent receipt, and a valid receipt belonging to a sibling slot. It also
 checks refusal after the source remains are removed. The bedless death is
-the fixture's only release of home custody. Its death record stays on the
-source corpse and the release payload is unchanged. Old grants cannot act or
+the fixture's only release of home custody. The typed release links the
+same death record that the ordinary source save keeps on the corpse. Old grants cannot act or
 observe, and the bed re-entry control starts the new life with fresh memory.
 The empty start land saves and starts a new DreamDaemon against the same
 authoritative Transfer Storage. Both the old receipt and plain Join still
 refuse to create a replacement after that restart.
+
+Separate closed processes then restore the committed source corpse and
+exercise the ordinary destination Join. The first destination exits before
+saving. The second retries the same life and commits its save while the fixture
+interrupts the transfer agent's receipt report. A final load confirms the
+actual saved body, resumes the same successor and refuses replay. The cold
+source also refuses revival of the old life.
 
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two

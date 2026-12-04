@@ -944,6 +944,7 @@ var/global/datum/persistence_admission_identity
 
 /datum/persistence_world_operation
 	should_save = FALSE
+	var/list/managed_join_effects
 	var/datum/admission_identity
 	var/shutdown_save = FALSE // set by savemap() for restart-time saves
 	var/map_storage/storage

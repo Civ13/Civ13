@@ -59,7 +59,8 @@ var/global/list/agent_departures = list()
 	var/ttl = status["home_ttl"]
 	if (!isnum(ttl) || ttl <= elapsed)
 		return null
-	return list("home" = status["home"], "epoch" = status["epoch"], "deadline" = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed)
+	return list("home" = status["home"], "epoch" = status["epoch"], "deadline" = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed,
+		"managed_return" = status["managed_return"], "managed_return_saved" = status["managed_return_saved"])
 
 /proc/agent_managed_home_deadline(owner)
 	var/list/status = agent_managed_home_snapshot(owner)
@@ -141,9 +142,19 @@ var/global/list/agent_departures = list()
 			return list("state" = "route", "region" = home)
 		return list("state" = "waiting", "reason" = "custody_unconfirmed")
 	if (!bodies.len)
+		var/list/offer = custody["managed_return"]
+		if (managed_return_matches(offer, owner))
+			return list("state" = "waiting", "reason" = "ordinary_reentry_required", "reenter" = offer["death"])
 		return list("state" = "waiting", "reason" = "ordinary_creation_required")
 	if (!H || persistence_player_claims[owner] || map_storage.character_recovery_unready() || H.event_return_spot_pending)
 		return list("state" = "waiting", "reason" = "character_recovery")
+	if (H.managed_destination_receipt)
+		var/list/saved = custody["managed_return_saved"]
+		if (saved?["claim_id"] != H.managed_destination_receipt || saved?["new_life"] != H.agent_memory_incarnation)
+			return list("state" = "waiting", "reason" = "managed_return_save_pending")
+		if (transfer_bridge.managed_join_attempts)
+			transfer_bridge.managed_join_attempts.Remove(H.managed_destination_receipt)
+		H.managed_destination_receipt = null
 	var/arriving = H.region_arrival_pending
 	if (arriving && region_travel_waiting_body(owner) != H)
 		return list("state" = "waiting", "reason" = "character_recovery")
@@ -193,6 +204,7 @@ var/global/list/agent_departures = list()
 // The restart-safe receipt belongs to the actual dead body, never to a
 // worker's transient control session or an empty enrolled slot.
 /mob/living/human
+	var/managed_destination_receipt
 	var/managed_reentry_life
 	var/list/managed_respawn_at
 	// Saved with the dead body. The ordinary release, travel payload and
@@ -301,7 +313,7 @@ var/global/list/agent_departures = list()
 	if (!bodies || bodies.len != 1 || train_escrow_account_held(owner) || !managed_reentry_location_ready(owner))
 		return null
 	var/mob/living/human/H = bodies[1]
-	if (QDELETED(H) || H.stat != DEAD || H.persistence_owner_ckey != owner || H.client || H.key || H.region_arrival_pending || H.event_return_spot_pending || H.travel_held())
+	if (QDELETED(H) || H.stat != DEAD || H.persistence_owner_ckey != owner || H.client || H.key || H.region_arrival_pending || H.event_return_spot_pending || H.travel_held() || H.managed_destination_receipt)
 		return null
 	var/list/deadline = H.managed_respawn_at
 	if (!agent_memory_incarnation_valid(H.managed_reentry_life) || deadline?.len != 2 || !isnum(deadline[1]) || deadline[1] <= 0 || !isnum(deadline[2]) || deadline[2] < 0 || deadline[2] >= 864000)
@@ -324,6 +336,8 @@ var/global/list/agent_departures = list()
 	var/home_deadline = 0
 	var/reenter
 	var/mob/living/human/dead_body
+	var/return_claim
+	var/return_life
 
 /datum/managed_first_join/proc/current()
 	return agent_control.managed_session_owner(worker) == owner && map == land && game_id == game && shard_group.region == region && (reenter || region == shard_group.start_region) && world.time < expires && !persistence_admission_changed(world_admission) && !persistence_join_held()
@@ -353,6 +367,8 @@ var/global/list/agent_departures = list()
 	if (train_escrow_account_held(owner) || map_storage.character_return_pending(owner))
 		return FALSE
 	var/list/bodies = map_storage.local_character_bodies(owner)
+	if (admission.return_claim)
+		return !bodies.len && !persistence_active_operation && !transfer_bridge.managed_join_attempts?[admission.return_claim]
 	if (!admission.reenter)
 		return !bodies.len && !region_home_bed(owner)
 	var/mob/living/human/H = managed_reentry_body(owner, bodies)
@@ -360,6 +376,11 @@ var/global/list/agent_departures = list()
 
 /mob/new_player/managed_first_join/attach_fresh_character(mob/living/human/character)
 	character.persistence_owner_ckey = admission.owner
+	if (admission.return_life)
+		character.agent_memory_incarnation = admission.return_life
+		// A capture or resume during ordinary equipment and placement cannot
+		// acknowledge a body the lobby has yet to finish.
+		character.managed_destination_receipt = "pending:[admission.return_claim]"
 	character.ensure_agent_memory_incarnation()
 	joined_character = character
 
@@ -442,6 +463,8 @@ var/global/list/agent_departures = list()
 	if (J.reenter)
 		if (snapshot["home"] != J.region)
 			return list("state" = "waiting", "reason" = "custody_unconfirmed")
+		if (!bodies.len)
+			return continue_managed_bedless_join(J, P, snapshot)
 		var/mob/living/human/dead_body = managed_reentry_body(owner, bodies)
 		if (!dead_body || dead_body.managed_reentry_life != J.reenter)
 			return list("state" = "waiting", "reason" = "ordinary_reentry_unavailable")
@@ -472,14 +495,46 @@ var/global/list/agent_departures = list()
 	J.home_deadline = snapshot["deadline"]
 	return finish_managed_join(J, P)
 
+/proc/managed_return_matches(list/offer, owner)
+	return islist(offer) && offer["owner"] == owner && offer["group"] == shard_group.group && offer["destination"] == shard_group.region && shard_group.region == shard_group.start_region && agent_memory_incarnation_valid(offer["death"])
+
+/datum/agent_control/proc/continue_managed_bedless_join(datum/managed_first_join/J, datum/preferences/P, list/snapshot)
+	var/list/offer = snapshot["managed_return"]
+	if (!managed_return_matches(offer, J.owner) || offer["death"] != J.reenter || offer["epoch"] != snapshot["epoch"])
+		return list("state" = "waiting", "reason" = "ordinary_reentry_unavailable")
+	if (persistence_active_operation)
+		return list("state" = "waiting", "reason" = "managed_return_save_pending")
+	var/claim = offer["claim_id"]
+	if (isnull(claim))
+		transfer_bridge.request("/account", list("ckey" = J.owner, "op" = "managed_return", "record" = J.reenter))
+		return list("state" = "waiting", "reason" = "managed_return_pending")
+	var/life = offer["new_life"]
+	if (!agent_memory_incarnation_valid(claim) || !agent_memory_incarnation_valid(life) || life == offer["old_life"] || transfer_bridge.managed_join_attempts?[claim])
+		return list("state" = "waiting", "reason" = "ordinary_reentry_unavailable")
+	var/list/answer = transfer_bridge.request("/account", list("ckey" = J.owner, "op" = "managed_begin", "record" = claim))
+	var/list/receipt = answer?["result"]
+	reload()
+	if (!answer?["ok"] || receipt?["claim_id"] != claim || receipt?["new_life"] != life || !J.current() || snapshot["deadline"] <= world.time)
+		return list("state" = "waiting", "reason" = "managed_return_pending")
+	J.return_claim = claim
+	J.return_life = life
+	J.home_deadline = snapshot["deadline"]
+	return finish_managed_join(J, P)
+
 /datum/agent_control/proc/finish_managed_join(datum/managed_first_join/J, datum/preferences/P)
 	var/mob/new_player/managed_first_join/lobby = new(null, J, P)
 	var/mob/living/human/H
 	try
 		H = lobby.spawn_late_character("Nomad")
 		if (H)
+			if (J.return_claim)
+				LAZYINITLIST(transfer_bridge.managed_join_attempts)
+				transfer_bridge.managed_join_attempts[J.return_claim] = TRUE
 			lobby.place_late_character(H)
 	catch (var/exception/E)
+		if (J.return_claim && lobby.joined_character)
+			LAZYINITLIST(transfer_bridge.managed_join_attempts)
+			transfer_bridge.managed_join_attempts[J.return_claim] = TRUE
 		qdel(lobby.joined_character)
 		lobby.release_new_character_job()
 		qdel(lobby)
@@ -489,6 +544,11 @@ var/global/list/agent_departures = list()
 		qdel(lobby)
 		// A safe start can become available on a retry before the Join expires.
 		return list("state" = "waiting", "reason" = J.reenter ? "ordinary_reentry_unavailable" : "home_claim_pending")
+	var/placed = TRUE
+	if (J.return_claim)
+		placed = J.current() && !QDELETED(H) && H.stat != DEAD && H.persistence_owner_ckey == J.owner && H.agent_memory_incarnation == J.return_life
+		if (placed)
+			H.managed_destination_receipt = J.return_claim
 	if (J.dead_body)
 		J.dead_body.persistence_owner_ckey = null
 		J.dead_body.managed_reentry_life = null
@@ -499,7 +559,7 @@ var/global/list/agent_departures = list()
 	qdel(lobby)
 	persistence_note_played("dedicated character joined")
 	shard_group.request_save_soon()
-	return list("state" = "created")
+	return placed ? list("state" = "created") : list("state" = "waiting", "reason" = "managed_return_save_pending")
 
 // The opaque, non-secret incarnation persists with the body. A replacement
 // in the same owner slot starts with a fresh value.

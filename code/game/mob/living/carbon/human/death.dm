@@ -69,7 +69,9 @@
 	scholar_life_id = null
 	recruitment_life_id = null // a death ends every recruitment application of this life
 	player_house_life_id = null // obsolete invitation token; never grants house authority
-	var/home_retained_by_bed = region_home_death(src)
+	var/managed_owner = is_managed_player_account(owner_key_account(persistence_owner_ckey))
+	var/defer_managed_release = managed_owner && !gibbed
+	var/home_retained_by_bed = region_home_death(src, defer_managed_release)
 	if (driver && driver_vehicle)
 		driver_vehicle.driver_died(src) // frees the seat so someone else can drive
 
@@ -515,8 +517,10 @@
 
 
 	. = ..(gibbed)//,species.death_message)
-	if (stat == DEAD && is_managed_player_account(owner_key_account(persistence_owner_ckey)))
+	if (stat == DEAD && managed_owner)
 		note_managed_death(normal_respawn_delay, home_retained_by_bed)
+		if (defer_managed_release)
+			region_home_death(src)
 	if (!gibbed)
 		handle_organs() // Handle the following only after we call the parent to get all the proper stat values and etcetra.
 		if (map.civilizations)

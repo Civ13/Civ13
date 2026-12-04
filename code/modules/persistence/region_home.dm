@@ -22,10 +22,11 @@
 
 // The agent's verdict for one account: list("verdict" = HOME, ELSEWHERE or
 // PENDING, "home" = region id or null), or null when the agent cannot answer.
-/proc/region_home_ask(account, op = "claim", region = null, faction = null)
+/proc/region_home_ask(account, op = "claim", region = null, faction = null, list/death_record = null)
 	var/list/body = list("ckey" = account, "op" = op)
 	if(region) body["region"] = region
 	if(faction) body["faction"] = faction
+	if(death_record) body["record"] = death_record
 	// A claim for an account with a living character here asks the coordinator
 	// to keep it here if it has no home (a lost ledger), never to start fresh.
 	if(op == "claim" && region_home_living_body(account)) body["body"] = TRUE
@@ -41,11 +42,11 @@
 
 // Records a trip, departure or death for the coordinator. Keeps trying, less
 // often over time, until the agent has it (the agent keeps it from then on).
-/proc/region_home_note(account, op, region = null)
+/proc/region_home_note(account, op, region = null, list/death_record = null)
 	if(!region_home_enabled() || !istext(account) || !length(account)) return FALSE
 	var/delay = 100
 	for(var/attempt = 1, TRUE, attempt++)
-		if(region_home_ask(account, op, region)) return TRUE
+		if(region_home_ask(account, op, region, death_record = death_record)) return TRUE
 		if(attempt == 6)
 			log_game("Region home: still cannot record [op] for [account]; retrying every few minutes.")
 		sleep(delay)
@@ -228,7 +229,7 @@ var/global/list/region_home_summoned = list()
 // A death sends the home back to the start region, unless the account still has a
 // living character here or a bed here (the coordinator ignores a release from
 // elsewhere). TRUE means the local assigned bed retained home.
-/proc/region_home_death(mob/living/human/H)
+/proc/region_home_death(mob/living/human/H, defer_release = FALSE)
 	var/account = H && H.persistence_owner_ckey
 	if(!account || !region_home_enabled()) return
 	// A raider who dies in a raid world goes home, not to the start region.
@@ -240,7 +241,12 @@ var/global/list/region_home_summoned = list()
 		for(var/mob/living/human/other in human_mob_list)
 			if(other != H && other.persistence_owner_ckey == account && other.stat != DEAD && !QDELETED(other))
 				return
-	spawn(0)
-		region_home_note(account, origin ? "depart" : "release", origin)
+	if(!defer_release)
+		var/list/record = origin ? null : H.managed_source_death
+		spawn(0)
+			if(record)
+				region_home_note(account, "release", death_record = record)
+			else
+				region_home_note(account, origin ? "depart" : "release", origin)
 
 #undef REGION_HOME_WAIT
