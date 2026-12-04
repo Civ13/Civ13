@@ -32,12 +32,7 @@
 /obj/structure/grille/fence/attackby(obj/O as obj, mob/user as mob)
 	if (istype(O, /obj/item/weapon/leash))
 		var/obj/item/weapon/leash/L = O
-		if (L.onedefined == TRUE && (src in range(3,L.S1)))
-			L.S2 = src
-			L.S1.npc_set_following(src)
-			L.S1.stop_automated_movement = TRUE
-			to_chat(user, SPAN_NOTICE("You tie \the [L.S1] to \the [src] with the leash."))
-			qdel(L)
+		if (L.tie_to_anchor(src, user))
 			return
 	else
 		..()
@@ -64,13 +59,8 @@
 /obj/structure/barricade/wood_pole/attackby(obj/O as obj, mob/user as mob)
 	if (istype(O, /obj/item/weapon/leash))
 		var/obj/item/weapon/leash/L = O
-		if (L.onedefined == TRUE && (src in range(3,L.S1)))
-			L.S2 = src
-			L.S1.npc_set_following(src)
-			L.S1.stop_automated_movement = TRUE
-			to_chat(user, SPAN_NOTICE("You tie \the [L.S1] to \the [src] with the leash."))
+		if (L.tie_to_anchor(src, user))
 			attached = "animal"
-			qdel(L)
 			return
 	else if (istype(O, /obj/item/flashlight/lantern))
 		var/obj/item/flashlight/lantern/LT = O

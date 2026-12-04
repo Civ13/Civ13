@@ -29,7 +29,8 @@ alone. Code: `code/modules/persistence/party_freight.dm` and `safehouse_forwardi
 ## Safe houses
 
 `/obj/structure/safehouse_depot` (20 soft wood, Carts research) is built in a
-base. Every depot in a land opens onto the same safe house for each party: a
+base, in the extraction game mode only: other worlds, Gaia and Persistence
+included, neither list nor accept the recipe (Val, 2026-12-04). Every depot in a land opens onto the same safe house for each party: a
 party keeps up to 20 shipments (more with a stash, below) and recalls them at any depot. Nobody else sees
 or takes them. Depots cannot be taken apart, burned or blown up; an admin
 deleting one is told how many shipments went with it and they are logged.
@@ -81,14 +82,18 @@ land of the group, where the party has a footing:
   paused (from the land stages copy). Colony members forward as their parent
   faction, so a colony can send home too.
 
-The shipment travels as one journaled payload of kind `freight` with route
-`safehouse` (the cargo freighter's fast path, `orbit_freight.dm`), at most
-200,000 characters of shipment. Arriving, it is stored under the party as that
+The shipment travels as one `freight` payload with route `safehouse`, at most
+200,000 characters. It normally leaves as soon as the depot confirms removal.
+If the initial relay reply is lost and the shipment is still at the depot,
+retry forwarding the same shipment to the same land. If the depot removed it
+but its dispatch notice could not reach the relay, the next source save
+confirms removal. Loading a save from before an unconfirmed removal keeps the
+shipment at the source. Arriving, it is stored under the party as that
 land knows it (the colony's local name, or the same player) in any depot
 there, even past the stash limit; with no depot in that land it is unpacked
 at the usual arrival point. A refused delivery comes back to this land's safe
-house under the party it left with. A world that reloads an older save
-replays a departure by removing the shipment by its id again.
+house under the party it left with. A world that reloads an older save can
+replay a journaled departure by removing the shipment by its id again.
 
 ## Not built
 

@@ -77,9 +77,7 @@ var/global/los_eye_offsets_paused = FALSE
 // eye. The CPU share swings across the pause thresholds many times a second; reading it on every refresh moved a still viewer's eye between the
 // tile centre and its offset, redrawing hills and walls at random.
 /proc/los_eye_context(mob/M)
-	if (!M || !M.client)
-		return null
-	var/datum/los_context/V = M.client.los_context
+	var/datum/los_context/V = M?.client?.los_context
 	if (!V || V.retired || V.body != M)
 		return null
 	return V
@@ -117,10 +115,10 @@ var/global/los_eye_offsets_paused = FALSE
 	var/atom/where = body.loc
 	if (where == eye_loc && body.step_x == eye_step_x && body.step_y == eye_step_y)
 		return
-	var/qx = los_eye_quadrant(body.step_x)
-	var/qy = los_eye_quadrant(body.step_y)
 	eye_step_x = body.step_x
 	eye_step_y = body.step_y
+	var/qx = los_eye_quadrant(eye_step_x)
+	var/qy = los_eye_quadrant(eye_step_y)
 	// Recheck load only on a physical quadrant or turf transition. A small
 	// pulse must not move the displayed eye solely because load recovered.
 	if (where == eye_loc && qx == eye_quadrant_x && qy == eye_quadrant_y)
@@ -288,14 +286,14 @@ var/global/los_eye_offsets_paused = FALSE
 				lo = round(cross)
 				var/row = j - s + radius + 1
 				a = floor_h[(lo + radius) * side + row]
-				b = floor_h[(clamp(lo + 1, -km, km) + radius) * side + row]
+				b = floor_h[(lo + 1 + radius) * side + row]
 			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d / dp
 			n = (i + radius) * side + j + radius + 1
 			required[n] = need
 			var/g = floor_h[n]
 			if (need > g)
 				floor_h[n] = need
-				if (g + LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE < need - LOS_TERRAIN_EPSILON)
+				if (g + (LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE) < need - LOS_TERRAIN_EPSILON)
 					hidden_flag[n] = TRUE
 					hidden += n
 	// A small dip one level below its rim hides at grazing angles and leaves
@@ -311,8 +309,7 @@ var/global/los_eye_offsets_paused = FALSE
 		for (var/di in max(0, hi - 1) to min(side - 1, hi + 1))
 			var/row_start = di * side + 1
 			for (var/slot in row_start + low_j to row_start + high_j)
-				if (hidden_flag[slot])
-					count++
+				count += hidden_flag[slot]
 		// The count includes the cell itself.
 		if (count <= (LOS_SPECKLE_NEIGHBOURS + 1))
 			required[h] = ground[h] * LOS_TERRAIN_RELIEF
@@ -451,7 +448,7 @@ var/global/los_eye_offsets_paused = FALSE
 // TRUE inside a roofed area (area location AREA_INSIDE, which is 0; areas.dm
 // is compiled after this file).
 /proc/los_turf_roofed(turf/T)
-	var/area/A = T ? T.loc : null
+	var/area/A = T?.loc
 	return A && A.location == 0
 
 // Absolute top of a blocker standing on T, height levels tall; null when it
@@ -515,7 +512,7 @@ var/global/los_eye_offsets_paused = FALSE
 	if (ishuman(M))
 		var/mob/living/human/H = M
 		keep = H.equipment_vision_flags
-	M.sight &= ~(M.los_height_sight & ~keep)
+	M.sight &= (~M.los_height_sight | keep)
 	M.los_height_sight = 0
 
 // A viewer who only sees past walls through height still gets visible

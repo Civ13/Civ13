@@ -19,8 +19,10 @@
 	icon_update = FALSE // no species: skip body overlays when held items change
 	return
 var/preserve_failures = 0
+var/preserve_checks_run = 0
 var/preserve_runtime_error = FALSE
 /proc/preserve_check(condition, label)
+	preserve_checks_run++
 	if (!condition)
 		preserve_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -45,10 +47,11 @@ var/preserve_runtime_error = FALSE
 		preserve_pickle_checks()
 		preserve_jam_checks()
 		preserve_sandwich_checks()
+		preserve_sandwich_filling_checks()
 		preserve_reseal_checks()
 	catch(var/exception/e)
 		preserve_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = preserve_failures, "runtime_error" = preserve_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = preserve_checks_run, "failures" = preserve_failures, "runtime_error" = preserve_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/preserve_kiln_checks()
@@ -158,6 +161,33 @@ var/preserve_runtime_error = FALSE
 	preserve_check(sandwich && QDELETED(slice), "the slice becomes a sandwich")
 	preserve_check(sandwich && sandwich.reagents.get_reagent_amount("nutriment") == 3, "the base slice's food stays in the sandwich")
 	preserve_check(sandwich && sandwich.reagents.get_reagent_amount("protein") == 2 && cheese.loc == sandwich, "the sandwich keeps the filling and its food")
+
+/proc/preserve_sandwich_filling_checks()
+	var/turf/stand = locate(8, 7, 1)
+	var/mob/living/human/preserve_probe/H = new(stand)
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/slice = new(stand)
+	slice.reagents.add_reagent("nutriment", 3)
+	var/obj/item/weapon/reagent_containers/food/snacks/csandwich/sandwich
+	var/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/grilled_steak/filling
+	H.hand = 0
+	for (var/layer in 1 to 4)
+		filling = new(H)
+		filling.reagents.add_reagent("protein", 15) // The ordinary grilled steak output.
+		H.r_hand = filling
+		if (layer == 1)
+			filling.resolve_attackby(slice, H)
+			sandwich = locate() in stand
+			if (!sandwich)
+				preserve_check(FALSE, "the first held filling makes a sandwich")
+				return
+		else
+			filling.resolve_attackby(sandwich, H)
+		if (layer == 3)
+			preserve_check(sandwich.reagents.get_reagent_amount("protein") == 45, "three steaks fit within the original sandwich capacity")
+	preserve_check(sandwich.ingredients.len == 4 && filling.loc == sandwich && !H.get_active_hand(), "the fourth held steak is accepted as a filling")
+	var/protein = sandwich.reagents.get_reagent_amount("protein")
+	preserve_check(protein == 60 && sandwich.reagents.get_reagent_amount("nutriment") == 3, "four steaks and the bread keep all their food in the sandwich (protein [protein])")
+	preserve_check(!filling.reagents.total_volume, "none of the last filling remains stranded in the consumed ingredient")
 
 // Run the real timer subsystem without bringing up the game master loop.
 /proc/preserve_run_timers_until(deadline)

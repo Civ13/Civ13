@@ -538,7 +538,7 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn('alert(src, "Let a server AI agent control', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
-        self.assertLess(verb.index("C.end_handover"), verb.index("agent_player_link_refusal"))
+        self.assertLess(verb.index("agent_human_input()"), verb.index("agent_player_link_refusal"))
         self.assertLess(verb.index("agent_player_link_refusal(owner, linked_id, TRUE)"),
                         verb.index("agent_characters[M] = C"))
         self.assertNotIn("account_discord_id", verb)
@@ -562,7 +562,59 @@ class SecurityContractTests(unittest.TestCase):
         self.assertRegex(listing, r'if \(C\.awaiting_driver\)\s+row\["waiting"\] = TRUE')
         self.assertIn("last_watch[A.name] = world.time", listing)
         observe = re.search(r"/datum/agent_control/proc/act_character_observe\(.*?(?=\n/)", source, re.S).group(0)
-        self.assertLess(observe.index("character_arg(A, req, allow_inactive = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
+        self.assertLess(observe.index("character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
+
+
+class HumanControlInputTests(unittest.TestCase):
+    def test_client_input_reaches_revocation_before_gameplay_checks(self):
+        paths = {
+            "code/game/mob/mob_movement.dm": {
+                "/client/Move(": "persistence_input_frozen(src)",
+                "/client/verb/startmovingup(": "if (mob)",
+                "/client/verb/fine_offset_start(": "if (!mob",
+            },
+            "code/_onclick/hud/hud_layout.dm": {
+                "/client/MouseDown(": "hud_edit_human()",
+                "/client/MouseDrop(": "travel_hold_input(mob)",
+                "/client/Click(": "hud_edit_human()",
+            },
+            "code/modules/persistence/restart_transaction.dm": {
+                "/client/Click(": "if (persistence_frozen_levels.len)",
+            },
+        }
+        for path, procs in paths.items():
+            source = (ROOT / path).read_text()
+            for proc, first_check in procs.items():
+                with self.subTest(proc=proc, path=path):
+                    body = source.split(proc, 1)[1].split("\n/", 1)[0]
+                    self.assertLess(body.index("agent_human_input()"), body.index(first_check))
+
+    def test_legacy_recipe_action_reclaims_control_at_authenticated_client_ingress(self):
+        client = (ROOT / "code/modules/client/client_procs.dm").read_text()
+        topic = client.split("/client/Topic(", 1)[1].split("/client/proc/handle_spam_prevention", 1)[0]
+        takeover = 'if (istype(hsrc, /obj/item/stack) && href_list["make"])\n\t\tagent_human_input()'
+        self.assertLess(topic.index("if (!usr || usr != mob)"), topic.index(takeover))
+        self.assertLess(topic.index(takeover), topic.index("..()"))
+        self.assertEqual(topic.count("agent_human_input()"), 1)
+        stack = (ROOT / "code/game/objects/items/stacks/stack.dm").read_text()
+        recipe_topic = stack.split("/obj/item/stack/Topic(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('if (href_list["sublist"] && !href_list["make"])', recipe_topic)
+        self.assertNotIn("agent_human_input()", recipe_topic)
+
+    def test_automatic_events_leave_player_arming_alone(self):
+        for path, text in {
+            "code/movementMachine.dm": "M.held_fine_step(), human_input = FALSE",
+            "code/modules/gameplay_bridge/bridge.dm": "Move(destination, direction, human_input = FALSE)",
+        }.items():
+            self.assertIn(text, (ROOT / path).read_text())
+        client = (ROOT / "code/modules/client/client_procs.dm").read_text()
+        hover = client.split("/client/MouseMove(", 1)[1].split("\n/", 1)[0]
+        self.assertNotIn("agent_human_input", hover)
+        ui = (ROOT / "code/modules/nano/tgui.dm").read_text()
+        self.assertIn('if (copytext(message_type, 1, 5) == "act/")\n\t\tuser.client.agent_human_input()', ui)
+        self.assertLess(client.index("agent_control?.player_reconnected(ckey)"), client.index("directory[ckey] = src"))
+        teardown = client.split("/client/Del()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(teardown.index("begin_agent_disconnect_protection()"), teardown.index("directory -= ckey"))
 
 
 class AutopilotTests(unittest.TestCase):

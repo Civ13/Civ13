@@ -129,14 +129,28 @@
 		visible_message("<span class = 'notice'>[H] turns the [name] on.</span>")
 		on = TRUE
 		burn_structure_fuel(2)
-		update_icon()
-		spawn (110)
-			on = FALSE
-			update_icon()
-			visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
-			process()
+		schedule_smelting_completion()
 	else
 		to_chat(H, "<span class = 'warning'>The [name] doesn't have enough fuel! Fill it with wood or coal.</span>")
+
+/obj/structure/machinery/factory/after_load()
+	..()
+	wood_residue_account(TRUE)
+	// The batch already paid for its fuel before the save; only its timer was lost.
+	if (on)
+		schedule_smelting_completion()
+
+/obj/structure/machinery/factory/proc/schedule_smelting_completion()
+	update_icon()
+	addtimer(CALLBACK(src, PROC_REF(finish_smelting)), 11 SECONDS, TIMER_UNIQUE)
+
+/obj/structure/machinery/factory/proc/finish_smelting()
+	if (!on)
+		return
+	on = FALSE
+	update_icon()
+	visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
+	process()
 
 
 /obj/structure/machinery/factory/process()
@@ -322,21 +336,6 @@
 			..()
 	else
 		..()
-
-/obj/structure/machinery/factory/coinsmelter/attack_hand(var/mob/living/human/H)
-	if (!on && fuel > 1)
-		visible_message("<span class = 'notice'>[H] turns the [name] on.</span>")
-		on = TRUE
-		burn_structure_fuel(2)
-		update_icon()
-		spawn (110)
-			on = FALSE
-			update_icon()
-			visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
-			process()
-	else
-		to_chat(H, "<span class = 'warning'>The [name] doesn't have enough fuel! Fill it with wood or coal.</span>")
-
 
 /obj/structure/machinery/factory/coinsmelter/process()
 	if (gold > 0)

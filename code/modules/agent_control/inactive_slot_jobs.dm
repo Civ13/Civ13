@@ -80,6 +80,9 @@
 		return FALSE
 	if (agent_character_for(H) || persistence_player_claims[owner] || !map_storage.return_player_eligible(H, owner) || train_escrow_account_held(owner))
 		return FALSE
+	var/datum/agent_bed_settling/settling = agent_control.disconnect_bed_settling?[owner_key_account(owner)]
+	if (agent_control.disconnect_character(H) || settling?.lease?.body == H)
+		return FALSE
 	return TRUE
 
 // Run only at the private Characters UI boundary or a native fixture. The
@@ -175,7 +178,7 @@
 		watch_assignment()
 
 /datum/agent_character/inactive_slot/proc/current()
-	if (!queue_registered())
+	if (!still_registered())
 		return FALSE
 	if (world.time >= expires_at)
 		finish_job("stopped", "The job expired.")
@@ -199,11 +202,11 @@
 /datum/agent_character/inactive_slot/can_drive(datum/agent_identity/A)
 	return A == controller && current()
 
-/datum/agent_character/inactive_slot/queue_registered()
+/datum/agent_character/inactive_slot/still_registered()
 	return agent_control.inactive_slot_jobs?[account] == src && (status in list("waiting", "working"))
 
 /datum/agent_character/inactive_slot/proc/finish_job(new_status, reason)
-	if (!queue_registered() && !(status == "assigning" && agent_control.inactive_slot_jobs?[account] == src))
+	if (!still_registered() && !(status == "assigning" && agent_control.inactive_slot_jobs?[account] == src))
 		return
 	status = new_status
 	detail = reason
@@ -217,14 +220,14 @@
 
 /datum/agent_character/inactive_slot/proc/watch_assignment()
 	set waitfor = FALSE
-	while (queue_registered())
+	while (still_registered())
 		sleep(5 SECONDS)
 		verify_custody(queue_generation, "check")
 
 /// Stops work on this exact durable slot. Manual reclaim remains available without verification.
 /datum/agent_control/proc/reclaim_inactive_slot(owner)
 	var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[owner_key_account(owner)]
-	if (J && J.owner == owner && (J.queue_registered() || J.status == "assigning"))
+	if (J && J.owner == owner && (J.still_registered() || J.status == "assigning"))
 		J.finish_job("cancelled", "The owner reclaimed control.")
 		return TRUE
 	return FALSE
@@ -297,7 +300,7 @@
 	if (inactive_slot_authority(owner, world_key, operation, grant_id, assignment_bridge) != "LOCAL")
 		finish_job("stopped", "The land could no longer verify this slot's custody and assignment.")
 		return FALSE
-	if (generation != queue_generation || !queue_registered())
+	if (generation != queue_generation || !still_registered())
 		return FALSE
 	agent_control.reload()
 	agent_player_links_current(TRUE)
@@ -333,7 +336,7 @@
 
 
 /datum/agent_character/inactive_slot/proc/study_current(generation, force)
-	if (generation != queue_generation || !queue_registered())
+	if (generation != queue_generation || !still_registered())
 		return FALSE
 	if (force && !verify_custody(generation))
 		return FALSE

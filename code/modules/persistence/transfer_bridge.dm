@@ -22,6 +22,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/ledger_base = null
 	// Effect ids applied in memory since ledger_base was acknowledged.
 	var/list/applied = list()
+	// Volatile notices keyed by the source removal effect, published on save acknowledgement.
+	var/list/deferred_agent_departures
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
 	var/list/loaded_capture = null
@@ -198,11 +200,20 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	applied += result["effect_id"]
 	return result
 
-/datum/transfer_bridge/proc/status()
-	var/list/answer = request("/status")
+/datum/transfer_bridge/proc/status(list/freight_applied = null)
+	var/list/body = islist(freight_applied) ? list("freight_applied" = freight_applied) : null
+	var/list/answer = request("/status", body)
 	return answer && answer["ok"] ? answer["result"] : null
 
 // -- save and load hooks ---------------------------------------------------
+
+/datum/transfer_bridge/proc/defer_agent_departure(effect_id, list/row)
+	LAZYINITLIST(deferred_agent_departures)
+	var/list/rows = deferred_agent_departures[effect_id]
+	if(!rows)
+		rows = list()
+		deferred_agent_departures[effect_id] = rows
+	rows += list(row)
 
 /datum/transfer_bridge/proc/capture(generation)
 	// A world booted without its agent (the underground migration, a validator)
@@ -227,8 +238,16 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!islist(result) || !isnum(result["ledger_seq"])) return
 	ledger_base = max(ledger_base, result["ledger_seq"])
 	applied -= capture["effects"]
+	for(var/effect_id in capture["effects"])
+		var/list/rows = deferred_agent_departures?[effect_id]
+		if(!rows)
+			continue
+		deferred_agent_departures -= effect_id
+		for(var/list/row in rows)
+			agent_publish_departure(row)
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
+	deferred_agent_departures = null
 	if(!enabled())
 		var/list/kept = islist(round_state) ? round_state["transfer"] : null
 		carried_capture = valid_transfer_capture(kept) ? kept.Copy() : null
@@ -329,8 +348,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			poll_once()
 
 /datum/transfer_bridge/proc/poll_once()
-	var/list/state = status()
+	var/polled_ledger = ledger_base
+	var/list/polled_applied = applied
+	var/list/state = status(applied.Copy())
 	if(!islist(state) || !islist(state["pending_transfers"]) || !islist(state["active"])) return
+	// A save can acknowledge an effect or a load can replace the applied list
+	// while the status reply is in flight. Wait for a fresh snapshot then.
+	if(ready() && polled_ledger == ledger_base && polled_applied == applied && !persistence_active_operation && !persistence_save_active())
+		recover_freight_credit(state["freight_credit"])
 	var/list/directions = list()
 	for(var/list/row in state["active"])
 		if(istext(row["transfer_id"])) directions[row["transfer_id"]] = row["direction"]
@@ -375,6 +400,15 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!result) return
 	// The effect is recorded; unpack the cargo now, without sleeping.
 	orbit_freight_arrive(result["payloads"], incoming)
+
+/// Applies a journaled freight credit whose original reply was missed by the running world.
+/datum/transfer_bridge/proc/recover_freight_credit(list/credit)
+	if(!islist(credit) || credit["kind"] != "credit" || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
+	var/effect_id = credit["effect_id"]
+	var/list/payloads = credit["payloads"]
+	if(!istext(effect_id) || (effect_id in applied) || !islist(payloads) || !orbit_freight_payloads(payloads)) return
+	applied += effect_id
+	orbit_freight_arrive(payloads, TRUE)
 
 /map_storage/transfer_capture(generation)
 	return transfer_bridge.capture(generation)

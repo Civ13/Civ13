@@ -86,10 +86,11 @@ def failed(entry, until=None):
     return None
 
 
-def run_shard(config, action, region=None):
+def run_shard(config, action, region=None, extra=()):
     command = [sys.executable, '-I', '-B', str(SHARD), '--config', config, action]
     if region:
         command.extend(('--region', region))
+    command.extend(extra)
     no_window = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
     out = subprocess.run(command, capture_output=True, text=True, timeout=120, creationflags=no_window).stdout
     return json.loads(out)
@@ -100,8 +101,9 @@ def status(config):
     return run_shard(config, 'status')['regions']
 
 
-def apply_mainland(config, region, timeout):
-    """Finish the launcher-selected mainland first without inheriting an automatic empty-world guard."""
+def apply_mainland(config, region, timeout, skip_warning=False):
+    """Finish the launcher-selected mainland first without inheriting an automatic empty-world guard.
+    skip_warning asks for the handover without the players' countdown (deploy.bat skip-warning)."""
     if deploy_plan(read_deploy_config(config), [region])[0] != region:
         raise ValueError('this action requires the persistent group mainland')
     deadline = time.monotonic() + timeout
@@ -153,7 +155,8 @@ def apply_mainland(config, region, timeout):
             return 1, refused
         else:
             previous_action = active
-            reply = run_shard(config, 'handover', region)
+            reply = (run_shard(config, 'handover', region, extra=('--skip-warning',)) if skip_warning
+                     else run_shard(config, 'handover', region))
             requested = (reply.get('accepted') or {}).get(region, {}).get('operation')
             if not requested:
                 reason = reply.get('refused')
@@ -198,13 +201,17 @@ def main(argv=None):
     action.add_argument('--deploy-plan', action='store_true', help='print the mainland and peer selection for deploy.bat')
     parser.add_argument('--region', action='append', help='only this region; repeat for several (default: every region)')
     parser.add_argument('--timeout', type=int, default=5400)
+    parser.add_argument('--skip-warning', action='store_true',
+                        help="--apply-mainland: hand over without the players' countdown, even with players online")
     args = parser.parse_args(argv)
+    if args.skip_warning and not args.apply_mainland:
+        parser.error('--skip-warning only goes with --apply-mainland')
     if args.apply_mainland:
         if not args.region or len(args.region) != 1:
             parser.error('--apply-mainland requires exactly one --region')
         region, = args.region
         try:
-            code, message = apply_mainland(args.config, region, args.timeout)
+            code, message = apply_mainland(args.config, region, args.timeout, args.skip_warning)
         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
             code, message = 1, str(error)
         print('%s: %s' % (region, message), flush=True)

@@ -89,6 +89,12 @@ class FishingGrounds(unittest.TestCase):
         self.assertLess(after.index(guard), after.index('line.bait_uses--'))
         self.assertLess(after.index(guard), after.index('fish_land('))
 
+    def test_empty_longline_checks_the_water_under_its_buoy(self):
+        ship = (ROOT / 'code/modules/naval/ship_fishing.dm').read_text(encoding='utf-8')
+        haul = ship.split('/proc/longline_haul(', 1)[1]
+        self.assertLess(haul.index('var/turf/fishing_site = get_turf(B)'), haul.index('qdel(B)'))
+        self.assertIn('fishing_ground_at(fishing_site, FALSE)', haul)
+
     def test_shoals_hold_no_state(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
         self.assertEqual(dme.count('#include "code\\modules\\1713\\fish_shoals.dm"'), 1)

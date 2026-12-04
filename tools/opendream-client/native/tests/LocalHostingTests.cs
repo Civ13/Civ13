@@ -498,6 +498,9 @@ static class LocalHostingTests {
             try { LocalHosting.GroupScriptStep(host.Control!, "deploy", regions: [bad]); throw new Exception("bad deploy region accepted: " + bad); } catch (ArgumentException) { assertions++; }
         }
         try { LocalHosting.GroupScriptStep(host.Control!, "restart-host", regions: ["gaia"]); throw new Exception("restart-host regions accepted"); } catch (ArgumentException) { assertions++; }
+        Require(LocalHosting.GroupScriptStep(host.Control!, "deploy", regions: ["gaia"], skipWarning: true).ArgumentList.SequenceEqual(new[] { "/d", "/c", deploy, "skip-warning", "gaia" })
+            && LocalHosting.GroupScriptStep(host.Control!, "deploy", skipWarning: true).ArgumentList.SequenceEqual(new[] { "/d", "/c", deploy, "skip-warning" }), "deploy without the players' countdown");
+        try { LocalHosting.GroupScriptStep(host.Control!, "restart-host", skipWarning: true); throw new Exception("restart-host skip-warning accepted"); } catch (ArgumentException) { assertions++; }
         File.WriteAllText(groupConfig, "{\"group\": \"earth\", \"mainland\": \"gaia\", \"regions\": [{\"id\": \"railyard\", \"name\": \"Rail Yard\"}, {\"id\": \"gaia\", \"name\": \"Gaia\"}, {\"id\": \"Bad Id\", \"name\": \"x\"}, {\"id\": \"mars\", \"name\": \"Mars\"}]}");
         var listed = LocalHosting.GroupRegions(host.Control!.Group!);
         Require(listed.SequenceEqual(new[] { new LocalHosting.GroupRegion("railyard", "Rail Yard", false), new LocalHosting.GroupRegion("gaia", "Gaia", true), new LocalHosting.GroupRegion("mars", "Mars", false) }),

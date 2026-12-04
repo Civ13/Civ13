@@ -1,3 +1,5 @@
+#include "smelter_restore.dm"
+
 /world
 	hub = ""
 	hub_password = ""
@@ -134,8 +136,12 @@
 		W = new(H, 1, FALSE)
 		W.amount = 3
 		M.attackby(W,H)
+		var/obj/item/stack/ore/iron/ore = new(H)
+		ore.amount = 2
+		M.attackby(ore,H)
 		M.attack_hand(H)
 		check_nitrary(M.fuel == 1 && M.wood_residue.wood_remaining == 1 && ash_count(get_turf(M)) == 2, "factory production ignition debits wood")
+		nitrary_check_smelting_restore(H, M)
 		var/datum/wood_fuel_residue/fraction = new(1.5)
 		fraction.burn(0.5,1.5,site)
 		var/datum/wood_fuel_residue/restored_fraction = nitrary_load(fraction, site, "fraction.sav")

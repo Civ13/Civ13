@@ -1,4 +1,5 @@
 #include "action_contract_probe.dm"
+#include "bed_settling_probe.dm"
 #include "inactive_slot_probe.dm"
 #include "sharded_slot_probe.dm"
 #include "sharded_study_probe.dm"
@@ -20,6 +21,8 @@ var/observe_checks = 0
 var/observe_runtime_error = FALSE
 /obj/map_metadata/observe_probe/New()
 	return
+/obj/map_metadata/observe_probe/uses_durable_metadata()
+	return bed_fixture || inactive_slot_fixture || ..()
 /proc/observe_check(condition, label)
 	observe_checks++
 	if (!condition)
@@ -54,10 +57,12 @@ var/observe_runtime_error = FALSE
 			observe_sound_checks()
 			observe_queue_checks()
 			observe_action_contract_checks()
+			observe_disconnect_protection_checks()
 			observe_verified_handover()
 			observe_view_checks()
 			if (!fexists("memory-slots.sav"))
 				observe_inactive_slot_jobs()
+				observe_bed_settling_checks()
 			observe_memory_slots()
 	catch(var/exception/e)
 		observe_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -91,6 +96,8 @@ var/observe_runtime_error = FALSE
 				return agent_control.act_character_observe(observe_identity(), req)
 			if ("queue")
 				return agent_control.act_character_queue(observe_identity(), req)
+			if ("act")
+				return agent_control.act_character_act(observe_identity(), req)
 			if ("step")
 				return agent_control.perform_step(observe_identity(), C, req, TRUE)
 			if ("view")

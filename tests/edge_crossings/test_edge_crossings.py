@@ -304,5 +304,19 @@ class SeaEdgeTests(unittest.TestCase):
         self.assertIn('plot a course at the chart station', under_way)
 
 
+class AircraftEscrowTests(unittest.TestCase):
+    def test_aircraft_leaves_together_after_the_source_save(self):
+        crossing = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_crossing.dm').read_text(encoding='utf-8')
+        for hook, value in (('departure_whole_party', 'TRUE'), ('departure_in_place', 'TRUE'), ('departure_fast_escrow', 'FALSE')):
+            self.assertIn(f'/air_crossing/{hook}()\n\treturn {value}', crossing)
+        crew = crossing.split('/proc/air_cross_crew(')[1].split('\n/proc/')[0]
+        self.assertIn('gate.depart_party(crew)', crew)
+        self.assertNotIn('gate.depart(', crew)
+        self.assertNotIn('forceMove(', crew)
+        self.assertNotIn('remove_reagent(', crossing)
+        finish = crossing.split('/air_crossing/departure_party_finished()')[1].split('\n/proc/')[0]
+        self.assertIn('qdel(airframe)', finish)
+
+
 if __name__ == '__main__':
     unittest.main()

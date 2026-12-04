@@ -115,7 +115,7 @@ var/movementMachine/movementMachine = null
 		var/client/C = M.client
 		var/started = world.time
 		C.movement_busy = TRUE
-		C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step())
+		C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)
 		// remove this client from movementMachine_clients until it needs to be in it again. This makes the amount of loops to be done the absolute minimum
 		movementMachine_clients -= C
 		do_movement_continued(M, started, C)

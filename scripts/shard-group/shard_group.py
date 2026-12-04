@@ -1045,7 +1045,9 @@ class RegionHost(Host):
     def shutdown_warning(self):
         """The group config's current shutdown_warning_seconds (the launcher's Players' warning),
         read at each action so a change applies without a setup; the region's own config if
-        the group config cannot be read."""
+        the group config cannot be read; 0 when the operator skipped the countdown."""
+        if self.warning_skipped():
+            return 0
         try:
             group = load_group(self.config['group_config'])
         except (OSError, ValueError, KeyError):
@@ -2129,7 +2131,7 @@ class RegionHost(Host):
                 temporary.unlink(missing_ok=True)
         return True
 
-    def request(self, action):
+    def request(self, action, skip_warning=False):
         if fresh_world.pending(self).exists():
             raise Refused('interrupted fresh-world archive: manual recovery required before any host action')
         # Checked before the lock: taking it would create the folder setup needs empty.
@@ -2140,7 +2142,7 @@ class RegionHost(Host):
             return self.update_asleep()
         if action == 'update' and self.platform.listening(self.config['port']):
             raise Refused('stop the region before updating')
-        return super().request(action)
+        return super().request(action, skip_warning=skip_warning)
 
     def request_operator_start(self):
         # A plain Start must not queue the front door or mainland behind a compile
@@ -2549,7 +2551,13 @@ class RegionHost(Host):
             fields = gaia_host.warning_fields(before, warning)
             if automatic:
                 fields = {**(fields or {}), 'only_if_empty': '1'}
-            if gaia_host.world_unplayed(before):
+            held = [item.name for item in self.save_locks()]
+            if gaia_host.world_unplayed(before) and held:
+                # Gaia, 2026-12-04: the running world still held 2.sav open from its load, and
+                # the unsaved handover failed on its lock file. A save lets go of those files
+                # first, so the world saves after all.
+                self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
+            elif gaia_host.world_unplayed(before):
                 # Nobody has played since this world started: its last save is moved as it is
                 # (Val, 2026-12-02). A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
@@ -5411,11 +5419,15 @@ def main(argv=None):
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
     parser.add_argument('--export', help='records: write every record to this JSON file')
+    parser.add_argument('--skip-warning', action='store_true',
+                        help='handover: save at once, without the players\' countdown, even with players online')
     parser.add_argument('--scheduled', action='store_true', help=argparse.SUPPRESS)  # maintenance: the host service's daily run
     parser.add_argument('--run', action='store_true', help=argparse.SUPPRESS)  # maintenance: the detached run of Run maintenance now
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     parser.add_argument('--ports-worker', metavar='OPERATION', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.skip_warning and args.action not in gaia_host.SKIP_WARNING_ACTIONS:
+        parser.error('--skip-warning only goes with %s' % ', '.join(gaia_host.SKIP_WARNING_ACTIONS))
     if args.worker:
         # A detached worker is started with one region's own host.json.
         config = json.loads(Path(args.config).read_text(encoding='utf-8'))
@@ -5661,6 +5673,8 @@ def main(argv=None):
                         accepted[region['id']] = host.request_operator_start()
                     elif args.action == 'stage':  # deploy.bat and the launcher's Build update: a person waits
                         accepted[region['id']] = host.request_stage(urgent=True)
+                    elif args.skip_warning:
+                        accepted[region['id']] = host.request(args.action, skip_warning=True)
                     else:
                         accepted[region['id']] = host.request(args.action)
                 except Refused as refusal:

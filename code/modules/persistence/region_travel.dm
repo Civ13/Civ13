@@ -1116,6 +1116,10 @@ var/global/list/region_stopped_alerted = list()
 /obj/structure/region_gate/proc/departure_fast_escrow()
 	return TRUE
 
+// An aircraft's agent crew need the ordinary departure notice once its deferred removal is saved.
+/obj/structure/region_gate/proc/departure_deferred_agent_notice()
+	return FALSE
+
 // A vehicle can require every manifest member before any can be escrowed.
 /obj/structure/region_gate/proc/departure_whole_party()
 	return FALSE
@@ -1262,9 +1266,14 @@ var/global/list/region_stopped_alerted = list()
 		if(hold) travel_hold_end(hold)
 		return
 	// Recorded: settle belongings and remove the travellers without sleeping.
+	var/deferred_notice = departure_deferred_agent_notice() ? result["effect_id"] : null
 	for(var/mob/living/human/H in packed)
 		var/list/P = packed[H]
 		departure_before_finish(H, P[4], start)
+		if(deferred_notice && !P[3])
+			var/list/row = agent_departure_row(H, destination, destination_name())
+			if(row)
+				transfer_bridge.defer_agent_departure(deferred_notice, row)
 		depart_finish(H, P[1], P[2], P[3])
 		departed += H
 	departure_party_finished()

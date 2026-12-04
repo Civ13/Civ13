@@ -82,6 +82,12 @@ class HaySourceTests(unittest.TestCase):
         self.assertIn('var/tmp/drying_epoch', self.source)
         self.assertIn('return key == "drying_epoch" || ..()', self.source)
 
+    def test_empty_recipe_menu_explains_both_costs_before_the_picker(self):
+        use = self.source.split('/obj/item/stack/hay/attack_self(mob/user)', 1)[1].split('\n/', 1)[0]
+        refusal = use.split('if (amount < min(HAY_BALE_SIZE, HAY_THATCH_COST))', 1)[1].split('var/bale_choice', 1)[0]
+        self.assertIn('[HAY_THATCH_COST] hay for thatch roofing or [HAY_BALE_SIZE] hay for a bale.', refusal)
+        self.assertIn('\n\t\treturn\n', refusal)
+
 
 if __name__ == '__main__':
     unittest.main()

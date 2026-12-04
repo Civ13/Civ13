@@ -30,6 +30,7 @@
 		//var/icon/I = icon('icons/obj/decals.dmi', icon_state)
 		//S.icon = I.Scale(24, 24)
 		S.sign_state = icon_state
+		S.signpost_all_directions = istype(src, /obj/structure/sign/signpost/everywhere)
 		to_chat(user, "You unfasten \the [S] with your [tool].")
 		qdel(src)
 	else ..()
@@ -40,6 +41,7 @@
 	icon = 'icons/obj/decals.dmi'
 	w_class = ITEM_SIZE_NORMAL		//big
 	var/sign_state = ""
+	var/signpost_all_directions = FALSE
 	value = 0
 /obj/item/sign/attackby(obj/item/tool as obj, mob/user as mob)	//construction
 	if (is_tool(tool, TOOL_HAMMER) && isturf(user.loc))
@@ -47,7 +49,9 @@
 		if (direction)
 			var/obj/structure/sign/S
 			// Loose signposts already store the pole state, including in older saves.
-			if (sign_state == "signpost_pole")
+			if (sign_state == "signpost_pole" && signpost_all_directions)
+				S = new /obj/structure/sign/signpost/everywhere(user.loc)
+			else if (sign_state == "signpost_pole")
 				S = new /obj/structure/sign/signpost(user.loc)
 			else
 				S = new(user.loc)
@@ -295,13 +299,13 @@
 		overlays += icon(icon, "signpost_east")
 	if (findtext(desc, "<b>South:</b>"))
 		overlays += icon(icon, "signpost_south")
-/obj/structure/sign/signpost/everywhere/New()
-	..()
-	spawn(1)
-		overlays += icon(icon, "signpost_west")
-		overlays += icon(icon, "signpost_north")
-		overlays += icon(icon, "signpost_east")
-		overlays += icon(icon, "signpost_south")
+
+/obj/structure/sign/signpost/everywhere/update_icon()
+	overlays.Cut()
+	overlays += icon(icon, "signpost_west")
+	overlays += icon(icon, "signpost_north")
+	overlays += icon(icon, "signpost_east")
+	overlays += icon(icon, "signpost_south")
 
 //numbers
 /obj/structure/sign/n1

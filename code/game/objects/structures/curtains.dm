@@ -44,7 +44,7 @@
 		icon_state = "closed"
 	else
 		icon_state = "open"
-	refresh_nearby_roofs(!opacity)
+	refresh_nearby_roofs(TRUE, recheck_openings = TRUE)
 	refresh_nearby_lighting_overlays()
 
 /// Refreshes the lighting overlays near the curtain.
@@ -52,10 +52,10 @@
 	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 		L.update_overlay()
 
-/// Updates the transparency of roofs next to the curtain according to transparent.
-/obj/structure/curtain/proc/refresh_nearby_roofs(transparent)
+/// Updates nearby roofs, optionally checking for all visible openings.
+/obj/structure/curtain/proc/refresh_nearby_roofs(transparent, recheck_openings = FALSE)
 	for(var/obj/roof/R in range(1,src))
-		R.update_transparency(transparent)
+		R.update_transparency(transparent, recheck_openings)
 
 
 /obj/structure/curtain/Destroy()

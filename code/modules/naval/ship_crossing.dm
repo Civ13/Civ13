@@ -248,34 +248,35 @@
 		B[2] = min(B[2], O[2])
 		B[3] = max(B[3], O[1])
 		B[4] = max(B[4], O[2])
+	// The sea directly under a blocked coast can also be deep water.
+	var/z = map ? map.edge_crossing_z : 1
 	for (var/side in sides)
 		for (var/depth = 2, depth <= SEA_CROSSING_ANCHOR_DEPTH, depth += 2)
-			for (var/z = world.maxz, z >= 1, z--)
-				var/along_max = (side == NORTH || side == SOUTH) ? world.maxx : world.maxy
-				var/start = rand(0, 4)
-				for (var/a = 1 + start, a <= along_max, a += 5)
-					var/x
-					var/y
-					switch (side)
-						if (NORTH)
-							x = a
-							y = world.maxy - depth - B[4]
-						if (SOUTH)
-							x = a
-							y = 1 + depth - B[2]
-						if (EAST)
-							x = world.maxx - depth - B[3]
-							y = a
-						else
-							x = 1 + depth - B[1]
-							y = a
-					if (x + B[1] < 1 || y + B[2] < 1 || x + B[3] > world.maxx || y + B[4] > world.maxy)
-						continue
-					var/turf/P = locate(x, y, z)
-					if (!P || !sea_crossing_water(P))
-						continue
-					if (sea_crossing_fits(offsets, x, y, z, hold, upper))
-						return P
+			var/along_max = (side == NORTH || side == SOUTH) ? world.maxx : world.maxy
+			var/start = rand(0, 4)
+			for (var/a = 1 + start, a <= along_max, a += 5)
+				var/x
+				var/y
+				switch (side)
+					if (NORTH)
+						x = a
+						y = world.maxy - depth - B[4]
+					if (SOUTH)
+						x = a
+						y = 1 + depth - B[2]
+					if (EAST)
+						x = world.maxx - depth - B[3]
+						y = a
+					else
+						x = 1 + depth - B[1]
+						y = a
+				if (x + B[1] < 1 || y + B[2] < 1 || x + B[3] > world.maxx || y + B[4] > world.maxy)
+					continue
+				var/turf/P = locate(x, y, z)
+				if (!P || !sea_crossing_water(P))
+					continue
+				if (sea_crossing_fits(offsets, x, y, z, hold, upper))
+					return P
 	return null
 
 // ---------------------------------------------------------------- the record

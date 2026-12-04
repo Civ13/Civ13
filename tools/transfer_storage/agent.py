@@ -61,6 +61,15 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
             body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'))))
 
+    def status(body):
+        snapshot = store.status()
+        applied = body.get('freight_applied') if isinstance(body, dict) else None
+        # Other /status callers receive the usual summary. The world's poll
+        # may request one missing receipt, with the current save capture limit.
+        if isinstance(applied, list) and len(applied) <= 1024 and all(isinstance(effect, str) for effect in applied):
+            snapshot['freight_credit'] = store.pending_freight_credit(applied)
+        return snapshot
+
     orbital = OrbitalActions(store)
     routes = {
         # Cross-region radio: ephemeral, never in the ledger (radio.py).
@@ -99,11 +108,12 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/train/lookup': lambda body: store.lookup_train(body['id']),
         '/train/pending': lambda body: {'trains': store.pending_train_admissions()},
         '/train/prepare': lambda body: store.prepare_train(body['transfer_id'], body['manifest_hash'], body['reservation']),
-        '/status': lambda body: store.status(),
+        '/status': status,
         '/outbox': lambda body: {'envelopes': store.outbox()},
         '/receive': lambda body: {'reply': store.receive(body['envelope'])},
         '/travel/build': lambda body: {'problem': travel_problem(body['peer'])},
         '/escrow': escrow,
+        '/freight/safehouse/dispatch': lambda body: {'dispatched': store.dispatch_safehouse_forward(body['effect_id'])},
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},

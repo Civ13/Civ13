@@ -715,7 +715,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		var/obj/structure/closet/crate/cart/cart = M
 		cart.player_hitch(user, src)
 		return
-	if (isliving(M) || (istype(M, /obj/structure) && can_load(M)))
+	if (isliving(M) || (istype(M, /obj/structure) && can_load(M, user)))
 		if (!free_seat())
 			to_chat(user, SPAN_WARNING("\The [src] is full."))
 			return
@@ -740,7 +740,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		var/mob/living/L = M
 		if (L.buckled || L.anchored)
 			return FALSE
-	else if (!can_load(M) || !M.persistence_set_loc(loc))
+	else if (!can_load(M, user) || !M.persistence_set_loc(loc))
 		return FALSE
 	take_seat(M, seat)
 	return TRUE
@@ -750,7 +750,12 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return user && !user.incapacitated() && Adjacent(user)
 
 /// Returns TRUE when structure O can be loaded onto the carriage.
-/obj/structure/vehicle/carriage/proc/can_load(obj/structure/O)
+/obj/structure/vehicle/carriage/proc/can_load(obj/structure/O, mob/user = null)
+	var/obj/structure/closet/crate/cart/cart = O
+	if (istype(cart) && cart.hitched_to)
+		if (user)
+			to_chat(user, SPAN_WARNING("Unhitch \the [cart] before loading it onto \the [src]."))
+		return FALSE
 	return istype(O) && O != src && !O.anchored && !istype(O, /obj/structure/vehicle) && !istype(O, /obj/structure/vehicleparts) && !O.buckled_mob && O.bound_width <= world.icon_size && O.bound_height <= world.icon_size
 
 /// Returns the reason animal A cannot be hitched to the carriage, or null if it can.

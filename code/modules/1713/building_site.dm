@@ -57,9 +57,7 @@ var/global/list/cement_mixer_charge = cement_mixer_charge_table()
 		var/held = vars[part[2]]
 		if (held > 0)
 			var/refund_type = kind == /obj/item/stack/material/stone ? /obj/item/stack/material/stone/quarried : kind
-			var/obj/item/stack/S = new refund_type(get_turf(src))
-			S.amount = held
-			S.update_icon()
+			spawn_stack(refund_type, get_turf(src), held)
 			vars[part[2]] = 0
 
 // What the drum still lacks for one batch, or null when it can turn.

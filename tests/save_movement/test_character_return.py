@@ -222,8 +222,10 @@ class ReturnFixture:
         self.store.note_character_return_hold = lambda lobby: self.held.append('Join held for ' + lobby.client.ckey)
         self.env['map_storage'] = self.store
         self.env['agent_control'] = NS(reclaim_inactive_slot=lambda owner: None)
-        for name in ('enter_saved_bed_sleep', 'saved_sleep_bed', 'saved_bed_sleep_refusal'):
-            setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, 'src', True), self.body))
+        for name, args in (('enter_saved_bed_sleep', 'src'), ('saved_sleep_bed', 'src'),
+                           ('saved_bed_sleep_refusal', 'src'), ('saved_bed_placement_refusal', 'src, bed'),
+                           ('apply_saved_bed_sleep', 'src')):
+            setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, args, True), self.body))
 
     def wire_bed(self, bed):
         for name, argument in (('valid_character_bed', 'H'), ('valid_sleep_bed', 'H'),
@@ -244,7 +246,8 @@ class ReturnFixture:
                   'dimension_recovery_required', 'dimension_budget_hold', 'persistence_bed_owner_ckey',
                   'persistence_bed_assigned_at',
                   'note_character_return_hold', 'sleep_occupant', 'valid_sleep_bed', 'saved_sleep_bed',
-                  'saved_bed_sleep_refusal', 'assigned_to_other', 'character_rest_note')
+                  'saved_bed_sleep_refusal', 'saved_bed_placement_refusal', 'apply_saved_bed_sleep',
+                  'assigned_to_other', 'character_rest_note')
         with patch.object(adapter, 'FIELDS', fields):
             return adapter.project(source, declaration, args, self.env, method)
 

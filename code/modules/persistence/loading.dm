@@ -2212,8 +2212,12 @@ var/global/persistence_memory_probe_error
 /datum/level_segment_reader/proc/owns_file(savefile/F)
 	return FALSE
 
+// Lets go of the level's index and cached segments, so a reader something still
+// references never keeps map_saves/<z>.sav open once it is dropped.
 /datum/level_segment_reader/proc/close()
-	return
+	index = null
+	open_files = list()
+	open_order = list()
 
 /datum/level_segment_reader/proc/check_bounds(list/bounds)
 	var/previous = 0

@@ -1,8 +1,5 @@
 /obj/map_metadata/observe_probe/var/inactive_slot_fixture = FALSE
 
-/obj/map_metadata/observe_probe/uses_durable_metadata()
-	return inactive_slot_fixture || ..()
-
 /proc/observe_job_body(account, x, slot = 2)
 	shared_records.add(account, "character_slot", list("slot" = slot, "points" = 100), account)
 	character_slot_forget(account)
@@ -54,6 +51,11 @@
 	first.inducedSSD = TRUE
 	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "eligible"), "an inactive job cannot wake a sleeping character")
 	first.inducedSSD = FALSE
+	agent_control.disconnect_protection_agent = observe_identity().name
+	var/datum/agent_character/disconnect/lease = agent_control.record_disconnect_protection(first, "workerone", first.persistence_owner_ckey, "100000000000000001")
+	observe_check(lease && findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "eligible"), "an existing disconnect lease fences the same body from inactive work")
+	agent_control.revoke_disconnect_protection("workerone", lease)
+	agent_control.disconnect_protection_agent = null
 	var/started_one = !agent_control.start_inactive_slot_job("workerone", 1, 2)
 	var/started_two = !agent_control.start_inactive_slot_job("workertwo", 1, 2)
 	observe_check(started_one && started_two, "two linked accounts can grant one job each")

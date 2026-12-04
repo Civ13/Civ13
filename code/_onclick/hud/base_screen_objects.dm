@@ -48,7 +48,7 @@
 		if ("equip")
 			if (ishuman(usr))
 				var/mob/living/human/H = usr
-				H.quick_equip()
+				H.equip_active_item()
 
 		if ("Reset Machine")
 			usr.unset_using_object()
@@ -823,7 +823,7 @@
 /obj/screen/resist/Click()
 	if (isliving(parentmob))
 		var/mob/living/L = parentmob
-		L.resist()
+		L.attempt_resist()
 //-----------------------resist END------------------------------
 // The craft key as a button: opens the Crafting window for the materials in
 // both hands and on the tiles around the player. Nothing is picked up or spent.
@@ -1089,7 +1089,7 @@
 /obj/screen/equip/Click()
 	if (ishuman(parentmob))
 		var/mob/living/human/H = parentmob
-		H.quick_equip()
+		H.equip_active_item()
 //-----------------------swap------------------------------
 /obj/screen/swap
 	name = "swap hand"
@@ -1115,7 +1115,7 @@
 	update_icon()
 
 /obj/screen/intent/Click()
-	parentmob.a_intent_change("right")
+	parentmob.set_action_intent("right")
 //	update_icon()//update in a_intent_change, because macro
 
 /obj/screen/intent/update_icon()
@@ -1174,28 +1174,28 @@
 	icon_state = "intent_help"
 
 /obj/screen/fastintent/help/Click()
-	parentmob.a_intent_change(I_HELP)
+	parentmob.set_action_intent(I_HELP)
 //	..()
 
 /obj/screen/fastintent/harm
 	icon_state = "intent_harm"
 
 /obj/screen/fastintent/harm/Click()
-	parentmob.a_intent_change(I_HARM)
+	parentmob.set_action_intent(I_HARM)
 //	..()
 
 /obj/screen/fastintent/grab
 	icon_state = "intent_grab"
 
 /obj/screen/fastintent/grab/Click()
-	parentmob.a_intent_change(I_GRAB)
+	parentmob.set_action_intent(I_GRAB)
 //	..()
 
 /obj/screen/fastintent/disarm
 	icon_state = "intent_disarm"
 
 /obj/screen/fastintent/disarm/Click()
-	parentmob.a_intent_change(I_DISARM)
+	parentmob.set_action_intent(I_DISARM)
 //	..()
 
 /obj/screen/nvgoverlay

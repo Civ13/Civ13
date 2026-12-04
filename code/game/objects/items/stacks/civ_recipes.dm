@@ -146,6 +146,9 @@
 			continue
 		if (i[3] == "/obj/structure/researchdesk/chad" && !(map && map.chad_mode_plus))
 			continue
+		// Safe house depots belong to the extraction game mode only.
+		if (i[3] == "/obj/structure/safehouse_depot" && !safehouse_depot_build_allowed())
+			continue
 		// Only explicitly basic recipes bypass node research. Unmapped recipes
 		// fail closed instead of falling through to legacy thresholds.
 		// Era gating (i[12]) applies in both cases.

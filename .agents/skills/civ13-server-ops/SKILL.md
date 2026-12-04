@@ -40,5 +40,7 @@ releases. Launcher internals: [Launcher guide](../../../docs/agent-guides/launch
 
 Upgrading BYOND on the hosts: `civ13-byond-upgrade`.
 
+Reading or fixing live in-game state through the operator agent: `civ13-operator-api`.
+
 Deployment, agent control, MCP and bots:
 [Operations and integrations guide](../../../docs/agent-guides/operations-integrations/README.md).

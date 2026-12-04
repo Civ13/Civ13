@@ -488,7 +488,10 @@
 		fuel += value
 		to_chat(user, SPAN_NOTICE("You feed \the [src]."))
 		return
-	if (!lit && fuel > 0 && isflamesource(O))
+	if (!lit && isflamesource(O))
+		if (fuel <= 0)
+			to_chat(user, SPAN_WARNING("\The [src] has no fuel. Add wood, coal or charcoal first."))
+			return TRUE
 		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."))
 		light_up()
 		return
