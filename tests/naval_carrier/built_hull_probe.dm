@@ -620,9 +620,13 @@ var/naval_runtime_error = FALSE
 	qdel(tiller)
 	naval_check(!crafts.len, "a hull whose tiller is gone is no craft")
 
+#include "boat_turn_cargo.dm"
+
 /proc/naval_run()
 	try
 		naval_checks()
+		boat_turn_modular()
+		boat_turn_built()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
