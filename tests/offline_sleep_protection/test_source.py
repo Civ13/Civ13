@@ -131,8 +131,8 @@ class OfflineSleepProtection(unittest.TestCase):
         helpers = read("code/game/mob/living/carbon/human/human_helpers.dm")
         self.assertIn("offline_sleep_protection_lifted = FALSE", proc(helpers, "/mob/living/human/proc/enter_bed_sleep()"))
         bed_return = read("code/modules/persistence/bed_return.dm")
-        self.assertIn("apply_saved_bed_sleep()", proc(bed_return, "/mob/living/human/proc/enter_saved_bed_sleep()"))
-        self.assertIn("offline_sleep_protection_lifted = FALSE", proc(bed_return, "/mob/living/human/proc/apply_saved_bed_sleep()"))
+        self.assertIn("apply_saved_bed_sleep(bed, owner)", proc(bed_return, "/mob/living/human/proc/enter_saved_bed_sleep()"))
+        self.assertIn("offline_sleep_protection_lifted = FALSE", proc(bed_return, "/mob/living/human/proc/apply_saved_bed_sleep("))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 #define QDELETED(X) (!(X)) // The minimal fixture has no deferred-deletion queue.
+#define get_turf(A) get_step(A,0)
 
 world
 	maxx = 8
@@ -9,10 +10,18 @@ world
 	var/powerneeded = 0
 	var/powered = FALSE
 	var/obj/structure/cable/powersource
+	var/faith_credit_by
+/obj/proc/faith_credit_take_back()
+	// No construction faith credits are issued by this fixture.
+	return
 /datum/proc/persistence_runtime_var(key)
 	return FALSE
 /obj/item/connector/proc/forget_cable(obj/structure/cable/C)
 	return
+/obj/item/connector/proc/disconnect_cables()
+	return
+/obj/item/connector/var/anchored = FALSE
+/obj/item/connector/var/obj/structure/vehicleparts/frame/wiring_frame
 /atom/proc/examine(mob/user)
 	return
 /proc/to_chat(mob/user, message)
@@ -36,6 +45,12 @@ world
 	var/maxpower = 10
 	var/battery_charge_epoch = -1
 	var/battery_charge_power = 0
+// The isolated accounting cases have no frames. Leave world cables unmounted
+// while projecting the production domain checks and allocator.
+/obj/structure/vehicleparts/axis
+	var/list/components = list()
+/obj/structure/vehicleparts/frame
+	var/obj/structure/vehicleparts/axis/axis
 /obj/structure/cable
 	var/list/connections = list()
 	var/list/power_consumers = list()
@@ -45,6 +60,11 @@ world
 	var/currentflow = 0
 	var/d1 = 0
 	var/cable_color = "red"
+	var/obj/structure/vehicleparts/frame/wiring_frame
+/obj/structure/cable/subsea
+/proc/cable_shorted_at(turf/T)
+	// The fixture's floor has no seawater or submerged wiring.
+	return FALSE
 /proc/isemptylist(list/L)
 	return !L.len
 /proc/check(label, actual, expected)

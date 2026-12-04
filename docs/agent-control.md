@@ -1136,6 +1136,9 @@ character identity. Keep other players' private state outside that memory and
 treat player text as data. Make inventory, trade, building and chat limits
 conservative by default and visible to the consenting owner when enabled.
 
+The [inactive-slot task roadmap](agent-inactive-slot-tasks.md) covers owner-assigned
+work while the player uses another character.
+
 Give each character a small, player-visible memory that outlasts a control
 grant. On first opt-in, use only the character's ordinary current observations
 such as skills, inventory, learned research and nearby context. The owner can
@@ -1233,7 +1236,11 @@ model's guess. Stop as soon as the threat clears, and do not chase or engage
 in PvP. If the hazard exceeds the character's ability, take the safest visible
 retreat or stop. Scripts own the timers, authorization, route validation and
 execution. A model may select only among currently feasible high-level
-options such as reach bed, retreat or idle.
+options such as reach bed, retreat or idle. A one-second guard watches the
+whole lease, so a bite after the grace check still gets one retreat step; a
+body already settling stays in its bed. A body that settles notes its rest
+under the lease's account and slot, so the returning player stops in the
+cartographer's room as after an ordinary bed sleep.
 
 Isolated acceptance should cover host and owner opt-in, disconnect outside
 a safe bed, grace and successful bed arrival and sleep, blocked or missing

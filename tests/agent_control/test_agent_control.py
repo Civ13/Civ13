@@ -562,7 +562,7 @@ class SecurityContractTests(unittest.TestCase):
         self.assertRegex(listing, r'if \(C\.awaiting_driver\)\s+row\["waiting"\] = TRUE')
         self.assertIn("last_watch[A.name] = world.time", listing)
         observe = re.search(r"/datum/agent_control/proc/act_character_observe\(.*?(?=\n/)", source, re.S).group(0)
-        self.assertLess(observe.index("character_arg(A, req, allow_disconnect = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
+        self.assertLess(observe.index("character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
 
 
 class HumanControlInputTests(unittest.TestCase):
@@ -1359,6 +1359,24 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual((len(signatures), len(turns), len(lines)), (autopilot.SIGNATURES_KEEP, autopilot.TURNS_KEEP, autopilot.LINES_KEEP))
         self.assertIn("line 4999", lines)
         self.assertNotIn("line 0", lines)
+
+    def test_watch_queues_only_explicit_owner_crossings(self):
+        class Client:
+            def __init__(self):
+                self.calls = []
+
+            def request(self, action, body):
+                self.calls.append((action, body))
+
+        client = Client()
+        autopilot.queue_player_crossings(client, [
+            {"ref": "[0x1]", "kind": "spawned", "sea_crossing": "coast"},
+            {"ref": "[0x2]", "kind": "handover"},
+            {"ref": "[0x3]", "kind": "handover", "sea_crossing": "coast"},
+        ])
+        self.assertEqual(client.calls, [("character_queue", {
+            "character": "[0x3]", "actions": [{"do": "sail_crossing", "destination": "coast"}],
+        })])
 
     def test_watch_plays_characters_an_admin_spawned(self):
         class Proc:

@@ -340,7 +340,7 @@
 		return null
 	var/datum/seabase_plan/D = plan()
 	var/turf/T = get_turf(B)
-	var/result = seabase_found(D, locate(T.x, T.y, sea_layer_z()))
+	var/result = seabase_found(D, locate(T.x, T.y, sea_layer_z()), user)
 	qdel(D)
 	if (istext(result))
 		to_chat(user, SPAN_WARNING(result))
@@ -380,7 +380,7 @@
 // Builds plan D centred on seabed tile centre. Returns the command core, or
 // the reason it cannot be built (nothing is built then).
 /// Founds seabase plan D at centre. Returns the refusal reason when the site is not acceptable.
-/proc/seabase_found(datum/seabase_plan/D, turf/centre)
+/proc/seabase_found(datum/seabase_plan/D, turf/centre, mob/builder)
 	var/reason = seabase_site_refusal(D, centre)
 	if (reason)
 		return reason
@@ -391,22 +391,22 @@
 		var/list/xy = splittext(at, ",")
 		var/list/P = seabase_plan_pieces()[D.cells[at]]
 		var/turf/T = station_plan_turf(centre, text2num(xy[1]), text2num(xy[2]))
-		var/obj/structure/habitat_core/C = habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at) || SOUTH, D.cells[at] != "C")
+		var/obj/structure/habitat_core/C = habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at) || SOUTH, D.cells[at] != "C", builder)
 		C.hull_rating = D.hull_rating
 		if (D.cells[at] == "C")
 			command = C
-	seabase_fit_command(command)
+	seabase_fit_command(command, builder)
 	return command
 
 // The command module's machines: bunks and a crate (the "station" layout),
 // then life support along the north row and a bilge pump and fuel cell on
 // the south row, all on one cable.
 /// Builds out the base around habitat core C according to its plan.
-/proc/seabase_fit_command(obj/structure/habitat_core/C)
+/proc/seabase_fit_command(obj/structure/habitat_core/C, mob/builder)
 	var/cx = C.x
 	var/cy = C.y
 	var/z = C.z
-	habitat_furnish(C, "station")
+	habitat_furnish(C, "station", builder)
 	var/list/spine = orbit_station_cable_run(cx - 1, cy + 1, cx + 1, cy + 1, z)
 	orbit_station_cable_run(cx + 1, cy + 1, cx + 1, cy - 1, z)
 	orbit_station_cable_run(cx, cy - 1, cx + 1, cy - 1, z)

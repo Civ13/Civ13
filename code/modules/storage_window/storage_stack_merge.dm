@@ -72,12 +72,15 @@
 		var/before = other.amount
 		ST.transfer_to(other)
 		if (other.amount > before)
+			other.update_icon()
 			if (!first)
 				first = other
 			if (user)
 				storage_mark_seen(other, user)
 	if (!first)
 		return FALSE
+	if (!QDELETED(ST))
+		ST.update_icon()
 	if (user && !prevent_warning)
 		to_chat(user, SPAN_NOTICE("You add [all_fit ? "\the [first]" : "some"] to the stack in [src]."))
 	if (user && user.s_active == src)

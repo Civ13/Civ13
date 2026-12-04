@@ -298,7 +298,7 @@
 
 		if (opdir1 != 0 && opdir2 != 0)
 			for(var/obj/structure/cable/NCOO in get_turf(get_step(NCC,opdir1)))
-				if ((NCOO.tiledir == NCC.tiledir) && NCOO != NCC)
+				if ((NCOO.tiledir == NCC.tiledir) && NCOO != NCC && NCC.same_wiring_domain(NCOO))
 					if (!(NCC in NCOO.connections) && !list_cmp(NCC.connections, NCOO.connections))
 						NCOO.connections += NCC
 					if (!(NCOO in NCC.connections) && !list_cmp(NCC.connections, NCOO.connections))
@@ -306,7 +306,7 @@
 					to_chat(user, "You connect the two cables.")
 
 			for(var/obj/structure/cable/NCOC in get_turf(get_step(NCC,opdir2)))
-				if ((NCOC.tiledir == NCC.tiledir) && NCOC != NCC)
+				if ((NCOC.tiledir == NCC.tiledir) && NCOC != NCC && NCC.same_wiring_domain(NCOC))
 					if (!(NCC in NCOC.connections) && !list_cmp(NCC.connections, NCOC.connections))
 						NCOC.connections += NCC
 					if (!(NCOC in NCC.connections) && !list_cmp(NCC.connections, NCOC.connections))

@@ -84,6 +84,14 @@
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	initialize_chemical_reagents()
+	var/turf/mapped_turf = locate(6,3,1)
+	var/obj/item/weapon/reagent_containers/food/snacks/octopus/mapped_input = new(mapped_turf)
+	var/obj/structure/dehydrator/mapped_rack = new(mapped_turf)
+	sleep(35)
+	rack_check(mapped_input.loc == mapped_rack.storage, "map startup still hangs colocated starting food")
+	qdel(mapped_rack)
+	qdel(mapped_input)
+	world_setup_finished = TRUE
 	rack_wrapper_refusal(0)
 	rack_wrapper_refusal(1)
 	rack_wrapper_refusal(2)
@@ -231,9 +239,12 @@
 		storage_count++
 	rack_check(storage_count == 1, "rack owns exactly one live runtime storage wrapper")
 	map_storage.clear_bookkeeping()
+	var/obj/item/weapon/reagent_containers/food/snacks/octopus/loose_after_load = new(restored_turf)
 	sleep(170) // Allow native constructor and production after_load/reinit waits, unchanged.
 	rack_check(restored_rack.storage && restored_rack.storage.loc == restored_rack, "restored rack owns live runtime storage")
 	rack_check(restored_input.loc == restored_rack.storage, "production after_load refill recovers paid input")
+	rack_check(loose_after_load.loc == restored_turf, "disk load recovery leaves loose food on the floor")
+	qdel(loose_after_load)
 #ifdef RACK_CONTROL_DUPLICATE
 	var/obj/item/weapon/reagent_containers/food/snacks/octopus/duplicate = new(restored_rack.storage)
 	duplicate.name = restored_input.name
@@ -272,6 +283,8 @@
 	rack_check(live_rack.hang_on(live_input), "live rack accepts input")
 	var/live_name = live_input.name
 	rack_check(live_rack.overlays.len == 1, "hung input is drawn on the rack")
+	var/obj/item/weapon/reagent_containers/food/snacks/octopus/loose_input = new(live_turf)
+	var/loose_name = loose_input.name
 	var/savefile/live_file = new("rack_live_save.sav")
 	live_file["/format_version"] << 2
 	map_storage.clear_bookkeeping()
@@ -281,7 +294,9 @@
 	rack_check(live_input.mouse_opacity == 0, "a dropped rack item cannot be hovered during the save")
 	map_storage.clear_bookkeeping()
 	sleep(40) // re-adoption waits one second, then reinit's own 5-15 tick delay
+	rack_check(loose_input.loc == live_turf && loose_input.name == loose_name, "live save recovery leaves loose food on the floor")
 	rack_check(live_input.loc == live_rack.storage && live_input.name == live_name && live_rack.overlays.len == 1 && live_input.mouse_opacity == initial(live_input.mouse_opacity), "rack re-adopts its input after a live save")
+	qdel(loose_input)
 	// Items a player carried off before re-adoption lose the rack encoding.
 	var/turf/stray_turf = locate(6,2,1)
 	var/obj/item/weapon/reagent_containers/food/snacks/octopus/stray = new(stray_turf)

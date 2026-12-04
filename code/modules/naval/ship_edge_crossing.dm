@@ -136,7 +136,7 @@
 
 // Why she cannot sail over this edge now, or null.
 /// Returns why H cannot sail over the edge of the chart along route, or null.
-/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)
+/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order)
 	if (!islist(route))
 		return "Nothing lies beyond this edge of the chart."
 	if (voyage)
@@ -148,7 +148,7 @@
 		return reason
 	if (!shard_group.peers[route[1]])
 		return "[sea_edge_place(route[1])] is not open to ships yet."
-	reason = sea_edge_seaworthy_refusal()
+	reason = sea_edge_seaworthy_refusal(agent_order)
 	if (reason)
 		return reason
 	var/load = sea_crossing_load(src)
@@ -159,11 +159,11 @@
 // Open water is no place for a raft: a mast or a running engine, and a sailor
 // aboard and awake (one is enough). Why she cannot put out into it, or null.
 /// Returns why the ship is not fit to sail the open sea, or null when she is.
-/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()
+/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order)
 	craft.fit_drives()
 	if (craft.max_speed() < VESSEL_SPEED_SLOW)
 		return "She cannot sail the open sea without a way to sail: rig a mast or fit a running engine."
-	if (!length(voyage_crew()))
+	if (!length(voyage_crew()) && !(agent_order?.helm == src && agent_order.can_sail_unattended()))
 		return "Somebody must be aboard and awake to sail her."
 	return null
 
@@ -184,21 +184,30 @@
 	craft.crew_message(SPAN_NOTICE("The [craft.name] sails on round the world, and the [route[2]] of the [sea_edge_place(route[1])] opens ahead."))
 	return null
 
-/// Continues the ship past the edge of the chart for H when allowed.
-/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)
+/// Continues the ship past the edge of the chart for H. Returns a refusal or null.
+/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null
-	var/reason = sea_edge_refusal(H, route)
+	var/reason = sea_edge_refusal(H, route, agent_order)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
-		return
+		return reason
 	// Choosing "Sail over the horizon" at the helm already gives the order.
 	var/wraps = route[1] == shard_group.region
+	var/datum/sleep_sailing/order = craft.sleep_sailing
+	if (order?.passage)
+		var/why = order.passage_refusal(H, route[1])
+		if (why)
+			to_chat(H, SPAN_WARNING(why))
+			return why
+	else
+		order = null
 	to_chat(H, SPAN_NOTICE("Sailing toward [sea_edge_place(route[1])]."))
 	log_game("Sea edge: [key_name(H)] sails the [craft.name] on to [route[1]] ([route[2]], [round(route[3], 0.01)]).")
-	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]))
+	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]), order, agent_order)
 	if (result)
 		to_chat(H, SPAN_WARNING(result))
+	return result
 
 // ---------------------------------------------------------------- arriving
 

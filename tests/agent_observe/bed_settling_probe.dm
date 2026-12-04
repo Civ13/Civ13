@@ -2,9 +2,6 @@
 // province rules below run on the compiled game, with no client attached.
 /obj/map_metadata/observe_probe/var/bed_fixture = FALSE
 
-/obj/map_metadata/observe_probe/uses_durable_metadata()
-	return bed_fixture || ..()
-
 /proc/observe_bed_lease(x, assigned = TRUE)
 	var/datum/agent_character/player = observe_character(x, 26, "Bed fixture [x]")
 	var/mob/living/human/H = player.body
@@ -54,6 +51,7 @@
 	observe_check(get_turf(H) == goal && get_turf(H) != origin && !!agent_control.disconnect_bed_settling?[walker.account] && !H.inducedSSD, "disconnect protection walks to the exact assigned bed and begins ordinary settling")
 	sleep(10 SECONDS + 3)
 	observe_check(H.inducedSSD && !H.offline_sleep_protected() && get_turf(H) == goal && B.persistence_bed_owner_ckey == walker.owner, "the routed Gaia body completes ordinary vulnerable sleep")
+	observe_check(character_rest_resting(walker.account, owner_key_slot(walker.owner)), "a disconnected body that settles notes its rest for the cartographer's room")
 
 	var/datum/agent_character/disconnect/missing = observe_bed_lease(27, assigned = FALSE)
 	var/mob/living/human/F = missing.body
@@ -93,9 +91,29 @@
 	agent_control.revoke_disconnect_protection(threatened.account)
 	qdel(W)
 
+	// A bite later in the lease, with no new grace check or bed walk, still gets a retreat.
+	var/datum/agent_character/disconnect/late = observe_bed_lease(29, assigned = FALSE)
+	var/mob/living/human/L = late.body
+	var/mob/living/simple_animal/hostile/wolf/LW = new(locate(29, 27, 1))
+	LW.behaviour = "hostile"
+	LW.target_mob = L
+	var/turf/late_standing = get_turf(L)
+	agent_control.check_disconnect_grace(late)
+	observe_check(late.guarding && get_turf(L) == late_standing, "the lease guard starts with no bite to answer")
+	sleep(15)
+	observe_check(get_turf(L) == late_standing && LW.AttackTarget(), "a later ordinary wolf bite lands mid-lease")
+	sleep(15)
+	observe_check(get_dist(L, LW) > get_dist(late_standing, LW) && !L.inducedSSD, "the lease guard retreats from a bite after the grace check")
+	agent_control.revoke_disconnect_protection(late.account)
+	sleep(12)
+	observe_check(!late.guarding, "the lease guard stops once the lease ends")
+	qdel(LW)
+
 /proc/observe_bed_settling_checks()
 	var/obj/map_metadata/observe_probe/M = map
 	var/prior_map_id = map.ID
+	var/prior_persistence = map.persistence
+	map.persistence = TRUE
 	M.bed_fixture = TRUE
 	map.ID = MAP_NOMADS_GAIA
 	agent_control.disconnect_protection_agent = observe_identity().name
@@ -106,6 +124,12 @@
 	var/datum/agent_character/disconnect/gaia = observe_bed_lease(4)
 	var/mob/living/human/G = gaia.body
 	var/obj/structure/bed/GB = gaia.assigned_bed_here()
+	var/obj/structure/bed/UB = unlinked.assigned_bed_here()
+	GB.note_persistence_bed_placement(G)
+	UB.note_persistence_bed_placement(U)
+	fdel(persistence_starter_kit_path(gaia.owner))
+	fdel(persistence_starter_kit_path(unlinked.owner))
+	observe_check(GB.persistence_bed_placed_by == gaia.owner && UB.persistence_bed_placed_by == unlinked.owner, "durable owners can set up their own beds")
 	var/list/seen = observe_call("observe", gaia, list())
 	observe_check(seen["disconnect_protection"]["can_settle_bed"], "an eligible assigned bedside is offered to the disconnect controller")
 	observe_check(!islist(observe_bed_queue(gaia, mixed = TRUE)) && !gaia.queue_serial, "the guarded queue refuses a mixed bedside plan")
@@ -117,6 +141,7 @@
 	sleep(2)
 	var/datum/agent_bed_settling/S = agent_control.disconnect_bed_settling?[gaia.account]
 	observe_check(islist(accepted) && S?.delay == 10 SECONDS && S.deadline >= at_start + 10 SECONDS && !G.inducedSSD, "Gaia settling starts a real ten-second wait before sleep")
+	observe_check(persistence_starter_kit_allowed(gaia.owner), "an admitted sleep timer cannot retire the starter kit")
 	sleep(6)
 	var/expired = observe_call("observe", gaia, list())
 	observe_check(istext(expired) && findtext(expired, "forbidden") && agent_control.disconnect_bed_settling?[gaia.account] == S && !G.inducedSSD, "a near-expiry Gaia lease ends while only its ordinary sleep timer remains")
@@ -187,6 +212,10 @@
 	sleep(max(1, at_start + 10 SECONDS + 4 - world.time))
 	observe_check(G.inducedSSD && !G.offline_sleep_protected() && G.loc == GB.loc && GB.persistence_bed_owner_ckey == gaia.owner, "Gaia sleep finishes in place, vulnerable and without changing bed ownership")
 
+	observe_check(!persistence_starter_kit_allowed(gaia.owner), "real timed sleep in the bed placed by the same slot retires its kit")
+	observe_check(character_rest_resting(gaia.account, owner_key_slot(gaia.owner)), "the same settling also records rest for the cartographer's room")
+	observe_check(persistence_starter_kit_allowed(unlinked.owner), "interrupted bed sleep leaves the starter kit eligible")
+	observe_check(persistence_starter_kit_allowed(owner_key_for(gaia.account, 1)), "completed sleep leaves the sibling slot eligible")
 	observe_disconnect_return_route()
 
 	map.ID = "bed_province_fixture"
@@ -245,4 +274,5 @@
 	M.province_map_loaded = FALSE
 	M.province_map_cache = null
 	map.ID = prior_map_id
+	map.persistence = prior_persistence
 	fdel("SQL/approved.txt")

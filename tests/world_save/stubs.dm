@@ -293,6 +293,10 @@ var/list/mutate_on_tick = null
 // player_reclaim.dm logs a dead body giving up its claim; fixtures keep no game log.
 /proc/log_game(text)
 	return
+// Reduced persistence fixtures contain no delegated character jobs.
+var/datum/agent_control/agent_control = new
+/datum/agent_control/proc/reclaim_inactive_slot(owner)
+	return
 // loading.dm notes a saved field the current code no longer has (code/world.dm).
 /proc/log_world(text)
 	world.log << text

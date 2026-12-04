@@ -268,6 +268,11 @@
 	H.visible_message(SPAN_NOTICE("\The [H] works \the [src] until the dust glows."), SPAN_NOTICE("An ember glows in the notch. You have a few seconds to light something."))
 	addtimer(CALLBACK(src, PROC_REF(snuff)), 5 SECONDS)
 
+/obj/item/weapon/flame/fire_drill/after_load()
+	..()
+	// The short-lived ember expires with its runtime callback.
+	snuff()
+
 /// Puts out the fire drill if it is lit and turns off its light.
 /obj/item/weapon/flame/fire_drill/proc/snuff()
 	if (!lit)

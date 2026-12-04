@@ -56,7 +56,9 @@
 					to_chat(user, SPAN_WARNING("You can't anchor \the [src] here, there's already \a [T] anchored here."))
 					return
 		if (do_ship_fixture_after(user, 15, src) && !QDELETED(src))
-			toggle_anchor(user)
+			if (toggle_anchor(user) && anchored && istype(src, /obj/structure/bed))
+				var/obj/structure/bed/bed = src
+				bed.note_persistence_bed_placement(user)
 			return
 	else if (istype(O, /obj/item/weapon/hammer) && !not_disassemblable)
 		if (!can_dismantle_with_hammer(user))

@@ -31,3 +31,23 @@ shore before its next step. They check the hull, pilot and crate positions.
 
 Not covered: engine-in-gear movement loops, variable wind, and boats crossing
 map areas that block rafts (the Caribbean sea).
+
+The assisted sailing fixture commissions a hull with an assigned berth and an
+authored sea edge. It uses the ordinary movement and helm hooks with a
+synthetic player session and read-only custody reply. It checks launch, a
+manual helm takeover, destination refusal, obstruction, and a full stop at
+the selected crossing. The game sockets stay closed.
+
+The sleeping-passenger case runs two closed worlds and separate transfer
+stores. The fixture supplies the two player-session checks and the peer
+capability response. It exercises the ordinary helm action, party escrow and
+receiving game code, including wake during the last peer check, an older
+receiver, a changed berth, an expired grant, and replay of the passenger's
+arrival. It uses synthetic accounts and no connected game clients.
+
+The AI character-control case exercises an owner-authorized crossing after
+saved-bed sleep. It checks that the game queues only the named crossing,
+refuses a different or unsupported destination, rechecks control before
+escrow and restores the same berth and character on arrival or source
+recovery. It uses synthetic sessions and real isolated region stores to run
+the worker action without a model or an authenticated Dream Seeker client.

@@ -90,6 +90,8 @@ var/global/list/air_crossing_planes = list()
 		return "She has too little fuel to reach that land and fly on after arrival."
 	capture = new
 	capture.ignore_ground = TRUE
+	// A separate destination key store may lack this plane's ignition authority.
+	capture.include_wiring = !airframe.keyed_vehicle_id
 	capture.flight_crew = ready
 	if (!capture.capture(airframe, TRUE, TRUE))
 		return "She cannot make the flight: [capture.last_error || "the aircraft changed"]."
@@ -381,7 +383,7 @@ var/global/list/air_crossing_planes = list()
 		if (!isnum(v) || v < 1 || v > 2000 || v != round(v))
 			return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
-	return codec.validate(plane["record"])
+	return codec.validate(plane["record"], include_wiring = TRUE)
 
 /// Returns TRUE when the air crossing payload P is valid.
 /proc/air_crossing_payload_ok(list/P)
@@ -411,13 +413,14 @@ var/global/list/air_crossing_planes = list()
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
 	codec.allow_sky = TRUE
-	var/obj/structure/vehicleparts/axis/aircraft/A = codec.decode(plane["record"], pivot)
+	var/obj/structure/vehicleparts/axis/aircraft/A = codec.decode(plane["record"], pivot, include_wiring = TRUE)
 	if (!istype(A))
 		if (A)
 			qdel(A)
 		return null
 	var/datum/extraction_vehicle_transfer/transfer = new
 	transfer.ignore_ground = TRUE
+	transfer.include_wiring = TRUE
 	if (transfer.capture(A, TRUE))
 		for (var/obj/O in vehicle_storage_objects(transfer.parts))
 			O.should_save = initial(O.should_save)
