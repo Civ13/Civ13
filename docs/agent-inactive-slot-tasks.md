@@ -49,14 +49,15 @@ pauses between readiness checks. In a region group, use **Check AI job** for
 the waiting reason, work done and remaining order quantities from the worker's
 home. The home must already be running. **Reclaim AI control** cancels the plan.
 
-Ordinary world saves keep the chest contents and the remaining order quantities
-together. After a restart, designate your prior chest again while playing the
-worker, then choose **Resume saved workshop** from your other slot. The home
-checks the saved character life and land and asks the coordinator for a fresh
-grant. After an abrupt stop, wait for the old grant to expire if the coordinator
-still holds it. The saved order stays paused until you resume it. Take older logs
-out for manual use if they already fill the target. A cut that is absent from an
-ordinary save has neither its debit nor its output in that save.
+Workshops pause during ordinary world saves, which keep the chest contents and
+the remaining order quantities together. After a restart, designate your prior
+chest again while playing the worker, then choose **Resume saved workshop** from
+your other slot. The home checks the saved character life and land and asks the
+coordinator for a fresh grant. If the coordinator still holds the old grant
+after an abrupt stop, use **Reclaim AI control** when the home is back. The saved
+order stays paused until you resume it. Take older logs out for manual use if
+they already fill the target. A cut that is absent from an ordinary save has
+neither its debit nor its output in that save.
 
 The world renews a workshop's exact-slot grant with the region coordinator.
 Reclaim retires the grant, and expired grants require a fresh assignment. A
