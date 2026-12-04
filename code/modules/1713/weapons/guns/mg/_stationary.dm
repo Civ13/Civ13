@@ -34,6 +34,7 @@
 	var/can_turn = TRUE // Used for fixed coaxial MGs (like the Breda 30)
 	var/hardness = 10 // How easy bullets can penetrate it
 
+	// Unused since gunners return to their resting offset; kept for old saves.
 	var/user_old_x = 0
 	var/user_old_y = 0
 
@@ -175,31 +176,43 @@
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/update_pixels(mob/user as mob)
 	if(user.buckled)
 		return
-	var/diff_x = 0
-	var/diff_y = 0
+	// Offsets are measured from where the gunner rests, never from where they
+	// were drawn when they took hold: a gunner already drawn shifted would
+	// otherwise keep that shift every time they used a gun.
+	var/diff_x = user.rest_pixel_x()
+	var/diff_y = user.rest_pixel_y()
 	if(dir == EAST)
-		diff_x = -16 + user_old_x
+		diff_x -= 16
 	if(dir == WEST)
-		diff_x = 16 + user_old_x
+		diff_x += 16
 	if(dir == NORTH)
-		diff_y = -16 + user_old_y
+		diff_y -= 16
 	if(dir == SOUTH)
-		diff_y = 16 + user_old_y
+		diff_y += 16
 	animate(user, pixel_x=diff_x, pixel_y=diff_y, 4, 1)
 
 /// Has user take hold of the gun, facing the way it faces and standing on its tile.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/started_using(mob/user as mob, var/need_message = TRUE)
 	if(user.buckled)
 		return
+	// Taking hold again while already on the gun would record the shifted
+	// offset as the gunner's own and leave them shifted after letting go.
+	if(used_by_mob == user && user.using_object == src)
+		return
 	if(need_message)
 		user.visible_message(SPAN_NOTICE("[user.name] handles \the [src]."), SPAN_NOTICE("You handle \the [src]."))
 	used_by_mob = user
 	user.using_object = src
 	user.update_canmove()
+	// Free movement leaves a body at a pixel offset on its tile, and moving by
+	// loc keeps it. Settle the gunner squarely on the gun's tile, or a gunner
+	// who walked up to the handles carries that offset onto the gun and is left
+	// up to half a tile past it when they let go.
+	if(isliving(user))
+		var/mob/living/L = user
+		L.settle_on_tile()
 	user.forceMove(src.loc)
 	user.set_dir(src.dir)
-	user_old_x = user.pixel_x
-	user_old_y = user.pixel_y
 	update_pixels(user)
 	update_layer()
 
@@ -228,9 +241,9 @@
 	used_by_mob = null
 	user.using_object = null
 	user.update_canmove()
-	animate(user, pixel_x=user_old_x, pixel_y=user_old_y, 4, 1)
-	user_old_x = 0
-	user_old_y = 0
+	// Back to the resting offset, which also clears a shift left over from an
+	// earlier release that never restored it.
+	animate(user, pixel_x=user.rest_pixel_x(), pixel_y=user.rest_pixel_y(), 4, 1)
 
 	for (var/datum/action/A in actions)
 		if (istype(A, /datum/action/toggle_scope))
