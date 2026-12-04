@@ -99,9 +99,11 @@
 	var/mob/living/human/H = bodies[1]
 	return inactive_slot_body_ready(H, owner) ? H : null
 
-/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch)
-	if (!(action in list("gather_flint", "study_toolmaking")))
+/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch, work_target)
+	if (!(action in list("gather_flint", "study_toolmaking", "wood_orders")))
 		return "That inactive job is not supported."
+	if (action == "wood_orders" && (!inactive_slot_local_world() || dispatch || !inactive_work_quantity(work_target, 40)))
+		return "Wood orders require a standalone persistent world and a stock target from 1 to 40."
 	reload()
 	var/datum/agent_identity/A = inactive_slot_controller()
 	if (!A)
@@ -122,6 +124,8 @@
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
+	if (action == "wood_orders" && !inactive_work_chest_ready(H, H.inactive_work_chest))
+		return "The character must be by their designated unlocked log chest."
 	var/obj/item/weapon/book/book
 	if (action == "study_toolmaking")
 		book = inactive_slot_toolmaking_book(H)
@@ -143,7 +147,12 @@
 	J.world_key = world_key
 	J.assignment_bridge = transfer_bridge
 	J.admission = persistence_admission_identity
-	J.expires_at = world.time + INACTIVE_SLOT_JOB_TTL
+	if (action == "wood_orders")
+		J.work_chest = H.inactive_work_chest
+		J.work_origin = H.loc
+		J.log_target = work_target
+	else
+		J.expires_at = world.time + INACTIVE_SLOT_JOB_TTL
 	J.status = "assigning"
 	J.detail = "Checking custody and the account's assignment."
 	LAZYINITLIST(inactive_slot_jobs)
@@ -174,20 +183,24 @@
 /datum/agent_character/inactive_slot/proc/activate()
 	status = "waiting"
 	detail = "Waiting for the configured worker."
+	if (action == "wood_orders")
+		detail = work_detail("Preparing the workshop.")
+		schedule_work(1 SECOND)
+		return
 	if (world_key != "local")
 		watch_assignment()
 
 /datum/agent_character/inactive_slot/proc/current()
 	if (!still_registered())
 		return FALSE
-	if (world.time >= expires_at)
+	if (expires_at && world.time >= expires_at)
 		finish_job("stopped", "The job expired.")
 		return FALSE
 	var/refusal = agent_player_link_refusal(owner, linked_id)
 	if (refusal)
 		finish_job("stopped", refusal)
 		return FALSE
-	if (agent_control.inactive_slot_controller() != controller || world_key != inactive_slot_world_key() || map != land || map.ID != land_id || persistence_admission_changed(admission) || persistence_join_held() || map_storage.character_recovery_unready())
+	if (agent_control.inactive_slot_controller() != controller || world_key != inactive_slot_world_key() || map != land || map.ID != land_id || (action != "wood_orders" && persistence_admission_changed(admission)) || persistence_join_held() || map_storage.character_recovery_unready())
 		finish_job("stopped", "The world or host permission changed.")
 		return FALSE
 	var/mob/living/human/H = body
@@ -200,7 +213,7 @@
 	return TRUE
 
 /datum/agent_character/inactive_slot/can_drive(datum/agent_identity/A)
-	return A == controller && current()
+	return action != "wood_orders" && A == controller && current()
 
 /datum/agent_character/inactive_slot/still_registered()
 	return agent_control.inactive_slot_jobs?[account] == src && (status in list("waiting", "working"))
@@ -209,7 +222,8 @@
 	if (!still_registered() && !(status == "assigning" && agent_control.inactive_slot_jobs?[account] == src))
 		return
 	status = new_status
-	detail = reason
+	detail = action == "wood_orders" ? work_detail(reason) : reason
+	stop_work_timer()
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()

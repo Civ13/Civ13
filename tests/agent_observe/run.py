@@ -110,7 +110,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--view-out', type=Path, help='copy the character_view dump the probe made here')
-    parser.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    modes.add_argument('--work-orders', action='store_true', help='run only the standalone wood orders')
     args = parser.parse_args()
     compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
     daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
@@ -161,6 +163,11 @@ def main():
                 return
 
             stage_world(target)
+            if args.work_orders:
+                (target / 'inactive-work-only').touch()
+                checks = run_world(target, 'work orders', [])
+                print(f'PASS: {checks} standalone work order checks')
+                return
             checks = 0
             for phase in ("before restart", "after restart"):
                 (target / 'result.json').unlink(missing_ok=True)

@@ -18,6 +18,35 @@ The host sets `allow_inactive_slot_jobs <agent>` for an existing `characters`-sc
 
 The owner needs a current Discord link recorded by **Verify Discord**. A launcher ticket alone does not grant durable permission. An unavailable verifier and a valid revision removing the link stop work for distinct reasons. Neither is needed for **Reclaim AI control**. The [online handover and disconnect follow-up](https://github.com/Civ13/Civ13/issues/8677) tracks extending the shared gate to those modes, including queued and delayed completions after unlink.
 
+## Wood stock and plank orders on standalone worlds
+
+On an opted-in standalone persistent world, play the character who will work.
+Use **Designate Work Chest** on an empty, unlocked hewn log chest. Leave the
+character awake within reach of the chest and outdoor live trees, with a
+chopping tool in hand. For plank orders, fit a sharpened flint blade in a
+primitive sawmill within reach while playing that character.
+
+From **Characters** while playing your other slot, select **Start wood orders**
+and enter a log stock target between 1 and 40. A tree yields its ordinary batch
+of logs, which can put the chest above the target. To make planks, use **Queue
+planks** to add up to four orders, each for 1 to 40 planks. The mill consumes one
+log and a use of this character's blade per plank and deposits the plank and
+bark in the chest. Orders only use logs this assignment gathered. Existing
+contents and other players' blades are excluded from work orders. Normal
+manual access to the chest and mill still applies.
+
+The job runs in the server and can gather and stock the chest again as logs
+are used. It waits for safe conditions, stamina, a reachable tree or usable
+storage. Full chests, exhausted sources and blocked craft orders get longer
+pauses between checks. The slot shows the waiting reason, work done and
+remaining order quantities. **Reclaim AI control** cancels the whole plan.
+
+The chest contents and slot keys on the chest and blade follow ordinary world
+saves. After a server restart, designate your prior chest again and explicitly
+start a fresh plan. Work already in progress does not replay. This workshop
+option is currently available on standalone worlds. Sharded homes still offer
+flint and study.
+
 ## Follow-up scope
 
 - Evaluate adding the assignment controls to the separate pre-join Gateway roster. Keep ownership and home verification, with no automatic wake. Extend the status view with terminal receipts and explicit milestones. A host or server restart requires new consent for work to resume.

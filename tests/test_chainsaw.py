@@ -52,10 +52,10 @@ class ChainsawTests(unittest.TestCase):
 
     def test_tree_chop_accepts_hatchet_subtypes(self):
         wild = source('code/game/objects/structures/wild.dm')
-        attack = wild[wild.index('/obj/structure/wild/attackby('):]
-        gate = attack[:attack.index('\n', attack.index('if (is_tool(W, TOOL_HATCHET)'))]
+        chop = wild[wild.index('/obj/structure/wild/proc/chop_with_tool('):wild.index('/obj/structure/wild/on_break()')]
+        gate = wild[wild.index('/proc/tree_chopping_tool('):wild.index('/proc/bump_choppable_tree(')]
         self.assertIn('is_tool(W, TOOL_HATCHET)', gate)
-        self.assertIn('30*HT.chopping_speed', attack[:attack.index('/obj/structure/wild/on_break')])
+        self.assertIn('work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT)', chop)
 
     def test_heavy_two_handed_power_tool_like_jackhammer(self):
         for line in ('w_class = ITEM_SIZE_GARGANTUAN', 'slot_flags = SLOT_BACK', 'health = 350'):
@@ -96,14 +96,14 @@ class TreeBumpChopping(unittest.TestCase):
         end = self.wild.index('\n\n', start)
         return self.wild[start:end]
 
-    def test_bump_tool_list_matches_click_chop_gate(self):
-        attack = self.wild[self.wild.index('/obj/structure/wild/attackby('):]
-        gate = attack[:attack.index('\n', attack.index('if (is_tool(W, TOOL_HATCHET)'))]
-        bump_body = self.proc('/proc/tree_chopping_tool(')
-        click = set(re.findall(r'istype\(W, ?(/[\w/]+)\)', gate))
-        bump = set(re.findall(r'istype\(W, ?(/[\w/]+)\)', bump_body))
-        self.assertIn('is_tool(W, TOOL_HATCHET)', bump_body)
-        self.assertEqual(click, bump)
+    def test_click_bump_and_jobs_use_the_same_chop_gate(self):
+        attack = self.proc('/obj/structure/wild/attackby(')
+        chop = self.proc('/obj/structure/wild/proc/chop_with_tool(')
+        gate = self.proc('/proc/tree_chopping_tool(')
+        self.assertIn('if (tree_chopping_tool(W))', attack)
+        self.assertIn('chop_with_tool(W, user)', attack)
+        self.assertIn('!tree_chopping_tool(HT)', chop)
+        self.assertIn('is_tool(W, TOOL_HATCHET)', gate)
 
     def test_human_bump_dispatches_after_mining(self):
         carbon = source('code/game/mob/living/carbon/carbon.dm')

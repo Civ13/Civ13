@@ -1,6 +1,7 @@
 #include "action_contract_probe.dm"
 #include "bed_settling_probe.dm"
 #include "inactive_slot_probe.dm"
+#include "inactive_work_probe.dm"
 #include "sharded_slot_probe.dm"
 #include "sharded_study_probe.dm"
 /world
@@ -48,7 +49,9 @@ var/observe_runtime_error = FALSE
 		A.climate = "temperate"
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
-		if (fexists("custody-region"))
+		if (fexists("inactive-work-only"))
+			observe_inactive_work_orders()
+		else if (fexists("custody-region"))
 			observe_sharded_slot_jobs(trim(file2text("custody-region")))
 		else
 			observe_change_checks()
@@ -62,6 +65,7 @@ var/observe_runtime_error = FALSE
 			observe_view_checks()
 			if (!fexists("memory-slots.sav"))
 				observe_inactive_slot_jobs()
+				observe_inactive_work_orders()
 				observe_bed_settling_checks()
 			observe_memory_slots()
 	catch(var/exception/e)
