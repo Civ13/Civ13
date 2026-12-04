@@ -289,7 +289,7 @@
 	if (received.len > VSIGNAL_TOWER_LOG)
 		received.Cut(1, 2)
 	for (var/mob/living/human/H in range(VSIGNAL_TOWER_WATCH, src))
-		if (signal_fire_can_see(H))
+		if (signal_fire_can_see(H) && signal_fire_open_sky(H))
 			to_chat(H, line)
 
 /obj/structure/semaphore_tower/examine(mob/user)
