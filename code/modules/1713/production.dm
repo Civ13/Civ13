@@ -2257,6 +2257,14 @@
 	else
 		icon_state = "[base_icon]"
 
+/obj/item/weapon/can/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
+/obj/item/weapon/can/after_load()
+	..()
+	update_icon()
+	do_color()
+
 /obj/item/weapon/can/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks) && open)
 		if (stored.len<max_capacity && !sealed)
@@ -2345,6 +2353,9 @@
 
 /obj/item/weapon/can/filled/New()
 	..()
+	// The loader supplies the saved contents; an open can has the default access state.
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
@@ -2386,6 +2397,8 @@
 	var/currspawn = null
 /obj/item/weapon/can/JPNMRE/New()
 	..()
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
