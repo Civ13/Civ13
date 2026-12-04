@@ -100,7 +100,7 @@
 	return inactive_slot_body_ready(H, owner) ? H : null
 
 /datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch)
-	if (!(action in list("gather_flint", "study_toolmaking")))
+	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders")))
 		return "That inactive job is not supported."
 	reload()
 	var/datum/agent_identity/A = inactive_slot_controller()
@@ -109,6 +109,8 @@
 	var/world_key = inactive_slot_world_key()
 	if (!world_key)
 		return "Inactive jobs require a ready persistent world and custody service."
+	if (action == "complete_work_orders" && world_key != "local")
+		return "Faction work orders currently use the standalone slot assignment."
 	var/refusal = agent_player_link_refusal(account, null, TRUE)
 	if (refusal)
 		return refusal
@@ -176,6 +178,8 @@
 	detail = "Waiting for the configured worker."
 	if (world_key != "local")
 		watch_assignment()
+	if (action == "complete_work_orders")
+		addtimer(CALLBACK(src, PROC_REF(work_order_cycle), queue_generation), 1)
 
 /datum/agent_character/inactive_slot/proc/current()
 	if (!still_registered())
@@ -210,6 +214,9 @@
 		return
 	status = new_status
 	detail = reason
+	faction_order_board = null
+	faction_orders_seen = null
+	faction_order_rock = null
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()
@@ -249,6 +256,8 @@
 	return !language_reading_problem(H, B.chapter_language(INACTIVE_SLOT_STUDY_NODE), LANGUAGE_BROKEN) ? B : null
 
 /datum/agent_character/inactive_slot/proc/allows_job_step(list/step)
+	if (action == "complete_work_orders")
+		return FALSE // This job selects and executes bounded local actions itself.
 	if (step["do"] != action)
 		return FALSE
 	if (action == "study_toolmaking")
@@ -274,7 +283,7 @@
 /datum/agent_character/inactive_slot/proc/observe_job(datum/agent_identity/A)
 	issue_queue_guard(A)
 	var/list/rocks = list()
-	var/ready = status == "waiting" && !queue_running && !queue.len
+	var/ready = status == "waiting" && !queue_running && !queue.len && action != "complete_work_orders"
 	if (ready && action == "gather_flint")
 		for (var/obj/structure/wild/rock/R in view(1, body))
 			if (eligible_rock(R))

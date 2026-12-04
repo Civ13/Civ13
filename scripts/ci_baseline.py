@@ -3740,6 +3740,13 @@ SUITES = {
         'shared_paths': ('code/game/mob/login.dm', 'code/game/mob/living/carbon/human/human_life.dm',
                          'code/game/mob/living/carbon/human/human_helpers.dm',
                          'code/modules/1713/siege/turret.dm', 'code/_helpers/view.dm')},
+    'faction_work_orders': {'files': ('tests/faction_work_orders/test_sources.py',),
+        'paths': ('tests/faction_work_orders/', 'code/game/objects/structures/faction_work_orders.dm',
+                  'code/modules/agent_control/inactive_faction_orders.dm'),
+        'shared_paths': ('code/game/objects/structures/noticeboard.dm',
+                         'code/game/mob/groups/faction_treasury.dm',
+                         'code/modules/agent_control/inactive_slot_jobs.dm',
+                         'code/modules/accolades/character_slots.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

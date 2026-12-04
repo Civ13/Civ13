@@ -15,7 +15,7 @@
 	var/datum/lock/board_lock
 
 /obj/structure/noticeboard/persistence_runtime_var(key)
-	return key == "overlays" || ..()
+	return key == "overlays" || key == "work_order_busy" || ..()
 
 /obj/structure/noticeboard/initialize()
 	..()
@@ -43,7 +43,12 @@
 
 /obj/structure/noticeboard/after_load()
 	..()
+	work_orders_register()
 	update_icon()
+
+/obj/structure/noticeboard/Destroy()
+	work_orders_salvage()
+	return ..()
 
 /// Returns TRUE when item I can be pinned to the noticeboard.
 /obj/structure/noticeboard/proc/noticeboard_accepts(obj/item/I)
@@ -189,6 +194,9 @@
 		noticeboard_mount(H)
 		return
 	if (is_tool(W, TOOL_WRENCH))
+		if (work_order_faction)
+			to_chat(H, SPAN_NOTICE("The faction's work board stays fastened in place."))
+			return
 		if (powersource)
 			to_chat(H, SPAN_NOTICE("Remove the cables first."))
 			return
@@ -218,7 +226,41 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover")
+	return list("read", "remove", "cover", "work_designate", "work_post", "work_deliver", "work_cancel", "work_collect")
+
+/obj/structure/noticeboard/ui_action_fields(ui_key, action)
+	if (action == "work_post")
+		return list("commodity", "quantity", "denomination", "pay", "priority")
+	return ..()
+
+/obj/structure/noticeboard/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	var/mob/living/human/H = user
+	var/succeeded = FALSE
+	switch (action)
+		if ("work_designate")
+			succeeded = work_orders_designate(H)
+		if ("work_post")
+			succeeded = work_orders_post(H, params["commodity"], text2num("[params["quantity"]]"), params["denomination"], text2num("[params["pay"]]"), params["priority"] == "urgent")
+		if ("work_deliver")
+			var/id = text2num("[params["value"]]")
+			if (work_orders_member(H))
+				var/obj/item/I = H.get_active_hand()
+				var/obj/item/faction_work_order/O = work_order_find(id)
+				if (O && !faction_work_item_units(I, O.commodity))
+					I = H.get_inactive_hand()
+				var/count = work_orders_deliver(H, id, I)
+				if (count)
+					to_chat(H, SPAN_NOTICE("You delivered [count] unit(s) and received your coins."))
+					succeeded = TRUE
+		if ("work_cancel")
+			succeeded = work_orders_cancel(H, text2num("[params["value"]]"))
+		if ("work_collect")
+			succeeded = work_orders_collect(H)
+		else
+			return ..()
+	if (!succeeded)
+		to_chat(user, SPAN_WARNING("The work board could not complete that action. Check your access, held goods, board space and available coins in your faction's closed treasury."))
+	return TRUE
 
 /obj/structure/noticeboard/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!noticeboard_can_read(user))
@@ -239,7 +281,11 @@
 	var/cover_text = !board_glass ? "Open board: anyone nearby can pin or remove notices." : (closed ? "Glass closed: you can still read the notices." : "Glass open: notices can be pinned or removed.")
 	if (board_glass && board_lock)
 		cover_text += " Use its key to [closed ? "open" : "close"] the glass."
-	open_panel(user, "Notices", 420, 400, list(panel_section("Noticeboard", notes = list(cover_text), items = items, buttons = cover_buttons, empty = "Nothing is pinned here.")), ui = ui, force_open = force_open)
+	var/list/sections = list(panel_section("Noticeboard", notes = list(cover_text), items = items, buttons = cover_buttons, empty = "Nothing is pinned here."))
+	var/list/work = work_orders_panel(user)
+	if (work)
+		sections += list(work)
+	open_panel(user, "Notices", 420, 400, sections, ui = ui, force_open = force_open)
 
 /obj/structure/noticeboard/Topic(href, href_list)
 	if (..())
