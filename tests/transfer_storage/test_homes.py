@@ -100,6 +100,48 @@ class HomeTests(unittest.TestCase):
             self.stores['alpha'].begin_escrow('beta', [payload], fast=True)
         self.assertEqual([], self.stores['alpha'].status()['active'])
 
+    def test_plain_release_survives_restart_without_a_world_save_effect(self):
+        owner = '@2managed@ada'
+        self.coordinator.start_region = 'alpha'
+        self.ask('alpha', owner)
+        self.coordinator.homes_once()
+        self.ask('alpha', owner, 'depart', 'beta')
+        self.coordinator.homes_once()
+        self.assertEqual('HOME', self.ask('beta', owner))
+
+        # An ordinary release changes the durable directory independently of
+        # the world's last committed checkpoint. It is no witness of a death.
+        checkpoint = {'generation': 'before-release', 'effects': [], 'ledger_seq': 0}
+        saved = call(self.urls['beta'], TOKENS['beta'], '/save', checkpoint)
+        self.assertTrue(saved['ok'], saved)
+        self.ask('beta', owner, 'release')
+        self.assertEqual(1, self.coordinator.homes_once())
+        self.assertEqual([], self.stores['beta'].account_requests()['requests'])
+
+        self.stop('beta')
+        self.start('beta')
+        self.coordinator.close()
+        self.coordinator = self.new_coordinator()
+        self.coordinator.start_region = 'alpha'
+        self.assertEqual(0, self.coordinator.homes_once())
+        self.assertEqual('alpha', self.coordinator.home(owner))
+        target = self.stores['alpha'].lobby_account_status(owner)
+        self.assertEqual(('alpha', 'CLEAR'), (target['home'], target['state']))
+        self.assertGreater(target['home_ttl'], 0)
+
+        loaded = call(self.urls['beta'], TOKENS['beta'], '/load', checkpoint)
+        self.assertTrue(loaded['ok'], loaded)
+        self.assertEqual([], loaded['result']['replay'])
+        self.assertEqual(saved['result']['ledger_seq'], loaded['result']['ledger_seq'])
+
+        # Ordinary resuscitation uses this same arrival operation after the
+        # body is already alive. The previous destination snapshot cannot
+        # reserve the replacement life against that later custody change.
+        self.ask('beta', owner, 'arrive')
+        self.assertEqual(1, self.coordinator.homes_once())
+        self.assertEqual('beta', self.coordinator.home(owner))
+        self.assertEqual('beta', self.stores['alpha'].lobby_account_status(owner)['home'])
+
     def test_a_trip_moves_the_home_and_blocks_the_source_meanwhile(self):
         self.ask('alpha', 'val')
         self.coordinator.homes_once()

@@ -306,12 +306,9 @@ cooldown, combat and crafting rules apply.
   death and for a human character whose away-land save is missing. After
   processing it, the directory exposes the new home and custody status. The
   human Join cooldown is tracked by the game client and its local server.
-  Cross-region managed re-entry needs a durable record from the source land
-  that proves the exact dead slot and life, records the cooldown deadline,
-  and can authorize one Join under current custody. The record would need to
-  survive restart and become invalid after a revival, a later life, or a
-  successful Join. The new home carries no death or cooldown proof. Re-entry
-  also waits when the local save is absent or ambiguous.
+  A release can persist across storage restart without any corresponding
+  world save or replay effect. Re-entry also waits when the local save is
+  absent or ambiguous.
 
   A managed character on foot can use ordinary outward movement at a mapped
   land edge when the destination is awake. The transfer store confirms the
@@ -332,6 +329,43 @@ cooldown, combat and crafting rules apply.
   The destination must have the corresponding worker enrollment. The watcher
   rejects a different slot before attempting resume, and starts the next
   character process on the verified port.
+
+#### Bedless return and source death evidence
+
+The existing authenticated `/account` → `/accounts` → `/homes` path can
+carry an optional, versioned death record for the dedicated slot. The
+ordinary untyped `release` would still only route home, including the human
+stranded-save recovery. An older peer or missing, invalid, or unsupported
+record must leave managed Join waiting. The worker and the public Gateway
+route must never mint or settle re-entry evidence.
+
+Three pieces are needed before enabling this flow:
+
+1. **Durable source confirmation.** The game records the actual death of the
+   exact enrolled owner slot and prior life, with the ordinary respawn
+   deadline in the same UTC day and decisecond format used by local managed
+   re-entry. Bind a unique death ID to the source world, its committed save
+   generation or an equivalent replayable effect, and the slot's current home
+   revision in the directory epoch. `/account` currently queues a release
+   independent of `/save` and `/load`. It cannot confirm the source state on
+   its own. Missing or ambiguous saves and unresolved travel must never
+   supply a death record.
+2. **Exclusive claim under current custody.** Commit the proof with the
+   ordinary home move to the configured start region. Require a fresh decision
+   for that exact slot, prior life and destination before Join, after the
+   recorded deadline and with no transfer or return pending. Serialize that
+   decision with the source's revival of the old life. Today resuscitation
+   makes the body alive before it queues an ordinary `arrive` to move home
+   back. A revival that wins must invalidate the record, and a confirmed
+   replacement must retire the old life as the slot's character. A read-only
+   home snapshot cannot claim a record or coordinate this decision.
+3. **Save and restart reconciliation.** Bind the one-use claim to the
+   replacement life and its committed destination save or replayable effect.
+   If the game stops between claim, spawn and save, recover that same outcome
+   or hold for reconciliation. A retry, timeout or stale snapshot must never
+   authorize a second body. Reuse ordinary Nomad Join and starting location
+   checks, and start a new life with fresh memory. Keep assigned-bed re-entry
+   on its existing local path.
 
   The ordinary driver loads and saves memory for this enrolled worker, world
   group, slot and life. Each region has its own file at the configured host
