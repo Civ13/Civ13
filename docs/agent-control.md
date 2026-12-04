@@ -323,6 +323,12 @@ cooldown, combat and crafting rules apply.
   rejects a different slot before attempting resume, and starts the next
   character process on the verified port.
 
+  The ordinary driver loads and saves memory for this enrolled worker, world
+  group, slot and life. Each region has its own file at the configured host
+  endpoint. Travel preserves the life identity, and returning restores the
+  earlier regional observations. A new life in the same slot starts with
+  fresh memory.
+
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
 active hand holds a material stack), the nearest tile of each kind of terrain

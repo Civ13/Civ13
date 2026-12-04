@@ -76,13 +76,18 @@ clear custody. The fixture checks that arrivals preserve carried belongings,
 learned research and skills, that replay leaves one body, and that source
 handles cannot drive the returned character.
 
-Pass `--managed-sea` for the Gaia to Atlantic case. It uses ordinary helm
+Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two
 closed game processes. A fixture denial at the normal escrow boundary verifies
 that the same character can still use the helm. The production watcher then
 follows the authoritative home through a fixture transport and launches a
-deterministic worker substitute on the configured Atlantic game port. The
-hold, hull rebuild, slot resume and inventory all run through game code.
+deterministic worker substitute on the configured game port in each land.
+The fixture verifies the landfall rest and advances its elapsed time before
+the return trip. The hold, hull rebuild, slot resume and inventory all run
+through game code. The normal memory loader keeps local observations separate
+and restores Gaia's memory on return. The first-Join and death fixtures use
+the same loader to check a cold restart, isolated worker, realm and slot
+identities, and a fresh store for a new life.
 
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its

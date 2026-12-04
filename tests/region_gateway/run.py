@@ -19,7 +19,7 @@ from prepare_native import isolated_startup  # noqa: E402
 PREFIX = '.region_gateway_ci'
 EXPECTED_CHECKS = 134
 EXPECTED_FIRST_JOIN_CHECKS = 15
-EXPECTED_COLD_JOIN_CHECKS = 5
+EXPECTED_COLD_JOIN_CHECKS = 8
 EXPECTED_DEATH_CHECKS = 8
 EXPECTED_REENTRY_CHECKS = 13
 
@@ -78,8 +78,11 @@ def check_native(evidence, returncode, head, expected, suffix=''):
 
 
 def run_reentry(daemon, evidence, flags, head):
+    from memory_fixture import check_disk_memory
+
     run_fixture(daemon, evidence, flags, head, 'death', EXPECTED_DEATH_CHECKS)
     run_fixture(daemon, evidence, flags, head, 'reentry', EXPECTED_REENTRY_CHECKS)
+    check_disk_memory(evidence, 'first-life-observation.json', 'new-life-observation.json', same_life=False)
 
 
 def main():
@@ -90,7 +93,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
     modes.add_argument('--managed-travel', action='store_true', help='run the managed on-foot round trip in two native worlds')
-    modes.add_argument('--managed-sea', action='store_true', help='run the Gaia sea crossing and automatic managed resume')
+    modes.add_argument('--managed-sea', action='store_true', help='run the Gaia sea round trip and automatic managed resume')
     modes.add_argument('--managed-reentry', action='store_true', help='run normal managed death and re-entry across a cold restart')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
@@ -132,8 +135,11 @@ def main():
         (evidence / 'data').mkdir()
         daemon = binary / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
         if args.first_join:
+            from memory_fixture import check_disk_memory
+
             run_fixture(daemon, evidence, flags, head, '1', EXPECTED_FIRST_JOIN_CHECKS)
             run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
+            check_disk_memory(evidence, 'first-life-observation.json', 'restored-life-observation.json', same_life=True)
             reentry = evidence / 'managed-reentry'
             reentry.mkdir()
             for ext in ('.dmb', '.rsc'):
@@ -148,7 +154,7 @@ def main():
         elif args.managed_travel or args.managed_sea:
             from travel_fixture import run_managed_travel
             children = run_managed_travel(daemon, evidence, PREFIX, flags, head, sea=args.managed_sea)
-            checks = (('gaia', 7), ('atlantic', 7)) if args.managed_sea else (('northamerica', 12), ('southamerica', 8))
+            checks = (('gaia', 9), ('atlantic', 9)) if args.managed_sea else (('northamerica', 12), ('southamerica', 8))
             for region, count in checks:
                 check_native(evidence / region, children[region].returncode, head, count)
         else:

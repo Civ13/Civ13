@@ -494,6 +494,11 @@ var/global/gateway_probe_runtime_error = FALSE
 /proc/gateway_probe_session_request(action, worker, list/args, token = "fixture_managed_value_0000000000")
 	return json_decode(agent_control.handle(list("agent" = worker, "token" = token, "action" = action, "args" = json_encode(args)), "127.0.0.1"))
 
+/proc/gateway_probe_save_memory_observation(path, grant, worker = "managed")
+	var/list/observed = gateway_probe_session_request("character_observe", worker, list("character" = grant))
+	text2file(json_encode(observed?["result"]), path)
+	return observed?["ok"]
+
 /proc/gateway_probe_managed_session(datum/transfer_bridge/gateway_probe/bridge)
 	var/settings = "agent managed fixture_managed_value_0000000000 managed_character\nagent other fixture_managed_value_0000000000 managed_character\nagent broad fixture_managed_value_0000000000 managed_character,observe\nmanaged_session managed earth ada 2\nmanaged_session broad earth broad 1\n"
 	fdel("config/agent-control.txt")
@@ -704,6 +709,7 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/list/active = gateway_probe_session_request("character_session", "managed", resume)
 	var/grant = active?["result"]?["character"]
 	gateway_probe_check("first_join/ordinary_session_resumes_the_new_body", grant && agent_character_for(H)?.session_owner == owner)
+	gateway_probe_save_memory_observation("first-life-observation.json", grant)
 	var/saved = map_storage.Save_World()
 	if (!saved)
 		world.log << "First Join disk save did not finish: [map_storage.last_error]"
@@ -746,8 +752,42 @@ var/global/gateway_probe_runtime_error = FALSE
 	status["state"] = "CLEAR"
 	r = gateway_probe_session_request("character_session", "managed", resume)
 	gateway_probe_check("cold_join/resumes_imported_body_in_new_process", r?["result"]?["state"] == "active" && H && agent_character_for(H)?.session_owner == owner)
+	gateway_probe_save_memory_observation("restored-life-observation.json", r?["result"]?["character"])
 	r = gateway_probe_session_request("character_join", "managed", list("setup" = list("name" = "Second Fixture")))
 	gateway_probe_check("cold_join/replay_cannot_replace_imported_body", r?["result"]?["state"] == "waiting" && H == region_home_living_body(owner) && length(map_storage.local_character_bodies(owner)) == 1)
+	gateway_probe_memory_enrollments(H, resume, bridge)
+
+// Exercise replacement enrollment and a different slot on the real handler.
+// Even a copied life token on a different saved slot must not alias memory.
+/proc/gateway_probe_memory_enrollments(mob/living/human/H, list/resume, datum/transfer_bridge/gateway_probe/bridge)
+	var/old_grant = agent_character_for(H)?.session_ref
+	var/settings = "agent managed fixture_managed_value_0000000000 managed_character\nagent replacement fixture_managed_value_0000000000 managed_character\n"
+	fdel("config/agent-control.txt")
+	text2file("[settings]managed_session replacement earth firstada 2\n", "config/agent-control.txt")
+	var/list/denied = gateway_probe_session_request("character_observe", "managed", list("character" = old_grant))
+	var/list/r = gateway_probe_session_request("character_session", "replacement", resume)
+	var/worker_result = gateway_probe_save_memory_observation("replacement-worker-observation.json", r?["result"]?["character"], "replacement")
+	gateway_probe_check("cold_join/replacement_worker_cannot_use_previous_grant", denied?["error"] == "forbidden" && worker_result)
+
+	var/mob/living/human/sibling = new(locate(10, 10, 2))
+	sibling.persistence_owner_ckey = owner_key_for("managed@firstada", 3)
+	sibling.agent_memory_incarnation = H.agent_memory_incarnation
+	fdel("config/agent-control.txt")
+	text2file("[settings]managed_session managed earth firstada 3\n", "config/agent-control.txt")
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	var/slot_result = gateway_probe_save_memory_observation("sibling-slot-observation.json", r?["result"]?["character"])
+	gateway_probe_check("cold_join/another_slot_controls_only_its_body", slot_result && agent_character_for(sibling)?.session_owner == sibling.persistence_owner_ckey && !agent_character_for(H))
+
+	var/list/group = json_decode(gateway_probe_group("gaia"))
+	group["group"] = "another-world"
+	shard_group.configure(json_encode(group))
+	bridge.custody_answer["result"]["group"] = "another-world"
+	denied = gateway_probe_session_request("character_session", "managed", resume)
+	fdel("config/agent-control.txt")
+	text2file("[settings]managed_session managed another-world firstada 2\n", "config/agent-control.txt")
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	var/realm_result = gateway_probe_save_memory_observation("another-realm-observation.json", r?["result"]?["character"])
+	gateway_probe_check("cold_join/another_realm_requires_its_own_enrollment", denied?["error"] == "forbidden" && realm_result && agent_character_for(H)?.session_owner == H.persistence_owner_ckey && !agent_character_for(sibling))
 
 /world/New()
 	OpenPort("none")

@@ -815,12 +815,16 @@
 	C.queue_guard_at = world.time
 	C.queue_guard_agent = A.name
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
-	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
+	if (ishuman(M) && !C.handover_ckey && map)
 		var/mob/living/human/owned = M
 		var/region = shard_group?.enabled ? shard_group.region : map.ID
-		var/identity = region ? owned.agent_memory_character(C.owner_agent) : null
+		var/realm = shard_group?.enabled ? shard_group.group : null
+		var/identity
+		if (region && realm && C.session_agent == A)
+			identity = owned.managed_memory_character(A, C.session_owner, realm)
+		else if (region && C.owner_agent)
+			identity = owned.agent_memory_character(C.owner_agent)
 		if (identity)
-			var/realm = shard_group?.enabled ? shard_group.group : null
 			out["memory_identity"] = list("character" = identity, "region" = "[region]", "realm" = realm)
 	// since_rev: only nearby rows that appeared or changed since that observe, and the refs that left.
 	var/since_rev = text2num("[req["since_rev"]]")

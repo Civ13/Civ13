@@ -419,6 +419,15 @@ var/global/list/agent_departures = list()
 	var/static/regex/token = regex(@"^[0-9a-f]{32}$")
 	return istext(value) && length(value) == 32 && token.Find(value)
 
+/proc/agent_memory_owner(owner)
+	var/account = owner_key_account(owner)
+	return is_agent_account(account) || is_managed_player_account(account)
+
+/mob/living/human/proc/ensure_agent_memory_incarnation()
+	if (!agent_memory_incarnation_valid(agent_memory_incarnation))
+		agent_memory_incarnation = md5("agent-memory-life|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	return agent_memory_incarnation
+
 /// Returns an opaque identity for this agent's exact owned slot and life.
 /mob/living/human/proc/agent_memory_character(agent_name)
 	var/account = agent_account_for(agent_name)
@@ -426,9 +435,18 @@ var/global/list/agent_departures = list()
 	var/slot = owner_key_slot(owner)
 	if (!account || !slot || owner_key_for(account, slot) != owner)
 		return null
-	if (!agent_memory_incarnation_valid(agent_memory_incarnation))
-		agent_memory_incarnation = md5("agent-memory-life|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
-	return md5("agent-memory-slot-v2|[owner]|[agent_memory_incarnation]")
+	return md5("agent-memory-slot-v2|[owner]|[ensure_agent_memory_incarnation()]")
+
+// Keep the same life token through ordinary travel. The external identity
+// also depends on the current enrollment, so a new worker starts fresh.
+/mob/living/human/proc/managed_memory_character(datum/agent_identity/A, owner, realm)
+	if (!owner || owner != persistence_owner_ckey || agent_control.managed_session_owner(A) != owner)
+		return null
+	var/needs_save = !agent_memory_incarnation_valid(agent_memory_incarnation)
+	var/incarnation = ensure_agent_memory_incarnation()
+	if (needs_save)
+		shard_group.request_save_soon()
+	return md5("managed-memory-life-v1|[realm]|[A.name]|[owner]|[incarnation]")
 
 // Called by the gate before it deletes the departing body.
 /// Records that H's agent left for destination, keeping a capped list of departures.

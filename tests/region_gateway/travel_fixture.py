@@ -74,6 +74,7 @@ class NativeWorker:
 def watch_sea_trip(evidence, worlds, stop):
     sys.path.insert(0, str(ROOT / 'tools/agent-control'))
     from autopilot import ManagedRegionWatch, watch
+    from memory_fixture import load_memory, save_local_memory, verify_local_memory
 
     while not (worlds['gaia'][0] / 'control' / 'ready').exists():
         if stop.wait(0.04):
@@ -88,21 +89,48 @@ def watch_sea_trip(evidence, worlds, stop):
         return clients[port]
 
     launched = []
+    identities = []
+    regional_memory = {}
+    regions = {port: region for region, port in ports.items()}
+    expected = [ports['gaia'], ports['atlantic'], ports['gaia']]
     routed = ManagedRegionWatch(group, '127.0.0.1', ports['gaia'], clients[ports['gaia']], make_client)
     args = SimpleNamespace(log_dir=str(evidence / 'watch'), pause_file='', managed_session=True, goal='Fixture')
 
     def popen(command, *, stdout, stderr, env):
         port = int(env['CIV13_PORT'])
         launched.append(port)
-        if env['CIV13_HOST'] != '127.0.0.1' or '--no-follow' not in command:
+        if env['CIV13_HOST'] != '127.0.0.1' or '--no-follow' not in command or launched != expected[:len(launched)]:
             raise AssertionError('The child did not use the authorized watcher route')
-        if port == ports['gaia']:
+        region = regions[port]
+        observation = clients[port].request('character_observe', {'character': command[4]})['result']
+        identity = observation['memory_identity']
+        if identity['region'] != region or identity['realm'] != group['group']:
+            raise AssertionError('Observation used a foreign region or world group')
+        identities.append(identity['character'])
+        if len(set(identities)) != 1:
+            raise AssertionError('Ordinary crossing changed the identity of the same life')
+        memory = load_memory(observation, evidence / 'driver-memory', port)
+        label = f'Observed in {region}'
+        if len(launched) < 3:
+            if any(memory.path == saved.path for saved in regional_memory.values()):
+                raise AssertionError('Different lands shared a memory file')
+            save_local_memory(memory, observation, label)
+            regional_memory[region] = memory
+        else:
+            saved = regional_memory[region]
+            if memory.path != saved.path or memory.data['sites'] != saved.data['sites']:
+                raise AssertionError('Returning lost the saved observations for the source region')
+            verify_local_memory(memory, label)
+
+        if len(launched) == 1:
             (worlds['gaia'][0] / 'watch-started').touch()
-        elif port == ports['atlantic']:
-            if launched != list(ports.values()):
-                raise AssertionError(f'Unexpected watcher launches: {launched}')
+        elif len(launched) == 2:
+            for directory, *_ in worlds.values():
+                (directory / 'watch-arrived').touch()
+        else:
             for directory, *_ in worlds.values():
                 (directory / 'watch-resumed').touch()
+            print('PASS managed memory is local in both regions and restored on return', flush=True)
             stop.set()
         return SimpleNamespace(poll=lambda: 0 if stop.is_set() else None)
 
@@ -111,8 +139,8 @@ def watch_sea_trip(evidence, worlds, stop):
             raise KeyboardInterrupt
 
     result = watch(clients[ports['gaia']], args, sleep=sleep, popen=popen, routed=routed)
-    if result != 0 or launched != list(ports.values()):
-        raise ValueError(f'The watcher did not resume the slot on the other game port: {launched}')
+    if result != 0 or launched != expected:
+        raise ValueError(f'The watcher did not resume the slot on both crossings: {launched}')
     (evidence / 'watched-ports.json').write_text(json.dumps(launched), encoding='utf-8')
 
 
@@ -197,7 +225,7 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False):
                 process.wait()
         # The independent ledger provides the home history, not a claim from DM.
         (evidence / 'homes.json').write_text(json.dumps(seen_homes), encoding='utf-8')
-        expected = [source, destination] if sea else [source, destination, source]
+        expected = [source, destination, source]
         if seen_homes != expected or (sea and not refused_first):
             raise ValueError(f'Unexpected authoritative home history: {seen_homes}')
         if watcher:

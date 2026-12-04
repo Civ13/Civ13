@@ -72,13 +72,20 @@
 	gateway_probe_check("managed_sea/ordinary_helm_departure_consumes_source", started && bridge.accepted_escrow && QDELETED(H) && QDELETED(T) && !length(map_storage.local_character_bodies(owner)))
 	var/list/stale = gateway_probe_session_request("character_act", "managed", list("character" = grant, "do" = "face", "dir" = "east"))
 	gateway_probe_check("managed_sea/old_source_handle_refused", stale?["error"] == "forbidden")
-	// Keep the original worker endpoint available until the watcher follows the
-	// coordinator's new home. Nobody switches or retries its port by hand.
+	// Keep both endpoints available for the watcher and the return crossing.
+	for (var/attempt in 1 to 160)
+		if (fexists("watch-arrived"))
+			break
+		sleep(2)
+	gateway_probe_check("managed_sea/no_source_body_after_watcher_follows", fexists("watch-arrived") && !length(map_storage.local_character_bodies(owner)))
+	var/mob/living/human/returned = gateway_managed_fixture_pending(bridge, owner)
+	gateway_probe_check("managed_sea/return_uses_ordinary_escrow_and_one_body", returned && returned.region_arrival_pending && length(map_storage.local_character_bodies(owner)) == 1)
+	text2file("ready", "settle-home")
 	for (var/attempt in 1 to 160)
 		if (fexists("watch-resumed"))
 			break
 		sleep(2)
-	gateway_probe_check("managed_sea/no_source_body_after_watcher_follows", fexists("watch-resumed") && !length(map_storage.local_character_bodies(owner)))
+	gateway_probe_check("managed_sea/watcher_resumes_returned_slot", returned && fexists("watch-resumed") && !returned.region_arrival_pending && agent_character_for(returned)?.session_owner == owner && returned.knows_recipe_node("basic_tools") && istype(returned.l_hand, /obj/item/weapon/paddle))
 
 /proc/gateway_managed_sea_arrive(datum/transfer_bridge/gateway_probe/managed_travel/bridge, owner)
 	var/mob/living/human/H = gateway_managed_fixture_pending(bridge, owner)
@@ -100,11 +107,30 @@
 	gateway_probe_check("managed_sea/replay_preserves_the_one_arrival", H && region_travel_waiting_body(owner) == H && length(map_storage.local_character_bodies(owner)) == 1)
 	text2file("ready", "settle-home")
 	for (var/attempt in 1 to 160)
+		if (fexists("watch-arrived"))
+			break
+		sleep(2)
+	gateway_probe_check("managed_sea/configured_watcher_resumes_the_exact_arrival", H && fexists("watch-arrived") && !H.region_arrival_pending && H.mind?.current == H && agent_character_for(H)?.session_owner == owner)
+	gateway_probe_check("managed_sea/arrived_body_remains_on_its_hull", H && B?.contains(get_turf(H)) && length(map_storage.local_character_bodies(owner)) == 1)
+	if (!H || !T || !B)
+		return
+	var/grant = gateway_managed_fixture_resume()
+	var/list/route = B.sea_edge_link()
+	gateway_probe_check("managed_sea/return_observes_the_normal_landfall_rest", grant && route?[1] == "gaia" && T.landfall_rest_refusal())
+	// Verify the normal gate, then seed elapsed time for its 15-minute wait.
+	T.landfall_at = world.time - (15 MINUTES)
+	H.hand = FALSE
+	text2file("ready", "outbound")
+	var/started = gateway_managed_helm_action(grant, T, "Sail over the horizon")
+	for (var/attempt in 1 to 80)
+		if (QDELETED(H))
+			break
+		sleep(2)
+	gateway_probe_check("managed_sea/ordinary_helm_returns_the_same_sailor", started && bridge.accepted_escrow && QDELETED(H) && QDELETED(T) && !length(map_storage.local_character_bodies(owner)))
+	for (var/attempt in 1 to 160)
 		if (fexists("watch-resumed"))
 			break
 		sleep(2)
-	gateway_probe_check("managed_sea/configured_watcher_resumes_the_exact_arrival", H && fexists("watch-resumed") && !H.region_arrival_pending && H.mind?.current == H && agent_character_for(H)?.session_owner == owner)
-	gateway_probe_check("managed_sea/arrived_body_remains_on_its_hull", H && B?.contains(get_turf(H)) && length(map_storage.local_character_bodies(owner)) == 1)
 
 /proc/gateway_probe_managed_sea(here)
 	gateway_probe_first_join_engine()

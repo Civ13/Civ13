@@ -19,6 +19,7 @@
 	gateway_probe_check("managed_death/normal_join_and_control_before_death", r?["result"]?["state"] == "created" && H && grant && C && ordinary_map_respawn_delay() == 0)
 	if (!H || !grant || !C)
 		return
+	gateway_probe_save_memory_observation("first-life-observation.json", grant)
 	var/generation = C.queue_generation
 	H.known_recipe_nodes |= "basic_tools"
 	// A short real Competitive cooldown uses the ordinary configurable delay.
@@ -101,6 +102,7 @@
 	var/idle_weakness = H?.death_weakness_left
 	r = gateway_probe_session_request("character_session", "managed", list("resume" = TRUE))
 	gateway_probe_check("managed_reentry/resumes_same_slot_with_fresh_grant", r?["result"]?["state"] == "active" && r["result"]["slot"] == before["slot"] && r["result"]["character"] != before["grant"] && H && agent_character_for(H)?.session_owner == owner)
+	gateway_probe_save_memory_observation("new-life-observation.json", r?["result"]?["character"])
 	sleep(4)
 	H?.handle_death_weakness()
 	gateway_probe_check("managed_reentry/ordinary_weakness_expires_with_play", initial_weakness > 0 && idle_weakness == initial_weakness && H?.death_weakness_left < idle_weakness)
