@@ -40,7 +40,9 @@ The ship must be at all stop, not grappled, with the world not saving. Then:
    again, so an engine ship such as the slipway freighter can cross. Built
    walls keep their health (up to 1000000) so a freighter's wheelhouse passes
    the record check. Ladders between her deck and her hold go as ladders and
-   are paired again on arrival. Still refused, and named at the tiller with an
+   are paired again on arrival. A wired sump keeps its mount, switch, battery,
+   and the lead to its own ship circuit. Disconnect shore wiring before leaving.
+   Still refused, and named at the tiller with an
    arrow on deck: an animal a player or agent controls, a ridden animal, a
    loaded cart, a frame vehicle the vehicle codec refuses (see below), anything strapped into a seat that
    is not crew, a body holding a creature, and what only an admin or the map

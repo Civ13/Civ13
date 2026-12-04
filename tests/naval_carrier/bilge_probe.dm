@@ -1883,6 +1883,30 @@ var/naval_runtime_error = FALSE
 	var/full_side = L.bay_capacity(L.bay_at(two_at))
 	var/second_volume = full_side - 0.75
 	L.add_water(second_volume, L.capacity(), two_at)
+	var/turf/pump_site = locate(body.px + one[1], body.py + one[2], body.z)
+	var/obj/structure/cellar_pump/sump/sump = new(pump_site)
+	var/obj/structure/cable/lead = new(pump_site)
+	var/obj/structure/engine/internal/diesel/engine = new(pump_site)
+	engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(pump_site)
+	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
+	engine.fueltank = tank
+	lead.connections |= engine
+	engine.connections |= lead
+	lead.connections |= sump
+	sump.powersource = lead
+	sump.battery = 17
+	sump.on = FALSE
+	var/obj/structure/cable/shore_lead = new(locate(1, 1, 2))
+	lead.connections |= shore_lead
+	shore_lead.connections |= lead
+	var/refusal = sea_crossing_pack(tiller)
+	naval_check(istext(refusal) && (findtext(refusal, "off-ship") || findtext(refusal, "outside the hull")), "crossing names the shore-cable refusal ([istext(refusal) ? refusal : "not refused"])")
+	naval_check(sump.loc == pump_site && sump.powersource == lead && (sump in lead.connections) && sump.battery == 17, "crossing refusal leaves the mounted pump, battery and circuit at the source")
+	naval_check(near(L.water_at(pump_site), 2.5), "crossing refusal leaves water in the source compartment ([L.water_at(pump_site)])")
+	lead.connections -= shore_lead
+	shore_lead.connections -= lead
+	qdel(shore_lead)
 	var/list/packed = sea_crossing_pack(tiller)
 	var/list/R = islist(packed) ? json_decode(json_encode(packed["record"])) : null
 	naval_check(R && sea_crossing_record_ok(R), "wet split hull passes crossing validation after JSON")
@@ -1942,6 +1966,19 @@ var/naval_runtime_error = FALSE
 	var/second_water = arrived.water_at(locate(arrival.x + two[1], arrival.y + two[2], arrival.z))
 	naval_check(near(first_water, 2.5) && near(second_water, second_volume) && near(arrived.water, 2.5 + second_volume), "unequal water crosses in the same physical compartments ([first_water], [second_water], total [arrived.water])")
 	naval_check(near(arrived.bay_capacity(arrived.bay_at(locate(arrival.x + two[1], arrival.y + two[2], arrival.z))), full_side), "turning does not shift a divider tile to the other bay or shrink its brim")
+	var/turf/arrived_pump_site = locate(arrival.x + one[1], arrival.y + one[2], arrival.z)
+	var/obj/structure/cellar_pump/sump/arrived_pump = locate() in arrived_pump_site
+	var/obj/structure/cable/arrived_lead = locate() in arrived_pump_site
+	var/obj/structure/engine/internal/diesel/arrived_engine = locate() in arrived_pump_site
+	naval_check(R["v"] == 2 && arrived_pump?.anchored && arrived_pump.powersource == arrived_lead && (arrived_pump in arrived_lead?.connections), "the shifted hull retains the mounted pump and both ends of its cable link")
+	naval_check(arrived_pump && !arrived_pump.on && arrived_pump.battery == 17 && !arrived.pump_bilge(30), "arrival retains the switch and battery without running the pump")
+	if (arrived_pump && arrived_engine)
+		var/mob/living/human/naval_probe/operator = new(arrived_pump_site)
+		arrived_engine.turn_on(operator)
+		arrived_pump.on = TRUE
+		naval_check(near(arrived.pump_bilge(30), first_water) && near(arrived.water_at(locate(arrival.x + two[1], arrival.y + two[2], arrival.z)), second_volume), "the arriving sump only drains the compartment it serves")
+		naval_check(arrived_pump.battery > 17 && arrived_lead?.power_consumers[arrived_pump] == arrived_pump.powerneeded, "the arriving sump uses the ship circuit rather than spending its battery")
+		qdel(operator)
 	sea_crossing_strip(rebuilt)
 	qdel(rebuilt)
 	sea_crossing_strip(tiller)
