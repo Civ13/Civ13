@@ -14,6 +14,8 @@
 /obj/item/persistence_clear_fixture
 /obj/item/persistence_opaque_fixture
 	opacity = TRUE
+/mob/living/human/persistence_fire_drill_operator/New()
+	return
 /obj/item/persistence_default_light
 	light_range = 2
 	light_power = 1
@@ -164,6 +166,19 @@
 	durable_world_check(allocated > 1 && identities.len == allocated, "allocated corners do not own independent lists")
 	text2file(json_encode(list("corners" = corners.len, "initial_lists" = initial_lists, "allocated_lists" = allocated, "distinct_lists" = identities.len)), "lighting-allocation.json")
 
+/proc/lighting_probe_strike_fire_drill(obj/item/weapon/flame/fire_drill/drill, turf/T)
+	var/mob/living/human/persistence_fire_drill_operator/operator = new
+	operator.loc = T
+	operator.may_do_after = TRUE
+	drill.loc = operator
+	operator.r_hand = drill
+	operator.hand = FALSE
+	drill.attack_self(operator)
+	operator.r_hand = null
+	drill.forceMove(T)
+	operator.loc = null
+	durable_world_check(drill.lit && isflamesource(drill) && drill.light && length(drill.active_timers), "striking a held fire drill did not start its timed ember")
+
 /proc/lighting_saved_ref(savefile/F, wanted_type)
 	F.cd = "/entries"
 	var/list/shards = F.dir.Copy()
@@ -280,6 +295,10 @@
 		lighting_probe_drain()
 		var/list/saved_graph = lighting_graph_snapshot(lamp.light, default_lamp.light)
 		text2file(json_encode(saved_graph), "lighting-graph-before.json")
+		var/turf/drill_turf = locate(6,7,1)
+		var/obj/item/weapon/flame/fire_drill/original_drill = new(drill_turf)
+		new /obj/item/weapon/flame/fire_drill(locate(6,8,1))
+		lighting_probe_strike_fire_drill(original_drill, drill_turf)
 		durable_world_check(map_storage.Save_World(), "lighting world save failed")
 		var/savefile/F = new("map_saves/1.sav")
 		var/lamp_ref = lighting_saved_ref(F, /obj/item/persistence_custom_light)
@@ -315,6 +334,11 @@
 		// Objects recover with startup daylight, before the round restores its saved phase.
 		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/item/weapon/flame/fire_drill/restored_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,7,1)
+		var/obj/item/weapon/flame/fire_drill/unlit_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,8,1)
+		durable_world_check(restored_drill && restored_drill != original_drill, "lit fire drill did not round trip")
+		durable_world_check(!restored_drill.lit && !isflamesource(restored_drill) && !restored_drill.light && !restored_drill.light_range, "saved fire drill retained its short-lived ember after loading")
+		durable_world_check(unlit_drill && !unlit_drill.lit && !unlit_drill.light, "unlit fire drill ignited on load")
 		var/obj/structure/window/classic/stained/restored_window = locate(/obj/structure/window/classic/stained) in locate(7,2,1)
 		durable_world_check(restored_window && restored_window != original_window && restored_window.light && restored_window.light_color == rgb(255, 0, 0), "imported stained glass did not pick up startup daylight")
 		var/process/time_of_day_change/daylight = new
@@ -409,6 +433,7 @@
 		durable_world_check(restored_fire.on && restored_fire.light, "restored campfire went out after one fuel interval")
 		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
 		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
+		lighting_probe_strike_fire_drill(restored_drill, locate(6,7,1))
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
