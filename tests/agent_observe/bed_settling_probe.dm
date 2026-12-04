@@ -213,6 +213,7 @@
 	observe_check(G.inducedSSD && !G.offline_sleep_protected() && G.loc == GB.loc && GB.persistence_bed_owner_ckey == gaia.owner, "Gaia sleep finishes in place, vulnerable and without changing bed ownership")
 
 	observe_check(!persistence_starter_kit_allowed(gaia.owner), "real timed sleep in the bed placed by the same slot retires its kit")
+	observe_check(character_rest_resting(gaia.account, owner_key_slot(gaia.owner)), "the same settling also records rest for the cartographer's room")
 	observe_check(persistence_starter_kit_allowed(unlinked.owner), "interrupted bed sleep leaves the starter kit eligible")
 	observe_check(persistence_starter_kit_allowed(owner_key_for(gaia.account, 1)), "completed sleep leaves the sibling slot eligible")
 	observe_disconnect_return_route()
