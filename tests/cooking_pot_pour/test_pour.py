@@ -95,6 +95,8 @@ class PotKeepsDissolvedReagentsTest(PotSourceTest):
         discard = self.body(self.pot, '/obj/structure/pot/proc/discard_pot_liquid()')
         self.assertEqual(discard.strip().splitlines()[1:], [
             '\tstate = STATE_EMPTY',
+            '\tif (name == "pot of stew")',
+            '\t\tname = initial(name)',
             '\tfood_toxin_origin = null',
             '\treagents.clear_reagents()',
             '\tsalt_water = FALSE',
