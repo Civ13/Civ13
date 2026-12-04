@@ -238,6 +238,10 @@
 		cigarette.smoketime = 2
 		durable_world_check(cigarette.lit && cigarette.light && (cigarette in processing_objects), "cigarette did not start burning")
 		new /obj/item/clothing/mask/smokable/cigarette(locate(8,8,1))
+		var/obj/item/device/uv_light/original_uv = new(locate(1,7,1))
+		original_uv.attack_self(null)
+		durable_world_check(original_uv.on && original_uv.light && (original_uv in processing_objects), "UV light did not start scanning")
+		new /obj/item/device/uv_light(locate(1,8,1))
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -336,6 +340,21 @@
 		durable_world_check(cigarette.smoketime == 1 && cigarette.light, "restored cigarette did not spend its remaining burn time")
 		cigarette.process()
 		durable_world_check(!(cigarette in processing_objects) && QDELETED(cigarette) && (locate(/obj/item/weapon/cigbutt) in cigarette_turf), "restored cigarette did not burn out and leave a butt")
+		var/obj/item/device/uv_light/restored_uv = locate(/obj/item/device/uv_light) in locate(1,7,1)
+		var/obj/item/device/uv_light/off_uv = locate(/obj/item/device/uv_light) in locate(1,8,1)
+		durable_world_check(restored_uv && restored_uv != original_uv && restored_uv.on && restored_uv.light, "UV light did not keep its saved active light")
+		durable_world_check(restored_uv in processing_objects, "restored UV light is missing from object processing")
+		durable_world_check(off_uv && !off_uv.on && !off_uv.light && !(off_uv in processing_objects), "restored switched-off UV light entered object processing")
+		var/obj/effect/decal/cleanable/blood/trace = new(locate(2,7,1))
+		trace.clean_blood()
+		trace.reveal_blood()
+		var/hidden_alpha = trace.alpha
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1, "cleaned fluorescent blood fixture was not hidden")
+		restored_uv.process()
+		durable_world_check(!trace.invisibility && trace.fluorescent == 2, "restored UV light did not reveal nearby blood")
+		restored_uv.attack_self(null)
+		durable_world_check(!restored_uv.on && !restored_uv.light && !(restored_uv in processing_objects), "restored UV light did not stop scanning")
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1 && trace.alpha == hidden_alpha, "switching off restored UV light left the blood visible")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
