@@ -1,7 +1,7 @@
 // Characters sends typed requests through the existing private transfer agent.
 // The home polls only while running. This path never spawns, travels or wakes a body.
 
-/datum/character_slot_window/proc/dispatch_inactive_job(client/C, account, slot, action, quantity)
+/datum/character_slot_window/proc/dispatch_inactive_job(client/C, account, slot, action, quantity, recipe)
 	set waitfor = FALSE
 	if (!C || directory[account] != C)
 		return
@@ -13,7 +13,7 @@
 	if (!remote_ok || inactive_slot_local_world() || slot == active || !character_slot_open(state, slot))
 		to_chat(C, SPAN_WARNING("The character selection or home directory is unavailable."))
 		return
-	if (action in list("gather_flint", "study_toolmaking", "wood_orders", "queue_planks"))
+	if (action in list("gather_flint", "study_toolmaking", "wood_orders", "resume_workshop", "queue_planks", "queue_work"))
 		var/mob/living/human/H = C.mob
 		if (active != state["active"] || !istype(H) || H.stat == DEAD || H.client != C || H.persistence_owner_ckey != owner_key_for(account, active))
 			to_chat(C, SPAN_WARNING("Join as your active character before assigning an inactive job."))
@@ -29,6 +29,11 @@
 		if (!inactive_work_quantity(quantity, 40))
 			return
 		command["quantity"] = quantity
+	if (action == "queue_work")
+		if (!inactive_work_recipe_quantity(recipe, quantity))
+			return
+		command["quantity"] = quantity
+		command["recipe"] = recipe
 	var/list/result = inactive_dispatch_submit_result(command)
 	if (directory[account] == C)
 		to_chat(C, SPAN_NOTICE(istext(result?["detail"]) ? html_encode(result["detail"]) : inactive_dispatch_message(result?["state"])))
@@ -60,8 +65,8 @@
 			return "The job is waiting for the configured AI worker."
 		if ("WORKING")
 			return "The AI job is in progress."
-		if ("PLANKS_QUEUED")
-			return "Plank order queued. Use Check AI job for progress."
+		if ("PLANKS_QUEUED", "ORDER_QUEUED")
+			return "Workshop order queued. Use Check AI job for progress."
 		if ("NO_JOB")
 			return "That character has no active AI job."
 		if ("UNLINKED")
@@ -135,7 +140,7 @@
 		J.current()
 
 /datum/agent_control/proc/apply_inactive_dispatch(list/command, account, slot, active_slot, action)
-	if (action == "status" || action == "reclaim" || action == "queue_planks")
+	if (action in list("status", "reclaim", "queue_planks", "queue_work"))
 		var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[account]
 		if (J?.owner != command["owner"] || J.grant_id != command["grant"])
 			return "NO_JOB"
@@ -143,22 +148,23 @@
 			if (reclaim_inactive_slot(J.owner) || (J.action == "wood_orders" && J.status == "stopped"))
 				return "RECLAIMED"
 			return "NO_JOB"
-		if (action == "queue_planks")
+		if (action == "queue_planks" || action == "queue_work")
 			if (!inactive_dispatch_current(command, character_slot_state(account, TRUE)))
 				return "ACTIVE_SLOT"
 			if (!agent_player_links_current(TRUE))
 				return "VERIFIER_UNAVAILABLE"
 			if (!agent_player_discord_link(account))
 				return "UNLINKED"
-			command["detail"] = J.queue_planks(command["quantity"])
-			return command["detail"] ? "ORDER_REFUSED" : "PLANKS_QUEUED"
+			var/recipe = action == "queue_planks" ? "planks" : command["recipe"]
+			command["detail"] = J.queue_work_order(recipe, command["quantity"])
+			return command["detail"] ? "ORDER_REFUSED" : (action == "queue_planks" ? "PLANKS_QUEUED" : "ORDER_QUEUED")
 		if (J.status == "assigning" || J.current())
 			if (J.action == "wood_orders")
 				command["detail"] = J.detail
 				return "WORKSHOP"
 			return J.status == "working" ? "WORKING" : "WAITING_WORKER"
 		return "NO_JOB"
-	if (!(action in list("gather_flint", "study_toolmaking", "wood_orders")) || command["grant"] != command["id"])
+	if (!(action in list("gather_flint", "study_toolmaking", "wood_orders", "resume_workshop")) || command["grant"] != command["id"])
 		return "UNAVAILABLE"
 	if (!isnum(command["remaining_ds"]) || command["remaining_ds"] < 55)
 		return "UNAVAILABLE"
@@ -173,10 +179,11 @@
 	var/datum/agent_character/inactive_slot/live = inactive_slot_jobs?[account]
 	if (live?.status == "assigning" || live?.current())
 		return "BUSY"
-	var/refusal = start_inactive_slot_job(account, active_slot, slot, action, null, command, command["quantity"])
+	var/resume = action == "resume_workshop"
+	var/refusal = start_inactive_slot_job(account, active_slot, slot, resume ? "wood_orders" : action, null, command, command["quantity"], resume)
 	if (!refusal)
 		return "ASSIGNED"
-	if (action == "wood_orders")
+	if (action == "wood_orders" || resume)
 		command["detail"] = refusal
 		return "ORDER_REFUSED"
 	return "INELIGIBLE"

@@ -155,6 +155,17 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(report, self.request('gaia', 'status', status))
         self.assert_no_home_effect()
 
+    def test_typed_recipe_is_immutable_between_request_and_receipt(self):
+        packet = dict(command(1, action='queue_work'), recipe='stone_bricks', quantity=4)
+        box = DispatchMailbox(lambda: 100.0)
+        for replacement in (dict(quantity=3), dict(recipe='new_product'), dict(recipe=['planks'])):
+            response = call(*self.endpoints['gaia'], '/inactive-dispatch/submit', {**packet, **replacement})
+            self.assertFalse(response.get('ok'))
+        self.assertEqual({'state': 'QUEUED'}, box.submit(packet))
+        self.assertEqual({'state': 'BUSY'}, box.submit(dict(packet, recipe='planks')))
+        self.assertEqual({'state': 'UNAVAILABLE'}, box.status(dict(packet, recipe='planks')))
+        self.assertEqual('stone_bricks', box.pending()['command']['recipe'])
+
     def test_reclaim_overtakes_a_routed_workshop_start(self):
         self.request('frontier', 'take')
         start = dict(command(1, action='wood_orders'), quantity=7)

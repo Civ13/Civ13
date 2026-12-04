@@ -48,7 +48,7 @@ def call(url, token, path, body=None, timeout=5):
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
-from tools.transfer_storage.inactive_dispatch import JOBS, ROUTE_RESULTS, account_for, command_result, valid_command, valid_id
+from tools.transfer_storage.inactive_dispatch import JOBS, ORDER_COMMANDS, ROUTE_RESULTS, account_for, command_result, valid_command, valid_id
 from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
@@ -326,7 +326,7 @@ class CoordinatorQueries:
             return False
 
     def _inactive_dispatch_route(self, origin, owner, active, action, command_id):
-        if action in JOBS or action == 'queue_planks':
+        if action in JOBS or action in ORDER_COMMANDS:
             source = self.inactive_custody(origin, active)
             if source['state'] != 'LOCAL':
                 return {'state': source['state'] if source['state'] in ROUTE_RESULTS else 'UNAVAILABLE'}
