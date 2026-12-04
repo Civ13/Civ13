@@ -209,6 +209,9 @@
 		return list("refusal" = e.desc || e.name)
 
 /proc/boat_probe_agent_helm_depart(datum/transfer_bridge/berth_probe/bridge)
+	var/datum/agent_sea_crossing/unassigned = new
+	boat_check(unassigned.refusal(), "an order constructed with no player cannot authorise travel")
+	qdel(unassigned)
 	var/datum/agent_identity/driver = boat_identity()
 	agent_control.agents[driver.name] = driver
 	for (var/x in 27 to 29)

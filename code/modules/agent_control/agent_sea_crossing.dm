@@ -18,6 +18,8 @@
 
 /datum/agent_sea_crossing/New(datum/agent_character/C, obj/structure/hull_tiller/T, obj/structure/bed/B, list/edge)
 	..()
+	if (!ishuman(C?.body) || !T || !B || !islist(edge))
+		return
 	controller = C
 	sailor = C.body
 	helm = T
@@ -31,7 +33,7 @@
 	until = world.time + 3 MINUTES
 
 /datum/agent_sea_crossing/proc/refusal(datum/travel_hold/escrow_hold)
-	if (!controller.handover_ckey || !controller.handover_current(generation) || world.time >= until)
+	if (!controller?.handover_ckey || !controller.handover_current(generation) || world.time >= until)
 		return "AI character control has ended or the crossing order expired."
 	if (QDELETED(sailor) || sailor.stat != CONSCIOUS || sailor.inducedSSD || sailor.sleeping || sailor.paralysis || sailor.stunned || sailor.weakened || sailor.resting || (sailor.status_flags & FAKEDEATH) || sailor.restrained() || sailor.buckled)
 		return "The character must be awake and able to use the helm."
@@ -64,7 +66,7 @@
 	return bodies.len == 1 && bodies[1] == sailor && helm.crossing_continues(course_hold, null) && escrow_hold?.active() && sailor.travel_hold == escrow_hold
 
 /datum/agent_sea_crossing/proc/execute(datum/agent_identity/A)
-	if (started || controller.sea_crossing_order != src)
+	if (started || controller?.sea_crossing_order != src)
 		return "This order was already taken or cancelled."
 	started = TRUE
 	driver = A
