@@ -2551,7 +2551,13 @@ class RegionHost(Host):
             fields = gaia_host.warning_fields(before, warning)
             if automatic:
                 fields = {**(fields or {}), 'only_if_empty': '1'}
-            if gaia_host.world_unplayed(before):
+            held = [item.name for item in self.save_locks()]
+            if gaia_host.world_unplayed(before) and held:
+                # Gaia, 2026-12-04: the running world still held 2.sav open from its load, and
+                # the unsaved handover failed on its lock file. A save lets go of those files
+                # first, so the world saves after all.
+                self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
+            elif gaia_host.world_unplayed(before):
                 # Nobody has played since this world started: its last save is moved as it is
                 # (Val, 2026-12-02). A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
