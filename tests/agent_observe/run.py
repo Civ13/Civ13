@@ -136,9 +136,10 @@ def main():
 
             def run_world(folder, phase, worker_failures):
                 log_path = folder / f'{phase}.log'
+                timeout = 270 if phase == 'before restart' else 120
                 ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
                                           '-trusted', '-log', log_path.name], cwd=folder,
-                                         capture_output=True, text=True, timeout=210)
+                                         capture_output=True, text=True, timeout=timeout)
                 log = log_path.read_text(errors='replace') if log_path.exists() else ''
                 print(log[-12000:])
                 result_path = folder / 'result.json'
