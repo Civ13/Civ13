@@ -115,7 +115,8 @@
 		register_state = ""
 		return
 	var/list/state = B.body_state()
-	state["speed"] = craft.speed
+	// A temporary character-control order cannot survive a reload.
+	state["speed"] = craft.agent_sea_approach ? VESSEL_SPEED_STOP : craft.speed
 	state["anchored"] = craft.anchored
 	// Her place and motion on the open sea chart (open_sea_chart.dm).
 	var/list/passage = craft.open_sea_state()
@@ -193,6 +194,7 @@
 		commission_menu(H)
 		return
 	sleep_sailing_helm_input(H)
+	reclaim_agent_approach(H)
 	craft.fit_drives()
 	// At sea on the world chart (ship_voyage.dm), or bound for a land woken for
 	// her (ship_crossing.dm): nobody steers until she is back, ashore or gone.
@@ -248,6 +250,7 @@
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
 		return
+	reclaim_agent_approach(H)
 	if (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull"))
 		var/plank = craft.gangplank_refusal()
 		if (plank)

@@ -288,24 +288,25 @@ class BirthChartTravel(unittest.TestCase):
                 self.assertEqual(result, "recorded" if case == "supported" else None)
                 self.assertEqual(len(calls), 2 if case == "supported" else 1)
 
-        berth = json.dumps({"kind": "character", "sea_berth": {"to": "land"}}, separators=(',', ':'))
-        for capable, current in ((False, True), (True, False), (True, True)):
-            with self.subTest(berth_receiver=capable, order_current=current):
-                calls.clear()
-                capabilities["sea_berth_passage"] = capable
+        for field, capability in (("sea_berth", "sea_berth_passage"), ("sea_helm_berth", "sea_helm_berth")):
+            berth = json.dumps({"kind": "character", field: {"to": "land"}}, separators=(',', ':'))
+            for capable, current in ((False, True), (True, False), (True, True)):
+                with self.subTest(berth_field=field, berth_receiver=capable, order_current=current):
+                    calls.clear()
+                    capabilities[capability] = capable
 
-                def check_order():
-                    calls.append(("guard", "land"))
-                    return current
+                    def check_order():
+                        calls.append(("guard", "land"))
+                        return current
 
-                result = escrow("land", [berth], True, guard=SimpleNamespace(Invoke=check_order))
-                expected = [("poll", "land")]
-                if capable:
-                    expected.append(("guard", "land"))
-                    if current:
-                        expected.append(("/escrow", ("land", [berth], True)))
-                self.assertEqual(calls, expected)
-                self.assertEqual(result, "recorded" if capable and current else None)
+                    result = escrow("land", [berth], True, guard=SimpleNamespace(Invoke=check_order))
+                    expected = [("poll", "land")]
+                    if capable:
+                        expected.append(("guard", "land"))
+                        if current:
+                            expected.append(("/escrow", ("land", [berth], True)))
+                    self.assertEqual(calls, expected)
+                    self.assertEqual(result, "recorded" if capable and current else None)
 
 
 class Bridge(unittest.TestCase):

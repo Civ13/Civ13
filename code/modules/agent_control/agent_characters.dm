@@ -184,6 +184,7 @@
 		return FALSE
 	agent_characters -= body
 	handover_client = null
+	sea_crossing_order?.stop_approach(reason)
 	sea_crossing_order = null
 	cancel_queue(reason)
 	return TRUE

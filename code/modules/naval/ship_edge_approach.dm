@@ -60,7 +60,7 @@
 // After each hop: every few hops the navigator reckons what lies ahead.
 /// Periodically checks for a place over the horizon ahead and notifies the navigator.
 /datum/craft/proc/sea_approach_notice()
-	if (sleep_sailing?.sailing)
+	if (sleep_sailing?.sailing || agent_sea_approach)
 		return
 	if (++sea_approach_hops < SEA_APPROACH_HOPS)
 		return

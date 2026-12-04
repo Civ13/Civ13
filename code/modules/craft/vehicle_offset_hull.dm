@@ -181,6 +181,8 @@
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
 /// Timer callback that moves the hull by one offset pulse, or squares it when it should not move.
 /datum/craft/proc/offset_tick()
+	if (agent_sea_approach && !agent_sea_approach.may_advance())
+		return
 	if (sleep_sailing && !sleep_sailing.may_advance())
 		return
 	// Coming about: she holds where she is until the turn squares her.
@@ -208,6 +210,9 @@
 	// A mast lost since the last pulse slows her at once.
 	var/was = speed
 	sail_trim()
+	if (agent_sea_approach && thrust() <= 0)
+		agent_sea_approach.stop_approach("The approach lost its sail or engine.")
+		return
 	if (speed != was)
 		start_sailing()
 		return

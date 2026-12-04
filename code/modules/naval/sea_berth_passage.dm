@@ -68,11 +68,15 @@
 
 // A berth record is only valid on the member carrying the ship, for a bed
 // actually packed as cargo on that ship's main deck. No grant or controller
-// authority travels, and the sleeping state is the only special arrival effect.
+// authority travels. Only the sleeping passenger receipt restores sleep.
 /proc/sea_berth_payload_ok(list/P)
-	if (!("sea_berth" in P))
+	var/sleeping = ("sea_berth" in P)
+	var/awake = ("sea_helm_berth" in P)
+	if (!sleeping && !awake)
 		return TRUE
-	var/list/entry = P["sea_berth"]
+	if (sleeping && awake)
+		return FALSE
+	var/list/entry = sleeping ? P["sea_berth"] : P["sea_helm_berth"]
 	var/list/ship = P["ship"]
 	if (!islist(entry) || entry.len != 6 || !islist(ship) || !islist(P["sea_edge"]) || !shard_id_valid(entry["to"]) || entry["to"] == P["from"])
 		return FALSE
@@ -95,30 +99,44 @@
 		return matches == 1
 	return FALSE
 
-/proc/sea_berth_turf(list/P, obj/structure/hull_tiller/T, incoming)
-	var/list/entry = P["sea_berth"]
+/proc/sea_berth_turf(list/P, obj/structure/hull_tiller/T, incoming, mob/living/human/H)
+	var/list/entry = P["sea_berth"] || P["sea_helm_berth"]
 	var/datum/craft_body/built/hull = T?.body()
 	if (!entry || !hull?.placed() || (incoming ? entry["to"] : P["from"]) != shard_group.region || T.crossing_voyage != P["voyage"])
 		return null
 	var/turf/deck = locate(hull.px + entry["x"], hull.py + entry["y"], hull.z)
-	return hull.contains(deck) ? deck : null
+	if (!hull.contains(deck))
+		return null
+	if (P["sea_helm_berth"])
+		var/obj/structure/bed/berth = sea_berth_on_tile(deck, entry, H)
+		if (!berth?.valid_character_bed(H))
+			return null
+	return deck
+
+/proc/sea_berth_on_tile(turf/deck, list/entry, mob/living/human/H)
+	var/obj/structure/bed/berth
+	for (var/obj/structure/bed/B in deck)
+		if (B.persistence_bed_owner_ckey != entry["owner"] || QDELETED(B))
+			continue
+		if (berth || "[B.type]" != entry["type"] || !B.valid_sleep_bed(H))
+			return null
+		berth = B
+	return berth
 
 /proc/sea_berth_restore(mob/living/human/H, list/P, obj/structure/hull_tiller/T, incoming)
-	var/list/entry = P["sea_berth"]
+	var/list/entry = P["sea_berth"] || P["sea_helm_berth"]
 	if (!entry || H.persistence_owner_ckey != entry["owner"])
 		return
 	H.scholar_life_id = entry["life"]
 	H.last_sea_berth_voyage = P["voyage"]
-	var/turf/deck = sea_berth_turf(P, T, incoming)
-	var/obj/structure/bed/berth
-	if (deck && H.loc == deck)
-		for (var/obj/structure/bed/B in deck)
-			if (B.persistence_bed_owner_ckey != H.persistence_owner_ckey || QDELETED(B))
-				continue
-			if (berth || "[B.type]" != entry["type"] || !B.valid_sleep_bed(H))
-				berth = null
-				break
-			berth = B
+	var/turf/deck = sea_berth_turf(P, T, incoming, H)
+	var/obj/structure/bed/berth = deck && H.loc == deck ? sea_berth_on_tile(deck, entry, H) : null
+	if (P["sea_helm_berth"])
+		if (berth)
+			to_chat(H, SPAN_NOTICE("Your helm order ended at your assigned berth. You can use Sleep here when it is safe."))
+		else
+			to_chat(H, SPAN_WARNING("Your assigned berth could not be restored after the crossing."))
+		return
 	if (!berth || !H.enter_bed_sleep())
 		to_chat(H, SPAN_WARNING("Your assigned berth could not be restored after the crossing."))
 		return
@@ -130,7 +148,7 @@
 	H.sleep_sailing_status = incoming ? "You reached [shard_group.name || shard_group.region] asleep in your assigned berth." : "The crossing was turned back. You are asleep in your berth in the source region."
 
 /proc/sea_berth_already_arrived(list/P)
-	var/list/entry = P["sea_berth"]
+	var/list/entry = P["sea_berth"] || P["sea_helm_berth"]
 	if (!entry)
 		return FALSE
 	for (var/mob/living/human/H in map_storage.local_character_bodies(P["owner"]))

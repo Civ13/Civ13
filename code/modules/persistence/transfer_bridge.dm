@@ -145,6 +145,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/needs_immunization = FALSE
 	var/needs_airship = FALSE
 	var/needs_sea_berth = FALSE
+	var/needs_sea_helm_berth = FALSE
 	var/needs_stamina = FALSE
 	var/needs_mastery = FALSE
 	for(var/payload in payloads)
@@ -159,15 +160,19 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			needs_airship = TRUE
 		if(findtextEx(payload, "\"sea_berth\":"))
 			needs_sea_berth = TRUE
+		if(findtextEx(payload, "\"sea_helm_berth\":"))
+			needs_sea_helm_berth = TRUE
 		if(findtextEx(payload, "\"skill_mastery\":"))
 			needs_mastery = TRUE
 		if(findtextEx(payload, "\"stamina_effort\":"))
 			needs_stamina = TRUE
-	if(needs_airship || needs_mastery || needs_stamina || needs_sea_berth)
+	if(needs_airship || needs_mastery || needs_stamina || needs_sea_berth || needs_sea_helm_berth)
 		if(!shard_group.poll_peer(peer) || shard_group.peer_transfers_held(peer))
 			return null
 		var/list/receiver = shard_group.peers[peer]
 		if(needs_sea_berth && receiver["sea_berth_passage"] != TRUE)
+			return null
+		if(needs_sea_helm_berth && receiver["sea_helm_berth"] != TRUE)
 			return null
 		if(needs_stamina && receiver["stamina_effort_records"] != TRUE)
 			return null
