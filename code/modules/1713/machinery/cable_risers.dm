@@ -35,7 +35,9 @@
 		if (!T)
 			continue
 		for (var/obj/item/connector/riser/R in T)
-			if (R != src && R.anchored && !QDELETED(R) && !istype(R, /obj/item/connector/riser/coupler))
+			if (R == src || !R.anchored || QDELETED(R) || istype(R, /obj/item/connector/riser/coupler))
+				continue
+			if (wiring_frame ? (R.wiring_frame && R.wiring_frame.axis == wiring_frame.axis) : !R.wiring_frame)
 				partners |= R
 	return partners
 
@@ -47,7 +49,7 @@
 	for (var/obj/item/connector/riser/R in riser_partners())
 		for (var/obj/structure/cable/A in turflist)
 			for (var/obj/structure/cable/B in R.turflist)
-				if (QDELETED(A) || QDELETED(B) || A.loc != loc || B.loc != R.loc)
+				if (QDELETED(A) || QDELETED(B) || A.loc != loc || B.loc != R.loc || !A.same_wiring_domain(B))
 					continue
 				if (!A.riser_links)
 					A.riser_links = list()

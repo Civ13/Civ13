@@ -255,6 +255,7 @@
 	var/list/found = list()
 	var/list/accounts = list()
 	var/list/connected_tanks = list()
+	var/list/electrical_parts = list()
 	var/list/objects = list()
 	var/list/tiles = list()
 	var/packed_bytes = 0
@@ -303,6 +304,8 @@
 			// survive as a second copy on the source deck.
 			objects += M
 			objects += airship_voyage_contained(M)
+			if (sea_wiring_kind(M.type))
+				electrical_parts[E] = M
 			entries += list(E)
 			if (entries.len > AIRSHIP_VOYAGE_TILE_ENTRIES)
 				return "Too much cargo is stacked on one part of the deck."
@@ -312,6 +315,12 @@
 	if (found.len != crew.len)
 		return "The crew changed. Set out again when everyone is ready."
 	var/list/R = list("v" = 1, "id" = voyage_hull_id || md5("airship-voyage-preview"), "name" = craft.name, "dir" = B.dir, "side" = side, "along" = along, "origin" = list(x, y, z), "helm_health" = health, "tiles" = tiles)
+	var/wiring = sea_wiring_pack(airship_voyage_wiring_view(R), electrical_parts)
+	if (istext(wiring))
+		return "She cannot fly across: [wiring]."
+	if (length(wiring))
+		R["v"] = 2
+		R["wiring"] = wiring
 	if (!airship_voyage_record_ok(R))
 		return "The airship or her cargo is too large or cannot be packed safely."
 	return list("record" = R, "objects" = objects)
@@ -331,12 +340,27 @@
 		return list("cell", "[G.type]", G.dir, G.health, G.gas, G.gas_amount, G.holes, G.burnt ? 1 : 0)
 	if (istype(M, /obj/structure/engine))
 		var/obj/structure/engine/E = M
-		if (length(E.connections) || E.powersource)
+		if (E.powersource)
 			return null
+		for (var/connection in E.connections)
+			var/obj/structure/cable/C = connection
+			if (!istype(C) || !wire_crossing_cable_path(C.type))
+				return null
 		if (E.fueltank && (!(E.fueltank.loc in deck) || get_dist(E, E.fueltank) > 1 || !istype(E.fueltank, /obj/item/weapon/reagent_containers/glass/barrel)))
 			return null
 		var/list/packed = sea_crossing_engine_entry(E)
 		return islist(packed) ? packed : null
+	var/kind = sea_wiring_kind(M.type)
+	if (kind == "cable" || (kind == "lamp" && M:powersource))
+		var/list/cargo = sea_crossing_cargo_entry(M)
+		return islist(cargo) ? cargo : null
+	if (kind == "riser" && M.anchored)
+		var/list/entry = sea_crossing_item_entry(M)
+		return entry ? list("i", entry[1], entry[2]) : null
+	if (isobj(M))
+		var/obj/O = M
+		if (O.powersource || (istype(O, /obj/item/connector) && O.anchored))
+			return null
 	if (isitem(M) || sea_crossing_closet_ok(M.type))
 		// Use the full saved record rather than the equipment shorthand. A
 		// barrel's liquid, a chest's lock and contents and tool wear must ride.
@@ -367,7 +391,7 @@
 	return islist(P) && P.len == 2 && airship_voyage_integer(P[1], -AIRSHIP_VOYAGE_OFFSET, AIRSHIP_VOYAGE_OFFSET) && airship_voyage_integer(P[2], -AIRSHIP_VOYAGE_OFFSET, AIRSHIP_VOYAGE_OFFSET)
 
 /// Returns TRUE when E is a valid packed voyage entry such as a gas cell, engine or cargo.
-/proc/airship_voyage_entry_ok(list/E)
+/proc/airship_voyage_entry_ok(list/E, wired = FALSE)
 	if (!islist(E) || E.len < 2 || !istext(E[2]))
 		return FALSE
 	switch (E[1])
@@ -375,6 +399,17 @@
 			return E.len == 8 && (text2path(E[2]) in list(/obj/structure/airship_gas_cell, /obj/structure/airship_gas_cell/rubber, /obj/structure/airship_gas_cell/skin)) && (E[3] in alldirs + list(0)) && (isnull(E[4]) || airship_voyage_health(E[4])) && (E[5] in list("helium", "hydrogen", null)) && isnum(E[6]) && E[6] >= 0 && E[6] <= AIR_DRAUGHT_CELL_GAS && (E[5] || !E[6]) && airship_voyage_integer(E[7], 0, 1000000) && (E[8] in list(0, 1))
 		if ("e")
 			return sea_crossing_engine_valid(E)
+		if ("g")
+			if (!wired || E.len != 2)
+				return FALSE
+			var/list/R = region_travel_generic_record(E[2], TRUE)
+			var/kind = sea_wiring_kind(R ? text2path(R["t"]) : null)
+			return kind == "cable" || kind == "lamp"
+		if ("i")
+			if (!wired || E.len != 3 || E[3] != 1)
+				return FALSE
+			var/list/R = region_travel_generic_record(E[2])
+			return R && text2path(R["t"]) == /obj/item/connector/riser
 		if ("cargo")
 			if (E.len != 2)
 				return FALSE
@@ -385,7 +420,7 @@
 
 /// Returns TRUE when R is a valid saved airship voyage record.
 /proc/airship_voyage_record_ok(list/R)
-	if (!islist(R) || R["v"] != 1 || !airship_voyage_key_ok(R["id"]) || !istext(R["name"]) || !length(R["name"]) || length(R["name"]) > 80 || !(R["dir"] in cardinal) || !(R["side"] in cardinal) || (!isnull(R["helm_health"]) && !airship_voyage_health(R["helm_health"])))
+	if (!islist(R) || !(R["v"] in list(1, 2)) || !airship_voyage_key_ok(R["id"]) || !istext(R["name"]) || !length(R["name"]) || length(R["name"]) > 80 || !(R["dir"] in cardinal) || !(R["side"] in cardinal) || (!isnull(R["helm_health"]) && !airship_voyage_health(R["helm_health"])))
 		return FALSE
 	if (!isnull(R["along"]) && (!isnum(R["along"]) || R["along"] < 0 || R["along"] > 1))
 		return FALSE
@@ -399,6 +434,10 @@
 	if (!islist(tiles) || !tiles.len || tiles.len > AIR_DRAUGHT_MAX_DECK || length(json_encode(R)) > AIRSHIP_VOYAGE_RECORD_MAX)
 		return FALSE
 	var/list/seen = list()
+	var/list/electrical_entries = list()
+	var/wired = R["v"] == 2
+	if (!wired && ("wiring" in R))
+		return FALSE
 	for (var/i = 1 to tiles.len)
 		var/list/tile = tiles[i]
 		if (!islist(tile) || tile.len != 6 || !airship_voyage_offset_ok(list(tile[1], tile[2])) || !istext(tile[3]) || !(text2path(tile[3]) in list(/obj/covers/airship_deck, /obj/covers/airship_deck/aluminium, /obj/covers/airship_deck/steel)) || !(tile[4] in alldirs + list(0)) || !airship_voyage_health(tile[5]))
@@ -411,8 +450,19 @@
 		if (!islist(entries) || entries.len > AIRSHIP_VOYAGE_TILE_ENTRIES)
 			return FALSE
 		for (var/j = 1 to entries.len)
-			if (!airship_voyage_entry_ok(entries[j]))
+			var/list/entry = entries[j]
+			if (!airship_voyage_entry_ok(entry, wired))
 				return FALSE
+			if (entry[1] in list("g", "i"))
+				electrical_entries += list(entry)
+	if (wired)
+		var/list/view = airship_voyage_wiring_view(R)
+		if (!sea_wiring_valid(view))
+			return FALSE
+		for (var/list/N in sea_wiring_nodes(view))
+			electrical_entries -= list(N[5])
+		if (electrical_entries.len)
+			return FALSE
 	var/list/queue = list()
 	if (!seen["0,0"])
 		return FALSE
@@ -429,6 +479,13 @@
 				queue += list(seen[key])
 				seen -= key
 	return !seen.len
+
+/// Adapts the airship's single deck to the built-hull wiring record layout.
+/proc/airship_voyage_wiring_view(list/R)
+	var/list/deck = list()
+	for (var/list/tile in R["tiles"])
+		deck += list(list(tile[1], tile[2], tile[6]))
+	return list("tiles" = deck, "wiring" = R["wiring"])
 
 /// Returns TRUE when the traveller payload P holds a valid airship flight and does not clash with other vehicle records.
 /proc/airship_voyage_payload_ok(list/P)
@@ -540,8 +597,15 @@
 
 /// Rebuilds the airship in record R around pivot for the given flight. Returns the new helm, or null.
 /proc/airship_voyage_build(list/R, turf/pivot, flight)
-	if (!airship_voyage_clear(R, pivot))
+	if (!airship_voyage_record_ok(R) || !airship_voyage_clear(R, pivot))
 		return null
+	var/list/view
+	var/list/electrical
+	if (R["v"] == 2)
+		view = airship_voyage_wiring_view(R)
+		electrical = list()
+		for (var/list/N in sea_wiring_nodes(view))
+			electrical[N[5]] = TRUE
 	var/list/deck = list()
 	var/list/made = list()
 	var/list/tanks = list()
@@ -558,12 +622,16 @@
 		var/list/entries = tile[6]
 		tanks += list(list(tile[1], tile[2], entries))
 		for (var/list/E in entries)
-			var/atom/movable/M = airship_voyage_make_entry(E, T)
+			var/atom/movable/M = electrical?[E] ? sea_crossing_build_entry(E, T, electrical = electrical) : airship_voyage_make_entry(E, T)
 			if (!M)
 				for (var/atom/movable/A in made)
 					airship_voyage_delete_cargo(A)
 				return null
 			made += M
+	if (electrical && !sea_wiring_restore(view, electrical))
+		for (var/atom/movable/A in made)
+			airship_voyage_delete_cargo(A)
+		return null
 	sea_crossing_couple_tanks(list("tiles" = tanks), made, pivot)
 	var/obj/structure/airship_helm/helm = new(pivot)
 	helm.voyage_hull_id = R["id"]

@@ -22,6 +22,10 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--restart-only', action='store_true', help='Run the full-world wired vehicle save and fresh-process import')
+    mode.add_argument('--aircraft-only', action='store_true', help='Run the two-process wired aircraft crossing')
+    mode.add_argument('--boathouse-only', action='store_true', help='Save a wired boat in storage, then reload and haul it out')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     if any(args.output.iterdir()):
@@ -62,21 +66,43 @@ def main():
             work = Path(temporary)
             for path in generated[3:]:
                 shutil.copy2(path, work / path.name)
-            result = subprocess.run([str(daemon), str(work / generated[3].name),
-                                     *(['-invisible', '-close'] if os.name == 'nt' else []),
-                                     '-trusted', '-log', 'runtime.log'], cwd=work,
-                                    capture_output=True, text=True, timeout=60, creationflags=flags)
-            diagnostics = result.stdout + result.stderr
-            for filename in ('runtime.log', 'result.txt'):
-                path = work / filename
-                if path.exists():
-                    shutil.copy2(path, args.output / filename)
-                    if filename == 'runtime.log':
-                        diagnostics += path.read_text(encoding='utf-8', errors='replace')
-            actual = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else ''
-            if result.returncode or not actual.startswith('PASS') or 'runtime error:' in diagnostics.lower():
-                raise RuntimeError(f'Expected PASS, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
-            print(actual)
+            (work / 'data').mkdir()
+            shutil.copytree(ROOT / 'config/names', work / 'config/names')
+            (work / 'config/config.txt').write_text('# Isolated wiring fixture\n', encoding='utf-8')
+            restart = [('restart-save', 'wiring_restart=save'), ('restart-load', 'wiring_restart=load')]
+            aircraft = [('aircraft-depart', 'wired_aircraft=depart'), ('aircraft-arrive', 'wired_aircraft=arrive')]
+            boathouse = [('boathouse-save', 'wiring_restart=save&stored_boat=1'), ('boathouse-load', 'wiring_restart=load&stored_boat=1')]
+            if args.restart_only:
+                phases = restart
+            elif args.aircraft_only:
+                phases = aircraft
+            elif args.boathouse_only:
+                phases = boathouse
+            else:
+                phases = [('runtime', '')] + restart + boathouse + aircraft
+            for phase, parameters in phases:
+                if phase == 'boathouse-save' and (work / 'map_saves').exists():
+                    shutil.rmtree(work / 'map_saves')
+                (work / 'result.txt').unlink(missing_ok=True)
+                log_name = f'{phase}.log'
+                result = subprocess.run([str(daemon), str(work / generated[3].name),
+                                         *(['-invisible', '-close'] if os.name == 'nt' else []),
+                                         '-trusted', '-log', log_name,
+                                         '-params', parameters], cwd=work,
+                                        capture_output=True, text=True, timeout=120, creationflags=flags)
+                diagnostics = result.stdout + result.stderr
+                if (work / log_name).exists():
+                    shutil.copy2(work / log_name, args.output / log_name)
+                    diagnostics += (work / log_name).read_text(encoding='utf-8', errors='replace')
+                result_path = work / 'result.txt'
+                actual = result_path.read_text(encoding='utf-8').strip() if result_path.exists() else ''
+                if result_path.exists():
+                    shutil.copy2(result_path, args.output / (f'{phase}.txt' if phase != 'runtime' else 'result.txt'))
+                if result.returncode or not actual.startswith('PASS') or 'runtime error:' in diagnostics.lower():
+                    raise RuntimeError(f'Expected PASS, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
+                if phase == 'aircraft-depart':
+                    shutil.copy2(work / 'aircraft-payload.json', args.output / 'aircraft-payload.json')
+                print(actual)
     finally:
         for path in generated:
             path.unlink(missing_ok=True)

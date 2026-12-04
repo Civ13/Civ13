@@ -1,8 +1,8 @@
 // Cable riser and bus tie fixture (tests/cable_risers/run.py). Three levels,
 // no map metadata, so multiz_level_above/below are plain z + 1 and z - 1.
 /world
-	maxx = 6
-	maxy = 6
+	maxx = 32
+	maxy = 24
 	maxz = 3
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -97,6 +97,18 @@ var/global/riser_failures = 0
 	OpenPort("none")
 	sleep(1)
 	try
+		var/air_phase = world.params["wired_aircraft"]
+		if (air_phase)
+			riser_aircraft_transfer(air_phase)
+			text2file("[riser_failures ? "FAIL" : "PASS"]: wired aircraft [air_phase] failures=[riser_failures]", "result.txt")
+			shutdown()
+			return
+		var/phase = world.params["wiring_restart"]
+		if (phase)
+			riser_wiring_restart(phase)
+			text2file("[riser_failures ? "FAIL" : "PASS"]: wiring restart [phase] failures=[riser_failures]", "result.txt")
+			shutdown()
+			return
 		// Engine on level 1, lamp on level 3, one cable on each level at 3,3.
 		var/obj/structure/cable/bottom = riser_cable(3, 3, 1)
 		var/obj/structure/cable/middle = riser_cable(3, 3, 2)
@@ -209,8 +221,15 @@ var/global/riser_failures = 0
 		riser_check("battery discharge crosses the same two risers", top.rebuild_supply(), 40)
 		riser_check("battery discharge is not a charging source across risers", top.reserve_battery_charge(40), 0)
 		riser_check_bulb_removal()
+		riser_check_modular_power()
 	catch (var/exception/E)
 		world.log << "RISER EXCEPTION: [E.name] [E.file]:[E.line]"
 		riser_failures++
 	text2file("[riser_failures ? "FAIL" : "PASS"]: cable risers failures=[riser_failures]", "result.txt")
 	shutdown()
+
+#include "modular_power.dm"
+
+#include "wiring_restart.dm"
+
+#include "aircraft_transfer.dm"

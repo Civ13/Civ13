@@ -44,6 +44,7 @@
 	var/list/connections = list()
 	var/list/turflist = list()
 	var/list/junction_pairs = list()
+	var/obj/structure/vehicleparts/frame/wiring_frame
 	var/tilepos = "over"
 	flags = CONDUCT
 
@@ -70,12 +71,14 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(src) || anchored || !isturf(H.loc))
 		return
+	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(H.loc)
 	for (var/obj/item/connector/other in H.loc)
-		if (other != src && other.anchored)
+		if (other != src && other.anchored && other.wiring_frame == mount)
 			to_chat(H, "There is already a secured connector here.")
 			return
 	user.drop_from_inventory(src)
 	anchored = TRUE
+	wiring_frame = mount
 	connect_cables()
 	to_chat(user, "You connect the cables on this tile.")
 	return
@@ -112,6 +115,8 @@
 	if (!anchored || !isturf(loc))
 		return
 	for (var/obj/structure/cable/C in loc)
+		if (QDELETED(C) || C.wiring_frame != wiring_frame)
+			continue
 		if (turflist.len >= 16)
 			return
 		turflist |= C
@@ -154,6 +159,7 @@
 	if (. && loc != previous)
 		disconnect_cables()
 		anchored = FALSE
+		wiring_frame = null
 /obj/item/connector/forceMove(atom/destination, special_event)
 	var/atom/previous = loc
 	. = ..()
@@ -161,20 +167,24 @@
 	if (. && loc != previous && !craft_carrying())
 		disconnect_cables()
 		anchored = FALSE
+		wiring_frame = null
 /obj/item/connector/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
 		var/mob/living/human/H = user
 		if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || H.z != z || get_dist(H,src) > 1 || !isturf(loc))
 			return
+		var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(loc)
 		if (!anchored)
 			for (var/obj/item/connector/other in loc)
-				if (other != src && other.anchored)
+				if (other != src && other.anchored && other.wiring_frame == mount)
 					return
 		toggle_anchor(user)
 		if (anchored)
+			wiring_frame = mount
 			connect_cables()
 		else
 			disconnect_cables()
+			wiring_frame = null
 		return
 
 ///////////////////////////////////
@@ -232,15 +242,17 @@
 	else
 		dirn = dirnew
 	var/vertical = dirn == NORTH || dirn == SOUTH
+	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(T)
 	// Check the actual final endpoints, including the straight fallback.
-	var/list/corner = cable_corner_for(T, dirn)
+	var/list/corner = cable_corner_for(T, dirn, mount)
 	var/end_a = corner ? corner[1] : (vertical ? NORTH : EAST)
 	var/end_b = corner ? corner[2] : (vertical ? SOUTH : WEST)
-	if (!cable_endpoints_available(T, end_a, end_b))
+	if (!cable_endpoints_available(T, end_a, end_b, mount))
 		to_chat(user, SPAN_WARNING("There's already a cable using one of those ends!"))
 		return
 
 	var/obj/structure/cable/C = new cable_type(T)
+	C.wiring_frame = mount
 	C.color = color
 	C.cable_color = cable_color
 	amount -= 1
@@ -252,6 +264,8 @@
 	// Crossing directions join only through a secured connector.
 	for (var/obj/item/connector/junction in T)
 		if (junction.anchored)
+			if (junction.wiring_frame != mount)
+				continue
 			junction.connect_cables()
 			break
 	C.rebuild_supply()
