@@ -2288,7 +2288,7 @@ jobs:
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/train_edge/recovery_probe.dm
 
       - name: Run isolated ground-edge recovery and placement regressions
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/ground_crossing')
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/ground_crossing') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
@@ -2402,7 +2402,7 @@ jobs:
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/ore_extraction_kit/probe.dm
 
       - name: Run crewed airship voyage regressions
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/airship_hull')
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/airship_hull') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
