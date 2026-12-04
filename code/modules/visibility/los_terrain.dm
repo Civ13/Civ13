@@ -293,7 +293,7 @@ var/global/los_eye_offsets_paused = FALSE
 			var/g = floor_h[n]
 			if (need > g)
 				floor_h[n] = need
-				if (g + LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE < need - LOS_TERRAIN_EPSILON)
+				if (g + (LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE) < need - LOS_TERRAIN_EPSILON)
 					hidden_flag[n] = TRUE
 					hidden += n
 	// A small dip one level below its rim hides at grazing angles and leaves
