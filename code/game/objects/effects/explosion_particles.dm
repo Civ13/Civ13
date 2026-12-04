@@ -30,14 +30,22 @@
 	if (istype(loca, /turf/)) location = loca
 	else location = get_turf(loca)
 
+// The particles are purely visual: each drifts out by pixel offset and fades,
+// and never moves between turfs. They used to walk() one tile every tick for
+// up to 20 seconds, so one blast ran thousands of real moves, each through the
+// turf Entered/Exited, persistence and line-of-sight hooks for every viewer
+// in range, long after the blast itself was over.
 /// Creates the explosion particles and sends them flying in random directions.
 /datum/effect/system/expl_particles/proc/start()
-	var/i = FALSE
-	for (i=0, i<number, i++)
+	for (var/i = 0, i < number, i++)
 		var/obj/effect/expl_particles/expl = new /obj/effect/expl_particles(location)
 		var/direct = pick(alldirs)
-		walk(expl, direct, 1)
-		schedule_task_in(pick(1;25,2;50,3,4;200), /proc/qdel, list(expl))
+		var/distance = rand(2, 5) * 32
+		var/dx = (direct & EAST) ? distance : ((direct & WEST) ? -distance : 0)
+		var/dy = (direct & NORTH) ? distance : ((direct & SOUTH) ? -distance : 0)
+		var/life = pick(10, 15, 20)
+		animate(expl, pixel_x = dx, pixel_y = dy, alpha = 0, time = life, easing = QUAD_EASING | EASE_OUT)
+		schedule_task_in(life, /proc/qdel, list(expl))
 
 
 /obj/effect/explosion
