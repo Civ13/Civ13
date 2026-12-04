@@ -1,5 +1,8 @@
 #include "action_contract_probe.dm"
 #include "bed_settling_probe.dm"
+#include "inactive_slot_probe.dm"
+#include "sharded_slot_probe.dm"
+#include "sharded_study_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
@@ -18,6 +21,8 @@ var/observe_checks = 0
 var/observe_runtime_error = FALSE
 /obj/map_metadata/observe_probe/New()
 	return
+/obj/map_metadata/observe_probe/uses_durable_metadata()
+	return bed_fixture || inactive_slot_fixture || ..()
 /proc/observe_check(condition, label)
 	observe_checks++
 	if (!condition)
@@ -43,18 +48,22 @@ var/observe_runtime_error = FALSE
 		A.climate = "temperate"
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
-		observe_change_checks()
-		observe_maintenance_checks()
-		observe_prompt_checks()
-		observe_sound_checks()
-		observe_queue_checks()
-		observe_action_contract_checks()
-		observe_disconnect_protection_checks()
-		observe_verified_handover()
-		observe_view_checks()
-		if (!fexists("memory-slots.sav"))
-			observe_bed_settling_checks()
-		observe_memory_slots()
+		if (fexists("custody-region"))
+			observe_sharded_slot_jobs(trim(file2text("custody-region")))
+		else
+			observe_change_checks()
+			observe_maintenance_checks()
+			observe_prompt_checks()
+			observe_sound_checks()
+			observe_queue_checks()
+			observe_action_contract_checks()
+			observe_disconnect_protection_checks()
+			observe_verified_handover()
+			observe_view_checks()
+			if (!fexists("memory-slots.sav"))
+				observe_inactive_slot_jobs()
+				observe_bed_settling_checks()
+			observe_memory_slots()
 	catch(var/exception/e)
 		observe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("checks" = observe_checks, "failures" = observe_failures, "runtime_error" = observe_runtime_error)), "result.json")

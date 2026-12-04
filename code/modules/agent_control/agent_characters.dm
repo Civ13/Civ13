@@ -248,16 +248,23 @@
 			agent_characters -= M
 
 /// Returns the character record named in req, if agent A controls it. Fails otherwise.
-/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req, allow_disconnect = FALSE)
+/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req, allow_disconnect = FALSE, allow_inactive = FALSE)
 	prune_characters()
 	var/mob/living/M = agent_resolve_target(req["character"])
 	var/datum/agent_character/C = agent_characters[M]
 	if (!C && allow_disconnect && ishuman(M))
 		C = disconnect_character(M)
+	if (!C && allow_inactive)
+		C = inactive_slot_job_for(M)
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
 	return C
+
+/datum/agent_character/proc/issue_queue_guard(datum/agent_identity/A)
+	queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(src)]-[seen_rev]")
+	queue_guard_at = world.time
+	queue_guard_agent = A.name
 
 /// Returns the direction named by text. Fails if it is not a direction.
 /proc/agent_dir(text)
@@ -434,6 +441,13 @@
 	var/list/result = list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
 	if (protected.len)
 		result["disconnect_protection"] = protected
+	if (A == inactive_slot_controller())
+		var/list/available = list()
+		for (var/account in inactive_slot_jobs)
+			var/datum/agent_character/inactive_slot/J = inactive_slot_jobs[account]
+			if (J.can_drive(A))
+				available += list(list("ref" = agent_ref(J.body), "job" = J.grant_id))
+		result["inactive_jobs"] = available
 	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
@@ -600,7 +614,10 @@
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
+	if (istype(C, /datum/agent_character/inactive_slot))
+		var/datum/agent_character/inactive_slot/J = C
+		return J.observe_job(A)
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
@@ -780,9 +797,7 @@
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
-	C.queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(C)]-[C.seen_rev]")
-	C.queue_guard_at = world.time
-	C.queue_guard_agent = A.name
+	C.issue_queue_guard(A)
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C
@@ -1165,10 +1180,13 @@
 
 /// Agent action that queues, clears or cancels a character's list of actions.
 /datum/agent_control/proc/act_character_queue(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
 	if (istype(C, /datum/agent_character/disconnect) && isnull(req["guard"]))
 		agent_fail("bad_args", "disconnect protection actions require an observation guard")
 	var/list/steps = req["actions"]
+	var/datum/agent_character/inactive_slot/J = istype(C, /datum/agent_character/inactive_slot) ? C : null
+	if (J && (req["job"] != J.grant_id || isnull(req["guard"]) || !islist(steps) || steps.len != 1 || req["clear"]))
+		agent_fail("forbidden", "An inactive job requires its exact grant and one guarded action.")
 	var/clear = req["clear"] == TRUE || req["clear"] == 1
 	var/cancel_id = req["cancel_request_id"]
 	if (!isnull(cancel_id) && (!clear || !istext(cancel_id) || !length(cancel_id) || length(cancel_id) > 64))
@@ -1203,6 +1221,10 @@
 				agent_fail("forbidden", "settle_bed must be the only action in a disconnect protection plan")
 			if (!C.permits_queue_step(clean))
 				agent_fail("forbidden", "this action is not allowed in disconnect protection")
+			if (J && !J.allows_job_step(clean))
+				agent_fail("forbidden", "This action is unavailable under the current inactive-slot assignment.")
+			if (!J && (clean["do"] in list("gather_flint", "study_toolmaking")))
+				agent_fail("forbidden", "This action is reserved for inactive-slot jobs.")
 			checked += list(clean)
 		if (checked.len != steps.len)
 			agent_fail("bad_args", "each action must be an object")
@@ -1241,6 +1263,12 @@
 	var/list/out = list("do" = action)
 	if (action == "settle_bed")
 		return out // No client-supplied bed, location, delay or repeat is used.
+	if (action == "gather_flint")
+		agent_resolve_target(step["target"])
+		out["target"] = step["target"]
+		return out
+	if (action == "study_toolmaking")
+		return out
 	if (action == "wait")
 		var/ticks = text2num("[step["ticks"]]")
 		if (!isnum(ticks) || ticks < 1 || ticks > 600)
@@ -1418,6 +1446,13 @@
 			continue
 		C.queue.Cut(1, 2)
 		try
+			if (istype(C, /datum/agent_character/inactive_slot))
+				var/datum/agent_character/inactive_slot/J = C
+				if (action == "study_toolmaking")
+					J.study_toolmaking(step)
+				else
+					J.gather_flint(step)
+				break
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
 			var/list/result = C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))

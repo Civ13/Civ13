@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 # #5267: the rock's five flints became a shared regrowing resource stock.
 CURRENT_FRAGMENT_SUCCESSORS={
     'var/flint_amount = 5':'var/tmp/datum/resource_stock/flint_stock = null // five flints',
-    'flint_amount--':'rock_flint_stock().take()',
+    'flint_amount--':'stock.take()',
 }
 
 
@@ -44,8 +44,8 @@ class ResourceProposalTests(unittest.TestCase):
             for evidence in entry['evidence']:
                 path=evidence['path'];old=read_pinned(path,evidence['git_blob'],os.environ['CIV13_TEST_HISTORICAL_CATALOG_ROOT']).decode().splitlines()
                 new=read_source(path).decode().splitlines()
-                def section(lines):
-                    start=lines.index(evidence['anchor']);out=[]
+                def section(lines, anchor=evidence['anchor']):
+                    start=lines.index(anchor);out=[]
                     for line in lines[start:]:
                         if out and line.startswith('/'):break
                         out.append(line)
@@ -53,7 +53,11 @@ class ResourceProposalTests(unittest.TestCase):
                 self.assertIn(evidence['anchor'],new,evidence['anchor'])
                 for fragment in evidence['required_source_fragments']:
                     self.assertIn(fragment,section(old),evidence['anchor'])
-                    self.assertIn(CURRENT_FRAGMENT_SUCCESSORS.get(fragment,fragment),section(new),(evidence['anchor'],fragment))
+                    current_section=section(new)
+                    if fragment == 'flint_amount--':
+                        self.assertIn('search_rock_flint(H)', current_section)
+                        current_section=section(new, '/obj/structure/wild/rock/proc/search_rock_flint(mob/living/human/H, datum/callback/job_current)')
+                    self.assertIn(CURRENT_FRAGMENT_SUCCESSORS.get(fragment,fragment),current_section,(evidence['anchor'],fragment))
     def test_no_native_resource_admission(self):
         d=json.loads((ROOT/'tools/procedural_maps/catalog/native-resources-v0.1.json').read_text())
         self.assertFalse(d['automatic_abstract_to_native_mapping']);self.assertFalse(d['native_interactions_implemented'])

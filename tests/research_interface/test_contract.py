@@ -121,7 +121,9 @@ class ResearchInterfaceContract(unittest.TestCase):
         # Refuses to start in the dark, and rechecks the light between short waits.
         self.assertLess(wait.index("H.too_dark_to_read()"), wait.index("do_after(H, wait, target, TRUE, FALSE)"))
         self.assertIn("H.reading_light_problem()", wait.split("do_after(H, wait, target, TRUE, FALSE)")[1])
-        self.assertIn("do_reading(src, real, anchor)", proc(progress, "/mob/living/human/proc/timed_study"))
+        timed = proc(progress, "/mob/living/human/proc/timed_study")
+        self.assertIn("do_reading(src, real, anchor, permission)", timed)
+        self.assertLess(timed.index("permission.Invoke(TRUE)"), timed.index("note_study_progress"))
         # Farsighted reading is slower: interrupted study is credited at that pace and the estimate says so.
         self.assertIn("left / (real * farsight_reading_mult())", proc(progress, "/mob/living/human/proc/timed_study"))
         self.assertIn("study_minutes_estimate(left)", proc(progress, "/mob/living/human/proc/begin_study_message"))

@@ -1,15 +1,18 @@
 """Home worlds: one region per account, decided by the coordinator over HTTP."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import secrets
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 from tools.transfer_storage.agent import make_server  # noqa: E402
-from tools.transfer_storage.coordinator import Coordinator, call  # noqa: E402
+from tools.transfer_storage.coordinator import Coordinator, call, start_read_lane  # noqa: E402
 from tools.transfer_storage.region import RegionStore, TransferError  # noqa: E402
 
 TOKENS = {'alpha': 'a' * 40, 'beta': 'b' * 40, 'gamma': 'c' * 40}
@@ -67,6 +70,56 @@ class HomeTests(unittest.TestCase):
         self.assertEqual('ELSEWHERE', self.ask('beta', 'val'))
         self.assertEqual('ELSEWHERE', self.ask('gamma', 'val'))
         self.assertEqual(0, self.coordinator.homes_once(), 'answered claims need no new request')
+
+    def test_inactive_assignment_is_atomic_across_two_home_shards(self):
+        shared = {'alpha': '@2shared', 'beta': '@3shared'}
+        grants = dict(alpha='a' * 32, beta='b' * 32)
+        for region, owner in (*shared.items(), ('alpha', '@2other'), ('beta', '@2another')):
+            self.ask(region, owner, 'arrive')
+        self.coordinator.homes_once()
+        homes = self.coordinator.homes()
+        stop = threading.Event()
+        lane = start_read_lane(os.path.join(self.tmp.name, 'coordinator.sqlite'), self.coordinator, stop,
+                               0.05, None, custody=True)
+
+        def ask(region, owner, grant, operation):
+            body = {'owner': owner, 'grant': grant, 'operation': operation, 'id': secrets.token_hex(16)}
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                reply = call(self.urls[region], TOKENS[region], '/inactive-custody/lookup', body)
+                self.assertTrue(reply['ok'], reply)
+                state = reply['result']['state']
+                if state != 'WAITING':
+                    return state
+                time.sleep(0.02)
+            self.fail(f'{operation} did not return for {owner}')
+
+        barrier = threading.Barrier(2)
+
+        def contend(region):
+            barrier.wait(timeout=2)
+            return region, ask(region, shared[region], grants[region], 'acquire')
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as worlds:
+                results = dict(worlds.map(contend, shared))
+            self.assertCountEqual(results.values(), ['LOCAL', 'BUSY'])
+            winner, = (region for region, value in results.items() if value == 'LOCAL')
+            later, = (region for region, value in results.items() if value == 'BUSY')
+            self.coordinator.close()
+            self.coordinator = self.new_coordinator()
+            self.assertEqual('BUSY', ask(later, shared[later], grants[later], 'acquire'))
+            self.assertEqual('LOCAL', ask('alpha', '@2other', 'c' * 32, 'acquire'))
+            self.assertEqual('LOCAL', ask('beta', '@2another', 'd' * 32, 'acquire'))
+            self.assertEqual('RELEASED', ask(winner, shared[winner], grants[winner], 'release'))
+            self.assertEqual('LOCAL', ask(later, shared[later], 'e' * 32, 'acquire'))
+            self.assertEqual('STALE', ask(winner, shared[winner], grants[winner], 'award'))
+            self.assertEqual('STALE', ask(winner, shared[winner], grants[winner], 'release'))
+            self.assertEqual('LOCAL', ask(later, shared[later], 'e' * 32, 'award'))
+            self.assertEqual(homes, self.coordinator.homes())
+        finally:
+            stop.set()
+            lane.join()
 
     def test_a_trip_moves_the_home_and_blocks_the_source_meanwhile(self):
         self.ask('alpha', 'val')

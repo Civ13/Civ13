@@ -26,9 +26,13 @@
 # allow_handover
 
 # Preview disconnect protection for this existing characters-scope agent.
-# Owners must separately arm their current slot. The preview allows only
-# observation and a short guarded wait. Off unless this line is present.
+# Owners must separately arm their current slot. This allows a nearby assigned
+# bed return or one retreat step from an attacking animal.
 # allow_disconnect_protection gamemaster
+
+# Allow verified owners to assign one inactive-slot flint or Basic Toolmaking job
+# per account in a persistent world. Name an existing characters-scope worker.
+# allow_inactive_slot_jobs ada
 
 # Characters each agent may spawn and own at once (0-32, default 4).
 # max_characters 4
