@@ -474,7 +474,7 @@
 			continue
 		if (isobj(M))
 			var/obj/O = M
-			if ((O.powersource || istype(O, /obj/structure/cable) || (istype(O, /obj/item/connector) && O.anchored)) && !sea_wiring_kind(O.type))
+			if ((O.powersource || istype(O, /obj/structure/cable) || (istype(O, /obj/item/connector) && O.anchored)) && !sea_hull_wiring_kind(O.type))
 				refused |= "[O.name] (unsupported electrical fitting)"
 				blocking |= O
 				continue

@@ -1,9 +1,9 @@
 // The generic cargo record carries each fitting's own state. Only ordinary
-// deck cables, installed risers, internal engines and small electric lamps
+// deck cables, installed risers, internal engines, and supported appliances
 // participate in this bounded graph between fittings.
 #define SEA_WIRING_MAX 80
 
-/// Returns the supported type of electrical node a built hull can carry.
+/// Returns a shared electrical node kind supported by ship and airship codecs.
 /proc/sea_wiring_kind(path)
 	if (wire_crossing_cable_path(path))
 		return "cable"
@@ -15,10 +15,18 @@
 		return "engine"
 	return null
 
+/// Built sea hulls can also carry a powered bilge sump.
+/proc/sea_hull_wiring_kind(path)
+	return path == /obj/structure/cellar_pump/sump ? "sump" : sea_wiring_kind(path)
+
+/// Cable consumers have one reciprocal lead; engines, risers and cables own connection lists.
+/proc/sea_wiring_appliance(kind)
+	return kind == "lamp" || kind == "sump"
+
 /// Associates a packed entry with the original electrical fitting.
 /proc/sea_wiring_note(list/S, obj/O, list/entry)
 	var/list/parts = S["electrical"]
-	if (parts && sea_wiring_kind(O.type))
+	if (parts && sea_hull_wiring_kind(O.type))
 		parts[entry] = O
 
 /// Packs explicit electrical links using the ordinal of each fitting's cargo entry.
@@ -35,10 +43,10 @@
 				var/obj/O = parts[entry]
 				if (!O)
 					continue
-				var/kind = sea_wiring_kind(O.type)
+				var/kind = sea_hull_wiring_kind(O.type)
 				if (kind == "riser" && !O.anchored)
 					continue
-				if (kind == "lamp" && !O.powersource)
+				if (sea_wiring_appliance(kind) && !O.powersource)
 					continue
 				if (kind == "engine")
 					var/obj/structure/engine/internal/E = O
@@ -56,7 +64,7 @@
 		return list()
 	var/list/edges = list()
 	for (var/obj/O in index)
-		var/kind = sea_wiring_kind(O.type)
+		var/kind = sea_hull_wiring_kind(O.type)
 		if (kind == "cable")
 			var/obj/structure/cable/C = O
 			if (C.wiring_frame || !C.anchored)
@@ -64,8 +72,8 @@
 			for (var/obj/D in C.connections)
 				if (!index[D])
 					return "[C.name] is connected to an unsupported or off-ship fitting ([D.name])"
-				var/destination_kind = sea_wiring_kind(D.type)
-				if (destination_kind == "lamp" ? D.powersource != C : !(C in D:connections))
+				var/destination_kind = sea_hull_wiring_kind(D.type)
+				if (sea_wiring_appliance(destination_kind) ? D.powersource != C : !(C in D:connections))
 					return "[C.name] has an incomplete connection"
 				if (destination_kind != "cable" || index[O] < index[D])
 					edges += list(list(index[O], index[D], 0))
@@ -81,7 +89,7 @@
 			var/obj/structure/cable/C = I.turflist[1]
 			if (!index[C] || !(I in C.connections))
 				return "[I.name] has a connection outside the hull"
-		else if (kind == "lamp")
+		else if (sea_wiring_appliance(kind))
 			if (!index[O.powersource] || !(O in O.powersource.connections))
 				return "[O.name] is wired to a cable outside the hull"
 		else
@@ -119,7 +127,7 @@
 			return null
 		entries_used[entry] = TRUE
 		var/list/cargo = region_travel_generic_record(entry[2], tag != "i")
-		var/kind = sea_wiring_kind(cargo ? text2path(cargo["t"]) : null)
+		var/kind = sea_hull_wiring_kind(cargo ? text2path(cargo["t"]) : null)
 		if (!kind || (tag == "i") != (kind == "riser") || (tag == "e") != (kind == "engine"))
 			return null
 		var/level = decks.Find(N[1])
@@ -167,7 +175,7 @@
 			if (connected[B] || risers[A] || A[3] != B[3] || A[4] != B[4])
 				return FALSE
 			risers[A] = TRUE
-		if (B[1] == "lamp" && connected[B])
+		if (sea_wiring_appliance(B[1]) && connected[B])
 			return FALSE
 		connected[B] = TRUE
 	if (checked != edges.len)
@@ -198,7 +206,7 @@
 	for (var/list/N in nodes)
 		var/list/entry = N[5]
 		var/obj/O = parts[entry]
-		if (!O || sea_wiring_kind(O.type) != N[1])
+		if (!O || sea_hull_wiring_kind(O.type) != N[1])
 			return FALSE
 		resolved += O
 	for (var/list/E in W["edges"])
@@ -217,14 +225,14 @@
 			LAZYADD(other.riser_links, C)
 			continue
 		C.connections |= D
-		switch (sea_wiring_kind(D.type))
+		switch (sea_hull_wiring_kind(D.type))
 			if ("cable", "engine")
 				D:connections |= C
 			if ("riser")
 				var/obj/item/connector/riser/I = D
 				I.connections |= C
 				I.turflist |= C
-			if ("lamp")
+			if ("lamp", "sump")
 				D.powersource = C
 	for (var/obj/structure/cable/C in resolved)
 		C.power_consumers.Cut()
