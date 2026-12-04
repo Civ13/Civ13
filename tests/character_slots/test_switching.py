@@ -112,9 +112,10 @@ class CharacterSlotSourceTest(unittest.TestCase):
 
     def test_inactive_job_actions_use_the_authenticated_owner_and_exact_slot(self):
         action = body("/datum/character_slot_window/ui_act(")
-        jobs = action[action.index('if("start_flint_job", "reclaim_job")'):action.index('if("unlock")')]
+        jobs = action[action.index('if("start_flint_job", "start_study_job", "reclaim_job")'):action.index('if("unlock")')]
         self.assertIn("var/account = accolade_client_ckey(C)", jobs)
         self.assertLess(jobs.index("directory[account] != C"), jobs.index("start_inactive_slot_job("))
+        self.assertIn('action == "start_study_job" ? "study_toolmaking" : "gather_flint"', jobs)
         self.assertIn("reclaim_inactive_slot(owner_key_for(account, slot))", jobs)
         switch = body("/proc/character_slot_switch(client/C, slot)")
         self.assertLess(switch.index("reclaim_inactive_slot(owner_key_for(ckey, slot))"), switch.index("C.character_slot = slot"))

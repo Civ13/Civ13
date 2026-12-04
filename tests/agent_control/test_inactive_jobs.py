@@ -16,6 +16,7 @@ class ControllerFixture:
 
     def __init__(self):
         self.jobs = {"body-a": "grant-a", "body-b": "grant-b"}
+        self.study = set()
         self.queued = []
         self.client = AgentClient("fixture", "fixture-token", transport=self.request, correlated=True)
 
@@ -32,6 +33,8 @@ class ControllerFixture:
                 {"target": f"{ref}-east", "direction": "east"},
                 {"target": f"{ref}-west", "direction": "west"},
             ]}
+            if ref in self.study:
+                result.update(action="study_toolmaking", ready=True, rocks=[])
         elif action == "character_queue":
             ref, grant = args["character"], args["job"]
             if self.jobs.get(ref) != grant or args["guard"] != f"observe-{grant}":
@@ -44,6 +47,19 @@ class ControllerFixture:
 
 
 class InactiveSlotWorkerTests(unittest.TestCase):
+    def test_study_and_gathering_use_separate_guarded_actions(self):
+        fixture = ControllerFixture()
+        fixture.study.add("body-a")
+        worker = Worker(fixture.client)
+        try:
+            worker.cycle()
+            self.assertEqual(fixture.queued, [
+                ("body-a", "grant-a", [{"do": "study_toolmaking"}]),
+                ("body-b", "grant-b", [{"do": "gather_flint", "target": "body-b-east"}]),
+            ])
+        finally:
+            worker.close()
+
     def test_slow_substitute_never_blocks_other_jobs_and_reclaim_drops_its_result(self):
         fixture = ControllerFixture()
         entered, release = Event(), Event()

@@ -3,20 +3,7 @@
 
 #define INACTIVE_SLOT_JOB_TTL (2 MINUTES)
 #define INACTIVE_SLOT_JOB_ATTEMPTS 3
-
-/// Resolves the verified Discord link for an exact durable player owner key.
-/proc/agent_player_discord_link(owner)
-	if (!persistence_owner_valid(owner) || !agent_player_links_current())
-		return null
-	var/account = owner_key_account(owner)
-	var/key = accolade_account_ckey(owner)
-	var/id = verified_discord_id(key)
-	if (!is_discord_id(id) || (is_account_key(account) && account != "d:[id]"))
-		return null
-	return id
-
-/proc/agent_player_links_current()
-	return gateway_access_enabled() ? reload_gateway_verified_access() : approved_links_current
+#define INACTIVE_SLOT_STUDY_NODE "basic_tools"
 
 /datum/agent_character/inactive_slot
 	should_save = FALSE
@@ -31,6 +18,8 @@
 	var/datum/admission
 	var/expires_at
 	var/attempts = 0
+	var/action = "gather_flint"
+	var/obj/item/weapon/book/study_book
 	var/status = "waiting"
 	var/detail = "Waiting for the configured worker."
 
@@ -66,18 +55,19 @@
 	var/mob/living/human/H = bodies[1]
 	return inactive_slot_body_ready(H, owner) ? H : null
 
-/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot)
+/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint")
+	if (!(action in list("gather_flint", "study_toolmaking")))
+		return "That inactive job is not supported."
 	reload()
 	var/datum/agent_identity/A = inactive_slot_controller()
 	if (!A)
 		return "Inactive character jobs are disabled on this server."
 	if (!inactive_slot_local_world())
 		return "Inactive jobs require a standalone persistent world in this preview."
-	if (!reload_verified_access_list("approved"))
-		return "Discord verification is unavailable. Try again after it is restored."
+	var/refusal = agent_player_link_refusal(account, null, TRUE)
+	if (refusal)
+		return refusal
 	var/id = agent_player_discord_link(account)
-	if (!id)
-		return "Link your Discord account with Verify Discord before assigning AI control."
 	var/datum/agent_character/inactive_slot/previous = inactive_slot_jobs?[account]
 	if (previous?.current())
 		return "Reclaim your other assigned character before starting another job."
@@ -85,7 +75,14 @@
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
+	var/obj/item/weapon/book/book
+	if (action == "study_toolmaking")
+		book = inactive_slot_toolmaking_book(H)
+		if (!book)
+			return "The character needs a readable Basic Toolmaking chapter in their active hand and must be able to study it."
 	var/datum/agent_character/inactive_slot/J = new
+	J.action = action
+	J.study_book = book
 	J.body = H
 	J.account = account
 	J.owner = owner_key_for(account, slot)
@@ -107,11 +104,9 @@
 	if (world.time >= expires_at)
 		finish_job("stopped", "The job expired.")
 		return FALSE
-	if (!agent_player_links_current())
-		finish_job("stopped", "Discord verification is unavailable.")
-		return FALSE
-	if (agent_player_discord_link(owner) != linked_id)
-		finish_job("stopped", "The verified Discord link changed.")
+	var/refusal = agent_player_link_refusal(owner, linked_id)
+	if (refusal)
+		finish_job("stopped", refusal)
 		return FALSE
 	if (agent_control.inactive_slot_controller() != controller || !inactive_slot_local_world() || map != land || map.ID != land_id || persistence_admission_changed(admission) || persistence_join_held() || map_storage.character_recovery_unready())
 		finish_job("stopped", "The world or host permission changed.")
@@ -151,6 +146,22 @@
 	var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[owner_key_account(H.persistence_owner_ckey)]
 	return J?.body == H ? J : null
 
+/// Only use an ordinary chapter in the character's active hand.
+/proc/inactive_slot_toolmaking_book(mob/living/human/H)
+	if (!H || !map?.book_research_enabled() || H.knows_recipe_node(INACTIVE_SLOT_STUDY_NODE) || !H.knows_research_prereqs(INACTIVE_SLOT_STUDY_NODE) || H.reading_light_problem())
+		return null
+	var/obj/item/weapon/book/B = H.get_active_hand()
+	if (!istype(B) || QDELETED(B) || B.loc != H || !B.has_research_chapter(INACTIVE_SLOT_STUDY_NODE) || B.cipher_blocks(H))
+		return null
+	return !language_reading_problem(H, B.chapter_language(INACTIVE_SLOT_STUDY_NODE), LANGUAGE_BROKEN) ? B : null
+
+/datum/agent_character/inactive_slot/proc/allows_job_step(list/step)
+	if (step["do"] != action)
+		return FALSE
+	if (action == "study_toolmaking")
+		return study_book && inactive_slot_toolmaking_book(body) == study_book
+	return eligible_rock(agent_resolve_target(step["target"]))
+
 // Permit one exact visible natural resource, without moving, attacking, using
 // another person's items, changing intent or entering covered/private areas.
 /datum/agent_character/inactive_slot/proc/eligible_rock(obj/structure/wild/rock/R)
@@ -170,13 +181,17 @@
 /datum/agent_character/inactive_slot/proc/observe_job(datum/agent_identity/A)
 	issue_queue_guard(A)
 	var/list/rocks = list()
-	if (status == "waiting" && !queue_running && !queue.len)
+	var/ready = status == "waiting" && !queue_running && !queue.len
+	if (ready && action == "gather_flint")
 		for (var/obj/structure/wild/rock/R in view(1, body))
 			if (eligible_rock(R))
 				rocks += list(list("target" = agent_ref(R), "direction" = dir2text(get_dir(body, R))))
 				if (rocks.len == 4)
 					break
-	return list("job" = grant_id, "status" = status, "guard" = queue_guard, "rocks" = rocks)
+	if (ready && action == "study_toolmaking" && !allows_job_step(list("do" = action)))
+		finish_job("stopped", "The chapter is no longer available to study.")
+		ready = FALSE
+	return list("job" = grant_id, "status" = status, "guard" = queue_guard, "action" = action, "ready" = ready, "rocks" = rocks)
 
 /proc/inactive_flint_site(mob/living/human/H, turf/T)
 	var/area/A = get_area(T)
@@ -190,7 +205,7 @@
 	if (generation != queue_generation || !queue_registered())
 		return FALSE
 	agent_control.reload()
-	reload_verified_access_list("approved") // recheck trusted local data after the ordinary wait
+	agent_player_links_current(TRUE) // recheck trusted authority after the ordinary wait
 	return current() && eligible_rock(R)
 
 /datum/agent_character/inactive_slot/proc/gather_flint(list/step)
@@ -218,5 +233,35 @@
 			status = "waiting"
 			detail = "The last search yielded no flint. Waiting to retry."
 
+
+/datum/agent_character/inactive_slot/proc/study_current(generation, force)
+	if (generation != queue_generation || !queue_registered())
+		return FALSE
+	if (force)
+		agent_control.reload()
+		agent_player_links_current(TRUE)
+	return current() && inactive_slot_toolmaking_book(body) == study_book && study_book
+
+/datum/agent_character/inactive_slot/proc/study_toolmaking(list/step)
+	var/generation = queue_generation
+	if (!study_current(generation, TRUE))
+		record(step, FALSE, "The chapter is no longer available to study.")
+		finish_job("stopped", "The chapter is no longer available to study.")
+		return
+	status = "working"
+	detail = "Studying Basic Toolmaking."
+	var/mob/living/human/H = body
+	var/learned = study_research_source(H, study_book, INACTIVE_SLOT_STUDY_NODE, CALLBACK(src, PROC_REF(study_current), generation))
+	if (generation != queue_generation || !current())
+		record(step, FALSE, "Study cancelled.")
+		return
+	if (learned && H.knows_recipe_node(INACTIVE_SLOT_STUDY_NODE))
+		record(step, TRUE, "Learned Basic Toolmaking.")
+		finish_job("completed", "Learned Basic Toolmaking.")
+	else
+		record(step, FALSE, "Study was interrupted.")
+		finish_job("stopped", "Study was interrupted.")
+
+#undef INACTIVE_SLOT_STUDY_NODE
 #undef INACTIVE_SLOT_JOB_TTL
 #undef INACTIVE_SLOT_JOB_ATTEMPTS

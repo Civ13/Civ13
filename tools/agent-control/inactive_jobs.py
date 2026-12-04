@@ -72,8 +72,15 @@ class Worker:
         view = reply["result"]
         if view.get("job") != grant or view.get("status") != "waiting":
             return
+        if not isinstance(view.get("guard"), str):
+            return
+        if view.get("action") == "study_toolmaking":
+            if view.get("ready"):
+                self.client.request("character_queue", {"character": character, "job": grant, "guard": view["guard"],
+                                                        "actions": [{"do": "study_toolmaking"}]})
+            return
         rocks = view.get("rocks", [])[:4]
-        if not rocks or not isinstance(view.get("guard"), str):
+        if not rocks:
             return
         targets = tuple(rock["target"] for rock in rocks)
         job = (character, grant)

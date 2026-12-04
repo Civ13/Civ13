@@ -1,9 +1,7 @@
 // Verified ckey -> Discord ID (text), from the approved list. Accounts use it
 // (code/modules/accounts/discord_accounts.dm); empty until approved.txt loads.
 var/global/list/approved_discord_ids = list()
-// Delegated player control requires current link data. Standalone gameplay's
-// existing last-good access list stays intact when a reload fails.
-var/global/approved_links_current = FALSE
+var/global/approved_links_current = FALSE // Last-good data still serves existing standalone readers.
 
 /// Stage the entire independent file before publishing membership. IDs stay text.
 /proc/parse_verified_access_text(access_text)
@@ -189,6 +187,37 @@ var/global/approved_links_current = FALSE
 	if (!istext(id))
 		return null
 	return id
+
+/// Refreshes only the host's local authority. Never consults a connection ticket.
+/proc/agent_player_links_current(force = FALSE)
+	if (gateway_access_enabled())
+		return reload_gateway_verified_access(force)
+	var/static/next_read = 0
+	if (force || world.time >= next_read)
+		next_read = world.time + 5 SECONDS
+		reload_verified_access_list("approved")
+	return approved_links_current
+
+/// Resolves the durable link for an exact player owner key from the refreshed verifier.
+/proc/agent_player_discord_link(owner)
+	if (!persistence_owner_valid(owner) || !agent_player_links_current())
+		return null
+	var/account = owner_key_account(owner)
+	var/id = verified_discord_id(accolade_account_ckey(owner))
+	if (!is_discord_id(id) || (is_account_key(account) && account != "d:[id]"))
+		return null
+	return id
+
+/// Returns the reason delegated control is unavailable, or null for a matching link.
+/proc/agent_player_link_refusal(owner, expected_link, force = FALSE)
+	if (!agent_player_links_current(force))
+		return "Discord verification is unavailable."
+	var/id = agent_player_discord_link(owner)
+	if (expected_link && id != expected_link)
+		return "The verified Discord link changed."
+	if (!id)
+		return "Link your Discord account with Verify Discord before allowing AI control."
+	return null
 
 /// The bot rewrites SQL/approved.txt and SQL/whitelist.txt as players verify in
 /// Discord. Startup and Reload Lists read them once; this watch re-reads a file

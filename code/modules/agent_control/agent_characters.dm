@@ -1088,7 +1088,7 @@
 	var/list/steps = req["actions"]
 	var/datum/agent_character/inactive_slot/J = istype(C, /datum/agent_character/inactive_slot) ? C : null
 	if (J && (req["job"] != J.grant_id || isnull(req["guard"]) || !islist(steps) || steps.len != 1 || req["clear"]))
-		agent_fail("forbidden", "An inactive job requires its exact grant and one guarded gathering action.")
+		agent_fail("forbidden", "An inactive job requires its exact grant and one guarded action.")
 	var/clear = req["clear"] == TRUE || req["clear"] == 1
 	var/cancel_id = req["cancel_request_id"]
 	if (!isnull(cancel_id) && (!clear || !istext(cancel_id) || !length(cancel_id) || length(cancel_id) > 64))
@@ -1119,9 +1119,9 @@
 			agent_fail("queue_full", "the queue holds at most [AGENT_CHARACTER_QUEUE_MAX] steps; [C.queue.len] are pending")
 		for (var/list/step in steps)
 			var/list/clean = check_step(step)
-			if (J && (clean["do"] != "gather_flint" || !J.eligible_rock(agent_resolve_target(clean["target"]))))
-				agent_fail("forbidden", "This job can only search an eligible nearby rock for flint.")
-			if (!J && clean["do"] == "gather_flint")
+			if (J && !J.allows_job_step(clean))
+				agent_fail("forbidden", "This action is unavailable under the current inactive-slot assignment.")
+			if (!J && (clean["do"] in list("gather_flint", "study_toolmaking")))
 				agent_fail("forbidden", "This action is reserved for inactive-slot jobs.")
 			checked += list(clean)
 		if (checked.len != steps.len)
@@ -1162,6 +1162,8 @@
 	if (action == "gather_flint")
 		agent_resolve_target(step["target"])
 		out["target"] = step["target"]
+		return out
+	if (action == "study_toolmaking")
 		return out
 	if (action == "wait")
 		var/ticks = text2num("[step["ticks"]]")
@@ -1330,9 +1332,12 @@
 			continue
 		C.queue.Cut(1, 2)
 		try
-			if (action == "gather_flint" && istype(C, /datum/agent_character/inactive_slot))
+			if (istype(C, /datum/agent_character/inactive_slot))
 				var/datum/agent_character/inactive_slot/J = C
-				J.gather_flint(step)
+				if (action == "study_toolmaking")
+					J.study_toolmaking(step)
+				else
+					J.gather_flint(step)
 				break
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial

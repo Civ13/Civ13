@@ -493,7 +493,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 /datum/character_slot_window/ui_actions(ui_key)
 	if(sleep_picker_body)
 		return list("wake_local", "gateway_roster")
-	return list("unlock", "switch", "start_flint_job", "reclaim_job")
+	return list("unlock", "switch", "start_flint_job", "start_study_job", "reclaim_job")
 
 /datum/character_slot_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if(!can_use_window(user))
@@ -581,11 +581,15 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			else
 				detail = "Not unlocked. Costs [cost] lifetime point\s. Unlock character [slot - 1] first."
 		if (assigned?.slot == slot)
-			detail += " AI flint job: [assigned.detail]"
+			detail += " AI job: [assigned.detail]"
 			if (assignment_live)
 				buttons += list(panel_button("Reclaim AI control", "reclaim_job", slot))
-		if (show_jobs && linked && !assignment_live && agent_control.inactive_slot_candidate(ckey, current, slot, state))
-			buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
+		if (show_jobs && linked && !assignment_live)
+			var/mob/living/human/candidate = agent_control.inactive_slot_candidate(ckey, current, slot, state)
+			if (candidate)
+				buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
+				if (inactive_slot_toolmaking_book(candidate))
+					buttons += list(panel_button("Study Basic Toolmaking", "start_study_job", slot))
 		items += list(panel_item("Character [slot][name ? " - [name]" : ""]", detail, buttons))
 	var/list/summary_notes = list()
 	if(!verified)
@@ -594,7 +598,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		if(!linked)
 			summary_notes += "AI jobs require a linked Discord account. Use Verify Discord if your account is not linked."
 		else
-			summary_notes += "An eligible awake inactive character can look for one flint at a rock within reach. The job stops within two minutes."
+			summary_notes += "An eligible awake inactive character can search a nearby rock for flint or study a readable Basic Toolmaking chapter held in hand. A job stops within two minutes."
 	summary_notes += "Extra characters are unlocked with lifetime points, which you earn and claim in the Accolades window."
 	var/list/rows = list()
 	if(!verified)
@@ -687,7 +691,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 					to_chat(C, SPAN_WARNING("The gateway lobby is not available right now. Your character is still asleep here."))
 		return TRUE
 	switch(action)
-		if("start_flint_job", "reclaim_job")
+		if("start_flint_job", "start_study_job", "reclaim_job")
 			var/account = accolade_client_ckey(C)
 			var/slot = text2num(params["value"])
 			if(!account || directory[account] != C || !isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max)
@@ -695,7 +699,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			if(action == "reclaim_job")
 				agent_control.reclaim_inactive_slot(owner_key_for(account, slot))
 			else
-				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot)
+				var/job_action = action == "start_study_job" ? "study_toolmaking" : "gather_flint"
+				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot, job_action)
 				if(why)
 					to_chat(C, SPAN_WARNING(why))
 			return TRUE
