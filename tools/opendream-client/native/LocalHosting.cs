@@ -344,9 +344,12 @@ public static class LocalHosting {
     }
 
     // deploy.bat (resume: "deploy.bat continue", which carries on from waiting for the save; regions: only
-    // those region ids, none for every region), restart-host.bat, or "restart-host.bat start" (start-host: bring the
-    // host service back after a script was cut short), run by cmd.exe with its output read line by line.
-    public static ProcessStartInfo GroupScriptStep(HostControl control, string script, bool resume = false, IReadOnlyList<string>? regions = null) {
+    // those region ids, none for every region; skipWarning: "deploy.bat skip-warning", which hands each region over
+    // without the players' countdown, even with players online), restart-host.bat, or "restart-host.bat start"
+    // (start-host: bring the host service back after a script was cut short), run by cmd.exe with its output read
+    // line by line.
+    public static ProcessStartInfo GroupScriptStep(HostControl control, string script, bool resume = false, IReadOnlyList<string>? regions = null,
+            bool skipWarning = false) {
         var group = control.Group ?? throw new InvalidOperationException("No region group configured.");
         var path = script switch {
             "deploy" => group.Deploy,
@@ -355,12 +358,14 @@ public static class LocalHosting {
             "start-host" => group.RestartHost,
             _ => throw new ArgumentException("Unsupported group script.", nameof(script)),
         };
-        if ((resume || regions is { Count: > 0 }) && script != "deploy") throw new ArgumentException("Only deploy can continue or choose regions.", nameof(script));
+        if ((resume || regions is { Count: > 0 } || skipWarning) && script != "deploy")
+            throw new ArgumentException("Only deploy can continue, choose regions or skip the players' countdown.", nameof(script));
         if (regions != null && regions.Any(region => !RegionId.IsMatch(region))) throw new ArgumentException("Not a region id.", nameof(regions));
         var step = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe")) { UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(path)!, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "/d", "/c", path }) step.ArgumentList.Add(argument);
         if (resume) step.ArgumentList.Add("continue");
+        if (skipWarning) step.ArgumentList.Add("skip-warning");
         if (script == "start-host") step.ArgumentList.Add("start");
         foreach (var region in regions ?? []) step.ArgumentList.Add(region);
         return step.WithLimit(GroupScriptLimit(script));

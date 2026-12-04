@@ -4240,6 +4240,32 @@ class HandoverTests(unittest.TestCase):
         saves = [extra for _, action, extra in self.actions if action == 'handover_save']
         self.assertEqual(saves, [{'warn': '45'}])
 
+    def test_handover_can_skip_the_players_countdown_for_that_action_only(self):
+        # Val (2026-12-04): Save, update and restart can update at once with players online.
+        group, host = self.staged()
+        self.group['shutdown_warning_seconds'] = 45
+        self.write_group()
+        query = self.machine.query
+
+        def offering(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            return dict(answer, shutdown_warning=True) if port == self.LIVE and action == 'status' else answer
+        self.machine.query = offering
+        accepted = host.request('handover', skip_warning=True)
+        self.assertIs(host.read_state()['skip_warning'], True)
+        host.work('handover', accepted['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'], [{'warn': '0'}])
+        # The next action writes a fresh state: the countdown is back.
+        host.write_json(host.state_file, {'action': 'handover', 'operation': 'x', 'phase': 'accepted'})
+        self.assertEqual(host.shutdown_warning(), 45)
+        with self.assertRaisesRegex(shard_group.Refused, "players' countdown"):
+            host.request('restart', skip_warning=True)
+
+    def test_skip_warning_flag_only_goes_with_handover(self):
+        with self.assertRaises(SystemExit), mock.patch('sys.stderr'):
+            shard_group.main(['--config', 'missing.json', 'restart', '--skip-warning'])
+
     def test_old_world_that_keeps_its_port_is_killed_before_the_standby_opens_it(self):
         group, host = self.staged()
         query = self.machine.query
