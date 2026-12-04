@@ -23,6 +23,15 @@
 	persistence = TRUE
 	ordinal_age = 0
 
+/obj/map_metadata/starter_kit_probe/uses_durable_metadata()
+	return TRUE
+
+/datum/controller/occupations/starter_kit_probe/relocate(mob/living/human/H)
+	return
+
+/obj/item/organ/external/starter_kit_probe/New()
+	return
+
 /mob/living/human/starter_kit_probe
 	var/list/issued = list()
 
@@ -39,6 +48,7 @@
 /obj/structure/bed/starter_kit_probe/New()
 	return
 
+var/starter_kit_bodies = 0
 var/starter_kit_failures = 0
 var/starter_kit_runtime_error = FALSE
 
@@ -53,7 +63,12 @@ var/starter_kit_runtime_error = FALSE
 
 /proc/starter_kit_probe_outfit(owner, label, expected)
 	var/mob/living/human/starter_kit_probe/body = new(locate(1, 1, 1))
-	body.give_clothes(persistence_starter_kit_allowed(owner))
+	body.real_name = "Starter Kit Probe [++starter_kit_bodies]"
+	body.mind = new
+	body.mind.original = body
+	body.persistence_owner_ckey = owner
+	body.organs_by_name["l_foot"] = new /obj/item/organ/external/starter_kit_probe(body)
+	starter_kit_check(job_master.EquipRank(body, "Nomad", TRUE) == body && body.original_job?.is_nomad, "ordinary job equip admits [label]")
 	sleep(6)
 	if(expected)
 		starter_kit_check(body.issued["[slot_w_uniform]"] == /obj/item/clothing/under/loinleather && body.issued["[slot_back]"] == /obj/item/weapon/material/pickaxe/bone && body.issued["[slot_belt]"] == /obj/item/weapon/material/shovel/bone, label)
@@ -90,6 +105,10 @@ var/starter_kit_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		movementMachine = new
 		new /obj/map_metadata/starter_kit_probe
+		job_master = new /datum/controller/occupations/starter_kit_probe
+		job_master.occupations = list(new /datum/job/civilian/civnomad)
+		processes.job_data = new
+		all_languages["English"] = new /datum/language/english
 		if(world.params["region"])
 			shard_group.enabled = TRUE
 			shard_group.region = world.params["region"]
@@ -117,13 +136,15 @@ var/starter_kit_runtime_error = FALSE
 			bed.persistence_bed_placed_by = other_slot
 			persistence_retire_starter_kit(owner, bed)
 			starter_kit_check(persistence_starter_kit_allowed(owner), "another slot's placement cannot retire this kit")
-			bed.persistence_bed_placed_by = owner
+			bed.note_persistence_bed_placement(joined_body)
 			bed.persistence_bed_owner_ckey = null
 			starter_kit_check("persistence_bed_placed_by" in bed.get_saved_vars(), "world saver includes placement evidence")
 			persistence_retire_starter_kit(owner, bed)
 			starter_kit_probe_outfit(owner, "placement alone leaves replacement kit eligible", TRUE)
 			bed.persistence_bed_owner_ckey = owner
-			persistence_retire_starter_kit(owner, bed)
+			joined_body.forceMove(bed.loc)
+			joined_body.apply_saved_bed_sleep(bed, owner)
+			starter_kit_check(joined_body.inducedSSD && joined_body.sleeping && !persistence_starter_kit_allowed(owner), "completed bed sleep applies sleep and retires the kit together")
 			starter_kit_probe_outfit(owner, "qualified completion suppresses clothes and tools", FALSE)
 			persistence_retire_starter_kit(owner, bed)
 			qdel(bed)

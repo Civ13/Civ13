@@ -34,9 +34,6 @@
 	resting = resting ? 1 : 0
 	// Every bed sleep refreshes the sheet the gateway shows (character_summary.dm).
 	if(resting)
-		if(persistence_round_active())
-			// Bed admission just made this tile's selected bed the slot's sole assignment.
-			persistence_retire_starter_kit(client.owner_key(), saved_sleep_bed())
 		character_summary_note()
 	if(character_rest_resting(account, slot) == resting)
 		return FALSE
@@ -47,11 +44,16 @@
 /obj/structure/bed/var/persistence_bed_placed_by
 
 /obj/structure/bed/proc/note_persistence_bed_placement(mob/user)
-	if(!persistence_round_active() || !persistence_bed_return_enabled() || QDELETED(src) || !buckle_lying || !isturf(loc))
+	if(!persistence_round_active() || !persistence_bed_return_enabled() || QDELETED(src) || !anchored || !buckle_lying || !isturf(loc) || !ishuman(user))
 		return
-	var/client/placer = user?.client
-	if(ishuman(user) && placer?.mob == user && !IsGuestKey(placer.key))
-		persistence_bed_placed_by = placer.owner_key()
+	var/mob/living/human/placer = user
+	var/owner = placer.persistence_owner_ckey
+	if(placer.client)
+		if(placer.client.mob != placer || IsGuestKey(placer.client.key))
+			return
+		owner = placer.client.owner_key()
+	// A placement with no durable owner cannot prove who set up this bed.
+	persistence_bed_placed_by = persistence_owner_valid(owner) ? owner : null
 
 // Fresh connected bodies are admitted by the lobby. A clientless managed
 // late Join attaches its durable owner to the newly constructed original body

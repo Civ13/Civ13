@@ -231,11 +231,13 @@ class RestingSleep(unittest.TestCase):
         self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'), admission.index('character_rest_note(TRUE)'))
         self.assertLess(admission.index('character_rest_note(TRUE)'), admission.index('return TRUE'))
         transition = A.extract(
-            A.read('code/modules/persistence/character_rest.dm'),
-            '/mob/living/human/proc/character_rest_note',
+            A.read('code/modules/persistence/bed_return.dm'),
+            '/mob/living/human/proc/apply_saved_bed_sleep',
         )
-        self.assertIn('\n\tif(resting)\n\t\tif(persistence_round_active())', transition)
-        self.assertIn('\n\t\t\tpersistence_retire_starter_kit(client.owner_key(), saved_sleep_bed())', transition)
+        self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'),
+                        admission.index('apply_saved_bed_sleep(bed, owner)'))
+        self.assertLess(transition.index('inducedSSD = TRUE'),
+                        transition.index('persistence_retire_starter_kit(owner, bed)'))
 
     def test_all_preexisting_mask_combinations_and_states_are_unchanged(self):
         self.assertEqual(DEFAULT,13);self.assertEqual(PERMISSION,64)

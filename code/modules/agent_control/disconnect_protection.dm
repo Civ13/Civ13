@@ -125,7 +125,7 @@
 				break
 			if (done)
 				agent_control.revoke_disconnect_protection(lease.account, lease)
-				H.apply_saved_bed_sleep()
+				H.apply_saved_bed_sleep(bed, lease.owner)
 				H.offline_sleep_release_holds()
 				return
 			check_policy_at = world.time + 1 SECOND

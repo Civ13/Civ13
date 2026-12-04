@@ -124,14 +124,19 @@
 
 /proc/train_transfer_structure_state_valid(path, list/state)
 	var/list/fields = train_transfer_structure_fields(path)
-	if(!fields || !islist(state) || state.len != fields.len) return FALSE
+	if(!fields || !islist(state)) return FALSE
+	// Older berth manifests have no placer. The optional field preserves the
+	// original shape when there is no evidence to transfer.
+	if(path == /obj/structure/bed && ("persistence_bed_placed_by" in state))
+		fields += "persistence_bed_placed_by"
+	if(state.len != fields.len) return FALSE
 	for(var/key in fields)
 		if(!(key in state)) return FALSE
 		var/value = state[key]
 		if(key in list("material", "padding_material"))
 			if(isnull(value) && key == "padding_material") continue
 			if(!istext(value) || !istype(get_material_by_name(value), /material)) return FALSE
-		else if(key == "persistence_bed_owner_ckey")
+		else if(key in list("persistence_bed_owner_ckey", "persistence_bed_placed_by"))
 			if(!isnull(value) && !persistence_owner_valid(value)) return FALSE
 		else if(key in list("name", "desc", "color", "icon_state", "base_icon", "icon_closed", "icon_opened"))
 			if(!isnull(value) && (!istext(value) || length(value) > 2048)) return FALSE
@@ -184,6 +189,8 @@
 	if(!A || QDELETED(A) || (A.buckled_mob && !seated_ok)) return null
 	var/list/fields = train_transfer_structure_fields(A.type)
 	if(!fields) return null
+	if(A.type == /obj/structure/bed && A.vars["persistence_bed_placed_by"])
+		fields += "persistence_bed_placed_by"
 	if(istype(A, /obj/structure/closet))
 		var/obj/structure/closet/C = A
 		if(C.breakout) return null
@@ -209,6 +216,8 @@
 		A.vars[key] = (key in list("material", "padding_material")) ? (isnull(value) ? null : get_material_by_name(value)) : value
 	if(istype(A, /obj/structure/bed))
 		var/obj/structure/bed/B = A
+		if(B.type == /obj/structure/bed)
+			B.persistence_bed_placed_by = state["persistence_bed_placed_by"]
 		B.update_icon()
 		// update_icon regenerates labels; custom saved labels remain authoritative.
 		B.name = state["name"]
