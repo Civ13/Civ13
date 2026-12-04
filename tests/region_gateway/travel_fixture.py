@@ -22,6 +22,29 @@ from tools.transfer_storage.coordinator import Coordinator, call
 from tools.transfer_storage.region import IN, OUT, RegionStore
 
 
+def verify_source_death_transport(directory):
+    request = json.loads((directory / 'source-death-load.json').read_text(encoding='utf-8'))
+    witness = request['managed_source_deaths']
+    record, = witness['records']
+    token = 'source-death-fixture-token-0000000000'
+    with ExitStack() as cleanup:
+        store = RegionStore(str(directory / 'source-death.sqlite'), 'northamerica', 'earth')
+        cleanup.callback(store.close)
+        server = cleanup.enter_context(make_server(store, token))
+        threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True).start()
+        cleanup.callback(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}'
+        homes = {'epoch': 'fixture-death-homes', 'rev': 4, 'rows': [{'ckey': record['owner'], 'region': 'gaia'}],
+                 'done': [], 'start_region': 'gaia'}
+        if not call(url, token, '/homes', homes).get('ok') or not call(url, token, '/load', request).get('ok'):
+            raise ValueError('Transfer Storage refused the native cold-load request')
+        reported = call(url, token, '/accounts')['result'].get('managed_source_deaths')
+        if not reported or reported['generation'] != request['generation'] or reported['records'] != [record]:
+            raise ValueError('The host account feed lost the exact native source death')
+        (directory / 'source-death-transport.json').write_text(json.dumps(reported), encoding='utf-8')
+    print('PASS native managed source death through authenticated Transfer Storage', flush=True)
+
+
 def service_requests(directory, url, token, serviced):
     for request in sorted((directory / 'rpc').glob('request-*.json')):
         if request.name in serviced:

@@ -65,6 +65,8 @@ the existing body waits for custody and that first Join cannot replace it.
 Separate cold processes exercise the source death record before and after a
 save and after ordinary resuscitation, using the fixture's completed
 generations. The source-region identity is fixture input for those save tests.
+The runner submits the exact native cold-load request to a real loopback
+Transfer Storage agent and checks the passive record on `/accounts`.
 Actual regional arrival and bedless home release run in the travel fixture.
 
 Pass `--managed-travel` with a fresh evidence directory for a native round

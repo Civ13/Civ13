@@ -347,21 +347,24 @@ If the body is missing, there is no record to load. Ordinary revival clears
 it on that same life and the next completed save supersedes the dead snapshot.
 It has no effect on home release or Join.
 
-The existing authenticated `/account` → `/accounts` → `/homes` path can
-carry an optional, versioned death record for the dedicated slot. The
-ordinary untyped `release` would still only route home, including the human
-stranded-save recovery. An older peer or missing, invalid, or unsupported
-record must leave managed Join waiting. The worker and the public Gateway
-route must never mint or settle re-entry evidence.
+On a completed source-world load, the existing authenticated `/load` can
+carry the restored record with the local directory epoch and revision. The
+source agent reports it on its host-only `/accounts` feed while that exact
+generation and directory view remain current, and the slot has clear custody
+in the start land. A source `arrive` notification from ordinary resuscitation
+removes the observation. A later save or changed directory revision supersedes
+it. A regular `/save` does not publish death evidence. Ordinary untyped
+`release` still only routes home, including human stranded-save recovery.
+Older peers can ignore the optional field. The coordinator, worker and
+Gateway do not use the observation for Join.
 
 Three pieces are needed before enabling this flow:
 
 1. **Durable source confirmation.** A future handoff must bind the death ID
    and committed source generation (or an equivalent replayable effect) to
-   the slot's current home revision in the directory epoch. `/account`
-   currently queues a release independent of `/save` and `/load`. It cannot
-   confirm the source state on its own. Missing or ambiguous saves and
-   unresolved travel must never supply a death record.
+   the exact release decision. A passive observation and a current home view
+   do not establish that relationship. A corpse removed since the save, an
+   unreported revival, or an unresolved transfer must block a live claim.
 2. **Exclusive claim under current custody.** Commit the proof with the
    ordinary home move to the configured start region. Require a fresh decision
    for that exact slot, prior life and destination before Join, after the

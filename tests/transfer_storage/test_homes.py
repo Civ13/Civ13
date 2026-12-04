@@ -142,6 +142,90 @@ class HomeTests(unittest.TestCase):
         self.assertEqual('beta', self.coordinator.home(owner))
         self.assertEqual('beta', self.stores['alpha'].lobby_account_status(owner)['home'])
 
+    def managed_death_load(self):
+        owner = '@2managed@ada'
+        self.coordinator.start_region = 'alpha'
+        self.ask('alpha', owner)
+        self.coordinator.homes_once()
+        self.ask('alpha', owner, 'depart', 'beta')
+        self.coordinator.homes_once()
+        self.ask('beta', owner, 'release')
+        self.coordinator.homes_once()
+        self.assertEqual('alpha', self.coordinator.home(owner))
+        self.assertIsNone(self.managed_death_feed())
+        status = self.stores['beta'].lobby_account_status(owner)
+        record = {'v': 1, 'owner': owner, 'life': 'a' * 32, 'death': 'd' * 32,
+                  'group': 'g', 'region': 'beta', 'deadline': [9501, 80]}
+        witness = {'epoch': status['epoch'], 'rev': status['rev'], 'records': [record]}
+        return {'generation': 'round-v2:' + '1' * 32, 'ledger_seq': 0, 'effects': [], 'managed_source_deaths': witness}
+
+    def managed_death_feed(self):
+        answer = call(self.urls['beta'], TOKENS['beta'], '/accounts')
+        return answer['result'].get('managed_source_deaths')
+
+    def test_managed_death_feed_survives_restart_and_revocation_by_resuscitation(self):
+        load = self.managed_death_load()
+        record = load['managed_source_deaths']['records'][0]
+        owner = record['owner']
+        answer = call(self.urls['beta'], TOKENS['beta'], '/load', load)
+        self.assertTrue(answer['ok'], answer)
+        self.assertEqual([record], self.managed_death_feed()['records'])
+        self.assertEqual('alpha', self.coordinator.home(owner))
+        self.assertNotIn('managed_source_deaths', self.stores['alpha'].lobby_account_status(owner))
+
+        self.stop('beta')
+        self.start('beta')
+        self.coordinator.close()
+        self.coordinator = self.new_coordinator()
+        self.coordinator.start_region = 'alpha'
+        self.assertIsNone(self.managed_death_feed(), 'a reopened source needs a fresh home snapshot')
+        self.coordinator.homes_once()
+        self.assertEqual([record], self.managed_death_feed()['records'])
+        self.ask('beta', owner, 'arrive')
+        self.assertIsNone(self.managed_death_feed(), 'ordinary resuscitation supersedes the observation immediately')
+        self.assertTrue(call(self.urls['beta'], TOKENS['beta'], '/load', load)['ok'])
+        self.assertIsNone(self.managed_death_feed(), 'a repeated load cannot restore the report')
+        self.coordinator.homes_once()
+        self.assertEqual('beta', self.coordinator.home(owner))
+
+    def test_managed_death_feed_requires_exact_view_and_well_formed_record(self):
+        original = self.managed_death_load()
+        source = self.urls['beta'], TOKENS['beta']
+        # Each bad observation arrives with a valid new transfer generation.
+        # Optional evidence must never change the ordinary load verdict.
+        for seq, change in enumerate(({'owner': '@3managed@ada'}, {'life': 'unknown'},
+                                      {'deadline': [9501, 864000]}, {'region': 'alpha'}, {})):
+            with self.subTest(change=change):
+                report = json.loads(json.dumps(original))
+                report.update(generation=f'round-v2:{seq + 1:032x}', ledger_seq=seq)
+                witness = report['managed_source_deaths']
+                witness['records'][0].update(change)
+                if not change:
+                    witness['rev'] -= 1
+                self.assertTrue(call(*source, '/load', report)['ok'])
+                self.assertIsNone(self.managed_death_feed())
+        current = dict(original, generation='round-v2:' + '6' * 32, ledger_seq=5)
+        self.assertTrue(call(*source, '/load', current)['ok'])
+        self.assertIsNotNone(self.managed_death_feed())
+        self.ask('alpha', 'other')
+        self.coordinator.homes_once()
+        self.assertIsNone(self.managed_death_feed(), 'an observation cannot carry over to a new home revision')
+        self.assertTrue(call(*source, '/load', current)['ok'])
+        self.assertIsNone(self.managed_death_feed())
+
+    def test_managed_death_feed_is_superseded_by_a_new_save_and_ignores_old_load(self):
+        report = self.managed_death_load()
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertTrue(call(*source, '/load', report)['ok'])
+        self.assertIsNotNone(self.managed_death_feed())
+        revived = {'generation': 'round-v2:' + '2' * 32, 'ledger_seq': 1, 'effects': []}
+        self.assertTrue(call(*source, '/save', revived)['ok'])
+        self.assertIsNone(self.managed_death_feed())
+        self.assertTrue(call(*source, '/load', revived)['ok'])
+        self.assertIsNone(self.managed_death_feed())
+        self.assertTrue(call(*source, '/load', report).get('held'))
+        self.assertIsNone(self.managed_death_feed())
+
     def test_a_trip_moves_the_home_and_blocks_the_source_meanwhile(self):
         self.ask('alpha', 'val')
         self.coordinator.homes_once()

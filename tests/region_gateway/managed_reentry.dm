@@ -119,25 +119,34 @@
 	if (mode != "source-other-land")
 		shard_group.configure(gateway_probe_group("northamerica"))
 	bridge.next_answer = gateway_probe_answer("PENDING", "northamerica")
+	bridge.custody_answer = list("ok" = TRUE, "result" = list("group" = "earth", "region" = "northamerica", "epoch" = "fixture-death-homes", "rev" = 4, "home" = "gaia", "state" = "CLEAR", "home_ttl" = 200))
 	var/owner = owner_key_for("managed@firstada", 2)
 	var/restored = gateway_probe_first_join_reload(bridge)
+	var/list/request
+	for (var/list/asked in bridge.asked)
+		if (asked["path"] == "/load")
+			request = asked["body"]
+	var/list/snapshot = request?["managed_source_deaths"]
 	var/list/bodies = restored ? map_storage.local_character_bodies(owner) : null
 	var/mob/living/human/H = bodies?.len == 1 ? bodies[1] : null
 	var/life = agent_memory_incarnation_valid(H?.agent_memory_incarnation) ? H.agent_memory_incarnation : null
 	var/wanted_life = mode == "source-unsaved" ? life : json_decode(file2text("source-life.json"))
 	if (mode == "source-other-land")
-		gateway_probe_check("source_death/other_land_cannot_keep_source_record", life && life == wanted_life && H.stat == DEAD && !H.managed_source_death)
+		gateway_probe_check("source_death/other_land_cannot_keep_source_record", life && life == wanted_life && H.stat == DEAD && !H.managed_source_death && request && !snapshot)
 		return
 	if (mode == "source-dead" || mode == "source-revived")
 		var/list/expected = json_decode(file2text("source-death.json"))
 		if (mode == "source-dead")
 			gateway_probe_check("source_death/cold_restores_committed_death_for_exact_life", life && life == wanted_life && H.stat == DEAD && expected?["death"] && expected["life"] == life && json_encode(H.managed_source_death) == json_encode(expected) && !H.managed_reentry_life)
+			var/list/records = snapshot?["records"]
+			gateway_probe_check("source_death/load_report_pins_the_actual_saved_record_and_home_view", snapshot?["epoch"] == "fixture-death-homes" && snapshot["rev"] == 4 && records?.len == 1 && json_encode(records[1]) == json_encode(expected) && request["generation"] == trim(file2text("map_saves/save_complete.txt")))
+			text2file(json_encode(request), "source-death-load.json")
 		else
-			gateway_probe_check("source_death/cold_restores_revived_life_without_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && !H.managed_reentry_life)
+			gateway_probe_check("source_death/cold_restores_revived_life_without_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && !H.managed_reentry_life && request && !snapshot)
 		return
 
 	var/generation = trim(file2text("map_saves/save_complete.txt"))
-	gateway_probe_check("[mode]/living_checkpoint_has_exact_life_and_no_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && generation)
+	gateway_probe_check("[mode]/living_checkpoint_has_exact_life_and_no_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && generation && request && !snapshot)
 	if (!life || H.stat == DEAD)
 		return
 	map.gamemode = "Competitive"

@@ -45,6 +45,7 @@ TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
 HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
+_MANAGED_DEATH_OWNER = re.compile(r'(?:@[234])?managed@[a-z0-9]{1,24}')
 
 # A land's settlement stage (docs/land-stages.md). The mainland is always
 # MAINLAND; the coordinator keeps every other land's stage.
@@ -364,6 +365,7 @@ class RegionStore(TrainLeaseQueue):
         # mistaken for ones the coordinator already decided.
         db.execute("INSERT OR IGNORE INTO meta VALUES ('store_id', ?)", (secrets.token_hex(8),))
         db.execute("INSERT OR IGNORE INTO meta VALUES ('homes_rev', '0')")
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_death_snapshot', '{}')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('mainland', '')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('start_region', '')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('travelling', '{}')")
@@ -682,7 +684,7 @@ class RegionStore(TrainLeaseQueue):
             self._set_meta('confirmed_generation', generation)
             return current + 1
 
-    def reconcile_load(self, generation, effect_ids, ledger_seq, fresh=False, world=None):
+    def reconcile_load(self, generation, effect_ids, ledger_seq, fresh=False, world=None, managed_source_deaths=None):
         """At world load: confirm what the loaded save lists, void the rest.
 
         Returns the ledger sequence DM must cache. Puts the region on hold when
@@ -727,7 +729,58 @@ class RegionStore(TrainLeaseQueue):
                 if effect_id in listed:
                     continue
                 self._void(effect_id, tid, kind)
+            # An older load may still be accepted for existing transfer
+            # reconciliation. It cannot publish a new observation.
+            if fresh or world is not None:
+                self._set_meta('managed_death_snapshot', json.dumps({'generation': generation}))
+            elif type(ledger_seq) is int and ledger_seq in (current, current - 1):
+                self._record_managed_death_snapshot(generation, current, managed_source_deaths)
             return current
+
+    def _record_managed_death_snapshot(self, generation, seq, witness):
+        snapshot = json.loads(self._meta('managed_death_snapshot'))
+        if snapshot.get('generation') == generation:
+            return  # repeat loads cannot replace or revive a superseded observation
+        snapshot = {'generation': generation}
+        records = witness.get('records') if type(witness) is dict else None
+        epoch, rev = self._meta('homes_epoch'), int(self._meta('homes_rev'))
+        if (isinstance(generation, str) and re.fullmatch(r'round-v[12]:[0-9a-f]{32}', generation)
+                and type(witness) is dict and set(witness) == {'epoch', 'rev', 'records'}
+                and epoch and witness['epoch'] == epoch and type(witness['rev']) is int and witness['rev'] == rev
+                and isinstance(records, list) and 0 < len(records) <= 64
+                and all(self._valid_managed_death(r) for r in records)
+                and len({r['owner'] for r in records}) == len(records)
+                and not self.db.execute('SELECT 1 FROM journal LIMIT 1').fetchone()):
+            observed = [r for r in records if self._managed_death_custody_clear(r['owner'])]
+            if observed:
+                snapshot.update(seq=seq, epoch=epoch, rev=rev, records=observed)
+        self._set_meta('managed_death_snapshot', json.dumps(snapshot))
+
+    def _valid_managed_death(self, record):
+        if type(record) is not dict or set(record) != {'v', 'owner', 'life', 'death', 'group', 'region', 'deadline'}:
+            return False
+        owner, deadline = record['owner'], record['deadline']
+        return (type(record['v']) is int and record['v'] == 1
+                and record['group'] == self.group and record['region'] == self.region
+                and isinstance(owner, str) and _MANAGED_DEATH_OWNER.fullmatch(owner)
+                and all(isinstance(record[key], str) and re.fullmatch(r'[0-9a-f]{32}', record[key])
+                        for key in ('life', 'death'))
+                and type(deadline) is list and len(deadline) == 2 and all(type(value) is int for value in deadline)
+                and 0 < deadline[0] <= 2**31 - 1 and 0 <= deadline[1] < 864000)
+
+    def _managed_death_custody_clear(self, owner):
+        status = self.lobby_account_status(owner)
+        home = status['home']
+        return home and home == self.start_region() and home != self.region and status['state'] == 'CLEAR' and status['home_ttl'] > 0
+
+    def _current_managed_death_snapshot(self):
+        snapshot = json.loads(self._meta('managed_death_snapshot'))
+        if (not snapshot.get('records') or self._meta('hold_reason')
+                or snapshot['generation'] != self._meta('confirmed_generation') or snapshot['seq'] != self.ledger_seq()
+                or snapshot['epoch'] != self._meta('homes_epoch') or snapshot['rev'] != int(self._meta('homes_rev'))):
+            return None
+        snapshot['records'] = [r for r in snapshot['records'] if self._managed_death_custody_clear(r['owner'])]
+        return snapshot if snapshot['records'] else None
 
     def replay(self):
         """Journaled effects no world save has listed yet, oldest first.
@@ -1062,6 +1115,13 @@ class RegionStore(TrainLeaseQueue):
                 self.db.execute('DELETE FROM colony_grant WHERE ckey = ?', (ckey,))
             self.db.execute('INSERT INTO account_request(ckey, op, region, homes_epoch, home_rev, faction) VALUES (?, ?, ?, ?, ?, ?)',
                             (ckey, op, target, self._meta('homes_epoch'), int(self._meta('homes_rev')), faction or ''))
+            if op == 'arrive' and _MANAGED_DEATH_OWNER.fullmatch(ckey):
+                # Ordinary resuscitation sends arrive. Stop reporting this
+                # observation as soon as the source records the notification.
+                snapshot = json.loads(self._meta('managed_death_snapshot'))
+                if any(r['owner'] == ckey for r in snapshot.get('records', [])):
+                    snapshot['records'] = [r for r in snapshot['records'] if r['owner'] != ckey]
+                    self._set_meta('managed_death_snapshot', json.dumps(snapshot))
         return {'verdict': 'PENDING', 'home': home}
 
     def _account_train_locked(self, ckey):
@@ -1135,7 +1195,7 @@ class RegionStore(TrainLeaseQueue):
 
     def account_requests(self):
         """For the coordinator: queued requests and how current our ledger copy is."""
-        return {'requests': [dict(zip(('id', 'ckey', 'op', 'region', 'homes_epoch', 'home_rev', 'faction'), r)) for r in self.db.execute(
+        result = {'requests': [dict(zip(('id', 'ckey', 'op', 'region', 'homes_epoch', 'home_rev', 'faction'), r)) for r in self.db.execute(
                     'SELECT id, ckey, op, region, homes_epoch, home_rev, faction FROM account_request ORDER BY id')],
                 'epoch': self._meta('homes_epoch'), 'rev': int(self._meta('homes_rev')),
                 'travelling': self.travelling_out(),
@@ -1152,6 +1212,12 @@ class RegionStore(TrainLeaseQueue):
                 'mine_requests': [dict(json.loads(b), id=i) for i, b in self.db.execute(
                     'SELECT id, body FROM mine_request ORDER BY id')],
                 'mine_stores': self._mine_stores_held()}
+        snapshot = self._current_managed_death_snapshot()
+        if snapshot:
+            # Passive observation on the peer feed. No participant treats it
+            # as a request, a commitment from the coordinator or a Join grant.
+            result['managed_source_deaths'] = snapshot
+        return result
 
     def apply_homes(self, epoch, rev, rows, done, reset=False, mainland=None, train_locks=None, train_decisions=None,
                     lands=None, land_done=None, chart=None, chart_done=None, colony_grants=None,

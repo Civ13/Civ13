@@ -97,6 +97,8 @@ def prepare_fixture_copy(evidence, destination):
 
 
 def run_source_death(daemon, evidence, flags, head):
+    from travel_fixture import verify_source_death_transport
+
     unsaved = evidence / 'source-unsaved'
     prepare_fixture_copy(evidence, unsaved)
     shutil.copytree(evidence / 'map_saves', unsaved / 'map_saves')
@@ -114,7 +116,8 @@ def run_source_death(daemon, evidence, flags, head):
         shutil.copytree(committed / save, cold / 'map_saves')
         for name in ('source-life.json', 'source-death.json'):
             shutil.copy2(committed / name, cold / name)
-        run_fixture(daemon, cold, flags, head, mode, 1)
+        run_fixture(daemon, cold, flags, head, mode, 2 if mode == 'source-dead' else 1)
+    verify_source_death_transport(evidence / 'source-dead')
 
 
 def run_away_reentry(daemon, evidence, flags, head):

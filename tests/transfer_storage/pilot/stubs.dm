@@ -4,6 +4,7 @@
 
 #define QDELING(X) (X && X:gcDestroyed)
 #define QDELETED(X) (!X || QDELING(X))
+#define LAZYINITLIST(L) if (!L) L = list()
 
 /datum/var/gcDestroyed
 /datum/var/map_storage_saved_vars
@@ -141,6 +142,16 @@ var/global/datum/shard_group/shard_group = new
 
 /proc/region_raid_resets()
 	return FALSE
+
+/proc/managed_source_deaths_for_load()
+	return null // the goods-only pilot has no managed characters
+
+// Goods in the pilot have no character crossing authority or departure notice.
+/datum/callback/proc/Invoke()
+	CRASH("Unexpected character crossing callback in goods pilot")
+
+/proc/agent_publish_departure(list/row)
+	CRASH("Unexpected agent departure in goods pilot")
 
 /proc/expedition_land()
 	return null

@@ -240,6 +240,23 @@ var/global/list/agent_departures = list()
 	if (record["v"] != 1 || record["owner"] != persistence_owner_ckey || record["life"] != agent_memory_incarnation || record["group"] != shard_group.group || record["region"] != shard_group.region || !agent_memory_incarnation_valid(record["death"]) || !islist(deadline) || deadline.len != 2 || !isnum(deadline[1]) || deadline[1] <= 0 || !isnum(deadline[2]) || deadline[2] < 0 || deadline[2] >= 864000)
 		managed_source_death = null
 
+// Called only after a completed source generation has restored its bodies.
+// Leave other travel modes and a save with duplicate bodies out of the report.
+/proc/managed_source_deaths_for_load()
+	if (!region_home_enabled() || shard_group.kind != "SURFACE" || shard_group.region == shard_group.start_region)
+		return null
+	var/list/records = list()
+	for (var/mob/living/human/H in persistence_restored_characters)
+		if (!H.managed_source_death || QDELETED(H) || H.stat != DEAD)
+			continue
+		var/list/bodies = persistence_restored_bodies[H.persistence_owner_ckey]
+		if (bodies?.len != 1 || bodies[1] != H)
+			continue
+		if (records.len >= 64)
+			return null
+		records += list(H.managed_source_death.Copy())
+	return records
+
 // The bounded away-land path is the ordinary start at a local assigned bed.
 // Never substitute a random spawn in that land if the bed is gone or unsafe.
 /proc/managed_reentry_location_ready(owner)

@@ -142,6 +142,13 @@ character lives, with a join link.
   ledger rows it has not seen (`/homes`). An agent that misses a pass catches
   up on the next; a request decided but not acknowledged is never decided
   again.
+- A completed load of an away-land save may report `managed_source_deaths`
+  through `/load` with the current directory epoch and revision. The source
+  agent exposes a passive observation on `/accounts` for the confirmed save
+  generation and the same fresh directory view, with clear custody in the
+  start land. Ordinary `arrive` removes that slot's observation. `/account`
+  releases, routing and home decisions are unchanged. The coordinator ignores
+  the observation and no Join reads it.
 - The coordinator also keeps each land's settlement stage (`land` table) and
   sends the full list with every `/homes` pass; admins queue changes through
   their agent's `/land/set`. See [land stages](../../docs/land-stages.md).
