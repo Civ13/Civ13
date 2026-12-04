@@ -5,7 +5,7 @@
 
 /// Returns the supported type of electrical node a built hull can carry.
 /proc/sea_wiring_kind(path)
-	if (path in list(/obj/structure/cable, /obj/structure/cable/yellow, /obj/structure/cable/green, /obj/structure/cable/blue, /obj/structure/cable/pink, /obj/structure/cable/orange, /obj/structure/cable/cyan, /obj/structure/cable/white))
+	if (wire_crossing_cable_path(path))
 		return "cable"
 	if (path == /obj/item/connector/riser)
 		return "riser"
