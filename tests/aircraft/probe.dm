@@ -151,7 +151,8 @@ var/aircraft_runtime_error = FALSE
 			new /obj/covers/roads/modern/runway(locate(x, y, 1))
 
 	var/obj/structure/vehicleparts/axis/aircraft/A = build_light_plane(locate(2, 50, 1))
-	aircraft_check(istype(A) && A.frames().len == 12 && A.components.len == 16, "the light plane builds twelve frames in a 4x4 turning square")
+	var/list/original_frames = A?.frames()
+	aircraft_check(istype(A) && length(original_frames) == 12 && A.components.len == 16, "the light plane builds twelve frames in a 4x4 turning square")
 	aircraft_check(A.wheels.len == 4 && A.engine && A.engine.fueltank, "four wheels, an engine and a tank are connected")
 	aircraft_check(istype(A.wheel, /obj/item/vehicleparts/wheel/modular/aircraft) && A.wheel.control && A.wheel.control.axis == A, "the pilot holds a control column that steers this aircraft")
 	aircraft_check(A.on_runway(), "the plane starts on the runway")
@@ -252,9 +253,6 @@ var/aircraft_runtime_error = FALSE
 	var/turf/under_nose = locate(nose.x, nose.y, 1)
 	aircraft_check(A.frame_over(under_nose) == nose && !A.frame_over(locate(nose.x, nose.y + 5, 1)), "the frame over a ground turf is found through its shadow")
 	aircraft_check(A.reachable_by(round) && A.reachable_by(shell), "in low flight rifle fire and shells both reach the aircraft")
-	var/obj/structure/vehicleparts/frame/body = locate(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center) in A.components
-	var/damage_before = A.airframe_damage
-	aircraft_check(A.airframe_hit(body, round) && A.airframe_damage == damage_before + round.damage && A.airborne(), "a hit wears the airframe without bringing it down")
 	// Climb raises the target; the aircraft stays in low flight on the ground's
 	// height scale until it passes the top of it, then cruises.
 	aircraft_check(A.climb(M) && A.target_altitude == 11 && A.flight_state == AIRCRAFT_LOW, "climb raises the target altitude by five")
@@ -307,19 +305,27 @@ var/aircraft_runtime_error = FALSE
 	var/list/landing_frames = A.frames()
 	var/list/landing_footprint = list()
 	var/expected_shadows = 0
-	var/shadows_match = landing_frames.len == 12
+	var/list/shadow_issues = list()
+	for (var/obj/structure/vehicleparts/frame/F in original_frames)
+		if (!(F in landing_frames))
+			shadow_issues += "original [F.type] missing at ([F.x], [F.y], [F.z]), linked=[F.axis == A], deleted=[QDELETED(F)]"
 	for (var/obj/structure/vehicleparts/frame/F in landing_frames)
 		var/turf/air = get_turf(F)
 		var/turf/ground_turf = locate(F.x, F.y, 1)
 		var/obj/effect/aircraft_shadow/S = A.shadows?[F]
+		var/turf/registered_turf = S ? A.shadow_turfs?[S] : null
 		landing_footprint |= ground_turf
 		if (istype(air, /turf/sky/building) && !(locate(/obj/covers) in air))
 			expected_shadows++
-			if (!ground_turf || !S || A.shadow_turfs?[S] != ground_turf || !(S in ground_turf.vis_contents))
-				shadows_match = FALSE
+			var/visible_below = !!(ground_turf && S && (S in ground_turf.vis_contents))
+			if (!visible_below || registered_turf != ground_turf)
+				shadow_issues += "[F.type] at ([F.x], [F.y], [F.z]), shadow=[!!S], registered below=[registered_turf == ground_turf], visible below=[visible_below]"
 		else if (S)
-			shadows_match = FALSE
-	aircraft_check(shadows_match && length(A.shadows) == expected_shadows && length(A.shadow_turfs) == expected_shadows, "the twelve frames cast exactly the shadows allowed by the landing footprint ([length(A.shadow_turfs)] of [expected_shadows])")
+			shadow_issues += "[F.type] at ([F.x], [F.y], [F.z]) casts a shadow under cover"
+	var/shadows_match = !shadow_issues.len && landing_frames.len == 12 && length(A.shadows) == expected_shadows && length(A.shadow_turfs) == expected_shadows
+	aircraft_check(shadows_match, "the twelve frames cast exactly the shadows allowed by the landing footprint ([landing_frames.len] frames, [length(A.shadows)] shadows, [length(A.shadow_turfs)] mapped, [expected_shadows] expected)")
+	for (var/issue in shadow_issues)
+		world.log << "Aircraft landing footprint: [issue]"
 	aircraft_check(A.descend(M) && !A.airborne() && aircraft_frames_z(A, 1) && M.z == 1, "a slow descent over the runway lands with the passenger")
 	aircraft_check(aircraft_visuals_gone(A, landing_footprint), "a landed aircraft leaves no shadow behind")
 	aircraft_check(!(A in airborne_aircraft) && A.currentspeed == 1 && A.vehicle_m_delay == A.speedlist[1], "a landed aircraft leaves the airborne list and slows to first gear's taxi pace")
@@ -450,6 +456,10 @@ var/aircraft_runtime_error = FALSE
 	aircraft_reset_north(A)
 	aircraft_roll(A, A.takeoff_roll)
 	aircraft_check(A.airborne(), "the aircraft takes off a seventh time")
+	// The wear check can detach the fuselage frame. Run it after the intact-airframe landings.
+	var/obj/structure/vehicleparts/frame/body = locate(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center) in A.components
+	var/damage_before = A.airframe_damage
+	aircraft_check(A.airframe_hit(body, round) && A.airframe_damage == damage_before + round.damage && A.airborne(), "a hit wears the airframe without bringing it down")
 	var/obj/structure/vehicleparts/frame/under = A.corners[2]
 	var/obj/structure/aircraft_probe_wall/ground_wall = new(locate(under.x, under.y, 1))
 	var/list/offset = A.clear_footprint_offset(1)
