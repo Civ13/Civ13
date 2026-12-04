@@ -25,6 +25,13 @@ def freight(fid):
                        'at': [7, 3, 1], 'cargo': [['stack:steel', 30]]}, sort_keys=True)
 
 
+def safehouse_freight(fid):
+    shipment = json.dumps({'name': 'Fixture shipment', 'party': 'ckey:hauler', 'id': fid,
+                           'items': [{'kind': 'stack:steel', 'amount': 5}]})
+    return json.dumps({'v': 1, 'kind': 'freight', 'route': 'safehouse', 'id': fid,
+                       'party': 'ckey:hauler', 'from': 'alpha', 'shipment': shipment})
+
+
 class FastNode(Node):
     """A world whose characters travel fast and whose loads replay the journal."""
 
@@ -309,6 +316,80 @@ class Freight(unittest.TestCase):
         self.assertEqual([f], sorted(x for x in self.b.live if x == f))
         for n in (self.a, self.b):
             self.assertEqual([], n.store.status()['active'])
+
+    def test_safehouse_lost_reply_can_retry_without_dispatching_before_save(self):
+        shipment = safehouse_freight('shipment1')
+        self.a.live.add(shipment)
+        self.a.save()
+
+        # The relay accepts the first request, but the sending world receives
+        # no reply. A world that still requests fast freight must be safe too.
+        recorded = self.a.store.begin_escrow('beta', [shipment], fast=True)
+        self.a.save()  # This save still has the cargo and lists no debit.
+        run(self.a, self.b)
+        self.assertIn(shipment, self.a.live)
+        self.assertNotIn(shipment, self.b.live)
+        self.assertEqual([], self.a.store.outbox())
+        self.assertEqual([], self.a.store.replay())
+        with self.assertRaisesRegex(TransferError, 'already in flight'):
+            self.a.store.begin_escrow('beta', [safehouse_freight('different')])
+
+        # An exact retry receives the pending receipt. The depot then removes
+        # the shipment, and the existing world save confirms that removal.
+        self.assertEqual(recorded, self.a.store.begin_escrow('beta', [shipment]))
+        self.a.live.remove(shipment)
+        self.a.pending.append(recorded[1])
+        self.assertEqual([], self.a.store.outbox())
+        self.a.save()
+        self.assertEqual(['ESCROW'], [message['step'] for message in self.a.store.outbox()])
+        with self.assertRaisesRegex(TransferError, 'already in flight'):
+            self.a.store.begin_escrow('beta', [shipment])
+        run(self.a, self.b)
+        self.b.crash()
+        self.assertNotIn(shipment, self.a.live)
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+        self.assertEqual([], self.a.store.status()['active'])
+
+    def test_safehouse_reload_before_debit_keeps_the_shipment_and_allows_forwarding(self):
+        shipment = safehouse_freight('shipment2')
+        self.a.live.add(shipment)
+        self.a.save()
+        self.a.store.begin_escrow('beta', [shipment])  # reply never applied in the world
+        self.a.crash()
+        self.assertIn(shipment, self.a.live)
+        self.assertEqual([], self.a.store.status()['active'])
+        self.assertEqual([], self.a.store.replay())
+        self.assertEqual([], self.a.store.outbox())
+        self.assertTrue(self.a.start_transfer('beta', {shipment}))
+        self.a.save()
+        run(self.a, self.b)
+        self.assertNotIn(shipment, self.a.live)
+        self.assertIn(shipment, self.b.live)
+
+    def test_safehouse_dispatch_after_depot_debit_survives_a_lost_dispatch_reply(self):
+        shipment = safehouse_freight('shipment3')
+        self.a.live.add(shipment)
+        self.a.save()
+        _, debit = self.a.store.begin_escrow('beta', [shipment])
+        self.assertEqual([], self.a.store.outbox())
+
+        self.a.live.remove(shipment)
+        self.a.pending.append(debit)
+        self.assertTrue(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertFalse(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertEqual(['ESCROW'], [message['step'] for message in self.a.store.outbox()])
+        self.assertEqual([debit], [entry['effect_id'] for entry in self.a.store.replay()])
+        run(self.a, self.b)
+        self.a.crash()  # The debit was unsaved and the dispatch reply was lost.
+        self.b.crash()
+        self.assertNotIn(shipment, self.a.live)
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+
+    def test_safehouse_dispatch_does_not_publish_another_freight_debit(self):
+        _, debit = self.a.store.begin_escrow('beta', [freight('a0')])
+        self.assertFalse(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertEqual([], self.a.store.outbox())
+        self.assertEqual([], self.a.store.replay())
 
 
 if __name__ == '__main__':
