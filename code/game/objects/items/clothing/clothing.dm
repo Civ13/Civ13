@@ -117,29 +117,22 @@
 		..()
 		return
 
-	if (!canremove)
+	var/obj/item/worn = src
+	if (istype(src, /obj/item/clothing/ears/offear))
+		var/obj/item/clothing/ears/offear/display_ear = src
+		worn = display_ear.worn_ear_item(H)
+		if (!worn)
+			// A display item can be left behind by older removal code.
+			if (user.u_equip(src))
+				qdel(src)
+			return
+	if (!worn.canremove || !user.u_equip(worn))
 		return
-
-	var/obj/item/clothing/ears/O
-	if (slot_flags & SLOT_TWOEARS )
-		O = (H.l_ear == src ? H.r_ear : H.l_ear)
-		user.u_equip(O)
-		if (!istype(src,/obj/item/clothing/ears/offear))
-			qdel(O)
-			O = src
-	else
-		O = src
-
-	user.u_equip(src)
-
-	if (O)
-		user.put_in_hands(O)
-		O.add_fingerprint(user)
+	user.put_in_hands(worn)
+	worn.add_fingerprint(user)
 
 	if (!H.ear_deaf)
 		H.ear_deaf = max(H.ear_deaf, TRUE)
-	if (istype(src,/obj/item/clothing/ears/offear))
-		qdel(src)
 
 /obj/item/clothing/ears/Destroy(mob/user as mob)
 	if (!user) return
@@ -171,6 +164,20 @@
 		icon = O.icon
 		icon_state = O.icon_state
 		set_dir(O.dir)
+
+/// Finds the real two-ear item represented by this display item on its wearer.
+/obj/item/clothing/ears/offear/proc/worn_ear_item(mob/living/human/wearer)
+	if (!istype(wearer) || loc != wearer || (wearer.l_ear != src && wearer.r_ear != src))
+		return null
+	var/obj/item/worn = wearer.l_ear == src ? wearer.r_ear : wearer.l_ear
+	if (QDELETED(worn) || worn.loc != wearer || !(worn.slot_flags & SLOT_TWOEARS) || istype(worn, /obj/item/clothing/ears/offear))
+		return null
+	return worn
+
+/obj/item/clothing/ears/offear/MouseDrop(atom/over_object, src_location, over_location, src_control, over_control, params)
+	var/obj/item/worn = worn_ear_item(usr)
+	if (worn)
+		return worn.MouseDrop(over_object, src_location, over_location, src_control, over_control, params)
 
 /obj/item/clothing/ears/earmuffs
 	name = "earmuffs"

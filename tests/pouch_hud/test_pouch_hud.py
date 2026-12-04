@@ -144,7 +144,8 @@ class PouchVisibility(unittest.TestCase):
 
     def test_production_route_and_default_style_are_source_bound(self):
         self.assertRegex(SKIN, r'name = "E"\s*\n\s*command = "quick-equip"')
-        self.assertIn('equip_to_appropriate_slot(I)', body(HUMAN_INV, '/mob/living/human/verb/quick_equip'))
+        self.assertIn('return equip_active_item()', body(HUMAN_INV, '/mob/living/human/verb/quick_equip'))
+        self.assertIn('equip_to_appropriate_slot(I)', body(HUMAN_INV, '/mob/living/human/proc/equip_active_item'))
         priorities = MOB_INV.split('var/list/slot_equipment_priority = list(', 1)[1].split(')', 1)[0]
         self.assertLess(priorities.index('slot_wear_id'), priorities.index('slot_belt'))
         pouch = APPAREL.split('/obj/item/clothing/accessory/storage/coinpouch\n', 1)[1].split('\n/obj/', 1)[0]

@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=(ROOT/'code/game/mob/mob_movement.dm').read_text(encoding='utf-8')
 HUMAN=(ROOT/'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
 HELPER=SOURCE.partition('/mob/proc/prune_destroyed_grab_list()')[2].partition('/client/Move(')[0]
-CLIENT=SOURCE.split('/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)',1)[1]
+CLIENT=SOURCE.split('/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)',1)[1]
 GUARDED_REMOVAL=r'(?m)^([ \t]*)if \(D\.gcDestroyed\)[ \t]*\n\1\tgrab_list -= D[ \t]*$'
 
 @dataclass(eq=False)

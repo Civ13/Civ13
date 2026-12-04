@@ -140,12 +140,35 @@
 // One ring of fragments from T, shared by fragment grenades, mines and bomb
 // payloads. num_fragments is split evenly over the ring. With hit_source_mobs,
 // every mob on T absorbs each fragment as it leaves.
+//
+// A radius-7 ring holds about 50 turfs. Firing one projectile at every turf
+// meant a 30-fragment grenade launched ~50 projectiles (each carrying at least
+// one pellet), and a 6-fragment offensive grenade ~50 as well, every one of
+// them stepping through the movement chain each tick. When the ring has more
+// turfs than fragments, fire one projectile per fragment at evenly spaced
+// ring turfs instead; the ring still covers every direction.
 /// Fires num_fragments fragments of fragment_type outward from T in a ring of spread_range.
 /proc/fragment_burst(turf/T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, shot_from, hit_source_mobs = FALSE)
-	var/list/target_turfs = getcircle(T, spread_range)
+	// getcircle repeats the turfs where its octants meet, and off-map points are null.
+	var/list/target_turfs = list()
+	for (var/turf/ring in getcircle(T, spread_range))
+		target_turfs |= ring
 	if (!target_turfs.len)
 		return
-	var/fragments_per_projectile = round(num_fragments/target_turfs.len)
+	var/shots = target_turfs.len
+	if (num_fragments > 0 && num_fragments < shots)
+		shots = num_fragments
+	var/fragments_per_projectile = max(1, round(num_fragments/shots))
+	if (shots < target_turfs.len)
+		// Evenly spaced headings from a random start, aimed at the ring's radius.
+		var/list/spaced = list()
+		var/start = rand(0, 359)
+		for (var/i = 0, i < shots, i++)
+			var/heading = start + i * 360 / shots
+			var/tx = clamp(T.x + round(spread_range * sin(heading) + 0.5), 1, world.maxx)
+			var/ty = clamp(T.y + round(spread_range * cos(heading) + 0.5), 1, world.maxy)
+			spaced += locate(tx, ty, T.z)
+		target_turfs = spaced
 	for (var/turf/TT in target_turfs)
 		var/obj/item/projectile/bullet/pellet/fragment/P = new fragment_type(T)
 		P.damage = fragment_damage

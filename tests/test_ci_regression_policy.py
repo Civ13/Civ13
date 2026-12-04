@@ -365,6 +365,17 @@ class RegressionPolicyTests(unittest.TestCase):
                     self.assertNotIn('workflow_dispatch', block)
                     self.assertNotIn('secrets.', block)
                     continue
+                if block.startswith('      - name: Verify inactive jobs against two real region ledgers\n'):
+                    self.assertEqual(re.findall(r'^        id: (.+)$', block, re.M), ['inactive_custody_native'])
+                    self.assertEqual(re.findall(r'^        if: (.+)$', block, re.M), [
+                        "github.event_name == 'pull_request' && github.event.action != 'edited' && "
+                        "needs.changes.outputs.game == 'true' && "
+                        "contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_observe')"])
+                    self.assertIn('timeout-minutes: 8\n', block)
+                    self.assertIn('tests/agent_observe/run.py --byond-bin', block)
+                    self.assertIn('--sharded-custody', block)
+                    self.assertNotIn('secrets.', block)
+                    continue
                 if block.startswith('      - name: Verify every saveable type constructs the way a load does\n'):
                     # Reviewed exception (Val, 2026-11-18): the constructor
                     # sweep runs on every game build. Its controls stay opt-in.

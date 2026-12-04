@@ -49,6 +49,16 @@ class VisualSignalsTest(unittest.TestCase):
         self.assertIn('signal_fire_open_sky(O)', sight)
         self.assertIn('!visual_signal_daylight()', body('/obj/structure/semaphore_tower/proc/send('))
 
+    def test_tower_only_announces_a_relay_to_outdoor_watchers(self):
+        receive = body('/obj/structure/semaphore_tower/proc/receive(')
+        self.assertIn('received += list(list("text" = msg, "line" = line))', receive)
+        self.assertIn(
+            'for (var/mob/living/human/H in range(VSIGNAL_TOWER_WATCH, src))\n'
+            '\t\tif (signal_fire_can_see(H) && signal_fire_open_sky(H))\n'
+            '\t\t\tto_chat(H, line)',
+            receive,
+        )
+
     def test_tower_state_is_never_saved_and_registry_is_lazy(self):
         self.assertIn('var/tmp/list/received = null', SRC)
         self.assertIn('var/global/list/semaphore_towers = null', SRC)

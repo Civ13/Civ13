@@ -68,6 +68,8 @@
 	var/action = href_list["esc"]
 	if (!(action in entries()))
 		return
+	if (action in list("sleep", "leave_practice", "disconnect"))
+		owner.agent_human_input()
 	if (action != "fullscreen" && action != "fit")
 		hide()
 	switch (action)
@@ -116,6 +118,7 @@
 	set name = "Game Menu"
 	set desc = "Resume, settings, help and disconnect. Also opens with Esc."
 	set category = "OOC"
+	agent_human_input()
 	if (!escape_menu || escape_menu.owner != src)
 		escape_menu = new(src)
 	// A second Esc closes the menu again.

@@ -104,6 +104,10 @@ class PreparationTests(unittest.TestCase):
                       'if(C.mob != H)', 'persistence_restored_bodies.Remove(owner)',
                       'gateway_expected_slot = 0', 'open_character_sleep_picker()'):
             self.assertIn(guard, after)
+        self.assertLess(after.index('persistence_player_claims[owner] = lobby'),
+                        after.index('agent_control.reclaim_inactive_slot(owner)'))
+        self.assertLess(after.index('agent_control.reclaim_inactive_slot(owner)'),
+                        after.index('prepare_character_return(H)'))
 
     def test_admission_adaptation_is_exactly_reversible(self):
         base = PREP.load_helpers(SOURCE)

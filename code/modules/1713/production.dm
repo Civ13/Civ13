@@ -2601,7 +2601,7 @@
 
 /obj/structure/sawmill/large
 	name = "Large Saw Mill"
-	desc = "A large saw mill, used to cut logs into planks. This one produces 2 planks per log."
+	desc = "A large saw mill, used to cut logs into planks. This one produces 10 planks per log."
 	icon = 'icons/obj/plankage_64.dmi'
 	icon_state = "sawmill"
 	bound_width = 64
@@ -2609,7 +2609,7 @@
 
 /obj/structure/sawmill/powered
 	name = "Powered Saw Mill"
-	desc = "A large powered saw mill, used to cut logs into planks. This one produces 4 planks per log."
+	desc = "A large powered saw mill, used to cut logs into planks. This one produces 12 planks per log."
 	icon = 'icons/obj/plankage_64.dmi'
 	bound_width = 64
 	bound_height = 32

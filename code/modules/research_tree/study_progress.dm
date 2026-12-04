@@ -78,15 +78,18 @@
 // reading counts, whether or not the read is finished; the caller teaches the
 // node (which clears the progress) once its own checks pass.
 /// Runs a timed study of node_id at anchor, saving partial progress if interrupted.
-/mob/living/human/proc/timed_study(node_id, total_time, atom/anchor)
+/mob/living/human/proc/timed_study(node_id, total_time, atom/anchor, datum/callback/permission)
 	var/left = study_time_left(node_id, total_time)
 	// ADHD readers go faster early in a sitting and slower late (study_fields.dm).
 	var/real = adhd_begin_reading(left)
 	var/started = world.time
-	var/done = do_reading(src, real, anchor)
+	var/done = do_reading(src, real, anchor, permission)
+	var/elapsed = world.time - started
 	adhd_end_reading()
+	if (permission && !permission.Invoke(TRUE))
+		return FALSE
 	// do_reading stretches the wait for Farsighted readers; credit at that pace.
-	var/spent = done ? left : clamp((world.time - started) * left / (real * farsight_reading_mult()), 0, left)
+	var/spent = done ? left : clamp(elapsed * left / (real * farsight_reading_mult()), 0, left)
 	if (spent > 0 && valid_recipe_node_id(node_id))
 		last_study_discipline = node_discipline(node_id)
 	if (spent > 0 && total_time > 0)
@@ -135,19 +138,20 @@
 // stops as soon as the reader's light goes out. It waits in short steps under
 // one progress bar so the light is checked while the reader works.
 /// Waits delay deciseconds for H to read at target, checking light as it goes. Returns TRUE when completed.
-/proc/do_reading(mob/living/human/H, delay, atom/target)
+/proc/do_reading(mob/living/human/H, delay, atom/target, datum/callback/permission)
 	if (!istype(H))
 		return do_after(H, delay, target)
-	if (H.too_dark_to_read())
+	if ((permission && !permission.Invoke(FALSE)) || H.too_dark_to_read())
 		return FALSE
 	delay = max(1, round(delay * H.farsight_reading_mult()))
 	var/datum/progressbar/bar = H.client ? new /datum/progressbar(H, delay, target) : null
 	var/started = world.time
-	var/steps = max(1, -round(-delay / READING_LIGHT_CHECK))
+	var/interval = permission ? 1 SECOND : READING_LIGHT_CHECK
+	var/steps = max(1, -round(-delay / interval))
 	. = TRUE
 	for (var/i = 1 to steps)
-		var/wait = min(READING_LIGHT_CHECK, delay - (i - 1) * READING_LIGHT_CHECK)
-		if (!do_after(H, wait, target, TRUE, FALSE))
+		var/wait = min(interval, delay - (i - 1) * interval)
+		if (!do_after(H, wait, target, TRUE, FALSE) || (permission && !permission.Invoke(FALSE)))
 			. = FALSE
 			break
 		if (bar)

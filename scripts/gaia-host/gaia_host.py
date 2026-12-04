@@ -1932,7 +1932,7 @@ class Host:
         report = {'at': now, 'at_minute': (now - BYOND_EPOCH) // 60, 'busy': self.lock.exists(), 'update_pending': bool(self.update_pending()),
                   'update_when_empty': bool(self.update_when_empty()), 'built': self.built_revision(),
                   'region': self.config.get('region'), 'actions': list(self.WORLD_REQUESTS),
-                  'operation': {key: state.get(key) for key in ('action', 'phase', 'error', 'updated')} if state else None}
+                  'operation': {key: state.get(key) for key in ('action', 'phase', 'error', 'updated', 'update_deferred')} if state else None}
         return report
 
     def write_host_status(self, force=False):

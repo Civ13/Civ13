@@ -46,6 +46,11 @@ var/global/list/agent_characters = list()
 	var/list/agents = list()
 	var/list/allowed_addresses = list("127.0.0.1")
 	var/allow_handover = FALSE
+	var/disconnect_protection_agent
+	var/list/disconnect_protection_leases
+	var/list/disconnect_bed_settling
+	var/inactive_slot_agent
+	var/list/inactive_slot_jobs
 	var/max_characters = 4
 	var/list/autospawns = list() // managed agent names from the legacy setting
 	var/list/player_binding_owners = list() // worker -> exact slot owner, or FALSE for invalid/conflicted configuration
@@ -77,6 +82,8 @@ var/global/list/agent_characters = list()
 	agents = list()
 	allowed_addresses = list("127.0.0.1")
 	allow_handover = FALSE
+	disconnect_protection_agent = null
+	inactive_slot_agent = null
 	max_characters = 4
 	autospawns = list()
 	player_binding_owners = list()
@@ -118,6 +125,14 @@ var/global/list/agent_characters = list()
 					allowed_addresses |= words[2]
 			if ("allow_handover")
 				allow_handover = TRUE
+			if ("allow_disconnect_protection")
+				if (words.len == 2 && agent_control_valid_name(words[2]))
+					disconnect_protection_agent = words[2]
+				else
+					world.log << "agent-control: ignored invalid disconnect protection line [line_number]"
+			if ("allow_inactive_slot_jobs")
+				if (words.len == 2 && agent_control_valid_name(words[2]))
+					inactive_slot_agent = words[2]
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)
@@ -143,7 +158,14 @@ var/global/list/agent_characters = list()
 		if (C?.session_agent && !managed_session_owner(C.session_agent))
 			C.end_handover("cancelled: managed session enrollment changed")
 	for (var/client/C in clients)
+		C.disconnect_protection_owner = null
 		update_handover_verbs(C)
+	if (disconnect_protection_leases)
+		for (var/account in disconnect_protection_leases.Copy())
+			revoke_disconnect_protection(account)
+	if (disconnect_bed_settling)
+		for (var/account in disconnect_bed_settling.Copy())
+			revoke_disconnect_protection(account)
 
 // player_binding <worker> <group> <BYOND ckey> <slot>
 /datum/agent_control/proc/read_player_binding(list/words)

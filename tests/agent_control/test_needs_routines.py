@@ -98,7 +98,8 @@ class NeedsTests(unittest.TestCase):
         self.assertLess(needs.urgency("thirst", 60), needs.urgency("thirst", 40))
         self.assertGreaterEqual(needs.urgency("thirst", 10), needs.CRITICAL_URGENCY)
         self.assertGreater(needs.urgency("hunger", 50, {"hunger": 2}), needs.urgency("hunger", 50))
-        self.assertEqual(needs.urgency("hunger", 5, {"hunger": 0}), 0.0)  # the director may switch a need off
+        self.assertEqual(needs.urgency("hunger", 50, {"hunger": 0}), 0.0)  # priority 0 mutes a need that is not critical
+        self.assertGreaterEqual(needs.urgency("hunger", 5, {"hunger": 0}), needs.CRITICAL_URGENCY)  # but never a critical one
 
     def test_describe_flags_low_and_critical(self):
         line = needs.describe({"thirst": 10, "hunger": 40, "energy": 90}, {"hygiene": 0.5})
@@ -1128,6 +1129,14 @@ class AutospawnSourceTests(unittest.TestCase):
         self.assertNotIn("adopt_travellers", source)
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
         self.assertIn("code\\modules\\agent_control\\agent_autospawn.dm", dme)
+
+    def test_autospawn_never_spawns_a_substitute_body(self):
+        # A dead or absent agent character goes through ordinary death and
+        # respawn; autospawn must not create a body or move the account claim.
+        source = (ROOT / "code/modules/agent_control/agent_autospawn.dm").read_text(encoding="utf-8")
+        body = source[source.index("/datum/agent_control/proc/autospawn_one("):]
+        for forbidden in ("act_character_spawn", "take_persistence_ownership", "autospawn_turf"):
+            self.assertNotIn(forbidden, body, forbidden)
 
     def test_a_restored_round_starts_the_autospawn_loop(self):
         # A restored round resumes without invoking the usual round-start hook.

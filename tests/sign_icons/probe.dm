@@ -1,0 +1,76 @@
+// Headless signpost removal and refastening through the normal hammer action.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 8
+	maxy = 8
+	maxz = 1
+	turf = /turf/floor/grass
+	area = /area
+	visibility = 0
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+/mob/living/human/sign_probe/New()
+	return
+
+var/sign_probe_checks = 0
+var/sign_probe_failures = 0
+var/sign_probe_runtime_error = FALSE
+
+/proc/sign_check(condition, label)
+	sign_probe_checks++
+	if (!condition)
+		sign_probe_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+
+/world/Error(exception/e)
+	sign_probe_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/proc/sign_refasten_check(path, description, expected_boards, turf/site, mob/living/human/builder, obj/item/weapon/hammer/tool, datum/agent_character/prompt)
+	builder.forceMove(site)
+	var/obj/structure/sign/original = new path(site)
+	original.desc = description
+	sleep(2)
+	sign_check(original.overlays.len == expected_boards, "the original signpost shows [expected_boards] boards")
+	tool.resolve_attackby(original, builder)
+	var/obj/item/sign/loose = locate() in site
+	sign_check(QDELETED(original) && loose && loose.desc == description, "the hammer takes the sign down and retains its directions")
+	if (!loose)
+		return
+	prompt.pending_choice = "North"
+	prompt.pending_choice_until = world.time + 100
+	tool.resolve_attackby(loose, builder)
+	var/obj/structure/sign/remounted = locate() in site
+	sign_check(QDELETED(loose) && remounted && remounted.desc == description && remounted.pixel_y == 32, "the hammer refastens the same notice on the selected side")
+	sign_check(remounted && remounted.overlays.len == expected_boards, "the refastened signpost immediately shows [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+	sleep(2)
+	sign_check(remounted && remounted.overlays.len == expected_boards, "the next appearance refresh keeps [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		var/turf/site = locate(3, 3, 1)
+		var/mob/living/human/sign_probe/builder = new(site)
+		var/obj/item/weapon/hammer/tool = new(builder)
+		builder.hand = 0
+		builder.r_hand = tool
+		var/datum/agent_character/prompt = new
+		prompt.body = builder
+		agent_characters[builder] = prompt
+		sign_refasten_check(/obj/structure/sign/signpost/everywhere, "A signpost pointing to the nearby towns.", 4, site, builder, tool, prompt)
+		sign_refasten_check(/obj/structure/sign/signpost, "<b>East:</b> Market", 1, locate(6, 6, 1), builder, tool, prompt)
+		agent_characters -= builder
+	catch(var/exception/e)
+		sign_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = sign_probe_checks, "failures" = sign_probe_failures, "runtime_error" = sign_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

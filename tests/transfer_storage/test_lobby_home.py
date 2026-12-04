@@ -7,6 +7,8 @@ from unittest.mock import patch
 
 from tools.transfer_storage.agent import _routes
 from tools.transfer_storage.coordinator import Coordinator
+from tools.transfer_storage.inactive_assignments import apply_inactive_assignment
+from tools.transfer_storage.lobby import CustodyMailbox
 from tools.transfer_storage.region import RegionHeld, RegionStore, TransferError
 
 
@@ -163,3 +165,69 @@ class LobbyHomeTests(unittest.TestCase):
         with patch('tools.transfer_storage.coordinator.time.monotonic', side_effect=[0, 2]):
             self.assert_no_mutation('alice', {'state': 'UNAVAILABLE'})
         self.assertEqual([], self.calls)
+
+    def test_inactive_custody_requires_explicit_exact_slot_and_fresh_peers(self):
+        self.coordinator._set_home('alice', 'beta')
+        self.coordinator._set_home('@2alice', 'gaia')
+        self.coordinator.homes_once()
+        databases = [self.coordinator.db] + [store.db for store in self.stores.values()]
+        before = [list(db.iterdump()) for db in databases]
+        self.assertEqual('LOCAL', self.coordinator.inactive_custody('gaia', '@2alice')['state'])
+        self.assertEqual({'state': 'ELSEWHERE'}, self.coordinator.inactive_custody('beta', '@2alice'))
+        self.assertEqual({'state': 'ELSEWHERE'}, self.coordinator.inactive_custody('gaia', 'alice'))
+        self.assertEqual({'state': 'NO_HOME'}, self.coordinator.inactive_custody('gaia', '@3alice'))
+        self.assertEqual(before, [list(db.iterdump()) for db in databases])
+        self.stores['beta']._set_meta('homes_rev', '0')
+        self.assertEqual({'state': 'UNAVAILABLE'}, self.coordinator.inactive_custody('gaia', '@2alice'))
+
+    def test_custody_result_is_single_use_and_rechecks_uncollected_escrow(self):
+        owner = '@2alice'
+        self.coordinator._set_home(owner, 'gaia')
+        self.coordinator.homes_once()
+        source = self.stores['gaia']
+        output = CustodyMailbox(source)
+        lookup = 'a' * 32
+        self.assertEqual('WAITING', output.ask(owner, lookup)['state'])
+        self.assertEqual('UNAVAILABLE', output.ask(owner, 'b' * 32)['state'])
+        proof = self.coordinator.inactive_custody('gaia', owner)
+        self.assertEqual('LOCAL', proof['state'])
+        self.assertTrue(output.publish(owner, lookup, proof)['accepted'])
+        source.enroll('beta', 'out')
+        source.begin_escrow('beta', [json.dumps({'kind': 'character', 'owner': owner})], fast=True)
+        self.assertEqual({'state': 'TRAVELLING'}, output.ask(owner, lookup))
+        self.assertFalse(output.publish(owner, lookup, proof)['accepted'])
+        self.assertEqual('TRAVELLING', self.coordinator.inactive_custody('gaia', owner)['state'])
+
+    def test_award_fence_outlives_release_and_old_grant_cannot_restart(self):
+        db = self.coordinator.db
+
+        def action(region, owner, grant, operation, now):
+            db.execute('BEGIN IMMEDIATE')
+            try:
+                return apply_inactive_assignment(db, region, owner, grant, operation, lambda: now)
+            finally:
+                db.execute('COMMIT')
+
+        self.assertEqual('LOCAL', action('gaia', '@2alice', 'old', 'acquire', 100))
+        self.assertEqual('LOCAL', action('gaia', '@2alice', 'old', 'award', 101))
+        self.assertEqual('RELEASED', action('gaia', '@2alice', 'old', 'release', 102))
+        self.assertEqual('BUSY', action('beta', '@3alice', 'new', 'acquire', 106.9))
+        self.assertEqual('LOCAL', action('beta', '@3alice', 'new', 'acquire', 107))
+        self.assertEqual('STALE', action('gaia', '@2alice', 'old', 'acquire', 108))
+        self.assertEqual('STALE', action('gaia', '@2alice', 'old', 'award', 108))
+        self.assertEqual('STALE', action('gaia', '@2alice', 'old', 'release', 108))
+        self.assertEqual('STALE', action('beta', '@3alice', 'new', 'award', 229))  # near expiry
+        self.assertEqual('LOCAL', action('gaia', '@2alice', 'next', 'acquire', 233))
+        self.assertEqual('STALE', action('gaia', '@2alice', 'future', 'release', 234))
+        self.assertEqual('STALE', action('gaia', '@2alice', 'future', 'acquire', 235))
+
+    def test_plain_home_proof_does_not_authorize_an_assignment(self):
+        self.coordinator._set_home('@2alice', 'gaia')
+        self.coordinator.homes_once()
+        mailbox = CustodyMailbox(self.stores['gaia'])
+        grant, lookup = 'a' * 32, 'b' * 32
+        self.assertEqual('WAITING', mailbox.ask('@2alice', lookup, 'acquire', grant)['state'])
+        old_proof = self.coordinator.inactive_custody('gaia', '@2alice')
+        self.assertEqual('LOCAL', old_proof['state'])
+        self.assertTrue(mailbox.publish('@2alice', lookup, old_proof, 'acquire', grant)['accepted'])
+        self.assertEqual('UNAVAILABLE', mailbox.ask('@2alice', lookup, 'acquire', grant)['state'])

@@ -97,7 +97,26 @@ var/list/pit_probe_log = list()
 	H.r_hand = null
 	var/obj/structure/multiz/ladder/up/hole_ladder/L = P.lower_ladder()
 	pit_probe_check(L && L.hole_above() == P, "linked_pair_matches_opening")
+	var/obj/item/stack/rods/held = new(H)
+	H.r_hand = held
+	H.a_intent = I_HELP
+	held.resolve_attackby(L, H)
+	pit_probe_check(H.loc == upper && H.get_active_hand() == held, "help_click_climbs_with_held_item")
+	H.forceMove(lower)
 	H.a_intent = I_GRAB
+	var/datum/agent_character/transcript = new
+	transcript.body = H
+	agent_characters[H] = transcript
+	var/click_handled = held.resolve_attackby(L, H)
+	agent_characters -= H
+	var/empty_hand_hint = FALSE
+	for (var/list/message in transcript.messages)
+		if (findtext(message["text"], "empty active hand") && findtext(message["text"], "take the ladder down"))
+			empty_hand_hint = TRUE
+	qdel(transcript)
+	pit_probe_check(click_handled && H.loc == lower && H.get_active_hand() == held && P.has_ladder && empty_hand_hint, "occupied_grab_refuses_with_hint (level [H.z], hint [empty_hand_hint])")
+	H.r_hand = null
+	qdel(held)
 	H.loc = locate(5, 4, 1)
 	new /turf/floor/dirt(H.loc)
 	var/obj/structure/pit_probe_block/block_at_foot = new(lower)

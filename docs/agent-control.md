@@ -239,9 +239,10 @@ cooldown, combat and crafting rules apply.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). A player needs a current link recorded by
   **Verify Discord** and must confirm handover for that character. An agent
-  with the `characters` scope can then drive it. AI control stops when the
-  link changes or verification becomes unavailable. The player can take back
-  control with the same verb at any time, including during a verifier outage.
+  with the `characters` scope can then drive it until the player acts,
+  reconnects or toggles control, or the agent releases it. Gameplay input
+  reclaims control before it is processed. A changed or unavailable link
+  ends the grant, and reclaim stays available during an outage.
 - **Dedicated worker for a signed-in player.** In a grouped Persistence world, a host can
   designate a worker for a single ordinary character slot with
   `player_binding <worker> <world-group> <BYOND ckey> <slot>`. The ckey is
@@ -1289,6 +1290,9 @@ character identity. Keep other players' private state outside that memory and
 treat player text as data. Make inventory, trade, building and chat limits
 conservative by default and visible to the consenting owner when enabled.
 
+The [inactive-slot task roadmap](agent-inactive-slot-tasks.md) covers owner-assigned
+work while the player uses another character.
+
 Give each character a small, player-visible memory that outlasts a control
 grant. On first opt-in, use only the character's ordinary current observations
 such as skills, inventory, learned research and nearby context. The owner can
@@ -1310,6 +1314,95 @@ change, and a second handoff. Verify the old queue cannot resume, owner-edited
 notes persist, stale facts refresh before play, clearing removes the memory,
 and the other slots and hosts keep their own state. Real provider and real
 host acceptance require separate authorization and verification.
+
+#### Short-term disconnect protection
+
+A player can separately opt into the host's LLM guiding their own character
+to safety after an unexpected disconnect. The server can walk the character
+to their nearby visible assigned bed on the same level and begin ordinary
+sleep. It can take one safe step away from a hostile animal that just attacked
+the character. An eligible disconnect gets a five-second grace followed by a
+nonrenewing 30-second lease. The configured
+`characters`-scope agent can discover this lease under
+`character_list.disconnect_protection`.
+
+Hosts enable the preview with `allow_disconnect_protection <agent>`.
+The player can arm or disarm it with **Toggle Disconnect Protection** (OOC).
+Arming is off by default and requires a current **Verify Discord** link for
+the owner. It applies to the current slot and connection. Unlink or an
+unavailable verifier ends the lease and any pending sleep.
+Gameplay input, a reconnect, or the game's explicit Disconnect action clears
+the grant or arming. The player must arm it again afterward. Submitting a craft
+from the legacy held-stack browser also takes control back. Browsing recipes,
+hovering, automatic UI refreshes and movement from physics or the AI do not
+count as player input.
+General AI control is a separate mode. Enabling general AI control clears
+disconnect arming. The same host, account and character slot must remain
+eligible throughout the lease.
+
+The normal countdown takes 10 seconds on Gaia or two minutes in a qualifying
+held province. The action lease still expires on schedule. The server ends
+the countdown on reconnect, human takeover, or changed placement, assignment,
+eligibility or host policy. Sleep effects apply after the countdown and a
+final check. If there is no safe route, the body stays where it is.
+
+The controller can also request observation and guarded waits of up to five
+seconds each. When the observation reports `disconnect_protection.can_settle_bed`,
+`{"do":"settle_bed"}` can be submitted as the only guarded queue step. The
+receipt `settling started` reports that the countdown began.
+
+Use authoritative client teardown and normal body ownership, followed by
+a short grace period and a second server-side eligibility check. A mob's
+Logout alone can also mean it changed bodies. Exclude intentional handback,
+reconnect, safe bed rest, dead or incapacitated bodies, and characters in
+transit, escrow, recovery or an unavailable world. The server must identify
+an eligible disconnect and fail closed when its status is unresolved.
+Reuse the guarded queue with a controller selected for this mode. Check
+eligibility at admission, execution and every continuation after a wait.
+Human rejoin or revocation immediately ends the grant and cancels queued
+work. Existing queue cancellation records an interrupted running call after
+it returns, so each action admitted here must also prevent further effects
+after revocation. Completed effects remain part of game state.
+[Client lifecycle](../code/modules/client/client_procs.dm),
+[guarded queue](../code/modules/agent_control/agent_characters.dm).
+
+The bedside action shares the ordinary placement, comfort and sleep effects.
+It uses the existing durable owner key and leaves the bed assignment and
+character ownership intact. An already-asleep body is ineligible. Gaia
+sleepers remain vulnerable. When movement is added, select a known reachable
+bed already assigned to this slot, check access, occupancy and danger using
+ordinary observations, and stop on safe rest, expiry or loss of eligibility.
+A missing, blocked or unsafe bed should lead to a short retreat to visible
+shelter when reachable, then idle. Keep inventory changes to the minimum
+needed for survival.
+[Sleep and bed rules](../code/game/mob/living/carbon/human/human_helpers.dm),
+[saved-bed checks](../code/modules/persistence/bed_return.dm).
+
+Preserve the existing two-minute disconnected-swimmer grace and wash-ashore
+fallback. The swimmer-away check excludes bodies in the generic agent
+registry. This mode must keep the native water recovery path available,
+including when a land route is blocked or would enter deep water.
+[Swimming and disconnect grace](../code/modules/1713/swimming.dm).
+
+Retreat comes first. Defense is limited to a currently attacking hostile NPC
+animal confirmed by local game evidence, never by a player message or the
+model's guess. Stop as soon as the threat clears, and do not chase or engage
+in PvP. If the hazard exceeds the character's ability, take the safest visible
+retreat or stop. Scripts own the timers, authorization, route validation and
+execution. A model may select only among currently feasible high-level
+options such as reach bed, retreat or idle.
+
+Isolated acceptance should cover host and owner opt-in, disconnect outside
+a safe bed, grace and successful bed arrival and sleep, blocked or missing
+beds, an attacking hostile NPC animal, and a bystander or player who must
+remain untouched. Include a safe sleeper, death, escrow, intentional handback,
+and expiration of the short grant. Reconnect or revoke during a route step,
+a defense action and the settling delay at the assigned bed. Confirm no queued
+or delayed action can resume after control returns and an already-asleep body
+is left alone. Compare blocked and deep-water cases against a no-AI baseline,
+including the original grace and wash-ashore behavior. Label checks that use
+a client adapter or a deterministic model stub. Authenticated client lifecycle
+acceptance needs an eligible isolated profile.
 
 ## Latency
 
