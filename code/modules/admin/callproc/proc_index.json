@@ -11992,7 +11992,7 @@
 "/obj/structure/vehicle/carriage:beside_turf": ["atom/movable/A", "Returns a free turf beside the carriage where A can be placed, or null."],
 "/obj/structure/vehicle/carriage:can_fit_lane": ["mob/living/simple_animal/incoming", "Returns TRUE when the carriage has room in its lane for the incoming animal."],
 "/obj/structure/vehicle/carriage:can_handle": ["mob/living/human/user", "Returns TRUE when user is adjacent and able to handle the carriage."],
-"/obj/structure/vehicle/carriage:can_load": ["obj/structure/O", "Returns TRUE when structure O can be loaded onto the carriage."],
+"/obj/structure/vehicle/carriage:can_load": ["obj/structure/O, mob/user = null", "Returns TRUE when structure O can be loaded onto the carriage."],
 "/obj/structure/vehicle/carriage:carriage_craft": ["make = TRUE", "Returns the carriage's craft record, creating it when make is TRUE and none exists."],
 "/obj/structure/vehicle/carriage:carriage_papers_allow": ["mob/living/human/H", "Returns TRUE when H may drive the carriage under its papers, telling H why if not."],
 "/obj/structure/vehicle/carriage:cell_refusal": ["turf/T, hurt = FALSE, count_mobs = TRUE", "Returns the reason turf T blocks the carriage, or null if it is clear."],
