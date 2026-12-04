@@ -112,9 +112,11 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('body') in (True, 1), body.get('faction')),
         # A loopback-only custody barrier for the coordinator, never a claim.
         '/lobby/account-status': lambda body: store.lobby_account_status(body['ckey']),
-        '/inactive-custody/lookup': lambda body: custody.ask(body.get('owner'), body.get('id')),
+        '/inactive-custody/lookup': lambda body: custody.ask(body.get('owner'), body.get('id'),
+                                                            body.get('operation'), body.get('grant')),
         '/inactive-custody/pending': lambda body: custody.pending(),
-        '/inactive-custody/result': lambda body: custody.publish(body.get('owner'), body.get('id'), body.get('answer')),
+        '/inactive-custody/result': lambda body: custody.publish(body.get('owner'), body.get('id'), body.get('answer'),
+                                                               body.get('operation'), body.get('grant')),
         '/accounts': lambda body: store.account_requests(),
         '/homes': lambda body: store.apply_homes(body['epoch'], body['rev'], body['rows'], body['done'],
                                                  body.get('reset') in (True, 1), body.get('mainland'), body.get('train_locks'), body.get('train_decisions'),

@@ -36,6 +36,9 @@
 	transfer_bridge.token = "fixture-only"
 	transfer_bridge.ledger_base = 0
 	agent_control.inactive_slot_agent = observe_identity().name
+	if (fexists("realm-race"))
+		observe_realm_assignment_race(region)
+		return
 	text2file("workerone=100000000000000001\nworkertwo=100000000000000002", "SQL/approved.txt")
 	if (region == "beta")
 		observe_sharded_arrival()
@@ -90,7 +93,7 @@
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs["workerone"]
 	H.scholar_life_id = md5("fixture replacement life")
 	observe_check(!J.current() && J.status == "stopped" && !H.get_active_hand(), "a different life cannot inherit the previous grant on the same slot")
-	refusal = agent_control.start_inactive_slot_job("workerone", 1, 2)
+	refusal = observe_realm_retry("workerone", 2)
 	observe_check(!refusal, "only fresh consent can assign the replacement life")
 	if (refusal)
 		return
@@ -103,3 +106,84 @@
 		sleep(1)
 	observe_check(J.status == "completed" && istype(H.get_active_hand(), /obj/item/weapon/flint) && !H.get_inactive_hand(), "the new assignment awards exactly one flint to the arrived body")
 	observe_check(length(map_storage.local_character_bodies("@2workerone")) == 1 && !J.queue_registered(), "the destination has one body and no live grant after completion")
+
+/proc/observe_realm_retry(account, slot)
+	var/refusal = agent_control.start_inactive_slot_job(account, 1, slot)
+	var/deadline = world.time + 10 SECONDS
+	while (findtext(refusal, "already has an inactive job") && world.time < deadline)
+		sleep(3)
+		refusal = agent_control.start_inactive_slot_job(account, 1, slot)
+	return refusal
+
+/proc/observe_realm_peer(peer, milestone)
+	var/path = "../realm-[peer]/realm-[milestone]"
+	var/deadline = world.time + 25 SECONDS
+	var/result
+	while (world.time < deadline)
+		result = fexists(path) ? file2text(path) : null
+		if (result)
+			break
+		sleep(1)
+	observe_check(!!result, "the other region reached [milestone]")
+	return result
+
+/proc/observe_realm_gather(datum/agent_character/inactive_slot/J, description)
+	observe_job_queue(J, observe_call("observe", J, list()))
+	var/deadline = world.time + 12 SECONDS
+	sleep(2)
+	while (J.queue_running && world.time < deadline)
+		sleep(1)
+	observe_check(J.status == "completed" && istype(J.body.get_active_hand(), /obj/item/weapon/flint) && !J.body.get_inactive_hand(), description)
+
+/proc/observe_realm_assignment_race(region)
+	var/peer = region == "alpha" ? "beta" : "alpha"
+	var/slot = region == "alpha" ? 2 : 3
+	var/independent = "[region]worker"
+	var/independent_id = region == "alpha" ? "100000000000000011" : "100000000000000012"
+	text2file("sharedrace=100000000000000010\n[independent]=[independent_id]", "SQL/approved.txt")
+	var/mob/living/human/contender = observe_job_body("sharedrace", 5, slot)
+	var/mob/living/human/other = observe_job_body(independent, 10)
+	text2file("ready", "realm-ready")
+	observe_realm_peer(peer, "ready")
+	var/refusal = agent_control.start_inactive_slot_job("sharedrace", 1, slot)
+	var/won = !refusal
+	observe_check(won || findtext(refusal, "already has an inactive job"), "the concurrent contender is admitted or receives the account-limit refusal")
+	text2file(won ? "won" : "busy", "realm-result")
+	observe_check(observe_realm_peer(peer, "result") == (won ? "busy" : "won"), "only one of the same account's two home shards acquires")
+	var/datum/agent_character/inactive_slot/old = won ? agent_control.inactive_slot_jobs["sharedrace"] : null
+	refusal = agent_control.start_inactive_slot_job(independent, 1, 2)
+	observe_check(!refusal, "the occupied account does not block an independent owner")
+	if (!refusal)
+		observe_realm_gather(agent_control.inactive_slot_jobs[independent], "an independent owner actually gathers flint during the shared account's grant")
+	text2file("done", "realm-independent")
+	observe_realm_peer(peer, "independent")
+	if (won)
+		var/generation = old.queue_generation
+		agent_control.reclaim_inactive_slot(old.owner)
+		observe_check(old.status == "cancelled", "the owner can reclaim the realm assignment")
+		text2file("done", "realm-revoked")
+		observe_realm_peer(peer, "successor")
+		observe_check(inactive_slot_authority(old.owner, old.world_key, "award", old.grant_id) == "STALE", "the old worker cannot obtain an award after another shard acquires")
+		observe_check(inactive_slot_authority(old.owner, old.world_key, "release", old.grant_id) == "STALE", "a repeated old release cannot clear the successor")
+		observe_check(!old.verify_custody(generation) && !contender.get_active_hand(), "the revoked local worker cannot award flint")
+		text2file("done", "realm-stale-tested")
+		return
+	observe_realm_peer(peer, "revoked")
+	refusal = observe_realm_retry("sharedrace", slot)
+	observe_check(!refusal, "only fresh consent on the other shard reacquires after reclaim")
+	text2file("done", "realm-successor")
+	observe_realm_peer(peer, "stale-tested")
+	if (!refusal)
+		observe_realm_gather(agent_control.inactive_slot_jobs["sharedrace"], "the successor still awards exactly one flint after the stale release")
+	other.drop_from_inventory(other.get_active_hand())
+	refusal = observe_realm_retry(independent, 2)
+	observe_check(!refusal, "the independent owner can start a fresh realm grant")
+	if (refusal)
+		return
+	var/datum/agent_character/inactive_slot/unlinked = agent_control.inactive_slot_jobs[independent]
+	fdel("SQL/approved.txt")
+	text2file("sharedrace=100000000000000010", "SQL/approved.txt")
+	var/deadline = world.time + 12 SECONDS
+	while (unlinked.queue_registered() && world.time < deadline)
+		sleep(1)
+	observe_check(unlinked.status == "stopped" && !other.get_active_hand(), "unlink cancels even a waiting job without a polling worker")

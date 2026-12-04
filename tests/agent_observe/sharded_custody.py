@@ -76,36 +76,44 @@ def run_sharded_custody(root, run_world):
             else:
                 raise RuntimeError(f'Unrecognised fixture stage {name}')
 
-        def run_region(region, imported=None):
-            folder = root / region
+        def stage_world(name, region, imported=None, race=False):
+            folder = root / name
             folder.mkdir()
             (folder / 'custody-region').write_text(region)
             if imported:
                 (folder / 'fixture-traveller.json').write_text(imported)
-            seen = set()
-            with ThreadPoolExecutor(max_workers=1) as worker:
-                future = worker.submit(run_world, folder)
-                while not future.done():
-                    for message in sorted(folder.glob('custody-stage-*')):
-                        name = message.name.removeprefix('custody-stage-')
-                        if name not in seen:
-                            stage(name, folder)
-                            seen.add(name)
-                            (folder / f'custody-done-{name}').write_text('done')
-                    for message in sorted(folder.glob('custody-request-*')):
-                        try:
-                            body = json.loads(message.read_text())
-                        except (OSError, ValueError):
-                            continue  # the closed world is still writing it
-                        message.unlink()
-                        response = call(*endpoints[region], '/inactive-custody/lookup', body, timeout=2)
-                        temporary = folder / 'custody-reply-staged'
-                        temporary.write_text(json.dumps(response))
-                        temporary.replace(folder / f'custody-response-{body["id"]}')
-                    time.sleep(0.02)
-                return future.result(), seen
+            if race:
+                (folder / 'realm-race').touch()
+            return folder
 
-        source_checks, stages = run_region('alpha')
+        def run_regions(worlds):
+            seen = set()
+            with ThreadPoolExecutor(max_workers=len(worlds)) as worker:
+                jobs = {worker.submit(run_world, folder): (folder, region) for folder, region in worlds.items()}
+                while not all(job.done() for job in jobs):
+                    for job, (folder, region) in jobs.items():
+                        if job.done():
+                            continue
+                        for message in sorted(folder.glob('custody-stage-*')):
+                            name = message.name.removeprefix('custody-stage-')
+                            if name not in seen:
+                                stage(name, folder)
+                                seen.add(name)
+                                (folder / f'custody-done-{name}').write_text('done')
+                        for message in sorted(folder.glob('custody-request-*')):
+                            try:
+                                body = json.loads(message.read_text())
+                            except (OSError, ValueError):
+                                continue  # the closed world is still writing it
+                            message.unlink()
+                            response = call(*endpoints[region], '/inactive-custody/lookup', body, timeout=2)
+                            temporary = folder / 'custody-reply-staged'
+                            temporary.write_text(json.dumps(response))
+                            temporary.replace(folder / f'custody-response-{body["id"]}')
+                    time.sleep(0.02)
+                return sum(job.result() for job in jobs), seen
+
+        source_checks, stages = run_regions({stage_world('alpha', 'alpha'): 'alpha'})
         if stages != {'missing', 'stale', 'working'} or request('alpha', '/accounts')['requests']:
             raise RuntimeError('Source fixture missed a stage or an AI probe queued a home operation')
         escrow = results['escrow']
@@ -122,8 +130,18 @@ def run_sharded_custody(root, run_world):
         coordinator.homes_once()
         if len(arrived['payloads']) != 1 or any(request(region, '/status')['active'] for region in endpoints):
             raise RuntimeError('The ordinary transfer did not settle exactly one traveller')
-        destination_checks, _ = run_region('beta', arrived['payloads'][0])
+        destination_checks, _ = run_regions({stage_world('beta', 'beta', arrived['payloads'][0]): 'beta'})
         if (coordinator.homes() != {FIRST: 'beta', SECOND: 'alpha'} or
                 any(request(region, '/accounts')['requests'] for region in endpoints)):
             raise RuntimeError('An inactive job changed the canonical home or queued a home operation')
-        return source_checks + destination_checks
+        race_homes = {'@2sharedrace': 'alpha', '@3sharedrace': 'beta', '@2alphaworker': 'alpha', '@2betaworker': 'beta'}
+        for owner, region in race_homes.items():
+            request(region, '/account', {'ckey': owner, 'op': 'arrive'})
+        coordinator.homes_once()
+        expected = {FIRST: 'beta', SECOND: 'alpha', **race_homes}
+        if coordinator.homes() != expected:
+            raise RuntimeError('Fixture did not install separate homes for the same account')
+        race_checks, _ = run_regions({stage_world(f'realm-{region}', region, race=True): region for region in endpoints})
+        if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
+            raise RuntimeError('A realm assignment changed the home ledger')
+        return source_checks + destination_checks + race_checks

@@ -522,7 +522,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/current = owner.character_slot
 	agent_control.reload()
 	var/datum/agent_character/inactive_slot/assigned = agent_control.inactive_slot_jobs?[ckey]
-	var/assignment_live = assigned?.current()
+	var/assignment_live = assigned?.status == "assigning" || assigned?.current()
 	var/show_jobs = agent_control.inactive_slot_controller() && inactive_slot_world_key()
 	var/linked = show_jobs && agent_player_discord_link(owner.owner_key())
 	// The name of the character in play: the body itself knows it best.

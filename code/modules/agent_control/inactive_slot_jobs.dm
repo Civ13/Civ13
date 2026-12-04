@@ -17,6 +17,7 @@
 	var/obj/map_metadata/land
 	var/land_id
 	var/world_key
+	var/datum/transfer_bridge/assignment_bridge
 	var/datum/admission
 	var/expires_at
 	var/attempts = 0
@@ -42,28 +43,35 @@
 		return "[shard_group.group]/[shard_group.region]"
 	return null
 
-// Separate from Join and the Gateway. Every call starts a one-use lookup of
-// this slot's explicit home and custody. No cached route can admit work.
-/proc/inactive_slot_custody(owner, world_key)
-	if (!world_key || world_key != inactive_slot_world_key())
-		return FALSE
+// The realm check covers the exact slot and grant. Bound reply age by wall
+// time as well as game time so a paused world cannot spend an old award proof.
+/proc/inactive_slot_authority(owner, world_key, operation, grant, datum/transfer_bridge/bridge = transfer_bridge)
+	if (!world_key || (operation != "release" && world_key != inactive_slot_world_key()))
+		return "UNAVAILABLE"
 	if (world_key == "local")
-		return TRUE
-	var/datum/transfer_bridge/bridge = transfer_bridge
+		return "LOCAL"
+	if (!bridge?.enabled())
+		return "UNAVAILABLE"
 	var/group = shard_group.group
 	var/region = shard_group.region
 	var/lookup = md5("inactive-custody|[world.realtime]|[rand(1, 1000000000)]|[owner]")
-	var/list/body = list("owner" = owner, "id" = lookup)
+	var/list/body = list("owner" = owner, "id" = lookup, "operation" = operation, "grant" = grant)
 	var/deadline = world.time + 5 SECONDS
+	var/started = world.timeofday
 	while (world.time < deadline)
 		var/list/reply = bridge.request("/inactive-custody/lookup", body)
 		var/list/result = reply?["result"]
-		if (world.time >= deadline || bridge != transfer_bridge || world_key != inactive_slot_world_key() || !reply?["ok"] || !islist(result))
-			return FALSE
+		var/elapsed = world.timeofday - started
+		if (world.time >= deadline || elapsed < 0 || elapsed >= 5 SECONDS || !reply?["ok"] || !islist(result))
+			return "UNAVAILABLE"
+		if (operation != "release" && (bridge != transfer_bridge || world_key != inactive_slot_world_key()))
+			return "UNAVAILABLE"
 		if (result["state"] != "WAITING")
-			return result["state"] == "LOCAL" && result["group"] == group && result["region"] == region
+			if (result["state"] == "LOCAL" && (result["group"] != group || result["region"] != region || result["operation"] != operation || result["grant"] != grant))
+				return "UNAVAILABLE"
+			return result["state"]
 		sleep(2)
-	return FALSE
+	return "UNAVAILABLE"
 
 /proc/inactive_slot_body_ready(mob/living/human/H, owner)
 	if (!H || QDELETED(H) || H.gcDestroyed || H.stat != CONSCIOUS || H.client || H.key || H.persistence_owner_ckey != owner || !isturf(H.loc) || H.incapacitated() || H.buckled || H.pulledby)
@@ -103,26 +111,12 @@
 		return refusal
 	var/id = agent_player_discord_link(account)
 	var/datum/agent_character/inactive_slot/previous = inactive_slot_jobs?[account]
-	if (previous?.current())
+	if (previous?.status == "assigning" || previous?.current())
 		return "Reclaim your other assigned character before starting another job."
 	var/list/state = character_slot_state(account, TRUE)
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
-	var/owner = owner_key_for(account, slot)
-	var/life = H.ensure_scholar_life_id()
-	var/datum/admission = persistence_admission_identity
-	if (!inactive_slot_custody(owner, world_key))
-		return "This land could not verify clear custody of that character slot."
-	// The lookup yields. Recheck after it before recording anything or allowing work.
-	reload()
-	if (requester && (directory[account] != requester || requester.character_slot != active_slot))
-		return "Your session or selected character changed."
-	if (inactive_slot_jobs?[account] != previous || inactive_slot_controller() != A || world_key != inactive_slot_world_key() || persistence_admission_changed(admission) || H.scholar_life_id != life || inactive_slot_candidate(account, active_slot, slot, character_slot_state(account)) != H)
-		return "The character or host permission changed during the custody check."
-	refusal = agent_player_link_refusal(owner, id, TRUE)
-	if (refusal)
-		return refusal
 	var/obj/item/weapon/book/book
 	if (action == "study_toolmaking")
 		book = inactive_slot_toolmaking_book(H)
@@ -133,19 +127,43 @@
 	J.study_book = book
 	J.body = H
 	J.account = account
-	J.owner = owner
+	J.owner = owner_key_for(account, slot)
 	J.slot = slot
-	J.life = life
+	J.life = H.ensure_scholar_life_id()
 	J.linked_id = id
 	J.grant_id = md5("inactive-slot|[world.realtime]|[rand(1, 1000000000)]|\ref[J]")
 	J.controller = A
 	J.land = map
 	J.land_id = map.ID
 	J.world_key = world_key
-	J.admission = admission
+	J.assignment_bridge = transfer_bridge
+	J.admission = persistence_admission_identity
 	J.expires_at = world.time + INACTIVE_SLOT_JOB_TTL
+	J.status = "assigning"
+	J.detail = "Checking custody and the account's assignment."
 	LAZYINITLIST(inactive_slot_jobs)
 	inactive_slot_jobs[account] = J
+	var/authority = inactive_slot_authority(J.owner, J.world_key, "acquire", J.grant_id, J.assignment_bridge)
+	if (J.status != "assigning" || inactive_slot_jobs[account] != J)
+		return "The assignment was cancelled."
+	if (authority != "LOCAL")
+		refusal = authority == "BUSY" ? "This account already has an inactive job in the realm." : "This land could not verify clear custody and assignment of that character slot."
+		J.finish_job("stopped", refusal)
+		return refusal
+	// The authority lookup yields. Local consent, life and eligibility must still match.
+	reload()
+	refusal = agent_player_link_refusal(J.owner, id, TRUE)
+	if (requester && (directory[account] != requester || requester.character_slot != active_slot))
+		refusal = "Your session or selected character changed."
+	if (inactive_slot_controller() != A || world_key != inactive_slot_world_key() || persistence_admission_changed(J.admission) || H.scholar_life_id != J.life || inactive_slot_candidate(account, active_slot, slot, character_slot_state(account)) != H || (book && inactive_slot_toolmaking_book(H) != book))
+		refusal = "The character or host permission changed during the custody check."
+	if (refusal)
+		J.finish_job("stopped", refusal)
+		return refusal
+	J.status = "waiting"
+	J.detail = "Waiting for the configured worker."
+	if (world_key != "local")
+		J.watch_assignment()
 	return null
 
 /datum/agent_character/inactive_slot/proc/current()
@@ -177,11 +195,23 @@
 	return agent_control.inactive_slot_jobs?[account] == src && (status in list("waiting", "working"))
 
 /datum/agent_character/inactive_slot/proc/finish_job(new_status, reason)
-	if (!queue_registered())
+	if (!queue_registered() && !(status == "assigning" && agent_control.inactive_slot_jobs?[account] == src))
 		return
 	status = new_status
 	detail = reason
 	cancel_queue(reason)
+	if (world_key != "local")
+		release_assignment()
+
+/datum/agent_character/inactive_slot/proc/release_assignment()
+	set waitfor = FALSE
+	inactive_slot_authority(owner, world_key, "release", grant_id, assignment_bridge)
+
+/datum/agent_character/inactive_slot/proc/watch_assignment()
+	set waitfor = FALSE
+	while (queue_registered())
+		sleep(5 SECONDS)
+		verify_custody(queue_generation, "check")
 
 /// Stops work on this exact durable slot. Manual reclaim remains available without verification.
 /datum/agent_control/proc/reclaim_inactive_slot(owner)
@@ -251,11 +281,11 @@
 	var/holder = province_holder_of(P?.char_at(T.x, T.y))
 	return !holder || holder == province_group_of(H.civilization)
 
-/datum/agent_character/inactive_slot/proc/verify_custody(generation)
-	if (generation != queue_generation || !queue_registered())
+/datum/agent_character/inactive_slot/proc/verify_custody(generation, operation = "award")
+	if (generation != queue_generation || !current())
 		return FALSE
-	if (!inactive_slot_custody(owner, world_key))
-		finish_job("stopped", "The land could no longer verify clear custody of this slot.")
+	if (inactive_slot_authority(owner, world_key, operation, grant_id, assignment_bridge) != "LOCAL")
+		finish_job("stopped", "The land could no longer verify this slot's custody and assignment.")
 		return FALSE
 	if (generation != queue_generation || !queue_registered())
 		return FALSE
@@ -301,7 +331,7 @@
 
 /datum/agent_character/inactive_slot/proc/study_toolmaking(list/step)
 	var/generation = queue_generation
-	if (!study_current(generation, TRUE))
+	if (!verify_custody(generation, "check") || !study_current(generation, FALSE))
 		record(step, FALSE, "The chapter is no longer available to study.")
 		finish_job("stopped", "The chapter is no longer available to study.")
 		return

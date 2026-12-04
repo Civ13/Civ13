@@ -3,13 +3,13 @@
 /obj/map_metadata/observe_probe/uses_durable_metadata()
 	return inactive_slot_fixture || ..()
 
-/proc/observe_job_body(account, x)
-	shared_records.add(account, "character_slot", list("slot" = 2, "points" = 100), account)
+/proc/observe_job_body(account, x, slot = 2)
+	shared_records.add(account, "character_slot", list("slot" = slot, "points" = 100), account)
 	character_slot_forget(account)
 	var/datum/agent_character/C = observe_character(x, 25, "Fixture worker")
 	var/mob/living/human/H = C.body
 	agent_characters -= H
-	H.take_persistence_ownership(owner_key_for(account, 2))
+	H.take_persistence_ownership(owner_key_for(account, slot))
 	new /obj/structure/wild/rock(locate(x, 24, 1))
 	new /obj/structure/wild/rock(locate(x, 26, 1))
 	return H

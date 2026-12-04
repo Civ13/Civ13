@@ -47,7 +47,8 @@ def call(url, token, path, body=None, timeout=5):
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME
+from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
+from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
@@ -159,7 +160,7 @@ def read_lands(path, mainland, now=None):
 
 
 class CoordinatorQueries:
-    """Read authority and forward best-effort messages without writing the ledger."""
+    """Read and forward authority. The custody worker may also write job grants."""
 
     def close(self):
         self.db.close()
@@ -277,6 +278,26 @@ class CoordinatorQueries:
             return {'state': 'ELSEWHERE'}
         return {'state': 'LOCAL', 'region': origin, 'epoch': verified['epoch'], 'rev': verified['rev']}
 
+    def inactive_assignment(self, origin, endpoint, owner, grant, operation):
+        """Serialize one account across shards after proving the candidate's custody."""
+        proof = None if operation == 'release' else self.inactive_custody(origin, owner)
+        if proof is not None and proof['state'] != 'LOCAL':
+            return proof
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            if self.regions().get(origin) != endpoint or (proof is not None and (
+                    self._ledger('recovery') != 'ready' or self._ledger('epoch') != proof['epoch'] or
+                    int(self._ledger('rev')) != proof['rev'] or self.home(owner) != origin or
+                    self.db.execute('SELECT 1 FROM train_account_lock WHERE ckey = ?', (owner,)).fetchone() or
+                    self.db.execute('SELECT 1 FROM travelling WHERE ckey = ?', (owner,)).fetchone())):
+                return {'state': 'UNAVAILABLE'}
+            state = apply_inactive_assignment(self.db, origin, owner, grant, operation)
+            self.db.execute('COMMIT')
+        finally:
+            if self.db.in_transaction:
+                self.db.execute('ROLLBACK')
+        return dict(proof, operation=operation, grant=grant) if state == 'LOCAL' else {'state': state}
+
     def inactive_custody_once(self, origin, endpoint):
         """Fulfil one expiring request on an enrolled region's private agent."""
         url, token = endpoint
@@ -287,12 +308,17 @@ class CoordinatorQueries:
             if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
                 return False
             owner, lookup = requests[0].get('owner'), requests[0].get('id')
+            operation, grant = requests[0].get('operation'), requests[0].get('grant')
             if (not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner) or
-                    not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup)):
+                    not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup) or
+                    not valid_assignment_request(operation, grant)):
                 return False
-            answer = self.inactive_custody(origin, owner) if self.regions().get(origin) == endpoint else {'state': 'UNAVAILABLE'}
+            if operation is not None:
+                answer = self.inactive_assignment(origin, endpoint, owner, grant, operation)
+            else:
+                answer = self.inactive_custody(origin, owner) if self.regions().get(origin) == endpoint else {'state': 'UNAVAILABLE'}
             done = call(url, token, '/inactive-custody/result',
-                        {'owner': owner, 'id': lookup, 'answer': answer}, timeout=0.2)
+                        {'owner': owner, 'id': lookup, 'operation': operation, 'grant': grant, 'answer': answer}, timeout=0.2)
             return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
                     and done['result'].get('accepted') is True)
         except (OSError, ValueError, TypeError, sqlite3.Error, http.client.HTTPException):
@@ -397,6 +423,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
+        init_inactive_assignments(self.db)
         self.db.execute('''CREATE TABLE IF NOT EXISTS region(
             region TEXT PRIMARY KEY, url TEXT NOT NULL, token TEXT NOT NULL)''')
         self.db.execute('''CREATE TABLE IF NOT EXISTS home(
@@ -1052,6 +1079,15 @@ class CoordinatorReadView(CoordinatorQueries):
                                   uri=True, isolation_level=None, timeout=0.2)
 
 
+class CoordinatorCustodyView(CoordinatorQueries):
+    """The worker opens the existing database and changes only job grants."""
+
+    def __init__(self, path, group, start_region):
+        self.group, self.start_region = group, start_region
+        self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=rw',
+                                  uri=True, isolation_level=None, timeout=0.2)
+
+
 def start_read_lane(path, coordinator, stop, interval, gateway, custody=False):
     group, start_region = coordinator.group, coordinator.start_region
     name = 'inactive-custody' if custody else ('gateway' if gateway else 'radio')
@@ -1080,7 +1116,7 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False):
             if custody:
                 def check_peer(peer):
                     origin, endpoint = peer
-                    reader = CoordinatorReadView(path, group, start_region)
+                    reader = CoordinatorCustodyView(path, group, start_region)
                     try:
                         return reader.inactive_custody_once(origin, endpoint)
                     finally:

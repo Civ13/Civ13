@@ -3,6 +3,7 @@ import re
 import secrets
 import time
 
+from tools.transfer_storage.inactive_assignments import OPERATIONS
 from tools.transfer_storage.region import TransferError
 
 OWNER_KEY = re.compile(r'(?:@[234])?[a-z0-9]{1,32}')
@@ -27,46 +28,52 @@ class CustodyMailbox:
             if now >= entry['expires']:
                 del self.entries[key]
 
-    def ask(self, owner, lookup):
+    def ask(self, owner, lookup, operation=None, grant=None):
         if (not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner) or
-                not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup)):
+                not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup) or
+                not valid_assignment_request(operation, grant)):
             raise TransferError('bad custody lookup')
-        self.store._require_open()
+        if operation != 'release':
+            self.store._require_open()
         self.prune()
-        entry = self.entries.get(owner)
+        key = (owner, operation, grant)
+        entry = self.entries.get(key)
         if entry is None:
             if len(self.entries) >= MAX_PENDING:
                 return {'state': 'UNAVAILABLE'}
-            self.entries[owner] = {'id': lookup, 'expires': self.clock() + REQUEST_LIFETIME}
+            self.entries[key] = {'id': lookup, 'expires': self.clock() + REQUEST_LIFETIME}
         elif entry['id'] != lookup:
-            return {'state': 'UNAVAILABLE'}  # only one in-flight proof per exact slot
+            return {'state': 'UNAVAILABLE'}  # one in-flight proof for this grant and operation
         elif 'answer' in entry:
-            del self.entries[owner]
-            return self._current(owner, entry['answer'])
+            del self.entries[key]
+            return self._current(owner, entry['answer'], operation, grant)
         return {'state': 'WAITING'}
 
     def pending(self):
         self.prune()
-        return {'requests': [{'owner': owner, 'id': entry['id']} for owner, entry in self.entries.items()
-                             if 'answer' not in entry][:1]}
+        return {'requests': [{'owner': owner, 'id': entry['id'], 'operation': operation, 'grant': grant}
+                             for (owner, operation, grant), entry in self.entries.items() if 'answer' not in entry][:1]}
 
-    def publish(self, owner, lookup, answer):
-        if not isinstance(owner, str):
+    def publish(self, owner, lookup, answer, operation=None, grant=None):
+        if not isinstance(owner, str) or not valid_assignment_request(operation, grant):
             return {'accepted': False}
         self.prune()
-        entry = self.entries.get(owner)
+        entry = self.entries.get((owner, operation, grant))
         if entry is None or entry['id'] != lookup or 'answer' in entry:
             return {'accepted': False}
-        entry.update(answer=self._current(owner, answer), expires=min(entry['expires'], self.clock() + 1))
+        entry.update(answer=self._current(owner, answer, operation, grant),
+                     expires=min(entry['expires'], self.clock() + 1))
         return {'accepted': True}
 
-    def _current(self, owner, answer):
+    def _current(self, owner, answer, operation, grant):
         if type(answer) is not dict:
             return {'state': 'UNAVAILABLE'}
         state = answer.get('state')
-        if state in ('ELSEWHERE', 'NO_HOME', 'PENDING', 'TRAVELLING', 'UNAVAILABLE'):
+        if state in ('ELSEWHERE', 'NO_HOME', 'PENDING', 'TRAVELLING', 'UNAVAILABLE', 'BUSY', 'STALE', 'RELEASED'):
             return {'state': state}
         if state != 'LOCAL' or answer.get('region') != self.store.region:
+            return {'state': 'UNAVAILABLE'}
+        if operation is not None and (answer.get('operation') != operation or answer.get('grant') != grant):
             return {'state': 'UNAVAILABLE'}
         local = self.store.lobby_account_status(owner)
         if (not local['epoch'] or answer.get('epoch') != local['epoch'] or
@@ -75,8 +82,17 @@ class CustodyMailbox:
             return {'state': 'UNAVAILABLE'}
         if local['state'] != 'CLEAR':
             return {'state': local['state']}
-        return {'state': 'LOCAL', 'region': self.store.region, 'group': self.store.group,
-                'epoch': local['epoch'], 'rev': local['rev']}
+        result = {'state': 'LOCAL', 'region': self.store.region, 'group': self.store.group,
+                  'epoch': local['epoch'], 'rev': local['rev']}
+        if operation is not None:
+            result.update(operation=operation, grant=grant)
+        return result
+
+
+def valid_assignment_request(operation, grant):
+    if operation is None:
+        return grant is None
+    return operation in OPERATIONS and isinstance(grant, str) and bool(LOOKUP_ID.fullmatch(grant))
 
 
 class LobbyMailbox:
