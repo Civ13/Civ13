@@ -195,6 +195,8 @@ class ReturnFixture:
         self.env['persistence_bed_return_enabled'] = self.proc('/proc/persistence_bed_return_enabled', '')
         self.env['persistence_sleep_transfer_blocked'] = lambda: self.blocked
         self.env['death_legacy_now'] = lambda: 235000  # real hours (death_legacy.dm)
+        self.env['persistence_round_active'] = lambda: True
+        self.env['persistence_retire_starter_kit'] = lambda *args: None  # Native fixture checks the milestone file.
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
         # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.
@@ -224,7 +226,7 @@ class ReturnFixture:
         self.env['agent_control'] = NS(reclaim_inactive_slot=lambda owner: None)
         for name, args in (('enter_saved_bed_sleep', 'src'), ('saved_sleep_bed', 'src'),
                            ('saved_bed_sleep_refusal', 'src'), ('saved_bed_placement_refusal', 'src, bed'),
-                           ('apply_saved_bed_sleep', 'src')):
+                           ('apply_saved_bed_sleep', 'src, bed, owner')):
             setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, args, True), self.body))
 
     def wire_bed(self, bed):

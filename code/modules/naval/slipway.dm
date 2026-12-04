@@ -278,7 +278,7 @@ var/global/list/slipway_designs = null
 // Pays what the held stack can towards the next piece and fits it when it is
 // paid for. Returns the amount taken.
 /// Pays materials from stack S toward the current piece. Returns the result of the payment.
-/obj/structure/slipway/proc/pay(obj/item/stack/S)
+/obj/structure/slipway/proc/pay(obj/item/stack/S, mob/living/human/builder)
 	var/datum/slipway_design/D = get_design()
 	if (!D)
 		return 0
@@ -287,7 +287,9 @@ var/global/list/slipway_designs = null
 		pieces_done++
 		paid = list()
 		if (draught_code)
-			draught_place(D, pieces_done)
+			var/obj/structure/bed/bed = draught_place(D, pieces_done)
+			if (istype(bed))
+				bed.note_persistence_bed_placement(builder)
 		else
 			update_frames()
 	return result[1]
@@ -319,7 +321,7 @@ var/global/list/slipway_designs = null
 		busy = FALSE
 		return TRUE
 	var/before = pieces_done
-	var/took = pay(I)
+	var/took = pay(I, H)
 	busy = FALSE
 	if (!took)
 		return TRUE
