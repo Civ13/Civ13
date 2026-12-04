@@ -2421,6 +2421,22 @@ def watch_command(args, row):
     return command
 
 
+def queue_player_crossings(client, rows):
+    """Submit the owner's exact helm order under the normal server agent identity."""
+    for row in rows:
+        ref = row.get("ref")
+        destination = row.get("sea_crossing")
+        if row.get("kind") != "handover" or not ref or not isinstance(destination, str) or not destination:
+            continue
+        try:
+            client.request("character_queue", {
+                "character": ref,
+                "actions": [{"do": "sail_crossing", "destination": destination}],
+            })
+        except (AgentError, OSError) as exc:
+            print(f"could not queue the assigned sea crossing for {ref}: {exc}", file=sys.stderr)
+
+
 def stop_watch_children(runs, clock=time.monotonic, sleep=time.sleep, timeout=120):
     """Wait boundedly for children to observe their shared pause file and clean up."""
     deadline = clock() + timeout
@@ -2561,6 +2577,8 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
             rows = (reply.get("result") or {}).get("characters") if reply.get("ok") else None
             if managed and rows is not None:
                 rows = [row for row in rows if grant and row.get("ref") == grant]
+            elif not managed:
+                queue_player_crossings(client, rows or [])
             reap_runs(runs, rows)
             # A released character cannot be driven again, so failed --release runs are not retried.
             for row in watch_targets(rows or [], runs, clock(), retry_failed=not getattr(args, "release", False)):

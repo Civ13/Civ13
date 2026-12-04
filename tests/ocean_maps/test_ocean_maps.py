@@ -204,7 +204,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_crew_leave_as_one_party(self):
         ship = read('code/modules/naval/ship_crossing.dm')
-        away = dm_body(ship, '/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)')
+        away = dm_body(ship, '/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null, datum/sleep_sailing/berth_order = null, mob/living/human/berth_pilot = null, datum/agent_sea_crossing/agent_order = null)')
         self.assertIn('gate.depart_party(crew)', away)
         self.assertNotIn('gate.depart(H)', away)
         # Her record rides with the first of them; the edge with her record.
@@ -216,9 +216,9 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         party = dm_body(travel, '/obj/structure/region_gate/proc/depart_party(list/members)')
         # One escrow for everyone, never one per traveller.
         self.assertEqual(party.count('transfer_bridge.begin_escrow('), 1)
-        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, crossing_authority)', party)
+        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, departure_escrow_guard(hold))', party)
         self.assertIn('/obj/structure/region_gate/proc/departure_fast_escrow()\n\treturn TRUE', travel)
-        self.assertNotIn('/obj/structure/region_gate/sea_crossing/departure_fast_escrow()', ship)
+        self.assertIn('return !agent_order', dm_body(ship, '/obj/structure/region_gate/sea_crossing/departure_fast_escrow()'))
         self.assertIn('REGION_TRAVEL_PARTY_MAX', party)
         self.assertIn('length(json_encode(payload))', party)
         # A lone traveller goes the same way.
@@ -240,15 +240,15 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
-        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, managed_helm = FALSE)')
-        for line in ('sea_edge_seaworthy_refusal(managed_helm)', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
+        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)')
+        for line in ('sea_edge_seaworthy_refusal(agent_order, managed_helm)', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
             self.assertIn(line, refusal)
-        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(managed_helm = FALSE)')
-        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())'):
+        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)')
+        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())', 'agent_order?.helm == src && agent_order.can_sail_unattended()'):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.
         self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H, route[1])'))
-        self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)'))
+        self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)'))
         # One sailor is crew enough: no two-player minimum for the open sea or a voyage.
         self.assertNotIn('MIN_CREW', edge)
         self.assertNotIn('MIN_CREW', read('code/modules/naval/ship_voyage.dm'))

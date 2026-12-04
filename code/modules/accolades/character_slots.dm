@@ -498,7 +498,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 
 /datum/character_slot_window/ui_actions(ui_key)
 	if(sleep_picker_body)
-		return list("wake_local", "gateway_roster")
+		return list("wake_local", "gateway_roster", "cancel_sleep_sailing", "cancel_ai_sea_crossing")
 	return list("unlock", "switch", "start_flint_job", "start_study_job", "reclaim_job", "check_job")
 
 /datum/character_slot_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
@@ -507,7 +507,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/list/sections = sleep_picker_body ? sleep_picker_sections() : window_sections()
 	ui = open_panel(user, sleep_picker_body ? "Sleeping Characters" : "Characters", sleep_picker_body ? 560 : 640, 700, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = /datum/topic_state/character_slots)
 	var/datum/agent_character/inactive_slot/job = agent_control.inactive_slot_jobs?[owner.ckey]
-	ui?.set_auto_update(!sleep_picker_body && job?.still_registered())
+	var/datum/agent_character/helm_controller = agent_character_for(sleep_picker_body)
+	ui?.set_auto_update(sleep_picker_body ? !!helm_controller?.sea_crossing_order : job?.still_registered())
 
 // The panel (designed by Fable): the balance and who is played now, then one
 // line per slot with its state, its button and why a disabled button is
@@ -675,8 +676,17 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/list/notes = list("Your character stays asleep in their bed. Wake up here, or open the character lobby to continue as someone else.")
 	if(refusal)
 		notes += refusal
-	var/list/sections = list(panel_section("While you sleep", notes = notes, items = items,
-		buttons = list(panel_button("Open the character lobby", "gateway_roster", disabled = !!refusal))))
+	if(sleep_picker_body.sleep_sailing_status)
+		notes += sleep_picker_body.sleep_sailing_status
+	var/list/actions = list(panel_button("Open the character lobby", "gateway_roster", disabled = !!refusal))
+	if(sleep_picker_body.sleep_sailing)
+		var/datum/sleep_sailing/order = sleep_picker_body.sleep_sailing
+		actions += list(panel_button(order.passage ? "Cancel sleeping passage" : "Cancel assisted sailing", "cancel_sleep_sailing", disabled = order.sealed))
+	var/datum/agent_character/helm_controller = agent_character_for(sleep_picker_body)
+	if(helm_controller?.sea_crossing_order && helm_controller.handover_client == C)
+		notes += "AI crossing assigned to [sea_edge_place(helm_controller.sea_crossing_order.route[1])]."
+		actions += list(panel_button("Cancel AI crossing", "cancel_ai_sea_crossing"))
+	var/list/sections = list(panel_section("While you sleep", notes = notes, items = items, buttons = actions))
 	if(shown.len)
 		var/list/rows = list()
 		for(var/stat_name in character_local_body_skills())
@@ -693,15 +703,27 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		return TRUE
 	var/client/C = owner
 	if(sleep_picker_body)
+		var/datum/agent_character/helm_controller = agent_character_for(sleep_picker_body)
 		switch(action)
 			if("wake_local")
 				sleep_picker_body.request_character_picker_wake(C)
+			if("cancel_sleep_sailing")
+				sleep_picker_body.sleep_sailing?.stop("You reclaimed the helm order.")
+			if("cancel_ai_sea_crossing")
+				if(helm_controller?.sea_crossing_order && helm_controller.handover_client == C)
+					helm_controller.end_handover("cancelled: player cancelled the AI crossing")
+					to_chat(C, SPAN_NOTICE("You cancelled the assigned crossing."))
 			if("gateway_roster")
 				var/why = character_lobby_departure_refusal(C)
 				if(why)
 					to_chat(C, SPAN_WARNING(why))
-				else if(!region_gateway_open_roster(C))
-					to_chat(C, SPAN_WARNING("The gateway lobby is not available right now. Your character is still asleep here."))
+				else
+					if(sleep_picker_body.sleep_sailing && !sleep_picker_body.sleep_sailing.stop("You left for the character lobby."))
+						return TRUE
+					if(helm_controller?.sea_crossing_order && helm_controller.handover_client == C)
+						helm_controller.end_handover("cancelled: player left for the character lobby")
+					if(!region_gateway_open_roster(C))
+						to_chat(C, SPAN_WARNING("The gateway lobby is not available right now. Your character is still asleep here."))
 		return TRUE
 	switch(action)
 		if("start_flint_job", "start_study_job", "reclaim_job", "check_job")

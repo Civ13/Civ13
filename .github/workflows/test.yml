@@ -1795,6 +1795,13 @@ jobs:
           name: inactive-custody-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/inactive-custody/
           retention-days: 7
+      - name: Verify assisted sailing at an authored crossing
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_boats')
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          python3 tests/agent_boats/run.py --byond-bin "$PWD/BYOND/byond/bin"
       - name: Prepare focused stone casting image inspection
         if: github.event_name == 'workflow_dispatch' && inputs.stone_mold_casting_regressions == true
         timeout-minutes: 3

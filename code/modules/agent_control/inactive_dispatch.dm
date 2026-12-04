@@ -7,7 +7,10 @@
 		return
 	var/list/state = character_slot_state(account, TRUE)
 	var/active = C.character_slot
-	if (!inactive_slot_world_key() || inactive_slot_local_world() || slot == active || !character_slot_open(state, slot))
+	// Reclaim and status only ask the home about a job already granted, so they need
+	// the transfer agent, not this world's own job authority (the gateway has none).
+	var/remote_ok = (action in list("reclaim", "status")) ? transfer_bridge?.enabled() : inactive_slot_world_key()
+	if (!remote_ok || inactive_slot_local_world() || slot == active || !character_slot_open(state, slot))
 		to_chat(C, SPAN_WARNING("The character selection or home directory is unavailable."))
 		return
 	if (action in list("gather_flint", "study_toolmaking"))

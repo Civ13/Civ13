@@ -136,7 +136,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Each returns the agent's result list, or null when the effect must not be
 // applied. Callers change the world only after a non-null result, and must
 // not sleep between the call and the world change.
-/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/crossing_authority = null)
+/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/guard)
 	// A land whose own agent is on hold refuses everything sent to it, so what
 	// leaves here would wait in this land's escrow with nobody to tell. Every
 	// way of leaving (trail, ship, aircraft, train, admin send, trade) passes
@@ -148,6 +148,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/needs_birth_chart = FALSE
 	var/needs_immunization = FALSE
 	var/needs_airship = FALSE
+	var/needs_sea_berth = FALSE
 	var/needs_stamina = FALSE
 	var/needs_mastery = FALSE
 	for(var/payload in payloads)
@@ -160,14 +161,18 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			needs_immunization = TRUE
 		if(findtextEx(payload, "\"airship\":"))
 			needs_airship = TRUE
+		if(findtextEx(payload, "\"sea_berth\":"))
+			needs_sea_berth = TRUE
 		if(findtextEx(payload, "\"skill_mastery\":"))
 			needs_mastery = TRUE
 		if(findtextEx(payload, "\"stamina_effort\":"))
 			needs_stamina = TRUE
-	if(needs_airship || needs_mastery || needs_stamina)
+	if(needs_airship || needs_mastery || needs_stamina || needs_sea_berth)
 		if(!shard_group.poll_peer(peer) || shard_group.peer_transfers_held(peer))
 			return null
 		var/list/receiver = shard_group.peers[peer]
+		if(needs_sea_berth && receiver["sea_berth_passage"] != TRUE)
+			return null
 		if(needs_stamina && receiver["stamina_effort_records"] != TRUE)
 			return null
 		if((needs_airship && receiver["airship_voyages"] != TRUE) || (needs_mastery && receiver["skill_mastery_records"] != TRUE) || (needs_birth_chart && receiver["birth_chart_records"] != TRUE) || (needs_immunization && receiver["immunization_records"] != TRUE))
@@ -178,7 +183,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	else if(needs_birth_chart)
 		if(!shard_group.peer_accepts_birth_chart_records(peer) || shard_group.peer_transfers_held(peer))
 			return null
-	if(crossing_authority && !crossing_authority.Invoke())
+	if(guard && !guard.Invoke())
 		return null
 	var/list/body = list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0)
 	if(return_scholars) body["return_scholars"] = return_scholars
