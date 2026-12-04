@@ -2139,6 +2139,7 @@
 #include "code\modules\naval\ship_crossing_cargo.dm"
 #include "code\modules\naval\ship_edge_crossing.dm"
 #include "code\modules\naval\ship_edge_approach.dm"
+#include "code\modules\naval\ship_raise.dm"
 #include "code\modules\naval\ship_fishing.dm"
 #include "code\modules\naval\standing_requests.dm"
 #include "code\modules\naval\strait_boats.dm"
