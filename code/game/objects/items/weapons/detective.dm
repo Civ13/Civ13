@@ -29,6 +29,11 @@
 	processing_objects -= src //so we don't continue turning to ash while gc'd
 	..()
 
+/obj/item/weapon/reagent_containers/glass/rag/persistence_restore_finished()
+	..()
+	if (on_fire)
+		processing_objects |= src
+
 /obj/item/weapon/reagent_containers/glass/rag/attack_self(mob/user as mob)
 	if (on_fire)
 		user.visible_message("<span class='warning'>\The [user] stamps out [src].</span>", "<span class='warning'>You stamp out [src].</span>")
