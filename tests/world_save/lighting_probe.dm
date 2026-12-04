@@ -3,6 +3,8 @@
 	map = src
 /obj/map_metadata/persistence_lighting_probe
 	ID = "LIGHTING_FIXTURE"
+/area/persistence_stained_glass_room
+	location = AREA_INSIDE
 /obj/item/persistence_light_container
 	var/list/legacy_runtime_refs
 	var/datum/light_source/indirect_source
@@ -255,6 +257,18 @@
 		var/saved_pit_fuel = original_pit.fuel
 		var/saved_pit_range = original_pit.light_range
 		durable_world_check(original_pit.light && saved_pit_range < original_fire.light_range, "fire pit fixture did not start with its own light range")
+		var/area/persistence_stained_glass_room/stained_room = new
+		stained_room.contents += locate(7,1,1)
+		time_of_day = "Night"
+		var/saved_phase = time_of_day
+		var/obj/structure/window/classic/stained/original_window = new(locate(7,2,1))
+		var/obj/item/canvas/stained_glass/design = new(original_window)
+		design.small = ""
+		for (var/i = 1, i <= 25, i++)
+			design.small += "f00"
+		design.finished = TRUE
+		original_window.daylight_glow()
+		durable_world_check(!original_window.light, "stained glass glowed before saving at night")
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -298,7 +312,17 @@
 		map_storage.ClearMap()
 		durable_world_check(dview_mob == runtime_view && dview_mob && !dview_mob.gcDestroyed && !dview_mob.gc_destroyed, "map clearing retired runtime view helper")
 		durable_world_check(!ordinary_mob || ordinary_mob.gcDestroyed || ordinary_mob.gc_destroyed, "map clearing retained ordinary mob")
+		// Objects recover with startup daylight, before the round restores its saved phase.
+		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/window/classic/stained/restored_window = locate(/obj/structure/window/classic/stained) in locate(7,2,1)
+		durable_world_check(restored_window && restored_window != original_window && restored_window.light && restored_window.light_color == rgb(255, 0, 0), "imported stained glass did not pick up startup daylight")
+		var/process/time_of_day_change/daylight = new
+		processes.time_of_day_change = daylight
+		created_lighting_corners_and_overlays = TRUE
+		time_of_day = saved_phase
+		durable_world_check(apply_restored_lighting(), "could not apply restored daylight phase")
+		durable_world_check(!restored_window.light && !restored_window.light_range, "imported stained glass retained daylight glow in the restored night")
 		var/fire_fuel_deadline = world.time + 650
 		var/obj/structure/oven/fireplace/restored_fire = locate(/obj/structure/oven/fireplace) in locate(3,6,1)
 		var/obj/structure/oven/fireplace/off_fire = locate(/obj/structure/oven/fireplace) in locate(4,6,1)
