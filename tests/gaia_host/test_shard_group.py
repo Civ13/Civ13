@@ -3891,6 +3891,25 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'only_if_empty': '1', 'skip_save_if_unplayed': '1'}])
 
+    def test_unplayed_world_still_saves_while_it_holds_a_level_open(self):
+        # Gaia, 2026-12-04: the running world kept 2.sav open from its load, so moving the
+        # last save failed on its lock file. Saving lets go of the files first.
+        group, host = self.staged()
+        self.unplayed_live_world()
+        lock = host.repo / 'map_saves' / '2.sav.lk'
+        lock.write_bytes(b'')
+        query = self.machine.query
+
+        def releasing(port, token, action='status', operation=None, session=None, extra=None):
+            if action == 'handover_save' and 'skip_save_if_unplayed' not in (extra or {}):
+                lock.unlink(missing_ok=True)  # a real save drops the world's level reader
+            return query(port, token, action, operation, session, extra)
+        self.machine.query = releasing
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
+                         [{'only_if_empty': '1'}])
+
     def test_played_world_still_waits_for_its_save(self):
         group, host = self.staged()
         self.unplayed_live_world(played=1)

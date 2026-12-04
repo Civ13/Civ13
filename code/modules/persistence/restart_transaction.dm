@@ -365,6 +365,11 @@ var/global/list/persistence_freeze_notified = list()
 		if(unplayed)
 			notify("Nobody has played since this world started; the handover moves its last save without saving again")
 		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
+		// Gaia, 2026-12-04: a level reader left over from this world's load kept
+		// map_saves/2.sav open, so the host refused the unsaved handover ("the save
+		// still has BYOND lock files"). A save drops it as it starts; let it go here
+		// too, so the host and the standby can open every level.
+		if(hascall(map_storage, "drop_segment_reader")) call(map_storage, "drop_segment_reader")()
 		diagnostic_phase = "post_save_validation"
 		if(!isnull(expected_persistence) && expected_persistence != !!persistence_round_active()) throw EXCEPTION("Persistence mode changed during save")
 		if(!isnull(expected_persistence) && expected_persistence != saved_persistence_mode()) throw EXCEPTION("Saved persistence mode differs from the accepted mode")
