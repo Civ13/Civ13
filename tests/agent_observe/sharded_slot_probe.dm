@@ -3,7 +3,7 @@
 /datum/transfer_bridge/observe_custody/var/unlink_on_reclaim = FALSE
 
 /datum/transfer_bridge/observe_custody/request(path, list/body, list/http_meta)
-	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status")))
+	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status", "/save", "/load")))
 		observe_check(FALSE, "inactive custody used an unexpected transfer route")
 		return null
 	var/id = body["id"]
@@ -51,6 +51,12 @@
 	agent_control.inactive_slot_agent = observe_identity().name
 	if (fexists("remote-faction-order"))
 		observe_remote_faction_order()
+		return
+	if (fexists("remote-workshop"))
+		observe_remote_workshop(region)
+		return
+	if (fexists("workshop-restart"))
+		observe_workshop_restart()
 		return
 	if (fexists("remote-study"))
 		observe_remote_study(region)

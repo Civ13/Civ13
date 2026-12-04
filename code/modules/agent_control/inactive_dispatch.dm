@@ -1,7 +1,7 @@
 // Characters sends typed requests through the existing private transfer agent.
 // The home polls only while running. This path never spawns, travels or wakes a body.
 
-/datum/character_slot_window/proc/dispatch_inactive_job(client/C, account, slot, action)
+/datum/character_slot_window/proc/dispatch_inactive_job(client/C, account, slot, action, quantity)
 	set waitfor = FALSE
 	if (!C || directory[account] != C)
 		return
@@ -13,7 +13,7 @@
 	if (!remote_ok || inactive_slot_local_world() || slot == active || !character_slot_open(state, slot))
 		to_chat(C, SPAN_WARNING("The character selection or home directory is unavailable."))
 		return
-	if (action in list("gather_flint", "study_toolmaking", "complete_work_orders"))
+	if (action in list("gather_flint", "study_toolmaking", "complete_work_orders", "wood_orders", "queue_planks"))
 		var/mob/living/human/H = C.mob
 		if (active != state["active"] || !istype(H) || H.stat == DEAD || H.client != C || H.persistence_owner_ckey != owner_key_for(account, active))
 			to_chat(C, SPAN_WARNING("Join as your active character before assigning an inactive job."))
@@ -25,21 +25,29 @@
 			return
 	var/owner = owner_key_for(account, slot)
 	var/list/command = list("id" = md5("inactive-dispatch|[world.realtime]|[owner]|[rand(1, 1000000000)]"), "owner" = owner, "active" = owner_key_for(account, active), "action" = action, "selection" = state["selection"])
-	var/result = inactive_dispatch_submit(command)
+	if (action in list("wood_orders", "queue_planks"))
+		if (!inactive_work_quantity(quantity, 40))
+			return
+		command["quantity"] = quantity
+	var/list/result = inactive_dispatch_submit_result(command)
 	if (directory[account] == C)
-		to_chat(C, SPAN_NOTICE(inactive_dispatch_message(result)))
+		to_chat(C, SPAN_NOTICE(istext(result?["detail"]) ? html_encode(result["detail"]) : inactive_dispatch_message(result?["state"])))
 
 /proc/inactive_dispatch_submit(list/command)
-	var/started = world.timeofday
+	var/list/result = inactive_dispatch_submit_result(command)
+	return result?["state"]
+
+/proc/inactive_dispatch_submit_result(list/command)
+	var/started = REALTIMEOFDAY
 	var/list/reply = transfer_bridge.request("/inactive-dispatch/submit", command)
 	if (reply?["result"]?["state"] != "QUEUED")
-		return reply?["result"]?["state"]
-	while (world.timeofday >= started && world.timeofday - started < 14 SECONDS)
+		return reply?["result"]
+	while (REALTIMEOFDAY >= started && REALTIMEOFDAY - started < 14 SECONDS)
 		sleep(5)
 		reply = transfer_bridge.request("/inactive-dispatch/status", command)
 		var/state = reply?["result"]?["state"]
 		if (state != "WAITING")
-			return state
+			return reply?["result"]
 	return null
 
 /proc/inactive_dispatch_message(result)
@@ -52,6 +60,8 @@
 			return "The job is waiting for the configured AI worker."
 		if ("WORKING")
 			return "The AI job is in progress."
+		if ("PLANKS_QUEUED")
+			return "Plank order queued. Use Check AI job for progress."
 		if ("NO_JOB")
 			return "That character has no active AI job."
 		if ("UNLINKED")
@@ -75,7 +85,7 @@
 	return "The home directory or job reply could not be confirmed. Use Check AI job before trying again."
 
 /proc/inactive_dispatch_current(list/command, list/state)
-	var/elapsed = world.timeofday - command["started"]
+	var/elapsed = REALTIMEOFDAY - command["started"]
 	return elapsed >= 0 && elapsed < command["remaining_ds"] && state["selection"] == command["selection"] && state["active"] == owner_key_slot(command["active"])
 
 /datum/transfer_bridge/proc/poll_inactive_dispatch()
@@ -90,7 +100,7 @@
 		process_one_inactive_dispatch()
 
 /datum/transfer_bridge/proc/process_one_inactive_dispatch()
-	var/started = world.timeofday
+	var/started = REALTIMEOFDAY
 	var/list/reply = request("/inactive-dispatch/take", list())
 	var/list/command = reply?["result"]?["command"]
 	if (islist(command))
@@ -109,7 +119,10 @@
 	var/result = "UNAVAILABLE"
 	if (bridge == transfer_bridge && account && slot && active_slot && slot != active_slot && owner_key_account(active) == account && istext(grant) && length(grant) == 32)
 		result = apply_inactive_dispatch(command, account, slot, active_slot, action)
-	var/list/reply = bridge.request("/inactive-dispatch/finish", list("id" = command["id"], "grant" = grant, "state" = result))
+	var/list/receipt = list("id" = command["id"], "grant" = grant, "state" = result)
+	if (result == "WORKSHOP" || result == "ORDER_REFUSED")
+		receipt["detail"] = command["detail"]
+	var/list/reply = bridge.request("/inactive-dispatch/finish", receipt)
 	// A lost or expired receipt cannot leave an assignment running unseen.
 	if (result == "ASSIGNED")
 		var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[account]
@@ -122,16 +135,30 @@
 		J.current()
 
 /datum/agent_control/proc/apply_inactive_dispatch(list/command, account, slot, active_slot, action)
-	if (action == "status" || action == "reclaim")
+	if (action == "status" || action == "reclaim" || action == "queue_planks")
 		var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[account]
 		if (J?.owner != command["owner"] || J.grant_id != command["grant"])
 			return "NO_JOB"
 		if (action == "reclaim")
-			return reclaim_inactive_slot(J.owner) ? "RECLAIMED" : "NO_JOB"
+			if (reclaim_inactive_slot(J.owner) || (J.action == "wood_orders" && J.status == "stopped"))
+				return "RECLAIMED"
+			return "NO_JOB"
+		if (action == "queue_planks")
+			if (!inactive_dispatch_current(command, character_slot_state(account, TRUE)))
+				return "ACTIVE_SLOT"
+			if (!agent_player_links_current(TRUE))
+				return "VERIFIER_UNAVAILABLE"
+			if (!agent_player_discord_link(account))
+				return "UNLINKED"
+			command["detail"] = J.queue_planks(command["quantity"])
+			return command["detail"] ? "ORDER_REFUSED" : "PLANKS_QUEUED"
 		if (J.status == "assigning" || J.current())
+			if (J.action == "wood_orders")
+				command["detail"] = J.detail
+				return "WORKSHOP"
 			return J.status == "working" ? "WORKING" : "WAITING_WORKER"
 		return "NO_JOB"
-	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders")) || command["grant"] != command["id"])
+	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders", "wood_orders")) || command["grant"] != command["id"])
 		return "UNAVAILABLE"
 	if (!isnum(command["remaining_ds"]) || command["remaining_ds"] < 55)
 		return "UNAVAILABLE"
@@ -146,4 +173,10 @@
 	var/datum/agent_character/inactive_slot/live = inactive_slot_jobs?[account]
 	if (live?.status == "assigning" || live?.current())
 		return "BUSY"
-	return start_inactive_slot_job(account, active_slot, slot, action, null, command) ? "INELIGIBLE" : "ASSIGNED"
+	var/refusal = start_inactive_slot_job(account, active_slot, slot, action, null, command, command["quantity"])
+	if (!refusal)
+		return "ASSIGNED"
+	if (action == "wood_orders")
+		command["detail"] = refusal
+		return "ORDER_REFUSED"
+	return "INELIGIBLE"

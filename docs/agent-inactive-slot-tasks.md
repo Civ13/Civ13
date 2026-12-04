@@ -1,6 +1,6 @@
 # AI tasks for an inactive character slot
 
-A player can assign the server's AI one bounded task for one of their own inactive characters while they play another slot. Start with gathering a specified amount of an ordinary resource or making progress toward one feasible research milestone. The player chooses the character and task, sees progress, and can revoke the assignment from Characters. This is a separate feature from disconnect protection and active-character AI handover.
+A verified player can assign work to one of their own inactive characters while playing another slot. Characters shows progress and can revoke the single active assignment. Standalone workshops support ongoing wood stock and plank orders. The preview also offers short flint and study tasks. This is separate from disconnect protection and active-character AI handover.
 
 ## Gathering and study preview
 
@@ -18,8 +18,50 @@ The host sets `allow_inactive_slot_jobs <agent>` for an existing `characters`-sc
 
 The owner needs a current Discord link recorded by **Verify Discord**. A launcher ticket alone does not grant durable permission. An unavailable verifier and a valid revision removing the link stop work for distinct reasons. Neither is needed for **Reclaim AI control**. The [online handover and disconnect follow-up](https://github.com/Civ13/Civ13/issues/8677) tracks extending the shared gate to those modes, including queued and delayed completions after unlink.
 
+## Wood stock and plank orders
+
+On an opted-in persistent world, play the character who will work.
+Use **Designate Work Chest** on an empty, unlocked hewn log chest. Leave the
+character awake within reach of the chest and outdoor live trees, with a
+chopping tool in hand. For plank orders, fit a sharpened flint blade in a
+primitive sawmill within reach while playing that character.
+
+From **Characters** while playing your other slot, select **Start wood orders**
+and enter a log stock target between 1 and 40. A tree yields its ordinary batch
+of logs, which can put the chest above the target. To make planks, use **Queue
+planks** to add up to four orders, each for 1 to 40 planks. The mill consumes one
+log and a use of this character's blade per plank and deposits the plank and
+bark in the chest. Orders only use logs this assignment gathered. Existing
+contents and other players' blades are excluded from work orders. Normal
+manual access to the chest and mill still applies.
+
+The job runs in the server and can gather and stock the chest again as logs
+are used. It waits for safe conditions, stamina, a reachable tree or usable
+storage. At the stock target, a chest withdrawal or a new craft order wakes
+the worker. Full chests, exhausted sources and blocked craft orders get longer
+pauses between readiness checks. In a region group, use **Check AI job** for
+the waiting reason, work done and remaining order quantities from the worker's
+home. The home must already be running. **Reclaim AI control** cancels the plan.
+
+The chest contents and slot keys on the chest and blade follow ordinary world
+saves. After a server restart, designate your prior chest again and explicitly
+start a fresh plan. Take older logs out for manual use if they already fill the
+target. Work already in progress does not replay.
+
+The world renews a workshop's exact-slot grant with the region coordinator.
+Reclaim retires the grant, and expired grants require a fresh assignment. A
+changed slot selection or Discord link, a lost home, or a changed character
+life stops work. The job checks custody again before committing each batch of
+logs or plank. These checks also fence the plank queue and other assignments
+for the account.
+
 ## Follow-up scope
 
+- Add a catalog of stable job and order IDs with typed quantities, per-recipe
+  requirements and bounded steps. Each step should use the ordinary game's
+  preparation checks, revalidate authority after any wait, and commit its
+  material debit and physical outputs together. Keep the workshop lease,
+  storage permission, progress and cancellation shared across recipes.
 - Evaluate adding the assignment controls to the separate pre-join Gateway roster. Keep ownership and home verification, with no automatic wake. Extend the status view with terminal receipts and explicit milestones. A host or server restart requires new consent for work to resume.
 - Give the task a scoped, expiring server grant addressed to the host, owner, slot and saved character life. Bind its memory, pending decisions and action receipts to that identity and grant. A switch or Continue into that slot invalidates queued and yielded AI work synchronously before human admission. Revocation and supported human input taking over that same slot use the same path. Movement, chat or other ordinary input on the player's active slot leaves the inactive slot's explicit assignment alone. Keep the inactive and active slots' inventories, observations and memory separate.
 - Different accounts can run jobs at the same time. When one model worker must serve requests serially, give runnable jobs bounded turns in fair rotation, with per-request timeouts and bounded retries. Keep routine actions independent of model requests where possible. Skip waiting or cancelled jobs, and discard late responses after the matching grant ends. A slow, failed or cancelled job must leave the others able to make progress.
@@ -36,5 +78,13 @@ Run `python3 tests/agent_observe/run.py --byond-bin <pinned-linux-bin> --sharded
 The same run starts two home worlds simultaneously with separate slots of a single account. It expects one assignment to win and both independent owners to gather. It then reclaims the winning grant and confirms the other world can take a fresh assignment. An old award and a repeated old release are rejected while the successor completes its own search. Unlinking a separate waiting assignment exercises cancellation without relying on a worker poll.
 
 The remote dispatch case submits from the active slots' home, runs overlapping native flint actions on two existing inactive bodies on the other home, and reclaims one queued action after its owner loses verification. The other owner receives one flint. The fixture supplies authenticated command input at the Characters boundary. The socket tests exercise offline, stale and missing-home responses, command expiry and exact-grant routing.
+
+Run `python3 tests/agent_observe/run.py --byond-bin <pinned-linux-bin> --sharded-work-orders`
+for the workshop fixture. Two closed game processes submit typed Characters
+orders to each other's homes. The check waits beyond the original lease,
+reclaims one worker during a cut, lets the other finish, and restarts a home
+from its ordinary world save. The fixture supplies the authenticated click
+and chest designation boundary. Dream Seeker covers those UI interactions
+separately.
 
 Relevant paths include the [Gateway roster](../code/modules/persistence/region_gateway.dm), [durable slot authority](../code/modules/persistence/player_reclaim.dm), [character control](../code/modules/agent_control/agent_characters.dm) and [agent roadmap](agent-control.md).

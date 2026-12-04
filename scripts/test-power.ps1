@@ -19,6 +19,8 @@ try {
     } else {
         $source = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/machinery/cables.dm') -Raw
         $fixture = Get-Content -LiteralPath (Join-Path $repo 'tests/power/fixture.dm') -Raw
+        $fuelDefines = Get-Content -LiteralPath (Join-Path $repo 'code/__defines/liquid_fuels.dm') -Raw
+        $fixture = $fuelDefines + "`n" + $fixture
         $engineSource = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/machinery/engines/engines.dm') -Raw
         $engineDestroy = $engineSource.Substring($engineSource.IndexOf('/obj/structure/engine/proc/disconnect_cables()'))
         $objSource = Get-Content -LiteralPath (Join-Path $repo 'code/game/objects/objs.dm') -Raw

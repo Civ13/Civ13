@@ -26,3 +26,9 @@ receipt code as Characters, with a fixture supplying the authenticated inputs.
 It reclaims a timed read, checks the other owner's overlapping flint job, then
 finishes a fresh ordinary read from zero progress. It rejects a repeat award and
 reloads the two saved slots in a new daemon to check their separate state.
+
+Pass `--work-orders` for the standalone wood work order checks through the pinned game
+scheduler. It checks simultaneous workers, a full designated log chest, normal
+felling and sawmill cadence, ordered quantities and exact debits, source
+recovery, and reclaim during an in-flight cut. It uses synthetic verified
+accounts and does not open Dream Seeker.

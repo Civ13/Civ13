@@ -181,7 +181,7 @@
 		CB.connections |= src
 		// Match existing straight cable attachment semantics.
 		for (var/obj/structure/cable/N in range(1, CB))
-			if (N != CB && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))
+			if (N != CB && CB.same_wiring_domain(N) && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))
 				CB.connections |= N
 				N.connections |= CB
 		CB.rebuild_supply()
@@ -223,17 +223,21 @@
 // runtime state, and without this a restored battery or generator could not
 // be re-cabled because its old cable already fills the tile.
 /// Returns the single cable on the turf of O when it is anchored there, or null.
-/proc/restored_port_cable(obj/O)
+/proc/restored_port_cable(obj/O, allow_multiple = FALSE)
 	if (!O || !O.anchored || !isturf(O.loc))
 		return null
 	var/obj/structure/cable/only = null
 	var/count = 0
+	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(O.loc)
 	for (var/obj/structure/cable/CB in O.loc)
+		if (QDELETED(CB) || CB.wiring_frame != mount)
+			continue
 		if (O in CB.connections)
 			return CB
-		only = CB
+		if (!only)
+			only = CB
 		count++
-	if (count != 1)
+	if (!only || (!allow_multiple && count != 1))
 		return null
 	only.connections |= O
 	return only
@@ -249,7 +253,8 @@
 	var/index = 1
 	while (index <= pending.len)
 		var/obj/structure/cable/CB = pending[index++]
-		CB.enqueue_grid_neighbors(pending, discovered)
+		if (CB.conducts())
+			CB.enqueue_grid_neighbors(pending, discovered)
 	return pending
 
 /// Reserves up to requested charge from batteries on this network. Returns the amount reserved.
@@ -263,11 +268,13 @@
 	var/demand = 0
 	var/wire_loss = 0
 	for (var/obj/structure/cable/CB in battery_network())
+		if (!CB.conducts())
+			continue
 		if (cable_wire_materials[CB.cable_color])
 			wire_loss += cable_wire_loss(CB.cable_color)
 		for (var/obj/OB in CB.connections)
 			if (istype(OB, /obj/structure/engine))
-				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1) continue
+				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/engine/E = OB
 				if ((E in engines) || !(CB in E.connections) || !E.on || E.broken) continue
 				// Only single-port electrical generators can charge storage.
@@ -286,7 +293,7 @@
 					E.battery_charge_power = 0
 				available += max(0, E.maxpower - E.battery_charge_power)
 			else if (istype(OB, /obj/structure/civ_generator))
-				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1) continue
+				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/civ_generator/G = OB
 				if (!(G in generators) && G.powersource == CB)
 					generators += G

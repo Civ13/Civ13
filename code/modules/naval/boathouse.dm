@@ -301,11 +301,13 @@
 		movers |= A
 	else
 		movers += boat
+	var/list/carry = craft_rigid_begin(movers)
 	for (var/atom/movable/M in movers)
 		var/turf/T = M.loc
 		if (!isturf(T))
 			continue
 		M.forceMove(B.tile_at(T.x - x, T.y - y))
+	craft_rigid_settle(carry)
 	B.forget_axis()
 	return B
 
@@ -336,6 +338,10 @@
 		return null
 	var/list/holders = B.tiles()
 	var/atom/movable/boat = B.boat()
+	var/list/movers = list()
+	for (var/obj/structure/boathouse_stored_tile/H in holders)
+		movers += H.contents
+	var/list/carry = craft_rigid_begin(movers)
 	// Frames first, so whatever stands on them arrives on a deck.
 	for (var/obj/structure/boathouse_stored_tile/H in holders)
 		var/turf/T = locate(x + H.off_x, y + H.off_y, z)
@@ -345,8 +351,18 @@
 		var/turf/T = locate(x + H.off_x, y + H.off_y, z)
 		for (var/atom/movable/M in H.contents.Copy())
 			M.forceMove(T)
+	craft_rigid_settle(carry)
 	if (istype(boat, /obj/structure/vehicleparts/axis))
 		var/obj/structure/vehicleparts/axis/A = boat
+		// Off-map batteries cannot resolve their lead during world load. Only
+		// recover a link still recorded by a cable mounted on this boat.
+		for (var/obj/structure/battery/cell in movers)
+			if (!cell.anchored || cell.powersource)
+				continue
+			for (var/obj/structure/cable/lead in cell.loc)
+				if ((cell in lead.connections) && lead.mounted_axis() == A)
+					cell.powersource = lead
+					break
 		if (istype(A, /obj/structure/vehicleparts/axis/ship))
 			ship_axes |= A
 		if (istype(A, /obj/structure/vehicleparts/axis/ship/submarine))

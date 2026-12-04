@@ -56,6 +56,7 @@ var/voyage_probe_runtime = FALSE
 		for (var/y = 1 to world.maxy)
 			new /turf/floor/dirt(locate(x, y, 1))
 			new /turf/sky/building(locate(x, y, 2))
+	voyage_probe_wiring()
 	var/turf/T = locate(5, 20, 2)
 	var/turf/W = get_step(T, WEST)
 	var/turf/E = get_step(T, EAST)
@@ -84,6 +85,7 @@ var/voyage_probe_runtime = FALSE
 	if (!islist(packed))
 		return
 	var/list/R = packed["record"]
+	voyage_probe_check(R["v"] == 1 && !R["wiring"], "an unwired airship keeps the legacy voyage format")
 	var/obj/structure/region_gate/airship_voyage/helper = new(T)
 	var/list/after_gate = helm.airship_voyage_pack(ready, WEST, 0.5)
 	voyage_probe_check(islist(after_gate) && json_encode(after_gate["record"]) == json_encode(R) && !(helper in after_gate["objects"]), "the temporary departure gate leaves the hull and cargo manifest unchanged")
@@ -167,3 +169,51 @@ var/voyage_probe_runtime = FALSE
 	voyage_probe_check(airship_voyage_arrival(P, TRUE, fallback) == fallback, "without sky crew arrive on solid ground")
 	var/obj/structure/airship_recovery/cache = locate() in fallback
 	voyage_probe_check(cache && cache.airship_owner == "probe" && cache.airship_record == json_encode(wire), "the pilot's recovery berth retains the entire original record")
+
+// Uses the real airship manifest and the same circuit reader as surface hulls.
+/proc/voyage_probe_wiring()
+	var/turf/source = locate(15, 33, 2)
+	var/turf/site = get_step(source, EAST)
+	new /obj/covers/airship_deck(source)
+	new /obj/covers/airship_deck(site)
+	new /obj/covers/airship_deck(get_step(source, WEST))
+	var/obj/structure/airship_helm/helm = new(source)
+	if (helm.commission("Wireflight", EAST))
+		voyage_probe_check(FALSE, "the wired airship commissions")
+		return
+	var/obj/structure/engine/internal/diesel/E = new(source)
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(source)
+	tank.reagents.add_reagent("diesel", 45, safety = TRUE)
+	E.fueltank = tank
+	var/obj/structure/cable/feed = new(source)
+	var/obj/structure/cable/load = new(site)
+	var/obj/structure/lamp/lamp_small/lamp = new(site)
+	feed.connections |= list(E, load)
+	E.connections |= feed
+	load.connections |= list(feed, lamp)
+	lamp.powersource = load
+	E.on = TRUE
+	voyage_probe_check(lamp.draw_cable_power() && load.powerflow == E.maxpower, "the original airship's cable run powers its lamp")
+	var/obj/structure/cable/external = new(locate(17, 33, 2))
+	load.connections |= external
+	external.connections |= load
+	var/refusal = helm.airship_voyage_pack(list(), EAST, 0.5)
+	voyage_probe_check(istext(refusal) && findtext(refusal, "off-ship") && lamp.powersource == load && lamp.draw_cable_power() && external in load.connections, "an off-hull cable refuses the voyage without severing the live circuit")
+	qdel(external)
+	E.on = FALSE
+	var/packed = helm.airship_voyage_pack(list(), EAST, 0.5)
+	voyage_probe_check(islist(packed), "the wired airship packs through the normal voyage ([istext(packed) ? packed : "ok"])")
+	if (!islist(packed))
+		return
+	var/list/wire = json_decode(json_encode(packed["record"]))
+	voyage_probe_check(wire["v"] == 2 && airship_voyage_record_ok(wire), "the wired manifest can be read after JSON transport")
+	var/turf/arrival = locate(22, 33, 2)
+	var/obj/structure/airship_helm/arrived = airship_voyage_build(wire, arrival, md5("wired airship"))
+	voyage_probe_check(arrived && arrived.craft.anchored, "the other region can build and hold the wired airship")
+	if (!arrived)
+		return
+	var/obj/structure/engine/internal/diesel/new_engine = locate() in arrival
+	var/obj/structure/lamp/lamp_small/new_lamp = locate() in get_step(arrival, EAST)
+	voyage_probe_check(new_engine?.fueltank?.reagents?.total_volume == 45 && !new_engine.on && new_lamp?.powersource && !new_lamp.draw_cable_power(), "the wiring and fuel arrive but cannot supply power while the engine is stopped")
+	new_engine.on = TRUE
+	voyage_probe_check(new_lamp.draw_cable_power() && new_lamp.powersource.powerflow == new_engine.maxpower && new_lamp.powersource.currentflow == new_lamp.powerneeded, "the arriving airship runs its lamp through both restored cables")
