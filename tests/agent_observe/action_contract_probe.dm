@@ -176,10 +176,10 @@
 	var/list/results = original.queue_state()["results"]
 	observe_check(H.dir == NORTH && results.len == 2 && !results[1]["ok"] && !results[2]["ok"], "old queued movement intent cannot run after the player takes over")
 
-	observe_disconnect_online_handover(H, account, owner, linked_id)
+	var/datum/agent_character/timed_handover = observe_disconnect_online_handover(H, account, owner, linked_id)
 	var/list/timed_state = list()
 	spawn(0)
-		timed_state["success"] = do_after(H, 12, needhand = FALSE, progress = FALSE)
+		timed_state["success"] = timed_handover.dispatch_handover(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(do_after), H, 12, null, FALSE, FALSE))
 		timed_state["returned"] = TRUE
 	sleep(2)
 	var/settling = !H.may_do_after
@@ -187,11 +187,11 @@
 	sleep(15)
 	observe_check(settling && timed_state["returned"] && !timed_state["success"] && H.may_do_after, "takeover aborts shared timed work and releases its lock")
 
-	observe_disconnect_online_handover(H, account, owner, linked_id)
+	var/datum/agent_character/interaction_handover = observe_disconnect_online_handover(H, account, owner, linked_id)
 	var/mob/living/human/target = new(locate(21, 19, 1))
 	var/list/interaction = list()
 	spawn(0)
-		interaction["success"] = do_mob(H, target, 12, uninterruptible = TRUE, progress = FALSE)
+		interaction["success"] = interaction_handover.dispatch_handover(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(do_mob), H, target, 12, TRUE, FALSE))
 		interaction["returned"] = TRUE
 	sleep(2)
 	var/interacting = !H.may_do_mob
