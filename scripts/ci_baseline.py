@@ -1362,12 +1362,14 @@ SUITES = {
                   'maps/nomads/nomads_ocean_indian.dmm', 'maps/nomads/nomads_ocean_arctic.dmm',
                   'maps/nomads/nomads_ocean_southern.dmm'), 'shared_paths': (
             'code/__defines/maps.dm', 'code/modules/persistence/durable_nomads.dm',
+            'code/modules/persistence/region_edge.dm', 'code/game/objects/map_metadata/nomads/',
             'code/modules/1713/jobs/nomads.dm', 'scripts/nomads-lifecycle/supervisor.py',
             'maps/nomads/nomads_americas_north.dmm', 'maps/nomads/nomads_americas_south.dmm',
             'maps/nomads/nomads_earth_europe.dmm', 'maps/nomads/nomads_earth_africa.dmm',
             'maps/nomads/nomads_earth_asia.dmm', 'maps/nomads/nomads_earth_oceania.dmm',
             'maps/nomads/nomads_earth_greenland.dmm', 'maps/nomads/nomads_earth_mediterranean.dmm', 'maps/nomads/nomads_earth_antarctica.dmm',
-            'maps/nomads/nomads_gaia.dmm')},
+            'maps/nomads/nomads_gaia.dmm', 'maps/nomads/nomads_desert.dmm', 'maps/nomads/nomads_jungle.dmm',
+            'maps/nomads/nomads_asia.dmm', 'maps/nomads/nomads_europe.dmm', 'maps/nomads/nomads_oceania.dmm')},
     # Walking between lands over shared map edges: links answered on the facing
     # edge with dry ground on both stretches, parsed from the DMMs; no BYOND runtime.
     'edge_crossings': {'files': ('tests/edge_crossings/test_edge_crossings.py',), 'timeout': 120,

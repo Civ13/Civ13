@@ -15,9 +15,9 @@
 	// first stands from the start of the round so aircraft can fly.
 	building_levels = 10
 	building_level_standing = TRUE
-	// Walk on over the east edge into Asia and the south edge into the
-	// Jungle (region_edge.dm), on the surface level.
-	edge_crossings = list("east" = "asia", "south" = "jungle")
+	// The Jungle answers this crossing on its north edge. Asia's western
+	// crossing now faces Africa, so there is no crossing to it from the Desert.
+	edge_crossings = list("south" = "jungle")
 	edge_crossing_z = 2
 	var/real_season = "wet"
 

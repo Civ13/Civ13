@@ -23,6 +23,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/naval_probe
+	edge_crossing_z = 2
 /obj/map_metadata/naval_probe/New()
 	return
 /mob/living/human/naval_probe/New()

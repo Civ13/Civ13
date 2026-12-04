@@ -17,7 +17,11 @@
 		return ..()
 	return FALSE
 var/naval_research_done = FALSE
+/obj/map_metadata/naval_probe
+	edge_crossing_z = 2
 /obj/map_metadata/naval_probe/New()
+	return
+/obj/map_metadata/nomads/ocean/atlantic/probe/New()
 	return
 /obj/map_metadata/naval_probe/is_node_done(faction, node_id)
 	return naval_research_done
@@ -210,12 +214,38 @@ var/naval_runtime_error = FALSE
 	var/turf/second = sea_crossing_arrival_turf(carrier, TRUE)
 	var/obj/structure/hull_tiller/other = sea_crossing_ship("v-9")
 	var/datum/craft_body/built/OB = other ? other.body() : null
-	naval_check(other && other != built && second && OB && OB.contains(second), "the carrier of another voyage builds her own ship and comes aboard")
+	naval_check(other && other != built && second && second.z == 2 && OB && OB.contains(second), "the carrier of another voyage builds her ship on the surface and comes aboard")
 	naval_check(isnull(sea_crossing_arrival_turf(list("name" = "x"), TRUE)), "a traveller of no voyage is left to the trails")
+
+/proc/probe_ocean_landings()
+	// A blocked surface must not send a surface ship into the sea below it.
+	for (var/x = 1, x <= world.maxx; x++)
+		for (var/y = 1, y <= world.maxy; y++)
+			var/turf/below = locate(x, y, 1)
+			var/turf/surface = locate(x, y, 2)
+			below.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
+			surface.ChangeTurf(/turf/wall/rockwall)
+	var/list/hull = list(list(0, 0), list(1, 0), list(0, 1))
+	naval_check(sea_crossing_water(locate(world.maxx - 4, 5, 1)), "the lower sea layer would pass the deep-water check")
+	naval_check(!sea_crossing_anchorage(hull, list(EAST)), "fallback anchoring cannot build a surface ship on the lower sea layer")
+
+	// A one-tile authored landing has no dry walk four tiles away.
+	var/turf/landing = locate(20, 20, 1)
+	landing = landing.ChangeTurf(/turf/floor/beach/sand)
+	var/area/caribbean/nomads/ocean/open_sea = new
+	open_sea.contents += landing
+	latejoin_turfs = list("JoinLateCiv" = list(landing))
+	var/obj/map_metadata/nomads/ocean/atlantic/probe/ocean = new
+	map = ocean
+	naval_check(ocean.new_player_ground(landing) && !ocean.new_player_has_exit(landing), "the authored rock is safe without meeting the continental egress rule")
+	naval_check(ocean.pick_new_player_ground() == landing && region_travel_arrival_turf() == landing, "new and transferred ocean players use the authored landing")
+	new /obj/structure/probe_rock(landing)
+	naval_check(!ocean.pick_new_player_ground(), "an obstructed ocean landing refuses a new start")
 
 /proc/naval_run()
 	try
 		naval_checks()
+		probe_ocean_landings()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
