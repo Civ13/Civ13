@@ -39,6 +39,16 @@ account slot, the configured world group, a read-only regional result, stale
 custody, travel, a conflicting body, and death. The probe constructs no
 authenticated client and supplies only the fixture ledger's answers.
 
+The travel case stages consent in the fixture, then calls the game's region
+gate departure code with a refused and an accepted escrow response. Refusal
+keeps the body, belongings and queue in place. An accepted response removes
+the body and ends the grant and queued work immediately. The same closed
+world switches to the destination role and replays the journal entry with the
+production transfer and arrival code. Replaying it twice leaves one body
+waiting for the exact slot with its name, skill, learned research and carried
+item intact and no worker grant. Actual network handoff and authenticated
+destination claim still require Dream Seeker.
+
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its
 close-up show that portrait to its owner only, using the same frame in both

@@ -34,6 +34,8 @@ var/global/gateway_probe_runtime_error = FALSE
 /datum/transfer_bridge/gateway_probe
 	var/list/next_answer = null
 	var/list/custody_answer
+	var/list/escrow_answer
+	var/list/escrow_request
 	var/list/asked = list()
 
 /datum/transfer_bridge/gateway_probe/enabled()
@@ -45,6 +47,9 @@ var/global/gateway_probe_runtime_error = FALSE
 		return list("ok" = TRUE, "result" = list())
 	if (path == "/lobby/account-status")
 		return custody_answer
+	if (path == "/escrow")
+		escrow_request = body
+		return escrow_answer
 	return next_answer
 
 /proc/gateway_probe_group(region)
@@ -336,6 +341,55 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/mob/living/human/H = body
 	return istype(H) && !QDELETED(H) && H.stat != DEAD && H.persistence_owner_ckey == handover_owner
 
+/proc/gateway_probe_binding_travel(datum/transfer_bridge/gateway_probe/bridge, datum/agent_character/gateway_player_probe/C, list/status)
+	var/mob/living/human/H = C.body
+	var/owner = C.handover_owner
+	var/turf/start = get_turf(H)
+	H.age = 32
+	H.fully_replace_character_name(H.real_name, "Rowan Fixture")
+	H.stats["crafting"] = list(160, 160)
+	build_research_tree() // The closed fixture omits the normal startup hooks.
+	H.known_recipe_nodes = list("basic_tools")
+	H.recipe_knowledge_initialized = TRUE
+	var/obj/item/weapon/paddle/paddle = new(start)
+	H.put_in_l_hand(paddle)
+	var/obj/structure/region_gate/gate = new(start)
+	gate.destination = "northamerica"
+	bridge.peers = list(gate.destination)
+	shard_group.peers[gate.destination]["state"] = "UP"
+	C.queue = list(list("id" = 1, "request_id" = "fixture", "do" = "wait"))
+	var/generation = C.queue_generation
+	bridge.escrow_answer = null
+	var/refusal = gate.depart(H)
+	gateway_probe_check("binding_travel/refused_escrow_keeps_session", bridge.escrow_request?["peer"] == gate.destination && refusal != "departed" && H.loc == start && H.l_hand == paddle && C.handover_current(generation) && C.queue.len == 1)
+	bridge.escrow_answer = list("ok" = TRUE, "result" = list("effect_id" = "fixture-departure"))
+	var/departure = gate.depart(H)
+	var/list/payloads = bridge.escrow_request?["payloads"]
+	gateway_probe_check("binding_travel/normal_escrow_removes_source", departure == "departed" && ("fixture-departure" in bridge.applied) && QDELETED(H) && QDELETED(paddle) && !region_home_living_body(owner))
+	var/list/receipt = C.queue_results.len == 1 ? C.queue_results[1] : null
+	gateway_probe_check("binding_travel/departure_releases_old_grant", !agent_character_for(H) && !C.handover_current(generation) && C.queue_generation > generation && !C.queue.len && receipt?["ok"] == FALSE && receipt?["detail"] == "cancelled: character departed")
+	var/list/record = length(payloads) == 1 ? region_travel_decode(payloads[1]) : null
+	gateway_probe_check("binding_travel/escrow_contains_exact_player_slot", record?["owner"] == owner && record?["from"] == "gaia" && !("agent_memory_incarnation" in record))
+
+	// Replay the recorded transfer in the destination role on the closed world.
+	shard_group.configure(gateway_probe_group("northamerica"))
+	status["home"] = "northamerica"
+	status["region"] = "northamerica"
+	gate.destination = "gaia"
+	var/list/entries = list(list("effect_id" = "fixture-arrival", "kind" = "credit", "payloads" = payloads))
+	bridge.replay(entries)
+	var/mob/living/human/arrived = region_travel_waiting_body(owner)
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	gateway_probe_check("binding_travel/arrival_waits_for_exact_slot", arrived && arrived != H && arrived.region_arrival_pending && arrived.loc == start && bodies.len == 1 && bodies[1] == arrived && !region_travel_waiting_body(owner_key_for("adafixture", 1)))
+	gateway_probe_check("binding_travel/arrival_preserves_name_and_skill", arrived?.real_name == "Rowan Fixture" && arrived.age == 32 && arrived.stats["crafting"][1] == 160)
+	gateway_probe_check("binding_travel/arrival_preserves_learned_research", arrived?.knows_recipe_node("basic_tools"))
+	gateway_probe_check("binding_travel/arrival_preserves_carried_item", istype(arrived?.l_hand, /obj/item/weapon/paddle))
+	bridge.replay(entries)
+	gateway_probe_check("binding_travel/replay_keeps_one_arrival", ("fixture-arrival" in bridge.applied) && arrived && region_travel_waiting_body(owner) == arrived && length(map_storage.local_character_bodies(owner)) == 1)
+	var/datum/agent_identity/worker = agent_control.agents[C.managed_worker]
+	var/list/characters = agent_control.act_character_list(worker, list())
+	gateway_probe_check("binding_travel/arrival_does_not_restore_grant", arrived && !agent_character_for(arrived) && !length(characters["characters"]) && !agent_managed_body_local(arrived, owner))
+
 /proc/gateway_probe_player_binding(datum/transfer_bridge/gateway_probe/bridge)
 	var/settings = "agent worker fixture_only_unused_value_00000000 characters\nagent other fixture_only_unused_other_00000000 characters\nallow_handover\nplayer_binding worker earth adafixture 2\n"
 	fdel("config/agent-control.txt")
@@ -401,6 +455,25 @@ var/global/gateway_probe_runtime_error = FALSE
 	duplicate.persistence_owner_ckey = null
 	H.set_stat(DEAD)
 	gateway_probe_check("binding/death_never_mints_a_replacement", !C.refresh_managed_home() && !region_home_living_body(owner))
+	qdel(H)
+	// Independent departure case, staged with a fresh fixture-only consent.
+	shard_group.configure(gateway_probe_group("gaia"))
+	status["home"] = "gaia"
+	status["region"] = "gaia"
+	text2file("adafixture=100000000000000001", "SQL/approved.txt")
+	reload_verified_access_list("approved")
+	var/mob/living/human/traveller = new(locate(7, 7, 1))
+	traveller.persistence_owner_ckey = owner
+	C = new
+	C.body = traveller
+	C.handover_ckey = "adafixture"
+	C.handover_owner = owner
+	C.handover_discord_link = agent_player_discord_link(owner)
+	C.managed_worker = "worker"
+	agent_characters[traveller] = C
+	gateway_probe_check("binding_travel/linked_source_can_drive", C.refresh_managed_home() && C.can_drive(agent_control.agents["worker"]))
+	gateway_probe_binding_travel(bridge, C, status)
+	fdel("SQL/approved.txt")
 	text2file("player_binding other earth adafixture 2\n", "config/agent-control.txt")
 	agent_control.reload()
 	gateway_probe_check("binding/conflicting_workers_wait", !agent_control.managed_worker(owner) && agent_control.autospawns["other"])

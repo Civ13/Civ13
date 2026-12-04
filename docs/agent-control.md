@@ -257,6 +257,15 @@ cooldown, combat and crafting rules apply.
   snapshot, or loss of the binding ends control. Continue the correct
   character normally and consent again when eligible.
 
+  Confirmed departure cancels queued work from the departing session. The
+  destination restores the character through the ordinary arrival and claim
+  flow, with no worker grant carried in escrow. `autopilot.py --watch` only
+  discovers grants once the player session is active. Unattended restart or
+  travel requires a signed-in player client that can follow the Gateway,
+  continue the configured slot, and confirm a new handover. The worker does
+  not provide that client. The native launcher's interactive sign-in and Join
+  only open Dream Seeker.
+
   The binding authorizes no setup, empty-slot claim, or respawn. Only the
   configured worker can drive the dedicated handover, and a managed worker
   cannot drive general handovers or spawn synthetic bodies. Research and
