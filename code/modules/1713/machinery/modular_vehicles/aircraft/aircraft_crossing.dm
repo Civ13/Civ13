@@ -90,7 +90,8 @@ var/global/list/air_crossing_planes = list()
 		return "She has too little fuel to reach that land and fly on after arrival."
 	capture = new
 	capture.ignore_ground = TRUE
-	capture.include_wiring = TRUE
+	// A separate destination key store may lack this plane's ignition authority.
+	capture.include_wiring = !airframe.keyed_vehicle_id
 	capture.flight_crew = ready
 	if (!capture.capture(airframe, TRUE, TRUE))
 		return "She cannot make the flight: [capture.last_error || "the aircraft changed"]."

@@ -241,6 +241,7 @@
 			if (S.len != scalars(path).len - (legacy_keys ? 2 : 0)) return !!fail("Missing scalar state on [path]")
 			if (ispath(path, /obj/structure/vehicleparts/axis) && !legacy_keys)
 				if (S["keyed_vehicle_id"])
+					if (wired) return FALSE
 					if (S["keyed_vehicle_id"] != N["id"] || !vehicle_key_binding_valid(S["keyed_vehicle_id"], S["key_generation"])) return FALSE
 				else if (S["key_generation"] != 0) return FALSE
 			for (var/key in S)

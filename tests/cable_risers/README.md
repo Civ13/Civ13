@@ -30,13 +30,15 @@ fuel, then starts the restored engine through the game proc to power its lamp.
 The fresh process hauls it out and starts the engine after checking the
 battery's charge and local lead.
 
-`--aircraft-only` starts two fresh BYOND processes for the fixed-wing crossing.
+`--aircraft-only` starts two fresh BYOND processes for the unkeyed fixed-wing crossing.
 The departure fixture uses the ordinary flight preparation and the arrival
 uses the ordinary payload reader and aircraft builder. The pilot retries
 after an off-aircraft lead is refused. The arriving lamp works after flight
 resumes, with the mounted cables and stored battery energy preserved.
+The departure fixture also refuses a wired aircraft with a valid source key,
+leaving its working controls and circuit in place.
 
-An unplugged shore inlet travels with a fixed-wing aircraft. The fixture checks
+An unplugged shore inlet travels with an unkeyed fixed-wing aircraft. The fixture checks
 the original frame mount, any local lead, and the absence of a live shore
 connection on arrival. The aircraft also carries an installed inlet that has
 yet to be wired. Shore outlets stay at the dock. Road vehicles keep local shore
@@ -47,10 +49,11 @@ power and the existing unwired crossing path.
 | Built surface hull | Hull tiller and built craft, sea-voyage record | `tests/naval_carrier/crossing_probe.dm` checks source refusal, a blocked upper berth, and the restored circuit across two decks. |
 | Built airship | Airship helm, single-deck airship voyage record | `tests/airship_hull/voyage_probe.dm` checks source refusal, a wired arrival, and the legacy unwired record. |
 | Modular wheeled and tracked vehicles | Car axis and frames, ground gate with the existing unwired vehicle record | The mounted circuit stays aboard during local driving. The ground gate refuses fitted wiring before escrow. `tests/ground_crossing/recovery_probe.dm` exercises the existing unwired travel and refusal paths. |
-| Modular fixed-wing aircraft | Aircraft axis and frames, flight gate and shared planar record | The two-process fixture covers the departure and arrival described above. |
+| Modular fixed-wing aircraft | Aircraft axis and frames, flight gate and shared planar record | The two-process fixture covers fitted travel for unkeyed aircraft. Keyed aircraft keep the existing unwired path. |
 | Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular ship covers local motion and a full restart. The submarine keeps its powered lamp through a refused dive, a dive and resurfacing, with a nearby seabed cable kept separate. Boathouse stow and haul-out are separate local storage operations. |
 
 Region fixtures use isolated payloads and simulated responses. Dream Seeker
 use, a live region pair, and dug-cave and building-level maps remain open.
-Fitted road travel remains deferred until an independent destination can
-verify the vehicle's committed ignition-key generation before source release.
+Fitted road travel and fitted travel on keyed aircraft remain deferred until an
+independent destination can verify the committed ignition-key generation
+before source release.

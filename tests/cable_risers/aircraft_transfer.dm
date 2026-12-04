@@ -28,11 +28,12 @@
 			new /turf/sky/building(locate(x, y, 2))
 	if (phase == "depart")
 		riser_aircraft_departure()
+		riser_aircraft_departure(TRUE)
 	else
 		riser_aircraft_arrival()
 
-/proc/riser_aircraft_departure()
-	var/obj/structure/vehicleparts/axis/aircraft/A = build_light_plane(locate(28, 13, 1))
+/proc/riser_aircraft_departure(keyed = FALSE)
+	var/obj/structure/vehicleparts/axis/aircraft/A = build_light_plane(locate(28, keyed ? 5 : 13, 1))
 	var/obj/structure/engine/internal/E = A.engine
 	var/obj/structure/bed/chair/drivers/seat = A.wheel.drivingchair
 	var/mob/living/human/H = new(get_turf(seat))
@@ -72,6 +73,9 @@
 		for (var/obj/item/weapon/wrench/W in T)
 			W.forceMove(tool_drop)
 	riser_check("the wired inlet takes the existing local lead", I.connected() && I.powersource == feed && !I.peer && !spare.powersource, TRUE)
+	if (keyed)
+		var/obj/item/vehicle_key/K = vehicle_key_service.issue_constructed(A, source)
+		riser_check("the source store issues a matching ignition key for the fitted aircraft", K && H.put_in_inactive_hand(K) && A.key_access(H), TRUE)
 	E.fueltank.reagents.add_reagent(E.fuels[1], 150, safety = TRUE)
 	E.turn_on(H)
 	H.forceMove(get_turf(seat))
@@ -88,6 +92,10 @@
 	gate.pilot = H
 	gate.legs = 1
 	var/fuel_before = E.fueltank.reagents.total_volume
+	if (keyed)
+		var/refusal = gate.departure_prepare_party(list(H))
+		riser_check("a keyed fitted aircraft retains its working controls and wiring on refusal", istext(refusal) && findtext(refusal, "Unsupported footprint atom") && !gate.plane_record && A.key_access(H) && H.buckled == seat && E.on && L.draw_cable_power() && E.fueltank.reagents.total_volume == fuel_before, TRUE)
+		return
 	var/obj/structure/cable/outside = new(locate(3, 3, 2))
 	E.connections |= outside
 	var/refusal = gate.departure_prepare_party(list(H))
