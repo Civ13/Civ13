@@ -30,6 +30,7 @@ var/global/list/air_crossing_planes = list()
 	var/tmp/air_crossing_hold = 0
 	// The pilot is choosing where to fly: the edge does not stall her meanwhile.
 	var/tmp/air_crossing_asking = FALSE
+	var/tmp/datum/travel_hold/air_departure_hold
 
 /obj/structure/vehicleparts/axis/aircraft/Destroy()
 	air_crossing_planes -= src
@@ -59,6 +60,9 @@ var/global/list/air_crossing_planes = list()
 /obj/structure/region_gate/air_crossing/departure_fast_escrow()
 	return FALSE
 
+/obj/structure/region_gate/air_crossing/departure_deferred_agent_notice()
+	return TRUE
+
 /obj/structure/region_gate/air_crossing/departure_whole_party()
 	return TRUE
 
@@ -67,6 +71,9 @@ var/global/list/air_crossing_planes = list()
 
 /obj/structure/region_gate/air_crossing/departure_member_near(mob/living/human/H)
 	return !QDELETED(airframe) && !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
+
+/obj/structure/region_gate/air_crossing/departure_refused(mob/living/human/H)
+	return airframe.air_crossing_crew_refusal(H)
 
 /obj/structure/region_gate/air_crossing/departure_leave_behind(mob/living/human/H)
 	if (H == pilot && airframe.wheel?.loc == H)
@@ -78,9 +85,9 @@ var/global/list/air_crossing_planes = list()
 	if (reason)
 		return reason
 	var/need = airframe.air_crossing_fuel_need(legs, pilot)
-	var/fuel = airframe.fuel_holding(need)
+	var/fuel = airframe.air_crossing_fuel(need)
 	if (!fuel)
-		return "She has too little fuel to reach that land."
+		return "She has too little fuel to reach that land and fly on after arrival."
 	capture = new
 	capture.ignore_ground = TRUE
 	capture.flight_crew = ready
@@ -168,14 +175,35 @@ var/global/list/air_crossing_planes = list()
 	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
 
 // The fuel id in her tank that holds amount, or null.
-/// Returns the id of a fuel in the tank with at least amount, or null.
-/obj/structure/vehicleparts/axis/aircraft/proc/fuel_holding(amount)
+/// Finds tank fuel with at least amount, optionally excluding the cruise fuel.
+/obj/structure/vehicleparts/axis/aircraft/proc/fuel_holding(amount, except_fuel = null)
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E) || !E.fueltank || !E.fueltank.reagents)
 		return null
 	for (var/F in E.fuels)
-		if (E.fueltank.reagents.has_reagent(F, amount))
+		if (F != except_fuel && E.fueltank.reagents.has_reagent(F, amount))
 			return F
+	return null
+
+/// Chooses a cruise fuel whose debit leaves enough usable fuel for flight and engine upkeep on arrival.
+/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_fuel(amount)
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E) || !E.fueltank?.reagents)
+		return null
+	var/reserve = max(0.1, flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency))
+	var/fuel = fuel_holding(amount + reserve)
+	if (fuel)
+		return fuel
+	// A separate accepted fuel can provide the reserve without splitting the cruise charge.
+	for (var/F in E.fuels)
+		if (E.fueltank.reagents.has_reagent(F, amount) && fuel_holding(reserve, F))
+			return F
+	return null
+
+/// Returns why H is unfit to fly, both before and after the remote readiness checks.
+/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_crew_refusal(mob/living/human/H)
+	if (H.stat != CONSCIOUS || H.restrained())
+		return "She cannot fly on: [H.real_name] cannot make the flight like this."
 	return null
 
 // Why she cannot fly to another land now, or null.
@@ -216,13 +244,14 @@ var/global/list/air_crossing_planes = list()
 // Flies her to region id, tiles away. Null when she left, else why not. Sleeps.
 /// Flies the aircraft across to the land id over the given tiles. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_cross(id, tiles, mob/living/human/pilot)
+	if (air_departure_hold?.active())
+		return "She is already waiting to cross."
 	var/reason = air_crossing_refusal(pilot)
 	if (reason)
 		return reason
 	var/need = air_crossing_fuel_need(tiles, pilot)
-	var/fuel = fuel_holding(need)
-	if (!fuel)
-		return "She has too little fuel to reach that land: the flight needs about [need] units."
+	if (!air_crossing_fuel(need))
+		return "She has too little fuel to fly on: the crossing needs about [need] units plus enough to keep flying on arrival."
 	var/list/peer = shard_group.peers[id]
 	if (!peer)
 		return "That land is not known here."
@@ -239,12 +268,23 @@ var/global/list/air_crossing_planes = list()
 		if (T && !(T in decks))
 			decks += T
 	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks, preserve_pull = TRUE)
+	air_departure_hold = held
+	var/list/held_engines = wing_engines()
+	if (istype(engine, /obj/structure/engine/internal))
+		held_engines |= engine
+	for (var/obj/structure/engine/internal/E in held_engines)
+		E.air_departure_hold = held
 	try
 		. = air_cross_on(id, tiles, pilot)
 	catch(var/exception/e)
 		log_game("Air crossing: [name]'s flight to [id] stopped: [e.name] ([e.file]:[e.line]).")
 		. = "The flight could not be completed."
 	travel_hold_end(held)
+	for (var/obj/structure/engine/internal/E in held_engines)
+		if (!QDELETED(E) && E.air_departure_hold == held)
+			E.air_departure_hold = null
+	if (!QDELETED(src) && air_departure_hold == held)
+		air_departure_hold = null
 
 // The rest of air_cross(), with everyone aboard held still.
 /// Continues a crossing to the peer land id once fuel and the peer are checked.
@@ -278,8 +318,9 @@ var/global/list/air_crossing_planes = list()
 	for (var/mob/living/human/H in crew)
 		if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H))
 			return "She cannot fly on: only players with a BYOND account can make the flight."
-		if (H.stat != CONSCIOUS || H.restrained())
-			return "She cannot fly on: [H.real_name] cannot make the flight like this."
+		var/refused = air_crossing_crew_refusal(H)
+		if (refused)
+			return refused
 	var/obj/structure/region_gate/air_crossing/gate = new(null)
 	gate.destination = id
 	gate.airframe = src
@@ -303,10 +344,12 @@ var/global/list/air_crossing_planes = list()
 	if (length(party["departed"]) == crew.len)
 		return null
 	var/list/stayed = party["stayed"]
+	var/reason = stayed[pilot]
 	for (var/mob/living/human/H in crew)
 		if (stayed[H])
+			reason = reason || stayed[H]
 			to_chat(H, SPAN_WARNING("You stay aboard: [stayed[H]]"))
-	return stayed[pilot] || "Nobody could make the flight."
+	return reason || "Nobody could make the flight."
 
 // The open-air level planes fly on here: the lowest level of open sky with
 // ground under it, or null.

@@ -22,6 +22,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/ledger_base = null
 	// Effect ids applied in memory since ledger_base was acknowledged.
 	var/list/applied = list()
+	// Volatile notices keyed by the source removal effect, published on save acknowledgement.
+	var/list/deferred_agent_departures
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
 	var/list/loaded_capture = null
@@ -204,6 +206,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // -- save and load hooks ---------------------------------------------------
 
+/datum/transfer_bridge/proc/defer_agent_departure(effect_id, list/row)
+	LAZYINITLIST(deferred_agent_departures)
+	var/list/rows = deferred_agent_departures[effect_id]
+	if(!rows)
+		rows = list()
+		deferred_agent_departures[effect_id] = rows
+	rows += list(row)
+
 /datum/transfer_bridge/proc/capture(generation)
 	// A world booted without its agent (the underground migration, a validator)
 	// applied no effect, so its save repeats the loaded save's transfer state.
@@ -227,8 +237,16 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!islist(result) || !isnum(result["ledger_seq"])) return
 	ledger_base = max(ledger_base, result["ledger_seq"])
 	applied -= capture["effects"]
+	for(var/effect_id in capture["effects"])
+		var/list/rows = deferred_agent_departures?[effect_id]
+		if(!rows)
+			continue
+		deferred_agent_departures -= effect_id
+		for(var/list/row in rows)
+			agent_publish_departure(row)
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
+	deferred_agent_departures = null
 	if(!enabled())
 		var/list/kept = islist(round_state) ? round_state["transfer"] : null
 		carried_capture = valid_transfer_capture(kept) ? kept.Copy() : null

@@ -12,8 +12,9 @@ open-air level, not a fixed z.
 
 The pilot flies her off the edge of the land. She must be in the air, with a frame within 8 tiles
 of the map edge, no tow line, the transfer agent reachable and no save running.
-The flight costs 20 seconds of cruise fuel per leg. With too little fuel,
-the plane stays at the edge and will stall unless the pilot turns back.
+The flight costs 20 seconds of cruise fuel per leg and needs a reserve to
+keep the engine running and fly on after arrival. With too little fuel, the
+plane stays at the edge and will stall unless the pilot turns back.
 
 Everyone aboard must be a player character with a BYOND account, conscious
 and free, carrying only what region travel takes. Agent-owned characters
@@ -23,9 +24,10 @@ is packed with the bounded vehicle codec that hangars use
 (`extraction/vehicle_codec.dm`): engine, tank and fuel, frames, wheels, seats
 and what is stowed in her hold. Escrow carries the whole party together.
 The pilot carries the plane record, which includes the column at its seat
-and the tank after the cruise fuel charge. A refusal leaves the original
-airframe, column, crew and fuel in place. Turn away from the edge to fly
-on or come back for another attempt.
+and the tank after the cruise fuel charge. Engine upkeep and prototype wear
+pause while the crew wait. A refusal leaves the original airframe, column,
+crew and fuel in place. Turn away from the edge to fly on or come back for
+another attempt.
 
 ## Arriving
 

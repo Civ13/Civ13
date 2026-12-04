@@ -72,7 +72,7 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/low_fuel_warned = FALSE
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
@@ -515,8 +515,7 @@ var/global/list/airborne_aircraft = list()
 		return
 	// Packed for a flight to another land, or waiting for her pilot to come
 	// aboard after one (aircraft_crossing.dm): she holds steady.
-	if (air_crossing_hold > world.time || air_crossing_asking)
-		stall_seconds = 0
+	if (air_crossing_hold > world.time || air_crossing_asking || air_departure_hold?.active())
 		addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 		return
 	burn_flight_fuel()
@@ -625,7 +624,7 @@ var/global/list/airborne_aircraft = list()
 			stopmovementloop()
 			return FALSE
 		return ..()
-	if (air_crossing_asking || !check_engine() || currentspeed < stall_gear)
+	if (air_crossing_asking || air_departure_hold?.active() || !check_engine() || currentspeed < stall_gear)
 		return FALSE
 	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	for (var/obj/structure/vehicleparts/frame/F in frames())
