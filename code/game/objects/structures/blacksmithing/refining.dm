@@ -255,6 +255,25 @@
 	desc = "A sandstone kiln, used for metallurgy."
 	icon_state = "sandstone_kiln"
 	base_state = "sandstone_kiln"
+	var/sandstone_build_units
+	var/sandstone_build_type
+
+/obj/structure/furnace/kiln/sandstone/can_dismantle_with_hammer(mob/user)
+	if (not_disassemblable || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+		return FALSE
+	return ..()
+
+/obj/structure/furnace/kiln/sandstone/refund_furnace_dismantle()
+	var/turf/site = get_turf(src)
+	var/path = sandstone_build_type
+	var/units = sandstone_build_units
+	// A map-placed or legacy kiln has no record of what the player paid.
+	if (!site || !isnum(units) || isnan(units) || isinf(units) || units <= 0 || !ispath(path, /obj/item/stack/material/sandstone))
+		return
+	sandstone_build_units = 0
+	// Keep the paid subtype even when the site already has a compatible pile.
+	var/obj/item/stack/material/sandstone/refund = new path(site, units, FALSE)
+	refund.update_icon()
 
 /obj/structure/furnace/kiln/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!I || !I.loc)
