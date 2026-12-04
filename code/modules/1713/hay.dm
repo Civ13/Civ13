@@ -26,6 +26,9 @@
 /obj/item/stack/hay/attack_self(mob/user)
 	if (!hay_worker_valid(user))
 		return
+	if (amount < min(HAY_BALE_SIZE, HAY_THATCH_COST))
+		to_chat(user, SPAN_WARNING("You need [HAY_THATCH_COST] hay for thatch roofing or [HAY_BALE_SIZE] hay for a bale."))
+		return
 	var/bale_choice = "Hay bale"
 	var/thatch_choice = "Thatch roofing"
 	var/choice = pick_option(user, "What do you want to make from the hay?", "Hay", list(
