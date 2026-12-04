@@ -302,11 +302,26 @@ var/aircraft_runtime_error = FALSE
 	A.currentspeed = A.speeds
 	aircraft_check(!A.descend(M) && A.airborne(), "landing too fast is refused")
 	A.currentspeed = A.landing_gear
-	var/list/shadowed = list()
-	for (var/obj/effect/aircraft_shadow/S in A.shadow_turfs)
-		shadowed += A.shadow_turfs[S]
+	// A frame over a cover legitimately casts no shadow. Check the complete
+	// footprint so cleanup also has to remove any stray or untracked shadows.
+	var/list/landing_frames = A.frames()
+	var/list/landing_footprint = list()
+	var/expected_shadows = 0
+	var/shadows_match = landing_frames.len == 12
+	for (var/obj/structure/vehicleparts/frame/F in landing_frames)
+		var/turf/air = get_turf(F)
+		var/turf/ground_turf = locate(F.x, F.y, 1)
+		var/obj/effect/aircraft_shadow/S = A.shadows?[F]
+		landing_footprint |= ground_turf
+		if (istype(air, /turf/sky/building) && !(locate(/obj/covers) in air))
+			expected_shadows++
+			if (!ground_turf || !S || A.shadow_turfs?[S] != ground_turf || !(S in ground_turf.vis_contents))
+				shadows_match = FALSE
+		else if (S)
+			shadows_match = FALSE
+	aircraft_check(shadows_match && length(A.shadows) == expected_shadows && length(A.shadow_turfs) == expected_shadows, "the twelve frames cast exactly the shadows allowed by the landing footprint ([length(A.shadow_turfs)] of [expected_shadows])")
 	aircraft_check(A.descend(M) && !A.airborne() && aircraft_frames_z(A, 1) && M.z == 1, "a slow descent over the runway lands with the passenger")
-	aircraft_check(shadowed.len == 12 && aircraft_visuals_gone(A, shadowed), "a landed aircraft leaves no shadow behind ([shadowed.len] [aircraft_visuals_gone(A, shadowed)])")
+	aircraft_check(aircraft_visuals_gone(A, landing_footprint), "a landed aircraft leaves no shadow behind")
 	aircraft_check(!(A in airborne_aircraft) && A.currentspeed == 1 && A.vehicle_m_delay == A.speedlist[1], "a landed aircraft leaves the airborne list and slows to first gear's taxi pace")
 	aircraft_check(!A.descend(M), "descending on the ground is refused")
 
