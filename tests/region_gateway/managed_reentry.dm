@@ -120,6 +120,7 @@
 		shard_group.configure(gateway_probe_group("northamerica"))
 	bridge.next_answer = gateway_probe_answer("PENDING", "northamerica")
 	bridge.custody_answer = list("ok" = TRUE, "result" = list("group" = "earth", "region" = "northamerica", "epoch" = "fixture-death-homes", "rev" = 4, "home" = "gaia", "state" = "CLEAR", "home_ttl" = 200))
+	bridge.revive_source_on_lookup = mode == "source-revived-during-lookup"
 	var/owner = owner_key_for("managed@firstada", 2)
 	var/restored = gateway_probe_first_join_reload(bridge)
 	var/list/request
@@ -131,6 +132,12 @@
 	var/mob/living/human/H = bodies?.len == 1 ? bodies[1] : null
 	var/life = agent_memory_incarnation_valid(H?.agent_memory_incarnation) ? H.agent_memory_incarnation : null
 	var/wanted_life = mode == "source-unsaved" ? life : json_decode(file2text("source-life.json"))
+	if (mode == "source-revived-during-lookup")
+		var/passed = life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && request && !snapshot && !bridge.revive_source_on_lookup
+		if (!passed)
+			world.log << "Source lookup revival: restored=[restored] bodies=[bodies?.len] same_life=[life == wanted_life] stat=[H?.stat] has_record=[!!H?.managed_source_death] loaded=[!!request] sent_record=[!!snapshot] lookup_pending=[bridge.revive_source_on_lookup]"
+		gateway_probe_check("source_death/live_revival_during_lookup_keeps_life_and_withholds_record", passed)
+		return
 	if (mode == "source-other-land")
 		gateway_probe_check("source_death/other_land_cannot_keep_source_record", life && life == wanted_life && H.stat == DEAD && !H.managed_source_death && request && !snapshot)
 		return

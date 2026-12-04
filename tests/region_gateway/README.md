@@ -67,6 +67,8 @@ save and after ordinary resuscitation, using the fixture's completed
 generations. The source-region identity is fixture input for those save tests.
 The runner submits the exact native cold-load request to a real loopback
 Transfer Storage agent and checks the passive record on `/accounts`.
+It also revives the restored source body during the directory lookup and
+verifies that this load carries no death observation for the revived life.
 Actual regional arrival and bedless home release run in the travel fixture.
 
 Pass `--managed-travel` with a fresh evidence directory for a native round
@@ -94,6 +96,9 @@ checks refusal after the source remains are removed. The bedless death is
 the fixture's only release of home custody. Its death record stays on the
 source corpse and the release payload is unchanged. Old grants cannot act or
 observe, and the bed re-entry control starts the new life with fresh memory.
+The empty start land saves and starts a new DreamDaemon against the same
+authoritative Transfer Storage. Both the old receipt and plain Join still
+refuse to create a replacement after that restart.
 
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two

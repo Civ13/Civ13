@@ -110,7 +110,8 @@ def run_source_death(daemon, evidence, flags, head):
     shutil.copy2(unsaved / 'source-life.json', committed / 'source-life.json')
     run_fixture(daemon, committed, flags, head, 'source-commit', 5)
 
-    for mode, save in (('source-dead', 'map_backups'), ('source-revived', 'map_saves'), ('source-other-land', 'map_backups')):
+    for mode, save in (('source-dead', 'map_backups'), ('source-revived', 'map_saves'),
+                       ('source-other-land', 'map_backups'), ('source-revived-during-lookup', 'map_backups')):
         cold = evidence / mode
         prepare_fixture_copy(evidence, cold)
         shutil.copytree(committed / save, cold / 'map_saves')
@@ -125,7 +126,7 @@ def run_away_reentry(daemon, evidence, flags, head):
     from travel_fixture import run_managed_travel
 
     children = run_managed_travel(daemon, evidence, PREFIX, flags, head, away_reentry=True)
-    for region, count in (('northamerica', 12), ('southamerica', 16)):
+    for region, count in (('northamerica', 13), ('southamerica', 16), ('northamerica-cold', 2)):
         check_native(evidence / region, children[region].returncode, head, count)
     check_disk_memory(evidence / 'southamerica', 'away-first-observation.json', 'away-new-observation.json',
                       same_life=False, port=1745)

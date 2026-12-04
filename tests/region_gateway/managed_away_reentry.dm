@@ -55,6 +55,29 @@
 	setup["reenter"] = spent_receipt
 	r = gateway_managed_fixture_call("character_join", setup)
 	gateway_probe_check("managed_away/loss_of_away_remains_still_refuses_join", missing && r?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+	var/saved = map_storage.Save_World()
+	gateway_probe_check("managed_away/return_home_saves_without_a_replacement", saved && !length(map_storage.local_character_bodies(owner)) && fexists("map_saves/save_complete.txt"))
+	text2file(json_encode(list("owner" = owner, "join" = setup)), "bedless-restart.json")
+
+/proc/gateway_probe_away_cold()
+	gateway_probe_first_join_engine()
+	movementMachine = new
+	var/datum/transfer_bridge/gateway_probe/managed_travel/bridge = new
+	transfer_bridge = bridge
+	var/datum/shard_group/gateway_managed_travel/directory = new
+	shard_group = directory
+	gateway_probe_first_join_land(bridge)
+	shard_group.configure(directory.fixture_group("northamerica"))
+	var/list/before = json_decode(file2text("bedless-restart.json"))
+	var/owner = before["owner"]
+	var/restored = gateway_probe_first_join_reload(bridge)
+	var/list/status = gateway_managed_fixture_call("character_session", list("resume" = TRUE))
+	gateway_probe_check("managed_away/cold_home_retains_custody_with_no_body_or_grant", restored && status?["reason"] == "ordinary_creation_required" && !length(map_storage.local_character_bodies(owner)) && !agent_characters.len)
+	var/list/setup = before["join"]
+	var/list/replayed = gateway_managed_fixture_call("character_join", setup)
+	setup.Remove("reenter")
+	var/list/first = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("managed_away/cold_replay_and_fresh_join_cannot_replace_missing_life", replayed?["reason"] == "ordinary_reentry_unavailable" && first?["reason"] == "existing_slot_requires_continue" && !length(map_storage.local_character_bodies(owner)))
 
 /proc/gateway_probe_away_death(datum/transfer_bridge/gateway_probe/managed_travel/bridge, owner)
 	var/mob/living/human/H = gateway_managed_fixture_pending(bridge, owner)

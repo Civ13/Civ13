@@ -242,7 +242,7 @@ var/global/list/agent_departures = list()
 
 // Called only after a completed source generation has restored its bodies.
 // Leave other travel modes and a save with duplicate bodies out of the report.
-/proc/managed_source_deaths_for_load()
+/proc/managed_source_death_candidates()
 	if (!region_home_enabled() || shard_group.kind != "SURFACE" || shard_group.region == shard_group.start_region)
 		return null
 	var/list/records = list()
@@ -254,7 +254,22 @@ var/global/list/agent_departures = list()
 			continue
 		if (records.len >= 64)
 			return null
-		records += list(H.managed_source_death.Copy())
+		records += list(list("body" = H, "record" = H.managed_source_death))
+	return records
+
+// The directory lookup and reconciliation retries can yield long enough for
+// the source body to revive or disappear. Only the loaded, unchanged corpse
+// may contribute a record, and the game never sends its in-memory reference.
+/proc/current_managed_source_deaths(list/candidates)
+	var/list/records = list()
+	for (var/list/candidate in candidates)
+		var/mob/living/human/H = candidate["body"]
+		var/list/record = candidate["record"]
+		if (QDELETED(H) || H.stat != DEAD || H.managed_source_death != record || H.persistence_owner_ckey != record["owner"] || H.agent_memory_incarnation != record["life"] || shard_group.group != record["group"] || shard_group.region != record["region"])
+			continue
+		var/list/bodies = map_storage.local_character_bodies(H.persistence_owner_ckey)
+		if (bodies.len == 1 && bodies[1] == H)
+			records += list(record)
 	return records
 
 // The bounded away-land path is the ordinary start at a local assigned bed.

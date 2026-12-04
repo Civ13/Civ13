@@ -143,8 +143,14 @@ var/global/datum/shard_group/shard_group = new
 /proc/region_raid_resets()
 	return FALSE
 
-/proc/managed_source_deaths_for_load()
+/proc/managed_source_death_candidates()
 	return null // the goods-only pilot has no managed characters
+
+/proc/current_managed_source_deaths(list/candidates)
+	return list()
+
+/datum/transfer_bridge/proc/poll_inactive_dispatch()
+	return // the goods pilot has no character jobs to dispatch
 
 // Goods in the pilot have no character crossing authority or departure notice.
 /datum/callback/proc/Invoke()

@@ -53,10 +53,19 @@ var/global/gateway_probe_runtime_error = FALSE
 	return next_answer
 
 /datum/transfer_bridge/gateway_probe/first_join/request(path, list/body)
+	if (path == "/lobby/account-status" && revive_source_on_lookup)
+		var/list/bodies = map_storage.local_character_bodies(body["ckey"])
+		var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
+		if (H?.stat == DEAD && H.managed_source_death)
+			// Use the same ordinary revival proc as an in-game revival kit.
+			H.revive()
+			revive_source_on_lookup = FALSE
 	if (path == "/save" || path == "/load")
 		asked += list(list("path" = path, "body" = body))
 		return list("ok" = TRUE, "result" = list("ledger_seq" = 0, "replay" = list()))
 	return ..()
+
+/datum/transfer_bridge/gateway_probe/first_join/var/revive_source_on_lookup = FALSE
 
 /proc/gateway_probe_group(region)
 	return json_encode(list("group" = "earth", "region" = region, "mainland" = "gaia", "start_region" = "gaia",
@@ -800,13 +809,15 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/route_region = world.params["managed_travel"]
 	var/sea_region = world.params["managed_sea"]
 	var/away_region = world.params["managed_away_reentry"]
-	if (sea_region)
+	if (world.params["managed_away_cold"])
+		gateway_probe_away_cold()
+	else if (sea_region)
 		gateway_probe_managed_sea(sea_region)
 	else if (away_region)
 		gateway_probe_managed_travel(away_region, TRUE)
 	else if (route_region)
 		gateway_probe_managed_travel(route_region)
-	else if (mode in list("1", "cold", "death", "reentry", "source-unsaved", "source-commit", "source-dead", "source-revived", "source-other-land"))
+	else if (mode in list("1", "cold", "death", "reentry", "source-unsaved", "source-commit", "source-dead", "source-revived", "source-other-land", "source-revived-during-lookup"))
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
 		transfer_bridge = bridge
 		if (mode == "cold")

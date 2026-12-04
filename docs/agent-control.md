@@ -354,7 +354,9 @@ source agent reports it on its host-only `/accounts` feed while that exact
 generation and directory view remain current, and the slot has clear custody
 in the start land. A source `arrive` notification from ordinary resuscitation
 removes the observation. A later save or changed directory revision supersedes
-it. A regular `/save` does not publish death evidence. Ordinary untyped
+it. Before sending or retrying `/load`, the game also rechecks that the same
+saved corpse still owns that slot and life after the directory lookup. A regular
+`/save` does not publish death evidence. Ordinary untyped
 `release` still only routes home, including human stranded-save recovery.
 Older peers can ignore the optional field. The coordinator, worker and
 Gateway do not use the observation for Join.

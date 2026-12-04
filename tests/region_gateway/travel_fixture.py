@@ -62,6 +62,35 @@ def service_requests(directory, url, token, serviced):
         serviced.add(request.name)
 
 
+def run_cold_away_return(daemon, prefix, flags, head, source, url, token):
+    directory = source.with_name(source.name + '-cold')
+    directory.mkdir()
+    for folder in ('rpc', 'data', 'SQL'):
+        (directory / folder).mkdir()
+    for folder in ('config', 'map_saves'):
+        shutil.copytree(source / folder, directory / folder)
+    for name in (prefix + '.dmb', prefix + '.rsc', 'bedless-restart.json'):
+        shutil.copy2(source / name, directory / name)
+    with (directory / 'daemon.log').open('wb') as log:
+        process = subprocess.Popen(
+            [str(daemon), prefix + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible', '-close', '-trusted',
+             '-params', f'tested_commit={head}&managed_away_cold=1', '-log', 'runtime.log'],
+            cwd=directory, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+        serviced = set()
+        deadline = time.monotonic() + 120
+        try:
+            while process.poll() is None:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError('Bedless cold-home fixture did not finish')
+                service_requests(directory, url, token, serviced)
+                time.sleep(0.04)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+    return process
+
+
 def ready_for_home_snapshot(worlds, away_reentry=False):
     source, destination = (world[0] for world in worlds.values())
     if not (source / 'outbound').exists():
@@ -331,11 +360,15 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
                         releases.append((region, request['body']))
             if releases != [(destination, {'ckey': owner, 'op': 'release'})]:
                 raise ValueError(f'Only the real no-bed death may release custody: {releases}')
-            _, url, token, _ = worlds[source]
+            source_directory, url, token, _ = worlds[source]
             custody = call(url, token, '/lobby/account-status', {'ckey': owner})['result']
             if custody['state'] != 'CLEAR' or custody['home'] != source:
                 raise ValueError(f'Join controls changed the returned slot’s custody: {custody}')
             (evidence / 'return-custody.json').write_text(json.dumps(custody), encoding='utf-8')
+            children[source + '-cold'] = run_cold_away_return(daemon, prefix, flags, head, source_directory, url, token)
+            custody_after = call(url, token, '/lobby/account-status', {'ckey': owner})['result']
+            if custody_after['state'] != 'CLEAR' or custody_after['home'] != source or custody_after['rev'] != custody['rev']:
+                raise ValueError(f'Cold Join controls changed the returned slot’s custody: {custody_after}')
         if watcher:
             watcher.result()
         return children
