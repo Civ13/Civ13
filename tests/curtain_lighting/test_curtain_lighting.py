@@ -35,8 +35,42 @@ class Turf:
     def recalc_atom_opacity(self):
         self.cached_opacity = self.curtain.opacity
 
+    @property
+    def has_opaque_atom(self):
+        return self.cached_opacity
+
     def reconsider_lights(self):
         self.visibility_updates.append(self.cached_opacity)
+
+
+def projected_roof(openings, callbacks):
+    source = (ROOT / 'code/game/objects/roof_stuff.dm').read_text()
+    source = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
+    source = re.sub(r', (/obj/structure/[\w/]+)', r', "\1"', source)
+    env = {
+        'range': lambda distance, center: openings if distance == 1 and center.loc else [],
+        'typed_iter': lambda items, kind: items,
+        'get_turf': lambda atom: atom.loc,
+        'istype': lambda atom, kind: atom.kind == kind or atom.kind.startswith(kind + '/'),
+        'deferred': lambda delay: callbacks.append((delay, roof.roof_overlay.alpha)) or True,
+    }
+    previous = source_adapter.FIELDS
+    try:
+        source_adapter.FIELDS += ('is_window_opening', 'has_visible_opening', 'roof_overlay')
+        roof = SimpleNamespace(roof_overlay=SimpleNamespace(alpha=127))
+        for name, args in (
+            ('is_window_opening', 'S'),
+            ('has_visible_opening', ''),
+            ('update_transparency', 'on=True, recheck_openings=False'),
+        ):
+            signature = 'src, ' + args if args else 'src'
+            proc = source_adapter.project(source, '/obj/roof/proc/' + name, signature,
+                                          env.copy(), method=True)
+            setattr(roof, name, proc.__get__(roof))
+    finally:
+        source_adapter.FIELDS = previous
+
+    return roof
 
 
 class CurtainLightingTests(unittest.TestCase):
@@ -105,7 +139,7 @@ class CurtainLightingTests(unittest.TestCase):
         try:
             source_adapter.FIELDS += ('opacity', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
             refresh_roofs = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
-                                                   'src, transparent', env.copy(), method=True)
+                                                   'src, transparent, recheck_openings=False', env.copy(), method=True)
             refresh_overlays = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_lighting_overlays',
                                                       'src', env.copy(), method=True)
             toggle = source_adapter.project(source, '/obj/structure/curtain/proc/toggle',
@@ -134,11 +168,11 @@ class CurtainLightingTests(unittest.TestCase):
         curtain.opacity = True
         toggle(curtain)
         self.assertEqual(curtain.icon_state, 'open')
-        self.assertEqual(events, [('invalidate',), ('roof', True, False), ('roof', True, False)] + overlay_updates)
+        self.assertEqual(events, [('invalidate',), ('roof', True, True), ('roof', True, True)] + overlay_updates)
         events.clear()
         toggle(curtain)
         self.assertEqual(curtain.icon_state, 'closed')
-        self.assertEqual(events, [('invalidate',), ('roof', False, False), ('roof', False, False)] + overlay_updates)
+        self.assertEqual(events, [('invalidate',), ('roof', True, True), ('roof', True, True)] + overlay_updates)
         events.clear()
         curtain.opacity = False
         destroy(curtain)
@@ -146,33 +180,9 @@ class CurtainLightingTests(unittest.TestCase):
         self.assertEqual(events, overlay_updates + [('parent',), ('roof', True, True), ('roof', True, True)])
 
     def test_roof_recheck_uses_surviving_visible_openings(self):
-        source = (ROOT / 'code/game/objects/roof_stuff.dm').read_text()
-        source = re.sub(r'/\*.*?\*/', '', source, flags=re.S)
-        source = re.sub(r', (/obj/structure/[\w/]+)', r', "\1"', source)
         openings = []
         callbacks = []
-        env = {
-            'range': lambda distance, center: openings if distance == 1 and center.loc else [],
-            'typed_iter': lambda items, kind: items,
-            'get_turf': lambda atom: atom.loc,
-            'istype': lambda atom, kind: atom.kind == kind or atom.kind.startswith(kind + '/'),
-            'deferred': lambda delay: callbacks.append((delay, roof.roof_overlay.alpha)) or True,
-        }
-        previous = source_adapter.FIELDS
-        try:
-            source_adapter.FIELDS += ('is_window_opening', 'has_visible_opening', 'roof_overlay')
-            roof = SimpleNamespace(roof_overlay=SimpleNamespace(alpha=127))
-            for name, args in (
-                ('is_window_opening', 'S'),
-                ('has_visible_opening', ''),
-                ('update_transparency', 'on=True, recheck_openings=False'),
-            ):
-                signature = 'src, ' + args if args else 'src'
-                proc = source_adapter.project(source, '/obj/roof/proc/' + name, signature,
-                                              env.copy(), method=True)
-                setattr(roof, name, proc.__get__(roof))
-        finally:
-            source_adapter.FIELDS = previous
+        roof = projected_roof(openings, callbacks)
 
         clear = SimpleNamespace(has_opaque_atom=False, recalc_atom_opacity=lambda: None)
         opaque = SimpleNamespace(has_opaque_atom=True, recalc_atom_opacity=lambda: None)
@@ -196,6 +206,56 @@ class CurtainLightingTests(unittest.TestCase):
                 roof.update_transparency(recheck_openings=True)
                 self.assertEqual(callbacks, [(1, initial)])
                 self.assertEqual(roof.roof_overlay.alpha, expected)
+
+
+    def test_hand_toggle_rechecks_each_opening_before_changing_roof_alpha(self):
+        source = (ROOT / 'code/game/objects/structures/curtains.dm').read_text()
+        curtain = SimpleNamespace(opacity=False, icon_state='open', kind='/obj/structure/curtain')
+        curtain.loc = Turf(curtain)
+        window_turf = SimpleNamespace(has_opaque_atom=False, recalc_atom_opacity=lambda: None)
+        window = SimpleNamespace(kind='/obj/structure/window/classic', loc=window_turf)
+        callbacks = []
+        roof = projected_roof([curtain, window], callbacks)
+        roof.loc = SimpleNamespace(has_opaque_atom=False, recalc_atom_opacity=lambda: None)
+
+        env = {
+            'range': lambda distance, center: [roof] if distance == 1 and center is curtain else [],
+            'get_turf': lambda turf: turf,
+            'typed_iter': lambda items, kind: items,
+            'los_invalidate': lambda *args: None,
+            'isturf': lambda value: isinstance(value, Turf),
+            'playsound': lambda *args: None,
+            'parent': lambda: None,
+        }
+        previous = source_adapter.FIELDS
+        try:
+            source_adapter.FIELDS += ('opacity', 'toggle', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
+            curtain.refresh_nearby_lighting_overlays = lambda: None
+            curtain.refresh_nearby_roofs = source_adapter.project(
+                source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
+                'src, transparent, recheck_openings=False', env.copy(), method=True,
+            ).__get__(curtain)
+            curtain.toggle = source_adapter.project(
+                source, '/obj/structure/curtain/proc/toggle', 'src', env.copy(), method=True,
+            ).__get__(curtain)
+            hand_body = source_adapter.extract(source, '/obj/structure/curtain/attack_hand').replace('..()', 'parent()')
+            click_curtain = source_adapter.project('/curtain/attack_hand()\n' + hand_body + '\n',
+                                                   '/curtain/attack_hand', 'src, user', env.copy(), method=True)
+        finally:
+            source_adapter.FIELDS = previous
+
+        click_curtain(curtain, object())
+        self.assertTrue(curtain.opacity)
+        self.assertEqual(roof.roof_overlay.alpha, 127, 'Closing one curtain must preserve the view through the window')
+        self.assertEqual(callbacks, [(1, 127)])
+
+        window_turf.has_opaque_atom = True
+        click_curtain(curtain, object())
+        self.assertFalse(curtain.opacity)
+        self.assertEqual(roof.roof_overlay.alpha, 127, 'The reopened curtain still provides a view')
+        click_curtain(curtain, object())
+        self.assertTrue(curtain.opacity)
+        self.assertEqual(roof.roof_overlay.alpha, 255, 'Closing the last visible opening must hide the interior')
 
 
 if __name__ == '__main__':
