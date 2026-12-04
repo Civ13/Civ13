@@ -77,9 +77,7 @@ var/global/los_eye_offsets_paused = FALSE
 // eye. The CPU share swings across the pause thresholds many times a second; reading it on every refresh moved a still viewer's eye between the
 // tile centre and its offset, redrawing hills and walls at random.
 /proc/los_eye_context(mob/M)
-	if (!M || !M.client)
-		return null
-	var/datum/los_context/V = M.client.los_context
+	var/datum/los_context/V = M?.client?.los_context
 	if (!V || V.retired || V.body != M)
 		return null
 	return V
