@@ -73,6 +73,20 @@ class SignIcons(unittest.TestCase):
                 )
                 self.assertIn(board, available)
 
+    def test_refastening_a_four_way_signpost_preserves_its_board_style(self):
+        removal = proc('/obj/structure/sign/attackby(')
+        replacement = proc('/obj/item/sign/attackby(')
+        renderer = proc('/obj/structure/sign/signpost/everywhere/update_icon()')
+        self.assertIn('S.signpost_all_directions = istype(src, /obj/structure/sign/signpost/everywhere)', removal)
+        self.assertRegex(
+            replacement,
+            r'if \(sign_state == "signpost_pole" && signpost_all_directions\)\s+'
+            r'S = new /obj/structure/sign/signpost/everywhere\(user.loc\)',
+        )
+        self.assertLess(renderer.index('overlays.Cut()'), renderer.index('overlays += icon('))
+        self.assertCountEqual(re.findall(r'overlays \+= icon\(icon, "signpost_(\w+)"\)', renderer),
+                              ('north', 'east', 'south', 'west'))
+
 
 class FlagMakerSteps(unittest.TestCase):
     """The flag maker is a table of steps (choice -> decals.dmi state) shared by
