@@ -535,7 +535,9 @@ class SecurityContractTests(unittest.TestCase):
     def test_handover_requires_player_consent(self):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/toggle_agent_control\(\).*?(?=\n/)", source, re.S).group(0)
-        self.assertIn('alert(src, "Let a server AI agent control', verb)
+        self.assertIn('alert(src, "Let [driver] control', verb)
+        self.assertLess(verb.index('!= "Hand over"'), verb.index("agent_characters[M] = C"))
+        self.assertIn('var/driver = worker || "a server AI agent"', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
         self.assertLess(verb.index("C.end_handover"), verb.index("agent_player_link_refusal"))
@@ -1348,6 +1350,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(command[3:7], ["--character", "[0x1]", "--goal", "Fish"])
         self.assertIn("--model", command)
         self.assertEqual(command[command.index("--steps") + 1], str(autopilot.WATCH_STEPS))
+
         self.assertNotIn("--memory", command)  # empty flags keep the child's defaults
         self.assertNotIn("--player-help-config", command)
         self.assertNotIn("--release", command)
@@ -1389,6 +1392,13 @@ class AutopilotTests(unittest.TestCase):
             self.assertTrue((Path(folder) / "Ada-0x1.log").exists())
         self.assertEqual(len(launched), 2)  # started once, then again after the failure with the same goal
         self.assertEqual(launched[1][6], "Fish")
+
+    def test_watch_plays_a_dedicated_player_only_while_listed(self):
+        bound = {"ref": "[0x1]", "kind": "managed", "stat": 0, "waiting": True}
+        ordinary = {"ref": "[0x2]", "kind": "handover", "stat": 0, "waiting": True}
+        dead = {"ref": "[0x3]", "kind": "managed", "stat": 2, "waiting": True}
+        self.assertEqual([bound], autopilot.watch_targets([bound, ordinary, dead], {}, 1000.0))
+        self.assertEqual([], autopilot.watch_targets([ordinary, dead], {}, 1000.0))
 
     def test_player_help_config_is_optional(self):
         self.assertEqual(autopilot.load_player_help_config(str(ROOT / "does-not-exist.json")), {})

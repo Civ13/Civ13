@@ -8,6 +8,7 @@
 // (and any body of that account found after a reload).
 
 #define AGENT_DEPARTURES_MAX 20
+#define AGENT_MANAGED_HOME_TTL (10 SECONDS)
 
 var/global/list/agent_departures = list()
 
@@ -26,6 +27,46 @@ var/global/list/agent_departures = list()
 /proc/agent_account_for(agent_name)
 	var/name = copytext(ckey("[agent_name]"), 1, 27)
 	return length(name) ? "agent@[name]" : null
+
+/proc/agent_managed_body_local(mob/living/human/H, owner)
+	if (!istype(H) || QDELETED(H) || H.stat == DEAD || H.persistence_owner_ckey != owner || !isturf(H.loc))
+		return FALSE
+	if (H.region_arrival_pending || H.event_return_spot_pending || H.travel_held() || train_escrow_account_held(owner))
+		return FALSE
+	if (persistence_join_held() || persistence_load_recovery_required || (persistence_active_operation && !persistence_save_active()))
+		return FALSE
+	return map?.persistence && region_home_enabled() && !region_gateway_here() && transfer_bridge.ready()
+
+// A fresh read of the regular regional custody snapshot. This cannot claim a
+// missing home or prepare a trip. The client must already have joined normally.
+/datum/agent_character/proc/refresh_managed_home()
+	var/mob/living/human/H = body
+	var/owner = handover_owner
+	if (!managed_worker || agent_control.managed_worker(owner) != managed_worker || !agent_managed_body_local(H, owner))
+		return FALSE
+	var/datum/transfer_bridge/bridge = transfer_bridge
+	var/region = shard_group.region
+	var/group = shard_group.group
+	var/start = world.timeofday
+	var/list/reply = bridge.request("/lobby/account-status", list("ckey" = owner))
+	var/list/status = reply?["result"]
+	var/elapsed = world.timeofday - start
+	if (bridge != transfer_bridge || region != shard_group.region || group != shard_group.group || elapsed < 0 || elapsed >= AGENT_MANAGED_HOME_TTL)
+		return FALSE
+	if (!reply?["ok"] || !islist(status) || status["state"] != "CLEAR" || status["region"] != region || status["home"] != region || status["group"] != group)
+		return FALSE
+	if (!istext(status["epoch"]) || !length(status["epoch"]) || !isnum(status["rev"]) || status["rev"] < 0)
+		return FALSE
+	var/ttl = status["home_ttl"]
+	if (!isnum(ttl) || ttl <= elapsed)
+		return FALSE
+	if (agent_control.managed_worker(owner) != managed_worker || !agent_managed_body_local(H, owner))
+		return FALSE
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	if (bodies.len != 1 || bodies[1] != H)
+		return FALSE
+	managed_home_until = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed
+	return TRUE
 
 // The opaque, non-secret incarnation persists with the body. A replacement
 // in the same owner slot starts with a fresh value.
@@ -122,3 +163,4 @@ var/global/list/agent_departures = list()
 		audit(A, "character_arrived", "[H] ([agent_ref(H)]) at [T ? "[T.x],[T.y],[T.z]" : "nowhere"]")
 
 #undef AGENT_DEPARTURES_MAX
+#undef AGENT_MANAGED_HOME_TTL

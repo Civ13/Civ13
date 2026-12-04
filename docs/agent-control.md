@@ -242,6 +242,26 @@ cooldown, combat and crafting rules apply.
   with the `characters` scope can then drive it. AI control stops when the
   link changes or verification becomes unavailable. The player can take back
   control with the same verb at any time, including during a verifier outage.
+- **Dedicated player worker.** In a grouped Persistence world, a host can
+  designate a worker for a single ordinary character slot with
+  `player_binding <worker> <world-group> <BYOND ckey> <slot>`. The ckey is
+  the durable linked BYOND account and the slot is 1–4. For example,
+  `player_binding guideworker examplegroup exampleguide 2` is a sample
+  binding. Configure the same binding on the group's playable regions. Use
+  the usual Gateway and Join to create or continue that character, then use
+  **Toggle AI Control** to consent to the named worker. The character must be
+  alive, connected, the sole saved body for that slot on this land, and at
+  its current directory home with clear custody. The worker can use
+  `autopilot.py --watch` to pick up the consent. Take back control with the
+  same verb. A disconnect, transfer, death, conflict, expired directory
+  snapshot, or loss of the binding ends control. Continue the correct
+  character normally and consent again when eligible.
+
+  The binding authorizes no setup, empty-slot claim, or respawn. Only the
+  configured worker can drive the dedicated handover, and a managed worker
+  cannot drive general handovers or spawn synthetic bodies. Research and
+  crafting use ordinary player prerequisites and costs on every player
+  handover.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
@@ -1110,19 +1130,18 @@ fresh-process player reconnect still require a signed-in eligible client.
 
 #### Ordinary-player parity checks
 
-- Lifecycle. Startup waits for a managed slot. A signed-in Gateway-to-Join
-  setup, dedicated binding of that exact player slot to Ada's worker, and
-  subsequent authenticated reconnect still need verification.
-- Research. The current agent controller grants an exemption from personal
-  recipe chapters. The Basic Toolmaking fixture proves ordinary study can
-  award knowledge. The parity follow-up should require that same knowledge
-  for crafting by an LLM-controlled player.
+- Lifecycle. Startup waits for a managed slot. The Gateway fixture exercises
+  the exact-worker and slot configuration, a staged restored body, stale
+  directory or transfer refusal, duplicates and death. Authenticated
+  Gateway-to-Join setup, reattachment after a real save load, and live
+  regional transfer and respawn still need Dream Seeker acceptance.
+- Research. Player handovers use ordinary personal recipe chapters. The
+  recipe fixture exercises study prerequisites, tool and material costs,
+  and a stale craft attempt with a managed handover record in place.
   [Character knowledge](../code/modules/research_tree/character_knowledge.dm).
-- Travel and survival. The legacy clientless agent travel identity and
-  pre-adoption disconnect handling are special paths. Verify ordinary
-  transport, reconnect, death, bed and survival behavior on an eligible
-  managed player slot. Keep existing input adapters and observation plumbing
-  where they change how decisions are delivered.
+- Travel and survival. The legacy clientless agent travel identity remains
+  available to synthetic agents. Verify ordinary transport, reconnect,
+  death, bed and survival behavior on an eligible managed player slot.
   [Travel adoption](../code/modules/agent_control/agent_travel.dm).
 
 #### Hosted Civ13 and player-authorized control

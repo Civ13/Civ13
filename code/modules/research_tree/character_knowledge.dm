@@ -24,11 +24,12 @@
 				result |= node_id
 	return result
 
-/// Returns TRUE when this mob is agent-controlled and so needs no personal recipe books.
+/// Returns TRUE when this synthetic agent-owned mob needs no personal recipe books.
 /mob/living/human/proc/recipe_knowledge_exempt()
 	// Agent-controlled Nomads remain subject to faction/era research, but do
 	// not need a player's personal book collection. NPC traders are structures.
-	return !!agent_character_for(src)
+	var/datum/agent_character/C = agent_character_for(src)
+	return !!C?.owner_agent && !C.handover_ckey
 
 /// Returns TRUE when this living mob knows the recipe node node_id.
 /mob/living/human/proc/knows_recipe_node(node_id)

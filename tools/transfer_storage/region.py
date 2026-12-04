@@ -44,6 +44,7 @@ TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
+HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
 
 # A land's settlement stage (docs/land-stages.md). The mainland is always
 # MAINLAND; the coordinator keeps every other land's stage.
@@ -285,6 +286,7 @@ class RegionStore(TrainLeaseQueue):
     def __init__(self, path, region_id, group_id):
         self.region = region_id
         self.group = group_id
+        self._homes_received_at = None
         # One agent thread owns the store; the HTTP agent serves requests one
         # at a time, so the connection is never used concurrently.
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
@@ -1086,8 +1088,10 @@ class RegionStore(TrainLeaseQueue):
             state = 'PENDING'
         else:
             state = 'CLEAR'
+        age = None if self._homes_received_at is None else time.monotonic() - self._homes_received_at
+        ttl = int((HOME_STATUS_MAX_AGE - age) * 10) if age is not None and 0 <= age < HOME_STATUS_MAX_AGE else 0
         return {'group': self.group, 'region': self.region, 'epoch': self._meta('homes_epoch'),
-                'rev': int(self._meta('homes_rev')), 'state': state}
+                'rev': int(self._meta('homes_rev')), 'state': state, 'home': self.home_of(ckey), 'home_ttl': ttl}
 
     def travelling_here(self, ckey):
         """The land a character of ckey is travelling here from, or None. Known
@@ -1274,6 +1278,7 @@ class RegionStore(TrainLeaseQueue):
                 for (mine,) in self.db.execute('SELECT DISTINCT mine FROM mine_store').fetchall():
                     if mine not in mine_stores_keep:
                         self.db.execute('DELETE FROM mine_store WHERE mine = ?', (mine,))
+        self._homes_received_at = time.monotonic()
         return {'rev': rev}
 
     # -- land stages ---------------------------------------------------------

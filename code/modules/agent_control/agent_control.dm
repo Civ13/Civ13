@@ -48,6 +48,8 @@ var/global/list/agent_characters = list()
 	var/allow_handover = FALSE
 	var/max_characters = 4
 	var/list/autospawns = list() // managed agent names from the legacy setting
+	var/list/player_binding_owners = list() // worker -> exact slot owner, or FALSE for invalid/conflicted configuration
+	var/list/player_bindings = list() // exact slot owner -> worker and world group
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
 	var/list/failures = list()
 	var/list/locked_until = list()
@@ -74,6 +76,8 @@ var/global/list/agent_characters = list()
 	allow_handover = FALSE
 	max_characters = 4
 	autospawns = list()
+	player_binding_owners = list()
+	player_bindings = list()
 	var/line_number = 0
 	for (var/raw in splittext(text, "\n"))
 		line_number++
@@ -118,6 +122,9 @@ var/global/list/agent_characters = list()
 					world.log << "agent-control: ignored invalid autospawn line [line_number]"
 					continue
 				autospawns[words[2]] = TRUE
+			if ("player_binding")
+				if (!read_player_binding(words))
+					world.log << "agent-control: invalid or conflicting player binding on line [line_number]"
 			else
 				world.log << "agent-control: ignored unknown line [line_number]"
 	for (var/mob/living/M in agent_characters.Copy())
@@ -127,6 +134,36 @@ var/global/list/agent_characters = list()
 			agent_characters -= M
 	for (var/client/C in clients)
 		update_handover_verbs(C)
+
+// player_binding <worker> <group> <BYOND ckey> <slot>
+/datum/agent_control/proc/read_player_binding(list/words)
+	if (words.len < 2 || !agent_control_valid_name(words[2]))
+		return FALSE
+	var/worker = words[2]
+	var/worker_seen = (worker in player_binding_owners)
+	autospawns[worker] = TRUE
+	player_binding_owners[worker] = FALSE
+	if (words.len != 5 || !shard_id_valid(words[3]) || !persistence_owner_valid(words[4]) || ckey(words[4]) != words[4])
+		return FALSE
+	var/slot = text2num(words[5])
+	if (!(slot in 1 to character_slots_max) || "[slot]" != words[5])
+		return FALSE
+	var/owner = owner_key_for(words[4], slot)
+	var/owner_seen = (owner in player_bindings)
+	player_bindings[owner] = FALSE
+	if (worker_seen || owner_seen)
+		return FALSE
+	player_binding_owners[worker] = owner
+	player_bindings[owner] = list("worker" = worker, "group" = words[3])
+	return TRUE
+
+/datum/agent_control/proc/managed_worker(owner)
+	var/list/binding = player_bindings[owner]
+	if (!islist(binding) || binding["group"] != shard_group?.group)
+		return null
+	var/worker = binding["worker"]
+	var/datum/agent_identity/A = agents[worker]
+	return player_binding_owners[worker] == owner && A?.has_scope("characters") ? worker : null
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()

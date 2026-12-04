@@ -4878,7 +4878,7 @@
 "/mob/living/human:receive_founding_books": ["", "Gives this mob its founding books at their location when book research is enabled."],
 "/mob/living/human:receive_leader_order": ["order, strength, duration, mob/living/human/leader, relayed = FALSE", "Applies a heard leader order of the given strength and duration to this human."],
 "/mob/living/human:receive_supportive_care": ["", "Applies supportive care such as fluids, which helps against cholera."],
-"/mob/living/human:recipe_knowledge_exempt": ["", "Returns TRUE when this mob is agent-controlled and so needs no personal recipe books."],
+"/mob/living/human:recipe_knowledge_exempt": ["", "Returns TRUE when this synthetic agent-owned mob needs no personal recipe books."],
 "/mob/living/human:recluse_rate": ["", "Returns the rate multiplier for a Recluse Scholar, which depends on whether anyone else is nearby."],
 "/mob/living/human:reconcile_laddervision": ["", "Ends ladder vision when this mob moves levels or the ladder is gone."],
 "/mob/living/human:record_a_find": ["obj/item/carrier", "Lets the human record a find onto carrier, a held paper or book, with a pen. Returns TRUE when a record was made."],

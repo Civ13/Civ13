@@ -33,7 +33,11 @@ empty. The fixture constructs a legacy body separately. Startup and the
 character-list route leave its owner, name and item in place without granting
 control or claiming a home. Death leaves the managed identity waiting for
 normal character setup. Authenticated Join and actual save load are outside
-this fixture.
+this fixture. The dedicated worker checks use the production binding parser
+and custody check with a staged restored body. They exercise an exact linked
+account slot, the configured world group, a read-only regional result, stale
+custody, travel, a conflicting body, and death. The probe constructs no
+authenticated client and supplies only the fixture ledger's answers.
 
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its

@@ -61,6 +61,23 @@ class LobbyHomeTests(unittest.TestCase):
         self.assert_no_mutation('bob', {'state': 'NO_HOME', 'region': 'beta'})
         self.assertIsNone(self.coordinator.home('bob'))
 
+    def test_regional_status_reads_the_exact_slot_home_without_claiming(self):
+        self.coordinator._set_home('alice', 'gaia')
+        self.coordinator._set_home('@2alice', 'beta')
+        self.coordinator.homes_once()
+        store = self.stores['gaia']
+        store.db.execute('PRAGMA query_only=ON')
+        try:
+            self.assertEqual('gaia', store.lobby_account_status('alice')['home'])
+            self.assertEqual('beta', store.lobby_account_status('@2alice')['home'])
+            self.assertIsNone(store.lobby_account_status('bob')['home'])
+            self.assertGreater(store.lobby_account_status('alice')['home_ttl'], 0)
+            with patch('tools.transfer_storage.region.time.monotonic', return_value=store._homes_received_at + 31):
+                self.assertEqual(0, store.lobby_account_status('alice')['home_ttl'])
+            self.assertEqual([], store.account_requests()['requests'])
+        finally:
+            store.db.execute('PRAGMA query_only=OFF')
+
     def test_queued_home_operation_cannot_look_new(self):
         self.assertEqual('PENDING', self.stores['beta'].account('alice', 'claim')['verdict'])
         self.assert_no_mutation('alice', {'state': 'PENDING'})

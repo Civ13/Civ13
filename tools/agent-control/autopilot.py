@@ -2229,7 +2229,7 @@ def main(argv=None):
     who = parser.add_mutually_exclusive_group(required=True)
     who.add_argument("--character", help="ref of a character this agent may control")
     who.add_argument("--spawn", help="spawn a new character at this target, e.g. turf:x,y,z; with --job the job's own spawn point wins")
-    who.add_argument("--watch", action="store_true", help="wait for characters an admin spawns for this agent (Spawn AI Character verb) and play each in its own run")
+    who.add_argument("--watch", action="store_true", help="play waiting synthetic characters and explicitly handed-over dedicated player characters")
     parser.add_argument("--log-dir", default="", help="with --watch: folder for each run's log (default data/agent-control)")
     parser.add_argument("--name", help="name for a spawned character")
     parser.add_argument("--goal", default="Survive, explore and be friendly to other players.")
@@ -2360,7 +2360,7 @@ def reap_runs(runs, rows=None):
 
 
 def watch_targets(rows, runs, now, retry_failed=True):
-    """Characters to start a run for: spawned and alive, waiting for a driver or whose last run failed, not being
+    """Characters to start a run for: synthetic or dedicated and alive, waiting for a driver or whose last run failed, not being
     run now, and (after a failure) not tried in the last WATCH_RETRY seconds. Rows carry the goal to play.
 
     A character nobody has driven for WATCH_ADOPT_IDLE seconds (the game's "idle") is adopted too: one whose
@@ -2368,7 +2368,7 @@ def watch_targets(rows, runs, now, retry_failed=True):
     out = []
     for row in rows:
         ref = row.get("ref")
-        if not ref or row.get("kind") != "spawned" or row.get("stat") == 2:
+        if not ref or row.get("kind") not in ("spawned", "managed") or row.get("stat") == 2:
             continue
         entry = runs.get(ref)
         idle = row.get("idle")
@@ -2438,7 +2438,7 @@ def write_watch_record(log_dir, args, argv=None, environ=None):
 
 
 def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess.Popen):
-    """Play every character an admin spawns for this agent, each in its own autopilot run, until interrupted."""
+    """Play waiting synthetic and dedicated player characters, each in its own run, until interrupted."""
     log_dir = args.log_dir or os.path.join(ROOT, "data", "agent-control")
     os.makedirs(log_dir, exist_ok=True)
     owned_pause = not getattr(args, "pause_file", "")

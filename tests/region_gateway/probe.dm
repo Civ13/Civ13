@@ -33,6 +33,7 @@ var/global/gateway_probe_runtime_error = FALSE
 // The gateway's transfer agent: the next /account answer, and what was asked.
 /datum/transfer_bridge/gateway_probe
 	var/list/next_answer = null
+	var/list/custody_answer
 	var/list/asked = list()
 
 /datum/transfer_bridge/gateway_probe/enabled()
@@ -42,6 +43,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	asked += list(list("path" = path, "body" = body))
 	if (path == "/chart/request")
 		return list("ok" = TRUE, "result" = list())
+	if (path == "/lobby/account-status")
+		return custody_answer
 	return next_answer
 
 /proc/gateway_probe_group(region)
@@ -327,6 +330,85 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("admin_send/refused", findtext(region_admin_send_kind_refusal(peer), "never keeps a character"))
 	shard_group.enabled = FALSE
 
+// Bypass only the client seam in the fixture. Custody, verified identity,
+// registry membership and queue generation are checked by production code.
+/datum/agent_character/gateway_player_probe/handover_owner_current()
+	var/mob/living/human/H = body
+	return istype(H) && !QDELETED(H) && H.stat != DEAD && H.persistence_owner_ckey == handover_owner
+
+/proc/gateway_probe_player_binding(datum/transfer_bridge/gateway_probe/bridge)
+	var/settings = "agent worker fixture_only_unused_value_00000000 characters\nagent other fixture_only_unused_other_00000000 characters\nallow_handover\nplayer_binding worker earth adafixture 2\n"
+	fdel("config/agent-control.txt")
+	text2file(settings, "config/agent-control.txt")
+	agent_control.reload()
+	shard_group.configure(gateway_probe_group("gaia"))
+	bridge.ledger_base = 0
+	var/owner = owner_key_for("adafixture", 2)
+	gateway_probe_check("binding/exact_managed_worker", agent_control.managed_worker(owner) == "worker" && !agent_control.managed_worker("adafixture") && agent_control.autospawns["worker"])
+	shard_group.group = "secondgroup"
+	gateway_probe_check("binding/other_group_waits", !agent_control.managed_worker(owner))
+	shard_group.group = "earth"
+	var/datum/agent_character/gateway_player_probe/C = new
+	C.handover_ckey = "adafixture"
+	C.handover_owner = owner
+	C.managed_worker = "worker"
+	var/requests = bridge.asked.len
+	gateway_probe_check("binding/absent_body_is_not_created", !C.refresh_managed_home() && !region_home_living_body(owner) && bridge.asked.len == requests)
+	var/mob/living/human/H = new(locate(7, 7, 1))
+	H.persistence_owner_ckey = owner
+	H.persistence_restored = TRUE
+	C.body = H
+	var/list/status = list("state" = "CLEAR", "epoch" = "fixture-epoch", "rev" = 1, "group" = "earth", "region" = "gaia", "home" = "gaia", "home_ttl" = 300)
+	bridge.custody_answer = list("ok" = TRUE, "result" = status)
+	gateway_probe_check("binding/reuses_exact_restored_body_for_consent", C.refresh_managed_home() && C.managed_home_until > world.time && region_home_living_body(owner) == H && !agent_character_for(H))
+	var/list/query = bridge.asked[bridge.asked.len]
+	gateway_probe_check("binding/custody_is_read_only_for_exact_slot", bridge.asked.len == requests + 1 && query["path"] == "/lobby/account-status" && query["body"]?["ckey"] == owner)
+	text2file("adafixture=100000000000000001", "SQL/approved.txt")
+	reload_verified_access_list("approved")
+	C.handover_discord_link = agent_player_discord_link(owner)
+	gateway_probe_check("binding/verified_link_resolves_for_slot", C.handover_discord_link == "100000000000000001")
+	agent_characters[H] = C // staged consent, with no equivalent action on a real account
+	gateway_probe_check("binding/only_named_worker_can_drive", C.can_drive(agent_control.agents["worker"]) && !C.can_drive(agent_control.agents["other"]))
+	persistence_save_in_progress = TRUE
+	gateway_probe_check("binding/ordinary_save_preserves_same_live_grant", C.refresh_managed_home() && C.can_drive(agent_control.agents["worker"]))
+	persistence_save_in_progress = FALSE
+	var/generation = C.queue_generation
+	C.managed_home_until = world.time
+	gateway_probe_check("binding/expired_grant_releases_body_and_queue", !C.handover_current(generation) && !agent_character_for(H) && C.queue_generation > generation)
+	fdel("SQL/approved.txt")
+	status["home"] = "northamerica"
+	gateway_probe_check("binding/home_elsewhere_waits", !C.refresh_managed_home())
+	status["home"] = "gaia"
+	status["state"] = "TRAVELLING"
+	gateway_probe_check("binding/regional_escrow_waits", !C.refresh_managed_home())
+	status["state"] = "CLEAR"
+	H.region_arrival_pending = TRUE
+	gateway_probe_check("binding/unclaimed_arrival_waits", !C.refresh_managed_home())
+	H.region_arrival_pending = FALSE
+	status["epoch"] = null
+	gateway_probe_check("binding/unestablished_directory_waits", !C.refresh_managed_home())
+	status["epoch"] = "fixture-epoch"
+	status["home_ttl"] = 0
+	gateway_probe_check("binding/stale_directory_waits", !C.refresh_managed_home())
+	status["home_ttl"] = 300
+	shard_group.configure(gateway_probe_group("northamerica"))
+	status["home"] = "northamerica"
+	status["region"] = "northamerica"
+	gateway_probe_check("binding/new_authoritative_home_can_confirm_same_slot", C.refresh_managed_home() && H.persistence_owner_ckey == owner && !agent_character_for(H))
+	var/mob/living/human/duplicate = new(locate(7, 8, 1))
+	duplicate.persistence_owner_ckey = owner
+	gateway_probe_check("binding/conflicting_bodies_wait", !C.refresh_managed_home())
+	duplicate.persistence_owner_ckey = null
+	H.set_stat(DEAD)
+	gateway_probe_check("binding/death_never_mints_a_replacement", !C.refresh_managed_home() && !region_home_living_body(owner))
+	text2file("player_binding other earth adafixture 2\n", "config/agent-control.txt")
+	agent_control.reload()
+	gateway_probe_check("binding/conflicting_workers_wait", !agent_control.managed_worker(owner) && agent_control.autospawns["other"])
+	fdel("config/agent-control.txt")
+	text2file(settings + "player_binding worker earth adafixture 3\n", "config/agent-control.txt")
+	agent_control.reload()
+	gateway_probe_check("binding/worker_with_two_slots_waits", !agent_control.managed_worker(owner) && !agent_control.managed_worker(owner_key_for("adafixture", 3)))
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -337,6 +419,7 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_run()
 	var/datum/transfer_bridge/gateway_probe/bridge = transfer_bridge
 	gateway_probe_autospawn(bridge)
+	gateway_probe_player_binding(bridge)
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), "result.json")
 	world.log << "COMPLETE gateway region fixture"
 	del(world)

@@ -25,6 +25,8 @@
 	var/handover_owner // exact durable slot at consent
 	var/handover_discord_link
 	var/client/handover_client
+	var/managed_worker
+	var/managed_home_until
 	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
@@ -164,6 +166,8 @@
 /// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
 	if (handover_ckey)
+		if (managed_worker ? A.name != managed_worker : agent_control.autospawns[A.name])
+			return FALSE
 		return handover_current(queue_generation)
 	return owner_agent == A.name && !agent_control.autospawns[A.name]
 
@@ -196,6 +200,10 @@
 		agent_control.reload()
 	if (!agent_control.allow_handover || !handover_owner_current() || !is_discord_id(handover_discord_link))
 		reason = "AI control ended because the host or character session changed."
+	else if (managed_worker && (agent_control.managed_worker(handover_owner) != managed_worker || world.time >= managed_home_until || !agent_managed_body_local(body, handover_owner)))
+		reason = "AI control ended because the dedicated player binding or regional custody changed."
+	else if (!managed_worker && (handover_owner in agent_control.player_bindings))
+		reason = "This character now requires dedicated worker consent."
 	else
 		reason = agent_player_link_refusal(handover_owner, handover_discord_link, force)
 	if (!reason)
@@ -207,8 +215,16 @@
 /// Rechecks even an idle handover while it belongs to this exact character.
 /datum/agent_character/proc/watch_handover()
 	agent_control.reload()
-	if (handover_current(queue_generation))
-		addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
+	if (!handover_current(queue_generation))
+		return
+	if (managed_worker)
+		if (!refresh_managed_home())
+			if (end_handover("cancelled: regional custody could not be confirmed"))
+				to_chat(body, SPAN_NOTICE("AI control ended because regional custody could not be confirmed."))
+			return
+		if (!handover_current(queue_generation, TRUE))
+			return
+	addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
 
 /// Timed actions retain the handover present at admission, without adopting a replacement grant.
 /proc/agent_handover_in_progress(mob/user)
@@ -400,15 +416,15 @@
 		if (!C || !C.can_drive(A))
 			continue
 		var/list/row = agent_encode(M)
-		row["kind"] = C.handover_ckey ? "handover" : "spawned"
-		if (C.handover_ckey)
+		row["kind"] = C.managed_worker ? "managed" : (C.handover_ckey ? "handover" : "spawned")
+		if (C.handover_ckey && !C.managed_worker)
 			row["player"] = C.handover_ckey
 			row["player_connected"] = M.client ? TRUE : FALSE
 		row["stat"] = M.stat
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
 			row["goal"] = C.requested_goal
-		else if (!C.handover_ckey)
+		else if (!C.handover_ckey || C.managed_worker)
 			row["idle"] = round((world.time - C.last_driven) / 10) // seconds since any run addressed it
 			if (C.requested_goal)
 				row["goal"] = C.requested_goal
@@ -1466,14 +1482,21 @@
 		to_chat(src, SPAN_WARNING("You need a living character to hand over."))
 		return
 	var/owner = owner_key()
+	var/worker = agent_control.managed_worker(owner)
+	if ((owner in agent_control.player_bindings) && !worker)
+		to_chat(src, SPAN_WARNING("The character's dedicated AI binding is unavailable."))
+		return
 	var/refusal = agent_player_link_refusal(owner, null, TRUE)
 	if (refusal)
 		to_chat(src, SPAN_WARNING(refusal))
 		return
 	var/linked_id = agent_player_discord_link(owner)
-	if (alert(src, "Let a server AI agent control [M.real_name]? It can move, talk and act as you until you use this verb again. Your own input still works.", "AI Control", "Hand over", "Cancel") != "Hand over")
+	var/driver = worker || "a server AI agent"
+	if (alert(src, "Let [driver] control [M.real_name]? It can move, talk and act as you until you use this verb again. Your own input still works.", "AI Control", "Hand over", "Cancel") != "Hand over")
 		return
 	if (mob != M || owner_key() != owner || agent_character_for(M) || !agent_control.enabled() || !agent_control.allow_handover)
+		return
+	if (((owner in agent_control.player_bindings) && !worker) || agent_control.managed_worker(owner) != worker)
 		return
 	refusal = agent_player_link_refusal(owner, linked_id, TRUE)
 	if (refusal)
@@ -1485,12 +1508,21 @@
 	C.handover_owner = owner
 	C.handover_discord_link = linked_id
 	C.handover_client = src
+	C.managed_worker = worker
+	if (worker)
+		var/home_confirmed = C.refresh_managed_home()
+		agent_control.reload()
+		if (!home_confirmed || world.time >= C.managed_home_until || agent_control.managed_worker(owner) != worker || !agent_control.allow_handover || !agent_managed_body_local(M, owner) || agent_character_for(M) || agent_player_link_refusal(owner, linked_id, TRUE))
+			to_chat(src, SPAN_WARNING("Your character's home, custody, or AI binding could not be confirmed."))
+			qdel(C)
+			return
+		C.awaiting_driver = TRUE
 	if (!C.handover_owner_current())
 		qdel(C)
 		return
 	agent_characters[M] = C
-	C.watch_handover()
-	to_chat(src, "<span class='notice'>An AI agent may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
+	addtimer(CALLBACK(C, TYPE_PROC_REF(/datum/agent_character, watch_handover)), 5 SECONDS)
+	to_chat(src, "<span class='notice'>[driver] may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
 	log_admin("AGENT handover: [key_name(src)] handed [M] ([agent_ref(M)]) to server agents.")
 	message_admins("[key_name_admin(src)] handed their character to server AI agents.")
 

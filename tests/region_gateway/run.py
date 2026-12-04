@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts/gameplay_bridge'))
 from prepare_native import isolated_startup  # noqa: E402
 
 PREFIX = '.region_gateway_ci'
-EXPECTED_CHECKS = 84
+EXPECTED_CHECKS = 103
 
 
 def replace_once(source, old, new):
@@ -89,6 +89,7 @@ def main():
             shutil.copy2(ROOT / (PREFIX + ext), evidence / (PREFIX + ext))
         shutil.copytree(ROOT / 'config/names', evidence / 'config/names')
         (evidence / 'config/config.txt').write_text('# Offline gateway region fixture\n', encoding='utf-8')
+        (evidence / 'SQL').mkdir()
         daemon = binary / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
         runtime = subprocess.run([str(daemon), PREFIX + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible', '-close', '-trusted',
                                   '-params', 'tested_commit=' + head, '-log', 'runtime.log'],
