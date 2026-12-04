@@ -175,9 +175,10 @@ var/global/list/mine_fans = null
 	if (!M)
 		return
 	var/list/near = mine_damp_near(src, DAMP_WARN_LAMP)
-	if (near["firedamp"])
+	// Distance zero means the bearer is already standing in the pocket.
+	if (!isnull(near["firedamp"]))
 		to_chat(M, SPAN_WARNING("The flame in \the [src] stretches up tall under a pale blue cap. Firedamp!"))
-	else if (near["blackdamp"])
+	else if (!isnull(near["blackdamp"]))
 		to_chat(M, SPAN_WARNING("The flame in \the [src] shrinks and gutters. The air is going bad."))
 	else
 		return
