@@ -154,8 +154,7 @@ var/spin_p_runtime_error = FALSE
 		if (!QDELETED(yarn))
 			skeins += yarn.amount
 	spin_p_check(!wheel.busy && QDELETED(cotton) && skeins == 2, "the original work finishes with two skeins (busy: [wheel.busy], skeins: [skeins])")
-	if (!wheel.anchored)
-		wrench.resolve_attackby(wheel, helper)
+	var/was_anchored = wheel.anchored
 	wrench.resolve_attackby(wheel, helper)
-	spin_p_check(!wheel.anchored, "the wrench can unfasten the wheel after work finishes")
+	spin_p_check(was_anchored && !wheel.anchored, "the completed wheel stays fastened until the next wrench click")
 	agent_characters -= helper
