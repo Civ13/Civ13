@@ -317,6 +317,14 @@
 		var/obj/item/weapon/flame/lighter/striker/original_striker = new(striker_turf)
 		new /obj/item/weapon/flame/lighter/striker(locate(5,8,1))
 		lighting_probe_strike_fire_striker(original_striker, striker_turf)
+		var/turf/brazier_turf = locate(2,7,1)
+		var/obj/structure/brazier/loaded/original_brazier = new(brazier_turf)
+		var/mob/brazier_user = new(locate(2,8,1))
+		durable_world_check(original_brazier.on && original_brazier.light && original_brazier.fuel > 0, "map-loaded brazier did not start lit and fueled")
+		original_brazier.attack_hand(brazier_user)
+		var/brazier_fuel = original_brazier.fuel
+		durable_world_check(!original_brazier.on && !original_brazier.light && original_brazier.icon_state == "brazier0", "ordinary brazier click did not extinguish the map light")
+		brazier_user.loc = null
 		durable_world_check(map_storage.Save_World(), "lighting world save failed")
 		var/savefile/F = new("map_saves/1.sav")
 		var/lamp_ref = lighting_saved_ref(F, /obj/item/persistence_custom_light)
@@ -352,6 +360,10 @@
 		// Objects recover with startup daylight, before the round restores its saved phase.
 		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/brazier/loaded/restored_brazier = locate(/obj/structure/brazier/loaded) in locate(2,7,1)
+		durable_world_check(restored_brazier && restored_brazier != original_brazier, "extinguished map brazier did not round trip")
+		durable_world_check(!restored_brazier.on && !restored_brazier.light && !restored_brazier.light_range && restored_brazier.icon_state == "brazier0", "extinguished map brazier reignited after reload (on=[restored_brazier.on], light range=[restored_brazier.light_range], sprite=[restored_brazier.icon_state])")
+		durable_world_check(restored_brazier.fuel == brazier_fuel, "extinguished map brazier changed saved fuel from [brazier_fuel] to [restored_brazier.fuel]")
 		var/obj/item/weapon/flame/fire_drill/restored_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,7,1)
 		var/obj/item/weapon/flame/fire_drill/unlit_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,8,1)
 		durable_world_check(restored_drill && restored_drill != original_drill, "lit fire drill did not round trip")
@@ -462,6 +474,14 @@
 		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
 		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
 		lighting_probe_strike_fire_drill(restored_drill, locate(6,7,1))
+		durable_world_check(restored_brazier.fuel == brazier_fuel, "extinguished map brazier spent fuel after loading")
+		var/mob/relighting_user = new(locate(2,8,1))
+		restored_brazier.attack_hand(relighting_user)
+		durable_world_check(restored_brazier.on && restored_brazier.light && restored_brazier.light_range == 5 && restored_brazier.icon_state == "brazier1", "restored map brazier could not be relit by hand")
+		var/brazier_deadline = world.time + 30
+		while (world.time < brazier_deadline && restored_brazier.fuel == brazier_fuel)
+			sleep(1)
+		durable_world_check(restored_brazier.on && restored_brazier.light && restored_brazier.fuel < brazier_fuel, "relit map brazier did not resume burning fuel after reload")
 		lighting_probe_strike_fire_striker(restored_striker, locate(5,7,1))
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")

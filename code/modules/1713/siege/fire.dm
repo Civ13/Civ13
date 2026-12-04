@@ -16,6 +16,8 @@
 
 /obj/structure/brazier/loaded/New()
 	..()
+	if (restoring)
+		return
 	fuel = 5000
 	set_light(5)
 	on = TRUE
