@@ -19,7 +19,15 @@ CONTROLS = {
  'payment': ('S.use(take)', 'S.can_use(take)', 'FAIL: plant feedstock paid in full'),
  'aging': ('nitrary_time_left = 18000', 'nitrary_time_left = 0', 'FAIL: paid plants and water require aging'),
  'replay': ('nitrary_stage = 0\n\tnitrary_plants = 0', 'nitrary_stage = 4\n\tnitrary_plants = 0', 'FAIL: batch can be drawn only once'),
- 'persistence': ('key == "nitrary_last_tick" || ', '', 'FAIL: runtime clock excluded'),
+ # The serializer excludes both tmp declarations and explicit runtime fields.
+ 'persistence': (
+     'var/tmp/nitrary_last_tick = 0\n\n'
+     '/obj/structure/compost/persistence_runtime_var(key)\n'
+     '\treturn key == "nitrary_last_tick" || ',
+     'var/nitrary_last_tick = 0\n\n'
+     '/obj/structure/compost/persistence_runtime_var(key)\n'
+     '\treturn ',
+     'FAIL: runtime clock excluded'),
 }
 CONTROLS['sealed'] = ('|| !W.is_open_container() ||', '||', 'FAIL: sealed pot cannot draw leachate')
 CONTROLS['classification'] = ('if (is_plant)', 'if (is_plant || istype(I, /obj/item/stack/ore/coal))', 'FAIL: coal does not supply wood residue')
