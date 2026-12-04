@@ -104,10 +104,10 @@
 	var/mob/living/human/H = bodies[1]
 	return inactive_slot_body_ready(H, owner) ? H : null
 
-/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch, work_target)
+/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch, work_target, resume_work = FALSE)
 	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders", "wood_orders")))
 		return "That inactive job is not supported."
-	if (action == "wood_orders" && (!inactive_work_quantity(work_target, 40) || (!dispatch && !inactive_slot_local_world())))
+	if (action == "wood_orders" && ((!resume_work && !inactive_work_quantity(work_target, 40)) || (!dispatch && !inactive_slot_local_world())))
 		return "Wood orders require clear custody and a stock target from 1 to 40."
 	reload()
 	var/datum/agent_identity/A = inactive_slot_controller()
@@ -161,6 +161,8 @@
 		J.work_origin = H.loc
 		J.log_target = work_target
 		J.work_selection = state["selection"]
+		if (resume_work && !J.read_work_intent())
+			return "No saved workshop from this character life and land was found in the designated chest."
 	else
 		J.expires_at = world.time + INACTIVE_SLOT_JOB_TTL
 	J.status = "assigning"
@@ -187,6 +189,8 @@
 		refusal = "Your selection changed or the Characters request expired."
 	if (inactive_slot_controller() != A || world_key != inactive_slot_world_key() || persistence_admission_changed(J.admission) || H.scholar_life_id != J.life || inactive_slot_candidate(account, active_slot, slot, character_slot_state(account)) != H || (book && inactive_slot_toolmaking_book(H) != book))
 		refusal = "The character or host permission changed during the custody check."
+	if (action == "wood_orders" && !J.work_admission_ready())
+		refusal = "The designated chest, saved workshop or save state changed during the custody check."
 	if (refusal)
 		J.finish_job("stopped", refusal)
 		return refusal
@@ -198,6 +202,11 @@
 	status = "waiting"
 	detail = "Waiting for the configured worker."
 	if (action == "wood_orders")
+		if (!work_admission_ready())
+			finish_job("stopped", "The designated chest, saved workshop or save state changed while confirming the request.")
+			return
+		save_work_intent()
+		resume_intent = null
 		detail = work_detail("Preparing the workshop.")
 		schedule_work(1 SECOND)
 	if (world_key != "local")
@@ -239,6 +248,9 @@
 		return
 	status = new_status
 	if (action == "wood_orders")
+		if (work_intent && work_chest?.inactive_work_intent == work_intent)
+			work_chest.inactive_work_intent = null
+		work_intent = null
 		cut_orders = null
 		waiting_for_stock = FALSE
 	detail = action == "wood_orders" ? work_detail(reason) : reason

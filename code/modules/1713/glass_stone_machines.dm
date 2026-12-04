@@ -163,8 +163,8 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	saw_blocks(H, I)
 
 /// Saws stone S into blocks for H. Returns the number of cuts made.
-/obj/structure/workshop_machine/masons_saw/proc/saw_blocks(mob/living/human/H, obj/item/stack/material/S)
-	if (busy || !worker_ready(H, S))
+/obj/structure/workshop_machine/masons_saw/proc/saw_blocks(mob/living/human/H, obj/item/stack/material/S, datum/agent_character/inactive_slot/job)
+	if (busy || !worker_ready(H, S) || (job && !job.can_cut_brick_order(src, S)))
 		return 0
 	var/list/cut = masons_saw_cuts[stone_workshop_feed_type(S)]
 	if (!crafting_recipe_allowed(H, "[cut[2]]"))
@@ -178,14 +178,23 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	visible_message(SPAN_NOTICE("[H] sets a block on \the [src] and starts sawing."))
 	var/made = 0
 	var/obj/item/stack/material/pile = null
+	var/generation = job?.queue_generation
 	while (worker_ready(H, S) && S.amount >= cut[1])
-		if (!do_after(H, driven_time(MASONS_SAW_TIME), src))
+		if (!do_after(H, driven_time(MASONS_SAW_TIME), src, check_for_repeats = !job))
+			break
+		if (job && !job.verify_work_commit(generation))
 			break
 		if (!worker_ready(H, S) || S.amount < cut[1] || !crafting_recipe_allowed(H, "[cut[2]]"))
+			break
+		if (job && !job.can_cut_brick_order(src, S))
 			break
 		var/last = S.amount <= cut[1]
 		var/brick_type = cut[2]
 		S.use(cut[1])
+		if (job)
+			job.store_brick_output(cut[3])
+			made += cut[3]
+			break
 		if (QDELETED(pile) || pile.loc != get_turf(src) || pile.amount + cut[3] > pile.max_amount)
 			// Construction can merge the output into a pile already on this tile.
 			pile = new brick_type(get_turf(src), cut[3])

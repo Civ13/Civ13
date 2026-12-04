@@ -18,7 +18,7 @@ The host sets `allow_inactive_slot_jobs <agent>` for an existing `characters`-sc
 
 The owner needs a current Discord link recorded by **Verify Discord**. A launcher ticket alone does not grant durable permission. An unavailable verifier and a valid revision removing the link stop work for distinct reasons. Neither is needed for **Reclaim AI control**. The [online handover and disconnect follow-up](https://github.com/Civ13/Civ13/issues/8677) tracks extending the shared gate to those modes, including queued and delayed completions after unlink.
 
-## Wood stock and plank orders
+## Wood stock, planks and stone bricks
 
 On an opted-in persistent world, play the character who will work.
 Use **Designate Work Chest** on an empty, unlocked hewn log chest. Leave the
@@ -35,6 +35,12 @@ bark in the chest. Orders only use logs this assignment gathered. Existing
 contents and other players' blades are excluded from work orders. Normal
 manual access to the chest and mill still applies.
 
+Use **Queue stone bricks** for an even quantity from 2 to 40. Leave real stone
+blocks in the worker's hand beside an anchored mason's saw. The worker needs
+the usual brickmaking research. Each cut consumes one held block and puts two
+bricks in the work chest. It leaves materials already in the chest alone.
+Plank and brick orders share the four-order limit and run in queue order.
+
 The job runs in the server and can gather and stock the chest again as logs
 are used. It waits for safe conditions, stamina, a reachable tree or usable
 storage. At the stock target, a chest withdrawal or a new craft order wakes
@@ -43,25 +49,28 @@ pauses between readiness checks. In a region group, use **Check AI job** for
 the waiting reason, work done and remaining order quantities from the worker's
 home. The home must already be running. **Reclaim AI control** cancels the plan.
 
-The chest contents and slot keys on the chest and blade follow ordinary world
-saves. After a server restart, designate your prior chest again and explicitly
-start a fresh plan. Take older logs out for manual use if they already fill the
-target. Work already in progress does not replay.
+Ordinary world saves keep the chest contents and the remaining order quantities
+together. After a restart, designate your prior chest again while playing the
+worker, then choose **Resume saved workshop** from your other slot. The home
+checks the saved character life and land and asks the coordinator for a fresh
+grant. After an abrupt stop, wait for the old grant to expire if the coordinator
+still holds it. The saved order stays paused until you resume it. Take older logs
+out for manual use if they already fill the target. A cut that is absent from an
+ordinary save has neither its debit nor its output in that save.
 
 The world renews a workshop's exact-slot grant with the region coordinator.
 Reclaim retires the grant, and expired grants require a fresh assignment. A
 changed slot selection or Discord link, a lost home, or a changed character
 life stops work. The job checks custody again before committing each batch of
-logs or plank. These checks also fence the plank queue and other assignments
+logs, planks or bricks. These checks also fence the recipe queue and other assignments
 for the account.
 
 ## Follow-up scope
 
-- Add a catalog of stable job and order IDs with typed quantities, per-recipe
-  requirements and bounded steps. Each step should use the ordinary game's
-  preparation checks, revalidate authority after any wait, and commit its
-  material debit and physical outputs together. Keep the workshop lease,
-  storage permission, progress and cancellation shared across recipes.
+- Extend the typed recipe catalog when ordinary crafting paths can enforce
+  their materials, station, output capacity and per-batch progress. Personal
+  and faction orders can share recipe IDs and batch rules. The owner of each
+  order still controls which ingredients and storage it may use.
 - Evaluate adding the assignment controls to the separate pre-join Gateway roster. Keep ownership and home verification, with no automatic wake. Extend the status view with terminal receipts and explicit milestones. A host or server restart requires new consent for work to resume.
 - Give the task a scoped, expiring server grant addressed to the host, owner, slot and saved character life. Bind its memory, pending decisions and action receipts to that identity and grant. A switch or Continue into that slot invalidates queued and yielded AI work synchronously before human admission. Revocation and supported human input taking over that same slot use the same path. Movement, chat or other ordinary input on the player's active slot leaves the inactive slot's explicit assignment alone. Keep the inactive and active slots' inventories, observations and memory separate.
 - Different accounts can run jobs at the same time. When one model worker must serve requests serially, give runnable jobs bounded turns in fair rotation, with per-request timeouts and bounded retries. Keep routine actions independent of model requests where possible. Skip waiting or cancelled jobs, and discard late responses after the matching grant ends. A slow, failed or cancelled job must leave the others able to make progress.

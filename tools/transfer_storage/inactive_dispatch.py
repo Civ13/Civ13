@@ -7,12 +7,15 @@ from tools.transfer_storage.region import TransferError
 
 COMMAND_SECONDS = 15
 POLL_SECONDS = 5
-JOBS = ('gather_flint', 'study_toolmaking', 'wood_orders', 'complete_work_orders')
-QUANTITIES = {'wood_orders': 40, 'queue_planks': 40}
-COMMANDS = JOBS + ('reclaim', 'status', 'queue_planks')
+WORKSHOP_STARTS = ('wood_orders', 'resume_workshop')
+JOBS = ('gather_flint', 'study_toolmaking', 'complete_work_orders', *WORKSHOP_STARTS)
+QUANTITIES = {'wood_orders': 40, 'queue_planks': 40, 'queue_work': 40}
+WORK_BATCHES = {'planks': 1, 'stone_bricks': 2}
+ORDER_COMMANDS = ('queue_planks', 'queue_work')
+COMMANDS = JOBS + ORDER_COMMANDS + ('reclaim', 'status')
 RESULTS = ('ASSIGNED', 'RECLAIMED', 'WAITING_WORKER', 'WORKING', 'NO_JOB',
            'INELIGIBLE', 'ACTIVE_SLOT', 'UNLINKED', 'VERIFIER_UNAVAILABLE', 'DISABLED', 'BUSY', 'UNAVAILABLE',
-           'WORKSHOP', 'PLANKS_QUEUED', 'ORDER_REFUSED')
+           'WORKSHOP', 'PLANKS_QUEUED', 'ORDER_QUEUED', 'ORDER_REFUSED')
 ROUTE_RESULTS = RESULTS + ('OFFLINE', 'NO_HOME', 'PENDING', 'TRAVELLING')
 DETAILED_RESULTS = ('WORKSHOP', 'ORDER_REFUSED')
 
@@ -25,11 +28,14 @@ def valid_command(command):
     owner, active = command.get('owner'), command.get('active')
     action = command.get('action')
     quantity = command.get('quantity')
+    recipe = command.get('recipe')
+    batch = WORK_BATCHES.get(recipe) if isinstance(recipe, str) else None
     return (all(isinstance(key, str) and OWNER_KEY.fullmatch(key) for key in (owner, active))
             and owner != active and account_for(owner) == account_for(active)
             and action in COMMANDS
             and (type(quantity) is int and 1 <= quantity <= QUANTITIES[action]
                  if action in QUANTITIES else 'quantity' not in command)
+            and (batch is not None and quantity % batch == 0 if action == 'queue_work' else 'recipe' not in command)
             and valid_id(command.get('id')) and valid_id(command.get('selection')))
 
 
@@ -37,6 +43,8 @@ def command_fields(command):
     keys = ('id', 'owner', 'active', 'action', 'selection')
     if command['action'] in QUANTITIES:
         keys += ('quantity',)
+    if command['action'] == 'queue_work':
+        keys += ('recipe',)
     return {key: command[key] for key in keys}
 
 
@@ -84,7 +92,7 @@ class DispatchMailbox:
             if len(self.outbox) >= MAX_PENDING and entry is None:
                 return {'state': 'BUSY'}
             self.outbox[account] = dict(command, expires=self.clock() + COMMAND_SECONDS)
-            if entry and command['action'] == 'reclaim' and entry['action'] == 'wood_orders' and 'home' in entry:
+            if entry and command['action'] == 'reclaim' and entry['action'] in WORKSHOP_STARTS and 'home' in entry:
                 # The routed start may already be acquiring its grant at home.
                 self.outbox[account].update(cancel_home=entry['home'], cancel_grant=entry['grant'])
             return {'state': 'QUEUED'}

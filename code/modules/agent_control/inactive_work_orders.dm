@@ -1,9 +1,9 @@
-// Workshop orders and live references are runtime-only.
-// The slot that designated a chest or installed a saw blade and completed
-// ordinary chest contents persist under the existing world-save rules.
+// A chest saves pending quantities with the ordinary contents. Authority,
+// working input references and reservations always belong to the current world.
 
 /mob/living/human/var/tmp/obj/structure/storage_container/log_chest/inactive_work_chest
 /obj/structure/storage_container/log_chest/var/inactive_work_owner
+/obj/structure/storage_container/log_chest/var/list/inactive_work_intent
 /obj/structure/sawmill/var/inactive_blade_owner
 
 /obj/structure/storage_container/log_chest/update_icon()
@@ -17,6 +17,18 @@
 
 /proc/inactive_work_quantity(value, limit)
 	return isnum(value) && value == round(value) && value >= 1 && value <= limit
+
+/proc/inactive_work_batch(recipe)
+	switch (recipe)
+		if ("planks")
+			return 1
+		if ("stone_bricks")
+			return 2
+	return 0
+
+/proc/inactive_work_recipe_quantity(recipe, quantity)
+	var/batch = inactive_work_batch(recipe)
+	return batch && inactive_work_quantity(quantity, 40) && quantity % batch == 0
 
 /proc/inactive_work_reachable(mob/living/human/H, atom/movable/target)
 	if (!H || !target || QDELETED(target) || !isturf(H.loc) || !isturf(target.loc))
@@ -42,6 +54,7 @@
 		return
 	if (H.inactive_work_chest == src)
 		inactive_work_owner = null
+		inactive_work_intent = null
 		H.inactive_work_chest = null
 		to_chat(H, SPAN_NOTICE("This chest is no longer designated for inactive work."))
 		return
@@ -51,6 +64,7 @@
 	var/obj/structure/storage_container/log_chest/previous = H.inactive_work_chest
 	if (previous?.inactive_work_owner == owner)
 		previous.inactive_work_owner = null
+		previous.inactive_work_intent = null
 	inactive_work_owner = owner
 	H.inactive_work_chest = src
 	to_chat(H, SPAN_NOTICE("This character will use this chest for inactive wood and plank orders. Leave them in reach of the chest and trees. To queue planks, fit a blade in a nearby primitive sawmill while playing this character."))
@@ -64,12 +78,46 @@
 	var/log_target
 	var/logs_gathered = 0
 	var/planks_cut = 0
+	var/bricks_cut = 0
 	var/list/cut_orders
+	var/list/work_intent
+	var/list/resume_intent
 	var/obj/item/stack/material/wood/work_logs
 	var/recorded_logs = 0
 	var/log_landing_sequence
 	var/obj/item/stack/material/woodplank/work_planks
 	var/obj/item/stack/bark/work_bark
+	var/obj/item/stack/material/stonebrick/work_bricks
+
+/datum/agent_character/inactive_slot/proc/save_work_intent()
+	var/list/orders = list()
+	for (var/list/order in cut_orders)
+		orders += list(order.Copy())
+	work_intent = list("life" = life, "world" = world_key, "land" = land_id, "stock" = log_target, "orders" = orders)
+	work_chest.inactive_work_intent = work_intent
+
+/datum/agent_character/inactive_slot/proc/read_work_intent()
+	var/list/intent = work_chest.inactive_work_intent
+	if (!islist(intent) || intent["life"] != life || intent["world"] != world_key || intent["land"] != land_id || !inactive_work_quantity(intent["stock"], 40))
+		return FALSE
+	var/list/saved_orders = intent["orders"]
+	if (!islist(saved_orders) || length(saved_orders) > 4)
+		return FALSE
+	var/list/orders = list()
+	for (var/record in saved_orders)
+		if (!islist(record))
+			return FALSE
+		var/list/order = record
+		if (!inactive_work_recipe_quantity(order["recipe"], order["remaining"]))
+			return FALSE
+		orders += list(list("recipe" = order["recipe"], "remaining" = order["remaining"]))
+	log_target = intent["stock"]
+	cut_orders = orders
+	resume_intent = intent
+	return TRUE
+
+/datum/agent_character/inactive_slot/proc/work_admission_ready()
+	return !persistence_admission_changed(admission) && inactive_work_chest_ready(body, work_chest) && (!resume_intent || work_chest.inactive_work_intent == resume_intent)
 
 /datum/agent_character/inactive_slot/proc/stop_work_timer()
 	if (work_timer)
@@ -81,25 +129,46 @@
 		work_timer = addtimer(CALLBACK(src, PROC_REF(advance_work)), delay, TIMER_STOPPABLE)
 
 /datum/agent_character/inactive_slot/proc/work_detail(reason)
-	var/pending = 0
-	for (var/count in cut_orders)
-		pending += count
-	return "[reason] Logs gathered: [logs_gathered]. Planks cut: [planks_cut]. Planks queued: [pending]. Log target: [log_target]."
+	var/planks = 0
+	var/bricks = 0
+	for (var/list/order in cut_orders)
+		if (order["recipe"] == "planks")
+			planks += order["remaining"]
+		else
+			bricks += order["remaining"]
+	return "[reason] Logs gathered: [logs_gathered]. Planks cut: [planks_cut]. Planks queued: [planks]. Stone bricks cut: [bricks_cut]. Stone bricks queued: [bricks]. Log target: [log_target]."
 
 /datum/agent_character/inactive_slot/proc/queue_planks(quantity)
+	return queue_work_order("planks", quantity)
+
+/datum/agent_character/inactive_slot/proc/queue_work_order(recipe, quantity)
 	if (action != "wood_orders" || !current())
-		return "Start wood orders on that slot first."
-	if (!inactive_work_quantity(quantity, 40) || length(cut_orders) >= 4)
-		return "Queue up to four orders of 1 to 40 planks."
+		return "Start or resume the workshop on that slot first."
+	if (persistence_admission_blocked() || !inactive_work_chest_ready(body, work_chest))
+		return "The workshop chest or save is unavailable."
+	if (!inactive_work_recipe_quantity(recipe, quantity) || length(cut_orders) >= 4)
+		return "Queue up to four orders. Choose 1 to 40 planks or 2 to 40 stone bricks in pairs."
 	LAZYINITLIST(cut_orders)
-	cut_orders += quantity
-	detail = work_detail("Plank order queued.")
+	cut_orders += list(list("recipe" = recipe, "remaining" = quantity))
+	save_work_intent()
+	detail = work_detail("Workshop order queued.")
 	if (status == "waiting")
 		waiting_for_stock = FALSE
 		stop_work_timer()
 		work_backoff = 0
 		schedule_work(1 SECOND)
 	return null
+
+/datum/agent_character/inactive_slot/proc/next_work_recipe()
+	var/list/order = length(cut_orders) ? cut_orders[1] : null
+	return order?["recipe"]
+
+/datum/agent_character/inactive_slot/proc/finish_work_batch(amount)
+	var/list/order = cut_orders[1]
+	order["remaining"] -= amount
+	if (!order["remaining"])
+		cut_orders.Cut(1, 2)
+	save_work_intent()
 
 /datum/agent_character/inactive_slot/proc/work_safety_reason()
 	var/mob/living/human/H = body
@@ -153,7 +222,7 @@
 
 /datum/agent_character/inactive_slot/proc/can_cut_order(obj/structure/sawmill/mill, obj/item/stack/material/wood/logs)
 	var/mob/living/human/H = body
-	if (!length(cut_orders) || work_safety_reason() || !inactive_work_reachable(H, mill) || !mill.is_primitive_mill() || mill.inactive_blade_owner != owner || (H.l_hand && H.r_hand))
+	if (next_work_recipe() != "planks" || work_safety_reason() || !inactive_work_reachable(H, mill) || !mill.is_primitive_mill() || mill.inactive_blade_owner != owner || (H.l_hand && H.r_hand))
 		return FALSE
 	var/obj/item/weapon/storage/internal/holder = work_storage()
 	if (!logs || work_logs != logs || logs.loc != holder)
@@ -190,9 +259,49 @@
 	storage_note_inserted(work_bark, body)
 	holder.update_icon()
 	planks_cut++
-	cut_orders[1]--
-	if (!cut_orders[1])
-		cut_orders.Cut(1, 2)
+	finish_work_batch(1)
+
+/datum/agent_character/inactive_slot/proc/can_cut_brick_order(obj/structure/workshop_machine/masons_saw/mill, obj/item/stack/material/stone/stone)
+	var/mob/living/human/H = body
+	if (next_work_recipe() != "stone_bricks" || !istype(stone) || (H.l_hand != stone && H.r_hand != stone) || work_safety_reason() || !inactive_work_reachable(H, mill))
+		return FALSE
+	var/obj/item/weapon/storage/internal/holder = work_storage()
+	if (QDELETED(work_bricks) || work_bricks?.loc != holder || work_bricks.amount + 2 > work_bricks.max_amount)
+		work_bricks = null
+	return work_bricks || work_has_room(1, 4)
+
+/datum/agent_character/inactive_slot/proc/store_brick_output(quantity)
+	var/obj/item/weapon/storage/internal/holder = work_chest.storage
+	if (work_bricks)
+		work_bricks.amount += quantity
+	else
+		work_bricks = new(holder, quantity, FALSE)
+	work_bricks.update_icon()
+	work_bricks.update_strings()
+	storage_note_inserted(work_bricks, body)
+	holder.update_icon()
+	bricks_cut += quantity
+	finish_work_batch(quantity)
+
+/datum/agent_character/inactive_slot/proc/advance_brick_order(mob/living/human/H)
+	var/obj/item/stack/material/stone/stone = istype(H.l_hand, /obj/item/stack/material/stone) ? H.l_hand : H.r_hand
+	if (!istype(stone) || stone.loc != H || stone.amount < 1)
+		work_wait("Waiting for a stone block held by the worker.")
+		return
+	if (!crafting_recipe_allowed(H, "/obj/item/stack/material/stonebrick"))
+		work_wait("The worker needs the research required to cut stone bricks.")
+		return
+	for (var/obj/structure/workshop_machine/masons_saw/mill in view(1, H))
+		if (!mill.anchored || mill.busy || !can_cut_brick_order(mill, stone))
+			continue
+		status = "working"
+		detail = work_detail("Cutting a pair of stone bricks.")
+		if (mill.saw_blocks(H, stone, src))
+			work_step_done("Stored two stone bricks.")
+		else
+			work_wait("The masonry cut was interrupted or the workshop changed.")
+		return
+	work_wait("Waiting for an anchored mason's saw and room in the chest.")
 
 /datum/agent_character/inactive_slot/proc/work_wait(reason)
 	if (!still_registered())
@@ -229,7 +338,11 @@
 	admission = persistence_admission_identity
 	var/mob/living/human/H = body
 	work_storage()
-	if (length(cut_orders) && work_logs)
+	var/recipe = next_work_recipe()
+	if (recipe == "stone_bricks")
+		advance_brick_order(H)
+		return
+	if (recipe == "planks" && work_logs)
 		var/blocked
 		for (var/obj/structure/sawmill/mill in view(1, H))
 			if (!mill.is_primitive_mill() || !inactive_work_reachable(H, mill))
@@ -294,22 +407,36 @@
 	var/selection = character_slot_state(account)["selection"]
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?[account]
 	var/local = inactive_slot_local_world()
-	if (local && action == "queue_planks" && (J?.slot != slot || J.action != "wood_orders" || !J.current()))
+	if (action == "resume_workshop")
+		if (!local)
+			dispatch_inactive_job(C, account, slot, "resume_workshop")
+			return
+		var/refusal = agent_control.start_inactive_slot_job(account, active, slot, "wood_orders", C, null, null, TRUE)
+		if (refusal)
+			to_chat(C, SPAN_WARNING(refusal))
 		return
-	var/quantity = player_input(C, action == "queue_planks" ? "How many planks should this order cut (1-40)?" : "Keep at least how many logs in the designated chest (1-40)? Felling a tree may put the stock above the target.", "Wood and plank orders", 7, "num", can_cancel = TRUE)
+	var/recipe = action == "queue_planks" ? "planks" : (action == "queue_bricks" ? "stone_bricks" : null)
+	if (local && recipe && (J?.slot != slot || J.action != "wood_orders" || !J.current()))
+		return
+	var/prompt = "Keep at least how many logs in the designated chest (1-40)? Felling a tree may put the stock above the target."
+	if (recipe == "planks")
+		prompt = "How many planks should this order cut (1-40)?"
+	if (recipe == "stone_bricks")
+		prompt = "How many stone bricks should this order cut? Choose an even number from 2 to 40. Leave stone blocks in the worker's hand beside an anchored mason's saw."
+	var/quantity = player_input(C, prompt, "Workshop orders", recipe == "stone_bricks" ? 2 : 7, "num", can_cancel = TRUE)
 	if (isnull(quantity) || !C || directory[account] != C || C.character_slot != active || character_slot_state(account)["selection"] != selection || !can_use_window(C.mob))
 		return
-	if (!inactive_work_quantity(quantity, 40))
-		to_chat(C, SPAN_WARNING("Choose a whole number from 1 to 40."))
+	if (recipe ? !inactive_work_recipe_quantity(recipe, quantity) : !inactive_work_quantity(quantity, 40))
+		to_chat(C, SPAN_WARNING(recipe == "stone_bricks" ? "Choose an even number from 2 to 40." : "Choose a whole number from 1 to 40."))
 		return
 	if (!local)
-		dispatch_inactive_job(C, account, slot, action == "queue_planks" ? "queue_planks" : "wood_orders", quantity)
+		dispatch_inactive_job(C, account, slot, recipe ? "queue_work" : "wood_orders", quantity, recipe)
 		return
 	var/reason
-	if (action == "queue_planks")
+	if (recipe)
 		if (J != agent_control.inactive_slot_jobs?[account])
 			return
-		reason = J.queue_planks(quantity)
+		reason = J.queue_work_order(recipe, quantity)
 	else
 		reason = agent_control.start_inactive_slot_job(account, active, slot, "wood_orders", C, null, quantity)
 	if (reason)

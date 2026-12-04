@@ -182,8 +182,13 @@ def run_sharded_custody(root, run_world, workshop=False, faction_only=False):
             checks, _ = run_regions(worlds)
             restarted = stage_world('workshop-restarted', 'alpha')
             (restarted / 'workshop-restart').touch()
-            shutil.copytree(root / 'workshop-alpha' / 'map_saves', restarted / 'map_saves')
-            restored, _ = run_regions({restarted: 'alpha'})
+            saved_home = root / 'workshop-alpha'
+            shutil.copytree(saved_home / 'map_saves', restarted / 'map_saves')
+            # Preserve the region's pending shared slot record across its restart.
+            shutil.copy2(saved_home / 'data/player_records.json', restarted / 'workshop-player-records.json')
+            resumed_from = stage_world('workshop-resume-source', 'beta')
+            (resumed_from / 'workshop-resume-source').touch()
+            restored, _ = run_regions({restarted: 'alpha', resumed_from: 'beta'})
             if coordinator.homes() != homes or any(request(region, '/accounts')['requests'] for region in endpoints):
                 raise RuntimeError('Workshop changed the authoritative home or queued a home operation')
             return checks + restored

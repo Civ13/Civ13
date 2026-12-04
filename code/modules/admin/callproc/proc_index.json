@@ -12800,7 +12800,7 @@
 "/obj/structure/workshop_machine/lathe:turn_part": ["mob/living/human/H, obj/item/stack/material/S, label", "Has H turn the part label from stack S on the lathe. Returns the part made, or null."],
 "/obj/structure/workshop_machine/lathe:turn_refusal": ["part_type, material_name", "Returns the reason this lathe cannot turn part_type from material_name, or null."],
 "/obj/structure/workshop_machine/lathe:turner_ready": ["mob/living/human/H, obj/item/I", "Returns TRUE when H is next to the lathe, holding item I, and able to work it."],
-"/obj/structure/workshop_machine/masons_saw:saw_blocks": ["mob/living/human/H, obj/item/stack/material/S", "Saws stone S into blocks for H. Returns the number of cuts made."],
+"/obj/structure/workshop_machine/masons_saw:saw_blocks": ["mob/living/human/H, obj/item/stack/material/S, datum/agent_character/inactive_slot/job", "Saws stone S into blocks for H. Returns the number of cuts made."],
 "/obj/structure/workshop_machine/mercury_retort:amalgam_lumps": ["", "Returns the total number of amalgam lumps loaded in the retort."],
 "/obj/structure/workshop_machine/mercury_retort:fire_retort": ["obj/item/stack/S, mob/living/human/H", "Fires the retort with fuel S for H, if it is anchored and charged."],
 "/obj/structure/workshop_machine/mercury_retort:load_amalgam": ["obj/item/stack/ore/amalgam/A, mob/living/human/H", "Loads amalgam A into the retort for H, as far as there is room."],
