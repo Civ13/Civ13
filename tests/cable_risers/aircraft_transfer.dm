@@ -64,6 +64,13 @@
 	if (H.put_in_active_hand(coil))
 		I.attackby(coil, H)
 		H.drop_from_inventory(coil)
+	// Leave the disposable installation tools on the ground before takeoff.
+	var/turf/tool_drop = locate(3, 3, 1)
+	if (!QDELETED(coil))
+		coil.forceMove(tool_drop)
+	for (var/turf/T in list(source, site))
+		for (var/obj/item/weapon/wrench/W in T)
+			W.forceMove(tool_drop)
 	riser_check("the wired inlet takes the existing local lead", I.connected() && I.powersource == feed && !I.peer && !spare.powersource, TRUE)
 	E.fueltank.reagents.add_reagent(E.fuels[1], 150, safety = TRUE)
 	E.turn_on(H)
