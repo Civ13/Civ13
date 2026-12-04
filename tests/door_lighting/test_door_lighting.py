@@ -1,4 +1,5 @@
 """Exercise completed door transitions with the production turf lighting hooks."""
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -292,6 +293,68 @@ class DoorLightingTests(unittest.TestCase):
                 self.assertEqual(updates, [False, True])
                 self.assertEqual(user.messages, ['You open the port.', 'You close the port.'])
                 self.assertEqual(user.waits, [(35, port)] * 3)
+
+
+class ElevatorTravelTests(unittest.TestCase):
+    def test_elevator_moves_loose_cargo_and_passengers_but_keeps_installed_lamps(self):
+        controls = source_adapter.read(CONTROLS_SOURCE)
+        body = source_adapter.extract(controls, '/obj/structure/elevator_button/attack_hand')
+        body = re.sub(r'\b(\d+) SECONDS\b', r'(\1 * 10)', body)
+        body = re.sub(r'(?<=, )(/obj/[\w/]+)(?=\))', r'"\1"', body)
+
+        def istype(entity, kind):
+            kind = kind.rstrip('/')
+            return entity.dm_type == kind or entity.dm_type.startswith(kind + '/')
+
+        def movable(dm_type, level, *, anchored=False):
+            entity = SimpleNamespace(dm_type=dm_type, z=level, anchored=anchored)
+
+            def set_z(destination):
+                entity.z = destination
+                return True
+
+            entity.persistence_set_z = set_z
+            return entity
+
+        for level in (1, 2):
+            with self.subTest(level=level):
+                button = movable('/obj/structure/elevator_button', level)
+                button.x, button.y = 43, 154
+                button.loc = button
+                button.next_activation = 0
+                button.gcDestroyed = button.gc_destroyed = False
+                button.visible_message = lambda _message: None
+                button.cancel_save_transfer = lambda: self.fail('Travel unexpectedly canceled')
+                lamp = movable('/obj/structure/lamp/lamp_big/alwayson', level, anchored=True)
+                passenger = movable('/mob/living/human', level)
+                cargo = movable('/obj/item', level)
+                cover = movable('/obj/covers', level)
+                entities = [button, lamp, passenger, cargo, cover]
+                env = {
+                    'deferred': lambda _delay: True,
+                    'istype': istype,
+                    'locate': lambda x, y, z: SimpleNamespace(x=x, y=y, z=z),
+                    'persistence_save_active': lambda: False,
+                    'playsound': lambda *_: None,
+                    'range': lambda _distance, center: [entity for entity in entities if entity.z == center.z],
+                    'to_chat': lambda *_: None,
+                    'typed_iter': lambda objects, kind: [obj for obj in objects if istype(obj, kind)],
+                    'world': SimpleNamespace(time=0),
+                }
+                fields = source_adapter.FIELDS
+                try:
+                    source_adapter.FIELDS += ('gcDestroyed', 'gc_destroyed', 'visible_message', 'cancel_save_transfer')
+                    travel = source_adapter.project(
+                        '/fixture/travel()\n' + body + '\n', '/fixture/travel', 'src, user', env, method=True
+                    )
+                finally:
+                    source_adapter.FIELDS = fields
+                travel(button, passenger)
+
+                destination = 3 - level
+                self.assertEqual((passenger.z, cargo.z), (destination, destination))
+                self.assertEqual((button.z, cover.z), (level, level))
+                self.assertEqual(lamp.z, level, 'The installed ceiling lamp traveled with the elevator')
 
 
 class Turf:
