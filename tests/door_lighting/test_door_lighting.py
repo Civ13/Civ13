@@ -10,6 +10,7 @@ import source_adapter
 
 DOOR_TYPE = '/obj/structure/simple_door'
 DOOR_SOURCE = 'code/game/objects/structures/door.dm'
+DOOR_FEATURES_SOURCE = 'code/game/objects/structures/door_features.dm'
 KEY_DOOR_SOURCE = 'code/game/objects/structures/key_doors/key_door.dm'
 CONTROLS_SOURCE = 'code/game/objects/controls.dm'
 SHIPWALLS_SOURCE = 'code/game/turfs/ships/shipwalls.dm'
@@ -43,6 +44,9 @@ class DoorLightingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         door = source_adapter.read(DOOR_SOURCE)
+        door_features = source_adapter.read(DOOR_FEATURES_SOURCE).replace(
+            'open ? TRUE : FALSE', '(TRUE if open else FALSE)'
+        )
         key_door = source_adapter.read(KEY_DOOR_SOURCE)
         controls = source_adapter.read(CONTROLS_SOURCE)
         shipwalls = source_adapter.read(SHIPWALLS_SOURCE)
@@ -56,7 +60,9 @@ class DoorLightingTests(unittest.TestCase):
         breached = key_door.split("playsound(src.loc, 'sound/weapons/heavysmash.ogg', 50, 1)", 1)[1]
         env = {
             'isturf': lambda value: isinstance(value, Turf),
-            'los_invalidate': lambda *_: None,
+            'los_invalidate': lambda door, possible_opacity: door.los_invalidations.append(
+                (door.opacity, possible_opacity)
+            ),
             'sun_wall_geometry_changed': lambda _turf: None,
             'typed_iter': lambda objects, _kind: objects,
         }
@@ -64,13 +70,14 @@ class DoorLightingTests(unittest.TestCase):
         try:
             source_adapter.FIELDS += (
                 'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'refresh_door_lighting',
-                'has_opaque_atom', 'affecting_lights',
+                'has_opaque_atom', 'affecting_lights', 'update_fitting_overlays',
                 'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
             )
             for name, source, declaration, args in (
                 ('recalc', turf, '/turf/proc/recalc_atom_opacity', 'src'),
                 ('reconsider', turf, '/turf/proc/reconsider_lights', 'src'),
                 ('refresh_lighting', door, DOOR_TYPE + '/proc/refresh_door_lighting', 'src, old_opacity'),
+                ('set_judas_open', door_features, DOOR_TYPE + '/proc/set_judas_open', 'src, open'),
                 ('refresh_gate_lighting', controls, '/obj/structure/gate/blast/proc/refresh_gate_lighting', 'src'),
                 ('open', completed_transition(opened, '\t\t', 'FALSE'), '/fixture/transition', 'src'),
                 ('close', completed_transition(closed, '\t\t', 'TRUE'), '/fixture/transition', 'src'),
@@ -106,7 +113,7 @@ class DoorLightingTests(unittest.TestCase):
 
     def fixture(self, *, transparent=False, extra_blocker=False):
         door = SimpleNamespace(opacity=not transparent, density=True, state=False, override_opacity=transparent,
-                               judas_open=False)
+                               judas_open=False, los_invalidations=[], update_fitting_overlays=lambda: None)
         door.refresh_door_lighting = self.refresh_lighting.__get__(door)
         turf = door.loc = Turf()
         turf.opacity = False
@@ -152,6 +159,25 @@ class DoorLightingTests(unittest.TestCase):
         self.close(door)
 
         self.assertEqual((door.density, door.opacity, turf.has_opaque_atom, door.state), (True, False, False, False))
+        self.assertEqual(updates, [])
+
+    def test_sliding_hatch_invalidates_los_on_each_opacity_change(self):
+        door, turf, updates = self.fixture()
+        self.set_judas_open(door, True)
+        self.assertEqual((door.judas_open, door.opacity, turf.has_opaque_atom), (True, False, False))
+        self.assertEqual(door.los_invalidations, [(True, True)])
+
+        self.set_judas_open(door, False)
+        self.assertEqual((door.judas_open, door.opacity, turf.has_opaque_atom), (False, True, True))
+        self.assertEqual(door.los_invalidations, [(True, True), (False, True)])
+        self.assertEqual(updates, [False, True])
+
+    def test_sliding_hatch_on_transparent_door_does_not_invalidate_los(self):
+        door, _, updates = self.fixture(transparent=True)
+        self.set_judas_open(door, True)
+        self.set_judas_open(door, False)
+        self.assertFalse(door.opacity)
+        self.assertEqual(door.los_invalidations, [])
         self.assertEqual(updates, [])
 
     def test_breach_recalculates_then_queues_stationary_light(self):
