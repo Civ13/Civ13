@@ -194,9 +194,7 @@ var/global/los_eye_offsets_paused = FALSE
 		return TRUE
 	var/n = index(i, j)
 	var/need = required[n]
-	if (isnull(need))
-		return TRUE
-	return ground[n] * LOS_TERRAIN_RELIEF + top + LOS_TERRAIN_ALLOWANCE >= need - LOS_TERRAIN_EPSILON
+	return isnull(need) || (ground[n] * LOS_TERRAIN_RELIEF + top + LOS_TERRAIN_ALLOWANCE >= need - LOS_TERRAIN_EPSILON)
 
 // Fills the field for an eye at the tile (x, y, z) shifted by (fx, fy) tiles,
 // each within half a tile. Returns FALSE for flat ground.
