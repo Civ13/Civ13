@@ -324,11 +324,6 @@
 	var/datum/agent_character/disconnect/C = disconnect_protection_leases?[account]
 	return C?.body == H ? C : null
 
-/// Captures the player handover before shared timed work starts. Human input clears it first.
-/proc/agent_handover_in_progress(mob/user)
-	var/datum/agent_character/C = agent_character_for(user)
-	return C?.handover_ckey ? C : null
-
 /// Ends the account's player handover even when its new client first reaches the lobby.
 /datum/agent_control/proc/player_reconnected(account)
 	revoke_disconnect_protection(account)

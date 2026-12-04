@@ -85,6 +85,7 @@ var/global/list/underground_live_levels = list()
 		W.underground_opened()
 	if (old_density != W.density)
 		power_point_barrier_changed(W)
+	sun_wall_geometry_changed(W)
 	return W
 
 /// Copies direction, icon and decals from other onto this turf. Returns FALSE when other is not the same type.

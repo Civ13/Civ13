@@ -275,6 +275,20 @@ class AtlasReaderViewContract(unittest.TestCase):
   self.assertLess(view.index('if (!islist(cached))'),view.index('reference.resource_info(viewer, resource)'))
 
 class AtlasEntityReferenceContract(unittest.TestCase):
+ def test_storage_pit_acquisition_is_guidance_only(self):
+  atlas=json.loads((ROOT/'UI/crafting-atlas.json').read_text())
+  pit='/obj/structure/storage_container/storage_pit'
+  lining='/obj/item/weapon/storage_pit_lining'
+  self.assertTrue(atlas['resources'][pit]['entity'])
+  self.assertIn('storage pit',atlas['resources'][lining]['desc'])
+  route=atlas['acquisition'][pit][0]
+  self.assertIs(route['guidance_only'],True)
+  self.assertEqual(route['inputs'],[lining])
+  self.assertEqual(route['step_reference'],{'label':'pit lining','id':lining})
+  self.assertIn('shovel or digging stick',route['steps'][0])
+  self.assertIn('adjacent bare grass, dirt, sand or snow',route['steps'][1])
+  self.assertFalse(any(out['id']==pit for recipe in atlas['recipes'] for out in recipe['outputs']))
+
  def test_reference_entries_are_named_public_types_outside_the_recipe_graph(self):
   import sys
   sys.path.insert(0,str(ROOT/'scripts'))
@@ -304,7 +318,9 @@ class AtlasEntityReferenceContract(unittest.TestCase):
   for key,value in entities.items():
    self.assertEqual(value['type'],key)
    self.assertNotIn(key,used)
-   self.assertNotIn(key,catalog['acquisition'])
+   for route in catalog['acquisition'].get(key,[]):
+    self.assertIs(route.get('guidance_only'),True,key)
+    self.assertNotIn('outputs',route,key)
    self.assertIsNone(INTERNAL.search(key),key)
    self.assertIsNone(GUARDED.search(value['name']+' '+value.get('desc','')),key)
    self.assertNotRegex(value['name'],r'[\[\]<>]',key)

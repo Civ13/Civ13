@@ -37,11 +37,13 @@ class LogWallTests(unittest.TestCase):
         turf_source = source_adapter.read('code/modules/lighting/lighting_turf.dm')
         updates = []
         invalidations = []
+        shadow_changes = []
         env = {
             'LOG_WALL_LOGS': define('LOG_WALL_LOGS'),
             'istype': lambda atom: atom is turf,
             'typed_iter': lambda objects, _kind: objects,
             'los_invalidate': lambda atom, changed: invalidations.append((atom, changed)),
+            'sun_wall_geometry_changed': lambda site: shadow_changes.append(site.has_opaque_atom),
         }
         fields = source_adapter.FIELDS
         try:
@@ -72,6 +74,7 @@ class LogWallTests(unittest.TestCase):
         self.assertTrue(wall.opacity)
         self.assertTrue(turf.has_opaque_atom)
         self.assertEqual(updates, [True])
+        self.assertEqual(shadow_changes, [True])
         self.assertEqual(invalidations, [(wall, True)])
 
     def test_included_after_wall_types(self):

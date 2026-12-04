@@ -9,7 +9,7 @@
 // - Time of day: a game day is 2 real hours (six 20-minute phases), and every
 //   region shows the same moment moved by its time zone, one hour per 15
 //   degrees of longitude. Real midnight UTC is game midnight at longitude 0.
-// - Seasons: each season lasts config.season_duration_minutes (60 by
+// - Seasons: each season lasts config.season_duration_minutes (90 by
 //   default). Southern regions (sun_latitude below 0) have the opposite
 //   season. The world still steps through its ordinary season transitions
 //   (terrain, water, plants), one at a time, until it matches the calendar.
@@ -114,11 +114,11 @@ var/global/world_calendar_season_requested = 0
 	var/list/p = world_calendar_phase_at(world_calendar_local_minute(longitude))
 	return p[1]
 
-/// Returns the season length in minutes from config, defaulting to 60.
+/// Returns the season length in minutes from config, defaulting to 90.
 /proc/world_calendar_season_minutes()
-	var/minutes = config ? config.season_duration_minutes : 60
+	var/minutes = config ? config.season_duration_minutes : DEFAULT_SEASON_DURATION_MINUTES
 	if (!isnum(minutes) || minutes < 1 || minutes > 1440)
-		minutes = 60
+		minutes = DEFAULT_SEASON_DURATION_MINUTES
 	return round(minutes)
 
 // list(season, real minutes into it, real minutes left) for a hemisphere

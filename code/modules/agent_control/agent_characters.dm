@@ -25,6 +25,7 @@
 	var/handover_owner // exact durable slot at consent
 	var/handover_discord_link
 	var/client/handover_client
+	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
 	var/list/messages = list()
@@ -216,6 +217,23 @@
 	agent_control.reload()
 	if (handover_current(queue_generation))
 		addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
+
+/// Timed actions retain the handover present at admission, without adopting a replacement grant.
+/proc/agent_handover_in_progress(mob/user)
+	var/datum/agent_character/C = agent_character_for(user)
+	return C?.handover_dispatches ? C : null
+
+/// Marks game calls made by a player handover while leaving idle consent independent of manual work.
+/datum/agent_character/proc/dispatch_handover(datum/callback/action)
+	if (!handover_ckey)
+		return action.Invoke()
+	handover_dispatches++
+	try
+		. = action.Invoke()
+	catch (var/exception/E)
+		handover_dispatches--
+		throw E
+	handover_dispatches--
 
 /// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
@@ -846,7 +864,7 @@
 		agent_fail("cooldown", "wait [wait] ticks")
 	if (action != "say") // speech changes nothing an observation guards, and the voice thread speaks between turns
 		C.queue_guard = null // manual actions invalidate an earlier autopilot observation
-	return perform_step(A, C, req)
+	return C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, req))
 
 // One character action. Callers check wait_for() first. Clicks, use and
 // crafting can start timed work (do_after); a Topic reply must not sleep, so
@@ -854,9 +872,11 @@
 /// Performs one character action step for agent A and returns the result. Fails on unknown actions.
 /datum/agent_control/proc/perform_step(datum/agent_identity/A, datum/agent_character/C, list/req, from_queue = FALSE)
 	var/mob/living/M = C.body
+	var/generation = C.queue_generation
+	if (!C.handover_current(generation))
+		agent_fail("forbidden", "that character is not under this agent's control")
 	// Topic calls have no usr; click, pull and emote paths read it as the actor.
 	usr = M
-	var/generation = C.queue_generation
 	var/action = lowertext("[req["do"]]")
 	var/detail = ""
 	if (!(action in agent_character_actions()))
@@ -909,7 +929,7 @@
 			if (persistence_sleep_transfer_blocked())
 				agent_fail("busy", "wait for the world save or load to finish")
 			spawn(300)
-				if (C.handover_current(generation) && sleeper && !QDELETED(sleeper))
+				if (C.handover_current(generation, TRUE) && sleeper && !QDELETED(sleeper))
 					sleeper.finish_wake_up()
 			detail = "waking in 30 seconds"
 		if ("ooc")
@@ -955,7 +975,7 @@
 					if (!C.handover_current(generation))
 						return
 					usr = M
-					M.ClickOn(target, params)
+					C.dispatch_handover(CALLBACK(M, TYPE_PROC_REF(/mob, ClickOn), target, params))
 		if ("use")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -975,9 +995,9 @@
 						return
 					usr = M
 					if (secondary)
-						I.secondary_attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, secondary_attack_self), M))
 					else
-						I.attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, attack_self), M))
 		if ("craft")
 			var/obj/item/stack/S = M.get_active_hand()
 			if (istype(S))
@@ -1002,7 +1022,7 @@
 					if (!C.handover_current(generation))
 						return
 					usr = M
-					S.Topic("", href)
+					C.dispatch_handover(CALLBACK(src, PROC_REF(craft_character_topic), S, href))
 		if ("equip")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -1082,6 +1102,9 @@
 			agent_fail("bad_args", "do must be one of [jointext(agent_character_actions(), ", ")]")
 	log_admin("AGENT [A.name]: character_act [action] as [M] ([agent_ref(M)]) [detail]")
 	return list("done" = action, "self" = character_state(C))
+
+/datum/agent_control/proc/craft_character_topic(obj/item/stack/S, list/href)
+	S.Topic("", href)
 
 // Material stacks pick their recipe list for the user when the menu opens
 // (era, faction, race); do the same before reading or using it.
@@ -1397,8 +1420,8 @@
 		try
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
-			var/list/result = perform_step(A, C, step, TRUE)
-			if (generation != C.queue_generation || !C.still_registered())
+			var/list/result = C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))
+			if (!C.handover_current(generation) || generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
 			var/count = (step["count"] || 0) + 1
@@ -1470,6 +1493,7 @@
 	var/datum/agent_character/C = agent_character_for(M)
 	if (C?.handover_ckey == ckey && ckey)
 		agent_human_input()
+		log_admin("AGENT handover: [key_name(src)] took back control of [M].")
 		return
 	agent_control.reload()
 	if (!agent_control.enabled() || !agent_control.allow_handover || !ckey || IsGuestKey(key))

@@ -50,6 +50,7 @@ var/observe_runtime_error = FALSE
 		observe_queue_checks()
 		observe_action_contract_checks()
 		observe_disconnect_protection_checks()
+		observe_verified_handover()
 		observe_view_checks()
 		if (!fexists("memory-slots.sav"))
 			observe_bed_settling_checks()

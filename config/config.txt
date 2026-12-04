@@ -32,9 +32,9 @@ LOBBY_COUNTDOWN 90
 # Round End Time: This is the amount of time after the round ends that players have to murder death kill each other.
 ROUND_END_COUNTDOWN 90
 
-## Shared season length in minutes (1-1440, fractions allowed). Map-specific
-## calendars keep their explicit timing; already pending saved timers keep their remainder.
-SEASON_DURATION_MINUTES 60
+## Shared season length in minutes (1-1440, fractions allowed). Leave commented
+## to inherit the shared default and keep existing standard lineage dates.
+# SEASON_DURATION_MINUTES 90
 
 ## Faction recruitment stations: days before an application or approved offer
 ## expires (1-60), pending applications per faction (1-500) and minutes between

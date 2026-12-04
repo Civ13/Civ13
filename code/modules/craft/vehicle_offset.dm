@@ -347,6 +347,24 @@ var/global/list/vehicle_offset_riders = list()
 	var/cy = A.y + round((A.step_y - oy + VEHICLE_OFFSET_HALF) / VEHICLE_OFFSET_TILE)
 	return locate(cx, cy, A.z)
 
+/// Returns the tile under a barrel's centre, relative to a deck with an optional pixel offset.
+/proc/craft_barrel_footing(obj/item/weapon/reagent_containers/glass/barrel/B, ox = 0, oy = 0)
+	if (!isturf(B.loc))
+		return null
+	if (B.bound_x || B.bound_y || B.bound_width != VEHICLE_OFFSET_TILE || B.bound_height != VEHICLE_OFFSET_TILE)
+		return B.loc
+	return vehicle_offset_turf_under(B, ox, oy)
+
+// A dragged barrel can be centred on deck while BYOND files its lower-left corner over water.
+// Test the centre, since the footprint can also overlap barrels that are still ashore.
+/// Finds the loose barrels centred on the supplied deck tiles before a turn.
+/proc/craft_turn_barrels(list/deck, ox = 0, oy = 0)
+	. = list()
+	for (var/turf/T in deck)
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in T)
+			if (!QDELETED(B) && craft_barrel_footing(B, ox, oy) == T)
+				.[B] = T
+
 // One pulse at the current speed: x first, then y. Returns TRUE if anything moved.
 /// Advances the vehicle by one pulse of its speed and redraws what it carries.
 /datum/vehicle_offset/proc/pulse()

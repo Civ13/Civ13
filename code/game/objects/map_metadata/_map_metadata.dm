@@ -1207,9 +1207,9 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return max(100, round(c[3] * 600) + 50)
 	var/minutes = season_duration_minutes
 	if (isnull(minutes))
-		minutes = config ? config.season_duration_minutes : 60
+		minutes = config ? config.season_duration_minutes : DEFAULT_SEASON_DURATION_MINUTES
 	if (!isnum(minutes) || minutes < 1 || minutes > 1440)
-		minutes = 60
+		minutes = DEFAULT_SEASON_DURATION_MINUTES
 	return minutes * 600
 
 /// Returns the next season phase in the cycle, or null if the cycle is invalid.

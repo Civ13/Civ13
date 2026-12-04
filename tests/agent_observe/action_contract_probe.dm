@@ -203,3 +203,67 @@
 	fdel("SQL/approved.txt")
 	qdel(target)
 	qdel(H)
+
+// The isolated world has no client connections. Supply only the session's
+// body/owner check here; all file, link and queue authority stays production.
+/datum/agent_character/observe_player/handover_owner_current()
+	var/mob/living/human/H = body
+	return H.persistence_owner_ckey == handover_owner
+
+/obj/item/observe_handover_work
+	var/started = FALSE
+	var/finished = FALSE
+
+/obj/item/observe_handover_work/attack_self(mob/living/user)
+	started = TRUE
+	if (do_after(user, 8, src, progress = FALSE))
+		finished = TRUE
+
+/proc/observe_player_handover(key, x)
+	var/mob/living/human/H = new(locate(x, 17, 1))
+	var/datum/agent_character/observe_player/C = new
+	C.body = H
+	C.handover_ckey = key
+	C.handover_owner = owner_key_for(key, 2)
+	H.take_persistence_ownership(C.handover_owner)
+	C.handover_discord_link = agent_player_discord_link(C.handover_owner)
+	agent_characters[H] = C
+	return C
+
+/proc/observe_verified_handover()
+	var/first_link = "linkone=100000000000000001"
+	var/second_link = "linktwo=100000000000000002"
+	fdel("SQL/approved.txt")
+	observe_check(findtext(agent_player_link_refusal("linkone", null, TRUE), "unavailable"), "handover refuses unavailable authority")
+	text2file("[first_link]\n[second_link]", "SQL/approved.txt")
+	observe_check(!agent_player_link_refusal(owner_key_for("linkone", 2), null, TRUE), "handover admits a current durable link for the exact slot")
+	observe_check(findtext(agent_player_link_refusal("unlinked", null, TRUE), "Verify Discord") && !agent_player_discord_link("d:100000000000000003"), "unlinked owners and Discord IDs without durable binding cannot delegate")
+	agent_control.allow_handover = TRUE
+	var/datum/agent_character/first = observe_player_handover("linkone", 16)
+	var/datum/agent_character/second = observe_player_handover("linktwo", 20)
+	var/obj/item/observe_handover_work/work = new(get_turf(first.body))
+	var/obj/item/observe_handover_work/other_work = new(get_turf(second.body))
+	var/held_first = first.body.put_in_active_hand(work)
+	var/held_second = second.body.put_in_active_hand(other_work)
+	observe_check(held_first && held_second, "each fixture actor holds its own timed-use item")
+	var/first_result = observe_call("queue", first, list("actions" = list(list("do" = "use"), list("do" = "face", "dir" = "west"))))
+	var/second_result = observe_call("queue", second, list("actions" = list(list("do" = "use"))))
+	observe_check(islist(first_result) && islist(second_result), "the real queue admits separate linked actions ([json_encode(first_result)], [json_encode(second_result)])")
+	sleep(2)
+	observe_check(work.started && other_work.started && !work.finished, "two actors have started real queued game waits ([json_encode(first.queue_state())], [json_encode(second.queue_state())])")
+	fdel("SQL/approved.txt")
+	text2file(second_link, "SQL/approved.txt")
+	sleep(10)
+	observe_check(!work.finished && !first.queue.len && !agent_character_for(first.body), "unlink prevents a yielded action's effect and cancels its queued suffix")
+	observe_check(other_work.finished && second.can_drive(observe_identity()), "the other linked actor finishes independently")
+	fdel("SQL/approved.txt")
+	text2file("malformed", "SQL/approved.txt")
+	observe_check(findtext(agent_player_link_refusal(second.handover_owner, second.handover_discord_link, TRUE), "unavailable") && !agent_player_discord_link(second.handover_owner), "malformed authority differs from a confirmed unlink and does not expose last-good grants")
+	observe_check(second.end_handover("fixture manual reclaim") && !agent_character_for(second.body), "manual reclaim does not require available verification")
+	observe_check(do_after(second.body, 1, progress = FALSE), "ordinary timed gameplay remains available after reclaim")
+	agent_control.allow_handover = FALSE
+	fdel("SQL/approved.txt")
+	qdel(work)
+	qdel(other_work)
+	qdel(first.body)
+	qdel(second.body)

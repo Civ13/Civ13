@@ -160,16 +160,34 @@
 	var/list/shipment = party_freight_shipment(text)
 	if (!shipment || shipment["party"] != party)
 		return
-	busy = TRUE
-	var/list/result = transfer_bridge.begin_escrow(land, list(safehouse_forward_payload(text, destinations[land], shipment)), TRUE)
-	busy = FALSE
-	if (!result)
+	if (D.busy)
+		to_chat(H, SPAN_WARNING("That depot is handling another shipment. Try again in a moment."))
+		return
+	if (!forward_shipment(D, text, land, destinations[land], shipment, bridge))
 		to_chat(H, SPAN_WARNING("The other lands cannot be reached right now. Try again later."))
 		return
-	// Recorded: the shipment leaves this land now, without sleeping.
-	D.freight -= text
 	log_game("Party freight: [key_name(H)] forwarded [shipment["name"]] ([shipment["id"]]) for [party] to [land] as [destinations[land]].")
 	to_chat(H, SPAN_NOTICE("[shipment["name"]] is on its way to your safe house in [safehouse_forward_land_name(land)]."))
+
+/// Holds both depots while the relay records a forward from the holding depot.
+/obj/structure/safehouse_depot/proc/forward_shipment(obj/structure/safehouse_depot/D, text, land, destination_party, list/shipment, datum/transfer_bridge/bridge)
+	if (busy || QDELETED(D) || D.busy || !(text in D.freight))
+		return FALSE
+	// All posts can recall this freight. Keep it at D, but unavailable for
+	// recall or another forward until the relay answers and the debit is known.
+	busy = TRUE
+	D.busy = TRUE
+	var/list/result
+	try
+		result = bridge.begin_escrow(land, list(safehouse_forward_payload(text, destination_party, shipment)), TRUE)
+	catch (var/exception/E)
+		log_game("Party freight: forwarding [shipment["id"]] failed: [E].")
+	if (!QDELETED(D))
+		if (result)
+			D.freight -= text
+		D.busy = FALSE
+	busy = FALSE
+	return !!result
 
 #undef SAFEHOUSE_FORWARD_TEXT
 #undef SAFEHOUSE_FORWARD_PAYLOAD

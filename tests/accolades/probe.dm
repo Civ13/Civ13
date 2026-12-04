@@ -23,6 +23,10 @@ var/accolade_probe_durable = TRUE
 	return accolade_probe_durable
 /mob/new_player/slot_name_probe/New()
 	return
+/datum/shared_records/return_wait_probe
+	var/now = "1809999950"
+/datum/shared_records/return_wait_probe/now_unix()
+	return now
 var/acc_failures = 0
 var/acc_runtime_error = FALSE
 /proc/acc_check(condition, label)
@@ -50,6 +54,7 @@ var/acc_runtime_error = FALSE
 		Master.start_timer_loop()
 		acc_checks()
 		acc_slot_name_checks()
+		acc_return_wait_checks()
 	catch(var/exception/e)
 		acc_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = acc_failures, "runtime_error" = acc_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -234,12 +239,6 @@ var/acc_runtime_error = FALSE
 	shared_records.add("ivy", "character_slot", list("slot" = 2, "points" = 100), "ivy", "", character_slot_record_id("character_slot", "ivy", 2))
 	character_slot_forget("ivy")
 	acc_check(character_slot_balance("ivy") == ivy_points - 100, "the same slot from two regions is paid for once")
-	// Switching back to a slot waits an hour.
-	shared_records.add("ivy", "character_switch", list("slot" = 2, "from" = 1), "ivy")
-	character_slot_forget("ivy")
-	ivy = character_slot_state("ivy")
-	acc_check(ivy["active"] == 2, "the account plays the slot it switched to")
-	acc_check(character_slot_return_wait(ivy, 1) > 3000 && !character_slot_return_wait(ivy, 2), "a slot left waits an hour")
 	// Kin: the account's other characters are named on examine.
 	var/mob/living/human/K1 = new /mob/living/human(locate(9, 6, 1))
 	K1.real_name = "Ivy Stone"
@@ -252,6 +251,9 @@ var/acc_runtime_error = FALSE
 	acc_check(english_list(K1.character_kin_names()) == "Ash Stone" && english_list(K2.character_kin_names()) == "Ivy Stone", "kin see each other's names")
 	acc_check(!length(M.character_kin_names()), "a single character has no kin")
 	acc_check(!K1.character_slot_body_refusal(), "a calm character may be left")
+	K1.justice_custody_left = 1
+	acc_check(K1.character_slot_body_refusal() == "is lawfully held by a court", "a character in custody may not be left")
+	K1.justice_custody_left = 0
 	K1.round_fact_hit_time = world.time
 	acc_check(K1.character_slot_body_refusal() == "was hurt in the last ten minutes", "a character just hurt may not be left")
 
@@ -267,6 +269,35 @@ var/acc_runtime_error = FALSE
 	frozen["faction:Sparta"] = list("test", "staff", world.realtime)
 	acc_check(province_claims_frozen("faction:Sparta") && !province_claims_frozen("faction:Rome"), "staff can freeze a side's claims")
 	acc_check(accolade_name("magistrate") == "Magistrate", "Magistrate is in the catalog")
+
+/proc/acc_return_wait_checks()
+	// Use the production journal and timestamps, with a fixed clock that crosses
+	// a rollover of the seven low Unix digits during the 90-second wait.
+	var/datum/shared_records/previous = shared_records
+	var/datum/shared_records/return_wait_probe/clock = new
+	shared_records = clock
+	var/account = "returnwaitprobe"
+	shared_records.add(account, "character_slot", list("slot" = 2, "points" = 100))
+	shared_records.add(account, "character_switch", list("slot" = 2, "from" = 1), account)
+	var/list/state = character_slot_state(account, TRUE)
+	acc_check(state["active"] == 2 && !character_slot_return_wait(state, 2), "the active slot has no return wait")
+	acc_check(character_slot_return_wait(state, 1) == 90, "a departure starts a 90-second return wait")
+	clock.journal = null // Reload the saved record through the ordinary journal reader.
+	clock.now = "1810000039"
+	state = character_slot_state(account, TRUE)
+	var/list/left = state["left"]
+	var/wait = character_slot_return_wait(state, 1)
+	acc_check(left["1"] == "1809999950" && wait == 1, "the reloaded departure still blocks return at 89 elapsed seconds")
+	var/page = region_gateway_roster_page(list(list(1, "First character", "wait", null, wait)))
+	acc_check(findtext(page, "Wait 1 more second before playing this character again.") && findtext(page, "gateway_tab=characters") && !findtext(page, "gateway_character_slot=1"), "a resting Gateway card offers refresh while the return wait remains")
+	clock.now = "1810000040"
+	acc_check(!character_slot_return_wait(state, 1), "return is allowed at exactly 90 elapsed seconds")
+	page = region_gateway_roster_page(list(list(1, "First character", "switch", null, 0)))
+	acc_check(findtext(page, "gateway_character_slot=1") && !findtext(page, "Resting"), "a ready Gateway card offers Switch")
+	clock.now = "1810000041"
+	acc_check(!character_slot_return_wait(state, 1) && left["1"] == "1809999950", "the slot stays ready without changing the saved departure")
+	character_slot_forget(account)
+	shared_records = previous
 
 /proc/acc_slot_name_checks()
 	var/mob/living/human/H = new(locate(6, 8, 1))

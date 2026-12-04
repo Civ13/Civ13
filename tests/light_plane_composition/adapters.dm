@@ -18,3 +18,9 @@
 	return 0
 /turf/proc/get_corner(i)
 	return null
+/proc/sun_wall_geometry_changed(turf/T)
+	return
+/proc/sun_ambient_shadow_x()
+	return 0
+/proc/sun_daylight_tint()
+	return null

@@ -186,8 +186,8 @@
 		</style>"}
 
 // One page of character cards (layout by Fable). A row is list(slot, safe
-// name, kind, summary), where kind is "current", "switch", "wait" or "locked"
-// and summary is the sheet from character_summary_for() or null. tabs is
+// name, kind, summary, wait), where kind is "current", "switch", "wait" or
+// "locked", summary is the saved sheet or null, and wait is in seconds. tabs is
 // ready-made markup placed above the heading. Each card is a portrait, the
 // name and its state, the saved sheet, and the card's one button.
 /proc/region_gateway_roster_page(list/rows, tabs = "")
@@ -229,7 +229,8 @@
 				button = "<a class='gw-btn' href='byond://?gateway_character_slot=[slot]'>Switch</a>"
 			if("wait")
 				pill = "<span class='gw-pill gw-warn'>Resting</span>"
-				detail = "Not ready to play again yet. Your current land's Characters window shows the time left."
+				detail = character_slot_return_wait_message(row[5])
+				button = "<a class='gw-btn' href='byond://?gateway_tab=characters'>Refresh</a>"
 			else
 				pill = "<span class='gw-pill'>Locked</span>"
 				detail = "Verify your account to play this character."
@@ -305,15 +306,16 @@
 			continue
 		var/list/entry = names["[slot]"]
 		var/name = islist(entry) && istext(entry[1]) ? html_encode(entry[1]) : "Character [slot]"
+		var/wait = slot == active ? 0 : character_slot_return_wait(state, slot)
 		var/kind = "locked"
 		if(slot == active)
 			kind = "current"
-		else if(character_slot_return_wait(state, slot))
+		else if(wait)
 			kind = "wait"
 		else if(region_gateway_roster_choice_allowed(C, state, slot))
 			kind = "switch"
 		// The sheet the character's land saved when they last slept in bed.
-		rows += list(list(slot, name, kind, character_summary_for(account, slot)))
+		rows += list(list(slot, name, kind, character_summary_for(account, slot), wait))
 	show_browse(C, region_gateway_roster_page(rows, region_gateway_tabs(C)), "window=gateway_characters;size=700x640")
 	return TRUE
 

@@ -304,7 +304,7 @@
 /datum/reagent/tannin
 	name = "Tannin"
 	id = "tannin"
-	description = "A bark-derived tanning solution used to turn dried hides into leather."
+	description = "A solution extracted from tree bark. Apply five units to one dry hide to make a sheet of leather."
 	reagent_state = LIQUID
 	color = "#571D06"
 	taste_description = "astringent bark"

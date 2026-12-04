@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$reviewRef = 'refs/heads/ci/windows-cloud-directx-setup'
+$reviewRef = 'refs/heads/ci/windows-loopback-smoke'
 $trustedRef = $env:GITHUB_REF -ceq 'refs/heads/master' -or (
     $env:GITHUB_REF -ceq $reviewRef -and $env:GITHUB_ACTOR -ieq 'valzargaming')
 if (!$IsWindows -or ![Environment]::Is64BitProcess -or

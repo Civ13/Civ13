@@ -34,7 +34,7 @@ only to pick the day.
 
 ## Seasons
 
-- Each season lasts `config.season_duration_minutes` (60 by default; keep it the same on
+- Each season lasts `config.season_duration_minutes` (90 by default, for a six-hour cycle; keep it the same on
   every region). The northern order is spring, summer, fall, winter, starting a spring
   at UTC midnight on the calendar's start day. Maps with `sun_latitude` below 0 have the
   opposite season. Tropical areas already read winter as the wet season and summer as
@@ -42,13 +42,16 @@ only to pick the day.
 - The world keeps its own season transitions (terrain, water, plants, debris decay). The
   calendar only decides when they run: `world_calendar_season_due()` is TRUE when the
   calendar's season differs from the world's, and the tick or the season loop then
-  queues one ordinary transition. A world that was down for a while steps through the
-  missed seasons one at a time.
+  queues one ordinary transition. A world that was down steps forward one season at a
+  time until it matches the current UTC phase.
 - `season_loop_delay()` wakes the loop at the calendar's next season, and
   `season_change_window()` returns the calendar's season window, so the status panel and
   `climate_season_fraction()` follow it.
 - Maps with their own `season_cycle`, and the custom Nomads calendars (Mountain, Ice
   Age), stay off the calendar.
+
+See [shared season duration](season-duration.md) for the common UTC boundaries
+when switching a group from 60 to 90 minutes and for the saved lineage clock.
 
 ## Admin tools
 

@@ -117,11 +117,14 @@ var/tk_runtime_error = FALSE
 
 	// Lighthouse beacon.
 	var/obj/structure/lighthouse_beacon/LB = new(locate(20, 10, 1))
-	var/obj/item/stack/ore/coal/C = new(locate(20, 9, 1))
+	var/mob/living/human/tk_fixture/KEEPER = new(locate(20, 9, 1))
+	var/obj/item/stack/ore/coal/C = new(get_turf(KEEPER))
 	C.amount = 5
-	LB.attackby(C, U)
+	LB.attackby(C, KEEPER)
 	tk_check(LB.fuel == 20 && C.amount == 4, "coal fuels the beacon")
-	LB.light_up()
+	var/obj/item/weapon/flame/lighter/zippo/F = new(get_turf(KEEPER))
+	F.lit = TRUE
+	LB.attackby(F, KEEPER)
 	tk_check(LB.lit && LB.icon_state == "beacon_lit" && LB.is_open_flame(), "lit, it shows and burns")
 	var/mob/living/human/tk_fixture/SAILOR = new(locate(30, 2, 1))
 	var/turf/ST = get_turf(SAILOR)
@@ -132,8 +135,31 @@ var/tk_runtime_error = FALSE
 	time_of_day = "Midday"
 	LB.told = list()
 	tk_check(LB.shine() == 0, "no one is told by day")
-	LB.fuel = 1
-	LB.burn_seconds = 59
-	LB.last_tick = world.time - 20
-	LB.process_interval(2)
-	tk_check(!LB.lit && LB.icon_state == "beacon", "it burns out with no fuel")
+	// Recreate the loader's lifecycle and reapply the durable state from the lit beacon.
+	var/saved_fuel = LB.fuel
+	var/saved_lit = LB.lit
+	LB.attack_hand(KEEPER)
+	persistence_saved_atom_construction++
+	var/obj/structure/lighthouse_beacon/restored = new(locate(20, 10, 1))
+	var/obj/structure/lighthouse_beacon/unlit = new(locate(21, 10, 1))
+	persistence_saved_atom_construction--
+	restored.fuel = saved_fuel
+	restored.lit = saved_lit
+	restored.after_load()
+	restored.persistence_restore_finished()
+	unlit.fuel = saved_fuel
+	unlit.after_load()
+	unlit.persistence_restore_finished()
+	tk_check(restored.fuel == saved_fuel && restored.icon_state == restored.lit_state && restored.light_range == 8 && (restored in processing_objects), "a restored lit beacon resumes on its saved fuel")
+	tk_check(!unlit.lit && !unlit.light_range && !(unlit in processing_objects), "a restored unlit beacon with fuel stays off")
+	time_of_day = "Night"
+	restored.burn_seconds = 59
+	restored.last_tick = world.time - 20
+	if (restored in processing_objects)
+		restored.process_interval(2)
+	tk_check(restored.fuel == saved_fuel - 1 && restored.told && isnum(restored.told[SAILOR]), "the restored beacon burns fuel and signals sailors on its next burn interval")
+	restored.fuel = 1
+	restored.burn_seconds = 59
+	restored.last_tick = world.time - 20
+	restored.process_interval(2)
+	tk_check(!restored.lit && restored.icon_state == "beacon" && !restored.light_range && !(restored in processing_objects), "it burns out with no fuel")
