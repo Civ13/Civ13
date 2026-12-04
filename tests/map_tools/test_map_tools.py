@@ -93,6 +93,18 @@ class AuthoredMapTests(unittest.TestCase):
                     gate = parsed.get_tile(dmm.Coordinate(x, y, 1))
                     self.assertIn('/obj/structure/gate/sandstone/open', gate)
 
+    def test_sammir_hayeed_sandstone_gate_pair_uses_sandstone_control(self):
+        map_path = ROOT / 'maps/1013/sammirhayeed.dmm'
+        parsed = parse(map_path.read_text(encoding='utf-8'))
+        control = parsed.get_tile(dmm.Coordinate(32, 58, 1))
+        self.assertIn(('/obj/structure/gatecontrol/sandstone', {'code': '4412'}),
+                      [dmm.parse_map_atom(atom) for atom in control])
+        for x in (33, 34):
+            with self.subTest(x=x):
+                gate = parsed.get_tile(dmm.Coordinate(x, 57, 1))
+                self.assertIn(('/obj/structure/gate/sandstone', {'code': '4412'}),
+                              [dmm.parse_map_atom(atom) for atom in gate])
+
 
 class MergeTests(unittest.TestCase):
     def test_merge_map_keeps_existing_keys(self):
