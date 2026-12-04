@@ -33,9 +33,17 @@ class UnplayedHandoverSource(unittest.TestCase):
         self.assertNotIn('persistence_host_key', client)  # the host could build while on
         agent = read('code/modules/agent_control/agent_control.dm')
         scope = agent.index('if (!A.has_scope(spec["scope"]))')
-        write = agent.index('if (!(spec["scope"] in list("observe", "vars_read")))')
+        write = agent.index('if (!(action in list("character_session", "character_join")) && !(spec["scope"] in list("observe", "vars_read")))')
         self.assertGreater(write, scope)
         self.assertIn('persistence_note_played("agent [A.name] used [action]")', agent[write:write + 200])
+        travel = read('code/modules/agent_control/agent_travel.dm')
+        session = travel.split('/proc/act_character_session(', 1)[1].split('/proc/expire_managed_session(', 1)[0]
+        claim = session.index('agent_characters[H] = C')
+        played = session.index('persistence_note_played("dedicated managed character continued")')
+        self.assertGreater(played, claim)
+        self.assertEqual(session.count('persistence_note_played('), 1)
+        join = travel.split('/proc/continue_managed_first_join(', 1)[1]
+        self.assertGreater(join.index('persistence_note_played("dedicated character joined")'), join.index('lobby.spawn_late_character("Nomad")'))
 
     def test_lifecycle_advertises_and_accepts_only_the_exact_request(self):
         src = read('code/modules/persistence/nomads_lifecycle.dm')

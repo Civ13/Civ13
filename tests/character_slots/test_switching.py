@@ -189,12 +189,14 @@ class CharacterSlotNameAdmission(unittest.TestCase):
         create = admission_body(LOBBY, "/mob/new_player/proc/create_character(mobtype)")
         gate = "character_slot_name_conflict(account, client.character_slot, new_character.real_name)"
         guarded = create.index(gate)
-        for earlier in ("map_storage.allow_new_character(src)", "client.prefs.copy_to(new_character)",
-                        "if (client && client.prefs.be_random_body)", "if (persistence_bed_return_enabled() && client)",
+        for earlier in ("fresh_character_admitted()", "setup.copy_to(new_character)",
+                        "if (setup.be_random_body)", "if (persistence_bed_return_enabled() && client)",
                         "var/account = accolade_client_ckey(client)"):
             self.assertLess(create.index(earlier), guarded)
-        for later in ("mind.transfer_to(new_character)", "new_character.key = key"):
+        for later in ("mind.transfer_to(new_character)", "attach_fresh_character(new_character)"):
             self.assertLess(guarded, create.index(later))
+        self.assertIn("map_storage.allow_new_character(src)", admission_body(LOBBY, "/mob/new_player/proc/fresh_character_admitted()"))
+        self.assertIn("character.key = key", admission_body(LOBBY, "/mob/new_player/proc/attach_fresh_character(mob/living/human/character)"))
         refusal = create[guarded:create.index("src << sound", guarded)]
         for required in ("if (other_slot)", "qdel(new_character)", "release_new_character_job()",
                          "Choose a different name in Character Setup and try Join again.", "return null"):

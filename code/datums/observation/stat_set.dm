@@ -23,6 +23,11 @@ GLOBAL_DATUM_INIT(stat_set_event, /decl/observ/stat_set, new)
 	if(stat != old_stat)
 		GLOB.stat_set_event.raise_event(src, old_stat, new_stat)
 
+/mob/living/human/set_stat(new_stat)
+	if (stat == DEAD && new_stat != DEAD && managed_source_death && !managed_death_revival_allowed())
+		return FALSE
+	return ..()
+
 //	Observer Pattern Implementation: Name Set
 //		Registration type: /atom
 //

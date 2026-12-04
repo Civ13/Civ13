@@ -44,6 +44,15 @@
 	next_emote["vocal"] = world.time - 1
 	emote("painscream")
 
+// Normal map delay shared by client deaths and dedicated Nomad deaths.
+// Modes with their own player-specific calculations handle them in death().
+/proc/ordinary_map_respawn_delay()
+	if (map?.is_campaign_map || map?.gamemode == "Competitive")
+		return map.respawn_delay
+	if (map?.gamemode == "Hardcore")
+		return 999999
+	return 0
+
 /mob/living/human/death(gibbed = FALSE)
 	plane = 1 //for water overlays
 	water_overlay = FALSE
@@ -60,7 +69,9 @@
 	scholar_life_id = null
 	recruitment_life_id = null // a death ends every recruitment application of this life
 	player_house_life_id = null // obsolete invitation token; never grants house authority
-	region_home_death(src)
+	var/managed_owner = is_managed_player_account(owner_key_account(persistence_owner_ckey))
+	var/defer_managed_release = managed_owner && !gibbed
+	var/home_retained_by_bed = region_home_death(src, defer_managed_release)
 	if (driver && driver_vehicle)
 		driver_vehicle.driver_died(src) // frees the seat so someone else can drive
 
@@ -478,9 +489,10 @@
 
 		ticker.mode.check_win()*/
 
+	var/normal_respawn_delay = ordinary_map_respawn_delay()
 	if (client)
 		if(map.is_campaign_map == TRUE)
-			client.next_normal_respawn = world.realtime + map.respawn_delay
+			client.next_normal_respawn = world.realtime + normal_respawn_delay
 			to_chat(client, RESPAWN_MESSAGE)
 		else
 			switch (map.ID)
@@ -498,18 +510,17 @@
 						client.next_normal_respawn = world.realtime
 					to_chat(client, RESPAWN_MESSAGE)
 				else // If it's not a special map do the normal respawn times
-					if (map.gamemode == "Hardcore")
-						client.next_normal_respawn = world.realtime + 999999
-					else if (map.gamemode == "Competitive")
-						client.next_normal_respawn = world.realtime + (map ? map.respawn_delay : 3000)
-						to_chat(client, RESPAWN_MESSAGE)
-					else
-						client.next_normal_respawn = world.realtime
+					client.next_normal_respawn = world.realtime + normal_respawn_delay
+					if (map.gamemode != "Hardcore")
 						to_chat(client, RESPAWN_MESSAGE)
 		spirit_bind(src) // spirit_wait.dm: persistent worlds only
 
 
 	. = ..(gibbed)//,species.death_message)
+	if (stat == DEAD && managed_owner)
+		note_managed_death(normal_respawn_delay, home_retained_by_bed)
+		if (defer_managed_release)
+			region_home_death(src)
 	if (!gibbed)
 		handle_organs() // Handle the following only after we call the parent to get all the proper stat values and etcetra.
 		if (map.civilizations)

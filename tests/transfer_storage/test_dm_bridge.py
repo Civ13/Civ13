@@ -244,6 +244,10 @@ class BirthChartTravel(unittest.TestCase):
         self.assertEqual(escrow("land", batch, True), "recorded")
         self.assertEqual(calls, [("poll", "land"), ("/escrow", ("land", batch, True))])
         calls.clear()
+        guard = SimpleNamespace(Invoke=lambda: calls.append(("authority", "revoked")) or False)
+        self.assertIsNone(escrow("land", batch, True, guard=guard))
+        self.assertEqual(calls, [("poll", "land"), ("authority", "revoked")])
+        calls.clear()
         now_held = True
         self.assertIsNone(escrow("land", batch))
         self.assertEqual(calls, [("poll", "land")])

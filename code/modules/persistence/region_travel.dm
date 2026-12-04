@@ -197,7 +197,7 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
-	if(is_agent_account(owner_key_account(persistence_owner_ckey)) && agent_memory_incarnation_valid(agent_memory_incarnation))
+	if(agent_memory_owner(persistence_owner_ckey) && agent_memory_incarnation_valid(agent_memory_incarnation))
 		P["agent_memory_incarnation"] = agent_memory_incarnation
 	// Leave the retired reserve field at zero so older destinations can still decode the record.
 	if(length(stamina_weights) || stamina_conserve_ticks)
@@ -402,7 +402,7 @@ var/global/list/region_travel_carry_types = list(
 		if((field in P) && !name_history_valid(P[field])) return null
 	var/owner = P["owner"]
 	if(!persistence_owner_valid(owner) || length(owner_key_account(owner)) > 32) return null
-	if(("agent_memory_incarnation" in P) && (!is_agent_account(owner_key_account(owner)) || !agent_memory_incarnation_valid(P["agent_memory_incarnation"])))
+	if(("agent_memory_incarnation" in P) && (!agent_memory_owner(owner) || !agent_memory_incarnation_valid(P["agent_memory_incarnation"])))
 		return null
 	if(!istext(P["name"]) || !length(P["name"]) || length(P["name"]) > MAX_NAME_LEN) return null
 	if(!(P["gender"] in list(MALE, FEMALE, PLURAL, NEUTER))) return null
@@ -792,7 +792,7 @@ var/global/list/region_travel_carry_types = list(
 			other.persistence_owner_ckey = null
 			log_game("Region travel: [P["owner"]]'s earlier body [other.real_name] gave up its claim to the arrival.")
 	H.persistence_owner_ckey = P["owner"]
-	if(is_agent_account(owner_key_account(H.persistence_owner_ckey)) && agent_memory_incarnation_valid(P["agent_memory_incarnation"]))
+	if(agent_memory_owner(H.persistence_owner_ckey) && agent_memory_incarnation_valid(P["agent_memory_incarnation"]))
 		H.agent_memory_incarnation = P["agent_memory_incarnation"]
 	if(istext(P["party"]))
 		H.party_train_party = P["party"]
@@ -896,15 +896,18 @@ var/global/list/region_travel_carry_types = list(
 		lobby.spawning = FALSE
 		return FALSE
 	H.record_persistence_owner()
+	region_travel_finish_claim(H)
+	if(H.inducedSSD && H.client == C)
+		C.open_character_sleep_picker()
+	qdel(lobby)
+	return TRUE
+
+/proc/region_travel_finish_claim(mob/living/human/H)
 	H.region_travel_tongue_notes()
 	H.note_birth_chart()
 	region_admin_send_claimed(H)
 	to_chat(H, SPAN_NOTICE("You arrive in [shard_group.enabled ? shard_group.name : "a new land"]."))
 	H.magic_era_felt() // magic_era.dm
-	if(H.inducedSSD && H.client == C)
-		C.open_character_sleep_picker()
-	qdel(lobby)
-	return TRUE
 
 /mob/new_player/Login()
 	. = ..()
@@ -1039,11 +1042,11 @@ var/global/list/region_travel_carry_types = list(
 	// From here they are held still, with what they ride or pull guarded, until
 	// they leave or stay (travel_hold.dm).
 	var/datum/travel_hold/hold = travel_hold_begin(list(H), destination_name(), travel_hold_belongings(H))
-	travel_confirmed(H)
+	travel_confirmed(H, hold)
 	travel_hold_end(hold)
 
 // The rest of travel(), once they said yes and are held still.
-/obj/structure/region_gate/proc/travel_confirmed(mob/living/human/H)
+/obj/structure/region_gate/proc/travel_confirmed(mob/living/human/H, datum/travel_hold/hold)
 	var/reason
 	var/list/items
 	// The prompt slept: check everything again.
@@ -1069,11 +1072,16 @@ var/global/list/region_travel_carry_types = list(
 	if(H.client)
 		H.record_persistence_owner()
 	else
-		H.persistence_owner_ckey = agent_travel_account(H)
+		var/owner = departure_account(H)
+		if(!owner) return
+		H.persistence_owner_ckey = owner
 	var/result = depart(H)
 	if(result != "departed")
 		to_chat(H, SPAN_WARNING(result))
 		player_activity.travel_refused(H, destination, result)
+
+/obj/structure/region_gate/proc/departure_account(mob/living/human/H)
+	return agent_travel_account(H)
 
 // A player turned back because the destination's server is stopped and kept
 // down: tell the admins once per land every REGION_STOPPED_ALERT_COOLDOWN, since
@@ -1140,6 +1148,9 @@ var/global/list/region_stopped_alerted = list()
 
 /obj/structure/region_gate/proc/departure_party_finished()
 	return
+
+/obj/structure/region_gate/proc/departure_already_held()
+	return FALSE
 
 // Sends several characters as one transfer: one escrow carries them all, so
 // a ship's crew (naval/ship_crossing.dm) leave together and arrive together.
@@ -1254,10 +1265,11 @@ var/global/list/region_stopped_alerted = list()
 	var/in_place = departure_in_place()
 	var/datum/travel_hold/hold
 	if(in_place)
-		var/list/guarded = list()
-		for(var/mob/living/human/H in packed)
-			guarded |= travel_hold_belongings(H)
-		hold = travel_hold_begin(packed, destination_name(), guarded, preserve_pull = TRUE)
+		if(!departure_already_held())
+			var/list/guarded = list()
+			for(var/mob/living/human/H in packed)
+				guarded |= travel_hold_belongings(H)
+			hold = travel_hold_begin(packed, destination_name(), guarded, preserve_pull = TRUE)
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
@@ -1289,6 +1301,10 @@ var/global/list/region_stopped_alerted = list()
 
 // Removes a traveller whose escrow is recorded. Never sleeps.
 /obj/structure/region_gate/proc/depart_finish(mob/living/human/H, payload, list/items, client/C)
+	// The dedicated worker's grant belongs to the departing player session.
+	var/datum/agent_character/controller = agent_character_for(H)
+	if(controller?.managed_worker || controller?.session_agent)
+		controller.end_handover("cancelled: character departed")
 	log_game("Region travel: [H.persistence_owner_ckey]'s character [H.real_name] left for [destination].")
 	player_activity.depart(H, destination, payload)
 	// Delete everything the traveller holds now, not only what was listed: the

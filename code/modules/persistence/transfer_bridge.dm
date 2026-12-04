@@ -15,6 +15,7 @@
 var/global/datum/transfer_bridge/transfer_bridge = new
 
 /datum/transfer_bridge
+	var/list/managed_join_attempts
 	var/port = 0
 	var/token = null
 	// Ledger sequence the agent last acknowledged; null until the loaded
@@ -27,6 +28,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
 	var/list/loaded_capture = null
+	// Observations from that completed load, never carried into a later save.
+	var/list/loaded_source_death_candidates
 	var/hold_reason = null
 	var/list/carried_capture = null // the loaded save's transfer state, kept by a world that runs without its agent
 	// world.time before which the admins are not reminded of the hold again.
@@ -231,9 +234,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(isnull(ledger_base))
 		// Unreconciled: this save repeats the loaded save's transfer state.
 		return loaded_capture ? loaded_capture.Copy() : null
-	return list("generation" = generation, "effects" = applied.Copy(), "ledger_seq" = ledger_base)
+	var/list/effects = applied.Copy()
+	if(persistence_active_operation?.managed_join_effects)
+		effects |= persistence_active_operation.managed_join_effects
+	if(effects.len > TRANSFER_CAPTURE_MAX)
+		throw EXCEPTION("Transfer receipt capture exceeded its save limit")
+	return list("generation" = generation, "effects" = effects, "ledger_seq" = ledger_base)
 
-/datum/transfer_bridge/proc/saved(list/capture)
+/datum/transfer_bridge/proc/saved(list/capture, list/source_deaths)
 	set waitfor = FALSE
 	train_escrow_saved()
 	train_arrival_saved()
@@ -252,9 +260,23 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		deferred_agent_departures -= effect_id
 		for(var/list/row in rows)
 			agent_publish_departure(row)
+	if(source_deaths?.len && source_deaths.len <= 64 && result["ledger_seq"] == capture["ledger_seq"] + 1)
+		publish_saved_source_deaths(capture["generation"], result["ledger_seq"], source_deaths)
+
+/datum/transfer_bridge/proc/publish_saved_source_deaths(generation, seq, list/candidates)
+	if(seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	var/list/view = managed_source_death_home_view(current_managed_source_deaths(candidates))
+	if(!view || seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	// The home read can yield through a newer save or an ordinary revival.
+	var/list/records = current_managed_source_deaths(candidates)
+	if(!records.len) return
+	view["records"] = records
+	request("/save", list("generation" = generation, "ledger_seq" = seq, "managed_source_deaths" = view))
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
 	deferred_agent_departures = null
+	managed_join_attempts = null
+	loaded_source_death_candidates = null
 	if(!enabled())
 		var/list/kept = islist(round_state) ? round_state["transfer"] : null
 		carried_capture = valid_transfer_capture(kept) ? kept.Copy() : null
@@ -262,7 +284,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	ledger_base = null
 	applied = list()
 	var/list/capture = islist(round_state) ? round_state["transfer"] : null
-	if(!valid_transfer_capture(capture))
+	if(valid_transfer_capture(capture))
+		if(capture["generation"] == round_state["generation"])
+			loaded_source_death_candidates = managed_source_death_candidates()
+	else
 		var/generation = islist(round_state) && istext(round_state["generation"]) ? round_state["generation"] : "unsaved"
 		capture = list("generation" = generation, "effects" = list(), "ledger_seq" = 0)
 	// A resetting raid world never saves: each boot is a new map that adopts
@@ -277,17 +302,33 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // Retries until the agent answers; until then no effect can be applied.
 /datum/transfer_bridge/proc/reconcile_loop()
+	var/list/witnessed_capture
+	var/list/death_view
 	for(var/attempt in 1 to 1000000)
+		var/list/capture = loaded_capture
+		var/list/candidates = loaded_source_death_candidates
+		if(capture != witnessed_capture)
+			witnessed_capture = capture
+			death_view = managed_source_death_home_view(current_managed_source_deaths(candidates))
+			if(capture != loaded_capture) continue
 		// An expedition slot holds one land after another: the agent adopts a land
 		// placed there since the last one it reconciled (region.py reconcile_load).
 		// Not kept in the capture, which a save may repeat (valid_transfer_capture).
-		var/list/asked = loaded_capture.Copy()
+		var/list/asked = capture.Copy()
+		if(death_view)
+			var/list/records = current_managed_source_deaths(candidates)
+			if(records.len)
+				var/list/death_snapshot = death_view.Copy()
+				death_snapshot["records"] = records
+				asked["managed_source_deaths"] = death_snapshot
 		if(shard_group && shard_group.kind == "EXPEDITION")
 			var/list/land = expedition_land()
 			asked["world"] = land ? "[land["key"]]|[land["placed"]]" : "free"
 		var/list/answer = request("/load", asked)
+		if(capture != loaded_capture) continue
 		if(answer)
 			reconcile_pending = FALSE
+			loaded_source_death_candidates = null
 			var/list/result = answer["ok"] ? answer["result"] : null
 			if(islist(result) && isnum(result["ledger_seq"]))
 				// A save running now must neither list replayed effects it did
@@ -302,7 +343,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 				if(!polling)
 					polling = TRUE
 					spawn(0)
-						poll_inactive_dispatch()
+						poll_inactive_dispatch(src)
 						poll_loop()
 			else
 				hold_reason = answer["error"] || "reconcile refused"
@@ -311,6 +352,17 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			return
 		sleep(600)
 	reconcile_pending = FALSE
+	loaded_source_death_candidates = null
+
+// The directory version binds a death observation. Ordinary transfer
+// reconciliation still works when the directory cannot be verified.
+/datum/transfer_bridge/proc/managed_source_death_home_view(list/records)
+	if(!records?.len) return null
+	var/list/first = records[1]
+	var/list/answer = request("/lobby/account-status", list("ckey" = first["owner"]))
+	var/list/status = answer?["result"]
+	if(!answer?["ok"] || !islist(status) || status["group"] != first["group"] || status["region"] != first["region"] || !istext(status["epoch"]) || !length(status["epoch"]) || !isnum(status["rev"]) || !isnum(status["home_ttl"]) || status["home_ttl"] <= 0) return null
+	return list("epoch" = status["epoch"], "rev" = status["rev"])
 
 // Applies journaled character effects that the loaded save does not hold, in
 // the order they happened, and lists them for the next save. Called only when
@@ -421,7 +473,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	return transfer_bridge.capture(generation)
 
 /map_storage/transfer_saved(list/capture)
-	transfer_bridge.saved(capture)
+	transfer_bridge.saved(capture, persistence_active_operation?.managed_saved_deaths)
 
 /map_storage/transfer_loaded(list/round_state)
 	transfer_bridge.loaded(round_state)

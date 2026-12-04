@@ -45,6 +45,7 @@
 	var/tmp/list/crew_tiles
 	// The voyage fields each crew member carries (travel_extra()), by mob.
 	var/tmp/list/pending
+	var/tmp/datum/managed_sea_passage/managed_passage
 	var/tmp/datum/sleep_sailing/berth_order
 	var/tmp/mob/living/human/berth_pilot
 	var/tmp/datum/agent_sea_crossing/agent_order
@@ -67,6 +68,13 @@
 /obj/structure/region_gate/sea_crossing/departure_in_place()
 	return TRUE
 
+/obj/structure/region_gate/sea_crossing/proc/managed_escrow_current()
+	return !QDELETED(helm) && helm.crossing_continues(course_hold, chart_voyage) && managed_passage?.escrow_current()
+
+/obj/structure/region_gate/sea_crossing/departure_already_held()
+	// cross() already holds the exact sailor, the helm and every deck tile.
+	return managed_passage?.current() || ..()
+
 /obj/structure/region_gate/sea_crossing/departure_fast_escrow()
 	return !agent_order
 
@@ -76,6 +84,8 @@
 /obj/structure/region_gate/sea_crossing/departure_prepare_party(list/ready)
 	if (QDELETED(helm) || !helm.crossing_continues(course_hold, chart_voyage))
 		return "The crossing was called off."
+	if (managed_passage && !managed_passage.escrow_current())
+		return "The managed helm crossing is no longer authorized."
 	var/list/lead = pending[ready[1]]
 	var/reason = helm.crossing_refusal(null, islist(lead["sea_edge"]) ? destination : null)
 	if (reason)
@@ -106,6 +116,8 @@
 	return null
 
 /obj/structure/region_gate/sea_crossing/departure_escrow_guard(datum/travel_hold/hold)
+	if (managed_passage)
+		return CALLBACK(src, PROC_REF(managed_escrow_current))
 	if (agent_order)
 		var/list/lead = pending[agent_order.sailor]
 		return CALLBACK(agent_order, TYPE_PROC_REF(/datum/agent_sea_crossing, seal), hold, course_hold, lead["sea_berth"])
@@ -1220,6 +1232,7 @@ var/global/list/sea_crossing_marked = list()
 	// answer, "departing"), "until" (world.time) and "busy" (a crossing is
 	// at work on it). Nothing else may send her anywhere meanwhile.
 	var/tmp/list/crossing_hold = null
+	var/tmp/datum/managed_sea_passage/managed_passage
 	// An admin is sending her (region_admin_send.dm): she may leave from
 	// anywhere on the water, and who sent her rides with the crew.
 	var/tmp/admin_crossing = FALSE
@@ -1437,6 +1450,9 @@ var/global/list/sea_crossing_marked = list()
 	var/list/peer = shard_group.peers[id]
 	if (!peer)
 		return "That land is not known here."
+	var/datum/managed_sea_passage/passage = managed_passage
+	if (passage && (passage.controller.body != notify || passage.destination != id || voyage || admin_crossing || berth_order || agent_order || !islist(sea_edge) || peer["state"] != "UP"))
+		return "The managed character holds this helm for its crossing."
 	if (shard_group.peer_transfers_held(id))
 		return "No ship can make landfall there for now: that land is closed to arrivals. Ask an admin."
 	// An admin's send (region_admin_send.dm) overrides what she was bound for.
@@ -1451,6 +1467,11 @@ var/global/list/sea_crossing_marked = list()
 	// Everyone aboard is held still and she is guarded, from here until she
 	// leaves or stays (travel_hold.dm).
 	var/datum/travel_hold/held = crossing_travel_hold(peer["name"])
+	if (passage)
+		passage.hold = held
+		if (!passage.current())
+			travel_hold_end(held)
+			return "The managed helm crossing is no longer authorized."
 	if (agent_order)
 		agent_order.crossing_hold = held
 	// A runtime part way must never leave her crew frozen or her helm locked
@@ -1489,6 +1510,8 @@ var/global/list/sea_crossing_marked = list()
 /// Continues a crossing to land id once it is awake. Returns an error string when it fails.
 /obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge, datum/sleep_sailing/berth_order, datum/agent_sea_crossing/agent_order)
 	var/list/peer = shard_group.peers[id]
+	if (managed_passage && !managed_passage.current())
+		return "The managed helm crossing is no longer authorized."
 	var/list/hold = null
 	if (peer["state"] != "UP")
 		if (berth_order || agent_order)
@@ -1542,6 +1565,9 @@ var/global/list/sea_crossing_marked = list()
 	var/list/crew = packed["crew"]
 	if (!crew.len)
 		return "Nobody is aboard to sail her."
+	var/datum/managed_sea_passage/passage = managed_passage
+	if (passage && (!passage.current() || crew.len != 1 || crew[1] != passage.controller.body))
+		return "The managed crossing needs its authorized sailor alone at the helm."
 	if (agent_order && (crew.len != 1 || crew[1] != agent_order.sailor))
 		return "The AI crossing order covers only the player's character."
 	if (berth_order)
@@ -1566,7 +1592,7 @@ var/global/list/sea_crossing_marked = list()
 		// An admin's crossing (region_admin_send.dm) also takes a logged-out player's body.
 		if (H.client && IsGuestKey(H.client.key))
 			problem = "[H.real_name] plays as a guest, and only players with a BYOND account can make the crossing"
-		else if (!logged_out && !crossing_player_present(H) && !agent_travel_account(H))
+		else if (!logged_out && !crossing_player_present(H) && passage?.controller.body != H && !agent_travel_account(H))
 			problem = H.persistence_owner_ckey ? "[H.real_name] is logged out. Wake them or put them ashore" : "[H.real_name] has no player to go with them. Put them ashore"
 		else if (((logged_out ? H.stat == DEAD : H.stat != CONSCIOUS) && H != berth_order?.sailor) || H.restrained())
 			problem = "[H.real_name] cannot make the crossing like this"
@@ -1588,6 +1614,7 @@ var/global/list/sea_crossing_marked = list()
 	gate.helm = src
 	gate.course_hold = hold
 	gate.chart_voyage = chart_voyage
+	gate.managed_passage = passage
 	gate.berth_order = berth_order
 	gate.berth_pilot = berth_pilot
 	gate.agent_order = agent_order

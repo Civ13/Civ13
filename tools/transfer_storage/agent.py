@@ -30,12 +30,21 @@ READ_TIMEOUT = 10  # seconds a connection may take to send its request
 
 def _load(store, body):
     seq = store.reconcile_load(body['generation'], body['effects'], body['ledger_seq'], body.get('fresh') in (True, 1),
-                               body.get('world'))
+                               body.get('world'), body.get('managed_source_deaths'))
     if seq is None:
         # reconcile_load just put the region on hold; say so like other refusals.
         raise RegionHeld(store.status().get('hold_reason') or 'rollback')
     # Journaled effects the loaded save lacks; the world applies them again.
     return {'ledger_seq': seq, 'replay': store.replay()}
+
+
+def _save(store, body):
+    if 'managed_source_deaths' in body:
+        if set(body) != {'generation', 'ledger_seq', 'managed_source_deaths'}:
+            raise TransferError('managed death proof must follow the ordinary save report')
+        return {'published': store.publish_saved_managed_deaths(
+            body['generation'], body['ledger_seq'], body['managed_source_deaths'])}
+    return {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])}
 
 
 def _fast(body):
@@ -117,11 +126,11 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
-        '/save': lambda body: {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])},
+        '/save': lambda body: _save(store, body),
         '/load': lambda body: _load(store, body),
         # Home worlds: DM asks /account; the coordinator reads /accounts and answers /homes.
         '/account': lambda body: store.account(body['ckey'], body['op'], body.get('region'),
-                                                 body.get('body') in (True, 1), body.get('faction')),
+                                                 body.get('body') in (True, 1), body.get('faction'), body.get('record')),
         # A loopback-only custody barrier for the coordinator, never a claim.
         '/lobby/account-status': lambda body: store.lobby_account_status(body['ckey']),
         # Private commands via enrolled agents. Only an already-running game takes an offer.
@@ -144,7 +153,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('chart_done'), body.get('colony_grants'),
                                                  body.get('nations'), body.get('nation_results'), body.get('start_region'),
                                                  body.get('travelling'), body.get('chart_pass_results'),
-                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep')),
+                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep'),
+                                                 body.get('managed_returns')),
         # Land stages (docs/land-stages.md): DM reads /lands, admins queue /land/set.
         '/lands': lambda body: store.lands(),
         '/land/sample': lambda body: store.land_sample(body.get('players'), body.get('living'), body.get('colonies')),

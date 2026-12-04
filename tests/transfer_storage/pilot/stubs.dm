@@ -4,6 +4,7 @@
 
 #define QDELING(X) (X && X:gcDestroyed)
 #define QDELETED(X) (!X || QDELING(X))
+#define LAZYINITLIST(L) if (!L) L = list()
 
 /datum/var/gcDestroyed
 /datum/var/map_storage_saved_vars
@@ -116,7 +117,12 @@ var/global/pilot_save_active = FALSE
 
 // Worlds in this pilot are ordinary persistent regions. The driver owns their
 // save/load cycle and configures the two transfer agents directly.
-var/global/datum/persistence_active_operation
+// The goods-only pilot has no character receipts in its save operation.
+/datum/persistence_world_operation
+	var/list/managed_join_effects
+	var/list/managed_saved_deaths
+
+var/global/datum/persistence_world_operation/persistence_active_operation
 var/global/datum/shard_group/shard_group = new
 
 /datum/shard_group
@@ -141,6 +147,22 @@ var/global/datum/shard_group/shard_group = new
 
 /proc/region_raid_resets()
 	return FALSE
+
+/proc/managed_source_death_candidates()
+	return null // the goods-only pilot has no managed characters
+
+/proc/current_managed_source_deaths(list/candidates)
+	return list()
+
+/proc/poll_inactive_dispatch(bridge)
+	return // the goods pilot has no character jobs to dispatch
+
+// Goods in the pilot have no character crossing authority or departure notice.
+/datum/callback/proc/Invoke()
+	CRASH("Unexpected character crossing callback in goods pilot")
+
+/proc/agent_publish_departure(list/row)
+	CRASH("Unexpected agent departure in goods pilot")
 
 /proc/expedition_land()
 	return null

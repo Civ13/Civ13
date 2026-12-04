@@ -142,6 +142,19 @@ character lives, with a join link.
   ledger rows it has not seen (`/homes`). An agent that misses a pass catches
   up on the next; a request decided but not acknowledged is never decided
   again.
+- A managed away-land death may be published on the running source through
+  `/save` after acknowledgment of the matching committed generation and
+  sequence. A completed `/load` may also report restored deaths. Both send
+  `managed_source_deaths` with the current directory epoch and revision. The source
+  agent exposes a passive observation on `/accounts` for the confirmed save
+  generation and the same fresh directory view, with clear custody in the
+  start land. Before reviving that managed life, the world records a durable
+  decision through the host's `managed_revival` operation on `/account`. The source
+  store can reserve an exact committed observation in the same transaction
+  lane and resume the same reservation receipt after a restart. The
+  coordinator binds that receipt to the exact managed release, destination
+  store, and home revision. The destination consumes it only on a committed
+  save or load that contains the exact owner's successor body receipt.
 - The coordinator also keeps each land's settlement stage (`land` table) and
   sends the full list with every `/homes` pass; admins queue changes through
   their agent's `/land/set`. See [land stages](../../docs/land-stages.md).

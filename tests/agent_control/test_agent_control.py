@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -535,7 +535,9 @@ class SecurityContractTests(unittest.TestCase):
     def test_handover_requires_player_consent(self):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/toggle_agent_control\(\).*?(?=\n/)", source, re.S).group(0)
-        self.assertIn('alert(src, "Let a server AI agent control', verb)
+        self.assertIn('alert(src, "Let [driver] control', verb)
+        self.assertLess(verb.index('!= "Hand over"'), verb.index("agent_characters[M] = C"))
+        self.assertIn('var/driver = worker || "a server AI agent"', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
         self.assertLess(verb.index("agent_human_input()"), verb.index("agent_player_link_refusal"))
@@ -549,6 +551,7 @@ class SecurityContractTests(unittest.TestCase):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/spawn_ai_character\(\).*?(?=\n/)", source, re.S).group(0)
         self.assertIn('set name = "Spawn AI Character"', verb)
+        self.assertIn('A.has_scope("characters") && !agent_control.autospawns[agent_name]', verb)
         self.assertLess(verb.index("check_rights(R_FUN)"), verb.index("act_character_spawn"))
         self.assertIn('A.has_scope("characters")', verb)  # only agents allowed to play characters
         self.assertIn("C.awaiting_driver = TRUE", verb)
@@ -1417,6 +1420,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(command[3:7], ["--character", "[0x1]", "--goal", "Fish"])
         self.assertIn("--model", command)
         self.assertEqual(command[command.index("--steps") + 1], str(autopilot.WATCH_STEPS))
+
         self.assertNotIn("--memory", command)  # empty flags keep the child's defaults
         self.assertNotIn("--player-help-config", command)
         self.assertNotIn("--release", command)
@@ -1458,6 +1462,51 @@ class AutopilotTests(unittest.TestCase):
             self.assertTrue((Path(folder) / "Ada-0x1.log").exists())
         self.assertEqual(len(launched), 2)  # started once, then again after the failure with the same goal
         self.assertEqual(launched[1][6], "Fish")
+
+    def test_watch_plays_a_dedicated_player_only_while_listed(self):
+        bound = {"ref": "[0x1]", "kind": "managed", "stat": 0, "waiting": True}
+        ordinary = {"ref": "[0x2]", "kind": "handover", "stat": 0, "waiting": True}
+        dead = {"ref": "[0x3]", "kind": "managed", "stat": 2, "waiting": True}
+        self.assertEqual([bound], autopilot.watch_targets([bound, ordinary, dead], {}, 1000.0))
+        self.assertEqual([], autopilot.watch_targets([ordinary, dead], {}, 1000.0))
+
+    def test_managed_watch_renews_before_starting_the_current_grant(self):
+        from contextlib import redirect_stdout
+        from tempfile import TemporaryDirectory
+
+        calls, launched, sleeps = [], [], []
+
+        class Client:
+            def request(self, action, args=None):
+                calls.append((action, args))
+                if len(calls) <= 2:
+                    return {"ok": True, "result": {"state": "waiting", "reason": "ordinary_reentry_required",
+                                                   "reenter": "fixture-receipt", "wait_ds": 300 - len(calls)}}
+                if action == "character_session":
+                    return {"ok": True, "result": {"state": "active", "character": "session:current"}}
+                return {"ok": True, "result": {"characters": [
+                    {"ref": "session:current", "name": "Ada", "kind": "managed", "stat": 0, "waiting": True}]}}
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 3:
+                raise KeyboardInterrupt
+
+        def popen(command, **kwargs):
+            launched.append(command)
+            return autopilot.argparse.Namespace(poll=lambda: 0)
+
+        stdout = io.StringIO()
+        with TemporaryDirectory() as folder, redirect_stdout(stdout):
+            args = autopilot.argparse.Namespace(managed_session=True, goal="Gather flint", log_dir=folder)
+            self.assertEqual(autopilot.watch(Client(), args, sleep=sleep, popen=popen), 0)
+        self.assertEqual(calls, [("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}), ("character_list", None)])
+        self.assertEqual(sleeps, [5, 5, 5])
+        self.assertEqual(stdout.getvalue().count("ordinary_reentry_required"), 1)
+        self.assertNotIn("fixture-receipt", stdout.getvalue())
+        self.assertEqual([command[4] for command in launched], ["session:current"])
 
     def test_player_help_config_is_optional(self):
         self.assertEqual(autopilot.load_player_help_config(str(ROOT / "does-not-exist.json")), {})
@@ -2924,14 +2973,58 @@ class TravelTests(unittest.TestCase):
     def test_gate_accepts_agent_bodies(self):
         gate = (ROOT / "code/modules/persistence/region_travel.dm").read_text(encoding="utf-8")
         self.assertIn("!user.client && !agent_travel_account(user)", gate)
-        self.assertIn("H.persistence_owner_ckey = agent_travel_account(H)", gate)
+        self.assertIn("var/owner = departure_account(H)\n\t\tif(!owner) return\n\t\tH.persistence_owner_ckey = owner", gate)
+        self.assertIn("/obj/structure/region_gate/proc/departure_account(mob/living/human/H)\n\treturn agent_travel_account(H)", gate)
         self.assertIn("agent_note_departure(H, destination, destination_name())", gate)
         reclaim = (ROOT / "code/modules/persistence/player_reclaim.dm").read_text(encoding="utf-8")
         self.assertIn("is_account_key(account) || is_agent_account(account)", reclaim)
 
+    def test_managed_watch_resumes_only_the_same_slot_at_a_configured_port(self):
+        slot = "a" * 32
+        packages = {
+            "gaia": [{"state": "ready"}, {"state": "route", "region": "example.org:443"},
+                     {"state": "route", "region": "atlantic", "address": "example.org:443"}],
+            "atlantic": [{"state": "active", "slot": "b" * 32, "character": "other-grant"},
+                         {"state": "active", "character": "fresh-grant"}],
+        }
+        requests = []
+        endpoints = []
+
+        class Client:
+            def __init__(self, region):
+                self.region = region
+
+            def request(self, action, args):
+                requests.append((self.region, action, dict(args)))
+                row = packages[self.region].pop(0)
+                return {"ok": True, "result": {"realm": "earth", "serving_region": self.region,
+                                               "slot": slot, **row}}
+
+        def connect(host, port):
+            endpoints.append((host, port))
+            return Client("atlantic")
+
+        group = {"group": "earth", "regions": [{"id": "gaia", "port": 1771}, {"id": "atlantic", "port": 1775}]}
+        routed = autopilot.ManagedRegionWatch(group, "127.0.0.1", 1771, Client("gaia"), connect)
+        self.assertEqual(routed.poll()["state"], "ready")
+        self.assertEqual(routed.poll()["reason"], "unconfigured_region")
+        self.assertEqual(endpoints, [])
+        self.assertEqual(routed.poll()["reason"], "following_home")
+        self.assertEqual(endpoints, [("127.0.0.1", 1775)])
+        self.assertEqual(routed.poll()["reason"], "managed_enrollment_changed")
+        self.assertEqual(routed.poll()["character"], "fresh-grant")
+        self.assertEqual(requests[0], ("gaia", "character_session", {"expected_region": "gaia", "resume": False}))
+        self.assertEqual(requests[-1], ("atlantic", "character_session", {"expected_region": "atlantic", "resume": True, "expected_slot": slot}))
+        self.assertEqual(routed.child_env()["CIV13_PORT"], "1775")
+        with self.assertRaisesRegex(ValueError, "configured 127.0.0.1"):
+            autopilot.ManagedRegionWatch(group, "example.org", 1771, Client("gaia"), connect)
+
     def test_only_agent_characters_get_an_agent_account(self):
         travel = dm_source("agent_travel.dm")
-        self.assertIn("if (!C || !C.owner_agent || C.handover_ckey)", travel)
+        self.assertIn(
+            "if (!C || !C.owner_agent || C.handover_ckey || agent_control.autospawns[C.owner_agent])",
+            travel,
+        )
         self.assertIn('return length(name) ? "agent@[name]" : null', travel)
 
     def test_character_list_adopts_and_reports_departures(self):

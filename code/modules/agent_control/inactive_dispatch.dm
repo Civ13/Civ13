@@ -93,16 +93,16 @@
 	var/elapsed = REALTIMEOFDAY - command["started"]
 	return elapsed >= 0 && elapsed < command["remaining_ds"] && state["selection"] == command["selection"] && state["active"] == owner_key_slot(command["active"])
 
-/datum/transfer_bridge/proc/poll_inactive_dispatch()
+/proc/poll_inactive_dispatch(datum/transfer_bridge/bridge)
 	set waitfor = FALSE
-	while (src == transfer_bridge && enabled())
+	while (bridge == transfer_bridge && bridge.enabled())
 		sleep(2 SECONDS)
-		if (src != transfer_bridge || !ready() || region_gateway_here() || persistence_save_active())
+		if (bridge != transfer_bridge || !bridge.ready() || region_gateway_here() || persistence_save_active())
 			continue
 		agent_control.reload()
 		if (!agent_control.inactive_slot_agent && !length(agent_control.inactive_slot_jobs))
 			continue
-		process_one_inactive_dispatch()
+		bridge.process_one_inactive_dispatch()
 
 /datum/transfer_bridge/proc/process_one_inactive_dispatch()
 	var/started = REALTIMEOFDAY

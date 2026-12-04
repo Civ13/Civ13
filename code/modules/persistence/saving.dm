@@ -557,6 +557,10 @@
 		// recovery still count every value through encode_saved_value.
 		var/datum/persistence_world_operation/field_operation = persistence_active_operation
 		var/plain_scalars = !moving_save_chunk && !(field_operation && field_operation.debug_recovery)
+		var/list/managed_fields
+		if(field_operation && ishuman(A))
+			if((("managed_destination_receipt" in A.vars) && A.vars["managed_destination_receipt"]) || (!field_operation.debug_recovery && ("managed_source_death" in A.vars) && A.vars["managed_source_death"]))
+				managed_fields = list()
 		for(var/v in changing_vars)
 			save_work_check()
 			require_export_frame(frame)
@@ -593,6 +597,10 @@
 				record_save_capture_path(savefile, v)
 				if(saving_stream_native_paths) value = note_stream_native_value(savefile, v, value)
 				savefile[v] << value
+				if(managed_fields)
+					switch(v)
+						if("managed_destination_receipt", "managed_source_death", "persistence_owner_ckey", "agent_memory_incarnation", "stat")
+							managed_fields[v] = raw
 		// Saved-variable recursion can declare a sibling after direct traversal.
 		drain_save_transfers(frame)
 		if(frame.accepts_children)
@@ -603,6 +611,21 @@
 			savefile.cd = entry_dir
 			record_save_capture_path(savefile, "content")
 			savefile["content"] << content_value
+		if(managed_fields)
+			var/claim = managed_fields["managed_destination_receipt"]
+			var/owner = managed_fields["persistence_owner_ckey"]
+			var/life = managed_fields["agent_memory_incarnation"]
+			if(istext(claim) && length(claim) == 32 && istext(owner) && istext(life))
+				if(!field_operation.managed_join_effects)
+					field_operation.managed_join_effects = list()
+				field_operation.managed_join_effects |= "managed-join:[claim]:[md5("[owner]|[life]|[claim]")]"
+			var/list/death = managed_fields["managed_source_death"]
+			if(islist(death) && managed_fields["stat"] == DEAD && death["owner"] == owner && death["life"] == life)
+				if(!field_operation.managed_saved_deaths)
+					field_operation.managed_saved_deaths = list()
+				// A 65th matching corpse closes publication for this generation.
+				if(field_operation.managed_saved_deaths.len <= 64)
+					field_operation.managed_saved_deaths += list(list("body" = A, "record" = death))
 		savefile.cd = ".."
 	catch(var/exception/e)
 		release_export_frame(frame)

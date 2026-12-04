@@ -20,6 +20,7 @@ import time
 from tools.transfer_storage.train import validate as validate_train
 from tools.transfer_storage.train_lease import TrainLeaseQueue
 from tools.transfer_storage import records as player_records
+from tools.transfer_storage.managed_returns import death_id, death_record as valid_death_record, managed_join_effect
 
 SCHEMA_VERSION = 1
 
@@ -44,6 +45,11 @@ TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
+HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
+_MANAGED_DEATH_OWNER = re.compile(r'(?:@[234])?managed@[a-z0-9]{1,24}')
+_MANAGED_DEATH_ID = re.compile(r'[0-9a-f]{32}')
+_MANAGED_DEATH_GENERATION = re.compile(r'round-v[12]:[0-9a-f]{32}')
+_WORLD_CALENDAR_ORIGIN = 946684800  # 2000-01-01 UTC
 
 # A land's settlement stage (docs/land-stages.md). The mainland is always
 # MAINLAND; the coordinator keeps every other land's stage.
@@ -285,6 +291,7 @@ class RegionStore(TrainLeaseQueue):
     def __init__(self, path, region_id, group_id):
         self.region = region_id
         self.group = group_id
+        self._homes_received_at = None
         # One agent thread owns the store; the HTTP agent serves requests one
         # at a time, so the connection is never used concurrently.
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
@@ -362,6 +369,15 @@ class RegionStore(TrainLeaseQueue):
         # mistaken for ones the coordinator already decided.
         db.execute("INSERT OR IGNORE INTO meta VALUES ('store_id', ?)", (secrets.token_hex(8),))
         db.execute("INSERT OR IGNORE INTO meta VALUES ('homes_rev', '0')")
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_death_snapshot', '{}')")
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_death_save_ack', '')")
+        db.execute('''CREATE TABLE IF NOT EXISTS managed_death_decision(
+            death TEXT PRIMARY KEY, record TEXT NOT NULL, claim_id TEXT UNIQUE,
+            witness TEXT, destination TEXT, new_life TEXT)''')
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_returns', '{}')")
+        db.execute('''CREATE TABLE IF NOT EXISTS managed_join(
+            claim_id TEXT PRIMARY KEY, owner TEXT NOT NULL, new_life TEXT NOT NULL,
+            epoch TEXT NOT NULL, generation TEXT NOT NULL, state TEXT NOT NULL)''')
         db.execute("INSERT OR IGNORE INTO meta VALUES ('mainland', '')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('start_region', '')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('travelling', '{}')")
@@ -413,6 +429,8 @@ class RegionStore(TrainLeaseQueue):
         db.execute('CREATE TABLE IF NOT EXISTS train_home_wait(ckey TEXT PRIMARY KEY, target TEXT NOT NULL, epoch TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS train_custody_witness(transfer_id TEXT PRIMARY KEY, epoch TEXT NOT NULL)')
         columns = {r[1] for r in db.execute('PRAGMA table_info(account_request)')}
+        if 'death_record' not in columns:
+            db.execute('ALTER TABLE account_request ADD COLUMN death_record TEXT')
         for column, sql in (('homes_epoch', "TEXT NOT NULL DEFAULT ''"), ('home_rev', 'INTEGER NOT NULL DEFAULT 0'),
                             ('faction', "TEXT NOT NULL DEFAULT ''")):
             if column not in columns:
@@ -549,9 +567,14 @@ class RegionStore(TrainLeaseQueue):
                 raise TransferError('the previous transfer to %s is not acknowledged yet' % peer)
             seq = settled + 1
             tid = transfer_id(self.group, self.region, peer, epoch, seq)
+            manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
+            for owner in character_owners(manifest):
+                if re.fullmatch(r'(?:@[234])?managed@[a-z0-9]+', owner):
+                    custody = self.lobby_account_status(owner)
+                    if custody['state'] != 'CLEAR' or custody['home'] != self.region or custody['home_ttl'] <= 0:
+                        raise TransferError('managed character custody is not clear in this region')
             if train:
                 self.db.execute("UPDATE train_lease SET state='sealed',transfer_id=? WHERE journey=?", (tid, train['journey']))
-            manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
             self.db.execute('INSERT INTO active VALUES (?, ?, ?, ?, ?, ?)', (OUT, peer, seq, tid, manifest, REQUESTED))
             scholars = _scholar_return_records(return_scholars, manifest)
             if scholars:
@@ -671,11 +694,26 @@ class RegionStore(TrainLeaseQueue):
             # report's reply was lost; its effect list then repeats confirmed
             # effects, which _confirm skips.
             self._confirm(effect_ids)
+            self._settle_managed_joins(generation, effect_ids)
             self._set_meta('ledger_seq', current + 1)
             self._set_meta('confirmed_generation', generation)
+            # Older effect captures still reconcile, but cannot establish a
+            # new source observation after a more recent acknowledgment.
+            self._set_meta('managed_death_save_ack', str(current + 1) if ledger_seq == current else '')
             return current + 1
 
-    def reconcile_load(self, generation, effect_ids, ledger_seq, fresh=False, world=None):
+    def publish_saved_managed_deaths(self, generation, ledger_seq, witness):
+        """Publish once against the exact ordinary save acknowledgment."""
+        with self._tx():
+            self._require_open()
+            if (type(ledger_seq) is not int or ledger_seq != self.ledger_seq()
+                    or generation != self._meta('confirmed_generation')
+                    or str(ledger_seq) != self._meta('managed_death_save_ack')):
+                return False
+            self._record_managed_death_snapshot(generation, ledger_seq, witness)
+            return self._current_managed_death_snapshot() is not None
+
+    def reconcile_load(self, generation, effect_ids, ledger_seq, fresh=False, world=None, managed_source_deaths=None):
         """At world load: confirm what the loaded save lists, void the rest.
 
         Returns the ledger sequence DM must cache. Puts the region on hold when
@@ -697,6 +735,7 @@ class RegionStore(TrainLeaseQueue):
             current = self.ledger_seq()
             if self._meta('hold_reason'):
                 raise RegionHeld(self._meta('hold_reason'))
+            self._set_meta('managed_death_save_ack', '')
             if isinstance(world, str) and world and world != self._meta('world'):
                 self._set_meta('world', world)
                 ledger_seq = current
@@ -706,6 +745,7 @@ class RegionStore(TrainLeaseQueue):
                 pass
             elif ledger_seq == current:
                 self._confirm(effect_ids)
+                self._settle_managed_joins(generation, effect_ids)
                 current += 1
                 self._set_meta('ledger_seq', current)
                 self._set_meta('confirmed_generation', generation)
@@ -720,7 +760,174 @@ class RegionStore(TrainLeaseQueue):
                 if effect_id in listed:
                     continue
                 self._void(effect_id, tid, kind)
+            # An older load may still be accepted for existing transfer
+            # reconciliation. It cannot publish a new observation.
+            if fresh or world is not None:
+                self._set_meta('managed_death_snapshot', json.dumps({'generation': generation}))
+            elif type(ledger_seq) is int and ledger_seq in (current, current - 1):
+                self._record_managed_death_snapshot(generation, current, managed_source_deaths)
             return current
+
+    def _record_managed_death_snapshot(self, generation, seq, witness):
+        snapshot = json.loads(self._meta('managed_death_snapshot'))
+        if snapshot.get('generation') == generation:
+            return  # repeat loads cannot replace or revive a superseded observation
+        snapshot = {'generation': generation}
+        records = witness.get('records') if type(witness) is dict else None
+        epoch, rev = self._meta('homes_epoch'), int(self._meta('homes_rev'))
+        if (isinstance(generation, str) and _MANAGED_DEATH_GENERATION.fullmatch(generation)
+                and type(witness) is dict and set(witness) == {'epoch', 'rev', 'records'}
+                and epoch and witness['epoch'] == epoch and type(witness['rev']) is int and witness['rev'] == rev
+                and isinstance(records, list) and 0 < len(records) <= 64
+                and all(self._valid_managed_death(r) for r in records)
+                and len({r['owner'] for r in records}) == len(records)
+                and not self.db.execute('SELECT 1 FROM journal LIMIT 1').fetchone()):
+            observed = [r for r in records if not self._managed_death_decision(r['death'])
+                        and self._managed_death_custody_clear(r['owner'])]
+            if observed:
+                snapshot.update(seq=seq, epoch=epoch, rev=rev, records=observed)
+        self._set_meta('managed_death_snapshot', json.dumps(snapshot))
+
+    def _valid_managed_death(self, record):
+        return valid_death_record(record, self.group, self.region)
+
+    def _managed_death_custody_clear(self, owner):
+        status = self.lobby_account_status(owner)
+        home = status['home']
+        return home and home == self.start_region() and home != self.region and status['state'] == 'CLEAR' and status['home_ttl'] > 0
+
+    def _current_managed_death_snapshot(self):
+        snapshot = json.loads(self._meta('managed_death_snapshot'))
+        if (not snapshot.get('records') or self._meta('hold_reason')
+                or snapshot['generation'] != self._meta('confirmed_generation') or snapshot['seq'] != self.ledger_seq()
+                or snapshot['epoch'] != self._meta('homes_epoch') or snapshot['rev'] != int(self._meta('homes_rev'))):
+            return None
+        snapshot['records'] = [r for r in snapshot['records'] if not self._managed_death_decision(r['death'])
+                               and self._managed_death_custody_clear(r['owner'])]
+        return snapshot if snapshot['records'] else None
+
+    def _managed_death_decision(self, death):
+        return self.db.execute(
+            'SELECT record, claim_id, witness, destination, new_life FROM managed_death_decision WHERE death = ?',
+            (death,)).fetchone()
+
+    def allow_managed_revival(self, record):
+        """Record the world's revival decision before it changes the corpse."""
+        if not self._valid_managed_death(record):
+            raise TransferError('invalid managed death record')
+        with self._tx():
+            self._require_open()
+            existing = self._managed_death_decision(record['death'])
+            packed = json.dumps(record, sort_keys=True)
+            if existing:
+                return {'allowed': existing[0] == packed and existing[1] is None}
+            # Record even a revival before the next /load. A crash can restore
+            # the saved corpse and offer the same death observation later.
+            self.db.execute('INSERT INTO managed_death_decision(death, record) VALUES (?, ?)',
+                            (record['death'], packed))
+            return {'allowed': True}
+
+    def reserve_managed_death(self, record, witness, claim_id):
+        """Reserve one source death and pin its successor identity for a retry.
+
+        The receipt only fences the source. Destination admission still needs
+        a coordinator decision and a save-backed receipt of its own.
+        """
+        if (not self._valid_managed_death(record) or not isinstance(claim_id, str)
+                or not _MANAGED_DEATH_ID.fullmatch(claim_id) or type(witness) is not dict
+                or set(witness) != {'generation', 'seq', 'epoch', 'rev'}
+                or not isinstance(witness['generation'], str) or not _MANAGED_DEATH_GENERATION.fullmatch(witness['generation'])
+                or not isinstance(witness['epoch'], str) or not witness['epoch']
+                or not all(type(witness[key]) is int and witness[key] >= 0 for key in ('seq', 'rev'))):
+            raise TransferError('invalid managed death claim')
+        packed = json.dumps(record, sort_keys=True)
+        view = json.dumps(witness, sort_keys=True)
+        with self._tx():
+            self._require_open()
+            existing = self._managed_death_decision(record['death'])
+            if existing:
+                if existing[:3] != (packed, claim_id, view):
+                    return None
+                destination, new_life = existing[3:]
+            else:
+                snapshot = self._current_managed_death_snapshot()
+                now = divmod(time.time_ns() // 100_000_000 - _WORLD_CALENDAR_ORIGIN * 10, 864000)
+                if (not snapshot or any(snapshot[key] != value for key, value in witness.items())
+                        or record not in snapshot['records'] or now < tuple(record['deadline'])
+                        or self.db.execute('SELECT 1 FROM managed_death_decision WHERE claim_id = ?',
+                                           (claim_id,)).fetchone()):
+                    return None
+                destination, new_life = self.start_region(), secrets.token_hex(16)
+                self.db.execute(
+                    'INSERT INTO managed_death_decision VALUES (?, ?, ?, ?, ?, ?)',
+                    (record['death'], packed, claim_id, view, destination, new_life))
+            return {'claim_id': claim_id, 'destination': destination, 'new_life': new_life}
+
+    def managed_reservation(self, owner, request):
+        if type(request) is not dict or type(request.get('record')) is not dict or request['record'].get('owner') != owner:
+            raise TransferError('managed reservation does not match its owner')
+        record, witness = request['record'], request.get('witness')
+        receipt = self.reserve_managed_death(record, witness, request.get('claim_id'))
+        if receipt:
+            return receipt
+        decision = self._managed_death_decision(record['death'])
+        if decision:
+            if decision[1] is None and json.loads(decision[0]) == record:
+                return {'revived': True}
+            return {}
+        if (witness['generation'] != self._meta('confirmed_generation') or witness['seq'] != self.ledger_seq()
+                or witness['epoch'] != self._meta('homes_epoch') or witness['rev'] < int(self._meta('homes_rev'))):
+            return {'expired': True}
+        return {}
+
+    def _apply_managed_returns(self, offers, epoch, rev):
+        if type(offers) is not list or len(offers) > 1024:
+            raise TransferError('invalid managed return offers')
+        current = {}
+        for offer in offers:
+            if (type(offer) is not dict or set(offer) != {'owner', 'source', 'destination', 'group', 'epoch',
+                    'home_rev', 'store', 'death', 'old_life', 'claim_id', 'new_life'}
+                    or not isinstance(offer['owner'], str) or not _MANAGED_DEATH_OWNER.fullmatch(offer['owner'])
+                    or offer['owner'] in current or offer['group'] != self.group or offer['epoch'] != epoch
+                    or offer['store'] != self._meta('store_id') or offer['destination'] != self.region
+                    or self.region != self.start_region() or self.home_of(offer['owner']) != self.region
+                    or not land_id_valid(offer['source']) or offer['source'] == self.region
+                    or type(offer['home_rev']) is not int or not 0 < offer['home_rev'] <= rev
+                    or not death_id(offer['old_life']) or not death_id(offer['death'])
+                    or (offer['claim_id'] is not None or offer['new_life'] is not None)
+                    and (not death_id(offer['claim_id']) or not death_id(offer['new_life'])
+                         or offer['new_life'] == offer['old_life'])):
+                raise TransferError('invalid managed return offer')
+            current[offer['owner']] = offer
+        self._set_meta('managed_returns', json.dumps(current, sort_keys=True))
+
+    def _begin_managed_join(self, owner, claim):
+        with self._tx():
+            status = self.lobby_account_status(owner)
+            offer = status.get('managed_return')
+            if not death_id(claim) or not offer or offer['claim_id'] != claim:
+                return {}
+            generation = self._meta('confirmed_generation')
+            if not generation:
+                return {}
+            row = self.db.execute(
+                'SELECT owner,new_life,epoch,generation,state FROM managed_join WHERE claim_id=?', (claim,)).fetchone()
+            expected = (owner, offer['new_life'], status['epoch'], generation, 'started')
+            if row and row != expected:
+                return {}
+            if not row:
+                self.db.execute('INSERT INTO managed_join VALUES (?,?,?,?,?,?)', (claim, *expected))
+            return {'claim_id': claim, 'new_life': offer['new_life']}
+
+    def _settle_managed_joins(self, generation, effect_ids):
+        if not _MANAGED_DEATH_GENERATION.fullmatch(generation):
+            return
+        effects = set(effect_ids)
+        for claim, owner, life in self.db.execute(
+                "SELECT claim_id,owner,new_life FROM managed_join WHERE state<>'saved' AND generation<>?",
+                (generation,)).fetchall():
+            state = 'saved' if managed_join_effect(owner, life, claim) in effects else 'blocked'
+            self.db.execute('UPDATE managed_join SET state=? WHERE claim_id=?', (state, claim))
 
     def replay(self):
         """Journaled effects no world save has listed yet, oldest first.
@@ -992,7 +1199,7 @@ class RegionStore(TrainLeaseQueue):
 
     # -- home worlds --------------------------------------------------------
 
-    def account(self, ckey, op, region=None, body=False, faction=None):
+    def account(self, ckey, op, region=None, body=False, faction=None, death_record=None):
         """One account question or request from DM.
 
         claim: may this account play here? HOME, ELSEWHERE (with its home),
@@ -1011,8 +1218,19 @@ class RegionStore(TrainLeaseQueue):
         """
         if not account_key_valid(ckey):
             raise TransferError('bad account key')
-        if op not in ACCOUNT_OPS:
+        if op == 'managed_revival':
+            if type(death_record) is not dict or death_record.get('owner') != ckey:
+                raise TransferError('managed revival account does not match its death record')
+            return self.allow_managed_revival(death_record)
+        if op == 'managed_reserve':
+            return self.managed_reservation(ckey, death_record)
+        if op == 'managed_begin':
+            return self._begin_managed_join(ckey, death_record)
+        if op not in ACCOUNT_OPS and op != 'managed_return':
             raise TransferError('unknown account operation')
+        if op == 'release' and death_record is not None and (
+                not self._valid_managed_death(death_record) or death_record['owner'] != ckey):
+            raise TransferError('managed death release does not match its owner')
         target = region if op in ('depart', 'colony', 'start') else self.region
         if op in ('depart', 'colony', 'start') and (not isinstance(region, str) or not region or region == self.region):
             raise TransferError(op + ' needs another region')
@@ -1025,6 +1243,13 @@ class RegionStore(TrainLeaseQueue):
                 raise TransferError('account is leased to a physical train')
             queued = [o for (o,) in self.db.execute('SELECT op FROM account_request WHERE ckey = ?', (ckey,))]
             home = self.home_of(ckey)
+            if op == 'managed_return':
+                if op in queued:
+                    return {'verdict': 'PENDING'}
+                status = self.lobby_account_status(ckey)
+                offer = status.get('managed_return')
+                if not offer or offer['death'] != death_record or offer['claim_id']:
+                    return {}
             if op == 'claim':
                 # A character of this account is still on its way here (in a
                 # source land's escrow, or received and not yet built by the
@@ -1053,8 +1278,17 @@ class RegionStore(TrainLeaseQueue):
                     return {'verdict': 'PENDING', 'home': home}
             if op == 'colony_used':
                 self.db.execute('DELETE FROM colony_grant WHERE ckey = ?', (ckey,))
-            self.db.execute('INSERT INTO account_request(ckey, op, region, homes_epoch, home_rev, faction) VALUES (?, ?, ?, ?, ?, ?)',
-                            (ckey, op, target, self._meta('homes_epoch'), int(self._meta('homes_rev')), faction or ''))
+            self.db.execute('INSERT INTO account_request(ckey,op,region,homes_epoch,home_rev,faction,death_record) '
+                            'VALUES (?,?,?,?,?,?,?)', (ckey, op, target, self._meta('homes_epoch'),
+                            int(self._meta('homes_rev')), faction or '',
+                            json.dumps(death_record) if op in ('release', 'managed_return') and death_record is not None else None))
+            if op == 'arrive' and _MANAGED_DEATH_OWNER.fullmatch(ckey):
+                # Ordinary resuscitation sends arrive. Stop reporting this
+                # observation as soon as the source records the notification.
+                snapshot = json.loads(self._meta('managed_death_snapshot'))
+                if any(r['owner'] == ckey for r in snapshot.get('records', [])):
+                    snapshot['records'] = [r for r in snapshot['records'] if r['owner'] != ckey]
+                    self._set_meta('managed_death_snapshot', json.dumps(snapshot))
         return {'verdict': 'PENDING', 'home': home}
 
     def _account_train_locked(self, ckey):
@@ -1086,8 +1320,20 @@ class RegionStore(TrainLeaseQueue):
             state = 'PENDING'
         else:
             state = 'CLEAR'
-        return {'group': self.group, 'region': self.region, 'epoch': self._meta('homes_epoch'),
-                'rev': int(self._meta('homes_rev')), 'state': state, 'home': self.home_of(ckey)}
+        age = None if self._homes_received_at is None else time.monotonic() - self._homes_received_at
+        ttl = int((HOME_STATUS_MAX_AGE - age) * 10) if age is not None and 0 <= age < HOME_STATUS_MAX_AGE else 0
+        status = {'group': self.group, 'region': self.region, 'epoch': self._meta('homes_epoch'),
+                  'rev': int(self._meta('homes_rev')), 'state': state, 'home': self.home_of(ckey), 'home_ttl': ttl}
+        if _MANAGED_DEATH_OWNER.fullmatch(ckey) and state == 'CLEAR' and ttl > 0 and status['home'] == self.region:
+            offer = json.loads(self._meta('managed_returns')).get(ckey)
+            if offer and offer['epoch'] == status['epoch'] and not self.db.execute(
+                    "SELECT 1 FROM managed_join WHERE claim_id=? AND state<>'started'", (offer['claim_id'],)).fetchone():
+                status['managed_return'] = offer
+            saved = self.db.execute("SELECT claim_id,new_life FROM managed_join WHERE owner=? AND epoch=? "
+                                    "AND state='saved' ORDER BY rowid DESC LIMIT 1", (ckey, status['epoch'])).fetchone()
+            if saved:
+                status['managed_return_saved'] = dict(zip(('claim_id', 'new_life'), saved))
+        return status
 
     def travelling_here(self, ckey):
         """The land a character of ckey is travelling here from, or None. Known
@@ -1126,8 +1372,9 @@ class RegionStore(TrainLeaseQueue):
 
     def account_requests(self):
         """For the coordinator: queued requests and how current our ledger copy is."""
-        return {'requests': [dict(zip(('id', 'ckey', 'op', 'region', 'homes_epoch', 'home_rev', 'faction'), r)) for r in self.db.execute(
-                    'SELECT id, ckey, op, region, homes_epoch, home_rev, faction FROM account_request ORDER BY id')],
+        result = {'requests': [dict(zip(('id', 'ckey', 'op', 'region', 'homes_epoch', 'home_rev', 'faction', 'death_record'), r))
+                               for r in self.db.execute('SELECT id,ckey,op,region,homes_epoch,home_rev,faction,death_record '
+                                                        'FROM account_request ORDER BY id')],
                 'epoch': self._meta('homes_epoch'), 'rev': int(self._meta('homes_rev')),
                 'travelling': self.travelling_out(),
                 'store': self._meta('store_id'), 'train_history': self._meta('train_history') == '1', 'train_requests': self.train_lease_requests(),
@@ -1143,11 +1390,28 @@ class RegionStore(TrainLeaseQueue):
                 'mine_requests': [dict(json.loads(b), id=i) for i, b in self.db.execute(
                     'SELECT id, body FROM mine_request ORDER BY id')],
                 'mine_stores': self._mine_stores_held()}
+        for request in result['requests']:
+            record = request.pop('death_record')
+            if record is not None:
+                request['death_record'] = json.loads(record)
+        # The coordinator must consume a saved return before it can publish a
+        # later one for the same slot. Older receipts stay available locally.
+        saved = [dict(zip(('owner', 'claim_id', 'new_life'), row)) for row in self.db.execute(
+            "SELECT owner,claim_id,new_life FROM managed_join WHERE rowid IN "
+            "(SELECT max(rowid) FROM managed_join WHERE state='saved' AND epoch=? GROUP BY owner)", (result['epoch'],))]
+        if saved:
+            result['managed_returns_saved'] = saved
+        snapshot = self._current_managed_death_snapshot()
+        if snapshot:
+            # Passive observation on the peer feed. No participant treats it
+            # as a request, a commitment from the coordinator or a Join grant.
+            result['managed_source_deaths'] = snapshot
+        return result
 
     def apply_homes(self, epoch, rev, rows, done, reset=False, mainland=None, train_locks=None, train_decisions=None,
                     lands=None, land_done=None, chart=None, chart_done=None, colony_grants=None,
                     nations=None, nation_results=None, start_region=None, travelling=None, chart_pass_results=None,
-                    mines=None, mine_results=None, mine_stores_keep=None):
+                    mines=None, mine_results=None, mine_stores_keep=None, managed_returns=None):
         """The coordinator's answer: ledger rows newer than our copy (region
         None removes a home) and the request ids it has decided."""
         if not isinstance(epoch, str) or not epoch or not isinstance(rev, int) or rev < 0:
@@ -1187,6 +1451,7 @@ class RegionStore(TrainLeaseQueue):
             self._set_meta('travelling', json.dumps(travelling or {}, sort_keys=True))
             self._set_meta('mainland', mainland if isinstance(mainland, str) else '')
             self._set_meta('start_region', start_region if isinstance(start_region, str) else '')
+            self._apply_managed_returns(managed_returns if managed_returns is not None else [], epoch, rev)
             # An older coordinator sends no land list: keep the copy we have.
             if lands is not None:
                 if type(lands) is not dict or not all(land_id_valid(k) and land_stage_valid(v) for k, v in lands.items()):
@@ -1274,6 +1539,7 @@ class RegionStore(TrainLeaseQueue):
                 for (mine,) in self.db.execute('SELECT DISTINCT mine FROM mine_store').fetchall():
                     if mine not in mine_stores_keep:
                         self.db.execute('DELETE FROM mine_store WHERE mine = ?', (mine,))
+        self._homes_received_at = time.monotonic()
         return {'rev': rev}
 
     # -- land stages ---------------------------------------------------------

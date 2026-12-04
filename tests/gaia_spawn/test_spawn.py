@@ -82,7 +82,7 @@ class Fixture:
                         rand=self.rand, world=NS(maxx=500, maxy=350),
                         region_home_enabled=lambda: self.region,
                         IsGuestKey=lambda key: key.startswith('Guest'),
-                        region_home_bed=lambda key: self.bed,
+                        region_home_bed=lambda key: self.bed if key else None,
                         get_turf=lambda bed: bed.turf,
                         pick_newcomer_ground=lambda client: self.near_people,
                         immigration_start_turf=lambda lobby: self.fire_turf,
@@ -104,6 +104,11 @@ class Fixture:
         value = self.draws.pop(0) if self.draws else lo
         assert lo <= value <= hi
         return value
+
+    def player_lobby(self, key):
+        client = NS(ckey=key.lower(), key=key, owner_key=lambda: key.lower())
+        return NS(client=client, faction_start_destination=lambda: None,
+                  fresh_spawn_owner=lambda: None if self.env['IsGuestKey'](client.key) else client.owner_key())
 
     def patch(self, x=10, y=10, radius=5, z=2):
         for xx in range(x-radius, x+radius+1):
@@ -208,7 +213,7 @@ class GaiaSpawn(unittest.TestCase):
 
     def test_established_home_bed_and_guest_fallback(self):
         f=Fixture(); target=f.patch(); f.draws=[10,10]
-        lobby=NS(client=NS(ckey='owner',key='Owner',owner_key=lambda:'owner'),faction_start_destination=lambda:None)
+        lobby=f.player_lobby('Owner')
         bed_turf=tile(z=1)
         f.bed=NS(turf=bed_turf,valid_character_bed=lambda human:True,valid_start_bed=lambda human:True)
         f.region=True
@@ -224,7 +229,7 @@ class GaiaSpawn(unittest.TestCase):
 
     def test_a_new_account_starts_near_people_after_station_and_bed(self):
         f=Fixture(); target=f.patch(); f.draws=[10,10]
-        lobby=NS(client=NS(ckey='newcomer',key='Newcomer',owner_key=lambda:'newcomer'),faction_start_destination=lambda:None)
+        lobby=f.player_lobby('Newcomer')
         near=tile(z=2)
         f.near_people=near
         self.assertIs(f.new_player_destination(lobby),near)
@@ -249,7 +254,8 @@ class GaiaSpawn(unittest.TestCase):
     def test_new_body_selected_after_reclaim_before_creation_and_handoff(self):
         src=(ROOT/'code/game/mob/new_player/new_player.dm').read_text()
         body=adapter.extract(src,'/mob/new_player/proc/create_character')
-        self.assertLess(body.index('allow_new_character'),body.index('start_land.new_player_destination(src)'))
+        self.assertLess(body.index('fresh_character_admitted()'),body.index('start_land.new_player_destination(src)'))
+        self.assertIn('map_storage.allow_new_character(src)', adapter.extract(src, '/mob/new_player/proc/fresh_character_admitted'))
         self.assertLess(body.index('start_land.new_player_destination(src)'),body.index('new mobtype'))
         self.assertEqual(body.count('new mobtype(initial_location'),2)
         failure=body[body.index('if (!initial_location)'):body.index('if (delayed_spawning_as_job)')]

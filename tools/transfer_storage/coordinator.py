@@ -50,6 +50,7 @@ if __package__ in (None, ''):
 from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
 from tools.transfer_storage.inactive_dispatch import JOBS, ORDER_COMMANDS, ROUTE_RESULTS, account_for, command_result, valid_command, valid_id
 from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
+from tools.transfer_storage.managed_returns import ManagedReturns
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
@@ -485,7 +486,7 @@ class CoordinatorQueries:
         return sum(count for count in run(deliver, regions.items()) if count is not None)
 
 
-class Coordinator(TrainCustody, CoordinatorQueries):
+class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
     def __init__(self, path, group, mainland=None, bootstrap_new_group=False, slots=(), expeditions=None, start_region=None,
                  records_dir=None, activity_db=None):
         self.group = group
@@ -502,6 +503,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         self.db.execute('''CREATE TABLE IF NOT EXISTS home(
             ckey TEXT PRIMARY KEY, region TEXT, rev INTEGER NOT NULL)''')
         self.db.execute('CREATE TABLE IF NOT EXISTS ledger(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        self.init_managed_returns()
         # Land stages (docs/land-stages.md): one row per land an admin has set.
         self.db.execute('''CREATE TABLE IF NOT EXISTS land(
             region TEXT PRIMARY KEY, stage TEXT NOT NULL, paused INTEGER NOT NULL,
@@ -737,7 +739,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
             self._set_home(ckey, self.start_region)
         self.db.execute('DELETE FROM land WHERE region = ?', (region,))
 
-    def decide(self, source, request):
+    def decide(self, source, request, store=None):
         """Apply one account request from region source to the ledger."""
         if self._ledger('recovery') != 'ready':
             return
@@ -756,7 +758,10 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         elif op == 'release' and home == source:
             # A death sends the player back to the start region, not anywhere.
             if home != self.start_region:
+                previous_rev, = self.db.execute('SELECT rev FROM home WHERE ckey=?', (ckey,)).fetchone()
                 self._set_home(ckey, self.start_region)
+                if self.start_region:
+                    self.managed_release(source, store, request, previous_rev)
         elif op == 'claim' and home is None and region == source and self.start_region in (None, source):
             self._set_home(ckey, source)
         elif op == 'colony' and home in (None, source) and region != source and self.colony_start_allowed(
@@ -883,6 +888,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         # for everything else, so an arrival or a living body beats a new start.
         self.db.execute('BEGIN IMMEDIATE')
         try:
+            self.consume_managed_returns(asked)
             lease_decisions = {name: [self.decide_train_lease(name, r) for r in a.get('train_requests', [])]
                                for name, a in asked.items()}
             for name, a in asked.items():
@@ -901,8 +907,15 @@ class Coordinator(TrainCustody, CoordinatorQueries):
                 queue.extend((r.get('op') == 'claim', name, r['id'], store, r)
                              for r in a.get('requests', []) if r['id'] not in old)
             queue.sort(key=lambda t: t[:3])
+            deferred_accounts = {}
             for _, name, request_id, store, request in queue:
-                self.decide(name, request)
+                if request['op'] == 'managed_return':
+                    self.managed_return_intent(name, store, request, asked)
+                elif self.managed_return_locked(request['ckey']):
+                    deferred_accounts.setdefault(name, set()).add(request_id)
+                    continue
+                else:
+                    self.decide(name, request, store)
                 self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, request_id))
             # Admin land stage changes, each region's in its own order. Their
             # ids live in a store of their own so they never meet account ids.
@@ -976,6 +989,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         except Exception:
             self.db.execute('ROLLBACK')
             raise
+        self.reserve_managed_returns(regions, asked, call)
         rev = int(self._ledger('rev'))
         lands = self.lands()
         # Courses whose land the host has opened (or could not) since the last pass,
@@ -1006,7 +1020,9 @@ class Coordinator(TrainCustody, CoordinatorQueries):
                         'SELECT ckey, faction FROM colony_grant WHERE region = ? ORDER BY ckey', (name,))],
                     'travelling': dict(self.db.execute(
                         'SELECT ckey, source FROM travelling WHERE region = ? ORDER BY source', (name,))),
-                    'done': [r['id'] for r in answer.get('requests', [])]}
+                    'done': [r['id'] for r in answer.get('requests', [])
+                             if r['id'] not in deferred_accounts.get(name, ())],
+                    'managed_returns': self.managed_return_offers(name, answer.get('store'), asked)}
             # The chart only goes to an agent whose copy is older.
             if answer.get('chart_rev') != chart_rev:
                 chart = chart or self.chart.snapshot()
