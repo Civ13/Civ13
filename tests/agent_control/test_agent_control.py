@@ -535,6 +535,10 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn('alert(src, "Let a server AI agent control', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
+        self.assertLess(verb.index("agent_human_input()"), verb.index("agent_player_link_refusal"))
+        self.assertLess(verb.index("agent_player_link_refusal(owner, linked_id, TRUE)"),
+                        verb.index("agent_characters[M] = C"))
+        self.assertNotIn("account_discord_id", verb)
         self.assertIn("return owner_agent == A.name", source)
 
 

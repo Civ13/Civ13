@@ -121,6 +121,7 @@ class Harness:
         for line in body.splitlines():
             if line.strip().startswith('var/') and '=' not in line: line+=' = null'
             line=line.replace('= new(user, delay, target)','= new_progressbar(user, delay, target)')
+            line=line.replace('if (. && handover &&', 'if (result && handover &&')
             line=line.replace('handover?.queue_generation','handover_generation(handover)')
             line=line.replace('istype(mining_context, /datum/pickaxe_mining_action)','istype(mining_context, MINING_CONTEXT_TYPE)')
             line=line.replace('istype(gameplay_context, /datum/gameplay_action_lease)','istype(gameplay_context, LEASE_TYPE)')
@@ -131,6 +132,7 @@ class Harness:
         if bridge: args+=',gameplay_context=None'
         args+=',ship_craft=None'
         self.env['DEFAULT']=DEFAULT
+        self.env['agent_handover_in_progress'] = lambda user: None  # ordinary manual sleep
         self.core=A.project(selected,'/proc/do_after',args,self.env)
         def do_after(*args,**kwargs):
             self.wait_calls.append((args,kwargs));return self.core(*args,**kwargs)

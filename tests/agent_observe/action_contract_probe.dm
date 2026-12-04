@@ -69,36 +69,58 @@
 	agent_characters -= C.body
 	qdel(C.body)
 
+// This native fixture supplies the already-authenticated session check only.
+/datum/agent_character/observe_disconnect_online/handover_owner_current()
+	var/mob/living/human/H = body
+	return H.persistence_owner_ckey == handover_owner
+
+/proc/observe_disconnect_online_handover(mob/living/human/H, account, owner, linked_id)
+	var/datum/agent_character/observe_disconnect_online/C = new
+	C.body = H
+	C.handover_ckey = account
+	C.handover_owner = owner
+	C.handover_discord_link = linked_id
+	agent_characters[H] = C
+	return C
+
 /proc/observe_disconnect_protection_checks()
 	var/datum/agent_character/original = observe_character(22, 19, "Disconnected worker")
 	var/mob/living/human/H = original.body
 	var/datum/agent_identity/A = observe_identity()
 	var/account = "fixtureowner"
 	var/owner = owner_key_for(account, 2)
+	var/linked_id = "200000000000000001"
 	H.persistence_owner_ckey = owner
 	agent_characters -= H
-	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection is off by default")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "disconnect protection is off by default")
 	agent_control.disconnect_protection_agent = A.name
-	observe_check(!agent_control.record_disconnect_protection(H, account, owner_key_for(account, 3)), "disconnect protection cannot change character slots")
+	fdel("SQL/approved.txt")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "a missing verifier cannot admit disconnect protection")
+	text2file("differentowner=200000000000000003", "SQL/approved.txt")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "a valid revision without the link cannot admit disconnect protection")
+	fdel("SQL/approved.txt")
+	text2file("[account]=[linked_id]", "SQL/approved.txt")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, "200000000000000002"), "teardown cannot switch the link captured at consent")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner_key_for(account, 3), linked_id), "disconnect protection cannot change character slots")
 	H.inducedSSD = TRUE
-	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips sleepers")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "disconnect protection skips sleepers")
 	H.inducedSSD = FALSE
 	H.stat = DEAD
-	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips dead bodies")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "disconnect protection skips dead bodies")
 	H.stat = CONSCIOUS
 	H.region_arrival_pending = TRUE
-	observe_check(!agent_control.record_disconnect_protection(H, account, owner), "disconnect protection skips arrival in transit")
+	observe_check(!agent_control.record_disconnect_protection(H, account, owner, linked_id), "disconnect protection skips arrival in transit")
 	H.region_arrival_pending = FALSE
 	var/turf/land = get_turf(H)
 	var/turf/water = locate(23, 19, 1)
 	water = water.ChangeTurf(/turf/floor/beach/water/deep, FALSE, FALSE)
 	H.forceMove(water)
 	var/baseline = H.swim_player_away()
-	observe_check(baseline && !agent_control.record_disconnect_protection(H, account, owner) && H.swim_player_away(), "deep water gets the same absent-player treatment with protection on or off")
+	observe_check(baseline && !agent_control.record_disconnect_protection(H, account, owner, linked_id) && H.swim_player_away(), "deep water gets the same absent-player treatment with protection on or off")
 	observe_check(H.swim_grace_step() && H.swim_grace_until >= world.time + 2 MINUTES, "ordinary disconnected swimming still starts its two-minute grace")
 	observe_check(H.swim_wash_ashore() && get_turf(H) != water, "ordinary disconnected swimming can still wash the player ashore")
 	H.forceMove(land)
-	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner)
+	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner, linked_id)
 	observe_check(C && H.swim_player_away() && !agent_character_for(H), "an eligible disconnect records a restricted lease outside generic control")
 	if (C)
 		var/early = observe_call("observe", C, list())
@@ -133,7 +155,7 @@
 		var/list/receipts = C.queue_state(1)["results"]
 		observe_check(receipts.len == 2 && !receipts[1]["ok"] && !receipts[2]["ok"], "settling wait and queued suffix both terminate without successful receipts")
 		observe_check(!agent_control.disconnect_character(H), "reconnect leaves protection off")
-		var/datum/agent_character/disconnect/later = agent_control.record_disconnect_protection(H, account, owner)
+		var/datum/agent_character/disconnect/later = agent_control.record_disconnect_protection(H, account, owner, linked_id)
 		agent_control.revoke_disconnect_protection(account, C)
 		observe_check(later && later.still_registered(), "an older expiry callback cannot revoke a newly armed lease")
 		if (later)
@@ -142,8 +164,8 @@
 			observe_check(!later.can_drive(A), "an expired lease fails closed even before its cleanup callback")
 			agent_control.revoke_disconnect_protection(account, later)
 	agent_control.disconnect_protection_agent = null
-	original.handover_ckey = account
-	agent_characters[H] = original
+	agent_control.allow_handover = TRUE
+	original = observe_disconnect_online_handover(H, account, owner, linked_id)
 	H.set_dir(NORTH)
 	observe_call("queue", original, list("actions" = list(list("do" = "wait", "ticks" = 12), list("do" = "face", "dir" = "south"))))
 	sleep(3)
@@ -154,10 +176,7 @@
 	var/list/results = original.queue_state()["results"]
 	observe_check(H.dir == NORTH && results.len == 2 && !results[1]["ok"] && !results[2]["ok"], "old queued movement intent cannot run after the player takes over")
 
-	var/datum/agent_character/new_handover = new
-	new_handover.body = H
-	new_handover.handover_ckey = account
-	agent_characters[H] = new_handover
+	observe_disconnect_online_handover(H, account, owner, linked_id)
 	var/list/timed_state = list()
 	spawn(0)
 		timed_state["success"] = do_after(H, 12, needhand = FALSE, progress = FALSE)
@@ -168,10 +187,7 @@
 	sleep(15)
 	observe_check(settling && timed_state["returned"] && !timed_state["success"] && H.may_do_after, "takeover aborts shared timed work and releases its lock")
 
-	var/datum/agent_character/interaction_handover = new
-	interaction_handover.body = H
-	interaction_handover.handover_ckey = account
-	agent_characters[H] = interaction_handover
+	observe_disconnect_online_handover(H, account, owner, linked_id)
 	var/mob/living/human/target = new(locate(21, 19, 1))
 	var/list/interaction = list()
 	spawn(0)
@@ -183,5 +199,7 @@
 	sleep(15)
 	observe_check(interacting && interaction["returned"] && !interaction["success"] && H.may_do_mob, "reconnect cancels a yielded interaction even with ordinary interruptions disabled")
 	observe_check(do_mob(H, target, 2, uninterruptible = TRUE, progress = FALSE), "ordinary work completes after reconnect cancels the handover")
+	agent_control.allow_handover = FALSE
+	fdel("SQL/approved.txt")
 	qdel(target)
 	qdel(H)

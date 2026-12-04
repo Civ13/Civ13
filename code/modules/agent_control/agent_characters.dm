@@ -22,6 +22,9 @@
 	var/mob/living/body
 	var/owner_agent // spawned characters: the agent that owns them
 	var/handover_ckey // opted-in characters: the player who allowed it
+	var/handover_owner // exact durable slot at consent
+	var/handover_discord_link
+	var/client/handover_client
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
 	var/list/messages = list()
@@ -160,7 +163,7 @@
 /// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
 	if (handover_ckey)
-		return TRUE
+		return handover_current(queue_generation)
 	return owner_agent == A.name
 
 /// Whether this record is still the body's current controller.
@@ -171,9 +174,48 @@
 /datum/agent_character/proc/permits_queue_step(list/step)
 	return TRUE
 
-/// A delayed effect may finish only under its original player grant.
-/datum/agent_character/proc/handover_current(generation)
-	return !handover_ckey || (still_registered() && generation == queue_generation)
+/// The current session must still own this exact body and slot.
+/datum/agent_character/proc/handover_owner_current()
+	if (QDELETED(body) || body.stat == DEAD || !handover_client || body.client != handover_client || handover_client.ckey != handover_ckey || handover_client.owner_key() != handover_owner)
+		return FALSE
+	if (ishuman(body))
+		var/mob/living/human/H = body
+		if (H.persistence_owner_ckey && H.persistence_owner_ckey != handover_owner)
+			return FALSE
+	return TRUE
+
+/// One release path for explicit reclaim and authority loss.
+/datum/agent_character/proc/end_handover(reason)
+	if (!handover_ckey || agent_character_for(body) != src)
+		return FALSE
+	agent_characters -= body
+	handover_client = null
+	cancel_queue(reason)
+	return TRUE
+
+/datum/agent_character/proc/handover_current(generation, force = FALSE)
+	if (!handover_ckey)
+		return TRUE
+	if (generation != queue_generation || agent_character_for(body) != src)
+		return FALSE
+	var/reason
+	if (force)
+		agent_control.reload()
+	if (!agent_control.allow_handover || !handover_owner_current() || !is_discord_id(handover_discord_link))
+		reason = "AI control ended because the host or character session changed."
+	else
+		reason = agent_player_link_refusal(handover_owner, handover_discord_link, force)
+	if (!reason)
+		return TRUE
+	if (end_handover("cancelled: [reason]") && body?.client)
+		to_chat(body, SPAN_NOTICE(reason))
+	return FALSE
+
+/// Rechecks even an idle handover while it belongs to this exact character.
+/datum/agent_character/proc/watch_handover()
+	agent_control.reload()
+	if (handover_current(queue_generation))
+		addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
 
 /// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
@@ -343,9 +385,9 @@
 	prune_characters()
 	adopt_travellers(A) // characters that arrived from another region (agent_travel.dm)
 	var/list/out = list()
-	for (var/mob/living/M in agent_characters)
+	for (var/mob/living/M in agent_characters.Copy())
 		var/datum/agent_character/C = agent_characters[M]
-		if (!C.can_drive(A))
+		if (!C || !C.can_drive(A))
 			continue
 		var/list/row = agent_encode(M)
 		row["kind"] = C.handover_ckey ? "handover" : "spawned"
@@ -1339,7 +1381,8 @@
 			sleep(step["ticks"])
 			reload()
 			A = agents[step["agent"]]
-			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
+			var/datum/agent_character/disconnect/D = istype(C, /datum/agent_character/disconnect) ? C : null
+			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A) || !C.handover_current(generation, TRUE) || (D && !D.discord_link_current(TRUE)))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
 			if (generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: wait interrupted")
@@ -1438,17 +1481,35 @@
 	if (C)
 		to_chat(src, "<span class='warning'>This character is already under server AI control.</span>")
 		return
+	var/owner = owner_key()
+	var/refusal = agent_player_link_refusal(owner, null, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
+		return
+	var/linked_id = agent_player_discord_link(owner)
 	var/input_serial = agent_input_serial
 	if (alert(src, "Let a server AI agent control [M.real_name]? Your next gameplay input or Toggle AI Control will take control back.", "AI Control", "Hand over", "Cancel") != "Hand over")
 		return
 	agent_control.reload()
-	if (!agent_control.enabled() || !agent_control.allow_handover || mob != M || M.stat == DEAD || agent_characters[M] || input_serial != agent_input_serial)
+	if (!agent_control.enabled() || !agent_control.allow_handover || mob != M || M.stat == DEAD || owner_key() != owner || agent_characters[M] || input_serial != agent_input_serial)
 		return
-	disconnect_protection_owner = null
+	refusal = agent_player_link_refusal(owner, linked_id, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
+		return
 	C = new
 	C.body = M
 	C.handover_ckey = ckey
+	C.handover_owner = owner
+	C.handover_discord_link = linked_id
+	C.handover_client = src
+	if (!C.handover_owner_current())
+		qdel(C)
+		return
+	disconnect_protection_owner = null
+	disconnect_protection_link = null
 	agent_characters[M] = C
+	C.watch_handover()
 	to_chat(src, "<span class='notice'>An AI agent may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
 	log_admin("AGENT handover: [key_name(src)] handed [M] ([agent_ref(M)]) to server agents.")
 	message_admins("[key_name_admin(src)] handed their character to server AI agents.")

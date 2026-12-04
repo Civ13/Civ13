@@ -5,11 +5,13 @@
 #define AGENT_DISCONNECT_LEASE (30 SECONDS)
 
 /client/var/tmp/disconnect_protection_owner
+/client/var/tmp/disconnect_protection_link
 /client/var/tmp/agent_input_serial = 0
 
 /datum/agent_character/disconnect
 	var/account
 	var/owner
+	var/linked_id
 	var/datum/agent_identity/controller
 	var/starts_at
 	var/expires_at
@@ -27,7 +29,15 @@
 	if (agent_control.disconnect_controller() != controller || H?.client || directory[account] || !agent_disconnect_eligible(H, owner))
 		agent_control.revoke_disconnect_protection(account, src)
 		return FALSE
-	return TRUE
+	return discord_link_current()
+
+/// A replacement link cannot renew an old lease or its independent settling timer.
+/datum/agent_character/disconnect/proc/discord_link_current(force = FALSE)
+	var/refusal = agent_player_link_refusal(owner, linked_id, force)
+	if (!refusal && is_discord_id(linked_id))
+		return TRUE
+	agent_control.revoke_disconnect_protection(account, src, "cancelled: [refusal || "missing original verified link"]")
+	return FALSE
 
 /datum/agent_character/disconnect/permits_queue_step(list/step)
 	if (agent_control.disconnect_bed_settling?[account])
@@ -110,7 +120,7 @@
 		var/done = world.time >= deadline
 		if (done || world.time >= check_policy_at)
 			agent_control.reload()
-			if (!still_at_bed(H) || agent_control.disconnect_controller() != lease.controller || !agent_disconnect_eligible(H, lease.owner) || lease.assigned_bed_here() != bed || H.saved_bed_sleep_delay() != delay)
+			if (!still_at_bed(H) || agent_control.disconnect_controller() != lease.controller || !agent_disconnect_eligible(H, lease.owner) || lease.assigned_bed_here() != bed || H.saved_bed_sleep_delay() != delay || !lease.discord_link_current(done))
 				break
 			if (done)
 				agent_control.revoke_disconnect_protection(lease.account, lease)
@@ -140,17 +150,18 @@
 	return isturf(H.loc) && T && !agent_deep_water(T) && !sea_layer_cell(T)
 
 /// Records a candidate at verified client teardown. The grace and eligibility are checked before use.
-/datum/agent_control/proc/record_disconnect_protection(mob/living/human/H, account, owner)
+/datum/agent_control/proc/record_disconnect_protection(mob/living/human/H, account, owner, linked_id)
 	reload()
 	var/datum/agent_identity/A = disconnect_controller()
 	if (!A || !account || account != owner_key_account(owner) || is_agent_account(account) || !agent_disconnect_eligible(H, owner))
 		return null
-	if (disconnect_protection_leases?[account] || disconnect_bed_settling?[account])
+	if (!is_discord_id(linked_id) || agent_player_link_refusal(owner, linked_id, TRUE) || disconnect_protection_leases?[account] || disconnect_bed_settling?[account])
 		return null
 	var/datum/agent_character/disconnect/C = new
 	C.body = H
 	C.account = account
 	C.owner = owner
+	C.linked_id = linked_id
 	C.controller = A
 	C.starts_at = world.time + AGENT_DISCONNECT_GRACE
 	C.expires_at = C.starts_at + AGENT_DISCONNECT_LEASE
@@ -166,23 +177,26 @@
 	C.can_drive(C.controller)
 
 /// Ends the short action lease without changing an already admitted ordinary sleep timer.
-/datum/agent_control/proc/expire_disconnect_protection(account, datum/agent_character/disconnect/expected)
+/datum/agent_control/proc/expire_disconnect_protection(account, datum/agent_character/disconnect/expected, reason = "cancelled: disconnect protection ended")
 	if (!account)
 		return
 	var/datum/agent_character/disconnect/C = disconnect_protection_leases?[account]
 	if (!C || (expected && C != expected))
 		return
 	disconnect_protection_leases -= account
-	C.cancel_queue("cancelled: disconnect protection ended")
+	C.cancel_queue(reason)
 
 /// Clears granted actions and any bedside settling, even when the owner joins in a lobby.
-/datum/agent_control/proc/revoke_disconnect_protection(account, datum/agent_character/disconnect/expected)
+/datum/agent_control/proc/revoke_disconnect_protection(account, datum/agent_character/disconnect/expected, reason)
 	if (!account)
 		return
 	var/datum/agent_bed_settling/S = disconnect_bed_settling?[account]
 	if (S && (!expected || S.lease == expected))
 		disconnect_bed_settling -= account
-	expire_disconnect_protection(account, expected)
+	if (reason)
+		expire_disconnect_protection(account, expected, reason)
+	else
+		expire_disconnect_protection(account, expected)
 
 /// Finds the lease for this exact body and durable slot without enrolling it in generic AI control.
 /datum/agent_control/proc/disconnect_character(mob/living/human/H)
@@ -215,15 +229,14 @@
 	var/datum/agent_character/C = agent_character_for(M)
 	if (!account || C?.handover_ckey != account)
 		return FALSE
-	agent_characters -= M
-	C.cancel_queue("cancelled: player took back control")
-	return TRUE
+	return C.end_handover("cancelled: player took back control")
 
 /// Called by client gameplay input, before access, movement or action checks.
 /client/proc/agent_human_input()
 	agent_input_serial++
 	var/was_armed = disconnect_protection_owner
 	disconnect_protection_owner = null
+	disconnect_protection_link = null
 	var/was_driven = agent_control?.player_took_control(mob, ckey)
 	if (was_driven)
 		to_chat(src, SPAN_NOTICE("You have taken back control of your character."))
@@ -237,7 +250,7 @@
 	var/mob/living/human/H = mob
 	if (!istype(H) || H.client != src || disconnect_protection_owner != owner_key())
 		return
-	agent_control.record_disconnect_protection(H, ckey, disconnect_protection_owner)
+	agent_control.record_disconnect_protection(H, ckey, disconnect_protection_owner, disconnect_protection_link)
 
 /// Lets an eligible player arm or disarm disconnect protection for their current slot.
 /client/proc/toggle_disconnect_protection()
@@ -254,7 +267,12 @@
 	if (!agent_control.disconnect_controller() || !istype(H) || H.client != src || !agent_disconnect_eligible(H, owner))
 		to_chat(src, SPAN_WARNING("Disconnect protection cannot be armed for this character right now."))
 		return
+	var/refusal = agent_player_link_refusal(owner, null, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
+		return
 	disconnect_protection_owner = owner
+	disconnect_protection_link = agent_player_discord_link(owner)
 	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. The preview can wait briefly or settle into this slot's assigned bed if already there."))
 
 #undef AGENT_DISCONNECT_GRACE

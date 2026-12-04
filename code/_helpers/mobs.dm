@@ -179,6 +179,8 @@ Proc for attack log creation, because really why not
 			. = FALSE
 			break
 
+	if (. && handover && !handover.handover_current(generation, TRUE))
+		. = FALSE
 	user.may_do_mob = TRUE
 	user.survival_action_finished(workload)
 
@@ -283,7 +285,9 @@ Proc for attack log creation, because really why not
 			if (user.get_active_hand() != holding)
 				. = FALSE
 				break
-	if ((handover && !handover.handover_current(generation)) || (mining_context && !mining_context.valid(user, target)))
+	if (. && handover && !handover.handover_current(generation, TRUE))
+		. = FALSE
+	if (mining_context && !mining_context.valid(user, target))
 		. = FALSE
 	if (user)
 		if (check_for_repeats)

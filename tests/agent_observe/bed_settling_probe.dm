@@ -15,7 +15,9 @@
 	var/obj/structure/bed/B = new(H.loc)
 	if (assigned)
 		B.persistence_bed_owner_ckey = owner
-	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner)
+	var/linked_id = "3000000000000000[x]"
+	text2file("[account]=[linked_id]", "SQL/approved.txt")
+	var/datum/agent_character/disconnect/C = agent_control.record_disconnect_protection(H, account, owner, linked_id)
 	// The existing probe covers the real grace period. Begin these cases at its end.
 	C.starts_at = world.time
 	return C
@@ -34,6 +36,9 @@
 	map.ID = MAP_NOMADS_GAIA
 	agent_control.disconnect_protection_agent = observe_identity().name
 
+	fdel("SQL/approved.txt")
+	var/datum/agent_character/disconnect/unlinked = observe_bed_lease(3)
+	var/mob/living/human/U = unlinked.body
 	var/datum/agent_character/disconnect/gaia = observe_bed_lease(4)
 	var/mob/living/human/G = gaia.body
 	var/obj/structure/bed/GB = gaia.assigned_bed_here()
@@ -42,6 +47,8 @@
 	observe_check(!islist(observe_bed_queue(gaia, mixed = TRUE)) && !gaia.queue_serial, "the guarded queue refuses a mixed bedside plan")
 	var/at_start = world.time
 	gaia.expires_at = at_start + 6
+	unlinked.expires_at = gaia.expires_at
+	observe_bed_queue(unlinked)
 	var/list/accepted = observe_bed_queue(gaia)
 	sleep(2)
 	var/datum/agent_bed_settling/S = agent_control.disconnect_bed_settling?[gaia.account]
@@ -49,6 +56,14 @@
 	sleep(6)
 	var/expired = observe_call("observe", gaia, list())
 	observe_check(istext(expired) && findtext(expired, "forbidden") && agent_control.disconnect_bed_settling?[gaia.account] == S && !G.inducedSSD, "a near-expiry Gaia lease ends while only its ordinary sleep timer remains")
+
+	var/unlinked_expired = observe_call("observe", unlinked, list())
+	observe_check(istext(unlinked_expired) && agent_control.disconnect_bed_settling?[unlinked.account], "a second admitted sleep survives only expiry of its action lease")
+	fdel("SQL/approved.txt")
+	text2file("[gaia.account]=[gaia.linked_id]", "SQL/approved.txt")
+	observe_check(reload_verified_access_list("approved"), "a current valid revision unlinks only one settling owner")
+	sleep(1 SECOND + 2)
+	observe_check(!agent_control.disconnect_bed_settling?[unlinked.account] && !U.inducedSSD && agent_control.disconnect_bed_settling?[gaia.account] == S, "unlink revokes a yielded sleep after lease expiry without interrupting the other owner")
 
 	// Exercise normal queue records and takeover handlers with whichever condition changes.
 	for (var/x in 5 to 13)
@@ -164,3 +179,4 @@
 	M.province_map_loaded = FALSE
 	M.province_map_cache = null
 	map.ID = prior_map_id
+	fdel("SQL/approved.txt")
