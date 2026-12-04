@@ -302,7 +302,7 @@
 "fP" = (/obj/structure/barricade/sandstone_h,/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 4; climbable = 0},/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 1; climbable = 0},/turf/floor/beach/sand,/area/caribbean/desert)
 "fQ" = (/obj/structure/barricade/sandstone_h,/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 1; climbable = 0},/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 8; climbable = 0},/turf/floor/beach/sand,/area/caribbean/desert)
 "fR" = (/obj/structure/window/barrier/railing{climbable = 0},/turf/floor/beach/sand/dark,/area/caribbean/desert)
-"fS" = (/obj/structure/window/barrier/railing{climbable = 0},/obj/structure/gatecontrol{code = 4412},/turf/floor/beach/sand/dark,/area/caribbean/desert)
+"fS" = (/obj/structure/window/barrier/railing{climbable = 0},/obj/structure/gatecontrol/sandstone{code = 4412},/turf/floor/beach/sand/dark,/area/caribbean/desert)
 "fT" = (/obj/structure/barricade/sandstone_h,/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 1; climbable = 0},/obj/structure/window/barrier/railing{icon_state = "sandstone"; dir = 8; climbable = 0},/turf/floor/beach/sand/dark,/area/caribbean/desert)
 "fU" = (/turf/floor/beach/water/shallowsaltwater,/area/caribbean/no_mans_land/invisible_wall)
 "fV" = (/turf/floor/beach/water/deep/saltwater,/area/caribbean/no_mans_land/invisible_wall)

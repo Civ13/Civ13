@@ -1675,6 +1675,103 @@ var/naval_runtime_error = FALSE
 	qdel(L)
 	naval_check(plank.overlays.len == bare, "and it goes with her ledger")
 
+/proc/bilge_wire(mob/living/human/H, obj/device)
+	var/obj/item/stack/cable_coil/coil = new(get_turf(H), 1)
+	if (!H.put_in_active_hand(coil))
+		qdel(coil)
+		return FALSE
+	device.attackby(coil, H)
+	if (!QDELETED(coil))
+		H.drop_from_inventory(coil)
+		qdel(coil)
+		return FALSE
+	return TRUE
+
+/proc/electric_bilge_checks(datum/hull_ledger/L, turf/aft, turf/mid)
+	var/turf/pump_site = get_step(aft, WEST)
+	var/obj/structure/cellar_pump/sump/P = new(pump_site)
+	var/mob/living/human/naval_probe/H = new(aft)
+	var/turf/mine = locate(pump_site.x, pump_site.y, multiz_level_below(pump_site.z))
+	mine = mine.ChangeTurf(/turf/floor/plating)
+	var/obj/structure/cable/mine_lead = new(mine)
+	var/obj/item/connector/riser/mine_riser = new(mine)
+	var/obj/item/connector/riser/bottom_riser = new(pump_site)
+	mine_riser.anchored = TRUE
+	bottom_riser.anchored = TRUE
+	mine_riser.connect_cables()
+	var/obj/structure/cable/quay = new(get_step(pump_site, WEST))
+	quay.set_cable_shape(EAST, WEST)
+	P.battery = 0
+	var/wired = bilge_wire(H, P)
+	var/obj/structure/cable/lead = P.powersource
+	naval_check(wired && lead && (P in lead.connections), "an electrician can wire the fitted sump using a held cable coil")
+	naval_check(lead && !(mine_lead in lead.riser_links) && !(lead in mine_lead.riser_links), "laying a bilge lead leaves an unrelated riser below the hull separate")
+	qdel(mine_riser)
+	qdel(mine_lead)
+	if (!lead)
+		qdel(bottom_riser)
+		qdel(quay)
+		qdel(P)
+		qdel(H)
+		return
+	naval_check(!(quay in lead.connections) && !(lead in quay.connections), "laying a bilge lead at the rail leaves the quay cable separate")
+	var/obj/structure/roof_support/support = new(pump_site)
+	var/obj/roof/roof = building_construct_roof(pump_site, /obj/roof/wood, null)
+	var/turf/upper = get_turf(roof?.building_floor())
+	if (!upper)
+		naval_check(FALSE, "the bilge fixture has a real upper deck")
+		return
+	var/obj/structure/engine/internal/diesel/engine = new(upper)
+	engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(upper)
+	tank.anchored = TRUE
+	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
+	engine.fueltank = tank
+	H.forceMove(upper)
+	naval_check(bilge_wire(H, engine) && L.deck_holds(upper), "the vessel's upper deck engine accepts a real cable lead")
+	var/obj/structure/cable/source = locate() in upper
+	var/obj/item/connector/riser/top_riser = new(upper)
+	top_riser.anchored = TRUE
+	bottom_riser.connect_cables()
+	top_riser.connect_cables()
+	engine.turn_on(H)
+	L.add_water(48, L.capacity(), aft)
+	L.add_water(12, L.capacity(), mid)
+	naval_check(engine.on && (source in lead.riser_links) && near(L.pump_bilge(60), 40) && near(L.water_at(aft), 8) && near(L.water_at(mid), 12) && near(L.water, 20) && P.battery == 5 && lead.power_consumers[P] == P.powerneeded, "the fueled upper engine runs the sump across paired risers and only its sealed compartment drains")
+	engine.attack_hand(H)
+	naval_check(near(L.pump_bilge(3), 2) && near(P.battery, 4.95), "engine loss uses the existing sump battery")
+	P.battery = 0
+	naval_check(!L.pump_bilge(30) && !P.running && near(L.water_at(aft), 6), "without power or battery the sump stops")
+	engine.turn_on(H)
+	quay.link_end_neighbors()
+	naval_check((quay in lead.connections) && !L.pump_bilge(30) && P.battery == 0 && !lead.power_consumers[P], "a live grid joined to a cable outside the hull cannot feed or charge the bilge pump")
+	qdel(quay)
+	naval_check(near(L.pump_bilge(30), 6) && P.running && near(L.water_at(mid), 12) && P.battery == 2.5, "removing the external link restores onboard pumping automatically")
+	var/datum/craft_body/built/B = L.craft.body
+	var/x = B.px
+	var/y = B.py
+	naval_check(B.move_to(x + 1, y, B.dir) && P.powersource == lead && P.x == pump_site.x + 1 && (source in lead.riser_links), "a normal hull move carries the same pump, cable and risers")
+	naval_check(B.move_to(x, y, B.dir) && P.loc == pump_site && P.draw_bilge_power(L), "after moving back the original pump still draws from the original engine")
+	lead.cut_link(P)
+	H.forceMove(aft)
+	var/obj/item/stack/cable_coil/coil = new(aft, 1)
+	H.put_in_active_hand(coil)
+	P.attackby(coil, H)
+	naval_check(P.powersource == lead && !QDELETED(coil) && coil.amount == 1 && P.draw_bilge_power(L), "hooking up again reuses the existing deck cable without spending another coil")
+	qdel(H)
+	qdel(coil)
+	qdel(bottom_riser)
+	qdel(top_riser)
+	qdel(lead)
+	qdel(source)
+	qdel(P)
+	qdel(engine)
+	qdel(tank)
+	qdel(roof)
+	qdel(support)
+	L.water = 0
+	L.bays_sync()
+
 // Watertight compartments (hull_compartments.dm): a steel ship of 4 x 16
 // tiles parted by two lines of bulkheads, each with a watertight door.
 /proc/compartment_checks()
@@ -1705,6 +1802,7 @@ var/naval_runtime_error = FALSE
 	naval_check(aft_bay && mid_bay && fore_bay && aft_bay != mid_bay && mid_bay != fore_bay && aft_bay != fore_bay, "aft, amidships and forward lie in different compartments")
 	naval_check(L.bay_at(locate(42, 23, 2)) == mid_bay && L.bay_size[aft_bay] == 20 && L.bay_size[mid_bay] == 20 && L.bay_size[fore_bay] == 24, "a bulkhead's own tile holds water with the compartment beside it")
 	naval_check(L.bay_name(fore_bay) == "forward compartment" && L.bay_name(aft_bay) == "after compartment", "they are named from her bow")
+	electric_bilge_checks(L, aft, mid)
 	// A hole aft floods the after compartment only, to its brim.
 	qdel(locate(/obj/covers/steelplating) in aft)
 	naval_check(L.holes == 1 && L.hole_at(aft), "a plate shot away aft is a hole")

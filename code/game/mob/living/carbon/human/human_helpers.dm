@@ -124,6 +124,15 @@
 	sleep_update()
 	return TRUE
 
+/// Returns the ordinary hygiene or flea reason a character cannot fall asleep.
+/mob/living/human/proc/bed_sleep_discomfort()
+	for (var/obj/item/clothing/C in list(wear_suit, w_uniform, shoes))
+		if (C.fleas == TRUE)
+			return "You toss and turn but your skin is crawling and you can not sleep."
+	if (hygiene < HYGIENE_LEVEL_DIRTY)
+		return "You toss and turn but you are too filthy to sleep."
+	return null
+
 /// Player verb that puts your character to sleep. Refused while the world saves or loads.
 /mob/living/human/verb/mob_sleep()
 	set name = "Sleep"
@@ -131,6 +140,7 @@
 
 	if (usr != src || !client || client.mob != src)
 		return
+	client.agent_human_input()
 	var/client/sleeping_client = client
 	if (persistence_sleep_transfer_blocked())
 		to_chat(src, SPAN_RED("Wait for the world save or load to finish before sleeping."))
@@ -143,13 +153,9 @@
 	// The sick may sleep: rest is what an illness needs (resting_in_bed()), and
 	// refusing left a sick character unable to assign a bed or log off safely.
 
-	for (var/obj/item/clothing/C in list(wear_suit,w_uniform,shoes))
-		if (C.fleas == TRUE)
-			to_chat(src, SPAN_RED("You toss and turn but your skin is crawling and you can not sleep."))
-			return
-
-	if (hygiene < HYGIENE_LEVEL_DIRTY) // the same "filthy" line as mood and self-examine
-		to_chat(src, SPAN_RED("You toss and turn but you are too filthy to sleep."))
+	var/discomfort = bed_sleep_discomfort()
+	if (discomfort)
+		to_chat(src, SPAN_RED(discomfort))
 		return
 
 	if (sleeping)
@@ -184,9 +190,9 @@
 	if (registered_bed_sleep)
 		// Admission above already requires an eligible stationary bed. Choose
 		// the wait now; the existing live logout protection remains separate.
-		var/protection_eligible = offline_sleep_protection_map_allowed() && offline_sleep_province_owned()
+		sleep_delay = saved_bed_sleep_delay()
+		var/protection_eligible = sleep_delay == 2 MINUTES
 		if (!protection_eligible)
-			sleep_delay = 10 SECONDS
 			sleep_delay_text = "10 seconds"
 		sleep_message = "Sleep here and assign this bed for saved-character returns? You can have only one bed, so any bed assigned to you before is released. This takes " + sleep_delay_text + ". Your body stays here. Only a completed world save preserves it on disk."
 		if (protection_eligible)
@@ -233,6 +239,8 @@
 								to_chat(src, SPAN_NOTICE("This is now your bed. Your previous bed is no longer assigned to you."))
 							else if (!previous_bed)
 								to_chat(src, SPAN_NOTICE("This is now your bed."))
+							if (sleep_sailing)
+								sleep_sailing.start(saved_sleep_bed())
 							sleeping_client.open_character_sleep_picker()
 						return
 					if (!enter_bed_sleep())
@@ -259,6 +267,13 @@
 		return
 	var/client/waking_client = client
 	if (WWinput(src, "Are you sure you want to wake up? This will take 30 seconds.", "Wake Up", "Yes", list("Yes","No")) == "Yes")
+		if (!waking_client || client != waking_client || waking_client.mob != src || !inducedSSD)
+			return
+		if (sleep_sailing && !sleep_sailing.stop("You chose to wake up."))
+			return
+		var/datum/agent_character/helm_controller = agent_character_for(src)
+		if (helm_controller?.sea_crossing_order && helm_controller.handover_client == waking_client)
+			helm_controller.end_handover("cancelled: player chose to wake up")
 		to_chat(src, "You will wake up in 30 seconds.")
 		spawn(300)
 			if (!src || !waking_client || client != waking_client || waking_client.mob != src || !inducedSSD)
@@ -313,6 +328,11 @@
 	if(persistence_sleep_transfer_blocked() || map_storage.character_recovery_unready())
 		to_chat(C, SPAN_WARNING("Wait for the world save or recovery to finish, then try again."))
 		return FALSE
+	if (sleep_sailing && !sleep_sailing.stop("You chose to wake up."))
+		return FALSE
+	var/datum/agent_character/helm_controller = agent_character_for(src)
+	if (helm_controller?.sea_crossing_order && helm_controller.handover_client == C)
+		helm_controller.end_handover("cancelled: player chose to wake up")
 	character_picker_waking = TRUE
 	to_chat(C, SPAN_NOTICE("You will wake up in 30 seconds."))
 	addtimer(CALLBACK(src, PROC_REF(complete_character_picker_wake), C), 30 SECONDS)

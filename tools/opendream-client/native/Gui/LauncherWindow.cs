@@ -1642,6 +1642,10 @@ internal sealed partial class LauncherWindow : Form {
             list.Items.Add(region.Name + (region.Mainland ? " (mainland)" : "") + (Busy(region.Id) ? " (busy now)" : ""),
                 only == null ? !Busy(region.Id) : only.Contains(region.Id));
         layout.Controls.Add(list);
+        // Val (2026-12-04): update now, even with players online, without waiting out the countdown.
+        var skipWarning = new CheckBox { Text = "Skip the players' countdown: save and hand over at once, even with players online",
+            AutoSize = true, MaximumSize = new Size(460, 0), Margin = new Padding(0, 8, 0, 0) };
+        layout.Controls.Add(skipWarning);
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Width = 460, Margin = new Padding(0, 8, 0, 0) };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
         var go = new Button { Text = label, DialogResult = DialogResult.OK, AutoSize = true };
@@ -1658,7 +1662,7 @@ internal sealed partial class LauncherWindow : Form {
         var chosen = list.CheckedIndices.Cast<int>().Select(index => regions[index].Id).ToList();
         // Every region ticked runs the whole group, so a region added to the config later is never skipped.
         // From the One region row the ids stay explicit, so a region added meanwhile is never pulled in.
-        await DeployGroup(label, only == null && chosen.Count == regions.Count ? [] : chosen);
+        await DeployGroup(label, only == null && chosen.Count == regions.Count ? [] : chosen, skipWarning.Checked);
     }
 
     // The whole update (deploy.bat): pull, stage the build beside the running worlds, then once every build is
@@ -1669,16 +1673,17 @@ internal sealed partial class LauncherWindow : Form {
     // A region whose world does not save (refused because it is busy, or the save failed) is still running
     // when deploy.bat stops at the save step; nothing has been updated yet. The operator then chooses:
     // force-stop those regions without a save and carry on, or start the regions that did stop again.
-    private async Task DeployGroup(string label, IReadOnlyList<string> regions) {
+    // skipWarning: no players' countdown before each save (deploy.bat skip-warning).
+    private async Task DeployGroup(string label, IReadOnlyList<string> regions, bool skipWarning = false) {
         if (host?.Control is not { } control || control.Group == null || groupScriptRunning) return;
         SelectHostTab();
         groupScriptRunning = true;
         ApplyHostGates();
         ShowServerUpdateBusy();
         var which = regions.Count == 0 ? "every region" : string.Join(", ", regions);
-        HostLine($"{label}: {which}...");
+        HostLine($"{label}: {which}" + (skipWarning ? " (no players' countdown)" : "") + "...");
         try {
-            var (exit, output) = await RunGroupScript(control, "deploy", false, regions);
+            var (exit, output) = await RunGroupScript(control, "deploy", false, regions, skipWarning);
             while (exit == LocalHosting.DeployUnsaved) {
                 var (_, status) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, "status")));
                 // Regions left out of the deploy keep running on purpose.
@@ -1717,13 +1722,14 @@ internal sealed partial class LauncherWindow : Form {
     // Runs deploy.bat or restart-host.bat, streaming each line to the Host tab; returns its exit code and output.
     // The script has a time limit (LocalHosting.GroupScriptLimit) and the Cancel button ends it, so a script
     // that hangs never locks the Host tab until the launcher is closed.
-    private async Task<(int Exit, string Output)> RunGroupScript(HostControl control, string script, bool resume, IReadOnlyList<string>? regions = null) {
+    private async Task<(int Exit, string Output)> RunGroupScript(HostControl control, string script, bool resume, IReadOnlyList<string>? regions = null,
+            bool skipWarning = false) {
         var output = new System.Text.StringBuilder();
         using var cancel = new CancellationTokenSource();
         groupScriptCancel = cancel;
         ShowGroupScriptCancel();
         try {
-            var exit = await Task.Run(() => LocalHosting.RunStreamed(LocalHosting.GroupScriptStep(control, script, resume, regions), text => {
+            var exit = await Task.Run(() => LocalHosting.RunStreamed(LocalHosting.GroupScriptStep(control, script, resume, regions, skipWarning), text => {
                 lock (output) output.AppendLine(text);
                 HostLine(text);
                 try { BeginInvoke(() => {

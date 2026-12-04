@@ -336,6 +336,11 @@
 
 var/global/list/safehouse_depots = list()
 
+// Depots are built only in the extraction game mode (Val, 2026-12-04); other
+// worlds, Gaia and Persistence included, refuse the recipe.
+/proc/safehouse_depot_build_allowed()
+	return istype(map, /obj/map_metadata/extraction_survival)
+
 // A depot ships a party's goods to its safe house, off the map. Every depot in
 // a land opens onto the same safe houses.
 /obj/structure/safehouse_depot
@@ -453,12 +458,19 @@ var/global/list/safehouse_depots = list()
 			var/text = party_freight_pick(src, held, H)
 			var/obj/structure/safehouse_depot/D = text ? held[text] : null
 			if(!QDELETED(D) && menu.current() && !party_freight_busy())
-				party_freight_recall(src, D.freight, text, party, H)
+				D.recall_shipment(src, text, party, H)
 		else
 			var/text = party_freight_ship(menu, action == "crate")
 			if(text)
 				freight += text
 	busy = FALSE
+
+/// Recalls freight from its holding depot unless another post is handling it.
+/obj/structure/safehouse_depot/proc/recall_shipment(obj/structure/safehouse_depot/post, text, party, mob/living/human/H)
+	if(src != post && busy)
+		to_chat(H, SPAN_WARNING("That depot is handling another shipment. Try again in a moment."))
+		return null
+	return party_freight_recall(post, freight, text, party, H)
 
 // -- party trains ------------------------------------------------------------------
 

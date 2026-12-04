@@ -83,12 +83,13 @@ def environment(source=SOURCE):
  # hook. Status calculation/window manager are explicit inert effect boundaries.
  native=re.sub(r'/\*.*?\*/','',NANO,flags=re.S)
  fragment=vm.body(native,'/datum/nanoui/Topic').replace('href_list["showMap"]','href_list.get("showMap")')
+ fragment=fragment.replace('user == usr && user?.client','user == usr && user && user.client')
  fragment=re.sub(r'(?m)\s+//[^\n]*$','',fragment)
  pieces=re.split(r'("(?:[^"\\]|\\.)*")',fragment)
  for i in range(0,len(pieces),2):
   pieces[i]=re.sub(r'(?<![\w./])(status|user|src_object|state)\b',lambda m:'self.'+m[1],pieces[i])
   pieces[i]=re.sub(r'(?<![\w./])(update_status|set_show_map|consume_topic)\(',lambda m:'self.'+m[1]+'(',pieces[i])
- vm.METHODS|={'update_status','set_show_map','consume_topic','update_uis','Topic'}
+ vm.METHODS|={'update_status','set_show_map','consume_topic','update_uis','Topic','agent_human_input'}
  def native_number(value):
   try:return float(value)
   except (TypeError,ValueError):return None
@@ -307,7 +308,8 @@ class Editor(unittest.TestCase):
   self.assertEqual(self.paper.document_record['sections'][0]['language_id'],RU)
   reopened.retire();self.assertTrue(all(e.count()==0 for e in self.events))
  def test_original_nano_topic_dispatches_default_once_and_consumes_only_owned_path(self):
-  calls=[];updates=[];ordinary=vm.Ref();target=vm.Ref();tag=vm.Ref()
+  calls=[];updates=[];revocations=[];ordinary=vm.Ref();target=vm.Ref();tag=vm.Ref()
+  self.actor.client.agent_human_input=lambda:revocations.append(len(calls))
   target.Topic=lambda *args:(calls.append(args) or True)
   ordinary.user=self.actor;ordinary.src_object=target;ordinary.state=tag;ordinary.status=2
   ordinary.update_status=lambda *args:None;ordinary.set_show_map=lambda *args:None
@@ -316,10 +318,11 @@ class Editor(unittest.TestCase):
   packet={'vend':'fixture'}
   self.env['native_topic'](ordinary,'old-href',packet)
   self.assertEqual(calls,[('old-href',packet,tag)]);self.assertEqual(updates,[target])
+  self.assertEqual(revocations,[0])
   ordinary.status=1;self.env['native_topic'](ordinary,'',packet)
   self.assertEqual(len(calls),1)
   ordinary.status=2;self.env['usr']=vm.Actor();self.env['native_topic'](ordinary,'',packet)
-  self.assertEqual(len(calls),1)
+  self.assertEqual(len(calls),1);self.assertEqual(revocations,[0,1])
   self.env['usr']=self.actor;ordinary.consume_topic=lambda *args:True
   self.env['native_topic'](ordinary,'',packet);self.assertEqual(len(calls),1);self.assertEqual(len(updates),1)
   calls.clear();updates.clear();self.paper.Topic=lambda *args:(calls.append(args) or True)

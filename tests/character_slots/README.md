@@ -14,10 +14,10 @@ Offline source checks, run by the `character_slots` suite in `scripts/ci_baselin
   only Discord-verified accounts unlock or play them, and a lobby login falls
   back to slot 1 without verification.
 - Switching needs the character asleep in their own bed (or 30 minutes idle),
-  no restraints, warrant, jail or recent hurt; a slot left waits an hour.
+  no restraints, warrant, jail or recent hurt. The return wait is 90 seconds.
 - The window keeps the structuring sentence word for word; staff can lock a slot.
 
-The owner key helpers, buying, the hour wait and kin names run on the pinned engine in the accolades probe
+The owner key helpers, buying, the return boundary, journal reload and kin names run on the pinned engine in the accolades probe
 (`tests/accolades/README.md`).
 
 The isolated travel probe checks all four slots at the account length boundaries through the production character decoder. Run it with the pinned BYOND on PATH.

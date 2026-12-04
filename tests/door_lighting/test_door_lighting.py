@@ -1,4 +1,5 @@
 """Exercise completed door transitions with the production turf lighting hooks."""
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -10,8 +11,10 @@ import source_adapter
 
 DOOR_TYPE = '/obj/structure/simple_door'
 DOOR_SOURCE = 'code/game/objects/structures/door.dm'
+DOOR_FEATURES_SOURCE = 'code/game/objects/structures/door_features.dm'
 KEY_DOOR_SOURCE = 'code/game/objects/structures/key_doors/key_door.dm'
 CONTROLS_SOURCE = 'code/game/objects/controls.dm'
+ELEVATOR_DOOR_TYPE = '/obj/structure/gate/elevator_door'
 SHIPWALLS_SOURCE = 'code/game/turfs/ships/shipwalls.dm'
 CANNON_PORT_TYPE = '/obj/structure/barricade/ship/aport0'
 GATE_CONTROLLERS = (
@@ -43,6 +46,9 @@ class DoorLightingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         door = source_adapter.read(DOOR_SOURCE)
+        door_features = source_adapter.read(DOOR_FEATURES_SOURCE).replace(
+            'open ? TRUE : FALSE', '(TRUE if open else FALSE)'
+        )
         key_door = source_adapter.read(KEY_DOOR_SOURCE)
         controls = source_adapter.read(CONTROLS_SOURCE)
         shipwalls = source_adapter.read(SHIPWALLS_SOURCE)
@@ -56,7 +62,9 @@ class DoorLightingTests(unittest.TestCase):
         breached = key_door.split("playsound(src.loc, 'sound/weapons/heavysmash.ogg', 50, 1)", 1)[1]
         env = {
             'isturf': lambda value: isinstance(value, Turf),
-            'los_invalidate': lambda *_: None,
+            'los_invalidate': lambda door, possible_opacity: door.los_invalidations.append(
+                (door.opacity, possible_opacity)
+            ),
             'sun_wall_geometry_changed': lambda _turf: None,
             'typed_iter': lambda objects, _kind: objects,
         }
@@ -64,13 +72,15 @@ class DoorLightingTests(unittest.TestCase):
         try:
             source_adapter.FIELDS += (
                 'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'refresh_door_lighting',
-                'has_opaque_atom', 'affecting_lights',
+                'has_opaque_atom', 'affecting_lights', 'update_fitting_overlays',
                 'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
+                'autoclose', 'cooldown', 'distance', 'opacity_objects', 'refresh_panel_lighting', 'visible_message',
             )
             for name, source, declaration, args in (
                 ('recalc', turf, '/turf/proc/recalc_atom_opacity', 'src'),
                 ('reconsider', turf, '/turf/proc/reconsider_lights', 'src'),
                 ('refresh_lighting', door, DOOR_TYPE + '/proc/refresh_door_lighting', 'src, old_opacity'),
+                ('set_judas_open', door_features, DOOR_TYPE + '/proc/set_judas_open', 'src, open'),
                 ('refresh_gate_lighting', controls, '/obj/structure/gate/blast/proc/refresh_gate_lighting', 'src'),
                 ('open', completed_transition(opened, '\t\t', 'FALSE'), '/fixture/transition', 'src'),
                 ('close', completed_transition(closed, '\t\t', 'TRUE'), '/fixture/transition', 'src'),
@@ -84,6 +94,27 @@ class DoorLightingTests(unittest.TestCase):
                     cls.gate_transitions[controller, density] = source_adapter.project(
                         completed_gate_transition(body, density), '/fixture/transition', 'G', env.copy()
                     )
+            elevator_env = {
+                **env,
+                'deferred': lambda delay: delay == 6,
+                'flick': lambda *_: None,
+                'list': DmList,
+                'playsound': lambda *_: None,
+                'range': lambda _distance, turf: turf.contents,
+                'world': SimpleNamespace(time=0),
+            }
+            cls.elevator_time = elevator_env['world']
+            constructor = source_adapter.extract(controls, ELEVATOR_DOOR_TYPE + '/New')
+            constructor = constructor.replace('\t..()\n', '').replace('new (locate(x+1,y,z))', 'src.make_panel()')
+            for name, source, declaration, args in (
+                ('new_elevator', '/fixture/New()\n' + constructor + '\n', '/fixture/New', 'src'),
+                ('press_elevator', controls.replace('world.time + 6 SECONDS', 'world.time + 60'),
+                 '/obj/structure/gatecontrol/elevator_door/attack_hand', 'src, user'),
+                ('toggle_elevator', controls, ELEVATOR_DOOR_TYPE + '/proc/toggle', 'src'),
+                ('refresh_panel_lighting', controls, ELEVATOR_DOOR_TYPE + '/proc/refresh_panel_lighting', 'src, state'),
+            ):
+                projected = source_adapter.project(source, declaration, args, elevator_env.copy(), method=True)
+                setattr(cls, name, staticmethod(projected))
             port_env = {
                 **env,
                 'parent_attack': lambda _user: None,
@@ -106,7 +137,7 @@ class DoorLightingTests(unittest.TestCase):
 
     def fixture(self, *, transparent=False, extra_blocker=False):
         door = SimpleNamespace(opacity=not transparent, density=True, state=False, override_opacity=transparent,
-                               judas_open=False)
+                               judas_open=False, los_invalidations=[], update_fitting_overlays=lambda: None)
         door.refresh_door_lighting = self.refresh_lighting.__get__(door)
         turf = door.loc = Turf()
         turf.opacity = False
@@ -154,6 +185,25 @@ class DoorLightingTests(unittest.TestCase):
         self.assertEqual((door.density, door.opacity, turf.has_opaque_atom, door.state), (True, False, False, False))
         self.assertEqual(updates, [])
 
+    def test_sliding_hatch_invalidates_los_on_each_opacity_change(self):
+        door, turf, updates = self.fixture()
+        self.set_judas_open(door, True)
+        self.assertEqual((door.judas_open, door.opacity, turf.has_opaque_atom), (True, False, False))
+        self.assertEqual(door.los_invalidations, [(True, True)])
+
+        self.set_judas_open(door, False)
+        self.assertEqual((door.judas_open, door.opacity, turf.has_opaque_atom), (False, True, True))
+        self.assertEqual(door.los_invalidations, [(True, True), (False, True)])
+        self.assertEqual(updates, [False, True])
+
+    def test_sliding_hatch_on_transparent_door_does_not_invalidate_los(self):
+        door, _, updates = self.fixture(transparent=True)
+        self.set_judas_open(door, True)
+        self.set_judas_open(door, False)
+        self.assertFalse(door.opacity)
+        self.assertEqual(door.los_invalidations, [])
+        self.assertEqual(updates, [])
+
     def test_breach_recalculates_then_queues_stationary_light(self):
         door, turf, updates = self.fixture()
         self.breach(door)
@@ -181,6 +231,38 @@ class DoorLightingTests(unittest.TestCase):
                 self.assertFalse(gate.opacity)
                 self.assertTrue(turf.has_opaque_atom)
                 self.assertEqual(updates, [True])
+
+    def test_elevator_button_refreshes_stationary_lighting_on_both_tiles(self):
+        door, west, _ = self.fixture()
+        panel, east, _ = self.fixture(transparent=True)
+        door.open = False
+        door.opacity_objects = DmList()
+        door.make_panel = lambda: panel
+        door.visible_message = lambda _message: None
+        door.autoclose = lambda: None
+        door.toggle = self.toggle_elevator.__get__(door)
+        door.refresh_panel_lighting = self.refresh_panel_lighting.__get__(door)
+        panel.verbs = SimpleNamespace(Cut=lambda: None)
+        button = SimpleNamespace(loc=SimpleNamespace(contents=[door]), distance=5, cooldown=0)
+        self.new_elevator(door)
+        initial_opacity = west.has_opaque_atom, east.has_opaque_atom
+
+        updates = []
+        for name, turf in (('west', west), ('east', east)):
+            turf.affecting_lights[0].vis_update = lambda name=name: updates.append(
+                (name, west.has_opaque_atom, east.has_opaque_atom)
+            )
+
+        self.elevator_time.time = 0
+        self.press_elevator(button, None)
+        self.assertEqual((door.open, door.opacity, panel.opacity), (True, False, False))
+        self.assertEqual(updates, [('west', False, False), ('east', False, False)])
+        self.assertEqual(initial_opacity, (True, True))
+
+        self.elevator_time.time = button.cooldown
+        self.press_elevator(button, None)
+        self.assertEqual((door.open, door.opacity, panel.opacity), (False, True, True))
+        self.assertEqual(updates[2:], [('west', True, True), ('east', True, True)])
 
     def test_cannon_port_controls_update_stationary_light_and_cover_after_the_wait(self):
         for control, activate in self.port_controls.items():
@@ -213,8 +295,81 @@ class DoorLightingTests(unittest.TestCase):
                 self.assertEqual(user.waits, [(35, port)] * 3)
 
 
+class ElevatorTravelTests(unittest.TestCase):
+    def test_elevator_moves_loose_cargo_and_passengers_but_keeps_installed_lamps(self):
+        controls = source_adapter.read(CONTROLS_SOURCE)
+        body = source_adapter.extract(controls, '/obj/structure/elevator_button/attack_hand')
+        body = re.sub(r'\b(\d+) SECONDS\b', r'(\1 * 10)', body)
+        body = re.sub(r'(?<=, )(/obj/[\w/]+)(?=\))', r'"\1"', body)
+
+        def istype(entity, kind):
+            kind = kind.rstrip('/')
+            return entity.dm_type == kind or entity.dm_type.startswith(kind + '/')
+
+        def movable(dm_type, level, *, anchored=False):
+            entity = SimpleNamespace(dm_type=dm_type, z=level, anchored=anchored)
+
+            def set_z(destination):
+                entity.z = destination
+                return True
+
+            entity.persistence_set_z = set_z
+            return entity
+
+        for level in (1, 2):
+            with self.subTest(level=level):
+                button = movable('/obj/structure/elevator_button', level)
+                button.x, button.y = 43, 154
+                button.loc = button
+                button.next_activation = 0
+                button.gcDestroyed = button.gc_destroyed = False
+                button.visible_message = lambda _message: None
+                button.cancel_save_transfer = lambda: self.fail('Travel unexpectedly canceled')
+                lamp = movable('/obj/structure/lamp/lamp_big/alwayson', level, anchored=True)
+                passenger = movable('/mob/living/human', level)
+                cargo = movable('/obj/item', level)
+                cover = movable('/obj/covers', level)
+                entities = [button, lamp, passenger, cargo, cover]
+                env = {
+                    'deferred': lambda _delay: True,
+                    'istype': istype,
+                    'locate': lambda x, y, z: SimpleNamespace(x=x, y=y, z=z),
+                    'persistence_save_active': lambda: False,
+                    'playsound': lambda *_: None,
+                    'range': lambda _distance, center: [entity for entity in entities if entity.z == center.z],
+                    'to_chat': lambda *_: None,
+                    'typed_iter': lambda objects, kind: [obj for obj in objects if istype(obj, kind)],
+                    'world': SimpleNamespace(time=0),
+                }
+                fields = source_adapter.FIELDS
+                try:
+                    source_adapter.FIELDS += ('gcDestroyed', 'gc_destroyed', 'visible_message', 'cancel_save_transfer')
+                    travel = source_adapter.project(
+                        '/fixture/travel()\n' + body + '\n', '/fixture/travel', 'src, user', env, method=True
+                    )
+                finally:
+                    source_adapter.FIELDS = fields
+                travel(button, passenger)
+
+                destination = 3 - level
+                self.assertEqual((passenger.z, cargo.z), (destination, destination))
+                self.assertEqual((button.z, cover.z), (level, level))
+                self.assertEqual(lamp.z, level, 'The installed ceiling lamp traveled with the elevator')
+
+
 class Turf:
     """Provide engine fields while the production turf procs run."""
+
+
+class DmList(list):
+    def __iadd__(self, value):
+        self.append(value)
+        return self
+
+    def __ior__(self, value):
+        if value not in self:
+            self.append(value)
+        return self
 
 
 if __name__ == '__main__':

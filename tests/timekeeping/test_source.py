@@ -58,5 +58,19 @@ class TimekeepingSource(unittest.TestCase):
         self.assertIn('return (key in list("burn_seconds", "last_tick", "told")) || ..()', SRC)
 
 
+    def test_only_a_lit_beacon_restarts_after_load(self):
+        proc = '/obj/structure/lighthouse_beacon/after_load'
+        body = adapter.extract(SRC, proc).replace('..()', 'parent()')
+        for lit in (False, True):
+            with self.subTest(lit=lit):
+                calls = []
+                restore = adapter.project(
+                    proc + '()\n' + body + '\n', proc, '',
+                    {'lit': lit, 'parent': lambda: calls.append('parent'),
+                     'light_up': lambda: calls.append('light_up')})
+                restore()
+                self.assertEqual(calls, ['parent', 'light_up'] if lit else ['parent'])
+
+
 if __name__ == '__main__':
     unittest.main()

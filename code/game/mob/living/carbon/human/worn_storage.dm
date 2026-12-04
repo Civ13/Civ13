@@ -62,22 +62,30 @@
 /mob/living/human/verb/open_worn_storage()
 	set name = "open-worn-storage"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	cycle_worn_storage("all", "You are not wearing anything you can open.")
 
 /// Hidden verb that opens the storage on this mob's back.
 /mob/living/human/verb/open_back_storage()
 	set name = "open-back-storage"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	cycle_worn_storage("back", "You have nothing on your back that you can open.")
 
 /// Hidden verb that opens the storage on this mob's belt or hip.
 /mob/living/human/verb/open_belt_storage()
 	set name = "open-belt-storage"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	cycle_worn_storage("belt", "You have nothing on your belt or hip that you can open.")
 
 /// Hidden verb that opens the storage in this mob's clothes, such as pouches and pockets.
 /mob/living/human/verb/open_clothing_storage()
 	set name = "open-clothing-storage"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	cycle_worn_storage("worn", "Your clothes have no harness, webbing, pouches or pockets you can open.")

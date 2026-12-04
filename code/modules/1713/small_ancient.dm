@@ -13,11 +13,11 @@
 
 // ---- clay tablets ----------------------------------------------------------------
 
-// Written like paper while wet; fired in a kiln or oven it bakes hard: it can't
+// Written like paper while wet; fired in a cooking oven it bakes hard: it can't
 // burn and can't be written on any more.
 /obj/item/weapon/paper/clay_tablet
 	name = "clay tablet"
-	desc = "A slab of wet clay to press writing into with a stylus. Fire it in a kiln to keep it for good."
+	desc = "A slab of wet clay for pressing in writing with a stylus. Fire it in a wood stove to preserve the writing and harden the tablet."
 	icon = 'icons/obj/small_ancient.dmi'
 	icon_state = "clay_tablet"
 	base_icon = "clay_tablet"

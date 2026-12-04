@@ -132,7 +132,7 @@ class Wiring(unittest.TestCase):
 
     def test_works_spends_stock_only_after_building(self):
         build = WORKS.split('/obj/structure/rail_works/proc/build_train(', 1)[1].split('\n/', 1)[0]
-        self.assertLess(build.index('K.assemble(heading)'), build.index('stock[key] -= costs[key]'))
+        self.assertLess(build.index('K.assemble(heading, builder)'), build.index('stock[key] -= costs[key]'))
         self.assertIn('qdel(M)', build)
 
     def test_doc_describes_the_code_format(self):

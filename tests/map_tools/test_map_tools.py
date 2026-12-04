@@ -81,6 +81,31 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(table.inv['x'], 1)
 
 
+class AuthoredMapTests(unittest.TestCase):
+    def test_nomads_asia_sandstone_gates_use_their_own_control(self):
+        map_path = ROOT / 'maps/nomads/nomads_asia.dmm'
+        parsed = parse(map_path.read_text(encoding='utf-8'))
+        control = parsed.get_tile(dmm.Coordinate(277, 142, 1))
+        self.assertIn('/obj/structure/gatecontrol/sandstone', control)
+        for x in (274, 276):
+            for y in range(139, 142):
+                with self.subTest(x=x, y=y):
+                    gate = parsed.get_tile(dmm.Coordinate(x, y, 1))
+                    self.assertIn('/obj/structure/gate/sandstone/open', gate)
+
+    def test_sammir_hayeed_sandstone_gate_pair_uses_sandstone_control(self):
+        map_path = ROOT / 'maps/1013/sammirhayeed.dmm'
+        parsed = parse(map_path.read_text(encoding='utf-8'))
+        control = parsed.get_tile(dmm.Coordinate(32, 58, 1))
+        self.assertIn(('/obj/structure/gatecontrol/sandstone', {'code': '4412'}),
+                      [dmm.parse_map_atom(atom) for atom in control])
+        for x in (33, 34):
+            with self.subTest(x=x):
+                gate = parsed.get_tile(dmm.Coordinate(x, 57, 1))
+                self.assertIn(('/obj/structure/gate/sandstone', {'code': '4412'}),
+                              [dmm.parse_map_atom(atom) for atom in gate])
+
+
 class MergeTests(unittest.TestCase):
     def test_merge_map_keeps_existing_keys(self):
         old = parse(BASE)

@@ -1075,8 +1075,8 @@
 					dropped_item.mouse_opacity = 0
 				slots[R][P] = null
 
-/// Rebuilds the rack slots from stored and nearby loose items.
-/obj/structure/dehydrator/proc/refill()
+/// Restores rack slots. Fresh racks can also hang nearby starting food.
+/obj/structure/dehydrator/proc/refill(collect_loose_food = FALSE)
 	var/is_rotated
 	var/obj/item/weapon/reagent_containers/food/snacks/S
 	var/T
@@ -1100,9 +1100,10 @@
 			if (!put_in_place(E, pos, sizeHV, is_rotated, TRUE))
 				E.clear_dehydrator_marker()
 				displaced += E
-	for (S in src.loc) //On second pass we try to hang food/snacks items in location (from mapping)
-		if (!(S in displaced))
-			attackby(S, null)
+	if (collect_loose_food)
+		for (S in src.loc)
+			if (!(S in displaced))
+				attackby(S, null)
 	update_icon()
 
 /// Returns TRUE when the rack area at pos with size sizeHV is inside the rack and free.
@@ -1141,22 +1142,23 @@
 			E.mouse_opacity = initial(E.mouse_opacity)
 
 /// Restarts the dehydrator's storage, slots and drying process after load.
-/obj/structure/dehydrator/proc/reinit()
+/obj/structure/dehydrator/proc/reinit(collect_loose_food = FALSE)
 	spawn(rand(5,15)) //To prevent too much load when starting the server and to slightly spread the processes of dehydrators loaded from the map in time.
 		if (current_process_id == "SAVE_REPAIR_REQUIRED")
 			return
 		if (!isturf(loc))
 			return
 		ensure_runtime_storage()
-		refill()
+		refill(collect_loose_food)
 		current_process_id = "[time2text(world.realtime,"DDhhmmss")]-[num2text(rand(1,99999),5,10)]" //New value will kill old process on next Call
 		dry_process()
 
 /obj/structure/dehydrator/New()
 	. = ..()
 	ensure_runtime_storage()
+	var/collect_loose_food = !restoring
 	spawn(rand(5,15))
-		reinit()
+		reinit(collect_loose_food)
 
 /// Removes the item at row and pos from the dehydrator to new_location and restores its decay.
 /obj/structure/dehydrator/proc/remove_from_dehydrator(row, pos, new_location)
@@ -1186,9 +1188,10 @@
 	..()
 
 /obj/structure/dehydrator/initialize() //on new map start from .dmm
+	var/collect_loose_food = !restoring
 	spawn(50+rand(50,100))
 		if(current_process_id=="") // for preventing double initialisation from new() and set autoinit
-			reinit()
+			reinit(collect_loose_food)
 	. = ..()
 
 /obj/structure/dehydrator/after_load() //after load from map save
@@ -2257,6 +2260,14 @@
 	else
 		icon_state = "[base_icon]"
 
+/obj/item/weapon/can/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
+/obj/item/weapon/can/after_load()
+	..()
+	update_icon()
+	do_color()
+
 /obj/item/weapon/can/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks) && open)
 		if (stored.len<max_capacity && !sealed)
@@ -2345,6 +2356,9 @@
 
 /obj/item/weapon/can/filled/New()
 	..()
+	// The loader supplies the saved contents; an open can has the default access state.
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
@@ -2386,6 +2400,8 @@
 	var/currspawn = null
 /obj/item/weapon/can/JPNMRE/New()
 	..()
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
@@ -2601,7 +2617,7 @@
 
 /obj/structure/sawmill/large
 	name = "Large Saw Mill"
-	desc = "A large saw mill, used to cut logs into planks. This one produces 2 planks per log."
+	desc = "A large saw mill, used to cut logs into planks. This one produces 10 planks per log."
 	icon = 'icons/obj/plankage_64.dmi'
 	icon_state = "sawmill"
 	bound_width = 64
@@ -2609,7 +2625,7 @@
 
 /obj/structure/sawmill/powered
 	name = "Powered Saw Mill"
-	desc = "A large powered saw mill, used to cut logs into planks. This one produces 4 planks per log."
+	desc = "A large powered saw mill, used to cut logs into planks. This one produces 12 planks per log."
 	icon = 'icons/obj/plankage_64.dmi'
 	bound_width = 64
 	bound_height = 32
@@ -2650,6 +2666,7 @@
 		return FALSE
 	qdel(F)
 	flint_blade_uses = 20 // Provisional balance: 20 logs per blade.
+	inactive_blade_owner = H.persistence_owner_ckey
 	to_chat(H, SPAN_NOTICE("You fit the sharpened flint blade into the saw mill."))
 	return TRUE
 
@@ -2669,32 +2686,36 @@
 // continuing is set for the second and later logs of a loop: the loop ends
 // quietly instead of repeating the refusal warning.
 /// Cuts one log W into planks for H on the primitive sawmill. Returns TRUE when it was cut.
-/obj/structure/sawmill/proc/cut_primitive_log(obj/item/stack/material/wood/W, mob/living/human/H, continuing = FALSE)
+/obj/structure/sawmill/proc/cut_primitive_log(obj/item/stack/material/wood/W, mob/living/human/H, continuing = FALSE, datum/agent_character/inactive_slot/job)
 	// The only defined log-to-plank material mapping is wood -> woodplank.
 	// Refuse unknown material variants instead of silently changing their type.
 	if (QDELETED(W) || W.default_type != "wood" || !W.material || W.material.name != "wood")
 		if (!continuing)
 			to_chat(H, SPAN_WARNING("This mill cannot process that kind of wood."))
 		return FALSE
-	if (primitive_busy || !anchored || flint_blade_uses < 1 || !primitive_access(W, H) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || !H.in_mood() || H.getStatCoeff("strength") <= 0)
+	if (primitive_busy || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || !H.in_mood() || H.getStatCoeff("strength") <= 0)
 		if (!continuing)
 			to_chat(H, SPAN_WARNING("The mill must be anchored and idle, with a usable flint blade and a held log."))
 		return FALSE
 	primitive_busy = TRUE
 	primitive_epoch++
 	var/token = primitive_epoch
+	var/generation = job?.queue_generation
 	var/atom/mill_location = loc
 	icon_state = "primitive_sawmill1"
 	if (!continuing)
 		H.visible_message(SPAN_NOTICE("[H] starts cutting logs on [src]."))
 	// Provisional balance: 20 ds at coefficient 1, versus the axe's 80 ds.
-	var/completed = do_after(H, 20 / H.getStatCoeff("strength"), src)
+	var/completed = do_after(H, 20 / H.getStatCoeff("strength"), src, check_for_repeats = !job)
 	if (QDELETED(src) || token != primitive_epoch)
 		return FALSE
+	if (completed && job)
+		completed = job.verify_work_commit(generation)
+		if (QDELETED(src) || token != primitive_epoch)
+			return FALSE
 	cancel_primitive_work()
-	if (!completed || loc != mill_location || !anchored || flint_blade_uses < 1 || !primitive_access(W, H) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
+	if (!completed || QDELETED(W) || loc != mill_location || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
 		return FALSE
-	var/turf/site = get_turf(src)
 	var/wood_color = W.color
 	var/wood_customcolor = W.customcolor
 	var/wood_customcolor1 = W.customcolor1
@@ -2704,18 +2725,22 @@
 	// Validate immediately before debit; omit H to avoid Production discounts.
 	W.use(1)
 	flint_blade_uses--
-	var/obj/item/stack/material/woodplank/P = new(site, 1, FALSE)
-	P.color = wood_color
-	P.customcolor = wood_customcolor
-	P.customcolor1 = wood_customcolor1
-	P.customcolor2 = wood_customcolor2
-	P.customname = wood_customname
-	// Looped cuts pile onto one matching plank stack instead of one stack per log.
-	for (var/obj/item/stack/material/woodplank/existing in site)
-		if (existing != P && !existing.onfire && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.customcolor == P.customcolor && existing.customcolor1 == P.customcolor1 && existing.customcolor2 == P.customcolor2 && existing.customname == P.customname)
-			P.merge(existing)
-			break
-	new /obj/item/stack/bark(site, 1)
+	if (job)
+		job.store_cut_output(wood_color, wood_customcolor, wood_customcolor1, wood_customcolor2, wood_customname)
+	else
+		var/turf/site = get_turf(src)
+		var/obj/item/stack/material/woodplank/P = new(site, 1, FALSE)
+		P.color = wood_color
+		P.customcolor = wood_customcolor
+		P.customcolor1 = wood_customcolor1
+		P.customcolor2 = wood_customcolor2
+		P.customname = wood_customname
+		// Looped cuts pile onto one matching plank stack instead of one stack per log.
+		for (var/obj/item/stack/material/woodplank/existing in site)
+			if (existing != P && !existing.onfire && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.customcolor == P.customcolor && existing.customcolor1 == P.customcolor1 && existing.customcolor2 == P.customcolor2 && existing.customname == P.customname)
+				P.merge(existing)
+				break
+		new /obj/item/stack/bark(site, 1)
 	playsound(loc, 'sound/effects/woodfile.ogg', 100, TRUE)
 	if (flint_blade_uses == 0)
 		to_chat(H, SPAN_WARNING("The flint blade breaks. Fit another sharpened flint to continue."))

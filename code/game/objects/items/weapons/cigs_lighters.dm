@@ -130,6 +130,11 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	M.update_inv_l_hand(0)
 	M.update_inv_r_hand(1)
 
+/obj/item/clothing/mask/smokable/persistence_restore_finished()
+	. = ..()
+	if (lit)
+		processing_objects |= src
+
 /obj/item/clothing/mask/smokable/process()
 	smoketime--
 	if (smoketime < 1)

@@ -3,6 +3,8 @@
 	map = src
 /obj/map_metadata/persistence_lighting_probe
 	ID = "LIGHTING_FIXTURE"
+/area/persistence_stained_glass_room
+	location = AREA_INSIDE
 /obj/item/persistence_light_container
 	var/list/legacy_runtime_refs
 	var/datum/light_source/indirect_source
@@ -12,6 +14,8 @@
 /obj/item/persistence_clear_fixture
 /obj/item/persistence_opaque_fixture
 	opacity = TRUE
+/mob/living/human/persistence_fire_drill_operator/New()
+	return
 /obj/item/persistence_default_light
 	light_range = 2
 	light_power = 1
@@ -162,6 +166,33 @@
 	durable_world_check(allocated > 1 && identities.len == allocated, "allocated corners do not own independent lists")
 	text2file(json_encode(list("corners" = corners.len, "initial_lists" = initial_lists, "allocated_lists" = allocated, "distinct_lists" = identities.len)), "lighting-allocation.json")
 
+/proc/lighting_probe_strike_fire_drill(obj/item/weapon/flame/fire_drill/drill, turf/T)
+	var/mob/living/human/persistence_fire_drill_operator/operator = new
+	operator.loc = T
+	operator.may_do_after = TRUE
+	drill.loc = operator
+	operator.r_hand = drill
+	operator.hand = FALSE
+	drill.attack_self(operator)
+	operator.r_hand = null
+	drill.forceMove(T)
+	operator.loc = null
+	durable_world_check(drill.lit && isflamesource(drill) && drill.light && length(drill.active_timers), "striking a held fire drill did not start its timed ember")
+
+/proc/lighting_probe_strike_fire_striker(obj/item/weapon/flame/lighter/striker/striker, turf/T)
+	var/mob/living/human/persistence_fire_drill_operator/operator = new
+	operator.loc = T
+	operator.r_hand = striker
+	operator.l_hand = new /obj/item/weapon/flint(operator)
+	operator.hand = FALSE
+	striker.loc = operator
+	striker.spark_chance = 100
+	striker.attack_self(operator)
+	operator.r_hand = null
+	striker.forceMove(T)
+	operator.loc = null
+	durable_world_check(striker.lit && isflamesource(striker) && striker.light && length(striker.active_timers), "striking a held fire striker against flint did not start timed sparks")
+
 /proc/lighting_saved_ref(savefile/F, wanted_type)
 	F.cd = "/entries"
 	var/list/shards = F.dir.Copy()
@@ -225,6 +256,48 @@
 		durable_world_check(original_source && original_source.source_atom == lamp && original_source.top_atom == carrier, "real custom light constructor binding failed")
 		durable_world_check(default_lamp.light && default_lamp.light.source_atom == default_lamp, "real default light constructor failed")
 		durable_world_check(carrier.light_sources.len == 1 && lamp.light_sources.len == 1, "initial source registered more than once")
+		var/turf/rag_turf = locate(7,7,1)
+		var/obj/item/weapon/reagent_containers/glass/rag/rag = new(rag_turf)
+		rag.reagents.add_reagent("ethanol", 10)
+		rag.ignite()
+		durable_world_check(rag.on_fire && rag.light && (rag in processing_objects), "ignited rag did not start burning")
+		rag.burn_time = 1
+		new /obj/item/weapon/reagent_containers/glass/rag(locate(8,7,1))
+		var/turf/cigarette_turf = locate(7,8,1)
+		var/obj/item/clothing/mask/smokable/cigarette/cigarette = new(cigarette_turf)
+		cigarette.light("The cigarette is lit.")
+		cigarette.smoketime = 2
+		durable_world_check(cigarette.lit && cigarette.light && (cigarette in processing_objects), "cigarette did not start burning")
+		new /obj/item/clothing/mask/smokable/cigarette(locate(8,8,1))
+		var/obj/item/device/uv_light/original_uv = new(locate(1,7,1))
+		original_uv.attack_self(null)
+		durable_world_check(original_uv.on && original_uv.light && (original_uv in processing_objects), "UV light did not start scanning")
+		new /obj/item/device/uv_light(locate(1,8,1))
+		var/obj/structure/oven/fireplace/original_fire = new(locate(3,6,1))
+		var/starting_fuel = original_fire.fuel
+		original_fire.on = TRUE
+		original_fire.keep_fire_on(++original_fire.fire_epoch)
+		var/saved_fire_fuel = original_fire.fuel
+		durable_world_check(original_fire.light && saved_fire_fuel == starting_fuel - original_fire.fuel_per_cycle, "campfire ignition did not spend one fuel interval")
+		new /obj/structure/oven/fireplace(locate(4,6,1))
+		var/obj/structure/oven/fireplace/pit/original_pit = new(locate(5,6,1))
+		original_pit.on = TRUE
+		original_pit.keep_fire_on(++original_pit.fire_epoch)
+		var/saved_pit_fuel = original_pit.fuel
+		var/saved_pit_range = original_pit.light_range
+		durable_world_check(original_pit.light && saved_pit_range < original_fire.light_range, "fire pit fixture did not start with its own light range")
+		var/area/persistence_stained_glass_room/stained_room = new
+		stained_room.contents += locate(7,1,1)
+		time_of_day = "Night"
+		var/saved_phase = time_of_day
+		var/obj/structure/window/classic/stained/original_window = new(locate(7,2,1))
+		var/obj/item/canvas/stained_glass/design = new(original_window)
+		design.small = ""
+		for (var/i = 1, i <= 25, i++)
+			design.small += "f00"
+		design.finished = TRUE
+		original_window.daylight_glow()
+		durable_world_check(!original_window.light, "stained glass glowed before saving at night")
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -236,6 +309,22 @@
 		lighting_probe_drain()
 		var/list/saved_graph = lighting_graph_snapshot(lamp.light, default_lamp.light)
 		text2file(json_encode(saved_graph), "lighting-graph-before.json")
+		var/turf/drill_turf = locate(6,7,1)
+		var/obj/item/weapon/flame/fire_drill/original_drill = new(drill_turf)
+		new /obj/item/weapon/flame/fire_drill(locate(6,8,1))
+		lighting_probe_strike_fire_drill(original_drill, drill_turf)
+		var/turf/striker_turf = locate(5,7,1)
+		var/obj/item/weapon/flame/lighter/striker/original_striker = new(striker_turf)
+		new /obj/item/weapon/flame/lighter/striker(locate(5,8,1))
+		lighting_probe_strike_fire_striker(original_striker, striker_turf)
+		var/turf/brazier_turf = locate(2,7,1)
+		var/obj/structure/brazier/loaded/original_brazier = new(brazier_turf)
+		var/mob/brazier_user = new(locate(2,8,1))
+		durable_world_check(original_brazier.on && original_brazier.light && original_brazier.fuel > 0, "map-loaded brazier did not start lit and fueled")
+		original_brazier.attack_hand(brazier_user)
+		var/brazier_fuel = original_brazier.fuel
+		durable_world_check(!original_brazier.on && !original_brazier.light && original_brazier.icon_state == "brazier0", "ordinary brazier click did not extinguish the map light")
+		brazier_user.loc = null
 		durable_world_check(map_storage.Save_World(), "lighting world save failed")
 		var/savefile/F = new("map_saves/1.sav")
 		var/lamp_ref = lighting_saved_ref(F, /obj/item/persistence_custom_light)
@@ -268,7 +357,44 @@
 		map_storage.ClearMap()
 		durable_world_check(dview_mob == runtime_view && dview_mob && !dview_mob.gcDestroyed && !dview_mob.gc_destroyed, "map clearing retired runtime view helper")
 		durable_world_check(!ordinary_mob || ordinary_mob.gcDestroyed || ordinary_mob.gc_destroyed, "map clearing retained ordinary mob")
+		// Objects recover with startup daylight, before the round restores its saved phase.
+		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/brazier/loaded/restored_brazier = locate(/obj/structure/brazier/loaded) in locate(2,7,1)
+		durable_world_check(restored_brazier && restored_brazier != original_brazier, "extinguished map brazier did not round trip")
+		durable_world_check(!restored_brazier.on && !restored_brazier.light && !restored_brazier.light_range && restored_brazier.icon_state == "brazier0", "extinguished map brazier reignited after reload (on=[restored_brazier.on], light range=[restored_brazier.light_range], sprite=[restored_brazier.icon_state])")
+		durable_world_check(restored_brazier.fuel == brazier_fuel, "extinguished map brazier changed saved fuel from [brazier_fuel] to [restored_brazier.fuel]")
+		var/obj/item/weapon/flame/fire_drill/restored_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,7,1)
+		var/obj/item/weapon/flame/fire_drill/unlit_drill = locate(/obj/item/weapon/flame/fire_drill) in locate(6,8,1)
+		durable_world_check(restored_drill && restored_drill != original_drill, "lit fire drill did not round trip")
+		durable_world_check(!restored_drill.lit && !isflamesource(restored_drill) && !restored_drill.light && !restored_drill.light_range, "saved fire drill retained its short-lived ember after loading")
+		durable_world_check(unlit_drill && !unlit_drill.lit && !unlit_drill.light, "unlit fire drill ignited on load")
+		var/obj/item/weapon/flame/lighter/striker/restored_striker = locate(/obj/item/weapon/flame/lighter/striker) in locate(5,7,1)
+		var/obj/item/weapon/flame/lighter/striker/off_striker = locate(/obj/item/weapon/flame/lighter/striker) in locate(5,8,1)
+		durable_world_check(restored_striker && restored_striker != original_striker, "lit fire striker did not round trip")
+		var/striker_glows = restored_striker.lit || isflamesource(restored_striker) || restored_striker.light || restored_striker.light_range
+		var/striker_queued = (restored_striker in processing_objects)
+		if(striker_queued)
+			// This fixture has no scheduler. Run the inherited fuel tick if restore queued it.
+			restored_striker.process_interval(2)
+		durable_world_check(!striker_glows && !striker_queued && restored_striker.icon_state == restored_striker.base_state && restored_striker.item_state == initial(restored_striker.item_state), "fire striker resumed sparks after load or lost its held sprite (glow=[striker_glows], fuel queue=[striker_queued], held sprite=[restored_striker.item_state])")
+		durable_world_check(off_striker && !off_striker.lit && !off_striker.light, "unlit fire striker ignited on load")
+		var/obj/structure/window/classic/stained/restored_window = locate(/obj/structure/window/classic/stained) in locate(7,2,1)
+		durable_world_check(restored_window && restored_window != original_window && restored_window.light && restored_window.light_color == rgb(255, 0, 0), "imported stained glass did not pick up startup daylight")
+		var/process/time_of_day_change/daylight = new
+		processes.time_of_day_change = daylight
+		created_lighting_corners_and_overlays = TRUE
+		time_of_day = saved_phase
+		durable_world_check(apply_restored_lighting(), "could not apply restored daylight phase")
+		durable_world_check(!restored_window.light && !restored_window.light_range, "imported stained glass retained daylight glow in the restored night")
+		var/fire_fuel_deadline = world.time + 650
+		var/obj/structure/oven/fireplace/restored_fire = locate(/obj/structure/oven/fireplace) in locate(3,6,1)
+		var/obj/structure/oven/fireplace/off_fire = locate(/obj/structure/oven/fireplace) in locate(4,6,1)
+		durable_world_check(restored_fire && restored_fire != original_fire && restored_fire.on && restored_fire.light, "campfire did not keep its saved flame")
+		durable_world_check(restored_fire.fuel == saved_fire_fuel, "campfire paid twice for the saved fuel interval")
+		durable_world_check(off_fire && !off_fire.on && !off_fire.light, "unlit campfire ignited on load")
+		var/obj/structure/oven/fireplace/pit/restored_pit = locate(/obj/structure/oven/fireplace/pit) in locate(5,6,1)
+		durable_world_check(restored_pit && restored_pit.on && restored_pit.light && restored_pit.light_range == saved_pit_range && restored_pit.fuel == saved_pit_fuel, "fire pit changed light range or spent fuel on load")
 		// Locate spatially: ClearMap queues old objects for deferred disposal.
 		carrier = locate(/obj/item/persistence_light_container) in locate(3,3,1)
 		lamp = locate(/obj/item/persistence_custom_light) in carrier
@@ -303,6 +429,60 @@
 		durable_world_check(lamp.light.top_atom == new_carrier && !carrier.light_sources.len && new_carrier.light_sources.len == 1, "restored light movement left stale top registration")
 		lamp.set_light(0)
 		durable_world_check(!lamp.light && !new_carrier.light_sources.len && !lamp.light_sources.len, "restored light switch-off retained registrations")
+		rag_turf = locate(7,7,1)
+		rag = locate(/obj/item/weapon/reagent_containers/glass/rag) in rag_turf
+		var/obj/item/weapon/reagent_containers/glass/rag/dry_rag = locate(/obj/item/weapon/reagent_containers/glass/rag) in locate(8,7,1)
+		durable_world_check(rag && rag.on_fire && rag.light && rag.burn_time == 1, "burning rag did not keep its saved light and burn time")
+		durable_world_check((rag in processing_objects), "restored burning rag is missing from object processing")
+		durable_world_check(dry_rag && !dry_rag.on_fire && !dry_rag.light && !(dry_rag in processing_objects), "restored dry rag entered object processing")
+		rag.process_interval(2)
+		durable_world_check(rag.burn_time == 0, "restored burning rag did not spend its remaining burn time")
+		rag.process_interval(2)
+		durable_world_check(!(rag in processing_objects) && QDELETED(rag) && (locate(/obj/effect/decal/cleanable/ash) in rag_turf), "restored rag did not burn out and turn to ash")
+		cigarette_turf = locate(7,8,1)
+		cigarette = locate(/obj/item/clothing/mask/smokable/cigarette) in cigarette_turf
+		var/obj/item/clothing/mask/smokable/cigarette/unlit_cigarette = locate(/obj/item/clothing/mask/smokable/cigarette) in locate(8,8,1)
+		durable_world_check(cigarette && cigarette.lit && cigarette.light && cigarette.smoketime == 2, "lit cigarette did not keep its saved light and burn time")
+		durable_world_check((cigarette in processing_objects), "restored cigarette is missing from object processing")
+		durable_world_check(unlit_cigarette && !unlit_cigarette.lit && !unlit_cigarette.light && !(unlit_cigarette in processing_objects), "restored unlit cigarette entered object processing")
+		cigarette.process()
+		durable_world_check(cigarette.smoketime == 1 && cigarette.light, "restored cigarette did not spend its remaining burn time")
+		cigarette.process()
+		durable_world_check(!(cigarette in processing_objects) && QDELETED(cigarette) && (locate(/obj/item/weapon/cigbutt) in cigarette_turf), "restored cigarette did not burn out and leave a butt")
+		var/obj/item/device/uv_light/restored_uv = locate(/obj/item/device/uv_light) in locate(1,7,1)
+		var/obj/item/device/uv_light/off_uv = locate(/obj/item/device/uv_light) in locate(1,8,1)
+		durable_world_check(restored_uv && restored_uv != original_uv && restored_uv.on && restored_uv.light, "UV light did not keep its saved active light")
+		durable_world_check(restored_uv in processing_objects, "restored UV light is missing from object processing")
+		durable_world_check(off_uv && !off_uv.on && !off_uv.light && !(off_uv in processing_objects), "restored switched-off UV light entered object processing")
+		var/obj/effect/decal/cleanable/blood/trace = new(locate(2,7,1))
+		trace.clean_blood()
+		trace.reveal_blood()
+		var/hidden_alpha = trace.alpha
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1, "cleaned fluorescent blood fixture was not hidden")
+		restored_uv.process()
+		durable_world_check(!trace.invisibility && trace.fluorescent == 2, "restored UV light did not reveal nearby blood")
+		restored_uv.attack_self(null)
+		durable_world_check(!restored_uv.on && !restored_uv.light && !(restored_uv in processing_objects), "restored UV light did not stop scanning")
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1 && trace.alpha == hidden_alpha, "switching off restored UV light left the blood visible")
+		var/expected_fire_fuel = saved_fire_fuel - restored_fire.fuel_per_cycle
+		var/expected_pit_fuel = saved_pit_fuel - restored_pit.fuel_per_cycle
+		// Wait for the real one-minute fuel tick with a short allowance for scheduling.
+		while (world.time < fire_fuel_deadline && (restored_fire.fuel != expected_fire_fuel || restored_pit.fuel != expected_pit_fuel))
+			sleep(5)
+		durable_world_check(restored_fire.fuel == expected_fire_fuel && restored_pit.fuel == expected_pit_fuel, "fuel after one restored interval: campfire [restored_fire.fuel] (expected [expected_fire_fuel]), fire pit [restored_pit.fuel] (expected [expected_pit_fuel])")
+		durable_world_check(restored_fire.on && restored_fire.light, "restored campfire went out after one fuel interval")
+		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
+		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
+		lighting_probe_strike_fire_drill(restored_drill, locate(6,7,1))
+		durable_world_check(restored_brazier.fuel == brazier_fuel, "extinguished map brazier spent fuel after loading")
+		var/mob/relighting_user = new(locate(2,8,1))
+		restored_brazier.attack_hand(relighting_user)
+		durable_world_check(restored_brazier.on && restored_brazier.light && restored_brazier.light_range == 5 && restored_brazier.icon_state == "brazier1", "restored map brazier could not be relit by hand")
+		var/brazier_deadline = world.time + 30
+		while (world.time < brazier_deadline && restored_brazier.fuel == brazier_fuel)
+			sleep(1)
+		durable_world_check(restored_brazier.on && restored_brazier.light && restored_brazier.fuel < brazier_fuel, "relit map brazier did not resume burning fuel after reload")
+		lighting_probe_strike_fire_striker(restored_striker, locate(5,7,1))
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)

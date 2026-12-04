@@ -48,10 +48,24 @@ class GatewayRosterTests(unittest.TestCase):
         resolve = proc(GATE, "/proc/region_gateway_destination(")
         self.assertIn("owner_key_for(ckey(key), slot)", resolve)
         roster = resolve.split("if(roster)\n", 1)[1].split('request("/account"', 1)[0]
-        self.assertIn('request("/lobby/home", list("ckey" = account))', roster)
+        self.assertIn("return region_gateway_owner_route(account)", roster)
+        roster = proc(GATE, "/proc/region_gateway_owner_route(")
+        self.assertIn('request("/lobby/home", list("ckey" = owner))', roster)
+        self.assertNotIn('request("/account"', roster)
         self.assertIn('status["state"] != "NO_HOME" || home == shard_group.start_region', roster)
         self.assertNotIn("region_home_summon", roster)
         self.assertIn('return list("wait" = "The character directory cannot confirm', roster)
+
+    def test_cards_and_both_gateway_route_checks_use_the_saved_return_wait(self):
+        roster = proc(GATE, "/proc/region_gateway_show_roster(")
+        self.assertIn("slot == active ? 0 : character_slot_return_wait(state, slot)", roster)
+        page = proc(GATE, "/proc/region_gateway_roster_page(")
+        self.assertIn("character_slot_return_wait_message(row[5])", page)
+        self.assertIn("gateway_tab=characters", page)
+        choice = proc(GATE, "/proc/region_gateway_choose_character(")
+        self.assertLess(choice.index("character_slot_return_wait(state, slot)"), choice.index("lobby.gateway_character_choice = slot"))
+        forward = proc(GATE, "/proc/region_gateway_forward(")
+        self.assertLess(forward.index("character_slot_return_wait(state, choice)"), forward.index("shard_group.send_player("))
 
     def test_stale_gateway_hint_cannot_release_event_stash_or_switch_slot(self):
         event = (ROOT / "modules/persistence/region_event.dm").read_text()

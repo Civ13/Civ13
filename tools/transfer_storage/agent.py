@@ -18,7 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from tools.transfer_storage.lobby import LobbyMailbox  # noqa: E402
+from tools.transfer_storage.inactive_dispatch import DispatchMailbox  # noqa: E402
+from tools.transfer_storage.lobby import CustodyMailbox, LobbyMailbox  # noqa: E402
 from tools.transfer_storage.orbital_actions import OrbitalActions  # noqa: E402
 from tools.transfer_storage.radio import RadioError, RadioRelay  # noqa: E402
 from tools.transfer_storage.region import FAST_KINDS, RegionHeld, RegionStore, TransferError, payload_kinds  # noqa: E402
@@ -29,12 +30,21 @@ READ_TIMEOUT = 10  # seconds a connection may take to send its request
 
 def _load(store, body):
     seq = store.reconcile_load(body['generation'], body['effects'], body['ledger_seq'], body.get('fresh') in (True, 1),
-                               body.get('world'))
+                               body.get('world'), body.get('managed_source_deaths'))
     if seq is None:
         # reconcile_load just put the region on hold; say so like other refusals.
         raise RegionHeld(store.status().get('hold_reason') or 'rollback')
     # Journaled effects the loaded save lacks; the world applies them again.
     return {'ledger_seq': seq, 'replay': store.replay()}
+
+
+def _save(store, body):
+    if 'managed_source_deaths' in body:
+        if set(body) != {'generation', 'ledger_seq', 'managed_source_deaths'}:
+            raise TransferError('managed death proof must follow the ordinary save report')
+        return {'published': store.publish_saved_managed_deaths(
+            body['generation'], body['ledger_seq'], body['managed_source_deaths'])}
+    return {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])}
 
 
 def _fast(body):
@@ -43,6 +53,8 @@ def _fast(body):
 
 
 def _routes(store, radio, lobby=None, travel_refusal=None):
+    custody = CustodyMailbox(store)
+    dispatch = DispatchMailbox()
     def travel_problem(peer):
         if not isinstance(peer, str) or not peer:
             raise TransferError('travel needs a destination')
@@ -57,6 +69,15 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                 raise TransferError(problem)
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
             body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'))))
+
+    def status(body):
+        snapshot = store.status()
+        applied = body.get('freight_applied') if isinstance(body, dict) else None
+        # Other /status callers receive the usual summary. The world's poll
+        # may request one missing receipt, with the current save capture limit.
+        if isinstance(applied, list) and len(applied) <= 1024 and all(isinstance(effect, str) for effect in applied):
+            snapshot['freight_credit'] = store.pending_freight_credit(applied)
+        return snapshot
 
     orbital = OrbitalActions(store)
     routes = {
@@ -96,21 +117,35 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/train/lookup': lambda body: store.lookup_train(body['id']),
         '/train/pending': lambda body: {'trains': store.pending_train_admissions()},
         '/train/prepare': lambda body: store.prepare_train(body['transfer_id'], body['manifest_hash'], body['reservation']),
-        '/status': lambda body: store.status(),
+        '/status': status,
         '/outbox': lambda body: {'envelopes': store.outbox()},
         '/receive': lambda body: {'reply': store.receive(body['envelope'])},
         '/travel/build': lambda body: {'problem': travel_problem(body['peer'])},
         '/escrow': escrow,
+        '/freight/safehouse/dispatch': lambda body: {'dispatched': store.dispatch_safehouse_forward(body['effect_id'])},
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
-        '/save': lambda body: {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])},
+        '/save': lambda body: _save(store, body),
         '/load': lambda body: _load(store, body),
         # Home worlds: DM asks /account; the coordinator reads /accounts and answers /homes.
         '/account': lambda body: store.account(body['ckey'], body['op'], body.get('region'),
-                                                 body.get('body') in (True, 1), body.get('faction')),
+                                                 body.get('body') in (True, 1), body.get('faction'), body.get('record')),
         # A loopback-only custody barrier for the coordinator, never a claim.
         '/lobby/account-status': lambda body: store.lobby_account_status(body['ckey']),
+        # Private commands via enrolled agents. Only an already-running game takes an offer.
+        '/inactive-dispatch/submit': dispatch.submit,
+        '/inactive-dispatch/status': dispatch.status,
+        '/inactive-dispatch/pending': lambda body: dispatch.pending(),
+        '/inactive-dispatch/publish': dispatch.publish,
+        '/inactive-dispatch/offer': dispatch.offer,
+        '/inactive-dispatch/take': lambda body: dispatch.take(),
+        '/inactive-dispatch/finish': dispatch.finish,
+        '/inactive-custody/lookup': lambda body: custody.ask(body.get('owner'), body.get('id'),
+                                                            body.get('operation'), body.get('grant')),
+        '/inactive-custody/pending': lambda body: custody.pending(),
+        '/inactive-custody/result': lambda body: custody.publish(body.get('owner'), body.get('id'), body.get('answer'),
+                                                               body.get('operation'), body.get('grant')),
         '/accounts': lambda body: store.account_requests(),
         '/homes': lambda body: store.apply_homes(body['epoch'], body['rev'], body['rows'], body['done'],
                                                  body.get('reset') in (True, 1), body.get('mainland'), body.get('train_locks'), body.get('train_decisions'),
@@ -118,7 +153,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('chart_done'), body.get('colony_grants'),
                                                  body.get('nations'), body.get('nation_results'), body.get('start_region'),
                                                  body.get('travelling'), body.get('chart_pass_results'),
-                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep')),
+                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep'),
+                                                 body.get('managed_returns')),
         # Land stages (docs/land-stages.md): DM reads /lands, admins queue /land/set.
         '/lands': lambda body: store.lands(),
         '/land/sample': lambda body: store.land_sample(body.get('players'), body.get('living'), body.get('colonies')),

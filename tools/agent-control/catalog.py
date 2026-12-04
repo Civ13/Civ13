@@ -23,7 +23,7 @@ SLOT = {"type": "string", "enum": ["back", "mask", "belt", "id", "l_ear", "r_ear
 LINK = {"type": "integer", "minimum": 1, "description": "topic: the number of a link in that window"}
 LINK_LABEL = {"type": "string", "description": "topic: a link's label, instead of its number"}
 DRIVE_CONTROL = {"type": "string", "enum": ["forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend"], "description": "drive: the driver's seat HUD button to press"}
-CHARACTER_ACTIONS = ["move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake"]
+CHARACTER_ACTIONS = ["move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake", "sail_crossing"]
 RECIPE = {"type": "string", "description": 'craft: a recipe from character_observe self.craftable, e.g. "sharpened stick" or "group/title".'}
 ZONE = {"type": "string", "enum": ["head", "eyes", "mouth", "chest", "groin", "l_arm", "r_arm", "l_hand", "r_hand", "l_leg", "r_leg", "l_foot", "r_foot"], "description": "click: the body part to aim at, e.g. a bleeding limb to bandage"}
 ONTO = {"type": "string", "description": "drag: what the target is dragged onto, e.g. a boat ref (target is your own ref from self, or a crate)"}
@@ -64,6 +64,13 @@ ACTIONS = {
     "delete_atom": ("spawn", "Delete an object or a mob without a connected player.", _schema({"target": TARGET}, ["target"])),
     "character_spawn": ("characters", "Create a character this agent controls (no ckey needed). With job, it joins like a late joiner: that job's clothes, kit and spawn point.", _schema({"target": TARGET, "type": {"type": "string"}, "name": {"type": "string"}, "job": {"type": "string", "description": 'A late-join job title on this map, e.g. "Nomad".'}, "stay": {"type": "boolean", "description": "With job: start at the target instead of the job's spawn point."}, "origin": {"type": "string", "description": "A people of this land (id or name, e.g. \"inca\"): gives the mother tongue, name and looks. Default: the people of the birthplace."}}, ["target"])),
     "character_list": ("characters", "Characters this agent may control, including player handovers and characters that arrived from another region; departed lists characters that left through a region gate.", _schema()),
+    "character_session": ("characters", "Check the host-enrolled dedicated slot or continue its settled character with current regional custody. Returns the authoritative region ID when another region is home.", _schema({"resume": {"type": "boolean"}, "expected_slot": {"type": "string"}, "expected_region": {"type": "string"}})),
+    "character_join": ("characters", "Submit ordinary Join setup for the host-enrolled dedicated slot. Follow Gateway to the proper region. For post-death entry use the current reenter receipt supplied by character_session and wait for the ordinary cooldown.", _schema({
+        "setup": _schema({"name": {"type": "string"}, "gender": {"type": "string", "enum": ["male", "female"]},
+                          "age": {"type": "integer"}, "blood": {"type": "string"},
+                          "traits": {"type": "array", "items": {"type": "string"}}}, ["name"]),
+        "reenter": {"type": "string"},
+    }, ["setup"])),
     "character_observe": ("characters", "What a character sees, its own state, messages it heard since an id, its action queue with results since queue_since, prompts the game raised that no step answered, menu windows it was shown (text and numbered links), and sounds it heard. With since_rev (the rev of the last observe) nearby lists only rows that appeared or changed, plus nearby_removed refs. wait_s holds the call until something is new.", _schema({
         "character": CHARACTER, "radius": {"type": "integer", "minimum": 1, "maximum": 7}, "since": {"type": "integer"}, "queue_since": {"type": "integer"},
         "since_rev": {"type": "integer", "description": "rev from the previous observe: return only nearby changes"},
@@ -130,6 +137,7 @@ ACTIONS = {
                 "dir": {"type": "string", "enum": ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"]},
                 "text": {"type": "string"},
                 "target": TARGET,
+                "destination": {"type": "string", "description": "sail_crossing: the region assigned by the character's owner"},
                 "x": {"type": "integer", "minimum": 1, "description": "walk_to: map x of the destination on your level (instead of target)"},
                 "y": {"type": "integer", "minimum": 1, "description": "walk_to: map y of the destination"},
                 "modifier": {"type": "string", "enum": ["shift", "ctrl", "alt", "middle"]},
@@ -181,4 +189,4 @@ ACTIONS = {
     "visit_start": ("visits", "Start a nomad visit (raiders or traders) at the busiest settlement, or near a target.", _schema({"kind": {"type": "string", "enum": ["raid", "trade"]}, "target": TARGET, "size": {"type": "integer", "minimum": 2, "maximum": 6}})),
 }
 
-SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "visits", "ooc", "bug_report")
+SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report")

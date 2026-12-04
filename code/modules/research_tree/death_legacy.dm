@@ -298,15 +298,19 @@ var/global/death_legacy_test_hours = 0
 
 // ---------- Weakness after a death ----------
 
-// Counts down only while the player is at the keys and awake.
+// Counts down only while the character is controlled and awake.
 /// Counts down the death weakness of this mob over time.
 /mob/living/human/proc/handle_death_weakness()
 	if (death_weakness_left <= 0)
 		return
 	var/last = death_weakness_checked
 	death_weakness_checked = world.time
-	if (!client || inducedSSD || stat == DEAD || !last)
+	if (inducedSSD || stat == DEAD || !last)
 		return
+	if (!client)
+		var/datum/agent_character/C = agent_character_for(src)
+		if (!C?.session_agent || !C.handover_current(C.queue_generation))
+			return
 	var/played = min(5, (death_weakness_checked - last) / 10) // seconds; a stalled tick counts five at most
 	death_weakness_left = max(0, death_weakness_left - played)
 	if (death_weakness_left <= 0)

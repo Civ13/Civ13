@@ -107,6 +107,9 @@ def popen_detached(argv, relay=True, log=None, **options):
                               'argv0': str(argv[0])[:200]}), file=sys.stderr, flush=True)
     return subprocess.Popen(argv, creationflags=flags, **options)
 
+# Actions that may skip the players' countdown (Host.request skip_warning): the handover of
+# Save, update and restart (Val, 2026-12-04: an option to update with players online).
+SKIP_WARNING_ACTIONS = ('handover',)
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
            'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover')
 # quick or long-running; no detached worker (stage starts its own, beside the action lock)
@@ -1029,10 +1032,14 @@ class Host:
         return report
 
     # -- requests from callers ---------------------------------------------
-    def request(self, action):
-        """Check and accept an action, then hand it to a detached worker."""
+    def request(self, action, skip_warning=False):
+        """Check and accept an action, then hand it to a detached worker. skip_warning (the
+        launcher's "Skip the players' countdown" on Save, update and restart) saves at once
+        even with players online, as a Players' warning of 0 would, for this action only."""
         if action not in ACTIONS or action == 'status' or action in DIRECT:
             raise Refused('unknown action')
+        if skip_warning and action not in SKIP_WARNING_ACTIONS:
+            raise Refused('only %s can skip the players\' countdown' % ', '.join(SKIP_WARNING_ACTIONS))
         self.state_dir.mkdir(parents=True, exist_ok=True)
         if action in ('stop', 'restart', 'update') and self.frozen():
             self.thaw('before ' + action)
@@ -1049,8 +1056,11 @@ class Host:
             self.precheck(action)
             self.before_action_accepted(action)
             # One write, not unlink-then-write: no fields left over from the previous action.
-            self.write_json(self.state_file, {'action': action, 'operation': operation, 'phase': 'accepted',
-                                              'error': None, 'updated': int(self.platform.now())})
+            state = {'action': action, 'operation': operation, 'phase': 'accepted',
+                     'error': None, 'updated': int(self.platform.now())}
+            if skip_warning:
+                state['skip_warning'] = True
+            self.write_json(self.state_file, state)
             self.platform.detach([sys.executable, '-I', '-B', str(self.script), '--config', self.config['_path'],
                                   '--worker', action, operation])
         except BaseException:
@@ -1922,7 +1932,7 @@ class Host:
         report = {'at': now, 'at_minute': (now - BYOND_EPOCH) // 60, 'busy': self.lock.exists(), 'update_pending': bool(self.update_pending()),
                   'update_when_empty': bool(self.update_when_empty()), 'built': self.built_revision(),
                   'region': self.config.get('region'), 'actions': list(self.WORLD_REQUESTS),
-                  'operation': {key: state.get(key) for key in ('action', 'phase', 'error', 'updated')} if state else None}
+                  'operation': {key: state.get(key) for key in ('action', 'phase', 'error', 'updated', 'update_deferred')} if state else None}
         return report
 
     def write_host_status(self, force=False):
@@ -2145,7 +2155,15 @@ class Host:
 
     def shutdown_warning(self):
         """Seconds of countdown players get before a host save; read at each action."""
+        if self.warning_skipped():
+            return 0
         return self.config.get('shutdown_warning_seconds', DEFAULT_SHUTDOWN_WARNING_SECONDS)
+
+    def warning_skipped(self):
+        """Whether the running action was asked to save without the players' countdown
+        (Host.request skip_warning). Each accepted action writes a fresh state, so the
+        choice never carries over to the next one."""
+        return self.read_state().get('skip_warning') is True
 
     def do_handover(self, operation):
         raise RuntimeError('a handover needs a region host (scripts/shard-group)')

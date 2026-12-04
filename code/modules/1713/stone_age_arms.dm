@@ -250,7 +250,7 @@
 // agriculture.
 /obj/item/weapon/plough/digging_stick
 	name = "digging stick"
-	desc = "A pointed, fire-hardened stick weighted with a bored stone. Use it on grass or dirt to break ground for planting, slowly."
+	desc = "A fire-hardened stick for clearing grass and tilling the dirt underneath. Hold it in your other hand when using pit lining to dig a storage pit."
 	icon = STONE_AGE_ICON
 	icon_state = "digging_stick"
 	item_state = "sharpened_stick"

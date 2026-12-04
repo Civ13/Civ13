@@ -53,8 +53,8 @@ class ResistProjection:
         self.pending = False
         def process_resist():
             self.pending = True
-        verb = adapter.extract(read('code/game/mob/living/living.dm'), '/mob/living/verb/resist')
-        self.resist = adapter.project(fixture(verb), '/fixture/run', '', {
+        action = adapter.extract(read('code/game/mob/living/living.dm'), '/mob/living/proc/attempt_resist')
+        self.resist = adapter.project(fixture(action), '/fixture/run', '', {
             'stat': stat, 'weakened': weakened, 'canClick': self.can_click,
             'setClickCooldown': set_cooldown, 'resist_grab': lambda: None,
             'process_resist': process_resist, 'resist_knockdown': lambda: None,

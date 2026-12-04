@@ -7,7 +7,11 @@ This saves us from having to call add_fingerprint() any time something is put in
 /mob/living/human/verb/quick_equip()
 	set name = "quick-equip"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
+	return equip_active_item()
 
+/mob/living/human/proc/equip_active_item()
 	if (!istype(src) || travel_hold_input(src))
 		return
 
@@ -30,7 +34,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/disactivation()
 	set name = "disactivation"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -45,7 +49,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/secondary_activation()
 	set name = "secondary_activation"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -75,7 +79,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/try_to_buckle()
 	set name = "try_to_buckle"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -95,7 +99,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_head()
 	set name = "zone_sel_head"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -122,7 +126,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_left_upper()
 	set name = "zone_sel_left_upper"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -148,7 +152,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_chest()
 	set name = "zone_sel_chest"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -168,7 +172,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_right_upper()
 	set name = "zone_sel_right_upper"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -195,7 +199,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_left_lower()
 	set name = "zone_sel_left_lower"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -222,7 +226,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_groin()
 	set name = "zone_sel_groin"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -242,7 +246,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/zone_sel_right_lower()
 	set name = "zone_sel_right_lower"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -365,11 +369,20 @@ This saves us from having to call add_fingerprint() any time something is put in
 				update_inv_ears(0)
 				update_inv_wear_mask(0)
 		update_inv_head()
-	else if (W == l_ear)
-		l_ear = null
-		update_inv_ears()
-	else if (W == r_ear)
-		r_ear = null
+	else if (W == l_ear || W == r_ear)
+		var/from_left = W == l_ear
+		var/obj/item/removed = W
+		var/obj/item/other_ear = from_left ? r_ear : l_ear
+		if (from_left)
+			l_ear = null
+		else
+			r_ear = null
+		if (istype(removed) && (removed.slot_flags & SLOT_TWOEARS) && istype(other_ear, /obj/item/clothing/ears/offear))
+			if (from_left)
+				r_ear = null
+			else
+				l_ear = null
+			qdel(other_ear)
 		update_inv_ears()
 	else if (W == shoes)
 		shoes = null
@@ -640,6 +653,11 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/m_intent_change()
 	set name = "m-intent-change"
 	set hidden = TRUE
+	agent_human_input()
+	return cycle_movement_intent()
+
+/// Cycles locomotion as requested by an input verb or the gameplay bridge.
+/client/proc/cycle_movement_intent()
 	if (!mob)
 		return
 	if (ishuman(mob))
@@ -682,11 +700,12 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/secondary_intent_change()
 	set name = "secondary-intent-change"
 	set hidden = TRUE
+	agent_human_input()
 	if (!mob)
 		return
 	if (ishuman(mob))
 		var/mob/living/human/H = mob
-		H.resist()
+		H.attempt_resist()
 		switch (mob.middle_click_intent)
 			if("kick")
 				mob.middle_click_intent = "jump"
@@ -709,6 +728,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/defense_intent_change()
 	set name = "defense-intent-change"
 	set hidden = TRUE
+	agent_human_input()
 	if (!mob)
 		return
 	if (ishuman(mob))
@@ -727,7 +747,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/m_intent_run()
 	set name = "m-intent-run"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -762,7 +782,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/m_intent_prone()
 	set name = "m-intent-prone"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 
@@ -801,7 +821,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 /client/verb/tactic_intent()
 	set name = "tactic-intent"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 

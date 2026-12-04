@@ -183,7 +183,10 @@ var/knowledge_failures = 0
 			future_id = id
 	var/mob/living/human/knowledge_fixture/agent = new(locate(9,9,1))
 	agent.civilization = "none"
-	agent_characters[agent] = "fixture"
+	var/datum/agent_character/synthetic = new
+	synthetic.body = agent
+	synthetic.owner_agent = "fixture"
+	agent_characters[agent] = synthetic
 	knowledge_check(map.book_research_enabled() && agent.recipe_knowledge_exempt() && current_id && future_id, "agent fixture is exempt with nodes on both sides of the era")
 	knowledge_check(crafting_node_allowed(agent, current_id), "an agent crafts the current era without studying")
 	knowledge_check(!crafting_node_allowed(agent, future_id), "an agent cannot craft a later era on a book research world")
@@ -220,6 +223,16 @@ var/knowledge_failures = 0
 	var/before = unknown.loc.contents.len
 	materials.produce_recipe(stale, 1, unknown)
 	knowledge_check(materials.amount == 10 && unknown.loc.contents.len == before, "stale direct recipe consumes nothing and creates nothing")
+	var/datum/agent_character/craft_handover = new
+	craft_handover.body = unknown
+	craft_handover.handover_ckey = "fixture"
+	craft_handover.managed_worker = "fixture"
+	agent_characters[unknown] = craft_handover
+	knowledge_check(!unknown.recipe_knowledge_exempt() && !crafting_recipe_allowed(unknown, "[output_type]"), "dedicated player handover still needs the recipe chapter")
+	materials.produce_recipe(stale, 1, unknown)
+	knowledge_check(materials.amount == 10 && unknown.loc.contents.len == before, "dedicated player handover rejects the same stale recipe without spending materials")
+	agent_characters -= unknown
+	qdel(craft_handover)
 	qdel(materials)
 
 /mob/living/human/knowledge_fixture/research_presence()
@@ -230,6 +243,13 @@ var/knowledge_failures = 0
 /proc/check_book_research()
 	map.book_research = TRUE
 	var/mob/living/human/knowledge_fixture/scholar = new(locate(7,7,1))
+	// Run the existing chapter, tool, skill, and supply checks with a player
+	// control receipt registered. The fixture does not create a client.
+	var/datum/agent_character/study_handover = new
+	study_handover.body = scholar
+	study_handover.handover_ckey = "fixture"
+	study_handover.managed_worker = "fixture"
+	agent_characters[scholar] = study_handover
 	scholar.civilization = "none"
 	var/obj/structure/research_bench/knowledge_fixture/bench = new(locate(7,6,1))
 	bench.tier = 1
@@ -258,6 +278,7 @@ var/knowledge_failures = 0
 	bench.research_supplies = "engineering=5"
 	bench.analysis_tick()
 	knowledge_check(scholar.r_hand == research_pencil && journal.research_ticks("iron_tools") == bench.base_tick_rate, "research is written into the book")
+	knowledge_check(bench.supply_points("engineering") == 4, "dedicated player research spends the ordinary bench supply")
 	knowledge_check(scholar.scholar_level("engineering") > 24 && scholar.scholar_level("mathematics") > 12, "researching raises the discipline and mathematics")
 	scholar.scholarship["engineering"] = 74
 	knowledge_check(scholar.scholar_research_rate("iron_tools") == 2 && scholar.scholar_research_rate("basic_tools") == 2, "skill well above the requirement doubles the pace")
@@ -294,6 +315,8 @@ var/knowledge_failures = 0
 	knowledge_check(bench.placed_book() == other && !bench.studied_samples, "the other book can become the research book, with no sample credit carried over")
 	bench.book_swap(scholar)
 	knowledge_check(bench.placed_book() == journal, "swapping back restores the first book")
+	agent_characters -= scholar
+	qdel(study_handover)
 	bench.book_take(scholar, 2)
 	knowledge_check(other.loc != bench && bench.placed_books().len == 1, "a chosen book can be taken off the bench")
 	qdel(other)

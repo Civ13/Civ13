@@ -467,7 +467,8 @@ var/global/list/origins_by_id = null
 			take_regional_name = (choice_valid && answer == "take")
 	if (!O)
 		return FALSE
-	var/refresh_body = player_choosing && !keep_setup && persistence_round_active()
+	var/managed_player = is_managed_player_account(owner_key_account(persistence_owner_ckey))
+	var/refresh_body = (player_choosing || managed_player) && !keep_setup && persistence_round_active()
 	if (refresh_body)
 		randomize_birthplace_styles()
 	// The appearance gate does not take away an unverified player's valid name.

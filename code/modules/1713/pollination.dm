@@ -99,14 +99,14 @@
 	return TRUE
 
 /// Spawns one extra crop item of this plant on turf T.
-/obj/structure/farming/plant/proc/spawn_pollinated_extra(turf/T = null)
+/obj/structure/farming/plant/proc/spawn_pollinated_extra(turf/T = null, list/excluded_piles = null)
 	if (!T)
 		T = get_turf(src)
 	var/obj/item/I
 	if (stack <> "product_name")
 		var/stackpath = text2path("/obj/item/stack/[stack]")
 		if (stackpath)
-			return spawn_crop_stack(stackpath, T, max(stack_amount, 1))
+			return spawn_crop_stack(stackpath, T, max(stack_amount, 1), excluded_piles)
 		return null
 	else
 		var/fruitpath

@@ -28,3 +28,13 @@ messages and the catch landing in a hand are not covered natively.
 
 This replaces `tests/fishing_stock`, which pinned the removed fishing spot
 object and the 8x8 open-sea stock.
+
+Run the focused shore-haul probe with the pinned DreamDaemon:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/fishing_grounds/longline_haul_probe.dm 180
+```
+
+It sets a longline from dry shore and hauls it through the buoy interaction. A
+depleted fishing ground should give the depletion warning. A freshly set line
+over stocked water can come up bare without that warning.

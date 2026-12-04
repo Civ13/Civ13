@@ -43,9 +43,19 @@ class CharacterSlotSourceTest(unittest.TestCase):
         trouble = body("/mob/living/human/proc/character_slot_body_refusal()")
         for needle in ("handcuffed || legcuffed", "justice_examine_lines(src)", "justice_custody_left > 0", "round_fact_hit_time"):
             self.assertIn(needle, trouble)
-        self.assertIn("#define CHARACTER_SLOT_RETURN_WAIT 3600", SOURCE)
         self.assertIn("#define CHARACTER_SLOT_IDLE_MINUTES 30", SOURCE)
         self.assertIn("#define CHARACTER_SLOT_HURT_WAIT 6000", SOURCE)
+
+    def test_play_gates_the_switch_write_on_the_saved_return_wait(self):
+        self.assertIn("#define CHARACTER_SLOT_RETURN_WAIT 90", SOURCE)
+        refusal = body("/proc/character_slot_switch_refusal(client/C, slot)")
+        self.assertIn("var/wait = character_slot_return_wait(state, slot)", refusal)
+        self.assertIn("if(wait > 0)\n\t\treturn character_slot_return_wait_message(wait)", refusal)
+        self.assertIn("return character_slot_leave_refusal(C)", refusal)
+        action = body("/datum/character_slot_window/ui_act(")
+        self.assertIn("character_slot_switch(C, slot)", action)
+        switch = body("/proc/character_slot_switch(client/C, slot)")
+        self.assertLess(switch.index("character_slot_switch_refusal(C, slot)"), switch.index('shared_records.add(ckey, "character_switch"'))
 
     def test_record_times_compare_as_digit_strings(self):
         state = body("/proc/character_slot_state(ckey, fresh = FALSE)")
@@ -104,11 +114,25 @@ class CharacterSlotSourceTest(unittest.TestCase):
 
     def test_picker_does_not_turn_browser_values_into_another_body_or_slot(self):
         action = body("/datum/character_slot_window/ui_act(")
-        picker = action[action.index("if(sleep_picker_body)"):action.index('if("unlock")')]
+        picker = action[action.index("if(sleep_picker_body)"):action.index('\n\tswitch(action)')]
         self.assertLess(picker.index("character_lobby_departure_refusal(C)"), picker.index("region_gateway_open_roster(C)"))
         for unsafe in ("character_slot_switch(", "params[", ".key =", "new /mob/"):
             self.assertNotIn(unsafe, picker)
         self.assertIn("if(region_gateway_here())", body("/proc/character_slot_switch_refusal(client/C, slot)"))
+
+    def test_inactive_job_actions_use_the_authenticated_owner_and_exact_slot(self):
+        action = body("/datum/character_slot_window/ui_act(")
+        jobs = action[action.index('if("start_flint_job", "start_study_job", "start_faction_work", "reclaim_job", "check_job")'):action.index('if("unlock")')]
+        self.assertIn("var/account = accolade_client_ckey(C)", jobs)
+        self.assertLess(jobs.index("directory[account] != C"), jobs.index("start_inactive_slot_job("))
+        self.assertLess(jobs.index("directory[account] != C"), jobs.index("dispatch_inactive_job(C, account, slot, job_action)"))
+        self.assertIn('text2num(params["value"])', jobs)
+        self.assertIn('action == "start_study_job" ? "study_toolmaking" : "gather_flint"', jobs)
+        self.assertIn('if (action == "start_faction_work")', jobs)
+        self.assertIn('job_action = "complete_work_orders"', jobs)
+        self.assertIn("reclaim_inactive_slot(owner_key_for(account, slot))", jobs)
+        switch = body("/proc/character_slot_switch(client/C, slot)")
+        self.assertLess(switch.index("reclaim_inactive_slot(owner_key_for(ckey, slot))"), switch.index("C.character_slot = slot"))
 
     def test_private_cards_use_exact_owner_keys_and_refuse_ambiguity(self):
         cards = body("/datum/character_slot_window/proc/sleep_picker_sections()")
@@ -165,12 +189,14 @@ class CharacterSlotNameAdmission(unittest.TestCase):
         create = admission_body(LOBBY, "/mob/new_player/proc/create_character(mobtype)")
         gate = "character_slot_name_conflict(account, client.character_slot, new_character.real_name)"
         guarded = create.index(gate)
-        for earlier in ("map_storage.allow_new_character(src)", "client.prefs.copy_to(new_character)",
-                        "if (client && client.prefs.be_random_body)", "if (persistence_bed_return_enabled() && client)",
+        for earlier in ("fresh_character_admitted()", "setup.copy_to(new_character)",
+                        "if (setup.be_random_body)", "if (persistence_bed_return_enabled() && client)",
                         "var/account = accolade_client_ckey(client)"):
             self.assertLess(create.index(earlier), guarded)
-        for later in ("mind.transfer_to(new_character)", "new_character.key = key"):
+        for later in ("mind.transfer_to(new_character)", "attach_fresh_character(new_character)"):
             self.assertLess(guarded, create.index(later))
+        self.assertIn("map_storage.allow_new_character(src)", admission_body(LOBBY, "/mob/new_player/proc/fresh_character_admitted()"))
+        self.assertIn("character.key = key", admission_body(LOBBY, "/mob/new_player/proc/attach_fresh_character(mob/living/human/character)"))
         refusal = create[guarded:create.index("src << sound", guarded)]
         for required in ("if (other_slot)", "qdel(new_character)", "release_new_character_job()",
                          "Choose a different name in Character Setup and try Join again.", "return null"):

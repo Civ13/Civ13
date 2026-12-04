@@ -47,6 +47,8 @@ TEXT_STATE = {'name', 'desc', 'color', 'icon_state', 'base_icon', 'icon_closed',
 def structure_state(path, state):
     fields = BASE_STATE | (CRATE_STATE if path == '/obj/structure/closet/crate' else
                            BED_STATE if path.startswith('/obj/structure/bed') else set())
+    if path == '/obj/structure/bed' and type(state) is dict and 'persistence_bed_placed_by' in state:
+        fields.add('persistence_bed_placed_by')
     _require(type(state) is dict and set(state) == fields, 'structure state fields')
     for key, value in state.items():
         if key in ('material', 'padding_material'):
@@ -54,6 +56,10 @@ def structure_state(path, state):
                      (isinstance(value, str) and 0 < len(value) <= 2048), 'material name')
         elif key == 'persistence_bed_owner_ckey':
             _require(value is None or account_key(value), 'bed owner')
+        elif key == 'persistence_bed_placed_by':
+            _require(value is None or (isinstance(value, str) and re.fullmatch(
+                r'(?:@[234])?(?:[a-z0-9]{1,32}|agent@[a-z0-9]{1,26}|managed@[a-z0-9]{1,24}|d:[1-9][0-9]{16,19})',
+                value)), 'bed placer')
         elif key in TEXT_STATE:
             _require(value is None or (isinstance(value, str) and len(value) <= 2048), 'structure text')
         else:

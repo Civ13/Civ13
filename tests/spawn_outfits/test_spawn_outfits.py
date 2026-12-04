@@ -196,14 +196,27 @@ class SpawnOutfitTable(unittest.TestCase):
 
 class SpawnOutfitHooks(unittest.TestCase):
     def test_lands_with_peoples_use_the_table(self):
-        give = NOMADS[NOMADS.index('/mob/living/human/proc/give_clothes()'):NOMADS.index('/mob/living/human/proc/give_era_clothes()')]
-        self.assertIn('var/land_outfit = map && land_has_origins(map.ID)\n\tif (!land_outfit)\n\t\tgive_era_clothes()', give)
+        give = NOMADS[NOMADS.index('/mob/living/human/proc/give_clothes('):NOMADS.index('/mob/living/human/proc/give_era_clothes()')]
+        self.assertIn('var/land_outfit = map && land_has_origins(map.ID)\n\tif (issue_kit && !land_outfit)\n\t\tgive_era_clothes()', give)
         # Dressed once the newcomer stands on the land, before the coat.
         delayed = give[give.index('\tspawn(5)\n\t\tvar/area/mob_area = get_area(src)'):]
         self.assertLess(delayed.index('give_land_clothes(mob_area)'), delayed.index('if (spawn_area_is_cold(mob_area))'))
         self.assertIn('/mob/living/human/proc/give_era_clothes()\n\tswitch (map.ordinal_age)', NOMADS)
         # Chad mode keeps its own leaves before any of this.
         self.assertLess(give.index('if (map.chad_mode)'), give.index('land_outfit'))
+
+    def test_persistence_nomad_kit_uses_fresh_admission(self):
+        equip = proc_body(NOMADS, '/datum/job/civilian/civnomad/equip')
+        self.assertIn('persistence_starter_kit_allowed(starter_kit_owner)', equip)
+        self.assertIn('H.give_clothes(issue_kit)', equip)
+        self.assertIn('H.make_nomad()', equip)
+        jobs = (ROOT / 'code/game/jobs/job_controller.dm').read_text()
+        controller = proc_body(jobs, '/datum/controller/occupations/proc/EquipRank')
+        self.assertLess(controller.index('H.character_slot_admitted_name = null'),
+                        controller.index('nomad.equip(H, persistence_starter_kit_spawn_owner(H, admitted_name, joined_late))'))
+        lobby = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text()
+        creation = proc_body(lobby, '/mob/new_player/proc/create_character')
+        self.assertIn('new_character.character_slot_admitted_name = new_character.real_name', creation)
 
     def test_cold_places_keep_fur_boots(self):
         land = proc_body(OUTFITS, '/mob/living/human/proc/give_land_clothes')

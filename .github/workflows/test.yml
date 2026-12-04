@@ -981,6 +981,9 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           /usr/bin/python3 tests/region_gateway/run.py --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway"
+          /usr/bin/python3 tests/region_gateway/run.py --first-join --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway-first-join"
+          /usr/bin/python3 tests/region_gateway/run.py --managed-travel --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway-managed-travel"
+          /usr/bin/python3 tests/region_gateway/run.py --managed-sea --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway-managed-sea"
 
       - name: Verify new-player tutorial steps
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/player_tutorial')
@@ -1776,6 +1779,30 @@ jobs:
           name: building-levels-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/building-levels/
           retention-days: 7
+      - name: Verify inactive jobs against two real region ledgers
+        id: inactive_custody_native
+        if: github.event_name == 'pull_request' && github.event.action != 'edited' && needs.changes.outputs.game == 'true' && contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_observe')
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          mkdir -p "$RUNNER_TEMP/inactive-custody"
+          python3 tests/agent_observe/run.py --byond-bin "$PWD/BYOND/byond/bin" --sharded-custody | tee "$RUNNER_TEMP/inactive-custody/probe.log"
+          python3 tests/agent_observe/run.py --byond-bin "$PWD/BYOND/byond/bin" --sharded-work-orders | tee "$RUNNER_TEMP/inactive-custody/workshop.log"
+      - name: Retain inactive custody evidence
+        if: always() && needs.changes.result == 'success' && steps.inactive_custody_native.outcome != 'skipped' && contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_observe')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inactive-custody-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/inactive-custody/
+          retention-days: 7
+      - name: Verify assisted sailing at an authored crossing
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_boats')
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          python3 tests/agent_boats/run.py --byond-bin "$PWD/BYOND/byond/bin"
       - name: Prepare focused stone casting image inspection
         if: github.event_name == 'workflow_dispatch' && inputs.stone_mold_casting_regressions == true
         timeout-minutes: 3
@@ -2264,6 +2291,23 @@ jobs:
           pwsh -NoProfile -File tests/native_grid/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Baseline
           pwsh -NoProfile -File tests/native_grid/run-game.ps1 -ByondBin "$PWD/BYOND/byond/bin"
 
+      - name: Verify native risers and modular vehicle wiring
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          python3 -B tests/cable_risers/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/modular-vehicle-power"
+
+      - name: Verify naval crossing and boat storage with fitted wiring
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/naval_carrier/crossing_probe.dm
+          pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/naval_carrier/boathouse_probe.dm
+
       - name: Run isolated rail-edge refusal regression
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/train_edge')
         shell: bash
@@ -2272,7 +2316,7 @@ jobs:
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/train_edge/recovery_probe.dm
 
       - name: Run isolated ground-edge recovery and placement regressions
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/ground_crossing')
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/ground_crossing') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
@@ -2386,7 +2430,7 @@ jobs:
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/ore_extraction_kit/probe.dm
 
       - name: Run crewed airship voyage regressions
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/airship_hull')
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/airship_hull') || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"

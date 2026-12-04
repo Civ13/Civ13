@@ -3,7 +3,7 @@
 // Two kinds: characters an agent spawns for the host (no ckey, owned by that
 // agent) and a player's own character after the player opts in with the
 // "Toggle AI Control" verb (any agent with the characters scope may drive it
-// until the player turns it off). Agents act through the same mob procs a
+// until the player takes control). Agents act through the same mob procs a
 // player's input reaches: movement, say, emote, clicks and hand actions, so
 // ordinary range, cooldown and mechanic rules apply.
 
@@ -22,6 +22,18 @@
 	var/mob/living/body
 	var/owner_agent // spawned characters: the agent that owns them
 	var/handover_ckey // opted-in characters: the player who allowed it
+	var/handover_owner // exact durable slot at consent
+	var/handover_discord_link
+	var/client/handover_client
+	var/managed_worker
+	var/datum/agent_identity/session_agent // dedicated identity, with no client or human consent grant
+	var/obj/structure/region_gate/land_edge/managed_edge // the current on-foot crossing, if any
+	var/datum/managed_sea_passage/managed_sea // the current helm action, if any
+	var/session_owner
+	var/session_ref // unique to this grant, never carried by the body or save
+	var/managed_home_until
+	var/datum/agent_sea_crossing/sea_crossing_order
+	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
 	var/list/messages = list()
@@ -159,9 +171,111 @@
 
 /// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
+	if (session_agent)
+		return A == session_agent && handover_current(queue_generation)
 	if (handover_ckey)
+		if (managed_worker ? A.name != managed_worker : agent_control.autospawns[A.name])
+			return FALSE
+		return handover_current(queue_generation)
+	return owner_agent == A.name && !agent_control.autospawns[A.name]
+
+/// Whether this record is still the body's current controller.
+/datum/agent_character/proc/still_registered()
+	return agent_characters[body] == src
+
+/// Whether this controller can accept or start this specific queue step.
+/datum/agent_character/proc/permits_queue_step(list/step)
+	return TRUE
+
+/// The current session must still own this exact body and slot.
+/datum/agent_character/proc/handover_owner_current()
+	if (sea_crossing_order?.owns_offline_sailor())
 		return TRUE
-	return owner_agent == A.name
+	if (QDELETED(body) || body.stat == DEAD || !handover_client || body.client != handover_client || handover_client.ckey != handover_ckey || handover_client.owner_key() != handover_owner)
+		return FALSE
+	if (ishuman(body))
+		var/mob/living/human/H = body
+		if (H.persistence_owner_ckey && H.persistence_owner_ckey != handover_owner)
+			return FALSE
+	return TRUE
+
+/// One release path for explicit reclaim and authority loss.
+/datum/agent_character/proc/end_handover(reason)
+	if (!(handover_ckey || session_agent) || agent_character_for(body) != src)
+		return FALSE
+	agent_characters -= body
+	handover_client = null
+	sea_crossing_order?.stop_approach(reason)
+	sea_crossing_order = null
+	cancel_queue(reason)
+	return TRUE
+
+/datum/agent_character/proc/handover_current(generation, force = FALSE)
+	if (session_agent)
+		if (force)
+			agent_control.reload()
+		if (generation != queue_generation || agent_character_for(body) != src)
+			return FALSE
+		if (managed_crossing_held())
+			return FALSE // reserved for the crossing until escrow decides or the traveller stays
+		if (agent_control.managed_session_owner(session_agent) == session_owner && world.time < managed_home_until && agent_managed_body_local(body, session_owner) && !body.client && !body.key)
+			return TRUE
+		end_handover("cancelled: managed session custody or enrollment changed")
+		return FALSE
+	if (!handover_ckey)
+		return TRUE
+	if (generation != queue_generation || agent_character_for(body) != src)
+		return FALSE
+	var/reason
+	if (force)
+		agent_control.reload()
+	if (!agent_control.allow_handover || !handover_owner_current() || !is_discord_id(handover_discord_link))
+		reason = "AI control ended because the host or character session changed."
+	else if (managed_worker && (agent_control.managed_worker(handover_owner) != managed_worker || world.time >= managed_home_until || !agent_managed_body_local(body, handover_owner)))
+		reason = "AI control ended because the dedicated player binding or regional custody changed."
+	else if (!managed_worker && (handover_owner in agent_control.player_bindings))
+		reason = "This character now requires dedicated worker consent."
+	else
+		reason = agent_player_link_refusal(handover_owner, handover_discord_link, force)
+	if (!reason)
+		return TRUE
+	if (end_handover("cancelled: [reason]") && body?.client)
+		to_chat(body, SPAN_NOTICE(reason))
+	return FALSE
+
+/// Rechecks even an idle handover while it belongs to this exact character.
+/datum/agent_character/proc/watch_handover()
+	agent_control.reload()
+	if (sea_crossing_order && world.time >= sea_crossing_order.until)
+		end_handover("cancelled: the assigned crossing expired")
+		return
+	if (!handover_current(queue_generation))
+		return
+	if (managed_worker)
+		if (!refresh_managed_home())
+			if (end_handover("cancelled: regional custody could not be confirmed"))
+				to_chat(body, SPAN_NOTICE("AI control ended because regional custody could not be confirmed."))
+			return
+		if (!handover_current(queue_generation, TRUE))
+			return
+	addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
+
+/// Timed actions retain the handover present at admission, without adopting a replacement grant.
+/proc/agent_handover_in_progress(mob/user)
+	var/datum/agent_character/C = agent_character_for(user)
+	return C?.handover_dispatches ? C : faction_work_handover(user)
+
+/// Marks game calls made by a player handover while leaving idle consent independent of manual work.
+/datum/agent_character/proc/dispatch_handover(datum/callback/action)
+	if (!handover_ckey && !session_agent)
+		return action.Invoke()
+	handover_dispatches++
+	try
+		. = action.Invoke()
+	catch (var/exception/E)
+		handover_dispatches--
+		throw E
+	handover_dispatches--
 
 /// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
@@ -175,15 +289,37 @@
 		if (QDELETED(M))
 			agent_characters -= M
 
+/datum/agent_control/proc/dedicated_session(datum/agent_identity/A)
+	for (var/mob/M in agent_characters)
+		var/datum/agent_character/C = agent_characters[M]
+		if (C.session_agent == A)
+			return C
+	return null
+
 /// Returns the character record named in req, if agent A controls it. Fails otherwise.
-/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req)
+/datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req, allow_disconnect = FALSE, allow_inactive = FALSE)
 	prune_characters()
-	var/mob/living/M = agent_resolve_target(req["character"])
-	var/datum/agent_character/C = agent_characters[M]
+	var/datum/agent_character/C
+	if ("managed_character" in A.scopes)
+		C = dedicated_session(A)
+		if (C?.session_ref != req["character"])
+			C = null
+	else
+		var/mob/living/M = agent_resolve_target(req["character"])
+		C = agent_characters[M]
+		if (!C && allow_disconnect && ishuman(M))
+			C = disconnect_character(M)
+		if (!C && allow_inactive)
+			C = inactive_slot_job_for(M)
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
 	return C
+
+/datum/agent_character/proc/issue_queue_guard(datum/agent_identity/A)
+	queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(src)]-[seen_rev]")
+	queue_guard_at = world.time
+	queue_guard_agent = A.name
 
 /// Returns the direction named by text. Fails if it is not a direction.
 /proc/agent_dir(text)
@@ -242,6 +378,8 @@
 
 /// Agent action that spawns a new character for the agent, within its character limit.
 /datum/agent_control/proc/act_character_spawn(datum/agent_identity/A, list/req)
+	if (autospawns[A.name] || ("managed_character" in A.scopes))
+		agent_fail("normal_player_setup", "This agent uses a persistent character. Create or continue it through the ordinary player setup.")
 	prune_characters()
 	var/owned = 0
 	for (var/mob/M in agent_characters)
@@ -329,28 +467,49 @@
 	prune_characters()
 	adopt_travellers(A) // characters that arrived from another region (agent_travel.dm)
 	var/list/out = list()
-	for (var/mob/living/M in agent_characters)
+	for (var/mob/living/M in agent_characters.Copy())
 		var/datum/agent_character/C = agent_characters[M]
-		if (!C.can_drive(A))
+		if (!C || !C.can_drive(A))
 			continue
 		var/list/row = agent_encode(M)
-		row["kind"] = C.handover_ckey ? "handover" : "spawned"
-		if (C.handover_ckey)
+		if (C.session_agent)
+			row["ref"] = C.session_ref
+		row["kind"] = (C.managed_worker || C.session_agent) ? "managed" : (C.handover_ckey ? "handover" : "spawned")
+		if (C.handover_ckey && !C.managed_worker)
 			row["player"] = C.handover_ckey
 			row["player_connected"] = M.client ? TRUE : FALSE
+		if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
+			row["sea_crossing"] = C.sea_crossing_order.route[1]
 		row["stat"] = M.stat
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
 			row["goal"] = C.requested_goal
-		else if (!C.handover_ckey)
+		else if (!C.handover_ckey || C.managed_worker)
 			row["idle"] = round((world.time - C.last_driven) / 10) // seconds since any run addressed it
 			if (C.requested_goal)
 				row["goal"] = C.requested_goal
 		out += list(row)
 	last_watch[A.name] = world.time
 	audit_read(A, "character_list")
+	// Restricted leases are separate so normal autoplay does not acquire these characters.
+	var/list/protected = list()
+	if (A == disconnect_controller())
+		for (var/account in disconnect_protection_leases)
+			var/datum/agent_character/disconnect/C = disconnect_protection_leases[account]
+			if (C.can_drive(A))
+				protected += list(list("ref" = agent_ref(C.body), "expires_in" = C.expires_at - world.time))
 	// Characters that left through a region gate, and where to follow them.
-	return list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	var/list/result = list("characters" = out, "allow_handover" = allow_handover, "departed" = agent_departure_rows(A.name))
+	if (protected.len)
+		result["disconnect_protection"] = protected
+	if (A == inactive_slot_controller())
+		var/list/available = list()
+		for (var/account in inactive_slot_jobs)
+			var/datum/agent_character/inactive_slot/J = inactive_slot_jobs[account]
+			if (J.can_drive(A))
+				available += list(list("ref" = agent_ref(J.body), "job" = J.grant_id))
+		result["inactive_jobs"] = available
+	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
 /datum/agent_control/proc/character_state(datum/agent_character/C)
@@ -378,6 +537,8 @@
 		out["route"] = list("goal" = list(R.goal.x, R.goal.y, R.goal.z), "steps_left" = R.left())
 	if (M.click_route_last)
 		out["route_last"] = M.click_route_last
+	if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
+		out["sea_crossing"] = list("destination" = C.sea_crossing_order.route[1], "action" = "sail_crossing")
 	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
 	if (driving)
 		out["driving"] = driving
@@ -516,7 +677,10 @@
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
+	if (istype(C, /datum/agent_character/inactive_slot))
+		var/datum/agent_character/inactive_slot/J = C
+		return J.observe_job(A)
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
@@ -696,16 +860,22 @@
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
-	C.queue_guard = md5("[world.realtime]-[world.time]-[rand(1, 1000000000)]-[agent_ref(C)]-[C.seen_rev]")
-	C.queue_guard_at = world.time
-	C.queue_guard_agent = A.name
+	C.issue_queue_guard(A)
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
-	if (ishuman(M) && C.owner_agent && !C.handover_ckey && map)
+	if (istype(C, /datum/agent_character/disconnect))
+		var/datum/agent_character/disconnect/D = C
+		var/settling = !!disconnect_bed_settling?[D.account]
+		out["disconnect_protection"] = list("can_settle_bed" = !settling && !!D.assigned_bed_here(), "settling" = settling)
+	if (ishuman(M) && (C.owner_agent || C.session_agent == A) && !C.handover_ckey && map)
 		var/mob/living/human/owned = M
 		var/region = shard_group?.enabled ? shard_group.region : map.ID
-		var/identity = region ? owned.agent_memory_character(C.owner_agent) : null
+		var/realm = shard_group?.enabled ? shard_group.group : null
+		var/identity
+		if (region && realm && C.session_agent == A)
+			identity = owned.managed_memory_character(A, C.session_owner, realm)
+		else if (region && C.owner_agent)
+			identity = owned.agent_memory_character(C.owner_agent)
 		if (identity)
-			var/realm = shard_group?.enabled ? shard_group.group : null
 			out["memory_identity"] = list("character" = identity, "region" = "[region]", "realm" = realm)
 	// since_rev: only nearby rows that appeared or changed since that observe, and the refs that left.
 	var/since_rev = text2num("[req["since_rev"]]")
@@ -749,7 +919,7 @@
 // Actions a character can take, directly or from its queue.
 /// Returns the list of actions an agent character can perform.
 /proc/agent_character_actions()
-	return list("move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake")
+	return list("move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake", "sail_crossing")
 
 // Ticks until the character may take this action: the agent pacing plus the
 // mob's own click cooldown (next_move/next_click) and a speech spacing.
@@ -776,7 +946,7 @@
 		agent_fail("cooldown", "wait [wait] ticks")
 	if (action != "say") // speech changes nothing an observation guards, and the voice thread speaks between turns
 		C.queue_guard = null // manual actions invalidate an earlier autopilot observation
-	return perform_step(A, C, req)
+	return C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, req))
 
 // One character action. Callers check wait_for() first. Clicks, use and
 // crafting can start timed work (do_after); a Topic reply must not sleep, so
@@ -784,12 +954,17 @@
 /// Performs one character action step for agent A and returns the result. Fails on unknown actions.
 /datum/agent_control/proc/perform_step(datum/agent_identity/A, datum/agent_character/C, list/req, from_queue = FALSE)
 	var/mob/living/M = C.body
+	var/generation = C.queue_generation
+	if (!C.handover_current(generation))
+		agent_fail("forbidden", "that character is not under this agent's control")
 	// Topic calls have no usr; click, pull and emote paths read it as the actor.
 	usr = M
 	var/action = lowertext("[req["do"]]")
 	var/detail = ""
 	if (!(action in agent_character_actions()))
 		agent_fail("bad_args", "unknown character action")
+	if (C.sea_crossing_order && action != "sail_crossing")
+		agent_fail("forbidden", "this character has been assigned only one sea crossing")
 	// expect_name: refuse when the ref now names something else (a recycled ref or a swapped object).
 	if (istext(req["expect_name"]) && length(req["expect_name"]) && !isnull(req["target"]))
 		var/atom/expected = agent_resolve_target(req["target"])
@@ -838,7 +1013,7 @@
 			if (persistence_sleep_transfer_blocked())
 				agent_fail("busy", "wait for the world save or load to finish")
 			spawn(300)
-				if (sleeper && !QDELETED(sleeper))
+				if (C.handover_current(generation, TRUE) && sleeper && !QDELETED(sleeper))
 					sleeper.finish_wake_up()
 			detail = "waking in 30 seconds"
 		if ("ooc")
@@ -881,8 +1056,10 @@
 				M.ClickOn(target, params)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
-					M.ClickOn(target, params)
+					C.dispatch_handover(CALLBACK(M, TYPE_PROC_REF(/mob, ClickOn), target, params))
 		if ("use")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -898,11 +1075,13 @@
 					I.attack_self(M)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
 					if (secondary)
-						I.secondary_attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, secondary_attack_self), M))
 					else
-						I.attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, attack_self), M))
 		if ("craft")
 			var/obj/item/stack/S = M.get_active_hand()
 			if (istype(S))
@@ -924,8 +1103,10 @@
 				S.Topic("", href)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
-					S.Topic("", href)
+					C.dispatch_handover(CALLBACK(src, PROC_REF(craft_character_topic), S, href))
 		if ("equip")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -938,7 +1119,7 @@
 				C.next_action = world.time + 2
 				detail = "[I] to [req["slot"]]"
 				return list("done" = action, "self" = character_state(C))
-			H.quick_equip()
+			H.equip_active_item()
 			C.next_action = world.time + 2
 			if (I.loc == M && (I == M.l_hand || I == M.r_hand))
 				agent_fail("no_slot", "there is nowhere free to put [I]")
@@ -980,7 +1161,7 @@
 			M.a_intent = intent
 			detail = intent
 		if ("resist")
-			M.resist()
+			M.attempt_resist()
 		if ("board")
 			detail = agent_board(C, req, from_queue)
 		if ("disembark")
@@ -1001,10 +1182,20 @@
 			detail = agent_drive(C, req)
 		if ("screen")
 			detail = agent_screen(C, req, from_queue)
+		if ("sail_crossing")
+			if (!from_queue)
+				agent_fail("use_queue", "queue the crossing so the helm can wait for escrow")
+			if (!C.sea_crossing_order || req["destination"] != C.sea_crossing_order.route[1])
+				agent_fail("forbidden", "the owner has not assigned that destination")
+			var/why = C.sea_crossing_order.execute(A)
+			return why ? list("done" = action, "refusal" = why) : list("done" = action, "departed" = TRUE)
 		else
 			agent_fail("bad_args", "do must be one of [jointext(agent_character_actions(), ", ")]")
 	log_admin("AGENT [A.name]: character_act [action] as [M] ([agent_ref(M)]) [detail]")
 	return list("done" = action, "self" = character_state(C))
+
+/datum/agent_control/proc/craft_character_topic(obj/item/stack/S, list/href)
+	S.Topic("", href)
 
 // Material stacks pick their recipe list for the user when the menu opens
 // (era, faction, race); do the same before reading or using it.
@@ -1065,8 +1256,13 @@
 
 /// Agent action that queues, clears or cancels a character's list of actions.
 /datum/agent_control/proc/act_character_queue(datum/agent_identity/A, list/req)
-	var/datum/agent_character/C = character_arg(A, req)
+	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
+	if (istype(C, /datum/agent_character/disconnect) && isnull(req["guard"]))
+		agent_fail("bad_args", "disconnect protection actions require an observation guard")
 	var/list/steps = req["actions"]
+	var/datum/agent_character/inactive_slot/J = istype(C, /datum/agent_character/inactive_slot) ? C : null
+	if (J && (req["job"] != J.grant_id || isnull(req["guard"]) || !islist(steps) || steps.len != 1 || req["clear"]))
+		agent_fail("forbidden", "An inactive job requires its exact grant and one guarded action.")
 	var/clear = req["clear"] == TRUE || req["clear"] == 1
 	var/cancel_id = req["cancel_request_id"]
 	if (!isnull(cancel_id) && (!clear || !istext(cancel_id) || !length(cancel_id) || length(cancel_id) > 64))
@@ -1096,9 +1292,22 @@
 		if ((!clear ? C.queue.len : 0) + steps.len > AGENT_CHARACTER_QUEUE_MAX)
 			agent_fail("queue_full", "the queue holds at most [AGENT_CHARACTER_QUEUE_MAX] steps; [C.queue.len] are pending")
 		for (var/list/step in steps)
-			checked += list(check_step(step))
+			var/list/clean = check_step(step)
+			if (clean["do"] == "settle_bed" && (!istype(C, /datum/agent_character/disconnect) || steps.len != 1))
+				agent_fail("forbidden", "settle_bed must be the only action in a disconnect protection plan")
+			if (!C.permits_queue_step(clean))
+				agent_fail("forbidden", "this action is not allowed in disconnect protection")
+			if (J && !J.allows_job_step(clean))
+				agent_fail("forbidden", "This action is unavailable under the current inactive-slot assignment.")
+			if (!J && (clean["do"] in list("gather_flint", "study_toolmaking")))
+				agent_fail("forbidden", "This action is reserved for inactive-slot jobs.")
+			checked += list(clean)
 		if (checked.len != steps.len)
 			agent_fail("bad_args", "each action must be an object")
+		if (C.sea_crossing_order && (checked.len != 1 || checked[1]["do"] != "sail_crossing" || checked[1]["destination"] != C.sea_crossing_order.route[1]))
+			agent_fail("forbidden", "queue only the one crossing assigned by the owner")
+		if (C.sea_crossing_order && (!C.sea_crossing_order.sleep_ready || C.sea_crossing_order.started || C.queue_running || C.queue.len))
+			agent_fail("action_pending", "the assigned crossing is settling, queued or underway")
 	// No mutations, including clear, take place until the whole replacement validates.
 	C.queue_guard = null
 	if (!isnull(req["guard"]))
@@ -1132,6 +1341,14 @@
 		agent_fail("bad_args", "each action must be an object")
 	var/action = lowertext("[step["do"]]")
 	var/list/out = list("do" = action)
+	if (action == "settle_bed")
+		return out // No client-supplied bed, location, delay or repeat is used.
+	if (action == "gather_flint")
+		agent_resolve_target(step["target"])
+		out["target"] = step["target"]
+		return out
+	if (action == "study_toolmaking")
+		return out
 	if (action == "wait")
 		var/ticks = text2num("[step["ticks"]]")
 		if (!isnum(ticks) || ticks < 1 || ticks > 600)
@@ -1140,6 +1357,11 @@
 		return out
 	if (!(action in agent_character_actions()))
 		agent_fail("bad_args", "do must be wait or one of [jointext(agent_character_actions(), ", ")]")
+	if (action == "sail_crossing")
+		if (!shard_id_valid(step["destination"]) || step["until"] || (!isnull(step["repeat"]) && step["repeat"] != 1))
+			agent_fail("bad_args", "sail_crossing needs a region ID and may run only once")
+		out["destination"] = step["destination"]
+		return out
 	if (action in list("move", "face"))
 		agent_dir(step["dir"])
 	if (action == "walk_to")
@@ -1269,7 +1491,7 @@
 	C.queue_running = TRUE
 	while (C.queue.len)
 		var/mob/living/M = C.body
-		if (QDELETED(M) || agent_characters[M] != C)
+		if (QDELETED(M) || !C.still_registered())
 			C.cancel_queue("cancelled: character released or gone")
 			break
 		var/list/step = C.queue[1]
@@ -1278,17 +1500,27 @@
 		var/action = step["do"]
 		reload()
 		var/datum/agent_identity/A = agents[step["agent"]]
-		if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
+		if (!A || A != step["identity"] || (!A.has_scope("characters") && C.session_agent != A) || !C.can_drive(A))
 			C.cancel_queue("forbidden: the agent no longer controls this character")
+			break
+		if (!C.permits_queue_step(step))
+			C.cancel_queue("cancelled: the step no longer fits the permitted lease")
+			break
+		if (action == "settle_bed")
+			C.queue.Cut(1, 2)
+			var/datum/agent_character/disconnect/D = C
+			var/started = D.start_bed_settling()
+			C.record(step, started, started ? "settling started" : "assigned bed became unavailable")
 			break
 		if (action == "wait")
 			C.queue.Cut(1, 2)
 			sleep(step["ticks"])
 			reload()
 			A = agents[step["agent"]]
-			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
+			var/datum/agent_character/disconnect/D = istype(C, /datum/agent_character/disconnect) ? C : null
+			if (!A || A != step["identity"] || (!A.has_scope("characters") && C.session_agent != A) || !C.can_drive(A) || !C.handover_current(generation, TRUE) || (D && !D.discord_link_current(TRUE)))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			if (generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: wait interrupted")
 			else
 				C.record(step, TRUE, "waited [step["ticks"]] ticks")
@@ -1299,10 +1531,20 @@
 			continue
 		C.queue.Cut(1, 2)
 		try
+			if (istype(C, /datum/agent_character/inactive_slot))
+				var/datum/agent_character/inactive_slot/J = C
+				if (action == "study_toolmaking")
+					J.study_toolmaking(step)
+				else
+					J.gather_flint(step)
+				break
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
-			var/list/result = perform_step(A, C, step, TRUE)
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			var/list/result = C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))
+			if (action == "sail_crossing")
+				C.record(step, !!result["departed"], result["refusal"] || "Crossing recorded in escrow")
+				break
+			if (!C.handover_current(generation) || generation != C.queue_generation || !C.still_registered())
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
 			var/count = (step["count"] || 0) + 1
@@ -1351,6 +1593,9 @@
 	agent_characters -= M
 	C.cancel_queue("cancelled: character released")
 	C.queue.Cut() // explicit empty queue before returning control
+	if (C.session_agent)
+		audit(A, "character_release", "ended a dedicated managed session")
+		return list("released" = TRUE, "deleted" = FALSE)
 	if (C.handover_ckey)
 		if (M.client)
 			to_chat(M, "<span class='notice'>The AI has handed control of your character back to you.</span>")
@@ -1370,41 +1615,84 @@
 	set category = "OOC"
 	set name = "Toggle AI Control"
 	set desc = "Let a server AI agent play your character, or take control back."
-	if (!agent_control.enabled() || !agent_control.allow_handover)
-		to_chat(src, "<span class='warning'>AI control is not enabled on this server.</span>")
-		return
 	var/mob/living/M = mob
+	var/datum/agent_character/C = agent_character_for(M)
+	if (C?.handover_ckey == ckey && ckey)
+		agent_human_input()
+		log_admin("AGENT handover: [key_name(src)] took back control of [M].")
+		return
+	agent_control.reload()
+	if (!agent_control.enabled() || !agent_control.allow_handover || !ckey || IsGuestKey(key))
+		to_chat(src, "<span class='warning'>AI control is not enabled for this player.</span>")
+		return
 	if (!istype(M) || M.stat == DEAD)
 		to_chat(src, "<span class='warning'>You need a living character to hand over.</span>")
 		return
-	var/datum/agent_character/C = agent_characters[M]
 	if (C)
-		if (C.owner_agent)
-			to_chat(src, "<span class='warning'>This character belongs to a server agent.</span>")
-			return
-		agent_characters -= M
-		C.cancel_queue("cancelled: player took back control")
-		to_chat(src, "<span class='notice'>You have taken back control of your character.</span>")
-		log_admin("AGENT handover: [key_name(src)] took back control of [M].")
+		to_chat(src, "<span class='warning'>This character is already under server AI control.</span>")
 		return
-	if (alert(src, "Let a server AI agent control [M.real_name]? It can move, talk and act as you until you use this verb again. Your own input still works.", "AI Control", "Hand over", "Cancel") != "Hand over")
+	var/owner = owner_key()
+	var/worker = agent_control.managed_worker(owner)
+	if ((owner in agent_control.player_bindings) && !worker)
+		to_chat(src, SPAN_WARNING("The character's dedicated AI binding is unavailable."))
 		return
-	if (mob != M || agent_characters[M])
+	var/refusal = agent_player_link_refusal(owner, null, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
+		return
+	var/linked_id = agent_player_discord_link(owner)
+	var/driver = worker || "a server AI agent"
+	var/input_serial = agent_input_serial
+	if (alert(src, "Let [driver] control [M.real_name]? Your next gameplay input or Toggle AI Control will take control back.", "AI Control", "Hand over", "Cancel") != "Hand over")
+		return
+	agent_control.reload()
+	if (!agent_control.enabled() || !agent_control.allow_handover || mob != M || M.stat == DEAD || owner_key() != owner || agent_characters[M] || input_serial != agent_input_serial)
+		return
+	if (((owner in agent_control.player_bindings) && !worker) || agent_control.managed_worker(owner) != worker)
+		return
+	refusal = agent_player_link_refusal(owner, linked_id, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
 		return
 	C = new
 	C.body = M
 	C.handover_ckey = ckey
+	C.handover_owner = owner
+	C.handover_discord_link = linked_id
+	C.handover_client = src
+	C.managed_worker = worker
+	if (worker)
+		var/home_confirmed = C.refresh_managed_home()
+		agent_control.reload()
+		if (!home_confirmed || world.time >= C.managed_home_until || agent_control.managed_worker(owner) != worker || !agent_control.allow_handover || !agent_managed_body_local(M, owner) || agent_character_for(M) || agent_player_link_refusal(owner, linked_id, TRUE))
+			to_chat(src, SPAN_WARNING("Your character's home, custody, or AI binding could not be confirmed."))
+			qdel(C)
+			return
+		C.awaiting_driver = TRUE
+	if (!C.handover_owner_current())
+		qdel(C)
+		return
+	disconnect_protection_owner = null
+	disconnect_protection_link = null
 	agent_characters[M] = C
-	to_chat(src, "<span class='notice'>An AI agent may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
+	addtimer(CALLBACK(C, TYPE_PROC_REF(/datum/agent_character, watch_handover)), 5 SECONDS)
+	to_chat(src, "<span class='notice'>[driver] may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
 	log_admin("AGENT handover: [key_name(src)] handed [M] ([agent_ref(M)]) to server agents.")
 	message_admins("[key_name_admin(src)] handed their character to server AI agents.")
 
 /// Gives or removes the AI control toggle verb for client C depending on server settings.
 /datum/agent_control/proc/update_handover_verbs(client/C)
-	if (allow_handover && agents.len)
+	var/datum/agent_character/current = agent_character_for(C.mob)
+	if ((allow_handover && agents.len) || (current?.handover_ckey && current.handover_ckey == C.ckey))
 		C.verbs |= /client/proc/toggle_agent_control
+		C.verbs |= /client/proc/assign_agent_sea_crossing
 	else
 		C.verbs -= /client/proc/toggle_agent_control
+		C.verbs -= /client/proc/assign_agent_sea_crossing
+	if (disconnect_controller() || C.disconnect_protection_owner)
+		C.verbs |= /client/proc/toggle_disconnect_protection
+	else
+		C.verbs -= /client/proc/toggle_disconnect_protection
 
 /// Startup hook that loads the agent settings and adds the spawn AI character verb to the admin fun verbs.
 /hook/startup/proc/agent_control_startup()
@@ -1413,7 +1701,7 @@
 	return TRUE
 
 // ---------------------------------------------------------------------------
-// Admin verb: spawn a character for an AI agent (such as Ada) to play. The
+// Admin verb: spawn a synthetic character for a server agent to play. The
 // character is spawned exactly as the agent's own character_spawn would, then
 // waits until an autopilot started with --watch for that agent picks it up.
 
@@ -1421,22 +1709,22 @@
 /client/proc/spawn_ai_character()
 	set category = "Fun"
 	set name = "Spawn AI Character"
-	set desc = "Spawn a character for a server AI agent, such as Ada, to play."
+	set desc = "Spawn a synthetic character for a server AI agent to play."
 	if (!check_rights(R_FUN))
 		return
 	agent_control.reload()
 	var/list/choices = list()
 	for (var/agent_name in agent_control.agents)
 		var/datum/agent_identity/A = agent_control.agents[agent_name]
-		if (A.has_scope("characters"))
+		if (A.has_scope("characters") && !agent_control.autospawns[agent_name])
 			choices += agent_name
 	if (!choices.len)
-		to_chat(src, SPAN_WARNING("No agent in config/agent-control.txt has the characters scope."))
+		to_chat(src, SPAN_WARNING("No configured agent can spawn a synthetic character. Managed agents need ordinary player setup."))
 		return
 	var/agent_name = choices.len == 1 ? choices[1] : input(src, "Which agent plays the character?", "AI character") as null|anything in choices
 	if (!agent_name)
 		return
-	var/name = input(src, "Character name", "AI character", "Ada") as null|text
+	var/name = input(src, "Character name", "AI character", "Scout") as null|text
 	if (isnull(name))
 		return
 	var/goal = input(src, "What should the character try to do?", "AI character", "Survive, explore, gather food and be friendly to other players.") as null|text

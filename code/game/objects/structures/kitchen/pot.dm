@@ -74,6 +74,8 @@
 /// Empties the pot's liquid and resets its state.
 /obj/structure/pot/proc/discard_pot_liquid()
 	state = STATE_EMPTY
+	if (name == "pot of stew")
+		name = initial(name)
 	food_toxin_origin = null
 	reagents.clear_reagents()
 	salt_water = FALSE

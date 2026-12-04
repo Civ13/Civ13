@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from tools.transfer_storage.region import RegionStore, TransferError, OUT, IN
-from tools.transfer_storage.train import validate
+from tools.transfer_storage.train import BASE_STATE, BED_STATE, structure_state, validate
 
 
 def manifest(identity='alpha-train1'):
@@ -46,6 +46,21 @@ def install_fixture_lease(store):
 
 
 class TrainTests(unittest.TestCase):
+    def test_berth_transfer_accepts_legacy_state_and_validates_optional_placer(self):
+        bed = '/obj/structure/bed'
+        state = dict.fromkeys(BASE_STATE | BED_STATE, 0)
+        state.update(dict.fromkeys(('name', 'desc', 'color', 'icon_state', 'base_icon',
+                                   'padding_material', 'persistence_bed_owner_ckey'), None))
+        state['material'] = 'wood'
+        structure_state(bed, state)
+        state['persistence_bed_placed_by'] = '@2alice'
+        structure_state(bed, state)
+        with self.assertRaisesRegex(ValueError, 'structure state fields'):
+            structure_state('/obj/structure/bed/chair/comfy/blue', state)
+        state['persistence_bed_placed_by'] = '../../alice'
+        with self.assertRaisesRegex(ValueError, 'bed placer'):
+            structure_state(bed, state)
+
     def test_rider_and_solo_party_use_the_full_slot_owner_key(self):
         from tools.transfer_storage.train_lease import lease_binding, lease_request
         account = "abcdefghijklmnopqrstuvwxyz123456"

@@ -493,7 +493,7 @@
 		if (!do_after(H, yard_time(src, stage["part"] == "fitting" ? SLIPWAY_FIT_TIME : SLIPWAY_FLOOR_TIME), target || src) || QDELETED(src) || QDELETED(S) || draught_code != code || S.loc != H)
 			break
 		var/before = pieces_done
-		var/took = pay(S)
+		var/took = pay(S, H)
 		if (!took)
 			break
 		if (pieces_done == before)

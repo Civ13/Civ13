@@ -134,21 +134,60 @@
 
 // ---------------------------------------------------------------- leaving
 
+// One managed actor at the ordinary helm for this particular edge crossing.
+// The grant is volatile and expires with the same controller at the source.
+/datum/managed_sea_passage
+	var/datum/agent_character/controller
+	var/obj/structure/hull_tiller/helm
+	var/destination
+	var/generation
+	var/datum/travel_hold/hold
+
+/datum/managed_sea_passage/proc/current()
+	var/mob/living/human/H = controller?.body
+	if (QDELETED(helm) || controller?.managed_sea != src || helm.managed_passage != src || controller.queue_generation != generation || agent_character_for(H) != controller)
+		return FALSE
+	if (!hold?.active() || H?.travel_hold != hold || world.time >= controller.managed_home_until)
+		return FALSE
+	var/owner = agent_control.managed_session_owner(controller.session_agent)
+	if (!owner || owner != controller.session_owner || !agent_managed_body_local(H, owner, FALSE, null, hold))
+		return FALSE
+	if (shard_group.peers[destination]?["state"] != "UP" || !helm.managed_helm_present(H, TRUE))
+		return FALSE
+	var/list/edge = helm.body()?.sea_edge_link()
+	return edge?[1] == destination
+
+/datum/managed_sea_passage/proc/escrow_current()
+	agent_control.reload()
+	return current()
+
+/obj/structure/hull_tiller/proc/managed_helm_present(mob/living/human/H, crossing_held = FALSE)
+	var/datum/craft_body/built/B = body()
+	if (!istype(H) || H.client || H.key || H.inducedSSD || H.z != z || !H.Adjacent(src) || !B?.contains(get_turf(H)) || craft.helm_access(H) != CRAFT_HELM_FREE)
+		return FALSE
+	if (!crossing_held)
+		return !H.incapacitated()
+	// current() has already matched the ship's own hold. The normal check
+	// treats the hold itself as incapacitation, even for an awake sailor.
+	return H.stat == CONSCIOUS && !H.paralysis && !H.stunned && !H.weakened && !H.sleeping && !H.resting && !(H.status_flags & FAKEDEATH) && !H.restrained() && !H.buckled
+
 // Why she cannot sail over this edge now, or null.
 /// Returns why H cannot sail over the edge of the chart along route, or null.
-/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)
+/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)
 	if (!islist(route))
 		return "Nothing lies beyond this edge of the chart."
 	if (voyage)
 		return "She is on a voyage. Her crew sail on with it."
 	if (route[1] == shard_group.region)
-		return sea_edge_seaworthy_refusal()
+		return sea_edge_seaworthy_refusal(agent_order, managed_helm)
 	var/reason = crossing_refusal(H, route[1])
 	if (reason)
 		return reason
 	if (!shard_group.peers[route[1]])
 		return "[sea_edge_place(route[1])] is not open to ships yet."
-	reason = sea_edge_seaworthy_refusal()
+	if (managed_helm && shard_group.peers[route[1]]["state"] != "UP")
+		return "[sea_edge_place(route[1])] must be awake before setting out."
+	reason = sea_edge_seaworthy_refusal(agent_order, managed_helm)
 	if (reason)
 		return reason
 	var/load = sea_crossing_load(src)
@@ -159,11 +198,11 @@
 // Open water is no place for a raft: a mast or a running engine, and a sailor
 // aboard and awake (one is enough). Why she cannot put out into it, or null.
 /// Returns why the ship is not fit to sail the open sea, or null when she is.
-/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()
+/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)
 	craft.fit_drives()
 	if (craft.max_speed() < VESSEL_SPEED_SLOW)
 		return "She cannot sail the open sea without a way to sail: rig a mast or fit a running engine."
-	if (!length(voyage_crew()))
+	if (!managed_helm && !length(voyage_crew()) && !(agent_order?.helm == src && agent_order.can_sail_unattended()))
 		return "Somebody must be aboard and awake to sail her."
 	return null
 
@@ -184,21 +223,49 @@
 	craft.crew_message(SPAN_NOTICE("The [craft.name] sails on round the world, and the [route[2]] of the [sea_edge_place(route[1])] opens ahead."))
 	return null
 
-/// Continues the ship past the edge of the chart for H when allowed.
-/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)
+/// Continues the ship past the edge of the chart for H. Returns a refusal or null.
+/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null
-	var/reason = sea_edge_refusal(H, route)
+	var/datum/agent_character/controller = agent_handover_in_progress(H)
+	var/managed = !!controller?.session_agent
+	if (managed && (agent_order || !controller.handover_current(controller.queue_generation) || !managed_helm_present(H) || managed_passage))
+		to_chat(H, SPAN_WARNING("The managed character cannot take this helm for the crossing."))
+		return "The managed character cannot take this helm for the crossing."
+	var/reason = sea_edge_refusal(H, route, agent_order, managed)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
-		return
+		return reason
 	// Choosing "Sail over the horizon" at the helm already gives the order.
 	var/wraps = route[1] == shard_group.region
+	var/datum/sleep_sailing/order = craft.sleep_sailing
+	if (order?.passage)
+		var/why = order.passage_refusal(H, route[1])
+		if (why)
+			to_chat(H, SPAN_WARNING(why))
+			return why
+	else
+		order = null
 	to_chat(H, SPAN_NOTICE("Sailing toward [sea_edge_place(route[1])]."))
 	log_game("Sea edge: [key_name(H)] sails the [craft.name] on to [route[1]] ([route[2]], [round(route[3], 0.01)]).")
-	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]))
+	var/datum/managed_sea_passage/passage
+	if (managed && !wraps)
+		passage = new
+		passage.controller = controller
+		passage.helm = src
+		passage.generation = controller.queue_generation
+		passage.destination = route[1]
+		managed_passage = passage
+		controller.managed_sea = passage
+	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]), order, agent_order)
+	if (passage)
+		if (managed_passage == passage)
+			managed_passage = null
+		if (controller.managed_sea == passage)
+			controller.managed_sea = null
 	if (result)
 		to_chat(H, SPAN_WARNING(result))
+	return result
 
 // ---------------------------------------------------------------- arriving
 

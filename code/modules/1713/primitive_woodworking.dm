@@ -19,7 +19,7 @@
 
 /obj/item/stack/material/crude_plank
 	name = "crude plank"
-	desc = "An uneven split plank. Flatten it into a proper plank with sharpened flint or another sharp edge."
+	desc = "An uneven split plank. Use sharpened flint or another sharp tool with a non-wooden edge on it to make a finished plank."
 	icon_state = "sheet-wood"
 	default_type = "crude_plank"
 	value = 0
@@ -70,7 +70,7 @@
 
 /obj/item/weapon/material/wooden_wedge
 	name = "splitting wedge"
-	desc = "A whittled wooden wedge. Hold it in your other hand while using a wooden hammer on logs to split planks."
+	desc = "Hold this splitting wedge in your other hand and use a wooden hammer on logs. Flatten the crude planks you split before using them as finished planks."
 	icon = 'icons/obj/splitting_wedge.dmi'
 	icon_state = "splitting_wedge"
 	item_state = "splitting_wedge"

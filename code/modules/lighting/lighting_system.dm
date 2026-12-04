@@ -161,9 +161,10 @@ var/created_lighting_corners_and_overlays = FALSE
 		return TRUE
 	P.lighting_revision++
 	. = P.apply_daylight(time_of_day, P.lighting_revision)
-	// Restored rounds skip apply_time_of_day_effects: put the sun back (sun_shadows.dm).
+	// Restore the daylight visuals skipped with apply_time_of_day_effects.
 	if (.)
 		sun_shadows_phase(time_of_day)
+		stained_glass_daylight_step()
 
 /// Changes the world's time of day to _time_of_day and updates the lighting, optionally announcing it.
 /proc/update_lighting(_time_of_day, var/client/admincaller = null, var/announce = TRUE)

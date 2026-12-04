@@ -39,7 +39,7 @@
 /obj/item/weapon/material/part/shovel
 	name = "crude shovel head"
 	icon_state = "crude_shovel"
-	desc = "A metallic shovel head. Needs a handle to be useful."
+	desc = "A metal shovel head. Use a held wood handle on it to assemble a shovel."
 	result = /obj/item/weapon/material/shovel
 	result_name = "shovel"
 	material = null

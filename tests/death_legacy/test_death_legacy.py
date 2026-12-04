@@ -21,7 +21,7 @@ class DeathLegacyTests(unittest.TestCase):
 
     def test_a_new_character_is_offered_the_record_at_its_start(self):
         spawn = read('code/game/mob/new_player/new_player.dm')
-        self.assertLess(spawn.index('region_home_bed_spawn(character)'), spawn.index('death_legacy_return(character)'))
+        self.assertLess(spawn.index('region_home_bed_spawn(character, owner)'), spawn.index('death_legacy_apply(character, owner)'))
         self.assertIn('H.started_with_faction = TRUE', read('code/game/jobs/job_controller.dm'))
         self.assertIn('death_legacy_preview(choices, FACTION_START_WILDS)', read('code/game/mob/groups/faction_start.dm'))
 

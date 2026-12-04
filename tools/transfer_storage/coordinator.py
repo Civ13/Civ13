@@ -47,7 +47,10 @@ def call(url, token, path, body=None, timeout=5):
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from tools.transfer_storage.lobby import OWNER_KEY, PARKED_HOME
+from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
+from tools.transfer_storage.inactive_dispatch import JOBS, ORDER_COMMANDS, ROUTE_RESULTS, account_for, command_result, valid_command, valid_id
+from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
+from tools.transfer_storage.managed_returns import ManagedReturns
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
@@ -159,7 +162,7 @@ def read_lands(path, mainland, now=None):
 
 
 class CoordinatorQueries:
-    """Read authority and forward best-effort messages without writing the ledger."""
+    """Read and forward authority. The custody worker may also write job grants."""
 
     def close(self):
         self.db.close()
@@ -193,15 +196,8 @@ class CoordinatorQueries:
         finally:
             self.db.execute('ROLLBACK')  # read-only, including early returns
 
-    def lobby_home(self, ckey, include_snapshot=False):
-        """Resolve an account's route without claiming custody or starting a world.
-
-        Only the reconciled coordinator is authoritative. Its cached travel
-        rows do not rule out a new, uncollected request in a region, so every
-        enrolled agent must give a fresh, consistent answer before we route.
-        The gateway mailbox may request the verified epoch and revision.
-        The destination still checks admission after handoff.
-        """
+    def _verified_owner_home(self, ckey):
+        """Read the explicit home after every enrolled agent has checked escrow."""
         unavailable = {'state': 'UNAVAILABLE'}
         if not account_key_valid(ckey):
             return unavailable
@@ -245,21 +241,162 @@ class CoordinatorQueries:
             return {'state': 'PENDING'}
         if 'TRAVELLING' in barriers:
             return {'state': 'TRAVELLING'}
+        return {'state': 'CLEAR', 'home': home, 'members': frozenset(regions), 'epoch': epoch, 'rev': rev}
+
+    def lobby_home(self, ckey, include_snapshot=False):
+        """Resolve a gateway route without claiming custody or starting a world."""
+        verified = self._verified_owner_home(ckey)
+        if verified['state'] != 'CLEAR':
+            return verified
+        home = verified['home']
         region = home if home is not None else self.start_region
-        if region in regions:
+        if region in verified['members']:
             answer = {'state': 'HOME' if home is not None else 'NO_HOME', 'region': region}
         else:
             parked = PARKED_HOME.fullmatch(home) if isinstance(home, str) else None
             if not parked:
-                return unavailable
+                return {'state': 'UNAVAILABLE'}
             x, y = map(int, parked.groups())
             tile = chart_template(self.db, x, y) if tile_valid(x, y) else None
             if not tile or not tile.get('parked') or tile.get('state') not in ('LANDED', 'SETTLED', 'CLAIMED'):
-                return unavailable
+                return {'state': 'UNAVAILABLE'}
             answer = {'state': 'PARKED', 'home': home}
         if include_snapshot:
-            answer.update(epoch=epoch, rev=rev)
+            answer.update(epoch=verified['epoch'], rev=verified['rev'])
         return answer
+
+    def inactive_custody(self, origin, owner):
+        """Prove local custody of an existing slot. A start region gives no authority."""
+        if not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner):
+            return {'state': 'UNAVAILABLE'}
+        verified = self._verified_owner_home(owner)
+        if verified['state'] != 'CLEAR':
+            return verified
+        if origin not in verified['members']:
+            return {'state': 'UNAVAILABLE'}
+        if verified['home'] is None:
+            return {'state': 'NO_HOME'}
+        if verified['home'] != origin:
+            return {'state': 'ELSEWHERE'}
+        return {'state': 'LOCAL', 'region': origin, 'epoch': verified['epoch'], 'rev': verified['rev']}
+
+    def inactive_assignment(self, origin, endpoint, owner, grant, operation):
+        """Serialize one account across shards after proving the candidate's custody."""
+        proof = None if operation == 'release' else self.inactive_custody(origin, owner)
+        if proof is not None and proof['state'] != 'LOCAL':
+            return proof
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            if self.regions().get(origin) != endpoint or (proof is not None and (
+                    self._ledger('recovery') != 'ready' or self._ledger('epoch') != proof['epoch'] or
+                    int(self._ledger('rev')) != proof['rev'] or self.home(owner) != origin or
+                    self.db.execute('SELECT 1 FROM train_account_lock WHERE ckey = ?', (owner,)).fetchone() or
+                    self.db.execute('SELECT 1 FROM travelling WHERE ckey = ?', (owner,)).fetchone())):
+                return {'state': 'UNAVAILABLE'}
+            state = apply_inactive_assignment(self.db, origin, owner, grant, operation)
+            self.db.execute('COMMIT')
+        finally:
+            if self.db.in_transaction:
+                self.db.execute('ROLLBACK')
+        return dict(proof, operation=operation, grant=grant) if state == 'LOCAL' else {'state': state}
+
+    def inactive_custody_once(self, origin, endpoint):
+        """Fulfil one expiring request on an enrolled region's private agent."""
+        url, token = endpoint
+        try:
+            reply = call(url, token, '/inactive-custody/pending', timeout=0.2)
+            result = reply.get('result') if type(reply) is dict and reply.get('ok') is True else None
+            requests = result.get('requests') if type(result) is dict else None
+            if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
+                return False
+            owner, lookup = requests[0].get('owner'), requests[0].get('id')
+            operation, grant = requests[0].get('operation'), requests[0].get('grant')
+            if (not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner) or
+                    not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup) or
+                    not valid_assignment_request(operation, grant)):
+                return False
+            if operation is not None:
+                answer = self.inactive_assignment(origin, endpoint, owner, grant, operation)
+            else:
+                answer = self.inactive_custody(origin, owner) if self.regions().get(origin) == endpoint else {'state': 'UNAVAILABLE'}
+            done = call(url, token, '/inactive-custody/result',
+                        {'owner': owner, 'id': lookup, 'operation': operation, 'grant': grant, 'answer': answer}, timeout=0.2)
+            return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
+                    and done['result'].get('accepted') is True)
+        except (OSError, ValueError, TypeError, sqlite3.Error, http.client.HTTPException):
+            return False
+
+    def _inactive_dispatch_route(self, origin, owner, active, action, command_id):
+        if action in JOBS or action in ORDER_COMMANDS:
+            source = self.inactive_custody(origin, active)
+            if source['state'] != 'LOCAL':
+                return {'state': source['state'] if source['state'] in ROUTE_RESULTS else 'UNAVAILABLE'}
+        if action not in JOBS:
+            row = self.db.execute(
+                'SELECT region, grant FROM inactive_assignment '
+                'WHERE account = ? AND owner = ? AND retired = 0 AND expires > ?',
+                (account_for(owner), owner, time.time())).fetchone()
+            return dict(zip(('home', 'grant'), row)) if row else {'state': 'NO_JOB'}
+
+        target = self._verified_owner_home(owner)
+        if target['state'] != 'CLEAR':
+            return target
+        home = target['home']
+        if home is None:
+            return {'state': 'NO_HOME'}
+        if home not in target['members']:
+            return {'state': 'OFFLINE'}
+        if (source['epoch'], source['rev']) != (target['epoch'], target['rev']):
+            return {'state': 'UNAVAILABLE'}
+        return {'home': home, 'grant': command_id}
+
+    def inactive_dispatch_once(self, origin, endpoint):
+        """Relay only typed Characters commands among enrolled agents."""
+        def agent(peer, path, body=None):
+            reply = call(*peer, '/inactive-dispatch/' + path, body, timeout=0.2)
+            return reply.get('result', {}) if reply.get('ok') is True else {}
+
+        try:
+            command = agent(endpoint, 'pending').get('command')
+            if (not isinstance(command, dict) or not valid_command(command)
+                    or self.regions().get(origin) != endpoint or command['expires'] <= time.time()):
+                return False
+            cancel_home, cancel_grant = command.get('cancel_home'), command.get('cancel_grant')
+            cancel_start = (command['action'] == 'reclaim' and isinstance(cancel_home, str)
+                            and valid_id(cancel_grant) and self.regions().get(cancel_home))
+            if 'home' not in command:
+                route = self._inactive_dispatch_route(origin, command['owner'], command['active'],
+                                                      command['action'], command['id'])
+                if cancel_start and route.get('state') == 'NO_JOB':
+                    route = {'home': cancel_home, 'grant': cancel_grant}
+                if not agent(endpoint, 'publish', {**command, **route}).get('accepted'):
+                    return False
+                if 'state' in route:
+                    return True
+                command.update(route)
+            home = self.regions().get(command['home'])
+            if cancel_start:
+                self.inactive_assignment(cancel_home, self.regions()[cancel_home], command['owner'], cancel_grant, 'release')
+            workshop_grant = (home and command['action'] == 'reclaim' and self.db.execute(
+                'SELECT 1 FROM inactive_assignment WHERE grant = ? AND owner = ? AND region = ? AND renewable = 1',
+                (command['grant'], command['owner'], command['home'])).fetchone())
+            if workshop_grant:
+                # Stop new awards and renewals even if the target cannot poll.
+                # Do not retire a different grant if this delivery is retried.
+                self.inactive_assignment(command['home'], home, command['owner'], command['grant'], 'release')
+            reply = agent(home, 'offer', command) if home else {'state': 'OFFLINE'}
+            result = command_result(reply, ROUTE_RESULTS)
+            if result is not None:
+                # After a restart the home has no runtime job to cancel. Report the
+                # exact lease retirement even if it happened on an earlier poll.
+                if workshop_grant and result['state'] == 'NO_JOB' and self.db.execute(
+                        'SELECT 1 FROM inactive_assignment WHERE grant = ? AND retired = 1',
+                        (command['grant'],)).fetchone():
+                    result = {'state': 'RECLAIMED'}
+                return agent(endpoint, 'publish', {**command, **result}).get('accepted') is True
+        except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, http.client.HTTPException):
+            pass
+        return False
 
     def lobby_once(self, gateway):
         """Process at most one expiring lookup on the designated gateway agent."""
@@ -349,7 +486,7 @@ class CoordinatorQueries:
         return sum(count for count in run(deliver, regions.items()) if count is not None)
 
 
-class Coordinator(TrainCustody, CoordinatorQueries):
+class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
     def __init__(self, path, group, mainland=None, bootstrap_new_group=False, slots=(), expeditions=None, start_region=None,
                  records_dir=None, activity_db=None):
         self.group = group
@@ -360,11 +497,13 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
+        init_inactive_assignments(self.db)
         self.db.execute('''CREATE TABLE IF NOT EXISTS region(
             region TEXT PRIMARY KEY, url TEXT NOT NULL, token TEXT NOT NULL)''')
         self.db.execute('''CREATE TABLE IF NOT EXISTS home(
             ckey TEXT PRIMARY KEY, region TEXT, rev INTEGER NOT NULL)''')
         self.db.execute('CREATE TABLE IF NOT EXISTS ledger(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        self.init_managed_returns()
         # Land stages (docs/land-stages.md): one row per land an admin has set.
         self.db.execute('''CREATE TABLE IF NOT EXISTS land(
             region TEXT PRIMARY KEY, stage TEXT NOT NULL, paused INTEGER NOT NULL,
@@ -600,7 +739,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
             self._set_home(ckey, self.start_region)
         self.db.execute('DELETE FROM land WHERE region = ?', (region,))
 
-    def decide(self, source, request):
+    def decide(self, source, request, store=None):
         """Apply one account request from region source to the ledger."""
         if self._ledger('recovery') != 'ready':
             return
@@ -619,7 +758,10 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         elif op == 'release' and home == source:
             # A death sends the player back to the start region, not anywhere.
             if home != self.start_region:
+                previous_rev, = self.db.execute('SELECT rev FROM home WHERE ckey=?', (ckey,)).fetchone()
                 self._set_home(ckey, self.start_region)
+                if self.start_region:
+                    self.managed_release(source, store, request, previous_rev)
         elif op == 'claim' and home is None and region == source and self.start_region in (None, source):
             self._set_home(ckey, source)
         elif op == 'colony' and home in (None, source) and region != source and self.colony_start_allowed(
@@ -746,6 +888,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         # for everything else, so an arrival or a living body beats a new start.
         self.db.execute('BEGIN IMMEDIATE')
         try:
+            self.consume_managed_returns(asked)
             lease_decisions = {name: [self.decide_train_lease(name, r) for r in a.get('train_requests', [])]
                                for name, a in asked.items()}
             for name, a in asked.items():
@@ -764,8 +907,15 @@ class Coordinator(TrainCustody, CoordinatorQueries):
                 queue.extend((r.get('op') == 'claim', name, r['id'], store, r)
                              for r in a.get('requests', []) if r['id'] not in old)
             queue.sort(key=lambda t: t[:3])
+            deferred_accounts = {}
             for _, name, request_id, store, request in queue:
-                self.decide(name, request)
+                if request['op'] == 'managed_return':
+                    self.managed_return_intent(name, store, request, asked)
+                elif self.managed_return_locked(request['ckey']):
+                    deferred_accounts.setdefault(name, set()).add(request_id)
+                    continue
+                else:
+                    self.decide(name, request, store)
                 self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, request_id))
             # Admin land stage changes, each region's in its own order. Their
             # ids live in a store of their own so they never meet account ids.
@@ -839,6 +989,7 @@ class Coordinator(TrainCustody, CoordinatorQueries):
         except Exception:
             self.db.execute('ROLLBACK')
             raise
+        self.reserve_managed_returns(regions, asked, call)
         rev = int(self._ledger('rev'))
         lands = self.lands()
         # Courses whose land the host has opened (or could not) since the last pass,
@@ -869,7 +1020,9 @@ class Coordinator(TrainCustody, CoordinatorQueries):
                         'SELECT ckey, faction FROM colony_grant WHERE region = ? ORDER BY ckey', (name,))],
                     'travelling': dict(self.db.execute(
                         'SELECT ckey, source FROM travelling WHERE region = ? ORDER BY source', (name,))),
-                    'done': [r['id'] for r in answer.get('requests', [])]}
+                    'done': [r['id'] for r in answer.get('requests', [])
+                             if r['id'] not in deferred_accounts.get(name, ())],
+                    'managed_returns': self.managed_return_offers(name, answer.get('store'), asked)}
             # The chart only goes to an agent whose copy is older.
             if answer.get('chart_rev') != chart_rev:
                 chart = chart or self.chart.snapshot()
@@ -1015,9 +1168,18 @@ class CoordinatorReadView(CoordinatorQueries):
                                   uri=True, isolation_level=None, timeout=0.2)
 
 
-def start_read_lane(path, coordinator, stop, interval, gateway):
+class CoordinatorCustodyView(CoordinatorQueries):
+    """The inactive-job worker opens the existing database and changes only grants."""
+
+    def __init__(self, path, group, start_region):
+        self.group, self.start_region = group, start_region
+        self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=rw',
+                                  uri=True, isolation_level=None, timeout=0.2)
+
+
+def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, dispatch=False):
     group, start_region = coordinator.group, coordinator.start_region
-    name = 'gateway' if gateway else 'radio'
+    name = 'inactive-dispatch' if dispatch else ('inactive-custody' if custody else ('gateway' if gateway else 'radio'))
 
     def loop(poll):
         while not stop.is_set():
@@ -1040,7 +1202,19 @@ def start_read_lane(path, coordinator, stop, interval, gateway):
         else:
             return
         try:
-            if gateway:
+            if custody or dispatch:
+                def check_peer(peer):
+                    origin, endpoint = peer
+                    reader = CoordinatorCustodyView(path, group, start_region)
+                    try:
+                        poll = reader.inactive_dispatch_once if dispatch else reader.inactive_custody_once
+                        return poll(origin, endpoint)
+                    finally:
+                        reader.close()
+
+                with ThreadPoolExecutor(max_workers=12, thread_name_prefix=name) as peers:
+                    loop(lambda: list(peers.map(check_peer, view.regions().items())))
+            elif gateway:
                 loop(lambda: view.lobby_once(gateway))
             else:
                 # One bounded pool, not a new set of threads each tick. Never
@@ -1151,6 +1325,9 @@ def main(argv=None):
             coordinator.relay_radio_once()
             if args.lobby_gateway:
                 coordinator.lobby_once(args.lobby_gateway)
+            for region, endpoint in coordinator.regions().items():
+                coordinator.inactive_custody_once(region, endpoint)
+                coordinator.inactive_dispatch_once(region, endpoint)
             return
 
         radio_interval = max(0.1, min(args.radio_interval, args.interval))
@@ -1158,6 +1335,8 @@ def main(argv=None):
         lanes = []
         try:
             lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, None))
+            lanes.append(start_read_lane(args.db, coordinator, stop, max(0.5, radio_interval), None, custody=True))
+            lanes.append(start_read_lane(args.db, coordinator, stop, max(0.5, radio_interval), None, dispatch=True))
             if args.lobby_gateway:
                 lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, args.lobby_gateway))
             while not stop.is_set():

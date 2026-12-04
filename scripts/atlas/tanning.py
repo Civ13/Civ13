@@ -47,21 +47,25 @@ def add_tanning(files, add, records, variants):
             raise ValueError('Tanning source changed: review atlas routes and tanning-contracts.json: ' + path)
     routes = []
 
-    def route(name, inputs, outputs, path, marker, steps, tools=(), processor=False):
+    def route(name, inputs, outputs, path, marker, steps, tools=(), processor=False, step_reference=None):
         line = files[path][:files[path].index(marker)].count('\n') + 1
         conditions = ' '.join(steps)
         add(name, 'Leather tanning', inputs, outputs, path, line, conditions)
         record = records[-1]
         if processor:
             record.update(processor='tanning_rack', processor_name='Tanning racks', station=STATION)
-        routes.append(dict(name=name, file=path, line=line,
-                           audit_commit=audit['reviewed_commit'],
-                           inputs=[x['id'] for x in record['inputs']],
-                           outputs=[x['id'] for x in record['outputs']],
-                           steps=list(steps), tools=list(tools), conditions=conditions,
-                           era='Processing adds no era gate; rack construction retains Basic Toolmaking research and map/faction gates.',
-                           map_notes='Animals, logs, water, vessels and construction depend on the selected map.',
-                           status='source-reviewed route; native gameplay and graphical acceptance pending'))
+        entry = dict(name=name, file=path, line=line,
+                     audit_commit=audit['reviewed_commit'],
+                     inputs=[x['id'] for x in record['inputs']],
+                     outputs=[x['id'] for x in record['outputs']],
+                     steps=list(steps), tools=list(tools), conditions=conditions,
+                     era='Processing adds no era gate; rack construction retains Basic Toolmaking research and map/faction gates.',
+                     map_notes='Animals, logs, water, vessels and construction depend on the selected map.',
+                     status='source-reviewed route; native gameplay and graphical acceptance pending')
+        if step_reference:
+            label, resource_id = step_reference
+            entry['step_reference'] = dict(label=label, id=resource_id)
+        routes.append(entry)
 
     route('Butcher mammals for raw hides', [('/mob/living/simple_animal', 'eligible corpse; consumed')],
           [(STACK+'rawhide', 'half the hide, species dependent')], HARVEST, '/mob/living/simple_animal/proc/harvest_skin_yield()',
@@ -105,14 +109,16 @@ def add_tanning(files, add, records, variants):
            'Washed hides gather in your free hand or drop at your feet.'), ['Well with a windlass or pump'])
     route('Rack-dry washed hides', [(STACK+'wethide', 'n pieces'), (STATION, 'station; not consumed')],
           [(STACK+'dryhide', 'n pieces')], RACK, '/obj/structure/converter/tanning\n',
-          ('Put a held wet-hide stack on an empty nearby tanning rack; drying takes 300 ticks, normally 30 seconds.',
+          ('Learn Basic Toolmaking, then put a held wet-hide stack on an empty nearby tanning rack. Drying takes 300 ticks, normally 30 seconds.',
            'Retrieve the contents with an empty hand; early removal cancels the batch without consuming hides.',
            'Retrieve dry hides before loading another stack. Prepared hides and lead are not valid inputs.',
-           'A restored wet batch restarts its full delay. One input piece remains one output piece.'), processor=True)
+           'A restored wet batch restarts its full delay. One input piece remains one output piece.'), processor=True,
+          step_reference=('tanning rack', STATION))
     route('Tan a dry hide into leather', [(STACK+'dryhide', 1), ('tannin', 5)], [(STACK+'leather', 1)],
           LEATHER, '/obj/item/stack/material/dryhide/attackby(',
-          ('Apply a held open liquid container containing at least 5 units of tannin to a nearby dry hide.',
-           'Or hold the hide and click a nearby open container or unlocked barrel. Each use consumes one dry hide and 5 tannin, producing one ordinary leather sheet for existing recipes.'), ['Accessible liquid container'])
+          ('Learn Basic Toolmaking, then apply a held open liquid container containing at least 5 units of tannin to a nearby dry hide.',
+           'Or hold the hide and click a nearby open container or unlocked barrel. Each use consumes one dry hide and 5 units of solution, producing one ordinary leather sheet for existing recipes.'),
+          ['Accessible liquid container'], step_reference=('tannin', 'tannin'))
     route('Cut a dry hide into parchment', [(STACK+'dryhide', 1)], [(PARCHMENT, 4)],
           PAGES, '/obj/item/stack/material/dryhide/proc/cut_parchment(',
           ('Use a held sharp tool that holds no liquid on a nearby dry hide; cutting takes 50 ticks, normally 5 seconds.',
@@ -120,9 +126,10 @@ def add_tanning(files, add, records, variants):
            'Parchment is blank writing material: it works like paper for notes, books and research.'), ['Held sharp tool'])
     route('Extract bark tannin', [(BARK, 1), ('water', 10)], [('tannin', 10)],
           LEATHER, '/obj/item/stack/bark/attackby(',
-          ('Apply a held open liquid container with at least 10 water to a nearby piece of tree bark.',
+          ('Learn Basic Toolmaking, then apply a held open liquid container with at least 10 water to a nearby piece of tree bark.',
            'One bark and 10 water become 10 tannin in that vessel; a full vessel works because liquid volume is unchanged.',
-           'Or hold the bark and click a nearby open container or unlocked barrel. Wood mugs and other open liquid containers work; sealed or inaccessible holders do not. This is an explicit paid interaction, not a splash.'), ['Accessible liquid container'])
+           'Or hold the bark and click a nearby open container or unlocked barrel. Wood mugs and other open liquid containers work; sealed or inaccessible holders do not. This is an explicit paid interaction, not a splash.'),
+          ['Accessible liquid container'], step_reference=('tree bark', BARK))
     for tool, cost, planks in [('hatchet', 2, 1), ('saw', 1, 4)]:
         route('Cut logs with a '+tool+' for bark', [(STACK+'wood', cost)],
               [(STACK+'woodplank', planks), (BARK, cost)], LOGS, '/obj/item/stack/material/wood/proc/cut_logs(',

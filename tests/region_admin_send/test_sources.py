@@ -52,13 +52,14 @@ class RegionAdminSendSeams(unittest.TestCase):
         self.assertLess(arrive.index('sea_crossing_arrival_turf(P, incoming)'), arrive.index('region_admin_send_arrival_turf(P, incoming)'))
         self.assertLess(arrive.index('region_admin_send_arrival_turf(P, incoming)'), arrive.index('region_travel_return_trail_turf(P)'))
         self.assertIn('region_admin_send_arrived(H, P, incoming,', arrive)
-        self.assertIn('region_admin_send_claimed(H)', body(TRAVEL, '/proc/region_travel_claim(mob/new_player/lobby, wait = TRUE)'))
+        self.assertIn('region_travel_finish_claim(H)', body(TRAVEL, '/proc/region_travel_claim(mob/new_player/lobby, wait = TRUE)'))
+        self.assertIn('region_admin_send_claimed(H)', body(TRAVEL, '/proc/region_travel_finish_claim(mob/living/human/H)'))
 
     def test_nothing_leaves_for_a_land_whose_agent_is_on_hold(self):
         bridge = read('code/modules/persistence/transfer_bridge.dm')
         group = read('code/modules/persistence/shard_group.dm')
         # Every departure records its escrow here, so one check covers them all.
-        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)')
+        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(')
         self.assertLess(escrow.index('if(shard_group.peer_transfers_held(peer)) return null'), escrow.index('begin_effect('))
         # A held land says so, and its peers remember it.
         self.assertIn('.["transfers_held"] = 1', body(group, '/datum/shard_group/proc/describe()'))
@@ -189,18 +190,20 @@ class RegionAdminSendSeams(unittest.TestCase):
 
     def test_every_way_of_acting_checks_the_hold(self):
         hooks = {
-            'code/modules/persistence/restart_transaction.dm': '/client/Click(atom/object, location, control, params)',
-            'code/game/mob/mob_movement.dm': '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)',
+            'code/modules/persistence/restart_transaction.dm': '/client/Click(atom/object, location, control, params, human_input = TRUE)',
+            'code/game/mob/mob_movement.dm': '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)',
             'code/_onclick/click.dm': '/mob/proc/ClickOn(var/atom/A, var/params)',
             'code/_onclick/hud/hud_layout.dm': '/client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)',
-            'code/game/mob/living/carbon/human/inventory.dm': '/mob/living/human/verb/quick_equip()',
+            'code/game/mob/living/carbon/human/inventory.dm': '/mob/living/human/proc/equip_active_item()',
         }
         for path, header in hooks.items():
             self.assertIn('travel_hold_input(', body(read(path), header), path)
+        inventory = read('code/game/mob/living/carbon/human/inventory.dm')
+        self.assertIn('return equip_active_item()', body(inventory, '/mob/living/human/verb/quick_equip()'))
         movement = read('code/game/mob/mob_movement.dm')
         for header in ('/client/verb/attack_self()', '/client/verb/toggle_throw_mode()', '/client/verb/drop_item()'):
             self.assertIn('travel_hold_input(mob)', body(movement, header), header)
-        self.assertIn('travel_hold_bars_step(mob, get_step(mob, direct))', body(movement, '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)'))
+        self.assertIn('travel_hold_bars_step(mob, get_step(mob, direct))', body(movement, '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)'))
         click = body(read('code/_onclick/click.dm'), '/mob/proc/ClickOn(var/atom/A, var/params)')
         self.assertIn('travel_hold_refuses(src, A)', click)
         drop = body(read('code/_onclick/hud/hud_layout.dm'), '/client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)')
@@ -217,10 +220,10 @@ class RegionAdminSendSeams(unittest.TestCase):
         # with everyone going together and their vessel guarded.
         travel = body(TRAVEL, '/obj/structure/region_gate/proc/travel(mob/living/human/H)')
         self.assertLess(travel.index('player_alert('), travel.index('travel_hold_begin(list(H), destination_name(), travel_hold_belongings(H))'))
-        self.assertLess(travel.index('travel_confirmed(H)'), travel.index('travel_hold_end(hold)'))
-        cross = body(SHIP, '/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)')
+        self.assertLess(travel.index('travel_confirmed(H, hold)'), travel.index('travel_hold_end(hold)'))
+        cross = body(SHIP, '/obj/structure/hull_tiller/proc/cross(')
         self.assertLess(cross.index('crossing_travel_hold('), cross.index('cross_on('))
-        self.assertLess(cross.index('cross_on('), cross.index('travel_hold_end(held)'))
+        self.assertLess(cross.index('cross_on('), cross.rindex('travel_hold_end(held)'))
         ship_hold = body(SHIP, '/obj/structure/hull_tiller/proc/crossing_travel_hold(where)')
         self.assertIn('travel_hold_begin(aboard, where, list(src), decks, preserve_pull = TRUE)', ship_hold)
         self.assertIn('main + B.lower_cells(main) + upper + B.top_cells(upper)', ship_hold)

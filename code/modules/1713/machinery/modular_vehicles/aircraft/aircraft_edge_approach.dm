@@ -76,8 +76,8 @@
 	if (tow_in || tow_out)
 		return "cast off the tow line first"
 	var/need = air_crossing_fuel_need(route[4], driver)
-	if (!fuel_holding(need))
-		return "she has too little fuel for the flight: it needs about [need] units"
+	if (!air_crossing_fuel(need))
+		return "she has too little fuel for the flight: it needs about [need] units plus a reserve to fly on after arrival"
 	for (var/mob/living/M in transporting)
 		if (!ishuman(M))
 			return "she cannot fly that far with [M] aboard"

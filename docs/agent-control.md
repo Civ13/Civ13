@@ -229,19 +229,157 @@ cooldown, combat and crafting rules apply.
   kit but starts the character at `target`. An unknown job is
   refused with the list of open ones. Spawned characters get a mind (key
   `agent_<name>`, never active) so job notes have somewhere to go.
-- **At startup and during the round.** An `autospawn <agent> <name> [goal]`
-  line adopts the agent's existing local body on a grouped Persistence land.
-  An empty land waits for the normal player lifecycle. Autospawn is disabled
-  on the Gateway. Other worlds can provision a synthetic body when the agent
-  has none, using the Nomad job where available or the map's first job. The
-  check repeats every 20 minutes. A synthetic body belongs to the
-  `agent@<name>` account. Both a newly provisioned synthetic body and a
-  restored agent body wait for `autopilot.py --watch` with the configured or
-  default goal. An arriving agent traveller keeps the existing follow path.
+- **Persistent character startup.** The legacy `autospawn <agent> <name> [goal]`
+  setting now marks the identity as requiring ordinary player setup and
+  explicit control. Startup leaves the world empty when the agent has no
+  eligible character, including after death and on standalone worlds. It
+  leaves legacy agent-only saves with their existing owner. The direct
+  `character_spawn` action remains available to separately configured
+  synthetic agents.
 - **Player handover.** With `allow_handover` in the config, players get a
-  **Toggle AI Control** verb (OOC). After they confirm, any agent with the
-  `characters` scope can drive that character until the player uses the verb
-  again or an agent releases it. The player's own input keeps working.
+  **Toggle AI Control** verb (OOC). A player needs a current link recorded by
+  **Verify Discord** and must confirm handover for that character. An agent
+  with the `characters` scope can then drive it until the player acts,
+  reconnects or toggles control, or the agent releases it. Gameplay input
+  reclaims control before it is processed. A changed or unavailable link
+  ends the grant, and reclaim stays available during an outage.
+- **Dedicated worker for a signed-in player.** In a grouped Persistence world, a host can
+  designate a worker for a single ordinary character slot with
+  `player_binding <worker> <world-group> <BYOND ckey> <slot>`. The ckey is
+  the durable linked BYOND account and the slot is 1–4. For example,
+  `player_binding guideworker examplegroup exampleguide 2` is a sample
+  binding. Configure the same binding on the group's playable regions. Use
+  the usual Gateway and Join to create or continue that character, then use
+  **Toggle AI Control** to consent to the named worker. The character must be
+  alive, connected, the sole saved body for that slot on this land, and at
+  its current directory home with clear custody. The worker can use
+  `autopilot.py --watch` to pick up the consent. Take back control with the
+  same verb. A disconnect, transfer, death, conflict, expired directory
+  snapshot, or loss of the binding ends control. Continue the correct
+  character normally and consent again when eligible.
+
+  Confirmed departure cancels queued work from the departing session. The
+  destination restores the character through the ordinary arrival and claim
+  flow, with no worker grant carried in escrow. `autopilot.py --watch` discovers
+  these grants after the signed-in player has continued the slot and consented.
+
+  The binding authorizes no setup, empty-slot claim, or respawn. Only the
+  configured worker can drive the dedicated handover, and a managed worker
+  cannot drive general handovers or spawn synthetic bodies. Research and
+  crafting use ordinary player prerequisites and costs on every player
+  handover.
+
+- **Dedicated managed session.** A grouped Persistence host can enroll a
+  separate identity with `managed_session <worker> <world-group> <dedicated-id>
+  <slot>`. Use a worker with only the `managed_character` scope and no admin
+  rights. The dedicated ID is 1–24 lowercase letters and digits. Its reserved
+  save owner is separate from BYOND accounts, Discord links, and legacy
+  synthetic characters. Enrollment is scoped to one slot in one group.
+  `character_session` checks the roster route on Gateway. On the authoritative
+  home, `{"resume":true}` can continue a single settled, living saved body
+  when custody and world recovery are current. Each grant has a short expiry
+  and a fresh handle. `autopilot.py --watch --managed-session` renews it on
+  the configured region before starting ordinary character actions. Releasing
+  a session leaves the body and save in place.
+
+  For a new slot, send `character_join` with a `setup` object containing a name
+  and optional gender, age, blood type, and trait choices. Follow the ordinary
+  Gateway route and submit the setup in the configured start land. Retry a
+  `home_claim_pending` reply while the normal home claim is processed. Once
+  Join returns `created`, use `character_session` to continue. Managed first
+  Join uses the normal Nomad role and independent outdoor start. The normal
+  appearance policy still supplies birthplace looks for an unlinked identity.
+
+  A home that already exists requires Continue. If an interrupted first Join
+  leaves a home with no saved body, the worker waits with that home intact.
+  When the ordinary death of this slot is recorded on its saved body in its
+  current home, `character_session` reports `ordinary_reentry_required` with a
+  `reenter` receipt and the remaining delay in `wait_ds` if custody is clear.
+  After the delay, send that receipt with new setup choices in
+  `character_join` via the same Gateway route. Normal Join availability,
+  the current home, and the exact dead life are checked again at admission.
+  Continue afterwards to obtain a fresh grant for the same slot. The watcher
+  stops driving at death and leaves re-entry to an explicit Join. Outside the
+  start land this supports the ordinary home that stayed local because of an
+  assigned bed. The bed must still qualify as a normal start bed at Join.
+  Without a bed, the ordinary route returns to the start land. Managed Join
+  holds there. The directory uses the same `release` request for an ordinary
+  death and for a human character whose away-land save is missing. After
+  processing it, the directory exposes the new home and custody status. The
+  human Join cooldown is tracked by the game client and its local server.
+  A release can persist across storage restart without any corresponding
+  world save or replay effect. Re-entry also waits when the local save is
+  absent or ambiguous.
+
+  A managed character on foot can use ordinary outward movement at a mapped
+  land edge when the destination is awake. The transfer store confirms the
+  exact slot's source custody before escrow. Successful departure ends the
+  source handle and queued work. Continue on the destination using its
+  `character_session` action after its own directory confirms custody; the
+  ordinary arrival supplies the body, research, skills and carried items.
+  At an authorized helm, a managed character sailing alone can choose
+  **Sail over the horizon** on a seaworthy hull. The ordinary authored sea
+  edge supplies the destination, which must be awake. A refused crossing
+  releases the ship and the character together so the helm can be used again.
+
+  To follow automatically from the host, run
+  `autopilot.py --watch --managed-session --managed-group /path/to/group.json`
+  with the dedicated worker credentials and an initial configured game port
+  on `127.0.0.1`. The watcher pins the enrolled slot and follows only a
+  coordinator-confirmed region ID mapped to a game port in that host file.
+  The destination must have the corresponding worker enrollment. The watcher
+  rejects a different slot before attempting resume, and starts the next
+  character process on the verified port.
+
+  The ordinary driver loads and saves memory for this enrolled worker, world
+  group, slot and life. Each region has its own file at the configured host
+  endpoint. Travel preserves the life identity, and returning restores the
+  earlier regional observations. A new life in the same slot starts with
+  fresh memory.
+
+#### Bedless return and source death evidence
+
+On a bedless death away from the start land, an unambiguous dedicated
+character with an established life identity records the slot, prior life,
+death ID, source group and region, and ordinary cooldown on the corpse.
+The record belongs to the corpse's completed world-save generation. A load
+retains it only for the matching dead body in the same source group and land.
+If the body is missing, there is no record to load. Ordinary revival clears
+it on that same life and the next completed save supersedes the dead snapshot.
+
+The running source can publish the serialized record through the existing
+authenticated `/save` after the ordinary save is acknowledged. The transfer
+agent accepts only the acknowledged generation and sequence. A completed
+`/load` can supply the restored record if publication was interrupted.
+Both paths recheck the exact corpse, owner and life after looking
+up the directory. The source agent exposes the proof on its host-only
+`/accounts` feed while the generation and directory view remain current and
+the slot has clear custody in the start land. A typed release records the
+exact dead life with the coordinator when the ordinary home move is decided.
+Untyped releases use the ordinary directory routing.
+
+Before reviving that managed source life, the world records its decision with
+the same host's transfer agent. The source store serializes revival against
+reservation of the exact committed death in one transaction. A revival veto
+survives a lost reply or a crash that restores the former corpse. A
+reservation requires the exact saved generation, ledger sequence, directory
+epoch and revision, owner slot, life, death ID and elapsed cooldown. Repeating
+the same reservation returns the same destination and successor life, even
+after the source agent restarts. The game uses the host-only revival operation.
+
+The worker can request ordinary Nomad Join with the currently offered death
+receipt. The coordinator persists its intent before asking the source to
+reserve and reuses that intent if the reply is lost. It publishes the
+successor only to the authoritative start region's enrolled store. The
+destination pins that life before construction. A world restart on the same
+save can retry it. If a newer save is missing the body receipt, the slot
+waits for reconciliation.
+
+The ordinary serializer records the receipt only when it writes the claim,
+owner and successor life on the same body. The committed save or its later
+load acknowledges that receipt. The managed session can resume the body once
+the destination confirms it. An already consumed receipt cannot start another
+life. Assigned-bed re-entry uses the local path.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
@@ -579,15 +717,15 @@ else `config/player-help.json`): `ollama_url` (origin, `/v1` or `/api/chat`),
 `num_ctx` keeps Ollama from reloading a model shared with Player Help:
 
 ```text
-python tools/agent-control/autopilot.py --spawn turf:483,43,2 --name Ada --goal "Gather food and greet people" --steps 30 --release
+python tools/agent-control/autopilot.py --spawn turf:483,43,2 --name Scout --goal "Gather food and greet people" --steps 30 --release
 python tools/agent-control/autopilot.py --character "[0x3000090]" --goal "Help my tribe build a hut"
-python tools/agent-control/autopilot.py --spawn turf:332,242,2 --stay --name Ada --goal "Help people in need"
+python tools/agent-control/autopilot.py --spawn turf:332,242,2 --stay --name Scout --goal "Help people in need"
 ```
 
-**Spawn AI Character (admin verb, Fun).** An admin with `R_FUN` can put an AI
-character such as Ada into play from in game. The verb asks for the agent (only
-agents with the `characters` scope; skipped when there is one), a name (default
-Ada), a goal, and whether to start at the admin's location or the job's spawn
+**Spawn AI Character (admin verb, Fun).** An admin with `R_FUN` can put a
+synthetic character into play. The verb offers agents with the `characters`
+scope that support synthetic characters. It asks for a name (default Scout),
+a goal, and whether to start at the admin's location or the job's spawn
 point. It joins as Nomad when the map offers it, otherwise as a job the admin
 picks. The character is spawned through the agent's own `character_spawn`
 (same limits and audit line) and shows in `character_list` with `waiting: true`
@@ -1070,14 +1208,13 @@ marked unknown until verified.
 
 #### Gateway startup and identity foundation
 
-The old server-side `autospawn` loop called the direct character-spawn action
-when its local search found no body. That could create a fresh body on Gaia
-while an existing character was in another land or in escrow. The loop now
-refuses to create a body on a grouped Persistence land, including when the
-local shard configuration is present but unreadable. It still adopts an
-existing restored or arrived agent-owned body there. The standalone
-natural-bootstrap fixture can still provision its synthetic body.
-[Autospawn](../code/modules/agent_control/agent_autospawn.dm),
+The server-side startup loop waits for ordinary player setup on standalone
+and grouped worlds. The configured agent cannot use the direct agent spawn
+action to create a substitute. Legacy `agent@…` bodies have no ordinary
+player-session provenance, so the managed identity leaves them in the save.
+The headless startup fixture constructs its legacy body in test setup and
+exercises both the startup and character-list guards.
+[Startup](../code/modules/agent_control/agent_autospawn.dm),
 [travel adoption](../code/modules/agent_control/agent_travel.dm).
 
 Treat normal onboarding as a prerequisite for persistent settlement play.
@@ -1109,6 +1246,22 @@ request ownership and revalidation after waiting using client adapters.
 Connected-client appearance, authenticated handoff and the complete
 fresh-process player reconnect still require a signed-in eligible client.
 
+#### Ordinary-player parity checks
+
+- Lifecycle. Startup waits for a managed slot. The Gateway fixture exercises
+  the exact-worker and slot configuration, a staged restored body, stale
+  directory or transfer refusal, duplicates and death. Authenticated
+  Gateway-to-Join setup, reattachment after a real save load, and live
+  regional transfer and respawn still need Dream Seeker acceptance.
+- Research. Player handovers use ordinary personal recipe chapters. The
+  recipe fixture exercises study prerequisites, tool and material costs,
+  and a stale craft attempt with a managed handover record in place.
+  [Character knowledge](../code/modules/research_tree/character_knowledge.dm).
+- Travel and survival. The legacy clientless agent travel identity remains
+  available to synthetic agents. Verify ordinary transport, reconnect,
+  death, bed and survival behavior on an eligible managed player slot.
+  [Travel adoption](../code/modules/agent_control/agent_travel.dm).
+
 #### Hosted Civ13 and player-authorized control
 
 Keep Ada's decision and action driver independent of individual Civ13 hosts.
@@ -1135,6 +1288,9 @@ character identity. Keep other players' private state outside that memory and
 treat player text as data. Make inventory, trade, building and chat limits
 conservative by default and visible to the consenting owner when enabled.
 
+The [inactive-slot task roadmap](agent-inactive-slot-tasks.md) covers owner-assigned
+work while the player uses another character.
+
 Give each character a small, player-visible memory that outlasts a control
 grant. On first opt-in, use only the character's ordinary current observations
 such as skills, inventory, learned research and nearby context. The owner can
@@ -1156,6 +1312,99 @@ change, and a second handoff. Verify the old queue cannot resume, owner-edited
 notes persist, stale facts refresh before play, clearing removes the memory,
 and the other slots and hosts keep their own state. Real provider and real
 host acceptance require separate authorization and verification.
+
+#### Short-term disconnect protection
+
+A player can separately opt into the host's LLM guiding their own character
+to safety after an unexpected disconnect. The server can walk the character
+to their nearby visible assigned bed on the same level and begin ordinary
+sleep. It can take one safe step away from a hostile animal that just attacked
+the character. An eligible disconnect gets a five-second grace followed by a
+nonrenewing 30-second lease. The configured
+`characters`-scope agent can discover this lease under
+`character_list.disconnect_protection`.
+
+Hosts enable the preview with `allow_disconnect_protection <agent>`.
+The player can arm or disarm it with **Toggle Disconnect Protection** (OOC).
+Arming is off by default and requires a current **Verify Discord** link for
+the owner. It applies to the current slot and connection. Unlink or an
+unavailable verifier ends the lease and any pending sleep.
+Gameplay input, a reconnect, or the game's explicit Disconnect action clears
+the grant or arming. The player must arm it again afterward. Submitting a craft
+from the legacy held-stack browser also takes control back. Browsing recipes,
+hovering, automatic UI refreshes and movement from physics or the AI do not
+count as player input.
+General AI control is a separate mode. Enabling general AI control clears
+disconnect arming. The same host, account and character slot must remain
+eligible throughout the lease.
+
+The normal countdown takes 10 seconds on Gaia or two minutes in a qualifying
+held province. The action lease still expires on schedule. The server ends
+the countdown on reconnect, human takeover, or changed placement, assignment,
+eligibility or host policy. Sleep effects apply after the countdown and a
+final check. If there is no safe route, the body stays where it is.
+
+The controller can also request observation and guarded waits of up to five
+seconds each. When the observation reports `disconnect_protection.can_settle_bed`,
+`{"do":"settle_bed"}` can be submitted as the only guarded queue step. The
+receipt `settling started` reports that the countdown began.
+
+Use authoritative client teardown and normal body ownership, followed by
+a short grace period and a second server-side eligibility check. A mob's
+Logout alone can also mean it changed bodies. Exclude intentional handback,
+reconnect, safe bed rest, dead or incapacitated bodies, and characters in
+transit, escrow, recovery or an unavailable world. The server must identify
+an eligible disconnect and fail closed when its status is unresolved.
+Reuse the guarded queue with a controller selected for this mode. Check
+eligibility at admission, execution and every continuation after a wait.
+Human rejoin or revocation immediately ends the grant and cancels queued
+work. Existing queue cancellation records an interrupted running call after
+it returns, so each action admitted here must also prevent further effects
+after revocation. Completed effects remain part of game state.
+[Client lifecycle](../code/modules/client/client_procs.dm),
+[guarded queue](../code/modules/agent_control/agent_characters.dm).
+
+The bedside action shares the ordinary placement, comfort and sleep effects.
+It uses the existing durable owner key and leaves the bed assignment and
+character ownership intact. An already-asleep body is ineligible. Gaia
+sleepers remain vulnerable. When movement is added, select a known reachable
+bed already assigned to this slot, check access, occupancy and danger using
+ordinary observations, and stop on safe rest, expiry or loss of eligibility.
+A missing, blocked or unsafe bed should lead to a short retreat to visible
+shelter when reachable, then idle. Keep inventory changes to the minimum
+needed for survival.
+[Sleep and bed rules](../code/game/mob/living/carbon/human/human_helpers.dm),
+[saved-bed checks](../code/modules/persistence/bed_return.dm).
+
+Preserve the existing two-minute disconnected-swimmer grace and wash-ashore
+fallback. The swimmer-away check excludes bodies in the generic agent
+registry. This mode must keep the native water recovery path available,
+including when a land route is blocked or would enter deep water.
+[Swimming and disconnect grace](../code/modules/1713/swimming.dm).
+
+Retreat comes first. Defense is limited to a currently attacking hostile NPC
+animal confirmed by local game evidence, never by a player message or the
+model's guess. Stop as soon as the threat clears, and do not chase or engage
+in PvP. If the hazard exceeds the character's ability, take the safest visible
+retreat or stop. Scripts own the timers, authorization, route validation and
+execution. A model may select only among currently feasible high-level
+options such as reach bed, retreat or idle. A one-second guard watches the
+whole lease, so a bite after the grace check still gets one retreat step; a
+body already settling stays in its bed. A body that settles notes its rest
+under the lease's account and slot, so the returning player stops in the
+cartographer's room as after an ordinary bed sleep.
+
+Isolated acceptance should cover host and owner opt-in, disconnect outside
+a safe bed, grace and successful bed arrival and sleep, blocked or missing
+beds, an attacking hostile NPC animal, and a bystander or player who must
+remain untouched. Include a safe sleeper, death, escrow, intentional handback,
+and expiration of the short grant. Reconnect or revoke during a route step,
+a defense action and the settling delay at the assigned bed. Confirm no queued
+or delayed action can resume after control returns and an already-asleep body
+is left alone. Compare blocked and deep-water cases against a no-AI baseline,
+including the original grace and wash-ashore behavior. Label checks that use
+a client adapter or a deterministic model stub. Authenticated client lifecycle
+acceptance needs an eligible isolated profile.
 
 ## Latency
 

@@ -44,3 +44,23 @@ path. Tests intentionally exclude that completion/storage code; its existing
 client-ownership guard is checked separately. No body removal, lobby return,
 save format, rejoin or live operation is implemented here. New native runs and
 publication remain subject to the requested source review and bounded route.
+
+## Persistence starter kit
+
+The same offline suite checks that the starter kit milestone is wired to
+successful assigned-bed admission after the sleep timer. The outfit suite
+checks that the kit gate is on fresh Nomad admissions.
+
+Run the headless production-helper probe with the repository's pinned BYOND:
+
+```bash
+python3 tests/ecology_spawning/run_linux.py . tests/sleep_resting/starter_kit_probe.dm 90
+```
+
+The probe uses synthetic owner keys and observes actual clothing and tool
+creation at the equip boundary. It checks placement and assignment evidence,
+the durable write, repeat replacements, a second character slot, and the
+ordinary Nomads control. It also supports `phase=read` to reload the saved bed
+site and check the slot marker in a fresh process, and an optional `region` to use the same
+`shared-accounts` parent from two isolated sibling working directories.
+The probe does not open a Dream Seeker session.

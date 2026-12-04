@@ -65,7 +65,9 @@ class TravelCarriesLanguages(unittest.TestCase):
 
     def test_notes_are_written_when_the_player_takes_the_body(self):
         claim = proc(TRAVEL, '/proc/region_travel_claim')
-        self.assertLess(claim.index('H.key = C.key'), claim.index('H.region_travel_tongue_notes()'))
+        self.assertLess(claim.index('H.key = C.key'), claim.index('region_travel_finish_claim(H)'))
+        finish = proc(TRAVEL, '/proc/region_travel_finish_claim')
+        self.assertIn('H.region_travel_tongue_notes()', finish)
         notes = proc(TONGUES, '/mob/living/human/proc/region_travel_tongue_notes')
         self.assertIn('if(!mind) return', notes)
         self.assertIn('!(islist(listed) && (held.name in listed))', notes)

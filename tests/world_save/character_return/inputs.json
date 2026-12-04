@@ -26,7 +26,7 @@
   },
   "procedure_sha256": {
     "code/modules/persistence/player_reclaim.dm": {
-      "/map_storage/proc/reclaim_saved_player": "99df7ba423493ca3533e520a7f69c689424f18f84ecfcfbcc99bd7090e3c5c8d",
+      "/map_storage/proc/reclaim_saved_player": "8bd366e5980275c4cdd84ae74d6c67d59d1e210ddbd49f169c18225fb463695d",
       "/map_storage/proc/find_restored_player": "aae3ded618b308c82ad1ab66197a1b00d1bb275dc9ca810595d5c5edddc85106"
     },
     "code/modules/persistence/bed_return.dm": {

@@ -93,15 +93,24 @@
 	return ..()
 
 /obj/structure/rail_works/attack_hand(mob/living/human/H)
-	if (busy || !istype(H) || !Adjacent(H))
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (busy || !use.current())
 		return
-	var/choice = WWinput(H, "It holds [stock_text()]. Use a train sheet on the works to build its train on the track in front of it: the front car is built on the rail tile two tiles out, and the rest of the train behind it along the line. Draw one on a design sheet with \"Draw a train on the sheet\".", name, "Cancel", list("Draw the train on the track", "Unload stock", "Cancel"))
-	if (busy || !Adjacent(H))
+	var/facing = dir
+	var/materials = stock_text()
+	var/obj/structure/trains/head = train_in_front()
+	var/turf/train_tile = get_turf(head)
+	var/list/rows = list(
+		picker_option("Draw the train on the track", head ? "Draw the [head.name] and its train onto blank paper in hand." : "A train on the track and blank paper in hand are needed.", /obj/item/ship_draught, value = "draw"),
+		picker_option("Unload stock", "Set every material down in stacks by the works.", /obj/item/stack/material/steel, value = "unload"))
+	var/classic_message = "It holds [materials]. Use a train sheet on the works to build its train on the track in front of it: the front car is built on the rail tile two tiles out, and the rest of the train behind it along the line. Draw one on a design sheet with \"Draw a train on the sheet\"."
+	var/choice = pick_option(H, "It holds [materials]. Use a train sheet here to build its front car on the rail tile two tiles out.", name, rows, classic_message = classic_message)
+	if (!choice || !use.current() || busy || dir != facing)
 		return
-	if (choice == "Unload stock")
+	if (choice == "unload" && stock_text() == materials)
 		unload()
-	else if (choice == "Draw the train on the track")
-		draw_train(H)
+	else if (choice == "draw" && train_in_front() == head && get_turf(head) == train_tile)
+		draw_train(use, head)
 
 /// Drops all stocked materials as stacks on the turf.
 /obj/structure/rail_works/proc/unload()
@@ -201,23 +210,30 @@
 
 /// Has H choose a heading and build the train described by the sheet S. Returns null when refused.
 /obj/structure/rail_works/proc/build_from_sheet(mob/living/human/H, obj/item/ship_draught/S)
+	var/datum/vehicle_bay_use/use = new(src, H)
+	if (busy || !use.current() || QDELETED(S) || S.loc != H)
+		return null
+	var/facing = dir
+	var/code = S.draught_code
 	var/datum/train_draught/D = S.train_draught()
 	var/refusal = sheet_refusal(H, D)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		qdel(D)
 		return null
-	var/list/ways = list()
+	var/list/rows = list()
 	for (var/heading in headings())
-		ways["Build it heading [dir2text(heading)]"] = heading
-	var/choice = WWinput(H, "Build the [D.name], [D.cars.len] car\s and [D.total_tiles()] tiles long, for [D.costs_text()]? Its front car is built on the rail tile in front of the works and the rest of it behind, along the line, coupled up and with its engines cold and empty.", name, "Cancel", ways + list("Cancel"))
-	if (!(choice in ways) || busy || !Adjacent(H) || S.loc != H)
+		var/problem = track_problem(D, heading)
+		rows += list(picker_option("Build it heading [dir2text(heading)]", problem ? problem : "Track clear. The front car starts ahead of the works. Engines start cold and empty.", S, value = heading))
+	var/cost = "Build the [D.name], [D.cars.len] car\s and [D.total_tiles()] tiles long, for [D.costs_text()]?"
+	var/heading_help = "Its front car is built on the rail tile in front of the works and the rest of it behind, along the line, coupled up and with its engines cold and empty."
+	var/heading = pick_option(H, "Build [D.name], [D.cars.len] car\s and [D.total_tiles()] tiles?\n[D.costs_text()].", name, rows, classic_message = "[cost] [heading_help]")
+	if (!heading || !use.current() || busy || dir != facing || QDELETED(S) || S.loc != H || S.draught_code != code)
 		qdel(D)
 		return null
-	var/heading = ways[choice]
-	var/problem = track_problem(D, heading)
-	if (problem)
-		to_chat(H, SPAN_WARNING(problem))
+	refusal = sheet_refusal(H, D) || track_problem(D, heading)
+	if (refusal)
+		to_chat(H, SPAN_WARNING(refusal))
 		qdel(D)
 		return null
 	busy = TRUE
@@ -229,12 +245,12 @@
 		qdel(D)
 		return null
 	var/obj/structure/trains/head = null
-	if (completed && Adjacent(H))
+	if (completed && use.current() && dir == facing && !QDELETED(S) && S.loc == H && S.draught_code == code)
 		refusal = sheet_refusal(H, D) || track_problem(D, heading)
 		if (refusal)
 			to_chat(H, SPAN_WARNING(refusal))
 		else
-			var/result = build_train(D, heading)
+			var/result = build_train(D, heading, H)
 			if (istext(result))
 				to_chat(H, SPAN_WARNING("The works could not build the [D.name]: [result]."))
 			else
@@ -258,7 +274,7 @@
 // Lays D out on the track and couples it: its front car, or why it could not
 // be done. Spends the stock only on success.
 /// Builds the train of draught D heading in heading from the stock. Returns a problem text when it cannot.
-/obj/structure/rail_works/proc/build_train(datum/train_draught/D, heading)
+/obj/structure/rail_works/proc/build_train(datum/train_draught/D, heading, mob/living/human/builder)
 	var/problem = track_problem(D, heading)
 	if (problem)
 		return problem
@@ -276,7 +292,7 @@
 		if (problem)
 			qdel(K)
 			break
-		var/obj/structure/trains/front = K.assemble(heading)
+		var/obj/structure/trains/front = K.assemble(heading, builder)
 		if (!front)
 			problem = "a car would not go together"
 			break
@@ -322,15 +338,15 @@
 				return TR.train_head()
 	return null
 
-/// Has H draw the train in front of the works on a blank sheet of paper.
-/obj/structure/rail_works/proc/draw_train(mob/living/human/H)
+/// Has the operator draw the selected train on a blank sheet of paper.
+/obj/structure/rail_works/proc/draw_train(datum/vehicle_bay_use/use, obj/structure/trains/head)
+	var/mob/living/human/H = use.operator
 	var/obj/item/weapon/paper/P = H.get_active_hand()
 	if (!recipe_blank_paper(P))
 		P = H.get_inactive_hand()
 	if (!recipe_blank_paper(P))
 		to_chat(H, SPAN_WARNING("Hold a blank sheet of paper to draw the train on."))
 		return
-	var/obj/structure/trains/head = train_in_front()
 	if (!head)
 		to_chat(H, SPAN_WARNING("There is no train on the track in front of the works."))
 		return
@@ -339,7 +355,9 @@
 		to_chat(H, SPAN_WARNING(survey))
 		return
 	var/datum/train_draught/D = survey
-	if (!do_after(H, 50, src) || !recipe_blank_paper(P) || P.loc != H)
+	var/facing = dir
+	var/turf/train_tile = get_turf(head)
+	if (!do_after(H, 50, src) || !use.current() || dir != facing || QDELETED(head) || get_turf(head) != train_tile || train_in_front() != head || !recipe_blank_paper(P) || !recipe_held(H, P))
 		qdel(D)
 		return
 	var/obj/item/ship_draught/S = new(get_turf(H))

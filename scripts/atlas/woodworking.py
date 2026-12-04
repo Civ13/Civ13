@@ -42,6 +42,18 @@ def add_woodworking(files, add, records, variants, audit_commit='uncommitted'):
     names = {'pieces': 'Cut a small wood piece', 'wedge': 'Whittle a wooden wedge',
              'mallet': 'Whittle a wooden mallet', 'plank': 'Split crude planks with wooden hammer and wedge',
              'flatten': 'Flatten crude planks with a sharp non-wooden tool'}
+    steps = {
+        'pieces': ('Use sharpened flint or a sharp knife harder than the wood on a log.',
+                   'sharpened flint', '/obj/item/weapon/flint/sharpened'),
+        'wedge': ('Use sharpened flint or a sharp knife harder than the wood on a small wood piece. Choose Wooden wedge.',
+                  'small wood piece', '/material/wood/piece'),
+        'mallet': (f"Use sharpened flint or a sharp knife harder than the wood on a stack of {specs['mallet']['cost']} small wood pieces. Choose Wooden mallet.",
+                   'small wood pieces', '/material/wood/piece'),
+        'plank': (f"Hold a wooden splitting wedge in your other hand and use a wooden hammer or mallet on at least {specs['plank']['cost']} logs.",
+                  'wooden splitting wedge', wedge),
+        'flatten': ('Use sharpened flint or another sharp tool with a non-wooden edge on a crude plank.',
+                    'crude plank', '/material/wood/crude_plank'),
+    }
     routes = []
     for mode, spec in specs.items():
         inputs = [(log if mode in ('pieces', 'plank') else crude if mode == 'flatten' else piece, spec['cost'])]
@@ -55,10 +67,12 @@ def add_woodworking(files, add, records, variants, audit_commit='uncommitted'):
                       + 'Ordinary wood only; actual map resources are not guaranteed.')
         line = text[:text.index('if ("'+mode+'")')].count('\n') + 1
         add(names[mode], 'Manual woodworking', inputs, outputs, SOURCE, line, conditions, 'woodwork_spec and guarded primitive_woodwork_action')
+        step, reference_label, reference_id = steps[mode]
         routes.append(dict(name=names[mode],file=SOURCE,line=line,inputs=[x[0] for x in inputs],outputs=[x[0] for x in outputs],
                            audit_commit=audit_commit,source_sha256=hashlib.sha256(text.encode()).hexdigest(),
-                           tools=tools,conditions=conditions,steps=[names[mode]+'.', conditions],
-                           era='No new processing era gate; normal starting materials and existing recipes retain their gates.',
+                           tools=tools,conditions=conditions,steps=[step],
+                           step_reference=dict(label=reference_label, id=reference_id),
+                           era='Hand woodworking is available from the start on book-research worlds. Other worlds require Basic Toolmaking.',
                            status='current source contract; native gameplay and initialized reachability unverified',
                            map_notes='Logs and sharp tools must actually be obtained. Desert biome alone supplies no guarantee.'))
     variants[piece] = dict(type=piece,state='sheet-wood',name='small wood piece')

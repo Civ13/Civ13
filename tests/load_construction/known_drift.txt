@@ -201,11 +201,6 @@
 /obj/item/stack/cable_coil/random cable_color
 /obj/item/stack/cable_coil/random/five cable_color
 /obj/item/stack/material/fossil value
-/obj/item/weapon/can/JPNMRE currspawn
-/obj/item/weapon/can/filled brand
-/obj/item/weapon/can/filled currspawn
-/obj/item/weapon/can/filled customcolor1
-/obj/item/weapon/can/filled customcolor2
 /obj/item/weapon/clay/clayjug icon_state
 /obj/item/weapon/clay/claypot icon_state
 /obj/item/weapon/dice icon_state

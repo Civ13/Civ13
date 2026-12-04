@@ -7,7 +7,7 @@ config/player-help.json) for ollama_url, model, auth_token_env, num_ctx, think
 and timeout_seconds; flags override it. Agent credentials
 come from the environment exactly as for civ13_agent.py.
 
-  autopilot.py --spawn turf:483,43,2 --name "Ada" --goal "Gather sticks and make friends" --steps 30
+  autopilot.py --spawn turf:483,43,2 --name "Scout" --goal "Gather sticks and make friends" --steps 30
   autopilot.py --character "[0x3000090]" --goal "Help the player's tribe"   # a handed-over character
   autopilot.py --watch   # play each character an admin spawns with the Spawn AI Character verb
 """
@@ -2229,7 +2229,9 @@ def main(argv=None):
     who = parser.add_mutually_exclusive_group(required=True)
     who.add_argument("--character", help="ref of a character this agent may control")
     who.add_argument("--spawn", help="spawn a new character at this target, e.g. turf:x,y,z; with --job the job's own spawn point wins")
-    who.add_argument("--watch", action="store_true", help="wait for characters an admin spawns for this agent (Spawn AI Character verb) and play each in its own run")
+    who.add_argument("--watch", action="store_true", help="play waiting synthetic characters and explicitly handed-over dedicated player characters")
+    parser.add_argument("--managed-session", action="store_true", help="with --watch: renew control of the host-enrolled dedicated slot on this region")
+    parser.add_argument("--managed-group", help="with --managed-session: use the host's group.json loopback ports to follow the slot's authoritative home")
     parser.add_argument("--log-dir", default="", help="with --watch: folder for each run's log (default data/agent-control)")
     parser.add_argument("--name", help="name for a spawned character")
     parser.add_argument("--goal", default="Survive, explore and be friendly to other players.")
@@ -2257,6 +2259,12 @@ def main(argv=None):
     parser.add_argument("--no-follow", dest="follow", action="store_false", help="stop when the character travels to another region instead of following her there")
     parser.add_argument("--release", action="store_true", help="release (and delete a spawned) character at the end")
     args = parser.parse_args(argv)
+    if args.managed_session and (not args.watch or args.release):
+        parser.error("--managed-session requires --watch and cannot be combined with --release")
+    if args.managed_group and (not args.managed_session or not os.environ.get("CIV13_AGENT_NAME")):
+        parser.error("--managed-group requires --managed-session and explicit managed worker credentials")
+    if args.managed_group and not args.follow:
+        parser.error("--managed-group cannot be combined with --no-follow")
     if args.steps is None:
         args.steps = WATCH_STEPS if args.watch else 20
     if not args.model:
@@ -2274,7 +2282,15 @@ def main(argv=None):
         AgentClient(base.agent, base.token, host, int(port), base.timeout, correlated=True), args.pause_file)))
 
     if args.watch:
-        return watch(client, args)
+        routed = None
+        if args.managed_group:
+            try:
+                with open(args.managed_group, encoding="utf-8-sig") as group_file:
+                    group = json.load(group_file)
+                routed = ManagedRegionWatch(group, base.host, base.port, client, args.make_client)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+        return watch(client, args, routed=routed)
     if args.spawn:
         spawn_args = {"target": args.spawn}
         if args.job:
@@ -2328,6 +2344,7 @@ def main(argv=None):
 
 CONTRACT_EXIT = 2  # an ambiguous action is held, never automatically restarted
 WATCH_POLL = 10  # seconds between character_list polls in --watch mode
+MANAGED_WATCH_POLL = 5  # renew before the server's short custody lease expires
 WATCH_STEPS = 1000000  # a watched character plays until it dies or the run is stopped
 WATCH_RETRY = 300  # seconds after a failed run starts before its character is tried again
 WATCH_ADOPT_IDLE = 120  # seconds a living spawned character may go undriven before the watcher takes it over
@@ -2360,7 +2377,7 @@ def reap_runs(runs, rows=None):
 
 
 def watch_targets(rows, runs, now, retry_failed=True):
-    """Characters to start a run for: spawned and alive, waiting for a driver or whose last run failed, not being
+    """Characters to start a run for: synthetic or dedicated and alive, waiting for a driver or whose last run failed, not being
     run now, and (after a failure) not tried in the last WATCH_RETRY seconds. Rows carry the goal to play.
 
     A character nobody has driven for WATCH_ADOPT_IDLE seconds (the game's "idle") is adopted too: one whose
@@ -2368,7 +2385,7 @@ def watch_targets(rows, runs, now, retry_failed=True):
     out = []
     for row in rows:
         ref = row.get("ref")
-        if not ref or row.get("kind") != "spawned" or row.get("stat") == 2:
+        if not ref or row.get("kind") not in ("spawned", "managed") or row.get("stat") == 2:
             continue
         entry = runs.get(ref)
         idle = row.get("idle")
@@ -2399,7 +2416,25 @@ def watch_command(args, row):
         command.append("--no-routines")
     if getattr(args, "balanced_play", False):
         command.append("--balanced-play")
+    if getattr(args, "managed_session", False):
+        command.append("--no-follow")  # the enrolled watcher follows custody, never legacy departure addresses
     return command
+
+
+def queue_player_crossings(client, rows):
+    """Submit the owner's exact helm order under the normal server agent identity."""
+    for row in rows:
+        ref = row.get("ref")
+        destination = row.get("sea_crossing")
+        if row.get("kind") != "handover" or not ref or not isinstance(destination, str) or not destination:
+            continue
+        try:
+            client.request("character_queue", {
+                "character": ref,
+                "actions": [{"do": "sail_crossing", "destination": destination}],
+            })
+        except (AgentError, OSError) as exc:
+            print(f"could not queue the assigned sea crossing for {ref}: {exc}", file=sys.stderr)
 
 
 def stop_watch_children(runs, clock=time.monotonic, sleep=time.sleep, timeout=120):
@@ -2415,6 +2450,63 @@ def stop_watch_children(runs, clock=time.monotonic, sleep=time.sleep, timeout=12
 
 WATCH_RECORD = "watcher.json"  # how this watcher was started, so the launcher can show and restart it
 WATCH_ENV = ("CIV13_AGENT_NAME", "CIV13_AGENT_TOKEN_FILE", "CIV13_HOST", "CIV13_PORT", "PYTHONDONTWRITEBYTECODE")
+
+
+class ManagedRegionWatch:
+    """Follow the pinned enrollment through only the host's configured loopback ports."""
+
+    def __init__(self, group, host, port, client, make_client):
+        if not isinstance(group, dict) or not isinstance(group.get("regions"), list):
+            raise ValueError("managed group requires a group.json with configured regions")
+        realm = group.get("group")
+        if not isinstance(realm, str) or not re.fullmatch(r"[a-z0-9_-]{1,32}", realm):
+            raise ValueError("managed group requires a valid group name")
+        self.ports = {}
+        for region in group["regions"]:
+            if not isinstance(region, dict):
+                raise ValueError("managed group contains an invalid region")
+            name, number = region.get("id"), region.get("port")
+            if (not isinstance(name, str) or not re.fullmatch(r"[a-z0-9_-]{1,32}", name)
+                    or type(number) is not int or not 1024 <= number <= 65535
+                    or name in self.ports or number in self.ports.values()):
+                raise ValueError("managed group requires distinct region names and game ports")
+            self.ports[name] = number
+        if host != "127.0.0.1" or port not in self.ports.values():
+            raise ValueError("start the managed watcher at a configured 127.0.0.1 game port")
+        self.realm = realm
+        self.region = next(name for name, number in self.ports.items() if number == port)
+        self.client = client
+        self.make_client = make_client
+        self.slot = None
+
+    def poll(self):
+        args = {"expected_region": self.region, "resume": self.slot is not None}
+        if self.slot is not None:
+            args["expected_slot"] = self.slot
+        reply = self.client.request("character_session", args)
+        status = reply.get("result") if reply.get("ok") else None
+        if not isinstance(status, dict):
+            return {"state": "waiting", "reason": reply.get("error", "session_unavailable")}
+        slot = status.get("slot")
+        if (status.get("realm") != self.realm or status.get("serving_region") != self.region
+                or not isinstance(slot, str) or not re.fullmatch(r"[0-9a-f]{32}", slot)
+                or (self.slot is not None and self.slot != slot)):
+            return {"state": "waiting", "reason": "managed_enrollment_changed"}
+        if self.slot is None:
+            self.slot = slot
+            if status.get("state") == "active":
+                return {"state": "waiting", "reason": "managed_enrollment_confirmed"}
+        if status.get("state") in ("route", "gateway"):
+            target = status.get("region")
+            if not isinstance(target, str) or target == self.region or target not in self.ports:
+                return {"state": "waiting", "reason": "unconfigured_region"}
+            self.client = self.make_client("127.0.0.1", self.ports[target])
+            self.region = target
+            return {"state": "waiting", "reason": "following_home", "region": target}
+        return {key: value for key, value in status.items() if key not in ("slot", "realm", "serving_region")}
+
+    def child_env(self):
+        return dict(os.environ, CIV13_HOST="127.0.0.1", CIV13_PORT=str(self.ports[self.region]))
 
 
 def write_watch_record(log_dir, args, argv=None, environ=None):
@@ -2437,8 +2529,8 @@ def write_watch_record(log_dir, args, argv=None, environ=None):
     return record
 
 
-def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess.Popen):
-    """Play every character an admin spawns for this agent, each in its own autopilot run, until interrupted."""
+def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess.Popen, routed=None):
+    """Play waiting synthetic and dedicated player characters, each in its own run, until interrupted."""
     log_dir = args.log_dir or os.path.join(ROOT, "data", "agent-control")
     os.makedirs(log_dir, exist_ok=True)
     owned_pause = not getattr(args, "pause_file", "")
@@ -2446,6 +2538,8 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
         args.pause_file = os.path.abspath(os.path.join(log_dir, ".watch-pause-" + uuid.uuid4().hex))
     write_watch_record(log_dir, args)
     runs = {}  # ref -> {"process", "at", "goal", "failed"}
+    managed = getattr(args, "managed_session", False)
+    last_session_status = None
     print(f"watching for characters spawned for agent {getattr(getattr(client, 'client', None), 'agent', '?')}; Ctrl+C stops")
     try:
         while True:
@@ -2453,24 +2547,49 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
                 # Children receive this same persistent file and cancel their own
                 # pending work. Do not kill them before their finally blocks run.
                 return stop_watch_children(runs, sleep=sleep)
+            action = "character_session" if managed else "character_list"
+            grant = None
             try:
-                reply = client.request("character_list")
+                if managed:
+                    if routed:
+                        session_status = routed.poll()
+                        client = routed.client
+                    else:
+                        session = client.request(action, {"resume": True})
+                        session_status = dict(session.get("result") or {"state": session.get("error", "unavailable")})
+                    grant = session_status.pop("character", None)
+                    session_status.pop("reenter", None)
+                    session_status.pop("wait_ds", None)
+                    if session_status != last_session_status:
+                        print(f"managed character session {json.dumps(session_status, sort_keys=True)}")
+                        last_session_status = session_status
+                    if session_status.get("state") != "active":
+                        reap_runs(runs, [])
+                        sleep(MANAGED_WATCH_POLL)
+                        continue
+                action = "character_list"
+                reply = client.request(action)
             except (AgentError, OSError) as exc:
-                print(f"character_list failed: {exc}", file=sys.stderr)
+                print(f"{action} failed: {exc}", file=sys.stderr)
                 reply = {}
             if reply.get("ok") is False:
                 print(f"character_list refused: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
             rows = (reply.get("result") or {}).get("characters") if reply.get("ok") else None
+            if managed and rows is not None:
+                rows = [row for row in rows if grant and row.get("ref") == grant]
+            elif not managed:
+                queue_player_crossings(client, rows or [])
             reap_runs(runs, rows)
             # A released character cannot be driven again, so failed --release runs are not retried.
             for row in watch_targets(rows or [], runs, clock(), retry_failed=not getattr(args, "release", False)):
                 name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(row.get("name") or "character")).strip("_") or "character"
                 log_path = os.path.join(log_dir, f"{name}-{re.sub(r'[^A-Za-z0-9]+', '', row['ref'])}.log")
                 with open(log_path, "a", encoding="utf-8") as log:
-                    process = popen(watch_command(args, row), stdout=log, stderr=subprocess.STDOUT)
+                    options = {"env": routed.child_env()} if routed else {}
+                    process = popen(watch_command(args, row), stdout=log, stderr=subprocess.STDOUT, **options)
                 runs[row["ref"]] = {"process": process, "at": clock(), "goal": row.get("goal") or args.goal, "failed": False}
                 print(f"playing {row.get('name')} {row['ref']}: {row.get('goal') or args.goal} (log {log_path})")
-            sleep(WATCH_POLL)
+            sleep(MANAGED_WATCH_POLL if managed else WATCH_POLL)
     except KeyboardInterrupt:
         try:
             # A unique default file also gives Ctrl+C a cooperative child stop

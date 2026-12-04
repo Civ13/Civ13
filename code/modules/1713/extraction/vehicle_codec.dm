@@ -32,6 +32,7 @@
 		index = null
 		return null
 	proc/supported(path)
+		if (vehicle_crossing_wire_kind(path)) return TRUE
 		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat)
 		return extraction_vehicle_axis_path(path) || ispath(path, /obj/structure/vehicleparts/frame/car) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
@@ -41,6 +42,10 @@
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
 		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "torque", "fuelefficiency", "enginesize")
+		switch (vehicle_crossing_wire_kind(path))
+			if ("cable") fields += list("d1", "d2", "tiledir", "cable_color", "tilepos")
+			if ("lamp") fields += list("lamp_inside", "lamp_broken")
+			if ("battery") fields += list("stored_energy", "assembled", "commissioned", "electrodes_ready")
 		return fields
 	proc/references(path)
 		var/list/fields = list()
@@ -52,6 +57,10 @@
 		if (ispath(path, /obj/structure/bed/chair/drivers)) fields |= list("axis", "wheel")
 		if (ispath(path, /obj/item/vehicleparts/wheel/modular)) fields |= "control"
 		if (path == /obj/effect/pseudovehicle) fields |= "link"
+		switch (vehicle_crossing_wire_kind(path))
+			if ("cable") fields += "wiring_frame"
+			if ("lamp", "battery") fields += "powersource"
+			if ("inlet") fields += list("wiring_frame", "powersource")
 		return fields
 	proc/ref_lists(path)
 		return ispath(path, /obj/structure/vehicleparts/axis) ? list("components", "wheels") : list()
@@ -63,7 +72,7 @@
 	proc/scalar_valid(key, value)
 		if (key == "keyed_vehicle_id") return isnull(value) || (istext(value) && length(value) == 32 && ckey(value) == value)
 		if (key == "key_generation") return isnum(value) && round(value) == value && value >= 0 && value <= 1000000
-		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node")
+		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node")
 		if (isnull(value)) return TRUE
 		if (key in text_fields) return istext(value) && length(value) <= 2048
 		return isnum(value) && abs(value) <= 1000000
@@ -85,11 +94,13 @@
 	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null)
 		last_error = null
 		var/obj/item/vehicleparts/wheel/modular/held_wheel
+		var/crossing = T && (T.ground_crew || T.flight_crew)
 		if (T)
-			if (!T.ground_crew || T.axis != A) return fail("Invalid ground crossing capture")
-			if (A.wheel?.loc == A.driver)
+			if (!crossing || T.axis != A) return fail("Invalid vehicle crossing capture")
+			if (A.wheel && A.wheel.loc == A.driver)
 				held_wheel = A.wheel
-				if (!(held_wheel.drivingchair in T.parts)) return fail("The steering wheel has no seat aboard")
+				if (!(held_wheel.drivingchair in T.parts))
+					return fail(T.flight_crew ? "Control column has no seat aboard" : "The steering wheel has no seat aboard")
 		else
 			T = new
 			T.ignore_ground = ignore_ground
@@ -106,16 +117,22 @@
 		if (objects.len > 128) return fail("Vehicle exceeds part budget")
 		index = list()
 		for (var/i in 1 to objects.len) index[objects[i]] = i
+		var/has_wiring = (locate(/obj/structure/cable) in objects) || (locate(/obj/structure/civ_generator/shore_port/inlet) in objects)
+		var/list/wiring
+		if (crossing && T.include_wiring && has_wiring)
+			var/packed_wiring = pack_wiring(A)
+			if (!islist(packed_wiring)) return fail(packed_wiring)
+			wiring = packed_wiring
 		var/list/nodes = list()
 		for (var/obj/O in objects)
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
-			if (!T.ground_crew)
+			if (!crossing)
 				O.should_save = FALSE
 			if (istype(O, /obj/structure/engine/internal))
 				var/obj/structure/engine/internal/engine = O
-				if (engine.connections.len) return fail("Engine has external power connections")
+				if (engine.connections.len && isnull(wiring)) return fail("Engine has external power connections")
 			var/id = O.extraction_vehicle_part_id || new_extraction_item_id()
-			if (!T.ground_crew)
+			if (!crossing)
 				O.extraction_vehicle_part_id = id
 			var/atom/parent = O == held_wheel ? held_wheel.drivingchair : O.loc
 			var/list/node = list("type" = "[O.type]", "id" = id, "parent" = index[parent] ? index[parent] : 0)
@@ -166,9 +183,12 @@
 				node["tank_capacity"] = O.reagents.maximum_volume
 			nodes += list(node)
 		var/list/record = list("schema" = 1, "id" = nodes[1]["id"], "nodes" = nodes, "cargo" = T.cargo_record)
+		if (!isnull(wiring))
+			record["schema"] = 2
+			record["wiring"] = wiring
 		objects = null
 		index = null
-		return validate(record) ? record : fail(last_error ? last_error : "Encoded vehicle failed schema validation")
+		return validate(record, !isnull(wiring)) ? record : fail(last_error ? last_error : "Encoded vehicle failed schema validation")
 	proc/config_valid(list/C, kind)
 		if (!islist(C) || C.len != config_fields(kind).len) return FALSE
 		for (var/key in C)
@@ -183,13 +203,17 @@
 			if ("wheel") return ispath(path, /obj/item/vehicleparts/wheel/modular)
 			if ("mwheel", "wheels") return ispath(path, /obj/structure/vehicleparts/movement)
 			if ("fueltank") return ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
+			if ("powersource") return wire_crossing_cable_path(path)
+			if ("wiring_frame") return ispath(path, /obj/structure/vehicleparts/frame/car)
 			if ("connected", "control") return ispath(path, /obj/structure/vehicleparts/frame/car)
 			if ("components") return ispath(path, /obj/structure/vehicleparts/frame/car) || path == /obj/effect/pseudovehicle
 		return FALSE
-	proc/validate(list/record)
-		if (!islist(record) || record["schema"] != 1 || !islist(record["nodes"]) || length(json_encode(record)) > 524288) return FALSE
+	proc/validate(list/record, include_wiring = FALSE)
+		if (!islist(record) || (record["schema"] != 1 && (!include_wiring || record["schema"] != 2)) || !islist(record["nodes"]) || length(json_encode(record)) > 524288) return FALSE
 		var/list/nodes = record["nodes"]
 		if (!nodes.len || nodes.len > 128 || !islist(nodes[1]) || !istext(nodes[1]["type"]) || nodes[1]["id"] != record["id"] || !extraction_vehicle_axis_path(text2path(nodes[1]["type"]))) return FALSE
+		var/wired = record["schema"] == 2
+		if (!wired && ("wiring" in record)) return FALSE
 		var/list/ids = list()
 		var/axes = 0
 		// Check all nodes and parent indexes before following any graph edge.
@@ -201,7 +225,7 @@
 			if (!islist(N) || !istext(N["type"]) || !istext(N["id"]) || !length(N["id"]) || length(N["id"]) > 80 || ids[N["id"]]) return FALSE
 			ids[N["id"]] = TRUE
 			var/path = text2path(N["type"])
-			if (!supported(path) || !valid_index(N["parent"], nodes.len)) return FALSE
+			if (!supported(path) || (!wired && vehicle_crossing_wire_kind(path)) || !valid_index(N["parent"], nodes.len)) return FALSE
 			if (ispath(path, /obj/structure/vehicleparts/axis)) axes++
 			var/parent = i
 			for (var/depth in 1 to 9)
@@ -217,6 +241,7 @@
 			if (S.len != scalars(path).len - (legacy_keys ? 2 : 0)) return !!fail("Missing scalar state on [path]")
 			if (ispath(path, /obj/structure/vehicleparts/axis) && !legacy_keys)
 				if (S["keyed_vehicle_id"])
+					if (wired) return FALSE
 					if (S["keyed_vehicle_id"] != N["id"] || !vehicle_key_binding_valid(S["keyed_vehicle_id"], S["key_generation"])) return FALSE
 				else if (S["key_generation"] != 0) return FALSE
 			for (var/key in S)
@@ -281,12 +306,13 @@
 				if (ispath(path, /obj/structure/bed/chair/drivers) && (R["axis"] != 1 || R["wheel"] != root_refs["wheel"])) return FALSE
 				if (ispath(path, /obj/structure/engine/internal) && (i != root_refs["engine"] || !R["fueltank"])) return FALSE
 				if (ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && i != nodes[root_refs["engine"]]["refs"]["fueltank"]) return FALSE
+		if (wired && !valid_wiring(record, nodes, components, root_refs["engine"])) return FALSE
 		if (!isnull(record["cargo"]))
 			var/datum/extraction_vehicle_cargo/C = new
 			if (!C.valid(record["cargo"], nodes)) return FALSE
 		return TRUE
-	proc/decode(list/record, turf/destination)
-		if (!destination || !validate(record)) return null
+	proc/decode(list/record, turf/destination, include_wiring = FALSE)
+		if (!destination || !validate(record, include_wiring)) return null
 		var/list/nodes = record["nodes"]
 		var/list/targets = list()
 		for (var/list/N in nodes)
@@ -343,6 +369,7 @@
 		A.matrix_current_locs.Cut()
 		A.check_corners()
 		A.check_matrix()
+		if (record["schema"] == 2) restore_wiring(created, record["wiring"])
 		for (var/obj/O in created) O.update_icon()
 		var/datum/extraction_equipment_codec/cargo_codec = new
 		var/list/cargo_created = list()

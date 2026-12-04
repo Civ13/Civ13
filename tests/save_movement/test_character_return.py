@@ -195,6 +195,8 @@ class ReturnFixture:
         self.env['persistence_bed_return_enabled'] = self.proc('/proc/persistence_bed_return_enabled', '')
         self.env['persistence_sleep_transfer_blocked'] = lambda: self.blocked
         self.env['death_legacy_now'] = lambda: 235000  # real hours (death_legacy.dm)
+        self.env['persistence_round_active'] = lambda: True
+        self.env['persistence_retire_starter_kit'] = lambda *args: None  # Native fixture checks the milestone file.
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
         # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.
@@ -221,8 +223,11 @@ class ReturnFixture:
         # The admin reason text is DM string formatting outside this boundary.
         self.store.note_character_return_hold = lambda lobby: self.held.append('Join held for ' + lobby.client.ckey)
         self.env['map_storage'] = self.store
-        for name in ('enter_saved_bed_sleep', 'saved_sleep_bed', 'saved_bed_sleep_refusal'):
-            setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, 'src', True), self.body))
+        self.env['agent_control'] = NS(reclaim_inactive_slot=lambda owner: None)
+        for name, args in (('enter_saved_bed_sleep', 'src'), ('saved_sleep_bed', 'src'),
+                           ('saved_bed_sleep_refusal', 'src'), ('saved_bed_placement_refusal', 'src, bed'),
+                           ('apply_saved_bed_sleep', 'src, bed, owner')):
+            setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, args, True), self.body))
 
     def wire_bed(self, bed):
         for name, argument in (('valid_character_bed', 'H'), ('valid_sleep_bed', 'H'),
@@ -243,7 +248,8 @@ class ReturnFixture:
                   'dimension_recovery_required', 'dimension_budget_hold', 'persistence_bed_owner_ckey',
                   'persistence_bed_assigned_at',
                   'note_character_return_hold', 'sleep_occupant', 'valid_sleep_bed', 'saved_sleep_bed',
-                  'saved_bed_sleep_refusal', 'assigned_to_other', 'character_rest_note')
+                  'saved_bed_sleep_refusal', 'saved_bed_placement_refusal', 'apply_saved_bed_sleep',
+                  'assigned_to_other', 'character_rest_note')
         with patch.object(adapter, 'FIELDS', fields):
             return adapter.project(source, declaration, args, self.env, method)
 
@@ -977,11 +983,11 @@ class CharacterReturnTests(unittest.TestCase):
 
     def test_admission_and_sleep_source_paths_are_wired_before_creation(self):
         join = adapter.read('code/game/mob/new_player/new_player.dm')
-        for name in ('handle_lobby_join', 'AttemptLateSpawn', 'create_character'):
+        for name in ('handle_lobby_join', 'AttemptLateSpawn', 'fresh_character_admitted'):
             body = adapter.extract(join, '/mob/new_player/proc/' + name)
             self.assertIn('map_storage.allow_new_character(src)', body)
-            if 'new mobtype' in body:
-                self.assertLess(body.index('allow_new_character'), body.index('new mobtype'))
+        create = adapter.extract(join, '/mob/new_player/proc/create_character')
+        self.assertLess(create.index('fresh_character_admitted()'), create.index('new mobtype'))
         sleep = adapter.extract(adapter.read(HELPERS), '/mob/living/human/verb/mob_sleep')
         self.assertLess(sleep.index('enter_saved_bed_sleep()'), sleep.index('enter_bed_sleep()'))
         self.assertNotIn('enter_protected_sleep', sleep)

@@ -151,7 +151,7 @@
 	if (!B)
 		return
 	for (var/mob/living/human/H in B.aboard())
-		if (H.client && H.stat == CONSCIOUS)
+		if (crossing_player_present(H) && H.stat == CONSCIOUS)
 			. += H
 
 // Why she cannot set out on a voyage now, or null. One sailor aboard and

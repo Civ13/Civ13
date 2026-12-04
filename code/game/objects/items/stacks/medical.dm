@@ -492,7 +492,11 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 	if (!do_after(user, 120, src))
 		user.visible_message(SPAN_NOTICE("[user] stops trying to revive [M]."), SPAN_NOTICE("You stop trying to revive [M]."))
 		return
+	var/was_dead = M.stat == DEAD
 	M.revive()
+	if (QDELETED(M) || (was_dead && M.stat == DEAD))
+		to_chat(user, SPAN_WARNING("The revival failed."))
+		return
 	if (!M.ckey && M.lastKnownCkey)
 		M.ckey = M.lastKnownCkey
 	user.visible_message("<font size=4>[user] delivers a message from the GODS by reviving from [M] the dead!</font>", "<font size=4>You did something only a GOD could achieve by reviving [M]!</font>")

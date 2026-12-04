@@ -184,6 +184,12 @@
 
 /// Clears the object this mob is using.
 /mob/proc/unset_using_object()
+	// A manned gun is let go of properly (Reset Machine, closing a window,
+	// opening another machine), so the gunner's drawn offset is restored
+	// instead of being left shifted.
+	var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
+	if (istype(HMG) && HMG.used_by_mob == src)
+		HMG.stopped_using(src, FALSE)
 	using_object = null
 
 /// Sets AM as the object this mob is using, releasing any previous one.

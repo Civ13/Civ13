@@ -15,7 +15,22 @@ import runner as R
 import acquire as A
 import dependency_audit as D
 import client_prerequisites as C
+import firewall_witness as F
 from budget import EvidenceBudget
+
+class FirewallCoverageTests(unittest.TestCase):
+    ranges = ['0.0.0.0-126.255.255.255', '128.0.0.0-255.255.255.255',
+              '::/128', '::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff']
+
+    def test_complete_and_partial_address_families(self):
+        self.assertTrue(F.complete_policy(self.ranges))
+        for i in range(len(self.ranges)):
+            self.assertFalse(F.complete_policy(self.ranges[:i] + self.ranges[i+1:]))
+
+    def test_loopback_block_and_interface_gap_are_rejected(self):
+        self.assertFalse(F.complete_policy(self.ranges + ['::1']))
+        self.assertFalse(F.complete_policy(['1.0.0.0-126.255.255.255', *self.ranges[1:]]))
+
 
 def modeled_trace(row,case,before,after,phases):
     # Protocol-only synthetic samples, never runtime or pixel evidence.

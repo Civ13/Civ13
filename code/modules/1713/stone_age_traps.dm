@@ -411,6 +411,10 @@
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts pulling up \the [src]."), SPAN_NOTICE("You start pulling up \the [src]."))
 	if (do_after(user, 60, src) && !QDELETED(src))
+		settle()
+		if (fish > 0)
+			to_chat(user, SPAN_NOTICE("Fish have collected in \the [src]. Use it again to scoop them out."))
+			return TRUE
 		var/obj/item/K = new kit_type(get_turf(user))
 		user.put_in_hands(K)
 		qdel(src)

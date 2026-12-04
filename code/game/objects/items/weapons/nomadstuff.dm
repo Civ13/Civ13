@@ -49,7 +49,8 @@
 
 /obj/item/weapon/bedroll/attack_self(mob/user as mob)
 	to_chat(user, "You open the bedroll, extending it.")
-	new unrolled_type(user.loc)
+	var/obj/structure/bed/bed = new unrolled_type(user.loc)
+	bed.note_persistence_bed_placement(user)
 	qdel(src)
 	return
 /obj/structure/bed/bedroll/update_icon()
@@ -298,3 +299,17 @@
 	var/mob/living/simple_animal/S2 = null
 	var/onedefined = FALSE
 	flammable = TRUE
+
+/obj/item/weapon/leash/proc/tie_to_anchor(obj/structure/anchor, mob/user)
+	if (!onedefined || QDELETED(S1))
+		to_chat(user, SPAN_WARNING("Tie one end of the leash to an animal first."))
+		return FALSE
+	if (!(anchor in range(3, S1)))
+		to_chat(user, SPAN_WARNING("\The [S1] is too far away from \the [anchor]. Bring it within three tiles."))
+		return FALSE
+	S2 = anchor
+	S1.npc_set_following(anchor)
+	S1.stop_automated_movement = TRUE
+	to_chat(user, SPAN_NOTICE("You tie \the [S1] to \the [anchor] with the leash."))
+	qdel(src)
+	return TRUE

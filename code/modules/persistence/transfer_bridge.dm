@@ -15,6 +15,7 @@
 var/global/datum/transfer_bridge/transfer_bridge = new
 
 /datum/transfer_bridge
+	var/list/managed_join_attempts
 	var/port = 0
 	var/token = null
 	// Ledger sequence the agent last acknowledged; null until the loaded
@@ -22,9 +23,13 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/ledger_base = null
 	// Effect ids applied in memory since ledger_base was acknowledged.
 	var/list/applied = list()
+	// Volatile notices keyed by the source removal effect, published on save acknowledgement.
+	var/list/deferred_agent_departures
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
 	var/list/loaded_capture = null
+	// Observations from that completed load, never carried into a later save.
+	var/list/loaded_source_death_candidates
 	var/hold_reason = null
 	var/list/carried_capture = null // the loaded save's transfer state, kept by a world that runs without its agent
 	// world.time before which the admins are not reminded of the hold again.
@@ -132,7 +137,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Each returns the agent's result list, or null when the effect must not be
 // applied. Callers change the world only after a non-null result, and must
 // not sleep between the call and the world change.
-/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)
+/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/guard)
 	// A land whose own agent is on hold refuses everything sent to it, so what
 	// leaves here would wait in this land's escrow with nobody to tell. Every
 	// way of leaving (trail, ship, aircraft, train, admin send, trade) passes
@@ -144,6 +149,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/needs_birth_chart = FALSE
 	var/needs_immunization = FALSE
 	var/needs_airship = FALSE
+	var/needs_sea_berth = FALSE
 	var/needs_stamina = FALSE
 	var/needs_mastery = FALSE
 	for(var/payload in payloads)
@@ -156,14 +162,18 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			needs_immunization = TRUE
 		if(findtextEx(payload, "\"airship\":"))
 			needs_airship = TRUE
+		if(findtextEx(payload, "\"sea_berth\":"))
+			needs_sea_berth = TRUE
 		if(findtextEx(payload, "\"skill_mastery\":"))
 			needs_mastery = TRUE
 		if(findtextEx(payload, "\"stamina_effort\":"))
 			needs_stamina = TRUE
-	if(needs_airship || needs_mastery || needs_stamina)
+	if(needs_airship || needs_mastery || needs_stamina || needs_sea_berth)
 		if(!shard_group.poll_peer(peer) || shard_group.peer_transfers_held(peer))
 			return null
 		var/list/receiver = shard_group.peers[peer]
+		if(needs_sea_berth && receiver["sea_berth_passage"] != TRUE)
+			return null
 		if(needs_stamina && receiver["stamina_effort_records"] != TRUE)
 			return null
 		if((needs_airship && receiver["airship_voyages"] != TRUE) || (needs_mastery && receiver["skill_mastery_records"] != TRUE) || (needs_birth_chart && receiver["birth_chart_records"] != TRUE) || (needs_immunization && receiver["immunization_records"] != TRUE))
@@ -174,6 +184,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	else if(needs_birth_chart)
 		if(!shard_group.peer_accepts_birth_chart_records(peer) || shard_group.peer_transfers_held(peer))
 			return null
+	if(guard && !guard.Invoke())
+		return null
 	var/list/body = list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0)
 	if(return_scholars) body["return_scholars"] = return_scholars
 	return begin_effect("/escrow", body)
@@ -198,11 +210,20 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	applied += result["effect_id"]
 	return result
 
-/datum/transfer_bridge/proc/status()
-	var/list/answer = request("/status")
+/datum/transfer_bridge/proc/status(list/freight_applied = null)
+	var/list/body = islist(freight_applied) ? list("freight_applied" = freight_applied) : null
+	var/list/answer = request("/status", body)
 	return answer && answer["ok"] ? answer["result"] : null
 
 // -- save and load hooks ---------------------------------------------------
+
+/datum/transfer_bridge/proc/defer_agent_departure(effect_id, list/row)
+	LAZYINITLIST(deferred_agent_departures)
+	var/list/rows = deferred_agent_departures[effect_id]
+	if(!rows)
+		rows = list()
+		deferred_agent_departures[effect_id] = rows
+	rows += list(row)
 
 /datum/transfer_bridge/proc/capture(generation)
 	// A world booted without its agent (the underground migration, a validator)
@@ -213,9 +234,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(isnull(ledger_base))
 		// Unreconciled: this save repeats the loaded save's transfer state.
 		return loaded_capture ? loaded_capture.Copy() : null
-	return list("generation" = generation, "effects" = applied.Copy(), "ledger_seq" = ledger_base)
+	var/list/effects = applied.Copy()
+	if(persistence_active_operation?.managed_join_effects)
+		effects |= persistence_active_operation.managed_join_effects
+	if(effects.len > TRANSFER_CAPTURE_MAX)
+		throw EXCEPTION("Transfer receipt capture exceeded its save limit")
+	return list("generation" = generation, "effects" = effects, "ledger_seq" = ledger_base)
 
-/datum/transfer_bridge/proc/saved(list/capture)
+/datum/transfer_bridge/proc/saved(list/capture, list/source_deaths)
 	set waitfor = FALSE
 	train_escrow_saved()
 	train_arrival_saved()
@@ -227,8 +253,30 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!islist(result) || !isnum(result["ledger_seq"])) return
 	ledger_base = max(ledger_base, result["ledger_seq"])
 	applied -= capture["effects"]
+	for(var/effect_id in capture["effects"])
+		var/list/rows = deferred_agent_departures?[effect_id]
+		if(!rows)
+			continue
+		deferred_agent_departures -= effect_id
+		for(var/list/row in rows)
+			agent_publish_departure(row)
+	if(source_deaths?.len && source_deaths.len <= 64 && result["ledger_seq"] == capture["ledger_seq"] + 1)
+		publish_saved_source_deaths(capture["generation"], result["ledger_seq"], source_deaths)
+
+/datum/transfer_bridge/proc/publish_saved_source_deaths(generation, seq, list/candidates)
+	if(seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	var/list/view = managed_source_death_home_view(current_managed_source_deaths(candidates))
+	if(!view || seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	// The home read can yield through a newer save or an ordinary revival.
+	var/list/records = current_managed_source_deaths(candidates)
+	if(!records.len) return
+	view["records"] = records
+	request("/save", list("generation" = generation, "ledger_seq" = seq, "managed_source_deaths" = view))
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
+	deferred_agent_departures = null
+	managed_join_attempts = null
+	loaded_source_death_candidates = null
 	if(!enabled())
 		var/list/kept = islist(round_state) ? round_state["transfer"] : null
 		carried_capture = valid_transfer_capture(kept) ? kept.Copy() : null
@@ -236,7 +284,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	ledger_base = null
 	applied = list()
 	var/list/capture = islist(round_state) ? round_state["transfer"] : null
-	if(!valid_transfer_capture(capture))
+	if(valid_transfer_capture(capture))
+		if(capture["generation"] == round_state["generation"])
+			loaded_source_death_candidates = managed_source_death_candidates()
+	else
 		var/generation = islist(round_state) && istext(round_state["generation"]) ? round_state["generation"] : "unsaved"
 		capture = list("generation" = generation, "effects" = list(), "ledger_seq" = 0)
 	// A resetting raid world never saves: each boot is a new map that adopts
@@ -251,17 +302,33 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // Retries until the agent answers; until then no effect can be applied.
 /datum/transfer_bridge/proc/reconcile_loop()
+	var/list/witnessed_capture
+	var/list/death_view
 	for(var/attempt in 1 to 1000000)
+		var/list/capture = loaded_capture
+		var/list/candidates = loaded_source_death_candidates
+		if(capture != witnessed_capture)
+			witnessed_capture = capture
+			death_view = managed_source_death_home_view(current_managed_source_deaths(candidates))
+			if(capture != loaded_capture) continue
 		// An expedition slot holds one land after another: the agent adopts a land
 		// placed there since the last one it reconciled (region.py reconcile_load).
 		// Not kept in the capture, which a save may repeat (valid_transfer_capture).
-		var/list/asked = loaded_capture.Copy()
+		var/list/asked = capture.Copy()
+		if(death_view)
+			var/list/records = current_managed_source_deaths(candidates)
+			if(records.len)
+				var/list/death_snapshot = death_view.Copy()
+				death_snapshot["records"] = records
+				asked["managed_source_deaths"] = death_snapshot
 		if(shard_group && shard_group.kind == "EXPEDITION")
 			var/list/land = expedition_land()
 			asked["world"] = land ? "[land["key"]]|[land["placed"]]" : "free"
 		var/list/answer = request("/load", asked)
+		if(capture != loaded_capture) continue
 		if(answer)
 			reconcile_pending = FALSE
+			loaded_source_death_candidates = null
 			var/list/result = answer["ok"] ? answer["result"] : null
 			if(islist(result) && isnum(result["ledger_seq"]))
 				// A save running now must neither list replayed effects it did
@@ -276,6 +343,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 				if(!polling)
 					polling = TRUE
 					spawn(0)
+						poll_inactive_dispatch(src)
 						poll_loop()
 			else
 				hold_reason = answer["error"] || "reconcile refused"
@@ -284,6 +352,17 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			return
 		sleep(600)
 	reconcile_pending = FALSE
+	loaded_source_death_candidates = null
+
+// The directory version binds a death observation. Ordinary transfer
+// reconciliation still works when the directory cannot be verified.
+/datum/transfer_bridge/proc/managed_source_death_home_view(list/records)
+	if(!records?.len) return null
+	var/list/first = records[1]
+	var/list/answer = request("/lobby/account-status", list("ckey" = first["owner"]))
+	var/list/status = answer?["result"]
+	if(!answer?["ok"] || !islist(status) || status["group"] != first["group"] || status["region"] != first["region"] || !istext(status["epoch"]) || !length(status["epoch"]) || !isnum(status["rev"]) || !isnum(status["home_ttl"]) || status["home_ttl"] <= 0) return null
+	return list("epoch" = status["epoch"], "rev" = status["rev"])
 
 // Applies journaled character effects that the loaded save does not hold, in
 // the order they happened, and lists them for the next save. Called only when
@@ -328,8 +407,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			poll_once()
 
 /datum/transfer_bridge/proc/poll_once()
-	var/list/state = status()
+	var/polled_ledger = ledger_base
+	var/list/polled_applied = applied
+	var/list/state = status(applied.Copy())
 	if(!islist(state) || !islist(state["pending_transfers"]) || !islist(state["active"])) return
+	// A save can acknowledge an effect or a load can replace the applied list
+	// while the status reply is in flight. Wait for a fresh snapshot then.
+	if(ready() && polled_ledger == ledger_base && polled_applied == applied && !persistence_active_operation && !persistence_save_active())
+		recover_freight_credit(state["freight_credit"])
 	var/list/directions = list()
 	for(var/list/row in state["active"])
 		if(istext(row["transfer_id"])) directions[row["transfer_id"]] = row["direction"]
@@ -375,11 +460,20 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// The effect is recorded; unpack the cargo now, without sleeping.
 	orbit_freight_arrive(result["payloads"], incoming)
 
+/// Applies a journaled freight credit whose original reply was missed by the running world.
+/datum/transfer_bridge/proc/recover_freight_credit(list/credit)
+	if(!islist(credit) || credit["kind"] != "credit" || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
+	var/effect_id = credit["effect_id"]
+	var/list/payloads = credit["payloads"]
+	if(!istext(effect_id) || (effect_id in applied) || !islist(payloads) || !orbit_freight_payloads(payloads)) return
+	applied += effect_id
+	orbit_freight_arrive(payloads, TRUE)
+
 /map_storage/transfer_capture(generation)
 	return transfer_bridge.capture(generation)
 
 /map_storage/transfer_saved(list/capture)
-	transfer_bridge.saved(capture)
+	transfer_bridge.saved(capture, persistence_active_operation?.managed_saved_deaths)
 
 /map_storage/transfer_loaded(list/round_state)
 	transfer_bridge.loaded(round_state)

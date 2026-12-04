@@ -13,7 +13,8 @@
 	var/fuel = 0
 	var/iron = 0
 	var/smelt_time = 250 // deciseconds per smelt
-	var/tmp/blown_firing = FALSE // the firing under way started under a bellows blast
+	var/paid_smelt_time = 0 // includes any bellows time reduction for the active firing
+	var/blown_firing = FALSE // the firing under way started under a bellows blast
 	not_movable = TRUE
 	not_disassemblable = FALSE
 
@@ -150,14 +151,22 @@
 	on = TRUE
 	blown_firing = bellows_blowing()
 	burn_structure_fuel(firing_fuel_cost())
+	paid_smelt_time = smelt_time
+	schedule_smelt_completion()
+
+/obj/structure/furnace/proc/schedule_smelt_completion()
 	update_icon()
-	spawn (smelt_time)
-		if (QDELETED(src))
-			return
-		on = FALSE
-		update_icon()
-		visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
-		process()
+	addtimer(CALLBACK(src, PROC_REF(finish_smelt)), paid_smelt_time > 0 ? paid_smelt_time : smelt_time, TIMER_UNIQUE)
+
+/obj/structure/furnace/proc/finish_smelt()
+	if (!on)
+		return
+	on = FALSE
+	paid_smelt_time = 0
+	update_icon()
+	visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
+	process()
+	blown_firing = FALSE
 
 /obj/structure/furnace/process()
 	if (iron > 0)
@@ -216,7 +225,7 @@
 ////////ADVANCED METALLURGY STUFF/////////
 /obj/structure/furnace/kiln
 	name = "clay kiln"
-	desc = "A clay brick kiln, used for metallurgy."
+	desc = "A clay brick kiln for metallurgy. Fire the clay blacksmith ware in a wood stove first, then use the fired ware to heat metal here."
 	icon = 'icons/obj/metallurgy.dmi'
 	icon_state = "clay_kiln"
 	base_state = "clay_kiln"
@@ -255,6 +264,25 @@
 	desc = "A sandstone kiln, used for metallurgy."
 	icon_state = "sandstone_kiln"
 	base_state = "sandstone_kiln"
+	var/sandstone_build_units
+	var/sandstone_build_type
+
+/obj/structure/furnace/kiln/sandstone/can_dismantle_with_hammer(mob/user)
+	if (not_disassemblable || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+		return FALSE
+	return ..()
+
+/obj/structure/furnace/kiln/sandstone/refund_furnace_dismantle()
+	var/turf/site = get_turf(src)
+	var/path = sandstone_build_type
+	var/units = sandstone_build_units
+	// A map-placed or legacy kiln has no record of what the player paid.
+	if (!site || !isnum(units) || isnan(units) || isinf(units) || units <= 0 || !ispath(path, /obj/item/stack/material/sandstone))
+		return
+	sandstone_build_units = 0
+	// Keep the paid subtype even when the site already has a compatible pile.
+	var/obj/item/stack/material/sandstone/refund = new path(site, units, FALSE)
+	refund.update_icon()
 
 /obj/structure/furnace/kiln/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!I || !I.loc)

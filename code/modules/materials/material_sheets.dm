@@ -543,7 +543,7 @@
 		return ..()
 
 /obj/item/stack/material/rope/attack_hand(var/mob/M)
-	if (ishuman(M))
+	if (ishuman(M) && amount >= 1)
 		var/mob/living/human/H = M
 		if (H.hand && H.l_hand && H.l_hand.type == /obj/item/stack/material/rope)
 			return
@@ -552,11 +552,8 @@
 		var/obj/rope = new /obj/item/stack/material/rope
 		rope.anchored = FALSE
 		if (H.put_in_any_hand_if_possible(rope, prioritize_active_hand = TRUE))
-			--amount
-			update_icon()
 			visible_message("<span class = 'warning'>[H] takes a coil of rope from the pile of rope.</span>")
-			if (amount < 1)
-				qdel(src)
+			use(1)
 
 /obj/item/stack/material/gold
 	name = "gold"

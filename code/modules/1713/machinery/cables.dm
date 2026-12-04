@@ -54,6 +54,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	var/currentflow = 0 //reserved demand in this connected component
 	var/tilepos = "under"
 	var/tiledir = "horizontal" // "horizontal", "vertical" or "corner" (cable_shapes.dm)
+	var/obj/structure/vehicleparts/frame/wiring_frame
 
 /obj/structure/cable/verb/hiding()
 	set category = null
@@ -100,6 +101,10 @@ By design, d1 is the smallest direction and d2 is the highest
 	cable_color = "white"
 	color = "#ffffff"
 
+/// Returns TRUE for ordinary cable types that can be rebuilt during a crossing.
+/proc/wire_crossing_cable_path(path)
+	return path in list(/obj/structure/cable, /obj/structure/cable/yellow, /obj/structure/cable/green, /obj/structure/cable/blue, /obj/structure/cable/pink, /obj/structure/cable/orange, /obj/structure/cable/cyan, /obj/structure/cable/white)
+
 // the power cable object
 /obj/structure/cable/New()
 	..()
@@ -128,7 +133,7 @@ By design, d1 is the smallest direction and d2 is the highest
 // FALSE while the cable carries nothing (subsea_cable.dm).
 /// Returns TRUE when the cable is not shorted out and so carries power.
 /obj/structure/cable/proc/conducts()
-	return !cable_shorted_at(loc)
+	return (!wiring_frame || mounted_axis()) && !cable_shorted_at(loc)
 
 
 ///////////////////////////////////
@@ -193,10 +198,65 @@ By design, d1 is the smallest direction and d2 is the highest
 		T = get_step(src, d1)
 		if(T)
 			for (var/obj/structure/cable/CB in range(1, src))
-				if (cable_color == CB.cable_color)
+				if (cable_color == CB.cable_color && same_wiring_domain(CB))
 					if (!(CB in connections))
 						connections += CB
 	return connections
+
+// Only assembled, unambiguous deck tiles accept new onboard wiring. A
+// cable already laid on the ground keeps its world ownership under a vehicle.
+/proc/modular_wiring_frame(turf/site)
+	var/obj/structure/vehicleparts/frame/mount
+	for (var/obj/structure/vehicleparts/frame/F in site)
+		if (F.loc != site || QDELETED(F) || !F.axis || QDELETED(F.axis) || !(F in F.axis.components))
+			continue
+		if (mount)
+			return null
+		mount = F
+	return mount
+
+/obj/structure/cable/proc/mounted_axis()
+	if (!wiring_frame || QDELETED(wiring_frame) || wiring_frame.loc != loc)
+		return null
+	var/obj/structure/vehicleparts/axis/A = wiring_frame.axis
+	return A && !QDELETED(A) && (wiring_frame in A.components) ? A : null
+
+/obj/structure/cable/proc/same_wiring_domain(obj/structure/cable/other)
+	return matches_wiring_mount(other.wiring_frame) && (!other.wiring_frame || other.mounted_axis())
+
+/obj/structure/cable/proc/matches_wiring_mount(obj/structure/vehicleparts/frame/mount)
+	if (!mount)
+		return !wiring_frame
+	var/obj/structure/vehicleparts/axis/A = mounted_axis()
+	return A && A == mount.axis
+
+/obj/structure/cable/proc/wiring_reaches(obj/device)
+	if (!wiring_frame)
+		return TRUE
+	var/obj/structure/vehicleparts/axis/A = mounted_axis()
+	return A && modular_wiring_frame(get_turf(device))?.axis == A
+
+/atom/movable/proc/modular_cargo_on(obj/structure/vehicleparts/frame/F)
+	return TRUE
+
+/obj/structure/cable/modular_cargo_on(obj/structure/vehicleparts/frame/F)
+	return wiring_frame == F
+
+/obj/item/connector/modular_cargo_on(obj/structure/vehicleparts/frame/F)
+	return !anchored || wiring_frame == F
+
+/obj/structure/vehicleparts/frame/proc/detach_deck_wiring(turf/site)
+	for (var/obj/item/connector/J in site)
+		if (J.wiring_frame != src)
+			continue
+		J.disconnect_cables()
+		J.wiring_frame = null
+		J.anchored = FALSE
+	for (var/obj/structure/cable/C in site)
+		if (C.wiring_frame != src)
+			continue
+		C.disconnect()
+		C.wiring_frame = null
 
 // A consumer reaches its cable when it stands on or next to it, or when a
 // power point on that cable serves it from further away (power_points.dm).
@@ -210,7 +270,7 @@ By design, d1 is the smallest direction and d2 is the highest
 
 /// Returns TRUE when this object can reach cable C to draw power.
 /obj/proc/cable_reach(obj/structure/cable/C)
-	if (!C || !isturf(loc) || z != C.z)
+	if (!C || !isturf(loc) || z != C.z || !C.wiring_reaches(src))
 		return FALSE
 	if (power_point && power_point.powersource == C)
 		return power_point.power_point_serves(src)
@@ -331,12 +391,12 @@ var/global/cable_identity_sequence = 0
 /// Adds this cable's connected neighbours that are not yet discovered to the pending list.
 /obj/structure/cable/proc/enqueue_grid_neighbors(list/pending, list/discovered)
 	for (var/obj/structure/cable/N in connections)
-		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections))
+		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections) || !same_wiring_domain(N))
 			continue
 		discovered[N] = TRUE
 		pending += N
 	for (var/obj/structure/cable/N in riser_links)
-		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links))
+		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N))
 			continue
 		discovered[N] = TRUE
 		pending += N
@@ -419,7 +479,7 @@ var/global/cable_identity_sequence = 0
 			else
 				demand += CB.power_consumers[consumer]
 		for (var/obj/OB in CB.connections)
-			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z)
+			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB))
 				continue
 			if (istype(OB, /obj/structure/cable))
 				continue
@@ -508,7 +568,7 @@ var/global/cable_identity_sequence = 0
 
 /// Draws the power this object needs from its cable. Returns TRUE when powered.
 /obj/proc/draw_cable_power()
-	if (!powersource)
+	if (!powersource || !powersource.conducts())
 		return FALSE
 	// A smart hub switched this device off (smart_home.dm).
 	if (smart_power_cut())
@@ -554,6 +614,7 @@ var/global/cable_identity_sequence = 0
 	var/atom/previous_location = loc
 	. = ..()
 	if (. && loc != previous_location)
+		wiring_frame = null
 		disconnect()
 
 /obj/structure/cable/forceMove(atom/destination, var/special_event)
@@ -561,6 +622,7 @@ var/global/cable_identity_sequence = 0
 	. = ..()
 	// A craft carries its wiring whole (craft/rigid_move.dm).
 	if (. && loc != previous_location && !craft_carrying())
+		wiring_frame = null
 		disconnect()
 
 // Plastic insulation and copper are both paid before cable is created.

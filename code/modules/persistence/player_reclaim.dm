@@ -42,12 +42,19 @@ var/global/list/persistence_player_claims = list()
 	var/name = copytext(account, 7)
 	return ckey(name) == name
 
+// Reserved for dedicated managed sessions. Neither BYOND nor the legacy
+// synthetic agent account can name one of these identities.
+/proc/is_managed_player_account(account)
+	if(!istext(account) || length(account) < 9 || length(account) > 32 || copytext(account, 1, 9) != "managed@") return FALSE
+	var/name = copytext(account, 9)
+	return ckey(name) == name
+
 /proc/persistence_owner_valid(account)
 	if(!istext(account) || !length(account)) return FALSE
 	var/slot = owner_key_slot(account)
 	if(!slot) return FALSE
 	if(slot > 1) return persistence_owner_valid(owner_key_account(account)) // valid when its account is
-	if(is_account_key(account) || is_agent_account(account)) return TRUE
+	if(is_account_key(account) || is_agent_account(account) || is_managed_player_account(account)) return TRUE
 	return ckey(account) == account && !persistence_guest_account(account)
 
 // Character slots (docs/character-slots.md). Slot 1 owns a
@@ -204,6 +211,7 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 	// Reserve before movement/Entered/Login hooks can reenter or yield. A failed
 	// return retains the original body claim; release only this lobby's reservation.
 	persistence_player_claims[owner] = lobby
+	agent_control.reclaim_inactive_slot(owner)
 	try
 		// Movement hooks may yield or change account admission; recheck before handoff.
 		if(!prepare_character_return(H) || !lobby || !C || !H || persistence_player_claims[owner] != lobby || lobby.client != C || C.mob != lobby || H.persistence_owner_ckey != owner || H.client || H.key || H.stat == DEAD || player_restoration_blocked() || (persistence_bed_return_enabled() && !return_player_eligible(H, owner)) || IsGuestKey(C.key) || C.quickBan_isbanned("Playing") || C.quickBan_isbanned("Server"))

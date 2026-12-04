@@ -46,6 +46,7 @@ class Turf:
 class Client:
     def __init__(self, actor): self.mob=actor;self.closed=False
     def __bool__(self): return not self.closed
+    def agent_human_input(self): pass
 class Bar:
     def __init__(self): self.deleted=False;self.updates=[]
     def update(self, elapsed): self.updates.append(elapsed)
@@ -91,6 +92,8 @@ class Harness:
         self.env=dict(FLAGS, world=self.world, sleep=sleep, isnull=lambda v:v is None,
             istype=lambda value,kind:isinstance(value,kind), MINING_CONTEXT_TYPE=type('Mining',(),{}),
             LEASE_TYPE=type('Lease',(),{}), new_progressbar=bar, qdel=lambda v:setattr(v,'deleted',True),
+            agent_handover_in_progress=lambda user:None,
+            handover_generation=lambda grant:grant.queue_generation if grant else None,
             MINUTES=600, SECONDS=10, HYGIENE_LEVEL_DIRTY=75, list=lambda *v:v, typed_iter=typed_iter, get_turf=lambda mob:mob.loc,
             to_chat=lambda user,message:self.messages.append(message), SPAN_RED=lambda s:s,
             SPAN_NOTICE=lambda s:s, SPAN_WARNING=lambda s:s, WWalert=lambda *a:None,
@@ -118,6 +121,8 @@ class Harness:
         for line in body.splitlines():
             if line.strip().startswith('var/') and '=' not in line: line+=' = null'
             line=line.replace('= new(user, delay, target)','= new_progressbar(user, delay, target)')
+            line=line.replace('if (. && handover &&', 'if (result && handover &&')
+            line=line.replace('handover?.queue_generation','handover_generation(handover)')
             line=line.replace('istype(mining_context, /datum/pickaxe_mining_action)','istype(mining_context, MINING_CONTEXT_TYPE)')
             line=line.replace('istype(gameplay_context, /datum/gameplay_action_lease)','istype(gameplay_context, LEASE_TYPE)')
             if line.strip()=='while (world.time < endtime)': line+=':'
@@ -127,11 +132,17 @@ class Harness:
         if bridge: args+=',gameplay_context=None'
         args+=',ship_craft=None'
         self.env['DEFAULT']=DEFAULT
+        self.env['agent_handover_in_progress'] = lambda user: None  # ordinary manual sleep
         self.core=A.project(selected,'/proc/do_after',args,self.env)
         def do_after(*args,**kwargs):
             self.wait_calls.append((args,kwargs));return self.core(*args,**kwargs)
         self.env['do_after']=do_after
         human=(ROOT/'code/game/mob/living/carbon/human/human_helpers.dm').read_text(encoding='utf-8-sig')
+        discomfort=A.project(human,'/mob/living/human/proc/bed_sleep_discomfort','src',self.env,method=True)
+        self.env['bed_sleep_discomfort']=lambda:discomfort(actor)
+        bed_rules=(ROOT/'code/modules/persistence/bed_return.dm').read_text(encoding='utf-8-sig')
+        bed_rules=bed_rules.replace('2 MINUTES','2 * MINUTES').replace('10 SECONDS','10 * SECONDS')
+        self.env['saved_bed_sleep_delay']=A.project(bed_rules,'/mob/living/human/proc/saved_bed_sleep_delay','',self.env)
         full=A.extract(human,'/mob/living/human/verb/mob_sleep')
         if legacy_prefix:
             prefix=(Path(__file__).parent/'fixtures/legacy_sleep_prefix.dm').read_text(encoding='utf-8')
@@ -206,6 +217,27 @@ class RestingSleep(unittest.TestCase):
             h=Harness(Actor(True),registered=True,**result)
             self.assertFalse(h.run())
             self.assertEqual((h.prompts,h.wait_calls),([],[]))
+
+    def test_starter_kit_milestone_is_on_the_completed_assigned_sleep_path(self):
+        countdown = A.extract(
+            A.read('code/game/mob/living/carbon/human/human_helpers.dm'),
+            '/mob/living/human/verb/mob_sleep',
+        )
+        self.assertRegex(countdown, r'(?s)if \(do_after\(.*?\n\t{6}if \(!enter_saved_bed_sleep\(\)\)')
+        admission = A.extract(
+            A.read('code/modules/persistence/bed_return.dm'),
+            '/mob/living/human/proc/enter_saved_bed_sleep',
+        )
+        self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'), admission.index('character_rest_note(TRUE)'))
+        self.assertLess(admission.index('character_rest_note(TRUE)'), admission.index('return TRUE'))
+        transition = A.extract(
+            A.read('code/modules/persistence/bed_return.dm'),
+            '/mob/living/human/proc/apply_saved_bed_sleep',
+        )
+        self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'),
+                        admission.index('apply_saved_bed_sleep(bed, owner)'))
+        self.assertLess(transition.index('inducedSSD = TRUE'),
+                        transition.index('persistence_retire_starter_kit(owner, bed)'))
 
     def test_all_preexisting_mask_combinations_and_states_are_unchanged(self):
         self.assertEqual(DEFAULT,13);self.assertEqual(PERMISSION,64)

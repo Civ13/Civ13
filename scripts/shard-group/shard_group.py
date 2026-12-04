@@ -1045,7 +1045,9 @@ class RegionHost(Host):
     def shutdown_warning(self):
         """The group config's current shutdown_warning_seconds (the launcher's Players' warning),
         read at each action so a change applies without a setup; the region's own config if
-        the group config cannot be read."""
+        the group config cannot be read; 0 when the operator skipped the countdown."""
+        if self.warning_skipped():
+            return 0
         try:
             group = load_group(self.config['group_config'])
         except (OSError, ValueError, KeyError):
@@ -1192,6 +1194,13 @@ class RegionHost(Host):
         if self.clear_failed_stage():
             answer['stage_cleared'] = True
         return answer
+
+    def running_stage_operation(self):
+        """The operation id of the stage holding the lock, so a caller who joins it can follow it."""
+        try:
+            return self.stage_lock.read_text().strip() or None
+        except OSError:
+            return (self.read_json(self.stage_file) or {}).get('operation')
 
     def request_stage(self, urgent=False, allow_gateway=False):
         """Build the latest revision beside the running world. urgent: a person is waiting on
@@ -2046,7 +2055,8 @@ class RegionHost(Host):
         except Refused as refusal:
             if 'already being staged' in str(refusal):
                 # The running stage installs it when it finishes (it reads the marker last).
-                return {'accepted': True, 'action': 'stage', 'state': 'asleep', 'already_staging': True}
+                return {'accepted': True, 'action': 'stage', 'state': 'asleep', 'already_staging': True,
+                        'operation': self.running_stage_operation()}
             gaia_host.remove_file(self.install_marker)
             raise
 
@@ -2129,7 +2139,7 @@ class RegionHost(Host):
                 temporary.unlink(missing_ok=True)
         return True
 
-    def request(self, action):
+    def request(self, action, skip_warning=False):
         if fresh_world.pending(self).exists():
             raise Refused('interrupted fresh-world archive: manual recovery required before any host action')
         # Checked before the lock: taking it would create the folder setup needs empty.
@@ -2140,7 +2150,7 @@ class RegionHost(Host):
             return self.update_asleep()
         if action == 'update' and self.platform.listening(self.config['port']):
             raise Refused('stop the region before updating')
-        return super().request(action)
+        return super().request(action, skip_warning=skip_warning)
 
     def request_operator_start(self):
         # A plain Start must not queue the front door or mainland behind a compile
@@ -2202,9 +2212,20 @@ class RegionHost(Host):
     # -- update and restart (in game, launcher) -------------------------------------
     def extra_steps(self, action):
         # The update is built beside the running world first; only a ready build ends it.
-        steps = {'update-unsaved': [self.wait_for_build, self.do_kill_unsaved, self.do_update, self.stop_if_killed, self.do_start],
+        steps = {'update-unsaved': [self.wait_for_build, self.require_update_ready, self.do_kill_unsaved, self.do_update, self.stop_if_killed, self.do_start],
                  'update-handover': [self.wait_for_build, self.do_handover_if_behind]}
         return steps[action]
+
+    def require_update_ready(self, operation):
+        """Refuse an update that do_update would defer (mainland or coastal builds not ready)
+        while the world still runs, so update-unsaved never ends it without a save for nothing.
+        do_update checks again after the kill."""
+        group = load_group(self.config['group_config'])
+        revision = self.configured_revision(group)
+        if not self.mainland_match_can_install(group, revision):
+            raise MainlandUpdateDeferred('the mainland match cannot replace a newer, diverged, or unknown build; the world was left running')
+        self.require_mainland_update_ready(group, revision)
+        self.require_ocean_update_ready(group, revision)
 
     BUILD_WAIT_SECONDS = 7200
 
@@ -2549,7 +2570,13 @@ class RegionHost(Host):
             fields = gaia_host.warning_fields(before, warning)
             if automatic:
                 fields = {**(fields or {}), 'only_if_empty': '1'}
-            if gaia_host.world_unplayed(before):
+            held = [item.name for item in self.save_locks()]
+            if gaia_host.world_unplayed(before) and held:
+                # Gaia, 2026-12-04: the running world still held 2.sav open from its load, and
+                # the unsaved handover failed on its lock file. A save lets go of those files
+                # first, so the world saves after all.
+                self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
+            elif gaia_host.world_unplayed(before):
                 # Nobody has played since this world started: its last save is moved as it is
                 # (Val, 2026-12-02). A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
@@ -4107,7 +4134,8 @@ def update_offline(group, only=None, platform=None):
         except Refused as refusal:
             if 'already being staged' in str(refusal):
                 # The running stage installs it when it finishes (it reads the marker last).
-                accepted[name] = {'accepted': True, 'action': 'stage', 'state': state, 'already_staging': True}
+                accepted[name] = {'accepted': True, 'action': 'stage', 'state': state, 'already_staging': True,
+                                  'operation': host.running_stage_operation()}
                 continue
             gaia_host.remove_file(host.install_marker)
             skipped[name] = str(refusal)
@@ -5411,11 +5439,15 @@ def main(argv=None):
     parser.add_argument('--ckey', help='records: every record about one player key; accounts: the player key to look up')
     parser.add_argument('--search', help='records: records whose key or text holds this')
     parser.add_argument('--export', help='records: write every record to this JSON file')
+    parser.add_argument('--skip-warning', action='store_true',
+                        help='handover: save at once, without the players\' countdown, even with players online')
     parser.add_argument('--scheduled', action='store_true', help=argparse.SUPPRESS)  # maintenance: the host service's daily run
     parser.add_argument('--run', action='store_true', help=argparse.SUPPRESS)  # maintenance: the detached run of Run maintenance now
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     parser.add_argument('--ports-worker', metavar='OPERATION', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.skip_warning and args.action not in gaia_host.SKIP_WARNING_ACTIONS:
+        parser.error('--skip-warning only goes with %s' % ', '.join(gaia_host.SKIP_WARNING_ACTIONS))
     if args.worker:
         # A detached worker is started with one region's own host.json.
         config = json.loads(Path(args.config).read_text(encoding='utf-8'))
@@ -5661,6 +5693,8 @@ def main(argv=None):
                         accepted[region['id']] = host.request_operator_start()
                     elif args.action == 'stage':  # deploy.bat and the launcher's Build update: a person waits
                         accepted[region['id']] = host.request_stage(urgent=True)
+                    elif args.skip_warning:
+                        accepted[region['id']] = host.request(args.action, skip_warning=True)
                     else:
                         accepted[region['id']] = host.request(args.action)
                 except Refused as refusal:

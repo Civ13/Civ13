@@ -41,10 +41,14 @@ class SetupWindow(unittest.TestCase):
 
     def test_values_are_checked_against_what_is_offered(self):
         act = body('/datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)')
-        for guard in ('value in valid_bloodtypes', 'value in setup_hair_styles()', 'value in setup_facial_styles()',
-                      'value == MALE || value == FEMALE', 'max(min(round(value), S.max_age), S.min_age)',
-                      '35 - max(min(round(value), 220), 1)', 'sanitize_name(copytext(value, 1, MAX_NAME_LEN + 1), species)'):
+        for guard in ('value in setup_hair_styles()', 'value in setup_facial_styles()', '35 - max(min(round(value), 220), 1)',
+                      'setup_identity_choice(action, value)'):
             self.assertIn(guard, act)
+        identity = body('/datum/preferences/proc/setup_identity_choice(action, value)')
+        for guard in ('value in valid_bloodtypes', 'value == MALE || value == FEMALE',
+                      'max(min(round(value), S.max_age), S.min_age)',
+                      'sanitize_name(copytext(value, 1, MAX_NAME_LEN + 1), species)'):
+            self.assertIn(guard, identity)
         self.assertIn('var/hex = istext(picked) ? named[picked] : null\n\tif (!hex)\n\t\treturn FALSE', SETUP)
         settings = body('/datum/preferences/proc/setup_settings_act(action, value, mob/user)')
         for guard in ('value in all_ui_styles', 'value in cursors', 'value in client_fps_choices()', 'client_pref.may_toggle(user)'):

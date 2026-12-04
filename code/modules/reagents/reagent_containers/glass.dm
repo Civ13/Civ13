@@ -86,12 +86,16 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 					proper_spill(attacked, reagents.total_volume)
 					return TRUE
 				else if (istype(attacked, /turf/floor/dirt))
-					if (locate(/obj/structure/farming/plant) in attacked)
-						user.visible_message("<span class='notice'>[user] pours the contents of [src] onto [attacked]!</span>", \
-											"<span class='notice'>You pour the contents of [src] onto [attacked].</span>")
-						proper_spill(attacked, amount_per_transfer_from_this)
+					pour_on_crop_plot(attacked, user)
 					return TRUE
 	return FALSE
+
+/obj/item/weapon/reagent_containers/glass/proc/pour_on_crop_plot(turf/plot, mob/user)
+	if (!istype(plot, /turf/floor/dirt) || !(locate(/obj/structure/farming/plant) in plot))
+		return FALSE
+	user.visible_message(SPAN_NOTICE("[user] pours the contents of [src] onto [plot]!"), SPAN_NOTICE("You pour the contents of [src] onto [plot]."))
+	proper_spill(plot, amount_per_transfer_from_this)
+	return TRUE
 
 /obj/item/weapon/reagent_containers/glass/attack(mob/living/M, mob/living/user, target_zone)
 	if (!is_open_container())
@@ -112,6 +116,9 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		return FALSE //all in attackby in pot.dm //TO DO TODO: Rework pot code into a large stationary glass with the ability to cook.
 	if (!is_open_container())
 		return FALSE
+	if (user.a_intent == I_HELP && istype(attacked, /obj/structure/farming/plant) && reagents?.total_volume && !istype(src, /obj/item/weapon/reagent_containers/glass/fire_extinguisher))
+		if (pour_on_crop_plot(attacked.loc, user))
+			return TRUE
 	if (standard_pour_into(user, attacked)) //trying to put into other reagent_container
 		return TRUE
 	if (standard_dispenser_refill(user, attacked)) //trying to refill this container from dispenser

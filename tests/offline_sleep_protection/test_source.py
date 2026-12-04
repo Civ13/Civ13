@@ -52,8 +52,11 @@ class OfflineSleepProtection(unittest.TestCase):
         helpers = read("code/game/mob/living/carbon/human/human_helpers.dm")
         verb = proc(helpers, "/mob/living/human/verb/mob_sleep()")
         wait = verb.index("do_after(src, sleep_delay")
-        self.assertLess(verb.index("var/protection_eligible = offline_sleep_protection_map_allowed() && offline_sleep_province_owned()"), wait)
-        self.assertLess(verb.index("sleep_delay = 10 SECONDS"), wait)
+        self.assertLess(verb.index("sleep_delay = saved_bed_sleep_delay()"), wait)
+        timing = proc(read("code/modules/persistence/bed_return.dm"), "/mob/living/human/proc/saved_bed_sleep_delay()")
+        self.assertIn("offline_sleep_protection_map_allowed() && offline_sleep_province_owned()", timing)
+        self.assertIn("return 2 MINUTES", timing)
+        self.assertIn("return 10 SECONDS", timing)
         self.assertLess(wait, verb.index("enter_saved_bed_sleep()"))
         self.assertLess(wait, verb.index("enter_bed_sleep()"))
         self.assertIn("offline_sleep_protection_map_allowed()", verb)
@@ -127,7 +130,9 @@ class OfflineSleepProtection(unittest.TestCase):
     def test_next_sleep_restores_it(self):
         helpers = read("code/game/mob/living/carbon/human/human_helpers.dm")
         self.assertIn("offline_sleep_protection_lifted = FALSE", proc(helpers, "/mob/living/human/proc/enter_bed_sleep()"))
-        self.assertIn("offline_sleep_protection_lifted = FALSE", proc(read("code/modules/persistence/bed_return.dm"), "/mob/living/human/proc/enter_saved_bed_sleep()"))
+        bed_return = read("code/modules/persistence/bed_return.dm")
+        self.assertIn("apply_saved_bed_sleep(bed, owner)", proc(bed_return, "/mob/living/human/proc/enter_saved_bed_sleep()"))
+        self.assertIn("offline_sleep_protection_lifted = FALSE", proc(bed_return, "/mob/living/human/proc/apply_saved_bed_sleep("))
 
 
 if __name__ == "__main__":

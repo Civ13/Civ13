@@ -21,6 +21,9 @@
 	terrain_height_file = "maps/heights/nomads_gaia.txt"
 	// New nomads start at random on the surface (nomads_start.dm); level 1 is underground.
 	new_player_start_z = 2
+	// Ships, walkers, trains and admin sends arrive on the surface, not the
+	// sea layer under it (ship_edge_crossing.dm, region_edge.dm).
+	edge_crossing_z = 2
 
 /obj/map_metadata/nomads/gaia/weather_policy_choices(list/possibilities)
 	var/list/choices = ..()

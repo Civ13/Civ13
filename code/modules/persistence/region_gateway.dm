@@ -186,8 +186,8 @@
 		</style>"}
 
 // One page of character cards (layout by Fable). A row is list(slot, safe
-// name, kind, summary), where kind is "current", "switch", "wait" or "locked"
-// and summary is the sheet from character_summary_for() or null. tabs is
+// name, kind, summary, wait), where kind is "current", "switch", "wait" or
+// "locked", summary is the saved sheet or null, and wait is in seconds. tabs is
 // ready-made markup placed above the heading. Each card is a portrait, the
 // name and its state, the saved sheet, and the card's one button.
 /proc/region_gateway_roster_page(list/rows, tabs = "")
@@ -229,7 +229,8 @@
 				button = "<a class='gw-btn' href='byond://?gateway_character_slot=[slot]'>Switch</a>"
 			if("wait")
 				pill = "<span class='gw-pill gw-warn'>Resting</span>"
-				detail = "Not ready to play again yet. Your current land's Characters window shows the time left."
+				detail = character_slot_return_wait_message(row[5])
+				button = "<a class='gw-btn' href='byond://?gateway_tab=characters'>Refresh</a>"
 			else
 				pill = "<span class='gw-pill'>Locked</span>"
 				detail = "Verify your account to play this character."
@@ -305,15 +306,16 @@
 			continue
 		var/list/entry = names["[slot]"]
 		var/name = islist(entry) && istext(entry[1]) ? html_encode(entry[1]) : "Character [slot]"
+		var/wait = slot == active ? 0 : character_slot_return_wait(state, slot)
 		var/kind = "locked"
 		if(slot == active)
 			kind = "current"
-		else if(character_slot_return_wait(state, slot))
+		else if(wait)
 			kind = "wait"
 		else if(region_gateway_roster_choice_allowed(C, state, slot))
 			kind = "switch"
 		// The sheet the character's land saved when they last slept in bed.
-		rows += list(list(slot, name, kind, character_summary_for(account, slot)))
+		rows += list(list(slot, name, kind, character_summary_for(account, slot), wait))
 	show_browse(C, region_gateway_roster_page(rows, region_gateway_tabs(C)), "window=gateway_characters;size=700x640")
 	return TRUE
 
@@ -346,22 +348,7 @@
 			return list("wait" = "The character directory is unavailable. No character has been selected or moved.")
 		return list("home" = shard_group.start_region)
 	if(roster)
-		var/list/reply = transfer_bridge.request("/lobby/home", list("ckey" = account))
-		var/list/status = reply?["ok"] && islist(reply["result"]) ? reply["result"] : null
-		switch(status?["state"])
-			if("HOME", "NO_HOME")
-				var/home = status["region"]
-				if(istext(home) && home != shard_group.region && shard_group.peers[home] && (status["state"] != "NO_HOME" || home == shard_group.start_region))
-					return list("home" = home)
-			if("PARKED")
-				var/home = status["home"]
-				if(region_home_parked_land(home))
-					return list("parked" = home)
-			if("PENDING")
-				return list("wait" = "Checking your character's land. Please wait...")
-			if("TRAVELLING")
-				return list("wait" = "Your character is still on its way between lands. It is safe; you are sent on once it arrives.")
-		return list("wait" = "The character directory cannot confirm your land yet. No character has been selected or moved.")
+		return region_gateway_owner_route(account)
 	var/list/answer = transfer_bridge.request("/account", list("ckey" = account, "op" = "claim"))
 	var/list/result = (answer && answer["ok"] && islist(answer["result"])) ? answer["result"] : null
 	if(!result)
@@ -388,6 +375,26 @@
 			message_admins("[account]'s home is recorded as the gateway [shard_group.region], where nobody can play. Send them to a land.")
 			return list("wait" = "Your home land could not be worked out. An admin has been told.")
 	return list("wait" = "The world directory gave no answer yet. Waiting...")
+
+// The roster and the dedicated session use the same non-mutating directory
+// route. Their callers supply an owner established by their own admission.
+/proc/region_gateway_owner_route(owner)
+	var/list/reply = transfer_bridge.request("/lobby/home", list("ckey" = owner))
+	var/list/status = reply?["ok"] && islist(reply["result"]) ? reply["result"] : null
+	switch(status?["state"])
+		if("HOME", "NO_HOME")
+			var/home = status["region"]
+			if(istext(home) && home != shard_group.region && shard_group.peers[home] && (status["state"] != "NO_HOME" || home == shard_group.start_region))
+				return list("home" = home)
+		if("PARKED")
+			var/home = status["home"]
+			if(region_home_parked_land(home))
+				return list("parked" = home)
+		if("PENDING")
+			return list("wait" = "Checking your character's land. Please wait...")
+		if("TRAVELLING")
+			return list("wait" = "Your character is still on its way between lands. It is safe; you are sent on once it arrives.")
+	return list("wait" = "The character directory cannot confirm your land yet. No character has been selected or moved.")
 
 // The practice rooms link a waiting player is offered, or "" without a tutorial
 // region that is up or can be woken (tutorial_region.dm).

@@ -73,7 +73,7 @@ class LevelFreeze(unittest.TestCase):
         # Players who join or arrive mid-save, or click while held, are told too.
         login = read('code/game/mob/login.dm')
         self.assertIn('if(persistence_frozen_levels.len) persistence_freeze_notice(client)', login)
-        click = proc_body(self.restart, '/client/Click(atom/object, location, control, params)')
+        click = proc_body(self.restart, '/client/Click(atom/object, location, control, params, human_input = TRUE)')
         self.assertIn('persistence_freeze_notice(src)', click)
         lifted = proc_body(self.restart, '/proc/persistence_freeze_lifted(save_over)')
         # Only told players hear it; one still held on a frozen level waits.

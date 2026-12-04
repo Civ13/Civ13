@@ -364,17 +364,23 @@
 
 /// Has user drive the animals aboard or off the car with a timed action. Returns 0 when it cannot start.
 /obj/structure/train_livestock_ramp/proc/work(mob/living/user, aboard)
-	if (busy || !istype(user) || user.incapacitated())
+	if (busy || !istype(user) || user.incapacitated() || user.z != z || get_dist(user, src) > 1)
 		return 0
 	var/problem = ramp_problem()
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return 0
+	var/turf/origin = get_turf(src)
+	var/facing = dir
+	var/obj/structure/trains/platform/target = car()
+	var/client/operator = user.client
 	user.visible_message("[user] starts driving the animals [aboard ? "up" : "down"] \the [src].", "You start driving the animals [aboard ? "up the ramp into the car" : "down the ramp out of the car"].")
 	busy = TRUE
 	var/done = do_after(user, LIVESTOCK_RAMP_TIME, src)
 	busy = FALSE
-	if (!done || QDELETED(src))
+	if (!done || QDELETED(src) || QDELETED(user) || user.incapacitated() || user.z != z || get_dist(user, src) > 1)
+		return 0
+	if (user.client != operator || (operator && operator.mob != user) || get_turf(src) != origin || dir != facing || car() != target)
 		return 0
 	problem = ramp_problem()
 	if (problem)
@@ -388,17 +394,25 @@
 	return moved
 
 /obj/structure/train_livestock_ramp/attack_hand(mob/living/user as mob)
-	if (!istype(user) || user.incapacitated() || busy)
+	if (!istype(user) || user.incapacitated() || busy || user.z != z || get_dist(user, src) > 1)
 		return
 	var/problem = ramp_problem()
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return
-	var/list/options = list("Drive the animals aboard" = TRUE, "Drive the animals off the car" = FALSE)
-	var/choice = WWinput(user, "Animals within [LIVESTOCK_RAMP_REACH] tiles behind the ramp go aboard; animals on the car come down.", name, "Cancel", options + "Cancel")
-	if (!(choice in options) || QDELETED(src) || get_dist(user, src) > 1)
+	var/turf/origin = get_turf(src)
+	var/facing = dir
+	var/obj/structure/trains/platform/target = car()
+	var/client/operator = user.client
+	var/list/rows = list(
+		picker_option("Drive the animals aboard", "Move livestock from the pen onto free places on the car.", target, value = "aboard"),
+		picker_option("Drive the animals off the car", "Bring livestock down to free places in the pen.", src, value = "off"))
+	var/choice = pick_option(user, "Animals within [LIVESTOCK_RAMP_REACH] tiles behind the ramp go aboard; animals on the car come down.", name, rows)
+	if (!choice || QDELETED(src) || QDELETED(user) || user.z != z || get_dist(user, src) > 1)
 		return
-	work(user, options[choice])
+	if (user.client != operator || (operator && operator.mob != user) || get_turf(src) != origin || dir != facing || car() != target)
+		return
+	work(user, choice == "aboard")
 
 /obj/structure/train_livestock_ramp/attackby(obj/item/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))

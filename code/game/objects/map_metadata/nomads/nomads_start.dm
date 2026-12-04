@@ -89,8 +89,8 @@
 		return town_turf
 	// Existing home-bed respawns are distinct from first starts, just as saved
 	// body reclaim is. Match the established region_home_bed_spawn contract.
-	if (region_home_enabled() && lobby.client && !IsGuestKey(lobby.client.key))
-		var/obj/structure/bed/B = region_home_bed(lobby.client.owner_key())
+	if (region_home_enabled())
+		var/obj/structure/bed/B = region_home_bed(lobby.fresh_spawn_owner())
 		if (B && B.valid_start_bed(null))
 			return get_turf(B)
 	// An account in its first two days starts near people (newcomer_start.dm).

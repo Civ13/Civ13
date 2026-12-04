@@ -176,10 +176,19 @@
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
 		return "This bed is not on solid, dry floor or a deck. Use a bed on solid ground or aboard."
+	return saved_bed_placement_refusal(bed)
+
+/// Checks the placement rules common to connected and already-assigned bedside sleep.
+/mob/living/human/proc/saved_bed_placement_refusal(obj/structure/bed/bed)
 	if(buckled && buckled != bed) return "Get up from where you are sitting, then try Sleep again."
 	var/exiled = justice_exile_refusal(src, get_turf(bed))
 	if(exiled) return "You cannot claim a bed here: [exiled]."
 	return null
+
+/// Uses the ordinary two-minute delay only where offline sleep would be protected.
+/mob/living/human/proc/saved_bed_sleep_delay()
+	if(offline_sleep_protection_map_allowed() && offline_sleep_province_owned()) return 2 MINUTES
+	return 10 SECONDS
 
 /mob/living/human/proc/enter_saved_bed_sleep()
 	if(!persistence_bed_return_enabled() || inducedSSD || saved_bed_sleep_refusal()) return FALSE
@@ -193,6 +202,12 @@
 	bed.persistence_bed_owner_ckey = owner
 	record_persistence_owner()
 	accolade_meet_mob(src, "settled")
+	apply_saved_bed_sleep(bed, owner)
+	character_rest_note(TRUE) // character_rest.dm
+	return TRUE
+
+/// Applies the ordinary sleep effects after the caller has completed admission and settling.
+/mob/living/human/proc/apply_saved_bed_sleep(obj/structure/bed/bed, owner)
 	lastx = x
 	lasty = y
 	lastz = z
@@ -201,8 +216,8 @@
 	offline_sleep_protection_lifted = FALSE
 	if(s_active) s_active.close(src)
 	sleep_update()
-	character_rest_note(TRUE) // character_rest.dm
-	return TRUE
+	if(bed && bed.loc == loc && persistence_round_active())
+		persistence_retire_starter_kit(owner, bed)
 
 /map_storage/proc/character_return_turf(mob/living/human/H)
 	var/turf/fallback = get_turf(H)

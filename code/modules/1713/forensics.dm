@@ -518,6 +518,11 @@ proc/is_complete_print(var/print)
 	var/on = 0
 	var/step_alpha = 50
 
+/obj/item/device/uv_light/after_load()
+	..()
+	if(on)
+		processing_objects |= src
+
 /obj/item/device/uv_light/attack_self(var/mob/user)
 	on = !on
 	if(on)

@@ -45,6 +45,10 @@
 	var/tmp/list/crew_tiles
 	// The voyage fields each crew member carries (travel_extra()), by mob.
 	var/tmp/list/pending
+	var/tmp/datum/managed_sea_passage/managed_passage
+	var/tmp/datum/sleep_sailing/berth_order
+	var/tmp/mob/living/human/berth_pilot
+	var/tmp/datum/agent_sea_crossing/agent_order
 
 /obj/structure/region_gate/sea_crossing/accepts_arrivals()
 	return FALSE
@@ -64,12 +68,24 @@
 /obj/structure/region_gate/sea_crossing/departure_in_place()
 	return TRUE
 
+/obj/structure/region_gate/sea_crossing/proc/managed_escrow_current()
+	return !QDELETED(helm) && helm.crossing_continues(course_hold, chart_voyage) && managed_passage?.escrow_current()
+
+/obj/structure/region_gate/sea_crossing/departure_already_held()
+	// cross() already holds the exact sailor, the helm and every deck tile.
+	return managed_passage?.current() || ..()
+
+/obj/structure/region_gate/sea_crossing/departure_fast_escrow()
+	return !agent_order
+
 /obj/structure/region_gate/sea_crossing/departure_member_near(mob/living/human/H)
 	return !QDELETED(helm) && !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
 
 /obj/structure/region_gate/sea_crossing/departure_prepare_party(list/ready)
 	if (QDELETED(helm) || !helm.crossing_continues(course_hold, chart_voyage))
 		return "The crossing was called off."
+	if (managed_passage && !managed_passage.escrow_current())
+		return "The managed helm crossing is no longer authorized."
 	var/list/lead = pending[ready[1]]
 	var/reason = helm.crossing_refusal(null, islist(lead["sea_edge"]) ? destination : null)
 	if (reason)
@@ -87,6 +103,28 @@
 		log_game("Sea crossing: the [record["name"]] made a record that does not pass its own check at [x],[y],[z]; she stays.")
 		return "She cannot be made ready for the crossing here. Ask an admin."
 	lead["ship"] = record
+	if (agent_order)
+		var/why = agent_order.refusal()
+		if (why)
+			return why
+		lead["sea_berth"] = agent_order.berth_record()
+	if (berth_order)
+		var/why = berth_order.passage_refusal(berth_pilot, destination)
+		if (why)
+			return why
+		lead["sea_berth"] = berth_order.berth_record()
+	return null
+
+/obj/structure/region_gate/sea_crossing/departure_escrow_guard(datum/travel_hold/hold)
+	if (managed_passage)
+		return CALLBACK(src, PROC_REF(managed_escrow_current))
+	if (agent_order)
+		var/list/lead = pending[agent_order.sailor]
+		return CALLBACK(agent_order, TYPE_PROC_REF(/datum/agent_sea_crossing, seal), hold, course_hold, lead["sea_berth"])
+	if (berth_order)
+		berth_order.escrow_hold = hold
+		var/list/lead = pending[berth_order.sailor]
+		return CALLBACK(berth_order, TYPE_PROC_REF(/datum/sleep_sailing, seal_passage), berth_pilot, destination, course_hold, lead["sea_berth"], lead["sea_edge"], crew_tiles)
 	return null
 
 /obj/structure/region_gate/sea_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
@@ -248,34 +286,35 @@
 		B[2] = min(B[2], O[2])
 		B[3] = max(B[3], O[1])
 		B[4] = max(B[4], O[2])
+	// The sea directly under a blocked coast can also be deep water.
+	var/z = map ? map.edge_crossing_z : 1
 	for (var/side in sides)
 		for (var/depth = 2, depth <= SEA_CROSSING_ANCHOR_DEPTH, depth += 2)
-			for (var/z = world.maxz, z >= 1, z--)
-				var/along_max = (side == NORTH || side == SOUTH) ? world.maxx : world.maxy
-				var/start = rand(0, 4)
-				for (var/a = 1 + start, a <= along_max, a += 5)
-					var/x
-					var/y
-					switch (side)
-						if (NORTH)
-							x = a
-							y = world.maxy - depth - B[4]
-						if (SOUTH)
-							x = a
-							y = 1 + depth - B[2]
-						if (EAST)
-							x = world.maxx - depth - B[3]
-							y = a
-						else
-							x = 1 + depth - B[1]
-							y = a
-					if (x + B[1] < 1 || y + B[2] < 1 || x + B[3] > world.maxx || y + B[4] > world.maxy)
-						continue
-					var/turf/P = locate(x, y, z)
-					if (!P || !sea_crossing_water(P))
-						continue
-					if (sea_crossing_fits(offsets, x, y, z, hold, upper))
-						return P
+			var/along_max = (side == NORTH || side == SOUTH) ? world.maxx : world.maxy
+			var/start = rand(0, 4)
+			for (var/a = 1 + start, a <= along_max, a += 5)
+				var/x
+				var/y
+				switch (side)
+					if (NORTH)
+						x = a
+						y = world.maxy - depth - B[4]
+					if (SOUTH)
+						x = a
+						y = 1 + depth - B[2]
+					if (EAST)
+						x = world.maxx - depth - B[3]
+						y = a
+					else
+						x = 1 + depth - B[1]
+						y = a
+				if (x + B[1] < 1 || y + B[2] < 1 || x + B[3] > world.maxx || y + B[4] > world.maxy)
+					continue
+				var/turf/P = locate(x, y, z)
+				if (!P || !sea_crossing_water(P))
+					continue
+				if (sea_crossing_fits(offsets, x, y, z, hold, upper))
+					return P
 	return null
 
 // ---------------------------------------------------------------- the record
@@ -338,7 +377,7 @@
 		return "She is not commissioned."
 	// crew: humans aboard; refused: what stays, by name; blocking: what is
 	// marked on deck for a moment so the crew can find it.
-	var/list/S = list("crew" = list(), "refused" = list(), "blocking" = list(), "items" = 0, "cargo" = 0)
+	var/list/S = list("crew" = list(), "refused" = list(), "blocking" = list(), "items" = 0, "cargo" = 0, "electrical" = list())
 	var/list/tiles = list()
 	var/list/hold = list()
 	var/list/upper = list()
@@ -400,6 +439,14 @@
 	// Her bilge, seams, patches and bottom cross with her (hull_ledger.dm).
 	if (C.ledger)
 		record["ledger"] = C.ledger.to_list()
+	var/wiring = sea_wiring_pack(record, S["electrical"])
+	if (istext(wiring))
+		return "She cannot cross yet: [wiring]."
+	if (length(wiring))
+		record["v"] = 2
+		record["wiring"] = wiring
+		if (!sea_wiring_valid(record))
+			return "She cannot cross yet: her wiring layout cannot be carried."
 	if (length(json_encode(record)) > SEA_CROSSING_RECORD_MAX)
 		return "She is too big and too laden to cross. Put some of her cargo ashore."
 	return list("record" = record, "crew" = S["crew"])
@@ -425,6 +472,12 @@
 		// Ghosts and admin observers float over the deck; they are not aboard (craft_cargo.dm).
 		if (region_travel_ignorable(M) || !M.craft_cargo())
 			continue
+		if (isobj(M))
+			var/obj/O = M
+			if ((O.powersource || istype(O, /obj/structure/cable) || (istype(O, /obj/item/connector) && O.anchored)) && !sea_wiring_kind(O.type))
+				refused |= "[O.name] (unsupported electrical fitting)"
+				blocking |= O
+				continue
 		if (ishuman(M))
 			var/mob/living/human/H = M
 			if (H.stat != DEAD)
@@ -512,7 +565,9 @@
 				blocking |= M
 				continue
 			S["items"] = S["items"] + 1
-			entries += list(list("i", entry[1], entry[2]))
+			var/list/item = list("i", entry[1], entry[2])
+			sea_wiring_note(S, M, item)
+			entries += list(item)
 			continue
 		// An engine goes whole, with where its fuel tank stands beside it, so
 		// the two are coupled again on arrival (sea_crossing_couple_tanks).
@@ -523,6 +578,7 @@
 				blocking |= M
 				continue
 			S["cargo"] = S["cargo"] + 1
+			sea_wiring_note(S, M, engine)
 			entries += list(engine)
 			continue
 		// A barrel, a table, a cart, a canoe, a machine: anything else goes whole.
@@ -532,6 +588,7 @@
 			blocking |= M
 			continue
 		S["cargo"] = S["cargo"] + 1
+		sea_wiring_note(S, M, structure)
 		entries += list(structure)
 	return entries
 
@@ -569,7 +626,7 @@ var/global/list/sea_crossing_marked = list()
 // TRUE when a record could be built: types, numbers and items all as packing makes them.
 /// Returns TRUE when R is a valid saved ship record.
 /proc/sea_crossing_record_ok(list/R)
-	if (!islist(R) || R["v"] != 1 || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
+	if (!islist(R) || !(R["v"] in list(1, 2)) || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
 		return FALSE
 	if (!istext(R["papers"]) || length(R["papers"]) > 4000)
 		return FALSE
@@ -632,6 +689,8 @@ var/global/list/sea_crossing_marked = list()
 	else if (!isnull(R["top"]))
 		return FALSE
 	if (!sea_crossing_vehicles_ok(R))
+		return FALSE
+	if (R["v"] == 2 ? !sea_wiring_valid(R) : !isnull(R["wiring"]))
 		return FALSE
 	var/has_pivot = counts[3]
 	var/items = counts[1]
@@ -768,7 +827,15 @@ var/global/list/sea_crossing_marked = list()
 	var/list/offsets = list()
 	for (var/list/tile in R["tiles"])
 		offsets += list(list(tile[1], tile[2]))
-	if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z))
+	var/list/electrical
+	if (R["wiring"])
+		if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z, sea_crossing_hold_offsets(R), sea_crossing_upper_offsets(R)))
+			return null
+		electrical = list()
+		for (var/list/N in sea_wiring_nodes(R))
+			var/list/entry = N[5]
+			electrical[entry] = TRUE
+	else if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z))
 		return null
 	var/list/made = list()
 	for (var/list/tile in R["tiles"])
@@ -778,7 +845,7 @@ var/global/list/sea_crossing_marked = list()
 				qdel(A)
 			return null
 		for (var/list/E in tile[3])
-			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical)
 			if (thing)
 				made += thing
 	var/list/hold_made = list()
@@ -793,7 +860,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!in_hold && (E[1] == "c" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold)
+			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold, electrical)
 			if (thing)
 				hold_made += thing
 	if (R["hold"] && !hollowed.len)
@@ -813,7 +880,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs, electrical = electrical)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -844,7 +911,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs, electrical = electrical)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -878,8 +945,9 @@ var/global/list/sea_crossing_marked = list()
 	// After a turn, a fresh survey can discover the same tiles in a different
 	// order. Bay keys refer to the source ship's order, not survey order.
 	var/list/bay_offsets = (islist(ledger) && islist(ledger["bays"])) ? offsets : null
-	var/problem = tiller.commission(R["name"], R["dir"], bay_offsets)
-	if (problem && bay_offsets)
+	var/wiring_ready = !electrical || sea_wiring_restore(R, electrical)
+	var/problem = wiring_ready ? tiller.commission(R["name"], R["dir"], bay_offsets) : "Her wiring could not be rebuilt."
+	if (problem && bay_offsets && wiring_ready)
 		// A hull that surveys differently still arrives; only her compartment
 		// water map is dropped, so the bilge keeps its total but evens out.
 		log_game("Sea crossing: the [R["name"]] at [pivot.x],[pivot.y],[pivot.z] kept no compartment water map: [problem].")
@@ -928,7 +996,21 @@ var/global/list/sea_crossing_marked = list()
 // Builds one deck entry E at T. in_hold: T is a tile of her hold, and a floor
 // hollows it first. Returns what was made, or null.
 /// Builds the object or mob for one saved entry E on turf T and returns it.
-/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE)
+/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE, list/electrical = null)
+	if (!electrical?[E])
+		return sea_crossing_make_entry(E, T, skip_mobs, in_hold)
+	var/atom/movable/part
+	if (E[1] == "i")
+		// A standard riser normally searches its new surroundings in after_load.
+		// A crossing restores only the connections recorded aboard this hull.
+		part = sea_wiring_build_riser(E, T)
+	else
+		part = sea_crossing_make_entry(E, T, skip_mobs, in_hold)
+	electrical[E] = part
+	return part
+
+/// Constructs one validated deck entry during arrival.
+/proc/sea_crossing_make_entry(list/E, turf/T, skip_mobs, in_hold)
 	var/path = E[1] == "i" ? null : text2path(E[2])
 	switch (E[1])
 		if ("u")
@@ -1014,6 +1096,11 @@ var/global/list/sea_crossing_marked = list()
 	var/list/hold = islist(R["hold"]) ? R["hold"] : list()
 	var/list/upper = islist(R["upper"]) ? R["upper"] : list()
 	var/list/top = islist(R["top"]) ? R["top"] : list()
+	var/list/risers = list()
+	if (R["wiring"])
+		for (var/list/N in sea_wiring_nodes(R))
+			if (N[1] == "riser")
+				risers[N[5]] = TRUE
 	sea_chart_restore(R["sea_chart"], T)
 	sea_crossing_wreck_vehicles(R, T)
 	for (var/list/tile in R["tiles"] + hold + upper + top)
@@ -1022,7 +1109,10 @@ var/global/list/sea_crossing_marked = list()
 				for (var/list/I in E[4])
 					region_travel_make_worn(I[1], I[2], T)
 			else if (E[1] == "i")
-				region_travel_make_worn(E[2], E[3], T)
+				if (risers[E])
+					sea_wiring_build_riser(E, T, TRUE)
+				else
+					region_travel_make_worn(E[2], E[3], T)
 			else if (E[1] == "g" && !(skip_mobs && sea_crossing_entry_mob(E)))
 				sea_crossing_cargo_build(E, T)
 			else if (E[1] == "e")
@@ -1142,6 +1232,7 @@ var/global/list/sea_crossing_marked = list()
 	// answer, "departing"), "until" (world.time) and "busy" (a crossing is
 	// at work on it). Nothing else may send her anywhere meanwhile.
 	var/tmp/list/crossing_hold = null
+	var/tmp/datum/managed_sea_passage/managed_passage
 	// An admin is sending her (region_admin_send.dm): she may leave from
 	// anywhere on the water, and who sent her rides with the crew.
 	var/tmp/admin_crossing = FALSE
@@ -1340,13 +1431,28 @@ var/global/list/sea_crossing_marked = list()
 // the voyage she makes the crossing on (ship_voyage.dm), else a new one.
 // Whatever she is bound for holds until she leaves or it ends (crossing_wake()).
 /// Starts the crossing to land id. Returns an error string when it is refused.
-/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)
+/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null, datum/sleep_sailing/berth_order = null, datum/agent_sea_crossing/agent_order = null)
+	if (agent_order)
+		if (admin_crossing || voyage || berth_order || agent_order.helm != src || agent_order.sailor != notify || agent_order.route[1] != id || !agent_order.started)
+			return "This is not the assigned AI character crossing."
+		var/why = agent_order.refusal()
+		if (why)
+			return why
+	if (berth_order)
+		if (admin_crossing || voyage || !islist(sea_edge) || berth_order != craft?.sleep_sailing)
+			return "This crossing does not take a sleeping passage order."
+		var/why = berth_order.passage_refusal(notify, id)
+		if (why)
+			return why
 	var/reason = crossing_refusal(notify, islist(sea_edge) ? id : null)
 	if (reason)
 		return reason
 	var/list/peer = shard_group.peers[id]
 	if (!peer)
 		return "That land is not known here."
+	var/datum/managed_sea_passage/passage = managed_passage
+	if (passage && (passage.controller.body != notify || passage.destination != id || voyage || admin_crossing || berth_order || agent_order || !islist(sea_edge) || peer["state"] != "UP"))
+		return "The managed character holds this helm for its crossing."
 	if (shard_group.peer_transfers_held(id))
 		return "No ship can make landfall there for now: that land is closed to arrivals. Ask an admin."
 	// An admin's send (region_admin_send.dm) overrides what she was bound for.
@@ -1361,15 +1467,27 @@ var/global/list/sea_crossing_marked = list()
 	// Everyone aboard is held still and she is guarded, from here until she
 	// leaves or stays (travel_hold.dm).
 	var/datum/travel_hold/held = crossing_travel_hold(peer["name"])
+	if (passage)
+		passage.hold = held
+		if (!passage.current())
+			travel_hold_end(held)
+			return "The managed helm crossing is no longer authorized."
+	if (agent_order)
+		agent_order.crossing_hold = held
 	// A runtime part way must never leave her crew frozen or her helm locked
 	// to a crossing that is no longer at work.
+	if (berth_order)
+		berth_order.passage_hold = held
+		berth_order.passage_pilot_session = notify.client
 	try
-		. = cross_on(id, notify, voyage, sea_edge)
+		. = cross_on(id, notify, voyage, sea_edge, berth_order, agent_order)
 	catch(var/exception/e)
 		log_game("Sea crossing: [craft ? "the [craft.name]" : "a ship"]'s crossing to [id] stopped part way: [e.name] ([e.file]:[e.line]).")
 		if (!QDELETED(src))
 			crossing_hold = null
 		. = "The crossing could not be made. She stays here."
+	if (berth_order)
+		berth_order.end_passage(!!.)
 	travel_hold_end(held)
 
 // Everyone aboard her held still, her decks and tiller guarded.
@@ -1390,10 +1508,14 @@ var/global/list/sea_crossing_marked = list()
 
 // The rest of cross(), with everyone aboard held still.
 /// Continues a crossing to land id once it is awake. Returns an error string when it fails.
-/obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge)
+/obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge, datum/sleep_sailing/berth_order, datum/agent_sea_crossing/agent_order)
 	var/list/peer = shard_group.peers[id]
+	if (managed_passage && !managed_passage.current())
+		return "The managed helm crossing is no longer authorized."
 	var/list/hold = null
 	if (peer["state"] != "UP")
+		if (berth_order || agent_order)
+			return "The destination is no longer awake."
 		var/woke = crossing_wake(id, notify, voyage)
 		if (istext(woke))
 			return woke
@@ -1403,7 +1525,7 @@ var/global/list/sea_crossing_marked = list()
 		hold = crossing_hold_current() || crossing_hold_take("departing", id, voyage)
 		hold["busy"] = TRUE
 		hold["state"] = "departing"
-	. = cross_away(id, voyage, hold, sea_edge)
+	. = cross_away(id, voyage, hold, sea_edge, berth_order, notify, agent_order)
 	if (. && crossing_hold_is(hold))
 		// She stays, and her helm is her crew's again at once. Holding her
 		// course until the wake ran out left the tiller locked for minutes
@@ -1417,7 +1539,7 @@ var/global/list/sea_crossing_marked = list()
 // The rest of a crossing, once the land answers: she is packed and her crew
 // go. Null when she left, else why not.
 /// Sends the ship away across the crossing under the given hold. Returns an error string on failure.
-/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)
+/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null, datum/sleep_sailing/berth_order = null, mob/living/human/berth_pilot = null, datum/agent_sea_crossing/agent_order = null)
 	var/build_problem = transfer_bridge.travel_build_problem(id)
 	if (!crossing_continues(hold, voyage))
 		return "The crossing was called off."
@@ -1443,19 +1565,36 @@ var/global/list/sea_crossing_marked = list()
 	var/list/crew = packed["crew"]
 	if (!crew.len)
 		return "Nobody is aboard to sail her."
+	var/datum/managed_sea_passage/passage = managed_passage
+	if (passage && (!passage.current() || crew.len != 1 || crew[1] != passage.controller.body))
+		return "The managed crossing needs its authorized sailor alone at the helm."
+	if (agent_order && (crew.len != 1 || crew[1] != agent_order.sailor))
+		return "The AI crossing order covers only the player's character."
+	if (berth_order)
+		if (!berth_order.refresh_custody() || !crossing_continues(hold, voyage))
+			return "The sleeping passenger has no current custody proof."
+		var/why = berth_order.passage_refusal(berth_pilot, id)
+		if (why)
+			return why
+		if (!(berth_order.sailor in crew) || !(berth_pilot in crew))
+			return "The passenger or awake sailor left the ship."
+		// The berth passenger carries the ship record so their bed can be
+		// validated without another body's packet or arrival order.
+		crew -= berth_order.sailor
+		crew.Insert(1, berth_order.sailor)
 	// Who set out on her voyage (ship_voyage.dm): one of them who logged out at
 	// sea still goes with her (live report 2026-11-19: a crew stuck off the
 	// coast because a crewmate had logged out on the way).
 	var/list/sailed = (voyage && islist(src.voyage) && islist(src.voyage["crew"])) ? src.voyage["crew"] : list()
 	for (var/mob/living/human/H in crew)
 		var/problem = null
-		var/logged_out = !H.client && H.persistence_owner_ckey && (admin_crossing || (H.persistence_owner_ckey in sailed))
+		var/logged_out = !H.client && H.persistence_owner_ckey && (admin_crossing || (H.persistence_owner_ckey in sailed) || (agent_order?.sailor == H && agent_order.can_sail_unattended()))
 		// An admin's crossing (region_admin_send.dm) also takes a logged-out player's body.
 		if (H.client && IsGuestKey(H.client.key))
 			problem = "[H.real_name] plays as a guest, and only players with a BYOND account can make the crossing"
-		else if (!H.client && !logged_out && !agent_travel_account(H))
+		else if (!logged_out && !crossing_player_present(H) && passage?.controller.body != H && !agent_travel_account(H))
 			problem = H.persistence_owner_ckey ? "[H.real_name] is logged out. Wake them or put them ashore" : "[H.real_name] has no player to go with them. Put them ashore"
-		else if ((logged_out ? H.stat == DEAD : H.stat != CONSCIOUS) || H.restrained())
+		else if (((logged_out ? H.stat == DEAD : H.stat != CONSCIOUS) && H != berth_order?.sailor) || H.restrained())
 			problem = "[H.real_name] cannot make the crossing like this"
 		else
 			var/list/items = H.region_travel_items()
@@ -1475,6 +1614,10 @@ var/global/list/sea_crossing_marked = list()
 	gate.helm = src
 	gate.course_hold = hold
 	gate.chart_voyage = chart_voyage
+	gate.managed_passage = passage
+	gate.berth_order = berth_order
+	gate.berth_pilot = berth_pilot
+	gate.agent_order = agent_order
 	gate.crew_tiles = list()
 	gate.pending = list()
 	for (var/mob/living/human/H in crew)
@@ -1508,16 +1651,19 @@ var/global/list/sea_crossing_marked = list()
 			to_chat(H, SPAN_WARNING("You stay aboard: [result]"))
 	return "Nobody could make the crossing."
 
+/obj/structure/hull_tiller/proc/crossing_player_present(mob/living/human/H)
+	return !!H.client
+
 // ---------------------------------------------------------------- arriving
 
 // TRUE when a travel payload's crossing fields are absent or well formed.
 /// Returns TRUE when crossing payload P is well formed.
 /proc/sea_crossing_payload_ok(list/P)
 	if (isnull(P["voyage"]))
-		return isnull(P["ship"])
+		return isnull(P["ship"]) && !("sea_berth" in P)
 	if (!istext(P["voyage"]) || !length(P["voyage"]) || length(P["voyage"]) > 64)
 		return FALSE
-	return isnull(P["ship"]) || sea_crossing_record_ok(P["ship"])
+	return (isnull(P["ship"]) || sea_crossing_record_ok(P["ship"])) && sea_berth_payload_ok(P)
 
 // Ships built from a crossing this round, so their crew find them.
 var/global/list/sea_crossing_tillers = list()
@@ -1546,16 +1692,17 @@ var/global/list/sea_crossing_tillers = list()
 		var/turf/pivot = null
 		var/list/hold = sea_crossing_hold_offsets(R)
 		var/list/upper = sea_crossing_upper_offsets(R)
+		var/wired = !!R["wiring"]
 		// A crossing refused at the far side comes back where she left, if the water is still free.
 		if (!incoming)
 			var/list/from = R["from"]
-			if (sea_crossing_fits(offsets, from[1], from[2], from[3]))
+			if (sea_crossing_fits(offsets, from[1], from[2], from[3], wired ? hold : null, wired ? upper : null))
 				pivot = locate(from[1], from[2], from[3])
 		// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
 		if (!pivot && incoming && islist(P["sea_edge"]))
 			if (hold.len || upper.len)
 				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)
-			if (!pivot)
+			if (!pivot && !wired)
 				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"])
 		var/list/sides = incoming ? sea_crossing_sides(P["from"]) : cardinal
 		// Water with ground below for her hold and open air above for her
@@ -1563,7 +1710,7 @@ var/global/list/sea_crossing_tillers = list()
 		// deck carried is then stowed on deck).
 		if (!pivot && (hold.len || upper.len))
 			pivot = sea_crossing_anchorage(offsets, sides, hold, upper)
-		if (!pivot)
+		if (!pivot && !wired)
 			pivot = sea_crossing_anchorage(offsets, sides)
 		if (pivot)
 			tiller = sea_crossing_build(R, pivot, P["voyage"])
@@ -1580,6 +1727,9 @@ var/global/list/sea_crossing_tillers = list()
 			return ashore
 	if (!tiller)
 		return null
+	var/turf/berth_turf = sea_berth_turf(P, tiller, incoming)
+	if (berth_turf)
+		return berth_turf
 	var/datum/craft_body/built/B = tiller.body()
 	var/list/deck = B ? B.cells() : list()
 	return deck.len ? pick(deck) : get_turf(tiller)
@@ -1589,6 +1739,7 @@ var/global/list/sea_crossing_tillers = list()
 	if (!istype(H) || !islist(P) || !istext(P["voyage"]))
 		return
 	var/obj/structure/hull_tiller/tiller = sea_crossing_ship(P["voyage"])
+	sea_berth_restore(H, P, tiller, incoming)
 	if (tiller && get_dist(H, tiller) <= 30)
 		to_chat(H, SPAN_NOTICE(incoming ? "The [tiller.craft.name] lies at anchor off [continent_place(P["from"]) ? "the coast" : "an unknown coast"]." : "The crossing was turned back. The [tiller.craft.name] lies at anchor where she set out."))
 	else if (islist(P["ship"]))

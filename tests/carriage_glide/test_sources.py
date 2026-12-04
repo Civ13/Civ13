@@ -194,6 +194,15 @@ class Sources(unittest.TestCase):
         stale='\trelease_stale_ride_glides()\n'
         self.assertEqual(s.count(stale),1)
         s=s.replace(stale,'')
+        headlamp = (
+            '\t// The headlamp follows the engine even if it stalls while parked.\n'
+            '\tif (light_range && engine && !engine.on)\n'
+            '\t\tset_light(0)\n'
+        )
+        self.assertIn(headlamp, proc(s, '/obj/structure/vehicle/proc/safety_check'),
+                      'The reviewed headlamp cleanup changed or moved')
+        self.assertEqual(s.count(headlamp), 1, 'Expected exactly one headlamp cleanup block')
+        s = s.replace(headlamp, '', 1)
         leased=('\t// Riders and cargo glide with the vehicle for this leg (see the leases below).\n'
             '\tvar/datum/carriage_glide_lease/lease = claim_ride_glides(m_dir, interval)\n\ttry\n')
         self.assertEqual(s.count(leased),1)

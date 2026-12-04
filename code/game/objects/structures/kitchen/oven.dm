@@ -286,7 +286,7 @@
 
 /obj/structure/oven/fireplace
 	name = "campfire"
-	desc = "A campfire made with wood logs."
+	desc = "A fire built from wood logs for light and heat. Upgrade it to a campfire-built stone kiln to boil water in a suitable pot or work metal."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "fireplace"
 	layer = 2.9
@@ -312,6 +312,13 @@
 /obj/structure/oven/fireplace/persistence_runtime_var(key)
 	return key == "stone_boil_busy" || key == "stone_boil_epoch" || key == "stone_upgrade_busy" || ..()
 
+/obj/structure/oven/fireplace/after_load()
+	..()
+	if (on && looping)
+		var/epoch = ++fire_epoch
+		keep_fire_on(epoch, TRUE)
+		keep_sound_on(epoch)
+
 /// Keeps the fireplace sound looping while it is lit, unless a newer lighting epoch exists.
 /obj/structure/oven/fireplace/proc/keep_sound_on(epoch)
 	if (QDELETED(src) || epoch != fire_epoch)
@@ -322,7 +329,7 @@
 			keep_sound_on(epoch)
 
 /// Keeps the fireplace burning while it is lit, unless a newer lighting epoch exists or it floods.
-/obj/structure/oven/fireplace/proc/keep_fire_on(epoch)
+/obj/structure/oven/fireplace/proc/keep_fire_on(epoch, resume_paid_cycle = FALSE)
 	if (QDELETED(src) || epoch != fire_epoch)
 		return // A newer lighting owns the fire loop.
 	if (on && looping && fuel > 0 && flood_douses(src))
@@ -333,9 +340,11 @@
 		update_icon()
 		return
 	if (on && looping && fuel > 0)
-		set_light(5)
-		update_icon()
-		fire_loop()
+		// A saved fire already paid for its current interval and retains its light.
+		if (!resume_paid_cycle)
+			set_light(5)
+			update_icon()
+			fire_loop()
 		spawn(600) // 1 minute
 			keep_fire_on(epoch)
 	else
@@ -414,7 +423,7 @@
 
 /obj/structure/oven/woodstove
 	name = "wood stove"
-	desc = "A stove fueled with wood logs."
+	desc = "A stove fueled with wood logs. Its oven fires shaped clay, including bowls, casting molds and written clay tablets."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "woodstove"
 	layer = 2.9

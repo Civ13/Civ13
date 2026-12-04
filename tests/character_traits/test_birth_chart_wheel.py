@@ -98,7 +98,7 @@ class BirthChartWheel(unittest.TestCase):
 
     def test_initial_spawn_once_and_transfer_leave_legacy_unknown(self):
         self.assertEqual(JOIN.count("new_character.record_birth_chart()"), 1)
-        self.assertIn("faction_start_apply(new_character)\n\tnew_character.record_birth_chart()\n\tnew_character.key", JOIN)
+        self.assertIn("faction_start_apply(new_character)\n\tnew_character.record_birth_chart()\n\tattach_fresh_character(new_character)", JOIN)
         capture = body(MODEL, "/mob/living/human/proc/record_birth_chart()")
         self.assertIn("birth_chart_record || persistence_restored", capture)
         self.assertIn("var/list/now = world_calendar_now()", capture)

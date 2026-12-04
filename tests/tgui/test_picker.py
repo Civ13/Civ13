@@ -33,7 +33,9 @@ class PickerContract(unittest.TestCase):
         pick = section(PICKER, '/proc/pick_option(', '#undef')
         self.assertIn('if (C && !C.modern_ui_failed)', pick)
         self.assertIn('var/fell_back = picker.fell_back', pick)
-        self.assertLess(pick.index('qdel(picker)'), pick.index('WWinput(user, message, title, default_name, names)'))
+        fallback = 'WWinput(user, isnull(classic_message) ? message : classic_message, title, default_name, names)'
+        self.assertLess(pick.index('qdel(picker)'), pick.index(fallback))
+        self.assertIn('new(user, message, title, options, default)', pick)
         # Options that cannot be picked never reach the classic list.
         classic = pick[pick.index('// The classic list'):]
         self.assertLess(classic.index('if (O["disabled"])\n\t\t\tcontinue'), classic.index('names += O["name"]'))

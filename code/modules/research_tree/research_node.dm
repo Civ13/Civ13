@@ -225,6 +225,9 @@ var/global/list/node_grid_col_cache = null
 	if (_prereqs)
 		prereqs = _prereqs
 
+/datum/research_node/proc/has_portable_research_prototype()
+	return mode == RESEARCH_MODE_PROTOTYPE && ispath(prototype_type, /obj/item)
+
 // Human-readable name of the item this PROTOTYPE node needs, so the UI can tell
 // the researcher what to build instead of leaving them guessing. Resolved once
 // by briefly instantiating the type in nullspace, then cached (only the handful
@@ -1719,6 +1722,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/gem_tester/refractometer" = "electricity",
 		"/obj/item/connector" = "electricity",
 		"/obj/item/connector/bus_tie" = "electricity",
+		"/obj/structure/civ_generator/shore_port/outlet" = "electricity",
+		"/obj/structure/civ_generator/shore_port/inlet" = "electricity",
 		"/obj/item/weapon/battery" = "electricity",
 		"/obj/item/connector/riser" = "electricity",
 		"/obj/structure/lift_drive/electric" = "electricity",

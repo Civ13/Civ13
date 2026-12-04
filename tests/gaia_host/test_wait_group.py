@@ -186,6 +186,21 @@ class WaitGroupTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(calls, [('status', 'gaia'), ('status', 'gaia'), ('handover', 'gaia'), ('status', 'gaia')])
 
+    def test_launcher_mainland_can_skip_the_players_countdown(self):
+        group = {'persistent': True, 'mainland': 'gaia', 'regions': [{'id': 'gaia', 'kind': 'SURFACE'}]}
+        current = self.mainland_status(action='start', operation='start')
+        accepted = {'accepted': {'gaia': {'action': 'handover', 'operation': 'manual'}}}
+        finished = self.mainland_status('handover', 'manual', updated=True)
+        with mock.patch.object(wait_group, 'read_deploy_config', return_value=group), \
+                mock.patch.object(wait_group, 'run_shard', side_effect=[current, accepted, finished]) as shard, \
+                mock.patch.object(wait_group.time, 'sleep'):
+            code = wait_group.main(['--config', 'g.json', '--apply-mainland', '--region', 'gaia', '--skip-warning'])
+        self.assertEqual(code, 0)
+        handover = [call for call in shard.call_args_list if call.args[1] == 'handover']
+        self.assertEqual([call.kwargs for call in handover], [{'extra': ('--skip-warning',)}])
+        with self.assertRaises(SystemExit), mock.patch('sys.stderr'):
+            wait_group.main(['--config', 'g.json', '--until', 'staged', '--skip-warning'])
+
     def test_launcher_mainland_retries_as_manual_after_concurrent_empty_handover_defers(self):
         current = self.mainland_status(action='start', operation='start')
         refused = {'refused': {'gaia': 'another action is still running: auto-handover'}}

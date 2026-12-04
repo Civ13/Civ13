@@ -2,6 +2,7 @@
 
 Run: python3 -m unittest discover -s tests/ocean_maps
 """
+import ast
 import re
 import sys
 import unittest
@@ -24,7 +25,11 @@ LAND_MAPS = {
     'greenland': ('maps/nomads/nomads_earth_greenland.dmm', 1),
     'antarctica': ('maps/nomads/nomads_earth_antarctica.dmm', 1),
     'gaia': ('maps/nomads/nomads_gaia.dmm', 2),
+    'desert': ('maps/nomads/nomads_desert.dmm', 2),
+    'jungle': ('maps/nomads/nomads_jungle.dmm', 2),
 }
+
+LEGACY_MAPS = {name: (f'maps/nomads/nomads_{name}.dmm', 1) for name in ('asia', 'europe', 'oceania')}
 
 
 def load_level(path, z):
@@ -53,8 +58,12 @@ def stretch(row, lo, hi):
     return row[first - 1:last]
 
 
+def turf_type(cell):
+    return re.search(r'/turf/[\w/]+', cell).group()
+
+
 def water(cell):
-    turf = next((p for p in re.findall(r'(/[\w/]+)', cell) if p.startswith('/turf')), '')
+    turf = turf_type(cell)
     return turf.startswith('/turf/floor/beach/water') and '/ice' not in turf
 
 
@@ -88,6 +97,9 @@ class OceanMapTests(unittest.TestCase):
                 rows = self.level(oid)
                 self.assertEqual((len(rows[0]), len(rows)), tuple(ocean['size']))
                 self.assertNotIn('(1,1,2)', text)
+                landings = [cell for row in rows for cell in row if 'JoinLateCiv' in cell]
+                self.assertEqual(len(landings), 1)
+                self.assertIn('/turf/floor/beach/sand,', landings[0])
 
     def test_insets_are_breakers(self):
         for oid, ocean in self.table['oceans'].items():
@@ -110,13 +122,16 @@ class OceanMapTests(unittest.TestCase):
 
     def test_sea_links_have_open_water_both_ends(self):
         for link in self.table['links']:
-            if link['kind'] != 'sail':
+            if link['kind'] == 'walk':
                 continue
             for region, side, lo, hi in (link['a'], link['b']):
                 with self.subTest(region=region, side=side, lo=lo):
                     cells = stretch(edge_row(self.level(region), side), lo, hi)
-                    share = sum(water(c) for c in cells) / len(cells)
-                    self.assertGreater(share, 0.5)
+                    turfs = [turf_type(cell) for cell in cells]
+                    self.assertTrue(any(turf.startswith('/turf/floor/beach/water/deep')
+                                        and '/breakers' not in turf and '/underwater' not in turf for turf in turfs))
+                    if link['kind'] == 'sail':
+                        self.assertGreater(sum(water(cell) for cell in cells) / len(cells), 0.5)
 
     def test_island_lands_are_insets(self):
         lands = {i['land'] for o in self.table['oceans'].values() for i in o.get('insets', [])}
@@ -189,7 +204,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_crew_leave_as_one_party(self):
         ship = read('code/modules/naval/ship_crossing.dm')
-        away = dm_body(ship, '/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)')
+        away = dm_body(ship, '/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null, datum/sleep_sailing/berth_order = null, mob/living/human/berth_pilot = null, datum/agent_sea_crossing/agent_order = null)')
         self.assertIn('gate.depart_party(crew)', away)
         self.assertNotIn('gate.depart(H)', away)
         # Her record rides with the first of them; the edge with her record.
@@ -201,9 +216,9 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         party = dm_body(travel, '/obj/structure/region_gate/proc/depart_party(list/members)')
         # One escrow for everyone, never one per traveller.
         self.assertEqual(party.count('transfer_bridge.begin_escrow('), 1)
-        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)', party)
+        self.assertIn('transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, departure_escrow_guard(hold))', party)
         self.assertIn('/obj/structure/region_gate/proc/departure_fast_escrow()\n\treturn TRUE', travel)
-        self.assertNotIn('/obj/structure/region_gate/sea_crossing/departure_fast_escrow()', ship)
+        self.assertIn('return !agent_order', dm_body(ship, '/obj/structure/region_gate/sea_crossing/departure_fast_escrow()'))
         self.assertIn('REGION_TRAVEL_PARTY_MAX', party)
         self.assertIn('length(json_encode(payload))', party)
         # A lone traveller goes the same way.
@@ -225,15 +240,15 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
-        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)')
-        for line in ('sea_edge_seaworthy_refusal()', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
+        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)')
+        for line in ('sea_edge_seaworthy_refusal(agent_order, managed_helm)', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
             self.assertIn(line, refusal)
-        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()')
-        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())'):
+        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order = null, managed_helm = FALSE)')
+        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())', 'agent_order?.helm == src && agent_order.can_sail_unattended()'):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.
         self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H, route[1])'))
-        self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)'))
+        self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)'))
         # One sailor is crew enough: no two-player minimum for the open sea or a voyage.
         self.assertNotIn('MIN_CREW', edge)
         self.assertNotIn('MIN_CREW', read('code/modules/naval/ship_voyage.dm'))
@@ -259,6 +274,62 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         self.assertIn('boxes[from]', anchor)
         self.assertIn('map.edge_crossing_z', anchor)
         self.assertIn('#include "code\\modules\\naval\\ship_edge_crossing.dm"', read('civ13.dme'))
+
+    def test_shipped_arrival_levels_match_the_map_landmarks(self):
+        table = load()
+        self.assertEqual(set(LAND_MAPS), set(table['lands']))
+        oceans = {name: (f'maps/nomads/nomads_ocean_{name}.dmm', 1) for name in table['oceans']}
+        host = ast.parse(read('scripts/shard-group/shard_group.py'))
+        presets = {
+            target.id: ast.literal_eval(node.value)
+            for node in host.body if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Name)
+            and target.id in ('EARTH_REGIONS', 'EARTH_MAINLAND_MAP')
+        }
+        shipped = {name: path for name, (path, _) in (LAND_MAPS | oceans).items()
+                   if name not in ('gaia', 'desert', 'jungle')}
+        self.assertEqual({region: path for region, _, _, path, _ in presets['EARTH_REGIONS']}, shipped)
+        self.assertEqual(presets['EARTH_MAINLAND_MAP'], LAND_MAPS['gaia'][0])
+        meta = {'/obj/map_metadata': read('code/modules/persistence/region_edge.dm')}
+        for path in sorted((ROOT / 'code/game/objects/map_metadata/nomads').glob('*.dm')):
+            for block in re.split(r'^(?=/obj/map_metadata\b)', path.read_text(encoding='utf-8'), flags=re.M):
+                name = block.split('\n', 1)[0]
+                if re.fullmatch(r'/obj/map_metadata/nomads(?:/\w+)*', name):
+                    meta[name] = block
+        for path, z in (*LAND_MAPS.values(), *LEGACY_MAPS.values(), *oceans.values()):
+            with self.subTest(map=path):
+                source = read(path)
+                map_type = re.search(r'/obj/map_metadata/nomads(?:/\w+)+', source).group()
+                self.assertIn(map_type, meta)
+                settings = {}
+                while map_type:
+                    for setting, level in re.findall(r'\b(edge_crossing_z|new_player_start_z|sea_layer_surface_z) = (\d+)', meta.get(map_type, '')):
+                        settings.setdefault(setting, int(level))
+                    map_type = map_type.rsplit('/', 1)[0]
+                self.assertEqual(settings['edge_crossing_z'], z)
+                for key in ('new_player_start_z', 'sea_layer_surface_z'):
+                    if settings.get(key):
+                        self.assertEqual(settings[key], z)
+                levels = re.findall(r'^\(1,1,(\d+)\) = ', source, re.M)
+                for level in map(int, levels):
+                    rows = load_level(path, level)
+                    self.assertEqual(any('JoinLateCiv' in cell for row in rows for cell in row), level == z)
+
+    def test_retained_desert_jungle_link_has_two_dry_ends(self):
+        directory = 'code/game/objects/map_metadata/nomads'
+        legacy = {
+            'desert': {'south': 'jungle'},
+            'jungle': {'north': 'desert'},
+        }
+        for region, links in legacy.items():
+            settings = read(f'{directory}/nomads_{region}.dm')
+            pair_list = re.search(r'^\tedge_crossings = list\(([^\n]+)\)', settings, re.M).group(1)
+            self.assertEqual(dict(re.findall(r'"(\w+)" = "(\w+)"', pair_list)), links)
+            for side in links:
+                row = edge_row(load_level(*LAND_MAPS[region]), side)
+                turfs = [turf_type(cell) for cell in row]
+                self.assertTrue(any(turf.startswith('/turf/floor/') and not turf.startswith((
+                    '/turf/floor/beach/water', '/turf/floor/dirt/underground', '/turf/floor/lava')) for turf in turfs))
 
 
 if __name__ == '__main__':

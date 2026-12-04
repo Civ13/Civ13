@@ -19,9 +19,14 @@
 /mob/living/human/stackcount_probe/update_icons()
 	return
 
+/obj/map_metadata/stackcount_probe/New()
+	map = src
+
 var/stackcount_failures = 0
+var/stackcount_assertions = 0
 var/stackcount_runtime_error = FALSE
 /proc/stackcount_check(condition, label)
+	stackcount_assertions++
 	if (!condition)
 		stackcount_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -39,9 +44,10 @@ var/stackcount_runtime_error = FALSE
 		stackcount_text_checks()
 		stackcount_badge_checks()
 		stackcount_sweep_checks()
+		stackcount_rope_pickup_checks()
 	catch(var/exception/e)
 		stackcount_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = stackcount_failures, "runtime_error" = stackcount_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = stackcount_assertions, "failures" = stackcount_failures, "runtime_error" = stackcount_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/stackcount_text_checks()
@@ -156,3 +162,27 @@ var/stackcount_runtime_error = FALSE
 
 	var/list/saved = H.get_saved_vars()
 	stackcount_check(!("slot_count_tracked" in saved), "the sweep list is left out of saves")
+
+/proc/stackcount_rope_pickup_checks()
+	ticker = new /datum/controller/gameticker
+	makeDatumRefLists()
+	GLOB.name_set_event = new
+	GLOB.stat_set_event = new
+	movementMachine = new
+	new /obj/map_metadata/stackcount_probe
+	var/mob/living/human/user = new(locate(5, 5, 1))
+	user.hand = 0
+	var/obj/item/stack/material/rope/pile = new(user.loc, 2, FALSE)
+	stackcount_check(user.put_in_l_hand(pile) && pile.slot_count_badge == stack_count_badge(2, FALSE), "two coils in the other hand show a badge for two")
+	user.UnarmedAttack(pile, TRUE)
+	var/obj/item/stack/material/rope/taken = user.get_active_hand()
+	stackcount_check(istype(taken) && taken.amount == 1 && user.get_inactive_hand() == pile && pile.amount == 1, "an empty-hand click leaves exactly one coil in each hand")
+	stackcount_check(!pile.slot_count_badge && !length(pile.vis_contents), "the remaining coil immediately clears its count badge")
+	stackcount_check(taken && pile.name == taken.name && pile.desc == taken.desc && pile.gender == taken.gender, "the remainder immediately uses the same singular label as the taken coil")
+
+	var/mob/living/human/picker = new(locate(5, 2, 1))
+	picker.hand = 0
+	var/obj/item/stack/material/rope/last = new(locate(5, 3, 1), 1, FALSE)
+	picker.UnarmedAttack(last, TRUE)
+	var/obj/item/stack/material/rope/last_taken = picker.get_active_hand()
+	stackcount_check(QDELETED(last) && istype(last_taken) && last_taken.amount == 1, "taking the last coil from the ground removes its empty pile")

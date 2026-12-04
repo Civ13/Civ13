@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -492,7 +492,7 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("sleep(1)", run)  # at most one step per tick
         self.assertIn("reload()", run)  # a revoked agent's queue stops
         self.assertIn("C.can_drive(A)", run)
-        self.assertIn("perform_step(A, C, step, TRUE)", run)
+        self.assertIn("dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))", run)
         direct = re.search(r"/datum/agent_control/proc/act_character_act\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("C.wait_for(action)", direct)
         self.assertIn("body.may_do_after", wait_for)  # timed work is not cancelled by the next step
@@ -517,7 +517,10 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("agent_find_recipe(S, wanted)", step)
         # Timed work must not sleep inside a world/Topic reply.
         for call in ("M.ClickOn(target, params)", "I.attack_self(M)", 'S.Topic("", href)'):
-            self.assertEqual(step.count(call), 2, call)
+            self.assertEqual(step.count(call), 1, call)
+        for callback in ("/mob, ClickOn", "/obj/item, attack_self"):
+            self.assertIn(f"TYPE_PROC_REF({callback})", step)
+        self.assertIn("PROC_REF(craft_character_topic)", step)
         self.assertIn("spawn(0)", step)
 
     def test_rights_and_locked_vars(self):
@@ -532,9 +535,15 @@ class SecurityContractTests(unittest.TestCase):
     def test_handover_requires_player_consent(self):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/toggle_agent_control\(\).*?(?=\n/)", source, re.S).group(0)
-        self.assertIn('alert(src, "Let a server AI agent control', verb)
+        self.assertIn('alert(src, "Let [driver] control', verb)
+        self.assertLess(verb.index('!= "Hand over"'), verb.index("agent_characters[M] = C"))
+        self.assertIn('var/driver = worker || "a server AI agent"', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
+        self.assertLess(verb.index("agent_human_input()"), verb.index("agent_player_link_refusal"))
+        self.assertLess(verb.index("agent_player_link_refusal(owner, linked_id, TRUE)"),
+                        verb.index("agent_characters[M] = C"))
+        self.assertNotIn("account_discord_id", verb)
         self.assertIn("return owner_agent == A.name", source)
 
 
@@ -542,6 +551,7 @@ class SecurityContractTests(unittest.TestCase):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/spawn_ai_character\(\).*?(?=\n/)", source, re.S).group(0)
         self.assertIn('set name = "Spawn AI Character"', verb)
+        self.assertIn('A.has_scope("characters") && !agent_control.autospawns[agent_name]', verb)
         self.assertLess(verb.index("check_rights(R_FUN)"), verb.index("act_character_spawn"))
         self.assertIn('A.has_scope("characters")', verb)  # only agents allowed to play characters
         self.assertIn("C.awaiting_driver = TRUE", verb)
@@ -555,7 +565,59 @@ class SecurityContractTests(unittest.TestCase):
         self.assertRegex(listing, r'if \(C\.awaiting_driver\)\s+row\["waiting"\] = TRUE')
         self.assertIn("last_watch[A.name] = world.time", listing)
         observe = re.search(r"/datum/agent_control/proc/act_character_observe\(.*?(?=\n/)", source, re.S).group(0)
-        self.assertLess(observe.index("character_arg(A, req)"), observe.index("C.awaiting_driver = FALSE"))
+        self.assertLess(observe.index("character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)"), observe.index("C.awaiting_driver = FALSE"))
+
+
+class HumanControlInputTests(unittest.TestCase):
+    def test_client_input_reaches_revocation_before_gameplay_checks(self):
+        paths = {
+            "code/game/mob/mob_movement.dm": {
+                "/client/Move(": "persistence_input_frozen(src)",
+                "/client/verb/startmovingup(": "if (mob)",
+                "/client/verb/fine_offset_start(": "if (!mob",
+            },
+            "code/_onclick/hud/hud_layout.dm": {
+                "/client/MouseDown(": "hud_edit_human()",
+                "/client/MouseDrop(": "travel_hold_input(mob)",
+                "/client/Click(": "hud_edit_human()",
+            },
+            "code/modules/persistence/restart_transaction.dm": {
+                "/client/Click(": "if (persistence_frozen_levels.len)",
+            },
+        }
+        for path, procs in paths.items():
+            source = (ROOT / path).read_text()
+            for proc, first_check in procs.items():
+                with self.subTest(proc=proc, path=path):
+                    body = source.split(proc, 1)[1].split("\n/", 1)[0]
+                    self.assertLess(body.index("agent_human_input()"), body.index(first_check))
+
+    def test_legacy_recipe_action_reclaims_control_at_authenticated_client_ingress(self):
+        client = (ROOT / "code/modules/client/client_procs.dm").read_text()
+        topic = client.split("/client/Topic(", 1)[1].split("/client/proc/handle_spam_prevention", 1)[0]
+        takeover = 'if (istype(hsrc, /obj/item/stack) && href_list["make"])\n\t\tagent_human_input()'
+        self.assertLess(topic.index("if (!usr || usr != mob)"), topic.index(takeover))
+        self.assertLess(topic.index(takeover), topic.index("..()"))
+        self.assertEqual(topic.count("agent_human_input()"), 1)
+        stack = (ROOT / "code/game/objects/items/stacks/stack.dm").read_text()
+        recipe_topic = stack.split("/obj/item/stack/Topic(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('if (href_list["sublist"] && !href_list["make"])', recipe_topic)
+        self.assertNotIn("agent_human_input()", recipe_topic)
+
+    def test_automatic_events_leave_player_arming_alone(self):
+        for path, text in {
+            "code/movementMachine.dm": "M.held_fine_step(), human_input = FALSE",
+            "code/modules/gameplay_bridge/bridge.dm": "Move(destination, direction, human_input = FALSE)",
+        }.items():
+            self.assertIn(text, (ROOT / path).read_text())
+        client = (ROOT / "code/modules/client/client_procs.dm").read_text()
+        hover = client.split("/client/MouseMove(", 1)[1].split("\n/", 1)[0]
+        self.assertNotIn("agent_human_input", hover)
+        ui = (ROOT / "code/modules/nano/tgui.dm").read_text()
+        self.assertIn('if (copytext(message_type, 1, 5) == "act/")\n\t\tuser.client.agent_human_input()', ui)
+        self.assertLess(client.index("agent_control?.player_reconnected(ckey)"), client.index("directory[ckey] = src"))
+        teardown = client.split("/client/Del()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(teardown.index("begin_agent_disconnect_protection()"), teardown.index("directory -= ckey"))
 
 
 class AutopilotTests(unittest.TestCase):
@@ -1301,6 +1363,24 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("line 4999", lines)
         self.assertNotIn("line 0", lines)
 
+    def test_watch_queues_only_explicit_owner_crossings(self):
+        class Client:
+            def __init__(self):
+                self.calls = []
+
+            def request(self, action, body):
+                self.calls.append((action, body))
+
+        client = Client()
+        autopilot.queue_player_crossings(client, [
+            {"ref": "[0x1]", "kind": "spawned", "sea_crossing": "coast"},
+            {"ref": "[0x2]", "kind": "handover"},
+            {"ref": "[0x3]", "kind": "handover", "sea_crossing": "coast"},
+        ])
+        self.assertEqual(client.calls, [("character_queue", {
+            "character": "[0x3]", "actions": [{"do": "sail_crossing", "destination": "coast"}],
+        })])
+
     def test_watch_plays_characters_an_admin_spawned(self):
         class Proc:
             def __init__(self, code=None):
@@ -1340,6 +1420,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(command[3:7], ["--character", "[0x1]", "--goal", "Fish"])
         self.assertIn("--model", command)
         self.assertEqual(command[command.index("--steps") + 1], str(autopilot.WATCH_STEPS))
+
         self.assertNotIn("--memory", command)  # empty flags keep the child's defaults
         self.assertNotIn("--player-help-config", command)
         self.assertNotIn("--release", command)
@@ -1381,6 +1462,51 @@ class AutopilotTests(unittest.TestCase):
             self.assertTrue((Path(folder) / "Ada-0x1.log").exists())
         self.assertEqual(len(launched), 2)  # started once, then again after the failure with the same goal
         self.assertEqual(launched[1][6], "Fish")
+
+    def test_watch_plays_a_dedicated_player_only_while_listed(self):
+        bound = {"ref": "[0x1]", "kind": "managed", "stat": 0, "waiting": True}
+        ordinary = {"ref": "[0x2]", "kind": "handover", "stat": 0, "waiting": True}
+        dead = {"ref": "[0x3]", "kind": "managed", "stat": 2, "waiting": True}
+        self.assertEqual([bound], autopilot.watch_targets([bound, ordinary, dead], {}, 1000.0))
+        self.assertEqual([], autopilot.watch_targets([ordinary, dead], {}, 1000.0))
+
+    def test_managed_watch_renews_before_starting_the_current_grant(self):
+        from contextlib import redirect_stdout
+        from tempfile import TemporaryDirectory
+
+        calls, launched, sleeps = [], [], []
+
+        class Client:
+            def request(self, action, args=None):
+                calls.append((action, args))
+                if len(calls) <= 2:
+                    return {"ok": True, "result": {"state": "waiting", "reason": "ordinary_reentry_required",
+                                                   "reenter": "fixture-receipt", "wait_ds": 300 - len(calls)}}
+                if action == "character_session":
+                    return {"ok": True, "result": {"state": "active", "character": "session:current"}}
+                return {"ok": True, "result": {"characters": [
+                    {"ref": "session:current", "name": "Ada", "kind": "managed", "stat": 0, "waiting": True}]}}
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 3:
+                raise KeyboardInterrupt
+
+        def popen(command, **kwargs):
+            launched.append(command)
+            return autopilot.argparse.Namespace(poll=lambda: 0)
+
+        stdout = io.StringIO()
+        with TemporaryDirectory() as folder, redirect_stdout(stdout):
+            args = autopilot.argparse.Namespace(managed_session=True, goal="Gather flint", log_dir=folder)
+            self.assertEqual(autopilot.watch(Client(), args, sleep=sleep, popen=popen), 0)
+        self.assertEqual(calls, [("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}), ("character_list", None)])
+        self.assertEqual(sleeps, [5, 5, 5])
+        self.assertEqual(stdout.getvalue().count("ordinary_reentry_required"), 1)
+        self.assertNotIn("fixture-receipt", stdout.getvalue())
+        self.assertEqual([command[4] for command in launched], ["session:current"])
 
     def test_player_help_config_is_optional(self):
         self.assertEqual(autopilot.load_player_help_config(str(ROOT / "does-not-exist.json")), {})
@@ -2847,14 +2973,58 @@ class TravelTests(unittest.TestCase):
     def test_gate_accepts_agent_bodies(self):
         gate = (ROOT / "code/modules/persistence/region_travel.dm").read_text(encoding="utf-8")
         self.assertIn("!user.client && !agent_travel_account(user)", gate)
-        self.assertIn("H.persistence_owner_ckey = agent_travel_account(H)", gate)
+        self.assertIn("var/owner = departure_account(H)\n\t\tif(!owner) return\n\t\tH.persistence_owner_ckey = owner", gate)
+        self.assertIn("/obj/structure/region_gate/proc/departure_account(mob/living/human/H)\n\treturn agent_travel_account(H)", gate)
         self.assertIn("agent_note_departure(H, destination, destination_name())", gate)
         reclaim = (ROOT / "code/modules/persistence/player_reclaim.dm").read_text(encoding="utf-8")
         self.assertIn("is_account_key(account) || is_agent_account(account)", reclaim)
 
+    def test_managed_watch_resumes_only_the_same_slot_at_a_configured_port(self):
+        slot = "a" * 32
+        packages = {
+            "gaia": [{"state": "ready"}, {"state": "route", "region": "example.org:443"},
+                     {"state": "route", "region": "atlantic", "address": "example.org:443"}],
+            "atlantic": [{"state": "active", "slot": "b" * 32, "character": "other-grant"},
+                         {"state": "active", "character": "fresh-grant"}],
+        }
+        requests = []
+        endpoints = []
+
+        class Client:
+            def __init__(self, region):
+                self.region = region
+
+            def request(self, action, args):
+                requests.append((self.region, action, dict(args)))
+                row = packages[self.region].pop(0)
+                return {"ok": True, "result": {"realm": "earth", "serving_region": self.region,
+                                               "slot": slot, **row}}
+
+        def connect(host, port):
+            endpoints.append((host, port))
+            return Client("atlantic")
+
+        group = {"group": "earth", "regions": [{"id": "gaia", "port": 1771}, {"id": "atlantic", "port": 1775}]}
+        routed = autopilot.ManagedRegionWatch(group, "127.0.0.1", 1771, Client("gaia"), connect)
+        self.assertEqual(routed.poll()["state"], "ready")
+        self.assertEqual(routed.poll()["reason"], "unconfigured_region")
+        self.assertEqual(endpoints, [])
+        self.assertEqual(routed.poll()["reason"], "following_home")
+        self.assertEqual(endpoints, [("127.0.0.1", 1775)])
+        self.assertEqual(routed.poll()["reason"], "managed_enrollment_changed")
+        self.assertEqual(routed.poll()["character"], "fresh-grant")
+        self.assertEqual(requests[0], ("gaia", "character_session", {"expected_region": "gaia", "resume": False}))
+        self.assertEqual(requests[-1], ("atlantic", "character_session", {"expected_region": "atlantic", "resume": True, "expected_slot": slot}))
+        self.assertEqual(routed.child_env()["CIV13_PORT"], "1775")
+        with self.assertRaisesRegex(ValueError, "configured 127.0.0.1"):
+            autopilot.ManagedRegionWatch(group, "example.org", 1771, Client("gaia"), connect)
+
     def test_only_agent_characters_get_an_agent_account(self):
         travel = dm_source("agent_travel.dm")
-        self.assertIn("if (!C || !C.owner_agent || C.handover_ckey)", travel)
+        self.assertIn(
+            "if (!C || !C.owner_agent || C.handover_ckey || agent_control.autospawns[C.owner_agent])",
+            travel,
+        )
         self.assertIn('return length(name) ? "agent@[name]" : null', travel)
 
     def test_character_list_adopts_and_reports_departures(self):

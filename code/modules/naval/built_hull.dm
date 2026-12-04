@@ -115,7 +115,8 @@
 		register_state = ""
 		return
 	var/list/state = B.body_state()
-	state["speed"] = craft.speed
+	// A temporary character-control order cannot survive a reload.
+	state["speed"] = craft.agent_sea_approach ? VESSEL_SPEED_STOP : craft.speed
 	state["anchored"] = craft.anchored
 	// Her place and motion on the open sea chart (open_sea_chart.dm).
 	var/list/passage = craft.open_sea_state()
@@ -192,6 +193,8 @@
 			return
 		commission_menu(H)
 		return
+	sleep_sailing_helm_input(H)
+	reclaim_agent_approach(H)
 	craft.fit_drives()
 	// At sea on the world chart (ship_voyage.dm), or bound for a land woken for
 	// her (ship_crossing.dm): nobody steers until she is back, ashore or gone.
@@ -199,6 +202,8 @@
 		voyage_status_menu(H)
 		return
 	var/list/options = list("Chart station", "Sea chart", "Ship's papers", "Draw her lines", "Hail a ship", "Make for a berth")
+	if (H.client && sea_edge_travel_on() && agent_control.enabled() && agent_control.allow_handover && craft.helm_access(H) == CRAFT_HELM_FREE)
+		options += list("Prepare assisted sailing", "Authorize sleeping passage")
 	// Open sides on her deck (hull_sides.dm).
 	if (length(open_sides()))
 		options += "Rail her sides"
@@ -245,6 +250,7 @@
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
 		return
+	reclaim_agent_approach(H)
 	if (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull"))
 		var/plank = craft.gangplank_refusal()
 		if (plank)
@@ -276,6 +282,9 @@
 			to_chat(H, SPAN_NOTICE(craft.ledger.duties_text()))
 		return
 	// A registered hull answers to her crew (ship_papers.dm).
+	if (choice == "Sail over the horizon" && agent_handover_in_progress(H)?.session_agent && craft.helm_access(H) != CRAFT_HELM_FREE)
+		to_chat(H, SPAN_WARNING("The managed character needs ordinary permission to steer this ship."))
+		return
 	switch (craft.helm_access(H))
 		if (CRAFT_HELM_CHAINED)
 			to_chat(H, SPAN_WARNING("The tiller is chained. The [craft.name] is registered and none of her owners are about."))
@@ -283,6 +292,11 @@
 		if (CRAFT_HELM_FORCE)
 			if (!craft.force_helm(H, src) || !craft)
 				return
+	if (choice in list("Prepare assisted sailing", "Authorize sleeping passage"))
+		offer_sleep_sailing(H, choice == "Authorize sleeping passage")
+		return
+	if (choice != "Sail over the horizon" || !craft.sleep_sailing?.passage)
+		craft.sleep_sailing?.stop("The crew took the helm.")
 	if (craft.prize_helm_action(H, src, choice))
 		return
 	if (craft.articles_helm_action(H, src, choice))

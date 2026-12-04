@@ -24,7 +24,8 @@ world links table ([world-links.md](world-links.md)): `world_sea_links`,
 ocean is one level of deep salt water and nothing else but:
 
 - a small rock in the middle with the `JoinLateCiv` landing, where a traveller
-  with nowhere better to stand is put down;
+  with nowhere better to stand is put down. If the ocean admits a new
+  character, it also uses this landing while the tile is safe;
 - pack ice along an edge the table gives `ice` (the Arctic's north), solid near
   the edge and loose floes beyond;
 - breakers round each inset: an island land's waters inside the ocean.
