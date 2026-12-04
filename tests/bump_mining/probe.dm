@@ -114,3 +114,9 @@ var/checks = 0
 		text2file(json_encode(list("head"=world.params["tested_commit"], "build"=world.byond_build, "checks"=checks, "failures"=failures)), "result.json")
 		del(world)
 		return
+// This extracted mining fixture has no agent control or delegated actions.
+/proc/agent_handover_in_progress(mob/user)
+	return null
+/datum/agent_character/var/queue_generation
+/datum/agent_character/proc/handover_current(generation, force)
+	CRASH("The mining fixture has no delegated action")

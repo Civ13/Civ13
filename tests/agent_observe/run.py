@@ -66,6 +66,7 @@ def main():
             shutil.copy2(ROOT / (prefix + '.rsc'), target / 'probe.rsc')
             shutil.copytree(ROOT / 'config/names', target / 'config/names')
             (target / 'data').mkdir()
+            (target / 'SQL').mkdir()
             platform = ['-invisible', '-close'] if os.name == 'nt' else []
             checks = 0
             for phase in ("before restart", "after restart"):

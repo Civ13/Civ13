@@ -24,12 +24,18 @@
 	var/shipment_text
 	var/response = "refuse"
 	var/requests = 0
+	var/dispatches = 0
 	var/list/received_payloads
 
 /datum/transfer_bridge/safehouse_freight_probe/request(path, list/body, list/http_meta)
+	if (path == "/freight/safehouse/dispatch")
+		dispatches++
+		freight_check(body["effect_id"] == "fixture:remove" && !(shipment_text in holding.freight), "the depot confirms dispatch only after removing the local shipment")
+		return null // The depot does not need the dispatch reply to finish the action.
 	if (path != "/escrow")
 		CRASH("unexpected fixture request [path]")
 	requests++
+	freight_check(!body["fast"], "the depot asks for a tentative receipt before dispatch")
 	sleep(1)
 	freight_check(!holding.recall_shipment(other_post, shipment_text, "ckey:forwardprobe", hauler), "a different depot cannot recall freight while the relay is answering")
 	if (response == "interrupt")
@@ -220,6 +226,7 @@ var/freight_runtime_error = FALSE
 	relay.response = "accept"
 	freight_check(source.forward_shipment(holding, text, "beta", party, shipment, relay), "the same shipment can be forwarded after the unsuccessful attempt")
 	freight_check(relay.requests == 3 && !holding.freight.Find(text) && !source.busy && !holding.busy, "a successful retry removes the source shipment and releases both depots")
+	freight_check(relay.dispatches == 1, "only the successful debit asks for dispatch, even without a reply")
 	freight_check(!freight_amount(get_turf(H), /obj/item/stack/material/wood), "no local cargo was unpacked during the attempts")
 
 	// Load the source's prior freight and replay the accepted debit. Then
@@ -239,10 +246,67 @@ var/freight_runtime_error = FALSE
 		landed.recall_shipment(other_post, landed_text, party, H)
 	freight_check(freight_amount(get_turf(H), /obj/item/stack/material/wood) == 5 && !safehouse_shipments(party).len, "replayed credit yields exactly one original shipment on recall")
 
+/datum/transfer_bridge/freight_credit_probe
+	var/list/journaled_credit
+	var/list/credit_payloads
+	var/imports = 0
+	var/saw_applied = FALSE
+	var/advance_save = FALSE
+
+/datum/transfer_bridge/freight_credit_probe/request(path, list/body, list/http_meta)
+	if (path == "/import")
+		imports++
+		journaled_credit = list("effect_id" = "credit-fixture:credit", "kind" = "credit", "payloads" = credit_payloads)
+		return null // The relay recorded the credit, but the reply never arrived.
+	if (path != "/status")
+		CRASH("unexpected freight credit request [path]")
+	var/list/known = body?["freight_applied"]
+	if (islist(known) && ("credit-fixture:credit" in known))
+		saw_applied = TRUE
+	if (advance_save)
+		// The saved world has the shipment, so its acknowledgment forgets the
+		// applied id while an older poll response is still on the way back.
+		ledger_base++
+		applied -= "credit-fixture:credit"
+	var/list/state = list("active" = list(), "pending_transfers" = list(), "pending_kinds" = list())
+	if (!journaled_credit)
+		state["active"] = list(list("transfer_id" = "credit-fixture", "direction" = "in"))
+		state["pending_transfers"] = list("credit-fixture")
+		state["pending_kinds"] = list("credit-fixture" = list("freight"))
+	else
+		state["freight_credit"] = journaled_credit
+	return list("ok" = TRUE, "result" = state)
+
+/proc/freight_credit_recovery_checks()
+	var/party = "ckey:creditprobe"
+	var/obj/item/stack/material/wood/W = new(null, 7)
+	var/text = party_freight_pack(W, party, null)
+	var/datum/transfer_bridge/freight_credit_probe/relay = new
+	relay.port = 1 // The fixture overrides request() without opening a listener.
+	relay.token = "fixture"
+	relay.ledger_base = 0
+	relay.credit_payloads = list(safehouse_forward_payload(text, party, party_freight_shipment(text)))
+	relay.poll_once()
+	freight_check(relay.imports == 1 && !safehouse_shipments(party).len, "a lost credit reply does not unpack the cargo yet")
+	relay.poll_once()
+	var/list/held = safehouse_shipments(party)
+	freight_check(held.len == 1 && ("credit-fixture:credit" in relay.applied), "ordinary polling recovers the unseen freight credit")
+	relay.poll_once()
+	freight_check(relay.saw_applied && relay.imports == 1, "later polls report the applied credit without importing it again")
+	relay.advance_save = TRUE
+	relay.poll_once()
+	var/arrived = held.len ? held[1] : null
+	var/obj/structure/safehouse_depot/D = arrived ? held[arrived] : null
+	var/mob/living/human/party_freight_probe/H = new(locate(17, 17, 1))
+	if (D)
+		party_freight_recall(D, D.freight, arrived, party, H)
+	freight_check(freight_amount(get_turf(H), /obj/item/stack/material/wood) == 7 && !safehouse_shipments(party).len, "duplicate and pre-save poll replies do not create another shipment")
+
 /proc/freight_run()
 	try
 		freight_checks()
 		freight_forward_checks()
+		freight_credit_recovery_checks()
 	catch(var/exception/e)
 		freight_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = freight_failures, "runtime_error" = freight_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

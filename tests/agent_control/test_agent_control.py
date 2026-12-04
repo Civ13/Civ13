@@ -492,7 +492,7 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("sleep(1)", run)  # at most one step per tick
         self.assertIn("reload()", run)  # a revoked agent's queue stops
         self.assertIn("C.can_drive(A)", run)
-        self.assertIn("perform_step(A, C, step, TRUE)", run)
+        self.assertIn("dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))", run)
         direct = re.search(r"/datum/agent_control/proc/act_character_act\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("C.wait_for(action)", direct)
         self.assertIn("body.may_do_after", wait_for)  # timed work is not cancelled by the next step
@@ -517,7 +517,10 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("agent_find_recipe(S, wanted)", step)
         # Timed work must not sleep inside a world/Topic reply.
         for call in ("M.ClickOn(target, params)", "I.attack_self(M)", 'S.Topic("", href)'):
-            self.assertEqual(step.count(call), 2, call)
+            self.assertEqual(step.count(call), 1, call)
+        for callback in ("/mob, ClickOn", "/obj/item, attack_self"):
+            self.assertIn(f"TYPE_PROC_REF({callback})", step)
+        self.assertIn("PROC_REF(craft_character_topic)", step)
         self.assertIn("spawn(0)", step)
 
     def test_rights_and_locked_vars(self):
@@ -535,6 +538,10 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn('alert(src, "Let a server AI agent control', verb)
         self.assertIn("C.handover_ckey = ckey", verb)
         self.assertIn("allow_handover", verb)
+        self.assertLess(verb.index("C.end_handover"), verb.index("agent_player_link_refusal"))
+        self.assertLess(verb.index("agent_player_link_refusal(owner, linked_id, TRUE)"),
+                        verb.index("agent_characters[M] = C"))
+        self.assertNotIn("account_discord_id", verb)
         self.assertIn("return owner_agent == A.name", source)
 
 

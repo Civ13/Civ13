@@ -37,6 +37,19 @@ def restore_crafting_projection(path, source):
             raise AssertionError('ship construction context must be optional in every wait signature')
         source = source.replace(signature_tail, ')')
         edits = (
+            # Remove only the player-handover checks from the older crafting reference.
+            ('\tvar/datum/agent_character/handover = agent_handover_in_progress(user)\n'
+             '\tvar/generation = handover?.queue_generation\n\tuser.may_do_mob = FALSE',
+             '\tuser.may_do_mob = FALSE'),
+            ('\tvar/datum/agent_character/handover = agent_handover_in_progress(user)\n'
+             '\tvar/generation = handover?.queue_generation\n\tvar/workload = user.survival_action_started(target, mining_context)',
+             '\tvar/workload = user.survival_action_started(target, mining_context)'),
+            ('if (!user || !target || (handover && !handover.handover_current(generation)))', 'if (!user || !target)'),
+            ('\t\tif (handover && !handover.handover_current(generation))\n\t\t\t. = FALSE\n\t\t\tbreak\n', ''),
+            ('\tif (. && handover && !handover.handover_current(generation, TRUE))\n\t\t. = FALSE\n\tuser.may_do_mob',
+             '\tuser.may_do_mob'),
+            ('\tif (. && handover && !handover.handover_current(generation, TRUE))\n\t\t. = FALSE\n\tif (mining_context',
+             '\tif (mining_context'),
             ('\t\tif (ship_craft && ship_craft.workpiece)\n'
              '\t\t\tif (!ship_craft.fixture_stationary(target))\n'
              '\t\t\t\t. = FALSE\n\t\t\t\tbreak\n'
