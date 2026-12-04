@@ -320,7 +320,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -570,6 +570,8 @@ var/global/list/region_travel_carry_types = list(
 		var/list/P = region_travel_decode(payload)
 		if(!P)
 			message_admins("Region travel: an unreadable [incoming ? "arriving" : "returned"] character was dropped.")
+			continue
+		if(sea_berth_already_arrived(P))
 			continue
 		// A party train trip arrives at the party's berth or station instead.
 		// A crewed flight arrives in its landed lander (space/lander.dm).
@@ -899,6 +901,8 @@ var/global/list/region_travel_carry_types = list(
 	region_admin_send_claimed(H)
 	to_chat(H, SPAN_NOTICE("You arrive in [shard_group.enabled ? shard_group.name : "a new land"]."))
 	H.magic_era_felt() // magic_era.dm
+	if(H.inducedSSD && H.client == C)
+		C.open_character_sleep_picker()
 	qdel(lobby)
 	return TRUE
 
@@ -1131,6 +1135,9 @@ var/global/list/region_stopped_alerted = list()
 /obj/structure/region_gate/proc/departure_prepare_party(list/ready)
 	return null
 
+/obj/structure/region_gate/proc/departure_escrow_guard(datum/travel_hold/hold)
+	return null
+
 /obj/structure/region_gate/proc/departure_party_finished()
 	return
 
@@ -1254,7 +1261,7 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, departure_escrow_guard(hold))
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)

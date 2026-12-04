@@ -284,3 +284,57 @@ requests from another land).
 Tests: `tests/naval_carrier/voyage_probe.dm` (see `tests/naval_carrier/README.md`),
 `python3 -B tests/transfer_storage/test_world_chart.py` (courses, land choices),
 `python3 -B tests/gaia_host/test_expedition_slots.py` (opening lands).
+
+## Assisted approach while sleeping
+
+On a server with AI control enabled, a Discord-linked sailor can choose
+**Prepare assisted sailing** at a commissioned ship's helm while standing in
+their assigned bed beside it. The anchor must already be raised and the helm
+stopped. The order covers one authored sea crossing up to eight tiles ahead
+on the ship's current bearing. Ordinary **Sleep** in that berth starts slow
+ahead if the hull, sailor and custody still qualify.
+
+The helm stops at the crossing. Wake up and use **Sail over the horizon** with
+the ordinary crew requirements to enter the next region. The approach does
+not wake a region, start a charted expedition, or adjust the anchor. Only the
+authorised sleeper can be aboard as living crew during the assisted approach.
+Use **Cancel assisted sailing** or start waking to stop. Manual helm input,
+an obstruction or invalid custody also ends the order.
+
+## Sleeping passage with an awake pilot
+
+At the authored crossing, an eligible sailor can choose **Authorize
+sleeping passage** at the helm while standing in their assigned berth aboard
+that hull. The order names the next region and expires after three minutes.
+Use ordinary **Sleep** in that berth, then have a separate awake sailor with
+helm access choose **Sail over the horizon**. Both regions must be awake and
+the destination must support sleeping passage.
+
+The same character arrives asleep in the assigned berth if the receiving land
+can rebuild the hull and berth. Ordinary border rules, ship custody and
+reconnect still apply. The crossing grants no offline sleep protection.
+Cancel the order or begin waking before escrow is recorded to stay in the
+source region. This voyage still requires an awake pilot at departure.
+
+## Assigned crossing through AI character control
+
+On an opted-in server, enable **Toggle AI Control** with your Discord-linked
+account, then use **Assign AI Sea Crossing** from your assigned berth beside
+the helm. The ship must be stopped within eight tiles of the named crossing
+on its current heading, and the destination must already be awake. The
+order requires ordinary helm access and covers only your living character.
+For an approach, raise the anchor and provide working propulsion.
+
+Confirm the named coast while already asleep, or confirm while standing at
+the berth and wait for ordinary bed settling to finish. The server AI then
+uses your own character at slow ahead and under ordinary
+helm rules. The character wakes to use the helm, and the crossing is
+committed through the source region's normal save and ship escrow. An
+already settled order can continue if you disconnect. Movement, gameplay
+input, reconnecting, **Cancel AI crossing**, or **Toggle AI Control**
+reclaims control before escrow.
+The granted route expires after three minutes, and authority ends at departure.
+
+On arrival or a recorded return, the same character sleeps in the same
+assigned berth without gaining offline sleep protection. The order cannot
+wake a stopped destination or carry another living crew member.
