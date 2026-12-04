@@ -69,6 +69,52 @@
 	set_running(on && fuel > 0)
 	return BILGE_STEAM_PER_MINUTE * seconds / 60
 
+/// Cuts automatic links from a newly laid pump lead to off-hull cables.
+/datum/hull_ledger/proc/isolate_bilge_lead(obj/structure/cable/lead)
+	var/datum/craft_body/B = craft?.body
+	if (!B)
+		return
+	var/list/off_hull = list()
+	for (var/obj/structure/cable/other in lead.connections)
+		if (!B.carries(get_turf(other)))
+			off_hull += other
+	var/list/off_hull_risers = list()
+	for (var/obj/structure/cable/other in lead.riser_links)
+		if (!B.carries(get_turf(other)))
+			off_hull_risers += other
+	for (var/obj/structure/cable/other in off_hull)
+		lead.cut_link(other)
+	for (var/obj/structure/cable/other in off_hull_risers)
+		LAZYREMOVE(lead.riser_links, other)
+		LAZYREMOVE(other.riser_links, lead)
+	if (!off_hull.len && !off_hull_risers.len)
+		return
+	for (var/obj/structure/cable/other in (off_hull | off_hull_risers))
+		other.rebuild_supply()
+	lead.rebuild_supply()
+
+/// Returns TRUE if the lead and its connected fittings all stand on this hull.
+/datum/hull_ledger/proc/bilge_circuit_aboard(obj/structure/cable/lead)
+	var/datum/craft_body/B = craft?.body
+	if (!B || QDELETED(lead) || !B.carries(get_turf(lead)))
+		return FALSE
+	// Built hulls use ordinary cables. At a berth their grid can still have
+	// a link ashore, even though a rigid move would cut that link.
+	for (var/obj/structure/cable/C in lead.battery_network())
+		if (C.wiring_frame || !B.carries(get_turf(C)))
+			return FALSE
+		for (var/obj/fitting in C.connections)
+			if (!QDELETED(fitting) && !B.carries(get_turf(fitting)))
+				return FALSE
+	return TRUE
+
+/// Draws from the hull's own grid, dropping any reservation on a foreign grid.
+/obj/structure/cellar_pump/sump/proc/draw_bilge_power(datum/hull_ledger/L)
+	if (L.bilge_circuit_aboard(powersource))
+		return draw_cable_power()
+	release_power()
+	return FALSE
+
 /obj/structure/cellar_pump/sump/bilge_step(datum/hull_ledger/L, seconds)
 	if (!on || !isturf(loc))
 		release_power()
@@ -76,13 +122,13 @@
 		return 0
 	if (L.water_at(get_turf(src)) < 1)
 		// Idle on the float switch: draws only to keep the battery up.
-		if (battery < initial(battery) && draw_cable_power())
+		if (battery < initial(battery) && draw_bilge_power(L))
 			battery = min(initial(battery), battery + BILGE_SUMP_CHARGE * seconds / 60)
 		else
 			release_power()
 		set_running(FALSE)
 		return 0
-	if (draw_cable_power())
+	if (draw_bilge_power(L))
 		battery = min(initial(battery), battery + BILGE_SUMP_CHARGE * seconds / 60)
 		set_running(TRUE)
 		return BILGE_SUMP_PER_MINUTE * seconds / 60
@@ -152,15 +198,6 @@
 		bilge_pump(user, L)
 		return
 	return ..()
-
-// ---- What a look tells ----
-
-/obj/structure/cellar_pump/examine(mob/user, distance = -1)
-	. = ..()
-	if (. && get_dist(src, user) <= 2)
-		var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
-		if (L)
-			to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name] it pumps her bilge, which is [hull_depth_name(L.depth())]."))
 
 // The tiller counts her pumps.
 /// Returns a sentence describing how many pumps stand on the deck and how many are working, or empty text.

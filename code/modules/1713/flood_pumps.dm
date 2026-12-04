@@ -75,7 +75,13 @@ var/global/list/windmill_pumps = list()
 /obj/structure/cellar_pump/examine(mob/user, distance = -1)
 	. = ..()
 	if (. && get_dist(src, user) <= 2)
-		to_chat(user, SPAN_NOTICE("While it works it keeps the floor within [cellar_reach] tiles of it dry. It is [cellar_pumping() ? "pumping" : "idle"]."))
+		var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
+		if (L)
+			var/bay = L.bay_at(get_turf(src))
+			var/place = L.bays_split() && bay ? "the [L.bay_name(bay)]" : "the bilge"
+			to_chat(user, SPAN_NOTICE("On the [L.craft.name], it drains [place]. It is [cellar_pumping() ? "pumping" : "idle"]."))
+		else
+			to_chat(user, SPAN_NOTICE("While it works it keeps the floor within [cellar_reach] tiles of it dry. It is [cellar_pumping() ? "pumping" : "idle"]."))
 
 // A hand lever pump: each stroke keeps the cellar dry a while longer.
 /obj/structure/cellar_pump/lever
@@ -201,7 +207,7 @@ var/global/list/windmill_pumps = list()
 // and a battery keeps it going for an hour when the power fails.
 /obj/structure/cellar_pump/sump
 	name = "sump pump"
-	desc = "An electric pump in a pit in the cellar floor. A float switch starts it when water comes in, and a battery runs it for an hour if the power fails in the storm. Lay a powered cable under it or run it from an outlet."
+	desc = "An electric pump for a cellar or a ship's bilge. Use a cable coil on it to wire it, or run it from an outlet. A float switch starts it when water comes in, and a battery runs it for an hour if power fails."
 	icon_state = "sump_pump"
 	state_prefix = "sump_pump"
 	cellar_reach = 3
@@ -219,12 +225,12 @@ var/global/list/windmill_pumps = list()
 
 /// Releases the power the sump pump was drawing.
 /obj/structure/cellar_pump/sump/proc/release_power()
-	var/need = powerneeded
-	powerneeded = 0
-	draw_cable_power()
-	powerneeded = need
+	if (!QDELETED(powersource))
+		powersource.update_power(0, 1, src)
 
 /obj/structure/cellar_pump/sump/cellar_minute()
+	if (hull_ledger_at(get_turf(src)))
+		return // The hull ledger runs its own float switch and pumping step.
 	if (!on || !isturf(loc))
 		release_power()
 		set_running(FALSE)
@@ -247,6 +253,29 @@ var/global/list/windmill_pumps = list()
 		set_running(TRUE)
 		return
 	set_running(FALSE)
+
+/obj/structure/cellar_pump/sump/attackby(obj/item/W, mob/user)
+	if (!istype(W, /obj/item/stack/cable_coil))
+		return ..()
+	var/mob/living/human/H = user
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || !Adjacent(H) || !anchored || !isturf(loc))
+		return
+	if (power_point_has_direct_cable())
+		to_chat(H, SPAN_NOTICE("There is already a cable connected to \the [src]."))
+		return
+	var/obj/structure/cable/lead = restored_port_cable(src)
+	if (!lead)
+		connect_cable(H, W)
+		var/datum/hull_ledger/L = hull_ledger_at(loc)
+		if (L && power_point_has_direct_cable() && !powersource.wiring_frame)
+			L.isolate_bilge_lead(powersource)
+		return
+	power_point_forget_owner()
+	if (powersource && powersource != lead)
+		power_point_unlink_source()
+	powersource = lead
+	lead.rebuild_supply()
+	to_chat(H, SPAN_NOTICE("You connect \the [src] to the cable beneath it."))
 
 /obj/structure/cellar_pump/sump/attack_hand(mob/living/user)
 	if (!istype(user))
