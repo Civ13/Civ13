@@ -205,7 +205,6 @@
       "code/game/objects/structures/curtains.dm": 1,
       "code/game/objects/structures/door.dm": 3,
       "code/game/objects/structures/door_fittings.dm": 2,
-      "code/game/objects/structures/factory/factory.dm": 2,
       "code/game/objects/structures/filingcabinet.dm": 1,
       "code/game/objects/structures/gladiator_control.dm": 10,
       "code/game/objects/structures/gong.dm": 1,

@@ -73,9 +73,6 @@
 /obj/structure/furnace/after_load()
 	..()
 	wood_residue_account(TRUE)
-/obj/structure/machinery/factory/after_load()
-	..()
-	wood_residue_account(TRUE)
 
 /obj/structure/compost
 	var/nitrary_mode = FALSE
