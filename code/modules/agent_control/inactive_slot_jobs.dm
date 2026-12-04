@@ -96,7 +96,7 @@
 	var/mob/living/human/H = bodies[1]
 	return inactive_slot_body_ready(H, owner) ? H : null
 
-/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester)
+/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch)
 	if (!(action in list("gather_flint", "study_toolmaking")))
 		return "That inactive job is not supported."
 	reload()
@@ -114,6 +114,8 @@
 	if (previous?.status == "assigning" || previous?.current())
 		return "Reclaim your other assigned character before starting another job."
 	var/list/state = character_slot_state(account, TRUE)
+	if (dispatch && !inactive_dispatch_current(dispatch, state))
+		return "Your selected character changed."
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
@@ -131,7 +133,7 @@
 	J.slot = slot
 	J.life = H.ensure_scholar_life_id()
 	J.linked_id = id
-	J.grant_id = md5("inactive-slot|[world.realtime]|[rand(1, 1000000000)]|\ref[J]")
+	J.grant_id = dispatch ? dispatch["grant"] : md5("inactive-slot|[world.realtime]|[rand(1, 1000000000)]|\ref[J]")
 	J.controller = A
 	J.land = map
 	J.land_id = map.ID
@@ -155,16 +157,22 @@
 	refusal = agent_player_link_refusal(J.owner, id, TRUE)
 	if (requester && (directory[account] != requester || requester.character_slot != active_slot))
 		refusal = "Your session or selected character changed."
+	if (dispatch && !inactive_dispatch_current(dispatch, character_slot_state(account, TRUE)))
+		refusal = "Your selection changed or the Characters request expired."
 	if (inactive_slot_controller() != A || world_key != inactive_slot_world_key() || persistence_admission_changed(J.admission) || H.scholar_life_id != J.life || inactive_slot_candidate(account, active_slot, slot, character_slot_state(account)) != H || (book && inactive_slot_toolmaking_book(H) != book))
 		refusal = "The character or host permission changed during the custody check."
 	if (refusal)
 		J.finish_job("stopped", refusal)
 		return refusal
-	J.status = "waiting"
-	J.detail = "Waiting for the configured worker."
-	if (world_key != "local")
-		J.watch_assignment()
+	if (!dispatch)
+		J.activate()
 	return null
+
+/datum/agent_character/inactive_slot/proc/activate()
+	status = "waiting"
+	detail = "Waiting for the configured worker."
+	if (world_key != "local")
+		watch_assignment()
 
 /datum/agent_character/inactive_slot/proc/current()
 	if (!queue_registered())
@@ -216,8 +224,10 @@
 /// Stops work on this exact durable slot. Manual reclaim remains available without verification.
 /datum/agent_control/proc/reclaim_inactive_slot(owner)
 	var/datum/agent_character/inactive_slot/J = inactive_slot_jobs?[owner_key_account(owner)]
-	if (J && J.owner == owner)
+	if (J && J.owner == owner && (J.queue_registered() || J.status == "assigning"))
 		J.finish_job("cancelled", "The owner reclaimed control.")
+		return TRUE
+	return FALSE
 
 /datum/agent_control/proc/inactive_slot_job_for(mob/living/M)
 	if (!ishuman(M))

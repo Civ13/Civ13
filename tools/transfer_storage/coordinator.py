@@ -48,6 +48,7 @@ def call(url, token, path, body=None, timeout=5):
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
+from tools.transfer_storage.inactive_dispatch import JOBS, ROUTE_RESULTS, account_for, valid_command
 from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
@@ -323,6 +324,56 @@ class CoordinatorQueries:
                     and done['result'].get('accepted') is True)
         except (OSError, ValueError, TypeError, sqlite3.Error, http.client.HTTPException):
             return False
+
+    def _inactive_dispatch_route(self, origin, owner, active, action, command_id):
+        if action not in JOBS:
+            row = self.db.execute(
+                'SELECT region, grant FROM inactive_assignment '
+                'WHERE account = ? AND owner = ? AND retired = 0 AND expires > ?',
+                (account_for(owner), owner, time.time())).fetchone()
+            return dict(zip(('home', 'grant'), row)) if row else {'state': 'NO_JOB'}
+
+        source = self.inactive_custody(origin, active)
+        if source['state'] != 'LOCAL':
+            return {'state': source['state'] if source['state'] in ROUTE_RESULTS else 'UNAVAILABLE'}
+        target = self._verified_owner_home(owner)
+        if target['state'] != 'CLEAR':
+            return target
+        home = target['home']
+        if home is None:
+            return {'state': 'NO_HOME'}
+        if home not in target['members']:
+            return {'state': 'OFFLINE'}
+        if (source['epoch'], source['rev']) != (target['epoch'], target['rev']):
+            return {'state': 'UNAVAILABLE'}
+        return {'home': home, 'grant': command_id}
+
+    def inactive_dispatch_once(self, origin, endpoint):
+        """Relay only typed Characters commands among enrolled agents."""
+        def agent(peer, path, body=None):
+            reply = call(*peer, '/inactive-dispatch/' + path, body, timeout=0.2)
+            return reply.get('result', {}) if reply.get('ok') is True else {}
+
+        try:
+            command = agent(endpoint, 'pending').get('command')
+            if (not isinstance(command, dict) or not valid_command(command)
+                    or self.regions().get(origin) != endpoint or command['expires'] <= time.time()):
+                return False
+            if 'home' not in command:
+                route = self._inactive_dispatch_route(origin, command['owner'], command['active'],
+                                                      command['action'], command['id'])
+                if not agent(endpoint, 'publish', {**command, **route}).get('accepted'):
+                    return False
+                if 'state' in route:
+                    return True
+                command.update(route)
+            home = self.regions().get(command['home'])
+            state = agent(home, 'offer', command).get('state') if home else 'OFFLINE'
+            if state in ROUTE_RESULTS:
+                return agent(endpoint, 'publish', {**command, 'state': state}).get('accepted') is True
+        except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, http.client.HTTPException):
+            pass
+        return False
 
     def lobby_once(self, gateway):
         """Process at most one expiring lookup on the designated gateway agent."""
@@ -1088,9 +1139,9 @@ class CoordinatorCustodyView(CoordinatorQueries):
                                   uri=True, isolation_level=None, timeout=0.2)
 
 
-def start_read_lane(path, coordinator, stop, interval, gateway, custody=False):
+def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, dispatch=False):
     group, start_region = coordinator.group, coordinator.start_region
-    name = 'inactive-custody' if custody else ('gateway' if gateway else 'radio')
+    name = 'inactive-dispatch' if dispatch else ('inactive-custody' if custody else ('gateway' if gateway else 'radio'))
 
     def loop(poll):
         while not stop.is_set():
@@ -1113,16 +1164,18 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False):
         else:
             return
         try:
-            if custody:
+            if custody or dispatch:
                 def check_peer(peer):
                     origin, endpoint = peer
-                    reader = CoordinatorCustodyView(path, group, start_region)
+                    reader_type = CoordinatorReadView if dispatch else CoordinatorCustodyView
+                    reader = reader_type(path, group, start_region)
                     try:
-                        return reader.inactive_custody_once(origin, endpoint)
+                        poll = reader.inactive_dispatch_once if dispatch else reader.inactive_custody_once
+                        return poll(origin, endpoint)
                     finally:
                         reader.close()
 
-                with ThreadPoolExecutor(max_workers=12, thread_name_prefix='inactive-custody') as peers:
+                with ThreadPoolExecutor(max_workers=12, thread_name_prefix=name) as peers:
                     loop(lambda: list(peers.map(check_peer, view.regions().items())))
             elif gateway:
                 loop(lambda: view.lobby_once(gateway))
@@ -1237,6 +1290,7 @@ def main(argv=None):
                 coordinator.lobby_once(args.lobby_gateway)
             for region, endpoint in coordinator.regions().items():
                 coordinator.inactive_custody_once(region, endpoint)
+                coordinator.inactive_dispatch_once(region, endpoint)
             return
 
         radio_interval = max(0.1, min(args.radio_interval, args.interval))
@@ -1245,6 +1299,7 @@ def main(argv=None):
         try:
             lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, None))
             lanes.append(start_read_lane(args.db, coordinator, stop, max(0.5, radio_interval), None, custody=True))
+            lanes.append(start_read_lane(args.db, coordinator, stop, max(0.5, radio_interval), None, dispatch=True))
             if args.lobby_gateway:
                 lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, args.lobby_gateway))
             while not stop.is_set():

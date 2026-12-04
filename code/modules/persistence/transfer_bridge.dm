@@ -276,6 +276,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 				if(!polling)
 					polling = TRUE
 					spawn(0)
+						poll_inactive_dispatch()
 						poll_loop()
 			else
 				hold_reason = answer["error"] || "reconcile refused"

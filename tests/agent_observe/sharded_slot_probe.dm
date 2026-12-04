@@ -1,10 +1,14 @@
 // These worlds keep their game sockets closed. A file relay supplies transport
 // only: the messages still go to two real loopback transfer agents.
 /datum/transfer_bridge/observe_custody/request(path, list/body, list/http_meta)
-	if (path != "/inactive-custody/lookup")
+	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish")))
 		observe_check(FALSE, "inactive custody used an unexpected transfer route")
 		return null
 	var/id = body["id"]
+	if (path != "/inactive-custody/lookup")
+		id = md5("relay|[world.time]|[rand(1, 1000000000)]")
+		body["relay_path"] = path
+		body["relay_id"] = id
 	var/request = "custody-request-[id]"
 	var/response = "custody-response-[id]"
 	text2file(json_encode(body), request)
@@ -36,6 +40,9 @@
 	transfer_bridge.token = "fixture-only"
 	transfer_bridge.ledger_base = 0
 	agent_control.inactive_slot_agent = observe_identity().name
+	if (fexists("remote-dispatch"))
+		observe_remote_inactive_dispatch()
+		return
 	if (fexists("realm-race"))
 		observe_realm_assignment_race(region)
 		return
@@ -187,3 +194,47 @@
 	while (unlinked.queue_registered() && world.time < deadline)
 		sleep(1)
 	observe_check(unlinked.status == "stopped" && !other.get_active_hand(), "unlink cancels even a waiting job without a polling worker")
+
+/proc/observe_remote_inactive_dispatch()
+	text2file("dispatchone=100000000000000021\ndispatchtwo=100000000000000022", "SQL/approved.txt")
+	var/mob/living/human/first = observe_job_body("dispatchone", 5)
+	var/mob/living/human/second = observe_job_body("dispatchtwo", 10)
+	transfer_bridge.process_one_inactive_dispatch() // the closed home is awake
+	observe_custody_stage("dispatch-start")
+	var/datum/agent_character/inactive_slot/J1
+	var/datum/agent_character/inactive_slot/J2
+	var/deadline = world.time + 8 SECONDS
+	while (world.time < deadline)
+		transfer_bridge.process_one_inactive_dispatch()
+		J1 = agent_control.inactive_slot_jobs?["dispatchone"]
+		J2 = agent_control.inactive_slot_jobs?["dispatchtwo"]
+		if (J1?.queue_registered() && J2?.queue_registered())
+			break
+		sleep(2)
+	observe_check(J1?.queue_registered() && J2?.queue_registered(), "two different owners dispatch concurrently to their awake home")
+	if (!J1?.queue_registered() || !J2?.queue_registered())
+		return
+	var/list/wrong_selection = list("owner" = first.persistence_owner_ckey, "active" = "dispatchone", "selection" = md5("stale-selection"), "remaining_ds" = 100, "started" = world.timeofday, "grant" = "another", "id" = "another")
+	observe_check(agent_control.apply_inactive_dispatch(wrong_selection, "dispatchone", 2, 1, "gather_flint") == "ACTIVE_SLOT", "changed active selection is refused even with a valid home")
+	observe_job_queue(J1, observe_call("observe", J1, list()))
+	observe_job_queue(J2, observe_call("observe", J2, list()))
+	sleep(2)
+	observe_check(J1.status == "working" && J2.status == "working", "both remotely assigned ordinary flint actions overlap")
+	var/list/old_reclaim = list("owner" = J1.owner, "grant" = md5("old-grant"))
+	observe_check(agent_control.apply_inactive_dispatch(old_reclaim, "dispatchone", 2, 1, "reclaim") == "NO_JOB" && J1.queue_registered(), "a stale reclaim cannot cancel the live grant")
+	// This valid verifier revision revokes just one owner. Reclaim runs before
+	// the timed callback/watch and still invalidates that exact outstanding queue.
+	fdel("SQL/approved.txt")
+	text2file("dispatchtwo=100000000000000022", "SQL/approved.txt")
+	observe_check(!agent_player_link_refusal("dispatchtwo", null, TRUE) && !agent_player_discord_link("dispatchone"), "one owner has no current link while their peer stays linked")
+	observe_custody_stage("dispatch-reclaim")
+	deadline = world.time + 8 SECONDS
+	while (J1.status == "working" && world.time < deadline)
+		transfer_bridge.process_one_inactive_dispatch()
+		sleep(1)
+	observe_check(J1.status == "cancelled" && !first.get_active_hand(), "the source reclaims the exact queued job after loss of verification")
+	deadline = world.time + 10 SECONDS
+	while (J2.queue_running && world.time < deadline)
+		sleep(1)
+	observe_check(J2.status == "completed" && istype(second.get_active_hand(), /obj/item/weapon/flint) && !second.get_inactive_hand(), "the other remotely assigned job awards one flint")
+	observe_check(length(map_storage.local_character_bodies(J1.owner)) == 1 && length(map_storage.local_character_bodies(J2.owner)) == 1, "dispatch used only the two existing bodies")

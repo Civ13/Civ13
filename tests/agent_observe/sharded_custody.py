@@ -1,6 +1,7 @@
 """Two real region ledgers and closed worlds for the inactive-job fixture."""
 from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 from threading import Event, Thread
 import time
@@ -12,6 +13,13 @@ from tools.transfer_storage.region import RegionStore
 
 FIRST = '@2workerone'
 SECOND = '@2workertwo'
+DISPATCH_OWNERS = ('dispatchone', 'dispatchtwo')
+SELECTION = hashlib.md5(b'first-slot').hexdigest()
+
+
+def dispatch_command(account, action, identifier):
+    return {'id': '%032x' % identifier, 'owner': '@2' + account, 'active': account,
+            'action': action, 'selection': SELECTION}
 
 
 def run_sharded_custody(root, run_world):
@@ -53,6 +61,8 @@ def run_sharded_custody(root, run_world):
         stop = Event()
         lane = start_read_lane(ledger, coordinator, stop, 0.1, None, custody=True)
         cleanup.callback(lane.join)
+        dispatcher = start_read_lane(ledger, coordinator, stop, 0.1, None, dispatch=True)
+        cleanup.callback(dispatcher.join)
         cleanup.callback(stop.set)
 
         def stage(name, folder):
@@ -73,6 +83,24 @@ def run_sharded_custody(root, run_world):
                 coordinator.homes_once()
                 if coordinator.home(FIRST) != 'beta' or coordinator.home(SECOND) != 'alpha':
                     raise RuntimeError('Ordinary departure changed the wrong home')
+            elif name == 'dispatch-start':
+                one = dispatch_command(DISPATCH_OWNERS[0], 'gather_flint', 200)
+                two = dispatch_command(DISPATCH_OWNERS[1], 'gather_flint', 201)
+                for task in (one, two):
+                    if request('beta', '/inactive-dispatch/submit', task)['state'] != 'QUEUED':
+                        raise RuntimeError('The source rejected a new request')
+                results['dispatch-start'] = (one, two)
+            elif name == 'dispatch-reclaim':
+                reclaim = dispatch_command(DISPATCH_OWNERS[0], 'reclaim', 202)
+                deadline = time.monotonic() + 0.7
+                while any(request('beta', '/inactive-dispatch/status', task)['state'] != 'ASSIGNED'
+                          for task in results['dispatch-start']):
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError('The source did not receive both home receipts')
+                    time.sleep(0.03)
+                if request('beta', '/inactive-dispatch/submit', reclaim)['state'] != 'QUEUED':
+                    raise RuntimeError('The source rejected exact reclaim')
+                results['dispatch-reclaim'] = reclaim
             else:
                 raise RuntimeError(f'Unrecognised fixture stage {name}')
 
@@ -106,10 +134,14 @@ def run_sharded_custody(root, run_world):
                             except (OSError, ValueError):
                                 continue  # the closed world is still writing it
                             message.unlink()
-                            response = call(*endpoints[region], '/inactive-custody/lookup', body, timeout=2)
+                            path = '/inactive-custody/lookup'
+                            relay_id = body['id']
+                            if 'relay_path' in body:
+                                path, relay_id = body.pop('relay_path'), body.pop('relay_id')
+                            response = call(*endpoints[region], path, body, timeout=2)
                             temporary = folder / 'custody-reply-staged'
                             temporary.write_text(json.dumps(response))
-                            temporary.replace(folder / f'custody-response-{body["id"]}')
+                            temporary.replace(folder / f'custody-response-{relay_id}')
                     time.sleep(0.02)
                 return sum(job.result() for job in jobs), seen
 
@@ -144,4 +176,21 @@ def run_sharded_custody(root, run_world):
         race_checks, _ = run_regions({stage_world(f'realm-{region}', region, race=True): region for region in endpoints})
         if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
             raise RuntimeError('A realm assignment changed the home ledger')
-        return source_checks + destination_checks + race_checks
+        for account in DISPATCH_OWNERS:
+            request('beta', '/account', {'ckey': account, 'op': 'arrive'})
+            request('alpha', '/account', {'ckey': '@2' + account, 'op': 'arrive'})
+            expected.update({account: 'beta', '@2' + account: 'alpha'})
+        coordinator.homes_once()
+        folder = stage_world('dispatch-alpha', 'alpha')
+        (folder / 'remote-dispatch').touch()
+        dispatch_checks, stages = run_regions({folder: 'alpha'})
+        if stages != {'dispatch-start', 'dispatch-reclaim'}:
+            raise RuntimeError('The native dispatch fixture did not exercise both dispatch stages')
+        deadline = time.monotonic() + 2
+        while request('beta', '/inactive-dispatch/status', results['dispatch-reclaim'])['state'] != 'RECLAIMED':
+            if time.monotonic() >= deadline:
+                raise RuntimeError('The source did not receive the exact reclaim receipt')
+            time.sleep(0.05)
+        if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
+            raise RuntimeError('Dispatch changed the authoritative home or queued a home operation')
+        return source_checks + destination_checks + race_checks + dispatch_checks
