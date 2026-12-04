@@ -603,6 +603,11 @@
 			to_chat(user, "\The [recipe.title] can only be built during <b>Chad Mode +</b>.")
 			return
 
+	else if (recipe.result_type == /obj/structure/safehouse_depot)
+		if (!safehouse_depot_build_allowed())
+			to_chat(user, "\The [recipe.title] can only be built during the <b>Extraction</b> gamemode.")
+			return
+
 	else if (recipe.result_type == /obj/structure/oil_deposits)
 		if (map && map.gamemode != "Oil Rush")
 			to_chat(user, "\The [recipe.title] can only be built during the <b>Oil Rush</b> gamemode.")
