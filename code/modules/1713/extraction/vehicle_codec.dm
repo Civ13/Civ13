@@ -60,6 +60,7 @@
 		switch (vehicle_crossing_wire_kind(path))
 			if ("cable") fields += "wiring_frame"
 			if ("lamp", "battery") fields += "powersource"
+			if ("inlet") fields += list("wiring_frame", "powersource")
 		return fields
 	proc/ref_lists(path)
 		return ispath(path, /obj/structure/vehicleparts/axis) ? list("components", "wheels") : list()
@@ -116,9 +117,9 @@
 		if (objects.len > 128) return fail("Vehicle exceeds part budget")
 		index = list()
 		for (var/i in 1 to objects.len) index[objects[i]] = i
-		var/has_cable = locate(/obj/structure/cable) in objects
+		var/has_wiring = (locate(/obj/structure/cable) in objects) || (locate(/obj/structure/civ_generator/shore_port/inlet) in objects)
 		var/list/wiring
-		if (crossing && T.include_wiring && has_cable)
+		if (crossing && T.include_wiring && has_wiring)
 			var/packed_wiring = pack_wiring(A)
 			if (!islist(packed_wiring)) return fail(packed_wiring)
 			wiring = packed_wiring

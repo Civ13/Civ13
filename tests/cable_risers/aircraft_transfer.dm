@@ -21,6 +21,7 @@
 	last_names = list("Pilot")
 	movementMachine = new
 	map = new /obj/map_metadata/riser_test_map
+	map.ordinal_age = 8
 	transfer_bridge = new /datum/transfer_bridge/aircraft_wiring_probe
 	for (var/x in 1 to world.maxx)
 		for (var/y in 1 to world.maxy)
@@ -56,6 +57,22 @@
 	B.stored_energy = 125
 	B.powersource = feed
 	feed.connections |= B
+	var/obj/structure/civ_generator/shore_port/inlet/I = new(source)
+	var/obj/structure/civ_generator/shore_port/inlet/spare = new(site)
+	riser_check("both aircraft inlets fasten to their own frames", riser_fastened_shore_port(I, H) && riser_fastened_shore_port(spare, H), TRUE)
+	H.forceMove(source)
+	var/obj/item/stack/cable_coil/coil = new(source, 1)
+	if (H.put_in_active_hand(coil))
+		I.attackby(coil, H)
+		H.drop_from_inventory(coil)
+	// Leave the disposable installation tools on the ground before takeoff.
+	var/turf/tool_drop = locate(3, 3, 1)
+	if (!QDELETED(coil))
+		coil.forceMove(tool_drop)
+	for (var/turf/T in list(source, site))
+		for (var/obj/item/weapon/wrench/W in T)
+			W.forceMove(tool_drop)
+	riser_check("the wired inlet takes the existing local lead", I.connected() && I.powersource == feed && !I.peer && !spare.powersource, TRUE)
 	if (keyed)
 		var/obj/item/vehicle_key/K = vehicle_key_service.issue_constructed(A, source)
 		riser_check("the source store issues a matching ignition key for the fitted aircraft", K && H.put_in_inactive_hand(K) && A.key_access(H), TRUE)
@@ -116,6 +133,8 @@
 		return
 	var/obj/structure/lamp/lamp_small/L
 	var/obj/structure/battery/lithium_ion/B
+	var/obj/structure/civ_generator/shore_port/inlet/wired_inlet
+	var/obj/structure/civ_generator/shore_port/inlet/spare_inlet
 	var/list/mounted = list()
 	for (var/obj/structure/vehicleparts/frame/F in A.frames())
 		for (var/obj/structure/cable/C in F.loc)
@@ -127,6 +146,13 @@
 			L = lamp_at
 		if (battery_at)
 			B = battery_at
+		for (var/obj/structure/civ_generator/shore_port/inlet/I in F.loc)
+			if (I.powersource)
+				wired_inlet = I
+			else
+				spare_inlet = I
+	riser_check("the arriving inlet has its original local lead and no live shore state", wired_inlet?.shore_axis() == A && wired_inlet.powersource == B?.powersource && !wired_inlet.peer && !wired_inlet.docked_axis && !wired_inlet.enabled && !wired_inlet.available_output() && !A.shore_inlet, TRUE)
+	riser_check("an unwired fitted inlet keeps its frame mount", spare_inlet?.wiring_frame?.axis == A && spare_inlet.wiring_frame.loc == spare_inlet.loc && !spare_inlet.peer && !spare_inlet.powersource, TRUE)
 	riser_check("both mounted wires, their devices and world-save ownership arrived", mounted.len == 2 && L?.should_save && B?.should_save && !length(mounted - A.transporting) && L.powersource?.mounted_axis() == A && B.powersource?.mounted_axis() == A, TRUE)
 	riser_check("stored energy comes across without a running source", B?.stored_energy == 125 && B.mode == "off" && !A.engine.on && L && !L.draw_cable_power(), TRUE)
 	A.air_crossing_hold = 0

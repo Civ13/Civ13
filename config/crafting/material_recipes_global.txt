@@ -3866,6 +3866,9 @@ RECIPE: /material/cloth/,cinema screen,/obj/structure/cinema_screen,6,100,1,1,en
 // Courts: the branding iron (faction_binding.dm)
 RECIPE: /material/iron/,branding iron,/obj/item/weapon/branding_iron,2,40,0,1,tools,0,0,0,8,iron
 
+RECIPE: /material/copper/,shore power outlet,/obj/structure/civ_generator/shore_port/outlet,4,65,1,1,electrical,105,0,0,8,null
+RECIPE: /material/copper/,vehicle power inlet,/obj/structure/civ_generator/shore_port/inlet,4,65,1,1,electrical,105,0,0,8,null
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze

@@ -6,6 +6,8 @@
 		return "cable"
 	if (path == /obj/structure/lamp/lamp_small)
 		return "lamp"
+	if (path == /obj/structure/civ_generator/shore_port/inlet)
+		return "inlet"
 	if (path in list(/obj/structure/battery, /obj/structure/battery/pile, /obj/structure/battery/lead_acid, /obj/structure/battery/lithium_ion))
 		return "battery"
 	return null
@@ -17,6 +19,10 @@
 	if (wire_crossing_cable_path(O.type))
 		var/obj/structure/cable/C = O
 		return C.mounted_axis() == A && !length(C.riser_links)
+	if (istype(O, /obj/structure/civ_generator/shore_port/inlet))
+		var/obj/structure/civ_generator/shore_port/inlet/I = O
+		var/obj/structure/vehicleparts/frame/F = modular_wiring_frame(get_turf(I))
+		return F && F.axis == A && I.wiring_frame == F && !I.peer && !I.docked_axis && (!I.powersource || I.connected())
 	var/obj/structure/cable/C = O.powersource
 	return C?.mounted_axis() == A && O.cable_reach(C) && (O in C.connections) && !O.power_point
 
@@ -45,7 +51,7 @@
 						return "[C.name] has no reciprocal cable connection."
 					if (index[C] < index[other])
 						edges += list(list(index[C], index[other]))
-				if ("lamp", "battery")
+				if ("lamp", "battery", "inlet")
 					if (fitting.powersource != C)
 						return "[fitting.name] has an incomplete power connection."
 				else
@@ -71,11 +77,16 @@
 		if (!S["anchored"] || !deck["[N["dx"]],[N["dy"]]"])
 			return FALSE
 		var/list/R = N["refs"]
-		if (kind == "cable")
+		if (kind == "cable" || kind == "inlet")
 			count++
 			var/mount = R["wiring_frame"]
-			if (!(mount in components) || N["dx"] != nodes[mount]["dx"] || N["dy"] != nodes[mount]["dy"])
+			if (N["parent"] || !(mount in components) || N["dx"] != nodes[mount]["dx"] || N["dy"] != nodes[mount]["dy"])
 				return FALSE
+			if (kind == "inlet")
+				var/lead = R["powersource"]
+				if (lead && nodes[lead]["refs"]["wiring_frame"] != mount)
+					return FALSE
+				continue
 			if (!(S["tiledir"] in list("horizontal", "vertical", "corner")) || !(S["cable_color"] in cable_colors) || !(S["tilepos"] in list("over", "under")) || !(S["d1"] in cardinal + list(0)) || !(S["d2"] in cardinal))
 				return FALSE
 		else

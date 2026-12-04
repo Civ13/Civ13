@@ -38,6 +38,12 @@ resumes, with the mounted cables and stored battery energy preserved.
 The departure fixture also refuses a wired aircraft with a valid source key,
 leaving its working controls and circuit in place.
 
+An unplugged shore inlet travels with an unkeyed fixed-wing aircraft. The fixture checks
+the original frame mount, any local lead, and the absence of a live shore
+connection on arrival. The aircraft also carries an installed inlet that has
+yet to be wired. Shore outlets stay at the dock. Road vehicles keep local shore
+power and the existing unwired crossing path.
+
 | Vehicle | Ownership and crossing path | Coverage |
 | --- | --- | --- |
 | Built surface hull | Hull tiller and built craft, sea-voyage record | `tests/naval_carrier/crossing_probe.dm` checks source refusal, a blocked upper berth, and the restored circuit across two decks. |
