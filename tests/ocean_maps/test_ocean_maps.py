@@ -260,6 +260,22 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         self.assertIn('map.edge_crossing_z', anchor)
         self.assertIn('#include "code\\modules\\naval\\ship_edge_crossing.dm"', read('civ13.dme'))
 
+    def test_land_arrivals_use_the_surface_level(self):
+        # A ship or walker arriving over an edge is put on edge_crossing_z;
+        # a land whose surface is not level 1 must say so, or arrivals land
+        # on the level under it (Gaia's sea layer: ships came in underwater).
+        meta = {}
+        for path in sorted((ROOT / 'code/game/objects/map_metadata/nomads').glob('*.dm')):
+            for block in re.split(r'^(?=/obj/map_metadata/)', read(path.relative_to(ROOT).as_posix()), flags=re.M):
+                m = re.search(r'world_region = "(\w+)"', block)
+                if m:
+                    meta[m.group(1)] = block
+        for land, (_, z) in LAND_MAPS.items():
+            block = meta.get(land)
+            self.assertIsNotNone(block, land)
+            m = re.search(r'^\tedge_crossing_z = (\d+)', block, re.M)
+            self.assertEqual(int(m.group(1)) if m else 1, z, land)
+
 
 if __name__ == '__main__':
     unittest.main()
