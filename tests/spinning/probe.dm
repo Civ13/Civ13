@@ -29,8 +29,10 @@
 /mob/living/human/spin_probe/put_in_hands(obj/item/W)
 	return FALSE
 var/spin_p_failures = 0
+var/spin_p_checks_run = 0
 var/spin_p_runtime_error = FALSE
 /proc/spin_p_check(condition, label)
+	spin_p_checks_run++
 	if (!condition)
 		spin_p_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -50,9 +52,10 @@ var/spin_p_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		spin_p_checks()
+		spin_p_anchor_check()
 	catch(var/exception/e)
 		spin_p_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = spin_p_checks_run, "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/spin_p_person(name, ckey, x)
@@ -105,3 +108,54 @@ var/spin_p_runtime_error = FALSE
 	for (var/obj/item/stack/farming/seeds/cotton/S in feet)
 		seeds += S.amount
 	spin_p_check(GC.amount == 12 && seeds == 2 && Gin.seed_carry == 2, "the gin gives lint and a handful of seed every five piles")
+
+/proc/spin_p_anchor_check()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+
+	var/obj/structure/spinning/wheel = new(locate(18, 18, 1))
+	var/mob/living/human/spinner = new(locate(18, 17, 1))
+	var/mob/living/human/helper = new(locate(17, 18, 1))
+	spinner.stats["dexterity"] = list(100, 100)
+	spinner.mood_modifier = 1
+	spinner.hand = 0
+	helper.hand = 0
+	var/obj/item/stack/material/cotton/cotton = new(null, 2, FALSE)
+	var/obj/item/weapon/wrench/wrench = new
+	spin_p_check(spinner.put_in_r_hand(cotton) && helper.put_in_r_hand(wrench), "both players start with their items in hand")
+	var/datum/agent_character/capture = new
+	capture.body = helper
+	agent_characters[helper] = capture
+
+	spawn(0)
+		cotton.resolve_attackby(wheel, spinner)
+	sleep(2)
+	spin_p_check(wheel.busy && wheel.anchored, "the item click starts work on the fastened wheel")
+	wrench.resolve_attackby(wheel, helper)
+	spin_p_check(wheel.busy && wheel.anchored, "a second player's wrench leaves the running wheel fastened")
+	var/refused = FALSE
+	for (var/list/message in capture.messages)
+		if (findtext(message["text"], "already spinning"))
+			refused = TRUE
+	spin_p_check(refused, "the wrench user is told the wheel is already in use")
+
+	var/deadline = world.time + 200
+	while (wheel.busy && world.time < deadline)
+		sleep(1)
+	var/skeins = 0
+	var/turf/feet = get_turf(spinner)
+	for (var/obj/item/stack/yarn/cotton/yarn in spinner.contents + feet.contents)
+		if (!QDELETED(yarn))
+			skeins += yarn.amount
+	spin_p_check(!wheel.busy && QDELETED(cotton) && skeins == 2, "the original work finishes with two skeins (busy: [wheel.busy], skeins: [skeins])")
+	if (!wheel.anchored)
+		wrench.resolve_attackby(wheel, helper)
+	wrench.resolve_attackby(wheel, helper)
+	spin_p_check(!wheel.anchored, "the wrench can unfasten the wheel after work finishes")
+	agent_characters -= helper
