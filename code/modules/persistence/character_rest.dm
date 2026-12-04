@@ -53,14 +53,31 @@
 	if(ishuman(user) && placer?.mob == user && !IsGuestKey(placer.key))
 		persistence_bed_placed_by = placer.owner_key()
 
+// Fresh connected bodies are admitted by the lobby. A clientless managed
+// late Join attaches its durable owner to the newly constructed original body
+// before equipping it. Reclaims, imports and arrivals do not equip a new job.
+/proc/persistence_starter_kit_spawn_owner(mob/living/human/H, admitted_name, joined_late)
+	if(admitted_name)
+		return H.client?.owner_key()
+	if(joined_late && !H.client && !H.persistence_restored && H.mind?.original == H)
+		return H.persistence_owner_ckey
+	return null
+
 // One immutable marker per slot, read directly by each region. Unlike shared
 // player records, this has no journal delivery window on a region change.
 /proc/persistence_starter_kit_path(owner)
-	var/account = owner_key_account(owner)
-	if(!account_file_account_valid(account) || !persistence_owner_valid(owner))
+	if(!persistence_owner_valid(owner))
 		return null
+	var/account = owner_key_account(owner)
+	if(length(account) > 64)
+		return null
+	// Durable identity prefixes cannot collide with BYOND ckeys. Use a
+	// filename-safe hyphen in place of the colon in Discord owner keys.
+	var/file_account = replacetext(account, ":", "-")
 	var/slot = owner_key_slot(owner)
-	return account_shared_path("character-starter-kit", account, "slot-[slot]") || "data/persistence-starter-kit/[account].slot-[slot]"
+	if(account_files_shared())
+		return "../shared-accounts/character-starter-kit/[copytext(file_account, 1, 2)]/[file_account].slot-[slot]"
+	return "data/persistence-starter-kit/[file_account].slot-[slot]"
 
 /proc/persistence_retire_starter_kit(owner, obj/structure/bed/bed)
 	if(!bed || bed.persistence_bed_owner_ckey != owner || bed.persistence_bed_placed_by != owner)

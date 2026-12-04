@@ -1174,10 +1174,9 @@
 	min_positions = 9999
 	max_positions = 9999
 
-/datum/job/civilian/civnomad/equip(var/mob/living/human/H)
+/datum/job/civilian/civnomad/equip(var/mob/living/human/H, starter_kit_owner)
 	if (!H)	return FALSE
-	// The admission marker exists only while equipping a fresh lobby body.
-	var/issue_kit = !H.character_slot_admitted_name || persistence_starter_kit_allowed(H.client?.owner_key())
+	var/issue_kit = persistence_starter_kit_allowed(starter_kit_owner)
 	H.give_clothes(issue_kit)
 	H.make_nomad()
 //	H.give_languages()

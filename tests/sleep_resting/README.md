@@ -60,7 +60,7 @@ python3 tests/ecology_spawning/run_linux.py . tests/sleep_resting/starter_kit_pr
 The probe uses synthetic owner keys and observes actual clothing and tool
 creation at the equip boundary. It checks placement and assignment evidence,
 the durable write, repeat replacements, a second character slot, and the
-ordinary Nomads control. It also supports `phase=read` to check the same saved
-marker in a fresh process, and an optional `region` to use the same
+ordinary Nomads control. It also supports `phase=read` to reload the saved bed
+site and check the slot marker in a fresh process, and an optional `region` to use the same
 `shared-accounts` parent from two isolated sibling working directories.
 The probe does not open a Dream Seeker session.

@@ -207,12 +207,13 @@ class SpawnOutfitHooks(unittest.TestCase):
 
     def test_persistence_nomad_kit_uses_fresh_admission(self):
         equip = proc_body(NOMADS, '/datum/job/civilian/civnomad/equip')
-        self.assertIn('!H.character_slot_admitted_name || persistence_starter_kit_allowed(H.client?.owner_key())', equip)
+        self.assertIn('persistence_starter_kit_allowed(starter_kit_owner)', equip)
         self.assertIn('H.give_clothes(issue_kit)', equip)
         self.assertIn('H.make_nomad()', equip)
         jobs = (ROOT / 'code/game/jobs/job_controller.dm').read_text()
         controller = proc_body(jobs, '/datum/controller/occupations/proc/EquipRank')
-        self.assertLess(controller.index('job.equip(H)'), controller.index('H.character_slot_admitted_name = null'))
+        self.assertLess(controller.index('H.character_slot_admitted_name = null'),
+                        controller.index('nomad.equip(H, persistence_starter_kit_spawn_owner(H, admitted_name, joined_late))'))
         lobby = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text()
         creation = proc_body(lobby, '/mob/new_player/proc/create_character')
         self.assertIn('new_character.character_slot_admitted_name = new_character.real_name', creation)

@@ -60,6 +60,27 @@ var/starter_kit_runtime_error = FALSE
 	else
 		starter_kit_check(!length(body.issued), label)
 
+/proc/starter_kit_save_bed_site(turf/site)
+	var/map_storage/codec = new
+	codec.saving_z = site.z
+	var/savefile/checkpoint = new("starter-bed-site.sav")
+	checkpoint["/format_version"] << 3
+	checkpoint["/probe_site"] << codec.BuildVarDirectory(checkpoint, site, TRUE)
+
+/proc/starter_kit_read_bed_site(other_slot)
+	var/map_storage/codec = new
+	codec.loading_z = 1
+	var/savefile/checkpoint = new("starter-bed-site.sav")
+	var/ref = checkpoint["/probe_site"]
+	var/turf/site = codec.Load_Entry(checkpoint, ref, locate(1, 2, 1))
+	var/list/beds = list()
+	for(var/obj/structure/bed/bed in site)
+		beds += bed
+	starter_kit_check(length(beds) == 1, "saved site restores only the surviving bed")
+	if(length(beds) == 1)
+		var/obj/structure/bed/survivor = beds[1]
+		starter_kit_check(survivor.persistence_bed_placed_by == other_slot && survivor.persistence_bed_owner_ckey == other_slot, "saved bed restores the sibling slot's placement and assignment")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -75,9 +96,18 @@ var/starter_kit_runtime_error = FALSE
 		var/owner = "starterprobe"
 		var/other_slot = owner_key_for(owner, 2)
 		if(world.params["phase"] == "read")
+			if(fexists("starter-bed-site.sav"))
+				starter_kit_read_bed_site(other_slot)
 			starter_kit_probe_outfit(owner, "fresh process still suppresses kit", FALSE)
 			starter_kit_probe_outfit(other_slot, "fresh process keeps another slot eligible", TRUE)
 		else
+			var/mob/living/human/starter_kit_probe/joined_body = new(locate(2, 1, 1))
+			joined_body.mind = new
+			joined_body.mind.original = joined_body
+			joined_body.persistence_owner_ckey = owner
+			starter_kit_check(persistence_starter_kit_spawn_owner(joined_body, null, TRUE) == owner, "a clientless fresh late Join passes its attached owner")
+			joined_body.persistence_restored = TRUE
+			starter_kit_check(!persistence_starter_kit_spawn_owner(joined_body, null, TRUE), "a restored clientless body cannot supply fresh admission ownership")
 			starter_kit_probe_outfit(owner, "first spawn issues normal clothes and tools", TRUE)
 			starter_kit_probe_outfit(owner, "replacement before any bed issues normal kit", TRUE)
 			var/obj/structure/bed/bed = new /obj/structure/bed/starter_kit_probe(locate(1, 2, 1))
@@ -98,6 +128,11 @@ var/starter_kit_runtime_error = FALSE
 			persistence_retire_starter_kit(owner, bed)
 			qdel(bed)
 			starter_kit_check(QDELETED(bed), "bed was destroyed")
+			var/turf/site = locate(1, 2, 1)
+			var/obj/structure/bed/survivor = new /obj/structure/bed/starter_kit_probe(site)
+			survivor.persistence_bed_owner_ckey = other_slot
+			survivor.persistence_bed_placed_by = other_slot
+			starter_kit_save_bed_site(site)
 			starter_kit_probe_outfit(owner, "further replacements stay suppressed after bed loss", FALSE)
 			starter_kit_probe_outfit(other_slot, "another slot on the same account keeps its kit", TRUE)
 		map.persistence = FALSE

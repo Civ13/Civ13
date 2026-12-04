@@ -463,13 +463,17 @@ var/global/datum/controller/occupations/job_master
 
 	if (job)
 		var/admitted_name = H.character_slot_admitted_name
+		H.character_slot_admitted_name = null
 
 		//Equip job items.
 
 		H.wipe_notes()
 
-		job.equip(H)
-		H.character_slot_admitted_name = null
+		var/datum/job/civilian/civnomad/nomad = job
+		if (istype(nomad))
+			nomad.equip(H, persistence_starter_kit_spawn_owner(H, admitted_name, joined_late))
+		else
+			job.equip(H)
 		huey_give_note(H)
 
 		#define SAFE_SPAWN_TIME 4
