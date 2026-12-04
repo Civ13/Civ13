@@ -128,7 +128,7 @@ class CharacterSlotSourceTest(unittest.TestCase):
         self.assertLess(jobs.index("directory[account] != C"), jobs.index("dispatch_inactive_job(C, account, slot, job_action)"))
         self.assertIn('text2num(params["value"])', jobs)
         self.assertIn('action == "start_study_job" ? "study_toolmaking" : "gather_flint"', jobs)
-        self.assertIn('if (action == "start_faction_work")\n\t\t\t\tif (!inactive_slot_local_world())', jobs)
+        self.assertIn('if (action == "start_faction_work")', jobs)
         self.assertIn('job_action = "complete_work_orders"', jobs)
         self.assertIn("reclaim_inactive_slot(owner_key_for(account, slot))", jobs)
         switch = body("/proc/character_slot_switch(client/C, slot)")

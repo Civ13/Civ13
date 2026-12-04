@@ -28,10 +28,29 @@ class FactionWorkOrderSource(unittest.TestCase):
         self.assertNotIn("/obj/structure/supplier", source)
         self.assertNotIn("new/obj/item/stack/money", source)
 
-    def test_worker_keeps_standalone_admission_and_revocation(self):
+    def test_worker_uses_exact_slot_dispatch_and_revocation(self):
         jobs = read("code/modules/agent_control/inactive_slot_jobs.dm")
         worker = read("code/modules/agent_control/inactive_faction_orders.dm")
-        self.assertIn('action == "complete_work_orders" && world_key != "local"', jobs)
+        self.assertIn('action == "complete_work_orders" && world_key != "local" && !dispatch', jobs)
+        dispatch = read("code/modules/agent_control/inactive_dispatch.dm")
+        self.assertIn('command["grant"] != command["id"]', dispatch)
+        self.assertIn('"complete_work_orders"', dispatch)
         self.assertIn("cancel_queue(reason)", jobs)
         self.assertIn("generation != queue_generation", worker)
         self.assertIn("gather_current(R, generation, origin)", worker)
+
+    def test_plank_trip_uses_normal_waits_and_only_collects_its_own_yield(self):
+        source = read("code/modules/agent_control/inactive_faction_planks.dm")
+        waits = read("code/_helpers/mobs.dm").split("/proc/do_after(", 1)[1]
+        agents = read("code/modules/agent_control/agent_characters.dm")
+        self.assertIn("agent_handover_in_progress(user)", waits)
+        self.assertIn("handover.handover_current(generation, TRUE)", waits)
+        self.assertIn("faction_work_handover(user)", agents)
+        self.assertIn("force ? plan.allow_commit() : plan.still_authorized()", source)
+        self.assertIn("job.verify_custody(generation)", source)
+        self.assertIn("tree.attackby(axe, H)", source)
+        self.assertIn("mill.cut_primitive_log(log, H, TRUE)", source)
+        self.assertIn("clean_yield_tile(mill, /obj/item/stack/material/woodplank)", source)
+        self.assertIn("clean_yield_tile(tree, /obj/item/stack/material/wood)", source)
+        self.assertIn("mill.flint_blade_uses == blade_uses", source)
+        self.assertNotIn("new /obj/item/stack/material", source)

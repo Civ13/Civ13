@@ -7,7 +7,7 @@ from tools.transfer_storage.region import TransferError
 
 COMMAND_SECONDS = 15
 POLL_SECONDS = 5
-JOBS = ('gather_flint', 'study_toolmaking')
+JOBS = ('gather_flint', 'study_toolmaking', 'complete_work_orders')
 COMMANDS = JOBS + ('reclaim', 'status')
 RESULTS = ('ASSIGNED', 'RECLAIMED', 'WAITING_WORKER', 'WORKING', 'NO_JOB',
            'INELIGIBLE', 'ACTIVE_SLOT', 'UNLINKED', 'VERIFIER_UNAVAILABLE', 'DISABLED', 'BUSY', 'UNAVAILABLE')

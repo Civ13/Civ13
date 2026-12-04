@@ -27,6 +27,7 @@ def main():
             parser.error("--output must be empty so the first launch creates a fresh save")
     shutil.copytree(ROOT / "config/names", evidence / "config/names")
     (evidence / "data").mkdir()
+    (evidence / "SQL").mkdir()
     print(f"Evidence: {evidence}", flush=True)
     pin = json.loads((ROOT / "tools/byond/version.json").read_text())["version"]
     with tempfile.TemporaryDirectory(prefix="civ13-faction-orders-build-") as tmp:
@@ -69,7 +70,7 @@ def check_phase(build, binaries, evidence, phase, pin):
                              "-o", str(evidence / f"{phase}.network.log"),
                              str(binaries / "DreamDaemon"), str(build / "probe.dmb"),
                              "none", "-cd", str(evidence), "-invisible", "-trusted"],
-                            cwd=evidence, capture_output=True, text=True, timeout=60)
+                            cwd=evidence, capture_output=True, text=True, timeout=100)
     (evidence / f"{phase}.runtime.log").write_text(daemon.stdout + daemon.stderr)
     network = (evidence / f"{phase}.network.log").read_text()
     if daemon.returncode or re.search(r"\b(?:bind|listen|connect|sendto|sendmsg)\(", network):

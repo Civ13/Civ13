@@ -110,7 +110,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--view-out', type=Path, help='copy the character_view dump the probe made here')
-    parser.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    regional = parser.add_mutually_exclusive_group()
+    regional.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    regional.add_argument('--sharded-faction-orders', action='store_true', help='run only faction work-order dispatch and reclaim across two regions')
     args = parser.parse_args()
     compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
     daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
@@ -151,13 +153,14 @@ def main():
                     raise RuntimeError('Agent observe fixture missed the persisted-body restart checks')
                 return result['checks']
 
-            if args.sharded_custody:
+            if args.sharded_custody or args.sharded_faction_orders:
                 def run_region(folder):
                     stage_world(folder)
                     return run_world(folder, folder.name, [])
 
-                checks = run_sharded_custody(target, run_region)
-                print(f'PASS: {checks} inactive custody checks across two isolated regions')
+                checks = run_sharded_custody(target, run_region, faction_only=args.sharded_faction_orders)
+                label = 'faction work-order' if args.sharded_faction_orders else 'inactive custody'
+                print(f'PASS: {checks} {label} checks across two isolated regions')
                 return
 
             stage_world(target)

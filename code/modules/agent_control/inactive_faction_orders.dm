@@ -57,18 +57,24 @@
 
 /// Selects from a read snapshot. Feasible urgent orders win first, then
 /// already held units, then travel cost. Order IDs settle remaining ties.
-/datum/agent_character/inactive_slot/proc/work_order_choose(mob/living/human/H, list/orders, list/flint)
+/datum/agent_character/inactive_slot/proc/work_order_choose(mob/living/human/H, list/orders, list/flint, datum/faction_plank_work/plank_work)
 	var/list/best
 	var/best_units = -1
 	var/best_urgent = -1
 	var/best_travel = 1e6
 	for (var/list/row in orders)
 		var/obj/item/I = work_order_held(H, row["item"])
-		if (!I && !(flint && row["item"] == "flint"))
+		var/travel
+		if (I)
+			travel = 0
+		else if (flint && row["item"] == "flint")
+			travel = length(flint["path"])
+		else if (plank_work && row["item"] == "planks")
+			travel = plank_work.estimated_travel
+		else
 			continue
 		var/units = I ? min(row["remaining"], faction_work_item_units(I, row["item"])) : 0
 		var/urgent = row["urgent"] ? 1 : 0
-		var/travel = I ? 0 : length(flint["path"])
 		if (!best || urgent > best_urgent || urgent == best_urgent && (units > best_units || units == best_units && travel < best_travel))
 			best = row
 			best_units = units
@@ -90,13 +96,14 @@
 		work_order_wait(generation, FACTION_WORK_RETRY, "Paused for health, hunger, thirst or safe movement.")
 		return
 	var/obj/structure/noticeboard/B = faction_order_board
-	if (QDELETED(B) || B.work_order_faction != H.civilization || !B.anchored || !isturf(B.loc) || B.z != H.z)
+	if (QDELETED(B) || B.invisibility > H.see_invisible || B.work_order_faction != H.civilization || !B.anchored || !isturf(B.loc) || B.z != H.z)
 		B = null
 		faction_order_board = null
 		faction_orders_seen = null
 		faction_order_rock = null
+		faction_plank_plan = null
 		for (var/obj/structure/noticeboard/candidate in view(FACTION_WORK_VIEW, H))
-			if (candidate.work_order_faction == H.civilization && faction_work_board(H.civilization) == candidate)
+			if (candidate.invisibility <= H.see_invisible && candidate.work_order_faction == H.civilization && faction_work_board(H.civilization) == candidate)
 				B = candidate
 				faction_order_board = B
 				break
@@ -106,7 +113,18 @@
 	var/list/orders = B.work_orders_read(H)
 	if (islist(orders))
 		faction_orders_seen = orders
-	else if (!faction_order_rock || !faction_orders_seen?.len)
+		if (faction_plank_plan)
+			var/commission_open = FALSE
+			for (var/list/row in orders)
+				if (row["id"] == faction_plank_plan.order_id)
+					commission_open = TRUE
+					break
+			if (!commission_open)
+				faction_plank_plan = null
+	if (faction_plank_plan)
+		faction_plank_plan.advance()
+		return
+	if (!islist(orders) && (!faction_order_rock || !faction_orders_seen?.len))
 		var/list/board_path = agent_route_search(H.loc, B.loc, 1, FALSE, FACTION_WORK_NODES)
 		var/moved = board_path?.len >= 2 && work_order_route_step(board_path[2])
 		work_order_wait(generation, moved ? max(1, next_action - world.time) : FACTION_WORK_RETRY, moved ? "Walking to the faction work board." : "No clear route to read the work board.")
@@ -116,14 +134,20 @@
 		return
 
 	var/list/flint
+	var/datum/faction_plank_work/plank_work
+	var/checked_flint = FALSE
+	var/checked_plank = FALSE
 	for (var/list/row in faction_orders_seen)
-		if (row["item"] == "flint" && !work_order_held(H, "flint"))
+		if (!checked_flint && row["item"] == "flint" && !work_order_held(H, "flint"))
+			checked_flint = TRUE
 			flint = work_order_nearby_flint(H)
-			break
-	var/list/selected = work_order_choose(H, faction_orders_seen, flint)
+		if (!checked_plank && islist(orders) && row["item"] == "planks" && !work_order_held(H, "planks"))
+			checked_plank = TRUE
+			plank_work = plan_faction_plank(B)
+	var/list/selected = work_order_choose(H, faction_orders_seen, flint, plank_work)
 	if (!selected)
 		faction_order_rock = null
-		work_order_wait(generation, FACTION_WORK_RETRY, "No feasible order. Need held logs or planks, or a reachable stocked rock and a free active hand for flint.")
+		work_order_wait(generation, FACTION_WORK_RETRY, "No feasible order. Check held goods, reachable resources, or the axe, sharpened flint and primitive mill research for making planks.")
 		return
 	var/obj/item/I = work_order_held(H, selected["item"])
 	if (I)
@@ -131,8 +155,18 @@
 		if (!islist(orders))
 			work_order_wait(generation, 1, "Returning with goods to recheck the order.")
 			return
+		if (!verify_custody(generation))
+			return
+		if (!work_order_survival_ready())
+			work_order_wait(generation, FACTION_WORK_RETRY, "Paused for safety before turning in goods.")
+			return
 		var/count = B.work_orders_deliver(H, selected["id"], I)
 		work_order_wait(generation, count ? 1 SECOND : FACTION_WORK_RETRY, count ? "Delivered [count] unit(s) to order #[selected["id"]]." : "Turn-in refused. Waiting for board space, funding or a refreshed order.")
+		return
+	if (selected["item"] == "planks")
+		faction_plank_plan = plank_work
+		faction_plank_plan.order_id = selected["id"]
+		faction_plank_plan.advance()
 		return
 	var/obj/structure/wild/rock/R = flint["rock"]
 	faction_order_rock = R

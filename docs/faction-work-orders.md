@@ -29,20 +29,31 @@ Company supply-stall permissions and balances are separate.
 
 ## Complete Work Orders
 
-On an opted-in standalone persistent world, open **Characters** and choose
+On an opted-in persistent world, open **Characters** and choose
 **Complete Work Orders** for an eligible inactive slot that belongs to a
 faction. Start the worker within sight of its faction's work board. The worker
 walks to the board, reads it within normal interaction range and turns in
 actual goods. **Reclaim AI control** ends the assignment, as does taking
 control of the slot.
 
-This draft checks for logs and planks held by the worker and can gather
-unworked flint from a reachable, stocked rock using the game's ordinary
-action. It prioritizes feasible urgent orders, then the amount already held
-and travel effort. Unavailable materials, a full hand, unsafe movement,
-health, hunger and thirst can pause work. Assignments expire after two
-minutes. The worker stays on its current level and leaves other players'
-stock and containers alone.
+On sharded worlds, Characters sends the assignment to the inactive slot's
+home through the existing dispatch and custody service. Check and reclaim
+the assignment from Characters.
+
+The worker can deliver held logs and planks or gather unworked flint from a
+reachable, stocked rock. For one commissioned plank, give the worker an axe
+in the active hand and sharpened flint in the other before assigning it.
+The worker needs the ordinary sawmill research and must be able to see a
+live tree and an empty, anchored primitive sawmill from the board. It fits
+its blade, fells the tree, takes one log, saws one plank, and walks back to
+read the order again. The spare logs and bark stay at their work sites.
+
+Feasible urgent orders take priority, followed by the amount already held
+and travel effort. A blocked route, low health, hunger or thirst pauses the
+assignment. It expires after two minutes. The worker uses its own blade and
+collects only its own fresh output from clear work sites. The board accepts
+only the units still requested when the worker returns. Any goods it cannot
+accept stay with the worker.
 
 ## Server integration
 
@@ -56,5 +67,4 @@ After returning to the board, call `work_orders_deliver(H, id, held_item)`.
 It rechecks membership, reach, the held item, space, remaining quantity and
 funds immediately before exchange. Its return value is the count delivered
 or zero. Route planning and stock custody stay with the job that produced
-the goods. Workshop and sharded assignment support can use this same
-contract when available.
+the goods. Standalone and sharded assignments use this same contract.

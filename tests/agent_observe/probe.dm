@@ -1,6 +1,7 @@
 #include "action_contract_probe.dm"
 #include "bed_settling_probe.dm"
 #include "inactive_slot_probe.dm"
+#include "faction_order_probe.dm"
 #include "sharded_slot_probe.dm"
 #include "sharded_study_probe.dm"
 /world

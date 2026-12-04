@@ -12,4 +12,12 @@ checks balances and stock, and cancels the partially filled order.
 
 The second launch also drives the worker from outside interaction range.
 It exercises ordinary walking, reads, delivery and flint gathering. The
-fixture supplies the already-admitted slot and steps the job timer directly.
+flint fixture supplies the admitted slot and steps the timer directly.
+The funded plank case grants the exact slot through the production
+assignment, drives it through ordinary felling and milling, checks the
+return and payout, and reclaims the grant at the saved-body claim boundary.
+
+`python3 -B tests/agent_observe/run.py --byond-bin "$BYOND_BIN" --sharded-faction-orders`
+uses both region agents to dispatch the same order to the exact home slot,
+observe the home scheduler's payout, and remotely reclaim during the next
+felling wait. `--sharded-custody` also runs the other custody scenarios.

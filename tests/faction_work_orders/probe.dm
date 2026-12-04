@@ -19,6 +19,9 @@
 /obj/map_metadata/faction_work_fixture/New()
 	map = src
 
+/obj/map_metadata/faction_work_fixture/uses_durable_metadata()
+	return TRUE
+
 var/work_fixture_checks = 0
 var/list/work_fixture_failures = list()
 
@@ -79,6 +82,9 @@ var/list/work_fixture_failures = list()
 		return
 	var/obj/item/stack/material/wood/a = new(first, 2, FALSE)
 	first.put_in_hands(a)
+	first.civilization = "Wolves"
+	work_fixture_check(!B.work_orders_read(first) && !B.work_orders_deliver(first, posted["id"], a) && a.loc == first && a.amount == 2 && !work_fixture_goods(B) && !work_fixture_coins(first) && work_fixture_coins(B.work_order_find(posted["id"])) == 10, "changing membership after reading leaves held goods and the full reserve untouched")
+	first.civilization = "Eagles"
 	B.ui_act("work_deliver", list("value" = "[posted["id"]]"), first, null)
 	work_fixture_check(work_fixture_coins(first) == 4 && work_fixture_goods(B) == 2, "actual member UI moves two logs and pays exactly four coins")
 	work_fixture_check(!B.work_orders_deliver(first, posted["id"], a), "a repeated action cannot reuse the moved stack")
@@ -102,6 +108,9 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(contenders["first"] + contenders["second"] == 3 && work_fixture_goods(B) == 5 && !B.work_order_find(posted["id"]), "competing members deliver only the three remaining goods and close the order")
 	work_fixture_check(work_fixture_coins(first) + work_fixture_coins(second) + work_fixture_coins(first_floor) + work_fixture_coins(second_floor) == 10, "competing members receive exactly the ten reserved coins")
 	work_fixture_check(c.amount + b.amount == 8, "the excess stays in the submitters' hands")
+	var/obj/item/stale_goods = contenders["first"] ? b : c
+	var/mob/living/human/stale_member = contenders["first"] ? second : first
+	work_fixture_check(!B.work_orders_deliver(stale_member, posted["id"], stale_goods) && stale_goods.loc == stale_member && c.amount + b.amount == 8 && work_fixture_goods(B) == 5 && work_fixture_coins(first) + work_fixture_coins(second) + work_fixture_coins(first_floor) + work_fixture_coins(second_floor) == 10, "a stale read after another member fills the order conserves goods and pay")
 
 	var/obj/item/stack/material/wood/plank_order_goods = new(leader, 1, FALSE)
 	leader.put_in_hands(plank_order_goods)
@@ -142,6 +151,8 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(!B.work_orders_cancel(leader, 2) && work_fixture_coins(vault) == 23, "replaying cancellation does not duplicate a refund")
 	work_fixture_check(B.work_orders_collect(leader) && work_fixture_goods(B) < 6, "an officer retrieves real delivered stock")
 	work_fixture_worker(B, leader, first)
+	first.forceMove(locate(4, 6, 1))
+	work_fixture_plank_order(B, leader)
 
 // Only the already-admitted slot and timer boundaries are simulated here.
 // The planner walks, reads, gathers and delivers through production procs.
@@ -209,6 +220,114 @@ var/list/work_fixture_failures = list()
 	var/paused = J.detail
 	J.work_order_cycle(J.queue_generation)
 	work_fixture_check(J.detail == paused, "a stale timer has no effect after handback")
+
+/proc/work_fixture_plan_until(datum/agent_character/inactive_slot/J, obj/structure/noticeboard/B, id)
+	var/deadline = world.time + 30 SECONDS
+	while (B.work_order_find(id) && J.still_registered() && world.time < deadline)
+		if (J.status == "waiting" && world.time >= J.next_action)
+			J.work_order_cycle(J.queue_generation)
+		sleep(2)
+	return !B.work_order_find(id)
+
+/proc/work_fixture_plank_order(obj/structure/noticeboard/B, mob/living/human/leader)
+	var/account = "plankworker"
+	var/exact_owner = owner_key_for(account, 2)
+	var/mob/living/human/H = work_fixture_human(7, 6, "Plank Worker", "Eagles")
+	H.take_persistence_ownership(exact_owner)
+	H.water = H.max_water
+	H.nutrition = H.max_nutrition
+	H.m_intent = "walk"
+	shared_records.add(account, "character_slot", list("slot" = 2, "points" = 100), account)
+	character_slot_forget(account)
+	text2file("[account]=100000000000000013", "SQL/approved.txt")
+	var/datum/agent_identity/A = new
+	A.name = "board-fixture"
+	A.scopes = list("characters")
+	agent_control.reload()
+	agent_control.agents[A.name] = A
+	agent_control.inactive_slot_agent = A.name
+	var/obj/structure/sawmill/mill = new(locate(10, 6, 1))
+	var/turf/tree_site = locate(10, 4, 1)
+	var/obj/structure/wild/tree/live_tree/tree = new(tree_site)
+	var/obj/item/weapon/material/hatchet/axe = new(H.loc)
+	var/obj/item/weapon/flint/sharpened/blade = new(H.loc)
+	H.put_in_active_hand(axe)
+	H.put_in_inactive_hand(blade)
+	map.persistence = TRUE
+	map.recipe_books = TRUE
+	if (!get_research_node("resource_processing"))
+		build_research_tree()
+	H.recipe_knowledge_initialized = TRUE
+	H.known_recipe_nodes = list()
+	work_fixture_check(!!agent_control.start_inactive_slot_job(account, 1, 1, "complete_work_orders"), "funded work cannot be granted to the selected slot")
+	persistence_player_claims[exact_owner] = H
+	work_fixture_check(!!agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders"), "an in-progress reconnect claim blocks an inactive assignment")
+	persistence_player_claims -= exact_owner
+	var/refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
+	work_fixture_check(!refusal, "the verified account can grant the exact inactive slot: [refusal]")
+	if (refusal)
+		return
+	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs[account]
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(!J.faction_plank_plan && !mill.flint_blade_uses && !QDELETED(tree), "missing ordinary sawmill research prevents starting a commission")
+	H.known_recipe_nodes = list("resource_processing")
+	work_fixture_check(crafting_recipe_allowed(H, "[mill.type]") && B.work_order_find(4), "the worker now knows the ordinary recipe and the real funded order remains open")
+	tree.invisibility = H.see_invisible + 1
+	work_fixture_check(!J.plan_faction_plank(B), "the worker cannot plan a commission around an unseen tree")
+	tree.invisibility = 0
+	var/turf/block_site = get_step(H, EAST)
+	var/obj/structure/barbwire/barrier = new(block_site)
+	work_fixture_check(!J.work_order_route_step(block_site) && H.loc != block_site, "the actual work route rejects a hazardous step")
+	qdel(barrier)
+
+	var/fulfilled = work_fixture_plan_until(J, B, 4)
+	var/obj/item/stack/material/wood/remaining_logs = locate() in tree_site
+	var/obj/item/stack/bark/bark = locate() in mill.loc
+	var/obj/item/stack/material/woodplank/delivered
+	for (var/obj/item/faction_work_delivery/D in B)
+		delivered = locate(/obj/item/stack/material/woodplank) in D
+		if (delivered)
+			break
+	work_fixture_check(fulfilled && delivered?.amount == 1 && work_fixture_coins(H) == 1 && B.work_orders_member(H), "the exact inactive slot returns with one crafted plank and is paid once ([J.status], [J.detail], [H.x],[H.y])")
+	work_fixture_check(QDELETED(tree) && remaining_logs?.amount == 6 && mill.flint_blade_uses == 19 && bark?.amount == 1 && QDELETED(blade), "one ordinary tree yield and saw cut conserve the spare logs and bark")
+	var/generation = J.queue_generation
+	persistence_player_claims[exact_owner] = H
+	work_fixture_check(agent_control.reclaim_inactive_slot(exact_owner) && J.status == "cancelled", "the saved-body reconnect claim reclaims the exact work assignment")
+	J.work_order_cycle(generation)
+	work_fixture_check(work_fixture_coins(H) == 1 && !B.work_order_find(4), "the retired grant cannot repeat a delivery after reclaim")
+	persistence_player_claims -= exact_owner
+	if (fulfilled)
+		work_fixture_reclaim_felling(B, leader, H, account, exact_owner)
+
+/proc/work_fixture_reclaim_felling(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/H, account, owner)
+	var/obj/item/stack/money/payment = H.get_inactive_hand()
+	if (istype(payment))
+		H.drop_from_inventory(payment)
+	var/obj/item/weapon/flint/sharpened/blade = new(H.loc)
+	H.put_in_inactive_hand(blade)
+	var/obj/structure/sawmill/mill = new(locate(8, 4, 1))
+	var/turf/site = locate(9, 5, 1)
+	var/obj/structure/wild/tree/live_tree/tree = new(site)
+	if (!B.work_orders_post(leader, "planks", 1, "copper", 2, TRUE))
+		work_fixture_check(FALSE, "the officer can fund a second commission after handback")
+		return
+	var/id = B.work_order_serial
+	var/refusal = agent_control.start_inactive_slot_job(account, 1, 2, "complete_work_orders")
+	work_fixture_check(!refusal, "a fresh grant can begin after handback: [refusal]")
+	if (refusal)
+		return
+	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs[account]
+	var/deadline = world.time + 15 SECONDS
+	while (J.status != "working" && J.still_registered() && world.time < deadline)
+		if (world.time >= J.next_action)
+			J.work_order_cycle(J.queue_generation)
+		sleep(2)
+	work_fixture_check(J.faction_plank_plan?.wait_target == tree && J.status == "working", "reclaim fixture reached the real felling wait ([J.detail])")
+	persistence_player_claims[owner] = H
+	var/reclaimed = agent_control.reclaim_inactive_slot(owner)
+	sleep(2 SECONDS)
+	work_fixture_check(reclaimed && J.status == "cancelled" && !QDELETED(tree) && !(locate(/obj/item/stack/material/wood) in site) && mill.flint_blade_uses == 20 && work_fixture_coins(B.work_order_find(id)) == 2, "reconnecting during felling prevents a late yield, blade debit or payout")
+	persistence_player_claims -= owner
 
 /world/New()
 	try

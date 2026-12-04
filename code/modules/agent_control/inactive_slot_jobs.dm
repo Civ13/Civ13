@@ -109,8 +109,8 @@
 	var/world_key = inactive_slot_world_key()
 	if (!world_key)
 		return "Inactive jobs require a ready persistent world and custody service."
-	if (action == "complete_work_orders" && world_key != "local")
-		return "Faction work orders currently use the standalone slot assignment."
+	if (action == "complete_work_orders" && world_key != "local" && !dispatch)
+		return "Submit faction work orders through the shard's Characters panel."
 	var/refusal = agent_player_link_refusal(account, null, TRUE)
 	if (refusal)
 		return refusal
@@ -124,6 +124,8 @@
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
+	if (action == "complete_work_orders" && !(H.civilization in map.custom_civs))
+		return "The inactive character needs to belong to a faction."
 	var/obj/item/weapon/book/book
 	if (action == "study_toolmaking")
 		book = inactive_slot_toolmaking_book(H)
@@ -217,6 +219,7 @@
 	faction_order_board = null
 	faction_orders_seen = null
 	faction_order_rock = null
+	faction_plank_plan = null
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()

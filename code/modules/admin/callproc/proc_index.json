@@ -674,7 +674,7 @@
 "/datum/agent_character/disconnect:discord_link_current": ["force = FALSE", "A replacement link cannot renew an old lease or its independent settling timer."],
 "/datum/agent_character/disconnect:guard_lease": ["", "Watches the whole lease for an animal bite, not only its first step or the bed walk."],
 "/datum/agent_character/disconnect:retreat_from_attack": ["mob/living/simple_animal/A", "Take at most one safe step away from an imminent attack. Never follow or strike."],
-"/datum/agent_character/inactive_slot:work_order_choose": ["mob/living/human/H, list/orders, list/flint", "Selects from a read snapshot. Feasible urgent orders win first, then already held units, then travel cost. Order IDs settle remaining ties."],
+"/datum/agent_character/inactive_slot:work_order_choose": ["mob/living/human/H, list/orders, list/flint, datum/faction_plank_work/plank_work", "Selects from a read snapshot. Feasible urgent orders win first, then already held units, then travel cost. Order IDs settle remaining ties."],
 "/datum/agent_character:answer_prompt": ["message, title, default, kind, list/choices, can_cancel", "Answers a prompt for an agent character from its pending choice, or records the prompt for the agent to answer."],
 "/datum/agent_character:can_drive": ["datum/agent_identity/A", "Returns TRUE when agent A may drive this character."],
 "/datum/agent_character:cancel_queue": ["detail, request_id", "Cancels the character's queued actions (all, or those of one request), recording detail as the reason."],

@@ -13,7 +13,7 @@
 	if (!remote_ok || inactive_slot_local_world() || slot == active || !character_slot_open(state, slot))
 		to_chat(C, SPAN_WARNING("The character selection or home directory is unavailable."))
 		return
-	if (action in list("gather_flint", "study_toolmaking"))
+	if (action in list("gather_flint", "study_toolmaking", "complete_work_orders"))
 		var/mob/living/human/H = C.mob
 		if (active != state["active"] || !istype(H) || H.stat == DEAD || H.client != C || H.persistence_owner_ckey != owner_key_for(account, active))
 			to_chat(C, SPAN_WARNING("Join as your active character before assigning an inactive job."))
@@ -131,7 +131,7 @@
 		if (J.status == "assigning" || J.current())
 			return J.status == "working" ? "WORKING" : "WAITING_WORKER"
 		return "NO_JOB"
-	if (!(action in list("gather_flint", "study_toolmaking")) || command["grant"] != command["id"])
+	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders")) || command["grant"] != command["id"])
 		return "UNAVAILABLE"
 	if (!isnum(command["remaining_ds"]) || command["remaining_ds"] < 55)
 		return "UNAVAILABLE"

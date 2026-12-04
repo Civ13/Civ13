@@ -598,6 +598,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			if (linked && !assignment_live && !character_slot_return_wait(state, slot))
 				buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
 				buttons += list(panel_button("Study Basic Toolmaking", "start_study_job", slot))
+				buttons += list(panel_button("Complete Work Orders", "start_faction_work", slot))
 		else if (show_jobs && linked && !assignment_live)
 			var/mob/living/human/candidate = agent_control.inactive_slot_candidate(ckey, current, slot, state)
 			if (candidate)
@@ -735,8 +736,6 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 				return TRUE
 			var/job_action = action == "start_study_job" ? "study_toolmaking" : "gather_flint"
 			if (action == "start_faction_work")
-				if (!inactive_slot_local_world())
-					return TRUE
 				job_action = "complete_work_orders"
 			if (!inactive_slot_local_world() && (slot != C.character_slot))
 				if (action == "reclaim_job")

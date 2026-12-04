@@ -1684,6 +1684,7 @@
 #include "code\modules\agent_control\disconnect_protection.dm"
 #include "code\modules\agent_control\inactive_slot_jobs.dm"
 #include "code\modules\agent_control\inactive_faction_orders.dm"
+#include "code\modules\agent_control\inactive_faction_planks.dm"
 #include "code\modules\agent_control\inactive_dispatch.dm"
 #include "code\modules\agent_control\agent_sea_crossing.dm"
 #include "code\modules\agent_control\agent_doors.dm"
