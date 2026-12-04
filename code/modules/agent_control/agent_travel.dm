@@ -18,7 +18,7 @@ var/global/list/agent_departures = list()
 	if (!istype(H) || H.client)
 		return null
 	var/datum/agent_character/C = agent_character_for(H)
-	if (!C || !C.owner_agent || C.handover_ckey)
+	if (!C || !C.owner_agent || C.handover_ckey || agent_control.autospawns[C.owner_agent])
 		return null
 	return agent_account_for(C.owner_agent)
 
@@ -46,20 +46,6 @@ var/global/list/agent_departures = list()
 	if (!agent_memory_incarnation_valid(agent_memory_incarnation))
 		agent_memory_incarnation = md5("agent-memory-life|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
 	return md5("agent-memory-slot-v2|[owner]|[agent_memory_incarnation]")
-
-// A body the world restored for an agent with an autospawn line, before the
-// autospawn loop has adopted it (agent_autospawn.dm). It is not a logged-off
-// player: it stays awake and keeps what it holds until its agent takes it over.
-/// Returns TRUE when human H is an unattended body owned by an agent account that is configured to autospawn.
-/proc/agent_body_awaiting_adoption(mob/living/human/H)
-	if (!agent_control || !istype(H) || !H.persistence_owner_ckey || copytext(H.persistence_owner_ckey, 1, 7) != "agent@")
-		return FALSE
-	if (isnull(agent_control.config_text))
-		agent_control.reload()
-	for (var/agent_name in agent_control.autospawns)
-		if (agent_account_for(agent_name) == H.persistence_owner_ckey)
-			return TRUE
-	return FALSE
 
 // Called by the gate before it deletes the departing body.
 /// Records that H's agent left for destination, keeping a capped list of departures.
@@ -99,6 +85,10 @@ var/global/list/agent_departures = list()
 // body a reload restored) become its characters again.
 /// Hands unattended bodies on agent A's account back to A as controlled characters, up to the allowed count.
 /datum/agent_control/proc/adopt_travellers(datum/agent_identity/A)
+	// Managed identities enter through normal player setup and reclaim.
+	// A legacy agent account cannot establish that the character joined there.
+	if (autospawns[A.name] || region_gateway_here() || istype(map, /obj/map_metadata/gateway))
+		return
 	var/account = agent_account_for(A.name)
 	if (!account)
 		return
@@ -118,7 +108,7 @@ var/global/list/agent_departures = list()
 			agent_mind.original = H
 			agent_mind.transfer_to(H)
 		// A traveller's autopilot follows it here; a body the world restored from its save has no
-		// driver yet, so it waits for an autopilot started with --watch (agent_autospawn.dm).
+		// driver yet, so it waits for an autopilot started with --watch.
 		var/restored = !H.region_arrival_pending
 		H.region_arrival_pending = FALSE
 		var/datum/agent_character/C = new
@@ -127,8 +117,7 @@ var/global/list/agent_departures = list()
 		agent_characters[H] = C
 		if (restored)
 			C.awaiting_driver = TRUE
-			var/list/entry = autospawns[A.name]
-			C.requested_goal = entry ? entry["goal"] : agent_autospawn_default_goal()
+			C.requested_goal = agent_autospawn_default_goal()
 		var/turf/T = get_turf(H)
 		audit(A, "character_arrived", "[H] ([agent_ref(H)]) at [T ? "[T.x],[T.y],[T.z]" : "nowhere"]")
 

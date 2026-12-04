@@ -91,24 +91,39 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("autospawn/unreadable_group_stays_empty", !agent_characters.len && !region_home_living_body(owner))
 	fdel("config/shard_region.json")
 	agent_control.autospawn_all()
-	var/mob/living/human/H = region_home_living_body(owner)
-	gateway_probe_check("autospawn/standalone_control_spawns", H && agent_characters[H] && get_turf(H) == start)
-	if (!H)
-		return
+	gateway_probe_check("autospawn/standalone_stays_empty", !agent_characters.len && !region_home_living_body(owner))
+	var/datum/agent_identity/identity = agent_control.agents[agent_name]
+	var/spawn_refused = FALSE
+	try
+		agent_control.act_character_spawn(identity, list("target" = "turf:[start.x],[start.y],[start.z]"))
+	catch (var/exception/E)
+		spawn_refused = E.name == "agent_control_error"
+	gateway_probe_check("autospawn/direct_spawn_is_refused", spawn_refused && !agent_characters.len && !region_home_living_body(owner))
 
-	// Represent a body already loaded by persistence with an empty agent
-	// process registry. This does not perform a world save or client login.
-	agent_characters -= H
+	// The test constructs a saved legacy body out of band. This is no proof
+	// of a fresh, authenticated Join or of migration from a real account.
+	var/mob/living/human/H = new(start)
+	H.take_persistence_ownership(owner)
 	H.persistence_restored = TRUE
-	H.fully_replace_character_name(H.real_name, "Previously Joined")
+	H.fully_replace_character_name(H.real_name, "Legacy Fixture")
 	var/obj/item/keepsake = new /obj/item/stack/material/cloth(H)
 	shard_group.configure(gateway_probe_group("gaia"))
 	agent_control.autospawn_all()
+	var/list/characters = agent_control.act_character_list(identity, list())
+	gateway_probe_check("autospawn/legacy_body_is_not_adopted", !agent_character_for(H) && !length(characters["characters"]))
+	gateway_probe_check("autospawn/legacy_body_wait_preserves_the_save", H.persistence_owner_ckey == owner && H.real_name == "Legacy Fixture" && keepsake.loc == H && region_home_living_body(owner) == H)
+	var/datum/agent_character/previous_controller = new
+	previous_controller.body = H
+	previous_controller.owner_agent = agent_name
+	gateway_probe_check("autospawn/previous_synthetic_controller_cannot_drive", !previous_controller.can_drive(identity))
+	agent_characters[H] = previous_controller
+	text2file("# Reload the managed setting.\n", "config/agent-control.txt")
+	agent_control.reload()
+	gateway_probe_check("autospawn/reload_disarms_a_legacy_queue", !agent_character_for(H) && previous_controller.queue_generation > 0)
+	gateway_probe_check("autospawn/legacy_body_does_not_claim_or_route", bridge.asked.len == requests)
+	H.set_stat(DEAD)
 	agent_control.autospawn_all()
-	var/datum/agent_character/C = agent_characters[H]
-	gateway_probe_check("autospawn/reuses_restored_body", C?.owner_agent == agent_name && C.awaiting_driver && agent_characters.len == 1 && region_home_living_body(owner) == H)
-	gateway_probe_check("autospawn/preserves_owner_name_and_belongings", H.persistence_owner_ckey == owner && H.real_name == "Previously Joined" && keepsake.loc == H)
-	gateway_probe_check("autospawn/restore_makes_no_directory_change", bridge.asked.len == requests)
+	gateway_probe_check("autospawn/death_does_not_create_another_life", !region_home_living_body(owner) && !agent_character_for(H))
 
 /proc/gateway_probe_run()
 	makeDatumRefLists()

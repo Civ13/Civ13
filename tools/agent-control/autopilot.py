@@ -7,7 +7,7 @@ config/player-help.json) for ollama_url, model, auth_token_env, num_ctx, think
 and timeout_seconds; flags override it. Agent credentials
 come from the environment exactly as for civ13_agent.py.
 
-  autopilot.py --spawn turf:483,43,2 --name "Ada" --goal "Gather sticks and make friends" --steps 30
+  autopilot.py --spawn turf:483,43,2 --name "Scout" --goal "Gather sticks and make friends" --steps 30
   autopilot.py --character "[0x3000090]" --goal "Help the player's tribe"   # a handed-over character
   autopilot.py --watch   # play each character an admin spawns with the Spawn AI Character verb
 """

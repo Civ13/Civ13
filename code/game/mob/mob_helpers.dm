@@ -392,7 +392,7 @@ proc/is_blind(A)
 
 /// Returns TRUE when this mob has no client and nothing else controlling it (the player is disconnected).
 /mob/proc/ssd_check()
-	return !client && !teleop && !agent_character_for(src) && !agent_body_awaiting_adoption(src)
+	return !client && !teleop && !agent_character_for(src)
 
 /// Returns TRUE when this mob can eat.
 /mob/proc/can_eat()

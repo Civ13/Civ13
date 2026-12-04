@@ -26,12 +26,14 @@ The optional chooser exercises an exact extra-slot owner lookup with no claim,
 confirmed new-slot destination, stale and travelling refusals, and a parked
 verdict that returns no direct route or wake from the lookup itself.
 
-The same probe runs the production agent startup check with a real late-join
-turf. It refuses to create a character on the Gateway or on grouped Gaia,
-including a travelling directory answer and unreadable group settings. A
-standalone positive control provisions a synthetic body. After clearing the
-controller registry, grouped startup reuses that body and keeps its owner,
-name and item. This exercises adoption after a body exists in memory.
+The same probe runs production agent startup with a real late-join turf.
+Missing or unreadable settings, standalone and grouped fresh worlds, and a
+direct spawn request for the configured persistent agent all leave the map
+empty. The fixture constructs a legacy body separately. Startup and the
+character-list route leave its owner, name and item in place without granting
+control or claiming a home. Death leaves the managed identity waiting for
+normal character setup. Authenticated Join and actual save load are outside
+this fixture.
 
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its

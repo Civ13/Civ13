@@ -165,7 +165,7 @@
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
 	if (handover_ckey)
 		return handover_current(queue_generation)
-	return owner_agent == A.name
+	return owner_agent == A.name && !agent_control.autospawns[A.name]
 
 /// The current session must still own this exact body and slot.
 /datum/agent_character/proc/handover_owner_current()
@@ -306,6 +306,8 @@
 
 /// Agent action that spawns a new character for the agent, within its character limit.
 /datum/agent_control/proc/act_character_spawn(datum/agent_identity/A, list/req)
+	if (autospawns[A.name])
+		agent_fail("normal_player_setup", "This agent uses a persistent character. Create or continue it through the ordinary player setup.")
 	prune_characters()
 	var/owned = 0
 	for (var/mob/M in agent_characters)
@@ -1506,7 +1508,7 @@
 	return TRUE
 
 // ---------------------------------------------------------------------------
-// Admin verb: spawn a character for an AI agent (such as Ada) to play. The
+// Admin verb: spawn a synthetic character for a server agent to play. The
 // character is spawned exactly as the agent's own character_spawn would, then
 // waits until an autopilot started with --watch for that agent picks it up.
 
@@ -1514,22 +1516,22 @@
 /client/proc/spawn_ai_character()
 	set category = "Fun"
 	set name = "Spawn AI Character"
-	set desc = "Spawn a character for a server AI agent, such as Ada, to play."
+	set desc = "Spawn a synthetic character for a server AI agent to play."
 	if (!check_rights(R_FUN))
 		return
 	agent_control.reload()
 	var/list/choices = list()
 	for (var/agent_name in agent_control.agents)
 		var/datum/agent_identity/A = agent_control.agents[agent_name]
-		if (A.has_scope("characters"))
+		if (A.has_scope("characters") && !agent_control.autospawns[agent_name])
 			choices += agent_name
 	if (!choices.len)
-		to_chat(src, SPAN_WARNING("No agent in config/agent-control.txt has the characters scope."))
+		to_chat(src, SPAN_WARNING("No configured agent can spawn a synthetic character. Managed agents need ordinary player setup."))
 		return
 	var/agent_name = choices.len == 1 ? choices[1] : input(src, "Which agent plays the character?", "AI character") as null|anything in choices
 	if (!agent_name)
 		return
-	var/name = input(src, "Character name", "AI character", "Ada") as null|text
+	var/name = input(src, "Character name", "AI character", "Scout") as null|text
 	if (isnull(name))
 		return
 	var/goal = input(src, "What should the character try to do?", "AI character", "Survive, explore, gather food and be friendly to other players.") as null|text

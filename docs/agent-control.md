@@ -229,15 +229,13 @@ cooldown, combat and crafting rules apply.
   kit but starts the character at `target`. An unknown job is
   refused with the list of open ones. Spawned characters get a mind (key
   `agent_<name>`, never active) so job notes have somewhere to go.
-- **At startup and during the round.** An `autospawn <agent> <name> [goal]`
-  line adopts the agent's existing local body on a grouped Persistence land.
-  An empty land waits for the normal player lifecycle. Autospawn is disabled
-  on the Gateway. Other worlds can provision a synthetic body when the agent
-  has none, using the Nomad job where available or the map's first job. The
-  check repeats every 20 minutes. A synthetic body belongs to the
-  `agent@<name>` account. Both a newly provisioned synthetic body and a
-  restored agent body wait for `autopilot.py --watch` with the configured or
-  default goal. An arriving agent traveller keeps the existing follow path.
+- **Persistent character startup.** The legacy `autospawn <agent> <name> [goal]`
+  setting now marks the identity as requiring ordinary player setup and
+  explicit control. Startup leaves the world empty when the agent has no
+  eligible character, including after death and on standalone worlds. It
+  leaves legacy agent-only saves with their existing owner. The direct
+  `character_spawn` action remains available to separately configured
+  synthetic agents.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). A player needs a current link recorded by
   **Verify Discord** and must confirm handover for that character. An agent
@@ -581,15 +579,15 @@ else `config/player-help.json`): `ollama_url` (origin, `/v1` or `/api/chat`),
 `num_ctx` keeps Ollama from reloading a model shared with Player Help:
 
 ```text
-python tools/agent-control/autopilot.py --spawn turf:483,43,2 --name Ada --goal "Gather food and greet people" --steps 30 --release
+python tools/agent-control/autopilot.py --spawn turf:483,43,2 --name Scout --goal "Gather food and greet people" --steps 30 --release
 python tools/agent-control/autopilot.py --character "[0x3000090]" --goal "Help my tribe build a hut"
-python tools/agent-control/autopilot.py --spawn turf:332,242,2 --stay --name Ada --goal "Help people in need"
+python tools/agent-control/autopilot.py --spawn turf:332,242,2 --stay --name Scout --goal "Help people in need"
 ```
 
-**Spawn AI Character (admin verb, Fun).** An admin with `R_FUN` can put an AI
-character such as Ada into play from in game. The verb asks for the agent (only
-agents with the `characters` scope; skipped when there is one), a name (default
-Ada), a goal, and whether to start at the admin's location or the job's spawn
+**Spawn AI Character (admin verb, Fun).** An admin with `R_FUN` can put a
+synthetic character into play. The verb offers agents with the `characters`
+scope that support synthetic characters. It asks for a name (default Scout),
+a goal, and whether to start at the admin's location or the job's spawn
 point. It joins as Nomad when the map offers it, otherwise as a job the admin
 picks. The character is spawned through the agent's own `character_spawn`
 (same limits and audit line) and shows in `character_list` with `waiting: true`
@@ -1072,14 +1070,13 @@ marked unknown until verified.
 
 #### Gateway startup and identity foundation
 
-The old server-side `autospawn` loop called the direct character-spawn action
-when its local search found no body. That could create a fresh body on Gaia
-while an existing character was in another land or in escrow. The loop now
-refuses to create a body on a grouped Persistence land, including when the
-local shard configuration is present but unreadable. It still adopts an
-existing restored or arrived agent-owned body there. The standalone
-natural-bootstrap fixture can still provision its synthetic body.
-[Autospawn](../code/modules/agent_control/agent_autospawn.dm),
+The server-side startup loop waits for ordinary player setup on standalone
+and grouped worlds. The configured agent cannot use the direct agent spawn
+action to create a substitute. Legacy `agent@…` bodies have no ordinary
+player-session provenance, so the managed identity leaves them in the save.
+The headless startup fixture constructs its legacy body in test setup and
+exercises both the startup and character-list guards.
+[Startup](../code/modules/agent_control/agent_autospawn.dm),
 [travel adoption](../code/modules/agent_control/agent_travel.dm).
 
 Treat normal onboarding as a prerequisite for persistent settlement play.
@@ -1110,6 +1107,23 @@ of an already loaded synthetic body. The native Join control fixture checks
 request ownership and revalidation after waiting using client adapters.
 Connected-client appearance, authenticated handoff and the complete
 fresh-process player reconnect still require a signed-in eligible client.
+
+#### Ordinary-player parity checks
+
+- Lifecycle. Startup waits for a managed slot. A signed-in Gateway-to-Join
+  setup, dedicated binding of that exact player slot to Ada's worker, and
+  subsequent authenticated reconnect still need verification.
+- Research. The current agent controller grants an exemption from personal
+  recipe chapters. The Basic Toolmaking fixture proves ordinary study can
+  award knowledge. The parity follow-up should require that same knowledge
+  for crafting by an LLM-controlled player.
+  [Character knowledge](../code/modules/research_tree/character_knowledge.dm).
+- Travel and survival. The legacy clientless agent travel identity and
+  pre-adoption disconnect handling are special paths. Verify ordinary
+  transport, reconnect, death, bed and survival behavior on an eligible
+  managed player slot. Keep existing input adapters and observation plumbing
+  where they change how decisions are delivered.
+  [Travel adoption](../code/modules/agent_control/agent_travel.dm).
 
 #### Hosted Civ13 and player-authorized control
 

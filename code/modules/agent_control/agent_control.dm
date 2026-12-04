@@ -47,7 +47,7 @@ var/global/list/agent_characters = list()
 	var/list/allowed_addresses = list("127.0.0.1")
 	var/allow_handover = FALSE
 	var/max_characters = 4
-	var/list/autospawns = list() // agent name -> list("name", "goal"): a character spawned for it every round
+	var/list/autospawns = list() // managed agent names from the legacy setting
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
 	var/list/failures = list()
 	var/list/locked_until = list()
@@ -112,15 +112,19 @@ var/global/list/agent_characters = list()
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)
-			// autospawn <agent> <name> [goal...]: see agent_autospawn.dm for adoption and standalone spawning.
+			// Recognize autospawn <agent> <name> [goal...] without authorizing a spawn.
 			if ("autospawn")
 				if (words.len < 3 || !agent_control_valid_name(words[2]))
 					world.log << "agent-control: ignored invalid autospawn line [line_number]"
 					continue
-				var/goal = words.len >= 4 ? jointext(words.Copy(4), " ") : agent_autospawn_default_goal()
-				autospawns[words[2]] = list("name" = copytext(words[3], 1, 33), "goal" = copytext(goal, 1, 257))
+				autospawns[words[2]] = TRUE
 			else
 				world.log << "agent-control: ignored unknown line [line_number]"
+	for (var/mob/living/M in agent_characters.Copy())
+		var/datum/agent_character/C = agent_characters[M]
+		if (C?.owner_agent && autospawns[C.owner_agent])
+			C.cancel_queue("cancelled: an ordinary player character is required")
+			agent_characters -= M
 	for (var/client/C in clients)
 		update_handover_verbs(C)
 

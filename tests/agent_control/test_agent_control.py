@@ -549,6 +549,7 @@ class SecurityContractTests(unittest.TestCase):
         source = dm_source("agent_characters.dm")
         verb = re.search(r"/client/proc/spawn_ai_character\(\).*?(?=\n/)", source, re.S).group(0)
         self.assertIn('set name = "Spawn AI Character"', verb)
+        self.assertIn('A.has_scope("characters") && !agent_control.autospawns[agent_name]', verb)
         self.assertLess(verb.index("check_rights(R_FUN)"), verb.index("act_character_spawn"))
         self.assertIn('A.has_scope("characters")', verb)  # only agents allowed to play characters
         self.assertIn("C.awaiting_driver = TRUE", verb)
@@ -2861,7 +2862,10 @@ class TravelTests(unittest.TestCase):
 
     def test_only_agent_characters_get_an_agent_account(self):
         travel = dm_source("agent_travel.dm")
-        self.assertIn("if (!C || !C.owner_agent || C.handover_ckey)", travel)
+        self.assertIn(
+            "if (!C || !C.owner_agent || C.handover_ckey || agent_control.autospawns[C.owner_agent])",
+            travel,
+        )
         self.assertIn('return length(name) ? "agent@[name]" : null', travel)
 
     def test_character_list_adopts_and_reports_departures(self):
