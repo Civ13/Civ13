@@ -27,9 +27,9 @@ class RopeIcon(unittest.TestCase):
         for i in range(len(thresholds) + 1):
             self.assertIn('rope' + ('_%d' % (i + 1) if i else ''), states)
 
-    def test_taking_a_coil_refreshes_the_pile(self):
+    def test_taking_a_coil_uses_the_normal_stack_refresh(self):
         body = SHEETS.split('/obj/item/stack/material/rope/attack_hand(', 1)[1].split('\n/', 1)[0]
-        self.assertRegex(body, r'--amount\n\t+update_icon\(\)')
+        self.assertIn('use(1)', body)
 
 
 if __name__ == '__main__':
