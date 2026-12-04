@@ -3431,6 +3431,17 @@ class StagedBuildTests(unittest.TestCase):
         self.assertIn('started while', deep.read_json(deep.stage_file)['install'])
         self.assertTrue(deep.update_pending(), 'it installs at its next empty restart instead')
 
+    def test_update_asleep_joining_a_running_stage_returns_its_operation(self):
+        group, host = self.built()
+        running = host.request_stage()['operation']
+        self.machine.pids = {77}
+        self.machine.terminate = lambda pid, expect=None: (self.machine.pids.discard(pid), self.machine.up.discard(1720))
+        host.write_json(host.freeze_file, {'pid': 77, 'frozen_at': 0})
+        self.machine.up = {1720}
+        answer = host.request('update')
+        self.assertTrue(answer['already_staging'], answer)
+        self.assertEqual(running, answer['operation'], 'the launcher can follow the stage it joined')
+
     def test_update_offline_joins_a_stage_already_running_and_skips_busy_regions(self):
         group, hosts = self.offline_group()
         deep = hosts['deep']
@@ -3441,6 +3452,7 @@ class StagedBuildTests(unittest.TestCase):
         code, result = self.run_offline()
         self.assertEqual({'gaia': 'busy: stop'}, result['skipped'], result)
         self.assertTrue(result['accepted']['deep']['already_staging'])
+        self.assertEqual(operation, result['accepted']['deep']['operation'])
         deep.work('stage', operation)
         # Val (2026-11-29): an offline region does not wait for a busy or stopped Gaia; it
         # builds and installs Gaia's installed build.
@@ -4977,6 +4989,19 @@ class UpdateWithoutSaveTests(unittest.TestCase):
         state = host.read_state()
         self.assertEqual('failed', state['phase'])
         self.assertIn('left running', state['error'])
+        self.assertNotIn((['kill_tree', 100], None), self.machine.calls)
+        self.assertIn(self.LIVE, self.machine.up)
+
+    def test_an_ocean_waiting_for_coastal_builds_is_refused_before_the_world_is_ended(self):
+        group, host = self.running()
+
+        def coastal_behind(group, revision):
+            raise shard_group.OceanUpdateDeferred('ocean update waiting for coastal land builds: coast')
+        host.require_ocean_update_ready = coastal_behind
+        host.work('update-unsaved', host.request('update-unsaved')['operation'])
+        state = host.read_state()
+        self.assertEqual('failed', state['phase'], state)
+        self.assertIn('coastal land builds: coast', state['error'])
         self.assertNotIn((['kill_tree', 100], None), self.machine.calls)
         self.assertIn(self.LIVE, self.machine.up)
 

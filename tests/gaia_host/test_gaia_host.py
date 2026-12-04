@@ -1819,6 +1819,21 @@ class HostControlsContractTests(unittest.TestCase):
         self.assertLessEqual(read - region_only, written)
 
 
+class HostStatusDeferredTests(unittest.TestCase):
+    # A restart that keeps the current build because a coast blocks the ocean update ends
+    # phase 'done'; admins in game must still see why the update did not happen.
+    def test_a_deferred_update_reaches_host_status(self):
+        with tempfile.TemporaryDirectory() as folder:
+            host = gaia_host.Host({'repository': folder, 'port': 1, 'task': 't', 'compiler': 'dm', 'git': 'git',
+                                   'state_dir': folder + '/state', 'branch': 'master', '_path': folder + '/h.json'},
+                                  FakeMachine(), script=Path('gaia_host.py'))
+            host.record(action='restart', phase='keeping the current ocean build', update_deferred='coast west is not ready')
+            host.record(phase='done', error=None)
+            operation = host.host_status()['operation']
+        self.assertEqual(operation['phase'], 'done')
+        self.assertEqual(operation['update_deferred'], 'coast west is not ready')
+
+
 class PagerCheckTests(unittest.TestCase):
     # A broken WMI provider made tasklist hang and every Gaia start crash (2026-11-19): the pager
     # check asks the kernel directly and never runs a program.
