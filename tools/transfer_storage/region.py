@@ -1087,7 +1087,7 @@ class RegionStore(TrainLeaseQueue):
         else:
             state = 'CLEAR'
         return {'group': self.group, 'region': self.region, 'epoch': self._meta('homes_epoch'),
-                'rev': int(self._meta('homes_rev')), 'state': state}
+                'rev': int(self._meta('homes_rev')), 'state': state, 'home': self.home_of(ckey)}
 
     def travelling_here(self, ckey):
         """The land a character of ckey is travelling here from, or None. Known
