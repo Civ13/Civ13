@@ -251,6 +251,9 @@
 		playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 		if (!do_after(user, RAILING_BUILT_DISMANTLE_TIME, src) || QDELETED(src))
 			return TRUE
+		if (persistence_admission_blocked())
+			to_chat(user, SPAN_WARNING("Wait for the world to finish saving or loading before taking the railing down."))
+			return TRUE
 		user.visible_message(SPAN_NOTICE("[user] takes down \the [src]."), SPAN_NOTICE("You take down \the [src]."))
 		railing_dismantle_refund()
 		qdel(src)
