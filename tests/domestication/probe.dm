@@ -19,8 +19,10 @@
 	icon_update = FALSE
 	return
 var/tame_failures = 0
+var/tame_checks = 0
 var/tame_runtime_error = FALSE
 /proc/tame_check(condition, label)
+	tame_checks++
 	if (!condition)
 		tame_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -43,9 +45,11 @@ var/tame_runtime_error = FALSE
 		tame_flag_checks()
 		tame_feeding_checks()
 		tame_refusal_checks()
+		tame_pen_leash_checks(/obj/structure/grille/fence, 24)
+		tame_pen_leash_checks(/obj/structure/barricade/wood_pole, 27)
 	catch(var/exception/e)
 		tame_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tame_failures, "runtime_error" = tame_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = tame_checks, "failures" = tame_failures, "runtime_error" = tame_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/tame_flag_checks()
@@ -125,3 +129,41 @@ var/tame_runtime_error = FALSE
 
 	tame_check(domestication_refused(new /obj/item/weapon/shears) && domestication_refused(new /obj/item/weapon/reagent_containers/glass/bucket), "shears and milk pails are refused")
 	tame_check(!domestication_refused(new /obj/item/weapon/reagent_containers/food/snacks/grown/wheat), "food is not refused")
+
+/proc/tame_last_leash_message(datum/agent_character/capture)
+	if (!capture.messages.len)
+		return null
+	var/list/message = capture.messages[capture.messages.len]
+	return message["text"]
+
+/proc/tame_pen_leash_checks(path, row)
+	var/mob/living/human/tame_probe/H = new(locate(7, row - 1, 1))
+	var/obj/structure/anchor = new path(locate(7, row, 1))
+	var/mob/living/simple_animal/cattle/cow/C = new(locate(3, row, 1))
+	var/obj/item/weapon/leash/L = new(H)
+	H.hand = 0
+	H.r_hand = L
+	var/datum/agent_character/capture = new
+	// Capture ordinary chat without connecting a client.
+	capture.body = H
+	agent_characters[H] = capture
+
+	L.resolve_attackby(anchor, H)
+	tame_check(findtext(tame_last_leash_message(capture), "Tie one end of the leash to an animal first"), "[anchor.name] explains which end to tie first")
+	tame_check(!QDELETED(L) && L.loc == H && !L.onedefined, "[anchor.name] leaves a free leash in hand")
+
+	H.forceMove(locate(3, row - 1, 1))
+	L.resolve_attackby(C, H)
+	tame_check(L.S1 == C && L.onedefined, "the animal accepts the first end before trying [anchor.name]")
+	H.forceMove(locate(7, row - 1, 1))
+	capture.messages.Cut()
+	L.resolve_attackby(anchor, H)
+	tame_check(findtext(tame_last_leash_message(capture), "too far away"), "[anchor.name] explains that the animal is too far away")
+	tame_check(!QDELETED(L) && L.loc == H && L.S1 == C && !C.following_mob && !C.stop_automated_movement, "[anchor.name] lets the player retry with the same leash and animal")
+
+	C.forceMove(locate(4, row, 1))
+	capture.messages.Cut()
+	L.resolve_attackby(anchor, H)
+	tame_check(QDELETED(L) && C.following_mob == anchor && C.stop_automated_movement, "[anchor.name] accepts the same leash at the three-tile limit")
+	tame_check(findtext(tame_last_leash_message(capture), "with the leash"), "[anchor.name] confirms that the animal is tied")
+	agent_characters -= H
