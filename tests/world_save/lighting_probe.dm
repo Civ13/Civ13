@@ -242,6 +242,19 @@
 		original_uv.attack_self(null)
 		durable_world_check(original_uv.on && original_uv.light && (original_uv in processing_objects), "UV light did not start scanning")
 		new /obj/item/device/uv_light(locate(1,8,1))
+		var/obj/structure/oven/fireplace/original_fire = new(locate(3,6,1))
+		var/starting_fuel = original_fire.fuel
+		original_fire.on = TRUE
+		original_fire.keep_fire_on(++original_fire.fire_epoch)
+		var/saved_fire_fuel = original_fire.fuel
+		durable_world_check(original_fire.light && saved_fire_fuel == starting_fuel - original_fire.fuel_per_cycle, "campfire ignition did not spend one fuel interval")
+		new /obj/structure/oven/fireplace(locate(4,6,1))
+		var/obj/structure/oven/fireplace/pit/original_pit = new(locate(5,6,1))
+		original_pit.on = TRUE
+		original_pit.keep_fire_on(++original_pit.fire_epoch)
+		var/saved_pit_fuel = original_pit.fuel
+		var/saved_pit_range = original_pit.light_range
+		durable_world_check(original_pit.light && saved_pit_range < original_fire.light_range, "fire pit fixture did not start with its own light range")
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -286,6 +299,13 @@
 		durable_world_check(dview_mob == runtime_view && dview_mob && !dview_mob.gcDestroyed && !dview_mob.gc_destroyed, "map clearing retired runtime view helper")
 		durable_world_check(!ordinary_mob || ordinary_mob.gcDestroyed || ordinary_mob.gc_destroyed, "map clearing retained ordinary mob")
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/oven/fireplace/restored_fire = locate(/obj/structure/oven/fireplace) in locate(3,6,1)
+		var/obj/structure/oven/fireplace/off_fire = locate(/obj/structure/oven/fireplace) in locate(4,6,1)
+		durable_world_check(restored_fire && restored_fire != original_fire && restored_fire.on && restored_fire.light, "campfire did not keep its saved flame")
+		durable_world_check(restored_fire.fuel == saved_fire_fuel, "campfire paid twice for the saved fuel interval")
+		durable_world_check(off_fire && !off_fire.on && !off_fire.light, "unlit campfire ignited on load")
+		var/obj/structure/oven/fireplace/pit/restored_pit = locate(/obj/structure/oven/fireplace/pit) in locate(5,6,1)
+		durable_world_check(restored_pit && restored_pit.on && restored_pit.light && restored_pit.light_range == saved_pit_range && restored_pit.fuel == saved_pit_fuel, "fire pit changed light range or spent fuel on load")
 		// Locate spatially: ClearMap queues old objects for deferred disposal.
 		carrier = locate(/obj/item/persistence_light_container) in locate(3,3,1)
 		lamp = locate(/obj/item/persistence_custom_light) in carrier
@@ -355,6 +375,10 @@
 		restored_uv.attack_self(null)
 		durable_world_check(!restored_uv.on && !restored_uv.light && !(restored_uv in processing_objects), "restored UV light did not stop scanning")
 		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1 && trace.alpha == hidden_alpha, "switching off restored UV light left the blood visible")
+		sleep(610) // Allow one real campfire fuel interval after loading.
+		durable_world_check(restored_fire.on && restored_fire.light && restored_fire.fuel == saved_fire_fuel - restored_fire.fuel_per_cycle, "restored campfire did not spend one fuel interval")
+		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
+		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range && restored_pit.fuel == saved_pit_fuel - restored_pit.fuel_per_cycle, "restored fire pit did not spend one fuel interval")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
