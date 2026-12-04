@@ -82,6 +82,11 @@
 			cell.stored_energy = 75
 			cell.powersource = lead
 			lead.connections |= cell
+			var/obj/structure/civ_generator/shore_port/inlet/stowed_inlet = new(engine.loc)
+			stowed_inlet.anchored = TRUE
+			stowed_inlet.wiring_frame = lead.wiring_frame
+			stowed_inlet.powersource = lead
+			lead.connections |= stowed_inlet
 			var/obj/structure/boathouse/house = new(locate(5, 5, 1))
 			var/obj/structure/boathouse_stored/record = house.store_boat(ship)
 			riser_check("wired craft is stowed before saving", record?.boat() == ship && lamp.powersource && (cell in lead.connections), TRUE)
@@ -110,6 +115,8 @@
 			riser_check("boathouse hauls out the restored boat", !!house.retrieve_boat(record), TRUE)
 		var/obj/structure/battery/lithium_ion/cell = locate() in locate(7, 8, 1)
 		riser_check("haul-out restores the battery lead and original charge without energizing it", cell?.powersource?.loc == cell?.loc && cell?.stored_energy == 75 && cell.mode == "off", TRUE)
+		var/obj/structure/civ_generator/shore_port/inlet/stowed_inlet = locate() in locate(7, 8, 1)
+		riser_check("haul-out restores the inlet's original local lead without a shore connection", stowed_inlet?.connected() && stowed_inlet.powersource == cell?.powersource && !stowed_inlet.peer && !stowed_inlet.available_output(), TRUE)
 	var/obj/structure/vehicleparts/shipwheel/wheel = locate() in locate(8, 7, 1)
 	var/obj/structure/vehicleparts/axis/ship/ship = wheel?.ship
 	var/obj/structure/engine/internal/gasoline/engine = ship?.engine
