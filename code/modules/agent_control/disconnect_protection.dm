@@ -16,6 +16,7 @@
 	var/starts_at
 	var/expires_at
 	var/route_running = FALSE
+	var/guarding = FALSE
 
 /datum/agent_character/disconnect/still_registered()
 	return agent_control.disconnect_protection_leases?[account] == src
@@ -126,6 +127,8 @@
 			if (done)
 				agent_control.revoke_disconnect_protection(lease.account, lease)
 				H.apply_saved_bed_sleep(bed, lease.owner)
+				// No client here: note the rest by the lease's account and slot (character_rest.dm).
+				H.character_rest_note(TRUE, lease.account, owner_key_slot(lease.owner))
 				H.offline_sleep_release_holds()
 				return
 			check_policy_at = world.time + 1 SECOND
@@ -196,6 +199,26 @@
 		if (T && get_dist(T, A) > get_dist(from, A) && route_step_safe(T) && click_route_can_step(H, from, T))
 			return route_move(T)
 	return FALSE
+
+/// Watches the whole lease for an animal bite, not only its first step or the bed walk.
+/datum/agent_character/disconnect/proc/guard_lease()
+	set waitfor = FALSE
+	if (guarding)
+		return
+	guarding = TRUE
+	while (still_registered() && world.time < expires_at)
+		sleep(1 SECOND)
+		// The bed walk checks for itself; a body already settling stays in its bed.
+		if (route_running || agent_control.disconnect_bed_settling?[account] || !still_registered())
+			continue
+		var/mob/living/simple_animal/attacker = attacking_animal()
+		if (!attacker)
+			continue
+		agent_control.reload()
+		if (!can_drive(controller))
+			break
+		retreat_from_attack(attacker)
+	guarding = FALSE
 
 /datum/agent_character/disconnect/proc/return_to_assigned_bed()
 	set waitfor = FALSE
@@ -291,6 +314,7 @@
 	reload()
 	if (C.can_drive(C.controller))
 		C.return_to_assigned_bed()
+		C.guard_lease()
 
 /// Ends the short action lease without changing an already admitted ordinary sleep timer.
 /datum/agent_control/proc/expire_disconnect_protection(account, datum/agent_character/disconnect/expected, reason = "cancelled: disconnect protection ended")

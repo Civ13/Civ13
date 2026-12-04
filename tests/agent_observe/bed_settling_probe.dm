@@ -51,6 +51,7 @@
 	observe_check(get_turf(H) == goal && get_turf(H) != origin && !!agent_control.disconnect_bed_settling?[walker.account] && !H.inducedSSD, "disconnect protection walks to the exact assigned bed and begins ordinary settling")
 	sleep(10 SECONDS + 3)
 	observe_check(H.inducedSSD && !H.offline_sleep_protected() && get_turf(H) == goal && B.persistence_bed_owner_ckey == walker.owner, "the routed Gaia body completes ordinary vulnerable sleep")
+	observe_check(character_rest_resting(walker.account, owner_key_slot(walker.owner)), "a disconnected body that settles notes its rest for the cartographer's room")
 
 	var/datum/agent_character/disconnect/missing = observe_bed_lease(27, assigned = FALSE)
 	var/mob/living/human/F = missing.body
@@ -89,6 +90,24 @@
 	observe_check(get_dist(T, W) > get_dist(standing, W) && W.health == wolf_health && !T.inducedSSD, "an imminent bite triggers one ordinary retreat with no pursuit or strike")
 	agent_control.revoke_disconnect_protection(threatened.account)
 	qdel(W)
+
+	// A bite later in the lease, with no new grace check or bed walk, still gets a retreat.
+	var/datum/agent_character/disconnect/late = observe_bed_lease(29, assigned = FALSE)
+	var/mob/living/human/L = late.body
+	var/mob/living/simple_animal/hostile/wolf/LW = new(locate(29, 27, 1))
+	LW.behaviour = "hostile"
+	LW.target_mob = L
+	var/turf/late_standing = get_turf(L)
+	agent_control.check_disconnect_grace(late)
+	observe_check(late.guarding && get_turf(L) == late_standing, "the lease guard starts with no bite to answer")
+	sleep(15)
+	observe_check(get_turf(L) == late_standing && LW.AttackTarget(), "a later ordinary wolf bite lands mid-lease")
+	sleep(15)
+	observe_check(get_dist(L, LW) > get_dist(late_standing, LW) && !L.inducedSSD, "the lease guard retreats from a bite after the grace check")
+	agent_control.revoke_disconnect_protection(late.account)
+	sleep(12)
+	observe_check(!late.guarding, "the lease guard stops once the lease ends")
+	qdel(LW)
 
 /proc/observe_bed_settling_checks()
 	var/obj/map_metadata/observe_probe/M = map

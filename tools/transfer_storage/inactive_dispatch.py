@@ -53,7 +53,7 @@ class DispatchMailbox:
         account = account_for(body['owner'])
         command = {key: body[key] for key in ('id', 'owner', 'active', 'action', 'selection')}
         entry = self.outbox.get(account)
-        if entry is None or ('result' in entry and entry['id'] != command['id']):
+        if entry is None or ('result' in entry and entry['id'] != command['id']) or self.reclaim_supersedes(entry, command):
             if len(self.outbox) >= MAX_PENDING and entry is None:
                 return {'state': 'BUSY'}
             self.outbox[account] = dict(command, expires=self.clock() + COMMAND_SECONDS)
@@ -61,6 +61,13 @@ class DispatchMailbox:
         if any(entry[key] != value for key, value in command.items()):
             return {'state': 'BUSY'}
         return {'state': entry.get('result', 'WAITING')}
+
+    @staticmethod
+    def reclaim_supersedes(entry, command):
+        """The owner's reclaim replaces that slot's unresolved job start instead of waiting
+        behind it. An undelivered start never runs; one already at the home is reclaimed."""
+        return (command['action'] == 'reclaim' and 'result' not in entry and entry['id'] != command['id']
+                and entry['action'] in JOBS and entry['owner'] == command['owner'])
 
     def status(self, body):
         self.prune()

@@ -24,12 +24,15 @@
 	var/list/body = latest?["body"]
 	return islist(body) && body["resting"] == 1
 
-/mob/living/human/proc/character_rest_note(resting)
-	if(!client || client.mob != src)
-		return FALSE
-	var/account = accolade_client_ckey(client)
-	var/slot = client.character_slot
-	if(!account || !isnum(slot))
+// account and slot: given only by a caller with no client, such as a disconnected
+// body settling into its bed (disconnect_protection.dm).
+/mob/living/human/proc/character_rest_note(resting, account, slot)
+	if(!account)
+		if(!client || client.mob != src)
+			return FALSE
+		account = accolade_client_ckey(client)
+		slot = client.character_slot
+	if(!account || !isnum(slot) || slot < 1)
 		return FALSE
 	resting = resting ? 1 : 0
 	// Every bed sleep refreshes the sheet the gateway shows (character_summary.dm).
