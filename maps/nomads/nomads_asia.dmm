@@ -210,7 +210,7 @@
 "yq" = (/obj/effect/floor_decal/grass_edge/dead{dir = 4},/turf/floor/beach/sand/desert,/area/caribbean/desert)
 "yw" = (/mob/living/simple_animal/goat/female,/turf/floor/grass,/area/caribbean/nomads/forest)
 "yI" = (/obj/covers/sandstone,/turf/floor/beach/sand/dark,/area/caribbean/nomads/semiarid)
-"yK" = (/obj/structure/gatecontrol,/obj/covers/sandstone,/turf/floor/beach/sand/desert,/area/caribbean/desert)
+"yK" = (/obj/structure/gatecontrol/sandstone,/obj/covers/sandstone,/turf/floor/beach/sand/desert,/area/caribbean/desert)
 "yP" = (/turf/floor/beach/sand/dark,/area/caribbean/nomads/semiarid)
 "yV" = (/obj/covers/cobblestone,/turf/floor/grass,/area/caribbean/nomads/forest)
 "zi" = (/obj/covers/sandstone/stairs{dir = 4},/turf/floor/beach/sand/desert,/area/caribbean/nomads/semiarid)
