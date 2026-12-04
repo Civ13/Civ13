@@ -117,6 +117,21 @@ class DispatchTests(unittest.TestCase):
             self.assertFalse(response.get('ok'))
         self.assertFalse(self.poll())
 
+    def test_reclaim_supersedes_an_unresolved_start(self):
+        # Reclaim right after a start must not be BUSY while the start still runs later.
+        box = DispatchMailbox(lambda: 100.0)
+        start, reclaim = command(1), command(2, action='reclaim')
+        self.assertEqual('QUEUED', box.submit(start)['state'])
+        self.assertEqual('QUEUED', box.submit(reclaim)['state'])
+        self.assertEqual('reclaim', box.pending()['command']['action'])
+        self.assertEqual('UNAVAILABLE', box.status(start)['state'])
+        # Another slot's reclaim and a second start still wait behind the unresolved one.
+        box = DispatchMailbox(lambda: 100.0)
+        self.assertEqual('QUEUED', box.submit(start)['state'])
+        self.assertEqual('BUSY', box.submit(command(3, action='reclaim', slot=3))['state'])
+        self.assertEqual('BUSY', box.submit(command(4))['state'])
+        self.assertEqual('gather_flint', box.pending()['command']['action'])
+
     def test_expired_commands_and_missing_receipts_never_requeue(self):
         now = [100.0]
         box = DispatchMailbox(lambda: now[0])
