@@ -97,6 +97,12 @@ var/global/riser_failures = 0
 	OpenPort("none")
 	sleep(1)
 	try
+		var/phase = world.params["wiring_restart"]
+		if (phase)
+			riser_wiring_restart(phase)
+			text2file("[riser_failures ? "FAIL" : "PASS"]: wiring restart [phase] failures=[riser_failures]", "result.txt")
+			shutdown()
+			return
 		// Engine on level 1, lamp on level 3, one cable on each level at 3,3.
 		var/obj/structure/cable/bottom = riser_cable(3, 3, 1)
 		var/obj/structure/cable/middle = riser_cable(3, 3, 2)
@@ -217,3 +223,5 @@ var/global/riser_failures = 0
 	shutdown()
 
 #include "modular_power.dm"
+
+#include "wiring_restart.dm"

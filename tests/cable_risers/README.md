@@ -27,3 +27,14 @@ without taking the original network apart.
 Not covered: connected-client use, a native world save and import of a riser
 pair on a multi-level map, and dug-cave or building-level maps (their level order comes
 from the same helpers).
+
+The same runner saves a wired modular ship and restores it in a second fresh
+BYOND process. Run just this check with `--restart-only`. The fixture uses
+disposable world files, checks the restored frame ownership, wire links and
+fuel, then starts the restored engine through the game proc to power its lamp.
+
+The hosted naval crossing probe in `tests/naval_carrier/crossing_probe.dm`
+round-trips a separate built two-deck hull through the production payload and
+arriving crew's ship builder. It checks original-source refusal, a blocked
+upper berth, and the restored circuit. Cars and aircraft still use a separate
+bounded record that refuses fitted wiring.
