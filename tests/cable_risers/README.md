@@ -39,7 +39,7 @@ resumes, with the mounted cables and stored battery energy preserved.
 | Built airship | Airship helm, single-deck airship voyage record | `tests/airship_hull/voyage_probe.dm` checks source refusal, a wired arrival, and the legacy unwired record. |
 | Modular wheeled and tracked vehicles | Car axis and frames, ground gate and shared planar record | `tests/ground_crossing/recovery_probe.dm` exercises ordinary steering, a refused escrow and retry, and a rebuilt working load. |
 | Modular fixed-wing aircraft | Aircraft axis and frames, flight gate and shared planar record | The two-process fixture covers the departure and arrival described above. |
-| Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular surface ship covers local motion and a full restart. Submarine dive and surface with a fitted circuit still need a dedicated validation. Boathouse stow and haul-out are separate local storage operations. |
+| Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular ship covers local motion and a full restart. The submarine keeps its powered lamp through a refused dive, a dive and resurfacing, with a nearby seabed cable kept separate. Boathouse stow and haul-out are separate local storage operations. |
 
 Region fixtures use isolated payloads and simulated responses. Dream Seeker
 use, a live region pair, dug-cave and building-level maps, and wired boathouse
