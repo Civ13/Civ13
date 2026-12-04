@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import shutil
 from threading import Event, Thread
 import time
 
@@ -193,4 +194,20 @@ def run_sharded_custody(root, run_world):
             time.sleep(0.05)
         if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
             raise RuntimeError('Dispatch changed the authoritative home or queued a home operation')
-        return source_checks + destination_checks + race_checks + dispatch_checks
+        for account in ('remotereader', 'remotepeer'):
+            request('beta', '/account', {'ckey': account, 'op': 'arrive'})
+            request('alpha', '/account', {'ckey': '@2' + account, 'op': 'arrive'})
+            expected.update({account: 'beta', '@2' + account: 'alpha'})
+        coordinator.homes_once()
+        study_worlds = {}
+        for name, region in [('study-home', 'alpha'), ('study-source', 'beta')]:
+            folder = stage_world(name, region)
+            (folder / 'remote-study').touch()
+            study_worlds[folder] = region
+        study_checks, _ = run_regions(study_worlds)
+        restored = stage_world('study-restored', 'alpha')
+        shutil.copy2(root / 'study-home' / 'study-restore.sav', restored / 'study-restore.sav')
+        study_checks += run_world(restored)
+        if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
+            raise RuntimeError('Remote study changed the authoritative home or queued a home operation')
+        return source_checks + destination_checks + race_checks + dispatch_checks + study_checks

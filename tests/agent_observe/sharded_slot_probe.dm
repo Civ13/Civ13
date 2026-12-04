@@ -1,11 +1,12 @@
 // These worlds keep their game sockets closed. A file relay supplies transport
 // only: the messages still go to two real loopback transfer agents.
 /datum/transfer_bridge/observe_custody/request(path, list/body, list/http_meta)
-	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish")))
+	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status")))
 		observe_check(FALSE, "inactive custody used an unexpected transfer route")
 		return null
 	var/id = body["id"]
 	if (path != "/inactive-custody/lookup")
+		body = body.Copy()
 		id = md5("relay|[world.time]|[rand(1, 1000000000)]")
 		body["relay_path"] = path
 		body["relay_id"] = id
@@ -40,6 +41,12 @@
 	transfer_bridge.token = "fixture-only"
 	transfer_bridge.ledger_base = 0
 	agent_control.inactive_slot_agent = observe_identity().name
+	if (fexists("remote-study"))
+		observe_remote_study(region)
+		return
+	if (fexists("study-restore.sav"))
+		observe_remote_study_restore()
+		return
 	if (fexists("remote-dispatch"))
 		observe_remote_inactive_dispatch()
 		return

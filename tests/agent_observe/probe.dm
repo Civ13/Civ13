@@ -1,6 +1,7 @@
 #include "action_contract_probe.dm"
 #include "inactive_slot_probe.dm"
 #include "sharded_slot_probe.dm"
+#include "sharded_study_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
