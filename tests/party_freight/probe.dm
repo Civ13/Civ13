@@ -17,6 +17,28 @@
 	return
 /mob/living/human/party_freight_probe/New()
 	return
+/datum/transfer_bridge/safehouse_freight_probe
+	var/obj/structure/safehouse_depot/holding
+	var/obj/structure/safehouse_depot/other_post
+	var/mob/living/human/hauler
+	var/shipment_text
+	var/response = "refuse"
+	var/requests = 0
+	var/list/received_payloads
+
+/datum/transfer_bridge/safehouse_freight_probe/request(path, list/body, list/http_meta)
+	if (path != "/escrow")
+		CRASH("unexpected fixture request [path]")
+	requests++
+	sleep(1)
+	freight_check(!holding.recall_shipment(other_post, shipment_text, "ckey:forwardprobe", hauler), "a different depot cannot recall freight while the relay is answering")
+	if (response == "interrupt")
+		throw EXCEPTION("fixture interrupted before recording the departure")
+	if (response == "refuse")
+		return list("ok" = FALSE, "error" = "fixture could not record the departure")
+	received_payloads = body["payloads"]
+	return list("ok" = TRUE, "result" = list("effect_id" = "fixture:remove"))
+
 var/freight_failures = 0
 var/freight_runtime_error = FALSE
 /proc/freight_check(condition, label)
@@ -163,10 +185,59 @@ var/freight_runtime_error = FALSE
 	freight_check(safehouse_shipments("civ:alpha:Ash").len == 1, "a refused shipment comes back under the party it left with")
 	safehouse_forward_replay_departure(payload)
 	qdel(depot)
+	freight_forward_retry_checks()
 	shard_group.enabled = was_enabled
 	shard_group.region = was_region
 	shard_group.peers = was_peers
 	land_stages = list()
+
+/proc/freight_forward_retry_checks()
+	var/party = "ckey:forwardprobe"
+	var/obj/structure/safehouse_depot/source = new(locate(8, 12, 1))
+	var/obj/structure/safehouse_depot/holding = new(locate(12, 12, 1))
+	var/obj/structure/safehouse_depot/other_post = new(locate(15, 12, 1))
+	var/mob/living/human/party_freight_probe/H = new(locate(15, 13, 1))
+	H.persistence_owner_ckey = "forwardprobe"
+	var/obj/item/stack/material/wood/W = new(null, 5)
+	var/text = party_freight_pack(W, party, null)
+	var/list/shipment = party_freight_shipment(text)
+	holding.freight += text
+	var/saved_freight = json_encode(holding.freight)
+	var/datum/transfer_bridge/safehouse_freight_probe/relay = new
+	relay.port = 1 // request() is the local fixture above, with no network access.
+	relay.token = "fixture"
+	relay.ledger_base = 0
+	relay.holding = holding
+	relay.other_post = other_post
+	relay.hauler = H
+	relay.shipment_text = text
+
+	freight_check(!source.forward_shipment(holding, text, "beta", party, shipment, relay), "a relay that does not accept the forward reports failure")
+	freight_check(!source.busy && !holding.busy && holding.freight.Find(text), "an unsuccessful attempt releases both depots and keeps the shipment for a retry")
+	relay.response = "interrupt"
+	freight_check(!source.forward_shipment(holding, text, "beta", party, shipment, relay), "an interruption before the relay recorded the forward reports failure")
+	freight_check(!source.busy && !holding.busy && holding.freight.Find(text), "interruption clears both reservations without removing the freight")
+	relay.response = "accept"
+	freight_check(source.forward_shipment(holding, text, "beta", party, shipment, relay), "the same shipment can be forwarded after the unsuccessful attempt")
+	freight_check(relay.requests == 3 && !holding.freight.Find(text) && !source.busy && !holding.busy, "a successful retry removes the source shipment and releases both depots")
+	freight_check(!freight_amount(get_turf(H), /obj/item/stack/material/wood), "no local cargo was unpacked during the attempts")
+
+	// Load the source's prior freight and replay the accepted debit. Then
+	// exercise the independent credit replay at a freshly loaded destination.
+	holding.freight = json_decode(saved_freight)
+	holding.after_load()
+	relay.applied = list()
+	relay.replay(list(list("effect_id" = "fixture:remove", "kind" = "remove", "payloads" = relay.received_payloads)))
+	freight_check(!safehouse_shipments(party).len, "an older depot snapshot loses the same shipment once on debit replay")
+	var/list/credit = list(list("effect_id" = "fixture:credit", "kind" = "credit", "payloads" = relay.received_payloads))
+	relay.replay(credit)
+	relay.replay(credit)
+	var/list/delivered = safehouse_shipments(party)
+	var/landed_text = delivered.len ? delivered[1] : null
+	var/obj/structure/safehouse_depot/landed = landed_text ? delivered[landed_text] : null
+	if (landed)
+		landed.recall_shipment(other_post, landed_text, party, H)
+	freight_check(freight_amount(get_turf(H), /obj/item/stack/material/wood) == 5 && !safehouse_shipments(party).len, "replayed credit yields exactly one original shipment on recall")
 
 /proc/freight_run()
 	try

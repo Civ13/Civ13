@@ -10750,6 +10750,8 @@
 "/obj/structure/safe:check_unlocked": ["mob/user as mob, canhear", "Checks whether both tumblers are at their open positions, giving audible hints to user if canhear is set."],
 "/obj/structure/safe:step_dial_position": ["position, step", "Returns position moved by step along the 72-position dial, wrapping when stepping down."],
 "/obj/structure/safe:turn_dial": ["mob/user, canhear, step", "Turns the dial by step for user, moving the tumblers it catches and giving sound feedback if canhear."],
+"/obj/structure/safehouse_depot:forward_shipment": ["obj/structure/safehouse_depot/D, text, land, destination_party, list/shipment, datum/transfer_bridge/bridge", "Holds both depots while the relay records a forward from the holding depot."],
+"/obj/structure/safehouse_depot:recall_shipment": ["obj/structure/safehouse_depot/post, text, party, mob/living/human/H", "Recalls freight from its holding depot unless another post is handling it."],
 "/obj/structure/salting_container:salting": ["", "Runs the salting timer, after which the product inside the container finishes salting."],
 "/obj/structure/sam_site:fire_at": ["mob/user, obj/structure/vehicleparts/axis/aircraft/A", "Fires a missile at aircraft A for user. Returns a refusal message when it cannot fire."],
 "/obj/structure/sam_site:site_radar": ["", "Returns a running radar station near the site, or null."],
