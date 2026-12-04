@@ -97,8 +97,9 @@ class BuildingSite(unittest.TestCase):
     def test_loading_is_capped_and_dismantling_returns_the_charge(self):
         self.assertIn('min(S.amount, CEMENT_MIXER_LIMIT - vars[part[2]])', proc_body(MIXER + '/attackby('))
         body = proc_body(MIXER + '/dismantled()')
-        self.assertIn('new refund_type(get_turf(src))', body)
-        self.assertIn('vars[part[2]] = 0', body)
+        self.assertIn('kind == /obj/item/stack/material/stone ? /obj/item/stack/material/stone/quarried : kind', body)
+        refund = body.index('spawn_stack(refund_type, get_turf(src), held)')
+        self.assertLess(refund, body.index('vars[part[2]] = 0'))
 
     def test_pile_driver_and_pier_span_have_recipes_and_nodes(self):
         rows = recipe_rows()
