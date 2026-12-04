@@ -2264,6 +2264,14 @@ jobs:
           pwsh -NoProfile -File tests/native_grid/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Baseline
           pwsh -NoProfile -File tests/native_grid/run-game.ps1 -ByondBin "$PWD/BYOND/byond/bin"
 
+      - name: Verify native risers and modular vehicle wiring
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          python3 -B tests/cable_risers/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/modular-vehicle-power"
+
       - name: Run isolated rail-edge refusal regression
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/train_edge')
         shell: bash

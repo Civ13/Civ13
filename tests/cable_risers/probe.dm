@@ -1,8 +1,8 @@
 // Cable riser and bus tie fixture (tests/cable_risers/run.py). Three levels,
 // no map metadata, so multiz_level_above/below are plain z + 1 and z - 1.
 /world
-	maxx = 6
-	maxy = 6
+	maxx = 32
+	maxy = 24
 	maxz = 3
 	turf = /turf/floor/plating
 	area = /area/caribbean
@@ -209,8 +209,11 @@ var/global/riser_failures = 0
 		riser_check("battery discharge crosses the same two risers", top.rebuild_supply(), 40)
 		riser_check("battery discharge is not a charging source across risers", top.reserve_battery_charge(40), 0)
 		riser_check_bulb_removal()
+		riser_check_modular_power()
 	catch (var/exception/E)
 		world.log << "RISER EXCEPTION: [E.name] [E.file]:[E.line]"
 		riser_failures++
 	text2file("[riser_failures ? "FAIL" : "PASS"]: cable risers failures=[riser_failures]", "result.txt")
 	shutdown()
+
+#include "modular_power.dm"

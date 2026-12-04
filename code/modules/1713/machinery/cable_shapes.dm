@@ -84,7 +84,7 @@
 			continue
 		var/back = cable_reverse_dir(dir)
 		for (var/obj/structure/cable/neighbor in T)
-			if (neighbor == src || !(back in neighbor.cable_ends()))
+			if (neighbor == src || !(back in neighbor.cable_ends()) || !same_wiring_domain(neighbor))
 				continue
 			neighbor.connections |= src
 			connections |= neighbor
@@ -95,22 +95,22 @@
 
 // A cable on the tile next to T in dir with a loose end pointing at T.
 /// Returns TRUE when the neighbouring turf in direction dir has a loose cable end facing turf T.
-/proc/cable_loose_end_toward(turf/T, dir)
+/proc/cable_loose_end_toward(turf/T, dir, obj/structure/vehicleparts/frame/mount)
 	var/turf/N = get_step(T, dir)
 	if (!N)
 		return FALSE
 	var/back = cable_reverse_dir(dir)
 	for (var/obj/structure/cable/C in N)
-		if ((back in C.cable_ends()) && !C.end_linked(back))
+		if (C.matches_wiring_mount(mount) && (back in C.cable_ends()) && !C.end_linked(back))
 			return TRUE
 	return FALSE
 
 // Two pieces may share a tile, but never share a directional end there:
 // an adjacent cable would otherwise link them even without a connector.
 /// Returns TRUE when turf T has no cable already using the ends end_a and end_b.
-/proc/cable_endpoints_available(turf/T, end_a, end_b)
+/proc/cable_endpoints_available(turf/T, end_a, end_b, obj/structure/vehicleparts/frame/mount)
 	for (var/obj/structure/cable/C in T)
-		if (QDELETED(C))
+		if (QDELETED(C) || C.wiring_frame != mount)
 			continue
 		var/list/ends = C.cable_ends()
 		if ((end_a in ends) || (end_b in ends))
@@ -122,20 +122,20 @@
 // and exactly one side has a loose end: it turns from that side into dirn.
 // A corner that would overlap a cable already on T stays straight.
 /// Returns the corner cable shape to place on turf T toward dirn, or null if none fits.
-/proc/cable_corner_for(turf/T, dirn)
+/proc/cable_corner_for(turf/T, dirn, obj/structure/vehicleparts/frame/mount)
 	if (!T || !(dirn in list(NORTH, SOUTH, EAST, WEST)))
 		return null
-	if (cable_loose_end_toward(T, cable_reverse_dir(dirn)))
+	if (cable_loose_end_toward(T, cable_reverse_dir(dirn), mount))
 		return null
 	var/side = 0
 	for (var/p in list(turn(dirn, 90), turn(dirn, -90)))
-		if (cable_loose_end_toward(T, p))
+		if (cable_loose_end_toward(T, p, mount))
 			if (side)
 				return null
 			side = p
 	if (!side)
 		return null
-	return cable_endpoints_available(T, side, dirn) ? list(side, dirn) : null
+	return cable_endpoints_available(T, side, dirn, mount) ? list(side, dirn) : null
 
 // Map-placed wiring joins once the map is in. Holds are nested: the compiled
 // map holds until world/New, and each runtime map read holds while it runs.
@@ -186,6 +186,8 @@ var/global/list/cable_autolink_queue = list()
 			J.connect_cables()
 	for (var/obj/structure/cable/C in queue)
 		if (QDELETED(C) || !isturf(C.loc))
+			continue
+		if (C.wiring_frame != modular_wiring_frame(C.loc))
 			continue
 		for (var/obj/O in C.loc)
 			if (istype(O, /obj/structure/power_point))

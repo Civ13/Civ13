@@ -152,7 +152,7 @@ var/global/list/civ_generators = list()
 		powersource = CB
 		CB.connections |= src
 		for (var/obj/structure/cable/N in range(1, CB))
-			if (N != CB && N.z == CB.z && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))
+			if (N != CB && CB.same_wiring_domain(N) && N.z == CB.z && N.cable_color == CB.cable_color && N.tiledir == CB.tiledir && ((CB.tiledir == "horizontal" && N.y == CB.y) || (CB.tiledir == "vertical" && N.x == CB.x)))
 				CB.connections |= N
 				N.connections |= CB
 		CB.rebuild_supply()

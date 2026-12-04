@@ -599,6 +599,7 @@
 			Destroy()
 	update_icon()
 /obj/structure/vehicleparts/frame/Destroy()
+	detach_deck_wiring(get_turf(src))
 	if (!broken)
 		visible_message("<span class='danger'>The frame gets wrecked!</span>")
 		update_icon()
@@ -607,6 +608,12 @@
 		axis = null
 		mwheel = null
 		..()
+
+/obj/structure/vehicleparts/frame/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	var/turf/previous = get_turf(src)
+	. = ..()
+	if (. && loc != previous && !craft_carrying())
+		detach_deck_wiring(previous)
 
 /obj/structure/vehicleparts/frame/ex_act(severity)
 	switch(severity)
