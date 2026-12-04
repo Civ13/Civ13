@@ -110,7 +110,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--view-out', type=Path, help='copy the character_view dump the probe made here')
-    parser.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
+    modes.add_argument('--sharded-work-orders', action='store_true', help='run the closed two-region workshop fixture')
+    modes.add_argument('--work-orders', action='store_true', help='run only the standalone wood orders')
     args = parser.parse_args()
     compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
     daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
@@ -136,7 +139,7 @@ def main():
 
             def run_world(folder, phase, worker_failures):
                 log_path = folder / f'{phase}.log'
-                timeout = 270 if phase == 'before restart' else 120
+                timeout = 270 if phase == 'before restart' or args.sharded_work_orders else 120
                 ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
                                           '-trusted', '-log', log_path.name], cwd=folder,
                                          capture_output=True, text=True, timeout=timeout)
@@ -151,16 +154,21 @@ def main():
                     raise RuntimeError('Agent observe fixture missed the persisted-body restart checks')
                 return result['checks']
 
-            if args.sharded_custody:
+            if args.sharded_custody or args.sharded_work_orders:
                 def run_region(folder):
                     stage_world(folder)
                     return run_world(folder, folder.name, [])
 
-                checks = run_sharded_custody(target, run_region)
+                checks = run_sharded_custody(target, run_region, workshop=args.sharded_work_orders)
                 print(f'PASS: {checks} inactive custody checks across two isolated regions')
                 return
 
             stage_world(target)
+            if args.work_orders:
+                (target / 'inactive-work-only').touch()
+                checks = run_world(target, 'work orders', [])
+                print(f'PASS: {checks} standalone work order checks')
+                return
             checks = 0
             for phase in ("before restart", "after restart"):
                 (target / 'result.json').unlink(missing_ok=True)

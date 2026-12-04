@@ -233,34 +233,8 @@ var/list/seed_list_jungle
 
 /obj/structure/wild/attackby(obj/item/W as obj, mob/user as mob)
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
-	if (is_tool(W, TOOL_HATCHET) || istype(W,/obj/item/weapon/material/boarding_axe) || istype(W,/obj/item/weapon/material/machete) || istype(W,/obj/item/weapon/material/machete1) || istype(W,/obj/item/weapon/material/twohanded/fireaxe) || istype(W,/obj/item/weapon/material/sword/kukri) || istype(W,/obj/item/weapon/material/sword/bolo) || istype(W,/obj/item/weapon/material/thrown/tomahawk) || istype(W,/obj/item/weapon/material/thrown/throwing_axe) || istype(W, /obj/item/weapon/material/shovel/trench/foldable/etool))
-		if (!user.may_do_after)
-			return
-		var/obj/item/weapon/material/HT = W
-		var/duration = resource_power_delay(user, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT), 4)
-		user.visible_message(SPAN_DANGER("[user] begins to chop down \the [src]!"), SPAN_DANGER("You begin to chop down \the [src]!"))
-		playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
-		var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(HT, src, duration)
-		var/completed
-		try
-			completed = do_after(user, duration, src)
-		catch (var/exception/chopping_error)
-			if (work_animation)
-				work_animation.stop()
-			throw chopping_error
-		if (work_animation)
-			work_animation.stop()
-		if (completed && !QDELETED(user) && !QDELETED(src) && !QDELETED(HT) && loc && health > 0 && Adjacent(user) && HT.loc == user && (user.l_hand == HT || user.r_hand == HT))
-			health = 0
-			var/turf/fell_at = get_turf(src)
-			var/was_tree = istype(src, /obj/structure/wild/tree)
-			try_destroy()
-			HT.apply_wear(0.25, WEAR_WORK)
-			if (istype(user, /mob/living/human))
-				var/mob/living/human/H = user
-				H.adaptStat("strength", 1)
-				if (was_tree && QDELETED(src))
-					H.arcane_felled_tree(fell_at)
+	if (tree_chopping_tool(W))
+		chop_with_tool(W, user)
 		return
 	else
 		switch(W.damtype)
@@ -275,6 +249,41 @@ var/list/seed_list_jungle
 	user.do_attack_animation(src)
 	try_destroy()
 	..()
+
+/// Performs one normal chopping action. Delegated felling supplies its final custody and storage check.
+/obj/structure/wild/proc/chop_with_tool(obj/item/weapon/material/HT, mob/user, datum/callback/delegated_felling)
+	if (!user.may_do_after || !tree_chopping_tool(HT))
+		return FALSE
+	var/duration = resource_power_delay(user, work_delay(user, CHOP_TREE_TIME, WORK_CHOP, HT), 4)
+	user.visible_message(SPAN_DANGER("[user] begins to chop down \the [src]!"), SPAN_DANGER("You begin to chop down \the [src]!"))
+	playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
+	var/datum/resource_work_animation/work_animation = user.prepare_resource_work_animation(HT, src, duration)
+	var/completed
+	try
+		completed = do_after(user, duration, src, check_for_repeats = !delegated_felling)
+	catch (var/exception/chopping_error)
+		if (work_animation)
+			work_animation.stop()
+		throw chopping_error
+	if (work_animation)
+		work_animation.stop()
+	if (!completed || QDELETED(user) || QDELETED(src) || QDELETED(HT) || !loc || health <= 0 || !Adjacent(user) || HT.loc != user || (user.l_hand != HT && user.r_hand != HT))
+		return FALSE
+	var/turf/fell_at = get_turf(src)
+	var/was_tree = istype(src, /obj/structure/wild/tree)
+	if (delegated_felling)
+		if (!delegated_felling.Invoke())
+			return FALSE
+	else
+		health = 0
+		try_destroy()
+	HT.apply_wear(0.25, WEAR_WORK)
+	if (istype(user, /mob/living/human))
+		var/mob/living/human/H = user
+		H.adaptStat("strength", 1)
+		if (was_tree && QDELETED(src) && !delegated_felling)
+			H.arcane_felled_tree(fell_at)
+	return TRUE
 
 /obj/structure/wild/on_break()
 	if (stored_unit)
@@ -334,7 +343,7 @@ var/list/seed_list_jungle
 // the same click chop (wild/attackby). The active hand wins, then the other hand;
 // tools on the back, belt or in a bag do not qualify. One reservation per actor
 // is taken before the chop starts, so held movement keys cannot queue more chops.
-// Keep this list in step with the gate in /obj/structure/wild/attackby.
+// Click chopping and work orders use the same tool gate.
 /proc/tree_chopping_tool(obj/item/W)
 	return is_tool(W, TOOL_HATCHET) || istype(W,/obj/item/weapon/material/boarding_axe) || istype(W,/obj/item/weapon/material/machete) || istype(W,/obj/item/weapon/material/machete1) || istype(W,/obj/item/weapon/material/twohanded/fireaxe) || istype(W,/obj/item/weapon/material/sword/kukri) || istype(W,/obj/item/weapon/material/sword/bolo) || istype(W,/obj/item/weapon/material/thrown/tomahawk) || istype(W,/obj/item/weapon/material/thrown/throwing_axe) || istype(W, /obj/item/weapon/material/shovel/trench/foldable/etool)
 
@@ -565,16 +574,30 @@ var/list/seed_list_jungle
 
 /obj/structure/wild/tree/live_tree/try_destroy()
 	if (health <= 0)
-		visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
-		var/obj/item/stack/material/wood/dropwood = new /obj/item/stack/material/wood(get_turf(src))
-		dropwood.amount = 7
-		dropwood.update_strings()
-		if (leaves>0)
-			var/obj/item/stack/material/leaf/dropleaves = new /obj/item/stack/material/leaf(get_turf(src))
-			dropleaves.amount = 3
-			dropleaves.update_strings()
-		qdel(src)
-		return
+		finish_felling()
+
+/obj/structure/wild/tree/live_tree/proc/log_yield()
+	return 7
+
+/// Retires a felled tree and returns exactly the ordinary log yield.
+/obj/structure/wild/tree/live_tree/proc/finish_felling(atom/log_destination, obj/item/stack/material/wood/log_pile)
+	visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
+	var/turf/site = get_turf(src)
+	if (log_pile)
+		log_pile.amount += log_yield()
+	else if (log_destination)
+		log_pile = new /obj/item/stack/material/wood(log_destination, log_yield(), FALSE)
+	else
+		log_pile = new /obj/item/stack/material/wood(site)
+		log_pile.amount = log_yield()
+	log_pile.update_icon()
+	log_pile.update_strings()
+	if (leaves > 0)
+		var/obj/item/stack/material/leaf/dropleaves = new /obj/item/stack/material/leaf(site)
+		dropleaves.amount = 3
+		dropleaves.update_strings()
+	qdel(src)
+	return log_pile
 
 /obj/structure/wild/tree/live_tree/snow
 	name = "tree"

@@ -2666,6 +2666,7 @@
 		return FALSE
 	qdel(F)
 	flint_blade_uses = 20 // Provisional balance: 20 logs per blade.
+	inactive_blade_owner = H.persistence_owner_ckey
 	to_chat(H, SPAN_NOTICE("You fit the sharpened flint blade into the saw mill."))
 	return TRUE
 
@@ -2685,32 +2686,36 @@
 // continuing is set for the second and later logs of a loop: the loop ends
 // quietly instead of repeating the refusal warning.
 /// Cuts one log W into planks for H on the primitive sawmill. Returns TRUE when it was cut.
-/obj/structure/sawmill/proc/cut_primitive_log(obj/item/stack/material/wood/W, mob/living/human/H, continuing = FALSE)
+/obj/structure/sawmill/proc/cut_primitive_log(obj/item/stack/material/wood/W, mob/living/human/H, continuing = FALSE, datum/agent_character/inactive_slot/job)
 	// The only defined log-to-plank material mapping is wood -> woodplank.
 	// Refuse unknown material variants instead of silently changing their type.
 	if (QDELETED(W) || W.default_type != "wood" || !W.material || W.material.name != "wood")
 		if (!continuing)
 			to_chat(H, SPAN_WARNING("This mill cannot process that kind of wood."))
 		return FALSE
-	if (primitive_busy || !anchored || flint_blade_uses < 1 || !primitive_access(W, H) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || !H.in_mood() || H.getStatCoeff("strength") <= 0)
+	if (primitive_busy || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || !H.in_mood() || H.getStatCoeff("strength") <= 0)
 		if (!continuing)
 			to_chat(H, SPAN_WARNING("The mill must be anchored and idle, with a usable flint blade and a held log."))
 		return FALSE
 	primitive_busy = TRUE
 	primitive_epoch++
 	var/token = primitive_epoch
+	var/generation = job?.queue_generation
 	var/atom/mill_location = loc
 	icon_state = "primitive_sawmill1"
 	if (!continuing)
 		H.visible_message(SPAN_NOTICE("[H] starts cutting logs on [src]."))
 	// Provisional balance: 20 ds at coefficient 1, versus the axe's 80 ds.
-	var/completed = do_after(H, 20 / H.getStatCoeff("strength"), src)
+	var/completed = do_after(H, 20 / H.getStatCoeff("strength"), src, check_for_repeats = !job)
 	if (QDELETED(src) || token != primitive_epoch)
 		return FALSE
+	if (completed && job)
+		completed = job.verify_work_commit(generation)
+		if (QDELETED(src) || token != primitive_epoch)
+			return FALSE
 	cancel_primitive_work()
-	if (!completed || loc != mill_location || !anchored || flint_blade_uses < 1 || !primitive_access(W, H) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
+	if (!completed || QDELETED(W) || loc != mill_location || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
 		return FALSE
-	var/turf/site = get_turf(src)
 	var/wood_color = W.color
 	var/wood_customcolor = W.customcolor
 	var/wood_customcolor1 = W.customcolor1
@@ -2720,18 +2725,22 @@
 	// Validate immediately before debit; omit H to avoid Production discounts.
 	W.use(1)
 	flint_blade_uses--
-	var/obj/item/stack/material/woodplank/P = new(site, 1, FALSE)
-	P.color = wood_color
-	P.customcolor = wood_customcolor
-	P.customcolor1 = wood_customcolor1
-	P.customcolor2 = wood_customcolor2
-	P.customname = wood_customname
-	// Looped cuts pile onto one matching plank stack instead of one stack per log.
-	for (var/obj/item/stack/material/woodplank/existing in site)
-		if (existing != P && !existing.onfire && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.customcolor == P.customcolor && existing.customcolor1 == P.customcolor1 && existing.customcolor2 == P.customcolor2 && existing.customname == P.customname)
-			P.merge(existing)
-			break
-	new /obj/item/stack/bark(site, 1)
+	if (job)
+		job.store_cut_output(wood_color, wood_customcolor, wood_customcolor1, wood_customcolor2, wood_customname)
+	else
+		var/turf/site = get_turf(src)
+		var/obj/item/stack/material/woodplank/P = new(site, 1, FALSE)
+		P.color = wood_color
+		P.customcolor = wood_customcolor
+		P.customcolor1 = wood_customcolor1
+		P.customcolor2 = wood_customcolor2
+		P.customname = wood_customname
+		// Looped cuts pile onto one matching plank stack instead of one stack per log.
+		for (var/obj/item/stack/material/woodplank/existing in site)
+			if (existing != P && !existing.onfire && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.customcolor == P.customcolor && existing.customcolor1 == P.customcolor1 && existing.customcolor2 == P.customcolor2 && existing.customname == P.customname)
+				P.merge(existing)
+				break
+		new /obj/item/stack/bark(site, 1)
 	playsound(loc, 'sound/effects/woodfile.ogg', 100, TRUE)
 	if (flint_blade_uses == 0)
 		to_chat(H, SPAN_WARNING("The flint blade breaks. Fit another sharpened flint to continue."))

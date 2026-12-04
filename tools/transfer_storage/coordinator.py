@@ -48,7 +48,7 @@ def call(url, token, path, body=None, timeout=5):
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.inactive_assignments import apply_inactive_assignment, init_inactive_assignments
-from tools.transfer_storage.inactive_dispatch import JOBS, ROUTE_RESULTS, account_for, valid_command
+from tools.transfer_storage.inactive_dispatch import JOBS, ROUTE_RESULTS, account_for, command_result, valid_command, valid_id
 from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME, valid_assignment_request
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
@@ -326,6 +326,10 @@ class CoordinatorQueries:
             return False
 
     def _inactive_dispatch_route(self, origin, owner, active, action, command_id):
+        if action in JOBS or action == 'queue_planks':
+            source = self.inactive_custody(origin, active)
+            if source['state'] != 'LOCAL':
+                return {'state': source['state'] if source['state'] in ROUTE_RESULTS else 'UNAVAILABLE'}
         if action not in JOBS:
             row = self.db.execute(
                 'SELECT region, grant FROM inactive_assignment '
@@ -333,9 +337,6 @@ class CoordinatorQueries:
                 (account_for(owner), owner, time.time())).fetchone()
             return dict(zip(('home', 'grant'), row)) if row else {'state': 'NO_JOB'}
 
-        source = self.inactive_custody(origin, active)
-        if source['state'] != 'LOCAL':
-            return {'state': source['state'] if source['state'] in ROUTE_RESULTS else 'UNAVAILABLE'}
         target = self._verified_owner_home(owner)
         if target['state'] != 'CLEAR':
             return target
@@ -359,18 +360,32 @@ class CoordinatorQueries:
             if (not isinstance(command, dict) or not valid_command(command)
                     or self.regions().get(origin) != endpoint or command['expires'] <= time.time()):
                 return False
+            cancel_home, cancel_grant = command.get('cancel_home'), command.get('cancel_grant')
+            cancel_start = (command['action'] == 'reclaim' and isinstance(cancel_home, str)
+                            and valid_id(cancel_grant) and self.regions().get(cancel_home))
             if 'home' not in command:
                 route = self._inactive_dispatch_route(origin, command['owner'], command['active'],
                                                       command['action'], command['id'])
+                if cancel_start and route.get('state') == 'NO_JOB':
+                    route = {'home': cancel_home, 'grant': cancel_grant}
                 if not agent(endpoint, 'publish', {**command, **route}).get('accepted'):
                     return False
                 if 'state' in route:
                     return True
                 command.update(route)
             home = self.regions().get(command['home'])
-            state = agent(home, 'offer', command).get('state') if home else 'OFFLINE'
-            if state in ROUTE_RESULTS:
-                return agent(endpoint, 'publish', {**command, 'state': state}).get('accepted') is True
+            if cancel_start:
+                self.inactive_assignment(cancel_home, self.regions()[cancel_home], command['owner'], cancel_grant, 'release')
+            if home and command['action'] == 'reclaim' and self.db.execute(
+                    'SELECT 1 FROM inactive_assignment WHERE grant = ? AND renewable = 1',
+                    (command['grant'],)).fetchone():
+                # Stop new awards and renewals even if the target cannot poll.
+                # Do not retire a different grant if this delivery is retried.
+                self.inactive_assignment(command['home'], home, command['owner'], command['grant'], 'release')
+            reply = agent(home, 'offer', command) if home else {'state': 'OFFLINE'}
+            result = command_result(reply, ROUTE_RESULTS)
+            if result is not None:
+                return agent(endpoint, 'publish', {**command, **result}).get('accepted') is True
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, http.client.HTTPException):
             pass
         return False
@@ -1131,7 +1146,7 @@ class CoordinatorReadView(CoordinatorQueries):
 
 
 class CoordinatorCustodyView(CoordinatorQueries):
-    """The worker opens the existing database and changes only job grants."""
+    """The inactive-job worker opens the existing database and changes only grants."""
 
     def __init__(self, path, group, start_region):
         self.group, self.start_region = group, start_region
@@ -1167,8 +1182,7 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, d
             if custody or dispatch:
                 def check_peer(peer):
                     origin, endpoint = peer
-                    reader_type = CoordinatorReadView if dispatch else CoordinatorCustodyView
-                    reader = reader_type(path, group, start_region)
+                    reader = CoordinatorCustodyView(path, group, start_region)
                     try:
                         poll = reader.inactive_dispatch_once if dispatch else reader.inactive_custody_once
                         return poll(origin, endpoint)
