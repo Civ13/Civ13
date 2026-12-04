@@ -767,6 +767,7 @@ var/global/list/hud_icon_px_cache = list()
 	return mob
 
 /client/MouseDown(object, location, control, params)
+	agent_human_input()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)
@@ -783,6 +784,7 @@ var/global/list/hud_icon_px_cache = list()
 	return ..()
 
 /client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)
+	agent_human_input()
 	// Held still while they leave for another land (travel_hold.dm).
 	if (travel_hold_input(mob))
 		return
@@ -802,7 +804,9 @@ var/global/list/hud_icon_px_cache = list()
 			return
 	return ..()
 
-/client/Click(object, location, control, params)
+/client/Click(object, location, control, params, human_input = TRUE)
+	if (human_input)
+		agent_human_input()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)
@@ -812,6 +816,7 @@ var/global/list/hud_icon_px_cache = list()
 	return ..()
 
 /client/MouseWheel(object, delta_x, delta_y, location, control, params)
+	agent_human_input()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)

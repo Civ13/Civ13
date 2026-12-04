@@ -616,6 +616,7 @@
 // click on SStimer, one cycle per burst_delay, until the button comes up or the
 // shooter can no longer fire. Each client owns one /datum/autofire.
 /client/MouseDown(object, location, control, params)
+	agent_human_input()
 	if (object == mob)
 		return ..(object, location, control, params)
 	var/delay = mob.CanMobAutoclick(object, location, params)
@@ -627,10 +628,12 @@
 		return ..(object, location, control, params)
 
 /client/MouseUp(object, location, control, params)
+	agent_human_input()
 	if (autofire)
 		autofire.stop()
 
 /client/MouseDrag(src_object,atom/over_object,src_location,over_location,src_control,over_control,params)
+	agent_human_input()
 	if (autofire && over_object && over_object.IsAutoclickable())
 		autofire.retarget(over_object, params)
 
@@ -696,7 +699,7 @@
 			G.next_fire_time = 0 // no 'you can't fire' spam
 	// A timer runs with no usr; Click() and ClickOn() need the shooter.
 	usr = M
-	owner.Click(target, location, control, params)
+	owner.Click(target, location, control, params, human_input = FALSE)
 	if (expected_generation != generation || !target)
 		return
 	timer_id = addtimer(CALLBACK(src, PROC_REF(cycle), expected_generation), delay, TIMER_STOPPABLE)

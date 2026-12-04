@@ -25,5 +25,10 @@
 # verb. Off unless this line is present.
 # allow_handover
 
+# Preview disconnect protection for this existing characters-scope agent.
+# Owners must separately arm their current slot. The preview allows only
+# observation and a short guarded wait. Off unless this line is present.
+# allow_disconnect_protection gamemaster
+
 # Characters each agent may spawn and own at once (0-32, default 4).
 # max_characters 4

@@ -398,11 +398,11 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 #endif
 	else if (kind == "intent")
 		if (A["intent"] == "help" || A["intent"] == "grab")
-			actor.a_intent_change(A["intent"] == "help" ? I_HELP : I_GRAB)
+			actor.set_action_intent(A["intent"] == "help" ? I_HELP : I_GRAB)
 			result = TRUE
 		else if (A["intent"] == "walk")
 			for (var/i = 1, i <= 4 && actor.m_intent != "walk", i++)
-				actor_client.m_intent_change()
+				actor_client.cycle_movement_intent()
 			result = actor.m_intent == "walk" && !actor.prone
 	else if (kind == "move")
 		var/list/directions = list("north"=NORTH, "south"=SOUTH, "east"=EAST, "west"=WEST)
@@ -410,7 +410,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 		var/turf/destination = direction ? get_step(actor, direction) : null
 		if (destination && safe_step(destination) && world.time >= actor_client.move_delay)
 			var/turf/before = actor.loc
-			actor_client.Move(destination, direction)
+			actor_client.Move(destination, direction, human_input = FALSE)
 			result = actor && actor.loc != before
 	else if (kind == "say")
 		var/message = A["text"]

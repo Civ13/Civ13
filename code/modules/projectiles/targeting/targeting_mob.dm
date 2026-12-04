@@ -6,6 +6,8 @@
 	set name = "Toggle Gun Mode"
 	set desc = "Begin or stop aiming."
 	set category = "IC"
+	if (usr == src && client)
+		client.agent_human_input()
 
 	if (isliving(src))
 		var/mob/living/M = src

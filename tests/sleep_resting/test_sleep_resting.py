@@ -46,6 +46,7 @@ class Turf:
 class Client:
     def __init__(self, actor): self.mob=actor;self.closed=False
     def __bool__(self): return not self.closed
+    def agent_human_input(self): pass
 class Bar:
     def __init__(self): self.deleted=False;self.updates=[]
     def update(self, elapsed): self.updates.append(elapsed)
@@ -91,6 +92,8 @@ class Harness:
         self.env=dict(FLAGS, world=self.world, sleep=sleep, isnull=lambda v:v is None,
             istype=lambda value,kind:isinstance(value,kind), MINING_CONTEXT_TYPE=type('Mining',(),{}),
             LEASE_TYPE=type('Lease',(),{}), new_progressbar=bar, qdel=lambda v:setattr(v,'deleted',True),
+            agent_handover_in_progress=lambda user:None,
+            handover_generation=lambda grant:grant.queue_generation if grant else None,
             MINUTES=600, SECONDS=10, HYGIENE_LEVEL_DIRTY=75, list=lambda *v:v, typed_iter=typed_iter, get_turf=lambda mob:mob.loc,
             to_chat=lambda user,message:self.messages.append(message), SPAN_RED=lambda s:s,
             SPAN_NOTICE=lambda s:s, SPAN_WARNING=lambda s:s, WWalert=lambda *a:None,
@@ -119,6 +122,7 @@ class Harness:
             if line.strip().startswith('var/') and '=' not in line: line+=' = null'
             line=line.replace('= new(user, delay, target)','= new_progressbar(user, delay, target)')
             line=line.replace('if (. && handover &&', 'if (result && handover &&')
+            line=line.replace('handover?.queue_generation','handover_generation(handover)')
             line=line.replace('istype(mining_context, /datum/pickaxe_mining_action)','istype(mining_context, MINING_CONTEXT_TYPE)')
             line=line.replace('istype(gameplay_context, /datum/gameplay_action_lease)','istype(gameplay_context, LEASE_TYPE)')
             if line.strip()=='while (world.time < endtime)': line+=':'
@@ -134,6 +138,11 @@ class Harness:
             self.wait_calls.append((args,kwargs));return self.core(*args,**kwargs)
         self.env['do_after']=do_after
         human=(ROOT/'code/game/mob/living/carbon/human/human_helpers.dm').read_text(encoding='utf-8-sig')
+        discomfort=A.project(human,'/mob/living/human/proc/bed_sleep_discomfort','src',self.env,method=True)
+        self.env['bed_sleep_discomfort']=lambda:discomfort(actor)
+        bed_rules=(ROOT/'code/modules/persistence/bed_return.dm').read_text(encoding='utf-8-sig')
+        bed_rules=bed_rules.replace('2 MINUTES','2 * MINUTES').replace('10 SECONDS','10 * SECONDS')
+        self.env['saved_bed_sleep_delay']=A.project(bed_rules,'/mob/living/human/proc/saved_bed_sleep_delay','',self.env)
         full=A.extract(human,'/mob/living/human/verb/mob_sleep')
         if legacy_prefix:
             prefix=(Path(__file__).parent/'fixtures/legacy_sleep_prefix.dm').read_text(encoding='utf-8')

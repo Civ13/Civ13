@@ -1,4 +1,5 @@
 #include "action_contract_probe.dm"
+#include "bed_settling_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
@@ -48,8 +49,11 @@ var/observe_runtime_error = FALSE
 		observe_sound_checks()
 		observe_queue_checks()
 		observe_action_contract_checks()
+		observe_disconnect_protection_checks()
 		observe_verified_handover()
 		observe_view_checks()
+		if (!fexists("memory-slots.sav"))
+			observe_bed_settling_checks()
 		observe_memory_slots()
 	catch(var/exception/e)
 		observe_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -83,6 +87,8 @@ var/observe_runtime_error = FALSE
 				return agent_control.act_character_observe(observe_identity(), req)
 			if ("queue")
 				return agent_control.act_character_queue(observe_identity(), req)
+			if ("act")
+				return agent_control.act_character_act(observe_identity(), req)
 			if ("step")
 				return agent_control.perform_step(observe_identity(), C, req, TRUE)
 			if ("view")

@@ -167,6 +167,8 @@ Please contact me on #coderbus IRC. ~Carn x
 		update_icons()
 
 /mob/living/human/Login()
+	if (client)
+		client.agent_human_input()
 	..()
 	if(client)
 		human_clients_mob_list |= src
