@@ -179,6 +179,20 @@
 	operator.loc = null
 	durable_world_check(drill.lit && isflamesource(drill) && drill.light && length(drill.active_timers), "striking a held fire drill did not start its timed ember")
 
+/proc/lighting_probe_strike_fire_striker(obj/item/weapon/flame/lighter/striker/striker, turf/T)
+	var/mob/living/human/persistence_fire_drill_operator/operator = new
+	operator.loc = T
+	operator.r_hand = striker
+	operator.l_hand = new /obj/item/weapon/flint(operator)
+	operator.hand = FALSE
+	striker.loc = operator
+	striker.spark_chance = 100
+	striker.attack_self(operator)
+	operator.r_hand = null
+	striker.forceMove(T)
+	operator.loc = null
+	durable_world_check(striker.lit && isflamesource(striker) && striker.light && length(striker.active_timers), "striking a held fire striker against flint did not start timed sparks")
+
 /proc/lighting_saved_ref(savefile/F, wanted_type)
 	F.cd = "/entries"
 	var/list/shards = F.dir.Copy()
@@ -299,6 +313,10 @@
 		var/obj/item/weapon/flame/fire_drill/original_drill = new(drill_turf)
 		new /obj/item/weapon/flame/fire_drill(locate(6,8,1))
 		lighting_probe_strike_fire_drill(original_drill, drill_turf)
+		var/turf/striker_turf = locate(5,7,1)
+		var/obj/item/weapon/flame/lighter/striker/original_striker = new(striker_turf)
+		new /obj/item/weapon/flame/lighter/striker(locate(5,8,1))
+		lighting_probe_strike_fire_striker(original_striker, striker_turf)
 		durable_world_check(map_storage.Save_World(), "lighting world save failed")
 		var/savefile/F = new("map_saves/1.sav")
 		var/lamp_ref = lighting_saved_ref(F, /obj/item/persistence_custom_light)
@@ -339,6 +357,16 @@
 		durable_world_check(restored_drill && restored_drill != original_drill, "lit fire drill did not round trip")
 		durable_world_check(!restored_drill.lit && !isflamesource(restored_drill) && !restored_drill.light && !restored_drill.light_range, "saved fire drill retained its short-lived ember after loading")
 		durable_world_check(unlit_drill && !unlit_drill.lit && !unlit_drill.light, "unlit fire drill ignited on load")
+		var/obj/item/weapon/flame/lighter/striker/restored_striker = locate(/obj/item/weapon/flame/lighter/striker) in locate(5,7,1)
+		var/obj/item/weapon/flame/lighter/striker/off_striker = locate(/obj/item/weapon/flame/lighter/striker) in locate(5,8,1)
+		durable_world_check(restored_striker && restored_striker != original_striker, "lit fire striker did not round trip")
+		var/striker_glows = restored_striker.lit || isflamesource(restored_striker) || restored_striker.light || restored_striker.light_range
+		var/striker_queued = (restored_striker in processing_objects)
+		if(striker_queued)
+			// This fixture has no scheduler. Run the inherited fuel tick if restore queued it.
+			restored_striker.process_interval(2)
+		durable_world_check(!striker_glows && !striker_queued && restored_striker.icon_state == restored_striker.base_state && restored_striker.item_state == initial(restored_striker.item_state), "fire striker resumed sparks after load or lost its held sprite (glow=[striker_glows], fuel queue=[striker_queued], held sprite=[restored_striker.item_state])")
+		durable_world_check(off_striker && !off_striker.lit && !off_striker.light, "unlit fire striker ignited on load")
 		var/obj/structure/window/classic/stained/restored_window = locate(/obj/structure/window/classic/stained) in locate(7,2,1)
 		durable_world_check(restored_window && restored_window != original_window && restored_window.light && restored_window.light_color == rgb(255, 0, 0), "imported stained glass did not pick up startup daylight")
 		var/process/time_of_day_change/daylight = new
@@ -434,6 +462,7 @@
 		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
 		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
 		lighting_probe_strike_fire_drill(restored_drill, locate(6,7,1))
+		lighting_probe_strike_fire_striker(restored_striker, locate(5,7,1))
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)

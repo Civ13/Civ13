@@ -230,6 +230,11 @@
 		qdel(F)
 	addtimer(CALLBACK(src, PROC_REF(snuff)), 5 SECONDS)
 
+// Discard the striker's short-lived sparks before the lighter registers fuel processing.
+/obj/item/weapon/flame/lighter/striker/after_load()
+	snuff()
+	..()
+
 /// Puts out the striker flame and turns off its light.
 /obj/item/weapon/flame/lighter/striker/proc/snuff()
 	if (!lit)
