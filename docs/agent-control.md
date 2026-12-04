@@ -300,9 +300,19 @@ cooldown, combat and crafting rules apply.
   source handle and queued work. Continue on the destination using its
   `character_session` action after its own directory confirms custody; the
   ordinary arrival supplies the body, research, skills and carried items.
-  Region watchers connect to a configured region. This stage covers on-foot
-  crossings into awake lands. Ada's departure from Gaia still needs boat
-  travel in a managed session because Gaia has no land edge to another region.
+  At an authorized helm, a managed character sailing alone can choose
+  **Sail over the horizon** on a seaworthy hull. The ordinary authored sea
+  edge supplies the destination, which must be awake. A refused crossing
+  releases the ship and the character together so the helm can be used again.
+
+  To follow automatically from the host, run
+  `autopilot.py --watch --managed-session --managed-group /path/to/group.json`
+  with the dedicated worker credentials and an initial configured game port
+  on `127.0.0.1`. The watcher pins the enrolled slot and follows only a
+  coordinator-confirmed region ID mapped to a game port in that host file.
+  The destination must have the corresponding worker enrollment. The watcher
+  rejects a different slot before attempting resume, and starts the next
+  character process on the verified port.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

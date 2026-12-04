@@ -2903,6 +2903,46 @@ class TravelTests(unittest.TestCase):
         reclaim = (ROOT / "code/modules/persistence/player_reclaim.dm").read_text(encoding="utf-8")
         self.assertIn("is_account_key(account) || is_agent_account(account)", reclaim)
 
+    def test_managed_watch_resumes_only_the_same_slot_at_a_configured_port(self):
+        slot = "a" * 32
+        packages = {
+            "gaia": [{"state": "ready"}, {"state": "route", "region": "example.org:443"},
+                     {"state": "route", "region": "atlantic", "address": "example.org:443"}],
+            "atlantic": [{"state": "active", "slot": "b" * 32, "character": "other-grant"},
+                         {"state": "active", "character": "fresh-grant"}],
+        }
+        requests = []
+        endpoints = []
+
+        class Client:
+            def __init__(self, region):
+                self.region = region
+
+            def request(self, action, args):
+                requests.append((self.region, action, dict(args)))
+                row = packages[self.region].pop(0)
+                return {"ok": True, "result": {"realm": "earth", "serving_region": self.region,
+                                               "slot": slot, **row}}
+
+        def connect(host, port):
+            endpoints.append((host, port))
+            return Client("atlantic")
+
+        group = {"group": "earth", "regions": [{"id": "gaia", "port": 1771}, {"id": "atlantic", "port": 1775}]}
+        routed = autopilot.ManagedRegionWatch(group, "127.0.0.1", 1771, Client("gaia"), connect)
+        self.assertEqual(routed.poll()["state"], "ready")
+        self.assertEqual(routed.poll()["reason"], "unconfigured_region")
+        self.assertEqual(endpoints, [])
+        self.assertEqual(routed.poll()["reason"], "following_home")
+        self.assertEqual(endpoints, [("127.0.0.1", 1775)])
+        self.assertEqual(routed.poll()["reason"], "managed_enrollment_changed")
+        self.assertEqual(routed.poll()["character"], "fresh-grant")
+        self.assertEqual(requests[0], ("gaia", "character_session", {"expected_region": "gaia", "resume": False}))
+        self.assertEqual(requests[-1], ("atlantic", "character_session", {"expected_region": "atlantic", "resume": True, "expected_slot": slot}))
+        self.assertEqual(routed.child_env()["CIV13_PORT"], "1775")
+        with self.assertRaisesRegex(ValueError, "configured 127.0.0.1"):
+            autopilot.ManagedRegionWatch(group, "example.org", 1771, Client("gaia"), connect)
+
     def test_only_agent_characters_get_an_agent_account(self):
         travel = dm_source("agent_travel.dm")
         self.assertIn(

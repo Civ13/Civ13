@@ -76,6 +76,14 @@ clear custody. The fixture checks that arrivals preserve carried belongings,
 learned research and skills, that replay leaves one body, and that source
 handles cannot drive the returned character.
 
+Pass `--managed-sea` for the Gaia to Atlantic case. It uses ordinary helm
+clicks and the existing transfer agents, journals and coordinator in two
+closed game processes. A fixture denial at the normal escrow boundary verifies
+that the same character can still use the helm. The production watcher then
+follows the authoritative home through a fixture transport and launches a
+deterministic worker substitute on the configured Atlantic game port. The
+hold, hull rebuild, slot resume and inventory all run through game code.
+
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its
 close-up show that portrait to its owner only, using the same frame in both

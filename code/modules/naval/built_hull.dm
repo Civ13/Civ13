@@ -276,6 +276,9 @@
 			to_chat(H, SPAN_NOTICE(craft.ledger.duties_text()))
 		return
 	// A registered hull answers to her crew (ship_papers.dm).
+	if (choice == "Sail over the horizon" && agent_handover_in_progress(H)?.session_agent && craft.helm_access(H) != CRAFT_HELM_FREE)
+		to_chat(H, SPAN_WARNING("The managed character needs ordinary permission to steer this ship."))
+		return
 	switch (craft.helm_access(H))
 		if (CRAFT_HELM_CHAINED)
 			to_chat(H, SPAN_WARNING("The tiller is chained. The [craft.name] is registered and none of her owners are about."))

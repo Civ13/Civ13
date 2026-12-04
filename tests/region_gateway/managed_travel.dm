@@ -3,6 +3,8 @@
 /datum/transfer_bridge/gateway_probe/managed_travel
 	var/rpc_serial = 0
 	var/list/latest_import
+	var/refused_escrow = FALSE
+	var/accepted_escrow = FALSE
 
 /datum/transfer_bridge/gateway_probe/managed_travel/request(path, list/body)
 	var/serial = ++rpc_serial
@@ -13,6 +15,11 @@
 			var/list/reply = json_decode(file2text(reply_path))
 			if (path == "/import" && reply["ok"])
 				latest_import = reply["result"]
+			if (path == "/escrow")
+				if (reply["ok"])
+					accepted_escrow = TRUE
+				else
+					refused_escrow = TRUE
 			return reply
 		sleep(1)
 	return null

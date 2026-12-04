@@ -543,6 +543,10 @@ var/global/gateway_probe_runtime_error = FALSE
 	r = gateway_probe_session_request("character_session", "managed", resume)
 	gateway_probe_check("session/stale_custody_cannot_attach", r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(H))
 	status["home_ttl"] = 300
+	status["home"] = "northamerica"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/fresh_foreign_home_routes_without_attaching", r?["result"]?["state"] == "route" && r["result"]["region"] == "northamerica" && !agent_character_for(H))
+	status["home"] = "gaia"
 	var/list/read = gateway_probe_session_request("character_session", "managed", list())
 	gateway_probe_check("session/status_does_not_attach", read?["result"]?["state"] == "ready" && !agent_character_for(H))
 	r = gateway_probe_session_request("character_session", "managed", resume)
@@ -754,7 +758,10 @@ var/global/gateway_probe_runtime_error = FALSE
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	var/mode = world.params["managed_first_join"]
 	var/route_region = world.params["managed_travel"]
-	if (route_region)
+	var/sea_region = world.params["managed_sea"]
+	if (sea_region)
+		gateway_probe_managed_sea(sea_region)
+	else if (route_region)
 		gateway_probe_managed_travel(route_region)
 	else if (mode == "1" || mode == "cold")
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new

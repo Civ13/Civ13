@@ -29,14 +29,17 @@ var/global/list/agent_departures = list()
 	var/name = copytext(ckey("[agent_name]"), 1, 27)
 	return length(name) ? "agent@[name]" : null
 
-/proc/agent_managed_body_local(mob/living/human/H, owner, arriving = FALSE, obj/structure/region_gate/land_edge/edge = null)
+/proc/agent_managed_body_local(mob/living/human/H, owner, arriving = FALSE, obj/structure/region_gate/land_edge/edge = null, datum/travel_hold/sea_hold = null)
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD || H.persistence_owner_ckey != owner || (!isturf(H.loc) && (!edge || H.loc != edge)))
 		return FALSE
-	if ((H.region_arrival_pending && !arriving) || H.event_return_spot_pending || (H.travel_held() && H.travel_hold != edge?.managed_hold) || train_escrow_account_held(owner))
+	if ((H.region_arrival_pending && !arriving) || H.event_return_spot_pending || (H.travel_held() && H.travel_hold != edge?.managed_hold && H.travel_hold != sea_hold) || train_escrow_account_held(owner))
 		return FALSE
 	if (persistence_join_held() || persistence_load_recovery_required || (persistence_active_operation && !persistence_save_active()))
 		return FALSE
 	return map?.persistence && region_home_enabled() && !region_gateway_here() && transfer_bridge.ready()
+
+/datum/agent_character/proc/managed_crossing_held()
+	return body?.travel_held() && (managed_edge?.managed_hold?.active() || managed_sea?.hold?.active())
 
 // A bounded, read-only lease derived from the regular regional custody snapshot.
 /proc/agent_managed_home_snapshot(owner)
@@ -48,14 +51,14 @@ var/global/list/agent_departures = list()
 	var/list/status = reply?["result"]
 	var/elapsed = world.timeofday - start
 	if (bridge != transfer_bridge || region != shard_group.region || group != shard_group.group || elapsed < 0 || elapsed >= AGENT_MANAGED_HOME_TTL)
-		return FALSE
+		return null
 	if (!reply?["ok"] || !islist(status) || status["state"] != "CLEAR" || status["region"] != region || status["group"] != group)
 		return null
 	if (!istext(status["epoch"]) || !length(status["epoch"]) || !isnum(status["rev"]) || status["rev"] < 0)
-		return FALSE
+		return null
 	var/ttl = status["home_ttl"]
 	if (!isnum(ttl) || ttl <= elapsed)
-		return FALSE
+		return null
 	return list("home" = status["home"], "epoch" = status["epoch"], "deadline" = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed)
 
 /proc/agent_managed_home_deadline(owner)
@@ -85,10 +88,24 @@ var/global/list/agent_departures = list()
 	if (!owner)
 		agent_fail("forbidden", "This worker has no eligible dedicated managed session in this world group.")
 	for (var/field in req)
-		if (!(field in list("resume", "_request_id")))
-			agent_fail("invalid_args", "A managed session accepts only the resume option.")
+		if (!(field in list("resume", "expected_slot", "expected_region", "_request_id")))
+			agent_fail("invalid_args", "A managed session accepts only resume and the expected enrollment and region.")
 	if (("resume" in req) && !(req["resume"] in list(TRUE, FALSE)))
 		agent_fail("invalid_args", "The resume option must be a boolean.")
+	var/realm = shard_group.group
+	var/here = shard_group.region
+	var/slot = md5("dedicated-player-slot|[realm]|[owner]")
+	if ((("expected_slot" in req) && req["expected_slot"] != slot) || (("expected_region" in req) && req["expected_region"] != here))
+		agent_fail("forbidden", "The expected managed slot or region has changed.")
+	var/list/result = managed_session_status(A, owner, req["resume"])
+	if (shard_group.group != realm || shard_group.region != here)
+		agent_fail("forbidden", "The managed session's world changed.")
+	result["realm"] = realm
+	result["serving_region"] = here
+	result["slot"] = slot
+	return result
+
+/datum/agent_control/proc/managed_session_status(datum/agent_identity/A, owner, resume)
 	if (!region_home_enabled())
 		return list("state" = "waiting", "reason" = "directory_unavailable")
 	if (region_gateway_here())
@@ -102,22 +119,26 @@ var/global/list/agent_departures = list()
 	if (!map?.persistence || !persistence_bed_return_enabled() || map_storage.character_recovery_unready())
 		return list("state" = "waiting", "reason" = "character_recovery")
 	var/datum/agent_character/session = dedicated_session(A)
-	if (session?.managed_edge?.managed_hold?.active())
+	if (session?.managed_crossing_held())
 		return list("state" = "waiting", "reason" = "crossing_in_progress")
-	var/deadline = agent_managed_home_deadline(owner)
+	var/list/custody = agent_managed_home_snapshot(owner)
+	var/home = custody?["home"]
+	var/deadline = custody?["deadline"]
 	reload()
 	if (managed_session_owner(A) != owner)
 		agent_fail("forbidden", "Managed session enrollment changed.")
 	var/list/bodies = map_storage.local_character_bodies(owner)
 	var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
 	session = dedicated_session(A)
-	if (session?.managed_edge?.managed_hold?.active())
+	if (session?.managed_crossing_held())
 		return list("state" = "waiting", "reason" = "crossing_in_progress")
 	if (session && session.body != H)
 		session.end_handover("cancelled: managed slot body changed or became ambiguous")
-	if (deadline <= world.time || !transfer_bridge.ready())
+	if (!custody || deadline <= world.time || home != shard_group.region || !transfer_bridge.ready())
 		if (session)
 			session.end_handover("cancelled: managed session custody could not be confirmed")
+		if (custody && !H?.region_arrival_pending && deadline > world.time && transfer_bridge.ready() && istext(home) && home != shard_group.region && shard_group.peers[home])
+			return list("state" = "route", "region" = home)
 		return list("state" = "waiting", "reason" = "custody_unconfirmed")
 	if (!bodies.len)
 		return list("state" = "waiting", "reason" = "ordinary_creation_required")
@@ -133,9 +154,10 @@ var/global/list/agent_departures = list()
 		return list("state" = "waiting", "reason" = "character_busy")
 	if (C && !C.handover_current(C.queue_generation))
 		C = null
-	if (!C && (!agent_managed_body_local(H, owner, arriving) || !map_storage.return_player_eligible(H, owner) || H.inducedSSD || H.buckled || H.riding || H.driver || H.driver_vehicle || H.riding_mob || map_storage.character_return_turf(H) != H.loc))
+	var/ready_at = arriving ? persistence_character_floor_usable(get_turf(H)) : map_storage.character_return_turf(H) == H.loc
+	if (!C && (!agent_managed_body_local(H, owner, arriving) || !map_storage.return_player_eligible(H, owner) || H.inducedSSD || H.buckled || H.riding || H.driver || H.driver_vehicle || H.riding_mob || !ready_at))
 		return list("state" = "waiting", "reason" = "character_not_ready")
-	if (!req["resume"])
+	if (!resume)
 		return list("state" = C ? "active" : "ready")
 	if (C)
 		C.managed_home_until = deadline

@@ -1142,6 +1142,13 @@ var/global/list/region_stopped_alerted = list()
 /obj/structure/region_gate/proc/departure_party_finished()
 	return
 
+// An active managed departure supplies its final check after peer polling.
+/obj/structure/region_gate/proc/departure_authority()
+	return null
+
+/obj/structure/region_gate/proc/departure_already_held()
+	return FALSE
+
 // Sends several characters as one transfer: one escrow carries them all, so
 // a ship's crew (naval/ship_crossing.dm) leave together and arrive together.
 // The transfer agent keeps one transfer in flight per land, so travellers sent
@@ -1255,18 +1262,15 @@ var/global/list/region_stopped_alerted = list()
 	var/in_place = departure_in_place()
 	var/datum/travel_hold/hold
 	if(in_place)
-		var/list/guarded = list()
-		for(var/mob/living/human/H in packed)
-			guarded |= travel_hold_belongings(H)
-		hold = travel_hold_begin(packed, destination_name(), guarded, preserve_pull = TRUE)
+		if(!departure_already_held())
+			var/list/guarded = list()
+			for(var/mob/living/human/H in packed)
+				guarded |= travel_hold_belongings(H)
+			hold = travel_hold_begin(packed, destination_name(), guarded, preserve_pull = TRUE)
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/datum/callback/crossing_authority
-	if (istype(src, /obj/structure/region_gate/land_edge))
-		var/obj/structure/region_gate/land_edge/edge = src
-		if (edge.managed_controller)
-			crossing_authority = CALLBACK(edge, TYPE_PROC_REF(/obj/structure/region_gate/land_edge, managed_escrow_current))
+	var/datum/callback/crossing_authority = departure_authority()
 	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, crossing_authority)
 	busy = FALSE
 	if(!result)

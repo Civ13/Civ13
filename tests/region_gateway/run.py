@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts/gameplay_bridge'))
 from prepare_native import isolated_startup  # noqa: E402
 
 PREFIX = '.region_gateway_ci'
-EXPECTED_CHECKS = 133
+EXPECTED_CHECKS = 134
 EXPECTED_FIRST_JOIN_CHECKS = 15
 EXPECTED_COLD_JOIN_CHECKS = 5
 
@@ -37,7 +37,8 @@ def sources(root=ROOT):
                      ('code\\controllers\\mc\\globals.dm', PREFIX + '_globals.dm')]:
         dme = replace_once(dme, old, new)
     dme = re.sub(r'^#include ".*\.dmm".*$', '', dme, flags=re.M)
-    dme += '\n#include "tests/region_gateway/probe.dm"\n#include "tests/region_gateway/managed_travel.dm"\n'
+    dme += ('\n#include "tests/region_gateway/probe.dm"\n#include "tests/region_gateway/managed_travel.dm"\n'
+            '#include "tests/region_gateway/managed_sea.dm"\n')
     return {PREFIX + '_world.dm': world, PREFIX + '_globals.dm': globals_source, PREFIX + '.dme': dme}
 
 
@@ -82,6 +83,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
     modes.add_argument('--managed-travel', action='store_true', help='run the managed on-foot round trip in two native worlds')
+    modes.add_argument('--managed-sea', action='store_true', help='run the Gaia sea crossing and automatic managed resume')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
         parser.error('Explicit pinned BYOND bin required for native execution')
@@ -124,10 +126,11 @@ def main():
         if args.first_join:
             run_fixture(daemon, evidence, flags, head, '1', EXPECTED_FIRST_JOIN_CHECKS)
             run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
-        elif args.managed_travel:
+        elif args.managed_travel or args.managed_sea:
             from travel_fixture import run_managed_travel
-            children = run_managed_travel(daemon, evidence, PREFIX, flags, head)
-            for region, count in (('northamerica', 12), ('southamerica', 8)):
+            children = run_managed_travel(daemon, evidence, PREFIX, flags, head, sea=args.managed_sea)
+            checks = (('gaia', 7), ('atlantic', 7)) if args.managed_sea else (('northamerica', 12), ('southamerica', 8))
+            for region, count in checks:
                 check_native(evidence / region, children[region].returncode, head, count)
         else:
             run_fixture(daemon, evidence, flags, head, '', EXPECTED_CHECKS)

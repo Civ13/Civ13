@@ -240,10 +240,10 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
-        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)')
-        for line in ('sea_edge_seaworthy_refusal()', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
+        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, managed_helm = FALSE)')
+        for line in ('sea_edge_seaworthy_refusal(managed_helm)', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
             self.assertIn(line, refusal)
-        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()')
+        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(managed_helm = FALSE)')
         for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())'):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.

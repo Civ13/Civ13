@@ -339,6 +339,9 @@ var/global/list/region_edge_spans = list()
 	var/mob/living/human/H = managed_controller?.body
 	return istype(H) && managed_hold?.active() && H.travel_hold == managed_hold && crossing?[3] == destination && shard_group.peers[destination]?["state"] == "UP" && departure_account(H)
 
+/obj/structure/region_gate/land_edge/departure_authority()
+	return managed_controller ? CALLBACK(src, PROC_REF(managed_escrow_current)) : ..()
+
 // A walk across the border takes wounds along (they travel as damage), so
 // unlike a trail it does not ask for full health.
 /obj/structure/region_gate/land_edge/travel_refusal(mob/living/human/H)

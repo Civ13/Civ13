@@ -221,7 +221,7 @@ class RegionAdminSendSeams(unittest.TestCase):
         self.assertLess(travel.index('travel_confirmed(H, hold)'), travel.index('travel_hold_end(hold)'))
         cross = body(SHIP, '/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)')
         self.assertLess(cross.index('crossing_travel_hold('), cross.index('cross_on('))
-        self.assertLess(cross.index('cross_on('), cross.index('travel_hold_end(held)'))
+        self.assertLess(cross.index('cross_on('), cross.rindex('travel_hold_end(held)'))
         ship_hold = body(SHIP, '/obj/structure/hull_tiller/proc/crossing_travel_hold(where)')
         self.assertIn('travel_hold_begin(aboard, where, list(src), decks, preserve_pull = TRUE)', ship_hold)
         self.assertIn('main + B.lower_cells(main) + upper + B.top_cells(upper)', ship_hold)
