@@ -217,6 +217,87 @@ var/naval_runtime_error = FALSE
 	naval_check(other && other != built && second && second.z == 2 && OB && OB.contains(second), "the carrier of another voyage builds her ship on the surface and comes aboard")
 	naval_check(isnull(sea_crossing_arrival_turf(list("name" = "x"), TRUE)), "a traveller of no voyage is left to the trails")
 
+// Pack on one coast and use the production region arrival on the other.
+/// Exercises a powered two-deck hull and a refusal without altering its source.
+/proc/naval_wired_crossing()
+	for (var/x in 49 to 51)
+		for (var/y in 17 to 19)
+			hull_lay(x, y)
+	var/turf/source = locate(49, 17, 2)
+	new /obj/structure/roof_support(source)
+	var/obj/roof/roof = building_construct_roof(source, /obj/roof/wood, null)
+	var/turf/upper = get_turf(roof?.building_floor())
+	var/obj/structure/hull_tiller/helm = new(locate(50, 18, 2))
+	var/refusal = helm.commission("Wired Gull", EAST)
+	var/datum/craft_body/built/hull = helm.body()
+	naval_check(upper && !refusal && hull && (upper in hull.upper_cells(hull.cells())), "the wired hull has a real upper deck ([refusal])")
+	if (!upper || refusal)
+		return
+	var/obj/structure/engine/internal/diesel/engine = new(source)
+	engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(source)
+	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
+	engine.fueltank = tank
+	var/obj/structure/lamp/lamp_small/lamp = new(upper)
+	var/obj/structure/cable/base = new(source)
+	var/obj/structure/cable/head = new(upper)
+	base.connections |= engine
+	engine.connections |= base
+	head.connections |= lamp
+	lamp.powersource = head
+	var/obj/item/connector/riser/bottom_riser = new(source)
+	var/obj/item/connector/riser/top_riser = new(upper)
+	bottom_riser.anchored = TRUE
+	top_riser.anchored = TRUE
+	bottom_riser.connect_cables()
+	top_riser.connect_cables()
+	var/mob/living/human/H = new /mob/living/human/naval_probe(source)
+	engine.turn_on(H)
+	lamp.do_light()
+	naval_check(engine.on && lamp.light_range && base.powerflow == engine.maxpower, "an installed pair powers the original upper lamp from her fueled engine")
+	qdel(H)
+
+	var/obj/structure/cable/foreign = new(locate(48, 17, 2))
+	foreign.connections |= base
+	base.connections |= foreign
+	var/refused = sea_crossing_pack(helm)
+	naval_check(istext(refused) && findtext(refused, "off-ship") && lamp.draw_cable_power() && (foreign in base.connections), "a shore lead causes refusal and leaves the source circuit intact")
+	qdel(foreign)
+	engine.on = FALSE
+	engine.power_off_connections()
+	var/packed = sea_crossing_pack(helm)
+	var/list/record = islist(packed) ? packed["record"] : null
+	naval_check(record && record["v"] == 2 && sea_crossing_record_ok(record), "the powered hull packs with a validated electrical graph ([istext(packed) ? packed : "ok"])")
+	if (!record)
+		return
+	var/list/missing_graph = record.Copy()
+	missing_graph -= "wiring"
+	naval_check(!sea_crossing_record_ok(missing_graph), "a wired record cannot pass validation without its circuit")
+	var/turf/blocked_pivot = locate(60, 18, 2)
+	var/turf/obstruction = locate(59, 17, 3)
+	obstruction.ChangeTurf(/turf/wall/rockwall)
+	naval_check(!sea_crossing_build(record, blocked_pivot) && !hull_floor_in(blocked_pivot) && lamp.powersource == head, "a blocked upper deck refuses the berth without flattening the circuit or altering the source")
+	var/list/P = region_travel_decode(probe_payload(record, "wired-voyage"))
+	var/turf/arrival = sea_crossing_arrival_turf(P, TRUE)
+	var/obj/structure/hull_tiller/new_helm = sea_crossing_ship("wired-voyage")
+	naval_check(arrival && new_helm && new_helm != helm && helm.body()?.contains(source), "ordinary destination arrival commissions another hull and leaves the test source untouched")
+	if (!new_helm)
+		return
+	var/turf/new_source = locate(new_helm.x - 1, new_helm.y - 1, new_helm.z)
+	var/turf/new_upper = locate(new_source.x, new_source.y, building_upper_z(new_source.z))
+	var/obj/structure/engine/internal/diesel/new_engine = locate() in new_source
+	var/obj/structure/lamp/lamp_small/new_lamp = locate() in new_upper
+	var/obj/structure/cable/new_base = locate() in new_source
+	var/obj/structure/cable/new_head = locate() in new_upper
+	var/obj/item/connector/riser/new_bottom_riser = locate() in new_source
+	var/obj/item/connector/riser/new_top_riser = locate() in new_upper
+	naval_check(new_engine && new_engine.fueltank?.reagents?.total_volume == 61 && !new_engine.on && new_lamp && !new_lamp.draw_cable_power(), "arriving engine retains its actual fuel and must be started again")
+	naval_check(new_top_riser?.anchored && new_bottom_riser?.anchored && (new_head in new_base?.riser_links) && (new_base in new_head?.riser_links), "both installed risers and reciprocal links arrived on their original decks")
+	H = new /mob/living/human/naval_probe(new_source)
+	new_engine?.turn_on(H)
+	new_lamp?.do_light()
+	naval_check(new_engine?.on && new_lamp?.light_range && new_head?.powerflow == new_engine.maxpower && new_head.currentflow == new_lamp.powerneeded, "starting the arriving engine powers the real upper lamp exactly once")
+
 /proc/probe_ocean_landings()
 	// A blocked surface must not send a surface ship into the sea below it.
 	for (var/x = 1, x <= world.maxx; x++)
@@ -245,6 +326,7 @@ var/naval_runtime_error = FALSE
 /proc/naval_run()
 	try
 		naval_checks()
+		naval_wired_crossing()
 		probe_ocean_landings()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")

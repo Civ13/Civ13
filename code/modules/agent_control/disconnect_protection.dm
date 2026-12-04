@@ -126,7 +126,7 @@
 				break
 			if (done)
 				agent_control.revoke_disconnect_protection(lease.account, lease)
-				H.apply_saved_bed_sleep()
+				H.apply_saved_bed_sleep(bed, lease.owner)
 				// No client here: note the rest by the lease's account and slot (character_rest.dm).
 				H.character_rest_note(TRUE, lease.account, owner_key_slot(lease.owner))
 				H.offline_sleep_release_holds()

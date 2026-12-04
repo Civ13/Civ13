@@ -172,6 +172,8 @@
 								visible_message("<span class='warning'>\the [src] runs over \the [SA]!</span>","<span class='warning'>You run over \the [SA]!</span>")
 								SA.crush()
 			for(var/obj/structure/O in T)
+				if (istype(O, /obj/structure/cable))
+					continue
 				var/done = FALSE
 				for (var/obj/structure/vehicleparts/frame/FM in O.loc)
 					done = TRUE
@@ -204,6 +206,8 @@
 					stopmovementloop()
 					return FALSE
 			for(var/obj/item/I in TT)
+				if (istype(I, /obj/item/connector) && I.anchored)
+					continue
 				if ((!(I in transporting) || istype(I, /obj/item/ammo_casing)) && !istype(I, /obj/item/weapon/grenade))
 					qdel(I)
 
@@ -283,7 +287,7 @@
 					continue
 			// Naval mines stay where they were laid (naval/naval_mines.dm);
 			// the craft sets them off after the move.
-			if (!M.craft_cargo())
+			if (!M.craft_cargo() || !M.modular_cargo_on(F))
 				continue
 			if ((istype(M, /mob/living) || istype(M, /obj/structure) || istype(M, /obj/item) || istype(M, /obj/machinery)) && !(M in transporting))
 				if (istype(M, /obj/structure/vehicleparts/frame))

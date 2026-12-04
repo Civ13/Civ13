@@ -262,6 +262,7 @@
 		B.furniture_upholstery_a = design_part_a
 		B.furniture_upholstery_b = design_part_b
 		B.update_icon()
+		B.note_persistence_bed_placement(H)
 	H.remove_from_mob(src)
 	qdel(src)
 	return F

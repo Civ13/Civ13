@@ -648,7 +648,7 @@ var/global/train_step_plain = FALSE
 
 // Spawns the kit's fittings on this segment's tiles.
 /// Creates the furniture the segment layout calls for on the tiles of the platform.
-/obj/structure/trains/platform/proc/furnish()
+/obj/structure/trains/platform/proc/furnish(mob/builder)
 	var/list/fit = segment_layout()["fit"]
 	if (!fit)
 		return
@@ -658,6 +658,9 @@ var/global/train_step_plain = FALSE
 		if (!fit_type || !tiles[i])
 			continue
 		var/atom/movable/F = new fit_type(tiles[i])
+		if (istype(F, /obj/structure/bed))
+			var/obj/structure/bed/bed = F
+			bed.note_persistence_bed_placement(builder)
 		if (istype(F, /obj/structure/bed/chair) || istype(F, /obj/structure/workshop_machine))
 			F.set_dir(dir) // seats and the rail crane face the way the car does
 		else
@@ -1172,7 +1175,7 @@ var/global/train_step_plain = FALSE
 		if (problem)
 			to_chat(user, SPAN_WARNING(problem))
 			return
-		var/obj/structure/trains/platform/front = assemble(heading)
+		var/obj/structure/trains/platform/front = assemble(heading, user)
 		if (front)
 			user.visible_message("[user] assembles \a [front].", "You assemble \a [front].")
 		return
@@ -1215,7 +1218,7 @@ var/global/train_step_plain = FALSE
 	return null
 
 /// Assembles the car from the kit along the turfs facing heading, linking the sections with one car id.
-/obj/structure/train_car_kit/proc/assemble(heading)
+/obj/structure/train_car_kit/proc/assemble(heading, mob/builder)
 	var/list/turfs = car_turfs(heading)
 	var/id = "[rand(100000, 999999)]-[rand(100000, 999999)]"
 	var/obj/structure/trains/front = null
@@ -1238,7 +1241,7 @@ var/global/train_step_plain = FALSE
 		P.seg_index = i
 		P.apply_layout()
 		if (furnished)
-			P.furnish()
+			P.furnish(builder)
 		if (ahead)
 			ahead.connected = P
 		else

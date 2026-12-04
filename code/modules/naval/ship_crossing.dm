@@ -365,7 +365,7 @@
 		return "She is not commissioned."
 	// crew: humans aboard; refused: what stays, by name; blocking: what is
 	// marked on deck for a moment so the crew can find it.
-	var/list/S = list("crew" = list(), "refused" = list(), "blocking" = list(), "items" = 0, "cargo" = 0)
+	var/list/S = list("crew" = list(), "refused" = list(), "blocking" = list(), "items" = 0, "cargo" = 0, "electrical" = list())
 	var/list/tiles = list()
 	var/list/hold = list()
 	var/list/upper = list()
@@ -427,6 +427,14 @@
 	// Her bilge, seams, patches and bottom cross with her (hull_ledger.dm).
 	if (C.ledger)
 		record["ledger"] = C.ledger.to_list()
+	var/wiring = sea_wiring_pack(record, S["electrical"])
+	if (istext(wiring))
+		return "She cannot cross yet: [wiring]."
+	if (length(wiring))
+		record["v"] = 2
+		record["wiring"] = wiring
+		if (!sea_wiring_valid(record))
+			return "She cannot cross yet: her wiring layout cannot be carried."
 	if (length(json_encode(record)) > SEA_CROSSING_RECORD_MAX)
 		return "She is too big and too laden to cross. Put some of her cargo ashore."
 	return list("record" = record, "crew" = S["crew"])
@@ -452,6 +460,12 @@
 		// Ghosts and admin observers float over the deck; they are not aboard (craft_cargo.dm).
 		if (region_travel_ignorable(M) || !M.craft_cargo())
 			continue
+		if (isobj(M))
+			var/obj/O = M
+			if ((O.powersource || istype(O, /obj/structure/cable) || (istype(O, /obj/item/connector) && O.anchored)) && !sea_wiring_kind(O.type))
+				refused |= "[O.name] (unsupported electrical fitting)"
+				blocking |= O
+				continue
 		if (ishuman(M))
 			var/mob/living/human/H = M
 			if (H.stat != DEAD)
@@ -539,7 +553,9 @@
 				blocking |= M
 				continue
 			S["items"] = S["items"] + 1
-			entries += list(list("i", entry[1], entry[2]))
+			var/list/item = list("i", entry[1], entry[2])
+			sea_wiring_note(S, M, item)
+			entries += list(item)
 			continue
 		// An engine goes whole, with where its fuel tank stands beside it, so
 		// the two are coupled again on arrival (sea_crossing_couple_tanks).
@@ -550,6 +566,7 @@
 				blocking |= M
 				continue
 			S["cargo"] = S["cargo"] + 1
+			sea_wiring_note(S, M, engine)
 			entries += list(engine)
 			continue
 		// A barrel, a table, a cart, a canoe, a machine: anything else goes whole.
@@ -559,6 +576,7 @@
 			blocking |= M
 			continue
 		S["cargo"] = S["cargo"] + 1
+		sea_wiring_note(S, M, structure)
 		entries += list(structure)
 	return entries
 
@@ -596,7 +614,7 @@ var/global/list/sea_crossing_marked = list()
 // TRUE when a record could be built: types, numbers and items all as packing makes them.
 /// Returns TRUE when R is a valid saved ship record.
 /proc/sea_crossing_record_ok(list/R)
-	if (!islist(R) || R["v"] != 1 || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
+	if (!islist(R) || !(R["v"] in list(1, 2)) || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
 		return FALSE
 	if (!istext(R["papers"]) || length(R["papers"]) > 4000)
 		return FALSE
@@ -659,6 +677,8 @@ var/global/list/sea_crossing_marked = list()
 	else if (!isnull(R["top"]))
 		return FALSE
 	if (!sea_crossing_vehicles_ok(R))
+		return FALSE
+	if (R["v"] == 2 ? !sea_wiring_valid(R) : !isnull(R["wiring"]))
 		return FALSE
 	var/has_pivot = counts[3]
 	var/items = counts[1]
@@ -795,7 +815,15 @@ var/global/list/sea_crossing_marked = list()
 	var/list/offsets = list()
 	for (var/list/tile in R["tiles"])
 		offsets += list(list(tile[1], tile[2]))
-	if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z))
+	var/list/electrical
+	if (R["wiring"])
+		if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z, sea_crossing_hold_offsets(R), sea_crossing_upper_offsets(R)))
+			return null
+		electrical = list()
+		for (var/list/N in sea_wiring_nodes(R))
+			var/list/entry = N[5]
+			electrical[entry] = TRUE
+	else if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z))
 		return null
 	var/list/made = list()
 	for (var/list/tile in R["tiles"])
@@ -805,7 +833,7 @@ var/global/list/sea_crossing_marked = list()
 				qdel(A)
 			return null
 		for (var/list/E in tile[3])
-			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical)
 			if (thing)
 				made += thing
 	var/list/hold_made = list()
@@ -820,7 +848,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!in_hold && (E[1] == "c" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold)
+			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold, electrical)
 			if (thing)
 				hold_made += thing
 	if (R["hold"] && !hollowed.len)
@@ -840,7 +868,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs, electrical = electrical)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -871,7 +899,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs, electrical = electrical)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -905,8 +933,9 @@ var/global/list/sea_crossing_marked = list()
 	// After a turn, a fresh survey can discover the same tiles in a different
 	// order. Bay keys refer to the source ship's order, not survey order.
 	var/list/bay_offsets = (islist(ledger) && islist(ledger["bays"])) ? offsets : null
-	var/problem = tiller.commission(R["name"], R["dir"], bay_offsets)
-	if (problem && bay_offsets)
+	var/wiring_ready = !electrical || sea_wiring_restore(R, electrical)
+	var/problem = wiring_ready ? tiller.commission(R["name"], R["dir"], bay_offsets) : "Her wiring could not be rebuilt."
+	if (problem && bay_offsets && wiring_ready)
 		// A hull that surveys differently still arrives; only her compartment
 		// water map is dropped, so the bilge keeps its total but evens out.
 		log_game("Sea crossing: the [R["name"]] at [pivot.x],[pivot.y],[pivot.z] kept no compartment water map: [problem].")
@@ -955,7 +984,21 @@ var/global/list/sea_crossing_marked = list()
 // Builds one deck entry E at T. in_hold: T is a tile of her hold, and a floor
 // hollows it first. Returns what was made, or null.
 /// Builds the object or mob for one saved entry E on turf T and returns it.
-/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE)
+/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE, list/electrical = null)
+	if (!electrical?[E])
+		return sea_crossing_make_entry(E, T, skip_mobs, in_hold)
+	var/atom/movable/part
+	if (E[1] == "i")
+		// A standard riser normally searches its new surroundings in after_load.
+		// A crossing restores only the connections recorded aboard this hull.
+		part = sea_wiring_build_riser(E, T)
+	else
+		part = sea_crossing_make_entry(E, T, skip_mobs, in_hold)
+	electrical[E] = part
+	return part
+
+/// Constructs one validated deck entry during arrival.
+/proc/sea_crossing_make_entry(list/E, turf/T, skip_mobs, in_hold)
 	var/path = E[1] == "i" ? null : text2path(E[2])
 	switch (E[1])
 		if ("u")
@@ -1041,6 +1084,11 @@ var/global/list/sea_crossing_marked = list()
 	var/list/hold = islist(R["hold"]) ? R["hold"] : list()
 	var/list/upper = islist(R["upper"]) ? R["upper"] : list()
 	var/list/top = islist(R["top"]) ? R["top"] : list()
+	var/list/risers = list()
+	if (R["wiring"])
+		for (var/list/N in sea_wiring_nodes(R))
+			if (N[1] == "riser")
+				risers[N[5]] = TRUE
 	sea_chart_restore(R["sea_chart"], T)
 	sea_crossing_wreck_vehicles(R, T)
 	for (var/list/tile in R["tiles"] + hold + upper + top)
@@ -1049,7 +1097,10 @@ var/global/list/sea_crossing_marked = list()
 				for (var/list/I in E[4])
 					region_travel_make_worn(I[1], I[2], T)
 			else if (E[1] == "i")
-				region_travel_make_worn(E[2], E[3], T)
+				if (risers[E])
+					sea_wiring_build_riser(E, T, TRUE)
+				else
+					region_travel_make_worn(E[2], E[3], T)
 			else if (E[1] == "g" && !(skip_mobs && sea_crossing_entry_mob(E)))
 				sea_crossing_cargo_build(E, T)
 			else if (E[1] == "e")
@@ -1614,16 +1665,17 @@ var/global/list/sea_crossing_tillers = list()
 		var/turf/pivot = null
 		var/list/hold = sea_crossing_hold_offsets(R)
 		var/list/upper = sea_crossing_upper_offsets(R)
+		var/wired = !!R["wiring"]
 		// A crossing refused at the far side comes back where she left, if the water is still free.
 		if (!incoming)
 			var/list/from = R["from"]
-			if (sea_crossing_fits(offsets, from[1], from[2], from[3]))
+			if (sea_crossing_fits(offsets, from[1], from[2], from[3], wired ? hold : null, wired ? upper : null))
 				pivot = locate(from[1], from[2], from[3])
 		// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
 		if (!pivot && incoming && islist(P["sea_edge"]))
 			if (hold.len || upper.len)
 				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)
-			if (!pivot)
+			if (!pivot && !wired)
 				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"])
 		var/list/sides = incoming ? sea_crossing_sides(P["from"]) : cardinal
 		// Water with ground below for her hold and open air above for her
@@ -1631,7 +1683,7 @@ var/global/list/sea_crossing_tillers = list()
 		// deck carried is then stowed on deck).
 		if (!pivot && (hold.len || upper.len))
 			pivot = sea_crossing_anchorage(offsets, sides, hold, upper)
-		if (!pivot)
+		if (!pivot && !wired)
 			pivot = sea_crossing_anchorage(offsets, sides)
 		if (pivot)
 			tiller = sea_crossing_build(R, pivot, P["voyage"])

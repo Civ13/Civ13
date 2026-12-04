@@ -71,7 +71,7 @@
 	color = severed ? SUBSEA_CABLE_CUT_COLOR : SUBSEA_CABLE_COLOR
 
 /obj/structure/cable/subsea/conducts()
-	return !severed
+	return !severed && (!wiring_frame || mounted_axis())
 
 /obj/structure/cable/subsea/cable_laid(mob/user)
 	..()
