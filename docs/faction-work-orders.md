@@ -40,20 +40,22 @@ On sharded worlds, Characters sends the assignment to the inactive slot's
 home through the existing dispatch and custody service. Check and reclaim
 the assignment from Characters.
 
-The worker can deliver held logs and planks or gather unworked flint from a
-reachable, stocked rock. For one commissioned plank, give the worker an axe
-in the active hand and sharpened flint in the other before assigning it.
-The worker needs the ordinary sawmill research and must be able to see a
-live tree and an empty, anchored primitive sawmill from the board. It fits
-its blade, fells the tree, takes one log, saws one plank, and walks back to
-read the order again. The spare logs and bark stay at their work sites.
+The worker can deliver held goods, gather unworked flint from a stocked
+rock, or fell a reachable live tree for logs. For logs, give it an axe in the
+active hand and leave the other hand free. For planks, it also needs ordinary
+sawmill research and an accessible, anchored primitive sawmill. Either fit
+a blade in that mill while playing the exact slot or leave sharpened flint
+in the worker's other hand and an empty mount. The worker takes one freshly
+felled log per plank trip and can reuse the blade for later commissions.
+Spare logs and bark stay at the work sites.
 
 Feasible urgent orders take priority, followed by the amount already held
-and travel effort. A blocked route, low health, hunger or thirst pauses the
-assignment. It expires after two minutes. The worker uses its own blade and
-collects only its own fresh output from clear work sites. The board accepts
-only the units still requested when the worker returns. Any goods it cannot
-accept stay with the worker.
+and travel effort. The worker keeps checking for new orders during its
+two-minute assignment and waits before retrying a full, empty, or out-of-sight
+board. Low health, hunger, thirst, or a blocked route pauses work. Equip a
+backpack with room for the worker to put away its pay and free a hand for
+later trips. The board accepts only the units still requested on return.
+Any goods it cannot accept stay with the worker.
 
 ## Server integration
 

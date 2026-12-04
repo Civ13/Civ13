@@ -248,8 +248,8 @@ var/global/list/faction_work_boards
 	part.update_strings()
 	return TRUE
 
-/// Turns in only the worker's actual held item. Returns the units accepted, or zero.
-/obj/structure/noticeboard/proc/work_orders_deliver(mob/living/human/H, id, obj/item/I)
+/// Turns in held goods. Optionally records the coins paid into the worker's hands. Returns the units accepted, or zero.
+/obj/structure/noticeboard/proc/work_orders_deliver(mob/living/human/H, id, obj/item/I, list/held_payment)
 	if (work_order_busy || persistence_admission_blocked() || !work_orders_member(H) || QDELETED(I) || I.loc != H || !H.item_is_in_hands(I) || !work_order_delivery_space())
 		return 0
 	var/obj/item/faction_work_order/O = work_order_find(id)
@@ -281,6 +281,8 @@ var/global/list/faction_work_boards
 	for (var/obj/item/stack/money/C in moved)
 		if (!H.put_in_hands(C))
 			C.forceMove(pickup)
+		else if (held_payment)
+			held_payment += C
 	qdel(payout)
 	work_order_busy = FALSE
 	map.treasury_log(work_order_faction, "[H.real_name] delivered [count] units to work order #[id].")

@@ -31,6 +31,8 @@
 	var/obj/structure/wild/tree/live_tree/tree = new(locate(18, 23, 1))
 	var/obj/item/weapon/material/hatchet/axe = new(H.loc)
 	var/obj/item/weapon/flint/sharpened/blade = new(H.loc)
+	var/obj/item/weapon/storage/backpack/pack = new(H)
+	H.equip_to_slot_if_possible(pack, slot_back, FALSE, TRUE)
 	H.put_in_active_hand(axe)
 	H.put_in_inactive_hand(blade)
 	var/turf/origin = get_turf(H)
@@ -59,7 +61,7 @@
 	deadline = world.time + 40 SECONDS
 	while (B.work_order_find(1) && J.still_registered() && world.time < deadline)
 		sleep(1)
-	var/obj/item/stack/money/coppercoin/pay = locate() in H
+	var/obj/item/stack/money/coppercoin/pay = locate() in pack
 	var/obj/item/stack/material/woodplank/plank
 	for (var/obj/item/faction_work_delivery/D in B)
 		plank = locate(/obj/item/stack/material/woodplank) in D
@@ -70,21 +72,27 @@
 	if (!pay || B.work_order_find(1))
 		return
 
-	H.drop_from_inventory(pay)
-	blade = new(H.loc)
-	H.put_in_inactive_hand(blade)
-	mill = new(locate(17, 22, 1))
 	var/turf/site = locate(18, 24, 1)
 	tree = new(site)
-	observe_check(B.work_orders_post(officer, "planks", 1, "copper", 2, TRUE), "the home board posts a second funded order")
-	deadline = world.time + 22 SECONDS
-	while (J.faction_plank_plan?.wait_target != tree && J.still_registered() && world.time < deadline)
+	observe_check(B.work_orders_post(officer, "planks", 1, "copper", 2, TRUE), "the home board posts another commission on the same assignment")
+	deadline = world.time + 28 SECONDS
+	while (B.work_order_find(2) && J.still_registered() && world.time < deadline)
 		sleep(1)
-	observe_check(J.faction_plank_plan?.wait_target == tree && J.status == "working", "a second real felling wait starts before remote reclaim ([J.detail])")
+	pay = locate() in pack
+	observe_check(!B.work_order_find(2) && QDELETED(tree) && mill.flint_blade_uses == 18 && mill.inactive_blade_owner == J.owner && pay?.amount == 4, "the same home slot delivers the second plank and keeps both payouts using its original blade ([J.detail])")
+
+	site = locate(17, 22, 1)
+	tree = new(site)
+	observe_check(B.work_orders_post(officer, "planks", 1, "copper", 2, TRUE), "the home board funds a third order for the reclaim case")
+	deadline = world.time + 22 SECONDS
+	while (J.faction_wood_plan?.wait_target != tree && J.still_registered() && world.time < deadline)
+		sleep(1)
+	observe_check(J.faction_wood_plan?.wait_target == tree && J.status == "working", "a new real felling wait starts before remote reclaim ([J.detail])")
 	observe_custody_stage("faction-reclaim")
 	deadline = world.time + 10 SECONDS
 	while (J.still_registered() && world.time < deadline)
 		sleep(1)
 	sleep(3 SECONDS)
-	var/obj/item/faction_work_order/remaining = B.work_order_find(2)
-	observe_check(J.status == "cancelled" && remaining?.remaining == 1 && !QDELETED(tree) && !(locate(/obj/item/stack/material/wood) in site) && mill.flint_blade_uses == 20 && !(locate(/obj/item/stack/money/coppercoin) in H), "remote reclaim prevents a late yield, blade debit or duplicate payout")
+	var/obj/item/faction_work_order/remaining = B.work_order_find(3)
+	pay = locate() in pack
+	observe_check(J.status == "cancelled" && !J.faction_work_timer && remaining?.remaining == 1 && !QDELETED(tree) && !(locate(/obj/item/stack/material/wood) in site) && mill.flint_blade_uses == 18 && pay?.amount == 4, "remote reclaim prevents a late yield, blade debit or duplicate payout")

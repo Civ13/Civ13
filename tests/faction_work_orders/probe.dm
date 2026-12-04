@@ -251,6 +251,8 @@ var/list/work_fixture_failures = list()
 	var/obj/structure/wild/tree/live_tree/tree = new(tree_site)
 	var/obj/item/weapon/material/hatchet/axe = new(H.loc)
 	var/obj/item/weapon/flint/sharpened/blade = new(H.loc)
+	var/obj/item/weapon/storage/backpack/pack = new(H)
+	H.equip_to_slot_if_possible(pack, slot_back, FALSE, TRUE)
 	H.put_in_active_hand(axe)
 	H.put_in_inactive_hand(blade)
 	map.persistence = TRUE
@@ -269,11 +271,11 @@ var/list/work_fixture_failures = list()
 		return
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs[account]
 	J.work_order_cycle(J.queue_generation)
-	work_fixture_check(!J.faction_plank_plan && !mill.flint_blade_uses && !QDELETED(tree), "missing ordinary sawmill research prevents starting a commission")
+	work_fixture_check(!J.faction_wood_plan && !mill.flint_blade_uses && !QDELETED(tree), "missing ordinary sawmill research prevents starting a commission")
 	H.known_recipe_nodes = list("resource_processing")
 	work_fixture_check(crafting_recipe_allowed(H, "[mill.type]") && B.work_order_find(4), "the worker now knows the ordinary recipe and the real funded order remains open")
 	tree.invisibility = H.see_invisible + 1
-	work_fixture_check(!J.plan_faction_plank(B), "the worker cannot plan a commission around an unseen tree")
+	work_fixture_check(!J.plan_faction_wood(B), "the worker cannot plan a commission around an unseen tree")
 	tree.invisibility = 0
 	var/turf/block_site = get_step(H, EAST)
 	var/obj/structure/barbwire/barrier = new(block_site)
@@ -288,16 +290,50 @@ var/list/work_fixture_failures = list()
 		delivered = locate(/obj/item/stack/material/woodplank) in D
 		if (delivered)
 			break
-	work_fixture_check(fulfilled && delivered?.amount == 1 && work_fixture_coins(H) == 1 && B.work_orders_member(H), "the exact inactive slot returns with one crafted plank and is paid once ([J.status], [J.detail], [H.x],[H.y])")
+	work_fixture_check(fulfilled && delivered?.amount == 1 && work_fixture_coins(pack) == 1 && H.has_empty_hand() && B.work_orders_member(H), "the exact inactive slot returns with one crafted plank and stows its exact pay ([J.status], [J.detail], [H.x],[H.y])")
 	work_fixture_check(QDELETED(tree) && remaining_logs?.amount == 6 && mill.flint_blade_uses == 19 && bark?.amount == 1 && QDELETED(blade), "one ordinary tree yield and saw cut conserve the spare logs and bark")
+	var/pay_after_work = work_fixture_coins(pack)
+	if (fulfilled)
+		work_fixture_continue_orders(J, B, leader, mill, pack)
+		pay_after_work = work_fixture_coins(pack)
 	var/generation = J.queue_generation
 	persistence_player_claims[exact_owner] = H
-	work_fixture_check(agent_control.reclaim_inactive_slot(exact_owner) && J.status == "cancelled", "the saved-body reconnect claim reclaims the exact work assignment")
+	work_fixture_check(agent_control.reclaim_inactive_slot(exact_owner) && J.status == "cancelled" && !J.faction_work_timer, "the saved-body reconnect claim reclaims the exact work assignment and cancels its pending retry")
 	J.work_order_cycle(generation)
-	work_fixture_check(work_fixture_coins(H) == 1 && !B.work_order_find(4), "the retired grant cannot repeat a delivery after reclaim")
+	work_fixture_check(work_fixture_coins(pack) == pay_after_work && !B.work_order_find(4), "the retired grant cannot repeat a delivery after reclaim")
 	persistence_player_claims -= exact_owner
 	if (fulfilled)
 		work_fixture_reclaim_felling(B, leader, H, account, exact_owner)
+
+/proc/work_fixture_continue_orders(datum/agent_character/inactive_slot/J, obj/structure/noticeboard/B, mob/living/human/leader, obj/structure/sawmill/mill, obj/item/weapon/storage/backpack/pack)
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(findtext(J.detail, "no open work orders") && timeleft(J.faction_work_timer) >= 4 SECONDS, "an empty board schedules a delayed recheck on the same grant")
+	B.invisibility = J.body.see_invisible + 1
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(findtext(J.detail, "No faction work board in sight") && timeleft(J.faction_work_timer) >= 4 SECONDS, "an unseen board schedules a delayed search")
+	B.invisibility = 0
+	var/turf/site = locate(9, 4, 1)
+	var/obj/structure/wild/tree/live_tree/tree = new(site)
+	work_fixture_check(B.work_orders_post(leader, "logs", 2, "copper", 1, TRUE), "a faction posts a fresh funded log order during the same grant")
+	var/log_id = B.work_order_serial
+	var/list/fillers = list()
+	while (B.work_order_delivery_space())
+		fillers += new /obj/item/faction_work_delivery(B)
+	var/atom/origin = J.body.loc
+	J.work_order_cycle(J.queue_generation)
+	work_fixture_check(findtext(J.detail, "needs room for deliveries") && timeleft(J.faction_work_timer) >= 4 SECONDS && J.body.loc == origin && !J.faction_wood_plan && !QDELETED(tree), "a full board backs off without felling or committing stock")
+	for (var/obj/item/faction_work_delivery/D in fillers)
+		D.forceMove(null)
+		qdel(D)
+	var/fulfilled = work_fixture_plan_until(J, B, log_id)
+	var/obj/item/stack/material/wood/remaining = locate() in site
+	work_fixture_check(fulfilled && QDELETED(tree) && remaining?.amount == 5 && work_fixture_coins(pack) == 3 && mill.flint_blade_uses == 19, "the same grant harvests two real logs, returns them, and leaves the other five at the tree")
+	if (!fulfilled)
+		return
+	var/obj/structure/wild/tree/live_tree/next = new(locate(11, 5, 1))
+	work_fixture_check(B.work_orders_post(leader, "planks", 1, "copper", 1, TRUE), "the board accepts another commission on the same grant")
+	fulfilled = work_fixture_plan_until(J, B, B.work_order_serial)
+	work_fixture_check(fulfilled && QDELETED(next) && J.still_registered() && work_fixture_coins(pack) == 4 && mill.flint_blade_uses == 18, "the worker reuses its own blade for a second commission and keeps each payout")
 
 /proc/work_fixture_reclaim_felling(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/H, account, owner)
 	var/obj/item/stack/money/payment = H.get_inactive_hand()
@@ -322,7 +358,7 @@ var/list/work_fixture_failures = list()
 		if (world.time >= J.next_action)
 			J.work_order_cycle(J.queue_generation)
 		sleep(2)
-	work_fixture_check(J.faction_plank_plan?.wait_target == tree && J.status == "working", "reclaim fixture reached the real felling wait ([J.detail])")
+	work_fixture_check(J.faction_wood_plan?.wait_target == tree && J.status == "working", "reclaim fixture reached the real felling wait ([J.detail])")
 	persistence_player_claims[owner] = H
 	var/reclaimed = agent_control.reclaim_inactive_slot(owner)
 	sleep(2 SECONDS)

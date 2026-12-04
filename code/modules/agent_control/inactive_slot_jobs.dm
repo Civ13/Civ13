@@ -181,7 +181,7 @@
 	if (world_key != "local")
 		watch_assignment()
 	if (action == "complete_work_orders")
-		addtimer(CALLBACK(src, PROC_REF(work_order_cycle), queue_generation), 1)
+		work_order_wait(queue_generation, 1, "Checking faction work orders.")
 
 /datum/agent_character/inactive_slot/proc/current()
 	if (!still_registered())
@@ -216,10 +216,7 @@
 		return
 	status = new_status
 	detail = reason
-	faction_order_board = null
-	faction_orders_seen = null
-	faction_order_rock = null
-	faction_plank_plan = null
+	clear_faction_work()
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()

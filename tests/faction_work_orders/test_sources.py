@@ -15,7 +15,7 @@ class FactionWorkOrderSource(unittest.TestCase):
         worker = read("code/modules/agent_control/inactive_faction_orders.dm")
         self.assertIn("work_orders_deliver(H, id, I)", board)
         self.assertIn("B.work_orders_read(H)", worker)
-        self.assertIn('B.work_orders_deliver(H, selected["id"], I)', worker)
+        self.assertIn('B.work_orders_deliver(H, selected["id"], I, payment)', worker)
         self.assertIn("agent_control.agent_walk_step", worker)
         self.assertIn("R.search_rock_flint", worker)
 
@@ -40,7 +40,7 @@ class FactionWorkOrderSource(unittest.TestCase):
         self.assertIn("gather_current(R, generation, origin)", worker)
 
     def test_plank_trip_uses_normal_waits_and_only_collects_its_own_yield(self):
-        source = read("code/modules/agent_control/inactive_faction_planks.dm")
+        source = read("code/modules/agent_control/inactive_faction_wood.dm")
         waits = read("code/_helpers/mobs.dm").split("/proc/do_after(", 1)[1]
         agents = read("code/modules/agent_control/agent_characters.dm")
         self.assertIn("agent_handover_in_progress(user)", waits)
@@ -53,4 +53,5 @@ class FactionWorkOrderSource(unittest.TestCase):
         self.assertIn("clean_yield_tile(mill, /obj/item/stack/material/woodplank)", source)
         self.assertIn("clean_yield_tile(tree, /obj/item/stack/material/wood)", source)
         self.assertIn("mill.flint_blade_uses == blade_uses", source)
+        self.assertIn("mill.inactive_blade_owner == job.owner", source)
         self.assertNotIn("new /obj/item/stack/material", source)

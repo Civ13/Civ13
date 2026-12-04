@@ -3743,7 +3743,7 @@ SUITES = {
     'faction_work_orders': {'files': ('tests/faction_work_orders/test_sources.py',),
         'paths': ('tests/faction_work_orders/', 'code/game/objects/structures/faction_work_orders.dm',
                   'code/modules/agent_control/inactive_faction_orders.dm',
-                  'code/modules/agent_control/inactive_faction_planks.dm'),
+                  'code/modules/agent_control/inactive_faction_wood.dm'),
         'shared_paths': ('code/game/objects/structures/noticeboard.dm',
                          'code/game/objects/structures/wild.dm', 'code/_helpers/mobs.dm',
                          'code/game/mob/groups/faction_treasury.dm',
