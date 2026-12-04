@@ -12,20 +12,22 @@ open-air level, not a fixed z.
 
 The pilot flies her off the edge of the land. She must be in the air, with a frame within 8 tiles
 of the map edge, no tow line, the transfer agent reachable and no save running.
-The flight burns 20 seconds of cruise fuel for each leg at once, from her
-tank; with too little she is refused before anything moves and stalls at the
-edge unless she turns back.
+The flight costs 20 seconds of cruise fuel per leg and needs a reserve to
+keep the engine running and fly on after arrival. With too little fuel, the
+plane stays at the edge and will stall unless the pilot turns back.
 
 Everyone aboard must be a player character with a BYOND account, conscious
-and free, carrying only what region travel takes. An animal aboard keeps her
-home. The control column goes back into its seat. The crew wait in a hidden
-gate while she is packed with the bounded vehicle codec that hangars use
+and free, carrying only what region travel takes. Agent-owned characters
+can also travel under their own accounts. An animal aboard keeps the plane
+home. The crew stay aboard and keep their seats and controls while the plane
+is packed with the bounded vehicle codec that hangars use
 (`extraction/vehicle_codec.dm`): engine, tank and fuel, frames, wheels, seats
-and what is stowed in her hold. A plane the codec refuses (too big, something
-loose aboard) flies on where she was and the pilot hears why. Once packed she
-is taken out of the sky, and the pilot leaves first, carrying her record (about
-20 KB for a light plane, under the 49152-byte ship payload limit); the others
-follow on the same flight id.
+and what is stowed in her hold. Escrow carries the whole party together.
+The pilot carries the plane record, which includes the column at its seat
+and the tank after the cruise fuel charge. Engine upkeep and prototype wear
+pause while the crew wait. A refusal leaves the original airframe, column,
+crew and fuel in place. Turn away from the edge to fly on or come back for
+another attempt.
 
 ## Arriving
 
@@ -34,14 +36,13 @@ sample points are `/turf/sky/building`), 8 tiles in from the edge behind her
 heading, so she flies inward, along that edge as near as possible to where she
 left the other map. She keeps her flight state (low or cruise) and holds steady
 for up to 30 seconds. The pilot is buckled in, the engine starts and she flies
-on in the gear she left in. Other crew come aboard her. If the pilot could not
-come, whoever brought her takes the controls. A flight refused at the far side
+on in the gear she left in. Other crew come aboard her. A flight refused at the far side
 comes back where she left, if that sky is still clear. With no clear sky at
 all she is lost and admins are told; the crew arrive on the ground.
 
-The crew make their home in the land they fly to, as with any trip between
-regions. A world restarted mid-flight does not replay the flight; the plane
-was not saved after she left.
+Arrival opens after the source region saves the departure. Crew can wait in
+the destination lobby during that save. The crew make their home in the land
+they fly to.
 
 ## Over the map edges
 

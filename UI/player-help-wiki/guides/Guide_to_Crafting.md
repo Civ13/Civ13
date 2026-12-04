@@ -1192,7 +1192,7 @@ You need to hold the car's key to put it away and to take it out. Examine the po
 
 ### Safe house depot
 
-Once you have **Carts**, you can craft a safe house depot from **20 soft wood** in the logistics category. It ships goods off to your **safe house**: your faction's, or your own if you have no faction. Shipped goods leave the map until you recall them, so they cannot rot, burn or be stolen, and they survive saves.
+Safe house depots can only be built in the **extraction** game mode. There, once you have **Carts**, you can craft one from **20 soft wood** in the logistics category. It ships goods off to your **safe house**: your faction's, or your own if you have no faction. Shipped goods leave the map until you recall them, so they cannot rot, burn or be stolen, and they survive saves.
 
 1. Hold an item, or push a **closed crate** next to the depot.
 2. Click the depot and choose **Ship what you hold** or **Ship a crate next to the depot**. Stay beside it for a few seconds.

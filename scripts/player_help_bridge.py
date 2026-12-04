@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '259168bf998c6961463cd694d280897c5eb15b1c'
+WIKI_REVIEWED_REVISION = 'e88ac1e7790c450ed33ef8c096f456063d73bd6c'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
     'guides_overview.md': ('0e486c9ac730b143248477083960b43164fd4b5c3498a0e33c35226298a5d0a6', 'guides overview list of guides index'),
-    'guides/Guide_to_Accolades_and_Characters.md': ('2ecd1b425490aafbd45526da51db38a8ae7d983cad244f8a14fa568869655438', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
+    'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f404e0d57e69f6e36123c7a2892c5a35ca332702c678f9501084fab86b7e1eca', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
@@ -228,7 +228,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('f54bd7ed6f5d568ad3cc81888c1a973e2de226e08ced633f8b488dd60fcd1194', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('4f73022e633b3a57d808b6d63ba644fd55756308c757cc7b291d76094711d4b4', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('570616e13e9521eeda31f0340e885fc8cbde85b8d4afa567919d239a9ed3e427', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('ba8284ad474f5ab351e9f776cc5117491b0628afe0a98c576bd66be2f3f03fbd', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),

@@ -37,6 +37,11 @@ static class LocalBotTests {
         check = UpdateCheck.Parse("bot", 0, "{\"ok\":true,\"component\":\"bot\",\"current\":\"1111111aaaa\",\"available\":\"2222222bbbb\",\"behind\":1,\"can_update\":false,\"reason\":\"local edits retained (update needs a clean checkout): M composer.lock\"}");
         Require(check is { HasUpdate: true, CanUpdate: false } && check.Describe().EndsWith("Local edits retained (update needs a clean checkout): M composer.lock."), "blocked bot update: " + check.Describe());
         Require(check.Announce(group: true) == "Civilizationbot: " + check.Describe(), "bot line: " + check.Announce(true));
+        // The bot's own up-to-date answer (DefaultBranchGuard::check) is a finished check, not an incomplete one.
+        check = UpdateCheck.Parse("bot", 0, "{\"ok\":true,\"component\":\"bot\",\"current\":\"1111111aaaa\",\"available\":\"1111111aaaa\",\"behind\":0,\"can_update\":false,\"reason\":\"already up to date\",\"fresh\":true}");
+        Require(check is { Ok: true, HasUpdate: false, IsIncomplete: false } && check.Describe() == "Up to date (1111111).", "bot up to date: " + check.Describe());
+        check = UpdateCheck.Parse("bot", 0, "{\"ok\":true,\"component\":\"bot\",\"current\":\"1111111aaaa\",\"available\":\"\",\"behind\":0,\"can_update\":false,\"reason\":\"origin/main could not be fetched\",\"fresh\":false}");
+        Require(check.IsIncomplete && check.Describe() == "Check incomplete: Origin/main could not be fetched.", "bot incomplete: " + check.Describe());
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"abcdef0123\", \"available\": \"abcdef0123\", \"behind\": 0, \"can_update\": false, \"reason\": \"up to date\"}");
         Require(check is { Ok: true, HasUpdate: false } && check.Describe() == "Up to date (abcdef0).", "server up to date: " + check.Describe());
         const string unknownBuild = """

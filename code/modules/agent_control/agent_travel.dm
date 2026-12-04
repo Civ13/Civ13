@@ -64,18 +64,29 @@ var/global/list/agent_departures = list()
 // Called by the gate before it deletes the departing body.
 /// Records that H's agent left for destination, keeping a capped list of departures.
 /proc/agent_note_departure(mob/living/human/H, destination, destination_name)
+	var/list/row = agent_departure_row(H, destination, destination_name)
+	if (row)
+		agent_publish_departure(row)
+
+/// Captures the agent's departure notice while the body still exists.
+/proc/agent_departure_row(mob/living/human/H, destination, destination_name)
 	var/datum/agent_character/C = agent_character_for(H)
 	if (!C || !C.owner_agent)
-		return
+		return null
 	var/list/row = list("agent" = C.owner_agent, "name" = H.real_name, "ref" = agent_ref(H), "account" = H.persistence_owner_ckey,
-		"destination" = destination, "destination_name" = destination_name, "time" = world.time)
+		"destination" = destination, "destination_name" = destination_name)
 	var/list/peer = shard_group && shard_group.enabled ? shard_group.peers[destination] : null
 	if (peer && istext(peer["address"]))
 		row["address"] = peer["address"]
+	return row
+
+/// Publishes a departure when the character handoff has been durably recorded.
+/proc/agent_publish_departure(list/row)
+	row["time"] = world.time
 	agent_departures += list(row)
 	if (agent_departures.len > AGENT_DEPARTURES_MAX)
 		agent_departures.Cut(1, 2)
-	game_log("AGENT", "[C.owner_agent]'s character [H.real_name] left for [destination]")
+	game_log("AGENT", "[row["agent"]]'s character [row["name"]] left for [row["destination"]]")
 
 /// Returns copies of the departure records for the agent called agent_name.
 /proc/agent_departure_rows(agent_name)

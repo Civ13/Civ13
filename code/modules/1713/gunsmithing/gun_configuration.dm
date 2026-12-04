@@ -219,6 +219,8 @@
 	configuration_part_busy(P, FALSE)
 	gun_work_busy = FALSE
 	recompute_configuration(H)
+	if (P == under && weapon_light_shining())
+		update_weapon_light()
 	if (!spawn_part) to_chat(H, SPAN_NOTICE("You attach [P.name] to [name]."))
 	return TRUE
 

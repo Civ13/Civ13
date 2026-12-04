@@ -41,6 +41,11 @@ class MineDampTest(unittest.TestCase):
         self.assertIn('isflamesource(H.l_hand) || isflamesource(H.r_hand)', body('/obj/effect/mine_damp/proc/flame_here('))
         self.assertIn('open_flame = FALSE', body('/obj/item/flashlight/lantern/safety\n'))
 
+    def test_safety_lamp_warns_when_damp_distance_is_zero(self):
+        lamp = body('/obj/item/flashlight/lantern/safety/process(')
+        self.assertIn('if (!isnull(near["firedamp"]))', lamp)
+        self.assertIn('else if (!isnull(near["blackdamp"]))', lamp)
+
     def test_blackdamp_spares_gas_masks(self):
         self.assertIn('istype(H.wear_mask, /obj/item/clothing/mask/gas)', body('/obj/effect/mine_damp/process('))
 

@@ -85,11 +85,13 @@
 	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null)
 		last_error = null
 		var/obj/item/vehicleparts/wheel/modular/held_wheel
+		var/crossing = T && (T.ground_crew || T.flight_crew)
 		if (T)
-			if (!T.ground_crew || T.axis != A) return fail("Invalid ground crossing capture")
-			if (A.wheel?.loc == A.driver)
+			if (!crossing || T.axis != A) return fail("Invalid vehicle crossing capture")
+			if (A.wheel && A.wheel.loc == A.driver)
 				held_wheel = A.wheel
-				if (!(held_wheel.drivingchair in T.parts)) return fail("The steering wheel has no seat aboard")
+				if (!(held_wheel.drivingchair in T.parts))
+					return fail(T.flight_crew ? "Control column has no seat aboard" : "The steering wheel has no seat aboard")
 		else
 			T = new
 			T.ignore_ground = ignore_ground
@@ -109,13 +111,13 @@
 		var/list/nodes = list()
 		for (var/obj/O in objects)
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
-			if (!T.ground_crew)
+			if (!crossing)
 				O.should_save = FALSE
 			if (istype(O, /obj/structure/engine/internal))
 				var/obj/structure/engine/internal/engine = O
 				if (engine.connections.len) return fail("Engine has external power connections")
 			var/id = O.extraction_vehicle_part_id || new_extraction_item_id()
-			if (!T.ground_crew)
+			if (!crossing)
 				O.extraction_vehicle_part_id = id
 			var/atom/parent = O == held_wheel ? held_wheel.drivingchair : O.loc
 			var/list/node = list("type" = "[O.type]", "id" = id, "parent" = index[parent] ? index[parent] : 0)

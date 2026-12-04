@@ -93,6 +93,9 @@
 /obj/structure/vehicle/proc/safety_check()
 	if (!src)
 		return
+	// The headlamp follows the engine even if it stalls while parked.
+	if (light_range && engine && !engine.on)
+		set_light(0)
 	release_stale_ride_glides()
 	if (driver)
 		if (!(driver in range(2,src)))

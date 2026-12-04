@@ -13,7 +13,8 @@ rem the first failure. A handover needs the machine to hold both worlds for a fe
 rem Gaia peaks near 2 GB while it loads), so the regions take turns.
 rem
 rem Exit codes: 0 done, 1 a step failed, 2 settings missing. "deploy.bat continue" is accepted for the
-rem launcher and waits for handovers already under way.
+rem launcher and waits for handovers already under way. "skip-warning" (the launcher's Skip the
+rem players' countdown) hands each region over at once, without the countdown, even with players online.
 setlocal
 rem cmd reads a running .bat from disk line by line, and step 1 pulls this very file. Run from a copy
 rem so the pull cannot change the lines still to come; the copy finds the other scripts here.
@@ -26,17 +27,23 @@ copy /y "%~f0" "%CIV13_DEPLOY_COPY%" >nul || exit /b 2
 :copied
 call "%CIV13_HOST_DIR%_env.bat" || exit /b 2
 set "RESUME="
+set "SKIP_WARNING="
 set "REGIONS="
 set "WAIT_REGIONS="
 :arguments
 if "%~1"=="" goto :arguments_done
 if /i "%~1"=="continue" goto :resume_argument
+if /i "%~1"=="skip-warning" goto :skip_warning_argument
 set "REGIONS=%REGIONS% %~1"
 set "WAIT_REGIONS=%WAIT_REGIONS% --region %~1"
 shift
 goto :arguments
 :resume_argument
 set "RESUME=1"
+shift
+goto :arguments
+:skip_warning_argument
+set "SKIP_WARNING=--skip-warning"
 shift
 goto :arguments
 :arguments_done
@@ -65,7 +72,7 @@ echo [2/5] Building the update beside %MAINLAND% while the worlds keep running..
 call "%CIV13_HOST_DIR%_group.bat" stage %MAINLAND%
 %CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --until staged || goto :failed
 echo [3/5] Handing %MAINLAND% over before the other regions can update...
-%CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --apply-mainland --timeout 3600 || goto :failed
+%CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --apply-mainland --timeout 3600 %SKIP_WARNING% || goto :failed
 if "%PEERS%"=="-" goto :restart_host
 set "REGIONS=%PEERS%"
 set "WAIT_REGIONS="
@@ -81,7 +88,8 @@ call :each stage
 
 echo [3/5] Handing %WHICH% over to the new build (running regions only; the host service updates the rest when they wake)...
 rem A region that is asleep, stopped or already on the build refuses; the wait below decides.
-call :each handover
+if defined SKIP_WARNING echo Skipping the players' countdown: each region saves at once, even with players online.
+call :each handover %SKIP_WARNING%
 :wait_stop
 if defined RESUME echo [3/5] Waiting for %WHICH% to finish their handover...
 %WAIT% --until handed-over --timeout 3600 || goto :failed
@@ -99,13 +107,13 @@ set "WAIT_REGIONS=%WAIT_REGIONS% --region %1"
 exit /b 0
 
 :each
-rem :each ACTION - one shard_group.py action for the chosen regions, or for the whole group.
+rem :each ACTION [--skip-warning] - one shard_group.py action for the chosen regions, or for the whole group.
 if not defined REGIONS (
-    call "%CIV13_HOST_DIR%_group.bat" %1
+    call "%CIV13_HOST_DIR%_group.bat" %1 - %2
     exit /b
 )
 set "EACH_FAILED="
-for %%R in (%REGIONS%) do call "%CIV13_HOST_DIR%_group.bat" %1 %%R || set "EACH_FAILED=1"
+for %%R in (%REGIONS%) do call "%CIV13_HOST_DIR%_group.bat" %1 %%R %2 || set "EACH_FAILED=1"
 if defined EACH_FAILED exit /b 1
 exit /b 0
 

@@ -235,7 +235,10 @@
 	judas_open = open ? TRUE : FALSE
 	if (!state)
 		var/old_opacity = opacity
-		opacity = !(override_opacity || judas_open)
+		var/new_opacity = !(override_opacity || judas_open)
+		if (new_opacity != old_opacity)
+			los_invalidate(src, TRUE)
+		opacity = new_opacity
 		refresh_door_lighting(old_opacity)
 	update_fitting_overlays()
 

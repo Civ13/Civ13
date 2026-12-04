@@ -25,6 +25,19 @@
 	return
 /mob/living/early_vehicles_probe/New()
 	return
+/mob/living/human/early_beacon_probe/New()
+	return
+
+/obj/structure/emergency_lights/early_beacon_probe
+	var/list/flash_times = list()
+	var/list/flash_colors = list()
+
+/obj/structure/emergency_lights/early_beacon_probe/update_light()
+	. = ..()
+	if (light_range)
+		flash_times += world.time
+		flash_colors += light_color
+
 var/early_failures = 0
 var/early_runtime_error = FALSE
 /proc/early_check(condition, label)
@@ -313,6 +326,54 @@ var/early_runtime_error = FALSE
 
 	early_check(aircraft_model_node("Glider") == "aviation_rocketry" && aircraft_model_node("Troop glider") == "aviation_rocketry" && aircraft_models()["Troop glider"] == /obj/structure/vehicleparts/axis/aircraft/glider/troop, "the hangar builds both gliders with Aviation & Rocketry")
 
+/// Refueling consumes only compatible liquids and reports no fuel for water.
+/proc/early_furnace_liquid_checks()
+	var/turf/T = locate(19, 39, 1)
+	var/obj/structure/heatsource/furnace = new(T)
+	var/mob/living/early_vehicles_probe/user = new(T)
+	var/obj/item/weapon/reagent_containers/glass/small_pot/clay/pot = new(user)
+	user.a_intent = I_HELP
+	var/start_fuel = furnace.fuel
+	pot.reagents.add_reagent("water", 10)
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel && pot.reagents.get_reagent_amount("water") == 10, "water-only pot keeps all 10 units and adds no furnace fuel")
+
+	pot.reagents.clear_reagents()
+	pot.reagents.add_reagent("water", 10)
+	pot.reagents.add_reagent("olive_oil", 4)
+	pot.reagents.add_reagent("fat_oil", 2)
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel + 180 && pot.reagents.get_reagent_amount("water") == 10 && pot.reagents.total_volume == 10, "mixed pot credits both fuels and keeps all 10 units of water")
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel + 180 && pot.reagents.get_reagent_amount("water") == 10, "a second interaction cannot reuse the fuel or consume the water")
+
+/// A quick restart must leave only the current activation's flash sequence.
+/proc/early_beacon_checks()
+	var/turf/T = locate(16, 38, 1)
+	var/obj/structure/emergency_lights/early_beacon_probe/beacon = new(T)
+	var/mob/living/human/early_beacon_probe/driver = new(locate(15, 38, 1))
+	var/mob/living/human/early_beacon_probe/passenger = new(locate(17, 38, 1))
+	var/mob/living/human/early_beacon_probe/responder = new(locate(16, 39, 1))
+	beacon.lastsoundcheck = world.realtime + 100
+	beacon.attack_hand(driver)
+	beacon.attack_hand(passenger)
+	early_check(!beacon.on && !beacon.light_range, "switching off extinguishes the beacon immediately")
+	beacon.attack_hand(responder)
+	early_check(beacon.on && beacon.light_range == 7 && beacon.flash_colors.len == 2 && beacon.light_color == "#FF0000", "restarting the beacon emits its current color immediately")
+
+	var/deadline = world.time + 30
+	while (beacon.flash_times.len < 4 && world.time < deadline)
+		sleep(1)
+	var/has_two_flashes = beacon.flash_times.len >= 4
+	var/first_interval = has_two_flashes ? beacon.flash_times[3] - beacon.flash_times[2] : -1
+	var/second_interval = has_two_flashes ? beacon.flash_times[4] - beacon.flash_times[3] : -1
+	early_check(has_two_flashes && beacon.flash_colors[3] == "#0000FF" && beacon.flash_colors[4] == "#FF0000" && first_interval >= 5 && second_interval >= 5, "beacon alternates once per five ticks after a quick restart (intervals [first_interval], [second_interval])")
+
+	beacon.attack_hand(passenger)
+	var/flash_count = beacon.flash_times.len
+	sleep(8)
+	early_check(!beacon.light_range && beacon.flash_times.len == flash_count, "stopping the beacon leaves no delayed flash")
+
 /proc/early_run()
 	try
 		for (var/x = 11, x <= world.maxx, x++)
@@ -320,7 +381,9 @@ var/early_runtime_error = FALSE
 				new /turf/floor/dirt(locate(x, y, 1))
 		early_halftrack_checks()
 		early_traction_checks()
+		early_furnace_liquid_checks()
 		early_glider_checks()
+		early_beacon_checks()
 	catch(var/exception/e)
 		early_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = early_failures, "runtime_error" = early_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

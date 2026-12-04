@@ -10,6 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim import Node, deliver  # noqa: E402
+from tools.transfer_storage.agent import RadioRelay, _routes  # noqa: E402
 from tools.transfer_storage.region import (  # noqa: E402
     IN, OUT, RegionStore, TransferError)
 
@@ -22,6 +23,13 @@ def freight(fid):
     """An uncrewed freighter's flight (code/modules/space/orbit_freight.dm)."""
     return json.dumps({'v': 1, 'kind': 'freight', 'id': fid, 'party': 'civ:gaia:Delta', 'from': 'alpha',
                        'at': [7, 3, 1], 'cargo': [['stack:steel', 30]]}, sort_keys=True)
+
+
+def safehouse_freight(fid):
+    shipment = json.dumps({'name': 'Fixture shipment', 'party': 'ckey:hauler', 'id': fid,
+                           'items': [{'kind': 'stack:steel', 'amount': 5}]})
+    return json.dumps({'v': 1, 'kind': 'freight', 'route': 'safehouse', 'id': fid,
+                       'party': 'ckey:hauler', 'from': 'alpha', 'shipment': shipment})
 
 
 class FastNode(Node):
@@ -245,6 +253,49 @@ class Freight(unittest.TestCase):
             n.store.close()
         self.tmp.cleanup()
 
+    def test_missed_freight_credit_is_available_after_the_transfer_settles(self):
+        shipment = freight('a0')
+        transfer = self.a.start_transfer('beta', {shipment})
+        for _ in range(8):
+            if transfer in self.b.store.status()['pending_transfers']:
+                break
+            deliver([self.a, self.b])
+
+        # The agent records the credit, but this world never receives the reply.
+        effect, payloads = self.b.store.begin_import(transfer, fast=True)
+        run(self.a, self.b)
+        self.assertEqual([], self.b.store.status()['pending_transfers'])
+        self.assertNotIn(shipment, self.b.live)
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        self.assertNotIn('freight_credit', status({}))
+        receipt = status({'freight_applied': []})['freight_credit']
+        self.assertEqual({'effect_id': effect, 'kind': 'credit', 'payloads': payloads}, receipt)
+
+        self.b.live.update(receipt['payloads'])
+        self.b.pending.append(effect)
+        self.assertIsNone(status({'freight_applied': list(self.b.pending)})['freight_credit'])
+        self.b.crash()
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+        self.b.save()
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        self.assertIsNone(status({'freight_applied': []})['freight_credit'])
+        self.assertNotIn(shipment, self.a.live)
+
+    def test_running_world_receives_only_one_unseen_freight_credit(self):
+        passenger = character('testpassenger')
+        self.a.live.add(passenger)
+        for payload in (passenger, freight('a0'), freight('a1')):
+            self.a.start_transfer('beta', {payload})
+            run(self.a, self.b)
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        first = status({'freight_applied': []})['freight_credit']
+        self.assertEqual([freight('a0')], first['payloads'])
+        next_credit = status({'freight_applied': [first['effect_id']]})['freight_credit']
+        self.assertEqual([freight('a1')], next_credit['payloads'])
+        applied = [first['effect_id'], next_credit['effect_id']]
+        self.assertIsNone(status({'freight_applied': applied})['freight_credit'])
+        self.assertEqual(3, len(self.b.store.replay()))  # All receipts remain durable until save.
+
     def test_freight_arrives_and_replays(self):
         f = freight('a0')
         self.a.start_transfer('beta', {f})
@@ -265,6 +316,80 @@ class Freight(unittest.TestCase):
         self.assertEqual([f], sorted(x for x in self.b.live if x == f))
         for n in (self.a, self.b):
             self.assertEqual([], n.store.status()['active'])
+
+    def test_safehouse_lost_reply_can_retry_without_dispatching_before_save(self):
+        shipment = safehouse_freight('shipment1')
+        self.a.live.add(shipment)
+        self.a.save()
+
+        # The relay accepts the first request, but the sending world receives
+        # no reply. A world that still requests fast freight must be safe too.
+        recorded = self.a.store.begin_escrow('beta', [shipment], fast=True)
+        self.a.save()  # This save still has the cargo and lists no debit.
+        run(self.a, self.b)
+        self.assertIn(shipment, self.a.live)
+        self.assertNotIn(shipment, self.b.live)
+        self.assertEqual([], self.a.store.outbox())
+        self.assertEqual([], self.a.store.replay())
+        with self.assertRaisesRegex(TransferError, 'already in flight'):
+            self.a.store.begin_escrow('beta', [safehouse_freight('different')])
+
+        # An exact retry receives the pending receipt. The depot then removes
+        # the shipment, and the existing world save confirms that removal.
+        self.assertEqual(recorded, self.a.store.begin_escrow('beta', [shipment]))
+        self.a.live.remove(shipment)
+        self.a.pending.append(recorded[1])
+        self.assertEqual([], self.a.store.outbox())
+        self.a.save()
+        self.assertEqual(['ESCROW'], [message['step'] for message in self.a.store.outbox()])
+        with self.assertRaisesRegex(TransferError, 'already in flight'):
+            self.a.store.begin_escrow('beta', [shipment])
+        run(self.a, self.b)
+        self.b.crash()
+        self.assertNotIn(shipment, self.a.live)
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+        self.assertEqual([], self.a.store.status()['active'])
+
+    def test_safehouse_reload_before_debit_keeps_the_shipment_and_allows_forwarding(self):
+        shipment = safehouse_freight('shipment2')
+        self.a.live.add(shipment)
+        self.a.save()
+        self.a.store.begin_escrow('beta', [shipment])  # reply never applied in the world
+        self.a.crash()
+        self.assertIn(shipment, self.a.live)
+        self.assertEqual([], self.a.store.status()['active'])
+        self.assertEqual([], self.a.store.replay())
+        self.assertEqual([], self.a.store.outbox())
+        self.assertTrue(self.a.start_transfer('beta', {shipment}))
+        self.a.save()
+        run(self.a, self.b)
+        self.assertNotIn(shipment, self.a.live)
+        self.assertIn(shipment, self.b.live)
+
+    def test_safehouse_dispatch_after_depot_debit_survives_a_lost_dispatch_reply(self):
+        shipment = safehouse_freight('shipment3')
+        self.a.live.add(shipment)
+        self.a.save()
+        _, debit = self.a.store.begin_escrow('beta', [shipment])
+        self.assertEqual([], self.a.store.outbox())
+
+        self.a.live.remove(shipment)
+        self.a.pending.append(debit)
+        self.assertTrue(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertFalse(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertEqual(['ESCROW'], [message['step'] for message in self.a.store.outbox()])
+        self.assertEqual([debit], [entry['effect_id'] for entry in self.a.store.replay()])
+        run(self.a, self.b)
+        self.a.crash()  # The debit was unsaved and the dispatch reply was lost.
+        self.b.crash()
+        self.assertNotIn(shipment, self.a.live)
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+
+    def test_safehouse_dispatch_does_not_publish_another_freight_debit(self):
+        _, debit = self.a.store.begin_escrow('beta', [freight('a0')])
+        self.assertFalse(self.a.store.dispatch_safehouse_forward(debit))
+        self.assertEqual([], self.a.store.outbox())
+        self.assertEqual([], self.a.store.replay())
 
 
 if __name__ == '__main__':

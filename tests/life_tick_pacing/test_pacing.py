@@ -126,6 +126,22 @@ class MannedGunRelease(unittest.TestCase):
         started = body(stationary, '/obj/item/weapon/gun/projectile/automatic/stationary/proc/started_using(')
         self.assertIn('used_by_mob = user\n\tuser.using_object = src', started)
 
+    def test_gunner_is_settled_on_the_gun_tile(self):
+        # A free-movement offset kept through forceMove left gunners up to half
+        # a tile past the gun after letting go.
+        stationary = (ROOT / 'code/modules/1713/weapons/guns/mg/_stationary.dm').read_text(encoding='utf-8')
+        started = body(stationary, '/obj/item/weapon/gun/projectile/automatic/stationary/proc/started_using(')
+        self.assertLess(started.index('L.settle_on_tile()'), started.index('user.forceMove(src.loc)'))
+        self.assertLess(started.index('if(used_by_mob == user && user.using_object == src)'),
+                        started.index('used_by_mob = user'))
+        # Letting go returns to the resting offset, which also clears a shift
+        # left over from an earlier release.
+        stopped = body(stationary, '/obj/item/weapon/gun/projectile/automatic/stationary/proc/stopped_using(')
+        self.assertIn('pixel_x=user.rest_pixel_x(), pixel_y=user.rest_pixel_y()', stopped)
+        self.assertNotIn('user_old', body(stationary, '/obj/item/weapon/gun/projectile/automatic/stationary/proc/update_pixels('))
+        objs = (ROOT / 'code/game/objects/objs.dm').read_text(encoding='utf-8')
+        self.assertIn('HMG.stopped_using(src, FALSE)', body(objs, '/mob/proc/unset_using_object('))
+
 
 class NearbyHeat(unittest.TestCase):
     WEATHER = (ROOT / 'code/modules/1713/weather.dm').read_text(encoding='utf-8')

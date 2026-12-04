@@ -353,12 +353,25 @@
 					.++
 
 /obj/item/train_flags/attack_self(mob/living/user)
-	if (!istype(user) || user.incapacitated())
+	if (!istype(user) || user.incapacitated() || src.loc != user)
 		return
-	var/signal = player_input(user, "Which signal?", "[name]", null, "anything", train_hand_signals(), TRUE)
-	if (!signal || QDELETED(src) || user.incapacitated() || !(src in user))
+	var/client/operator = user.client
+	var/obj/structure/trains/nearby = train_beside(user)
+	var/obj/structure/trains/recipient = nearby?.train_head()
+	var/list/signals = train_hand_signals()
+	var/list/rows = list()
+	for (var/label in signals)
+		var/message = signals[label]
+		var/gesture = copytext(message, 1, findtext(message, ":"))
+		rows += list(picker_option(label, "[capitalize(gesture)].", src))
+	var/signal = pick_option(user, "Which signal?", name, rows)
+	if (!signal || QDELETED(src) || QDELETED(user) || user.incapacitated() || src.loc != user)
 		return
-	show_signal(user, signal)
+	if (user.client != operator || (operator && operator.mob != user))
+		return
+	nearby = train_beside(user)
+	if (nearby?.train_head() == recipient)
+		show_signal(user, signal)
 
 /obj/item/train_flags/examine(mob/user)
 	..()

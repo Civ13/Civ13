@@ -4,11 +4,11 @@
 // party has a footing:
 // - a player shipping alone: any land of the group;
 // - a faction: its home land and every land where it has a colony.
-// The shipment travels as one journaled payload of kind "freight" with route
-// "safehouse" (the same fast path as cargo freighters, orbit_freight.dm), so
-// it arrives in seconds and a world that reloads an older save replays it:
-// a replayed departure removes the shipment again by its id, and a replayed
-// arrival is applied once by the bridge's applied list.
+// The shipment travels as one payload of kind "freight" with route
+// "safehouse". The depot removes the shipment before asking the relay to send
+// it. If the first reply is lost, retry the same shipment and land. A save
+// confirms the removal if the dispatch request is lost. Arrivals still use
+// the freight journal (orbit_freight.dm).
 // Arriving, it is stored under the party as that land knows it (the colony's
 // local name, or the same player). With no depot in that land it is unpacked
 // at the usual arrival point instead, so nothing is lost; a refused delivery
@@ -167,7 +167,7 @@
 		to_chat(H, SPAN_WARNING("The other lands cannot be reached right now. Try again later."))
 		return
 	log_game("Party freight: [key_name(H)] forwarded [shipment["name"]] ([shipment["id"]]) for [party] to [land] as [destinations[land]].")
-	to_chat(H, SPAN_NOTICE("[shipment["name"]] is on its way to your safe house in [safehouse_forward_land_name(land)]."))
+	to_chat(H, SPAN_NOTICE("[shipment["name"]] is queued for your safe house in [safehouse_forward_land_name(land)]."))
 
 /// Holds both depots while the relay records a forward from the holding depot.
 /obj/structure/safehouse_depot/proc/forward_shipment(obj/structure/safehouse_depot/D, text, land, destination_party, list/shipment, datum/transfer_bridge/bridge)
@@ -179,7 +179,7 @@
 	D.busy = TRUE
 	var/list/result
 	try
-		result = bridge.begin_escrow(land, list(safehouse_forward_payload(text, destination_party, shipment)), TRUE)
+		result = bridge.begin_escrow(land, list(safehouse_forward_payload(text, destination_party, shipment)))
 	catch (var/exception/E)
 		log_game("Party freight: forwarding [shipment["id"]] failed: [E].")
 	if (!QDELETED(D))
@@ -187,7 +187,16 @@
 			D.freight -= text
 		D.busy = FALSE
 	busy = FALSE
+	if (result)
+		safehouse_forward_dispatch(bridge, result["effect_id"])
 	return !!result
+
+/// Gives the relay permission to send a safe-house shipment already removed from the depot.
+/proc/safehouse_forward_dispatch(datum/transfer_bridge/bridge, effect_id)
+	set waitfor = FALSE
+	// On a lost reply or an older relay, the recorded debit still goes out
+	// when the next source save reaches the relay.
+	bridge.request("/freight/safehouse/dispatch", list("effect_id" = effect_id))
 
 #undef SAFEHOUSE_FORWARD_TEXT
 #undef SAFEHOUSE_FORWARD_PAYLOAD

@@ -125,6 +125,8 @@
 			powered = FALSE
 			on = FALSE
 	else
+		if (powersource && (grid_power_request_until || powersource.power_consumers[src]))
+			powersource.update_power(0, 1, src)
 		set_light(0)
 		update_icon()
 		powered = FALSE

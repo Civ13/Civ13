@@ -267,6 +267,7 @@
 	stream = null
 	scratch_names = list()
 	file_parts = list()
+	..()
 
 /datum/level_segment_reader/stream/owns_file(savefile/F)
 	return F && scratch_names["[F.name]"]

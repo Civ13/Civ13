@@ -320,7 +320,7 @@
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
-			R.update_transparency(0)
+			R.update_transparency(TRUE, recheck_openings = TRUE)
 		door_closed()
 		power_point_barrier_changed(get_turf(src))
 		if (automatic_closer)

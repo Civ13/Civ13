@@ -419,8 +419,10 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 /obj/structure/factory_fabricator/experimental_in_use()
 	return fab_status == "running"
 
-/// Returns TRUE while the plane is in use: its engine running or it is off the ground.
+/// Returns TRUE while the plane is operating outside a crossing hold.
 /obj/structure/vehicleparts/axis/aircraft/experimental_in_use()
+	if (air_departure_hold?.active() || air_crossing_hold > world.time)
+		return FALSE
 	return (engine && engine.on) || airborne()
 
 /// Starts counting use for an experimental build, every EXPERIMENTAL_USE_TICK.

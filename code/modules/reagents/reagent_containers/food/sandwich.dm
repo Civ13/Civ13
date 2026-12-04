@@ -36,6 +36,7 @@
 		to_chat(user, "<span class = 'notice'>You layer [W] over \the [src].</span>")
 		var/obj/item/weapon/reagent_containers/F = W
 		if (F && F.reagents)
+			reagents.maximum_volume = max(reagents.maximum_volume, reagents.total_volume + F.reagents.total_volume)
 			F.reagents.trans_to_obj(src, F.reagents.total_volume)
 		user.drop_item()
 		W.loc = src

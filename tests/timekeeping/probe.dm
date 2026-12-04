@@ -36,8 +36,10 @@
 			return TRUE
 	return FALSE
 var/tk_failures = 0
+var/tk_checks_run = 0
 var/tk_runtime_error = FALSE
 /proc/tk_check(condition, label)
+	tk_checks_run++
 	if (!condition)
 		tk_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -55,7 +57,7 @@ var/tk_runtime_error = FALSE
 		tk_checks()
 	catch(var/exception/e)
 		tk_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tk_failures, "runtime_error" = tk_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = tk_checks_run, "failures" = tk_failures, "runtime_error" = tk_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/tk_checks()
@@ -118,13 +120,26 @@ var/tk_runtime_error = FALSE
 	// Lighthouse beacon.
 	var/obj/structure/lighthouse_beacon/LB = new(locate(20, 10, 1))
 	var/mob/living/human/tk_fixture/KEEPER = new(locate(20, 9, 1))
+	var/obj/item/weapon/flame/lighter/zippo/F = new(KEEPER)
+	KEEPER.r_hand = F
+	F.lit = TRUE
+	var/datum/agent_character/transcript = new
+	transcript.body = KEEPER
+	agent_characters[KEEPER] = transcript
+	F.resolve_attackby(LB, KEEPER)
+	agent_characters -= KEEPER
+	var/got_fuel_hint = FALSE
+	for (var/list/message in transcript.messages)
+		if (findtext(message["text"], "has no fuel") && findtext(message["text"], "wood, coal or charcoal"))
+			got_fuel_hint = TRUE
+	tk_check(got_fuel_hint, "trying to light an empty beacon tells the keeper how to fuel it")
+	tk_check(!LB.lit && !LB.light_range && LB.fuel == 0, "an empty beacon stays dark")
+	qdel(transcript)
 	var/obj/item/stack/ore/coal/C = new(get_turf(KEEPER))
 	C.amount = 5
 	LB.attackby(C, KEEPER)
 	tk_check(LB.fuel == 20 && C.amount == 4, "coal fuels the beacon")
-	var/obj/item/weapon/flame/lighter/zippo/F = new(get_turf(KEEPER))
-	F.lit = TRUE
-	LB.attackby(F, KEEPER)
+	F.resolve_attackby(LB, KEEPER)
 	tk_check(LB.lit && LB.icon_state == "beacon_lit" && LB.is_open_flame(), "lit, it shows and burns")
 	var/mob/living/human/tk_fixture/SAILOR = new(locate(30, 2, 1))
 	var/turf/ST = get_turf(SAILOR)

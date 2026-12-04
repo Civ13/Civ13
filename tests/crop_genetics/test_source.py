@@ -48,7 +48,7 @@ class CropGeneticsSource(unittest.TestCase):
         self.assertIn('water += crop_gene_water_saved(water_before - water)', farming)
         self.assertIn('messages += crop_strain_lines(src, farming_skill)', farming)
         self.assertIn('if (crop_gene_resists_pests())', read('code/modules/ecology/mouse_nests.dm'))
-        self.assertIn('P.crop_gene_extra_yield()', read('code/modules/1713/farm_machinery.dm'))
+        self.assertIn('P.crop_gene_extra_yield(before)', read('code/modules/1713/farm_machinery.dm'))
         tray = read('code/modules/1713/hydroponics.dm')
         self.assertIn('crop_genes_copy(S, src)', tray)
         self.assertIn('crop_spawn_seeds(seed_path, T, 2, src)', tray)

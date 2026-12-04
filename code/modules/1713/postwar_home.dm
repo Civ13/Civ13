@@ -282,6 +282,15 @@ var/global/list/postwar_air_conditioners
 	cooking_time = POSTWAR_MICROWAVE_CYCLE
 	powerneeded = 6
 
+/obj/structure/oven/microwave/persistence_runtime_var(key)
+	return key == "on" || ..()
+
+/obj/structure/oven/microwave/after_load()
+	..()
+	// The timer does not survive reload. Leave the food inside for a new cycle.
+	on = FALSE
+	update_icon()
+
 /obj/structure/oven/microwave/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	if (istype(O, /obj/structure/cable))
 		civ_attach_cable(O, H)
