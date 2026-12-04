@@ -2230,6 +2230,7 @@ def main(argv=None):
     who.add_argument("--character", help="ref of a character this agent may control")
     who.add_argument("--spawn", help="spawn a new character at this target, e.g. turf:x,y,z; with --job the job's own spawn point wins")
     who.add_argument("--watch", action="store_true", help="play waiting synthetic characters and explicitly handed-over dedicated player characters")
+    parser.add_argument("--managed-session", action="store_true", help="with --watch: renew control of the host-enrolled dedicated slot on this region")
     parser.add_argument("--log-dir", default="", help="with --watch: folder for each run's log (default data/agent-control)")
     parser.add_argument("--name", help="name for a spawned character")
     parser.add_argument("--goal", default="Survive, explore and be friendly to other players.")
@@ -2257,6 +2258,8 @@ def main(argv=None):
     parser.add_argument("--no-follow", dest="follow", action="store_false", help="stop when the character travels to another region instead of following her there")
     parser.add_argument("--release", action="store_true", help="release (and delete a spawned) character at the end")
     args = parser.parse_args(argv)
+    if args.managed_session and (not args.watch or args.release):
+        parser.error("--managed-session requires --watch and cannot be combined with --release")
     if args.steps is None:
         args.steps = WATCH_STEPS if args.watch else 20
     if not args.model:
@@ -2328,6 +2331,7 @@ def main(argv=None):
 
 CONTRACT_EXIT = 2  # an ambiguous action is held, never automatically restarted
 WATCH_POLL = 10  # seconds between character_list polls in --watch mode
+MANAGED_WATCH_POLL = 5  # renew before the server's short custody lease expires
 WATCH_STEPS = 1000000  # a watched character plays until it dies or the run is stopped
 WATCH_RETRY = 300  # seconds after a failed run starts before its character is tried again
 WATCH_ADOPT_IDLE = 120  # seconds a living spawned character may go undriven before the watcher takes it over
@@ -2446,6 +2450,8 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
         args.pause_file = os.path.abspath(os.path.join(log_dir, ".watch-pause-" + uuid.uuid4().hex))
     write_watch_record(log_dir, args)
     runs = {}  # ref -> {"process", "at", "goal", "failed"}
+    managed = getattr(args, "managed_session", False)
+    last_session_status = None
     print(f"watching for characters spawned for agent {getattr(getattr(client, 'client', None), 'agent', '?')}; Ctrl+C stops")
     try:
         while True:
@@ -2453,14 +2459,30 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
                 # Children receive this same persistent file and cancel their own
                 # pending work. Do not kill them before their finally blocks run.
                 return stop_watch_children(runs, sleep=sleep)
+            action = "character_session" if managed else "character_list"
+            grant = None
             try:
-                reply = client.request("character_list")
+                if managed:
+                    session = client.request(action, {"resume": True})
+                    session_status = dict(session.get("result") or {"state": session.get("error", "unavailable")})
+                    grant = session_status.pop("character", None)
+                    if session_status != last_session_status:
+                        print(f"managed character session {json.dumps(session_status, sort_keys=True)}")
+                        last_session_status = session_status
+                    if session_status.get("state") != "active":
+                        reap_runs(runs, [])
+                        sleep(MANAGED_WATCH_POLL)
+                        continue
+                action = "character_list"
+                reply = client.request(action)
             except (AgentError, OSError) as exc:
-                print(f"character_list failed: {exc}", file=sys.stderr)
+                print(f"{action} failed: {exc}", file=sys.stderr)
                 reply = {}
             if reply.get("ok") is False:
                 print(f"character_list refused: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
             rows = (reply.get("result") or {}).get("characters") if reply.get("ok") else None
+            if managed and rows is not None:
+                rows = [row for row in rows if grant and row.get("ref") == grant]
             reap_runs(runs, rows)
             # A released character cannot be driven again, so failed --release runs are not retried.
             for row in watch_targets(rows or [], runs, clock(), retry_failed=not getattr(args, "release", False)):
@@ -2470,7 +2492,7 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
                     process = popen(watch_command(args, row), stdout=log, stderr=subprocess.STDOUT)
                 runs[row["ref"]] = {"process": process, "at": clock(), "goal": row.get("goal") or args.goal, "failed": False}
                 print(f"playing {row.get('name')} {row['ref']}: {row.get('goal') or args.goal} (log {log_path})")
-            sleep(WATCH_POLL)
+            sleep(MANAGED_WATCH_POLL if managed else WATCH_POLL)
     except KeyboardInterrupt:
         try:
             # A unique default file also gives Ctrl+C a cooperative child stop

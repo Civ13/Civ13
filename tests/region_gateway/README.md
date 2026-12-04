@@ -49,6 +49,14 @@ waiting for the exact slot with its name, skill, learned research and carried
 item intact and no worker grant. Actual network handoff and authenticated
 destination claim still require Dream Seeker.
 
+The separate managed-session cases use the existing authenticated action
+handler with fixture worker credentials. They check the read-only route, group
+and slot scoping, restoration registration, ordinary character action and
+recipe admission, refusal to create or re-enter, stale custody and fenced
+handles. The closed world stages the saved body and coordinator snapshots.
+Cold creation, actual save/reload and managed arrival claim are separate
+acceptance cases.
+
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its
 close-up show that portrait to its owner only, using the same frame in both

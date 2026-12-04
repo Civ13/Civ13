@@ -26,6 +26,9 @@
 	var/handover_discord_link
 	var/client/handover_client
 	var/managed_worker
+	var/datum/agent_identity/session_agent // dedicated identity, with no client or human consent grant
+	var/session_owner
+	var/session_ref // unique to this grant, never carried by the body or save
 	var/managed_home_until
 	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
@@ -165,6 +168,8 @@
 
 /// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
+	if (session_agent)
+		return A == session_agent && handover_current(queue_generation)
 	if (handover_ckey)
 		if (managed_worker ? A.name != managed_worker : agent_control.autospawns[A.name])
 			return FALSE
@@ -183,7 +188,7 @@
 
 /// One release path for explicit reclaim and authority loss.
 /datum/agent_character/proc/end_handover(reason)
-	if (!handover_ckey || agent_character_for(body) != src)
+	if (!(handover_ckey || session_agent) || agent_character_for(body) != src)
 		return FALSE
 	agent_characters -= body
 	handover_client = null
@@ -191,6 +196,15 @@
 	return TRUE
 
 /datum/agent_character/proc/handover_current(generation, force = FALSE)
+	if (session_agent)
+		if (force)
+			agent_control.reload()
+		if (generation != queue_generation || agent_character_for(body) != src)
+			return FALSE
+		if (agent_control.managed_session_owner(session_agent) == session_owner && world.time < managed_home_until && agent_managed_body_local(body, session_owner) && !body.client && !body.key)
+			return TRUE
+		end_handover("cancelled: managed session custody or enrollment changed")
+		return FALSE
 	if (!handover_ckey)
 		return TRUE
 	if (generation != queue_generation || agent_character_for(body) != src)
@@ -233,7 +247,7 @@
 
 /// Marks game calls made by a player handover while leaving idle consent independent of manual work.
 /datum/agent_character/proc/dispatch_handover(datum/callback/action)
-	if (!handover_ckey)
+	if (!handover_ckey && !session_agent)
 		return action.Invoke()
 	handover_dispatches++
 	try
@@ -255,11 +269,24 @@
 		if (QDELETED(M))
 			agent_characters -= M
 
+/datum/agent_control/proc/dedicated_session(datum/agent_identity/A)
+	for (var/mob/M in agent_characters)
+		var/datum/agent_character/C = agent_characters[M]
+		if (C.session_agent == A)
+			return C
+	return null
+
 /// Returns the character record named in req, if agent A controls it. Fails otherwise.
 /datum/agent_control/proc/character_arg(datum/agent_identity/A, list/req)
 	prune_characters()
-	var/mob/living/M = agent_resolve_target(req["character"])
-	var/datum/agent_character/C = agent_characters[M]
+	var/datum/agent_character/C
+	if ("managed_character" in A.scopes)
+		C = dedicated_session(A)
+		if (C?.session_ref != req["character"])
+			C = null
+	else
+		var/mob/living/M = agent_resolve_target(req["character"])
+		C = agent_characters[M]
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
@@ -322,7 +349,7 @@
 
 /// Agent action that spawns a new character for the agent, within its character limit.
 /datum/agent_control/proc/act_character_spawn(datum/agent_identity/A, list/req)
-	if (autospawns[A.name])
+	if (autospawns[A.name] || ("managed_character" in A.scopes))
 		agent_fail("normal_player_setup", "This agent uses a persistent character. Create or continue it through the ordinary player setup.")
 	prune_characters()
 	var/owned = 0
@@ -416,7 +443,9 @@
 		if (!C || !C.can_drive(A))
 			continue
 		var/list/row = agent_encode(M)
-		row["kind"] = C.managed_worker ? "managed" : (C.handover_ckey ? "handover" : "spawned")
+		if (C.session_agent)
+			row["ref"] = C.session_ref
+		row["kind"] = (C.managed_worker || C.session_agent) ? "managed" : (C.handover_ckey ? "handover" : "spawned")
 		if (C.handover_ckey && !C.managed_worker)
 			row["player"] = C.handover_ckey
 			row["player_connected"] = M.client ? TRUE : FALSE
@@ -1372,7 +1401,7 @@
 		var/action = step["do"]
 		reload()
 		var/datum/agent_identity/A = agents[step["agent"]]
-		if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
+		if (!A || A != step["identity"] || (!A.has_scope("characters") && C.session_agent != A) || !C.can_drive(A))
 			C.cancel_queue("forbidden: the agent no longer controls this character")
 			break
 		if (action == "wait")
@@ -1380,7 +1409,7 @@
 			sleep(step["ticks"])
 			reload()
 			A = agents[step["agent"]]
-			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A) || !C.handover_current(generation, TRUE))
+			if (!A || A != step["identity"] || (!A.has_scope("characters") && C.session_agent != A) || !C.can_drive(A) || !C.handover_current(generation, TRUE))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
 			if (generation != C.queue_generation || agent_characters[M] != C)
 				C.record(step, FALSE, "cancelled: wait interrupted")
@@ -1445,6 +1474,9 @@
 	agent_characters -= M
 	C.cancel_queue("cancelled: character released")
 	C.queue.Cut() // explicit empty queue before returning control
+	if (C.session_agent)
+		audit(A, "character_release", "ended a dedicated managed session")
+		return list("released" = TRUE, "deleted" = FALSE)
 	if (C.handover_ckey)
 		if (M.client)
 			to_chat(M, "<span class='notice'>The AI has handed control of your character back to you.</span>")

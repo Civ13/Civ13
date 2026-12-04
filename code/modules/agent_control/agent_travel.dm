@@ -37,13 +37,8 @@ var/global/list/agent_departures = list()
 		return FALSE
 	return map?.persistence && region_home_enabled() && !region_gateway_here() && transfer_bridge.ready()
 
-// A fresh read of the regular regional custody snapshot. This cannot claim a
-// missing home or prepare a trip. The client must already have joined normally.
-/datum/agent_character/proc/refresh_managed_home()
-	var/mob/living/human/H = body
-	var/owner = handover_owner
-	if (!managed_worker || agent_control.managed_worker(owner) != managed_worker || !agent_managed_body_local(H, owner))
-		return FALSE
+// A bounded, read-only lease derived from the regular regional custody snapshot.
+/proc/agent_managed_home_deadline(owner)
 	var/datum/transfer_bridge/bridge = transfer_bridge
 	var/region = shard_group.region
 	var/group = shard_group.group
@@ -60,13 +55,95 @@ var/global/list/agent_departures = list()
 	var/ttl = status["home_ttl"]
 	if (!isnum(ttl) || ttl <= elapsed)
 		return FALSE
+	return world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed
+
+/datum/agent_character/proc/refresh_managed_home()
+	var/mob/living/human/H = body
+	var/owner = handover_owner
+	if (!managed_worker || agent_control.managed_worker(owner) != managed_worker || !agent_managed_body_local(H, owner))
+		return FALSE
+	var/deadline = agent_managed_home_deadline(owner)
+	if (deadline <= world.time)
+		return FALSE
 	if (agent_control.managed_worker(owner) != managed_worker || !agent_managed_body_local(H, owner))
 		return FALSE
 	var/list/bodies = map_storage.local_character_bodies(owner)
 	if (bodies.len != 1 || bodies[1] != H)
 		return FALSE
-	managed_home_until = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed
+	managed_home_until = deadline
 	return TRUE
+
+// The dedicated worker can reconnect only to one ordinary, settled body. A
+// request never claims a home, consumes an arrival, creates a life or moves it.
+/datum/agent_control/proc/act_character_session(datum/agent_identity/A, list/req)
+	var/owner = managed_session_owner(A)
+	if (!owner)
+		agent_fail("forbidden", "This worker has no eligible dedicated managed session in this world group.")
+	for (var/field in req)
+		if (!(field in list("resume", "_request_id")))
+			agent_fail("invalid_args", "A managed session accepts only the resume option.")
+	if (("resume" in req) && !(req["resume"] in list(TRUE, FALSE)))
+		agent_fail("invalid_args", "The resume option must be a boolean.")
+	if (!region_home_enabled())
+		return list("state" = "waiting", "reason" = "directory_unavailable")
+	if (region_gateway_here())
+		var/list/route = region_gateway_owner_route(owner)
+		reload()
+		if (managed_session_owner(A) != owner)
+			agent_fail("forbidden", "Managed session enrollment changed.")
+		return route["home"] ? list("state" = "gateway", "region" = route["home"]) : list("state" = "waiting", "reason" = "gateway_route_unavailable")
+	if (!transfer_bridge.ready())
+		return list("state" = "waiting", "reason" = "directory_unavailable")
+	if (!map?.persistence || !persistence_bed_return_enabled() || map_storage.character_recovery_unready())
+		return list("state" = "waiting", "reason" = "character_recovery")
+	var/deadline = agent_managed_home_deadline(owner)
+	reload()
+	if (managed_session_owner(A) != owner)
+		agent_fail("forbidden", "Managed session enrollment changed.")
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
+	var/datum/agent_character/session = dedicated_session(A)
+	if (session && session.body != H)
+		session.end_handover("cancelled: managed slot body changed or became ambiguous")
+	if (deadline <= world.time || !transfer_bridge.ready())
+		if (session)
+			session.end_handover("cancelled: managed session custody could not be confirmed")
+		return list("state" = "waiting", "reason" = "custody_unconfirmed")
+	if (!bodies.len)
+		return list("state" = "waiting", "reason" = "ordinary_creation_required")
+	if (!H || persistence_player_claims[owner] || map_storage.character_recovery_unready() || H.region_arrival_pending || H.event_return_spot_pending)
+		return list("state" = "waiting", "reason" = "character_recovery")
+	if (H.stat == DEAD)
+		return list("state" = "waiting", "reason" = "ordinary_reentry_required")
+	var/datum/agent_character/C = agent_character_for(H)
+	if (C && C.session_agent != A)
+		return list("state" = "waiting", "reason" = "character_busy")
+	if (C && !C.handover_current(C.queue_generation))
+		C = null
+	if (!C && (!agent_managed_body_local(H, owner) || !map_storage.return_player_eligible(H, owner) || H.inducedSSD || H.buckled || H.riding || H.driver || H.driver_vehicle || H.riding_mob || map_storage.character_return_turf(H) != H.loc))
+		return list("state" = "waiting", "reason" = "character_not_ready")
+	if (!req["resume"])
+		return list("state" = C ? "active" : "ready")
+	if (C)
+		C.managed_home_until = deadline
+		return list("state" = "active", "character" = C.session_ref)
+	C = new
+	C.body = H
+	C.session_agent = A
+	C.session_owner = owner
+	C.session_ref = "session:[md5("[world.realtime]|[world.time]|[agent_ref(C)]|[rand(1, 1000000000)]")]"
+	C.awaiting_driver = TRUE
+	C.managed_home_until = deadline
+	agent_characters[H] = C
+	addtimer(CALLBACK(C, TYPE_PROC_REF(/datum/agent_character, expire_managed_session)), max(1, deadline - world.time))
+	persistence_restored_bodies.Remove(owner)
+	audit(A, "character_session", "continued the dedicated managed character", FALSE)
+	persistence_note_played("dedicated managed character continued")
+	return list("state" = "active", "character" = C.session_ref)
+
+/datum/agent_character/proc/expire_managed_session()
+	if (session_agent && handover_current(queue_generation, TRUE))
+		addtimer(CALLBACK(src, PROC_REF(expire_managed_session)), max(1, managed_home_until - world.time))
 
 // The opaque, non-secret incarnation persists with the body. A replacement
 // in the same owner slot starts with a fresh value.

@@ -48,7 +48,10 @@ class GatewayRosterTests(unittest.TestCase):
         resolve = proc(GATE, "/proc/region_gateway_destination(")
         self.assertIn("owner_key_for(ckey(key), slot)", resolve)
         roster = resolve.split("if(roster)\n", 1)[1].split('request("/account"', 1)[0]
-        self.assertIn('request("/lobby/home", list("ckey" = account))', roster)
+        self.assertIn("return region_gateway_owner_route(account)", roster)
+        roster = proc(GATE, "/proc/region_gateway_owner_route(")
+        self.assertIn('request("/lobby/home", list("ckey" = owner))', roster)
+        self.assertNotIn('request("/account"', roster)
         self.assertIn('status["state"] != "NO_HOME" || home == shard_group.start_region', roster)
         self.assertNotIn("region_home_summon", roster)
         self.assertIn('return list("wait" = "The character directory cannot confirm', roster)

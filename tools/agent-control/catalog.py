@@ -64,6 +64,7 @@ ACTIONS = {
     "delete_atom": ("spawn", "Delete an object or a mob without a connected player.", _schema({"target": TARGET}, ["target"])),
     "character_spawn": ("characters", "Create a character this agent controls (no ckey needed). With job, it joins like a late joiner: that job's clothes, kit and spawn point.", _schema({"target": TARGET, "type": {"type": "string"}, "name": {"type": "string"}, "job": {"type": "string", "description": 'A late-join job title on this map, e.g. "Nomad".'}, "stay": {"type": "boolean", "description": "With job: start at the target instead of the job's spawn point."}, "origin": {"type": "string", "description": "A people of this land (id or name, e.g. \"inca\"): gives the mother tongue, name and looks. Default: the people of the birthplace."}}, ["target"])),
     "character_list": ("characters", "Characters this agent may control, including player handovers and characters that arrived from another region; departed lists characters that left through a region gate.", _schema()),
+    "character_session": ("characters", "Check the host-enrolled dedicated slot or continue its settled character with current regional custody. Returns the Gateway route when called there.", _schema({"resume": {"type": "boolean"}})),
     "character_observe": ("characters", "What a character sees, its own state, messages it heard since an id, its action queue with results since queue_since, prompts the game raised that no step answered, menu windows it was shown (text and numbered links), and sounds it heard. With since_rev (the rev of the last observe) nearby lists only rows that appeared or changed, plus nearby_removed refs. wait_s holds the call until something is new.", _schema({
         "character": CHARACTER, "radius": {"type": "integer", "minimum": 1, "maximum": 7}, "since": {"type": "integer"}, "queue_since": {"type": "integer"},
         "since_rev": {"type": "integer", "description": "rev from the previous observe: return only nearby changes"},
@@ -181,4 +182,4 @@ ACTIONS = {
     "visit_start": ("visits", "Start a nomad visit (raiders or traders) at the busiest settlement, or near a target.", _schema({"kind": {"type": "string", "enum": ["raid", "trade"]}, "target": TARGET, "size": {"type": "integer", "minimum": 2, "maximum": 6}})),
 }
 
-SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "visits", "ooc", "bug_report")
+SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report")

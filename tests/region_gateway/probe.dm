@@ -66,6 +66,9 @@ var/global/gateway_probe_runtime_error = FALSE
 /obj/map_metadata/gateway_probe/New()
 	return
 
+/obj/map_metadata/gateway_probe/managed/uses_durable_metadata()
+	return persistence
+
 /obj/map_metadata/gateway/gateway_probe/New()
 	return
 
@@ -482,6 +485,111 @@ var/global/gateway_probe_runtime_error = FALSE
 	agent_control.reload()
 	gateway_probe_check("binding/worker_with_two_slots_waits", !agent_control.managed_worker(owner) && !agent_control.managed_worker(owner_key_for("adafixture", 3)))
 
+/proc/gateway_probe_session_request(action, worker, list/args, token = "fixture_managed_value_0000000000")
+	return json_decode(agent_control.handle(list("agent" = worker, "token" = token, "action" = action, "args" = json_encode(args)), "127.0.0.1"))
+
+/proc/gateway_probe_managed_session(datum/transfer_bridge/gateway_probe/bridge)
+	var/settings = "agent managed fixture_managed_value_0000000000 managed_character\nagent other fixture_managed_value_0000000000 managed_character\nagent broad fixture_managed_value_0000000000 managed_character,observe\nmanaged_session managed earth ada 2\nmanaged_session broad earth broad 1\n"
+	fdel("config/agent-control.txt")
+	text2file(settings, "config/agent-control.txt")
+	var/owner = owner_key_for("managed@ada", 2)
+	var/list/resume = list("resume" = TRUE)
+	shard_group.configure(gateway_probe_group("gateway"))
+	bridge.ledger_base = null // the roster route does not need a local world save
+	bridge.next_answer = list("ok" = TRUE, "result" = list("state" = "NO_HOME", "region" = "gaia"))
+	var/requests = bridge.asked.len
+	var/list/r = gateway_probe_session_request("character_session", "managed", resume)
+	var/list/query = bridge.asked[bridge.asked.len]
+	gateway_probe_check("session/gateway_routes_exact_reserved_slot", r?["ok"] && r["result"]["state"] == "gateway" && r["result"]["region"] == "gaia" && bridge.asked.len == requests + 1 && query["path"] == "/lobby/home" && query["body"]["ckey"] == owner && !region_home_living_body(owner))
+	bridge.next_answer = list("ok" = TRUE, "result" = list("state" = "TRAVELLING"))
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/gateway_waits_for_travel", r?["result"]?["state"] == "waiting" && !r["result"]["region"] && !region_home_living_body(owner))
+	requests = bridge.asked.len
+	var/list/unauthorized = gateway_probe_session_request("character_session", "managed", resume, token = "wrong_fixture_value_00000000")
+	var/list/wrong = gateway_probe_session_request("character_session", "other", resume)
+	var/list/broad = gateway_probe_session_request("character_session", "broad", resume)
+	var/list/targeted = gateway_probe_session_request("character_session", "managed", list("owner" = "adafixture"))
+	gateway_probe_check("session/only_explicit_scoped_worker_and_enrolled_slot", unauthorized?["error"] == "unauthorized" && wrong?["error"] == "forbidden" && broad?["error"] == "forbidden" && targeted?["error"] == "invalid_args" && bridge.asked.len == requests)
+	shard_group.group = "elsewhere"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/other_world_group_cannot_read_slot", r?["error"] == "forbidden" && bridge.asked.len == requests)
+
+	map = new /obj/map_metadata/gateway_probe/managed
+	map.persistence = TRUE
+	shard_group.configure(gateway_probe_group("gaia"))
+	bridge.ledger_base = 0
+	persistence_player_restore_ready = TRUE
+	var/list/status = list("state" = "CLEAR", "epoch" = "fixture-epoch", "rev" = 1, "group" = "earth", "region" = "gaia", "home" = "gaia", "home_ttl" = 300)
+	bridge.custody_answer = list("ok" = TRUE, "result" = status)
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	var/list/spawned = gateway_probe_session_request("character_spawn", "managed", list("target" = "turf:12,12,1"))
+	gateway_probe_check("session/empty_slot_waits_for_ordinary_creation", r?["result"]?["reason"] == "ordinary_creation_required" && spawned?["error"] == "forbidden" && !region_home_living_body(owner))
+	var/turf/site = locate(12, 12, 1)
+	site = site.ChangeTurf(/turf/floor/dirt)
+	// Fixture-only body, registered through the normal persistence load hook.
+	var/mob/living/human/H = new(site)
+	H.persistence_owner_ckey = owner
+	H.persistence_restored = TRUE
+	map_storage.register_restored_player(H)
+	var/mob/living/human/sibling = new(locate(15, 15, 1))
+	sibling.persistence_owner_ckey = "managed@ada"
+	status["home_ttl"] = 0
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/stale_custody_cannot_attach", r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(H))
+	status["home_ttl"] = 300
+	var/list/read = gateway_probe_session_request("character_session", "managed", list())
+	gateway_probe_check("session/status_does_not_attach", read?["result"]?["state"] == "ready" && !agent_character_for(H))
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	var/grant = r?["result"]?["character"]
+	var/datum/agent_character/C = agent_character_for(H)
+	gateway_probe_check("session/restored_exact_slot_resumes_without_client", grant && C?.session_owner == owner && C.body == H && !H.client && !H.key && !agent_character_for(sibling) && !H.recipe_knowledge_exempt() && !persistence_restored_bodies[owner])
+	var/wire = H.region_travel_payload(list())
+	var/list/record = region_travel_decode(wire)
+	gateway_probe_check("session/ordinary_travel_record_carries_owner_without_grant", record?["owner"] == owner && grant && !findtext(wire, grant))
+	var/list/rows = gateway_probe_session_request("character_list", "managed", list())
+	var/list/listed = rows?["result"]?["characters"]
+	var/list/row = listed?.len == 1 ? listed[1] : null
+	var/list/faced = gateway_probe_session_request("character_act", "managed", list("character" = grant, "do" = "face", "dir" = "east"))
+	var/list/physical = gateway_probe_session_request("character_act", "managed", list("character" = agent_ref(H), "do" = "face", "dir" = "west"))
+	gateway_probe_check("session/normal_actions_use_only_managed_grant", row?["ref"] == grant && row?["kind"] == "managed" && faced?["ok"] && H.dir == EAST && physical?["error"] == "forbidden")
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/renewal_keeps_same_grant_and_body", r?["result"]?["character"] == grant && agent_character_for(H) == C && length(map_storage.local_character_bodies(owner)) == 1)
+	var/generation = C.queue_generation
+	C.queue = list(list("id" = 1, "request_id" = "fixture", "do" = "wait"))
+	status["state"] = "TRAVELLING"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/custody_loss_releases_queued_authority", r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(H) && C.queue_generation > generation && !C.queue.len && C.queue_results.len == 1 && !C.queue_results[1]["ok"])
+	status["state"] = "CLEAR"
+	H.region_arrival_pending = TRUE
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/pending_arrival_keeps_ordinary_claim", r?["result"]?["reason"] == "character_recovery" && H.region_arrival_pending && !agent_character_for(H))
+	H.region_arrival_pending = FALSE
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	var/new_grant = r?["result"]?["character"]
+	var/list/stale = gateway_probe_session_request("character_act", "managed", list("character" = grant, "do" = "face", "dir" = "west"))
+	gateway_probe_check("session/reacquisition_fences_old_grant", new_grant && new_grant != grant && stale?["error"] == "forbidden" && H.dir == EAST && length(map_storage.local_character_bodies(owner)) == 1)
+	sibling.persistence_owner_ckey = owner
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/conflicting_body_ends_current_grant", r?["result"]?["reason"] == "character_recovery" && !agent_character_for(H) && !agent_character_for(sibling))
+	sibling.persistence_owner_ckey = "managed@ada"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	new_grant = r?["result"]?["character"]
+	r = gateway_probe_session_request("character_release", "managed", list("character" = new_grant, "delete" = TRUE))
+	gateway_probe_check("session/release_cannot_delete_durable_body", r?["result"]?["released"] && !r["result"]["deleted"] && !agent_character_for(H) && !QDELETED(H))
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	C = agent_character_for(H)
+	if (C)
+		C.managed_home_until = world.time
+		C.expire_managed_session()
+	gateway_probe_check("session/expiry_releases_control_without_touching_body", C && !agent_character_for(H) && region_home_living_body(owner) == H)
+	H.set_stat(DEAD)
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("session/death_waits_for_normal_reentry", r?["result"]?["reason"] == "ordinary_reentry_required" && !agent_character_for(H) && !region_home_living_body(owner) && length(map_storage.local_character_bodies(owner)) == 1)
+	text2file("managed_session other earth ada 2\n", "config/agent-control.txt")
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	wrong = gateway_probe_session_request("character_session", "other", resume)
+	gateway_probe_check("session/duplicate_enrollment_fails_closed", r?["error"] == "forbidden" && wrong?["error"] == "forbidden")
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -493,6 +601,7 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/datum/transfer_bridge/gateway_probe/bridge = transfer_bridge
 	gateway_probe_autospawn(bridge)
 	gateway_probe_player_binding(bridge)
+	gateway_probe_managed_session(bridge)
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), "result.json")
 	world.log << "COMPLETE gateway region fixture"
 	del(world)

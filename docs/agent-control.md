@@ -242,7 +242,7 @@ cooldown, combat and crafting rules apply.
   with the `characters` scope can then drive it. AI control stops when the
   link changes or verification becomes unavailable. The player can take back
   control with the same verb at any time, including during a verifier outage.
-- **Dedicated player worker.** In a grouped Persistence world, a host can
+- **Dedicated worker for a signed-in player.** In a grouped Persistence world, a host can
   designate a worker for a single ordinary character slot with
   `player_binding <worker> <world-group> <BYOND ckey> <slot>`. The ckey is
   the durable linked BYOND account and the slot is 1–4. For example,
@@ -259,18 +259,32 @@ cooldown, combat and crafting rules apply.
 
   Confirmed departure cancels queued work from the departing session. The
   destination restores the character through the ordinary arrival and claim
-  flow, with no worker grant carried in escrow. `autopilot.py --watch` only
-  discovers grants once the player session is active. Unattended restart or
-  travel requires a signed-in player client that can follow the Gateway,
-  continue the configured slot, and confirm a new handover. The worker does
-  not provide that client. The native launcher's interactive sign-in and Join
-  only open Dream Seeker.
+  flow, with no worker grant carried in escrow. `autopilot.py --watch` discovers
+  these grants after the signed-in player has continued the slot and consented.
 
   The binding authorizes no setup, empty-slot claim, or respawn. Only the
   configured worker can drive the dedicated handover, and a managed worker
   cannot drive general handovers or spawn synthetic bodies. Research and
   crafting use ordinary player prerequisites and costs on every player
   handover.
+
+- **Dedicated managed session.** A grouped Persistence host can enroll a
+  separate identity with `managed_session <worker> <world-group> <dedicated-id>
+  <slot>`. Use a worker with only the `managed_character` scope and no admin
+  rights. The dedicated ID is 1–24 lowercase letters and digits. Its reserved
+  save owner is separate from BYOND accounts, Discord links, and legacy
+  synthetic characters. Enrollment is scoped to one slot in one group.
+  `character_session` checks the roster route on Gateway. On the authoritative
+  home, `{"resume":true}` can continue a single settled, living saved body
+  when custody and world recovery are current. Each grant has a short expiry
+  and a fresh handle. `autopilot.py --watch --managed-session` renews it on
+  the configured region before starting ordinary character actions. Releasing
+  a session leaves the body and save in place.
+
+  In this stage, a slot without a character waits for ordinary creation.
+  Customization, first Join, arrival claim, post-death entry and automated
+  following between regions still need the shared player lifecycle work.
+  Settled returns that need relocation or sleep recovery wait as well.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

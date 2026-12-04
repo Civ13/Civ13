@@ -1284,7 +1284,7 @@ var/global/list/region_stopped_alerted = list()
 /obj/structure/region_gate/proc/depart_finish(mob/living/human/H, payload, list/items, client/C)
 	// The dedicated worker's grant belongs to the departing player session.
 	var/datum/agent_character/controller = agent_character_for(H)
-	if(controller?.managed_worker)
+	if(controller?.managed_worker || controller?.session_agent)
 		controller.end_handover("cancelled: character departed")
 	log_game("Region travel: [H.persistence_owner_ckey]'s character [H.real_name] left for [destination].")
 	player_activity.depart(H, destination, payload)

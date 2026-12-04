@@ -50,6 +50,8 @@ var/global/list/agent_characters = list()
 	var/list/autospawns = list() // managed agent names from the legacy setting
 	var/list/player_binding_owners = list() // worker -> exact slot owner, or FALSE for invalid/conflicted configuration
 	var/list/player_bindings = list() // exact slot owner -> worker and world group
+	var/list/managed_sessions = list() // worker -> dedicated enrollment, or FALSE on error
+	var/list/managed_session_workers = list() // exact dedicated slot owner -> worker, or FALSE on conflict
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
 	var/list/failures = list()
 	var/list/locked_until = list()
@@ -78,6 +80,8 @@ var/global/list/agent_characters = list()
 	autospawns = list()
 	player_binding_owners = list()
 	player_bindings = list()
+	managed_sessions = list()
+	managed_session_workers = list()
 	var/line_number = 0
 	for (var/raw in splittext(text, "\n"))
 		line_number++
@@ -125,6 +129,9 @@ var/global/list/agent_characters = list()
 			if ("player_binding")
 				if (!read_player_binding(words))
 					world.log << "agent-control: invalid or conflicting player binding on line [line_number]"
+			if ("managed_session")
+				if (!read_managed_session(words))
+					world.log << "agent-control: invalid or conflicting managed session on line [line_number]"
 			else
 				world.log << "agent-control: ignored unknown line [line_number]"
 	for (var/mob/living/M in agent_characters.Copy())
@@ -132,6 +139,8 @@ var/global/list/agent_characters = list()
 		if (C?.owner_agent && autospawns[C.owner_agent])
 			C.cancel_queue("cancelled: an ordinary player character is required")
 			agent_characters -= M
+		if (C?.session_agent && !managed_session_owner(C.session_agent))
+			C.end_handover("cancelled: managed session enrollment changed")
 	for (var/client/C in clients)
 		update_handover_verbs(C)
 
@@ -163,11 +172,42 @@ var/global/list/agent_characters = list()
 		return null
 	var/worker = binding["worker"]
 	var/datum/agent_identity/A = agents[worker]
-	return player_binding_owners[worker] == owner && A?.has_scope("characters") ? worker : null
+	return !(worker in managed_sessions) && player_binding_owners[worker] == owner && A?.has_scope("characters") ? worker : null
+
+// managed_session <worker> <group> <dedicated-id> <slot>
+/datum/agent_control/proc/read_managed_session(list/words)
+	if (words.len < 2 || !agent_control_valid_name(words[2]))
+		return FALSE
+	var/worker = words[2]
+	var/worker_seen = (worker in managed_sessions)
+	managed_sessions[worker] = FALSE
+	autospawns[worker] = TRUE
+	if (words.len != 5 || !shard_id_valid(words[3]) || !is_managed_player_account("managed@[words[4]]"))
+		return FALSE
+	var/slot = text2num(words[5])
+	if (!(slot in 1 to character_slots_max) || "[slot]" != words[5])
+		return FALSE
+	var/owner = owner_key_for("managed@[words[4]]", slot)
+	var/owner_seen = (owner in managed_session_workers)
+	managed_session_workers[owner] = FALSE
+	if (worker_seen || owner_seen)
+		return FALSE
+	managed_sessions[worker] = list("owner" = owner, "group" = words[3])
+	managed_session_workers[owner] = worker
+	return TRUE
+
+/datum/agent_control/proc/managed_session_owner(datum/agent_identity/A)
+	if (!A || agents[A.name] != A || A.rights || A.scopes.len != 1 || !("managed_character" in A.scopes) || (A.name in player_binding_owners))
+		return null
+	var/list/enrollment = managed_sessions[A.name]
+	if (!islist(enrollment) || !shard_group?.enabled || enrollment["group"] != shard_group.group)
+		return null
+	var/owner = enrollment["owner"]
+	return managed_session_workers[owner] == A.name ? owner : null
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()
-	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "visits", "ooc", "bug_report")
+	return list("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report")
 
 /// Returns TRUE when name is a valid agent name (1 to 32 letters, digits, dashes or underscores).
 /proc/agent_control_valid_name(name)
@@ -273,11 +313,16 @@ var/global/list/agent_characters = list()
 	var/list/spec = agent_control_actions()[action]
 	if (!spec)
 		return error("unknown_action", "Use the discover action for the catalog.", request_id)
-	if (!A.has_scope(spec["scope"]))
+	// A dedicated credential never becomes a general character or admin
+	// credential, even if its enrollment is removed or configured incorrectly.
+	if ("managed_character" in A.scopes)
+		if (spec["scope"] != "characters" || action == "character_spawn" || !managed_session_owner(A))
+			return error("forbidden", "This credential is limited to its enrolled managed session.", request_id)
+	else if (!A.has_scope(spec["scope"]))
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
 	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
-	if (!(spec["scope"] in list("observe", "vars_read")))
+	if (action != "character_session" && !(spec["scope"] in list("observe", "vars_read")))
 		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
@@ -351,6 +396,7 @@ var/global/list/agent_characters = list()
 		"delete_atom" = list("scope" = "spawn"),
 		"character_spawn" = list("scope" = "characters"),
 		"character_list" = list("scope" = "characters"),
+		"character_session" = list("scope" = "characters"),
 		"character_observe" = list("scope" = "characters"),
 		"character_view" = list("scope" = "characters"),
 		"character_act" = list("scope" = "characters"),
@@ -391,6 +437,7 @@ var/global/list/agent_characters = list()
 		if ("delete_atom") return act_delete_atom(A, req)
 		if ("character_spawn") return act_character_spawn(A, req)
 		if ("character_list") return act_character_list(A, req)
+		if ("character_session") return act_character_session(A, req)
 		if ("character_observe") return act_character_observe(A, req)
 		if ("character_view") return act_character_view(A, req)
 		if ("character_act") return act_character_act(A, req)

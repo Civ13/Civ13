@@ -42,12 +42,19 @@ var/global/list/persistence_player_claims = list()
 	var/name = copytext(account, 7)
 	return ckey(name) == name
 
+// Reserved for dedicated managed sessions. Neither BYOND nor the legacy
+// synthetic agent account can name one of these identities.
+/proc/is_managed_player_account(account)
+	if(!istext(account) || length(account) < 9 || length(account) > 32 || copytext(account, 1, 9) != "managed@") return FALSE
+	var/name = copytext(account, 9)
+	return ckey(name) == name
+
 /proc/persistence_owner_valid(account)
 	if(!istext(account) || !length(account)) return FALSE
 	var/slot = owner_key_slot(account)
 	if(!slot) return FALSE
 	if(slot > 1) return persistence_owner_valid(owner_key_account(account)) // valid when its account is
-	if(is_account_key(account) || is_agent_account(account)) return TRUE
+	if(is_account_key(account) || is_agent_account(account) || is_managed_player_account(account)) return TRUE
 	return ckey(account) == account && !persistence_guest_account(account)
 
 // Character slots (docs/character-slots.md). Slot 1 owns a

@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -1399,6 +1399,38 @@ class AutopilotTests(unittest.TestCase):
         dead = {"ref": "[0x3]", "kind": "managed", "stat": 2, "waiting": True}
         self.assertEqual([bound], autopilot.watch_targets([bound, ordinary, dead], {}, 1000.0))
         self.assertEqual([], autopilot.watch_targets([ordinary, dead], {}, 1000.0))
+
+    def test_managed_watch_renews_before_starting_the_current_grant(self):
+        from tempfile import TemporaryDirectory
+
+        calls, launched, sleeps = [], [], []
+
+        class Client:
+            def request(self, action, args=None):
+                calls.append((action, args))
+                if len(calls) == 1:
+                    return {"ok": True, "result": {"state": "waiting", "reason": "custody_unconfirmed"}}
+                if action == "character_session":
+                    return {"ok": True, "result": {"state": "active", "character": "session:current"}}
+                return {"ok": True, "result": {"characters": [
+                    {"ref": "session:current", "name": "Ada", "kind": "managed", "stat": 0, "waiting": True}]}}
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        def popen(command, **kwargs):
+            launched.append(command)
+            return autopilot.argparse.Namespace(poll=lambda: 0)
+
+        with TemporaryDirectory() as folder:
+            args = autopilot.argparse.Namespace(managed_session=True, goal="Gather flint", log_dir=folder)
+            self.assertEqual(autopilot.watch(Client(), args, sleep=sleep, popen=popen), 0)
+        self.assertEqual(calls, [("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}), ("character_list", None)])
+        self.assertEqual(sleeps, [5, 5])
+        self.assertEqual([command[4] for command in launched], ["session:current"])
 
     def test_player_help_config_is_optional(self):
         self.assertEqual(autopilot.load_player_help_config(str(ROOT / "does-not-exist.json")), {})
