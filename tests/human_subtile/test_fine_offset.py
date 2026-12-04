@@ -84,7 +84,7 @@ class FineOffsetContracts(unittest.TestCase):
         self.assertIn('name = "ALT+L"\n\t\tcommand = "looc"', SKIN)
         command = MOVE.split('/client/verb/fine_offset_start', 1)[1].split('/client/verb/', 1)[0]
         self.assertIn('mob.movement_fine = TRUE', command)
-        self.assertIn('FINE_STEP_NUDGE)', command)
+        self.assertIn('FINE_STEP_NUDGE, human_input = FALSE)', command)
         self.assertNotIn('spawn', command)
         self.assertNotIn('sleep', command)
         self.assertNotRegex(MODULE + MOVE, r'var/[^\n]*alt_held')
@@ -117,7 +117,7 @@ class FineOffsetContracts(unittest.TestCase):
 
     def test_held_slide_runs_at_the_ordinary_pace_and_stops_on_release(self):
         machine = (ROOT / 'code/movementMachine.dm').read_text()
-        self.assertIn('M.client.Move(get_step(M, movedir), movedir, diag, M.held_fine_step())', machine)
+        self.assertIn('C.Move(get_step(M, movedir), movedir, diag, M.held_fine_step(), human_input = FALSE)', machine)
         self.assertIn('(!M.movement_fine || world.time >= M.client.fine_offset_glide_at)', machine)
         self.assertIn('return ishuman(src) ? FINE_STEP_FREE : FALSE', MOVE)
         # A held slide covers a whole tile's distance in 16 pulses on the
@@ -150,7 +150,7 @@ class FineOffsetContracts(unittest.TestCase):
 
     def test_plain_keys_slide_freely_with_tile_fallback(self):
         for d in ('NORTH', 'SOUTH', 'EAST', 'WEST'):
-            self.assertIn(f'Move(get_step(mob, {d}), {d}, FALSE, mob.held_fine_step())', MOVE)
+            self.assertIn(f'Move(get_step(mob, {d}), {d}, FALSE, mob.held_fine_step(), human_input = FALSE)', MOVE)
         body = MOVE.split('/client/Move(', 1)[1].split('if (ishuman(mob))\n\t\tvar/mob/living/human/subtile_input_actor', 1)[0]
         self.assertIn('if (fine_step == FINE_STEP_FREE)\n\t\tfine_step = FALSE', body)
         self.assertIn('human_subtile_fine_ready(direct) && (free_actor.human_subtile_climb_ready() || !free_actor.human_subtile_trench_near(direct))', body)

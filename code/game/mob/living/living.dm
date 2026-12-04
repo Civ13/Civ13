@@ -817,7 +817,11 @@ default behaviour is:
 /mob/living/verb/resist()
 	set name = "Resist"
 	set category = "IC"
+	if (usr == src && client)
+		client.agent_human_input()
+	return attempt_resist()
 
+/mob/living/proc/attempt_resist()
 	if (!stat && canClick())
 		setClickCooldown(20)
 		resist_grab()

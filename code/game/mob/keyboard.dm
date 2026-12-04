@@ -2,7 +2,8 @@
 /mob/verb/on_press_spacebar()
 
 	set category = null
-
+	if (usr == src && client)
+		client.agent_human_input()
 	if (ishuman(src) && !src.stat)
 		var/mob/living/human/H = src
 		if (H.using_drone)
@@ -16,7 +17,7 @@
 /client/verb/attack_direction()
 	set name = "attack-direction"
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!mob)
 		return
 

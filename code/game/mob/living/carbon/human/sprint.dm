@@ -86,6 +86,7 @@
 /client/verb/m_intent_sprint()
 	set name = "m-intent-sprint"
 	set hidden = TRUE
+	agent_human_input()
 	if (!ishuman(mob))
 		return
 	var/mob/living/human/H = mob
