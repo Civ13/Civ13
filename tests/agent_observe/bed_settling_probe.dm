@@ -2,9 +2,6 @@
 // province rules below run on the compiled game, with no client attached.
 /obj/map_metadata/observe_probe/var/bed_fixture = FALSE
 
-/obj/map_metadata/observe_probe/uses_durable_metadata()
-	return bed_fixture || ..()
-
 /proc/observe_bed_lease(x, assigned = TRUE)
 	var/datum/agent_character/player = observe_character(x, 26, "Bed fixture [x]")
 	var/mob/living/human/H = player.body

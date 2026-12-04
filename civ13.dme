@@ -1681,6 +1681,8 @@
 #include "code\modules\agent_control\agent_autospawn.dm"
 #include "code\modules\agent_control\agent_characters.dm"
 #include "code\modules\agent_control\disconnect_protection.dm"
+#include "code\modules\agent_control\inactive_slot_jobs.dm"
+#include "code\modules\agent_control\inactive_dispatch.dm"
 #include "code\modules\agent_control\agent_doors.dm"
 #include "code\modules\agent_control\agent_movement.dm"
 #include "code\modules\agent_control\agent_prompts.dm"

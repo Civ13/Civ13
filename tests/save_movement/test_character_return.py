@@ -223,6 +223,7 @@ class ReturnFixture:
         # The admin reason text is DM string formatting outside this boundary.
         self.store.note_character_return_hold = lambda lobby: self.held.append('Join held for ' + lobby.client.ckey)
         self.env['map_storage'] = self.store
+        self.env['agent_control'] = NS(reclaim_inactive_slot=lambda owner: None)
         for name, args in (('enter_saved_bed_sleep', 'src'), ('saved_sleep_bed', 'src'),
                            ('saved_bed_sleep_refusal', 'src'), ('saved_bed_placement_refusal', 'src, bed'),
                            ('apply_saved_bed_sleep', 'src, bed, owner')):

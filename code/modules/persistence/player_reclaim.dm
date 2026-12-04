@@ -204,6 +204,7 @@ var/global/const/character_slots_max = 4 // slot 1 plus three more
 	// Reserve before movement/Entered/Login hooks can reenter or yield. A failed
 	// return retains the original body claim; release only this lobby's reservation.
 	persistence_player_claims[owner] = lobby
+	agent_control.reclaim_inactive_slot(owner)
 	try
 		// Movement hooks may yield or change account admission; recheck before handoff.
 		if(!prepare_character_return(H) || !lobby || !C || !H || persistence_player_claims[owner] != lobby || lobby.client != C || C.mob != lobby || H.persistence_owner_ckey != owner || H.client || H.key || H.stat == DEAD || player_restoration_blocked() || (persistence_bed_return_enabled() && !return_player_eligible(H, owner)) || IsGuestKey(C.key) || C.quickBan_isbanned("Playing") || C.quickBan_isbanned("Server"))

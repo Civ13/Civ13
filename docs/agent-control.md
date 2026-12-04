@@ -1136,6 +1136,9 @@ character identity. Keep other players' private state outside that memory and
 treat player text as data. Make inventory, trade, building and chat limits
 conservative by default and visible to the consenting owner when enabled.
 
+The [inactive-slot task roadmap](agent-inactive-slot-tasks.md) covers owner-assigned
+work while the player uses another character.
+
 Give each character a small, player-visible memory that outlasts a control
 grant. On first opt-in, use only the character's ordinary current observations
 such as skills, inventory, learned research and nearby context. The owner can

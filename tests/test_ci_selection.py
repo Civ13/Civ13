@@ -459,6 +459,7 @@ class SelectionTests(unittest.TestCase):
                      'tests/agent_control/test_action_contract.py',
                      'tests/agent_control/test_navigation_replay.py',
                      'tests/agent_control/test_needs_routines.py',
+                     'tests/agent_control/test_inactive_jobs.py',
                      'tests/agent_control/test_voice.py'):
             with self.subTest(path=path), patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
                 self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
@@ -499,12 +500,13 @@ class SelectionTests(unittest.TestCase):
                         selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request')
 
     def test_action_contract_native_probe_remains_manual_only(self):
-        path = 'tests/agent_observe/action_contract_probe.dm'
-        self.assertEqual(selection.AGENT_OBSERVE_MANUAL_NATIVE, {path})
-        with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
-            self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
-            with patch.object(selection, 'AGENT_OBSERVE_MANUAL_NATIVE', frozenset()):
-                self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), ['tests/agent_observe'])
+        paths = {'tests/agent_observe/action_contract_probe.dm', 'tests/agent_observe/inactive_slot_probe.dm'}
+        self.assertEqual(selection.AGENT_OBSERVE_MANUAL_NATIVE, paths)
+        for path in paths:
+            with self.subTest(path=path), patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
+                self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
+                with patch.object(selection, 'AGENT_OBSERVE_MANUAL_NATIVE', frozenset()):
+                    self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), ['tests/agent_observe'])
         # Existing admission for unrelated observe fixtures is not broadened or exempted.
         other = 'tests/agent_observe/unreviewed.dm'
         with patch.object(selection.subprocess, 'check_output', return_value=(other + '\0').encode()):
