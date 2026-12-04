@@ -365,11 +365,20 @@ This saves us from having to call add_fingerprint() any time something is put in
 				update_inv_ears(0)
 				update_inv_wear_mask(0)
 		update_inv_head()
-	else if (W == l_ear)
-		l_ear = null
-		update_inv_ears()
-	else if (W == r_ear)
-		r_ear = null
+	else if (W == l_ear || W == r_ear)
+		var/from_left = W == l_ear
+		var/obj/item/removed = W
+		var/obj/item/other_ear = from_left ? r_ear : l_ear
+		if (from_left)
+			l_ear = null
+		else
+			r_ear = null
+		if (istype(removed) && (removed.slot_flags & SLOT_TWOEARS) && istype(other_ear, /obj/item/clothing/ears/offear))
+			if (from_left)
+				r_ear = null
+			else
+				l_ear = null
+			qdel(other_ear)
 		update_inv_ears()
 	else if (W == shoes)
 		shoes = null
