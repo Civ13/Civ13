@@ -2140,6 +2140,7 @@
 #include "code\modules\naval\ship_edge_crossing.dm"
 #include "code\modules\naval\ship_edge_approach.dm"
 #include "code\modules\naval\sleep_sailing.dm"
+#include "code\modules\naval\sea_berth_passage.dm"
 #include "code\modules\naval\ship_raise.dm"
 #include "code\modules\naval\ship_fishing.dm"
 #include "code\modules\naval\standing_requests.dm"

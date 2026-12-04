@@ -1,0 +1,178 @@
+// Closed to clients, with synthetic owners and a real disposable transfer ledger.
+#define BERTH_PASSENGER "@2berthsailor"
+#define BERTH_PILOT "berthpilot"
+#define BERTH_DESTINATION "berthdestination"
+#define BERTH_SOURCE "berthsource"
+
+/datum/sleep_sailing/boat_probe/pilot_session_valid(mob/living/human/pilot)
+	return pilot.persistence_owner_ckey == BERTH_PILOT
+
+/obj/structure/hull_tiller/berth_probe/crossing_player_present(mob/living/human/H)
+	return H.persistence_owner_ckey in list(BERTH_PASSENGER, BERTH_PILOT)
+
+/datum/transfer_bridge/berth_probe
+	var/sequence = 0
+	var/transfer_id
+
+/datum/transfer_bridge/berth_probe/request(path, list/body, list/http_meta)
+	var/id = ++sequence
+	text2file(json_encode(list("path" = path, "body" = body)), "berth-request-[id]")
+	var/deadline = world.timeofday + 50
+	while (!fexists("berth-reply-[id]") && world.timeofday < deadline)
+		sleep(1)
+	if (!fexists("berth-reply-[id]"))
+		throw EXCEPTION("No ledger reply for [path]")
+	var/list/answer = json_decode(file2text("berth-reply-[id]"))
+	if (path == "/escrow" && answer["ok"])
+		transfer_id = answer["result"]["transfer_id"]
+	return answer
+
+/datum/shard_group/berth_probe
+	var/capable = TRUE
+	var/datum/sleep_sailing/cancel_on_poll
+	var/polls = 0
+
+/datum/shard_group/berth_probe/poll_peer(peer)
+	polls++
+	if (cancel_on_poll)
+		cancel_on_poll.stop("You chose to wake up.")
+		cancel_on_poll = null
+	return record(peer, list("region" = peer, "group" = group, "sea_berth_passage" = capable), world.time)
+
+/proc/sea_berth_probe(region)
+	var/area/A = get_area(locate(1, 1, 1))
+	A.location = AREA_OUTSIDE
+	A.climate = "temperate"
+	for (var/turf/W in block(locate(1, 1, 1), locate(40, 40, 1)))
+		W.ChangeTurf(/turf/floor/beach/water/deep, FALSE, FALSE)
+	shard_group = new /datum/shard_group/berth_probe
+	shard_group.enabled = TRUE
+	shard_group.edge_travel_oceans = TRUE
+	shard_group.group = "fixture"
+	shard_group.region = region
+	var/peer = region == BERTH_SOURCE ? BERTH_DESTINATION : BERTH_SOURCE
+	shard_group.peers = list()
+	shard_group.peers[peer] = list("name" = "Fixture coast", "state" = "UP")
+	world_sea_links[BERTH_SOURCE] = list("north" = list(BERTH_DESTINATION = list(0, 1)))
+	world_sea_links[BERTH_DESTINATION] = list("south" = list(BERTH_SOURCE = list(0, 1)))
+	var/datum/transfer_bridge/berth_probe/bridge = new
+	transfer_bridge = bridge
+	bridge.port = 14000
+	bridge.token = "fixture-only"
+	bridge.ledger_base = 0
+	bridge.peers = list(peer)
+	if (region == BERTH_SOURCE)
+		sea_berth_probe_depart(bridge)
+	else
+		sea_berth_probe_arrive(bridge)
+
+/proc/sea_berth_probe_order(obj/structure/hull_tiller/T, mob/living/human/H, obj/structure/bed/B)
+	var/datum/sleep_sailing/boat_probe/order = new(T, H, B, BERTH_DESTINATION, TRUE)
+	order.owner = H.persistence_owner_ckey
+	var/why = order.arm()
+	boat_check(!why && H.enter_bed_sleep(), "the exact slot authorises one crossing and uses normal bed sleep: [why]")
+	H.set_stat(UNCONSCIOUS)
+	order.start(B)
+	var/deadline = world.time + 50
+	while (!order.berth_ready && order.installed() && world.time < deadline)
+		sleep(1)
+	boat_check(order.berth_ready && !T.craft.speed && H.inducedSSD, "the sleeper has fresh custody and no helm movement")
+	return order
+
+/proc/sea_berth_probe_depart(datum/transfer_bridge/berth_probe/bridge)
+	for (var/x in 27 to 29)
+		for (var/y in 36 to 38)
+			var/obj/covers/repairedfloor/ship/F = new(locate(x, y, 1))
+			F.updateturf()
+	var/obj/structure/hull_tiller/berth_probe/T = new(locate(28, 37, 1))
+	var/why = T.commission("Fixture passage hull", NORTH)
+	boat_check(!why && T.craft, "commission the exact berth hull: [why]")
+	if (!T.craft)
+		return
+	var/list/edge = T.body().sea_edge_link()
+	boat_check(edge?[1] == BERTH_DESTINATION, "the authored north edge points to the destination")
+	if (edge?[1] != BERTH_DESTINATION)
+		return
+	new /obj/structure/vehicleparts/movement/sail(locate(29, 38, 1))
+	var/mob/living/human/H = new(locate(27, 37, 1))
+	H.age = 30
+	H.take_persistence_ownership(BERTH_PASSENGER)
+	var/obj/structure/bed/B = new(H.loc)
+	B.anchored = TRUE
+	B.persistence_bed_owner_ckey = BERTH_PASSENGER
+	var/mob/living/human/pilot = new(locate(28, 36, 1))
+	pilot.age = 30
+	pilot.take_persistence_ownership(BERTH_PILOT)
+	T.craft.set_anchor(FALSE)
+	var/datum/sleep_sailing/boat_probe/order = sea_berth_probe_order(T, H, B)
+	var/list/load = sea_crossing_pack(T)
+	var/list/extra = list("voyage" = "berth-probe", "ship" = load["record"], "sea_edge" = list(edge[2], edge[3]), "sea_berth" = order.berth_record())
+	boat_check(region_travel_decode(H.region_travel_payload(list(), null, null, extra)) && region_travel_decode(pilot.region_travel_payload(list())), "both fixture characters and the packed berth pass the ordinary payload decoder")
+	boat_check(T.cross(BERTH_DESTINATION, pilot, null, list(edge[2], edge[3])) && !bridge.transfer_id, "ordinary travel refuses an unconscious passenger without its grant")
+	boat_check(order.passage_refusal(H, BERTH_DESTINATION) && order.passage_refusal(pilot, BERTH_SOURCE), "the passenger cannot act as helm and the grant cannot change destination")
+	B.persistence_bed_owner_ckey = BERTH_PILOT
+	boat_check(order.passage_refusal(pilot, BERTH_DESTINATION), "losing the assigned berth revokes eligibility")
+	B.persistence_bed_owner_ckey = BERTH_PASSENGER
+	pilot.stunned = 3
+	boat_check(order.passage_refusal(pilot, BERTH_DESTINATION), "an incapacitated pilot cannot use a passage")
+	pilot.stunned = 0
+	var/expiry = order.until
+	order.until = world.time
+	boat_check(order.passage_refusal(pilot, BERTH_DESTINATION), "the expired grant is refused")
+	order.until = expiry
+	var/datum/shard_group/berth_probe/group = shard_group
+	group.capable = FALSE
+	why = T.sea_edge_continue(pilot)
+	boat_check(why && group.polls == 1 && !bridge.transfer_id && H.inducedSSD && !T.crossing_hold && !H.travel_held(), "an earlier receiver leaves hull, ordinary sleep and restored helm here: [why]")
+	H.finish_wake_up()
+	boat_wake(H)
+	group.capable = TRUE
+	order = sea_berth_probe_order(T, H, B)
+	group.cancel_on_poll = order
+	why = T.sea_edge_continue(pilot)
+	boat_check(why && group.polls == 2 && !group.cancel_on_poll && !bridge.transfer_id && !order.installed() && H.inducedSSD && !T.crossing_hold && !H.travel_held(), "a wake request during the final peer check revokes before any escrow write: [why]")
+	H.finish_wake_up()
+	boat_wake(H)
+	order = sea_berth_probe_order(T, H, B)
+	var/life = H.scholar_life_id
+	why = T.sea_edge_continue(pilot)
+	boat_check(!why && bridge.transfer_id && QDELETED(T) && QDELETED(H) && QDELETED(pilot), "ordinary helm and gate recorded both travellers and removed the source hull: [why]")
+	if (bridge.transfer_id)
+		text2file(json_encode(list("id" = bridge.transfer_id, "effects" = bridge.applied, "life" = life)), "berth-escrow.json")
+
+/proc/sea_berth_probe_arrive(datum/transfer_bridge/berth_probe/bridge)
+	var/list/receipt = json_decode(file2text("berth-arrival.json"))
+	var/list/result = bridge.begin_import(receipt["id"], TRUE)
+	var/list/payloads = result?["payloads"]
+	boat_check(payloads?.len == 2, "the destination imports the ordinary two-member escrow")
+	if (payloads?.len != 2)
+		return
+	var/list/P = region_travel_decode(payloads[1])
+	boat_check(P?["owner"] == BERTH_PASSENGER && P["sea_berth"] && region_travel_decode(payloads[2])?["owner"] == BERTH_PILOT, "only the exact passenger with the hull has a berth receipt")
+	var/list/wrong = json_decode(payloads[1])
+	var/list/entry = wrong["sea_berth"]
+	entry["owner"] = BERTH_PILOT
+	boat_check(!region_travel_decode(json_encode(wrong)), "substituting someone else's berth is refused by normal decode")
+	entry["owner"] = BERTH_PASSENGER
+	entry["x"] = 100
+	boat_check(!region_travel_decode(json_encode(wrong)), "a receipt without its packed berth is refused by normal decode")
+	region_travel_arrive(payloads, TRUE, locate(20, 20, 1))
+	var/obj/structure/hull_tiller/T = sea_crossing_ship(P?["voyage"])
+	var/list/people = map_storage.local_character_bodies(BERTH_PASSENGER)
+	var/mob/living/human/H = people?[1]
+	var/turf/deck = sea_berth_turf(P, T, TRUE)
+	var/obj/structure/bed/B = locate() in deck
+	boat_check(T && people.len == 1 && B?.persistence_bed_owner_ckey == BERTH_PASSENGER && H.loc == B.loc && H.inducedSSD && H.sleeping && H.scholar_life_id == receipt["life"] && H.offline_sleep_protection_lifted, "the same life remains asleep in its assigned berth on the arrived hull without gaining protection")
+	boat_check(H && region_travel_waiting_body(BERTH_PASSENGER) == H, "the sleeper waits for its owner's normal player claim")
+	var/list/pilots = map_storage.local_character_bodies(BERTH_PILOT)
+	var/mob/living/human/pilot = pilots?[1]
+	boat_check(pilots.len == 1 && T?.body()?.contains(pilot?.loc) && !pilot.inducedSSD, "the separate awake pilot arrives aboard normally")
+	region_travel_arrive(list(payloads[1]), TRUE, locate(20, 20, 1))
+	boat_check(length(map_storage.local_character_bodies(BERTH_PASSENGER)) == 1 && sea_crossing_ship(P?["voyage"]) == T && H?.inducedSSD, "an arrival replay adds no sleeper or hull")
+	sleep(5) // Let the two ordinary asynchronous arrival notices reach the agent.
+	text2file(json_encode(bridge.applied), "berth-import-effects.json")
+
+#undef BERTH_PASSENGER
+#undef BERTH_PILOT
+#undef BERTH_DESTINATION
+#undef BERTH_SOURCE

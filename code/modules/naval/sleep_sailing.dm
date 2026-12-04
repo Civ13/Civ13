@@ -29,8 +29,14 @@
 	var/until
 	var/proven_until = 0
 	var/sailing = FALSE
+	var/passage = FALSE
+	var/berth_ready = FALSE
+	var/sealed = FALSE
+	var/datum/travel_hold/passage_hold
+	var/datum/travel_hold/escrow_hold
+	var/client/passage_pilot_session
 
-/datum/sleep_sailing/New(obj/structure/hull_tiller/T, mob/living/human/H, obj/structure/bed/B, region)
+/datum/sleep_sailing/New(obj/structure/hull_tiller/T, mob/living/human/H, obj/structure/bed/B, region, allow_passage = FALSE)
 	..()
 	helm = T
 	ship = T?.craft
@@ -42,6 +48,7 @@
 	linked_id = agent_player_discord_link(owner)
 	berth = B
 	destination = region
+	passage = allow_passage
 	source = shard_group?.region
 	heading = hull?.heading()
 	place = sea_edge_place(region)
@@ -83,15 +90,16 @@
 		return "The commissioned hull or helm authorization changed."
 	if (!berth || !berth.valid_sleep_bed(sailor) || berth.persistence_bed_owner_ckey != owner || sailor.loc != berth.loc || !hull.contains(berth.loc))
 		return "Stay in your assigned berth on this hull."
-	if (ship.anchored || ship.turning_to || ship.grapple || helm.voyage || helm.crossing_hold_current() || ship.ledger?.dived || ship.ledger?.depth_disabled || ship.gangplank_refusal())
+	if ((!passage && ship.anchored) || ship.turning_to || ship.grapple || helm.voyage || (!passage_hold?.active() && helm.crossing_hold_current()) || ship.ledger?.dived || ship.ledger?.depth_disabled || ship.gangplank_refusal())
 		return "The hull is held, turning, or unable to sail freely."
-	if (sailor.travel_held() || sailor.region_arrival_pending || sailor.event_return_spot_pending || train_escrow_account_held(owner) || persistence_admission_changed(admission) || persistence_sleep_transfer_blocked() || bridge != transfer_bridge || !bridge?.ready())
+	if ((sailor.travel_held() && sailor.travel_hold != passage_hold && sailor.travel_hold != escrow_hold) || sailor.region_arrival_pending || sailor.event_return_spot_pending || train_escrow_account_held(owner) || persistence_admission_changed(admission) || persistence_sleep_transfer_blocked() || bridge != transfer_bridge || !bridge?.ready())
 		return "Character custody or the world is unavailable."
-	if (sailor.character_picker_waking || (sailing && (!sailor.inducedSSD || !sailor.sleeping)))
+	if (sailor.character_picker_waking || ((sailing || berth_ready) && (!sailor.inducedSSD || !sailor.sleeping)))
 		return "You are waking or have left bed sleep."
-	for (var/mob/living/L in hull.aboard())
-		if (L != sailor && L.stat != DEAD)
-			return "This approach requires the authorised sleeper to be the only living crew member aboard."
+	if (!passage)
+		for (var/mob/living/L in hull.aboard())
+			if (L != sailor && L.stat != DEAD)
+				return "This approach requires the authorised sleeper to be the only living crew member aboard."
 	if (world.time >= until || (sailing && (world.time >= proven_until || ship.speed != VESSEL_SPEED_SLOW)))
 		return "The order expired, stopped, or lost its custody check."
 	if (source != shard_group.region || !sea_edge_travel_on() || !shard_group.peers[destination] || shard_group.peer_transfers_held(destination) || hull.heading() != heading)
@@ -99,6 +107,11 @@
 	var/rest = helm.landfall_rest_refusal()
 	if (rest)
 		return rest
+	if (passage)
+		var/list/edge = hull.sea_edge_link()
+		if (edge?[1] != destination || shard_group.peers[destination]["state"] != "UP" || ship.speed)
+			return "The ship must hold at the chosen crossing and the destination must be awake."
+		return null
 	var/list/bounds = hull.sea_edge_bounds()
 	var/list/ahead = bounds ? sea_approach_ahead(source, bounds, heading, SLEEP_SAILING_REACH) : null
 	var/list/route = ahead?[1]
@@ -117,13 +130,13 @@
 		return "The sailor or helm is already occupied."
 	sailor.sleep_sailing = src
 	ship.sleep_sailing = src
-	report("Assisted approach toward [place] prepared. Use Sleep in this berth to set off.")
+	report(passage ? "Sleeping passage to [place] prepared. Use Sleep here, then an awake sailor can take her across." : "Assisted approach toward [place] prepared. Use Sleep in this berth to set off.")
 	addtimer(CALLBACK(src, PROC_REF(watch)), 1 SECOND)
 	return null
 
 /datum/sleep_sailing/proc/start(obj/structure/bed/B)
 	set waitfor = FALSE
-	if (!installed() || sailing || B != berth || !sailor.inducedSSD || !sailor.sleeping)
+	if (!installed() || sailing || berth_ready || B != berth || !sailor.inducedSSD || !sailor.sleeping)
 		return
 	if (!refresh_custody() || !installed())
 		if (installed())
@@ -133,6 +146,10 @@
 	if (why || ship.speed || ship.hop_timer)
 		stop(why || "The helm is already in use.")
 		return
+	if (passage)
+		berth_ready = TRUE
+		report("Sleeping passage to [place] is ready for the awake helm.")
+		return
 	sailing = TRUE
 	until = world.time + SLEEP_SAILING_LIMIT
 	ship.set_speed(VESSEL_SPEED_SLOW)
@@ -140,13 +157,13 @@
 		report("Assisted approach underway toward [place]. The helm will stop at the crossing.")
 
 /datum/sleep_sailing/proc/watch()
-	if (!installed())
+	if (!installed() || sealed)
 		return
 	var/why = refusal()
 	if (why)
 		stop(why)
 		return
-	if (sailing && world.time + (SLEEP_SAILING_PROOF - SLEEP_SAILING_REFRESH) >= proven_until && !refresh_custody())
+	if ((sailing || berth_ready) && !passage_hold && world.time + (SLEEP_SAILING_PROOF - SLEEP_SAILING_REFRESH) >= proven_until && !refresh_custody())
 		if (installed())
 			stop("The home land could not confirm clear custody.")
 		return
@@ -173,6 +190,9 @@
 		to_chat(sailor, SPAN_NOTICE(message))
 
 /datum/sleep_sailing/proc/stop(reason)
+	if (sealed)
+		report("The crossing is being recorded. Wait for the result before waking or reclaiming.")
+		return FALSE
 	if (ship?.sleep_sailing == src)
 		ship.sleep_sailing = null
 		if (sailing && !QDELETED(ship))
@@ -180,33 +200,35 @@
 	sailing = FALSE
 	if (sailor?.sleep_sailing == src)
 		sailor.sleep_sailing = null
-		report("Assisted sailing stopped. [reason]")
+		report("Helm order cancelled. [reason]")
+	return TRUE
 
 /obj/structure/hull_tiller/proc/sleep_sailing_helm_input(mob/living/human/H)
 	if (craft?.sleep_sailing?.sailing && H && !H.incapacitated() && get_dist(H, src) <= 1 && craft.helm_access(H) == CRAFT_HELM_FREE)
 		craft.sleep_sailing.stop("The crew took the helm.")
 
-/obj/structure/hull_tiller/proc/offer_sleep_sailing(mob/living/human/H)
+/obj/structure/hull_tiller/proc/offer_sleep_sailing(mob/living/human/H, allow_passage = FALSE)
 	if (!H?.client || H.client.mob != H || H.incapacitated() || get_dist(H, src) > 1 || !craft || craft.helm_access(H) != CRAFT_HELM_FREE)
 		return
 	var/obj/structure/bed/B = H.saved_sleep_bed()
 	if (!B || B.persistence_bed_owner_ckey != H.client.owner_key() || !body()?.contains(B.loc))
-		to_chat(H, SPAN_WARNING("Stand in your assigned berth next to this helm to prepare an assisted approach."))
+		to_chat(H, SPAN_WARNING("Stand in your assigned berth next to this helm to prepare an order."))
 		return
 	var/datum/craft_body/built/ship_body = body()
 	var/list/bounds = ship_body.sea_edge_bounds()
 	var/list/ahead = bounds && sea_edge_travel_on() ? sea_approach_ahead(shard_group.region, bounds, ship_body.heading(), SLEEP_SAILING_REACH) : null
-	var/list/route = ahead?[1]
+	var/list/route = allow_passage ? ship_body.sea_edge_link() : ahead?[1]
 	var/destination = route?[1]
 	if (!destination || destination == shard_group.region || !shard_group.peers[destination])
-		to_chat(H, SPAN_WARNING("Bring the ship within eight tiles of a known sea crossing on her current heading."))
+		to_chat(H, SPAN_WARNING(allow_passage ? "Bring the ship to the chosen crossing first." : "Bring the ship within eight tiles of a known sea crossing on her current heading."))
 		return
-	var/datum/sleep_sailing/order = new(src, H, B, destination)
+	var/datum/sleep_sailing/order = new(src, H, B, destination, allow_passage)
 	var/why = order.refusal()
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 		return
-	var/choice = WWinput(H, "When you sleep in this berth, the ship can sail slowly toward [order.place] and stop at the crossing. Awake crew must take her across with the normal helm.", "Assisted sailing", "Cancel", list(order.place, "Cancel"))
+	var/prompt = allow_passage ? "Allow one crossing to [order.place] while you sleep in this berth? An awake sailor must order the crossing at the helm." : "When you sleep in this berth, the ship can sail slowly toward [order.place] and stop at the crossing. Awake crew must take her across with the normal helm."
+	var/choice = WWinput(H, prompt, "Helm order", "Cancel", list(order.place, "Cancel"))
 	if (choice != order.place || QDELETED(src) || get_dist(H, src) > 1 || H.incapacitated())
 		return
 	why = order.arm()

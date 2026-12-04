@@ -647,7 +647,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		notes += sleep_picker_body.sleep_sailing_status
 	var/list/actions = list(panel_button("Open the character lobby", "gateway_roster", disabled = !!refusal))
 	if(sleep_picker_body.sleep_sailing)
-		actions += list(panel_button("Cancel assisted sailing", "cancel_sleep_sailing"))
+		var/datum/sleep_sailing/order = sleep_picker_body.sleep_sailing
+		actions += list(panel_button(order.passage ? "Cancel sleeping passage" : "Cancel assisted sailing", "cancel_sleep_sailing", disabled = order.sealed))
 	var/list/sections = list(panel_section("While you sleep", notes = notes, items = items, buttons = actions))
 	if(shown.len)
 		var/list/rows = list()
@@ -675,7 +676,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 				if(why)
 					to_chat(C, SPAN_WARNING(why))
 				else
-					sleep_picker_body.sleep_sailing?.stop("You left for the character lobby.")
+					if(sleep_picker_body.sleep_sailing && !sleep_picker_body.sleep_sailing.stop("You left for the character lobby."))
+						return TRUE
 					if(!region_gateway_open_roster(C))
 						to_chat(C, SPAN_WARNING("The gateway lobby is not available right now. Your character is still asleep here."))
 		return TRUE

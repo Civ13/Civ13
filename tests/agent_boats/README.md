@@ -37,3 +37,10 @@ authored sea edge. It uses the ordinary movement and helm hooks with a
 synthetic player session and read-only custody reply. It checks launch, a
 manual helm takeover, destination refusal, obstruction, and a full stop at
 the selected crossing. The game sockets stay closed.
+
+The sleeping-passenger case runs two closed worlds and separate transfer
+stores. The fixture supplies the two player-session checks and the peer
+capability response. It exercises the ordinary helm action, party escrow and
+receiving game code, including wake during the last peer check, an older
+receiver, a changed berth, an expired grant, and replay of the passenger's
+arrival. It uses synthetic accounts and no connected game clients.

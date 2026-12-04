@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT))
 import fixture_toolchain as current  # noqa: E402
+from sea_berth_fixture import run_sea_berth  # noqa: E402
 
 
 def build_source(root, prefix):
@@ -59,8 +61,8 @@ def main():
         built = current.run_compiler([str(compiler), '-max_errors', '0', prefix + '.dme'], cwd=ROOT,
                                      capture_output=True, text=True, timeout=180)
         print(built.stdout[-400:])
-        with tempfile.TemporaryDirectory(prefix='civ13-agent-boats-') as temp:
-            target = Path(temp)
+
+        def run_world(target):
             shutil.copy2(ROOT / (prefix + '.dmb'), target / 'probe.dmb')
             shutil.copy2(ROOT / (prefix + '.rsc'), target / 'probe.rsc')
             shutil.copytree(ROOT / 'config/names', target / 'config/names')
@@ -75,8 +77,16 @@ def main():
             result = json.loads(result_path.read_text()) if result_path.exists() else None
             if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
                     or result.get('runtime_error') or current.DIAGNOSTIC.search(log)):
-                raise RuntimeError(f'Agent boats fixture failed: {result}')
-            print(f"PASS: {result['checks']} agent boat checks")
+                raise RuntimeError(f'Agent boats fixture failed in {target.name}: {result}')
+            return result['checks']
+
+        with tempfile.TemporaryDirectory(prefix='civ13-agent-boats-') as temp:
+            root = Path(temp)
+            target = root / 'boats'
+            target.mkdir()
+            checks = run_world(target)
+            crossing_checks = run_sea_berth(root, run_world)
+            print(f'PASS: {checks} agent boat checks and {crossing_checks} sleeping passage checks')
     finally:
         for path in generated:
             path.unlink(missing_ok=True)

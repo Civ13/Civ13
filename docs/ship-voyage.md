@@ -300,3 +300,18 @@ not wake a region, start a charted expedition, or adjust the anchor. Only the
 authorised sleeper can be aboard as living crew during the assisted approach.
 Use **Cancel assisted sailing** or start waking to stop. Manual helm input,
 an obstruction or invalid custody also ends the order.
+
+## Sleeping passage with an awake pilot
+
+At the authored crossing, an eligible sailor can choose **Authorize
+sleeping passage** at the helm while standing in their assigned berth aboard
+that hull. The order names the next region and expires after three minutes.
+Use ordinary **Sleep** in that berth, then have a separate awake sailor with
+helm access choose **Sail over the horizon**. Both regions must be awake and
+the destination must support sleeping passage.
+
+The same character arrives asleep in the assigned berth if the receiving land
+can rebuild the hull and berth. Ordinary border rules, ship custody and
+reconnect still apply. The crossing grants no offline sleep protection.
+Cancel the order or begin waking before escrow is recorded to stay in the
+source region. This voyage still requires an awake pilot at departure.

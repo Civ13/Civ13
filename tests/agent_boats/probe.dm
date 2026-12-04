@@ -1,4 +1,5 @@
 #include "sleep_sailing_probe.dm"
+#include "sea_berth_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
@@ -40,15 +41,18 @@ var/boat_runtime_error = FALSE
 		map = new /obj/map_metadata/boat_probe
 		if (!all_species.len)
 			makeDatumRefLists()
-		boat_ground()
-		boat_route_checks()
-		boat_raft_checks()
-		boat_motor_stop_checks()
-		boat_motor_checks()
-		boat_sail_checks()
-		agent_player_action_checks()
-		boat_unconscious_checks()
-		boat_sleep_sailing()
+		if (fexists("berth-region"))
+			sea_berth_probe(trim(file2text("berth-region")))
+		else
+			boat_ground()
+			boat_route_checks()
+			boat_raft_checks()
+			boat_motor_stop_checks()
+			boat_motor_checks()
+			boat_sail_checks()
+			agent_player_action_checks()
+			boat_unconscious_checks()
+			boat_sleep_sailing()
 	catch(var/exception/e)
 		boat_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("checks" = boat_checks, "failures" = boat_failures, "runtime_error" = boat_runtime_error)), "result.json")
