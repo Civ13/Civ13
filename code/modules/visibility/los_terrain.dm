@@ -451,7 +451,7 @@ var/global/los_eye_offsets_paused = FALSE
 // TRUE inside a roofed area (area location AREA_INSIDE, which is 0; areas.dm
 // is compiled after this file).
 /proc/los_turf_roofed(turf/T)
-	var/area/A = T ? T.loc : null
+	var/area/A = T?.loc
 	return A && A.location == 0
 
 // Absolute top of a blocker standing on T, height levels tall; null when it
