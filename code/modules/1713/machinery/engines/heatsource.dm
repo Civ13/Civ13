@@ -61,14 +61,17 @@
 			return
 		else if (istype(W, /obj/item/weapon/reagent_containers/glass) && !istype(W, /obj/item/weapon/reagent_containers/glass/rag))
 			var/obj/item/weapon/reagent_containers/glass/fcont = W
-			var/amt = 0
+			var/fuel_amount = 0
 			for (var/F in fuels)
-				if (fcont.reagents.has_reagent(F))
-					amt += fcont.reagents.get_reagent_amount(F)
-					fcont.reagents.remove_reagent(F, fcont.reagents.get_reagent_amount(F))
-			fuel += heat_source_liquid_fuel_energy(amt)
+				var/amount = fcont.reagents.get_reagent_amount(F)
+				if (amount > 0)
+					fcont.reagents.remove_reagent(F, amount, safety = TRUE)
+					fuel_amount += amount
+			if (!fuel_amount)
+				to_chat(user, SPAN_WARNING("\The [fcont] contains no usable fuel."))
+				return
+			fuel += heat_source_liquid_fuel_energy(fuel_amount)
 			user.visible_message(SPAN_NOTICE("[user] pours the fuel into \the [src], refueling it."), SPAN_NOTICE("You pour the fuel into \the [src], refueling it."))
-			fcont.reagents.clear_reagents()
 			return
 		else if  (istype(W, /obj/item))
 			if (W.flammable)
