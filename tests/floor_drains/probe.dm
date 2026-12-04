@@ -16,8 +16,10 @@
 /obj/map_metadata/floor_drain_probe/New()
 	return
 var/vr_failures = 0
+var/vr_checks_run = 0
 var/vr_runtime_error = FALSE
 /proc/vr_check(condition, label)
+	vr_checks_run++
 	if (!condition)
 		vr_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -43,22 +45,47 @@ var/vr_runtime_error = FALSE
 		vr_checks()
 	catch(var/exception/e)
 		vr_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = vr_failures, "runtime_error" = vr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = vr_checks_run, "failures" = vr_failures, "runtime_error" = vr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/mob/living/human/floor_drain_probe/ssd_check()
+	return FALSE
+
+/proc/vr_clear_floor_drain(obj/structure/sewer_piece/drain/floor/D, mob/living/human/user, has_outlet, label)
+	user.forceMove(get_step(D, SOUTH))
+	var/datum/agent_character/transcript = new
+	transcript.body = user
+	agent_characters[user] = transcript
+	D.set_clogged(TRUE)
+	D.attack_hand(user)
+	agent_characters -= user
+	vr_check(!D.clogged && D.icon_state == "floor_drain" && floor_drain_route(D) == has_outlet, "clearing the grate restores its icon and preserves the actual outlet state [label]")
+	var/working_notice = FALSE
+	var/blocked_notice = FALSE
+	for (var/list/message in transcript.messages)
+		if (findtext(message["text"], "Water runs down it again"))
+			working_notice = TRUE
+		if (findtext(message["text"], "water still cannot drain"))
+			blocked_notice = TRUE
+	vr_check(working_notice == has_outlet && blocked_notice != has_outlet, "clearing the grate reports the actual drainage state [label]")
+	qdel(transcript)
 
 /proc/vr_checks()
 	map.persistence = TRUE
+	var/mob/living/human/floor_drain_probe/cleaner = new(locate(10, 9, 1))
 	// A floor drain at (10,10) joined by stone drains to an outfall on a pond.
 	var/obj/structure/sewer_piece/drain/floor/D = new /obj/structure/sewer_piece/drain/floor(locate(10, 10, 1))
 	vr_check(!floor_drain_route(D), "a floor drain that runs nowhere takes nothing")
 	var/obj/effect/flooding/dry = new /obj/effect/flooding(locate(11, 10, 1))
 	vr_check(!floor_drain_take_puddle(dry), "a puddle beside a drain to nowhere stays")
 	qdel(dry)
+	vr_clear_floor_drain(D, cleaner, FALSE, "with no outlet")
 	new /obj/structure/sewer_piece/drain/stone(locate(10, 11, 1))
 	var/obj/structure/sewer_piece/drain/stone/O = new /obj/structure/sewer_piece/drain/stone(locate(10, 12, 1))
 	new /turf/floor/beach/water(locate(10, 13, 1))
 	vr_check(O.outfall_dir() && floor_drain_route(D), "a floor drain joined to an outfall runs away")
 	vr_check(D in sewer_drains, "a floor drain takes hollow water like any drain")
+	vr_clear_floor_drain(D, cleaner, TRUE, "with an open outfall")
 
 	// A puddle beside it runs away and washes the blood on its tile down.
 	var/turf/side = locate(11, 10, 1)
@@ -90,8 +117,10 @@ var/vr_runtime_error = FALSE
 
 	// A cesspit with room takes it too.
 	var/obj/structure/sewer_piece/drain/floor/D2 = new /obj/structure/sewer_piece/drain/floor(locate(20, 10, 1))
-	new /obj/structure/sewer_piece/cesspit(locate(21, 10, 1))
+	var/obj/structure/sewer_piece/cesspit/cesspit = new(locate(21, 10, 1))
 	vr_check(floor_drain_route(D2), "a floor drain beside a cesspit runs into it")
+	cesspit.waste = cesspit.capacity
+	vr_clear_floor_drain(D2, cleaner, FALSE, "with a full cesspit")
 
 	// A running shower wets the floor unless drained or curtained.
 	var/obj/structure/shower/S1 = new /obj/structure/shower(locate(5, 5, 1))

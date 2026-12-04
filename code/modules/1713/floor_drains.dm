@@ -36,7 +36,10 @@
 	if (!do_after(user, 30, src) || !clogged)
 		return
 	set_clogged(FALSE)
-	to_chat(user, SPAN_NOTICE("You clear \the [src]. Water runs down it again."))
+	if (floor_drain_route(src))
+		to_chat(user, SPAN_NOTICE("You clear \the [src]. Water runs down it again."))
+	else
+		to_chat(user, SPAN_WARNING("You clear \the [src], but water still cannot drain. Check where the drain leads."))
 
 /obj/structure/sewer_piece/drain/floor/examine(mob/user, distance = -1)
 	. = ..()
