@@ -437,6 +437,10 @@ var/floor_probe_waits = 0
 	new /obj/structure/repair/gun(get_step(scout, SOUTH))
 	probe_check(G.remove_configuration(WL, scout) && !G.weapon_light() && WL.loc == scout.loc, "field stripping detaches the switched-on weapon light at a bench")
 	probe_check(G.loc == scout && !G.light && !G.light_range, "field stripping extinguishes the rifle while it is still held")
+	scout.swap_hand()
+	probe_check(scout.get_inactive_hand() == G && scout.put_in_active_hand(WL), "the scout holds the rifle and the removed light for refitting")
+	probe_check(G.try_attach(WL, scout) && G.weapon_light() == WL && G.weapon_light_shining(), "bench refitting restores the switched-on weapon light to the held rifle")
+	probe_check(G.light && G.light_range == WL.beam_range, "bench refitting immediately restores the held rifle beam")
 	probe_check(!G.sling_catches(scout), "a standing soldier drops a slung gun normally")
 	scout.weakened = 5
 	probe_check(G.sling_catches(scout), "a knocked-down soldier keeps a slung gun")
