@@ -650,7 +650,7 @@
 						if (!M.persistence_set_z(1)) return cancel_save_transfer()
 					to_chat(M, "The elevator has arrived!")
 				for (var/obj/O in range(1, src))
-					if (!istype(O, /obj/structure/elevator_button/) && !istype (O, /obj/covers/))
+					if (!O.anchored && !istype(O, /obj/structure/elevator_button/) && !istype (O, /obj/covers/))
 						if (O.z == 1)
 							if (!O.persistence_set_z(2)) return cancel_save_transfer()
 						else if (O.z == 2)
