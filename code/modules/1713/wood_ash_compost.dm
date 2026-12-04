@@ -73,6 +73,9 @@
 /obj/structure/furnace/after_load()
 	..()
 	wood_residue_account(TRUE)
+	// Campfire kilns cancel their separate pot and heat cycle after a load.
+	if (on && !istype(src, /obj/structure/furnace/kiln/stone/campfire))
+		schedule_smelt_completion()
 
 /obj/structure/compost
 	var/nitrary_mode = FALSE
