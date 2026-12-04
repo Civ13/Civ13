@@ -86,8 +86,12 @@ def restore_crafting_projection(path, source):
             ('\t\tvar/paid = 5\n', '\t\t// Match stack.use\'s current production religion adjustment at completion.\n\t\tvar/paid = builder.religion_check() == "Production" ? 4 : 5\n'),
         )
     elif path == BRIDGE:
-        # #3233: agent observations share the geometric line-of-sight gate.
         edits = (
+            # Bridge actions reuse gameplay without being classified as player input.
+            ('actor.set_action_intent(', 'actor.a_intent_change('),
+            ('actor_client.cycle_movement_intent()', 'actor_client.m_intent_change()'),
+            ('actor_client.Move(destination, direction, human_input = FALSE)', 'actor_client.Move(destination, direction)'),
+            # #3233: agent observations share the geometric line-of-sight gate.
             ('\t// Same geometric line-of-sight authority as hover and examine: an entity\n'
              '\t// masked on the actor\'s screen is not reported to the agent either.\n'
              '\tif (!los_read_allowed(actor, A, "observe"))\n\t\treturn FALSE\n', ''),

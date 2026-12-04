@@ -212,6 +212,19 @@ class InputTrace(unittest.TestCase):
                                    '\t\t\treturn\n')
         self.assertEqual(prior.count(approved_upstairs_throw), 1, 'upstairs Throw click guard')
         prior = prior.replace(approved_upstairs_throw, '', 1)
+        # Mouse input takes back player control at the client boundary.
+        # A scheduled repeat from an already-held button is game work.
+        for callback in (
+            '/client/MouseDown(object, location, control, params)',
+            '/client/MouseUp(object, location, control, params)',
+            '/client/MouseDrag(src_object,atom/over_object,src_location,over_location,src_control,over_control,params)',
+        ):
+            approved = callback + '\n\tagent_human_input()\n'
+            self.assertEqual(prior.count(approved), 1, 'approved player takeover in ' + callback)
+            prior = prior.replace(approved, callback + '\n', 1)
+        approved_repeat = 'owner.Click(target, location, control, params, human_input = FALSE)'
+        self.assertEqual(prior.count(approved_repeat), 1, 'approved automatic click origin')
+        prior = prior.replace(approved_repeat, 'owner.Click(target, location, control, params)', 1)
         self.assertEqual(hashlib.sha256(prior.rstrip('\n').encode()).hexdigest(),
                          'b90920f8c3ba661629fcb505c6f0476b585fb8ce1dc885f312e9f2a3dfcb8a90',
                          'entire prior click source')

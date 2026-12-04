@@ -161,7 +161,12 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 /mob/verb/a_intent_change(input as text)
 	set name = "a-intent"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
+	return set_action_intent(input)
 
+/// Changes or cycles the current action intent and updates the HUD.
+/mob/proc/set_action_intent(input)
 	if (ishuman(src))
 		switch(input)
 			if (I_HELP,I_DISARM,I_GRAB,I_HARM)
@@ -181,6 +186,8 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 /mob/verb/combatmode_change(input as text)
 	set name = "a-combat"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 
 	if (ishuman(src))
 		switch(input)

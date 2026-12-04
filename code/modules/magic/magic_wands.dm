@@ -337,6 +337,8 @@
 /mob/living/human/verb/cast_quick_spell_5()
 	set name = "cast_quick_spell_5"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	var/obj/item/weapon/material/magic/wand/W = null
 	if (istype(src.l_hand, /obj/item/weapon/material/magic/wand))
 		W = src.l_hand
@@ -358,6 +360,8 @@
 /mob/living/human/verb/cast_quick_spell_6()
 	set name = "cast_quick_spell_6"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	var/obj/item/weapon/material/magic/wand/W = null
 	if (istype(src.l_hand, /obj/item/weapon/material/magic/wand))
 		W = src.l_hand
@@ -379,6 +383,8 @@
 /mob/living/human/verb/cast_quick_spell_7()
 	set name = "cast_quick_spell_7"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	var/obj/item/weapon/material/magic/wand/W = null
 	if (istype(src.l_hand, /obj/item/weapon/material/magic/wand))
 		W = src.l_hand
@@ -400,6 +406,8 @@
 /mob/living/human/verb/cast_quick_spell_8()
 	set name = "cast_quick_spell_8"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	var/obj/item/weapon/material/magic/wand/W = null
 	if (istype(src.l_hand, /obj/item/weapon/material/magic/wand))
 		W = src.l_hand
@@ -421,6 +429,8 @@
 /mob/living/human/verb/cast_quick_spell_9()
 	set name = "cast_quick_spell_9"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	var/obj/item/weapon/material/magic/wand/W = null
 	if (istype(src.l_hand, /obj/item/weapon/material/magic/wand))
 		W = src.l_hand
