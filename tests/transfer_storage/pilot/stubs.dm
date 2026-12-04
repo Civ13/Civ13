@@ -149,7 +149,7 @@ var/global/datum/shard_group/shard_group = new
 /proc/current_managed_source_deaths(list/candidates)
 	return list()
 
-/datum/transfer_bridge/proc/poll_inactive_dispatch()
+/proc/poll_inactive_dispatch(bridge)
 	return // the goods pilot has no character jobs to dispatch
 
 // Goods in the pilot have no character crossing authority or departure notice.
