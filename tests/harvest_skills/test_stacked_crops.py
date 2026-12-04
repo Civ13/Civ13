@@ -17,7 +17,7 @@ SPEC.loader.exec_module(adapter)
 
 
 def run_harvest(base, soil, roll, bonus, existing_amount, limit=50,
-                crop_radiation=8, existing_radiation=0, pollinated=False):
+                crop_radiation=8, existing_radiation=0, pollinated=False, machine=False):
     body = adapter.extract(SOURCE, '/obj/structure/farming/plant/proc/spawn_produce')
     branch = body.split('if (stack <> "product_name")', 1)[1].split('\n\telse\n', 1)[0]
     branch = '\n'.join(line[1:] for line in branch.splitlines()[1:])
@@ -63,6 +63,7 @@ def run_harvest(base, soil, roll, bonus, existing_amount, limit=50,
         return stack
 
     env = dict(stack_amount=base, plant_nutrition=soil, bonus=bonus, radiation=crop_radiation, loc=piles,
+               excluded_piles=piles.copy() if machine else None,
                stack_limit_value=limit, min=min, rand=lambda low, high: roll,
                harvest_skill_amount=lambda amount, fraction: amount * (1 + fraction),
                QDELETED=lambda item: item.retired, construct=construct,
@@ -71,7 +72,8 @@ def run_harvest(base, soil, roll, bonus, existing_amount, limit=50,
     if helper_signature in SOURCE:
         helper_body = adapter.extract(SOURCE, helper_signature).replace('new stackpath(', 'construct(')
         env["spawn_crop_stack"] = adapter.project(
-            "/proc/crop_stack()\n" + helper_body + "\n", "/proc/crop_stack", "stackpath, target, batch", env.copy())
+            "/proc/crop_stack()\n" + helper_body + "\n", "/proc/crop_stack",
+            "stackpath, target, batch, excluded_piles=None", env.copy())
     if pollinated:
         probe = adapter.extract(POLLINATION, '/obj/structure/farming/plant/proc/spawn_pollinated_extra')
         stack_branch = probe.split('if (stack <> "product_name")', 1)[1].split('\n\telse', 1)[0]
@@ -105,6 +107,12 @@ class StackedCropTests(unittest.TestCase):
         self.assertEqual([p.amount for p in piles], [3])
         piles = run_harvest(1, 0, 1, 1, 49, existing_radiation=4)
         self.assertEqual([p.amount for p in piles], [50, 1])
+
+    def test_machine_keeps_base_and_bonus_yield_out_of_ground_piles(self):
+        for pollinated in (False, True):
+            with self.subTest(pollinated=pollinated):
+                piles = run_harvest(1, 0, 1, 0, 3, existing_radiation=4, pollinated=pollinated, machine=True)
+                self.assertEqual([p.amount for p in piles], [3, 1])
 
     def test_unmerged_output_keeps_radiation(self):
         piles = run_harvest(1, 0, 1, 1, None)

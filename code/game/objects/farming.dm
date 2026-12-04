@@ -1082,7 +1082,7 @@
 	// The seed keeps this crop's strain (crop_genetics.dm).
 	crop_spawn_seeds(text2path(seedpath), loc, harvest_skill_amount(2, bonus), src)
 
-/obj/structure/farming/plant/proc/spawn_produce(bonus = 0)
+/obj/structure/farming/plant/proc/spawn_produce(bonus = 0, list/excluded_piles = null)
 	var/fruitpath
 	var/obj/item/I
 	if (stack <> "product_name") // Routine to spawn produces when in stack
@@ -1095,7 +1095,7 @@
 		var/stack_limit = initial(fruitpath:max_amount)
 		while (total > 0)
 			var/batch = stack_limit ? min(total, stack_limit) : total
-			spawn_crop_stack(fruitpath, loc, batch)
+			spawn_crop_stack(fruitpath, loc, batch, excluded_piles)
 			total -= batch
 	else
 		if (condiment <> "product_name") // Routine to spawn produces when condiment
@@ -1111,13 +1111,16 @@
 			I.radiation = radiation/2
 
 // Keep each batch's radiation separate before letting it top up a matching pile.
-/obj/structure/farming/plant/proc/spawn_crop_stack(stackpath, atom/target, batch)
+// A harvester excludes piles that were on the ground before it cut the crop.
+/obj/structure/farming/plant/proc/spawn_crop_stack(stackpath, atom/target, batch, list/excluded_piles = null)
 	var/obj/item/stack/I = new stackpath(target, batch, FALSE)
 	I.radiation = radiation/2
 	if (!I.can_stack)
 		return I
 	for (var/obj/item/stack/S in target)
 		if (S == I || QDELETED(S) || !istype(S, I.type) || S.radiation != I.radiation)
+			continue
+		if (excluded_piles && (S in excluded_piles))
 			continue
 		I.merge(S)
 		if (QDELETED(I))
