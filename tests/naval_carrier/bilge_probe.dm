@@ -1691,13 +1691,25 @@ var/naval_runtime_error = FALSE
 	var/turf/pump_site = get_step(aft, WEST)
 	var/obj/structure/cellar_pump/sump/P = new(pump_site)
 	var/mob/living/human/naval_probe/H = new(aft)
+	var/turf/mine = locate(pump_site.x, pump_site.y, multiz_level_below(pump_site.z))
+	mine = mine.ChangeTurf(/turf/floor/plating)
+	var/obj/structure/cable/mine_lead = new(mine)
+	var/obj/item/connector/riser/mine_riser = new(mine)
+	var/obj/item/connector/riser/bottom_riser = new(pump_site)
+	mine_riser.anchored = TRUE
+	bottom_riser.anchored = TRUE
+	mine_riser.connect_cables()
 	var/obj/structure/cable/quay = new(get_step(pump_site, WEST))
 	quay.set_cable_shape(EAST, WEST)
 	P.battery = 0
 	var/wired = bilge_wire(H, P)
 	var/obj/structure/cable/lead = P.powersource
 	naval_check(wired && lead && (P in lead.connections), "an electrician can wire the fitted sump using a held cable coil")
+	naval_check(lead && !(mine_lead in lead.riser_links) && !(lead in mine_lead.riser_links), "laying a bilge lead leaves an unrelated riser below the hull separate")
+	qdel(mine_riser)
+	qdel(mine_lead)
 	if (!lead)
+		qdel(bottom_riser)
 		qdel(quay)
 		qdel(P)
 		qdel(H)
@@ -1718,9 +1730,7 @@ var/naval_runtime_error = FALSE
 	H.forceMove(upper)
 	naval_check(bilge_wire(H, engine) && L.deck_holds(upper), "the vessel's upper deck engine accepts a real cable lead")
 	var/obj/structure/cable/source = locate() in upper
-	var/obj/item/connector/riser/bottom_riser = new(pump_site)
 	var/obj/item/connector/riser/top_riser = new(upper)
-	bottom_riser.anchored = TRUE
 	top_riser.anchored = TRUE
 	bottom_riser.connect_cables()
 	top_riser.connect_cables()

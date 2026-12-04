@@ -71,28 +71,40 @@
 
 /// Cuts automatic links from a newly laid pump lead to off-hull cables.
 /datum/hull_ledger/proc/isolate_bilge_lead(obj/structure/cable/lead)
+	var/datum/craft_body/B = craft?.body
+	if (!B)
+		return
 	var/list/off_hull = list()
 	for (var/obj/structure/cable/other in lead.connections)
-		if (!deck_holds(get_turf(other)))
+		if (!B.carries(get_turf(other)))
 			off_hull += other
-	if (!off_hull.len)
-		return
+	var/list/off_hull_risers = list()
+	for (var/obj/structure/cable/other in lead.riser_links)
+		if (!B.carries(get_turf(other)))
+			off_hull_risers += other
 	for (var/obj/structure/cable/other in off_hull)
 		lead.cut_link(other)
+	for (var/obj/structure/cable/other in off_hull_risers)
+		LAZYREMOVE(lead.riser_links, other)
+		LAZYREMOVE(other.riser_links, lead)
+	if (!off_hull.len && !off_hull_risers.len)
+		return
+	for (var/obj/structure/cable/other in (off_hull | off_hull_risers))
 		other.rebuild_supply()
 	lead.rebuild_supply()
 
 /// Returns TRUE if the lead and its connected fittings all stand on this hull.
 /datum/hull_ledger/proc/bilge_circuit_aboard(obj/structure/cable/lead)
-	if (QDELETED(lead) || !deck_holds(get_turf(lead)))
+	var/datum/craft_body/B = craft?.body
+	if (!B || QDELETED(lead) || !B.carries(get_turf(lead)))
 		return FALSE
 	// Built hulls use ordinary cables. At a berth their grid can still have
 	// a link ashore, even though a rigid move would cut that link.
 	for (var/obj/structure/cable/C in lead.battery_network())
-		if (C.wiring_frame || !deck_holds(get_turf(C)))
+		if (C.wiring_frame || !B.carries(get_turf(C)))
 			return FALSE
 		for (var/obj/fitting in C.connections)
-			if (!QDELETED(fitting) && !deck_holds(get_turf(fitting)))
+			if (!QDELETED(fitting) && !B.carries(get_turf(fitting)))
 				return FALSE
 	return TRUE
 
