@@ -36,9 +36,10 @@
 	// An experimental plane keeps its use left across the crossing (demonstrations.dm).
 	A.make_experimental("powered_flight")
 	A.experimental_use_left = 3000
-	var/list/packed = A.air_crossing_pack()
-	aircraft_check(islist(packed) && islist(packed["record"]), "a flying, empty, stopped plane packs into a record ([istext(packed) ? packed : "ok"])")
-	var/list/record = islist(packed) ? packed["record"] : null
+	var/datum/extraction_vehicle_codec/codec = new
+	codec.ignore_ground = TRUE
+	var/list/record = codec.encode(A)
+	aircraft_check(islist(record), "a flying, empty, stopped plane packs into a record ([codec.last_error || "ok"])")
 	var/size = record ? length(json_encode(record)) : 0
 	aircraft_check(record && size < 40000, "the record fits a travel payload ([size] bytes)")
 	aircraft_check(get_turf(A) == old_turf && A.airborne() && !QDELETED(A), "packing moves and deletes nothing")
@@ -49,7 +50,9 @@
 	bad["state"] = AIRCRAFT_GROUND
 	aircraft_check(!air_crossing_payload_ok(list("flight" = "gaia-1-2", "plane" = bad)) && !air_crossing_payload_ok(list("plane" = plane)) && !air_crossing_payload_ok(list("flight" = "x", "pilot" = 2)), "malformed ones are refused")
 	// Take her out of the sky as a crossing does.
-	var/datum/extraction_vehicle_transfer/transfer = packed["transfer"]
+	var/datum/extraction_vehicle_transfer/transfer = new
+	transfer.ignore_ground = TRUE
+	transfer.capture(A, TRUE)
 	for (var/obj/O in transfer.parts)
 		if (O != A)
 			qdel(O)

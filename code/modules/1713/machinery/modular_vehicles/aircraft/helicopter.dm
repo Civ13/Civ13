@@ -159,7 +159,7 @@
 		return
 	// Packed for a flight to another land, or waiting for her pilot to come
 	// aboard after one (aircraft_crossing.dm): she holds steady, engine or not.
-	if (air_crossing_hold > world.time || air_crossing_asking)
+	if (air_crossing_hold > world.time || air_crossing_asking || air_departure_hold?.active())
 		stall_seconds = 0
 		if (check_engine())
 			rotor_rpm = HELICOPTER_ROTOR_FLIGHT

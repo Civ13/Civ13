@@ -27,8 +27,10 @@
 	// this engine (5 = 1903, 6 = 1943, 7 = 1969, 8 = 2013). Engines already in
 	// the world keep running.
 	var/min_age = 0
-	// Each start owns one fuel-consumption chain; callbacks from an earlier start stop (#6333).
+	var/tmp/datum/travel_hold/air_departure_hold
 
+/obj/structure/engine/internal/persistence_runtime_var(key)
+	return key == "air_departure_hold" || ..(key)
 
 /obj/structure/engine/internal/bullet_act(var/obj/item/projectile/proj)
 	if (istype(proj, /obj/item/projectile/shell))
@@ -199,6 +201,9 @@
 
 
 /obj/structure/engine/internal/running()
+	if (on && air_departure_hold?.active())
+		schedule_running_tick()
+		return
 	if (waterlogged && on)
 		ship_waterlog()
 		return
@@ -231,11 +236,15 @@
 		else
 			currentpower = process_power_output()
 
-		var/generation = run_generation
-		spawn(10)
-			if (on && generation == run_generation)
-				running()
+		schedule_running_tick()
 	return
+
+/obj/structure/engine/internal/proc/schedule_running_tick()
+	// Each start owns one fuel-consumption chain; callbacks from an earlier start stop.
+	var/generation = run_generation
+	spawn(10)
+		if (!QDELETED(src) && on && generation == run_generation)
+			running()
 
 // Starts a fresh fuel-consumption chain, ending any earlier one.
 /// Starts a new running generation for the engine.
