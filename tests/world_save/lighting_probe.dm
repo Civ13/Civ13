@@ -299,6 +299,7 @@
 		durable_world_check(dview_mob == runtime_view && dview_mob && !dview_mob.gcDestroyed && !dview_mob.gc_destroyed, "map clearing retired runtime view helper")
 		durable_world_check(!ordinary_mob || ordinary_mob.gcDestroyed || ordinary_mob.gc_destroyed, "map clearing retained ordinary mob")
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/fire_fuel_deadline = world.time + 650
 		var/obj/structure/oven/fireplace/restored_fire = locate(/obj/structure/oven/fireplace) in locate(3,6,1)
 		var/obj/structure/oven/fireplace/off_fire = locate(/obj/structure/oven/fireplace) in locate(4,6,1)
 		durable_world_check(restored_fire && restored_fire != original_fire && restored_fire.on && restored_fire.light, "campfire did not keep its saved flame")
@@ -375,10 +376,15 @@
 		restored_uv.attack_self(null)
 		durable_world_check(!restored_uv.on && !restored_uv.light && !(restored_uv in processing_objects), "restored UV light did not stop scanning")
 		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1 && trace.alpha == hidden_alpha, "switching off restored UV light left the blood visible")
-		sleep(610) // Allow one real campfire fuel interval after loading.
-		durable_world_check(restored_fire.on && restored_fire.light && restored_fire.fuel == saved_fire_fuel - restored_fire.fuel_per_cycle, "restored campfire did not spend one fuel interval")
+		var/expected_fire_fuel = saved_fire_fuel - restored_fire.fuel_per_cycle
+		var/expected_pit_fuel = saved_pit_fuel - restored_pit.fuel_per_cycle
+		// Wait for the real one-minute fuel tick with a short allowance for scheduling.
+		while (world.time < fire_fuel_deadline && (restored_fire.fuel != expected_fire_fuel || restored_pit.fuel != expected_pit_fuel))
+			sleep(5)
+		durable_world_check(restored_fire.fuel == expected_fire_fuel && restored_pit.fuel == expected_pit_fuel, "fuel after one restored interval: campfire [restored_fire.fuel] (expected [expected_fire_fuel]), fire pit [restored_pit.fuel] (expected [expected_pit_fuel])")
+		durable_world_check(restored_fire.on && restored_fire.light, "restored campfire went out after one fuel interval")
 		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
-		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range && restored_pit.fuel == saved_pit_fuel - restored_pit.fuel_per_cycle, "restored fire pit did not spend one fuel interval")
+		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
