@@ -9,6 +9,7 @@
 
 #define AGENT_DEPARTURES_MAX 20
 #define AGENT_MANAGED_HOME_TTL (10 SECONDS)
+#define AGENT_MANAGED_JOIN_WAIT (30 SECONDS)
 
 var/global/list/agent_departures = list()
 
@@ -38,7 +39,7 @@ var/global/list/agent_departures = list()
 	return map?.persistence && region_home_enabled() && !region_gateway_here() && transfer_bridge.ready()
 
 // A bounded, read-only lease derived from the regular regional custody snapshot.
-/proc/agent_managed_home_deadline(owner)
+/proc/agent_managed_home_snapshot(owner)
 	var/datum/transfer_bridge/bridge = transfer_bridge
 	var/region = shard_group.region
 	var/group = shard_group.group
@@ -48,14 +49,18 @@ var/global/list/agent_departures = list()
 	var/elapsed = world.timeofday - start
 	if (bridge != transfer_bridge || region != shard_group.region || group != shard_group.group || elapsed < 0 || elapsed >= AGENT_MANAGED_HOME_TTL)
 		return FALSE
-	if (!reply?["ok"] || !islist(status) || status["state"] != "CLEAR" || status["region"] != region || status["home"] != region || status["group"] != group)
-		return FALSE
+	if (!reply?["ok"] || !islist(status) || status["state"] != "CLEAR" || status["region"] != region || status["group"] != group)
+		return null
 	if (!istext(status["epoch"]) || !length(status["epoch"]) || !isnum(status["rev"]) || status["rev"] < 0)
 		return FALSE
 	var/ttl = status["home_ttl"]
 	if (!isnum(ttl) || ttl <= elapsed)
 		return FALSE
-	return world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed
+	return list("home" = status["home"], "epoch" = status["epoch"], "deadline" = world.time + min(AGENT_MANAGED_HOME_TTL, ttl) - elapsed)
+
+/proc/agent_managed_home_deadline(owner)
+	var/list/status = agent_managed_home_snapshot(owner)
+	return status && status["home"] == shard_group.region ? status["deadline"] : 0
 
 /datum/agent_character/proc/refresh_managed_home()
 	var/mob/living/human/H = body
@@ -144,6 +149,156 @@ var/global/list/agent_departures = list()
 /datum/agent_character/proc/expire_managed_session()
 	if (session_agent && handover_current(queue_generation, TRUE))
 		addtimer(CALLBACK(src, PROC_REF(expire_managed_session)), max(1, managed_home_until - world.time))
+
+// A first Join may wait while the ordinary account claim reaches the directory.
+// A pre-existing home never grants creation on its own, including after a crash.
+/datum/managed_first_join
+	var/datum/agent_identity/worker
+	var/obj/map_metadata/land
+	var/game
+	var/datum/world_admission
+	var/owner
+	var/region
+	var/epoch
+	var/expires
+	var/checking = FALSE
+	var/requested = FALSE
+	var/home_deadline = 0
+
+/datum/managed_first_join/proc/current()
+	return agent_control.managed_session_owner(worker) == owner && map == land && game_id == game && shard_group.region == region && region == shard_group.start_region && world.time < expires && !persistence_admission_changed(world_admission) && !persistence_join_held()
+
+// A lobby actor with preferences but no BYOND identity, browser or client.
+// It uses the same late Join, destination, body construction and job kit.
+/mob/new_player/managed_first_join
+	var/tmp/datum/managed_first_join/admission
+	var/tmp/datum/preferences/setup
+	var/tmp/mob/living/human/joined_character
+
+/mob/new_player/managed_first_join/New(loc, datum/managed_first_join/J, datum/preferences/P)
+	admission = J
+	setup = P
+	mind = new /datum/mind
+
+/mob/new_player/managed_first_join/first_spawn_preferences()
+	return setup
+
+/mob/new_player/managed_first_join/fresh_character_admitted()
+	if (!admission?.current() || admission.home_deadline <= world.time || !managed_nomad_join_available(setup))
+		return FALSE
+	var/owner = admission.owner
+	return !train_escrow_account_held(owner) && !map_storage.character_return_pending(owner) && !length(map_storage.local_character_bodies(owner)) && !region_home_bed(owner)
+
+/mob/new_player/managed_first_join/attach_fresh_character(mob/living/human/character)
+	character.persistence_owner_ckey = admission.owner
+	joined_character = character
+
+/proc/managed_nomad_join_available(datum/preferences/P)
+	if (!lobby_join_round_open() || !map?.persistence || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready() || shard_group.region != shard_group.start_region)
+		return FALSE
+	var/datum/job/job = job_master?.GetJob("Nomad")
+	return job && job.enabled && !job.blacklisted && job.is_position_available() && (P.gender != FEMALE || job.can_be_female) && (P.age >= 18 || job.can_be_minor) && map.uses_random_new_player_spawn(job)
+
+/datum/agent_control/proc/act_character_join(datum/agent_identity/A, list/req)
+	var/owner = managed_session_owner(A)
+	if (!owner)
+		agent_fail("forbidden", "A dedicated enrollment is required for first Join.")
+	for (var/field in req)
+		if (!(field in list("setup", "_request_id")))
+			agent_fail("invalid_args", "First Join accepts only character setup choices.")
+	var/list/choices = req["setup"]
+	if (!islist(choices) || !istext(choices["name"]))
+		agent_fail("invalid_args", "First Join requires a setup object with a character name.")
+	var/datum/preferences/P = new
+	for (var/choice in choices)
+		if (choice == "traits")
+			var/list/traits = choices[choice]
+			if (!islist(traits) || traits.len > trait_list.len)
+				agent_fail("invalid_setup", "Traits must be a list of character setup choices.")
+			for (var/trait in traits)
+				if (!P.setup_add_trait(trait))
+					agent_fail("invalid_setup", "Choose available, compatible traits.")
+		else if (!P.setup_identity_choice(choice, choices[choice]))
+			agent_fail("invalid_setup", "Choose a supported character setup option.")
+	var/trait_error = get_trait_selection_error(P.traits)
+	if (trait_error)
+		agent_fail("invalid_setup", trait_error)
+	if (region_gateway_here())
+		return act_character_session(A, list())
+	if (!managed_nomad_join_available(P))
+		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
+	var/datum/managed_first_join/J = managed_first_joins[owner]
+	if (J?.checking)
+		return list("state" = "waiting", "reason" = "join_in_progress")
+	if (!J?.current())
+		J = new
+		J.worker = A
+		J.land = map
+		J.game = game_id
+		J.world_admission = persistence_admission_identity
+		J.owner = owner
+		J.region = shard_group.region
+		J.expires = world.time + AGENT_MANAGED_JOIN_WAIT
+		managed_first_joins[owner] = J
+	J.checking = TRUE
+	var/list/result
+	try
+		result = continue_managed_first_join(J, P)
+	catch (var/exception/E)
+		managed_first_joins.Remove(owner)
+		throw E
+	J.checking = FALSE
+	if (result?["reason"] != "home_claim_pending")
+		managed_first_joins.Remove(owner)
+	return result
+
+/datum/agent_control/proc/continue_managed_first_join(datum/managed_first_join/J, datum/preferences/P)
+	var/owner = J.owner
+	var/list/snapshot = agent_managed_home_snapshot(owner)
+	reload()
+	if (!J.current() || !managed_nomad_join_available(P) || map_storage.character_return_pending(owner) || length(map_storage.local_character_bodies(owner)) || region_home_bed(owner))
+		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
+	if (!snapshot || snapshot["deadline"] <= world.time)
+		return list("state" = "waiting", "reason" = J.requested ? "home_claim_pending" : "custody_unconfirmed")
+	if (!J.requested)
+		if (!isnull(snapshot["home"]))
+			return list("state" = "waiting", "reason" = "existing_slot_requires_continue")
+		J.epoch = snapshot["epoch"]
+		var/list/claim = region_home_ask(owner)
+		reload()
+		if (!J.current() || claim?["verdict"] != "PENDING" || !isnull(claim["home"]))
+			return list("state" = "waiting", "reason" = "first_home_unconfirmed")
+		J.requested = TRUE
+		return list("state" = "waiting", "reason" = "home_claim_pending")
+	if (snapshot["epoch"] != J.epoch)
+		return list("state" = "waiting", "reason" = "custody_unconfirmed")
+	if (isnull(snapshot["home"]))
+		return list("state" = "waiting", "reason" = "home_claim_pending")
+	if (snapshot["home"] != J.region)
+		return list("state" = "waiting", "reason" = "first_home_unconfirmed")
+	J.home_deadline = snapshot["deadline"]
+	var/mob/new_player/managed_first_join/lobby = new(null, J, P)
+	var/mob/living/human/H
+	try
+		H = lobby.spawn_late_character("Nomad")
+		if (H)
+			lobby.place_late_character(H)
+	catch (var/exception/E)
+		qdel(lobby.joined_character)
+		lobby.release_new_character_job()
+		qdel(lobby)
+		throw E
+	if (!H)
+		lobby.release_new_character_job()
+		qdel(lobby)
+		// A safe start can become available on a retry before the Join expires.
+		return list("state" = "waiting", "reason" = "home_claim_pending")
+	if (H.mind)
+		ticker.minds += H.mind
+	qdel(lobby)
+	persistence_note_played("dedicated character joined")
+	shard_group.request_save_soon()
+	return list("state" = "created")
 
 // The opaque, non-secret incarnation persists with the body. A replacement
 // in the same owner slot starts with a fresh value.
@@ -241,3 +396,4 @@ var/global/list/agent_departures = list()
 
 #undef AGENT_DEPARTURES_MAX
 #undef AGENT_MANAGED_HOME_TTL
+#undef AGENT_MANAGED_JOIN_WAIT

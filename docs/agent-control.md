@@ -281,10 +281,18 @@ cooldown, combat and crafting rules apply.
   the configured region before starting ordinary character actions. Releasing
   a session leaves the body and save in place.
 
-  In this stage, a slot without a character waits for ordinary creation.
-  Customization, first Join, arrival claim, post-death entry and automated
-  following between regions still need the shared player lifecycle work.
-  Settled returns that need relocation or sleep recovery wait as well.
+  For a new slot, send `character_join` with a `setup` object containing a name
+  and optional gender, age, blood type, and trait choices. Follow the ordinary
+  Gateway route and submit the setup in the configured start land. Retry a
+  `home_claim_pending` reply while the normal home claim is processed. Once
+  Join returns `created`, use `character_session` to continue. Managed first
+  Join uses the normal Nomad role and independent outdoor start. The normal
+  appearance policy still supplies birthplace looks for an unlinked identity.
+
+  A home that already exists requires Continue. If an interrupted first Join
+  leaves a home with no saved body, the worker waits with that home intact.
+  Arrival claim, post-death entry, and returns that need relocation or sleep
+  recovery remain separate from first Join.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

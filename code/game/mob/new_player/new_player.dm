@@ -423,7 +423,10 @@ var/global/redirect_all_players = null
 // Native waits may return after disconnect, transfer or a restart hold.
 /// Returns TRUE when the current lobby join is still valid and the round is accepting new players.
 /mob/new_player/proc/lobby_join_admission_current()
-	return lobby_join_current() && ticker && ticker.current_state == GAME_STATE_PLAYING && ticker.players_can_join && map && !persistence_restart.startup_hold && !persistence_restart.busy && !persistence_import_held() && GLOB.enter_allowed && !client.quickBan_isbanned("Playing") && !get_trait_selection_error(client.prefs.traits)
+	return lobby_join_current() && lobby_join_round_open() && !client.quickBan_isbanned("Playing") && !get_trait_selection_error(client.prefs.traits)
+
+/proc/lobby_join_round_open()
+	return ticker && ticker.current_state == GAME_STATE_PLAYING && ticker.players_can_join && map && !persistence_join_held() && GLOB.enter_allowed
 
 /// Asks the player to pick from choices during a lobby join. Returns null when the join is no longer valid.
 /mob/new_player/proc/lobby_join_input(message, title, default_value, list/choices)
@@ -1415,14 +1418,9 @@ var/global/redirect_all_players = null
 				WWalert(usr,"Too many people playing as Eastern: [yi_nr] Western, [yy_nr] Eastern","Error")
 				return FALSE
 
-	spawning = TRUE
-	close_spawn_windows()
-	job_master.AssignRole(src, rank, TRUE)
-	var/mob/living/character = create_character(job2mobtype(rank))	//creates the human and transfers vars and mind
+	var/mob/living/character = spawn_late_character(rank)
 	if (!character)
 		return FALSE
-
-	character = job_master.EquipRank(character, rank, TRUE)					//equips the human
 
 	//squads
 	if (ishuman(character) && !map.campaign && map.ID != MAP_ROTSTADT)
@@ -1493,10 +1491,7 @@ var/global/redirect_all_players = null
 						to_chat(H, "<big><b>Your squad leader is [map.faction2_squad_leaders[H.squad]].</b></big>")
 				else if (map.faction2_squad_leaders[H.squad])
 					to_chat(H, "<big><b>Your squad leader is [map.faction2_squad_leaders[H.squad]].</b></big>")
-	if(!map.fob_spawns)
-		job_master.relocate(character)
-		region_home_bed_spawn(character)
-		death_legacy_return(character)
+	place_late_character(character)
 	if (map.ID == MAP_WIZARD_BOY && ishuman(character))
 		var/obj/map_metadata/wizard_boy/WB = map
 		WB.give_sticker_pack(character)
@@ -1511,6 +1506,22 @@ var/global/redirect_all_players = null
 		character.lastarea = get_area(character)
 	qdel(src)
 	return TRUE
+
+// Shared late-join construction and job equipment after the lobby has
+// established that its actor may enter.
+/mob/new_player/proc/spawn_late_character(rank)
+	if (!job_master.AssignRole(src, rank, TRUE))
+		return null
+	spawning = TRUE
+	close_spawn_windows()
+	var/mob/living/character = create_character(job2mobtype(rank))
+	return character ? job_master.EquipRank(character, rank, TRUE) : null
+
+/mob/new_player/proc/place_late_character(mob/living/character)
+	if (!map.fob_spawns)
+		job_master.relocate(character)
+		region_home_bed_spawn(character)
+		death_legacy_return(character)
 
 /// Builds and shows the late join job selection window.
 /mob/new_player/proc/LateChoices()
@@ -1593,15 +1604,27 @@ var/global/redirect_all_players = null
 	spawning = FALSE
 	ready = FALSE
 
+/mob/new_player/proc/fresh_character_admitted()
+	return map_storage.allow_new_character(src)
+
+/mob/new_player/proc/first_spawn_preferences()
+	return client?.prefs
+
+/mob/new_player/proc/attach_fresh_character(mob/living/human/character)
+	character.key = key
+	if (character.client?.mob == character)
+		character.client.gateway_expected_slot = 0
+
 /// Creates the player's character of mobtype from their preferences. Returns null when it cannot be created.
 /mob/new_player/proc/create_character(mobtype)
-	if(!map_storage.allow_new_character(src)) return null
+	if(!fresh_character_admitted()) return null
 	// Reclaim above does not depend on the next character's preferences.
-	if (!client || !client.prefs)
+	var/datum/preferences/setup = first_spawn_preferences()
+	if (!setup)
 		return null
-	if (get_trait_selection_error(client.prefs.traits))
+	if (get_trait_selection_error(setup.traits))
 		ready = FALSE
-		to_chat(src, SPAN_WARNING("Please correct your character traits: [get_trait_selection_error(client.prefs.traits)]"))
+		to_chat(src, SPAN_WARNING("Please correct your character traits: [get_trait_selection_error(setup.traits)]"))
 		return null
 
 	var/atom/initial_location = loc
@@ -1644,30 +1667,26 @@ var/global/redirect_all_players = null
 
 	new_character.lastarea = get_area(initial_location)
 
-	if (client)
-		if (ticker.random_players)
-			new_character.gender = pick(MALE, FEMALE)
-			client.prefs.real_name = random_name(new_character.gender)
-			if (!client.prefs.randomize_appearance_for(new_character))
-				qdel(new_character)
-				spawning = FALSE
-				return null
-		else
-			// no more traps - Kachnov
-			var/client_prefs_original_gender = client.prefs.gender
-
-			// traps came back, this should fix them for good - Kachnov
-			new_character.gender = client.prefs.gender
-			var/copied_preferences = client.prefs.copy_to(new_character)
-			client.prefs.gender = client_prefs_original_gender
-			if (!copied_preferences)
-				qdel(new_character)
-				spawning = FALSE
-				return null
+	if (ticker.random_players)
+		new_character.gender = pick(MALE, FEMALE)
+		setup.real_name = random_name(new_character.gender)
+		if (!setup.randomize_appearance_for(new_character))
+			qdel(new_character)
+			spawning = FALSE
+			return null
+	else
+		var/original_gender = setup.gender
+		new_character.gender = setup.gender
+		var/copied_preferences = setup.copy_to(new_character)
+		setup.gender = original_gender
+		if (!copied_preferences)
+			qdel(new_character)
+			spawning = FALSE
+			return null
 
 	// Finish preference application before transferring the mind or key.
-	if (client && client.prefs.be_random_body)
-		if (!client.prefs.randomize_appearance_for(new_character))
+	if (setup.be_random_body)
+		if (!setup.randomize_appearance_for(new_character))
 			qdel(new_character)
 			spawning = FALSE
 			return null
@@ -1700,8 +1719,7 @@ var/global/redirect_all_players = null
 	new_character.name = real_name
 	new_character.dna.ready_dna(new_character)
 
-	if (client)
-		new_character.dna.b_type = client.prefs.b_type
+	new_character.dna.b_type = setup.b_type
 
 	new_character.sync_organ_dna()
 
@@ -1712,9 +1730,7 @@ var/global/redirect_all_players = null
 	new_character.apply_martial_school_wish()
 	faction_start_apply(new_character)
 	new_character.record_birth_chart()
-	new_character.key = key		//Manually transfer the key to log them in
-	if (new_character.client?.mob == new_character)
-		new_character.client.gateway_expected_slot = 0
+	attach_fresh_character(new_character)
 
 	return new_character
 

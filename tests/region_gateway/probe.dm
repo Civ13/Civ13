@@ -52,6 +52,12 @@ var/global/gateway_probe_runtime_error = FALSE
 		return escrow_answer
 	return next_answer
 
+/datum/transfer_bridge/gateway_probe/first_join/request(path, list/body)
+	if (path == "/save" || path == "/load")
+		asked += list(list("path" = path, "body" = body))
+		return list("ok" = TRUE, "result" = list("ledger_seq" = 0, "replay" = list()))
+	return ..()
+
 /proc/gateway_probe_group(region)
 	return json_encode(list("group" = "earth", "region" = region, "mainland" = "gaia", "start_region" = "gaia",
 		"regions" = list(
@@ -590,6 +596,155 @@ var/global/gateway_probe_runtime_error = FALSE
 	wrong = gateway_probe_session_request("character_session", "other", resume)
 	gateway_probe_check("session/duplicate_enrollment_fails_closed", r?["error"] == "forbidden" && wrong?["error"] == "forbidden")
 
+/proc/gateway_probe_first_join_engine()
+	makeDatumRefLists()
+	config = new
+	config.webhook_can_fire = FALSE
+	config.ToRban = FALSE
+	ticker = new /datum/controller/gameticker
+	ticker.current_state = GAME_STATE_PLAYING
+	processes.time_of_day = new
+	processes.weather = new
+	processes.job_data = new
+	processes.garbage = new
+	processes.garbage.setup()
+	global.game_id = "managed-first-join-fixture"
+	time_of_day = "Morning"
+	times_of_day = list("Morning")
+	game_hour = 9
+	season = "SPRING"
+	GLOB.enter_allowed = TRUE
+	build_research_tree()
+
+/proc/gateway_probe_first_join_land(datum/transfer_bridge/gateway_probe/bridge)
+	shard_group.configure(gateway_probe_group("gaia"))
+	bridge.ledger_base = 0
+	world.maxz = 2
+	for (var/turf/T in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
+		T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+	map = new /obj/map_metadata/nomads/gaia(locate(1, 1, 1))
+	map.persistence = TRUE
+	job_master = new /datum/controller/occupations
+	var/datum/job/civilian/civnomad/job = new
+	job.total_positions = 10
+	job_master.occupations = list(job)
+	persistence_player_restore_ready = TRUE
+	return job
+
+/proc/gateway_probe_first_join_reload(datum/transfer_bridge/gateway_probe/bridge)
+	var/datum/persistence_world_operation/operation = begin_persistence_operation(map_storage, "load")
+	if (!operation || !map_storage.validate_world_save())
+		return FALSE
+	map_storage.suspend_durable_world()
+	map_storage.ClearMap()
+	if (!map_storage.run_world_operation("load", operation) || !map_storage.load_map_metadata())
+		return FALSE
+	map_storage.restore_durable_world()
+	if (!operation.finish(TRUE) || !map_storage.finish_player_restoration())
+		return FALSE
+	for (var/attempt in 1 to 20)
+		if (bridge.ready())
+			break
+		sleep(2)
+	return TRUE
+
+/proc/gateway_probe_first_join(datum/transfer_bridge/gateway_probe/bridge)
+	gateway_probe_first_join_engine()
+	var/settings = "agent managed fixture_managed_value_0000000000 managed_character\nmanaged_session managed earth firstada 2\n"
+	text2file(settings, "config/agent-control.txt")
+	var/owner = owner_key_for("managed@firstada", 2)
+	var/list/choices = list("name" = "Ada Fixture", "gender" = FEMALE, "age" = 31, "blood" = "O+")
+	var/list/setup = list("setup" = choices)
+	var/list/resume = list("resume" = TRUE)
+	shard_group.configure(gateway_probe_group("gateway"))
+	var/list/r = gateway_probe_session_request("character_join", "managed", list("setup" = list("name" = "123")))
+	gateway_probe_check("first_join/gateway_checks_ordinary_name", r?["error"] == "invalid_setup" && !bridge.asked.len)
+	bridge.next_answer = list("ok" = TRUE, "result" = list("state" = "NO_HOME", "region" = "gaia"))
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	var/list/asked = bridge.asked.len ? bridge.asked[bridge.asked.len] : null
+	gateway_probe_check("first_join/gateway_routes_without_claiming", r?["result"]?["region"] == "gaia" && asked?["path"] == "/lobby/home" && asked["body"]["ckey"] == owner && !region_home_living_body(owner))
+	if (!r?["ok"])
+		world.log << "First Join Gateway fixture response: [json_encode(r)]"
+	var/datum/job/job = gateway_probe_first_join_land(bridge)
+	var/list/status = list("state" = "CLEAR", "epoch" = "fixture-birth-epoch", "rev" = 1, "group" = "earth", "region" = "gaia", "home" = null, "home_ttl" = 300)
+	bridge.custody_answer = list("ok" = TRUE, "result" = status)
+	bridge.next_answer = gateway_probe_answer("PENDING", null)
+	ticker.players_can_join = FALSE
+	var/requests = bridge.asked.len
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	gateway_probe_check("first_join/normal_join_lock_precedes_claim", r?["result"]?["reason"] == "ordinary_join_unavailable" && bridge.asked.len == requests && !region_home_living_body(owner))
+	ticker.players_can_join = TRUE
+	status["home_ttl"] = 0
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	gateway_probe_check("first_join/stale_directory_precedes_claim", r?["result"]?["reason"] == "custody_unconfirmed" && bridge.asked.len == requests + 1 && !region_home_living_body(owner))
+	status["home_ttl"] = 300
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	asked = bridge.asked.len ? bridge.asked[bridge.asked.len] : null
+	gateway_probe_check("first_join/enrolled_slot_uses_ordinary_home_claim", r?["result"]?["reason"] == "home_claim_pending" && asked?["path"] == "/account" && asked["body"]["op"] == "claim" && asked["body"]["ckey"] == owner && !("body" in asked["body"]) && !region_home_living_body(owner))
+	status["state"] = "PENDING"
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	gateway_probe_check("first_join/pending_claim_cannot_spawn", r?["result"]?["reason"] == "home_claim_pending" && !region_home_living_body(owner))
+	status["state"] = "CLEAR"
+	status["home"] = "gaia"
+	status["rev"] = 2
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	if (r?["result"]?["state"] != "created")
+		world.log << "First Join destination fixture response: [json_encode(r)]"
+	sleep(8) // let the normal birthplace and body initialization finish
+	var/mob/living/human/H = region_home_living_body(owner)
+	var/obj/map_metadata/nomads/land = map
+	gateway_probe_check("first_join/ordinary_nomad_is_constructed_at_safe_start", r?["result"]?["state"] == "created" && H && H.z == land.new_player_start_z && H.original_job == job && H.mind?.assigned_job == job && job.current_positions == 1 && !H.client && !H.key && !agent_character_for(H))
+	gateway_probe_check("first_join/ordinary_choices_and_research_apply", H?.real_name == "Ada Fixture" && H.gender == FEMALE && H.age == 31 && H.b_type == "O+" && H.recipe_knowledge_initialized && !H.recipe_knowledge_exempt())
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	gateway_probe_check("first_join/repeat_joins_leave_exactly_one_body", r?["result"]?["state"] == "waiting" && region_home_living_body(owner) == H && length(map_storage.local_character_bodies(owner)) == 1 && !region_home_living_body("managed@firstada"))
+	var/list/active = gateway_probe_session_request("character_session", "managed", resume)
+	var/grant = active?["result"]?["character"]
+	gateway_probe_check("first_join/ordinary_session_resumes_the_new_body", grant && agent_character_for(H)?.session_owner == owner)
+	var/saved = map_storage.Save_World()
+	if (!saved)
+		world.log << "First Join disk save did not finish: [map_storage.last_error]"
+	gateway_probe_check("first_join/real_disk_save", saved && fexists("map_saves/save_complete.txt"))
+	var/restored = saved && gateway_probe_first_join_reload(bridge)
+	var/mob/living/human/reloaded = restored ? region_home_living_body(owner) : null
+	if (!restored)
+		world.log << "First Join disk reload did not finish: [map_storage.last_error]"
+	gateway_probe_check("first_join/real_disk_reload_preserves_slot", restored && reloaded && reloaded != H && reloaded.real_name == "Ada Fixture" && reloaded.gender == FEMALE && reloaded.age == 31 && length(map_storage.local_character_bodies(owner)) == 1)
+	status["state"] = "TRAVELLING"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	if (r?["result"]?["reason"] != "custody_unconfirmed")
+		world.log << "First Join reload held-custody response: [json_encode(r)]"
+	gateway_probe_check("first_join/reloaded_body_waits_for_custody", reloaded && r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(reloaded))
+	status["state"] = "CLEAR"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	if (r?["result"]?["state"] != "active")
+		world.log << "First Join reload resume response: [json_encode(r)]"
+	var/new_grant = r?["result"]?["character"]
+	gateway_probe_check("first_join/reloaded_body_uses_fresh_session", reloaded && new_grant && new_grant != grant && agent_character_for(reloaded)?.session_owner == owner)
+	qdel(reloaded)
+	r = gateway_probe_session_request("character_join", "managed", setup)
+	if (r?["result"]?["reason"] != "existing_slot_requires_continue")
+		world.log << "First Join reload replay response: [json_encode(r)]"
+	gateway_probe_check("first_join/homed_empty_slot_cannot_repeat_creation", r?["result"]?["reason"] == "existing_slot_requires_continue" && !region_home_living_body(owner))
+
+/proc/gateway_probe_first_join_cold(datum/transfer_bridge/gateway_probe/first_join/bridge)
+	gateway_probe_first_join_engine()
+	gateway_probe_first_join_land(bridge)
+	var/owner = owner_key_for("managed@firstada", 2)
+	var/list/status = list("state" = "TRAVELLING", "epoch" = "fixture-birth-epoch", "rev" = 2, "group" = "earth", "region" = "gaia", "home" = "gaia", "home_ttl" = 300)
+	bridge.custody_answer = list("ok" = TRUE, "result" = status)
+	gateway_probe_check("cold_join/starts_without_body_or_join_authority", !region_home_living_body(owner) && !agent_control.managed_first_joins.len && !agent_characters.len)
+	var/restored = gateway_probe_first_join_reload(bridge)
+	var/mob/living/human/H = region_home_living_body(owner)
+	gateway_probe_check("cold_join/ordinary_disk_import_preserves_first_slot", restored && H && H.real_name == "Ada Fixture" && H.original_job_title == "Nomad" && H.b_type == "O+" && H.age == 31 && !H.client && !agent_character_for(H))
+	var/list/resume = list("resume" = TRUE)
+	var/list/r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("cold_join/holds_until_custody_is_clear", r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(H))
+	status["state"] = "CLEAR"
+	r = gateway_probe_session_request("character_session", "managed", resume)
+	gateway_probe_check("cold_join/resumes_imported_body_in_new_process", r?["result"]?["state"] == "active" && H && agent_character_for(H)?.session_owner == owner)
+	r = gateway_probe_session_request("character_join", "managed", list("setup" = list("name" = "Second Fixture")))
+	gateway_probe_check("cold_join/replay_cannot_replace_imported_body", r?["result"]?["state"] == "waiting" && H == region_home_living_body(owner) && length(map_storage.local_character_bodies(owner)) == 1)
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -597,11 +752,20 @@ var/global/gateway_probe_runtime_error = FALSE
 	GLOB.dir_set_event = new /decl/observ/dir_set
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
-	gateway_probe_run()
-	var/datum/transfer_bridge/gateway_probe/bridge = transfer_bridge
-	gateway_probe_autospawn(bridge)
-	gateway_probe_player_binding(bridge)
-	gateway_probe_managed_session(bridge)
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), "result.json")
+	var/mode = world.params["managed_first_join"]
+	if (mode == "1" || mode == "cold")
+		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
+		transfer_bridge = bridge
+		if (mode == "cold")
+			gateway_probe_first_join_cold(bridge)
+		else
+			gateway_probe_first_join(bridge)
+	else
+		gateway_probe_run()
+		var/datum/transfer_bridge/gateway_probe/bridge = transfer_bridge
+		gateway_probe_autospawn(bridge)
+		gateway_probe_player_binding(bridge)
+		gateway_probe_managed_session(bridge)
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), mode == "cold" ? "result-cold.json" : "result.json")
 	world.log << "COMPLETE gateway region fixture"
 	del(world)

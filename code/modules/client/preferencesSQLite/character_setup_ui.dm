@@ -308,6 +308,32 @@
 	vars["b_[suffix]"] = hex2num(copytext(hex, 6, 8))
 	return TRUE
 
+// Identity choices shared by the player window and dedicated first Join.
+/datum/preferences/proc/setup_identity_choice(action, value)
+	switch (action)
+		if ("name")
+			var/new_name = istext(value) ? sanitize_name(copytext(value, 1, MAX_NAME_LEN + 1), species) : null
+			if (!new_name)
+				return FALSE
+			real_name = new_name
+			return TRUE
+		if ("gender")
+			if (value == MALE || value == FEMALE)
+				gender = value
+				if (gender == FEMALE)
+					f_style = "Shaved"
+				return TRUE
+		if ("age")
+			var/datum/species/S = setup_species()
+			if (isnum(value) && S)
+				age = max(min(round(value), S.max_age), S.min_age)
+				return TRUE
+		if ("blood")
+			if (value in valid_bloodtypes)
+				b_type = value
+				return TRUE
+	return FALSE
+
 /datum/preferences/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	. = TRUE
 	if (!user || !user.client || user.client.prefs != src)
@@ -320,27 +346,13 @@
 		return
 	var/datum/species/S = setup_species()
 	switch (action)
-		if ("name")
-			var/new_name = istext(value) ? sanitize_name(copytext(value, 1, MAX_NAME_LEN + 1), species) : null
-			if (new_name)
-				real_name = new_name
-			else
+		if ("name", "gender", "age", "blood")
+			if (!setup_identity_choice(action, value) && action == "name")
 				setup_notice = "A name is 2 to [MAX_NAME_LEN] letters. It may also hold spaces, hyphens, apostrophes and full stops."
 		if ("random_name")
 			real_name = random_name(gender, species)
 		if ("always_random_name")
 			be_random_name = value ? TRUE : FALSE
-		if ("gender")
-			if (value == MALE || value == FEMALE)
-				gender = value
-				if (gender == FEMALE)
-					f_style = "Shaved"
-		if ("age")
-			if (isnum(value) && S)
-				age = max(min(round(value), S.max_age), S.min_age)
-		if ("blood")
-			if (value in valid_bloodtypes)
-				b_type = value
 		if ("skin_tone")
 			if (isnum(value) && S && (S.appearance_flags & HAS_SKIN_TONE))
 				s_tone = 35 - max(min(round(value), 220), 1)

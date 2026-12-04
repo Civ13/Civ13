@@ -249,7 +249,8 @@ class GaiaSpawn(unittest.TestCase):
     def test_new_body_selected_after_reclaim_before_creation_and_handoff(self):
         src=(ROOT/'code/game/mob/new_player/new_player.dm').read_text()
         body=adapter.extract(src,'/mob/new_player/proc/create_character')
-        self.assertLess(body.index('allow_new_character'),body.index('start_land.new_player_destination(src)'))
+        self.assertLess(body.index('fresh_character_admitted()'),body.index('start_land.new_player_destination(src)'))
+        self.assertIn('map_storage.allow_new_character(src)', adapter.extract(src, '/mob/new_player/proc/fresh_character_admitted'))
         self.assertLess(body.index('start_land.new_player_destination(src)'),body.index('new mobtype'))
         self.assertEqual(body.count('new mobtype(initial_location'),2)
         failure=body[body.index('if (!initial_location)'):body.index('if (delayed_spawning_as_job)')]

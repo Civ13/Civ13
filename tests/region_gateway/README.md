@@ -49,13 +49,20 @@ waiting for the exact slot with its name, skill, learned research and carried
 item intact and no worker grant. Actual network handoff and authenticated
 destination claim still require Dream Seeker.
 
-The separate managed-session cases use the existing authenticated action
-handler with fixture worker credentials. They check the read-only route, group
-and slot scoping, restoration registration, ordinary character action and
-recipe admission, refusal to create or re-enter, stale custody and fenced
-handles. The closed world stages the saved body and coordinator snapshots.
-Cold creation, actual save/reload and managed arrival claim are separate
-acceptance cases.
+The managed-session cases use the existing authenticated action handler with
+fixture worker credentials. They check the read-only route, group and slot
+scoping, restoration registration, ordinary character action and recipe
+admission, stale custody and fenced handles. The closed world stages the saved
+body and coordinator snapshots for these continuation cases.
+
+Pass `--first-join` with a fresh evidence directory to use the separate closed
+Gaia fixture. The real action handler validates setup at Gateway, sends the
+ordinary claim for the enrolled slot from Gaia, and waits for the fixture
+coordinator's custody reply. It runs the normal body, role and outdoor start
+code and the production disk saver and loader. The runner also opens the saved
+files in a second DreamDaemon with a fresh session registry. It verifies that
+the existing body waits for custody and that first Join cannot replace it.
+Actual regional arrival and post-death re-entry are separate acceptance cases.
 
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its

@@ -981,6 +981,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           /usr/bin/python3 tests/region_gateway/run.py --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway"
+          /usr/bin/python3 tests/region_gateway/run.py --first-join --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/region-gateway-first-join"
 
       - name: Verify new-player tutorial steps
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/player_tutorial')

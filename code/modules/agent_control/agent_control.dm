@@ -52,6 +52,7 @@ var/global/list/agent_characters = list()
 	var/list/player_bindings = list() // exact slot owner -> worker and world group
 	var/list/managed_sessions = list() // worker -> dedicated enrollment, or FALSE on error
 	var/list/managed_session_workers = list() // exact dedicated slot owner -> worker, or FALSE on conflict
+	var/list/managed_first_joins = list() // slot -> pending first Join in this process
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
 	var/list/failures = list()
 	var/list/locked_until = list()
@@ -322,7 +323,7 @@ var/global/list/agent_characters = list()
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
 	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
-	if (action != "character_session" && !(spec["scope"] in list("observe", "vars_read")))
+	if (!(action in list("character_session", "character_join")) && !(spec["scope"] in list("observe", "vars_read")))
 		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
@@ -397,6 +398,7 @@ var/global/list/agent_characters = list()
 		"character_spawn" = list("scope" = "characters"),
 		"character_list" = list("scope" = "characters"),
 		"character_session" = list("scope" = "characters"),
+		"character_join" = list("scope" = "characters"),
 		"character_observe" = list("scope" = "characters"),
 		"character_view" = list("scope" = "characters"),
 		"character_act" = list("scope" = "characters"),
@@ -438,6 +440,7 @@ var/global/list/agent_characters = list()
 		if ("character_spawn") return act_character_spawn(A, req)
 		if ("character_list") return act_character_list(A, req)
 		if ("character_session") return act_character_session(A, req)
+		if ("character_join") return act_character_join(A, req)
 		if ("character_observe") return act_character_observe(A, req)
 		if ("character_view") return act_character_view(A, req)
 		if ("character_act") return act_character_act(A, req)

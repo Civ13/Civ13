@@ -150,7 +150,7 @@ class FactionMemberStartSource(unittest.TestCase):
         gaia = run.proc_text(read('code/game/objects/map_metadata/nomads/nomads_start.dm'), '/obj/map_metadata/nomads/proc/new_player_destination(')
         self.assertLess(gaia.index('lobby.faction_start_destination()'), gaia.index('region_home_bed('))
         character = run.proc_text(read('code/game/mob/new_player/new_player.dm'), '/mob/new_player/proc/create_character(')
-        self.assertLess(character.index('faction_start_apply(new_character)'), character.index('new_character.key = key'))
+        self.assertLess(character.index('faction_start_apply(new_character)'), character.index('attach_fresh_character(new_character)'))
         late = run.proc_text(read('code/game/mob/new_player/new_player.dm'), '/mob/new_player/proc/AttemptLateSpawn(')
         self.assertLess(late.index('map_storage.allow_new_character(src)'), late.index('faction_start_prompt()'))
 

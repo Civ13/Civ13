@@ -103,9 +103,9 @@ class OriginTable(unittest.TestCase):
         self.assertIn('!persistence_round_active() || !!account_discord_id(C)', policy)
         verify = create.index('if (persistence_round_active() && !can_keep_spawn_appearance(client))')
         randomize = create.index('new_character.randomize_persistence_spawn_appearance(birthplace?.climate)', verify)
-        self.assertLess(create.index('client.prefs.copy_to(new_character)'), verify)
+        self.assertLess(create.index('setup.copy_to(new_character)'), verify)
         self.assertLess(randomize, create.index('new_character.dna.ready_dna(new_character)'))
-        self.assertLess(randomize, create.index('new_character.key = key'))
+        self.assertLess(randomize, create.index('attach_fresh_character(new_character)'))
         styles = ORIGINS.split('/mob/living/human/proc/randomize_birthplace_styles(', 1)[1].split('/mob/living/human/proc/randomize_persistence_spawn_appearance(', 1)[0]
         self.assertIn('random_hair_style(gender, body_type)', styles)
         self.assertIn('random_facial_hair_style(gender, body_type)', styles)

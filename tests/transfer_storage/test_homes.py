@@ -68,6 +68,23 @@ class HomeTests(unittest.TestCase):
         self.assertEqual('ELSEWHERE', self.ask('gamma', 'val'))
         self.assertEqual(0, self.coordinator.homes_once(), 'answered claims need no new request')
 
+    def test_managed_slot_uses_normal_start_land_and_keeps_home_on_release(self):
+        owner = '@2managed@ada'
+        self.coordinator.start_region = 'alpha'
+        self.coordinator.homes_once()
+        self.assertEqual('ELSEWHERE', self.ask('beta', owner))
+        self.assertEqual('PENDING', self.ask('alpha', owner))
+        self.assertEqual('PENDING', self.ask('alpha', owner))
+        self.assertEqual(1, self.coordinator.homes_once())
+        self.assertEqual({'state': 'HOME', 'region': 'alpha'}, self.coordinator.lobby_home(owner))
+        self.assertEqual('CLEAR', self.stores['alpha'].lobby_account_status(owner)['state'])
+        self.assertIsNone(self.coordinator.home('managed@ada'))
+        self.assertIsNone(self.coordinator.home('@2managedada'))
+        self.ask('alpha', owner, 'release')
+        self.coordinator.homes_once()
+        self.assertEqual('HOME', self.ask('alpha', owner))
+        self.assertEqual(0, self.coordinator.homes_once())
+
     def test_a_trip_moves_the_home_and_blocks_the_source_meanwhile(self):
         self.ask('alpha', 'val')
         self.coordinator.homes_once()

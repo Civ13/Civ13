@@ -18,6 +18,8 @@ from prepare_native import isolated_startup  # noqa: E402
 
 PREFIX = '.region_gateway_ci'
 EXPECTED_CHECKS = 133
+EXPECTED_FIRST_JOIN_CHECKS = 15
+EXPECTED_COLD_JOIN_CHECKS = 5
 
 
 def replace_once(source, old, new):
@@ -39,13 +41,33 @@ def sources(root=ROOT):
     return {PREFIX + '_world.dm': world, PREFIX + '_globals.dm': globals_source, PREFIX + '.dme': dme}
 
 
-def verify_result(result):
+def verify_result(result, expected):
     checks = result.get('checks', [])
-    if result.get('runtime_error') or len(checks) != EXPECTED_CHECKS or len({c['label'] for c in checks}) != EXPECTED_CHECKS:
+    if result.get('runtime_error') or len(checks) != expected or len({c['label'] for c in checks}) != expected:
         raise ValueError('Incomplete fixture or unexpected native runtime error')
     failed = [c['label'] for c in checks if not c['passed']]
     if failed != result.get('failed_labels') or failed:
         raise ValueError('Gateway checks failed: ' + ', '.join(failed))
+
+
+def run_fixture(daemon, evidence, flags, head, mode, expected):
+    suffix = '-cold' if mode == 'cold' else ''
+    params = 'tested_commit=' + head + (f'&managed_first_join={mode}' if mode else '')
+    log = f'runtime{suffix}.log'
+    runtime = subprocess.run([str(daemon), PREFIX + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible', '-close', '-trusted',
+                              '-params', params, '-log', log], cwd=evidence, capture_output=True,
+                             timeout=120, creationflags=flags)
+    (evidence / f'daemon{suffix}.log').write_bytes(runtime.stdout + runtime.stderr)
+    diagnostics = (evidence / log).read_text(encoding='utf-8', errors='replace')
+    diagnostics += (runtime.stdout + runtime.stderr).decode(errors='replace')
+    if runtime.returncode or re.search(r'runtime error|Bad ref|Bad loc|BUG:|## ERROR:', diagnostics, re.I):
+        raise ValueError('Unexpected native diagnostics; inspect retained logs')
+    result = json.loads((evidence / f'result{suffix}.json').read_text(encoding='utf-8'))
+    print(json.dumps(result, sort_keys=True), flush=True)
+    if result.get('commit') != head or 'COMPLETE gateway region fixture' not in diagnostics:
+        raise ValueError('Wrong source or missing terminal oracle')
+    verify_result(result, expected)
+    print('PASS gateway region%s fixture (%d checks)' % (suffix, expected), flush=True)
 
 
 def main():
@@ -53,6 +75,7 @@ def main():
     parser.add_argument('--byond-bin', type=Path)
     parser.add_argument('--evidence-dir', type=Path, required=True)
     parser.add_argument('--prepare-only', action='store_true')
+    parser.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
         parser.error('Explicit pinned BYOND bin required for native execution')
@@ -90,21 +113,13 @@ def main():
         shutil.copytree(ROOT / 'config/names', evidence / 'config/names')
         (evidence / 'config/config.txt').write_text('# Offline gateway region fixture\n', encoding='utf-8')
         (evidence / 'SQL').mkdir()
+        (evidence / 'data').mkdir()
         daemon = binary / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
-        runtime = subprocess.run([str(daemon), PREFIX + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible', '-close', '-trusted',
-                                  '-params', 'tested_commit=' + head, '-log', 'runtime.log'],
-                                 cwd=evidence, capture_output=True, timeout=120, creationflags=flags)
-        (evidence / 'daemon.log').write_bytes(runtime.stdout + runtime.stderr)
-        diagnostics = (evidence / 'runtime.log').read_text(encoding='utf-8', errors='replace')
-        diagnostics += (runtime.stdout + runtime.stderr).decode(errors='replace')
-        if runtime.returncode or re.search(r'runtime error|Bad ref|Bad loc|BUG:|## ERROR:', diagnostics, re.I):
-            raise ValueError('Unexpected native diagnostics; inspect retained logs')
-        result = json.loads((evidence / 'result.json').read_text(encoding='utf-8'))
-        print(json.dumps(result, sort_keys=True), flush=True)
-        if result.get('commit') != head or 'COMPLETE gateway region fixture' not in diagnostics:
-            raise ValueError('Wrong source or missing terminal oracle')
-        verify_result(result)
-        print('PASS gateway region fixture (%d checks)' % EXPECTED_CHECKS, flush=True)
+        if args.first_join:
+            run_fixture(daemon, evidence, flags, head, '1', EXPECTED_FIRST_JOIN_CHECKS)
+            run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
+        else:
+            run_fixture(daemon, evidence, flags, head, '', EXPECTED_CHECKS)
     finally:
         for path in owned:
             path.unlink(missing_ok=True)

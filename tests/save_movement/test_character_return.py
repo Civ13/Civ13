@@ -977,11 +977,11 @@ class CharacterReturnTests(unittest.TestCase):
 
     def test_admission_and_sleep_source_paths_are_wired_before_creation(self):
         join = adapter.read('code/game/mob/new_player/new_player.dm')
-        for name in ('handle_lobby_join', 'AttemptLateSpawn', 'create_character'):
+        for name in ('handle_lobby_join', 'AttemptLateSpawn', 'fresh_character_admitted'):
             body = adapter.extract(join, '/mob/new_player/proc/' + name)
             self.assertIn('map_storage.allow_new_character(src)', body)
-            if 'new mobtype' in body:
-                self.assertLess(body.index('allow_new_character'), body.index('new mobtype'))
+        create = adapter.extract(join, '/mob/new_player/proc/create_character')
+        self.assertLess(create.index('fresh_character_admitted()'), create.index('new mobtype'))
         sleep = adapter.extract(adapter.read(HELPERS), '/mob/living/human/verb/mob_sleep')
         self.assertLess(sleep.index('enter_saved_bed_sleep()'), sleep.index('enter_bed_sleep()'))
         self.assertNotIn('enter_protected_sleep', sleep)

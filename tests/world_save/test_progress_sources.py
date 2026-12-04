@@ -339,7 +339,11 @@ class PlayerStatusSources(unittest.TestCase):
         handler = self.lobby.split('/mob/new_player/proc/handle_lobby_join', 1)[1]
         self.assertIn('map_storage.allow_new_character(src)', handler)
         fresh = self.lobby.split('/mob/new_player/proc/lobby_join_admission_current()', 1)[1].split('\n/mob/', 1)[0]
-        self.assertIn('!persistence_restart.busy', fresh)
+        self.assertIn('lobby_join_round_open()', fresh)
+        self.assertIn('!persistence_join_held()', fresh)
+        functions = (SOURCE_ROOT / 'code/modules/persistence/functions.dm').read_text(encoding='utf-8')
+        held = functions.split('/proc/persistence_join_held()', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('persistence_restart.busy', held)
         admission = bed_return.split('/map_storage/proc/allow_new_character', 1)[1].split('\n/map_storage/', 1)[0]
         self.assertLess(admission.index('reclaim_saved_player(lobby)'), admission.index('character_return_pending'))
         unready = bed_return.split('/map_storage/proc/character_recovery_unready()', 1)[1].split('\n/map_storage/', 1)[0]
