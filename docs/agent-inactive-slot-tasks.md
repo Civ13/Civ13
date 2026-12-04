@@ -1,6 +1,6 @@
 # AI tasks for an inactive character slot
 
-A player can assign the server's AI one bounded task for one of their own inactive characters while they play another slot. Start with gathering a specified amount of an ordinary resource or making progress toward one feasible research milestone. The player chooses the character and task, sees progress, and can revoke the assignment from Characters. This is a separate feature from disconnect protection and active-character AI handover.
+A verified player can assign work to one of their own inactive characters while playing another slot. Characters shows progress and can revoke the single active assignment. Standalone workshops support ongoing wood stock and plank orders. The preview also offers short flint and study tasks. This is separate from disconnect protection and active-character AI handover.
 
 ## Gathering and study preview
 
