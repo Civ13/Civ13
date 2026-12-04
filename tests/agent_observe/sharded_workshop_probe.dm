@@ -101,7 +101,7 @@
 		var/deadline = world.time + 25 SECONDS
 		while (M.primitive_busy && world.time < deadline)
 			sleep(1)
-		observe_check(!M.primitive_busy && !J.still_registered() && J.recorded_logs == 5 && J.planks_cut == 2 && M.flint_blade_uses == 18, "remote mid-craft reclaim prevents debit and duplicate output ([J.status], [J.detail])")
+		observe_check(!M.primitive_busy && !J.still_registered() && !length(J.cut_orders) && J.recorded_logs == 5 && J.planks_cut == 2 && M.flint_blade_uses == 18, "remote mid-craft reclaim clears the order without debit or duplicate output ([J.status], [J.detail])")
 		observe_check(map_storage.Save_World() && fexists("map_saves/save_complete.txt"), "the ordinary sharded world save commits the workshop")
 		sleep(2 SECONDS)
 	else
@@ -111,6 +111,13 @@
 		observe_check(result?["state"] == "RECLAIMED", "Characters confirms exact remote reclaim during the real cut ([result?["state"]])")
 		text2file("ready", "workshop-reclaimed")
 		observe_check(observe_wait_for_wood(J, 7, 3, 12) && J.still_registered() && J.recorded_logs == J.logs_gathered - 3 && J.work_planks?.amount == 3 && M.flint_blade_uses == 17, "the second owner still completes an ordinary craft beyond the first lease ([J.detail])")
+		var/stocked_deadline = world.time + 25 SECONDS
+		while (J.still_registered() && !J.waiting_for_stock && world.time < stocked_deadline)
+			sleep(1)
+		observe_work_tree(14, 25)
+		var/gathered_before_withdrawal = J.logs_gathered
+		observe_check(J.waiting_for_stock && !J.work_timer && C.storage.remove_from_storage(J.work_logs, H.loc) && J.work_timer, "an ordinary withdrawal wakes the idle workshop")
+		observe_check(observe_wait_for_wood(J, gathered_before_withdrawal + 7, 3, 20), "the same order refills the designated chest after a withdrawal")
 		fdel("SQL/approved.txt")
 		text2file("workshopone=100000000000000031", "SQL/approved.txt")
 		agent_player_links_current(TRUE)

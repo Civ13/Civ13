@@ -232,6 +232,9 @@
 	if (!still_registered() && !(status == "assigning" && agent_control.inactive_slot_jobs?[account] == src))
 		return
 	status = new_status
+	if (action == "wood_orders")
+		cut_orders = null
+		waiting_for_stock = FALSE
 	detail = action == "wood_orders" ? work_detail(reason) : reason
 	stop_work_timer()
 	cancel_queue(reason)
