@@ -24,6 +24,15 @@ FIELDS = ('transforming_vehicle', 'add_transporting', 'transporting', 'component
 LEGACY = Path(__file__).with_name('legacy_shifts.dm').read_text()
 
 
+def expected_wired_shift(legacy):
+    """The new carry wraps the old move, including its failed-move exit."""
+    return (legacy.replace('\ttry\n', '\tvar/list/wiring_carry = craft_rigid_begin(movers)\n\ttry\n')
+            .replace('\t\trelease_transform_tiles(tiles)\n',
+                     '\t\trelease_transform_tiles(tiles)\n\t\tcraft_rigid_settle(wiring_carry)\n')
+            .replace('\n\trelease_transform_tiles(tiles)\n',
+                     '\n\trelease_transform_tiles(tiles)\n\tcraft_rigid_settle(wiring_carry)\n'))
+
+
 class DMList(list):
     """Only the ordered union, append and associative lookup used by the procs."""
     def __init__(self, values=()):
@@ -147,6 +156,7 @@ def projected(source, declaration, arguments, scene):
            'QDELETED': lambda atom: atom is None or atom.deleted or atom.destroyed,
            'isturf': lambda atom: isinstance(atom, Turf), 'FRAME': Frame,
            'istype': isinstance,
+           'craft_rigid_begin': scene.begin_wiring, 'craft_rigid_settle': scene.settle_wiring,
            'typed_iter': lambda items, path: (item for item in (items or ())
                                             if isinstance(item, TYPES[path])
                                             and not getattr(item, 'destroyed', False))}
@@ -156,6 +166,8 @@ def projected(source, declaration, arguments, scene):
 class Scene:
     def __init__(self, *, legacy=False, helper_source=None):
         self.events, self.objects = [], []
+        self.wiring = None
+        self.settled_wiring = []
         self.tiles = {(x, y, z): Turf(x, y, z)
                       for x in range(1, 7) for y in range(1, 7) for z in range(1, 4)}
         self.error = RuntimeError('injected boundary error')
@@ -190,10 +202,21 @@ class Scene:
     def locate(self, x, y, z):
         return self.tiles.get((x, y, z))
 
+    def begin_wiring(self, movers):
+        assert self.wiring is None and self.axis.transforming_vehicle
+        self.wiring = tuple(movers)
+        return self.wiring
+
+    def settle_wiring(self, carried):
+        assert self.wiring is carried and not self.axis.transforming_vehicle
+        self.settled_wiring.append(tuple(m.name for m in carried))
+        self.wiring = None
+
     def snapshot(self):
         return (self.events, [(obj.name, coords(get_turf(obj))) for obj in self.objects],
                 self.axis.transforming_vehicle, self.axis.transform_tiles,
-                [key for key, tile in self.tiles.items() if tile.vehicle_transforming is not None])
+                [key for key, tile in self.tiles.items() if tile.vehicle_transforming is not None],
+                self.wiring is not None)
 
 
 class LevelShift(unittest.TestCase):
@@ -201,12 +224,13 @@ class LevelShift(unittest.TestCase):
         self.assertFalse(scene.axis.transforming_vehicle)
         self.assertIsNone(scene.axis.transform_tiles)
         self.assertFalse(any(t.vehicle_transforming for t in scene.tiles.values()))
+        self.assertIsNone(scene.wiring)
 
     def test_frozen_extraction_preserves_complete_executable_body(self):
         shared = extract(read(BASE + 'axis.dm'), SHIFT).strip()
-        self.assertEqual(shared, extract(LEGACY, AIR).strip())
+        self.assertEqual(shared, expected_wired_shift(extract(LEGACY, AIR)).strip())
         self.assertEqual(shared.replace('M.x + dx, M.y + dy', 'M.x, M.y'),
-                         extract(LEGACY, SUB).strip())
+                         expected_wired_shift(extract(LEGACY, SUB)).strip())
 
     def test_offsets_levels_and_boundaries_match_both_old_callers(self):
         for caller in ('air', 'sub'):
@@ -231,6 +255,7 @@ class LevelShift(unittest.TestCase):
         self.assertEqual(s.events[-4:], [('icon', 'cargo', False), ('icon', 'frame2', False),
                                         ('icon', 'frame1', False), ('vision', 'passenger', False)])
         self.assertEqual(s.events[0], ('collect', False))
+        self.assertEqual(s.settled_wiring, [('cargo', 'passenger', 'frame2', 'frame1')])
         self.assert_clean(s)
 
     def test_last_destination_out_of_world_rejects_before_any_guard_or_move(self):
@@ -284,6 +309,7 @@ class LevelShift(unittest.TestCase):
                 self.assertEqual(coords(get_turf(s.frame2)), (3, 2, 2))
                 self.assertFalse(any(e[0] in ('icon', 'vision') for e in s.events))
             self.assertEqual(old.snapshot(), new.snapshot())
+            self.assertEqual(new.settled_wiring, [('cargo', 'passenger', 'frame2', 'frame1')])
 
     def test_collection_and_refresh_errors_keep_original_propagation(self):
         for field in ('collect_error', 'icon_error', 'vision_error'):
@@ -330,7 +356,11 @@ class LevelShift(unittest.TestCase):
             ('M.x + dx, M.y + dy, target_z', 'M.x, M.y, target_z'),
             ('(transporting | components)', '(transporting + components)'),
             ('\t\t\tF.forceMove(destinations[F])', '\t\t\tcontinue'),
-            ('\t\trelease_transform_tiles(tiles)\n\t\tthrow e', '\t\tthrow e'),
+            ('\t\trelease_transform_tiles(tiles)\n\t\tcraft_rigid_settle(wiring_carry)\n\t\tthrow e',
+             '\t\tthrow e'),
+            ('\t\tcraft_rigid_settle(wiring_carry)\n\t\tthrow e', '\t\tthrow e'),
+            ('\tcraft_rigid_settle(wiring_carry)\n\tfor (var/obj/O in movers)',
+             '\tfor (var/obj/O in movers)'),
             ('\trefresh_passenger_vision()\n\treturn TRUE\n\n/obj/structure/vehicleparts/axis/Destroy',
              '\treturn TRUE\n\n/obj/structure/vehicleparts/axis/Destroy'),
         )
