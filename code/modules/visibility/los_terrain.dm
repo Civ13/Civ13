@@ -515,7 +515,7 @@ var/global/los_eye_offsets_paused = FALSE
 	if (ishuman(M))
 		var/mob/living/human/H = M
 		keep = H.equipment_vision_flags
-	M.sight &= ~(M.los_height_sight & ~keep)
+	M.sight &= (~M.los_height_sight | keep)
 	M.los_height_sight = 0
 
 // A viewer who only sees past walls through height still gets visible
