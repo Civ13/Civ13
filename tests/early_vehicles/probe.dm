@@ -313,6 +313,27 @@ var/early_runtime_error = FALSE
 
 	early_check(aircraft_model_node("Glider") == "aviation_rocketry" && aircraft_model_node("Troop glider") == "aviation_rocketry" && aircraft_models()["Troop glider"] == /obj/structure/vehicleparts/axis/aircraft/glider/troop, "the hangar builds both gliders with Aviation & Rocketry")
 
+/// Refueling consumes only compatible liquids and reports no fuel for water.
+/proc/early_furnace_liquid_checks()
+	var/turf/T = locate(19, 39, 1)
+	var/obj/structure/heatsource/furnace = new(T)
+	var/mob/living/early_vehicles_probe/user = new(T)
+	var/obj/item/weapon/reagent_containers/glass/small_pot/clay/pot = new(user)
+	user.a_intent = I_HELP
+	var/start_fuel = furnace.fuel
+	pot.reagents.add_reagent("water", 10)
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel && pot.reagents.get_reagent_amount("water") == 10, "water-only pot keeps all 10 units and adds no furnace fuel")
+
+	pot.reagents.clear_reagents()
+	pot.reagents.add_reagent("water", 10)
+	pot.reagents.add_reagent("olive_oil", 4)
+	pot.reagents.add_reagent("fat_oil", 2)
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel + 180 && pot.reagents.get_reagent_amount("water") == 10 && pot.reagents.total_volume == 10, "mixed pot credits both fuels and keeps all 10 units of water")
+	furnace.attackby(pot, user)
+	early_check(furnace.fuel == start_fuel + 180 && pot.reagents.get_reagent_amount("water") == 10, "a second interaction cannot reuse the fuel or consume the water")
+
 /proc/early_run()
 	try
 		for (var/x = 11, x <= world.maxx, x++)
@@ -320,6 +341,7 @@ var/early_runtime_error = FALSE
 				new /turf/floor/dirt(locate(x, y, 1))
 		early_halftrack_checks()
 		early_traction_checks()
+		early_furnace_liquid_checks()
 		early_glider_checks()
 	catch(var/exception/e)
 		early_check(FALSE, "exception [e] [e.file]:[e.line]")
