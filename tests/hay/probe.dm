@@ -48,6 +48,7 @@ var/hay_runtime_error = FALSE
 		hay_drying_checks()
 		hay_bale_checks()
 		hay_bale_footing_checks()
+		hay_menu_checks()
 		hay_feeding_checks()
 		hay_seeking_checks()
 	catch(var/exception/e)
@@ -304,3 +305,28 @@ var/hay_runtime_error = FALSE
 	qdel(B)
 	qdel(W)
 	qdel(C)
+
+/proc/hay_menu_checks()
+	var/mob/living/hay_tester/user = new(locate(17, 18, 1))
+	user.stat = CONSCIOUS
+	user.canmove = TRUE
+	var/obj/item/stack/hay/held = new(user, 1, FALSE)
+	hay_hold(user, held)
+	// Use the existing local capture datum only as a chat and prompt sink.
+	var/datum/agent_character/capture = new
+	capture.body = user
+	agent_characters[user] = capture
+
+	held.attack_self(user)
+	var/list/message = capture.messages.len ? capture.messages[capture.messages.len] : null
+	var/feedback = message ? message["text"] : "(none)"
+	hay_check(findtext(feedback, "2 hay for thatch roofing") && findtext(feedback, "10 hay for a bale"), "the held-stack action explains both costs at one hay (received: [feedback])")
+	hay_check(held.amount == 1 && held.loc == user && !capture.prompts.len, "unavailable hay recipes leave the stack in hand and require no selection")
+
+	held.amount = 2
+	held.attack_self(user)
+	var/list/prompt = capture.prompts.len ? capture.prompts[capture.prompts.len] : null
+	var/list/choices = prompt ? prompt["choices"] : null
+	hay_check(length(choices) == 2 && ("Thatch roofing" in choices) && ("Cancel" in choices), "two hay still opens the classic choice with roofing and cancellation")
+	hay_check(held.amount == 2 && held.loc == user && user.l_hand == held, "cancelling a valid menu leaves the hay untouched")
+	agent_characters -= user
