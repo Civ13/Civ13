@@ -36,6 +36,11 @@ uses the ordinary payload reader and aircraft builder. The pilot retries
 after an off-aircraft lead is refused. The arriving lamp works after flight
 resumes, with the mounted cables and stored battery energy preserved.
 
+An unplugged shore inlet travels on the same planar routes. The fixtures check
+the original frame mount, any local lead, and the absence of a live shore
+connection on arrival. The aircraft also carries an installed inlet that has
+yet to be wired. Shore outlets stay at the dock.
+
 | Vehicle | Ownership and crossing path | Coverage |
 | --- | --- | --- |
 | Built surface hull | Hull tiller and built craft, sea-voyage record | `tests/naval_carrier/crossing_probe.dm` checks source refusal, a blocked upper berth, and the restored circuit across two decks. |
