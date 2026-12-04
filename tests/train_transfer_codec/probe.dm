@@ -226,6 +226,13 @@ var/global/train_codec_runtime_error = FALSE
 	train_codec_diagnose(B)
 	var/list/bed_state = train_transfer_structure_state(B)
 	train_codec_check("bed_owner_and_material", islist(bed_state) && bed_state["persistence_bed_owner_ckey"] == "trainfixture" && bed_state["material"] == B.material.name)
+	train_codec_check("legacy_berth_without_placer", islist(bed_state) && !("persistence_bed_placed_by" in bed_state) && train_transfer_structure_state_valid(B.type, bed_state))
+	B.persistence_bed_placed_by = "@2trainfixture"
+	var/list/placed = train_transfer_structure_state(B)
+	train_codec_check("placed_berth_wire", placed?["persistence_bed_placed_by"] == "@2trainfixture")
+	B.persistence_bed_placed_by = null
+	train_codec_check("placed_berth_restores_owner", train_transfer_apply_structure_state(B, placed) && B.persistence_bed_placed_by == "@2trainfixture")
+	train_codec_check("legacy_berth_clears_placement", train_transfer_apply_structure_state(B, bed_state) && isnull(B.persistence_bed_placed_by))
 	var/list/bad_material = islist(bed_state) ? bed_state.Copy() : list()
 	bad_material["material"] = "not-a-real-material"
 	train_codec_check("unknown_material_refused", !train_transfer_structure_state_valid(B.type, bad_material))

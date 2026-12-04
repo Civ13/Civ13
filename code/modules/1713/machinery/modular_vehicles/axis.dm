@@ -375,6 +375,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		glide_was = list()
 	var/list/was_holder = craft_glide_holder
 	craft_glide_holder = glide_was
+	var/list/wiring_carry = craft_rigid_begin(origins)
 	try
 		for (var/obj/item/weapon/grenade/G in exterior_grenades)
 			G.mark_vehicle_exterior(src, exterior_grenades[G])
@@ -419,9 +420,11 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	catch(var/exception/e)
 		craft_glide_holder = was_holder
 		release_transform_tiles(move_turfs)
+		craft_rigid_settle(wiring_carry)
 		throw e
 	craft_glide_holder = was_holder
 	release_transform_tiles(move_turfs)
+	craft_rigid_settle(wiring_carry)
 	glide_step(origins)
 	refresh_passenger_vision()
 	deck_clearance(OPPOSITE_DIR(m_dir))
@@ -454,6 +457,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	transform_tiles = tiles
 	for (var/turf/T in tiles)
 		T.vehicle_transforming = src
+	var/list/wiring_carry = craft_rigid_begin(movers)
 	try
 		// Frames first, so whatever stands on them arrives on a floor.
 		for (var/obj/structure/vehicleparts/frame/F in movers)
@@ -464,14 +468,17 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			M.forceMove(destinations[M])
 	catch (var/exception/e)
 		release_transform_tiles(tiles)
+		craft_rigid_settle(wiring_carry)
 		throw e
 	release_transform_tiles(tiles)
+	craft_rigid_settle(wiring_carry)
 	for (var/obj/O in movers)
 		O.update_icon()
 	refresh_passenger_vision()
 	return TRUE
 
 /obj/structure/vehicleparts/axis/Destroy()
+	shore_inlet?.unplug_shore()
 	glide_give_back(glide_was, null)
 	release_transform_tiles(transform_tiles)
 	return ..()
@@ -517,7 +524,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			continue
 		var/turf/T = get_turf(F)
 		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || !M.craft_cargo())
+			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))
 				var/obj/item/weapon/grenade/G = M
@@ -541,7 +548,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					qdel(BAT)
 					visible_message(SPAN_WARNING("\The [src] crushes \the [BAT]!"),SPAN_WARNING("You crush \the [BAT]!"))
 			if ((istype(M, /mob/living) || istype(M, /obj/structure) || istype(M, /obj/item) || istype(M, /obj/machinery)) && !aboard[M])
-				if (!istype(M, /obj/structure/sign/traffic/zebracrossing) && !istype(M, /obj/structure/sign/traffic/side) && !istype(M, /obj/structure/sign/traffic/central) && !istype(M, /obj/structure/rails) && !istype(M, /obj/structure/cable) && !istype(M, /obj/structure/redmailbox) && !istype(M, /obj/structure/gate) && !istype(M, /obj/structure/lamp/lamppost_small/) && !istype(M, /obj/structure/lamp/lamp_big/alwayson) && !istype(M, /obj/structure/lamp/lamp_small/alwayson) && !istype(M, /obj/structure/billboard) && !istype(M, /obj/structure/multiz) && !istype(M, /obj/structure/vessel_lever))
+				if (!istype(M, /obj/structure/sign/traffic/zebracrossing) && !istype(M, /obj/structure/sign/traffic/side) && !istype(M, /obj/structure/sign/traffic/central) && !istype(M, /obj/structure/rails) && !istype(M, /obj/structure/redmailbox) && !istype(M, /obj/structure/gate) && !istype(M, /obj/structure/lamp/lamppost_small/) && !istype(M, /obj/structure/lamp/lamp_big/alwayson) && !istype(M, /obj/structure/lamp/lamp_small/alwayson) && !istype(M, /obj/structure/billboard) && !istype(M, /obj/structure/multiz) && !istype(M, /obj/structure/vessel_lever))
 					if (istype(M, /obj/structure/vehicleparts/frame))
 						var/obj/structure/vehicleparts/frame/other = M
 						if (other.axis != src)
@@ -843,6 +850,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			var/list/todestroy = list()
 			for (var/obj/O in T)
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
+					if (istype(O, /obj/structure/cable) || istype(O, /obj/item/connector))
+						continue
 					if (ship && istype(O, /obj/item/weapon/reagent_containers/glass/barrel))
 						if (craft_barrel_footing(O) == T)
 							if (user)
@@ -904,6 +913,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	transform_tiles = turn_turfs
 	for (var/turf/T in turn_turfs)
 		T.vehicle_transforming = src
+	var/list/wiring_carry = craft_rigid_begin(was_at)
 	try
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
 			if (B.loc != turn_barrels[B])
@@ -939,10 +949,15 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 									qdel(I)
 								ML.crush()
 						for (var/obj/structure/ST in toget)
-							if (!ST.density && !(ST in transporting) && !(ST in components))
+							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components))
 								ST.Destroy()
 					for (var/atom/movable/M in matrix_current_locs[loc2textv][2])
 						if (QDELETED(M) || M.loc != matrix_current_locs[loc2textv][1])
+							continue
+						if (istype(M, /obj/structure/cable))
+							var/obj/structure/cable/C = M
+							if (C.loc == matrix_current_locs[dlocfind][1] || C.forceMove(matrix_current_locs[dlocfind][1]))
+								C.craft_turned(null, tdir == "left" ? 90 : -90)
 							continue
 						if (!istype(M, /obj/structure/sign/traffic/zebracrossing) && !istype(M, /obj/structure/sign/traffic/side) && !istype(M, /obj/structure/sign/traffic/central) && !istype(M, /obj/structure/rails) && !istype(M,/obj/covers) && !istype(M,/obj/structure/cable) && !istype(M,/obj/structure/gate) && !istype(M, /obj/structure/lamp/lamppost_small/) && !istype(M, /obj/structure/lamp/lamp_big/alwayson) && !istype(M, /obj/structure/lamp/lamp_small/alwayson) && !istype(M, /obj/structure/billboard) && !istype(M, /obj/structure/multiz) && !istype(M, /obj/structure/vessel_lever))
 							if (istype(M, /obj/structure/turret/course))
@@ -969,9 +984,11 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	catch(var/exception/e)
 		craft_glide_holder = was_glide_holder
 		release_transform_tiles(turn_turfs)
+		craft_rigid_settle(wiring_carry)
 		throw e
 	craft_glide_holder = was_glide_holder
 	release_transform_tiles(turn_turfs)
+	craft_rigid_settle(wiring_carry)
 	glide_turn(was_at)
 	refresh_passenger_vision()
 	// A hard turn at speed can fling riders off the outside of the turn.

@@ -122,6 +122,9 @@ class Bedding:
         else:values={}
         if kind.endswith('/cloth'):values.update(defaults(ITEM+'/cloth' if kind.startswith(ITEM) else UNROLLED+'/cloth'))
         obj=NS(**values,type=kind,loc=loc,contents=[],deleted=False)
+        if kind.startswith(UNROLLED):
+            obj.placed_by = None
+            obj.note_persistence_bed_placement = lambda user: setattr(obj, 'placed_by', user)
         self.objects.append(obj);return obj
 
 
@@ -157,6 +160,7 @@ class BedrollContracts(unittest.TestCase):
             for _ in range(3):
                 procedure(ITEM+'/attack_self(',f.env)(rolled,user)
                 bed=f.objects[-1];self.assertTrue(rolled.deleted);self.assertEqual(bed.type,UNROLLED+suffix)
+                self.assertIs(bed.placed_by, user)
                 rolled=procedure(UNROLLED+'/proc/fold_up(',f.env)(bed,user)
                 self.assertTrue(bed.deleted);self.assertEqual(rolled.type,ITEM+suffix)
                 self.assertEqual(sum(not obj.deleted for obj in f.objects),1)

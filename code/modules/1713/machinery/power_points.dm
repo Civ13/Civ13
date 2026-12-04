@@ -114,16 +114,16 @@ var/global/list/power_point_dirty_turfs
 
 /// Returns TRUE when O is a machine that needs power and this point can serve it.
 /obj/structure/power_point/proc/can_serve(obj/O)
-	return O && O != src && !istype(O, /obj/structure/power_point) && O.powerneeded > 0 && isturf(O.loc) && O.z == z && get_dist(src, O) <= reach && line_clear(O)
+	return O && O != src && !istype(O, /obj/structure/power_point) && O.powerneeded > 0 && isturf(O.loc) && O.z == z && get_dist(src, O) <= reach && powersource?.matches_wiring_mount(modular_wiring_frame(O.loc)) && line_clear(O)
 
 // The cable hook: a served machine reaches this point's cable from its reach.
 /obj/structure/power_point/power_point_serves(obj/O)
-	return in_service() && O.power_point == src && O.z == z && get_dist(src, O) <= reach
+	return in_service() && O.power_point == src && O.z == z && get_dist(src, O) <= reach && powersource.matches_wiring_mount(modular_wiring_frame(O.loc))
 
 /// Returns TRUE when this object has its own cable next to it.
 /obj/proc/power_point_has_direct_cable()
 	var/obj/structure/cable/C = powersource
-	return (!power_point || power_point.powersource != C) && C && !QDELETED(C) && isturf(loc) && isturf(C.loc) && z == C.z && get_dist(src, C) <= 1 && (src in C.connections)
+	return (!power_point || power_point.powersource != C) && C && !QDELETED(C) && isturf(loc) && isturf(C.loc) && z == C.z && get_dist(src, C) <= 1 && (src in C.connections) && C.wiring_reaches(src)
 
 /// Clears this object's power point and removes it from that point's served list.
 /obj/proc/power_point_forget_owner()
@@ -194,7 +194,7 @@ var/global/list/power_point_dirty_turfs
 	if (!anchored || !isturf(loc))
 		return FALSE
 	if (!powersource)
-		var/obj/structure/cable/C = locate(/obj/structure/cable) in loc
+		var/obj/structure/cable/C = restored_port_cable(src, TRUE)
 		if (!C)
 			return FALSE
 		powersource = C
@@ -495,6 +495,8 @@ var/global/list/power_pole_span_start = list()
 			continue
 		var/obj/structure/cable/A = powersource
 		var/obj/structure/cable/B = P.powersource
+		if (!A.same_wiring_domain(B))
+			continue
 		if (!A.riser_links)
 			A.riser_links = list()
 		if (!B.riser_links)

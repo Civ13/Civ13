@@ -13,12 +13,13 @@
 	var/with_cargo = FALSE
 	var/list/cargo_roster
 	var/ignore_ground = FALSE
+	var/include_wiring = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
 	var/tmp/list/ground_crew
 	// Transient snapshot of an aircraft held in place for region travel.
 	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "ignore_ground", "ground_crew", "flight_crew")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
@@ -27,9 +28,12 @@
 		last_error = message
 		return FALSE
 	proc/allowed(atom/movable/O)
+		if (include_wiring && vehicle_crossing_wire_kind(O.type)) return TRUE
 		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle)
 	proc/linked(atom/movable/O, obj/structure/vehicleparts/axis/A)
 		if (O in cargo) return TRUE
+		if (include_wiring && vehicle_crossing_wire_kind(O.type))
+			return vehicle_crossing_wire_owned(O, A) || fail("[O.name] is not wired entirely aboard this vehicle")
 		if (istype(O, /obj/structure/vehicleparts/frame) && O:axis != A) return fail("Frame belongs to another controller")
 		if (istype(O, /obj/structure/vehicleparts/movement) && O:axis != A) return FALSE
 		if (istype(O, /obj/structure/vehicleparts/license_plate) && O:axis != A) return FALSE
@@ -82,6 +86,8 @@
 			for (var/atom/movable/O in T)
 				if (crew && (O in crew)) continue
 				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
+				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
+					return fail("Unsupported installed connector [O.type]")
 				if (!allowed(O) && with_cargo && istype(O, /obj/item) && (locate(/obj/structure/table/carboot) in T)) cargo += O
 				if ((!allowed(O) && !(O in cargo)) || parts.len >= 96) return fail("Unsupported footprint atom [O.type] or part budget")
 				if (!linked(O, A)) return fail(last_error ? last_error : "Unrelated part or occupied contents [O.type]")

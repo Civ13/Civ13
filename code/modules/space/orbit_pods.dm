@@ -213,7 +213,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/proc/hard_dock(mob/user)
 	var/turf/T = get_turf(src)
 	loc = null
-	var/obj/structure/habitat_core/C = habitat_unfold(T, kind, core_type, user ? user.dir : SOUTH, fresh)
+	var/obj/structure/habitat_core/C = habitat_unfold(T, kind, core_type, user ? user.dir : SOUTH, fresh, user)
 	if (!C)
 		loc = T
 		return null
