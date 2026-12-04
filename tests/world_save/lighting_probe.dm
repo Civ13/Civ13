@@ -225,6 +225,13 @@
 		durable_world_check(original_source && original_source.source_atom == lamp && original_source.top_atom == carrier, "real custom light constructor binding failed")
 		durable_world_check(default_lamp.light && default_lamp.light.source_atom == default_lamp, "real default light constructor failed")
 		durable_world_check(carrier.light_sources.len == 1 && lamp.light_sources.len == 1, "initial source registered more than once")
+		var/turf/rag_turf = locate(7,7,1)
+		var/obj/item/weapon/reagent_containers/glass/rag/rag = new(rag_turf)
+		rag.reagents.add_reagent("ethanol", 10)
+		rag.ignite()
+		durable_world_check(rag.on_fire && rag.light && (rag in processing_objects), "ignited rag did not start burning")
+		rag.burn_time = 1
+		new /obj/item/weapon/reagent_containers/glass/rag(locate(8,7,1))
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -303,6 +310,16 @@
 		durable_world_check(lamp.light.top_atom == new_carrier && !carrier.light_sources.len && new_carrier.light_sources.len == 1, "restored light movement left stale top registration")
 		lamp.set_light(0)
 		durable_world_check(!lamp.light && !new_carrier.light_sources.len && !lamp.light_sources.len, "restored light switch-off retained registrations")
+		rag_turf = locate(7,7,1)
+		rag = locate(/obj/item/weapon/reagent_containers/glass/rag) in rag_turf
+		var/obj/item/weapon/reagent_containers/glass/rag/dry_rag = locate(/obj/item/weapon/reagent_containers/glass/rag) in locate(8,7,1)
+		durable_world_check(rag && rag.on_fire && rag.light && rag.burn_time == 1, "burning rag did not keep its saved light and burn time")
+		durable_world_check((rag in processing_objects), "restored burning rag is missing from object processing")
+		durable_world_check(dry_rag && !dry_rag.on_fire && !dry_rag.light && !(dry_rag in processing_objects), "restored dry rag entered object processing")
+		rag.process_interval(2)
+		durable_world_check(rag.burn_time == 0, "restored burning rag did not spend its remaining burn time")
+		rag.process_interval(2)
+		durable_world_check(!(rag in processing_objects) && QDELETED(rag) && (locate(/obj/effect/decal/cleanable/ash) in rag_turf), "restored rag did not burn out and turn to ash")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
