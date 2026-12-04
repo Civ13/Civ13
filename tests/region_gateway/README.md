@@ -76,6 +76,15 @@ clear custody. The fixture checks that arrivals preserve carried belongings,
 learned research and skills, that replay leaves one body, and that source
 handles cannot drive the returned character.
 
+Pass `--managed-away-reentry` to isolate re-entry after a death in the other
+land. It runs as a companion to `--managed-travel` in CI. The watcher follows
+the real loopback directory, stops at death, and resumes the new life only
+after explicit Join. The fixture supplies an existing assigned bed and tests
+the ordinary cooldown, one new life at the bed, old-grant rejection, and
+refusal when the bed or body cannot be confirmed. A second verified death
+without an assigned bed exercises the ordinary route back to the start land
+and confirms that a new home alone cannot authorize another life.
+
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two
 closed game processes. A fixture denial at the normal escrow boundary verifies

@@ -196,21 +196,35 @@ var/global/list/agent_departures = list()
 	var/managed_reentry_life
 	var/list/managed_respawn_at
 
-/mob/living/human/proc/note_managed_death(respawn_delay)
+/mob/living/human/proc/note_managed_death(respawn_delay, home_retained_by_bed)
 	managed_respawn_at = null
 	managed_reentry_life = null
 	var/datum/agent_character/C = agent_character_for(src)
 	if (C?.session_agent)
 		C.end_handover("cancelled: managed character died")
-	if (!QDELETED(src) && map?.persistence && region_home_enabled() && shard_group.region == shard_group.start_region && !region_arrival_pending && !travel_held() && !event_return_spot_pending)
-		var/list/now = world_calendar_now()
-		var/tod = now[2] + max(0, respawn_delay)
-		var/days = round(tod / 864000)
-		managed_respawn_at = list(now[1] + days, tod - days * 864000)
-		managed_reentry_life = md5("managed-death|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	if (QDELETED(src) || !map?.persistence || !region_home_enabled() || region_arrival_pending || travel_held() || event_return_spot_pending)
+		return
+	if (shard_group.region != shard_group.start_region && !home_retained_by_bed)
+		return
+	var/list/bodies = map_storage.local_character_bodies(persistence_owner_ckey)
+	if (bodies.len != 1 || bodies[1] != src)
+		return
+	var/list/now = world_calendar_now()
+	var/tod = now[2] + max(0, respawn_delay)
+	var/days = round(tod / 864000)
+	managed_respawn_at = list(now[1] + days, tod - days * 864000)
+	managed_reentry_life = md5("managed-death|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+
+// The bounded away-land path is the ordinary start at a local assigned bed.
+// Never substitute a random spawn in that land if the bed is gone or unsafe.
+/proc/managed_reentry_location_ready(owner)
+	if (shard_group.region == shard_group.start_region)
+		return TRUE
+	var/obj/structure/bed/B = region_home_bed(owner)
+	return !map?.fob_spawns && B?.valid_start_bed(null)
 
 /proc/managed_reentry_body(owner, list/bodies)
-	if (shard_group.region != shard_group.start_region || !bodies || bodies.len != 1 || train_escrow_account_held(owner))
+	if (!bodies || bodies.len != 1 || train_escrow_account_held(owner) || !managed_reentry_location_ready(owner))
 		return null
 	var/mob/living/human/H = bodies[1]
 	if (QDELETED(H) || H.stat != DEAD || H.persistence_owner_ckey != owner || H.client || H.key || H.region_arrival_pending || H.event_return_spot_pending || H.travel_held())
@@ -238,7 +252,7 @@ var/global/list/agent_departures = list()
 	var/mob/living/human/dead_body
 
 /datum/managed_first_join/proc/current()
-	return agent_control.managed_session_owner(worker) == owner && map == land && game_id == game && shard_group.region == region && region == shard_group.start_region && world.time < expires && !persistence_admission_changed(world_admission) && !persistence_join_held()
+	return agent_control.managed_session_owner(worker) == owner && map == land && game_id == game && shard_group.region == region && (reenter || region == shard_group.start_region) && world.time < expires && !persistence_admission_changed(world_admission) && !persistence_join_held()
 
 // A lobby actor with preferences but no BYOND identity, browser or client.
 // It uses the same late Join, destination, body construction and job kit.
@@ -259,7 +273,7 @@ var/global/list/agent_departures = list()
 	return admission.owner
 
 /mob/new_player/managed_first_join/fresh_character_admitted()
-	if (!admission?.current() || admission.home_deadline <= world.time || !managed_nomad_join_available(setup))
+	if (!admission?.current() || admission.home_deadline <= world.time || !managed_nomad_join_available(setup, admission.owner, admission.reenter))
 		return FALSE
 	var/owner = admission.owner
 	if (train_escrow_account_held(owner) || map_storage.character_return_pending(owner))
@@ -274,8 +288,10 @@ var/global/list/agent_departures = list()
 	character.persistence_owner_ckey = admission.owner
 	joined_character = character
 
-/proc/managed_nomad_join_available(datum/preferences/P)
-	if (!lobby_join_round_open() || !map?.persistence || !map.civilizations || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready() || shard_group.region != shard_group.start_region)
+/proc/managed_nomad_join_available(datum/preferences/P, owner, reenter)
+	if (!lobby_join_round_open() || !map?.persistence || !map.civilizations || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready())
+		return FALSE
+	if (shard_group.region != shard_group.start_region && (!reenter || !managed_reentry_location_ready(owner)))
 		return FALSE
 	var/datum/job/job = job_master?.GetJob("Nomad")
 	return job && job.enabled && !job.blacklisted && job.is_position_available() && (P.gender != FEMALE || job.can_be_female) && (P.age >= 18 || job.can_be_minor) && map.uses_random_new_player_spawn(job)
@@ -309,7 +325,7 @@ var/global/list/agent_departures = list()
 		agent_fail("invalid_setup", trait_error)
 	if (region_gateway_here())
 		return act_character_session(A, list())
-	if (!managed_nomad_join_available(P))
+	if (!managed_nomad_join_available(P, owner, reenter))
 		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
 	var/datum/managed_first_join/J = managed_first_joins[owner]
 	if (J?.checking)
@@ -343,7 +359,7 @@ var/global/list/agent_departures = list()
 	var/owner = J.owner
 	var/list/snapshot = agent_managed_home_snapshot(owner)
 	reload()
-	if (!J.current() || !managed_nomad_join_available(P) || map_storage.character_return_pending(owner) || train_escrow_account_held(owner))
+	if (!J.current() || !managed_nomad_join_available(P, owner, J.reenter) || map_storage.character_return_pending(owner) || train_escrow_account_held(owner))
 		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
 	if (!snapshot || snapshot["deadline"] <= world.time)
 		return list("state" = "waiting", "reason" = J.requested ? "home_claim_pending" : "custody_unconfirmed")

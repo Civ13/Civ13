@@ -799,8 +799,11 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/mode = world.params["managed_first_join"]
 	var/route_region = world.params["managed_travel"]
 	var/sea_region = world.params["managed_sea"]
+	var/away_region = world.params["managed_away_reentry"]
 	if (sea_region)
 		gateway_probe_managed_sea(sea_region)
+	else if (away_region)
+		gateway_probe_managed_travel(away_region, TRUE)
 	else if (route_region)
 		gateway_probe_managed_travel(route_region)
 	else if (mode in list("1", "cold", "death", "reentry"))

@@ -1,6 +1,6 @@
 // Ordinary Gaia helm actions with the same two enclosed game/ledger worlds
 // as the land fixture. The Python watcher uses this test transport only.
-/proc/gateway_managed_sea_control()
+/proc/gateway_managed_fixture_control()
 	set waitfor = FALSE
 	var/serial = 1
 	while (TRUE)
@@ -158,7 +158,7 @@
 	latejoin_turfs = list("JoinLateCiv" = list(locate(10, 10, 2)))
 	text2file("agent managed fixture_managed_value_0000000000 managed_character\nmanaged_session managed earth voyageada 2\n", "config/agent-control.txt")
 	text2file("ready", "control/ready")
-	gateway_managed_sea_control()
+	gateway_managed_fixture_control()
 	var/owner = owner_key_for("managed@voyageada", 2)
 	if (here == "gaia")
 		gateway_managed_sea_depart(bridge, owner)

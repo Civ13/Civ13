@@ -227,7 +227,7 @@ var/global/list/region_home_summoned = list()
 
 // A death sends the home back to the start region, unless the account still has a
 // living character here or a bed here (the coordinator ignores a release from
-// elsewhere).
+// elsewhere). TRUE means the local assigned bed retained home.
 /proc/region_home_death(mob/living/human/H)
 	var/account = H && H.persistence_owner_ckey
 	if(!account || !region_home_enabled()) return
@@ -236,7 +236,7 @@ var/global/list/region_home_summoned = list()
 	var/origin = region_raid_death_origin(H) || mine_world_death_origin()
 	if(!origin)
 		// On a land across the sea nobody has settled yet, a bed does not keep the home (land_choices.dm).
-		if(region_home_bed(account) && !expedition_land_unsettled()) return
+		if(region_home_bed(account) && !expedition_land_unsettled()) return TRUE
 		for(var/mob/living/human/other in human_mob_list)
 			if(other != H && other.persistence_owner_ckey == account && other.stat != DEAD && !QDELETED(other))
 				return

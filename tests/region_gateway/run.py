@@ -40,7 +40,8 @@ def sources(root=ROOT):
         dme = replace_once(dme, old, new)
     dme = re.sub(r'^#include ".*\.dmm".*$', '', dme, flags=re.M)
     dme += ('\n#include "tests/region_gateway/probe.dm"\n#include "tests/region_gateway/managed_travel.dm"\n'
-            '#include "tests/region_gateway/managed_sea.dm"\n#include "tests/region_gateway/managed_reentry.dm"\n')
+            '#include "tests/region_gateway/managed_sea.dm"\n#include "tests/region_gateway/managed_reentry.dm"\n'
+            '#include "tests/region_gateway/managed_away_reentry.dm"\n')
     return {PREFIX + '_world.dm': world, PREFIX + '_globals.dm': globals_source, PREFIX + '.dme': dme}
 
 
@@ -85,6 +86,14 @@ def run_reentry(daemon, evidence, flags, head):
     check_disk_memory(evidence, 'first-life-observation.json', 'new-life-observation.json', same_life=False)
 
 
+def run_away_reentry(daemon, evidence, flags, head):
+    from travel_fixture import run_managed_travel
+
+    children = run_managed_travel(daemon, evidence, PREFIX, flags, head, away_reentry=True)
+    for region, count in (('northamerica', 7), ('southamerica', 14)):
+        check_native(evidence / region, children[region].returncode, head, count)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path)
@@ -95,6 +104,7 @@ def main():
     modes.add_argument('--managed-travel', action='store_true', help='run the managed on-foot round trip in two native worlds')
     modes.add_argument('--managed-sea', action='store_true', help='run the Gaia sea round trip and automatic managed resume')
     modes.add_argument('--managed-reentry', action='store_true', help='run normal managed death and re-entry across a cold restart')
+    modes.add_argument('--managed-away-reentry', action='store_true', help='run managed death and assigned-bed re-entry in another region')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
         parser.error('Explicit pinned BYOND bin required for native execution')
@@ -151,12 +161,21 @@ def main():
             run_reentry(daemon, reentry, flags, head)
         elif args.managed_reentry:
             run_reentry(daemon, evidence, flags, head)
+        elif args.managed_away_reentry:
+            run_away_reentry(daemon, evidence, flags, head)
         elif args.managed_travel or args.managed_sea:
             from travel_fixture import run_managed_travel
             children = run_managed_travel(daemon, evidence, PREFIX, flags, head, sea=args.managed_sea)
             checks = (('gaia', 9), ('atlantic', 9)) if args.managed_sea else (('northamerica', 12), ('southamerica', 8))
             for region, count in checks:
                 check_native(evidence / region, children[region].returncode, head, count)
+            if args.managed_travel:
+                away = evidence / 'away-reentry'
+                away.mkdir()
+                for ext in ('.dmb', '.rsc'):
+                    shutil.copy2(evidence / (PREFIX + ext), away / (PREFIX + ext))
+                shutil.copytree(evidence / 'config', away / 'config')
+                run_away_reentry(daemon, away, flags, head)
         else:
             run_fixture(daemon, evidence, flags, head, '', EXPECTED_CHECKS)
     finally:

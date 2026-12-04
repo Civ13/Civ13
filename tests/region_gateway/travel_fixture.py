@@ -39,11 +39,11 @@ def service_requests(directory, url, token, serviced):
         serviced.add(request.name)
 
 
-def ready_for_home_snapshot(worlds):
+def ready_for_home_snapshot(worlds, away_reentry=False):
     source, destination = (world[0] for world in worlds.values())
     if not (source / 'outbound').exists():
         return True
-    if not (destination / 'outbound').exists():
+    if away_reentry or not (destination / 'outbound').exists():
         return (destination / 'settle-home').exists()
     return (source / 'settle-home').exists()
 
@@ -144,13 +144,67 @@ def watch_sea_trip(evidence, worlds, stop):
     (evidence / 'watched-ports.json').write_text(json.dumps(launched), encoding='utf-8')
 
 
-def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False):
+def watch_away_reentry(evidence, worlds, stop):
+    sys.path.insert(0, str(ROOT / 'tools/agent-control'))
+    from autopilot import ManagedRegionWatch, watch
+
+    ports = {'northamerica': 1744, 'southamerica': 1745}
+    source, destination = ports.values()
+    while not (worlds['northamerica'][0] / 'control/ready').exists():
+        if stop.wait(0.04):
+            raise ValueError('The isolated start-land worker never became ready')
+    clients = {port: NativeWorker(worlds[region][0]) for region, port in ports.items()}
+    group = {'group': 'earth', 'regions': [{'id': region, 'port': port} for region, port in ports.items()]}
+    launched = []
+
+    def signal(marker):
+        for directory, *_ in worlds.values():
+            (directory / marker).touch()
+
+    class DeathWatch(ManagedRegionWatch):
+        def poll(self):
+            status = super().poll()
+            if self.region == 'southamerica' and status.get('reason') == 'ordinary_reentry_required' and status.get('reenter'):
+                signal('watch-waiting')
+            if self.region == 'northamerica' and len(launched) == 3 and status.get('reason') == 'ordinary_creation_required':
+                signal('watch-returned')
+                stop.set()
+            return status
+
+    def make_client(host, port):
+        if host != '127.0.0.1':
+            raise AssertionError('The watcher tried an endpoint outside its configured host')
+        return clients[port]
+
+    def popen(command, *, stdout, stderr, env):
+        port = int(env['CIV13_PORT'])
+        launched.append(port)
+        expected = [source, destination, destination]
+        if env['CIV13_HOST'] != '127.0.0.1' or '--no-follow' not in command or launched != expected[:len(launched)]:
+            raise AssertionError(f'Unexpected watcher launch for the enrolled slot: {launched}')
+        marker = ('watch-started', 'watch-arrived', 'watch-reentered')[len(launched) - 1]
+        signal(marker)
+        return SimpleNamespace(poll=lambda: 0 if stop.is_set() else None)
+
+    def sleep(_seconds):
+        if stop.wait(0.04):
+            raise KeyboardInterrupt
+
+    routed = DeathWatch(group, '127.0.0.1', source, clients[source], make_client)
+    args = SimpleNamespace(log_dir=str(evidence / 'watch'), pause_file='', managed_session=True, goal='Fixture')
+    result = watch(clients[source], args, sleep=sleep, popen=popen, routed=routed)
+    if result or launched != [source, destination, destination] or not (worlds['northamerica'][0] / 'watch-returned').exists():
+        raise ValueError(f'The watcher did not follow the ordinary arrival and death paths: {launched}')
+    (evidence / 'watched-ports.json').write_text(json.dumps(launched), encoding='utf-8')
+
+
+def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away_reentry=False):
     worlds = {}
     children = {}
     seen_homes = []
     owner = '@2managed@voyageada'
     source, destination = ('gaia', 'atlantic') if sea else ('northamerica', 'southamerica')
-    mode = 'managed_sea' if sea else 'managed_travel'
+    mode = 'managed_sea' if sea else 'managed_away_reentry' if away_reentry else 'managed_travel'
     stop = threading.Event()
     refused_first = False
     gaia_checks = 0
@@ -199,9 +253,9 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False):
                      '-close', '-trusted', '-params', f'tested_commit={head}&{mode}={region}',
                      '-log', 'runtime.log'], cwd=directory, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
             watcher = None
-            if sea:
+            if sea or away_reentry:
                 executor = cleanup.enter_context(ThreadPoolExecutor(max_workers=1))
-                watcher = executor.submit(watch_sea_trip, evidence, worlds, stop)
+                watcher = executor.submit(watch_sea_trip if sea else watch_away_reentry, evidence, worlds, stop)
             deadline = time.monotonic() + 165
             while any(process.poll() is None for process in children.values()):
                 if time.monotonic() >= deadline:
@@ -211,7 +265,7 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False):
                 for directory, url, token, serviced in worlds.values():
                     service_requests(directory, url, token, serviced)
                 coordinator.relay_once()
-                if ready_for_home_snapshot(worlds):
+                if ready_for_home_snapshot(worlds, away_reentry=away_reentry):
                     coordinator.homes_once()
                     home = coordinator.home(owner)
                     if home is not None and (not seen_homes or seen_homes[-1] != home):
@@ -228,6 +282,15 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False):
         expected = [source, destination, source]
         if seen_homes != expected or (sea and not refused_first):
             raise ValueError(f'Unexpected authoritative home history: {seen_homes}')
+        if away_reentry:
+            releases = []
+            for region, (directory, *_rest) in worlds.items():
+                for path in (directory / 'rpc').glob('request-*.json'):
+                    request = json.loads(path.read_text(encoding='utf-8'))
+                    if request['path'] == '/account' and request['body']['op'] == 'release':
+                        releases.append((region, request['body']['ckey']))
+            if releases != [(destination, owner)]:
+                raise ValueError(f'Only the real no-bed death may release custody: {releases}')
         if watcher:
             watcher.result()
         return children

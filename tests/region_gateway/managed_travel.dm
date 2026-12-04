@@ -95,7 +95,7 @@
 		world.log << "Managed fixture outward action: [json_encode(step)]."
 	return step?["ok"] && QDELETED(H)
 
-/proc/gateway_probe_managed_travel(here)
+/proc/gateway_probe_managed_travel(here, away_reentry = FALSE)
 	gateway_probe_first_join_engine()
 	movementMachine = new
 	var/datum/transfer_bridge/gateway_probe/managed_travel/bridge = new
@@ -115,6 +115,9 @@
 	map.edge_crossing_z = 2
 	latejoin_turfs = list("JoinLateCiv" = list(locate(10, 10, 2)))
 	text2file("agent managed fixture_managed_value_0000000000 managed_character\nmanaged_session managed earth voyageada 2\n", "config/agent-control.txt")
+	if (away_reentry)
+		text2file("ready", "control/ready")
+		gateway_managed_fixture_control()
 	var/owner = owner_key_for("managed@voyageada", 2)
 	if (outbound)
 		var/list/setup = list("setup" = list("name" = "Ada Voyager", "gender" = FEMALE, "age" = 31))
@@ -143,14 +146,22 @@
 		sleep(32)
 		shard_group.peers[peer]["state"] = "UP"
 		first_grant = gateway_managed_fixture_resume()
+		if (away_reentry)
+			gateway_away_wait_for("watch-started")
 		text2file("ready", "outbound")
 		gateway_probe_check("managed_edge/northamerica_ordinary_outward_move_departs", gateway_managed_fixture_depart(owner, first_grant, "south", 1) && !length(map_storage.local_character_bodies(owner)))
 		var/list/stale = gateway_probe_session_request("character_act", "managed", list("character" = first_grant, "do" = "face", "dir" = "east"))
 		gateway_probe_check("managed_edge/northamerica_stale_source_handle", stale?["error"] == "forbidden")
+		if (away_reentry)
+			gateway_probe_away_start_land(owner, setup)
+			return
 		var/returned = gateway_managed_fixture_check_arrival(bridge, owner, here, 4, first_grant)
 		stale = gateway_probe_session_request("character_act", "managed", list("character" = first_grant, "do" = "face", "dir" = "east"))
 		gateway_probe_check("managed_edge/northamerica_return_does_not_revive_old_grant", returned && stale?["error"] == "forbidden")
 	else
+		if (away_reentry)
+			gateway_probe_away_death(bridge, owner)
+			return
 		var/grant = gateway_managed_fixture_check_arrival(bridge, owner, here, world.maxy - 3, null)
 		text2file("ready", "outbound")
 		gateway_probe_check("managed_edge/southamerica_ordinary_return_departs", gateway_managed_fixture_depart(owner, grant, "north", world.maxy) && !length(map_storage.local_character_bodies(owner)))
