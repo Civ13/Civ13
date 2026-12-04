@@ -534,16 +534,32 @@
 /obj/structure/gate/elevator_door/New()
 	..()
 	var/atom/movable/S = new (locate(x+1,y,z))
-	S.set_opacity(opacity)
 	S.anchored = 1
 	S.icon = null
 	S.verbs.Cut()
 	opacity_objects += S
+	refresh_panel_lighting(opacity)
 
 /obj/structure/gate/elevator_door/Destroy()
 	for(var/atom/movable/S in opacity_objects)
 		qdel(S)
 	..()
+
+/obj/structure/gate/elevator_door/proc/refresh_panel_lighting(state)
+	var/list/affected_turfs = list()
+	if (isturf(loc))
+		affected_turfs |= loc
+	for (var/atom/movable/S in opacity_objects)
+		if (S.opacity != state)
+			S.opacity = state
+			los_invalidate(S, TRUE)
+		if (isturf(S.loc))
+			affected_turfs |= S.loc
+	// A stationary light can sample both panels on the same update.
+	for (var/turf/T in affected_turfs)
+		T.recalc_atom_opacity()
+	for (var/turf/T in affected_turfs)
+		T.reconsider_lights()
 
 /// Opens or closes the elevator door with sound and animation.
 /obj/structure/gate/elevator_door/proc/toggle()
@@ -557,8 +573,7 @@
 			density = TRUE
 			opacity = TRUE
 			los_invalidate(src, TRUE)
-			for(var/atom/movable/S in opacity_objects)
-				S.set_opacity(TRUE)
+			refresh_panel_lighting(opacity)
 	else
 		visible_message("The elevator door opens.")
 		open = TRUE
@@ -568,8 +583,7 @@
 			density = FALSE
 			opacity = FALSE
 			los_invalidate(src, TRUE)
-			for(var/atom/movable/S in opacity_objects)
-				S.set_opacity(FALSE)
+			refresh_panel_lighting(opacity)
 	autoclose()
 	return
 

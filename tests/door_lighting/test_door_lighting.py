@@ -13,6 +13,7 @@ DOOR_SOURCE = 'code/game/objects/structures/door.dm'
 DOOR_FEATURES_SOURCE = 'code/game/objects/structures/door_features.dm'
 KEY_DOOR_SOURCE = 'code/game/objects/structures/key_doors/key_door.dm'
 CONTROLS_SOURCE = 'code/game/objects/controls.dm'
+ELEVATOR_DOOR_TYPE = '/obj/structure/gate/elevator_door'
 SHIPWALLS_SOURCE = 'code/game/turfs/ships/shipwalls.dm'
 CANNON_PORT_TYPE = '/obj/structure/barricade/ship/aport0'
 GATE_CONTROLLERS = (
@@ -72,6 +73,7 @@ class DoorLightingTests(unittest.TestCase):
                 'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'refresh_door_lighting',
                 'has_opaque_atom', 'affecting_lights', 'update_fitting_overlays',
                 'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
+                'autoclose', 'cooldown', 'distance', 'opacity_objects', 'refresh_panel_lighting', 'visible_message',
             )
             for name, source, declaration, args in (
                 ('recalc', turf, '/turf/proc/recalc_atom_opacity', 'src'),
@@ -91,6 +93,27 @@ class DoorLightingTests(unittest.TestCase):
                     cls.gate_transitions[controller, density] = source_adapter.project(
                         completed_gate_transition(body, density), '/fixture/transition', 'G', env.copy()
                     )
+            elevator_env = {
+                **env,
+                'deferred': lambda delay: delay == 6,
+                'flick': lambda *_: None,
+                'list': DmList,
+                'playsound': lambda *_: None,
+                'range': lambda _distance, turf: turf.contents,
+                'world': SimpleNamespace(time=0),
+            }
+            cls.elevator_time = elevator_env['world']
+            constructor = source_adapter.extract(controls, ELEVATOR_DOOR_TYPE + '/New')
+            constructor = constructor.replace('\t..()\n', '').replace('new (locate(x+1,y,z))', 'src.make_panel()')
+            for name, source, declaration, args in (
+                ('new_elevator', '/fixture/New()\n' + constructor + '\n', '/fixture/New', 'src'),
+                ('press_elevator', controls.replace('world.time + 6 SECONDS', 'world.time + 60'),
+                 '/obj/structure/gatecontrol/elevator_door/attack_hand', 'src, user'),
+                ('toggle_elevator', controls, ELEVATOR_DOOR_TYPE + '/proc/toggle', 'src'),
+                ('refresh_panel_lighting', controls, ELEVATOR_DOOR_TYPE + '/proc/refresh_panel_lighting', 'src, state'),
+            ):
+                projected = source_adapter.project(source, declaration, args, elevator_env.copy(), method=True)
+                setattr(cls, name, staticmethod(projected))
             port_env = {
                 **env,
                 'parent_attack': lambda _user: None,
@@ -208,6 +231,38 @@ class DoorLightingTests(unittest.TestCase):
                 self.assertTrue(turf.has_opaque_atom)
                 self.assertEqual(updates, [True])
 
+    def test_elevator_button_refreshes_stationary_lighting_on_both_tiles(self):
+        door, west, _ = self.fixture()
+        panel, east, _ = self.fixture(transparent=True)
+        door.open = False
+        door.opacity_objects = DmList()
+        door.make_panel = lambda: panel
+        door.visible_message = lambda _message: None
+        door.autoclose = lambda: None
+        door.toggle = self.toggle_elevator.__get__(door)
+        door.refresh_panel_lighting = self.refresh_panel_lighting.__get__(door)
+        panel.verbs = SimpleNamespace(Cut=lambda: None)
+        button = SimpleNamespace(loc=SimpleNamespace(contents=[door]), distance=5, cooldown=0)
+        self.new_elevator(door)
+        initial_opacity = west.has_opaque_atom, east.has_opaque_atom
+
+        updates = []
+        for name, turf in (('west', west), ('east', east)):
+            turf.affecting_lights[0].vis_update = lambda name=name: updates.append(
+                (name, west.has_opaque_atom, east.has_opaque_atom)
+            )
+
+        self.elevator_time.time = 0
+        self.press_elevator(button, None)
+        self.assertEqual((door.open, door.opacity, panel.opacity), (True, False, False))
+        self.assertEqual(updates, [('west', False, False), ('east', False, False)])
+        self.assertEqual(initial_opacity, (True, True))
+
+        self.elevator_time.time = button.cooldown
+        self.press_elevator(button, None)
+        self.assertEqual((door.open, door.opacity, panel.opacity), (False, True, True))
+        self.assertEqual(updates[2:], [('west', True, True), ('east', True, True)])
+
     def test_cannon_port_controls_update_stationary_light_and_cover_after_the_wait(self):
         for control, activate in self.port_controls.items():
             with self.subTest(control=control):
@@ -241,6 +296,17 @@ class DoorLightingTests(unittest.TestCase):
 
 class Turf:
     """Provide engine fields while the production turf procs run."""
+
+
+class DmList(list):
+    def __iadd__(self, value):
+        self.append(value)
+        return self
+
+    def __ior__(self, value):
+        if value not in self:
+            self.append(value)
+        return self
 
 
 if __name__ == '__main__':
