@@ -55,6 +55,9 @@
 	if (fexists("workshop-restart"))
 		observe_workshop_restart()
 		return
+	if (fexists("workshop-resume-source"))
+		observe_workshop_resume_source()
+		return
 	if (fexists("remote-study"))
 		observe_remote_study(region)
 		return

@@ -1,6 +1,6 @@
 // Two closed game processes send Characters commands to each other's real
 // home agents. The fixture supplies the authenticated click and chest designation.
-/proc/observe_workshop_command(account, action, step, quantity)
+/proc/observe_workshop_command(account, action, step, quantity, recipe)
 	var/list/state = character_slot_state(account, TRUE)
 	var/list/command = list(
 		"id" = md5("remote-workshop|[account]|[step]"),
@@ -11,6 +11,8 @@
 	)
 	if (!isnull(quantity))
 		command["quantity"] = quantity
+	if (recipe)
+		command["recipe"] = recipe
 	return inactive_dispatch_submit_result(command)
 
 /proc/observe_workshop_checkpoint(peer, step, timeout)
@@ -102,8 +104,7 @@
 		while (M.primitive_busy && world.time < deadline)
 			sleep(1)
 		observe_check(!M.primitive_busy && !J.still_registered() && !length(J.cut_orders) && J.recorded_logs == 5 && J.planks_cut == 2 && M.flint_blade_uses == 18, "remote mid-craft reclaim clears the order without debit or duplicate output ([J.status], [J.detail])")
-		observe_check(map_storage.Save_World() && fexists("map_saves/save_complete.txt"), "the ordinary sharded world save commits the workshop")
-		sleep(2 SECONDS)
+		observe_workshop_save_partial_order(H, C)
 	else
 		if (!observe_study_wait("../workshop-alpha/workshop-cutting", 22 SECONDS))
 			return
@@ -125,7 +126,43 @@
 		while (J.still_registered() && world.time < deadline)
 			sleep(1)
 		observe_check(J.status == "stopped" && findtext(J.detail, "Discord") && J.work_planks?.amount == 3, "unlink stops the second workshop without effects from old orders")
+		if (observe_study_wait("../workshop-alpha/brick-ready", 25 SECONDS))
+			result = observe_workshop_command(player, "wood_orders", "brick-start", 5)
+			observe_check(result?["state"] == "ASSIGNED", "fresh Characters consent opens the masonry workshop")
+			result = observe_workshop_command(player, "queue_work", "bricks", 4, "stone_bricks")
+			observe_check(result?["state"] == "ORDER_QUEUED", "the typed brick recipe and quantity reach the correct home")
 	observe_check(!A.get_active_hand() && !A.get_inactive_hand(), "the selected character receives no inactive workshop stock")
+
+/proc/observe_workshop_brick_stock(obj/structure/storage_container/log_chest/C)
+	. = 0
+	for (var/obj/item/stack/material/stonebrick/B in C?.stored_items())
+		. += B.amount
+
+/proc/observe_workshop_wait_bricks(obj/structure/storage_container/log_chest/C, quantity)
+	var/deadline = world.time + 25 SECONDS
+	while (observe_workshop_brick_stock(C) < quantity && world.time < deadline)
+		sleep(1)
+	return observe_workshop_brick_stock(C) == quantity
+
+/proc/observe_workshop_save_partial_order(mob/living/human/H, obj/structure/storage_container/log_chest/C)
+	H.known_recipe_nodes |= "brickmaking"
+	new /obj/structure/workshop_machine/masons_saw(locate(14, 25, 1))
+	var/obj/item/stack/material/stone/held = new(H.loc, 1, FALSE)
+	var/obj/item/stack/material/stone/unrelated = new(C.storage, 5, FALSE)
+	observe_check(H.put_in_inactive_hand(held), "one normal block is held separately from unrelated chest stock")
+	text2file("ready", "brick-ready")
+	if (!observe_workshop_wait_bricks(C, 2))
+		return observe_check(FALSE, "one native masonry cut deposits two stone bricks")
+	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?["workshopone"]
+	var/list/order = J?.cut_orders?[1]
+	observe_check(J?.bricks_cut == 2 && order?["remaining"] == 2 && QDELETED(held) && unrelated.amount == 5, "masonry uses one held block and retains only the unfilled pair")
+	observe_check(map_storage.Save_World() && fexists("map_saves/save_complete.txt"), "the ordinary sharded save commits the partial order with its output")
+	text2file(J.grant_id, "workshop-old-grant")
+	// Close a confirmed grant as this disposable home exits. An abrupt exit
+	// leaves the lease fenced until coordinator expiry instead.
+	J.release_assignment()
+	sleep(3 SECONDS)
+	observe_check(inactive_slot_authority(J.owner, J.world_key, "check", J.grant_id) == "STALE", "the original grant is retired before a fresh program starts")
 
 /proc/observe_workshop_restart()
 	observe_workshop_setup()
@@ -148,3 +185,29 @@
 	observe_check(H && !H.inactive_work_chest && !length(agent_control.inactive_slot_jobs), "restart restores one body and no running order or runtime designation")
 	sleep(2 SECONDS)
 	observe_check(transfer_bridge.ready(), "the world reconciles the ordinary saved generation with its isolated region agent")
+	var/list/pending = C?.inactive_work_intent?["orders"]
+	var/list/order = length(pending) == 1 ? pending[1] : null
+	observe_check(order?["recipe"] == "stone_bricks" && order?["remaining"] == 2 && observe_workshop_brick_stock(C) == 2, "the restarted chest keeps the committed pair and the exact unfilled quantity")
+	if (!H || !C || !transfer_bridge.ready())
+		return
+	text2file("workshopone=100000000000000031", "SQL/approved.txt")
+	H.inactive_work_chest = C // supplies the verified player's ordinary re-designation
+	var/obj/item/stack/material/stone/new_block = new(H.loc, 1, FALSE)
+	observe_check(H.put_in_inactive_hand(new_block), "the returning player supplies one more real block")
+	Master.start_timer_loop()
+	transfer_bridge.process_one_inactive_dispatch()
+	transfer_bridge.poll_inactive_dispatch()
+	text2file("ready", "resume-ready")
+	if (!observe_workshop_wait_bricks(C, 4))
+		return observe_check(FALSE, "the fresh exact-slot grant completes the saved masonry pair")
+	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?["workshopone"]
+	observe_check(J?.still_registered() && J.grant_id != trim(file2text("../workshop-alpha/workshop-old-grant")) && !length(J.cut_orders) && QDELETED(new_block), "only a fresh grant completes the last pair with no replay")
+	observe_check(agent_control.reclaim_inactive_slot("@2workshopone") && !C.inactive_work_intent, "reclaim removes the saved intent in the current world")
+
+/proc/observe_workshop_resume_source()
+	observe_workshop_setup()
+	observe_job_body("workshopone", 5, 1)
+	if (!observe_study_wait("../workshop-restarted/resume-ready", 55 SECONDS))
+		return
+	var/list/result = observe_workshop_command("workshopone", "resume_workshop", "fresh-resume")
+	observe_check(result?["state"] == "ASSIGNED", "Characters receives a fresh sharded resume receipt")

@@ -157,7 +157,9 @@ def run_sharded_custody(root, run_world, workshop=False):
             restarted = stage_world('workshop-restarted', 'alpha')
             (restarted / 'workshop-restart').touch()
             shutil.copytree(root / 'workshop-alpha' / 'map_saves', restarted / 'map_saves')
-            restored, _ = run_regions({restarted: 'alpha'})
+            resumed_from = stage_world('workshop-resume-source', 'beta')
+            (resumed_from / 'workshop-resume-source').touch()
+            restored, _ = run_regions({restarted: 'alpha', resumed_from: 'beta'})
             if coordinator.homes() != homes or any(request(region, '/accounts')['requests'] for region in endpoints):
                 raise RuntimeError('Workshop changed the authoritative home or queued a home operation')
             return checks + restored
