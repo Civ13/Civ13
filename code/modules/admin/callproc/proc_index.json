@@ -17221,6 +17221,7 @@
 ":rustg_git_commit_date_head": ["format = \"%F\"", "Returns the formatted datetime string of HEAD using the provided format. Defaults to returning %F which is YYYY-MM-DD. This is different to rustg_git_commit_date because it only needs the logs directory."],
 ":rustg_sound_length": ["file_path", "Provided a static RSC file path or a raw text file path, returns the duration of the file in deciseconds as a float."],
 ":rustg_unix_timestamp": ["", "Returns the timestamp as a string"],
+":safehouse_forward_dispatch": ["datum/transfer_bridge/bridge, effect_id", "Gives the relay permission to send a safe-house shipment already removed from the depot."],
 ":safehouse_rooms_recipes_table": ["", "Builds the table of workbench recipes with their room, level, time and inputs."],
 ":safehouse_rooms_rooms_table": ["", "Builds the table of safehouse rooms with their descriptions and upgrade costs."],
 ":sail_delay_factor": ["heading, wind_from = null", "Returns the sailing delay multiplier for a heading relative to the wind."],

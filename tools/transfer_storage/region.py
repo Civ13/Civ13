@@ -270,6 +270,17 @@ def _train_payload(payloads):
         raise TransferError(str(exc)) from exc
 
 
+def _safehouse_forward(payloads):
+    """A depot forward contains one saved shipment, not an orbital cargo hold."""
+    if len(payloads) != 1:
+        return False
+    try:
+        payload = json.loads(payloads[0])
+    except ValueError:
+        return False
+    return isinstance(payload, dict) and payload.get('kind') == 'freight' and payload.get('route') == 'safehouse'
+
+
 class RegionStore(TrainLeaseQueue):
     def __init__(self, path, region_id, group_id):
         self.region = region_id
@@ -499,6 +510,12 @@ class RegionStore(TrainLeaseQueue):
         train = _train_payload(payloads)
         if train and (train['source'] != self.region or train['destination'] != peer):
             raise TransferError('train route does not match escrow channel')
+        safehouse = _safehouse_forward(payloads)
+        if safehouse:
+            # The shipment is still recallable at the source if the reply is
+            # lost. Wait for the depot to confirm removal, even if an older
+            # world still requests the one-step fast path.
+            fast = False
         if fast:
             _require_characters(payloads)
         with self._tx():
@@ -518,7 +535,15 @@ class RegionStore(TrainLeaseQueue):
                     home = self.home_of(owner)
                     if home is not None and home != self.region:
                         raise TransferError('passenger belongs to another region')
-            if self._active(OUT, peer):
+            active = self._active(OUT, peer)
+            if active:
+                _, tid, stored, phase = active
+                if (safehouse and return_scholars is None and phase == REQUESTED
+                        and json.loads(stored)['items'] == payloads):
+                    effect_id = tid + ':' + REMOVE
+                    effect = self.db.execute('SELECT state FROM effect WHERE effect_id = ?', (effect_id,)).fetchone()
+                    if effect == (TENTATIVE,):
+                        return tid, effect_id
                 raise TransferError('a transfer to %s is already in flight' % peer)
             if self.db.execute('SELECT 1 FROM outbox WHERE direction = ? AND peer = ?', (OUT, peer)).fetchone():
                 raise TransferError('the previous transfer to %s is not acknowledged yet' % peer)
@@ -538,6 +563,27 @@ class RegionStore(TrainLeaseQueue):
             if fast:
                 self._journal(effect_id, tid, REMOVE, payloads)
             return tid, effect_id
+
+    def dispatch_safehouse_forward(self, effect_id):
+        """Journal a pending forward after the sending depot removes the cargo.
+
+        A world save may already have dispatched it. Repeating a notice has
+        no effect, and an abandoned notice leaves confirmation to the save.
+        """
+        with self._tx():
+            self._require_open()
+            effect = self.db.execute('SELECT transfer_id, kind, state FROM effect WHERE effect_id = ?',
+                                     (effect_id,)).fetchone()
+            if not effect or effect[1:] != (REMOVE, TENTATIVE):
+                return False
+            transfer = self._active_by_id(effect[0])
+            if not transfer or transfer[0] != OUT or transfer[4] != REQUESTED:
+                return False
+            payloads = json.loads(transfer[3])['items']
+            if not _safehouse_forward(payloads):
+                return False
+            self._journal(effect_id, effect[0], REMOVE, payloads)
+            return True
 
     def begin_import(self, tid, fast=False):
         """Destination: record the tentative credit, before DM creates the items.

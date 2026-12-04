@@ -24,12 +24,18 @@
 	var/shipment_text
 	var/response = "refuse"
 	var/requests = 0
+	var/dispatches = 0
 	var/list/received_payloads
 
 /datum/transfer_bridge/safehouse_freight_probe/request(path, list/body, list/http_meta)
+	if (path == "/freight/safehouse/dispatch")
+		dispatches++
+		freight_check(body["effect_id"] == "fixture:remove" && !(shipment_text in holding.freight), "the depot confirms dispatch only after removing the local shipment")
+		return null // The depot does not need the dispatch reply to finish the action.
 	if (path != "/escrow")
 		CRASH("unexpected fixture request [path]")
 	requests++
+	freight_check(!body["fast"], "the depot asks for a tentative receipt before dispatch")
 	sleep(1)
 	freight_check(!holding.recall_shipment(other_post, shipment_text, "ckey:forwardprobe", hauler), "a different depot cannot recall freight while the relay is answering")
 	if (response == "interrupt")
@@ -220,6 +226,7 @@ var/freight_runtime_error = FALSE
 	relay.response = "accept"
 	freight_check(source.forward_shipment(holding, text, "beta", party, shipment, relay), "the same shipment can be forwarded after the unsuccessful attempt")
 	freight_check(relay.requests == 3 && !holding.freight.Find(text) && !source.busy && !holding.busy, "a successful retry removes the source shipment and releases both depots")
+	freight_check(relay.dispatches == 1, "only the successful debit asks for dispatch, even without a reply")
 	freight_check(!freight_amount(get_turf(H), /obj/item/stack/material/wood), "no local cargo was unpacked during the attempts")
 
 	// Load the source's prior freight and replay the accepted debit. Then
