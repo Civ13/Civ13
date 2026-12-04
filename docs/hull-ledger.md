@@ -179,6 +179,21 @@ run, and burn fuel or battery, only while the hull is awake. Their own
 `cellar_minute()` runs only on a flood cellar level and never aboard. The
 tiller counts the pumps on her deck.
 
+Use a cable coil on a fitted sump to lay its lead or connect it to the single
+matching cable already beneath it. Feed it from the vessel's grid. Fit paired
+risers where the circuit changes decks. A grid still connected to shore wiring
+or a neighboring hull cannot run or charge a bilge sump. The float switch then
+uses the sump's battery until the circuit is isolated or the battery runs out.
+Examine the pump to see which compartment it serves and whether it is running.
+
+The bilge ledger belongs to commissioned surface hulls and their converted
+built-hull submarines. Frame-built modular ships and submarines can wire a sump
+as an electrical load, including through a compatible shore inlet while
+parked. They use separate watercraft systems and have no built-hull bilge for
+that pump to drain. A wired sump still requires removal of its lead before the
+built hull can use regional travel. Local movement and world saves keep the
+fitted circuit aboard.
+
 ## Load and ballast
 
 `code/modules/naval/hull_load.dm`. Everything on the deck of a boat or ship has
