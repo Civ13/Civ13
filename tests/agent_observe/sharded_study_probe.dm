@@ -85,8 +85,7 @@
 	while (first.status == "waiting" && world.time < deadline)
 		sleep(1)
 	observe_job_queue(gather, observe_call("observe", gather, list()))
-	sleep(2)
-	observe_check(first.status == "working" && !student.may_do_after && gather.status == "working", "ordinary reading and the other owner's flint search overlap")
+	observe_check(observe_wait_for_inactive_work(first, gather) && !student.may_do_after, "ordinary reading and the other owner's flint search overlap")
 	text2file("ready", "study-overlap")
 	deadline = world.time + 10 SECONDS
 	while ((first.queue_running || gather.queue_running) && world.time < deadline)

@@ -47,6 +47,16 @@ class ControllerFixture:
 
 
 class InactiveSlotWorkerTests(unittest.TestCase):
+    def test_one_shot_cycle_submits_the_model_choice_before_returning(self):
+        fixture = ControllerFixture()
+        del fixture.jobs["body-b"]
+        worker = Worker(fixture.client, ask=lambda _: '{"rock":2}')
+        try:
+            worker.cycle(wait_for_choice=True)
+            self.assertEqual(fixture.queued, [("body-a", "grant-a", [{"do": "gather_flint", "target": "body-a-west"}])])
+        finally:
+            worker.close()
+
     def test_study_and_gathering_use_separate_guarded_actions(self):
         fixture = ControllerFixture()
         fixture.study.add("body-a")

@@ -84,11 +84,12 @@
 	var/real = adhd_begin_reading(left)
 	var/started = world.time
 	var/done = do_reading(src, real, anchor, permission)
+	var/elapsed = world.time - started
 	adhd_end_reading()
 	if (permission && !permission.Invoke(TRUE))
 		return FALSE
 	// do_reading stretches the wait for Farsighted readers; credit at that pace.
-	var/spent = done ? left : clamp((world.time - started) * left / (real * farsight_reading_mult()), 0, left)
+	var/spent = done ? left : clamp(elapsed * left / (real * farsight_reading_mult()), 0, left)
 	if (spent > 0 && valid_recipe_node_id(node_id))
 		last_study_discipline = node_discipline(node_id)
 	if (spent > 0 && total_time > 0)

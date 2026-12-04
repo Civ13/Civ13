@@ -230,13 +230,11 @@ cooldown, combat and crafting rules apply.
   refused with the list of open ones. Spawned characters get a mind (key
   `agent_<name>`, never active) so job notes have somewhere to go.
 - **At startup and during the round.** An `autospawn <agent> <name> [goal]`
-  line adopts the agent's existing local body on a grouped Persistence land.
-  An empty land waits for the normal player lifecycle. Autospawn is disabled
-  on the Gateway. Other worlds can provision a synthetic body when the agent
-  has none, using the Nomad job where available or the map's first job. The
-  check repeats every 20 minutes. A synthetic body belongs to the
-  `agent@<name>` account. Both a newly provisioned synthetic body and a
-  restored agent body wait for `autopilot.py --watch` with the configured or
+  line adopts the agent's existing local body. It never spawns a body on any
+  world: a land with no living body for the agent, including one whose body
+  died, waits for the normal Join, death and respawn flow. Autospawn is
+  disabled on the Gateway. The check repeats every 20 minutes. A restored
+  agent body waits for `autopilot.py --watch` with the configured or
   default goal. An arriving agent traveller keeps the existing follow path.
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). The player needs a current link recorded

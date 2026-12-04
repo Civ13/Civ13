@@ -1,7 +1,7 @@
 """Service the explicitly assigned inactive slots on one Civ13 world."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
 import json
 import os
@@ -43,7 +43,7 @@ class Worker:
         if self.executor:
             self.executor.shutdown(wait=False, cancel_futures=True)
 
-    def cycle(self):
+    def cycle(self, *, wait_for_choice=False):
         reply = self.client.request("character_list")
         if not reply.get("ok"):
             return
@@ -60,11 +60,11 @@ class Worker:
             self.decision = None
         for entry in jobs:
             try:
-                self.advance(entry)
+                self.advance(entry, wait_for_choice=wait_for_choice)
             except (AgentError, OSError, TimeoutError) as exc:
                 print(f"Inactive job request failed: {exc}", file=sys.stderr)
 
-    def advance(self, entry):
+    def advance(self, entry, *, wait_for_choice=False):
         character, grant = entry["ref"], entry["job"]
         reply = self.client.request("character_observe", {"character": character})
         if not reply.get("ok"):
@@ -97,7 +97,11 @@ class Worker:
             directions = [rock.get("direction") for rock in rocks]
             directions = [value if value in DIRECTIONS else "here" for value in directions]
             future = self.executor.submit(choose_rock, self.ask, directions)
-            self.decision = (job, targets, self.clock() + CHOICE_SECONDS, future)
+            deadline = self.clock() + CHOICE_SECONDS
+            self.decision = (job, targets, deadline, future)
+            if wait_for_choice:
+                wait((future,), timeout=max(0, deadline - self.clock()))
+                self.advance(entry)
             return
         self.client.request("character_queue", {"character": character, "job": grant, "guard": view["guard"],
                                                 "actions": [{"do": "gather_flint", "target": targets[index]}]})
@@ -123,7 +127,7 @@ def main(argv=None):
     try:
         while True:
             try:
-                worker.cycle()
+                worker.cycle(wait_for_choice=args.once)
             except (AgentError, OSError, TimeoutError) as exc:
                 print(f"Inactive job poll failed: {exc}", file=sys.stderr)
                 if args.once:

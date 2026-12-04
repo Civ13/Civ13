@@ -1,5 +1,7 @@
 // These worlds keep their game sockets closed. A file relay supplies transport
 // only: the messages still go to two real loopback transfer agents.
+/datum/transfer_bridge/observe_custody/var/unlink_on_reclaim = FALSE
+
 /datum/transfer_bridge/observe_custody/request(path, list/body, list/http_meta)
 	if (path != "/inactive-custody/lookup" && !(path in list("/inactive-dispatch/take", "/inactive-dispatch/finish", "/inactive-dispatch/submit", "/inactive-dispatch/status")))
 		observe_check(FALSE, "inactive custody used an unexpected transfer route")
@@ -20,6 +22,12 @@
 		return null
 	var/list/reply = json_decode(file2text(response))
 	fdel(response)
+	var/list/command = reply?["result"]?["command"]
+	if (unlink_on_reclaim && path == "/inactive-dispatch/take" && command?["action"] == "reclaim" && command["owner"] == "@2dispatchone")
+		unlink_on_reclaim = FALSE
+		fdel("SQL/approved.txt")
+		text2file("dispatchtwo=100000000000000022", "SQL/approved.txt")
+		observe_check(!agent_player_link_refusal("dispatchtwo", null, TRUE) && !agent_player_discord_link("dispatchone"), "one owner has no current link when their reclaim is handed to the game")
 	return reply
 
 /proc/observe_custody_stage(stage)
@@ -75,8 +83,7 @@
 	var/datum/agent_character/inactive_slot/J2 = agent_control.inactive_slot_jobs["workertwo"]
 	observe_job_queue(J1, observe_call("observe", J1, list()))
 	observe_job_queue(J2, observe_call("observe", J2, list()))
-	sleep(2)
-	observe_check(J1.status == "working" && J2.status == "working", "both ordinary flint waits overlap")
+	observe_check(observe_wait_for_inactive_work(J1, J2), "both ordinary flint waits overlap")
 	observe_custody_stage("working")
 	var/deadline = world.time + 12 SECONDS
 	while ((J1.queue_running || J2.queue_running) && world.time < deadline)
@@ -225,15 +232,12 @@
 	observe_check(agent_control.apply_inactive_dispatch(wrong_selection, "dispatchone", 2, 1, "gather_flint") == "ACTIVE_SLOT", "changed active selection is refused even with a valid home")
 	observe_job_queue(J1, observe_call("observe", J1, list()))
 	observe_job_queue(J2, observe_call("observe", J2, list()))
-	sleep(2)
-	observe_check(J1.status == "working" && J2.status == "working", "both remotely assigned ordinary flint actions overlap")
+	observe_check(observe_wait_for_inactive_work(J1, J2), "both remotely assigned ordinary flint actions overlap")
 	var/list/old_reclaim = list("owner" = J1.owner, "grant" = md5("old-grant"))
 	observe_check(agent_control.apply_inactive_dispatch(old_reclaim, "dispatchone", 2, 1, "reclaim") == "NO_JOB" && J1.still_registered(), "a stale reclaim cannot cancel the live grant")
-	// This valid verifier revision revokes just one owner. Reclaim runs before
-	// the timed callback/watch and still invalidates that exact outstanding queue.
-	fdel("SQL/approved.txt")
-	text2file("dispatchtwo=100000000000000022", "SQL/approved.txt")
-	observe_check(!agent_player_link_refusal("dispatchtwo", null, TRUE) && !agent_player_discord_link("dispatchone"), "one owner has no current link while their peer stays linked")
+	// Change the verifier at the reclaim command boundary, after the relay waits.
+	var/datum/transfer_bridge/observe_custody/transport = transfer_bridge
+	transport.unlink_on_reclaim = TRUE
 	observe_custody_stage("dispatch-reclaim")
 	deadline = world.time + 8 SECONDS
 	while (J1.status == "working" && world.time < deadline)

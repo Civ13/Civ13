@@ -35,11 +35,21 @@
 	if (!H.may_do_after)
 		return FALSE
 	to_chat(H, "You start looking for some flint among the rocks...")
-	if (!do_after(H, 50, H.loc, check_for_repeats = !job_current) || QDELETED(src) || (job_current && !job_current.Invoke()) || !rock_flint_stock().take())
+	if (!do_after(H, 50, H.loc, check_for_repeats = !job_current) || QDELETED(src) || (job_current && !job_current.Invoke()))
 		return FALSE
-	to_chat(H, "You find some flint.")
+	var/datum/resource_stock/stock = rock_flint_stock()
+	if (job_current ? !stock.available() : !stock.take())
+		return FALSE
 	var/obj/item/weapon/flint/newflint = new/obj/item/weapon/flint(src.loc)
-	H.put_in_hands(newflint)
+	if (job_current)
+		if (!H.put_in_hands(newflint) || !stock.take())
+			if (newflint.loc == H)
+				H.drop_from_inventory(newflint)
+			qdel(newflint)
+			return FALSE
+	else
+		H.put_in_hands(newflint)
+	to_chat(H, "You find some flint.")
 	return newflint.loc == H
 
 /obj/structure/wild/rock/attackby(var/obj/item/weapon/W, var/mob/living/human/H)

@@ -1,5 +1,26 @@
 /obj/map_metadata/observe_probe/var/inactive_slot_fixture = FALSE
 
+/mob/living/human/observe_flint_delivery/put_in_active_hand(obj/item/I)
+	return FALSE
+
+/mob/living/human/observe_flint_delivery/put_in_inactive_hand(obj/item/I)
+	return FALSE
+
+/proc/observe_flint_job_current()
+	return TRUE
+
+/proc/observe_interrupted_study_permission(final_check)
+	if (!final_check)
+		return FALSE
+	sleep(1 SECOND)
+	return TRUE
+
+/proc/observe_wait_for_inactive_work(datum/agent_character/inactive_slot/first, datum/agent_character/inactive_slot/second)
+	var/deadline = world.time + 6 SECONDS
+	while ((first.status == "waiting" || second?.status == "waiting") && world.time < deadline)
+		sleep(1)
+	return first.status == "working" && (!second || second.status == "working")
+
 /proc/observe_job_body(account, x, slot = 2)
 	shared_records.add(account, "character_slot", list("slot" = slot, "points" = 100), account)
 	character_slot_forget(account)
@@ -30,6 +51,14 @@
 	return first.status == "working" && second.status == "working"
 
 /proc/observe_inactive_slot_jobs()
+	var/turf/site = locate(4, 24, 1)
+	var/mob/living/human/observe_flint_delivery/collector = new(site)
+	var/obj/structure/wild/rock/uncollected = new(site)
+	var/datum/resource_stock/stock = uncollected.rock_flint_stock()
+	var/before_search = stock.available()
+	observe_check(!uncollected.search_rock_flint(collector, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(observe_flint_job_current))) && stock.available() == before_search && !(locate(/obj/item/weapon/flint) in site), "a refused delegated pickup leaves neither a flint nor a stock debit")
+	qdel(collector)
+	qdel(uncollected)
 	var/obj/map_metadata/observe_probe/M = map
 	M.inactive_slot_fixture = TRUE
 	agent_control.inactive_slot_agent = observe_identity().name
@@ -95,7 +124,7 @@
 	O2 = observe_call("observe", J2, list())
 	observe_job_queue(J1, O1)
 	observe_job_queue(J2, O2)
-	sleep(5)
+	observe_check(observe_wait_for_inactive_work(J1, J2), "both queued flint searches begin before reclaim")
 	agent_control.reclaim_inactive_slot(first.persistence_owner_ckey)
 	observe_check(J1.status == "cancelled" && !J1.queue_guard && J2.status == "working", "manual reclaim cancels only the exact selected slot while another account works")
 	sleep(55)
@@ -118,6 +147,7 @@
 	M.recipe_books = TRUE
 	if (!get_research_node("basic_tools"))
 		build_research_tree()
+	observe_check(!first.timed_study("basic_tools", 100, first, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(observe_interrupted_study_permission))) && !first.study_fraction("basic_tools"), "waiting for final custody after an interrupted read earns no progress")
 	fdel("SQL/approved.txt")
 	text2file("[one]\n[two]", "SQL/approved.txt")
 	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2, "study_toolmaking"), "readable"), "study admission requires a readable held chapter")
@@ -151,10 +181,11 @@
 	observe_check(!agent_control.start_inactive_slot_job("workertwo", 1, 2, "study_toolmaking"), "the second owner can explicitly start a study job")
 	J2 = agent_control.inactive_slot_jobs["workertwo"]
 	observe_job_queue(J2, observe_call("observe", J2, list()), "study_toolmaking")
-	sleep(2)
-	observe_check(J2.status == "working", "the ordinary study wait has started before reclaim")
+	observe_check(observe_wait_for_inactive_work(J2), "the ordinary study wait has started before reclaim")
 	agent_control.reclaim_inactive_slot(second.persistence_owner_ckey)
-	sleep(2 SECONDS)
+	var/deadline = world.time + 2 SECONDS
+	while (J2.queue_running && world.time < deadline)
+		sleep(1)
 	observe_check(J2.status == "cancelled" && !second.knows_recipe_node("basic_tools") && second.study_fraction("basic_tools") == prior && second.may_do_after, "manual reclaim stops queued study without crediting stale progress")
 
 	M.persistence = previous_persistence
