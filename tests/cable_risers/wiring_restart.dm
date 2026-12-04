@@ -1,5 +1,6 @@
 // Two fresh processes use the normal world save, validation and import paths.
 /proc/riser_wiring_restart(phase)
+	var/stow_boat = world.params["stored_boat"] == "1"
 	config = new
 	config.webhook_can_fire = FALSE
 	config.ToRban = FALSE
@@ -55,6 +56,16 @@
 		engine.on = FALSE
 		engine.power_off_connections()
 		qdel(H)
+		if (stow_boat)
+			var/obj/structure/cable/lead = locate() in engine.loc
+			var/obj/structure/battery/lithium_ion/cell = new(engine.loc)
+			cell.anchored = TRUE
+			cell.stored_energy = 75
+			cell.powersource = lead
+			lead.connections |= cell
+			var/obj/structure/boathouse/house = new(locate(5, 5, 1))
+			var/obj/structure/boathouse_stored/record = house.store_boat(ship)
+			riser_check("wired craft is stowed before saving", record?.boat() == ship && lamp.powersource && (cell in lead.connections), TRUE)
 		riser_check("full world saved ([map_storage.last_error])", map_storage.Save_World(), TRUE)
 		riser_check("save published its completion marker", fexists("map_saves/save_complete.txt"), TRUE)
 		return
@@ -72,6 +83,14 @@
 		return
 	map_storage.restore_durable_world()
 	riser_check("full load releases the operation", operation.finish(TRUE), TRUE)
+	if (stow_boat)
+		var/obj/structure/boathouse/house = locate() in locate(5, 5, 1)
+		var/obj/structure/boathouse_stored/record = locate() in house
+		riser_check("fresh import keeps the wired boat stored until haul-out", record?.boat() && !(record.boat() in ship_axes), TRUE)
+		if (record)
+			riser_check("boathouse hauls out the restored boat", !!house.retrieve_boat(record), TRUE)
+		var/obj/structure/battery/lithium_ion/cell = locate() in locate(7, 8, 1)
+		riser_check("haul-out restores the battery lead and original charge without energizing it", cell?.powersource?.loc == cell?.loc && cell?.stored_energy == 75 && cell.mode == "off", TRUE)
 	var/obj/structure/vehicleparts/shipwheel/wheel = locate() in locate(8, 7, 1)
 	var/obj/structure/vehicleparts/axis/ship/ship = wheel?.ship
 	var/obj/structure/engine/internal/gasoline/engine = ship?.engine

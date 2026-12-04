@@ -26,6 +26,9 @@ The same runner saves a wired modular ship and restores it in a second fresh
 BYOND process. Run just this check with `--restart-only`. The fixture uses
 disposable world files, checks the restored frame ownership, wire links and
 fuel, then starts the restored engine through the game proc to power its lamp.
+`--boathouse-only` saves the same circuit while the boat is in a boathouse.
+The fresh process hauls it out and starts the engine after checking the
+battery's charge and local lead.
 
 `--aircraft-only` starts two fresh BYOND processes for the fixed-wing crossing.
 The departure fixture uses the ordinary flight preparation and the arrival
@@ -42,5 +45,4 @@ resumes, with the mounted cables and stored battery energy preserved.
 | Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular ship covers local motion and a full restart. The submarine keeps its powered lamp through a refused dive, a dive and resurfacing, with a nearby seabed cable kept separate. Boathouse stow and haul-out are separate local storage operations. |
 
 Region fixtures use isolated payloads and simulated responses. Dream Seeker
-use, a live region pair, dug-cave and building-level maps, and wired boathouse
-stow and haul-out remain open.
+use, a live region pair, and dug-cave and building-level maps remain open.

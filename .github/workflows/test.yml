@@ -2266,19 +2266,20 @@ jobs:
 
       - name: Verify native risers and modular vehicle wiring
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
-        timeout-minutes: 5
+        timeout-minutes: 8
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B tests/cable_risers/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/modular-vehicle-power"
 
-      - name: Verify naval crossing with fitted wiring
+      - name: Verify naval crossing and boat storage with fitted wiring
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/cable_risers')
         timeout-minutes: 5
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/naval_carrier/crossing_probe.dm
+          pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin "$PWD/BYOND/byond/bin" -Probe tests/naval_carrier/boathouse_probe.dm
 
       - name: Run isolated rail-edge refusal regression
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/train_edge')
