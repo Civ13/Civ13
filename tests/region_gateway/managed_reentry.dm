@@ -110,3 +110,52 @@
 	var/mob/living/human/saved_life = region_home_living_body(owner)
 	r = gateway_probe_session_request("character_join", "managed", setup)
 	gateway_probe_check("managed_reentry/reloaded_new_life_cannot_reuse_old_receipt", reloaded && saved_life && saved_life != H && saved_life.real_name == "Ada Returned" && !saved_life.managed_reentry_life && r?["result"]?["state"] == "waiting" && saved_life == region_home_living_body(owner) && length(map_storage.local_character_bodies(owner)) == 1)
+
+// Each mode runs in a fresh DreamDaemon with one of the actual completed
+// generations. Gaia's small fixture map stands in for the source land here.
+/proc/gateway_probe_managed_source_death(datum/transfer_bridge/gateway_probe/first_join/bridge, mode)
+	gateway_probe_first_join_engine()
+	gateway_probe_first_join_land(bridge)
+	if (mode != "source-other-land")
+		shard_group.configure(gateway_probe_group("northamerica"))
+	bridge.next_answer = gateway_probe_answer("PENDING", "northamerica")
+	var/owner = owner_key_for("managed@firstada", 2)
+	var/restored = gateway_probe_first_join_reload(bridge)
+	var/list/bodies = restored ? map_storage.local_character_bodies(owner) : null
+	var/mob/living/human/H = bodies?.len == 1 ? bodies[1] : null
+	var/life = agent_memory_incarnation_valid(H?.agent_memory_incarnation) ? H.agent_memory_incarnation : null
+	var/wanted_life = mode == "source-unsaved" ? life : json_decode(file2text("source-life.json"))
+	if (mode == "source-other-land")
+		gateway_probe_check("source_death/other_land_cannot_keep_source_record", life && life == wanted_life && H.stat == DEAD && !H.managed_source_death)
+		return
+	if (mode == "source-dead" || mode == "source-revived")
+		var/list/expected = json_decode(file2text("source-death.json"))
+		if (mode == "source-dead")
+			gateway_probe_check("source_death/cold_restores_committed_death_for_exact_life", life && life == wanted_life && H.stat == DEAD && expected?["death"] && expected["life"] == life && json_encode(H.managed_source_death) == json_encode(expected) && !H.managed_reentry_life)
+		else
+			gateway_probe_check("source_death/cold_restores_revived_life_without_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && !H.managed_reentry_life)
+		return
+
+	var/generation = trim(file2text("map_saves/save_complete.txt"))
+	gateway_probe_check("[mode]/living_checkpoint_has_exact_life_and_no_death", life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && generation)
+	if (!life || H.stat == DEAD)
+		return
+	map.gamemode = "Competitive"
+	map.respawn_delay = 160
+	world_calendar_test_now = list(9500, 863920) // cross midnight using the ordinary deadline calculation
+	H.death()
+	var/list/record = H.managed_source_death
+	var/list/deadline = record?["deadline"]
+	gateway_probe_check("[mode]/actual_death_records_exact_slot_life_and_ordinary_deadline", H.stat == DEAD && record?["owner"] == owner && record["v"] == 1 && record["life"] == life && record["group"] == "earth" && record["region"] == "northamerica" && agent_memory_incarnation_valid(record["death"]) && deadline?[1] == 9501 && deadline[2] == 80 && !H.managed_reentry_life && !H.managed_respawn_at)
+	if (mode == "source-unsaved")
+		text2file(json_encode(life), "source-life.json")
+		gateway_probe_check("source_death/uncommitted_death_leaves_old_generation", generation == trim(file2text("map_saves/save_complete.txt")))
+		return
+
+	text2file(json_encode(record), "source-death.json")
+	var/saved_dead = map_storage.Save_World()
+	var/dead_generation = trim(file2text("map_saves/save_complete.txt"))
+	gateway_probe_check("source_death/dead_save_commits_new_generation", saved_dead && dead_generation && dead_generation != generation)
+	var/revived = H.restart_from_death(null)
+	gateway_probe_check("source_death/ordinary_resuscitation_supersedes_death", revived && H.stat != DEAD && H.persistence_owner_ckey == owner && H.agent_memory_incarnation == life && !H.managed_source_death)
+	gateway_probe_check("source_death/revived_generation_keeps_dead_backup", revived && map_storage.Save_World() && trim(file2text("map_saves/save_complete.txt")) != dead_generation && trim(file2text("map_backups/save_complete.txt")) == dead_generation)

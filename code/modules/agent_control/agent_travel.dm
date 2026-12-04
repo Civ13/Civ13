@@ -195,25 +195,50 @@ var/global/list/agent_departures = list()
 /mob/living/human
 	var/managed_reentry_life
 	var/list/managed_respawn_at
+	// Saved with the dead body. The ordinary release, travel payload and
+	// worker actions do not send or use this source record.
+	var/list/managed_source_death
 
 /mob/living/human/proc/note_managed_death(respawn_delay, home_retained_by_bed)
 	managed_respawn_at = null
 	managed_reentry_life = null
+	managed_source_death = null
 	var/datum/agent_character/C = agent_character_for(src)
 	if (C?.session_agent)
 		C.end_handover("cancelled: managed character died")
 	if (QDELETED(src) || !map?.persistence || !region_home_enabled() || region_arrival_pending || travel_held() || event_return_spot_pending)
 		return
-	if (shard_group.region != shard_group.start_region && !home_retained_by_bed)
+	var/local_reentry = home_retained_by_bed || shard_group.region == shard_group.start_region
+	var/owner = persistence_owner_ckey
+	if (!local_reentry && (!agent_memory_incarnation_valid(agent_memory_incarnation) || train_escrow_account_held(owner)))
 		return
-	var/list/bodies = map_storage.local_character_bodies(persistence_owner_ckey)
+	var/list/bodies = map_storage.local_character_bodies(owner)
 	if (bodies.len != 1 || bodies[1] != src)
 		return
 	var/list/now = world_calendar_now()
 	var/tod = now[2] + max(0, respawn_delay)
 	var/days = round(tod / 864000)
-	managed_respawn_at = list(now[1] + days, tod - days * 864000)
-	managed_reentry_life = md5("managed-death|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	var/list/deadline = list(now[1] + days, tod - days * 864000)
+	var/death_id = md5("managed-death|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+	if (local_reentry)
+		managed_respawn_at = deadline
+		managed_reentry_life = death_id
+	else
+		managed_source_death = list("v" = 1, "owner" = owner, "life" = agent_memory_incarnation, "death" = death_id,
+			"group" = shard_group.group, "region" = shard_group.region, "deadline" = deadline)
+
+// A save can yield between body fields. Keep the optional record only on the
+// restored corpse for the same slot, life and source world.
+/mob/living/human/proc/restore_managed_source_death()
+	var/list/record = managed_source_death
+	if (!record)
+		return
+	if (!islist(record) || stat != DEAD || !is_managed_player_account(owner_key_account(persistence_owner_ckey)) || !agent_memory_incarnation_valid(agent_memory_incarnation) || !shard_group?.enabled)
+		managed_source_death = null
+		return
+	var/list/deadline = record["deadline"]
+	if (record["v"] != 1 || record["owner"] != persistence_owner_ckey || record["life"] != agent_memory_incarnation || record["group"] != shard_group.group || record["region"] != shard_group.region || !agent_memory_incarnation_valid(record["death"]) || !islist(deadline) || deadline.len != 2 || !isnum(deadline[1]) || deadline[1] <= 0 || !isnum(deadline[2]) || deadline[2] < 0 || deadline[2] >= 864000)
+		managed_source_death = null
 
 // The bounded away-land path is the ordinary start at a local assigned bed.
 // Never substitute a random spawn in that land if the bed is gone or unsafe.
@@ -286,6 +311,7 @@ var/global/list/agent_departures = list()
 
 /mob/new_player/managed_first_join/attach_fresh_character(mob/living/human/character)
 	character.persistence_owner_ckey = admission.owner
+	character.ensure_agent_memory_incarnation()
 	joined_character = character
 
 /proc/managed_nomad_join_available(datum/preferences/P, owner, reenter)

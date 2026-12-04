@@ -62,7 +62,10 @@ coordinator's custody reply. It runs the normal body, role and outdoor start
 code and the production disk saver and loader. The runner also opens the saved
 files in a second DreamDaemon with a fresh session registry. It verifies that
 the existing body waits for custody and that first Join cannot replace it.
-Actual regional arrival and post-death re-entry are separate acceptance cases.
+Separate cold processes exercise the source death record before and after a
+save and after ordinary resuscitation, using the fixture's completed
+generations. The source-region identity is fixture input for those save tests.
+Actual regional arrival and bedless home release run in the travel fixture.
 
 Pass `--managed-travel` with a fresh evidence directory for a native round
 trip. Two separate closed DreamDaemon processes start on small land fixtures
@@ -86,8 +89,9 @@ without an assigned bed exercises the ordinary route back to the start land.
 The fixture confirms that Join still refuses a worker death assertion, a
 spent receipt, and a valid receipt belonging to a sibling slot. It also
 checks refusal after the source remains are removed. The bedless death is
-the fixture's only release of home custody. Old grants cannot act or observe,
-and the bed re-entry control starts the new life with fresh memory.
+the fixture's only release of home custody. Its death record stays on the
+source corpse and the release payload is unchanged. Old grants cannot act or
+observe, and the bed re-entry control starts the new life with fresh memory.
 
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two

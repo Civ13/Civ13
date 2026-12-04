@@ -214,6 +214,7 @@ var/global/corpse_decay_cursor = 1
 
 /mob/living/human/after_load()
 	..()
+	restore_managed_source_death()
 	// Restore durable age; bind fresh runtime epochs after native graph loading.
 	unregister_corpse_decay()
 	if (stat == DEAD)

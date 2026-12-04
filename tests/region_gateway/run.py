@@ -86,12 +86,43 @@ def run_reentry(daemon, evidence, flags, head):
     check_disk_memory(evidence, 'first-life-observation.json', 'new-life-observation.json', same_life=False)
 
 
+def prepare_fixture_copy(evidence, destination):
+    destination.mkdir()
+    for ext in ('.dmb', '.rsc'):
+        shutil.copy2(evidence / (PREFIX + ext), destination / (PREFIX + ext))
+    (destination / 'data').mkdir()
+    (destination / 'SQL').mkdir()
+    shutil.copytree(evidence / 'config/names', destination / 'config/names')
+    shutil.copy2(evidence / 'config/config.txt', destination / 'config/config.txt')
+
+
+def run_source_death(daemon, evidence, flags, head):
+    unsaved = evidence / 'source-unsaved'
+    prepare_fixture_copy(evidence, unsaved)
+    shutil.copytree(evidence / 'map_saves', unsaved / 'map_saves')
+    run_fixture(daemon, unsaved, flags, head, 'source-unsaved', 3)
+
+    committed = evidence / 'source-commit'
+    prepare_fixture_copy(evidence, committed)
+    shutil.copytree(unsaved / 'map_saves', committed / 'map_saves')
+    shutil.copy2(unsaved / 'source-life.json', committed / 'source-life.json')
+    run_fixture(daemon, committed, flags, head, 'source-commit', 5)
+
+    for mode, save in (('source-dead', 'map_backups'), ('source-revived', 'map_saves'), ('source-other-land', 'map_backups')):
+        cold = evidence / mode
+        prepare_fixture_copy(evidence, cold)
+        shutil.copytree(committed / save, cold / 'map_saves')
+        for name in ('source-life.json', 'source-death.json'):
+            shutil.copy2(committed / name, cold / name)
+        run_fixture(daemon, cold, flags, head, mode, 1)
+
+
 def run_away_reentry(daemon, evidence, flags, head):
     from memory_fixture import check_disk_memory
     from travel_fixture import run_managed_travel
 
     children = run_managed_travel(daemon, evidence, PREFIX, flags, head, away_reentry=True)
-    for region, count in (('northamerica', 12), ('southamerica', 15)):
+    for region, count in (('northamerica', 12), ('southamerica', 16)):
         check_native(evidence / region, children[region].returncode, head, count)
     check_disk_memory(evidence / 'southamerica', 'away-first-observation.json', 'away-new-observation.json',
                       same_life=False, port=1745)
@@ -154,14 +185,9 @@ def main():
             run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
             check_disk_memory(evidence, 'first-life-observation.json', 'restored-life-observation.json', same_life=True)
             reentry = evidence / 'managed-reentry'
-            reentry.mkdir()
-            for ext in ('.dmb', '.rsc'):
-                shutil.copy2(evidence / (PREFIX + ext), reentry / (PREFIX + ext))
-            (reentry / 'data').mkdir()
-            (reentry / 'SQL').mkdir()
-            shutil.copytree(ROOT / 'config/names', reentry / 'config/names')
-            shutil.copy2(evidence / 'config/config.txt', reentry / 'config/config.txt')
+            prepare_fixture_copy(evidence, reentry)
             run_reentry(daemon, reentry, flags, head)
+            run_source_death(daemon, evidence, flags, head)
         elif args.managed_reentry:
             run_reentry(daemon, evidence, flags, head)
         elif args.managed_away_reentry:

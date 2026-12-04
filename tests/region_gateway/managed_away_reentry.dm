@@ -122,6 +122,8 @@
 	var/bedless_grant = C.session_ref
 	replacement.death()
 	gateway_probe_check("managed_away/no_bed_death_has_no_local_reentry_receipt", replacement.stat == DEAD && !replacement.managed_reentry_life && gateway_away_wait_for("watch-returned"))
+	var/list/record = replacement.managed_source_death
+	gateway_probe_check("managed_away/death_record_stays_with_the_source_life", record?["owner"] == owner && record["life"] == replacement.agent_memory_incarnation && record["region"] == "southamerica" && agent_memory_incarnation_valid(record["death"]))
 	var/list/observed = gateway_probe_session_request("character_observe", "managed", list("character" = bedless_grant))
 	var/list/action = gateway_probe_session_request("character_act", "managed", list("character" = bedless_grant, "do" = "face", "dir" = "east"))
 	gateway_probe_check("managed_away/bedless_grant_cannot_act_or_provide_memory", observed?["error"] == "forbidden" && !observed?["result"] && action?["error"] == "forbidden")

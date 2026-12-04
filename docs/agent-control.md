@@ -330,7 +330,22 @@ cooldown, combat and crafting rules apply.
   rejects a different slot before attempting resume, and starts the next
   character process on the verified port.
 
+  The ordinary driver loads and saves memory for this enrolled worker, world
+  group, slot and life. Each region has its own file at the configured host
+  endpoint. Travel preserves the life identity, and returning restores the
+  earlier regional observations. A new life in the same slot starts with
+  fresh memory.
+
 #### Bedless return and source death evidence
+
+On a bedless death away from the start land, an unambiguous dedicated
+character with an established life identity records the slot, prior life,
+death ID, source group and region, and ordinary cooldown on the corpse.
+The record belongs to the corpse's completed world-save generation. A load
+retains it only for the matching dead body in the same source group and land.
+If the body is missing, there is no record to load. Ordinary revival clears
+it on that same life and the next completed save supersedes the dead snapshot.
+It has no effect on home release or Join.
 
 The existing authenticated `/account` → `/accounts` → `/homes` path can
 carry an optional, versioned death record for the dedicated slot. The
@@ -341,15 +356,12 @@ route must never mint or settle re-entry evidence.
 
 Three pieces are needed before enabling this flow:
 
-1. **Durable source confirmation.** The game records the actual death of the
-   exact enrolled owner slot and prior life, with the ordinary respawn
-   deadline in the same UTC day and decisecond format used by local managed
-   re-entry. Bind a unique death ID to the source world, its committed save
-   generation or an equivalent replayable effect, and the slot's current home
-   revision in the directory epoch. `/account` currently queues a release
-   independent of `/save` and `/load`. It cannot confirm the source state on
-   its own. Missing or ambiguous saves and unresolved travel must never
-   supply a death record.
+1. **Durable source confirmation.** A future handoff must bind the death ID
+   and committed source generation (or an equivalent replayable effect) to
+   the slot's current home revision in the directory epoch. `/account`
+   currently queues a release independent of `/save` and `/load`. It cannot
+   confirm the source state on its own. Missing or ambiguous saves and
+   unresolved travel must never supply a death record.
 2. **Exclusive claim under current custody.** Commit the proof with the
    ordinary home move to the configured start region. Require a fresh decision
    for that exact slot, prior life and destination before Join, after the
@@ -366,12 +378,6 @@ Three pieces are needed before enabling this flow:
    authorize a second body. Reuse ordinary Nomad Join and starting location
    checks, and start a new life with fresh memory. Keep assigned-bed re-entry
    on its existing local path.
-
-  The ordinary driver loads and saves memory for this enrolled worker, world
-  group, slot and life. Each region has its own file at the configured host
-  endpoint. Travel preserves the life identity, and returning restores the
-  earlier regional observations. A new life in the same slot starts with
-  fresh memory.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

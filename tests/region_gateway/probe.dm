@@ -806,7 +806,7 @@ var/global/gateway_probe_runtime_error = FALSE
 		gateway_probe_managed_travel(away_region, TRUE)
 	else if (route_region)
 		gateway_probe_managed_travel(route_region)
-	else if (mode in list("1", "cold", "death", "reentry"))
+	else if (mode in list("1", "cold", "death", "reentry", "source-unsaved", "source-commit", "source-dead", "source-revived", "source-other-land"))
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
 		transfer_bridge = bridge
 		if (mode == "cold")
@@ -815,6 +815,8 @@ var/global/gateway_probe_runtime_error = FALSE
 			gateway_probe_managed_death(bridge)
 		else if (mode == "reentry")
 			gateway_probe_managed_reentry(bridge)
+		else if (copytext(mode, 1, 8) == "source-")
+			gateway_probe_managed_source_death(bridge, mode)
 		else
 			gateway_probe_first_join(bridge)
 	else
