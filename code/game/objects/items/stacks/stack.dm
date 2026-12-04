@@ -1966,6 +1966,8 @@
 		return
 	var/kiln_stone_type = recipe.result_type == /obj/structure/furnace/kiln/stone && istype(src, /obj/item/stack/material/stone) ? type : null
 	var/kiln_stone_before = kiln_stone_type ? amount : 0
+	var/kiln_sandstone_type = recipe.result_type == /obj/structure/furnace/kiln/sandstone && istype(src, /obj/item/stack/material/sandstone) ? type : null
+	var/kiln_sandstone_before = kiln_sandstone_type ? amount : 0
 	if (joinery && !joinery.valid())
 		to_chat(user, SPAN_WARNING("Keep the joinery materials and tools in place until construction completes."))
 		if (ship_craft)
@@ -2036,6 +2038,10 @@
 			var/obj/structure/furnace/kiln/stone/K = O
 			K.stone_build_type = kiln_stone_type
 			K.stone_build_units = kiln_stone_before - (QDELETED(src) ? 0 : amount)
+		else if (kiln_sandstone_type)
+			var/obj/structure/furnace/kiln/sandstone/K = O
+			K.sandstone_build_type = kiln_sandstone_type
+			K.sandstone_build_units = kiln_sandstone_before - (QDELETED(src) ? 0 : amount)
 
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)

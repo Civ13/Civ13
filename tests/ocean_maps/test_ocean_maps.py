@@ -240,11 +240,11 @@ class ShipEdgeCrossingTests(unittest.TestCase):
 
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
-        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)')
+        refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order)')
         for line in ('sea_edge_seaworthy_refusal()', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
             self.assertIn(line, refusal)
-        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()')
-        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())'):
+        seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order)')
+        for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())', 'agent_order?.helm == src && agent_order.can_sail_unattended()'):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.
         self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H, route[1])'))

@@ -82,6 +82,10 @@
 		if ("prefs")		return prefs.process_link(usr,href_list)
 		if ("vars")		return view_var_Topic(href,href_list,hsrc)
 
+	// The legacy crafting browser submits work directly to the held stack.
+	// Recipe browsing and programmatic stack Topic calls never enter this branch.
+	if (istype(hsrc, /obj/item/stack) && href_list["make"])
+		agent_human_input()
 	..()	//redirect to hTopic()
 
 /client/proc/handle_spam_prevention(var/message, var/mute_type)
@@ -142,6 +146,7 @@
 	// Once an empty-world cutover has been released, retry on the new world.
 	if(!nomads_lifecycle.admit_client())
 		return null
+	agent_control?.player_reconnected(ckey)
 	// Anyone connecting means the next update saves first (unplayed_since_load.dm).
 	persistence_note_played("[ckey] connected")
 	// A frozen region's world.time has not advanced. Re-read the gateway
@@ -371,6 +376,7 @@
 		los_context.retire()
 	if(CIV13_ROOT_TREE_PRESENTATION && root_tree_presenter)
 		root_tree_presenter.retire()
+	begin_agent_disconnect_protection()
 	if (mob)
 		var/datum/subtile_pull_pair/paired_move = subtile_pull_ownership.owners[mob]
 		if (paired_move && paired_move.controller == src)

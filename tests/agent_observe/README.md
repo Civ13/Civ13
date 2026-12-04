@@ -19,3 +19,10 @@ footsteps only when asked, `sound_since` and deafness; queued `repeat` and
 
 Not covered: the client-side `wait_s` polling (offline suite) and sounds from
 other z-levels.
+
+Pass `--sharded-custody` to run with two isolated transfer ledgers and closed game
+sockets. The remote Basic Toolmaking case uses the same dispatch submit and
+receipt code as Characters, with a fixture supplying the authenticated inputs.
+It reclaims a timed read, checks the other owner's overlapping flint job, then
+finishes a fresh ordinary read from zero progress. It rejects a repeat award and
+reloads the two saved slots in a new daemon to check their separate state.

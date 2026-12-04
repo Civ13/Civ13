@@ -15,8 +15,10 @@
 	var/ignore_ground = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
 	var/tmp/list/ground_crew
+	// Transient snapshot of an aircraft held in place for region travel.
+	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "ignore_ground")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "ignore_ground", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
@@ -34,7 +36,8 @@
 		if (istype(O, /obj/effect/pseudovehicle) && O:link != A) return FALSE
 		if (istype(O, /obj/structure/engine/internal) && O != A.engine) return FALSE
 		if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine.fueltank) return FALSE
-		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!ground_crew || !(O:buckled_mob in ground_crew))) return FALSE
+		var/list/crew = flight_crew || ground_crew
+		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
 			if (istype(child, /atom/movable/lighting_overlay)) continue
 			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && (child in A.wheels) && child:axis == A && child:connected == O
@@ -55,22 +58,29 @@
 		clear_cargo_snapshot()
 		with_cargo = include_cargo
 		if (A?.key_service_busy) return fail("Vehicle key service is reserved")
-		if (!A || A.vehicle_type != "car" || A.moving || A.currentspeed || A.movement_processes || A.transforming_vehicle || !A.engine || !A.components.len || A.components.len > 16) return FALSE
-		if (ground_crew)
-			if (!A.ground_crossing_kind() || !A.ground_edge_asking || !(A.driver in ground_crew)) return FALSE
-		else if (A.driver || A.engine.on)
-			return FALSE
+		if (!A || A.vehicle_type != "car" || A.transforming_vehicle || !A.engine || !A.components.len || A.components.len > 16) return FALSE
+		if (flight_crew)
+			var/obj/structure/vehicleparts/axis/aircraft/plane = A
+			if (!istype(plane) || !plane.airborne() || !plane.air_crossing_asking || !(plane.driver in flight_crew)) return FALSE
+		else
+			if (A.moving || A.currentspeed || A.movement_processes) return FALSE
+			if (ground_crew)
+				if (!A.ground_crossing_kind() || !A.ground_edge_asking || !(A.driver in ground_crew)) return FALSE
+			else if (A.driver || A.engine.on)
+				return FALSE
 		origin = get_turf(A)
 		if (!origin) return FALSE
 		for (var/atom/movable/component in A.components)
 			var/turf/T = get_turf(component)
 			if (!T || component.loc != T || T.z != origin.z || abs(T.x-origin.x) > 3 || abs(T.y-origin.y) > 3 || (T in tiles)) return FALSE
 			tiles += T
-		for (var/mob/living/human/H in ground_crew)
-			if (!(H.loc in tiles) || !H.travel_held()) return fail("A member of the crew left the vehicle")
+		var/list/crew = flight_crew || ground_crew
+		for (var/mob/living/human/H in crew)
+			if (!(H.loc in tiles) || (ground_crew && !H.travel_held()))
+				return fail(flight_crew ? "A member of the crew left the aircraft" : "A member of the crew left the vehicle")
 		for (var/turf/T in tiles)
 			for (var/atom/movable/O in T)
-				if (ground_crew && (O in ground_crew)) continue
+				if (crew && (O in crew)) continue
 				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (!allowed(O) && with_cargo && istype(O, /obj/item) && (locate(/obj/structure/table/carboot) in T)) cargo += O
 				if ((!allowed(O) && !(O in cargo)) || parts.len >= 96) return fail("Unsupported footprint atom [O.type] or part budget")
@@ -87,7 +97,7 @@
 		return TRUE
 	proc/current()
 		if (axis?.key_service_busy) return FALSE
-		if (ground_crew) return FALSE
+		if (ground_crew || flight_crew) return FALSE
 		if (!axis || consumed || !axis.engine || get_turf(axis) != origin || axis.moving || axis.currentspeed || axis.movement_processes || axis.transforming_vehicle || axis.driver || axis.engine.on) return FALSE
 		var/count = 0
 		for (var/turf/T in tiles)

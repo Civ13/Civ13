@@ -189,18 +189,20 @@ class RegionAdminSendSeams(unittest.TestCase):
 
     def test_every_way_of_acting_checks_the_hold(self):
         hooks = {
-            'code/modules/persistence/restart_transaction.dm': '/client/Click(atom/object, location, control, params)',
-            'code/game/mob/mob_movement.dm': '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)',
+            'code/modules/persistence/restart_transaction.dm': '/client/Click(atom/object, location, control, params, human_input = TRUE)',
+            'code/game/mob/mob_movement.dm': '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)',
             'code/_onclick/click.dm': '/mob/proc/ClickOn(var/atom/A, var/params)',
             'code/_onclick/hud/hud_layout.dm': '/client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)',
-            'code/game/mob/living/carbon/human/inventory.dm': '/mob/living/human/verb/quick_equip()',
+            'code/game/mob/living/carbon/human/inventory.dm': '/mob/living/human/proc/equip_active_item()',
         }
         for path, header in hooks.items():
             self.assertIn('travel_hold_input(', body(read(path), header), path)
+        inventory = read('code/game/mob/living/carbon/human/inventory.dm')
+        self.assertIn('return equip_active_item()', body(inventory, '/mob/living/human/verb/quick_equip()'))
         movement = read('code/game/mob/mob_movement.dm')
         for header in ('/client/verb/attack_self()', '/client/verb/toggle_throw_mode()', '/client/verb/drop_item()'):
             self.assertIn('travel_hold_input(mob)', body(movement, header), header)
-        self.assertIn('travel_hold_bars_step(mob, get_step(mob, direct))', body(movement, '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)'))
+        self.assertIn('travel_hold_bars_step(mob, get_step(mob, direct))', body(movement, '/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)'))
         click = body(read('code/_onclick/click.dm'), '/mob/proc/ClickOn(var/atom/A, var/params)')
         self.assertIn('travel_hold_refuses(src, A)', click)
         drop = body(read('code/_onclick/hud/hud_layout.dm'), '/client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)')

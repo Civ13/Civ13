@@ -97,6 +97,22 @@ class KilnSourceTests(unittest.TestCase):
         self.assertLess(refund.index('stone_build_units = 0'), refund.index('spawn_stack(path, site, units)'))
         self.assertIn('var/path = stone_build_type', refund)
 
+    def test_sandstone_kiln_records_and_consumes_the_payment(self):
+        stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
+        built = stack.split('/obj/item/stack/proc/produce_recipe', 1)[1]
+        payment = built.index('if (use(required,')
+        self.assertLess(built.index('var/kiln_sandstone_before'), payment)
+        self.assertGreater(built.index('K.sandstone_build_type = kiln_sandstone_type'), payment)
+        self.assertIn('K.sandstone_build_units = kiln_sandstone_before - (QDELETED(src) ? 0 : amount)', built)
+
+        refining = REFINING.read_text(encoding='utf-8')
+        refund = adapter.extract(refining, '/obj/structure/furnace/kiln/sandstone/refund_furnace_dismantle')
+        self.assertIn('var/path = sandstone_build_type', refund)
+        self.assertIn('var/units = sandstone_build_units', refund)
+        self.assertLess(refund.index('!isnum(units)'), refund.index('sandstone_build_units = 0'))
+        self.assertLess(refund.index('!ispath(path, /obj/item/stack/material/sandstone)'), refund.index('sandstone_build_units = 0'))
+        self.assertLess(refund.index('sandstone_build_units = 0'), refund.index('new path(site, units, FALSE)'))
+
     def test_hammer_preserves_pots_installed_before_or_during_dismantling(self):
         refining = REFINING.read_text(encoding='utf-8')
         empty = adapter.extract(refining, '/obj/structure/furnace/verb/empty')

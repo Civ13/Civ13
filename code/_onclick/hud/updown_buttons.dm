@@ -61,12 +61,16 @@
 /mob/living/human/verb/go_up_key()
 	set name = "go-up"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	press_updown(UP)
 
 /// Hidden verb for the go down key.
 /mob/living/human/verb/go_down_key()
 	set name = "go-down"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	press_updown(DOWN)
 
 /obj/screen/updown

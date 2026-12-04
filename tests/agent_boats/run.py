@@ -67,6 +67,7 @@ def main():
             shutil.copy2(ROOT / (prefix + '.rsc'), target / 'probe.rsc')
             shutil.copytree(ROOT / 'config/names', target / 'config/names')
             (target / 'data').mkdir()
+            (target / 'SQL').mkdir()
             platform = ['-invisible', '-close'] if os.name == 'nt' else []
             ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
                                       '-trusted', '-log', 'runtime.log'], cwd=target,

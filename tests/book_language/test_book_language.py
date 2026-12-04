@@ -66,7 +66,7 @@ class Reading(unittest.TestCase):
         timing = proc(RESEARCH, '/proc/research_chapter_study_time(')
         self.assertIn('round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in))', timing)
         self.assertIn('tutor ? round(time / tutor.tutor_rate()) : time', timing)
-        self.assertIn('H.timed_study(node_id, time, anchor)', study)
+        self.assertIn('H.timed_study(node_id, time, anchor, permission)', study)
         self.assertIn('loose.chapter_language', study)
         factor = proc(LANG, '/proc/language_study_factor(')
         self.assertIn('if (score >= LANGUAGE_FLUENT)\n\t\treturn 1', factor)

@@ -2068,14 +2068,22 @@ var/global/platform_probe_runtime_error = FALSE
 	var/obj/item/stack/ore/uranium/U = new(platform_turf(220, 12))
 	platform_check("freight/one_kind_and_no_more_than_it_holds", other && topped && !train_bulk_item(U) && !train_bulk_item(null) && findtext(wagon.dismantle_problem(), "Unload"))
 	qdel(U)
-	// A shovel digs it out again, a stack at a time.
+	// A shovel tops up a pile without losing what does not fit.
 	var/turf/heap = platform_turf(221, 10)
+	var/obj/item/stack/ore/coal/dug = new(heap, 20, FALSE)
 	var/out = wagon.bulk_take(50, heap)
-	var/obj/item/stack/ore/coal/dug = locate() in heap
+	var/first_load = 0
+	for (var/obj/item/stack/ore/coal/pile in heap)
+		first_load += pile.amount
 	store.bulk_amount = 20
 	wagon.update_bulk()
 	var/rest = wagon.bulk_take(50, heap)
-	platform_check("freight/shovelled_out_by_the_stack", out == 50 && dug && dug.amount == 50 && rest == 20 && store.bulk_amount == 0 && isnull(store.bulk_path) && last.bulk_fill == 0 && isnull(last.bulk_path) && !wagon.bulk_take(50, heap) && !wagon.dismantle_problem())
+	var/final_load = 0
+	for (var/obj/item/stack/ore/coal/pile in heap)
+		final_load += pile.amount
+	var/conserved = out == 50 && dug.amount == 50 && first_load == 70 && rest == 20 && final_load == 90
+	var/cleared = store.bulk_amount == 0 && isnull(store.bulk_path) && last.bulk_fill == 0 && isnull(last.bulk_path) && !wagon.bulk_take(50, heap) && !wagon.dismantle_problem()
+	platform_check("freight/shovelled_out_by_the_stack", conserved && cleared)
 
 	// The hopper drops its whole load through the floor.
 	var/obj/structure/trains/platform/hopper = platform_car("hopper", 223, 22, NORTH)

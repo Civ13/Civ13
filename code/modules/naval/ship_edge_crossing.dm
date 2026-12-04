@@ -136,7 +136,7 @@
 
 // Why she cannot sail over this edge now, or null.
 /// Returns why H cannot sail over the edge of the chart along route, or null.
-/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)
+/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route, datum/agent_sea_crossing/agent_order)
 	if (!islist(route))
 		return "Nothing lies beyond this edge of the chart."
 	if (voyage)
@@ -148,7 +148,7 @@
 		return reason
 	if (!shard_group.peers[route[1]])
 		return "[sea_edge_place(route[1])] is not open to ships yet."
-	reason = sea_edge_seaworthy_refusal()
+	reason = sea_edge_seaworthy_refusal(agent_order)
 	if (reason)
 		return reason
 	var/load = sea_crossing_load(src)
@@ -159,11 +159,11 @@
 // Open water is no place for a raft: a mast or a running engine, and a sailor
 // aboard and awake (one is enough). Why she cannot put out into it, or null.
 /// Returns why the ship is not fit to sail the open sea, or null when she is.
-/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()
+/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal(datum/agent_sea_crossing/agent_order)
 	craft.fit_drives()
 	if (craft.max_speed() < VESSEL_SPEED_SLOW)
 		return "She cannot sail the open sea without a way to sail: rig a mast or fit a running engine."
-	if (!length(voyage_crew()))
+	if (!length(voyage_crew()) && !(agent_order?.helm == src && agent_order.can_sail_unattended()))
 		return "Somebody must be aboard and awake to sail her."
 	return null
 
@@ -188,7 +188,7 @@
 /obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null
-	var/reason = sea_edge_refusal(H, route)
+	var/reason = sea_edge_refusal(H, route, agent_order)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return reason

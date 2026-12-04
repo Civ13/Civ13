@@ -3,6 +3,9 @@
 		return FALSE
 	var/obj/item/weapon/reagent_containers/glass/G = O
 	if (stat == CONSCIOUS && istype(G) && G.is_open_container())
+		if (livestock_juvenile())
+			to_chat(user, SPAN_RED("\The [src] is too young to milk."))
+			return TRUE
 		// Only ask for what the container can hold, so a full one leaves the udder alone (#6320).
 		var/free = G.reagents.get_free_space()
 		if (free <= 0)
@@ -862,7 +865,7 @@
 
 /mob/living/simple_animal/goat/female/Life()
 	. = ..()
-	if (stat == CONSCIOUS)
+	if (stat == CONSCIOUS && !lamb)
 		if (udder && prob(5))
 			udder.add_reagent("milk", livestock_yield(rand(3, 5)))
 

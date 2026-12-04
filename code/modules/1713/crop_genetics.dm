@@ -457,8 +457,8 @@
 
 // Bred yield: one more unit of crop, after the normal produce.
 /// Spawns extra produce when the yield trait triggers.
-/obj/structure/farming/plant/proc/crop_gene_extra_yield()
-	. = crop_gene_bonus_unit(gene_yield) ? spawn_pollinated_extra(get_turf(src)) : null
+/obj/structure/farming/plant/proc/crop_gene_extra_yield(list/excluded_piles = null)
+	. = crop_gene_bonus_unit(gene_yield) ? spawn_pollinated_extra(get_turf(src), excluded_piles) : null
 	crop_gm_enrich_produce()
 
 // Vitamin enrichment: this harvest's produce also counts as vegetables.

@@ -320,7 +320,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth", "sea_helm_berth"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -1120,6 +1120,10 @@ var/global/list/region_stopped_alerted = list()
 /obj/structure/region_gate/proc/departure_fast_escrow()
 	return TRUE
 
+// An aircraft's agent crew need the ordinary departure notice once its deferred removal is saved.
+/obj/structure/region_gate/proc/departure_deferred_agent_notice()
+	return FALSE
+
 // A vehicle can require every manifest member before any can be escrowed.
 /obj/structure/region_gate/proc/departure_whole_party()
 	return FALSE
@@ -1269,9 +1273,14 @@ var/global/list/region_stopped_alerted = list()
 		if(hold) travel_hold_end(hold)
 		return
 	// Recorded: settle belongings and remove the travellers without sleeping.
+	var/deferred_notice = departure_deferred_agent_notice() ? result["effect_id"] : null
 	for(var/mob/living/human/H in packed)
 		var/list/P = packed[H]
 		departure_before_finish(H, P[4], start)
+		if(deferred_notice && !P[3])
+			var/list/row = agent_departure_row(H, destination, destination_name())
+			if(row)
+				transfer_bridge.defer_agent_departure(deferred_notice, row)
 		depart_finish(H, P[1], P[2], P[3])
 		departed += H
 	departure_party_finished()

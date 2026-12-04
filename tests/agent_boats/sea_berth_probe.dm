@@ -8,6 +8,8 @@
 	return pilot.persistence_owner_ckey == BERTH_PILOT
 
 /obj/structure/hull_tiller/berth_probe/crossing_player_present(mob/living/human/H)
+	if (fexists("agent-helm"))
+		return ..()
 	return H.persistence_owner_ckey in list(BERTH_PASSENGER, BERTH_PILOT)
 
 /datum/transfer_bridge/berth_probe
@@ -20,7 +22,7 @@
 	if (path == "/travel/build")
 		build_checks++
 		if (reclaim_during_build && build_checks == 2)
-			reclaim_during_build.end_handover("cancelled: fixture player took back the helm")
+			agent_control.player_reconnected(reclaim_during_build.handover_ckey)
 			reclaim_during_build = null
 	var/id = ++sequence
 	text2file(json_encode(list("path" = path, "body" = body)), "berth-request-[id]")
@@ -44,7 +46,7 @@
 	if (cancel_on_poll)
 		cancel_on_poll.stop("You chose to wake up.")
 		cancel_on_poll = null
-	return record(peer, list("region" = peer, "group" = group, "sea_berth_passage" = capable, "sea_helm_berth" = capable), world.time)
+	return record(peer, list("region" = peer, "group" = group, "sea_berth_passage" = capable), world.time)
 
 /proc/sea_berth_probe(region)
 	var/area/A = get_area(locate(1, 1, 1))
@@ -189,24 +191,38 @@
 
 // Mock only the signed-in/link verdict. The exact received body, queue
 // generation, helm, route, holds and agent registration are the game objects.
-/datum/agent_character/berth_probe/handover_current(generation, force = FALSE)
-	return generation == queue_generation && agent_character_for(body) == src
+/datum/agent_character/berth_probe/handover_owner_current()
+	if (sea_crossing_order?.sleep_ready)
+		return ..()
+	var/mob/living/human/H = body
+	return H.persistence_owner_ckey == handover_owner
 
-/proc/boat_probe_agent_helm_order(mob/living/human/H, obj/structure/hull_tiller/T, obj/structure/bed/B, list/route)
+/proc/boat_probe_agent_helm_order(mob/living/human/H, obj/structure/hull_tiller/T, obj/structure/bed/B, list/route, already_asleep = FALSE)
+	if (H.inducedSSD)
+		H.finish_wake_up()
 	var/datum/agent_character/berth_probe/C = new
 	C.body = H
 	C.handover_ckey = "berthsailor"
 	C.handover_owner = BERTH_PASSENGER
+	C.handover_discord_link = "100000000000000001"
 	agent_characters[H] = C
 	var/datum/agent_sea_crossing/order = new(C, T, B, route)
+	if (already_asleep)
+		H.apply_saved_bed_sleep()
+		var/refusal = C.assign_sea_crossing(order, TRUE)
+		boat_check(!refusal && C.sea_crossing_order == order && order.owns_offline_sailor(), "the owner can assign the named order while already asleep in the berth: [refusal]")
+		return C
 	var/why = C.assign_sea_crossing(order)
 	boat_check(!why && C.sea_crossing_order == order, "the Characters verb backend installs one named order with the existing handover: [why]")
+	boat_check(!order.owns_offline_sailor() && !order.authorize_settled_berth(), "an assigned but awake character cannot depart offline")
+	H.apply_saved_bed_sleep() // The fixture supplies the ordinary sleep completion boundary.
+	boat_check(order.authorize_settled_berth() && order.owns_offline_sailor() && C.handover_current(C.queue_generation, TRUE), "ordinary sleep authorizes the exact offline body on its original verified link")
 	return C
 
 /proc/boat_probe_agent_helm_step(datum/agent_character/C, destination)
 	var/list/step = agent_control.check_step(list("do" = "sail_crossing", "destination" = destination))
 	try
-		return agent_control.perform_step(boat_identity(), C, step, TRUE)
+		return agent_control.perform_step(agent_control.agents["probe"], C, step, TRUE)
 	catch(var/exception/e)
 		return list("refusal" = e.desc || e.name)
 
@@ -244,8 +260,13 @@
 	var/datum/agent_sea_crossing/unassigned = new
 	boat_check(unassigned.refusal(), "an order constructed with no player cannot authorise travel")
 	qdel(unassigned)
-	var/datum/agent_identity/driver = boat_identity()
-	agent_control.agents[driver.name] = driver
+	text2file("allow_handover\nagent probe berth-passage-fixture-only-0123456789 characters", "config/agent-control.txt")
+	agent_control.reload()
+	var/datum/agent_identity/driver = agent_control.agents["probe"]
+	boat_check(agent_control.allow_handover && driver?.has_scope("characters"), "the isolated host config enables linked handover and its worker")
+	text2file("berthsailor=100000000000000001", "SQL/approved.txt")
+	var/link_refusal = agent_player_link_refusal(BERTH_PASSENGER, "100000000000000001", TRUE)
+	boat_check(!link_refusal, "the isolated Discord link authorizes the exact slot: [link_refusal]")
 	for (var/x in 27 to 29)
 		for (var/y in 34 to 36)
 			var/obj/covers/repairedfloor/ship/F = new(locate(x, y, 1))
@@ -269,10 +290,17 @@
 	var/datum/agent_character/C = boat_probe_agent_helm_order(H, T, B, edge)
 	var/list/report = boat_probe_agent_helm_step(C, BERTH_SOURCE)
 	boat_check(report["refusal"] && !bridge.transfer_id, "the agent cannot substitute another region")
+	fdel("SQL/approved.txt")
+	text2file("berthpilot=100000000000000002", "SQL/approved.txt")
+	report = boat_probe_agent_helm_step(C, BERTH_DESTINATION)
+	boat_check(report["refusal"] && !bridge.transfer_id && H.inducedSSD && !agent_character_for(H), "unlink revokes the offline order before waking or moving the sailor")
+	fdel("SQL/approved.txt")
+	text2file("berthsailor=100000000000000001", "SQL/approved.txt")
+	C = boat_probe_agent_helm_order(H, T, B, edge)
 	var/datum/shard_group/berth_probe/group = shard_group
 	group.capable = FALSE
 	report = boat_probe_agent_helm_step(C, BERTH_DESTINATION)
-	boat_check(report["refusal"] && !bridge.transfer_id && !T.craft.speed && !agent_character_for(H), "a receiver that cannot restore the exact awake berth leaves control and the hull at source")
+	boat_check(report["refusal"] && !bridge.transfer_id && !T.craft.speed && !agent_character_for(H) && H.inducedSSD, "an incompatible receiver leaves the hull and reclaimed character at source")
 	group.capable = TRUE
 	C = boat_probe_agent_helm_order(H, T, B, edge)
 	report = boat_probe_agent_helm_approach(C, T, "manual")
@@ -284,10 +312,20 @@
 	bridge.reclaim_during_build = C
 	report = boat_probe_agent_helm_approach(C, T, "cross")
 	boat_check(T.y > 35 && (T.body().sea_edge_link() ~= edge), "the normal timer moved the ship to the exact crossing before any escrow")
-	boat_check(report["refusal"] && !bridge.reclaim_during_build && !bridge.transfer_id && !H.travel_held() && !T.crossing_hold && !agent_character_for(H), "reclaim during a yielding check prevents escrow and releases the awake character")
-	C = boat_probe_agent_helm_order(H, T, B, edge)
-	report = boat_probe_agent_helm_step(C, BERTH_DESTINATION)
-	boat_check(report["departed"] && bridge.transfer_id && QDELETED(H) && QDELETED(T), "the player's sole awake character uses the ordinary helm through the assigned AI action")
+	boat_check(report["refusal"] && !bridge.reclaim_during_build && !bridge.transfer_id && !H.travel_held() && !T.crossing_hold && !agent_character_for(H) && H.inducedSSD, "reconnect during the yielding check prevents escrow and returns the offline body to sleep")
+	C = boat_probe_agent_helm_order(H, T, B, edge, TRUE)
+	var/list/request = list("character" = agent_ref(H), "actions" = list(list("do" = "sail_crossing", "destination" = BERTH_DESTINATION)))
+	var/list/accepted
+	try
+		accepted = agent_control.act_character_queue(driver, request)
+	catch (var/exception/e)
+		boat_check(FALSE, "the ordinary worker queue refused the ready crossing: [e.desc || e.name]")
+		return
+	var/deadline = world.time + 30 SECONDS
+	while ((C.queue.len || C.queue_running) && world.time < deadline)
+		boat_sail_wait(1)
+	var/list/results = C.queue_state()["results"]
+	boat_check(accepted["state"] == "accepted" && results.len == 1 && results[1]["ok"] && bridge.transfer_id && QDELETED(H) && QDELETED(T), "the ordinary worker queue sails the player's sole offline character after settling in the assigned berth")
 	if (bridge.transfer_id)
 		text2file(json_encode(list("id" = bridge.transfer_id, "effects" = bridge.applied)), "berth-escrow.json")
 
@@ -299,23 +337,23 @@
 	if (payloads?.len != 1)
 		return
 	var/list/P = region_travel_decode(payloads[1])
-	var/list/entry = P?["sea_helm_berth"]
-	boat_check(entry && !P["sea_berth"], "an awake helm order has its own receipt")
+	var/list/entry = P?["sea_berth"]
+	boat_check(entry, "an AI crossing restores the ordinary sleeping berth receipt")
 	if (!entry)
 		return
 	var/list/wrong = json_decode(payloads[1])
-	var/list/wrong_berth = wrong["sea_helm_berth"]
+	var/list/wrong_berth = wrong["sea_berth"]
 	wrong_berth["x"] = 100
-	boat_check(!region_travel_decode(json_encode(wrong)), "a receipt without the exact packed awake berth is refused")
+	boat_check(!region_travel_decode(json_encode(wrong)), "a receipt without the exact packed berth is refused")
 	region_travel_arrive(payloads, incoming, locate(20, 20, 1))
 	var/obj/structure/hull_tiller/T = sea_crossing_ship(P?["voyage"])
 	var/mob/living/human/H = region_travel_waiting_body(BERTH_PASSENGER)
-	var/turf/deck = sea_berth_turf(P, T, incoming, H)
+	var/turf/deck = sea_berth_turf(P, T, incoming)
 	var/obj/structure/bed/B = locate() in deck
-	boat_check(T && H && H.scholar_life_id == entry["life"] && !H.inducedSSD && !H.sleeping && !agent_character_for(H), "the original slot and life [incoming ? "arrive" : "return"] awake without continuing AI control")
+	boat_check(T && H && H.scholar_life_id == entry["life"] && H.inducedSSD && H.sleeping && H.offline_sleep_protection_lifted && !agent_character_for(H), "the original slot and life [incoming ? "arrive" : "return"] asleep without continuing AI control")
 	boat_check(H && B && B.persistence_bed_owner_ckey == BERTH_PASSENGER && H.loc == deck && B.valid_sleep_bed(H), "the rebuilt character is at the same hull's eligible assigned bed")
 	region_travel_arrive(payloads, incoming, locate(20, 20, 1))
-	boat_check(length(map_storage.local_character_bodies(BERTH_PASSENGER)) == 1 && sea_crossing_ship(P["voyage"]) == T, "an awake berth replay adds neither a body nor a hull")
+	boat_check(length(map_storage.local_character_bodies(BERTH_PASSENGER)) == 1 && sea_crossing_ship(P["voyage"]) == T, "a repeated berth arrival adds neither a body nor a hull")
 	sleep(5)
 	text2file(json_encode(bridge.applied), "berth-import-effects.json")
 

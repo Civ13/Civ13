@@ -3,6 +3,8 @@
 	map = src
 /obj/map_metadata/persistence_lighting_probe
 	ID = "LIGHTING_FIXTURE"
+/area/persistence_stained_glass_room
+	location = AREA_INSIDE
 /obj/item/persistence_light_container
 	var/list/legacy_runtime_refs
 	var/datum/light_source/indirect_source
@@ -238,6 +240,35 @@
 		cigarette.smoketime = 2
 		durable_world_check(cigarette.lit && cigarette.light && (cigarette in processing_objects), "cigarette did not start burning")
 		new /obj/item/clothing/mask/smokable/cigarette(locate(8,8,1))
+		var/obj/item/device/uv_light/original_uv = new(locate(1,7,1))
+		original_uv.attack_self(null)
+		durable_world_check(original_uv.on && original_uv.light && (original_uv in processing_objects), "UV light did not start scanning")
+		new /obj/item/device/uv_light(locate(1,8,1))
+		var/obj/structure/oven/fireplace/original_fire = new(locate(3,6,1))
+		var/starting_fuel = original_fire.fuel
+		original_fire.on = TRUE
+		original_fire.keep_fire_on(++original_fire.fire_epoch)
+		var/saved_fire_fuel = original_fire.fuel
+		durable_world_check(original_fire.light && saved_fire_fuel == starting_fuel - original_fire.fuel_per_cycle, "campfire ignition did not spend one fuel interval")
+		new /obj/structure/oven/fireplace(locate(4,6,1))
+		var/obj/structure/oven/fireplace/pit/original_pit = new(locate(5,6,1))
+		original_pit.on = TRUE
+		original_pit.keep_fire_on(++original_pit.fire_epoch)
+		var/saved_pit_fuel = original_pit.fuel
+		var/saved_pit_range = original_pit.light_range
+		durable_world_check(original_pit.light && saved_pit_range < original_fire.light_range, "fire pit fixture did not start with its own light range")
+		var/area/persistence_stained_glass_room/stained_room = new
+		stained_room.contents += locate(7,1,1)
+		time_of_day = "Night"
+		var/saved_phase = time_of_day
+		var/obj/structure/window/classic/stained/original_window = new(locate(7,2,1))
+		var/obj/item/canvas/stained_glass/design = new(original_window)
+		design.small = ""
+		for (var/i = 1, i <= 25, i++)
+			design.small += "f00"
+		design.finished = TRUE
+		original_window.daylight_glow()
+		durable_world_check(!original_window.light, "stained glass glowed before saving at night")
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -281,7 +312,25 @@
 		map_storage.ClearMap()
 		durable_world_check(dview_mob == runtime_view && dview_mob && !dview_mob.gcDestroyed && !dview_mob.gc_destroyed, "map clearing retired runtime view helper")
 		durable_world_check(!ordinary_mob || ordinary_mob.gcDestroyed || ordinary_mob.gc_destroyed, "map clearing retained ordinary mob")
+		// Objects recover with startup daylight, before the round restores its saved phase.
+		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/window/classic/stained/restored_window = locate(/obj/structure/window/classic/stained) in locate(7,2,1)
+		durable_world_check(restored_window && restored_window != original_window && restored_window.light && restored_window.light_color == rgb(255, 0, 0), "imported stained glass did not pick up startup daylight")
+		var/process/time_of_day_change/daylight = new
+		processes.time_of_day_change = daylight
+		created_lighting_corners_and_overlays = TRUE
+		time_of_day = saved_phase
+		durable_world_check(apply_restored_lighting(), "could not apply restored daylight phase")
+		durable_world_check(!restored_window.light && !restored_window.light_range, "imported stained glass retained daylight glow in the restored night")
+		var/fire_fuel_deadline = world.time + 650
+		var/obj/structure/oven/fireplace/restored_fire = locate(/obj/structure/oven/fireplace) in locate(3,6,1)
+		var/obj/structure/oven/fireplace/off_fire = locate(/obj/structure/oven/fireplace) in locate(4,6,1)
+		durable_world_check(restored_fire && restored_fire != original_fire && restored_fire.on && restored_fire.light, "campfire did not keep its saved flame")
+		durable_world_check(restored_fire.fuel == saved_fire_fuel, "campfire paid twice for the saved fuel interval")
+		durable_world_check(off_fire && !off_fire.on && !off_fire.light, "unlit campfire ignited on load")
+		var/obj/structure/oven/fireplace/pit/restored_pit = locate(/obj/structure/oven/fireplace/pit) in locate(5,6,1)
+		durable_world_check(restored_pit && restored_pit.on && restored_pit.light && restored_pit.light_range == saved_pit_range && restored_pit.fuel == saved_pit_fuel, "fire pit changed light range or spent fuel on load")
 		// Locate spatially: ClearMap queues old objects for deferred disposal.
 		carrier = locate(/obj/item/persistence_light_container) in locate(3,3,1)
 		lamp = locate(/obj/item/persistence_custom_light) in carrier
@@ -336,6 +385,30 @@
 		durable_world_check(cigarette.smoketime == 1 && cigarette.light, "restored cigarette did not spend its remaining burn time")
 		cigarette.process()
 		durable_world_check(!(cigarette in processing_objects) && QDELETED(cigarette) && (locate(/obj/item/weapon/cigbutt) in cigarette_turf), "restored cigarette did not burn out and leave a butt")
+		var/obj/item/device/uv_light/restored_uv = locate(/obj/item/device/uv_light) in locate(1,7,1)
+		var/obj/item/device/uv_light/off_uv = locate(/obj/item/device/uv_light) in locate(1,8,1)
+		durable_world_check(restored_uv && restored_uv != original_uv && restored_uv.on && restored_uv.light, "UV light did not keep its saved active light")
+		durable_world_check(restored_uv in processing_objects, "restored UV light is missing from object processing")
+		durable_world_check(off_uv && !off_uv.on && !off_uv.light && !(off_uv in processing_objects), "restored switched-off UV light entered object processing")
+		var/obj/effect/decal/cleanable/blood/trace = new(locate(2,7,1))
+		trace.clean_blood()
+		trace.reveal_blood()
+		var/hidden_alpha = trace.alpha
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1, "cleaned fluorescent blood fixture was not hidden")
+		restored_uv.process()
+		durable_world_check(!trace.invisibility && trace.fluorescent == 2, "restored UV light did not reveal nearby blood")
+		restored_uv.attack_self(null)
+		durable_world_check(!restored_uv.on && !restored_uv.light && !(restored_uv in processing_objects), "restored UV light did not stop scanning")
+		durable_world_check(trace.invisibility == 100 && trace.fluorescent == 1 && trace.alpha == hidden_alpha, "switching off restored UV light left the blood visible")
+		var/expected_fire_fuel = saved_fire_fuel - restored_fire.fuel_per_cycle
+		var/expected_pit_fuel = saved_pit_fuel - restored_pit.fuel_per_cycle
+		// Wait for the real one-minute fuel tick with a short allowance for scheduling.
+		while (world.time < fire_fuel_deadline && (restored_fire.fuel != expected_fire_fuel || restored_pit.fuel != expected_pit_fuel))
+			sleep(5)
+		durable_world_check(restored_fire.fuel == expected_fire_fuel && restored_pit.fuel == expected_pit_fuel, "fuel after one restored interval: campfire [restored_fire.fuel] (expected [expected_fire_fuel]), fire pit [restored_pit.fuel] (expected [expected_pit_fuel])")
+		durable_world_check(restored_fire.on && restored_fire.light, "restored campfire went out after one fuel interval")
+		durable_world_check(!off_fire.on && !off_fire.light && off_fire.fuel == starting_fuel, "unlit campfire spent fuel after loading")
+		durable_world_check(restored_pit.on && restored_pit.light_range == saved_pit_range, "restored fire pit changed its light after one fuel interval")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)

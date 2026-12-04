@@ -318,14 +318,23 @@ source region. This voyage still requires an awake pilot at departure.
 
 ## Assigned crossing through AI character control
 
-With a linked account, enable **Toggle AI Control**, then use **Assign AI Sea
-Crossing** while awake in your assigned berth beside the helm. Stop at the
-authored sea edge first. You must have permission to use the helm, the vessel
-must carry only your living character, and the destination must already be
-awake. The assignment names that region and expires after three minutes.
+On an opted-in server, enable **Toggle AI Control** with your Discord-linked
+account, then use **Assign AI Sea Crossing** from your assigned berth beside
+the helm. The ship must be stopped within eight tiles of the named crossing
+on its current heading, and the destination must already be awake. The
+order requires ordinary helm access and covers only your living character.
+For an approach, raise the anchor and provide working propulsion.
 
-The assigned action uses your character's ordinary helm and waits for the
-source region's next save before crossing. Movement or clicks reclaim the
-job before escrow, as does **Toggle AI Control**. The assignment ends at
-departure. The first slice arrives awake aboard the hull. Use normal controls
-to return to your berth and sleep.
+Confirm the named coast while already asleep, or confirm while standing at
+the berth and wait for ordinary bed settling to finish. The server AI then
+uses your own character at slow ahead and under ordinary
+helm rules. The character wakes to use the helm, and the crossing is
+committed through the source region's normal save and ship escrow. An
+already settled order can continue if you disconnect. Movement, gameplay
+input, reconnecting, **Cancel AI crossing**, or **Toggle AI Control**
+reclaims control before escrow.
+The granted route expires after three minutes, and authority ends at departure.
+
+On arrival or a recorded return, the same character sleeps in the same
+assigned berth without gaining offline sleep protection. The order cannot
+wake a stopped destination or carry another living crew member.

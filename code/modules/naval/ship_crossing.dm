@@ -97,7 +97,7 @@
 		var/why = agent_order.refusal()
 		if (why)
 			return why
-		lead["sea_helm_berth"] = agent_order.berth_record()
+		lead["sea_berth"] = agent_order.berth_record()
 	if (berth_order)
 		var/why = berth_order.passage_refusal(berth_pilot, destination)
 		if (why)
@@ -108,7 +108,7 @@
 /obj/structure/region_gate/sea_crossing/departure_escrow_guard(datum/travel_hold/hold)
 	if (agent_order)
 		var/list/lead = pending[agent_order.sailor]
-		return CALLBACK(agent_order, TYPE_PROC_REF(/datum/agent_sea_crossing, seal), hold, course_hold, lead["sea_helm_berth"])
+		return CALLBACK(agent_order, TYPE_PROC_REF(/datum/agent_sea_crossing, seal), hold, course_hold, lead["sea_berth"])
 	if (berth_order)
 		berth_order.escrow_hold = hold
 		var/list/lead = pending[berth_order.sailor]
@@ -1511,7 +1511,7 @@ var/global/list/sea_crossing_marked = list()
 	var/list/sailed = (voyage && islist(src.voyage) && islist(src.voyage["crew"])) ? src.voyage["crew"] : list()
 	for (var/mob/living/human/H in crew)
 		var/problem = null
-		var/logged_out = !H.client && H.persistence_owner_ckey && (admin_crossing || (H.persistence_owner_ckey in sailed))
+		var/logged_out = !H.client && H.persistence_owner_ckey && (admin_crossing || (H.persistence_owner_ckey in sailed) || (agent_order?.sailor == H && agent_order.can_sail_unattended()))
 		// An admin's crossing (region_admin_send.dm) also takes a logged-out player's body.
 		if (H.client && IsGuestKey(H.client.key))
 			problem = "[H.real_name] plays as a guest, and only players with a BYOND account can make the crossing"
@@ -1582,7 +1582,7 @@ var/global/list/sea_crossing_marked = list()
 /// Returns TRUE when crossing payload P is well formed.
 /proc/sea_crossing_payload_ok(list/P)
 	if (isnull(P["voyage"]))
-		return isnull(P["ship"]) && !("sea_berth" in P) && !("sea_helm_berth" in P)
+		return isnull(P["ship"]) && !("sea_berth" in P)
 	if (!istext(P["voyage"]) || !length(P["voyage"]) || length(P["voyage"]) > 64)
 		return FALSE
 	return (isnull(P["ship"]) || sea_crossing_record_ok(P["ship"])) && sea_berth_payload_ok(P)

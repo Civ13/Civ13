@@ -141,6 +141,7 @@
 
 /// Handles a diagonal key press by swapping hands, using the held item, toggling throw mode or dropping the item.
 /client/proc/diagonal_action(direction)
+	agent_human_input()
 	switch(client_dir(direction, TRUE))
 		if (NORTHEAST)
 			swap_hand()
@@ -169,7 +170,7 @@
 ///This gets called when you press the delete button.
 /client/verb/delete_key_pressed()
 	set hidden = TRUE
-
+	agent_human_input()
 	if (!usr.pulling)
 		to_chat(usr, SPAN_NOTICE("You are not pulling anything."))
 		return
@@ -178,6 +179,7 @@
 /// Hidden verb that swaps the active hand of a human.
 /client/verb/swap_hand()
 	set hidden = TRUE
+	agent_human_input()
 	if (istype(mob, /mob/living/human))
 		mob:swap_hand()
 	return
@@ -187,6 +189,7 @@
 /// Hidden verb that uses the held item in hand.
 /client/verb/attack_self()
 	set hidden = TRUE
+	agent_human_input()
 	if (mob && isliving(mob) && !travel_hold_input(mob))
 		var/mob/living/L = mob
 		L.mode()
@@ -196,6 +199,7 @@
 /// Hidden verb that toggles throw mode for a conscious human.
 /client/verb/toggle_throw_mode()
 	set hidden = TRUE
+	agent_human_input()
 	if (!istype(mob, /mob/living/human) || travel_hold_input(mob))
 		return
 	if (!mob.stat && isturf(mob.loc) && !mob.restrained())
@@ -207,6 +211,7 @@
 /// Hidden verb that drops the item in the active hand.
 /client/verb/drop_item()
 	set hidden = TRUE
+	agent_human_input()
 	if (mob.stat == CONSCIOUS && isturf(mob.loc) && !travel_hold_input(mob))
 		var/obj/item/held = mob.get_active_hand()
 		if (held && held.player_drop_refused(mob))
@@ -216,6 +221,7 @@
 
 
 /client/Center()
+	agent_human_input()
 	return
 
 ///This proc should never be overridden elsewhere at /atom/movable to keep directions sane.
@@ -406,8 +412,9 @@
 		if (D.gcDestroyed)
 			grab_list -= D
 
-/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)
-	reclaim_agent_helm()
+/client/Move(n, direct, ordinal = FALSE, fine_step = FALSE, human_input = TRUE)
+	if (human_input)
+		agent_human_input()
 	// One-shot: only the movementMachine's held-key continuation sets this.
 	var/subtile_chain_time = human_subtile_chain_time
 	human_subtile_chain_time = null
@@ -1316,12 +1323,13 @@
 /client/verb/startmovingup()
 	set name = ".startmovingup"
 	set instant = TRUE
+	agent_human_input()
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_northsouth = NORTH
 		mob.movement_fine = FALSE
 		try
-			Move(get_step(mob, NORTH), NORTH, FALSE, mob.held_fine_step())
+			Move(get_step(mob, NORTH), NORTH, FALSE, mob.held_fine_step(), human_input = FALSE)
 		catch (var/E)
 			pass(E)
 		if (istype(mob, /mob/living/human))
@@ -1353,12 +1361,13 @@
 /client/verb/startmovingdown()
 	set name = ".startmovingdown"
 	set instant = TRUE
+	agent_human_input()
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_northsouth = SOUTH
 		mob.movement_fine = FALSE
 		try
-			Move(get_step(mob, SOUTH), SOUTH, FALSE, mob.held_fine_step())
+			Move(get_step(mob, SOUTH), SOUTH, FALSE, mob.held_fine_step(), human_input = FALSE)
 		catch (var/E)
 			pass(E)
 		if (istype(mob, /mob/living/human))
@@ -1388,12 +1397,13 @@
 /client/verb/startmovingright()
 	set name = ".startmovingright"
 	set instant = TRUE
+	agent_human_input()
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_eastwest = EAST
 		mob.movement_fine = FALSE
 		try
-			Move(get_step(mob, EAST), EAST, FALSE, mob.held_fine_step())
+			Move(get_step(mob, EAST), EAST, FALSE, mob.held_fine_step(), human_input = FALSE)
 		catch (var/E)
 			pass(E)
 		if (istype(mob, /mob/living/human))
@@ -1425,12 +1435,13 @@
 /client/verb/startmovingleft()
 	set name = ".startmovingleft"
 	set instant = TRUE
+	agent_human_input()
 	if (mob)
 		mob.click_route_cancel() // a movement key takes over from a route
 		mob.movement_eastwest = WEST
 		mob.movement_fine = FALSE
 		try
-			Move(get_step(mob, WEST), WEST, FALSE, mob.held_fine_step())
+			Move(get_step(mob, WEST), WEST, FALSE, mob.held_fine_step(), human_input = FALSE)
 		catch (var/E)
 			pass(E)
 		if (istype(mob, /mob/living/human))
@@ -1461,6 +1472,7 @@
 /client/verb/stopmovingup()
 	set name = ".stopmovingup"
 	set instant = TRUE
+	agent_human_input()
 	if (mob && mob.movement_northsouth == NORTH)
 		mob.movement_northsouth = null
 		for(var/obj/item/drone_controller/RC in mob.contents)
@@ -1471,6 +1483,7 @@
 /client/verb/stopmovingdown()
 	set name = ".stopmovingdown"
 	set instant = TRUE
+	agent_human_input()
 	if (mob && mob.movement_northsouth == SOUTH)
 		mob.movement_northsouth = null
 		for(var/obj/item/drone_controller/RC in mob.contents)
@@ -1481,6 +1494,7 @@
 /client/verb/stopmovingright()
 	set name = ".stopmovingright"
 	set instant = TRUE
+	agent_human_input()
 	if (mob && mob.movement_eastwest == EAST)
 		mob.movement_eastwest = null
 		for(var/obj/item/turret_controls/C in mob)
@@ -1493,6 +1507,7 @@
 /client/verb/stopmovingleft()
 	set name = ".stopmovingleft"
 	set instant = TRUE
+	agent_human_input()
 	if (mob && mob.movement_eastwest == WEST)
 		mob.movement_eastwest = null
 		for(var/obj/item/turret_controls/C in mob)
@@ -1545,6 +1560,7 @@
 	set name = ".fine-offset-start"
 	set hidden = TRUE
 	set instant = TRUE
+	agent_human_input()
 	if (!mob || !(direction in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)))
 		return FALSE
 	mob.click_route_cancel()
@@ -1563,13 +1579,14 @@
 		mob.movement_eastwest = direction & (EAST | WEST)
 	mob.movement_fine = TRUE
 	var/held = mob.held_movement_direction()
-	return Move(get_step(mob, held), held, !!(held & (held - 1)), FINE_STEP_NUDGE)
+	return Move(get_step(mob, held), held, !!(held & (held - 1)), FINE_STEP_NUDGE, human_input = FALSE)
 
 /// Internal verb that stops fine movement in each direction set in direction.
 /client/verb/fine_offset_stop(direction as num)
 	set name = ".fine-offset-stop"
 	set hidden = TRUE
 	set instant = TRUE
+	agent_human_input()
 	if (!mob)
 		return FALSE
 	if (direction & NORTH)

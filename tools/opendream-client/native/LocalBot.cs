@@ -18,9 +18,14 @@ public sealed record UpdateCheck(bool Ok, string Component, string Current, stri
     public bool IsIncomplete => Ok && IsIncompleteResult(Behind, CanUpdate, Reason);
 
     // The host also returns zero when it cannot compare builds, with a reason explaining why.
+    // The server says "up to date" and the bot (control.php check-update) says "already up to date".
     internal static bool IsIncompleteResult(int behind, bool canUpdate, string? reason) =>
-        behind == 0 && !canUpdate && !string.IsNullOrWhiteSpace(reason)
-        && !string.Equals(reason.Trim(), "up to date", StringComparison.OrdinalIgnoreCase);
+        behind == 0 && !canUpdate && !string.IsNullOrWhiteSpace(reason) && !IsUpToDateReason(reason);
+
+    private static bool IsUpToDateReason(string reason) =>
+        reason.Trim().TrimEnd('.') is var text
+        && (string.Equals(text, "up to date", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(text, "already up to date", StringComparison.OrdinalIgnoreCase));
 
     // The only thing in the way is a running server: a save, update and restart (deploy) can still run.
     // A group joins its regions' reasons with "; ", so each one must be a running world.
