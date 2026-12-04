@@ -33,6 +33,15 @@ var/trap_runtime_error = FALSE
 /obj/structure/stone_age_trap/snare/never/catch_chance()
 	return 0
 
+/obj/structure/stone_age_trap/weir/clock_probe
+	var/test_minutes = 1000
+	var/test_catch_seed
+
+/obj/structure/stone_age_trap/weir/clock_probe/settle(now = trap_now_minutes())
+	if (test_minutes - trap_minutes(last_roll) >= roll_interval)
+		rand_seed(test_catch_seed)
+	return ..(test_minutes)
+
 /world/New()
 	OpenPort("none")
 	try
@@ -53,6 +62,8 @@ var/trap_runtime_error = FALSE
 		trap_snare_checks()
 		trap_snare_unattended_checks()
 		trap_weir_checks()
+		trap_weir_takeup_checks(FALSE)
+		trap_weir_takeup_checks(TRUE)
 		trap_pit_checks()
 	catch(var/exception/e)
 		trap_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -180,6 +191,43 @@ var/trap_runtime_error = FALSE
 	D.last_roll = trap_minutes_text(now - 100000)
 	D.settle(now)
 	trap_check(D.fish == 0, "a weir on dry land catches nothing")
+
+/proc/trap_weir_takeup_checks(examine_during_wait)
+	var/site_x = examine_during_wait ? 20 : 21
+	var/turf/site = locate(site_x, 4, 1)
+	var/mob/living/human/trap_probe/user = new(locate(site_x, 5, 1))
+	var/mob/living/human/trap_probe/watcher
+	if (examine_during_wait)
+		watcher = new(locate(19, 4, 1))
+	var/obj/structure/stone_age_trap/weir/clock_probe/W = new(site)
+	var/datum/fishing_ground/ground = fishing_ground_at(site, TRUE)
+	ground.stock = 1
+	W.arm()
+	W.last_roll = trap_minutes_text(W.test_minutes)
+	for (var/seed in 1 to 100)
+		rand_seed(seed)
+		if (prob(WEIR_CHANCE))
+			W.test_catch_seed = seed
+			break
+	trap_check(W.test_catch_seed && W.fish == 0 && W.icon_state == "fish_weir", "an empty stocked weir starts before its next roll")
+	if (!W.test_catch_seed)
+		return
+	spawn(10)
+		trap_check(!user.may_do_after, "the catch interval advances during the real pickup wait")
+		W.test_minutes += W.roll_interval
+		if (watcher)
+			W.examine(watcher)
+			trap_check(ground.stock == 0 && W.fish == 1, "a second player's examination settles an actual catch during the wait")
+	W.attack_hand(user)
+	var/scenario = watcher ? "after another player checks it" : "without any other player interaction"
+	trap_check(!QDELETED(W) && W.loc == site && !(locate(/obj/item/weapon/trap_kit/weir) in user), "pickup keeps the weir in place [scenario]")
+	trap_check(ground.stock == 0 && W.fish == 1 && W.icon_state == "fish_weir_full", "the last fish is accounted for and visible in the retained weir")
+	if (QDELETED(W))
+		return
+	W.attack_hand(user)
+	trap_check(!W.fish && W.icon_state == "fish_weir" && (locate(/obj/item/weapon/reagent_containers/food/snacks/rawfish) in user.loc), "the next click scoops the retained catch")
+	W.attack_hand(user)
+	trap_check(QDELETED(W) && (locate(/obj/item/weapon/trap_kit/weir) in user), "an empty weir still returns its stakes after the wait")
 
 /proc/trap_pit_checks()
 	var/mob/living/human/trap_probe/digger = new(locate(14, 14, 1))
