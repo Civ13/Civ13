@@ -10,6 +10,30 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class AtlasTests(unittest.TestCase):
+    def test_pottery_guidance_uses_the_actual_inputs_and_distinct_stations(self):
+        catalog = json.loads((ROOT / 'UI/crafting-atlas.json').read_text())
+        routes = catalog['acquisition']
+        clay = next(r for r in routes['/material/clay'] if r['name'] == 'Mold dirt and water into clay')
+        self.assertEqual(clay['inputs'], ['/obj/item/weapon/barrier', 'water'])
+        self.assertEqual(clay['step_reference']['id'], '/obj/item/weapon/barrier')
+        self.assertIn('Help intent', routes['/obj/item/weapon/barrier'][0]['steps'][0])
+
+        fire = '/obj/structure/oven/fireplace'
+        upgraded_kiln = '/obj/structure/furnace/kiln/stone/campfire'
+        stove = '/obj/structure/oven/woodstove'
+        bowl = '/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl'
+        tablet = '/obj/item/weapon/paper/clay_tablet'
+        upgrade = next(r for r in routes[fire] if r['name'] == 'Upgrade campfire to stone kiln')
+        self.assertEqual(upgrade['outputs'], [upgraded_kiln])
+        self.assertIn(upgrade, routes[upgraded_kiln])
+        self.assertIn('Help intent', upgrade['steps'][1])
+        self.assertEqual(routes[bowl][0]['step_reference']['id'], stove)
+        self.assertEqual(routes[tablet][0]['inputs'], [stove])
+        self.assertTrue(routes[tablet][0]['guidance_only'])
+        self.assertTrue(routes[bowl][0]['guidance_only'])
+        self.assertNotIn(routes[bowl][0], routes[fire] + routes[upgraded_kiln])
+        self.assertNotIn(routes[tablet][0], routes[fire] + routes[upgraded_kiln])
+
     def test_recipe_addition_and_stale_catalog(self):
         source=ROOT/'config/crafting/material_recipes_abashiri.txt'
         original=source.read_bytes()

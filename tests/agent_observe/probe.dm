@@ -49,6 +49,7 @@ var/observe_runtime_error = FALSE
 		observe_sound_checks()
 		observe_queue_checks()
 		observe_action_contract_checks()
+		observe_verified_handover()
 		observe_view_checks()
 		if (!fexists("memory-slots.sav"))
 			observe_inactive_slot_jobs()

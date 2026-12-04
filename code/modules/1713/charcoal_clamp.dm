@@ -10,7 +10,7 @@
 
 /obj/structure/charcoal_clamp
 	name = "charcoal clamp"
-	desc = "A charcoal burner: logs stacked around a stake, ready to be covered with earth and left to smoulder. Load it with wood logs, then light it by hand. Five minutes later every two logs come out as a lump of charcoal."
+	desc = "Load 2 to 20 wood logs, then light the clamp by hand or with a lit flame. After five minutes, collect one lump of charcoal per two logs."
 	icon = 'icons/obj/charcoal_clamp.dmi'
 	icon_state = "charcoal_clamp"
 	density = TRUE

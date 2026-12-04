@@ -15211,6 +15211,39 @@
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Light a candle or pipe with a fire pouch",
+      "file": "code/modules/1713/worn_tools.dm",
+      "line": 201,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "outputs": [
+        "/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch"
+      ],
+      "steps": [
+        "Keep flint or a fire drill inside the pouch for a spark.",
+        "Use a held unlit candle, pipe or cigarette on the pouch. If it is attached to clothing, use the held item on that garment.",
+        "Wait for the spark. Try again if the flint fails to catch."
+      ],
+      "step_reference": {
+        "label": "flint",
+        "id": "/obj/item/weapon/flint"
+      }
+    },
+    {
+      "name": "Use a fire drill in hand",
+      "file": "code/modules/1713/worn_tools.dm",
+      "line": 257,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "outputs": [
+        "/obj/item/weapon/flame/fire_drill"
+      ],
+      "steps": [
+        "Use the drill in hand and wait four seconds for an ember.",
+        "Use the lit drill on an unlit candle or pipe within five seconds."
+      ]
+    },
+    {
       "name": "Campfire charcoal",
       "file": "code/game/objects/structures/kitchen/oven.dm",
       "line": 147,
@@ -15225,9 +15258,13 @@
         "/obj/structure/oven/fireplace"
       ],
       "steps": [
-        "Light a consumable campfire and let its fuel run out. Collect the charcoal left when it burns away."
+        "Light an ordinary campfire and let it burn until its fuel runs out. Collect the charcoal from its tile."
       ],
-      "conditions": "A campfire that burns itself out leaves charcoal. Ovens do not.",
+      "step_reference": {
+        "label": "campfire",
+        "id": "/obj/structure/oven/fireplace"
+      },
+      "conditions": "The campfire must burn out and disappear. A ringed fire pit stays in place when it runs out of fuel.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -15903,24 +15940,101 @@
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Till a ploughed field with a digging stick",
+      "file": "code/game/turfs/floor_attackby.dm",
+      "line": 548,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/plough/digging_stick",
+        "/turf/floor/dirt"
+      ],
+      "outputs": [
+        "/turf/floor/dirt/ploughed"
+      ],
+      "related_resources": [
+        "/obj/item/weapon/plough/digging_stick"
+      ],
+      "steps": [
+        "With Help intent, use a digging stick on bare farmable dirt and finish tilling.",
+        "If starting on grass, work it once to expose the dirt, then work it again to plough the field."
+      ],
+      "step_reference": {
+        "label": "digging stick",
+        "id": "/obj/item/weapon/plough/digging_stick"
+      },
+      "conditions": "Clear snow cover first. Jungle, burned dirt, dusty soil and underground terrain are unsuitable for this route."
+    },
+    {
+      "name": "Fit a wood handle to a shovel head",
+      "file": "code/game/objects/structures/blacksmithing/parts.dm",
+      "line": 91,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/material/part/shovel",
+        "/obj/item/weapon/material/handle"
+      ],
+      "outputs": [
+        "/obj/item/weapon/material/shovel"
+      ],
+      "related_resources": [
+        "/obj/item/weapon/material/part/shovel"
+      ],
+      "steps": [
+        "Hold a wood handle and use it on the shovel head in your other hand or on the ground next to you.",
+        "Pick up the assembled shovel at your feet."
+      ],
+      "step_reference": {
+        "label": "wood handle",
+        "id": "/obj/item/weapon/material/handle"
+      },
+      "conditions": "Learn Basic Toolmaking first. The head and handle must both be usable."
+    },
+    {
+      "name": "Dig a dirt pile",
+      "file": "code/game/turfs/floor_attackby.dm",
+      "line": 241,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/turf/floor/dirt"
+      ],
+      "outputs": [
+        "/obj/item/weapon/barrier"
+      ],
+      "tools": [
+        "shovel"
+      ],
+      "steps": [
+        "With Help intent, use a shovel on a dirt tile with loose soil remaining.",
+        "Finish digging and collect the dirt pile. If a nearby wheelbarrow caught the dirt, tip it out first."
+      ],
+      "step_reference": {
+        "label": "dirt tile",
+        "id": "/turf/floor/dirt"
+      },
+      "conditions": "Snow cover takes priority. Choose an uncovered tile with loose dirt remaining."
+    },
+    {
       "name": "Mold dirt and water into clay",
       "file": "code/modules/1713/barriers/sandbag.dm",
-      "line": 248,
-      "source_commit": "0301cd5f7ad8b348116d05771f1fbba8bce9f27e",
+      "line": 223,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
       "inputs": [
-        "/turf/floor/dirt",
+        "/obj/item/weapon/barrier",
         "water"
       ],
       "outputs": [
         "/material/clay"
       ],
-      "tools": [
-        "/obj/item/weapon/material/shovel"
-      ],
       "steps": [
-        "Dig a pile of dirt out of a dirt tile with a shovel.",
-        "Use a container holding at least 10 units of water on the dirt pile. Each pile gives two clay lumps."
+        "Use a container holding at least 10 units of water on a dirt pile. Collect two clay lumps at your feet."
       ],
+      "step_reference": {
+        "label": "dirt pile",
+        "id": "/obj/item/weapon/barrier"
+      },
       "conditions": "Uses 10 units of water and the whole dirt pile.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
@@ -18001,10 +18115,14 @@
         "/obj/structure/charcoal_clamp"
       ],
       "steps": [
-        "Build a charcoal clamp from 4 wood and stack up to 20 wood logs on it.",
-        "Light it by hand or with a flame; it is covered with earth and smoulders for five minutes. Every two logs come out as one lump of charcoal."
+        "Build a charcoal clamp from four wood logs and load it with 2 to 20 more logs.",
+        "Click it with an empty hand or apply a lit flame. Finish covering it, then wait five minutes and collect the charcoal from its tile."
       ],
-      "conditions": "At least 2 logs are needed to light it. It cannot be loaded or dug out while it smoulders; a shovel digs out an unlit clamp and returns its logs.",
+      "step_reference": {
+        "label": "charcoal clamp",
+        "id": "/obj/structure/charcoal_clamp"
+      },
+      "conditions": "Two logs produce one lump. Wait until the burn ends before reloading or using a shovel to dismantle the clamp.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "The charcoal clamp needs the Primitive Construction research.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -18884,10 +19002,28 @@
       "source_commit": "aef497fa"
     },
     {
+      "name": "Build and light a campfire",
+      "file": "config/crafting/material_recipes_global.txt",
+      "line": 2986,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/material/wood"
+      ],
+      "outputs": [
+        "/obj/structure/oven/fireplace"
+      ],
+      "steps": [
+        "Use four wood logs in Crafting to build a campfire on a clear floor tile.",
+        "Click it with an empty hand to light it. Click it again to put it out."
+      ],
+      "conditions": "A new campfire comes with fuel. Floodwater prevents lighting. Use an oven such as the wood stove to fire pottery and tablets."
+    },
+    {
       "name": "Upgrade campfire to stone kiln",
       "file": "code/game/objects/structures/kitchen/stone_kiln_upgrade.dm",
-      "line": 17,
-      "source_commit": "d9f234bd0e5ae33b5d565a5adf8cbd101221ea9e",
+      "line": 3,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
       "inputs": [
         "/obj/structure/oven/fireplace",
         "/obj/item/stack/material/stone"
@@ -18899,14 +19035,69 @@
         "/obj/structure/oven/fireplace"
       ],
       "steps": [
-        "Extinguish and empty an ordinary campfire and remove its installed pot, if any.",
-        "Hold a stack of at least 10 stone blocks in your active hand and use it on the adjacent campfire.",
-        "After 15 seconds, the campfire becomes a stone kiln. Its existing fuel and ash carry over."
+        "Extinguish the ordinary campfire by hand, use Empty to clear its contents, and pick up any pot on top.",
+        "With Help intent, use a stack of at least 10 stone blocks from your active hand on the adjacent fire.",
+        "Wait 15 seconds. The upgrade uses 10 blocks and transfers the remaining fuel and wood-ash credit."
       ],
-      "conditions": "Requires Pottery & Cookware. Use 10 stone blocks on an adjacent, extinguished, empty ordinary campfire with no pot installed. Takes 15 seconds and preserves fuel and ash.",
+      "step_reference": {
+        "label": "stone blocks",
+        "id": "/material/stone"
+      },
+      "conditions": "Learn Pottery & Cookware first. This upgrade starts from an ordinary campfire. For metallurgy in the upgraded kiln, learn Bronze Working and load previously fired blacksmith ware.",
       "era": "Pottery & Cookware research.",
       "research_node": "pottery_storage",
       "status": "Source-reviewed"
+    },
+    {
+      "name": "Fire a clay bowl in a wood stove",
+      "file": "code/game/objects/structures/kitchen/oven.dm",
+      "line": 217,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/item/weapon/clay/claybowl",
+        "/obj/structure/oven/woodstove"
+      ],
+      "outputs": [
+        "/obj/item/weapon/reagent_containers/food/drinks/clay/claybowl"
+      ],
+      "related_resources": [
+        "/obj/item/weapon/clay/claybowl",
+        "/obj/structure/oven/woodstove"
+      ],
+      "steps": [
+        "Use the unfired bowl on a wood stove to load it. Add a log if the stove needs fuel.",
+        "Start the stove with an empty hand and collect the fired bowl from its tile after the cycle."
+      ],
+      "step_reference": {
+        "label": "wood stove",
+        "id": "/obj/structure/oven/woodstove"
+      }
+    },
+    {
+      "name": "Fire a clay tablet in a wood stove",
+      "file": "code/game/objects/structures/kitchen/oven.dm",
+      "line": 214,
+      "source_commit": "3b9b5d5dd7651a8b281e99181bd56050f964ad2f",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/structure/oven/woodstove"
+      ],
+      "outputs": [
+        "/obj/item/weapon/paper/clay_tablet"
+      ],
+      "related_resources": [
+        "/obj/structure/oven/woodstove"
+      ],
+      "steps": [
+        "Press in any writing you want to keep with a reed stylus before firing.",
+        "Use the tablet on a fueled wood stove, then start the stove with an empty hand.",
+        "Collect the same tablet after firing. Its writing stays and the baked surface can no longer be written on."
+      ],
+      "step_reference": {
+        "label": "reed stylus",
+        "id": "/obj/item/weapon/pen/stylus"
+      }
     }
   ],
   "mechanism_overview": [

@@ -413,7 +413,7 @@
 
 /obj/item/stack/ore/charcoal
 	name = "charcoal"
-	desc = "Refried Wood."
+	desc = "Wood fuel left after a controlled burn. Use a charcoal clamp for a repeatable supply."
 	icon_state = "ore_charcoal"
 	singular_name = "rock"
 	flammable = FALSE

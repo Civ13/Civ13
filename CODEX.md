@@ -12,7 +12,7 @@ git status --short --branch
 
 ## Disposable Windows client setup
 
-For the real Windows client, run the manual **client-setup** mode. It installs the pinned Microsoft x86 DirectX components as needed and verifies the BYOND engine files on the same disposable VM. See the [Windows client setup skill](.agents/skills/civ13-windows-client-setup/SKILL.md).
+Use **client-smoke** for the bounded guest and keyboard test with executable-scoped firewall verification. For readiness alone, run the manual **client-setup** mode. It installs the pinned Microsoft x86 DirectX components as needed and verifies the BYOND engine files on the same disposable VM. See the [Windows client setup skill](.agents/skills/civ13-windows-client-setup/SKILL.md).
 
 ## Pinned BYOND on the saved template
 

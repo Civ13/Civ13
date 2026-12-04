@@ -362,15 +362,26 @@ var/global/list/train_instruments = list()
 	if (!now.len)
 		to_chat(user, "No signal or switch is wired to \the [src]. Use signal wire on the frame, then on each signal and switch lever it is to work.")
 		return
-	var/list/choices = list()
+	var/turf/frame_tile = get_turf(src)
+	var/client/operator = user.client
+	var/list/rows = list()
+	var/list/offered = list()
 	var/n = 0
 	for (var/atom/A in now)
 		n++
-		choices["[n]. [lever_label(A)]"] = A
-	var/choice = player_input(user, "Which lever?", "[name]", null, "anything", choices, TRUE)
-	if (!choice || QDELETED(src) || user.incapacitated() || get_dist(user, src) > 1)
+		var/label = lever_label(A)
+		offered[A] = list("location" = A.loc, "direction" = A.dir, "label" = label)
+		var/why = locked_by(A)
+		rows += list(picker_option("[n]. [label]", why ? "Locked: [why]." : "", A, list("Tile [A.x], [A.y]"), value = A))
+	var/atom/choice = pick_option(user, "Which lever?", name, rows)
+	if (QDELETED(choice) || QDELETED(src) || QDELETED(user) || get_turf(src) != frame_tile || user.z != z || user.incapacitated() || get_dist(user, src) > 1)
 		return
-	pull(choices[choice], user)
+	if (user.client != operator || (operator && operator.mob != user))
+		return
+	// Pull the device in the state the operator saw. pull() rechecks the current wiring and locks.
+	var/list/old = offered[choice]
+	if (old && choice.loc == old["location"] && choice.dir == old["direction"] && lever_label(choice) == old["label"])
+		pull(choice, user)
 
 /obj/structure/train_lever_frame/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/train_signal_wire))

@@ -286,7 +286,7 @@
 
 /obj/structure/oven/fireplace
 	name = "campfire"
-	desc = "A campfire made with wood logs."
+	desc = "A fire built from wood logs for light and heat. Upgrade it to a campfire-built stone kiln to boil water in a suitable pot or work metal."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "fireplace"
 	layer = 2.9
@@ -414,7 +414,7 @@
 
 /obj/structure/oven/woodstove
 	name = "wood stove"
-	desc = "A stove fueled with wood logs."
+	desc = "A stove fueled with wood logs. Its oven fires shaped clay, including bowls, casting molds and written clay tablets."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "woodstove"
 	layer = 2.9

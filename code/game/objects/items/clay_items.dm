@@ -97,6 +97,7 @@
 
 /obj/item/weapon/clay/claybowl
 	name = "unfired clay bowl"
+	desc = "A bowl shaped from clay. Load it into a wood stove and run a firing cycle to make a usable bowl."
 	icon_state = "unfired_claybowl"
 	result = /obj/item/weapon/reagent_containers/food/drinks/clay/claybowl
 

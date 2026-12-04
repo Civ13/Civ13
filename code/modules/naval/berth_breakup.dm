@@ -248,10 +248,18 @@
 		if (berth_breakup_tiller(C))
 			options["Break up the [C.name] for parts"] = C
 
-/// Checks that a boathouse breakup still belongs to its original slip.
-/obj/structure/proc/boathouse_breakup_current(datum/vehicle_bay_use/use, datum/craft/C, facing)
+/// Checks that a breakup still belongs to its original berth.
+/obj/structure/proc/berth_breakup_current(datum/vehicle_bay_use/use, datum/craft/C, facing)
+	if (use.site != src || !use.current())
+		return FALSE
 	var/obj/structure/boathouse/B = src
-	return use.site == src && use.current() && istype(B) && B.slip_dir == facing && (C in B.breakup_hulls())
+	if (istype(B))
+		return B.slip_dir == facing && (C in B.breakup_hulls())
+	var/obj/structure/slipway/S = src
+	if (istype(S))
+		return S.dir == facing && (C in S.breakup_hulls())
+	var/obj/structure/canal_lock/dock_gate/G = src
+	return istype(G) && (C in G.breakup_hulls())
 
 // The berth's "Break up" choice for craft C, after asking H to confirm.
 /// Has H start breaking up hull C, after checking it is allowed.
@@ -282,7 +290,7 @@
 	// Things may have changed while the question was open.
 	if (QDELETED(src) || QDELETED(T) || T.craft != C || !Adjacent(H))
 		return
-	if (use && (get_turf(T) != hull_tile || !boathouse_breakup_current(use, C, facing)))
+	if (use && (get_turf(T) != hull_tile || !berth_breakup_current(use, C, facing)))
 		return
 	why = T.breakup_refusal(H)
 	if (why)
@@ -308,7 +316,7 @@
 	while (TRUE)
 		if (!do_after(H, yard_time(src, BREAKUP_STEP), src) || QDELETED(src) || QDELETED(T) || T.craft != C || !Adjacent(H))
 			break
-		if (use && (get_turf(T) != hull_tile || !boathouse_breakup_current(use, C, facing)))
+		if (use && (get_turf(T) != hull_tile || !berth_breakup_current(use, C, facing)))
 			break
 		var/why = T.breakup_refusal(H)
 		var/list/I = why ? null : T.breakup_inventory()

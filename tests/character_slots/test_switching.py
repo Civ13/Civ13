@@ -43,9 +43,19 @@ class CharacterSlotSourceTest(unittest.TestCase):
         trouble = body("/mob/living/human/proc/character_slot_body_refusal()")
         for needle in ("handcuffed || legcuffed", "justice_examine_lines(src)", "justice_custody_left > 0", "round_fact_hit_time"):
             self.assertIn(needle, trouble)
-        self.assertIn("#define CHARACTER_SLOT_RETURN_WAIT 3600", SOURCE)
         self.assertIn("#define CHARACTER_SLOT_IDLE_MINUTES 30", SOURCE)
         self.assertIn("#define CHARACTER_SLOT_HURT_WAIT 6000", SOURCE)
+
+    def test_play_gates_the_switch_write_on_the_saved_return_wait(self):
+        self.assertIn("#define CHARACTER_SLOT_RETURN_WAIT 90", SOURCE)
+        refusal = body("/proc/character_slot_switch_refusal(client/C, slot)")
+        self.assertIn("var/wait = character_slot_return_wait(state, slot)", refusal)
+        self.assertIn("if(wait > 0)\n\t\treturn character_slot_return_wait_message(wait)", refusal)
+        self.assertIn("return character_slot_leave_refusal(C)", refusal)
+        action = body("/datum/character_slot_window/ui_act(")
+        self.assertIn("character_slot_switch(C, slot)", action)
+        switch = body("/proc/character_slot_switch(client/C, slot)")
+        self.assertLess(switch.index("character_slot_switch_refusal(C, slot)"), switch.index('shared_records.add(ckey, "character_switch"'))
 
     def test_record_times_compare_as_digit_strings(self):
         state = body("/proc/character_slot_state(ckey, fresh = FALSE)")

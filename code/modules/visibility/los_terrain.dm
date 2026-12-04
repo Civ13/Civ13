@@ -279,7 +279,7 @@ var/global/los_eye_offsets_paused = FALSE
 				lo = round(cross)
 				var/col = (i - s + radius) * side + radius + 1
 				a = floor_h[col + max(lo, -km)]
-				b = floor_h[col + clamp(lo + 1, -km, km)]
+				b = floor_h[col + min(lo + 1, km)]
 			else
 				var/s = j > 0 ? 1 : -1
 				d = j - fy
@@ -287,7 +287,7 @@ var/global/los_eye_offsets_paused = FALSE
 				cross = fx + (i - fx) * dp / d
 				lo = round(cross)
 				var/row = j - s + radius + 1
-				a = floor_h[(clamp(lo, -km, km) + radius) * side + row]
+				a = floor_h[(lo + radius) * side + row]
 				b = floor_h[(clamp(lo + 1, -km, km) + radius) * side + row]
 			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d / dp
 			n = (i + radius) * side + j + radius + 1

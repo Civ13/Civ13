@@ -453,12 +453,19 @@ var/global/list/safehouse_depots = list()
 			var/text = party_freight_pick(src, held, H)
 			var/obj/structure/safehouse_depot/D = text ? held[text] : null
 			if(!QDELETED(D) && menu.current() && !party_freight_busy())
-				party_freight_recall(src, D.freight, text, party, H)
+				D.recall_shipment(src, text, party, H)
 		else
 			var/text = party_freight_ship(menu, action == "crate")
 			if(text)
 				freight += text
 	busy = FALSE
+
+/// Recalls freight from its holding depot unless another post is handling it.
+/obj/structure/safehouse_depot/proc/recall_shipment(obj/structure/safehouse_depot/post, text, party, mob/living/human/H)
+	if(src != post && busy)
+		to_chat(H, SPAN_WARNING("That depot is handling another shipment. Try again in a moment."))
+		return null
+	return party_freight_recall(post, freight, text, party, H)
 
 // -- party trains ------------------------------------------------------------------
 

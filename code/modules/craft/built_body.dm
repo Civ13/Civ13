@@ -250,7 +250,7 @@
 
 // Why a tile the hull does not already cover cannot take it, or null.
 /// Returns the reason the hull cannot rest on turf D, or null when it can.
-/datum/craft_body/built/proc/tile_refusal(turf/D)
+/datum/craft_body/built/proc/tile_refusal(turf/D, list/turn_barrels = null)
 	// Hauled up a slipway (slipway_haul.dm), she may come to rest on the
 	// ground of its berth; she floats in a flooded dock basin (drydock.dm).
 	// A flooded trench is a canal (canals.dm): she floats in it as a boat
@@ -268,7 +268,7 @@
 	if (vessel_at(D))
 		return "another ship in the way at [D.x],[D.y]"
 	for (var/atom/movable/M in D)
-		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
+		if (M.loc == D && M.density && !turn_barrels?[M] && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
 			return "[M.name] in the way at [D.x],[D.y]"
 	return null
 
@@ -300,6 +300,16 @@
 	var/nx = x - B[1]
 	var/ny = y - B[2]
 	var/list/mine = cells()
+	var/list/turn_barrels = null
+	var/datum/vehicle_offset/deck_offset = craft?.offset_mover
+	if (heading != dir && !istype(src, /datum/craft_body/built/air))
+		var/list/deck = list()
+		for (var/turf/T in mine)
+			for (var/obj/covers/C in T)
+				if (hull_floor_plank(C, T) && !istype(C, /obj/covers/repairedfloor/rope/boarding))
+					deck += T
+					break
+		turn_barrels = craft_turn_barrels(deck, deck_offset?.ox || 0, deck_offset?.oy || 0)
 	// Keyed, so a hull of n tiles plans in n lookups rather than n squared.
 	var/list/mine_set = list()
 	for (var/turf/T in mine)
@@ -317,7 +327,7 @@
 			last_refusal = "the edge of the world"
 			return null
 		if (!mine_set[D])
-			var/why = tile_refusal(D)
+			var/why = tile_refusal(D, turn_barrels)
 			if (!why)
 				why = ice_refusal(D, mine_set) // ice_breaking.dm
 			if (why)
@@ -426,7 +436,9 @@
 		last_refusal = "her decks are too large to sail: [offsets.len] tiles of hull, [upper_count] of decks above and [lower_count] of hold, more than [BUILT_HULL_MAX_DECK_TILES] in all. Take down some of the roofs over her deck"
 		return null
 	// Her second deck above rides with her upper deck: it moves after it.
-	return list(nx, ny, turned, dest, upper + top, upper_dest + top_dest, lower, lower_dest)
+	if (turn_barrels)
+		turn_barrels += craft_turn_barrels(upper + top + lower, deck_offset?.ox || 0, deck_offset?.oy || 0)
+	return list(nx, ny, turned, dest, upper + top, upper_dest + top_dest, lower, lower_dest, turn_barrels)
 
 /datum/craft_body/built/move_cells(x, y, heading)
 	var/list/P = plan(x, y, heading)
@@ -488,6 +500,10 @@
 	// A step of one tile without a turn is shown as a glide (glide.dm).
 	var/gliding = (glides && glide_time > 0 && !angle && abs(P[1] - px) + abs(P[2] - py) == 1) ? glide_time : 0
 	try
+		var/list/turn_barrels = P[9]
+		for (var/obj/item/weapon/reagent_containers/glass/barrel/B in turn_barrels)
+			if (B.loc != turn_barrels[B])
+				vehicle_offset_refile(B)
 		// What rides on each tile, and the water under every tile involved,
 		// before anything changes.
 		var/list/cargo = list()
@@ -496,6 +512,8 @@
 			var/list/riders = list()
 			for (var/atom/movable/M in S)
 				if (M.loc != S || QDELETED(M))
+					continue
+				if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != S)
 					continue
 				if (!M.craft_cargo())
 					continue
@@ -521,6 +539,8 @@
 				for (var/atom/movable/M in U)
 					if (M.loc != U || QDELETED(M))
 						continue
+					if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != U)
+						continue
 					if (!M.craft_cargo())
 						continue
 					riders += M
@@ -535,6 +555,8 @@
 			if (L)
 				for (var/atom/movable/M in L)
 					if (M.loc != L || QDELETED(M))
+						continue
+					if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != L)
 						continue
 					if (!M.craft_cargo())
 						continue
