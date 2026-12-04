@@ -19,6 +19,15 @@
 	// The ocean id in the world links table.
 	var/ocean = null
 
+// Almost the entire map is water. Use the authored landing when a fresh
+// start is allowed, with the same safety checks as other Nomads starts.
+/obj/map_metadata/nomads/ocean/pick_new_player_ground()
+	var/list/landings = latejoin_turfs?["JoinLateCiv"]
+	for (var/turf/T in landings)
+		if (new_player_ground(T))
+			return T
+	return null
+
 /obj/map_metadata/nomads/ocean/atlantic
 	ID = MAP_NOMADS_OCEAN_ATLANTIC
 	title = "The Atlantic Ocean"
