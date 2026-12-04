@@ -602,7 +602,7 @@
 
 // Study a chapter from a book or a loose torn-out chapter page.
 /// Has H study the chapter node_id from source. Returns FALSE when it cannot be studied.
-/proc/study_research_source(mob/living/human/H, obj/item/source, node_id)
+/proc/study_research_source(mob/living/human/H, obj/item/source, node_id, datum/callback/permission)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !source || !source.holds_research_chapter(node_id))
 		return FALSE
@@ -639,7 +639,7 @@
 	var/atom/start_loc = source.loc
 	// A book on a bench must still be there: taking it away ends the study.
 	// Stopping early keeps the part already read (study_progress.dm).
-	if (!H.timed_study(node_id, time, anchor) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || !source.holds_research_chapter(node_id) || !H.Adjacent(anchor) || H.incapacitated())
+	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || !source.holds_research_chapter(node_id) || !H.Adjacent(anchor) || H.incapacitated())
 		return FALSE
 	if (H.learn_recipe_node(node_id))
 		if (tutor && tutor.still_tutoring(H, node_id))

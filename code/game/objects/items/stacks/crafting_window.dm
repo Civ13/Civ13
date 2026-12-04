@@ -166,6 +166,8 @@ var/global/list/crafting_purpose_cache = list()
 /mob/living/human/verb/craft_within_reach()
 	set name = "craft-within-reach"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	open_crafting_within_reach()
 
 /// Verb that opens the Crafting window for the materials in your hands and on nearby tiles.
@@ -173,6 +175,8 @@ var/global/list/crafting_purpose_cache = list()
 	set name = "Craft With Nearby Materials"
 	set category = "IC"
 	set desc = "Open the Crafting window for the materials in your hands and on the tiles around you."
+	if (usr == src && client)
+		client.agent_human_input()
 	open_crafting_within_reach()
 
 /// Opens the crafting window for the nearest material within reach, or says nothing is available.

@@ -311,6 +311,8 @@
 	set name = "Activate Held Object"
 	set category = null
 	set src = usr
+	if (usr == src && client)
+		client.agent_human_input()
 	if (travel_hold_input(src))
 		return
 	if (ishuman(src))
@@ -1038,24 +1040,32 @@
 /// Hidden verb that turns this mob to face east.
 /mob/verb/eastface()
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	return facedir(client.client_dir(EAST))
 
 
 /// Hidden verb that turns this mob to face west.
 /mob/verb/westface()
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	return facedir(client.client_dir(WEST))
 
 
 /// Hidden verb that turns this mob to face north.
 /mob/verb/northface()
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	return facedir(client.client_dir(NORTH))
 
 
 /// Hidden verb that turns this mob to face south.
 /mob/verb/southface()
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	return facedir(client.client_dir(SOUTH))
 
 
@@ -1238,7 +1248,8 @@ mob/proc/yank_out_object()
 	set name = "Face-Direction"
 	set category = "IC"
 	set src = usr
-
+	if (usr == src && client)
+		client.agent_human_input()
 	if (!ishuman(usr)) // Prevents ghosts from using this verb, it doesn't even set their face_dir as a ghost, so it just leads to unexpec-bugs down the line.
 		to_chat(usr, SPAN_WARNING("You must be human to use this verb."))
 		return

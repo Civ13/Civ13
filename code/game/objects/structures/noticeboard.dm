@@ -19,8 +19,6 @@
 
 /obj/structure/noticeboard/initialize()
 	..()
-	// Preserve map-authored same-tile papers. Restores own their exact children;
-	// after_load only refreshes appearance and never calls this mapper path.
 	if (!restoring && isturf(loc))
 		// A mapped wall offset is a mount, so a wrench takes it down cleanly
 		// instead of unanchoring a board that still floats on the wall.
@@ -33,12 +31,14 @@
 				board_mount_dir = EAST
 			else if (pixel_x == -32 && !pixel_y)
 				board_mount_dir = WEST
-		var/count = noticeboard_post_count()
-		for (var/obj/item/weapon/paper/P in loc)
-			if (count >= NOTICEBOARD_MAX_POSTS)
-				break
-			if (P.forceMove(src) && P.loc == src)
-				count++
+		// Only the map's startup pass takes same-tile papers as initial posts.
+		if (!world_setup_finished)
+			var/count = noticeboard_post_count()
+			for (var/obj/item/weapon/paper/P in loc)
+				if (count >= NOTICEBOARD_MAX_POSTS)
+					break
+				if (P.forceMove(src) && P.loc == src)
+					count++
 	update_icon()
 
 /obj/structure/noticeboard/after_load()

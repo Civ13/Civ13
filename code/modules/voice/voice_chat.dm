@@ -251,24 +251,28 @@ var/global/datum/voice_chat/voice_chat = new
 /client/verb/voice_talk_down()
 	set name = "voice-talk-down"
 	set hidden = TRUE
+	agent_human_input()
 	hold_action("voice_talk", TRUE)
 
 /// Hidden verb: releases the voice talk key.
 /client/verb/voice_talk_up()
 	set name = "voice-talk-up"
 	set hidden = TRUE
+	agent_human_input()
 	hold_action("voice_talk", FALSE)
 
 /// Hidden verb: starts the team voice key being held.
 /client/verb/voice_team_down()
 	set name = "voice-team-down"
 	set hidden = TRUE
+	agent_human_input()
 	hold_action("voice_team", TRUE)
 
 /// Hidden verb: releases the team voice key.
 /client/verb/voice_team_up()
 	set name = "voice-team-up"
 	set hidden = TRUE
+	agent_human_input()
 	hold_action("voice_team", FALSE)
 
 // One entry per eligible voice player in this world: ckey, the launcher's

@@ -41,14 +41,15 @@ def errors(grenade, mines):
         return found + ['fragment_burst missing']
     for line in ('var/obj/item/projectile/bullet/pellet/fragment/P = new fragment_type(T)', 'P.damage = fragment_damage',
                  'P.pellets = fragments_per_projectile', 'P.range_step = damage_step', 'P.launch_fragment(TT)',
-                 'var/fragments_per_projectile = round(num_fragments/target_turfs.len)', 'P.attack_mob(L, 0, 0)'):
+                 'var/fragments_per_projectile = max(1, round(num_fragments/shots))', 'P.attack_mob(L, 0, 0)',
+                 'if (num_fragments > 0 && num_fragments < shots)', 'shots = num_fragments'):
         if line not in burst:
             found.append(f'fragment_burst lost: {line}')
     detonate = proc_body(grenade, '/obj/item/weapon/grenade/proc/frag_detonate(')
     if detonate is None or 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE)' not in detonate:
         found.append('frag_detonate must fire one ring that hits mobs on the source turf')
     for source, label in ((grenade, 'grenade.dm'), (mines, 'mines.dm')):
-        copies = source.count('round(num_fragments/target_turfs.len)')
+        copies = source.count('round(num_fragments/shots)')
         if copies != (1 if label == 'grenade.dm' else 0):
             found.append(f'{label} has {copies} copies of the fragment loop')
     if 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)' not in mines:
@@ -90,6 +91,19 @@ class FragmentBurstTest(unittest.TestCase):
     def test_detects_wrong_blast(self):
         changed = self.grenade.replace('frag_detonate(4)', 'frag_detonate(3)', 1)
         self.assertTrue(errors(changed, self.mines))
+
+
+    def test_projectile_count_follows_fragments(self):
+        # Fewer fragments than ring turfs fire one projectile per fragment at
+        # evenly spaced headings; a full ring is kept only when fragments are
+        # at least as many as its turfs. A 30-fragment grenade used to launch
+        # one projectile per ring entry (48 with repeats) every blast.
+        burst = proc_body(self.grenade, '/proc/fragment_burst(')
+        self.assertIn('target_turfs |= ring', burst)
+        self.assertIn('var/heading = start + i * 360 / shots', burst)
+        self.assertLess(burst.index('shots = num_fragments'), burst.index('new fragment_type(T)'))
+        ring = proc_body(self.grenade, '/proc/fragment_burst(').replace('shots = num_fragments', 'shots = shots')
+        self.assertNotEqual(ring, burst)
 
 
 if __name__ == '__main__':
