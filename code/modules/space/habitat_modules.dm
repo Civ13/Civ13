@@ -502,7 +502,7 @@ var/global/list/habitat_cores = list()
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
 		return
-	var/obj/structure/habitat_core/C = habitat_unfold(centre, kind, core_type, user.dir)
+	var/obj/structure/habitat_core/C = habitat_unfold(centre, kind, core_type, user.dir, builder = user)
 	if (!C)
 		return
 	log_game("Habitat: [key_name(user)] unfolded a [kind] module at [C.x],[C.y],[C.z].")
@@ -513,7 +513,7 @@ var/global/list/habitat_cores = list()
 // docks to nothing. A folded pod brings its own furniture (furnish FALSE).
 // Returns the core.
 /// Builds a habitat module of the given kind around centre, with a core, shell, hatches and furnishings.
-/proc/habitat_unfold(turf/centre, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE)
+/proc/habitat_unfold(turf/centre, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE, mob/builder)
 	var/r = HABITAT_MODULE_RADIUS
 	var/z = centre.z
 	// On the seabed the module remembers its depth zone (habitat_water.dm).
@@ -545,7 +545,7 @@ var/global/list/habitat_cores = list()
 			outer = SOUTH
 		habitat_place_hatch(get_step(get_step(centre, outer), outer))
 	if (furnish)
-		habitat_furnish(C, kind)
+		habitat_furnish(C, kind, builder)
 	if (istype(C, /obj/structure/habitat_core/node))
 		orbit_place_deck_hatch(C)
 	return C
@@ -558,30 +558,34 @@ var/global/list/habitat_cores = list()
 	new /obj/structure/simple_door/habitat_hatch(T)
 
 /// Adds the standard furniture for module kind around core C.
-/proc/habitat_furnish(obj/structure/habitat_core/C, kind)
+/proc/habitat_furnish(obj/structure/habitat_core/C, kind, mob/builder)
+	var/list/bunks = list()
 	var/turf/left = locate(C.x - 1, C.y + 1, C.z)
 	var/turf/right = locate(C.x + 1, C.y + 1, C.z)
 	switch (kind)
 		if ("quarters")
-			new /obj/structure/bed/lander_bunk(left)
-			new /obj/structure/bed/lander_bunk(right)
+			bunks += new /obj/structure/bed/lander_bunk(left)
+			bunks += new /obj/structure/bed/lander_bunk(right)
 		if ("greenhouse")
 			new /obj/structure/hydroponics_tray(left)
 			new /obj/structure/hydroponics_tray(right)
 		if ("workshop")
 			new /obj/structure/table(locate(C.x, C.y + 1, C.z))
 		if ("station")
-			new /obj/structure/bed/lander_bunk(locate(C.x - 1, C.y, C.z))
-			new /obj/structure/bed/lander_bunk(locate(C.x + 1, C.y, C.z))
+			bunks += new /obj/structure/bed/lander_bunk(locate(C.x - 1, C.y, C.z))
+			bunks += new /obj/structure/bed/lander_bunk(locate(C.x + 1, C.y, C.z))
 			new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
 		if ("orbital workshop")
-			new /obj/structure/bed/lander_bunk(left)
-			new /obj/structure/bed/lander_bunk(right)
+			bunks += new /obj/structure/bed/lander_bunk(left)
+			bunks += new /obj/structure/bed/lander_bunk(right)
 			new /obj/structure/table(locate(C.x, C.y + 1, C.z))
 			new /obj/structure/closet/crate(locate(C.x - 1, C.y - 1, C.z))
 		if ("storage")
 			new /obj/structure/closet/crate(left)
 			new /obj/structure/closet/crate(right)
+
+	for (var/obj/structure/bed/bed in bunks)
+		bed.note_persistence_bed_placement(builder)
 
 // ---------------------------------------------------------------- sealant
 

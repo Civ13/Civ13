@@ -469,7 +469,11 @@ var/global/datum/controller/occupations/job_master
 
 		H.wipe_notes()
 
-		job.equip(H)
+		var/datum/job/civilian/civnomad/nomad = job
+		if (istype(nomad))
+			nomad.equip(H, persistence_starter_kit_spawn_owner(H, admitted_name, joined_late))
+		else
+			job.equip(H)
 		huey_give_note(H)
 
 		#define SAFE_SPAWN_TIME 4

@@ -2011,6 +2011,9 @@
 			O = new recipe.result_type(build_loc, recipe.use_material)
 		else
 			O = new recipe.result_type(build_loc)
+		if (istype(O, /obj/structure/bed))
+			var/obj/structure/bed/bed = O
+			bed.note_persistence_bed_placement(H)
 		if (offer_stone_hatchet)
 			offer_crafted_axe_to_active_hand(user, O)
 

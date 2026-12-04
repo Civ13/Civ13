@@ -531,7 +531,7 @@
 		var/list/P = spacecraft_plan_pieces()[D.cells[at]]
 		var/turf/T = spacecraft_plan_turf(bridge, bridge_at, spacecraft_plan_where(at))
 		var/obj/item/habitat_kit/kit = use[at]
-		if (!habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at)))
+		if (!habitat_unfold(T, P["kind"], P["core"], D.outer_dir(at), builder = user))
 			continue
 		if (kit)
 			if (ismob(kit.loc))

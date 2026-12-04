@@ -250,7 +250,7 @@
 		if (refusal)
 			to_chat(H, SPAN_WARNING(refusal))
 		else
-			var/result = build_train(D, heading)
+			var/result = build_train(D, heading, H)
 			if (istext(result))
 				to_chat(H, SPAN_WARNING("The works could not build the [D.name]: [result]."))
 			else
@@ -274,7 +274,7 @@
 // Lays D out on the track and couples it: its front car, or why it could not
 // be done. Spends the stock only on success.
 /// Builds the train of draught D heading in heading from the stock. Returns a problem text when it cannot.
-/obj/structure/rail_works/proc/build_train(datum/train_draught/D, heading)
+/obj/structure/rail_works/proc/build_train(datum/train_draught/D, heading, mob/living/human/builder)
 	var/problem = track_problem(D, heading)
 	if (problem)
 		return problem
@@ -292,7 +292,7 @@
 		if (problem)
 			qdel(K)
 			break
-		var/obj/structure/trains/front = K.assemble(heading)
+		var/obj/structure/trains/front = K.assemble(heading, builder)
 		if (!front)
 			problem = "a car would not go together"
 			break

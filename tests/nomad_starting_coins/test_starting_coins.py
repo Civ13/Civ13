@@ -84,7 +84,7 @@ class StartingCopperTests(unittest.TestCase):
             '/datum/job/civilian/civnomad/equip', 1)[0]
         self.assertIn('is_nomad = TRUE', job)
         equip = adapter.extract(self.source, '/datum/job/civilian/civnomad/equip')
-        self.assertIn('H.give_clothes()', equip)
+        self.assertIn('H.give_clothes(issue_kit)', equip)
         lobby = read('code/game/mob/new_player/new_player.dm')
         create = adapter.extract(lobby, '/mob/new_player/proc/create_character')
         self.assertLess(create.index('new_character.original_job = original_job'),

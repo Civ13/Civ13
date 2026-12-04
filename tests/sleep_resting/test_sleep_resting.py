@@ -218,6 +218,27 @@ class RestingSleep(unittest.TestCase):
             self.assertFalse(h.run())
             self.assertEqual((h.prompts,h.wait_calls),([],[]))
 
+    def test_starter_kit_milestone_is_on_the_completed_assigned_sleep_path(self):
+        countdown = A.extract(
+            A.read('code/game/mob/living/carbon/human/human_helpers.dm'),
+            '/mob/living/human/verb/mob_sleep',
+        )
+        self.assertRegex(countdown, r'(?s)if \(do_after\(.*?\n\t{6}if \(!enter_saved_bed_sleep\(\)\)')
+        admission = A.extract(
+            A.read('code/modules/persistence/bed_return.dm'),
+            '/mob/living/human/proc/enter_saved_bed_sleep',
+        )
+        self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'), admission.index('character_rest_note(TRUE)'))
+        self.assertLess(admission.index('character_rest_note(TRUE)'), admission.index('return TRUE'))
+        transition = A.extract(
+            A.read('code/modules/persistence/bed_return.dm'),
+            '/mob/living/human/proc/apply_saved_bed_sleep',
+        )
+        self.assertLess(admission.index('bed.persistence_bed_owner_ckey = owner'),
+                        admission.index('apply_saved_bed_sleep(bed, owner)'))
+        self.assertLess(transition.index('inducedSSD = TRUE'),
+                        transition.index('persistence_retire_starter_kit(owner, bed)'))
+
     def test_all_preexisting_mask_combinations_and_states_are_unchanged(self):
         self.assertEqual(DEFAULT,13);self.assertEqual(PERMISSION,64)
         actor=Actor()

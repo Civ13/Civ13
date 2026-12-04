@@ -1075,8 +1075,8 @@
 					dropped_item.mouse_opacity = 0
 				slots[R][P] = null
 
-/// Rebuilds the rack slots from stored and nearby loose items.
-/obj/structure/dehydrator/proc/refill()
+/// Restores rack slots. Fresh racks can also hang nearby starting food.
+/obj/structure/dehydrator/proc/refill(collect_loose_food = FALSE)
 	var/is_rotated
 	var/obj/item/weapon/reagent_containers/food/snacks/S
 	var/T
@@ -1100,9 +1100,10 @@
 			if (!put_in_place(E, pos, sizeHV, is_rotated, TRUE))
 				E.clear_dehydrator_marker()
 				displaced += E
-	for (S in src.loc) //On second pass we try to hang food/snacks items in location (from mapping)
-		if (!(S in displaced))
-			attackby(S, null)
+	if (collect_loose_food)
+		for (S in src.loc)
+			if (!(S in displaced))
+				attackby(S, null)
 	update_icon()
 
 /// Returns TRUE when the rack area at pos with size sizeHV is inside the rack and free.
@@ -1141,22 +1142,23 @@
 			E.mouse_opacity = initial(E.mouse_opacity)
 
 /// Restarts the dehydrator's storage, slots and drying process after load.
-/obj/structure/dehydrator/proc/reinit()
+/obj/structure/dehydrator/proc/reinit(collect_loose_food = FALSE)
 	spawn(rand(5,15)) //To prevent too much load when starting the server and to slightly spread the processes of dehydrators loaded from the map in time.
 		if (current_process_id == "SAVE_REPAIR_REQUIRED")
 			return
 		if (!isturf(loc))
 			return
 		ensure_runtime_storage()
-		refill()
+		refill(collect_loose_food)
 		current_process_id = "[time2text(world.realtime,"DDhhmmss")]-[num2text(rand(1,99999),5,10)]" //New value will kill old process on next Call
 		dry_process()
 
 /obj/structure/dehydrator/New()
 	. = ..()
 	ensure_runtime_storage()
+	var/collect_loose_food = !restoring
 	spawn(rand(5,15))
-		reinit()
+		reinit(collect_loose_food)
 
 /// Removes the item at row and pos from the dehydrator to new_location and restores its decay.
 /obj/structure/dehydrator/proc/remove_from_dehydrator(row, pos, new_location)
@@ -1186,9 +1188,10 @@
 	..()
 
 /obj/structure/dehydrator/initialize() //on new map start from .dmm
+	var/collect_loose_food = !restoring
 	spawn(50+rand(50,100))
 		if(current_process_id=="") // for preventing double initialisation from new() and set autoinit
-			reinit()
+			reinit(collect_loose_food)
 	. = ..()
 
 /obj/structure/dehydrator/after_load() //after load from map save
@@ -2257,6 +2260,14 @@
 	else
 		icon_state = "[base_icon]"
 
+/obj/item/weapon/can/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
+/obj/item/weapon/can/after_load()
+	..()
+	update_icon()
+	do_color()
+
 /obj/item/weapon/can/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks) && open)
 		if (stored.len<max_capacity && !sealed)
@@ -2345,6 +2356,9 @@
 
 /obj/item/weapon/can/filled/New()
 	..()
+	// The loader supplies the saved contents; an open can has the default access state.
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
@@ -2386,6 +2400,8 @@
 	var/currspawn = null
 /obj/item/weapon/can/JPNMRE/New()
 	..()
+	if (persistence_saved_atom_construction)
+		return
 	currspawn = pick(filllist)
 	brand = "[pick(randbrand)]"
 	stored = fill()
