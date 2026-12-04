@@ -9294,7 +9294,7 @@
 "/obj/structure/culvert:river_outside": ["datum/river_flood/F", "Returns the river level outside the culvert when above its invert, otherwise null."],
 "/obj/structure/culvert:set_clogged": ["state", "Sets whether the culvert is clogged and updates its icon."],
 "/obj/structure/curtain:refresh_nearby_lighting_overlays": ["", "Refreshes the lighting overlays near the curtain."],
-"/obj/structure/curtain:refresh_nearby_roofs": ["transparent", "Updates the transparency of roofs next to the curtain according to transparent."],
+"/obj/structure/curtain:refresh_nearby_roofs": ["transparent, recheck_openings = FALSE", "Updates nearby roofs, optionally checking for all visible openings."],
 "/obj/structure/curtain:toggle": ["", "Opens or closes the curtain, changing whether it blocks sight, and refreshes lighting."],
 "/obj/structure/cutting_board:actor_ready": ["mob/living/user, turf/site, datum/save_epoch", "Returns TRUE when user is still next to the board at site and able to keep working."],
 "/obj/structure/cutting_board:normalize_input": ["", "Clears a deleted input from the board and updates its icon."],
