@@ -323,7 +323,7 @@ class StorageRuntime(unittest.TestCase):
         self.assertLess(plain.index('s_active.close(src)'),plain.index('sleep_update()'))
         self.assertEqual(plain.count('s_active.close(src)'),1)
         self.assertNotIn('forceMove',plain)
-        self.assertIn('apply_saved_bed_sleep()',body(BED,'/mob/living/human/proc/enter_saved_bed_sleep'))
+        self.assertIn('apply_saved_bed_sleep(bed, owner)',body(BED,'/mob/living/human/proc/enter_saved_bed_sleep'))
         saved=body(BED,'/mob/living/human/proc/apply_saved_bed_sleep')
         self.assertLess(saved.index('inducedSSD = TRUE'),saved.index('s_active.close(src)'))
         self.assertLess(saved.index('s_active.close(src)'),saved.index('sleep_update()'))

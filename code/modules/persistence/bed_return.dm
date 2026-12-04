@@ -202,12 +202,12 @@
 	bed.persistence_bed_owner_ckey = owner
 	record_persistence_owner()
 	accolade_meet_mob(src, "settled")
-	apply_saved_bed_sleep()
+	apply_saved_bed_sleep(bed, owner)
 	character_rest_note(TRUE) // character_rest.dm
 	return TRUE
 
 /// Applies the ordinary sleep effects after the caller has completed admission and settling.
-/mob/living/human/proc/apply_saved_bed_sleep()
+/mob/living/human/proc/apply_saved_bed_sleep(obj/structure/bed/bed, owner)
 	lastx = x
 	lasty = y
 	lastz = z
@@ -216,6 +216,8 @@
 	offline_sleep_protection_lifted = FALSE
 	if(s_active) s_active.close(src)
 	sleep_update()
+	if(bed && bed.loc == loc && persistence_round_active())
+		persistence_retire_starter_kit(owner, bed)
 
 /map_storage/proc/character_return_turf(mob/living/human/H)
 	var/turf/fallback = get_turf(H)
