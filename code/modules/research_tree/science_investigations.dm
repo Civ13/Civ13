@@ -99,26 +99,23 @@
 
 /// Returns the ore kind name of item I, or null when it is not a known ore.
 /proc/science_ore_kind(obj/item/I)
-	switch (I.type)
-		if (/obj/item/stack/ore/iron)
-			return "iron"
-		if (/obj/item/stack/ore/copper)
-			return "copper"
-		if (/obj/item/stack/ore/tin)
-			return "tin"
-		if (/obj/item/stack/ore/zinc)
-			return "zinc"
-		if (/obj/item/stack/ore/lead)
-			return "lead"
-		if (/obj/item/stack/ore/silver)
-			return "silver"
-		if (/obj/item/stack/ore/gold)
-			return "gold"
-		if (/obj/item/stack/ore/coal, /obj/item/stack/ore/coal/twentyfive)
-			return "coal"
-		if (/obj/item/stack/ore/iron_sand)
-			return "iron_sand"
-	return null
+	return science_ore_samples()[I.type]
+
+/proc/science_ore_samples()
+	var/static/list/types
+	if (!types)
+		types = list(
+			/obj/item/stack/ore/iron = "iron",
+			/obj/item/stack/ore/copper = "copper",
+			/obj/item/stack/ore/tin = "tin",
+			/obj/item/stack/ore/zinc = "zinc",
+			/obj/item/stack/ore/lead = "lead",
+			/obj/item/stack/ore/silver = "silver",
+			/obj/item/stack/ore/gold = "gold",
+			/obj/item/stack/ore/coal = "coal",
+			/obj/item/stack/ore/coal/twentyfive = "coal",
+			/obj/item/stack/ore/iron_sand = "iron_sand")
+	return types
 
 /// Returns TRUE when fired is the fired result of the unfired clay item raw.
 /proc/science_fired_pair(obj/item/weapon/clay/raw, obj/item/fired)
@@ -131,15 +128,23 @@
 	if ((!istype(C, /obj/item/weapon/reagent_containers/glass) && !istype(C, /obj/item/weapon/reagent_containers/food/drinks)) || !C.is_open_container() || !C.reagents)
 		return null
 	var/water = C.reagents.get_reagent_amount("water")
-	if (water < 2)
+	if (water < science_water_sample_minimum())
 		return null
 	var/salt = C.reagents.get_reagent_amount("sodiumchloride")
 	var/germs = C.reagents.get_reagent_amount("cholera")
 	if (C.reagents.total_volume > water + salt + germs + 0.01)
 		return null
-	if (salt >= 0.05)
-		return germs >= 0.05 ? "salty_dirty" : "salty"
-	return germs >= 0.05 ? "dirty" : "fresh"
+	var/list/qualities = science_water_samples()
+	return qualities[1 + (salt >= 0.05 ? 2 : 0) + (germs >= 0.05 ? 1 : 0)]
+
+/proc/science_water_sample_minimum()
+	return 2
+
+/proc/science_water_samples()
+	var/static/list/qualities
+	if (!qualities)
+		qualities = list("fresh", "dirty", "salty", "salty_dirty")
+	return qualities
 
 /// Returns the investigation key for the pair first and second in the given family, or null for an invalid pair.
 /proc/science_pair_key(family, first, second)
@@ -153,25 +158,27 @@
 // or acquired from someone else, but the investigation itself is their work.
 /// Returns the investigation key when B is the processed form of A, or null.
 /proc/science_processed_pair(obj/item/A, obj/item/B)
-	if (A.type == /obj/item/stack/ore/glass && B.type == /obj/item/stack/material/glass)
-		return "glass:sand+sheet"
-	if (A.type == /obj/item/stack/ore/iron)
-		switch (B.type)
-			if (/obj/item/stack/ore/iron_sponge)
-				return "smelt:iron+bloom"
-			if (/obj/item/stack/ore/iron_sponge/steely)
-				return "smelt:iron+steely_bloom"
-			if (/obj/item/stack/ore/iron_pig)
-				return "smelt:iron+pig"
-	if (A.type == /obj/item/stack/ore/iron_sand && B.type == /obj/item/stack/ore/kera)
-		return "smelt:iron_sand+kera"
-	if (A.type == /obj/item/stack/ore/iron_sponge && B.type == /obj/item/stack/material/iron)
-		return "smelt:bloom+wrought"
-	var/ore = science_ore_kind(A)
-	if (ore in list("copper", "tin", "zinc", "lead", "silver", "gold"))
-		if (ispath(B.type, /obj/item/stack/material) && "[B.type]" == "/obj/item/stack/material/[ore]")
-			return "smelt:[ore]+ingot"
-	return null
+	var/list/products = science_processed_samples()[A.type]
+	return products?[B.type]
+
+/proc/science_processed_samples()
+	var/static/list/pairs
+	if (!pairs)
+		pairs = list(
+			/obj/item/stack/ore/glass = list(/obj/item/stack/material/glass = "glass:sand+sheet"),
+			/obj/item/stack/ore/iron = list(
+				/obj/item/stack/ore/iron_sponge = "smelt:iron+bloom",
+				/obj/item/stack/ore/iron_sponge/steely = "smelt:iron+steely_bloom",
+				/obj/item/stack/ore/iron_pig = "smelt:iron+pig"),
+			/obj/item/stack/ore/iron_sand = list(/obj/item/stack/ore/kera = "smelt:iron_sand+kera"),
+			/obj/item/stack/ore/iron_sponge = list(/obj/item/stack/material/iron = "smelt:bloom+wrought"),
+			/obj/item/stack/ore/copper = list(/obj/item/stack/material/copper = "smelt:copper+ingot"),
+			/obj/item/stack/ore/tin = list(/obj/item/stack/material/tin = "smelt:tin+ingot"),
+			/obj/item/stack/ore/zinc = list(/obj/item/stack/material/zinc = "smelt:zinc+ingot"),
+			/obj/item/stack/ore/lead = list(/obj/item/stack/material/lead = "smelt:lead+ingot"),
+			/obj/item/stack/ore/silver = list(/obj/item/stack/material/silver = "smelt:silver+ingot"),
+			/obj/item/stack/ore/gold = list(/obj/item/stack/material/gold = "smelt:gold+ingot"))
+	return pairs
 
 // Data describes the actual evidence and cost: family, stable key, optional
 // unfired piece to debit. Ordinary sample stacks are always whole game units.

@@ -14067,6 +14067,7 @@
 ":capitalize": ["var/t as text", "Returns a string with the first element of the string capitalized."],
 ":capstone_bill_replaces_prototype": ["node_id", "Returns TRUE when a bill replaces the prototype requirement of node_id."],
 ":capstone_bills": ["", "Returns the table of material bills needed for each capstone node."],
+":capstone_demonstration_supplies": ["", "Returns the inventory items directly listed for the working demonstrations."],
 ":capstone_demonstrations_table": ["", "Returns the table of capstone demonstrations by research node."],
 ":captain_view_at": ["base_view, n", "Returns the view size text widened by n captain view stages from base_view."],
 ":captain_view_open_water": ["turf/T, atom/at_helm", "Returns TRUE when the sea around T is open deep water in every direction, so the wide view is allowed."],

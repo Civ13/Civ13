@@ -226,10 +226,10 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "work_designate", "work_post", "work_deliver", "work_cancel", "work_collect")
+	return list("read", "remove", "cover", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
-	if (action == "work_post")
+	if (action == "work_post" || action == "work_research_post")
 		return list("commodity", "quantity", "denomination", "pay", "priority")
 	return ..()
 
@@ -239,8 +239,15 @@
 	switch (action)
 		if ("work_designate")
 			succeeded = work_orders_designate(H)
-		if ("work_post")
-			succeeded = work_orders_post(H, params["commodity"], text2num("[params["quantity"]]"), params["denomination"], text2num("[params["pay"]]"), params["priority"] == "urgent")
+		if ("work_post", "work_research_post")
+			var/commodity = params["commodity"]
+			if (action == "work_research_post" && work_orders_officer(H))
+				var/client/requester = H.client
+				var/datum/admission = persistence_admission_identity
+				commodity = faction_research_order_choice(H, commodity)
+				if (!commodity || QDELETED(src) || QDELETED(H) || H.client != requester || persistence_admission_changed(admission))
+					return TRUE
+			succeeded = work_orders_post(H, commodity, text2num("[params["quantity"]]"), params["denomination"], text2num("[params["pay"]]"), params["priority"] == "urgent")
 		if ("work_deliver")
 			var/id = text2num("[params["value"]]")
 			if (work_orders_member(H))
