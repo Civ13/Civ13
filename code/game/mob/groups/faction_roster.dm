@@ -179,6 +179,10 @@
 	faction_seal_rename(old_name, new_name)
 	coin_issuer_rename(old_name, new_name)
 	treasury_rename(old_name, new_name)
+	var/obj/structure/noticeboard/work_board = faction_work_board(old_name)
+	if (work_board)
+		work_board.work_order_faction = new_name
+		work_board.work_orders_register()
 	land_rename(old_name, new_name)
 	office_rename(old_name, new_name)
 	justice_rename(old_name, new_name)

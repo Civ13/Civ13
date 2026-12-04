@@ -105,7 +105,7 @@
 	return inactive_slot_body_ready(H, owner) ? H : null
 
 /datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester, list/dispatch, work_target, resume_work = FALSE)
-	if (!(action in list("gather_flint", "study_toolmaking", "wood_orders")))
+	if (!(action in list("gather_flint", "study_toolmaking", "complete_work_orders", "wood_orders")))
 		return "That inactive job is not supported."
 	if (action == "wood_orders" && ((!resume_work && !inactive_work_quantity(work_target, 40)) || (!dispatch && !inactive_slot_local_world())))
 		return "Wood orders require clear custody and a stock target from 1 to 40."
@@ -116,6 +116,8 @@
 	var/world_key = inactive_slot_world_key()
 	if (!world_key)
 		return "Inactive jobs require a ready persistent world and custody service."
+	if (action == "complete_work_orders" && world_key != "local" && !dispatch)
+		return "Submit faction work orders through the shard's Characters panel."
 	var/refusal = agent_player_link_refusal(account, null, TRUE)
 	if (refusal)
 		return refusal
@@ -129,6 +131,8 @@
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
+	if (action == "complete_work_orders" && !(H.civilization in map.custom_civs))
+		return "The inactive character needs to belong to a faction."
 	if (action == "wood_orders" && !inactive_work_chest_ready(H, H.inactive_work_chest))
 		return "The character must be by their designated unlocked log chest."
 	var/obj/item/weapon/book/book
@@ -207,6 +211,8 @@
 		schedule_work(1 SECOND)
 	if (world_key != "local")
 		watch_assignment()
+	if (action == "complete_work_orders")
+		work_order_wait(queue_generation, 1, "Checking faction work orders.")
 
 /datum/agent_character/inactive_slot/proc/current()
 	if (!still_registered())
@@ -249,6 +255,7 @@
 		waiting_for_stock = FALSE
 	detail = action == "wood_orders" ? work_detail(reason) : reason
 	stop_work_timer()
+	clear_faction_work()
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()
@@ -295,6 +302,8 @@
 	return !language_reading_problem(H, B.chapter_language(INACTIVE_SLOT_STUDY_NODE), LANGUAGE_BROKEN) ? B : null
 
 /datum/agent_character/inactive_slot/proc/allows_job_step(list/step)
+	if (action == "complete_work_orders")
+		return FALSE // This job selects and executes bounded local actions itself.
 	if (step["do"] != action)
 		return FALSE
 	if (action == "study_toolmaking")
@@ -320,7 +329,7 @@
 /datum/agent_character/inactive_slot/proc/observe_job(datum/agent_identity/A)
 	issue_queue_guard(A)
 	var/list/rocks = list()
-	var/ready = status == "waiting" && !queue_running && !queue.len
+	var/ready = status == "waiting" && !queue_running && !queue.len && action != "complete_work_orders"
 	if (ready && action == "gather_flint")
 		for (var/obj/structure/wild/rock/R in view(1, body))
 			if (eligible_rock(R))

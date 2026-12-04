@@ -15,6 +15,7 @@ from tools.transfer_storage.region import RegionStore
 FIRST = '@2workerone'
 SECOND = '@2workertwo'
 DISPATCH_OWNERS = ('dispatchone', 'dispatchtwo')
+FACTION_WORKER = 'factionboard'
 SELECTION = hashlib.md5(b'first-slot').hexdigest()
 
 
@@ -23,7 +24,7 @@ def dispatch_command(account, action, identifier):
             'action': action, 'selection': SELECTION}
 
 
-def run_sharded_custody(root, run_world, workshop=False):
+def run_sharded_custody(root, run_world, workshop=False, faction_only=False):
     results = {}
     with ExitStack() as cleanup:
         ledger = root / 'coordinator.sqlite'
@@ -98,6 +99,12 @@ def run_sharded_custody(root, run_world, workshop=False):
                 if request('beta', '/inactive-dispatch/submit', reclaim)['state'] != 'QUEUED':
                     raise RuntimeError('The source rejected exact reclaim')
                 results['dispatch-reclaim'] = reclaim
+            elif name in {'faction-start', 'faction-reclaim'}:
+                action = 'complete_work_orders' if name == 'faction-start' else 'reclaim'
+                task = dispatch_command(FACTION_WORKER, action, 301 if name == 'faction-start' else 302)
+                if request('beta', '/inactive-dispatch/submit', task)['state'] != 'QUEUED':
+                    raise RuntimeError(f'The source rejected {name}')
+                results[name] = task
             else:
                 raise RuntimeError(f'Unrecognised fixture stage {name}')
 
@@ -142,6 +149,25 @@ def run_sharded_custody(root, run_world, workshop=False):
                     time.sleep(0.02)
                 return sum(job.result() for job in jobs), seen
 
+        def check_faction_orders(expected):
+            for owner, region in ((FACTION_WORKER, 'beta'), ('@2' + FACTION_WORKER, 'alpha')):
+                request(region, '/account', {'ckey': owner, 'op': 'arrive'})
+                expected[owner] = region
+            coordinator.homes_once()
+            faction_home = stage_world('faction-alpha', 'alpha')
+            (faction_home / 'remote-faction-order').touch()
+            checks, stages = run_regions({faction_home: 'alpha'})
+            if stages != {'faction-start', 'faction-reclaim'}:
+                raise RuntimeError('The faction fixture missed assignment or reclaim')
+            deadline = time.monotonic() + 2
+            while request('beta', '/inactive-dispatch/status', results['faction-reclaim'])['state'] != 'RECLAIMED':
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('The source did not receive the faction reclaim receipt')
+                time.sleep(0.05)
+            if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
+                raise RuntimeError('Faction work changed the authoritative home or queued a home operation')
+            return checks
+
         if workshop:
             homes = {'workshopone': 'beta', '@2workshopone': 'alpha',
                      'workshoptwo': 'alpha', '@2workshoptwo': 'beta'}
@@ -171,6 +197,10 @@ def run_sharded_custody(root, run_world, workshop=False):
         coordinator.homes_once()
         if coordinator.homes() != {FIRST: 'alpha'}:
             raise RuntimeError('Fixture did not install the initial explicit home')
+
+        if faction_only:
+            return check_faction_orders({FIRST: 'alpha'})
+
         source_checks, stages = run_regions({stage_world('alpha', 'alpha'): 'alpha'})
         if stages != {'missing', 'stale', 'working'} or request('alpha', '/accounts')['requests']:
             raise RuntimeError('Source fixture missed a stage or an AI probe queued a home operation')
@@ -219,6 +249,7 @@ def run_sharded_custody(root, run_world, workshop=False):
             time.sleep(0.05)
         if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
             raise RuntimeError('Dispatch changed the authoritative home or queued a home operation')
+        faction_checks = check_faction_orders(expected)
         for account in ('remotereader', 'remotepeer'):
             request('beta', '/account', {'ckey': account, 'op': 'arrive'})
             request('alpha', '/account', {'ckey': '@2' + account, 'op': 'arrive'})
@@ -235,4 +266,4 @@ def run_sharded_custody(root, run_world, workshop=False):
         study_checks += run_world(restored)
         if coordinator.homes() != expected or any(request(region, '/accounts')['requests'] for region in endpoints):
             raise RuntimeError('Remote study changed the authoritative home or queued a home operation')
-        return source_checks + destination_checks + race_checks + dispatch_checks + study_checks
+        return source_checks + destination_checks + race_checks + dispatch_checks + faction_checks + study_checks

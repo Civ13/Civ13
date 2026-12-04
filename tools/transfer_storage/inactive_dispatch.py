@@ -8,7 +8,7 @@ from tools.transfer_storage.region import TransferError
 COMMAND_SECONDS = 15
 POLL_SECONDS = 5
 WORKSHOP_STARTS = ('wood_orders', 'resume_workshop')
-JOBS = ('gather_flint', 'study_toolmaking', *WORKSHOP_STARTS)
+JOBS = ('gather_flint', 'study_toolmaking', 'complete_work_orders', *WORKSHOP_STARTS)
 QUANTITIES = {'wood_orders': 40, 'queue_planks': 40, 'queue_work': 40}
 WORK_BATCHES = {'planks': 1, 'stone_bricks': 2}
 ORDER_COMMANDS = ('queue_planks', 'queue_work')
