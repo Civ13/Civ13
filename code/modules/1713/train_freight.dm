@@ -42,18 +42,17 @@
 // Puts `units` of a bulk kind on the ground at where, in stacks.
 /// Spills units of the bulk item at path onto the turfs in where. Returns the number spilled.
 /proc/train_bulk_spill(path, units, list/where)
-	var/kind = text2path("[path]")
+	var/obj/item/stack/kind = text2path("[path]")
 	if (!ispath(kind, /obj/item/stack) || units <= 0 || !where || !where.len)
 		return 0
+	var/stack_limit = initial(kind.max_amount) || 50
 	var/i = 0
 	. = 0
 	while (units > 0)
 		i++
 		var/turf/T = where[(i - 1) % where.len + 1]
-		var/obj/item/stack/S = new kind(T)
-		var/n = min(units, S.max_amount || 50)
-		S.amount = n
-		S.update_icon()
+		var/n = min(units, stack_limit)
+		spawn_stack(kind, T, n)
 		units -= n
 		. += n
 
