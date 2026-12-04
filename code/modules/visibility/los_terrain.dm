@@ -311,8 +311,7 @@ var/global/los_eye_offsets_paused = FALSE
 		for (var/di in max(0, hi - 1) to min(side - 1, hi + 1))
 			var/row_start = di * side + 1
 			for (var/slot in row_start + low_j to row_start + high_j)
-				if (hidden_flag[slot])
-					count++
+				count += hidden_flag[slot]
 		// The count includes the cell itself.
 		if (count <= (LOS_SPECKLE_NEIGHBOURS + 1))
 			required[h] = ground[h] * LOS_TERRAIN_RELIEF
