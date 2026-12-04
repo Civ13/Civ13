@@ -68,7 +68,7 @@ Slots are unlocked in order, and spent points stay spent. Claimed accolades are 
 You play one character at a time. Press **Play** on another character in the Characters window to switch to them:
 
 - Your current character must be asleep in their own bed (use **Sleep** in your bed first). From the lobby, you can also switch once your character has been left alone for 30 minutes.
-- A character you leave cannot be played again for 90 seconds.
+- A character you leave cannot be played again for an hour.
 - You cannot switch while your character is restrained, jailed, wanted or was hurt in the last ten minutes.
 
 The character you leave stays where they rest, with their own bed, home and belongings. Each character has their own home land.
