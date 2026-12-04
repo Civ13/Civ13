@@ -251,6 +251,7 @@ var/mob/living/human/ground_audit_rider
 		var/obj/structure/civ_generator/shore_port/inlet/arrival_inlet = locate() in arrival_engine
 		ground_audit_check(arrived && arrival_inlet?.shore_axis() == arrived && arrival_inlet.powersource == arrival_lamp?.powersource && !arrival_inlet.peer && !arrival_inlet.available_output(), "[label]: the rebuilt inlet uses the local lead without any shore power")
 		if (ground_audit_check(arrived && arrival_lamp?.powersource?.mounted_axis() == arrived && !arrived.engine.on && !arrival_lamp.draw_cable_power(), "[label]: arrival restores the same circuit with the engine stopped"))
+			ground_audit_replug(arrival_inlet, arrival_lamp, label)
 			var/mob/living/human/pilot = ground_audit_person(get_turf(arrived), "[label]arrived")
 			for (var/list/entry in driver_payload["items"])
 				var/obj/item/vehicle_key/travelled_key = region_travel_make_worn(entry[2], entry[3], get_turf(pilot))
@@ -260,6 +261,29 @@ var/mob/living/human/ground_audit_rider
 			ground_audit_check(arrived.driver == pilot && arrived.wheel.loc == pilot && arrived.key_access(pilot), "[label]: arriving driver has the wheel and transported ignition key")
 			agent_control.agent_drive(agent_characters[pilot], list("control" = "gear_up"))
 			ground_audit_check(arrival_lamp.draw_cable_power(), "[label]: starting the arriving engine powers the restored lamp")
+
+/proc/ground_audit_replug(obj/structure/civ_generator/shore_port/inlet/inlet, obj/structure/lamp/lamp_small/lamp, label)
+	var/turf/dock
+	for (var/direction in alldirs)
+		var/turf/T = get_step(inlet, direction)
+		if (T && !modular_wiring_frame(T))
+			dock = T
+			break
+	if (!ground_audit_check(!!dock, "[label]: the arrival has a tile for an outside outlet"))
+		return
+	var/obj/structure/civ_generator/shore_port/outlet/outlet = new(dock)
+	var/obj/structure/cable/shore_wire = new(dock)
+	var/obj/structure/engine/internal/gasoline/source = new(dock)
+	source.on = TRUE
+	shore_wire.connections = list(source, outlet)
+	source.connections = list(shore_wire)
+	outlet.anchored = TRUE
+	outlet.powersource = shore_wire
+	var/mob/living/human/operator = ground_audit_person(dock, "[label]shore")
+	inlet.MouseDrop_T(outlet, operator)
+	ground_audit_check(inlet.peer == outlet && lamp.draw_cable_power(), "[label]: the parked arrival explicitly plugs into a local outlet and powers the lamp")
+	inlet.attack_hand(operator)
+	ground_audit_check(!inlet.peer && !outlet.peer && !lamp.draw_cable_power(), "[label]: unplugging again removes imported power")
 
 /proc/ground_audit_retained(obj/structure/vehicleparts/axis/A, mob/living/human/H, mob/living/human/R, obj/structure/bed/chair/drivers/D, obj/structure/bed/chair/carseat/S, obj/item/vehicleparts/wheel/modular/Wheel, obj/structure/engine/internal/E, obj/structure/table/carboot/boot, obj/item/weapon/storage/backpack/cargo, obj/item/extraction_salvage/load, label)
 	return ground_audit_check(!QDELETED(A) && A.engine == E && E.on && A.driver == H && H.buckled == D && Wheel.loc == H && R.buckled == S && S.buckled_mob == R && load.loc == cargo && cargo.loc == get_turf(boot) && load.health == 37 && !H.travel_held() && !R.travel_held() && !length(travel_holds), "[label]: preserves the original driver seat, wheel, engine power, passenger buckle and cargo, and releases holds")
@@ -281,6 +305,7 @@ var/mob/living/human/ground_audit_rider
 	initialize_chemical_reactions()
 	Master.start_timer_loop()
 	map = new /obj/map_metadata/ground_recovery_audit
+	map.ordinal_age = 8
 	map.edge_crossings = list("south" = "beyond")
 	shard_group.enabled = TRUE
 	shard_group.region = "origin"

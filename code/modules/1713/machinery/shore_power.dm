@@ -50,12 +50,12 @@
 	if (!istype(src, /obj/structure/civ_generator/shore_port/inlet) || QDELETED(O) || !O.connected() || O.wiring_frame || modular_wiring_frame(O.loc))
 		return FALSE
 	var/obj/structure/vehicleparts/axis/A = shore_axis()
-	if (!A || (A.shore_inlet && A.shore_inlet != src) || A.moving || A.currentspeed || A.offset_coast || A.offset_mover?.ox || A.offset_mover?.oy || A.transforming_vehicle || A.ground_crossing)
+	if (!A || (A.shore_inlet && A.shore_inlet != src) || A.moving || A.currentspeed || A.offset_coast || A.offset_mover?.ox || A.offset_mover?.oy || A.transforming_vehicle || A.ground_edge_asking)
 		return FALSE
 	if (z != O.z || get_dist(src, O) != 1)
 		return FALSE
 	var/obj/structure/vehicleparts/axis/aircraft/plane = A
-	return !istype(plane) || (!plane.airborne() && !plane.air_crossing && !plane.air_crossing_asking)
+	return !istype(plane) || (!plane.airborne() && !plane.air_crossing_asking)
 
 /// Releases the partner and discards any unused import from this interval.
 /obj/structure/civ_generator/shore_port/proc/unplug_shore()
