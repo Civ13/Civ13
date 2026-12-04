@@ -232,6 +232,12 @@
 		durable_world_check(rag.on_fire && rag.light && (rag in processing_objects), "ignited rag did not start burning")
 		rag.burn_time = 1
 		new /obj/item/weapon/reagent_containers/glass/rag(locate(8,7,1))
+		var/turf/cigarette_turf = locate(7,8,1)
+		var/obj/item/clothing/mask/smokable/cigarette/cigarette = new(cigarette_turf)
+		cigarette.light("The cigarette is lit.")
+		cigarette.smoketime = 2
+		durable_world_check(cigarette.lit && cigarette.light && (cigarette in processing_objects), "cigarette did not start burning")
+		new /obj/item/clothing/mask/smokable/cigarette(locate(8,8,1))
 		var/turf/graph_turf = locate(3,3,1)
 		var/datum/lighting_corner/corner = graph_turf.corner_ne
 		var/atom/movable/lighting_overlay/overlay = graph_turf.lighting_overlay
@@ -320,6 +326,16 @@
 		durable_world_check(rag.burn_time == 0, "restored burning rag did not spend its remaining burn time")
 		rag.process_interval(2)
 		durable_world_check(!(rag in processing_objects) && QDELETED(rag) && (locate(/obj/effect/decal/cleanable/ash) in rag_turf), "restored rag did not burn out and turn to ash")
+		cigarette_turf = locate(7,8,1)
+		cigarette = locate(/obj/item/clothing/mask/smokable/cigarette) in cigarette_turf
+		var/obj/item/clothing/mask/smokable/cigarette/unlit_cigarette = locate(/obj/item/clothing/mask/smokable/cigarette) in locate(8,8,1)
+		durable_world_check(cigarette && cigarette.lit && cigarette.light && cigarette.smoketime == 2, "lit cigarette did not keep its saved light and burn time")
+		durable_world_check((cigarette in processing_objects), "restored cigarette is missing from object processing")
+		durable_world_check(unlit_cigarette && !unlit_cigarette.lit && !unlit_cigarette.light && !(unlit_cigarette in processing_objects), "restored unlit cigarette entered object processing")
+		cigarette.process()
+		durable_world_check(cigarette.smoketime == 1 && cigarette.light, "restored cigarette did not spend its remaining burn time")
+		cigarette.process()
+		durable_world_check(!(cigarette in processing_objects) && QDELETED(cigarette) && (locate(/obj/item/weapon/cigbutt) in cigarette_turf), "restored cigarette did not burn out and leave a butt")
 		if(durable_probe_failed) throw EXCEPTION("native runtime error occurred")
 		text2file(json_encode(list("done" = TRUE, "checks" = durable_probe_checks)), "metadata-result.json")
 	catch(var/exception/E)
