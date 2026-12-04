@@ -69,6 +69,9 @@ The runner submits the exact native cold-load request to a real loopback
 Transfer Storage agent and checks the passive record on `/accounts`.
 It also revives the restored source body during the directory lookup and
 verifies that this load carries no death observation for the revived life.
+The source store reserves the exact native death in a separate case and
+supplies its real revival refusal to a cold DreamDaemon. The restored corpse
+stays dead through ordinary revival, rejuvenation and direct status change.
 Actual regional arrival and bedless home release run in the travel fixture.
 
 Pass `--managed-travel` with a fresh evidence directory for a native round

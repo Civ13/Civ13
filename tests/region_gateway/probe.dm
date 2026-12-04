@@ -53,6 +53,14 @@ var/global/gateway_probe_runtime_error = FALSE
 	return next_answer
 
 /datum/transfer_bridge/gateway_probe/first_join/request(path, list/body)
+	if (path == "/account" && body["op"] == "managed_revival")
+		asked += list(list("path" = path, "body" = body))
+		if (fexists("source-retired-revival.json"))
+			var/list/response = json_decode(file2text("source-retired-revival.json"))
+			if (body["ckey"] != response["record"]["owner"] || json_encode(body["record"]) != json_encode(response["record"]))
+				return list("ok" = FALSE)
+			return response["reply"]
+		return list("ok" = TRUE, "result" = list("allowed" = TRUE))
 	if (path == "/lobby/account-status" && revive_source_on_lookup)
 		var/list/bodies = map_storage.local_character_bodies(body["ckey"])
 		var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
@@ -817,7 +825,7 @@ var/global/gateway_probe_runtime_error = FALSE
 		gateway_probe_managed_travel(away_region, TRUE)
 	else if (route_region)
 		gateway_probe_managed_travel(route_region)
-	else if (mode in list("1", "cold", "death", "reentry", "source-unsaved", "source-commit", "source-dead", "source-revived", "source-other-land", "source-revived-during-lookup"))
+	else if (mode in list("1", "cold", "death", "reentry", "source-unsaved", "source-commit", "source-dead", "source-revived", "source-other-land", "source-revived-during-lookup", "source-retired"))
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
 		transfer_bridge = bridge
 		if (mode == "cold")

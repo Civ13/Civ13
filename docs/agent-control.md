@@ -351,39 +351,29 @@ It has no effect on home release or Join.
 On a completed source-world load, the existing authenticated `/load` can
 carry the restored record with the local directory epoch and revision. The
 source agent reports it on its host-only `/accounts` feed while that exact
-generation and directory view remain current, and the slot has clear custody
-in the start land. A source `arrive` notification from ordinary resuscitation
-removes the observation. A later save or changed directory revision supersedes
-it. Before sending or retrying `/load`, the game also rechecks that the same
-saved corpse still owns that slot and life after the directory lookup. A regular
-`/save` does not publish death evidence. Ordinary untyped
-`release` still only routes home, including human stranded-save recovery.
-Older peers can ignore the optional field. The coordinator, worker and
-Gateway do not use the observation for Join.
+generation and directory view remain current and the slot has clear custody
+in the start land. Before sending or retrying `/load`, the game rechecks that
+the same saved corpse still owns the slot and life after the directory lookup.
+Only the load publishes this evidence. An ordinary `release` still routes
+home, including human stranded-save recovery.
 
-Three pieces are needed before enabling this flow:
+Before reviving that managed source life, the world records its decision with
+the same host's transfer agent. The source store serializes revival against
+reservation of the exact committed death in one transaction. A revival veto
+survives a lost reply or a crash that restores the former corpse. A
+reservation requires the exact saved generation, ledger sequence, directory
+epoch and revision, owner slot, life, death ID and elapsed cooldown. Repeating
+the same reservation returns the same destination and successor life, even
+after the source agent restarts. The game uses the host-only revival operation.
+The reservation method is exercised by isolated fixtures.
 
-1. **Durable source confirmation.** A future handoff must bind the death ID
-   and committed source generation (or an equivalent replayable effect) to
-   the exact release decision. A passive observation and a current home view
-   do not establish that relationship. A corpse removed since the save, an
-   unreported revival, or an unresolved transfer must block a live claim.
-2. **Exclusive claim under current custody.** Commit the proof with the
-   ordinary home move to the configured start region. Require a fresh decision
-   for that exact slot, prior life and destination before Join, after the
-   recorded deadline and with no transfer or return pending. Serialize that
-   decision with the source's revival of the old life. Today resuscitation
-   makes the body alive before it queues an ordinary `arrive` to move home
-   back. A revival that wins must invalidate the record, and a confirmed
-   replacement must retire the old life as the slot's character. A read-only
-   home snapshot cannot claim a record or coordinate this decision.
-3. **Save and restart reconciliation.** Bind the one-use claim to the
-   replacement life and its committed destination save or replayable effect.
-   If the game stops between claim, spawn and save, recover that same outcome
-   or hold for reconciliation. A retry, timeout or stale snapshot must never
-   authorize a second body. Reuse ordinary Nomad Join and starting location
-   checks, and start a new life with fresh memory. Keep assigned-bed re-entry
-   on its existing local path.
+Bedless Join stays closed pending two additional proofs. The coordinator
+needs to bind the source reservation to the current authoritative release and
+destination custody, including recovery if the acknowledgement is lost.
+The ordinary Nomad Join must then bind that same successor life to its
+committed destination save or replayable effect. A crash between authorization,
+spawn and save needs to restore the same outcome or wait for reconciliation.
+Assigned-bed re-entry continues through the local path.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

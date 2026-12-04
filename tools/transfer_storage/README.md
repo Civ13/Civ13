@@ -146,9 +146,12 @@ character lives, with a join link.
   through `/load` with the current directory epoch and revision. The source
   agent exposes a passive observation on `/accounts` for the confirmed save
   generation and the same fresh directory view, with clear custody in the
-  start land. Ordinary `arrive` removes that slot's observation. `/account`
-  releases, routing and home decisions are unchanged. The coordinator ignores
-  the observation and no Join reads it.
+  start land. Before reviving that managed life, the world records a durable
+  decision through the host's `managed_revival` operation on `/account`. The source
+  store can reserve an exact committed observation in the same transaction
+  lane and resume the same reservation receipt after a restart. Fixtures
+  exercise reservations. Bedless Join still requires a coordinator decision
+  and a destination save receipt.
 - The coordinator also keeps each land's settlement stage (`land` table) and
   sends the full list with every `/homes` pass; admins queue changes through
   their agent's `/land/set`. See [land stages](../../docs/land-stages.md).

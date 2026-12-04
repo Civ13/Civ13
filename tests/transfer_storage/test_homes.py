@@ -1,5 +1,6 @@
 """Home worlds: one region per account, decided by the coordinator over HTTP."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 import os
 import secrets
@@ -8,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
@@ -165,6 +167,81 @@ class HomeTests(unittest.TestCase):
     def managed_death_feed(self):
         answer = call(self.urls['beta'], TOKENS['beta'], '/accounts')
         return answer['result'].get('managed_source_deaths')
+
+    def managed_revival(self, source, record, owner=None):
+        return call(*source, '/account', {'op': 'managed_revival', 'ckey': owner or record['owner'], 'record': record})
+
+    def test_managed_source_revival_before_load_vetoes_claim_after_restart(self):
+        load = self.managed_death_load()
+        record, = load['managed_source_deaths']['records']
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertFalse(self.managed_revival(source, record, '@3managed@ada').get('ok'))
+        self.assertEqual({'allowed': True}, self.managed_revival(source, record)['result'])
+        self.stop('beta')
+        self.start('beta')
+        source = self.urls['beta'], TOKENS['beta']
+        view = load['managed_source_deaths']
+        self.stores['beta'].apply_homes(view['epoch'], view['rev'], [], [], start_region='alpha')
+        loaded = call(*source, '/load', load)['result']
+        witness = dict(epoch=view['epoch'], rev=view['rev'], generation=load['generation'], seq=loaded['ledger_seq'])
+        self.assertIsNone(self.managed_death_feed())
+        self.assertIsNone(self.stores['beta'].reserve_managed_death(record, witness, '1' * 32))
+        self.assertEqual({'allowed': True}, self.managed_revival(source, record)['result'])
+
+    def test_managed_source_claim_checks_exact_death_and_retries_with_one_life(self):
+        load = self.managed_death_load()
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertTrue(call(*source, '/load', load)['ok'])
+        frame = self.managed_death_feed()
+        record, = frame.pop('records')
+        store = self.stores['beta']
+        claim_id = '2' * 32
+        for changed in (dict(frame, generation='round-v2:' + '7' * 32), dict(frame, rev=frame['rev'] - 1),
+                        dict(frame, seq=frame['seq'] + 1), dict(frame, epoch='wrong')):
+            self.assertIsNone(store.reserve_managed_death(record, changed, claim_id), changed)
+        for changed in (dict(record, owner='@3managed@ada'), dict(record, life='b' * 32),
+                        dict(record, death='e' * 32)):
+            self.assertIsNone(store.reserve_managed_death(changed, frame, claim_id), changed)
+        just_before = (946684800 * 10 + record['deadline'][0] * 864000 + record['deadline'][1] - 1) * 100_000_000
+        with patch('tools.transfer_storage.region.time.time_ns', return_value=just_before):
+            self.assertIsNone(store.reserve_managed_death(record, frame, claim_id))
+        receipt = store.reserve_managed_death(record, frame, claim_id)
+        self.assertEqual('alpha', receipt['destination'])
+        self.assertNotEqual(record['life'], receipt['new_life'])
+        self.assertIsNone(self.managed_death_feed())
+        self.assertEqual({'allowed': False}, self.managed_revival(source, record)['result'])
+        self.stop('beta')
+        self.start('beta')
+        self.assertEqual(receipt, self.stores['beta'].reserve_managed_death(record, frame, claim_id))
+        self.assertIsNone(self.stores['beta'].reserve_managed_death(record, frame, '3' * 32))
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertEqual({'allowed': False}, self.managed_revival(source, record)['result'])
+        self.assertEqual('alpha', self.coordinator.home(record['owner']))
+
+    def test_managed_source_claim_and_live_revival_compete_across_connections(self):
+        load = self.managed_death_load()
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertTrue(call(*source, '/load', load)['ok'])
+        frame = self.managed_death_feed()
+        record, = frame.pop('records')
+        simultaneous = threading.Barrier(2, timeout=4)
+
+        def claim(store):
+            simultaneous.wait()
+            return store.reserve_managed_death(record, frame, '4' * 32)
+
+        def revive():
+            simultaneous.wait()
+            return self.managed_revival(source, record)['result']['allowed']
+
+        with closing(RegionStore(os.path.join(self.tmp.name, 'beta.sqlite'), 'beta', 'g')) as other:
+            other.apply_homes(frame['epoch'], frame['rev'], [], [], start_region='alpha')
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pending_claim, pending_revive = pool.submit(claim, other), pool.submit(revive)
+                receipt, revived = pending_claim.result(timeout=10), pending_revive.result(timeout=10)
+        self.assertNotEqual(bool(receipt), revived)
+        self.assertIsNone(self.managed_death_feed())
+        self.assertEqual('alpha', self.coordinator.home(record['owner']))
 
     def test_managed_death_feed_survives_restart_and_revocation_by_resuscitation(self):
         load = self.managed_death_load()

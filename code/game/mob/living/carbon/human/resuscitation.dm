@@ -59,6 +59,8 @@
 // through rejuvenate(), not restart_from_death().
 /mob/living/human/rejuvenate()
 	var/was_dead = stat == DEAD
+	if (was_dead && managed_source_death && !managed_death_revival_allowed())
+		return FALSE
 	. = ..()
 	if (was_dead && stat != DEAD)
 		restore_revival_knowledge()
@@ -231,6 +233,8 @@
 /// Brings this mob back from death after treatment by user, leaving it weak. Returns TRUE on success.
 /mob/living/human/proc/restart_from_death(mob/user)
 	if (stat != DEAD || resuscitation_blocker())
+		return FALSE
+	if (managed_source_death && (!managed_death_revival_allowed() || resuscitation_blocker()))
 		return FALSE
 	var/dead_for = time_dead_for_revival()
 	// Back just above death; the wounds that remain still need care.

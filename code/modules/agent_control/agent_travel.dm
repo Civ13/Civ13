@@ -240,6 +240,23 @@ var/global/list/agent_departures = list()
 	if (record["v"] != 1 || record["owner"] != persistence_owner_ckey || record["life"] != agent_memory_incarnation || record["group"] != shard_group.group || record["region"] != shard_group.region || !agent_memory_incarnation_valid(record["death"]) || !islist(deadline) || deadline.len != 2 || !isnum(deadline[1]) || deadline[1] <= 0 || !isnum(deadline[2]) || deadline[2] < 0 || deadline[2] >= 864000)
 		managed_source_death = null
 
+// Decide at the source before an ordinary revival can change the dead life.
+// A lost response leaves the corpse unchanged and a repeat asks for the same veto.
+/mob/living/human/proc/managed_death_revival_allowed()
+	var/list/record = managed_source_death
+	if (!record)
+		return TRUE
+	if (stat != DEAD || record["owner"] != persistence_owner_ckey || record["life"] != agent_memory_incarnation || record["group"] != shard_group?.group || record["region"] != shard_group?.region)
+		return FALSE
+	var/list/answer = transfer_bridge.request("/account", list("op" = "managed_revival", "ckey" = persistence_owner_ckey, "record" = record))
+	if (QDELETED(src) || stat != DEAD || managed_source_death != record || record["owner"] != persistence_owner_ckey || record["life"] != agent_memory_incarnation || record["group"] != shard_group?.group || record["region"] != shard_group?.region)
+		return FALSE
+	var/list/result = answer?["result"]
+	if (!answer?["ok"] || result?["allowed"] != TRUE)
+		return FALSE
+	managed_source_death = null
+	return TRUE
+
 // Called only after a completed source generation has restored its bodies.
 // Leave other travel modes and a save with duplicate bodies out of the report.
 /proc/managed_source_death_candidates()

@@ -132,6 +132,19 @@
 	var/mob/living/human/H = bodies?.len == 1 ? bodies[1] : null
 	var/life = agent_memory_incarnation_valid(H?.agent_memory_incarnation) ? H.agent_memory_incarnation : null
 	var/wanted_life = mode == "source-unsaved" ? life : json_decode(file2text("source-life.json"))
+	if (mode == "source-retired")
+		var/list/proof = json_decode(file2text("source-retired-revival.json"))
+		var/list/retired_death = H?.managed_source_death
+		gateway_probe_check("source_death/retired_cold_save_is_exact_source_life", life && life == wanted_life && H.stat == DEAD && json_encode(retired_death) == json_encode(proof["record"]))
+		var/denied = H && H.revive() == FALSE && H.stat == DEAD && H.managed_source_death == retired_death
+		gateway_probe_check("source_death/retired_life_refuses_ordinary_revival", denied)
+		var/blocked = H && H.rejuvenate() == FALSE && H.set_stat(CONSCIOUS) == FALSE && H.stat == DEAD && H.managed_source_death == retired_death
+		var/count = 0
+		for (var/list/asked in bridge.asked)
+			if (asked["path"] == "/account" && asked["body"]["op"] == "managed_revival" && asked["body"]["record"] == retired_death)
+				count++
+		gateway_probe_check("source_death/all_direct_revival_paths_consult_the_same_source", blocked && count == 3)
+		return
 	if (mode == "source-revived-during-lookup")
 		var/passed = life && life == wanted_life && H.stat != DEAD && !H.managed_source_death && request && !snapshot && !bridge.revive_source_on_lookup
 		if (!passed)

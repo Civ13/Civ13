@@ -121,7 +121,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/load': lambda body: _load(store, body),
         # Home worlds: DM asks /account; the coordinator reads /accounts and answers /homes.
         '/account': lambda body: store.account(body['ckey'], body['op'], body.get('region'),
-                                                 body.get('body') in (True, 1), body.get('faction')),
+                                                 body.get('body') in (True, 1), body.get('faction'), body.get('record')),
         # A loopback-only custody barrier for the coordinator, never a claim.
         '/lobby/account-status': lambda body: store.lobby_account_status(body['ckey']),
         # Private commands via enrolled agents. Only an already-running game takes an offer.

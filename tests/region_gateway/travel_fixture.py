@@ -42,6 +42,13 @@ def verify_source_death_transport(directory):
         if not reported or reported['generation'] != request['generation'] or reported['records'] != [record]:
             raise ValueError('The host account feed lost the exact native source death')
         (directory / 'source-death-transport.json').write_text(json.dumps(reported), encoding='utf-8')
+        reported.pop('records')
+        receipt = store.reserve_managed_death(record, reported, '1' * 32)
+        reply = call(url, token, '/account', {'op': 'managed_revival', 'ckey': record['owner'], 'record': record})
+        if not receipt or not reply.get('ok') or reply['result'] != {'allowed': False}:
+            raise ValueError('A reserved native source life still permits revival')
+        response = {'record': record, 'reply': reply}
+        (directory / 'source-retired-revival.json').write_text(json.dumps(response), encoding='utf-8')
     print('PASS native managed source death through authenticated Transfer Storage', flush=True)
 
 

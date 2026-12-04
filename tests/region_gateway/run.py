@@ -119,6 +119,13 @@ def run_source_death(daemon, evidence, flags, head):
             shutil.copy2(committed / name, cold / name)
         run_fixture(daemon, cold, flags, head, mode, 2 if mode == 'source-dead' else 1)
     verify_source_death_transport(evidence / 'source-dead')
+    retired = evidence / 'source-retired'
+    prepare_fixture_copy(evidence, retired)
+    shutil.copytree(committed / 'map_backups', retired / 'map_saves')
+    for name in ('source-life.json', 'source-death.json'):
+        shutil.copy2(committed / name, retired / name)
+    shutil.copy2(evidence / 'source-dead/source-retired-revival.json', retired)
+    run_fixture(daemon, retired, flags, head, 'source-retired', 3)
 
 
 def run_away_reentry(daemon, evidence, flags, head):
