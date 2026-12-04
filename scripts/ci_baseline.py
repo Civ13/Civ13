@@ -3756,6 +3756,13 @@ SUITES = {
                          'code/modules/agent_control/inactive_dispatch.dm',
                          'code/modules/agent_control/inactive_slot_jobs.dm',
                          'code/modules/accolades/character_slots.dm')},
+    'radio_music': {'files': ('tests/radio_music/test_sources.py', 'tests/radio_music/test_staging.py'),
+        'paths': ('tests/radio_music/', 'tools/radio_music/', 'code/modules/1713/radio_music.dm',
+                  'code/js/radio_music.js', 'config/radio-music.example.json'),
+        'shared_paths': ('code/modules/1713/modern_telecom.dm', 'code/modules/1713/radio.dm',
+                         'code/modules/1713/postwar_home.dm',
+                         'code/modules/research_tree/node_broadcast.dm',
+                         'code/modules/client/client_procs.dm', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

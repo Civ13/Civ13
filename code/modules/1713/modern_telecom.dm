@@ -136,9 +136,15 @@ var/global/civ_telecom_cursor = 1
 /obj/structure/telecom/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
 		return
-	var/choice = player_input(H, "Tune or switch. Drag an adjacent laid cable onto the equipment to power it.", name, null, "anything", list("Power", "Frequency", "Program", "Announcement", "Cancel"), FALSE)
+	var/list/controls = list("Power", "Frequency", "Program", "Announcement")
+	if (type == /obj/structure/telecom && civ_radio_music_service().has_radio_tracks)
+		controls += "Listen to music"
+	controls += "Cancel"
+	var/choice = player_input(H, "Tune or switch. Drag an adjacent laid cable onto the equipment to power it.", name, null, "anything", controls, FALSE)
 	if (!H || H.stat != CONSCIOUS || get_dist(H, src) > 1 || !H.can_use_hands())
 		return
+	if (choice == "Listen to music")
+		return civ_radio_music_service().open_receiver(src, H)
 	if (choice == "Power")
 		toggle_equipment_power()
 	if (choice == "Frequency")
@@ -184,6 +190,8 @@ var/global/civ_telecom_cursor = 1
 	return ..()
 
 /obj/structure/telecom/station/Destroy()
+	if (civ_radio_music)
+		civ_radio_music.stop_station(src)
 	stop_node_lesson(FALSE)
 	presenter = null
 	return ..()
@@ -202,6 +210,8 @@ var/global/civ_telecom_cursor = 1
 		return
 	var/list/controls = list("Equipment", "Present live", "Stop presenting", "Station name", "Faction tag", "Teach recipe node", "Cancel recipe lesson", "Cancel")
 	if (television) controls += list("Video feed", "Stop video")
+	else if (civ_radio_music_service().has_radio_tracks)
+		controls += list("Play approved music", "Stop music")
 	var/choice = player_input(H, "Station controls", name, null, "anything", controls, FALSE)
 	if (!can_present(H) || !H.can_use_hands())
 		return
@@ -217,10 +227,16 @@ var/global/civ_telecom_cursor = 1
 		return
 	if (choice == "Equipment")
 		return ..()
+	if (!television && choice == "Play approved music")
+		return civ_radio_music_service().prompt_track(src, H)
+	if (choice == "Stop music" && H == presenter && civ_radio_music)
+		return civ_radio_music.stop_station(src)
 	if (choice == "Present live")
 		if (presenter && presenter != H && can_present(presenter))
 			to_chat(H, "Someone is already presenting here.")
 			return
+		if (presenter != H && civ_radio_music)
+			civ_radio_music.stop_station(src)
 		presenter = H
 		to_chat(H, "Your normal speech will air while you remain at this powered desk with an antenna. Use Stop presenting to end the broadcast.")
 	if (choice == "Stop presenting")
@@ -409,6 +425,8 @@ var/global/civ_telecom_cursor = 1
 	civ_relay_tick()
 	civ_tick_node_lessons()
 	civ_tick_television()
+	if (civ_radio_music)
+		civ_radio_music.tick()
 	var/checks = min(16, civ_telecom_devices.len)
 	while (checks-- > 0 && civ_telecom_devices.len)
 		if (civ_telecom_cursor > civ_telecom_devices.len)

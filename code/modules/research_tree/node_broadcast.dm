@@ -28,12 +28,18 @@ var/global/list/active_node_lesson_stations = list()
 	node_lesson_cooldown_until = 0
 
 /obj/structure/telecom/station/Del()
+	if (civ_radio_music)
+		civ_radio_music.stop_station(src)
 	stop_node_lesson(FALSE)
 	return ..()
 
 /// Returns TRUE when receiver R can currently hear this station's recipe lesson broadcast.
 /obj/structure/telecom/station/proc/node_receiver_available(obj/structure/telecom/R)
-	return R && !QDELETED(R) && (R.type in list(/obj/structure/telecom, /obj/structure/telecom/tv)) && R.television == television && R.frequency == frequency && R.z == z && get_dist(R, src) <= 60 && R.operational()
+	return R && !QDELETED(R) && (R.type in list(/obj/structure/telecom, /obj/structure/telecom/tv)) && R.television == television && R.frequency == frequency && broadcast_receiver_in_range(R) && R.operational()
+
+/// Returns TRUE when a receiver is in the station's same-level broadcast range.
+/obj/structure/telecom/station/proc/broadcast_receiver_in_range(obj/R)
+	return R.z == z && get_dist(R, src) <= 60
 
 /// Returns TRUE when H can learn node_id from a lesson heard through receiver R.
 /obj/structure/telecom/station/proc/node_listener_eligible(mob/living/human/H, obj/structure/telecom/R, node_id)
@@ -46,6 +52,8 @@ var/global/list/active_node_lesson_stations = list()
 /// Stops H presenting at this station and ends any lesson. Returns TRUE when H was the presenter.
 /obj/structure/telecom/station/proc/stop_presenting(mob/living/human/H)
 	if (H != presenter) return FALSE
+	if (civ_radio_music)
+		civ_radio_music.stop_station(src)
 	stop_node_lesson()
 	presenter = null
 	return TRUE
@@ -54,6 +62,8 @@ var/global/list/active_node_lesson_stations = list()
 // before the next one-second sample. Physical eligibility is sampled below.
 /// Ends recipe lessons that this receiver was carrying, telling its listeners they were interrupted.
 /obj/structure/telecom/proc/interrupt_node_reception()
+	if (civ_radio_music)
+		civ_radio_music.equipment_interrupted(src)
 	for (var/obj/structure/telecom/station/S in active_node_lesson_stations.Copy())
 		if (S == src)
 			S.stop_node_lesson()

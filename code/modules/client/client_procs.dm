@@ -386,6 +386,8 @@
 	voice_chat.detach(src)
 	if (midi_key)
 		midi_keyboards().detach(src)
+	if (radio_music_listener)
+		radio_music_listener.close(FALSE)
 	if (autofire)
 		qdel(autofire)
 		autofire = null

@@ -110,7 +110,15 @@ var/global/FREQM = rand(101,120)
 		ui_interact(m)
 
 /obj/structure/radio/ui_actions(ui_key)
-	return list("set_frequency", "receiver", "transmitter")
+	return list("set_frequency", "receiver", "transmitter", "radio_music")
+
+/obj/structure/radio/ui_act(action, list/params, mob/viewer, datum/nanoui/ui)
+	if (action != "radio_music")
+		return ..()
+	var/mob/living/human/H = viewer
+	if (istype(H) && src.user == H && H.z == z && get_dist(H, src) <= 1 && radio_tuning_available(src, H))
+		civ_radio_music_service().open_receiver(src, H)
+	return TRUE
 
 /obj/structure/radio/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	var/style = "Radio Receiver/Transmitter"
@@ -118,7 +126,9 @@ var/global/FREQM = rand(101,120)
 		style = "Radio Receiver"
 	if (!receiver && transmitter)
 		style = "Radio Transmitter"
-	radio_panel(src, viewer, style, check_power() == FALSE && powerneeded > 0, ui, force_open)
+	var/unpowered = check_power() == FALSE && powerneeded > 0
+	var/music = !unpowered && music_channel() && civ_radio_music_service().has_radio_tracks
+	radio_panel(src, viewer, style, unpowered, ui, force_open, music)
 
 /// Broadcasts msg from speaker over this radio using the given verbage.
 /obj/structure/radio/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
@@ -148,7 +158,7 @@ var/global/FREQM = rand(101,120)
 
 // The radio's window: its frequency and the switches this set has.
 /// Opens the radio panel window for user on radio R, showing frequency and power controls.
-/proc/radio_panel(obj/R, mob/user, style, unpowered, datum/nanoui/ui, force_open = TRUE)
+/proc/radio_panel(obj/R, mob/user, style, unpowered, datum/nanoui/ui, force_open = TRUE, music = FALSE)
 	var/list/rows = list()
 	if (unpowered)
 		rows += list(panel_row("Power", "Off", "warn"))
@@ -158,6 +168,8 @@ var/global/FREQM = rand(101,120)
 			rows += list(panel_row("Transmitter", R:transmitter_on ? "On" : "Off", R:transmitter_on ? "good" : "muted", list(panel_button(R:transmitter_on ? "Turn off" : "Turn on", "transmitter"))))
 		if (R:receiver)
 			rows += list(panel_row("Receiver", R:receiver_on ? "On" : "Off", R:receiver_on ? "good" : "muted", list(panel_button(R:receiver_on ? "Turn off" : "Turn on", "receiver"))))
+		if (music)
+			rows += list(panel_row("Radio music", buttons = list(panel_button("Listen to music", "radio_music"))))
 	R.open_panel(user, R.name, 400, 300, list(panel_section(style, rows = rows)), ui = ui, force_open = force_open)
 
 // Prompts can suspend while either participant moves or becomes unusable.
@@ -186,6 +198,7 @@ var/global/FREQM = rand(101,120)
 			if (!input || !radio_tuning_available(R, user) || input == R:freq)
 				return
 			R:freq = input
+			civ_radio_music?.box_changed(R)
 			to_chat(user, "Frequency set to <b>[R:freq]</b>.")
 			R:do_html(user)
 			return
@@ -195,6 +208,7 @@ var/global/FREQM = rand(101,120)
 			if (!input || !radio_tuning_available(R, user))
 				return
 			R:freq = sanitize_integer(input, min=150, max=300, default=150)
+			civ_radio_music?.box_changed(R)
 			to_chat(user, "Frequency set to [R:freq]kHz.")
 			R.desc = "Used to communicate with distant places. Set to [R:freq]kHz."
 			R:do_html(user)
@@ -203,6 +217,7 @@ var/global/FREQM = rand(101,120)
 	if (href_list["receiver"])
 		if (R:receiver)
 			R:receiver_on = !R:receiver_on
+			civ_radio_music?.box_changed(R)
 			R:do_html(user)
 			return
 

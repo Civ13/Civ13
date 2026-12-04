@@ -26,6 +26,8 @@ def normalise(text):
     # Tuning still accepts the same frequencies, but commits only with current access.
     text = text.replace('if (QDELETED(R) || QDELETED(user) || user.lying)', 'if (!user || user.lying)')
     text = text.replace(' || !radio_tuning_available(R, user)', '')
+    # Box music invalidation is independent of the existing radio controls.
+    text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
     lines = []
     for line in text.splitlines():
         line = re.sub(r'//.*', '', line).rstrip()

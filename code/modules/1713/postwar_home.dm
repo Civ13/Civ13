@@ -503,6 +503,62 @@ var/global/list/postwar_air_conditioners
 	powerneeded = 4
 	max_records = POSTWAR_JUKEBOX_RECORDS
 
+/// Returns whether H can operate the controls for approved digital tracks.
+/obj/structure/postwar_appliance/music_player/jukebox/proc/can_use_approved_music(mob/living/human/H)
+	return !QDELETED(src) && !QDELETED(H) && anchored && isturf(loc) && H.z == z && !H.lying && can_use(H)
+
+/// Uses the same local hearing area as a vinyl record.
+/obj/structure/postwar_appliance/music_player/jukebox/proc/approved_music_audience()
+	return hearers(POSTWAR_MUSIC_REACH, get_turf(src))
+
+/obj/structure/postwar_appliance/music_player/jukebox/attack_hand(mob/living/human/H)
+	if (running || !civ_radio_music_service().has_jukebox_tracks)
+		return ..()
+	if (!can_use_approved_music(H))
+		return
+	var/datum/civ_radio_music/music = civ_radio_music
+	var/list/playing = music.local_playing[src]
+	var/list/owned = playing ? null : music.jukebox_tracks(H)
+	if (!playing && !owned.len)
+		return ..()
+	var/list/choices = list()
+	if (playing)
+		choices += "Listen to jukebox"
+		if (playing["owner"] == music.jukebox_account(H))
+			choices += "Stop approved MP3"
+	else
+		choices += "Vinyl records"
+		choices += "Play my approved MP3"
+	var/choice = player_input(H, "Choose how to use the jukebox.", name, null, "anything", choices, TRUE)
+	if (!can_use_approved_music(H) || running || music.local_playing[src] != playing)
+		return
+	switch(choice)
+		if ("Vinyl records")
+			return ..()
+		if ("Listen to jukebox")
+			return music.open_jukebox(src, H)
+		if ("Stop approved MP3")
+			if (playing["owner"] == music.jukebox_account(H))
+				music.stop_jukebox(src)
+		if ("Play my approved MP3")
+			var/id = owned.len == 1 ? owned[1] : player_input(H, "Choose your approved track ID.", name, null, "anything", owned, TRUE)
+			if (id && !music.start_jukebox(src, H, id))
+				to_chat(H, SPAN_WARNING("The jukebox could not start that track. Check power and try again."))
+
+/obj/structure/postwar_appliance/music_player/jukebox/start_music()
+	if (civ_radio_music?.local_playing?[src])
+		return FALSE
+	return ..()
+
+/obj/structure/postwar_appliance/music_player/jukebox/update_icon()
+	. = ..()
+	if (civ_radio_music?.local_playing?[src])
+		icon_state = "[base_state]_on"
+
+/obj/structure/postwar_appliance/music_player/jukebox/Destroy()
+	civ_radio_music?.stop_jukebox(src)
+	return ..()
+
 /// Returns the list of vinyl records inside the music player.
 /obj/structure/postwar_appliance/music_player/proc/records()
 	. = list()
