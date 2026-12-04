@@ -3892,3 +3892,6 @@ RECIPE: /material/bronze/,bronze hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,
 RECIPE: /material/iron/,iron hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,steel
 //**| END GENERATED TOOL MATERIAL VARIANTS |**
+
+RECIPE: /material/copper/,shore power outlet,/obj/structure/civ_generator/shore_port/outlet,4,65,1,1,electrical,105,0,0,8,null
+RECIPE: /material/copper/,vehicle power inlet,/obj/structure/civ_generator/shore_port/inlet,4,65,1,1,electrical,105,0,0,8,null

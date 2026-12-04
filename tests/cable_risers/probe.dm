@@ -210,6 +210,7 @@ var/global/riser_failures = 0
 		riser_check("battery discharge is not a charging source across risers", top.reserve_battery_charge(40), 0)
 		riser_check_bulb_removal()
 		riser_check_modular_power()
+		riser_shore_power()
 	catch (var/exception/E)
 		world.log << "RISER EXCEPTION: [E.name] [E.file]:[E.line]"
 		riser_failures++
@@ -217,3 +218,5 @@ var/global/riser_failures = 0
 	shutdown()
 
 #include "modular_power.dm"
+
+#include "shore_power.dm"
