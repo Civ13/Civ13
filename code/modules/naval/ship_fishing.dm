@@ -164,6 +164,7 @@
 	B.hauling = FALSE
 	if (!done || get_dist(H, B) > 1)
 		return FALSE
+	var/turf/fishing_site = get_turf(B)
 	var/landed = longline_catch(B, H)
 	var/obj/item/weapon/longline/L = new(get_turf(H))
 	H.put_in_hands(L)
@@ -172,7 +173,7 @@
 		to_chat(H, SPAN_NOTICE("The line comes in with [landed] fish on its hooks."))
 		H.adaptStat("dexterity", 1)
 	else
-		var/datum/fishing_ground/G = fishing_ground_at(get_turf(H), FALSE)
+		var/datum/fishing_ground/G = fishing_ground_at(fishing_site, FALSE)
 		to_chat(H, (G && G.available() < 1) ? "The hooks come up bare. These waters are fished out for now." : "The hooks come up bare.")
 	return TRUE
 
