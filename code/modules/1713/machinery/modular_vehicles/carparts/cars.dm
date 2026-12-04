@@ -863,6 +863,8 @@
 	var/atype = "police"
 	var/on = FALSE
 	var/pol_color = "#FF0000"
+	// A pending flash belongs to the activation that scheduled it.
+	var/tmp/flash_generation = 0
 	var/lastsoundcheck = 0
 	var/obj/structure/vehicleparts/frame/control = null
 	var/centered = FALSE
@@ -884,6 +886,7 @@
 		to_chat(usr, "<span class ='warning'>You're not part of the emergency services.</span>")
 		return
 	on = !on
+	flash_generation++
 	if (on)
 		check_color()
 		check_sound()
@@ -920,7 +923,10 @@
 /obj/structure/emergency_lights/proc/check_color()
 	if (on)
 		set_light(7,1,pol_color)
+		var/active_generation = flash_generation
 		spawn(5)
+			if (active_generation != flash_generation)
+				return
 			if (pol_color == "#FF0000")
 				pol_color = "#0000FF"
 			else
@@ -941,7 +947,10 @@
 /obj/structure/emergency_lights/ambulance/check_color()
 	if (on)
 		set_light(7,1,pol_color)
+		var/active_generation = flash_generation
 		spawn(5)
+			if (active_generation != flash_generation)
+				return
 			if (pol_color == "#FF0000")
 				pol_color = "#D3D3D3"
 			else
@@ -957,7 +966,10 @@
 /obj/structure/emergency_lights/police2/check_color()
 	if (on)
 		set_light(7,1,pol_color)
+		var/active_generation = flash_generation
 		spawn(5)
+			if (active_generation != flash_generation)
+				return
 			if (pol_color == "#0000FF")
 				pol_color = "#D3D3D3"
 			else
