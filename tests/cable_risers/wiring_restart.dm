@@ -29,6 +29,7 @@
 	map = new /obj/map_metadata/nomads(locate(1, 1, 1))
 	map.durable_timer_queue().cancel_all()
 	map.persistence = TRUE
+	map.ordinal_age = 8
 
 	if (phase == "save")
 		for (var/x in 5 to 12)
@@ -55,6 +56,24 @@
 		riser_check("restart ship lamp powered before save", lamp.draw_cable_power(), TRUE)
 		engine.on = FALSE
 		engine.power_off_connections()
+		if (!stow_boat)
+			var/turf/dock = locate(6, 8, 1)
+			dock = dock.ChangeTurf(/turf/floor/plating)
+			var/obj/structure/civ_generator/shore_port/outlet/outlet = new(dock)
+			var/obj/structure/civ_generator/shore_port/inlet/inlet = new(engine.loc)
+			riser_check("restart fixture installs the shore outlet and inlet", riser_fastened_shore_port(outlet, H) && riser_fastened_shore_port(inlet, H), TRUE)
+			riser_check("restart fixture wires the shore outlet", riser_wire_device(H, outlet, engine.loc), TRUE)
+			var/obj/item/stack/cable_coil/lead = new(H.loc, 1)
+			H.put_in_active_hand(lead)
+			inlet.attackby(lead, H)
+			H.drop_from_inventory(lead)
+			var/obj/structure/engine/riser_tester/shore_engine = new(dock)
+			if (outlet.powersource)
+				outlet.powersource.connections |= shore_engine
+				shore_engine.connections |= outlet.powersource
+			H.forceMove(dock)
+			inlet.MouseDrop_T(outlet, H)
+			riser_check("an actual live import powers the lamp before the world save", inlet.peer == outlet && !!outlet.peer && !engine.on && lamp.draw_cable_power() && outlet.powersource.powerflow == 70, TRUE)
 		qdel(H)
 		if (stow_boat)
 			var/obj/structure/cable/lead = locate() in engine.loc
@@ -63,6 +82,11 @@
 			cell.stored_energy = 75
 			cell.powersource = lead
 			lead.connections |= cell
+			var/obj/structure/civ_generator/shore_port/inlet/stowed_inlet = new(engine.loc)
+			stowed_inlet.anchored = TRUE
+			stowed_inlet.wiring_frame = lead.wiring_frame
+			stowed_inlet.powersource = lead
+			lead.connections |= stowed_inlet
 			var/obj/structure/boathouse/house = new(locate(5, 5, 1))
 			var/obj/structure/boathouse_stored/record = house.store_boat(ship)
 			riser_check("wired craft is stowed before saving", record?.boat() == ship && lamp.powersource && (cell in lead.connections), TRUE)
@@ -91,6 +115,8 @@
 			riser_check("boathouse hauls out the restored boat", !!house.retrieve_boat(record), TRUE)
 		var/obj/structure/battery/lithium_ion/cell = locate() in locate(7, 8, 1)
 		riser_check("haul-out restores the battery lead and original charge without energizing it", cell?.powersource?.loc == cell?.loc && cell?.stored_energy == 75 && cell.mode == "off", TRUE)
+		var/obj/structure/civ_generator/shore_port/inlet/stowed_inlet = locate() in locate(7, 8, 1)
+		riser_check("haul-out restores the inlet's original local lead without a shore connection", stowed_inlet?.connected() && stowed_inlet.powersource == cell?.powersource && !stowed_inlet.peer && !stowed_inlet.available_output(), TRUE)
 	var/obj/structure/vehicleparts/shipwheel/wheel = locate() in locate(8, 7, 1)
 	var/obj/structure/vehicleparts/axis/ship/ship = wheel?.ship
 	var/obj/structure/engine/internal/gasoline/engine = ship?.engine
@@ -99,7 +125,15 @@
 	var/obj/structure/cable/load = lamp?.powersource
 	riser_check("reload restores both wire mounts on the original frame tiles", source?.mounted_axis() == ship && load?.mounted_axis() == ship && !!ship, TRUE)
 	riser_check("reload restores reciprocal device leads and fuel", engine?.fueltank?.reagents?.total_volume == 23 && (source in engine.connections) && (engine in source.connections) && (lamp in load.connections), TRUE)
-	riser_check("reloaded lamp requires the engine to be started", lamp && !lamp.draw_cable_power(), TRUE)
 	var/mob/living/human/operator = new(locate(6, 8, 1))
+	if (!stow_boat)
+		var/obj/structure/civ_generator/shore_port/outlet/outlet = locate() in locate(6, 8, 1)
+		var/obj/structure/civ_generator/shore_port/inlet/inlet = locate() in locate(7, 8, 1)
+		riser_check("restart restores both ports and leads but no live plug", outlet?.connected() && inlet?.connected() && inlet.powersource == source && !outlet.peer && !inlet.peer && !ship.shore_inlet, TRUE)
+		riser_check("the restored world grid has generation without exporting to the reloaded ship", outlet?.powersource?.rebuild_supply() == 100 && lamp && !lamp.draw_cable_power(), TRUE)
+		inlet?.MouseDrop_T(outlet, operator)
+		riser_check("explicitly replugging the restored ports supplies the original lamp", inlet?.peer == outlet && lamp.draw_cable_power(), TRUE)
+		outlet?.attack_hand(operator)
+		riser_check("unplugging again leaves the restored onboard circuit intact", !inlet?.peer && !lamp.draw_cable_power() && lamp.powersource == load, TRUE)
 	engine?.turn_on(operator)
 	riser_check("normal engine start powers the reloaded lamp", lamp && lamp.draw_cable_power() && load.powerflow == engine.maxpower && load.currentflow == lamp.powerneeded, TRUE)

@@ -478,6 +478,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	return TRUE
 
 /obj/structure/vehicleparts/axis/Destroy()
+	shore_inlet?.unplug_shore()
 	glide_give_back(glide_was, null)
 	release_transform_tiles(transform_tiles)
 	return ..()

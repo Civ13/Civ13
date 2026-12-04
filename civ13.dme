@@ -1438,6 +1438,7 @@
 #include "code\modules\1713\machinery\cables.dm"
 #include "code\modules\1713\machinery\batteries.dm"
 #include "code\modules\1713\machinery\modern_generation.dm"
+#include "code\modules\1713\machinery\shore_power.dm"
 #include "code\modules\1713\machinery\nuclear_generation.dm"
 #include "code\modules\1713\machinery\hydro_power.dm"
 #include "code\modules\1713\machinery\renewable_generation.dm"
