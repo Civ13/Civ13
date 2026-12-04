@@ -130,7 +130,7 @@ class MechanicalPower(unittest.TestCase):
     def test_machines_and_hoists_take_their_time_from_the_drive(self):
         uses = {
             'code/modules/1713/clay_lime_fire.dm': 'do_after(H, driven_time(max(5, round(cost[2] / POTTERS_WHEEL_SPEED))), src)',
-            'code/modules/1713/glass_stone_machines.dm': 'do_after(H, driven_time(MASONS_SAW_TIME), src)',
+            'code/modules/1713/glass_stone_machines.dm': 'do_after(H, driven_time(MASONS_SAW_TIME), src, check_for_repeats = !job)',
             'code/modules/1713/building_site.dm': 'do_after(H, driven_time(CEMENT_MIXER_TIME), src)',
             'code/modules/1713/lifting_machines.dm': 'do_after(H, driven_time(needs_hoist(load) ? heavy_time : haul_time), src)',
         }

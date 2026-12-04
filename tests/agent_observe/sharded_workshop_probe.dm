@@ -166,7 +166,9 @@
 
 /proc/observe_workshop_restart()
 	observe_workshop_setup()
+	observe_check(fcopy("workshop-player-records.json", "data/player_records.json"), "restart retains the home slot journal")
 	observe_check(map_storage.Load_World(), "ordinary sharded world load restores the completed generation")
+	observe_check(map_storage.finish_player_restoration(), "ordinary player restoration reopens workshop admission")
 	var/obj/structure/storage_container/log_chest/C = locate(/obj/structure/storage_container/log_chest) in locate(15, 24, 1)
 	var/obj/structure/sawmill/M = locate(/obj/structure/sawmill) in locate(15, 26, 1)
 	var/list/bodies = map_storage.local_character_bodies("@2workshopone")
@@ -210,4 +212,4 @@
 	if (!observe_study_wait("../workshop-restarted/resume-ready", 55 SECONDS))
 		return
 	var/list/result = observe_workshop_command("workshopone", "resume_workshop", "fresh-resume")
-	observe_check(result?["state"] == "ASSIGNED", "Characters receives a fresh sharded resume receipt")
+	observe_check(result?["state"] == "ASSIGNED", "Characters receives a fresh sharded resume receipt ([result?["state"]] [result?["detail"]])")
