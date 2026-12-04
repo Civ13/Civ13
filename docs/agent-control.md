@@ -1163,17 +1163,19 @@ host acceptance require separate authorization and verification.
 #### Short-term disconnect protection
 
 A player can separately opt into the host's LLM guiding their own character
-to safety after an unexpected disconnect. The server preview permits
-observation, guarded waits of up to five seconds per step, and settling into
-the character's already assigned bed when the character is on its tile. An
-eligible disconnect gets a five-second grace followed by a nonrenewing
-30-second lease. The configured
+to safety after an unexpected disconnect. The server can walk the character
+to their nearby visible assigned bed on the same level and begin ordinary
+sleep. It can take one safe step away from a hostile animal that just attacked
+the character. An eligible disconnect gets a five-second grace followed by a
+nonrenewing 30-second lease. The configured
 `characters`-scope agent can discover this lease under
 `character_list.disconnect_protection`.
 
 Hosts enable the preview with `allow_disconnect_protection <agent>`.
 The player can arm or disarm it with **Toggle Disconnect Protection** (OOC).
-Arming is off by default and applies to the current slot and connection.
+Arming is off by default and requires a current **Verify Discord** link for
+the owner. It applies to the current slot and connection. Unlink or an
+unavailable verifier ends the lease and any pending sleep.
 Gameplay input, a reconnect, or the game's explicit Disconnect action clears
 the grant or arming. The player must arm it again afterward. Submitting a craft
 from the legacy held-stack browser also takes control back. Browsing recipes,
@@ -1183,16 +1185,16 @@ General AI control is a separate mode. Enabling general AI control clears
 disconnect arming. The same host, account and character slot must remain
 eligible throughout the lease.
 
-The observation reports `disconnect_protection.can_settle_bed` when this
-slot's assigned bed is eligible. Submit `{"do":"settle_bed"}` as the only step
-in a guarded queue request. The receipt `settling started` reports that the
-sleep countdown began. The ordinary countdown takes 10 seconds on Gaia and
-two minutes in a qualifying held province. The action lease still expires
-on schedule and admits no further actions while settling. The server ends
-the countdown on reconnect, human takeover, or changed placement,
-assignment, eligibility or host policy. Sleep effects apply only after the
-countdown and a final check. This works from the bed tile. Routing to a bed
-and defense remain future milestones.
+The normal countdown takes 10 seconds on Gaia or two minutes in a qualifying
+held province. The action lease still expires on schedule. The server ends
+the countdown on reconnect, human takeover, or changed placement, assignment,
+eligibility or host policy. Sleep effects apply after the countdown and a
+final check. If there is no safe route, the body stays where it is.
+
+The controller can also request observation and guarded waits of up to five
+seconds each. When the observation reports `disconnect_protection.can_settle_bed`,
+`{"do":"settle_bed"}` can be submitted as the only guarded queue step. The
+receipt `settling started` reports that the countdown began.
 
 Use authoritative client teardown and normal body ownership, followed by
 a short grace period and a second server-side eligibility check. A mob's

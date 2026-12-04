@@ -29,6 +29,70 @@
 		actions += list(list("do" = "wait", "ticks" = 1))
 	return observe_call("queue", C, list("guard" = seen["queue"]["guard"], "_request_id" = "bed-[C.queue_serial]", "actions" = actions))
 
+
+/proc/observe_disconnect_return_route()
+	var/datum/agent_character/disconnect/walker = observe_bed_lease(21)
+	var/mob/living/human/H = walker.body
+	var/obj/structure/bed/B = walker.assigned_bed_here()
+	var/turf/origin = get_turf(H)
+	var/turf/goal = locate(21, 23, 1)
+	B.forceMove(goal)
+
+	var/datum/agent_character/disconnect/reconnected = observe_bed_lease(25)
+	var/mob/living/human/R = reconnected.body
+	var/obj/structure/bed/RB = reconnected.assigned_bed_here()
+	RB.forceMove(locate(25, 20, 1))
+	var/turf/reconnect_origin = get_turf(R)
+	agent_control.check_disconnect_grace(walker)
+	agent_control.check_disconnect_grace(reconnected)
+	sleep(1)
+	var/turf/at_reconnect = get_turf(R)
+	var/reconnect_after_step = reconnected.route_running && at_reconnect != reconnect_origin
+	agent_control.player_reconnected(reconnected.account)
+	sleep(25)
+	observe_check(reconnect_after_step && get_turf(R) == at_reconnect && !R.inducedSSD && !agent_control.disconnect_bed_settling?[reconnected.account], "reconnect interrupts an ordinary route without applying a later step")
+	observe_check(get_turf(H) == goal && get_turf(H) != origin && !!agent_control.disconnect_bed_settling?[walker.account] && !H.inducedSSD, "disconnect protection walks to the exact assigned bed and begins ordinary settling")
+	sleep(10 SECONDS + 3)
+	observe_check(H.inducedSSD && !H.offline_sleep_protected() && get_turf(H) == goal && B.persistence_bed_owner_ckey == walker.owner, "the routed Gaia body completes ordinary vulnerable sleep")
+
+	var/datum/agent_character/disconnect/missing = observe_bed_lease(27, assigned = FALSE)
+	var/mob/living/human/F = missing.body
+	var/turf/stayed = get_turf(F)
+	agent_control.check_disconnect_grace(missing)
+	sleep(4)
+	observe_check(get_turf(F) == stayed && !F.inducedSSD, "a missing assigned bed leaves the body idle")
+	agent_control.revoke_disconnect_protection(missing.account)
+
+	var/datum/agent_character/disconnect/blocked = observe_bed_lease(26)
+	var/mob/living/human/N = blocked.body
+	var/obj/structure/bed/NB = blocked.assigned_bed_here()
+	var/turf/blocked_origin = get_turf(N)
+	NB.forceMove(locate(26, 22, 1))
+	var/obj/obstruction = new(NB.loc)
+	obstruction.density = TRUE
+	agent_control.check_disconnect_grace(blocked)
+	observe_check(get_turf(N) == blocked_origin && !agent_control.disconnect_bed_settling?[blocked.account] && NB.persistence_bed_owner_ckey == blocked.owner, "an obstructed assigned bed leaves the body and the assignment in place")
+	agent_control.revoke_disconnect_protection(blocked.account)
+	qdel(obstruction)
+
+	var/datum/agent_character/disconnect/threatened = observe_bed_lease(28, assigned = FALSE)
+	var/mob/living/human/T = threatened.body
+	var/mob/living/simple_animal/hostile/wolf/W = new(locate(28, 27, 1))
+	W.behaviour = "hostile"
+	W.target_mob = T
+	var/turf/standing = get_turf(T)
+	var/wolf_health = W.health
+	// A target selection alone is not an attack. Use the ordinary wolf action
+	// to produce the same paced bite signal the rescue observes in the game.
+	agent_control.check_disconnect_grace(threatened)
+	observe_check(get_turf(T) == standing, "selected animal target without a recent bite does not trigger retreat")
+	var/bit = W.AttackTarget()
+	observe_check(bit && W.next_melee_attack > world.time, "an ordinary wolf attack records the recent bite signal")
+	agent_control.check_disconnect_grace(threatened)
+	observe_check(get_dist(T, W) > get_dist(standing, W) && W.health == wolf_health && !T.inducedSSD, "an imminent bite triggers one ordinary retreat with no pursuit or strike")
+	agent_control.revoke_disconnect_protection(threatened.account)
+	qdel(W)
+
 /proc/observe_bed_settling_checks()
 	var/obj/map_metadata/observe_probe/M = map
 	var/prior_map_id = map.ID
@@ -122,6 +186,8 @@
 
 	sleep(max(1, at_start + 10 SECONDS + 4 - world.time))
 	observe_check(G.inducedSSD && !G.offline_sleep_protected() && G.loc == GB.loc && GB.persistence_bed_owner_ckey == gaia.owner, "Gaia sleep finishes in place, vulnerable and without changing bed ownership")
+
+	observe_disconnect_return_route()
 
 	map.ID = "bed_province_fixture"
 	var/datum/province_map/P = new

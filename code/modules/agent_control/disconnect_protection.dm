@@ -15,6 +15,7 @@
 	var/datum/agent_identity/controller
 	var/starts_at
 	var/expires_at
+	var/route_running = FALSE
 
 /datum/agent_character/disconnect/still_registered()
 	return agent_control.disconnect_protection_leases?[account] == src
@@ -40,7 +41,7 @@
 	return FALSE
 
 /datum/agent_character/disconnect/permits_queue_step(list/step)
-	if (agent_control.disconnect_bed_settling?[account])
+	if (route_running || agent_control.disconnect_bed_settling?[account])
 		return FALSE
 	if (step["do"] == "settle_bed")
 		return !!assigned_bed_here()
@@ -131,6 +132,120 @@
 		sleep(world.tick_lag)
 	agent_control.revoke_disconnect_protection(lease.account, lease)
 
+// A short, ordinary same-level walk. The assigned bed is the only destination,
+// and its reference is admitted from the character's own visible surroundings.
+/datum/agent_character/disconnect/proc/visible_assigned_bed()
+	var/mob/living/human/H = body
+	var/obj/structure/bed/assigned
+	for (var/obj/structure/bed/B in view(7, H))
+		if (B.persistence_bed_owner_ckey != owner || QDELETED(B))
+			continue
+		if (assigned)
+			return null
+		assigned = B
+	return assigned && H.disconnect_bed_eligible(assigned) ? assigned : null
+
+/datum/agent_character/disconnect/proc/route_step_safe(turf/T)
+	var/mob/living/human/H = body
+	if (!T || T.z != H.z || T.x <= 1 || T.x >= world.maxx || T.y <= 1 || T.y >= world.maxy)
+		return FALSE
+	if (!persistence_character_turf_safe(T, H) || click_route_hazard_turf(T) || sea_layer_cell(T) || flood_band_at(T) >= FLOOD_BAND_WAIST || justice_exile_refusal(H, T))
+		return FALSE
+	return !(locate(/obj/structure/barbwire) in T)
+
+/datum/agent_character/disconnect/proc/route_can_move()
+	var/mob/living/human/H = body
+	return can_drive(controller) && H.canmove && !H.confused && !H.buckled && !H.lying && !H.prone && !H.restrained() && !H.pulling && !H.pulledby && !H.riding && !H.driver && !agent_holds_arrow_controls(H)
+
+/datum/agent_character/disconnect/proc/route_move(turf/T)
+	var/mob/living/human/H = body
+	var/turf/from = get_turf(H)
+	if (!route_can_move() || !route_step_safe(T) || get_dist(T, from) != 1 || !click_route_can_step(H, from, T))
+		return FALSE
+	var/direction = get_dir(from, T)
+	if (direction in cornerdirs)
+		if (!route_step_safe(get_step(from, direction & (NORTH|SOUTH))) || !route_step_safe(get_step(from, direction & (EAST|WEST))))
+			return FALSE
+	try
+		agent_control.agent_walk_step(controller, src, direction, TRUE)
+	catch (var/exception/E)
+		if (E.name != "agent_control_error")
+			throw E
+		return FALSE
+	return route_can_move() && get_turf(H) == T
+
+/// Finds a living non-player animal which just attempted a paced bite against this body.
+/datum/agent_character/disconnect/proc/attacking_animal()
+	var/mob/living/human/H = body
+	for (var/mob/living/simple_animal/A in view(1, H))
+		if (A.stat != CONSCIOUS || A.client || A.target_mob != H || !A.uses_paced_bites() || !A.Adjacent(H))
+			continue
+		if (!(A.behaviour in list("hostile", "hunt", "defends")))
+			continue
+		var/attack_at = A.next_melee_attack - A.melee_attack_cooldown()
+		if (A.next_melee_attack > world.time && world.time >= attack_at && world.time - attack_at <= 2 SECONDS)
+			return A
+	return null
+
+/// Take at most one safe step away from an imminent attack. Never follow or strike.
+/datum/agent_character/disconnect/proc/retreat_from_attack(mob/living/simple_animal/A)
+	var/mob/living/human/H = body
+	var/turf/from = get_turf(H)
+	for (var/direction in cardinal)
+		var/turf/T = get_step(from, direction)
+		if (T && get_dist(T, A) > get_dist(from, A) && route_step_safe(T) && click_route_can_step(H, from, T))
+			return route_move(T)
+	return FALSE
+
+/datum/agent_character/disconnect/proc/return_to_assigned_bed()
+	set waitfor = FALSE
+	if (route_running || queue.len || queue_running || !route_can_move())
+		return
+	route_running = TRUE
+	try
+		run_return_route()
+	catch (var/exception/E)
+		route_running = FALSE
+		throw E
+	route_running = FALSE
+
+/datum/agent_character/disconnect/proc/run_return_route()
+	var/mob/living/simple_animal/attacker = attacking_animal()
+	if (attacker)
+		retreat_from_attack(attacker)
+		return
+	var/mob/living/human/H = body
+	if (assigned_bed_here())
+		start_bed_settling()
+		return
+	var/obj/structure/bed/B = visible_assigned_bed()
+	if (!B)
+		return
+	var/turf/goal = get_turf(B)
+	var/assignment = B.persistence_bed_assigned_at
+	var/list/path = click_route_plan(H, get_turf(H), goal)
+	if (!islist(path) || !path.len || path.len > 12 || path[path.len] != goal)
+		return
+	for (var/turf/T in path)
+		if (!route_step_safe(T))
+			return
+	var/last_health = H.health
+	for (var/turf/T in path)
+		if (next_action > world.time)
+			sleep(min(next_action, expires_at) - world.time)
+		agent_control.reload()
+		if (!route_can_move() || QDELETED(B) || B.loc != goal || B.persistence_bed_owner_ckey != owner || B.persistence_bed_assigned_at != assignment)
+			return
+		attacker = attacking_animal()
+		if (attacker)
+			retreat_from_attack(attacker)
+			return
+		if (H.health < last_health - 0.5 || length(click_route_hostiles_near(H)) || !route_move(T))
+			return
+		last_health = H.health
+	if (assigned_bed_here() == B)
+		start_bed_settling()
+
 /// Returns the host's designated character controller, if it is currently allowed.
 /datum/agent_control/proc/disconnect_controller()
 	if (!disconnect_protection_agent)
@@ -174,7 +289,8 @@
 /// Rechecks eligibility after the actual client teardown has had time to finish.
 /datum/agent_control/proc/check_disconnect_grace(datum/agent_character/disconnect/C)
 	reload()
-	C.can_drive(C.controller)
+	if (C.can_drive(C.controller))
+		C.return_to_assigned_bed()
 
 /// Ends the short action lease without changing an already admitted ordinary sleep timer.
 /datum/agent_control/proc/expire_disconnect_protection(account, datum/agent_character/disconnect/expected, reason = "cancelled: disconnect protection ended")
@@ -273,7 +389,7 @@
 		return
 	disconnect_protection_owner = owner
 	disconnect_protection_link = agent_player_discord_link(owner)
-	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. The preview can wait briefly or settle into this slot's assigned bed if already there."))
+	to_chat(src, SPAN_NOTICE("Disconnect protection is armed for this slot and connection. The preview can walk to a nearby visible assigned bed or retreat a step from an attacking animal."))
 
 #undef AGENT_DISCONNECT_GRACE
 #undef AGENT_DISCONNECT_LEASE
