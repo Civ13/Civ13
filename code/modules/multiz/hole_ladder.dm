@@ -82,7 +82,10 @@
 	if (!P)
 		to_chat(user, SPAN_WARNING("The ladder no longer leads anywhere."))
 		return
-	if (user.a_intent == I_GRAB && !user.get_active_hand())
+	if (user.a_intent == I_GRAB)
+		if (user.get_active_hand())
+			to_chat(user, SPAN_WARNING("You need an empty active hand to take the ladder down."))
+			return TRUE
 		P.remove_ladder(user, src)
 		return
 	to_chat(user, SPAN_NOTICE("You start climbing up \the [src]."))
