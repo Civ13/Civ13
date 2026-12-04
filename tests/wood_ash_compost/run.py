@@ -92,7 +92,7 @@ def main():
              'code/game/objects/structures/factory/factory.dm',
              'code/game/objects/structures/blacksmithing/refining.dm',
              'tests/wood_ash_compost/probe.dm', 'tests/wood_ash_compost/smelter_restore.dm',
-             'tests/wood_ash_compost/run.py']
+             'tests/wood_ash_compost/bloomery_restore.dm', 'tests/wood_ash_compost/run.py']
     metadata = {'head_sha': commit, 'control': args.negative_control,
                 'source_sha256': {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}}
     (args.output / 'metadata.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
