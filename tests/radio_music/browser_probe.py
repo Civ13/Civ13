@@ -77,6 +77,7 @@ def media_server(directory):
                     "-subj", "/CN=radio.example.com", "-days", "1", "-keyout", str(key),
                     "-out", str(cert)], check=True, capture_output=True, timeout=30)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(cert, key)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture) as server:
         server.socket = tls.wrap_socket(server.socket, server_side=True)
@@ -231,7 +232,8 @@ def main():
             for transfer in server.transfers:
                 counts[transfer["status"]] += 1
             assert counts[206] > 0
-            print(json.dumps({"initial": initial, "late_join": late, "retune": retune,
+            print(json.dumps({"tls_minimum": server.socket.context.minimum_version.name,
+                              "initial": initial, "late_join": late, "retune": retune,
                               "jukebox_late_join": jukebox,
                               "jukebox_volume_near": round(near_volume, 3),
                               "jukebox_volume_at_seven_tiles": round(far_volume, 3),
