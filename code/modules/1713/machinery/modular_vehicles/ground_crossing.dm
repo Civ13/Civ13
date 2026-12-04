@@ -228,6 +228,7 @@ var/global/list/ground_crossing_vehicles = null
 		return reason
 	capture = new
 	capture.ignore_ground = TRUE
+	capture.include_wiring = TRUE
 	capture.ground_crew = ready
 	if (!capture.capture(vehicle_axis, TRUE, TRUE))
 		return "The vehicle cannot go on: [capture.last_error || "the vehicle or crew changed"]."
@@ -287,7 +288,7 @@ var/global/list/ground_crossing_vehicles = null
 	if (!islist(E) || E.len != 3 || !region_edge_dir(E[1]) || !isnum(E[2]) || E[2] < 0 || E[2] > 1 || !istext(E[3]) || length(E[3]) > 32)
 		return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
-	return codec.validate(V["record"])
+	return codec.validate(V["record"], include_wiring = TRUE)
 
 /// Returns TRUE when the ground crossing payload P is valid.
 /proc/ground_crossing_payload_ok(list/P)
@@ -315,13 +316,14 @@ var/global/list/ground_crossing_vehicles = null
 		return null
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
-	var/obj/structure/vehicleparts/axis/A = codec.decode(V["record"], pivot)
+	var/obj/structure/vehicleparts/axis/A = codec.decode(V["record"], pivot, include_wiring = TRUE)
 	if (!istype(A))
 		if (A)
 			qdel(A)
 		return null
 	var/datum/extraction_vehicle_transfer/transfer = new
 	transfer.ignore_ground = TRUE
+	transfer.include_wiring = TRUE
 	if (transfer.capture(A, TRUE))
 		for (var/obj/O in vehicle_storage_objects(transfer.parts))
 			O.should_save = initial(O.should_save)

@@ -124,6 +124,42 @@
 	riser_check("a frame removed alone detaches its cable and consumer", mount && !load.wiring_frame && !L.powersource && !L.draw_cable_power(), TRUE)
 	E.on = FALSE
 
+/proc/riser_submarine_power(mob/living/human/H)
+	map.sea_layer_surface_z = 3
+	for (var/x in 22 to 31)
+		for (var/y in 1 to 7)
+			new /turf/floor/beach/water/deep/saltwater(locate(x, y, 3))
+			new /turf/floor/beach/water/deep/saltwater/underwater/sea_layer(locate(x, y, 2))
+	var/obj/structure/vehicleparts/axis/ship/submarine/S = build_submarine(locate(24, 2, 3))
+	var/obj/structure/engine/internal/E = S?.engine
+	if (!E)
+		riser_check("working modular submarine builds", FALSE, TRUE)
+		return
+	var/turf/source = get_turf(E)
+	var/turf/site = get_step(source, WEST)
+	if (modular_wiring_frame(site)?.axis != S)
+		site = get_step(source, EAST)
+	var/obj/structure/lamp/lamp_small/L = new(site)
+	riser_check("submarine engine and lamp accept held cable on their own frames", riser_wire_device(H, E, site) && riser_wire_device(H, L, source), TRUE)
+	var/obj/structure/cable/load = L.powersource
+	if (!load)
+		return
+	E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
+	E.turn_on(H)
+	riser_check("running submarine engine powers its lamp at the surface", L.draw_cable_power() && load.powerflow == E.maxpower, TRUE)
+	var/obj/structure/cable/seabed = riser_cable(load.x, load.y, 2)
+	var/turf/below = get_turf(seabed)
+	S.moving = TRUE
+	riser_check("refused dive keeps the original circuit on the surface", !!S.change_depth(TRUE) && L.z == 3 && L.powersource == load && L.draw_cable_power(), TRUE)
+	S.moving = FALSE
+	var/refusal = S.change_depth(TRUE)
+	riser_check("ballast dive carries the same powered circuit below ([refusal])", !refusal && S.submerged && L.z == 2 && load.mounted_axis() == S && L.powersource == load && L.draw_cable_power(), TRUE)
+	riser_check("cable on the seabed stays separate", seabed.loc == below && !seabed.rebuild_supply(), TRUE)
+	refusal = S.change_depth(FALSE)
+	riser_check("surfacing carries the same circuit back up ([refusal])", !refusal && !S.submerged && L.z == 3 && L.powersource == load && L.draw_cable_power(), TRUE)
+	E.on = FALSE
+	map.sea_layer_surface_z = 0
+
 /proc/riser_hand_vertical(mob/living/human/H)
 	var/turf/lower = locate(20, 4, 1)
 	var/turf/upper = locate(20, 4, 2)
@@ -176,3 +212,4 @@
 	riser_adjacent_vehicles(H)
 	riser_ship_power(H)
 	riser_aircraft_power(H)
+	riser_submarine_power(H)

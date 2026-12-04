@@ -22,7 +22,9 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--restart-only', action='store_true', help='Run the full-world wired vehicle save and fresh-process import')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--restart-only', action='store_true', help='Run the full-world wired vehicle save and fresh-process import')
+    mode.add_argument('--aircraft-only', action='store_true', help='Run the two-process wired aircraft crossing')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     if any(args.output.iterdir()):
@@ -66,14 +68,16 @@ def main():
             (work / 'data').mkdir()
             shutil.copytree(ROOT / 'config/names', work / 'config/names')
             (work / 'config/config.txt').write_text('# Isolated wiring fixture\n', encoding='utf-8')
-            phases = ('save', 'load') if args.restart_only else ('', 'save', 'load')
-            for phase in phases:
+            restart = [('restart-save', 'wiring_restart=save'), ('restart-load', 'wiring_restart=load')]
+            aircraft = [('aircraft-depart', 'wired_aircraft=depart'), ('aircraft-arrive', 'wired_aircraft=arrive')]
+            phases = restart if args.restart_only else aircraft if args.aircraft_only else [('runtime', '')] + restart + aircraft
+            for phase, parameters in phases:
                 (work / 'result.txt').unlink(missing_ok=True)
-                log_name = f'restart-{phase}.log' if phase else 'runtime.log'
+                log_name = f'{phase}.log'
                 result = subprocess.run([str(daemon), str(work / generated[3].name),
                                          *(['-invisible', '-close'] if os.name == 'nt' else []),
                                          '-trusted', '-log', log_name,
-                                         '-params', f'wiring_restart={phase}'], cwd=work,
+                                         '-params', parameters], cwd=work,
                                         capture_output=True, text=True, timeout=120, creationflags=flags)
                 diagnostics = result.stdout + result.stderr
                 if (work / log_name).exists():
@@ -82,9 +86,11 @@ def main():
                 result_path = work / 'result.txt'
                 actual = result_path.read_text(encoding='utf-8').strip() if result_path.exists() else ''
                 if result_path.exists():
-                    shutil.copy2(result_path, args.output / (f'restart-{phase}.txt' if phase else 'result.txt'))
+                    shutil.copy2(result_path, args.output / (f'{phase}.txt' if phase != 'runtime' else 'result.txt'))
                 if result.returncode or not actual.startswith('PASS') or 'runtime error:' in diagnostics.lower():
                     raise RuntimeError(f'Expected PASS, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
+                if phase == 'aircraft-depart':
+                    shutil.copy2(work / 'aircraft-payload.json', args.output / 'aircraft-payload.json')
                 print(actual)
     finally:
         for path in generated:

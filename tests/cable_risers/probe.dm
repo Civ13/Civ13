@@ -97,6 +97,12 @@ var/global/riser_failures = 0
 	OpenPort("none")
 	sleep(1)
 	try
+		var/air_phase = world.params["wired_aircraft"]
+		if (air_phase)
+			riser_aircraft_transfer(air_phase)
+			text2file("[riser_failures ? "FAIL" : "PASS"]: wired aircraft [air_phase] failures=[riser_failures]", "result.txt")
+			shutdown()
+			return
 		var/phase = world.params["wiring_restart"]
 		if (phase)
 			riser_wiring_restart(phase)
@@ -227,3 +233,5 @@ var/global/riser_failures = 0
 
 #include "shore_power.dm"
 #include "wiring_restart.dm"
+
+#include "aircraft_transfer.dm"

@@ -21,20 +21,26 @@ again, and check that neighboring vehicles and overlapping world wires stay
 separate. A fueled modular ship retains its original cables, riser and lamp
 through helm turns and a checked step. A light plane retains the same grid
 through takeoff. Cutting a cable and moving its frame alone detach the load.
-The aircraft's bounded crossing capture refuses unsupported installed wiring
-without taking the original network apart.
-
-Not covered: connected-client use, a native world save and import of a riser
-pair on a multi-level map, and dug-cave or building-level maps (their level order comes
-from the same helpers).
 
 The same runner saves a wired modular ship and restores it in a second fresh
 BYOND process. Run just this check with `--restart-only`. The fixture uses
 disposable world files, checks the restored frame ownership, wire links and
 fuel, then starts the restored engine through the game proc to power its lamp.
 
-The hosted naval crossing probe in `tests/naval_carrier/crossing_probe.dm`
-round-trips a separate built two-deck hull through the production payload and
-arriving crew's ship builder. It checks original-source refusal, a blocked
-upper berth, and the restored circuit. Cars and aircraft still use a separate
-bounded record that refuses fitted wiring.
+`--aircraft-only` starts two fresh BYOND processes for the fixed-wing crossing.
+The departure fixture uses the ordinary flight preparation and the arrival
+uses the ordinary payload reader and aircraft builder. The pilot retries
+after an off-aircraft lead is refused. The arriving lamp works after flight
+resumes, with the mounted cables and stored battery energy preserved.
+
+| Vehicle | Ownership and crossing path | Coverage |
+| --- | --- | --- |
+| Built surface hull | Hull tiller and built craft, sea-voyage record | `tests/naval_carrier/crossing_probe.dm` checks source refusal, a blocked upper berth, and the restored circuit across two decks. |
+| Built airship | Airship helm, single-deck airship voyage record | `tests/airship_hull/voyage_probe.dm` checks source refusal, a wired arrival, and the legacy unwired record. |
+| Modular wheeled and tracked vehicles | Car axis and frames, ground gate and shared planar record | `tests/ground_crossing/recovery_probe.dm` exercises ordinary steering, a refused escrow and retry, and a rebuilt working load. |
+| Modular fixed-wing aircraft | Aircraft axis and frames, flight gate and shared planar record | The two-process fixture covers the departure and arrival described above. |
+| Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular surface ship covers local motion and a full restart. Submarine dive and surface with a fitted circuit still need a dedicated validation. Boathouse stow and haul-out are separate local storage operations. |
+
+Region fixtures use isolated payloads and simulated responses. Dream Seeker
+use, a live region pair, dug-cave and building-level maps, and wired boathouse
+stow and haul-out remain open.
