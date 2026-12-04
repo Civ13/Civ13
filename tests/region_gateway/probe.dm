@@ -567,8 +567,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("session/custody_loss_releases_queued_authority", r?["result"]?["reason"] == "custody_unconfirmed" && !agent_character_for(H) && C.queue_generation > generation && !C.queue.len && C.queue_results.len == 1 && !C.queue_results[1]["ok"])
 	status["state"] = "CLEAR"
 	H.region_arrival_pending = TRUE
-	r = gateway_probe_session_request("character_session", "managed", resume)
-	gateway_probe_check("session/pending_arrival_keeps_ordinary_claim", r?["result"]?["reason"] == "character_recovery" && H.region_arrival_pending && !agent_character_for(H))
+	r = gateway_probe_session_request("character_session", "managed", list())
+	gateway_probe_check("session/arrival_status_does_not_consume_claim", r?["result"]?["state"] == "ready" && H.region_arrival_pending && !agent_character_for(H))
 	H.region_arrival_pending = FALSE
 	r = gateway_probe_session_request("character_session", "managed", resume)
 	var/new_grant = r?["result"]?["character"]
@@ -753,7 +753,10 @@ var/global/gateway_probe_runtime_error = FALSE
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	var/mode = world.params["managed_first_join"]
-	if (mode == "1" || mode == "cold")
+	var/route_region = world.params["managed_travel"]
+	if (route_region)
+		gateway_probe_managed_travel(route_region)
+	else if (mode == "1" || mode == "cold")
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
 		transfer_bridge = bridge
 		if (mode == "cold")

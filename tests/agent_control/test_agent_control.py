@@ -2897,7 +2897,8 @@ class TravelTests(unittest.TestCase):
     def test_gate_accepts_agent_bodies(self):
         gate = (ROOT / "code/modules/persistence/region_travel.dm").read_text(encoding="utf-8")
         self.assertIn("!user.client && !agent_travel_account(user)", gate)
-        self.assertIn("H.persistence_owner_ckey = agent_travel_account(H)", gate)
+        self.assertIn("var/owner = departure_account(H)\n\t\tif(!owner) return\n\t\tH.persistence_owner_ckey = owner", gate)
+        self.assertIn("/obj/structure/region_gate/proc/departure_account(mob/living/human/H)\n\treturn agent_travel_account(H)", gate)
         self.assertIn("agent_note_departure(H, destination, destination_name())", gate)
         reclaim = (ROOT / "code/modules/persistence/player_reclaim.dm").read_text(encoding="utf-8")
         self.assertIn("is_account_key(account) || is_agent_account(account)", reclaim)

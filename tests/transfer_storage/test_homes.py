@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 from tools.transfer_storage.agent import make_server  # noqa: E402
 from tools.transfer_storage.coordinator import Coordinator, call  # noqa: E402
-from tools.transfer_storage.region import RegionStore, TransferError  # noqa: E402
+from tools.transfer_storage.region import OUT, RegionStore, TransferError  # noqa: E402
 
 TOKENS = {'alpha': 'a' * 40, 'beta': 'b' * 40, 'gamma': 'c' * 40}
 
@@ -84,6 +84,21 @@ class HomeTests(unittest.TestCase):
         self.coordinator.homes_once()
         self.assertEqual('HOME', self.ask('alpha', owner))
         self.assertEqual(0, self.coordinator.homes_once())
+
+    def test_managed_escrow_requires_current_local_custody(self):
+        owner = '@2managed@ada'
+        payload = json.dumps({'kind': 'character', 'owner': owner})
+        self.stores['alpha'].enroll('beta', OUT)
+        with self.assertRaisesRegex(TransferError, 'custody is not clear'):
+            self.stores['alpha'].begin_escrow('beta', [payload], fast=True)
+        self.assertEqual('PENDING', self.ask('alpha', owner))
+        self.coordinator.homes_once()
+        self.ask('alpha', owner, 'depart', 'beta')
+        self.coordinator.homes_once()
+        self.assertEqual('beta', self.coordinator.home(owner))
+        with self.assertRaisesRegex(TransferError, 'custody is not clear'):
+            self.stores['alpha'].begin_escrow('beta', [payload], fast=True)
+        self.assertEqual([], self.stores['alpha'].status()['active'])
 
     def test_a_trip_moves_the_home_and_blocks_the_source_meanwhile(self):
         self.ask('alpha', 'val')

@@ -894,13 +894,16 @@ var/global/list/region_travel_carry_types = list(
 		lobby.spawning = FALSE
 		return FALSE
 	H.record_persistence_owner()
+	region_travel_finish_claim(H)
+	qdel(lobby)
+	return TRUE
+
+/proc/region_travel_finish_claim(mob/living/human/H)
 	H.region_travel_tongue_notes()
 	H.note_birth_chart()
 	region_admin_send_claimed(H)
 	to_chat(H, SPAN_NOTICE("You arrive in [shard_group.enabled ? shard_group.name : "a new land"]."))
 	H.magic_era_felt() // magic_era.dm
-	qdel(lobby)
-	return TRUE
 
 /mob/new_player/Login()
 	. = ..()
@@ -1035,11 +1038,11 @@ var/global/list/region_travel_carry_types = list(
 	// From here they are held still, with what they ride or pull guarded, until
 	// they leave or stay (travel_hold.dm).
 	var/datum/travel_hold/hold = travel_hold_begin(list(H), destination_name(), travel_hold_belongings(H))
-	travel_confirmed(H)
+	travel_confirmed(H, hold)
 	travel_hold_end(hold)
 
 // The rest of travel(), once they said yes and are held still.
-/obj/structure/region_gate/proc/travel_confirmed(mob/living/human/H)
+/obj/structure/region_gate/proc/travel_confirmed(mob/living/human/H, datum/travel_hold/hold)
 	var/reason
 	var/list/items
 	// The prompt slept: check everything again.
@@ -1065,11 +1068,16 @@ var/global/list/region_travel_carry_types = list(
 	if(H.client)
 		H.record_persistence_owner()
 	else
-		H.persistence_owner_ckey = agent_travel_account(H)
+		var/owner = departure_account(H)
+		if(!owner) return
+		H.persistence_owner_ckey = owner
 	var/result = depart(H)
 	if(result != "departed")
 		to_chat(H, SPAN_WARNING(result))
 		player_activity.travel_refused(H, destination, result)
+
+/obj/structure/region_gate/proc/departure_account(mob/living/human/H)
+	return agent_travel_account(H)
 
 // A player turned back because the destination's server is stopped and kept
 // down: tell the admins once per land every REGION_STOPPED_ALERT_COOLDOWN, since
@@ -1254,7 +1262,12 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars)
+	var/datum/callback/crossing_authority
+	if (istype(src, /obj/structure/region_gate/land_edge))
+		var/obj/structure/region_gate/land_edge/edge = src
+		if (edge.managed_controller)
+			crossing_authority = CALLBACK(edge, TYPE_PROC_REF(/obj/structure/region_gate/land_edge, managed_escrow_current))
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, crossing_authority)
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)

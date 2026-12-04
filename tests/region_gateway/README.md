@@ -64,6 +64,18 @@ files in a second DreamDaemon with a fresh session registry. It verifies that
 the existing body waits for custody and that first Join cannot replace it.
 Actual regional arrival and post-death re-entry are separate acceptance cases.
 
+Pass `--managed-travel` with a fresh evidence directory for a native round
+trip. Two separate closed DreamDaemon processes start on small land fixtures
+using the authored North and South America land edges. A file relay carries
+the game's bridge requests to isolated loopback Transfer Storage agents.
+Their SQLite journals and coordinator decide escrow, import and each
+region's home snapshot.
+Peer readiness is fixture input. The authenticated worker walks outward in
+each direction, and the same slot resumes only after the local store reports
+clear custody. The fixture checks that arrivals preserve carried belongings,
+learned research and skills, that replay leaves one body, and that source
+handles cannot drive the returned character.
+
 The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
 When the active character has a saved portrait, the wall frame and its
 close-up show that portrait to its owner only, using the same frame in both

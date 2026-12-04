@@ -291,8 +291,18 @@ cooldown, combat and crafting rules apply.
 
   A home that already exists requires Continue. If an interrupted first Join
   leaves a home with no saved body, the worker waits with that home intact.
-  Arrival claim, post-death entry, and returns that need relocation or sleep
-  recovery remain separate from first Join.
+  Post-death entry and returns that need relocation or sleep recovery remain
+  separate from first Join.
+
+  A managed character on foot can use ordinary outward movement at a mapped
+  land edge when the destination is awake. The transfer store confirms the
+  exact slot's source custody before escrow. Successful departure ends the
+  source handle and queued work. Continue on the destination using its
+  `character_session` action after its own directory confirms custody; the
+  ordinary arrival supplies the body, research, skills and carried items.
+  Region watchers connect to a configured region. This stage covers on-foot
+  crossings into awake lands. Ada's departure from Gaia still needs boat
+  travel in a managed session because Gaia has no land edge to another region.
 
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the

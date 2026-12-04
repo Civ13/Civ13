@@ -37,7 +37,7 @@ def sources(root=ROOT):
                      ('code\\controllers\\mc\\globals.dm', PREFIX + '_globals.dm')]:
         dme = replace_once(dme, old, new)
     dme = re.sub(r'^#include ".*\.dmm".*$', '', dme, flags=re.M)
-    dme += '\n#include "tests/region_gateway/probe.dm"\n'
+    dme += '\n#include "tests/region_gateway/probe.dm"\n#include "tests/region_gateway/managed_travel.dm"\n'
     return {PREFIX + '_world.dm': world, PREFIX + '_globals.dm': globals_source, PREFIX + '.dme': dme}
 
 
@@ -58,9 +58,13 @@ def run_fixture(daemon, evidence, flags, head, mode, expected):
                               '-params', params, '-log', log], cwd=evidence, capture_output=True,
                              timeout=120, creationflags=flags)
     (evidence / f'daemon{suffix}.log').write_bytes(runtime.stdout + runtime.stderr)
-    diagnostics = (evidence / log).read_text(encoding='utf-8', errors='replace')
-    diagnostics += (runtime.stdout + runtime.stderr).decode(errors='replace')
-    if runtime.returncode or re.search(r'runtime error|Bad ref|Bad loc|BUG:|## ERROR:', diagnostics, re.I):
+    check_native(evidence, runtime.returncode, head, expected, suffix)
+
+
+def check_native(evidence, returncode, head, expected, suffix=''):
+    diagnostics = (evidence / f'runtime{suffix}.log').read_text(encoding='utf-8', errors='replace')
+    diagnostics += (evidence / f'daemon{suffix}.log').read_text(encoding='utf-8', errors='replace')
+    if returncode or re.search(r'runtime error|Bad ref|Bad loc|BUG:|## ERROR:', diagnostics, re.I):
         raise ValueError('Unexpected native diagnostics; inspect retained logs')
     result = json.loads((evidence / f'result{suffix}.json').read_text(encoding='utf-8'))
     print(json.dumps(result, sort_keys=True), flush=True)
@@ -75,7 +79,9 @@ def main():
     parser.add_argument('--byond-bin', type=Path)
     parser.add_argument('--evidence-dir', type=Path, required=True)
     parser.add_argument('--prepare-only', action='store_true')
-    parser.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
+    modes.add_argument('--managed-travel', action='store_true', help='run the managed on-foot round trip in two native worlds')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
         parser.error('Explicit pinned BYOND bin required for native execution')
@@ -118,6 +124,11 @@ def main():
         if args.first_join:
             run_fixture(daemon, evidence, flags, head, '1', EXPECTED_FIRST_JOIN_CHECKS)
             run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
+        elif args.managed_travel:
+            from travel_fixture import run_managed_travel
+            children = run_managed_travel(daemon, evidence, PREFIX, flags, head)
+            for region, count in (('northamerica', 12), ('southamerica', 8)):
+                check_native(evidence / region, children[region].returncode, head, count)
         else:
             run_fixture(daemon, evidence, flags, head, '', EXPECTED_CHECKS)
     finally:

@@ -551,9 +551,14 @@ class RegionStore(TrainLeaseQueue):
                 raise TransferError('the previous transfer to %s is not acknowledged yet' % peer)
             seq = settled + 1
             tid = transfer_id(self.group, self.region, peer, epoch, seq)
+            manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
+            for owner in character_owners(manifest):
+                if re.fullmatch(r'(?:@[234])?managed@[a-z0-9]+', owner):
+                    custody = self.lobby_account_status(owner)
+                    if custody['state'] != 'CLEAR' or custody['home'] != self.region or custody['home_ttl'] <= 0:
+                        raise TransferError('managed character custody is not clear in this region')
             if train:
                 self.db.execute("UPDATE train_lease SET state='sealed',transfer_id=? WHERE journey=?", (tid, train['journey']))
-            manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
             self.db.execute('INSERT INTO active VALUES (?, ?, ?, ?, ?, ?)', (OUT, peer, seq, tid, manifest, REQUESTED))
             scholars = _scholar_return_records(return_scholars, manifest)
             if scholars:

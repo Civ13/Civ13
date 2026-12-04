@@ -134,7 +134,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Each returns the agent's result list, or null when the effect must not be
 // applied. Callers change the world only after a non-null result, and must
 // not sleep between the call and the world change.
-/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)
+/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/crossing_authority = null)
 	// A land whose own agent is on hold refuses everything sent to it, so what
 	// leaves here would wait in this land's escrow with nobody to tell. Every
 	// way of leaving (trail, ship, aircraft, train, admin send, trade) passes
@@ -176,6 +176,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	else if(needs_birth_chart)
 		if(!shard_group.peer_accepts_birth_chart_records(peer) || shard_group.peer_transfers_held(peer))
 			return null
+	if(crossing_authority && !crossing_authority.Invoke())
+		return null
 	var/list/body = list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0)
 	if(return_scholars) body["return_scholars"] = return_scholars
 	return begin_effect("/escrow", body)

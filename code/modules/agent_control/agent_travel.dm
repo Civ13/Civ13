@@ -29,10 +29,10 @@ var/global/list/agent_departures = list()
 	var/name = copytext(ckey("[agent_name]"), 1, 27)
 	return length(name) ? "agent@[name]" : null
 
-/proc/agent_managed_body_local(mob/living/human/H, owner)
-	if (!istype(H) || QDELETED(H) || H.stat == DEAD || H.persistence_owner_ckey != owner || !isturf(H.loc))
+/proc/agent_managed_body_local(mob/living/human/H, owner, arriving = FALSE, obj/structure/region_gate/land_edge/edge = null)
+	if (!istype(H) || QDELETED(H) || H.stat == DEAD || H.persistence_owner_ckey != owner || (!isturf(H.loc) && (!edge || H.loc != edge)))
 		return FALSE
-	if (H.region_arrival_pending || H.event_return_spot_pending || H.travel_held() || train_escrow_account_held(owner))
+	if ((H.region_arrival_pending && !arriving) || H.event_return_spot_pending || (H.travel_held() && H.travel_hold != edge?.managed_hold) || train_escrow_account_held(owner))
 		return FALSE
 	if (persistence_join_held() || persistence_load_recovery_required || (persistence_active_operation && !persistence_save_active()))
 		return FALSE
@@ -78,8 +78,8 @@ var/global/list/agent_departures = list()
 	managed_home_until = deadline
 	return TRUE
 
-// The dedicated worker can reconnect only to one ordinary, settled body. A
-// request never claims a home, consumes an arrival, creates a life or moves it.
+// Continue the enrolled body, including an ordinary arrival in its confirmed
+// home. The session neither assigns a home nor creates or relocates a body.
 /datum/agent_control/proc/act_character_session(datum/agent_identity/A, list/req)
 	var/owner = managed_session_owner(A)
 	if (!owner)
@@ -101,13 +101,18 @@ var/global/list/agent_departures = list()
 		return list("state" = "waiting", "reason" = "directory_unavailable")
 	if (!map?.persistence || !persistence_bed_return_enabled() || map_storage.character_recovery_unready())
 		return list("state" = "waiting", "reason" = "character_recovery")
+	var/datum/agent_character/session = dedicated_session(A)
+	if (session?.managed_edge?.managed_hold?.active())
+		return list("state" = "waiting", "reason" = "crossing_in_progress")
 	var/deadline = agent_managed_home_deadline(owner)
 	reload()
 	if (managed_session_owner(A) != owner)
 		agent_fail("forbidden", "Managed session enrollment changed.")
 	var/list/bodies = map_storage.local_character_bodies(owner)
 	var/mob/living/human/H = bodies.len == 1 ? bodies[1] : null
-	var/datum/agent_character/session = dedicated_session(A)
+	session = dedicated_session(A)
+	if (session?.managed_edge?.managed_hold?.active())
+		return list("state" = "waiting", "reason" = "crossing_in_progress")
 	if (session && session.body != H)
 		session.end_handover("cancelled: managed slot body changed or became ambiguous")
 	if (deadline <= world.time || !transfer_bridge.ready())
@@ -116,7 +121,10 @@ var/global/list/agent_departures = list()
 		return list("state" = "waiting", "reason" = "custody_unconfirmed")
 	if (!bodies.len)
 		return list("state" = "waiting", "reason" = "ordinary_creation_required")
-	if (!H || persistence_player_claims[owner] || map_storage.character_recovery_unready() || H.region_arrival_pending || H.event_return_spot_pending)
+	if (!H || persistence_player_claims[owner] || map_storage.character_recovery_unready() || H.event_return_spot_pending)
+		return list("state" = "waiting", "reason" = "character_recovery")
+	var/arriving = H.region_arrival_pending
+	if (arriving && region_travel_waiting_body(owner) != H)
 		return list("state" = "waiting", "reason" = "character_recovery")
 	if (H.stat == DEAD)
 		return list("state" = "waiting", "reason" = "ordinary_reentry_required")
@@ -125,7 +133,7 @@ var/global/list/agent_departures = list()
 		return list("state" = "waiting", "reason" = "character_busy")
 	if (C && !C.handover_current(C.queue_generation))
 		C = null
-	if (!C && (!agent_managed_body_local(H, owner) || !map_storage.return_player_eligible(H, owner) || H.inducedSSD || H.buckled || H.riding || H.driver || H.driver_vehicle || H.riding_mob || map_storage.character_return_turf(H) != H.loc))
+	if (!C && (!agent_managed_body_local(H, owner, arriving) || !map_storage.return_player_eligible(H, owner) || H.inducedSSD || H.buckled || H.riding || H.driver || H.driver_vehicle || H.riding_mob || map_storage.character_return_turf(H) != H.loc))
 		return list("state" = "waiting", "reason" = "character_not_ready")
 	if (!req["resume"])
 		return list("state" = C ? "active" : "ready")
@@ -139,9 +147,15 @@ var/global/list/agent_departures = list()
 	C.session_ref = "session:[md5("[world.realtime]|[world.time]|[agent_ref(C)]|[rand(1, 1000000000)]")]"
 	C.awaiting_driver = TRUE
 	C.managed_home_until = deadline
+	if (arriving)
+		H.region_arrival_pending = FALSE
 	agent_characters[H] = C
 	addtimer(CALLBACK(C, TYPE_PROC_REF(/datum/agent_character, expire_managed_session)), max(1, deadline - world.time))
 	persistence_restored_bodies.Remove(owner)
+	if (arriving)
+		if (!H.mind)
+			H.mind_initialize()
+		region_travel_finish_claim(H)
 	audit(A, "character_session", "continued the dedicated managed character", FALSE)
 	persistence_note_played("dedicated managed character continued")
 	return list("state" = "active", "character" = C.session_ref)

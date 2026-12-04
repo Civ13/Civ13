@@ -27,6 +27,7 @@
 	var/client/handover_client
 	var/managed_worker
 	var/datum/agent_identity/session_agent // dedicated identity, with no client or human consent grant
+	var/obj/structure/region_gate/land_edge/managed_edge // the current on-foot crossing, if any
 	var/session_owner
 	var/session_ref // unique to this grant, never carried by the body or save
 	var/managed_home_until
@@ -201,6 +202,8 @@
 			agent_control.reload()
 		if (generation != queue_generation || agent_character_for(body) != src)
 			return FALSE
+		if (managed_edge?.managed_hold?.active() && body.travel_held())
+			return FALSE // reserved for the crossing until escrow decides or the traveller stays
 		if (agent_control.managed_session_owner(session_agent) == session_owner && world.time < managed_home_until && agent_managed_body_local(body, session_owner) && !body.client && !body.key)
 			return TRUE
 		end_handover("cancelled: managed session custody or enrollment changed")

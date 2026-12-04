@@ -229,6 +229,9 @@ var/global/list/region_edge_spans = list()
 	var/obj/structure/vehicle/bicycle/bike = null
 	var/turf/bike_from = null
 	var/bike_held = FALSE
+	var/datum/agent_character/managed_controller
+	var/managed_generation
+	var/datum/travel_hold/managed_hold
 
 /obj/structure/region_gate/land_edge/accepts_arrivals()
 	return FALSE
@@ -296,18 +299,52 @@ var/global/list/region_edge_spans = list()
 
 /obj/structure/region_gate/land_edge/closed_reason()
 	. = ..()
+	if (!. && managed_controller && shard_group.peers[destination]?["state"] != "UP")
+		return "Nobody can walk on until [destination_name()] is awake."
 	// The shared wording speaks of a trail; there is none here.
 	if (. && findtext(., "trail"))
 		if (busy || persistence_save_active())
 			return "You cannot walk on just now. Try again in a moment."
 		return "The land goes on, but nobody can walk on into [destination_name() || "it"] right now."
 
+/obj/structure/region_gate/land_edge/departure_account(mob/living/human/H)
+	var/datum/agent_character/C = managed_controller
+	if (!C)
+		return ..()
+	if (QDELETED(src) || C.managed_edge != src || C.queue_generation != managed_generation || agent_character_for(H) != C || C.body != H)
+		return null
+	var/owner = agent_control.managed_session_owner(C.session_agent)
+	if (!owner || owner != C.session_owner || world.time >= C.managed_home_until || !agent_managed_body_local(H, owner, FALSE, src))
+		return null
+	if (H.client || H.key || H.stat != CONSCIOUS || H.restrained() || H.lying || H.prone || H.pulledby || H.grabbed_by?.len || H.pulling || H.riding || H.riding_mob || H.buckled || H.driver || H.driver_vehicle || (H.loc != loc && H.loc != src))
+		return null
+	return owner
+
+/obj/structure/region_gate/land_edge/travel_confirmed(mob/living/human/H, datum/travel_hold/hold)
+	if (managed_controller)
+		managed_hold = hold
+	return ..()
+
+/obj/structure/region_gate/land_edge/departure_refused(mob/living/human/H)
+	if (!managed_controller)
+		return ..()
+	// The remote build check can yield. Re-check the same grant, hold, and
+	// already-awake route before preparing the ordinary escrow payload.
+	if (!managed_escrow_current())
+		return "The managed character's crossing is no longer authorized."
+	return ..()
+
+/obj/structure/region_gate/land_edge/proc/managed_escrow_current()
+	agent_control.reload()
+	var/mob/living/human/H = managed_controller?.body
+	return istype(H) && managed_hold?.active() && H.travel_hold == managed_hold && crossing?[3] == destination && shard_group.peers[destination]?["state"] == "UP" && departure_account(H)
+
 // A walk across the border takes wounds along (they travel as damage), so
 // unlike a trail it does not ask for full health.
 /obj/structure/region_gate/land_edge/travel_refusal(mob/living/human/H)
 	var/reason = closed_reason()
 	if (reason) return reason
-	if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H)) return "Only players with a BYOND account can travel."
+	if (H.client ? IsGuestKey(H.client.key) : !departure_account(H)) return "Only players with a BYOND account can travel."
 	if ((H.buckled || H.driver || H.driver_vehicle) && !strait_boat_aboard(H)) return "You cannot drive across yet. Get down and walk on."
 	if ((H.riding || H.riding_mob) && !region_edge_mount_record(H)) return "Your mount cannot make the crossing. Get down and walk on."
 	if (H.pulling && !region_edge_led_record(H))
@@ -324,7 +361,12 @@ var/global/list/region_edge_spans = list()
 /mob/living/human/proc/region_edge_step(direction, from_bicycle = FALSE)
 	if (!isturf(loc) || !(direction in cardinal) || (!from_bicycle && !canmove) || stat != CONSCIOUS || restrained() || lying || prone)
 		return FALSE
-	if (pulledby || grabbed_by?.len || (!client && !agent_travel_account(src)))
+	var/datum/agent_character/managed
+	if (!client)
+		var/datum/agent_character/C = agent_handover_in_progress(src)
+		if (C?.session_agent && !from_bicycle && !pulling && !riding && !riding_mob && C.handover_current(C.queue_generation))
+			managed = C
+	if (pulledby || grabbed_by?.len || (!client && !managed && !agent_travel_account(src)))
 		return FALSE
 	if (from_bicycle)
 		var/obj/structure/vehicle/bicycle/B = driver_vehicle
@@ -339,11 +381,11 @@ var/global/list/region_edge_spans = list()
 	if (!region_edge_asking && world.time >= region_edge_asked_at + REGION_EDGE_ASK_COOLDOWN)
 		region_edge_asking = TRUE
 		region_edge_asked_at = world.time
-		region_edge_cross(side, T)
+		region_edge_cross(side, T, managed)
 	return TRUE
 
 // Travels asynchronously so a region opening does not block the input loop.
-/mob/living/human/proc/region_edge_cross(side, turf/T)
+/mob/living/human/proc/region_edge_cross(side, turf/T, datum/agent_character/managed)
 	set waitfor = FALSE
 	var/depth = region_edge_deep_depth(T)
 	var/id = depth ? region_edge_deep_destination(side, region_edge_along(side, T)) : region_edge_destination(side, region_edge_along(side, T))
@@ -352,6 +394,10 @@ var/global/list/region_edge_spans = list()
 		return
 	var/obj/structure/region_gate/land_edge/gate = new(T)
 	gate.destination = id
+	if (managed)
+		gate.managed_controller = managed
+		gate.managed_generation = managed.queue_generation
+		managed.managed_edge = gate
 	gate.crossing = list(side, region_edge_fraction(side, id, T), id)
 	// Underground the crossing carries its depth (region_edge_deep.dm).
 	if (depth)
@@ -393,6 +439,8 @@ var/global/list/region_edge_spans = list()
 		gate.bike_held = FALSE
 	if (!QDELETED(gate))
 		qdel(gate)
+	if (managed?.managed_edge == gate)
+		managed.managed_edge = null
 	if (!QDELETED(src))
 		region_edge_asking = FALSE
 		region_edge_asked_at = world.time

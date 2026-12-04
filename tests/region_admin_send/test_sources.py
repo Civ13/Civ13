@@ -52,13 +52,14 @@ class RegionAdminSendSeams(unittest.TestCase):
         self.assertLess(arrive.index('sea_crossing_arrival_turf(P, incoming)'), arrive.index('region_admin_send_arrival_turf(P, incoming)'))
         self.assertLess(arrive.index('region_admin_send_arrival_turf(P, incoming)'), arrive.index('region_travel_return_trail_turf(P)'))
         self.assertIn('region_admin_send_arrived(H, P, incoming,', arrive)
-        self.assertIn('region_admin_send_claimed(H)', body(TRAVEL, '/proc/region_travel_claim(mob/new_player/lobby, wait = TRUE)'))
+        self.assertIn('region_travel_finish_claim(H)', body(TRAVEL, '/proc/region_travel_claim(mob/new_player/lobby, wait = TRUE)'))
+        self.assertIn('region_admin_send_claimed(H)', body(TRAVEL, '/proc/region_travel_finish_claim(mob/living/human/H)'))
 
     def test_nothing_leaves_for_a_land_whose_agent_is_on_hold(self):
         bridge = read('code/modules/persistence/transfer_bridge.dm')
         group = read('code/modules/persistence/shard_group.dm')
         # Every departure records its escrow here, so one check covers them all.
-        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null)')
+        escrow = body(bridge, '/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/crossing_authority = null)')
         self.assertLess(escrow.index('if(shard_group.peer_transfers_held(peer)) return null'), escrow.index('begin_effect('))
         # A held land says so, and its peers remember it.
         self.assertIn('.["transfers_held"] = 1', body(group, '/datum/shard_group/proc/describe()'))
@@ -217,7 +218,7 @@ class RegionAdminSendSeams(unittest.TestCase):
         # with everyone going together and their vessel guarded.
         travel = body(TRAVEL, '/obj/structure/region_gate/proc/travel(mob/living/human/H)')
         self.assertLess(travel.index('player_alert('), travel.index('travel_hold_begin(list(H), destination_name(), travel_hold_belongings(H))'))
-        self.assertLess(travel.index('travel_confirmed(H)'), travel.index('travel_hold_end(hold)'))
+        self.assertLess(travel.index('travel_confirmed(H, hold)'), travel.index('travel_hold_end(hold)'))
         cross = body(SHIP, '/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)')
         self.assertLess(cross.index('crossing_travel_hold('), cross.index('cross_on('))
         self.assertLess(cross.index('cross_on('), cross.index('travel_hold_end(held)'))
