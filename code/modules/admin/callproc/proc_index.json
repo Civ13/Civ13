@@ -10510,7 +10510,7 @@
 "/obj/structure/rail_works:build_from_sheet": ["mob/living/human/H, obj/item/ship_draught/S", "Has H choose a heading and build the train described by the sheet S. Returns null when refused."],
 "/obj/structure/rail_works:build_train": ["datum/train_draught/D, heading", "Builds the train of draught D heading in heading from the stock. Returns a problem text when it cannot."],
 "/obj/structure/rail_works:centre": ["", "Returns the turf two steps in front of the works, where the train is built."],
-"/obj/structure/rail_works:draw_train": ["mob/living/human/H", "Has H draw the train in front of the works on a blank sheet of paper."],
+"/obj/structure/rail_works:draw_train": ["datum/vehicle_bay_use/use, obj/structure/trains/head", "Has the operator draw the selected train on a blank sheet of paper."],
 "/obj/structure/rail_works:headings": ["", "Returns the two directions a train can be built heading in, to the sides of the works."],
 "/obj/structure/rail_works:missing_research": ["mob/living/human/H, datum/train_draught/D", "Returns the list of research names H lacks to build the draught D."],
 "/obj/structure/rail_works:sheet_refusal": ["mob/living/human/H, datum/train_draught/D", "Returns text saying why the sheet cannot be built by H, or null when it can."],
