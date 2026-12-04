@@ -117,7 +117,7 @@ def urgency(name, level, priorities=None):
     missing = (100.0 - level) / 100.0
     scale = (priorities or {}).get(name, 1.0)
     value = WEIGHTS.get(name, 0.5) * missing * missing * scale
-    if level < CRITICAL.get(name, 0) and scale > 0:
+    if level < CRITICAL.get(name, 0):  # even at priority 0: a critical need always beats work
         value = max(value, CRITICAL_URGENCY + missing)
     return round(value, 3)
 
