@@ -110,6 +110,15 @@ interrupts the transfer agent's receipt report. A final load confirms the
 actual saved body, resumes the same successor and refuses replay. The cold
 source also refuses revival of the old life.
 
+The same command runs a second pair of native worlds through the ordinary
+travel, death, and Join entry points with both processes still running.
+The exact unsaved death cannot authorize Join, and ordinary resuscitation
+wins before commitment. The fixture interrupts the second death's first
+publication after the ordinary save acknowledgment. The next ordinary save
+publishes the eligible corpse. It repeats the proof request, verifies one
+successor through ordinary destination Join and save, and checks that the
+running source refuses revival after the reservation.
+
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two
 closed game processes. A fixture denial at the normal escrow boundary verifies

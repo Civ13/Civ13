@@ -346,17 +346,17 @@ The record belongs to the corpse's completed world-save generation. A load
 retains it only for the matching dead body in the same source group and land.
 If the body is missing, there is no record to load. Ordinary revival clears
 it on that same life and the next completed save supersedes the dead snapshot.
-It has no effect on home release or Join.
 
-On a completed source-world load, the existing authenticated `/load` can
-carry the restored record with the local directory epoch and revision. The
-source agent reports it on its host-only `/accounts` feed while that exact
-generation and directory view remain current and the slot has clear custody
-in the start land. Before sending or retrying `/load`, the game rechecks that
-the same saved corpse still owns the slot and life after the directory lookup.
-Only a load publishes this evidence. A typed managed release records the
+The running source can publish the serialized record through the existing
+authenticated `/save` after the ordinary save is acknowledged. The transfer
+agent accepts only the acknowledged generation and sequence. A completed
+`/load` can supply the restored record if publication was interrupted.
+Both paths recheck the exact corpse, owner and life after looking
+up the directory. The source agent exposes the proof on its host-only
+`/accounts` feed while the generation and directory view remain current and
+the slot has clear custody in the start land. A typed release records the
 exact dead life with the coordinator when the ordinary home move is decided.
-Untyped releases route characters home through the same directory.
+Untyped releases use the ordinary directory routing.
 
 Before reviving that managed source life, the world records its decision with
 the same host's transfer agent. The source store serializes revival against

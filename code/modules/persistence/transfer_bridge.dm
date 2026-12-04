@@ -241,7 +241,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		throw EXCEPTION("Transfer receipt capture exceeded its save limit")
 	return list("generation" = generation, "effects" = effects, "ledger_seq" = ledger_base)
 
-/datum/transfer_bridge/proc/saved(list/capture)
+/datum/transfer_bridge/proc/saved(list/capture, list/source_deaths)
 	set waitfor = FALSE
 	train_escrow_saved()
 	train_arrival_saved()
@@ -260,6 +260,18 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		deferred_agent_departures -= effect_id
 		for(var/list/row in rows)
 			agent_publish_departure(row)
+	if(source_deaths?.len && source_deaths.len <= 64 && result["ledger_seq"] == capture["ledger_seq"] + 1)
+		publish_saved_source_deaths(capture["generation"], result["ledger_seq"], source_deaths)
+
+/datum/transfer_bridge/proc/publish_saved_source_deaths(generation, seq, list/candidates)
+	if(seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	var/list/view = managed_source_death_home_view(current_managed_source_deaths(candidates))
+	if(!view || seq != ledger_base || !fexists("map_saves/save_complete.txt") || trim(file2text("map_saves/save_complete.txt")) != generation) return
+	// The home read can yield through a newer save or an ordinary revival.
+	var/list/records = current_managed_source_deaths(candidates)
+	if(!records.len) return
+	view["records"] = records
+	request("/save", list("generation" = generation, "ledger_seq" = seq, "managed_source_deaths" = view))
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
 	deferred_agent_departures = null
@@ -342,8 +354,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	reconcile_pending = FALSE
 	loaded_source_death_candidates = null
 
-// Pin the directory version once for this load. If it changes or cannot be
-// verified, the agent can still reconcile the ordinary save and effects.
+// The directory version binds a death observation. Ordinary transfer
+// reconciliation still works when the directory cannot be verified.
 /datum/transfer_bridge/proc/managed_source_death_home_view(list/records)
 	if(!records?.len) return null
 	var/list/first = records[1]
@@ -461,7 +473,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	return transfer_bridge.capture(generation)
 
 /map_storage/transfer_saved(list/capture)
-	transfer_bridge.saved(capture)
+	transfer_bridge.saved(capture, persistence_active_operation?.managed_saved_deaths)
 
 /map_storage/transfer_loaded(list/round_state)
 	transfer_bridge.loaded(round_state)

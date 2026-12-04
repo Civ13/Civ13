@@ -120,6 +120,7 @@ var/global/pilot_save_active = FALSE
 // The goods-only pilot has no character receipts in its save operation.
 /datum/persistence_world_operation
 	var/list/managed_join_effects
+	var/list/managed_saved_deaths
 
 var/global/datum/persistence_world_operation/persistence_active_operation
 var/global/datum/shard_group/shard_group = new

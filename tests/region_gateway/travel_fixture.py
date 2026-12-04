@@ -52,7 +52,7 @@ def verify_source_death_transport(directory):
     print('PASS native managed source death through authenticated Transfer Storage', flush=True)
 
 
-def service_requests(directory, url, token, serviced, interrupt_save=False):
+def service_requests(directory, url, token, serviced, interrupt_save=False, *, cold_source=False, live_source=False):
     for request in sorted((directory / 'rpc').glob('request-*.json')):
         if request.name in serviced:
             continue
@@ -61,10 +61,23 @@ def service_requests(directory, url, token, serviced, interrupt_save=False):
         except (OSError, ValueError):
             # DreamDaemon may still be writing the request.
             continue
-        if interrupt_save and message['path'] == '/save':
+        body = message['body'] or {}
+        proof = message['path'] == '/save' and 'managed_source_deaths' in body
+        interrupted = directory / 'live-proof-interrupted'
+        if proof and live_source and (directory / 'live-interrupt-proof').exists() and not interrupted.exists():
+            interrupted.write_text('ready', encoding='utf-8')
+            answer = {'ok': False, 'error': 'fixture interrupts proof publication after ordinary save acknowledgment'}
+        elif proof and cold_source:
+            answer = {'ok': False, 'error': 'fixture exercises cold source publication'}
+        elif interrupt_save and message['path'] == '/save':
             answer = {'ok': False, 'error': 'fixture interrupts before reporting the completed save'}
         else:
-            answer = call(url, token, message['path'], message['body'] or {})
+            answer = call(url, token, message['path'], body)
+            if proof and live_source and answer == {'ok': True, 'result': {'published': True}}:
+                duplicate = call(url, token, '/save', body)
+                if duplicate != answer:
+                    raise ValueError(f'Duplicate live proof changed its acknowledgment: {duplicate}')
+                (directory / 'duplicate-proof.json').write_text(json.dumps(body), encoding='utf-8')
         response = request.with_name(request.name.replace('request-', 'reply-', 1))
         temporary = response.with_suffix('.tmp')
         temporary.write_text(json.dumps(answer), encoding='utf-8')
@@ -150,6 +163,13 @@ def relay_away_reentry_fixture_inputs(source, destination):
         (destination, source, 'spent-receipt.json'),
         (source, destination, 'check-missing-remains'),
         (destination, source, 'away-remains-lost'),
+        (destination, source, 'live-first-death.json'),
+        (source, destination, 'live-no-save-checked'),
+        (destination, source, 'live-second-death.json'),
+        (source, destination, 'live-second-routed'),
+        (destination, source, 'live-proof-interrupted'),
+        (source, destination, 'live-interruption-checked'),
+        (source, destination, 'live-return-saved'),
     ):
         incoming, outgoing = origin / name, target / name
         if incoming.exists() and not outgoing.exists():
@@ -308,7 +328,7 @@ def watch_away_reentry(evidence, worlds, stop):
     (evidence / 'watched-ports.json').write_text(json.dumps(launched), encoding='utf-8')
 
 
-def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away_reentry=False):
+def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away_reentry=False, live_death=False):
     worlds = {}
     children = {}
     seen_homes = []
@@ -358,9 +378,12 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
         try:
             for region, (directory, *_rest) in worlds.items():
                 log = cleanup.enter_context((directory / 'daemon.log').open('wb'))
+                params = f'tested_commit={head}&{mode}={region}'
+                if live_death:
+                    params += '&managed_live_death=1'
                 children[region] = subprocess.Popen(
                     [str(daemon), prefix + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible',
-                     '-close', '-trusted', '-params', f'tested_commit={head}&{mode}={region}',
+                     '-close', '-trusted', '-params', params,
                      '-log', 'runtime.log'], cwd=directory, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
             watcher = None
             if sea or away_reentry:
@@ -372,8 +395,10 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
                     raise TimeoutError('Managed travel fixture did not finish')
                 if watcher and watcher.done():
                     watcher.result()
-                for directory, url, token, serviced in worlds.values():
-                    service_requests(directory, url, token, serviced)
+                for region, (directory, url, token, serviced) in worlds.items():
+                    service_requests(directory, url, token, serviced,
+                                     cold_source=away_reentry and not live_death and region == destination,
+                                     live_source=live_death and region == destination)
                 if away_reentry:
                     relay_away_reentry_fixture_inputs(worlds[source][0], worlds[destination][0])
                 coordinator.relay_once()
@@ -391,10 +416,13 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
                 process.wait()
         # The independent ledger provides the home history, not a claim from DM.
         (evidence / 'homes.json').write_text(json.dumps(seen_homes), encoding='utf-8')
-        expected = [source, destination, source]
+        expected = [source, destination, source, destination, source] if live_death else [source, destination, source]
         if seen_homes != expected or (sea and not refused_first):
             raise ValueError(f'Unexpected authoritative home history: {seen_homes}')
-        if away_reentry:
+        if live_death:
+            if not (worlds[destination][0] / 'duplicate-proof.json').is_file():
+                raise ValueError('No acknowledged proof was replayed in the running source')
+        elif away_reentry:
             releases = []
             for region, (directory, *_rest) in worlds.items():
                 for path in (directory / 'rpc').glob('request-*.json'):

@@ -50,6 +50,9 @@
 	gateway_probe_check("managed_away/worker_cannot_supply_source_death_assertion", asserted?["error"] == "invalid_args" && !length(map_storage.local_character_bodies(owner)))
 	setup.Remove("source_death")
 
+	if (world.params["managed_live_death"])
+		gateway_away_live_start(owner, setup)
+		return
 	text2file("ready", "check-missing-remains")
 	var/missing = gateway_away_wait_for("away-remains-lost")
 	setup["reenter"] = spent_receipt
@@ -150,12 +153,100 @@
 	var/list/observed = gateway_probe_session_request("character_observe", "managed", list("character" = bedless_grant))
 	var/list/action = gateway_probe_session_request("character_act", "managed", list("character" = bedless_grant, "do" = "face", "dir" = "east"))
 	gateway_probe_check("managed_away/bedless_grant_cannot_act_or_provide_memory", observed?["error"] == "forbidden" && !observed?["result"] && action?["error"] == "forbidden")
+	if (world.params["managed_live_death"])
+		gateway_away_live_source(replacement, record)
+		return
 	gateway_probe_check("managed_away/real_save_keeps_exact_source_corpse", record && map_storage.Save_World() && fexists("map_saves/save_complete.txt"))
 	text2file(json_encode(record), "bedless-source.json")
 	if (gateway_away_wait_for("check-missing-remains"))
 		qdel(replacement)
 		if (!length(map_storage.local_character_bodies(owner)))
 			text2file("ready", "away-remains-lost")
+
+// Both worlds stay in the original DreamDaemon. The only interrupted call
+// is the first proof publication, after the ordinary save was acknowledged.
+/proc/gateway_away_live_source(mob/living/human/H, list/first)
+	text2file(json_encode(first), "live-first-death.json")
+	var/checked = gateway_away_wait_for("live-no-save-checked")
+	var/life = H.agent_memory_incarnation
+	var/revived = H.restart_from_death(null)
+	var/owner = H.persistence_owner_ckey
+	var/home
+	for (var/attempt in 1 to 60)
+		var/list/reply = transfer_bridge.request("/lobby/account-status", list("ckey" = owner))?["result"]
+		home = reply?["state"] == "CLEAR" && reply?["home"] == shard_group.region
+		if (home) break
+		sleep(2)
+	gateway_probe_check("bedless_live/ordinary_revival_wins_before_commitment", checked && revived && home && H.stat != DEAD && H.agent_memory_incarnation == life && !H.managed_source_death)
+	if (!home || H.stat == DEAD)
+		return
+	H.death()
+	var/list/record = H.managed_source_death
+	gateway_probe_check("bedless_live/second_death_has_fresh_evidence_for_the_same_life", record && record["life"] == life && record["death"] != first["death"])
+	if (!record)
+		return
+	text2file(json_encode(record), "live-second-death.json")
+	if (!gateway_away_wait_for("live-second-routed"))
+		return
+	text2file("ready", "live-interrupt-proof")
+	var/saved = map_storage.Save_World()
+	var/dropped = gateway_away_wait_for("live-proof-interrupted")
+	gateway_probe_check("bedless_live/ordinary_save_commits_before_interrupted_publication", saved && dropped && fexists("map_saves/save_complete.txt"))
+	if (!gateway_away_wait_for("live-interruption-checked"))
+		return
+	gateway_probe_check("bedless_live/next_ordinary_save_captures_the_same_corpse", map_storage.Save_World() && H.stat == DEAD && H.managed_source_death == record)
+	var/returned = gateway_away_wait_for("live-return-saved")
+	gateway_probe_check("bedless_live/reservation_fences_revival_in_the_still_running_source", returned && H.revive() == FALSE && H.stat == DEAD && !region_home_living_body(owner))
+
+/proc/gateway_away_live_start(owner, list/setup)
+	if (!gateway_away_wait_for("live-first-death.json"))
+		return
+	var/list/first = json_decode(file2text("live-first-death.json"))
+	setup["reenter"] = first["death"]
+	var/list/result = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("bedless_live/exact_unsaved_death_refuses_ordinary_join", result?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+	gateway_probe_check("bedless_live/empty_home_has_an_ordinary_saved_generation", map_storage.Save_World() && !length(map_storage.local_character_bodies(owner)))
+	text2file("ready", "live-no-save-checked")
+	if (!gateway_away_wait_for("live-second-death.json"))
+		return
+	var/list/record = json_decode(file2text("live-second-death.json"))
+	var/routed
+	for (var/attempt in 1 to 60)
+		var/list/reply = transfer_bridge.request("/lobby/account-status", list("ckey" = owner))?["result"]
+		routed = reply?["state"] == "CLEAR" && reply?["home"] == shard_group.region
+		if (routed) break
+		sleep(2)
+	if (!routed)
+		return
+	text2file("ready", "live-second-routed")
+	if (!gateway_away_wait_for("live-proof-interrupted"))
+		return
+	setup["reenter"] = record["death"]
+	result = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("bedless_live/interrupted_publication_has_no_join_authority", result?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+	text2file("ready", "live-interruption-checked")
+	setup["reenter"] = first["death"]
+	result = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("bedless_live/prior_revived_death_cannot_create_a_life", result?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+	setup["reenter"] = record["death"]
+	for (var/attempt in 1 to 160)
+		result = gateway_managed_fixture_call("character_join", setup)
+		if (result?["state"] == "created") break
+		sleep(2)
+	var/mob/living/human/H = region_home_living_body(owner)
+	gateway_probe_check("bedless_live/ordinary_join_uses_the_committed_successor_once", result?["state"] == "created" && H?.original_job_title == "Nomad" && H.agent_memory_incarnation != record["life"] && length(map_storage.local_character_bodies(owner)) == 1)
+	if (!H)
+		return
+	var/reentry_life = H.agent_memory_incarnation
+	var/saved = map_storage.Save_World()
+	var/list/active
+	for (var/attempt in 1 to 80)
+		active = gateway_managed_fixture_call("character_session", list("resume" = TRUE))
+		if (active?["state"] == "active") break
+		sleep(2)
+	result = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("bedless_live/ordinary_save_resumes_same_life_and_replayed_join_cannot_replace_it", saved && active?["state"] == "active" && result?["state"] == "waiting" && H.agent_memory_incarnation == reentry_life && length(map_storage.local_character_bodies(owner)) == 1)
+	text2file("ready", "live-return-saved")
 
 // Each phase runs in a new DreamDaemon with the same completed generation
 // or the next one. The transfer agent and coordinator remain authoritative.

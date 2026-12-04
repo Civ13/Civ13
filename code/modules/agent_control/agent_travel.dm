@@ -286,11 +286,12 @@ var/global/list/agent_departures = list()
 		records += list(list("body" = H, "record" = H.managed_source_death))
 	return records
 
-// The directory lookup and reconciliation retries can yield long enough for
-// the source body to revive or disappear. Only the loaded, unchanged corpse
-// may contribute a record, and the game never sends its in-memory reference.
+// Both save and load reports can yield while reading the directory. Only the
+// unchanged corpse can contribute a record, and its reference stays local.
 /proc/current_managed_source_deaths(list/candidates)
 	var/list/records = list()
+	if (!region_home_enabled() || shard_group.kind != "SURFACE" || shard_group.region == shard_group.start_region)
+		return records
 	for (var/list/candidate in candidates)
 		var/mob/living/human/H = candidate["body"]
 		var/list/record = candidate["record"]

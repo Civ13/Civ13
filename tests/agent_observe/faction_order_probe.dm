@@ -39,7 +39,7 @@
 	H.water = 0
 	Master.start_timer_loop()
 	transfer_bridge.process_one_inactive_dispatch()
-	transfer_bridge.poll_inactive_dispatch()
+	poll_inactive_dispatch(transfer_bridge)
 	observe_custody_stage("faction-start")
 	var/deadline = world.time + 12 SECONDS
 	var/datum/agent_character/inactive_slot/J

@@ -38,6 +38,15 @@ def _load(store, body):
     return {'ledger_seq': seq, 'replay': store.replay()}
 
 
+def _save(store, body):
+    if 'managed_source_deaths' in body:
+        if set(body) != {'generation', 'ledger_seq', 'managed_source_deaths'}:
+            raise TransferError('managed death proof must follow the ordinary save report')
+        return {'published': store.publish_saved_managed_deaths(
+            body['generation'], body['ledger_seq'], body['managed_source_deaths'])}
+    return {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])}
+
+
 def _fast(body):
     """DM's json_encode writes TRUE as 1."""
     return body.get('fast') in (True, 1)
@@ -117,7 +126,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
-        '/save': lambda body: {'ledger_seq': store.report_save(body['generation'], body['effects'], body['ledger_seq'])},
+        '/save': lambda body: _save(store, body),
         '/load': lambda body: _load(store, body),
         # Home worlds: DM asks /account; the coordinator reads /accounts and answers /homes.
         '/account': lambda body: store.account(body['ckey'], body['op'], body.get('region'),

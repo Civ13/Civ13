@@ -177,6 +177,43 @@ class HomeTests(unittest.TestCase):
     def managed_revival(self, source, record, owner=None):
         return call(*source, '/account', {'op': 'managed_revival', 'ckey': owner or record['owner'], 'record': record})
 
+    def test_live_source_death_publication_requires_the_exact_save_acknowledgment(self):
+        payload = self.managed_death_load(typed_release=True)
+        witness = payload.pop('managed_source_deaths')
+        record, = witness['records']
+        source = self.urls['beta'], TOKENS['beta']
+        proof = dict(generation=payload['generation'], ledger_seq=1, managed_source_deaths=witness)
+        self.assertEqual({'published': False}, call(*source, '/save', proof)['result'])
+        self.assertIsNone(self.managed_death_feed())
+        self.assertEqual({'ledger_seq': 1}, call(*source, '/save', payload)['result'])
+        self.assertIsNone(self.managed_death_feed(), 'a lost ordinary reply cannot publish a proof by itself')
+        self.assertEqual({'published': False}, call(*source, '/save', dict(proof, ledger_seq=2))['result'])
+        self.assertEqual({'published': True}, call(*source, '/save', proof)['result'])
+        self.assertEqual({'published': True}, call(*source, '/save', proof)['result'])
+        self.assertEqual([record], self.managed_death_feed()['records'])
+        self.assertEqual(1, self.stores['beta'].ledger_seq())
+
+        next_save = dict(payload, generation='round-v2:' + '5' * 32, ledger_seq=1)
+        self.assertEqual({'ledger_seq': 2}, call(*source, '/save', next_save)['result'])
+        self.assertEqual({'published': False}, call(*source, '/save', proof)['result'])
+        self.assertIsNone(self.managed_death_feed())
+        # Reconciliation still accepts stale ordinary effect reports, while
+        # their new sequence cannot authorize a proof for an old generation.
+        self.assertEqual({'ledger_seq': 3}, call(*source, '/save', payload)['result'])
+        self.assertEqual({'published': False}, call(*source, '/save', dict(proof, ledger_seq=3))['result'])
+        self.assertIsNone(self.managed_death_feed())
+
+    def test_live_source_revival_before_acknowledgment_defeats_later_publication(self):
+        payload = self.managed_death_load(typed_release=True)
+        witness = payload.pop('managed_source_deaths')
+        record, = witness['records']
+        source = self.urls['beta'], TOKENS['beta']
+        self.assertEqual({'allowed': True}, self.managed_revival(source, record)['result'])
+        self.assertEqual({'ledger_seq': 1}, call(*source, '/save', payload)['result'])
+        proof = dict(generation=payload['generation'], ledger_seq=1, managed_source_deaths=witness)
+        self.assertEqual({'published': False}, call(*source, '/save', proof)['result'])
+        self.assertIsNone(self.managed_death_feed())
+
     def test_managed_return_recovers_the_same_reservation_and_consumes_only_a_committed_save(self):
         load = self.managed_death_load(typed_release=True)
         record, = load['managed_source_deaths']['records']

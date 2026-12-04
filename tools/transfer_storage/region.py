@@ -370,6 +370,7 @@ class RegionStore(TrainLeaseQueue):
         db.execute("INSERT OR IGNORE INTO meta VALUES ('store_id', ?)", (secrets.token_hex(8),))
         db.execute("INSERT OR IGNORE INTO meta VALUES ('homes_rev', '0')")
         db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_death_snapshot', '{}')")
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('managed_death_save_ack', '')")
         db.execute('''CREATE TABLE IF NOT EXISTS managed_death_decision(
             death TEXT PRIMARY KEY, record TEXT NOT NULL, claim_id TEXT UNIQUE,
             witness TEXT, destination TEXT, new_life TEXT)''')
@@ -696,7 +697,21 @@ class RegionStore(TrainLeaseQueue):
             self._settle_managed_joins(generation, effect_ids)
             self._set_meta('ledger_seq', current + 1)
             self._set_meta('confirmed_generation', generation)
+            # Older effect captures still reconcile, but cannot establish a
+            # new source observation after a more recent acknowledgment.
+            self._set_meta('managed_death_save_ack', str(current + 1) if ledger_seq == current else '')
             return current + 1
+
+    def publish_saved_managed_deaths(self, generation, ledger_seq, witness):
+        """Publish once against the exact ordinary save acknowledgment."""
+        with self._tx():
+            self._require_open()
+            if (type(ledger_seq) is not int or ledger_seq != self.ledger_seq()
+                    or generation != self._meta('confirmed_generation')
+                    or str(ledger_seq) != self._meta('managed_death_save_ack')):
+                return False
+            self._record_managed_death_snapshot(generation, ledger_seq, witness)
+            return self._current_managed_death_snapshot() is not None
 
     def reconcile_load(self, generation, effect_ids, ledger_seq, fresh=False, world=None, managed_source_deaths=None):
         """At world load: confirm what the loaded save lists, void the rest.
@@ -720,6 +735,7 @@ class RegionStore(TrainLeaseQueue):
             current = self.ledger_seq()
             if self._meta('hold_reason'):
                 raise RegionHeld(self._meta('hold_reason'))
+            self._set_meta('managed_death_save_ack', '')
             if isinstance(world, str) and world and world != self._meta('world'):
                 self._set_meta('world', world)
                 ledger_seq = current

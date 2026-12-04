@@ -54,7 +54,7 @@
 	var/obj/structure/wild/tree/live_tree/spare_tree = observe_work_tree(16, 25)
 	Master.start_timer_loop()
 	transfer_bridge.process_one_inactive_dispatch()
-	transfer_bridge.poll_inactive_dispatch()
+	poll_inactive_dispatch(transfer_bridge)
 	if (!observe_workshop_checkpoint(peer, "ready", 12 SECONDS))
 		return
 	var/list/result = observe_workshop_command(player, "wood_orders", "start", 5)
@@ -198,7 +198,7 @@
 	observe_check(H.put_in_inactive_hand(new_block), "the returning player supplies one more real block")
 	Master.start_timer_loop()
 	transfer_bridge.process_one_inactive_dispatch()
-	transfer_bridge.poll_inactive_dispatch()
+	poll_inactive_dispatch(transfer_bridge)
 	text2file("ready", "resume-ready")
 	if (!observe_workshop_wait_bricks(C, 4))
 		return observe_check(FALSE, "the fresh exact-slot grant completes the saved masonry pair")
