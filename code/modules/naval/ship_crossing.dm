@@ -47,6 +47,7 @@
 	var/tmp/list/pending
 	var/tmp/datum/sleep_sailing/berth_order
 	var/tmp/mob/living/human/berth_pilot
+	var/tmp/datum/agent_sea_crossing/agent_order
 
 /obj/structure/region_gate/sea_crossing/accepts_arrivals()
 	return FALSE
@@ -65,6 +66,9 @@
 
 /obj/structure/region_gate/sea_crossing/departure_in_place()
 	return TRUE
+
+/obj/structure/region_gate/sea_crossing/departure_fast_escrow()
+	return !agent_order
 
 /obj/structure/region_gate/sea_crossing/departure_member_near(mob/living/human/H)
 	return !QDELETED(helm) && !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
@@ -97,6 +101,8 @@
 	return null
 
 /obj/structure/region_gate/sea_crossing/departure_escrow_guard(datum/travel_hold/hold)
+	if (agent_order)
+		return CALLBACK(agent_order, TYPE_PROC_REF(/datum/agent_sea_crossing, seal), hold, course_hold)
 	if (berth_order)
 		berth_order.escrow_hold = hold
 		var/list/lead = pending[berth_order.sailor]
@@ -1355,7 +1361,13 @@ var/global/list/sea_crossing_marked = list()
 // the voyage she makes the crossing on (ship_voyage.dm), else a new one.
 // Whatever she is bound for holds until she leaves or it ends (crossing_wake()).
 /// Starts the crossing to land id. Returns an error string when it is refused.
-/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null, datum/sleep_sailing/berth_order = null)
+/obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null, datum/sleep_sailing/berth_order = null, datum/agent_sea_crossing/agent_order = null)
+	if (agent_order)
+		if (admin_crossing || voyage || berth_order || agent_order.helm != src || agent_order.sailor != notify || agent_order.route[1] != id || !agent_order.started)
+			return "This is not the assigned AI character crossing."
+		var/why = agent_order.refusal()
+		if (why)
+			return why
 	if (berth_order)
 		if (admin_crossing || voyage || !islist(sea_edge) || berth_order != craft?.sleep_sailing)
 			return "This crossing does not take a sleeping passage order."
@@ -1382,13 +1394,15 @@ var/global/list/sea_crossing_marked = list()
 	// Everyone aboard is held still and she is guarded, from here until she
 	// leaves or stays (travel_hold.dm).
 	var/datum/travel_hold/held = crossing_travel_hold(peer["name"])
+	if (agent_order)
+		agent_order.crossing_hold = held
 	// A runtime part way must never leave her crew frozen or her helm locked
 	// to a crossing that is no longer at work.
 	if (berth_order)
 		berth_order.passage_hold = held
 		berth_order.passage_pilot_session = notify.client
 	try
-		. = cross_on(id, notify, voyage, sea_edge, berth_order)
+		. = cross_on(id, notify, voyage, sea_edge, berth_order, agent_order)
 	catch(var/exception/e)
 		log_game("Sea crossing: [craft ? "the [craft.name]" : "a ship"]'s crossing to [id] stopped part way: [e.name] ([e.file]:[e.line]).")
 		if (!QDELETED(src))
@@ -1416,11 +1430,11 @@ var/global/list/sea_crossing_marked = list()
 
 // The rest of cross(), with everyone aboard held still.
 /// Continues a crossing to land id once it is awake. Returns an error string when it fails.
-/obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge, datum/sleep_sailing/berth_order)
+/obj/structure/hull_tiller/proc/cross_on(id, mob/living/human/notify, voyage, list/sea_edge, datum/sleep_sailing/berth_order, datum/agent_sea_crossing/agent_order)
 	var/list/peer = shard_group.peers[id]
 	var/list/hold = null
 	if (peer["state"] != "UP")
-		if (berth_order)
+		if (berth_order || agent_order)
 			return "The destination is no longer awake."
 		var/woke = crossing_wake(id, notify, voyage)
 		if (istext(woke))
@@ -1431,7 +1445,7 @@ var/global/list/sea_crossing_marked = list()
 		hold = crossing_hold_current() || crossing_hold_take("departing", id, voyage)
 		hold["busy"] = TRUE
 		hold["state"] = "departing"
-	. = cross_away(id, voyage, hold, sea_edge, berth_order, notify)
+	. = cross_away(id, voyage, hold, sea_edge, berth_order, notify, agent_order)
 	if (. && crossing_hold_is(hold))
 		// She stays, and her helm is her crew's again at once. Holding her
 		// course until the wake ran out left the tiller locked for minutes
@@ -1445,7 +1459,7 @@ var/global/list/sea_crossing_marked = list()
 // The rest of a crossing, once the land answers: she is packed and her crew
 // go. Null when she left, else why not.
 /// Sends the ship away across the crossing under the given hold. Returns an error string on failure.
-/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null, datum/sleep_sailing/berth_order = null, mob/living/human/berth_pilot = null)
+/obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null, datum/sleep_sailing/berth_order = null, mob/living/human/berth_pilot = null, datum/agent_sea_crossing/agent_order = null)
 	var/build_problem = transfer_bridge.travel_build_problem(id)
 	if (!crossing_continues(hold, voyage))
 		return "The crossing was called off."
@@ -1471,6 +1485,8 @@ var/global/list/sea_crossing_marked = list()
 	var/list/crew = packed["crew"]
 	if (!crew.len)
 		return "Nobody is aboard to sail her."
+	if (agent_order && (crew.len != 1 || crew[1] != agent_order.sailor))
+		return "The AI crossing order covers only the player's character."
 	if (berth_order)
 		if (!berth_order.refresh_custody() || !crossing_continues(hold, voyage))
 			return "The sleeping passenger has no current custody proof."
@@ -1517,6 +1533,7 @@ var/global/list/sea_crossing_marked = list()
 	gate.chart_voyage = chart_voyage
 	gate.berth_order = berth_order
 	gate.berth_pilot = berth_pilot
+	gate.agent_order = agent_order
 	gate.crew_tiles = list()
 	gate.pending = list()
 	for (var/mob/living/human/H in crew)

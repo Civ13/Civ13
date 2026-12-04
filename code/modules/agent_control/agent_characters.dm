@@ -25,6 +25,7 @@
 	var/handover_owner // exact durable slot at consent
 	var/handover_discord_link
 	var/client/handover_client
+	var/datum/agent_sea_crossing/sea_crossing_order
 	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
@@ -183,6 +184,7 @@
 		return FALSE
 	agent_characters -= body
 	handover_client = null
+	sea_crossing_order = null
 	cancel_queue(reason)
 	return TRUE
 
@@ -207,6 +209,9 @@
 /// Rechecks even an idle handover while it belongs to this exact character.
 /datum/agent_character/proc/watch_handover()
 	agent_control.reload()
+	if (sea_crossing_order && world.time >= sea_crossing_order.until)
+		end_handover("cancelled: the assigned crossing expired")
+		return
 	if (handover_current(queue_generation))
 		addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
 
@@ -402,6 +407,8 @@
 		if (C.handover_ckey)
 			row["player"] = C.handover_ckey
 			row["player_connected"] = M.client ? TRUE : FALSE
+		if (C.sea_crossing_order && !C.sea_crossing_order.started)
+			row["sea_crossing"] = C.sea_crossing_order.route[1]
 		row["stat"] = M.stat
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
@@ -442,6 +449,8 @@
 		out["route"] = list("goal" = list(R.goal.x, R.goal.y, R.goal.z), "steps_left" = R.left())
 	if (M.click_route_last)
 		out["route_last"] = M.click_route_last
+	if (C.sea_crossing_order)
+		out["sea_crossing"] = list("destination" = C.sea_crossing_order.route[1], "action" = "sail_crossing")
 	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
 	if (driving)
 		out["driving"] = driving
@@ -813,7 +822,7 @@
 // Actions a character can take, directly or from its queue.
 /// Returns the list of actions an agent character can perform.
 /proc/agent_character_actions()
-	return list("move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake")
+	return list("move", "face", "say", "emote", "click", "use", "craft", "equip", "take", "examine", "drop", "swap_hand", "intent", "resist", "board", "disembark", "drag", "verb", "throw", "ooc", "bug_report", "topic", "close_window", "stance", "drive", "screen", "walk_to", "wake", "sail_crossing")
 
 // Ticks until the character may take this action: the agent pacing plus the
 // mob's own click cooldown (next_move/next_click) and a speech spacing.
@@ -857,6 +866,8 @@
 	var/detail = ""
 	if (!(action in agent_character_actions()))
 		agent_fail("bad_args", "unknown character action")
+	if (C.sea_crossing_order && action != "sail_crossing")
+		agent_fail("forbidden", "this character has been assigned only one sea crossing")
 	// expect_name: refuse when the ref now names something else (a recycled ref or a swapped object).
 	if (istext(req["expect_name"]) && length(req["expect_name"]) && !isnull(req["target"]))
 		var/atom/expected = agent_resolve_target(req["target"])
@@ -1074,6 +1085,13 @@
 			detail = agent_drive(C, req)
 		if ("screen")
 			detail = agent_screen(C, req, from_queue)
+		if ("sail_crossing")
+			if (!from_queue)
+				agent_fail("use_queue", "queue the crossing so the helm can wait for escrow")
+			if (!C.sea_crossing_order || req["destination"] != C.sea_crossing_order.route[1])
+				agent_fail("forbidden", "the owner has not assigned that destination")
+			var/why = C.sea_crossing_order.execute(A)
+			return why ? list("done" = action, "refusal" = why) : list("done" = action, "departed" = TRUE)
 		else
 			agent_fail("bad_args", "do must be one of [jointext(agent_character_actions(), ", ")]")
 	log_admin("AGENT [A.name]: character_act [action] as [M] ([agent_ref(M)]) [detail]")
@@ -1175,6 +1193,10 @@
 			checked += list(check_step(step))
 		if (checked.len != steps.len)
 			agent_fail("bad_args", "each action must be an object")
+		if (C.sea_crossing_order && (checked.len != 1 || checked[1]["do"] != "sail_crossing" || checked[1]["destination"] != C.sea_crossing_order.route[1]))
+			agent_fail("forbidden", "queue only the one crossing assigned by the owner")
+		if (C.sea_crossing_order && (C.sea_crossing_order.started || C.queue_running || C.queue.len))
+			agent_fail("action_pending", "the assigned crossing is already queued or underway")
 	// No mutations, including clear, take place until the whole replacement validates.
 	C.queue_guard = null
 	if (!isnull(req["guard"]))
@@ -1216,6 +1238,11 @@
 		return out
 	if (!(action in agent_character_actions()))
 		agent_fail("bad_args", "do must be wait or one of [jointext(agent_character_actions(), ", ")]")
+	if (action == "sail_crossing")
+		if (!shard_id_valid(step["destination"]) || step["until"] || (!isnull(step["repeat"]) && step["repeat"] != 1))
+			agent_fail("bad_args", "sail_crossing needs a region ID and may run only once")
+		out["destination"] = step["destination"]
+		return out
 	if (action in list("move", "face"))
 		agent_dir(step["dir"])
 	if (action == "walk_to")
@@ -1378,6 +1405,9 @@
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
 			var/list/result = C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))
+			if (action == "sail_crossing")
+				C.record(step, !!result["departed"], result["refusal"] || "Crossing recorded in escrow")
+				break
 			if (!C.handover_current(generation) || generation != C.queue_generation || agent_characters[M] != C)
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
@@ -1496,8 +1526,10 @@
 /datum/agent_control/proc/update_handover_verbs(client/C)
 	if (allow_handover && agents.len)
 		C.verbs |= /client/proc/toggle_agent_control
+		C.verbs |= /client/proc/assign_agent_sea_crossing
 	else
 		C.verbs -= /client/proc/toggle_agent_control
+		C.verbs -= /client/proc/assign_agent_sea_crossing
 
 /// Startup hook that loads the agent settings and adds the spawn AI character verb to the admin fun verbs.
 /hook/startup/proc/agent_control_startup()

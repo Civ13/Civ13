@@ -13,8 +13,15 @@
 /datum/transfer_bridge/berth_probe
 	var/sequence = 0
 	var/transfer_id
+	var/datum/agent_character/reclaim_during_build
+	var/build_checks = 0
 
 /datum/transfer_bridge/berth_probe/request(path, list/body, list/http_meta)
+	if (path == "/travel/build")
+		build_checks++
+		if (reclaim_during_build && build_checks == 2)
+			reclaim_during_build.end_handover("cancelled: fixture player took back the helm")
+			reclaim_during_build = null
 	var/id = ++sequence
 	text2file(json_encode(list("path" = path, "body" = body)), "berth-request-[id]")
 	var/deadline = world.timeofday + 50
@@ -61,6 +68,14 @@
 	bridge.token = "fixture-only"
 	bridge.ledger_base = 0
 	bridge.peers = list(peer)
+	if (fexists("agent-helm"))
+		map.persistence = TRUE
+		shard_group.save_minutes = 1
+		if (fexists("berth-arrival.json"))
+			boat_probe_agent_helm_arrive(bridge, region != BERTH_SOURCE)
+		else
+			boat_probe_agent_helm_depart(bridge)
+		return
 	if (region == BERTH_SOURCE)
 		sea_berth_probe_depart(bridge)
 	else
@@ -170,6 +185,74 @@
 	region_travel_arrive(list(payloads[1]), TRUE, locate(20, 20, 1))
 	boat_check(length(map_storage.local_character_bodies(BERTH_PASSENGER)) == 1 && sea_crossing_ship(P?["voyage"]) == T && H?.inducedSSD, "an arrival replay adds no sleeper or hull")
 	sleep(5) // Let the two ordinary asynchronous arrival notices reach the agent.
+	text2file(json_encode(bridge.applied), "berth-import-effects.json")
+
+// Mock only the signed-in/link verdict. The exact received body, queue
+// generation, helm, route, holds and agent registration are the game objects.
+/datum/agent_character/berth_probe/handover_current(generation, force = FALSE)
+	return generation == queue_generation && agent_character_for(body) == src
+
+/proc/boat_probe_agent_helm_order(mob/living/human/H, obj/structure/hull_tiller/T, obj/structure/bed/B, list/route)
+	var/datum/agent_character/berth_probe/C = new
+	C.body = H
+	C.handover_ckey = "berthsailor"
+	C.handover_owner = BERTH_PASSENGER
+	agent_characters[H] = C
+	C.sea_crossing_order = new(C, T, B, route)
+	return C
+
+/proc/boat_probe_agent_helm_step(datum/agent_character/C, destination)
+	var/list/step = agent_control.check_step(list("do" = "sail_crossing", "destination" = destination))
+	try
+		return agent_control.perform_step(boat_identity(), C, step, TRUE)
+	catch(var/exception/e)
+		return list("refusal" = e.desc || e.name)
+
+/proc/boat_probe_agent_helm_depart(datum/transfer_bridge/berth_probe/bridge)
+	var/datum/agent_identity/driver = boat_identity()
+	agent_control.agents[driver.name] = driver
+	for (var/x in 27 to 29)
+		for (var/y in 36 to 38)
+			var/obj/covers/repairedfloor/ship/F = new(locate(x, y, 1))
+			F.updateturf()
+	var/obj/structure/hull_tiller/berth_probe/T = new(locate(28, 37, 1))
+	var/why = T.commission("Fixture player helm", NORTH)
+	boat_check(!why && T.craft, "commission the player's hull at the authored edge: [why]")
+	if (!T.craft)
+		return
+	var/list/edge = T.body().sea_edge_link()
+	boat_check(edge?[1] == BERTH_DESTINATION, "the owner's named coast is an authored crossing")
+	var/mob/living/human/H = new(locate(27, 37, 1))
+	H.age = 30
+	H.take_persistence_ownership(BERTH_PASSENGER)
+	var/obj/structure/bed/B = new(H.loc)
+	B.anchored = TRUE
+	B.persistence_bed_owner_ckey = BERTH_PASSENGER
+	var/datum/agent_character/C = boat_probe_agent_helm_order(H, T, B, edge)
+	var/list/report = boat_probe_agent_helm_step(C, BERTH_SOURCE)
+	boat_check(report["refusal"] && !bridge.transfer_id, "the agent cannot substitute another region")
+	bridge.reclaim_during_build = C
+	report = boat_probe_agent_helm_step(C, BERTH_DESTINATION)
+	boat_check(report["refusal"] && !bridge.reclaim_during_build && !bridge.transfer_id && !H.travel_held() && !T.crossing_hold && !agent_character_for(H), "reclaim during a yielding check prevents escrow and releases the awake character")
+	C = boat_probe_agent_helm_order(H, T, B, edge)
+	report = boat_probe_agent_helm_step(C, BERTH_DESTINATION)
+	boat_check(report["departed"] && bridge.transfer_id && QDELETED(H) && QDELETED(T), "the player's sole awake character uses the ordinary helm through the assigned AI action")
+	if (bridge.transfer_id)
+		text2file(json_encode(list("id" = bridge.transfer_id, "effects" = bridge.applied)), "berth-escrow.json")
+
+/proc/boat_probe_agent_helm_arrive(datum/transfer_bridge/berth_probe/bridge, incoming)
+	var/list/receipt = json_decode(file2text("berth-arrival.json"))
+	var/list/result = incoming ? bridge.begin_import(receipt["id"], TRUE) : bridge.begin_return(receipt["id"], TRUE)
+	var/list/payloads = result?["payloads"]
+	boat_check(payloads?.len == 1, "the two regions transfer exactly one character")
+	if (payloads?.len != 1)
+		return
+	var/list/P = region_travel_decode(payloads[1])
+	region_travel_arrive(payloads, incoming, locate(20, 20, 1))
+	var/obj/structure/hull_tiller/T = sea_crossing_ship(P?["voyage"])
+	var/mob/living/human/H = region_travel_waiting_body(BERTH_PASSENGER)
+	boat_check(T && H && T.body()?.contains(H.loc) && !H.inducedSSD && !agent_character_for(H), "the original player slot [incoming ? "arrives" : "returns"] awake aboard the hull and available for normal reclaim")
+	sleep(5)
 	text2file(json_encode(bridge.applied), "berth-import-effects.json")
 
 #undef BERTH_PASSENGER

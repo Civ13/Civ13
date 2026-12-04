@@ -16,6 +16,15 @@ OWNERS = ('@2berthsailor', 'berthpilot')
 
 
 def run_sea_berth(root: Path, run_world):
+    return sum(run_crossing(root, run_world, scenario) for scenario in ('passenger', 'handover', 'return'))
+
+
+def run_crossing(root, run_world, scenario):
+    handover = scenario != 'passenger'
+    returning = scenario == 'return'
+    root = root / scenario
+    root.mkdir()
+    owners = OWNERS[:1] if handover else OWNERS
     with ExitStack() as cleanup:
         coordinator = Coordinator(str(root / 'coordinator.sqlite'), 'fixture', mainland=SOURCE,
                                   bootstrap_new_group=True, records_dir=root / 'records',
@@ -43,9 +52,11 @@ def run_sea_berth(root: Path, run_world):
             return response['result']
 
         def run_region(region, receipt=None):
-            folder = root / region
+            folder = root / (region + ('-return' if region == SOURCE and receipt else ''))
             folder.mkdir()
             (folder / 'berth-region').write_text(region)
+            if handover:
+                (folder / 'agent-helm').touch()
             if receipt is not None:
                 (folder / 'berth-arrival.json').write_text(json.dumps(receipt))
             routes = []
@@ -59,8 +70,10 @@ def run_sea_berth(root: Path, run_world):
                             continue
                         identifier = message.name.removeprefix('berth-request-')
                         route = command['path']
-                        routes.append(route)
                         body = command['body']
+                        routes.append(route)
+                        if route == '/escrow' and bool(body['fast']) == handover:
+                            raise RuntimeError("crossing used the wrong source save policy")
                         message.unlink()
                         response = call(*endpoints[region], route, body, timeout=2)
                         staged = folder / 'berth-reply-tmp'
@@ -69,33 +82,54 @@ def run_sea_berth(root: Path, run_world):
                     time.sleep(0.02)
                 return world.result(), routes
 
-        def acknowledge(region, effects):
-            request(region, '/save', {'generation': f'{region}-g1', 'effects': effects,
+        def save(region, effects, generation=1):
+            request(region, '/save', {'generation': f'{region}-g{generation}', 'effects': effects,
                                       'ledger_seq': request(region, '/status')['ledger_seq']})
+
+        def relay():
             for _ in range(3):
                 coordinator.relay_once()
 
         coordinator.homes_once()
-        for owner in OWNERS:
+        for owner in owners:
             request(SOURCE, '/account', {'ckey': owner, 'op': 'claim'})
         coordinator.homes_once()
-        if coordinator.homes() != dict.fromkeys(OWNERS, SOURCE):
+        if coordinator.homes() != dict.fromkeys(owners, SOURCE):
             raise RuntimeError('Source did not establish exact-slot homes')
         source_checks, routes = run_region(SOURCE)
         if routes.count('/escrow') != 1:
             raise RuntimeError(f'Expected one ordinary escrow after the refused attempts: {routes}')
         receipt = json.loads((root / SOURCE / 'berth-escrow.json').read_text())
-        acknowledge(SOURCE, receipt['effects'])
-        destination_checks, routes = run_region(DESTINATION, receipt)
-        if routes.count('/import') != 1 or routes.count('/account') != 2:
-            raise RuntimeError(f'Expected one destination import and two ordinary arrival notices: {routes}')
-        effects = json.loads((root / DESTINATION / 'berth-import-effects.json').read_text())
-        acknowledge(DESTINATION, effects)
+        if handover:
+            coordinator.relay_once()
+            if request(DESTINATION, '/status')['active']:
+                raise RuntimeError('the player helm crossing left source custody before the save')
+        save(SOURCE, receipt['effects'])
+        if returning:
+            # Existing pre-commit abort and tombstone. No new player privilege.
+            request(SOURCE, '/abort', {'transfer_id': receipt['id']})
+        relay()
+        arrival = SOURCE if returning else DESTINATION
+        effect_route = '/return' if returning else '/import'
+        if returning:
+            reclaim = request(SOURCE, '/account', {'ckey': owners[0], 'op': 'claim'})
+            if reclaim['verdict'] != 'TRAVELLING':
+                raise RuntimeError('reclaim must wait for reconstruction after an aborted crossing')
+        destination_checks, routes = run_region(arrival, receipt)
+        if routes.count(effect_route) != 1 or routes.count('/account') != len(owners):
+            raise RuntimeError(f'Expected one {effect_route} and ordinary arrival notices: {routes}')
+        folder = root / (SOURCE + '-return' if returning else DESTINATION)
+        effects = json.loads((folder / 'berth-import-effects.json').read_text())
+        save(arrival, effects, generation=2 if returning else 1)
+        relay()
         coordinator.homes_once()
-        if (coordinator.homes() != dict.fromkeys(OWNERS, DESTINATION)
+        if (coordinator.homes() != dict.fromkeys(owners, arrival)
                 or any(request(region, '/status')['active'] for region in endpoints)):
             raise RuntimeError('Ordinary crossing did not settle both owners at the destination')
         duplicate = call(*endpoints[DESTINATION], '/import', {'transfer_id': receipt['id'], 'fast': 1}, timeout=2)
         if duplicate.get('ok'):
             raise RuntimeError('The settled transfer could be imported again')
+        duplicate = call(*endpoints[SOURCE], '/return', {'transfer_id': receipt['id'], 'fast': 1}, timeout=2)
+        if duplicate.get('ok'):
+            raise RuntimeError('The settled transfer could be returned again')
         return source_checks + destination_checks

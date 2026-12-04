@@ -44,3 +44,10 @@ capability response. It exercises the ordinary helm action, party escrow and
 receiving game code, including wake during the last peer check, an older
 receiver, a changed berth, an expired grant, and replay of the passenger's
 arrival. It uses synthetic accounts and no connected game clients.
+
+The AI character-control case submits one named helm action for the player's
+awake character. It uses an isolated handover verdict, rejects a different
+region, revokes a yielded action during the ordinary build check, and then
+imports the same player slot awake aboard the commissioned hull. The fixture
+also exercises source reclaim after a pre-commit abort. It uses synthetic
+sessions and runs without a model or an authenticated Dream Seeker client.

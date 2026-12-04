@@ -185,7 +185,7 @@
 	return null
 
 /// Continues the ship past the edge of the chart for H. Returns a refusal or null.
-/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)
+/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H, datum/agent_sea_crossing/agent_order)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null
 	var/reason = sea_edge_refusal(H, route)
@@ -204,7 +204,7 @@
 		order = null
 	to_chat(H, SPAN_NOTICE("Sailing toward [sea_edge_place(route[1])]."))
 	log_game("Sea edge: [key_name(H)] sails the [craft.name] on to [route[1]] ([route[2]], [round(route[3], 0.01)]).")
-	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]), order)
+	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]), order, agent_order)
 	if (result)
 		to_chat(H, SPAN_WARNING(result))
 	return result

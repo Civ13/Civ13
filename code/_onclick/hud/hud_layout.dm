@@ -767,6 +767,7 @@ var/global/list/hud_icon_px_cache = list()
 	return mob
 
 /client/MouseDown(object, location, control, params)
+	reclaim_agent_helm()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)
@@ -803,6 +804,7 @@ var/global/list/hud_icon_px_cache = list()
 	return ..()
 
 /client/Click(object, location, control, params)
+	reclaim_agent_helm()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)

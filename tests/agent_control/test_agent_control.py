@@ -1308,6 +1308,24 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("line 4999", lines)
         self.assertNotIn("line 0", lines)
 
+    def test_watch_queues_only_explicit_owner_crossings(self):
+        class Client:
+            def __init__(self):
+                self.calls = []
+
+            def request(self, action, body):
+                self.calls.append((action, body))
+
+        client = Client()
+        autopilot.queue_player_crossings(client, [
+            {"ref": "[0x1]", "kind": "spawned", "sea_crossing": "coast"},
+            {"ref": "[0x2]", "kind": "handover"},
+            {"ref": "[0x3]", "kind": "handover", "sea_crossing": "coast"},
+        ])
+        self.assertEqual(client.calls, [("character_queue", {
+            "character": "[0x3]", "actions": [{"do": "sail_crossing", "destination": "coast"}],
+        })])
+
     def test_watch_plays_characters_an_admin_spawned(self):
         class Proc:
             def __init__(self, code=None):

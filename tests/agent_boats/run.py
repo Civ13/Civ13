@@ -86,7 +86,7 @@ def main():
             target.mkdir()
             checks = run_world(target)
             crossing_checks = run_sea_berth(root, run_world)
-            print(f'PASS: {checks} agent boat checks and {crossing_checks} sleeping passage checks')
+            print(f'PASS: {checks} agent boat checks and {crossing_checks} sea-crossing checks')
     finally:
         for path in generated:
             path.unlink(missing_ok=True)

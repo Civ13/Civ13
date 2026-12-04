@@ -407,6 +407,7 @@
 			grab_list -= D
 
 /client/Move(n, direct, ordinal = FALSE, fine_step = FALSE)
+	reclaim_agent_helm()
 	// One-shot: only the movementMachine's held-key continuation sets this.
 	var/subtile_chain_time = human_subtile_chain_time
 	human_subtile_chain_time = null

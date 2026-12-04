@@ -84,6 +84,7 @@ var/global/list/persistence_freeze_notified = list()
 	return "Your level is being saved. You can look around and chat, but not act, until it finishes in a moment."
 
 /client/Click(atom/object, location, control, params)
+	reclaim_agent_helm()
 	if (persistence_frozen_levels.len)
 		var/reason = persistence_input_frozen(src)
 		if (reason)

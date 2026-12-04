@@ -315,3 +315,17 @@ can rebuild the hull and berth. Ordinary border rules, ship custody and
 reconnect still apply. The crossing grants no offline sleep protection.
 Cancel the order or begin waking before escrow is recorded to stay in the
 source region. This voyage still requires an awake pilot at departure.
+
+## Assigned crossing through AI character control
+
+With a linked account, enable **Toggle AI Control**, then use **Assign AI Sea
+Crossing** while awake in your assigned berth beside the helm. Stop at the
+authored sea edge first. You must have permission to use the helm, the vessel
+must carry only your living character, and the destination must already be
+awake. The assignment names that region and expires after three minutes.
+
+The assigned action uses your character's ordinary helm and waits for the
+source region's next save before crossing. Movement or clicks reclaim the
+job before escrow, as does **Toggle AI Control**. The assignment ends at
+departure. The first slice arrives awake aboard the hull. Use normal controls
+to return to your berth and sleep.
