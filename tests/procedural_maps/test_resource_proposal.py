@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 # #5267: the rock's five flints became a shared regrowing resource stock.
 CURRENT_FRAGMENT_SUCCESSORS={
     'var/flint_amount = 5':'var/tmp/datum/resource_stock/flint_stock = null // five flints',
-    'flint_amount--':'rock_flint_stock().take()',
+    'flint_amount--':'stock.take()',
 }
 
 
