@@ -65,7 +65,6 @@ var/observe_runtime_error = FALSE
 			observe_view_checks()
 			if (!fexists("memory-slots.sav"))
 				observe_inactive_slot_jobs()
-				observe_inactive_work_orders()
 				observe_bed_settling_checks()
 			observe_memory_slots()
 	catch(var/exception/e)

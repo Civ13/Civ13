@@ -84,6 +84,10 @@
 	LAZYINITLIST(cut_orders)
 	cut_orders += quantity
 	detail = work_detail("Plank order queued.")
+	if (status == "waiting")
+		stop_work_timer()
+		work_backoff = 0
+		schedule_work(1 SECOND)
 	return null
 
 /datum/agent_character/inactive_slot/proc/work_safety_reason()
@@ -122,7 +126,7 @@
 	if (persistence_admission_changed(admission) || !verify_custody(generation) || work_safety_reason() || !eligible_work_tree(tree) || !can_store_logs(tree))
 		return FALSE
 	var/obj/item/weapon/storage/internal/holder = work_storage()
-	var/obj/item/stack/material/wood/pile = recorded_logs + tree.log_yield() <= work_logs?.max_amount ? work_logs : null
+	var/obj/item/stack/material/wood/pile = work_logs && recorded_logs + tree.log_yield() <= work_logs.max_amount ? work_logs : null
 	logs_gathered += tree.log_yield()
 	tree.health = 0
 	work_logs = tree.finish_felling(holder, pile)
@@ -185,6 +189,22 @@
 	detail = work_detail(reason)
 	schedule_work(work_backoff)
 
+/datum/agent_character/inactive_slot/proc/mill_wait_reason(obj/structure/sawmill/mill)
+	var/mob/living/human/H = body
+	if (!mill.anchored)
+		return "Waiting for the primitive sawmill to be anchored."
+	if (mill.inactive_blade_owner != owner || mill.flint_blade_uses < 1)
+		return "The worker needs to fit their own sharpened flint blade in the mill."
+	if (!crafting_recipe_allowed(H, "[mill.type]"))
+		return "This character needs the research required for the primitive sawmill."
+	if (mill.primitive_busy)
+		return "Waiting for the primitive sawmill to be free."
+	if (H.l_hand && H.r_hand)
+		return "The worker needs one free hand to cut planks."
+	if (!can_cut_order(mill, work_logs))
+		return "Make space for the plank and bark in the designated chest."
+	return null
+
 /datum/agent_character/inactive_slot/proc/advance_work()
 	work_timer = null
 	if (action != "wood_orders" || !current())
@@ -197,8 +217,13 @@
 	var/mob/living/human/H = body
 	work_storage()
 	if (length(cut_orders) && work_logs)
+		var/blocked
 		for (var/obj/structure/sawmill/mill in view(1, H))
-			if (!mill.anchored || mill.primitive_busy || mill.flint_blade_uses < 1 || !crafting_recipe_allowed(H, "[mill.type]") || !can_cut_order(mill, work_logs))
+			if (!mill.is_primitive_mill() || !inactive_work_reachable(H, mill))
+				continue
+			var/mill_reason = mill_wait_reason(mill)
+			if (mill_reason)
+				blocked = blocked || mill_reason
 				continue
 			status = "working"
 			detail = work_detail("Cutting one plank.")
@@ -207,7 +232,7 @@
 			else
 				work_wait("The cut was interrupted or the workshop changed.")
 			return
-		work_wait("Plank order paused. Check space, hands and the primitive sawmill with this character's flint blade.")
+		work_wait(blocked || "Waiting for a reachable primitive sawmill.")
 		return
 	if (work_log_stock() >= log_target)
 		work_wait(length(cut_orders) ? "The chest is stocked, but the remaining logs were not gathered by this assignment." : "The log stock target is met.")

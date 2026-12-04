@@ -34,6 +34,12 @@
 /proc/observe_inactive_work_orders()
 	var/obj/map_metadata/observe_probe/M = map
 	M.inactive_slot_fixture = TRUE
+	var/old_persistence = M.persistence
+	var/old_books = M.recipe_books
+	M.persistence = TRUE
+	M.recipe_books = TRUE
+	if (!get_research_node("resource_processing"))
+		build_research_tree()
 	agent_control.inactive_slot_agent = observe_identity().name
 	fdel("SQL/approved.txt")
 	text2file("woodworker=100000000000000006\notherwood=100000000000000007", "SQL/approved.txt")
@@ -67,6 +73,12 @@
 	observe_check(observe_wait_for_wood(J2, 14, 0, 24) && world.time > start_world + 4 SECONDS, "another account keeps felling trees while the first chest is full")
 	observe_check(!J1.logs_gathered && !J1.planks_cut && findtext(J1.detail, "chest is full") && !QDELETED(A), "a full chest leaves existing stock and the standing tree intact")
 	first_chest.slots = 10
+	observe_check(observe_wait_for_wood(J1, 7, 0, 30), "clearing capacity resumes felling")
+	sleep(4 SECONDS)
+	observe_check(!J1.planks_cut && mill.flint_blade_uses == 20 && findtext(J1.detail, "research"), "missing ordinary mill research blocks output and debit")
+	first.recipe_knowledge_initialized = TRUE
+	first.known_recipe_nodes = list("resource_processing")
+	observe_check(crafting_recipe_allowed(first, "[mill.type]"), "the worker knows the sawmill recipe before a delegated cut")
 	observe_check(observe_wait_for_wood(J1, 7, 3, 30), "clearing capacity resumes the same assignment and completes both plank orders")
 	observe_check(unrelated.amount == 1 && unrelated.loc == first_chest.storage && mill.flint_blade_uses == 17 && J1.work_planks?.amount == 3 && J1.work_bark?.amount == 3 && J1.recorded_logs == J1.logs_gathered - 3 && !length(J1.cut_orders), "three real cuts debit three gathered logs and three blade uses and deposit three planks and bark without debiting other stock")
 	observe_check(second_chest.storage != first_chest.storage && J2.recorded_logs == 14 && !J2.planks_cut, "storage and order progress stay isolated by account and slot")
@@ -84,4 +96,6 @@
 	observe_check(first.persistence_runtime_var("inactive_work_chest") && !first_chest.persistence_runtime_var("inactive_work_owner") && !mill.persistence_runtime_var("inactive_blade_owner"), "only slot keys, not live work references, can persist with the chest and blade")
 	agent_control.reclaim_inactive_slot(second.persistence_owner_ckey)
 	M.inactive_slot_fixture = FALSE
+	M.persistence = old_persistence
+	M.recipe_books = old_books
 	agent_control.inactive_slot_agent = null
