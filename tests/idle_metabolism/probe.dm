@@ -243,3 +243,9 @@ var/obj/map_metadata/map
 	check(!H.persistence_runtime_var("nutrition"), "durable nutrition retained")
 	text2file("PASS: idle metabolism, workload, climate, reengagement, heat, bed, floor sleep, SSD, traits, actions and exclusions", "result.txt")
 	shutdown()
+// This extracted metabolism fixture has no agent control or delegated actions.
+/proc/agent_handover_in_progress(mob/user)
+	return null
+/datum/agent_character/var/queue_generation
+/datum/agent_character/proc/handover_current(generation, force)
+	CRASH("The metabolism fixture has no delegated action")

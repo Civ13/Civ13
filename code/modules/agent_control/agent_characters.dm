@@ -22,6 +22,10 @@
 	var/mob/living/body
 	var/owner_agent // spawned characters: the agent that owns them
 	var/handover_ckey // opted-in characters: the player who allowed it
+	var/handover_owner // exact durable slot at consent
+	var/handover_discord_link
+	var/client/handover_client
+	var/handover_dispatches = 0
 	var/pending_choice // answer for the next game prompt (WWinput) during one step
 	var/pending_choice_until = 0 // world.time after which that answer is stale
 	var/list/messages = list()
@@ -160,8 +164,68 @@
 /// Returns TRUE when agent A may drive this character.
 /datum/agent_character/proc/can_drive(datum/agent_identity/A)
 	if (handover_ckey)
-		return TRUE
+		return handover_current(queue_generation)
 	return owner_agent == A.name
+
+/// The current session must still own this exact body and slot.
+/datum/agent_character/proc/handover_owner_current()
+	if (QDELETED(body) || body.stat == DEAD || !handover_client || body.client != handover_client || handover_client.ckey != handover_ckey || handover_client.owner_key() != handover_owner)
+		return FALSE
+	if (ishuman(body))
+		var/mob/living/human/H = body
+		if (H.persistence_owner_ckey && H.persistence_owner_ckey != handover_owner)
+			return FALSE
+	return TRUE
+
+/// One release path for explicit reclaim and authority loss.
+/datum/agent_character/proc/end_handover(reason)
+	if (!handover_ckey || agent_character_for(body) != src)
+		return FALSE
+	agent_characters -= body
+	handover_client = null
+	cancel_queue(reason)
+	return TRUE
+
+/datum/agent_character/proc/handover_current(generation, force = FALSE)
+	if (!handover_ckey)
+		return TRUE
+	if (generation != queue_generation || agent_character_for(body) != src)
+		return FALSE
+	var/reason
+	if (force)
+		agent_control.reload()
+	if (!agent_control.allow_handover || !handover_owner_current() || !is_discord_id(handover_discord_link))
+		reason = "AI control ended because the host or character session changed."
+	else
+		reason = agent_player_link_refusal(handover_owner, handover_discord_link, force)
+	if (!reason)
+		return TRUE
+	if (end_handover("cancelled: [reason]") && body?.client)
+		to_chat(body, SPAN_NOTICE(reason))
+	return FALSE
+
+/// Rechecks even an idle handover while it belongs to this exact character.
+/datum/agent_character/proc/watch_handover()
+	agent_control.reload()
+	if (handover_current(queue_generation))
+		addtimer(CALLBACK(src, PROC_REF(watch_handover)), 5 SECONDS)
+
+/// Timed actions retain the handover present at admission, without adopting a replacement grant.
+/proc/agent_handover_in_progress(mob/user)
+	var/datum/agent_character/C = agent_character_for(user)
+	return C?.handover_dispatches ? C : null
+
+/// Marks game calls made by a player handover while leaving idle consent independent of manual work.
+/datum/agent_character/proc/dispatch_handover(datum/callback/action)
+	if (!handover_ckey)
+		return action.Invoke()
+	handover_dispatches++
+	try
+		. = action.Invoke()
+	catch (var/exception/E)
+		handover_dispatches--
+		throw E
+	handover_dispatches--
 
 /// Returns the agent character record for mob M, or null.
 /proc/agent_character_for(mob/M)
@@ -329,9 +393,9 @@
 	prune_characters()
 	adopt_travellers(A) // characters that arrived from another region (agent_travel.dm)
 	var/list/out = list()
-	for (var/mob/living/M in agent_characters)
+	for (var/mob/living/M in agent_characters.Copy())
 		var/datum/agent_character/C = agent_characters[M]
-		if (!C.can_drive(A))
+		if (!C || !C.can_drive(A))
 			continue
 		var/list/row = agent_encode(M)
 		row["kind"] = C.handover_ckey ? "handover" : "spawned"
@@ -776,7 +840,7 @@
 		agent_fail("cooldown", "wait [wait] ticks")
 	if (action != "say") // speech changes nothing an observation guards, and the voice thread speaks between turns
 		C.queue_guard = null // manual actions invalidate an earlier autopilot observation
-	return perform_step(A, C, req)
+	return C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, req))
 
 // One character action. Callers check wait_for() first. Clicks, use and
 // crafting can start timed work (do_after); a Topic reply must not sleep, so
@@ -784,6 +848,9 @@
 /// Performs one character action step for agent A and returns the result. Fails on unknown actions.
 /datum/agent_control/proc/perform_step(datum/agent_identity/A, datum/agent_character/C, list/req, from_queue = FALSE)
 	var/mob/living/M = C.body
+	var/generation = C.queue_generation
+	if (!C.handover_current(generation))
+		agent_fail("forbidden", "that character is not under this agent's control")
 	// Topic calls have no usr; click, pull and emote paths read it as the actor.
 	usr = M
 	var/action = lowertext("[req["do"]]")
@@ -838,7 +905,7 @@
 			if (persistence_sleep_transfer_blocked())
 				agent_fail("busy", "wait for the world save or load to finish")
 			spawn(300)
-				if (sleeper && !QDELETED(sleeper))
+				if (C.handover_current(generation, TRUE) && sleeper && !QDELETED(sleeper))
 					sleeper.finish_wake_up()
 			detail = "waking in 30 seconds"
 		if ("ooc")
@@ -881,8 +948,10 @@
 				M.ClickOn(target, params)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
-					M.ClickOn(target, params)
+					C.dispatch_handover(CALLBACK(M, TYPE_PROC_REF(/mob, ClickOn), target, params))
 		if ("use")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -898,11 +967,13 @@
 					I.attack_self(M)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
 					if (secondary)
-						I.secondary_attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, secondary_attack_self), M))
 					else
-						I.attack_self(M)
+						C.dispatch_handover(CALLBACK(I, TYPE_PROC_REF(/obj/item, attack_self), M))
 		if ("craft")
 			var/obj/item/stack/S = M.get_active_hand()
 			if (istype(S))
@@ -924,8 +995,10 @@
 				S.Topic("", href)
 			else
 				spawn(0)
+					if (!C.handover_current(generation))
+						return
 					usr = M
-					S.Topic("", href)
+					C.dispatch_handover(CALLBACK(src, PROC_REF(craft_character_topic), S, href))
 		if ("equip")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -1005,6 +1078,9 @@
 			agent_fail("bad_args", "do must be one of [jointext(agent_character_actions(), ", ")]")
 	log_admin("AGENT [A.name]: character_act [action] as [M] ([agent_ref(M)]) [detail]")
 	return list("done" = action, "self" = character_state(C))
+
+/datum/agent_control/proc/craft_character_topic(obj/item/stack/S, list/href)
+	S.Topic("", href)
 
 // Material stacks pick their recipe list for the user when the menu opens
 // (era, faction, race); do the same before reading or using it.
@@ -1286,7 +1362,7 @@
 			sleep(step["ticks"])
 			reload()
 			A = agents[step["agent"]]
-			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A))
+			if (!A || A != step["identity"] || !A.has_scope("characters") || !C.can_drive(A) || !C.handover_current(generation, TRUE))
 				C.cancel_queue("forbidden: the agent no longer controls this character")
 			if (generation != C.queue_generation || agent_characters[M] != C)
 				C.record(step, FALSE, "cancelled: wait interrupted")
@@ -1301,8 +1377,8 @@
 		try
 			if (isnull(step["message_from"]))
 				step["message_from"] = C.message_serial
-			var/list/result = perform_step(A, C, step, TRUE)
-			if (generation != C.queue_generation || agent_characters[M] != C)
+			var/list/result = C.dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))
+			if (!C.handover_current(generation) || generation != C.queue_generation || agent_characters[M] != C)
 				C.record(step, FALSE, "cancelled: running action returned; effects may already have happened")
 				continue
 			var/count = (step["count"] || 0) + 1
@@ -1370,31 +1446,48 @@
 	set category = "OOC"
 	set name = "Toggle AI Control"
 	set desc = "Let a server AI agent play your character, or take control back."
-	if (!agent_control.enabled() || !agent_control.allow_handover)
-		to_chat(src, "<span class='warning'>AI control is not enabled on this server.</span>")
-		return
 	var/mob/living/M = mob
-	if (!istype(M) || M.stat == DEAD)
-		to_chat(src, "<span class='warning'>You need a living character to hand over.</span>")
-		return
-	var/datum/agent_character/C = agent_characters[M]
+	var/datum/agent_character/C = agent_character_for(M)
 	if (C)
 		if (C.owner_agent)
 			to_chat(src, "<span class='warning'>This character belongs to a server agent.</span>")
 			return
-		agent_characters -= M
-		C.cancel_queue("cancelled: player took back control")
+		if (C.handover_ckey != ckey || !C.end_handover("cancelled: player took back control"))
+			return
 		to_chat(src, "<span class='notice'>You have taken back control of your character.</span>")
 		log_admin("AGENT handover: [key_name(src)] took back control of [M].")
 		return
+	if (!agent_control.enabled() || !agent_control.allow_handover)
+		to_chat(src, SPAN_WARNING("AI control is not enabled on this server."))
+		return
+	if (!istype(M) || M.stat == DEAD)
+		to_chat(src, SPAN_WARNING("You need a living character to hand over."))
+		return
+	var/owner = owner_key()
+	var/refusal = agent_player_link_refusal(owner, null, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
+		return
+	var/linked_id = agent_player_discord_link(owner)
 	if (alert(src, "Let a server AI agent control [M.real_name]? It can move, talk and act as you until you use this verb again. Your own input still works.", "AI Control", "Hand over", "Cancel") != "Hand over")
 		return
-	if (mob != M || agent_characters[M])
+	if (mob != M || owner_key() != owner || agent_character_for(M) || !agent_control.enabled() || !agent_control.allow_handover)
+		return
+	refusal = agent_player_link_refusal(owner, linked_id, TRUE)
+	if (refusal)
+		to_chat(src, SPAN_WARNING(refusal))
 		return
 	C = new
 	C.body = M
 	C.handover_ckey = ckey
+	C.handover_owner = owner
+	C.handover_discord_link = linked_id
+	C.handover_client = src
+	if (!C.handover_owner_current())
+		qdel(C)
+		return
 	agent_characters[M] = C
+	C.watch_handover()
 	to_chat(src, "<span class='notice'>An AI agent may now control [M.real_name]. Use Toggle AI Control again to take it back.</span>")
 	log_admin("AGENT handover: [key_name(src)] handed [M] ([agent_ref(M)]) to server agents.")
 	message_admins("[key_name_admin(src)] handed their character to server AI agents.")
