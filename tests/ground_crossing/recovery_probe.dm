@@ -150,16 +150,6 @@ var/mob/living/human/ground_audit_rider
 	var/obj/item/weapon/storage/backpack/cargo = new(get_turf(boot))
 	var/obj/item/extraction_salvage/load = new(cargo)
 	load.health = 37
-	var/obj/structure/cable/cable
-	var/obj/structure/lamp/lamp_small/lamp
-	if (retry || phase == "accept")
-		var/turf/power_tile = get_turf(E)
-		cable = new(power_tile)
-		cable.wiring_frame = modular_wiring_frame(power_tile)
-		lamp = new(power_tile)
-		E.connections |= cable
-		cable.connections |= list(E, lamp)
-		lamp.powersource = cable
 
 	var/mob/living/human/H = ground_audit_person(get_turf(D), "[label]driver")
 	var/mob/living/human/R = ground_audit_person(get_turf(S), "[label]rider")
@@ -186,8 +176,6 @@ var/mob/living/human/ground_audit_rider
 	agent_control.agent_drive(actor, list("control" = "gear_up"))
 	if (!ground_audit_check(E.on, "[label]: original control starts the keyed engine"))
 		return
-	if (cable && !ground_audit_check(cable.mounted_axis() == A && lamp.draw_cable_power(), "[label]: running engine powers the mounted lamp"))
-		return
 
 	if (phase == "wake")
 		var/list/links = map.edge_crossings
@@ -211,8 +199,6 @@ var/mob/living/human/ground_audit_rider
 			ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && !ground_audit_fast, "[label]: the whole party and vehicle are held intact during refused escrow")
 		if (!ground_audit_retained(A, H, R, D, S, Wheel, E, boot, cargo, load, label))
 			return
-		if (cable)
-			ground_audit_check(cable.mounted_axis() == A && lamp.powersource == cable && lamp.draw_cable_power(), "[label]: refusal leaves the original mounted lamp powered")
 		ground_audit_check(A.keyed_vehicle_id == key_id && A.key_access(H) && A.should_save == axis_save && cargo.should_save == cargo_save, "[label]: refusal preserves the source key and persistence flags")
 		if (!ground_audit_reverse(A, actor, "[label] after refusal") || !retry)
 			return
@@ -236,21 +222,6 @@ var/mob/living/human/ground_audit_rider
 	var/list/cargo_records = manifest?["cargo"]
 	var/list/cargo_entry = length(cargo_records) == 1 ? cargo_records[1] : null
 	ground_audit_check(driver_payload?["ground_driver"] == 1 && driver_payload?["ground_trip"] == rider_payload?["ground_trip"] && !rider_payload?["vehicle"] && root?["scalars"]?["keyed_vehicle_id"] == key_id && cargo_entry?["equipment"], "[label]: only the driver carries the valid vehicle, key binding and boot cargo in the shared trip")
-	if (cable)
-		ground_audit_check(QDELETED(cable) && QDELETED(lamp) && manifest?["schema"] == 2, "[label]: accepted handoff carries the installed fittings without a source copy")
-		var/obj/structure/vehicleparts/axis/arrived = ground_crossing_build(driver_payload["vehicle"], locate(x, 15, 1), driver_payload["ground_trip"])
-		var/turf/arrival_engine = get_turf(arrived?.engine)
-		var/obj/structure/lamp/lamp_small/arrival_lamp = locate() in arrival_engine
-		if (ground_audit_check(arrived && arrival_lamp?.powersource?.mounted_axis() == arrived && !arrived.engine.on && !arrival_lamp.draw_cable_power(), "[label]: arrival restores the same circuit with the engine stopped"))
-			var/mob/living/human/pilot = ground_audit_person(get_turf(arrived), "[label]arrived")
-			for (var/list/entry in driver_payload["items"])
-				var/obj/item/vehicle_key/travelled_key = region_travel_make_worn(entry[2], entry[3], get_turf(pilot))
-				if (istype(travelled_key))
-					pilot.put_in_inactive_hand(travelled_key)
-			ground_crossing_arrived(pilot, driver_payload, TRUE)
-			ground_audit_check(arrived.driver == pilot && arrived.wheel.loc == pilot && arrived.key_access(pilot), "[label]: arriving driver has the wheel and transported ignition key")
-			agent_control.agent_drive(agent_characters[pilot], list("control" = "gear_up"))
-			ground_audit_check(arrival_lamp.draw_cable_power(), "[label]: starting the arriving engine powers the restored lamp")
 
 /proc/ground_audit_retained(obj/structure/vehicleparts/axis/A, mob/living/human/H, mob/living/human/R, obj/structure/bed/chair/drivers/D, obj/structure/bed/chair/carseat/S, obj/item/vehicleparts/wheel/modular/Wheel, obj/structure/engine/internal/E, obj/structure/table/carboot/boot, obj/item/weapon/storage/backpack/cargo, obj/item/extraction_salvage/load, label)
 	return ground_audit_check(!QDELETED(A) && A.engine == E && E.on && A.driver == H && H.buckled == D && Wheel.loc == H && R.buckled == S && S.buckled_mob == R && load.loc == cargo && cargo.loc == get_turf(boot) && load.health == 37 && !H.travel_held() && !R.travel_held() && !length(travel_holds), "[label]: preserves the original driver seat, wheel, engine power, passenger buckle and cargo, and releases holds")

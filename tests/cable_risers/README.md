@@ -40,9 +40,11 @@ resumes, with the mounted cables and stored battery energy preserved.
 | --- | --- | --- |
 | Built surface hull | Hull tiller and built craft, sea-voyage record | `tests/naval_carrier/crossing_probe.dm` checks source refusal, a blocked upper berth, and the restored circuit across two decks. |
 | Built airship | Airship helm, single-deck airship voyage record | `tests/airship_hull/voyage_probe.dm` checks source refusal, a wired arrival, and the legacy unwired record. |
-| Modular wheeled and tracked vehicles | Car axis and frames, ground gate and shared planar record | `tests/ground_crossing/recovery_probe.dm` exercises ordinary steering, a refused escrow and retry, and a rebuilt working load. |
+| Modular wheeled and tracked vehicles | Car axis and frames, ground gate with the existing unwired vehicle record | The mounted circuit stays aboard during local driving. The ground gate refuses fitted wiring before escrow. `tests/ground_crossing/recovery_probe.dm` exercises the existing unwired travel and refusal paths. |
 | Modular fixed-wing aircraft | Aircraft axis and frames, flight gate and shared planar record | The two-process fixture covers the departure and arrival described above. |
 | Modular ships and submarines | Ship axis, ship frames and shipwheel. The current controls have no region voyage manifest. | The modular ship covers local motion and a full restart. The submarine keeps its powered lamp through a refused dive, a dive and resurfacing, with a nearby seabed cable kept separate. Boathouse stow and haul-out are separate local storage operations. |
 
 Region fixtures use isolated payloads and simulated responses. Dream Seeker
 use, a live region pair, and dug-cave and building-level maps remain open.
+Fitted road travel remains deferred until an independent destination can
+verify the vehicle's committed ignition-key generation before source release.
