@@ -302,7 +302,15 @@ cooldown, combat and crafting rules apply.
   start land this supports the ordinary home that stayed local because of an
   assigned bed. The bed must still qualify as a normal start bed at Join.
   Without a bed, the ordinary route returns to the start land. Managed Join
-  waits there for authoritative death evidence from the other land. Re-entry
+  holds there. The directory uses the same `release` request for an ordinary
+  death and for a human character whose away-land save is missing. After
+  processing it, the directory exposes the new home and custody status. The
+  human Join cooldown is tracked by the game client and its local server.
+  Cross-region managed re-entry needs a durable record from the source land
+  that proves the exact dead slot and life, records the cooldown deadline,
+  and can authorize one Join under current custody. The record would need to
+  survive restart and become invalid after a revival, a later life, or a
+  successful Join. The new home carries no death or cooldown proof. Re-entry
   also waits when the local save is absent or ambiguous.
 
   A managed character on foot can use ordinary outward movement at a mapped

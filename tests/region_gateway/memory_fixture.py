@@ -33,26 +33,26 @@ def verify_local_memory(memory, label):
         raise ValueError('Same scope failed to restore its local memory')
 
 
-def check_disk_memory(evidence, first, second, *, same_life):
+def check_disk_memory(evidence, first, second, *, same_life, port=1771):
     before, after = [json.loads((evidence / filename).read_text(encoding='utf-8'))
                      for filename in (first, second)]
     directory = evidence / 'driver-memory'
-    memory = load_memory(before, directory, 1771)
+    memory = load_memory(before, directory, port)
     label = 'An observation from the original life'
     save_local_memory(memory, before, label)
-    restarted = load_memory(after, directory, 1771)
+    restarted = load_memory(after, directory, port)
     if same_life:
         if restarted.path != memory.path or restarted.data['sites'] != memory.data['sites']:
             raise ValueError('A cold game and driver restart lost regional observations for the same life')
         subprocess.run([sys.executable, '-B', str(Path(__file__).resolve()), str(evidence / second),
-                        str(directory), label], check=True, timeout=20)
+                        str(directory), str(port), label], check=True, timeout=20)
         alternatives = ['replacement-worker-observation.json', 'sibling-slot-observation.json',
                         'another-realm-observation.json']
         separate = [json.loads((evidence / filename).read_text(encoding='utf-8')) for filename in alternatives]
         paths = {memory.path}
         identities = {after['memory_identity']['character']}
         for observation in separate:
-            tested = load_memory(observation, directory, 1771)
+            tested = load_memory(observation, directory, port)
             identity = observation['memory_identity']['character']
             if identity in identities or tested.path in paths or tested.data['facts'] or tested.data['sites']:
                 raise ValueError("A worker, slot or realm read another scope's memory")
@@ -60,11 +60,11 @@ def check_disk_memory(evidence, first, second, *, same_life):
             identities.add(identity)
     elif restarted.path == memory.path or restarted.data['facts'] or restarted.data['sites']:
         raise ValueError("A new life in the same slot read the old life's memory")
-    verify_local_memory(load_memory(before, directory, 1771), label)
+    verify_local_memory(load_memory(before, directory, port), label)
     print('PASS managed memory ' + ('after cold restart' if same_life else 'starts fresh on re-entry'), flush=True)
 
 
 if __name__ == '__main__':
-    observation_path, memory_directory, fact = sys.argv[1:]
+    observation_path, memory_directory, port, fact = sys.argv[1:]
     observation = json.loads(Path(observation_path).read_text(encoding='utf-8'))
-    verify_local_memory(load_memory(observation, memory_directory, 1771), fact)
+    verify_local_memory(load_memory(observation, memory_directory, int(port)), fact)

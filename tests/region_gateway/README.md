@@ -82,8 +82,12 @@ the real loopback directory, stops at death, and resumes the new life only
 after explicit Join. The fixture supplies an existing assigned bed and tests
 the ordinary cooldown, one new life at the bed, old-grant rejection, and
 refusal when the bed or body cannot be confirmed. A second verified death
-without an assigned bed exercises the ordinary route back to the start land
-and confirms that a new home alone cannot authorize another life.
+without an assigned bed exercises the ordinary route back to the start land.
+The fixture confirms that Join still refuses a worker death assertion, a
+spent receipt, and a valid receipt belonging to a sibling slot. It also
+checks refusal after the source remains are removed. The bedless death is
+the fixture's only release of home custody. Old grants cannot act or observe,
+and the bed re-entry control starts the new life with fresh memory.
 
 Pass `--managed-sea` for the Gaia to Atlantic round trip. It uses ordinary helm
 clicks and the existing transfer agents, journals and coordinator in two

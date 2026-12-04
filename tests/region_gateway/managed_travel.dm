@@ -116,6 +116,8 @@
 	latejoin_turfs = list("JoinLateCiv" = list(locate(10, 10, 2)))
 	text2file("agent managed fixture_managed_value_0000000000 managed_character\nmanaged_session managed earth voyageada 2\n", "config/agent-control.txt")
 	if (away_reentry)
+		if (outbound)
+			text2file("agent sibling fixture_managed_value_0000000000 managed_character\nmanaged_session sibling earth voyageada 3\n", "config/agent-control.txt")
 		text2file("ready", "control/ready")
 		gateway_managed_fixture_control()
 	var/owner = owner_key_for("managed@voyageada", 2)
@@ -133,6 +135,7 @@
 		if (!H)
 			world.log << "Managed travel fixture first Join: [json_encode(result)]."
 			return
+		var/other_receipt = away_reentry ? gateway_away_create_other_slot_receipt() : null
 		H.stats["crafting"] = list(160, 160)
 		H.known_recipe_nodes = list("basic_tools")
 		H.recipe_knowledge_initialized = TRUE
@@ -153,7 +156,7 @@
 		var/list/stale = gateway_probe_session_request("character_act", "managed", list("character" = first_grant, "do" = "face", "dir" = "east"))
 		gateway_probe_check("managed_edge/northamerica_stale_source_handle", stale?["error"] == "forbidden")
 		if (away_reentry)
-			gateway_probe_away_start_land(owner, setup)
+			gateway_probe_away_start_land(owner, setup, other_receipt)
 			return
 		var/returned = gateway_managed_fixture_check_arrival(bridge, owner, here, 4, first_grant)
 		stale = gateway_probe_session_request("character_act", "managed", list("character" = first_grant, "do" = "face", "dir" = "east"))

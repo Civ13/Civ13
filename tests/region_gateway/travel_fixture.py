@@ -48,6 +48,21 @@ def ready_for_home_snapshot(worlds, away_reentry=False):
     return (source / 'settle-home').exists()
 
 
+def relay_away_reentry_fixture_inputs(source, destination):
+    # These files deliver negative-control inputs between closed fixture
+    # worlds. They are not part of Join, the directory, or the watcher.
+    for origin, target, name in (
+        (destination, source, 'spent-receipt.json'),
+        (source, destination, 'check-missing-remains'),
+        (destination, source, 'away-remains-lost'),
+    ):
+        incoming, outgoing = origin / name, target / name
+        if incoming.exists() and not outgoing.exists():
+            temporary = outgoing.with_suffix('.pending')
+            temporary.write_bytes(incoming.read_bytes())
+            temporary.replace(outgoing)
+
+
 class NativeWorker:
     """The already authenticated worker request path, driven by the test world."""
 
@@ -264,6 +279,8 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
                     watcher.result()
                 for directory, url, token, serviced in worlds.values():
                     service_requests(directory, url, token, serviced)
+                if away_reentry:
+                    relay_away_reentry_fixture_inputs(worlds[source][0], worlds[destination][0])
                 coordinator.relay_once()
                 if ready_for_home_snapshot(worlds, away_reentry=away_reentry):
                     coordinator.homes_once()
@@ -288,9 +305,14 @@ def run_managed_travel(daemon, evidence, prefix, flags, head, *, sea=False, away
                 for path in (directory / 'rpc').glob('request-*.json'):
                     request = json.loads(path.read_text(encoding='utf-8'))
                     if request['path'] == '/account' and request['body']['op'] == 'release':
-                        releases.append((region, request['body']['ckey']))
-            if releases != [(destination, owner)]:
+                        releases.append((region, request['body']))
+            if releases != [(destination, {'ckey': owner, 'op': 'release'})]:
                 raise ValueError(f'Only the real no-bed death may release custody: {releases}')
+            _, url, token, _ = worlds[source]
+            custody = call(url, token, '/lobby/account-status', {'ckey': owner})['result']
+            if custody['state'] != 'CLEAR' or custody['home'] != source:
+                raise ValueError(f'Join controls changed the returned slot’s custody: {custody}')
+            (evidence / 'return-custody.json').write_text(json.dumps(custody), encoding='utf-8')
         if watcher:
             watcher.result()
         return children

@@ -87,11 +87,14 @@ def run_reentry(daemon, evidence, flags, head):
 
 
 def run_away_reentry(daemon, evidence, flags, head):
+    from memory_fixture import check_disk_memory
     from travel_fixture import run_managed_travel
 
     children = run_managed_travel(daemon, evidence, PREFIX, flags, head, away_reentry=True)
-    for region, count in (('northamerica', 7), ('southamerica', 14)):
+    for region, count in (('northamerica', 12), ('southamerica', 15)):
         check_native(evidence / region, children[region].returncode, head, count)
+    check_disk_memory(evidence / 'southamerica', 'away-first-observation.json', 'away-new-observation.json',
+                      same_life=False, port=1745)
 
 
 def main():

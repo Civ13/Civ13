@@ -7,7 +7,27 @@
 		sleep(2)
 	return FALSE
 
-/proc/gateway_probe_away_start_land(owner, list/setup)
+// Obtain an unused, genuine death receipt for another slot of the same
+// enrolled account through ordinary first Join and death in the start land.
+/proc/gateway_away_create_other_slot_receipt()
+	var/owner = owner_key_for("managed@voyageada", 3)
+	var/list/setup = list("setup" = list("name" = "Fixture Sibling"))
+	for (var/attempt in 1 to 70)
+		var/list/result = gateway_probe_session_request("character_join", "sibling", setup)?["result"]
+		if (result?["state"] == "created")
+			break
+		sleep(2)
+	var/mob/living/human/body = region_home_living_body(owner)
+	if (!body)
+		return null
+	var/obj/structure/bed/bed = new /obj/structure/bed/wood(locate(4, 4, 2))
+	bed.persistence_bed_owner_ckey = owner
+	body.death()
+	var/list/status = gateway_probe_session_request("character_session", "sibling", list())?["result"]
+	gateway_probe_check("managed_away/sibling_slot_has_its_own_unused_receipt", status?["reason"] == "ordinary_reentry_required" && status["reenter"] && body.stat == DEAD && body.persistence_owner_ckey == owner)
+	return status?["reenter"]
+
+/proc/gateway_probe_away_start_land(owner, list/setup, other_receipt)
 	var/routed = gateway_away_wait_for("watch-returned")
 	var/list/status = gateway_managed_fixture_call("character_session", list("resume" = TRUE))
 	gateway_probe_check("managed_away/no_bed_death_routes_watcher_to_start", routed && status?["reason"] == "ordinary_creation_required" && !length(map_storage.local_character_bodies(owner)))
@@ -15,6 +35,26 @@
 	setup["reenter"] = md5("no local death evidence")
 	var/list/with_receipt = gateway_managed_fixture_call("character_join", setup)
 	gateway_probe_check("managed_away/routed_home_alone_does_not_authorize_new_life", r?["reason"] == "existing_slot_requires_continue" && with_receipt?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+	var/spent_receipt = gateway_away_wait_for("spent-receipt.json") ? json_decode(file2text("spent-receipt.json")) : null
+	setup["reenter"] = spent_receipt
+	r = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("managed_away/spent_receipt_cannot_be_replayed_at_new_home", agent_memory_incarnation_valid(spent_receipt) && r?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
+
+	setup["reenter"] = other_receipt
+	r = gateway_managed_fixture_call("character_join", setup)
+	var/list/sibling = gateway_probe_session_request("character_session", "sibling", list())?["result"]
+	gateway_probe_check("managed_away/other_slot_receipt_remains_unused", other_receipt && r?["reason"] == "ordinary_reentry_unavailable" && sibling?["reenter"] == other_receipt && !length(map_storage.local_character_bodies(owner)))
+
+	setup["source_death"] = list("region" = "southamerica", "ready" = TRUE)
+	var/list/asserted = gateway_probe_session_request("character_join", "managed", setup)
+	gateway_probe_check("managed_away/worker_cannot_supply_source_death_assertion", asserted?["error"] == "invalid_args" && !length(map_storage.local_character_bodies(owner)))
+	setup.Remove("source_death")
+
+	text2file("ready", "check-missing-remains")
+	var/missing = gateway_away_wait_for("away-remains-lost")
+	setup["reenter"] = spent_receipt
+	r = gateway_managed_fixture_call("character_join", setup)
+	gateway_probe_check("managed_away/loss_of_away_remains_still_refuses_join", missing && r?["reason"] == "ordinary_reentry_unavailable" && !length(map_storage.local_character_bodies(owner)))
 
 /proc/gateway_probe_away_death(datum/transfer_bridge/gateway_probe/managed_travel/bridge, owner)
 	var/mob/living/human/H = gateway_managed_fixture_pending(bridge, owner)
@@ -25,6 +65,7 @@
 	gateway_probe_check("managed_away/watcher_takes_same_arrived_slot", watched && old_grant && H && !H.region_arrival_pending && H.persistence_owner_ckey == owner)
 	if (!H || !old_grant)
 		return
+	gateway_probe_save_memory_observation("away-first-observation.json", old_grant)
 
 	var/obj/structure/bed/B = new /obj/structure/bed/wood(locate(6, 6, 2))
 	B.persistence_bed_owner_ckey = owner
@@ -68,13 +109,23 @@
 	var/restarted = gateway_away_wait_for("watch-reentered")
 	var/datum/agent_character/C = agent_character_for(replacement)
 	gateway_probe_check("managed_away/watcher_resumes_only_the_new_life", restarted && C?.session_owner == owner && C.session_ref != old_grant && !agent_character_for(H))
+	gateway_probe_save_memory_observation("away-new-observation.json", C?.session_ref)
 	r = gateway_managed_fixture_call("character_join", setup)
 	gateway_probe_check("managed_away/consumed_receipt_cannot_replace_living_slot", r?["state"] == "waiting" && replacement && region_home_living_body(owner) == replacement && length(map_storage.local_character_bodies(owner)) == 1)
-	if (!replacement)
+	if (!replacement || !C)
 		return
 	// Now exercise the separate ordinary branch where there is no bed. Only
 	// the real death sends a release. A remote death is not a local receipt.
 	B.persistence_bed_owner_ckey = null
+	text2file(json_encode(receipt), "spent-receipt.json")
 	text2file("ready", "outbound")
+	var/bedless_grant = C.session_ref
 	replacement.death()
 	gateway_probe_check("managed_away/no_bed_death_has_no_local_reentry_receipt", replacement.stat == DEAD && !replacement.managed_reentry_life && gateway_away_wait_for("watch-returned"))
+	var/list/observed = gateway_probe_session_request("character_observe", "managed", list("character" = bedless_grant))
+	var/list/action = gateway_probe_session_request("character_act", "managed", list("character" = bedless_grant, "do" = "face", "dir" = "east"))
+	gateway_probe_check("managed_away/bedless_grant_cannot_act_or_provide_memory", observed?["error"] == "forbidden" && !observed?["result"] && action?["error"] == "forbidden")
+	if (gateway_away_wait_for("check-missing-remains"))
+		qdel(replacement)
+		if (!length(map_storage.local_character_bodies(owner)))
+			text2file("ready", "away-remains-lost")
