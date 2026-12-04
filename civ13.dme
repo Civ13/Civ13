@@ -2138,6 +2138,7 @@
 #include "code\modules\naval\sea_weather.dm"
 #include "code\modules\naval\ship_crossing.dm"
 #include "code\modules\naval\ship_crossing_cargo.dm"
+#include "code\modules\naval\ship_crossing_wiring.dm"
 #include "code\modules\naval\ship_edge_crossing.dm"
 #include "code\modules\naval\ship_edge_approach.dm"
 #include "code\modules\naval\ship_raise.dm"

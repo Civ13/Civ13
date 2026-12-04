@@ -22,6 +22,7 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--restart-only', action='store_true', help='Run the full-world wired vehicle save and fresh-process import')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     if any(args.output.iterdir()):
@@ -62,21 +63,29 @@ def main():
             work = Path(temporary)
             for path in generated[3:]:
                 shutil.copy2(path, work / path.name)
-            result = subprocess.run([str(daemon), str(work / generated[3].name),
-                                     *(['-invisible', '-close'] if os.name == 'nt' else []),
-                                     '-trusted', '-log', 'runtime.log'], cwd=work,
-                                    capture_output=True, text=True, timeout=60, creationflags=flags)
-            diagnostics = result.stdout + result.stderr
-            for filename in ('runtime.log', 'result.txt'):
-                path = work / filename
-                if path.exists():
-                    shutil.copy2(path, args.output / filename)
-                    if filename == 'runtime.log':
-                        diagnostics += path.read_text(encoding='utf-8', errors='replace')
-            actual = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else ''
-            if result.returncode or not actual.startswith('PASS') or 'runtime error:' in diagnostics.lower():
-                raise RuntimeError(f'Expected PASS, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
-            print(actual)
+            (work / 'data').mkdir()
+            shutil.copytree(ROOT / 'config/names', work / 'config/names')
+            (work / 'config/config.txt').write_text('# Isolated wiring fixture\n', encoding='utf-8')
+            phases = ('save', 'load') if args.restart_only else ('', 'save', 'load')
+            for phase in phases:
+                (work / 'result.txt').unlink(missing_ok=True)
+                log_name = f'restart-{phase}.log' if phase else 'runtime.log'
+                result = subprocess.run([str(daemon), str(work / generated[3].name),
+                                         *(['-invisible', '-close'] if os.name == 'nt' else []),
+                                         '-trusted', '-log', log_name,
+                                         '-params', f'wiring_restart={phase}'], cwd=work,
+                                        capture_output=True, text=True, timeout=120, creationflags=flags)
+                diagnostics = result.stdout + result.stderr
+                if (work / log_name).exists():
+                    shutil.copy2(work / log_name, args.output / log_name)
+                    diagnostics += (work / log_name).read_text(encoding='utf-8', errors='replace')
+                result_path = work / 'result.txt'
+                actual = result_path.read_text(encoding='utf-8').strip() if result_path.exists() else ''
+                if result_path.exists():
+                    shutil.copy2(result_path, args.output / (f'restart-{phase}.txt' if phase else 'result.txt'))
+                if result.returncode or not actual.startswith('PASS') or 'runtime error:' in diagnostics.lower():
+                    raise RuntimeError(f'Expected PASS, got {actual!r}; diagnostics: {diagnostics[-3000:]}')
+                print(actual)
     finally:
         for path in generated:
             path.unlink(missing_ok=True)
