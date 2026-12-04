@@ -258,5 +258,62 @@ class CurtainLightingTests(unittest.TestCase):
         self.assertEqual(roof.roof_overlay.alpha, 255, 'Closing the last visible opening must hide the interior')
 
 
+class DoorRoofLightingTests(unittest.TestCase):
+    def test_closing_door_preserves_only_surviving_openings(self):
+        source = (ROOT / 'code/game/objects/structures/door.dm').read_text()
+        source = re.sub(r'\bspawn\s+\(', 'spawn(', source)
+        for clear_window, judas_open, expected in (
+            (True, False, 127),
+            (False, True, 127),
+            (False, False, 255),
+        ):
+            with self.subTest(clear_window=clear_window, judas_open=judas_open):
+                door = SimpleNamespace(
+                    kind='/obj/structure/simple_door', state=True, density=False,
+                    opacity=False, override_opacity=False, judas_open=judas_open,
+                    isSwitchingStates=False, close_token=0,
+                )
+                door.loc = Turf(door)
+                window_turf = SimpleNamespace(has_opaque_atom=not clear_window, recalc_atom_opacity=lambda: None)
+                window = SimpleNamespace(kind='/obj/structure/window/classic', loc=window_turf)
+                callbacks = []
+                roof = projected_roof([door, window], callbacks)
+                roof.loc = SimpleNamespace(has_opaque_atom=False, recalc_atom_opacity=lambda: None)
+                env = {
+                    'range': lambda distance, center: [roof] if distance == 1 and center is door else [],
+                    'typed_iter': lambda items, kind: items,
+                    'deferred': lambda delay: delay == 10,
+                    'view': lambda *args: [],
+                    'get_turf': lambda atom: atom.loc,
+                    'los_invalidate': lambda *args: None,
+                    'flick': lambda *args: None,
+                    'door_close_sound': lambda: None,
+                    'refresh_door_lighting': lambda old_opacity: door.loc.recalc_atom_opacity(),
+                    'update_icon': lambda: None,
+                    'door_closed': lambda: None,
+                    'power_point_barrier_changed': lambda turf: None,
+                }
+                previous = source_adapter.FIELDS
+                try:
+                    source_adapter.FIELDS += (
+                        'state', 'density', 'opacity', 'override_opacity', 'judas_open',
+                        'isSwitchingStates', 'close_token',
+                    )
+                    close_door = source_adapter.project(
+                        source, '/obj/structure/simple_door/proc/Close',
+                        'src, automatic_closer=None', env, method=True,
+                    )
+                finally:
+                    source_adapter.FIELDS = previous
+
+                close_door(door)
+                self.assertFalse(door.state)
+                self.assertTrue(door.density)
+                self.assertEqual(door.opacity, not judas_open)
+                self.assertEqual(roof.roof_overlay.alpha, expected)
+                if expected == 127:
+                    self.assertEqual(callbacks, [(1, 127)])
+
+
 if __name__ == '__main__':
     unittest.main()
