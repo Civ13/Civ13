@@ -1,3 +1,5 @@
+#include "bloomery_restore.dm"
+
 /proc/nitrary_check_smelting_restore(mob/living/human/H, obj/structure/machinery/factory/furnace)
 	var/turf/furnace_site = locate(7,4,1)
 	var/turf/coin_site = locate(8,4,1)
@@ -28,3 +30,4 @@
 	check_nitrary(restored_furnace.fuel == 1 && restored_smelter.fuel == 2 && !ash_count(furnace_site) && !ash_count(coin_site), "resumed smelting does not charge fuel or produce ash again")
 	restored_smelter.attack_hand(H)
 	check_nitrary(restored_smelter.on && !restored_smelter.fuel, "restored coin smelter accepts a new cycle after completion")
+	nitrary_check_bloomery_restore(H)

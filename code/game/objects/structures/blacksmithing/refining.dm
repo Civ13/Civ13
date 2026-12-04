@@ -13,7 +13,8 @@
 	var/fuel = 0
 	var/iron = 0
 	var/smelt_time = 250 // deciseconds per smelt
-	var/tmp/blown_firing = FALSE // the firing under way started under a bellows blast
+	var/paid_smelt_time = 0 // includes any bellows time reduction for the active firing
+	var/blown_firing = FALSE // the firing under way started under a bellows blast
 	not_movable = TRUE
 	not_disassemblable = FALSE
 
@@ -150,14 +151,22 @@
 	on = TRUE
 	blown_firing = bellows_blowing()
 	burn_structure_fuel(firing_fuel_cost())
+	paid_smelt_time = smelt_time
+	schedule_smelt_completion()
+
+/obj/structure/furnace/proc/schedule_smelt_completion()
 	update_icon()
-	spawn (smelt_time)
-		if (QDELETED(src))
-			return
-		on = FALSE
-		update_icon()
-		visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
-		process()
+	addtimer(CALLBACK(src, PROC_REF(finish_smelt)), paid_smelt_time > 0 ? paid_smelt_time : smelt_time, TIMER_UNIQUE)
+
+/obj/structure/furnace/proc/finish_smelt()
+	if (!on)
+		return
+	on = FALSE
+	paid_smelt_time = 0
+	update_icon()
+	visible_message("<span class = 'notice'>The [name] finishes smelting.</span>")
+	process()
+	blown_firing = FALSE
 
 /obj/structure/furnace/process()
 	if (iron > 0)
