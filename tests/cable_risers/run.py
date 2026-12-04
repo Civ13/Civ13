@@ -25,6 +25,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--restart-only', action='store_true', help='Run the full-world wired vehicle save and fresh-process import')
     mode.add_argument('--aircraft-only', action='store_true', help='Run the two-process wired aircraft crossing')
+    mode.add_argument('--boathouse-only', action='store_true', help='Save a wired boat in storage, then reload and haul it out')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     if any(args.output.iterdir()):
@@ -70,8 +71,18 @@ def main():
             (work / 'config/config.txt').write_text('# Isolated wiring fixture\n', encoding='utf-8')
             restart = [('restart-save', 'wiring_restart=save'), ('restart-load', 'wiring_restart=load')]
             aircraft = [('aircraft-depart', 'wired_aircraft=depart'), ('aircraft-arrive', 'wired_aircraft=arrive')]
-            phases = restart if args.restart_only else aircraft if args.aircraft_only else [('runtime', '')] + restart + aircraft
+            boathouse = [('boathouse-save', 'wiring_restart=save&stored_boat=1'), ('boathouse-load', 'wiring_restart=load&stored_boat=1')]
+            if args.restart_only:
+                phases = restart
+            elif args.aircraft_only:
+                phases = aircraft
+            elif args.boathouse_only:
+                phases = boathouse
+            else:
+                phases = [('runtime', '')] + restart + boathouse + aircraft
             for phase, parameters in phases:
+                if phase == 'boathouse-save' and (work / 'map_saves').exists():
+                    shutil.rmtree(work / 'map_saves')
                 (work / 'result.txt').unlink(missing_ok=True)
                 log_name = f'{phase}.log'
                 result = subprocess.run([str(daemon), str(work / generated[3].name),

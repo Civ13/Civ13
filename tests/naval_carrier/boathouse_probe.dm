@@ -105,9 +105,23 @@ var/boathouse_runtime_error = FALSE
 	var/list/teal_tiles = list()
 	for (var/obj/structure/vehicleparts/frame/F in teal.components)
 		teal_tiles += F.loc
+	var/turf/feed_tile = locate(12, 7, 1)
+	var/turf/load_tile = locate(13, 7, 1)
+	var/obj/structure/cable/feed = new(feed_tile)
+	var/obj/structure/cable/load_wire = new(load_tile)
+	feed.wiring_frame = modular_wiring_frame(feed_tile)
+	load_wire.wiring_frame = modular_wiring_frame(load_tile)
+	var/obj/structure/lamp/lamp_small/lamp = new(load_tile)
+	var/obj/structure/cable/quay_wire = new(locate(11, 7, 1))
+	feed.connections = list(load_wire, quay_wire)
+	load_wire.connections = list(feed, lamp)
+	lamp.powersource = load_wire
+	quay_wire.connections = list(feed)
 	house.store_boat(teal)
 	boathouse_check(!boathouse_frames_at(teal_tiles) && !isturf(teal.loc) && boathouse_contains(house, teal), "she is put away: no frame is left in the slip and her axis is inside the office")
 	boathouse_check(boathouse_contains(house, cargo), "her deck cargo goes with her")
+	boathouse_check(boathouse_contains(house, feed) && boathouse_contains(house, load_wire) && lamp.powersource == load_wire && (feed in load_wire.connections), "the original installed circuit stays together in storage")
+	boathouse_check(quay_wire.loc == locate(11, 7, 1) && !(quay_wire in feed.connections) && !(feed in quay_wire.connections), "storage leaves the shore cable in place and cuts its connection")
 	boathouse_check(!(teal in ship_axes) && !(teal in house.boats_in_slip()), "a stored boat is off the boat list")
 	boathouse_check(house.stored_names().len == 1 && findtext(house.stored_names()[1], "Teal"), "the office lists her ([english_list(house.stored_names())])")
 
@@ -156,6 +170,7 @@ var/boathouse_runtime_error = FALSE
 			back = FALSE
 	boathouse_check(out == teal && back && boathouse_frames_at(teal_tiles) == 6, "the Teal comes back on the same tiles")
 	boathouse_check(cargo.loc == locate(13, 8, 1), "with her cargo where it lay")
+	boathouse_check(feed.mounted_axis() == teal && load_wire.mounted_axis() == teal && lamp.powersource == load_wire && (feed in load_wire.connections) && (load_wire in feed.connections), "haul-out keeps both frame mounts and the original lamp leads")
 	boathouse_check((teal in ship_axes) && (teal in house.boats_in_slip()) && house.stored_boats().len == 2, "and is a boat afloat again")
 	boathouse_check(findtext(house.retrieve_problem(sub_store), "Another boat"), "the submarine cannot come out over the Teal")
 	house.store_boat(teal)
