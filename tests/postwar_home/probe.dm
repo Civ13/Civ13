@@ -42,6 +42,10 @@ var/ph_power = TRUE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		movementMachine = new
+		config = new
+		config.webhook_can_fire = FALSE
+		ph_check(!world.port && !world.OpenPort(0), "offline probe refuses connections")
+		ph_microwave_reload()
 		ph_probe_run()
 	catch(var/exception/e)
 		ph_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -223,3 +227,44 @@ var/ph_power = TRUE
 	ph_check(!P.running && P.icon_state == "film_projector", "it stops after the last scene")
 	P.set_dir(WEST)
 	ph_check(!P.find_screen(), "turned away, it finds no screen")
+
+/proc/ph_microwave_reload()
+	var/turf/T = locate(16, 10, 1)
+	var/obj/structure/oven/microwave/original = new(T)
+	var/obj/item/weapon/reagent_containers/food/snacks/rawsticks/raw = new(original)
+	ph_check(original.start_cooking() && original.on, "a real cooking timer starts before the save")
+	var/map_storage/storage = new
+	storage.saving_z = 1
+	var/savefile/F = new("microwave-reload.sav")
+	F["/format_version"] << 2
+	var/turf_ref = storage.BuildVarDirectory(F, T, 1)
+	var/microwave_ref = storage.saving_references[original]
+	ph_check(turf_ref && microwave_ref, "the in-flight appliance and its turf export to a save")
+	var/microwave_path = storage.entry_path(F, microwave_ref)
+	F.cd = microwave_path
+	ph_check(!("on" in F.dir), "new saves omit the runtime cooking flag")
+	// Older saves can still have an active flag and the running icon.
+	F["[microwave_path]/on"] << list("kind" = "value", "value" = TRUE)
+	storage.clear_bookkeeping()
+	qdel(original)
+	if (!QDELETED(raw))
+		qdel(raw)
+	var/turf/restored_turf = storage.Load_Entry(F, turf_ref, old_turf = T)
+	var/obj/structure/oven/microwave/M = locate() in restored_turf
+	var/obj/item/weapon/reagent_containers/food/snacks/rawsticks/loaded_raw = M ? locate(/obj/item/weapon/reagent_containers/food/snacks/rawsticks) in M : null
+	ph_check(M && M != original && loaded_raw && loaded_raw != raw, "a new microwave and its uncooked food read back")
+	if (!M || !loaded_raw)
+		return
+	for (var/datum/loaded in storage.all_loaded.Copy())
+		loaded.after_load()
+	storage.clear_bookkeeping()
+	Master.start_timer_loop()
+	sleep(M.cooking_time + 10)
+	ph_check(loaded_raw.loc == M && !(locate(/obj/item/weapon/reagent_containers/food/snacks/fries) in restored_turf), "a lost cycle neither cooks nor ejects raw food")
+	ph_check(!M.on && M.icon_state == "microwave", "the saved in-flight microwave returns to an idle, retryable state ([M.on], [M.icon_state])")
+	if (!M.start_cooking())
+		ph_check(FALSE, "the reloaded microwave accepts a fresh cooking cycle")
+		return
+	sleep(M.cooking_time + 10)
+	var/obj/item/weapon/reagent_containers/food/snacks/fries/result = locate() in restored_turf
+	ph_check(!M.on && QDELETED(loaded_raw) && result && !M.contents.len, "ordinary timer completes one new cook after a retry")
