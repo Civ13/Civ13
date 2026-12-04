@@ -611,7 +611,8 @@
 			var/owner = join_fields["persistence_owner_ckey"]
 			var/life = join_fields["agent_memory_incarnation"]
 			if(istext(claim) && length(claim) == 32 && istext(owner) && istext(life))
-				LAZYINITLIST(field_operation.managed_join_effects)
+				if(!field_operation.managed_join_effects)
+					field_operation.managed_join_effects = list()
 				field_operation.managed_join_effects |= "managed-join:[claim]:[md5("[owner]|[life]|[claim]")]"
 		savefile.cd = ".."
 	catch(var/exception/e)
