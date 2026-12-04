@@ -10,6 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim import Node, deliver  # noqa: E402
+from tools.transfer_storage.agent import RadioRelay, _routes  # noqa: E402
 from tools.transfer_storage.region import (  # noqa: E402
     IN, OUT, RegionStore, TransferError)
 
@@ -244,6 +245,49 @@ class Freight(unittest.TestCase):
         for n in (self.a, self.b):
             n.store.close()
         self.tmp.cleanup()
+
+    def test_missed_freight_credit_is_available_after_the_transfer_settles(self):
+        shipment = freight('a0')
+        transfer = self.a.start_transfer('beta', {shipment})
+        for _ in range(8):
+            if transfer in self.b.store.status()['pending_transfers']:
+                break
+            deliver([self.a, self.b])
+
+        # The agent records the credit, but this world never receives the reply.
+        effect, payloads = self.b.store.begin_import(transfer, fast=True)
+        run(self.a, self.b)
+        self.assertEqual([], self.b.store.status()['pending_transfers'])
+        self.assertNotIn(shipment, self.b.live)
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        self.assertNotIn('freight_credit', status({}))
+        receipt = status({'freight_applied': []})['freight_credit']
+        self.assertEqual({'effect_id': effect, 'kind': 'credit', 'payloads': payloads}, receipt)
+
+        self.b.live.update(receipt['payloads'])
+        self.b.pending.append(effect)
+        self.assertIsNone(status({'freight_applied': list(self.b.pending)})['freight_credit'])
+        self.b.crash()
+        self.assertEqual([shipment], [item for item in self.b.live if item == shipment])
+        self.b.save()
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        self.assertIsNone(status({'freight_applied': []})['freight_credit'])
+        self.assertNotIn(shipment, self.a.live)
+
+    def test_running_world_receives_only_one_unseen_freight_credit(self):
+        passenger = character('testpassenger')
+        self.a.live.add(passenger)
+        for payload in (passenger, freight('a0'), freight('a1')):
+            self.a.start_transfer('beta', {payload})
+            run(self.a, self.b)
+        status = _routes(self.b.store, RadioRelay(self.b.name, self.b.group))['/status']
+        first = status({'freight_applied': []})['freight_credit']
+        self.assertEqual([freight('a0')], first['payloads'])
+        next_credit = status({'freight_applied': [first['effect_id']]})['freight_credit']
+        self.assertEqual([freight('a1')], next_credit['payloads'])
+        applied = [first['effect_id'], next_credit['effect_id']]
+        self.assertIsNone(status({'freight_applied': applied})['freight_credit'])
+        self.assertEqual(3, len(self.b.store.replay()))  # All receipts remain durable until save.
 
     def test_freight_arrives_and_replays(self):
         f = freight('a0')

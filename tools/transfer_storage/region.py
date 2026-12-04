@@ -691,6 +691,18 @@ class RegionStore(TrainLeaseQueue):
             entries.append(entry)
         return entries
 
+    def pending_freight_credit(self, applied):
+        """Read one freight credit whose reply the running world may have missed."""
+        known = set(applied)
+        for effect, payloads in self.db.execute(
+                'SELECT effect_id, payloads FROM journal WHERE kind = ? ORDER BY seq', (CREDIT,)):
+            if effect in known:
+                continue
+            items = json.loads(payloads)
+            if payload_kinds(json.dumps({'items': items})) == ['freight']:
+                return {'effect_id': effect, 'kind': CREDIT, 'payloads': items}
+        return None
+
     def _journal(self, effect_id, tid, kind, payloads):
         self.db.execute('INSERT INTO journal(effect_id, kind, payloads) VALUES (?, ?, ?)',
                         (effect_id, kind, json.dumps(payloads)))
