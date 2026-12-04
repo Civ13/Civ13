@@ -231,6 +231,8 @@
 /mob/living/human/verb/toggle_worn_holster()
 	set name = "toggle-worn-holster"
 	set hidden = TRUE
+	if (usr == src && client)
+		client.agent_human_input()
 	try_worn_holster()
 
 /// Tries to holster or draw using a holster worn on belt, uniform, suit or shoes. Returns FALSE if the user cannot act.

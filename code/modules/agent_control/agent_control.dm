@@ -46,6 +46,9 @@ var/global/list/agent_characters = list()
 	var/list/agents = list()
 	var/list/allowed_addresses = list("127.0.0.1")
 	var/allow_handover = FALSE
+	var/disconnect_protection_agent
+	var/list/disconnect_protection_leases
+	var/list/disconnect_bed_settling
 	var/max_characters = 4
 	var/list/autospawns = list() // agent name -> list("name", "goal"): a character spawned for it every round
 	var/list/last_watch = list() // agent name -> world.time it last listed its characters
@@ -72,6 +75,7 @@ var/global/list/agent_characters = list()
 	agents = list()
 	allowed_addresses = list("127.0.0.1")
 	allow_handover = FALSE
+	disconnect_protection_agent = null
 	max_characters = 4
 	autospawns = list()
 	var/line_number = 0
@@ -109,6 +113,11 @@ var/global/list/agent_characters = list()
 					allowed_addresses |= words[2]
 			if ("allow_handover")
 				allow_handover = TRUE
+			if ("allow_disconnect_protection")
+				if (words.len == 2 && agent_control_valid_name(words[2]))
+					disconnect_protection_agent = words[2]
+				else
+					world.log << "agent-control: ignored invalid disconnect protection line [line_number]"
 			if ("max_characters")
 				if (words.len >= 2)
 					max_characters = clamp(round(text2num(words[2])), 0, 32)
@@ -122,7 +131,14 @@ var/global/list/agent_characters = list()
 			else
 				world.log << "agent-control: ignored unknown line [line_number]"
 	for (var/client/C in clients)
+		C.disconnect_protection_owner = null
 		update_handover_verbs(C)
+	if (disconnect_protection_leases)
+		for (var/account in disconnect_protection_leases.Copy())
+			revoke_disconnect_protection(account)
+	if (disconnect_bed_settling)
+		for (var/account in disconnect_bed_settling.Copy())
+			revoke_disconnect_protection(account)
 
 /// Returns the list of scope names an agent can be given.
 /proc/agent_control_scopes()

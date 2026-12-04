@@ -4,9 +4,9 @@ Restricted to two known conditional symbols. Not a general DM preprocessor.
 Whole-file disabled hashes bind master10d264e5 plus the explicit physical
 stationary-wait change, grass busy-admission guard and call-local mining work
 images. The shared wait tracks repeat-lock ownership and hands elapsed workload
-back to its caller for settlement, including mining error cleanup. Other bridge
-and mechanics projections stay unchanged. These
-are source, not native checks.
+back to its caller for settlement, including mining error cleanup. The
+projection includes player takeover guards and distinguishes bridge actions
+from human input. These checks verify source projections.
 """
 import hashlib
 import re
@@ -18,7 +18,7 @@ PATHS = ("code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm",
 DISABLED_SHA256 = {
  PATHS[0]: "6f3657848ed0ee1e11e0df339ea6310e6b1f93a6ae8b13265d4dcef2e972d531",
  PATHS[1]: "14f112aad553f4b4423ac9b122061b6d99083d30bd920bd221f73748e9902206",
- PATHS[2]: "03d24a6cfbdbce40b25d1d085f5eea5871970b64365579dc40d8dddad85ba37d",
+ PATHS[2]: "6cb65dbca2363db5b9cf200e9719dbff34861819c9753b99da8a8da9cdd2aae2",
  PATHS[3]: "95c1f401ed1728e2257b0220c0b4ae9895cfcca817bfb347d07cb945d2a87b02",
 }
 CLIENT_FILES = ("code/modules/client/client_procs.dm", "code/modules/client/movement.dm")

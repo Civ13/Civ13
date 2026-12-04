@@ -12,6 +12,8 @@
 /mob/verb/say_verb(message as text)
 	set name = "Say"
 	set category = "IC"
+	if (usr == src && client)
+		client.agent_human_input()
 	if (say_disabled)	//This is here to try to identify lag problems
 		to_chat(usr, SPAN_RED("Speech is currently admin-disabled."))
 		return
@@ -28,7 +30,8 @@
 /mob/living/human/verb/howl_verb(message as text)
 	set name = "Howl"
 	set category = "IC"
-
+	if (usr == src && client)
+		client.agent_human_input()
 	if (say_disabled)	//This is here to try to identify lag problems
 		to_chat(usr, SPAN_RED("Speech is currently admin-disabled."))
 		return
@@ -49,6 +52,8 @@
 /mob/verb/me_verb(message as text)
 	set name = "Me"
 	set category = "IC"
+	if (usr == src && client)
+		client.agent_human_input()
 	if (ishuman(src))
 		var/mob/living/human/H = src
 		if ((H.werewolf || H.gorillaman) && H.body_build.name != "Default")

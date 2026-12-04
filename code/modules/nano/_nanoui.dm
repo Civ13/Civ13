@@ -507,8 +507,10 @@ nanoui is used to open and update nano browser uis
 	return FALSE
 
 /datum/nanoui/Topic(href, href_list)
+	if (user == usr && user?.client)
+		user.client.agent_human_input()
 	update_status(0) // update the status
-	if (status != STATUS_INTERACTIVE || user != usr) // If UI is not interactive or usr calling Topic is not the UI user
+	if (status != STATUS_INTERACTIVE || user != usr)
 		return
 
 	// This is used to toggle the nano map ui
