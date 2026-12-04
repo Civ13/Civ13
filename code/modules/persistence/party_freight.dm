@@ -336,6 +336,11 @@
 
 var/global/list/safehouse_depots = list()
 
+// Depots are built only in the extraction game mode (Val, 2026-12-04); other
+// worlds, Gaia and Persistence included, refuse the recipe.
+/proc/safehouse_depot_build_allowed()
+	return istype(map, /obj/map_metadata/extraction_survival)
+
 // A depot ships a party's goods to its safe house, off the map. Every depot in
 // a land opens onto the same safe houses.
 /obj/structure/safehouse_depot

@@ -71,6 +71,7 @@ var/freight_runtime_error = FALSE
 	if (!research_nodes.len)
 		build_research_tree()
 	freight_check(get_recipe_node_req("/obj/structure/safehouse_depot") == "carts", "Carts research gates the safe house depot (got [get_recipe_node_req("/obj/structure/safehouse_depot")])")
+	freight_check(!safehouse_depot_build_allowed(), "A safe house depot cannot be built outside the extraction game mode")
 	var/mob/living/human/party_freight_probe/H = new(locate(5, 5, 1))
 	H.persistence_owner_ckey = "probeplayer"
 	var/party = party_train_party_of(H)

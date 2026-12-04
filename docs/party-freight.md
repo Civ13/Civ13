@@ -29,7 +29,8 @@ alone. Code: `code/modules/persistence/party_freight.dm` and `safehouse_forwardi
 ## Safe houses
 
 `/obj/structure/safehouse_depot` (20 soft wood, Carts research) is built in a
-base. Every depot in a land opens onto the same safe house for each party: a
+base, in the extraction game mode only: other worlds, Gaia and Persistence
+included, neither list nor accept the recipe (Val, 2026-12-04). Every depot in a land opens onto the same safe house for each party: a
 party keeps up to 20 shipments (more with a stash, below) and recalls them at any depot. Nobody else sees
 or takes them. Depots cannot be taken apart, burned or blown up; an admin
 deleting one is told how many shipments went with it and they are logged.
