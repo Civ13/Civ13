@@ -3465,6 +3465,7 @@
 "/datum/train_raid_crew:tick": ["", "Advances the shuttle state machine by one tick."],
 "/datum/train_raid_crew:update_approach": ["", "Updates the shuttle's approach speed, taking over automatically after the manual delay."],
 "/datum/trait_random_source:next_integer": ["upper", "Returns a random integer from 1 to upper. Can be replaced in tests."],
+"/datum/transfer_bridge:recover_freight_credit": ["list/credit", "Applies a journaled freight credit whose original reply was missed by the running world."],
 "/datum/turf_initializer:initialize": ["var/turf/T", "Hook for initialising turf T. Does nothing by default."],
 "/datum/unarmed_attack:apply_effects": ["var/mob/living/human/user,var/mob/living/human/target,var/armor,var/attack_damage,var/zone", "Applies the extra effects of a hit on target such as stuns, based on armor, attack_damage and zone."],
 "/datum/unarmed_attack:get_sparring_variant": ["", "Returns the sparring version of this attack, creating it on first use."],
