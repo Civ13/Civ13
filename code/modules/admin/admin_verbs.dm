@@ -43,6 +43,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 	/datum/admins/proc/house_staff_panel,	//see player houses; clear a rejoin cooldown or move a house
 	/datum/admins/proc/nation_staff_panel,	//see nation governments; freeze, void a motion or revolt, or set a government by hand
 	/datum/admins/proc/send_player_to_region,	//send players or their ship to another region with everything they carry, dry run first
+	/datum/admins/proc/raise_ship_to_surface,	//move a ship lying below the surface level up to open water on the surface
 	/datum/admins/proc/land_status,
 	/datum/admins/proc/player_art,	//see every finished player painting, who painted it, and remove offensive ones	//see and set each land's settlement stage (frontier, colonised, settled)
 	/datum/admins/proc/world_chart_panel,	//see the world chart for boat expeditions and reroll charted lands
