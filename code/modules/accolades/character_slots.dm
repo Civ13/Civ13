@@ -523,7 +523,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	agent_control.reload()
 	var/datum/agent_character/inactive_slot/assigned = agent_control.inactive_slot_jobs?[ckey]
 	var/assignment_live = assigned?.current()
-	var/show_jobs = agent_control.inactive_slot_controller() && inactive_slot_local_world()
+	var/show_jobs = agent_control.inactive_slot_controller() && inactive_slot_world_key()
 	var/linked = show_jobs && agent_player_discord_link(owner.owner_key())
 	// The name of the character in play: the body itself knows it best.
 	var/current_name = islist(names["[current]"]) ? names["[current]"][1] : null
@@ -704,7 +704,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 				agent_control.reclaim_inactive_slot(owner_key_for(account, slot))
 			else
 				var/job_action = action == "start_study_job" ? "study_toolmaking" : "gather_flint"
-				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot, job_action)
+				var/why = agent_control.start_inactive_slot_job(account, C.character_slot, slot, job_action, C)
 				if(why)
 					to_chat(C, SPAN_WARNING(why))
 			return TRUE

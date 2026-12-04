@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from tools.transfer_storage.lobby import LobbyMailbox  # noqa: E402
+from tools.transfer_storage.lobby import CustodyMailbox, LobbyMailbox  # noqa: E402
 from tools.transfer_storage.orbital_actions import OrbitalActions  # noqa: E402
 from tools.transfer_storage.radio import RadioError, RadioRelay  # noqa: E402
 from tools.transfer_storage.region import FAST_KINDS, RegionHeld, RegionStore, TransferError, payload_kinds  # noqa: E402
@@ -43,6 +43,7 @@ def _fast(body):
 
 
 def _routes(store, radio, lobby=None, travel_refusal=None):
+    custody = CustodyMailbox(store)
     def travel_problem(peer):
         if not isinstance(peer, str) or not peer:
             raise TransferError('travel needs a destination')
@@ -111,6 +112,9 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('body') in (True, 1), body.get('faction')),
         # A loopback-only custody barrier for the coordinator, never a claim.
         '/lobby/account-status': lambda body: store.lobby_account_status(body['ckey']),
+        '/inactive-custody/lookup': lambda body: custody.ask(body.get('owner'), body.get('id')),
+        '/inactive-custody/pending': lambda body: custody.pending(),
+        '/inactive-custody/result': lambda body: custody.publish(body.get('owner'), body.get('id'), body.get('answer')),
         '/accounts': lambda body: store.account_requests(),
         '/homes': lambda body: store.apply_homes(body['epoch'], body['rev'], body['rows'], body['done'],
                                                  body.get('reset') in (True, 1), body.get('mainland'), body.get('train_locks'), body.get('train_decisions'),

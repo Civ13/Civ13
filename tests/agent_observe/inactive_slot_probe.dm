@@ -46,7 +46,7 @@
 	observe_check(!agent_player_discord_link("d:100000000000000003"), "a Discord ID without a durable verified game-account binding grants no authority")
 	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 1), "eligible"), "a linked owner cannot delegate their selected slot")
 	shard_group.enabled = TRUE
-	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "standalone"), "a shard cannot fall back to standalone admission")
+	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "custody service"), "a shard cannot fall back to standalone admission")
 	shard_group.enabled = FALSE
 	persistence_player_claims[first.persistence_owner_ckey] = first
 	observe_check(findtext(agent_control.start_inactive_slot_job("workerone", 1, 2), "eligible"), "a pending human claim blocks the inactive grant")

@@ -18,11 +18,13 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 import fixture_toolchain as current  # noqa: E402
 sys.path.insert(0, str(ROOT / 'tools/agent-control'))
 from civ13_agent import AgentClient, AgentError  # noqa: E402
 from inactive_jobs import Worker  # noqa: E402
+from sharded_custody import run_sharded_custody  # noqa: E402
 
 
 def drive_inactive_fixture(target, failures, done):
@@ -108,6 +110,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--view-out', type=Path, help='copy the character_view dump the probe made here')
+    parser.add_argument('--sharded-custody', action='store_true', help='run the closed two-region inactive-job fixture')
     args = parser.parse_args()
     compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
     daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
@@ -122,38 +125,56 @@ def main():
         print(built.stdout[-400:])
         with tempfile.TemporaryDirectory(prefix='civ13-agent-observe-') as temp:
             target = Path(temp)
-            shutil.copy2(ROOT / (prefix + '.dmb'), target / 'probe.dmb')
-            shutil.copy2(ROOT / (prefix + '.rsc'), target / 'probe.rsc')
-            shutil.copytree(ROOT / 'config/names', target / 'config/names')
-            (target / 'data').mkdir()
-            (target / 'SQL').mkdir()
             platform = ['-invisible', '-close'] if os.name == 'nt' else []
+
+            def stage_world(folder):
+                shutil.copy2(ROOT / (prefix + '.dmb'), folder / 'probe.dmb')
+                shutil.copy2(ROOT / (prefix + '.rsc'), folder / 'probe.rsc')
+                shutil.copytree(ROOT / 'config/names', folder / 'config/names')
+                (folder / 'data').mkdir()
+                (folder / 'SQL').mkdir()
+
+            def run_world(folder, phase, worker_failures):
+                log_path = folder / f'{phase}.log'
+                ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
+                                          '-trusted', '-log', log_path.name], cwd=folder,
+                                         capture_output=True, text=True, timeout=120)
+                log = log_path.read_text(errors='replace') if log_path.exists() else ''
+                print(log[-12000:])
+                result_path = folder / 'result.json'
+                result = json.loads(result_path.read_text()) if result_path.exists() else None
+                if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
+                        or result.get('runtime_error') or current.DIAGNOSTIC.search(log) or worker_failures):
+                    raise RuntimeError(f'Agent observe fixture failed {phase}: {result} {worker_failures} {ran.stderr}')
+                if phase == 'after restart' and "keeps slot 2's opaque memory identity" not in log:
+                    raise RuntimeError('Agent observe fixture missed the persisted-body restart checks')
+                return result['checks']
+
+            if args.sharded_custody:
+                def run_region(folder):
+                    stage_world(folder)
+                    return run_world(folder, folder.name, [])
+
+                checks = run_sharded_custody(target, run_region)
+                print(f'PASS: {checks} inactive custody checks across two isolated regions')
+                return
+
+            stage_world(target)
             checks = 0
             for phase in ("before restart", "after restart"):
                 (target / 'result.json').unlink(missing_ok=True)
-                log_path = target / f'{phase}.log'
                 done, failures = Event(), []
                 worker = Thread(target=drive_inactive_fixture, args=(target, failures, done)) if phase == 'before restart' else None
                 if worker:
                     worker.start()
                 try:
-                    ran = current.run_daemon([str(daemon), 'probe.dmb', '-ip', '127.0.0.1', '-nowebclient', *platform,
-                                              '-trusted', '-log', log_path.name], cwd=target,
-                                             capture_output=True, text=True, timeout=120)
+                    checks += run_world(target, phase, failures)
                 finally:
                     done.set()
                     if worker:
                         worker.join()
-                log = log_path.read_text(errors='replace') if log_path.exists() else ''
-                print(log[-12000:])
-                result_path = target / 'result.json'
-                result = json.loads(result_path.read_text()) if result_path.exists() else None
-                if (ran.returncode or not result or result.get('failures') != 0 or result.get('checks', 0) < 1
-                        or result.get('runtime_error') or current.DIAGNOSTIC.search(log) or failures):
-                    raise RuntimeError(f'Agent observe fixture failed {phase}: {result} {failures}')
-                if phase == "after restart" and "keeps slot 2's opaque memory identity" not in log:
-                    raise RuntimeError("Agent observe fixture missed the persisted-body restart checks")
-                checks += result['checks']
+                if failures:
+                    raise RuntimeError(f'Agent observe worker failed {phase}: {failures}')
             if args.view_out and (target / 'view.json').exists():
                 shutil.copy2(target / 'view.json', args.view_out)
             print(f"PASS: {checks} agent observe checks across two daemon processes")

@@ -1,4 +1,4 @@
-// One stationary gathering job per opted-in account. Records are round-local
+// One stationary job per opted-in account. Records are round-local
 // and never enter the ordinary handover, spawn or travel registries.
 
 #define INACTIVE_SLOT_JOB_TTL (2 MINUTES)
@@ -10,11 +10,13 @@
 	var/account
 	var/owner
 	var/slot
+	var/life
 	var/linked_id
 	var/grant_id
 	var/datum/agent_identity/controller
 	var/obj/map_metadata/land
 	var/land_id
+	var/world_key
 	var/datum/admission
 	var/expires_at
 	var/attempts = 0
@@ -32,6 +34,37 @@
 /proc/inactive_slot_local_world()
 	return persistence_bed_return_enabled() && !shard_group?.enabled && !fexists("config/shard_region.json") && !fexists("config/transfer_agent.json")
 
+// For the private selector only. An actual sharded grant needs a fresh proof.
+/proc/inactive_slot_world_key()
+	if (inactive_slot_local_world())
+		return "local"
+	if (persistence_bed_return_enabled() && region_home_enabled() && !region_gateway_here() && transfer_bridge.ready())
+		return "[shard_group.group]/[shard_group.region]"
+	return null
+
+// Separate from Join and the Gateway. Every call starts a one-use lookup of
+// this slot's explicit home and custody. No cached route can admit work.
+/proc/inactive_slot_custody(owner, world_key)
+	if (!world_key || world_key != inactive_slot_world_key())
+		return FALSE
+	if (world_key == "local")
+		return TRUE
+	var/datum/transfer_bridge/bridge = transfer_bridge
+	var/group = shard_group.group
+	var/region = shard_group.region
+	var/lookup = md5("inactive-custody|[world.realtime]|[rand(1, 1000000000)]|[owner]")
+	var/list/body = list("owner" = owner, "id" = lookup)
+	var/deadline = world.time + 5 SECONDS
+	while (world.time < deadline)
+		var/list/reply = bridge.request("/inactive-custody/lookup", body)
+		var/list/result = reply?["result"]
+		if (world.time >= deadline || bridge != transfer_bridge || world_key != inactive_slot_world_key() || !reply?["ok"] || !islist(result))
+			return FALSE
+		if (result["state"] != "WAITING")
+			return result["state"] == "LOCAL" && result["group"] == group && result["region"] == region
+		sleep(2)
+	return FALSE
+
 /proc/inactive_slot_body_ready(mob/living/human/H, owner)
 	if (!H || QDELETED(H) || H.gcDestroyed || H.stat != CONSCIOUS || H.client || H.key || H.persistence_owner_ckey != owner || !isturf(H.loc) || H.incapacitated() || H.buckled || H.pulledby)
 		return FALSE
@@ -44,7 +77,7 @@
 // Run only at the private Characters UI boundary or a native fixture. The
 // UI obtains the account and selected slot from the authenticated client.
 /datum/agent_control/proc/inactive_slot_candidate(account, active_slot, slot, list/state)
-	if (!inactive_slot_local_world() || persistence_admission_blocked() || persistence_join_held() || map_storage.character_recovery_unready())
+	if (!inactive_slot_world_key() || persistence_admission_blocked() || persistence_join_held() || map_storage.character_recovery_unready())
 		return null
 	if (!isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max || slot == active_slot || active_slot != state["active"] || !character_slot_open(state, slot) || character_slot_return_wait(state, slot))
 		return null
@@ -55,15 +88,16 @@
 	var/mob/living/human/H = bodies[1]
 	return inactive_slot_body_ready(H, owner) ? H : null
 
-/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint")
+/datum/agent_control/proc/start_inactive_slot_job(account, active_slot, slot, action = "gather_flint", client/requester)
 	if (!(action in list("gather_flint", "study_toolmaking")))
 		return "That inactive job is not supported."
 	reload()
 	var/datum/agent_identity/A = inactive_slot_controller()
 	if (!A)
 		return "Inactive character jobs are disabled on this server."
-	if (!inactive_slot_local_world())
-		return "Inactive jobs require a standalone persistent world in this preview."
+	var/world_key = inactive_slot_world_key()
+	if (!world_key)
+		return "Inactive jobs require a ready persistent world and custody service."
 	var/refusal = agent_player_link_refusal(account, null, TRUE)
 	if (refusal)
 		return refusal
@@ -75,6 +109,20 @@
 	var/mob/living/human/H = inactive_slot_candidate(account, active_slot, slot, state)
 	if (!H)
 		return "That slot needs an eligible awake local body and a clear return cooldown."
+	var/owner = owner_key_for(account, slot)
+	var/life = H.ensure_scholar_life_id()
+	var/datum/admission = persistence_admission_identity
+	if (!inactive_slot_custody(owner, world_key))
+		return "This land could not verify clear custody of that character slot."
+	// The lookup yields. Recheck after it before recording anything or allowing work.
+	reload()
+	if (requester && (directory[account] != requester || requester.character_slot != active_slot))
+		return "Your session or selected character changed."
+	if (inactive_slot_jobs?[account] != previous || inactive_slot_controller() != A || world_key != inactive_slot_world_key() || persistence_admission_changed(admission) || H.scholar_life_id != life || inactive_slot_candidate(account, active_slot, slot, character_slot_state(account)) != H)
+		return "The character or host permission changed during the custody check."
+	refusal = agent_player_link_refusal(owner, id, TRUE)
+	if (refusal)
+		return refusal
 	var/obj/item/weapon/book/book
 	if (action == "study_toolmaking")
 		book = inactive_slot_toolmaking_book(H)
@@ -85,14 +133,16 @@
 	J.study_book = book
 	J.body = H
 	J.account = account
-	J.owner = owner_key_for(account, slot)
+	J.owner = owner
 	J.slot = slot
+	J.life = life
 	J.linked_id = id
 	J.grant_id = md5("inactive-slot|[world.realtime]|[rand(1, 1000000000)]|\ref[J]")
 	J.controller = A
 	J.land = map
 	J.land_id = map.ID
-	J.admission = persistence_admission_identity
+	J.world_key = world_key
+	J.admission = admission
 	J.expires_at = world.time + INACTIVE_SLOT_JOB_TTL
 	LAZYINITLIST(inactive_slot_jobs)
 	inactive_slot_jobs[account] = J
@@ -108,14 +158,14 @@
 	if (refusal)
 		finish_job("stopped", refusal)
 		return FALSE
-	if (agent_control.inactive_slot_controller() != controller || !inactive_slot_local_world() || map != land || map.ID != land_id || persistence_admission_changed(admission) || persistence_join_held() || map_storage.character_recovery_unready())
+	if (agent_control.inactive_slot_controller() != controller || world_key != inactive_slot_world_key() || map != land || map.ID != land_id || persistence_admission_changed(admission) || persistence_join_held() || map_storage.character_recovery_unready())
 		finish_job("stopped", "The world or host permission changed.")
 		return FALSE
 	var/mob/living/human/H = body
 	var/list/state = character_slot_state(account)
 	var/client/C = directory[account]
 	var/list/bodies = map_storage.local_character_bodies(owner)
-	if (state["active"] == slot || C?.character_slot == slot || !character_slot_open(state, slot) || character_slot_return_wait(state, slot) || bodies.len != 1 || bodies[1] != H || !inactive_slot_body_ready(H, owner))
+	if (state["active"] == slot || C?.character_slot == slot || !character_slot_open(state, slot) || character_slot_return_wait(state, slot) || bodies.len != 1 || bodies[1] != H || !inactive_slot_body_ready(H, owner) || H.scholar_life_id != life)
 		finish_job("stopped", "The character is no longer available for this job.")
 		return FALSE
 	return TRUE
@@ -201,12 +251,20 @@
 	var/holder = province_holder_of(P?.char_at(T.x, T.y))
 	return !holder || holder == province_group_of(H.civilization)
 
-/datum/agent_character/inactive_slot/proc/gather_current(obj/structure/wild/rock/R, generation)
+/datum/agent_character/inactive_slot/proc/verify_custody(generation)
+	if (generation != queue_generation || !queue_registered())
+		return FALSE
+	if (!inactive_slot_custody(owner, world_key))
+		finish_job("stopped", "The land could no longer verify clear custody of this slot.")
+		return FALSE
 	if (generation != queue_generation || !queue_registered())
 		return FALSE
 	agent_control.reload()
-	agent_player_links_current(TRUE) // recheck trusted authority after the ordinary wait
-	return current() && eligible_rock(R)
+	agent_player_links_current(TRUE)
+	return current()
+
+/datum/agent_character/inactive_slot/proc/gather_current(obj/structure/wild/rock/R, generation, turf/origin)
+	return verify_custody(generation) && body.loc == origin && eligible_rock(R)
 
 /datum/agent_character/inactive_slot/proc/gather_flint(list/step)
 	var/obj/structure/wild/rock/R = agent_resolve_target(step["target"])
@@ -218,7 +276,7 @@
 	attempts++
 	var/generation = queue_generation
 	var/mob/living/human/H = body
-	var/gathered = R.search_rock_flint(H, CALLBACK(src, PROC_REF(gather_current), R, generation))
+	var/gathered = R.search_rock_flint(H, CALLBACK(src, PROC_REF(gather_current), R, generation, H.loc))
 	if (generation != queue_generation || !current())
 		record(step, FALSE, "Gathering cancelled.")
 		return
@@ -237,9 +295,8 @@
 /datum/agent_character/inactive_slot/proc/study_current(generation, force)
 	if (generation != queue_generation || !queue_registered())
 		return FALSE
-	if (force)
-		agent_control.reload()
-		agent_player_links_current(TRUE)
+	if (force && !verify_custody(generation))
+		return FALSE
 	return current() && inactive_slot_toolmaking_book(body) == study_book && study_book
 
 /datum/agent_character/inactive_slot/proc/study_toolmaking(list/step)

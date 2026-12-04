@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tools.transfer_storage.agent import _routes
 from tools.transfer_storage.coordinator import Coordinator
+from tools.transfer_storage.lobby import CustodyMailbox
 from tools.transfer_storage.region import RegionHeld, RegionStore, TransferError
 
 
@@ -146,3 +147,35 @@ class LobbyHomeTests(unittest.TestCase):
         with patch('tools.transfer_storage.coordinator.time.monotonic', side_effect=[0, 2]):
             self.assert_no_mutation('alice', {'state': 'UNAVAILABLE'})
         self.assertEqual([], self.calls)
+
+    def test_inactive_custody_requires_explicit_exact_slot_and_fresh_peers(self):
+        self.coordinator._set_home('alice', 'beta')
+        self.coordinator._set_home('@2alice', 'gaia')
+        self.coordinator.homes_once()
+        databases = [self.coordinator.db] + [store.db for store in self.stores.values()]
+        before = [list(db.iterdump()) for db in databases]
+        self.assertEqual('LOCAL', self.coordinator.inactive_custody('gaia', '@2alice')['state'])
+        self.assertEqual({'state': 'ELSEWHERE'}, self.coordinator.inactive_custody('beta', '@2alice'))
+        self.assertEqual({'state': 'ELSEWHERE'}, self.coordinator.inactive_custody('gaia', 'alice'))
+        self.assertEqual({'state': 'NO_HOME'}, self.coordinator.inactive_custody('gaia', '@3alice'))
+        self.assertEqual(before, [list(db.iterdump()) for db in databases])
+        self.stores['beta']._set_meta('homes_rev', '0')
+        self.assertEqual({'state': 'UNAVAILABLE'}, self.coordinator.inactive_custody('gaia', '@2alice'))
+
+    def test_custody_result_is_single_use_and_rechecks_uncollected_escrow(self):
+        owner = '@2alice'
+        self.coordinator._set_home(owner, 'gaia')
+        self.coordinator.homes_once()
+        source = self.stores['gaia']
+        output = CustodyMailbox(source)
+        lookup = 'a' * 32
+        self.assertEqual('WAITING', output.ask(owner, lookup)['state'])
+        self.assertEqual('UNAVAILABLE', output.ask(owner, 'b' * 32)['state'])
+        proof = self.coordinator.inactive_custody('gaia', owner)
+        self.assertEqual('LOCAL', proof['state'])
+        self.assertTrue(output.publish(owner, lookup, proof)['accepted'])
+        source.enroll('beta', 'out')
+        source.begin_escrow('beta', [json.dumps({'kind': 'character', 'owner': owner})], fast=True)
+        self.assertEqual({'state': 'TRAVELLING'}, output.ask(owner, lookup))
+        self.assertFalse(output.publish(owner, lookup, proof)['accepted'])
+        self.assertEqual('TRAVELLING', self.coordinator.inactive_custody('gaia', owner)['state'])

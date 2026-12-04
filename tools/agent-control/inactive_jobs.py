@@ -1,4 +1,4 @@
-"""Service the explicitly assigned inactive slots on one standalone Civ13 world."""
+"""Service the explicitly assigned inactive slots on one Civ13 world."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor

@@ -47,7 +47,7 @@ def call(url, token, path, body=None, timeout=5):
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from tools.transfer_storage.lobby import OWNER_KEY, PARKED_HOME
+from tools.transfer_storage.lobby import LOOKUP_ID, OWNER_KEY, PARKED_HOME
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
@@ -193,15 +193,8 @@ class CoordinatorQueries:
         finally:
             self.db.execute('ROLLBACK')  # read-only, including early returns
 
-    def lobby_home(self, ckey, include_snapshot=False):
-        """Resolve an account's route without claiming custody or starting a world.
-
-        Only the reconciled coordinator is authoritative. Its cached travel
-        rows do not rule out a new, uncollected request in a region, so every
-        enrolled agent must give a fresh, consistent answer before we route.
-        The gateway mailbox may request the verified epoch and revision.
-        The destination still checks admission after handoff.
-        """
+    def _verified_owner_home(self, ckey):
+        """Read the explicit home after every enrolled agent has checked escrow."""
         unavailable = {'state': 'UNAVAILABLE'}
         if not account_key_valid(ckey):
             return unavailable
@@ -245,21 +238,65 @@ class CoordinatorQueries:
             return {'state': 'PENDING'}
         if 'TRAVELLING' in barriers:
             return {'state': 'TRAVELLING'}
+        return {'state': 'CLEAR', 'home': home, 'members': frozenset(regions), 'epoch': epoch, 'rev': rev}
+
+    def lobby_home(self, ckey, include_snapshot=False):
+        """Resolve a gateway route without claiming custody or starting a world."""
+        verified = self._verified_owner_home(ckey)
+        if verified['state'] != 'CLEAR':
+            return verified
+        home = verified['home']
         region = home if home is not None else self.start_region
-        if region in regions:
+        if region in verified['members']:
             answer = {'state': 'HOME' if home is not None else 'NO_HOME', 'region': region}
         else:
             parked = PARKED_HOME.fullmatch(home) if isinstance(home, str) else None
             if not parked:
-                return unavailable
+                return {'state': 'UNAVAILABLE'}
             x, y = map(int, parked.groups())
             tile = chart_template(self.db, x, y) if tile_valid(x, y) else None
             if not tile or not tile.get('parked') or tile.get('state') not in ('LANDED', 'SETTLED', 'CLAIMED'):
-                return unavailable
+                return {'state': 'UNAVAILABLE'}
             answer = {'state': 'PARKED', 'home': home}
         if include_snapshot:
-            answer.update(epoch=epoch, rev=rev)
+            answer.update(epoch=verified['epoch'], rev=verified['rev'])
         return answer
+
+    def inactive_custody(self, origin, owner):
+        """Prove local custody of an existing slot. A start region gives no authority."""
+        if not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner):
+            return {'state': 'UNAVAILABLE'}
+        verified = self._verified_owner_home(owner)
+        if verified['state'] != 'CLEAR':
+            return verified
+        if origin not in verified['members']:
+            return {'state': 'UNAVAILABLE'}
+        if verified['home'] is None:
+            return {'state': 'NO_HOME'}
+        if verified['home'] != origin:
+            return {'state': 'ELSEWHERE'}
+        return {'state': 'LOCAL', 'region': origin, 'epoch': verified['epoch'], 'rev': verified['rev']}
+
+    def inactive_custody_once(self, origin, endpoint):
+        """Fulfil one expiring request on an enrolled region's private agent."""
+        url, token = endpoint
+        try:
+            reply = call(url, token, '/inactive-custody/pending', timeout=0.2)
+            result = reply.get('result') if type(reply) is dict and reply.get('ok') is True else None
+            requests = result.get('requests') if type(result) is dict else None
+            if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
+                return False
+            owner, lookup = requests[0].get('owner'), requests[0].get('id')
+            if (not isinstance(owner, str) or not OWNER_KEY.fullmatch(owner) or
+                    not isinstance(lookup, str) or not LOOKUP_ID.fullmatch(lookup)):
+                return False
+            answer = self.inactive_custody(origin, owner) if self.regions().get(origin) == endpoint else {'state': 'UNAVAILABLE'}
+            done = call(url, token, '/inactive-custody/result',
+                        {'owner': owner, 'id': lookup, 'answer': answer}, timeout=0.2)
+            return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
+                    and done['result'].get('accepted') is True)
+        except (OSError, ValueError, TypeError, sqlite3.Error, http.client.HTTPException):
+            return False
 
     def lobby_once(self, gateway):
         """Process at most one expiring lookup on the designated gateway agent."""
@@ -1015,9 +1052,9 @@ class CoordinatorReadView(CoordinatorQueries):
                                   uri=True, isolation_level=None, timeout=0.2)
 
 
-def start_read_lane(path, coordinator, stop, interval, gateway):
+def start_read_lane(path, coordinator, stop, interval, gateway, custody=False):
     group, start_region = coordinator.group, coordinator.start_region
-    name = 'gateway' if gateway else 'radio'
+    name = 'inactive-custody' if custody else ('gateway' if gateway else 'radio')
 
     def loop(poll):
         while not stop.is_set():
@@ -1040,7 +1077,18 @@ def start_read_lane(path, coordinator, stop, interval, gateway):
         else:
             return
         try:
-            if gateway:
+            if custody:
+                def check_peer(peer):
+                    origin, endpoint = peer
+                    reader = CoordinatorReadView(path, group, start_region)
+                    try:
+                        return reader.inactive_custody_once(origin, endpoint)
+                    finally:
+                        reader.close()
+
+                with ThreadPoolExecutor(max_workers=12, thread_name_prefix='inactive-custody') as peers:
+                    loop(lambda: list(peers.map(check_peer, view.regions().items())))
+            elif gateway:
                 loop(lambda: view.lobby_once(gateway))
             else:
                 # One bounded pool, not a new set of threads each tick. Never
@@ -1151,6 +1199,8 @@ def main(argv=None):
             coordinator.relay_radio_once()
             if args.lobby_gateway:
                 coordinator.lobby_once(args.lobby_gateway)
+            for region, endpoint in coordinator.regions().items():
+                coordinator.inactive_custody_once(region, endpoint)
             return
 
         radio_interval = max(0.1, min(args.radio_interval, args.interval))
@@ -1158,6 +1208,7 @@ def main(argv=None):
         lanes = []
         try:
             lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, None))
+            lanes.append(start_read_lane(args.db, coordinator, stop, max(0.5, radio_interval), None, custody=True))
             if args.lobby_gateway:
                 lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, args.lobby_gateway))
             while not stop.is_set():
