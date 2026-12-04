@@ -507,7 +507,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 	var/list/sections = sleep_picker_body ? sleep_picker_sections() : window_sections()
 	ui = open_panel(user, sleep_picker_body ? "Sleeping Characters" : "Characters", sleep_picker_body ? 560 : 640, 700, sections, ui_key = ui_key, ui = ui, force_open = force_open, state = /datum/topic_state/character_slots)
 	var/datum/agent_character/inactive_slot/job = agent_control.inactive_slot_jobs?[owner.ckey]
-	ui?.set_auto_update(!sleep_picker_body && job?.queue_registered())
+	ui?.set_auto_update(!sleep_picker_body && job?.still_registered())
 
 // The panel (designed by Fable): the balance and who is played now, then one
 // line per slot with its state, its button and why a disabled button is

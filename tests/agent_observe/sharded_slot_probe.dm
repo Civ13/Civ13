@@ -119,7 +119,7 @@
 	while (J.queue_running && world.time < deadline)
 		sleep(1)
 	observe_check(J.status == "completed" && istype(H.get_active_hand(), /obj/item/weapon/flint) && !H.get_inactive_hand(), "the new assignment awards exactly one flint to the arrived body")
-	observe_check(length(map_storage.local_character_bodies("@2workerone")) == 1 && !J.queue_registered(), "the destination has one body and no live grant after completion")
+	observe_check(length(map_storage.local_character_bodies("@2workerone")) == 1 && !J.still_registered(), "the destination has one body and no live grant after completion")
 
 /proc/observe_realm_retry(account, slot)
 	var/refusal = agent_control.start_inactive_slot_job(account, 1, slot)
@@ -198,7 +198,7 @@
 	fdel("SQL/approved.txt")
 	text2file("sharedrace=100000000000000010", "SQL/approved.txt")
 	var/deadline = world.time + 12 SECONDS
-	while (unlinked.queue_registered() && world.time < deadline)
+	while (unlinked.still_registered() && world.time < deadline)
 		sleep(1)
 	observe_check(unlinked.status == "stopped" && !other.get_active_hand(), "unlink cancels even a waiting job without a polling worker")
 
@@ -215,11 +215,11 @@
 		transfer_bridge.process_one_inactive_dispatch()
 		J1 = agent_control.inactive_slot_jobs?["dispatchone"]
 		J2 = agent_control.inactive_slot_jobs?["dispatchtwo"]
-		if (J1?.queue_registered() && J2?.queue_registered())
+		if (J1?.still_registered() && J2?.still_registered())
 			break
 		sleep(2)
-	observe_check(J1?.queue_registered() && J2?.queue_registered(), "two different owners dispatch concurrently to their awake home")
-	if (!J1?.queue_registered() || !J2?.queue_registered())
+	observe_check(J1?.still_registered() && J2?.still_registered(), "two different owners dispatch concurrently to their awake home")
+	if (!J1?.still_registered() || !J2?.still_registered())
 		return
 	var/list/wrong_selection = list("owner" = first.persistence_owner_ckey, "active" = "dispatchone", "selection" = md5("stale-selection"), "remaining_ds" = 100, "started" = world.timeofday, "grant" = "another", "id" = "another")
 	observe_check(agent_control.apply_inactive_dispatch(wrong_selection, "dispatchone", 2, 1, "gather_flint") == "ACTIVE_SLOT", "changed active selection is refused even with a valid home")
@@ -228,7 +228,7 @@
 	sleep(2)
 	observe_check(J1.status == "working" && J2.status == "working", "both remotely assigned ordinary flint actions overlap")
 	var/list/old_reclaim = list("owner" = J1.owner, "grant" = md5("old-grant"))
-	observe_check(agent_control.apply_inactive_dispatch(old_reclaim, "dispatchone", 2, 1, "reclaim") == "NO_JOB" && J1.queue_registered(), "a stale reclaim cannot cancel the live grant")
+	observe_check(agent_control.apply_inactive_dispatch(old_reclaim, "dispatchone", 2, 1, "reclaim") == "NO_JOB" && J1.still_registered(), "a stale reclaim cannot cancel the live grant")
 	// This valid verifier revision revokes just one owner. Reclaim runs before
 	// the timed callback/watch and still invalidates that exact outstanding queue.
 	fdel("SQL/approved.txt")

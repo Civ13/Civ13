@@ -77,8 +77,8 @@
 		return
 	var/datum/agent_character/inactive_slot/first = agent_control.inactive_slot_jobs?["remotereader"]
 	var/datum/agent_character/inactive_slot/gather = agent_control.inactive_slot_jobs?["remotepeer"]
-	observe_check(first?.queue_registered() && gather?.queue_registered() && first.body == student && gather.body == peer, "the awake home binds both jobs to their existing remote bodies")
-	if (!first?.queue_registered() || !gather?.queue_registered())
+	observe_check(first?.still_registered() && gather?.still_registered() && first.body == student && gather.body == peer, "the awake home binds both jobs to their existing remote bodies")
+	if (!first?.still_registered() || !gather?.still_registered())
 		return
 	observe_job_queue(first, observe_call("observe", first, list()), "study_toolmaking")
 	var/deadline = world.time + 5 SECONDS
@@ -104,11 +104,11 @@
 	while (world.time < deadline)
 		transfer_bridge.process_one_inactive_dispatch()
 		retry = agent_control.inactive_slot_jobs?["remotereader"]
-		if (retry != first && retry?.queue_registered())
+		if (retry != first && retry?.still_registered())
 			break
 		sleep(1)
-	observe_check(retry != first && retry?.queue_registered() && retry.body == student && retry.grant_id != first.grant_id, "the retry uses a fresh grant on the same slot and life")
-	if (!retry?.queue_registered() || retry == first)
+	observe_check(retry != first && retry?.still_registered() && retry.body == student && retry.grant_id != first.grant_id, "the retry uses a fresh grant on the same slot and life")
+	if (!retry?.still_registered() || retry == first)
 		return
 	observe_job_queue(retry, observe_call("observe", retry, list()), "study_toolmaking")
 	sleep(2)
