@@ -42,6 +42,57 @@ var/global/riser_failures = 0
 	R.connect_cables()
 	return R
 
+/obj/map_metadata/riser_test_map/New()
+	return
+
+/proc/riser_check_bulb_removal()
+	if (!GLOB)
+		GLOB = new
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	makeDatumRefLists()
+	initialize_chemical_reagents()
+	first_names_male = list("Test")
+	first_names_female = list("Test")
+	last_names = list("Player")
+	movementMachine = new
+	map = new /obj/map_metadata/riser_test_map
+
+	var/turf/site = locate(6, 6, 1)
+	var/obj/structure/cable/cable = riser_cable(6, 6, 1)
+	var/obj/structure/engine/riser_tester/engine = new(site)
+	var/obj/structure/lamp/lamp_small/lamp = new(site)
+	var/obj/riser_lamp/other = new(site)
+	var/mob/living/human/user = new(locate(6, 5, 1))
+	engine.maxpower = lamp.powerneeded
+	engine.connections |= cable
+	cable.connections |= list(engine, lamp, other)
+	lamp.powersource = cable
+	other.powersource = cable
+	other.powerneeded = lamp.powerneeded
+
+	sleep(12)
+	riser_check("bulb fitted: lamp lit and drawing power", lamp.light_range && cable.power_consumers[lamp] == lamp.powerneeded, TRUE)
+	riser_check("bulb fitted: competing load denied", other.draw_cable_power(), FALSE)
+	lamp.attack_hand(user)
+	var/obj/item/lightbulb/bulb = user.get_active_hand()
+	riser_check("hand removal: working bulb removed", bulb && !bulb.broken && !lamp.lamp_inside, TRUE)
+	sleep(60)
+	riser_check("empty lamp: light off", lamp.light_range, 0)
+	riser_check("empty lamp: no reserved power", !!cable.power_consumers[lamp], FALSE)
+	riser_check("empty lamp: competing load accepted", other.draw_cable_power(), TRUE)
+	riser_check("empty lamp: wiring retained", lamp.powersource == cable && (lamp in cable.connections), TRUE)
+
+	cable.update_power(0, 1, other)
+	if (bulb)
+		lamp.attackby(bulb, user)
+	sleep(12)
+	riser_check("bulb replaced: wired lamp lit and drawing power", lamp.lamp_inside && lamp.light_range && cable.power_consumers[lamp] == lamp.powerneeded, TRUE)
+
 /world/New()
 	OpenPort("none")
 	sleep(1)
@@ -157,6 +208,7 @@ var/global/riser_failures = 0
 		storage.settle_tick()
 		riser_check("battery discharge crosses the same two risers", top.rebuild_supply(), 40)
 		riser_check("battery discharge is not a charging source across risers", top.reserve_battery_charge(40), 0)
+		riser_check_bulb_removal()
 	catch (var/exception/E)
 		world.log << "RISER EXCEPTION: [E.name] [E.file]:[E.line]"
 		riser_failures++
