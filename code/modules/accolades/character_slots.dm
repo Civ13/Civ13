@@ -600,6 +600,10 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			if (linked && !assignment_live && !character_slot_return_wait(state, slot))
 				buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
 				buttons += list(panel_button("Study Basic Toolmaking", "start_study_job", slot))
+				if (inactive_slot_world_key())
+					buttons += list(panel_button("Start wood orders", "start_wood_orders", slot))
+			if (linked && inactive_slot_world_key())
+				buttons += list(panel_button("Queue planks", "queue_planks", slot))
 		else if (show_jobs && linked && !assignment_live)
 			var/mob/living/human/candidate = agent_control.inactive_slot_candidate(ckey, current, slot, state)
 			if (candidate)
@@ -617,7 +621,7 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			summary_notes += "AI jobs require a linked Discord account. Use Verify Discord if your account is not linked."
 		else
 			summary_notes += "An eligible awake inactive character can search a nearby rock for flint or study a readable Basic Toolmaking chapter held in hand. Flint and study jobs stop within two minutes."
-	if (show_jobs && linked && !sharded_jobs)
+	if (show_jobs && linked && inactive_slot_world_key())
 		summary_notes += "Use Designate Work Chest on an empty hewn log chest while playing the worker. When that slot is inactive, start wood orders and queue planks from here. Reclaim AI control to stop."
 	summary_notes += "Extra characters are unlocked with lifetime points, which you earn and claim in the Accolades window."
 	var/list/rows = list()

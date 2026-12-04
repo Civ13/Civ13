@@ -2697,6 +2697,7 @@
 	primitive_busy = TRUE
 	primitive_epoch++
 	var/token = primitive_epoch
+	var/generation = job?.queue_generation
 	var/atom/mill_location = loc
 	icon_state = "primitive_sawmill1"
 	if (!continuing)
@@ -2705,8 +2706,12 @@
 	var/completed = do_after(H, 20 / H.getStatCoeff("strength"), src, check_for_repeats = !job)
 	if (QDELETED(src) || token != primitive_epoch)
 		return FALSE
+	if (completed && job)
+		completed = job.verify_work_commit(generation)
+		if (QDELETED(src) || token != primitive_epoch)
+			return FALSE
 	cancel_primitive_work()
-	if (!completed || loc != mill_location || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W, TRUE) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
+	if (!completed || QDELETED(W) || loc != mill_location || !anchored || flint_blade_uses < 1 || !(job ? job.can_cut_order(src, W) : primitive_access(W, H)) || !crafting_recipe_allowed(H, "[type]") || W.onfire || W.amount < 1 || W.default_type != "wood" || !W.material || W.material.name != "wood")
 		return FALSE
 	var/wood_color = W.color
 	var/wood_customcolor = W.customcolor

@@ -4,6 +4,7 @@
 #include "inactive_work_probe.dm"
 #include "sharded_slot_probe.dm"
 #include "sharded_study_probe.dm"
+#include "sharded_workshop_probe.dm"
 /world
 	hub = ""
 	hub_password = ""

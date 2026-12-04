@@ -23,7 +23,7 @@ def dispatch_command(account, action, identifier):
             'action': action, 'selection': SELECTION}
 
 
-def run_sharded_custody(root, run_world):
+def run_sharded_custody(root, run_world, workshop=False):
     results = {}
     with ExitStack() as cleanup:
         ledger = root / 'coordinator.sqlite'
@@ -55,10 +55,6 @@ def run_sharded_custody(root, run_world):
             return reply['result']
 
         coordinator.homes_once()
-        request('alpha', '/account', {'ckey': FIRST, 'op': 'claim'})
-        coordinator.homes_once()
-        if coordinator.homes() != {FIRST: 'alpha'}:
-            raise RuntimeError('Fixture did not install the initial explicit home')
         stop = Event()
         lane = start_read_lane(ledger, coordinator, stop, 0.1, None, custody=True)
         cleanup.callback(lane.join)
@@ -146,6 +142,30 @@ def run_sharded_custody(root, run_world):
                     time.sleep(0.02)
                 return sum(job.result() for job in jobs), seen
 
+        if workshop:
+            homes = {'workshopone': 'beta', '@2workshopone': 'alpha',
+                     'workshoptwo': 'alpha', '@2workshoptwo': 'beta'}
+            for owner, region in homes.items():
+                request(region, '/account', {'ckey': owner, 'op': 'arrive'})
+            coordinator.homes_once()
+            worlds = {}
+            for region in endpoints:
+                folder = stage_world(f'workshop-{region}', region)
+                (folder / 'remote-workshop').touch()
+                worlds[folder] = region
+            checks, _ = run_regions(worlds)
+            restarted = stage_world('workshop-restarted', 'alpha')
+            (restarted / 'workshop-restart').touch()
+            shutil.copytree(root / 'workshop-alpha' / 'map_saves', restarted / 'map_saves')
+            restored, _ = run_regions({restarted: 'alpha'})
+            if coordinator.homes() != homes or any(request(region, '/accounts')['requests'] for region in endpoints):
+                raise RuntimeError('Workshop changed the authoritative home or queued a home operation')
+            return checks + restored
+
+        request('alpha', '/account', {'ckey': FIRST, 'op': 'claim'})
+        coordinator.homes_once()
+        if coordinator.homes() != {FIRST: 'alpha'}:
+            raise RuntimeError('Fixture did not install the initial explicit home')
         source_checks, stages = run_regions({stage_world('alpha', 'alpha'): 'alpha'})
         if stages != {'missing', 'stale', 'working'} or request('alpha', '/accounts')['requests']:
             raise RuntimeError('Source fixture missed a stage or an AI probe queued a home operation')

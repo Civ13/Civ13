@@ -1,10 +1,19 @@
-// Standalone persistent worlds. Orders and live references are runtime-only.
+// Workshop orders and live references are runtime-only.
 // The slot that designated a chest or installed a saw blade and completed
 // ordinary chest contents persist under the existing world-save rules.
 
 /mob/living/human/var/tmp/obj/structure/storage_container/log_chest/inactive_work_chest
 /obj/structure/storage_container/log_chest/var/inactive_work_owner
 /obj/structure/sawmill/var/inactive_blade_owner
+
+/obj/structure/storage_container/log_chest/update_icon()
+	..()
+	if (!inactive_work_owner)
+		return
+	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?[owner_key_account(inactive_work_owner)]
+	if (J?.work_chest == src && J.waiting_for_stock && J.still_registered() && J.work_log_stock() < J.log_target)
+		J.waiting_for_stock = FALSE
+		J.schedule_work(1 SECOND)
 
 /proc/inactive_work_quantity(value, limit)
 	return isnum(value) && value == round(value) && value >= 1 && value <= limit
@@ -25,7 +34,7 @@
 	set src in view(1)
 	var/mob/living/human/H = usr
 	var/client/C = H?.client
-	if (!istype(H) || !C || H.incapacitated() || !inactive_slot_local_world() || !inactive_work_reachable(H, src))
+	if (!istype(H) || !C || H.incapacitated() || !inactive_slot_world_key() || !inactive_work_reachable(H, src))
 		return
 	var/owner = C.owner_key()
 	if (!owner || H.persistence_owner_ckey != owner || agent_player_link_refusal(owner, null, TRUE))
@@ -51,6 +60,7 @@
 	var/turf/work_origin
 	var/work_timer
 	var/work_backoff = 0
+	var/waiting_for_stock = FALSE
 	var/log_target
 	var/logs_gathered = 0
 	var/planks_cut = 0
@@ -85,6 +95,7 @@
 	cut_orders += quantity
 	detail = work_detail("Plank order queued.")
 	if (status == "waiting")
+		waiting_for_stock = FALSE
 		stop_work_timer()
 		work_backoff = 0
 		schedule_work(1 SECOND)
@@ -122,8 +133,12 @@
 	work_storage()
 	return (work_logs && recorded_logs + tree.log_yield() <= work_logs.max_amount) || work_has_room(1, 4)
 
-/datum/agent_character/inactive_slot/proc/finish_work_tree(obj/structure/wild/tree/live_tree/tree, generation)
-	if (persistence_admission_changed(admission) || !verify_custody(generation) || work_safety_reason() || !eligible_work_tree(tree) || !can_store_logs(tree))
+/datum/agent_character/inactive_slot/proc/verify_work_commit(generation)
+	return !persistence_admission_changed(admission) && verify_custody(generation) && !persistence_admission_changed(admission)
+
+/datum/agent_character/inactive_slot/proc/finish_work_tree(obj/structure/wild/tree/live_tree/tree, generation, obj/item/tool)
+	var/mob/living/human/H = body
+	if (!verify_work_commit(generation) || QDELETED(tool) || tool.loc != H || (H.l_hand != tool && H.r_hand != tool) || !tree_chopping_tool(tool) || work_safety_reason() || !eligible_work_tree(tree) || !can_store_logs(tree))
 		return FALSE
 	var/obj/item/weapon/storage/internal/holder = work_storage()
 	var/obj/item/stack/material/wood/pile = work_logs && recorded_logs + tree.log_yield() <= work_logs.max_amount ? work_logs : null
@@ -136,11 +151,9 @@
 	holder.update_icon()
 	return TRUE
 
-/datum/agent_character/inactive_slot/proc/can_cut_order(obj/structure/sawmill/mill, obj/item/stack/material/wood/logs, completing = FALSE)
+/datum/agent_character/inactive_slot/proc/can_cut_order(obj/structure/sawmill/mill, obj/item/stack/material/wood/logs)
 	var/mob/living/human/H = body
 	if (!length(cut_orders) || work_safety_reason() || !inactive_work_reachable(H, mill) || !mill.is_primitive_mill() || mill.inactive_blade_owner != owner || (H.l_hand && H.r_hand))
-		return FALSE
-	if (completing && (persistence_admission_changed(admission) || !verify_custody(queue_generation)))
 		return FALSE
 	var/obj/item/weapon/storage/internal/holder = work_storage()
 	if (!logs || work_logs != logs || logs.loc != holder)
@@ -235,7 +248,8 @@
 		work_wait(blocked || "Waiting for a reachable primitive sawmill.")
 		return
 	if (work_log_stock() >= log_target)
-		work_wait(length(cut_orders) ? "The chest is stocked, but the remaining logs were not gathered by this assignment." : "The log stock target is met.")
+		waiting_for_stock = TRUE
+		detail = work_detail(length(cut_orders) ? "The chest is stocked, but the remaining logs were not gathered by this assignment." : "The log stock target is met.")
 		return
 	var/obj/item/weapon/material/tool = H.held_chopping_tool()
 	if (!tool)
@@ -249,7 +263,7 @@
 			return
 		status = "working"
 		detail = work_detail("Felling one tree.")
-		if (tree.chop_with_tool(tool, H, CALLBACK(src, PROC_REF(finish_work_tree), tree, queue_generation)))
+		if (tree.chop_with_tool(tool, H, CALLBACK(src, PROC_REF(finish_work_tree), tree, queue_generation, tool)))
 			work_step_done("Stored one tree's logs.")
 		else
 			work_wait("The chop was interrupted or the work site changed.")
@@ -273,16 +287,23 @@
 
 /// The prompt can yield, so bind the response to the same session, active slot, and job.
 /datum/character_slot_window/proc/configure_work_order(client/C, slot, action)
-	if (!C || !inactive_slot_local_world() || !inactive_work_quantity(slot, character_slots_max) || slot == C.character_slot)
+	if (!C || !inactive_slot_world_key() || !inactive_work_quantity(slot, character_slots_max) || slot == C.character_slot)
 		return
 	var/account = accolade_client_ckey(C)
 	var/active = C.character_slot
 	var/selection = character_slot_state(account)["selection"]
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?[account]
-	if (action == "queue_planks" && (J?.slot != slot || J.action != "wood_orders" || !J.current()))
+	var/local = inactive_slot_local_world()
+	if (local && action == "queue_planks" && (J?.slot != slot || J.action != "wood_orders" || !J.current()))
 		return
 	var/quantity = player_input(C, action == "queue_planks" ? "How many planks should this order cut (1-40)?" : "Keep at least how many logs in the designated chest (1-40)? Felling a tree may put the stock above the target.", "Wood and plank orders", 7, "num", can_cancel = TRUE)
 	if (isnull(quantity) || !C || directory[account] != C || C.character_slot != active || character_slot_state(account)["selection"] != selection || !can_use_window(C.mob))
+		return
+	if (!inactive_work_quantity(quantity, 40))
+		to_chat(C, SPAN_WARNING("Choose a whole number from 1 to 40."))
+		return
+	if (!local)
+		dispatch_inactive_job(C, account, slot, action == "queue_planks" ? "queue_planks" : "wood_orders", quantity)
 		return
 	var/reason
 	if (action == "queue_planks")

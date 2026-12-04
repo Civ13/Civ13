@@ -1785,6 +1785,7 @@ jobs:
           source "$PWD/BYOND/byond/bin/byondsetup"
           mkdir -p "$RUNNER_TEMP/inactive-custody"
           python3 tests/agent_observe/run.py --byond-bin "$PWD/BYOND/byond/bin" --sharded-custody | tee "$RUNNER_TEMP/inactive-custody/probe.log"
+          python3 tests/agent_observe/run.py --byond-bin "$PWD/BYOND/byond/bin" --sharded-work-orders | tee "$RUNNER_TEMP/inactive-custody/workshop.log"
       - name: Retain inactive custody evidence
         if: always() && needs.changes.result == 'success' && steps.inactive_custody_native.outcome != 'skipped' && contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/agent_observe')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
