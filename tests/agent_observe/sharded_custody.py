@@ -134,10 +134,10 @@ def run_sharded_custody(root, run_world):
                             except (OSError, ValueError):
                                 continue  # the closed world is still writing it
                             message.unlink()
-                            path = '/inactive-custody/lookup'
-                            relay_id = body['id']
                             if 'relay_path' in body:
                                 path, relay_id = body.pop('relay_path'), body.pop('relay_id')
+                            else:
+                                path, relay_id = '/inactive-custody/lookup', body['id']
                             response = call(*endpoints[region], path, body, timeout=2)
                             temporary = folder / 'custody-reply-staged'
                             temporary.write_text(json.dumps(response))
