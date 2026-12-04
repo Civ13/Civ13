@@ -428,6 +428,17 @@ var/global/redirect_all_players = null
 /proc/lobby_join_round_open()
 	return ticker && ticker.current_state == GAME_STATE_PLAYING && ticker.players_can_join && map && !persistence_join_held() && GLOB.enter_allowed
 
+/proc/nomad_respawn_wait(respawn_at)
+	if (config.no_respawn_delays)
+		return 0
+	// Separate day and time fields preserve short waits across a restart.
+	// The legacy client deadline uses a single realtime value.
+	if (islist(respawn_at))
+		var/list/deadline = respawn_at
+		var/list/now = world_calendar_now()
+		return max(0, (deadline[1] - now[1]) * 864000 + deadline[2] - now[2])
+	return max(0, respawn_at - world.realtime)
+
 /// Asks the player to pick from choices during a lobby join. Returns null when the join is no longer valid.
 /mob/new_player/proc/lobby_join_input(message, title, default_value, list/choices)
 	if (!lobby_join_admission_current())
@@ -639,9 +650,10 @@ var/global/redirect_all_players = null
 			WWalert(src,"Please correct your character traits: [get_trait_selection_error(client.prefs.traits)]","Error")
 			return FALSE
 
-		if (client.next_normal_respawn > world.realtime && !config.no_respawn_delays)
+		var/respawn_wait = nomad_respawn_wait(client.next_normal_respawn)
+		if (respawn_wait)
 			lobby_join_trace("nomads_wait", "respawn_delay")
-			var/wait = ceil((client.next_normal_respawn-world.realtime)/600)
+			var/wait = ceil(respawn_wait / 600)
 			if (check_rights(R_ADMIN, FALSE, src))
 				if ((lobby_join_input("If you were a normal player, you would have to wait [wait] more minutes to respawn. Do you want to bypass this? You can still join as a reinforcement.", "Admin Respawn", "No", list("Yes", "No"))) == "Yes")
 					var/msg = "[key_name(src)] bypassed a [wait] minute wait to respawn."
@@ -1520,8 +1532,14 @@ var/global/redirect_all_players = null
 /mob/new_player/proc/place_late_character(mob/living/character)
 	if (!map.fob_spawns)
 		job_master.relocate(character)
-		region_home_bed_spawn(character)
-		death_legacy_return(character)
+		var/owner = fresh_spawn_owner(character)
+		region_home_bed_spawn(character, owner)
+		death_legacy_apply(character, owner)
+
+// The owner used for the normal start bed and death legacy.
+/mob/new_player/proc/fresh_spawn_owner(mob/living/human/character)
+	var/client/player = character ? character.client : client
+	return player && !IsGuestKey(player.key) ? player.owner_key() : null
 
 /// Builds and shows the late join job selection window.
 /mob/new_player/proc/LateChoices()

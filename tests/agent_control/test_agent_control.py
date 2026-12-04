@@ -1401,6 +1401,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual([], autopilot.watch_targets([ordinary, dead], {}, 1000.0))
 
     def test_managed_watch_renews_before_starting_the_current_grant(self):
+        from contextlib import redirect_stdout
         from tempfile import TemporaryDirectory
 
         calls, launched, sleeps = [], [], []
@@ -1408,8 +1409,9 @@ class AutopilotTests(unittest.TestCase):
         class Client:
             def request(self, action, args=None):
                 calls.append((action, args))
-                if len(calls) == 1:
-                    return {"ok": True, "result": {"state": "waiting", "reason": "custody_unconfirmed"}}
+                if len(calls) <= 2:
+                    return {"ok": True, "result": {"state": "waiting", "reason": "ordinary_reentry_required",
+                                                   "reenter": "fixture-receipt", "wait_ds": 300 - len(calls)}}
                 if action == "character_session":
                     return {"ok": True, "result": {"state": "active", "character": "session:current"}}
                 return {"ok": True, "result": {"characters": [
@@ -1417,19 +1419,23 @@ class AutopilotTests(unittest.TestCase):
 
         def sleep(seconds):
             sleeps.append(seconds)
-            if len(sleeps) == 2:
+            if len(sleeps) == 3:
                 raise KeyboardInterrupt
 
         def popen(command, **kwargs):
             launched.append(command)
             return autopilot.argparse.Namespace(poll=lambda: 0)
 
-        with TemporaryDirectory() as folder:
+        stdout = io.StringIO()
+        with TemporaryDirectory() as folder, redirect_stdout(stdout):
             args = autopilot.argparse.Namespace(managed_session=True, goal="Gather flint", log_dir=folder)
             self.assertEqual(autopilot.watch(Client(), args, sleep=sleep, popen=popen), 0)
         self.assertEqual(calls, [("character_session", {"resume": True}),
+                                 ("character_session", {"resume": True}),
                                  ("character_session", {"resume": True}), ("character_list", None)])
-        self.assertEqual(sleeps, [5, 5])
+        self.assertEqual(sleeps, [5, 5, 5])
+        self.assertEqual(stdout.getvalue().count("ordinary_reentry_required"), 1)
+        self.assertNotIn("fixture-receipt", stdout.getvalue())
         self.assertEqual([command[4] for command in launched], ["session:current"])
 
     def test_player_help_config_is_optional(self):

@@ -20,6 +20,8 @@ PREFIX = '.region_gateway_ci'
 EXPECTED_CHECKS = 134
 EXPECTED_FIRST_JOIN_CHECKS = 15
 EXPECTED_COLD_JOIN_CHECKS = 5
+EXPECTED_DEATH_CHECKS = 8
+EXPECTED_REENTRY_CHECKS = 13
 
 
 def replace_once(source, old, new):
@@ -38,7 +40,7 @@ def sources(root=ROOT):
         dme = replace_once(dme, old, new)
     dme = re.sub(r'^#include ".*\.dmm".*$', '', dme, flags=re.M)
     dme += ('\n#include "tests/region_gateway/probe.dm"\n#include "tests/region_gateway/managed_travel.dm"\n'
-            '#include "tests/region_gateway/managed_sea.dm"\n')
+            '#include "tests/region_gateway/managed_sea.dm"\n#include "tests/region_gateway/managed_reentry.dm"\n')
     return {PREFIX + '_world.dm': world, PREFIX + '_globals.dm': globals_source, PREFIX + '.dme': dme}
 
 
@@ -52,7 +54,7 @@ def verify_result(result, expected):
 
 
 def run_fixture(daemon, evidence, flags, head, mode, expected):
-    suffix = '-cold' if mode == 'cold' else ''
+    suffix = '-cold' if mode in ('cold', 'reentry') else ''
     params = 'tested_commit=' + head + (f'&managed_first_join={mode}' if mode else '')
     log = f'runtime{suffix}.log'
     runtime = subprocess.run([str(daemon), PREFIX + '.dmb', '-ip', '127.0.0.1', '-nowebclient', '-invisible', '-close', '-trusted',
@@ -75,6 +77,11 @@ def check_native(evidence, returncode, head, expected, suffix=''):
     print('PASS gateway region%s fixture (%d checks)' % (suffix, expected), flush=True)
 
 
+def run_reentry(daemon, evidence, flags, head):
+    run_fixture(daemon, evidence, flags, head, 'death', EXPECTED_DEATH_CHECKS)
+    run_fixture(daemon, evidence, flags, head, 'reentry', EXPECTED_REENTRY_CHECKS)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path)
@@ -84,6 +91,7 @@ def main():
     modes.add_argument('--first-join', action='store_true', help='run the dedicated first-Join and disk roundtrip fixture')
     modes.add_argument('--managed-travel', action='store_true', help='run the managed on-foot round trip in two native worlds')
     modes.add_argument('--managed-sea', action='store_true', help='run the Gaia sea crossing and automatic managed resume')
+    modes.add_argument('--managed-reentry', action='store_true', help='run normal managed death and re-entry across a cold restart')
     args = parser.parse_args()
     if not args.prepare_only and not args.byond_bin:
         parser.error('Explicit pinned BYOND bin required for native execution')
@@ -126,6 +134,17 @@ def main():
         if args.first_join:
             run_fixture(daemon, evidence, flags, head, '1', EXPECTED_FIRST_JOIN_CHECKS)
             run_fixture(daemon, evidence, flags, head, 'cold', EXPECTED_COLD_JOIN_CHECKS)
+            reentry = evidence / 'managed-reentry'
+            reentry.mkdir()
+            for ext in ('.dmb', '.rsc'):
+                shutil.copy2(evidence / (PREFIX + ext), reentry / (PREFIX + ext))
+            (reentry / 'data').mkdir()
+            (reentry / 'SQL').mkdir()
+            shutil.copytree(ROOT / 'config/names', reentry / 'config/names')
+            shutil.copy2(evidence / 'config/config.txt', reentry / 'config/config.txt')
+            run_reentry(daemon, reentry, flags, head)
+        elif args.managed_reentry:
+            run_reentry(daemon, evidence, flags, head)
         elif args.managed_travel or args.managed_sea:
             from travel_fixture import run_managed_travel
             children = run_managed_travel(daemon, evidence, PREFIX, flags, head, sea=args.managed_sea)

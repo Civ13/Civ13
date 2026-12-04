@@ -29,7 +29,9 @@ class OwnerKeySourceTest(unittest.TestCase):
             "code/modules/persistence/region_travel.dm": ("region_travel_waiting_body(C.owner_key())",),
             "code/modules/persistence/region_event.dm": ("event_stash_of(lobby.client.owner_key())",),
             "code/modules/research_tree/death_legacy.dm": ("H.client.owner_key()",),
-            "code/game/objects/map_metadata/nomads/nomads_start.dm": ("region_home_bed(lobby.client.owner_key())",),
+            "code/game/objects/map_metadata/nomads/nomads_start.dm": ("region_home_bed(lobby.fresh_spawn_owner())",),
+            "code/game/mob/new_player/new_player.dm": ("return player && !IsGuestKey(player.key) ? player.owner_key() : null",),
+            "code/modules/agent_control/agent_travel.dm": ("/mob/new_player/managed_first_join/fresh_spawn_owner(mob/living/human/character)\n\treturn admission.owner",),
         }
         for path, needles in sites.items():
             source = read(path)

@@ -763,11 +763,15 @@ var/global/gateway_probe_runtime_error = FALSE
 		gateway_probe_managed_sea(sea_region)
 	else if (route_region)
 		gateway_probe_managed_travel(route_region)
-	else if (mode == "1" || mode == "cold")
+	else if (mode in list("1", "cold", "death", "reentry"))
 		var/datum/transfer_bridge/gateway_probe/first_join/bridge = new
 		transfer_bridge = bridge
 		if (mode == "cold")
 			gateway_probe_first_join_cold(bridge)
+		else if (mode == "death")
+			gateway_probe_managed_death(bridge)
+		else if (mode == "reentry")
+			gateway_probe_managed_reentry(bridge)
 		else
 			gateway_probe_first_join(bridge)
 	else
@@ -776,6 +780,7 @@ var/global/gateway_probe_runtime_error = FALSE
 		gateway_probe_autospawn(bridge)
 		gateway_probe_player_binding(bridge)
 		gateway_probe_managed_session(bridge)
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), mode == "cold" ? "result-cold.json" : "result.json")
+	var/cold_result = mode == "cold" || mode == "reentry"
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "check_count" = gateway_probe_checks.len, "failed_labels" = gateway_probe_failed, "runtime_error" = gateway_probe_runtime_error, "checks" = gateway_probe_checks)), cold_result ? "result-cold.json" : "result.json")
 	world.log << "COMPLETE gateway region fixture"
 	del(world)

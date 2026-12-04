@@ -148,7 +148,11 @@ var/global/list/agent_departures = list()
 	if (arriving && region_travel_waiting_body(owner) != H)
 		return list("state" = "waiting", "reason" = "character_recovery")
 	if (H.stat == DEAD)
-		return list("state" = "waiting", "reason" = "ordinary_reentry_required")
+		var/list/result = list("state" = "waiting", "reason" = "ordinary_reentry_required")
+		if (managed_reentry_body(owner, bodies) == H)
+			result["reenter"] = H.managed_reentry_life
+			result["wait_ds"] = nomad_respawn_wait(H.managed_respawn_at)
+		return result
 	var/datum/agent_character/C = agent_character_for(H)
 	if (C && C.session_agent != A)
 		return list("state" = "waiting", "reason" = "character_busy")
@@ -186,8 +190,38 @@ var/global/list/agent_departures = list()
 	if (session_agent && handover_current(queue_generation, TRUE))
 		addtimer(CALLBACK(src, PROC_REF(expire_managed_session)), max(1, managed_home_until - world.time))
 
-// A first Join may wait while the ordinary account claim reaches the directory.
-// A pre-existing home never grants creation on its own, including after a crash.
+// The restart-safe receipt belongs to the actual dead body, never to a
+// worker's transient control session or an empty enrolled slot.
+/mob/living/human
+	var/managed_reentry_life
+	var/list/managed_respawn_at
+
+/mob/living/human/proc/note_managed_death(respawn_delay)
+	managed_respawn_at = null
+	managed_reentry_life = null
+	var/datum/agent_character/C = agent_character_for(src)
+	if (C?.session_agent)
+		C.end_handover("cancelled: managed character died")
+	if (!QDELETED(src) && map?.persistence && region_home_enabled() && shard_group.region == shard_group.start_region && !region_arrival_pending && !travel_held() && !event_return_spot_pending)
+		var/list/now = world_calendar_now()
+		var/tod = now[2] + max(0, respawn_delay)
+		var/days = round(tod / 864000)
+		managed_respawn_at = list(now[1] + days, tod - days * 864000)
+		managed_reentry_life = md5("managed-death|[world.realtime]|[rand(1, 1000000000)]|\ref[src]")
+
+/proc/managed_reentry_body(owner, list/bodies)
+	if (shard_group.region != shard_group.start_region || !bodies || bodies.len != 1 || train_escrow_account_held(owner))
+		return null
+	var/mob/living/human/H = bodies[1]
+	if (QDELETED(H) || H.stat != DEAD || H.persistence_owner_ckey != owner || H.client || H.key || H.region_arrival_pending || H.event_return_spot_pending || H.travel_held())
+		return null
+	var/list/deadline = H.managed_respawn_at
+	if (!agent_memory_incarnation_valid(H.managed_reentry_life) || deadline?.len != 2 || !isnum(deadline[1]) || deadline[1] <= 0 || !isnum(deadline[2]) || deadline[2] < 0 || deadline[2] >= 864000)
+		return null
+	return H
+
+// First Join may wait for the ordinary account claim. Re-entry has an
+// existing home and a receipt that must still match the only owned body.
 /datum/managed_first_join
 	var/datum/agent_identity/worker
 	var/obj/map_metadata/land
@@ -200,6 +234,8 @@ var/global/list/agent_departures = list()
 	var/checking = FALSE
 	var/requested = FALSE
 	var/home_deadline = 0
+	var/reenter
+	var/mob/living/human/dead_body
 
 /datum/managed_first_join/proc/current()
 	return agent_control.managed_session_owner(worker) == owner && map == land && game_id == game && shard_group.region == region && region == shard_group.start_region && world.time < expires && !persistence_admission_changed(world_admission) && !persistence_join_held()
@@ -219,18 +255,27 @@ var/global/list/agent_departures = list()
 /mob/new_player/managed_first_join/first_spawn_preferences()
 	return setup
 
+/mob/new_player/managed_first_join/fresh_spawn_owner(mob/living/human/character)
+	return admission.owner
+
 /mob/new_player/managed_first_join/fresh_character_admitted()
 	if (!admission?.current() || admission.home_deadline <= world.time || !managed_nomad_join_available(setup))
 		return FALSE
 	var/owner = admission.owner
-	return !train_escrow_account_held(owner) && !map_storage.character_return_pending(owner) && !length(map_storage.local_character_bodies(owner)) && !region_home_bed(owner)
+	if (train_escrow_account_held(owner) || map_storage.character_return_pending(owner))
+		return FALSE
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	if (!admission.reenter)
+		return !bodies.len && !region_home_bed(owner)
+	var/mob/living/human/H = managed_reentry_body(owner, bodies)
+	return H && H == admission.dead_body && H.managed_reentry_life == admission.reenter && !nomad_respawn_wait(H.managed_respawn_at)
 
 /mob/new_player/managed_first_join/attach_fresh_character(mob/living/human/character)
 	character.persistence_owner_ckey = admission.owner
 	joined_character = character
 
 /proc/managed_nomad_join_available(datum/preferences/P)
-	if (!lobby_join_round_open() || !map?.persistence || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready() || shard_group.region != shard_group.start_region)
+	if (!lobby_join_round_open() || !map?.persistence || !map.civilizations || !persistence_bed_return_enabled() || !region_home_enabled() || !transfer_bridge.ready() || shard_group.region != shard_group.start_region)
 		return FALSE
 	var/datum/job/job = job_master?.GetJob("Nomad")
 	return job && job.enabled && !job.blacklisted && job.is_position_available() && (P.gender != FEMALE || job.can_be_female) && (P.age >= 18 || job.can_be_minor) && map.uses_random_new_player_spawn(job)
@@ -238,13 +283,16 @@ var/global/list/agent_departures = list()
 /datum/agent_control/proc/act_character_join(datum/agent_identity/A, list/req)
 	var/owner = managed_session_owner(A)
 	if (!owner)
-		agent_fail("forbidden", "A dedicated enrollment is required for first Join.")
+		agent_fail("forbidden", "A dedicated enrollment is required for Join.")
 	for (var/field in req)
-		if (!(field in list("setup", "_request_id")))
-			agent_fail("invalid_args", "First Join accepts only character setup choices.")
+		if (!(field in list("setup", "reenter", "_request_id")))
+			agent_fail("invalid_args", "Join accepts setup choices and an optional re-entry receipt.")
+	var/reenter = req["reenter"]
+	if (("reenter" in req) && !agent_memory_incarnation_valid(reenter))
+		agent_fail("invalid_args", "Use the current re-entry receipt for the enrolled slot.")
 	var/list/choices = req["setup"]
 	if (!islist(choices) || !istext(choices["name"]))
-		agent_fail("invalid_args", "First Join requires a setup object with a character name.")
+		agent_fail("invalid_args", "Join requires a setup object with a character name.")
 	var/datum/preferences/P = new
 	for (var/choice in choices)
 		if (choice == "traits")
@@ -266,6 +314,8 @@ var/global/list/agent_departures = list()
 	var/datum/managed_first_join/J = managed_first_joins[owner]
 	if (J?.checking)
 		return list("state" = "waiting", "reason" = "join_in_progress")
+	if (J?.current() && J.reenter != reenter)
+		return list("state" = "waiting", "reason" = "join_in_progress")
 	if (!J?.current())
 		J = new
 		J.worker = A
@@ -275,6 +325,7 @@ var/global/list/agent_departures = list()
 		J.owner = owner
 		J.region = shard_group.region
 		J.expires = world.time + AGENT_MANAGED_JOIN_WAIT
+		J.reenter = reenter
 		managed_first_joins[owner] = J
 	J.checking = TRUE
 	var/list/result
@@ -292,10 +343,25 @@ var/global/list/agent_departures = list()
 	var/owner = J.owner
 	var/list/snapshot = agent_managed_home_snapshot(owner)
 	reload()
-	if (!J.current() || !managed_nomad_join_available(P) || map_storage.character_return_pending(owner) || length(map_storage.local_character_bodies(owner)) || region_home_bed(owner))
+	if (!J.current() || !managed_nomad_join_available(P) || map_storage.character_return_pending(owner) || train_escrow_account_held(owner))
 		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
 	if (!snapshot || snapshot["deadline"] <= world.time)
 		return list("state" = "waiting", "reason" = J.requested ? "home_claim_pending" : "custody_unconfirmed")
+	var/list/bodies = map_storage.local_character_bodies(owner)
+	if (J.reenter)
+		if (snapshot["home"] != J.region)
+			return list("state" = "waiting", "reason" = "custody_unconfirmed")
+		var/mob/living/human/dead_body = managed_reentry_body(owner, bodies)
+		if (!dead_body || dead_body.managed_reentry_life != J.reenter)
+			return list("state" = "waiting", "reason" = "ordinary_reentry_unavailable")
+		var/wait_ds = nomad_respawn_wait(dead_body.managed_respawn_at)
+		if (wait_ds)
+			return list("state" = "waiting", "reason" = "respawn_delay", "wait_ds" = wait_ds)
+		J.dead_body = dead_body
+		J.home_deadline = snapshot["deadline"]
+		return finish_managed_join(J, P)
+	if (bodies.len || region_home_bed(owner))
+		return list("state" = "waiting", "reason" = "ordinary_join_unavailable")
 	if (!J.requested)
 		if (!isnull(snapshot["home"]))
 			return list("state" = "waiting", "reason" = "existing_slot_requires_continue")
@@ -313,6 +379,9 @@ var/global/list/agent_departures = list()
 	if (snapshot["home"] != J.region)
 		return list("state" = "waiting", "reason" = "first_home_unconfirmed")
 	J.home_deadline = snapshot["deadline"]
+	return finish_managed_join(J, P)
+
+/datum/agent_control/proc/finish_managed_join(datum/managed_first_join/J, datum/preferences/P)
 	var/mob/new_player/managed_first_join/lobby = new(null, J, P)
 	var/mob/living/human/H
 	try
@@ -328,7 +397,12 @@ var/global/list/agent_departures = list()
 		lobby.release_new_character_job()
 		qdel(lobby)
 		// A safe start can become available on a retry before the Join expires.
-		return list("state" = "waiting", "reason" = "home_claim_pending")
+		return list("state" = "waiting", "reason" = J.reenter ? "ordinary_reentry_unavailable" : "home_claim_pending")
+	if (J.dead_body)
+		J.dead_body.persistence_owner_ckey = null
+		J.dead_body.managed_reentry_life = null
+		J.dead_body.managed_respawn_at = null
+		persistence_restored_bodies.Remove(J.owner)
 	if (H.mind)
 		ticker.minds += H.mind
 	qdel(lobby)

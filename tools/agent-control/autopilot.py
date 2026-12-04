@@ -2542,6 +2542,8 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
                         session = client.request(action, {"resume": True})
                         session_status = dict(session.get("result") or {"state": session.get("error", "unavailable")})
                     grant = session_status.pop("character", None)
+                    session_status.pop("reenter", None)
+                    session_status.pop("wait_ds", None)
                     if session_status != last_session_status:
                         print(f"managed character session {json.dumps(session_status, sort_keys=True)}")
                         last_session_status = session_status

@@ -291,8 +291,17 @@ cooldown, combat and crafting rules apply.
 
   A home that already exists requires Continue. If an interrupted first Join
   leaves a home with no saved body, the worker waits with that home intact.
-  Post-death entry and returns that need relocation or sleep recovery remain
-  separate from first Join.
+  When the ordinary death of this slot is recorded on its saved body in the
+  start land, `character_session` reports `ordinary_reentry_required` with a
+  `reenter` receipt and the remaining delay in `wait_ds` if custody is clear.
+  After the delay, send that receipt with new setup choices in
+  `character_join` via the same Gateway route. Normal Join availability,
+  the current home, and the exact dead life are checked again at admission.
+  Continue afterwards to obtain a fresh grant for the same slot. The watch
+  loop stops at death and leaves re-entry to an explicit Join. Re-entry waits
+  when the death can no longer be confirmed from the saved body or when the
+  slot is outside this start-land path. Sleep and relocation recovery follow
+  their own rules.
 
   A managed character on foot can use ordinary outward movement at a mapped
   land edge when the destination is awake. The transfer store confirms the
