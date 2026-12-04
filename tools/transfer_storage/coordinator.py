@@ -376,15 +376,22 @@ class CoordinatorQueries:
             home = self.regions().get(command['home'])
             if cancel_start:
                 self.inactive_assignment(cancel_home, self.regions()[cancel_home], command['owner'], cancel_grant, 'release')
-            if home and command['action'] == 'reclaim' and self.db.execute(
-                    'SELECT 1 FROM inactive_assignment WHERE grant = ? AND renewable = 1',
-                    (command['grant'],)).fetchone():
+            workshop_grant = (home and command['action'] == 'reclaim' and self.db.execute(
+                'SELECT 1 FROM inactive_assignment WHERE grant = ? AND owner = ? AND region = ? AND renewable = 1',
+                (command['grant'], command['owner'], command['home'])).fetchone())
+            if workshop_grant:
                 # Stop new awards and renewals even if the target cannot poll.
                 # Do not retire a different grant if this delivery is retried.
                 self.inactive_assignment(command['home'], home, command['owner'], command['grant'], 'release')
             reply = agent(home, 'offer', command) if home else {'state': 'OFFLINE'}
             result = command_result(reply, ROUTE_RESULTS)
             if result is not None:
+                # After a restart the home has no runtime job to cancel. Report the
+                # exact lease retirement even if it happened on an earlier poll.
+                if workshop_grant and result['state'] == 'NO_JOB' and self.db.execute(
+                        'SELECT 1 FROM inactive_assignment WHERE grant = ? AND retired = 1',
+                        (command['grant'],)).fetchone():
+                    result = {'state': 'RECLAIMED'}
                 return agent(endpoint, 'publish', {**command, **result}).get('accepted') is True
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, http.client.HTTPException):
             pass

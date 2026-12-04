@@ -202,6 +202,16 @@ class DispatchTests(unittest.TestCase):
         self.assertIsNotNone(delivery)
         self.assertEqual(grant, delivery['grant'])
         self.assertEqual('STALE', self.coordinator.inactive_assignment('frontier', home, owner, grant, 'award')['state'])
+        # A replacement world has no job in memory even though reclaim retired its old grant.
+        self.assertTrue(self.request('frontier', 'finish', dict(delivery, state='NO_JOB'))['accepted'])
+        stop.set()
+        lane.join()
+        self.poll()
+        self.assertEqual('RECLAIMED', self.request('gaia', 'status', reclaim)['state'])
+        no_grant = command(3, action='reclaim')
+        self.assertEqual('QUEUED', self.request('gaia', 'submit', no_grant)['state'])
+        self.assertTrue(self.poll())
+        self.assertEqual('NO_JOB', self.request('gaia', 'status', no_grant)['state'])
         self.assert_no_home_effect()
 
     def test_reclaim_supersedes_an_unresolved_start(self):
