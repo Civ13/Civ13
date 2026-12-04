@@ -49,7 +49,8 @@
 
 /obj/item/weapon/bedroll/attack_self(mob/user as mob)
 	to_chat(user, "You open the bedroll, extending it.")
-	new unrolled_type(user.loc)
+	var/obj/structure/bed/bed = new unrolled_type(user.loc)
+	bed.note_persistence_bed_placement(user)
 	qdel(src)
 	return
 /obj/structure/bed/bedroll/update_icon()

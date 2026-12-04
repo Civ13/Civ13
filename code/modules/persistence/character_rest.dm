@@ -34,7 +34,43 @@
 	resting = resting ? 1 : 0
 	// Every bed sleep refreshes the sheet the gateway shows (character_summary.dm).
 	if(resting)
+		if(persistence_round_active())
+			// Bed admission just made this tile's selected bed the slot's sole assignment.
+			persistence_retire_starter_kit(client.owner_key(), saved_sleep_bed())
 		character_summary_note()
 	if(character_rest_resting(account, slot) == resting)
 		return FALSE
 	return !!shared_records.add(account, "character_rest", list("slot" = slot, "resting" = resting), account)
+
+// The bed saves the placer separately from its current assignee. Legacy or
+// prebuilt beds have no placement evidence.
+/obj/structure/bed/var/persistence_bed_placed_by
+
+/obj/structure/bed/proc/note_persistence_bed_placement(mob/user)
+	if(!persistence_round_active() || !persistence_bed_return_enabled() || QDELETED(src) || !buckle_lying || !isturf(loc))
+		return
+	var/client/placer = user?.client
+	if(ishuman(user) && placer?.mob == user && !IsGuestKey(placer.key))
+		persistence_bed_placed_by = placer.owner_key()
+
+// One immutable marker per slot, read directly by each region. Unlike shared
+// player records, this has no journal delivery window on a region change.
+/proc/persistence_starter_kit_path(owner)
+	var/account = owner_key_account(owner)
+	if(!account_file_account_valid(account) || !persistence_owner_valid(owner))
+		return null
+	var/slot = owner_key_slot(owner)
+	return account_shared_path("character-starter-kit", account, "slot-[slot]") || "data/persistence-starter-kit/[account].slot-[slot]"
+
+/proc/persistence_retire_starter_kit(owner, obj/structure/bed/bed)
+	if(!bed || bed.persistence_bed_owner_ckey != owner || bed.persistence_bed_placed_by != owner)
+		return
+	var/path = persistence_starter_kit_path(owner)
+	if(path && !fexists(path) && !account_file_write(path, "settled"))
+		log_admin("Could not record the Persistence starter kit milestone for [owner].")
+
+/proc/persistence_starter_kit_allowed(owner)
+	if(!persistence_round_active())
+		return TRUE
+	var/path = persistence_starter_kit_path(owner)
+	return !path || !fexists(path)

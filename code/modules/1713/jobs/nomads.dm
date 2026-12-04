@@ -11,13 +11,14 @@
 	equip_to_slot_or_del(new /obj/item/stack/money/coppercoin/twohundred(src), slot_r_store)
 
 /// Equips this human with starting clothes suited to the current map.
-/mob/living/human/proc/give_clothes()
+/mob/living/human/proc/give_clothes(issue_kit = TRUE)
 	if (map.chad_mode)
 		add_note("Chad Mode", "Starting epoch is the Stone Age, research is done by sacrificing players <b>Sacrificing someone from your own faction will reduce the research level!</b>. Reduced starting items and more hostile conditions.")
-		equip_to_slot_or_del(new /obj/item/clothing/under/leaves_skirt(src), slot_w_uniform)
+		if (issue_kit)
+			equip_to_slot_or_del(new /obj/item/clothing/under/leaves_skirt(src), slot_w_uniform)
 		return
 
-	if (map.ID == MAP_NOMADS_MOUNTAIN)
+	if (issue_kit && map.ID == MAP_NOMADS_MOUNTAIN)
 		// Knife, pickaxe and shovel for the era.
 		var/list/kit = era_pick(list(
 			"0" = list(/obj/item/weapon/material/kitchen/utensil/knife/bone, /obj/item/weapon/material/pickaxe/bone, /obj/item/weapon/material/shovel/bone),
@@ -34,32 +35,33 @@
 	// Lands with peoples dress each newcomer like the people of their birthplace
 	// in the current era (spawn_outfits.dm), once they stand on that land.
 	var/land_outfit = map && land_has_origins(map.ID)
-	if (!land_outfit)
+	if (issue_kit && !land_outfit)
 		give_era_clothes()
-	if (map.ID == MAP_PEPELSIBIRSK)
+	if (issue_kit && map.ID == MAP_PEPELSIBIRSK)
 		equip_to_slot_or_del(new /obj/item/weapon/personal_documents(src), slot_wear_id)
 //coats/////////////////////////////////////////////////
 	spawn(5)
 		var/area/mob_area = get_area(src)
-		if (land_outfit && !QDELETED(src))
-			give_land_clothes(mob_area)
-		if (spawn_area_is_cold(mob_area))
-			if (land_outfit || !(map.ID in list(MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_ASIA)))
-				if (map.ordinal_age <= 4)
-					if (map.ordinal_age == 0)
-						equip_to_slot_or_del(new /obj/item/clothing/suit/prehistoricfurcoat(src), slot_wear_suit)
-					else
-						equip_to_slot_or_del(new /obj/item/clothing/suit/storage/coat/fur(src), slot_wear_suit)
-					equip_to_slot_or_del(new /obj/item/clothing/shoes/fur(src), slot_shoes)
-				else if (map.ordinal_age >= 5)
-					equip_to_slot_or_del(new /obj/item/clothing/suit/storage/coat/ruscoat/grey(src), slot_wear_suit)
-					equip_to_slot_or_del(new /obj/item/clothing/shoes/winterboots(src), slot_shoes)
-				update_inv_wear_suit(1)
-		else if (mob_area.climate == "desert")
-			if (map.ordinal_age > 0)
-				equip_to_slot_or_del(new /obj/item/clothing/shoes/sandal(src), slot_shoes)
-			equip_to_slot_or_del(new /obj/item/clothing/suit/arabic_robe(src), slot_wear_suit)
-			update_inv_w_uniform(1)
+		if (issue_kit)
+			if (land_outfit && !QDELETED(src))
+				give_land_clothes(mob_area)
+			if (spawn_area_is_cold(mob_area))
+				if (land_outfit || !(map.ID in list(MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_ASIA)))
+					if (map.ordinal_age <= 4)
+						if (map.ordinal_age == 0)
+							equip_to_slot_or_del(new /obj/item/clothing/suit/prehistoricfurcoat(src), slot_wear_suit)
+						else
+							equip_to_slot_or_del(new /obj/item/clothing/suit/storage/coat/fur(src), slot_wear_suit)
+						equip_to_slot_or_del(new /obj/item/clothing/shoes/fur(src), slot_shoes)
+					else if (map.ordinal_age >= 5)
+						equip_to_slot_or_del(new /obj/item/clothing/suit/storage/coat/ruscoat/grey(src), slot_wear_suit)
+						equip_to_slot_or_del(new /obj/item/clothing/shoes/winterboots(src), slot_shoes)
+					update_inv_wear_suit(1)
+			else if (mob_area.climate == "desert")
+				if (map.ordinal_age > 0)
+					equip_to_slot_or_del(new /obj/item/clothing/shoes/sandal(src), slot_shoes)
+				equip_to_slot_or_del(new /obj/item/clothing/suit/arabic_robe(src), slot_wear_suit)
+				update_inv_w_uniform(1)
 		if (mob_area.climate == "savanna" || mob_area.climate == "jungle" || mob_area.climate == "desert")
 			var/f_res = FALSE
 			var/f_sens = FALSE
@@ -1174,7 +1176,9 @@
 
 /datum/job/civilian/civnomad/equip(var/mob/living/human/H)
 	if (!H)	return FALSE
-	H.give_clothes()
+	// The admission marker exists only while equipping a fresh lobby body.
+	var/issue_kit = !H.character_slot_admitted_name || persistence_starter_kit_allowed(H.client?.owner_key())
+	H.give_clothes(issue_kit)
 	H.make_nomad()
 //	H.give_languages()
 

@@ -53,6 +53,25 @@ customization and creation still happen at the destination's Join screen.
 The character lobby is not a playable world and is not enabled on round-based
 gateways.
 
+## Starter gear on Persistence
+
+The first spawn for a character slot receives the usual starter outfit and
+gear. Replacement bodies after death continue to receive it until that slot
+completes **Sleep** in its own assigned bed after crafting or unrolling that
+bed. The completion may assign the bed as part of the same action. Placing a
+bed, starting or interrupting the countdown, and resting elsewhere do not
+change eligibility. The rule only affects the equipment issued to replacement
+bodies. Each other slot keeps its own eligibility.
+
+Beds save the slot that crafted or last unrolled them. Older saves can show
+bed ownership or a completed bed sleep, but do not establish who placed that
+bed. Existing slots keep their starter gear eligibility until a qualifying
+sleep is recorded. Hosts keep the permanent per-slot milestone in
+`data/persistence-starter-kit/` on standalone worlds, or
+`shared-accounts/character-starter-kit/` beside the regions in a shard group.
+Include that directory in backups. Moving or losing the bed, waking up,
+rejoining, restarting, or travelling does not reset the milestone.
+
 ## Structuring
 
 - One leadership seat per player: a character cannot found or be handed a

@@ -4398,7 +4398,7 @@
 "/mob/living/human:ghillie_suit": ["", "Returns the ghillie suit this mob is wearing, or null."],
 "/mob/living/human:giggle": ["", "Emote verb that makes you perform the giggle emote."],
 "/mob/living/human:give": ["var/mob/living/target in view(1)-usr", "Player verb that offers the item in your active hand to a nearby person.", "Give"],
-"/mob/living/human:give_clothes": ["", "Equips this human with starting clothes suited to the current map."],
+"/mob/living/human:give_clothes": ["issue_kit = TRUE", "Equips this human with starting clothes suited to the current map."],
 "/mob/living/human:give_codebook": ["", "Gives this mob a codebook when their role is a leader or radio operator in a team round. Returns the codebook or null."],
 "/mob/living/human:give_era_clothes": ["", "Equips this human with starting clothes matching the current map's era."],
 "/mob/living/human:give_held_item": ["obj/item/I, mob/living/target", "Hands the held item I to target if both stay in reach. Returns TRUE when it was accepted."],
