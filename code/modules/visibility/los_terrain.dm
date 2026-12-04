@@ -115,10 +115,10 @@ var/global/los_eye_offsets_paused = FALSE
 	var/atom/where = body.loc
 	if (where == eye_loc && body.step_x == eye_step_x && body.step_y == eye_step_y)
 		return
-	var/qx = los_eye_quadrant(body.step_x)
-	var/qy = los_eye_quadrant(body.step_y)
 	eye_step_x = body.step_x
 	eye_step_y = body.step_y
+	var/qx = los_eye_quadrant(eye_step_x)
+	var/qy = los_eye_quadrant(eye_step_y)
 	// Recheck load only on a physical quadrant or turf transition. A small
 	// pulse must not move the displayed eye solely because load recovered.
 	if (where == eye_loc && qx == eye_quadrant_x && qy == eye_quadrant_y)
