@@ -156,7 +156,15 @@
 	var/datum/agent_character/inactive_slot/J = agent_control.inactive_slot_jobs?["workshopone"]
 	var/list/order = J?.cut_orders?[1]
 	observe_check(J?.bricks_cut == 2 && order?["remaining"] == 2 && QDELETED(held) && unrelated.amount == 5, "masonry uses one held block and retains only the unfilled pair")
-	observe_check(map_storage.Save_World() && fexists("map_saves/save_complete.txt"), "the ordinary sharded save commits the partial order with its output")
+	observe_check(map_storage.finish_player_restoration(), "the ordinary world is ready before saving")
+	var/datum/persistence_world_operation/save_operation = begin_persistence_operation(map_storage, "save")
+	if (!save_operation)
+		observe_check(FALSE, "the sharded save owns admission")
+		return
+	observe_check(J?.current() && findtext(J.work_safety_reason(), "world save") && order?["remaining"] == 2, "the workshop keeps its pending pair and pauses while the save owns admission")
+	var/saved = map_storage.run_world_operation("save", save_operation)
+	observe_check(save_operation.finish(saved) && saved && fexists("map_saves/save_complete.txt"), "the ordinary sharded save commits the partial order with its output")
+	observe_check(J?.current() && J.cut_orders?[1] == order && order?["remaining"] == 2, "the same workshop and exact pending order remain active after the save")
 	text2file(J.grant_id, "workshop-old-grant")
 	// Close a confirmed grant as this disposable home exits. An abrupt exit
 	// leaves the lease fenced until coordinator expiry instead.

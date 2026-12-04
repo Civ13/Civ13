@@ -225,7 +225,9 @@
 	if (refusal)
 		finish_job("stopped", refusal)
 		return FALSE
-	if (agent_control.inactive_slot_controller() != controller || world_key != inactive_slot_world_key() || (world_key != "local" && assignment_bridge != transfer_bridge) || map != land || map.ID != land_id || (action != "wood_orders" && persistence_admission_changed(admission)) || persistence_join_held() || map_storage.character_recovery_unready())
+	// Ordinary saves pause workshop steps in work_safety_reason() and fence commits in verify_work_commit().
+	var/workshop_saving = action == "wood_orders" && persistence_save_active()
+	if (agent_control.inactive_slot_controller() != controller || world_key != inactive_slot_world_key() || (world_key != "local" && assignment_bridge != transfer_bridge) || map != land || map.ID != land_id || (action != "wood_orders" && persistence_admission_changed(admission)) || persistence_join_held() || (!workshop_saving && map_storage.character_recovery_unready()))
 		finish_job("stopped", "The world or host permission changed.")
 		return FALSE
 	var/mob/living/human/H = body
