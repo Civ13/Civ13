@@ -1,3 +1,4 @@
+#include "sleep_sailing_probe.dm"
 /world
 	hub = ""
 	hub_password = ""
@@ -47,6 +48,7 @@ var/boat_runtime_error = FALSE
 		boat_sail_checks()
 		agent_player_action_checks()
 		boat_unconscious_checks()
+		boat_sleep_sailing()
 	catch(var/exception/e)
 		boat_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("checks" = boat_checks, "failures" = boat_failures, "runtime_error" = boat_runtime_error)), "result.json")

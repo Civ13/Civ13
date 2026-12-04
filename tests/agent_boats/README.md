@@ -31,3 +31,9 @@ shore before its next step. They check the hull, pilot and crate positions.
 
 Not covered: engine-in-gear movement loops, variable wind, and boats crossing
 map areas that block rafts (the Caribbean sea).
+
+The assisted sailing fixture commissions a hull with an assigned berth and an
+authored sea edge. It uses the ordinary movement and helm hooks with a
+synthetic player session and read-only custody reply. It checks launch, a
+manual helm takeover, destination refusal, obstruction, and a full stop at
+the selected crossing. The game sockets stay closed.

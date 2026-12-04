@@ -233,6 +233,8 @@
 								to_chat(src, SPAN_NOTICE("This is now your bed. Your previous bed is no longer assigned to you."))
 							else if (!previous_bed)
 								to_chat(src, SPAN_NOTICE("This is now your bed."))
+							if (sleep_sailing)
+								sleep_sailing.start(saved_sleep_bed())
 							sleeping_client.open_character_sleep_picker()
 						return
 					if (!enter_bed_sleep())
@@ -259,6 +261,7 @@
 		return
 	var/client/waking_client = client
 	if (WWinput(src, "Are you sure you want to wake up? This will take 30 seconds.", "Wake Up", "Yes", list("Yes","No")) == "Yes")
+		sleep_sailing?.stop("You chose to wake up.")
 		to_chat(src, "You will wake up in 30 seconds.")
 		spawn(300)
 			if (!src || !waking_client || client != waking_client || waking_client.mob != src || !inducedSSD)
@@ -313,6 +316,7 @@
 	if(persistence_sleep_transfer_blocked() || map_storage.character_recovery_unready())
 		to_chat(C, SPAN_WARNING("Wait for the world save or recovery to finish, then try again."))
 		return FALSE
+	sleep_sailing?.stop("You chose to wake up.")
 	character_picker_waking = TRUE
 	to_chat(C, SPAN_NOTICE("You will wake up in 30 seconds."))
 	addtimer(CALLBACK(src, PROC_REF(complete_character_picker_wake), C), 30 SECONDS)

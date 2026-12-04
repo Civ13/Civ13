@@ -192,6 +192,7 @@
 			return
 		commission_menu(H)
 		return
+	sleep_sailing_helm_input(H)
 	craft.fit_drives()
 	// At sea on the world chart (ship_voyage.dm), or bound for a land woken for
 	// her (ship_crossing.dm): nobody steers until she is back, ashore or gone.
@@ -199,6 +200,8 @@
 		voyage_status_menu(H)
 		return
 	var/list/options = list("Chart station", "Sea chart", "Ship's papers", "Draw her lines", "Hail a ship", "Make for a berth")
+	if (H.client && sea_edge_travel_on() && agent_control.enabled() && agent_control.allow_handover && craft.helm_access(H) == CRAFT_HELM_FREE)
+		options += "Prepare assisted sailing"
 	// Open sides on her deck (hull_sides.dm).
 	if (length(open_sides()))
 		options += "Rail her sides"
@@ -283,6 +286,10 @@
 		if (CRAFT_HELM_FORCE)
 			if (!craft.force_helm(H, src) || !craft)
 				return
+	if (choice == "Prepare assisted sailing")
+		offer_sleep_sailing(H)
+		return
+	craft.sleep_sailing?.stop("The crew took the helm.")
 	if (craft.prize_helm_action(H, src, choice))
 		return
 	if (craft.articles_helm_action(H, src, choice))

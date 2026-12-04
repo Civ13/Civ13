@@ -195,6 +195,8 @@
 // One hop along the heading. TRUE when she moved.
 /// Makes one hop of the craft along its heading. Returns FALSE when it cannot move.
 /datum/craft/proc/sail_hop()
+	if (sleep_sailing && !sleep_sailing.may_advance())
+		return FALSE
 	if (!body || !body.placed() || anchored || speed <= 0 || turning_to)
 		return FALSE
 	if (persistence_save_in_progress)
@@ -239,6 +241,9 @@
 // She cannot go on: all stop, and why.
 /// Handles a refused hop: stops the craft, or departs along the sea chart at the world edge.
 /datum/craft/proc/sail_refused()
+	if (sleep_sailing?.sailing)
+		sleep_sailing.stop("The hull cannot advance on that bearing.")
+		return
 	var/obj/structure/hull_tiller/chart_helm = last_refusal == "the edge of the world" ? sea_chart_boundary() : null
 	if (chart_helm)
 		var/tile_time = chart_helm.voyage_tile_time()

@@ -124,6 +124,19 @@ class LobbyHomeTests(unittest.TestCase):
         with self.assertRaises(RegionHeld):
             route({'ckey': 'alice'})
 
+    def test_agent_reports_only_its_existing_copy_of_the_exact_slot_home(self):
+        self.coordinator._set_home('@2alice', 'gaia')
+        self.coordinator.homes_once()
+        agent = self.stores['gaia']
+        before = list(agent.db.iterdump())
+        agent.db.execute('PRAGMA query_only=ON')
+        try:
+            self.assertEqual('gaia', agent.lobby_account_status('@2alice')['home'])
+            self.assertIsNone(agent.lobby_account_status('alice')['home'])
+            self.assertEqual(before, list(agent.db.iterdump()))
+        finally:
+            agent.db.execute('PRAGMA query_only=OFF')
+
     def test_missing_configured_destination_never_falls_back(self):
         self.coordinator.start_region = 'not-enrolled'
         self.assert_no_mutation('alice', {'state': 'UNAVAILABLE'})

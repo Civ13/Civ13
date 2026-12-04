@@ -284,3 +284,19 @@ requests from another land).
 Tests: `tests/naval_carrier/voyage_probe.dm` (see `tests/naval_carrier/README.md`),
 `python3 -B tests/transfer_storage/test_world_chart.py` (courses, land choices),
 `python3 -B tests/gaia_host/test_expedition_slots.py` (opening lands).
+
+## Assisted approach while sleeping
+
+On a server with AI control enabled, a Discord-linked sailor can choose
+**Prepare assisted sailing** at a commissioned ship's helm while standing in
+their assigned bed beside it. The anchor must already be raised and the helm
+stopped. The order covers one authored sea crossing up to eight tiles ahead
+on the ship's current bearing. Ordinary **Sleep** in that berth starts slow
+ahead if the hull, sailor and custody still qualify.
+
+The helm stops at the crossing. Wake up and use **Sail over the horizon** with
+the ordinary crew requirements to enter the next region. The approach does
+not wake a region, start a charted expedition, or adjust the anchor. Only the
+authorised sleeper can be aboard as living crew during the assisted approach.
+Use **Cancel assisted sailing** or start waking to stop. Manual helm input,
+an obstruction or invalid custody also ends the order.

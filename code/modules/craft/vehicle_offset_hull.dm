@@ -181,6 +181,8 @@
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
 /// Timer callback that moves the hull by one offset pulse, or squares it when it should not move.
 /datum/craft/proc/offset_tick()
+	if (sleep_sailing && !sleep_sailing.may_advance())
+		return
 	// Coming about: she holds where she is until the turn squares her.
 	if (turning_to)
 		return
