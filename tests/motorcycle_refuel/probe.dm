@@ -104,3 +104,13 @@ var/mr_runtime_error = FALSE
 	M.dwheel.attack_self(user)
 	mr_check(M.engine.on, "enough fuel starts the engine")
 	mr_check(M.light_range == 3 && M.light, "a successful start enables the three-tile headlamp")
+
+	M.stopmovementloop()
+	M.safety_check()
+	mr_check(M.light_range == 3 && M.light, "an idling motorcycle keeps its headlamp on")
+	M.fueltank.reagents.clear_reagents()
+	M.engine.currentpower = M.engine.maxpower
+	M.engine.running()
+	mr_check(!M.engine.on, "the stationary engine stalls when the tank runs dry")
+	M.safety_check()
+	mr_check(!M.light_range && !M.light, "the headlamp goes out after a stationary fuel stall")
