@@ -117,7 +117,11 @@ var/global/pilot_save_active = FALSE
 
 // Worlds in this pilot are ordinary persistent regions. The driver owns their
 // save/load cycle and configures the two transfer agents directly.
-var/global/datum/persistence_active_operation
+// The goods-only pilot has no character receipts in its save operation.
+/datum/persistence_world_operation
+	var/list/managed_join_effects
+
+var/global/datum/persistence_world_operation/persistence_active_operation
 var/global/datum/shard_group/shard_group = new
 
 /datum/shard_group
