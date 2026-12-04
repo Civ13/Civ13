@@ -120,7 +120,7 @@
 	var/deadline = world.time + 25 SECONDS
 	var/result
 	while (world.time < deadline)
-		result = fexists(path) ? file2text(path) : null
+		result = fexists(path) ? trim(file2text(path)) : null
 		if (result)
 			break
 		sleep(1)
