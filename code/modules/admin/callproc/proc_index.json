@@ -6282,6 +6282,7 @@
 "/obj/item/clothing/accessory:get_mob_overlay": ["", "Returns the overlay image shown on a mob wearing the accessory, creating it if needed."],
 "/obj/item/clothing/accessory:on_attached": ["var/obj/item/clothing/S, var/mob/user", "Attaches the accessory to clothing S, moving it inside and adding its overlay."],
 "/obj/item/clothing/accessory:on_removed": ["var/mob/user", "Detaches the accessory from its suit and removes its overlay."],
+"/obj/item/clothing/ears/offear:worn_ear_item": ["mob/living/human/wearer", "Finds the real two-ear item represented by this display item on its wearer."],
 "/obj/item/clothing/gloves/hand_wraps:queue_settle": ["", "Schedules settle_wrap to run on the next tick."],
 "/obj/item/clothing/gloves/hand_wraps:settle_wrap": ["", "Unwinds the wraps unless they are still worn."],
 "/obj/item/clothing/gloves/hand_wraps:unwind": ["", "Unwinds the hand wraps back into their material and gives it to the wearer or drops it."],
