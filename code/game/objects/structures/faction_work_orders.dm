@@ -48,22 +48,30 @@ var/global/list/faction_work_boards
 			return /obj/item/stack/money/goldcoin
 
 /proc/faction_work_item_units(obj/item/I, commodity)
-	if (QDELETED(I) || I.nodrop || I.nodrop_special_check())
+	if (QDELETED(I) || I.anchored || I.nodrop || I.nodrop_special_check() || I.extraction_surface_source || I.magic_repo_id || I.woodwork_owner)
+		return 0
+	var/obj/item/stack/material/wood/logs = I
+	if (istype(logs) && (logs.onfire || logs.splitting_in_progress))
+		return 0
+	var/obj/item/stack/material/woodplank/planks = I
+	if (istype(planks) && planks.onfire)
+		return 0
+	var/obj/item/stack/ore/uranium/uranium = I
+	if (istype(uranium) && (uranium.uranium_extracting || uranium.uranium_retired))
 		return 0
 	switch (commodity)
 		if ("flint")
 			var/obj/item/weapon/flint/F = I
 			return I.type == /obj/item/weapon/flint && !F.sharpened ? 1 : 0
 		if ("logs")
-			var/obj/item/stack/material/wood/W = I
-			if (!istype(W) || W.onfire || W.splitting_in_progress || W.woodwork_owner)
+			if (!istype(logs))
 				return 0
 		if ("planks")
-			var/obj/item/stack/material/woodplank/P = I
-			if (!istype(P) || P.onfire || P.woodwork_owner)
+			if (!istype(planks))
 				return 0
 		else
-			return 0
+			var/datum/research_work_good/good = faction_research_order_good(commodity)
+			return good ? good.units(I) : 0
 	var/obj/item/stack/S = I
 	return isnum(S.amount) && S.amount == round(S.amount) && S.amount > 0 ? S.amount : 0
 
@@ -171,8 +179,12 @@ var/global/list/faction_work_boards
 /obj/structure/noticeboard/proc/work_orders_post(mob/living/human/H, commodity, quantity, denomination, pay, urgent)
 	if (work_order_busy || persistence_admission_blocked() || !work_orders_officer(H))
 		return FALSE
-	if (!(commodity in faction_work_commodities()) || !faction_work_coin_type(denomination) || !isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS || !isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
+	if (!faction_work_coin_type(denomination) || !isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS || !isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
 		return FALSE
+	if (!(commodity in faction_work_commodities()))
+		var/datum/research_work_good/good = faction_research_order_good(commodity)
+		if (!good || quantity < good.minimum_delivery())
+			return FALSE
 	var/orders = 0
 	for (var/obj/item/faction_work_order/O in contents)
 		if (++orders >= WORK_ORDER_LIMIT)
@@ -229,14 +241,16 @@ var/global/list/faction_work_boards
 			return FALSE
 	return TRUE
 
-/obj/structure/noticeboard/proc/work_order_move_goods(mob/living/human/H, obj/item/I, obj/item/faction_work_delivery/D, count, held)
+/obj/structure/noticeboard/proc/work_order_move_goods(mob/living/human/H, obj/item/I, obj/item/faction_work_delivery/D, count, held, commodity)
 	if (count == held)
 		return H.transfer_held_item_to(I, D)
 	var/obj/item/stack/S = I
+	if (!istype(S) || S.amount != held)
+		return FALSE // Vessels and singly counted goods must travel whole.
 	var/obj/item/stack/part = S.split(count)
 	if (!part)
 		return FALSE
-	if (!part.forceMove(D))
+	if (faction_work_item_units(part, commodity) != count || !part.forceMove(D))
 		S.amount += part.amount
 		qdel(part)
 		S.update_icon()
@@ -259,6 +273,12 @@ var/global/list/faction_work_boards
 	var/count = min(held, O.remaining)
 	if (count < 1 || O.unit_pay < 1 || O.unit_pay > WORK_ORDER_UNIT_COINS)
 		return 0
+	if (count < held && !istype(I, /obj/item/stack))
+		return 0 // Reject an oversized vessel before moving the escrow.
+	if (count < O.remaining && !istype(I, /obj/item/stack))
+		var/datum/research_work_good/good = faction_research_order_good(O.commodity)
+		if (good && O.remaining - count < good.minimum_delivery())
+			return 0 // Leave a quantity that an eligible sample can still fill.
 	var/list/reserve = faction_work_coin_plan(O, O.denomination, count * O.unit_pay)
 	if (!reserve)
 		return 0
@@ -268,7 +288,7 @@ var/global/list/faction_work_boards
 	var/obj/item/faction_work_order/payout = new(src)
 	var/list/moved = faction_work_coin_move(reserve, payout)
 	var/obj/item/faction_work_delivery/D = new(src)
-	if (moved.len != reserve.len || !work_order_move_goods(H, I, D, count, held))
+	if (moved.len != reserve.len || !work_order_move_goods(H, I, D, count, held, O.commodity))
 		for (var/obj/item/C in moved)
 			C.forceMove(O)
 		qdel(payout)
@@ -316,7 +336,11 @@ var/global/list/faction_work_boards
 		var/list/buttons = list(panel_button("Deliver held goods", "work_deliver", id))
 		if (manager)
 			buttons += list(panel_button("Cancel and refund", "work_cancel", id))
-		var/title = "#[id] [labels[row["item"]]][row["urgent"] ? " (Urgent)" : ""]"
+		var/label = labels[row["item"]]
+		if (!label)
+			var/datum/research_work_good/good = faction_research_order_good(row["item"])
+			label = good?.label || "Unavailable research good"
+		var/title = "#[id] [label][row["urgent"] ? " (Urgent)" : ""]"
 		items += list(panel_item(title, "[row["remaining"]] wanted, [row["pay"]] [row["coin"]] coin(s) per unit", buttons))
 	var/list/forms
 	var/list/controls
@@ -328,13 +352,14 @@ var/global/list/faction_work_boards
 		var/list/currencies = faction_work_currencies()
 		for (var/id in currencies)
 			coins += list(panel_option(id, currencies[id]))
-		forms = list(panel_form("Post a funded order", "work_post", 1, list(
-			panel_field("commodity", "Item", "logs", "choice", goods),
+		var/list/terms = list(
 			panel_field("quantity", "Quantity (1-100)", 1),
 			panel_field("denomination", "Payment coin", "copper", "choice", coins),
 			panel_field("pay", "Coins per unit (1-50)", 1),
-			panel_field("priority", "Priority", "normal", "choice", list(panel_option("normal", "Normal"), panel_option("urgent", "Urgent")))
-		), "Reserve coins and post"))
+			panel_field("priority", "Priority", "normal", "choice", list(panel_option("normal", "Normal"), panel_option("urgent", "Urgent"))))
+		forms = list(
+			panel_form("Post a funded order", "work_post", 1, list(panel_field("commodity", "Item", "logs", "choice", goods)) + terms, "Reserve coins and post"),
+			panel_form("Post a research order", "work_research_post", 1, list(panel_field("commodity", "Research good name", "", "text")) + terms, "Find good and post"))
 		controls = list(panel_button("Collect one delivery", "work_collect"))
 	return panel_section("[work_order_faction] work orders", items = items, buttons = controls, forms = forms, empty = "There are no open work orders.")
 

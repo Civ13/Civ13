@@ -63,7 +63,10 @@
 	var/best_units = -1
 	var/best_urgent = -1
 	var/best_travel = 1e6
+	var/list/worker_goods = faction_work_commodities()
 	for (var/list/row in orders)
+		if (!(row["item"] in worker_goods))
+			continue
 		var/obj/item/I = work_order_held(H, row["item"])
 		var/datum/faction_wood_work/plan = wood?[row["item"]]
 		var/travel

@@ -10,6 +10,13 @@ denied. The first creates and fills physical orders and saves the board and
 treasury with the production serializer. The second reloads the disk state,
 checks balances and stock, and cancels the partially filled order.
 
+The research fixture audits the catalog against the current era bills,
+prototype nodes, gated atlas routes, explicit recipe alternatives and bench
+sample and reaction tables. It posts through the noticeboard action and
+checks exact materials, staged components, wrong sample composition,
+whole-vessel delivery, partial payment, repeat delivery, membership changes,
+worker exclusion and recovery of the physical goods and escrow after restart.
+
 The second launch also drives the worker from outside interaction range.
 It exercises ordinary walking, reads, delivery and flint gathering. The
 flint fixture supplies the admitted slot and steps the timer directly.

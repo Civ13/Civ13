@@ -63,6 +63,16 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
 
+/// Returns the inventory items directly listed for the working demonstrations.
+/proc/capstone_demonstration_supplies()
+	var/list/supplies = list()
+	for (var/node_id in capstone_demonstrations)
+		var/list/D = capstone_demonstrations[node_id]
+		for (var/typepath in D[DEMO_NEEDS])
+			if (ispath(typepath, /obj/item))
+				supplies |= typepath
+	return supplies
+
 /// Returns the demonstration needed for node_id, or null if none or book research is off.
 /proc/node_demonstration(node_id)
 	if (!map || !map.book_research_enabled() || !istext(node_id))

@@ -27,6 +27,36 @@ goods and debited treasury. Destroying a board spills its escrow and
 deliveries on its tile. Account membership comes from the character's faction.
 Company supply-stall permissions and balances are separate.
 
+## Research orders
+
+Officers can use **Post a research order** on the same board. Enter part of
+the good's name, choose the quantity and pay, and select **Find good and post**.
+If several goods match, choose the exact material, sample, or item from the
+results. Try `copper ingots`, `bronze working`, or `salty water`. Orders larger
+than 100 units can be posted in batches.
+
+The catalog uses the era bills, registered prototypes, research-linked
+crafting routes and alternatives, and the supplies for working demonstrations
+and bench investigations. Keep using the research bench or the relevant
+station to conduct the research after collecting goods from the board.
+
+- Stacks pay by unit. A prototype or individual component pays by item.
+  Where a recipe needs a particular material or assembly state, deliver that
+  version of the item.
+- Fluids pay by whole measured unit. Bring a pure fluid in an ordinary open
+  vessel or a gas in its charged gas vessel. For a water sample, match the
+  bench's requested water quality. For molten casting material, bring the
+  matching fired casting pot. The vessel and its contents transfer together.
+  If it holds more than the order still needs, prepare a smaller dose before
+  delivering. Water samples need at least two units per vessel and cannot
+  leave a one-unit remainder. Officers collect the original vessel with its
+  contents.
+- Research orders are fulfilled by players. **Complete Work Orders** continues
+  to handle its existing logs, planks and unworked flint orders.
+
+Terrain, fixed stations, character knowledge and legacy research points have
+no inventory delivery. Optional bench boosts lack a required material bill.
+
 ## Complete Work Orders
 
 On an opted-in persistent world, open **Characters** and choose

@@ -1,3 +1,5 @@
+#include "research_probe.dm"
+
 // Run in consecutive confined DreamDaemons. The second opens the same disk
 // save and restores physical board contents with the game serializer.
 /world
@@ -126,6 +128,7 @@ var/list/work_fixture_failures = list()
 	var/vault_id = map_storage.BuildVarDirectory(F, vault, 1)
 	F["/fixture_board"] << board_id
 	F["/fixture_vault"] << vault_id
+	work_fixture_research_create(F)
 	F.Flush()
 
 /proc/work_fixture_restore(mob/living/human/leader, mob/living/human/first)
@@ -137,9 +140,12 @@ var/list/work_fixture_failures = list()
 	map_storage.clear_bookkeeping()
 	var/obj/structure/noticeboard/B = map_storage.Load_Entry(F, board_id, starting_loc = locate(6, 6, 1))
 	var/obj/structure/closet/crate/faction_strongbox/vault = map_storage.Load_Entry(F, vault_id, starting_loc = locate(5, 4, 1))
+	var/mob/living/human/research_leader = work_fixture_research_leader()
+	var/list/research_state = work_fixture_research_restore(F, research_leader)
 	for (var/datum/entry in map_storage.all_loaded)
 		entry.after_load()
 		entry.persistence_restore_finished()
+	work_fixture_research_restored(research_state, research_leader)
 	work_fixture_check(B && B == faction_work_board("Eagles"), "the saved faction board registers in a fresh DreamDaemon")
 	if (!B || !vault)
 		return
@@ -389,6 +395,7 @@ var/list/work_fixture_failures = list()
 		ticker = new
 		world_setup_finished = TRUE
 		ticker.current_state = GAME_STATE_PLAYING
+		build_research_tree()
 		var/mob/living/human/leader = work_fixture_human(5, 5, "Ada Reeve", "Eagles")
 		var/mob/living/human/first = work_fixture_human(5, 6, "Bo Tanner", "Eagles")
 		var/mob/living/human/second = work_fixture_human(6, 5, "Cy Tanner", "Eagles")
