@@ -6,6 +6,7 @@
 // - "inputs": item type path = amount per product, paid when the build
 //   completes: units of a stack, or whole items of any other type. Nothing is
 //   taken if the build is cancelled.
+// - "hold_inputs" (optional): restricts second materials to the user's hands.
 // - "water" (optional): units of water per product, from an open container
 //   held or at the builder's feet, or free beside running water
 //   (station_water.dm).
@@ -40,6 +41,7 @@ var/global/list/craft_need_alternates = list(
 var/global/list/craft_need_input_names = list(
 	/obj/item/stack/material/wood = "wood (a log or a plank)",
 	/obj/item/stack/hay = "hay or straw",
+	/obj/item/stack/material/bronze = "bronze ingots",
 	/obj/item/stack/material/cloth = "cloth, wool cloth or leather",
 )
 
@@ -152,6 +154,8 @@ var/global/list/craft_need_input_names = list(
 		var/obj/item/tool = craft_need_tool(H, quality_name, candidates)
 		lines[++lines.len] = list("kind" = "tool", "label" = "a [quality_name] (held, worn or loose within reach)", "met" = tool ? TRUE : FALSE, "item" = tool, "amount" = 0)
 	var/list/inputs = spec["inputs"]
+	var/hold_inputs = spec["hold_inputs"]
+	var/list/input_candidates = hold_inputs && H ? list(H.l_hand, H.r_hand) : candidates
 	for (var/type_text in inputs)
 		var/input_type = text2path(type_text)
 		var/amount = inputs[type_text] * max(1, quantity)
@@ -162,10 +166,13 @@ var/global/list/craft_need_input_names = list(
 		// A stack pays from one pile; anything else pays whole items.
 		var/found = null
 		if (ispath(input_type, /obj/item/stack))
-			found = craft_need_stack(input_type, amount, candidates, paying)
+			found = craft_need_stack(input_type, amount, input_candidates, paying)
 		else if (input_type)
-			found = craft_need_items(input_type, amount, candidates)
-		lines[++lines.len] = list("kind" = "input", "label" = "[amount] [shown_name] (held, worn or loose within reach)", "met" = found ? TRUE : FALSE, "item" = found, "amount" = amount)
+			found = craft_need_items(input_type, amount, input_candidates)
+		var/label = "[amount] [shown_name] (held, worn or loose within reach)"
+		if (hold_inputs)
+			label = "[amount] [shown_name] ([ispath(input_type, /obj/item/stack) ? "in one stack in your hand" : "held in your hands"])"
+		lines[++lines.len] = list("kind" = "input", "label" = label, "met" = found ? TRUE : FALSE, "item" = found, "amount" = amount)
 	if (spec["water"])
 		var/water = spec["water"] * max(1, quantity)
 		var/source = craft_need_water(H, water, candidates)

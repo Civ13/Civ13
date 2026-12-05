@@ -1461,7 +1461,10 @@ SUITES = {
                          'config/crafting/material_recipes_global.txt')},
     'craft_needs': {'files': ('tests/craft_needs/test_craft_needs.py',),
         'paths': ('tests/craft_needs/', 'code/game/objects/items/stacks/craft_needs.dm',
-                  'config/craft_needs.json'),
+                  'config/craft_needs.json', 'code/game/objects/items/weapons/material/misc.dm',
+                  'tests/sprites/create_tool_handle.py', 'icons/obj/tool_handle.dmi',
+                  'icons/mob/items/lefthand_tool_handle.dmi', 'icons/mob/items/righthand_tool_handle.dmi',
+                  'icons/mob/tool_handle_worn.dmi'),
         'shared_paths': ('code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm',
                          'scripts/build-crafting-atlas.py')},
     'machine_parts': {'files': ('tests/machine_parts/test_machine_parts.py', 'tests/machine_parts/test_lathes.py',
@@ -3014,6 +3017,11 @@ SUITES = {
     'bamboo_sheet': {'files': ('tests/sprites/test_bamboo_sheet.py',), 'paths': (
         'tests/sprites/test_bamboo_sheet.py', 'tests/sprites/create_bamboo.py', 'icons/obj/flora/bamboo.dmi'),
         'shared_paths': ('code/game/objects/structures/wild.dm',)},
+    # The slipway post sheet matches its generator and holds every state the game sets.
+    'slipway_sheet': {'files': ('tests/sprites/test_slipway_sheet.py',), 'paths': (
+        'tests/sprites/test_slipway_sheet.py', 'tests/sprites/create_slipway.py', 'icons/obj/slipway.dmi'),
+        'shared_paths': ('code/modules/naval/slipway.dm', 'code/modules/naval/slipway_draught.dm',
+            'tests/sprites/create_clay_lime_fire.py')},
     # Read-only Examine navigation source contracts; no DM runtime is launched.
     'atlas_examine': {'files': ('tests/test_atlas_examine.py',), 'paths': (
         'tests/test_atlas_examine.py', 'code/game/mob/crafting_atlas_examine.dm'),

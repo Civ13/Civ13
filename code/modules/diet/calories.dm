@@ -2,15 +2,15 @@
 //
 // The body keeps a calorie store (kcal). Work burns it, sleep does not, and
 // only an empty store starves. `nutrition` is the stomach: it fills as food is
-// digested and empties at a steady pace, so an empty stomach means hunger,
-// never damage. Malnourishment is tracked on its own and builds while the
+// digested and empties over time. Hunger warnings follow the calorie store,
+// not stomach fullness. Malnourishment is tracked on its own and builds while the
 // store is lean or the diet narrow. The body keeps to equilibrium: food it no
 // longer needs is not stored but passed, and the kidneys spend water filtering
 // protein and salt it does not want.
 // Defines: code/__defines/calories.dm.
 
 #define CALORIE_NOTICE_GAP (3 MINUTES)
-#define STOMACH_NOTICE_GAP (5 MINUTES)
+#define HUNGER_NOTICE_GAP (5 MINUTES)
 #define STARVE_TOX_PER_TICK 0.05 // about 3 toxin damage a minute at an empty store
 #define MALNOURISH_RISE (1 / 60) // a point a minute while lean or the diet is narrow
 #define MALNOURISH_STARVE_RISE (1 / 6) // a point every six seconds at an empty store
@@ -23,13 +23,13 @@
 	var/calories = CALORIE_START // kcal stored in the body
 	var/malnourishment = 0 // 0 to MALNOURISH_MAX
 	var/tmp/next_calorie_notice = 0
-	var/tmp/next_stomach_notice = 0
+	var/tmp/next_hunger_notice = 0
 	var/tmp/malnourish_told = 0 // highest stage announced: 0, MALNOURISH_MILD or MALNOURISH_SEVERE
 	var/tmp/kidney_recent = 0 // recent kidney load, fading; shown in Body Status
 	var/tmp/list/recent_meals // list(name, kcal, nutrients text, world.time), newest last
 
 /mob/living/human/persistence_runtime_var(key)
-	if (key == "next_calorie_notice" || key == "next_stomach_notice" || key == "malnourish_told" || key == "kidney_recent" || key == "recent_meals")
+	if (key == "next_calorie_notice" || key == "next_hunger_notice" || key == "malnourish_told" || key == "kidney_recent" || key == "recent_meals")
 		return TRUE
 	return ..()
 
@@ -167,7 +167,7 @@
 		to_chat(src, SPAN_NOTICE("You have recovered from malnourishment."))
 	malnourish_told = stage
 
-// Hunger is the stomach and is harmless; starvation is the empty calorie store.
+// Hunger warns when the calorie store is lean; only an empty store causes starvation.
 /// Hunger messages and starvation for one life tick.
 /mob/living/human/proc/handle_starvation()
 	if (sleeping)
@@ -187,9 +187,9 @@
 			next_calorie_notice = world.time + CALORIE_NOTICE_GAP
 			to_chat(src, SPAN_DANGER("Your body is running out of energy. You feel weak; eat a proper meal soon."))
 		return
-	if (nutrition <= max_nutrition * 0.1 && world.time >= next_stomach_notice)
-		next_stomach_notice = world.time + STOMACH_NOTICE_GAP
-		to_chat(src, SPAN_WARNING(pick("Your stomach growls.", "You're hungry.", "You could do with a meal.")))
+	if (calories < CALORIE_LEAN && world.time >= next_hunger_notice)
+		next_hunger_notice = world.time + HUNGER_NOTICE_GAP
+		to_chat(src, SPAN_WARNING("You're hungry. Your calorie reserves are getting low."))
 
 /// Returns this human's calorie, stomach and malnourishment lines for Check Diet and the hunger icon.
 /mob/living/human/proc/calorie_status_lines()
@@ -265,7 +265,7 @@
 	return data
 
 #undef CALORIE_NOTICE_GAP
-#undef STOMACH_NOTICE_GAP
+#undef HUNGER_NOTICE_GAP
 #undef STARVE_TOX_PER_TICK
 #undef MALNOURISH_RISE
 #undef MALNOURISH_STARVE_RISE

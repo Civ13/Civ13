@@ -11690,6 +11690,28 @@
   ],
   "mechanisms": [
     {
+      "name": "Make a small sail from flax linen",
+      "file": "config/crafting/material_recipes_global.txt",
+      "line": 824,
+      "source_commit": "425e5ae30d7bebff1c0c600f729d450d228443f5",
+      "guidance_only": true,
+      "inputs": [
+        "/material/rettedfabric"
+      ],
+      "outputs": [
+        "/obj/item/sail"
+      ],
+      "steps": [
+        "Ret two flax in a retting trough, or soak bundled flax, comb it for textile lint, then prepare retted fabric from the lint.",
+        "Use the retted fabric on a loom to make ordinary cloth. The trough also accepts two hemp instead of flax. Cotton is not needed.",
+        "With Oared Ships unlocked, use a stack of 15 cloth and choose small cloth sail. Use the finished sail on a ship mast or an outrigger canoe."
+      ],
+      "step_reference": {
+        "label": "retted fabric",
+        "id": "/material/rettedfabric"
+      }
+    },
+    {
       "name": "Dig a storage pit",
       "file": "code/modules/1713/stone_age_storage.dm",
       "line": 453,

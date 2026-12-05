@@ -124,6 +124,13 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/escrow': escrow,
         '/freight/safehouse/dispatch': lambda body: {'dispatched': store.dispatch_safehouse_forward(body['effect_id'])},
         '/ship/arrival-footprint': lambda body: {'footprint': store.pending_ship_footprint(body['transfer_id'])},
+        # Ship placement can be retried, but only the holder of the exact
+        # attempt may resume or release it. No route credits or acknowledges.
+        '/ship/import-status': lambda body: {'attempt': store.pending_ship_import_attempt(body['transfer_id'])},
+        '/ship/import-claim': lambda body: dict(zip(('effect_id', 'payloads'), store.claim_ship_import(
+            body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce']))),
+        '/ship/import-release': lambda body: {'released': store.release_ship_import(
+            body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce'])},
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},

@@ -39,6 +39,9 @@ var/hw_runtime_error = FALSE
 	del(world)
 
 
+/mob/living/human/hw_tester
+	var/glove_redraws = 0
+
 /mob/living/human/hw_tester/New()
 	return
 
@@ -49,7 +52,7 @@ var/hw_runtime_error = FALSE
 /mob/living/human/hw_tester/update_icons()
 	return
 /mob/living/human/hw_tester/update_inv_gloves(update_icons = TRUE)
-	return
+	glove_redraws++
 /mob/living/human/hw_tester/update_inv_shoes(update_icons = TRUE)
 	return
 
@@ -69,6 +72,11 @@ var/hw_runtime_error = FALSE
 	H.gloves = new /obj/item/clothing/gloves(H)
 	H.soil(0, DIRTY_HANDS_WASTE)
 	hw_check(!H.dirty_hands, "gloves keep the hands clean")
+	var/obj/item/clothing/gloves/G = H.gloves
+	var/clean_appearance_count = G.overlays.len
+	G.add_blood(null)
+	H.clean_blood()
+	hw_check(isnull(G.blood_DNA) && G.overlays.len == clean_appearance_count && H.glove_redraws > 0, "washing hands clears worn glove blood and refreshes the worn sprite")
 	H.gloves = null
 	hw_check(HYGIENE_FACTOR == 0.015, "idle dirt is slower (0.015 a second)")
 

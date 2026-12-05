@@ -321,6 +321,10 @@ var/naval_runtime_error = FALSE
 	if (wired_passenger)
 		wired_passenger["sea_edge"] = list("west", 7 / (world.maxy - 1))
 	naval_check(wired_passenger?["ship"] && !sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "wired arrival preview refuses the only blocked upper footprint without placing cargo or a hull")
+	var/list/crew_member = region_travel_decode(probe_payload(null, "wired-preview"))
+	crew_member["owner"] = "probecrewmember"
+	var/list/passengers = list(json_encode(wired_passenger), json_encode(crew_member))
+	naval_check(!sea_crossing_place_claim(passengers) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot) && !region_travel_waiting_body("probecrewmember"), "a blocked claimed arrival neither salvages the hull nor lands passengers")
 	locate(7, 7, 3).ChangeTurf(/turf/sky/building)
 	var/turf/free = wired_passenger ? sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) : null
 	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, without building it early")
@@ -332,6 +336,14 @@ var/naval_runtime_error = FALSE
 		wired_offsets += list(list(tile[1], tile[2]))
 	var/turf/offset_berth = sea_edge_anchorage(wired_offsets, list("west", 6 / (world.maxy - 1)), wired_passenger["from"], sea_crossing_hold_offsets(wired_record), sea_crossing_upper_offsets(wired_record))
 	naval_check(offset_berth == pivot, "linked edge finds a legal wired berth one tile off the old two-tile sampling grid")
+
+	var/list/arrival = sea_crossing_place_claim(passengers)
+	var/obj/structure/hull_tiller/inbound = arrival?["helm"]
+	var/list/crew = arrival?["crew"]
+	var/mob/living/human/passenger = crew?.len >= 2 ? crew[2] : null
+	naval_check(inbound && get_turf(inbound) == pivot && crew?.len == 2 && passenger?.z == pivot.z, "clearing the berth lands the same hull and both crew together")
+	naval_check(inbound?.pending_arrival_save && passenger?.pending_ship_arrival_save && !region_travel_waiting_body("probecrewmember"), "the hull and crew wait for destination save acknowledgement")
+	naval_check(!sea_crossing_place_claim(passengers), "retrying an already placed voyage cannot rebuild it")
 
 	// A one-tile authored landing has no dry walk four tiles away.
 	var/turf/landing = locate(20, 20, 1)
@@ -359,10 +371,15 @@ var/naval_runtime_error = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/naval_probe
 		naval_check(!world.port, "fixture has no listening port")

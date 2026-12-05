@@ -626,10 +626,23 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 	M.eye_blurry += rand(3,4)
 	return
 
+/// Removes all copies of the generated blood mask, retaining other overlays.
+/obj/item/proc/remove_blood_appearance()
+	if (!blood_overlay)
+		return FALSE
+	. = FALSE
+	// BYOND stores appearances by value. Duplicates and old colours
+	// can outlive the current image, but share its generated icon.
+	for (var/i = overlays.len; i >= 1; i--)
+		var/image/stain = overlays[i]
+		if (stain.icon == blood_overlay.icon)
+			overlays.Cut(i, i + 1)
+			. = TRUE
+
 /obj/item/clean_blood()
 	. = ..()
-	if (blood_overlay)
-		overlays.Remove(blood_overlay)
+	if (remove_blood_appearance())
+		. = TRUE
 	if (shit_overlay)
 		overlays.Remove(shit_overlay)
 		shit_overlay = null
@@ -657,6 +670,7 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 
 	//apply the blood-splatter overlay if it isn't already in there
 	if (!blood_DNA.len)
+		remove_blood_appearance()
 		blood_overlay.color = blood_color
 		overlays += blood_overlay
 

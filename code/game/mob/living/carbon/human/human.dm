@@ -962,10 +962,11 @@ var/list/coefflist = list()
 		if (!stat)
 			visible_message("<span class = 'notice'>[src] examines [gender==MALE?"himself":"herself"].</span>")
 		if (ishuman(H))
+			var/feels_pain = H.painchecks()
 			for (var/obj/item/organ/external/org in H.organs)
 				var/status = ""
 
-				if (H.painchecks())//Can we feel pain? If we can then it tells us how much pain our limbs are in.
+				if (feels_pain)//Can we feel pain? If we can then it tells us how much pain our limbs are in.
 					organpain = org.get_damage()
 					if (organpain > 0)
 						status = " <small>pain</small>"
@@ -1011,6 +1012,11 @@ var/list/coefflist = list()
 				if (!org.is_usable())//it useless
 					status = "</b> USELESS!</b>"
 
+				if (feels_pain && org.can_feel_pain())
+					var/ache_location = org.internal_ache_location()
+					if (ache_location)
+						status = status ? "[status] || deep ache [ache_location]" : " deep ache [ache_location] (possible internal injury)"
+
 				var/dirt = H.part_dirt_status(org)
 				if (dirt)
 					status = status ? "[status] || [dirt]" : " [dirt]"
@@ -1019,6 +1025,8 @@ var/list/coefflist = list()
 
 				var/prefix = (status == " OK") ? "<span class='notice'>" : "<span class='warning'>"
 				to_chat(src, "\t[prefix] [capitalize(org.name)]:[status] </span>")
+			if (feels_pain && H.getToxLoss() >= 10)
+				to_chat(src, SPAN_WARNING("You feel sick all over. Illness, poisoning or starvation can make you feel this way even when you see no injuries. If it persists, ask a medic."))
 
 
 /mob/living/human/print_flavor_text(var/shrink = TRUE)

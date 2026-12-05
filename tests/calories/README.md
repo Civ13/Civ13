@@ -13,9 +13,10 @@ The offline suite (`calories`) checks the source contracts: sleep burns no
 calories, an empty stomach never damages, food no longer heals wounds, water
 past full fills the bladder, salt loads the kidneys, warnings never raise the
 urge and the old hunger slowdown is gone. The native probe runs the production
-procs headless (27 checks): burning and absorbing, the set point and lean
+procs headless: burning and absorbing, the set point and lean
 waste, food groups at plenty passing to the bowels, protein loading the
-kidneys, starvation only at an empty store, the stuffed stomach,
+kidneys, calorie-based hunger warnings versus stomach fullness, starvation
+only at an empty store, the stuffed stomach,
 malnourishment rising and recovering, toilet grace and the Body Status data.
 Calories, malnourishment and the diet reserves travelling between regions are
 in `tests/travel_condition/probe.dm`.

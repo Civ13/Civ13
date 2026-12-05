@@ -15,13 +15,17 @@
 		return "engine"
 	return null
 
-/// Built sea hulls can also carry a powered bilge sump.
+/// Built sea hulls can also carry a powered bilge sump or diving station.
 /proc/sea_hull_wiring_kind(path)
-	return path == /obj/structure/cellar_pump/sump ? "sump" : sea_wiring_kind(path)
+	if (path == /obj/structure/cellar_pump/sump)
+		return "sump"
+	if (path == /obj/structure/hull_dive_station)
+		return "dive_station"
+	return sea_wiring_kind(path)
 
 /// Cable consumers have one reciprocal lead; engines, risers and cables own connection lists.
 /proc/sea_wiring_appliance(kind)
-	return kind == "lamp" || kind == "sump"
+	return kind == "lamp" || kind == "sump" || kind == "dive_station"
 
 /// Associates a packed entry with the original electrical fitting.
 /proc/sea_wiring_note(list/S, obj/O, list/entry)
@@ -232,7 +236,7 @@
 				var/obj/item/connector/riser/I = D
 				I.connections |= C
 				I.turflist |= C
-			if ("lamp", "sump")
+			if ("lamp", "sump", "dive_station")
 				D.powersource = C
 	for (var/obj/structure/cable/C in resolved)
 		C.power_consumers.Cut()

@@ -225,32 +225,46 @@
 			return "ammunition or ammunition parts"
 	return "nothing"
 
-// Feeds W into the bench's supplies for the subject's discipline. TRUE if used.
-/// Feeds item W from user into the bench's supplies for the assigned subject. Returns TRUE when W was handled.
+/// Deposits W into the bench's shared stock, preferring the selected discipline if it uses W.
 /obj/structure/research_bench/proc/feed_research_supply(obj/item/W, mob/living/human/user)
-	if (!assigned_node)
+	if (!istype(W) || QDELETED(W))
 		return FALSE
-	var/discipline = node_discipline(assigned_node)
 	if (istype(W, /obj/item/weapon/paper_bundle))
-		return feed_research_bundle(W, user, discipline)
+		return feed_research_bundle(W, user, "mathematics")
+	var/list/supplies = supply_map()
+	var/discipline = assigned_node ? node_discipline(assigned_node) : null
 	var/value = scholar_supply_value(W, discipline)
 	if (value <= 0)
+		// Idle benches accept useful items. For a material used by several subjects,
+		// pick the first compatible shelf with space; never credit one item twice.
+		for (var/candidate in scholar_disciplines)
+			var/candidate_value = scholar_supply_value(W, candidate)
+			if (candidate_value <= 0)
+				continue
+			var/fits = (supplies[candidate] || 0) + candidate_value <= SCHOLAR_SUPPLY_CAP
+			if (value <= 0 || fits)
+				discipline = candidate
+				value = candidate_value
+			if (fits)
+				break
+	if (value <= 0)
 		return FALSE
-	var/list/supplies = supply_map()
 	var/have = supplies[discipline] || 0
-	if (have >= SCHOLAR_SUPPLY_CAP)
-		to_chat(user, SPAN_WARNING("The bench already holds all the [scholar_disciplines[discipline]] supplies it can."))
+	var/space = floor((SCHOLAR_SUPPLY_CAP - have) / value)
+	if (space < 1)
+		to_chat(user, SPAN_WARNING("The bench has no room for another unit of [scholar_disciplines[discipline]] supplies."))
 		return TRUE
 	var/units = 1
 	if (istype(W, /obj/item/stack))
 		var/obj/item/stack/S = W
-		units = clamp(ceil((SCHOLAR_SUPPLY_CAP - have) / value), 1, S.amount)
-		S.use(units)
+		units = min(space, S.amount)
+		if (units < 1 || !S.use(units))
+			return TRUE
 	else
 		if (W.loc == user)
 			user.remove_from_mob(W)
 		qdel(W)
-	supplies[discipline] = min(SCHOLAR_SUPPLY_CAP, have + units * value)
+	supplies[discipline] = have + units * value
 	set_supply_map(supplies)
 	to_chat(user, SPAN_NOTICE("You set out supplies for [scholar_disciplines[discipline]] research ([supplies[discipline]]/[SCHOLAR_SUPPLY_CAP])."))
 	book_refresh_ui()
@@ -264,19 +278,21 @@
 		return FALSE
 	var/list/supplies = supply_map()
 	var/have = supplies[discipline] || 0
-	if (have >= SCHOLAR_SUPPLY_CAP)
-		to_chat(user, SPAN_WARNING("The bench already holds all the [scholar_disciplines[discipline]] supplies it can."))
-		return TRUE
 	var/used = 0
 	for (var/obj/item/weapon/paper/P in sheets)
-		if (have >= SCHOLAR_SUPPLY_CAP)
-			break
 		var/value = scholar_supply_value(P, discipline)
-		if (value <= 0 || !bundle_release_sheet(B, P))
+		if (value <= 0)
+			continue
+		if (have + value > SCHOLAR_SUPPLY_CAP)
+			break
+		if (!bundle_release_sheet(B, P))
 			continue
 		qdel(P)
-		have = min(SCHOLAR_SUPPLY_CAP, have + value)
+		have += value
 		used++
+	if (!used)
+		to_chat(user, SPAN_WARNING("The bench has no room for another blank sheet."))
+		return TRUE
 	supplies[discipline] = have
 	set_supply_map(supplies)
 	to_chat(user, SPAN_NOTICE("You set out [used] blank sheet\s for [scholar_disciplines[discipline]] research ([have]/[SCHOLAR_SUPPLY_CAP])."))

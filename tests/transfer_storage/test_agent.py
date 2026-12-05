@@ -105,6 +105,52 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(payloads, credit['payloads'])
         self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
 
+    def test_ship_claim_round_trip_uses_the_exact_attempt_without_credit(self):
+        ship = {'v': 1, 'tiles': [[0, 0, []]]}
+        leader = {'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v', 'ship': ship}
+        crew = {'kind': 'character', 'owner': 'crew', 'from': 'alpha', 'voyage': 'v'}
+        payloads = [json.dumps(p) for p in (leader, crew)]
+        body = {'transfer_id': self.a('/escrow', {'peer': 'beta', 'payloads': payloads, 'fast': 1})
+                ['result']['transfer_id']}
+        status = '/ship/import-status'
+        claim = '/ship/import-claim'
+        release = '/ship/import-release'
+        self.assertIsNone(self.b(status, body)['result']['attempt'])
+        for _ in range(4):
+            self.coordinator.relay_once()
+        self.assertEqual(['character', 'ship_placement'], self.b('/status')['result']['pending_kinds'][body['transfer_id']])
+        status1 = self.b(status, body)['result']['attempt']
+        self.assertEqual(1, status1['next_attempt'])
+        self.assertEqual({'manifest_hash', 'next_attempt'}, set(status1))
+        witness = dict(body, manifest_hash=status1['manifest_hash'], attempt=1, nonce='a' * 32)
+        other = dict(witness, nonce='b' * 32)
+        self.assertFalse(self.b(claim, dict(witness, manifest_hash='0' * 64))['ok'])
+        received = self.b(claim, witness)['result']
+        self.assertEqual(payloads, received['payloads'])
+        self.assertEqual(received, self.b(claim, witness)['result'])
+        self.assertIsNone(self.b(status, body)['result']['attempt'])
+        self.assertFalse(self.b(claim, other)['ok'])
+        self.assertFalse(self.b(release, other)['result']['released'])
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b(release, witness)['result']['released'])
+        self.assertFalse(self.b(claim, witness)['ok'])
+        self.assertFalse(self.b('/import', body)['ok'])
+        self.assertEqual(dict(status1, next_attempt=2), self.b(status, body)['result']['attempt'])
+        replacement = self.b(claim, dict(other, attempt=2))['result']
+        self.assertEqual(payloads, replacement['payloads'])
+        self.assertNotEqual(received['effect_id'], replacement['effect_id'])
+        self.assertLessEqual(len(replacement['effect_id']), 96)
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b('/save', {'generation': 'beta-stale', 'effects': [received['effect_id']],
+                                         'ledger_seq': 1})['ok'])
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b('/save', {'generation': 'beta-placed', 'effects': [replacement['effect_id']],
+                                         'ledger_seq': 2})['ok'])
+        self.assertEqual(['IMPORTED'], [message['step'] for message in self.b('/outbox')['result']['envelopes']])
+        self.assertEqual([('crew', 'arrive'), ('pilot', 'arrive')],
+                         [(row['ckey'], row['op']) for row in self.b('/accounts')['result']['requests']])
+        self.assertFalse(self.b(release, dict(other, attempt=2))['result']['released'])
+
     def test_ship_preview_refuses_invalid_geometry_without_changing_the_trip(self):
         endpoint = '/ship/arrival-footprint'
         items = [json.dumps({'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v',

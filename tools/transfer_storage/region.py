@@ -203,7 +203,7 @@ def transfer_id(group, source, destination, epoch, seq):
     return hashlib.sha256(text.encode('ascii')).hexdigest()
 
 
-def payload_kinds(manifest):
+def payload_kinds(manifest, *, ship_placement=False):
     """The sorted payload kinds ("kind" of each JSON object item) of a manifest."""
     kinds = set()
     items = json.loads(manifest).get('items', [])
@@ -214,6 +214,10 @@ def payload_kinds(manifest):
             value = None
         kind = value.get('kind') if isinstance(value, dict) else None
         kinds.add(kind if isinstance(kind, str) and len(kind) <= 32 else '')
+        # Presence, not geometry validity, selects the safe gameplay path.
+        # A malformed ship must never fall through to ordinary fast credit.
+        if ship_placement and kind == 'character' and value.get('ship') is not None:
+            kinds.add('ship_placement')
     return sorted(kinds)
 
 
@@ -630,6 +634,18 @@ class RegionStore(TrainLeaseQueue):
             geometry['manifest_hash'] = hashlib.sha256(row[3].encode('utf-8')).hexdigest()
         return geometry
 
+    def pending_ship_import_attempt(self, tid):
+        """Read the next placement generation, but never give away its witness."""
+        footprint = self.pending_ship_footprint(tid)
+        if footprint is None:
+            return None
+        last = self.db.execute('SELECT generation FROM ship_import_attempt WHERE transfer_id = ?',
+                               (tid,)).fetchone()
+        next_attempt = (last[0] + 1) if last else 1
+        if next_attempt > 2 ** 31 - 1:
+            raise TransferError('ship import attempts exhausted')
+        return {'manifest_hash': footprint['manifest_hash'], 'next_attempt': next_attempt}
+
     def _has_import_effect(self, tid):
         # Ordinary imports and ship claims must share this guard even though
         # ship claims use a fresh save-effect id for every placement attempt.
@@ -643,6 +659,12 @@ class RegionStore(TrainLeaseQueue):
                 or type(attempt) is not int or not 1 <= attempt <= 2 ** 31 - 1
                 or not isinstance(nonce, str) or not re.fullmatch(r'[0-9a-f]{32}', nonce)):
             raise TransferError('invalid ship import witness')
+
+    @staticmethod
+    def _ship_import_effect_id(tid, manifest_hash, attempt, nonce):
+        # World save captures reject effect IDs over 96 characters.
+        witness = f'{tid}:{manifest_hash}:{attempt}:{nonce}'
+        return 'ship-credit:' + hashlib.sha256(witness.encode('ascii')).hexdigest()
 
     def claim_ship_import(self, tid, manifest_hash, attempt, nonce):
         """Reserve one exact ship manifest without granting credit or issuing a receipt.
@@ -665,7 +687,7 @@ class RegionStore(TrainLeaseQueue):
                     raise TransferError('transfer is not a ship')
             except ValueError as exc:
                 raise TransferError('invalid ship footprint') from exc
-            effect_id = f'{tid}:{CREDIT}:{attempt}:{nonce}'
+            effect_id = self._ship_import_effect_id(tid, manifest_hash, attempt, nonce)
             last = self.db.execute('SELECT generation, nonce, manifest_hash FROM ship_import_attempt '
                                    'WHERE transfer_id = ?', (tid,)).fetchone()
             if last == (attempt, nonce, manifest_hash):
@@ -696,7 +718,7 @@ class RegionStore(TrainLeaseQueue):
                                    'WHERE transfer_id = ?', (tid,)).fetchone()
             if last != (attempt, nonce, manifest_hash):
                 return False
-            effect_id = f'{tid}:{CREDIT}:{attempt}:{nonce}'
+            effect_id = self._ship_import_effect_id(tid, manifest_hash, attempt, nonce)
             return self.db.execute('DELETE FROM effect WHERE effect_id=? AND state=?',
                                    (effect_id, TENTATIVE)).rowcount == 1
 
@@ -1068,6 +1090,12 @@ class RegionStore(TrainLeaseQueue):
             self.db.execute('UPDATE effect SET state = ? WHERE effect_id = ?', (CONFIRMED, effect_id))
             if row[2] == JOURNALED:
                 continue  # its protocol step was taken when it was journaled
+            if row[1] == CREDIT and effect_id.startswith('ship-credit:'):
+                manifest = self._active_by_id(row[0])[3]
+                # Queue the directory update in the same save transaction.
+                # A crash after saving the ship cannot strand its crew in transit.
+                for owner in sorted(character_owners(manifest)):
+                    self._enqueue_account_request(owner, 'arrive', self.region)
             self._step_for(row[0], row[1])
 
     def _step_for(self, tid, kind):
@@ -1372,10 +1400,7 @@ class RegionStore(TrainLeaseQueue):
                     return {'verdict': 'PENDING', 'home': home}
             if op == 'colony_used':
                 self.db.execute('DELETE FROM colony_grant WHERE ckey = ?', (ckey,))
-            self.db.execute('INSERT INTO account_request(ckey,op,region,homes_epoch,home_rev,faction,death_record) '
-                            'VALUES (?,?,?,?,?,?,?)', (ckey, op, target, self._meta('homes_epoch'),
-                            int(self._meta('homes_rev')), faction or '',
-                            json.dumps(death_record) if op in ('release', 'managed_return') and death_record is not None else None))
+            self._enqueue_account_request(ckey, op, target, faction, death_record)
             if op == 'arrive' and _MANAGED_DEATH_OWNER.fullmatch(ckey):
                 # Ordinary resuscitation sends arrive. Stop reporting this
                 # observation as soon as the source records the notification.
@@ -1384,6 +1409,12 @@ class RegionStore(TrainLeaseQueue):
                     snapshot['records'] = [r for r in snapshot['records'] if r['owner'] != ckey]
                     self._set_meta('managed_death_snapshot', json.dumps(snapshot))
         return {'verdict': 'PENDING', 'home': home}
+
+    def _enqueue_account_request(self, ckey, op, target, faction=None, death_record=None):
+        self.db.execute('INSERT INTO account_request(ckey,op,region,homes_epoch,home_rev,faction,death_record) '
+                        'VALUES (?,?,?,?,?,?,?)', (ckey, op, target, self._meta('homes_epoch'),
+                        int(self._meta('homes_rev')), faction or '',
+                        json.dumps(death_record) if op in ('release', 'managed_return') and death_record is not None else None))
 
     def _account_train_locked(self, ckey):
         if (self.db.execute('SELECT 1 FROM train_home_lock WHERE ckey = ?', (ckey,)).fetchone()
@@ -1893,7 +1924,7 @@ class RegionStore(TrainLeaseQueue):
                 (COMMIT_RECEIVED, RETURNING))],
             # What each pending transfer carries, so DM can pick where it lands
             # before it records the effect.
-            'pending_kinds': {tid: payload_kinds(manifest) for (tid, manifest) in self.db.execute(
+            'pending_kinds': {tid: payload_kinds(manifest, ship_placement=True) for (tid, manifest) in self.db.execute(
                 "SELECT transfer_id, manifest FROM active WHERE (direction = 'in' AND phase = ?) OR (direction = 'out' AND phase = ?)",
                 (COMMIT_RECEIVED, RETURNING))},
         }

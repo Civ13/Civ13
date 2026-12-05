@@ -116,22 +116,31 @@ removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
 
 
-### Linked-edge ship anchorage search
+### Linked-edge ship anchorage and blocked arrivals
 
-The linked-edge search first checks the existing two-tile grid. If that grid
-has no fit, it now checks the skipped positions within the same limits. A
-wired ship can otherwise miss a valid footprint just one tile to either side.
-The preview must not be treated as holding a berth through an agent call or
-restart. If every footprint is genuinely blocked, this draft does not yet
-change the existing salvage behavior. The next step must retain the ship and
-crew in durable custody without granting destination credit until the exact
-footprint can be secured.
+The linked-edge search checks the existing two-tile grid and then the skipped
+positions. This allows a wired hull to use a fitting berth one tile away.
 
-A two-store test keeps the exact ship and crew in a pending inbound trip
-through receiving saves and restarts. It confirms the store can wait without
-credit until an explicit import, which is useful for the future recovery path.
-It does not connect the world poll to that recovery path. The receiving
-agent can now inspect an uncredited ship's bounded deck geometry and exact
-manifest hash without taking custody or exposing cargo and crew details. This
-is a preview, not a reservation: keep the current salvage path until the
-world can use a save-backed berth or another durable recovery path.
+With the updated game and transfer agent, a committed inbound ship stays in
+transit with its crew and cargo while no berth fits. The world retries during
+its normal transfer poll. It validates the whole group and commissions the
+hull before applying the placement effect. The destination save has to include
+that exact placement attempt before the agent reports arrival and queues the
+passengers' destination home. An interrupted, unsaved placement can retry
+after the destination reloads; a released witness cannot record an arrival.
+
+The managed path does not change how a refusal sends a ship back to its source,
+and older transfer agents still use the legacy behavior. Test a blocked
+crossing and a retry on two running regions before any live rollout.
+
+## Commissioned submarine wiring
+
+The surfaced route may carry a built steel hull's wired diving station.
+Native coverage uses a surfaced steel hull with a real cable, ballast,
+sealed compartment and partially depleted air bank. It packs and rebuilds
+the hull, verifies the connections and then dives and refills on the
+destination layout. This does not add direct travel to pen-built
+submarines or allow a commissioned hull to travel while submerged.
+
+The save-backed inbound placement applies to surfaced hulls carried in the
+same ship manifest. Pen-built submarines and legacy return paths are separate.

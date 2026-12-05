@@ -884,7 +884,7 @@ var/global/datum/persistence_admission_identity
 /proc/begin_persistence_operation(map_storage/storage, kind, datum/persistence_restart_transaction/transaction)
 	if(!storage || !(kind in list("save", "load")) || persistence_active_operation || persistence_load_recovery_required || storage.dimension_recovery_required || storage.dimension_budget_hold || world_z_budget.active)
 		return null
-	if(kind == "save" && storage.debug_recovery_hold)
+	if(kind == "save" && (storage.debug_recovery_hold || transfer_bridge?.ship_placement_fault))
 		return null
 	if(transaction && transaction != persistence_restart) return null
 	var/restart_owner = transaction == persistence_restart && transaction
