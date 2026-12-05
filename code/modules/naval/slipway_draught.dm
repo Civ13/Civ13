@@ -272,6 +272,7 @@
 /obj/structure/slipway/proc/lay_draught(datum/ship_draught/D)
 	draught_code = D.to_code()
 	design = D.name
+	update_icon()
 	pieces_done = 0
 	paid = list()
 	update_frames()
@@ -621,6 +622,7 @@
 		B.set_afloat(FALSE)
 		return "The launch failed: [B.last_refusal]."
 	design = null
+	update_icon()
 	draught_code = ""
 	pieces_done = 0
 	paid = list()
