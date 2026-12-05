@@ -589,6 +589,101 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 		return
 	return ..()
 
+/////////////////////////////////////////////////////////////////////////////
+// What the Inspect train window shows and offers (train_inspection.dm)
+
+/// Returns the servicing jobs this car needs now, as job kinds for the Inspect train window.
+/obj/structure/trains/proc/service_needs()
+	. = list()
+	if (axle_seized)
+		. += "bearing"
+	else if (axle_oil < TRAIN_OIL_FULL / 2)
+		. += "oil"
+	if (brake_shoes < TRAIN_SHOES_FULL / 2)
+		. += "shoes"
+
+/obj/structure/trains/locomotive/service_needs()
+	. = ..()
+	if (!axle_seized && mileage >= TRAIN_OVERHAUL_DUE / 2)
+		. += "overhaul"
+
+/obj/structure/trains/locomotive/coal/service_needs()
+	. = ..()
+	if (clinker >= TRAIN_CLINKER_CLEAN / 2)
+		. += "fire"
+	if (washout_due())
+		. += "washout"
+
+/// Returns the window rows for this car as lists of label, value, tone and the job kind its button queues (or null).
+/obj/structure/trains/proc/service_rows()
+	. = list()
+	var/list/needs = service_needs()
+	switch (axle_state())
+		if ("seized")
+			. += list(list("Axles", "Seized: change the bearing with a wrench", "bad", "bearing"))
+		if ("hot")
+			. += list(list("Axles", "Running hot: oil the boxes now", "bad", "oil"))
+		if ("dry")
+			. += list(list("Axles", "Running dry: [round(axle_oil)] tiles of oil left", "warn", "oil"))
+		else
+			. += list(list("Axles", "Oiled for [round(axle_oil)] tiles", "good", ("oil" in needs) ? "oil" : null))
+	var/shoes = round(100 * brake_shoes / TRAIN_SHOES_FULL)
+	. += list(list("Brake shoes", brake_shoes <= 0 ? "Worn out: the brake barely holds" : "[shoes]% left", brake_shoes <= 0 ? "bad" : (brake_shoes < TRAIN_SHOES_THIN ? "warn" : "good"), ("shoes" in needs) ? "shoes" : null))
+
+/obj/structure/trains/locomotive/service_rows()
+	. = ..()
+	var/due = mileage >= TRAIN_OVERHAUL_DUE
+	. += list(list("Engine", "[round(mileage)] of [TRAIN_OVERHAUL_DUE] tiles to an overhaul[due ? ", pulling [round(wear_factor() * 100)]%" : ""]", due ? "warn" : "good", ("overhaul" in service_needs()) ? "overhaul" : null))
+
+/obj/structure/trains/locomotive/coal/service_rows()
+	. = ..()
+	var/list/needs = service_needs()
+	. += list(list("Fire", clinker < 5 ? "Clean" : "[round(clinker)]% clinker", clinker > TRAIN_CLINKER_CLEAN ? "warn" : "good", ("fire" in needs) ? "fire" : null))
+	. += list(list("Boiler", scale < 5 ? "Clean" : "[round(scale)]% scale", scale > TRAIN_SCALE_CLEAN ? "warn" : "good", ("washout" in needs) ? "washout" : null))
+
+/// Returns why the fire can't be cleaned here now, or null.
+/obj/structure/trains/locomotive/coal/proc/fire_job_refusal()
+	if (clinker < 5)
+		return "nothing to clean"
+	var/obj/structure/rail_ash_pit/pit = ash_pit()
+	if (!pit)
+		return "the engine stood over an ash pit"
+	if (pit.ash >= TRAIN_ASH_PIT_MAX)
+		return "the ash pit dug out with a shovel"
+	return null
+
+/// Returns the tile of the firebox door, where the fire is worked from, or null.
+/obj/structure/trains/locomotive/proc/firebox_tile()
+	if (!has_stations())
+		return get_turf(src)
+	var/obj/structure/trains/spot = control_spot()
+	if (!spot || !isturf(spot.loc))
+		return null
+	var/list/tiles = train_platform_tiles(spot.loc, spot.dir)
+	return tiles.len >= 2 ? tiles[2] : null
+
+/// Returns why the boiler can't be washed out now, or null.
+/obj/structure/trains/locomotive/coal/proc/washout_refusal()
+	if (!washout_due())
+		return "nothing to wash out"
+	if (on)
+		return "the fire dropped"
+	if (pressure > TRAIN_WASHOUT_PRESSURE)
+		return "the boiler cooled below [TRAIN_WASHOUT_PRESSURE]% pressure"
+	if (!washout_water())
+		return "the engine beside a water crane or tower with [TRAIN_WASHOUT_WATER] units"
+	return null
+
+/// Returns why an overhaul can't start here now, or null.
+/obj/structure/trains/locomotive/proc/overhaul_refusal()
+	if (mileage < TRAIN_OVERHAUL_DUE / 2)
+		return "nothing to overhaul"
+	if (on)
+		return "the engine stopped"
+	if (!engine_shed())
+		return "the engine in the bay of a rail warehouse"
+	return null
+
 #undef TRAIN_OIL_FULL
 #undef TRAIN_OIL_LOW
 #undef TRAIN_OIL_UNITS

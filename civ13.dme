@@ -1269,6 +1269,7 @@
 #include "code\modules\1713\train_platforms.dm"
 #include "code\modules\1713\train_rolling.dm"
 #include "code\modules\1713\train_servicing.dm"
+#include "code\modules\1713\train_inspection.dm"
 #include "code\modules\1713\train_shunting.dm"
 #include "code\modules\1713\train_signals.dm"
 #include "code\modules\1713\train_snow.dm"
