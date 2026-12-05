@@ -270,8 +270,8 @@ var/global/train_codec_runtime_error = FALSE
 	var/obj/structure/bed/B = new(locate(7, 7, 1))
 	B.overlays += image(B.icon, "custom")
 	train_codec_check("custom_bed_overlay_refused", !train_transfer_structure_state(B))
-/proc/train_codec_kit(kind, x, y)
-	var/obj/structure/train_car_kit/K = new(locate(x, y, 1))
+/proc/train_codec_kit(kind, x, y, z = 1)
+	var/obj/structure/train_car_kit/K = new(locate(x, y, z))
 	K.set_kind(kind)
 	K.furnished = TRUE
 	return K.assemble(NORTH)
@@ -580,7 +580,7 @@ var/global/train_codec_runtime_error = FALSE
 /proc/train_codec_electric_probe()
 	var/x = 6
 	for (var/kind in list("loco_electric", "loco_tram"))
-		var/obj/structure/trains/locomotive/electric/source = train_codec_kit(kind, x, 23)
+		var/obj/structure/trains/locomotive/electric/source = train_codec_kit(kind, x, 23, 2)
 		var/list/cars = train_codec_chain(source)
 		train_codec_check("[kind]_complete_body", source && cars.len == 4)
 		if (!source || cars.len != 4)
@@ -607,9 +607,13 @@ var/global/train_codec_runtime_error = FALSE
 		var/list/short_body = truncated["segments"]
 		short_body.Cut(4)
 		train_codec_check("[kind]_incomplete_body_refused", train_codec_refused(truncated))
-		var/list/destination = list(locate(x, 16, 1), locate(x, 17, 1), locate(x, 18, 1), locate(x, 19, 1))
+		var/list/destination = list(locate(x, 16, 2), locate(x, 17, 2), locate(x, 18, 2), locate(x, 19, 2))
 		var/obj/structure/trains/locomotive/electric/arrived = train_transfer_build(wire, destination, SOUTH, TRUE)
-		train_codec_check("[kind]_rebuilds_same_type_and_whole_body", arrived && arrived.type == source.type && arrived.loc == destination[1] && train_codec_chain(arrived).len == 4)
+		var/seat_count = 0
+		for (var/obj/structure/bed/chair/comfy/blue/seat in range(3, destination[1]))
+			if (seat.train_transfer_id == arrived?.train_transfer_id)
+				seat_count++
+		train_codec_check("[kind]_rebuilds_same_type_and_whole_body", arrived && arrived.type == source.type && arrived.loc == destination[1] && train_codec_chain(arrived).len == 4 && seat_count == (kind == "loco_tram" ? 4 : 0))
 		train_codec_check("[kind]_collector_and_power_not_carried", arrived && !arrived.on && !arrived.line_live && !arrived.line_net && arrived.sand == 4)
 		var/problem = arrived?.start_problem()
 		train_codec_check("[kind]_dead_destination_requires_a_wire", findtext(problem, "no overhead line"))
