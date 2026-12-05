@@ -345,6 +345,12 @@ class RegionStore(TrainLeaseQueue):
             PRIMARY KEY(transfer_id, idx))''')
         db.execute('''CREATE TABLE IF NOT EXISTS effect(
             effect_id TEXT PRIMARY KEY, transfer_id TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL)''')
+        db.execute('CREATE INDEX IF NOT EXISTS transfer_effect_kind ON effect(transfer_id, kind)')
+        # One high-water mark per inbound hull, retained through release and
+        # reload so a delayed request cannot resurrect an abandoned attempt.
+        db.execute('''CREATE TABLE IF NOT EXISTS ship_import_attempt(
+            transfer_id TEXT PRIMARY KEY REFERENCES active(transfer_id) ON DELETE CASCADE,
+            generation INTEGER NOT NULL, nonce TEXT NOT NULL, manifest_hash TEXT NOT NULL)''')
         # Journaled effects not yet listed by a world save, in the order applied.
         db.execute('''CREATE TABLE IF NOT EXISTS journal(
             seq INTEGER PRIMARY KEY AUTOINCREMENT, effect_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
@@ -617,12 +623,82 @@ class RegionStore(TrainLeaseQueue):
         row = self._active_by_id(tid)
         if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
             return None
-        if self.db.execute('SELECT 1 FROM effect WHERE effect_id = ?', (tid + ':' + CREDIT,)).fetchone():
+        if self._has_import_effect(tid):
             return None
         geometry = ship_arrival_footprint(json.loads(row[3])['items'], row[1])
         if geometry is not None:
             geometry['manifest_hash'] = hashlib.sha256(row[3].encode('utf-8')).hexdigest()
         return geometry
+
+    def _has_import_effect(self, tid):
+        # Ordinary imports and ship claims must share this guard even though
+        # ship claims use a fresh save-effect id for every placement attempt.
+        return self.db.execute('SELECT 1 FROM effect WHERE transfer_id = ? AND kind = ?',
+                               (tid, CREDIT)).fetchone() is not None
+
+    @staticmethod
+    def _check_ship_import_witness(tid, manifest_hash, attempt, nonce):
+        if (not isinstance(tid, str) or not re.fullmatch(r'[0-9a-f]{64}', tid)
+                or not isinstance(manifest_hash, str) or not re.fullmatch(r'[0-9a-f]{64}', manifest_hash)
+                or type(attempt) is not int or not 1 <= attempt <= 2 ** 31 - 1
+                or not isinstance(nonce, str) or not re.fullmatch(r'[0-9a-f]{32}', nonce)):
+            raise TransferError('invalid ship import witness')
+
+    def claim_ship_import(self, tid, manifest_hash, attempt, nonce):
+        """Reserve one exact ship manifest without granting credit or issuing a receipt.
+
+        The trusted world must serialize placement within an attempt. Repeating
+        the same witness only retries a lost reply; it is not a second grant.
+        The world may list the claim's effect only after placing the whole group.
+        """
+        self._check_ship_import_witness(tid, manifest_hash, attempt, nonce)
+        with self._tx():
+            self._require_open()
+            row = self._active_by_id(tid)
+            if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
+                raise TransferError('ship transfer is not ready to import')
+            if hashlib.sha256(row[3].encode('utf-8')).hexdigest() != manifest_hash:
+                raise TransferError('ship manifest changed')
+            payloads = json.loads(row[3])['items']
+            try:
+                if ship_arrival_footprint(payloads, row[1]) is None:
+                    raise TransferError('transfer is not a ship')
+            except ValueError as exc:
+                raise TransferError('invalid ship footprint') from exc
+            effect_id = f'{tid}:{CREDIT}:{attempt}:{nonce}'
+            last = self.db.execute('SELECT generation, nonce, manifest_hash FROM ship_import_attempt '
+                                   'WHERE transfer_id = ?', (tid,)).fetchone()
+            if last == (attempt, nonce, manifest_hash):
+                recorded = self.db.execute('SELECT state FROM effect WHERE effect_id = ?', (effect_id,)).fetchone()
+                if recorded == (TENTATIVE,):
+                    return effect_id, payloads
+                raise TransferError('ship import attempt is no longer active')
+            if attempt != (last[0] + 1 if last else 1) or self._has_import_effect(tid):
+                raise TransferError('ship import attempt is stale or another import is active')
+            self.db.execute('INSERT OR REPLACE INTO ship_import_attempt VALUES (?, ?, ?, ?)',
+                            (tid, attempt, nonce, manifest_hash))
+            self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, CREDIT, TENTATIVE))
+            return effect_id, payloads
+
+    def release_ship_import(self, tid, manifest_hash, attempt, nonce):
+        """Let the exact trusted attempt give up before applying anything in-world.
+
+        This is not rollback. Once any object is applied, the world must commit
+        the group or restore an earlier saved world and use load reconciliation.
+        """
+        self._check_ship_import_witness(tid, manifest_hash, attempt, nonce)
+        with self._tx():
+            self._require_open()
+            row = self._active_by_id(tid)
+            if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
+                return False
+            last = self.db.execute('SELECT generation, nonce, manifest_hash FROM ship_import_attempt '
+                                   'WHERE transfer_id = ?', (tid,)).fetchone()
+            if last != (attempt, nonce, manifest_hash):
+                return False
+            effect_id = f'{tid}:{CREDIT}:{attempt}:{nonce}'
+            return self.db.execute('DELETE FROM effect WHERE effect_id=? AND state=?',
+                                   (effect_id, TENTATIVE)).rowcount == 1
 
     def begin_import(self, tid, fast=False):
         """Destination: record the tentative credit, before DM creates the items.
@@ -636,8 +712,10 @@ class RegionStore(TrainLeaseQueue):
             if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
                 raise TransferError('transfer is not ready to import')
             effect_id = tid + ':' + CREDIT
-            if self.db.execute('SELECT 1 FROM effect WHERE effect_id = ?', (effect_id,)).fetchone():
+            if self._has_import_effect(tid):
                 raise TransferError('import is already applied and waiting for a world save')
+            if self.db.execute('SELECT 1 FROM ship_import_attempt WHERE transfer_id = ?', (tid,)).fetchone():
+                raise TransferError('ship import must retry using its placement claim')
             payloads = json.loads(row[3])['items']
             if fast:
                 _require_characters(payloads)
