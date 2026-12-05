@@ -243,6 +243,7 @@
 	sections += list(panel_section("Engine, fuel and seat", rows = engine_rows()))
 	sections += list(panel_section("Wheels and tracks", rows = wheel_rows()))
 	sections += list(panel_section("Battery and lights", rows = electric_rows()))
+	sections += list(panel_section("Axis and turret", rows = conversion_rows()))
 	for (var/side in list("front", "left", "right", "back"))
 		var/list/rows = body_rows(side)
 		if (rows.len)
@@ -424,7 +425,7 @@
 		"fit_wheel", "mend_wheel", "replace_wheel", "lower_jack", "jack", "unbolt_wheel",
 		"fit_body", "mend_wall", "remove_body",
 		"fit_battery", "remove_battery", "fit_headlight", "replace_headlight", "remove_headlight",
-		"fit_upgrade", "remove_upgrade")
+		"fit_upgrade", "remove_upgrade", "swap_axis", "fit_turret")
 
 /// Returns every repair and fitting job H has the tools and parts for now.
 /obj/structure/vehicleparts/axis/proc/all_jobs(mob/living/human/H)
@@ -542,7 +543,8 @@
 		"fit_body" = "fitting a body part", "mend_wall" = "mending a wall", "remove_body" = "unbolting a body part",
 		"fit_battery" = "fitting the battery", "remove_battery" = "taking out the battery", "fit_headlight" = "fitting a headlight",
 		"replace_headlight" = "replacing a headlight", "remove_headlight" = "unbolting a headlight",
-		"fit_upgrade" = "fitting a wheel upgrade", "remove_upgrade" = "taking off a wheel upgrade")
+		"fit_upgrade" = "fitting a wheel upgrade", "remove_upgrade" = "taking off a wheel upgrade",
+		"swap_axis" = "changing the axis", "fit_turret" = "fitting the turret")
 	var/obj/structure/vehicleparts/frame/F = job[2]
 	var/text = verbs[job[1]] || replacetext(job[1], "_", " ")
 	if (F && axis)
@@ -609,6 +611,11 @@
 
 /// Returns the body part the worker can reach for side, preferring the usual kind for that side.
 /datum/vehicle_jobs/proc/body_part_for(side)
+	// A heavy vehicle takes armour plates first; a car never does (vehicle_conversions.dm).
+	if (vehicle_axis_heavy(axis))
+		var/obj/item/vehicle_body_part/armour_plate/A = find_item(/obj/item/vehicle_body_part/armour_plate)
+		if (A)
+			return A
 	var/list/order
 	switch (side)
 		if ("front")
@@ -621,7 +628,10 @@
 		for (var/obj/item/vehicle_body_part/P in sources())
 			if (P.type == path)
 				return P
-	return find_item(/obj/item/vehicle_body_part)
+	for (var/obj/item/vehicle_body_part/P in sources())
+		if (!istype(P, /obj/item/vehicle_body_part/armour_plate))
+			return P
+	return null
 
 /// Returns what the worker lacks for job, or null when they have everything.
 /datum/vehicle_jobs/proc/missing(list/job)
@@ -684,6 +694,16 @@
 			if ((U.needs_wrench || U.needs_jack) && !find_item(null, TOOL_WRENCH))
 				return "a wrench"
 			return null
+		if ("swap_axis")
+			var/why = axis.swap_refusal(axis.swap_candidate(), worker)
+			if (why)
+				return "to [why]"
+			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
+		if ("fit_turret")
+			var/why = axis.turret_refusal(worker)
+			if (why)
+				return "to [why]"
+			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
 		if ("remove_upgrade")
 			if (!F.mwheel || !F.mwheel.upgrade)
 				return "an upgrade to take off"
@@ -900,6 +920,21 @@
 				to_chat(worker, SPAN_WARNING("\The [F] is locked. Its doors and panels unbolt only from inside."))
 				return FALSE
 			return !!F.unbolt_body_by(side, worker)
+		if ("swap_axis")
+			var/obj/item/W = find_item(null, TOOL_WRENCH)
+			if (!ready_hands(W))
+				return FALSE
+			var/obj/structure/vehicleparts/axis/N = axis.swap_axis_by(worker)
+			if (N)
+				// The window belongs to the old axis: the rest of the queue ends here.
+				stop()
+				to_chat(worker, SPAN_NOTICE("\The [N] is on its new axis. Inspect it again to go on."))
+			return !!N
+		if ("fit_turret")
+			var/obj/item/W = find_item(null, TOOL_WRENCH)
+			if (!ready_hands(W))
+				return FALSE
+			return axis.fit_turret_by(worker)
 		if ("fit_upgrade")
 			var/obj/item/wheel_upgrade/U = upgrade_for(F)
 			if (!U)

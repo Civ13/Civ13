@@ -2382,6 +2382,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/bed/chair/loader" = "mechanized_war",
 		"/obj/structure/cannon/modern/tank" = "mechanized_war",
 		"/obj/structure/turret/built" = "mechanized_war",
+		"/obj/item/vehicle_body_part/armour_plate" = "mechanized_war",
 		"/obj/structure/vehicleparts/movement/tracks" = "mechanized_war",
 		// --- missiles (2) ---
 		// WW2 rocket launchers (bazooka, Panzerschreck, PIAT) share the parts.
