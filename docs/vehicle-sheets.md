@@ -92,9 +92,12 @@ axis, frame, mover, part and engine key plus the eraser.
 ## In a workshop
 
 `code/modules/craft/vehicle_sheet_works.dm`: using a vehicle sheet on a press
-builds it from the press's stock. The automobile workshop takes `car` and
+asks whether to build it now from the press's stock (below) or piece by piece
+in the bay, as a slipway builds a ship ([piece-projects.md](piece-projects.md),
+"From a sheet"). The automobile workshop takes `car` and
 `heavy` sheets and the aircraft hangar `plane` sheets (`sheet_axes()`); the
-shipyard office, submarine pen, rover bay and private workshop take none.
+shipyard office, submarine pen, rover bay and private workshop take none (the
+submarine pen takes submarine sheets, piece by piece).
 
 - The press refuses a sheet whose `vehicle_sheet` checks report an error, one
   of another axis (naming the right press), one it lacks research for

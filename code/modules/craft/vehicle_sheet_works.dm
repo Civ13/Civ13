@@ -54,7 +54,12 @@
 /// Returns TRUE when item I is a vehicle sheet this workshop can build from.
 /obj/structure/car_workshop/proc/sheet_offered(obj/item/I)
 	var/obj/item/ship_draught/S = I
-	return istype(S) && S.vehicle_draught_kind() && length(sheet_axes())
+	if (!istype(S))
+		return FALSE
+	// Submarine sheets are laid down piece by piece (vehicle_sheet_projects.dm).
+	if (sub_sheets() && design_code_kind(S.draught_code) == "SUB")
+		return TRUE
+	return S.vehicle_draught_kind() && length(sheet_axes())
 
 // What the press takes from its stock to build D.
 /// Returns the material costs to build design D at this workshop.
@@ -161,8 +166,8 @@
 	var/list/research = sheet_missing_research(H, D)
 	if (research.len)
 		return "[english_list(research)] research [research.len == 1 ? "is" : "are"] required to build the [D.name]."
-	if (project)
-		return "A [project] is being built piece by piece in the bay. Finish or clear it first."
+	if (project || sheet_project)
+		return "Something is being built piece by piece in the bay. Finish or clear it first."
 	var/size = vehicle_sheet_bay_size(D)
 	if (!bay_clear(size))
 		return "The [D.name] needs the [size]x[size] square northeast of the press clear: dry, open floor with nothing in it."
