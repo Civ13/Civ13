@@ -165,7 +165,9 @@ A more detailed section on campfires and ovens could be found **[here](Guide_to_
 
 ### Grill, griddle, fryer and oven dishes
 
-A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some raw foods into their own dish instead of plain roasted food. A campfire or fireplace only roasts them. Put the food in, add fuel and light it as usual. Ovens and grills are built from iron; griddles and fryers are found already placed on some maps.
+A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some raw foods into their own dish instead of plain roasted food. A campfire or fireplace only roasts them. Put the food in, add fuel and light it as usual. Ovens and grills are built from iron.
+
+The **electric stove** (8 steel), **griddle** (6 steel) and **fryer** (6 steel) are built from steel once your people know **Electricity**. They burn wood or coal like an oven. Wrench one down and drag a laid cable onto it, and when it has no fuel inside, switching it on runs one cooking cycle on power from the cable instead.
 
 | Cooker | Put in | You get |
 |---|---|---|
@@ -174,10 +176,13 @@ A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some ra
 | Grill | Salmon fillet | Grilled salmon |
 | Griddle | Egg | Fried egg |
 | Griddle | Crumbed chicken breast (flatten it with a hammer, then crumb it with flour) | Chicken milanesa |
+| Griddle | Raw schnitzel (use a raw cutlet while holding a container with 5 flour) | Schnitzel |
+| Griddle | Crab meat | Griddled crab |
 | Fryer | Fish fillet | Fried fish |
 | Fryer | Carrot | Carrot fries |
 | Fryer | Crumbed chicken wing | Fried chicken wing |
 | Fryer | Crumbed chicken drumstick | Fried drumstick |
+| Fryer | Crumbed chicken breast (flattened, then crumbed) | Chicken katsu |
 | Oven or stove | Potato | Baked potato |
 
 - A dish is as filling as the roasted food would be, but it tastes better.
