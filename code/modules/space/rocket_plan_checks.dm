@@ -155,12 +155,12 @@
 		var/list/C = rocket_plan_piece_costs(key)
 		var/list/cost = list()
 		for (var/material in C)
-			cost += "[C[material]] [material == "frame" ? "frame metal" : material]"
-		var/stats = "[P["dry"]] t dry[P["framed"] ? " on steel, less on aluminium" : ""]"
+			cost += material == "frame" ? "[C[material]] steel or aluminium (or [ceil(C[material] / 2)] titanium or fiberglass) for its frame" : "[C[material]] [material]"
+		var/stats = "[P["dry"]] t dry[P["framed"] ? " on steel, less on aluminium, titanium or composite" : ""]"
 		if (P["prop"])
 			stats += ", [P["prop"]] t propellant"
 		if (P["thrust"])
 			stats += ", [P["thrust"]] kN thrust, exhaust speed [P["ve"]]"
 		.[key] = list("what" = "The [P["name"]] ([stats]).", "use" = P["what"], "how" = "[P["height"] ? "One section of the stack" : "A fitting: it takes no section"]; the rocket works builds it for [english_list(cost)].")
-	.["B"] = list("what" = "Strap-on solid boosters, in pairs up to six.", "use" = "They burn beside the first stage and drop when empty: more lift off the pad, but heavy, so they do not carry a rocket much farther.", "how" = "Set the count on the sheet; each costs 15 steel.")
+	.["B"] = list("what" = "Strap-on solid boosters, in pairs up to six.", "use" = "They burn beside the first stage and drop when empty: more lift off the pad, but heavy, so they do not carry a rocket much farther.", "how" = "Set the count on the sheet. The rocket works builds each after the stack for [ROCKET_BOOSTER_STEEL] steel, and they strap on at the launch stand beside the first stage once its bottom engine is mounted.")
 	.["x"] = list("what" = "The eraser.", "use" = "Removes a piece from the stack.", "how" = "Click a piece. Undo brings it back.")
