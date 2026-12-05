@@ -298,3 +298,19 @@ and `pray.dm`. `divine_voice_probe.dm` runs it natively (24 checks):
 python3 -B -m unittest tests/divine_approval/test_divine_voice.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_voice_probe.dm 300
 ```
+
+## Divine reserve and favour
+
+`test_divine_favour.py` checks the divine reserve and favour
+(`code/modules/divine/divine_favour.dm`): the reserve in a shared file, fed
+only by 20% of temple feeds (`ward_refill`) and offerings at faith altars, at
+most 1000 a day; the four favour and disfavour tiers (25/75/200/500, at most 3
+high a day per god) and their refusals (persistent worlds, verified players,
+no staff, alts, custody, disfavour only on the god's own); the effect hooks
+(mood, learning, hunger, damage, stats, examine) and region travel.
+`divine_favour_probe.dm` runs it natively (47 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_favour.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_favour_probe.dm 300
+```

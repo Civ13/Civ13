@@ -87,6 +87,7 @@
 	if (H.divine_covenant)
 		H.divine_break_covenant()
 	H.divine_patron = null
+	H.divine_renounced_by = claim // divine_favour.dm: it may still send disfavour
 	H.divine_refresh_verbs()
 	to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class='warning'><i>You feel your god turn away from you.</i></span>"))
 	to_chat(src, SPAN_NOTICE("You have renounced [H.real_name]."))

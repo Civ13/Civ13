@@ -160,6 +160,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 	if (follower_slot)
 		repo.magic_repo_today[follower_slot] = (repo.magic_repo_today[follower_slot] || 0) + added
 	repo.magic_repo_tick()
+	divine_reserve_from_temple(repo, added) // divine_favour.dm: the god's share of temple feeds
 	return added
 
 // Takes amount. Returns the charge left, or FALSE once it is empty.

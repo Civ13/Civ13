@@ -25,6 +25,7 @@
 	if (faith_uplifted())
 		parts["being uplifted by worship"] = FAITH_UPLIFT_MOOD
 	faith_pride_mood(parts) // faith_houses.dm
+	divine_favour_mood(parts) // divine_favour.dm
 
 /mob/living/human/proc/faith_uplift()
 	if (faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_EVERY)

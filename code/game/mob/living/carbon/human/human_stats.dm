@@ -1,5 +1,5 @@
 /mob/living/human/proc/getStat(statname)
-	return stats[lowertext(statname)][1]*mood_modifier
+	return stats[lowertext(statname)][1]*mood_modifier + divine_favour_stat() // divine_favour.dm
 
 /mob/living/human/proc/getMaxStat(statname)
 	return stats[lowertext(statname)][2]
