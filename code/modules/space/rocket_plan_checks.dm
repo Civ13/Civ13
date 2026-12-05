@@ -155,7 +155,7 @@
 		var/list/C = rocket_plan_piece_costs(key)
 		var/list/cost = list()
 		for (var/material in C)
-			cost += "[C[material]] [material == "frame" ? "frame metal" : material]"
+			cost += material == "frame" ? "[C[material]] steel or aluminium (or [ceil(C[material] / 2)] titanium or fiberglass) for its frame" : "[C[material]] [material]"
 		var/stats = "[P["dry"]] t dry[P["framed"] ? " on steel, less on aluminium, titanium or composite" : ""]"
 		if (P["prop"])
 			stats += ", [P["prop"]] t propellant"
