@@ -73,6 +73,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	// The birth sign's calling only where no trait already changes this stat (birth_charts.dm).
 	if (. == 1)
 		. *= birth_chart_gain_mult(statname)
+	. *= divine_favour_learning_m() // divine_favour.dm
 
 // Multiplier on scholarship gained in a discipline.
 /// Returns the multiplier on scholarship progress in discipline from this mob's traits.
@@ -82,6 +83,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		. *= PLAYSTYLE_SLOW_SKILL
 	if (find_trait("Tinkerer") && discipline == "engineering")
 		. *= PLAYSTYLE_FAST_SKILL
+	. *= divine_favour_learning_m() // divine_favour.dm
 
 // ------------------------------------------------------------
 // Recluse Scholar

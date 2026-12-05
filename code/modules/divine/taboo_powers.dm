@@ -124,7 +124,7 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || H == src || stat == DEAD)
 		return ""
-	. = taboo_eyes_examine(H) // taboo_stain.dm
+	. = taboo_eyes_examine(H) + divine_favour_examine(H) // taboo_stain.dm, divine_favour.dm
 	if (!H.taboo_has("severed", 1))
 		return
 	var/share = species && species.total_health ? health / species.total_health : 1

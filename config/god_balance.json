@@ -8,5 +8,42 @@
   },
   "sleep_days": 30,
   "log_max": 1000,
-  "voice_daily": 6
+  "voice_daily": 6,
+  "favour_tiers": [
+    {
+      "name": "Favour",
+      "hours": 6,
+      "cost": 25
+    },
+    {
+      "name": "Strong favour",
+      "hours": 12,
+      "cost": 75
+    },
+    {
+      "name": "High favour",
+      "hours": 12,
+      "cost": 200
+    },
+    {
+      "name": "True favour",
+      "hours": 24,
+      "cost": 500
+    }
+  ],
+  "favour_high_daily": 3,
+  "true_stat_bonus": 5,
+  "reserve_share": 0.2,
+  "reserve_daily": 1000,
+  "reserve_capacity": 2000,
+  "coin_offering_rate": 1,
+  "offering_values": {
+    "/obj/item/stack/material/gold": 5,
+    "/obj/item/stack/material/silver": 2,
+    "/obj/item/stack/material/diamond": 10,
+    "/obj/item/stack/gemstone": 6,
+    "/obj/item/weapon/reagent_containers/food/snacks/grown": 1
+  },
+  "carcass_max": 40,
+  "offering_daily_each": 200
 }

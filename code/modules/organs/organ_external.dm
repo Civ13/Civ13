@@ -255,8 +255,9 @@
 /obj/item/organ/external/take_damage(brute, burn, sharp, edge, used_weapon = null, silent = 0)
 	if (owner && owner.offline_sleep_protected())
 		return 0
-	brute = round(brute * species.brute_mod, 0.1)
-	burn = round(burn * species.burn_mod, 0.1)
+	var/favour_m = owner && owner.divine_favour ? owner.divine_favour_damage_m() : 1 // divine_favour.dm
+	brute = round(brute * species.brute_mod * favour_m, 0.1)
+	burn = round(burn * species.burn_mod * favour_m, 0.1)
 	if((brute <= 0) && (burn <= 0))
 		return 0
 

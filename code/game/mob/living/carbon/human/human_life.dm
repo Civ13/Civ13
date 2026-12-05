@@ -289,7 +289,7 @@
 		if (istype(buckled, /obj/structure/cross))
 			food_m *= 1.5
 			water_m *= 5
-		var/ward_m = justice_ward_hunger_m() // faction_magic_law.dm
+		var/ward_m = justice_ward_hunger_m() * divine_favour_hunger_m() // faction_magic_law.dm, divine_favour.dm
 		food_m *= ward_m
 		water_m *= ward_m
 

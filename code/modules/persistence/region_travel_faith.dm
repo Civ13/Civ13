@@ -158,6 +158,11 @@
 	var/list/sanctity = faith_sanct_travel_clean(D["sanctity"]) // faith_sanctity.dm
 	if (sanctity.len)
 		.["sanctity"] = sanctity
+	var/list/favour = divine_favour_clean(D["favour"]) // divine_favour.dm
+	if (favour)
+		.["favour"] = favour
+	if (region_travel_faith_text(D["renounced_by"]))
+		.["renounced_by"] = D["renounced_by"]
 	if (region_travel_faith_text(D["faith_dormant"]))
 		.["faith_dormant"] = D["faith_dormant"] // faith_gods.dm: gifts asleep since they left their god's faith
 	if (region_travel_faith_text(D["apostate_of"]))
@@ -300,6 +305,8 @@
 	D["link_cid"] = faith_link_cid
 	D["link_ip"] = faith_link_ip
 	D["sanctity"] = faith_sanct_travel() // faith_sanctity.dm: sanctity, penance and penitence
+	D["favour"] = divine_favour_now() // divine_favour.dm
+	D["renounced_by"] = divine_renounced_by
 	D = region_travel_divine_clean(D)
 	return D.len ? D : null
 
@@ -319,6 +326,8 @@
 	faith_link_cid = D["link_cid"]
 	faith_link_ip = D["link_ip"]
 	faith_sanct_restore(D["sanctity"])
+	divine_favour = D["favour"] // divine_favour.dm
+	divine_renounced_by = D["renounced_by"]
 	if (D["apostate_of"])
 		arcane_apostate_of = D["apostate_of"]
 		arcane_apostate_at = D["apostate_at"]
