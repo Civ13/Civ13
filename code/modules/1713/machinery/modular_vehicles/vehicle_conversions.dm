@@ -36,6 +36,7 @@
 // A fitted gun mount, and the gunner standing at it, draw over the roof (9.9 to 11) and under deck riders (11.5).
 #define GUN_MOUNT_LAYER 11.3
 #define GUN_MOUNT_GUNNER_LAYER 11.25
+#define GUN_MOUNT_GUNNER_OVER_LAYER 11.35
 #define GUN_MOUNT_HATCH_LAYER 11.05
 // How far a rear mount's pintle sits behind the middle of the back row, in pixels.
 #define GUN_MOUNT_REAR_PUSH 14
@@ -200,16 +201,34 @@
 		icon = initial(icon)
 		icon_state = initial(icon_state)
 		return
-	// The gun on its mount: a hatch ring on the roof, or a pintle clamp on the back.
-	// The mount turns with the vehicle, not the gun, so each heading has its own one-way state.
-	icon = G.icon
-	icon_state = G.icon_state
+	// The gun on its mount, drawn as a pintle-mounted gun of its kind (no tripod or carriage),
+	// over a hatch ring on the roof or a pintle clamp on the back. The gun turns with its
+	// aim; the ring or clamp turns with the vehicle, so each heading has its own one-way state.
+	icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
+	icon_state = "mounted_[gun_mount_family(G)]"
 	var/obj/structure/vehicleparts/frame/F = locate() in loc
 	var/heading = lowertext(dir2text(F ? F.dir : SOUTH))
+	// Aimed north the gun's breech would cover the head of the gunner standing in the hatch behind it.
+	var/mob/living/human/H = gunner_seat ? gunner_seat.buckled_mob : null
+	if (placement == "roof" && istype(H) && !isnull(H.gun_mount_old_layer))
+		H.layer = dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER
 	if (placement == "roof")
 		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="sunroof_ring_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
 	else
 		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="gun_mount_rear_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
+
+/// Returns which mounted-gun sprite stands for G: "heavy" (12.7 mm), "water" (water-cooled),
+/// "autocannon", "gatling" or "medium".
+/proc/gun_mount_family(obj/item/weapon/gun/projectile/automatic/stationary/G)
+	if (istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/m2browning) || istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/dshk) || istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/nsvt))
+		return "heavy"
+	if (istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/maxim) || istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/mg08) || istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/vickers))
+		return "water"
+	if (istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/autocannon) || istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/solothurn))
+		return "autocannon"
+	if (istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/gatling))
+		return "gatling"
+	return "medium"
 
 // The gunner stands inside the vehicle whichever way the gun points: in the
 // hatch just behind a roof gun, or in the back, forward of a rear gun.
@@ -236,7 +255,7 @@
 	if (placement == "roof" && istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
 		if (isnull(H.gun_mount_old_layer))
 			H.gun_mount_old_layer = H.layer
-		H.layer = GUN_MOUNT_GUNNER_LAYER
+		H.layer = dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER
 
 /// Returns the frame a gun mount goes on: the middle frame for a roof mount, else the rear frame nearest the centre line.
 /obj/structure/vehicleparts/axis/proc/mount_frame(placement = "rear")
@@ -466,6 +485,7 @@
 #undef VEHICLE_CONVERT_REACH
 #undef GUN_MOUNT_LAYER
 #undef GUN_MOUNT_GUNNER_LAYER
+#undef GUN_MOUNT_GUNNER_OVER_LAYER
 #undef GUN_MOUNT_HATCH_LAYER
 #undef GUN_MOUNT_REAR_PUSH
 #undef GUN_MOUNT_REAR_GUNNER_AHEAD

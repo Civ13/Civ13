@@ -117,7 +117,7 @@ var/body_runtime_error = FALSE
 		if ((J.frame_row(RF) == "rear") != RF.noroof)
 			open_bed = FALSE
 	body_check(rear && open_bed && !rear.sunroof, "the back row becomes an open bed and the rest keeps its roof")
-	body_check(GM.icon == MG.icon && GM.icon_state == MG.icon_state && GM.underlays.len == 1, "it is drawn as the gun on its pintle clamp")
+	body_check(GM.icon_state == "mounted_heavy" && GM.underlays.len == 1, "it is drawn as a pintle-mounted heavy gun on its clamp")
 	body_check(GM.layer > 11 && GM.layer < 11.5, "the gun draws over the roof and under roof riders (layer [GM.layer])")
 	jrows = J.conversion_rows()
 	body_check(jrows[2]["value"] == "Fitted", "the window shows the mount fitted")
@@ -144,6 +144,7 @@ var/body_runtime_error = FALSE
 	body_check(mid_f && !mid_f.noroof && mid_f.sunroof, "its frame keeps the roof with a sunroof cut in it")
 	body_check((MG2 in RM.weapons) && RM.gunner_seat == GS && RM.underlays.len == 1, "it carries the gun over its hatch ring")
 	body_check(vehicle_deck_hatch(mid_f), "the gunner can climb out through the sunroof")
+	body_check(gun_mount_family(new /obj/item/weapon/gun/projectile/automatic/stationary/vickers(null)) == "water" && gun_mount_family(new /obj/item/weapon/gun/projectile/automatic/stationary/mg34(null)) == "medium", "each gun is drawn as its kind of mounted gun")
 	body_check(GS.pixel_x == RM.pixel_x && GS.pixel_y == RM.pixel_y - 4, "the roof gunner stands in the hatch just behind the gun (seat [GS.pixel_x], [GS.pixel_y])")
 
 /proc/body_run()
