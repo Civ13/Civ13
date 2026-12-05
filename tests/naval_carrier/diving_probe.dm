@@ -3,7 +3,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 16
+	maxx = 24
 	maxy = 10
 	maxz = 4
 	turf = /turf
@@ -20,6 +20,9 @@
 
 /client/New()
 	del(src)
+
+/mob/living/human/diving_probe/New()
+	return
 
 /obj/map_metadata/diving_probe_fixture
 	sea_layer_surface_z = 3
@@ -82,8 +85,14 @@ var/diving_runtime_error = FALSE
 			var/turf/T = locate(x, y, 3)
 			var/obj/covers/steelplating/F = new(T)
 			F.updateturf()
-			var/obj/structure/roof_support/S = new(T)
-			S.density = FALSE
+	for (var/x = 3 to 7)
+		for (var/y = 3 to 7)
+			var/turf/T = locate(x, y, 3)
+			// Nearby pillars also support slabs; one pillar per tile would
+			// exceed the crossing cargo limit before testing the circuit.
+			if (building_design_error(T))
+				var/obj/structure/roof_support/S = new(T)
+				S.density = FALSE
 			building_construct_roof(T, /obj/roof/concrete, null)
 			if (x == 7 && y == 5)
 				new /obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight(T)
@@ -167,6 +176,52 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(!loose.ledger() && !submersible_bay_site(loose) && !loose.submersible_launch_site(), "a bay off any hull serves nothing")
 	qdel(loose)
 
+// The surface leg must round-trip the fitted station and its real power lead.
+/proc/diving_probe_crossing(obj/structure/hull_tiller/H, obj/structure/hull_dive_station/station)
+	initialize_chemical_reagents()
+	initialize_chemical_reactions()
+	var/turf/wire_at = get_turf(station)
+	var/obj/structure/cable/lead = new(wire_at)
+	var/obj/structure/engine/internal/diesel/engine = new(wire_at)
+	engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(wire_at)
+	tank.reagents.add_reagent("diesel", 60, safety = TRUE)
+	engine.fueltank = tank
+	lead.connections |= list(station, engine)
+	station.powersource = lead
+	engine.connections |= lead
+
+	var/packed = sea_crossing_pack(H)
+	var/list/record = islist(packed) ? packed["record"] : null
+	diving_probe_check(record && record["v"] == 2 && sea_crossing_record_ok(record), "the surfaced hull can pack a cabled diving station ([istext(packed) ? packed : "ok"])")
+	if (!record)
+		return
+	var/turf/pivot = locate(18, 6, 3)
+	for (var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/T in block(locate(15, 3, 2), locate(21, 9, 2)))
+		T.depth_zone = SEA_ZONE_OPEN
+	var/list/wire = json_decode(json_encode(record))
+	var/obj/structure/hull_tiller/received = sea_crossing_build(wire, pivot, "diving-probe")
+	var/datum/hull_ledger/arrived = received?.craft?.ledger
+	diving_probe_check(arrived && arrived.air_bank == H.craft.ledger.air_bank && arrived.ballast() == H.craft.ledger.ballast() && arrived.submersible(), "the arriving hull retains its ballast and partially depleted air bank")
+	if (!arrived)
+		return
+	var/obj/structure/hull_dive_station/installed = arrived.dive_station()
+	var/turf/installed_at = get_turf(installed)
+	var/obj/structure/cable/new_lead = locate() in installed_at
+	var/obj/structure/engine/internal/diesel/new_engine = locate() in installed_at
+	diving_probe_check(installed && new_lead && installed.powersource == new_lead && (installed in new_lead.connections) && !installed.has_power(), "arrival restores the reciprocal lead but does not power a stopped engine")
+	var/why = arrived.dive()
+	diving_probe_check(isnull(why) && arrived.dived, "the reassembled hull dives again ([why])")
+	if (why || !new_engine || !installed)
+		return
+	var/mob/living/human/skipper = new /mob/living/human/diving_probe(get_turf(new_engine))
+	new_engine.turn_on(skipper)
+	arrived.air_bank -= 80
+	var/bank = arrived.air_bank
+	arrived.step_dive(30)
+	diving_probe_check(new_engine.on && installed.has_power() && arrived.air_bank > bank, "the restored circuit refills the air bank underwater")
+	qdel(skipper)
+
 /proc/diving_probe()
 	diving_probe_world()
 	// The seabed under her is open water out to x 8, the deep beyond.
@@ -241,6 +296,8 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(B.z == 3 && !L.dived && !L.depth_disabled && !length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX - 25, "blowing her tanks brings her up and spends a breath per tile")
 	diving_probe_check(C.max_speed() == surfaced_speed, "surfaced she makes the way she made before")
 	diving_probe_check(isnull(L.dive_refusal()) && findtext(L.dive_text(), "ballast"), "her board reports her tanks and air")
+
+	diving_probe_crossing(H, station)
 
 	diving_probe_check(isnull(L.dive()) && L.dived, "she dives again")
 	L.add_water(L.capacity() * 0.85, L.capacity())

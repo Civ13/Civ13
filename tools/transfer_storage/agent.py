@@ -23,6 +23,7 @@ from tools.transfer_storage.lobby import CustodyMailbox, LobbyMailbox  # noqa: E
 from tools.transfer_storage.orbital_actions import OrbitalActions  # noqa: E402
 from tools.transfer_storage.radio import RadioError, RadioRelay  # noqa: E402
 from tools.transfer_storage.region import FAST_KINDS, RegionHeld, RegionStore, TransferError, payload_kinds  # noqa: E402
+from tools.transfer_storage.vehicle_lock_protocol import lock_profile, wire_lock_identity  # noqa: E402
 
 MAX_BODY = 1 << 20  # 1 MiB per request
 READ_TIMEOUT = 10  # seconds a connection may take to send its request
@@ -52,7 +53,7 @@ def _fast(body):
     return body.get('fast') in (True, 1)
 
 
-def _routes(store, radio, lobby=None, travel_refusal=None):
+def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=None):
     custody = CustodyMailbox(store)
     dispatch = DispatchMailbox()
     def travel_problem(peer):
@@ -62,22 +63,39 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
 
     def escrow(body):
         fast = _fast(body)
+        if body.get('vehicle_lock_trip'):
+            identity = wire_lock_identity(body['payloads'])
+            if not identity or lock_profile(vehicle_lock_root, identity[0])['generation'] != identity[1]:
+                raise TransferError('local vehicle ignition changed before departure')
         if travel_refusal and (fast or any(kind in FAST_KINDS for kind in
                                              payload_kinds(json.dumps({'items': body['payloads']})))):
             problem = travel_problem(body['peer'])
             if problem:
                 raise TransferError(problem)
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
-            body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'))))
+            body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'),
+            body.get('vehicle_lock_trip'))))
 
     def status(body):
         snapshot = store.status()
+        snapshot['pending_vehicle_locks'] = {
+            tid: proof for tid in snapshot['pending_transfers'] if (proof := store.committed_vehicle_lock(tid))
+        }
         applied = body.get('freight_applied') if isinstance(body, dict) else None
         # Other /status callers receive the usual summary. The world's poll
         # may request one missing receipt, with the current save capture limit.
         if isinstance(applied, list) and len(applied) <= 1024 and all(isinstance(effect, str) for effect in applied):
             snapshot['freight_credit'] = store.pending_freight_credit(applied)
         return snapshot
+
+    def receive_import(body):
+        proof = store.committed_vehicle_lock(body['transfer_id'])
+        if proof:
+            active_lock = lock_profile(vehicle_lock_root, proof['vehicle'], missing=True)
+            expected = {field: proof[field] for field in ('vehicle', 'generation', 'issued_key')}
+            if active_lock != expected:
+                raise TransferError('destination has not installed the committed vehicle ignition lock')
+        return dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body))))
 
     orbital = OrbitalActions(store)
     routes = {
@@ -120,10 +138,17 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/status': status,
         '/outbox': lambda body: {'envelopes': store.outbox()},
         '/receive': lambda body: {'reply': store.receive(body['envelope'])},
+        '/vehicle-lock/request': lambda body: store.request_vehicle_lock(
+            body['trip'], body['peer'], body['payloads'], vehicle_lock_root),
+        '/vehicle-lock/cancel': lambda body: {'cancelled': store.cancel_vehicle_lock(body['trip'])},
+        '/vehicle-lock/requests': lambda body: {'requests': store.vehicle_lock_requests()},
+        '/vehicle-lock/reply': lambda body: {'accepted': store.reply_vehicle_lock(body['record'], body['decision'])},
+        '/vehicle-lock/stage': lambda body: {'staged': store.stage_vehicle_lock(body, vehicle_lock_root)},
+        '/vehicle-lock/incoming': lambda body: {'proof': store.committed_vehicle_lock(body['transfer_id'])},
         '/travel/build': lambda body: {'problem': travel_problem(body['peer'])},
         '/escrow': escrow,
         '/freight/safehouse/dispatch': lambda body: {'dispatched': store.dispatch_safehouse_forward(body['effect_id'])},
-        '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
+        '/import': receive_import,
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
         '/save': lambda body: _save(store, body),
@@ -198,11 +223,11 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
     return routes
 
 
-def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None):
+def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None, vehicle_lock_root=None):
     if not isinstance(token, str) or len(token) < 32:
         raise ValueError('the agent token must be at least 32 characters')
     routes = _routes(store, radio or RadioRelay(store.region, store.group),
-                     LobbyMailbox(store) if lobby_gateway else None, travel_refusal)
+                     LobbyMailbox(store) if lobby_gateway else None, travel_refusal, vehicle_lock_root)
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -279,6 +304,7 @@ def main(argv=None):
     parser.add_argument('--lobby-gateway', action='store_true', help='enable read-only home query mailbox')
     parser.add_argument('--enroll', action='append', default=[], metavar='PEER:DIRECTION',
                         help='permit one direction (out or in) with a peer; repeatable, kept in the store')
+    parser.add_argument('--vehicle-lock-root', help='read-only lookup of this region’s vehicle-key service journal')
     args = parser.parse_args(argv)
     enrollments = []
     for item in args.enroll:
@@ -299,7 +325,8 @@ def main(argv=None):
         sys.path.insert(0, scripts)
         from shard_group import travel_build_refusal
         travel_refusal = lambda destination: travel_build_refusal(args.shard_config, args.region, destination)
-    server = make_server(store, token, args.port, lobby_gateway=args.lobby_gateway, travel_refusal=travel_refusal)
+    server = make_server(store, token, args.port, lobby_gateway=args.lobby_gateway, travel_refusal=travel_refusal,
+                         vehicle_lock_root=args.vehicle_lock_root)
     try:
         server.serve_forever()
     finally:

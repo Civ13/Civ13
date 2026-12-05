@@ -19,6 +19,7 @@ import sqlite3
 import time
 from tools.transfer_storage.train import validate as validate_train
 from tools.transfer_storage.train_lease import TrainLeaseQueue
+from tools.transfer_storage.vehicle_lock_protocol import VehicleLockQueue, wire_lock_identity
 from tools.transfer_storage import records as player_records
 from tools.transfer_storage.managed_returns import death_id, death_record as valid_death_record, managed_join_effect
 
@@ -287,7 +288,7 @@ def _safehouse_forward(payloads):
     return isinstance(payload, dict) and payload.get('kind') == 'freight' and payload.get('route') == 'safehouse'
 
 
-class RegionStore(TrainLeaseQueue):
+class RegionStore(TrainLeaseQueue, VehicleLockQueue):
     def __init__(self, path, region_id, group_id):
         self.region = region_id
         self.group = group_id
@@ -405,6 +406,7 @@ class RegionStore(TrainLeaseQueue):
             db.execute('ALTER TABLE chart_request ADD COLUMN data TEXT')
         db.execute("INSERT OR IGNORE INTO meta VALUES ('train_history', '0')")
         self.init_train_leases()
+        self.init_vehicle_locks()
         db.execute('CREATE TABLE IF NOT EXISTS train_home_lock(ckey TEXT PRIMARY KEY)')
         # Colony starts granted to accounts whose home the coordinator moved
         # here for one (colony_charter.dm): ckey -> the colony's parent faction.
@@ -486,6 +488,10 @@ class RegionStore(TrainLeaseQueue):
                 body = dict(body, train_manifest=payloads[0])
                 if lease:
                     body['train_lease'] = lease[0]
+        if direction == OUT and step in ('ESCROW', 'ABORT'):
+            lock = self.outbound_vehicle_lock(body.get('transfer_id'))
+            if lock:
+                body['vehicle_lock'] = lock
         body = dict(body, step=step, group=self.group, sender=self.region, recipient=peer)
         self.db.execute('INSERT OR REPLACE INTO outbox VALUES (?, ?, ?, ?)',
                         (direction, peer, step, json.dumps(body, sort_keys=True)))
@@ -500,6 +506,10 @@ class RegionStore(TrainLeaseQueue):
             target = peer if direction == OUT and row[4] == COMMIT_DECIDED else self.region
             for owner in train['accounts']:
                 self.db.execute('INSERT OR REPLACE INTO train_home_wait VALUES (?,?,?)', (owner, target, witness[0]))
+        if direction == OUT:
+            self.db.execute("UPDATE vehicle_lock_outbound SET state='settled' WHERE tid=? AND state='used'", (tid,))
+        else:
+            self.db.execute('DELETE FROM vehicle_lock_inbound WHERE tid=?', (tid,))
         self.db.execute('UPDATE fence SET settled_seq = ? WHERE direction = ? AND peer = ?', (seq, direction, peer))
         self.db.execute('DELETE FROM outbox WHERE direction = ? AND peer = ?', (direction, peer))
         for table in ('active', 'escrow', 'effect', 'train_admission', 'train_custody_witness'):
@@ -516,7 +526,7 @@ class RegionStore(TrainLeaseQueue):
 
     # -- world effects (called by DM before it changes the world) --------
 
-    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None):
+    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None, vehicle_lock_trip=None):
         """Source: record the tentative removal of items, before DM removes them.
 
         Returns (transfer_id, effect_id). DM removes the items only after this
@@ -529,6 +539,14 @@ class RegionStore(TrainLeaseQueue):
         if train and (train['source'] != self.region or train['destination'] != peer):
             raise TransferError('train route does not match escrow channel')
         safehouse = _safehouse_forward(payloads)
+        keyed = wire_lock_identity(payloads)
+        if keyed and not vehicle_lock_trip:
+            raise TransferError('a keyed vehicle needs a confirmed ignition-lock handoff')
+        if vehicle_lock_trip:
+            if not keyed:
+                raise TransferError('a lock reservation cannot be used by unkeyed cargo')
+            # A physical keyed removal must be part of the next world save.
+            fast = False
         if safehouse:
             # The shipment is still recallable at the source if the reply is
             # lost. Wait for the depot to confirm removal, even if an older
@@ -567,6 +585,11 @@ class RegionStore(TrainLeaseQueue):
                 raise TransferError('the previous transfer to %s is not acknowledged yet' % peer)
             seq = settled + 1
             tid = transfer_id(self.group, self.region, peer, epoch, seq)
+            if vehicle_lock_trip:
+                self.use_vehicle_lock(vehicle_lock_trip, tid, payloads)
+            elif self.db.execute("""SELECT 1 FROM vehicle_lock_outbound WHERE peer=?
+                    AND state IN ('pending','ready','cancelled','refused')""", (peer,)).fetchone():
+                raise TransferError('a previous vehicle lock reservation has not retired yet')
             manifest = json.dumps({'epoch': epoch, 'seq': seq, 'items': payloads}, sort_keys=True)
             for owner in character_owners(manifest):
                 if re.fullmatch(r'(?:@[234])?managed@[a-z0-9]+', owner):
@@ -620,9 +643,19 @@ class RegionStore(TrainLeaseQueue):
             if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
                 raise TransferError('transfer is not ready to import')
             effect_id = tid + ':' + CREDIT
-            if self.db.execute('SELECT 1 FROM effect WHERE effect_id = ?', (effect_id,)).fetchone():
-                raise TransferError('import is already applied and waiting for a world save')
             payloads = json.loads(row[3])['items']
+            keyed = wire_lock_identity(payloads)
+            if keyed:
+                if not self.committed_vehicle_lock(tid):
+                    raise TransferError('the committed vehicle ignition lock is not available')
+                fast = False
+            existing = self.db.execute('SELECT state FROM effect WHERE effect_id = ?', (effect_id,)).fetchone()
+            if existing:
+                # A lost reply may only recover the identical uncredited keyed
+                # import. DM checks its applied-effect list before rebuilding it.
+                if keyed and existing == (TENTATIVE,):
+                    return effect_id, payloads
+                raise TransferError('import is already applied and waiting for a world save')
             if fast:
                 _require_characters(payloads)
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, CREDIT, TENTATIVE))
@@ -752,6 +785,7 @@ class RegionStore(TrainLeaseQueue):
             else:
                 self._set_meta('hold_reason', 'rollback: loaded save ledger %s, store ledger %s' % (ledger_seq, current))
                 return None
+            self.cancel_abandoned_vehicle_locks()
             listed = set(effect_ids)
             for effect_id in listed:
                 self.db.execute('DELETE FROM journal WHERE effect_id = ?', (effect_id,))
@@ -992,6 +1026,8 @@ class RegionStore(TrainLeaseQueue):
     def _void(self, effect_id, tid, kind):
         self.db.execute('DELETE FROM effect WHERE effect_id = ?', (effect_id,))
         if kind == REMOVE:
+            # Notify the coordinator before reusing the channel sequence.
+            self.db.execute("UPDATE vehicle_lock_outbound SET state='cancelled' WHERE tid=? AND state='used'", (tid,))
             # The reloaded world still holds the items and no envelope left the
             # region, so the transfer never happened; its sequence is reused.
             self.db.execute('DELETE FROM escrow WHERE transfer_id = ?', (tid,))
@@ -1031,6 +1067,12 @@ class RegionStore(TrainLeaseQueue):
                 if prior and prior[0] != epoch:
                     raise TransferError('train coordinator epoch changed; recovery required')
                 self.db.execute('INSERT OR IGNORE INTO train_custody_witness VALUES (?,?)', (tid, epoch))
+            if step in ('ESCROW', 'COMMIT', 'ABORT'):
+                staged_lock = envelope.get('vehicle_lock')
+                epoch, settled = self._fence(IN, peer)
+                if seq > settled and (staged_lock or wire_lock_identity(items)):
+                    # Store the witness and phase transition in the same transaction.
+                    self.receive_vehicle_lock(staged_lock, tid, peer, step, items if items else None)
             if step in ('ESCROW', 'COMMIT', 'ABORT', 'FINALIZE'):
                 return self._receive_as_destination(step, peer, tid, seq, envelope)
             elif step in ('PREPARE', 'IMPORTED', 'TOMBSTONE', 'ACK'):

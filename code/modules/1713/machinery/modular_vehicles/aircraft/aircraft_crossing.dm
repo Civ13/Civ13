@@ -80,6 +80,9 @@ var/global/list/air_crossing_planes = list()
 		return list(airframe.wheel)
 	return null
 
+/obj/structure/region_gate/air_crossing/departure_keyed_vehicle()
+	return !QDELETED(airframe) && airframe.keyed_vehicle_id ? airframe : null
+
 /obj/structure/region_gate/air_crossing/departure_prepare_party(list/ready)
 	var/reason = airframe.air_crossing_refusal(pilot)
 	if (reason)
@@ -219,6 +222,8 @@ var/global/list/air_crossing_planes = list()
 		return "Fly out to the edge of the land first, within [AIR_CROSSING_EDGE] tiles of it."
 	if (tow_in || tow_out)
 		return "Cast off the tow line first."
+	if (keyed_vehicle_id && (key_service_busy || !vehicle_key_service.ready_vehicle(src)))
+		return "The aircraft ignition lock is not ready to travel."
 	if (!transfer_bridge || !transfer_bridge.ready())
 		return "No word can be sent across the sea right now."
 	if (persistence_save_active())

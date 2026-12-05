@@ -23,3 +23,8 @@ care, splinting or severe internal-bleeding requirements.
 Native acceptance still needed: fresh and restored patients, minor/severe organ
 injury and brain injury, rest vs standing, active infection, and zero-damage wound
 records retained before cleanup. No live server or save operation was performed.
+
+Run the pain-message regression on the pinned engine with
+`python3 tests/ecology_spawning/run_linux.py . tests/injury_recovery/pain_context_probe.dm`.
+It checks the private symptom text for hidden organ injury, complete recovery,
+surface burns and whole-body sickness; it does not test the client window.

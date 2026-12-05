@@ -27,10 +27,19 @@
 	name = "handle"
 	sharp = FALSE
 	edge = FALSE
-	desc = "A basic stick with a slot on top to attach something. Can be made into a veriety of weapons and tools."
+	desc = "A basic stick with a slot on top to attach something. Can be made into a variety of weapons and tools."
 	slot_flags = SLOT_SHOULDER | SLOT_BELT
+	// Art: tests/sprites/create_tool_handle.py. Greys, tinted by the material.
+	icon = 'icons/obj/tool_handle.dmi'
 	icon_state = "handle"
-	item_state = "spear"
+	item_state = "handle"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_tool_handle.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_tool_handle.dmi',
+		)
+	// Worn: "handle" through the belt, "handle_shoulder" slung on the back.
+	icon_override = 'icons/mob/tool_handle_worn.dmi'
+	item_state_slots = list(slot_shoulder_str = "handle_shoulder")
 	default_material = "wood"
 	throw_speed = 7
 	throw_range = 7

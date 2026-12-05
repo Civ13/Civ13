@@ -1273,7 +1273,8 @@ var/global/list/region_stopped_alerted = list()
 	else
 		for(var/mob/living/human/H in packed)
 			H.forceMove(src)
-	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, departure_escrow_guard(hold))
+	var/obj/structure/vehicleparts/axis/locked_vehicle = departure_keyed_vehicle()
+	var/list/result = transfer_bridge.begin_escrow(destination, payloads, departure_fast_escrow(), return_scholars, departure_escrow_guard(hold), locked_vehicle)
 	busy = FALSE
 	if(!result)
 		for(var/mob/living/human/H in packed)
@@ -1281,7 +1282,7 @@ var/global/list/region_stopped_alerted = list()
 				var/list/entry = packed[H]
 				var/turf/origin = entry["departure_turf"]
 				H.forceMove(origin && !QDELETED(origin) ? origin : start)
-			stayed[H] = "The trail is busy. Try again in a moment."
+			stayed[H] = locked_vehicle ? "The receiving region could not confirm your vehicle's ignition lock. Nothing left this region." : "The trail is busy. Try again in a moment."
 		if(hold) travel_hold_end(hold)
 		return
 	// Recorded: settle belongings and remove the travellers without sleeping.
@@ -1415,3 +1416,7 @@ var/global/list/region_travel_vital_limbs = list("head", "chest", "groin")
 			E.broken_description = "broken"
 			E.perma_injury = E.brute_dam
 	updatehealth()
+
+// Only physical road and fixed-wing crossing gates carry a keyed axis.
+/obj/structure/region_gate/proc/departure_keyed_vehicle()
+	return null

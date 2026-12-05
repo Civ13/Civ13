@@ -427,6 +427,9 @@ def check_group(group, path):
         group['transfers'] = True
     else:
         group['transfers'] = False
+    lock_handoffs = group.setdefault('vehicle_lock_handoffs', False)
+    if type(lock_handoffs) is not bool or lock_handoffs and not (group['transfers'] and group.get('persistent', True)):
+        raise ValueError('vehicle_lock_handoffs needs a persistent group with transfer agents')
     # New characters, and players whose character died, start in the mainland
     # region and reach the others only by travel.
     mainland = group.setdefault('mainland', regions[0]['id'])
@@ -788,6 +791,8 @@ def region_config(group, region):
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
             'group_config': group['_path'], 'region': region['id'], 'persistent': group['persistent'],
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
+            'vehicle_lock_handoffs': (group.get('vehicle_lock_handoffs', False) and group['save_minutes'] > 0
+                                      and not region.get('reset_minutes') and region['kind'] not in UNSAVED_KINDS),
             'group': group['group'], 'python': group['python'], 'transfer_port': region.get('transfer_port'),
             'peers': [r['id'] for r in group['regions'] if r['id'] != region['id']],
             'systemd_scope': group.get('systemd_scope', ''),
@@ -929,7 +934,8 @@ class RegionPlatform(Platform):
         if self.listening(port):
             record = self.agent_record_now()
             if not refresh or (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
-                               and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))):
+                               and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))
+                               and record.get('vehicle_lock_handoffs', False) == bool(self.config.get('vehicle_lock_handoffs'))):
                 return False
             for pid in self.listener_pids(port):
                 try:
@@ -945,11 +951,17 @@ class RegionPlatform(Platform):
         if self.config.get('lobby_gateway'):
             argv.append('--lobby-gateway')
         argv += ['--shard-config', self.config['group_config']]
+        key_handoffs = bool(self.config.get('vehicle_lock_handoffs'))
+        if key_handoffs:
+            key_store = path / 'data' / 'vehicle_key_service'
+            key_store.mkdir(parents=True, exist_ok=True)
+            argv += ['--vehicle-lock-root', str(key_store)]
         for peer in self.config['peers']:
             argv += ['--enroll', peer + ':out', '--enroll', peer + ':in']
         Path(self.config['state_dir']).mkdir(parents=True, exist_ok=True)
         pid = detach(argv, path, Path(self.config['state_dir']) / 'agent.log')
-        write_record(self.agent_record(), pid=pid, code=code, lobby_gateway=bool(self.config.get('lobby_gateway')))
+        write_record(self.agent_record(), pid=pid, code=code, lobby_gateway=bool(self.config.get('lobby_gateway')),
+                     vehicle_lock_handoffs=key_handoffs)
         return True
 
     def agent_record_now(self):

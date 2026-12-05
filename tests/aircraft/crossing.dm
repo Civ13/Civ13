@@ -1,3 +1,6 @@
+/mob/living/human/aircraft_lock_probe/New()
+	return
+
 // Flying between continents (aircraft_crossing.dm): routes from the shared
 // layout, packing a flying plane into a record, and building her again in
 // open sky in from the edge she flies in over.
@@ -36,6 +39,12 @@
 	// An experimental plane keeps its use left across the crossing (demonstrations.dm).
 	A.make_experimental("powered_flight")
 	A.experimental_use_left = 3000
+	var/obj/item/vehicle_key/flight_key = vehicle_key_service.issue_constructed(A, old_turf)
+	var/list/flight_key_wire = flight_key ? region_travel_worn_entry(flight_key) : null
+	var/flight_key_item_id = flight_key?.extraction_item_id
+	var/flight_lock_id = A.keyed_vehicle_id
+	aircraft_check(flight_key?.matches(A) && vehicle_key_service.ready_vehicle(A), "a keyed aircraft has an independent committed source lock")
+	qdel(flight_key)
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
 	var/list/record = codec.encode(A)
@@ -73,6 +82,29 @@
 	aircraft_check(B && B.experimental_node == "powered_flight" && B.experimental_use_left == 3000 && B.experimental_use_watching, "an experimental plane arrives still experimental, with its use left, still counting")
 	var/obj/structure/engine/internal/BE = B ? B.engine : null
 	aircraft_check(BE && BE.fueltank && BE.fueltank.reagents.total_volume >= 99, "her fuel came with her ([BE && BE.fueltank ? BE.fueltank.reagents.total_volume : 0])")
+	aircraft_check(B && B.keyed_vehicle_id == flight_lock_id && BE?.key_axis == B, "the installed aircraft keeps the lock on its real engine")
+	if (BE && flight_key_wire)
+		var/datum/extraction_account_store/source_store = vehicle_key_service.store
+		var/datum/extraction_account_store/destination_store = new
+		destination_store.root = "data/aircraft_destination_key_probe/"
+		var/previous_region = shard_group.region
+		shard_group.region = "northamerica"
+		vehicle_key_service.store = destination_store
+		try
+			var/mob/living/human/aircraft_lock_probe/key_pilot = new(pivot)
+			var/obj/item/vehicle_key/received = region_travel_make_worn(flight_key_wire[1], flight_key_wire[2], pivot)
+			received.forceMove(key_pilot)
+			aircraft_check(received.matches(B) && !B.key_access(key_pilot), "an aircraft cannot use the matching key without destination lock authority")
+			var/tid = "13579bdf02468ace13579bdf02468ace13579bdf02468ace13579bdf02468ace"
+			var/list/proof = list("transfer_id" = tid, "source" = previous_region, "destination" = shard_group.region, "vehicle" = flight_lock_id, "generation" = B.key_generation, "issued_key" = flight_key_item_id)
+			aircraft_check(vehicle_key_service.accept_crossing_lock(tid, proof) && B.key_access(key_pilot), "the original aircraft key works after the committed destination lock is installed")
+			qdel(key_pilot)
+		catch (var/exception/e)
+			vehicle_key_service.store = source_store
+			shard_group.region = previous_region
+			throw e
+		vehicle_key_service.store = source_store
+		shard_group.region = previous_region
 	aircraft_check(B && !air_crossing_clear(record, pivot), "the sky she fills is no longer clear")
 	B.air_crossing_hold = 0
 	B.air_crossing_resume(3, null)

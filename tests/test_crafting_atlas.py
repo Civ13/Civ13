@@ -34,6 +34,21 @@ class AtlasTests(unittest.TestCase):
         self.assertNotIn(routes[bowl][0], routes[fire] + routes[upgraded_kiln])
         self.assertNotIn(routes[tablet][0], routes[fire] + routes[upgraded_kiln])
 
+    def test_flax_sail_guidance_keeps_the_existing_woven_cloth_recipe(self):
+        catalog = json.loads((ROOT / 'UI/crafting-atlas.json').read_text())
+        sail = '/obj/item/sail'
+        retted = '/material/rettedfabric'
+        route = next(r for r in catalog['acquisition'][sail]
+                     if r['name'] == 'Make a small sail from flax linen')
+        self.assertTrue(route['guidance_only'])
+        self.assertEqual(route['step_reference']['id'], retted)
+        self.assertTrue(catalog['resources'][retted])
+        sail_recipes = [r for r in catalog['recipes'] if r['kind'] == 'Material / global'
+                        and any(o['id'] == sail for o in r['outputs'])]
+        self.assertEqual(len(sail_recipes), 1)
+        self.assertEqual([(i['id'], i['quantity']) for i in sail_recipes[0]['inputs']],
+                         [('/material/cloth', '15')])
+
     def test_recipe_addition_and_stale_catalog(self):
         source=ROOT/'config/crafting/material_recipes_abashiri.txt'
         original=source.read_bytes()

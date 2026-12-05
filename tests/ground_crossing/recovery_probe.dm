@@ -22,6 +22,9 @@ var/ground_audit_escrows = 0
 var/ground_audit_build_checks = 0
 var/ground_audit_build_refused = FALSE
 var/ground_audit_accept = FALSE
+var/ground_audit_lock_refused = FALSE
+var/ground_audit_lock_trip
+var/ground_audit_lock_witness_used
 var/list/ground_audit_payloads
 var/ground_audit_fast
 var/ground_audit_intact_during_escrow
@@ -43,7 +46,16 @@ var/mob/living/human/ground_audit_rider
 		ground_audit_build_checks++
 		if (ground_audit_build_refused)
 			return list("ok" = TRUE, "result" = list("problem" = "The destination cannot receive travellers."))
+	if (path == "/vehicle-lock/request")
+		if (ground_audit_lock_refused || !length(body["payloads"]))
+			return list("ok" = FALSE)
+		ground_audit_lock_trip = body["trip"]
+		return list("ok" = TRUE, "result" = list("state" = "ready"))
+	if (path == "/vehicle-lock/cancel")
+		return list("ok" = TRUE)
 	if (path == "/escrow")
+		ground_audit_lock_witness_used = istext(ground_audit_lock_trip) && body["vehicle_lock_trip"] == ground_audit_lock_trip
+		ground_audit_lock_trip = null
 		ground_audit_escrows++
 		ground_audit_payloads = body["payloads"]
 		ground_audit_fast = body["fast"]
@@ -52,6 +64,14 @@ var/mob/living/human/ground_audit_rider
 		if (ground_audit_accept)
 			return list("ok" = TRUE, "result" = list("effect_id" = "ground-fixture-[ground_audit_escrows]"))
 	return null
+
+// Do not contact a live world. The simulated destination advertises the
+// same capability that the real shard-region reply exposes.
+/datum/shard_group/poll_peer(id)
+	var/list/peer = peers[id]
+	if (!peer || peer["state"] != "UP") return FALSE
+	peer["vehicle_lock_handoffs"] = TRUE
+	return TRUE
 
 /datum/shard_group/wake_peer(id, mob/notify = null)
 	ground_audit_wake_calls++
@@ -205,6 +225,10 @@ var/mob/living/human/ground_audit_rider
 		vehicle_key_service.store = source_store
 		ground_audit_check(service_problem == "wait until the lock service is finished." && lock_problem == "this region cannot confirm the vehicle's lock. The vehicle has not moved.", "[label]: road crossing declines an active key service and a missing committed lock")
 		ground_audit_check(ground_audit_build_checks == before_lock_preflight && ground_audit_escrows == requests && A.key_access(H) && K.loc == H, "[label]: refused lock checks never contact another region or change the original key")
+		ground_audit_lock_refused = TRUE
+		var/reservation_problem = A.ground_cross("beyond", list("south", 0.5, "beyond"), H)
+		ground_audit_lock_refused = FALSE
+		ground_audit_check(reservation_problem && ground_audit_escrows == requests && !A.key_travel_pending && A.key_access(H), "[label]: a refused lock reservation cannot remove the source vehicle or disable its key")
 		if (!ground_audit_retained(A, H, R, D, S, Wheel, E, boot, cargo, load, label))
 			return
 
@@ -247,7 +271,7 @@ var/mob/living/human/ground_audit_rider
 		ground_audit_accept = TRUE
 		if (!ground_audit_edge(A, actor, "[label] accepted retry"))
 			return
-	ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && !ground_audit_fast, "[label]: a single whole-party request records the accepted handoff")
+	ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && !ground_audit_fast && ground_audit_lock_witness_used, "[label]: a single whole-party request consumes the exact lock reservation")
 	ground_audit_check(QDELETED(A) && QDELETED(H) && QDELETED(R) && QDELETED(D) && QDELETED(S) && QDELETED(Wheel) && QDELETED(E) && QDELETED(boot) && QDELETED(cargo) && QDELETED(load), "[label]: acceptance removes the original vehicle, crew and loaded boot")
 	for (var/obj/O in parts)
 		ground_audit_check(QDELETED(O), "[label]: acceptance removes original [O.type]")

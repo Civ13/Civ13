@@ -937,7 +937,7 @@ var/global/list/vehicle_axes = list()
 
 /obj/item/sail
 	name = "small cloth sail"
-	desc = "A small sail rolled on its spars. Used on an outrigger canoe, it steps a mast."
+	desc = "A small woven sail rolled on its spars. Flax linen is the usual choice: weave retted fabric at a loom first. Hemp cloth or cotton cloth works too. Use the sail to rig an outrigger canoe or ship mast."
 	icon = 'icons/obj/vehicles/raft.dmi'
 	icon_state = "sail"
 	anchored = FALSE

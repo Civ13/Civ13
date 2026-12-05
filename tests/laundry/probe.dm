@@ -81,6 +81,25 @@ var/ld_runtime_error = FALSE
 	lard_washed.hand_wash(M)
 	ld_check(lard_washed.dirt_resist == 35, "lard soap leaves a weaker finish")
 
+	// Animal stains have no human DNA and can be applied repeatedly.
+	var/obj/item/clothing/gloves/thick/leather/grey/G = new(T)
+	var/obj/item/clothing/gloves/thick/leather/grey/clean_gloves = new(T)
+	var/image/extra = image('icons/effects/blood.dmi', "itemblood")
+	extra.color = "#0000FF"
+	G.overlays += extra
+	for (var/i in 1 to 3)
+		G.add_blood(null)
+	ld_check(G.overlays.len == clean_gloves.overlays.len + 2 && islist(G.blood_DNA), "repeated animal blood adds only one stain to fur gloves")
+	// A pre-existing duplicate and a previous colour can remain on an
+	// already bloodied item because the engine copies the appearance.
+	G.overlays += G.blood_overlay
+	G.blood_overlay.color = "#00FF00"
+	G.overlays += G.blood_overlay
+	M.other_hand = null
+	G.hand_wash(M)
+	var/image/preserved = G.overlays.len ? G.overlays[G.overlays.len] : null
+	ld_check(isnull(G.blood_DNA) && G.overlays.len == clean_gloves.overlays.len + 1 && preserved?.color == "#0000ff", "washing fur gloves directly removes all blood appearances and preserves the unrelated overlay")
+
 	// A washing machine takes one detergent dose and its cycle spends it on every garment.
 	var/obj/machinery/washing_machine/W = new(T)
 	var/obj/item/weapon/laundry_detergent/D = new(T)

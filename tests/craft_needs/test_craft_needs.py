@@ -15,6 +15,8 @@ checks it at the start and again after the wait, and pays only then.
 from pathlib import Path
 import json
 import re
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,8 +73,11 @@ class CraftNeeds(unittest.TestCase):
         self.assertTrue(NEEDS)
         for product, need in NEEDS.items():
             self.assertIn(product, products, product)
-            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water'}, product)
+            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs'}, product)
             self.assertTrue(need['tools'] or need['inputs'] or need.get('water'), product)
+            if 'hold_inputs' in need:
+                self.assertIs(type(need['hold_inputs']), bool, product)
+                self.assertTrue(need['inputs'], product)
             if 'water' in need:
                 self.assertIsInstance(need['water'], int, product)
                 self.assertGreater(need['water'], 0, product)
@@ -94,7 +99,7 @@ class CraftNeeds(unittest.TestCase):
     def test_loose_inputs_pay_whole_items(self):
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('ispath(input_type, /obj/item/stack)', lines)
-        self.assertIn('craft_need_items(input_type, amount, candidates)', lines)
+        self.assertIn('craft_need_items(input_type, amount, input_candidates)', lines)
         items = SOURCE[SOURCE.index('/proc/craft_need_items('):SOURCE.index('// One list(')]
         self.assertIn('found.len >= amount', items)
         self.assertIn('return null', items)
@@ -136,6 +141,18 @@ class CraftNeeds(unittest.TestCase):
         self.assertNotIn('do_after', body[second:pay])
         self.assertNotIn('sleep(', body[second:pay])
         self.assertEqual(body.count('craft_needs_pay('), 1)
+
+    def test_gong_requires_five_ingots_in_one_held_stack_in_crafting_and_atlas(self):
+        spec = NEEDS['/obj/structure/gong']
+        self.assertEqual(spec['inputs'], {'/obj/item/stack/material/bronze': 5})
+        self.assertIs(spec['hold_inputs'], True)
+        atlas = json.loads((ROOT / 'UI/crafting-atlas.json').read_text(encoding='utf-8'))
+        gongs = [row for row in atlas['recipes'] if row['name'] == 'gong']
+        self.assertTrue(gongs)
+        for row in gongs:
+            self.assertIn(('/material/bronze', '5'), [(item['id'], item['quantity']) for item in row['inputs']])
+            self.assertIn('held in your hands (one stack per material)', row['conditions'])
+        self.assertNotIn('findtext(recipe.title, "gong")', STACK)
 
     def test_title_matched_rope_blocks_are_gone(self):
         self.assertNotIn('at least 20 ropes', STACK)
@@ -192,6 +209,16 @@ class CraftNeeds(unittest.TestCase):
         self.assertIn('for (var/obj/item/I in T)', candidates)
         self.assertIn('if (craft_nearby_loose_item(H, I))', candidates)
         self.assertNotIn('get_contents', candidates)
+
+    def test_tool_handle_sheets_match_their_script(self):
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_tool_handle.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + 'rerun tests/sprites/create_tool_handle.py')
+        misc = (ROOT / 'code/game/objects/items/weapons/material/misc.dm').read_text(encoding='utf-8', errors='ignore').replace('\r', '')
+        handle = misc.split('/obj/item/weapon/material/handle\n', 1)[1].split('\n/', 1)[0]
+        for needle in ("icon = 'icons/obj/tool_handle.dmi'", 'icon_state = "handle"', 'item_state = "handle"',
+                       "slot_l_hand_str = 'icons/mob/items/lefthand_tool_handle.dmi'", "slot_r_hand_str = 'icons/mob/items/righthand_tool_handle.dmi'",
+                       "icon_override = 'icons/mob/tool_handle_worn.dmi'", 'item_state_slots = list(slot_shoulder_str = "handle_shoulder")'):
+            self.assertIn(needle, handle)
 
 
 if __name__ == '__main__':

@@ -444,11 +444,12 @@
 			rest_writing_tool(W, user)
 			return
 	var/obj/item/weapon/book/B = placed_book()
-	if (!B || !assigned_node)
-		to_chat(user, SPAN_WARNING("Place a book on the bench and choose a subject first."))
-		return
-	var/datum/research_node/N = get_research_node(assigned_node)
-	if (!N || B.has_research_chapter(assigned_node))
+	var/datum/research_node/N = assigned_node ? get_research_node(assigned_node) : null
+	if (!B || !N || B.has_research_chapter(assigned_node))
+		if (feed_research_supply(W, user))
+			return
+		if (!B || !N)
+			to_chat(user, SPAN_WARNING("Place a book on the bench and choose a subject to study this. You can stock research supplies before choosing a subject."))
 		return
 	// Anyone may deliver toward a capstone's bill (era_bills.dm).
 	if (take_bill_delivery(W, user, B, N))
@@ -739,6 +740,11 @@
 /obj/structure/research_bench/proc/book_examine(mob/user)
 	to_chat(user, "Anyone can use this bench. Place a book on it and choose a subject; research done here is written into that book. Researchers need a pencil, pen or writing slate in hand, and better tools work faster. Bookcases within 3 tiles holding related chapters speed research up. Research needs light, and supplies for its discipline used on the bench keep it at full speed. From the Imperial Age, a subject needs its discipline's instrument on or next to the bench. Use Harm intent with a wrench to fasten or unfasten it, or with a hammer to dismantle it.")
 	to_chat(user, "It is tier [bench_tier()].")
+	var/list/supplies = supply_map()
+	var/list/stock = list()
+	for (var/discipline in supplies)
+		stock += "[scholar_disciplines[discipline]] [supplies[discipline]]/[SCHOLAR_SUPPLY_CAP]"
+	to_chat(user, stock.len ? "Bench supplies: [jointext(stock, ", ")]. Unused supplies stay here when you change subjects or books." : "The bench has no supplies. You can stock it before placing a book or choosing a subject.")
 	if (bench_tier() < MAX_BENCH_TIER)
 		to_chat(user, "That is the highest tier the current era allows. Finishing the next era's discovery (such as Bronze Working) raises every bench to the next tier on its own.")
 	var/obj/item/weapon/book/B = placed_book()
