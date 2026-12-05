@@ -7777,6 +7777,7 @@
 "/obj/item:player_drop_refused": ["mob/user", "Items can refuse a drop the player asked for (Q, the drop button) and do something else instead. Automatic drops still use nodrop_special_check()."],
 "/obj/item:pwr_drain": ["", "Drains the item's power. Unused; returns FALSE."],
 "/obj/item:register_abandoned_item": ["", "Adds the item to the abandoned item list if it can decay."],
+"/obj/item:remove_blood_appearance": ["", "Removes all copies of the generated blood mask, retaining other overlays."],
 "/obj/item:repair_wear": ["amount, strain = 0", "Restores amount of health to the item, permanently lowering its maximum health by strain. Returns FALSE when the item is too worn to repair."],
 "/obj/item:reset_abandonment": ["", "Clears the item's abandonment timers and location."],
 "/obj/item:resolve_attackby": ["atom/A, mob/user, icon_x, icon_y", "Resolves an attack on A with this item by user, trying tool work and turf attacks first. Returns TRUE when resolved."],
