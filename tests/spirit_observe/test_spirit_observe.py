@@ -90,6 +90,16 @@ class SpiritObserveSource(unittest.TestCase):
         self.assertIn('mob.incorporeal_step_allowed(step)', read('code/game/mob/mob_movement.dm'))
         self.assertEqual(read('code/modules/multiz/movement.dm').count('incorporeal_step_allowed(locate('), 2)
 
+    def test_dead_body_keys_release_the_spirit_first(self):
+        move = body(read('code/game/mob/mob_movement.dm'), '/client/Move(')
+        dead = move.index('if (isliving(mob) && mob.stat == DEAD)\n\t\tmob.ghostize()\n\t\treturn')
+        # A dead body lies down; the crawl, posture and smooth-movement checks
+        # refused every key before the old ghostize at the end was reached.
+        for later in ('if (ishuman(mob))', 'if (mob.lying && istype(n, /turf))', 'mob.scramble(F)', 'Process_Incorpmove(direct)'):
+            self.assertLess(dead, move.index(later), later)
+        self.assertLess(move.index('if (!mob)\n\t\treturn'), dead)
+        self.assertEqual(move.count('mob.ghostize()'), 1)
+
     def test_death_notices_without_place(self):
         notice = body(read('code/modules/1713/cmss13_afterlife.dm'), '/proc/death_notice_text(')
         spirit_part = notice.split('if (G && G.is_spirit())', 1)[1].split('\n', 2)[1]

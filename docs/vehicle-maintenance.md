@@ -24,3 +24,42 @@ while a vehicle stands still and nothing breaks at random.
   `parts_attackby()` and `condition_examine()`. The welding repairs in
   `frame.dm` and `movement.dm` now go through `weld_mend()`.
 - Probe: `tests/vehicle_wear/probe.dm`.
+
+## Part 2: doors, glass and panels (`modular_vehicles/vehicle_body_parts.dm`)
+
+Plain walls (`c_wall`, `c_thin`), doors (`c_door`, `c_windoweddoor`) and glass
+(windows, windshields) on a land vehicle are bolt-on parts. Armour, `sub_`,
+`boat_` and a model's own `*_frame` hull sections are not.
+
+- **Off:** a wrench on a frame with an axis; pick the side; 4 s (mechanic
+  trade time). A locked vehicle (`has_door_lock()` and not unlocked) unbolts
+  only from inside (`door_inside()`). The part comes away as an item that
+  keeps the wall list (type, health) and `full`, what it held new.
+- **On:** hold the part with a wrench in the other hand and use it on a frame
+  with an open outer side (no wall, not facing another frame of the same
+  vehicle); 4 s. A bare frame from a vehicle sheet gets its body this way.
+- **Benefits follow the wall:** a door gives cover, keeps weather out and is
+  the only thing the vehicle's lock works on (`opening_walls()`); with no door
+  on a side there is no lock and no cover there. Glass stops light shots and
+  lets you see out; a panel is cover with no view.
+- **Crafting** (steel or glass, Automobiles): car body panel 2 steel, car door
+  3 steel, car window 2 glass, windshield 3 glass, glazed car door 3 glass.
+- **Art:** `icons/obj/vehicles/vehicle_maintenance.dmi` by Fable 5.2 from
+  `tests/sprites/create_vehicle_maintenance.py`: the five loose parts, a car
+  battery, headlight, screw and hydraulic jacks, and overlays for a holed
+  tank (`fuel_leak`), worn wheels and tracks (`wheel_worn`, `track_worn`,
+  four directions, drawn on the wheel below 60) and a jacked corner.
+- Probe: `tests/vehicle_body_parts/probe.dm`.
+
+## Part 3: battery, hand crank, headlights and jacks
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_electrics.dm`; probe `tests/vehicle_electrics/probe.dm`.
+
+Cars and heavy vehicles (not planes, and not rovers, whose electric drive runs off its own pack):
+
+- **Battery.** Every vehicle comes with a full one (`axis.battery_charge`, 0-100, -1 when taken out). A start draws 10; each tile driven with the engine running puts back 0.4, less 0.05 per lit headlight. With no battery or under 10 charge the engine starts by hand crank: the user must stand next to the engine (or start it there with an empty hand), crank for 3 s, and it catches 65% of the time. A wrench on the engine's frame takes the battery out with its charge; hold a battery with a wrench in the other hand to fit one. Recipe: car battery (3 steel, Electricity).
+- **Headlights.** Bolt onto a frame on the front row (no frame of the same vehicle ahead of it). They light while the engine runs and the battery holds charge, and only hits smash them (20% per hit on that frame). A smashed one is cleared with a wrench as broken glass. Recipe: headlight (1 glass, Automobiles). The design check for lamps counts headlights.
+- **Jacks.** Use a screw jack (8 s, Automobiles) or hydraulic jack (3 s, Assembly Line) on a frame with a wheel or track. A jacked vehicle cannot drive. A wrench on a jacked frame takes the wheel or track off (6 s) or lowers the jack. Putting a wheel on an empty corner (drag it onto the frame) needs no jack, and an engine still goes into an empty bay by dragging it there.
+- **Wrench menu.** With several jobs on one frame, the wrench asks which: take off the wheel, lower the jack, unbolt or clear the headlight, take out the battery, or unbolt a door, window or panel (part 2). A locked vehicle is worked on only from inside.
+
+Hooks: `turn_on()` asks `vehicle_starter()` after the fuel checks; engine `update_icon()` calls `refresh_vehicle_lights()`; `do_vehicle_check()` stops on `jacked_frame()`; `wear_running_gear()` calls `charge_battery_tile()`; `parts_hit()`, `parts_attackby()` and `condition_examine()` call the `electrics_` procs; the frame's `update_icon()` calls `add_electrics_overlays()` (states `headlight_on`, `headlight_off`, `headlight_smashed`, 4 dirs, and `jacked`).
