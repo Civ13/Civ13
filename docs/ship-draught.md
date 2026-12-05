@@ -381,6 +381,10 @@ ballast and periscope station reads each hull section's `hull_tile`
 (`<class>_<col>_<row>`), walls and fittings back into a sheet
 (`sub_draught_survey()`).
 
+The submarine pen lays a sheet down piece by piece, hull sections first, and
+launches her by assembling what it set in its bay ([piece-projects.md](piece-projects.md),
+"From a sheet").
+
 The window (`open_sub_designer()`) is a 3-column grid, bow to the top and
 starboard on the right, talking to a `/datum/sub_designer` per drawer. Every
 change is sent as a code; the server answers with `summary_text()`, and Save

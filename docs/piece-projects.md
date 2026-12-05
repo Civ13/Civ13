@@ -22,8 +22,8 @@ see [slipway.md](slipway.md).
 ## Cars and planes
 
 The automobile workshop and the aircraft hangar (`piece_projects` TRUE; the
-shipyard, submarine pen, rover bay and extraction workshop keep only the
-one-go assembly) offer "Start a MODEL piece by piece" for every model. The
+shipyard, rover bay and extraction workshop keep only the one-go assembly,
+and the submarine pen builds piece by piece only from sheets, below) offer "Start a MODEL piece by piece" for every model. The
 plan is made from the press's own `costs(model)`, so it costs exactly what a
 one-go assembly does:
 
@@ -105,3 +105,41 @@ fitted pieces and what was paid towards the next one, by the holder
 (`spent()`, `piece_refund()`), as at the slipway. A slipway building a ship's
 draught gives back only what was paid towards the next piece, since her built
 floors and fittings stay standing on the berth.
+
+## From a sheet
+
+`code/modules/craft/vehicle_sheet_projects.dm`: the presses build their sheets
+the way the slipway builds a ship's draught (`naval/slipway_draught.dm`), each
+piece a real thing set in the bay as soon as it is paid.
+
+- Using a vehicle sheet on the automobile workshop or the aircraft hangar asks
+  "Now, from the stock" (the one-go build in vehicle-sheets.md) or "Piece by
+  piece". A submarine sheet on the submarine pen is always laid down piece by
+  piece, and the pen's menu offers "Lay down a Scout / Explorer piece by
+  piece" from their example sheets (`sheet_project_examples()`).
+- `sheet_project_refusal()` asks what a one-go build asks (the right press,
+  the sheet's checks, the research) and the bay square clear, open deep sea at
+  the pen. Nothing else can start while a sheet is laid down.
+- The plan (`/datum/piece_plan/sheet`, `order` holds each piece's place):
+  a car or plane takes its frames kind by kind from the back row to the front,
+  then its axis with the sheet clipped (where a one-go build puts it), its
+  corner wheels (dragged on, as the wheel stock is for one go) or tracks, the
+  engine and 10 cable of wiring, every other part kind by kind and its stores
+  last. A submarine takes her hull sections stern to bow (6 steel), her
+  controls with the sheet clipped and her stern tank (56 steel), a marine
+  diesel (20 steel, 10 cable) and her fittings. The car's plan costs exactly
+  what the one-go sheet build does.
+- A jig (`vehicle_project_part`, never saved) marks each cell whose frame or
+  section is not in yet. Stacks are paid at the press or at the jig, and
+  wheels dragged onto either, through the same `project_add()` as model
+  projects.
+- "Roll out" ("Launch" at the pen) draws 20 power for the usual assembly time
+  and calls the axis's own `assemble(NORTH)`, as a hand builder does; a plane's
+  stores are then put inside her. If a piece went missing the assembly says
+  what is wrong and the project stays, so it can be fitted by hand.
+- "Abandon" stacks what was paid towards the next piece; the pieces built
+  stay in the bay, as at the slipway.
+- The press saves `sheet_project` (the design code) with `project_done` and
+  `project_paid`; the pieces save as ordinary objects.
+
+Test: `tests/vehicle_papers/sheet_projects_probe.dm`.

@@ -192,10 +192,10 @@ var/global/list/car_workshop_prototypes = list()
 		return
 	// A vehicle sheet is built from the stock (craft/vehicle_sheet_works.dm).
 	if (sheet_offered(I))
-		build_from_sheet(H, I)
+		offer_sheet(H, I)
 		return
 	// A project in the bay takes the materials for its next piece.
-	if (project && istype(I, /obj/item/stack))
+	if ((project || sheet_project) && istype(I, /obj/item/stack))
 		project_add(H, I)
 		return
 	var/key = stock_key(I)
@@ -222,7 +222,7 @@ var/global/list/car_workshop_prototypes = list()
 		powersource.connections |= src
 		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
-	if (project && istype(O, /obj/structure/vehicleparts/movement))
+	if ((project || sheet_project) && istype(O, /obj/structure/vehicleparts/movement))
 		project_add(H, O)
 		return
 	if (O.type == /obj/structure/vehicleparts/movement && stock["wheels"] < 4)
@@ -267,7 +267,7 @@ var/global/list/car_workshop_prototypes = list()
 	var/text = menu_text()
 	if (piece_projects)
 		text += " [project_status()]"
-		if (!project)
+		if (!project && !sheet_project)
 			text += " Or build one piece by piece in the bay: the materials are brought a piece at a time, by anyone, to the press or to the vehicle."
 	var/choice = pick_option(H, text, name, rows)
 	if (!(choice in options) || !use.current() || busy)
