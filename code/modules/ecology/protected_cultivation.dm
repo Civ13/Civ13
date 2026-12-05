@@ -30,11 +30,8 @@
 		var/turf/T = get_turf(src)
 		var/area/A = get_area(T)
 		if (istype(A, /area/caribbean/void/caves) && !istype(src, /obj/structure/farming/plant/mushroom) && !istype(src, /obj/structure/farming/plant/mushroompsy))
-			// No free daylight for young plants underground. Ripe crops
-			// still age, so disconnecting equipment does not preserve them.
-			if (stage >= readyStageMin)
-				return ..(TRUE)
-			if (!greenhouse_has_crop_light(T))
+			// No free daylight for young plants underground.
+			if (stage < readyStageMin && !greenhouse_has_crop_light(T))
 				return ..(FALSE)
 		if (!allow_stage && greenhouse_controls_climate())
 			allow_stage = TRUE

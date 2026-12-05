@@ -28,8 +28,6 @@ var/global/datum/map_fixture/map = new
     var/stage = 1
     var/readyStageMin = 7
     var/readyStageMax = 10
-    var/ripe_age = 0
-    var/ripe_age_steps = 6
     var/vstatic = FALSE
     var/last_growth_sprite = 6
     var/sprite_plant
@@ -93,12 +91,12 @@ var/global/datum/map_fixture/map = new
     del(P)
     P = new(locate(5,1,1))
     P.stage = 10
-    P.ripe_age = P.ripe_age_steps - 1 // last ripe step
     P.growth()
     sleep(3)
-    check(P.stage == 11, "overripe transition changed")
-#ifndef BASELINE
-    check(P.desc == "A dead tomato plant.", "overripe appearance")
+#ifdef BASELINE
+    check(P.stage == 11, "historical overripe appearance")
+#else
+    check(P.stage == 10 && P.readyHarvest(), "mature crop must stay harvestable")
 #endif
     del(P)
     P = new(locate(6,1,1))
