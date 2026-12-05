@@ -101,6 +101,24 @@ var/calories_runtime_error = FALSE
 	P.kidney_filter(10)
 	calories_check(P.water == 0 && P.bladder == 10, "kidney load never drives water below empty")
 
+	// Hunger should lead players to replenish calories, not fill a healthy stomach.
+	var/mob/living/human/notice = calories_body(T)
+	notice.nutrition = 0
+	notice.calories = CALORIE_LEAN
+	notice.handle_starvation()
+	calories_check(!notice.next_hunger_notice && !notice.next_calorie_notice, "an empty stomach with sufficient calories does not warn")
+	notice.nutrition = notice.max_nutrition
+	notice.calories = CALORIE_LEAN - 1
+	notice.handle_starvation()
+	calories_check(notice.next_hunger_notice > world.time && !notice.next_calorie_notice, "lean calorie reserves warn even with a full stomach")
+	notice.next_hunger_notice = world.time + 1 MINUTE
+	var/notice_cooldown = notice.next_hunger_notice
+	notice.handle_starvation()
+	calories_check(notice.next_hunger_notice == notice_cooldown, "the hunger reminder does not repeat before its cooldown")
+	notice.calories = CALORIE_LOW - 1
+	notice.handle_starvation()
+	calories_check(notice.next_calorie_notice > world.time && notice.next_hunger_notice == notice_cooldown, "the hunger cooldown does not delay the critical calorie warning")
+
 	// Hunger is harmless; starvation is an empty store.
 	var/mob/living/human/S = calories_body(T)
 	S.nutrition = 0
@@ -136,6 +154,17 @@ var/calories_runtime_error = FALSE
 	calories_check(M.malnourishment < before && M.malnourishment > 0, "a healthy store and a balanced diet recover malnourishment gradually")
 	M.malnourishment = MALNOURISH_SEVERE
 	calories_check(M.malnourish_stamina_factor() == 0.75 && M.food_slowdown() == 0.75, "severe malnourishment lowers stamina and slows walking")
+
+	// Poor diet and low energy warn independently.
+	var/mob/living/human/N = calories_body(T)
+	N.calories = CALORIE_HEALTHY + 1000
+	N.nutrition = 0
+	for (var/group in diet_groups)
+		N.diet_reserves[group] = 0
+	N.malnourishment = MALNOURISH_MILD - 0.01
+	N.handle_malnourishment()
+	N.handle_starvation()
+	calories_check(N.malnourish_told == MALNOURISH_MILD && !N.next_hunger_notice && !N.next_calorie_notice, "a poor diet with ample calories warns about malnourishment, not hunger")
 
 	// Toilet grace.
 	var/mob/living/human/W = calories_body(T)

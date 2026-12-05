@@ -11,7 +11,7 @@ Hydration is unchanged. Code: `code/modules/diet/calories.dm`; shared numbers:
 | State | Var | Range | What it does |
 |---|---|---|---|
 | Calories | `calories` | 0 to 20,000 kcal (new characters 10,000) | Energy. Work burns it, sleep does not. Only an empty store starves. |
-| Stomach | `nutrition` | 0 to 150% of `max_nutrition` (600) | Hunger only. Fills as food digests, empties faster while overfull. Never damages. |
+| Stomach | `nutrition` | 0 to 150% of `max_nutrition` (600) | How full you are. Empties faster while overfull. Does not trigger hunger warnings or damage. |
 | Malnourishment | `malnourishment` | 0 to 100 | Builds while the store is lean or the diet narrow; slows recovery. |
 
 The four diet groups and scurvy are unchanged ([balanced-diet.md](balanced-diet.md)),
@@ -39,12 +39,13 @@ except that a group already at plenty stores nothing more.
   maximally stuffed stomach takes about 2½ minutes to get back to full awake.
   Only the portion above 100% empties at four times the usual rate; the
   regular rate resumes at 100%. Calorie absorption is unchanged.
-  When the stomach is nearly empty, hunger reminders occur every 5 minutes.
 - Players may eat to 150% (stuffed); a stuffed player walks a little slower.
   The refusal and vomiting limit is `stomach_capacity() + 180`.
 
 ## Starving and malnourishment
 
+- From 2,000 to below 4,000 kcal: a hunger reminder every 5 minutes, even
+  if your stomach is full. An empty stomach alone does not warn.
 - Below 2,000 kcal: weak, a slower walk and a reminder every 3 minutes.
 - At 0 kcal: about 3 toxin damage a minute, occasional stumbling, a reminder
   every minute, slower stamina recovery. Any food stops it.
@@ -52,6 +53,8 @@ except that a group already at plenty stores nothing more.
   three groups are depleted, and a point every 6 seconds at 0 kcal. It falls a
   point a minute above 8,000 kcal with three adequate groups. At 25 stamina
   recovers 25% slower; at 60 the stamina cap drops 25% and walking slows.
+  Malnourishment gets its own stage notices and appears in Body Status.
+  You can be malnourished even when you have plenty of calories.
 - Food no longer heals wounds when eaten. The well-fed bonus to blood
   regrowth needs 4,000 kcal and no malnourishment.
 
