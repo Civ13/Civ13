@@ -47,13 +47,13 @@ class Recovery(unittest.TestCase):
             'pain_source_adapter', ROOT / 'tests/save_movement/source_adapter.py')
         adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(adapter)
-        adapter.FIELDS += ('internal_organs', 'get_organ')
+        adapter.FIELDS += ('internal_organs', 'get_organ', 'ache_location')
 
         def run(pain_source):
             loop = pain_source.split('	// Damage to internal organs hurts a lot.\n', 1)[1]
             loop = loop.split('\n	if(prob(2))', 1)[0]
             limb = SimpleNamespace(pain=0)
-            injury = SimpleNamespace(damage=35, status=0, parent_organ='chest')
+            injury = SimpleNamespace(damage=35, status=0, parent_organ='chest', ache_location=lambda _: 'in your chest')
             body = SimpleNamespace(internal_organs=[injury], get_organ=lambda _: limb)
             messages = []
 
@@ -84,7 +84,7 @@ class Recovery(unittest.TestCase):
         human = source('code/game/mob/living/carbon/human/human.dm')
         exam = human.split('/mob/living/human/proc/exam_self()', 1)[1].split(
             '/mob/living/human/print_flavor_text', 1)[0]
-        self.assertIn('feels_pain && org.can_feel_pain() && org.internal_ache_damage() > 0', exam)
+        self.assertIn('feels_pain && org.can_feel_pain()', exam)
         self.assertLess(exam.index('possible internal injury'), exam.index('status = " OK"'))
         self.assertIn('feels_pain && H.getToxLoss() >= 10', exam)
         self.assertIn('Illness, poisoning or starvation can make you feel this way', exam)

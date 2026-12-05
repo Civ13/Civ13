@@ -1012,8 +1012,10 @@ var/list/coefflist = list()
 				if (!org.is_usable())//it useless
 					status = "</b> USELESS!</b>"
 
-				if (feels_pain && org.can_feel_pain() && org.internal_ache_damage() > 0)
-					status = status ? "[status] || deep ache" : " deep ache (possible internal injury)"
+				if (feels_pain && org.can_feel_pain())
+					var/ache_location = org.internal_ache_location()
+					if (ache_location)
+						status = status ? "[status] || deep ache [ache_location]" : " deep ache [ache_location] (possible internal injury)"
 
 				var/dirt = H.part_dirt_status(org)
 				if (dirt)
