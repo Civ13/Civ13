@@ -95,7 +95,6 @@ class Fixture:
         self.load_dilation_resets = []
         self.env = dict(persistence_active_operation=None, persistence_save_in_progress=False, persistence_admission_identity=None,
                         persistence_load_recovery_required=False, world_z_budget=NS(active=False),
-                        transfer_bridge=NS(ship_placement_fault=False),
                         processes=NS(time_track=NS(ignore_load_dilation=lambda: self.load_dilation_resets.append(
                             self.env["persistence_active_operation"].kind))),
                         # Practice rooms own no saved state; their close hook is covered by tests/practice_rooms.
@@ -156,7 +155,7 @@ class Fixture:
                                               ('withdraw', 'src'))}
         self.env['new_operation'] = self.operation
         self.backend = project(functions, '/map_storage/proc/run_world_operation', 'src, kind, operation=None', self.env, True)
-        self.store = NS(dimension_recovery_required=False, dimension_budget_hold=False, debug_recovery_hold=False,
+        self.store = NS(dimension_recovery_required=False, dimension_budget_hold=False, debug_recovery_hold=False, ship_placement_fault=False,
                         report_save_child_capture_failure=lambda operation: None)
     def operation(self):
         op = NS(storage=None, kind=None, admission_identity=object(), backend_started=False, contents_started=False,

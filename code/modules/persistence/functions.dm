@@ -887,7 +887,7 @@ var/global/datum/persistence_admission_identity
 	if(kind == "save" && storage.debug_recovery_hold)
 		return null
 	// Preserve the last complete checkpoint if a ship only partially built.
-	if(kind == "save" && transfer_bridge?.ship_placement_fault)
+	if(kind == "save" && storage.ship_placement_fault)
 		return null
 	if(transaction && transaction != persistence_restart) return null
 	var/restart_owner = transaction == persistence_restart && transaction
@@ -1389,6 +1389,8 @@ var/global/world_save_notice_started = null
 /map_storage
 	var/tmp/datum/persistence_restore_policy/restore_policy
 	var/tmp/debug_recovery_hold = FALSE
+	// A partial ship arrival must not replace the last complete checkpoint.
+	var/tmp/ship_placement_fault = FALSE
 	var/tmp/datum/save_debug_recovery/debug_recovery_session
 	var/tmp/restore_cleanup_error
 

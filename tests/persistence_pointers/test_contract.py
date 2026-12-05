@@ -231,7 +231,7 @@ class PointerContracts(unittest.TestCase):
     def test_partial_ship_placement_blocks_save_but_allows_checkpoint_reload(self):
         from test_guard import Fixture
         f = Fixture()
-        f.env['transfer_bridge'].ship_placement_fault = True
+        f.store.ship_placement_fault = True
         self.assertIsNone(f.begin(f.store, 'save'))
         self.assertEqual(f.save_results, [])
         load = f.begin(f.store, 'load')

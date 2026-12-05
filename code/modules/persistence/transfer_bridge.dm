@@ -28,7 +28,6 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// Exact claims retained across missed HTTP replies, never across world loads.
 	var/list/ship_placement_claims = list()
 	var/list/ship_placement_applied = list()
-	var/ship_placement_fault = FALSE
 	var/list/ship_placement_capture
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
@@ -297,7 +296,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	deferred_agent_departures = null
 	ship_placement_claims = list()
 	ship_placement_applied = list()
-	ship_placement_fault = FALSE
+	map_storage.ship_placement_fault = FALSE
 	ship_placement_capture = null
 	managed_join_attempts = null
 	loaded_source_death_candidates = null
@@ -484,7 +483,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Retry a committed ship as one batch. No successful placement is exposed
 // to players or acknowledged by the agent before a world save captures it.
 /datum/transfer_bridge/proc/poll_ship_placement(transfer_id)
-	if(!ready() || ship_placement_fault || persistence_active_operation || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
+	if(!ready() || map_storage.ship_placement_fault || persistence_active_operation || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
 	var/list/claims = ship_placement_claims
 	var/list/claim = claims[transfer_id]
 	if(!claim)
@@ -516,7 +515,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	catch(var/exception/error)
 		// An unexpected partial build is not safe to release or save. A reload
 		// of the preceding completed checkpoint voids the tentative credit.
-		ship_placement_fault = TRUE
+		map_storage.ship_placement_fault = TRUE
 		message_admins("Ship arrival hit an unexpected build error. Saves are held until the last complete checkpoint is reloaded.")
 		log_game("Transfer bridge: ship placement failed ([error]); reload the last complete checkpoint.")
 		return
