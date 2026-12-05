@@ -2,7 +2,10 @@
 // (generic panel sections) and the chat line shown on walking in. Laid out by Fable 5.2.
 
 /// Returns the window title: the room's name, the region's where no described room is being read, or a plain default.
-/datum/room_view/proc/room_view_title(obj/structure/room_description/D)
+/datum/room_view/proc/room_view_title(list/markers)
+	if (length(markers) > 1)
+		return editing ? "Describe This Room" : "Look Around"
+	var/obj/structure/room_description/D = length(markers) ? markers[1] : null
 	if (D && length(D.room_name))
 		return D.room_name
 	if (editing)
@@ -13,6 +16,61 @@
 			return region[1]
 	return "Look Around"
 
+// A joined room has no single owner of its exit names: the first description
+// that renamed an exit names it.
+/// Returns the name shown for exit key of a room holding markers, given its plain name.
+/proc/room_view_exit_name(list/markers, key, default_name)
+	for (var/obj/structure/room_description/D in markers)
+		var/shown = D.exit_name(key, default_name)
+		if (shown != default_name)
+			return shown
+	return default_name
+
+// Renovation joined rooms that each had a description. Reading and editing
+// look alike here, since nothing can be edited until one is kept: a note
+// saying why there are several, then each description as it reads alone (the
+// detail being looked at opens under the description that has it), then the
+// choice of which to keep for those allowed to make it, then the exits.
+/// Returns the panel sections for a room holding more than one description.
+/datum/room_view/proc/room_view_joined_sections(list/tiles, list/markers, refusal)
+	var/list/sections = list()
+	var/list/why = list("This room's walls have changed, and it now takes in [markers.len] rooms that each had a description. All of them are shown until one is kept for the whole room.")
+	sections += list(panel_section("[markers.len] descriptions in one room", notes = why))
+
+	var/list/choices = list()
+	var/number = 0
+	for (var/obj/structure/room_description/D in markers)
+		number++
+		var/label = length(D.room_name) ? D.room_name : "Description [number]"
+		var/list/names = D.detail_names()
+		var/list/looks = list()
+		for (var/detail in names)
+			looks += list(panel_button(detail, "detail", detail, FALSE, selected_detail == detail))
+		var/list/text = list()
+		if (length(D.room_text))
+			text += D.room_text
+		if (names.len)
+			text += "Look closer at:"
+		sections += list(panel_section(label, notes = text, buttons = looks, empty = text.len ? null : "Nothing is written here."))
+		if (selected_detail && (selected_detail in names))
+			sections += list(panel_section(selected_detail, notes = list(D.room_details[selected_detail])))
+		choices += list(panel_item(label, null, list(panel_button("Keep this one", "keep", "\ref[D]"))))
+
+	if (!refusal)
+		sections += list(panel_section("Keep one for the whole room", notes = list("Keeping one erases the other[markers.len > 2 ? "s" : ""]. The room can be edited again once it has a single description."), items = choices))
+
+	var/list/exits = room_description_exits(tiles)
+	var/list/leave = list()
+	for (var/key in exits)
+		var/list/exit = exits[key]
+		leave += list(panel_button(room_view_exit_name(markers, key, exit[1]), "exit", key))
+	if (leave.len)
+		sections += list(panel_section("Exits", buttons = leave))
+
+	if (editing)
+		sections += list(panel_section(refusal ? "Describe this room" : null, buttons = list(panel_button("Just look around", "edit_mode")), empty = refusal))
+	return sections
+
 // Reading: one section with the room's name, its text and a button per detail;
 // the detail being looked at opens in its own section underneath, so the
 // buttons never move. Editing: name and description, then the details, then
@@ -20,7 +78,10 @@
 // and the reason. Outdoors, or in a room nobody has described, the region's
 // own Look Around text is the main content.
 /// Returns the panel sections for the room the viewer stands in, for reading or editing.
-/datum/room_view/proc/room_view_sections(list/tiles, obj/structure/room_description/D, refusal)
+/datum/room_view/proc/room_view_sections(list/tiles, list/markers, refusal)
+	if (length(markers) > 1 && islist(tiles))
+		return room_view_joined_sections(tiles, markers, refusal)
+	var/obj/structure/room_description/D = length(markers) ? markers[1] : null
 	var/list/sections = list()
 	var/described = D && D.has_text()
 	var/list/names = D ? D.detail_names() : list()
@@ -105,8 +166,8 @@
 // The name in bold, the description under it, one quiet line naming the
 // details, then the exits as bracketed links that walk the reader there.
 // The fields hold plain text, so they are encoded here.
-/// Returns the Flavor chat line shown to someone walking into the described room D.
-/proc/room_description_chat_line(obj/structure/room_description/D)
+/// Returns the untyped chat HTML for description D; with_exits adds the exits line, named from name_from (default D alone).
+/proc/room_description_chat_body(obj/structure/room_description/D, with_exits = TRUE, list/name_from)
 	var/list/lines = list()
 	if (length(D.room_name))
 		lines += "<b>[html_encode(D.room_name)]</b>"
@@ -115,11 +176,33 @@
 	var/list/names = D.detail_names()
 	if (names.len)
 		lines += "<small>Look Around to look closer at: [html_encode(jointext(names, ", "))].</small>"
-	var/list/exits = room_description_exits(D.room_tiles)
+	var/list/exits = with_exits ? room_description_exits(D.room_tiles) : null
 	if (length(exits))
+		if (!name_from)
+			name_from = list(D)
 		var/list/links = list()
 		for (var/key in exits)
 			var/list/exit = exits[key]
-			links += "\[<a href='byond://?src=\ref[D];room_exit=[url_encode(key)]'>[html_encode(D.exit_name(key, exit[1]))]</a>\]"
+			links += "\[<a href='byond://?src=\ref[D];room_exit=[url_encode(key)]'>[html_encode(room_view_exit_name(name_from, key, exit[1]))]</a>\]"
 		lines += "Exits: [jointext(links, " ")]"
-	return CHAT_TYPED(CHAT_FLAVOR, "<span class='room_description'>[jointext(lines, "<br>")]</span>")
+	return "<span class='room_description'>[jointext(lines, "<br>")]</span>"
+
+/// Returns the Flavor chat line shown to someone walking into the described room D.
+/proc/room_description_chat_line(obj/structure/room_description/D)
+	return CHAT_TYPED(CHAT_FLAVOR, room_description_chat_body(D))
+
+// A joined room reads as one Flavor message: each description in turn, the
+// exits once under the last, then a quiet note on why there are several.
+/// Returns the Flavor chat HTML shown to someone walking into the room holding markers, or null for none.
+/proc/room_description_chat_lines(list/markers)
+	if (!length(markers))
+		return null
+	if (markers.len == 1)
+		return room_description_chat_line(markers[1])
+	var/list/parts = list()
+	var/number = 0
+	for (var/obj/structure/room_description/D in markers)
+		number++
+		parts += room_description_chat_body(D, number == markers.len, markers)
+	parts += "<span class='room_description'><small>This room holds [markers.len] descriptions since its walls changed. Look Around to read them.</small></span>"
+	return CHAT_TYPED(CHAT_FLAVOR, jointext(parts, "<br>"))

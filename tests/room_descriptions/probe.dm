@@ -87,7 +87,7 @@ var/list/room_fixture_failures = list()
 	D.set_room_name("The Brackish Lantern")
 
 	room_fixture_check(room_description_in(room_description_tiles(locate(8, 6, 1))) == D, "the whole saloon reads the same description")
-	room_fixture_check(room_description_index && room_description_index[locate(8, 6, 1)] == D && !room_description_index[locate(6, 3, 1)], "every floor tile and no doorway is indexed for walking in")
+	room_fixture_check(room_description_index && room_description_key(room_description_index[locate(8, 6, 1)]) == room_description_key(list(D)) && !room_description_index[locate(6, 3, 1)], "every floor tile and no doorway is indexed for walking in")
 	room_fixture_check(room_description_refusal(stranger, tiles, D), "a stranger cannot rewrite someone else's room")
 	room_fixture_check(!room_description_refusal(owner, tiles, D), "the author's house can change it")
 	room_fixture_check(!room_description_for_writing(stranger), "writing as a stranger is refused")
@@ -103,11 +103,11 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(findtext(line, "chattype-flavor") && findtext(line, "The Brackish Lantern") && findtext(line, "notches, mantel"), "the walk-in line is Flavor chat with the name and details")
 
 	var/datum/room_view/V = new(owner, FALSE)
-	var/list/sections = V.room_view_sections(tiles, D, null)
+	var/list/sections = V.room_view_sections(tiles, list(D), null)
 	var/list/first = sections[1]
 	room_fixture_check(first["title"] == "The Brackish Lantern", "Look Around opens on the room's name")
 	V.selected_detail = "notches"
-	sections = V.room_view_sections(tiles, D, null)
+	sections = V.room_view_sections(tiles, list(D), null)
 	var/found = FALSE
 	for (var/list/S in sections)
 		if (S["title"] == "notches")
@@ -122,7 +122,7 @@ var/list/room_fixture_failures = list()
 	region = region_look_around()
 	room_fixture_check(region && region[1] == "The Open Land", "an unlisted region falls back to the default text")
 	V.viewer.forceMove(locate(6, 1, 1))
-	sections = V.room_view_sections(null, null, "outside")
+	sections = V.room_view_sections(null, list(), "outside")
 	first = sections[1]
 	room_fixture_check(first["title"] == "The Open Land", "Look Around outdoors shows the region text")
 	V.viewer.forceMove(locate(5, 5, 1))
@@ -133,6 +133,63 @@ var/list/room_fixture_failures = list()
 	F["/format_version"] << 2
 	F["/fixture_room"] << map_storage.BuildVarDirectory(F, D, 1)
 	F.Flush()
+	room_fixture_renovate(owner, stranger, D)
+
+// The storeroom north of the saloon shares its wall at y = 7.
+/proc/room_fixture_build_storeroom()
+	var/area/caribbean/roofed/roof = get_area(locate(5, 5, 1))
+	for (var/x in 3 to 9)
+		for (var/y in 8 to 10)
+			var/turf/T = locate(x, y, 1)
+			roof.contents += T
+			if (x == 3 || x == 9 || y == 10)
+				new /obj/covers/wood_wall(T)
+
+// Val's renovation case: knock down the wall between two described rooms.
+/proc/room_fixture_renovate(mob/living/human/owner, mob/living/human/stranger, obj/structure/room_description/saloon)
+	room_fixture_build_storeroom()
+	owner.forceMove(locate(5, 8, 1))
+	var/obj/structure/room_description/store = room_description_for_writing(owner)
+	room_fixture_check(store && store != saloon && store.set_room_name("The Storeroom") && store.set_room_text("Sacks of flour and a cold draught."), "the storeroom gets its own description")
+	room_fixture_check(room_description_key(room_description_index[locate(5, 8, 1)]) == room_description_key(list(store)) && room_description_key(room_description_index[locate(5, 5, 1)]) == room_description_key(list(saloon)), "two rooms, two descriptions")
+	var/list/store_tiles = room_description_tiles(get_turf(owner))
+	var/datum/room_view/V = new(owner, TRUE)
+	V.shown_tiles = store_tiles
+	V.shown_key = room_description_key(list(store))
+	var/last = room_description_key(list(store))
+
+	// Knock the wall down.
+	var/turf/gap = locate(5, 7, 1)
+	for (var/obj/covers/C in gap)
+		qdel(C)
+	var/list/joined = room_description_tiles(get_turf(owner))
+	room_fixture_check(joined && joined.len == 26, "with the wall gone the saloon and storeroom are one room")
+	var/list/look = room_description_all(joined)
+	room_fixture_check(look.len == 2 && look[1] == saloon && look[2] == store, "Look Around finds both descriptions, saloon first")
+	var/list/entered = room_description_entering(locate(5, 5, 1), last)
+	room_fixture_check(entered && entered[1] == room_description_key(look), "walking into the joined room reads the same two descriptions as Look Around")
+	room_fixture_check(room_description_key(room_description_index[locate(5, 8, 1)]) == room_description_key(look) && room_description_key(room_description_index[gap]) == room_description_key(look), "every tile of the joined room, the old wall too, now walks in to both")
+	room_fixture_check(!room_description_entering(locate(5, 8, 1), entered[1]), "walking around inside the joined room shows nothing new")
+	var/line = room_description_chat_lines(look)
+	room_fixture_check(findtext(line, "The Brackish Lantern") && findtext(line, "The Storeroom"), "the walk-in text keeps both descriptions")
+	room_fixture_check(saloon.room_name == "The Brackish Lantern" && store.room_name == "The Storeroom", "neither description is lost")
+	room_fixture_check(!room_description_for_writing(owner), "editing waits until one description is kept")
+
+	// An edit opened before the wall came down is cancelled.
+	var/before = saloon.detail_names().len
+	V.ui_act("remove_detail", list("value" = "notches"), owner, null)
+	room_fixture_check(saloon.detail_names().len == before, "an edit from a window opened before the renovation is cancelled")
+	room_fixture_check(!V.write_target(store_tiles, room_description_key(list(store))), "an edit typed before the renovation saves nothing")
+
+	room_fixture_check(!room_description_keep(stranger, saloon), "a stranger cannot pick between someone else's descriptions")
+	room_fixture_check(room_description_keep(owner, saloon) && QDELETED(store) && !QDELETED(saloon), "the builder keeps the saloon's description for the joined room")
+	room_fixture_check(room_description_key(room_description_index[locate(5, 8, 1)]) == room_description_key(list(saloon)) && room_description_for_writing(owner) == saloon, "the kept description covers the whole room and can be edited again")
+
+	// Build the wall back: the storeroom is its own, undescribed room again.
+	new /obj/covers/wood_wall(gap)
+	entered = room_description_entering(locate(5, 8, 1), null)
+	room_fixture_check(!entered && !room_description_index[locate(5, 8, 1)] && room_description_key(room_description_index[locate(5, 5, 1)]) == room_description_key(list(saloon)), "after the wall goes back up, the next visitor's storeroom no longer reads the saloon")
+	owner.forceMove(locate(5, 5, 1))
 
 /proc/room_fixture_restore(mob/living/human/owner, mob/living/human/stranger)
 	var/savefile/F = new("room.sav")
@@ -149,7 +206,7 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(D.room_name == "The Brackish Lantern" && findtext(D.room_text, "\[notches\]"), "name and description survive the restart")
 	var/list/names = D.detail_names()
 	room_fixture_check(names.len == 2 && names[1] == "notches" && names[2] == "mantel" && findtext(D.room_details["notches"], "still pale"), "details survive in order")
-	room_fixture_check(room_description_index && room_description_index[locate(4, 4, 1)] == D, "the loaded description is indexed again for walking in")
+	room_fixture_check(room_description_index && room_description_key(room_description_index[locate(4, 4, 1)]) == room_description_key(list(D)), "the loaded description is indexed again for walking in")
 	var/list/tiles = room_description_tiles(get_turf(owner))
 	room_fixture_check(room_description_in(tiles) == D, "Look Around finds it after the restart")
 	room_fixture_check(!room_description_refusal(owner, tiles, D) && room_description_refusal(stranger, tiles, D), "authorship survives the restart")

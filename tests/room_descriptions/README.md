@@ -12,5 +12,11 @@ panel, the walk-in chat line and region texts, and saves the description with
 the production serializer. The second rebuilds the same walls, loads the save
 and checks every field, the walk-in index, authorship and clearing.
 
+The first launch also runs the renovation case: a described storeroom shares the
+saloon's north wall; knocking the wall down joins the rooms, walk-in text and Look
+Around both read the two descriptions, editing waits until one is kept, an edit
+from a window opened before the change is cancelled, a stranger cannot pick, the
+builder keeps one, and building the wall back separates the rooms again.
+
 The chat side is covered by `tests/chat/chat-filter.browser.test.js` (Flavor tab).
 No live client was used.

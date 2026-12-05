@@ -18,9 +18,13 @@
 //
 // Walking into a described room shows its description once in chat, filed
 // under the Flavor chat tab (CHAT_FLAVOR). Steps only look the tile up in
-// room_description_index, so movement never searches the building; each
-// marker re-reads its room when it changes, after load, and when its tiles
-// are older than ROOM_DESC_REFRESH.
+// room_description_index; the room is re-read when its descriptions change,
+// after load, and each time someone walks into it, so walk-in text and Look
+// Around always read the same room.
+//
+// Renovation: knocking down a wall can join two described rooms. Both
+// descriptions are kept and shown until someone allowed to describe both
+// keeps one. Any edit opened before the room's walls changed is cancelled.
 // The data and actions live here; the window layout and the chat line are in
 // room_descriptions_view.dm.
 
@@ -30,14 +34,13 @@
 #define ROOM_DESC_DETAILS 3
 #define ROOM_DESC_DETAIL_NAME_MAX 24
 #define ROOM_DESC_DETAIL_TEXT_MAX 200
-#define ROOM_DESC_REFRESH (5 MINUTES)
 #define ROOM_DESC_EXITS 6
 #define ROOM_DESC_EXIT_NAME_MAX 24
 
 // Lazy runtime indexes (never an eager global list, see civ13-global-init-limit).
-/// Tile -> the room description covering it.
+/// Tile -> the room descriptions covering it, in room_description_all() order (one shared list per room).
 var/global/list/room_description_index = null
-/// Player ckey -> ref of the room description they last walked into.
+/// Player ckey -> room_description_key() of the room they last walked into.
 var/global/list/room_description_last_seen = null
 /// config/region_look_around.json, read once.
 var/global/list/region_look_around_cache = null
@@ -101,30 +104,48 @@ var/global/list/region_look_around_cache = null
 	reindex()
 
 /obj/structure/room_description/Destroy()
+	var/list/others = room_description_index ? room_description_index[loc] : null
+	others = islist(others) ? others - src : null
 	unindex()
-	return ..()
+	. = ..()
+	// A description that shared this room now has it to itself.
+	for (var/obj/structure/room_description/D in others)
+		if (!QDELETED(D))
+			D.reindex()
 
 /// Removes this description's tiles from the room index.
 /obj/structure/room_description/proc/unindex()
 	if (room_description_index && islist(room_tiles))
 		for (var/turf/T in room_tiles)
-			if (room_description_index[T] == src)
+			var/list/here = room_description_index[T]
+			if (islist(here) && (src in here))
 				room_description_index -= T
 	room_tiles = null
 
+// Re-reads the room around this description and indexes its tiles to every
+// description standing in it. Descriptions that shared its old room but no
+// longer do (a wall went up between them) re-read their own rooms.
 /// Re-reads the room around this description and indexes its tiles.
 /obj/structure/room_description/proc/reindex()
+	var/list/before = room_description_index ? room_description_index[loc] : null
+	before = islist(before) ? before.Copy() : list()
 	unindex()
 	room_tiles_at = world.time
-	if (QDELETED(src) || !isturf(loc))
-		return
-	var/list/tiles = room_description_tiles(loc)
-	if (!tiles)
-		return
-	room_tiles = tiles
-	LAZYINITLIST(room_description_index)
-	for (var/turf/T in tiles)
-		room_description_index[T] = src
+	var/list/markers = list()
+	if (!QDELETED(src) && isturf(loc))
+		var/list/tiles = room_description_tiles(loc)
+		if (tiles)
+			markers = room_description_all(tiles)
+			LAZYINITLIST(room_description_index)
+			for (var/obj/structure/room_description/D in markers)
+				D.unindex()
+				D.room_tiles = tiles
+				D.room_tiles_at = world.time
+			for (var/turf/T in tiles)
+				room_description_index[T] = markers
+	for (var/obj/structure/room_description/D in before)
+		if (D != src && !QDELETED(D) && !(D in markers))
+			D.reindex()
 
 // The marker is never hit, pushed, burned or pulled; it is text, not a thing.
 /obj/structure/room_description/ex_act(severity)
@@ -300,15 +321,53 @@ var/global/list/region_look_around_cache = null
 				return null
 	return queue
 
-/// Returns the description marker among tiles, or null.
-/proc/room_description_in(list/tiles)
+// Every description standing among tiles, in a fixed order (south to north,
+// then west to east), so walk-in text and Look Around list them the same way.
+/// Returns all room descriptions among tiles, ordered by position.
+/proc/room_description_all(list/tiles)
+	. = list()
 	if (!islist(tiles))
-		return null
+		return
+	var/list/order = list()
 	for (var/turf/T in tiles)
-		var/obj/structure/room_description/D = locate() in T
-		if (D && !QDELETED(D))
-			return D
-	return null
+		for (var/obj/structure/room_description/D in T)
+			if (!QDELETED(D))
+				order[D] = T.y * 10000 + T.x
+	while (order.len)
+		var/obj/structure/room_description/best = null
+		for (var/obj/structure/room_description/D in order)
+			if (!best || order[D] < order[best])
+				best = D
+		. += best
+		order -= best
+
+/// Returns the first description marker among tiles, or null.
+/proc/room_description_in(list/tiles)
+	var/list/all = room_description_all(tiles)
+	return all.len ? all[1] : null
+
+/// Returns a text key naming exactly this set of descriptions.
+/proc/room_description_key(list/markers)
+	if (!length(markers))
+		return null
+	var/list/refs = list()
+	for (var/D in markers)
+		refs += "\ref[D]"
+	return jointext(refs, ",")
+
+/// Returns TRUE when two room tile lists hold exactly the same tiles.
+/proc/room_description_same_tiles(list/a, list/b)
+	if (!islist(a) || !islist(b))
+		return !islist(a) && !islist(b)
+	if (a.len != b.len)
+		return FALSE
+	var/list/seen = list()
+	for (var/T in a)
+		seen[T] = TRUE
+	for (var/T in b)
+		if (!seen[T])
+			return FALSE
+	return TRUE
 
 // --- Who may read and write ------------------------------------------------------
 
@@ -373,7 +432,11 @@ var/global/list/region_look_around_cache = null
 /// Returns the room description H may write to, creating it when needed, or null.
 /proc/room_description_for_writing(mob/living/human/H)
 	var/list/tiles = room_description_tiles(get_turf(H))
-	var/obj/structure/room_description/D = room_description_in(tiles)
+	var/list/markers = room_description_all(tiles)
+	if (markers.len > 1)
+		to_chat(H, SPAN_WARNING("Since its walls changed, this room holds [markers.len] descriptions. Keep one in Describe This Room before editing."))
+		return null
+	var/obj/structure/room_description/D = markers.len ? markers[1] : null
 	var/refusal = room_description_refusal(H, tiles, D)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
@@ -387,6 +450,28 @@ var/global/list/region_look_around_cache = null
 		D.author_house = faction_house_key(H)
 		D.author_name = H.real_name
 	return D
+
+// After renovation joined rooms: H keeps one description and the rest are
+// erased. H must be allowed to change every one of them.
+/// Keeps description keep in H's room and erases the others. Returns TRUE on success.
+/proc/room_description_keep(mob/living/human/H, obj/structure/room_description/keep)
+	var/list/tiles = room_description_tiles(get_turf(H))
+	var/list/markers = room_description_all(tiles)
+	if (markers.len < 2 || !(keep in markers))
+		return FALSE
+	for (var/obj/structure/room_description/D in markers)
+		var/refusal = room_description_refusal(H, tiles, D)
+		if (refusal)
+			to_chat(H, SPAN_WARNING(refusal))
+			return FALSE
+	if (persistence_admission_blocked())
+		to_chat(H, SPAN_WARNING("The world is saving. Try again in a moment."))
+		return FALSE
+	for (var/obj/structure/room_description/D in markers)
+		if (D != keep)
+			qdel(D)
+	keep.reindex()
+	return TRUE
 
 /// Marks the description as changed now.
 /obj/structure/room_description/proc/touch()
@@ -456,22 +541,39 @@ var/global/list/region_look_around_cache = null
 /mob/living/human/proc/room_description_step()
 	if (!room_description_index || !ckey || !client)
 		return
-	var/obj/structure/room_description/D = room_description_index[loc]
-	if (D && (QDELETED(D) || world.time - D.room_tiles_at > ROOM_DESC_REFRESH))
-		if (!QDELETED(D))
-			D.reindex()
-		D = room_description_index ? room_description_index[loc] : null
-	var/seen = D ? "\ref[D]" : null
-	if (room_description_last_seen && room_description_last_seen[ckey] == seen)
+	var/last = room_description_last_seen ? room_description_last_seen[ckey] : null
+	var/list/entered = room_description_entering(loc, last)
+	if (!entered)
 		return
+	var/seen = entered[1]
 	LAZYINITLIST(room_description_last_seen)
-	if (seen)
-		room_description_last_seen[ckey] = seen
-	else
+	if (!seen)
 		room_description_last_seen -= ckey
 		return
-	if (D.has_text() && room_description_can_look(src))
-		to_chat(src, room_description_chat_line(D))
+	room_description_last_seen[ckey] = seen
+	if (room_description_can_look(src))
+		var/line = room_description_chat_lines(entered[2])
+		if (line)
+			to_chat(src, line)
+
+// What a step onto T means for someone who last walked into the room keyed
+// last: null when nothing changed, else list(key or null, descriptions).
+// Walking into a room re-reads it first, so walls built or knocked down since
+// it was last read count, and the result matches Look Around.
+/// Returns null when stepping onto T changes nothing, else list(room key, descriptions).
+/proc/room_description_entering(turf/T, last)
+	var/list/markers = room_description_index ? room_description_index[T] : null
+	var/seen = room_description_key(markers)
+	if (seen == last)
+		return null
+	if (markers)
+		var/obj/structure/room_description/D = markers[1]
+		D.reindex()
+		markers = room_description_index ? room_description_index[T] : null
+		seen = room_description_key(markers)
+		if (seen == last)
+			return null
+	return list(seen, markers ? markers.Copy() : list())
 
 // --- Verbs ----------------------------------------------------------------------
 
@@ -498,6 +600,10 @@ var/global/list/region_look_around_cache = null
 	var/mob/living/human/viewer
 	var/editing = FALSE
 	var/selected_detail = null
+	/// The room tiles and descriptions the window last showed; edits started
+	/// from a window showing an older layout are cancelled.
+	var/list/shown_tiles = null
+	var/shown_key = null
 
 /datum/room_view/New(mob/living/human/H, edit)
 	viewer = H
@@ -536,24 +642,47 @@ var/global/datum/topic_state/room_view/room_view_state = new
 	V.ui_interact(H)
 
 /// Returns the room tiles and marker the viewer stands in, as list(tiles, marker).
+/// Returns the room tiles and descriptions the viewer stands in, as list(tiles, markers).
 /datum/room_view/proc/current_room()
 	var/list/tiles = room_description_tiles(get_turf(viewer))
-	return list(tiles, room_description_in(tiles))
+	return list(tiles, room_description_all(tiles))
+
+// After a prompt: the description to write to, or null when the room's
+// walls or descriptions changed while the viewer was typing.
+/// Returns the writable description after a prompt, or null when the room changed since before_tiles and before_key.
+/datum/room_view/proc/write_target(list/before_tiles, before_key)
+	var/list/now = room_description_tiles(get_turf(viewer))
+	if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now)) != before_key)
+		to_chat(viewer, SPAN_WARNING("The room changed while you were writing, so nothing was saved. Look Around again."))
+		return null
+	return room_description_for_writing(viewer)
 
 /datum/room_view/ui_actions(ui_key)
-	return list("detail", "exit", "rename_exit", "edit_mode", "set_name", "set_text", "add_detail", "edit_detail", "remove_detail", "clear")
+	return list("detail", "exit", "rename_exit", "keep", "edit_mode", "set_name", "set_text", "add_detail", "edit_detail", "remove_detail", "clear")
 
 /datum/room_view/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (user != viewer)
 		return
 	var/list/room = current_room()
 	var/list/tiles = room[1]
-	var/obj/structure/room_description/D = room[2]
-	var/refusal = room_description_refusal(viewer, tiles, D)
-	if (selected_detail && (!D || !(selected_detail in D.detail_names())))
-		selected_detail = null
-	var/list/sections = room_view_sections(tiles, D, refusal)
-	open_tgui(user, ui_key, "panel.tmpl", room_view_title(D), 460, editing ? 560 : 380, list("sections" = sections), ui, force_open, room_view_state, TRUE)
+	var/list/markers = room[2]
+	shown_tiles = tiles
+	shown_key = room_description_key(markers)
+	// May the viewer change every description here? (One, or each of a joined room's.)
+	var/refusal = room_description_refusal(viewer, tiles, null)
+	for (var/obj/structure/room_description/D in markers)
+		refusal = room_description_refusal(viewer, tiles, D)
+		if (refusal)
+			break
+	if (selected_detail)
+		var/found = FALSE
+		for (var/obj/structure/room_description/D in markers)
+			if (selected_detail in D.detail_names())
+				found = TRUE
+		if (!found)
+			selected_detail = null
+	var/list/sections = room_view_sections(tiles, markers, refusal)
+	open_tgui(user, ui_key, "panel.tmpl", room_view_title(markers), 460, editing ? 560 : 380, list("sections" = sections), ui, force_open, room_view_state, TRUE)
 
 /datum/room_view/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (user != viewer || !room_description_can_look(viewer))
@@ -569,23 +698,44 @@ var/global/datum/topic_state/room_view/room_view_state = new
 		if ("exit")
 			room_description_walk_exit(viewer, value)
 			return TRUE
-	// Every change below prompts first, then rechecks the room and the right
-	// to change it, since the reader may have moved or lost the deed.
+	// Every change below is refused when the window showed an older layout,
+	// prompts, then rechecks the room and the right to change it, since the
+	// walls may have changed or the reader moved or lost the deed meanwhile.
 	var/client/asker = viewer.client
-	var/obj/structure/room_description/D = room_description_in(room_description_tiles(get_turf(viewer)))
+	var/list/before_tiles = room_description_tiles(get_turf(viewer))
+	var/list/before_markers = room_description_all(before_tiles)
+	var/before_key = room_description_key(before_markers)
+	if (!room_description_same_tiles(before_tiles, shown_tiles) || before_key != shown_key)
+		to_chat(viewer, SPAN_WARNING("This room has changed since the window last showed it. Check it again before editing."))
+		return TRUE
+	var/obj/structure/room_description/D = before_markers.len ? before_markers[1] : null
 	switch (action)
+		if ("keep")
+			var/obj/structure/room_description/keep = istext(value) ? locate(value) : null
+			if (!istype(keep) || !(keep in before_markers) || before_markers.len < 2)
+				return TRUE
+			var/sure = player_alert(viewer, "Keep [length(keep.room_name) ? keep.room_name : "this description"] for the whole room and erase the other [before_markers.len - 1]?", "Keep one description", list("Keep it", "Cancel"))
+			if (sure != "Keep it" || viewer.client != asker)
+				return TRUE
+			var/list/now = room_description_tiles(get_turf(viewer))
+			if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now)) != before_key)
+				to_chat(viewer, SPAN_WARNING("The room changed while you were deciding, so nothing was erased. Look Around again."))
+				return TRUE
+			if (room_description_keep(viewer, keep))
+				to_chat(viewer, SPAN_NOTICE("You keep one description for the whole room."))
+			return TRUE
 		if ("set_name")
 			var/typed = player_input(viewer, "Name this room (up to [ROOM_DESC_NAME_MAX] letters).", "Room name", D ? D.room_name : "", "text", null, TRUE)
 			if (isnull(typed) || viewer.client != asker)
 				return TRUE
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D && D.set_room_name(typed))
 				to_chat(viewer, SPAN_NOTICE("You name the room."))
 		if ("set_text")
 			var/typed = player_input(viewer, "Describe the room in a sentence or two (up to [ROOM_DESC_TEXT_MAX] letters). Put a detail's name in \[brackets\] so visitors know to look at it.", "Room description", D ? D.room_text : "", "message", null, TRUE)
 			if (isnull(typed) || viewer.client != asker)
 				return TRUE
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D && D.set_room_text(typed))
 				to_chat(viewer, SPAN_NOTICE("You describe the room."))
 		if ("add_detail", "edit_detail")
@@ -601,7 +751,7 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			var/typed_text = player_input(viewer, "What do they see when they look at it (up to [ROOM_DESC_DETAIL_TEXT_MAX] letters)?", "Detail", old_name ? D.room_details[old_name] : "", "message", null, TRUE)
 			if (isnull(typed_text) || viewer.client != asker)
 				return TRUE
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D && D.set_detail(typed_name, typed_text, old_name))
 				to_chat(viewer, SPAN_NOTICE("You add the detail."))
 			else if (D)
@@ -614,11 +764,11 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			var/typed = player_input(viewer, "Name this way out (up to [ROOM_DESC_EXIT_NAME_MAX] letters), such as front door or cellar stairs. Leave it empty for its plain name.", "Exit", D ? D.exit_name(value, exit[1]) : exit[1], "text", null, TRUE)
 			if (isnull(typed) || viewer.client != asker)
 				return TRUE
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D && D.rename_exit(value, typed))
 				to_chat(viewer, SPAN_NOTICE("You name the exit."))
 		if ("remove_detail")
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D && istext(value) && D.remove_detail(value))
 				to_chat(viewer, SPAN_NOTICE("You remove the detail."))
 		if ("clear")
@@ -627,7 +777,7 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			var/sure = player_alert(viewer, "Erase this room's name, description and details?", "Clear description", list("Erase", "Keep"))
 			if (sure != "Erase" || viewer.client != asker)
 				return TRUE
-			D = room_description_for_writing(viewer)
+			D = write_target(before_tiles, before_key)
 			if (D)
 				qdel(D)
 				to_chat(viewer, SPAN_NOTICE("You erase the room's description."))
@@ -641,6 +791,5 @@ var/global/datum/topic_state/room_view/room_view_state = new
 #undef ROOM_DESC_DETAILS
 #undef ROOM_DESC_DETAIL_NAME_MAX
 #undef ROOM_DESC_DETAIL_TEXT_MAX
-#undef ROOM_DESC_REFRESH
 #undef ROOM_DESC_EXITS
 #undef ROOM_DESC_EXIT_NAME_MAX

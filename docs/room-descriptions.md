@@ -35,8 +35,17 @@ exit buttons. Outside a described room it shows the region's default text from
 
 Walking into a described room prints it once in chat, typed `CHAT_FLAVOR`, which the browser chat
 files under a new **Flavor** tab (hidden until the first flavor line; saved tab layouts gain it
-once through `ADDED_TYPES`). Steps only look the tile up in `room_description_index`; a
-description re-reads its room when edited, after load and when its tiles are over 5 minutes old.
+once through `ADDED_TYPES`). Steps only look the tile up in `room_description_index`
+(tile -> the room's descriptions). A room is re-read when its descriptions change, after load,
+and whenever someone walks into it, so walk-in text and Look Around read the same room.
+
+## Renovation
+
+Knocking down a wall can join two described rooms. Both descriptions are kept: walk-in text and
+Look Around show each one, and editing waits until someone allowed to change every one of them
+picks **Keep this one**, which erases the others. Building a wall back splits the rooms again.
+An edit started from a window that showed the room before its walls or descriptions changed, or
+typed while they changed, is cancelled and saves nothing.
 
 ## Exits
 

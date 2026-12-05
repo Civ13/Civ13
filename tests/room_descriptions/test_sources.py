@@ -19,8 +19,18 @@ class RoomDescriptionSource(unittest.TestCase):
         human = read("code/game/mob/living/carbon/human/human.dm")
         self.assertIn("room_description_step() // room_descriptions.dm", human)
         step = self.core.split("/mob/living/human/proc/room_description_step()", 1)[1].split("\n/", 1)[0]
-        self.assertIn("room_description_index[loc]", step)
-        self.assertNotIn("room_description_tiles(", step.split("D.reindex()", 1)[1] if "D.reindex()" in step else step)
+        self.assertIn("room_description_entering(loc, last)", step)
+        self.assertNotIn("room_description_tiles(", step)
+        entering = self.core.split("/proc/room_description_entering(turf/T, last)", 1)[1].split("\n/", 1)[0]
+        # A step inside the same room is one index lookup; the room is only
+        # re-read on walking into a different one.
+        self.assertLess(entering.index("if (seen == last)"), entering.index("D.reindex()"))
+
+    def test_joined_rooms_keep_every_description(self):
+        self.assertIn("room_description_index[T] = markers", self.core)
+        self.assertIn("/proc/room_description_keep(", self.core)
+        self.assertIn("room_description_same_tiles(before_tiles, shown_tiles)", self.core)
+        self.assertIn("/proc/room_description_chat_lines(list/markers)", self.view)
 
     def test_walk_in_line_is_flavor_chat(self):
         self.assertIn('#define CHAT_FLAVOR\t"flavor"', read("code/__defines/chat.dm"))
