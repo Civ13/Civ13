@@ -80,8 +80,9 @@ var/global/list/ground_crossing_vehicles = null
 		return "the way is closed right now. Try again in a moment."
 	if (persistence_save_active())
 		return "wait a moment: the world is being saved."
-	if (length(rover_trailers))
-		return "unhitch the trailer first."
+	for (var/obj/structure/closet/crate/rover_trailer/T in rover_trailers)
+		if (!QDELETED(T) && T.hitch == src)
+			return "unhitch the trailer first."
 	return null
 
 /// Tries the crossing to region id over edge for H and tells the driver if it is refused.
